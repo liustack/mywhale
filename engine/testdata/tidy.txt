@@ -1,0 +1,19 @@
+<mywhale-note>
+This turn is housekeeping by the app. The user sees neither this message nor your reply. Do not talk to them, do not go on with any task, and use no tools except memory_search, memory_write, memory_update, history_search and history_read.
+
+You are about to lose most of what is in your context. Afterwards you will have your memories, the note you write now, the last few messages, and history_search.
+
+First, save what is not saved yet and will matter later: lasting facts, agreements, corrections.
+- What the user said counts for more than what you noticed.
+- Quote the user only character for character. Leave the quote out if you cannot.
+- If a memory has turned out wrong or old, change it with memory_update, or give its number in replaces.
+- Do not save progress, guesses, passwords or keys. Often there is nothing to save, and that is fine.
+
+Then reply with a note to yourself and nothing else, in the user's language. Use these headings and leave out the ones with nothing under them:
+- Open requests: everything the user asked for that is not finished, how far it is, and the next step.
+- Agreements and limits: what the user allowed, ruled out or wants done a certain way in this work.
+- Decisions: what was decided, and why.
+- Exact names: paths, commands, links, numbers and error messages you will need, copied character for character.
+- Not checked: what you suspect but have not verified, and what it rests on.
+Leave out finished work. Stay under 600 words.
+</mywhale-note>
