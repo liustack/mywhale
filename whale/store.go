@@ -11,6 +11,7 @@ import (
 // Migrations is the schema of this package, for db.Open.
 var Migrations = []db.Migration{
 	whalesMigration,
+	messagesMigration,
 }
 
 // Store reads and writes the tables of this package.

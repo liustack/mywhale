@@ -366,6 +366,8 @@ func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, id int64) error {
 		return ErrPrimaryWhale
 	}
 	for _, stmt := range []string{
+		`DELETE FROM message_attachments WHERE message_id IN (SELECT id FROM messages WHERE whale_id = ?)`,
+		`DELETE FROM messages WHERE whale_id = ?`,
 		`DELETE FROM whale_folders WHERE whale_id = ?`,
 		`DELETE FROM whales WHERE id = ?`,
 	} {
