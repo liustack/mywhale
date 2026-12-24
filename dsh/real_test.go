@@ -5,6 +5,7 @@ package dsh_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -408,13 +409,14 @@ func TestRealSelfCheck(t *testing.T) {
 	wrong.Token = "wrong"
 	good := r.cfg.Whales[0]
 	r.cfg.Whales[0].ToolServer = &wrong
-	_, err := dsh.Start(realContext(t), r.cfg)
+	c := realStart(t, r.cfg)
 	var preset *dsh.PresetError
-	if p, ok := err.(*dsh.PresetError); !ok {
+	if err := c.WhaleErr("xiaolan"); !errors.As(err, &preset) {
 		t.Errorf("wrong tool token: %v, want a %T", err, preset)
-	} else if strings.Contains(p.Error(), "wrong") {
-		t.Errorf("the error leaks the token: %v", p)
+	} else if strings.Contains(err.Error(), "wrong") {
+		t.Errorf("the error leaks the token: %v", err)
 	}
+	c.Close(realContext(t))
 	r.cfg.Whales[0] = good
 
 	// A login file that others can read makes dsh hang without a word.
