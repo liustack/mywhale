@@ -21,6 +21,7 @@ func TestLook(t *testing.T) {
 	}{
 		"main":     {},
 		"approval": {saved: app.Saved{Whale: fake.Writer}},
+		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
 		"tray":     {do: func(d *desk) { d.Key(ui.Cmd, ui.Key0) }},
 	}
 	for name, sc := range scenes {

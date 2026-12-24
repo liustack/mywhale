@@ -251,15 +251,20 @@ func rounded(r ui.Rect, radius float32) *ui.Path {
 		LineTo(l, t+radius).CubeTo(l, t+k, l+k, t, l+radius, t).Close()
 }
 
+// recede 让窗口退到后面时，控件跟着淡下去，正文不淡。
+func (w *Window) recede() s.Attr {
+	active := w.c.WindowActive()
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
+		if active.Get() {
+			return 1
+		}
+		return theme.Dimmed
+	}))
+}
+
 // sidebar 是左栏：红绿灯那一行、等你处理、鲸鱼。窗口在后面时整栏淡下去。
 func (w *Window) sidebar(p *panel) {
-	active := w.c.WindowActive()
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Dynamic(func() s.Attr {
-		if active.Get() {
-			return s.Opacity(1)
-		}
-		return s.Opacity(theme.Dimmed)
-	})).Children(func() {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), w.recede()).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.PanelHead), s.Margin(0, 0, theme.XS, 0), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			kit.IconButton("plus", "新鲸鱼 "+ui.ShortcutText(ui.Cmd, ui.KeyN), w.naming.New)
 			kit.IconButton("sidebar.left", "收起左栏", w.toggleLeft)
@@ -427,10 +432,12 @@ func (w *Window) bar(left, right *panel) {
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule() })
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.Justify(s.End)).Children(func() {
 			ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
-				g := ui.Row().Style(s.Padding(theme.Hair+1), s.Gap(theme.Hair))
+				g := ui.Row().Style(s.Padding(theme.Hair + 1))
 				kit.Glass(g, theme.RadiusRound).Children(func() {
-					kit.IconButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
-					ui.Show(func() bool { return !w.threadOf(w.whale.Get()).Empty() }, func() { kit.IconButton("sidebar.right", "右栏", w.toggleRight) })
+					ui.Row().Style(s.Gap(theme.Hair), w.recede()).Children(func() {
+						kit.IconButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+						ui.Show(func() bool { return !w.threadOf(w.whale.Get()).Empty() }, func() { kit.IconButton("sidebar.right", "右栏", w.toggleRight) })
+					})
 				})
 			})
 		})
@@ -454,31 +461,33 @@ func (w *Window) capsule() {
 	})
 	kit.Glass(b, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.LG, 0, theme.XS+1), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), kit.Tactile)
 	b.Children(func() {
-		ui.DynamicOn(func() whales.Whale {
-			if inbox() {
-				return whales.Whale{}
-			}
-			return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look}
-		}, func(who whales.Whale) {
-			if who.ID == 0 {
-				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
-				ui.Text("等你处理").Style(theme.Strong, theme.OneLine)
-				return
-			}
-			whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
-			ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
-			ui.Show(func() bool { return k().State != whales.Idle }, func() {
-				ui.Text(func() string {
-					if k().State.Busy() {
-						return k().Line()
-					}
-					return whales.StateName(k().State)
-				}).Style(theme.Small, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
-					if k().State == whales.Waiting {
-						return s.TextColor(theme.Buoy)
-					}
-					return s.TextColor(theme.Secondary)
-				}))
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), w.recede()).Children(func() {
+			ui.DynamicOn(func() whales.Whale {
+				if inbox() {
+					return whales.Whale{}
+				}
+				return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look}
+			}, func(who whales.Whale) {
+				if who.ID == 0 {
+					ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
+					ui.Text("等你处理").Style(theme.Strong, theme.OneLine)
+					return
+				}
+				whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
+				ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
+				ui.Show(func() bool { return k().State != whales.Idle }, func() {
+					ui.Text(func() string {
+						if k().State.Busy() {
+							return k().Line()
+						}
+						return whales.StateName(k().State)
+					}).Style(theme.Small, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
+						if k().State == whales.Waiting {
+							return s.TextColor(theme.Buoy)
+						}
+						return s.TextColor(theme.Secondary)
+					}))
+				})
 			})
 		})
 	})
