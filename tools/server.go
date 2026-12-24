@@ -69,6 +69,8 @@ func New(cfg Config) *Server {
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
 	s.addMemoryTools()
+	s.addHistoryTools()
+	s.addTaskTools()
 	s.mcp.AddReceivingMiddleware(s.watchList)
 	s.handler = mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return s.mcp },

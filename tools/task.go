@@ -1,0 +1,164 @@
+package tools
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+func (s *Server) addTaskTools() {
+	add(s, "task_start",
+		"Hand a big job to a separate run that works on its own, with your identity and memory, while you stay free to talk with the user. "+
+			"Use it for work that takes many steps or a long time, such as research, going through many files or building something. "+
+			"Do quick things yourself. "+
+			"The one doing it cannot see this conversation, so the brief must stand alone. "+
+			"Returns at once. The result comes back to the chat later and you will be told.",
+		object(props{
+			"title": str("A short name for the card the user sees, in the user's language.", MaxTitle),
+			"brief": str("Everything needed to do the job without having read the chat: the goal and why, inputs with absolute paths, "+
+				"constraints and preferences of the user, and what counts as done.", MaxBrief),
+			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
+			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
+			"task_id":     taskArg(),
+		}, "title", "brief"),
+		func(ctx context.Context, c Caller, a struct {
+			Title      string `json:"title"`
+			Brief      string `json:"brief"`
+			Folder     string `json:"folder"`
+			TokenLimit int64  `json:"token_limit"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.text("title", &a.Title, MaxTitle, true)
+			v.text("brief", &a.Brief, MaxBrief, true)
+			v.path("folder", &a.Folder, false)
+			v.optional("token_limit", a.TokenLimit)
+			if v.err != nil {
+				return "", v.err
+			}
+			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit})
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Started long task #%d. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
+		})
+
+	add(s, "task_list",
+		"List your long tasks with where each one stands, what it has cost and its result. "+
+			"Use it when the user asks how something is going, or before starting a job that may already be running. "+
+			"Do not call it over and over to wait for a task.",
+		object(props{}),
+		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
+			tasks, err := s.cfg.Backend.ListTasks(ctx, c)
+			if err != nil {
+				return "", err
+			}
+			if len(tasks) == 0 {
+				return "You have no long tasks.", nil
+			}
+			lines := make([]string, len(tasks))
+			for i, t := range tasks {
+				lines[i] = fmt.Sprintf("#%d %s, %d tokens: %s", t.ID, phase(t.Phase), t.Tokens, oneLine(t.Title))
+				if t.Summary != "" {
+					lines[i] = fmt.Sprintf("#%d %s, %d tokens: %s. %s", t.ID, phase(t.Phase), t.Tokens, sentence(t.Title), oneLine(t.Summary))
+				}
+			}
+			return strings.Join(lines, "\n"), nil
+		})
+
+	add(s, "task_progress",
+		"Only inside a long task: update the line on the task's card that tells the user where you are. "+
+			"Call it when you reach a new stage, not after every step.",
+		object(props{
+			"task_id": number("The task number you were given."),
+			"note":    str("One short sentence in the user's language about what you are doing now.", MaxProgress),
+		}, "task_id", "note"),
+		func(ctx context.Context, c Caller, a struct {
+			Note string `json:"note"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("task_id", c.TaskID)
+			v.text("note", &a.Note, MaxProgress, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.ReportProgress(ctx, c, a.Note); err != nil {
+				return "", err
+			}
+			return "Noted on the card.", nil
+		})
+
+	add(s, "task_finish",
+		"Only inside a long task: close it. Call it once, as the last thing you do. "+
+			"The app checks the evidence itself against the files on disk and the record of your tool calls. "+
+			"Without evidence it can check, the task only shows to the user as \"it says it is done\". "+
+			"If you could not do the job, set failed to true and say why. Never report as done something you did not see work.",
+		object(props{
+			"task_id": number("The task number you were given."),
+			"summary": str("What came out of it, in the user's language: the result first, then anything left open.", MaxSummary),
+			"failed":  boolean("true if the job could not be done."),
+			"evidence": list("Proof of the result.", object(props{
+				"kind": choice("file: something you created or changed during this task. command: a command you ran, such as a test, with what it printed. "+
+					"link: a web page, which is shown but cannot be checked.", EvidenceKinds),
+				"path":    str("For file: its absolute path.", MaxPath),
+				"command": str("For command: the exact command you ran.", MaxCommand),
+				"output":  str("For command: a short excerpt copied exactly from what it printed. The app looks for it in the real record.", MaxExcerpt),
+				"url":     str("For link: the address, starting with http.", MaxURL),
+			}, "kind"), MaxEvidence),
+		}, "task_id", "summary"),
+		func(ctx context.Context, c Caller, a struct {
+			Summary  string     `json:"summary"`
+			Failed   bool       `json:"failed"`
+			Evidence []Evidence `json:"evidence"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("task_id", c.TaskID)
+			v.text("summary", &a.Summary, MaxSummary, true)
+			if len(a.Evidence) > MaxEvidence {
+				v.fail("give at most %d pieces of evidence.", MaxEvidence)
+			}
+			for i := range a.Evidence {
+				v.evidence(fmt.Sprintf("evidence %d: ", i+1), &a.Evidence[i])
+			}
+			if v.err != nil {
+				return "", v.err
+			}
+			t, err := s.cfg.Backend.FinishTask(ctx, c, TaskFinish{Summary: a.Summary, Failed: a.Failed, Evidence: a.Evidence})
+			if err != nil {
+				return "", err
+			}
+			out := fmt.Sprintf("Task #%d is closed as %s.", t.ID, phase(t.Phase))
+			if len(t.Problems) > 0 {
+				out += " Evidence that did not count: " + sentence(strings.Join(t.Problems, ", ")) + "."
+			}
+			return out, nil
+		})
+}
+
+func (c *check) evidence(at string, e *Evidence) {
+	c.oneOf(at+"kind", e.Kind, EvidenceKinds)
+	switch e.Kind {
+	case "file":
+		c.path(at+"path", &e.Path, true)
+	case "command":
+		c.text(at+"command", &e.Command, MaxCommand, true)
+		c.text(at+"output", &e.Output, MaxExcerpt, true)
+	case "link":
+		c.text(at+"url", &e.URL, MaxURL, true)
+		if !strings.HasPrefix(e.URL, "http://") && !strings.HasPrefix(e.URL, "https://") {
+			c.fail("%surl must start with http:// or https://.", at)
+		}
+	}
+}
+
+func phase(p string) string {
+	switch p {
+	case "verified":
+		return "done and checked"
+	case "claimed":
+		return "said done but not checked"
+	}
+	return strings.ReplaceAll(p, "_", " ")
+}

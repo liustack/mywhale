@@ -25,6 +25,19 @@ type Backend interface {
 	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]Memory, error)
 	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)
 	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
+
+	// SearchHistory and ReadHistory look in the whale's conversation with the
+	// user.
+	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Message, error)
+	// ReadHistory returns the messages around one, oldest first.
+	ReadHistory(ctx context.Context, c Caller, w HistoryWindow) ([]Message, error)
+
+	StartTask(ctx context.Context, c Caller, n NewTask) (Task, error)
+	// ListTasks returns the whale's long tasks.
+	ListTasks(ctx context.Context, c Caller) ([]Task, error)
+	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.
+	ReportProgress(ctx context.Context, c Caller, note string) error
+	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
 }
 
 // MemoryQuery is a search of memories.
@@ -75,4 +88,68 @@ type MemoryResult struct {
 	// otherwise.
 	NotResident string
 	Replaced    int64 // the memory this one took the place of, 0 for none
+}
+
+// HistoryQuery is a full text search of what was said.
+type HistoryQuery struct {
+	Query  string
+	From   time.Time // start of the first day, zero for no bound
+	Before time.Time // start of the day after the last one, zero for no bound
+	Limit  int
+}
+
+// HistoryWindow asks for a message with Around messages on each side.
+type HistoryWindow struct {
+	ID     int64
+	Around int
+}
+
+// Message is one thing said.
+type Message struct {
+	ID       int64
+	FromUser bool
+	Author   string // when not from the user: empty for this whale, else who
+	Text     string
+	At       time.Time
+}
+
+// NewTask is a long task to start.
+type NewTask struct {
+	Title      string
+	Brief      string
+	Folder     string // where to work, empty for the task's own
+	TokenLimit int64  // 0 for no limit of its own
+}
+
+// Task is a long task.
+type Task struct {
+	ID    int64
+	Title string
+	// Phase is running, awaiting_approval, awaiting_answer, awaiting_review,
+	// verified, claimed, failed, interrupted or stopped.
+	Phase   string
+	Tokens  int64 // spent so far
+	Summary string
+	// Problems says, after FinishTask, which evidence did not count and why.
+	Problems []string
+}
+
+// TaskFinish closes the task in Caller.TaskID.
+type TaskFinish struct {
+	Summary  string
+	Failed   bool // the whale says it could not do it
+	Evidence []Evidence
+}
+
+// Kinds of evidence.
+var EvidenceKinds = []string{"file", "command", "link"}
+
+// Evidence is one piece of proof the model hands in. Nothing in it is checked
+// yet.
+type Evidence struct {
+	Kind    string `json:"kind"` // one of EvidenceKinds
+	Path    string `json:"path"` // file
+	Command string `json:"command"`
+	Output  string `json:"output"` // an excerpt of what Command printed
+	URL     string `json:"url"`
 }
