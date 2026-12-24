@@ -1,0 +1,510 @@
+// Package routine keeps what whales do on their own: the definitions, when
+// each one is due, and a record of every run. It never runs anything. The
+// engine asks what to start and reports back.
+//
+// The next time is always worked out from the routine's row and the current
+// time. There is no queue and no job left over from the last run, so a crash
+// or a week of sleep cannot break the chain: there is no chain. The only state
+// is one position per routine, "everything up to here is dealt with".
+//
+// What other schedulers taught:
+//
+//   - A laptop that slept owes one run, not one per missed slot: Codync and
+//     hermes-agent both coalesce, and hermes-agent also records how many
+//     were missed. We go one step further: every routine has its own "too late
+//     to bother" limit, and a run skipped for it is recorded with the count,
+//     so nothing disappears without a trace.
+//   - Running twice is the other classic bug (openclaw 18875, 122028). Here
+//     (routine, due time) is unique in the database, and at most one run per
+//     routine is waiting or running, also enforced by the database.
+//   - A pause must not eat a one-off reminder silently (hermes-agent 153683):
+//     the routine stays listed, with no next time.
+//   - A run cut off by sleep or a crash is marked interrupted. It is not run
+//     again by itself, since nobody knows how far it got.
+//   - Daylight saving is where cron libraries differ and break: robfig/cron
+//     can run a repeated hour twice and has been stale since 2024, gronx keeps
+//     fixing transition bugs. So robfig only parses the expression, and the
+//     instants are worked out here by one rule: a wall clock time that does
+//     not exist is not run, one that happens twice runs once. A very frequent
+//     schedule is therefore quiet for the repeated hour.
+package routine
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+)
+
+var (
+	ErrNotFound   = errors.New("routine: not found")
+	ErrEmpty      = errors.New("routine: title and prompt are required")
+	ErrTimezone   = errors.New("routine: unknown time zone")
+	ErrTrigger    = errors.New("routine: give exactly one valid trigger")
+	ErrCron       = errors.New("routine: bad cron expression")
+	ErrTooOften   = errors.New("routine: runs less than 5 minutes apart")
+	ErrPast       = errors.New("routine: the one-off time is not in the future")
+	ErrTokenCap   = errors.New("routine: token cap is negative")
+	ErrStaleAfter = errors.New("routine: stale limit must be zero or at least a minute")
+	ErrTooMany    = errors.New("routine: this whale already has 50 routines")
+)
+
+const maxPerWhale = 50
+
+// Migrations are the tables of this package.
+var Migrations = []db.Migration{
+	{ID: "routine/0001-routines", Stmts: []string{
+		`CREATE TABLE routines (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			whale_id INTEGER NOT NULL,
+			message_id INTEGER NOT NULL,
+			title TEXT NOT NULL,
+			prompt TEXT NOT NULL,
+			timezone TEXT NOT NULL,
+			cron TEXT NOT NULL,
+			at_ms INTEGER NOT NULL,
+			watch_path TEXT NOT NULL,
+			watch_pattern TEXT NOT NULL,
+			token_cap INTEGER NOT NULL,
+			stale_after_ms INTEGER NOT NULL,
+			paused INTEGER NOT NULL,
+			cursor_ms INTEGER NOT NULL,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX routines_whale ON routines (whale_id)`,
+	}},
+	{ID: "routine/0002-runs", Stmts: []string{
+		`CREATE TABLE routine_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			routine_id INTEGER NOT NULL,
+			due_at INTEGER NOT NULL,
+			cause TEXT NOT NULL,
+			status TEXT NOT NULL,
+			missed INTEGER NOT NULL,
+			task_id INTEGER NOT NULL DEFAULT 0,
+			started_at INTEGER NOT NULL DEFAULT 0,
+			ended_at INTEGER NOT NULL DEFAULT 0,
+			note TEXT NOT NULL DEFAULT '',
+			UNIQUE (routine_id, due_at)
+		)`,
+		// At most one unfinished run per routine.
+		`CREATE UNIQUE INDEX routine_runs_active ON routine_runs (routine_id)
+			WHERE status IN ('waiting', 'running')`,
+	}},
+}
+
+// Watch fires when files in a folder change. The engine does the watching and
+// calls RecordEvent.
+type Watch struct {
+	Path    string
+	Pattern string // file name pattern as in path/filepath.Match, empty for any
+}
+
+// Trigger says what starts a routine. Exactly one field is set.
+type Trigger struct {
+	Cron  string    // five fields, in the routine's zone
+	At    time.Time // once
+	Watch Watch
+}
+
+// Spec is the part of a routine that can be edited.
+type Spec struct {
+	Title      string
+	Prompt     string // what the whale is told when the routine fires
+	Trigger    Trigger
+	Timezone   string        // IANA name
+	TokenCap   int64         // 0: none
+	StaleAfter time.Duration // a missed time older than this is not made up, 0: always
+}
+
+// Routine is a stored definition.
+type Routine struct {
+	ID        int64
+	WhaleID   int64
+	MessageID int64 // the message that created it, 0 if none
+	Spec
+	Paused    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Store keeps routines and their runs.
+type Store struct {
+	db   *sql.DB
+	now  func() time.Time
+	keep int
+}
+
+// Option changes how a Store behaves.
+type Option func(*Store)
+
+// KeepRuns sets how many run records each routine keeps, 50 by default.
+func KeepRuns(n int) Option {
+	return func(s *Store) { s.keep = n }
+}
+
+// NewStore works on a database opened with Migrations.
+func NewStore(d *sql.DB, now func() time.Time, opts ...Option) *Store {
+	s := &Store{db: d, now: now, keep: 50}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
+}
+
+// stored is a row: the routine and its position in the schedule.
+type stored struct {
+	Routine
+	cursor time.Time // times up to here are dealt with
+}
+
+func (r *stored) location() (*time.Location, error) {
+	loc, err := time.LoadLocation(r.Timezone)
+	if err != nil {
+		return nil, fmt.Errorf("%w: routine %d: %v", ErrTimezone, r.ID, err)
+	}
+	return loc, nil
+}
+
+// after is the first scheduled time later than t, zero if there is none.
+func (r *stored) after(t time.Time) (time.Time, error) {
+	switch {
+	case r.Trigger.Cron != "":
+		x, err := parseExpr(r.Trigger.Cron)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("routine %d: %w", r.ID, err)
+		}
+		loc, err := r.location()
+		if err != nil {
+			return time.Time{}, err
+		}
+		return x.next(t, loc), nil
+	case r.Trigger.At.After(t):
+		return r.Trigger.At, nil
+	}
+	return time.Time{}, nil
+}
+
+func (s *Store) validate(spec Spec, newTrigger bool) error {
+	if spec.Title == "" || spec.Prompt == "" {
+		return ErrEmpty
+	}
+	// LoadLocation takes "" for UTC and "Local" for whatever the machine says.
+	if spec.Timezone == "" || spec.Timezone == "Local" {
+		return fmt.Errorf("%w: %q", ErrTimezone, spec.Timezone)
+	}
+	if _, err := time.LoadLocation(spec.Timezone); err != nil {
+		return fmt.Errorf("%w: %v", ErrTimezone, err)
+	}
+	if spec.TokenCap < 0 {
+		return ErrTokenCap
+	}
+	if spec.StaleAfter != 0 && spec.StaleAfter < time.Minute {
+		return ErrStaleAfter
+	}
+
+	t := spec.Trigger
+	kinds := 0
+	for _, set := range []bool{t.Cron != "", !t.At.IsZero(), t.Watch != Watch{}} {
+		if set {
+			kinds++
+		}
+	}
+	if kinds != 1 {
+		return ErrTrigger
+	}
+	switch {
+	case t.Cron != "":
+		x, err := parseExpr(t.Cron)
+		if err != nil {
+			return err
+		}
+		return x.check()
+	case !t.At.IsZero():
+		if newTrigger && t.At.UnixMilli() <= s.now().UnixMilli() {
+			return ErrPast
+		}
+	default:
+		if t.Watch.Path == "" {
+			return ErrTrigger
+		}
+		if _, err := filepath.Match(t.Watch.Pattern, ""); err != nil {
+			return fmt.Errorf("%w: pattern %q: %v", ErrTrigger, t.Watch.Pattern, err)
+		}
+	}
+	return nil
+}
+
+// Create adds a routine. Times before now are not made up.
+func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec) (Routine, error) {
+	if err := s.validate(spec, true); err != nil {
+		return Routine{}, err
+	}
+	var out Routine
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routines WHERE whale_id = ?`, whaleID).Scan(&n); err != nil {
+			return err
+		}
+		if n >= maxPerWhale {
+			return ErrTooMany
+		}
+		now := s.now().UnixMilli()
+		res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
+			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+			whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
+			spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		r, err := getRoutine(ctx, tx, id)
+		out = r.Routine
+		return err
+	})
+	return out, err
+}
+
+// Update replaces the editable part of a routine. A new schedule or zone
+// starts from now.
+func (s *Store) Update(ctx context.Context, id int64, spec Spec) (Routine, error) {
+	var out Routine
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		old, err := getRoutine(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		a, b := old.Trigger, spec.Trigger
+		newTrigger := a.Cron != b.Cron || millis(a.At) != millis(b.At) || a.Watch != b.Watch
+		if err := s.validate(spec, newTrigger); err != nil {
+			return err
+		}
+		now := s.now()
+		cursor := old.cursor
+		if (newTrigger || old.Timezone != spec.Timezone) && now.After(cursor) {
+			cursor = now
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE routines SET title = ?, prompt = ?, timezone = ?, cron = ?,
+			at_ms = ?, watch_path = ?, watch_pattern = ?, token_cap = ?, stale_after_ms = ?, cursor_ms = ?,
+			updated_at = ? WHERE id = ?`,
+			spec.Title, spec.Prompt, spec.Timezone, b.Cron, millis(b.At), b.Watch.Path, b.Watch.Pattern,
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), cursor.UnixMilli(), now.UnixMilli(), id); err != nil {
+			return err
+		}
+		r, err := getRoutine(ctx, tx, id)
+		out = r.Routine
+		return err
+	})
+	return out, err
+}
+
+// Get returns one routine.
+func (s *Store) Get(ctx context.Context, id int64) (Routine, error) {
+	r, err := getRoutine(ctx, s.db, id)
+	return r.Routine, err
+}
+
+// Delete removes a routine and its runs.
+func (s *Store) Delete(ctx context.Context, id int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs WHERE routine_id = ?`, id); err != nil {
+			return err
+		}
+		return mustChange(tx.ExecContext(ctx, `DELETE FROM routines WHERE id = ?`, id))
+	})
+}
+
+// DeleteWhale removes a whale's routines and their runs, as part of the
+// transaction that deletes the whale.
+func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs
+		WHERE routine_id IN (SELECT id FROM routines WHERE whale_id = ?)`, whaleID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM routines WHERE whale_id = ?`, whaleID)
+	return err
+}
+
+// Summary is a routine as a list shows it.
+type Summary struct {
+	Routine
+	Last *Run      // latest record, nil if it never ran
+	Next time.Time // zero if it will not come due by the clock
+}
+
+// List returns a whale's routines, oldest first.
+func (s *Store) List(ctx context.Context, whaleID int64, now time.Time) ([]Summary, error) {
+	all, err := selectRoutines(ctx, s.db, `WHERE whale_id = ?`, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, 0, len(all))
+	for _, r := range all {
+		sum := Summary{Routine: r.Routine}
+		if sum.Next, err = r.nextShown(now); err != nil {
+			return nil, err
+		}
+		last, err := selectRuns(ctx, s.db, `WHERE routine_id = ? ORDER BY id DESC LIMIT 1`, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(last) == 1 {
+			sum.Last = &last[0]
+		}
+		out = append(out, sum)
+	}
+	return out, nil
+}
+
+// Pause stops a routine from coming due.
+func (s *Store) Pause(ctx context.Context, id int64) error {
+	return mustChange(s.db.ExecContext(ctx,
+		`UPDATE routines SET paused = 1, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id))
+}
+
+// Resume starts it again from now: times that passed while paused are gone.
+func (s *Store) Resume(ctx context.Context, id int64) error {
+	now := s.now().UnixMilli()
+	return mustChange(s.db.ExecContext(ctx, `UPDATE routines SET
+		cursor_ms = CASE WHEN paused = 1 THEN max(cursor_ms, ?) ELSE cursor_ms END,
+		paused = 0, updated_at = ? WHERE id = ?`, now, now, id))
+}
+
+// Next is when the routine will next come due after now, for showing to the
+// user. It is zero for paused, finished and event routines.
+func (s *Store) Next(ctx context.Context, id int64, now time.Time) (time.Time, error) {
+	r, err := getRoutine(ctx, s.db, id)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return r.nextShown(now)
+}
+
+func (r *stored) nextShown(now time.Time) (time.Time, error) {
+	if r.Paused {
+		return time.Time{}, nil
+	}
+	if now.Before(r.cursor) {
+		now = r.cursor
+	}
+	return r.after(now)
+}
+
+// NextAt is the earliest time any routine comes due, for the engine's alarm.
+// A time at or before now means Due has work already. Zero means none.
+func (s *Store) NextAt(ctx context.Context, now time.Time) (time.Time, error) {
+	all, err := selectRoutines(ctx, s.db, `WHERE paused = 0`)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var first time.Time
+	for _, r := range all {
+		at, err := r.after(r.cursor)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if !at.IsZero() && (first.IsZero() || at.Before(first)) {
+			first = at
+		}
+	}
+	return first, nil
+}
+
+// UpcomingWithin reports whether a routine comes due within d, so the engine
+// can keep the computer from idle sleep.
+func (s *Store) UpcomingWithin(ctx context.Context, now time.Time, d time.Duration) (bool, error) {
+	at, err := s.NextAt(ctx, now)
+	return !at.IsZero() && !at.After(now.Add(d)), err
+}
+
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func selectRoutines(ctx context.Context, q querier, where string, args ...any) ([]stored, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, whale_id, message_id, title, prompt, timezone, cron, at_ms,
+		watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at
+		FROM routines `+where+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []stored
+	for rows.Next() {
+		var r stored
+		var at, stale, cursor, created, updated int64
+		if err := rows.Scan(&r.ID, &r.WhaleID, &r.MessageID, &r.Title, &r.Prompt, &r.Timezone, &r.Trigger.Cron, &at,
+			&r.Trigger.Watch.Path, &r.Trigger.Watch.Pattern, &r.TokenCap, &stale, &r.Paused, &cursor, &created, &updated); err != nil {
+			return nil, err
+		}
+		r.Trigger.At = fromMillis(at)
+		r.StaleAfter = time.Duration(stale) * time.Millisecond
+		r.cursor, r.CreatedAt, r.UpdatedAt = fromMillis(cursor), fromMillis(created), fromMillis(updated)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func getRoutine(ctx context.Context, q querier, id int64) (stored, error) {
+	all, err := selectRoutines(ctx, q, `WHERE id = ?`, id)
+	if err != nil {
+		return stored{}, err
+	}
+	if len(all) == 0 {
+		return stored{}, ErrNotFound
+	}
+	return all[0], nil
+}
+
+// write runs f in one transaction. The driver takes the write lock at BEGIN,
+// so what f reads cannot change before it commits.
+func (s *Store) write(ctx context.Context, f func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func mustChange(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// millis and fromMillis keep the zero time as 0.
+func millis(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+func fromMillis(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
+}
