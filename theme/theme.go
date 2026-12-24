@@ -1,0 +1,219 @@
+// Package theme 是全应用唯一定义颜色、字号、圆角、间距和动效参数的地方。
+//
+// 颜色分两层：中性色是带一点蓝的墨色，深色模式像深水。有含义的颜色只有四个，
+// 一个颜色只说一件事：墨（你的话）、浮标橙（在等你）、苔绿（核对过了）、红（出错了）。
+// 强调色跟系统走，只用在选中、焦点、链接和进度上。
+package theme
+
+import (
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func pair(light, dark string) s.Color { return s.LightDark(s.Hex(light), s.Hex(dark)) }
+
+// 底色，从最里面到最外面。
+var (
+	Canvas = pair("#ffffff", "#10161b") // 对话的底
+	Sheet  = pair("#f3f6f8", "#182027") // 卡片、代码块
+	Well   = pair("#e9eef1", "#0b1014") // 卡片里再陷下去的一块
+	Panel  = pair("#f5f7f9", "#151c22") // 右侧栏，和拿不到玻璃材质时的左栏
+	Raised = pair("#ffffff", "#212b33") // 浮层
+)
+
+// 文字，三级。三级都过得了 4.5 比 1。
+var (
+	Text      = pair("#13202b", "#e7edf1")
+	Secondary = pair("#52606c", "#a3b0ba")
+	Tertiary  = pair("#697682", "#85939e")
+	OnFill    = pair("#ffffff", "#0c1216")
+)
+
+// 线和悬停。
+var (
+	Line    = s.LightDark(s.RGBA(19, 32, 43, 0.09), s.RGBA(214, 230, 242, 0.10))
+	Hover   = s.LightDark(s.RGBA(19, 32, 43, 0.05), s.RGBA(214, 230, 242, 0.07))
+	Pressed = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.12))
+	Chosen  = s.LightDark(s.RGBA(19, 32, 43, 0.085), s.RGBA(214, 230, 242, 0.12))
+)
+
+// 玻璃的边和影子。浅色底上玻璃自己不显，靠这两样浮起来。
+var (
+	GlassLine = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.06))
+	Float     = s.BoxShadow{Y: 6, Blur: 20, Spread: -4, Color: s.LightDark(s.RGBA(19, 32, 43, 0.14), s.RGBA(0, 0, 0, 0.45))}
+	Lift      = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(19, 32, 43, 0.26), s.RGBA(0, 0, 0, 0.6))}
+)
+
+// 有含义的颜色。Wash 是同一个意思的淡底。
+var (
+	Ink          = pair("#1c3a50", "#2a4a61") // 你的话
+	InkSelection = s.RGBA(255, 255, 255, 0.28)
+	OnInk        = pair("#ffffff", "#f3f7fa")
+	Buoy         = pair("#c2410c", "#ff9152") // 在等你
+	BuoyFill     = pair("#e8590c", "#ff8a47")
+	BuoyWash     = s.LightDark(s.RGBA(232, 89, 12, 0.10), s.RGBA(255, 138, 71, 0.14))
+	Moss         = pair("#1c7350", "#62c79c") // 核对过了
+	MossWash     = s.LightDark(s.RGBA(28, 115, 80, 0.10), s.RGBA(98, 199, 156, 0.14))
+	Coral        = pair("#bf2c2c", "#ff7b72") // 出错了
+	CoralWash    = s.LightDark(s.RGBA(191, 44, 44, 0.09), s.RGBA(255, 123, 114, 0.14))
+	Accent       = s.Palette.Accent
+)
+
+// 字号。对话正文比控件大一号，读得久。
+const (
+	SizeCaption float32 = 11
+	SizeSmall   float32 = 12
+	SizeLabel   float32 = 13
+	SizeBody    float32 = 14
+	SizeTitle   float32 = 15
+	SizeHero    float32 = 22
+)
+
+// 文字样式。
+var (
+	Caption = s.Of(s.FontSize(SizeCaption), s.TextColor(Tertiary))
+	Small   = s.Of(s.FontSize(SizeSmall), s.TextColor(Secondary))
+	Label   = s.Of(s.FontSize(SizeLabel), s.TextColor(Text))
+	Strong  = s.Of(s.FontSize(SizeLabel), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Body    = s.Of(s.FontSize(SizeBody), s.LineHeight(BodyLeading), s.TextColor(Text))
+	Title   = s.Of(s.FontSize(SizeTitle), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Hero    = s.Of(s.FontSize(SizeHero), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
+	Mono    = s.Of(s.Font("monospace"), s.FontSize(SizeSmall), s.TextColor(Text))
+	Figures = s.FontFeatures("tnum") // 数字等宽，变的时候不跳
+	OneLine = s.SingleLine(true)
+)
+
+// BodyLeading 是正文行高，是字体自身行高的倍数。
+const BodyLeading float32 = 1.32
+
+// CodeLeading 是代码和差异的行高，DIP。
+const CodeLeading float32 = 19
+
+// 间距，四的倍数，加一个 2 用来贴近。
+const (
+	Hair float32 = 2
+	XS   float32 = 4
+	SM   float32 = 8
+	MD   float32 = 12
+	LG   float32 = 16
+	XL   float32 = 24
+	XXL  float32 = 32
+)
+
+// 圆角。外圈等于内圈加边距，套着的两层才同心。
+const (
+	RadiusChip    float32 = 5
+	RadiusControl float32 = 8
+	RadiusRow     float32 = 10
+	RadiusCard    float32 = 14
+	RadiusBubble  float32 = 18
+	RadiusPanel   float32 = 18
+	RadiusRound   float32 = 999
+)
+
+// 尺寸。
+const (
+	WindowWidth    float32 = 1240
+	WindowHeight   float32 = 820
+	WindowMinWidth float32 = 560
+
+	SidebarWidth   float32 = 264
+	InspectorWidth float32 = 296
+	PanelInset     float32 = 8 // 玻璃面板离窗口边
+	BarHeight      float32 = 52
+	Column         float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
+	BubbleShare    float32 = 78  // 你的话最宽占这一栏的百分之几
+	RowHeight      float32 = 56
+	Control        float32 = 28
+	LineRow        float32 = 34 // 卡片里一行文件、一个输入框
+	Composer       float32 = 44
+	FaceRow        float32 = 36
+	FaceBar        float32 = 28
+	FaceInline     float32 = 18
+	FaceHero       float32 = 88
+	SendButton     float32 = 30
+	StopSquare     float32 = 10
+	FieldInset     float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
+	TrayThumb      float32 = 48
+	Latest         float32 = 34
+	Thumb          float32 = 220 // 图片附件最长的一边
+	Glyph          float32 = 15  // 图标
+	GlyphSmall     float32 = 12
+
+	// 窗口窄到这里，先收右栏，再收左栏。
+	FoldInspector float32 = 1040
+	FoldSidebar   float32 = 760
+)
+
+func spring(ms int, bounce float64) ui.Animation {
+	return ui.Animation{Spring: ui.SpringOptions{Duration: time.Duration(ms) * time.Millisecond, Bounce: bounce}}
+}
+
+// 动效。默认都不回弹，只有手甩出去的才弹一下。
+var (
+	Slide = spring(360, 0)    // 栏和面板进出
+	Quick = spring(220, 0)    // 小东西出现、展开
+	Press = spring(140, 0)    // 按下
+	Toss  = spring(400, 0.18) // 带着手的速度
+
+	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
+	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
+)
+
+// PressScale 是按下时缩到多少。
+const PressScale float32 = 0.97
+
+// Apply 让窗口用这套主题，并跟着系统的强调色、对比度走。
+func Apply(c *ui.Context) {
+	light, dark := *ui.LightTheme(), *ui.DarkTheme()
+	for _, t := range []*ui.Theme{&light, &dark} {
+		pick := func(col s.Color) s.Color {
+			l, d, ok := col.Pair()
+			switch {
+			case !ok:
+				return col
+			case t.Dark:
+				return d
+			}
+			return l
+		}
+		t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = pick(Canvas), pick(Sheet), pick(Hover), pick(Pressed)
+		t.Border, t.Text, t.TextMuted = pick(Line), pick(Text), pick(Secondary)
+		t.Danger, t.Warning, t.Success = pick(Coral), pick(Buoy), pick(Moss)
+		t.FontSize, t.Radius = SizeLabel, RadiusControl
+		t.FocusRingWidth, t.FocusRingOffset = 3, 0
+	}
+	ui.Effect(func() {
+		p := c.Preferences()
+		l, d := light.WithPreferences(p), dark.WithPreferences(p)
+		if p.Accent.IsSet() {
+			l, d = l.WithAccent(p.Accent), d.WithAccent(p.Accent)
+		}
+		c.SetThemes(l, d)
+	})
+}
+
+// Sea 是一头鲸鱼待的那片水：天、鲸鱼、水面以下。水是半透明的，盖在鲸鱼身上。
+type Sea struct{ Sky, Body, Water s.Color }
+
+func sea(sky, body, water string) Sea {
+	return Sea{s.Hex(sky), s.Hex(body), s.Hex(water).Alpha(0.72)}
+}
+
+// Seas 是可选的几片水，按鲸鱼的名字挑。明暗和饱和度一个水平，放在一起是一家的。
+var Seas = []Sea{
+	sea("#2f6f98", "#eef6fa", "#1d5073"), // 近海
+	sea("#2c7d6b", "#eef8f4", "#185a4b"), // 海藻
+	sea("#6a63a8", "#f3f1fb", "#4a4384"), // 暮色
+	sea("#b07a36", "#fdf6ea", "#875718"), // 沙洲
+	sea("#ad5868", "#fdf1f3", "#83394a"), // 珊瑚
+	sea("#227f91", "#ecf8fa", "#0f5b6b"), // 冰面
+}
+
+// Still 是被卡住时的水：颜色退掉。
+var Still = sea("#66757f", "#dfe5e9", "#4b5962")
+
+// FaceCorner 是头像圆角占边长的多少。
+const FaceCorner float32 = 0.29
