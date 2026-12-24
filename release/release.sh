@@ -255,6 +255,24 @@ mkdir -p "$out"
 # What is released is a commit.
 git -C "$root" rev-parse HEAD >"$out/commit.txt"
 git -C "$root" status --porcelain >"$out/uncommitted.txt"
+# So is every module that go.mod takes from a folder next door. Its commit is
+# written down in modules.txt, go.mod doesn't say it.
+modules=$(CGO_ENABLED=0 GOOS=darwin GOARCH=$ARCH go -C "$MAIN" list -deps \
+	-f '{{with .Module}}{{with .Replace}}{{if not .Version}}{{$.Module.Path}} {{.Dir}}{{end}}{{end}}{{end}}' .)
+: >"$out/modules.txt"
+while read -r module dir; do
+	[ -n "$module" ] || continue
+	if ! commit=$(git -C "$dir" rev-parse HEAD 2>/dev/null); then
+		echo "$module comes from a folder that is not in git" >>"$out/uncommitted.txt"
+		continue
+	fi
+	echo "$module $commit" >>"$out/modules.txt"
+	git -C "$dir" status --porcelain . | sed "s|^|$module: |" >>"$out/uncommitted.txt"
+done < <(sort -u <<<"$modules")
+if [ -s "$out/modules.txt" ]; then
+	echo "From folders next door:"
+	sed 's/^/  /' "$out/modules.txt"
+fi
 if [ -s "$out/uncommitted.txt" ]; then
 	[ "$mode" = all ] && die "there are changes not committed:
 $(cat "$out/uncommitted.txt")

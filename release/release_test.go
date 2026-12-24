@@ -197,3 +197,48 @@ func TestAnUnfitBuildIsNotUploaded(t *testing.T) {
 		}
 	}
 }
+
+// go.mod may point at a module in a folder next door. Nothing records which
+// state of it goes into a release, so it has to be a commit too.
+func TestAChangedModuleFromNextDoorCountsAsNotCommitted(t *testing.T) {
+	r := prepared(t, "package main\n\nimport _ \"example.test/next\"\n\nfunc main() {}\n")
+	r.env["TRIAL"] = "1"
+	next := filepath.Join(r.dir, "next")
+	write(t, filepath.Join(next, "go.mod"), "module example.test/next\n", 0o644)
+	source := write(t, filepath.Join(next, "next.go"), "package next\n", 0o644)
+	git := func(args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", next, "-c", "user.name=t", "-c", "user.email=t@example.test"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("add", "go.mod", "next.go")
+	git("commit", "-q", "-m", "first")
+	mod := filepath.Join(r.env["MAIN"], "go.mod")
+	b, err := os.ReadFile(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, mod, string(b)+"require example.test/next v0.0.0\nreplace example.test/next => "+next+"\n", 0o644)
+
+	noted := func(file string) string {
+		r.run() // stops later, the program has no version
+		b, err := os.ReadFile(filepath.Join(r.env["OUT"], "1.2.3", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if s := noted("uncommitted.txt"); strings.Contains(s, "example.test/next") {
+		t.Errorf("a committed module is called changed:\n%s", s)
+	}
+	if s, want := noted("modules.txt"), "example.test/next "+git("rev-parse", "HEAD"); !strings.Contains(s, want) {
+		t.Errorf("modules.txt holds %q, want %q", s, want)
+	}
+	write(t, source, "package next // changed\n", 0o644)
+	if s := noted("uncommitted.txt"); !strings.Contains(s, "example.test/next") {
+		t.Errorf("the changed module is not mentioned:\n%s", s)
+	}
+}
