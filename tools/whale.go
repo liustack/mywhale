@@ -32,13 +32,15 @@ func (s *Server) addWhaleTools() {
 			"Use it when the matter belongs to that whale's duty. It costs the user money, so do not use it for what you can do yourself, "+
 			"and do not send thanks or acknowledgements.",
 		object(props{
-			"whale_id": number("Number of the other whale, from whale_list."),
-			"message":  str("What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.", MaxAsk),
-			"task_id":  taskArg(),
+			"whale_id":  number("Number of the other whale, from whale_list."),
+			"message":   str("What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.", MaxAsk),
+			"memory_id": memoryArg(),
+			"task_id":   taskArg(),
 		}, "whale_id", "message"),
 		func(ctx context.Context, c Caller, a struct {
-			WhaleID int64  `json:"whale_id"`
-			Message string `json:"message"`
+			WhaleID  int64  `json:"whale_id"`
+			Message  string `json:"message"`
+			MemoryID int64  `json:"memory_id"`
 			inTask
 		}) (string, error) {
 			var v check
@@ -47,10 +49,11 @@ func (s *Server) addWhaleTools() {
 				v.fail("whale_id %d: that is you, ask another whale.", a.WhaleID)
 			}
 			v.text("message", &a.Message, MaxAsk, true)
+			v.optional("memory_id", a.MemoryID)
 			if v.err != nil {
 				return "", v.err
 			}
-			if err := s.cfg.Backend.AskWhale(ctx, c, Ask{WhaleID: a.WhaleID, Message: a.Message}); err != nil {
+			if err := s.cfg.Backend.AskWhale(ctx, c, Ask{WhaleID: a.WhaleID, Message: a.Message, MemoryID: a.MemoryID}); err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("Sent to whale #%d. Its reply will come to you later, do not wait or send it again.", a.WhaleID), nil

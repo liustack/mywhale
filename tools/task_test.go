@@ -16,6 +16,9 @@ func TestTaskStart(t *testing.T) {
 		tools.NewTask{Title: "Sort photos", Brief: "Sort /p by date", Folder: "/p", TokenLimit: 90000},
 		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
 	long := func(n int) string { return strings.Repeat("a", n+1) }
+	e.ok(s, "task_start", args{"title": "Sort photos", "brief": "b", "memory_id": 12},
+		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Sort photos", Brief: "b", MemoryID: 12},
+		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
 	e.rejects(s,
 		bad{"task_start", args{"brief": "b"}, "title is required"},
 		bad{"task_start", args{"title": "t"}, "brief is required"},
@@ -23,6 +26,7 @@ func TestTaskStart(t *testing.T) {
 		bad{"task_start", args{"title": "t", "brief": long(tools.MaxBrief)}, "brief is too long"},
 		bad{"task_start", args{"title": "t", "brief": "b", "folder": "~/p"}, "folder must be an absolute path"},
 		bad{"task_start", args{"title": "t", "brief": "b", "token_limit": -1}, "token_limit must be"},
+		bad{"task_start", args{"title": "t", "brief": "b", "memory_id": -1}, "memory_id must be"},
 	)
 }
 

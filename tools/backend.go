@@ -133,6 +133,7 @@ type NewTask struct {
 	Brief      string
 	Folder     string // where to work, empty for the task's own
 	TokenLimit int64  // 0 for no limit of its own
+	MemoryID   int64  // the memory it is done for, 0 for none
 }
 
 // Task is a long task.
@@ -216,8 +217,9 @@ type Whale struct {
 
 // Ask is a message handed to another whale.
 type Ask struct {
-	WhaleID int64
-	Message string
+	WhaleID  int64
+	Message  string
+	MemoryID int64 // the memory it is done for, 0 for none
 }
 
 // Proposal is a whale the user is asked to create.

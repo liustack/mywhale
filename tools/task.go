@@ -19,6 +19,7 @@ func (s *Server) addTaskTools() {
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
 			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
+			"memory_id":   memoryArg(),
 			"task_id":     taskArg(),
 		}, "title", "brief"),
 		func(ctx context.Context, c Caller, a struct {
@@ -26,6 +27,7 @@ func (s *Server) addTaskTools() {
 			Brief      string `json:"brief"`
 			Folder     string `json:"folder"`
 			TokenLimit int64  `json:"token_limit"`
+			MemoryID   int64  `json:"memory_id"`
 			inTask
 		}) (string, error) {
 			var v check
@@ -33,10 +35,11 @@ func (s *Server) addTaskTools() {
 			v.text("brief", &a.Brief, MaxBrief, true)
 			v.path("folder", &a.Folder, false)
 			v.optional("token_limit", a.TokenLimit)
+			v.optional("memory_id", a.MemoryID)
 			if v.err != nil {
 				return "", v.err
 			}
-			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit})
+			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID})
 			if err != nil {
 				return "", err
 			}

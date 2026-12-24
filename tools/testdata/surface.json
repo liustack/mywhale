@@ -1,5 +1,5 @@
 {
-  "fingerprint": "baa818066c355b75be7d888d4c7716fd182f85b7651a5c52889b458fb33c7c44",
+  "fingerprint": "dadc07f395109b61fe9c12663d220d7cbf50a780955a6c885d15df58866d82cf",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -541,6 +541,10 @@
             "maxLength": 1024,
             "type": "string"
           },
+          "memory_id": {
+            "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
+            "type": "integer"
+          },
           "task_id": {
             "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
             "type": "integer"
@@ -568,6 +572,10 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "memory_id": {
+            "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
+            "type": "integer"
+          },
           "message": {
             "description": "What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.",
             "maxLength": 4000,

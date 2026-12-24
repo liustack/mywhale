@@ -189,6 +189,11 @@ func list(description string, items map[string]any, max int) map[string]any {
 	return map[string]any{"type": "array", "description": description, "items": items, "maxItems": max}
 }
 
+func memoryArg() map[string]any {
+	return number("Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. " +
+		"The user is shown it as the reason.")
+}
+
 func taskArg() map[string]any {
 	return number("Only inside a long task: the task number you were given. Leave it out in the main chat.")
 }
