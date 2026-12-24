@@ -87,6 +87,7 @@ type outgoing struct {
 	alone     bool
 	unwatched bool   // it is not the user who set it off
 	news      string // what the whale is to be told in any case, if it cannot go out
+	folder    string // dsh has to know of it first
 	cause     cause
 }
 
@@ -171,7 +172,10 @@ func (c *conversation) next() {
 	resting := c.atRest()
 	if resting {
 		c.held = false
-		folder := ""
+		var folders []string
+		if i, ok := c.pick(true); ok && c.outbox[i].folder != "" {
+			folders = append(folders, c.outbox[i].folder)
+		}
 		if c.work != nil {
 			// A task has no session of its own to look after between turns.
 			if len(c.outbox) == 0 {
@@ -181,12 +185,12 @@ func (c *conversation) next() {
 			if !c.keepWithin() {
 				return
 			}
-			folder = c.work.dir
+			folders = append(folders, c.work.dir)
 		} else if len(c.outbox) == 0 && c.session == nil {
 			c.rest()
 			return
 		}
-		p, v := c.e.keeper.enter(c.who(), folder)
+		p, v := c.e.keeper.enter(c.who(), folders...)
 		switch v {
 		case refused:
 			if c.work != nil {

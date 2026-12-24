@@ -57,6 +57,8 @@ func noticeText(n Notice) string {
 		return "例行任务盯的文件夹读不到了，读得到了再接着盯。" + n.Detail
 	case NoticeWatchLoop:
 		return "这件例行任务像是在自己触发自己，先不接着跑了：" + n.Detail
+	case NoticeFolderLater:
+		return "批准了。等大家手上的事做完，它才能动这个文件夹：" + n.Detail
 	case NoticeMemory:
 		return memoryText(*n.Memory)
 	}

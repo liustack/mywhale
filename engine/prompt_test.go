@@ -77,6 +77,12 @@ func TestHandoffsArePinned(t *testing.T) {
 	pinned(t, "handoff.txt", got+"\n"+engine.AnswerText(h)+"\n")
 }
 
+func TestDecisionsArePinned(t *testing.T) {
+	pinned(t, "decisions.txt", strings.Join([]string{
+		engine.FolderText("/a/发票", true), engine.FolderText("/a/发票", false), engine.WhaleMadeText(2, "阿白"), engine.WhaleTurnedDownText("阿白"),
+	}, "\n")+"\n")
+}
+
 func TestNoteIsPinned(t *testing.T) {
 	was := memory.Memory{ID: 4, Content: "周报用英文", Resident: true}
 	now := was

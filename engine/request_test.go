@@ -1,0 +1,218 @@
+package engine_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+func names(w *enginetest.World) string {
+	w.T.Helper()
+	all, err := w.Whales(ctx, true)
+	w.Must(err)
+	var out []string
+	for _, x := range all {
+		out = append(out, x.Name)
+	}
+	return strings.Join(out, " ")
+}
+
+func folders(w *enginetest.World, id int64) []string {
+	w.T.Helper()
+	all, err := w.Whales(ctx, true)
+	w.Must(err)
+	for _, x := range all {
+		if x.ID == id {
+			return x.Folders
+		}
+	}
+	return nil
+}
+
+// real gives a new folder by the path that has no links in it.
+func real(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// It must never happen that a whale is made without the user agreeing.
+func TestAWhaleIsOnlyMadeWhenTheUserAgrees(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		propose := func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "阿白", "duty": "管账"})
+			if answer, refused := turn.Ours("whale_propose", args{"name": "小蓝", "duty": "x"}); !refused {
+				t.Errorf("a name that is taken: %s", answer)
+			}
+			if answer, refused := turn.Ours("whale_propose", args{"name": "阿白", "duty": "x"}); !refused {
+				t.Errorf("proposed twice: %s", answer)
+			}
+		}
+		w.Dsh.Play(id, propose)
+		w.Say(id, "账太多了")
+		w.Sleep(time.Hour)
+		a := w.Waits()
+		if names(w) != "小蓝" || a.Tool != "whale_propose" || !strings.Contains(string(a.Args), "管账") {
+			t.Errorf("whales %s, the card %+v", names(w), a)
+		}
+		// The card outlives what usually ends one.
+		w.Say(id, "回头再说")
+		w.Must(w.Stop(ctx, id))
+		w.Restart()
+		w.Kill()
+		if b := w.Waits(); names(w) != "小蓝" || b.ID != a.ID || b.MessageID != a.MessageID {
+			t.Errorf("whales %s, the card %+v", names(w), b)
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(5 * time.Second)
+		if names(w) != "小蓝 阿白" {
+			t.Errorf("whales: %s", names(w))
+		}
+		if err := w.Approve(ctx, a.ID); err == nil || names(w) != "小蓝 阿白" {
+			t.Errorf("agreed twice: %v, whales %s", err, names(w))
+		}
+		w.Say(id, "好")
+		contains(t, "the whale is told", w.Dsh.Chat(id)[0].Text, "阿白", "agreed")
+
+		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("whale_propose", args{"name": "小黑", "duty": "x"}) })
+		w.Say(id, "再来一头")
+		w.Must(w.Deny(ctx, w.Waits().ID))
+		w.Say(id, "算了")
+		if names(w) != "小蓝 阿白" {
+			t.Errorf("whales after a no: %s", names(w))
+		}
+		contains(t, "the whale is told", w.Dsh.Chat(id)[2].Text, "小黑", "did not agree")
+	})
+}
+
+// It must never happen that a whale gets into a folder without the user agreeing.
+func TestAFolderIsOnlyOpenedWhenTheUserAgrees(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		dir := real(t)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "发票在那里"}); refused {
+				t.Error(answer)
+			}
+		})
+		w.Say(id, "归发票")
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("好") })
+		w.Say(other, "忙一会")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		// The other whale is at work, so dsh cannot be set up anew yet, and the
+		// whale must not be told that it may go ahead.
+		if got := folders(w, id); !slices.Equal(got, []string{dir}) {
+			t.Errorf("folders: %v", got)
+		}
+		if n := len(w.Dsh.Chat(id)); n != 1 {
+			t.Errorf("%d messages before dsh knows of it", n)
+		}
+		contains(t, "conversation", chat(w, id), "notice folder_later")
+		w.Sleep(2 * time.Minute)
+		starts := w.Dsh.Starts()
+		if last := starts[len(starts)-1].Presets; !slices.Equal(last[0].Folders, []string{dir}) || len(last[1].Folders) != 0 {
+			t.Errorf("dsh is set up with %+v", last)
+		}
+		contains(t, "then it is told", w.Dsh.Chat(id)[1].Text, dir, "may write")
+	})
+}
+
+func TestAFolderThatIsRefused(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := real(t)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("folder_request", args{"path": dir, "reason": "x"}) })
+		w.Say(id, "归发票")
+		starts := len(w.Dsh.Starts())
+		w.Must(w.Deny(ctx, w.Waits().ID))
+		if got := folders(w, id); len(got) != 0 || len(w.Dsh.Starts()) != starts {
+			t.Errorf("folders after a no: %v", got)
+		}
+		w.Say(id, "接着")
+		contains(t, "it is told", w.Dsh.Chat(id)[1].Text, dir, "did not agree")
+	})
+}
+
+func TestFoldersThatAreNotAskedFor(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := real(t)
+		data, err := filepath.EvalSymlinks(w.Dir)
+		w.Must(err)
+		link := filepath.Join(dir, "link")
+		w.Must(os.Symlink(data, link))
+		for name, path := range map[string]string{
+			"what is not there": "/no/such", "a file": "/etc/hosts", "its own": filepath.Join(w.Dir, "whales", "1"),
+			"the data of the app": data, "a folder around it": filepath.Dir(data), "a link to it": link,
+		} {
+			if answer, refused := whaleTool(w, id, nil, "folder_request", args{"path": path, "reason": "x"}); !refused {
+				t.Errorf("%s: %s", name, answer)
+			}
+		}
+		if all, _ := w.Waiting(ctx); len(all) != 0 {
+			t.Errorf("waiting: %+v", all)
+		}
+	})
+}
+
+func TestATaskWaitsForAFolder(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := real(t)
+		k := w.StartTask(id, "归档", func(t *enginetest.Turn) {
+			t.Ours("folder_request", args{"path": dir, "reason": "x"})
+			t.Say("等你点头")
+		}, func(t *enginetest.Turn) {
+			w.Must(os.WriteFile(filepath.Join(dir, "a"), nil, 0o644))
+			t.Done("好了", evidence{"kind": "file", "path": filepath.Join(dir, "a")})
+		})
+		w.Sleep(2 * time.Hour)
+		if k := phase(t, w, k.ID, engine.TaskAwaitingApproval); len(k.Asks) != 1 {
+			t.Errorf("it waits with %+v", k.Asks)
+		}
+		contains(t, "the card is in the chat", chat(w, id), "approval pending: x")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskVerified)
+	})
+}
+
+func TestTheCardOfAStoppedTaskIsWithdrawn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := real(t)
+		k := w.StartTask(id, "归档", func(t *enginetest.Turn) { t.Ours("folder_request", args{"path": dir, "reason": "x"}) })
+		a := w.Waits()
+		w.Must(w.StopTask(ctx, k.ID))
+		if err := w.Approve(ctx, a.ID); err == nil || len(folders(w, id)) != 0 {
+			t.Errorf("approved for a task that is over: %v", err)
+		}
+		contains(t, "conversation", chat(w, id), "approval cancelled: x")
+	})
+}
+
+func TestApprovingAFolderThatIsGone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := filepath.Join(real(t), "a")
+		w.Must(os.Mkdir(dir, 0o755))
+		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("folder_request", args{"path": dir, "reason": "x"}) })
+		w.Say(id, "归发票")
+		w.Must(os.Remove(dir))
+		w.Must(os.Symlink("/", dir)) // something else by the same name
+		if err := w.Approve(ctx, w.Waits().ID); !errors.Is(err, engine.ErrFolder) || len(folders(w, id)) != 0 {
+			t.Errorf("approved: %v, folders %v", err, folders(w, id))
+		}
+	})
+}

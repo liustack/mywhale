@@ -194,7 +194,7 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 		}
 		return f(c, r)
 	}
-	if r.TaskID != 0 {
+	if r.TaskID != 0 && !r.Standing {
 		return e.onTask(ctx, r.TaskID, decide)
 	}
 	c, err := e.conversation(r.WhaleID)
@@ -209,6 +209,9 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 // again, and passes if it asks for the very same thing.
 func (e *Engine) Approve(ctx context.Context, id int64) error {
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+		if r.Standing {
+			return c.grant(r)
+		}
 		if r.Status == approval.Expired {
 			if c.work != nil && c.work.phase != task.Interrupted {
 				return ErrTaskGoesOn
@@ -237,6 +240,9 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 // whale asked in one go are dismissed together.
 func (e *Engine) Deny(ctx context.Context, id int64) error {
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+		if r.Standing {
+			return c.turnDown(r)
+		}
 		if _, err := e.approvals.Deny(e.ctx, id); err != nil {
 			return err
 		}

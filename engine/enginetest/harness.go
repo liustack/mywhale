@@ -32,7 +32,8 @@ import (
 type Disk struct {
 	mu       sync.Mutex
 	sessions map[string]place
-	taken    map[string]bool // requests, by session and number
+	taken    map[string]bool  // requests, by session and number
+	tasks    map[string]int64 // session to the long task it is told it does
 	last     int
 }
 
@@ -43,7 +44,9 @@ type place struct {
 	aside       bool
 }
 
-func NewDisk() *Disk { return &Disk{sessions: map[string]place{}, taken: map[string]bool{}} }
+func NewDisk() *Disk {
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}}
+}
 
 // Forget loses a session, so that it cannot be resumed.
 func (d *Disk) Forget(session string) {
@@ -108,7 +111,6 @@ type Faults struct {
 type session struct {
 	id string
 	place
-	task    int64 // from the first message of a long task
 	turn    *Turn
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
@@ -505,7 +507,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 // begin starts a turn. mu is held.
 func (h *Harness) begin(s *session, p engine.Prompt, scene Scene) {
 	if m := taskNumber.FindStringSubmatch(p.Text); s.aside && m != nil {
-		s.task, _ = strconv.ParseInt(m[1], 10, 64)
+		h.disk.mu.Lock()
+		h.disk.tasks[s.id], _ = strconv.ParseInt(m[1], 10, 64)
+		h.disk.mu.Unlock()
 	}
 	switch {
 	case scene != nil:
@@ -830,9 +834,9 @@ func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bo
 
 // Task gives the number of the long task the turn is in.
 func (t *Turn) Task() int64 {
-	t.h.mu.Lock()
-	defer t.h.mu.Unlock()
-	return t.s.task
+	t.h.disk.mu.Lock()
+	defer t.h.disk.mu.Unlock()
+	return t.h.disk.tasks[t.s.id]
 }
 
 // Dir is where the session works.

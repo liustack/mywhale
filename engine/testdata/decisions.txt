@@ -1,0 +1,4 @@
+The user agreed: you may write to /a/发票 now.
+The user did not agree to let you write to /a/发票. Do not ask for it again unless they bring it up.
+The user agreed to the whale you proposed: 阿白 is there now, as whale #2.
+The user did not agree to the whale you proposed, 阿白. Do not propose it again unless they bring it up.

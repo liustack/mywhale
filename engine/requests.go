@@ -1,0 +1,283 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+// The application carries these requests out itself, once the user agrees. No
+// call of dsh waits for them, so they last until they are decided. The names
+// are in Ask.Tool, and Ask.Args holds a proposal or a folderWish.
+const (
+	AskNewWhale = "whale_propose"
+	AskFolder   = "folder_request"
+)
+
+// maxProposals is how many whales can be proposed at a time.
+const maxProposals = 3
+
+type proposal struct {
+	Name string `json:"name"`
+	Duty string `json:"duty"`
+}
+
+type folderWish struct {
+	Path string `json:"path"`
+}
+
+func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Proposal) error {
+	at, err := b.e.locate(ctx, c, AskNewWhale)
+	if err != nil {
+		return err
+	}
+	all, err := b.e.whales.Whales(ctx, true)
+	if err != nil {
+		return err
+	}
+	for _, w := range all {
+		if strings.EqualFold(oneLine(w.Name), oneLine(p.Name)) {
+			return refuse("There is a whale called %s already, see whale_list. Ask that one, or propose another name.", p.Name)
+		}
+	}
+	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{oneLine(p.Name), p.Duty}, func(pending []approval.Request) error {
+		for _, r := range pending {
+			var had proposal
+			if json.Unmarshal(r.Detail, &had) == nil && strings.EqualFold(had.Name, oneLine(p.Name)) {
+				return refuse("The user is looking at that proposal already. Wait for what they say.")
+			}
+		}
+		if len(pending) >= maxProposals {
+			return refuse("The user has %d proposals to look at already. Wait for what they say.", len(pending))
+		}
+		return nil
+	})
+}
+
+func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.FolderRequest) error {
+	e := b.e
+	at, err := e.locate(ctx, c, AskFolder)
+	if err != nil {
+		return err
+	}
+	real, err := realFolder(r.Path)
+	if err != nil {
+		return refuse("There is no folder %s. Check the path.", r.Path)
+	}
+	w, err := e.whales.Whale(ctx, c.WhaleID)
+	if err != nil {
+		return err
+	}
+	if w.Permission == whale.PermissionReadOnly {
+		return refuse("The user has set you to read only, so a folder would not help. Tell them what you would need to change.")
+	}
+	if ok, err := e.canWrite(ctx, c.WhaleID, real); err != nil {
+		return err
+	} else if ok {
+		return refuse("You may write to %s already. Go ahead.", r.Path)
+	}
+	if err := e.keepOut(real); err != nil {
+		return err
+	}
+	return e.request(ctx, at, AskFolder, r.Reason, folderWish{real}, func(pending []approval.Request) error {
+		for _, r := range pending {
+			var had folderWish
+			if r.WhaleID == c.WhaleID && json.Unmarshal(r.Detail, &had) == nil && had.Path == real {
+				return refuse("The user is looking at that request already. Wait for what they say.")
+			}
+		}
+		return nil
+	})
+}
+
+// keepOut refuses the folder with the records of the application, and any
+// around it: a whale that could write there could agree to its own requests.
+func (e *Engine) keepOut(real string) error {
+	own, err := realFolder(e.cfg.Dir)
+	if err != nil {
+		return err
+	}
+	if within(real, own) || within(own, real) {
+		return refuse("%s holds the records of this app, which no whale may write to. Ask for a narrower folder.", real)
+	}
+	return nil
+}
+
+// request puts a card in front of the user, in the chat even when a long task
+// asks. check sees the pending ones of the same sort.
+func (e *Engine) request(ctx context.Context, at live, tool, reason string, args any, check func([]approval.Request) error) error {
+	detail, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	main, err := e.conversation(at.whale)
+	if err != nil {
+		return err
+	}
+	return main.call(ctx, func() error {
+		all, err := e.approvals.Pending(e.ctx)
+		if err != nil {
+			return err
+		}
+		if err := check(slices.DeleteFunc(all, func(r approval.Request) bool { return r.Tool != tool || !r.Standing })); err != nil {
+			return err
+		}
+		r, err := e.approvals.Open(e.ctx, approval.New{
+			WhaleID: at.whale, TaskID: at.task, Kind: askApproval, Tool: tool, Summary: reason, Detail: detail, Standing: true,
+		})
+		if err != nil {
+			return err
+		}
+		main.showRequest(r)
+		if w := e.worker(at.task); w != nil {
+			w.post(func() {
+				w.work.waitFor[r.ID] = true
+				w.publish()
+			})
+		}
+		return nil
+	})
+}
+
+// showRequest puts the card of a request into the chat, or finds the one there
+// is.
+func (c *conversation) showRequest(r approval.Request) {
+	id, ok := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: r.Summary, Ref: r.ID, ClientKey: fmt.Sprintf("request-%d", r.ID)})
+	if ok {
+		c.e.cards.Store(r.ID, id)
+	}
+}
+
+// closeRequest shows in the chat that a request is decided.
+func (c *conversation) closeRequest(id int64) {
+	if card, ok := c.e.cards.LoadAndDelete(id); ok {
+		c.changed(card.(int64))
+	}
+}
+
+// grant does what a request asked for. It is done before the request counts as
+// allowed: should the application go away in between, the user sees the card
+// again, and not a yes that led to nothing.
+func (c *conversation) grant(r approval.Request) error {
+	if r.Status != approval.Pending {
+		return approval.ErrDecided
+	}
+	e := c.e
+	switch r.Tool {
+	case AskNewWhale:
+		var p proposal
+		if err := json.Unmarshal(r.Detail, &p); err != nil {
+			return err
+		}
+		made, err := e.CreateWhale(e.ctx, NewWhale{Name: p.Name, Duty: p.Duty})
+		if err != nil {
+			return err
+		}
+		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
+			return err
+		}
+		c.tellAsker(r, WhaleMadeText(made.ID, p.Name), "", false)
+	case AskFolder:
+		var f folderWish
+		if err := json.Unmarshal(r.Detail, &f); err != nil {
+			return err
+		}
+		if real, err := realFolder(f.Path); err != nil || real != f.Path {
+			return fmt.Errorf("%w: %s", ErrFolder, f.Path)
+		}
+		w, err := e.whales.Whale(e.ctx, c.whale)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(w.Folders, f.Path) {
+			all := append(slices.Clone(w.Folders), f.Path)
+			if err := e.UpdateWhale(e.ctx, c.whale, WhaleUpdate{Folders: &all}); err != nil {
+				return err
+			}
+		}
+		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
+			return err
+		}
+		if e.keeper.waitsForRest() {
+			c.notice(Notice{Kind: NoticeFolderLater, Detail: f.Path}, "")
+		}
+		c.tellAsker(r, FolderText(f.Path, true), f.Path, true)
+	default:
+		return fmt.Errorf("engine: nothing to do for a request of %s", r.Tool)
+	}
+	c.closeRequest(r.ID)
+	c.next()
+	return nil
+}
+
+func (c *conversation) turnDown(r approval.Request) error {
+	if _, err := c.e.approvals.Deny(c.e.ctx, r.ID); err != nil {
+		return err
+	}
+	c.closeRequest(r.ID)
+	var p proposal
+	var f folderWish
+	if err := json.Unmarshal(r.Detail, &p); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(r.Detail, &f); err != nil {
+		return err
+	}
+	text := FolderText(f.Path, false)
+	if r.Tool == AskNewWhale {
+		text = WhaleTurnedDownText(p.Name)
+	}
+	c.tellAsker(r, text, "", false)
+	return nil
+}
+
+// tellAsker gives the answer to whoever asked. A long task goes on with it,
+// and so does the chat with goOn. Otherwise it is told with the next message.
+// folder is one that dsh has to know before the answer is of use.
+func (c *conversation) tellAsker(r approval.Request, text, folder string, goOn bool) {
+	rest := func(main *conversation) {
+		if !goOn || r.TaskID != 0 {
+			main.check(main.e.store.addNews(main.e.ctx, main.whale, "- "+text, false))
+			return
+		}
+		main.outbox = append(main.outbox, outgoing{
+			request: fmt.Sprintf("request-%d", r.ID), text: noteOpen + "\n" + text + " Go on with what you needed it for.\n" + noteClose,
+			news: "- " + text, alone: true, folder: folder,
+		})
+		main.next()
+	}
+	if w := c.e.worker(r.TaskID); w != nil && w.post(func() {
+		delete(w.work.waitFor, r.ID)
+		if !w.work.atWork() || w.work.ending != nil {
+			w.inChat(rest)
+			return
+		}
+		w.work.nudged = false
+		w.tell("request", noteOpen+"\n"+text+" Go on with the task.\n"+noteClose)
+		w.outbox[len(w.outbox)-1].folder = folder
+		w.next()
+	}) {
+		return
+	}
+	rest(c)
+}
+
+// reconcileRequests finds the cards of the requests that are still open.
+func (e *Engine) reconcileRequests(ctx context.Context) error {
+	all, err := e.approvals.Pending(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range all {
+		if r.Standing {
+			e.byWhale[r.WhaleID].showRequest(r)
+		}
+	}
+	return nil
+}

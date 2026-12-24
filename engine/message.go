@@ -45,6 +45,7 @@ type Message struct {
 	Run     *Run     // for whale.KindRoutine
 	Handoff *Handoff // for whale.KindHandoff
 	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
+	Files   []File   // for whale.KindFile
 	// Outcome marks the line at the end of a long task, next to the card it
 	// began with.
 	Outcome bool
@@ -95,6 +96,7 @@ const (
 	NoticeMemory      NoticeKind = "memory"       // see Memory
 	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read
 	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
+	NoticeFolderLater NoticeKind = "folder_later" // a folder is granted once the others are done
 )
 
 // Notice is what the application itself put into the conversation.
@@ -176,6 +178,13 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		out.Task = &k
+	case whale.KindFile:
+		if err := json.Unmarshal(m.Data, &out.Files); err != nil {
+			return out, err
+		}
+		for i := range out.Files {
+			out.Files[i].File = fileState(out.Files[i].Path)
+		}
 	case whale.KindHandoff:
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
 			return out, err

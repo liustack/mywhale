@@ -474,7 +474,7 @@ func (c *conversation) closeWork() {
 	for id := range k.waitFor {
 		_, err := c.e.approvals.Cancel(c.e.ctx, id)
 		c.check(err)
-		c.e.cards.Delete(id)
+		c.inChat(func(main *conversation) { main.closeRequest(id) })
 	}
 	c.publish()
 	if c.session != nil {

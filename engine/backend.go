@@ -13,10 +13,7 @@ import (
 
 // backend does what the whales ask for through tools. It is called on the
 // goroutines of the tool server.
-type backend struct {
-	notYet
-	e *Engine
-}
+type backend struct{ e *Engine }
 
 var _ tools.Backend = backend{}
 

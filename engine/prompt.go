@@ -314,6 +314,23 @@ func AnswerText(h Handoff) string {
 	return fmt.Sprintf("Whale %s answered what you asked it:\n%s\nIts reply:\n%s", oneLine(h.To.Name), quoted(h.Text), quoted(h.Answer))
 }
 
+// FolderText says what the user decided about a folder.
+func FolderText(path string, granted bool) string {
+	if granted {
+		return "The user agreed: you may write to " + path + " now."
+	}
+	return "The user did not agree to let you write to " + path + ". Do not ask for it again unless they bring it up."
+}
+
+// WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
+func WhaleMadeText(id int64, name string) string {
+	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d.", oneLine(name), id)
+}
+
+func WhaleTurnedDownText(name string) string {
+	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
+}
+
 // ContinueText asks the whale to pick up after an error, when the user presses
 // try again.
 const ContinueText = noteOpen + `

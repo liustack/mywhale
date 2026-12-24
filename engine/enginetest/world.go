@@ -296,6 +296,8 @@ func Line(m engine.Message) string {
 		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
 	case m.Task != nil && m.Outcome:
 		return fmt.Sprintf("task outcome %s: %s", m.Task.Phase, m.Text)
+	case len(m.Files) > 0:
+		return fmt.Sprintf("files %d: %s", len(m.Files), m.Text)
 	case m.Handoff != nil:
 		return fmt.Sprintf("handoff %s: %s", m.Handoff.Status, m.Text)
 	case m.Run != nil:

@@ -70,10 +70,10 @@ const (
 )
 
 // enter asks to start something. After goAhead the session counts as busy
-// until leave. folder is one it has to be able to write to, or empty.
-func (k *keeper) enter(w who, folder string) (pass, verdict) {
+// until leave. It has to be able to write to the folders.
+func (k *keeper) enter(w who, folders ...string) (pass, verdict) {
 	k.mu.Lock()
-	p, v := k.admit(w, folder)
+	p, v := k.admit(w, folders)
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
@@ -81,7 +81,7 @@ func (k *keeper) enter(w who, folder string) (pass, verdict) {
 	return p, v
 }
 
-func (k *keeper) admit(w who, folder string) (pass, verdict) {
+func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 	switch {
 	case k.problem != "":
 		return pass{}, refused
@@ -95,8 +95,9 @@ func (k *keeper) admit(w who, folder string) (pass, verdict) {
 	}
 	p := k.running.Presets[i]
 	if !k.active[w] && k.dirty() {
-		if folder != "" && !p.reaches(folder) {
+		if slices.ContainsFunc(folders, func(f string) bool { return !p.reaches(f) }) {
 			k.needs[w.whale] = true
+			return pass{}, wait
 		}
 		if len(k.needs) > 0 && (w.task != 0 || !k.tasksAtWork()) {
 			return pass{}, wait
@@ -164,6 +165,13 @@ func (k *keeper) forgetResident(whaleID int64) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	delete(k.resident, whaleID)
+}
+
+// waitsForRest says that dsh is to be set up anew once everybody is at rest.
+func (k *keeper) waitsForRest() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.running != nil && !k.closed && k.dirty() && len(k.active) > 0
 }
 
 // isOpen says that dsh runs and is not about to be restarted.
