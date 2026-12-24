@@ -26,14 +26,14 @@ func Diff() *editor.Theme {
 	return t
 }
 
-// Markdown 是鲸鱼的话的排法。代码只用三种颜色，不抢正文。
+// Markdown 是鲸鱼的话的排法。字号不写，跟着窗口的正文字号走。代码只用三种颜色，不抢正文。
 func Markdown() *markdown.Theme {
 	code := &markdown.CodeColors{Text: Text}
 	for k, c := range tokens {
 		code.Tokens[k].Color = c
 	}
 	return &markdown.Theme{
-		FontSize: SizeBody, LineHeight: BodyLeading, CodeLineHeight: 1.36,
+		LineHeight: BodyLeading, CodeLineHeight: 1.36,
 		Text: Text, Muted: Secondary, Link: Accent, Strong: Text, StrongWeight: s.Semibold,
 		Code: Text, CodeBackground: Sheet, CodeSize: 0.88, InlineCodeSize: 0.9, InlineCodePadding: 0.28,
 		BlockSpacing: 0.72, ItemSpacing: 0.3, ListIndent: 1.5,

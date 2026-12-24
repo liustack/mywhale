@@ -92,7 +92,7 @@ func settled(r Request, fresh bool) {
 	case Lapsed:
 		icon, ink, word = "clock.badge.xmark.fill", theme.Tertiary, "过期了，要它重新发起"
 	}
-	ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Control)).Children(func() {
+	ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
 		if r.Verdict == Approved {
 			kit.Tick(theme.IconBar, ink, fresh)
 		} else {
@@ -127,7 +127,7 @@ func change(c Change, start bool) {
 	kit.Inset(func() {
 		dir, name := path.Split(c.Path)
 		row := ui.ButtonBase().Label(c.Path).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).
-			Style(s.Width(s.Fill), s.Height(theme.LineRow), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
+			Style(s.Width(s.Fill), s.Height(theme.Pt(theme.LineRow)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 		row.Children(func() {
 			kit.Chevron(open.Get)
 			ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -149,7 +149,10 @@ func change(c Change, start bool) {
 		})
 		ui.Show(open, func() {
 			ui.Column().Style(s.Width(s.Fill), s.BorderWidth(0.5, 0, 0, 0), s.BorderColor(theme.Line)).Children(func() {
-				editor.DiffView(d).Style(s.Width(s.Fill))
+				ui.DynamicOn(theme.Ratio, func(by float32) {
+					d.Font.Size = theme.SizeSmall * by
+					editor.DiffView(d).Style(s.Width(s.Fill))
+				})
 			})
 		})
 	})
@@ -162,7 +165,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 		if q.Picked >= 0 {
 			reply = q.Options[q.Picked].Title
 		}
-		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Control)).Children(func() {
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
 			kit.Tick(theme.IconBar, theme.Moss, fresh)
 			ui.Text(q.Ask).Style(theme.Small, theme.OneLine, s.Shrink(1))
 			ui.Text(reply).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine)
@@ -193,8 +196,8 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 				if t := own.Peek(); t != "" {
 					desk.Answer(q.ID, -1, t)
 				}
-			}).Label("自己写一句").FocusRing(false).Style(s.Width(s.Fill), s.Height(theme.LineRow), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
-				s.FontSize(theme.SizeLabel), s.Padding(0, theme.MD, 0, theme.MD*3), s.PlaceholderColor(theme.Tertiary))
+			}).Label("自己写一句").FocusRing(false).Style(s.Width(s.Fill), s.Height(theme.Pt(theme.LineRow)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
+				s.FontSize(theme.Pt(theme.SizeLabel)), s.Padding(0, theme.MD, 0, theme.MD*3), s.PlaceholderColor(theme.Tertiary))
 		})
 	}).Role(ui.RoleGroup).Label("在问你：" + q.Ask)
 }

@@ -132,7 +132,7 @@ func (w *Window) jumpDialog() {
 					return false
 				}
 				return true
-			}).Label("搜索和跳转").AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), s.FontSize(theme.SizeTitle+1), s.PlaceholderColor(theme.Tertiary))
+			}).Label("搜索和跳转").AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), s.FontSize(theme.Pt(theme.SizeTitle+1)), s.PlaceholderColor(theme.Tertiary))
 		})
 		ui.Box().Style(s.Width(s.Fill), s.Height(0.5), s.Background(theme.Line), s.Shrink(0))
 		ui.Show(func() bool { return len(found.Get()) > 0 }, func() {
@@ -149,7 +149,7 @@ func (w *Window) jumpDialog() {
 }
 
 func (w *Window) spot(sp spot) {
-	ui.Row().Style(s.Width(s.Fill), s.Height(theme.TrayRow), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Align(s.Center)).Children(func() {
 		if sp.whale != 0 {
 			k := w.Roster.Peek(sp.whale)
 			whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)

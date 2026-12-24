@@ -61,7 +61,7 @@ func TestNumberKeysSwitchWhales(t *testing.T) {
 	if got := d.title(t); !strings.HasPrefix(got, all[6].Name) {
 		t.Errorf("没有第九头鲸鱼，应当原地不动，到了 %q", got)
 	}
-	d.press(ui.Cmd, ui.Key0)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
 	if got := d.title(t); got != "等你处理" {
 		t.Errorf("应当在等你处理，在 %q", got)
 	}
@@ -508,5 +508,81 @@ func TestDecidedCardFoldsInsteadOfJumping(t *testing.T) {
 	}
 	if last == from {
 		t.Error("卡片收成一行，画面应当跟着收")
+	}
+}
+
+func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
+	d := open(t, setup{history: 40})
+	tall := func(what string) float32 {
+		t.Helper()
+		r, ok := d.Find(what)
+		if !ok {
+			t.Fatalf("找不到 %s", what)
+		}
+		return r.H
+	}
+	const said = "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
+	theirs, card, row := tall(said), tall("make release-check"), tall("想改 3 个文件，等你看一眼")
+	d.Key(ui.Cmd, ui.KeyEqual)
+	d.Key(ui.Cmd|ui.Shift, ui.KeyEqual)
+	d.Advance(settle)
+	for what, was := range map[string]float32{said: theirs, "make release-check": card, "想改 3 个文件，等你看一眼": row} {
+		if now := tall(what); now < was*1.2 {
+			t.Errorf("放大两档以后「%s」高 %v，原来 %v", what, now, was)
+		}
+	}
+	saved := d.win.Now()
+	again := open(t, setup{history: 40, saved: saved})
+	if r, ok := again.Find(said); !ok || r.H < theirs*1.2 {
+		t.Errorf("重开以后字又小了：%v，原来放大到 %v", r.H, tall(said))
+	}
+	d.Key(ui.Cmd, ui.Key0)
+	d.Advance(settle)
+	if now := tall(said); now != theirs {
+		t.Errorf("回到标准大小应当是 %v，得到 %v", theirs, now)
+	}
+	d.Key(ui.Cmd, ui.KeyMinus)
+	d.Advance(settle)
+	if now := tall(said); now >= theirs {
+		t.Errorf("缩小以后是 %v，原来 %v", now, theirs)
+	}
+	for range 9 {
+		d.Key(ui.Cmd, ui.KeyMinus)
+	}
+	d.Advance(settle)
+	if tall(said) < theirs*0.8 {
+		t.Error("最小的那档还得看得清")
+	}
+}
+
+func TestTextSizeIsAlsoInSettings(t *testing.T) {
+	d := open(t, setup{history: 40})
+	v := &app.Settings{Summon: ui.NewSignal(d.win.Summon()), Login: ui.NewSignal(false), Text: d.win.Text}
+	sheet := ui.NewTesterWith(v.View, 460, 240, ui.TesterOptions{Now: noon})
+	defer sheet.Close()
+	if err := sheet.Click("大"); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.win.Text.Peek(); got != 16 {
+		t.Errorf("选了大，正文应当是 16，得到 %v", got)
+	}
+	d.Key(ui.Cmd, ui.Key0)
+	sheet.Advance(settle)
+	if got := d.win.Text.Peek(); got != theme.SizeBody {
+		t.Errorf("Cmd+0 应当回到标准，得到 %v", got)
+	}
+}
+
+func TestTextSizeKeepsYourPlace(t *testing.T) {
+	d := open(t, setup{history: 200})
+	d.Scroll(ui.Point{X: 620, Y: 400}, 0, -2500)
+	d.Advance(settle)
+	was := d.win.Now().Places[fake.Main].Entry
+	for range 3 {
+		d.Key(ui.Cmd, ui.KeyEqual)
+	}
+	d.Advance(settle)
+	if now := d.win.Now().Places[fake.Main].Entry; now != was {
+		t.Errorf("放大以后，画面顶上从第 %d 条变成第 %d 条", was, now)
 	}
 }

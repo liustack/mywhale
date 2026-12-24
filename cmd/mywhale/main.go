@@ -170,7 +170,7 @@ func (d *desk) openSettings() {
 		return
 	}
 	v := &app.Settings{
-		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()),
+		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text,
 		SetSummon: func(k ui.KeyShortcut) error {
 			if err := d.bind(k); err != nil {
 				return err
@@ -187,6 +187,6 @@ func (d *desk) openSettings() {
 			d.bind(d.model.Summon())
 		}
 	}
-	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: 460, Height: 190, DisableResize: true, Content: ui.View(v.View)})
+	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: 460, Height: 236, DisableResize: true, Content: ui.View(v.View)})
 	d.settings.OnClosed(func() { d.settings = nil })
 }

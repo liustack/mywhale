@@ -121,7 +121,7 @@ func side(k Kind) int {
 // row 是一行：上面留多少白由和前一条的关系定。同一边的贴近，换人说话拉开。
 func (v *Stage) row(t *Thread, l *line) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Column), s.Dynamic(func() s.Attr {
+		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
 			prev := l.prev.Get()
 			gap := theme.XL
 			switch {
@@ -211,7 +211,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Coral)
-					ui.Text("没发出去").Style(s.FontSize(theme.SizeSmall), s.TextColor(theme.Coral))
+					ui.Text("没发出去").Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.TextColor(theme.Coral))
 					kit.Button("重试", kit.Quiet, func() { t.src.Retry(t.Whale, l.id) }).Style(s.Height(22), s.Padding(0, theme.SM))
 				}).Role(ui.RoleStatus)
 			case Sending:
@@ -298,7 +298,7 @@ func FileIcon(name string) string {
 }
 
 func fileChip(name, detail string) ui.Element {
-	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Composer), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MaxWidth(theme.Thumb*1.4)).Children(func() {
+	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Composer)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MaxWidth(theme.Thumb*1.4)).Children(func() {
 		kit.Icon(FileIcon(name), theme.IconBar, theme.Secondary)
 		ui.Column().Style(s.MinWidth(0)).Children(func() {
 			ui.Text(name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine).TruncateMiddle()
@@ -323,7 +323,7 @@ func (v *Stage) theirs(l *line) {
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
 func activity(l *line, a Activity) {
 	head := ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { l.open.Set(!l.open.Peek()) }).
-		Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
+		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 	head.Children(func() {
 		ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
@@ -362,7 +362,7 @@ func step(st Step) {
 			if st.Failed {
 				ink = theme.Coral
 			}
-			ui.Text(st.Output).Style(theme.Mono, s.FontSize(theme.SizeCaption), s.TextColor(ink), s.MaxLines(8), s.LineHeight(1.3))
+			ui.Text(st.Output).Style(theme.Mono, s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.MaxLines(8), s.LineHeight(1.3))
 		}
 	})
 }
@@ -415,7 +415,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 		icon, before, after, other = kit.HandIn, "", "交来", from
 	}
 	ui.ButtonBase().Label(from.Name+"交给"+to.Name+"："+h.What).OnClick(func() { v.Visit(other.ID) }).
-		Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
+		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed))).
 		Children(func() {
 			kit.Icon(icon, theme.IconNote, theme.Tertiary)

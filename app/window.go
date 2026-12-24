@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -20,6 +21,8 @@ type Window struct {
 	PickFiles func() []string
 	// Settings 打开设置。
 	Settings func()
+	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
+	Text *ui.Signal[float32]
 
 	sv Services
 	// at 是左栏选中的，0 是「等你处理」。whale 是最近看的那头鲸鱼。
@@ -63,6 +66,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 	if w.Roster.Peek(at).ID == 0 {
 		at = w.Roster.All.Peek()[0].ID
 	}
+	size := saved.TextSize
+	if !slices.Contains(theme.TextSizes, size) {
+		size = theme.SizeBody // 没选过，或者以后换了档
+	}
+	w.Text = ui.NewSignal(size)
 	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(at)
 	w.find = newFinder()
 	w.jump = newJump()
@@ -105,7 +113,7 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
-	theme.Apply(c)
+	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 
 	wide := func(least float32) func() bool { return func() bool { return c.Size().Get().Width >= least } }
@@ -279,7 +287,7 @@ func (w *Window) tray() {
 	chosen := func() bool { return w.at.Get() == 0 }
 	n := func() int { return len(w.items.Get()) }
 	b := ui.ButtonBase().Label(func() string { return "等你处理，" + kit.Count1(n()) + " 件" }).AccessSelected(chosen).OnClick(func() { w.Go(0) }).
-		Style(s.Width(s.Fill), s.Height(theme.TrayRow), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0),
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0),
 			s.Hover(s.Background(theme.Hover)), s.Dynamic(func() s.Attr {
 				if chosen() {
 					return s.Background(theme.Chosen)
@@ -333,7 +341,7 @@ func (w *Window) center(left, right *panel) {
 		ui.Show(dropping, func() {
 			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(theme.PanelInset), s.Bottom(theme.PanelInset), s.Left(theme.PanelInset), s.Right(theme.PanelInset),
 				s.Radius(theme.RadiusPanel), s.Background(theme.AccentWash), s.BorderWidth(2), s.BorderColor(theme.Accent), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Composer), s.Padding(0, theme.XL, 0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Background(theme.Raised)).Children(func() {
+				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Composer)), s.Padding(0, theme.XL, 0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Background(theme.Raised)).Children(func() {
 					kit.Icon("paperclip", theme.IconBar, theme.Accent)
 					ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Strong)
 				})
@@ -358,8 +366,8 @@ func (w *Window) talk(t *chat.Thread) {
 		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.XL, theme.LG, theme.XL))
 		foot.Children(func() {
 			// 放在发送按钮正上方。正文从左边起，右边最空，不压字。
-			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Column), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, theme.XS+1, theme.MD, 0)).Children(func() { chat.Latest(t) })
-			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Column+2*theme.ComposerOut), s.Gap(theme.SM))
+			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, theme.XS+1, theme.MD, 0)).Children(func() { chat.Latest(t) })
+			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column+2*theme.ComposerOut)), s.Gap(theme.SM))
 			in.Children(func() {
 				ui.DynamicOn(w.sick.Get, func(p health.Problem) {
 					if p != health.None {

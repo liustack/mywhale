@@ -21,8 +21,9 @@ func TestLook(t *testing.T) {
 	}{
 		"main":     {},
 		"approval": {saved: app.Saved{Whale: fake.Writer}},
+		"largest":  {saved: app.Saved{TextSize: 21}},
 		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
-		"tray":     {do: func(d *desk) { d.Key(ui.Cmd, ui.Key0) }},
+		"tray":     {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
 	}
 	for name, sc := range scenes {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {

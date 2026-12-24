@@ -56,9 +56,11 @@ var own = func() map[string]map[sfsymbols.Weight]*ui.SVG {
 // Icon 是一个图标，装饰用，读屏跳过。grade 是主题里的一档。
 func Icon(name string, grade theme.Icon, color s.Color) ui.Element {
 	if svg := own[name]; svg != nil {
-		return ui.Icon(svg[grade.Weight]).Style(s.Size(grade.Size), s.TextColor(color), s.Shrink(0)).AccessHidden(true)
+		return ui.Icon(svg[grade.Weight]).Style(s.Size(theme.Pt(grade.Size)), s.TextColor(color), s.Shrink(0)).AccessHidden(true)
 	}
-	return sfsymbols.Symbol(name).Size(grade.Size).Natural().Weight(grade.Weight).Color(color).AccessHidden(true)
+	sym := sfsymbols.Symbol(name)
+	ui.Effect(func() { sym.Size(grade.Size * theme.Ratio()) })
+	return sym.Natural().Weight(grade.Weight).Color(color).AccessHidden(true)
 }
 
 // Swap 在几个图标之间换，一个缩着淡出去，另一个长出来。一根弹簧管着，

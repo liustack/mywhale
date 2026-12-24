@@ -63,14 +63,16 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		}
 		return out
 	}, slices.Equal)
-	ui.List(ids, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) {
+	list := ui.List(ids, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) {
 		k := ui.NewMemo(func() Whale { return r.Find(id) })
 		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
 		r.row(k)
 	}).RowHeight(theme.RowHeight).Select(at).SelectionColor(theme.Chosen).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string { return Describe(r.Find(id)) }).
 		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Padding(0, theme.RowInset), s.Justify(s.Center))).
-		Label("鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		Label("鲸鱼")
+	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	ui.Effect(func() { list.RowHeight(theme.RowHeight * theme.Ratio()) })
 }
 
 // Looks 是现有鲸鱼的长相，新的一头避开它们的底色。
@@ -94,7 +96,7 @@ func (r *Roster) row(k *ui.Memo[Whale]) {
 				ui.Spacer()
 				ui.Text(func() string { return kit.When(k.Get().LastAt, r.Now()) }).Style(theme.Caption, theme.Figures, theme.OneLine, s.Shrink(0))
 			})
-			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.LineSmall)).Children(func() {
+			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.LineSmall))).Children(func() {
 				ui.Text(func() string { return k.Get().Line() }).Style(theme.Small, theme.OneLine, s.Grow(1), s.MinWidth(0))
 				ui.Show(func() bool { return k.Get().Waiting > 0 }, func() {
 					kit.Count(func() string { return strconv.Itoa(k.Get().Waiting) }, true)

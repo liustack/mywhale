@@ -60,16 +60,16 @@ func Button(label string, k Kind, do func()) ui.Element {
 func KeyButton(label, keys string, armed func() bool, k Kind, do func()) ui.Element {
 	rest, over, ink := buttonLook(k)
 	b := ui.ButtonBase().Label(label).OnClick(do).Style(
-		s.Height(theme.Control), s.Padding(0, theme.MD+theme.Hair), s.Gap(theme.SM), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.MD+theme.Hair), s.Gap(theme.SM), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Background(rest), s.Hover(s.Background(over)), Tactile)
 	b.Children(func() {
 		w := s.Medium
 		if k == Quiet {
 			w = s.Regular
 		}
-		ui.Text(label).Style(s.FontSize(theme.SizeLabel), s.FontWeight(w), s.TextColor(ink), theme.OneLine)
+		ui.Text(label).Style(s.FontSize(theme.Pt(theme.SizeLabel)), s.FontWeight(w), s.TextColor(ink), theme.OneLine)
 		ui.Show(armed, func() {
-			ui.Text(keys).Style(s.FontSize(theme.SizeCaption), s.TextColor(ink), s.Opacity(0.6)).AccessHidden(true)
+			ui.Text(keys).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.Opacity(0.6)).AccessHidden(true)
 		})
 	})
 	return b
@@ -132,7 +132,7 @@ func Count[V ui.StringValue](n V, waiting bool) ui.Element {
 	if waiting {
 		bg, ink = theme.BuoyFill, theme.OnFill
 	}
-	return ui.Text(n).Style(s.FontSize(theme.SizeCaption), s.FontWeight(s.Semibold), s.TextColor(ink), s.Background(bg),
+	return ui.Text(n).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Semibold), s.TextColor(ink), s.Background(bg),
 		s.Radius(theme.RadiusRound), s.Padding(1.5, 6), s.MinWidth(18), s.TextAlign(s.Center), theme.Figures, s.Shrink(0))
 }
 
@@ -189,7 +189,7 @@ func Chevron(open func() bool) ui.Element {
 
 // Heading 是一组东西的小标题。
 func Heading[V ui.StringValue](text V) ui.Element {
-	return ui.Text(text).Style(s.FontSize(theme.SizeCaption), s.FontWeight(s.Semibold), s.TextColor(theme.Tertiary), theme.OneLine).Role(ui.RoleHeading)
+	return ui.Text(text).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Semibold), s.TextColor(theme.Tertiary), theme.OneLine).Role(ui.RoleHeading)
 }
 
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
@@ -234,7 +234,7 @@ func Toasts(place s.Attr) {
 				}
 			})
 			if t.Action != "" {
-				t.ActionButton().Style(s.Height(theme.Control), s.Padding(0, theme.MD+theme.Hair), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(theme.Pressed), s.Hover(s.Background(theme.Chosen)), Tactile).
+				t.ActionButton().Style(s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.MD+theme.Hair), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(theme.Pressed), s.Hover(s.Background(theme.Chosen)), Tactile).
 					Children(func() { ui.Text(t.Action).Style(theme.Label, s.FontWeight(s.Medium)) })
 			}
 		})
@@ -266,8 +266,8 @@ func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 // Field 是一行的输入框。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.LineRow), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.Padding(0, theme.MD),
-		s.FontSize(theme.SizeBody), s.PlaceholderColor(theme.Tertiary))
+	f.Style(s.Height(theme.Pt(theme.LineRow)), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.Padding(0, theme.MD),
+		s.FontSize(theme.Pt(theme.SizeBody)), s.PlaceholderColor(theme.Tertiary))
 	return f
 }
 

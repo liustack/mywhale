@@ -83,16 +83,26 @@ const (
 	SizeHero    float32 = 22
 )
 
+// TextSizes 是对话正文能选的几档字号，中间那档 SizeBody 是标准。
+// 别的字、装字的行、图标按同样的比例跟着变，边距不变。
+var TextSizes = []float32{13, SizeBody, 16, 18, 21}
+
+// Ratio 是这个窗口的字比标准大几倍。
+func Ratio() float32 { return ui.Current().Theme().FontSize / SizeBody }
+
+// Pt 是跟着字号走的一个长度：字号本身，或者装着字的一行有多高。
+func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() } }
+
 // 文字样式。
 var (
-	Caption = s.Of(s.FontSize(SizeCaption), s.TextColor(Tertiary))
-	Small   = s.Of(s.FontSize(SizeSmall), s.TextColor(Secondary))
-	Label   = s.Of(s.FontSize(SizeLabel), s.TextColor(Text))
-	Strong  = s.Of(s.FontSize(SizeLabel), s.FontWeight(s.Semibold), s.TextColor(Text))
-	Body    = s.Of(s.FontSize(SizeBody), s.LineHeight(BodyLeading), s.TextColor(Text))
-	Title   = s.Of(s.FontSize(SizeTitle), s.FontWeight(s.Semibold), s.TextColor(Text))
-	Hero    = s.Of(s.FontSize(SizeHero), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
-	Mono    = s.Of(s.Font("monospace"), s.FontSize(SizeSmall), s.TextColor(Text))
+	Caption = s.Of(s.FontSize(Pt(SizeCaption)), s.TextColor(Tertiary))
+	Small   = s.Of(s.FontSize(Pt(SizeSmall)), s.TextColor(Secondary))
+	Label   = s.Of(s.FontSize(Pt(SizeLabel)), s.TextColor(Text))
+	Strong  = s.Of(s.FontSize(Pt(SizeLabel)), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Body    = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(BodyLeading), s.TextColor(Text))
+	Title   = s.Of(s.FontSize(Pt(SizeTitle)), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Hero    = s.Of(s.FontSize(Pt(SizeHero)), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
+	Mono    = s.Of(s.Font("monospace"), s.FontSize(Pt(SizeSmall)), s.TextColor(Text))
 	Figures = s.FontFeatures("tnum") // 数字等宽，变的时候不跳
 	OneLine = s.SingleLine(true)
 )
@@ -195,8 +205,11 @@ const Dimmed float32 = 0.55
 // PressScale 是按下时缩到多少。
 const PressScale float32 = 0.97
 
-// Apply 让窗口用这套主题，并跟着系统的强调色、对比度走。
-func Apply(c *ui.Context) {
+// Apply 让窗口用这套主题，字号是标准的那档。
+func Apply(c *ui.Context) { ApplyAt(c, func() float32 { return SizeBody }) }
+
+// ApplyAt 让窗口用这套主题，并跟着系统的强调色、对比度走。body 是对话正文的字号，会变。
+func ApplyAt(c *ui.Context, body func() float32) {
 	light, dark := *ui.LightTheme(), *ui.DarkTheme()
 	for _, t := range []*ui.Theme{&light, &dark} {
 		pick := func(col s.Color) s.Color {
@@ -212,11 +225,12 @@ func Apply(c *ui.Context) {
 		t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = pick(Canvas), pick(Sheet), pick(Hover), pick(Pressed)
 		t.Border, t.Text, t.TextMuted = pick(Line), pick(Text), pick(Secondary)
 		t.Danger, t.Warning, t.Success = pick(Coral), pick(Buoy), pick(Moss)
-		t.FontSize, t.Radius = SizeLabel, RadiusControl
+		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
 	}
 	ui.Effect(func() {
 		p := c.Preferences()
+		light.FontSize, dark.FontSize = body(), body()
 		l, d := light.WithPreferences(p), dark.WithPreferences(p)
 		if p.Accent.IsSet() {
 			l, d = l.WithAccent(p.Accent), d.WithAccent(p.Accent)

@@ -24,7 +24,7 @@ type Page struct {
 func (p *Page) View() {
 	ui.Show(func() bool { return len(p.Items.Get()) == 0 }, p.clear, func() {
 		ui.ScrollView().Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.XL, theme.XL, theme.XXL, theme.XL), s.Align(s.Center)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Column)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(p.Items, func(it Item) int64 { return it.ID }, p.item)
 			})
 		})
@@ -41,7 +41,7 @@ func (p *Page) item(it Item) {
 		ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true))).Children(func() {
 		k := p.Roster.Peek(it.Whale)
 		who := ui.ButtonBase().Label("去"+k.Name+"的对话").OnClick(func() { p.Visit(it.Whale, it.Entry) }).
-			Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
+			Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 		who.Children(func() {
 			whales.Face(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceInline)
 			ui.Text(k.Name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text))

@@ -9,6 +9,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/theme"
 )
 
 // TestTour 把每一种画面都拍一张，给人看，不比对。设了 MYWHALE_SHOTS 才跑。
@@ -155,13 +156,33 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-delete"+tag)
 
 		v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), Login: ui.NewSignal(true),
-			SetSummon: func(ui.KeyShortcut) error { return nil }, SetLogin: func(bool) error { return nil }, Recording: func(bool) {}}
-		sd := &desk{Tester: ui.NewTesterWith(v.View, 460, 162, ui.TesterOptions{Dark: dark})}
+			SetSummon: func(ui.KeyShortcut) error { return nil }, SetLogin: func(bool) error { return nil }, Recording: func(bool) {}, Text: ui.NewSignal[float32](theme.SizeBody)}
+		sd := &desk{Tester: ui.NewTesterWith(v.View, 460, 208, ui.TesterOptions{Dark: dark})}
 		sd.SetLocale("zh-CN")
 		sd.SetScale(2)
 		sd.Advance(time.Second)
 		sd.shoot(t, "settings"+tag)
 		sd.Close()
+	}
+}
+
+// TestTourText 拍每一档字号，看有没有哪里挤坏。
+func TestTourText(t *testing.T) {
+	if os.Getenv("MYWHALE_SHOTS") == "" {
+		t.Skip("要看图才跑")
+	}
+	for i, size := range theme.TextSizes {
+		tag := "-" + string(rune('0'+i))
+		d := open(t, setup{history: 40, saved: app.Saved{TextSize: size}})
+		d.shoot(t, "text-main"+tag)
+		d.Scroll(ui.Point{X: 620, Y: 420}, 0, -1200)
+		d.Advance(time.Second)
+		d.shoot(t, "text-back"+tag)
+		d = open(t, setup{history: 40, saved: app.Saved{TextSize: size, Whale: fake.Writer}})
+		d.shoot(t, "text-writer"+tag)
+		d.Key(ui.Cmd, ui.KeyK)
+		d.Advance(time.Second)
+		d.shoot(t, "text-jump"+tag)
 	}
 }
 

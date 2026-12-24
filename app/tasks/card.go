@@ -67,7 +67,7 @@ func Badge(p Phase) {
 		if p == Running || p == Claimed || p == Stopped {
 			word = theme.Secondary
 		}
-		ui.Text(Word(p)).Style(s.FontSize(theme.SizeSmall), s.FontWeight(s.Medium), s.TextColor(word), theme.OneLine)
+		ui.Text(Word(p)).Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.FontWeight(s.Medium), s.TextColor(word), theme.OneLine)
 	})
 }
 

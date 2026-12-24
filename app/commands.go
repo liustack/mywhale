@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
 )
 
 // Command 是一个命令。菜单、快捷键和 Cmd+K 都从同一张表来，不会各说各的。
@@ -93,6 +94,10 @@ func (w *Window) Commands() []Group {
 		{MenuView, []Command{
 			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
 			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: func() bool { return talking() && !t().Empty() }, On: w.right.Get, Do: w.toggleRight},
+			{},
+			{ID: "bigger", Icon: "textformat.size.larger", Title: "放大字", Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
+			{ID: "smaller", Icon: "textformat.size.smaller", Title: "缩小字", Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
+			{ID: "standard", Icon: "textformat.size", Title: "标准大小", Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
 		}},
 		{MenuGoing, w.places()},
 	}
@@ -103,7 +108,7 @@ func (w *Window) places() []Command {
 	out := []Command{
 		{ID: "jump", Icon: "magnifyingglass", Title: "搜索和跳转…", Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
 		{},
-		{ID: "inbox", Icon: kit.Inbox, Title: "等你处理", Key: key(ui.Cmd, ui.Key0), Do: func() { w.Go(0) }},
+		{ID: "inbox", Icon: kit.Inbox, Title: "等你处理", Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(0) }},
 	}
 	keys := [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range keys {
@@ -131,11 +136,15 @@ func (w *Window) shortcuts() {
 			if k.Key.IsZero() {
 				continue
 			}
-			ui.Shortcut(k.Key.Mods, k.Key.Key, func() {
+			do := func() {
 				if k.Ready == nil || ui.Untrack(k.Ready) {
 					k.Do()
 				}
-			})
+			}
+			ui.Shortcut(k.Key.Mods, k.Key.Key, do)
+			if k.ID == "bigger" { // 加号要按着 Shift 才打得出，两种都认
+				ui.Shortcut(ui.Cmd|ui.Shift, k.Key.Key, do)
+			}
 		}
 	}
 }

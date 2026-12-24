@@ -73,7 +73,7 @@ func (w *Window) findBar() {
 					return true
 				}
 				return false
-			}).Label("在对话里找").AutoFocus().FocusRing(false).Style(s.Width(theme.FindWidth), s.Height(theme.Control), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0, theme.XS), s.FontSize(theme.SizeLabel), s.PlaceholderColor(theme.Tertiary))
+			}).Label("在对话里找").AutoFocus().FocusRing(false).Style(s.Width(theme.FindWidth), s.Height(theme.Pt(theme.Control)), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0, theme.XS), s.FontSize(theme.Pt(theme.SizeLabel)), s.PlaceholderColor(theme.Tertiary))
 			ui.Text(func() string {
 				n := len(hits.Get())
 				switch {
