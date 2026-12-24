@@ -38,8 +38,8 @@ func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 			kit.Inset(func() {
 				for _, cmd := range r.Commands {
 					ui.Row().Style(s.Gap(theme.SM), s.Padding(theme.SM, theme.MD), s.Align(s.Baseline)).Children(func() {
-						ui.Text("$").Style(theme.Mono, s.TextColor(theme.Tertiary)).AccessHidden(true)
-						ui.Text(cmd).Style(theme.Mono, s.Grow(1), s.MinWidth(0)).Selectable()
+						ui.Text("$").Style(theme.Code, s.TextColor(theme.Tertiary)).AccessHidden(true)
+						ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable()
 					})
 				}
 			})
@@ -113,7 +113,7 @@ func small(c Change) bool {
 func diffOf(c Change) *editor.DiffState {
 	lang := editor.LanguageFor(path.Base(c.Path))
 	d := &editor.DiffState{Old: editor.NewBuffer(c.Before), New: editor.NewBuffer(c.After), Layout: editor.DiffUnified,
-		FitContent: true, ContextLines: 1, NoScrollbars: true, LineHeight: theme.CodeLeading, Font: editor.Font{Size: theme.SizeSmall}, Theme: theme.Diff()}
+		FitContent: true, ContextLines: 1, NoScrollbars: true, LineHeight: theme.CodeLeading, Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeSmall}, Theme: theme.Diff()}
 	d.Old.SetLanguage(lang)
 	d.New.SetLanguage(lang)
 	return d
@@ -131,8 +131,8 @@ func change(c Change, start bool) {
 		row.Children(func() {
 			kit.Chevron(open.Get)
 			ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(dir).Style(theme.Mono, s.TextColor(theme.Tertiary), theme.OneLine)
-				ui.Text(name).Style(theme.Mono, theme.OneLine, s.Shrink(0))
+				ui.Text(dir).Style(theme.Name, s.TextColor(theme.Tertiary), theme.OneLine)
+				ui.Text(name).Style(theme.Name, theme.OneLine, s.Shrink(0))
 			})
 			switch {
 			case c.New:
@@ -141,10 +141,10 @@ func change(c Change, start bool) {
 				ui.Text("删掉").Style(theme.Caption, s.TextColor(theme.Coral))
 			}
 			if added > 0 {
-				ui.Text("+"+strconv.Itoa(added)).Style(theme.Mono, s.TextColor(theme.Moss), s.Shrink(0))
+				ui.Text("+"+strconv.Itoa(added)).Style(theme.Name, s.TextColor(theme.Moss), s.Shrink(0))
 			}
 			if gone > 0 {
-				ui.Text("−"+strconv.Itoa(gone)).Style(theme.Mono, s.TextColor(theme.Coral), s.Shrink(0))
+				ui.Text("−"+strconv.Itoa(gone)).Style(theme.Name, s.TextColor(theme.Coral), s.Shrink(0))
 			}
 		})
 		ui.Show(open, func() {

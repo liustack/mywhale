@@ -160,7 +160,7 @@ func proof(e Evidence) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			st := theme.Label
 			if e.Kind == "command" {
-				st = theme.Mono
+				st = theme.Code
 			}
 			ui.Text(e.Title).Style(st, theme.OneLine)
 			ui.Text(e.Detail).Style(theme.Caption, theme.OneLine)

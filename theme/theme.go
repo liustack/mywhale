@@ -96,6 +96,9 @@ func Ratio() float32 { return ui.Current().Theme().FontSize / SizeBody }
 // Pt 是跟着字号走的一个长度：字号本身，或者装着字的一行有多高。
 func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() } }
 
+// CodeFont 是代码内容的字体，全应用只在这里定。别的字都用系统的无衬线字体。
+const CodeFont = "monospace"
+
 // 文字样式。
 var (
 	Caption = s.Of(s.FontSize(Pt(SizeCaption)), s.TextColor(Tertiary))
@@ -105,8 +108,9 @@ var (
 	Body    = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(BodyLeading), s.TextColor(Text))
 	Title   = s.Of(s.FontSize(Pt(SizeTitle)), s.FontWeight(s.Semibold), s.TextColor(Text))
 	Hero    = s.Of(s.FontSize(Pt(SizeHero)), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
-	Mono    = s.Of(s.Font("monospace"), s.FontSize(Pt(SizeSmall)), s.TextColor(Text))
-	Figures = s.FontFeatures("tnum") // 数字等宽，变的时候不跳
+	Name    = s.Of(s.FontSize(Pt(SizeLabel)), s.TextColor(Text), Figures)          // 文件名、路径、增减的数：是标签，不是代码
+	Code    = s.Of(s.Font(CodeFont), s.FontSize(Pt(SizeSmall)), s.TextColor(Text)) // 代码行、命令行、命令吐出来的字
+	Figures = s.FontFeatures("tnum")                                               // 数字等宽，变的时候不跳
 	OneLine = s.SingleLine(true)
 )
 

@@ -350,11 +350,18 @@ func activity(l *line, a Activity) {
 	})
 }
 
+// ran 是跑了一条命令，对象就是命令本身，照代码排。读的、改的、搜的是名字。
+const ran = "运行"
+
 func step(st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
 			ui.Text(st.Verb).Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
-			ui.Text(st.Object).Style(theme.Mono, theme.OneLine, s.Grow(1), s.MinWidth(0))
+			as := theme.Name
+			if st.Verb == ran {
+				as = theme.Code
+			}
+			ui.Text(st.Object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			if st.Took > 0 {
 				ui.Text(took(st.Took)).Style(theme.Caption, theme.Figures, s.Shrink(0))
 			}
@@ -364,7 +371,7 @@ func step(st Step) {
 			if st.Failed {
 				ink = theme.Coral
 			}
-			ui.Text(st.Output).Style(theme.Mono, s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.MaxLines(8), s.LineHeight(1.3))
+			ui.Text(st.Output).Style(theme.Code, s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.MaxLines(8), s.LineHeight(1.3))
 		}
 	})
 }

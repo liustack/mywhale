@@ -33,7 +33,7 @@ func Markdown() *markdown.Theme {
 		code.Tokens[k].Color = c
 	}
 	return &markdown.Theme{
-		LineHeight: BodyLeading, CodeLineHeight: 1.36,
+		CodeFont: CodeFont, LineHeight: BodyLeading, CodeLineHeight: 1.36,
 		Text: Text, Muted: Secondary, Link: Accent, Strong: Text, StrongWeight: s.Semibold,
 		Code: Text, CodeBackground: Sheet, CodeSize: 0.88, InlineCodeSize: 0.9, InlineCodePadding: 0.28,
 		BlockSpacing: 0.72, ItemSpacing: 0.3, ListIndent: 1.5,
