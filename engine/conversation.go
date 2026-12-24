@@ -1,0 +1,698 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/whale"
+)
+
+// conversation does everything to one whale's main chat, on one goroutine. All
+// fields below the actor belong to that goroutine.
+//
+// Nothing in it waits for dsh. A call runs beside it and its result is posted
+// back, and every function that may have freed the way ends in next, which
+// starts whatever comes next.
+type conversation struct {
+	*actor
+	e     *Engine
+	whale int64
+
+	pass     pass     // leave of the keeper, zero when at rest
+	down     bool     // dsh went away under a call, wait for it to come up
+	session  *session // nil until the first message, and between two sessions
+	attached int      // the process (pass.gen) that has the session open
+
+	outbox   []outgoing
+	calling  func()    // cancels the call under way, nil for none
+	sending  *outgoing // the message in that call, if it is one
+	awaiting string    // taken by dsh, but its turn has not begun
+	lastTurn string    // request of the latest turn that began
+	unsure   outgoing  // went wrong on its way, but dsh may have it
+	turn     *turn
+	jobs     map[string]string // background commands and what they are
+	asks     map[int64]*ask    // pending ones by number
+	stopping *stopping
+	quiet    bool // stopped, and the user has not spoken since
+	cutShort bool // the last turn did not get to its end
+
+	round      *round // tidying up, nobody sees it
+	compacting bool
+	renew      string // why the session is to be replaced, empty for not
+	full       bool   // the session is to be compacted
+	fullAt     int64  // not before this many tokens, after a compaction that did little
+	compacted  bool   // no step since the last compaction
+	aftermath  bool   // dsh compacted by itself, which has to be made up for
+	tidyFails  int
+	errors     int // failed turns in a row
+
+	resident     string // what dsh has as resident memories
+	residentLate bool   // it could not be told before this message
+	toldPersona  string // told in a message, as dsh has an older one
+	ageTimer     func()
+	toolsTimer   func()
+
+	unseen bool   // finished something the user has not looked at
+	status Status // as last published
+}
+
+// session is the dsh session of the main chat.
+type session struct {
+	whale.Segment
+	persona string // fingerprint
+	renewed bool
+}
+
+// outgoing is a message on its way to dsh: one of the user, or text of the
+// application that asks the whale to go on.
+type outgoing struct {
+	request string
+	message int64  // 0 for text
+	text    string // when message is 0
+}
+
+func userMessage(id int64) outgoing {
+	return outgoing{request: fmt.Sprintf("message-%d", id), message: id}
+}
+
+func newConversation(e *Engine, whaleID int64) *conversation {
+	return &conversation{
+		actor: newActor(), e: e, whale: whaleID, jobs: map[string]string{}, asks: map[int64]*ask{},
+		ageTimer: func() {}, status: Status{State: Idle},
+	}
+}
+
+// load takes up what the last run left, before the goroutine starts.
+func (c *conversation) load(ctx context.Context) error {
+	seg, ok, err := c.e.whales.CurrentSegment(ctx, c.whale)
+	if err != nil {
+		return err
+	}
+	if ok {
+		s := &session{Segment: seg}
+		if s.persona, s.renewed, err = c.e.store.session(ctx, seg.ID); err != nil {
+			return err
+		}
+		c.session = s
+	}
+	if _, ok, err := c.e.store.progress(ctx, c.whale); err != nil {
+		return err
+	} else if !ok {
+		if err := c.e.addProgress(ctx, c.whale); err != nil {
+			return err
+		}
+	}
+	sums, err := c.e.whales.Summaries(ctx)
+	if err != nil {
+		return err
+	}
+	c.unseen = sums[c.whale].Unread > 0
+	c.publish()
+	return nil
+}
+
+// addProgress starts the records of a whale at the present, so that it is not
+// told of changes older than itself.
+func (e *Engine) addProgress(ctx context.Context, whaleID int64) error {
+	_, last, err := e.memories.ChangesSince(ctx, whaleID, 0)
+	if err != nil {
+		return err
+	}
+	return e.store.addWhale(ctx, whaleID, last)
+}
+
+// atRest says that no turn runs and none is about to.
+func (c *conversation) atRest() bool { return c.turn == nil && c.awaiting == "" }
+
+// next starts whatever can be started now, and settles for being idle when
+// there is nothing.
+func (c *conversation) next() {
+	defer c.publish()
+	if c.calling != nil || c.stopping != nil || c.round != nil || c.compacting || c.down {
+		return
+	}
+	resting := c.atRest()
+	if resting {
+		if len(c.outbox) == 0 && c.session == nil {
+			c.rest()
+			return
+		}
+		p, v := c.e.keeper.enter(c.whale)
+		switch v {
+		case refused:
+			c.withdraw()
+			return
+		case wait:
+			return
+		}
+		if p.gen != c.pass.gen {
+			c.resident = p.preset.Resident
+		}
+		c.pass = p
+		c.checkSession()
+	} else if len(c.outbox) == 0 {
+		return
+	}
+	if c.session == nil || c.attached != c.pass.gen {
+		c.open()
+		return
+	}
+	cause := ""
+	if resting {
+		cause = c.roundDue()
+	}
+	if len(c.outbox) == 0 && cause == "" {
+		c.rest()
+		return
+	}
+	if !c.toolsReady() {
+		if resting {
+			c.rest()
+		}
+		return
+	}
+	switch {
+	case cause != "":
+		c.startRound(cause)
+	case !c.giveResident():
+		c.deliver()
+	}
+}
+
+// rest tells the keeper that dsh may be restarted as far as this whale goes.
+func (c *conversation) rest() {
+	if len(c.jobs) == 0 {
+		c.e.keeper.leave(c.whale)
+	}
+}
+
+// cameUp follows every start of dsh, and the end of trying to.
+func (c *conversation) cameUp() {
+	c.down = false
+	c.next()
+}
+
+// gone is for a call that found no process. The keeper may not know yet, so
+// asking it again right away would only find the same.
+func (c *conversation) gone() { c.down = c.e.keeper.isUp(c.pass.gen) }
+
+// harness makes one call to dsh beside this goroutine. then gets its result
+// back here.
+func (c *conversation) harness(limit time.Duration, call func(context.Context) error, then func(error)) {
+	ctx, cancel := c.e.timeout(limit)
+	c.calling = cancel
+	c.e.spawn(func() {
+		err := call(ctx)
+		cancel()
+		c.post(func() {
+			c.calling = nil
+			then(err)
+			if c.stopping != nil && !c.stopping.asked {
+				c.askStop()
+			}
+			c.next()
+		})
+	})
+}
+
+// open gets a session: the one there is back, or else a new one.
+func (c *conversation) open() {
+	h, dir, p := c.e.cfg.Harness, c.e.whaleDir(c.whale), c.pass
+	if s := c.session; s != nil {
+		c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+			return h.ResumeSession(ctx, s.SessionID, p.preset.Name, dir)
+		}, func(err error) {
+			switch {
+			case err == nil:
+				c.attached = p.gen
+				c.e.sessions.open(s.SessionID, c.whale, 0, true)
+				c.watchAge()
+			case errors.Is(err, ErrGone):
+				c.gone()
+			default:
+				// Nothing is lost with it: the next session is told what
+				// matters from our own records.
+				c.e.log(fmt.Errorf("engine: whale %d: resume: %w", c.whale, err))
+				c.endSession(renewLost, "")
+			}
+		})
+		return
+	}
+	var id string
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) (err error) {
+		id, err = h.NewSession(ctx, p.preset.Name, dir)
+		return err
+	}, func(err error) {
+		switch {
+		case err == nil:
+		case errors.Is(err, ErrGone):
+			c.gone()
+			return
+		default:
+			c.e.log(fmt.Errorf("engine: whale %d: new session: %w", c.whale, err))
+			c.withdraw()
+			c.fail(Failure{Problem: Broken, Detail: err.Error()})
+			return
+		}
+		ctx := c.e.ctx
+		seg, err := c.e.whales.OpenSegment(ctx, c.whale, 0, id, 0)
+		if err == nil {
+			err = c.e.store.addSession(ctx, seg.ID, c.whale, fingerprint(p.preset.Persona))
+		}
+		if err != nil {
+			c.broken(err)
+			return
+		}
+		c.session = &session{Segment: seg, persona: fingerprint(p.preset.Persona), renewed: true}
+		c.attached = p.gen
+		c.e.sessions.open(id, c.whale, 0, false)
+		c.watchAge()
+	})
+}
+
+// broken is for when our own database fails: what waits is given back to the
+// user instead of being tried for ever.
+func (c *conversation) broken(err error) {
+	c.e.log(fmt.Errorf("engine: whale %d: %w", c.whale, err))
+	c.withdraw()
+}
+
+// toolsReady says whether dsh has our tools for this whale. Without them the
+// whale would chat on with no memory and nobody would know, so nothing is sent
+// until they are there.
+func (c *conversation) toolsReady() bool {
+	if c.e.tools.Connected(c.whale) {
+		c.noToolsTimer()
+		return true
+	}
+	if len(c.outbox) > 0 && c.toolsTimer == nil {
+		c.toolsTimer = c.e.cfg.Clock.AfterFunc(c.e.cfg.ToolsWait, func() {
+			c.post(func() {
+				c.toolsTimer = nil
+				if !c.e.tools.Connected(c.whale) && len(c.outbox) > 0 {
+					c.e.health.report(NoMemory, c.whale, "")
+					c.publish()
+				}
+			})
+		})
+	}
+	return false
+}
+
+func (c *conversation) noToolsTimer() {
+	if c.toolsTimer != nil {
+		c.toolsTimer()
+		c.toolsTimer = nil
+	}
+}
+
+// giveResident hands dsh the resident memories when they have changed. It
+// reports whether that is under way.
+func (c *conversation) giveResident() bool {
+	core, err := c.e.memories.Core(c.e.ctx, c.whale)
+	if err != nil {
+		c.broken(err)
+		return true
+	}
+	text := memory.RenderCore(core)
+	if text == c.resident || c.residentLate {
+		return false
+	}
+	c.resident = text
+	name := c.pass.preset.Name
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+		return c.e.cfg.Harness.SetResident(ctx, name, text)
+	}, func(err error) {
+		if err != nil {
+			// The change itself is told in front of the message as well, so
+			// the chat need not wait. The next message tries again.
+			c.resident, c.residentLate = "", true
+			c.e.log(fmt.Errorf("engine: whale %d: resident memories: %w", c.whale, err))
+		}
+	})
+	return true
+}
+
+// deliver sends the first message of the outbox.
+func (c *conversation) deliver() {
+	o := c.outbox[0]
+	c.outbox = c.outbox[1:]
+	p, told, err := c.compose(o)
+	if err != nil {
+		c.broken(err)
+		c.undelivered(o)
+		return
+	}
+	p.Session, p.RequestID, p.Mode = c.session.SessionID, o.request, Steer
+	if c.atRest() {
+		p.Mode, c.awaiting = Queue, o.request
+	}
+	c.sending, c.quiet, c.cutShort, c.residentLate = &o, false, false, false
+	if o.message != 0 {
+		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0)
+	}
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+		return c.e.cfg.Harness.Send(ctx, p)
+	}, func(err error) {
+		c.sending = nil
+		// Its turn may have begun before the call came back, or although the
+		// call failed: then it was taken.
+		if err != nil && c.lastTurn != o.request {
+			if c.awaiting == o.request {
+				c.awaiting = ""
+			}
+			switch {
+			case c.stopping != nil:
+				c.unsure = o
+				c.undelivered(o)
+			case errors.Is(err, ErrGone):
+				c.gone()
+				c.outbox = append([]outgoing{o}, c.outbox...)
+			case errors.Is(err, ErrNoSession):
+				c.endSession(renewLost, "")
+				c.outbox = append([]outgoing{o}, c.outbox...)
+			default:
+				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
+				c.unsure = o
+				c.undelivered(o)
+			}
+			return
+		}
+		told()
+		if o.message != 0 {
+			c.sendState(o.message, whale.StateSent)
+		}
+	})
+}
+
+// compose writes what goes to dsh for a message. told records what it was told
+// along the way, once dsh has it.
+func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
+	ctx := c.e.ctx
+	before, _, err := c.e.store.progress(ctx, c.whale)
+	if err != nil {
+		return p, nil, err
+	}
+	var n Note
+	p.Text = o.text
+	if o.message != 0 {
+		m, err := c.e.whales.Message(ctx, o.message)
+		if err != nil {
+			return p, nil, err
+		}
+		p.Text, p.Attachments = m.Body, m.Attachments
+		if len(m.Data) > 0 {
+			n.Correction = true // only a rewritten message has any
+		}
+	}
+	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
+	if err != nil {
+		return p, nil, err
+	}
+	for _, ch := range all {
+		// What it changed itself it knows.
+		if ch.By != c.whale {
+			n.Changes = append(n.Changes, ch)
+		}
+	}
+	s := c.session
+	if n.Renewed = s.renewed; n.Renewed {
+		n.Handoff, n.HandoffAt = before.handoff, before.handoffAt
+		if n.Open, err = c.e.openItems(ctx, c.whale); err != nil {
+			return p, nil, err
+		}
+		recent, err := c.e.whales.RecentVerbatim(ctx, c.whale, c.e.cfg.RecentChars)
+		if err != nil {
+			return p, nil, err
+		}
+		for _, m := range recent {
+			n.Recent = append(n.Recent, Said{MessageID: m.ID, FromUser: m.Kind == whale.KindUser, At: m.CreatedAt, Text: m.Body})
+		}
+	}
+	w, err := c.e.whales.Whale(ctx, c.whale)
+	if err != nil {
+		return p, nil, err
+	}
+	// The setup with the new persona is waiting for the other whales.
+	persona := PersonaText(w)
+	if persona != c.pass.preset.Persona && persona != c.toldPersona {
+		n.Persona = persona
+	}
+	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
+	return p, func() {
+		if last != before.told {
+			c.check(c.e.store.setTold(c.e.ctx, c.whale, last))
+		}
+		if n.Renewed && c.session == s {
+			s.renewed = false
+			c.check(c.e.store.setRenewed(c.e.ctx, s.ID, false))
+		}
+		if n.Persona != "" {
+			c.toldPersona = n.Persona
+		}
+	}, nil
+}
+
+// openItems reads what is unfinished from the records. Long tasks at work
+// belong here too once there are any.
+func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, error) {
+	all, err := e.approvals.Pending(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []OpenItem
+	for _, r := range all {
+		if r.WhaleID != whaleID {
+			continue
+		}
+		o := OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(r.Tool + " " + summary(r.Detail) + ". " + r.Summary)}
+		if r.Kind == askQuestion {
+			o = OpenItem{Kind: "the user's answer", Text: r.Summary}
+		}
+		out = append(out, o)
+	}
+	return out, nil
+}
+
+// withdraw gives up on everything that has not been sent.
+func (c *conversation) withdraw() {
+	for _, o := range c.outbox {
+		c.undelivered(o)
+	}
+	c.outbox = nil
+}
+
+func (c *conversation) undelivered(o outgoing) {
+	if o.message != 0 {
+		c.sendState(o.message, whale.StateFailed)
+	}
+}
+
+func (c *conversation) sendState(id int64, s whale.State) {
+	c.check(c.e.whales.SetSendState(c.e.ctx, id, s))
+	c.changed(id)
+}
+
+// check logs an error of our own database. The records are then behind what
+// happened, which the next start puts right.
+func (c *conversation) check(err error) {
+	if err != nil {
+		c.e.log(fmt.Errorf("engine: whale %d: %w", c.whale, err))
+	}
+}
+
+// add puts a line into the conversation and tells the interface.
+func (c *conversation) add(n whale.NewMessage) (int64, bool) {
+	n.WhaleID = c.whale
+	if c.session != nil {
+		n.SegmentID = c.session.ID
+	}
+	m, err := c.e.whales.Append(c.e.ctx, n)
+	if err != nil {
+		c.check(err)
+		return 0, false
+	}
+	c.emitMessage(MessageAdded, m)
+	return m.ID, true
+}
+
+func (c *conversation) changed(id int64) {
+	m, err := c.e.whales.Message(c.e.ctx, id)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	c.emitMessage(MessageChanged, m)
+}
+
+func (c *conversation) emitMessage(kind EventKind, m whale.Message) {
+	v, err := c.e.view(c.e.ctx, m)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	c.e.events.emit(Event{Kind: kind, WhaleID: c.whale, MessageID: v.ID, Message: &v})
+}
+
+// notice puts a line of the application into the conversation. key, when not
+// empty, keeps it to one.
+func (c *conversation) notice(n Notice, key string) {
+	data, err := json.Marshal(n)
+	if err != nil {
+		panic(err) // only strings and numbers
+	}
+	c.add(whale.NewMessage{Kind: whale.KindSystem, Body: noticeText(n), Data: data, ClientKey: key})
+}
+
+// Outgoing is what the user sends.
+type Outgoing struct {
+	// Key is made by the interface for each message. The same one again adds
+	// nothing.
+	Key         string
+	Text        string
+	Attachments []Attachment
+}
+
+var (
+	// ErrNoKey refuses a message that could not be told from its repetition.
+	ErrNoKey = errors.New("engine: a message needs a key")
+	ErrEmpty = errors.New("engine: nothing to send")
+	// ErrNotLast refuses to rewrite anything but the user's last message.
+	ErrNotLast = errors.New("engine: only the last message can be rewritten")
+)
+
+func (o Outgoing) check() error {
+	switch {
+	case o.Key == "":
+		return ErrNoKey
+	case strings.TrimSpace(o.Text) == "" && len(o.Attachments) == 0:
+		return ErrEmpty
+	}
+	return nil
+}
+
+// Send stores a message as being sent and returns it. Delivery goes on behind
+// and shows in its state. While the whale is at work the message joins what it
+// is doing.
+func (e *Engine) Send(ctx context.Context, whaleID int64, o Outgoing) (Message, error) {
+	return e.send(ctx, whaleID, o, 0)
+}
+
+func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int64) (Message, error) {
+	if err := o.check(); err != nil {
+		return Message{}, err
+	}
+	c, err := e.conversation(whaleID)
+	if err != nil {
+		return Message{}, err
+	}
+	var out Message
+	err = c.call(ctx, func() error {
+		n := whale.NewMessage{WhaleID: whaleID, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments}
+		if amends != 0 {
+			last, err := c.lastUserMessage()
+			if err != nil {
+				return err
+			}
+			if last.ClientKey != o.Key && last.ID != amends {
+				return ErrNotLast
+			}
+			n.Data, _ = json.Marshal(userData{Amends: amends})
+			if last.ClientKey != o.Key {
+				c.stop()
+			}
+		}
+		// A key that is known gives the message there is. Whether it is new
+		// shows in its number: they only grow.
+		before, err := e.whales.Before(e.ctx, whaleID, 0, 0, 1)
+		if err != nil {
+			return err
+		}
+		m, err := e.whales.Append(e.ctx, n)
+		if err != nil {
+			return err
+		}
+		if out, err = e.view(e.ctx, m); err != nil {
+			return err
+		}
+		if len(before) > 0 && m.ID <= before[0].ID {
+			return nil
+		}
+		c.unseen = false
+		c.emitMessage(MessageAdded, m)
+		c.outbox = append(c.outbox, userMessage(m.ID))
+		c.post(c.next)
+		return nil
+	})
+	return out, err
+}
+
+func (c *conversation) lastUserMessage() (whale.Message, error) {
+	before := int64(0)
+	for {
+		ms, err := c.e.whales.Before(c.e.ctx, c.whale, 0, before, 50)
+		if err != nil {
+			return whale.Message{}, err
+		}
+		if len(ms) == 0 {
+			return whale.Message{}, whale.ErrMessageNotFound
+		}
+		for i := len(ms) - 1; i >= 0; i-- {
+			if ms[i].Kind == whale.KindUser {
+				return ms[i], nil
+			}
+		}
+		before = ms[0].ID
+	}
+}
+
+// Retry sends a message again that did not get through.
+func (e *Engine) Retry(ctx context.Context, messageID int64) error {
+	m, err := e.whales.Message(ctx, messageID)
+	if err != nil {
+		return err
+	}
+	c, err := e.conversation(m.WhaleID)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, func() error {
+		if err := e.whales.SetSendState(e.ctx, messageID, whale.StateSending); err != nil {
+			return err
+		}
+		c.changed(messageID)
+		c.outbox = append(c.outbox, userMessage(messageID))
+		c.post(c.next)
+		return nil
+	})
+}
+
+// Rewrite sends the user's last message again in other words. What the whale
+// was doing for the old one is stopped first. dsh cannot take a message back,
+// so the whale is told that the new one counts, and both stay in the record.
+// Message.Amends lets the interface fold the old one away.
+func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Message, error) {
+	m, err := e.whales.Message(ctx, messageID)
+	if err != nil {
+		return Message{}, err
+	}
+	if m.Kind != whale.KindUser {
+		return Message{}, ErrNotLast
+	}
+	return e.send(ctx, m.WhaleID, o, messageID)
+}
+
+// pickUp goes on after a problem the user says is solved.
+func (c *conversation) pickUp(p Problem) {
+	defer c.next()
+	if !c.cutShort || p == NoMemory {
+		return
+	}
+	c.cutShort = false
+	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("continue-%d", c.e.now().UnixNano()), text: ContinueText})
+}
