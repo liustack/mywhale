@@ -151,6 +151,7 @@ func (w *Window) follow() {
 	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.All.Set(w.sv.Whales.Whales()); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
+	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell("出错了", err) }) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
 		if id != 0 {
 			w.whale.Set(id)

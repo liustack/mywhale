@@ -28,4 +28,6 @@ type Services struct {
 	Artifacts     artifacts.Shelf
 	Health        health.Monitor
 	Now           func() time.Time
+	// Faults 把没有地方返回的错交给 fn，比如读不出对话、存不下草稿。可能来自任何协程。
+	Faults func(fn func(error)) (stop func())
 }

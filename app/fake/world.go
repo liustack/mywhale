@@ -100,6 +100,7 @@ func (w *World) Services() app.Services {
 	return app.Services{
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Now: w.now,
+		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
 	}
 }
 
@@ -390,6 +391,14 @@ func (p pod) Rename(id int64, name string) error {
 
 func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
+}
+
+func (p pod) Reorder(ids []int64) error {
+	p.w.mu.Lock()
+	slices.SortStableFunc(p.w.whales, func(a, b whales.Whale) int { return slices.Index(ids, a.ID) - slices.Index(ids, b.ID) })
+	p.w.mu.Unlock()
+	p.w.changed()
+	return nil
 }
 
 func (p pod) Seen(id int64) {

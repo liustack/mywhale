@@ -1,14 +1,17 @@
 package app_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
 )
 
 // 第一次打开，一头鲸鱼都没有：直接问名字，起完就能说话。
@@ -38,5 +41,20 @@ func TestLookingClearsDone(t *testing.T) {
 	all := d.world.Services().Whales.Whales()
 	if k := all[slices.IndexFunc(all, func(k whales.Whale) bool { return k.ID == fake.Main })]; k.State != whales.Idle {
 		t.Errorf("正看着它，它却还是 %s", k.State)
+	}
+}
+
+// 没有地方返回的错，窗口里说出来。
+func TestFaultsShow(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	sv := world.Services()
+	var tell func(error)
+	sv.Faults = func(fn func(error)) func() { tell = fn; return func() {} }
+	tt := ui.NewTesterWith(app.NewWindow(sv, app.Saved{}).View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+	defer tt.Close()
+	tell(errors.New("读不出对话"))
+	tt.Advance(time.Second)
+	if !tt.HasText("读不出对话") {
+		t.Error("出了错，窗口里没说")
 	}
 }
