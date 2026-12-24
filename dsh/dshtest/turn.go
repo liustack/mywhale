@@ -55,6 +55,7 @@ type job struct {
 	status, detail     string
 	started            int64
 	foreground, hidden bool
+	stubborn           bool
 }
 
 // ask is an approval or question dsh waits on.
@@ -711,6 +712,9 @@ type Job struct {
 func (j *Job) Finish(status, detail string) {
 	j.x.s.with(func() { j.x.settle(j.j, status, detail) })
 }
+
+// IgnoreKill makes the command live on when dsh ends it.
+func (j *Job) IgnoreKill() { j.x.s.with(func() { j.j.stubborn = true }) }
 
 // Background starts a command that outlives the turn.
 func (t *Turn) Background(command string) *Job {

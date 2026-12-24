@@ -5,8 +5,8 @@ test:
 
 # Runs the installed dsh with your DeepSeek login. Needs network, costs tokens.
 test-dsh:
-	go vet -tags dsh ./dsh
-	go test -tags dsh -count=1 -v -run '^TestReal' ./dsh
+	go vet -tags dsh ./dsh ./dsh/harness
+	go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
 
 lint:
 	go vet ./...

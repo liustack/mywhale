@@ -888,6 +888,9 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 				if j.status != "running" {
 					return obj{"outcome": "already-finished"}, nil
 				}
+				if j.stubborn {
+					return obj{"outcome": "requested"}, nil
+				}
 				sess.settle(j, "killed", "signal: SIGTERM; cancelled by the user")
 				return obj{"outcome": "requested"}, nil
 			}
