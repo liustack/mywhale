@@ -3,6 +3,7 @@ package avatar
 import (
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Point 是画布上的一个点，x 向右，y 向下。
@@ -13,11 +14,6 @@ func (p Point) sub(q Point) Point     { return Point{p.X - q.X, p.Y - q.Y} }
 func (p Point) mul(k float64) Point   { return Point{p.X * k, p.Y * k} }
 func lerp(a, b, t float64) float64    { return a + (b-a)*t }
 func mix(a, b Point, t float64) Point { return Point{lerp(a.X, b.X, t), lerp(a.Y, b.Y, t)} }
-func polar(deg, r float64) Point {
-	s, c := math.Sincos(deg * math.Pi / 180)
-	return Point{c * r, s * r}
-}
-func (p Point) unit() Point { return p.mul(1 / math.Hypot(p.X, p.Y)) }
 func (p Point) rotate(deg float64) Point {
 	s, c := math.Sincos(deg * math.Pi / 180)
 	return Point{p.X*c - p.Y*s, p.X*s + p.Y*c}
@@ -120,30 +116,72 @@ func (p Path) mapped(f func(Point) Point) Path {
 	return out
 }
 
-// curve 画一条依次穿过各点的光滑曲线。
-func curve(pts []Point, closed bool) Path {
+// points 读一串坐标，两个数一个点。
+func points(s string) []Point {
+	f := strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' || r == '\t' })
+	out := make([]Point, len(f)/2)
+	for i := range out {
+		out[i] = Point{number(f[2*i]), number(f[2*i+1])}
+	}
+	return out
+}
+
+func number(s string) float64 {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		panic("avatar: 坐标写错了: " + s)
+	}
+	return v
+}
+
+// curve 是一段三次贝塞尔：起点、两个控制点、终点。
+type curve [4]Point
+
+func (c curve) at(t float64) Point {
+	a, b := mix(c[0], c[1], t), mix(c[1], c[2], t)
+	d := mix(c[2], c[3], t)
+	return mix(mix(a, b, t), mix(b, d, t), t)
+}
+
+// from 是 t 之后的那一截，to 是 t 之前的那一截。
+func (c curve) from(t float64) curve {
+	b, d := mix(c[1], c[2], t), mix(c[2], c[3], t)
+	return curve{c.at(t), mix(b, d, t), d, c[3]}
+}
+
+func (c curve) to(t float64) curve {
+	a, b := mix(c[0], c[1], t), mix(c[1], c[2], t)
+	return curve{c[0], a, mix(a, b, t), c.at(t)}
+}
+
+// round 用控制点围出一圈闭合的曲线（三次 B 样条）。处处曲率连续，不会有折角，
+// 鲸鱼看着像捏出来的，靠的就是它。
+func round(pts []Point) []curve {
 	n := len(pts)
-	at := func(i int) Point {
-		if closed {
-			return pts[(i+n)%n]
-		}
-		return pts[min(max(i, 0), n-1)]
+	knot := func(i int) Point {
+		a, b, c := pts[(i+n-1)%n], pts[i%n], pts[(i+1)%n]
+		return a.add(b.mul(4)).add(c).mul(1.0 / 6)
 	}
-	p := make(Path, 0, n+2)
-	p.move(pts[0])
-	segs := n - 1
-	if closed {
-		segs = n
+	out := make([]curve, n)
+	for i := range n {
+		a, b := pts[i], pts[(i+1)%n]
+		out[i] = curve{knot(i), mix(a, b, 1.0/3), mix(a, b, 2.0/3), knot(i + 1)}
 	}
-	for i := range segs {
-		a, b, c, d := at(i-1), at(i), at(i+1), at(i+2)
-		p.cubic(b.add(c.sub(a).mul(1.0/6)), c.sub(d.sub(b).mul(1.0/6)), c)
+	return out
+}
+
+// closed 把首尾相接的几段曲线连成一条闭合路径。
+func closed(cs []curve) Path {
+	p := make(Path, 0, len(cs)+2)
+	p.move(cs[0][0])
+	for _, c := range cs {
+		p.cubic(c[1], c[2], c[3])
 	}
-	if closed {
-		p.close()
-	}
+	p.close()
 	return p
 }
+
+func soft(pts []Point) Path { return closed(round(pts)) }
 
 func ellipse(c Point, rx, ry, deg float64) Path {
 	const k = 0.5522847498
@@ -158,79 +196,3 @@ func ellipse(c Point, rx, ry, deg float64) Path {
 }
 
 func circle(c Point, r float64) Path { return ellipse(c, r, r, 0) }
-
-func rect(x, y, w, h float64) Path {
-	p := Path{}
-	p.move(Point{x, y})
-	p.line(Point{x + w, y})
-	p.line(Point{x + w, y + h})
-	p.line(Point{x, y + h})
-	p.close()
-	return p
-}
-
-// squircle 是曲率连续的圆角方块，和 macOS 图标的圆角同一类。
-// 系数是苹果 UIBezierPath 圆角的公开近似值。
-func squircle(size, r float64) Path {
-	corner := []Point{
-		{1.52866, 0}, {1.08849, 0}, {0.86841, 0}, {0.63149, 0.07491},
-		{0.37282, 0.16906}, {0.16906, 0.37282}, {0.07491, 0.63149},
-		{0, 0.86841}, {0, 1.08849}, {0, 1.52866},
-	}
-	half := Point{size / 2, size / 2}
-	q := Path{}
-	for side := range 4 {
-		// 从右上角开始，每次转 90 度
-		at := func(i int) Point {
-			c := corner[i].mul(r)
-			return Point{size - c.X, c.Y}.sub(half).rotate(float64(side) * 90).add(half)
-		}
-		if side == 0 {
-			q.move(at(0))
-		} else {
-			q.line(at(0))
-		}
-		for i := 1; i < 10; i += 3 {
-			q.cubic(at(i), at(i+1), at(i+2))
-		}
-	}
-	q.close()
-	return q
-}
-
-// knots 是过给定点的单调三次插值，不会在两点之间冲过头。
-type knots struct{ x, y, m []float64 }
-
-func newKnots(x, y []float64) knots {
-	n := len(x)
-	d := make([]float64, n-1)
-	for i := range d {
-		d[i] = (y[i+1] - y[i]) / (x[i+1] - x[i])
-	}
-	m := make([]float64, n)
-	m[0], m[n-1] = d[0], d[n-2]
-	for i := 1; i < n-1; i++ {
-		if d[i-1]*d[i] > 0 {
-			m[i] = 2 * d[i-1] * d[i] / (d[i-1] + d[i])
-		}
-	}
-	return knots{x, y, m}
-}
-
-func (k knots) at(v float64) float64 {
-	n := len(k.x)
-	if v <= k.x[0] {
-		return k.y[0]
-	}
-	if v >= k.x[n-1] {
-		return k.y[n-1]
-	}
-	i := 0
-	for v > k.x[i+1] {
-		i++
-	}
-	h := k.x[i+1] - k.x[i]
-	t := (v - k.x[i]) / h
-	t2, t3 := t*t, t*t*t
-	return k.y[i]*(2*t3-3*t2+1) + k.m[i]*h*(t3-2*t2+t) + k.y[i+1]*(3*t2-2*t3) + k.m[i+1]*h*(t3-t2)
-}

@@ -1,6 +1,6 @@
 // sheet 把一批头像拼成一张 SVG 总览图，改画法时用眼睛检查。
 //
-//	go run ./avatar/sheet | rsvg-convert -z 1.5 | magick - -quality 92 docs/assets/avatars.webp
+//	go run ./avatar/sheet | rsvg-convert | magick - -quality 90 docs/assets/avatars.webp
 package main
 
 import (
@@ -11,58 +11,39 @@ import (
 	"github.com/liustack/mywhale/avatar"
 )
 
-var names = strings.Fields(`小蓝 Moby 阿诺 Luna 海棠 Atlas 团子 Nova 老白 Echo 芝麻 Juno 北冥 Pixel 豆包 Orion
-	星野 Willow 阿鲲 Hugo 木木 Iris 小满 Felix 青柠 Ruby 大福 Oscar 雪球 Milo 浪花 Ada
-	汤圆 Leo 橘子 Zoe 麦冬 Finn 可乐 Ivy 山竹 Max 月半 Cleo 鱼丸 Theo 布丁 Nina
-	🐳 Kai 芋头 Mia 石头 Sam 云朵 Eva 花生 Rex 秋秋 Gus 年糕 Lily 咕噜 Otto`)
+var names = strings.Fields(`小鲸 写手 资料员 账房 译员 守夜人 Coach Moby 阿诺 Luna 海棠 Atlas
+	团子 Nova 老白 Echo 芝麻 Juno 北冥 Pixel 豆包 Orion 青柠 Ada`)
 
 type sheet struct{ strings.Builder }
 
 func (s *sheet) put(x, y, size float64, name string, o avatar.Options) {
-	a, err := avatar.New(name, o)
+	p, err := avatar.New(name, o)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	a.Size = 0 // 宽高由这里定
-	fmt.Fprint(s, strings.Replace(a.SVG(avatar.SVGOptions{}), "<svg ",
+	p.Size = 0 // 宽高由这里定
+	fmt.Fprint(s, strings.Replace(p.SVG(avatar.SVGOptions{}), "<svg ",
 		fmt.Sprintf(`<svg x="%g" y="%g" width="%g" height="%g" `, x, y, size, size), 1))
-}
-
-func (s *sheet) rect(x, y, w, h float64, fill string) {
-	fmt.Fprintf(s, `<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>`, x, y, w, h, fill)
 }
 
 func main() {
 	var s sheet
-	const w, h, half = 1440, 1300, 720
-	fmt.Fprintf(&s, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">`, w, h, w, h)
-	s.rect(0, 0, half, h, "#ffffff")
-	s.rect(half, 0, half, h, "#1e1e1e")
-	for side := range 2 {
-		left := float64(side)*half + 32
-		// 64 个名字，左右各 32 个
-		for i, n := range names[side*32 : side*32+32] {
-			s.put(left+float64(i%8)*83, 32+float64(i/8)*83, 73, n, avatar.Options{})
+	const half, h = 760, 1210
+	fmt.Fprintf(&s, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">`, 2*half, h, 2*half, h)
+	for side, bg := range []string{"#ffffff", "#0f2a3a"} {
+		left := float64(side) * half
+		fmt.Fprintf(&s, `<rect x="%g" width="%d" height="%d" fill="%s"/>`, left, half, h, bg)
+		left += 32
+		for i, n := range names { // 大图，然后是二倍屏上 40 点和 20 点的画法
+			s.put(left+float64(i%6)*117, 32+float64(i/6)*117, 104, n, avatar.Options{})
+			s.put(left+float64(i%12)*58, 510+float64(i/12)*54, 40, n, avatar.Options{Size: 80})
+			s.put(left+float64(i)*29, 626, 20, n, avatar.Options{Size: 40})
 		}
-		// 真实的侧边栏大小
-		for i, n := range names[:36] {
-			s.put(left+float64(i%18)*36.6, 372+float64(i/18)*40, 32, n, avatar.Options{Size: 32})
-			s.put(left+float64(i)*18.25, 454, 16, n, avatar.Options{Size: 16})
-		}
-		// 六种状态各一排，每排有大有小
-		for j, st := range avatar.AllStates() {
-			y := 494 + float64(j)*130
-			for i, n := range names[side*4 : side*4+4] {
-				s.put(left+float64(i)*130, y, 118, n, avatar.Options{State: st})
-			}
-			for i, n := range names[side*4 : side*4+9] {
-				if i < 6 {
-					s.put(left+526+float64(i%3)*44, y+float64(i/3)*42, 36, n, avatar.Options{State: st, Size: 36, Frame: avatar.FrameCircle})
-				}
-				if i < 5 {
-					s.put(left+526+float64(i)*27, y+90, 18, n, avatar.Options{State: st, Size: 18})
-				}
+		// 六种状态各一列，每行一种体型
+		for i, f := range avatar.AllForms() {
+			for j, st := range avatar.AllStates() {
+				s.put(left+float64(j)*117, 672+float64(i)*87, 78, names[i+side*6], avatar.Options{Form: f, State: st})
 			}
 		}
 	}

@@ -115,19 +115,3 @@ func (c Color) lch() lch {
 	}
 	return lch{L, math.Hypot(a, bb), h}
 }
-
-// shift 在明度、彩度倍数、色相上挪一点。
-func (c Color) shift(dl, cMul, dh float64) Color {
-	o := c.lch()
-	return lch{o.L + dl, o.C * cMul, o.H + dh}.color().Alpha(c.A)
-}
-
-// shadow 是同一个颜色照不到光的样子。黄色往橙里暗，往绿里暗会发霉，别的颜色略微偏冷。
-func (c Color) shadow(dl float64) Color {
-	o := c.lch()
-	turn := 4.0
-	if o.H > 50 && o.H < 130 {
-		turn = -14
-	}
-	return lch{o.L - dl, o.C*1.05 + 0.005, o.H + turn}.color()
-}

@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -18,20 +19,46 @@ type SVGOptions struct {
 }
 
 // SVG 输出自包含的 SVG，不引用任何外部资源，可以直接存成文件或内嵌进网页。
-func (a Avatar) SVG(opts SVGOptions) string {
+func (p Portrait) SVG(opts SVGOptions) string {
 	w := svgWriter{}
-	w.parts(a.Parts)
-	body := w.body.String()
+	pose := fmt.Sprintf(`<g transform="translate(%s %s) rotate(%s %s %s)">`,
+		num(p.Pose.X), num(p.Pose.Y), num(-p.Pose.Turn), num(Pivot.X), num(Pivot.Y))
+	animated := opts.Animated && p.Sway != nil
+
+	w.body.WriteString(`<g clip-path="url(#@@f)"><path d="M0 0H128V128H0Z" fill="` + w.fill(p.Top, p.Bottom) + `"/>`)
+	swims := false
+	for _, l := range p.Layers {
+		if l.Swims != swims {
+			if swims = l.Swims; swims {
+				w.body.WriteString(pose)
+				if animated {
+					w.body.WriteString(`<g id="@@s">`)
+				}
+			} else {
+				w.closeSwim(animated)
+			}
+		}
+		w.layer(l)
+	}
+	if swims {
+		w.closeSwim(animated)
+	}
+	w.body.WriteString(`</g>`)
 
 	// 前缀由内容算出来：不同的头像 id 不同，内嵌进同一个网页不会串。
+	style := ""
+	if animated {
+		style = p.Sway.css()
+	}
+	body, defs := w.body.String(), w.defs.String()
 	h := fnv.New64a()
-	fmt.Fprint(h, a.Frame.String(), w.defs.String(), body, opts.Animated, a.Motions)
+	fmt.Fprint(h, defs, body, style)
 	prefix := "w" + strconv.FormatUint(h.Sum64(), 36) + "-"
 
 	var b strings.Builder
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"`)
-	if a.Size > 0 {
-		fmt.Fprintf(&b, ` width="%d" height="%d"`, a.Size, a.Size)
+	if p.Size > 0 {
+		fmt.Fprintf(&b, ` width="%d" height="%d"`, p.Size, p.Size)
 	}
 	if opts.Title != "" {
 		b.WriteString(` role="img"><title>`)
@@ -40,14 +67,11 @@ func (a Avatar) SVG(opts SVGOptions) string {
 	} else {
 		b.WriteString(` aria-hidden="true">`)
 	}
-	if opts.Animated && len(a.Motions) > 0 {
-		b.WriteString("<style>" + strings.ReplaceAll(css(a), "@@", prefix) + "</style>")
+	if style != "" {
+		b.WriteString("<style>" + strings.ReplaceAll(style, "@@", prefix) + "</style>")
 	}
-	b.WriteString(`<defs><clipPath id="` + prefix + `frame"><path d="` + a.Frame.String() + `"/></clipPath>`)
-	b.WriteString(strings.ReplaceAll(w.defs.String(), "@@", prefix))
-	b.WriteString(`</defs><g clip-path="url(#` + prefix + `frame)">`)
-	b.WriteString(strings.ReplaceAll(body, "@@", prefix))
-	b.WriteString(`</g></svg>`)
+	b.WriteString(`<defs><clipPath id="` + prefix + `f"><rect width="128" height="128" rx="` + num(Corner*Canvas) + `"/></clipPath>` +
+		strings.ReplaceAll(defs, "@@", prefix) + `</defs>` + strings.ReplaceAll(body, "@@", prefix) + `</svg>`)
 	return b.String()
 }
 
@@ -64,140 +88,51 @@ func cleanXML(s string) string {
 type svgWriter struct {
 	defs, body strings.Builder
 	grads      int
-	clips      map[string]string
 }
 
 func num(v float64) string { return string(appendNum(nil, v)) }
 
-func (w *svgWriter) parts(parts []Part) {
-	for _, p := range parts {
-		w.body.WriteString(`<g id="@@` + string(p.ID) + `">`)
-		for _, s := range p.Shapes {
-			w.shape(s)
-		}
-		w.parts(p.Children)
+func (w *svgWriter) closeSwim(animated bool) {
+	if animated {
 		w.body.WriteString(`</g>`)
 	}
+	w.body.WriteString(`</g>`)
 }
 
-func (w *svgWriter) shape(s Shape) {
-	b := &w.body
-	b.WriteString(`<path d="` + s.Path.String() + `"`)
-	if s.Clip != nil {
-		b.WriteString(` clip-path="url(#` + w.clip(s.Clip) + `)"`)
+func (w *svgWriter) layer(l Layer) {
+	w.body.WriteString(`<path d="` + l.Path.String() + `" fill="` + w.fill(l.Top, l.Bottom) + `"`)
+	if l.Top == l.Bottom && l.Top.A < 1 {
+		w.body.WriteString(` fill-opacity="` + num(l.Top.A) + `"`)
 	}
-	switch {
-	case s.Fill == nil:
-		b.WriteString(` fill="none"`)
-	case s.Fill.Gradient != nil:
-		b.WriteString(` fill="url(#` + w.gradient(s.Fill.Gradient) + `)"`)
-	default:
-		b.WriteString(` fill="` + s.Fill.Color.Hex() + `"`)
-		if s.Fill.Color.A < 1 {
-			b.WriteString(` fill-opacity="` + num(s.Fill.Color.A) + `"`)
-		}
-	}
-	if s.Stroke != nil {
-		b.WriteString(` stroke="` + s.Stroke.Color.Hex() + `" stroke-width="` + num(s.Stroke.Width) +
-			`" stroke-linecap="round" stroke-linejoin="round"`)
-		if s.Stroke.Color.A < 1 {
-			b.WriteString(` stroke-opacity="` + num(s.Stroke.Color.A) + `"`)
-		}
-	}
-	b.WriteString(`/>`)
+	w.body.WriteString(`/>`)
 }
 
-func (w *svgWriter) clip(p Path) string {
-	d := p.String()
-	if id, ok := w.clips[d]; ok {
-		return id
+func (w *svgWriter) fill(top, bottom Color) string {
+	if top == bottom {
+		return top.Hex()
 	}
-	if w.clips == nil {
-		w.clips = map[string]string{}
-	}
-	id := "@@c" + strconv.Itoa(len(w.clips))
-	w.clips[d] = id
-	w.defs.WriteString(`<clipPath id="` + id + `"><path d="` + d + `"/></clipPath>`)
-	return id
-}
-
-func (w *svgWriter) gradient(g *Gradient) string {
 	id := "@@g" + strconv.Itoa(w.grads)
 	w.grads++
-	d := &w.defs
-	tag := "linearGradient"
-	if g.Radius > 0 {
-		tag = "radialGradient"
-		d.WriteString(`<radialGradient id="` + id + `" gradientUnits="userSpaceOnUse" cx="` + num(g.From.X) +
-			`" cy="` + num(g.From.Y) + `" r="` + num(g.Radius) + `">`)
-	} else {
-		d.WriteString(`<linearGradient id="` + id + `" gradientUnits="userSpaceOnUse" x1="` + num(g.From.X) +
-			`" y1="` + num(g.From.Y) + `" x2="` + num(g.To.X) + `" y2="` + num(g.To.Y) + `">`)
-	}
-	for _, s := range g.Stops {
-		d.WriteString(`<stop offset="` + num(s.At) + `" stop-color="` + s.Color.Hex() + `"`)
-		if s.Color.A < 1 {
-			d.WriteString(` stop-opacity="` + num(s.Color.A) + `"`)
-		}
-		d.WriteString(`/>`)
-	}
-	d.WriteString(`</` + tag + `>`)
-	return id
+	w.defs.WriteString(`<linearGradient id="` + id + `" x1="0" y1="0" x2="0" y2="1">` + stop(0, top) + stop(1, bottom) + `</linearGradient>`)
+	return "url(#" + id + ")"
 }
 
-func css(a Avatar) string {
-	pivots := map[PartID]Point{}
-	var walk func([]Part)
-	walk = func(ps []Part) {
-		for _, p := range ps {
-			pivots[p.ID] = p.Pivot
-			walk(p.Children)
-		}
+func stop(at float64, c Color) string {
+	s := `<stop offset="` + num(at) + `" stop-color="` + c.Hex() + `"`
+	if c.A < 1 {
+		s += ` stop-opacity="` + num(c.A) + `"`
 	}
-	walk(a.Parts)
+	return s + `/>`
+}
 
-	var b strings.Builder
-	var order []PartID
-	anims := map[PartID][]string{}
-	for i, m := range a.Motions {
-		name := "@@m" + strconv.Itoa(i)
-		b.WriteString("@keyframes " + name + "{")
-		for _, k := range m.Keyframes {
-			v := num(k.Value)
-			var decl string
-			switch m.Property {
-			case MoveX:
-				decl = "translate:" + v + "px 0"
-			case MoveY:
-				decl = "translate:0 " + v + "px"
-			case Rotate:
-				decl = "rotate:" + v + "deg"
-			case Scale:
-				decl = "scale:" + v
-			case ScaleY:
-				decl = "scale:1 " + v
-			case Opacity:
-				decl = "opacity:" + v
-			}
-			b.WriteString(strconv.FormatFloat(k.At*100, 'f', -1, 32) + "%{" + decl + "}")
-		}
-		b.WriteString("}")
-		if anims[m.Part] == nil {
-			order = append(order, m.Part)
-		}
-		times := "infinite"
-		if m.Once {
-			times = "1"
-		}
-		anims[m.Part] = append(anims[m.Part], fmt.Sprintf("%s %dms ease-in-out %dms %s",
-			name, m.Period.Milliseconds(), m.Delay.Milliseconds(), times))
+// css 把晃动写成在最高点和最低点之间来回，缓入缓出就是正弦的样子。
+func (s Sway) css() string {
+	at := func(v float64) string {
+		return "translate:0 " + num(-s.Rise*v) + "px;rotate:" + num(-s.Turn*v) + "deg}"
 	}
-	b.WriteString("@media (prefers-reduced-motion:no-preference){")
-	for _, id := range order {
-		p := pivots[id]
-		b.WriteString("#@@" + string(id) + "{transform-origin:" + num(p.X) + "px " + num(p.Y) +
-			"px;animation:" + strings.Join(anims[id], ",") + "}")
-	}
-	b.WriteString("}")
-	return b.String()
+	period := float64(s.Period.Milliseconds())
+	_, past := math.Modf(s.Phase + .75) // 从最高点算起已经走了多少
+	return "@keyframes @@k{from{" + at(1) + "to{" + at(-1) + "}" +
+		"@media (prefers-reduced-motion:no-preference){#@@s{transform-origin:" + num(Pivot.X) + "px " + num(Pivot.Y) +
+		"px;animation:@@k " + num(period/2) + "ms ease-in-out " + num(-past*period) + "ms infinite alternate}}"
 }

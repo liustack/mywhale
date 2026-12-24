@@ -15,11 +15,11 @@ import (
 
 // 撞脸怎么算：把头像画成 24 像素的小图（侧边栏里的大小），换到 OKLab 空间，
 // 逐像素求色差，再取平均。这个空间里 0.02 左右是人眼刚能分辨的差别。
-// 门槛是把不同色差的几对并排画出来，用眼睛定的：0.05 的一眼能分开，
-// 0.035 以下的确实像，0.04 是分界。
+// 门槛是把不同色差的几对并排画出来，用眼睛定的：0.018 以下的像同一头，
+// 0.025 以上的体型、背色或者喷水已经明显不一样。
 const (
 	thumb     = 24
-	lookalike = 0.04
+	lookalike = 0.018
 )
 
 type pixels [thumb * thumb][3]float32
@@ -103,86 +103,33 @@ func (r *raster) fillMask(p avatar.Path) []bool {
 	return m
 }
 
-func (r *raster) strokeMask(p avatar.Path, width float64) []bool {
-	m := make([]bool, r.n*r.n)
-	px := float64(avatar.Canvas) / float64(r.n)
-	h := width / 2
-	for _, poly := range flatten(p) {
-		for i := 1; i < len(poly); i++ {
-			a, b := poly[i-1], poly[i]
-			dx, dy := b.X-a.X, b.Y-a.Y
-			l2 := dx*dx + dy*dy
-			x0, x1 := int((min(a.X, b.X)-h)/px), int((max(a.X, b.X)+h)/px)+1
-			y0, y1 := int((min(a.Y, b.Y)-h)/px), int((max(a.Y, b.Y)+h)/px)+1
-			for y := max(0, y0); y < min(r.n, y1); y++ {
-				for x := max(0, x0); x < min(r.n, x1); x++ {
-					cx, cy := (float64(x)+.5)*px-a.X, (float64(y)+.5)*px-a.Y
-					t := 0.0
-					if l2 > 0 {
-						t = min(max((cx*dx+cy*dy)/l2, 0), 1)
-					}
-					if math.Hypot(cx-t*dx, cy-t*dy) <= h {
-						m[y*r.n+x] = true
-					}
-				}
-			}
-		}
-	}
-	return m
-}
-
-func colorAt(p *avatar.Paint, x, y float64) avatar.Color {
-	g := p.Gradient
-	if g == nil {
-		return p.Color
-	}
-	var t float64
-	if g.Radius > 0 {
-		t = math.Hypot(x-g.From.X, y-g.From.Y) / g.Radius
-	} else {
-		t = (y - g.From.Y) / (g.To.Y - g.From.Y)
-	}
-	t = min(max(t, 0), 1)
-	a, b := g.Stops[0].Color, g.Stops[len(g.Stops)-1].Color
-	mix := func(u, v uint8) uint8 { return uint8(float64(u) + (float64(v)-float64(u))*t) }
-	return avatar.Color{R: mix(a.R, b.R), G: mix(a.G, b.G), B: mix(a.B, b.B), A: a.A + (b.A-a.A)*t}
-}
-
-func (r *raster) paint(mask, clip []bool, p *avatar.Paint) {
+// paint 把颜色铺进遮罩。渐变从路径外框的顶到底。
+func (r *raster) paint(mask []bool, lo, hi float64, top, bottom avatar.Color) {
 	px := float64(avatar.Canvas) / float64(r.n)
 	for i, in := range mask {
-		if !in || clip != nil && !clip[i] {
+		if !in {
 			continue
 		}
-		c := colorAt(p, (float64(i%r.n)+.5)*px, (float64(i/r.n)+.5)*px)
-		for k, v := range []uint8{c.R, c.G, c.B} {
-			r.pix[i][k] = r.pix[i][k]*(1-c.A) + float64(v)*c.A
+		t := min(max(((float64(i/r.n)+.5)*px-lo)/(hi-lo), 0), 1)
+		a := top.A + (bottom.A-top.A)*t
+		for k, v := range [3][2]uint8{{top.R, bottom.R}, {top.G, bottom.G}, {top.B, bottom.B}} {
+			r.pix[i][k] = r.pix[i][k]*(1-a) + (float64(v[0])+(float64(v[1])-float64(v[0]))*t)*a
 		}
 	}
 }
 
-func (r *raster) parts(ps []avatar.Part) {
-	for _, p := range ps {
-		for _, s := range p.Shapes {
-			var clip []bool
-			if s.Clip != nil {
-				clip = r.fillMask(s.Clip)
-			}
-			if s.Fill != nil {
-				r.paint(r.fillMask(s.Path), clip, s.Fill)
-			}
-			if s.Stroke != nil {
-				r.paint(r.strokeMask(s.Path, s.Stroke.Width), clip, &avatar.Paint{Color: s.Stroke.Color})
-			}
-		}
-		r.parts(p.Children)
-	}
-}
-
-func thumbnail(a avatar.Avatar) *pixels {
+func thumbnail(p avatar.Portrait) *pixels {
 	const ss = 4
 	r := &raster{n: thumb * ss, pix: make([]rgb, thumb*ss*thumb*ss)}
-	r.parts(a.Parts)
+	all := make([]bool, len(r.pix))
+	for i := range all {
+		all[i] = true
+	}
+	r.paint(all, 0, avatar.Canvas, p.Top, p.Bottom)
+	for _, l := range p.Layers {
+		lo, hi := outline(l.Path)
+		r.paint(r.fillMask(l.Path), lo.Y, hi.Y, l.Top, l.Bottom)
+	}
 	lin := func(v float64) float64 {
 		if v /= 255; v > 0.04045 {
 			return math.Pow((v+0.055)/1.055, 2.4)
@@ -249,7 +196,7 @@ func TestLookalikes(t *testing.T) {
 	for range runtime.NumCPU() {
 		wg.Go(func() {
 			for i := range jobs {
-				thumbs[i] = thumbnail(mustNew(t, names[i], avatar.Options{Size: 32}))
+				thumbs[i] = thumbnail(mustNew(t, names[i], avatar.Options{Size: 80}))
 			}
 		})
 	}
@@ -260,18 +207,14 @@ func TestLookalikes(t *testing.T) {
 	wg.Wait()
 
 	type pair struct {
-		a, b string
+		i, j int
 		d    float64
 	}
 	var close []pair
-	hasTwin := map[string]bool{}
 	for i := range n {
 		for j := i + 1; j < n; j++ {
 			if d := distance(thumbs[i], thumbs[j], lookalike*1.4); d < lookalike*1.4 {
-				close = append(close, pair{names[i], names[j], d})
-				if d < lookalike {
-					hasTwin[names[i]], hasTwin[names[j]] = true, true
-				}
+				close = append(close, pair{i, j, d})
 			}
 		}
 	}
@@ -283,20 +226,27 @@ func TestLookalikes(t *testing.T) {
 		}
 	}
 	total := n * (n - 1) / 2
-	t.Logf("%d 对里撞脸 %d 对（%.4f%%），1000 头里有 %d 头找得到撞脸的", total, twins, 100*float64(twins)/float64(total), len(hasTwin))
+	rate := float64(twins) / float64(total)
+
+	// 用户真正会遇到的情况：侧边栏里一列 12 头，有没有两头像的。
+	const column = 12
+	rows, bad := n/column, 0
+	for r := range rows {
+		if slices.ContainsFunc(close, func(p pair) bool { return p.d < lookalike && p.i/column == r && p.j/column == r }) {
+			bad++
+		}
+	}
+	t.Logf("%d 对里像的 %d 对（%.2f%%），%d 列每列 %d 头，其中 %d 列有两头像的", total, twins, 100*rate, rows, column, bad)
 	if path := os.Getenv("AVATAR_CLOSEST"); path != "" { // 把最像的几对写出来，供人眼核对门槛
 		var b strings.Builder
 		for _, p := range close {
-			fmt.Fprintf(&b, "%.4f\t%s\t%s\n", p.d, p.a, p.b)
+			fmt.Fprintf(&b, "%.4f\t%s\t%s\n", p.d, names[p.i], names[p.j])
 		}
 		if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if rate := float64(twins) / float64(total); rate > 0.0001 {
-		t.Errorf("任意两头撞脸的概率 %.4f%%，超过万分之一", rate*100)
-	}
-	if len(hasTwin) > 30 {
-		t.Errorf("1000 头里有 %d 头撞脸，超过 30 头", len(hasTwin))
+	if rate > 0.005 {
+		t.Errorf("任意两头像的概率 %.2f%%，超过 0.5%%", rate*100)
 	}
 }

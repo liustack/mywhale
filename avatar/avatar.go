@@ -9,281 +9,215 @@ import (
 // Version 是画法的版本。
 type Version int
 
-// V1 是第一版画法，已经定死。改画法要新增版本，不能改它。
-const V1 Version = 1
+// V2 是现在的画法，已经定死。改画法要新增版本，不能改它。V1 没有人用过，已删。
+const V2 Version = 2
 
 // Latest 是最新的画法版本。新建鲸鱼时用它，并把它和名字一起存下来。
-const Latest = V1
-
-// Canvas 是画布边长。所有坐标都在 0 到 Canvas 之间。
-const Canvas = 128
-
-// Species 是鲸鱼的造型。
-type Species string
+const Latest = V2
 
 const (
-	Blue     Species = "blue"     // 蓝鲸，流线型，喉部有褶
-	Humpback Species = "humpback" // 座头鲸，长胸鳍
-	Sperm    Species = "sperm"    // 抹香鲸，方脑袋
-	Beluga   Species = "beluga"   // 白鲸，圆额头
-	Narwhal  Species = "narwhal"  // 独角鲸，长牙
-	Orca     Species = "orca"     // 虎鲸，高背鳍，眼后有斑
-	Bowhead  Species = "bowhead"  // 弓头鲸，大弯嘴
-	Calf     Species = "calf"     // 幼鲸，圆滚滚
+	// Canvas 是画布边长，画框就是整张画布。
+	Canvas = 128
+	// Corner 是画框圆角占边长的多少。
+	Corner = 0.29
 )
 
-// Pose 是姿态。
-type Pose string
+// Form 是体型。
+type Form string
 
 const (
-	Cruise Pose = "cruise" // 平游
-	Curl   Pose = "curl"   // 高高翘起尾巴
-	Leap   Pose = "leap"   // 跃起，背拱着
-	Dive   Pose = "dive"   // 下潜
-	Rise   Pose = "rise"   // 仰头上浮
+	Round  Form = "round"  // 圆胖
+	Long   Form = "long"   // 修长
+	Square Form = "square" // 方头，像抹香鲸
+	Horned Form = "horned" // 带角，像独角鲸
+	Finned Form = "finned" // 有背鳍，像虎鲸
+	Winged Form = "winged" // 长胸鳍，像座头鲸
 )
 
-// Pattern 是花纹。
-type Pattern string
+// Sea 是底色，一片水。
+type Sea string
 
 const (
-	Plain    Pattern = "plain"    // 素色
-	Spots    Pattern = "spots"    // 背上几个大斑点
-	Freckles Pattern = "freckles" // 细碎的小点
-	Stripes  Pattern = "stripes"  // 横纹
-	Saddle   Pattern = "saddle"   // 背上一大块异色
-	Dipped   Pattern = "dipped"   // 尾巴和鳍是另一种颜色
+	Coast  Sea = "coast"  // 近海
+	Kelp   Sea = "kelp"   // 海藻
+	Dusk   Sea = "dusk"   // 暮色
+	Sand   Sea = "sand"   // 沙洲
+	Coral  Sea = "coral"  // 珊瑚
+	Ice    Sea = "ice"    // 冰面
+	Night  Sea = "night"  // 夜航
+	Grape  Sea = "grape"  // 葡萄
+	Tundra Sea = "tundra" // 苔原
+	Clay   Sea = "clay"   // 陶土
 )
 
-// Scenery 是背景。
-type Scenery string
-
-const (
-	Glow    Scenery = "glow"    // 只有柔光
-	Disc    Scenery = "disc"    // 身后一轮太阳或月亮
-	Bubbles Scenery = "bubbles" // 气泡
-	Waves   Scenery = "waves"   // 海浪
-	Rays    Scenery = "rays"    // 水面漏下的光
-	Ripples Scenery = "ripples" // 一圈圈涟漪
-)
-
-// State 是鲸鱼此刻的状态。
+// State 是鲸鱼此刻的状态。它只改姿势、晃动和眼睛，不换长相。
 type State string
 
 const (
-	Idle     State = "idle"     // 空闲
-	Working  State = "working"  // 在干活，喷水
-	Thinking State = "thinking" // 在想，头上冒泡
-	Waiting  State = "waiting"  // 在等你，看着你，举着问号
-	Blocked  State = "blocked"  // 被卡住，头上一朵雨云
-	Done     State = "done"     // 做完了，眯眼笑
+	Idle     State = "idle"     // 空闲，平平地浮着
+	Thinking State = "thinking" // 在想，微微抬头，慢慢晃
+	Working  State = "working"  // 在干活，低头往下扎，晃得快一点
+	Waiting  State = "waiting"  // 在等你，抬头浮高
+	Blocked  State = "blocked"  // 被卡住，沉到水里，水的颜色退掉
+	Done     State = "done"     // 做完了，闭眼
 )
 
-// Frame 是头像的外框。
-type Frame string
+// AllForms 列出全部体型。
+func AllForms() []Form { return []Form{Round, Long, Square, Horned, Finned, Winged} }
 
-const (
-	FrameSquircle Frame = "squircle" // 曲率连续的圆角方块
-	FrameCircle   Frame = "circle"   // 圆
-	FrameSquare   Frame = "square"   // 直角方块，由调用方自己裁
-)
+// AllSeas 列出全部底色。
+func AllSeas() []Sea {
+	return []Sea{Coast, Kelp, Dusk, Sand, Coral, Ice, Night, Grape, Tundra, Clay}
+}
 
-// AllSpecies 列出全部造型，下面几个同理。
-func AllSpecies() []Species {
-	return []Species{Blue, Humpback, Sperm, Beluga, Narwhal, Orca, Bowhead, Calf}
-}
-func AllPoses() []Pose       { return []Pose{Cruise, Curl, Leap, Dive, Rise} }
-func AllPatterns() []Pattern { return []Pattern{Plain, Spots, Freckles, Stripes, Saddle, Dipped} }
-func AllSceneries() []Scenery {
-	return []Scenery{Glow, Disc, Bubbles, Waves, Rays, Ripples}
-}
-func AllStates() []State { return []State{Idle, Working, Thinking, Waiting, Blocked, Done} }
+// AllStates 列出全部状态。
+func AllStates() []State { return []State{Idle, Thinking, Working, Waiting, Blocked, Done} }
 
 // Options 覆盖自动的选择。零值表示全部由名字决定。
 type Options struct {
-	// Version 不写等于 V1，而且永远等于 V1，不会随升级变成新画法。
+	// Version 不写等于 V2，而且永远等于 V2，不会随升级变成新画法。
 	Version Version
 	State   State // 不写是 Idle
-	Frame   Frame // 不写是 FrameSquircle
-	// Size 是要画多大，单位是屏幕上的实际像素。小尺寸会自动去掉细节、放大五官。
-	// 不写按大图处理。
+	// Size 是要画多大，单位是屏幕上的实际像素（二倍屏上 40 点就是 80）。
+	// 小尺寸会放大眼睛、去掉细节。不写按大图处理。
 	Size int
 
-	Species    Species
-	Pose       Pose
-	Pattern    Pattern
-	Scenery    Scenery
-	Color      string // 体色，#RRGGBB
-	Background string // 背景色，#RRGGBB
+	Form  Form   // 指定体型
+	Sea   Sea    // 指定底色
+	Color string // 自己给底色，#RRGGBB，鲸鱼的色调跟着配。写了它就不看 Sea
 }
 
 // Traits 是一头鲸鱼的长相，由名字和 Options 决定，和状态、尺寸无关。
 type Traits struct {
-	Species Species
-	Pose    Pose
-	Pattern Pattern
-	Scenery Scenery
-	jitter  jitter
+	Form    Form
+	Sea     Sea     // 自己给了颜色时为空
+	Dusky   bool    // 背是水色、肚皮是白的。否则背是白的、肚皮是水色
+	Tail    int     // 三种尾巴里的哪一种
+	Eye     Eye     // 眼睛
+	Pattern Pattern // 花纹
+	Spout   Spout   // 喷水
+
+	length, girth, fluke, swing, mouth, gaze, wave float64 // 连续的小变化，-1 到 1
 }
 
-// Colors 是一头鲸鱼的主要颜色。
-type Colors struct{ Background, Body, Belly, Accent, Ink Color }
-
-// PartID 是部件的名字，同一张头像里不重复。
-type PartID string
+// Eye 是眼睛的样子。
+type Eye string
 
 const (
-	PartBackground PartID = "background"
-	PartWhale      PartID = "whale" // 整头鲸鱼，下面几个是它的子部件
-	PartTail       PartID = "tail"
-	PartBody       PartID = "body"
-	PartFlipper    PartID = "flipper"
-	PartFace       PartID = "face"
-	PartEye        PartID = "eye"
-	PartWater      PartID = "water"  // 前景的浪
-	PartStatus     PartID = "status" // 状态标记：水柱、气泡、雨云
-	PartMark       PartID = "mark"   // 状态标记里会单独动的那一块
+	EyeRound Eye = "round"
+	EyeTall  Eye = "tall"
+	EyeSmall Eye = "small"
 )
 
-// Part 是一个部件。先画 Shapes，再依次画 Children。
-type Part struct {
-	ID       PartID
-	Pivot    Point // 旋转和缩放绕着的点
-	Shapes   []Shape
-	Children []Part
-}
-
-// Shape 是一笔：先填充再描边。
-type Shape struct {
-	Path   Path
-	Fill   *Paint // nil 表示不填
-	Stroke *Stroke
-	Clip   Path // 不为空时，只画落在它里面的部分
-}
-
-// Paint 是颜色或渐变。Gradient 不为 nil 时用渐变。
-type Paint struct {
-	Color    Color
-	Gradient *Gradient
-}
-
-// Gradient 是渐变，坐标都是画布上的绝对位置。
-// Radius 大于 0 是以 From 为圆心的径向渐变，否则是从 From 到 To 的线性渐变。
-// 线性渐变都是竖直的，方便只认「外框百分比」的绘图接口换算。
-type Gradient struct {
-	From, To Point
-	Radius   float64
-	Stops    []Stop
-}
-
-// Stop 是渐变上的一个颜色，At 从 0 到 1。
-type Stop struct {
-	At    float64
-	Color Color
-}
-
-// Stroke 是描边，两端和拐角都是圆的。
-type Stroke struct {
-	Color Color
-	Width float64
-}
-
-// Property 是动效改变的属性。
-type Property string
+// Pattern 是身上的花纹。
+type Pattern string
 
 const (
-	MoveX   Property = "move-x"  // 横移，画布单位
-	MoveY   Property = "move-y"  // 竖移，画布单位
-	Rotate  Property = "rotate"  // 绕 Pivot 转，角度，顺时针为正
-	Scale   Property = "scale"   // 绕 Pivot 缩放，倍数
-	ScaleY  Property = "scale-y" // 绕 Pivot 只缩放高度，倍数
-	Opacity Property = "opacity" // 不透明度
+	PatternPlain   Pattern = "plain"
+	PatternGroove  Pattern = "groove"  // 喉褶
+	PatternSpot    Pattern = "spot"    // 背上几块斑
+	PatternFreckle Pattern = "freckle" // 眼睛后面几点雀斑
 )
 
-// Rest 是这个属性静止时的值。
-func (p Property) Rest() float64 {
-	if p == Scale || p == ScaleY || p == Opacity {
-		return 1
-	}
-	return 0
+// Spout 是头顶的喷水。
+type Spout string
+
+const (
+	SpoutNone     Spout = "none"
+	SpoutFountain Spout = "fountain" // 左右分开的水花
+	SpoutDrops    Spout = "drops"    // 三颗水珠
+)
+
+// Pose 是鲸鱼的姿势，画布单位和度数。Turn 正的是逆时针，鲸鱼朝右，所以也就是抬头。
+// 绕 Pivot 转，转完再挪。
+type Pose struct{ X, Y, Turn float64 }
+
+// Pivot 是鲸鱼转动绕着的点。
+var Pivot = Point{Canvas / 2, Canvas * 0.6}
+
+// Sway 是正在做事时的轻轻晃动，叠在 Pose 上：
+// 高度减 Rise 乘 v，角度加 Turn 乘 v，v 是 sin(2π(时间/Period + Phase))。
+type Sway struct {
+	Rise, Turn float64
+	Period     time.Duration
+	Phase      float64 // 0 到 1，几头鲸鱼错开
 }
 
-// Keyframe 是一个周期里某一刻的值，At 从 0 到 1。两帧之间用缓入缓出过渡。
-type Keyframe struct{ At, Value float64 }
+// LayerID 说明一层画的是什么。同一个 ID 可以有几层。
+type LayerID string
 
-// Motion 描述一个部件怎么动。每个动效都从静止姿态出发，回到静止姿态，
-// 所以任何时候停下都是一张完整的头像。
-type Motion struct {
-	Part      PartID
-	Property  Property
-	Keyframes []Keyframe
-	Period    time.Duration
-	Delay     time.Duration // 每头鲸鱼不同，避免一列头像同时动
-	Once      bool          // 只播一遍，否则一直循环
+const (
+	LayerSpout LayerID = "spout"
+	LayerHorn  LayerID = "horn"
+	LayerBody  LayerID = "body"
+	LayerBelly LayerID = "belly"
+	LayerMark  LayerID = "mark"
+	LayerFin   LayerID = "fin"
+	LayerEye   LayerID = "eye"
+	LayerWater LayerID = "water"
+)
+
+// Layer 是一个图层，只有填充。颜色从路径外框的顶到底由 Top 过渡到 Bottom，
+// 两个一样就是纯色。Swims 的跟着姿势和 Sway 走，不跟的是前面的水。
+type Layer struct {
+	ID          LayerID
+	Path        Path
+	Top, Bottom Color
+	Swims       bool
 }
 
-// Avatar 是一张头像的完整描述，照着 Parts 从前往后画就行。
-type Avatar struct {
+// Portrait 是一张头像：圆角方框里从下往上的一叠图层。
+// 换状态时图层的形状基本不变，变的是 Pose，界面可以让鲸鱼从旧姿势游到新姿势。
+type Portrait struct {
 	Name    string
 	Version Version
-	Traits  Traits
-	Colors  Colors
 	State   State
 	Size    int
-	Frame   Path // 外框，全部内容都裁在它里面
-	Parts   []Part
-	Motions []Motion
+	Traits  Traits
+
+	Top, Bottom Color // 背景，上到下
+	Pose        Pose
+	Sway        *Sway // 只有在想和在干活时不为空
+	Layers      []Layer
 }
 
-// New 为 name 生成头像。任何字符串都行，包括空字符串。只有 opts 里有认不得的值才返回错误。
+// New 为 name 画头像。任何字符串都行，包括空字符串。只有 opts 里有认不得的值才返回错误。
 // 名字按原样逐字节参与计算，前后空格不同就是不同的名字。
-func New(name string, opts Options) (Avatar, error) {
+func New(name string, opts Options) (Portrait, error) {
 	if opts.Version == 0 {
-		opts.Version = V1
+		opts.Version = V2
 	}
 	if opts.State == "" {
 		opts.State = Idle
 	}
-	if opts.Frame == "" {
-		opts.Frame = FrameSquircle
-	}
 	if err := opts.validate(); err != nil {
-		return Avatar{}, err
+		return Portrait{}, err
 	}
-	return drawV1(name, opts)
+	return drawV2(name, opts)
 }
 
 func (o Options) validate() error {
-	if o.Version != V1 {
+	if o.Version != V2 {
 		return fmt.Errorf("avatar: 没有版本 %d", o.Version)
 	}
 	if o.Size < 0 {
 		return fmt.Errorf("avatar: 尺寸不能是负数，收到 %d", o.Size)
 	}
-	if !slices.Contains([]Frame{FrameSquircle, FrameCircle, FrameSquare}, o.Frame) {
-		return fmt.Errorf("avatar: 没有外框 %q", o.Frame)
-	}
 	if !slices.Contains(AllStates(), o.State) {
 		return fmt.Errorf("avatar: 没有状态 %q", o.State)
 	}
-	if o.Species != "" && !slices.Contains(AllSpecies(), o.Species) {
-		return fmt.Errorf("avatar: 没有造型 %q", o.Species)
+	if o.Form != "" && !slices.Contains(AllForms(), o.Form) {
+		return fmt.Errorf("avatar: 没有体型 %q", o.Form)
 	}
-	if o.Pose != "" && !slices.Contains(AllPoses(), o.Pose) {
-		return fmt.Errorf("avatar: 没有姿态 %q", o.Pose)
-	}
-	if o.Pattern != "" && !slices.Contains(AllPatterns(), o.Pattern) {
-		return fmt.Errorf("avatar: 没有花纹 %q", o.Pattern)
-	}
-	if o.Scenery != "" && !slices.Contains(AllSceneries(), o.Scenery) {
-		return fmt.Errorf("avatar: 没有背景 %q", o.Scenery)
+	if o.Sea != "" && !slices.Contains(AllSeas(), o.Sea) {
+		return fmt.Errorf("avatar: 没有底色 %q", o.Sea)
 	}
 	return nil
 }
 
-// Still 是「减弱动态效果」时用的静态版本：画面不变，去掉全部动效。
-// 状态仍然看得出来，因为它写在造型里，不靠动。
-func (a Avatar) Still() Avatar {
-	a.Motions = nil
-	return a
+// Still 是「减弱动态效果」时用的静态版本，只去掉晃动。
+// 状态仍然看得出来，因为它写在姿势里。
+func (p Portrait) Still() Portrait {
+	p.Sway = nil
+	return p
 }
