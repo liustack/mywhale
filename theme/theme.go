@@ -125,8 +125,8 @@ const (
 	RadiusRound   float32 = 999
 )
 
-// EdgeSolid 是滚动边缘里全实的占几成。
-const EdgeSolid float32 = 0.4
+// EdgeFade 是滚动边缘淡出去的那一段有多长，再往外全实。
+const EdgeFade float32 = 36
 
 // 尺寸。
 const (

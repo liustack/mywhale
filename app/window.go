@@ -354,10 +354,11 @@ func (w *Window) talk(t *chat.Thread) {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Show(t.Empty, func() { w.hello(t.Whale) }, func() { chat.Timeline(t, w.stage) })
 		})
-		kit.Edge(func() s.Length { return s.Px(w.foot.Get() + theme.LG) }, true)
+		kit.Edge(func() s.Length { return s.Px(w.foot.Get() + theme.XL) }, true)
 		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.XL, theme.LG, theme.XL))
 		foot.Children(func() {
-			ui.Row().Style(s.Height(0), s.Align(s.End), s.PaddingBottom(theme.MD)).Children(func() { chat.Latest(t) })
+			// 放在发送按钮正上方。正文从左边起，右边最空，不压字。
+			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Column), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, theme.XS+1, theme.MD, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Column+2*theme.ComposerOut), s.Gap(theme.SM))
 			in.Children(func() {
 				ui.DynamicOn(w.sick.Get, func(p health.Problem) {

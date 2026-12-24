@@ -98,9 +98,9 @@ func Edge[H s.LengthValue](height H, bottom bool) ui.Element {
 	} else {
 		e.Style(s.Top(0))
 	}
-	// 靠边的一半全实，另一半淡出去。内容不会从控件底下的缝里又露出来。
+	// 靠边的全实，靠里的一段淡出去。控件多高都淡同样长，内容不会从控件底下又露出来。
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
-		solid := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H * theme.EdgeSolid}
+		solid := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
 		fade := ui.Rect{X: r.X, Y: r.Y + solid.H, W: r.W, H: r.H - solid.H}
 		from, to := theme.Canvas, theme.Canvas.Alpha(0)
 		if bottom {
