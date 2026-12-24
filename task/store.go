@@ -1,6 +1,7 @@
 package task
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -48,6 +49,10 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 		reason TEXT NOT NULL
 	)`,
 	`CREATE INDEX task_evidence_task ON task_evidence (task_id)`,
+}}, {ID: "task/0002-card", Stmts: []string{
+	`ALTER TABLE task ADD COLUMN handoff_id INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE task ADD COLUMN card_id INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE task ADD COLUMN note TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // Store reads and writes long tasks.
@@ -71,9 +76,9 @@ func (s *Store) Create(ctx context.Context, n New) (Task, error) {
 	}
 	at := s.now().UnixMilli()
 	res, err := s.d.ExecContext(ctx, `INSERT INTO task
-		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, work_dir, token_limit, created_at, updated_at, started_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID,
+		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, handoff_id, work_dir, token_limit, created_at, updated_at, started_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID, n.Origin.HandoffID,
 		n.WorkDir, n.TokenLimit, at, at, at)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: create: %w", err)
@@ -95,6 +100,33 @@ func (s *Store) Get(ctx context.Context, id int64) (Task, error) {
 		return Task{}, ErrNotFound
 	}
 	return got[0], nil
+}
+
+// Place records where a new task is shown and where it works, which are only
+// known once it has a number.
+func (s *Store) Place(ctx context.Context, id, cardID int64, workDir string) error {
+	return s.set(ctx, id, `card_id = ?, work_dir = ?`, cardID, workDir)
+}
+
+// SetNote replaces the line that says where the task is.
+func (s *Store) SetNote(ctx context.Context, id int64, note string) error {
+	return s.set(ctx, id, `note = ?`, note)
+}
+
+// SetTokenLimit replaces the limit, 0 for none.
+func (s *Store) SetTokenLimit(ctx context.Context, id, limit int64) error {
+	return s.set(ctx, id, `token_limit = ?`, limit)
+}
+
+func (s *Store) set(ctx context.Context, id int64, columns string, args ...any) error {
+	res, err := s.d.ExecContext(ctx, `UPDATE task SET `+columns+` WHERE id = ?`, append(args, id)...)
+	if err != nil {
+		return fmt.Errorf("task: update %d: %w", id, err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, ErrNotFound)
+	}
+	return nil
 }
 
 // Move changes the phase of a task that is not ending. Going from
@@ -127,29 +159,32 @@ func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error
 }
 
 // Finish checks the evidence and ends the task as Verified when at least one
-// piece passes, else as Claimed.
+// piece passes and none is wrong, else as Claimed. A link proves nothing and is
+// not wrong either.
 func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence []Evidence) (Task, error) {
 	return s.change(ctx, id, func(tx *sql.Tx, k *Task, _ time.Time) error {
 		// Verified and Claimed are reachable from the same phases.
 		if !CanMove(k.Phase, Claimed) {
 			return fmt.Errorf("%w: %s cannot be finished", ErrTransition, k.Phase)
 		}
-		outcome := Claimed
+		var passed, wrong bool
 		for _, e := range evidence {
 			reason, err := s.check(e, *k)
 			if err != nil {
 				return err
 			}
-			if reason == "" {
-				outcome = Verified
-			}
+			passed = passed || reason == ""
+			wrong = wrong || reason != "" && reason != ReasonLink
 			if _, err := tx.ExecContext(ctx, `INSERT INTO task_evidence
 				(task_id, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 				k.ID, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
 				return err
 			}
 		}
-		k.Phase, k.Summary = outcome, summary
+		k.Phase, k.Summary = Claimed, summary
+		if passed && !wrong {
+			k.Phase = Verified
+		}
 		return nil
 	})
 }
@@ -305,7 +340,7 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
-		memory_id, work_dir, token_limit, summary, created_at, updated_at, started_at, ended_at
+		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, created_at, updated_at, started_at, ended_at
 		FROM task `+tail, args...)
 	if err != nil {
 		return nil, fmt.Errorf("task: read: %w", err)
@@ -316,7 +351,7 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 		var k Task
 		var created, updated, started, ended int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
-			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.WorkDir, &k.TokenLimit, &k.Summary,
+			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
 			&created, &updated, &started, &ended); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)
 		}

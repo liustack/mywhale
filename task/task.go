@@ -2,8 +2,8 @@
 //
 // A phase says what the task is waiting for now. Only Finish can call a task
 // done, and it calls it Verified only when the application checked at least
-// one piece of evidence itself. Otherwise the task is Claimed: the whale says
-// so and nothing more.
+// one piece of evidence itself and none turned out wrong. Otherwise the task is
+// Claimed: the whale says so and nothing more.
 package task
 
 import (
@@ -45,7 +45,7 @@ func CanMove(from, to Phase) bool {
 
 var (
 	ErrNotFound     = errors.New("task: not found")
-	ErrNoOrigin     = errors.New("task: no message, routine run or memory caused it")
+	ErrNoOrigin     = errors.New("task: no message, routine run, memory or handoff caused it")
 	ErrTransition   = errors.New("task: phase change not allowed")
 	ErrOutcome      = errors.New("task: an outcome is set by Finish or Fail")
 	ErrEvidenceKind = errors.New("task: unknown kind of evidence")
@@ -56,6 +56,7 @@ type Origin struct {
 	MessageID    int64
 	RoutineRunID int64
 	MemoryID     int64
+	HandoffID    int64 // from another whale
 }
 
 // New is what a task is created from.
@@ -78,6 +79,8 @@ type Task struct {
 	Origin     Origin
 	WorkDir    string
 	TokenLimit int64
+	CardID     int64  // the message that shows it, 0 before Place
+	Note       string // where the whale says it is
 	Summary    string
 	Evidence   []Evidence
 	CreatedAt  time.Time
