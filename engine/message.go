@@ -33,6 +33,7 @@ type Message struct {
 	Text        string
 	Attachments []Attachment
 	Amends      int64 // the message this one takes the place of, 0 for none
+	AmendedBy   int64 // the message that took the place of this one, 0 for none
 	At          time.Time
 
 	Tool   *ToolUse // for whale.KindTool
@@ -108,34 +109,19 @@ type MemoryChange struct {
 	Undone   bool          `json:"undone,omitempty"`
 }
 
-// toolData and toolResult are how tool activity is stored. The result goes
-// into the body, since whale keeps the data of a tool line as it was.
+// toolData is how tool activity is stored. Output and Failed come with its end.
 type toolData struct {
-	Tool string `json:"tool"`
-	Args string `json:"args"`
-}
-
-type toolResult struct {
-	Output string `json:"output"`
-	Failed bool   `json:"failed"`
-}
-
-type userData struct {
-	Amends int64 `json:"amends"`
+	Tool   string `json:"tool"`
+	Args   string `json:"args"`
+	Output string `json:"output,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 // view turns a stored message into what the interface shows.
 func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
-	out := Message{ID: m.ID, WhaleID: m.WhaleID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments, At: m.CreatedAt}
+	out := Message{ID: m.ID, WhaleID: m.WhaleID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments,
+		Amends: m.Replaces, AmendedBy: m.ReplacedBy, At: m.CreatedAt}
 	switch m.Kind {
-	case whale.KindUser:
-		if len(m.Data) > 0 {
-			var d userData
-			if err := json.Unmarshal(m.Data, &d); err != nil {
-				return out, err
-			}
-			out.Amends = d.Amends
-		}
 	case whale.KindWhale:
 		if m.State == whale.StateStreaming {
 			if text, ok := e.live.get(m.ID); ok {
@@ -147,15 +133,7 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &d); err != nil {
 			return out, err
 		}
-		out.Text = ""
-		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args))}
-		if m.Body != "" {
-			var r toolResult
-			if err := json.Unmarshal([]byte(m.Body), &r); err != nil {
-				return out, err
-			}
-			out.Tool.Output, out.Tool.Failed = r.Output, r.Failed
-		}
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: d.Output, Failed: d.Failed}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
 		if err != nil {

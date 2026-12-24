@@ -33,7 +33,8 @@ type reply struct {
 
 type call struct {
 	tool    string
-	args    json.RawMessage // nil when dsh gave something that is not JSON
+	raw     string
+	args    json.RawMessage // raw, or nil when that is not JSON
 	message int64
 	done    bool
 }
@@ -241,7 +242,7 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 }
 
 func (c *conversation) toolStarted(t *turn, w ToolStarted) {
-	k := &call{tool: w.Tool, args: rawArgs(string(w.Args))}
+	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args))}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
 	if t.hidden {
@@ -250,11 +251,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 		return
 	}
 	c.endReply(t, whale.StateDone)
-	data, err := json.Marshal(toolData{Tool: w.Tool, Args: string(w.Args)})
-	if err != nil {
-		panic(err) // only strings
-	}
-	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: data})
+	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: toolLine(toolData{Tool: k.tool, Args: k.raw})})
 }
 
 func (c *conversation) toolEnded(t *turn, w ToolEnded) {
@@ -262,29 +259,34 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 	if k == nil || k.done {
 		return
 	}
-	r := toolResult{Output: cut(w.Output, maxOutput), Failed: w.Failed}
 	if c.stopping != nil && w.Failed {
 		// Cut off by the stop, which dsh reports as a failure of the tool.
 		// The line is closed, but it is not among what was done.
-		c.endTool(k, r, whale.StateStopped)
+		c.endTool(k, w, whale.StateStopped)
 		delete(t.calls, w.CallID)
 		t.order = slices.DeleteFunc(t.order, func(o *call) bool { return o == k })
 		return
 	}
 	k.done = true
-	c.endTool(k, r, whale.StateDone)
+	c.endTool(k, w, whale.StateDone)
 }
 
-func (c *conversation) endTool(k *call, r toolResult, state whale.State) {
+func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 	if k.message == 0 {
 		return
 	}
-	body, err := json.Marshal(r)
-	if err != nil {
-		panic(err)
-	}
-	c.check(c.e.whales.FinishReply(c.e.ctx, k.message, string(body), state))
+	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
+		Tool: k.tool, Args: k.raw, Output: cut(w.Output, maxOutput), Failed: w.Failed,
+	}), state))
 	c.changed(k.message)
+}
+
+func toolLine(d toolData) json.RawMessage {
+	data, err := json.Marshal(d)
+	if err != nil {
+		panic(err) // only strings
+	}
+	return data
 }
 
 // closeTurn ends every line of the turn that is still open.
@@ -292,7 +294,7 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 	c.endReply(t, state)
 	for _, k := range t.order {
 		if !k.done {
-			c.endTool(k, toolResult{}, whale.StateStopped)
+			c.endTool(k, ToolEnded{}, whale.StateStopped)
 		}
 	}
 	c.cancelAsks()

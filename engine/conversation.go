@@ -119,7 +119,7 @@ func (c *conversation) load(ctx context.Context) error {
 // addProgress starts the records of a whale at the present, so that it is not
 // told of changes older than itself.
 func (e *Engine) addProgress(ctx context.Context, whaleID int64) error {
-	_, last, err := e.memories.ChangesSince(ctx, whaleID, 0)
+	last, err := e.memories.Cursor(ctx)
 	if err != nil {
 		return err
 	}
@@ -238,7 +238,7 @@ func (c *conversation) open() {
 				// Nothing is lost with it: the next session is told what
 				// matters from our own records.
 				c.e.log(fmt.Errorf("engine: whale %d: resume: %w", c.whale, err))
-				c.endSession(renewLost, "")
+				c.endSession(renewLost)
 			}
 		})
 		return
@@ -262,13 +262,13 @@ func (c *conversation) open() {
 		ctx := c.e.ctx
 		seg, err := c.e.whales.OpenSegment(ctx, c.whale, 0, id, 0)
 		if err == nil {
-			err = c.e.store.addSession(ctx, seg.ID, c.whale, fingerprint(p.preset.Persona))
+			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset.Persona))
 		}
 		if err != nil {
 			c.broken(err)
 			return
 		}
-		c.session = &session{Segment: seg, persona: fingerprint(p.preset.Persona), renewed: true}
+		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
 		c.attached = p.gen
 		c.e.sessions.open(id, c.whale, 0, false)
 		c.watchAge()
@@ -374,7 +374,7 @@ func (c *conversation) deliver() {
 				c.gone()
 				c.outbox = append([]outgoing{o}, c.outbox...)
 			case errors.Is(err, ErrNoSession):
-				c.endSession(renewLost, "")
+				c.endSession(renewLost)
 				c.outbox = append([]outgoing{o}, c.outbox...)
 			default:
 				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
@@ -406,9 +406,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		p.Text, p.Attachments = m.Body, m.Attachments
-		if len(m.Data) > 0 {
-			n.Correction = true // only a rewritten message has any
-		}
+		n.Correction = m.Replaces != 0
 	}
 	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
 	if err != nil {
@@ -422,7 +420,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}
 	s := c.session
 	if n.Renewed = s.renewed; n.Renewed {
-		n.Handoff, n.HandoffAt = before.handoff, before.handoffAt
+		if n.Handoff, n.HandoffAt, err = c.e.whales.LastHandoff(ctx, c.whale); err != nil {
+			return p, nil, err
+		}
 		if n.Open, err = c.e.openItems(ctx, c.whale); err != nil {
 			return p, nil, err
 		}
@@ -602,7 +602,7 @@ func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int
 			if last.ClientKey != o.Key && last.ID != amends {
 				return ErrNotLast
 			}
-			n.Data, _ = json.Marshal(userData{Amends: amends})
+			n.Replaces = amends
 			if last.ClientKey != o.Key {
 				c.stop()
 			}

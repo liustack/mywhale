@@ -296,12 +296,10 @@ func (k *keeper) shut() {
 
 func presetName(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
 
-// sessionShape is part of what a session is told apart by. Raise it when the
-// tools change in a way an old session would trip over.
-const sessionShape = "1"
-
-func fingerprint(persona string) string {
-	h := sha256.Sum256([]byte(sessionShape + "\n" + persona))
+// fingerprint is what a session is told apart by: who the whale is, and the
+// tools it was shown when the session began.
+func (e *Engine) fingerprint(persona string) string {
+	h := sha256.Sum256([]byte(e.tools.Fingerprint() + "\n" + persona))
 	return hex.EncodeToString(h[:])
 }
 

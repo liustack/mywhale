@@ -372,6 +372,11 @@ func TestRewritingTheLastMessage(t *testing.T) {
 		if fixed.Amends != m.ID {
 			t.Errorf("the new message amends %d, want %d", fixed.Amends, m.ID)
 		}
+		old, err := w.Message(ctx, m.ID)
+		w.Must(err)
+		if old.AmendedBy != fixed.ID {
+			t.Errorf("the old message is amended by %d, want %d", old.AmendedBy, fixed.ID)
+		}
 		got := w.Lines(id)
 		contains(t, "conversation", strings.Join(got, "\n"), "whale stopped: 好的，订周五", "user sent: 订周六的票", "whale done: 改成周六")
 		p := w.Dsh.Chat(id)

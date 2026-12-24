@@ -3,11 +3,9 @@ package engine
 import (
 	"context"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
-	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/spend"
 )
 
@@ -17,6 +15,9 @@ const (
 	tidyRenew     = "renew"     // a new session follows
 	tidyAftermath = "compacted" // dsh compacted before we did
 )
+
+// tidyBatch marks the batch of memory changes made in a round.
+const tidyBatch = "tidy"
 
 // Why a session is replaced. They are stored.
 const (
@@ -45,7 +46,7 @@ func (c *conversation) checkSession() {
 		return
 	}
 	switch {
-	case s.persona != fingerprint(c.pass.preset.Persona):
+	case s.persona != c.e.fingerprint(c.pass.preset.Persona):
 		c.renew = renewPersona
 	case c.e.now().Sub(s.StartedAt) >= c.e.cfg.SessionAge:
 		c.renew = renewAge
@@ -91,22 +92,15 @@ func (c *conversation) startRound(cause string) {
 	ctx := c.e.ctx
 	r := &round{cause: cause, noTimer: func() {}}
 	c.round = r
-	p, _, err := c.e.store.progress(ctx, c.whale)
-	if err != nil {
-		c.check(err)
-		c.endRound(false)
-		c.next()
-		return
-	}
 	note := cause
 	if cause == tidyRenew {
 		note = c.renew
 	}
-	batch, batchID, err := c.e.memories.NewBatch(ctx, c.whale, "tidy", map[string]string{
+	batch, batchID, err := c.e.memories.NewBatch(ctx, c.whale, tidyBatch, map[string]string{
 		tidyFull: "compaction", tidyRenew: "new session: " + note, tidyAftermath: "compaction by dsh",
 	}[cause])
 	if err == nil {
-		r.id, err = c.e.store.startTidy(ctx, c.whale, note, batchID, p.shown, c.e.now())
+		r.id, err = c.e.store.startTidy(ctx, c.whale, note, batchID, c.e.now())
 	}
 	if err != nil {
 		c.check(err)
@@ -164,13 +158,16 @@ func (c *conversation) closeRound(outcome string) {
 	if outcome == tidyDone {
 		handoff = strings.TrimSpace(r.text)
 	}
+	if handoff != "" {
+		c.check(c.e.whales.SaveHandoff(c.e.ctx, c.session.ID, handoff))
+	}
 	if r.id != 0 {
-		c.check(c.e.store.endTidy(c.e.ctx, r.id, c.whale, outcome, handoff, c.e.now()))
+		c.check(c.e.store.endTidy(c.e.ctx, r.id, outcome, handoff, c.e.now()))
 	}
 	switch r.cause {
 	case tidyRenew:
 		// Failed or not: what was said and what is open is in our records.
-		c.endSession(c.renew, handoff)
+		c.endSession(c.renew)
 	case tidyAftermath:
 		c.aftermath = false
 	case tidyFull:
@@ -220,8 +217,8 @@ func (c *conversation) renewed() {
 }
 
 // endSession leaves the session. The next message opens a new one.
-func (c *conversation) endSession(reason, handoff string) {
-	c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, reason, handoff))
+func (c *conversation) endSession(reason string) {
+	c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, reason, ""))
 	c.e.sessions.close(c.session.SessionID)
 	c.session, c.attached = nil, 0
 	c.renew, c.full, c.fullAt, c.compacted, c.aftermath = "", false, 0, false, false
@@ -263,21 +260,16 @@ func (e *Engine) Tidies(ctx context.Context, whaleID int64, limit int) ([]Tidy, 
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	since := int64(math.MaxInt64)
-	for _, r := range rows {
-		since = min(since, r.after)
-	}
-	all, _, err := e.memories.ChangesSince(ctx, whaleID, since)
-	if err != nil {
-		return nil, err
-	}
-	changes := map[int64][]MemoryChange{}
-	for _, ch := range all {
-		changes[ch.BatchID] = append(changes[ch.BatchID], changeOf(ch))
-	}
 	out := make([]Tidy, len(rows))
 	for i, r := range rows {
-		out[i] = Tidy{ID: r.id, WhaleID: whaleID, At: r.startedAt, Cause: r.cause, Outcome: r.outcome, Handoff: r.handoff, Changes: changes[r.batch]}
+		out[i] = Tidy{ID: r.id, WhaleID: whaleID, At: r.startedAt, Cause: r.cause, Outcome: r.outcome, Handoff: r.handoff}
+		batch, err := e.memories.Batch(ctx, r.batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, ch := range batch.Changes {
+			out[i].Changes = append(out[i].Changes, changeOf(ch))
+		}
 	}
 	return out, nil
 }
@@ -285,20 +277,14 @@ func (e *Engine) Tidies(ctx context.Context, whaleID int64, limit int) ([]Tidy, 
 // UndoTidy takes back everything a round changed, or nothing if some of it was
 // changed again since.
 func (e *Engine) UndoTidy(ctx context.Context, whaleID, tidyID int64) error {
-	rows, err := e.store.tidies(ctx, whaleID, math.MaxInt32)
+	batch, err := e.store.tidyBatch(ctx, whaleID, tidyID)
 	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		if r.id != tidyID {
-			continue
-		}
-		if _, err := e.memories.Undo(ctx, r.batch); err != nil {
-			return err
-		}
-		e.memoriesChanged(true, whaleID)
-		e.memoriesChanged(false, whaleID)
-		return nil
+	if _, err := e.memories.Undo(ctx, batch); err != nil {
+		return err
 	}
-	return memory.ErrNotFound
+	e.memoriesChanged(true, whaleID)
+	e.memoriesChanged(false, whaleID)
+	return nil
 }
