@@ -164,6 +164,13 @@ func (f *fixture) create(d connector.Definition) connector.Connector {
 	return c
 }
 
+func (f *fixture) check(id int64) connector.Connector {
+	f.Helper()
+	c, err := f.s.Check(ctx, id)
+	must(f.T, err)
+	return c
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
