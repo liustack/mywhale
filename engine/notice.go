@@ -1,0 +1,68 @@
+package engine
+
+import (
+	"strings"
+
+	"github.com/liustack/mywhale/memory"
+)
+
+// problemText says what went wrong in the user's words.
+var problemText = map[Problem]string{
+	NotInstalled:   "没找到 DeepSeek Harness",
+	UnknownVersion: "这个版本的 DeepSeek Harness 还不认识",
+	Broken:         "DeepSeek Harness 起不来",
+	SignedOut:      "登录过期了",
+	OutOfCredit:    "额度用完了",
+	Offline:        "网络断了",
+	NoMemory:       "记忆暂时不可用",
+	ModelError:     "模型出错了",
+}
+
+// noticeText is the sentence for a notice. It is what is shown when the
+// interface has nothing better to make of the fields.
+func noticeText(n Notice) string {
+	left := strings.Join(n.Left, "、")
+	switch n.Kind {
+	case NoticeStopped:
+		if len(n.Did) == 0 {
+			return "已停。停之前还没动手"
+		}
+		return "已停。停之前做了：" + strings.Join(n.Did, "、")
+	case NoticeNotStopped:
+		if left == "" {
+			return "没能确认停下来"
+		}
+		return "没停干净，还在跑：" + left
+	case NoticeCutOff:
+		if left != "" {
+			return "刚才断了，这几个命令停没停不清楚：" + left
+		}
+		return "刚才断了，没做完。说一声就接着来"
+	case NoticeLapsed:
+		return "刚才断了，之前问你的事作废了。还要做的话再批准一次"
+	case NoticeFailed:
+		return "没做完：" + problemText[n.Problem]
+	case NoticePreApproved:
+		return "你批准过一模一样的动作，直接放行了：" + n.Detail
+	case NoticeUndelivered:
+		return "你的决定没送到，它还停在那一步。按停止再让它重来"
+	case NoticeOverLimit:
+		return "今天没人看着时的花费到上限了，先停下"
+	case NoticeMemory:
+		return memoryText(*n.Memory)
+	}
+	panic("engine: no words for notice " + string(n.Kind))
+}
+
+func memoryText(m MemoryChange) string {
+	verb := map[string]string{
+		"add": "记住了", "edit": "改了记忆", "delete": "忘掉了", "restore": "找回了记忆", "pin": "设成常驻", "unpin": "不再常驻",
+	}[m.Op]
+	if m.Op == "add" && m.Origin == memory.External {
+		verb = "从外面的内容里记下"
+	}
+	if m.Undone {
+		verb = "已撤销，" + verb
+	}
+	return verb + "：" + oneLine(m.Content)
+}

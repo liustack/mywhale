@@ -1,0 +1,109 @@
+package engine
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Problem is something that keeps whales from working and that the user can
+// do something about.
+type Problem string
+
+const (
+	NotInstalled   Problem = "not_installed"
+	UnknownVersion Problem = "unknown_version" // of dsh
+	Broken         Problem = "broken"          // does not start, or keeps ending
+	SignedOut      Problem = "signed_out"      // never signed in, or expired
+	OutOfCredit    Problem = "out_of_credit"
+	Offline        Problem = "offline"
+	NoMemory       Problem = "no_memory" // dsh is not connected to our tools
+	ModelError     Problem = "model_error"
+)
+
+// urgency orders problems, the one to solve first at the front.
+var urgency = []Problem{NotInstalled, UnknownVersion, Broken, SignedOut, OutOfCredit, Offline, NoMemory, ModelError}
+
+// HealthItem is a problem there is now.
+type HealthItem struct {
+	Problem Problem
+	WhaleID int64 // 0 when it concerns all of them
+	Detail  string
+	Since   time.Time
+}
+
+type healthKey struct {
+	problem Problem
+	whale   int64
+}
+
+type health struct {
+	e     *Engine
+	mu    sync.Mutex
+	items map[healthKey]HealthItem
+}
+
+func (h *health) report(p Problem, whaleID int64, detail string) {
+	h.mu.Lock()
+	key := healthKey{p, whaleID}
+	old, had := h.items[key]
+	if !had {
+		old.Since = h.e.now()
+	}
+	h.items[key] = HealthItem{Problem: p, WhaleID: whaleID, Detail: detail, Since: old.Since}
+	h.mu.Unlock()
+	if !had || old.Detail != detail {
+		h.e.events.emit(Event{Kind: HealthChanged})
+	}
+}
+
+func (h *health) clear(whaleID int64, ps ...Problem) {
+	h.mu.Lock()
+	n := len(h.items)
+	for _, p := range ps {
+		delete(h.items, healthKey{p, whaleID})
+	}
+	changed := len(h.items) != n
+	h.mu.Unlock()
+	if changed {
+		h.e.events.emit(Event{Kind: HealthChanged})
+	}
+}
+
+// Health lists the problems there are now, the one to solve first at the front.
+func (e *Engine) Health() []HealthItem {
+	e.health.mu.Lock()
+	defer e.health.mu.Unlock()
+	out := make([]HealthItem, 0, len(e.health.items))
+	for _, i := range e.health.items {
+		out = append(out, i)
+	}
+	slices.SortFunc(out, func(a, b HealthItem) int {
+		if d := slices.Index(urgency, a.Problem) - slices.Index(urgency, b.Problem); d != 0 {
+			return d
+		}
+		return int(a.WhaleID - b.WhaleID)
+	})
+	return out
+}
+
+// TryAgain is for when the user has dealt with a problem, or hopes that it has
+// passed. Trouble with dsh itself starts it again, once no whale is at work.
+// Trouble on the way to the model lets the whales whose turn it cut off go on.
+func (e *Engine) TryAgain(_ context.Context, p Problem) error {
+	for _, i := range e.Health() {
+		if i.Problem == p {
+			e.health.clear(i.WhaleID, p)
+		}
+	}
+	switch p {
+	case Offline, OutOfCredit, ModelError:
+	default:
+		e.keeper.retry()
+	}
+	for _, c := range e.pod() {
+		c.post(func() { c.pickUp(p) })
+	}
+	return nil
+}
