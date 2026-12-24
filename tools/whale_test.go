@@ -1,0 +1,78 @@
+package tools_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/liustack/mywhale/tools"
+)
+
+func TestWhaleList(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.whales = []tools.Whale{{ID: 1, Name: "Main", Duty: "anything"}, {ID: 2, Name: "Research", Duty: "reads\npapers"}}
+	e.ok(s, "whale_list", args{}, "ListWhales", tools.Caller{WhaleID: 1}, nil,
+		"#1 Main (you): anything\n#2 Research: reads papers")
+}
+
+func TestWhaleAsk(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "whale_ask", args{"whale_id": 2, "message": "Find the paper"},
+		"AskWhale", tools.Caller{WhaleID: 1}, tools.Ask{WhaleID: 2, Message: "Find the paper"},
+		"Sent to whale #2. Its reply will come to you later, do not wait or send it again.")
+	e.rejects(s,
+		bad{"whale_ask", args{"message": "m"}, "whale_id is required"},
+		bad{"whale_ask", args{"whale_id": 1, "message": "m"}, "that is you"},
+		bad{"whale_ask", args{"whale_id": 2}, "message is required"},
+		bad{"whale_ask", args{"whale_id": 2, "message": strings.Repeat("a", tools.MaxAsk+1)}, "message is too long"},
+	)
+}
+
+func TestWhalePropose(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "whale_propose", args{"name": "Books", "duty": "Keeps the accounts"},
+		"ProposeWhale", tools.Caller{WhaleID: 1}, tools.Proposal{Name: "Books", Duty: "Keeps the accounts"},
+		"The user sees a card. The whale is created only if they agree.")
+	e.rejects(s,
+		bad{"whale_propose", args{"duty": "d"}, "name is required"},
+		bad{"whale_propose", args{"name": "n"}, "duty is required"},
+		bad{"whale_propose", args{"name": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "name is too long"},
+		bad{"whale_propose", args{"name": "n", "duty": strings.Repeat("a", tools.MaxDuty+1)}, "duty is too long"},
+	)
+}
+
+func TestPresent(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "present", args{"paths": []string{"/out/a.pdf", "/out/b.png"}, "note": "Done", "task_id": 3},
+		"Present", tools.Caller{WhaleID: 1, TaskID: 3},
+		tools.Delivery{Paths: []string{"/out/a.pdf", "/out/b.png"}, Note: "Done"},
+		"Shown to the user as file cards.")
+	many := make([]string, tools.MaxFiles+1)
+	e.rejects(s,
+		bad{"present", args{"note": "n"}, "paths is required"},
+		bad{"present", args{"paths": []string{}, "note": "n"}, "paths is required"},
+		bad{"present", args{"paths": many, "note": "n"}, "at most"},
+		bad{"present", args{"paths": []string{"a.pdf"}, "note": "n"}, "must be an absolute path"},
+		bad{"present", args{"paths": []string{""}, "note": "n"}, "paths 1 is required"},
+		bad{"present", args{"paths": []string{"/a"}}, "note is required"},
+		bad{"present", args{"paths": []string{"/a"}, "note": strings.Repeat("a", tools.MaxNote+1)}, "note is too long"},
+	)
+}
+
+func TestFolderRequest(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "folder_request", args{"path": "/Users/u/Photos", "reason": "to sort them"},
+		"RequestFolder", tools.Caller{WhaleID: 1}, tools.FolderRequest{Path: "/Users/u/Photos", Reason: "to sort them"},
+		"The user sees a card. You will be told what they decide, do not try the folder before that.")
+	e.rejects(s,
+		bad{"folder_request", args{"reason": "r"}, "path is required"},
+		bad{"folder_request", args{"path": "Photos", "reason": "r"}, "path must be an absolute path"},
+		bad{"folder_request", args{"path": "/" + strings.Repeat("a", tools.MaxPath), "reason": "r"}, "path is too long"},
+		bad{"folder_request", args{"path": "/a"}, "reason is required"},
+		bad{"folder_request", args{"path": "/a", "reason": strings.Repeat("a", tools.MaxReason+1)}, "reason is too long"},
+	)
+}

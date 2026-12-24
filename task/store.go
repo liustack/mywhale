@@ -1,0 +1,364 @@
+package task
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+)
+
+// Migrations creates the tables of this package.
+var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
+	`CREATE TABLE task (
+		id INTEGER PRIMARY KEY,
+		whale_id INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		brief TEXT NOT NULL,
+		phase TEXT NOT NULL,
+		message_id INTEGER NOT NULL,
+		routine_run_id INTEGER NOT NULL,
+		memory_id INTEGER NOT NULL,
+		work_dir TEXT NOT NULL,
+		token_limit INTEGER NOT NULL,
+		summary TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		started_at INTEGER NOT NULL,
+		ended_at INTEGER NOT NULL DEFAULT 0
+	)`,
+	`CREATE INDEX task_whale ON task (whale_id, created_at)`,
+	`CREATE INDEX task_phase ON task (phase, updated_at)`,
+	`CREATE TABLE task_evidence (
+		id INTEGER PRIMARY KEY,
+		task_id INTEGER NOT NULL,
+		kind TEXT NOT NULL,
+		path TEXT NOT NULL,
+		result_id INTEGER NOT NULL,
+		excerpt TEXT NOT NULL,
+		url TEXT NOT NULL,
+		verified INTEGER NOT NULL,
+		reason TEXT NOT NULL
+	)`,
+	`CREATE INDEX task_evidence_task ON task_evidence (task_id)`,
+}}}
+
+// Store reads and writes long tasks.
+type Store struct {
+	// Stat reads the file system when file evidence is checked.
+	Stat func(path string) (fs.FileInfo, error)
+
+	d   *sql.DB
+	now func() time.Time
+}
+
+// NewStore returns a store on a database that has Migrations applied.
+func NewStore(d *sql.DB, now func() time.Time) *Store {
+	return &Store{Stat: os.Stat, d: d, now: now}
+}
+
+// Create stores a new task, which starts Running.
+func (s *Store) Create(ctx context.Context, n New) (Task, error) {
+	if n.Origin == (Origin{}) {
+		return Task{}, ErrNoOrigin
+	}
+	at := s.now().UnixMilli()
+	res, err := s.d.ExecContext(ctx, `INSERT INTO task
+		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, work_dir, token_limit, created_at, updated_at, started_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID,
+		n.WorkDir, n.TokenLimit, at, at, at)
+	if err != nil {
+		return Task{}, fmt.Errorf("task: create: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Task{}, fmt.Errorf("task: create: %w", err)
+	}
+	return s.Get(ctx, id)
+}
+
+// Get returns one task with its evidence.
+func (s *Store) Get(ctx context.Context, id int64) (Task, error) {
+	got, err := s.query(ctx, `WHERE id = ?`, id)
+	if err != nil {
+		return Task{}, err
+	}
+	if len(got) == 0 {
+		return Task{}, ErrNotFound
+	}
+	return got[0], nil
+}
+
+// Move changes the phase of a task that is not ending. Going from
+// Interrupted back to Running starts it anew.
+func (s *Store) Move(ctx context.Context, id int64, to Phase) (Task, error) {
+	if to == Verified || to == Claimed || to == Failed {
+		return Task{}, ErrOutcome
+	}
+	return s.change(ctx, id, func(_ *sql.Tx, k *Task, at time.Time) error {
+		if !CanMove(k.Phase, to) {
+			return fmt.Errorf("%w: %s to %s", ErrTransition, k.Phase, to)
+		}
+		if k.Phase == Interrupted && to == Running {
+			k.StartedAt = at
+		}
+		k.Phase = to
+		return nil
+	})
+}
+
+// Fail ends a task that did not work out.
+func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error) {
+	return s.change(ctx, id, func(_ *sql.Tx, k *Task, _ time.Time) error {
+		if !CanMove(k.Phase, Failed) {
+			return fmt.Errorf("%w: %s to %s", ErrTransition, k.Phase, Failed)
+		}
+		k.Phase, k.Summary = Failed, summary
+		return nil
+	})
+}
+
+// Finish checks the evidence and ends the task as Verified when at least one
+// piece passes, else as Claimed.
+func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence []Evidence) (Task, error) {
+	return s.change(ctx, id, func(tx *sql.Tx, k *Task, _ time.Time) error {
+		// Verified and Claimed are reachable from the same phases.
+		if !CanMove(k.Phase, Claimed) {
+			return fmt.Errorf("%w: %s cannot be finished", ErrTransition, k.Phase)
+		}
+		outcome := Claimed
+		for _, e := range evidence {
+			reason, err := s.check(e, *k)
+			if err != nil {
+				return err
+			}
+			if reason == "" {
+				outcome = Verified
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO task_evidence
+				(task_id, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				k.ID, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
+				return err
+			}
+		}
+		k.Phase, k.Summary = outcome, summary
+		return nil
+	})
+}
+
+// check returns why the evidence does not pass, or "" when it does.
+func (s *Store) check(e Evidence, k Task) (Reason, error) {
+	switch e.Kind {
+	case EvidenceCommand:
+		if e.ResultID == 0 {
+			return ReasonNoResult, nil
+		}
+		return "", nil
+	case EvidenceLink:
+		return ReasonLink, nil
+	case EvidenceFile:
+	default:
+		return "", fmt.Errorf("%w: %q", ErrEvidenceKind, e.Kind)
+	}
+	path := e.Path
+	if path == "" {
+		return ReasonNoPath, nil
+	}
+	if !filepath.IsAbs(path) {
+		if k.WorkDir == "" {
+			return ReasonRelative, nil
+		}
+		path = filepath.Join(k.WorkDir, path)
+	}
+	info, err := s.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return ReasonMissing, nil
+	case err != nil:
+		return ReasonUnreadable, nil
+	case !info.Mode().IsRegular():
+		return ReasonNotFile, nil
+	case info.ModTime().Before(k.StartedAt):
+		return ReasonOld, nil
+	}
+	return "", nil
+}
+
+// change reads a task, lets edit alter it, and writes it back in one
+// transaction.
+func (s *Store) change(ctx context.Context, id int64, edit func(*sql.Tx, *Task, time.Time) error) (Task, error) {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return Task{}, fmt.Errorf("task: %w", err)
+	}
+	defer tx.Rollback()
+
+	got, err := query(ctx, tx, `WHERE id = ?`, id)
+	if err != nil {
+		return Task{}, err
+	}
+	if len(got) == 0 {
+		return Task{}, ErrNotFound
+	}
+	k := got[0]
+	at := time.UnixMilli(s.now().UnixMilli())
+	if err := edit(tx, &k, at); err != nil {
+		return Task{}, err
+	}
+	var ended int64
+	if len(transitions[k.Phase]) == 0 {
+		ended = at.UnixMilli()
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE task SET phase = ?, summary = ?, updated_at = ?, started_at = ?, ended_at = ? WHERE id = ?`,
+		k.Phase, k.Summary, at.UnixMilli(), k.StartedAt.UnixMilli(), ended, id); err != nil {
+		return Task{}, fmt.Errorf("task: update %d: %w", id, err)
+	}
+	got, err = query(ctx, tx, `WHERE id = ?`, id)
+	if err != nil {
+		return Task{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Task{}, fmt.Errorf("task: update %d: %w", id, err)
+	}
+	return got[0], nil
+}
+
+// Reconcile marks as Interrupted every task that was waiting on a process.
+// Call it at start-up, when no process from the last run is left. It returns
+// the tasks it changed.
+func (s *Store) Reconcile(ctx context.Context) ([]Task, error) {
+	rows, err := s.d.QueryContext(ctx,
+		`UPDATE task SET phase = ?, updated_at = ? WHERE phase IN (?, ?, ?) RETURNING id`,
+		Interrupted, s.now().UnixMilli(), Running, AwaitingApproval, AwaitingAnswer)
+	if err != nil {
+		return nil, fmt.Errorf("task: reconcile: %w", err)
+	}
+	defer rows.Close()
+	var ids []any
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("task: reconcile: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("task: reconcile: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return s.query(ctx, `WHERE id IN (`+marks(len(ids))+`) ORDER BY id`, ids...)
+}
+
+// ByWhale lists the tasks of a whale, newest first. With phases given, only
+// tasks in one of them.
+func (s *Store) ByWhale(ctx context.Context, whaleID int64, phases ...Phase) ([]Task, error) {
+	where, args := `WHERE whale_id = ?`, []any{whaleID}
+	if len(phases) > 0 {
+		where += ` AND phase IN (` + marks(len(phases)) + `)`
+		for _, p := range phases {
+			args = append(args, p)
+		}
+	}
+	return s.query(ctx, where+` ORDER BY created_at DESC, id DESC`, args...)
+}
+
+// Waiting lists, across all whales, the tasks that wait for the user, the
+// one waiting longest first.
+func (s *Store) Waiting(ctx context.Context) ([]Task, error) {
+	return s.query(ctx, `WHERE phase IN (?, ?, ?) ORDER BY updated_at, id`,
+		AwaitingApproval, AwaitingAnswer, AwaitingReview)
+}
+
+// DeleteWhale removes everything this package holds for a whale.
+func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	for _, stmt := range []string{
+		`DELETE FROM task_evidence WHERE task_id IN (SELECT id FROM task WHERE whale_id = ?)`,
+		`DELETE FROM task WHERE whale_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, whaleID); err != nil {
+			return fmt.Errorf("task: delete whale %d: %w", whaleID, err)
+		}
+	}
+	return nil
+}
+
+// query reads tasks and their evidence from one snapshot.
+func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, error) {
+	tx, err := s.d.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("task: %w", err)
+	}
+	defer tx.Rollback()
+	return query(ctx, tx, tail, args...)
+}
+
+func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
+		memory_id, work_dir, token_limit, summary, created_at, updated_at, started_at, ended_at
+		FROM task `+tail, args...)
+	if err != nil {
+		return nil, fmt.Errorf("task: read: %w", err)
+	}
+	defer rows.Close()
+	var out []Task
+	for rows.Next() {
+		var k Task
+		var created, updated, started, ended int64
+		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
+			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.WorkDir, &k.TokenLimit, &k.Summary,
+			&created, &updated, &started, &ended); err != nil {
+			return nil, fmt.Errorf("task: read: %w", err)
+		}
+		k.CreatedAt, k.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
+		k.StartedAt = time.UnixMilli(started)
+		if ended != 0 {
+			k.EndedAt = time.UnixMilli(ended)
+		}
+		out = append(out, k)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("task: read: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, addEvidence(ctx, tx, out)
+}
+
+func addEvidence(ctx context.Context, tx *sql.Tx, tasks []Task) error {
+	ids := make([]any, len(tasks))
+	for i, k := range tasks {
+		ids[i] = k.ID
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT task_id, kind, path, result_id, excerpt, url, verified, reason
+		FROM task_evidence WHERE task_id IN (`+marks(len(ids))+`) ORDER BY id`, ids...)
+	if err != nil {
+		return fmt.Errorf("task: read evidence: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var e Evidence
+		if err := rows.Scan(&id, &e.Kind, &e.Path, &e.ResultID, &e.Excerpt, &e.URL, &e.Verified, &e.Reason); err != nil {
+			return fmt.Errorf("task: read evidence: %w", err)
+		}
+		i := slices.IndexFunc(tasks, func(k Task) bool { return k.ID == id })
+		tasks[i].Evidence = append(tasks[i].Evidence, e)
+	}
+	return rows.Err()
+}
+
+func marks(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}

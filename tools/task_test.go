@@ -1,0 +1,98 @@
+package tools_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/liustack/mywhale/tools"
+)
+
+func TestTaskStart(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.task = tools.Task{ID: 6, Title: "Sort photos", Phase: "running"}
+	e.ok(s, "task_start", args{"title": "Sort photos", "brief": "Sort /p by date", "folder": "/p", "token_limit": 90000},
+		"StartTask", tools.Caller{WhaleID: 1},
+		tools.NewTask{Title: "Sort photos", Brief: "Sort /p by date", Folder: "/p", TokenLimit: 90000},
+		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
+	long := func(n int) string { return strings.Repeat("a", n+1) }
+	e.rejects(s,
+		bad{"task_start", args{"brief": "b"}, "title is required"},
+		bad{"task_start", args{"title": "t"}, "brief is required"},
+		bad{"task_start", args{"title": long(tools.MaxTitle), "brief": "b"}, "title is too long"},
+		bad{"task_start", args{"title": "t", "brief": long(tools.MaxBrief)}, "brief is too long"},
+		bad{"task_start", args{"title": "t", "brief": "b", "folder": "~/p"}, "folder must be an absolute path"},
+		bad{"task_start", args{"title": "t", "brief": "b", "token_limit": -1}, "token_limit must be"},
+	)
+}
+
+func TestTaskList(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.tasks = []tools.Task{
+		{ID: 6, Title: "Sort photos", Phase: "running", Tokens: 1200},
+		{ID: 5, Title: "Report", Phase: "claimed", Tokens: 40, Summary: "wrote\nit"},
+		{ID: 4, Title: "Deck", Phase: "awaiting_approval"},
+	}
+	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil,
+		"#6 running, 1200 tokens: Sort photos\n"+
+			"#5 said done but not checked, 40 tokens: Report. wrote it\n"+
+			"#4 awaiting approval, 0 tokens: Deck")
+	e.fake.tasks = nil
+	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil, "You have no long tasks.")
+}
+
+func TestTaskProgress(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "task_progress", args{"task_id": 6, "note": "half way"},
+		"ReportProgress", tools.Caller{WhaleID: 1, TaskID: 6}, "half way", "Noted on the card.")
+	e.rejects(s,
+		bad{"task_progress", args{"note": "x"}, "task_id is required"},
+		bad{"task_progress", args{"task_id": 6}, "note is required"},
+		bad{"task_progress", args{"task_id": 6, "note": strings.Repeat("a", tools.MaxProgress+1)}, "note is too long"},
+	)
+}
+
+func TestTaskFinish(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	c := tools.Caller{WhaleID: 1, TaskID: 6}
+	e.fake.task = tools.Task{ID: 6, Phase: "verified"}
+	e.ok(s, "task_finish", args{"task_id": 6, "summary": "Built it", "evidence": []args{
+		{"kind": "file", "path": "/out/a.pdf"},
+		{"kind": "command", "command": "go test", "output": "ok"},
+		{"kind": "link", "url": "https://example.com/pr/1"},
+	}}, "FinishTask", c, tools.TaskFinish{Summary: "Built it", Evidence: []tools.Evidence{
+		{Kind: "file", Path: "/out/a.pdf"},
+		{Kind: "command", Command: "go test", Output: "ok"},
+		{Kind: "link", URL: "https://example.com/pr/1"},
+	}}, "Task #6 is closed as done and checked.")
+	e.fake.task = tools.Task{ID: 6, Phase: "claimed", Problems: []string{"/out/a.pdf was not changed during the task"}}
+	e.ok(s, "task_finish", args{"task_id": 6, "summary": "Built it"},
+		"FinishTask", c, tools.TaskFinish{Summary: "Built it"},
+		"Task #6 is closed as said done but not checked. Evidence that did not count: /out/a.pdf was not changed during the task.")
+	e.fake.task = tools.Task{ID: 6, Phase: "failed"}
+	e.ok(s, "task_finish", args{"task_id": 6, "summary": "No access", "failed": true},
+		"FinishTask", c, tools.TaskFinish{Summary: "No access", Failed: true}, "Task #6 is closed as failed.")
+
+	with := func(ev args) args { return args{"task_id": 6, "summary": "s", "evidence": []args{ev}} }
+	long := func(n int) string { return strings.Repeat("a", n+1) }
+	e.rejects(s,
+		bad{"task_finish", args{"summary": "s"}, "task_id is required"},
+		bad{"task_finish", args{"task_id": 6}, "summary is required"},
+		bad{"task_finish", args{"task_id": 6, "summary": long(tools.MaxSummary)}, "summary is too long"},
+		bad{"task_finish", args{"task_id": 6, "summary": "s", "evidence": make([]args, tools.MaxEvidence+1)}, "at most"},
+		bad{"task_finish", with(args{}), "evidence 1: kind is required"},
+		bad{"task_finish", with(args{"kind": "photo"}), "evidence 1: kind must be one of"},
+		bad{"task_finish", with(args{"kind": "file"}), "evidence 1: path is required"},
+		bad{"task_finish", with(args{"kind": "file", "path": "a.pdf"}), "evidence 1: path must be an absolute path"},
+		bad{"task_finish", with(args{"kind": "command", "output": "ok"}), "evidence 1: command is required"},
+		bad{"task_finish", with(args{"kind": "command", "command": "ls"}), "evidence 1: output is required"},
+		bad{"task_finish", with(args{"kind": "command", "command": long(tools.MaxCommand), "output": "o"}), "command is too long"},
+		bad{"task_finish", with(args{"kind": "command", "command": "c", "output": long(tools.MaxExcerpt)}), "output is too long"},
+		bad{"task_finish", with(args{"kind": "link"}), "evidence 1: url is required"},
+		bad{"task_finish", with(args{"kind": "link", "url": "example.com"}), "evidence 1: url must start with http"},
+		bad{"task_finish", with(args{"kind": "link", "url": "https://" + long(tools.MaxURL)}), "url is too long"},
+	)
+}

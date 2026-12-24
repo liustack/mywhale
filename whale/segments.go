@@ -1,0 +1,164 @@
+package whale
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+)
+
+var (
+	ErrSegmentNotFound = errors.New("whale: no such session of this whale")
+	ErrSegmentOpen     = errors.New("whale: end the current session of the main conversation first")
+	ErrSegmentEnded    = errors.New("whale: the session has ended")
+	ErrEmptySessionID  = errors.New("whale: the dsh session id is empty")
+	ErrEmptyReason     = errors.New("whale: a session ends for a reason")
+)
+
+var segmentsMigration = db.Migration{ID: "whale/0003-segments-drafts", Stmts: []string{
+	`CREATE TABLE segments (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		task_id INTEGER NOT NULL,
+		session_id TEXT NOT NULL,
+		started_at INTEGER NOT NULL,
+		ended_at INTEGER,
+		end_reason TEXT NOT NULL DEFAULT '',
+		handoff TEXT NOT NULL DEFAULT '',
+		used_tokens INTEGER NOT NULL DEFAULT 0,
+		window_tokens INTEGER NOT NULL
+	)`,
+	`CREATE INDEX segments_whale ON segments (whale_id)`,
+	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id) WHERE task_id = 0 AND ended_at IS NULL`,
+	`CREATE TABLE drafts (
+		whale_id INTEGER PRIMARY KEY,
+		body TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
+}}
+
+// Segment is one dsh session under a whale.
+type Segment struct {
+	ID      int64
+	WhaleID int64
+	// TaskID is the long task the session works on, 0 for the main
+	// conversation and for threads.
+	TaskID int64
+	// ThreadID is the message whose thread the session talks in, 0 for the
+	// main conversation and for long tasks.
+	ThreadID     int64
+	SessionID    string // dsh's own
+	StartedAt    time.Time
+	EndedAt      time.Time // zero while it is open
+	EndReason    string
+	Handoff      string
+	UsedTokens   int64
+	WindowTokens int64
+}
+
+const segmentColumns = `id, whale_id, task_id, thread_id, session_id, started_at, ended_at, end_reason, handoff, used_tokens, window_tokens`
+
+func getSegment(ctx context.Context, q querier, where string, arg any) (Segment, error) {
+	var g Segment
+	var started int64
+	var ended sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT `+segmentColumns+` FROM segments WHERE `+where, arg).Scan(
+		&g.ID, &g.WhaleID, &g.TaskID, &g.ThreadID, &g.SessionID, &started, &ended, &g.EndReason, &g.Handoff, &g.UsedTokens, &g.WindowTokens)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Segment{}, ErrSegmentNotFound
+	}
+	g.StartedAt = time.UnixMilli(started)
+	if ended.Valid {
+		g.EndedAt = time.UnixMilli(ended.Int64)
+	}
+	return g, err
+}
+
+// OpenSegment records a new dsh session. The main conversation has one open
+// at a time.
+func (s *Store) OpenSegment(ctx context.Context, whaleID, taskID int64, sessionID string, windowTokens int64) (Segment, error) {
+	if sessionID == "" {
+		return Segment{}, ErrEmptySessionID
+	}
+	var g Segment
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkWhale(ctx, tx, whaleID); err != nil {
+			return err
+		}
+		if taskID == 0 {
+			_, err := currentSegment(ctx, tx, whaleID)
+			if err == nil {
+				return ErrSegmentOpen
+			}
+			if !errors.Is(err, ErrSegmentNotFound) {
+				return err
+			}
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO segments (whale_id, task_id, session_id, started_at, window_tokens)
+			VALUES (?, ?, ?, ?, ?)`, whaleID, taskID, sessionID, s.now().UnixMilli(), windowTokens)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		g, err = getSegment(ctx, tx, `id = ?`, id)
+		return err
+	})
+	return g, err
+}
+
+func currentSegment(ctx context.Context, q querier, whaleID int64) (Segment, error) {
+	return getSegment(ctx, q, `whale_id = ? AND task_id = 0 AND thread_id = 0 AND ended_at IS NULL`, whaleID)
+}
+
+// CurrentSegment gives the open session of the main conversation, if any.
+func (s *Store) CurrentSegment(ctx context.Context, whaleID int64) (g Segment, ok bool, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		g, err = currentSegment(ctx, tx, whaleID)
+		return err
+	})
+	if errors.Is(err, ErrSegmentNotFound) {
+		return Segment{}, false, nil
+	}
+	return g, err == nil, err
+}
+
+func (s *Store) Segment(ctx context.Context, id int64) (g Segment, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		g, err = getSegment(ctx, tx, `id = ?`, id)
+		return err
+	})
+	return g, err
+}
+
+// changeOpen runs one update on a session that has not ended.
+func (s *Store) changeOpen(ctx context.Context, id int64, update string, args ...any) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		g, err := getSegment(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if !g.EndedAt.IsZero() {
+			return ErrSegmentEnded
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE segments SET `+update+` WHERE id = ?`, append(args, id)...)
+		return err
+	})
+}
+
+// EndSegment ends a session, with what the next one should be told.
+func (s *Store) EndSegment(ctx context.Context, id int64, reason, handoff string) error {
+	if reason == "" {
+		return ErrEmptyReason
+	}
+	return s.changeOpen(ctx, id, `ended_at = ?, end_reason = ?, handoff = ?`, s.now().UnixMilli(), reason, handoff)
+}
+
+// SetUsage records the tokens used and the size of the window of a session.
+func (s *Store) SetUsage(ctx context.Context, id, usedTokens, windowTokens int64) error {
+	return s.changeOpen(ctx, id, `used_tokens = ?, window_tokens = ?`, usedTokens, windowTokens)
+}

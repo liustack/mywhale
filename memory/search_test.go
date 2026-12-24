@@ -1,0 +1,112 @@
+package memory_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/liustack/sqlite/search"
+
+	"github.com/liustack/mywhale/memory"
+)
+
+func (f *fixture) search(query string) []memory.Hit {
+	f.Helper()
+	hits, err := f.s.Search(ctx, whale, query, 0)
+	if err != nil {
+		f.Fatalf("Search(%q): %v", query, err)
+	}
+	return hits
+}
+
+func contents(hits []memory.Hit) []string {
+	var all []string
+	for _, h := range hits {
+		all = append(all, h.Memory.Content)
+	}
+	return all
+}
+
+func TestSearchChineseAndEnglish(t *testing.T) {
+	f := newFixture(t)
+	f.said("周报每周五发给王总")
+	f.said("Deploy the staging server on Monday")
+	for query, want := range map[string]string{
+		"周报":             "周报每周五发给王总",
+		"staging server": "Deploy the staging server on Monday",
+	} {
+		if got := contents(f.search(query)); !slices.Equal(got, []string{want}) {
+			t.Errorf("Search(%q) = %q, want %q", query, got, want)
+		}
+	}
+	if got := f.search(`"*`); len(got) != 0 {
+		t.Errorf("punctuation found %q", contents(got))
+	}
+}
+
+func TestSearchScope(t *testing.T) {
+	f := newFixture(t)
+	f.said("周报 mine")
+	gone := f.said("周报 deleted")
+	old := f.said("周报 old")
+	f.write(memory.Draft{WhaleID: whale, Content: "周报 new", Replaces: old.ID}, f.evidence())
+	for _, d := range []memory.UserDraft{
+		{Kind: memory.Fact, Content: "周报 profile"},
+		{WhaleID: other, Kind: memory.Fact, Content: "周报 theirs"},
+	} {
+		if _, err := f.s.WriteByUser(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.s.Delete(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	got := contents(f.search("周报"))
+	slices.Sort(got)
+	if want := []string{"周报 mine", "周报 new", "周报 profile"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	// The index follows an edit.
+	if err := f.s.Edit(ctx, f.search("mine")[0].Memory.ID, "月报"); err != nil {
+		t.Fatal(err)
+	}
+	if got := contents(f.search("月报")); !slices.Equal(got, []string{"月报"}) {
+		t.Errorf("after edit got %q", got)
+	}
+	if got := f.search("mine"); len(got) != 0 {
+		t.Errorf("old wording still found: %q", contents(got))
+	}
+}
+
+func TestSearchOrder(t *testing.T) {
+	f := newFixture(t)
+	write := func(content string, importance int) {
+		f.write(memory.Draft{WhaleID: whale, Content: content, Importance: importance}, f.evidence())
+	}
+	// Has both words, apart: a looser match than the phrase, however new.
+	write("report on Friday, weekly", 1)
+	f.clock.t = f.clock.t.Add(-90 * day)
+	write("old weekly report", 1)
+	write("old but vital weekly report", 5)
+	f.clock.t = f.clock.t.Add(90 * day)
+	write("new weekly report", 1)
+	write("this weekly report is long and wordy, still a phrase", 1)
+
+	hits := f.search("weekly report")
+	want := []string{
+		"old but vital weekly report", // 0.25 + 0.15/8
+		"new weekly report",           // 0.15
+		"this weekly report is long and wordy, still a phrase",
+		"old weekly report", // 0.15/8
+		"report on Friday, weekly",
+	}
+	if got := contents(hits); !slices.Equal(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if hits[0].Match != search.Phrase || hits[4].Match != search.All {
+		t.Errorf("matches = %v, %v", hits[0].Match, hits[4].Match)
+	}
+	if two, err := f.s.Search(ctx, whale, "weekly report", 2); err != nil || len(two) != 2 {
+		t.Errorf("limit 2 gave %d, %v", len(two), err)
+	}
+}

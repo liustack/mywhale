@@ -1,0 +1,146 @@
+package connector_test
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/liustack/mywhale/connector"
+)
+
+func TestForWhaleGivesDshItsRows(t *testing.T) {
+	f := newFixture(t)
+	url := serve(t, server("wo rd", strings.Repeat("long", 20))).URL
+	r := remote("remote", url)
+	r.Values = append(r.Values, connector.Value{Name: "X-Team", Value: "blue"})
+	f.check(f.create(r).ID)
+	l := local("local", "ok")
+	l.Args = append(l.Args, "--data={dir}/profile", "$HOME")
+	c := f.check(f.create(l).ID)
+	must(t, f.s.SetAllowed(ctx, c.ID, "send", false))
+
+	set := f.forWhale(blue)
+	if len(set.Left) != 0 {
+		t.Fatalf("left out %+v", set.Left)
+	}
+	b, err := json.Marshal(set.Rows)
+	must(t, err)
+	// The shape dsh took in the probe.
+	command, _ := json.Marshal(l.Command)
+	want := `[{"id":"connector-2","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
+		`"serverName":"local","transport":"stdio","command":` + string(command) + `,"args":["-x","two words","--data=/whales/1/tools/local/profile","$HOME"],` +
+		`"env":{"API_TOKEN":"${credential:MYWHALE_SECRET_3}","PROBE_SERVER":"ok"},` +
+		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}},` +
+		`{"id":"connector-1","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
+		`"serverName":"remote","transport":"streamable-http","url":"` + url + `",` +
+		`"headers":{"Authorization":"${credential:MYWHALE_SECRET_1}","X-Team":"blue"},` +
+		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}}]`
+	if string(b) != want {
+		t.Fatalf("rows\n%s\nwant\n%s", b, want)
+	}
+	if strings.Contains(string(b), "s3cret") {
+		t.Fatal("a secret is in the rows")
+	}
+	if want := []string{"MYWHALE_SECRET_1=Bearer s3cret", "MYWHALE_SECRET_3=s3cret"}; !slices.Equal(set.Env, want) {
+		t.Fatalf("env = %v, want %v", set.Env, want)
+	}
+	// The last two as dsh makes them, taken from its own function.
+	if want := []string{
+		"mcp__local__look", "mcp__remote__" + strings.Repeat("long", 9) + "lo_f9080789f23e", "mcp__remote__look", "mcp__remote__send", "mcp__remote__wo_rd_682993345c44",
+	}; !slices.Equal(set.Tools, want) {
+		t.Fatalf("tools = %v\nwant %v", set.Tools, want)
+	}
+}
+
+// JavaScript counts a character outside the basic plane as two.
+func TestToolNameCountsLikeDsh(t *testing.T) {
+	if got := connector.ToolName("remote", "a😀"); got != "mcp__remote__a___01a66d0b9b47" {
+		t.Fatal(got)
+	}
+}
+
+func TestForWhaleFollowsTheSwitches(t *testing.T) {
+	f := newFixture(t)
+	url := serve(t, server()).URL
+	shared, private := f.check(f.create(remote("shared", url)).ID), f.check(f.create(remote("private", url)).ID)
+	must(t, f.s.SetEveryone(ctx, private.ID, false))
+	must(t, f.s.SetWhale(ctx, private.ID, blue, false))
+	must(t, f.s.SetWhale(ctx, private.ID, blue, true))
+	must(t, f.s.SetWhale(ctx, shared.ID, orange, false))
+	of := func(w int64) []string {
+		var out []string
+		for _, r := range f.forWhale(w).Rows {
+			out = append(out, r.Config.ServerName)
+		}
+		return out
+	}
+	if got := of(blue); !slices.Equal(got, []string{"private", "shared"}) {
+		t.Fatalf("blue has %v", got)
+	}
+	if got := of(orange); got != nil {
+		t.Fatalf("orange has %v", got)
+	}
+	wantErr(t, f.s.SetEveryone(ctx, 99, true), connector.ErrNotFound)
+	wantErr(t, f.s.SetWhale(ctx, 99, blue, true), connector.ErrNotFound)
+	tx, err := f.db.BeginTx(ctx, nil)
+	must(t, err)
+	must(t, f.s.DeleteWhale(ctx, tx, orange))
+	must(t, tx.Commit())
+	if got := of(orange); !slices.Equal(got, []string{"shared"}) {
+		t.Fatalf("after the whale is gone: %v", got)
+	}
+}
+
+// What a whale should have and cannot is named, never dropped in silence.
+func TestForWhaleNamesWhatItLeavesOut(t *testing.T) {
+	f := newFixture(t)
+	url := serve(t, server()).URL
+	f.create(remote("a-unchecked", url))
+	bad := remote("b-broken", url)
+	bad.Values[0].Value = "x"
+	f.check(f.create(bad).ID)
+	set := f.forWhale(blue)
+	if len(set.Rows) != 0 || len(set.Env) != 0 || len(set.Tools) != 0 || len(set.Left) != 2 ||
+		set.Left[0].Name != "a-unchecked" || set.Left[1].Problem == "" {
+		t.Fatalf("set = %+v", set)
+	}
+
+	f = newFixture(t)
+	f.check(f.create(remote("lost-key", url)).ID)
+	clear(f.keys.keys)
+	set = f.forWhale(blue)
+	if len(set.Rows) != 0 || len(set.Left) != 1 || !strings.Contains(set.Left[0].Problem, "Authorization") {
+		t.Fatalf("set = %+v", set)
+	}
+}
+
+func TestBrowser(t *testing.T) {
+	f := newFixture(t)
+	c, err := f.s.AddBuiltin(ctx, "browser", false)
+	must(t, err)
+	if c.Builtin != "browser" || c.Everyone || c.Transport != connector.Stdio || c.Ready() {
+		t.Fatalf("got %+v", c)
+	}
+	args := strings.Join(c.Args, " ")
+	for _, want := range []string{"@playwright/mcp@0.", "--user-data-dir={dir}/"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("args %q without %s", args, want)
+		}
+	}
+	_, err = f.s.AddBuiltin(ctx, "browser", false)
+	wantErr(t, err, connector.ErrNameTaken)
+	_, err = f.s.AddBuiltin(ctx, "teapot", false)
+	wantErr(t, err, connector.ErrNotFound)
+}
+
+// The tools a builtin blocks are blocked at the first check already.
+func TestBlockedFromTheStart(t *testing.T) {
+	f := newFixture(t)
+	c, err := f.s.Create(ctx, connector.New{Definition: local("a", "ok"), Everyone: true, Blocked: []string{"send"}})
+	must(t, err)
+	f.check(c.ID)
+	if got := f.forWhale(blue).Tools; !slices.Equal(got, []string{"mcp__a__look"}) {
+		t.Fatalf("tools = %v", got)
+	}
+}
