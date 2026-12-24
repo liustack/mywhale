@@ -1,0 +1,44 @@
+// Package whales 是鲸鱼列表：界面需要的数据和动作，以及列表本身。
+package whales
+
+import "time"
+
+// State 是一头鲸鱼此刻的样子，头像照着它画。取值和 avatar 包一致。
+type State string
+
+const (
+	Idle     State = "idle"
+	Thinking State = "thinking"
+	Working  State = "working"
+	Waiting  State = "waiting" // 在等你
+	Blocked  State = "blocked" // 被卡住
+	Done     State = "done"
+)
+
+// Whale 是列表里的一头鲸鱼。
+type Whale struct {
+	ID      int64
+	Name    string
+	Duty    string // 它的职责，一句话
+	Main    bool   // 主鲸鱼
+	State   State
+	Doing   string // 此刻在做什么，空着就按状态说
+	Last    string // 最新一句
+	LastAt  time.Time
+	Unread  int
+	Waiting int // 等你处理的有几件
+	Pinned  bool
+}
+
+// Pod 是鲸群。Whales 按该显示的顺序给，置顶的在前。
+type Pod interface {
+	Whales() []Whale
+	// Watch 在鲸群有变化时叫一声 fn，可能来自任何协程。
+	Watch(fn func()) (stop func())
+	Create(name, duty string) (Whale, error)
+	Rename(id int64, name string) error
+	SetPinned(id int64, on bool) error
+	// Seen 说用户看过这头鲸鱼的对话了，未读清零。
+	Seen(id int64)
+	Delete(id int64) error
+}
