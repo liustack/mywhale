@@ -1,0 +1,192 @@
+package tools
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Refusal is an error the model should read, one sentence saying what to do
+// instead. A Backend returns it, wrapped or not. Any other error stays inside.
+type Refusal string
+
+func (r Refusal) Error() string { return string(r) }
+
+func refuse(format string, a ...any) error { return Refusal(fmt.Sprintf(format, a...)) }
+
+const internalError = "Internal error in the app. The call may or may not have taken effect, check before trying again."
+
+// inTask is embedded in the arguments of tools a long task can call.
+type inTask struct {
+	TaskID int64 `json:"task_id"`
+}
+
+func (t inTask) task() int64 { return t.TaskID }
+
+// add registers one tool. The SDK is given the schema to show, the checking is
+// done here so that the model gets messages it can act on.
+func add[A any](s *Server, name, description string, schema map[string]any,
+	run func(context.Context, Caller, A) (string, error)) {
+	s.mcp.AddTool(&mcp.Tool{Name: name, Description: description, InputSchema: schema},
+		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			whale, ok := s.whale(req.Extra.Header)
+			if !ok {
+				return reply("This token was revoked.", true), nil
+			}
+			text, err := func() (string, error) {
+				var a A
+				if err := decode(req.Params.Arguments, &a); err != nil {
+					return "", err
+				}
+				c := Caller{WhaleID: whale}
+				if t, ok := any(a).(interface{ task() int64 }); ok {
+					if t.task() < 0 {
+						return "", refuse("task_id must be the number you were given for this long task.")
+					}
+					c.TaskID = t.task()
+				}
+				return run(ctx, c, a)
+			}()
+			var refusal Refusal
+			switch {
+			case err == nil:
+				return reply(text, false), nil
+			case errors.As(err, &refusal):
+				return reply(string(refusal), true), nil
+			}
+			s.cfg.Log(fmt.Errorf("tools: %s for whale %d: %w", name, whale, err))
+			return reply(internalError, true), nil
+		})
+}
+
+func reply(text string, isError bool) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}, IsError: isError}
+}
+
+func decode(raw json.RawMessage, into any) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	// A misspelled argument must not be dropped in silence.
+	d.DisallowUnknownFields()
+	err := d.Decode(into)
+	var wrong *json.UnmarshalTypeError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &wrong):
+		return refuse("%s has the wrong type, got a %s.", wrong.Field, wrong.Value)
+	}
+	if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+		return refuse("unknown argument %s.", field)
+	}
+	return refuse("the arguments are not a JSON object.")
+}
+
+// check gathers the first thing wrong with a call.
+type check struct{ err error }
+
+func (c *check) fail(format string, a ...any) {
+	if c.err == nil {
+		c.err = refuse(format, a...)
+	}
+}
+
+// text trims *v and checks its length in characters.
+func (c *check) text(name string, v *string, max int, required bool) {
+	*v = strings.TrimSpace(*v)
+	switch n := utf8.RuneCountInString(*v); {
+	case n == 0 && required:
+		c.fail("%s is required.", name)
+	case n > max:
+		c.fail("%s is too long: %d characters, the limit is %d.", name, n, max)
+	}
+}
+
+func (c *check) oneOf(name, v string, allowed []string) {
+	switch {
+	case v == "":
+		c.fail("%s is required.", name)
+	case !slices.Contains(allowed, v):
+		c.fail("%s must be one of %s.", name, strings.Join(allowed, ", "))
+	}
+}
+
+// id checks the number of something that must be given.
+func (c *check) id(name string, v int64) {
+	switch {
+	case v == 0:
+		c.fail("%s is required.", name)
+	case v < 0:
+		c.fail("%s must be a positive number.", name)
+	}
+}
+
+// optional checks a number where 0 means not given.
+func (c *check) optional(name string, v int64) {
+	if v < 0 {
+		c.fail("%s must be a positive number.", name)
+	}
+}
+
+// count applies the default to 0 and keeps the rest within 1 and max.
+func (c *check) count(name string, v *int, def, max int) {
+	if *v == 0 {
+		*v = def
+	}
+	if *v < 1 || *v > max {
+		c.fail("%s must be between 1 and %d.", name, max)
+	}
+}
+
+func (c *check) path(name string, v *string, required bool) {
+	c.text(name, v, MaxPath, required)
+	if *v != "" && !filepath.IsAbs(*v) {
+		c.fail("%s must be an absolute path starting with /, got %q.", name, *v)
+	}
+}
+
+// The helpers below write the JSON schema the model sees.
+
+type props = map[string]any
+
+func object(p props, required ...string) map[string]any {
+	m := map[string]any{"type": "object", "properties": p, "additionalProperties": false}
+	if len(required) > 0 {
+		m["required"] = required
+	}
+	return m
+}
+
+func str(description string, max int) map[string]any {
+	return map[string]any{"type": "string", "description": description, "maxLength": max}
+}
+
+func choice(description string, allowed []string) map[string]any {
+	return map[string]any{"type": "string", "description": description, "enum": allowed}
+}
+
+func number(description string) map[string]any {
+	return map[string]any{"type": "integer", "description": description}
+}
+
+func boolean(description string) map[string]any {
+	return map[string]any{"type": "boolean", "description": description}
+}
+
+func list(description string, items map[string]any, max int) map[string]any {
+	return map[string]any{"type": "array", "description": description, "items": items, "maxItems": max}
+}
+
+func taskArg() map[string]any {
+	return number("Only inside a long task: the task number you were given. Leave it out in the main chat.")
+}

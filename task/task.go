@@ -1,0 +1,125 @@
+// Package task keeps long tasks: work a whale sends off to be done on its own.
+//
+// A phase says what the task is waiting for now. Only Finish can call a task
+// done, and it calls it Verified only when the application checked at least
+// one piece of evidence itself. Otherwise the task is Claimed: the whale says
+// so and nothing more.
+package task
+
+import (
+	"errors"
+	"slices"
+	"time"
+)
+
+// Phase is what a task is waiting for.
+type Phase string
+
+const (
+	Running          Phase = "running"
+	AwaitingApproval Phase = "awaiting_approval"
+	AwaitingAnswer   Phase = "awaiting_answer"
+	AwaitingReview   Phase = "awaiting_review"
+	Verified         Phase = "verified" // done, and checked
+	Claimed          Phase = "claimed"  // the whale says it is done
+	Failed           Phase = "failed"
+	Interrupted      Phase = "interrupted"
+	Stopped          Phase = "stopped"
+)
+
+// transitions lists every allowed change. A phase with no entry is final.
+var transitions = map[Phase][]Phase{
+	Running:          {AwaitingApproval, AwaitingAnswer, AwaitingReview, Verified, Claimed, Failed, Interrupted, Stopped},
+	AwaitingApproval: {Running, Failed, Interrupted, Stopped},
+	AwaitingAnswer:   {Running, Failed, Interrupted, Stopped},
+	// Review needs no process, so a lost process does not interrupt it.
+	AwaitingReview: {Running, Verified, Claimed, Failed, Stopped},
+	// The user may give up on an interrupted task instead of restarting it.
+	Interrupted: {Running, Stopped},
+}
+
+// CanMove reports whether a task may go from one phase to another.
+func CanMove(from, to Phase) bool {
+	return slices.Contains(transitions[from], to)
+}
+
+var (
+	ErrNotFound     = errors.New("task: not found")
+	ErrNoOrigin     = errors.New("task: no message, routine run or memory caused it")
+	ErrTransition   = errors.New("task: phase change not allowed")
+	ErrOutcome      = errors.New("task: an outcome is set by Finish or Fail")
+	ErrEvidenceKind = errors.New("task: unknown kind of evidence")
+)
+
+// Origin is what caused a task. At least one field is not zero.
+type Origin struct {
+	MessageID    int64
+	RoutineRunID int64
+	MemoryID     int64
+}
+
+// New is what a task is created from.
+type New struct {
+	WhaleID    int64
+	Title      string
+	Brief      string
+	Origin     Origin
+	WorkDir    string
+	TokenLimit int64 // 0 means no limit
+}
+
+// Task is a long task as stored.
+type Task struct {
+	ID         int64
+	WhaleID    int64
+	Title      string
+	Brief      string
+	Phase      Phase
+	Origin     Origin
+	WorkDir    string
+	TokenLimit int64
+	Summary    string
+	Evidence   []Evidence
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	StartedAt  time.Time // of the latest start
+	EndedAt    time.Time // zero until the phase is final
+}
+
+// EvidenceKind is the sort of proof handed in.
+type EvidenceKind string
+
+const (
+	EvidenceFile    EvidenceKind = "file"
+	EvidenceCommand EvidenceKind = "command"
+	EvidenceLink    EvidenceKind = "link"
+)
+
+// Reason says why a piece of evidence did not pass.
+type Reason string
+
+const (
+	ReasonNoPath     Reason = "no_path"
+	ReasonRelative   Reason = "relative_path_without_work_dir"
+	ReasonMissing    Reason = "file_missing"
+	ReasonUnreadable Reason = "file_unreadable"
+	ReasonNotFile    Reason = "not_a_file"
+	ReasonOld        Reason = "older_than_start"
+	ReasonNoResult   Reason = "no_tool_result"
+	ReasonLink       Reason = "links_not_checked"
+)
+
+// Evidence is one piece of proof. Finish fills Verified and Reason and
+// ignores what the caller put there.
+type Evidence struct {
+	Kind EvidenceKind
+	Path string // file
+	// ResultID is the number of a tool result in the engine's own record.
+	// The caller must take it from that record, never from text the model
+	// wrote: this package can only tell that it is there.
+	ResultID int64
+	Excerpt  string // command
+	URL      string // link
+	Verified bool
+	Reason   Reason
+}

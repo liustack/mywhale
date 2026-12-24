@@ -1,0 +1,381 @@
+package whale
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+)
+
+var (
+	ErrWhaleNotFound = errors.New("whale: no such whale")
+	ErrEmptyName     = errors.New("whale: the name is empty")
+	ErrNameTaken     = errors.New("whale: another whale has this name")
+	ErrPrimaryWhale  = errors.New("whale: the primary whale cannot be deleted")
+	ErrBadPermission = errors.New("whale: unknown permission")
+	ErrBadOrder      = errors.New("whale: the order must list every whale once")
+)
+
+var whalesMigration = db.Migration{ID: "whale/0001-whales", Stmts: []string{
+	// name_key is the name folded to one case: names are how whales are
+	// told apart when one hands work to another.
+	`CREATE TABLE whales (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL UNIQUE,
+		duty TEXT NOT NULL,
+		avatar_shape TEXT NOT NULL,
+		avatar_color TEXT NOT NULL,
+		is_primary INTEGER NOT NULL,
+		pinned INTEGER NOT NULL DEFAULT 0,
+		hidden INTEGER NOT NULL DEFAULT 0,
+		notify INTEGER NOT NULL DEFAULT 1,
+		permission TEXT NOT NULL,
+		position INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE UNIQUE INDEX whales_one_primary ON whales (is_primary) WHERE is_primary = 1`,
+	`CREATE TABLE whale_folders (
+		id INTEGER PRIMARY KEY,
+		whale_id INTEGER NOT NULL,
+		path TEXT NOT NULL
+	)`,
+	`CREATE INDEX whale_folders_whale ON whale_folders (whale_id)`,
+}}
+
+// Permission is how far a whale may act on the computer.
+type Permission string
+
+const (
+	PermissionReadOnly       Permission = "read-only"
+	PermissionWorkspaceWrite Permission = "workspace-write"
+	PermissionFull           Permission = "full"
+)
+
+func (p Permission) valid() bool {
+	return p == PermissionReadOnly || p == PermissionWorkspaceWrite || p == PermissionFull
+}
+
+// Avatar is the look picked for a whale. An empty field is made from the name.
+type Avatar struct {
+	Shape string
+	Color string
+}
+
+type Whale struct {
+	ID         int64
+	Name       string
+	Duty       string
+	Avatar     Avatar
+	Primary    bool
+	Pinned     bool
+	Hidden     bool
+	Notify     bool
+	Permission Permission
+	Folders    []string
+	Position   int
+	CreatedAt  time.Time
+}
+
+// NewWhale is what a whale is created with. An empty Permission means
+// PermissionWorkspaceWrite.
+type NewWhale struct {
+	Name       string
+	Duty       string
+	Avatar     Avatar
+	Permission Permission
+	Folders    []string
+}
+
+// WhaleUpdate changes the fields that are not nil.
+type WhaleUpdate struct {
+	Name       *string
+	Duty       *string
+	Avatar     *Avatar
+	Pinned     *bool
+	Hidden     *bool
+	Notify     *bool
+	Permission *Permission
+	Folders    *[]string
+}
+
+// foldName gives the trimmed name and the key that makes it unique. Going
+// through upper case first joins letters with two lower forms, such as σ and ς.
+func foldName(name string) (trimmed, key string, err error) {
+	trimmed = strings.TrimSpace(name)
+	if trimmed == "" {
+		return "", "", ErrEmptyName
+	}
+	return trimmed, strings.ToLower(strings.ToUpper(trimmed)), nil
+}
+
+// checkNameFree fails when a whale other than self holds the key.
+func checkNameFree(ctx context.Context, q querier, key string, self int64) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM whales WHERE name_key = ? AND id <> ?`, key, self).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrNameTaken
+	}
+	return nil
+}
+
+// CreateWhale adds a whale at the end of the list. The first one is the
+// primary whale.
+func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
+	name, key, err := foldName(n.Name)
+	if err != nil {
+		return Whale{}, err
+	}
+	if n.Permission == "" {
+		n.Permission = PermissionWorkspaceWrite
+	}
+	if !n.Permission.valid() {
+		return Whale{}, ErrBadPermission
+	}
+	var w Whale
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkNameFree(ctx, tx, key, 0); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO whales
+			(name, name_key, duty, avatar_shape, avatar_color, is_primary, permission, position, created_at)
+			SELECT ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM whales), ?, coalesce(max(position), 0) + 1, ? FROM whales`,
+			name, key, n.Duty, n.Avatar.Shape, n.Avatar.Color, n.Permission, s.now().UnixMilli())
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		if err := setFolders(ctx, tx, id, n.Folders); err != nil {
+			return err
+		}
+		w, err = getWhale(ctx, tx, `id = ?`, id)
+		return err
+	})
+	return w, err
+}
+
+func setFolders(ctx context.Context, tx *sql.Tx, whaleID int64, folders []string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM whale_folders WHERE whale_id = ?`, whaleID); err != nil {
+		return err
+	}
+	for _, path := range folders {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO whale_folders (whale_id, path) VALUES (?, ?)`, whaleID, path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const whaleColumns = `id, name, duty, avatar_shape, avatar_color, is_primary, pinned, hidden, notify, permission, position, created_at`
+
+func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Whale, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+whaleColumns+` FROM whales `+tail, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ws []Whale
+	for rows.Next() {
+		var w Whale
+		var created int64
+		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.Avatar.Shape, &w.Avatar.Color, &w.Primary,
+			&w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Position, &created); err != nil {
+			return nil, err
+		}
+		w.CreatedAt = time.UnixMilli(created)
+		ws = append(ws, w)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range ws {
+		if ws[i].Folders, err = folders(ctx, q, ws[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return ws, nil
+}
+
+func folders(ctx context.Context, q querier, whaleID int64) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT path FROM whale_folders WHERE whale_id = ? ORDER BY id`, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func getWhale(ctx context.Context, q querier, where string, arg any) (Whale, error) {
+	ws, err := scanWhales(ctx, q, `WHERE `+where, arg)
+	if err != nil {
+		return Whale{}, err
+	}
+	if len(ws) == 0 {
+		return Whale{}, ErrWhaleNotFound
+	}
+	return ws[0], nil
+}
+
+func checkWhale(ctx context.Context, q querier, id int64) error {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM whales WHERE id = ?`, id).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrWhaleNotFound
+	}
+	return nil
+}
+
+func (s *Store) Whale(ctx context.Context, id int64) (w Whale, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		w, err = getWhale(ctx, tx, `id = ?`, id)
+		return err
+	})
+	return w, err
+}
+
+// WhaleByName finds a whale the way names are kept unique: outer space and
+// case do not count.
+func (s *Store) WhaleByName(ctx context.Context, name string) (w Whale, err error) {
+	_, key, err := foldName(name)
+	if err != nil {
+		return Whale{}, err
+	}
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		w, err = getWhale(ctx, tx, `name_key = ?`, key)
+		return err
+	})
+	return w, err
+}
+
+// Whales lists the pinned whales first, the rest in their order.
+func (s *Store) Whales(ctx context.Context, includeHidden bool) (ws []Whale, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		ws, err = scanWhales(ctx, tx, `WHERE hidden = 0 OR ? ORDER BY pinned DESC, position, id`, includeHidden)
+		return err
+	})
+	return ws, err
+}
+
+func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
+	if u.Permission != nil && !u.Permission.valid() {
+		return ErrBadPermission
+	}
+	return s.write(ctx, func(tx *sql.Tx) error {
+		w, err := getWhale(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return err
+		}
+		set(&w.Name, u.Name)
+		set(&w.Duty, u.Duty)
+		set(&w.Avatar, u.Avatar)
+		set(&w.Pinned, u.Pinned)
+		set(&w.Hidden, u.Hidden)
+		set(&w.Notify, u.Notify)
+		set(&w.Permission, u.Permission)
+		name, key, err := foldName(w.Name)
+		if err != nil {
+			return err
+		}
+		if err := checkNameFree(ctx, tx, key, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, avatar_shape = ?,
+			avatar_color = ?, pinned = ?, hidden = ?, notify = ?, permission = ? WHERE id = ?`,
+			name, key, w.Duty, w.Avatar.Shape, w.Avatar.Color, w.Pinned, w.Hidden, w.Notify, w.Permission, id); err != nil {
+			return err
+		}
+		if u.Folders != nil {
+			return setFolders(ctx, tx, id, *u.Folders)
+		}
+		return nil
+	})
+}
+
+func set[T any](dst, src *T) {
+	if src != nil {
+		*dst = *src
+	}
+}
+
+// SetPrimary makes id the primary whale in place of the one that was.
+func (s *Store) SetPrimary(ctx context.Context, id int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkWhale(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 0 WHERE is_primary = 1`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1 WHERE id = ?`, id)
+		return err
+	})
+}
+
+// Reorder sets the order of the list. ids holds every whale once, hidden
+// ones too, so that none is left at a place nobody chose.
+func (s *Store) Reorder(ctx context.Context, ids []int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM whales`).Scan(&n); err != nil {
+			return err
+		}
+		if n != len(ids) {
+			return ErrBadOrder
+		}
+		seen := make(map[int64]bool, len(ids))
+		for i, id := range ids {
+			if seen[id] {
+				return ErrBadOrder
+			}
+			seen[id] = true
+			res, err := tx.ExecContext(ctx, `UPDATE whales SET position = ? WHERE id = ?`, i+1, id)
+			if err := affectOne(res, err, ErrBadOrder); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// DeleteWhale removes the whale and all this package holds of it, in the
+// caller's transaction, so that other packages can remove theirs with it.
+func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, id int64) error {
+	w, err := getWhale(ctx, tx, `id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if w.Primary {
+		return ErrPrimaryWhale
+	}
+	for _, stmt := range []string{
+		`DELETE FROM message_attachments WHERE message_id IN (SELECT id FROM messages WHERE whale_id = ?)`,
+		`DELETE FROM messages WHERE whale_id = ?`,
+		`DELETE FROM segments WHERE whale_id = ?`,
+		`DELETE FROM drafts WHERE whale_id = ?`,
+		`DELETE FROM whale_folders WHERE whale_id = ?`,
+		`DELETE FROM whales WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
