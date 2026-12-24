@@ -33,9 +33,10 @@ type Config struct {
 	Dir     string // where whales have their folders, absolute
 	Log     func(error)
 	Clock   Clock
-	// Notifier reaches out to the system. Without it nothing is shown outside
-	// the window.
+	// Notifier and Awake reach out to the system. Without them nothing is
+	// shown outside the window, and the computer sleeps when it likes.
 	Notifier Notifier
+	Awake    Awake
 	// Location is the user's time zone.
 	Location *time.Location
 	// Serve puts the tools on a local address. The default is a free port of
@@ -122,6 +123,7 @@ type Engine struct {
 	keeper   *keeper
 	schedule *schedule
 	notices  *notifications
+	awake    awakeState
 	health   health
 	events   hub
 	sessions sessions
@@ -270,6 +272,7 @@ func (e *Engine) Close() error {
 			errs = append(errs, e.stopTools())
 		}
 	}
+	e.letSleep()
 	errs = append(errs, e.tools.Close())
 	for _, c := range e.pod() {
 		if started {

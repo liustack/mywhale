@@ -35,6 +35,7 @@ type World struct {
 
 	mu       sync.Mutex
 	notes    []engine.Notification
+	awake    int
 	events   []engine.Event
 	logged   []string
 	expected bool
@@ -53,7 +54,7 @@ func (c clock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Loa
 // goes off for it.
 func (w *World) Pretend(d time.Duration) { w.clock.ahead.Add(int64(d)) }
 
-// notifier stands in for the system.
+// notifier and awake stand in for the system.
 type notifier struct{ w *World }
 
 func (n notifier) Notify(_ context.Context, x engine.Notification) error {
@@ -63,6 +64,23 @@ func (n notifier) Notify(_ context.Context, x engine.Notification) error {
 	return nil
 }
 
+type awake struct{ w *World }
+
+func (a awake) Hold(string) (release func()) {
+	a.w.mu.Lock()
+	defer a.w.mu.Unlock()
+	if a.w.awake++; a.w.awake > 1 {
+		a.w.T.Error("the computer is held awake twice")
+	}
+	return func() {
+		a.w.mu.Lock()
+		defer a.w.mu.Unlock()
+		if a.w.awake--; a.w.awake < 0 {
+			a.w.T.Error("the computer is let go twice")
+		}
+	}
+}
+
 // Notifications gives those shown since the last call.
 func (w *World) Notifications() []engine.Notification {
 	w.mu.Lock()
@@ -70,6 +88,13 @@ func (w *World) Notifications() []engine.Notification {
 	out := w.notes
 	w.notes = nil
 	return out
+}
+
+// Awake says whether the engine keeps the computer from sleeping.
+func (w *World) Awake() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.awake > 0
 }
 
 // Run gives f a world with a running engine. It fails when a goroutine of the
@@ -107,7 +132,7 @@ func (w *World) boot(file string) {
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
-		Notifier: notifier{w},
+		Notifier: notifier{w}, Awake: awake{w},
 		Log: func(err error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()

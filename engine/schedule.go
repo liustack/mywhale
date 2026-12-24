@@ -92,12 +92,15 @@ func (s *schedule) look() {
 	if !next.IsZero() {
 		in := max(next.Sub(s.e.now()), 0)
 		wait = min(wait, in)
-		if in > soon {
-			wait = min(wait, in-soon) // from then on it counts as busy
+		for _, before := range []time.Duration{soon, awakeBefore} { // from then on it counts for that
+			if in > before {
+				wait = min(wait, in-before)
+			}
 		}
 	}
 	s.lookIn(wait)
 	s.e.noteBusy()
+	s.e.noteAwake()
 }
 
 func (s *schedule) lookIn(d time.Duration) {

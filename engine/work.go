@@ -380,6 +380,7 @@ func (c *conversation) publishWork() {
 	}
 	c.inChat(func(main *conversation) { main.publish() })
 	c.e.noteBusy()
+	c.e.noteAwake()
 }
 
 // inChat runs f on the goroutine of the chat, which a task never waits for.
@@ -505,6 +506,7 @@ func (c *conversation) dismissWork() {
 	c.e.keeper.leave(c.who())
 	c.inChat(func(main *conversation) { main.publish() })
 	c.e.noteBusy()
+	c.e.noteAwake()
 }
 
 // still says that nothing of the session runs or is about to.
