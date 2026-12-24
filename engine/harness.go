@@ -1,0 +1,236 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+)
+
+// Harness is the one dsh process under the application. The engine calls it
+// from many goroutines. Every call honours its context.
+type Harness interface {
+	// Start brings dsh up with this setup, in place of the process that runs,
+	// and returns once it is ready and has passed its own check: all parts
+	// loaded, the tools are the expected ones, the version is known, nothing
+	// is uploaded. A problem the user can act on comes back as a *StartError.
+	// Sessions of the process before must be resumed. Once Start returns, no
+	// signal of an earlier process follows, and replacing one is not Gone.
+	Start(ctx context.Context, s Setup) error
+	// Close ends dsh and every command it started, then closes Signals.
+	Close(ctx context.Context) error
+	// Signals gives what dsh reports, in order within a session. It is always
+	// the same channel, and the engine never stops reading it.
+	Signals() <-chan Signal
+
+	// NewSession opens a session with a preset, working in dir.
+	NewSession(ctx context.Context, preset, dir string) (session string, err error)
+	// ResumeSession opens a session of an earlier process. ErrNoSession says
+	// that it cannot be had back.
+	ResumeSession(ctx context.Context, session, preset, dir string) error
+	// Send hands over a message and returns once dsh has taken it. The same
+	// RequestID again is taken without a second message.
+	Send(ctx context.Context, p Prompt) error
+	// Stop ends the turn under way and every background command of the
+	// session, and sees to it that dsh does not begin a turn over their end.
+	// It returns once they are gone, after the signals saying so, or gives the
+	// names of what it could not end.
+	Stop(ctx context.Context, session string) (left []string, err error)
+	// Compact returns once the session is compacted. Nothing to compact is
+	// not an error.
+	Compact(ctx context.Context, session string) error
+	// SetResident replaces what the whale of a preset always has in view. Open
+	// sessions see it from their next turn.
+	SetResident(ctx context.Context, preset, text string) error
+
+	// Decide answers an ApprovalAsked, once.
+	Decide(ctx context.Context, askID string, allow bool) error
+	// Answer answers a QuestionAsked, once, with an answer to each question.
+	// Nil says that the user will not answer.
+	Answer(ctx context.Context, askID string, answers []Answer) error
+}
+
+var (
+	// ErrGone is given by every call when the process is not there. A Gone
+	// signal has been or will be sent.
+	ErrGone = errors.New("engine: dsh is not running")
+	// ErrNoSession says that dsh does not have the session.
+	ErrNoSession = errors.New("engine: dsh does not have this session")
+)
+
+// StartError is why dsh cannot be used, in terms the user can act on.
+type StartError struct {
+	Problem Problem // NotInstalled, SignedOut, UnknownVersion or Broken
+	Detail  string
+}
+
+func (e *StartError) Error() string { return "engine: dsh: " + string(e.Problem) + ": " + e.Detail }
+
+// Setup is all that dsh is configured with.
+type Setup struct{ Presets []Preset }
+
+// Preset is one whale in dsh.
+type Preset struct {
+	Name string
+	// Persona is the system prompt, to be taken as written: whatever dsh would
+	// expand in it has to be escaped below this line.
+	Persona    string
+	ToolsURL   string // our MCP server
+	ToolsToken string // this whale's own
+	Permission Permission
+	Dir        string   // where the whale works
+	Folders    []string // more places it may write to
+	Resident   string   // see SetResident
+}
+
+// Mode is how a message joins what is going on.
+type Mode string
+
+const (
+	// Queue starts a turn, after the one under way if there is one.
+	Queue Mode = "queue"
+	// Steer is read at the next step of the turn under way. With none, or
+	// when it comes after the last step, it starts one. It is never lost.
+	Steer Mode = "steer"
+)
+
+// Prompt is one message to dsh.
+type Prompt struct {
+	Session     string
+	RequestID   string
+	Mode        Mode
+	Text        string
+	Attachments []Attachment
+}
+
+// Answer is what the user said to one question: one of its choices, or words
+// of their own.
+type Answer struct {
+	QuestionID string
+	Choice     string
+	Text       string
+}
+
+// Signal is one thing dsh reports. Session is empty for Gone.
+type Signal struct {
+	Session string
+	What    What
+}
+
+// What is one of the types below.
+type What interface{ what() }
+
+type (
+	// TurnStarted opens a turn. RequestID is the message it answers, empty
+	// when dsh began it by itself, say because a background command ended.
+	TurnStarted struct{ RequestID string }
+	// TextGrew is more of the reply.
+	TextGrew struct{ Text string }
+	// TextSettled gives the whole reply of a step once it is written. It
+	// replaces what TextGrew gave, which may have holes after a reconnect.
+	TextSettled struct{ Text string }
+	// TextDropped takes back the reply of a step that failed and is tried again.
+	TextDropped struct{}
+	// ThinkingGrew is more of the thinking.
+	ThinkingGrew struct{ Text string }
+	// ToolStarted comes before anything else about the call, ApprovalAsked
+	// included. Args is whole.
+	ToolStarted struct {
+		CallID string
+		Tool   string
+		Args   json.RawMessage
+	}
+	// ToolEnded gives what the tool returned to the model.
+	ToolEnded struct {
+		CallID string
+		Output string
+		Failed bool
+	}
+	// TurnEnded closes the turn. Failure is set for EndFailed.
+	TurnEnded struct {
+		End     End
+		Failure *Failure
+	}
+	// Used is the bill of one model step.
+	Used struct {
+		Input  int64 // all of it, cached or not
+		Output int64
+		// Context is how much of Window the session fills after the step.
+		Context int64
+		Window  int64
+		// Compaction marks the step that wrote the summary of a compaction.
+		// Context and Window do not count then.
+		Compaction bool
+	}
+	// CompactionStarted and CompactionEnded frame a compaction. Ours is one
+	// that Compact asked for. Failed says that nothing was compacted.
+	CompactionStarted struct{ Ours bool }
+	CompactionEnded   struct {
+		Ours   bool
+		Failed bool
+	}
+	// JobStarted and JobEnded frame a command that outlives its call.
+	JobStarted struct{ JobID, Label string }
+	JobEnded   struct{ JobID string }
+	// ApprovalAsked holds the call until Decide.
+	ApprovalAsked struct {
+		AskID  string
+		Tool   string
+		CallID string
+		Reason string
+	}
+	// QuestionAsked holds the call until Answer.
+	QuestionAsked struct {
+		AskID     string
+		CallID    string
+		Questions []Question
+	}
+	// Gone says that the process ended without being asked to. Everything it
+	// had open is over, and nothing more comes from it.
+	Gone struct{ Detail string }
+)
+
+// Question is one thing the whale asks the user.
+type Question struct {
+	ID      string
+	Header  string
+	Text    string
+	Choices []Choice
+}
+
+// Choice is an answer on offer.
+type Choice struct {
+	Label  string `json:"label"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// End is how a turn ended.
+type End string
+
+const (
+	EndCompleted End = "completed"
+	EndStopped   End = "stopped" // by Stop
+	EndFailed    End = "failed"
+)
+
+// Failure is why a turn failed.
+type Failure struct {
+	Problem Problem // Offline, OutOfCredit, SignedOut or ModelError
+	Detail  string
+}
+
+func (TurnStarted) what()       {}
+func (TextGrew) what()          {}
+func (TextSettled) what()       {}
+func (TextDropped) what()       {}
+func (ThinkingGrew) what()      {}
+func (ToolStarted) what()       {}
+func (ToolEnded) what()         {}
+func (TurnEnded) what()         {}
+func (Used) what()              {}
+func (CompactionStarted) what() {}
+func (CompactionEnded) what()   {}
+func (JobStarted) what()        {}
+func (JobEnded) what()          {}
+func (ApprovalAsked) what()     {}
+func (QuestionAsked) what()     {}
+func (Gone) what()              {}

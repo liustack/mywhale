@@ -1,0 +1,477 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sync"
+
+	"github.com/liustack/mywhale/spend"
+	"github.com/liustack/mywhale/whale"
+)
+
+// maxOutput is how much of what a tool gave back is kept.
+const maxOutput = 4000
+
+// turn is one turn of the main chat.
+type turn struct {
+	request  string
+	attended bool // the user set it off
+	hidden   bool // a round of tidying up
+	reply    *reply
+	calls    map[string]*call
+	order    []*call
+}
+
+// reply is a message being written.
+type reply struct {
+	id     int64
+	text   string
+	saving bool // a save is due
+}
+
+type call struct {
+	tool    string
+	args    json.RawMessage // nil when dsh gave something that is not JSON
+	message int64
+	done    bool
+}
+
+func (k *call) String() string {
+	if s := summary(k.args); s != "" {
+		return k.tool + ": " + s
+	}
+	return k.tool
+}
+
+// liveText holds the replies being written, for whoever reads the conversation
+// between two saves.
+type liveText struct {
+	mu   sync.Mutex
+	text map[int64]string
+}
+
+func (l *liveText) get(id int64) (string, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	t, ok := l.text[id]
+	return t, ok
+}
+
+func (l *liveText) set(id int64, text string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.text[id] = text
+}
+
+func (l *liveText) drop(id int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.text, id)
+}
+
+// handle takes in one signal of dsh about the main session.
+func (c *conversation) handle(session string, what What) {
+	defer c.publish()
+	if c.session == nil || c.session.SessionID != session {
+		return // the last words of a session that was replaced
+	}
+	switch w := what.(type) {
+	case TurnStarted:
+		c.turnStarted(w)
+		return
+	case Used:
+		c.used(w)
+		return
+	case CompactionStarted:
+		return
+	case CompactionEnded:
+		if !w.Ours && !w.Failed {
+			c.renewed()
+			c.aftermath = c.round == nil
+		}
+		return
+	case JobStarted:
+		c.jobs[w.JobID] = w.Label
+		c.e.keeper.hold(c.whale)
+		return
+	case JobEnded:
+		delete(c.jobs, w.JobID)
+		c.settleStop()
+		if c.atRest() {
+			c.next()
+		}
+		return
+	}
+	t := c.turn
+	if t == nil {
+		c.e.log(fmt.Errorf("engine: whale %d: %T outside a turn", c.whale, what))
+		return
+	}
+	switch w := what.(type) {
+	case TextGrew:
+		c.textGrew(t, w.Text)
+	case TextSettled:
+		c.textSettled(t, w.Text)
+	case TextDropped:
+		c.textDropped(t)
+	case ThinkingGrew:
+		if !t.hidden {
+			c.e.events.emit(Event{Kind: ThoughtGrew, WhaleID: c.whale, Text: w.Text})
+		}
+	case ToolStarted:
+		c.toolStarted(t, w)
+	case ToolEnded:
+		c.toolEnded(t, w)
+	case ApprovalAsked:
+		c.approvalAsked(t, w)
+	case QuestionAsked:
+		c.questionAsked(t, w)
+	case TurnEnded:
+		c.turnEnded(t, w)
+	}
+}
+
+func (c *conversation) turnStarted(w TurnStarted) {
+	t := &turn{request: w.RequestID, attended: w.RequestID != "", calls: map[string]*call{}}
+	if c.round != nil && w.RequestID == c.round.request {
+		t.hidden = true
+	}
+	c.turn = t
+	c.e.keeper.hold(c.whale)
+	if w.RequestID != "" {
+		c.lastTurn = w.RequestID
+		if c.awaiting == w.RequestID {
+			c.awaiting = ""
+		}
+		if o := c.unsure; o.request == w.RequestID && o.message != 0 {
+			// It got through after all. Retried or not, it is not lost.
+			c.unsure = outgoing{}
+			if m, err := c.e.whales.Message(c.e.ctx, o.message); err == nil && m.State == whale.StateFailed {
+				c.check(c.e.whales.SetSendState(c.e.ctx, o.message, whale.StateSending))
+				c.sendState(o.message, whale.StateSent)
+			}
+		}
+	}
+	// After a stop only the user sets the whale going again. dsh may still
+	// have had something to say, such as that a command ended.
+	if c.quiet && c.stopping == nil {
+		c.halt(&stopping{silent: true})
+	}
+}
+
+func (c *conversation) textGrew(t *turn, text string) {
+	if text == "" {
+		return
+	}
+	if t.hidden {
+		c.round.text += text
+		return
+	}
+	if t.reply == nil {
+		id, ok := c.add(whale.NewMessage{Kind: whale.KindWhale, State: whale.StateStreaming, Body: text})
+		if !ok {
+			return
+		}
+		t.reply = &reply{id: id, text: text}
+		c.e.live.set(id, text)
+		return
+	}
+	r := t.reply
+	from := len(r.text)
+	r.text += text
+	c.e.live.set(r.id, r.text)
+	c.e.events.emit(Event{Kind: ReplyGrew, WhaleID: c.whale, MessageID: r.id, Text: text, From: from})
+	c.saveLater(r)
+}
+
+func (c *conversation) textSettled(t *turn, text string) {
+	if t.hidden {
+		c.round.text = text
+		return
+	}
+	if t.reply == nil {
+		c.textGrew(t, text)
+	}
+	if t.reply != nil {
+		t.reply.text = text
+	}
+	c.endReply(t, whale.StateDone)
+}
+
+func (c *conversation) textDropped(t *turn) {
+	if t.hidden {
+		c.round.text = ""
+		return
+	}
+	if r := t.reply; r != nil {
+		// The line stays and is written over by the next try.
+		r.text = ""
+		c.e.live.set(r.id, "")
+		c.changed(r.id)
+	}
+}
+
+// saveLater keeps what is written so far, not more often than SaveEvery.
+func (c *conversation) saveLater(r *reply) {
+	if r.saving {
+		return
+	}
+	r.saving = true
+	c.e.cfg.Clock.AfterFunc(c.e.cfg.SaveEvery, func() {
+		c.post(func() {
+			r.saving = false
+			if c.turn != nil && c.turn.reply == r {
+				c.check(c.e.whales.SaveStreaming(c.e.ctx, r.id, r.text))
+			}
+		})
+	})
+}
+
+func (c *conversation) endReply(t *turn, state whale.State) {
+	r := t.reply
+	if r == nil {
+		return
+	}
+	t.reply = nil
+	c.check(c.e.whales.FinishReply(c.e.ctx, r.id, r.text, state))
+	c.e.live.drop(r.id)
+	c.changed(r.id)
+}
+
+func (c *conversation) toolStarted(t *turn, w ToolStarted) {
+	k := &call{tool: w.Tool, args: rawArgs(string(w.Args))}
+	t.calls[w.CallID] = k
+	t.order = append(t.order, k)
+	if t.hidden {
+		// What it says before it is done with its tools is not the note.
+		c.round.text = ""
+		return
+	}
+	c.endReply(t, whale.StateDone)
+	data, err := json.Marshal(toolData{Tool: w.Tool, Args: string(w.Args)})
+	if err != nil {
+		panic(err) // only strings
+	}
+	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: data})
+}
+
+func (c *conversation) toolEnded(t *turn, w ToolEnded) {
+	k := t.calls[w.CallID]
+	if k == nil || k.done {
+		return
+	}
+	r := toolResult{Output: cut(w.Output, maxOutput), Failed: w.Failed}
+	if c.stopping != nil && w.Failed {
+		// Cut off by the stop, which dsh reports as a failure of the tool.
+		// The line is closed, but it is not among what was done.
+		c.endTool(k, r, whale.StateStopped)
+		delete(t.calls, w.CallID)
+		t.order = slices.DeleteFunc(t.order, func(o *call) bool { return o == k })
+		return
+	}
+	k.done = true
+	c.endTool(k, r, whale.StateDone)
+}
+
+func (c *conversation) endTool(k *call, r toolResult, state whale.State) {
+	if k.message == 0 {
+		return
+	}
+	body, err := json.Marshal(r)
+	if err != nil {
+		panic(err)
+	}
+	c.check(c.e.whales.FinishReply(c.e.ctx, k.message, string(body), state))
+	c.changed(k.message)
+}
+
+// closeTurn ends every line of the turn that is still open.
+func (c *conversation) closeTurn(t *turn, state whale.State) {
+	c.endReply(t, state)
+	for _, k := range t.order {
+		if !k.done {
+			c.endTool(k, toolResult{}, whale.StateStopped)
+		}
+	}
+	c.cancelAsks()
+	c.turn = nil
+}
+
+func (c *conversation) turnEnded(t *turn, w TurnEnded) {
+	state := whale.StateDone
+	if w.End != EndCompleted {
+		state = whale.StateStopped
+	}
+	c.closeTurn(t, state)
+	switch w.End {
+	case EndCompleted:
+		c.errors = 0
+		c.e.keeper.proven()
+		c.e.health.clear(0, Offline, OutOfCredit, SignedOut)
+		c.e.health.clear(c.whale, ModelError)
+		if !t.hidden {
+			c.unseen = true
+		}
+	case EndFailed:
+		if w.Failure.Problem == ModelError {
+			// Only these may lie in the session. A new one would not bring
+			// back the network or the credit.
+			c.errors++
+			if c.errors >= c.e.cfg.ErrorsBeforeNew {
+				c.renew = renewErrors
+			}
+		}
+		if t.hidden {
+			c.report(*w.Failure)
+		} else {
+			c.cutShort = true
+			c.fail(*w.Failure)
+		}
+	}
+	c.showMemories()
+	if s := c.stopping; s != nil {
+		s.ended = append(s.ended, t)
+		c.settleStop()
+		return
+	}
+	if t.hidden {
+		c.endRound(w.End == EndCompleted)
+	}
+	c.next()
+}
+
+func (c *conversation) report(f Failure) {
+	id := int64(0) // the account and the network are the same for all
+	if f.Problem == ModelError || f.Problem == Broken {
+		id = c.whale
+	}
+	c.e.health.report(f.Problem, id, f.Detail)
+}
+
+// fail says in the conversation and in the health report that work was cut off
+// by an error.
+func (c *conversation) fail(f Failure) {
+	c.report(f)
+	c.notice(Notice{Kind: NoticeFailed, Problem: f.Problem, Detail: f.Detail}, "")
+}
+
+// used enters a step into the books.
+func (c *conversation) used(w Used) {
+	t := c.turn
+	n := spend.New{WhaleID: c.whale, Input: w.Input, Output: w.Output, Kind: spend.KindTurn}
+	if w.Compaction || t != nil && t.hidden {
+		n.Kind = spend.KindCompaction
+	} else {
+		n.Attended = t != nil && t.attended
+	}
+	totals, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
+	c.check(err)
+	if !w.Compaction {
+		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
+		c.filled(w.Context, w.Window)
+	}
+	if err != nil || n.Attended || t == nil || c.stopping != nil {
+		return
+	}
+	if ok, _ := spend.Check(spend.Limits{UnattendedDay: c.e.cfg.UnwatchedPerDay}, totals); !ok {
+		c.halt(&stopping{silent: true})
+		if !t.hidden {
+			c.notice(Notice{Kind: NoticeOverLimit}, "")
+		}
+	}
+}
+
+// wentDown puts everything in order after dsh ended by itself.
+func (c *conversation) wentDown() {
+	defer c.publish()
+	c.down = false
+	t, awaited := c.turn, c.awaiting != ""
+	c.expireAsks()
+	if t != nil {
+		c.closeTurn(t, whale.StateStopped)
+	}
+	c.awaiting = ""
+	c.showMemories()
+	hidden := c.round != nil
+	left := c.jobNames()
+	clear(c.jobs)
+	if s := c.stopping; s != nil {
+		// Whether its commands died with it nobody can tell.
+		if t != nil {
+			s.ended = append(s.ended, t)
+		}
+		s.left, s.returned = left, true
+		c.endStop(s)
+	} else if hidden {
+		c.endRound(false)
+	} else if t != nil || awaited {
+		c.cutShort = true
+		c.notice(Notice{Kind: NoticeCutOff, Left: left}, "")
+	} else if len(left) > 0 {
+		c.notice(Notice{Kind: NoticeCutOff, Left: left}, "")
+	}
+	c.next()
+}
+
+func (c *conversation) jobNames() []string {
+	var out []string
+	for _, label := range c.jobs {
+		out = append(out, label)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// reconcile tells the user what the last run left unfinished, before anything
+// else happens.
+func (e *Engine) reconcile(ctx context.Context) error {
+	cut, err := e.whales.Reconcile(ctx)
+	if err != nil {
+		return err
+	}
+	lapsed, err := e.approvals.Reconcile(ctx)
+	if err != nil {
+		return err
+	}
+	if err := e.store.reconcileTidy(ctx, e.now()); err != nil {
+		return err
+	}
+	stopped := map[int64]int64{} // whale to its last message cut off
+	for _, id := range cut.Stopped {
+		m, err := e.whales.Message(ctx, id)
+		if err != nil {
+			return err
+		}
+		stopped[m.WhaleID] = id
+	}
+	asks := map[int64][]int64{}
+	for _, r := range lapsed {
+		if r.TaskID == 0 {
+			asks[r.WhaleID] = append(asks[r.WhaleID], r.ID)
+		}
+	}
+	for _, c := range e.pod() {
+		if id := stopped[c.whale]; id != 0 {
+			c.notice(Notice{Kind: NoticeCutOff}, fmt.Sprintf("cut-off-%d", id))
+			c.cutShort = true
+		}
+		if stopped[c.whale] == 0 {
+			// Killed before the first word of an answer.
+			last, err := e.whales.Before(ctx, c.whale, 0, 0, 1)
+			if err != nil {
+				return err
+			}
+			if len(last) == 1 && last[0].Kind == whale.KindUser && last[0].State == whale.StateSent {
+				c.notice(Notice{Kind: NoticeCutOff}, fmt.Sprintf("cut-off-%d", last[0].ID))
+				c.cutShort = true
+			}
+		}
+		if ids := asks[c.whale]; len(ids) > 0 {
+			c.notice(Notice{Kind: NoticeLapsed, Asks: ids}, fmt.Sprintf("lapsed-%d", ids[len(ids)-1]))
+		}
+		c.showMemories()
+	}
+	return nil
+}
