@@ -1,10 +1,13 @@
 # Lint and tests only. Releases are made on a Mac that holds the certificate
 # (docs/release.md), so there is no secret here.
+#
+# Started by hand only, and it fails for now: go.mod takes mygo from ../mygo,
+# a folder that GitHub does not have. Once that is a published module, add
+#   push: {branches: [main]}
+#   pull_request:
 name: check
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
