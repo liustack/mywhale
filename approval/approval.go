@@ -1,0 +1,79 @@
+// Package approval keeps what whales ask the user: approvals of actions and
+// questions.
+//
+// A request stays pending until the user decides or the process that asked is
+// gone. Time alone never allows or denies it.
+//
+// When the process is gone the user may still approve the action and have it
+// started again. That leaves a pre-approval which passes one new request with
+// the same fingerprint, whale and task, so that a rerun which does something
+// else is asked about again.
+package approval
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+)
+
+// Kind is what sort of request it is.
+type Kind string
+
+const (
+	KindApproval Kind = "approval"
+	KindQuestion Kind = "question"
+)
+
+// Status is where a request stands.
+type Status string
+
+const (
+	Pending   Status = "pending"
+	Allowed   Status = "allowed" // for a question: answered
+	Denied    Status = "denied"
+	Cancelled Status = "cancelled"
+	Expired   Status = "expired" // the process is gone
+)
+
+var (
+	ErrNotFound   = errors.New("approval: not found")
+	ErrKind       = errors.New("approval: wrong kind of request")
+	ErrDecided    = errors.New("approval: already decided")
+	ErrNoAnswer   = errors.New("approval: empty answer")
+	ErrNotExpired = errors.New("approval: only an expired request can be approved again")
+	ErrReapproved = errors.New("approval: already approved again")
+	ErrNoArgs     = errors.New("approval: no arguments to tell the action by")
+	ErrBadJSON    = errors.New("approval: bad JSON")
+)
+
+// New is what a request is opened from.
+type New struct {
+	WhaleID int64
+	TaskID  int64 // 0 for the main conversation
+	Kind    Kind
+	Tool    string
+	Summary string
+	Detail  json.RawMessage // what to show; nil when it cannot be seen
+	Args    json.RawMessage // the tool's arguments, for the fingerprint
+	Choices []string        // offered answers to a question
+	CallID  string          // dsh's number for the call
+}
+
+// Request is an approval or question as stored.
+type Request struct {
+	ID          int64
+	WhaleID     int64
+	TaskID      int64
+	Kind        Kind
+	Tool        string
+	Summary     string
+	Detail      json.RawMessage
+	Choices     []string
+	CallID      string
+	Fingerprint string // empty for a question and when there were no Args
+	Status      Status
+	PreApproved bool // allowed by a pre-approval, without asking
+	Answer      string
+	CreatedAt   time.Time
+	DecidedAt   time.Time // zero while pending
+}
