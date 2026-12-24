@@ -161,6 +161,35 @@ func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
 	})
 }
 
+// UndoChange is Undo for one line. A replacement is two changes, the new
+// memory and the old one retired, and either of them takes both back: half of
+// it would lose the memory or double it.
+func (s *Store) UndoChange(ctx context.Context, changeID int64) (int64, error) {
+	return s.revert(ctx, func(t *txn) ([]Change, error) {
+		one, err := changes(ctx, t.tx, `WHERE id = ?`, changeID)
+		if err != nil || len(one) == 0 {
+			return nil, err
+		}
+		batch, err := changes(ctx, t.tx, `WHERE batch_id = ?`, one[0].BatchID)
+		if err != nil {
+			return nil, err
+		}
+		// The id of the new memory of the replacement, 0 when there is none.
+		var next int64
+		switch c := one[0]; c.Op {
+		case "supersede":
+			next = c.After.SupersededBy
+		case "add":
+			next = c.After.ID
+		}
+		return slices.DeleteFunc(batch, func(c Change) bool {
+			pair := next != 0 && (c.Op == "add" && c.After.ID == next ||
+				c.Op == "supersede" && c.After.SupersededBy == next)
+			return c.ID != changeID && !pair
+		}), nil
+	})
+}
+
 // revert turns back the changes pick chooses, all from one batch, oldest first.
 func (s *Store) revert(ctx context.Context, pick func(*txn) ([]Change, error)) (int64, error) {
 	own := *s

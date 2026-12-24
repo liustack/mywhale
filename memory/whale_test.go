@@ -131,3 +131,71 @@ func (f *fixture) last() []memory.Change {
 	}
 	return all
 }
+
+func TestUndoChange(t *testing.T) {
+	f := newFixture(t)
+	a := f.said("甲")
+	b := f.said("乙")
+	s, _ := f.batch("整理")
+	for _, id := range []int64{a.ID, b.ID} {
+		if err := s.WhaleDelete(ctx, id, f.evidence()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lines := f.last()
+	if _, err := f.s.UndoChange(ctx, lines[2].ID); err != nil {
+		t.Fatalf("UndoChange: %v", err)
+	}
+	if !f.get(a.ID).DeletedAt.IsZero() || f.get(b.ID).DeletedAt.IsZero() {
+		t.Error("want only the first deletion undone")
+	}
+	_, err := f.s.UndoChange(ctx, lines[2].ID)
+	wantErr(t, err, memory.ErrConflict)
+	_, err = f.s.UndoChange(ctx, 999)
+	wantErr(t, err, memory.ErrNotFound)
+
+	// An add is undone by deleting.
+	if _, err := f.s.UndoChange(ctx, lines[0].ID); err != nil {
+		t.Fatalf("UndoChange of an older add, memory untouched since: %v", err)
+	}
+}
+
+func TestUndoChangeOfAReplacementTakesBothSides(t *testing.T) {
+	for _, line := range []int{1, 2} { // the add, the supersede
+		f := newFixture(t)
+		old := f.said("旧")
+		next := f.write(memory.Draft{WhaleID: whale, Content: "新", Quote: "周报用中文", Resident: true, Replaces: old.ID}, f.evidence()).Memory
+		if _, err := f.s.UndoChange(ctx, f.last()[line].ID); err != nil {
+			t.Fatalf("line %d: %v", line, err)
+		}
+		if got := f.get(old.ID); got != old {
+			t.Errorf("line %d: old = %+v, want it back", line, got)
+		}
+		if f.get(next.ID).DeletedAt.IsZero() {
+			t.Errorf("line %d: the replacement is still there", line)
+		}
+	}
+}
+
+func TestUndoChangeRefusedChangesNothing(t *testing.T) {
+	f := newFixture(t, memory.Config{WhaleBudget: 2})
+	a := f.said("甲乙")
+	if err := f.s.WhaleDelete(ctx, a.ID, f.evidence()); err != nil {
+		t.Fatal(err)
+	}
+	f.said("丙丁")
+	_, err := f.s.UndoChange(ctx, f.last()[1].ID)
+	wantErr(t, err, memory.ErrOverBudget)
+
+	old := f.write(memory.Draft{WhaleID: whale, Content: "旧"}, f.evidence()).Memory
+	next := f.write(memory.Draft{WhaleID: whale, Content: "新", Replaces: old.ID}, f.evidence()).Memory
+	lines := f.last()
+	if err := f.s.Edit(ctx, next.ID, "改过"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.s.UndoChange(ctx, lines[len(lines)-1].ID)
+	wantErr(t, err, memory.ErrConflict)
+	if f.get(old.ID).SupersededBy != next.ID {
+		t.Error("a refused undo brought the old memory back")
+	}
+}
