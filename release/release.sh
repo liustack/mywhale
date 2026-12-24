@@ -1,0 +1,351 @@
+#!/bin/bash
+# Builds, signs, notarizes, checks and uploads a release (docs/release.md).
+#
+#   make app                     a bundle signed ad hoc, for this Mac only
+#   make release                 everything, upload last
+#   make release NO_UPLOAD=1     everything but the upload
+#   make release UPLOAD_ONLY=1   checks what NO_UPLOAD=1 built again, then uploads it
+#   make release TRIAL=1         signs and packs, does not notarize. Never uploadable
+#
+# Nothing secret lives here or is printed. The Developer ID identity, the
+# notarytool profile and the key that signs updates are in the keychain.
+#
+# Can be set from outside:
+#   MAIN             directory of the main package (./cmd/mywhale)
+#   ARCH             arm64 or amd64 (arm64)
+#   SIGN_IDENTITY    SHA-1 of the identity, when the keychain has several
+#   NOTARY_PROFILE   notarytool keychain profile
+#   UPDATE_FEED      where installed apps look for updates
+#   DOWNLOAD_BASE    where the archive of this version will be
+#   UPLOADER         program that uploads, called with the version and the folder
+#   UPDATE_KEYCHAIN  keychain file with the update key (the login keychain)
+#   UPDATE_KEYS      file with the public update keys
+#   ICON, OUT        icon file and output folder
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+here=$root/release
+mode=${1:-all}
+if [ "$mode" = all ]; then
+	picked=0
+	[ "${NO_UPLOAD:-}" = 1 ] && { mode=build; picked=$((picked + 1)); }
+	[ "${UPLOAD_ONLY:-}" = 1 ] && { mode=upload; picked=$((picked + 1)); }
+	[ "${TRIAL:-}" = 1 ] && { mode=trial; picked=$((picked + 1)); }
+	if [ $picked -gt 1 ]; then
+		echo "release: choose one of NO_UPLOAD, UPLOAD_ONLY and TRIAL." >&2
+		exit 1
+	fi
+fi
+
+NOTARY_PROFILE=${NOTARY_PROFILE:-swanslides-notary}
+UPDATE_KEY_ITEM=mywhale-update-key
+UPDATE_KEYS=${UPDATE_KEYS:-$here/update-keys.pub}
+ICON=${ICON:-$here/icon/AppIcon.icns}
+ARCH=${ARCH:-arm64}
+MAIN=${MAIN:-$root/cmd/mywhale}
+UPLOADER=${UPLOADER:-$here/upload-github.sh}
+# The most the downloads may weigh, in MB (a million bytes). Raise it on
+# purpose, with the reason in the commit.
+BUDGET_MB=${BUDGET_MB:-20}
+
+die() {
+	echo >&2
+	echo "release: $*" >&2
+	exit 1
+}
+step() { echo; echo "== $*"; }
+
+# --- What is released ---
+
+version=${VERSION:-$(tr -d '[:space:]' <"$here/version")}
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "the version '$version' in release/version is not like 1.2.3."
+case "$ARCH" in arm64 | amd64) ;; *) die "ARCH is '$ARCH', not arm64 or amd64." ;; esac
+target=darwin-$ARCH
+repo=https://github.com/liustack/mywhale/releases
+UPDATE_FEED=${UPDATE_FEED:-$repo/latest/download/update-$target.json}
+DOWNLOAD_BASE=${DOWNLOAD_BASE:-$repo/download/v$version}
+name=mywhale-$version-$ARCH
+out=${OUT:-$root/dist}/$version
+app=$out/mywhale.app
+zip=$out/$name.zip
+dmg=$out/$name.dmg
+feed=$out/update-$target.json
+notes=${NOTES:-$here/notes/$version.md}
+plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
+
+feedtool() { (cd "$root" && go run ./release/feed "$@"); }
+# Hands the secret key to a program through a pipe.
+with_update_key() {
+	security find-generic-password -s "$UPDATE_KEY_ITEM" -w ${UPDATE_KEYCHAIN:+"$UPDATE_KEYCHAIN"} | feedtool "$@"
+}
+
+[ "$mode" = app ] || echo "mywhale $version ($target), updates from $UPDATE_FEED"
+
+# --- Ready? Everything missing is said at once ---
+
+missing=()
+[ -d "$MAIN" ] || missing+=("The main package: $MAIN is not a directory. Name another with MAIN=.")
+case "$mode" in
+all | build | trial)
+	ids=$(security find-identity -v -p codesigning | grep '"Developer ID Application: ' | awk '{print $2}' | sort -u || true)
+	if [ -n "${SIGN_IDENTITY:-}" ]; then
+		identity=$SIGN_IDENTITY
+	elif [ -z "$ids" ]; then
+		missing+=("A Developer ID Application certificate in the keychain to sign with.")
+	elif [ "$(echo "$ids" | wc -l | tr -d ' ')" != 1 ]; then
+		missing+=("One Developer ID Application identity: the keychain has several. Name one with SIGN_IDENTITY=<its SHA-1>.")
+	else
+		identity=$ids
+	fi
+	if [ ! -s "$UPDATE_KEYS" ]; then
+		missing+=("The public key that installed apps check updates with, in $UPDATE_KEYS. Make a pair with: make update-key")
+	elif ! security find-generic-password -s "$UPDATE_KEY_ITEM" ${UPDATE_KEYCHAIN:+"$UPDATE_KEYCHAIN"} >/dev/null 2>&1; then
+		missing+=("The secret key that signs updates, in the keychain as '$UPDATE_KEY_ITEM'. Restore it from its backup, a new one strands every installed app.")
+	elif ! with_update_key check-key -keys "$UPDATE_KEYS" >/dev/null 2>&1; then
+		missing+=("The secret key '$UPDATE_KEY_ITEM' that belongs to $UPDATE_KEYS: the one in the keychain is another.")
+	fi
+	[ -s "$notes" ] || missing+=("Release notes in $notes, what this version changes for the user.")
+	;;
+esac
+case "$mode" in
+all | build)
+	[ -f "$ICON" ] || missing+=("The icon, $ICON (release/icon/README.md).")
+	if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+		missing+=("The notarytool keychain profile '$NOTARY_PROFILE' (save one with xcrun notarytool store-credentials, or name another with NOTARY_PROFILE=).")
+	fi
+	;;
+esac
+case "$mode" in
+all | upload)
+	if [ ! -x "$UPLOADER" ]; then
+		missing+=("The uploader $UPLOADER.")
+	elif ! why=$("$UPLOADER" --check "$version" 2>&1); then
+		missing+=("$why")
+	fi
+	;;
+app | build | trial) ;;
+*) die "unknown mode '$mode'." ;;
+esac
+if [ ${#missing[@]} -gt 0 ]; then
+	echo >&2
+	echo "release: not ready. Still needed:" >&2
+	for m in "${missing[@]}"; do echo "  - $m" >&2; done
+	exit 1
+fi
+
+# --- Build ---
+
+build_app() {
+	local stamp=${1:-} ldflags="-s -w" deps mygo
+	rm -rf "$app"
+	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+	[ -z "$stamp" ] || ldflags="$ldflags -X github.com/liustack/mywhale/update.stamp=$stamp"
+	# The linker says nothing when -X names a variable that is gone, and mygo
+	# would then run in development mode at every user's.
+	deps=$(CGO_ENABLED=0 GOOS=darwin GOARCH=$ARCH go -C "$MAIN" list -deps -f '{{.ImportPath}} {{.Dir}}' .)
+	mygo=$(awk '$1 == "github.com/egoist/mygo" {print $2}' <<<"$deps")
+	if [ -n "$mygo" ]; then
+		grep -qx 'var production string' "$mygo"/*.go || die "mygo no longer has the variable 'production' that marks a release build. Look up what its own 'mygo build' links in now."
+		ldflags="$ldflags -X github.com/egoist/mygo.production=1"
+	fi
+	CGO_ENABLED=0 GOOS=darwin GOARCH=$ARCH go -C "$MAIN" build -trimpath \
+		-tags mygo_noinspector,mygo_nodownload -ldflags "$ldflags" -o "$app/Contents/MacOS/mywhale" .
+	if [ -n "$stamp" ]; then
+		LC_ALL=C grep -qF "$stamp" "$app/Contents/MacOS/mywhale" || die "the version did not get into the program. Does $MAIN use the package update?"
+	fi
+	cp "$here/Info.plist" "$app/Contents/Info.plist"
+	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+	plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
+	printf 'APPL????' >"$app/Contents/PkgInfo"
+	if [ -f "$ICON" ]; then
+		cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
+		plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
+	fi
+	xattr -cr "$app"
+}
+
+if [ "$mode" = app ]; then
+	build_app
+	codesign --force --sign - --entitlements "$here/entitlements.plist" "$app"
+	echo "$app"
+	exit 0
+fi
+
+# --- Checks of what was built, run again before an upload ---
+
+check_signature() {
+	step "Signature"
+	codesign --verify --deep --strict --verbose=2 "$app"
+	# Everything that holds code must be known here. A new helper program needs
+	# its own signature, made before the app's.
+	local found f d
+	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | sort -u)
+	[ "$found" = "$app/Contents/MacOS/mywhale" ] || die "the app holds other code than this script signs:
+$found"
+	for f in "$app" "$app/Contents/MacOS/mywhale"; do
+		d=$(codesign -d --verbose=4 "$f" 2>&1)
+		grep -q 'Authority=Developer ID Application' <<<"$d" || die "${f#"$out"/} is not signed with Developer ID."
+		grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$d" || die "${f#"$out"/} does not use the hardened runtime."
+		grep -q '^Timestamp=' <<<"$d" || die "${f#"$out"/} has no secure timestamp."
+	done
+	d=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
+	if grep -q 'get-task-allow' <<<"$d"; then die "the app can be debugged by others (get-task-allow)."; fi
+	if grep -Eq 'com\.apple\.developer\.|com\.apple\.application-identifier' <<<"$d" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
+		die "the app has entitlements that need a provisioning profile, and has none."
+	fi
+	[ "$(plist CFBundleShortVersionString)" = "$version" ] || die "the built app is version $(plist CFBundleShortVersionString), this release is $version."
+	echo "Developer ID, hardened runtime, timestamp."
+}
+
+check_notarized() {
+	step "Gatekeeper and the stapled tickets"
+	local said
+	said=$(spctl --assess --type execute --verbose=2 "$app" 2>&1) || true
+	grep -q 'source=Notarized Developer ID' <<<"$said" || die "Gatekeeper doesn't see the app as notarized: $said"
+	xcrun stapler validate "$app"
+	said=$(spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg" 2>&1) || true
+	grep -q 'source=Notarized Developer ID' <<<"$said" || die "Gatekeeper doesn't see the disk image as notarized: $said"
+	xcrun stapler validate "$dmg"
+}
+
+check_files() {
+	step "Downloads and the update information"
+	local f bytes look
+	for f in "$zip" "$dmg" "$feed"; do [ -f "$f" ] || die "$f is missing: run make release NO_UPLOAD=1 first."; done
+	codesign --verify --strict "$dmg"
+	for f in "$zip" "$dmg"; do
+		bytes=$(stat -f %z "$f")
+		printf '%s: %.1f MB (budget %s MB)\n' "${f##*/}" "$(echo "$bytes / 1000000" | bc -l)" "$BUDGET_MB"
+		[ "$bytes" -le $((BUDGET_MB * 1000000)) ] || die "${f##*/} is over its budget of $BUDGET_MB MB (BUDGET_MB in release/release.sh)."
+	done
+	# What users get is what is in the zip, so that is what is looked at.
+	look=$(mktemp -d)
+	ditto -x -k "$zip" "$look"
+	codesign --verify --deep --strict "$look/mywhale.app" || die "the app in the zip is damaged."
+	[ "$mode" = trial ] || xcrun stapler validate -q "$look/mywhale.app" || die "the app in the zip has no ticket."
+	diff -r "$app" "$look/mywhale.app" >/dev/null || die "the app in the zip is not the one that was checked."
+	rm -rf "$look"
+	feedtool verify -keys "$UPDATE_KEYS" -feed "$feed" -archive "$zip" -version "$version" \
+		-app "$(plist CFBundleIdentifier)" -target "$target" -url "$DOWNLOAD_BASE/$name.zip" >/dev/null ||
+		die "installed apps would refuse this update information."
+	echo "${feed##*/}: version $version, signed, pointing at $DOWNLOAD_BASE/$name.zip"
+}
+
+upload() {
+	step "Upload"
+	"$UPLOADER" "$version" "$out"
+}
+
+if [ "$mode" = upload ]; then
+	[ -d "$app" ] || die "$app is missing: run make release NO_UPLOAD=1 first."
+	[ -f "$out/uncommitted.txt" ] && [ ! -s "$out/uncommitted.txt" ] || die "this build was made with changes not committed. Commit them, then make release NO_UPLOAD=1 again."
+	[ "$(cat "$out/commit.txt")" = "$(git -C "$root" rev-parse HEAD)" ] || die "this build is from another commit than the one checked out."
+	check_signature
+	check_notarized
+	check_files
+	upload
+	exit 0
+fi
+
+# --- 1. Build ---
+
+step "Build"
+rm -rf "$out"
+mkdir -p "$out"
+# What is released is a commit.
+git -C "$root" rev-parse HEAD >"$out/commit.txt"
+git -C "$root" status --porcelain >"$out/uncommitted.txt"
+if [ -s "$out/uncommitted.txt" ]; then
+	[ "$mode" = all ] && die "there are changes not committed:
+$(cat "$out/uncommitted.txt")
+Commit them first: a release is built from a commit."
+	echo "release: building with changes not committed. This build can't be uploaded:"
+	sed 's/^/  /' "$out/uncommitted.txt"
+fi
+[ "$mode" = trial ] && echo "This is a trial, not notarized." >>"$out/uncommitted.txt"
+stamp=$(feedtool stamp -version "$version" -feed "$UPDATE_FEED" -keys "$UPDATE_KEYS")
+build_app "$stamp"
+
+# --- 2. Sign ---
+
+# Apple's timestamp server now and then gives no answer.
+sign() {
+	local try
+	for try in 1 2 3; do
+		codesign --force --timestamp --sign "$identity" "$@" && return
+		sleep $((try * 5))
+	done
+	die "signing failed three times, see above."
+}
+
+step "Sign"
+sign --options runtime --entitlements "$here/entitlements.plist" "$app"
+check_signature
+
+# --- 3. Notarize the app, so that a copy dragged out of the disk image
+# carries its own ticket ---
+
+# Submits a file to Apple's notary service and waits. Dies unless the answer
+# is Accepted, and leaves Apple's log beside the build.
+notarize() {
+	local file=$1 tag=$2 status id
+	xcrun notarytool submit "$file" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json >"$out/$tag.json" || true
+	status=$(plutil -extract status raw "$out/$tag.json" 2>/dev/null || echo unknown)
+	id=$(plutil -extract id raw "$out/$tag.json" 2>/dev/null || echo "")
+	echo "notarytool: $status${id:+ (submission $id)}"
+	# Apple asks to read the log even when it accepts: it may hold warnings.
+	[ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" "$out/$tag-log.json" >/dev/null 2>&1 &&
+		echo "Apple's log: $out/$tag-log.json"
+	[ "$status" = Accepted ] || die "notarization of ${file##*/} returned $status."
+}
+
+if [ "$mode" != trial ]; then
+	step "Notarize the app (this takes a few minutes)"
+	ditto -c -k --keepParent "$app" "$out/notarize.zip"
+	notarize "$out/notarize.zip" notary-app
+	rm -f "$out/notarize.zip"
+	xcrun stapler staple "$app"
+fi
+
+# --- 4. The zip for updates and the disk image for people ---
+
+step "Pack"
+ditto -c -k --keepParent "$app" "$zip"
+image=$out/image
+mkdir -p "$image"
+ditto "$app" "$image/mywhale.app"
+ln -s /Applications "$image/Applications"
+hdiutil create -quiet -volname mywhale -srcfolder "$image" -fs HFS+ -format ULMO -ov "$dmg"
+rm -rf "$image"
+sign --identifier "$(plist CFBundleIdentifier).dmg" "$dmg"
+if [ "$mode" != trial ]; then
+	step "Notarize the disk image"
+	notarize "$dmg" notary-dmg
+	xcrun stapler staple "$dmg"
+	check_notarized
+fi
+
+# --- 5. The signed update information ---
+
+step "Update information"
+with_update_key sign -feed "$feed" -archive "$zip" -version "$version" -app "$(plist CFBundleIdentifier)" \
+	-target "$target" -minimum-os "$(plist LSMinimumSystemVersion)" -url "$DOWNLOAD_BASE/$name.zip" -notes "$notes"
+cp "$notes" "$out/notes.md"
+check_files
+
+case "$mode" in
+trial)
+	echo
+	echo "Signed and packed mywhale $version in $out. It is not notarized and cannot be uploaded."
+	;;
+build)
+	echo
+	echo "Built, notarized and checked mywhale $version in $out. Nothing was uploaded."
+	if [ -s "$out/uncommitted.txt" ]; then
+		echo "It was built with changes not committed, so it can't be uploaded."
+	else
+		echo "To publish this build: make release UPLOAD_ONLY=1"
+	fi
+	;;
+all) upload ;;
+esac
