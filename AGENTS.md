@@ -18,14 +18,32 @@
 | `approval` | 审批和提问 |
 | `engine` | 把上面串起来，界面唯一能调用的入口 |
 | `tools` | 挂给 dsh 的工具（MCP 服务） |
+| `avatar` | 按名字生成鲸鱼头像 |
 | `theme` | 颜色、字号、圆角、间距、动效参数，全应用只定义这一份 |
 | `app` | 窗口和界面 |
 
 界面只调用 `engine`，不直接碰数据库和 dsh。
 
+## 文档（`docs/`）
+
+动手之前先读对应的那份。
+
+| 文档 | 写什么 | 什么时候读 |
+| --- | --- | --- |
+| [philosophy.md](docs/philosophy.md) | 鲸鱼是什么，用户要懂的概念和叫法 | 起名、下定义、写文案之前 |
+| [principles.md](docs/principles.md) | 承诺什么，冲突时的顺序，不做什么 | 判断一个改动该不该做 |
+| [decisions.md](docs/decisions.md) | 已定的事、理由、重议条件 | 提议或质疑任何做法之前 |
+| [architecture.md](docs/architecture.md) | 系统怎么搭，数据怎么存，怎么接 dsh | 改引擎之前 |
+| [design.md](docs/design.md) | 界面设计标准和验收办法 | 改任何界面之前 |
+| [roadmap.md](docs/roadmap.md) | 要做什么、顺序、状态、对照谁 | 开始新的一期，或提议新功能之前 |
+| [testing.md](docs/testing.md) | 提交前跑什么，测试怎么写 | 写测试和提交之前 |
+| [commit.md](docs/commit.md) | 提交规则 | 提交之前 |
+
+已定的事除非它的重议条件发生了或用户提出，不再拿出来讨论。用户拍板当天写进 `docs/decisions.md`，决定不能只留在草稿目录里。
+
 ## 规矩
 
-- 草稿目录是 `.issues/`，不入库。入库的文件不引用里面的内容。
+- 草稿目录是 `.issues/`，不入库。入库的文件不引用里面的内容。定下来要长期留的结论整理后写进 `docs/`。手上具体的待办和交接写在草稿目录的 `next.md`。
 - 新行为和修 bug 先写会失败的测试，看它失败，再写实现。测试只测公开接口。
 - 颜色、字号、圆角、间距、动效参数只从 `theme` 取，界面代码里不写死数值。
 - 数据库只用 `github.com/liustack/sqlite`。
