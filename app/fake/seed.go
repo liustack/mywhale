@@ -60,14 +60,14 @@ func (w *World) seed(history int) {
 	w.seedMain(ago)
 	w.seedOthers(ago)
 	w.seedTasks(ago)
-	w.seedShelves(ago)
+	w.seedShelves(now, ago)
 }
 
-// history 造出一条很长的旧对话，每天三十来条。
+// history 造出一条很长的旧对话：隔几个小时聊一轮，一轮七条。
 func (w *World) history(n int, last time.Time) {
 	for i := range n {
-		e := chat.Entry{ID: int64(i + 1), At: last.Add(-time.Duration(n-1-i) * 47 * time.Minute)}
-		switch i % 7 {
+		e := chat.Entry{ID: int64(i + 1), At: last.Add(-time.Duration((n-1-i)/7)*5*time.Hour - time.Duration((n-1-i)%7)*2*time.Minute)}
+		switch (i + 7 - n%7) % 7 {
 		case 0:
 			e.Kind, e.Delivery = chat.User, chat.Sent
 			e.Text = []string{
@@ -204,8 +204,16 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	}
 }
 
-func (w *World) seedShelves(ago func(time.Duration) time.Time) {
+func (w *World) seedShelves(now time.Time, ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
+	// next 是下一个几点整。
+	next := func(hour int) time.Time {
+		t := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, now.Location())
+		if !t.After(now) {
+			t = t.AddDate(0, 0, 1)
+		}
+		return t
+	}
 	w.memories[Main] = []memories.Memory{
 		{ID: 901, Text: "发布说明里的数字必须来自测试报告，不写估计的", Source: "对，写清楚。", At: ago(92 * time.Minute), Entry: 0},
 		{ID: 902, Text: "周报用中文写，不超过一屏", Source: "以后周报用中文，别超过一屏。", At: ago(3 * day)},
@@ -215,10 +223,10 @@ func (w *World) seedShelves(ago func(time.Duration) time.Time) {
 	}
 	w.memories[Writer] = []memories.Memory{{ID: 911, Text: "文案不用感叹号", Source: "别用感叹号，看着累。", At: ago(4 * day)}}
 	w.routines[Main] = []routines.Routine{
-		{ID: 951, Title: "写周报", When: "每周五 17:00", Next: ago(-31 * time.Hour), Last: "上周五写好，已发给你", LastOK: true},
-		{ID: 952, Title: "收拾下载文件夹", When: "每天 22:00", Next: ago(-12 * time.Hour), Last: "昨晚挪了 14 个文件", LastOK: true, Paused: true},
+		{ID: 951, Title: "写日报", When: "每个工作日 17:00", Next: next(17), Last: "昨天写好，已发给你", LastOK: true},
+		{ID: 952, Title: "收拾下载文件夹", When: "每天 22:00", Next: next(22), Last: "昨晚挪了 14 个文件", LastOK: true, Paused: true},
 	}
-	w.routines[Keeper] = []routines.Routine{{ID: 961, Title: "看夜里的构建", When: "每天 23:00 到 7:00，每小时", Next: ago(-13 * time.Hour), Last: "昨晚 6 次都过了", LastOK: true}}
+	w.routines[Keeper] = []routines.Routine{{ID: 961, Title: "看夜里的构建", When: "每天 23:00 到 7:00，每小时", Next: next(23), Last: "昨晚 6 次都过了", LastOK: true}}
 	w.files[Main] = []artifacts.File{
 		{ID: 801, Name: "发布说明-1.4.md", Path: "~/文稿/发布说明-1.4.md", Size: 5 << 10, At: ago(28 * time.Minute)},
 		{ID: 802, Name: "限流实测.csv", Path: "~/文稿/限流实测.csv", Size: 38 << 10, At: ago(2 * day)},

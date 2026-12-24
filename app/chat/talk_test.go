@@ -1,0 +1,255 @@
+package chat_test
+
+import (
+	"bytes"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
+)
+
+var noon = time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC)
+
+type talk struct {
+	*ui.Tester
+	world  *fake.World
+	thread *chat.Thread
+	whale  int64
+}
+
+// start 打开一头鲸鱼的对话，带输入区。
+func start(t *testing.T, whale int64, history int) *talk {
+	t.Helper()
+	k := &talk{world: fake.New(func() time.Time { return noon }, history), whale: whale}
+	sv := k.world.Services()
+	k.Tester = ui.NewTesterWith(func() {
+		c := ui.Current()
+		theme.Apply(c)
+		k.thread, _ = chat.NewThread(sv.Conversations, whale, c.Post)
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				chat.Timeline(k.thread, &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now, Portrait: whales.Sketch,
+					Whale: func(int64) whales.Whale { return whales.Whale{Name: "资料员"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60)})
+			})
+			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.XL), s.Right(theme.XL)).Children(func() {
+				chat.Latest(k.thread)
+				chat.Composer(k.thread, "小鲸", func() {})
+			})
+		})
+	}, 720, 640, ui.TesterOptions{Now: noon})
+	k.Advance(time.Second)
+	t.Cleanup(k.Close)
+	return k
+}
+
+func (k *talk) entries(n int) []chat.Entry {
+	return k.world.Services().Conversations.Entries(k.whale, 0, n)
+}
+
+func (k *talk) last() chat.Entry { return k.entries(1)[0] }
+
+func (k *talk) step(n int) {
+	for range n {
+		k.world.Step()
+		k.Frame()
+	}
+}
+
+func TestEnterSendsAndShiftEnterBreaksTheLine(t *testing.T) {
+	k := start(t, fake.Keeper, 0)
+	k.Type("先看第一条")
+	k.Key(ui.Shift, ui.KeyEnter)
+	k.Type("再看第二条")
+	k.Key(0, ui.KeyEnter)
+	if got, want := k.last().Text, "先看第一条\n再看第二条"; got != want {
+		t.Fatalf("发出去的是 %q，期望 %q", got, want)
+	}
+	if got := k.thread.Text.Peek(); got != "" {
+		t.Errorf("发完草稿还剩 %q", got)
+	}
+}
+
+func TestEnterWhileComposingBelongsToTheInputMethod(t *testing.T) {
+	k := start(t, fake.Keeper, 0)
+	before := len(k.entries(100))
+	k.Compose("nihao", 5)
+	k.Key(0, ui.KeyEnter)
+	if got := len(k.entries(100)); got != before {
+		t.Fatalf("组字时回车发出了 %d 条", got-before)
+	}
+	k.Type("你好")
+	k.Key(0, ui.KeyEnter)
+	if got := k.last().Text; got != "你好" {
+		t.Fatalf("上屏以后回车应当发送，最后一条是 %q", got)
+	}
+}
+
+func TestBlankDraftIsNotSent(t *testing.T) {
+	k := start(t, fake.Keeper, 0)
+	before := len(k.entries(100))
+	k.Type("  ")
+	k.Key(0, ui.KeyEnter)
+	if got := len(k.entries(100)); got != before {
+		t.Fatal("只有空格也发出去了")
+	}
+}
+
+func TestBusyWhaleCanBeStoppedOrInterrupted(t *testing.T) {
+	k := start(t, fake.Main, 0)
+	if _, ok := k.AccessByRole(ui.RoleButton, "停下"); !ok {
+		t.Fatal("鲸鱼忙着，应当有停下")
+	}
+	if _, ok := k.AccessByRole(ui.RoleButton, "发送"); ok {
+		t.Fatal("什么都没写，不该有发送")
+	}
+	k.Type("等等，先别动那个文件")
+	k.Advance(time.Second)
+	for _, name := range []string{"停下", "发送"} {
+		if _, ok := k.AccessByRole(ui.RoleButton, name); !ok {
+			t.Errorf("写了字以后应当有%s", name)
+		}
+	}
+	if err := k.Click("停下"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := k.AccessByRole(ui.RoleButton, "正在停"); !ok {
+		t.Error("按了停下，应当看得出正在停")
+	}
+	k.step(400)
+	k.Advance(time.Second)
+	if k.HasText("正在停") {
+		t.Error("已经停了，还写着正在停")
+	}
+	if e := k.last(); e.Kind != chat.Notice || e.Notice != chat.NoticeStopped {
+		t.Errorf("停下以后对话里应当有一句说明，最后一条是 %+v", e)
+	}
+	if got := k.thread.Text.Peek(); got != "等等，先别动那个文件" {
+		t.Errorf("停下把草稿弄丢了，剩 %q", got)
+	}
+}
+
+func TestUpArrowInAnEmptyBoxAmendsTheLastThingYouSaid(t *testing.T) {
+	k := start(t, fake.Ledger, 0)
+	k.Key(0, ui.KeyUp)
+	if got := k.thread.Text.Peek(); got != "12 月的账对一下。" {
+		t.Fatalf("拿回来的是 %q", got)
+	}
+	k.Type("连 11 月一起。")
+	k.Key(0, ui.KeyEnter)
+	n := 0
+	for _, e := range k.entries(100) {
+		if e.Kind == chat.User {
+			n++
+			if e.Text != "12 月的账对一下。连 11 月一起。" {
+				t.Errorf("改完是 %q", e.Text)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("改一句应当还是一句，现在有 %d 句", n)
+	}
+}
+
+func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
+	k := start(t, fake.Keeper, 0)
+	var buf bytes.Buffer
+	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 30)))
+	k.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, buf.Bytes()))))
+	k.Command("paste")
+	path := filepath.Join(t.TempDir(), "对账单.csv")
+	if err := os.WriteFile(path, []byte("a,b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k.thread.Attach(path)
+	k.Advance(time.Second)
+	if !k.HasText("对账单.csv") || !k.HasText("粘贴的图片 1.png") {
+		t.Fatalf("附件条上没有两个附件：%q", k.Texts())
+	}
+	if err := k.Click("去掉 对账单.csv"); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.thread.Files.Peek(); len(got) != 1 || len(got[0].Image) == 0 {
+		t.Fatalf("应当只剩图片，有 %d 个", len(got))
+	}
+	k.Key(0, ui.KeyEnter)
+	if e := k.last(); len(e.Attachments) != 1 {
+		t.Errorf("只有附件没有字也该能发，最后一条 %+v", e.Kind)
+	}
+	if n := k.thread.Attach(t.TempDir()); n != 1 {
+		t.Error("文件夹应当加不进来")
+	}
+}
+
+func TestPastingTextStillPastesText(t *testing.T) {
+	k := start(t, fake.Keeper, 0)
+	k.SetClipboard("一段话")
+	k.Command("paste")
+	if got := k.thread.Text.Peek(); got != "一段话" {
+		t.Fatalf("粘贴出 %q", got)
+	}
+}
+
+func TestReadingBackIsNotDisturbedByNewWords(t *testing.T) {
+	k := start(t, fake.Main, 200)
+	mid := ui.Point{X: 360, Y: 300}
+	k.Scroll(mid, 0, -1500)
+	k.Advance(time.Second)
+	mark := k.shown(t)
+	k.world.Stream()
+	k.step(200)
+	k.Advance(time.Second)
+	if now := k.shown(t); now != mark {
+		t.Fatalf("翻在上面时画面动了：%v 变成 %v", mark, now)
+	}
+	if k.thread.News.Peek() == 0 || !k.HasText("条新的") {
+		t.Fatal("底下来了新的，应当说有几条")
+	}
+	if err := k.Click("回到最新，" + strconv.Itoa(k.thread.News.Peek()) + " 条没看"); err != nil {
+		t.Fatal(err)
+	}
+	k.Advance(time.Second)
+	if k.thread.News.Peek() != 0 || k.HasText("条新的") {
+		t.Error("回到最新以后不该还有未读")
+	}
+}
+
+type place struct {
+	text string
+	y    float32
+}
+
+// shown 找画面中间的一条你说过的话和它的位置。
+func (k *talk) shown(t *testing.T) place {
+	t.Helper()
+	for _, a := range k.AccessAll() {
+		if a.Role == ui.RoleListItem && a.Bounds.Y > 60 && a.Bounds.Y < 400 {
+			return place{a.Name, a.Bounds.Y}
+		}
+	}
+	t.Fatal("画面里没有一行")
+	return place{}
+}
+
+func TestOlderWordsLoadWithoutMovingWhatYouRead(t *testing.T) {
+	k := start(t, fake.Main, 1000)
+	mid := ui.Point{X: 360, Y: 300}
+	for range 60 {
+		k.Scroll(mid, 0, -400)
+		was := k.shown(t)
+		k.Advance(100 * time.Millisecond)
+		if now := k.shown(t); now != was {
+			t.Fatalf("取旧消息时画面动了：%v 变成 %v", was, now)
+		}
+	}
+}

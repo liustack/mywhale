@@ -131,6 +131,13 @@ type Draft struct {
 // Empty 报告有没有东西可发。
 func (d Draft) Empty() bool { return d.Text == "" && len(d.Attachments) == 0 }
 
+// Hit 是搜到的一条。
+type Hit struct {
+	Whale, Entry int64
+	Text         string // 提到它的那一段，一行
+	At           time.Time
+}
+
 // Conversations 是每头鲸鱼的那条对话。
 type Conversations interface {
 	// Entries 给 before 之前最近的 n 条，旧的在前。before 是 0 就从最新的算起。
@@ -144,4 +151,6 @@ type Conversations interface {
 	// Amend 改上一句再发一遍。
 	Amend(whale, entry int64, text string) error
 	Stop(whale int64) error
+	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
+	Search(query string, n int) []Hit
 }

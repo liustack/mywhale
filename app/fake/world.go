@@ -3,6 +3,7 @@
 package fake
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -505,16 +506,37 @@ func (t talks) Amend(whale, entry int64, text string) error {
 	return t.Retry(whale, entry)
 }
 
+func (t talks) Search(query string, n int) []chat.Hit {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	var out []chat.Hit
+	for whale, es := range t.w.talks {
+		for _, e := range es {
+			text := strings.Join(strings.Fields(plain(e.Text)), " ")
+			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
+				out = append(out, chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At})
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b chat.Hit) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Entry, b.Entry)) })
+	return out[:min(n, len(out))]
+}
+
 func (t talks) Stop(whale int64) error {
 	w := t.w
 	w.mu.Lock()
-	r := w.replies[whale]
-	if r != nil && r.stop == 0 {
+	busy := w.paces[whale] == chat.Busy
+	if busy {
+		r := w.replies[whale]
+		if r == nil { // 开场就在忙的那头，还没开始写回复
+			r = &reply{}
+			w.replies[whale] = r
+		}
 		r.stop = 20
 		w.paces[whale] = chat.Stopping
 	}
 	w.mu.Unlock()
-	if r != nil {
+	if busy {
 		w.emit(whale, chat.Event{What: chat.Paced, Pace: chat.Stopping})
 	}
 	return nil

@@ -1,0 +1,265 @@
+package chat
+
+import (
+	"slices"
+	"time"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/approvals"
+)
+
+// page 是一次取多少条旧消息，near 是离最早一条还有几行时去取。
+const (
+	page = 120
+	near = 30
+)
+
+// line 是对话里的一行。entry 换了整条才重画，正文自己长，不惊动别的。
+type line struct {
+	id    int64
+	kind  Kind
+	entry *ui.Signal[Entry]
+	rev   *ui.Signal[int] // 整条换过几次
+	text  *ui.Signal[string]
+	done  *ui.Signal[bool]
+	open  *ui.Signal[bool] // 工具活动展开了没有
+	prev  *ui.Signal[*line]
+	el    ui.Element
+}
+
+func newLine(e Entry, prev *line) *line {
+	return &line{
+		id: e.ID, kind: e.Kind, entry: ui.NewSignalFunc(e, nil), rev: ui.NewSignal(0),
+		text: ui.NewSignal(e.Text), done: ui.NewSignal(!e.Writing),
+		open: ui.NewSignal(false), prev: ui.NewSignal(prev),
+	}
+}
+
+func (l *line) set(e Entry) {
+	l.entry.Set(e)
+	l.text.Set(e.Text)
+	l.done.Set(!e.Writing)
+	l.rev.Update(func(n int) int { return n + 1 })
+}
+
+// Spot 是对话里的一个位置：停在哪一条，那一条往上滚掉了多少。零值就是在底部。
+type Spot struct {
+	Entry  int64
+	Offset float32
+}
+
+// Thread 是一头鲸鱼的对话在界面上的样子。换到别的鲸鱼再回来还是同一个，
+// 滚到哪、展开了什么、草稿写了一半，都在。
+type Thread struct {
+	Whale int64
+	// Text 和 Files 是没发出去的草稿。
+	Text  *ui.Signal[string]
+	Files *ui.Signal[[]Attachment]
+	Pace  *ui.Signal[Pace]
+	// News 是你翻在上面时底下新到了几条。
+	News *ui.Signal[int]
+
+	src   Conversations
+	lines *ui.Signal[[]*line]
+	byID  map[int64]*line
+	list  *ui.ListElement[*line, int64]
+	field *ui.TextAreaElement
+	whole bool // 旧消息都取完了
+	// at 是离开时停在哪。
+	at Spot
+	// amending 是正在改的那一句，0 是没在改。
+	amending int64
+	pasted   int
+}
+
+// NewThread 取一头鲸鱼最近的对话，并跟着它变。post 把别的协程来的变化送回界面。
+func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, stop func()) {
+	t = &Thread{
+		Whale: whale, src: src, byID: map[int64]*line{},
+		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil),
+		Pace: ui.NewSignal(src.Pace(whale)), News: ui.NewSignal(0),
+	}
+	t.lines = ui.NewSignalFunc(t.fill(src.Entries(whale, 0, page)), nil)
+	stop = src.Watch(whale, func(ev Event) { post(func() { t.apply(ev) }) })
+	return t, stop
+}
+
+// older 取更早的一页接在上面。
+func (t *Thread) older() {
+	if t.whole {
+		return
+	}
+	now := t.lines.Peek()
+	var before int64
+	if len(now) > 0 {
+		before = now[0].id
+	}
+	t.setLines(append(t.fill(t.src.Entries(t.Whale, before, page)), now...))
+}
+
+// fill 把取回来的一页变成行。
+func (t *Thread) fill(es []Entry) []*line {
+	t.whole = len(es) < page
+	out := make([]*line, len(es))
+	var prev *line
+	for i, e := range es {
+		prev = newLine(e, prev)
+		t.byID[e.ID], out[i] = prev, prev
+	}
+	return out
+}
+
+func (t *Thread) setLines(ls []*line) {
+	var prev *line
+	for _, l := range ls {
+		if l.prev.Peek() != prev {
+			l.prev.Set(prev)
+		}
+		prev = l
+	}
+	t.lines.Set(ls)
+}
+
+func (t *Thread) apply(ev Event) {
+	switch ev.What {
+	case Added:
+		if t.byID[ev.Entry.ID] != nil {
+			return
+		}
+		l := newLine(ev.Entry, nil)
+		t.byID[l.id] = l
+		if t.list != nil && !ui.Untrack(t.list.AtEnd) && l.kind != User {
+			t.News.Update(func(n int) int { return n + 1 })
+		}
+		t.setLines(append(slices.Clone(t.lines.Peek()), l))
+	case Changed:
+		if l := t.byID[ev.Entry.ID]; l != nil {
+			l.set(ev.Entry)
+		}
+	case Grew:
+		if l := t.byID[ev.Entry.ID]; l != nil {
+			l.text.Set(l.text.Peek() + ev.Text)
+		}
+	case Removed:
+		delete(t.byID, ev.Entry.ID)
+		t.setLines(slices.DeleteFunc(slices.Clone(t.lines.Peek()), func(l *line) bool { return l.id == ev.Entry.ID }))
+	case Paced:
+		t.Pace.Set(ev.Pace)
+	}
+}
+
+// Send 把草稿发出去，并回到最新。
+func (t *Thread) Send(text string) {
+	d := Draft{Text: trim(text), Attachments: t.Files.Peek()}
+	if d.Empty() {
+		return
+	}
+	if t.amending != 0 {
+		t.src.Amend(t.Whale, t.amending, d.Text)
+		t.amending = 0
+	} else {
+		t.src.Send(t.Whale, d)
+	}
+	t.Text.Set("")
+	t.Files.Set(nil)
+	t.ToLatest()
+}
+
+// Stop 让鲸鱼停下。
+func (t *Thread) Stop() {
+	if t.Pace.Peek() == Busy {
+		t.src.Stop(t.Whale)
+	}
+}
+
+// ToLatest 回到最新一条。
+func (t *Thread) ToLatest() {
+	t.News.Set(0)
+	if t.list != nil {
+		t.list.ScrollToEnd()
+	}
+}
+
+// Amend 把你的上一句放回输入框改，返回有没有这样一句。
+func (t *Thread) Amend() bool {
+	ls := t.lines.Peek()
+	for i := len(ls) - 1; i >= 0; i-- {
+		if l := ls[i]; l.kind == User {
+			t.amending = l.id
+			// 当成一次编辑写进去，光标落在末尾，撤销也能回去。
+			t.field.ReplaceText(0, utf8.RuneCountInString(t.Text.Peek()), l.text.Peek())
+			t.field.Focus()
+			return true
+		}
+	}
+	return false
+}
+
+// Reveal 滚到某一条，没取到就往前取。
+func (t *Thread) Reveal(entry int64) bool {
+	if !t.fetch(entry) || t.list == nil {
+		return false
+	}
+	t.list.ScrollTo(slices.Index(t.lines.Peek(), t.byID[entry]), center)
+	return true
+}
+
+// fetch 往前取，直到有这一条。
+func (t *Thread) fetch(entry int64) bool {
+	for t.byID[entry] == nil && !t.whole {
+		t.older()
+	}
+	return t.byID[entry] != nil
+}
+
+// Waiting 是离底部最近的一张还没决定的审批，Cmd+Return 和 Cmd+Delete 作用在它上面。
+// 没有就是 0。
+func (t *Thread) Waiting() int64 {
+	ls := t.lines.Get()
+	for i := len(ls) - 1; i >= 0; i-- {
+		if ls[i].kind != Approval {
+			continue
+		}
+		if r := ls[i].entry.Get().Request; r.Verdict == approvals.Pending {
+			return r.ID
+		}
+	}
+	return 0
+}
+
+// Find 是正文里带 query 的那些条，旧的在前。
+func (t *Thread) Find(query string) []int64 {
+	if query == "" {
+		return nil
+	}
+	var out []int64
+	for _, l := range t.lines.Get() {
+		if contains(l.text.Get(), query) {
+			out = append(out, l.id)
+		}
+	}
+	return out
+}
+
+// apart 报告两条之间要不要写时间：换了一天，或者隔得久。
+func apart(prev, l *line) bool {
+	if prev == nil {
+		return true
+	}
+	a, b := prev.entry.Peek().At, l.entry.Peek().At
+	return a.YearDay() != b.YearDay() || a.Year() != b.Year() || b.Sub(a) > 40*time.Minute
+}
+
+// EntryOf 是一件长活的卡片在哪一条，没有就是 0。
+func (t *Thread) EntryOf(task int64) int64 {
+	for _, l := range t.lines.Peek() {
+		if l.kind == Task && l.entry.Peek().Task == task {
+			return l.id
+		}
+	}
+	return 0
+}
+
+// Empty 报告还没说过话。
+func (t *Thread) Empty() bool { return len(t.lines.Get()) == 0 }
