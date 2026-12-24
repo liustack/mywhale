@@ -37,9 +37,9 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 			})
 			row.Expanded(opened).ContextMenu(func(menu *ui.Menu) {
 				if m.Entry != 0 {
-					menu.Item("看原话").OnClick(func() { show(m.Entry) })
+					menu.Item("看原话").Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
 				}
-				menu.Item("忘掉").Danger().OnClick(func() { forget(m) })
+				menu.Item("忘掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { forget(m) })
 			})
 		})
 	})

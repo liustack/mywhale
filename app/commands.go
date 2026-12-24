@@ -23,6 +23,8 @@ type Command struct {
 	Do func()
 	// Name 是会变的名字，nil 就一直用 Title。
 	Name func() string
+	// Face 是它在菜单里的头像，nil 就用 Icon。
+	Face func() whales.Look
 }
 
 func key(m ui.Modifiers, k ui.Key) ui.KeyShortcut { return ui.KeyShortcut{Mods: m, Key: k} }
@@ -119,6 +121,12 @@ func (w *Window) places() []Command {
 					return all[i].Name
 				}
 				return "第 " + kit.Count1(i+1) + " 头鲸鱼"
+			},
+			Face: func() whales.Look {
+				if all := w.Roster.All.Get(); i < len(all) {
+					return all[i].Look
+				}
+				return whales.Look{}
 			},
 			Do: func() {
 				if all := w.Roster.All.Peek(); i < len(all) {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/avatar"
@@ -69,6 +70,28 @@ func portrait(l Look, st State, px int) *picture {
 	shots.Store(at, p)
 	return p
 }
+
+var menuFaces sync.Map // Look 到 *mygo.MenuIcon
+
+// MenuFace 是菜单里的头像，只有长相，不带状态。没有这头鲸鱼就没有。
+func MenuFace(l Look) *mygo.MenuIcon {
+	if l == (Look{}) {
+		return nil
+	}
+	if ic, ok := menuFaces.Load(l); ok {
+		return ic.(*mygo.MenuIcon)
+	}
+	p := portrait(l, Idle, menuFace)
+	ic, err := mygo.NewMenuIconSVG(ui.MustParseSVG([]byte(p.SVG(avatar.SVGOptions{}))), false)
+	if err != nil {
+		panic(err) // 图是自己画的，画不出来就是代码错了
+	}
+	menuFaces.Store(l, ic)
+	return ic
+}
+
+// menuFace 是菜单里头像的边长，按 2 倍屏算的像素。
+const menuFace = 32
 
 // Face 画一头鲸鱼的头像，size 见方。状态变了，它从现在的姿势游到新的姿势。
 func Face(l Look, name string, st func() State, size float32) ui.Element {

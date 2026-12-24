@@ -460,7 +460,7 @@ func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
 		if err := d.RightClick("README 的英文版译好了"); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.ChooseMenuItem("删掉译员"); err != nil {
+		if err := d.ChooseMenuItem("删掉译员…"); err != nil {
 			t.Fatal(err)
 		}
 		d.Advance(time.Second)

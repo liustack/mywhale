@@ -204,7 +204,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 				}))
 			b.ContextMenu(func(m *ui.Menu) {
 				m.EditItems()
-				m.Item("拷贝这一条").OnClick(func() { ui.Current().WriteClipboard(l.text.Peek()) })
+				m.Item("拷贝这一条").Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(l.text.Peek()) })
 			})
 		}
 		ui.DynamicOn(func() Delivery { return l.entry.Get().Delivery }, func(d Delivery) {

@@ -124,16 +124,16 @@ func Describe(k Whale) string {
 }
 
 func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
-	pin := "置顶"
+	pin, icon := "置顶", "pin"
 	if k.Pinned {
-		pin = "取消置顶"
+		pin, icon = "取消置顶", "pin.slash"
 	}
 	if !k.Main {
-		m.Item(pin).OnClick(func() { r.Pod.SetPinned(k.ID, !k.Pinned) })
+		m.Item(pin).Icon(kit.MenuIcon(icon)).OnClick(func() { r.Pod.SetPinned(k.ID, !k.Pinned) })
 	}
-	m.Item("改名").OnClick(func() { do.Rename(k) })
+	m.Item("改名…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Rename(k) })
 	if !k.Main {
 		m.Separator()
-		m.Item("删掉" + k.Name).Danger().OnClick(func() { do.Delete(k) })
+		m.Item("删掉" + k.Name + "…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

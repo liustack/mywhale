@@ -151,7 +151,7 @@ func TestTourInAction(t *testing.T) {
 
 		d = at(fake.Linguist)
 		must(d.RightClick("README 的英文版译好了"))
-		must(d.ChooseMenuItem("删掉译员"))
+		must(d.ChooseMenuItem("删掉译员…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)
 
