@@ -1,3 +1,5 @@
+github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
+github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/liustack/sqlite v0.16.0 h1:ugHX76drfU33O4ErFCHvINCpJjf5qTpNgvUQjF+BhlM=
 github.com/liustack/sqlite v0.16.0/go.mod h1:r6kf/Jjzu5F4ujOTxX04l3UTRHf5goXF66pQU5ttZek=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=

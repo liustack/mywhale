@@ -49,6 +49,8 @@ type Config struct {
 	// Env is the environment dsh starts from. Nil means this process's
 	// environment without its DSH_ variables.
 	Env []string
+	// Launcher replaces the real process in tests, see package dshtest.
+	Launcher Launcher
 }
 
 // Whale is one long-lived role. It becomes a dsh agent preset.
@@ -176,6 +178,17 @@ func (c Config) Patch() ([]byte, error) {
 		return nil, err
 	}
 	return append(out, '\n'), nil
+}
+
+// secrets must not show up in errors, which end up on screen and in logs.
+func (c Config) secrets() []string {
+	var all []string
+	for _, w := range c.Whales {
+		if w.ToolServer != nil {
+			all = append(all, w.ToolServer.Token)
+		}
+	}
+	return all
 }
 
 func (c Config) allTools() []string {
