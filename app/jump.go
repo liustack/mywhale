@@ -33,7 +33,7 @@ func (w *Window) spots(q string) []spot {
 	has := func(ss ...string) bool { return q == "" || strings.Contains(strings.ToLower(strings.Join(ss, " ")), q) }
 	var out []spot
 	if has("等你处理") {
-		out = append(out, spot{id: "inbox", title: "等你处理", detail: kit.Count1(len(w.items.Get())) + " 件", icon: "tray", do: func() { w.Go(0) }})
+		out = append(out, spot{id: "inbox", title: "等你处理", detail: kit.Count1(len(w.items.Get())) + " 件", icon: kit.Inbox, do: func() { w.Go(0) }})
 	}
 	for _, k := range w.Roster.All.Get() {
 		if has(k.Name, k.Duty) {
@@ -45,7 +45,7 @@ func (w *Window) spots(q string) []spot {
 			if k.ID == "" || k.ID == "jump" || k.ID == "inbox" || strings.HasPrefix(k.ID, "whale-") || !has(k.Title) || k.Ready != nil && !k.Ready() {
 				continue
 			}
-			sp := spot{id: k.ID, title: strings.TrimSuffix(k.Title, "…"), icon: "command", do: k.Do}
+			sp := spot{id: k.ID, title: strings.TrimSuffix(k.Title, "…"), icon: k.Icon, do: k.Do}
 			if !k.Key.IsZero() {
 				sp.key = k.Key.String()
 			}
@@ -117,7 +117,7 @@ func (w *Window) jumpDialog() {
 			list.ScrollTo(i, 0)
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.MD), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			kit.Icon("magnifyingglass", theme.Glyph+1, theme.Secondary)
+			kit.Icon("magnifyingglass", theme.IconBar, theme.Secondary)
 			ui.TextInput(j.query).Placeholder("找鲸鱼、命令、说过的话").OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
@@ -154,7 +154,7 @@ func (w *Window) spot(sp spot) {
 			k := w.Roster.Peek(sp.whale)
 			whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
 		} else {
-			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(sp.icon, theme.Glyph, theme.Secondary) })
+			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(sp.icon, theme.IconBar, theme.Secondary) })
 		}
 		// 说过的话让正文缩，鲸鱼让近况缩：要紧的那段总是完整的。
 		give, keep := s.Of(s.Grow(1), s.MinWidth(0)), s.Shrink(0)

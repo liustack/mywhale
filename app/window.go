@@ -280,12 +280,15 @@ func (w *Window) tray() {
 			}))
 	b.Children(func() {
 		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.DynamicOn(func() bool { return n() > 0 }, func(some bool) {
-				ink := theme.Secondary
-				if some {
+			ui.DynamicOn(func() [2]bool { return [2]bool{n() > 0, chosen()} }, func(on [2]bool) {
+				icon, ink := kit.Inbox, theme.Secondary
+				if on[0] {
 					ink = theme.Buoy
 				}
-				kit.IconMedium("tray", theme.Glyph+2, ink)
+				if on[1] {
+					icon += ".fill"
+				}
+				kit.Icon(icon, theme.IconBar, ink)
 			})
 		})
 		ui.Text("等你处理").Style(theme.Strong, s.Grow(1))
@@ -452,7 +455,7 @@ func (w *Window) capsule() {
 			return k().Name
 		}, func(name string) {
 			if name == "" {
-				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.IconMedium("tray", theme.Glyph, theme.Text) })
+				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
 				ui.Text("等你处理").Style(theme.Strong, theme.OneLine)
 				return
 			}

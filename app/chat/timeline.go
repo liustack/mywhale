@@ -157,14 +157,15 @@ func (v *Stage) entry(t *Thread, l *line) {
 		tasks.Card(task.Get, v.Board, v.Now)
 	default:
 		ui.DynamicOn(l.rev.Get, func(int) {
-			e := l.entry.Peek()
+			e, fresh := l.entry.Peek(), l.fresh
+			l.fresh = false
 			switch l.kind {
 			case Tool:
 				activity(l, *e.Activity)
 			case Approval:
-				approvals.RequestCard(*e.Request, v.Desk)
+				approvals.RequestCard(*e.Request, v.Desk, fresh)
 			case Question:
-				approvals.QuestionCard(*e.Question, v.Desk)
+				approvals.QuestionCard(*e.Question, v.Desk, fresh)
 			case Handoff:
 				v.handoff(t.Whale, *e.Handover)
 			case File:
@@ -202,7 +203,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			switch d {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					kit.IconMedium("exclamationmark.circle.fill", theme.GlyphSmall, theme.Coral)
+					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Coral)
 					ui.Text("没发出去").Style(s.FontSize(theme.SizeSmall), s.TextColor(theme.Coral))
 					kit.Button("重试", "", kit.Quiet, func() { t.src.Retry(t.Whale, l.id) }).Style(s.Height(22), s.Padding(0, theme.SM))
 				}).Role(ui.RoleStatus)
@@ -291,7 +292,7 @@ func FileIcon(name string) string {
 
 func fileChip(name, detail string) ui.Element {
 	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Composer), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MaxWidth(theme.Thumb*1.4)).Children(func() {
-		kit.Icon(FileIcon(name), theme.Glyph+2, theme.Secondary)
+		kit.Icon(FileIcon(name), theme.IconBar, theme.Secondary)
 		ui.Column().Style(s.MinWidth(0)).Children(func() {
 			ui.Text(name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine).TruncateMiddle()
 			ui.Text(detail).Style(theme.Caption, theme.Figures, theme.OneLine)
@@ -303,7 +304,7 @@ func fileChip(name, detail string) ui.Element {
 func (v *Stage) theirs(l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			kit.Pulse(theme.GlyphSmall, theme.Accent)
+			kit.Pulse(theme.IconNote.Size, theme.Accent)
 			ui.Text("在想").Style(theme.Small)
 		}).Role(ui.RoleStatus)
 	}, func() {
@@ -318,21 +319,21 @@ func activity(l *line, a Activity) {
 		Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 	head.Children(func() {
-		ui.Box().Style(s.Size(theme.GlyphSmall), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+		ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 			switch {
 			case a.Running:
-				kit.Pulse(theme.GlyphSmall, theme.Accent)
+				kit.Pulse(theme.IconNote.Size, theme.Accent)
 			case failed(a):
-				kit.IconMedium("exclamationmark.triangle", theme.GlyphSmall, theme.Coral)
+				kit.Icon("exclamationmark.triangle.fill", theme.IconNote, theme.Coral)
 			default:
-				kit.IconMedium("checkmark", theme.GlyphSmall-1, theme.Tertiary)
+				kit.Icon("checkmark", theme.IconNote, theme.Tertiary)
 			}
 		})
 		ui.Text(summary(a)).Style(theme.Small, theme.OneLine)
 		kit.Chevron(l.open.Get)
 	})
 	ui.Show(l.open, func() {
-		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.GlyphSmall/2-0.5), s.Padding(0, 0, 0, theme.LG), s.BorderWidth(0, 0, 0, 1), s.BorderColor(theme.Line), s.Gap(theme.SM)).Children(func() {
+		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.IconNote.Size/2-0.5), s.Padding(0, 0, 0, theme.LG), s.BorderWidth(0, 0, 0, 1), s.BorderColor(theme.Line), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
 				step(st)
 			}
@@ -402,15 +403,15 @@ func summary(a Activity) string {
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
-	icon, before, after, other := "arrow.turn.up.right", "交给", "", to
+	icon, before, after, other := kit.HandOut, "交给", "", to
 	if h.To == here {
-		icon, before, after, other = "arrow.turn.down.right", "", "交来", from
+		icon, before, after, other = kit.HandIn, "", "交来", from
 	}
 	ui.ButtonBase().Label(from.Name+"交给"+to.Name+"："+h.What).OnClick(func() { v.Visit(other.ID) }).
 		Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed))).
 		Children(func() {
-			kit.IconMedium(icon, theme.GlyphSmall, theme.Tertiary)
+			kit.Icon(icon, theme.IconNote, theme.Tertiary)
 			if before != "" {
 				ui.Text(before).Style(theme.Small, s.Shrink(0))
 			}
@@ -420,7 +421,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 				ui.Text(after).Style(theme.Small, s.Shrink(0))
 			}
 			ui.Text(h.What).Style(theme.Small, theme.OneLine)
-			kit.IconMedium("chevron.right", 9, theme.Tertiary)
+			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 		})
 }
 
@@ -444,18 +445,18 @@ func (v *Stage) file(f artifacts.File) {
 
 // notice 是应用自己说的话，居中，不和对话混在一起。
 func notice(e Entry) {
-	icon, ink := "info.circle", theme.Tertiary
+	icon, ink := "info.circle.fill", theme.Tertiary
 	switch e.Notice {
 	case NoticeStopped:
-		icon = "stop.circle"
+		icon = "stop.circle.fill"
 	case NoticeOffline:
 		icon, ink = "wifi.slash", theme.Secondary
 	case NoticeError:
-		icon, ink = "exclamationmark.triangle", theme.Coral
+		icon, ink = "exclamationmark.triangle.fill", theme.Coral
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Role(ui.RoleStatus).Children(func() {
 		ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
-			kit.IconMedium(icon, theme.GlyphSmall, ink)
+			kit.Icon(icon, theme.IconNote, ink)
 			ui.Text(e.Text).Style(theme.Small)
 		})
 		if e.Detail != "" {

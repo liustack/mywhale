@@ -6,6 +6,7 @@
 package theme
 
 import (
+	"github.com/egoist/mygo/plugins/sfsymbols"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -161,8 +162,6 @@ const (
 	TrayThumb      float32 = 48
 	Latest         float32 = 34
 	Thumb          float32 = 220 // 图片附件最长的一边
-	Glyph          float32 = 15  // 图标
-	GlyphSmall     float32 = 12
 
 	// 窗口窄到这里，先收右栏，再收左栏。
 	FoldInspector float32 = 1040
@@ -219,6 +218,20 @@ func Apply(c *ui.Context) {
 		c.SetThemes(l, d)
 	})
 }
+
+// Icon 是图标的一档：多大、线多粗。大小按旁边的字定，字越小线越粗，看起来才一样重。
+type Icon struct {
+	Size   float32
+	Weight sfsymbols.Weight
+}
+
+// 图标只有这四档。同一档里不混着用粗细。
+var (
+	IconBar  = Icon{15, sfsymbols.Medium}  // 工具栏、卡片标题、一行开头，配 13 到 14 号字
+	IconNote = Icon{12, sfsymbols.Medium}  // 说明文字旁边，配 11 到 12 号字
+	IconTick = Icon{9, sfsymbols.Semibold} // 箭头、叉，只指方向不表意思
+	IconHero = Icon{40, sfsymbols.Light}   // 空着的一页
+)
 
 // BadgeShare 是头像小标的直径占头像边长的多少。
 const BadgeShare float32 = 0.36

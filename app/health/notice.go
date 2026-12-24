@@ -10,12 +10,12 @@ import (
 
 // words 是每种问题的说法：出了什么事、现在怎么样、下一步点哪里。
 var words = map[Problem]struct{ icon, title, detail, next string }{
-	Missing:     {"shippingbox", "先装 DeepSeek Harness", "鲸鱼靠它干活。装一次就行，用你自己的账号。", "去下载"},
+	Missing:     {"square.and.arrow.down", "先装 DeepSeek Harness", "鲸鱼靠它干活。装一次就行，用你自己的账号。", "去下载"},
 	SignedOut:   {"person.crop.circle.badge.exclamationmark", "登录过期了", "重新登录后，鲸鱼从停下的地方接着干。", "重新登录"},
 	Offline:     {"wifi.slash", "没有网络", "你说的话先存着，连上就发。", "再试一次"},
-	OutOfCredit: {"creditcard", "额度用完了", "在忙的鲸鱼都停下了，充值后接着干。", "去充值"},
-	ModelError:  {"exclamationmark.triangle", "模型没有回应", "已经试了 3 次，做了一半的事都留着。", "再试一次"},
-	NoMemory:    {"brain", "记忆暂时用不了", "还能聊，但它这会儿想不起以前的事。", "修复"},
+	OutOfCredit: {"creditcard.fill", "额度用完了", "在忙的鲸鱼都停下了，充值后接着干。", "去充值"},
+	ModelError:  {"exclamationmark.triangle.fill", "模型没有回应", "已经试了 3 次，做了一半的事都留着。", "再试一次"},
+	NoMemory:    {kit.Memory, "记忆暂时用不了", "还能聊，但它这会儿想不起以前的事。", "修复"},
 }
 
 // Blocking 报告这个问题是不是挡在前面：不解决什么都做不了，占满整页。
@@ -26,7 +26,7 @@ func Gate(p Problem, m Monitor) {
 	w := words[p]
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(theme.XXL)).Children(func() {
 		ui.Box().Style(s.Size(theme.FaceHero), s.Radius(theme.FaceHero*avatar.Corner), s.Background(theme.Sheet), s.Align(s.Center), s.Justify(s.Center), s.Margin(0, 0, theme.XL, 0)).
-			Children(func() { kit.Icon(w.icon, theme.SizeHero*1.6, theme.Secondary) })
+			Children(func() { kit.Icon(w.icon, theme.IconHero, theme.Secondary) })
 		ui.Text(w.title).Style(theme.Hero).Role(ui.RoleHeading)
 		ui.Text(w.detail).Style(theme.Body, s.TextColor(theme.Secondary), s.Margin(theme.SM, 0, theme.XL, 0))
 		fix(m, p, kit.Button(w.next, "", kit.Prominent, nil)).Style(s.Height(theme.LineRow), s.Padding(0, theme.XL)).AutoFocus()
@@ -42,7 +42,7 @@ func Banner(p Problem, m Monitor) {
 	}
 	row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center), s.Padding(theme.SM, theme.SM, theme.SM, theme.LG), kit.Arrive)
 	kit.Glass(row, theme.RadiusPanel).Children(func() {
-		kit.IconMedium(w.icon, theme.Glyph, ink)
+		kit.Icon(w.icon, theme.IconBar, ink)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(w.title).Style(theme.Strong)
 			ui.Text(w.detail).Style(theme.Small)

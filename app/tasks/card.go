@@ -39,7 +39,7 @@ func Word(p Phase) string {
 func Mark(p Phase) (icon string, ink s.Color) {
 	switch p {
 	case AwaitingApproval, AwaitingAnswer, AwaitingReview:
-		return "eye", theme.Buoy
+		return "eye.fill", theme.Buoy
 	case Verified:
 		return "checkmark.seal.fill", theme.Moss
 	case Claimed:
@@ -47,9 +47,9 @@ func Mark(p Phase) (icon string, ink s.Color) {
 	case Failed:
 		return "exclamationmark.triangle.fill", theme.Coral
 	case Interrupted:
-		return "bolt.horizontal.fill", theme.Coral
+		return "exclamationmark.circle.fill", theme.Coral
 	case Stopped:
-		return "stop.circle", theme.Tertiary
+		return "stop.circle.fill", theme.Tertiary
 	}
 	return "", theme.Accent
 }
@@ -59,9 +59,9 @@ func Badge(p Phase) {
 	icon, ink := Mark(p)
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
 		if icon == "" {
-			kit.Pulse(theme.GlyphSmall, theme.Accent)
+			kit.Pulse(theme.IconNote.Size, theme.Accent)
 		} else {
-			kit.IconMedium(icon, theme.GlyphSmall, ink)
+			kit.Icon(icon, theme.IconNote, ink)
 		}
 		word := ink
 		if p == Running || p == Claimed || p == Stopped {
@@ -89,6 +89,7 @@ func Card(task func() Task, board Board, now func() time.Time) {
 	phase := ui.NewMemo(func() Phase { return task().Phase })
 	c := kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+			kit.Icon(kit.Task, theme.IconBar, theme.Secondary)
 			ui.Text(func() string { return task().Title }).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 			ui.DynamicOn(phase.Get, Badge)
 		})
@@ -155,7 +156,7 @@ func proof(e Evidence) {
 		icon = "doc.text"
 	}
 	ui.Row().Style(s.Gap(theme.MD), s.Padding(theme.SM, theme.MD), s.Align(s.Center)).Children(func() {
-		kit.Icon(icon, theme.Glyph-1, theme.Secondary)
+		kit.Icon(icon, theme.IconBar, theme.Secondary)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			st := theme.Label
 			if e.Kind == "command" {
@@ -165,9 +166,9 @@ func proof(e Evidence) {
 			ui.Text(e.Detail).Style(theme.Caption, theme.OneLine)
 		})
 		if e.Verified {
-			kit.IconMedium("checkmark", theme.GlyphSmall, theme.Moss)
+			kit.Icon("checkmark", theme.IconNote, theme.Moss)
 		} else {
-			kit.IconMedium("questionmark", theme.GlyphSmall, theme.Secondary)
+			kit.Icon("questionmark", theme.IconNote, theme.Secondary)
 		}
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {

@@ -32,7 +32,7 @@ func (p *Page) View() {
 }
 
 func (p *Page) clear() {
-	kit.Blank("checkmark.circle", "没有要你处理的事", "")
+	kit.Blank(kit.Inbox, "没有要你处理的事", "")
 }
 
 // item 是一件事：先说是谁、什么时候，再是和对话里一样的那张卡片。办完就收走，底下的顶上来。
@@ -46,13 +46,13 @@ func (p *Page) item(it Item) {
 			whales.Face(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceInline)
 			ui.Text(k.Name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text))
 			ui.Text(kit.When(it.At, p.Roster.Now())).Style(theme.Caption, theme.Figures)
-			kit.IconMedium("chevron.right", 9, theme.Tertiary)
+			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 		})
 		switch {
 		case it.Request != nil:
-			approvals.RequestCard(*it.Request, p.Desk)
+			approvals.RequestCard(*it.Request, p.Desk, false)
 		case it.Question != nil:
-			approvals.QuestionCard(*it.Question, p.Desk)
+			approvals.QuestionCard(*it.Question, p.Desk, false)
 		default:
 			tasks.Card(func() tasks.Task { return *it.Task }, p.Board, p.Roster.Now)
 		}

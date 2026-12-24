@@ -60,53 +60,69 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 	return box
 }
 
-// controls 是右端的发送和停止。鲸鱼闲着只有发送，忙着是停止，
-// 忙着又写了字就两个都在：能插话，也能停。
+// controls 是右端的按钮。最右的那个闲着是发送，鲸鱼忙着、你又没写字时变成停止。
+// 忙着又写了字，它回到发送，左边多出一个停止：能插话，也能停。
 func (t *Thread) controls(empty *ui.Memo[bool]) {
-	round := s.Of(s.Size(theme.SendButton), s.Radius(theme.RadiusRound), s.Shrink(0), kit.Tactile, kit.Arrive)
-	ui.Show(func() bool { return t.Pace.Get() != Resting }, func() {
-		b := ui.ButtonBase().Label(func() string {
-			if t.Pace.Get() == Stopping {
-				return "正在停"
-			}
-			return "停下"
-		}).Tooltip("停下 "+ui.ShortcutText(ui.Cmd, ui.KeyPeriod)).OnClick(t.Stop).Style(round, s.Dynamic(func() s.Attr {
-			if empty.Get() && t.Pace.Get() == Busy {
-				return s.Background(theme.Text)
-			}
-			return s.Background(theme.Pressed)
-		}))
-		b.Children(func() {
-			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
-				if stopping {
-					kit.Winding(theme.Glyph)
-					return
-				}
-				ui.DynamicOn(empty.Get, func(alone bool) {
-					ink := theme.Text
-					if alone {
-						ink = theme.Canvas
+	round := s.Of(s.Size(theme.SendButton), s.Radius(theme.RadiusRound), s.Shrink(0), kit.Tactile)
+	stopping := func() string {
+		if t.Pace.Get() == Stopping {
+			return "正在停"
+		}
+		return "停下"
+	}
+	hint := "停下 " + ui.ShortcutText(ui.Cmd, ui.KeyPeriod)
+	draw := func(ink s.Color) func(string) {
+		return func(name string) {
+			switch name {
+			case "正在停":
+				kit.Winding(theme.IconBar.Size, ink)
+			case "停下":
+				ui.Box().Style(s.Size(theme.StopSquare), s.Radius(theme.Hair), s.Background(ink))
+			default:
+				ui.DynamicOn(empty.Get, func(none bool) {
+					ink := s.Color(s.Palette.AccentText)
+					if none {
+						ink = theme.Tertiary
 					}
-					ui.Box().Style(s.Size(theme.StopSquare), s.Radius(theme.Hair), s.Background(ink))
+					kit.Icon("arrow.up", theme.IconBar, ink)
 				})
-			})
+			}
+		}
+	}
+	ui.Show(func() bool { return t.Pace.Get() != Resting && !empty.Get() }, func() {
+		ui.ButtonBase().Label(stopping).Tooltip(hint).OnClick(t.Stop).Style(round, kit.Arrive, s.Background(theme.Pressed)).Children(func() {
+			kit.Swap(stopping, []string{"停下", "正在停"}, theme.SendButton, draw(theme.Text))
 		})
 	})
-	ui.Show(func() bool { return t.Pace.Get() == Resting || !empty.Get() }, func() {
-		b := ui.ButtonBase().Label("发送").OnClick(func() { t.Send(t.Text.Peek()) }).Disabled(empty).DimDisabled(false).Style(round, s.Dynamic(func() s.Attr {
-			if empty.Get() {
-				return s.Background(theme.Pressed)
+	halt := func() bool { return t.Pace.Get() != Resting && empty.Get() }
+	now := func() string {
+		if halt() {
+			return stopping()
+		}
+		return "发送"
+	}
+	b := ui.ButtonBase().Label(now).OnClick(func() {
+		if t.Pace.Peek() != Resting && empty.Peek() {
+			t.Stop()
+			return
+		}
+		t.Send(t.Text.Peek())
+	}).Disabled(func() bool { return t.Pace.Get() == Resting && empty.Get() }).DimDisabled(false).Style(round, s.Dynamic(func() s.Attr {
+		switch {
+		case halt() && t.Pace.Get() == Stopping, !halt() && empty.Get():
+			return s.Background(theme.Pressed)
+		case halt():
+			return s.Background(theme.Text)
+		}
+		return s.Background(theme.Accent)
+	}))
+	b.Children(func() {
+		kit.Swap(now, []string{"发送", "停下", "正在停"}, theme.SendButton, func(name string) {
+			ink := theme.Canvas
+			if name == "正在停" {
+				ink = theme.Secondary
 			}
-			return s.Background(theme.Accent)
-		}))
-		b.Children(func() {
-			ui.DynamicOn(empty.Get, func(none bool) {
-				ink := s.Palette.AccentText
-				if none {
-					ink = theme.Tertiary
-				}
-				kit.IconMedium("arrow.up", theme.Glyph, ink)
-			})
+			draw(ink)(name)
 		})
 	})
 }
@@ -125,7 +141,7 @@ func (t *Thread) tray() {
 				}
 				x := ui.ButtonBase().Label("去掉 "+a.Name).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS-1), s.Right(-theme.XS-1),
 					s.Size(theme.FaceInline), s.Radius(theme.RadiusRound), s.Background(theme.Text), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
-				x.Children(func() { kit.IconMedium("xmark", 9, theme.Canvas) })
+				x.Children(func() { kit.Icon("xmark", theme.IconTick, theme.Canvas) })
 			})
 		})
 	})
@@ -185,7 +201,7 @@ func Latest(t *Thread) {
 			ui.Show(func() bool { return t.News.Get() > 0 }, func() {
 				ui.Text(func() string { return strconv.Itoa(t.News.Get()) + " 条新的" }).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.Figures)
 			})
-			kit.IconMedium("arrow.down", theme.GlyphSmall+1, theme.Text)
+			kit.Icon("arrow.down", theme.IconNote, theme.Text)
 		})
 	})
 }

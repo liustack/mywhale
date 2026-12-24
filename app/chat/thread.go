@@ -27,6 +27,7 @@ type line struct {
 	open  *ui.Signal[bool] // 工具活动展开了没有
 	prev  *ui.Signal[*line]
 	el    ui.Element
+	fresh bool // 刚刚变过，还没画出来
 }
 
 func newLine(e Entry, prev *line) *line {
@@ -41,6 +42,7 @@ func (l *line) set(e Entry) {
 	l.entry.Set(e)
 	l.text.Set(e.Text)
 	l.done.Set(!e.Writing)
+	l.fresh = true
 	l.rev.Update(func(n int) int { return n + 1 })
 }
 

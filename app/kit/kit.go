@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/theme"
@@ -19,16 +18,6 @@ func Follow[T any](watch func(fn func()) (stop func()), get func() T) *ui.Signal
 	sig := ui.NewSignalFunc(get(), nil)
 	ui.OnCleanup(watch(func() { c.Post(func() { sig.Set(get()) }) }))
 	return sig
-}
-
-// Icon 是一个 SF Symbol，装饰用，读屏跳过。size 是同字号文字旁边的自然大小。
-func Icon(name string, size float32, color s.Color) ui.Element {
-	return sfsymbols.Symbol(name).Size(size).Natural().Color(color).AccessHidden(true)
-}
-
-// IconMedium 同 Icon，线条粗一档，用在小尺寸和要压得住的地方。
-func IconMedium(name string, size float32, color s.Color) ui.Element {
-	return sfsymbols.Symbol(name).Size(size).Natural().Weight(sfsymbols.Medium).Color(color).AccessHidden(true)
 }
 
 var (
@@ -86,7 +75,7 @@ func IconButton(symbol, label string, do func()) ui.Element {
 	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
 		s.Size(theme.Control), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)), Tactile)
-	b.Children(func() { Icon(symbol, theme.Glyph, theme.Text) })
+	b.Children(func() { Icon(symbol, theme.IconBar, theme.Text) })
 	return b
 }
 
@@ -168,7 +157,7 @@ func Pulse(size float32, color s.Color) ui.Element {
 }
 
 // Winding 是「正在停」：一圈在收的弧线，和「在做」的呼吸点分得开。
-func Winding(size float32) ui.Element {
+func Winding(size float32, ink s.Color) ui.Element {
 	return ui.Box().Style(s.Size(size), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		turn := float32(0)
 		if !p.ReduceMotion() {
@@ -177,7 +166,7 @@ func Winding(size float32) ui.Element {
 		}
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		ring := (&ui.Path{}).Circle(cx, cy, r.W/2-1).Trim(0, 0.7)
-		p.Transform(ui.Rotation(turn).Around(cx, cy), func() { p.StrokePath(ring, 1.8, theme.Secondary) })
+		p.Transform(ui.Rotation(turn).Around(cx, cy), func() { p.StrokePath(ring, 1.8, ink) })
 	})
 }
 
@@ -189,8 +178,8 @@ func Chevron(open func() bool) ui.Element {
 		}
 		return 0
 	}, theme.Quick)
-	return ui.Box().Style(s.Size(theme.GlyphSmall), s.Align(s.Center), s.Justify(s.Center), ui.LivePose(ui.AnimatedPose{Rotate: turn})).
-		Children(func() { IconMedium("chevron.right", 9, theme.Tertiary) })
+	return ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), ui.LivePose(ui.AnimatedPose{Rotate: turn})).
+		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
 // Heading 是一组东西的小标题。
@@ -233,7 +222,7 @@ func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 // Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句。
 func Blank(icon, title, detail string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM)).Children(func() {
-		Icon(icon, theme.SizeHero+theme.SM, theme.Tertiary)
+		Icon(icon, theme.IconHero, theme.Tertiary)
 		ui.Text(title).Style(theme.Title, s.TextColor(theme.Secondary))
 		if detail != "" {
 			ui.Text(detail).Style(theme.Small, s.TextAlign(s.Center))
@@ -241,11 +230,12 @@ func Blank(icon, title, detail string) {
 	})
 }
 
-// Section 是右侧栏里的一组：小标题带个数，底下是一行行的东西。空的就整组不出现。
-func Section(title string, n func() int, fn func()) {
+// Section 是右侧栏里的一组：图标、小标题带个数，底下是一行行的东西。空的就整组不出现。
+func Section(icon, title string, n func() int, fn func()) {
 	ui.Show(func() bool { return n() > 0 }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Role(ui.RoleGroup).Label(title).Children(func() {
-			ui.Row().Style(s.Gap(theme.XS), s.Padding(0, theme.RowInset)).Children(func() {
+			ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center), s.Padding(0, theme.RowInset)).Children(func() {
+				Icon(icon, theme.IconNote, theme.Tertiary)
 				Heading(title)
 				ui.Text(func() string { return strconv.Itoa(n()) }).Style(theme.Caption, theme.Figures)
 			})

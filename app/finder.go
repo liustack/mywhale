@@ -58,7 +58,7 @@ func (w *Window) findBar() {
 		})
 		row := ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight+theme.XS), s.Right(theme.MD), s.Height(theme.Capsule), s.Padding(0, theme.XS, 0, theme.MD), s.Gap(theme.XS), s.Align(s.Center), kit.Arrive)
 		kit.Glass(row, theme.RadiusRound).Role(ui.RoleToolbar).Label("在对话里找").Children(func() {
-			kit.Icon("magnifyingglass", theme.GlyphSmall+1, theme.Secondary)
+			kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
 			ui.TextInput(f.query).Placeholder("在对话里找").OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyEnter:

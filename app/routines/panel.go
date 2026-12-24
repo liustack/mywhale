@@ -11,7 +11,7 @@ import (
 
 // Panel 是右侧栏里的例行任务：什么时候做，上一次怎么样，开关就在旁边。
 func Panel(rs *ui.Signal[[]Routine], book Book, now func() time.Time) {
-	kit.Section("例行任务", func() int { return len(rs.Get()) }, func() {
+	kit.Section(kit.Routine, "例行任务", func() int { return len(rs.Get()) }, func() {
 		ui.For(rs, func(r Routine) int64 { return r.ID }, func(r Routine) {
 			row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.SM, theme.RowInset), s.Radius(theme.RadiusRow))
 			row.ContextMenu(func(m *ui.Menu) { m.Item("现在做一次").OnClick(func() { book.RunNow(r.ID) }) })

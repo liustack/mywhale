@@ -12,14 +12,15 @@ import (
 )
 
 // RequestCard 画一张审批。没决定时亮出全部要做的事，决定以后收成一行。
-func RequestCard(r Request, desk Desk) {
+// fresh 是你刚刚决定的，勾当着你的面画出来。
+func RequestCard(r Request, desk Desk, fresh bool) {
 	if r.Verdict != Pending {
-		settled(r)
+		settled(r, fresh)
 		return
 	}
 	kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-			kit.IconMedium(sign(r), theme.Glyph, theme.Buoy)
+			kit.Icon(sign(r), theme.IconBar, theme.Buoy)
 			ui.Text(r.Title).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 			where(r.Dir)
 		})
@@ -65,7 +66,7 @@ func where(dir string) {
 		return
 	}
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-		kit.Icon("folder", theme.GlyphSmall, theme.Tertiary)
+		kit.Icon("folder", theme.IconNote, theme.Tertiary)
 		ui.Text(dir).Style(theme.Caption, theme.OneLine)
 	})
 }
@@ -82,16 +83,20 @@ func opaque() {
 	})
 }
 
-func settled(r Request) {
-	icon, ink, word := "checkmark.circle.fill", theme.Moss, "已批准"
+func settled(r Request, fresh bool) {
+	icon, ink, word := "", theme.Moss, "已批准"
 	switch r.Verdict {
 	case Denied:
 		icon, ink, word = "xmark.circle.fill", theme.Tertiary, "已拒绝"
 	case Lapsed:
-		icon, ink, word = "clock.badge.xmark", theme.Tertiary, "过期了，要它重新发起"
+		icon, ink, word = "clock.badge.xmark.fill", theme.Tertiary, "过期了，要它重新发起"
 	}
 	ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Control)).Children(func() {
-		kit.Icon(icon, theme.Glyph-1, ink)
+		if r.Verdict == Approved {
+			kit.Tick(theme.IconBar, ink, fresh)
+		} else {
+			kit.Icon(icon, theme.IconBar, ink)
+		}
 		ui.Text(word).Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
 		ui.Text(r.Title).Style(theme.Small, theme.OneLine)
 	})
@@ -150,14 +155,14 @@ func change(c Change, start bool) {
 }
 
 // QuestionCard 画一个选择题。点一下就算答了，也可以自己写。
-func QuestionCard(q Question, desk Desk) {
+func QuestionCard(q Question, desk Desk, fresh bool) {
 	if q.Answered() {
 		reply := q.Reply
 		if q.Picked >= 0 {
 			reply = q.Options[q.Picked].Title
 		}
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Control)).Children(func() {
-			kit.Icon("checkmark.circle.fill", theme.Glyph-1, theme.Moss)
+			kit.Tick(theme.IconBar, theme.Moss, fresh)
 			ui.Text(q.Ask).Style(theme.Small, theme.OneLine, s.Shrink(1))
 			ui.Text(reply).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine)
 		})
@@ -166,7 +171,7 @@ func QuestionCard(q Question, desk Desk) {
 	own := ui.NewSignal("")
 	kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-			kit.IconMedium("questionmark.bubble", theme.Glyph, theme.Buoy)
+			kit.Icon("questionmark.bubble", theme.IconBar, theme.Buoy)
 			ui.Text(q.Ask).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 		})
 		kit.Inset(func() {

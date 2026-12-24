@@ -20,7 +20,7 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 		}
 		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { book.Restore(m.ID) })
 	}
-	kit.Section("记忆", func() int { return len(ms.Get()) }, func() {
+	kit.Section(kit.Memory, "记忆", func() int { return len(ms.Get()) }, func() {
 		ui.For(ms, func(m Memory) int64 { return m.ID }, func(m Memory) {
 			opened := func() bool { return open.Get() == m.ID }
 			row := kit.Line(m.Text, func() {

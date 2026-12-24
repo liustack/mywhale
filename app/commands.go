@@ -13,6 +13,7 @@ import (
 type Command struct {
 	ID    string
 	Title string
+	Icon  string
 	Key   ui.KeyShortcut
 	// Ready 报告这会儿能不能做，nil 是一直能。不能做的在菜单里置灰。
 	Ready func() bool
@@ -66,32 +67,32 @@ func (w *Window) Commands() []Group {
 	}
 	return []Group{
 		{MenuApp, []Command{
-			{ID: "settings", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings() }},
+			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings() }},
 		}},
 		{MenuFile, []Command{
-			{ID: "new", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
+			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
 			{},
-			{ID: "rename", Title: "改名…", Ready: talking, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
-			{ID: "pin", Title: "置顶", Ready: func() bool { return talking() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
+			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: talking, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return talking() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				w.sv.Whales.SetPinned(k.ID, !k.Pinned)
 			}},
-			{ID: "delete", Title: "删掉…", Ready: func() bool { return talking() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return talking() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{MenuTalk, []Command{
-			{ID: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return talking() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
-			{ID: "amend", Title: "改上一句", Ready: func() bool { return talking() && !t().Empty() }, Do: func() { w.thread().Amend() }},
-			{ID: "attach", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return talking() && w.PickFiles != nil }, Do: w.attachPicked},
+			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return talking() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
+			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return talking() && !t().Empty() }, Do: func() { w.thread().Amend() }},
+			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return talking() && w.PickFiles != nil }, Do: w.attachPicked},
 			{},
-			{ID: "approve", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(w.sv.Desk.Approve)},
-			{ID: "deny", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(w.sv.Desk.Deny)},
+			{ID: "approve", Icon: "checkmark", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(w.sv.Desk.Approve)},
+			{ID: "deny", Icon: "xmark", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(w.sv.Desk.Deny)},
 			{},
-			{ID: "find", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: talking, Do: w.startFind},
-			{ID: "latest", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: talking, Do: func() { w.thread().ToLatest() }},
+			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: talking, Do: w.startFind},
+			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: talking, Do: func() { w.thread().ToLatest() }},
 		}},
 		{MenuView, []Command{
-			{ID: "left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
-			{ID: "right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: talking, On: w.right.Get, Do: w.toggleRight},
+			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
+			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: talking, On: w.right.Get, Do: w.toggleRight},
 		}},
 		{MenuGoing, w.places()},
 	}
@@ -100,13 +101,13 @@ func (w *Window) Commands() []Group {
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
-		{ID: "jump", Title: "搜索和跳转…", Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
+		{ID: "jump", Icon: "magnifyingglass", Title: "搜索和跳转…", Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
 		{},
-		{ID: "inbox", Title: "等你处理", Key: key(ui.Cmd, ui.Key0), Do: func() { w.Go(0) }},
+		{ID: "inbox", Icon: kit.Inbox, Title: "等你处理", Key: key(ui.Cmd, ui.Key0), Do: func() { w.Go(0) }},
 	}
 	keys := [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range keys {
-		out = append(out, Command{ID: fmt.Sprintf("whale-%d", i+1), Title: "第 " + kit.Count1(i+1) + " 头鲸鱼", Key: key(ui.Cmd, k),
+		out = append(out, Command{ID: fmt.Sprintf("whale-%d", i+1), Icon: kit.Whale, Title: "第 " + kit.Count1(i+1) + " 头鲸鱼", Key: key(ui.Cmd, k),
 			Ready: func() bool { return i < len(w.Roster.All.Get()) },
 			Name: func() string {
 				if all := w.Roster.All.Get(); i < len(all) {
