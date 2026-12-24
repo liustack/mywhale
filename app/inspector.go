@@ -35,7 +35,7 @@ func (w *Window) inspector() {
 			tasks.Panel(ts, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
 			routines.Panel(rs, w.sv.Routines, w.sv.Now)
 			memories.Panel(ms, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(w.whale.Peek(), entry) })
-			artifacts.Panel(fs, w.sv.Artifacts, w.sv.Now, chat.FileIcon)
+			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon)
 			ui.Show(func() bool { return len(ts.Get())+len(rs.Get())+len(ms.Get())+len(fs.Get()) == 0 }, func() {
 				ui.Text("长活、记忆和产物会出现在这里").Style(theme.Caption, s.TextAlign(s.Center), s.Width(s.Fill))
 			})

@@ -7,6 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
@@ -20,6 +21,8 @@ type Window struct {
 	Roster *whales.Roster
 	// PickFiles 打开系统的选文件窗口，不是在真窗口里就是 nil。
 	PickFiles func() []string
+	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
+	Peek *artifacts.Peek
 	// Settings 打开设置。
 	Settings func()
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
@@ -30,6 +33,7 @@ type Window struct {
 	at    *ui.Signal[int64]
 	whale *ui.Signal[int64]
 	items *ui.Signal[[]pending.Item]
+	made  *ui.Signal[[]artifacts.File] // 最近看的那头鲸鱼的产物
 	sick  *ui.Signal[health.Problem]
 
 	left, right *ui.Signal[bool] // 你想不想看到两边的栏
@@ -54,6 +58,7 @@ type Window struct {
 func NewWindow(sv Services, saved Saved) *Window {
 	w := &Window{
 		sv:     sv,
+		Peek:   &artifacts.Peek{},
 		Roster: &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil)},
 		items:  ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:   ui.NewSignal(sv.Health.Problem()),
@@ -73,10 +78,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.Text = ui.NewSignal(size)
 	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(at)
+	w.made = ui.NewSignalFunc(sv.Artifacts.Files(at), nil)
 	w.find = newFinder()
 	w.jump = newJump()
 	w.stage = &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-		Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks}
+		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks}
 	return w
 }
 
@@ -154,9 +160,12 @@ func (w *Window) follow() {
 	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.All.Set(w.sv.Whales.Whales()); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
+	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
+	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
 		if id != 0 {
 			w.whale.Set(id)
+			files()
 		}
 		w.find.open.Set(false)
 		w.look()

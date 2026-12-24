@@ -97,6 +97,12 @@ func (d *desk) open() {
 		}
 		return files
 	}
+	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
+		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {
+			r, ok := from(i)
+			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
+		}})
+	}
 	d.model.Settings = d.openSettings
 	d.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),

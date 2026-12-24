@@ -27,6 +27,7 @@ type Stage struct {
 	Desk  approvals.Desk
 	Board tasks.Board
 	Shelf artifacts.Shelf
+	Peek  *artifacts.Peek
 	Now   func() time.Time
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
@@ -176,7 +177,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case File:
-					v.file(*e.File)
+					v.file(t, *e.File)
 				case Notice:
 					notice(e)
 				}
@@ -433,15 +434,12 @@ func (v *Stage) handoff(here int64, h Handover) {
 		})
 }
 
-// file 是鲸鱼交的一个文件。点开，或者在访达里显示。
-func (v *Stage) file(f artifacts.File) {
+// file 是鲸鱼交的一个文件。点开，按空格快速查看，或者拖走。
+func (v *Stage) file(t *Thread, f artifacts.File) {
 	card := ui.ButtonBase().Label("打开 "+f.Name).OnClick(func() { v.Shelf.Open(f.ID) }).
 		Style(s.Gap(theme.MD), s.Align(s.Center), s.AlignSelf(s.Start), s.Padding(theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MinWidth(theme.Thumb*1.5), kit.Tactile,
 			s.Hover(s.Background(theme.Well)))
-	card.ContextMenu(func(m *ui.Menu) {
-		m.Item("打开").OnClick(func() { v.Shelf.Open(f.ID) })
-		m.Item("在访达里显示").OnClick(func() { v.Shelf.Reveal(f.ID) })
-	})
+	artifacts.Handle(card, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
 	card.Children(func() {
 		artifacts.Thumb(FileIcon(f.Name))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {

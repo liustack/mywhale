@@ -86,6 +86,7 @@ func (w *Window) Commands() []Group {
 			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return talking() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return talking() && !t().Empty() }, Do: func() { w.thread().Amend() }},
 			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return talking() && w.PickFiles != nil }, Do: w.attachPicked},
+			{ID: "peek", Icon: "eye", Title: "快速查看产物", Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return talking() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
 			{ID: "approve", Icon: "checkmark", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(w.sv.Desk.Approve)},
 			{ID: "deny", Icon: "xmark", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(w.sv.Desk.Deny)},
