@@ -1,0 +1,239 @@
+package routine_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/routine"
+)
+
+func TestCreateKeepsTheDefinition(t *testing.T) {
+	e := newEnv(t)
+	spec := cronSpec("0 9 * * 1-5")
+	spec.Timezone = "Asia/Shanghai"
+	spec.TokenCap = 5000
+	spec.StaleAfter = 2 * time.Hour
+	made := e.create(spec)
+	got, err := e.s.Get(e.ctx, made.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Spec != made.Spec || got.Spec.Trigger != spec.Trigger || got.TokenCap != 5000 ||
+		got.StaleAfter != 2*time.Hour || got.WhaleID != 1 || got.MessageID != 7 || got.Paused {
+		t.Fatalf("got %+v", got)
+	}
+	wantTime(t, got.CreatedAt, start)
+	wantTime(t, got.UpdatedAt, start)
+}
+
+func TestCreateKeepsOnceAndWatchTriggers(t *testing.T) {
+	e := newEnv(t)
+	for _, tr := range []routine.Trigger{
+		{At: start.Add(time.Hour)},
+		{Watch: routine.Watch{Path: "/tmp/inbox", Pattern: "*.pdf"}},
+	} {
+		spec := cronSpec("")
+		spec.Trigger = tr
+		got, err := e.s.Get(e.ctx, e.create(spec).ID)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if got.Trigger.Watch != tr.Watch || !got.Trigger.At.Equal(tr.At) || got.Trigger.Cron != "" {
+			t.Fatalf("trigger = %+v, want %+v", got.Trigger, tr)
+		}
+	}
+}
+
+func TestCreateRejectsBadDefinitions(t *testing.T) {
+	cases := []struct {
+		name string
+		edit func(*routine.Spec)
+		want error
+	}{
+		{"no title", func(s *routine.Spec) { s.Title = "" }, routine.ErrEmpty},
+		{"no prompt", func(s *routine.Spec) { s.Prompt = "" }, routine.ErrEmpty},
+		{"unknown zone", func(s *routine.Spec) { s.Timezone = "Mars/Olympus" }, routine.ErrTimezone},
+		{"empty zone", func(s *routine.Spec) { s.Timezone = "" }, routine.ErrTimezone},
+		{"machine zone", func(s *routine.Spec) { s.Timezone = "Local" }, routine.ErrTimezone},
+		{"no trigger", func(s *routine.Spec) { s.Trigger = routine.Trigger{} }, routine.ErrTrigger},
+		{"two triggers", func(s *routine.Spec) { s.Trigger.At = start.Add(time.Hour) }, routine.ErrTrigger},
+		{"pattern without folder", func(s *routine.Spec) { s.Trigger = routine.Trigger{Watch: routine.Watch{Pattern: "*"}} }, routine.ErrTrigger},
+		{"bad pattern", func(s *routine.Spec) { s.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/a", Pattern: "["}} }, routine.ErrTrigger},
+		{"once in the past", func(s *routine.Spec) { s.Trigger = routine.Trigger{At: start} }, routine.ErrPast},
+		{"garbage", func(s *routine.Spec) { s.Trigger.Cron = "soon" }, routine.ErrCron},
+		{"six fields", func(s *routine.Spec) { s.Trigger.Cron = "0 0 9 * * *" }, routine.ErrCron},
+		{"descriptor", func(s *routine.Spec) { s.Trigger.Cron = "@daily" }, routine.ErrCron},
+		{"zone inside the expression", func(s *routine.Spec) { s.Trigger.Cron = "TZ=UTC 9 * * *" }, routine.ErrCron},
+		{"out of range", func(s *routine.Spec) { s.Trigger.Cron = "0 24 * * *" }, routine.ErrCron},
+		{"date that never comes", func(s *routine.Spec) { s.Trigger.Cron = "0 0 30 2 *" }, routine.ErrCron},
+		{"every minute", func(s *routine.Spec) { s.Trigger.Cron = "* * * * *" }, routine.ErrTooOften},
+		{"two close minutes", func(s *routine.Spec) { s.Trigger.Cron = "0,4 9 * * *" }, routine.ErrTooOften},
+		{"close across the hour", func(s *routine.Spec) { s.Trigger.Cron = "*/8,59 * * * *" }, routine.ErrTooOften},
+		{"close across midnight", func(s *routine.Spec) { s.Trigger.Cron = "1,58 0,23 * * *" }, routine.ErrTooOften},
+		{"negative token cap", func(s *routine.Spec) { s.TokenCap = -1 }, routine.ErrTokenCap},
+		{"negative stale limit", func(s *routine.Spec) { s.StaleAfter = -time.Hour }, routine.ErrStaleAfter},
+		{"stale limit under a minute", func(s *routine.Spec) { s.StaleAfter = time.Second }, routine.ErrStaleAfter},
+	}
+	e := newEnv(t)
+	for _, c := range cases {
+		spec := cronSpec("0 9 * * *")
+		c.edit(&spec)
+		if _, err := e.s.Create(e.ctx, 1, 0, spec); !errors.Is(err, c.want) {
+			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
+		}
+	}
+}
+
+func TestCreateAcceptsFiveMinutesAndDaysThatNeverTouch(t *testing.T) {
+	e := newEnv(t)
+	// The last one is close across midnight only on paper: Mondays are never next to each other.
+	for _, expr := range []string{"*/5 * * * *", "0 0 29 2 *", "1,58 0,23 * * 1"} {
+		e.create(cronSpec(expr))
+	}
+}
+
+func TestFiftyRoutinesPerWhale(t *testing.T) {
+	e := newEnv(t)
+	var last routine.Routine
+	for range 50 {
+		last = e.create(cronSpec("0 9 * * *"))
+	}
+	if _, err := e.s.Create(e.ctx, 1, 0, cronSpec("0 9 * * *")); !errors.Is(err, routine.ErrTooMany) {
+		t.Fatalf("51st: err = %v, want ErrTooMany", err)
+	}
+	if _, err := e.s.Create(e.ctx, 2, 0, cronSpec("0 9 * * *")); err != nil {
+		t.Fatalf("another whale: %v", err)
+	}
+	if err := e.s.Delete(e.ctx, last.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	e.create(cronSpec("0 9 * * *"))
+}
+
+func TestMissingRoutine(t *testing.T) {
+	e := newEnv(t)
+	_, getErr := e.s.Get(e.ctx, 9)
+	_, updErr := e.s.Update(e.ctx, 9, cronSpec("0 9 * * *"))
+	_, nextErr := e.s.Next(e.ctx, 9, e.now)
+	for _, err := range []error{getErr, updErr, nextErr, e.s.Delete(e.ctx, 9), e.s.Pause(e.ctx, 9), e.s.Resume(e.ctx, 9)} {
+		if !errors.Is(err, routine.ErrNotFound) {
+			t.Errorf("err = %v, want ErrNotFound", err)
+		}
+	}
+}
+
+func TestNextFollowsTheRoutinesOwnZone(t *testing.T) {
+	e := newEnv(t)
+	spec := cronSpec("0 9 * * *")
+	spec.Timezone = "Asia/Shanghai" // UTC+8, so 08:00 UTC is already 16:00 there
+	wantTime(t, e.next(e.create(spec).ID), time.Date(2027, 3, 2, 1, 0, 0, 0, time.UTC))
+}
+
+func TestDayOfMonthAndDayOfWeek(t *testing.T) {
+	e := newEnv(t)
+	// Both restricted: either one matches, as in every cron.
+	r := e.create(cronSpec("0 9 15 * fri"))
+	wantTime(t, e.next(r.ID), time.Date(2027, 3, 5, 9, 0, 0, 0, time.UTC))
+	e.now = time.Date(2027, 3, 12, 10, 0, 0, 0, time.UTC)
+	wantTime(t, e.next(r.ID), time.Date(2027, 3, 15, 9, 0, 0, 0, time.UTC))
+}
+
+func TestPausedHasNoNextAndResumeDoesNotLookBack(t *testing.T) {
+	e := newEnv(t)
+	r := e.create(cronSpec("0 9 * * *"))
+	if err := e.s.Pause(e.ctx, r.ID); err != nil {
+		t.Fatalf("Pause: %v", err)
+	}
+	wantTime(t, e.next(r.ID), time.Time{})
+	at, err := e.s.NextAt(e.ctx, e.now)
+	if err != nil || !at.IsZero() {
+		t.Fatalf("NextAt = %v, %v, want zero", at, err)
+	}
+	e.now = start.Add(72 * time.Hour) // 4 March 08:00
+	if err := e.s.Resume(e.ctx, r.ID); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	at, err = e.s.NextAt(e.ctx, e.now)
+	if err != nil {
+		t.Fatalf("NextAt: %v", err)
+	}
+	wantTime(t, at, time.Date(2027, 3, 4, 9, 0, 0, 0, time.UTC))
+}
+
+func TestNextAtPicksTheEarliestAndKeepsOverdueOnes(t *testing.T) {
+	e := newEnv(t)
+	e.create(cronSpec("0 12 * * *"))
+	e.create(cronSpec("0 10 * * *"))
+	spec := cronSpec("")
+	spec.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/a"}}
+	e.create(spec)
+	ten := time.Date(2027, 3, 1, 10, 0, 0, 0, time.UTC)
+	for _, now := range []time.Time{start, ten.Add(time.Hour)} {
+		at, err := e.s.NextAt(e.ctx, now)
+		if err != nil {
+			t.Fatalf("NextAt: %v", err)
+		}
+		wantTime(t, at, ten)
+	}
+}
+
+func TestUpcomingWithin(t *testing.T) {
+	e := newEnv(t)
+	check := func(d time.Duration, want bool) {
+		t.Helper()
+		got, err := e.s.UpcomingWithin(e.ctx, e.now, d)
+		if err != nil || got != want {
+			t.Fatalf("UpcomingWithin(%v) = %v, %v, want %v", d, got, err, want)
+		}
+	}
+	check(100*time.Hour, false)
+	e.create(cronSpec("0 9 * * *"))
+	check(59*time.Minute, false)
+	check(time.Hour, true)
+}
+
+func TestUpdateStartsTheNewScheduleFromNow(t *testing.T) {
+	e := newEnv(t)
+	r := e.create(cronSpec("0 9 * * *"))
+	e.now = start.Add(48 * time.Hour) // 3 March 08:00
+	spec := cronSpec("0 7 * * *")
+	spec.Title = "new title"
+	got, err := e.s.Update(e.ctx, r.ID, spec)
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if got.Title != "new title" || got.WhaleID != 1 || got.MessageID != 7 {
+		t.Fatalf("got %+v", got)
+	}
+	wantTime(t, got.UpdatedAt, e.now)
+	wantTime(t, got.CreatedAt, start)
+	at, err := e.s.NextAt(e.ctx, e.now)
+	if err != nil {
+		t.Fatalf("NextAt: %v", err)
+	}
+	wantTime(t, at, time.Date(2027, 3, 4, 7, 0, 0, 0, time.UTC))
+}
+
+func TestSpringForwardSkipsTheMissingTime(t *testing.T) {
+	e := newEnv(t)
+	// New York jumps from 02:00 to 03:00 on 14 March 2027.
+	spec := cronSpec("30 2 * * *")
+	spec.Timezone = "America/New_York"
+	r := e.create(spec)
+	e.now = time.Date(2027, 3, 13, 12, 0, 0, 0, time.UTC)
+	wantTime(t, e.next(r.ID), time.Date(2027, 3, 15, 6, 30, 0, 0, time.UTC))
+}
+
+func TestFallBackRunsTheRepeatedTimeOnce(t *testing.T) {
+	e := newEnv(t)
+	// New York goes from 02:00 back to 01:00 on 7 November 2027, so 01:30 happens twice.
+	spec := cronSpec("30 1 * * *")
+	spec.Timezone = "America/New_York"
+	r := e.create(spec)
+	first := time.Date(2027, 11, 7, 5, 30, 0, 0, time.UTC)
+	e.now = first.Add(-time.Hour)
+	wantTime(t, e.next(r.ID), first)
+	e.now = first
+	wantTime(t, e.next(r.ID), time.Date(2027, 11, 8, 6, 30, 0, 0, time.UTC))
+}
