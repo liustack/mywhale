@@ -380,9 +380,12 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 func TestDeletingAWhale(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		first, id := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.StartTask(id, "长活", func(t *enginetest.Turn) { t.Done("好") })
+		makeRoutine(w, id, daily("早报"))
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("memory_write", args{"kind": "fact", "content": "x"})
 			t.Spend(1, 1, 1, window)
+			asks(first, "它的秘密")(t)
 			t.Do("bash", rm, "")
 		})
 		w.Say(id, "干活")
@@ -392,7 +395,9 @@ func TestDeletingAWhale(t *testing.T) {
 		w.Must(w.DeleteWhale(ctx, id))
 		w.Sleep(5 * time.Second)
 		for _, table := range []string{"whales WHERE id", "messages WHERE whale_id", "segments WHERE whale_id", "memories WHERE whale_id", "approval WHERE whale_id",
-			"spend WHERE whale_id", "engine_whale WHERE whale_id", "engine_session WHERE whale_id"} {
+			"spend WHERE whale_id", "task WHERE whale_id", "routines WHERE whale_id", "artifact WHERE whale_id",
+			"engine_whale WHERE whale_id", "engine_session WHERE whale_id", "engine_tidy WHERE whale_id", "engine_news WHERE whale_id",
+			"engine_handoff WHERE data LIKE '%它的秘密%' AND from_whale"} {
 			var n int
 			w.Must(w.DB.QueryRow(`SELECT count(*) FROM `+table+` = ?`, id).Scan(&n))
 			if n != 0 {

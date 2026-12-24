@@ -250,6 +250,13 @@ func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}
 	}
+	// What was said goes. That there was a request stays, as others that came
+	// of it may still be open and are counted from it.
+	_, err := tx.ExecContext(ctx, `UPDATE engine_handoff SET data = json_object('id', id, 'status', status,
+		'from', json_object('id', from_whale), 'to', json_object('id', to_whale)) WHERE ? IN (from_whale, to_whale)`, whaleID)
+	if err != nil {
+		return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
+	}
 	return nil
 }
 
