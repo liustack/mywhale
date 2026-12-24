@@ -3,6 +3,7 @@
 package dsh_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -120,6 +121,9 @@ func TestRealStopLeavesNothing(t *testing.T) {
 	if err != nil || len(report.Running) != 0 || !slices.Equal(report.Queued, []string{"b", "c"}) {
 		t.Fatalf("report = %+v, %v", report, err)
 	}
+	if _, err := s.Send(realContext(t), dsh.Prompt{RequestID: "b", Text: "message b"}); !errors.Is(err, dsh.ErrPromptWithdrawn) {
+		t.Errorf("Send b again: %v", err)
+	}
 	sendReal(t, s, "d", false)
 	last := <-calls
 	for _, gone := range []string{"message b", "message c", "finished [status"} {
@@ -163,6 +167,7 @@ func TestRealBriefingCountsFromTheNextTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sendReal(t, s, "b", false) // answered by the dsh before, so nothing happens
 	sendReal(t, s, "c", false)
 	(<-calls).finish("ok")
 	if _, _, events := until(t, s, "c"); len(only[dsh.TurnStarted](events)) != 1 {

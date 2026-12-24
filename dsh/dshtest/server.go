@@ -869,7 +869,9 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 		}
 		return obj{"skills": rows}, nil
 	case "session/updateQueue":
-		sess.withdraw(req.ItemID)
+		if !sess.withdraw(req.ItemID) {
+			return nil, &failure{Code: "session/queue-item-not-found", Message: "queued item is no longer pending", Details: obj{}}
+		}
 		return obj{"accepted": true}, nil
 	case "permissionPresets/set":
 		if !sess.live {

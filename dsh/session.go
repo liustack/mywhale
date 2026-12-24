@@ -840,7 +840,7 @@ func (s *Session) hasJobs() bool {
 // Prompt is something to say to the whale.
 type Prompt struct {
 	// RequestID names the prompt. Sending the same one again never runs it
-	// twice. Empty means a new random one.
+	// twice, see also ErrPromptWithdrawn. Empty means a new random one.
 	RequestID string
 	Text      string
 	Images    []Image
@@ -869,6 +869,12 @@ func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 	id := p.RequestID
 	if id == "" {
 		id = rand.Text()
+	}
+	s.mu.Lock()
+	canceled := s.live.canceled[id]
+	s.mu.Unlock()
+	if canceled {
+		return id, ErrPromptWithdrawn
 	}
 	content := []obj{}
 	if p.Text != "" {
@@ -907,7 +913,7 @@ func (s *Session) Withdraw(ctx context.Context, requestID string) error {
 	}
 	for _, q := range st.Queue {
 		if q.RPCID == requestID {
-			return s.unqueue(ctx, q.ID)
+			return s.unqueue(ctx, q.ID, requestID)
 		}
 	}
 	return ErrNotQueued
@@ -976,6 +982,7 @@ func (s *Session) Stop(ctx context.Context, o StopOptions) (StopReport, error) {
 	ctx, cancel := context.WithTimeout(ctx, stopLimit)
 	defer cancel()
 	var stuck []Job // commands that did not end
+	var queued []string
 	for {
 		killed := false
 		if o.Background {
@@ -1016,25 +1023,38 @@ func (s *Session) Stop(ctx context.Context, o StopOptions) (StopReport, error) {
 		if o.Background && slices.ContainsFunc(jobs, func(j Job) bool { return !slices.Contains(stuck, j) }) {
 			continue
 		}
-		report := StopReport{Running: jobs}
 		for _, q := range st.Queue {
-			if q.RPCID != "" {
-				report.Queued = append(report.Queued, q.RPCID)
+			if q.RPCID != "" && !slices.Contains(queued, q.RPCID) {
+				queued = append(queued, q.RPCID)
 			}
 			if o.DropQueue {
-				if err := s.unqueue(ctx, q.ID); err != nil {
+				if err := s.unqueue(ctx, q.ID, q.RPCID); err != nil && !errors.Is(err, ErrNotQueued) {
 					return StopReport{}, err
 				}
 			}
 		}
-		return report, nil
+		if o.DropQueue && len(st.Queue) > 0 {
+			continue // until it is seen to be empty and nothing was taken from it
+		}
+		return StopReport{Running: jobs, Queued: queued}, nil
 	}
 }
 
-func (s *Session) unqueue(ctx context.Context, itemID string) error {
-	return s.c.call(ctx, "session/updateQueue", request1(obj{
+func (s *Session) unqueue(ctx context.Context, itemID, requestID string) error {
+	err := s.c.callSafe(ctx, "session/updateQueue", request1(obj{
 		"sessionId": s.id, "itemId": itemID, "action": obj{"kind": "remove"},
 	}), nil)
+	var refused *RemoteError
+	if errors.As(err, &refused) && refused.Code == "session/queue-item-not-found" {
+		return ErrNotQueued
+	}
+	if err == nil {
+		// The log says so too, a moment later.
+		s.mu.Lock()
+		s.live.canceled[requestID] = true
+		s.mu.Unlock()
+	}
+	return err
 }
 
 func (s *Session) untilIdle(ctx context.Context) error {

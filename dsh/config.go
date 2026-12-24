@@ -562,7 +562,7 @@ func briefingFile(whaleID string) string { return whaleID + ".briefing.md" }
 // WriteBriefing stores a whale's standing material in its Home. Open sessions
 // see a change on their next step.
 func WriteBriefing(home, whaleID, text string) error {
-	if err := os.MkdirAll(WorkDir(home), 0o700); err != nil {
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(home, rootMarker), nil, 0o600); err != nil {

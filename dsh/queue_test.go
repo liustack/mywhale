@@ -89,6 +89,7 @@ func TestStopEmptiesTheQueue(t *testing.T) {
 	<-reached
 	sendAs(t, s, "b", true)
 	sendAs(t, s, "c", false)
+	srv.LoseAnswer("session/updateQueue")
 	report, err := s.Stop(testContext(t), dsh.StopOptions{Background: true, DropQueue: true})
 	slices.Sort(report.Queued)
 	if err != nil || len(report.Running) != 0 || !slices.Equal(report.Queued, []string{"b", "c"}) {
@@ -208,4 +209,46 @@ func TestStoppedAnswerIsMarked(t *testing.T) {
 	if m, _ := next[dsh.AssistantMessage](t, s); !m.Interrupted || m.Text != "说到一半" {
 		t.Errorf("message = %+v", m)
 	}
+}
+
+// dsh takes a request id once and then says yes to it for ever, also when the
+// prompt was thrown away unread.
+func TestWithdrawnPromptDoesNotPassForSent(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		if turn.Prompt == "a" {
+			turn.Hold(nil)
+		}
+	})
+	cfg := srv.Config(plainWhale())
+	c := startClient(t, cfg)
+	s, err := c.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaolan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := func(when string, id string, want error) {
+		t.Helper()
+		if _, err := s.Send(testContext(t), dsh.Prompt{RequestID: id, Text: id}); !errors.Is(err, want) {
+			t.Errorf("%s: Send %s again: %v, want %v", when, id, err, want)
+		}
+	}
+	sendAs(t, s, "a", false)
+	sendAs(t, s, "b", false)
+	if err := s.Withdraw(testContext(t), "b"); err != nil {
+		t.Fatal(err)
+	}
+	again("withdrawn", "b", dsh.ErrPromptWithdrawn)
+	again("being answered", "a", nil)
+	sendAs(t, s, "c", true)
+	if _, err := s.Stop(testContext(t), dsh.StopOptions{DropQueue: true}); err != nil {
+		t.Fatal(err)
+	}
+	again("dropped", "c", dsh.ErrPromptWithdrawn)
+	srv.Crash()
+	<-c.Done()
+	if s, err = startClient(t, cfg).OpenSession(testContext(t), s.ID(), dsh.FromNow); err != nil {
+		t.Fatal(err)
+	}
+	again("after a restart", "b", dsh.ErrPromptWithdrawn)
+	again("after a restart", "c", dsh.ErrPromptWithdrawn)
 }

@@ -35,6 +35,11 @@ var ErrNothingToCompact = errors.New("nothing to compact yet")
 // withdrawn.
 var ErrNotQueued = errors.New("the prompt is not in the queue")
 
+// ErrPromptWithdrawn means that dsh had the prompt and threw it away unread, on
+// Withdraw or Stop. It never takes that request id again and does not say so.
+// Send the prompt with another one.
+var ErrPromptWithdrawn = errors.New("the prompt was withdrawn, dsh does not take its request id again")
+
 // ErrOutsideHome means a session's work directory is outside its whale's Home,
 // where dsh does not find the briefing.
 var ErrOutsideHome = errors.New("the work directory is outside the whale's Home, the briefing would be missing")

@@ -347,9 +347,10 @@ type reader struct {
 
 	// inbox mirrors what waits in dsh, by queue, as request ids. An entry that
 	// is not a prompt is empty, one from before we looked is unknownPrompt.
-	inbox   map[string][]string
-	opening *TurnStarted // not told yet: what it answers follows in the log
-	unsure  bool         // it took something we do not know
+	inbox    map[string][]string
+	canceled map[string]bool // request ids thrown away unread
+	opening  *TurnStarted    // not told yet: what it answers follows in the log
+	unsure   bool            // it took something we do not know
 }
 
 const unknownPrompt = "?"
@@ -368,6 +369,7 @@ func newReader(seq int64) reader {
 		compacts: map[string]error{},
 		commands: map[string]bool{},
 		inbox:    map[string][]string{},
+		canceled: map[string]bool{},
 	}
 }
 
@@ -400,6 +402,7 @@ func (r *reader) splice(e logEvent) error {
 		Target   string `json:"target"`
 		Start    int    `json:"start"`
 		Removed  int    `json:"removedCount"`
+		Outcome  string `json:"outcome"`
 		Inserted []struct {
 			Source struct {
 				RPCID string `json:"rpcId"`
@@ -415,6 +418,8 @@ func (r *reader) splice(e logEvent) error {
 	}
 	for _, id := range q[d.Start : d.Start+d.Removed] {
 		switch {
+		case d.Outcome == "canceled":
+			r.canceled[id] = true
 		case r.opening == nil || id == "":
 		case id == unknownPrompt:
 			r.unsure = true

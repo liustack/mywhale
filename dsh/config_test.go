@@ -231,7 +231,4 @@ func TestWriteBriefingLaysOutTheHome(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".whale-root")); err != nil {
 		t.Errorf("no root marker: %v", err)
 	}
-	if fi, err := os.Stat(dsh.WorkDir(home)); err != nil || !fi.IsDir() {
-		t.Errorf("no work directory: %v", err)
-	}
 }

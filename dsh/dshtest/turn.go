@@ -219,13 +219,15 @@ func (x *session) claim(turn bool) []queuedPrompt {
 	return out
 }
 
-func (x *session) withdraw(id string) {
+func (x *session) withdraw(id string) bool {
 	for target, list := range map[string]*[]queuedPrompt{"next-turn": &x.queue, "next-step": &x.steered} {
 		if i := slices.IndexFunc(*list, func(q queuedPrompt) bool { return q.id == id }); i >= 0 {
 			*list = slices.Delete(*list, i, i+1)
-			x.append("agent/inbox/spliced", obj{"target": target, "start": i, "removedCount": 1, "inserted": []obj{}})
+			x.append("agent/inbox/spliced", obj{"target": target, "start": i, "removedCount": 1, "inserted": []obj{}, "outcome": "canceled"})
+			return true
 		}
 	}
+	return false
 }
 
 func (q queuedPrompt) message() obj {
