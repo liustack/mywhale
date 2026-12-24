@@ -31,6 +31,7 @@ type live struct {
 	outside bool
 	message int64             // of the chat, that it is answering
 	handoff int64             // the request of another whale it is answering, 0 for none
+	root    int64             // see handoffRow
 	foreign map[string]bool   // calls to other tools that are not over
 	own     map[string]string // calls to ours, and which
 }
@@ -71,7 +72,22 @@ func (s *sessions) said(id string, message int64, files bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l := s.byID[id]; l != nil {
-		l.message, l.handoff, l.outside = message, 0, files
+		l.message, l.handoff, l.root, l.outside = message, 0, 0, files
+	}
+}
+
+// given notes a message of the application. One with no cause goes on with
+// what there was. What was read stays read, whoever speaks but the user.
+func (s *sessions) given(id string, why cause) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.byID[id]
+	if l == nil {
+		return
+	}
+	l.outside = l.outside || why.outside
+	if why.root != 0 {
+		l.message, l.handoff, l.root = why.message, why.handoff, why.root
 	}
 }
 

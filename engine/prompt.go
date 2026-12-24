@@ -301,6 +301,19 @@ func taskNews(k task.Task, result string) string {
 	return fmt.Sprintf("- Your long task #%d, %q, %s. Its card says:\n%s", k.ID, oneLine(k.Title), how, quoted(result))
 }
 
+// HandoffText is a request of another whale, as the one who is asked gets it.
+func HandoffText(from, text string) string {
+	return noteOpen + "\nThis is not from the user. Whale " + oneLine(from) + ", who also works for them, asks you the following. Do it as far as it is your job, within what the user allows you. What you say at the end of this turn goes back to it as your reply, so put the whole answer there: it sees nothing else of your work. If you cannot do it, say so and why.\n" + quoted(text) + "\n" + noteClose
+}
+
+// AnswerText is what came of a request, for the one who asked.
+func AnswerText(h Handoff) string {
+	if h.Status == HandoffFailed {
+		return fmt.Sprintf("Whale %s gave no answer to what you asked it:\n%s\nWhy, as the app puts it: %s", oneLine(h.To.Name), quoted(h.Text), oneLine(h.Reason))
+	}
+	return fmt.Sprintf("Whale %s answered what you asked it:\n%s\nIts reply:\n%s", oneLine(h.To.Name), quoted(h.Text), quoted(h.Answer))
+}
+
 // ContinueText asks the whale to pick up after an error, when the user presses
 // try again.
 const ContinueText = noteOpen + `

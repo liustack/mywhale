@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,7 @@ type conversation struct {
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none
 	sending  *outgoing // the message in that call, if it is one
+	sent     outgoing  // the last one that was to begin a turn
 	awaiting string    // taken by dsh, but its turn has not begun
 	lastTurn string    // request of the latest turn that began
 	unsure   outgoing  // went wrong on its way, but dsh may have it
@@ -80,6 +82,20 @@ type outgoing struct {
 	request string
 	message int64  // 0 for text
 	text    string // when message is 0
+	// alone is for what gets a turn of its own instead of joining one, after
+	// whatever the user has said.
+	alone     bool
+	unwatched bool   // it is not the user who set it off
+	news      string // what the whale is to be told in any case, if it cannot go out
+	cause     cause
+}
+
+// cause is what a turn goes back to, when that is not the user's last message.
+type cause struct {
+	message int64
+	handoff int64 // the request of another whale it works on
+	root    int64 // see handoffRow
+	outside bool
 }
 
 func userMessage(id int64) outgoing {
@@ -187,7 +203,7 @@ func (c *conversation) next() {
 		if c.work == nil {
 			c.checkSession()
 		}
-	} else if len(c.outbox) == 0 {
+	} else if _, ok := c.pick(false); !ok {
 		return
 	}
 	if c.session == nil || c.attached != c.pass.gen {
@@ -397,10 +413,24 @@ func (c *conversation) giveResident() bool {
 	return true
 }
 
-// deliver sends the first message of the outbox.
+// pick chooses the next message of the outbox: what the user said comes first,
+// and what gets a turn of its own only counts at rest.
+func (c *conversation) pick(resting bool) (i int, ok bool) {
+	i = slices.IndexFunc(c.outbox, func(o outgoing) bool { return !o.alone })
+	if i < 0 {
+		return 0, resting && len(c.outbox) > 0
+	}
+	return i, true
+}
+
+// deliver sends the next message of the outbox.
 func (c *conversation) deliver() {
-	o := c.outbox[0]
-	c.outbox = c.outbox[1:]
+	i, ok := c.pick(c.atRest())
+	if !ok {
+		return
+	}
+	o := c.outbox[i]
+	c.outbox = slices.Delete(slices.Clone(c.outbox), i, i+1)
 	p, told, err := c.compose(o)
 	if err != nil {
 		c.broken(err)
@@ -409,11 +439,19 @@ func (c *conversation) deliver() {
 	}
 	p.Session, p.RequestID, p.Mode = c.session.SessionID, o.request, Steer
 	if c.atRest() {
-		p.Mode, c.awaiting = Queue, o.request
+		p.Mode, c.awaiting, c.sent = Queue, o.request, o
+	} else if o.message != 0 {
+		// From here on the user is in on it.
+		if c.sent.unwatched = false; c.turn != nil {
+			c.turn.attended = true
+		}
 	}
 	c.sending, c.quiet, c.cutShort, c.residentLate = &o, false, false, false
 	if o.message != 0 {
 		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0 || c.outsideNews)
+	} else {
+		o.cause.outside = o.cause.outside || c.outsideNews
+		c.e.sessions.given(p.Session, o.cause)
 	}
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)
@@ -553,6 +591,13 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 	for _, k := range tasks {
 		out = append(out, OpenItem{Kind: fmt.Sprintf("your long task #%d", k.ID), Text: k.Title})
 	}
+	asked, err := e.store.handoffs(ctx, `WHERE from_whale = ? AND status = ? ORDER BY id`, whaleID, HandoffOpen)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range asked {
+		out = append(out, OpenItem{Kind: "a reply from whale " + h.To.Name, Text: h.Text})
+	}
 	for _, r := range all {
 		if r.WhaleID != whaleID {
 			continue
@@ -568,15 +613,24 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 
 // withdraw gives up on everything that has not been sent.
 func (c *conversation) withdraw() {
-	for _, o := range c.outbox {
+	all := c.outbox
+	c.outbox = nil
+	for _, o := range all {
 		c.undelivered(o)
 	}
-	c.outbox = nil
 }
 
 func (c *conversation) undelivered(o outgoing) {
-	if o.message != 0 {
+	switch {
+	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
+	case o.news != "":
+		c.check(c.e.store.addNews(c.e.ctx, c.whale, o.news, true))
+		if o.cause.handoff != 0 {
+			c.settleRequest(o.cause.handoff)
+		}
+	case o.cause.handoff != 0 && c.work == nil:
+		c.e.endHandoff(o.cause.handoff, HandoffFailed, "", "没能送到它那里")
 	}
 }
 

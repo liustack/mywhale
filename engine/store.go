@@ -75,6 +75,22 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		outside INTEGER NOT NULL
 	)`,
 	`CREATE INDEX engine_news_whale ON engine_news (whale_id, id)`,
+}}, {ID: "engine/0005-handoffs", Stmts: []string{
+	// Requests of one whale to another. data is the Handoff.
+	`CREATE TABLE engine_handoff (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		from_whale INTEGER NOT NULL,
+		to_whale INTEGER NOT NULL,
+		parent INTEGER NOT NULL,
+		root INTEGER NOT NULL,
+		depth INTEGER NOT NULL,
+		outside INTEGER NOT NULL,
+		status TEXT NOT NULL,
+		data TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX engine_handoff_status ON engine_handoff (status)`,
+	`CREATE INDEX engine_handoff_root ON engine_handoff (root)`,
 }}}
 
 type store struct{ d *sql.DB }

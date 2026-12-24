@@ -130,6 +130,8 @@ type Engine struct {
 	chatsAt    sync.Map // whale to chatAt
 	busy       busyNote
 
+	handing sync.Mutex // held while a request to another whale is checked and recorded
+
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
 	works   map[int64]*conversation // by number of the long task

@@ -285,6 +285,9 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		if err := c.silence(); err != nil {
 			return err
 		}
+		if err := e.dropHandoffs(e.ctx, id); err != nil {
+			return err
+		}
 		for _, w := range works {
 			// From here on the records go, so it writes no more.
 			w.call(e.ctx, func() error { w.work.closed = true; return nil })

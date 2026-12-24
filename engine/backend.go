@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -229,5 +230,15 @@ func said(m whale.Message) bool {
 }
 
 func toolMessage(m whale.Message) tools.Message {
-	return tools.Message{ID: m.ID, FromUser: m.Kind == whale.KindUser, Text: m.Body, At: m.CreatedAt}
+	out := tools.Message{ID: m.ID, FromUser: m.Kind == whale.KindUser, Text: m.Body, At: m.CreatedAt}
+	var h Handoff
+	if m.Kind == whale.KindHandoff && json.Unmarshal(m.Data, &h) == nil {
+		switch {
+		case h.IsAnswer:
+			out.Author = h.To.Name
+		case h.From.ID != m.WhaleID:
+			out.Author = h.From.Name
+		}
+	}
+	return out
 }

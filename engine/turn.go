@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -19,6 +20,9 @@ type turn struct {
 	request  string
 	attended bool // the user set it off
 	hidden   bool // a round of tidying up
+	cause    cause
+	said     string // the last reply in it
+	why      string // it was put an end to, for whoever waits for an answer
 	reply    *reply
 	calls    map[string]*call
 	order    []*call
@@ -152,6 +156,10 @@ func (c *conversation) turnStarted(w TurnStarted) {
 	c.turn = t
 	c.e.keeper.hold(c.who())
 	if w.RequestID != "" {
+		if w.RequestID == c.sent.request {
+			t.cause = c.sent.cause
+			t.attended = !c.sent.unwatched
+		}
 		c.lastTurn = w.RequestID
 		if c.awaiting == w.RequestID {
 			c.awaiting = ""
@@ -251,8 +259,11 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 		return
 	}
 	t.reply = nil
-	if c.work != nil && r.text != "" {
-		c.work.last = r.text
+	if r.text != "" {
+		t.said = r.text
+		if c.work != nil {
+			c.work.last = r.text
+		}
 	}
 	c.check(c.e.whales.FinishReply(c.e.ctx, r.id, r.text, state))
 	c.e.live.drop(r.id)
@@ -367,6 +378,15 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 			c.fail(*w.Failure)
 		}
 	}
+	if id := t.cause.handoff; id != 0 {
+		switch w.End {
+		case EndFailed:
+			t.why = cmp.Or(t.why, problemText[w.Failure.Problem])
+		case EndStopped:
+			t.why = cmp.Or(t.why, "它被叫停了")
+		}
+		c.served(id, t.said, t.why)
+	}
 	if c.stopping != nil {
 		c.settleStop()
 		return
@@ -434,6 +454,7 @@ func (c *conversation) used(w Used) {
 		return
 	}
 	if ok, _ := spend.Check(spend.Limits{UnattendedDay: limits.Day}, totals); !ok {
+		t.why = "今天没人看着时的花费到上限了"
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
 			today, err := c.e.SpentToday(c.e.ctx)
@@ -448,6 +469,17 @@ func (c *conversation) wentDown() {
 	defer c.publish()
 	c.down = false
 	t, awaited := c.turn, c.awaiting != ""
+	if c.work == nil {
+		at := cause{}
+		if t != nil {
+			at = t.cause
+		} else if c.awaiting == c.sent.request {
+			at = c.sent.cause
+		}
+		if at.handoff != 0 {
+			defer c.served(at.handoff, "", "它那边断了")
+		}
+	}
 	c.expireAsks()
 	if t != nil {
 		c.closeTurn(t, whale.StateStopped)
@@ -541,6 +573,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		c.showMemories()
 	}
 	if err := e.reconcileTasks(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileHandoffs(ctx); err != nil {
 		return err
 	}
 	return e.reconcileRoutines(ctx)

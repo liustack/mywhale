@@ -16,8 +16,6 @@ const (
 	noFolders  = tools.Refusal("Asking for a folder is not available yet. Ask the user to add the folder in your settings.")
 )
 
-func (notYet) ListWhales(context.Context, tools.Caller) ([]tools.Whale, error) { return nil, noPod }
-func (notYet) AskWhale(context.Context, tools.Caller, tools.Ask) error         { return noPod }
 func (notYet) ProposeWhale(context.Context, tools.Caller, tools.Proposal) error {
 	return noPod
 }

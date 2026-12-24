@@ -47,6 +47,7 @@ type work struct {
 	idle    func()         // stops the timer that runs while it rests
 	told    int            // counts the messages to it
 	waitFor map[int64]bool // cards of the user it waits for between two turns
+	asked   map[int64]bool // requests to other whales it waits for
 	closed  bool
 	shown   workState
 }
@@ -102,7 +103,7 @@ func newWork(e *Engine, k task.Task) *conversation {
 	c.work = &work{
 		id: k.ID, card: k.CardID, run: k.Origin.RoutineRunID, handoff: k.Origin.HandoffID, limit: k.TokenLimit,
 		dir: k.WorkDir, title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
-		idle: func() {}, waitFor: map[int64]bool{},
+		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{},
 	}
 	return c
 }
@@ -402,7 +403,7 @@ func (c *conversation) goOn() {
 	c.next()
 }
 
-func (c *conversation) waitsForOthers() bool { return len(c.work.waitFor) > 0 }
+func (c *conversation) waitsForOthers() bool { return len(c.work.waitFor) > 0 || len(c.work.asked) > 0 }
 
 // lookAgain sees after a while whether a task that rests still does.
 func (c *conversation) lookAgain(after time.Duration) {
@@ -680,12 +681,16 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	if run != 0 {
 		status = runStatus(k.Phase, why)
 	}
+	handoff := c.work.handoff
 	c.inChat(func(main *conversation) {
 		main.unseen = true
 		if run != 0 {
 			main.check(main.endRun(run, status, line.Body))
 		}
 		main.add(line)
+		if handoff != 0 {
+			main.taskServed(handoff, line.Body)
+		}
 		main.publish()
 	})
 }

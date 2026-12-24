@@ -39,11 +39,12 @@ type Message struct {
 	AmendedBy   int64 // the message that took the place of this one, 0 for none
 	At          time.Time
 
-	Tool   *ToolUse // for whale.KindTool
-	Ask    *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice *Notice  // for whale.KindSystem, and an Outcome that has a reason
-	Run    *Run     // for whale.KindRoutine
-	Task   *Task    // for whale.KindTask and a Run that has one, as it is now
+	Tool    *ToolUse // for whale.KindTool
+	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
+	Notice  *Notice  // for whale.KindSystem, and an Outcome that has a reason
+	Run     *Run     // for whale.KindRoutine
+	Handoff *Handoff // for whale.KindHandoff
+	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
 	// Outcome marks the line at the end of a long task, next to the card it
 	// began with.
 	Outcome bool
@@ -175,6 +176,10 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		out.Task = &k
+	case whale.KindHandoff:
+		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
+			return out, err
+		}
 	case whale.KindRoutine:
 		if err := json.Unmarshal(m.Data, &out.Run); err != nil {
 			return out, err
