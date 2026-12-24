@@ -15,6 +15,8 @@ var Migrations = []db.Migration{
 	segmentsMigration,
 	searchMigration,
 	threadsMigration,
+	replacedMigration,
+	handoffMigration,
 }
 
 // Store reads and writes the tables of this package.

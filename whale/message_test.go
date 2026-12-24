@@ -416,3 +416,47 @@ func TestDeleteWhaleRemovesItsMessages(t *testing.T) {
 		t.Fatalf("%d attachments left, want 1", n)
 	}
 }
+
+func TestFinishToolKeepsWhatItGaveBack(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	m := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTool, State: whale.StateStreaming, Data: json.RawMessage(`{"tool":"bash"}`)})
+	wantErr(t, s.FinishTool(ctx, m.ID, json.RawMessage(`nope`), whale.StateDone), whale.ErrBadData)
+	wantErr(t, s.FinishTool(ctx, m.ID, nil, whale.StateStreaming), whale.ErrBadState)
+	must(t, s.FinishTool(ctx, m.ID, json.RawMessage(`{"tool":"bash","output":"ok"}`), whale.StateDone))
+	got := get(t, s, m.ID)
+	if string(got.Data) != `{"tool":"bash","output":"ok"}` || got.State != whale.StateDone || got.Body != "" {
+		t.Fatalf("got %+v", got)
+	}
+	// It ends once, and only a tool line ends this way.
+	wantErr(t, s.FinishTool(ctx, m.ID, nil, whale.StateStopped), whale.ErrBadState)
+	r := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindWhale, State: whale.StateStreaming})
+	wantErr(t, s.FinishTool(ctx, r.ID, nil, whale.StateDone), whale.ErrBadKind)
+}
+
+func TestARewrittenMessagePointsAtTheNewOne(t *testing.T) {
+	s, _ := openStore(t)
+	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")
+	old := say(t, s, w.ID, "red")
+	reply(t, s, w.ID, "red it is")
+	n := whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "blue", Replaces: old.ID, ClientKey: "k"}
+	now := add(t, s, n)
+	if again := add(t, s, n); again.ID != now.ID {
+		t.Fatalf("the same key added %d and %d", now.ID, again.ID)
+	}
+	if a, b := get(t, s, old.ID), get(t, s, now.ID); a.ReplacedBy != now.ID || a.Replaces != 0 || b.Replaces != old.ID || b.ReplacedBy != 0 {
+		t.Fatalf("old %+v\nnew %+v", a, b)
+	}
+	// A new session is not told what the user took back.
+	ms, err := s.RecentVerbatim(ctx, w.ID, 1000)
+	must(t, err)
+	if got := bodies(ms); !slices.Equal(got, []string{"red it is", "blue"}) {
+		t.Errorf("recent = %q", got)
+	}
+	theirs := say(t, s, other.ID, "x")
+	mine := reply(t, s, w.ID, "y")
+	for _, id := range []int64{theirs.ID, mine.ID, old.ID, 999} {
+		_, err := s.Append(ctx, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "z", Replaces: id})
+		wantErr(t, err, whale.ErrBadReplaced)
+	}
+}
