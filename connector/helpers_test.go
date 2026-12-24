@@ -171,6 +171,13 @@ func (f *fixture) check(id int64) connector.Connector {
 	return c
 }
 
+func (f *fixture) forWhale(whale int64) connector.Set {
+	f.Helper()
+	set, err := f.s.ForWhale(ctx, whale, "/whales/1/tools")
+	must(f.T, err)
+	return set
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
