@@ -36,7 +36,11 @@ func TestLongTalkKeepsItsFrames(t *testing.T) {
 		t.Run(r.name, func(t *testing.T) {
 			var took []time.Duration
 			var made int
-			for range frameRounds {
+			rounds := frameRounds
+			if racing { // 查竞争时慢很多倍，量不准，只数新建了多少
+				rounds = 1
+			}
+			for range rounds {
 				once, n := r.run(t)
 				made = n
 				if took == nil {
