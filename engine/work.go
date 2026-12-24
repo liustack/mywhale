@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
@@ -32,7 +33,8 @@ type work struct {
 	dir      string
 	title    string
 	brief    string
-	outside  bool // begun by a turn that had read outside content
+	why      string // how a run of a routine came about, not kept
+	outside  bool   // begun by a turn that had read outside content
 
 	phase   task.Phase
 	note    string
@@ -191,8 +193,10 @@ type newTask struct {
 	limit        int64
 	origin       task.Origin
 	outside      bool
-	// card puts the task on a card there is, that of the run of a routine.
+	// card puts the task on a card there is, that of the run of a routine, and
+	// why says how the run came about.
 	card int64
+	why  string
 	// before is done once the task is on record, and has to succeed before
 	// anything is sent.
 	before func(taskID int64) error
@@ -231,7 +235,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return fail(err)
 	}
 	w := newWork(c.e, k)
-	w.work.outside = n.outside
+	w.work.outside, w.work.why = n.outside, n.why
 	w.tell("start", "")
 	if err := c.e.adoptWork(w); err != nil {
 		return fail(err)
@@ -280,7 +284,7 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 // brief gathers what a session needs to know of the task it works on.
 func (c *conversation) brief() (TaskBrief, error) {
 	ctx, k := c.e.ctx, c.work
-	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Note: k.note}
+	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Note: k.note, Run: k.why}
 	if home := c.e.whaleDir(c.whale); !within(k.dir, home) {
 		core, err := c.e.memories.Core(ctx, c.whale)
 		if err != nil {
@@ -670,8 +674,15 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	line := outcomeLine(k, why)
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
 	c.check(c.e.store.addNews(c.e.ctx, c.whale, taskNews(k, line.Body), outside))
+	run, status := c.work.run, routine.StatusInterrupted
+	if run != 0 {
+		status = runStatus(k.Phase, why)
+	}
 	c.inChat(func(main *conversation) {
 		main.unseen = true
+		if run != 0 {
+			main.check(main.endRun(run, status, line.Body))
+		}
 		main.add(line)
 		main.publish()
 	})

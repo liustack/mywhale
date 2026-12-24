@@ -1,0 +1,517 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+type (
+	// RoutineSpec is what the user can set about a routine. An empty Timezone
+	// is the user's own.
+	RoutineSpec = routine.Spec
+	// RoutineTrigger says when it runs: exactly one field is set.
+	RoutineTrigger = routine.Trigger
+	// Watch is a folder that sets a routine off when files in it are new or
+	// changed. Folders below it do not count, and neither does what changes
+	// while the application is closed.
+	Watch     = routine.Watch
+	RunStatus = routine.Status
+	RunCause  = routine.Cause
+)
+
+// Routine is something a whale does by itself.
+type Routine struct {
+	ID        int64
+	WhaleID   int64
+	MessageID int64 // with which the user asked for it, 0 when made by hand
+	RoutineSpec
+	Paused bool
+	Next   time.Time // zero when nothing is scheduled
+	Last   *Run
+}
+
+// Run is the record of one time a routine came up. It is also what its card in
+// the chat shows, which stays when the routine is deleted.
+type Run struct {
+	ID        int64     `json:"id"`
+	RoutineID int64     `json:"routine_id"`
+	Title     string    `json:"title"`
+	DueAt     time.Time `json:"due_at"`
+	Cause     RunCause  `json:"cause"`
+	Status    RunStatus `json:"status"`
+	Missed    int       `json:"missed"` // earlier times this one stands for as well
+	TaskID    int64     `json:"task_id"`
+	Tokens    int64     `json:"tokens"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at"`
+	Note      string    `json:"note"` // how it went
+}
+
+// Routines lists the routines of a whale, the oldest first.
+func (e *Engine) Routines(ctx context.Context, whaleID int64) ([]Routine, error) {
+	all, err := e.routines.List(ctx, whaleID, e.now())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Routine, len(all))
+	for i, s := range all {
+		out[i] = Routine{ID: s.ID, WhaleID: s.WhaleID, MessageID: s.MessageID, RoutineSpec: s.Spec, Paused: s.Paused, Next: s.Next}
+		if s.Last != nil {
+			last, err := e.viewRun(ctx, s.Title, *s.Last)
+			if err != nil {
+				return nil, err
+			}
+			out[i].Last = &last
+		}
+	}
+	return out, nil
+}
+
+func (e *Engine) routine(ctx context.Context, id int64) (Routine, error) {
+	r, err := e.routines.Get(ctx, id)
+	if err != nil {
+		return Routine{}, err
+	}
+	next, err := e.routines.Next(ctx, id, e.now())
+	return Routine{ID: r.ID, WhaleID: r.WhaleID, MessageID: r.MessageID, RoutineSpec: r.Spec, Paused: r.Paused, Next: next}, err
+}
+
+func (e *Engine) viewRun(ctx context.Context, title string, r routine.Run) (Run, error) {
+	used, err := e.spending.Run(ctx, r.ID)
+	return Run{
+		ID: r.ID, RoutineID: r.RoutineID, Title: title, DueAt: r.DueAt, Cause: r.Trigger, Status: r.Status, Missed: r.Missed,
+		TaskID: r.TaskID, Tokens: used.Sum(), StartedAt: r.StartedAt, EndedAt: r.EndedAt, Note: r.Note,
+	}, err
+}
+
+// RoutineRuns gives the history of a routine, the newest first.
+func (e *Engine) RoutineRuns(ctx context.Context, id int64) ([]Run, error) {
+	r, err := e.routines.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	all, err := e.routines.Runs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Run, len(all))
+	for i, x := range all {
+		if out[i], err = e.viewRun(ctx, r.Title, x); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// CreateRoutine is the user setting up a routine by hand.
+func (e *Engine) CreateRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
+	return e.createRoutine(ctx, whaleID, 0, spec)
+}
+
+func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec) (Routine, error) {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return Routine{}, err
+	}
+	if err := e.checkRoutine(&spec); err != nil {
+		return Routine{}, err
+	}
+	r, err := e.routines.Create(ctx, whaleID, messageID, spec)
+	if err != nil {
+		return Routine{}, err
+	}
+	e.routinesChanged(whaleID)
+	return e.routine(ctx, r.ID)
+}
+
+func (e *Engine) checkRoutine(spec *RoutineSpec) error {
+	spec.Timezone = cmp.Or(spec.Timezone, e.zoneName())
+	if path := spec.Trigger.Watch.Path; path != "" {
+		if _, err := realFolder(path); err != nil {
+			return fmt.Errorf("%w: %s", ErrFolder, path)
+		}
+	}
+	return nil
+}
+
+// zoneName is what the user's time zone is called. Go only calls it Local, and
+// a routine is to stay in the zone it was made in.
+func (e *Engine) zoneName() string {
+	if name := e.cfg.Location.String(); name != "Local" {
+		return name
+	}
+	if link, err := os.Readlink("/etc/localtime"); err == nil {
+		if _, name, ok := strings.Cut(link, "zoneinfo/"); ok {
+			return name
+		}
+	}
+	return "UTC"
+}
+
+// UpdateRoutine replaces what can be set. A new schedule counts from now.
+func (e *Engine) UpdateRoutine(ctx context.Context, id int64, spec RoutineSpec) (Routine, error) {
+	if err := e.checkRoutine(&spec); err != nil {
+		return Routine{}, err
+	}
+	r, err := e.routines.Update(ctx, id, spec)
+	if err != nil {
+		return Routine{}, err
+	}
+	e.routinesChanged(r.WhaleID)
+	return e.routine(ctx, id)
+}
+
+// PauseRoutine stops a routine from coming up, or lets it again. Times that
+// passed meanwhile are not made up.
+func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
+	r, err := e.routines.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if on {
+		err = e.routines.Pause(ctx, id)
+	} else {
+		err = e.routines.Resume(ctx, id)
+	}
+	if err == nil {
+		e.routinesChanged(r.WhaleID)
+	}
+	return err
+}
+
+// DeleteRoutine removes a routine and its history. A run under way goes on as
+// a long task.
+func (e *Engine) DeleteRoutine(ctx context.Context, id int64) error {
+	r, err := e.routines.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := e.routines.Delete(ctx, id); err != nil {
+		return err
+	}
+	e.routinesChanged(r.WhaleID)
+	return nil
+}
+
+// RunRoutine runs a routine now. Its schedule stays as it is, and a paused one
+// can be run too.
+func (e *Engine) RunRoutine(ctx context.Context, id int64) (Run, error) {
+	if !e.isOpen() {
+		return Run{}, ErrClosed
+	}
+	var out Run
+	err := e.schedule.call(ctx, func() error {
+		def, err := e.routines.Get(e.ctx, id)
+		if err != nil {
+			return err
+		}
+		r, err := e.routines.RunNow(e.ctx, id)
+		if err != nil {
+			return err
+		}
+		e.schedule.begin(r, "The user asked for this run by hand.")
+		out, err = e.viewRun(e.ctx, def.Title, r)
+		return err
+	})
+	return out, err
+}
+
+func (e *Engine) routinesChanged(whaleID int64) {
+	e.events.emit(Event{Kind: RoutinesChanged, WhaleID: whaleID})
+	e.schedule.post(e.schedule.look)
+}
+
+// startRun does a run as a long task, on the goroutine of the chat.
+func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) error {
+	ctx, e := c.e.ctx, c.e
+	card := c.runCard(def.Title, r)
+	limits, err := e.limits(ctx)
+	if err != nil {
+		return err
+	}
+	today, err := e.SpentToday(ctx)
+	if err != nil {
+		return err
+	}
+	if today.Used >= today.Cap {
+		return c.endRun(r.ID, routine.StatusOverCap, spendingText(today))
+	}
+	k, err := c.startWork(newTask{
+		title: def.Title, brief: def.Prompt, limit: cmp.Or(def.TokenCap, limits.Run), card: card, why: why,
+		origin: task.Origin{RoutineRunID: r.ID, MessageID: def.MessageID},
+		before: func(taskID int64) error { return e.routines.Start(ctx, r.ID, taskID) },
+	})
+	if err != nil {
+		return errors.Join(fmt.Errorf("engine: run %d, task %d: %w", r.ID, k.ID, err), c.endRun(r.ID, routine.StatusFailed, err.Error()))
+	}
+	return c.showRun(r.ID)
+}
+
+// runCard puts the card of a run into the chat, or brings the one there is up
+// to date, and gives its number.
+func (c *conversation) runCard(title string, r routine.Run) int64 {
+	v, err := c.e.viewRun(c.e.ctx, title, r)
+	if err != nil {
+		c.check(err)
+		return 0
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // only strings, numbers and times
+	}
+	n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindRoutine, Ref: r.ID, Body: runText(v, c.e.cfg.Location), Data: data, ClientKey: fmt.Sprintf("run-%d", r.ID)}
+	m, err := c.e.whales.Append(c.e.ctx, n)
+	if err != nil {
+		c.check(err)
+		return 0
+	}
+	if string(m.Data) == string(data) {
+		c.emitMessage(MessageAdded, m)
+		return m.ID
+	}
+	c.check(c.e.whales.UpdateCard(c.e.ctx, m.ID, n.Body, data))
+	c.changed(m.ID)
+	return m.ID
+}
+
+// showRun brings the card of a run up to date. One whose routine was deleted
+// stays as it was.
+func (c *conversation) showRun(id int64) error {
+	r, err := c.e.routines.Run(c.e.ctx, id)
+	if err == nil {
+		var def routine.Routine
+		if def, err = c.e.routines.Get(c.e.ctx, r.RoutineID); err == nil {
+			c.runCard(def.Title, r)
+			c.e.events.emit(Event{Kind: RoutinesChanged, WhaleID: c.whale})
+		}
+	}
+	if errors.Is(err, routine.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// endRun closes the record of a run. One that is closed keeps how it went, as
+// does a run whose task the user took up again later.
+func (c *conversation) endRun(id int64, status routine.Status, note string) error {
+	r, err := c.e.routines.Run(c.e.ctx, id)
+	if errors.Is(err, routine.ErrNotFound) {
+		return nil
+	}
+	if err != nil || r.Status != routine.StatusWaiting && r.Status != routine.StatusRunning {
+		return err
+	}
+	first, _, _ := strings.Cut(note, "\n")
+	if err := c.e.routines.Finish(c.e.ctx, id, status, cut(first, 300)); err != nil {
+		return err
+	}
+	c.e.schedule.post(func() { c.e.schedule.ended(r.RoutineID) })
+	return c.showRun(id)
+}
+
+// runStatus is how a run went by how its task ended.
+func runStatus(p task.Phase, why *Notice) routine.Status {
+	switch {
+	case p == task.Verified || p == task.Claimed:
+		return routine.StatusDone
+	case p == task.Failed:
+		return routine.StatusFailed
+	case why.Kind == NoticeOverLimit:
+		return routine.StatusOverCap
+	}
+	return routine.StatusInterrupted
+}
+
+func runText(r Run, loc *time.Location) string {
+	due := r.DueAt.In(loc).Format("01-02 15:04")
+	switch {
+	case r.Status == routine.StatusSkippedExpired:
+		return fmt.Sprintf("%s：错过了 %d 次，过了期限，没有补", r.Title, r.Missed+1)
+	case r.Status == routine.StatusOverCap && r.TaskID == 0:
+		return r.Title + "：" + r.Note
+	case r.Missed > 0:
+		return fmt.Sprintf("%s：错过了 %d 次，只补 %s 这一次", r.Title, r.Missed+1, due)
+	case r.Cause == routine.TriggerCatchUp:
+		return fmt.Sprintf("%s：晚了，补 %s 这一次", r.Title, due)
+	}
+	return r.Title
+}
+
+// reconcileRoutines tells of the runs the last run of the application was at.
+func (e *Engine) reconcileRoutines(ctx context.Context) error {
+	cut, err := e.routines.Reconcile(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range cut {
+		def, err := e.routines.Get(ctx, r.RoutineID)
+		if err != nil {
+			return err
+		}
+		e.byWhale[def.WhaleID].runCard(def.Title, r)
+	}
+	return nil
+}
+
+const notHere = tools.Refusal("Routines are only made and changed when the user asks for it in the chat. Say in your result what you would set up.")
+
+// asksForRoutine places a call that changes what happens later. It has to come
+// from the chat, and from a turn the user set off.
+func (b backend) asksForRoutine(ctx context.Context, c tools.Caller, tool string) (live, error) {
+	at, err := b.e.locate(ctx, c, tool)
+	if err == nil && (at.task != 0 || at.handoff != 0) {
+		err = notHere
+	}
+	return at, err
+}
+
+func (b backend) CreateRoutine(ctx context.Context, c tools.Caller, r tools.RoutineSpec) (tools.Routine, error) {
+	at, err := b.asksForRoutine(ctx, c, "routine_create")
+	if err != nil {
+		return tools.Routine{}, err
+	}
+	spec := RoutineSpec{Title: r.Title, Prompt: r.Prompt, Trigger: triggerOf(r.Trigger), Timezone: r.Timezone, TokenCap: r.TokenLimit, StaleAfter: r.StaleAfter}
+	if err := b.checkCap(ctx, spec.TokenCap); err != nil {
+		return tools.Routine{}, err
+	}
+	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec)
+	return toolRoutine(made), routineRefusal(err)
+}
+
+func (b backend) checkCap(ctx context.Context, tokens int64) error {
+	limits, err := b.e.limits(ctx)
+	if err == nil && tokens > limits.Run {
+		err = refuse("token_limit can be at most %d, which is what the user allows for a run. Leave it out to use that.", limits.Run)
+	}
+	return err
+}
+
+func triggerOf(t tools.Trigger) RoutineTrigger {
+	return RoutineTrigger{Cron: t.Cron, At: t.At, Watch: Watch{Path: t.Folder, Pattern: t.Pattern}}
+}
+
+func toolRoutine(r Routine) tools.Routine {
+	return tools.Routine{ID: r.ID, Paused: r.Paused, Next: r.Next, RoutineSpec: tools.RoutineSpec{
+		Title: r.Title, Prompt: r.Prompt, Timezone: r.Timezone, TokenLimit: r.TokenCap, StaleAfter: r.StaleAfter,
+		Trigger: tools.Trigger{Cron: r.Trigger.Cron, At: r.Trigger.At, Folder: r.Trigger.Watch.Path, Pattern: r.Trigger.Watch.Pattern},
+	}}
+}
+
+// routineRefusal turns a rule of routines into what the whale should do.
+func routineRefusal(err error) error {
+	switch {
+	case errors.Is(err, routine.ErrTooOften):
+		return refuse("Runs must be at least 5 minutes apart. Choose a slower schedule.")
+	case errors.Is(err, routine.ErrCron):
+		return refuse("cron is not valid. Give five fields: minute hour day month weekday, such as \"0 9 * * 1-5\".")
+	case errors.Is(err, routine.ErrPast):
+		return refuse("That time has passed. Give one in the future.")
+	case errors.Is(err, routine.ErrTimezone):
+		return refuse("timezone is not a known IANA name. Leave it out for the user's own.")
+	case errors.Is(err, routine.ErrTooMany):
+		return refuse("You have as many routines as there can be. Delete one the user no longer needs first.")
+	case errors.Is(err, routine.ErrRunActive):
+		return refuse("It is running already. Its result comes to the chat.")
+	case errors.Is(err, ErrFolder):
+		return refuse("watch_folder is not there. Give the absolute path of a folder that exists.")
+	}
+	return err
+}
+
+func (b backend) ListRoutines(ctx context.Context, c tools.Caller) ([]tools.Routine, error) {
+	all, err := b.e.Routines(ctx, c.WhaleID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]tools.Routine, len(all))
+	for i, r := range all {
+		out[i] = toolRoutine(r)
+	}
+	return out, nil
+}
+
+// ownRoutine finds a routine and refuses one of another whale.
+func (b backend) ownRoutine(ctx context.Context, c tools.Caller, id int64) (Routine, error) {
+	r, err := b.e.routine(ctx, id)
+	if errors.Is(err, routine.ErrNotFound) || err == nil && r.WhaleID != c.WhaleID {
+		return r, refuse("You have no routine #%d. Take the number from routine_list.", id)
+	}
+	return r, err
+}
+
+func (b backend) UpdateRoutine(ctx context.Context, c tools.Caller, u tools.RoutineChange) (tools.Routine, error) {
+	if _, err := b.asksForRoutine(ctx, c, "routine_update"); err != nil {
+		return tools.Routine{}, err
+	}
+	r, err := b.ownRoutine(ctx, c, u.ID)
+	if err != nil {
+		return tools.Routine{}, err
+	}
+	spec := r.RoutineSpec
+	if u.Title != nil {
+		spec.Title = *u.Title
+	}
+	if u.Prompt != nil {
+		spec.Prompt = *u.Prompt
+	}
+	if u.Trigger != nil {
+		spec.Trigger = triggerOf(*u.Trigger)
+	}
+	if u.Timezone != nil {
+		spec.Timezone = *u.Timezone
+	}
+	if u.StaleAfter != nil {
+		spec.StaleAfter = *u.StaleAfter
+	}
+	if u.TokenLimit != nil {
+		if err := b.checkCap(ctx, *u.TokenLimit); err != nil {
+			return tools.Routine{}, err
+		}
+		spec.TokenCap = *u.TokenLimit
+	}
+	if spec != r.RoutineSpec {
+		if r, err = b.e.UpdateRoutine(ctx, u.ID, spec); err != nil {
+			return tools.Routine{}, routineRefusal(err)
+		}
+	}
+	if u.Paused != nil {
+		if err := b.e.PauseRoutine(ctx, u.ID, *u.Paused); err != nil {
+			return tools.Routine{}, err
+		}
+		if r, err = b.e.routine(ctx, u.ID); err != nil {
+			return tools.Routine{}, err
+		}
+	}
+	return toolRoutine(r), nil
+}
+
+func (b backend) DeleteRoutine(ctx context.Context, c tools.Caller, id int64) error {
+	if _, err := b.asksForRoutine(ctx, c, "routine_delete"); err != nil {
+		return err
+	}
+	if _, err := b.ownRoutine(ctx, c, id); err != nil {
+		return err
+	}
+	return b.e.DeleteRoutine(ctx, id)
+}
+
+func (b backend) RunRoutine(ctx context.Context, c tools.Caller, id int64) error {
+	if _, err := b.asksForRoutine(ctx, c, "routine_run_now"); err != nil {
+		return err
+	}
+	if _, err := b.ownRoutine(ctx, c, id); err != nil {
+		return err
+	}
+	_, err := b.e.RunRoutine(ctx, id)
+	return routineRefusal(err)
+}

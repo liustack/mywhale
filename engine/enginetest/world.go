@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -30,6 +31,7 @@ type World struct {
 	config func(*engine.Config)
 	key    int
 	stop   func()
+	clock  clock
 
 	mu       sync.Mutex
 	events   []engine.Event
@@ -37,13 +39,26 @@ type World struct {
 	expected bool
 }
 
+// clock is that of the bubble, which can be put forward without the timers
+// noticing. That is what they see of a computer that slept.
+type clock struct {
+	engine.RealClock
+	ahead *atomic.Int64
+}
+
+func (c clock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
+
+// Pretend puts the clock forward as a computer that slept finds it. No timer
+// goes off for it.
+func (w *World) Pretend(d time.Duration) { w.clock.ahead.Add(int64(d)) }
+
 // Run gives f a world with a running engine. It fails when a goroutine of the
 // engine is left at the end, or when the engine logged an error that f did not
 // ask for with Logged.
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -71,7 +86,7 @@ func (w *World) boot(file string) {
 	w.DB = d
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
-		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC,
+		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
 		Log: func(err error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -271,6 +286,8 @@ func Line(m engine.Message) string {
 		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
 	case m.Task != nil && m.Outcome:
 		return fmt.Sprintf("task outcome %s: %s", m.Task.Phase, m.Text)
+	case m.Run != nil:
+		return fmt.Sprintf("routine %s: %s", m.Run.Status, m.Text)
 	case m.Task != nil:
 		return fmt.Sprintf("task %s: %s", m.Task.Phase, m.Task.Title)
 	case m.Notice != nil:

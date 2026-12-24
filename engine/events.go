@@ -20,6 +20,9 @@ const (
 	StatusChanged EventKind = "status_changed"
 	// TaskChanged carries the whole Task.
 	TaskChanged EventKind = "task_changed"
+	// RoutinesChanged says that the routines of WhaleID, or their runs, are to
+	// be read again.
+	RoutinesChanged EventKind = "routines_changed"
 	// WhalesChanged says that the list of whales is to be read again.
 	WhalesChanged EventKind = "whales_changed"
 	// MemoriesChanged says that memories of WhaleID, or the profile for 0,

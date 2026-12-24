@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
@@ -113,7 +114,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	out.Tokens = used.Sum()
 	if out.Origin.RunID != 0 {
 		run, err := e.routines.Run(ctx, out.Origin.RunID)
-		if err != nil {
+		if err != nil && !errors.Is(err, routine.ErrNotFound) { // it may have been deleted
 			return out, err
 		}
 		out.Origin.RoutineID = run.RoutineID

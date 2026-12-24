@@ -540,5 +540,8 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		}
 		c.showMemories()
 	}
-	return e.reconcileTasks(ctx)
+	if err := e.reconcileTasks(ctx); err != nil {
+		return err
+	}
+	return e.reconcileRoutines(ctx)
 }

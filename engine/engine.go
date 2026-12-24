@@ -117,6 +117,7 @@ type Engine struct {
 	stopTools func() error
 
 	keeper   *keeper
+	schedule *schedule
 	health   health
 	events   hub
 	sessions sessions
@@ -158,6 +159,7 @@ func New(cfg Config) (*Engine, error) {
 	e.artifacts = artifact.NewStore(cfg.DB, now)
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
+	e.schedule = newSchedule(e)
 	e.health = health{e: e, items: map[healthKey]HealthItem{}}
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
@@ -216,6 +218,8 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.spawn(c.run)
 	}
 	e.keeper.post(e.keeper.start)
+	e.spawn(e.schedule.run)
+	e.schedule.post(e.schedule.look)
 	return nil
 }
 
@@ -232,6 +236,7 @@ func (e *Engine) Close() error {
 	e.mu.Unlock()
 	var errs []error
 	if started {
+		e.schedule.shut()
 		e.keeper.shut()
 		// What a whale wrote up to now is kept, and nothing after: how a turn
 		// ends once dsh is told to quit is not how it would have ended. Long

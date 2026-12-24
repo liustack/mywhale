@@ -42,7 +42,8 @@ type Message struct {
 	Tool   *ToolUse // for whale.KindTool
 	Ask    *Ask     // for whale.KindApproval and whale.KindQuestion
 	Notice *Notice  // for whale.KindSystem, and an Outcome that has a reason
-	Task   *Task    // for whale.KindTask, as it is now
+	Run    *Run     // for whale.KindRoutine
+	Task   *Task    // for whale.KindTask and a Run that has one, as it is now
 	// Outcome marks the line at the end of a long task, next to the card it
 	// began with.
 	Outcome bool
@@ -91,6 +92,8 @@ const (
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
 	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over
 	NoticeMemory      NoticeKind = "memory"       // see Memory
+	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read
+	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
 )
 
 // Notice is what the application itself put into the conversation.
@@ -172,6 +175,17 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		out.Task = &k
+	case whale.KindRoutine:
+		if err := json.Unmarshal(m.Data, &out.Run); err != nil {
+			return out, err
+		}
+		if out.Run.TaskID != 0 {
+			k, err := e.Task(ctx, out.Run.TaskID)
+			if err != nil {
+				return out, err
+			}
+			out.Task = &k
+		}
 	}
 	return out, nil
 }
