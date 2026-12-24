@@ -105,6 +105,14 @@ func (c *conversation) publish() {
 		c.publishWork()
 		return
 	}
+	if at, had := c.at(), chatAt(""); true {
+		if v, ok := c.e.chatsAt.Swap(c.whale, at); ok {
+			had = v.(chatAt)
+		}
+		if at != had {
+			defer c.e.noteBusy()
+		}
+	}
 	s := c.currentStatus()
 	if _, known := c.e.statuses.Load(c.whale); known && s == c.status {
 		return
@@ -349,6 +357,7 @@ func (c *conversation) dismiss() {
 	e.sessions.closeWhale(c.whale)
 	e.batches.Delete(c.whale)
 	e.statuses.Delete(c.whale)
+	e.chatsAt.Delete(c.whale)
 	for id := range c.asks {
 		e.cards.Delete(id)
 	}

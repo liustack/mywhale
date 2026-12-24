@@ -39,7 +39,6 @@ type work struct {
 	phase   task.Phase
 	note    string
 	tokens  int64
-	held    bool // dsh has to be restarted first, and others are at work
 	ending  *ending
 	left    []string       // could not be stopped
 	stray   bool           // some of it dsh had not told of, so no signal will say that it ended
@@ -237,6 +236,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 	w := newWork(c.e, k)
 	w.work.outside, w.work.why = n.outside, n.why
 	w.tell("start", "")
+	c.e.workStates.Store(k.ID, workState{who: w.who(), title: k.Title, phase: k.Phase}) // it counts from here on
 	if err := c.e.adoptWork(w); err != nil {
 		return fail(err)
 	}
@@ -358,7 +358,7 @@ func (c *conversation) publishWork() {
 	}
 	c.syncPhase()
 	s := workState{
-		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens, held: k.held && k.atWork(),
+		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens, held: c.held && k.atWork(),
 		stopping: k.ending != nil && k.ending.to == task.Stopped, left: strings.Join(k.left, "\n"),
 	}
 	if s == k.shown {
@@ -378,6 +378,7 @@ func (c *conversation) publishWork() {
 		c.emitMessage(MessageChanged, m)
 	}
 	c.inChat(func(main *conversation) { main.publish() })
+	c.e.noteBusy()
 }
 
 // inChat runs f on the goroutine of the chat, which a task never waits for.
@@ -502,6 +503,7 @@ func (c *conversation) dismissWork() {
 	c.abandon()
 	c.e.keeper.leave(c.who())
 	c.inChat(func(main *conversation) { main.publish() })
+	c.e.noteBusy()
 }
 
 // still says that nothing of the session runs or is about to.

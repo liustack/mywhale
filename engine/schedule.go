@@ -63,6 +63,9 @@ func (e *Engine) Woke() { e.schedule.post(e.schedule.look) }
 func (s *schedule) look() {
 	ctx := s.e.ctx
 	s.noTimer()
+	if s.e.keeper.isBarred() {
+		return // it is looked again once that is over
+	}
 	now := s.e.now()
 	start, skipped, err := s.e.routines.Check(ctx, now)
 	if err != nil {
@@ -87,9 +90,14 @@ func (s *schedule) look() {
 	}
 	wait := lookAtMost
 	if !next.IsZero() {
-		wait = min(wait, max(next.Sub(s.e.now()), 0))
+		in := max(next.Sub(s.e.now()), 0)
+		wait = min(wait, in)
+		if in > soon {
+			wait = min(wait, in-soon) // from then on it counts as busy
+		}
 	}
 	s.lookIn(wait)
+	s.e.noteBusy()
 }
 
 func (s *schedule) lookIn(d time.Duration) {
@@ -185,6 +193,10 @@ func (s *schedule) watchLater() {
 	s.noWatch = s.e.cfg.Clock.AfterFunc(watchEvery, func() {
 		s.post(func() {
 			if s.watchesOn = len(s.watches) > 0; !s.watchesOn {
+				return
+			}
+			if s.e.keeper.isBarred() {
+				s.watchLater()
 				return
 			}
 			for _, id := range slices.Sorted(maps.Keys(s.watches)) {

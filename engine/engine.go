@@ -127,6 +127,8 @@ type Engine struct {
 	statuses sync.Map // whale to Status
 	// workStates is long task to workState, for as long as it is in memory.
 	workStates sync.Map
+	chatsAt    sync.Map // whale to chatAt
+	busy       busyNote
 
 	mu      sync.Mutex
 	byWhale map[int64]*conversation

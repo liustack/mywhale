@@ -143,6 +143,16 @@ func (w *World) Restart() {
 	w.boot("whales.db")
 }
 
+// Reopen starts again after the test has closed the engine itself.
+func (w *World) Reopen() {
+	w.T.Helper()
+	w.stop()
+	if err := w.DB.Close(); err != nil {
+		w.T.Error(err)
+	}
+	w.boot("whales.db")
+}
+
 // Kill is Restart after a power cut: the engine starts from the database as it
 // is at this moment.
 func (w *World) Kill() {

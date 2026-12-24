@@ -40,7 +40,8 @@ type keeper struct {
 	// there are any the others start nothing new, or a busy pod would keep them
 	// out for good. Chats go on all the same while a long task is at work, as
 	// that may take hours.
-	needs map[int64]bool
+	needs  map[int64]bool
+	barred bool // see Hold
 	// resident is what the running dsh has as resident memories of a whale.
 	resident map[int64]string
 	problem  Problem // why it is not tried any more
@@ -84,7 +85,7 @@ func (k *keeper) admit(w who, folder string) (pass, verdict) {
 	switch {
 	case k.problem != "":
 		return pass{}, refused
-	case k.running == nil || k.closed:
+	case k.running == nil || k.closed || k.barred:
 		return pass{}, wait
 	}
 	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(w.whale) })
@@ -103,6 +104,19 @@ func (k *keeper) admit(w who, folder string) (pass, verdict) {
 	}
 	k.active[w] = true
 	return pass{k.gen, p}, goAhead
+}
+
+// bar keeps everything new from starting, or lets it again.
+func (k *keeper) bar(on bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.barred = on
+}
+
+func (k *keeper) isBarred() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.barred
 }
 
 func (k *keeper) tasksAtWork() bool {
@@ -156,7 +170,7 @@ func (k *keeper) forgetResident(whaleID int64) {
 func (k *keeper) isOpen() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.running != nil && !k.closed
+	return k.running != nil && !k.closed && !k.barred
 }
 
 // why gives the problem that keeps dsh from being started.
