@@ -84,30 +84,29 @@ func IconButton(symbol, label string, do func()) ui.Element {
 	return b
 }
 
-// Glass 让一个元素变成浮在内容上的玻璃：工具栏、输入区、浮出来的小按钮。
+// Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：提示、回到最新、拖文件时的那句话。
 // 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。
 func Glass(el ui.Element, radius float32) ui.Element {
-	return el.Style(s.Radius(radius), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{Tint: theme.GlassInk})
+	return el.Style(s.Radius(radius), s.BorderWidth(theme.Thread), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{Tint: theme.GlassInk})
 }
 
-// Edge 盖在滚动内容的边上，让内容从控件底下淡出去，不画分割线。
-func Edge[H s.LengthValue](height H, bottom bool) ui.Element {
-	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(height))
+// Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
+func Edge(solid func() float32, bottom bool) ui.Element {
+	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))
 	if bottom {
 		e.Style(s.Bottom(0))
 	} else {
 		e.Style(s.Top(0))
 	}
-	// 靠边的全实，靠里的一段淡出去。控件多高都淡同样长，内容不会从控件底下又露出来。
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
-		solid := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
-		fade := ui.Rect{X: r.X, Y: r.Y + solid.H, W: r.W, H: r.H - solid.H}
+		full := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
+		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W, H: r.H - full.H}
 		from, to := theme.Canvas, theme.Canvas.Alpha(0)
 		if bottom {
-			solid.Y, fade.Y = r.Y+r.H-solid.H, r.Y
+			full.Y, fade.Y = r.Y+r.H-full.H, r.Y
 			from, to = to, from
 		}
-		p.Fill(solid, theme.Canvas, 0)
+		p.Fill(full, theme.Canvas, 0)
 		p.FillGradient(fade, ui.LinearGradient{From: from, To: to, Angle: 180}, 0)
 	})
 }
@@ -222,7 +221,7 @@ func Toasts(place s.Attr) {
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.PassThrough(true).Style(s.Position(s.Absolute), s.Align(s.Center), s.Gap(theme.SM), place)
 	}, func(t ui.ToastParts) {
-		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.MD), s.MinHeight(theme.Capsule), s.MaxWidth(s.Fill), s.Padding(theme.XS+1, theme.XS+1, theme.XS+1, theme.LG), s.Background(theme.Raised), Arrive)
+		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.MD), s.MinHeight(theme.ToastHeight), s.MaxWidth(s.Fill), s.Padding(theme.XS+1, theme.XS+1, theme.XS+1, theme.LG), s.Background(theme.Raised), Arrive)
 		t.Root.Children(func() {
 			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), s.PaddingRight(theme.MD)).Children(func() {
 				if t.Type == "error" {

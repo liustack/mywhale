@@ -17,15 +17,15 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// title 是顶上那个胶囊念出来的话，说明你正看着谁。
+// title 是工具栏上的标题念出来的话，说明你正看着谁。
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleButton && a.Bounds.Y < theme.BarHeight && a.Bounds.H == theme.Capsule {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Role == ui.RoleButton && a.Bounds.H == theme.BarTitle) {
 			return a.Name
 		}
 	}
-	t.Fatal("顶上没有胶囊")
+	t.Fatal("工具栏上没有标题")
 	return ""
 }
 
@@ -287,12 +287,12 @@ func TestInspectorTurnsBackMidway(t *testing.T) {
 
 func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	d := open(t, setup{})
-	d.Resize(theme.FoldInspector-1, 700)
+	d.Resize(theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
 	if d.HasText("催问邮件.md") || !d.HasText("译员") {
 		t.Error("窄了先收右栏，左栏还在")
 	}
-	d.Resize(theme.FoldSidebar-1, 700)
+	d.Resize(theme.SidebarWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
 	if d.HasText("译员") {
 		t.Error("再窄就收左栏")
@@ -584,5 +584,58 @@ func TestTextSizeKeepsYourPlace(t *testing.T) {
 	d.Advance(settle)
 	if now := d.win.Now().Places[fake.Main].Entry; now != was {
 		t.Errorf("放大以后，画面顶上从第 %d 条变成第 %d 条", was, now)
+	}
+}
+
+// 栏边上的线能拖，双击回到原来的宽，窗口再开还是你拖成的样子。对话始终留得下。
+func TestColumnsDragAndStay(t *testing.T) {
+	d := open(t, setup{history: 40})
+	seam := func(name string) ui.AccessInfo {
+		t.Helper()
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleSplitter && a.Name == name {
+				return a
+			}
+		}
+		t.Fatalf("找不到%s", name)
+		return ui.AccessInfo{}
+	}
+	mid := func(name string) ui.Point {
+		b := seam(name).Bounds
+		return ui.Point{X: b.X + b.W/2, Y: 300}
+	}
+	drag := func(name string, by float32) float32 {
+		at := mid(name)
+		d.Drag(at, ui.Point{X: at.X + by, Y: at.Y})
+		d.Advance(time.Second)
+		return mid(name).X
+	}
+	if x := mid("左栏的宽").X; x != theme.SidebarWidth {
+		t.Fatalf("左栏的边在 %v，期望 %v", x, theme.SidebarWidth)
+	}
+	if x := drag("左栏的宽", 60); x != theme.SidebarWidth+60 {
+		t.Errorf("往右拖 60，左栏的边在 %v", x)
+	}
+	if x := drag("左栏的宽", -500); x != theme.SidebarLeast {
+		t.Errorf("拖到底，左栏的边在 %v，期望停在 %v", x, theme.SidebarLeast)
+	}
+	if x := drag("右栏的宽", -900); x != theme.WindowWidth-theme.InspectorMost {
+		t.Errorf("往左拖到底，右栏的边在 %v，期望停在 %v", x, theme.WindowWidth-theme.InspectorMost)
+	}
+	drag("左栏的宽", 900)
+	left, right := mid("左栏的宽").X, mid("右栏的宽").X
+	if right-left < theme.TalkLeast {
+		t.Errorf("对话只剩 %v 宽", right-left)
+	}
+	again := open(t, setup{history: 40, saved: d.win.Now()})
+	d = again
+	if x := mid("左栏的宽").X; x != left {
+		t.Errorf("再开以后左栏的边在 %v，关之前是 %v", x, left)
+	}
+	d.PressButton(mid("左栏的宽"), 0, 2)
+	d.ReleaseButton(mid("左栏的宽"), 0)
+	d.Advance(time.Second)
+	if x := mid("左栏的宽").X; x != theme.SidebarWidth {
+		t.Errorf("双击以后左栏的边在 %v，期望回到 %v", x, theme.SidebarWidth)
 	}
 }

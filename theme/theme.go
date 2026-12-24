@@ -20,7 +20,8 @@ var (
 	Canvas = pair("#ffffff", "#10161b") // 对话的底
 	Sheet  = pair("#f3f6f8", "#182027") // 卡片、代码块
 	Well   = pair("#e9eef1", "#0b1014") // 卡片里再陷下去的一块
-	Panel  = pair("#f5f7f9", "#151c22") // 右侧栏，和拿不到玻璃材质时的左栏
+	Panel  = pair("#f1f4f6", "#151c22") // 左栏，拿不到系统材质，或者盖在对话上的时候
+	Field  = pair("#ffffff", "#161e25") // 输入框
 	Raised = pair("#ffffff", "#212b33") // 浮层
 )
 
@@ -35,6 +36,8 @@ var (
 // 线和悬停。
 var (
 	Line    = s.LightDark(s.RGBA(19, 32, 43, 0.09), s.RGBA(214, 230, 242, 0.10))
+	Seam    = s.LightDark(s.RGBA(19, 32, 43, 0.13), s.RGBA(0, 0, 0, 0.55))       // 栏和栏之间
+	Rim     = s.LightDark(s.RGBA(19, 32, 43, 0.20), s.RGBA(214, 230, 242, 0.20)) // 输入框的边
 	Hover   = s.LightDark(s.RGBA(19, 32, 43, 0.05), s.RGBA(214, 230, 242, 0.07))
 	Pressed = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.12))
 	Track   = s.LightDark(s.RGBA(19, 32, 43, 0.20), s.RGBA(214, 230, 242, 0.24)) // 开关关着的时候
@@ -42,8 +45,8 @@ var (
 	Chosen  = s.LightDark(s.RGBA(19, 32, 43, 0.085), s.RGBA(214, 230, 242, 0.12))
 )
 
-// GlassTint 给系统玻璃上一层我们的墨色。系统自己的深色玻璃偏亮偏灰，小字看不清。
-var GlassTint = s.LightDark(s.RGBA(245, 248, 250, 0.45), s.RGBA(16, 24, 31, 0.80))
+// SidebarTint 给系统的侧栏材质上一层我们的墨色。系统自己的深色偏亮偏灰，小字看不清。
+var SidebarTint = s.LightDark(s.RGBA(245, 248, 250, 0.45), s.RGBA(16, 24, 31, 0.80))
 
 // GlassInk 给浮着的控件上的玻璃一点墨色，不然深色下是发闷的中灰。
 var GlassInk = s.LightDark(s.RGBA(255, 255, 255, 0), s.RGBA(24, 38, 50, 0.62))
@@ -136,7 +139,7 @@ const (
 )
 
 // EdgeFade 是滚动边缘淡出去的那一段有多长，再往外全实。
-const EdgeFade float32 = 36
+const EdgeFade float32 = 20
 
 // 尺寸。
 const (
@@ -145,44 +148,49 @@ const (
 	WindowMinWidth  float32 = 560
 	WindowMinHeight float32 = 420
 
+	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收右栏，再收左栏。
 	SidebarWidth   float32 = 264
+	SidebarLeast   float32 = 220
+	SidebarMost    float32 = 400
 	InspectorWidth float32 = 296
-	PanelInset     float32 = 8  // 玻璃面板离窗口边
-	PanelHead      float32 = 36 // 左栏顶上一行，和红绿灯同一条中线
-	BarHeight      float32 = 52
-	Column         float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
-	BubbleShare    float32 = 78  // 你的话最宽占这一栏的百分之几
-	RowHeight      float32 = 56
-	RowInset       float32 = 10
-	TrayRow        float32 = 38
-	Capsule        float32 = 38 // 顶上正中的胶囊和查找条
-	ComposerOut    float32 = 0  // 输入区比正文栏每边宽出多少
-	FindWidth      float32 = 180
-	LineSmall      float32 = 18 // 小字一行，也是计数的高度
-	SheetSmall     float32 = 320
-	JumpWidth      float32 = 560
-	JumpHeight     float32 = 380
-	Control        float32 = 28
-	LineRow        float32 = 34 // 卡片里一行文件、一个输入框
-	Composer       float32 = 44
-	FaceRow        float32 = 36
-	FaceBar        float32 = 28
-	FaceSmall      float32 = 24
-	FaceInline     float32 = 18
-	FacePanel      float32 = 64
-	FaceHero       float32 = 88
-	SendButton     float32 = 30
-	StopSquare     float32 = 10
-	ToggleWidth    float32 = 30
-	ToggleHeight   float32 = 18
-	FieldInset     float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
-	TrayThumb      float32 = 48
-	Latest         float32 = 34
-	Thumb          float32 = 220 // 图片附件最长的一边
+	InspectorLeast float32 = 248
+	InspectorMost  float32 = 440
+	TalkLeast      float32 = 480
+	Grip           float32 = 8   // 栏边上能抓住的一条有多宽
+	Nudge          float32 = 10  // 箭头键一次挪多少
+	Thread         float32 = 0.5 // 栏和栏之间的线
 
-	// 窗口窄到这里，先收右栏，再收左栏。
-	FoldInspector float32 = 1040
-	FoldSidebar   float32 = 760
+	BarHeight    float32 = 52  // 工具栏，和红绿灯同一条中线
+	BarTitle     float32 = 44  // 工具栏上的标题
+	Column       float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
+	BubbleShare  float32 = 78  // 你的话最宽占这一栏的百分之几
+	RowHeight    float32 = 56
+	RowInset     float32 = 10
+	TrayRow      float32 = 38
+	ToastHeight  float32 = 38
+	ComposerOut  float32 = 0 // 输入区比正文栏每边宽出多少
+	FindWidth    float32 = 180
+	LineSmall    float32 = 18 // 小字一行，也是计数的高度
+	SheetSmall   float32 = 320
+	JumpWidth    float32 = 560
+	JumpHeight   float32 = 380
+	Control      float32 = 28
+	LineRow      float32 = 34 // 卡片里一行文件、一个输入框
+	Composer     float32 = 44
+	FaceRow      float32 = 36
+	FaceBar      float32 = 28
+	FaceSmall    float32 = 24
+	FaceInline   float32 = 18
+	FacePanel    float32 = 64
+	FaceHero     float32 = 88
+	SendButton   float32 = 30
+	StopSquare   float32 = 10
+	ToggleWidth  float32 = 30
+	ToggleHeight float32 = 18
+	FieldInset   float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
+	TrayThumb    float32 = 48
+	Latest       float32 = 34
+	Thumb        float32 = 220 // 图片附件最长的一边
 )
 
 func spring(ms int, bounce float64) ui.Animation {

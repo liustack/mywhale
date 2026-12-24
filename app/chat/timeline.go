@@ -48,8 +48,8 @@ func (v *Stage) options() *markdown.Options {
 	return &v.md
 }
 
-// headroom 是对话顶上给浮着的那排控件让出的地方。
-const headroom = theme.BarHeight + theme.SM
+// headroom 是对话顶上给工具栏让出的地方。
+const headroom = theme.BarHeight + theme.MD
 
 // Timeline 画一条对话。
 func Timeline(t *Thread, v *Stage) {
@@ -66,7 +66,7 @@ func Timeline(t *Thread, v *Stage) {
 		}).FollowEnd().EstimatedRowHeight(96).Label("对话")
 		t.list.AlwaysBounce() // 话少时也拉得动，和「信息」一样
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
-			return s.Padding(headroom, theme.XL, v.Foot.Get()+theme.LG, theme.XL)
+			return s.Padding(headroom, theme.XL, v.Foot.Get()+theme.XL, theme.XL)
 		}))
 	})
 	t.restore()

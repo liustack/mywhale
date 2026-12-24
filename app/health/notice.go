@@ -40,8 +40,8 @@ func Banner(p Problem, m Monitor) {
 	if p == Offline || p == NoMemory {
 		ink = theme.Secondary
 	}
-	row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center), s.Padding(theme.SM, theme.SM, theme.SM, theme.LG), kit.Arrive)
-	kit.Glass(row, theme.RadiusPanel).Children(func() {
+	row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center), s.Padding(theme.SM, theme.SM, theme.SM, theme.LG), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), kit.Arrive)
+	row.Children(func() {
 		kit.Icon(w.icon, theme.IconBar, ink)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(w.title).Style(theme.Strong)

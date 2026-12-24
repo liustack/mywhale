@@ -24,7 +24,8 @@ func (w *Window) inspector() {
 		rs := kit.Follow(w.sv.Routines.Watch, func() []routines.Routine { return w.sv.Routines.Routines(id) })
 		ms := kit.Follow(w.sv.Memories.Watch, func() []memories.Memory { return w.sv.Memories.Memories(id) })
 		fs := kit.Follow(w.sv.Artifacts.Watch, func() []artifacts.File { return w.sv.Artifacts.Files(id) })
-		ui.ScrollView().Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.XL, theme.SM, theme.LG, theme.SM), s.Gap(theme.XL)).Children(func() {
+		at := ui.NewScrollState()
+		ui.ScrollView().TrackScroll(at).Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight-theme.SM, theme.SM, theme.LG, theme.SM), s.Gap(theme.XL)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Children(func() {
 				ui.DynamicOn(func() string { return k().Name }, func(name string) {
 					whales.Face(ui.Untrack(k).Look, name, func() whales.State { return k().State }, theme.FacePanel)
@@ -40,5 +41,8 @@ func (w *Window) inspector() {
 				ui.Text("长活、记忆和产物会出现在这里").Style(theme.Caption, s.TextAlign(s.Center), s.Width(s.Fill))
 			})
 		})
+		// 滚起来了才淡，停在顶上时头像是完整的。
+		kit.Edge(func() float32 { return theme.BarHeight - theme.SM }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
 	})
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight))
 }
