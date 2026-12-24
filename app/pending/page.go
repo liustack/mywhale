@@ -23,7 +23,7 @@ type Page struct {
 // View 画这一页。
 func (p *Page) View() {
 	ui.Show(func() bool { return len(p.Items.Get()) == 0 }, p.clear, func() {
-		ui.ScrollView().Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.XL, theme.XL, theme.XXL, theme.XL), s.Align(s.Center)).Children(func() {
+		ui.ScrollView().AlwaysBounce().Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.XL, theme.XL, theme.XXL, theme.XL), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(p.Items, func(it Item) int64 { return it.ID }, p.item)
 			})

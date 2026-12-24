@@ -71,6 +71,7 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		RowLabel(func(id int64) string { return Describe(r.Find(id)) }).
 		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Padding(0, theme.RowInset), s.Justify(s.Center))).
 		Label("鲸鱼")
+	list.AlwaysBounce()
 	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	ui.Effect(func() { list.RowHeight(theme.RowHeight * theme.Ratio()) })
 }
