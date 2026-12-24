@@ -129,6 +129,7 @@ type QuoteFinder interface {
 // model has no say in it.
 type Evidence struct {
 	Speaker   int64 // the whale that is writing
+	Task      int64 // the long task it is writing in, 0 for its main chat
 	MessageID int64 // the user message the turn answers, 0 for none
 	// ExternalSeen: since the last user message the whale read a web page, a
 	// file or a tool result.

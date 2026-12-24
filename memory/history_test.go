@@ -277,3 +277,70 @@ func TestChangesSince(t *testing.T) {
 		t.Fatalf("changes = %+v cursor %d", changes, next)
 	}
 }
+
+func TestCursorIsWhereNothingIsNew(t *testing.T) {
+	f := newFixture(t)
+	at, err := f.s.Cursor(ctx)
+	if err != nil || at != 0 {
+		t.Fatalf("Cursor of an empty store = %d, %v", at, err)
+	}
+	f.said("周报用中文")
+	if at, err = f.s.Cursor(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, next, err := f.s.ChangesSince(ctx, whale, at); err != nil || len(got) != 0 || next != at || at == 0 {
+		t.Fatalf("since %d: %+v, %d, %v", at, got, next, err)
+	}
+	f.said("reply in English")
+	if got, _, err := f.s.ChangesSince(ctx, whale, at); err != nil || len(got) != 1 {
+		t.Fatalf("since %d: %+v, %v", at, got, err)
+	}
+}
+
+func TestABatchByNumber(t *testing.T) {
+	f := newFixture(t)
+	s, id := f.batch("整理")
+	b, err := f.s.Batch(ctx, id)
+	if err != nil || b.ID != id || b.WhaleID != whale || b.Note != "整理" || b.Cause != "compaction" || len(b.Changes) != 0 {
+		t.Fatalf("an empty batch: %+v, %v", b, err)
+	}
+	if _, err := s.Write(ctx, memory.Draft{WhaleID: whale, Kind: memory.Fact, Content: "a"}, f.evidence()); err != nil {
+		t.Fatal(err)
+	}
+	f.said("周报用中文") // no part of it
+	if b, err = f.s.Batch(ctx, id); err != nil || len(b.Changes) != 1 || b.Changes[0].After.Content != "a" {
+		t.Fatalf("batch: %+v, %v", b, err)
+	}
+	_, err = f.s.Batch(ctx, 999)
+	wantErr(t, err, memory.ErrNotFound)
+}
+
+func TestAChangeSaysWhichLongTaskMadeIt(t *testing.T) {
+	f := newFixture(t)
+	inTask := f.evidence()
+	inTask.Task = 7
+	r, err := f.s.Write(ctx, memory.Draft{WhaleID: whale, Kind: memory.Fact, Content: "a"}, inTask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Revise(ctx, r.Memory.ID, "b", f.evidence()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.WhaleDelete(ctx, r.Memory.ID, inTask); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Restore(ctx, r.Memory.ID); err != nil { // the user
+		t.Fatal(err)
+	}
+	var tasks []int64
+	all, _, err := f.s.ChangesSince(ctx, whale, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range all {
+		tasks = append(tasks, c.Task)
+	}
+	if !slices.Equal(tasks, []int64{7, 0, 7, 0}) {
+		t.Errorf("tasks = %v", tasks)
+	}
+}
