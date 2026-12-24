@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,10 +16,19 @@ type Change struct {
 	ID      int64 // grows with time, the cursor of ChangesSince
 	BatchID int64
 	Op      string
+	By      int64   // the whale that made it, 0 for the user
 	Before  *Memory // nil for a new memory
 	After   Memory
 	At      time.Time
 }
+
+// ChangeFilter narrows ChangesSince.
+type ChangeFilter int
+
+// ByWhale keeps only what that whale itself wrote or changed, leaving out the
+// user's own hand and other whales. It is what the conversation shows, a line
+// each, with After.Quote, After.Origin, After.Resident and BatchID.
+const ByWhale ChangeFilter = 1
 
 // Batch is a set of changes made together.
 type Batch struct {
@@ -89,9 +99,14 @@ func (s *Store) Batches(ctx context.Context, whaleID int64, limit int) ([]Batch,
 
 // ChangesSince returns the changes after cursor to what a whale can see, its
 // own memories and the profile, oldest first, and the cursor to pass next
-// time. A cursor of 0 means from the beginning.
-func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64) ([]Change, int64, error) {
-	all, err := changes(ctx, s.db, `WHERE whale_id IN (0, ?) AND id > ?`, whaleID, cursor)
+// time. A cursor of 0 means from the beginning. ByWhale narrows the list.
+func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64, only ...ChangeFilter) ([]Change, int64, error) {
+	where, args := `WHERE whale_id IN (0, ?) AND id > ?`, []any{whaleID, cursor}
+	if slices.Contains(only, ByWhale) {
+		// A whale can change nothing outside what it sees.
+		where, args = where+` AND by_whale = ?`, append(args, whaleID)
+	}
+	all, err := changes(ctx, s.db, where, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,7 +117,7 @@ func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64) ([]Chan
 }
 
 func changes(ctx context.Context, q querier, where string, args ...any) ([]Change, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at
+	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale
 		FROM memory_changes `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -114,7 +129,7 @@ func changes(ctx context.Context, q querier, where string, args ...any) ([]Chang
 		var before sql.NullString
 		var after string
 		var at int64
-		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at); err != nil {
+		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By); err != nil {
 			return nil, err
 		}
 		if before.Valid {
@@ -250,6 +265,7 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 		if err := whaleMay(old, e); err != nil {
 			return err
 		}
+		t.by = e.Speaker
 		m := old
 		if m.Content != content {
 			m.Content, m.UpdatedAt = content, t.now

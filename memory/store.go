@@ -89,6 +89,7 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 				return ErrUnconfirmed
 			}
 		}
+		t.by = e.Speaker
 		var err error
 		res.Memory, err = t.add(m, d.Replaces)
 		return err
@@ -270,6 +271,7 @@ type txn struct {
 	now        time.Time
 	batch      int64
 	batchWhale int64 // -1 for the owner of the first memory saved
+	by         int64 // the whale making the change, 0 for the user
 	used       map[int64]int
 }
 
@@ -423,9 +425,9 @@ func (t *txn) log(op string, before *Memory, after Memory) error {
 		return err
 	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO memory_changes
-		(batch_id, memory_id, whale_id, op, before, after, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now))
+		(batch_id, memory_id, whale_id, op, before, after, created_at, by_whale)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now), t.by)
 	return err
 }
 

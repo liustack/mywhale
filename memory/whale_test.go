@@ -87,3 +87,47 @@ func TestWhaleInACleanTurn(t *testing.T) {
 	wantErr(t, f.s.WhaleDelete(ctx, theirs.ID, e), memory.ErrNotYours)
 	wantErr(t, f.s.WhaleSetResident(ctx, theirs.ID, true, e), memory.ErrNotYours)
 }
+
+func TestChangesSinceByWhale(t *testing.T) {
+	f := newFixture(t)
+	said := f.said("周报用中文") // by the whale
+	if err := f.s.Edit(ctx, said.ID, "user's edit"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteByUser(ctx, memory.UserDraft{Kind: memory.Fact, Content: "by hand"}); err != nil {
+		t.Fatal(err)
+	}
+	// Another whale writes to the profile: not a line in this conversation.
+	if _, err := f.s.Write(ctx, memory.Draft{Kind: memory.Fact, Content: "theirs"}, memory.Evidence{Speaker: other, Quotes: f.chat}); err != nil {
+		t.Fatal(err)
+	}
+	s, batch := f.batch("整理")
+	if err := s.WhaleDelete(ctx, said.ID, f.evidence()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, cursor, err := f.s.ChangesSince(ctx, whale, 0, memory.ByWhale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Op != "add" || got[1].Op != "delete" || got[1].BatchID != batch {
+		t.Fatalf("changes = %+v", got)
+	}
+	a := got[0].After
+	if got[0].By != whale || a.Quote != "周报用中文" || a.MessageID != 11 || a.Origin != memory.FromUser || !a.Resident {
+		t.Errorf("first line = %+v", got[0])
+	}
+	if again, next, err := f.s.ChangesSince(ctx, whale, cursor, memory.ByWhale); err != nil || len(again) != 0 || next != cursor {
+		t.Errorf("after the cursor: %+v %d %v", again, next, err)
+	}
+}
+
+// last returns the newest change a whale made.
+func (f *fixture) last() []memory.Change {
+	f.Helper()
+	all, _, err := f.s.ChangesSince(ctx, whale, 0, memory.ByWhale)
+	if err != nil {
+		f.Fatal(err)
+	}
+	return all
+}
