@@ -1,0 +1,70 @@
+package memory
+
+import "github.com/liustack/mywhale/db"
+
+// Migrations make the tables of this package.
+var Migrations = []db.Migration{
+	{ID: "memory/0001-tables", Stmts: []string{
+		// AUTOINCREMENT: an id is never used again, so the message log, the
+		// change log and the cursors of ChangesSince can hold on to it.
+		`CREATE TABLE memories (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			whale_id INTEGER NOT NULL,
+			kind TEXT NOT NULL,
+			content TEXT NOT NULL,
+			origin TEXT NOT NULL,
+			message_id INTEGER NOT NULL,
+			quote TEXT NOT NULL,
+			resident INTEGER NOT NULL,
+			confirmed INTEGER NOT NULL,
+			importance INTEGER NOT NULL,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			superseded_by INTEGER NOT NULL,
+			deleted_at INTEGER NOT NULL,
+			embedding_model TEXT,
+			embedding_dim INTEGER,
+			embedding BLOB
+		)`,
+		`CREATE INDEX memories_owner ON memories (whale_id)`,
+		`CREATE TABLE memory_batches (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			whale_id INTEGER NOT NULL,
+			note TEXT NOT NULL,
+			cause TEXT NOT NULL,
+			undo_of INTEGER NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
+		// whale_id is the owner of the memory, not of the batch. before and
+		// after are the memory as JSON, before is NULL for a new one.
+		`CREATE TABLE memory_changes (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			batch_id INTEGER NOT NULL,
+			memory_id INTEGER NOT NULL,
+			whale_id INTEGER NOT NULL,
+			op TEXT NOT NULL,
+			before TEXT,
+			after TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX memory_changes_batch ON memory_changes (batch_id)`,
+		`CREATE INDEX memory_changes_owner ON memory_changes (whale_id, id)`,
+		`CREATE INDEX memory_changes_memory ON memory_changes (memory_id, id)`,
+	}},
+	// On its own: a change of tokenizer options means building it again.
+	{ID: "memory/0002-search", Stmts: []string{
+		`CREATE VIRTUAL TABLE memories_fts USING fts5(content,
+			content='memories', content_rowid='id', tokenize='chinese1')`,
+		`CREATE TRIGGER memories_fts_insert AFTER INSERT ON memories BEGIN
+			INSERT INTO memories_fts(rowid, content) VALUES (new.id, new.content);
+		END`,
+		`CREATE TRIGGER memories_fts_delete AFTER DELETE ON memories BEGIN
+			INSERT INTO memories_fts(memories_fts, rowid, content) VALUES ('delete', old.id, old.content);
+		END`,
+		`CREATE TRIGGER memories_fts_update AFTER UPDATE OF content ON memories BEGIN
+			INSERT INTO memories_fts(memories_fts, rowid, content) VALUES ('delete', old.id, old.content);
+			INSERT INTO memories_fts(rowid, content) VALUES (new.id, new.content);
+		END`,
+		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
+	}},
+}
