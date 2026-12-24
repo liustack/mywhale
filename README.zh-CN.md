@@ -1,0 +1,65 @@
+<h1 align="center">mywhale</h1>
+
+<p align="center"><b>明天接着说，不用从头讲。</b></p>
+
+<p align="center">
+  <a href="./README.md">English</a> ·
+  <a href="#进展">进展</a> ·
+  <a href="docs/philosophy.md">鲸鱼是什么</a> ·
+  <a href="docs/principles.md">原则</a> ·
+  <a href="docs/roadmap.md">规划</a>
+</p>
+
+<p align="center">
+  <a href="https://x.com/liustack"><img src="https://img.shields.io/badge/follow-%40liustack-black?style=flat-square&logo=x&logoColor=white" alt="在 X 上关注 @liustack"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT 许可证"></a>
+  <img src="https://img.shields.io/badge/Not%20backed%20by-Y%20Combinator-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="没有 Y Combinator 投资">
+</p>
+
+给已经拿 AI 干正事的人。一份改了五稿的方案，一份每周都要交的报告，这种事一次聊不完。可每开一个新对话，你都得先讲一遍来龙去脉：上次定了什么，哪里别动，做到哪了。干活的是它，替它记事的是你。
+
+mywhale 是一个 Mac 应用，里面有几头「鲸鱼」，也就是长期跟着你的 AI 角色。这里没有「新建对话」。你找的还是昨天那头，它记着你们的约定和没做完的事，你接着往下说就行。
+
+> **还在开发中，没有可以下载的版本。** 这里写的是它要做成的样子，做到哪一步了见[进展](#进展)。
+
+## 哪些现在就能查
+
+AI 说的话不能全信，介绍 AI 的 README 也一样。下面几条规则已经写成代码，每条都有测试，也都有管不到的地方。
+
+| 你可能担心 | 怎么挡 | 挡不住什么 | 自己看 |
+| :-- | :-- | :-- | :-- |
+| 没做完，却说做完了 | 应用自己去看：文件在不在，是不是开工之后改的。拿不出凭据的，只标成「它说做完了」 | 文件写得好不好。这个还得你看 | [task_test.go](task/task_test.go) |
+| 把它猜的、网上看来的，当成你说的记下来 | 它说「这是你说的」，应用会去聊天记录里找原话，找不到就不算。刚读过网页，它就不能改动你亲口说过的那些记忆 | 它隔了几轮再转述网页上的话，所以记忆旁边会放着原话，方便你核对 | [write_test.go](memory/write_test.go)、[whale_test.go](memory/whale_test.go) |
+| 电脑睡了一觉，醒来把错过的活连做三遍 | 错过几次都只补一次，并记下错过了几次。过期太久的不补 | 电脑睡着的时候它干不了活 | [run_test.go](routine/run_test.go) |
+
+它聊久了还记得多少，现在没有数字。打算每次发版前都考一遍：埋 20 个约定，经过几轮折腾，再看它答对几个。
+
+## 用之前该知道的
+
+- **只有 Mac 版。** Windows 和 Linux 第一版不做。
+- **干活的是 DeepSeek Harness**，DeepSeek 自家的 AI 干活程序。你要先装好它，用自己的 DeepSeek 账号登录，模型用量算在你的账号上。不支持别家的。
+- **聊天记录和记忆存在你的电脑上，但模型不在。** 你说的话会发给 DeepSeek 去处理。mywhale 自己不上传任何东西。
+- **你交给它的文件夹，它改文件、删文件不会逐次问你。** 越出这个范围才会先问。第一次用，给它一个丢了也不心疼的文件夹。
+- **不做群聊，也不做指派任务的看板。** 找帮手是为了少操心，不是为了多管几个人。
+
+这是个实验项目，和 DeepSeek 公司没有关系。
+
+## 进展
+
+记忆、聊天记录、后台的活、定时的活、审批和花费记账，这些底层部分已经写好并有测试。界面和负责把它们串起来的部分还在做，所以源码现在还跑不出一个能用的应用。
+
+想等能用了再来，在这个仓库点 Watch，选 Custom，再勾上 Releases，有版本时 GitHub 会通知你。每一期做什么、做到哪了，看[规划](docs/roadmap.md)。
+
+## 想看细一点
+
+| 文档 | 写什么 |
+| :-- | :-- |
+| [鲸鱼是什么](docs/philosophy.md) | 为什么没有「新建对话」 |
+| [原则](docs/principles.md) | 两件事冲突时先顾哪个，哪些事再划算也不做 |
+| [决策](docs/decisions.md) | 定下的每件事，为什么，什么情况下会改主意 |
+| [架构](docs/architecture.md) | 系统怎么搭，数据存在哪 |
+| [界面设计标准](docs/design.md) | 界面做到什么样才算过关 |
+
+## 许可
+
+[MIT](LICENSE)
