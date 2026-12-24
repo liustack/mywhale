@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ type ride struct {
 	frames int
 	write  bool    // 它一直在写
 	scroll float32 // 每帧滚多少
+	toggle bool    // 右栏连着开关
 	made   int     // 平均每帧最多新建多少个节点
 }
 
@@ -32,6 +34,7 @@ func TestLongTalkKeepsItsFrames(t *testing.T) {
 		{name: "翻旧消息", frames: 600, scroll: -90, made: 40},
 		{name: "看它写", frames: 150, write: true, made: 2},
 		{name: "边写边翻", frames: 150, write: true, scroll: -90, made: 40},
+		{name: "右栏开合", frames: 180, toggle: true, made: 2},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			var took []time.Duration
@@ -85,6 +88,9 @@ func (r ride) run(t *testing.T) ([]time.Duration, int) {
 			d.world.Step()
 		}
 		from := time.Now()
+		if r.toggle && i%45 == 0 {
+			d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+		}
 		if r.scroll != 0 {
 			d.Scroll(ui.Point{X: 620, Y: 400}, 0, r.scroll)
 		}
@@ -92,4 +98,36 @@ func (r ride) run(t *testing.T) ([]time.Duration, int) {
 		took[i] = time.Since(from)
 	}
 	return took, (d.Stats().Made - was) / r.frames
+}
+
+// TestPanelsSlideOnWholePixels 守着滑动不掉帧的原因：字要是停在半个像素上，
+// 整屏的字形都得按新位置重画，第一次开合就会卡一下。
+func TestPanelsSlideOnWholePixels(t *testing.T) {
+	for name, k := range map[string]ui.Key{"左栏": ui.KeyS, "右栏": ui.KeyI} {
+		t.Run(name, func(t *testing.T) {
+			d := open(t, setup{history: 40})
+			mark := map[string]string{"左栏": "资料员", "右栏": "写日报"}[name]
+			talk := "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
+			var seen int
+			for range 2 {
+				d.Key(ui.Cmd|ui.Alt, k)
+				for range 30 {
+					d.Frame()
+					for _, text := range []string{mark, talk} {
+						r, ok := d.Find(text)
+						if !ok {
+							continue
+						}
+						seen++
+						if px := float64(r.X * 2); px != math.Trunc(px) {
+							t.Fatalf("「%s」停在第 %v 个像素上", text, px)
+						}
+					}
+				}
+			}
+			if seen < 60 {
+				t.Fatalf("只看到 %d 次，标记找错了", seen)
+			}
+		})
+	}
 }

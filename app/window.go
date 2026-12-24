@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"slices"
 	"time"
 
@@ -133,6 +134,8 @@ func (w *Window) View() {
 		right.draw(false, func() { w.over.Set(false) }, w.inspector)
 		left.draw(true, func() { w.overLeft.Set(false) }, func() { w.sidebar(left) })
 	})
+	right.rehearse(w.whale.Get)
+	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		w.over.Set(false)
 		w.overLeft.Set(false)
@@ -178,10 +181,13 @@ type panel struct {
 	fits  func() bool // 够宽就把对话挤开，不够就盖在对话上
 	at    *ui.Animated
 	width float32
+	step  func() float32   // 滑动时一步是多少
+	dry   *ui.Signal[bool] // 收着的时候正在暗处先画一遍
 }
 
 func (w *Window) panel(open, fits func() bool, width float32) *panel {
-	p := &panel{open: ui.NewMemo(open), fits: fits, width: width}
+	scale := w.c.Scale()
+	p := &panel{open: ui.NewMemo(open), fits: fits, width: width, dry: ui.NewSignal(false), step: func() float32 { return theme.SlideStep / max(scale.Get(), 1) }}
 	p.at = ui.AnimateTo(func() float32 {
 		if p.open.Get() {
 			return 1
@@ -191,15 +197,45 @@ func (w *Window) panel(open, fits func() bool, width float32) *panel {
 	return p
 }
 
-// shift 是栏滑出去多远，room 是对话给它让出多少。
+// shift 是栏滑出去多远，room 是对话给它让出多少。都落在整像素上：停在半个像素上，
+// 整屏的字要按新的位置重画一遍字形，第一次滑动就会掉帧。
 func (p *panel) shift() float32 {
-	return theme.PanelInset - (1-p.at.Get())*(p.width+2*theme.PanelInset)
+	if p.rehearsing() {
+		return theme.PanelInset
+	}
+	return theme.PanelInset - p.whole((1-p.at.Get())*(p.width+2*theme.PanelInset))
 }
 func (p *panel) room() float32 {
 	if !p.fits() {
 		return 0
 	}
-	return max(p.at.Get(), 0) * (p.width + theme.PanelInset)
+	return p.whole(max(p.at.Get(), 0) * (p.width + theme.PanelInset))
+}
+
+func (p *panel) whole(v float32) float32 {
+	step := p.step()
+	return float32(math.Round(float64(v/step))) * step
+}
+
+// away 报告栏是不是整个收着。
+func (p *panel) away() bool { return !p.open.Get() && p.at.Get() < 0.002 }
+
+func (p *panel) rehearsing() bool { return p.dry.Get() && p.away() }
+
+// rehearse 趁闲着把收着的栏在暗处画一帧，看不见，但字形和图标都备好了，
+// 第一次拉出来就不卡。of 变了，栏里的东西就换了，再备一次。
+func (p *panel) rehearse(of func() int64) {
+	c := ui.Current()
+	ui.Effect(func() {
+		of()
+		ui.OnCleanup(c.After(theme.Idle, func() {
+			if !ui.Untrack(p.away) {
+				return
+			}
+			p.dry.Set(true)
+			c.After(theme.Beat, func() { p.dry.Set(false) })
+		}))
+	})
 }
 
 // draw 画这一栏。盖在对话上的时候，点别处就 dismiss。
@@ -212,7 +248,13 @@ func (p *panel) draw(left bool, dismiss, fn func()) {
 	} else {
 		el.Style(s.Right(at))
 	}
-	el.Hidden(func() bool { return !p.open.Get() && p.at.Get() < 0.002 })
+	el.Hidden(func() bool { return p.away() && !p.dry.Get() })
+	el.Style(ui.LiveOpacity(func() float32 {
+		if p.rehearsing() {
+			return theme.Faint
+		}
+		return 1
+	}))
 	if left && c.NativeGlassSupported() {
 		el.NativeGlass(ui.NativeGlassSpec{})
 		inner := fn
@@ -236,6 +278,7 @@ func (p *panel) draw(left bool, dismiss, fn func()) {
 }
 
 // ground 铺对话的底色，在左栏的位置留一个洞，玻璃从洞里看得到窗口后面。
+// 洞是拼出来的：四条边是方块，四个角各一小片。整窗画成一条带洞的路径，滑动时每帧都要重算一整屏。
 func (w *Window) ground(root ui.Element, left *panel) {
 	hollow := w.c.NativeGlassSupported()
 	root.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -243,21 +286,22 @@ func (w *Window) ground(root ui.Element, left *panel) {
 			p.Fill(r, theme.Canvas, 0)
 			return
 		}
-		x := r.X + theme.PanelInset - (1-left.at.Peek())*(left.width+2*theme.PanelInset)
-		hole := rounded(ui.Rect{X: x, Y: r.Y + theme.PanelInset, W: left.width, H: r.H - 2*theme.PanelInset}, theme.RadiusPanel)
-		hole.MoveTo(r.X, r.Y).LineTo(r.X+r.W, r.Y).LineTo(r.X+r.W, r.Y+r.H).LineTo(r.X, r.Y+r.H).Close().FillRule(ui.EvenOdd)
-		p.FillPath(hole, theme.Canvas)
+		x, y := r.X+ui.Untrack(left.shift), r.Y+theme.PanelInset
+		right, bottom := x+left.width, r.Y+r.H-theme.PanelInset
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: y - r.Y}, theme.Canvas, 0)
+		p.Fill(ui.Rect{X: r.X, Y: bottom, W: r.W, H: r.Y + r.H - bottom}, theme.Canvas, 0)
+		p.Fill(ui.Rect{X: r.X, Y: y, W: x - r.X, H: bottom - y}, theme.Canvas, 0)
+		p.Fill(ui.Rect{X: right, Y: y, W: r.X + r.W - right, H: bottom - y}, theme.Canvas, 0)
+		for _, c := range []ui.Matrix{{A: 1, D: 1, X: x, Y: y}, {A: -1, D: 1, X: right, Y: y}, {A: 1, D: -1, X: x, Y: bottom}, {A: -1, D: -1, X: right, Y: bottom}} {
+			p.Transform(c, func() { p.FillPath(nook, theme.Canvas) })
+		}
 	})
 	ui.Effect(func() { left.at.Get(); root.Repaint() })
 }
 
-func rounded(r ui.Rect, radius float32) *ui.Path {
-	k := radius * 0.4477 // 圆角四分之一圆的贝塞尔近似，控制点离角这么远
-	l, t, x, y := r.X, r.Y, r.X+r.W, r.Y+r.H
-	return (&ui.Path{}).MoveTo(l+radius, t).LineTo(x-radius, t).CubeTo(x-k, t, x, t+k, x, t+radius).
-		LineTo(x, y-radius).CubeTo(x, y-k, x-k, y, x-radius, y).LineTo(l+radius, y).CubeTo(l+k, y, l, y-k, l, y-radius).
-		LineTo(l, t+radius).CubeTo(l, t+k, l+k, t, l+radius, t).Close()
-}
+// nook 是栏的左上角圆弧外面剩下的那一小片。0.4477 是四分之一圆的贝塞尔近似，控制点离角这么远。
+var nook = (&ui.Path{}).LineTo(theme.RadiusPanel, 0).
+	CubeTo(theme.RadiusPanel*0.4477, 0, 0, theme.RadiusPanel*0.4477, 0, theme.RadiusPanel).Close()
 
 // recede 让窗口退到后面时，控件跟着淡下去，正文不淡。
 func (w *Window) recede() s.Attr {
@@ -424,7 +468,7 @@ func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Dynamic(func() s.Attr {
 		// 左栏一收，红绿灯就落在这一排上，按钮给它让开。
-		inset := theme.MD + (1-max(left.at.Get(), 0))*max(bar.Get().Left, 0)
+		inset := theme.MD + left.whole((1-max(left.at.Get(), 0))*max(bar.Get().Left, 0))
 		if !left.fits() {
 			inset = theme.MD + bar.Get().Left
 		}

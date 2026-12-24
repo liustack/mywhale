@@ -199,6 +199,16 @@ var (
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
 
+// SlideStep 是栏滑动时一步几个屏幕像素。对话居中，栏让出两个，它正好挪一个。
+const SlideStep float32 = 2
+
+// 收着的栏趁闲着先在暗处画一遍：停下多久算闲，画多久，淡到看不见是几成。
+const (
+	Idle          = 600 * time.Millisecond
+	Beat          = 40 * time.Millisecond
+	Faint float32 = 0.001
+)
+
 // Dimmed 是窗口在后面时，左栏淡到几成。
 const Dimmed float32 = 0.55
 
