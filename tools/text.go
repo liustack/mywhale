@@ -20,6 +20,17 @@ const (
 	MaxCommand  = 1000
 	MaxExcerpt  = 2000
 	MaxURL      = 2000
+	MaxPrompt   = 4000
+	MaxCron     = 100
+	MaxPattern  = 100
+	MaxName     = 40
+	MaxDuty     = 500
+	MaxAsk      = 4000
+	MaxFiles    = 20
+	MaxNote     = 200
+	MaxReason   = 300
+	// Longer routine prompts are cut in the list.
+	ListExcerpt = 200
 
 	DefaultAround = 4
 	MaxAround     = 20

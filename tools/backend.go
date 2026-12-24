@@ -38,6 +38,20 @@ type Backend interface {
 	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.
 	ReportProgress(ctx context.Context, c Caller, note string) error
 	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
+
+	CreateRoutine(ctx context.Context, c Caller, r RoutineSpec) (Routine, error)
+	ListRoutines(ctx context.Context, c Caller) ([]Routine, error)
+	UpdateRoutine(ctx context.Context, c Caller, r RoutineChange) (Routine, error)
+	DeleteRoutine(ctx context.Context, c Caller, id int64) error
+	RunRoutine(ctx context.Context, c Caller, id int64) error
+
+	// ListWhales returns every whale, the caller included.
+	ListWhales(ctx context.Context, c Caller) ([]Whale, error)
+	AskWhale(ctx context.Context, c Caller, a Ask) error
+	ProposeWhale(ctx context.Context, c Caller, p Proposal) error
+
+	Present(ctx context.Context, c Caller, d Delivery) error
+	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
 }
 
 // MemoryQuery is a search of memories.
@@ -152,4 +166,74 @@ type Evidence struct {
 	Command string `json:"command"`
 	Output  string `json:"output"` // an excerpt of what Command printed
 	URL     string `json:"url"`
+}
+
+// Trigger says what starts a routine. Exactly one of Cron, At and Folder is
+// set.
+type Trigger struct {
+	Cron    string    // five fields, in the routine's zone
+	At      time.Time // once
+	Folder  string    // when files in it change
+	Pattern string    // file names in Folder, empty for any
+}
+
+// RoutineSpec is what a routine is made of.
+type RoutineSpec struct {
+	Title      string
+	Prompt     string // what the whale is told when it fires
+	Trigger    Trigger
+	Timezone   string        // IANA name, empty for the user's
+	TokenLimit int64         // per run, 0 for no limit of its own
+	StaleAfter time.Duration // a missed run older than this is skipped, 0 for never
+}
+
+// Routine is a stored routine.
+type Routine struct {
+	ID int64
+	RoutineSpec
+	Paused bool
+	Next   time.Time // zero when nothing is scheduled
+}
+
+// RoutineChange changes the fields that are not nil.
+type RoutineChange struct {
+	ID         int64
+	Paused     *bool
+	Title      *string
+	Prompt     *string
+	Trigger    *Trigger
+	Timezone   *string
+	TokenLimit *int64
+	StaleAfter *time.Duration
+}
+
+// Whale is one of the whales.
+type Whale struct {
+	ID   int64
+	Name string
+	Duty string
+}
+
+// Ask is a message handed to another whale.
+type Ask struct {
+	WhaleID int64
+	Message string
+}
+
+// Proposal is a whale the user is asked to create.
+type Proposal struct {
+	Name string
+	Duty string
+}
+
+// Delivery is finished files for the user.
+type Delivery struct {
+	Paths []string
+	Note  string
+}
+
+// FolderRequest asks the user to let the whale into a folder.
+type FolderRequest struct {
+	Path   string
+	Reason string
 }
