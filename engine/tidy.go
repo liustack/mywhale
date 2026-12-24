@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/liustack/mywhale/spend"
 )
 
 // Why a round of tidying up is done. They are stored.
@@ -108,9 +106,9 @@ func (c *conversation) startRound(cause string) {
 		c.next()
 		return
 	}
-	spent, err := c.e.spending.UnattendedDay(ctx, c.e.now(), c.e.cfg.Location)
+	left, err := c.e.dayLeft(ctx)
 	c.check(err)
-	if ok, _ := spend.Check(spend.Limits{UnattendedDay: c.e.cfg.UnwatchedPerDay}, spend.Totals{UnattendedDay: spent}); !ok {
+	if !left {
 		c.closeRound(tidySkipped)
 		c.next()
 		return

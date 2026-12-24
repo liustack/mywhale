@@ -457,7 +457,7 @@ func TestUnwatchedSpendingStopsAtItsLimit(t *testing.T) {
 		}
 		w.Say(id, "三")
 		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "user sent: 三\nwhale done: ok")
-	}, func(c *engine.Config) { c.UnwatchedPerDay = 100 })
+	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
 func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
@@ -474,7 +474,7 @@ func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
 		got := strings.Join(w.Lines(id), "\n")
 		contains(t, "conversation", got, "命令跑完了", "notice over_limit")
 		lacks(t, "conversation", got, "bash")
-	}, func(c *engine.Config) { c.UnwatchedPerDay = 100 })
+	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
 func TestNoNewSessionCanBeHad(t *testing.T) {

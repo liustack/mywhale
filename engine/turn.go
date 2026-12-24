@@ -363,24 +363,35 @@ func (c *conversation) fail(f Failure) {
 func (c *conversation) used(w Used) {
 	t := c.turn
 	n := spend.New{WhaleID: c.whale, Input: w.Input, Output: w.Output, Kind: spend.KindTurn}
-	if w.Compaction || t != nil && t.hidden {
+	switch {
+	case w.Compaction || t != nil && t.hidden:
 		n.Kind = spend.KindCompaction
-	} else {
+	case w.Sub:
+		n.Kind = spend.KindSubtask
+		fallthrough
+	default:
 		n.Attended = t != nil && t.attended
 	}
 	totals, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
 	c.check(err)
-	if !w.Compaction {
+	if !w.Compaction && !w.Sub {
 		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
 		c.filled(w.Context, w.Window)
 	}
 	if err != nil || n.Attended || t == nil || c.stopping != nil {
 		return
 	}
-	if ok, _ := spend.Check(spend.Limits{UnattendedDay: c.e.cfg.UnwatchedPerDay}, totals); !ok {
+	limits, err := c.e.limits(c.e.ctx)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if ok, _ := spend.Check(spend.Limits{UnattendedDay: limits.Day}, totals); !ok {
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
-			c.notice(Notice{Kind: NoticeOverLimit}, "")
+			today, err := c.e.SpentToday(c.e.ctx)
+			c.check(err)
+			c.notice(Notice{Kind: NoticeOverLimit, Over: &today}, "")
 		}
 	}
 }

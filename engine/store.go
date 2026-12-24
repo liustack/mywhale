@@ -63,6 +63,8 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	`ALTER TABLE engine_whale DROP COLUMN handoff`,
 	`ALTER TABLE engine_whale DROP COLUMN handoff_at`,
 	`ALTER TABLE engine_tidy DROP COLUMN after_change`,
+}}, {ID: "engine/0003-settings", Stmts: []string{
+	`CREATE TABLE engine_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 }}}
 
 type store struct{ d *sql.DB }

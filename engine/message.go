@@ -80,7 +80,7 @@ const (
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
-	NoticeOverLimit   NoticeKind = "over_limit"   // the day's unwatched spending is used up
+	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over
 	NoticeMemory      NoticeKind = "memory"       // see Memory
 )
 
@@ -93,6 +93,7 @@ type Notice struct {
 	Problem Problem       `json:"problem,omitempty"`
 	Detail  string        `json:"detail,omitempty"`
 	Memory  *MemoryChange `json:"memory,omitempty"`
+	Over    *Spending     `json:"over,omitempty"`
 }
 
 // MemoryChange is one memory the whale wrote or changed.

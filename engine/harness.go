@@ -157,9 +157,12 @@ type (
 		// Context is how much of Window the session fills after the step.
 		Context int64
 		Window  int64
-		// Compaction marks the step that wrote the summary of a compaction.
-		// Context and Window do not count then.
+		// Compaction marks the step that wrote the summary of a compaction,
+		// and Sub a step of a helper that dsh started in this session, reported
+		// under the session that started it. Context and Window do not count
+		// for either.
 		Compaction bool
+		Sub        bool
 	}
 	// CompactionStarted and CompactionEnded frame a compaction. Ours is one
 	// that Compact asked for. Failed says that nothing was compacted.

@@ -62,9 +62,8 @@ type Config struct {
 
 	ProfileChars int // of memories always in view, about the user
 	WhaleChars   int // and of each whale
-	// UnwatchedPerDay caps the tokens spent in a day with nobody watching, of
-	// all whales together. 0 is no cap.
-	UnwatchedPerDay int64
+	// The Limits until the user sets others.
+	DayTokens, TaskTokens, RunTokens int64
 }
 
 func (c Config) withDefaults() Config {
@@ -93,7 +92,7 @@ func (c Config) withDefaults() Config {
 	c.RecentChars = cmp.Or(c.RecentChars, 8000)
 	c.ProfileChars = cmp.Or(c.ProfileChars, 1500)
 	c.WhaleChars = cmp.Or(c.WhaleChars, 6000)
-	return c
+	return c.withLimits()
 }
 
 // Engine runs the whales.

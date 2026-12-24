@@ -47,7 +47,7 @@ func noticeText(n Notice) string {
 	case NoticeUndelivered:
 		return "你的决定没送到，它还停在那一步。按停止再让它重来"
 	case NoticeOverLimit:
-		return "今天没人看着时的花费到上限了，先停下"
+		return spendingText(*n.Over)
 	case NoticeMemory:
 		return memoryText(*n.Memory)
 	}

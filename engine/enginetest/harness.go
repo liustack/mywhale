@@ -860,6 +860,11 @@ func (t *Turn) Spend(input, output, context, window int64) {
 	t.signal(engine.Used{Input: input, Output: output, Context: context, Window: window})
 }
 
+// SpendSub reports a step of a helper dsh started inside the turn.
+func (t *Turn) SpendSub(input, output int64) {
+	t.signal(engine.Used{Input: input, Output: output, Sub: true})
+}
+
 // Compact has dsh compact by itself.
 func (t *Turn) Compact() {
 	t.signal(engine.CompactionStarted{})
