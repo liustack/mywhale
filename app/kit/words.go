@@ -84,3 +84,6 @@ func Bytes(n int64) string {
 
 // Money 是花了多少，元。
 func Money(v float64) string { return "¥" + strconv.FormatFloat(v, 'f', 2, 64) }
+
+// Count1 是一个数。
+func Count1(n int) string { return strconv.Itoa(n) }

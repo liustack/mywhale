@@ -3,6 +3,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
@@ -95,14 +97,25 @@ func Glass(el ui.Element, radius float32) ui.Element {
 }
 
 // Edge 盖在滚动内容的边上，让内容从控件底下淡出去，不画分割线。
-func Edge(height s.Length, bottom bool) ui.Element {
+func Edge[H s.LengthValue](height H, bottom bool) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(height))
 	if bottom {
 		e.Style(s.Bottom(0))
 	} else {
 		e.Style(s.Top(0))
 	}
-	return e.Material(glass.ScrollEdge{Bottom: bottom, Background: theme.Canvas})
+	// 靠边的一半全实，另一半淡出去。内容不会从控件底下的缝里又露出来。
+	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
+		solid := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H * theme.EdgeSolid}
+		fade := ui.Rect{X: r.X, Y: r.Y + solid.H, W: r.W, H: r.H - solid.H}
+		from, to := theme.Canvas, theme.Canvas.Alpha(0)
+		if bottom {
+			solid.Y, fade.Y = r.Y+r.H-solid.H, r.Y
+			from, to = to, from
+		}
+		p.Fill(solid, theme.Canvas, 0)
+		p.FillGradient(fade, ui.LinearGradient{From: from, To: to, Angle: 180}, 0)
+	})
 }
 
 // Card 是对话里一件能动手的东西。鲸鱼的话不装框，所以有框就说明这里能点。
@@ -183,4 +196,68 @@ func Chevron(open func() bool) ui.Element {
 // Heading 是一组东西的小标题。
 func Heading[V ui.StringValue](text V) ui.Element {
 	return ui.Text(text).Style(s.FontSize(theme.SizeCaption), s.FontWeight(s.Semibold), s.TextColor(theme.Tertiary), theme.OneLine).Role(ui.RoleHeading)
+}
+
+// Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
+func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
+	ui.DialogBase(open, func(back, panel ui.Element) {
+		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
+		sheet(panel, width)
+		panel.Style(s.Padding(theme.XL), ui.Animate(&ui.Transition{Animation: theme.Quick, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Scale(theme.PressScale)), s.Exit(s.Opacity(0)))
+		fn(panel)
+	})
+}
+
+// Drop 是从上面落下来的面板，搜索用。后面不压暗，也没有进出场动画：键盘一按就要能打字。
+func Drop(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
+	ui.DialogBase(open, func(back, panel ui.Element) {
+		back.Style(s.Background(s.Transparent), s.Justify(s.Start), s.Align(s.Center), s.PaddingTop(theme.BarHeight*2), s.Enter(), s.Exit())
+		sheet(panel, width)
+		panel.Style(s.Overflow(s.Clip))
+		fn(panel)
+	})
+}
+
+func sheet(panel ui.Element, width float32) {
+	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Lift))
+}
+
+// Field 是一行的输入框。
+func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
+	f := ui.TextInput(value).Placeholder(placeholder)
+	f.Style(s.Height(theme.LineRow), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.Padding(0, theme.MD),
+		s.FontSize(theme.SizeBody), s.PlaceholderColor(theme.Tertiary))
+	return f
+}
+
+// Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句。
+func Blank(icon, title, detail string) {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM)).Children(func() {
+		Icon(icon, theme.SizeHero+theme.SM, theme.Tertiary)
+		ui.Text(title).Style(theme.Title, s.TextColor(theme.Secondary))
+		if detail != "" {
+			ui.Text(detail).Style(theme.Small, s.TextAlign(s.Center))
+		}
+	})
+}
+
+// Section 是右侧栏里的一组：小标题带个数，底下是一行行的东西。空的就整组不出现。
+func Section(title string, n func() int, fn func()) {
+	ui.Show(func() bool { return n() > 0 }, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Role(ui.RoleGroup).Label(title).Children(func() {
+			ui.Row().Style(s.Gap(theme.XS), s.Padding(0, theme.RowInset)).Children(func() {
+				Heading(title)
+				ui.Text(func() string { return strconv.Itoa(n()) }).Style(theme.Caption, theme.Figures)
+			})
+			fn()
+		})
+	})
+}
+
+// Line 是右侧栏里的一行，点得动。
+func Line(label string, do func(), fn func()) ui.Element {
+	b := ui.ButtonBase().Label(label).OnClick(do).Group().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.SM, theme.RowInset), s.Radius(theme.RadiusRow),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
+	b.Children(fn)
+	return b
 }
