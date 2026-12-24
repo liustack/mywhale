@@ -710,12 +710,12 @@ func (b book) Memories(whale int64) []memories.Memory {
 
 func (b book) Watch(fn func()) func() { return b.w.watch(fn) }
 
-func (b book) Edit(id int64, text string) error {
+func (b book) edit(id int64, fn func(m *memories.Memory)) error {
 	b.w.mu.Lock()
 	for _, ms := range b.w.memories {
 		for i := range ms {
 			if ms[i].ID == id {
-				ms[i].Text = text
+				fn(&ms[i])
 			}
 		}
 	}
@@ -723,6 +723,21 @@ func (b book) Edit(id int64, text string) error {
 	b.w.changed()
 	return nil
 }
+
+func (b book) Edit(id int64, text string) error {
+	return b.edit(id, func(m *memories.Memory) { m.Text = text })
+}
+
+func (b book) Confirm(id int64) error {
+	return b.edit(id, func(m *memories.Memory) { m.Confirmed, m.Resident = true, true })
+}
+
+func (b book) SetResident(id int64, on bool) error {
+	return b.edit(id, func(m *memories.Memory) { m.Resident = on })
+}
+
+func (b book) Tidies(int64) []memories.Tidy { return nil }
+func (b book) UndoTidy(int64, int64) error  { return errNotFound }
 
 func (b book) Forget(id int64) error {
 	b.w.mu.Lock()
