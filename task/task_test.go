@@ -1,0 +1,444 @@
+package task_test
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/task"
+)
+
+var ctx = context.Background()
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+func (c *clock) tick()          { c.t = c.t.Add(time.Minute) }
+
+func open(t *testing.T) (*task.Store, *clock) {
+	t.Helper()
+	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "a.db"), task.Migrations...)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	c := &clock{time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)}
+	return task.NewStore(d, c.now), c
+}
+
+// files replaces the file system: paths map to modification times.
+func files(s *task.Store, m map[string]time.Time) {
+	s.Stat = func(path string) (fs.FileInfo, error) {
+		at, ok := m[path]
+		if !ok {
+			return nil, fs.ErrNotExist
+		}
+		return fstest.MapFS{"f": {ModTime: at}}.Stat("f")
+	}
+}
+
+func create(t *testing.T, s *task.Store, whale int64) task.Task {
+	t.Helper()
+	got, err := s.Create(ctx, task.New{WhaleID: whale, Title: "t", Brief: "b", Origin: task.Origin{MessageID: 1}, WorkDir: "/w"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	return got
+}
+
+// in returns a new task brought to phase p.
+func in(t *testing.T, s *task.Store, p task.Phase) task.Task {
+	t.Helper()
+	k := create(t, s, 1)
+	var err error
+	switch p {
+	case task.Running:
+	case task.Verified:
+		_, err = s.Finish(ctx, k.ID, "done", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 9}})
+	case task.Claimed:
+		_, err = s.Finish(ctx, k.ID, "done", nil)
+	case task.Failed:
+		_, err = s.Fail(ctx, k.ID, "broke")
+	default:
+		_, err = s.Move(ctx, k.ID, p)
+	}
+	if err != nil {
+		t.Fatalf("bring to %s: %v", p, err)
+	}
+	k, err = s.Get(ctx, k.ID)
+	if err != nil || k.Phase != p {
+		t.Fatalf("bring to %s: phase %s, err %v", p, k.Phase, err)
+	}
+	return k
+}
+
+func TestCreateStoresWhatItWasGiven(t *testing.T) {
+	s, c := open(t)
+	n := task.New{
+		WhaleID: 3, Title: "report", Brief: "write it",
+		Origin:  task.Origin{RoutineRunID: 5},
+		WorkDir: "/w", TokenLimit: 1000,
+	}
+	made, err := s.Create(ctx, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(ctx, made.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.WhaleID != 3 || got.Title != "report" || got.Brief != "write it" || got.Origin != n.Origin ||
+		got.WorkDir != "/w" || got.TokenLimit != 1000 || got.Phase != task.Running {
+		t.Fatalf("got %+v", got)
+	}
+	if !got.CreatedAt.Equal(c.t) || !got.UpdatedAt.Equal(c.t) || !got.StartedAt.Equal(c.t) || !got.EndedAt.IsZero() {
+		t.Fatalf("times: %+v", got)
+	}
+}
+
+func TestCreateNeedsAnOrigin(t *testing.T) {
+	s, _ := open(t)
+	if _, err := s.Create(ctx, task.New{WhaleID: 1}); !errors.Is(err, task.ErrNoOrigin) {
+		t.Fatalf("err = %v, want ErrNoOrigin", err)
+	}
+	for _, o := range []task.Origin{{MessageID: 1}, {RoutineRunID: 1}, {MemoryID: 1}} {
+		if _, err := s.Create(ctx, task.New{WhaleID: 1, Origin: o}); err != nil {
+			t.Fatalf("origin %+v: %v", o, err)
+		}
+	}
+}
+
+func TestGetMissing(t *testing.T) {
+	s, _ := open(t)
+	if _, err := s.Get(ctx, 42); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+var phases = []task.Phase{
+	task.Running, task.AwaitingApproval, task.AwaitingAnswer, task.AwaitingReview,
+	task.Verified, task.Claimed, task.Failed, task.Interrupted, task.Stopped,
+}
+
+func TestTransitionTable(t *testing.T) {
+	allowed := map[task.Phase][]task.Phase{
+		task.Running:          {task.AwaitingApproval, task.AwaitingAnswer, task.AwaitingReview, task.Verified, task.Claimed, task.Failed, task.Interrupted, task.Stopped},
+		task.AwaitingApproval: {task.Running, task.Failed, task.Interrupted, task.Stopped},
+		task.AwaitingAnswer:   {task.Running, task.Failed, task.Interrupted, task.Stopped},
+		task.AwaitingReview:   {task.Running, task.Verified, task.Claimed, task.Failed, task.Stopped},
+		task.Interrupted:      {task.Running, task.Stopped},
+	}
+	for _, from := range phases {
+		for _, to := range phases {
+			want := slices.Contains(allowed[from], to)
+			if got := task.CanMove(from, to); got != want {
+				t.Errorf("CanMove(%s, %s) = %v, want %v", from, to, got, want)
+			}
+		}
+	}
+}
+
+func TestStoreEnforcesTheTable(t *testing.T) {
+	s, _ := open(t)
+	for _, from := range phases {
+		for _, to := range phases {
+			k := in(t, s, from)
+			var err error
+			switch to {
+			case task.Verified:
+				_, err = s.Finish(ctx, k.ID, "x", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 1}})
+			case task.Claimed:
+				_, err = s.Finish(ctx, k.ID, "x", nil)
+			case task.Failed:
+				_, err = s.Fail(ctx, k.ID, "x")
+			default:
+				_, err = s.Move(ctx, k.ID, to)
+			}
+			after, gerr := s.Get(ctx, k.ID)
+			if gerr != nil {
+				t.Fatal(gerr)
+			}
+			if task.CanMove(from, to) {
+				if err != nil || after.Phase != to {
+					t.Errorf("%s -> %s: phase %s, err %v", from, to, after.Phase, err)
+				}
+			} else if !errors.Is(err, task.ErrTransition) || after.Phase != from {
+				t.Errorf("%s -> %s: phase %s, err %v, want ErrTransition and no change", from, to, after.Phase, err)
+			}
+		}
+	}
+}
+
+func TestMoveCannotDeclareAnOutcome(t *testing.T) {
+	s, _ := open(t)
+	k := create(t, s, 1)
+	for _, to := range []task.Phase{task.Verified, task.Claimed, task.Failed} {
+		if _, err := s.Move(ctx, k.ID, to); !errors.Is(err, task.ErrOutcome) {
+			t.Errorf("Move to %s: err = %v, want ErrOutcome", to, err)
+		}
+	}
+}
+
+func TestEndedAtIsSetOnlyWhenOver(t *testing.T) {
+	s, c := open(t)
+	for _, p := range phases {
+		c.tick()
+		k := in(t, s, p)
+		over := p == task.Verified || p == task.Claimed || p == task.Failed || p == task.Stopped
+		if over != !k.EndedAt.IsZero() {
+			t.Errorf("%s: EndedAt = %v", p, k.EndedAt)
+		}
+	}
+}
+
+func TestEvidence(t *testing.T) {
+	start := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name   string
+		ev     task.Evidence
+		reason task.Reason
+	}{
+		{"file made after start", task.Evidence{Kind: task.EvidenceFile, Path: "/w/new"}, ""},
+		{"file modified at start", task.Evidence{Kind: task.EvidenceFile, Path: "/w/same"}, ""},
+		{"relative file", task.Evidence{Kind: task.EvidenceFile, Path: "new"}, ""},
+		{"file older than start", task.Evidence{Kind: task.EvidenceFile, Path: "/w/old"}, task.ReasonOld},
+		{"missing file", task.Evidence{Kind: task.EvidenceFile, Path: "/w/none"}, task.ReasonMissing},
+		{"no path", task.Evidence{Kind: task.EvidenceFile}, task.ReasonNoPath},
+		{"command from a record", task.Evidence{Kind: task.EvidenceCommand, ResultID: 7, Excerpt: "ok"}, ""},
+		{"text the model wrote", task.Evidence{Kind: task.EvidenceCommand, Excerpt: "all tests pass"}, task.ReasonNoResult},
+		{"link", task.Evidence{Kind: task.EvidenceLink, URL: "https://example.com"}, task.ReasonLink},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := open(t)
+			files(s, map[string]time.Time{"/w/new": start.Add(time.Second), "/w/same": start, "/w/old": start.Add(-time.Second)})
+			k := create(t, s, 1)
+			if _, err := s.Finish(ctx, k.ID, "summary", []task.Evidence{tc.ev}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Get(ctx, k.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := task.Claimed
+			if tc.reason == "" {
+				want = task.Verified
+			}
+			if got.Phase != want || got.Summary != "summary" || len(got.Evidence) != 1 {
+				t.Fatalf("got %+v, want phase %s", got, want)
+			}
+			e := got.Evidence[0]
+			if e.Verified != (tc.reason == "") || e.Reason != tc.reason {
+				t.Fatalf("verified %v reason %q, want reason %q", e.Verified, e.Reason, tc.reason)
+			}
+			if e.Kind != tc.ev.Kind || e.Path != tc.ev.Path || e.URL != tc.ev.URL || e.ResultID != tc.ev.ResultID || e.Excerpt != tc.ev.Excerpt {
+				t.Fatalf("stored %+v, want %+v", e, tc.ev)
+			}
+		})
+	}
+}
+
+func TestOnePassingPieceOfEvidenceIsEnough(t *testing.T) {
+	s, _ := open(t)
+	k := create(t, s, 1)
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{
+		{Kind: task.EvidenceLink, URL: "u"},
+		{Kind: task.EvidenceCommand, ResultID: 1},
+	})
+	if err != nil || got.Phase != task.Verified || len(got.Evidence) != 2 || got.Evidence[0].Verified {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+// The verifier must not trust the caller's claim that it passed.
+func TestFinishIgnoresVerifiedFromCaller(t *testing.T) {
+	s, _ := open(t)
+	k := create(t, s, 1)
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink, Verified: true}})
+	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Verified {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+func TestUnknownEvidenceKind(t *testing.T) {
+	s, _ := open(t)
+	k := create(t, s, 1)
+	if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: "word"}}); !errors.Is(err, task.ErrEvidenceKind) {
+		t.Fatalf("err = %v, want ErrEvidenceKind", err)
+	}
+	if got, _ := s.Get(ctx, k.ID); got.Phase != task.Running {
+		t.Fatalf("phase = %s, want running", got.Phase)
+	}
+}
+
+func TestUnreadableFileDoesNotCount(t *testing.T) {
+	s, _ := open(t)
+	s.Stat = func(string) (fs.FileInfo, error) { return nil, fs.ErrPermission }
+	k := create(t, s, 1)
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "/w/a"}})
+	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonUnreadable {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+func TestRealFileSystemByDefault(t *testing.T) {
+	s, c := open(t)
+	c.t = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	k, err := s.Create(ctx, task.New{WhaleID: 1, Origin: task.Origin{MessageID: 1}, WorkDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A directory is not a file.
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: dir}})
+	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonNotFile {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+func TestRelativePathWithoutWorkDir(t *testing.T) {
+	s, _ := open(t)
+	k, err := s.Create(ctx, task.New{WhaleID: 1, Origin: task.Origin{MessageID: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "task_test.go"}})
+	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonRelative {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+func TestRestartMovesTheStartTime(t *testing.T) {
+	s, c := open(t)
+	k := create(t, s, 1)
+	first := c.t
+	c.tick()
+	// Answering a question is not a restart.
+	s.Move(ctx, k.ID, task.AwaitingAnswer)
+	got, err := s.Move(ctx, k.ID, task.Running)
+	if err != nil || !got.StartedAt.Equal(first) {
+		t.Fatalf("StartedAt = %v, err %v, want %v", got.StartedAt, err, first)
+	}
+	s.Move(ctx, k.ID, task.Interrupted)
+	c.tick()
+	got, err = s.Move(ctx, k.ID, task.Running)
+	if err != nil || !got.StartedAt.Equal(c.t) || !got.UpdatedAt.Equal(c.t) || !got.CreatedAt.Equal(first) {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+func ids(ts []task.Task) []int64 {
+	out := []int64{}
+	for _, k := range ts {
+		out = append(out, k.ID)
+	}
+	return out
+}
+
+func TestReconcileInterruptsOnlyWhatNeededAProcess(t *testing.T) {
+	s, c := open(t)
+	before := map[task.Phase]task.Task{}
+	for _, p := range phases {
+		before[p] = in(t, s, p)
+	}
+	c.tick()
+	changed, err := s.Reconcile(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := []task.Phase{task.Running, task.AwaitingApproval, task.AwaitingAnswer}
+	want := []int64{before[task.Running].ID, before[task.AwaitingApproval].ID, before[task.AwaitingAnswer].ID}
+	if !slices.Equal(ids(changed), want) {
+		t.Fatalf("changed %v, want %v", ids(changed), want)
+	}
+	for _, p := range phases {
+		got, err := s.Get(ctx, before[p].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(dead, p) {
+			if got.Phase != task.Interrupted || !got.UpdatedAt.Equal(c.t) {
+				t.Errorf("was %s: %+v", p, got)
+			}
+		} else if got.Phase != p || !got.UpdatedAt.Equal(before[p].UpdatedAt) {
+			t.Errorf("was %s: now %s", p, got.Phase)
+		}
+	}
+	again, err := s.Reconcile(ctx)
+	if err != nil || len(again) != 0 {
+		t.Fatalf("second Reconcile: %v %v", ids(again), err)
+	}
+}
+
+func TestByWhaleAndWaiting(t *testing.T) {
+	s, c := open(t)
+	a := create(t, s, 1)
+	c.tick()
+	b := create(t, s, 2)
+	c.tick()
+	d := create(t, s, 1)
+	c.tick()
+	e := create(t, s, 1)
+	c.tick()
+	// b starts waiting before a does, so it is first in the queue.
+	s.Move(ctx, b.ID, task.AwaitingReview)
+	c.tick()
+	s.Move(ctx, a.ID, task.AwaitingApproval)
+	c.tick()
+	s.Move(ctx, d.ID, task.AwaitingAnswer)
+
+	list, err := s.ByWhale(ctx, 1)
+	if err != nil || !slices.Equal(ids(list), []int64{e.ID, d.ID, a.ID}) {
+		t.Fatalf("ByWhale(1) = %v %v, want newest first", ids(list), err)
+	}
+	list, err = s.ByWhale(ctx, 1, task.AwaitingApproval, task.AwaitingAnswer)
+	if err != nil || !slices.Equal(ids(list), []int64{d.ID, a.ID}) {
+		t.Fatalf("filtered = %v %v", ids(list), err)
+	}
+	list, err = s.Waiting(ctx)
+	if err != nil || !slices.Equal(ids(list), []int64{b.ID, a.ID, d.ID}) {
+		t.Fatalf("Waiting = %v %v", ids(list), err)
+	}
+}
+
+func TestDeleteWhale(t *testing.T) {
+	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "a.db"), task.Migrations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	s := task.NewStore(d, (&clock{time.Unix(0, 0)}).now)
+	gone, kept := create(t, s, 1), create(t, s, 2)
+	for _, k := range []task.Task{gone, kept} {
+		if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteWhale(ctx, tx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, gone.ID); !errors.Is(err, task.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+	if got, err := s.Get(ctx, kept.ID); err != nil || len(got.Evidence) != 1 {
+		t.Fatalf("kept: %+v %v", got, err)
+	}
+	var n int
+	d.QueryRow(`SELECT count(*) FROM task_evidence`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("evidence rows = %d, want 1", n)
+	}
+}

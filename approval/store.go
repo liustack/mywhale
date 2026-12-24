@@ -1,0 +1,349 @@
+package approval
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+)
+
+// Migrations creates the tables of this package.
+var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
+	`CREATE TABLE approval (
+		id INTEGER PRIMARY KEY,
+		whale_id INTEGER NOT NULL,
+		task_id INTEGER NOT NULL,
+		kind TEXT NOT NULL,
+		tool TEXT NOT NULL,
+		summary TEXT NOT NULL,
+		detail TEXT NOT NULL,
+		choices TEXT NOT NULL,
+		call_id TEXT NOT NULL,
+		fingerprint TEXT NOT NULL,
+		status TEXT NOT NULL,
+		pre_approved INTEGER NOT NULL,
+		answer TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL,
+		decided_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX approval_status ON approval (status, created_at)`,
+	`CREATE INDEX approval_whale ON approval (whale_id, task_id)`,
+	// One row per request approved again. used_by is the request it passed,
+	// revoked is set when the process is lost before that.
+	`CREATE TABLE approval_grant (
+		request_id INTEGER PRIMARY KEY,
+		whale_id INTEGER NOT NULL,
+		task_id INTEGER NOT NULL,
+		fingerprint TEXT NOT NULL,
+		used_by INTEGER NOT NULL DEFAULT 0,
+		revoked INTEGER NOT NULL DEFAULT 0
+	)`,
+}}}
+
+// Store reads and writes approvals and questions.
+type Store struct {
+	d   *sql.DB
+	now func() time.Time
+}
+
+// NewStore returns a store on a database that has Migrations applied.
+func NewStore(d *sql.DB, now func() time.Time) *Store {
+	return &Store{d: d, now: now}
+}
+
+// Open records a new request. It comes back Pending, or Allowed with
+// PreApproved set when it uses up a pre-approval.
+func (s *Store) Open(ctx context.Context, n New) (Request, error) {
+	if n.Kind != KindApproval && n.Kind != KindQuestion {
+		return Request{}, fmt.Errorf("%w: %q", ErrKind, n.Kind)
+	}
+	if len(n.Detail) > 0 && !json.Valid(n.Detail) {
+		return Request{}, fmt.Errorf("%w: detail", ErrBadJSON)
+	}
+	var fingerprint string
+	if n.Kind == KindApproval {
+		var err error
+		fingerprint, err = Fingerprint(n.Tool, n.Args)
+		if err != nil && !errors.Is(err, ErrNoArgs) {
+			return Request{}, err
+		}
+	}
+	choices, err := json.Marshal(n.Choices)
+	if err != nil {
+		return Request{}, fmt.Errorf("approval: open: %w", err)
+	}
+
+	var out Request
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		at := s.now().UnixMilli()
+		var grant int64
+		if fingerprint != "" {
+			err := tx.QueryRowContext(ctx, `SELECT request_id FROM approval_grant
+				WHERE whale_id = ? AND task_id = ? AND fingerprint = ? AND used_by = 0 AND revoked = 0
+				ORDER BY request_id LIMIT 1`, n.WhaleID, n.TaskID, fingerprint).Scan(&grant)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+		}
+		status, decided := Pending, int64(0)
+		if grant != 0 {
+			status, decided = Allowed, at
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO approval
+			(whale_id, task_id, kind, tool, summary, detail, choices, call_id, fingerprint, status, pre_approved, created_at, decided_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			n.WhaleID, n.TaskID, n.Kind, n.Tool, n.Summary, string(n.Detail), string(choices), n.CallID,
+			fingerprint, status, grant != 0, at, decided)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		if grant != 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE approval_grant SET used_by = ? WHERE request_id = ?`, id, grant); err != nil {
+				return err
+			}
+		}
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// Get returns one request.
+func (s *Store) Get(ctx context.Context, id int64) (Request, error) {
+	var out Request
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// Allow approves a pending approval.
+func (s *Store) Allow(ctx context.Context, id int64) (Request, error) {
+	return s.decide(ctx, id, KindApproval, Allowed, "")
+}
+
+// Answer answers a pending question, with one of its Choices or anything else.
+func (s *Store) Answer(ctx context.Context, id int64, answer string) (Request, error) {
+	if answer == "" {
+		return Request{}, ErrNoAnswer
+	}
+	return s.decide(ctx, id, KindQuestion, Allowed, answer)
+}
+
+// Deny refuses a pending request.
+func (s *Store) Deny(ctx context.Context, id int64) (Request, error) {
+	return s.decide(ctx, id, "", Denied, "")
+}
+
+// Cancel withdraws a pending request.
+func (s *Store) Cancel(ctx context.Context, id int64) (Request, error) {
+	return s.decide(ctx, id, "", Cancelled, "")
+}
+
+// decide settles a pending request. An empty kind accepts either.
+func (s *Store) decide(ctx context.Context, id int64, kind Kind, status Status, answer string) (Request, error) {
+	var out Request
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		r, err := get(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if kind != "" && r.Kind != kind {
+			return ErrKind
+		}
+		if r.Status != Pending {
+			return ErrDecided
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ? WHERE id = ?`,
+			status, answer, s.now().UnixMilli(), id); err != nil {
+			return err
+		}
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// Reapprove records that the user approves an expired request again. The next
+// request for the same action passes; see Open.
+func (s *Store) Reapprove(ctx context.Context, id int64) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		r, err := get(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case r.Kind != KindApproval:
+			return ErrKind
+		case r.Status != Expired:
+			return ErrNotExpired
+		case r.Fingerprint == "":
+			return ErrNoArgs
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM approval_grant WHERE request_id = ?`, id).Scan(&n); err != nil {
+			return err
+		}
+		if n != 0 {
+			return ErrReapproved
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO approval_grant (request_id, whale_id, task_id, fingerprint) VALUES (?, ?, ?, ?)`,
+			id, r.WhaleID, r.TaskID, r.Fingerprint)
+		return err
+	})
+}
+
+// ExpireWhale is for when a whale's processes are gone: its pending requests
+// expire and its unused pre-approvals are dropped. It returns the requests.
+func (s *Store) ExpireWhale(ctx context.Context, whaleID int64) ([]Request, error) {
+	return s.expire(ctx, `whale_id = ?`, whaleID)
+}
+
+// ExpireTask is ExpireWhale for one task, or with taskID 0 for the whale's
+// main conversation.
+func (s *Store) ExpireTask(ctx context.Context, whaleID, taskID int64) ([]Request, error) {
+	return s.expire(ctx, `whale_id = ? AND task_id = ?`, whaleID, taskID)
+}
+
+// Reconcile is for start-up, when no process from the last run is left.
+func (s *Store) Reconcile(ctx context.Context) ([]Request, error) {
+	return s.expire(ctx, `TRUE`)
+}
+
+func (s *Store) expire(ctx context.Context, cond string, args ...any) ([]Request, error) {
+	var out []Request
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var err error
+		pending := append([]any{Pending}, args...)
+		out, err = list(ctx, tx, `WHERE status = ? AND `+cond+` ORDER BY created_at, id`, pending...)
+		if err != nil {
+			return err
+		}
+		at := s.now().UnixMilli()
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, decided_at = ? WHERE status = ? AND `+cond,
+			append([]any{Expired, at, Pending}, args...)...); err != nil {
+			return err
+		}
+		for i := range out {
+			out[i].Status, out[i].DecidedAt = Expired, time.UnixMilli(at)
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE approval_grant SET revoked = 1 WHERE used_by = 0 AND `+cond, args...)
+		return err
+	})
+	return out, err
+}
+
+// Pending lists what waits for the user across all whales, oldest first.
+func (s *Store) Pending(ctx context.Context) ([]Request, error) {
+	var out []Request
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		out, err = list(ctx, tx, `WHERE status = ? ORDER BY created_at, id`, Pending)
+		return err
+	})
+	return out, err
+}
+
+// PendingCounts gives the number of pending requests of each whale that has any.
+func (s *Store) PendingCounts(ctx context.Context) (map[int64]int, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, count(*) FROM approval WHERE status = ? GROUP BY whale_id`, Pending)
+	if err != nil {
+		return nil, fmt.Errorf("approval: count: %w", err)
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var whale int64
+		var n int
+		if err := rows.Scan(&whale, &n); err != nil {
+			return nil, fmt.Errorf("approval: count: %w", err)
+		}
+		out[whale] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("approval: count: %w", err)
+	}
+	return out, nil
+}
+
+// DeleteWhale removes everything this package holds for a whale.
+func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	for _, stmt := range []string{
+		`DELETE FROM approval_grant WHERE whale_id = ?`,
+		`DELETE FROM approval WHERE whale_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, whaleID); err != nil {
+			return fmt.Errorf("approval: delete whale %d: %w", whaleID, err)
+		}
+	}
+	return nil
+}
+
+// tx runs do in one write transaction.
+func (s *Store) tx(ctx context.Context, do func(*sql.Tx) error) error {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("approval: %w", err)
+	}
+	defer tx.Rollback()
+	if err := do(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("approval: %w", err)
+	}
+	return nil
+}
+
+func get(ctx context.Context, tx *sql.Tx, id int64) (Request, error) {
+	got, err := list(ctx, tx, `WHERE id = ?`, id)
+	if err != nil {
+		return Request{}, err
+	}
+	if len(got) == 0 {
+		return Request{}, ErrNotFound
+	}
+	return got[0], nil
+}
+
+func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, choices,
+		call_id, fingerprint, status, pre_approved, answer, created_at, decided_at FROM approval `+tail, args...)
+	if err != nil {
+		return nil, fmt.Errorf("approval: read: %w", err)
+	}
+	defer rows.Close()
+	var out []Request
+	for rows.Next() {
+		var r Request
+		var detail, choices string
+		var created, decided int64
+		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
+			&r.CallID, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &created, &decided); err != nil {
+			return nil, fmt.Errorf("approval: read: %w", err)
+		}
+		if detail != "" {
+			r.Detail = json.RawMessage(detail)
+		}
+		if err := json.Unmarshal([]byte(choices), &r.Choices); err != nil {
+			return nil, fmt.Errorf("approval: read choices of %d: %w", r.ID, err)
+		}
+		r.CreatedAt = time.UnixMilli(created)
+		if decided != 0 {
+			r.DecidedAt = time.UnixMilli(decided)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("approval: read: %w", err)
+	}
+	return out, nil
+}
