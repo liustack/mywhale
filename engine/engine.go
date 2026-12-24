@@ -124,9 +124,12 @@ type Engine struct {
 	cards    sync.Map // pending request to its message
 	batches  sync.Map // whale to the *memory.Store of its round of tidying up
 	statuses sync.Map // whale to Status
+	// workStates is long task to workState, for as long as it is in memory.
+	workStates sync.Map
 
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
+	works   map[int64]*conversation // by number of the long task
 	tokens  map[int64]string
 	started bool
 	closed  bool
@@ -143,7 +146,7 @@ func New(cfg Config) (*Engine, error) {
 	cfg = cfg.withDefaults()
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
-		byWhale: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
 	}
 	now := cfg.Clock.Now
 	e.whales = whale.NewStore(cfg.DB, now)
@@ -157,7 +160,7 @@ func New(cfg Config) (*Engine, error) {
 	e.keeper = newKeeper(e)
 	e.health = health{e: e, items: map[healthKey]HealthItem{}}
 	e.events = hub{subs: map[*Subscription]bool{}}
-	e.sessions = sessions{byID: map[string]*live{}}
+	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected,
@@ -231,7 +234,13 @@ func (e *Engine) Close() error {
 	if started {
 		e.keeper.shut()
 		// What a whale wrote up to now is kept, and nothing after: how a turn
-		// ends once dsh is told to quit is not how it would have ended.
+		// ends once dsh is told to quit is not how it would have ended. Long
+		// tasks are left first, as they tell the chat.
+		for _, c := range e.workers(0) {
+			c.post(c.shelve)
+			c.close()
+			<-c.done
+		}
 		for _, c := range e.pod() {
 			c.post(c.keepReply)
 			c.close()
@@ -287,11 +296,11 @@ func (e *Engine) read() {
 				e.keeper.gone(g.Detail)
 				continue
 			}
-			id, ok := e.sessions.watch(s)
+			w, ok := e.sessions.watch(s)
 			if !ok {
 				continue // a session that was replaced, or of a deleted whale
 			}
-			if c, err := e.conversation(id); err == nil {
+			if c := e.of(w); c != nil {
 				c.post(func() { c.handle(s.Session, s.What) })
 			}
 		}
@@ -310,6 +319,19 @@ func (e *Engine) conversation(whaleID int64) (*conversation, error) {
 		return c, nil
 	}
 }
+
+// of gives the conversation of a session, nil when it is gone.
+func (e *Engine) of(w who) *conversation {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if w.task != 0 {
+		return e.works[w.task]
+	}
+	return e.byWhale[w.whale]
+}
+
+// everyone gives the chats, and the long tasks after them.
+func (e *Engine) everyone() []*conversation { return append(e.pod(), e.workers(0)...) }
 
 func (e *Engine) isOpen() bool {
 	e.mu.Lock()
@@ -352,11 +374,14 @@ func (e *Engine) token(whaleID int64) string {
 
 // toolsConnected is told by the tool server and must not hold it up.
 func (e *Engine) toolsConnected(whaleID int64, connected bool) {
-	if c, err := e.conversation(whaleID); err == nil && connected {
-		c.post(func() {
-			e.health.clear(whaleID, NoMemory)
-			c.next()
-		})
+	if !connected {
+		return
+	}
+	e.health.clear(whaleID, NoMemory)
+	if c, err := e.conversation(whaleID); err == nil {
+		for _, c := range append(e.workers(whaleID), c) {
+			c.post(c.next)
+		}
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -34,12 +35,16 @@ type Status struct {
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
 	Stopping bool
+	// Held says that a message waits until the others come to rest, as dsh has
+	// to be set up anew first.
+	Held bool
 }
 
 // status decides the state. The first rule that fits counts: what needs the
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
-	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent}
+	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Held: c.held}
+	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
 		for _, k := range c.turn.order {
@@ -53,7 +58,7 @@ func (c *conversation) currentStatus() Status {
 	}
 	toSend := len(c.outbox) > 0 || c.sending != nil
 	switch {
-	case len(c.asks) > 0:
+	case len(c.asks) > 0 || asks:
 		s.State, s.Doing = Waiting, ""
 	case toSend && c.turn == nil && c.e.health.has(NoMemory, c.whale), c.cutShort:
 		s.State, s.Doing = Blocked, ""
@@ -61,10 +66,30 @@ func (c *conversation) currentStatus() Status {
 		s.State = Working
 	case visible || toSend || c.awaiting != "" && c.round == nil:
 		s.State = Thinking
+	case at != "":
+		s.State, s.Doing = Working, at
 	case c.unseen:
 		s.State = Done
 	}
 	return s
+}
+
+// tasksOf says whether a long task of the whale waits for the user, and gives
+// the title of one that is at work.
+func (e *Engine) tasksOf(whaleID int64) (asks bool, at string) {
+	first := int64(0)
+	e.workStates.Range(func(_, v any) bool {
+		s := v.(workState)
+		switch {
+		case s.whale != whaleID:
+		case s.phase == task.AwaitingApproval, s.phase == task.AwaitingAnswer:
+			asks = true
+		case s.phase == task.Running && (first == 0 || s.task < first):
+			first, at = s.task, s.title
+		}
+		return true
+	})
+	return asks, at
 }
 
 func (h *health) has(p Problem, whaleID int64) bool {
@@ -76,6 +101,10 @@ func (h *health) has(p Problem, whaleID int64) bool {
 
 // publish tells the interface when the state has changed.
 func (c *conversation) publish() {
+	if c.work != nil {
+		c.publishWork()
+		return
+	}
 	s := c.currentStatus()
 	if _, known := c.e.statuses.Load(c.whale); known && s == c.status {
 		return
@@ -236,23 +265,21 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		return err
 	}
 	err = c.call(ctx, func() error {
-		c.withdraw()
-		if c.calling != nil {
-			c.calling()
+		// While this runs no long task can be added. One that ends in between
+		// has nothing left to stop.
+		works := e.workers(id)
+		for _, w := range works {
+			if err := w.call(e.ctx, w.silence); err != nil && !errors.Is(err, ErrClosed) {
+				return err
+			}
 		}
-		if c.session != nil && c.attached == c.pass.gen && c.attached != 0 &&
-			(c.turn != nil || c.awaiting != "" || c.sending != nil || len(c.jobs) > 0) {
-			// The one call to dsh this goroutine waits for: nothing else may
-			// happen to the whale any more.
-			ctx, cancel := e.timeout(e.cfg.StopTimeout)
-			left, err := e.cfg.Harness.Stop(ctx, c.session.SessionID)
-			cancel()
-			if len(left) > 0 {
-				return fmt.Errorf("%w: %s", ErrStillRunning, strings.Join(left, ", "))
-			}
-			if err != nil && !errors.Is(err, ErrGone) {
-				return fmt.Errorf("%w: %w", ErrStillRunning, err)
-			}
+		c.withdraw()
+		if err := c.silence(); err != nil {
+			return err
+		}
+		for _, w := range works {
+			// From here on the records go, so it writes no more.
+			w.call(e.ctx, func() error { w.work.closed = true; return nil })
 		}
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
@@ -267,6 +294,9 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		}); err != nil {
 			return err
 		}
+		for _, w := range works {
+			w.call(e.ctx, func() error { w.dismissWork(); return nil })
+		}
 		c.dismiss()
 		return nil
 	})
@@ -274,6 +304,37 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		return err
 	}
 	return e.whalesChanged(ctx)
+}
+
+// silence stops the session of a whale that is to be deleted. These are the
+// only calls to dsh its goroutines wait for: nothing else may happen to the
+// whale any more.
+func (c *conversation) silence() error {
+	if c.calling != nil {
+		c.calling()
+	}
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen ||
+		c.turn == nil && c.awaiting == "" && c.sending == nil && len(c.jobs) == 0 {
+		if c.work != nil {
+			c.outbox = nil
+		}
+		return nil
+	}
+	if k := c.work; k != nil && k.atWork() && k.ending == nil {
+		// Should the whale be there still in the end, this one was stopped.
+		k.ending = &ending{to: task.Stopped, why: Notice{Kind: NoticeStopped}}
+		c.outbox = nil
+	}
+	ctx, cancel := c.e.timeout(c.e.cfg.StopTimeout)
+	left, err := c.e.cfg.Harness.Stop(ctx, c.session.SessionID)
+	cancel()
+	if len(left) > 0 {
+		return fmt.Errorf("%w: %s", ErrStillRunning, strings.Join(left, ", "))
+	}
+	if err != nil && !errors.Is(err, ErrGone) {
+		return fmt.Errorf("%w: %w", ErrStillRunning, err)
+	}
+	return nil
 }
 
 // dismiss takes a deleted whale out of everything. Nothing queued behind this
@@ -295,7 +356,7 @@ func (c *conversation) dismiss() {
 	c.ageTimer()
 	c.noToolsTimer()
 	c.abandon()
-	e.keeper.leave(c.whale)
+	e.keeper.leave(c.who())
 }
 
 // MarkRead says that the user has seen a conversation up to a message.

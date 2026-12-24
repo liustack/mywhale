@@ -65,6 +65,16 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	`ALTER TABLE engine_tidy DROP COLUMN after_change`,
 }}, {ID: "engine/0003-settings", Stmts: []string{
 	`CREATE TABLE engine_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+}}, {ID: "engine/0004-news", Stmts: []string{
+	// What the whale has to be told with the next message of the user. outside
+	// says that some of the text may come from a page or a file.
+	`CREATE TABLE engine_news (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		text TEXT NOT NULL,
+		outside INTEGER NOT NULL
+	)`,
+	`CREATE INDEX engine_news_whale ON engine_news (whale_id, id)`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -114,6 +124,40 @@ func (s store) addSession(ctx context.Context, segmentID, whaleID int64, persona
 
 func (s store) setRenewed(ctx context.Context, segmentID int64, renewed bool) error {
 	_, err := s.d.ExecContext(ctx, `UPDATE engine_session SET renewed = ? WHERE segment_id = ?`, renewed, segmentID)
+	return err
+}
+
+type newsRow struct {
+	id      int64
+	text    string
+	outside bool
+}
+
+func (s store) addNews(ctx context.Context, whaleID int64, text string, outside bool) error {
+	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
+	return err
+}
+
+func (s store) news(ctx context.Context, whaleID int64) ([]newsRow, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT id, text, outside FROM engine_news WHERE whale_id = ? ORDER BY id`, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []newsRow
+	for rows.Next() {
+		var n newsRow
+		if err := rows.Scan(&n.id, &n.text, &n.outside); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// dropNews forgets what the whale has been told, up to a row.
+func (s store) dropNews(ctx context.Context, whaleID, upTo int64) error {
+	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_news WHERE whale_id = ? AND id <= ?`, whaleID, upTo)
 	return err
 }
 
@@ -185,7 +229,7 @@ func (s store) tidyBatch(ctx context.Context, whaleID, id int64) (batch int64, e
 }
 
 func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy"} {
+	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE whale_id = ?`, whaleID); err != nil {
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}

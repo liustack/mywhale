@@ -215,6 +215,49 @@ func (w *World) Lines(whaleID int64) []string {
 	return out
 }
 
+// StartTask has a whale hand out a long task and gives it back once it works.
+func (w *World) StartTask(whaleID int64, title string, scenes ...Scene) engine.Task {
+	w.T.Helper()
+	w.Dsh.PlayTask(whaleID, scenes...)
+	w.Dsh.Play(whaleID, func(t *Turn) {
+		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
+			w.T.Errorf("task_start: %s", answer)
+		}
+		t.Say("放后台了")
+	})
+	w.Say(whaleID, title+"，放后台")
+	all, err := w.Tasks(context.Background(), whaleID)
+	if err != nil || len(all) == 0 {
+		w.T.Fatalf("no long task was started: %v", err)
+	}
+	return all[0]
+}
+
+// TaskNow gives a long task as it is now.
+func (w *World) TaskNow(id int64) engine.Task {
+	w.T.Helper()
+	w.Settle()
+	k, err := w.Task(context.Background(), id)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	return k
+}
+
+// TaskLines gives what a long task did, as Lines does for a conversation.
+func (w *World) TaskLines(id int64) []string {
+	w.T.Helper()
+	ms, err := w.TaskMessages(context.Background(), id, 0, 1000)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = Line(m)
+	}
+	return out
+}
+
 // Line shows a message on one line.
 func Line(m engine.Message) string {
 	switch {
@@ -226,6 +269,10 @@ func Line(m engine.Message) string {
 		return s
 	case m.Ask != nil:
 		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
+	case m.Task != nil && m.Outcome:
+		return fmt.Sprintf("task outcome %s: %s", m.Task.Phase, m.Text)
+	case m.Task != nil:
+		return fmt.Sprintf("task %s: %s", m.Task.Phase, m.Task.Title)
 	case m.Notice != nil:
 		return fmt.Sprintf("notice %s: %s", m.Notice.Kind, m.Text)
 	}

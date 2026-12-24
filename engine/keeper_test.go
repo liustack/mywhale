@@ -618,7 +618,6 @@ func TestOutstandingChecksOfLaterRounds(t *testing.T) {
 	// docs/testing.md lists what must never go wrong in silence. These have
 	// nothing to stand on in the engine yet.
 	for name, waits := range map[string]string{
-		"a long task without evidence does not show as done": "long tasks in the engine",
 		"a routine runs once for one due time":               "routines in the engine",
 		"the data of DeepSeek Harness itself is not touched": "the dsh package, the engine never goes near it",
 	} {

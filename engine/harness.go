@@ -22,10 +22,13 @@ type Harness interface {
 	// the same channel, and the engine never stops reading it.
 	Signals() <-chan Signal
 
-	// NewSession opens a session with a preset, working in dir.
+	// NewSession opens a session with a preset, working in dir. That is the
+	// Dir of the preset for the chat, and for a long task a folder below it or
+	// one the whale may write to otherwise. A preset has any number of sessions
+	// open at a time, and they do not wait for each other.
 	NewSession(ctx context.Context, preset, dir string) (session string, err error)
-	// ResumeSession opens a session of an earlier process. ErrNoSession says
-	// that it cannot be had back.
+	// ResumeSession opens a session of an earlier process, with the preset and
+	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
 	// Send hands over a message and returns once dsh has taken it. The same
 	// RequestID again is taken without a second message.
@@ -80,6 +83,8 @@ type Preset struct {
 	Dir        string   // where the whale works
 	Folders    []string // more places it may write to
 	Resident   string   // see SetResident
+
+	whale int64
 }
 
 // Mode is how a message joins what is going on.

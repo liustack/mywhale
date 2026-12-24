@@ -1,0 +1,3 @@
+<mywhale-note>
+This task was cut off, and the user now wants it to go on. Commands that were running have ended. Check what is already done before you do anything a second time, then go on to the end.
+</mywhale-note>

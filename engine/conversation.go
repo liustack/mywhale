@@ -9,11 +9,15 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
-// conversation does everything to one whale's main chat, on one goroutine. All
-// fields below the actor belong to that goroutine.
+// who tells the sessions of a whale apart: its chat, or one of its long tasks.
+type who struct{ whale, task int64 } // task is 0 for the chat
+
+// conversation does everything to one whale's chat, or to one long task, on
+// one goroutine. All fields below the actor belong to that goroutine.
 //
 // Nothing in it waits for dsh. A call runs beside it and its result is posted
 // back, and every function that may have freed the way ends in next, which
@@ -22,6 +26,8 @@ type conversation struct {
 	*actor
 	e     *Engine
 	whale int64
+	work  *work // nil for the chat
+	held  bool  // a message waits for others to come to rest
 
 	pass     pass     // leave of the keeper, zero when at rest
 	down     bool     // dsh went away under a call, wait for it to come up
@@ -51,8 +57,8 @@ type conversation struct {
 	tidyFails  int
 	errors     int // failed turns in a row
 
-	resident     string // what dsh has as resident memories
-	residentLate bool   // it could not be told before this message
+	residentLate bool   // dsh could not be told the resident memories before this message
+	outsideNews  bool   // so is the news in front of this message
 	toldPersona  string // told in a message, as dsh has an older one
 	ageTimer     func()
 	toolsTimer   func()
@@ -85,6 +91,13 @@ func newConversation(e *Engine, whaleID int64) *conversation {
 		actor: newActor(), e: e, whale: whaleID, jobs: map[string]string{}, asks: map[int64]*ask{},
 		ageTimer: func() {}, status: Status{State: Idle},
 	}
+}
+
+func (c *conversation) who() who {
+	if c.work != nil {
+		return who{c.whale, c.work.id}
+	}
+	return who{c.whale, 0}
 }
 
 // load takes up what the last run left, before the goroutine starts.
@@ -133,28 +146,47 @@ func (c *conversation) atRest() bool { return c.turn == nil && c.awaiting == "" 
 // there is nothing.
 func (c *conversation) next() {
 	defer c.publish()
+	if c.work != nil && c.work.closed {
+		return
+	}
 	if c.calling != nil || c.stopping != nil || c.round != nil || c.compacting || c.down {
 		return
 	}
 	resting := c.atRest()
 	if resting {
-		if len(c.outbox) == 0 && c.session == nil {
+		c.held = false
+		folder := ""
+		if c.work != nil {
+			// A task has no session of its own to look after between turns.
+			if len(c.outbox) == 0 {
+				c.rest()
+				return
+			}
+			if !c.keepWithin() {
+				return
+			}
+			folder = c.work.dir
+		} else if len(c.outbox) == 0 && c.session == nil {
 			c.rest()
 			return
 		}
-		p, v := c.e.keeper.enter(c.whale)
+		p, v := c.e.keeper.enter(c.who(), folder)
 		switch v {
 		case refused:
+			if c.work != nil {
+				c.breakOff(task.Interrupted, Notice{Kind: NoticeFailed, Problem: c.e.keeper.why()}, false)
+				return
+			}
 			c.withdraw()
 			return
 		case wait:
+			c.held = len(c.outbox) > 0 && c.e.keeper.isOpen()
 			return
 		}
-		if p.gen != c.pass.gen {
-			c.resident = p.preset.Resident
-		}
 		c.pass = p
-		c.checkSession()
+		if c.work == nil {
+			c.checkSession()
+		}
 	} else if len(c.outbox) == 0 {
 		return
 	}
@@ -163,7 +195,7 @@ func (c *conversation) next() {
 		return
 	}
 	cause := ""
-	if resting {
+	if resting && c.work == nil {
 		cause = c.roundDue()
 	}
 	if len(c.outbox) == 0 && cause == "" {
@@ -187,7 +219,7 @@ func (c *conversation) next() {
 // rest tells the keeper that dsh may be restarted as far as this whale goes.
 func (c *conversation) rest() {
 	if len(c.jobs) == 0 {
-		c.e.keeper.leave(c.whale)
+		c.e.keeper.leave(c.who())
 	}
 }
 
@@ -223,6 +255,9 @@ func (c *conversation) harness(limit time.Duration, call func(context.Context) e
 // open gets a session: the one there is back, or else a new one.
 func (c *conversation) open() {
 	h, dir, p := c.e.cfg.Harness, c.e.whaleDir(c.whale), c.pass
+	if c.work != nil {
+		dir = c.work.dir
+	}
 	if s := c.session; s != nil {
 		c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 			return h.ResumeSession(ctx, s.SessionID, p.preset.Name, dir)
@@ -230,8 +265,7 @@ func (c *conversation) open() {
 			switch {
 			case err == nil:
 				c.attached = p.gen
-				c.e.sessions.open(s.SessionID, c.whale, 0, true)
-				c.watchAge()
+				c.register(s.SessionID, true)
 			case errors.Is(err, ErrGone):
 				c.gone()
 			default:
@@ -255,12 +289,16 @@ func (c *conversation) open() {
 			return
 		default:
 			c.e.log(fmt.Errorf("engine: whale %d: new session: %w", c.whale, err))
+			if c.work != nil {
+				c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, false)
+				return
+			}
 			c.withdraw()
 			c.fail(Failure{Problem: Broken, Detail: err.Error()})
 			return
 		}
 		ctx := c.e.ctx
-		seg, err := c.e.whales.OpenSegment(ctx, c.whale, 0, id, 0)
+		seg, err := c.e.whales.OpenSegment(ctx, c.whale, c.who().task, id, 0)
 		if err == nil {
 			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset.Persona))
 		}
@@ -270,15 +308,36 @@ func (c *conversation) open() {
 		}
 		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
 		c.attached = p.gen
-		c.e.sessions.open(id, c.whale, 0, false)
-		c.watchAge()
+		c.register(id, false)
 	})
+}
+
+// register makes a session known to whoever routes signals and tool calls. One
+// that was resumed counts as having read outside content until the user
+// speaks, as we did not see what it did before.
+func (c *conversation) register(id string, resumed bool) {
+	l := live{who: c.who(), outside: resumed}
+	if k := c.work; k != nil {
+		l.outside, l.handoff = resumed || k.outside, k.handoff
+	} else {
+		if m, err := c.lastUserMessage(whale.StateSent); err == nil {
+			l.message = m.ID
+		} else if !errors.Is(err, whale.ErrMessageNotFound) {
+			c.check(err)
+		}
+		c.watchAge()
+	}
+	c.e.sessions.open(id, l)
 }
 
 // broken is for when our own database fails: what waits is given back to the
 // user instead of being tried for ever.
 func (c *conversation) broken(err error) {
 	c.e.log(fmt.Errorf("engine: whale %d: %w", c.whale, err))
+	if c.work != nil {
+		c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, false)
+		return
+	}
 	c.withdraw()
 }
 
@@ -320,10 +379,9 @@ func (c *conversation) giveResident() bool {
 		return true
 	}
 	text := memory.RenderCore(core)
-	if text == c.resident || c.residentLate {
+	if c.residentLate || !c.e.keeper.takeResident(c.whale, text) {
 		return false
 	}
-	c.resident = text
 	name := c.pass.preset.Name
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.SetResident(ctx, name, text)
@@ -331,7 +389,8 @@ func (c *conversation) giveResident() bool {
 		if err != nil {
 			// The change itself is told in front of the message as well, so
 			// the chat need not wait. The next message tries again.
-			c.resident, c.residentLate = "", true
+			c.residentLate = true
+			c.e.keeper.forgetResident(c.whale)
 			c.e.log(fmt.Errorf("engine: whale %d: resident memories: %w", c.whale, err))
 		}
 	})
@@ -354,7 +413,7 @@ func (c *conversation) deliver() {
 	}
 	c.sending, c.quiet, c.cutShort, c.residentLate = &o, false, false, false
 	if o.message != 0 {
-		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0)
+		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0 || c.outsideNews)
 	}
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)
@@ -369,13 +428,18 @@ func (c *conversation) deliver() {
 			switch {
 			case c.stopping != nil:
 				c.unsure = o
-				c.undelivered(o)
+				if c.work == nil {
+					c.undelivered(o)
+				}
 			case errors.Is(err, ErrGone):
 				c.gone()
 				c.outbox = append([]outgoing{o}, c.outbox...)
 			case errors.Is(err, ErrNoSession):
 				c.endSession(renewLost)
 				c.outbox = append([]outgoing{o}, c.outbox...)
+			case c.work != nil:
+				c.e.log(fmt.Errorf("engine: task %d: send: %w", c.work.id, err))
+				c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, true)
 			default:
 				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
 				c.unsure = o
@@ -393,12 +457,15 @@ func (c *conversation) deliver() {
 // compose writes what goes to dsh for a message. told records what it was told
 // along the way, once dsh has it.
 func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
+	if c.work != nil {
+		return c.composeWork(o)
+	}
 	ctx := c.e.ctx
 	before, _, err := c.e.store.progress(ctx, c.whale)
 	if err != nil {
 		return p, nil, err
 	}
-	var n Note
+	n := Note{WhaleID: c.whale}
 	p.Text = o.text
 	if o.message != 0 {
 		m, err := c.e.whales.Message(ctx, o.message)
@@ -413,10 +480,21 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return p, nil, err
 	}
 	for _, ch := range all {
-		// What it changed itself it knows.
-		if ch.By != c.whale {
+		// What it changed itself in this chat it knows.
+		if ch.By != c.whale || ch.Task != 0 {
 			n.Changes = append(n.Changes, ch)
 		}
+	}
+	news, err := c.e.store.news(ctx, c.whale)
+	if err != nil {
+		return p, nil, err
+	}
+	var heard int64
+	c.outsideNews = false
+	for _, x := range news {
+		n.News = append(n.News, x.text)
+		c.outsideNews = c.outsideNews || x.outside
+		heard = x.id
 	}
 	s := c.session
 	if n.Renewed = s.renewed; n.Renewed {
@@ -445,6 +523,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {
+		if heard != 0 {
+			c.check(c.e.store.dropNews(c.e.ctx, c.whale, heard))
+		}
 		if last != before.told {
 			c.check(c.e.store.setTold(c.e.ctx, c.whale, last))
 		}
@@ -458,14 +539,20 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}, nil
 }
 
-// openItems reads what is unfinished from the records. Long tasks at work
-// belong here too once there are any.
+// openItems reads what is unfinished from the records.
 func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, error) {
 	all, err := e.approvals.Pending(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []OpenItem
+	tasks, err := e.tasks.ByWhale(ctx, whaleID, task.Running, task.AwaitingApproval, task.AwaitingAnswer)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range tasks {
+		out = append(out, OpenItem{Kind: fmt.Sprintf("your long task #%d", k.ID), Text: k.Title})
+	}
 	for _, r := range all {
 		if r.WhaleID != whaleID {
 			continue
@@ -512,6 +599,9 @@ func (c *conversation) add(n whale.NewMessage) (int64, bool) {
 	if c.session != nil {
 		n.SegmentID = c.session.ID
 	}
+	if c.work != nil {
+		n.ThreadID = c.work.card
+	}
 	m, err := c.e.whales.Append(c.e.ctx, n)
 	if err != nil {
 		c.check(err)
@@ -536,7 +626,11 @@ func (c *conversation) emitMessage(kind EventKind, m whale.Message) {
 		c.check(err)
 		return
 	}
-	c.e.events.emit(Event{Kind: kind, WhaleID: c.whale, MessageID: v.ID, Message: &v})
+	out := Event{Kind: kind, WhaleID: c.whale, MessageID: v.ID, Message: &v}
+	if m.ThreadID != 0 {
+		out.TaskID = c.who().task // else it is the card, which is in the chat
+	}
+	c.e.events.emit(out)
 }
 
 // notice puts a line of the application into the conversation. key, when not
@@ -595,7 +689,7 @@ func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int
 	err = c.call(ctx, func() error {
 		n := whale.NewMessage{WhaleID: whaleID, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
-			last, err := c.lastUserMessage()
+			last, err := c.lastUserMessage("")
 			if err != nil {
 				return err
 			}
@@ -632,7 +726,8 @@ func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int
 	return out, err
 }
 
-func (c *conversation) lastUserMessage() (whale.Message, error) {
+// lastUserMessage gives the last one in a state, or in any for none.
+func (c *conversation) lastUserMessage(state whale.State) (whale.Message, error) {
 	before := int64(0)
 	for {
 		ms, err := c.e.whales.Before(c.e.ctx, c.whale, 0, before, 50)
@@ -643,7 +738,7 @@ func (c *conversation) lastUserMessage() (whale.Message, error) {
 			return whale.Message{}, whale.ErrMessageNotFound
 		}
 		for i := len(ms) - 1; i >= 0; i-- {
-			if ms[i].Kind == whale.KindUser {
+			if ms[i].Kind == whale.KindUser && (state == "" || ms[i].State == state) {
 				return ms[i], nil
 			}
 		}

@@ -210,20 +210,6 @@ func TestARequestForAnotherToolThanItsCallIsNotShownAsThatCall(t *testing.T) {
 	})
 }
 
-func TestRequestsOfLongTasksAreLeftAlone(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		r, err := approval.NewStore(w.DB, time.Now).Open(ctx, approval.New{WhaleID: id, TaskID: 7, Kind: approval.KindApproval, Tool: "bash", Args: []byte(rm), Detail: []byte(rm)})
-		w.Must(err)
-		if err := w.Approve(ctx, r.ID); err == nil {
-			t.Error("approved although nothing can carry it on yet")
-		}
-		if a := w.Waits(); a.Status != approval.Pending {
-			t.Errorf("the request is %s, want it to wait", a.Status)
-		}
-	})
-}
-
 func TestStopWithdrawsWhatWaitsForTheUser(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

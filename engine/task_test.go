@@ -1,0 +1,667 @@
+package engine_test
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/task"
+)
+
+type evidence = map[string]any
+
+func phase(t *testing.T, w *enginetest.World, id int64, want engine.Phase) engine.Task {
+	t.Helper()
+	k := w.TaskNow(id)
+	if k.Phase != want {
+		t.Errorf("the task is %s, want %s", k.Phase, want)
+	}
+	return k
+}
+
+// chat gives the conversation as one text.
+func chat(w *enginetest.World, id int64) string { return strings.Join(w.Lines(id), "\n") }
+
+func write(t *enginetest.Turn, name, content string) string {
+	path := filepath.Join(t.Dir(), name)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		panic(err)
+	}
+	return path
+}
+
+func long(t *enginetest.Turn) { t.Say("在干"); t.Hang() }
+
+func TestALongTaskRunsBesideTheChat(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "整理发票", func(t *enginetest.Turn) {
+			t.Say("先看看")
+			t.Ours("task_progress", args{"task_id": t.Task(), "note": "在读第一批"})
+			t.Pause(time.Hour)
+			t.Done("都归好了", evidence{"kind": "file", "path": write(t, "a.txt", "x")})
+		})
+		k = phase(t, w, k.ID, engine.TaskRunning)
+		if k.Note != "在读第一批" || k.TokenLimit != 5_000_000 || k.WorkDir != filepath.Join(w.Dir, "whales", "1", "tasks", "1") {
+			t.Errorf("the task is %+v", k)
+		}
+		state(t, w, id, engine.Working)
+		w.Say(id, "今天星期几")
+		contains(t, "the chat goes on", chat(w, id), "task running: 整理发票", "user sent: 今天星期几\nwhale done: ok")
+		w.Sleep(2 * time.Hour)
+		k = phase(t, w, k.ID, engine.TaskVerified)
+		if len(k.Evidence) != 1 || !k.Evidence[0].Verified {
+			t.Errorf("evidence: %+v", k.Evidence)
+		}
+		contains(t, "conversation", chat(w, id), "task outcome verified: 做完了，已核对：都归好了")
+		contains(t, "what the task did", strings.Join(w.TaskLines(k.ID), "\n"), "whale done: 先看看", "task_finish")
+		lacks(t, "the chat", chat(w, id), "先看看")
+
+		// The whale hears of it with the next message, once.
+		w.Say(id, "怎么样了")
+		w.Say(id, "好")
+		told := w.Dsh.Chat(id)
+		contains(t, "the next message", told[2].Text, "long task #1", "都归好了", "done and checked")
+		lacks(t, "the one after", told[3].Text, "都归好了")
+	})
+}
+
+func TestTheInterfaceHearsOfEveryStage(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Events()
+		k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Do("bash", rm, ""); t.Done("好了") })
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		var stages []string
+		for _, e := range w.Events() {
+			switch {
+			case e.Kind == engine.TaskChanged:
+				if e.TaskID != k.ID || e.Task == nil {
+					t.Fatalf("event %+v", e)
+				}
+				stages = append(stages, string(e.Task.Phase))
+			case e.Message != nil && (e.TaskID != 0) != (e.Message.ThreadID != 0):
+				t.Errorf("event about task %d with a message of thread %d", e.TaskID, e.Message.ThreadID)
+			}
+		}
+		if got := strings.Join(slices.Compact(stages), " "); got != "running awaiting_approval running claimed" {
+			t.Errorf("stages: %s", got)
+		}
+	})
+}
+
+func TestTheBriefStandsAlone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.StartTask(id, "整理发票", long)
+		p := w.Dsh.TaskChat(id)
+		if len(p) != 1 {
+			t.Fatalf("%d messages", len(p))
+		}
+		contains(t, "what the task is told", p[0].Text, "long task #1", "把整理发票这件事做完", "task_finish", filepath.Join("tasks", "1"))
+	})
+}
+
+// It must never happen that work shows as checked when it was not.
+func TestDoneIsOnlyCheckedWhenTheEvidenceHolds(t *testing.T) {
+	good := func(t *enginetest.Turn) evidence {
+		return evidence{"kind": "file", "path": write(t, "a.txt", "x")}
+	}
+	for name, c := range map[string]struct {
+		give func(t *enginetest.Turn) []evidence
+		want engine.Phase
+	}{
+		"no evidence":        {func(t *enginetest.Turn) []evidence { return nil }, engine.TaskClaimed},
+		"only a link":        {func(t *enginetest.Turn) []evidence { return []evidence{{"kind": "link", "url": "https://a.b"}} }, engine.TaskClaimed},
+		"a file":             {func(t *enginetest.Turn) []evidence { return []evidence{good(t)} }, engine.TaskVerified},
+		"a file that is not": {func(t *enginetest.Turn) []evidence { return []evidence{good(t), {"kind": "file", "path": "/no/such"}} }, engine.TaskClaimed},
+		"a file from before": {func(t *enginetest.Turn) []evidence {
+			old := write(t, "old.txt", "x")
+			if err := os.Chtimes(old, time.Time{}, time.Now().Add(-time.Hour)); err != nil {
+				panic(err)
+			}
+			return []evidence{good(t), {"kind": "file", "path": old}}
+		}, engine.TaskClaimed},
+		"a command that ran":    {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
+		"another command":       {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
+		"output it did not say": {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
+		"a command that failed": {func(t *enginetest.Turn) []evidence {
+			t.ReturnFailed(t.Call("bash", `{"command":"go test"}`), "FAIL 1 test")
+			return []evidence{{"kind": "command", "command": "go test", "output": "FAIL 1 test"}}
+		}, engine.TaskClaimed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				k := w.StartTask(id, "测试", func(t *enginetest.Turn) { t.Done("好了", c.give(t)...) })
+				phase(t, w, k.ID, c.want)
+				if c.want == engine.TaskClaimed {
+					contains(t, "conversation", chat(w, id), "它说做完了")
+					lacks(t, "conversation", chat(w, id), "已核对")
+				}
+			})
+		})
+	}
+}
+
+func ran(command, output, claimed, excerpt string) func(t *enginetest.Turn) []evidence {
+	return func(t *enginetest.Turn) []evidence {
+		t.Use("bash", `{"command":"`+command+`"}`, output)
+		return []evidence{{"kind": "command", "command": claimed, "output": excerpt}}
+	}
+}
+
+func TestACommandOfTheChatProvesNothingForATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Use("bash", `{"command":"go test"}`, "ok") })
+		w.Say(id, "测一下")
+		k := w.StartTask(id, "再测", func(t *enginetest.Turn) {
+			t.Done("好了", evidence{"kind": "command", "command": "go test", "output": "ok"})
+		})
+		phase(t, w, k.ID, engine.TaskClaimed)
+	})
+}
+
+func TestATaskThatForgetsToCloseIsRemindedOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "写稿", func(t *enginetest.Turn) { t.Say("写完了") }, func(t *enginetest.Turn) { t.Say("真写完了") })
+		phase(t, w, k.ID, engine.TaskClaimed)
+		if n := len(w.Dsh.TaskChat(id)); n != 2 {
+			t.Errorf("%d messages, want the brief and one reminder", n)
+		}
+		contains(t, "conversation", chat(w, id), "它说做完了：真写完了")
+	})
+}
+
+func TestATaskThatFailed(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "下载", func(t *enginetest.Turn) {
+			t.Ours("task_finish", args{"task_id": t.Task(), "summary": "网站要登录", "failed": true})
+		})
+		phase(t, w, k.ID, engine.TaskFailed)
+		contains(t, "conversation", chat(w, id), "没做成：网站要登录")
+	})
+}
+
+func TestATaskWaitsForACommandItLeftRunning(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var end func()
+		k := w.StartTask(id, "编译", func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("等它编完") })
+		w.Sleep(10 * time.Minute)
+		phase(t, w, k.ID, engine.TaskRunning)
+		end()
+		w.Dsh.BeginTask(id, func(t *enginetest.Turn) { t.Done("编好了") })
+		w.Settle()
+		phase(t, w, k.ID, engine.TaskClaimed)
+	})
+}
+
+func TestCommandsLeftByAFinishedTaskAreEnded(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.StartTask(id, "预览", func(t *enginetest.Turn) { t.Job("serve"); t.Done("好了") })
+		w.Sleep(time.Minute)
+		if stops, _ := w.Dsh.Counts(); stops != 1 {
+			t.Errorf("stopped %d times, want once", stops)
+		}
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"serve"} })
+		w.StartTask(id, "再预览", func(t *enginetest.Turn) { t.Job("serve"); t.Done("好了") })
+		w.Sleep(time.Minute)
+		contains(t, "conversation", chat(w, id), "notice not_stopped: 没停干净，还在跑：serve")
+	})
+}
+
+// Approvals must not cross over to another whale or another task.
+func TestRequestsOfTasksDoNotCrossOver(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		done := map[string]bool{}
+		ask := func(name string) enginetest.Scene {
+			return func(t *enginetest.Turn) {
+				done[name] = t.Do("bash", `{"command":"rm `+name+`"}`, "删"+name)
+				t.Done("好了")
+			}
+		}
+		one := w.StartTask(a, "一", ask("one"))
+		two := w.StartTask(a, "二", ask("two"))
+		three := w.StartTask(b, "三", ask("three"))
+		w.Dsh.Play(a, func(t *enginetest.Turn) { done["chat"] = t.Do("bash", `{"command":"rm chat"}`, "删chat") })
+		w.Say(a, "删")
+		all, err := w.Waiting(ctx)
+		w.Must(err)
+		of := map[int64]int64{}
+		for _, x := range all {
+			of[x.TaskID] = x.ID
+			if x.TaskID != 0 && x.MessageID == 0 || x.WhaleID == b != (x.TaskID == three.ID) {
+				t.Errorf("the request %+v", x)
+			}
+		}
+		if len(of) != 4 {
+			t.Fatalf("waiting: %+v", all)
+		}
+		k := phase(t, w, two.ID, engine.TaskAwaitingApproval)
+		if k.WhaleID != a {
+			t.Errorf("task %+v", k)
+		}
+		w.Must(w.Approve(ctx, of[two.ID]))
+		if !done["two"] || len(done) != 1 {
+			t.Errorf("done after approving the second: %v", done)
+		}
+		phase(t, w, two.ID, engine.TaskClaimed)
+		phase(t, w, one.ID, engine.TaskAwaitingApproval)
+		phase(t, w, three.ID, engine.TaskAwaitingApproval)
+		w.Must(w.Deny(ctx, of[three.ID]))
+		if done["three"] || len(done) != 2 {
+			t.Errorf("done after refusing the third: %v", done)
+		}
+		if _, there := done["chat"]; there {
+			t.Error("the chat went on without a decision")
+		}
+		// Stopping the chat leaves the task alone, and its request.
+		w.Must(w.Stop(ctx, a))
+		if x := w.Waits(); x.ID != of[one.ID] {
+			t.Errorf("waiting: %+v", x)
+		}
+	})
+}
+
+func TestAQuestionOfATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "选", func(t *enginetest.Turn) {
+			got := t.Question(engine.Question{ID: "q", Text: "哪个", Choices: []engine.Choice{{Label: "甲"}}})
+			t.Done("选了" + got[0].Choice)
+		})
+		phase(t, w, k.ID, engine.TaskAwaitingAnswer)
+		state(t, w, id, engine.Waiting)
+		w.Must(w.Answer(ctx, w.Waits().ID, "甲"))
+		if k := phase(t, w, k.ID, engine.TaskClaimed); k.Summary != "选了甲" {
+			t.Errorf("summary %q", k.Summary)
+		}
+	})
+}
+
+func TestTheOriginOfATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		m, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: id, Kind: "agreement", Content: "周五发周报"})
+		w.Must(err)
+		theirs, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: other, Kind: "fact", Content: "别人的"})
+		w.Must(err)
+		w.Dsh.PlayTask(id, long)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if _, refused := turn.Ours("task_start", args{"title": "周报", "brief": "写", "memory_id": theirs.ID}); !refused {
+				t.Error("a task for a memory of another whale")
+			}
+			turn.Ours("task_start", args{"title": "周报", "brief": "写", "memory_id": m.ID})
+		})
+		said := w.Say(id, "该写周报了")
+		all, err := w.Tasks(ctx, id)
+		w.Must(err)
+		if len(all) != 1 || all[0].Origin != (engine.Origin{MessageID: said.ID, MemoryID: m.ID}) {
+			t.Errorf("tasks: %+v", all)
+		}
+	})
+}
+
+func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.StartTask(id, "一", func(turn *enginetest.Turn) {
+			// It leaves out its number, which must not make it the chat.
+			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x"}); !refused {
+				t.Errorf("a task started a task: %s", answer)
+			}
+			turn.Ours("memory_write", args{"kind": "fact", "content": "记自长活"})
+			turn.Done("好了")
+		})
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("task_finish", args{"task_id": 1, "summary": "x"}); !refused {
+				t.Errorf("the chat closed a task: %s", answer)
+			}
+		})
+		w.Say(id, "收了吧")
+		changes, _, err := memory.NewStore(w.DB, time.Now, memory.Config{}).ChangesSince(ctx, id, 0)
+		w.Must(err)
+		if len(changes) != 1 || changes[0].Task != 1 {
+			t.Errorf("changes: %+v", changes)
+		}
+		contains(t, "what the chat is told", w.Dsh.Chat(id)[1].Text, "记自长活")
+	})
+}
+
+func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		mine, not := t.TempDir(), t.TempDir()
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{mine}}))
+		w.Sleep(5 * time.Second)
+		w.Dsh.PlayTask(id, long)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			answer, refused := turn.Ours("task_start", args{"title": "一", "brief": "x", "folder": not})
+			if !refused || !strings.Contains(answer, "folder_request") {
+				t.Errorf("working in a folder it may not touch: %s", answer)
+			}
+			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x", "folder": mine}); refused {
+				t.Error(answer)
+			}
+		})
+		w.Say(id, "干活")
+		all, err := w.Tasks(ctx, id)
+		w.Must(err)
+		if len(all) != 1 || all[0].Title != "二" {
+			t.Errorf("tasks: %+v", all)
+		}
+	})
+}
+
+// It must never happen that work goes on over its limit.
+func TestATaskStopsAtItsLimit(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 10_000, Task: 100, Run: 100}))
+		steps := 0
+		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) {
+			for {
+				t.Spend(30, 0, 100, window)
+				t.SpendSub(10, 10)
+				steps++
+				t.Pause(time.Second)
+			}
+		})
+		w.Sleep(time.Minute)
+		if steps != 2 {
+			t.Errorf("%d rounds of 50 with a limit of 100, want 2", steps)
+		}
+		k = phase(t, w, k.ID, engine.TaskInterrupted)
+		if k.Tokens != 100 {
+			t.Errorf("used %d", k.Tokens)
+		}
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: 这件长活的花费到上限了", "用了 100", "干活 60", "子任务 40")
+
+		if err := w.ContinueTask(ctx, k.ID, 0); err == nil {
+			t.Error("it goes on with nothing left to spend")
+		}
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Spend(30, 0, 100, window); t.Done("够了") })
+		w.Must(w.ContinueTask(ctx, k.ID, 200))
+		phase(t, w, k.ID, engine.TaskClaimed)
+	})
+}
+
+func TestATaskStopsAtTheLimitOfTheDay(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Pause(time.Second); t.Done("x") })
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		contains(t, "conversation", chat(w, id), "今天没人看着时的花费到上限了", "查资料 120")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if _, refused := turn.Ours("task_start", args{"title": "再来", "brief": "x"}); !refused {
+				t.Error("a task was started with nothing left for the day")
+			}
+		})
+		w.Say(id, "再来一件")
+		w.Sleep(24 * time.Hour)
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		phase(t, w, k.ID, engine.TaskClaimed)
+	})
+}
+
+func TestATaskCannotGiveItselfAHigherLimit(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if _, refused := turn.Ours("task_start", args{"title": "一", "brief": "x", "token_limit": 6_000_000}); !refused {
+				t.Error("a limit above the one of the user")
+			}
+		})
+		w.Say(id, "干活")
+	})
+}
+
+func TestAnErrorInterruptsATaskAndItCanGoOn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "查", func(t *enginetest.Turn) { t.Say("一半"); t.Fail(engine.Offline, "no route") })
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: 没做完：网络断了")
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": write(t, "b", "")}) })
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		phase(t, w, k.ID, engine.TaskVerified)
+		p := w.Dsh.TaskChat(id)
+		if len(p) != 2 || p[0].Session != p[1].Session {
+			t.Errorf("it went on with %+v", p)
+		}
+		if err := w.ContinueTask(ctx, k.ID, 0); err == nil {
+			t.Error("a finished task goes on")
+		}
+	})
+}
+
+func TestATaskThatLostItsContextIsToldItsBriefAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "长文", func(t *enginetest.Turn) {
+			t.Compact()
+			if p := t.Steered(); !strings.Contains(p.Text, "把长文这件事做完") {
+				panic("told " + p.Text)
+			}
+			t.Say("接着写")
+			t.Fail(engine.Offline, "")
+		})
+		w.Forget(w.Dsh.TaskChat(id)[0].Session)
+		w.Restart()
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了") })
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		p := w.Dsh.TaskChat(id)
+		w.Logged() // that the session is lost
+		contains(t, "a new session", p[len(p)-1].Text, "把长文这件事做完", "接着写")
+		phase(t, w, k.ID, engine.TaskClaimed)
+	})
+}
+
+// It must never happen that a dead task shows as running after a restart.
+func TestARestartInterruptsTasks(t *testing.T) {
+	for name, again := range map[string]func(*enginetest.World){"quit": (*enginetest.World).Restart, "power cut": (*enginetest.World).Kill} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Say("一半"); t.Do("bash", rm, "清一下") })
+				phase(t, w, k.ID, engine.TaskAwaitingApproval)
+				asked := w.Waits().ID
+				again(w)
+				w.Settle()
+				if n := strings.Count(chat(w, id), "task outcome interrupted"); n != 1 {
+					t.Errorf("told %d times:\n%s", n, chat(w, id))
+				}
+				lacks(t, "the chat was not cut off", chat(w, id), "notice")
+				k = phase(t, w, k.ID, engine.TaskInterrupted)
+				if !k.Resumes {
+					t.Error("its session is there, so it can go on where it was")
+				}
+				if n := len(w.Dsh.Prompts()); n != 0 {
+					t.Errorf("%d messages were sent without being asked", n)
+				}
+				state(t, w, id, engine.Done) // there is something new to see
+				// Approving what lapsed gets it going again.
+				w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+					if !t.Do("bash", rm, "清一下") {
+						panic("refused")
+					}
+					t.Done("好了")
+				})
+				w.Must(w.Approve(ctx, asked))
+				phase(t, w, k.ID, engine.TaskClaimed)
+			})
+		})
+	}
+}
+
+func TestAPowerCutBeforeTheCardIsMadeUpFor(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		m := w.Say(id, "干活")
+		_, err := task.NewStore(w.DB, time.Now).Create(ctx, task.New{WhaleID: id, Title: "刚开头", Brief: "x", Origin: task.Origin{MessageID: m.ID}})
+		w.Must(err)
+		w.Kill()
+		contains(t, "conversation", chat(w, id), "task interrupted: 刚开头", "task outcome interrupted")
+	})
+}
+
+func TestACrashOfDshInterruptsTasks(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Job("make"); t.Hang() })
+		w.Dsh.Crash()
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		contains(t, "conversation", chat(w, id), "停没停不清楚：make")
+		w.Say(id, "在吗")
+		contains(t, "conversation", chat(w, id), "whale done: ok")
+	})
+}
+
+func TestStoppingATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "搬文件", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"mv a b"}`, "")
+			t.Job("rsync")
+			t.Hang()
+		})
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
+		w.Must(w.StopTask(ctx, k.ID))
+		if k := phase(t, w, k.ID, engine.TaskRunning); !k.Stopping {
+			t.Error("it does not show that it is being stopped")
+		}
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskStopped)
+		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停。停之前做了：bash: mv a b")
+		w.Must(w.StopTask(ctx, k.ID)) // twice does nothing
+		if n := strings.Count(chat(w, id), "outcome"); n != 1 {
+			t.Errorf("%d outcomes", n)
+		}
+	})
+}
+
+// It must never happen that something runs on and shows as stopped.
+func TestATaskThatDoesNotStopIsNotCalledStopped(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var end func()
+		k := w.StartTask(id, "搬文件", func(t *enginetest.Turn) { end = t.Job("rsync"); t.Hang() })
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"rsync"} })
+		w.Must(w.StopTask(ctx, k.ID))
+		w.Sleep(time.Minute)
+		k = phase(t, w, k.ID, engine.TaskRunning)
+		if len(k.Left) != 1 || k.Left[0] != "rsync" {
+			t.Errorf("left: %v", k.Left)
+		}
+		contains(t, "conversation", chat(w, id), "没停干净，还在跑：rsync")
+		lacks(t, "conversation", chat(w, id), "已停")
+		end()
+		w.Settle()
+		phase(t, w, k.ID, engine.TaskStopped)
+	})
+}
+
+func TestStoppingATaskThatCannotBeReached(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "搬文件", long)
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopHangs = true })
+		w.Must(w.StopTask(ctx, k.ID))
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskRunning)
+		contains(t, "conversation", chat(w, id), "没能确认停下来")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopHangs = false })
+		w.Must(w.StopTask(ctx, k.ID))
+		phase(t, w, k.ID, engine.TaskStopped)
+	})
+}
+
+func TestGivingUpAnInterruptedTask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "查", long)
+		w.Restart()
+		w.Must(w.StopTask(ctx, k.ID))
+		phase(t, w, k.ID, engine.TaskStopped)
+	})
+}
+
+func TestATaskDoesNotKeepTheOthersFromTalking(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a := w.NewWhale("小蓝", "")
+		k := w.StartTask(a, "一小时", func(t *enginetest.Turn) { t.Pause(time.Hour); t.Done("好了") })
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "阿白"})
+		w.Must(err)
+		w.Say(made.ID, "你好")
+		contains(t, "the new whale has to wait", chat(w, made.ID), "user sending: 你好")
+		if all, _ := w.Whales(ctx, false); !all[1].Status.Held {
+			t.Error("and that does not show")
+		}
+		w.Say(a, "在吗")
+		contains(t, "the old one does not", chat(w, a), "user sent: 在吗\nwhale done: ok")
+		w.Sleep(2 * time.Hour)
+		phase(t, w, k.ID, engine.TaskClaimed)
+		contains(t, "the new whale", chat(w, made.ID), "whale done: ok")
+	})
+}
+
+func TestDeletingAWhaleEndsItsTasks(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		id := w.NewWhale("阿白", "")
+		k := w.StartTask(id, "干活", func(t *enginetest.Turn) { t.Job("make"); t.Do("bash", rm, "") })
+		w.Must(w.DeleteWhale(ctx, id))
+		if _, err := w.Task(ctx, k.ID); err == nil {
+			t.Error("the task is still there")
+		}
+		if all, _ := w.Waiting(ctx); len(all) != 0 {
+			t.Errorf("still waiting: %+v", all)
+		}
+		w.Sleep(time.Hour)
+	})
+}
+
+func TestATaskThatCannotBegin(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "一")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.NewSession = []error{os.ErrPermission} })
+		k := w.StartTask(id, "查")
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		w.Logged()
+	})
+}
+
+func TestAMessageToATaskThatWentWrongIsNotLeftRunning(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "一")
+		w.Dsh.PlayTask(id, long)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("task_start", args{"title": "查", "brief": "x"})
+		})
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLost = []error{nil, os.ErrDeadlineExceeded} })
+		w.Say(id, "查")
+		w.Sleep(time.Minute)
+		k := phase(t, w, 1, engine.TaskInterrupted)
+		if stops, _ := w.Dsh.Counts(); stops != 1 {
+			t.Errorf("dsh may have taken it, and was stopped %d times: %+v", stops, k)
+		}
+		w.Logged()
+	})
+}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/whale"
 )
 
 // keeper owns the dsh process. Whales ask it before they start anything, and
@@ -34,19 +35,23 @@ type keeper struct {
 	fell     error  // the process ended while Start was being called
 	shutting bool   // the engine closes, start nothing more
 	force    bool   // restart even for the same setup
-	active   map[int64]bool
-	// needs are whales the running dsh does not know. While there are any the
-	// others start nothing new, or a busy pod would keep them out for good.
-	needs   map[int64]bool
-	problem Problem // why it is not tried any more
-	tries   int     // starts in a row that came to nothing
-	upSince time.Time
-	noRetry func() // keeps the next try from happening
-	giveIn  func() // cancels the Start under way
+	active   map[who]bool
+	// needs are whales that cannot start before dsh has the new setup. While
+	// there are any the others start nothing new, or a busy pod would keep them
+	// out for good. Chats go on all the same while a long task is at work, as
+	// that may take hours.
+	needs map[int64]bool
+	// resident is what the running dsh has as resident memories of a whale.
+	resident map[int64]string
+	problem  Problem // why it is not tried any more
+	tries    int     // starts in a row that came to nothing
+	upSince  time.Time
+	noRetry  func() // keeps the next try from happening
+	giveIn   func() // cancels the Start under way
 }
 
 func newKeeper(e *Engine) *keeper {
-	return &keeper{e: e, actor: newActor(), closed: true, active: map[int64]bool{}, needs: map[int64]bool{}, noRetry: func() {}, giveIn: func() {}}
+	return &keeper{e: e, actor: newActor(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
 }
 
 // pass is leave to use the running dsh.
@@ -63,11 +68,11 @@ const (
 	refused
 )
 
-// enter asks to start something for a whale. After goAhead the whale counts as
-// busy until leave.
-func (k *keeper) enter(whaleID int64) (pass, verdict) {
+// enter asks to start something. After goAhead the session counts as busy
+// until leave. folder is one it has to be able to write to, or empty.
+func (k *keeper) enter(w who, folder string) (pass, verdict) {
 	k.mu.Lock()
-	p, v := k.admit(whaleID)
+	p, v := k.admit(w, folder)
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
@@ -75,37 +80,90 @@ func (k *keeper) enter(whaleID int64) (pass, verdict) {
 	return p, v
 }
 
-func (k *keeper) admit(whaleID int64) (pass, verdict) {
+func (k *keeper) admit(w who, folder string) (pass, verdict) {
 	switch {
 	case k.problem != "":
 		return pass{}, refused
 	case k.running == nil || k.closed:
 		return pass{}, wait
 	}
-	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(whaleID) })
+	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(w.whale) })
 	if i < 0 {
-		k.needs[whaleID] = true
+		k.needs[w.whale] = true
 		return pass{}, wait
 	}
-	if !k.active[whaleID] && k.dirty() && len(k.needs) > 0 {
-		return pass{}, wait
+	p := k.running.Presets[i]
+	if !k.active[w] && k.dirty() {
+		if folder != "" && !p.reaches(folder) {
+			k.needs[w.whale] = true
+		}
+		if len(k.needs) > 0 && (w.task != 0 || !k.tasksAtWork()) {
+			return pass{}, wait
+		}
 	}
-	k.active[whaleID] = true
-	return pass{k.gen, k.running.Presets[i]}, goAhead
+	k.active[w] = true
+	return pass{k.gen, p}, goAhead
 }
 
-// hold marks a whale busy without asking: dsh began something by itself.
-func (k *keeper) hold(whaleID int64) {
+func (k *keeper) tasksAtWork() bool {
+	for w := range k.active {
+		if w.task != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// reaches says whether dsh lets the whale write to a folder.
+func (p Preset) reaches(folder string) bool {
+	return p.Permission == whale.PermissionFull || within(folder, p.Dir) ||
+		slices.ContainsFunc(p.Folders, func(f string) bool { return within(folder, f) })
+}
+
+// hold marks a session busy without asking: dsh began something by itself.
+func (k *keeper) hold(w who) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.active[whaleID] = true
+	k.active[w] = true
 }
 
-func (k *keeper) leave(whaleID int64) {
+func (k *keeper) leave(w who) {
 	k.mu.Lock()
-	delete(k.active, whaleID)
+	delete(k.active, w)
 	k.mu.Unlock()
 	k.restartIfDue()
+}
+
+// takeResident says whether dsh has to be given this text for a whale, and
+// counts on whoever asks to do so.
+func (k *keeper) takeResident(whaleID int64, text string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if had, ok := k.resident[whaleID]; ok && had == text {
+		return false
+	}
+	k.resident[whaleID] = text
+	return true
+}
+
+func (k *keeper) forgetResident(whaleID int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.resident, whaleID)
+}
+
+// isOpen says that dsh runs and is not about to be restarted.
+func (k *keeper) isOpen() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.running != nil && !k.closed
+}
+
+// why gives the problem that keeps dsh from being started.
+func (k *keeper) why() Problem {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.problem
 }
 
 // dirty says whether the running dsh has an old setup. What is resident
@@ -181,6 +239,10 @@ func (k *keeper) start() {
 		k.running, k.closed, k.upSince = &setup, false, k.e.now()
 		k.gen++
 		clear(k.needs)
+		clear(k.resident)
+		for _, p := range setup.Presets {
+			k.resident[p.whale] = p.Resident
+		}
 	}
 	k.mu.Unlock()
 	if err != nil && shuttingNow {
@@ -197,7 +259,7 @@ func (k *keeper) start() {
 	}
 	k.e.health.clear(0, NotInstalled, UnknownVersion, Broken, SignedOut)
 	// Each one that comes to rest sees whether the setup has changed meanwhile.
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)
 	}
 }
@@ -219,7 +281,7 @@ func (k *keeper) gone(detail string) {
 		k.tries = 0
 	}
 	k.mu.Unlock()
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.wentDown)
 	}
 	k.post(func() { k.again(ended) })
@@ -247,7 +309,7 @@ func (k *keeper) giveUp(p Problem, detail string) {
 	k.problem = p
 	k.mu.Unlock()
 	k.e.health.report(p, 0, detail)
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)
 	}
 }
@@ -326,7 +388,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core),
+			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
 		}
 		for _, f := range w.Folders {
 			// dsh does not come up at all for a folder that is not there.

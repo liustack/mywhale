@@ -27,8 +27,11 @@ type (
 type Message struct {
 	ID      int64
 	WhaleID int64
-	Kind    Kind
-	State   State
+	// ThreadID is the card of the long task the message belongs to, 0 for one
+	// of the chat.
+	ThreadID int64
+	Kind     Kind
+	State    State
 	// Text is what was said, or a sentence for a notice.
 	Text        string
 	Attachments []Attachment
@@ -38,7 +41,11 @@ type Message struct {
 
 	Tool   *ToolUse // for whale.KindTool
 	Ask    *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice *Notice  // for whale.KindSystem
+	Notice *Notice  // for whale.KindSystem, and an Outcome that has a reason
+	Task   *Task    // for whale.KindTask, as it is now
+	// Outcome marks the line at the end of a long task, next to the card it
+	// began with.
+	Outcome bool
 }
 
 // ToolUse is one thing the whale did with a tool.
@@ -54,6 +61,7 @@ type ToolUse struct {
 type Ask struct {
 	ID        int64
 	WhaleID   int64
+	TaskID    int64 // the long task that asks, 0 for the chat
 	MessageID int64 // its card, 0 when not known
 	Kind      AskKind
 	Status    AskStatus
@@ -76,6 +84,7 @@ const (
 	NoticeStopped     NoticeKind = "stopped"      // everything has ended
 	NoticeNotStopped  NoticeKind = "not_stopped"  // Left goes on
 	NoticeCutOff      NoticeKind = "cut_off"      // dsh or the app went away in the middle
+	NoticeQuit        NoticeKind = "quit"         // a long task was left as the app closed
 	NoticeLapsed      NoticeKind = "lapsed"       // requests nobody can answer any more
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
@@ -120,7 +129,7 @@ type toolData struct {
 
 // view turns a stored message into what the interface shows.
 func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
-	out := Message{ID: m.ID, WhaleID: m.WhaleID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments,
+	out := Message{ID: m.ID, WhaleID: m.WhaleID, ThreadID: m.ThreadID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments,
 		Amends: m.Replaces, AmendedBy: m.ReplacedBy, At: m.CreatedAt}
 	switch m.Kind {
 	case whale.KindWhale:
@@ -134,7 +143,7 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &d); err != nil {
 			return out, err
 		}
-		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: d.Output, Failed: d.Failed}
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
 		if err != nil {
@@ -150,6 +159,19 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &out.Notice); err != nil {
 			return out, err
 		}
+	case whale.KindTask:
+		if len(m.Data) > 0 {
+			var d outcomeData
+			if err := json.Unmarshal(m.Data, &d); err != nil {
+				return out, err
+			}
+			out.Outcome, out.Notice = d.Outcome, d.Notice
+		}
+		k, err := e.Task(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
+		out.Task = &k
 	}
 	return out, nil
 }
@@ -162,7 +184,7 @@ type askDetail struct {
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
 		return a, nil

@@ -38,6 +38,11 @@ func noticeText(n Notice) string {
 			return "刚才断了，这几个命令停没停不清楚：" + left
 		}
 		return "刚才断了，没做完。说一声就接着来"
+	case NoticeQuit:
+		if left != "" {
+			return "应用关了，没做完，跑着的命令一起停了：" + left
+		}
+		return "应用关了，没做完。点「接着做」就接着来"
 	case NoticeLapsed:
 		return "刚才断了，之前问你的事作废了。还要做的话再批准一次"
 	case NoticeFailed:

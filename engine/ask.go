@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -40,7 +41,7 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, false) })
 		return
 	}
-	n := approval.New{WhaleID: c.whale, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
 	if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
 		n.Args, n.Detail = k.args, k.args
 	}
@@ -78,7 +79,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		if err != nil {
 			panic(err) // only strings
 		}
-		n := approval.New{WhaleID: c.whale, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
 		for _, choice := range q.Choices {
 			n.Choices = append(n.Choices, choice.Label)
 		}
@@ -109,7 +110,11 @@ func (c *conversation) reply(call func(context.Context) error) {
 		}
 		c.post(func() {
 			c.e.log(fmt.Errorf("engine: whale %d: decision: %w", c.whale, err))
-			c.notice(Notice{Kind: NoticeUndelivered, Detail: err.Error()}, "")
+			n := Notice{Kind: NoticeUndelivered, Detail: err.Error()}
+			c.notice(n, "")
+			if c.work != nil {
+				c.inChat(func(main *conversation) { main.notice(n, "") })
+			}
 		})
 	})
 }
@@ -145,7 +150,7 @@ func (c *conversation) pendingAsks() []int64 {
 
 // expireAsks is for when dsh is gone and with it whoever waited for an answer.
 func (c *conversation) expireAsks() {
-	expired, err := c.e.approvals.ExpireWhale(c.e.ctx, c.whale)
+	expired, err := c.e.approvals.ExpireTask(c.e.ctx, c.whale, c.who().task)
 	c.check(err)
 	ids := c.pendingAsks()
 	for _, id := range ids {
@@ -173,22 +178,14 @@ func (c *conversation) dropQuestions(g *questions, as AskStatus) {
 	}
 }
 
-var errTaskAsk = errors.New("engine: requests of long tasks cannot be answered yet")
-
-// onAsk runs f on the goroutine of the whale a request belongs to.
+// onAsk runs f on the goroutine of the chat or the long task a request belongs
+// to.
 func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r approval.Request) error) error {
 	r, err := e.approvals.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	if r.TaskID != 0 {
-		return errTaskAsk // long tasks will be answered from here
-	}
-	c, err := e.conversation(r.WhaleID)
-	if err != nil {
-		return err
-	}
-	return c.call(ctx, func() error {
+	decide := func(c *conversation) error {
 		defer c.publish()
 		// Read again: it may have been decided while this waited its turn.
 		r, err := e.approvals.Get(e.ctx, id)
@@ -196,7 +193,15 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 			return err
 		}
 		return f(c, r)
-	})
+	}
+	if r.TaskID != 0 {
+		return e.onTask(ctx, r.TaskID, decide)
+	}
+	c, err := e.conversation(r.WhaleID)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, func() error { return decide(c) })
 }
 
 // Approve lets the whale do what it asked for, this once. A request that
@@ -205,8 +210,14 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 func (e *Engine) Approve(ctx context.Context, id int64) error {
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
 		if r.Status == approval.Expired {
+			if c.work != nil && c.work.phase != task.Interrupted {
+				return ErrTaskGoesOn
+			}
 			if err := e.approvals.Reapprove(e.ctx, id); err != nil {
 				return err
+			}
+			if c.work != nil {
+				return c.goAgain("approved", ApprovedLateText(r.Tool, string(r.Detail)), 0)
 			}
 			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(r.Detail))})
 			c.post(c.next)

@@ -18,7 +18,7 @@ type stopping struct {
 }
 
 // Stop ends what a whale is doing: its turn, the commands it left running, and
-// messages not sent yet. Long tasks go on. It returns at once. Status.Stopping
+// messages not sent yet. Its long tasks go on, see StopTask. It returns at once. Status.Stopping
 // holds until everything is confirmed to have ended, and a notice then says
 // what was done before, or what could not be ended.
 func (e *Engine) Stop(ctx context.Context, whaleID int64) error {
@@ -109,6 +109,11 @@ func (c *conversation) endStop(s *stopping) {
 	left := slices.Concat(s.left, c.jobNames())
 	slices.Sort(left)
 	left = slices.Compact(left)
+	if c.work != nil {
+		c.workStopped(s, left)
+		c.next()
+		return
+	}
 	ended := s.ended
 	if c.turn != nil {
 		ended = append(ended, c.turn)

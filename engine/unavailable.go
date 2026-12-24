@@ -11,21 +11,11 @@ import (
 type notYet struct{}
 
 const (
-	noTasks    = tools.Refusal("Long tasks are not available yet. Do the work here in the chat, one step at a time.")
 	noRoutines = tools.Refusal("Routines are not available yet. Tell the user that you cannot do things on a schedule for now.")
 	noPod      = tools.Refusal("Working with other whales is not available yet. Do it yourself, or tell the user which whale to ask.")
 	noDelivery = tools.Refusal("Handing over files is not available yet. Tell the user the full path of each file.")
 	noFolders  = tools.Refusal("Asking for a folder is not available yet. Ask the user to add the folder in your settings.")
 )
-
-func (notYet) StartTask(context.Context, tools.Caller, tools.NewTask) (tools.Task, error) {
-	return tools.Task{}, noTasks
-}
-func (notYet) ListTasks(context.Context, tools.Caller) ([]tools.Task, error) { return nil, noTasks }
-func (notYet) ReportProgress(context.Context, tools.Caller, string) error    { return noTasks }
-func (notYet) FinishTask(context.Context, tools.Caller, tools.TaskFinish) (tools.Task, error) {
-	return tools.Task{}, noTasks
-}
 
 func (notYet) CreateRoutine(context.Context, tools.Caller, tools.RoutineSpec) (tools.Routine, error) {
 	return tools.Routine{}, noRoutines
