@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Provider is the dsh model channel that uses the DeepSeek account login.
@@ -47,8 +48,12 @@ type Config struct {
 	// Command runs dsh. Empty means "dsh" from PATH.
 	Command []string
 	// Env is the environment dsh starts from. Nil means this process's
-	// environment without its DSH_ variables.
+	// environment without its DSH_ variables. Connectors run with its PATH.
 	Env []string
+	// Secrets are NAME=value pairs that connectors refer to as
+	// ${credential:NAME}. They go into the environment of dsh, which keeps them
+	// from the commands it runs, and nowhere else.
+	Secrets []string
 	// Launcher replaces the real process in tests, see package dshtest.
 	Launcher Launcher
 }
@@ -64,10 +69,17 @@ type Whale struct {
 	// Home holds the whale's standing material, written with WriteBriefing.
 	// Optional. Sessions see it only when their work directory is inside Home.
 	Home string
-	// Tools lists every tool the model may see, no more and no less.
+	// Tools lists every tool of dsh and of ToolServer the model may see, no more
+	// and no less. A whale that is shown anything else stops with a *ToolsError.
 	Tools []string
 	// ToolServer provides the tools named ToolPrefix + name.
 	ToolServer *ToolServer
+	// Connectors may come and go, ConnectorsChecked tells which are there.
+	Connectors []Connector
+	// SkillDir is the folder package skill keeps up to date. It goes with the
+	// tool "skill". dsh reads changes without a restart, and passes over a skill
+	// it cannot read without a word, see Session.Skills.
+	SkillDir   string
 	Permission Permission
 }
 
@@ -75,6 +87,58 @@ type Whale struct {
 type ToolServer struct {
 	URL   string
 	Token string
+}
+
+// Connector is a tool server the user added. It is not ours, so it may fail
+// without stopping the whale.
+type Connector struct {
+	// Name is the serverName in Row.
+	Name string
+	// Tools are the names the model sees, prefix included.
+	Tools []string
+	// Row is the row for the preset, as package connector writes it.
+	Row json.RawMessage
+
+	startLimit time.Duration
+}
+
+// Connectors turns the rows and tool names of a connector.Set into connectors,
+// each with its own tools.
+//
+// dsh waits for every connector before it comes up, so one that takes the call
+// and stays silent delays all whales by its startupTimeoutMs.
+func Connectors[R any](rows []R, tools []string) ([]Connector, error) {
+	var out []Connector
+	for _, r := range rows {
+		raw, err := json.Marshal(r)
+		if err != nil {
+			return nil, err
+		}
+		var row struct {
+			Config struct {
+				ServerName       string
+				StartupTimeoutMs int
+			}
+		}
+		if err := json.Unmarshal(raw, &row); err != nil {
+			return nil, err
+		}
+		if row.Config.StartupTimeoutMs <= 0 {
+			return nil, bad("Connectors", "%q has no startupTimeoutMs, dsh might never come up", row.Config.ServerName)
+		}
+		out = append(out, Connector{
+			Name: row.Config.ServerName, Row: raw,
+			startLimit: time.Duration(row.Config.StartupTimeoutMs) * time.Millisecond,
+		})
+	}
+	for _, name := range tools {
+		i := slices.IndexFunc(out, func(c Connector) bool { return strings.HasPrefix(name, "mcp__"+c.Name+"__") })
+		if i < 0 {
+			return nil, bad("Connectors", "have no server for the tool %q", name)
+		}
+		out[i].Tools = append(out[i].Tools, name)
+	}
+	return out, nil
 }
 
 // ToolPrefix starts the name of every tool that comes from a ToolServer.
@@ -98,6 +162,15 @@ func bad(field, format string, args ...any) error {
 	return &ConfigError{Field: field, Problem: fmt.Sprintf(format, args...)}
 }
 
+// computerRows control the user's screen. They are off unless a whale has
+// computerTool, and then only that whale's allow list lets it through.
+var computerRows = []string{"ui-cua", "cua-runtime"}
+
+const (
+	computerTool = "cua_run_code"
+	skillTool    = "skill"
+)
+
 // disabledRows are shipped dsh parts mywhale does not use. The allow list
 // already keeps their tools away, but their descriptions would still reach the
 // model, and several of them act on their own.
@@ -112,8 +185,8 @@ var disabledRows = []string{
 	"schedule", "goal", "goal-round-driver", "agent-team", "tool-agent-team",
 	"subagent", "subagent-spawn-in-process", "subagent-fork-in-process",
 	"subagent-model-selection-settings",
-	// Computer control and running code outside the sandboxed tools.
-	"ui-cua", "cua-runtime", "ptc-runtime", "cordis-host-runner", "terminal-controller",
+	// Running code outside the sandboxed tools.
+	"ptc-runtime", "cordis-host-runner", "terminal-controller",
 	// Changing dsh from inside dsh.
 	"plugin-manager", "config-editor", "settings", "plugin-inventory",
 	"mcp-manager", "mcp-account", "mcp-resources", "upstream-skills", "skill-office", "office-kit",
@@ -165,7 +238,11 @@ func (c Config) Patch() ([]byte, error) {
 		{ID: "system-prompt", Config: obj{"includeHarnessIdentity": false, "personaPrefix": ""}},
 		{ID: "tool-registry-native", Config: obj{"allow": c.allTools()}},
 	}
-	for _, id := range disabledRows {
+	disabled := disabledRows
+	if !slices.Contains(c.allTools(), computerTool) {
+		disabled = slices.Concat(disabled, computerRows)
+	}
+	for _, id := range disabled {
 		rows = append(rows, patchRow{ID: id, Disabled: true})
 	}
 	var presets []patchRow
@@ -188,16 +265,29 @@ func (c Config) secrets() []string {
 			all = append(all, w.ToolServer.Token)
 		}
 	}
+	for _, kv := range c.Secrets {
+		if _, value, _ := strings.Cut(kv, "="); value != "" {
+			all = append(all, value)
+		}
+	}
 	return all
 }
 
 func (c Config) allTools() []string {
 	var all []string
 	for _, w := range c.Whales {
-		all = append(all, w.Tools...)
+		all = append(all, w.allTools()...)
 	}
 	slices.Sort(all)
 	return slices.Compact(all)
+}
+
+func (w Whale) allTools() []string {
+	all := slices.Clone(w.Tools)
+	for _, c := range w.Connectors {
+		all = append(all, c.Tools...)
+	}
+	return all
 }
 
 func (w Whale) preset(order int) patchRow {
@@ -205,7 +295,10 @@ func (w Whale) preset(order int) patchRow {
 	part := func(id string, config any) patchRow {
 		return patchRow{ID: id, Name: "@deepseek-ai/dsh-" + id, Config: config}
 	}
-	parts := []patchRow{
+	parts := []any{
+		// The list for the whole process holds the tools of every whale. This one
+		// keeps each to its own.
+		part("tool-registry-native", obj{"allow": w.allTools()}),
 		part("persona", obj{"prefix": plainText(w.Persona)}),
 		// Without the marker dsh climbs to the nearest .git and reads every
 		// AGENTS.md on the way.
@@ -258,8 +351,21 @@ func (w Whale) preset(order int) patchRow {
 				// Marks the preset broken when the server is unreachable, which
 				// Start checks. Without it the tools just go missing.
 				"failOnStartupError": true,
+				// dsh comes up only after every server answered. One that takes the
+				// call and says nothing would hold up all whales.
+				"startupTimeoutMs": 10000,
 			},
 		})
+	}
+	if w.SkillDir != "" {
+		parts = append(parts,
+			// The default folders include one in the work directory, so any project
+			// could bring skills along.
+			part("skill-filesystem", obj{"includeDefaultRoots": false, "customSkillDirs": []string{w.SkillDir}}),
+			part("tool-skill", obj{"catalogDescriptionMaxLength": 2048}))
+	}
+	for _, c := range w.Connectors {
+		parts = append(parts, c.Row)
 	}
 	config := obj{"id": w.ID, "order": order, "plugins": parts}
 	if w.Name != "" {
@@ -283,8 +389,9 @@ var (
 	builtins = []string{
 		"bash", "read", "read_image", "write", "edit", "apply_patch",
 		"glob", "grep", "job_list", "job_output", "job_kill",
-		"ask_user_question", "web_search", "web_fetch",
+		"ask_user_question", "web_search", "web_fetch", skillTool, computerTool,
 	}
+	secretRef = regexp.MustCompile(`\$\{credential:([^}]*)\}`)
 	// inseparable tools come from one dsh part that installs all of them.
 	inseparable = [][]string{{"glob", "grep"}, {"job_list", "job_output", "job_kill"}}
 )
@@ -305,6 +412,17 @@ func (c Config) validate() error {
 			return bad("WritableDirs", "must hold absolute paths, got %q", d)
 		}
 	}
+	secrets := map[string]bool{}
+	for i, kv := range c.Secrets {
+		name, _, ok := strings.Cut(kv, "=")
+		if !ok || name == "" {
+			return bad("Secrets", "must hold NAME=value, number %d does not", i+1)
+		}
+		if strings.HasPrefix(name, "DSH_") || name == "PATH" || name == "HOME" {
+			return bad("Secrets", "must not change %s", name)
+		}
+		secrets[name] = true
+	}
 	if len(c.Whales) == 0 {
 		return bad("Whales", "needs at least one whale")
 	}
@@ -317,14 +435,14 @@ func (c Config) validate() error {
 			return bad("Whales", "lists %q twice", w.ID)
 		}
 		seen[w.ID] = true
-		if err := w.validate(c.WritableDirs); err != nil {
+		if err := w.validate(c.WritableDirs, secrets); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (w Whale) validate(writable []string) error {
+func (w Whale) validate(writable []string, secrets map[string]bool) error {
 	field := func(name string) string { return "whale " + w.ID + ": " + name }
 	if strings.TrimSpace(w.Persona) == "" {
 		return bad(field("Persona"), "is empty")
@@ -366,6 +484,25 @@ func (w Whale) validate(writable []string) error {
 	if own != (w.ToolServer != nil) {
 		return bad(field("ToolServer"), "and tools starting with %s must be set together", ToolPrefix)
 	}
+	if err := w.validateSkills(field("SkillDir"), writable); err != nil {
+		return err
+	}
+	seen := map[string]bool{toolServerName: true}
+	for _, c := range w.Connectors {
+		if c.Name == "" || seen[c.Name] {
+			return bad(field("Connectors"), "use the name %q twice, or a reserved one", c.Name)
+		}
+		seen[c.Name] = true
+		if c.startLimit == 0 {
+			return bad(field("Connectors"), "%s was not made by Connectors", c.Name)
+		}
+		// dsh would wait for the secret forever, and the whole whale with it.
+		for _, ref := range secretRef.FindAllSubmatch(c.Row, -1) {
+			if name := string(ref[1]); !secrets[name] {
+				return bad(field("Connectors"), "%s needs the secret %s, which is not in Secrets", c.Name, name)
+			}
+		}
+	}
 	if s := w.ToolServer; s != nil {
 		u, err := url.Parse(s.URL)
 		if err != nil || u.Scheme != "http" || !loopback(u.Hostname()) {
@@ -373,6 +510,27 @@ func (w Whale) validate(writable []string) error {
 		}
 		if s.Token == "" {
 			return bad(field("ToolServer.Token"), "is empty")
+		}
+	}
+	return nil
+}
+
+func (w Whale) validateSkills(field string, writable []string) error {
+	if slices.Contains(w.Tools, skillTool) != (w.SkillDir != "") {
+		return bad(field, "and the tool %q must be set together", skillTool)
+	}
+	if w.SkillDir == "" {
+		return nil
+	}
+	if !filepath.IsAbs(w.SkillDir) {
+		return bad(field, "must be an absolute path, got %q", w.SkillDir)
+	}
+	if w.Home != "" {
+		writable = append(slices.Clone(writable), WorkDir(w.Home))
+	}
+	for _, d := range writable {
+		if within(w.SkillDir, d) {
+			return bad(field, "is inside %q, the whale could rewrite its own skills", d)
 		}
 	}
 	return nil

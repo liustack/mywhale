@@ -19,17 +19,18 @@ type session struct {
 	log        []event
 	files      int
 
-	live       bool // has an agent in the running dsh
-	headerSent bool // this dsh has sent its first model request
-	seen       map[string]bool
-	queue      []queuedPrompt
-	turns      int
-	turn       *Turn
-	jobs       []*job
-	ask        *ask
-	attempts   int
-	attempt    *liveAttempt
-	commands   int
+	live     bool // has an agent in the running dsh
+	seeded   bool
+	header   []string // tools in the last request/header of this dsh, nil without one
+	seen     map[string]bool
+	queue    []queuedPrompt
+	turns    int
+	turn     *Turn
+	jobs     []*job
+	ask      *ask
+	attempts int
+	attempt  *liveAttempt
+	commands int
 }
 
 type event struct {
@@ -112,7 +113,7 @@ func (x *session) snapshot() obj {
 	}
 	return obj{
 		"type":        "snapshot",
-		"header":      obj{"version": 4, "id": x.id, "cwd": x.cwd, "isSeeded": false, "agentPreset": x.preset},
+		"header":      obj{"version": 4, "id": x.id, "cwd": x.cwd, "isSeeded": x.seeded, "agentPreset": x.preset},
 		"projections": obj{"asOfSeq": len(x.log) - 1, "values": obj{}},
 		"cursor":      len(x.log) - 1, "records": records(x.log[start:]), "hasMore": start > 0,
 		"assistantStream": stream,
@@ -447,27 +448,39 @@ func (t *Turn) openStep() {
 		x.append("user/message", q.message())
 	}
 	t.taken, t.steered = nil, nil
-	if x.headerSent {
-		return
-	}
-	reason := "initial"
-	if slices.ContainsFunc(x.log, func(e event) bool { return e.Type == "request/header" }) {
-		reason = "resume"
-	}
-	x.headerSent = true
-	var tools []obj
+	names := []string{}
 	if pr := s.proc.preset(x.preset); pr != nil {
-		for _, name := range append(slices.Clone(pr.tools), s.extra...) {
-			if !slices.Contains(s.missing, name) {
-				tools = append(tools, obj{"name": name})
+		for _, name := range slices.Concat(pr.tools, s.extra) {
+			cut := slices.ContainsFunc(pr.connectors, func(c string) bool {
+				return s.cut[[2]string{x.preset, c}] && strings.HasPrefix(name, "mcp__"+c+"__")
+			})
+			if !cut && !slices.Contains(s.missing, name) {
+				names = append(names, name)
 			}
 		}
 	}
+	if x.header != nil && slices.Equal(x.header, names) {
+		return
+	}
+	first, reason := x.header == nil, "initial"
+	if !first {
+		reason = "change"
+	} else if slices.ContainsFunc(x.log, func(e event) bool { return e.Type == "request/header" }) {
+		reason = "resume"
+	}
+	x.header = names
 	header := obj{"config": obj{"provider": "deepseek-account", "model": "deepseek-flash"}}
-	if tools != nil {
+	if len(names) > 0 {
+		tools := []obj{}
+		for _, name := range names {
+			tools = append(tools, obj{"name": name})
+		}
 		header["tools"] = tools
 	}
 	x.append("request/header", obj{"header": header, "reason": reason})
+	if !first {
+		return
+	}
 	x.append("request/context", obj{"provider": "deepseek-account", "model": "deepseek-flash", "contextWindow": 1048576, "systemPromptUpdate": "in-history"})
 	if s.proc.upload {
 		x.append("session-log-deepseek/delivery-accepted", obj{"sessionId": x.id, "sessionFormatVersion": 4, "throughSeq": len(x.log) - 1})

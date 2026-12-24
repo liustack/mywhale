@@ -90,7 +90,7 @@ func patchRows(t *testing.T, c dsh.Config) map[string]row {
 // A patch block replaces the whole block it names, so a field that goes missing
 // silently falls back to a dsh default. The golden file pins every field.
 func TestPatchMatchesGolden(t *testing.T) {
-	got, err := testConfig(whaleA(), whaleB()).Patch()
+	got, err := equipped(t).Patch()
 	if err != nil {
 		t.Fatalf("Patch: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestPatchRejectsBadConfig(t *testing.T) {
 		{"duplicate id", func(c *dsh.Config) { c.Whales = append(c.Whales, c.Whales[0]) }, "twice"},
 		{"no persona", func(c *dsh.Config) { c.Whales[0].Persona = " " }, "Persona"},
 		{"no permission", func(c *dsh.Config) { c.Whales[0].Permission = "" }, "Permission"},
-		{"unknown tool", func(c *dsh.Config) { c.Whales[0].Tools = []string{"cua_run_code"} }, "cua_run_code"},
+		{"unknown tool", func(c *dsh.Config) { c.Whales[0].Tools = []string{"spawn_agent"} }, "spawn_agent"},
 		{"half of the job tools", func(c *dsh.Config) { c.Whales[0].Tools = []string{"bash", "job_list"} }, "job_kill"},
 		{"own tool without server", func(c *dsh.Config) { c.Whales[0].ToolServer = nil }, "ToolServer"},
 		{"server without own tools", func(c *dsh.Config) { c.Whales[0].Tools = []string{"read"} }, "ToolServer"},

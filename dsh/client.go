@@ -34,6 +34,7 @@ type Client struct {
 	proc    Process
 	address *url.URL
 	stderr  *stderrLog
+	started time.Time
 
 	mu       sync.Mutex
 	changed  chan struct{} // closed and replaced on every change below
@@ -42,6 +43,8 @@ type Client struct {
 	sessions map[string]*Session
 	requests map[string]*request
 	expired  bool
+	broken   map[string]error             // by whale
+	checked  map[string]ConnectorsChecked // by session, the latest one
 
 	failed   chan struct{} // closed with err
 	done     chan struct{} // closed when the process is gone too
@@ -49,7 +52,10 @@ type Client struct {
 }
 
 // Start runs dsh and checks it. A client that is returned has loaded every
-// part, knows every whale, reaches every tool server, and is signed in.
+// part, knows every whale and is signed in.
+//
+// A whale whose own tool server cannot be reached does not keep the others from
+// starting. WhaleErr has the reason, and its sessions do not open.
 //
 // Canceling ctx stops only the start. Stop the client with Close.
 func Start(ctx context.Context, cfg Config) (*Client, error) {
@@ -64,7 +70,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	if launcher == nil {
 		launcher = Exec{}
 	}
-	ctx, cancel := context.WithTimeout(ctx, startLimit)
+	ctx, cancel := context.WithTimeout(ctx, startLimit+cfg.slowestConnector())
 	defer cancel()
 
 	version, err := launcher.Version(ctx, cfg)
@@ -86,11 +92,13 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{
-		cfg: cfg, proc: proc,
+		cfg: cfg, proc: proc, started: time.Now(),
 		stderr:   newStderrLog(proc, cfg.secrets()),
 		changed:  make(chan struct{}),
 		sessions: map[string]*Session{},
 		requests: map[string]*request{},
+		broken:   map[string]error{},
+		checked:  map[string]ConnectorsChecked{},
 		failed:   make(chan struct{}),
 		done:     make(chan struct{}),
 		trackNow: make(chan struct{}, 1),
@@ -105,6 +113,18 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	go c.keepLinked()
 	go c.trackCommands()
 	return c, nil
+}
+
+// slowestConnector is how long one connector may hold up the start of dsh, which
+// waits for all of them at once.
+func (c Config) slowestConnector() time.Duration {
+	var most time.Duration
+	for _, w := range c.Whales {
+		for _, conn := range w.Connectors {
+			most = max(most, conn.startLimit)
+		}
+	}
+	return most
 }
 
 // checkDirs repeats what dsh demands of the extra directories. dsh itself
@@ -151,8 +171,9 @@ func (c *Client) comeUp(ctx context.Context) error {
 	}
 }
 
-// checkWhales looks for whales that are missing or broken, and for presets we
-// meant to turn off.
+// checkWhales notes the whales that are broken. A missing whale, or a preset we
+// meant to turn off, is an error for all: dsh did not take our configuration,
+// and then nothing in it can be relied on.
 func (c *Client) checkWhales(ctx context.Context, l *link) error {
 	var list struct {
 		Presets []struct {
@@ -169,7 +190,9 @@ func (c *Client) checkWhales(ctx context.Context, l *link) error {
 			return &PresetError{Whale: p.ID, Reason: "is not one of ours, the configuration did not take effect"}
 		}
 		if p.Broken != "" {
-			return &PresetError{Whale: p.ID, Reason: p.Broken}
+			c.mu.Lock()
+			c.broken[p.ID] = &PresetError{Whale: p.ID, Reason: c.stderr.hide.Replace(p.Broken)}
+			c.mu.Unlock()
 		}
 		found[p.ID] = true
 	}
@@ -226,6 +249,45 @@ func (c *Client) Err() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.err
+}
+
+// WhaleErr says why a whale cannot work: a *PresetError when its tool server
+// did not answer at the start, a *ToolsError when the model was shown the wrong
+// tools. Nil means that nothing is known against it, the tools are only checked
+// with the first turn. Only a new client gives the whale another chance.
+func (c *Client) WhaleErr(id string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.broken[id]
+}
+
+// failWhale ends every session of the whale of s, and what s is doing. When
+// that cannot be confirmed the whole client stops, as the whale might go on
+// with tools it should not have.
+func (c *Client) failWhale(s *Session, err error) {
+	c.mu.Lock()
+	id := s.whale.ID
+	if c.broken[id] == nil {
+		c.broken[id] = err
+	}
+	all := make([]*Session, 0, len(c.sessions))
+	for _, other := range c.sessions {
+		all = append(all, other)
+	}
+	c.mu.Unlock()
+	for _, other := range all {
+		other.mu.Lock()
+		theirs := other.whale.ID != id
+		other.mu.Unlock()
+		if theirs {
+			continue // also one still being opened, which looks at WhaleErr itself
+		}
+		other.end(err)
+		if _, bad := other.Stop(context.Background(), StopOptions{Background: true}); bad != nil {
+			c.fail(errors.Join(err, bad))
+			return
+		}
+	}
 }
 
 // fail stops the client for good. The first reason wins.

@@ -60,8 +60,12 @@
     "job_list",
     "job_output",
     "mcp__mywhale__memory_search",
+    "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10",
+    "mcp__notes__add_note_f8a72da2b63b",
+    "mcp__notes__find",
     "read",
     "read_image",
+    "skill",
     "web_fetch",
     "web_search",
     "write"
@@ -118,14 +122,6 @@
  },
  {
   "id": "subagent-model-selection-settings",
-  "disabled": true
- },
- {
-  "id": "ui-cua",
-  "disabled": true
- },
- {
-  "id": "cua-runtime",
   "disabled": true
  },
  {
@@ -285,6 +281,14 @@
   "disabled": true
  },
  {
+  "id": "ui-cua",
+  "disabled": true
+ },
+ {
+  "id": "cua-runtime",
+  "disabled": true
+ },
+ {
   "insert": [
    {
     "id": "preset-xiaolan",
@@ -294,6 +298,33 @@
      "name": "小蓝",
      "order": 0,
      "plugins": [
+      {
+       "id": "tool-registry-native",
+       "name": "@deepseek-ai/dsh-tool-registry-native",
+       "config": {
+        "allow": [
+         "bash",
+         "job_list",
+         "job_output",
+         "job_kill",
+         "read",
+         "read_image",
+         "write",
+         "edit",
+         "apply_patch",
+         "glob",
+         "grep",
+         "ask_user_question",
+         "web_search",
+         "web_fetch",
+         "mcp__mywhale__memory_search",
+         "skill",
+         "mcp__notes__find",
+         "mcp__notes__add_note_f8a72da2b63b",
+         "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10"
+        ]
+       }
+      },
       {
        "id": "persona",
        "name": "@deepseek-ai/dsh-persona",
@@ -395,8 +426,59 @@
          "Authorization": "Bearer token-a"
         },
         "serverName": "mywhale",
+        "startupTimeoutMs": 10000,
         "transport": "streamable-http",
         "url": "http://127.0.0.1:7000/mcp"
+       }
+      },
+      {
+       "id": "skill-filesystem",
+       "name": "@deepseek-ai/dsh-skill-filesystem",
+       "config": {
+        "customSkillDirs": [
+         "/skills/xiaolan"
+        ],
+        "includeDefaultRoots": false
+       }
+      },
+      {
+       "id": "tool-skill",
+       "name": "@deepseek-ai/dsh-tool-skill",
+       "config": {
+        "catalogDescriptionMaxLength": 2048
+       }
+      },
+      {
+       "id": "connector-1",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "inject": [
+        "credentials"
+       ],
+       "config": {
+        "serverName": "notes",
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7100/mcp",
+        "headers": {
+         "Authorization": "${credential:MYWHALE_SECRET_1}"
+        },
+        "expandTemplates": true,
+        "startupTimeoutMs": 30000,
+        "toolCallTimeoutMs": 120000
+       }
+      },
+      {
+       "id": "connector-2",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "inject": [
+        "credentials"
+       ],
+       "config": {
+        "serverName": "notes-old",
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7100/mcp",
+        "expandTemplates": true,
+        "startupTimeoutMs": 30000,
+        "toolCallTimeoutMs": 120000
        }
       }
      ]
@@ -410,6 +492,15 @@
      "name": "小白",
      "order": 1,
      "plugins": [
+      {
+       "id": "tool-registry-native",
+       "name": "@deepseek-ai/dsh-tool-registry-native",
+       "config": {
+        "allow": [
+         "read"
+        ]
+       }
+      },
       {
        "id": "persona",
        "name": "@deepseek-ai/dsh-persona",

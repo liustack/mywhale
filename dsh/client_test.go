@@ -444,8 +444,10 @@ func TestApprovalCountsOnce(t *testing.T) {
 			if err := s.Approve(ctx, ask.ID, allow); err != nil {
 				t.Fatalf("Approve: %v", err)
 			}
-			if err := s.Approve(ctx, ask.ID, !allow); !errors.Is(err, dsh.ErrAlreadyAnswered) {
-				t.Errorf("second answer: %v, want ErrAlreadyAnswered", err)
+			for _, again := range []bool{!allow, allow} {
+				if err := s.Approve(ctx, ask.ID, again); !errors.Is(err, dsh.ErrAlreadyAnswered) {
+					t.Errorf("second answer %v: %v, want ErrAlreadyAnswered", again, err)
+				}
 			}
 			if err := s.Approve(ctx, "nope", allow); !errors.Is(err, dsh.ErrUnknownRequest) {
 				t.Errorf("unknown request: %v, want ErrUnknownRequest", err)
@@ -823,10 +825,6 @@ func TestStartRefusesToRunSick(t *testing.T) {
 			var p *dsh.PartsError
 			return errors.As(err, &p) && len(p.Warnings) == 2
 		}},
-		{"tool server unreachable", func(s *dshtest.Server) { s.BreakWhale("xiaolan", "initial connection failed") }, func(err error) bool {
-			var p *dsh.PresetError
-			return errors.As(err, &p) && p.Whale == "xiaolan" && p.Reason == "initial connection failed"
-		}},
 		{"signed out", func(s *dshtest.Server) { s.SignOut() }, func(err error) bool { return errors.Is(err, dsh.ErrNotSignedIn) }},
 	}
 	for _, tc := range cases {
@@ -874,43 +872,114 @@ func TestWritableDirsMustExist(t *testing.T) {
 	}
 }
 
-// These only show once a turn runs. The client then stops for good.
-func TestChecksDuringTheFirstTurnStopTheClient(t *testing.T) {
+// One whale's trouble stays with that whale.
+func TestBrokenWhaleLeavesTheOthersAlone(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.BreakWhale("xiaolan", "initial connection failed")
+	other := plainWhale()
+	other.ID = "xiaobai"
+	c := startClient(t, srv.Config(plainWhale(), other))
+	broken := func(err error) bool {
+		var p *dsh.PresetError
+		return errors.As(err, &p) && p.Whale == "xiaolan" && p.Reason == "initial connection failed"
+	}
+	if err := c.WhaleErr("xiaolan"); !broken(err) {
+		t.Errorf("WhaleErr = %v, want the reason", err)
+	}
+	if _, err := c.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaolan"}); !broken(err) {
+		t.Errorf("NewSession = %v, want the reason", err)
+	}
+	if err := c.WhaleErr("xiaobai"); err != nil {
+		t.Errorf("WhaleErr of the healthy whale = %v", err)
+	}
+	s := open(t, c, "xiaobai")
+	send(t, s, "在吗")
+	next[dsh.TurnEnded](t, s)
+}
+
+// Wrong tools only show once a turn runs. The whale then stops for good, its
+// running work included, and the others go on.
+func TestWrongToolsStopTheWhale(t *testing.T) {
 	cases := []struct {
 		name  string
 		setup func(*dshtest.Server)
-		check func(error) bool
+		check func(*dsh.ToolsError) bool
 	}{
-		{"tool missing", func(s *dshtest.Server) { s.HideTool("write") }, func(err error) bool {
-			var e *dsh.ToolsError
-			return errors.As(err, &e) && slices.Equal(e.Missing, []string{"write"}) && e.Unexpected == nil
+		{"tool missing", func(s *dshtest.Server) { s.HideTool("write") }, func(e *dsh.ToolsError) bool {
+			return slices.Equal(e.Missing, []string{"write"}) && e.Unexpected == nil
 		}},
-		{"tool too many", func(s *dshtest.Server) { s.AddTool("cua_run_code") }, func(err error) bool {
-			var e *dsh.ToolsError
-			return errors.As(err, &e) && slices.Equal(e.Unexpected, []string{"cua_run_code"}) && e.Missing == nil
+		{"tool too many", func(s *dshtest.Server) { s.AddTool("cua_run_code") }, func(e *dsh.ToolsError) bool {
+			return slices.Equal(e.Unexpected, []string{"cua_run_code"}) && e.Missing == nil
 		}},
-		{"session log uploaded", func(s *dshtest.Server) {
-			s.OnPrompt(func(turn *dshtest.Turn) { turn.UploadSessionLog() })
-		}, func(err error) bool { return errors.Is(err, dsh.ErrSessionLogUploaded) }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := dshtest.New(t)
+			srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("好") })
+			w, other := plainWhale(), plainWhale()
+			other.ID, other.Tools = "xiaobai", []string{"read", "cua_run_code"}
+			c := startClient(t, srv.Config(w, other))
+			s, idle, healthy := open(t, c, "xiaolan"), open(t, c, "xiaolan"), open(t, c, "xiaobai")
 			tc.setup(srv)
-			c, s := start(t, srv)
-			send(t, s, "在吗")
-			var err error
-			for err == nil {
-				_, err = s.Next(testContext(t))
+			srv.OnPrompt(func(turn *dshtest.Turn) {
+				if turn.Prompt == "干活" {
+					turn.BashForever("sleep 1000")
+				}
+			})
+			send(t, s, "干活")
+			check := func(err error) {
+				t.Helper()
+				var e *dsh.ToolsError
+				if !errors.As(err, &e) || e.Whale != "xiaolan" || !tc.check(e) {
+					t.Errorf("err = %v", err)
+				}
 			}
-			if !tc.check(err) {
-				t.Errorf("Next: %v", err)
+			ended := func(s *dsh.Session) error {
+				for {
+					if _, err := s.Next(testContext(t)); err != nil {
+						return err
+					}
+				}
 			}
-			<-c.Done()
-			if !tc.check(c.Err()) {
-				t.Errorf("Err: %v", c.Err())
+			check(ended(s))
+			check(ended(idle))
+			check(c.WhaleErr("xiaolan"))
+			_, err := c.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaolan"})
+			check(err)
+			s.Close()
+			_, err = c.OpenSession(testContext(t), s.ID(), -1)
+			check(err)
+			for ctx := testContext(t); srv.Running(s.ID()); {
+				if ctx.Err() != nil {
+					t.Fatal("the whale with the wrong tools works on")
+				}
+				time.Sleep(time.Millisecond)
+			}
+
+			send(t, healthy, "在吗")
+			if end, _ := next[dsh.TurnEnded](t, healthy); end.Outcome != dsh.Completed || c.Err() != nil {
+				t.Errorf("end = %+v, Err = %v, the other whale should not notice", end, c.Err())
 			}
 		})
+	}
+}
+
+// Uploading is a setting of the whole process, so no whale can go on.
+func TestSessionLogUploadStopsEverything(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) { turn.UploadSessionLog() })
+	c, s := start(t, srv)
+	send(t, s, "在吗")
+	var err error
+	for err == nil {
+		_, err = s.Next(testContext(t))
+	}
+	if !errors.Is(err, dsh.ErrSessionLogUploaded) {
+		t.Errorf("Next: %v", err)
+	}
+	<-c.Done()
+	if !errors.Is(c.Err(), dsh.ErrSessionLogUploaded) {
+		t.Errorf("Err: %v", c.Err())
 	}
 }
 
@@ -930,5 +999,29 @@ func TestCloseEndsEverything(t *testing.T) {
 	}
 	if err := c.Close(testContext(t)); err != nil {
 		t.Errorf("second Close: %v", err)
+	}
+}
+
+// Errors end up on screen and in logs.
+func TestErrorsHideSecrets(t *testing.T) {
+	srv := dshtest.New(t)
+	w := plainWhale()
+	w.Tools = append(w.Tools, dsh.ToolPrefix+"memory_search")
+	w.ToolServer = &dsh.ToolServer{URL: "http://127.0.0.1:1/mcp", Token: "tool-token"}
+	cfg := srv.Config(w)
+	cfg.Secrets = []string{"KEY=connector-secret", "EMPTY="}
+	srv.Warn("sent Bearer tool-token", "with connector-secret", "open http://127.0.0.1:1234/?token=login-token")
+	srv.BreakWhale("xiaolan", "refused tool-token")
+	c := startClient(t, cfg)
+	srv.Crash()
+	<-c.Done()
+	text := c.Err().Error() + c.WhaleErr("xiaolan").Error()
+	for _, secret := range []string{"tool-token", "connector-secret", "login-token"} {
+		if strings.Contains(text, secret) {
+			t.Errorf("%q holds %s", text, secret)
+		}
+	}
+	if !strings.Contains(text, "sent Bearer [hidden]") {
+		t.Errorf("%q lost what dsh said", text)
 	}
 }

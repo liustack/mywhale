@@ -63,6 +63,8 @@ type Server struct {
 	broken    map[string]string
 	missing   []string
 	extra     []string
+	cut       map[[2]string]bool // whale and connector
+	skills    map[string][]string
 	stderr    []string
 	drop      map[string]bool // methods whose answer gets lost once
 	tape      *tape
@@ -81,8 +83,8 @@ type Prompt struct {
 // New returns a server that answers every prompt with "好".
 func New(t testing.TB) *Server {
 	s := &Server{
-		t: t, version: "0.3.0-rc.5", clock: 1_798_150_000_000,
-		sessions: map[string]*session{}, broken: map[string]string{}, drop: map[string]bool{},
+		t: t, version: "0.3.0-rc.5",
+		sessions: map[string]*session{}, broken: map[string]string{}, cut: map[[2]string]bool{}, skills: map[string][]string{}, drop: map[string]bool{},
 		onPrompt: func(t *Turn) { t.Say("好") },
 	}
 	t.Cleanup(func() {
@@ -142,6 +144,23 @@ func (s *Server) Warn(lines ...string) { s.with(func() { s.stderr = append(s.std
 // BreakWhale makes a whale's preset fail, as an unreachable tool server does.
 func (s *Server) BreakWhale(id, reason string) { s.with(func() { s.broken[id] = reason }) }
 
+// CutConnector takes the tools of a connector away from a whale, as a server
+// that does not start or is lost. RestoreConnector brings them back. The model
+// notices with its next step.
+func (s *Server) CutConnector(whale, name string) {
+	s.with(func() { s.cut[[2]string{whale, name}] = true })
+}
+
+// RestoreConnector undoes CutConnector.
+func (s *Server) RestoreConnector(whale, name string) {
+	s.with(func() { delete(s.cut, [2]string{whale, name}) })
+}
+
+// SetSkills sets the skills dsh finds for a whale. It does not read SkillDir.
+func (s *Server) SetSkills(whale string, names ...string) {
+	s.with(func() { s.skills[whale] = names })
+}
+
 // HideTool and AddTool change the tools the model is shown.
 func (s *Server) HideTool(name string) { s.with(func() { s.missing = append(s.missing, name) }) }
 
@@ -167,6 +186,14 @@ func (s *Server) Permission(sessionID string) dsh.Permission {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return dsh.Permission(s.sessions[sessionID].permission)
+}
+
+// Running reports whether a session is in a turn or has a command running.
+func (s *Server) Running(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x := s.sessions[sessionID]
+	return x.turn != nil || slices.ContainsFunc(x.jobs, func(j *job) bool { return j.status == "running" })
 }
 
 // Waiting returns the ID of the approval or question a session waits on, or "".
@@ -215,8 +242,15 @@ func (s *Server) newID(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, s.ids)
 }
 
+// now is the time, but never the same twice.
 func (s *Server) now() int64 {
-	s.clock++
+	s.clock = max(s.clock+1, time.Now().UnixMilli())
+	return s.clock
+}
+
+func (s *Server) lastTime() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return s.clock
 }
 
@@ -242,6 +276,8 @@ func (s *Server) Launch(_ context.Context, _ dsh.Config, patchFile string) (dsh.
 	if err != nil {
 		return nil, err
 	}
+	// Entries of the run before are older than this one, as with the real dsh.
+	time.Sleep(time.Until(time.UnixMilli(s.lastTime() + 1)))
 	p.http = &http.Server{Handler: p}
 	go p.http.Serve(ln)
 
@@ -253,7 +289,7 @@ func (s *Server) Launch(_ context.Context, _ dsh.Config, patchFile string) (dsh.
 	s.proc = p
 	s.starts++
 	for _, sess := range s.sessions {
-		sess.live, sess.headerSent = false, false
+		sess.live, sess.header = false, nil
 	}
 	var out, errOut bytes.Buffer
 	for _, line := range s.stderr {
@@ -299,8 +335,9 @@ type proc struct {
 }
 
 type preset struct {
-	id    string
-	tools []string
+	id         string
+	tools      []string
+	connectors []string
 }
 
 func (p *proc) Stdout() io.Reader              { return p.stdout }
@@ -347,8 +384,8 @@ func (p *proc) readPatch(data []byte) error {
 			Config struct {
 				ID      string
 				Plugins []struct {
-					ID     string
-					Config json.RawMessage
+					ID, Name string
+					Config   json.RawMessage
 				}
 			}
 		}
@@ -359,8 +396,11 @@ func (p *proc) readPatch(data []byte) error {
 	}
 	p.upload = true
 	var allow struct{ Allow []string }
+	computer := true
 	for _, r := range rows {
 		switch r.ID {
+		case "cua-runtime":
+			computer = !r.Disabled
 		case "session-log-deepseek":
 			var c struct{ Enabled bool }
 			if err := json.Unmarshal(r.Config, &c); err != nil {
@@ -376,7 +416,11 @@ func (p *proc) readPatch(data []byte) error {
 	for _, r := range rows {
 		for _, in := range r.Insert {
 			pr := preset{id: in.Config.ID}
+			allowed := allow.Allow
 			var has []string
+			if computer {
+				has = append(has, "cua_run_code")
+			}
 			for _, part := range in.Config.Plugins {
 				var on map[string]any
 				if len(part.Config) > 0 && part.ID != "compaction" {
@@ -384,7 +428,26 @@ func (p *proc) readPatch(data []byte) error {
 						return err
 					}
 				}
+				if part.Name == "@deepseek-ai/dsh-mcp-client" {
+					server := on["serverName"].(string)
+					if server != "mywhale" {
+						pr.connectors = append(pr.connectors, server)
+					}
+					for _, name := range allow.Allow {
+						if strings.HasPrefix(name, "mcp__"+server+"__") {
+							has = append(has, name)
+						}
+					}
+				}
 				switch part.ID {
+				case "tool-registry-native":
+					var own struct{ Allow []string }
+					if err := json.Unmarshal(part.Config, &own); err != nil {
+						return err
+					}
+					allowed = own.Allow
+				case "tool-skill":
+					has = append(has, "skill")
 				case "tool-bash":
 					has = append(has, "bash")
 				case "tool-fs":
@@ -406,16 +469,10 @@ func (p *proc) readPatch(data []byte) error {
 					if on["fetch"] == true {
 						has = append(has, "web_fetch")
 					}
-				case "mywhale-tools":
-					for _, name := range allow.Allow {
-						if strings.HasPrefix(name, dsh.ToolPrefix) {
-							has = append(has, name)
-						}
-					}
 				}
 			}
 			for _, name := range has {
-				if slices.Contains(allow.Allow, name) {
+				if slices.Contains(allow.Allow, name) && slices.Contains(allowed, name) {
 					pr.tools = append(pr.tools, name)
 				}
 			}
@@ -700,6 +757,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			Content     []json.RawMessage
 			JobID       string `json:"jobId"`
 			ItemID      string `json:"itemId"`
+			AtSeq       *int   `json:"atSeq"`
 			BeforeSeq   *int   `json:"beforeSeq"`
 			MaxMessages int    `json:"maxMessages"`
 			Address     struct {
@@ -755,7 +813,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 	if sess == nil {
 		if !slices.Contains([]string{
 			"session/prompt", "session/cancel", "session/state", "session/events", "session/updateQueue",
-			"permissionPresets/set", "commands/execute", "job/kill", "fileUploads/upload",
+			"session/fork", "skills/list", "permissionPresets/set", "commands/execute", "job/kill", "fileUploads/upload",
 		}, method) {
 			return nil, &failure{Code: "404"}
 		}
@@ -783,6 +841,30 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			end = min(end, *req.BeforeSeq)
 		}
 		return obj{"cursor": len(sess.log) - 1, "records": records(sess.log[sess.pageStart(end, req.MaxMessages):end]), "hasMore": sess.pageStart(end, req.MaxMessages) > 0}, nil
+	case "session/fork":
+		at := len(sess.log) - 1
+		if req.AtSeq != nil {
+			at = *req.AtSeq
+		}
+		if at >= len(sess.log) || sess.log[at].Type != "turn/end" {
+			return nil, &failure{Code: "session/fork-unavailable", Message: "not the end of a turn", Details: obj{}}
+		}
+		f := &session{s: s, id: s.newID("session"), cwd: sess.cwd, preset: sess.preset, permission: sess.permission, live: true, seeded: true, seen: map[string]bool{}}
+		f.log = slices.Clone(sess.log[:at+1])
+		for _, e := range f.log {
+			if e.Type == "turn/start" {
+				f.turns++
+			}
+		}
+		s.sessions[f.id] = f
+		f.append("session/end-seed", obj{})
+		return obj{"sessionId": f.id}, nil
+	case "skills/list":
+		rows := []obj{}
+		for _, name := range s.skills[sess.preset] {
+			rows = append(rows, obj{"name": name, "description": name, "modelInvocable": true})
+		}
+		return obj{"skills": rows}, nil
 	case "session/updateQueue":
 		sess.queue = slices.DeleteFunc(sess.queue, func(q queuedPrompt) bool { return q.id == req.ItemID })
 		return obj{"accepted": true}, nil

@@ -137,6 +137,15 @@ type (
 	// RequestWithdrawn means an approval or question no longer needs an answer.
 	RequestWithdrawn struct{ ID string }
 
+	// ConnectorsChecked says which connectors the model does without. It comes
+	// with the first model call of a session, and again when the tools change.
+	// An empty Missing means that all are there. Before the first one nobody
+	// knows: dsh does not say when a connector fails to start.
+	ConnectorsChecked struct {
+		At
+		Missing []MissingConnector
+	}
+
 	// CompactionStarted and CompactionEnded surround the shortening of the
 	// conversation. Err is empty on success. dsh may try twice in a row when it
 	// acts on its own, the second try then reports that nothing got smaller.
@@ -172,6 +181,17 @@ type (
 		Err *TurnError
 	}
 )
+
+// MissingConnector is a connector the model cannot use, or not all of. dsh does
+// not say why. connector.Store.Check finds out.
+type MissingConnector struct {
+	Name  string
+	Tools []string // the ones that are not there
+	// Gone means that none are: the server did not start, was not reached, did
+	// not take the key, or was lost later. Otherwise it runs and no longer
+	// offers Tools.
+	Gone bool
+}
 
 // Outcome says how a turn ended.
 type Outcome string
@@ -235,6 +255,7 @@ func (e ApprovalRequested) size() int { return baseSize + len(e.Arguments) }
 func (e ApprovalDecided) size() int   { return baseSize }
 func (e QuestionAsked) size() int     { return baseSize }
 func (e RequestWithdrawn) size() int  { return baseSize }
+func (e ConnectorsChecked) size() int { return baseSize }
 func (e CompactionStarted) size() int { return baseSize }
 func (e CompactionEnded) size() int   { return baseSize }
 func (e Retrying) size() int          { return baseSize }

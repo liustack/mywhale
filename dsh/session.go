@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"sync"
@@ -36,7 +37,8 @@ type Session struct {
 	queue   []queued
 	size    int
 	ended   error
-	opened  bool // the first snapshot is in
+	opened  bool  // the first snapshot is in
+	since   int64 // last entry of the first snapshot
 
 	// live follows the log without gaps. out follows what the reader of Next
 	// was given and stands still while lagging.
@@ -82,6 +84,9 @@ func (c *Client) NewSession(ctx context.Context, o SessionOptions) (*Session, er
 	if !ok {
 		return nil, bad("SessionOptions.Whale", "is not in the config: %q", o.Whale)
 	}
+	if err := c.WhaleErr(w.ID); err != nil {
+		return nil, err
+	}
 	dir := o.WorkDir
 	switch {
 	case dir == "" && w.Home == "":
@@ -97,6 +102,9 @@ func (c *Client) NewSession(ctx context.Context, o SessionOptions) (*Session, er
 	// dsh would create a missing directory.
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return nil, bad("SessionOptions.WorkDir", "is not a directory: %q", dir)
+	}
+	if w.SkillDir != "" && within(w.SkillDir, dir) {
+		return nil, bad("SessionOptions.WorkDir", "%q holds the whale's skills, it could rewrite them", dir)
 	}
 	var created struct {
 		SessionID string `json:"sessionId"`
@@ -115,6 +123,20 @@ func (c *Client) OpenSession(ctx context.Context, id string, after int64) (*Sess
 	return c.open(ctx, id, after)
 }
 
+// Fork starts a conversation that knows another one up to the turn that ended
+// with the entry atSeq, see TurnEnded.Seq. What is said later on either side
+// stays there. Next returns what happens from now on.
+func (c *Client) Fork(ctx context.Context, sessionID string, atSeq int64) (*Session, error) {
+	var forked struct {
+		SessionID string `json:"sessionId"`
+	}
+	err := c.call(ctx, "session/fork", request1(obj{"sessionId": sessionID, "atSeq": atSeq}), &forked)
+	if err != nil {
+		return nil, err
+	}
+	return c.open(ctx, forked.SessionID, atSeq)
+}
+
 func request1(fields obj) obj { return obj{"request": fields} }
 
 func (c *Client) open(ctx context.Context, id string, after int64) (*Session, error) {
@@ -131,11 +153,21 @@ func (c *Client) open(ctx context.Context, id string, after int64) (*Session, er
 	}
 	c.sessions[id] = s
 	l := c.link
+	checked, known := c.checked[id]
 	c.mu.Unlock()
+	if known {
+		// dsh repeats it only when something changes.
+		s.mu.Lock()
+		s.push(checked)
+		s.mu.Unlock()
+	}
 	if l != nil {
 		s.follow(l, true)
 	}
 	err := s.await(ctx, func() bool { return s.opened })
+	if err == nil {
+		err = c.WhaleErr(s.whale.ID)
+	}
 	if err == nil {
 		err = s.setPermission(ctx)
 	}
@@ -444,7 +476,7 @@ func (s *Session) handle(l *link, n int, m followed) {
 				s.endLocked(bad("session", "%s ends at entry %d, before %d", s.id, m.Cursor, s.out.seq))
 				return
 			}
-			s.whale = w
+			s.whale, s.since = w, m.Cursor
 		}
 		want := min(s.live.seq, s.out.seq) + 1
 		if m.HasMore && len(m.Records) > 0 && m.Records[0].Event.Seq > want {
@@ -454,7 +486,7 @@ func (s *Session) handle(l *link, n int, m followed) {
 		}
 		s.apply(m)
 	case "event":
-		s.record(m.Event, false)
+		s.record(m.Event)
 	case "assistant-stream":
 		s.write(m)
 	}
@@ -500,7 +532,7 @@ func (s *Session) fill(l *link, n int, m followed, want int64) {
 func (s *Session) apply(m followed) {
 	s.lagging, s.catching = false, false
 	for _, r := range m.Records {
-		s.record(r.Event, !s.opened)
+		s.record(r.Event)
 	}
 	if !s.lagging {
 		s.resumeDraft(m.AssistantStream.ActiveAttempt)
@@ -509,9 +541,14 @@ func (s *Session) apply(m followed) {
 	s.broadcast()
 }
 
-// record takes one log entry. Entries from before the session was opened are
-// not checked, an earlier configuration wrote them.
-func (s *Session) record(e logEvent, old bool) {
+// ofThisRun reports whether this dsh wrote the entry. An earlier one had
+// another configuration, so its entries are not checked.
+func (s *Session) ofThisRun(e logEvent) bool {
+	return e.Seq > s.since || e.Time >= s.c.started.UnixMilli()
+}
+
+// record takes one log entry.
+func (s *Session) record(e logEvent) {
 	if s.ended != nil {
 		return
 	}
@@ -524,9 +561,15 @@ func (s *Session) record(e logEvent, old bool) {
 			s.failClient(err)
 			return
 		}
-		if !old {
+		if s.ofThisRun(e) {
 			if err := s.check(e); err != nil {
-				s.failClient(err)
+				var wrong *ToolsError
+				if errors.As(err, &wrong) {
+					s.endLocked(err)
+					go s.c.failWhale(s, err)
+				} else {
+					s.failClient(err)
+				}
 				return
 			}
 			if e.Type == "job/registered" {
@@ -543,6 +586,18 @@ func (s *Session) record(e logEvent, old bool) {
 		if err != nil {
 			s.failClient(err)
 			return
+		}
+		if e.Type == "request/header" && len(s.whale.Connectors) > 0 && s.ofThisRun(e) {
+			tools, err := toolsIn(e)
+			if err != nil {
+				s.failClient(err)
+				return
+			}
+			checked := ConnectorsChecked{At: At{Seq: e.Seq, Time: time.UnixMilli(e.Time)}, Missing: s.whale.missing(tools)}
+			s.c.mu.Lock()
+			s.c.checked[s.id] = checked
+			s.c.mu.Unlock()
+			events = append(events, checked)
 		}
 		if e.Type == "assistant/attempt" {
 			s.discardDraft()
@@ -568,40 +623,69 @@ func (s *Session) record(e logEvent, old bool) {
 	}
 }
 
-// check stops the client when dsh does something the configuration forbids.
+// check looks for things the configuration forbids.
 func (s *Session) check(e logEvent) error {
 	switch e.Type {
 	case "session-log-deepseek/delivery-accepted":
 		return ErrSessionLogUploaded
 	case "request/header":
-		var d struct {
-			Header struct {
-				Tools []struct {
-					Name string `json:"name"`
-				} `json:"tools"`
-			} `json:"header"`
+		got, err := toolsIn(e)
+		if err != nil {
+			return err
 		}
-		if err := json.Unmarshal(e.Data, &d); err != nil {
-			return malformed(e, err)
-		}
-		bad := &ToolsError{Whale: s.whale.ID}
-		got := map[string]bool{}
-		for _, t := range d.Header.Tools {
-			got[t.Name] = true
-			if !slices.Contains(s.whale.Tools, t.Name) {
-				bad.Unexpected = append(bad.Unexpected, t.Name)
+		wrong := &ToolsError{Whale: s.whale.ID}
+		wanted := s.whale.allTools()
+		for _, name := range slices.Sorted(maps.Keys(got)) {
+			if !slices.Contains(wanted, name) {
+				wrong.Unexpected = append(wrong.Unexpected, name)
 			}
 		}
 		for _, name := range s.whale.Tools {
 			if !got[name] {
-				bad.Missing = append(bad.Missing, name)
+				wrong.Missing = append(wrong.Missing, name)
 			}
 		}
-		if bad.Missing != nil || bad.Unexpected != nil {
-			return bad
+		if wrong.Missing != nil || wrong.Unexpected != nil {
+			return wrong
 		}
 	}
 	return nil
+}
+
+// toolsIn reads what the model is shown from a request/header.
+func toolsIn(e logEvent) (map[string]bool, error) {
+	var d struct {
+		Header struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"header"`
+	}
+	if err := json.Unmarshal(e.Data, &d); err != nil {
+		return nil, malformed(e, err)
+	}
+	got := map[string]bool{}
+	for _, t := range d.Header.Tools {
+		got[t.Name] = true
+	}
+	return got, nil
+}
+
+func (w Whale) missing(got map[string]bool) []MissingConnector {
+	var out []MissingConnector
+	for _, c := range w.Connectors {
+		m := MissingConnector{Name: c.Name}
+		for _, name := range c.Tools {
+			if !got[name] {
+				m.Tools = append(m.Tools, name)
+			}
+		}
+		if m.Tools != nil {
+			m.Gone = len(m.Tools) == len(c.Tools)
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 func (s *Session) failClient(err error) {
@@ -772,6 +856,25 @@ func (s *Session) Withdraw(ctx context.Context, requestID string) error {
 		}
 	}
 	return ErrNotQueued
+}
+
+// Skills returns the names of the skills dsh accepted, without calling the
+// model. Compare it with what is in SkillDir: dsh drops a file it cannot read
+// and says nothing.
+func (s *Session) Skills(ctx context.Context) ([]string, error) {
+	var list struct {
+		Skills []struct {
+			Name string `json:"name"`
+		} `json:"skills"`
+	}
+	if err := s.c.callSafe(ctx, "skills/list", request1(obj{"sessionId": s.id}), &list); err != nil {
+		return nil, err
+	}
+	names := []string{}
+	for _, k := range list.Skills {
+		names = append(names, k.Name)
+	}
+	return names, nil
 }
 
 type sessionState struct {
