@@ -181,6 +181,15 @@ func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
 				return err
 			}
 		}
+		if n.SegmentID != 0 {
+			g, err := getSegment(ctx, tx, `id = ?`, n.SegmentID)
+			if err != nil {
+				return err
+			}
+			if g.WhaleID != n.WhaleID {
+				return ErrSegmentNotFound
+			}
+		}
 		now := s.now().UnixMilli()
 		res, err := tx.ExecContext(ctx, `INSERT INTO messages
 			(whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at)

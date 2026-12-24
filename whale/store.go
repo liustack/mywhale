@@ -12,6 +12,7 @@ import (
 var Migrations = []db.Migration{
 	whalesMigration,
 	messagesMigration,
+	segmentsMigration,
 }
 
 // Store reads and writes the tables of this package.
