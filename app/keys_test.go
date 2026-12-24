@@ -405,6 +405,7 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "修复",
+		health.Unfamiliar: "再试", health.Broken: "再试",
 	} {
 		d := open(t, setup{})
 		d.world.SetProblem(p)
