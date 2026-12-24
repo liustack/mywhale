@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -14,6 +15,7 @@ const redeliverLimit = 3 * time.Second
 const (
 	approvalRequest = "approval/request"
 	questionRequest = "user-questions/request"
+	questionTool    = "ask_user_question"
 )
 
 // request is an approval or question dsh waits on. Client.mu guards it.
@@ -106,39 +108,58 @@ func (c *Client) withdrawn(id string) {
 func (s *Session) ask(r *request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, known := s.live.calls[r.callID]; known || r.callID == "" {
-		s.deliver(r)
+	if call, known := s.callOf(r); known {
+		s.deliver(r, call)
 		return
 	}
-	s.early[r.callID] = r
+	s.early = append(s.early, r)
 	time.AfterFunc(argumentsLimit, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.early[r.callID] == r {
-			s.deliver(r)
+		if slices.Contains(s.early, r) {
+			s.deliver(r, ToolStarted{CallID: r.callID})
 		}
 	})
+}
+
+// callOf finds the tool call a request is about. dsh does not name the call of
+// a question, so that is the oldest one that has none yet.
+func (s *Session) callOf(r *request) (ToolStarted, bool) {
+	if r.kind == approvalRequest {
+		call, ok := s.live.calls[r.callID]
+		return call, ok || r.callID == ""
+	}
+	var found ToolStarted
+	for id, call := range s.live.calls {
+		if call.Name == questionTool && !s.questioned[id] && (found.CallID == "" || call.Seq < found.Seq) {
+			found = call
+		}
+	}
+	return found, found.CallID != ""
 }
 
 func (s *Session) unask(r *request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.early[r.callID] == r {
-		delete(s.early, r.callID)
+	if i := slices.Index(s.early, r); i >= 0 {
+		s.early = slices.Delete(s.early, i, i+1)
 		return
 	}
 	s.push(RequestWithdrawn{ID: r.id})
 }
 
 // deliver queues the request no matter how long the queue is.
-func (s *Session) deliver(r *request) {
-	delete(s.early, r.callID)
-	e := r.event
-	if a, ok := e.(ApprovalRequested); ok {
-		a.Arguments = s.live.calls[r.callID].Arguments
-		e = a
+func (s *Session) deliver(r *request, call ToolStarted) {
+	s.early = slices.DeleteFunc(s.early, func(o *request) bool { return o == r })
+	switch e := r.event.(type) {
+	case ApprovalRequested:
+		e.Arguments = call.Arguments
+		s.push(e)
+	case QuestionAsked:
+		s.questioned[call.CallID] = true
+		e.CallID = call.CallID
+		s.push(e)
 	}
-	s.push(e)
 }
 
 // Approve answers an ApprovalRequested. Allowing covers this one call only.

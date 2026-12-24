@@ -336,6 +336,10 @@
        "id": "agent-instructions",
        "name": "@deepseek-ai/dsh-agent-instructions",
        "config": {
+        "instructionFileCandidates": [
+         "xiaolan.briefing.md"
+        ],
+        "localInstructionFileCandidates": [],
         "maxBytes": 65536,
         "projectRootMarkers": [
          ".whale-root"
@@ -512,6 +516,10 @@
        "id": "agent-instructions",
        "name": "@deepseek-ai/dsh-agent-instructions",
        "config": {
+        "instructionFileCandidates": [
+         "xiaobai.briefing.md"
+        ],
+        "localInstructionFileCandidates": [],
         "maxBytes": 65536,
         "projectRootMarkers": [
          ".whale-root"

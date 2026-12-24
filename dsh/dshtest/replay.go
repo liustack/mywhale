@@ -45,6 +45,9 @@ type entry struct {
 // Tokens, cookies and user names are masked, and bulky parts nobody reads are
 // cut out: tool descriptions, projections, repeated copies of the stream, and in
 // the compaction recordings the pieces of the long answers.
+//
+// queue.jsonl cannot be replayed. It only holds what dsh sent about prompts and
+// notices that came during a turn, with a made-up model behind the real dsh.
 func Replay(s *Server, name string) dsh.Whale {
 	s.t.Helper()
 	data, err := recordings.ReadFile("testdata/" + name + ".jsonl")

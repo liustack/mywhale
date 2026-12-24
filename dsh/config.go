@@ -67,7 +67,8 @@ type Whale struct {
 	// created with until dsh restarts.
 	Persona string
 	// Home holds the whale's standing material, written with WriteBriefing.
-	// Optional. Sessions see it only when their work directory is inside Home.
+	// Optional, and whales may share one. Sessions see the material only when
+	// their work directory is inside Home.
 	Home string
 	// Tools lists every tool of dsh and of ToolServer the model may see, no more
 	// and no less. A whale that is shown anything else stops with a *ToolsError.
@@ -147,7 +148,6 @@ const ToolPrefix = "mcp__" + toolServerName + "__"
 const (
 	toolServerName = "mywhale"
 	rootMarker     = ".whale-root"
-	briefingFile   = "AGENTS.md"
 )
 
 // ConfigError says which setting is wrong.
@@ -302,7 +302,13 @@ func (w Whale) preset(order int) patchRow {
 		part("persona", obj{"prefix": plainText(w.Persona)}),
 		// Without the marker dsh climbs to the nearest .git and reads every
 		// AGENTS.md on the way.
-		part("agent-instructions", obj{"maxBytes": 65536, "projectRootMarkers": []string{rootMarker}}),
+		part("agent-instructions", obj{
+			"maxBytes": 65536, "projectRootMarkers": []string{rootMarker},
+			// Not AGENTS.md: a page the whale reads could talk it into writing one
+			// in its work directory, and it would be believed from then on.
+			"instructionFileCandidates":      []string{briefingFile(w.ID)},
+			"localInstructionFileCandidates": []string{},
+		}),
 	}
 	if has("bash") {
 		background := has("job_kill")
@@ -551,16 +557,18 @@ func within(path, dir string) bool {
 // sits below home so that the whale reads its briefing and cannot write to it.
 func WorkDir(home string) string { return filepath.Join(home, "work") }
 
+func briefingFile(whaleID string) string { return whaleID + ".briefing.md" }
+
 // WriteBriefing stores a whale's standing material in its Home. Open sessions
 // see a change on their next step.
-func WriteBriefing(home, text string) error {
+func WriteBriefing(home, whaleID, text string) error {
 	if err := os.MkdirAll(WorkDir(home), 0o700); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(home, rootMarker), nil, 0o600); err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(home, briefingFile), []byte(text))
+	return writeFile(filepath.Join(home, briefingFile(whaleID)), []byte(text))
 }
 
 // writeFile replaces path in one step, so dsh never reads half a file.

@@ -21,9 +21,12 @@ const (
 	// about. The two arrive on different streams.
 	argumentsLimit = time.Second
 	stopLimit      = 20 * time.Second
-	activateLimit  = 10 * time.Second
-	pollEvery      = 50 * time.Millisecond
-	historyPage    = 200
+	// killLimit is how long a command may take to end. dsh kills it for good
+	// after 3 seconds.
+	killLimit     = 6 * time.Second
+	activateLimit = 10 * time.Second
+	pollEvery     = 50 * time.Millisecond
+	historyPage   = 200
 )
 
 // Session is one conversation with a whale.
@@ -51,12 +54,20 @@ type Session struct {
 	unlink  func()
 	filling bool // history is being fetched, held is waiting for it
 	held    []followed
-	early   map[string]*request // approvals whose tool call is not in yet
+	early   []*request // approvals and questions whose tool call is not in yet
+	// questioned are the tool calls whose question was handed out.
+	questioned map[string]bool
+
+	skip    int64 // entries up to this one are only read, not told
+	telling int64 // the entry that events are being queued for
+	handled int64 // the reader of Next is done with everything up to this entry
+	waiting bool  // it waits, and nothing is queued
 }
 
 type queued struct {
-	event Event
-	text  []byte // text of a delta, which grows while it waits
+	event  Event
+	text   []byte // text of a delta, which grows while it waits
+	before int64  // the last entry whose events come ahead of it
 }
 
 // draft is the answer being written.
@@ -118,7 +129,7 @@ func (c *Client) NewSession(ctx context.Context, o SessionOptions) (*Session, er
 
 // OpenSession continues a conversation, also one from an earlier dsh process.
 // Next first returns everything that happened after the entry numbered after.
-// Pass -1 for the whole history.
+// Pass -1 for the whole history, and FromNow for none of it.
 func (c *Client) OpenSession(ctx context.Context, id string, after int64) (*Session, error) {
 	return c.open(ctx, id, after)
 }
@@ -137,6 +148,9 @@ func (c *Client) Fork(ctx context.Context, sessionID string, atSeq int64) (*Sess
 	return c.open(ctx, forked.SessionID, atSeq)
 }
 
+// FromNow has OpenSession leave out what happened before.
+const FromNow int64 = -2
+
 func request1(fields obj) obj { return obj{"request": fields} }
 
 func (c *Client) open(ctx context.Context, id string, after int64) (*Session, error) {
@@ -144,7 +158,7 @@ func (c *Client) open(ctx context.Context, id string, after int64) (*Session, er
 		id: id, c: c,
 		changed: make(chan struct{}),
 		live:    newReader(after), out: newReader(after),
-		early: map[string]*request{},
+		questioned: map[string]bool{},
 	}
 	c.mu.Lock()
 	if _, open := c.sessions[id]; open {
@@ -277,6 +291,7 @@ func (s *Session) Next(ctx context.Context) (Event, error) {
 		s.mu.Lock()
 		if len(s.queue) > 0 {
 			q := s.queue[0]
+			s.waiting, s.handled = false, max(s.handled, q.before)
 			s.queue[0] = queued{}
 			s.queue = s.queue[1:]
 			e := q.event
@@ -297,6 +312,10 @@ func (s *Session) Next(ctx context.Context) (Event, error) {
 			}
 			return e, nil
 		}
+		if !s.waiting {
+			s.waiting = true
+			s.broadcast()
+		}
 		if s.ended != nil {
 			defer s.mu.Unlock()
 			return nil, s.ended
@@ -311,7 +330,27 @@ func (s *Session) Next(ctx context.Context) (Event, error) {
 	}
 }
 
+// Sync returns once the reader of Next is done with everything that has
+// happened in dsh up to now. It takes the next call of Next as the sign that it
+// is, so the reader itself must not call it.
+func (s *Session) Sync(ctx context.Context) error {
+	st, err := s.state(ctx)
+	if err != nil {
+		return err
+	}
+	return s.await(ctx, func() bool {
+		if s.waiting && len(s.queue) == 0 && !s.lagging {
+			s.handled = s.out.seq
+		}
+		return s.handled >= st.Cursor
+	})
+}
+
 func (s *Session) push(e Event) {
+	before := s.out.seq
+	if s.telling > 0 {
+		before = s.telling - 1
+	}
 	switch d := e.(type) {
 	case TextDelta:
 		if s.merge(d.Text, func(last Event) bool {
@@ -320,7 +359,7 @@ func (s *Session) push(e Event) {
 		}) {
 			return
 		}
-		s.queue = append(s.queue, queued{event: d, text: []byte(d.Text)})
+		s.queue = append(s.queue, queued{event: d, text: []byte(d.Text), before: before})
 	case ReasoningDelta:
 		if s.merge(d.Text, func(last Event) bool {
 			l, ok := last.(ReasoningDelta)
@@ -328,9 +367,9 @@ func (s *Session) push(e Event) {
 		}) {
 			return
 		}
-		s.queue = append(s.queue, queued{event: d, text: []byte(d.Text)})
+		s.queue = append(s.queue, queued{event: d, text: []byte(d.Text), before: before})
 	default:
-		s.queue = append(s.queue, queued{event: e})
+		s.queue = append(s.queue, queued{event: e, before: before})
 	}
 	s.size += e.size()
 	s.broadcast()
@@ -477,6 +516,16 @@ func (s *Session) handle(l *link, n int, m followed) {
 				return
 			}
 			s.whale, s.since = w, m.Cursor
+			if s.out.seq == FromNow {
+				// The end of the history is read all the same, for what it says
+				// about the present.
+				s.skip = m.Cursor
+				from := m.Cursor
+				if len(m.Records) > 0 {
+					from = m.Records[0].Event.Seq - 1
+				}
+				s.live, s.out = newReader(from), newReader(from)
+			}
 		}
 		want := min(s.live.seq, s.out.seq) + 1
 		if m.HasMore && len(m.Records) > 0 && m.Records[0].Event.Seq > want {
@@ -602,6 +651,10 @@ func (s *Session) record(e logEvent) {
 		if e.Type == "assistant/attempt" {
 			s.discardDraft()
 		}
+		if e.Seq <= s.skip {
+			events = nil
+		}
+		s.telling = e.Seq
 		for _, event := range events {
 			switch v := event.(type) {
 			case AssistantMessage:
@@ -615,10 +668,14 @@ func (s *Session) record(e logEvent) {
 			}
 			s.push(event)
 		}
+		s.telling = 0
+		if s.waiting {
+			s.broadcast()
+		}
 	}
-	for call, r := range s.early {
-		if _, ok := s.live.calls[call]; ok {
-			s.deliver(r)
+	for _, r := range slices.Clone(s.early) {
+		if call, ok := s.callOf(r); ok {
+			s.deliver(r, call)
 		}
 	}
 }
@@ -850,9 +907,7 @@ func (s *Session) Withdraw(ctx context.Context, requestID string) error {
 	}
 	for _, q := range st.Queue {
 		if q.RPCID == requestID {
-			return s.c.call(ctx, "session/updateQueue", request1(obj{
-				"sessionId": s.id, "itemId": q.ID, "action": obj{"kind": "remove"},
-			}), nil)
+			return s.unqueue(ctx, q.ID)
 		}
 	}
 	return ErrNotQueued
@@ -878,7 +933,8 @@ func (s *Session) Skills(ctx context.Context) ([]string, error) {
 }
 
 type sessionState struct {
-	Running bool `json:"running"`
+	Cursor  int64 `json:"cursor"`
+	Running bool  `json:"running"`
 	Queue   []struct {
 		ID    string `json:"id"`
 		RPCID string `json:"rpcId"`
@@ -896,14 +952,17 @@ type StopOptions struct {
 	// Background also ends the commands running in the background. Without it
 	// they go on and StopReport lists them.
 	Background bool
+	// DropQueue throws away what waits for the next turn: prompts, and news for
+	// the model such as the end of a command. StopReport lists the prompts.
+	DropQueue bool
 }
 
 // StopReport says what is left after a stop.
 type StopReport struct {
 	// Running are commands that still run.
 	Running []Job
-	// Queued are prompts the model has not read. They run with the next Send,
-	// unless taken back with Withdraw.
+	// Queued are prompts the model has not read. Without DropQueue they run with
+	// the next Send, unless taken back with Withdraw.
 	Queued []string
 }
 
@@ -916,13 +975,14 @@ type StopReport struct {
 func (s *Session) Stop(ctx context.Context, o StopOptions) (StopReport, error) {
 	ctx, cancel := context.WithTimeout(ctx, stopLimit)
 	defer cancel()
+	var stuck []Job // commands that did not end
 	for {
 		killed := false
 		if o.Background {
 			// Before the turn ends: a command that ends later wakes the model
 			// up for a new turn.
 			var err error
-			if killed, err = s.killJobs(ctx); err != nil {
+			if killed, stuck, err = s.killJobs(ctx, stuck); err != nil {
 				return StopReport{}, err
 			}
 		}
@@ -953,7 +1013,7 @@ func (s *Session) Stop(ctx context.Context, o StopOptions) (StopReport, error) {
 		if err != nil {
 			return StopReport{}, err
 		}
-		if o.Background && len(jobs) > 0 {
+		if o.Background && slices.ContainsFunc(jobs, func(j Job) bool { return !slices.Contains(stuck, j) }) {
 			continue
 		}
 		report := StopReport{Running: jobs}
@@ -961,9 +1021,20 @@ func (s *Session) Stop(ctx context.Context, o StopOptions) (StopReport, error) {
 			if q.RPCID != "" {
 				report.Queued = append(report.Queued, q.RPCID)
 			}
+			if o.DropQueue {
+				if err := s.unqueue(ctx, q.ID); err != nil {
+					return StopReport{}, err
+				}
+			}
 		}
 		return report, nil
 	}
+}
+
+func (s *Session) unqueue(ctx context.Context, itemID string) error {
+	return s.c.call(ctx, "session/updateQueue", request1(obj{
+		"sessionId": s.id, "itemId": itemID, "action": obj{"kind": "remove"},
+	}), nil)
 }
 
 func (s *Session) untilIdle(ctx context.Context) error {
@@ -993,21 +1064,32 @@ func (s *Session) KillJob(ctx context.Context, jobID string) error {
 	return s.c.callSafe(ctx, "job/kill", request1(obj{"sessionId": s.id, "jobId": jobID}), nil)
 }
 
-func (s *Session) killJobs(ctx context.Context) (killed bool, err error) {
+// killJobs ends the background commands except those that did not end before. It
+// returns the ones that never do.
+func (s *Session) killJobs(ctx context.Context, before []Job) (killed bool, stuck []Job, err error) {
 	jobs, err := s.jobs(ctx, func([]Job) bool { return true })
+	jobs = slices.DeleteFunc(jobs, func(j Job) bool { return slices.Contains(before, j) })
 	if err != nil || len(jobs) == 0 {
-		return false, err
+		return false, before, err
 	}
 	for _, j := range jobs {
 		var gone *RemoteError
 		if err := s.KillJob(ctx, j.ID); err != nil && !(errors.As(err, &gone) && gone.Code == "job/not-found") {
-			return true, err
+			return true, before, err
 		}
 	}
-	_, err = s.jobs(ctx, func(left []Job) bool {
-		return !slices.ContainsFunc(left, func(j Job) bool { return slices.Contains(jobs, j) })
-	})
-	return true, err
+	wait, cancel := context.WithTimeout(ctx, killLimit)
+	defer cancel()
+	alive := func(left []Job) []Job {
+		return slices.DeleteFunc(slices.Clone(jobs), func(j Job) bool { return !slices.Contains(left, j) })
+	}
+	_, err = s.jobs(wait, func(left []Job) bool { return len(alive(left)) == 0 })
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		var left []Job
+		left, err = s.jobs(ctx, func([]Job) bool { return true })
+		stuck = alive(left)
+	}
+	return true, append(before, stuck...), err
 }
 
 // jobs returns the running commands as soon as enough accepts them.

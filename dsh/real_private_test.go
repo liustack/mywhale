@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/dsh"
 )
@@ -24,6 +25,53 @@ type fakeDeepSeek struct {
 	*httptest.Server
 	mu   sync.Mutex
 	sent []string
+	// play, when set, answers a model call. It gets the text of the request.
+	play func(w *modelReply, request string)
+}
+
+// modelReply writes the answer to one model call.
+type modelReply struct {
+	http.ResponseWriter
+	begun bool
+	next  int
+}
+
+func (m *modelReply) event(e string) {
+	if !m.begun {
+		m.begun = true
+		m.Header().Set("Content-Type", "text/event-stream")
+		m.event(`{"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"deepseek-flash","content":[],"stop_reason":null,"usage":{"input_tokens":5,"output_tokens":1}}}`)
+	}
+	var kind struct{ Type string }
+	json.Unmarshal([]byte(e), &kind)
+	fmt.Fprintf(m, "event: %s\ndata: %s\n\n", kind.Type, e)
+	m.ResponseWriter.(http.Flusher).Flush()
+}
+
+func (m *modelReply) block(start, delta string) {
+	m.event(fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":%s}`, m.next, start))
+	m.event(fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":%s}`, m.next, delta))
+	m.event(fmt.Sprintf(`{"type":"content_block_stop","index":%d}`, m.next))
+	m.next++
+}
+
+func (m *modelReply) say(text string) {
+	m.block(`{"type":"text","text":""}`, fmt.Sprintf(`{"type":"text_delta","text":%q}`, text))
+}
+
+func (m *modelReply) call(tool, args string) {
+	m.block(fmt.Sprintf(`{"type":"tool_use","id":"call-%d-%s","name":%q,"input":{}}`, time.Now().UnixNano(), tool, tool),
+		fmt.Sprintf(`{"type":"input_json_delta","partial_json":%q}`, args))
+}
+
+func (m *modelReply) end(reason string) {
+	m.event(fmt.Sprintf(`{"type":"message_delta","delta":{"stop_reason":%q},"usage":{"output_tokens":2}}`, reason))
+	m.event(`{"type":"message_stop"}`)
+}
+
+func (m *modelReply) refuse(status int, kind string) {
+	m.WriteHeader(status)
+	fmt.Fprintf(m, `{"type":"error","error":{"type":%q,"message":"made up"}}`, kind)
 }
 
 func newFakeDeepSeek(t *testing.T) *fakeDeepSeek {
@@ -42,19 +90,13 @@ func (f *fakeDeepSeek) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.Contains(r.URL.Path, "/models"):
 		io.WriteString(w, `{"data":[{"id":"deepseek-flash","output_modalities":["text"],"api_capabilities":{"anthropic_messages":{"system_prompt_update":"in-history"}}}]}`)
 	case strings.Contains(r.URL.Path, "messages"):
-		w.Header().Set("Content-Type", "text/event-stream")
-		for _, e := range []string{
-			`{"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"deepseek-flash","content":[],"stop_reason":null,"usage":{"input_tokens":5,"output_tokens":1}}}`,
-			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
-			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"你好"}}`,
-			`{"type":"content_block_stop","index":0}`,
-			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`,
-			`{"type":"message_stop"}`,
-		} {
-			var kind struct{ Type string }
-			json.Unmarshal([]byte(e), &kind)
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind.Type, e)
+		m := &modelReply{ResponseWriter: w}
+		if f.play != nil {
+			f.play(m, string(body))
+			return
 		}
+		m.say("你好")
+		m.end("end_turn")
 	default:
 		io.WriteString(w, `{}`)
 	}
@@ -97,6 +139,23 @@ func (l redirected) Launch(ctx context.Context, c dsh.Config, patchFile string) 
 	return l.Exec.Launch(ctx, c, patchFile)
 }
 
+// fakeModel is the real dsh with a model we play ourselves. The login is made
+// up, so nothing real is at stake and nothing is paid.
+func fakeModel(t *testing.T, drop string) (*realDSH, *fakeDeepSeek) {
+	t.Helper()
+	r := realConfig(t)
+	fake := newFakeDeepSeek(t)
+	r.cfg.CredentialsFile = filepath.Join(filepath.Dir(r.cfg.DataDir), "fake.yaml")
+	login := "version: 1\nrecords:\n  deepseek-account-platform/default:\n    kind: grant\n    payload:\n      version: 1\n      token: fake-token\n      issuer: " + fake.URL + "\n"
+	if err := os.WriteFile(r.cfg.CredentialsFile, []byte(login), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.cfg.Launcher = redirected{to: fake.URL, drop: drop}
+	// DeepSeek decides whether an account gets web_search. The fake one does not.
+	r.cfg.Whales[0].Tools = []string{"bash", "job_list", "job_output", "job_kill", "read", "write", "ask_user_question", dsh.ToolPrefix + "memory_search"}
+	return r, fake
+}
+
 // By default dsh tells the model where it is installed, which gives the user's
 // name away. This looks at what really leaves the machine. Uploads of session
 // logs are not covered: dsh only makes them to deepseek.com itself.
@@ -106,16 +165,7 @@ func TestRealRequestsHoldNothingPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaks := func(t *testing.T, drop string) []string {
-		r := realConfig(t)
-		fake := newFakeDeepSeek(t)
-		// Made up, so nothing real is at stake.
-		r.cfg.CredentialsFile = filepath.Join(filepath.Dir(r.cfg.DataDir), "fake.yaml")
-		if err := os.WriteFile(r.cfg.CredentialsFile, []byte("version: 1\nrecords:\n  deepseek-account-platform/default:\n    kind: grant\n    payload:\n      version: 1\n      token: fake-token\n      issuer: "+fake.URL+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		r.cfg.Launcher = redirected{to: fake.URL, drop: drop}
-		// DeepSeek decides whether an account gets web_search. The fake one does not.
-		r.cfg.Whales[0].Tools = []string{"bash", "read", "write", dsh.ToolPrefix + "memory_search"}
+		r, fake := fakeModel(t, drop)
 		c := realStart(t, r.cfg)
 		if answer, end, _ := say(t, realSession(t, c), "你好"); answer != "你好" {
 			t.Fatalf("answer = %q, %+v", answer, end)

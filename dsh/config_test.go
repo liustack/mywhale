@@ -220,12 +220,12 @@ func TestPatchRejectsBadConfig(t *testing.T) {
 func TestWriteBriefingLaysOutTheHome(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "xiaolan")
 	for _, text := range []string{"第一版", "第二版"} {
-		if err := dsh.WriteBriefing(home, text); err != nil {
+		if err := dsh.WriteBriefing(home, "xiaolan", text); err != nil {
 			t.Fatalf("WriteBriefing: %v", err)
 		}
-		got, err := os.ReadFile(filepath.Join(home, "AGENTS.md"))
+		got, err := os.ReadFile(filepath.Join(home, "xiaolan.briefing.md"))
 		if err != nil || string(got) != text {
-			t.Fatalf("AGENTS.md = %q, %v, want %q", got, err, text)
+			t.Fatalf("briefing = %q, %v, want %q", got, err, text)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(home, ".whale-root")); err != nil {

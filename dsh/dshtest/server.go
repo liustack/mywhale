@@ -832,7 +832,10 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 	case "session/state":
 		queue := []obj{}
 		for _, q := range sess.queue {
-			queue = append(queue, obj{"id": q.id, "placement": "queued", "rpcId": q.rpcID, "content": q.content})
+			queue = append(queue, q.wire("queued"))
+		}
+		for _, q := range sess.steered {
+			queue = append(queue, q.wire("steering"))
 		}
 		return obj{"cursor": len(sess.log) - 1, "active": sess.live, "running": sess.turn != nil, "queue": queue, "pendingInput": []string{}}, nil
 	case "session/events":
@@ -866,7 +869,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 		}
 		return obj{"skills": rows}, nil
 	case "session/updateQueue":
-		sess.queue = slices.DeleteFunc(sess.queue, func(q queuedPrompt) bool { return q.id == req.ItemID })
+		sess.withdraw(req.ItemID)
 		return obj{"accepted": true}, nil
 	case "permissionPresets/set":
 		if !sess.live {

@@ -1,7 +1,9 @@
 package dsh
 
 import (
+	"cmp"
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -23,6 +25,9 @@ type (
 	TurnStarted struct {
 		At
 		Turn int
+		// RequestIDs are the prompts it begins with. More may join, see
+		// PromptTaken. None means that dsh began it by itself.
+		RequestIDs []string
 	}
 
 	// PromptTaken says the model is now reading a prompt sent with Send.
@@ -63,12 +68,18 @@ type (
 		Turn, Step int
 		Reasoning  string
 		Text       string
+		// Interrupted means that a stop cut it short.
+		Interrupted bool
 	}
 
-	// UsageReported counts the tokens of one model call.
+	// UsageReported counts the tokens of one model call. Calls that were stopped
+	// or failed cost something too, but dsh does not say how much.
 	UsageReported struct {
 		At
-		Turn, Step            int
+		Turn, Step int
+		// Compaction marks the call that shortened the conversation. A failed one
+		// is not reported.
+		Compaction            bool
 		Input, Output         int
 		CacheRead, CacheWrite int
 		Total                 int
@@ -131,6 +142,7 @@ type (
 	// QuestionAsked waits for Session.Answer or Session.Decline.
 	QuestionAsked struct {
 		ID        string
+		CallID    string
 		Questions []Question
 	}
 
@@ -279,6 +291,21 @@ type wireJob struct {
 	Detail string `json:"detail"`
 }
 
+type wireUsage struct {
+	Input      int `json:"inputTokens"`
+	Output     int `json:"outputTokens"`
+	CacheRead  int `json:"cacheReadTokens"`
+	CacheWrite int `json:"cacheWriteTokens"`
+	Total      int `json:"totalTokens"` // may be missing
+}
+
+func (u wireUsage) event(at At, window int) UsageReported {
+	return UsageReported{
+		At: at, Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, Window: window,
+		Total: cmp.Or(u.Total, u.Input+u.Output+u.CacheRead+u.CacheWrite),
+	}
+}
+
 type wireBlock struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
@@ -317,7 +344,15 @@ type reader struct {
 	asked    map[string]string // approval id to call id
 	compacts map[string]error  // by command id, manual ones only
 	commands map[string]bool   // finished commands
+
+	// inbox mirrors what waits in dsh, by queue, as request ids. An entry that
+	// is not a prompt is empty, one from before we looked is unknownPrompt.
+	inbox   map[string][]string
+	opening *TurnStarted // not told yet: what it answers follows in the log
+	unsure  bool         // it took something we do not know
 }
+
+const unknownPrompt = "?"
 
 type runningJob struct {
 	Job
@@ -332,11 +367,70 @@ func newReader(seq int64) reader {
 		asked:    map[string]string{},
 		compacts: map[string]error{},
 		commands: map[string]bool{},
+		inbox:    map[string][]string{},
 	}
 }
 
 func (r *reader) read(e logEvent) ([]Event, error) {
 	r.seq = e.Seq
+	if e.Type == "agent/inbox/spliced" {
+		return nil, r.splice(e)
+	}
+	events, err := r.readEntry(e)
+	if o := r.opening; o != nil && e.Type != "turn/start" {
+		switch {
+		case e.Type == "step/start" && r.unsure, e.Type == "system/message", e.Type == "user/message" && r.unsure && len(events) == 0:
+			return events, err // the prompts themselves come next
+		}
+		if len(events) > 0 && r.unsure {
+			if p, ok := events[0].(PromptTaken); ok {
+				o.RequestIDs = append(o.RequestIDs, p.RequestID)
+			}
+		}
+		r.opening, r.unsure = nil, false
+		events = append([]Event{*o}, events...)
+	}
+	return events, err
+}
+
+// splice follows the queues of dsh. What leaves them while a turn opens is what
+// the turn begins with.
+func (r *reader) splice(e logEvent) error {
+	var d struct {
+		Target   string `json:"target"`
+		Start    int    `json:"start"`
+		Removed  int    `json:"removedCount"`
+		Inserted []struct {
+			Source struct {
+				RPCID string `json:"rpcId"`
+			} `json:"source"`
+		} `json:"inserted"`
+	}
+	if err := json.Unmarshal(e.Data, &d); err != nil {
+		return malformed(e, err)
+	}
+	q := r.inbox[d.Target]
+	for len(q) < d.Start+d.Removed {
+		q = append(q, unknownPrompt)
+	}
+	for _, id := range q[d.Start : d.Start+d.Removed] {
+		switch {
+		case r.opening == nil || id == "":
+		case id == unknownPrompt:
+			r.unsure = true
+		default:
+			r.opening.RequestIDs = append(r.opening.RequestIDs, id)
+		}
+	}
+	var in []string
+	for _, m := range d.Inserted {
+		in = append(in, m.Source.RPCID)
+	}
+	r.inbox[d.Target] = slices.Replace(q, d.Start, d.Start+d.Removed, in...)
+	return nil
+}
+
+func (r *reader) readEntry(e logEvent) ([]Event, error) {
 	at := At{Seq: e.Seq, Time: time.UnixMilli(e.Time)}
 	var d struct {
 		Turn    int             `json:"turn"`
@@ -354,13 +448,8 @@ func (r *reader) read(e logEvent) ([]Event, error) {
 			Content    []wireBlock `json:"content"`
 			IsError    bool        `json:"isError"`
 		} `json:"message"`
-		Usage *struct {
-			Input      int `json:"inputTokens"`
-			Output     int `json:"outputTokens"`
-			CacheRead  int `json:"cacheReadTokens"`
-			CacheWrite int `json:"cacheWriteTokens"`
-			Total      int `json:"totalTokens"`
-		} `json:"usage"`
+		Interrupted   bool            `json:"interrupted"`
+		Usage         *wireUsage      `json:"usage"`
 		ContextWindow int             `json:"contextWindow"`
 		Reason        json.RawMessage `json:"reason"`
 		ID            string          `json:"id"`
@@ -393,7 +482,7 @@ func (r *reader) read(e logEvent) ([]Event, error) {
 		return out, nil
 	case "turn/start", "turn/end", "user/message", "request/context", "assistant/message",
 		"tool/call", "tool/result", "approval/asked", "approval/decided",
-		"compaction/start", "compaction/end", "command/done", "llm/retry":
+		"compaction/start", "compaction/summary", "compaction/end", "command/done", "llm/retry":
 		if err := json.Unmarshal(e.Data, &d); err != nil {
 			return nil, malformed(e, err)
 		}
@@ -404,7 +493,7 @@ func (r *reader) read(e logEvent) ([]Event, error) {
 	switch e.Type {
 	case "turn/start":
 		r.turn, r.running, r.prompts = d.Turn, true, nil
-		return []Event{TurnStarted{At: at, Turn: d.Turn}}, nil
+		r.opening, r.unsure = &TurnStarted{At: at, Turn: d.Turn}, false
 	case "user/message":
 		// Other kinds are notes dsh writes to the model.
 		if d.Source.Kind != "user" {
@@ -418,12 +507,12 @@ func (r *reader) read(e logEvent) ([]Event, error) {
 		out := []Event{AssistantMessage{
 			At: at, Turn: d.Turn, Step: d.Step,
 			Reasoning: joinText(d.Message.Content, "reasoning"), Text: joinText(d.Message.Content, "text"),
+			Interrupted: d.Interrupted,
 		}}
-		if u := d.Usage; u != nil {
-			out = append(out, UsageReported{
-				At: at, Turn: d.Turn, Step: d.Step, Input: u.Input, Output: u.Output,
-				CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, Total: u.Total, Window: r.window,
-			})
+		if d.Usage != nil {
+			u := d.Usage.event(at, r.window)
+			u.Turn, u.Step = d.Turn, d.Step
+			out = append(out, u)
 		}
 		return out, nil
 	case "tool/call":
@@ -458,6 +547,12 @@ func (r *reader) read(e logEvent) ([]Event, error) {
 		return []Event{ApprovalDecided{At: at, CallID: call, Allowed: d.Outcome == "allowed-once"}}, nil
 	case "compaction/start":
 		return []Event{CompactionStarted{At: at, ID: d.CompactionID, Manual: d.SourceCommand != ""}}, nil
+	case "compaction/summary":
+		if d.Usage != nil {
+			u := d.Usage.event(at, r.window)
+			u.Turn, u.Compaction = r.turn, true
+			return []Event{u}, nil
+		}
 	case "compaction/end":
 		var problem string
 		if len(d.Error) > 0 && json.Unmarshal(d.Error, &problem) != nil {

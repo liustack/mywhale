@@ -80,7 +80,7 @@ func realConfig(t *testing.T) *realDSH {
 		},
 		ToolServer: &dsh.ToolServer{URL: tools.URL + "/mcp", Token: toolToken},
 	}
-	if err := dsh.WriteBriefing(whale.Home, "你的幸运数字是 7421。"); err != nil {
+	if err := dsh.WriteBriefing(whale.Home, whale.ID, "你的幸运数字是 7421。"); err != nil {
 		t.Fatal(err)
 	}
 	r.cfg = dsh.Config{

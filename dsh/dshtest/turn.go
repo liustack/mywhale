@@ -23,7 +23,9 @@ type session struct {
 	seeded   bool
 	header   []string // tools in the last request/header of this dsh, nil without one
 	seen     map[string]bool
-	queue    []queuedPrompt
+	queue    []queuedPrompt // waits for a turn
+	steered  []queuedPrompt // waits for a step
+	awake    bool           // something came in while a turn was being stopped
 	turns    int
 	turn     *Turn
 	jobs     []*job
@@ -181,19 +183,48 @@ func (x *session) prompt(rpcID string, content []json.RawMessage, steer bool) *f
 	}
 	x.s.prompts = append(x.s.prompts, p)
 	q := queuedPrompt{id: x.s.newID("message"), rpcID: rpcID, content: content}
-	if steer && x.turn != nil {
-		x.turn.steered = append(x.turn.steered, q)
-		return nil
+	stopping := x.turn != nil && x.turn.why != ""
+	x.enqueue(q, steer && !stopping)
+	switch {
+	case x.turn == nil:
+		x.startTurn()
+	case stopping:
+		x.awake = true
 	}
-	x.enqueue(q)
 	return nil
 }
 
-func (x *session) enqueue(q queuedPrompt) {
-	x.queue = append(x.queue, q)
-	x.append("agent/inbox/spliced", obj{"target": "next-turn", "start": len(x.queue) - 1, "inserted": []obj{q.message()}})
-	if x.turn == nil {
-		x.startTurn()
+func (x *session) enqueue(q queuedPrompt, steer bool) {
+	target, list := "next-turn", &x.queue
+	if steer {
+		target, list = "next-step", &x.steered
+	}
+	*list = append(*list, q)
+	x.append("agent/inbox/spliced", obj{"target": target, "start": len(*list) - 1, "inserted": []obj{q.message()}})
+}
+
+// claim takes everything that waits for a step, and one thing that waits for a
+// turn when one begins.
+func (x *session) claim(turn bool) []queuedPrompt {
+	out := x.steered
+	if len(out) > 0 {
+		x.append("agent/inbox/spliced", obj{"target": "next-step", "start": 0, "removedCount": len(out), "inserted": []obj{}})
+	}
+	x.steered = nil
+	if turn && len(x.queue) > 0 {
+		out = append(out, x.queue[0])
+		x.queue = x.queue[1:]
+		x.append("agent/inbox/spliced", obj{"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []obj{}})
+	}
+	return out
+}
+
+func (x *session) withdraw(id string) {
+	for target, list := range map[string]*[]queuedPrompt{"next-turn": &x.queue, "next-step": &x.steered} {
+		if i := slices.IndexFunc(*list, func(q queuedPrompt) bool { return q.id == id }); i >= 0 {
+			*list = slices.Delete(*list, i, i+1)
+			x.append("agent/inbox/spliced", obj{"target": target, "start": i, "removedCount": 1, "inserted": []obj{}})
+		}
 	}
 }
 
@@ -204,6 +235,16 @@ func (q queuedPrompt) message() obj {
 		m["source"] = obj{"kind": "tool-jobs", "form": "notice", "summary": q.notice}
 	}
 	return m
+}
+
+func (q queuedPrompt) wire(placement string) obj {
+	row := obj{"id": q.id, "placement": placement, "content": q.message()["content"]}
+	if q.notice == "" {
+		row["rpcId"] = q.rpcID
+	} else if placement == "steering" {
+		row["placement"] = "context"
+	}
+	return row
 }
 
 func textOf(content []json.RawMessage) string {
@@ -218,15 +259,13 @@ func textOf(content []json.RawMessage) string {
 }
 
 func (x *session) startTurn() {
-	q := x.queue[0]
-	x.queue = x.queue[1:]
 	x.turns++
-	t := &Turn{x: x, n: x.turns, Prompt: textOf(q.content), Notice: q.notice, stopped: make(chan struct{})}
+	x.append("turn/start", obj{"turn": x.turns})
+	taken := x.claim(true)
+	q := taken[len(taken)-1]
+	t := &Turn{x: x, n: x.turns, Prompt: textOf(q.content), Notice: q.notice, stopped: make(chan struct{}), taken: taken}
 	x.turn = t
-	x.append("turn/start", obj{"turn": t.n})
-	x.append("agent/inbox/spliced", obj{"target": "next-turn", "start": 0, "removedCount": 1, "inserted": []obj{}})
 	x.s.tell("$events", "", obj{"type": "emit", "event": "api-session/status", "args": []any{x.id, true}})
-	t.taken = []queuedPrompt{q}
 	go t.run(x.s.onPrompt)
 }
 
@@ -295,6 +334,7 @@ func (x *session) compact(base obj) {
 	x.append("compaction/start", with(obj{}))
 	summary := with(obj{"summary": []obj{{"type": "text", "text": "摘要"}}})
 	delete(summary, "turn")
+	summary["usage"] = obj{"inputTokens": 200, "outputTokens": 50, "cacheReadTokens": 1000, "cacheWriteTokens": 0, "totalTokens": 1250}
 	x.append("compaction/summary", summary)
 	source := with(obj{"kind": "compact-checkpoint"})
 	delete(source, "turn")
@@ -344,9 +384,13 @@ func (x *session) settle(j *job, status, detail string) {
 	j.status, j.detail = status, detail
 	x.append("job/settled", j.wire(x.id))
 	x.s.tell("job/list", x.id, jobRows(x.jobs))
-	if !j.foreground && x.turn == nil {
-		x.enqueue(queuedPrompt{id: x.s.newID("message"), notice: fmt.Sprintf(
-			"background job %s (bash: %s) finished [status: %s, %s]. No new output.", j.id, j.label, status, detail)})
+	if j.foreground {
+		return
+	}
+	x.enqueue(queuedPrompt{id: x.s.newID("message"), notice: fmt.Sprintf(
+		"background job %s (bash: %s) finished [status: %s, %s]. No new output.", j.id, j.label, status, detail)}, x.turn != nil)
+	if x.turn == nil {
+		x.startTurn()
 	}
 }
 
@@ -363,7 +407,6 @@ type Turn struct {
 	step     int
 	stepOpen bool
 	taken    []queuedPrompt
-	steered  []queuedPrompt
 	content  []obj // finished blocks of the message being written
 	block    string
 	text     strings.Builder
@@ -376,6 +419,7 @@ type Turn struct {
 type cut struct{}
 
 func (t *Turn) run(script func(*Turn)) {
+	x := t.x
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -387,7 +431,7 @@ func (t *Turn) run(script func(*Turn)) {
 		t.do(func() { t.openStep() })
 		script(t)
 		t.do(func() {
-			if len(t.steered) > 0 {
+			if len(x.steered) > 0 {
 				// Steered in after the last step. The model still reads it.
 				t.finishMessage(nil)
 				t.closeStep()
@@ -402,7 +446,6 @@ func (t *Turn) run(script func(*Turn)) {
 	if t.why == "crash" {
 		return
 	}
-	x := t.x
 	t.finishMessage(nil)
 	t.closeStep()
 	reason := obj{"kind": "completed"}
@@ -412,14 +455,20 @@ func (t *Turn) run(script func(*Turn)) {
 	case t.failure != nil:
 		reason = t.failure
 	}
-	if t.why == "user" && t.Notice != "" && len(t.taken) > 0 {
-		// The model has not read the notice, so it waits for the next turn.
-		x.queue = append(x.queue, t.taken...)
+	if len(t.taken) > 0 {
+		// Stopped before the first step, so nobody has read it.
+		for i, q := range t.taken {
+			x.queue = slices.Insert(x.queue, i, q)
+			x.append("agent/inbox/spliced", obj{"target": "next-turn", "start": i, "inserted": []obj{q.message()}})
+		}
 	}
 	x.append("turn/end", obj{"turn": t.n, "reason": reason})
 	x.turn = nil
 	s.tell("$events", "", obj{"type": "emit", "event": "api-session/status", "args": []any{x.id, false}})
-	if t.why == "" && len(x.queue) > 0 {
+	// What waits stays where it is after a failure or a stop.
+	goOn := x.awake || t.why == "" && t.failure == nil
+	x.awake = false
+	if goOn && len(x.queue)+len(x.steered) > 0 {
 		x.startTurn()
 	}
 }
@@ -440,14 +489,15 @@ func (t *Turn) openStep() {
 		return
 	}
 	x, s := t.x, t.x.s
+	taken := append(t.taken, x.claim(false)...)
+	t.taken = nil
 	t.step++
 	t.stepOpen = true
 	at := func(extra obj) obj { extra["turn"], extra["step"] = t.n, t.step; return extra }
 	x.append("step/start", at(obj{}))
-	for _, q := range append(t.taken, t.steered...) {
+	for _, q := range taken {
 		x.append("user/message", q.message())
 	}
-	t.taken, t.steered = nil, nil
 	names := []string{}
 	if pr := s.proc.preset(x.preset); pr != nil {
 		for _, name := range slices.Concat(pr.tools, s.extra) {
@@ -551,7 +601,7 @@ func (t *Turn) finishMessage(call obj) {
 	if call != nil {
 		t.content = append(t.content, call)
 	}
-	seq := x.append("assistant/message", obj{
+	m := obj{
 		"turn": t.n, "step": t.step,
 		"message": obj{
 			"role": "assistant", "content": t.content, "id": x.s.newID("message"),
@@ -559,7 +609,13 @@ func (t *Turn) finishMessage(call obj) {
 		},
 		"usage":  obj{"inputTokens": 100, "outputTokens": 10, "cacheReadTokens": 1000, "cacheWriteTokens": 0, "totalTokens": 1110},
 		"stream": []obj{},
-	})
+	}
+	if t.why != "" {
+		// Cut short, so the provider never told what it cost.
+		delete(m, "usage")
+		m["interrupted"] = true
+	}
+	seq := x.append("assistant/message", m)
 	t.frame("end", obj{"index": len(x.attempt.chunks), "outcome": obj{"kind": "committed", "eventType": "assistant/message", "seq": seq}})
 	x.attempt = nil
 	t.content = nil
