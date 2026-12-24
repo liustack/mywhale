@@ -179,12 +179,11 @@ func spring(ms int, bounce float64) ui.Animation {
 	return ui.Animation{Spring: ui.SpringOptions{Duration: time.Duration(ms) * time.Millisecond, Bounce: bounce}}
 }
 
-// 动效。默认都不回弹，只有手甩出去的才弹一下。
+// 动效。都不回弹。
 var (
-	Slide = spring(360, 0)    // 栏和面板进出
-	Quick = spring(220, 0)    // 小东西出现、展开
-	Press = spring(140, 0)    // 按下
-	Toss  = spring(400, 0.18) // 带着手的速度
+	Slide = spring(360, 0) // 栏和面板进出
+	Quick = spring(220, 0) // 小东西出现、展开
+	Press = spring(140, 0) // 按下
 
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
