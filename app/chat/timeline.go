@@ -48,6 +48,9 @@ func (v *Stage) options() *markdown.Options {
 	return &v.md
 }
 
+// headroom 是对话顶上给浮着的那排控件让出的地方。
+const headroom = theme.BarHeight + theme.SM
+
 // Timeline 画一条对话。
 func Timeline(t *Thread, v *Stage) {
 	var box ui.Element
@@ -62,42 +65,38 @@ func Timeline(t *Thread, v *Stage) {
 			v.row(t, l)
 		}).FollowEnd().EstimatedRowHeight(96).Label("对话")
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
-			return s.Padding(theme.BarHeight+theme.SM, theme.XL, v.Foot.Get()+theme.LG, theme.XL)
+			return s.Padding(headroom, theme.XL, v.Foot.Get()+theme.LG, theme.XL)
 		}))
 	})
 	t.restore()
-	ui.OnCleanup(t.leave)
+	ui.OnCleanup(func() { t.list = nil })
 
 	ui.AfterFrame(func() {
-		if first, _ := t.list.Visible(); first < near && !t.whole && !t.list.AtEnd() {
+		first, last := t.list.Visible()
+		if first == last {
+			return // 还没排过版
+		}
+		if t.nudge != 0 { // 行放好以后，补上那一条自己滚掉的一截
+			t.list.ScrollBy(t.nudge)
+			t.nudge = 0
+			return
+		}
+		end := t.list.AtEnd()
+		if first < near && !t.whole && !end {
 			t.older()
 		}
-		if t.News.Peek() > 0 && t.list.AtEnd() {
+		if t.News.Peek() > 0 && end {
 			t.News.Set(0)
+		}
+		t.at = Spot{}
+		if ls := t.lines.Peek(); !end && first < len(ls) {
+			t.at = Spot{ls[first].id, t.list.Bounds().Y + headroom - ls[first].el.Bounds().Y}
 		}
 	})
 }
 
-// leave 记下停在哪，restore 回到那里。
-func (t *Thread) leave() {
-	t.at = t.Place()
-	t.list = nil
-}
-
-// Place 是这会儿停在哪。
-func (t *Thread) Place() Spot {
-	if t.list == nil {
-		return t.at
-	}
-	if ui.Untrack(t.list.AtEnd) {
-		return Spot{}
-	}
-	ls := t.lines.Peek()
-	if first, last := t.list.Visible(); first < last && first < len(ls) {
-		return Spot{ls[first].id, -ls[first].el.Bounds().Y}
-	}
-	return Spot{}
-}
+// Place 是这会儿停在哪，在底部就是零值。
+func (t *Thread) Place() Spot { return t.at }
 
 // Restore 让对话打开时停在上次的地方。
 func (t *Thread) Restore(at Spot) { t.at = at }
@@ -107,7 +106,7 @@ func (t *Thread) restore() {
 		return
 	}
 	t.list.ScrollTo(slices.Index(t.lines.Peek(), t.byID[t.at.Entry]), s.Start)
-	t.list.ScrollBy(t.at.Offset)
+	t.nudge = t.at.Offset
 }
 
 func side(k Kind) int {

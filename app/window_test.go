@@ -1,0 +1,93 @@
+package app_test
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	_ "github.com/egoist/mygo/locales/zh-Hans"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
+)
+
+var noon = time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC)
+
+// desk 是一个开着的主窗口和它背后的假数据。
+type desk struct {
+	*ui.Tester
+	world *fake.World
+	win   *app.Window
+}
+
+type setup struct {
+	dark    bool
+	w, h    float32
+	history int
+	saved   app.Saved
+	still   bool // 减弱动态效果
+}
+
+func open(t testing.TB, o setup) *desk {
+	t.Helper()
+	if o.w == 0 {
+		o.w, o.h = theme.WindowWidth, theme.WindowHeight
+	}
+	world := fake.New(func() time.Time { return noon }, o.history)
+	d := &desk{world: world, win: app.NewWindow(world.Services(), whales.Sketch, o.saved)}
+	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
+	d.SetLocale("zh-CN")
+	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
+	d.SetScale(2)
+	d.Advance(time.Second)
+	t.Cleanup(d.Close)
+	return d
+}
+
+// step 让假数据往前走 n 步，每步一帧。
+func (d *desk) step(n int) {
+	for range n {
+		d.world.Step()
+		d.Frame()
+	}
+}
+
+// shoot 在设了 MYWHALE_SHOTS 时把这一刻存成图，给人看。
+func (d *desk) shoot(t testing.TB, name string) {
+	t.Helper()
+	dir := os.Getenv("MYWHALE_SHOTS")
+	if dir == "" {
+		return
+	}
+	f, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, d.Image()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMainWindowShowsWithoutStrayReads(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		d := open(t, setup{dark: dark, history: 40})
+		if dark {
+			d.shoot(t, "main-dark")
+		} else {
+			d.shoot(t, "main-light")
+		}
+		for what, got := range map[string][]string{"untracked": d.Untracked(), "owned writes": d.OwnedWrites(), "static effects": d.StaticEffects(), "disposed memos": d.DisposedMemos()} {
+			for _, at := range got {
+				if strings.Contains(at, "mywhale") { // 框架自己插件里的读法改不了
+					t.Errorf("%s: %s", what, at)
+				}
+			}
+		}
+	}
+}

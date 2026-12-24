@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 )
@@ -66,8 +67,9 @@ type Thread struct {
 	list  *ui.ListElement[*line, int64]
 	field *ui.TextAreaElement
 	whole bool // 旧消息都取完了
-	// at 是离开时停在哪。
-	at Spot
+	// at 是离开时停在哪，nudge 是回来时还要补滚多少。
+	at    Spot
+	nudge float32
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
 	pasted   int
@@ -166,6 +168,9 @@ func (t *Thread) Send(text string) {
 	t.ToLatest()
 }
 
+// Focus 把光标放回输入框。
+func (t *Thread) Focus() { t.field.Focus() }
+
 // Stop 让鲸鱼停下。
 func (t *Thread) Stop() {
 	if t.Pace.Peek() == Busy {
@@ -226,6 +231,27 @@ func (t *Thread) Waiting() int64 {
 		}
 	}
 	return 0
+}
+
+// InSight 报告一张审批是不是就在眼前。
+func (t *Thread) InSight(request int64) bool {
+	i := t.asked(request)
+	if i < 0 || t.list == nil {
+		return false
+	}
+	first, last := t.list.Visible()
+	return first <= i && i < last
+}
+
+// Ask 滚到一张审批那里。
+func (t *Thread) Ask(request int64) {
+	if i := t.asked(request); i >= 0 && t.list != nil {
+		t.list.ScrollTo(i, s.Center)
+	}
+}
+
+func (t *Thread) asked(request int64) int {
+	return slices.IndexFunc(t.lines.Peek(), func(l *line) bool { return l.kind == Approval && l.entry.Peek().Request.ID == request })
 }
 
 // Find 是正文里带 query 的那些条，旧的在前。

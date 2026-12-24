@@ -44,7 +44,7 @@ func start(t *testing.T, whale int64, history int) *talk {
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.XL), s.Right(theme.XL)).Children(func() {
 				chat.Latest(k.thread)
-				chat.Composer(k.thread, "小鲸", func() {})
+				chat.Composer(k.thread, "小鲸", func() {}, func(ui.TextKey) bool { return false })
 			})
 		})
 	}, 720, 640, ui.TesterOptions{Now: noon})

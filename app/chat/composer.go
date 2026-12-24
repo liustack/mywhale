@@ -15,8 +15,8 @@ import (
 )
 
 // Composer 是输入区。回车发送，Shift 回车换行，组字时回车归输入法。
-// attach 打开系统的选文件窗口。
-func Composer(t *Thread, name string, attach func()) ui.Element {
+// attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
+func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	var field *ui.TextAreaElement
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
@@ -32,6 +32,8 @@ func Composer(t *Thread, name string, attach func()) ui.Element {
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					switch {
+					case keys(k):
+						return true
 					case k.Key == ui.KeyEnter && k.Mods == 0:
 						t.Send(k.Text())
 						k.SetText("")

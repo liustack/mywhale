@@ -1,0 +1,454 @@
+package app_test
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/theme"
+)
+
+// title 是顶上那个胶囊念出来的话，说明你正看着谁。
+func (d *desk) title(t *testing.T) string {
+	t.Helper()
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Bounds.Y < theme.BarHeight && a.Bounds.H == theme.Capsule {
+			return a.Name
+		}
+	}
+	t.Fatal("顶上没有胶囊")
+	return ""
+}
+
+// request 是写手最近那张审批现在的样子。
+func (d *desk) request(t *testing.T) approvals.Request {
+	t.Helper()
+	es := d.world.Services().Conversations.Entries(fake.Writer, 0, 100)
+	for i := len(es) - 1; i >= 0; i-- {
+		if es[i].Kind == chat.Approval {
+			return *es[i].Request
+		}
+	}
+	t.Fatal("写手那里没有审批")
+	return approvals.Request{}
+}
+
+func (d *desk) press(m ui.Modifiers, k ui.Key) {
+	d.Key(m, k)
+	d.Advance(600 * time.Millisecond)
+}
+
+func TestNumberKeysSwitchWhales(t *testing.T) {
+	d := open(t, setup{})
+	all := d.world.Services().Whales.Whales()
+	keys := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7}
+	for i, k := range all {
+		d.press(ui.Cmd, keys[i])
+		if got := d.title(t); !strings.HasPrefix(got, k.Name) {
+			t.Errorf("第 %d 个快捷键到了 %q，期望 %s", i+1, got, k.Name)
+		}
+	}
+	d.press(ui.Cmd, ui.Key9)
+	if got := d.title(t); !strings.HasPrefix(got, all[6].Name) {
+		t.Errorf("没有第九头鲸鱼，应当原地不动，到了 %q", got)
+	}
+	d.press(ui.Cmd, ui.Key0)
+	if got := d.title(t); got != "等你处理" {
+		t.Errorf("应当在等你处理，在 %q", got)
+	}
+}
+
+func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
+	d := open(t, setup{history: 40})
+	d.press(ui.Cmd, ui.KeyK)
+	d.Type("账房")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "账房") {
+		t.Fatalf("跳到了 %q", got)
+	}
+	d.press(ui.Cmd, ui.KeyK)
+	d.Type("右栏")
+	d.press(0, ui.KeyEnter)
+	if d.HasText("催问邮件.md") {
+		t.Error("跳转面板里收右栏没有生效")
+	}
+	d.press(ui.Cmd, ui.KeyK)
+	d.Type("限流那条")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
+		t.Fatalf("说过的话在小鲸那里，跳到了 %q", got)
+	}
+	if !d.HasText("限流那条你再催一下。") {
+		t.Error("应当停在那一句上")
+	}
+	d.press(ui.Cmd, ui.KeyK)
+	d.press(0, ui.KeyEscape)
+	d.Type("还在原处")
+	if got := d.win.Now().Drafts[fake.Main]; got != "还在原处" {
+		t.Errorf("按 Esc 关掉以后焦点应当回到输入框，草稿是 %q", got)
+	}
+}
+
+func TestNewWhaleOnlyAsksForAName(t *testing.T) {
+	d := open(t, setup{})
+	d.press(ui.Cmd, ui.KeyN)
+	d.press(0, ui.KeyEnter)
+	if n := len(d.world.Services().Whales.Whales()); n != 7 {
+		t.Fatalf("没起名字就建出来了，现在 %d 头", n)
+	}
+	d.Type("守门员")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "守门员") {
+		t.Fatalf("建完应当在它的对话里，在 %q", got)
+	}
+	d.Type("你好")
+	d.press(0, ui.KeyEnter)
+	if !d.HasText("你好") {
+		t.Error("建完应当能直接说话")
+	}
+}
+
+func TestStopKey(t *testing.T) {
+	d := open(t, setup{})
+	d.press(ui.Cmd, ui.KeyPeriod)
+	if got := d.world.Services().Conversations.Pace(fake.Main); got != chat.Stopping {
+		t.Fatalf("按了停下，它还是 %s", got)
+	}
+	if _, ok := d.AccessByRole(ui.RoleButton, "正在停"); !ok {
+		t.Error("正在停的时候看不出来")
+	}
+	d.step(40)
+	d.Advance(time.Second)
+	if !d.HasText("已停") {
+		t.Error("停了没有说")
+	}
+}
+
+func TestFindInTheConversation(t *testing.T) {
+	d := open(t, setup{history: 70})
+	d.press(ui.Cmd, ui.KeyF)
+	d.Type("书面答复")
+	d.Advance(time.Second)
+	if !d.HasText("1 / 10") {
+		t.Fatalf("应当数出 10 处并停在最近一处：%q", d.Texts())
+	}
+	d.press(0, ui.KeyEnter)
+	if !d.HasText("2 / 10") {
+		t.Error("回车应当到更早的一处")
+	}
+	d.press(ui.Shift, ui.KeyEnter)
+	if !d.HasText("1 / 10") {
+		t.Error("Shift 回车应当回到更近的一处")
+	}
+	d.press(0, ui.KeyEscape)
+	if d.HasText("1 / 10") {
+		t.Error("Esc 应当收起查找")
+	}
+	d.Type("接着写")
+	if got := d.win.Now().Drafts[fake.Main]; got != "接着写" {
+		t.Errorf("收起查找以后焦点应当回到输入框，草稿是 %q", got)
+	}
+}
+
+func TestApprovalKeys(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d.press(ui.Cmd, ui.KeyEnter)
+	if got := d.request(t).Verdict; got != approvals.Approved {
+		t.Fatalf("Cmd 回车应当批准，现在是 %q", got)
+	}
+
+	d = open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d.press(ui.Cmd, ui.KeyBackspace)
+	if got := d.request(t).Verdict; got != approvals.Denied {
+		t.Fatalf("Cmd 删除应当拒绝，现在是 %q", got)
+	}
+}
+
+// Cmd+Delete 在文字框里是删到行首。谁在打字就归谁，不能顺手替你拒绝一件事。
+func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
+	for name, begin := range map[string]func(d *desk){
+		"输入框": func(d *desk) {},
+		"查找":  func(d *desk) { d.press(ui.Cmd, ui.KeyF) },
+		"跳转":  func(d *desk) { d.press(ui.Cmd, ui.KeyK) },
+		"起名字": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
+	} {
+		d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+		begin(d)
+		for _, k := range []ui.Key{ui.KeyBackspace, ui.KeyEnter} {
+			d.Type("写了一半")
+			d.Key(ui.Cmd, k)
+			if got := d.request(t).Verdict; got != approvals.Pending {
+				t.Errorf("在%s里打字时按快捷键，审批变成了 %q", name, got)
+			}
+		}
+	}
+}
+
+// 焦点落在审批卡片上时，回车按下的是拒绝：手快的人不会误批。
+func TestApprovalDefaultsToNo(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	no, ok := d.AccessNamed("拒绝")
+	yes, ok2 := d.AccessNamed("批准")
+	if !ok || !ok2 {
+		t.Fatalf("卡片上应当有批准和拒绝：%q", d.Texts())
+	}
+	if no.Bounds.X <= yes.Bounds.X {
+		t.Error("默认的按钮在最右，那里应当是拒绝")
+	}
+}
+
+// 翻到上面看旧话时，快捷键不能替你定一件看不见的事。先带你过去，再按一次才算。
+func TestApprovalKeyNeverDecidesWhatYouCannotSee(t *testing.T) {
+	d := open(t, setup{history: 100})
+	last := func() approvals.Request {
+		es := d.world.Services().Conversations.Entries(fake.Main, 0, 40)
+		for i := len(es) - 1; i >= 0; i-- {
+			if es[i].Kind == chat.Approval {
+				return *es[i].Request
+			}
+		}
+		return approvals.Request{}
+	}
+	d.Scroll(ui.Point{X: 620, Y: 400}, 0, -4000)
+	d.Advance(time.Second)
+	d.press(ui.Cmd, ui.KeyEnter)
+	if got := last().Verdict; got != approvals.Pending {
+		t.Fatalf("没看见就定了：%q", got)
+	}
+	d.press(ui.Cmd, ui.KeyEnter)
+	if got := last().Verdict; got != approvals.Approved {
+		t.Errorf("已经看见了，再按一次应当批准，现在是 %q", got)
+	}
+}
+
+func TestPanelsFoldAndComeBack(t *testing.T) {
+	d := open(t, setup{})
+	for _, c := range []struct {
+		key  ui.Key
+		text string
+	}{{ui.KeyS, "译员"}, {ui.KeyI, "催问邮件.md"}} {
+		if !d.HasText(c.text) {
+			t.Fatalf("一开始应当看得到%s", c.text)
+		}
+		d.press(ui.Cmd|ui.Alt, c.key)
+		if d.HasText(c.text) {
+			t.Errorf("收起以后还看得到%s", c.text)
+		}
+		d.press(ui.Cmd|ui.Alt, c.key)
+		if !d.HasText(c.text) {
+			t.Errorf("展开以后看不到%s", c.text)
+		}
+	}
+}
+
+// 开到一半反悔，要从当下的位置折回去，不能跳。
+func TestInspectorTurnsBackMidway(t *testing.T) {
+	d := open(t, setup{})
+	edge := func() float32 {
+		r, ok := d.Find("例行任务")
+		if !ok {
+			t.Fatal("找不到右栏")
+		}
+		return r.X
+	}
+	rest := edge()
+	d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+	for range 6 {
+		d.Frame()
+	}
+	away := edge()
+	if away <= rest+20 {
+		t.Fatalf("收了 6 帧才动了 %v", away-rest)
+	}
+	d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+	last, most := away, float32(0)
+	for range 60 {
+		d.Frame()
+		x := edge()
+		most = max(most, max(x-last, last-x))
+		last = x
+	}
+	if most > 60 {
+		t.Errorf("反悔时一帧跳了 %v", most)
+	}
+	if last != rest {
+		t.Errorf("回来以后停在 %v，原来在 %v", last, rest)
+	}
+}
+
+func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
+	d := open(t, setup{})
+	d.Resize(theme.FoldInspector-1, 700)
+	d.Advance(time.Second)
+	if d.HasText("催问邮件.md") || !d.HasText("译员") {
+		t.Error("窄了先收右栏，左栏还在")
+	}
+	d.Resize(theme.FoldSidebar-1, 700)
+	d.Advance(time.Second)
+	if d.HasText("译员") {
+		t.Error("再窄就收左栏")
+	}
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	if !d.HasText("催问邮件.md") {
+		t.Error("窄窗里要看右栏，应当盖上来")
+	}
+	d.press(0, ui.KeyEscape)
+	if d.HasText("催问邮件.md") {
+		t.Error("Esc 应当把盖上来的右栏收走")
+	}
+	d.Resize(theme.WindowWidth, theme.WindowHeight)
+	d.Advance(time.Second)
+	if !d.HasText("译员") || !d.HasText("催问邮件.md") {
+		t.Error("拉宽以后两边应当自己回来")
+	}
+}
+
+func TestSwitchingKeepsDraftAndPlace(t *testing.T) {
+	d := open(t, setup{history: 200})
+	d.Type("写了一半的话")
+	mid := ui.Point{X: 620, Y: 400}
+	d.Scroll(mid, 0, -2400)
+	d.Advance(time.Second)
+	was := d.rows()
+	d.press(ui.Cmd, ui.Key3)
+	if d.HasText("写了一半的话") {
+		t.Error("草稿跟到了别的鲸鱼那里")
+	}
+	d.press(ui.Cmd, ui.Key1)
+	if !d.HasText("写了一半的话") {
+		t.Error("回来以后草稿不见了")
+	}
+	if now := d.rows(); now != was {
+		t.Errorf("回来以后不在原处：%q 变成 %q", was, now)
+	}
+
+	// 关掉再开，也还在。
+	path := filepath.Join(t.TempDir(), "窗口", "window.json")
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	was = d.rows()
+	if err := d.win.Now().Save(path); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := app.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := open(t, setup{history: 200, saved: saved})
+	if !again.HasText("写了一半的话") {
+		t.Error("重开以后草稿不见了")
+	}
+	if again.HasText("催问邮件.md") {
+		t.Error("重开以后右栏应当还收着")
+	}
+	if now := again.rows(); now != was {
+		t.Errorf("重开以后不在原处：%q 变成 %q", was, now)
+	}
+}
+
+// rows 是这会儿看得见的第一行和它的位置。
+func (d *desk) rows() string {
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleListItem && a.Bounds.X > theme.SidebarWidth+20 && a.Bounds.Y > theme.BarHeight {
+			return fmt.Sprintf("%s@%.0f", a.Name, a.Bounds.Y)
+		}
+	}
+	return ""
+}
+
+func TestFirstRunAndBrokenFile(t *testing.T) {
+	dir := t.TempDir()
+	v, err := app.Load(filepath.Join(dir, "没有.json"))
+	if err != nil || v.Summon == "" {
+		t.Errorf("第一次打开应当给一份全新的，得到 %+v %v", v, err)
+	}
+	bad := filepath.Join(dir, "坏.json")
+	os.WriteFile(bad, []byte("{"), 0o600)
+	if _, err := app.Load(bad); err == nil {
+		t.Error("文件坏了应当说出来")
+	}
+}
+
+func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
+	d := open(t, setup{})
+	path := filepath.Join(t.TempDir(), "报价.xlsx")
+	os.WriteFile(path, []byte("x"), 0o600)
+	mid := ui.Point{X: 620, Y: 400}
+	if !d.DragFiles(mid) {
+		t.Fatal("文件拖进来不接")
+	}
+	d.Advance(300 * time.Millisecond)
+	if !d.HasText("放开就给小鲸") {
+		t.Error("拖着文件时应当说放开会怎样")
+	}
+	d.DropFiles(mid, path)
+	d.Advance(300 * time.Millisecond)
+	if !d.HasText("报价.xlsx") || d.HasText("放开就给小鲸") {
+		t.Errorf("放开以后文件应当在输入框上：%q", d.Texts())
+	}
+	d.DropFiles(mid, t.TempDir())
+	d.Advance(300 * time.Millisecond)
+	if !d.HasText("有 1 个加不进来") {
+		t.Error("文件夹加不进来应当说一声")
+	}
+}
+
+// 出毛病时先说是什么，再给一个能按的下一步。
+func TestEveryProblemHasAWayOut(t *testing.T) {
+	for p, want := range map[health.Problem]string{
+		health.Missing: "去下载", health.SignedOut: "登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "修复",
+	} {
+		d := open(t, setup{})
+		d.world.SetProblem(p)
+		d.Advance(time.Second)
+		found := false
+		for _, a := range d.AccessAll() {
+			found = found || a.Role == ui.RoleButton && strings.Contains(a.Name, want)
+		}
+		if !found {
+			t.Errorf("%s 时没有写着%s的按钮：%q", p, want, d.Texts())
+		}
+	}
+}
+
+func TestEverythingPressableHasAName(t *testing.T) {
+	for _, id := range []int64{fake.Main, fake.Writer, fake.Scout, fake.Ledger, fake.Newborn} {
+		d := open(t, setup{history: 20, saved: app.Saved{Whale: id}})
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleButton && a.Name == "" {
+				t.Errorf("鲸鱼 %d 的画面里有个没名字的按钮，在 %+v", id, a.Bounds)
+			}
+		}
+	}
+}
+
+func TestMenuListsEveryCommandOnce(t *testing.T) {
+	d := open(t, setup{})
+	ids, keys := map[string]bool{}, map[string]string{}
+	for _, g := range d.win.Commands() {
+		for _, k := range g.Commands {
+			if k.ID == "" {
+				continue
+			}
+			if ids[k.ID] {
+				t.Errorf("命令 %s 出现了两次", k.ID)
+			}
+			ids[k.ID] = true
+			if k.Key.IsZero() {
+				continue
+			}
+			if was := keys[k.Key.Accelerator()]; was != "" {
+				t.Errorf("%s 和 %s 抢同一个快捷键 %s", was, k.ID, k.Key)
+			}
+			keys[k.Key.Accelerator()] = k.ID
+		}
+	}
+}
