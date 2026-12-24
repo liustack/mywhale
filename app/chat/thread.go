@@ -81,7 +81,7 @@ type Thread struct {
 func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, stop func()) {
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
-		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil),
+		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil),
 		News: ui.NewSignal(0),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })

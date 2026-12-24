@@ -19,6 +19,7 @@ import (
 func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	var field *ui.TextAreaElement
+	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
 
 	box := ui.Column().Style(s.Width(s.Fill))

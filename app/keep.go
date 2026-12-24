@@ -18,7 +18,6 @@ type Saved struct {
 	Whale         int64
 	HideSidebar   bool                `json:",omitempty"`
 	HideInspector bool                `json:",omitempty"`
-	Drafts        map[int64]string    `json:",omitempty"`
 	Places        map[int64]chat.Spot `json:",omitempty"` // 每条对话滚到哪
 	// Summon 是随时唤出窗口的快捷键，空着就是没设。
 	Summon string `json:",omitempty"`
@@ -61,22 +60,14 @@ func (v Saved) Save(path string) error {
 // Now 是窗口此刻的样子。只在界面的协程里调用。
 func (w *Window) Now() Saved {
 	v := Saved{Whale: w.whale.Peek(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), Summon: w.saved.Summon, TextSize: w.Text.Peek(),
-		Drafts: map[int64]string{}, Places: map[int64]chat.Spot{}}
-	// 没打开过的对话，草稿和位置照旧留着。
-	for id, d := range w.saved.Drafts {
-		if w.threads[id] == nil {
-			v.Drafts[id] = d
-		}
-	}
+		Places: map[int64]chat.Spot{}}
+	// 没打开过的对话，位置照旧留着。
 	for id, p := range w.saved.Places {
 		if w.threads[id] == nil {
 			v.Places[id] = p
 		}
 	}
 	for id, t := range w.threads {
-		if d := t.Text.Peek(); d != "" {
-			v.Drafts[id] = d
-		}
 		if p := t.Place(); p.Entry != 0 {
 			v.Places[id] = p
 		}

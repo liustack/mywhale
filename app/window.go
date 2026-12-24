@@ -102,9 +102,6 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	}
 	t, _ := chat.NewThread(w.sv.Conversations, id, w.c.Post) // 对话和窗口一样长命，不用停
 	w.threads[id] = t
-	if d := w.saved.Drafts[id]; d != "" {
-		t.Text.Set(d)
-	}
 	t.Restore(w.saved.Places[id])
 	return t
 }

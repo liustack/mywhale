@@ -151,6 +151,9 @@ type Conversations interface {
 	// Amend 改上一句再发一遍。
 	Amend(whale, entry int64, text string) error
 	Stop(whale int64) error
+	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
+	Draft(whale int64) string
+	SaveDraft(whale int64, text string)
 	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
 	Search(query string, n int) []Hit
 }

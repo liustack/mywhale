@@ -29,7 +29,8 @@ type setup struct {
 	w, h    float32
 	history int
 	saved   app.Saved
-	still   bool // 减弱动态效果
+	still   bool        // 减弱动态效果
+	world   *fake.World // 接着用这一份，不写就造新的
 }
 
 func open(t testing.TB, o setup) *desk {
@@ -37,7 +38,10 @@ func open(t testing.TB, o setup) *desk {
 	if o.w == 0 {
 		o.w, o.h = theme.WindowWidth, theme.WindowHeight
 	}
-	world := fake.New(func() time.Time { return noon }, o.history)
+	world := o.world
+	if world == nil {
+		world = fake.New(func() time.Time { return noon }, o.history)
+	}
 	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")

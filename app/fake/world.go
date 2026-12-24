@@ -34,6 +34,7 @@ type World struct {
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
 	paces    map[int64]chat.Pace
+	drafts   map[int64]string
 	replies  map[int64]*reply
 	tasks    []tasks.Task
 	memories map[int64][]memories.Memory
@@ -80,7 +81,7 @@ type reply struct {
 func New(now func() time.Time, history int) *World {
 	w := &World{
 		now: now, next: 100000,
-		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, replies: map[int64]*reply{},
+		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
@@ -513,6 +514,18 @@ func (t talks) Amend(whale, entry int64, text string) error {
 	e.Text = text
 	t.w.mu.Unlock()
 	return t.Retry(whale, entry)
+}
+
+func (t talks) Draft(whale int64) string {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	return t.w.drafts[whale]
+}
+
+func (t talks) SaveDraft(whale int64, text string) {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	t.w.drafts[whale] = text
 }
 
 func (t talks) Search(query string, n int) []chat.Hit {
