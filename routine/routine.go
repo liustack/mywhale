@@ -9,8 +9,8 @@
 //
 // What other schedulers taught:
 //
-//   - A laptop that slept owes one run, not one per missed slot (Codync,
-//     openclaw, hermes-agent all coalesce). hermes-agent also records how many
+//   - A laptop that slept owes one run, not one per missed slot: Codync and
+//     hermes-agent both coalesce, and hermes-agent also records how many
 //     were missed. We go one step further: every routine has its own "too late
 //     to bother" limit, and a run skipped for it is recorded with the count,
 //     so nothing disappears without a trace.
@@ -78,6 +78,24 @@ var Migrations = []db.Migration{
 		)`,
 		`CREATE INDEX routines_whale ON routines (whale_id)`,
 	}},
+	{ID: "routine/0002-runs", Stmts: []string{
+		`CREATE TABLE routine_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			routine_id INTEGER NOT NULL,
+			due_at INTEGER NOT NULL,
+			cause TEXT NOT NULL,
+			status TEXT NOT NULL,
+			missed INTEGER NOT NULL,
+			task_id INTEGER NOT NULL DEFAULT 0,
+			started_at INTEGER NOT NULL DEFAULT 0,
+			ended_at INTEGER NOT NULL DEFAULT 0,
+			note TEXT NOT NULL DEFAULT '',
+			UNIQUE (routine_id, due_at)
+		)`,
+		// At most one unfinished run per routine.
+		`CREATE UNIQUE INDEX routine_runs_active ON routine_runs (routine_id)
+			WHERE status IN ('waiting', 'running')`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -117,16 +135,22 @@ type Routine struct {
 
 // Store keeps routines and their runs.
 type Store struct {
-	db  *sql.DB
-	now func() time.Time
+	db   *sql.DB
+	now  func() time.Time
+	keep int
 }
 
 // Option changes how a Store behaves.
 type Option func(*Store)
 
+// KeepRuns sets how many run records each routine keeps, 50 by default.
+func KeepRuns(n int) Option {
+	return func(s *Store) { s.keep = n }
+}
+
 // NewStore works on a database opened with Migrations.
 func NewStore(d *sql.DB, now func() time.Time, opts ...Option) *Store {
-	s := &Store{db: d, now: now}
+	s := &Store{db: d, now: now, keep: 50}
 	for _, o := range opts {
 		o(s)
 	}
@@ -290,11 +314,56 @@ func (s *Store) Get(ctx context.Context, id int64) (Routine, error) {
 	return r.Routine, err
 }
 
-// Delete removes a routine.
+// Delete removes a routine and its runs.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs WHERE routine_id = ?`, id); err != nil {
+			return err
+		}
 		return mustChange(tx.ExecContext(ctx, `DELETE FROM routines WHERE id = ?`, id))
 	})
+}
+
+// DeleteWhale removes a whale's routines and their runs, as part of the
+// transaction that deletes the whale.
+func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs
+		WHERE routine_id IN (SELECT id FROM routines WHERE whale_id = ?)`, whaleID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM routines WHERE whale_id = ?`, whaleID)
+	return err
+}
+
+// Summary is a routine as a list shows it.
+type Summary struct {
+	Routine
+	Last *Run      // latest record, nil if it never ran
+	Next time.Time // zero if it will not come due by the clock
+}
+
+// List returns a whale's routines, oldest first.
+func (s *Store) List(ctx context.Context, whaleID int64, now time.Time) ([]Summary, error) {
+	all, err := selectRoutines(ctx, s.db, `WHERE whale_id = ?`, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, 0, len(all))
+	for _, r := range all {
+		sum := Summary{Routine: r.Routine}
+		if sum.Next, err = r.nextShown(now); err != nil {
+			return nil, err
+		}
+		last, err := selectRuns(ctx, s.db, `WHERE routine_id = ? ORDER BY id DESC LIMIT 1`, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(last) == 1 {
+			sum.Last = &last[0]
+		}
+		out = append(out, sum)
+	}
+	return out, nil
 }
 
 // Pause stops a routine from coming due.
