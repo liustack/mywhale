@@ -482,3 +482,31 @@ func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
 		t.Errorf("正看着的那头删掉以后应当回到主鲸鱼，在 %q", got)
 	}
 }
+
+func TestDecidedCardFoldsInsteadOfJumping(t *testing.T) {
+	d := open(t, setup{history: 40})
+	d.world.Stream()
+	below := func() float32 {
+		r, ok := d.Find("已批准")
+		if !ok {
+			t.Fatal("批准以后应当写着已批准")
+		}
+		return r.Y
+	}
+	d.Key(ui.Cmd, ui.KeyEnter)
+	d.Frame()
+	last, most := below(), float32(0)
+	from := last
+	for range 60 {
+		d.Frame()
+		y := below()
+		most = max(most, max(y-last, last-y))
+		last = y
+	}
+	if most > 60 {
+		t.Errorf("一帧跳了 %v", most)
+	}
+	if last == from {
+		t.Error("卡片收成一行，画面应当跟着收")
+	}
+}

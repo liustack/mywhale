@@ -156,23 +156,30 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		tasks.Card(task.Get, v.Board, v.Now)
 	default:
-		ui.DynamicOn(l.rev.Get, func(int) {
-			e, fresh := l.entry.Peek(), l.fresh
-			l.fresh = false
-			switch l.kind {
-			case Tool:
-				activity(l, *e.Activity)
-			case Approval:
-				approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID })
-			case Question:
-				approvals.QuestionCard(*e.Question, v.Desk, fresh)
-			case Handoff:
-				v.handoff(t.Whale, *e.Handover)
-			case File:
-				v.file(*e.File)
-			case Notice:
-				notice(e)
-			}
+		box := ui.Column().Style(s.Width(s.Fill))
+		if l.kind == Approval || l.kind == Question {
+			// 决定以后卡片收成一行，底下的跟着上来，看得出是哪张收的。
+			box.Style(ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}), s.Overflow(s.Clip))
+		}
+		box.Children(func() {
+			ui.DynamicOn(l.rev.Get, func(int) {
+				e, fresh := l.entry.Peek(), l.fresh
+				l.fresh = false
+				switch l.kind {
+				case Tool:
+					activity(l, *e.Activity)
+				case Approval:
+					approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID })
+				case Question:
+					approvals.QuestionCard(*e.Question, v.Desk, fresh)
+				case Handoff:
+					v.handoff(t.Whale, *e.Handover)
+				case File:
+					v.file(*e.File)
+				case Notice:
+					notice(e)
+				}
+			})
 		})
 	}
 }
