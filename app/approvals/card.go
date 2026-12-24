@@ -16,7 +16,7 @@ import (
 // 管才把键写在按钮上：两张摆在一起时，不能让人猜按下去定的是哪张。
 func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 	if r.Verdict != Pending {
-		settled(r, fresh)
+		settled(r, desk, fresh)
 		return
 	}
 	kit.Card(func() {
@@ -44,9 +44,14 @@ func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 				}
 			})
 		}
+		if r.Raw != "" {
+			kit.Inset(func() {
+				ui.Text(r.Raw).Style(theme.Mono, s.Padding(theme.SM, theme.MD), s.LineHeight(theme.CodeLeading)).Selectable()
+			})
+		}
 		ui.Row().Style(s.Gap(theme.SM), s.Justify(s.End)).Children(func() {
-			kit.KeyButton("批准", ui.ShortcutText(ui.Cmd, ui.KeyEnter), armed, kit.Plain, func() { desk.Approve(r.ID) })
-			kit.KeyButton("拒绝", ui.ShortcutText(ui.Cmd, ui.KeyBackspace), armed, kit.Prominent, func() { desk.Deny(r.ID) })
+			kit.KeyButton("批准", ui.ShortcutText(ui.Cmd, ui.KeyEnter), armed, kit.Plain, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+			kit.KeyButton("拒绝", ui.ShortcutText(ui.Cmd, ui.KeyBackspace), armed, kit.Prominent, func() { kit.Tell("没成", desk.Deny(r.ID)) })
 		})
 	}).Role(ui.RoleGroup).Label("等你批准：" + r.Title)
 }
@@ -84,13 +89,13 @@ func opaque() {
 	})
 }
 
-func settled(r Request, fresh bool) {
+func settled(r Request, desk Desk, fresh bool) {
 	icon, ink, word := "", theme.Moss, "已批准"
 	switch r.Verdict {
 	case Denied:
 		icon, ink, word = "xmark.circle.fill", theme.Tertiary, "已拒绝"
 	case Lapsed:
-		icon, ink, word = "clock.badge.xmark.fill", theme.Tertiary, "过期了，要它重新发起"
+		icon, ink, word = "clock.badge.xmark.fill", theme.Tertiary, "作废了"
 	}
 	ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
 		if r.Verdict == Approved {
@@ -100,6 +105,9 @@ func settled(r Request, fresh bool) {
 		}
 		ui.Text(word).Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
 		ui.Text(r.Title).Style(theme.Small, theme.OneLine)
+		if r.Again {
+			kit.Button("再批准", kit.Quiet, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+		}
 	})
 }
 
@@ -172,6 +180,14 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 		})
 		return
 	}
+	if q.Lapsed {
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
+			kit.Icon("clock.badge.xmark.fill", theme.IconBar, theme.Tertiary)
+			ui.Text("不用答了").Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
+			ui.Text(q.Ask).Style(theme.Small, theme.OneLine)
+		})
+		return
+	}
 	own := ui.NewSignal("")
 	kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
@@ -180,7 +196,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 		})
 		kit.Inset(func() {
 			for i, o := range q.Options {
-				line := ui.ButtonBase().Label(o.Title).Description(o.Detail).OnClick(func() { desk.Answer(q.ID, i, "") }).
+				line := ui.ButtonBase().Label(o.Title).Description(o.Detail).OnClick(func() { kit.Tell("没答上", desk.Answer(q.ID, i, "")) }).
 					Style(s.Width(s.Fill), s.Padding(theme.SM+1, theme.MD), s.Gap(theme.MD), s.Align(s.Center),
 						s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 				line.Children(func() {
@@ -194,7 +210,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 			}
 			ui.TextInput(own).Placeholder("自己写一句").OnSubmit(func() {
 				if t := own.Peek(); t != "" {
-					desk.Answer(q.ID, -1, t)
+					kit.Tell("没答上", desk.Answer(q.ID, -1, t))
 				}
 			}).Label("自己写一句").FocusRing(false).Style(s.Width(s.Fill), s.Height(theme.Pt(theme.LineRow)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
 				s.FontSize(theme.Pt(theme.SizeLabel)), s.Padding(0, theme.MD, 0, theme.MD*3), s.PlaceholderColor(theme.Tertiary))
