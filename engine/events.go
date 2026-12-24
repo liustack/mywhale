@@ -1,0 +1,151 @@
+package engine
+
+import (
+	"context"
+	"sync"
+)
+
+// EventKind says what an Event is about.
+type EventKind string
+
+const (
+	// MessageAdded and MessageChanged carry the whole Message.
+	MessageAdded   EventKind = "message_added"
+	MessageChanged EventKind = "message_changed"
+	// ReplyGrew carries MessageID, the new Text, and From.
+	ReplyGrew EventKind = "reply_grew"
+	// ThoughtGrew carries Text. Thinking is not kept.
+	ThoughtGrew EventKind = "thought_grew"
+	// StatusChanged carries Status.
+	StatusChanged EventKind = "status_changed"
+	// WhalesChanged says that the list of whales is to be read again.
+	WhalesChanged EventKind = "whales_changed"
+	// MemoriesChanged says that memories of WhaleID, or the profile for 0,
+	// are to be read again.
+	MemoriesChanged EventKind = "memories_changed"
+	// HealthChanged says that Health is to be read again.
+	HealthChanged EventKind = "health_changed"
+	// Lost says that events before this one were dropped because the
+	// subscriber fell too far behind: everything is to be read again. The
+	// events after it are complete.
+	Lost EventKind = "lost"
+)
+
+// Event is one change. Those of one whale come in the order they happened.
+type Event struct {
+	Kind    EventKind
+	WhaleID int64 // 0 when it is not about one whale
+
+	Message   *Message
+	MessageID int64
+	Text      string
+	// From is how many bytes the reply had before Text. A subscriber that read
+	// the message in between has some of it already.
+	From   int
+	Status *Status
+}
+
+// queueSize is how many events wait for a subscriber before it loses them.
+const queueSize = 4096
+
+// Subscription hands out events. A slow subscriber holds up nobody.
+type Subscription struct {
+	hub    *hub
+	mu     sync.Mutex
+	queue  []Event
+	closed bool
+	wake   chan struct{}
+}
+
+// Next waits for the next event. It reports false once the subscription or the
+// engine is closed, or ctx has ended.
+func (s *Subscription) Next(ctx context.Context) (Event, bool) {
+	for {
+		s.mu.Lock()
+		if len(s.queue) > 0 {
+			e := s.queue[0]
+			s.queue = s.queue[1:]
+			s.mu.Unlock()
+			return e, true
+		}
+		closed := s.closed
+		s.mu.Unlock()
+		if closed {
+			return Event{}, false
+		}
+		select {
+		case <-s.wake:
+		case <-ctx.Done():
+			return Event{}, false
+		}
+	}
+}
+
+// Close ends the subscription. What is queued can still be read.
+func (s *Subscription) Close() {
+	s.hub.mu.Lock()
+	delete(s.hub.subs, s)
+	s.hub.mu.Unlock()
+	s.end()
+}
+
+func (s *Subscription) end() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.closed {
+		s.closed = true
+		close(s.wake)
+	}
+}
+
+func (s *Subscription) put(e Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	if len(s.queue) >= queueSize {
+		s.queue = append(s.queue[:0:0], Event{Kind: Lost})
+	}
+	s.queue = append(s.queue, e)
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+type hub struct {
+	mu     sync.Mutex
+	subs   map[*Subscription]bool
+	closed bool
+}
+
+func (h *hub) subscribe() *Subscription {
+	s := &Subscription{hub: h, wake: make(chan struct{}, 1)}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed {
+		s.closed = true
+		return s
+	}
+	h.subs[s] = true
+	return s
+}
+
+func (h *hub) emit(e Event) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s := range h.subs {
+		s.put(e)
+	}
+}
+
+func (h *hub) close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.closed = true
+	for s := range h.subs {
+		s.end()
+	}
+	clear(h.subs)
+}

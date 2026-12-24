@@ -1,0 +1,270 @@
+package enginetest
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/engine"
+)
+
+// World is an engine with everything around it. Its methods return when
+// nothing moves any more.
+type World struct {
+	*engine.Engine
+	T   *testing.T
+	Dsh *Harness
+	DB  *sql.DB
+	Dir string
+
+	disk   *Disk
+	config func(*engine.Config)
+	key    int
+	stop   func()
+
+	mu       sync.Mutex
+	events   []engine.Event
+	logged   []string
+	expected bool
+}
+
+// Run gives f a world with a running engine. It fails when a goroutine of the
+// engine is left at the end, or when the engine logged an error that f did not
+// ask for with Logged.
+func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), config: func(c *engine.Config) {
+			for _, set := range config {
+				set(c)
+			}
+		}}
+		w.boot("whales.db")
+		defer func() { w.quit() }()
+		f(w)
+		w.Settle()
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.logged = slices.DeleteFunc(w.logged, func(l string) bool { return strings.HasSuffix(l, crashed) })
+		if !w.expected && len(w.logged) > 0 {
+			t.Errorf("the engine logged errors:\n%s", strings.Join(w.logged, "\n"))
+		}
+	})
+}
+
+func (w *World) boot(file string) {
+	w.T.Helper()
+	d, err := db.Open(context.Background(), filepath.Join(w.Dir, file), engine.Migrations...)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	var tools http.Handler
+	w.DB = d
+	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
+	cfg := engine.Config{
+		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC,
+		Log: func(err error) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			w.logged = append(w.logged, err.Error())
+		},
+		Serve: func(h http.Handler) (string, func() error, error) {
+			tools = h
+			return "http://tools.test/mcp", func() error { return nil }, nil
+		},
+	}
+	w.config(&cfg)
+	if w.Engine, err = engine.New(cfg); err != nil {
+		w.T.Fatal(err)
+	}
+	sub := w.Subscribe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			e, ok := sub.Next(context.Background())
+			if !ok {
+				return
+			}
+			w.mu.Lock()
+			w.events = append(w.events, e)
+			w.mu.Unlock()
+		}
+	}()
+	w.stop = func() { <-done }
+	if err := w.Start(context.Background()); err != nil {
+		w.T.Fatal(err)
+	}
+	w.Sleep(2 * time.Second)
+}
+
+func (w *World) quit() {
+	w.T.Helper()
+	if err := w.Close(); err != nil {
+		w.T.Errorf("close: %v", err)
+	}
+	w.stop()
+	if w.Dsh.Running() {
+		w.T.Error("dsh is still running after the engine was closed")
+	}
+	if err := w.DB.Close(); err != nil {
+		w.T.Error(err)
+	}
+}
+
+// Restart quits and starts again. set changes the fresh dsh before it starts.
+func (w *World) Restart() {
+	w.T.Helper()
+	w.quit()
+	w.boot("whales.db")
+}
+
+// Kill is Restart after a power cut: the engine starts from the database as it
+// is at this moment.
+func (w *World) Kill() {
+	w.T.Helper()
+	w.key++
+	file := fmt.Sprintf("killed-%d.db", w.key)
+	if _, err := w.DB.Exec(`VACUUM INTO ?`, filepath.Join(w.Dir, file)); err != nil {
+		w.T.Fatal(err)
+	}
+	w.quit()
+	w.boot(file)
+}
+
+// Settle waits until everybody waits for something.
+func (w *World) Settle() { synctest.Wait() }
+
+// Sleep lets time pass.
+func (w *World) Sleep(d time.Duration) {
+	time.Sleep(d)
+	synctest.Wait()
+}
+
+// Must fails the test on an error, and settles.
+func (w *World) Must(err error) {
+	w.T.Helper()
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	w.Settle()
+}
+
+// Logged gives the errors the engine logged, and says that they are expected.
+func (w *World) Logged() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.expected = true
+	return append([]string(nil), w.logged...)
+}
+
+// Events gives the events since the last call.
+func (w *World) Events() []engine.Event {
+	w.Settle()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := w.events
+	w.events = nil
+	return out
+}
+
+// NewWhale creates a whale and waits until dsh knows it.
+func (w *World) NewWhale(name, duty string) int64 {
+	w.T.Helper()
+	made, err := w.CreateWhale(context.Background(), engine.NewWhale{Name: name, Duty: duty})
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	w.Sleep(2 * time.Second)
+	return made.ID
+}
+
+// Say sends a message of the user.
+func (w *World) Say(whaleID int64, text string) engine.Message {
+	w.T.Helper()
+	w.key++
+	m, err := w.Send(context.Background(), whaleID, engine.Outgoing{Key: fmt.Sprintf("key-%d", w.key), Text: text})
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	w.Settle()
+	return m
+}
+
+// Lines gives the conversation, a line for each message: who, the state when
+// it has one, and the text.
+func (w *World) Lines(whaleID int64) []string {
+	w.T.Helper()
+	ms, err := w.Messages(context.Background(), whaleID, 0, 1000)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = Line(m)
+	}
+	return out
+}
+
+// Line shows a message on one line.
+func Line(m engine.Message) string {
+	switch {
+	case m.Tool != nil:
+		s := fmt.Sprintf("tool %s: %s %s", m.State, m.Tool.Tool, m.Tool.Summary)
+		if m.Tool.Output != "" {
+			s += " = " + m.Tool.Output
+		}
+		return s
+	case m.Ask != nil:
+		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
+	case m.Notice != nil:
+		return fmt.Sprintf("notice %s: %s", m.Notice.Kind, m.Text)
+	}
+	return fmt.Sprintf("%s %s: %s", m.Kind, m.State, m.Text)
+}
+
+// State gives what a whale is up to.
+func (w *World) State(whaleID int64) engine.WhaleState {
+	w.T.Helper()
+	return w.whale(whaleID).Status.State
+}
+
+func (w *World) whale(whaleID int64) engine.Whale {
+	w.T.Helper()
+	all, err := w.Whales(context.Background(), true)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	for _, x := range all {
+		if x.ID == whaleID {
+			return x
+		}
+	}
+	w.T.Fatalf("no whale %d", whaleID)
+	return engine.Whale{}
+}
+
+// Waits gives the only thing that waits for the user.
+func (w *World) Waits() engine.Ask {
+	w.T.Helper()
+	all, err := w.Waiting(context.Background())
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	if len(all) != 1 {
+		w.T.Fatalf("want one thing waiting for the user, got %+v", all)
+	}
+	return all[0]
+}
+
+// Forget has dsh lose a session.
+func (w *World) Forget(session string) { w.disk.Forget(session) }

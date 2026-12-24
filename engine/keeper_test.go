@@ -1,0 +1,627 @@
+package engine_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
+)
+
+func TestACrashInTheMiddleOfATurn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Say("说到一半")
+			t.Hang()
+		})
+		w.Say(id, "干活")
+		w.Say(other, "嗨")
+		before := len(w.Dsh.Starts())
+		w.Dsh.Crash()
+		w.Settle()
+		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		lines(t, w, other, "user sent: 嗨", "whale done: ok") // it was at rest
+		state(t, w, id, engine.Blocked)
+
+		// A message of now waits for dsh to be back, in the same session.
+		w.Say(id, "接着")
+		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off: 刚才断了，没做完。说一声就接着来", "user sending: 接着")
+		w.Sleep(5 * time.Second)
+		if n := len(w.Dsh.Starts()) - before; n != 1 {
+			t.Errorf("started %d times, want 1", n)
+		}
+		if s := sessions(w, id); len(s) != 2 || s[0] != s[1] {
+			t.Errorf("sessions: %v, want the same one resumed", s)
+		}
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "user sent: 接着", "whale done: ok")
+	})
+}
+
+func TestACrashWhileStopping(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopHangs = true })
+		w.Dsh.Play(id, busy)
+		w.Say(id, "干活")
+		w.Must(w.Stop(ctx, id))
+		w.Dsh.Crash()
+		w.Sleep(5 * time.Second)
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped")
+		w.Say(id, "接着")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "whale done: ok")
+	})
+}
+
+func TestDshThatKeepsFallingOverIsGivenUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		before := len(w.Dsh.Starts())
+		boom := errors.New("exit status 1")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.Start = []error{boom, boom, boom, boom, boom, boom} })
+		w.Dsh.Crash()
+		w.Say(id, "在吗")
+		w.Sleep(24 * time.Hour)
+		if n := len(w.Dsh.Starts()) - before; n != 3 {
+			t.Errorf("tried %d times, want 3 and then no more", n)
+		}
+		if h := w.Health(); len(h) != 1 || h[0].Problem != engine.Broken || !strings.Contains(h[0].Detail, "exit status 1") {
+			t.Errorf("health: %+v", h)
+		}
+		// Nobody is left waiting for something that does not come.
+		lines(t, w, id, "user failed: 在吗")
+		m := w.Say(id, "喂")
+		lines(t, w, id, "user failed: 在吗", "user failed: 喂")
+
+		w.Dsh.Do(func(f *enginetest.Faults) { f.Start = nil })
+		w.Must(w.TryAgain(ctx, engine.Broken))
+		w.Sleep(5 * time.Second)
+		w.Must(w.Retry(ctx, m.ID))
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "user sent: 喂", "whale done: ok")
+		if h := w.Health(); len(h) != 0 {
+			t.Errorf("health after it came up: %+v", h)
+		}
+		w.Logged()
+	})
+}
+
+func TestDshThatEndsTheMomentItIsUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.FallsOver = 1 })
+		w.Dsh.Crash()
+		w.Say(id, "在吗")
+		w.Sleep(time.Minute)
+		lines(t, w, id, "user sent: 在吗", "whale done: ok")
+	})
+}
+
+func TestMemoriesSavedBeforeACrashAreShown(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", remember("先问再删", "先问再删", nil))
+			t.Hang()
+		})
+		w.Say(id, "先问再删")
+		w.Dsh.Crash()
+		w.Settle()
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice memory: 记住了：先问再删")
+	})
+}
+
+func TestAMessageIntoAProcessThatJustEndedWaits(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "一")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.GoneLags = time.Second })
+		var crash sync.WaitGroup
+		crash.Go(w.Dsh.Crash)
+		w.Settle()
+		w.Say(id, "二") // nobody knows yet
+		w.Sleep(time.Minute)
+		crash.Wait()
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", "whale done: ok")
+	})
+}
+
+func TestCrashesWithWorkDoneInBetweenAreNotCountedTogether(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for range 6 {
+			w.Dsh.Crash()
+			w.Say(id, "在吗")
+			w.Sleep(40 * time.Second)
+		}
+		if !w.Dsh.Running() || len(w.Health()) != 0 {
+			t.Errorf("given up although it did its work each time: %+v", w.Health())
+		}
+	})
+}
+
+func TestATurnOfDshItselfIsNotCutOffByASettingsChange(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "嗨")
+		w.Dsh.Begin(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("跑完了") })
+		w.Settle()
+		p := engine.Permission(whale.PermissionReadOnly)
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Permission: &p}))
+		w.Sleep(5 * time.Minute)
+		lines(t, w, id, "user sent: 嗨", "whale done: ok", "whale done: 跑完了")
+		if starts := w.Dsh.Starts(); starts[len(starts)-1].Presets[0].Permission != p {
+			t.Error("the new permission is not in force")
+		}
+	})
+}
+
+func TestASettingsChangeWhileDshComesUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Crash()
+		w.Sleep(1500 * time.Millisecond) // it is coming up
+		p := engine.Permission(whale.PermissionReadOnly)
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Permission: &p}))
+		w.Sleep(time.Minute)
+		if starts := w.Dsh.Starts(); starts[len(starts)-1].Presets[0].Permission != p {
+			t.Error("the new permission is not in force")
+		}
+	})
+}
+
+func TestSigningInAgainWaitsForWhalesAtWork(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("完了") })
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Fail(engine.SignedOut, "") })
+		w.Say(id, "干活")
+		w.Say(other, "嗨")
+		before := len(w.Dsh.Starts())
+		w.Must(w.TryAgain(ctx, engine.SignedOut))
+		if len(w.Dsh.Starts()) != before {
+			t.Error("restarted while a whale was at work")
+		}
+		w.Sleep(2 * time.Hour)
+		if n := len(w.Dsh.Starts()) - before; n != 1 {
+			t.Errorf("restarted %d times once it was done, want 1", n)
+		}
+	})
+}
+
+func TestCrashesFarApartAreNotCountedTogether(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		for range 6 {
+			w.Dsh.Crash()
+			w.Sleep(10 * time.Minute)
+		}
+		if !w.Dsh.Running() || len(w.Health()) != 0 {
+			t.Errorf("given up after crashes ten minutes apart: %+v", w.Health())
+		}
+	})
+}
+
+func TestProblemsAtStart(t *testing.T) {
+	for _, p := range []engine.Problem{engine.NotInstalled, engine.SignedOut, engine.UnknownVersion, engine.Broken} {
+		t.Run(string(p), func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Dsh.Do(func(f *enginetest.Faults) { f.Start = []error{&engine.StartError{Problem: p, Detail: "why"}} })
+				before := len(w.Dsh.Starts())
+				w.Dsh.Crash()
+				w.Sleep(time.Hour)
+				if n := len(w.Dsh.Starts()) - before; n != 1 {
+					t.Errorf("tried %d times, want 1: only the user can help", n)
+				}
+				if h := w.Health(); len(h) != 1 || h[0].Problem != p || h[0].Detail != "why" {
+					t.Fatalf("health: %+v", h)
+				}
+				w.Must(w.TryAgain(ctx, p))
+				w.Sleep(5 * time.Second)
+				w.Say(id, "在吗")
+				if len(w.Health()) != 0 || w.Lines(id)[0] != "user sent: 在吗" {
+					t.Errorf("after trying again: %+v, %v", w.Health(), w.Lines(id))
+				}
+			})
+		})
+	}
+}
+
+func TestProblemsOnTheWayToTheModel(t *testing.T) {
+	for _, p := range []engine.Problem{engine.Offline, engine.OutOfCredit, engine.SignedOut, engine.ModelError} {
+		t.Run(string(p), func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("查到"); t.Fail(p, "why") }, func(t *enginetest.Turn) { t.Say("接着说") })
+				w.Say(id, "查一下")
+				if h := w.Health(); len(h) != 1 || h[0].Problem != p {
+					t.Fatalf("health: %+v", h)
+				}
+				contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "user sent: 查一下\nwhale stopped: 查到\nnotice failed")
+				state(t, w, id, engine.Blocked)
+				starts := len(w.Dsh.Starts())
+				w.Must(w.TryAgain(ctx, p))
+				w.Sleep(5 * time.Second)
+				contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "whale done: 接着说")
+				if len(w.Health()) != 0 {
+					t.Errorf("health after it worked: %+v", w.Health())
+				}
+				if got := w.Dsh.Chat(id)[1].Text; got != engine.ContinueText {
+					t.Errorf("dsh got %q", got)
+				}
+				if again := len(w.Dsh.Starts()) > starts; again != (p == engine.SignedOut) {
+					t.Errorf("restarted: %v. Only a new sign-in needs that", again)
+				}
+			})
+		})
+	}
+}
+
+func TestASettingsChangeWaitsForWhalesAtWork(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("完了") })
+		w.Say(id, "干活")
+		w.Say(other, "嗨")
+		before := len(w.Dsh.Starts())
+		name := "小黑"
+		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Name: &name}))
+		w.Sleep(time.Minute)
+		if len(w.Dsh.Starts()) != before {
+			t.Fatal("restarted while a whale was at work")
+		}
+		// It is not kept waiting, and knows about its name all the same.
+		w.Say(other, "你叫什么")
+		lines(t, w, other, "user sent: 嗨", "whale done: ok", "user sent: 你叫什么", "whale done: ok")
+		contains(t, "the message", w.Dsh.Chat(other)[1].Text, "The user changed who you are", "> You are 小黑")
+		w.Say(other, "好")
+		lacks(t, "the next message", w.Dsh.Chat(other)[2].Text, "changed who you are")
+
+		w.Sleep(2 * time.Hour)
+		if n := len(w.Dsh.Starts()) - before; n != 1 {
+			t.Errorf("restarted %d times once everybody was at rest, want 1", n)
+		}
+		w.Say(other, "再说一遍")
+		w.Say(id, "还在吗")
+		if s := sessions(w, other); s[0] != s[2] || s[2] == s[3] {
+			t.Errorf("sessions of the renamed whale: %v, want a new one after the restart", s)
+		}
+		if s := sessions(w, id); s[0] != s[1] {
+			t.Errorf("sessions of the other: %v, want the same one resumed", s)
+		}
+	})
+}
+
+func TestACommandLeftRunningCountsAsWork(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		var end func()
+		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") })
+		w.Say(id, "编译")
+		before := len(w.Dsh.Starts())
+		p := engine.Permission(whale.PermissionReadOnly)
+		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Permission: &p}))
+		w.Sleep(time.Hour)
+		if len(w.Dsh.Starts()) != before {
+			t.Fatal("restarted and killed the command")
+		}
+		end()
+		w.Sleep(5 * time.Second)
+		starts := w.Dsh.Starts()
+		if len(starts) != before+1 || starts[before].Presets[1].Permission != p {
+			t.Errorf("%d restarts, want 1 with the new permission", len(starts)-before)
+		}
+	})
+}
+
+func TestANewWhaleIsNotKeptOutByBusyOnes(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		work := func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("完了") }
+		w.Dsh.Play(a, work)
+		w.Dsh.Play(b, work)
+		w.Say(a, "干活")
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小黑"})
+		w.Must(err)
+		w.Say(made.ID, "你好")
+		lines(t, w, made.ID, "user sending: 你好")
+		w.Sleep(time.Minute)
+		w.Say(b, "你也干") // starts nothing new now, or it would never end
+		lines(t, w, b, "user sending: 你也干")
+		w.Sleep(time.Hour + time.Second)
+		lines(t, w, made.ID, "user sent: 你好", "whale done: ok")
+		lines(t, w, b, "user sent: 你也干")
+	})
+}
+
+func TestWhatDshIsConfiguredWith(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "管周报")
+		folder := t.TempDir()
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
+		w.Sleep(5 * time.Second)
+		starts := w.Dsh.Starts()
+		p := starts[len(starts)-1].Presets[0]
+		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || len(p.Folders) != 1 || p.Folders[0] != folder || p.ToolsToken == "" ||
+			p.Dir != filepath.Join(w.Dir, "whales", "1") {
+			t.Errorf("preset: %+v", p)
+		}
+		if _, err := os.Stat(filepath.Join(p.Dir, "inbox")); err != nil {
+			t.Error(err)
+		}
+		if err := w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{"/does/not/exist"}}); !errors.Is(err, engine.ErrFolder) {
+			t.Errorf("a folder that is not there: %v", err)
+		}
+		// One that goes away later must not keep dsh from coming up.
+		w.Must(os.RemoveAll(folder))
+		w.Restart()
+		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Presets[0].Folders != nil {
+			t.Errorf("starts: %+v", starts)
+		}
+		w.Logged()
+		pinned := true
+		n := len(w.Dsh.Starts())
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Pinned: &pinned}))
+		w.Sleep(5 * time.Second)
+		if len(w.Dsh.Starts()) != n {
+			t.Error("restarted for something dsh does not know about")
+		}
+	})
+}
+
+func TestDeletingAWhale(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		first, id := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", args{"kind": "fact", "content": "x"})
+			t.Spend(1, 1, 1, window)
+			t.Do("bash", rm, "")
+		})
+		w.Say(id, "干活")
+		if err := w.DeleteWhale(ctx, first); !errors.Is(err, whale.ErrPrimaryWhale) {
+			t.Errorf("deleting the primary whale: %v", err)
+		}
+		w.Must(w.DeleteWhale(ctx, id))
+		w.Sleep(5 * time.Second)
+		for _, table := range []string{"whales WHERE id", "messages WHERE whale_id", "segments WHERE whale_id", "memories WHERE whale_id", "approval WHERE whale_id",
+			"spend WHERE whale_id", "engine_whale WHERE whale_id", "engine_session WHERE whale_id"} {
+			var n int
+			w.Must(w.DB.QueryRow(`SELECT count(*) FROM `+table+` = ?`, id).Scan(&n))
+			if n != 0 {
+				t.Errorf("%d rows left in %s", n, table)
+			}
+		}
+		starts := w.Dsh.Starts()
+		if last := starts[len(starts)-1]; len(last.Presets) != 1 {
+			t.Errorf("dsh still has %d presets", len(last.Presets))
+		}
+		if _, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "x"}); !errors.Is(err, whale.ErrWhaleNotFound) {
+			t.Errorf("talking to a deleted whale: %v", err)
+		}
+		if stops, _ := w.Dsh.Counts(); stops != 1 {
+			t.Errorf("stopped %d times, want 1", stops)
+		}
+		w.Say(first, "还好吗")
+	})
+}
+
+func TestAWhaleThatCannotBeStoppedIsNotDeleted(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		id := w.NewWhale("阿白", "")
+		w.Dsh.Play(id, busy)
+		w.Say(id, "干活")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"sleep 100"} })
+		if err := w.DeleteWhale(ctx, id); !errors.Is(err, engine.ErrStillRunning) {
+			t.Errorf("DeleteWhale: %v", err)
+		}
+		contains(t, "conversation", w.Lines(id)[0], "user sent: 干活")
+	})
+}
+
+func TestTheListOfWhales(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", "管周报"), w.NewWhale("阿白", "")
+		ran := 0
+		w.Dsh.Play(id, asker(&ran))
+		w.Say(id, "清理")
+		w.Say(other, "嗨")
+		all, err := w.Whales(ctx, false)
+		w.Must(err)
+		if len(all) != 2 || !all[0].Primary || all[1].Primary || all[0].Duty != "管周报" || all[0].Waiting != 1 || all[1].LastText != "ok" || all[1].Unread != 1 {
+			t.Errorf("whales: %+v", all)
+		}
+		state(t, w, id, engine.Waiting)
+		state(t, w, other, engine.Done)
+		ms, err := w.Messages(ctx, other, 0, 1)
+		w.Must(err)
+		w.Must(w.MarkRead(ctx, other, ms[0].ID))
+		state(t, w, other, engine.Idle)
+		w.Restart()
+		state(t, w, other, engine.Idle)
+	})
+}
+
+func TestStatesOfAWhale(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		state(t, w, id, engine.Idle)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Pause(time.Second)
+			call := t.Call("bash", `{"command":"make"}`)
+			t.Pause(time.Second)
+			t.Return(call, "")
+			t.Say("写")
+			t.Pause(time.Second)
+		})
+		w.Say(id, "编译")
+		state(t, w, id, engine.Thinking)
+		w.Sleep(time.Second)
+		state(t, w, id, engine.Working)
+		all, err := w.Whales(ctx, false)
+		w.Must(err)
+		if all[0].Status.Doing != "bash: make" {
+			t.Errorf("doing %q", all[0].Status.Doing)
+		}
+		w.Sleep(time.Second)
+		state(t, w, id, engine.Thinking)
+		w.Sleep(time.Second)
+		state(t, w, id, engine.Done)
+	})
+}
+
+func TestAPowerCutIsTold(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, quiet := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		ran := 0
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", remember("先问再删", "先问再删", nil))
+			t.Say("看看")
+			t.Pause(time.Second)
+			asker(&ran)(t)
+		})
+		w.Dsh.Play(quiet, func(t *enginetest.Turn) { t.Hang() })
+		w.Say(id, "清理，先问再删")
+		w.Say(quiet, "想想")
+		w.Sleep(2 * time.Second)
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = true })
+		w.Say(id, "快点") // on its way at that moment
+		w.Kill()
+		want := []string{"user sent: 清理，先问再删", "tool done: mcp__mywhale__memory_write 先问再删", "whale done: 看看", "tool stopped: bash rm -r build",
+			"approval expired: 清掉旧的产物", "user failed: 快点", "notice cut_off", "notice lapsed", "notice memory: 记住了：先问再删"}
+		got := w.Lines(id)
+		for i := range want {
+			if i >= len(got) || !strings.HasPrefix(got[i], want[i]) {
+				t.Fatalf("conversation:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		}
+		lines(t, w, quiet, "user sent: 想想", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		// Told once, not at every start.
+		w.Restart()
+		if again := w.Lines(id); len(again) != len(got) {
+			t.Errorf("after one more start:\n%s", strings.Join(again, "\n"))
+		}
+		if ran != 0 {
+			t.Error("the action ran without approval")
+		}
+	})
+}
+
+func TestASlowSubscriberIsToldThatItMissedSomething(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		slow := w.Subscribe()
+		defer slow.Close()
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			for range 10_000 {
+				t.Say("字")
+			}
+		})
+		w.Say(id, "写长点")
+		contains(t, "conversation", w.Lines(id)[1], "whale done")
+		first, ok := slow.Next(ctx)
+		if !ok || first.Kind != engine.Lost {
+			t.Fatalf("the first event is %q, want lost", first.Kind)
+		}
+		// From there on nothing is missing.
+		at := -1
+		for {
+			e, _ := slow.Next(ctx)
+			if e.Kind == engine.ReplyGrew {
+				if at >= 0 && e.From != at {
+					t.Fatalf("a piece starts at %d, want %d", e.From, at)
+				}
+				at = e.From + len(e.Text)
+			}
+			if e.Kind == engine.MessageChanged && e.Message.State == whale.StateDone {
+				if len(e.Message.Text) != at {
+					t.Errorf("the reply has %d bytes, the pieces end at %d", len(e.Message.Text), at)
+				}
+				return
+			}
+		}
+	})
+}
+
+func TestAnEventsReaderCanGiveUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		sub := w.Subscribe()
+		short, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		if e, ok := sub.Next(short); ok {
+			t.Errorf("got %+v", e)
+		}
+		sub.Close()
+		if _, ok := sub.Next(ctx); ok {
+			t.Error("an event after Close")
+		}
+	})
+}
+
+func TestClosingInTheMiddleOfEverything(t *testing.T) {
+	// Run fails when a goroutine or dsh is left.
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b, c := w.NewWhale("小蓝", ""), w.NewWhale("阿白", ""), w.NewWhale("小黑", "")
+		ran := 0
+		w.Dsh.Play(a, busy)
+		w.Dsh.Play(b, asker(&ran))
+		w.Dsh.Play(c, fill(300_000))
+		w.Dsh.PlayTidy(func(t *enginetest.Turn) { t.Hang() })
+		w.Say(a, "一")
+		w.Say(b, "二")
+		w.Say(c, "三")
+		w.Must(w.Close())
+		if _, err := w.Send(ctx, a, engine.Outgoing{Key: "x", Text: "x"}); !errors.Is(err, engine.ErrClosed) {
+			t.Errorf("sending after Close: %v", err)
+		}
+	})
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs, f.StopHangs = true, true })
+		w.Say(id, "一")
+		w.Must(w.Stop(ctx, id))
+	})
+}
+
+func TestClosingWhileDshComesUpDoesNotWaitForIt(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		w.Dsh.Crash()
+		w.Sleep(1500 * time.Millisecond)
+		before := time.Now()
+		w.Must(w.Close())
+		if d := time.Since(before); d > 100*time.Millisecond {
+			t.Errorf("Close took %s", d)
+		}
+	})
+}
+
+func TestQuittingKeepsWhatWasWrittenSoFar(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("一", "二", "三"); t.Hang() })
+		w.Say(id, "数数")
+		w.Restart() // before the next save is due
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "whale stopped: 一二三", "notice cut_off")
+	})
+}
+
+func TestOutstandingChecksOfLaterRounds(t *testing.T) {
+	// docs/testing.md lists what must never go wrong in silence. These have
+	// nothing to stand on in the engine yet.
+	for name, waits := range map[string]string{
+		"a long task without evidence does not show as done": "long tasks in the engine",
+		"a routine runs once for one due time":               "routines in the engine",
+		"the data of DeepSeek Harness itself is not touched": "the dsh package, the engine never goes near it",
+	} {
+		t.Run(name, func(t *testing.T) { t.Skip("waits for " + waits) })
+	}
+}

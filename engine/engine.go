@@ -1,0 +1,396 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/liustack/sqlite/search"
+
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/spend"
+	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+// Config is what an Engine is made of. DB, Harness, Dir and Log must be set.
+// Everything else has a default.
+type Config struct {
+	DB      *sql.DB // opened with Migrations
+	Harness Harness
+	Dir     string // where whales have their folders, absolute
+	Log     func(error)
+	Clock   Clock
+	// Location is the user's time zone.
+	Location *time.Location
+	// Serve puts the tools on a local address. The default is a free port of
+	// the loopback interface.
+	Serve func(http.Handler) (url string, stop func() error, err error)
+
+	SaveEvery      time.Duration   // how often a reply being written is saved
+	StartTimeout   time.Duration   // for dsh to come up
+	SendTimeout    time.Duration   // for dsh to take a message or a decision
+	StopTimeout    time.Duration   // for Stop to come back
+	StopGrace      time.Duration   // for signals that lag behind Stop
+	ToolsWait      time.Duration   // before missing tools are reported
+	TidyTimeout    time.Duration   // for a round of tidying up
+	CompactTimeout time.Duration   // for a compaction
+	Restarts       []time.Duration // pauses before each try to start dsh again
+	StableAfter    time.Duration   // up this long, a crash is not one in a row
+
+	// The context is compacted at this share of the window or this many
+	// tokens, whichever is less.
+	ContextShare  float64
+	ContextTokens int64
+	// A session is replaced after this many failed turns in a row, and once it
+	// is this old.
+	ErrorsBeforeNew int
+	SessionAge      time.Duration
+	RecentChars     int // of the last messages, told to a new session
+
+	ProfileChars int // of memories always in view, about the user
+	WhaleChars   int // and of each whale
+	// UnwatchedPerDay caps the tokens spent in a day with nobody watching, of
+	// all whales together. 0 is no cap.
+	UnwatchedPerDay int64
+}
+
+func (c Config) withDefaults() Config {
+	if c.Clock == nil {
+		c.Clock = RealClock{}
+	}
+	if c.Location == nil {
+		c.Location = time.Local
+	}
+	c.SaveEvery = cmp.Or(c.SaveEvery, 300*time.Millisecond)
+	c.StartTimeout = cmp.Or(c.StartTimeout, time.Minute)
+	c.SendTimeout = cmp.Or(c.SendTimeout, 30*time.Second)
+	c.StopTimeout = cmp.Or(c.StopTimeout, 15*time.Second)
+	c.StopGrace = cmp.Or(c.StopGrace, 2*time.Second)
+	c.ToolsWait = cmp.Or(c.ToolsWait, 5*time.Second)
+	c.TidyTimeout = cmp.Or(c.TidyTimeout, 5*time.Minute)
+	c.CompactTimeout = cmp.Or(c.CompactTimeout, 5*time.Minute)
+	if c.Restarts == nil {
+		c.Restarts = []time.Duration{time.Second, 5 * time.Second, 30 * time.Second}
+	}
+	c.StableAfter = cmp.Or(c.StableAfter, time.Minute)
+	c.ContextShare = cmp.Or(c.ContextShare, 0.6)
+	c.ContextTokens = cmp.Or(c.ContextTokens, 200_000)
+	c.ErrorsBeforeNew = cmp.Or(c.ErrorsBeforeNew, 3)
+	c.SessionAge = cmp.Or(c.SessionAge, 14*24*time.Hour)
+	c.RecentChars = cmp.Or(c.RecentChars, 8000)
+	c.ProfileChars = cmp.Or(c.ProfileChars, 1500)
+	c.WhaleChars = cmp.Or(c.WhaleChars, 6000)
+	return c
+}
+
+// Engine runs the whales.
+type Engine struct {
+	cfg Config
+	// ctx ends with the engine. Work on our records goes on until then, also
+	// when whoever asked for it has given up.
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	whales    *whale.Store
+	memories  *memory.Store
+	approvals *approval.Store
+	spending  *spend.Store
+	tasks     *task.Store
+	routines  *routine.Store
+	artifacts *artifact.Store
+	store     store
+
+	tools     *tools.Server
+	toolsURL  string
+	stopTools func() error
+
+	keeper   *keeper
+	health   health
+	events   hub
+	sessions sessions
+	live     liveText
+	cards    sync.Map // pending request to its message
+	batches  sync.Map // whale to the *memory.Store of its round of tidying up
+	statuses sync.Map // whale to Status
+
+	mu      sync.Mutex
+	byWhale map[int64]*conversation
+	tokens  map[int64]string
+	started bool
+	closed  bool
+	running sync.WaitGroup // actors, calls to dsh, and the reader of signals
+
+	stopReading chan struct{}
+}
+
+// New makes an engine. Nothing runs before Start.
+func New(cfg Config) (*Engine, error) {
+	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || !filepath.IsAbs(cfg.Dir) {
+		return nil, errors.New("engine: DB, Harness, Log and an absolute Dir are needed")
+	}
+	cfg = cfg.withDefaults()
+	e := &Engine{
+		cfg: cfg, store: store{cfg.DB},
+		byWhale: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+	}
+	now := cfg.Clock.Now
+	e.whales = whale.NewStore(cfg.DB, now)
+	e.memories = memory.NewStore(cfg.DB, now, memory.Config{ProfileBudget: cfg.ProfileChars, WhaleBudget: cfg.WhaleChars})
+	e.approvals = approval.NewStore(cfg.DB, now)
+	e.spending = spend.NewStore(cfg.DB, now)
+	e.tasks = task.NewStore(cfg.DB, now)
+	e.routines = routine.NewStore(cfg.DB, now)
+	e.artifacts = artifact.NewStore(cfg.DB, now)
+	e.ctx, e.cancel = context.WithCancel(context.Background())
+	e.keeper = newKeeper(e)
+	e.health = health{e: e, items: map[healthKey]HealthItem{}}
+	e.events = hub{subs: map[*Subscription]bool{}}
+	e.sessions = sessions{byID: map[string]*live{}}
+	e.live = liveText{text: map[int64]string{}}
+	e.tools = tools.New(tools.Config{
+		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected,
+	})
+	return e, nil
+}
+
+func (e *Engine) now() time.Time { return e.cfg.Clock.Now() }
+
+func (e *Engine) log(err error) { e.cfg.Log(err) }
+
+// Start puts the records of the last run in order and then brings dsh up
+// behind. Once it returns everything can be read, and messages can be sent:
+// they go out when dsh is there. Health says if it does not come.
+func (e *Engine) Start(ctx context.Context) error {
+	e.mu.Lock()
+	if e.started || e.closed {
+		e.mu.Unlock()
+		return errors.New("engine: started before")
+	}
+	e.started = true
+	e.mu.Unlock()
+
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return err
+	}
+	for _, w := range all {
+		c := newConversation(e, w.ID)
+		if err := c.load(ctx); err != nil {
+			return err
+		}
+		e.byWhale[w.ID] = c
+	}
+	if err := e.reconcile(ctx); err != nil {
+		return err
+	}
+	if e.cfg.Serve != nil {
+		e.toolsURL, e.stopTools, err = e.cfg.Serve(e.tools)
+	} else {
+		e.toolsURL, err = e.tools.Start()
+	}
+	if err != nil {
+		return err
+	}
+	if err := e.keeper.changed(ctx); err != nil {
+		return err
+	}
+	e.spawn(e.read)
+	e.spawn(e.keeper.run)
+	for _, c := range e.pod() {
+		c.publish()
+		e.spawn(c.run)
+	}
+	e.keeper.post(e.keeper.start)
+	return nil
+}
+
+// Close ends dsh and everything of the engine. What was under way is told by
+// the next Start.
+func (e *Engine) Close() error {
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return nil
+	}
+	e.closed = true
+	started := e.started
+	e.mu.Unlock()
+	var errs []error
+	if started {
+		e.keeper.shut()
+		// What a whale wrote up to now is kept, and nothing after: how a turn
+		// ends once dsh is told to quit is not how it would have ended.
+		for _, c := range e.pod() {
+			c.post(c.keepReply)
+			c.close()
+		}
+		ctx, cancel := e.timeout(e.cfg.StopTimeout)
+		errs = append(errs, e.cfg.Harness.Close(ctx))
+		cancel()
+		close(e.stopReading)
+		if e.stopTools != nil {
+			errs = append(errs, e.stopTools())
+		}
+	}
+	errs = append(errs, e.tools.Close())
+	for _, c := range e.pod() {
+		if started {
+			<-c.done
+		}
+	}
+	e.cancel()
+	e.running.Wait()
+	e.events.close()
+	return errors.Join(errs...)
+}
+
+func (c *conversation) keepReply() {
+	if t := c.turn; t != nil && t.reply != nil {
+		c.check(c.e.whales.SaveStreaming(c.e.ctx, t.reply.id, t.reply.text))
+	}
+}
+
+// spawn runs f on a goroutine that Close waits for.
+func (e *Engine) spawn(f func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed {
+		return
+	}
+	e.running.Go(f)
+}
+
+// read hands every signal of dsh to whom it concerns, and never waits for them.
+func (e *Engine) read() {
+	signals := e.cfg.Harness.Signals()
+	for {
+		select {
+		case <-e.stopReading:
+			return
+		case s, ok := <-signals:
+			if !ok {
+				return
+			}
+			if g, ok := s.What.(Gone); ok {
+				e.keeper.gone(g.Detail)
+				continue
+			}
+			id, ok := e.sessions.watch(s)
+			if !ok {
+				continue // a session that was replaced, or of a deleted whale
+			}
+			if c, err := e.conversation(id); err == nil {
+				c.post(func() { c.handle(s.Session, s.What) })
+			}
+		}
+	}
+}
+
+func (e *Engine) conversation(whaleID int64) (*conversation, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch c := e.byWhale[whaleID]; {
+	case !e.started || e.closed:
+		return nil, ErrClosed
+	case c == nil:
+		return nil, whale.ErrWhaleNotFound
+	default:
+		return c, nil
+	}
+}
+
+func (e *Engine) isOpen() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.started && !e.closed
+}
+
+// pod gives the conversations in the order of their whales.
+func (e *Engine) pod() []*conversation {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]*conversation, 0, len(e.byWhale))
+	for _, id := range slices.Sorted(maps.Keys(e.byWhale)) {
+		out = append(out, e.byWhale[id])
+	}
+	return out
+}
+
+func (e *Engine) adopt(c *conversation) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.started || e.closed {
+		return ErrClosed
+	}
+	e.byWhale[c.whale] = c
+	e.running.Go(c.run)
+	return nil
+}
+
+// token gives a whale's token for the tools, the same for as long as the
+// engine runs.
+func (e *Engine) token(whaleID int64) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.tokens[whaleID] == "" {
+		e.tokens[whaleID] = e.tools.Grant(whaleID)
+	}
+	return e.tokens[whaleID]
+}
+
+// toolsConnected is told by the tool server and must not hold it up.
+func (e *Engine) toolsConnected(whaleID int64, connected bool) {
+	if c, err := e.conversation(whaleID); err == nil && connected {
+		c.post(func() {
+			e.health.clear(whaleID, NoMemory)
+			c.next()
+		})
+	}
+}
+
+// Subscribe starts a stream of events. Subscribe first and read after, so that
+// nothing falls in between.
+func (e *Engine) Subscribe() *Subscription { return e.events.subscribe() }
+
+type (
+	// SearchQuery says what to look for in what was said.
+	SearchQuery = whale.SearchQuery
+	// SnippetPart is a piece of a found message, marked when it matches.
+	SnippetPart = search.Part
+)
+
+// Found is a message that matches.
+type Found struct {
+	Message Message
+	Snippet []SnippetPart
+}
+
+// Search looks through the conversations, the closest matches first.
+func (e *Engine) Search(ctx context.Context, q SearchQuery) ([]Found, error) {
+	hits, err := e.whales.Search(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Found, len(hits))
+	for i, h := range hits {
+		m, err := e.view(ctx, h.Message)
+		if err != nil {
+			return nil, fmt.Errorf("engine: message %d: %w", h.Message.ID, err)
+		}
+		out[i] = Found{m, h.Snippet}
+	}
+	return out, nil
+}

@@ -1,0 +1,260 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/whale"
+)
+
+// The words of the business packages the interface needs, so that it knows
+// only this package.
+type (
+	Kind       = whale.Kind
+	State      = whale.State
+	Attachment = whale.Attachment
+	Permission = whale.Permission
+	Avatar     = whale.Avatar
+	Memory     = memory.Memory
+	AskKind    = approval.Kind
+	AskStatus  = approval.Status
+)
+
+// Message is one line of a conversation as the interface shows it.
+type Message struct {
+	ID      int64
+	WhaleID int64
+	Kind    Kind
+	State   State
+	// Text is what was said, or a sentence for a notice.
+	Text        string
+	Attachments []Attachment
+	Amends      int64 // the message this one takes the place of, 0 for none
+	At          time.Time
+
+	Tool   *ToolUse // for whale.KindTool
+	Ask    *Ask     // for whale.KindApproval and whale.KindQuestion
+	Notice *Notice  // for whale.KindSystem
+}
+
+// ToolUse is one thing the whale did with a tool.
+type ToolUse struct {
+	Tool    string
+	Args    json.RawMessage
+	Summary string // the command, file or query, on one line
+	Output  string // cut when long
+	Failed  bool
+}
+
+// Ask is a request for approval or a question.
+type Ask struct {
+	ID        int64
+	WhaleID   int64
+	MessageID int64 // its card, 0 when not known
+	Kind      AskKind
+	Status    AskStatus
+	Tool      string
+	// Text is the whale's reason, or the question.
+	Text string
+	// Args is what the tool would be called with. Unseen says that it could
+	// not be found out: the card must say so.
+	Args    json.RawMessage
+	Unseen  bool
+	Choices []Choice
+	Answer  string
+	At      time.Time
+}
+
+// NoticeKind says what the application reports in a conversation.
+type NoticeKind string
+
+const (
+	NoticeStopped     NoticeKind = "stopped"      // everything has ended
+	NoticeNotStopped  NoticeKind = "not_stopped"  // Left goes on
+	NoticeCutOff      NoticeKind = "cut_off"      // dsh or the app went away in the middle
+	NoticeLapsed      NoticeKind = "lapsed"       // requests nobody can answer any more
+	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
+	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
+	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
+	NoticeOverLimit   NoticeKind = "over_limit"   // the day's unwatched spending is used up
+	NoticeMemory      NoticeKind = "memory"       // see Memory
+)
+
+// Notice is what the application itself put into the conversation.
+type Notice struct {
+	Kind    NoticeKind    `json:"kind"`
+	Did     []string      `json:"did,omitempty"`  // done before the stop
+	Left    []string      `json:"left,omitempty"` // could not be stopped
+	Asks    []int64       `json:"asks,omitempty"`
+	Problem Problem       `json:"problem,omitempty"`
+	Detail  string        `json:"detail,omitempty"`
+	Memory  *MemoryChange `json:"memory,omitempty"`
+}
+
+// MemoryChange is one memory the whale wrote or changed.
+type MemoryChange struct {
+	ChangeID int64         `json:"change_id"`
+	MemoryID int64         `json:"memory_id"`
+	Op       string        `json:"op"` // add, edit, delete, restore, pin, unpin
+	Content  string        `json:"content"`
+	Was      string        `json:"was,omitempty"` // the text it replaces
+	Quote    string        `json:"quote,omitempty"`
+	Origin   memory.Origin `json:"origin"`
+	Resident bool          `json:"resident"`
+	Profile  bool          `json:"profile"`
+	Undone   bool          `json:"undone,omitempty"`
+}
+
+// toolData and toolResult are how tool activity is stored. The result goes
+// into the body, since whale keeps the data of a tool line as it was.
+type toolData struct {
+	Tool string `json:"tool"`
+	Args string `json:"args"`
+}
+
+type toolResult struct {
+	Output string `json:"output"`
+	Failed bool   `json:"failed"`
+}
+
+type userData struct {
+	Amends int64 `json:"amends"`
+}
+
+// view turns a stored message into what the interface shows.
+func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
+	out := Message{ID: m.ID, WhaleID: m.WhaleID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments, At: m.CreatedAt}
+	switch m.Kind {
+	case whale.KindUser:
+		if len(m.Data) > 0 {
+			var d userData
+			if err := json.Unmarshal(m.Data, &d); err != nil {
+				return out, err
+			}
+			out.Amends = d.Amends
+		}
+	case whale.KindWhale:
+		if m.State == whale.StateStreaming {
+			if text, ok := e.live.get(m.ID); ok {
+				out.Text = text
+			}
+		}
+	case whale.KindTool:
+		var d toolData
+		if err := json.Unmarshal(m.Data, &d); err != nil {
+			return out, err
+		}
+		out.Text = ""
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args))}
+		if m.Body != "" {
+			var r toolResult
+			if err := json.Unmarshal([]byte(m.Body), &r); err != nil {
+				return out, err
+			}
+			out.Tool.Output, out.Tool.Failed = r.Output, r.Failed
+		}
+	case whale.KindApproval, whale.KindQuestion:
+		r, err := e.approvals.Get(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
+		a, err := viewAsk(r)
+		if err != nil {
+			return out, err
+		}
+		a.MessageID = m.ID
+		out.Ask = &a
+	case whale.KindSystem:
+		if err := json.Unmarshal(m.Data, &out.Notice); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// askDetail is what approval keeps to show: the arguments of the tool, or the
+// question with its choices.
+type askDetail struct {
+	Header  string   `json:"header,omitempty"`
+	Choices []Choice `json:"choices,omitempty"`
+}
+
+func viewAsk(r approval.Request) (Ask, error) {
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
+	if r.Kind == approval.KindApproval {
+		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
+		return a, nil
+	}
+	var d askDetail
+	if err := json.Unmarshal(r.Detail, &d); err != nil {
+		return a, err
+	}
+	a.Choices = d.Choices
+	return a, nil
+}
+
+func rawArgs(s string) json.RawMessage {
+	if !json.Valid([]byte(s)) {
+		return nil
+	}
+	return json.RawMessage(s)
+}
+
+// summary is the part of a call that says most, on one line.
+func summary(args json.RawMessage) string {
+	var a map[string]any
+	if json.Unmarshal(args, &a) != nil {
+		return ""
+	}
+	for _, key := range []string{"command", "file_path", "path", "pattern", "query", "url", "content", "title", "id"} {
+		switch v := a[key].(type) {
+		case string:
+			if v != "" {
+				return cut(oneLine(v), 200)
+			}
+		case float64:
+			b, _ := json.Marshal(v)
+			return "#" + string(b)
+		}
+	}
+	return ""
+}
+
+// Messages gives the limit messages of a conversation before one, or the
+// newest for 0, oldest first.
+func (e *Engine) Messages(ctx context.Context, whaleID, before int64, limit int) ([]Message, error) {
+	return e.page(ctx, func() ([]whale.Message, error) { return e.whales.Before(ctx, whaleID, 0, before, limit) })
+}
+
+// MessagesAfter gives the limit messages after one, oldest first.
+func (e *Engine) MessagesAfter(ctx context.Context, whaleID, after int64, limit int) ([]Message, error) {
+	return e.page(ctx, func() ([]whale.Message, error) { return e.whales.After(ctx, whaleID, 0, after, limit) })
+}
+
+func (e *Engine) page(ctx context.Context, read func() ([]whale.Message, error)) ([]Message, error) {
+	ms, err := read()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Message, 0, len(ms))
+	for _, m := range ms {
+		v, err := e.view(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// Message gives one message.
+func (e *Engine) Message(ctx context.Context, id int64) (Message, error) {
+	m, err := e.whales.Message(ctx, id)
+	if err != nil {
+		return Message{}, err
+	}
+	return e.view(ctx, m)
+}

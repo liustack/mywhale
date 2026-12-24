@@ -1,0 +1,3 @@
+<mywhale-note>
+Your last turn was cut off by an error on the way to the model. The user asked the app to try again. Go on with what they last asked for. Check what was already done before you do it a second time.
+</mywhale-note>

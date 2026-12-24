@@ -1,0 +1,31 @@
+// Package app 是窗口和界面。界面要的数据和动作都从 Services 里的小接口来，
+// 真引擎和演示用的假数据各实现一份。
+package app
+
+import (
+	"time"
+
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/whales"
+)
+
+// Services 是界面依赖的全部东西。
+type Services struct {
+	Whales        whales.Pod
+	Conversations chat.Conversations
+	Desk          approvals.Desk
+	Pending       pending.Tray
+	Tasks         tasks.Board
+	Memories      memories.Book
+	Routines      routines.Book
+	Artifacts     artifacts.Shelf
+	Health        health.Monitor
+	Now           func() time.Time
+}

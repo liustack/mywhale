@@ -44,8 +44,11 @@ type Segment struct {
 	ID      int64
 	WhaleID int64
 	// TaskID is the long task the session works on, 0 for the main
-	// conversation.
-	TaskID       int64
+	// conversation and for threads.
+	TaskID int64
+	// ThreadID is the message whose thread the session talks in, 0 for the
+	// main conversation and for long tasks.
+	ThreadID     int64
 	SessionID    string // dsh's own
 	StartedAt    time.Time
 	EndedAt      time.Time // zero while it is open
@@ -55,14 +58,14 @@ type Segment struct {
 	WindowTokens int64
 }
 
-const segmentColumns = `id, whale_id, task_id, session_id, started_at, ended_at, end_reason, handoff, used_tokens, window_tokens`
+const segmentColumns = `id, whale_id, task_id, thread_id, session_id, started_at, ended_at, end_reason, handoff, used_tokens, window_tokens`
 
 func getSegment(ctx context.Context, q querier, where string, arg any) (Segment, error) {
 	var g Segment
 	var started int64
 	var ended sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT `+segmentColumns+` FROM segments WHERE `+where, arg).Scan(
-		&g.ID, &g.WhaleID, &g.TaskID, &g.SessionID, &started, &ended, &g.EndReason, &g.Handoff, &g.UsedTokens, &g.WindowTokens)
+		&g.ID, &g.WhaleID, &g.TaskID, &g.ThreadID, &g.SessionID, &started, &ended, &g.EndReason, &g.Handoff, &g.UsedTokens, &g.WindowTokens)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Segment{}, ErrSegmentNotFound
 	}
@@ -109,7 +112,7 @@ func (s *Store) OpenSegment(ctx context.Context, whaleID, taskID int64, sessionI
 }
 
 func currentSegment(ctx context.Context, q querier, whaleID int64) (Segment, error) {
-	return getSegment(ctx, q, `whale_id = ? AND task_id = 0 AND ended_at IS NULL`, whaleID)
+	return getSegment(ctx, q, `whale_id = ? AND task_id = 0 AND thread_id = 0 AND ended_at IS NULL`, whaleID)
 }
 
 // CurrentSegment gives the open session of the main conversation, if any.
