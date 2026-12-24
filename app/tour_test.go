@@ -164,3 +164,32 @@ func TestTourInAction(t *testing.T) {
 		sd.Close()
 	}
 }
+
+// TestTourMotion 把几个动效一帧一帧拍下来，每帧 16 毫秒。
+func TestTourMotion(t *testing.T) {
+	if os.Getenv("MYWHALE_SHOTS") == "" {
+		t.Skip("要看图才跑")
+	}
+	film := func(d *desk, name string, every int) {
+		for i := range 9 {
+			d.shoot(t, "film-"+name+"-"+string(rune('0'+i)))
+			for range every {
+				d.Frame()
+			}
+		}
+	}
+	d := open(t, setup{history: 40})
+	d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+	film(d, "panel", 3)
+	d = open(t, setup{history: 40})
+	d.Key(ui.Cmd, ui.KeyEnter)
+	film(d, "approve", 3)
+	d = open(t, setup{history: 40, saved: app.Saved{Whale: fake.Keeper}})
+	d.Type("今晚多看一次")
+	d.Advance(time.Second)
+	d.Key(0, ui.KeyEnter)
+	film(d, "send", 2)
+	d = open(t, setup{history: 40})
+	d.Type("等")
+	film(d, "morph", 1)
+}
