@@ -39,10 +39,14 @@ var (
 	Chosen  = s.LightDark(s.RGBA(19, 32, 43, 0.085), s.RGBA(214, 230, 242, 0.12))
 )
 
+// GlassTint 给系统玻璃上一层我们的墨色。系统自己的深色玻璃偏亮偏灰，小字看不清。
+var GlassTint = s.LightDark(s.RGBA(245, 248, 250, 0.45), s.RGBA(16, 24, 31, 0.80))
+
 // 玻璃的边和影子。浅色底上玻璃自己不显，靠这两样浮起来。
 var (
 	GlassLine = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.06))
 	Float     = s.BoxShadow{Y: 6, Blur: 20, Spread: -4, Color: s.LightDark(s.RGBA(19, 32, 43, 0.14), s.RGBA(0, 0, 0, 0.45))}
+	Scrim     = s.LightDark(s.RGBA(19, 32, 43, 0.18), s.RGBA(0, 0, 0, 0.45)) // 办事的小窗口后面压暗
 	Lift      = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(19, 32, 43, 0.26), s.RGBA(0, 0, 0, 0.6))}
 )
 
@@ -59,6 +63,8 @@ var (
 	Coral        = pair("#bf2c2c", "#ff7b72") // 出错了
 	CoralWash    = s.LightDark(s.RGBA(191, 44, 44, 0.09), s.RGBA(255, 123, 114, 0.14))
 	Accent       = s.Palette.Accent
+	AccentWash   = s.LightDark(s.RGBA(40, 110, 200, 0.08), s.RGBA(110, 170, 240, 0.12)) // 拖着文件经过
+	FoundWash    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34))   // 找到的字，和系统一样是黄的
 )
 
 // 字号。对话正文比控件大一号，读得久。
@@ -88,8 +94,8 @@ var (
 // BodyLeading 是正文行高，是字体自身行高的倍数。
 const BodyLeading float32 = 1.32
 
-// CodeLeading 是代码和差异的行高，DIP。
-const CodeLeading float32 = 19
+// CodeLeading 是代码和差异的行高，也是倍数。
+const CodeLeading float32 = 1.5
 
 // 间距，四的倍数，加一个 2 用来贴近。
 const (
@@ -113,25 +119,41 @@ const (
 	RadiusRound   float32 = 999
 )
 
+// EdgeSolid 是滚动边缘里全实的占几成。
+const EdgeSolid float32 = 0.4
+
 // 尺寸。
 const (
-	WindowWidth    float32 = 1240
-	WindowHeight   float32 = 820
-	WindowMinWidth float32 = 560
+	WindowWidth     float32 = 1240
+	WindowHeight    float32 = 820
+	WindowMinWidth  float32 = 560
+	WindowMinHeight float32 = 420
 
 	SidebarWidth   float32 = 264
 	InspectorWidth float32 = 296
-	PanelInset     float32 = 8 // 玻璃面板离窗口边
+	PanelInset     float32 = 8  // 玻璃面板离窗口边
+	PanelHead      float32 = 36 // 左栏顶上一行，和红绿灯同一条中线
 	BarHeight      float32 = 52
 	Column         float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
 	BubbleShare    float32 = 78  // 你的话最宽占这一栏的百分之几
 	RowHeight      float32 = 56
+	RowInset       float32 = 10
+	TrayRow        float32 = 38
+	Capsule        float32 = 38 // 顶上正中的胶囊和查找条
+	ComposerOut    float32 = 0  // 输入区比正文栏每边宽出多少
+	FindWidth      float32 = 180
+	LineSmall      float32 = 18 // 小字一行，也是计数的高度
+	SheetSmall     float32 = 320
+	JumpWidth      float32 = 560
+	JumpHeight     float32 = 380
 	Control        float32 = 28
 	LineRow        float32 = 34 // 卡片里一行文件、一个输入框
 	Composer       float32 = 44
 	FaceRow        float32 = 36
 	FaceBar        float32 = 28
+	FaceSmall      float32 = 24
 	FaceInline     float32 = 18
+	FacePanel      float32 = 64
 	FaceHero       float32 = 88
 	SendButton     float32 = 30
 	StopSquare     float32 = 10
@@ -161,6 +183,9 @@ var (
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
+
+// Dimmed 是窗口在后面时，左栏淡到几成。
+const Dimmed float32 = 0.55
 
 // PressScale 是按下时缩到多少。
 const PressScale float32 = 0.97

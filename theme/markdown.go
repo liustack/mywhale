@@ -2,22 +2,36 @@ package theme
 
 import (
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/syntax"
 )
 
+// tokens 是代码的颜色，只给四类字上色，其余都是正文色。
+var tokens = map[syntax.TokenKind]s.Color{
+	syntax.TokenKeyword: pair("#1f6a8c", "#7cc4e0"),
+	syntax.TokenString:  Moss,
+	syntax.TokenNumber:  pair("#9a5b13", "#e0b074"),
+	syntax.TokenComment: Tertiary,
+}
+
+// Diff 是差异视图的颜色：增是苔绿，减是红，和数字的颜色同一套。
+func Diff() *editor.Theme {
+	t := &editor.Theme{Background: Canvas, Text: Text, LineNumber: Tertiary, Added: Moss, Deleted: Coral, Modified: Secondary,
+		MatchingBracket: s.RGBA(0, 0, 0, 0.004)} // 只读的，不用框出光标旁的括号。全透明会被当成没写
+	for k := range t.Tokens {
+		t.Tokens[k].Color = Text
+	}
+	t.Tokens[syntax.TokenComment].Color = Tertiary // 别的不上色，红绿只留给增和减
+	return t
+}
+
 // Markdown 是鲸鱼的话的排法。代码只用三种颜色，不抢正文。
 func Markdown() *markdown.Theme {
 	code := &markdown.CodeColors{Text: Text}
-	paint := func(c s.Color, kinds ...syntax.TokenKind) {
-		for _, k := range kinds {
-			code.Tokens[k].Color = c
-		}
+	for k, c := range tokens {
+		code.Tokens[k].Color = c
 	}
-	paint(pair("#1f6a8c", "#7cc4e0"), syntax.TokenKeyword)
-	paint(Moss, syntax.TokenString)
-	paint(pair("#9a5b13", "#e0b074"), syntax.TokenNumber)
-	paint(Tertiary, syntax.TokenComment)
 	return &markdown.Theme{
 		FontSize: SizeBody, LineHeight: BodyLeading, CodeLineHeight: 1.36,
 		Text: Text, Muted: Secondary, Link: Accent, Strong: Text, StrongWeight: s.Semibold,
