@@ -1,0 +1,40 @@
+package app_test
+
+import (
+	"runtime"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/golden"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/fake"
+)
+
+// 基准截图，浅色深色各一套。改了外观就用 MYGO_UPDATE_GOLDEN=1 重出，看过再提交。
+func TestLook(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("字体和图标只在 macOS 上是这个样子")
+	}
+	scenes := map[string]struct {
+		saved app.Saved
+		do    func(d *desk)
+	}{
+		"main":     {},
+		"approval": {saved: app.Saved{Whale: fake.Writer}},
+		"largest":  {saved: app.Saved{TextSize: 21}},
+		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
+		"tray":     {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
+	}
+	for name, sc := range scenes {
+		for tag, dark := range map[string]bool{"light": false, "dark": true} {
+			t.Run(name+"-"+tag, func(t *testing.T) {
+				d := open(t, setup{dark: dark, history: 40, saved: sc.saved, still: true})
+				if sc.do != nil {
+					sc.do(d)
+				}
+				d.Advance(settle)
+				golden.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+			})
+		}
+	}
+}
