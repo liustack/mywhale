@@ -1,0 +1,239 @@
+package tools
+
+import (
+	"context"
+	"time"
+)
+
+// Caller is who is calling.
+type Caller struct {
+	WhaleID int64
+	// TaskID is the long task the call comes from, 0 for the main chat. The
+	// model reports it, since both use the whale's token: the Backend checks
+	// that the task is this whale's, and must not treat 0 as proof that the
+	// call is from the main chat.
+	TaskID int64
+}
+
+// Backend does what the tools promise. The engine implements it.
+//
+// An error that is or wraps a Refusal is shown to the model as it is. Every
+// call must return well within the 60 seconds dsh waits: whatever needs the
+// user or another whale is only started here.
+type Backend interface {
+	// SearchMemory looks in the whale's own memories and the profile.
+	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]Memory, error)
+	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)
+	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
+
+	// SearchHistory and ReadHistory look in the whale's conversation with the
+	// user.
+	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Message, error)
+	// ReadHistory returns the messages around one, oldest first.
+	ReadHistory(ctx context.Context, c Caller, w HistoryWindow) ([]Message, error)
+
+	StartTask(ctx context.Context, c Caller, n NewTask) (Task, error)
+	// ListTasks returns the whale's long tasks.
+	ListTasks(ctx context.Context, c Caller) ([]Task, error)
+	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.
+	ReportProgress(ctx context.Context, c Caller, note string) error
+	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
+
+	CreateRoutine(ctx context.Context, c Caller, r RoutineSpec) (Routine, error)
+	ListRoutines(ctx context.Context, c Caller) ([]Routine, error)
+	UpdateRoutine(ctx context.Context, c Caller, r RoutineChange) (Routine, error)
+	DeleteRoutine(ctx context.Context, c Caller, id int64) error
+	RunRoutine(ctx context.Context, c Caller, id int64) error
+
+	// ListWhales returns every whale, the caller included.
+	ListWhales(ctx context.Context, c Caller) ([]Whale, error)
+	AskWhale(ctx context.Context, c Caller, a Ask) error
+	ProposeWhale(ctx context.Context, c Caller, p Proposal) error
+
+	Present(ctx context.Context, c Caller, d Delivery) error
+	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
+}
+
+// MemoryQuery is a search of memories.
+type MemoryQuery struct {
+	Query string
+	Limit int
+}
+
+// Memory is one remembered statement.
+type Memory struct {
+	ID       int64
+	Kind     string // one of Kinds
+	Content  string
+	Profile  bool   // about the user, shared by all whales
+	Origin   string // "user", "inferred" or "external"
+	Resident bool
+	Updated  time.Time
+}
+
+// Kinds of memory.
+var Kinds = []string{"fact", "agreement", "correction"}
+
+// MemoryDraft is a memory a whale asks to write.
+type MemoryDraft struct {
+	Kind       string
+	Content    string
+	Quote      string // what the model claims the user said, may be empty
+	AboutUser  bool
+	Resident   bool
+	Importance int   // 1 to 5, 0 for the default
+	Replaces   int64 // 0 for none
+}
+
+// Actions of a MemoryChange.
+var Actions = []string{"edit", "delete", "restore", "pin", "unpin"}
+
+// MemoryChange changes one memory.
+type MemoryChange struct {
+	ID      int64
+	Action  string // one of Actions
+	Content string // for edit
+}
+
+// MemoryResult is a memory after a write or a change.
+type MemoryResult struct {
+	Memory Memory
+	// NotResident says why a memory asked to be resident is not, empty
+	// otherwise.
+	NotResident string
+	Replaced    int64 // the memory this one took the place of, 0 for none
+}
+
+// HistoryQuery is a full text search of what was said.
+type HistoryQuery struct {
+	Query  string
+	From   time.Time // start of the first day, zero for no bound
+	Before time.Time // start of the day after the last one, zero for no bound
+	Limit  int
+}
+
+// HistoryWindow asks for a message with Around messages on each side.
+type HistoryWindow struct {
+	ID     int64
+	Around int
+}
+
+// Message is one thing said.
+type Message struct {
+	ID       int64
+	FromUser bool
+	Author   string // when not from the user: empty for this whale, else who
+	Text     string
+	At       time.Time
+}
+
+// NewTask is a long task to start.
+type NewTask struct {
+	Title      string
+	Brief      string
+	Folder     string // where to work, empty for the task's own
+	TokenLimit int64  // 0 for no limit of its own
+}
+
+// Task is a long task.
+type Task struct {
+	ID    int64
+	Title string
+	// Phase is running, awaiting_approval, awaiting_answer, awaiting_review,
+	// verified, claimed, failed, interrupted or stopped.
+	Phase   string
+	Tokens  int64 // spent so far
+	Summary string
+	// Problems says, after FinishTask, which evidence did not count and why.
+	Problems []string
+}
+
+// TaskFinish closes the task in Caller.TaskID.
+type TaskFinish struct {
+	Summary  string
+	Failed   bool // the whale says it could not do it
+	Evidence []Evidence
+}
+
+// Kinds of evidence.
+var EvidenceKinds = []string{"file", "command", "link"}
+
+// Evidence is one piece of proof the model hands in. Nothing in it is checked
+// yet.
+type Evidence struct {
+	Kind    string `json:"kind"` // one of EvidenceKinds
+	Path    string `json:"path"` // file
+	Command string `json:"command"`
+	Output  string `json:"output"` // an excerpt of what Command printed
+	URL     string `json:"url"`
+}
+
+// Trigger says what starts a routine. Exactly one of Cron, At and Folder is
+// set.
+type Trigger struct {
+	Cron    string    // five fields, in the routine's zone
+	At      time.Time // once
+	Folder  string    // when files in it change
+	Pattern string    // file names in Folder, empty for any
+}
+
+// RoutineSpec is what a routine is made of.
+type RoutineSpec struct {
+	Title      string
+	Prompt     string // what the whale is told when it fires
+	Trigger    Trigger
+	Timezone   string        // IANA name, empty for the user's
+	TokenLimit int64         // per run, 0 for no limit of its own
+	StaleAfter time.Duration // a missed run older than this is skipped, 0 for never
+}
+
+// Routine is a stored routine.
+type Routine struct {
+	ID int64
+	RoutineSpec
+	Paused bool
+	Next   time.Time // zero when nothing is scheduled
+}
+
+// RoutineChange changes the fields that are not nil.
+type RoutineChange struct {
+	ID         int64
+	Paused     *bool
+	Title      *string
+	Prompt     *string
+	Trigger    *Trigger
+	Timezone   *string
+	TokenLimit *int64
+	StaleAfter *time.Duration
+}
+
+// Whale is one of the whales.
+type Whale struct {
+	ID   int64
+	Name string
+	Duty string
+}
+
+// Ask is a message handed to another whale.
+type Ask struct {
+	WhaleID int64
+	Message string
+}
+
+// Proposal is a whale the user is asked to create.
+type Proposal struct {
+	Name string
+	Duty string
+}
+
+// Delivery is finished files for the user.
+type Delivery struct {
+	Paths []string
+	Note  string
+}
+
+// FolderRequest asks the user to let the whale into a folder.
+type FolderRequest struct {
+	Path   string
+	Reason string
+}

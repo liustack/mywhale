@@ -1,0 +1,83 @@
+package tools
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+func (s *Server) addWhaleTools() {
+	add(s, "whale_list",
+		"List all whales and what each one looks after. Use it before whale_ask to find the right one, "+
+			"and before whale_propose to make sure no whale already covers that work.",
+		object(props{}),
+		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
+			whales, err := s.cfg.Backend.ListWhales(ctx, c)
+			if err != nil {
+				return "", err
+			}
+			lines := make([]string, len(whales))
+			for i, w := range whales {
+				you := ""
+				if w.ID == c.WhaleID {
+					you = " (you)"
+				}
+				lines[i] = fmt.Sprintf("#%d %s%s: %s", w.ID, oneLine(w.Name), you, oneLine(w.Duty))
+			}
+			return strings.Join(lines, "\n"), nil
+		})
+
+	add(s, "whale_ask",
+		"Hand a message to another whale. It works on it and its reply comes to you later, so this returns at once. "+
+			"Use it when the matter belongs to that whale's duty. It costs the user money, so do not use it for what you can do yourself, "+
+			"and do not send thanks or acknowledgements.",
+		object(props{
+			"whale_id": number("Number of the other whale, from whale_list."),
+			"message":  str("What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.", MaxAsk),
+			"task_id":  taskArg(),
+		}, "whale_id", "message"),
+		func(ctx context.Context, c Caller, a struct {
+			WhaleID int64  `json:"whale_id"`
+			Message string `json:"message"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("whale_id", a.WhaleID)
+			if a.WhaleID == c.WhaleID {
+				v.fail("whale_id %d: that is you, ask another whale.", a.WhaleID)
+			}
+			v.text("message", &a.Message, MaxAsk, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.AskWhale(ctx, c, Ask{WhaleID: a.WhaleID, Message: a.Message}); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Sent to whale #%d. Its reply will come to you later, do not wait or send it again.", a.WhaleID), nil
+		})
+
+	add(s, "whale_propose",
+		"Suggest a new whale to the user, for a lasting area of work that deserves its own memory and chat. "+
+			"Not for a one off job, use task_start for that. Nothing is created unless the user agrees on the card.",
+		object(props{
+			"name":    str("Short name for the new whale, in the user's language.", MaxName),
+			"duty":    str("What it looks after, in the user's language.", MaxDuty),
+			"task_id": taskArg(),
+		}, "name", "duty"),
+		func(ctx context.Context, c Caller, a struct {
+			Name string `json:"name"`
+			Duty string `json:"duty"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.text("name", &a.Name, MaxName, true)
+			v.text("duty", &a.Duty, MaxDuty, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.ProposeWhale(ctx, c, Proposal{Name: a.Name, Duty: a.Duty}); err != nil {
+				return "", err
+			}
+			return "The user sees a card. The whale is created only if they agree.", nil
+		})
+}

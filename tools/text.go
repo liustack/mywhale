@@ -1,0 +1,67 @@
+package tools
+
+import (
+	"strings"
+	"time"
+)
+
+// Limits on text from the model, in characters, and on result counts.
+const (
+	MaxQuery  = 200
+	MaxMemory = 500
+	MaxQuote  = 500
+	MaxPath   = 1024
+
+	MaxTitle    = 80
+	MaxBrief    = 8000
+	MaxProgress = 200
+	MaxSummary  = 2000
+	MaxEvidence = 20
+	MaxCommand  = 1000
+	MaxExcerpt  = 2000
+	MaxURL      = 2000
+	MaxPrompt   = 4000
+	MaxCron     = 100
+	MaxPattern  = 100
+	MaxName     = 40
+	MaxDuty     = 500
+	MaxAsk      = 4000
+	MaxFiles    = 20
+	MaxNote     = 200
+	MaxReason   = 300
+	// Longer routine prompts are cut in the list.
+	ListExcerpt = 200
+
+	DefaultAround = 4
+	MaxAround     = 20
+	// Longer messages are cut in results.
+	SearchExcerpt = 300
+	ReadExcerpt   = 2000
+
+	DefaultResults = 8
+	MaxResults     = 30
+)
+
+// date and minute show a time in the user's zone, with the weekday so that
+// neither the model nor the user has to work it out.
+func (s *Server) date(t time.Time) string { return t.In(s.cfg.Location).Format("Mon 2006-01-02") }
+
+// oneLine keeps a list at one line per item, and keeps text that came from
+// outside from passing for another item.
+func oneLine(t string) string { return strings.Join(strings.Fields(t), " ") }
+
+func (s *Server) minute(t time.Time) string {
+	return t.In(s.cfg.Location).Format("Mon 2006-01-02 15:04")
+}
+
+// cut keeps the first n characters and says that there were more, so that a
+// cut message is not quoted as if whole.
+func cut(t string, n int) string {
+	if r := []rune(t); len(r) > n {
+		return string(r[:n]) + " [cut]"
+	}
+	return t
+}
+
+// sentence joins a heading and free text without doubling the full stop.
+func sentence(t string) string { return strings.TrimRight(oneLine(t), ".。") }
