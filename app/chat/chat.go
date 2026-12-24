@@ -91,6 +91,7 @@ type Entry struct {
 	File     *artifacts.File
 	Notice   NoticeKind
 	Detail   string // 提示的补充，停下时列已经做了什么
+	Undo     bool   // 提示说的那件事能撤销
 }
 
 // Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。
@@ -148,8 +149,10 @@ type Conversations interface {
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
 	Retry(whale, entry int64) error
-	// Amend 改上一句再发一遍。
-	Amend(whale, entry int64, text string) error
+	// Amend 改上一句再发一遍。原来带的附件还在，d 里的加在后面。
+	Amend(whale, entry int64, d Draft) error
+	// Undo 撤销一行提示说的那件事，那一行的 Undo 是真的才能叫。
+	Undo(whale, entry int64) error
 	Stop(whale int64) error
 	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
 	Draft(whale int64) string

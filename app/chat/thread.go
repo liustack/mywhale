@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/kit"
 )
 
 // page 是一次取多少条旧消息，near 是离最早一条还有几行时去取。
@@ -153,21 +154,27 @@ func (t *Thread) apply(ev Event) {
 	}
 }
 
-// Send 把草稿发出去，并回到最新。
-func (t *Thread) Send(text string) {
+// Send 把草稿发出去，并回到最新。没交出去就说一声，草稿留在原处，返回 false。
+func (t *Thread) Send(text string) bool {
 	d := Draft{Text: trim(text), Attachments: t.Files.Peek()}
 	if d.Empty() {
-		return
+		return false
 	}
+	var err error
 	if t.amending != 0 {
-		t.src.Amend(t.Whale, t.amending, d.Text)
-		t.amending = 0
+		err = t.src.Amend(t.Whale, t.amending, d)
 	} else {
-		t.src.Send(t.Whale, d)
+		err = t.src.Send(t.Whale, d)
 	}
+	if err != nil {
+		kit.Tell("没发出去", err)
+		return false
+	}
+	t.amending = 0
 	t.Text.Set("")
 	t.Files.Set(nil)
 	t.ToLatest()
+	return true
 }
 
 // Focus 把光标放回输入框。
@@ -176,7 +183,7 @@ func (t *Thread) Focus() { t.field.Focus() }
 // Stop 让鲸鱼停下。
 func (t *Thread) Stop() {
 	if t.Pace.Peek() == Busy {
-		t.src.Stop(t.Whale)
+		kit.Tell("没停下", t.src.Stop(t.Whale))
 	}
 }
 

@@ -504,14 +504,16 @@ func (t talks) Retry(whale, entry int64) error {
 	return nil
 }
 
-func (t talks) Amend(whale, entry int64, text string) error {
+func (t talks) Undo(int64, int64) error { return errNotFound }
+
+func (t talks) Amend(whale, entry int64, d chat.Draft) error {
 	t.w.mu.Lock()
 	e := t.w.entry(whale, entry)
 	if e == nil {
 		t.w.mu.Unlock()
 		return errNotFound
 	}
-	e.Text = text
+	e.Text, e.Attachments = d.Text, append(slices.Clone(e.Attachments), d.Attachments...)
 	t.w.mu.Unlock()
 	return t.Retry(whale, entry)
 }

@@ -129,7 +129,7 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 		pin = "取消置顶"
 	}
 	if !k.Main {
-		m.Item(pin).OnClick(func() { r.Pod.SetPinned(k.ID, !k.Pinned) })
+		m.Item(pin).OnClick(func() { kit.Tell("没改成", r.Pod.SetPinned(k.ID, !k.Pinned)) })
 	}
 	m.Item("改名").OnClick(func() { do.Rename(k) })
 	if !k.Main {

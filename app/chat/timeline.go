@@ -178,7 +178,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case File:
 					v.file(*e.File)
 				case Notice:
-					notice(e)
+					notice(t, e)
 				}
 			})
 		})
@@ -213,7 +213,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Coral)
 					ui.Text("没发出去").Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.TextColor(theme.Coral))
-					kit.Button("重试", kit.Quiet, func() { t.src.Retry(t.Whale, l.id) }).Style(s.Height(22), s.Padding(0, theme.SM))
+					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) }).Style(s.Height(22), s.Padding(0, theme.SM))
 				}).Role(ui.RoleStatus)
 			case Sending:
 				ui.Text("发送中").Style(theme.Caption).Role(ui.RoleStatus)
@@ -435,12 +435,12 @@ func (v *Stage) handoff(here int64, h Handover) {
 
 // file 是鲸鱼交的一个文件。点开，或者在访达里显示。
 func (v *Stage) file(f artifacts.File) {
-	card := ui.ButtonBase().Label("打开 "+f.Name).OnClick(func() { v.Shelf.Open(f.ID) }).
+	card := ui.ButtonBase().Label("打开 "+f.Name).OnClick(func() { kit.Tell("没打开", v.Shelf.Open(f.ID)) }).
 		Style(s.Gap(theme.MD), s.Align(s.Center), s.AlignSelf(s.Start), s.Padding(theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MinWidth(theme.Thumb*1.5), kit.Tactile,
 			s.Hover(s.Background(theme.Well)))
 	card.ContextMenu(func(m *ui.Menu) {
-		m.Item("打开").OnClick(func() { v.Shelf.Open(f.ID) })
-		m.Item("在访达里显示").OnClick(func() { v.Shelf.Reveal(f.ID) })
+		m.Item("打开").OnClick(func() { kit.Tell("没打开", v.Shelf.Open(f.ID)) })
+		m.Item("在访达里显示").OnClick(func() { kit.Tell("没打开", v.Shelf.Reveal(f.ID)) })
 	})
 	card.Children(func() {
 		artifacts.Thumb(FileIcon(f.Name))
@@ -452,7 +452,7 @@ func (v *Stage) file(f artifacts.File) {
 }
 
 // notice 是应用自己说的话，居中，不和对话混在一起。
-func notice(e Entry) {
+func notice(t *Thread, e Entry) {
 	icon, ink := "info.circle.fill", theme.Tertiary
 	switch e.Notice {
 	case NoticeStopped:
@@ -466,6 +466,9 @@ func notice(e Entry) {
 		ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
 			kit.Icon(icon, theme.IconNote, ink)
 			ui.Text(e.Text).Style(theme.Small)
+			if e.Undo {
+				kit.Button("撤销", kit.Quiet, func() { kit.Tell("没撤销", t.src.Undo(t.Whale, e.ID)) })
+			}
 		})
 		if e.Detail != "" {
 			ui.Text(e.Detail).Style(theme.Caption)

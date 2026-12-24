@@ -36,8 +36,9 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 					case keys(k):
 						return true
 					case k.Key == ui.KeyEnter && k.Mods == 0:
-						t.Send(k.Text())
-						k.SetText("")
+						if t.Send(k.Text()) {
+							k.SetText("")
+						}
 						return true
 					case k.Key == ui.KeyUp && k.Mods == 0 && k.Text() == "":
 						return t.Amend()

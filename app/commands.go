@@ -61,9 +61,7 @@ func (w *Window) Commands() []Group {
 				w.thread().Ask(id)
 				return
 			}
-			if err := do(id); err != nil {
-				w.c.AddToast(ui.Toast{Title: "没成", Description: err.Error(), Type: "error"})
-			}
+			kit.Tell("没成", do(id))
 		}
 	}
 	return []Group{
@@ -76,7 +74,7 @@ func (w *Window) Commands() []Group {
 			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: talking, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
 			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return talking() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
-				w.sv.Whales.SetPinned(k.ID, !k.Pinned)
+				kit.Tell("没改成", w.sv.Whales.SetPinned(k.ID, !k.Pinned))
 			}},
 			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return talking() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},

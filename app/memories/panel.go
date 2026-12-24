@@ -15,10 +15,10 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 	open := ui.NewSignal[int64](0)
 	forget := func(m Memory) {
 		if err := book.Forget(m.ID); err != nil {
-			c.AddToast(ui.Toast{Title: "没忘掉", Description: err.Error(), Type: "error"})
+			kit.Tell("没忘掉", err)
 			return
 		}
-		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { book.Restore(m.ID) })
+		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { kit.Tell("没找回来", book.Restore(m.ID)) })
 	}
 	kit.Section(kit.Memory, "记忆", func() int { return len(ms.Get()) }, func() {
 		ui.For(ms, func(m Memory) int64 { return m.ID }, func(m Memory) {
