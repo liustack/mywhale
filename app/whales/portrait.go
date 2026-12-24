@@ -173,7 +173,7 @@ var glyphs = func() map[State]*ui.Path {
 
 // corner 是小标的位置：圆心和半径。
 func corner(r ui.Rect) (x, y, radius float32) {
-	radius = r.W * theme.BadgeShare / 2
+	radius = min(r.W*theme.BadgeShare, theme.BadgeMax) / 2
 	return r.X + r.W - radius*0.72, r.Y + r.H - radius*0.72, radius
 }
 

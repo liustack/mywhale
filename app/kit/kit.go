@@ -51,8 +51,13 @@ func buttonLook(k Kind) (rest, over s.Color, ink s.Color) {
 	return theme.Pressed, theme.Chosen, theme.Text
 }
 
-// Button 是一个写着具体动作的按钮。hint 是它的快捷键，空着就不显示。
-func Button(label, hint string, k Kind, do func()) ui.Element {
+// Button 是一个写着具体动作的按钮。
+func Button(label string, k Kind, do func()) ui.Element {
+	return KeyButton(label, "", func() bool { return false }, k, do)
+}
+
+// KeyButton 还写着它的快捷键 keys，armed 为真时才写。
+func KeyButton(label, keys string, armed func() bool, k Kind, do func()) ui.Element {
 	rest, over, ink := buttonLook(k)
 	b := ui.ButtonBase().Label(label).OnClick(do).Style(
 		s.Height(theme.Control), s.Padding(0, theme.MD+theme.Hair), s.Gap(theme.SM), s.Radius(theme.RadiusRound), s.Shrink(0),
@@ -63,9 +68,9 @@ func Button(label, hint string, k Kind, do func()) ui.Element {
 			w = s.Regular
 		}
 		ui.Text(label).Style(s.FontSize(theme.SizeLabel), s.FontWeight(w), s.TextColor(ink), theme.OneLine)
-		if hint != "" {
-			ui.Text(hint).Style(s.FontSize(theme.SizeCaption), s.TextColor(ink), s.Opacity(0.6)).AccessHidden(true)
-		}
+		ui.Show(armed, func() {
+			ui.Text(keys).Style(s.FontSize(theme.SizeCaption), s.TextColor(ink), s.Opacity(0.6)).AccessHidden(true)
+		})
 	})
 	return b
 }
@@ -82,7 +87,7 @@ func IconButton(symbol, label string, do func()) ui.Element {
 // Glass 让一个元素变成浮在内容上的玻璃：工具栏、输入区、浮出来的小按钮。
 // 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。
 func Glass(el ui.Element, radius float32) ui.Element {
-	return el.Style(s.Radius(radius), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{})
+	return el.Style(s.Radius(radius), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{Tint: theme.GlassInk})
 }
 
 // Edge 盖在滚动内容的边上，让内容从控件底下淡出去，不画分割线。
@@ -209,6 +214,31 @@ func Drop(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 
 func sheet(panel ui.Element, width float32) {
 	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Lift))
+}
+
+// Toasts 摆窗口里的提示条。place 说它们排在哪一块，提示条贴着那一块的底，居中，
+// 不会盖住正在打字的输入框。
+func Toasts(place s.Attr) {
+	ui.ToastViewportBase(func(v ui.Element) {
+		v.PassThrough(true).Style(s.Position(s.Absolute), s.Align(s.Center), s.Gap(theme.SM), place)
+	}, func(t ui.ToastParts) {
+		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.MD), s.MinHeight(theme.Capsule), s.MaxWidth(s.Fill), s.Padding(theme.XS+1, theme.XS+1, theme.XS+1, theme.LG), s.Background(theme.Raised), Arrive)
+		t.Root.Children(func() {
+			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), s.PaddingRight(theme.MD)).Children(func() {
+				if t.Type == "error" {
+					Icon("exclamationmark.circle.fill", theme.IconBar, theme.Coral)
+				}
+				ui.Text(t.Title).Style(theme.Label, theme.OneLine, s.MinWidth(0))
+				if t.Description != "" {
+					ui.Text(t.Description).Style(theme.Small, theme.OneLine, s.MinWidth(0))
+				}
+			})
+			if t.Action != "" {
+				t.ActionButton().Style(s.Height(theme.Control), s.Padding(0, theme.MD+theme.Hair), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(theme.Pressed), s.Hover(s.Background(theme.Chosen)), Tactile).
+					Children(func() { ui.Text(t.Action).Style(theme.Label, s.FontWeight(s.Medium)) })
+			}
+		})
+	})
 }
 
 // Field 是一行的输入框。

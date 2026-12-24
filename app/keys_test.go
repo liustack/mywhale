@@ -452,3 +452,33 @@ func TestMenuListsEveryCommandOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
+	ask := func() {
+		t.Helper()
+		if err := d.RightClick("README 的英文版译好了"); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.ChooseMenuItem("删掉译员"); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(time.Second)
+	}
+	ask()
+	d.press(0, ui.KeyEnter)
+	if n := len(d.world.Services().Whales.Whales()); n != 7 {
+		t.Fatalf("回车就删掉了，还剩 %d 头", n)
+	}
+	ask()
+	if err := d.Click("删掉"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if d.HasText("译员") {
+		t.Error("删掉以后列表里还有它")
+	}
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
+		t.Errorf("正看着的那头删掉以后应当回到主鲸鱼，在 %q", got)
+	}
+}

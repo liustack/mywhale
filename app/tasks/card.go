@@ -105,8 +105,8 @@ func Card(task func() Task, board Board, now func() time.Time) {
 					ui.Text(func() string { return Meta(task(), now()) }).Style(theme.Caption, theme.Figures, theme.OneLine, s.Grow(1), s.MinWidth(0))
 					if p == AwaitingReview {
 						id := ui.Untrack(task).ID
-						kit.Button("退回去改", "", kit.Plain, func() { board.Return(id) })
-						kit.Button("算做完", "", kit.Prominent, func() { board.Accept(id) })
+						kit.Button("退回去改", kit.Plain, func() { board.Return(id) })
+						kit.Button("算做完", kit.Prominent, func() { board.Accept(id) })
 					}
 				})
 			})

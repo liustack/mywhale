@@ -29,7 +29,7 @@ func Gate(p Problem, m Monitor) {
 			Children(func() { kit.Icon(w.icon, theme.IconHero, theme.Secondary) })
 		ui.Text(w.title).Style(theme.Hero).Role(ui.RoleHeading)
 		ui.Text(w.detail).Style(theme.Body, s.TextColor(theme.Secondary), s.Margin(theme.SM, 0, theme.XL, 0))
-		fix(m, p, kit.Button(w.next, "", kit.Prominent, nil)).Style(s.Height(theme.LineRow), s.Padding(0, theme.XL)).AutoFocus()
+		fix(m, p, kit.Button(w.next, kit.Prominent, nil)).Style(s.Height(theme.LineRow), s.Padding(0, theme.XL)).AutoFocus()
 	}).Role(ui.RoleAlert)
 }
 
@@ -47,7 +47,7 @@ func Banner(p Problem, m Monitor) {
 			ui.Text(w.title).Style(theme.Strong)
 			ui.Text(w.detail).Style(theme.Small)
 		})
-		fix(m, p, kit.Button(w.next, "", kit.Plain, nil))
+		fix(m, p, kit.Button(w.next, kit.Plain, nil))
 	}).Role(ui.RoleStatus)
 }
 

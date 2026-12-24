@@ -77,8 +77,8 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Justify(s.End)).Children(func() {
-			kit.Button("取消", "", kit.Plain, func() { n.Open.Set(false) }).Style(s.Grow(1))
-			kit.Button(verb, "", kit.Prominent, settle).Style(s.Grow(1)).Disabled(func() bool { return name() == "" })
+			kit.Button("取消", kit.Plain, func() { n.Open.Set(false) }).Style(s.Grow(1))
+			kit.Button(verb, kit.Prominent, settle).Style(s.Grow(1)).Disabled(func() bool { return name() == "" })
 		})
 	})
 }

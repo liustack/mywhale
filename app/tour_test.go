@@ -78,3 +78,89 @@ func TestTour(t *testing.T) {
 		d.shoot(t, "folded"+tag)
 	}
 }
+
+// TestTourInAction 拍正在发生的事：发送中、没发出去、在想、流式、正在停、展开、确认、拖文件。
+func TestTourInAction(t *testing.T) {
+	if os.Getenv("MYWHALE_SHOTS") == "" {
+		t.Skip("要看图才跑")
+	}
+	for _, dark := range []bool{false, true} {
+		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
+		at := func(whale int64) *desk {
+			return open(t, setup{dark: dark, history: 60, saved: app.Saved{Whale: whale}})
+		}
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Error(err)
+			}
+		}
+		beat := 500 * time.Millisecond
+
+		d := at(fake.Keeper)
+		d.Type("把上周失败的构建按原因分一下，磁盘满的单独列")
+		d.Advance(beat)
+		d.shoot(t, "act-typing"+tag)
+		d.Key(0, ui.KeyEnter)
+		d.Advance(200 * time.Millisecond)
+		d.shoot(t, "act-sending"+tag)
+		d.step(22)
+		d.Advance(beat)
+		d.shoot(t, "act-thinking"+tag)
+		d.step(60)
+		d.shoot(t, "act-streaming"+tag)
+		d.Type("先等等")
+		d.Advance(beat)
+		d.shoot(t, "act-interrupt"+tag)
+		must(d.Click("停下"))
+		d.Advance(beat)
+		d.shoot(t, "act-stopping"+tag)
+		d.step(40)
+		d.Advance(beat)
+		d.shoot(t, "act-stopped"+tag)
+
+		d = at(fake.Keeper)
+		d.world.RefuseNext()
+		d.Type("今晚多看一次")
+		d.Key(0, ui.KeyEnter)
+		d.step(30)
+		d.Advance(beat)
+		d.shoot(t, "act-unsent"+tag)
+
+		d = at(fake.Ledger)
+		must(d.Click("读了 1 个文件，有一步没成"))
+		d.Advance(beat)
+		d.shoot(t, "act-steps"+tag)
+
+		d = at(fake.Main)
+		must(d.Click("周报用中文写，不超过一屏"))
+		d.Advance(beat)
+		d.shoot(t, "act-memory"+tag)
+		must(d.Click("忘掉"))
+		d.Advance(beat)
+		d.shoot(t, "act-forgot"+tag)
+
+		d = at(fake.Main)
+		d.Key(ui.Cmd, ui.KeyEnter)
+		d.Advance(beat)
+		d.shoot(t, "act-approved"+tag)
+		d.DragFiles(ui.Point{X: 620, Y: 400})
+		d.Advance(beat)
+		d.shoot(t, "act-drop"+tag)
+
+		d = at(fake.Linguist)
+		must(d.RightClick("README 的英文版译好了"))
+		must(d.ChooseMenuItem("删掉译员"))
+		d.Advance(beat)
+		d.shoot(t, "act-delete"+tag)
+
+		v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), Login: ui.NewSignal(true),
+			SetSummon: func(ui.KeyShortcut) error { return nil }, SetLogin: func(bool) error { return nil }, Recording: func(bool) {}}
+		sd := &desk{Tester: ui.NewTesterWith(v.View, 460, 162, ui.TesterOptions{Dark: dark})}
+		sd.SetLocale("zh-CN")
+		sd.SetScale(2)
+		sd.Advance(time.Second)
+		sd.shoot(t, "settings"+tag)
+		sd.Close()
+	}
+}

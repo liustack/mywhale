@@ -58,9 +58,9 @@ func origin(m Memory, now time.Time, show func(int64), forget func()) {
 		})
 		ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 			if m.Entry != 0 {
-				kit.Button("看原话", "", kit.Plain, func() { show(m.Entry) })
+				kit.Button("看原话", kit.Plain, func() { show(m.Entry) })
 			}
-			kit.Button("忘掉", "", kit.Plain, forget)
+			kit.Button("忘掉", kit.Plain, forget)
 		})
 	})
 }

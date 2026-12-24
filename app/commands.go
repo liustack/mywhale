@@ -92,7 +92,7 @@ func (w *Window) Commands() []Group {
 		}},
 		{MenuView, []Command{
 			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
-			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: talking, On: w.right.Get, Do: w.toggleRight},
+			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: func() bool { return talking() && !t().Empty() }, On: w.right.Get, Do: w.toggleRight},
 		}},
 		{MenuGoing, w.places()},
 	}

@@ -163,7 +163,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 			case Tool:
 				activity(l, *e.Activity)
 			case Approval:
-				approvals.RequestCard(*e.Request, v.Desk, fresh)
+				approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID })
 			case Question:
 				approvals.QuestionCard(*e.Question, v.Desk, fresh)
 			case Handoff:
@@ -205,7 +205,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Coral)
 					ui.Text("没发出去").Style(s.FontSize(theme.SizeSmall), s.TextColor(theme.Coral))
-					kit.Button("重试", "", kit.Quiet, func() { t.src.Retry(t.Whale, l.id) }).Style(s.Height(22), s.Padding(0, theme.SM))
+					kit.Button("重试", kit.Quiet, func() { t.src.Retry(t.Whale, l.id) }).Style(s.Height(22), s.Padding(0, theme.SM))
 				}).Role(ui.RoleStatus)
 			case Sending:
 				ui.Text("发送中").Style(theme.Caption).Role(ui.RoleStatus)

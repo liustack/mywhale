@@ -12,8 +12,9 @@ import (
 )
 
 // RequestCard 画一张审批。没决定时亮出全部要做的事，决定以后收成一行。
-// fresh 是你刚刚决定的，勾当着你的面画出来。
-func RequestCard(r Request, desk Desk, fresh bool) {
+// fresh 是你刚刚决定的，勾当着你的面画出来。armed 说快捷键这会儿管不管这一张，
+// 管才把键写在按钮上：两张摆在一起时，不能让人猜按下去定的是哪张。
+func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 	if r.Verdict != Pending {
 		settled(r, fresh)
 		return
@@ -44,8 +45,8 @@ func RequestCard(r Request, desk Desk, fresh bool) {
 			})
 		}
 		ui.Row().Style(s.Gap(theme.SM), s.Justify(s.End)).Children(func() {
-			kit.Button("批准", ui.ShortcutText(ui.Cmd, ui.KeyEnter), kit.Plain, func() { desk.Approve(r.ID) })
-			kit.Button("拒绝", ui.ShortcutText(ui.Cmd, ui.KeyBackspace), kit.Prominent, func() { desk.Deny(r.ID) })
+			kit.KeyButton("批准", ui.ShortcutText(ui.Cmd, ui.KeyEnter), armed, kit.Plain, func() { desk.Approve(r.ID) })
+			kit.KeyButton("拒绝", ui.ShortcutText(ui.Cmd, ui.KeyBackspace), armed, kit.Prominent, func() { desk.Deny(r.ID) })
 		})
 	}).Role(ui.RoleGroup).Label("等你批准：" + r.Title)
 }

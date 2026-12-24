@@ -43,6 +43,9 @@ var (
 // GlassTint 给系统玻璃上一层我们的墨色。系统自己的深色玻璃偏亮偏灰，小字看不清。
 var GlassTint = s.LightDark(s.RGBA(245, 248, 250, 0.45), s.RGBA(16, 24, 31, 0.80))
 
+// GlassInk 给浮着的控件上的玻璃一点墨色，不然深色下是发闷的中灰。
+var GlassInk = s.LightDark(s.RGBA(255, 255, 255, 0), s.RGBA(24, 38, 50, 0.62))
+
 // 玻璃的边和影子。浅色底上玻璃自己不显，靠这两样浮起来。
 var (
 	GlassLine = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.06))
@@ -235,3 +238,6 @@ var (
 
 // BadgeShare 是头像小标的直径占头像边长的多少。
 const BadgeShare float32 = 0.36
+
+// BadgeMax 是小标最大画多大，大头像上不跟着变大。
+const BadgeMax float32 = 18

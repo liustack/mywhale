@@ -129,6 +129,9 @@ func (w *Window) View() {
 		w.over.Set(false)
 		w.overLeft.Set(false)
 	})
+	kit.Toasts(s.Dynamic(func() s.Attr {
+		return s.Of(s.Left(left.room()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
+	}))
 	w.overlays()
 	w.shortcuts()
 	w.keepMenu()
@@ -325,7 +328,10 @@ func (w *Window) center(left, right *panel) {
 		ui.Show(dropping, func() {
 			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(theme.PanelInset), s.Bottom(theme.PanelInset), s.Left(theme.PanelInset), s.Right(theme.PanelInset),
 				s.Radius(theme.RadiusPanel), s.Background(theme.AccentWash), s.BorderWidth(2), s.BorderColor(theme.Accent), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-				ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Title)
+				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Composer), s.Padding(0, theme.XL, 0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Background(theme.Raised)).Children(func() {
+					kit.Icon("paperclip", theme.IconBar, theme.Accent)
+					ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Strong)
+				})
 			})
 		})
 	})
@@ -424,7 +430,7 @@ func (w *Window) bar(left, right *panel) {
 				g := ui.Row().Style(s.Padding(theme.Hair+1), s.Gap(theme.Hair))
 				kit.Glass(g, theme.RadiusRound).Children(func() {
 					kit.IconButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
-					kit.IconButton("sidebar.right", "右栏", w.toggleRight)
+					ui.Show(func() bool { return !w.threadOf(w.whale.Get()).Empty() }, func() { kit.IconButton("sidebar.right", "右栏", w.toggleRight) })
 				})
 			})
 		})
@@ -448,19 +454,19 @@ func (w *Window) capsule() {
 	})
 	kit.Glass(b, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.LG, 0, theme.XS+1), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), kit.Tactile)
 	b.Children(func() {
-		ui.DynamicOn(func() string {
+		ui.DynamicOn(func() whales.Whale {
 			if inbox() {
-				return ""
+				return whales.Whale{}
 			}
-			return k().Name
-		}, func(name string) {
-			if name == "" {
+			return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look}
+		}, func(who whales.Whale) {
+			if who.ID == 0 {
 				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
 				ui.Text("等你处理").Style(theme.Strong, theme.OneLine)
 				return
 			}
-			whales.Face(ui.Untrack(k).Look, name, func() whales.State { return k().State }, theme.FaceBar)
-			ui.Text(name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
+			whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
+			ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
 			ui.Show(func() bool { return k().State != whales.Idle }, func() {
 				ui.Text(func() string {
 					if k().State.Busy() {
@@ -505,20 +511,33 @@ func (w *Window) overlays() {
 		w.Roster.All.Set(w.sv.Whales.Whales())
 		w.Go(id)
 	})
-	ui.AlertDialog(w.asking, func() string { return "删掉" + w.leaving.Get().Name + "？" },
-		"它的对话、记忆和例行任务一起删掉，收不回来。它做出来的文件都留着。",
-		ui.AlertButton{Label: "删掉", Destructive: true, OnClick: func() {
-			k := w.leaving.Peek()
-			if err := w.sv.Whales.Delete(k.ID); err != nil {
-				w.c.AddToast(ui.Toast{Title: "没删掉", Description: err.Error(), Type: "error"})
-				return
-			}
-			w.Roster.All.Set(w.sv.Whales.Whales())
-			if w.at.Peek() == k.ID || w.whale.Peek() == k.ID {
-				w.whale.Set(w.Roster.All.Peek()[0].ID)
-				w.Go(w.whale.Peek())
-			}
-		}},
-		ui.AlertButton{Label: "留着"})
+	kit.Dialog(w.asking, theme.SheetSmall, w.farewell)
 	w.jumpDialog()
+}
+
+// farewell 是删鲸鱼前问的那一句。默认是留着，回车不会误删。
+func (w *Window) farewell(panel ui.Element) {
+	k := w.leaving.Peek()
+	drop := func() {
+		w.asking.Set(false)
+		if err := w.sv.Whales.Delete(k.ID); err != nil {
+			w.c.AddToast(ui.Toast{Title: "没删掉", Description: err.Error(), Type: "error"})
+			return
+		}
+		w.Roster.All.Set(w.sv.Whales.Whales())
+		if w.at.Peek() == k.ID || w.whale.Peek() == k.ID {
+			w.whale.Set(w.Roster.All.Peek()[0].ID)
+			w.Go(w.whale.Peek())
+		}
+	}
+	panel.Role(ui.RoleAlertDialog).Label("删掉"+k.Name+"？").Style(s.Align(s.Center), s.Gap(theme.LG))
+	whales.Face(k.Look, k.Name, func() whales.State { return whales.Idle }, theme.FacePanel)
+	ui.Column().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
+		ui.Text("删掉" + k.Name + "？").Style(theme.Title).Role(ui.RoleHeading)
+		ui.Text("它的对话、记忆和例行任务一起删掉，收不回来。它做出来的文件都留着。").Style(theme.Small, s.TextAlign(s.Center), s.LineHeight(theme.BodyLeading))
+	})
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+		kit.Button("删掉", kit.Danger, drop).Style(s.Grow(1), s.Basis(0))
+		kit.Button("留着", kit.Prominent, func() { w.asking.Set(false) }).Style(s.Grow(1), s.Basis(0)).AutoFocus()
+	})
 }
