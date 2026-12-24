@@ -67,6 +67,10 @@ func (x expr) minutes() []int {
 // check rejects expressions that never fire or fire more often than allowed.
 func (x expr) check() error {
 	mins := x.minutes()
+	// The parser accepts a field of bare commas, which names nothing.
+	if len(mins) == 0 {
+		return fmt.Errorf("%w: it names no time of day", ErrCron)
+	}
 	for i := 1; i < len(mins); i++ {
 		if time.Duration(mins[i]-mins[i-1])*time.Minute < minInterval {
 			return ErrTooOften

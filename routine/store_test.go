@@ -66,6 +66,7 @@ func TestCreateRejectsBadDefinitions(t *testing.T) {
 		{"descriptor", func(s *routine.Spec) { s.Trigger.Cron = "@daily" }, routine.ErrCron},
 		{"zone inside the expression", func(s *routine.Spec) { s.Trigger.Cron = "TZ=UTC 9 * * *" }, routine.ErrCron},
 		{"out of range", func(s *routine.Spec) { s.Trigger.Cron = "0 24 * * *" }, routine.ErrCron},
+		{"field of commas", func(s *routine.Spec) { s.Trigger.Cron = ", 9 * * *" }, routine.ErrCron},
 		{"date that never comes", func(s *routine.Spec) { s.Trigger.Cron = "0 0 30 2 *" }, routine.ErrCron},
 		{"every minute", func(s *routine.Spec) { s.Trigger.Cron = "* * * * *" }, routine.ErrTooOften},
 		{"two close minutes", func(s *routine.Spec) { s.Trigger.Cron = "0,4 9 * * *" }, routine.ErrTooOften},
