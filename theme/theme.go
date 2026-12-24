@@ -37,6 +37,8 @@ var (
 	Line    = s.LightDark(s.RGBA(19, 32, 43, 0.09), s.RGBA(214, 230, 242, 0.10))
 	Hover   = s.LightDark(s.RGBA(19, 32, 43, 0.05), s.RGBA(214, 230, 242, 0.07))
 	Pressed = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.12))
+	Track   = s.LightDark(s.RGBA(19, 32, 43, 0.20), s.RGBA(214, 230, 242, 0.24)) // 开关关着的时候
+	Knob    = s.RGB(255, 255, 255)
 	Chosen  = s.LightDark(s.RGBA(19, 32, 43, 0.085), s.RGBA(214, 230, 242, 0.12))
 )
 
@@ -161,6 +163,8 @@ const (
 	FaceHero       float32 = 88
 	SendButton     float32 = 30
 	StopSquare     float32 = 10
+	ToggleWidth    float32 = 30
+	ToggleHeight   float32 = 18
 	FieldInset     float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
 	TrayThumb      float32 = 48
 	Latest         float32 = 34
@@ -237,7 +241,7 @@ var (
 )
 
 // BadgeShare 是头像小标的直径占头像边长的多少。
-const BadgeShare float32 = 0.36
+const BadgeShare float32 = 0.33
 
 // BadgeMax 是小标最大画多大，大头像上不跟着变大。
 const BadgeMax float32 = 18

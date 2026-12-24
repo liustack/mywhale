@@ -153,7 +153,7 @@ func ink(c avatar.Color) s.Color {
 	return s.RGB(c.R, c.G, c.B).Alpha(float32(c.A))
 }
 
-// badges 是头像右下角的小标：在等你、被卡住、做完了。别的状态靠姿势和晃动。
+// badges 是头像右上角的小标：在等你、被卡住、做完了。别的状态靠姿势和晃动。
 var badges = map[State]struct {
 	glyph string
 	fill  s.Color
@@ -171,13 +171,13 @@ var glyphs = func() map[State]*ui.Path {
 	return out
 }()
 
-// corner 是小标的位置：圆心和半径。
+// corner 是小标的位置：圆心和半径。放右上，右下是鲸鱼的脸。
 func corner(r ui.Rect) (x, y, radius float32) {
 	radius = min(r.W*theme.BadgeShare, theme.BadgeMax) / 2
-	return r.X + r.W - radius*0.72, r.Y + r.H - radius*0.72, radius
+	return r.X + r.W - radius*0.72, r.Y + radius*0.72, radius
 }
 
-// notched 在头像右下角给小标挖一个缺口，底下是什么颜色都不露边。
+// notched 在头像右上角给小标挖一个缺口，底下是什么颜色都不露边。
 func notched(pt *ui.Painter, r ui.Rect, open float32, fn func()) {
 	if open < 0.02 {
 		fn()

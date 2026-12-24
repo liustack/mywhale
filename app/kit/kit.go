@@ -241,6 +241,28 @@ func Toasts(place s.Attr) {
 	})
 }
 
+// Toggle 是开关，跟着旁边的字做得小巧。change 在你拨动以后叫。
+func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
+	at := ui.AnimateTo(func() float32 {
+		if on.Get() {
+			return 1
+		}
+		return 0
+	}, theme.Quick)
+	el := ui.SwitchBase(on).Label(label).Style(s.Width(theme.ToggleWidth), s.Height(theme.ToggleHeight), s.Radius(theme.RadiusRound), s.Shrink(0))
+	el.OnChange(change)
+	el.Draw(func(p *ui.Painter, r ui.Rect) {
+		v := min(max(at.Peek(), 0), 1)
+		p.Fill(r, theme.Track, r.H/2)
+		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
+		d := r.H - 2*theme.Hair
+		knob := ui.Rect{X: r.X + theme.Hair + at.Peek()*(r.W-r.H), Y: r.Y + theme.Hair, W: d, H: d}
+		p.Fill(knob, theme.Knob, d/2)
+	})
+	ui.Effect(func() { at.Get(); el.Repaint() })
+	return el
+}
+
 // Field 是一行的输入框。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
@@ -276,7 +298,7 @@ func Section(icon, title string, n func() int, fn func()) {
 
 // Line 是右侧栏里的一行，点得动。
 func Line(label string, do func(), fn func()) ui.Element {
-	b := ui.ButtonBase().Label(label).OnClick(do).Group().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.SM, theme.RowInset), s.Radius(theme.RadiusRow),
+	b := ui.ButtonBase().Label(label).OnClick(do).Group().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.XS+2, theme.RowInset), s.Radius(theme.RadiusRow),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 	b.Children(fn)
 	return b

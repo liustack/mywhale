@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -43,7 +44,7 @@ func (v *Settings) View() {
 			})
 			ui.Box().Style(s.Height(0.5), s.Margin(0, theme.LG), s.Background(theme.Line))
 			row("开机时打开", func() {
-				ui.Switch(v.Login, "").Label("开机时打开").OnChange(func() {
+				kit.Toggle(v.Login, "开机时打开", func() {
 					if err := v.SetLogin(v.Login.Peek()); err != nil {
 						v.Login.Set(!v.Login.Peek())
 						tell(err)
