@@ -66,6 +66,7 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
 	c.asks[r.ID] = &ask{message: id, askID: w.AskID}
 	c.e.cards.Store(r.ID, id)
+	c.needsUser(r, id)
 }
 
 func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
@@ -95,6 +96,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		g.answers = append(g.answers, Answer{QuestionID: q.ID})
 		c.asks[r.ID] = &ask{message: id, group: g, index: i}
 		c.e.cards.Store(r.ID, id)
+		c.needsUser(r, id)
 	}
 }
 

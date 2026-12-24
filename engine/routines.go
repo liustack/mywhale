@@ -244,6 +244,7 @@ func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) 
 		return err
 	}
 	if today.Used >= today.Cap {
+		e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: def.Title + "：" + spendingText(today), WhaleID: c.whale, MessageID: card}})
 		return c.endRun(r.ID, routine.StatusOverCap, spendingText(today))
 	}
 	k, err := c.startWork(newTask{

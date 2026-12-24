@@ -459,7 +459,9 @@ func (c *conversation) used(w Used) {
 		if !t.hidden {
 			today, err := c.e.SpentToday(c.e.ctx)
 			c.check(err)
-			c.notice(Notice{Kind: NoticeOverLimit, Over: &today}, "")
+			n := Notice{Kind: NoticeOverLimit, Over: &today}
+			c.notice(n, "")
+			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: noticeText(n), WhaleID: c.whale}})
 		}
 	}
 }

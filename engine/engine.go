@@ -33,6 +33,9 @@ type Config struct {
 	Dir     string // where whales have their folders, absolute
 	Log     func(error)
 	Clock   Clock
+	// Notifier reaches out to the system. Without it nothing is shown outside
+	// the window.
+	Notifier Notifier
 	// Location is the user's time zone.
 	Location *time.Location
 	// Serve puts the tools on a local address. The default is a free port of
@@ -118,6 +121,7 @@ type Engine struct {
 
 	keeper   *keeper
 	schedule *schedule
+	notices  *notifications
 	health   health
 	events   hub
 	sessions sessions
@@ -130,7 +134,8 @@ type Engine struct {
 	chatsAt    sync.Map // whale to chatAt
 	busy       busyNote
 
-	handing sync.Mutex // held while a request to another whale is checked and recorded
+	settingMu sync.Mutex // held while a setting is read, changed and written
+	handing   sync.Mutex // held while a request to another whale is checked and recorded
 
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
@@ -164,6 +169,7 @@ func New(cfg Config) (*Engine, error) {
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
+	e.notices = newNotifications(e)
 	e.health = health{e: e, items: map[healthKey]HealthItem{}}
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
@@ -222,6 +228,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.spawn(c.run)
 	}
 	e.keeper.post(e.keeper.start)
+	e.spawn(e.notices.run)
 	e.spawn(e.schedule.run)
 	e.schedule.post(e.schedule.look)
 	return nil
@@ -241,6 +248,7 @@ func (e *Engine) Close() error {
 	var errs []error
 	if started {
 		e.schedule.shut()
+		e.notices.shut()
 		e.keeper.shut()
 		// What a whale wrote up to now is kept, and nothing after: how a turn
 		// ends once dsh is told to quit is not how it would have ended. Long

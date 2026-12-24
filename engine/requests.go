@@ -135,6 +135,9 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 			return err
 		}
 		main.showRequest(r)
+		if id, ok := e.cards.Load(r.ID); ok {
+			main.needsUser(r, id.(int64))
+		}
 		if w := e.worker(at.task); w != nil {
 			w.post(func() {
 				w.work.waitFor[r.ID] = true

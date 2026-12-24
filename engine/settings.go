@@ -34,6 +34,7 @@ type Limits struct {
 // Settings are what the user has set for all whales.
 type Settings struct {
 	Limits Limits
+	Muted  []NotificationKind // see Mute
 }
 
 // ErrLimits refuses to have whales work unwatched without a limit.
@@ -71,7 +72,10 @@ func (e *Engine) limits(ctx context.Context) (Limits, error) {
 
 // Settings gives the settings in force.
 func (e *Engine) Settings(ctx context.Context) (s Settings, err error) {
-	s.Limits, err = e.limits(ctx)
+	if s.Limits, err = e.limits(ctx); err != nil {
+		return s, err
+	}
+	s.Muted, err = e.muted(ctx)
 	return s, err
 }
 

@@ -687,7 +687,12 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 		if run != 0 {
 			main.check(main.endRun(run, status, line.Body))
 		}
-		main.add(line)
+		id, _ := main.add(line)
+		if kind, ok := parting(k, why); ok {
+			main.e.notices.tell(heads{Notification: Notification{
+				Kind: kind, Text: cut(k.Title+"："+oneLine(line.Body), 200), WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
+			}})
+		}
 		if handoff != 0 {
 			main.taskServed(handoff, line.Body)
 		}
