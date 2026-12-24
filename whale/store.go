@@ -13,6 +13,7 @@ var Migrations = []db.Migration{
 	whalesMigration,
 	messagesMigration,
 	segmentsMigration,
+	searchMigration,
 }
 
 // Store reads and writes the tables of this package.
