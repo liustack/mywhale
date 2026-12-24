@@ -82,10 +82,10 @@ func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, st
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
 		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil),
-		Pace: ui.NewSignal(src.Pace(whale)), News: ui.NewSignal(0),
+		News: ui.NewSignal(0),
 	}
-	t.lines = ui.NewSignalFunc(t.fill(src.Entries(whale, 0, page)), nil)
-	stop = src.Watch(whale, func(ev Event) { post(func() { t.apply(ev) }) })
+	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
+	t.Pace, t.lines = ui.NewSignal(pace), ui.NewSignalFunc(t.fill(now), nil)
 	return t, stop
 }
 

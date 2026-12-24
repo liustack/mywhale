@@ -142,9 +142,9 @@ type Hit struct {
 type Conversations interface {
 	// Entries 给 before 之前最近的 n 条，旧的在前。before 是 0 就从最新的算起。
 	Entries(whale, before int64, n int) []Entry
-	Pace(whale int64) Pace
-	// Watch 按发生的顺序把变化交给 fn，可能来自任何协程。
-	Watch(whale int64, fn func(Event)) (stop func())
+	// Watch 给最近的 n 条和这会儿忙不忙，并把这之后的变化按发生的顺序交给 fn，
+	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。
+	Watch(whale int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
 	Retry(whale, entry int64) error

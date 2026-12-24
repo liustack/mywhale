@@ -120,7 +120,7 @@ func TestNewWhaleOnlyAsksForAName(t *testing.T) {
 func TestStopKey(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd, ui.KeyPeriod)
-	if got := d.world.Services().Conversations.Pace(fake.Main); got != chat.Stopping {
+	if got := d.world.Pace(fake.Main); got != chat.Stopping {
 		t.Fatalf("按了停下，它还是 %s", got)
 	}
 	if _, ok := d.AccessByRole(ui.RoleButton, "正在停"); !ok {

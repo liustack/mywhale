@@ -126,6 +126,13 @@ func (w *World) Run(ctx context.Context) {
 	}
 }
 
+// Pace 说一头鲸鱼这会儿忙不忙。
+func (w *World) Pace(whale int64) chat.Pace {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.pace(whale)
+}
+
 // Step 让所有正在写的回复往前走一步。
 func (w *World) Step() {
 	type out struct {
@@ -283,6 +290,13 @@ func (w *World) whale(id int64) *whales.Whale {
 	return nil
 }
 
+func (w *World) pace(whale int64) chat.Pace {
+	if p, ok := w.paces[whale]; ok {
+		return p
+	}
+	return chat.Resting
+}
+
 func (w *World) state(id int64, st whales.State, doing string) {
 	if k := w.whale(id); k != nil {
 		k.State, k.Doing = st, doing
@@ -395,6 +409,10 @@ type talks struct{ w *World }
 func (t talks) Entries(whale, before int64, n int) []chat.Entry {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
+	return t.page(whale, before, n)
+}
+
+func (t talks) page(whale, before int64, n int) []chat.Entry {
 	es := t.w.talks[whale]
 	end := len(es)
 	if before != 0 {
@@ -403,22 +421,13 @@ func (t talks) Entries(whale, before int64, n int) []chat.Entry {
 	return slices.Clone(es[max(end-n, 0):end])
 }
 
-func (t talks) Pace(whale int64) chat.Pace {
-	t.w.mu.Lock()
-	defer t.w.mu.Unlock()
-	if p, ok := t.w.paces[whale]; ok {
-		return p
-	}
-	return chat.Resting
-}
-
-func (t talks) Watch(whale int64, fn func(chat.Event)) func() {
+func (t talks) Watch(whale int64, n int, fn func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
 	t.w.watchID++
 	id := t.w.watchID
 	t.w.listen[id] = listener{whale, fn}
-	return func() {
+	return t.page(whale, 0, n), t.w.pace(whale), func() {
 		t.w.mu.Lock()
 		defer t.w.mu.Unlock()
 		delete(t.w.listen, id)
