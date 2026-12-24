@@ -79,15 +79,20 @@ type reply struct {
 
 // New 用 now 当时钟造一个世界，里面已经有各种状态的鲸鱼。history 是主鲸鱼的旧消息条数。
 func New(now func() time.Time, history int) *World {
-	w := &World{
+	w := Empty(now)
+	w.seed(history)
+	return w
+}
+
+// Empty 是第一次打开的样子，一头鲸鱼都没有。
+func Empty(now func() time.Time) *World {
+	return &World{
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
 	}
-	w.seed(history)
-	return w
 }
 
 // Services 把这个世界交给界面。
@@ -125,6 +130,14 @@ func (w *World) Run(ctx context.Context) {
 			w.Step()
 		}
 	}
+}
+
+// Finish 让一头鲸鱼显示成做完了，你还没看。
+func (w *World) Finish(whale int64) {
+	w.mu.Lock()
+	w.state(whale, whales.Done, "")
+	w.mu.Unlock()
+	w.changed()
 }
 
 // Pace 说一头鲸鱼这会儿忙不忙。

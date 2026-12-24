@@ -63,8 +63,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 		saved: saved,
 	}
 	at := saved.Whale
-	if w.Roster.Peek(at).ID == 0 {
-		at = w.Roster.All.Peek()[0].ID
+	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
+		at = all[0].ID
+	} else if len(all) == 0 {
+		at = 0
+		w.naming.New() // 一头都没有，先起个名字
 	}
 	size := saved.TextSize
 	if !slices.Contains(theme.TextSizes, size) {
@@ -164,10 +167,13 @@ func (w *Window) follow() {
 
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
-	if id := w.at.Peek(); id != 0 && w.c.WindowActive().Peek() && w.Roster.Peek(id).Unread > 0 {
+	if id := w.at.Peek(); id != 0 && w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
 		w.sv.Whales.Seen(id)
 	}
 }
+
+// news 报告它有没有等着你看的东西。
+func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
 // panel 是一边的栏，浮在窗口里的一块。开合是一根弹簧，中途反悔就从当下的位置折回去。
 type panel struct {
