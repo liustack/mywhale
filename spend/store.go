@@ -122,6 +122,35 @@ func (s *Store) UnattendedDay(ctx context.Context, at time.Time, loc *time.Locat
 	return sum(ctx, s.d, `attended = 0 AND at >= ? AND at < ?`, from, to)
 }
 
+// Share is what one task, or one whale outside of any, used.
+type Share struct {
+	WhaleID int64
+	TaskID  int64
+	RunID   int64
+	Total   Total
+}
+
+// Unattended says what UnattendedDay went on, the most first.
+func (s *Store) Unattended(ctx context.Context, at time.Time, loc *time.Location) ([]Share, error) {
+	from, to := day(at, loc)
+	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, task_id, run_id, sum(input), sum(output) FROM spend
+		WHERE attended = 0 AND at >= ? AND at < ? GROUP BY whale_id, task_id, run_id
+		ORDER BY sum(input) + sum(output) DESC, whale_id, task_id`, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("spend: read: %w", err)
+	}
+	defer rows.Close()
+	var out []Share
+	for rows.Next() {
+		var x Share
+		if err := rows.Scan(&x.WhaleID, &x.TaskID, &x.RunID, &x.Total.Input, &x.Total.Output); err != nil {
+			return nil, fmt.Errorf("spend: read: %w", err)
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
 type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }

@@ -240,3 +240,23 @@ func TestDeleteWhale(t *testing.T) {
 		t.Fatalf("gone %+v kept %+v", gone, kept)
 	}
 }
+
+func TestWhoSpentUnattended(t *testing.T) {
+	s, c, _ := open(t)
+	record(t, s, turn(1, 7, 0, 10, 1))
+	record(t, s, turn(1, 7, 0, 10, 1))
+	record(t, s, turn(2, 8, 3, 100, 0))
+	record(t, s, turn(1, 0, 0, 1000, 0)) // the user was there
+	record(t, s, spend.New{WhaleID: 1, Input: 5, Kind: spend.KindCompaction})
+	c.t = c.t.AddDate(0, 0, 1)
+	record(t, s, turn(1, 9, 0, 1, 0))
+	got, err := s.Unattended(ctx, c.t.AddDate(0, 0, -1), time.UTC)
+	want := []spend.Share{
+		{WhaleID: 2, TaskID: 8, RunID: 3, Total: spend.Total{Input: 100}},
+		{WhaleID: 1, TaskID: 7, Total: spend.Total{Input: 20, Output: 2}},
+		{WhaleID: 1, Total: spend.Total{Input: 5}},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
