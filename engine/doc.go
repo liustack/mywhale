@@ -2,18 +2,24 @@
 // and the only package that knows all the business packages.
 //
 // Each whale has one goroutine (conversation) that does everything to its
-// chat in turn, so nothing has to be locked and whales never wait for each
+// chat in turn, so little has to be locked and whales never wait for each
 // other. One more goroutine (keeper) owns the dsh process: it starts it, picks
 // it up when it falls over, and restarts it for a new setup once every whale
 // is at rest. dsh itself is behind the interface Harness.
 //
-// What must survive a crash is in the business packages, plus three small
-// tables of our own for what has no other home (see store.go). Memory holds
-// only what is under way. Killed at any moment, Start brings the records back
-// to something that can be told to the user.
+// Each long task has a goroutine of the same kind, with a dsh session of its
+// own. It may never wait for the chat it belongs to, which may be waiting for
+// it: it posts there what is to be done. Routines are begun by one more
+// (schedule), which may wait for a chat but not the other way round, and
+// notifications are gathered by the last (notifications), which nobody waits
+// for.
 //
-// Room for long tasks: every dsh session is registered in sessions with its
-// whale and task, signals are routed by session, and Backend answers for tasks
-// from unavailable.go until they exist. openItems is where work under way joins
-// what a new session is told.
+// What must survive a crash is in the business packages, plus a few tables of
+// our own for what has no other home (see store.go). Memory holds only what is
+// under way. Killed at any moment, Start brings the records back to something
+// that can be told to the user.
+//
+// Every dsh session is registered in sessions with its whale and task. Signals
+// and calls of our own tools are routed by session, never by what the model
+// says of itself. openItems is what a new session is told of work under way.
 package engine
