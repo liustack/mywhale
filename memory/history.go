@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,10 +16,19 @@ type Change struct {
 	ID      int64 // grows with time, the cursor of ChangesSince
 	BatchID int64
 	Op      string
+	By      int64   // the whale that made it, 0 for the user
 	Before  *Memory // nil for a new memory
 	After   Memory
 	At      time.Time
 }
+
+// ChangeFilter narrows ChangesSince.
+type ChangeFilter int
+
+// ByWhale keeps only what that whale itself wrote or changed, leaving out the
+// user's own hand and other whales. It is what the conversation shows, a line
+// each, with After.Quote, After.Origin, After.Resident and BatchID.
+const ByWhale ChangeFilter = 1
 
 // Batch is a set of changes made together.
 type Batch struct {
@@ -89,9 +99,14 @@ func (s *Store) Batches(ctx context.Context, whaleID int64, limit int) ([]Batch,
 
 // ChangesSince returns the changes after cursor to what a whale can see, its
 // own memories and the profile, oldest first, and the cursor to pass next
-// time. A cursor of 0 means from the beginning.
-func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64) ([]Change, int64, error) {
-	all, err := changes(ctx, s.db, `WHERE whale_id IN (0, ?) AND id > ?`, whaleID, cursor)
+// time. A cursor of 0 means from the beginning. ByWhale narrows the list.
+func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64, only ...ChangeFilter) ([]Change, int64, error) {
+	where, args := `WHERE whale_id IN (0, ?) AND id > ?`, []any{whaleID, cursor}
+	if slices.Contains(only, ByWhale) {
+		// A whale can change nothing outside what it sees.
+		where, args = where+` AND by_whale = ?`, append(args, whaleID)
+	}
+	all, err := changes(ctx, s.db, where, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,7 +117,7 @@ func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64) ([]Chan
 }
 
 func changes(ctx context.Context, q querier, where string, args ...any) ([]Change, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at
+	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale
 		FROM memory_changes `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -114,7 +129,7 @@ func changes(ctx context.Context, q querier, where string, args ...any) ([]Chang
 		var before sql.NullString
 		var after string
 		var at int64
-		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at); err != nil {
+		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By); err != nil {
 			return nil, err
 		}
 		if before.Valid {
@@ -141,12 +156,48 @@ func sameState(a, b Memory) bool {
 // returns. When a memory was changed by someone else since, or the result
 // would be over budget, it changes nothing.
 func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
+	return s.revert(ctx, func(t *txn) ([]Change, error) {
+		return changes(ctx, t.tx, `WHERE batch_id = ?`, batchID)
+	})
+}
+
+// UndoChange is Undo for one line. A replacement is two changes, the new
+// memory and the old one retired, and either of them takes both back: half of
+// it would lose the memory or double it.
+func (s *Store) UndoChange(ctx context.Context, changeID int64) (int64, error) {
+	return s.revert(ctx, func(t *txn) ([]Change, error) {
+		one, err := changes(ctx, t.tx, `WHERE id = ?`, changeID)
+		if err != nil || len(one) == 0 {
+			return nil, err
+		}
+		batch, err := changes(ctx, t.tx, `WHERE batch_id = ?`, one[0].BatchID)
+		if err != nil {
+			return nil, err
+		}
+		// The id of the new memory of the replacement, 0 when there is none.
+		var next int64
+		switch c := one[0]; c.Op {
+		case "supersede":
+			next = c.After.SupersededBy
+		case "add":
+			next = c.After.ID
+		}
+		return slices.DeleteFunc(batch, func(c Change) bool {
+			pair := next != 0 && (c.Op == "add" && c.After.ID == next ||
+				c.Op == "supersede" && c.After.SupersededBy == next)
+			return c.ID != changeID && !pair
+		}), nil
+	})
+}
+
+// revert turns back the changes pick chooses, all from one batch, oldest first.
+func (s *Store) revert(ctx context.Context, pick func(*txn) ([]Change, error)) (int64, error) {
 	own := *s
 	own.batch = 0
 	var undo int64
 	var repinned []Memory
 	err := own.change(ctx, -1, func(t *txn) error {
-		all, err := changes(ctx, t.tx, `WHERE batch_id = ?`, batchID)
+		all, err := pick(t)
 		if err != nil {
 			return err
 		}
@@ -166,11 +217,12 @@ func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
 			}
 			last[id] = c.After
 		}
+		of := all[0].BatchID
 		if err := t.tx.QueryRowContext(ctx, `SELECT whale_id FROM memory_batches WHERE id = ?`,
-			batchID).Scan(&t.batchWhale); err != nil {
+			of).Scan(&t.batchWhale); err != nil {
 			return err
 		}
-		if undo, err = insertBatch(ctx, t.tx, t.batchWhale, "", "", batchID, t.now); err != nil {
+		if undo, err = insertBatch(ctx, t.tx, t.batchWhale, "", "", of, t.now); err != nil {
 			return err
 		}
 		t.batch = undo
@@ -227,7 +279,7 @@ func (s *Store) Edit(ctx context.Context, id int64, content string) error {
 }
 
 // Revise is a whale changing the wording. The origin stays. After reading
-// outside content it may only revise what came from outside, and a confirmed
+// outside content it may not revise a trusted memory, and a confirmed
 // guess has to be confirmed again.
 func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence) (Result, error) {
 	if strings.TrimSpace(content) == "" {
@@ -239,12 +291,10 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 		if err != nil {
 			return err
 		}
-		switch {
-		case old.WhaleID != Profile && old.WhaleID != e.Speaker:
-			return ErrNotYours
-		case e.ExternalSeen && old.Origin != External:
-			return ErrExternalSeen
+		if err := whaleMay(old, e); err != nil {
+			return err
 		}
+		t.by = e.Speaker
 		m := old
 		if m.Content != content {
 			m.Content, m.UpdatedAt = content, t.now
@@ -262,34 +312,48 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 	return res, nil
 }
 
-// Delete hides a memory until Restore.
+// Delete is the user hiding a memory until Restore.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	return s.change(ctx, -1, func(t *txn) error {
-		old, err := get(ctx, t.tx, id)
-		if err != nil {
-			return err
-		}
-		if !old.DeletedAt.IsZero() {
-			return ErrDeleted
-		}
-		m := old
-		m.DeletedAt = t.now
-		return t.save("delete", old, m)
+		return t.delete(id, func(Memory) error { return nil })
 	})
 }
 
-// Restore brings a deleted memory back as it was.
+func (t *txn) delete(id int64, may func(Memory) error) error {
+	old, err := get(t.ctx, t.tx, id)
+	if err != nil {
+		return err
+	}
+	if err := may(old); err != nil {
+		return err
+	}
+	if !old.DeletedAt.IsZero() {
+		return ErrDeleted
+	}
+	m := old
+	m.DeletedAt = t.now
+	return t.save("delete", old, m)
+}
+
+// Restore is the user bringing a deleted memory back as it was.
 func (s *Store) Restore(ctx context.Context, id int64) error {
 	return s.change(ctx, -1, func(t *txn) error {
-		old, err := get(ctx, t.tx, id)
-		if err != nil {
-			return err
-		}
-		if old.DeletedAt.IsZero() {
-			return ErrNotDeleted
-		}
-		m := old
-		m.DeletedAt = time.Time{}
-		return t.save("restore", old, m)
+		return t.restore(id, func(Memory) error { return nil })
 	})
+}
+
+func (t *txn) restore(id int64, may func(Memory) error) error {
+	old, err := get(t.ctx, t.tx, id)
+	if err != nil {
+		return err
+	}
+	if err := may(old); err != nil {
+		return err
+	}
+	if old.DeletedAt.IsZero() {
+		return ErrNotDeleted
+	}
+	m := old
+	m.DeletedAt = time.Time{}
+	return t.save("restore", old, m)
 }

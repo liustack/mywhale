@@ -74,7 +74,7 @@ var (
 	ErrOtherOwner    = errors.New("memory: replacement has a different owner")
 	ErrUnconfirmed   = errors.New("memory: inferred memory needs the user's confirmation")
 	ErrExternal      = errors.New("memory: outside content can never be resident")
-	ErrExternalSeen  = errors.New("memory: cannot rewrite or replace a trusted memory after reading outside content")
+	ErrExternalSeen  = errors.New("memory: this turn read outside content, so memories the user said or confirmed cannot be touched, ask the user to change it")
 	ErrSuperseded    = errors.New("memory: replaced by a newer one")
 	ErrDeleted       = errors.New("memory: deleted")
 	ErrNotDeleted    = errors.New("memory: not deleted")

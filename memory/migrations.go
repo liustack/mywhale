@@ -67,4 +67,7 @@ var Migrations = []db.Migration{
 		END`,
 		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
 	}},
+	{ID: "memory/0003-change-actor", Stmts: []string{
+		`ALTER TABLE memory_changes ADD COLUMN by_whale INTEGER NOT NULL DEFAULT 0`,
+	}},
 }

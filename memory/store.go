@@ -83,12 +83,13 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 			switch {
 			case old.WhaleID != m.WhaleID:
 				return ErrOtherOwner
-			case e.ExternalSeen && old.Origin != External:
+			case e.ExternalSeen && trusted(old):
 				return ErrExternalSeen
 			case old.Resident && res.Demoted == DemotedUnconfirmed:
 				return ErrUnconfirmed
 			}
 		}
+		t.by = e.Speaker
 		var err error
 		res.Memory, err = t.add(m, d.Replaces)
 		return err
@@ -138,13 +139,22 @@ func (s *Store) Confirm(ctx context.Context, id int64) error {
 	})
 }
 
-// SetResident pins a memory or takes it out of the resident set.
+// SetResident is the user pinning a memory or taking it out of the resident set.
 func (s *Store) SetResident(ctx context.Context, id int64, resident bool) error {
+	return s.change(ctx, -1, func(t *txn) error {
+		return t.setResident(id, resident, func(Memory) error { return nil })
+	})
+}
+
+func (t *txn) setResident(id int64, resident bool, may func(Memory) error) error {
 	op := "unpin"
 	if resident {
 		op = "pin"
 	}
-	return s.update(ctx, id, op, func(m *Memory) error {
+	return t.update(id, op, func(m *Memory) error {
+		if err := may(*m); err != nil {
+			return err
+		}
 		if resident {
 			if m.Origin == External {
 				return ErrExternal
@@ -160,17 +170,19 @@ func (s *Store) SetResident(ctx context.Context, id int64, resident bool) error 
 
 // update changes one memory that is neither deleted nor replaced.
 func (s *Store) update(ctx context.Context, id int64, op string, edit func(*Memory) error) error {
-	return s.change(ctx, -1, func(t *txn) error {
-		old, err := t.live(id)
-		if err != nil {
-			return err
-		}
-		m := old
-		if err := edit(&m); err != nil {
-			return err
-		}
-		return t.save(op, old, m)
-	})
+	return s.change(ctx, -1, func(t *txn) error { return t.update(id, op, edit) })
+}
+
+func (t *txn) update(id int64, op string, edit func(*Memory) error) error {
+	old, err := t.live(id)
+	if err != nil {
+		return err
+	}
+	m := old
+	if err := edit(&m); err != nil {
+		return err
+	}
+	return t.save(op, old, m)
 }
 
 // Get returns one memory, deleted and replaced ones included.
@@ -259,6 +271,7 @@ type txn struct {
 	now        time.Time
 	batch      int64
 	batchWhale int64 // -1 for the owner of the first memory saved
+	by         int64 // the whale making the change, 0 for the user
 	used       map[int64]int
 }
 
@@ -412,9 +425,9 @@ func (t *txn) log(op string, before *Memory, after Memory) error {
 		return err
 	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO memory_changes
-		(batch_id, memory_id, whale_id, op, before, after, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now))
+		(batch_id, memory_id, whale_id, op, before, after, created_at, by_whale)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now), t.by)
 	return err
 }
 
