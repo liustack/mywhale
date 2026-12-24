@@ -80,6 +80,7 @@ var (
 	ErrNotDeleted    = errors.New("memory: not deleted")
 	ErrOverBudget    = errors.New("memory: over the resident budget")
 	ErrConflict      = errors.New("memory: changed since that batch")
+	ErrProfile       = errors.New("memory: the profile is not a whale")
 )
 
 // BudgetError is ErrOverBudget with the numbers, in characters.

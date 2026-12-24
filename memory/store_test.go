@@ -2,6 +2,7 @@ package memory_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -28,6 +29,7 @@ func (c *clock) now() time.Time { return c.t }
 type fixture struct {
 	*testing.T
 	s     *memory.Store
+	db    *sql.DB
 	clock *clock
 	chat  quotes
 }
@@ -49,7 +51,7 @@ func newFixture(t *testing.T, cfg ...memory.Config) *fixture {
 	}
 	t.Cleanup(func() { d.Close() })
 	clk := &clock{time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}
-	return &fixture{T: t, s: memory.NewStore(d, clk.now, c), clock: clk, chat: quotes{
+	return &fixture{T: t, db: d, s: memory.NewStore(d, clk.now, c), clock: clk, chat: quotes{
 		whale: {"周报用中文": 11, "reply in English": 12},
 		other: {"我住在杭州": 21},
 	}}
