@@ -19,6 +19,7 @@ const (
 type Whale struct {
 	ID      int64
 	Name    string
+	Look    Look   // 长相，新建时定的，改名不变
 	Duty    string // 它的职责，一句话
 	Main    bool   // 主鲸鱼
 	State   State
@@ -35,7 +36,7 @@ type Pod interface {
 	Whales() []Whale
 	// Watch 在鲸群有变化时叫一声 fn，可能来自任何协程。
 	Watch(fn func()) (stop func())
-	Create(name, duty string) (Whale, error)
+	Create(name, duty string, look Look) (Whale, error)
 	Rename(id int64, name string) error
 	SetPinned(id int64, on bool) error
 	// Seen 说用户看过这头鲸鱼的对话了，未读清零。

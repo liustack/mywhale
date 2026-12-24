@@ -56,6 +56,12 @@ func (w *World) seed(history int) {
 		{ID: Newborn, Name: "Coach", Duty: "陪我练英语口语", State: whales.Idle, LastAt: ago(26 * time.Hour)},
 	}
 
+	var looks []whales.Look
+	for i := range w.whales {
+		look := whales.NewLook(w.whales[i].Name, looks)
+		w.whales[i].Look, looks = look, append(looks, look)
+	}
+
 	w.history(history, ago(20*time.Hour))
 	w.seedMain(ago)
 	w.seedOthers(ago)

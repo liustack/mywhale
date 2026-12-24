@@ -43,7 +43,7 @@ func (p *Page) item(it Item) {
 		who := ui.ButtonBase().Label("去"+k.Name+"的对话").OnClick(func() { p.Visit(it.Whale, it.Entry) }).
 			Style(s.Gap(theme.SM), s.Height(theme.Control), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 		who.Children(func() {
-			whales.Face(p.Roster.Portrait, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceInline)
+			whales.Face(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceInline)
 			ui.Text(k.Name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text))
 			ui.Text(kit.When(it.At, p.Roster.Now())).Style(theme.Caption, theme.Figures)
 			kit.IconMedium("chevron.right", 9, theme.Tertiary)

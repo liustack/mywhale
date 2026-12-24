@@ -46,11 +46,11 @@ type Window struct {
 	menu  []menuLine
 }
 
-// NewWindow 用一组服务做一个主窗口。draw 画头像，saved 是上次关掉时的样子。
-func NewWindow(sv Services, draw whales.Portraitist, saved Saved) *Window {
+// NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
+func NewWindow(sv Services, saved Saved) *Window {
 	w := &Window{
 		sv:     sv,
-		Roster: &whales.Roster{Pod: sv.Whales, Portrait: draw, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil)},
+		Roster: &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil)},
 		items:  ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:   ui.NewSignal(sv.Health.Problem()),
 		left:   ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
@@ -66,7 +66,7 @@ func NewWindow(sv Services, draw whales.Portraitist, saved Saved) *Window {
 	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(at)
 	w.find = newFinder()
 	w.jump = newJump()
-	w.stage = &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now, Portrait: draw,
+	w.stage = &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 		Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks}
 	return w
 }
@@ -367,7 +367,7 @@ func (w *Window) talk(t *chat.Thread) {
 func (w *Window) hello(id int64) {
 	k := w.Roster.Peek(id)
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.PaddingBottom(theme.Composer)).Children(func() {
-		whales.Face(w.Roster.Portrait, k.Name, func() whales.State { return w.Roster.Find(id).State }, theme.FaceHero)
+		whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(id).State }, theme.FaceHero)
 		ui.Text(k.Name).Style(theme.Hero, s.Margin(theme.LG, 0, theme.XS, 0)).Role(ui.RoleHeading)
 		duty := k.Duty
 		if duty == "" {
@@ -456,7 +456,7 @@ func (w *Window) capsule() {
 				ui.Text("等你处理").Style(theme.Strong, theme.OneLine)
 				return
 			}
-			whales.Face(w.Roster.Portrait, name, func() whales.State { return k().State }, theme.FaceBar)
+			whales.Face(ui.Untrack(k).Look, name, func() whales.State { return k().State }, theme.FaceBar)
 			ui.Text(name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
 			ui.Show(func() bool { return k().State != whales.Idle }, func() {
 				ui.Text(func() string {

@@ -15,7 +15,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -57,7 +56,7 @@ func run(history int, look, state string) error {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	world := fake.New(time.Now, history)
-	d := &desk{state: state, model: app.NewWindow(world.Services(), whales.Sketch, saved)}
+	d := &desk{state: state, model: app.NewWindow(world.Services(), saved)}
 
 	mygo.App.SetLanguages("zh-Hans")
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {

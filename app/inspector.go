@@ -27,7 +27,7 @@ func (w *Window) inspector() {
 		ui.ScrollView().Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.XL, theme.SM, theme.LG, theme.SM), s.Gap(theme.XL)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Children(func() {
 				ui.DynamicOn(func() string { return k().Name }, func(name string) {
-					whales.Face(w.Roster.Portrait, name, func() whales.State { return k().State }, theme.FacePanel)
+					whales.Face(ui.Untrack(k).Look, name, func() whales.State { return k().State }, theme.FacePanel)
 				})
 				ui.Text(func() string { return k().Name }).Style(theme.Title, s.Margin(theme.SM, 0, 0, 0)).Role(ui.RoleHeading)
 				ui.Text(func() string { return k().Duty }).Style(theme.Small)

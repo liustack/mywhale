@@ -39,7 +39,7 @@ func start(t *testing.T, whale int64, history int) *talk {
 		k.thread, _ = chat.NewThread(sv.Conversations, whale, c.Post)
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				chat.Timeline(k.thread, &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now, Portrait: whales.Sketch,
+				chat.Timeline(k.thread, &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 					Whale: func(int64) whales.Whale { return whales.Whale{Name: "资料员"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60)})
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.XL), s.Right(theme.XL)).Children(func() {

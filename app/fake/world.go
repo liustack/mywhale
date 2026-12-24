@@ -331,12 +331,12 @@ func (p pod) Whales() []whales.Whale {
 
 func (p pod) Watch(fn func()) func() { return p.w.watch(fn) }
 
-func (p pod) Create(name, duty string) (whales.Whale, error) {
+func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
 	if strings.TrimSpace(name) == "" {
 		return whales.Whale{}, errors.New("fake: empty name")
 	}
 	p.w.mu.Lock()
-	k := whales.Whale{ID: p.w.id(), Name: name, Duty: duty, State: whales.Idle, LastAt: p.w.now()}
+	k := whales.Whale{ID: p.w.id(), Name: name, Look: look, Duty: duty, State: whales.Idle, LastAt: p.w.now()}
 	p.w.whales = append(p.w.whales, k)
 	p.w.mu.Unlock()
 	p.w.changed()

@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -24,7 +25,7 @@ func (p Problem) Blocking() bool { return p == Missing || p == SignedOut }
 func Gate(p Problem, m Monitor) {
 	w := words[p]
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(theme.XXL)).Children(func() {
-		ui.Box().Style(s.Size(theme.FaceHero), s.Radius(theme.FaceHero*theme.FaceCorner), s.Background(theme.Sheet), s.Align(s.Center), s.Justify(s.Center), s.Margin(0, 0, theme.XL, 0)).
+		ui.Box().Style(s.Size(theme.FaceHero), s.Radius(theme.FaceHero*avatar.Corner), s.Background(theme.Sheet), s.Align(s.Center), s.Justify(s.Center), s.Margin(0, 0, theme.XL, 0)).
 			Children(func() { kit.Icon(w.icon, theme.SizeHero*1.6, theme.Secondary) })
 		ui.Text(w.title).Style(theme.Hero).Role(ui.RoleHeading)
 		ui.Text(w.detail).Style(theme.Body, s.TextColor(theme.Secondary), s.Margin(theme.SM, 0, theme.XL, 0))

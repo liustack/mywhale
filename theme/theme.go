@@ -220,25 +220,5 @@ func Apply(c *ui.Context) {
 	})
 }
 
-// Sea 是一头鲸鱼待的那片水：天、鲸鱼、水面以下。水是半透明的，盖在鲸鱼身上。
-type Sea struct{ Sky, Body, Water s.Color }
-
-func sea(sky, body, water string) Sea {
-	return Sea{s.Hex(sky), s.Hex(body), s.Hex(water).Alpha(0.72)}
-}
-
-// Seas 是可选的几片水，按鲸鱼的名字挑。明暗和饱和度一个水平，放在一起是一家的。
-var Seas = []Sea{
-	sea("#2f6f98", "#eef6fa", "#1d5073"), // 近海
-	sea("#2c7d6b", "#eef8f4", "#185a4b"), // 海藻
-	sea("#6a63a8", "#f3f1fb", "#4a4384"), // 暮色
-	sea("#b07a36", "#fdf6ea", "#875718"), // 沙洲
-	sea("#ad5868", "#fdf1f3", "#83394a"), // 珊瑚
-	sea("#227f91", "#ecf8fa", "#0f5b6b"), // 冰面
-}
-
-// Still 是被卡住时的水：颜色退掉。
-var Still = sea("#66757f", "#dfe5e9", "#4b5962")
-
-// FaceCorner 是头像圆角占边长的多少。
-const FaceCorner float32 = 0.29
+// BadgeShare 是头像小标的直径占头像边长的多少。
+const BadgeShare float32 = 0.36

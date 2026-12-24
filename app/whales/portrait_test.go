@@ -11,7 +11,7 @@ import (
 )
 
 func face(name string, st *ui.Signal[whales.State]) *ui.Tester {
-	tt := ui.NewTester(func() { whales.Face(whales.Sketch, name, st.Get, theme.FaceRow) }, theme.FaceRow, theme.FaceRow)
+	tt := ui.NewTester(func() { whales.Face(whales.NewLook(name, nil), name, st.Get, theme.FaceRow) }, theme.FaceRow, theme.FaceRow)
 	tt.SetScale(2)
 	return tt
 }
@@ -57,5 +57,21 @@ func TestStateChangeSwimsRatherThanJumps(t *testing.T) {
 	}
 	if tt.Animating() {
 		t.Error("被卡住的鲸鱼不该一直在动")
+	}
+}
+
+func TestNewWhalesPickWatersNobodyUses(t *testing.T) {
+	var looks []whales.Look
+	seen := map[any]bool{}
+	for _, name := range []string{"小鲸", "写手", "资料员", "账房", "译员", "守夜人", "Coach", "团子"} {
+		l := whales.NewLook(name, looks)
+		if seen[l.Sea] {
+			t.Errorf("%s 用了别人的底色 %s", name, l.Sea)
+		}
+		seen[l.Sea] = true
+		looks = append(looks, l)
+	}
+	if l := whales.NewLook("第十一头", append(looks, whales.Look{Sea: "x"})); l.Sea == "" {
+		t.Error("用完了也得有底色")
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -39,7 +38,7 @@ func open(t testing.TB, o setup) *desk {
 		o.w, o.h = theme.WindowWidth, theme.WindowHeight
 	}
 	world := fake.New(func() time.Time { return noon }, o.history)
-	d := &desk{world: world, win: app.NewWindow(world.Services(), whales.Sketch, o.saved)}
+	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})

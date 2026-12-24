@@ -151,7 +151,8 @@ func (w *Window) jumpDialog() {
 func (w *Window) spot(sp spot) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(theme.TrayRow), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Align(s.Center)).Children(func() {
 		if sp.whale != 0 {
-			whales.Face(w.Roster.Portrait, w.Roster.Peek(sp.whale).Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
+			k := w.Roster.Peek(sp.whale)
+			whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
 		} else {
 			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(sp.icon, theme.Glyph, theme.Secondary) })
 		}

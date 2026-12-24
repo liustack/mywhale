@@ -24,11 +24,10 @@ import (
 
 // Stage 是画对话要用到的别处的东西。
 type Stage struct {
-	Desk     approvals.Desk
-	Board    tasks.Board
-	Shelf    artifacts.Shelf
-	Now      func() time.Time
-	Portrait whales.Portraitist
+	Desk  approvals.Desk
+	Board tasks.Board
+	Shelf artifacts.Shelf
+	Now   func() time.Time
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
@@ -415,7 +414,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 			if before != "" {
 				ui.Text(before).Style(theme.Small, s.Shrink(0))
 			}
-			whales.Face(v.Portrait, other.Name, func() whales.State { return whales.Idle }, theme.FaceInline)
+			whales.Face(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceInline)
 			ui.Text(other.Name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), s.Shrink(0))
 			if after != "" {
 				ui.Text(after).Style(theme.Small, s.Shrink(0))

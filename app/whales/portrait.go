@@ -1,108 +1,106 @@
 package whales
 
 import (
-	"hash/fnv"
 	"math"
-	"time"
+	"slices"
+	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
 )
 
-// Canvas 是头像图层所在画布的边长。
-const Canvas float32 = 128
-
-// Portrait 是一张头像：从下往上的一叠图层，都裁在圆角方框里。
-// 状态写在 Pose 里：换状态时鲸鱼从现在的姿势游到新的姿势，不是换一张图。
-type Portrait struct {
-	Top, Bottom s.Color // 背景，上到下
-	Pose        Pose
-	Layers      []Layer
+// Look 是一头鲸鱼的长相，新建时定下来，以后改名也不变。
+type Look struct {
+	Seed string     // 长相从它来，是新建时起的名字
+	Sea  avatar.Sea // 底色
 }
 
-// Pose 是鲸鱼的姿势，画布单位和度数，正的 Turn 是低头。
-type Pose struct{ X, Y, Turn float32 }
-
-// Layer 是一个图层。Path 用画布坐标，Swims 的跟着姿势和 Sway 走，不跟的是水和背景。
-type Layer struct {
-	Path  *ui.Path
-	Color s.Color
-	Swims bool
-	Sway  *Sway
-}
-
-// Sway 是正在做事时的轻轻晃动：一个周期里从静止出发再回到静止，任何时候停下都是完整的一张。
-type Sway struct {
-	Rise, Turn float32
-	Period     time.Duration
-	Phase      float32 // 0 到 1，几头鲸鱼错开
-}
-
-// Portraitist 按名字和状态画头像。同一个名字永远是同一头鲸鱼。
-type Portraitist func(name string, st State) Portrait
-
-// poses 是每种状态的姿势。眼睛离水面多远、头朝哪，扫一眼就分得出。
-var poses = map[State]Pose{
-	Idle:     {},
-	Thinking: {X: -4, Y: -3, Turn: -9},
-	Working:  {X: 2, Y: 12, Turn: 24},
-	Waiting:  {X: -6, Y: -10, Turn: -22},
-	Blocked:  {Y: 27, Turn: 3},
-	Done:     {Y: -2},
-}
-
-// Sketch 是 Portraitist 的临时实现，等头像库合进来就换掉：
-// 一个圆身子、一片尾巴、一只眼睛、一道水面。
-func Sketch(name string, st State) Portrait {
-	h := fnv.New32a()
-	h.Write([]byte(name))
-	sum := h.Sum32()
-	sum ^= sum >> 16 // 中文名字短，低位不够散
-	sea := theme.Seas[sum%uint32(len(theme.Seas))]
-	if st == Blocked {
-		sea = theme.Still
+// NewLook 给一个新名字定长相。底色先用名字自己的，别的鲸鱼用过了就换一片没人用的水。
+func NewLook(name string, others []Look) Look {
+	p, err := avatar.New(name, avatar.Options{})
+	if err != nil {
+		return Look{} // 名字还空着
 	}
-	var sway *Sway
-	switch st {
-	case Working:
-		sway = &Sway{Rise: 5, Turn: 5, Period: theme.Breathe, Phase: float32(sum>>8%100) / 100}
-	case Thinking:
-		sway = &Sway{Rise: 3, Turn: 3, Period: theme.Breathe * 3 / 2, Phase: float32(sum>>8%100) / 100}
+	seas := avatar.AllSeas()
+	start := slices.Index(seas, p.Traits.Sea)
+	for i := range seas {
+		sea := seas[(start+i*3)%len(seas)] // 隔着挑，挨着新建的几头颜色差得开
+		if !slices.ContainsFunc(others, func(l Look) bool { return l.Sea == sea }) {
+			return Look{name, sea}
+		}
 	}
-	eye := eyePath
-	if st == Done {
-		eye = shutPath
-	}
-	return Portrait{Top: sea.Sky, Bottom: sea.Sky, Pose: poses[st], Layers: []Layer{
-		{Path: tailPath, Color: sea.Body, Swims: true, Sway: sway},
-		{Path: bodyPath, Color: sea.Body, Swims: true, Sway: sway},
-		{Path: eye, Color: sea.Sky, Swims: true, Sway: sway},
-		{Path: waterPath, Color: sea.Water},
-	}}
+	return Look{name, p.Traits.Sea}
 }
 
-var (
-	bodyPath  = ui.MustParsePath("M19.4 76.2A30.6 30.6 0 0 1 50 45.6C77 45.6 84.2 72.6 104 63.6C102.2 90.6 80.6 105 51.8 105A30.6 30.6 0 0 1 19.4 76.2Z")
-	tailPath  = ui.MustParsePath("M104 65.4C89.6 61.8 82.4 49.2 86 36.6C96.8 36.6 103.1 42 104.9 50.1C108.5 42.9 113.9 39.3 122 40.2C123.8 52.8 116.6 63.6 104 65.4Z")
-	eyePath   = ui.MustParsePath("M35 70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z")
-	shutPath  = ui.MustParsePath("M33.8 71.7a7.7 7.7 0 0 1 15.3 0h-4a3.6 3.6 0 0 0 -7.2 0Z")
-	waterPath = ui.MustParsePath("M-4 86H132V132H-4Z")
-)
+// picture 是排好的一张头像，路径已经换成能直接画的。
+type picture struct {
+	avatar.Portrait
+	paths []*ui.Path
+}
 
-// Face 画一头鲸鱼的头像，size 见方。st 变了就换姿势。
-func Face(draw Portraitist, name string, st func() State, size float32) ui.Element {
-	el := ui.Box().Style(s.Size(size), s.Shrink(0)).Role(ui.RoleImage).Label(func() string { return name + "，" + StateName(st()) })
-	p := ui.NewMemoFunc(func() Portrait { return draw(name, st()) }, nil)
-	x := ui.AnimateTo(func() float32 { return p.Get().Pose.X }, theme.Slide)
-	y := ui.AnimateTo(func() float32 { return p.Get().Pose.Y }, theme.Slide)
-	turn := ui.AnimateTo(func() float32 { return p.Get().Pose.Turn }, theme.Slide)
-	el.Draw(func(pt *ui.Painter, r ui.Rect) { paint(pt, r, p.Peek(), Pose{x.Peek(), y.Peek(), turn.Peek()}) })
+type shot struct {
+	look  Look
+	state State
+	px    int
+}
+
+var shots sync.Map // shot 到 *picture。一头鲸鱼就几种状态几个大小，不用清
+
+// portrait 取一张头像，px 是屏幕上的实际像素：小图会放大眼睛、去掉细节。
+func portrait(l Look, st State, px int) *picture {
+	at := shot{l, st, px}
+	if p, ok := shots.Load(at); ok {
+		return p.(*picture)
+	}
+	seed := l.Seed
+	if seed == "" {
+		seed = "鲸" // 还没起名字的那一头
+	}
+	drawn, err := avatar.New(seed, avatar.Options{Version: avatar.V2, State: avatar.State(st), Size: px, Sea: l.Sea})
+	if err != nil {
+		panic(err) // 状态和底色都是自己给的，错了就是代码错了
+	}
+	p := &picture{Portrait: drawn}
+	for _, layer := range drawn.Layers {
+		p.paths = append(p.paths, ui.MustParsePath(layer.Path.String()))
+	}
+	shots.Store(at, p)
+	return p
+}
+
+// Face 画一头鲸鱼的头像，size 见方。状态变了，它从现在的姿势游到新的姿势。
+func Face(l Look, name string, st func() State, size float32) ui.Element {
+	el := ui.Box().Style(s.Size(size), s.Shrink(0)).Role(ui.RoleImage).Label(func() string {
+		if name == "" {
+			return "还没起名字的鲸鱼"
+		}
+		return name + "，" + StateName(st())
+	})
+	state := ui.NewMemo(st)
+	pose := func() avatar.Pose { return portrait(l, state.Get(), int(size)).Pose }
+	x := ui.AnimateTo(func() float32 { return float32(pose().X) }, theme.Slide)
+	y := ui.AnimateTo(func() float32 { return float32(pose().Y) }, theme.Slide)
+	turn := ui.AnimateTo(func() float32 { return float32(pose().Turn) }, theme.Slide)
+	pin := ui.AnimateTo(func() float32 {
+		if badges[state.Get()].glyph != "" && size >= theme.FaceSmall {
+			return 1
+		}
+		return 0
+	}, theme.Quick)
+	el.Draw(func(pt *ui.Painter, r ui.Rect) {
+		p := portrait(l, state.Peek(), int(math.Round(float64(r.W*pt.Scale()))))
+		at := avatar.Pose{X: float64(x.Peek()), Y: float64(y.Peek()), Turn: float64(turn.Peek())}
+		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at) })
+		badge(pt, r, state.Peek(), pin.Peek())
+	})
 	ui.Effect(func() {
-		p.Get()
+		state.Get()
 		x.Get()
 		y.Get()
 		turn.Get()
+		pin.Get()
 		el.Repaint()
 	})
 	return el
@@ -125,32 +123,82 @@ func StateName(st State) string {
 	return "空闲"
 }
 
-func paint(pt *ui.Painter, r ui.Rect, p Portrait, at Pose) {
-	k := r.W / Canvas
-	now := float64(pt.Now().UnixMilli())
-	moving := false
-	pt.Clip(r, r.W*theme.FaceCorner, func() {
-		pt.FillGradient(r, ui.LinearGradient{From: p.Top, To: p.Bottom, Angle: 180}, 0)
+func paint(pt *ui.Painter, r ui.Rect, p *picture, at avatar.Pose) {
+	if p.Sway != nil && !pt.ReduceMotion() {
+		v := math.Sin(2 * math.Pi * (float64(pt.Now().UnixMilli())/float64(p.Sway.Period.Milliseconds()) + p.Sway.Phase))
+		at.Y -= p.Sway.Rise * v
+		at.Turn += p.Sway.Turn * v
+		pt.AnimationFrameRate(30)
+	}
+	k := r.W / avatar.Canvas
+	swim := ui.Rotation(float32(-at.Turn)).Around(float32(avatar.Pivot.X), float32(avatar.Pivot.Y)).Then(ui.Translation(float32(at.X), float32(at.Y)))
+	pt.Clip(r, r.W*avatar.Corner, func() {
+		pt.FillGradient(r, ui.LinearGradient{From: ink(p.Top), To: ink(p.Bottom), Angle: 180}, 0)
 		pt.Transform(ui.Matrix{A: k, D: k, X: r.X, Y: r.Y}, func() {
-			for _, l := range p.Layers {
-				if !l.Swims {
-					pt.FillPath(l.Path, l.Color)
-					continue
+			for i, l := range p.Layers {
+				fill := func() {
+					pt.FillPathGradient(p.paths[i], ui.LinearGradient{From: ink(l.Top), To: ink(l.Bottom), Angle: 180})
 				}
-				pose := at
-				if l.Sway != nil && !pt.ReduceMotion() {
-					moving = true
-					v := float32(math.Sin(2 * math.Pi * (now/float64(l.Sway.Period.Milliseconds()) + float64(l.Sway.Phase))))
-					pose.Y -= l.Sway.Rise * v
-					pose.Turn += l.Sway.Turn * v
+				if l.Swims {
+					pt.Transform(swim, fill)
+				} else {
+					fill()
 				}
-				pt.Transform(ui.Rotation(-pose.Turn).Around(Canvas/2, Canvas*0.6).Then(ui.Translation(pose.X, pose.Y)), func() {
-					pt.FillPath(l.Path, l.Color)
-				})
 			}
 		})
 	})
-	if moving {
-		pt.AnimationFrameRate(30)
+}
+
+func ink(c avatar.Color) s.Color {
+	return s.RGB(c.R, c.G, c.B).Alpha(float32(c.A))
+}
+
+// badges 是头像右下角的小标：在等你、被卡住、做完了。别的状态靠姿势和晃动。
+var badges = map[State]struct {
+	glyph string
+	fill  s.Color
+}{
+	Waiting: {"M12 6.6V13M12 17.2V17.3", theme.BuoyFill},
+	Blocked: {"M7.6 12H16.4", theme.Coral},
+	Done:    {"M7.4 12.4L10.7 15.7L16.8 8.9", theme.Moss},
+}
+
+var glyphs = func() map[State]*ui.Path {
+	out := map[State]*ui.Path{}
+	for st, b := range badges {
+		out[st] = ui.MustParsePath(b.glyph)
 	}
+	return out
+}()
+
+// corner 是小标的位置：圆心和半径。
+func corner(r ui.Rect) (x, y, radius float32) {
+	radius = r.W * theme.BadgeShare / 2
+	return r.X + r.W - radius*0.72, r.Y + r.H - radius*0.72, radius
+}
+
+// notched 在头像右下角给小标挖一个缺口，底下是什么颜色都不露边。
+func notched(pt *ui.Painter, r ui.Rect, open float32, fn func()) {
+	if open < 0.02 {
+		fn()
+		return
+	}
+	x, y, radius := corner(r)
+	hole := (&ui.Path{}).MoveTo(r.X-1, r.Y-1).LineTo(r.X+r.W+1, r.Y-1).LineTo(r.X+r.W+1, r.Y+r.H+1).LineTo(r.X-1, r.Y+r.H+1).Close().
+		Circle(x, y, (radius+max(r.W*0.045, 1.5))*open).FillRule(ui.EvenOdd)
+	pt.ClipPath(hole, fn)
+}
+
+func badge(pt *ui.Painter, r ui.Rect, st State, open float32) {
+	b := badges[st]
+	if open < 0.02 || b.glyph == "" {
+		return
+	}
+	x, y, radius := corner(r)
+	radius *= open
+	pt.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, b.fill, radius)
+	k := radius / 12 // 小标的字画在 24 见方里
+	pt.Transform(ui.Matrix{A: k, D: k, X: x - radius, Y: y - radius}, func() {
+		pt.StrokePath(glyphs[st], 3.2, theme.OnFill)
+	})
 }

@@ -13,10 +13,9 @@ import (
 
 // Roster 是界面手里的鲸群，跟着 Pod 变。
 type Roster struct {
-	Pod      Pod
-	Portrait Portraitist
-	Now      func() time.Time
-	All      *ui.Signal[[]Whale]
+	Pod Pod
+	Now func() time.Time
+	All *ui.Signal[[]Whale]
 }
 
 // Find 找一头鲸鱼，绑定里读会跟着变。没有就是零值。
@@ -74,10 +73,19 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		Label("鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 }
 
+// Looks 是现有鲸鱼的长相，新的一头避开它们的底色。
+func (r *Roster) Looks() []Look {
+	var out []Look
+	for _, k := range r.All.Get() {
+		out = append(out, k.Look)
+	}
+	return out
+}
+
 func (r *Roster) row(k *ui.Memo[Whale]) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(func() string { return k.Get().Name }, func(name string) {
-			Face(r.Portrait, name, func() State { return k.Get().State }, theme.FaceRow)
+			Face(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
