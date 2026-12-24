@@ -83,7 +83,7 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 			switch {
 			case old.WhaleID != m.WhaleID:
 				return ErrOtherOwner
-			case e.ExternalSeen && old.Origin != External:
+			case e.ExternalSeen && trusted(old):
 				return ErrExternalSeen
 			case old.Resident && res.Demoted == DemotedUnconfirmed:
 				return ErrUnconfirmed
@@ -138,13 +138,22 @@ func (s *Store) Confirm(ctx context.Context, id int64) error {
 	})
 }
 
-// SetResident pins a memory or takes it out of the resident set.
+// SetResident is the user pinning a memory or taking it out of the resident set.
 func (s *Store) SetResident(ctx context.Context, id int64, resident bool) error {
+	return s.change(ctx, -1, func(t *txn) error {
+		return t.setResident(id, resident, func(Memory) error { return nil })
+	})
+}
+
+func (t *txn) setResident(id int64, resident bool, may func(Memory) error) error {
 	op := "unpin"
 	if resident {
 		op = "pin"
 	}
-	return s.update(ctx, id, op, func(m *Memory) error {
+	return t.update(id, op, func(m *Memory) error {
+		if err := may(*m); err != nil {
+			return err
+		}
 		if resident {
 			if m.Origin == External {
 				return ErrExternal
@@ -160,17 +169,19 @@ func (s *Store) SetResident(ctx context.Context, id int64, resident bool) error 
 
 // update changes one memory that is neither deleted nor replaced.
 func (s *Store) update(ctx context.Context, id int64, op string, edit func(*Memory) error) error {
-	return s.change(ctx, -1, func(t *txn) error {
-		old, err := t.live(id)
-		if err != nil {
-			return err
-		}
-		m := old
-		if err := edit(&m); err != nil {
-			return err
-		}
-		return t.save(op, old, m)
-	})
+	return s.change(ctx, -1, func(t *txn) error { return t.update(id, op, edit) })
+}
+
+func (t *txn) update(id int64, op string, edit func(*Memory) error) error {
+	old, err := t.live(id)
+	if err != nil {
+		return err
+	}
+	m := old
+	if err := edit(&m); err != nil {
+		return err
+	}
+	return t.save(op, old, m)
 }
 
 // Get returns one memory, deleted and replaced ones included.

@@ -141,12 +141,19 @@ func sameState(a, b Memory) bool {
 // returns. When a memory was changed by someone else since, or the result
 // would be over budget, it changes nothing.
 func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
+	return s.revert(ctx, func(t *txn) ([]Change, error) {
+		return changes(ctx, t.tx, `WHERE batch_id = ?`, batchID)
+	})
+}
+
+// revert turns back the changes pick chooses, all from one batch, oldest first.
+func (s *Store) revert(ctx context.Context, pick func(*txn) ([]Change, error)) (int64, error) {
 	own := *s
 	own.batch = 0
 	var undo int64
 	var repinned []Memory
 	err := own.change(ctx, -1, func(t *txn) error {
-		all, err := changes(ctx, t.tx, `WHERE batch_id = ?`, batchID)
+		all, err := pick(t)
 		if err != nil {
 			return err
 		}
@@ -166,11 +173,12 @@ func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
 			}
 			last[id] = c.After
 		}
+		of := all[0].BatchID
 		if err := t.tx.QueryRowContext(ctx, `SELECT whale_id FROM memory_batches WHERE id = ?`,
-			batchID).Scan(&t.batchWhale); err != nil {
+			of).Scan(&t.batchWhale); err != nil {
 			return err
 		}
-		if undo, err = insertBatch(ctx, t.tx, t.batchWhale, "", "", batchID, t.now); err != nil {
+		if undo, err = insertBatch(ctx, t.tx, t.batchWhale, "", "", of, t.now); err != nil {
 			return err
 		}
 		t.batch = undo
@@ -227,7 +235,7 @@ func (s *Store) Edit(ctx context.Context, id int64, content string) error {
 }
 
 // Revise is a whale changing the wording. The origin stays. After reading
-// outside content it may only revise what came from outside, and a confirmed
+// outside content it may not revise a trusted memory, and a confirmed
 // guess has to be confirmed again.
 func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence) (Result, error) {
 	if strings.TrimSpace(content) == "" {
@@ -239,11 +247,8 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 		if err != nil {
 			return err
 		}
-		switch {
-		case old.WhaleID != Profile && old.WhaleID != e.Speaker:
-			return ErrNotYours
-		case e.ExternalSeen && old.Origin != External:
-			return ErrExternalSeen
+		if err := whaleMay(old, e); err != nil {
+			return err
 		}
 		m := old
 		if m.Content != content {
@@ -262,34 +267,48 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 	return res, nil
 }
 
-// Delete hides a memory until Restore.
+// Delete is the user hiding a memory until Restore.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	return s.change(ctx, -1, func(t *txn) error {
-		old, err := get(ctx, t.tx, id)
-		if err != nil {
-			return err
-		}
-		if !old.DeletedAt.IsZero() {
-			return ErrDeleted
-		}
-		m := old
-		m.DeletedAt = t.now
-		return t.save("delete", old, m)
+		return t.delete(id, func(Memory) error { return nil })
 	})
 }
 
-// Restore brings a deleted memory back as it was.
+func (t *txn) delete(id int64, may func(Memory) error) error {
+	old, err := get(t.ctx, t.tx, id)
+	if err != nil {
+		return err
+	}
+	if err := may(old); err != nil {
+		return err
+	}
+	if !old.DeletedAt.IsZero() {
+		return ErrDeleted
+	}
+	m := old
+	m.DeletedAt = t.now
+	return t.save("delete", old, m)
+}
+
+// Restore is the user bringing a deleted memory back as it was.
 func (s *Store) Restore(ctx context.Context, id int64) error {
 	return s.change(ctx, -1, func(t *txn) error {
-		old, err := get(ctx, t.tx, id)
-		if err != nil {
-			return err
-		}
-		if old.DeletedAt.IsZero() {
-			return ErrNotDeleted
-		}
-		m := old
-		m.DeletedAt = time.Time{}
-		return t.save("restore", old, m)
+		return t.restore(id, func(Memory) error { return nil })
 	})
+}
+
+func (t *txn) restore(id int64, may func(Memory) error) error {
+	old, err := get(t.ctx, t.tx, id)
+	if err != nil {
+		return err
+	}
+	if err := may(old); err != nil {
+		return err
+	}
+	if old.DeletedAt.IsZero() {
+		return ErrNotDeleted
+	}
+	m := old
+	m.DeletedAt = time.Time{}
+	return t.save("restore", old, m)
 }
