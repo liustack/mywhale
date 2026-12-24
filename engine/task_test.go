@@ -665,3 +665,23 @@ func TestAMessageToATaskThatWentWrongIsNotLeftRunning(t *testing.T) {
 		w.Logged()
 	})
 }
+
+func TestTheWhaleIsToldWhatIsOpen(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.StartTask(id, "整理发票", long)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Do("bash", rm, "清一下") })
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("task_start", args{"title": "清理", "brief": "x"})
+			t.Ours("folder_request", args{"path": "/private/etc", "reason": "发票在那里"})
+			asks(other, "上月花了多少")(t)
+			t.Spend(1, 1, 300_000, window) // enough to have it compacted
+		})
+		w.Dsh.Play(other, long)
+		w.Say(id, "一起来")
+		w.Sleep(time.Minute)
+		w.Say(id, "到哪了")
+		p := w.Dsh.Chat(id)
+		contains(t, "after a compaction", p[len(p)-1].Text, "整理发票", "清一下", "发票在那里", "上月花了多少", "阿白")
+	})
+}
