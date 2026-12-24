@@ -57,6 +57,9 @@ type New struct {
 	Args    json.RawMessage // the tool's arguments, for the fingerprint
 	Choices []string        // offered answers to a question
 	CallID  string          // dsh's number for the call
+	// Standing is for a request the application carries out itself. No process
+	// waits for it, so it does not expire with one.
+	Standing bool
 }
 
 // Request is an approval or question as stored.
@@ -70,6 +73,7 @@ type Request struct {
 	Detail      json.RawMessage
 	Choices     []string
 	CallID      string
+	Standing    bool
 	Fingerprint string // empty for a question and when there were no Args
 	Status      Status
 	PreApproved bool // allowed by a pre-approval, without asking

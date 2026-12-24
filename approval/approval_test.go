@@ -401,3 +401,28 @@ func TestDeleteWhale(t *testing.T) {
 		t.Fatalf("pre-approval of the other whale is gone")
 	}
 }
+
+// Some requests are carried out by the application. No process waits for them.
+func TestAStandingRequestOutlivesTheProcess(t *testing.T) {
+	s, _, _ := open(t)
+	r, err := s.Open(ctx, approval.New{WhaleID: 1, TaskID: 5, Kind: approval.KindApproval, Tool: "folder_request", Args: json.RawMessage(`{}`), Standing: true})
+	if err != nil || !r.Standing {
+		t.Fatalf("got %+v, %v", r, err)
+	}
+	ask(t, s, 1, 5, `{}`)
+	for name, lose := range map[string]func() ([]approval.Request, error){
+		"task":      func() ([]approval.Request, error) { return s.ExpireTask(ctx, 1, 5) },
+		"whale":     func() ([]approval.Request, error) { return s.ExpireWhale(ctx, 1) },
+		"reconcile": func() ([]approval.Request, error) { return s.Reconcile(ctx) },
+	} {
+		if gone, err := lose(); err != nil || slices.Contains(ids(gone), r.ID) {
+			t.Errorf("%s: %v, %v", name, ids(gone), err)
+		}
+	}
+	if got := get(t, s, r.ID); got.Status != approval.Pending || !got.Standing {
+		t.Fatalf("got %+v", got)
+	}
+	if got, err := s.Allow(ctx, r.ID); err != nil || got.Status != approval.Allowed {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
