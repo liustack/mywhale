@@ -11,7 +11,7 @@ func (s *Server) addHistoryTools() {
 	add(s, "history_search",
 		"Full text search over your whole conversation with the user, including everything long gone from your context. "+
 			"Use it when the user refers to something said before, or when you need their exact words or the date of something. "+
-			"Results are the original text with a message number, newer or better matches as the app ranks them. "+
+			"Each result is the original text with who said it, when, and a message number. "+
 			"A result ending in [cut] is longer, read it with history_read.",
 		object(props{
 			"query": str("Words that were likely said, in the language they were said in. A few keywords work better than a question.", MaxQuery),

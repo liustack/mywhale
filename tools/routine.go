@@ -104,6 +104,7 @@ func (s *Server) addRoutineTools() {
 
 	add(s, "routine_update",
 		"Change, pause or resume a routine. Give its number and only what should change. "+
+			"A new cron, at or watch_folder replaces the old schedule. "+
 			"To stop it for a while set paused to true, which keeps it. Change what a routine does only when the user asked.",
 		object(routineProps(props{
 			"id":     number("Number of the routine, from routine_list."),
