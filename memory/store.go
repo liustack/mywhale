@@ -393,7 +393,7 @@ func (t *txn) log(op string, before *Memory, after Memory) error {
 		if t.batchWhale < 0 {
 			t.batchWhale = after.WhaleID
 		}
-		id, err := insertBatch(t.ctx, t.tx, t.batchWhale, "", "", t.now)
+		id, err := insertBatch(t.ctx, t.tx, t.batchWhale, "", "", 0, t.now)
 		if err != nil {
 			return err
 		}
@@ -422,9 +422,9 @@ type execer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func insertBatch(ctx context.Context, q execer, whale int64, note, cause string, at time.Time) (int64, error) {
+func insertBatch(ctx context.Context, q execer, whale int64, note, cause string, undoOf int64, at time.Time) (int64, error) {
 	var id int64
-	err := q.QueryRowContext(ctx, `INSERT INTO memory_batches (whale_id, note, cause, created_at)
-		VALUES (?, ?, ?, ?) RETURNING id`, whale, note, cause, millis(at)).Scan(&id)
+	err := q.QueryRowContext(ctx, `INSERT INTO memory_batches (whale_id, note, cause, undo_of, created_at)
+		VALUES (?, ?, ?, ?, ?) RETURNING id`, whale, note, cause, undoOf, millis(at)).Scan(&id)
 	return id, err
 }

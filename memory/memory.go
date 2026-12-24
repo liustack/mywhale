@@ -88,6 +88,8 @@ type BudgetError struct {
 	Used    int   // before the refused change
 	Need    int   // after it
 	Budget  int
+	// MemoryID is set by Undo: a memory it would have made resident again.
+	MemoryID int64
 }
 
 func (e *BudgetError) Error() string {

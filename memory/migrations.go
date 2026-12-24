@@ -32,6 +32,7 @@ var Migrations = []db.Migration{
 			whale_id INTEGER NOT NULL,
 			note TEXT NOT NULL,
 			cause TEXT NOT NULL,
+			undo_of INTEGER NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
 		// whale_id is the owner of the memory, not of the batch. before and

@@ -1,0 +1,295 @@
+package memory
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Change is one change of one memory.
+type Change struct {
+	ID      int64 // grows with time, the cursor of ChangesSince
+	BatchID int64
+	Op      string
+	Before  *Memory // nil for a new memory
+	After   Memory
+	At      time.Time
+}
+
+// Batch is a set of changes made together.
+type Batch struct {
+	ID      int64
+	WhaleID int64 // who made it
+	Note    string
+	Cause   string
+	UndoOf  int64 // the batch this one undid, 0 for none
+	At      time.Time
+	Changes []Change
+}
+
+// ConflictError is ErrConflict for one memory.
+type ConflictError struct{ MemoryID int64 }
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("%v: memory %d", ErrConflict, e.MemoryID)
+}
+
+// Is makes errors.Is(err, ErrConflict) true.
+func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
+
+// NewBatch opens a batch for a round of work of one whale, such as tidying up
+// before compaction. Changes made through the returned store belong to it, and
+// may touch only that whale's memories and the profile.
+func (s *Store) NewBatch(ctx context.Context, whaleID int64, note, cause string) (*Store, int64, error) {
+	id, err := insertBatch(ctx, s.db, whaleID, note, cause, 0, s.now())
+	if err != nil {
+		return nil, 0, err
+	}
+	in := *s
+	in.batch, in.batchWhale = id, whaleID
+	return &in, id, nil
+}
+
+// Batches returns the latest batches that a whale made or that changed its
+// memories, newest first. A batch without changes is left out.
+func (s *Store) Batches(ctx context.Context, whaleID int64, limit int) ([]Batch, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, whale_id, note, cause, undo_of, created_at
+		FROM memory_batches b
+		WHERE EXISTS (SELECT 1 FROM memory_changes c
+			WHERE c.batch_id = b.id AND (b.whale_id = ?1 OR c.whale_id = ?1))
+		ORDER BY id DESC LIMIT ?2`, whaleID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Batch
+	for rows.Next() {
+		var b Batch
+		var at int64
+		if err := rows.Scan(&b.ID, &b.WhaleID, &b.Note, &b.Cause, &b.UndoOf, &at); err != nil {
+			return nil, err
+		}
+		b.At = fromMillis(at)
+		all = append(all, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range all {
+		if all[i].Changes, err = changes(ctx, s.db, `WHERE batch_id = ?`, all[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return all, nil
+}
+
+// ChangesSince returns the changes after cursor to what a whale can see, its
+// own memories and the profile, oldest first, and the cursor to pass next
+// time. A cursor of 0 means from the beginning.
+func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64) ([]Change, int64, error) {
+	all, err := changes(ctx, s.db, `WHERE whale_id IN (0, ?) AND id > ?`, whaleID, cursor)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(all) > 0 {
+		cursor = all[len(all)-1].ID
+	}
+	return all, cursor, nil
+}
+
+func changes(ctx context.Context, q querier, where string, args ...any) ([]Change, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at
+		FROM memory_changes `+where+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Change
+	for rows.Next() {
+		var c Change
+		var before sql.NullString
+		var after string
+		var at int64
+		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at); err != nil {
+			return nil, err
+		}
+		if before.Valid {
+			if err := json.Unmarshal([]byte(before.String), &c.Before); err != nil {
+				return nil, err
+			}
+		}
+		if err := json.Unmarshal([]byte(after), &c.After); err != nil {
+			return nil, err
+		}
+		c.At = fromMillis(at)
+		all = append(all, c)
+	}
+	return all, rows.Err()
+}
+
+// sameState compares what a change can alter. UpdatedAt follows Content.
+func sameState(a, b Memory) bool {
+	a.UpdatedAt = b.UpdatedAt
+	return a == b
+}
+
+// Undo turns every change of a batch back, as a new batch whose id it
+// returns. When a memory was changed by someone else since, or the result
+// would be over budget, it changes nothing.
+func (s *Store) Undo(ctx context.Context, batchID int64) (int64, error) {
+	own := *s
+	own.batch = 0
+	var undo int64
+	var repinned []Memory
+	err := own.change(ctx, -1, func(t *txn) error {
+		all, err := changes(ctx, t.tx, `WHERE batch_id = ?`, batchID)
+		if err != nil {
+			return err
+		}
+		if len(all) == 0 {
+			return ErrNotFound
+		}
+		var ids []int64
+		first, last := map[int64]Change{}, map[int64]Memory{}
+		for _, c := range all {
+			id := c.After.ID
+			if _, ok := first[id]; !ok {
+				ids = append(ids, id)
+				first[id] = c
+			} else if !sameState(*c.Before, last[id]) {
+				// Changed from outside while the batch was open.
+				return &ConflictError{MemoryID: id}
+			}
+			last[id] = c.After
+		}
+		if err := t.tx.QueryRowContext(ctx, `SELECT whale_id FROM memory_batches WHERE id = ?`,
+			batchID).Scan(&t.batchWhale); err != nil {
+			return err
+		}
+		if undo, err = insertBatch(ctx, t.tx, t.batchWhale, "", "", batchID, t.now); err != nil {
+			return err
+		}
+		t.batch = undo
+		for _, id := range ids {
+			now, err := get(ctx, t.tx, id)
+			if err != nil {
+				return err
+			}
+			if !sameState(now, last[id]) {
+				return &ConflictError{MemoryID: id}
+			}
+			back := now
+			if was := first[id].Before; was != nil {
+				back = *was
+			} else if back.DeletedAt.IsZero() {
+				back.DeletedAt = t.now
+			}
+			if back.Resident && back.DeletedAt.IsZero() && back.SupersededBy == 0 {
+				repinned = append(repinned, back)
+			}
+			if err := t.save("undo", now, back); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	var over *BudgetError
+	if errors.As(err, &over) {
+		for _, m := range repinned {
+			if m.WhaleID == over.WhaleID {
+				over.MemoryID = m.ID
+				break
+			}
+		}
+	}
+	if err != nil {
+		return 0, err
+	}
+	return undo, nil
+}
+
+// Edit is the user changing the wording in the interface. The origin stays.
+func (s *Store) Edit(ctx context.Context, id int64, content string) error {
+	if strings.TrimSpace(content) == "" {
+		return ErrEmptyContent
+	}
+	now := fromMillis(s.now().UnixMilli())
+	return s.update(ctx, id, "edit", func(m *Memory) error {
+		if m.Content != content {
+			m.Content, m.UpdatedAt = content, now
+		}
+		return nil
+	})
+}
+
+// Revise is a whale changing the wording. The origin stays. After reading
+// outside content it may only revise what came from outside, and a confirmed
+// guess has to be confirmed again.
+func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence) (Result, error) {
+	if strings.TrimSpace(content) == "" {
+		return Result{}, ErrEmptyContent
+	}
+	var res Result
+	err := s.change(ctx, e.Speaker, func(t *txn) error {
+		old, err := t.live(id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case old.WhaleID != Profile && old.WhaleID != e.Speaker:
+			return ErrNotYours
+		case e.ExternalSeen && old.Origin != External:
+			return ErrExternalSeen
+		}
+		m := old
+		if m.Content != content {
+			m.Content, m.UpdatedAt = content, t.now
+			if m.Origin == Inferred && m.Confirmed {
+				m.Confirmed, m.Resident = false, false
+				res.Demoted = DemotedUnconfirmed
+			}
+		}
+		res.Memory = m
+		return t.save("edit", old, m)
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	return res, nil
+}
+
+// Delete hides a memory until Restore.
+func (s *Store) Delete(ctx context.Context, id int64) error {
+	return s.change(ctx, -1, func(t *txn) error {
+		old, err := get(ctx, t.tx, id)
+		if err != nil {
+			return err
+		}
+		if !old.DeletedAt.IsZero() {
+			return ErrDeleted
+		}
+		m := old
+		m.DeletedAt = t.now
+		return t.save("delete", old, m)
+	})
+}
+
+// Restore brings a deleted memory back as it was.
+func (s *Store) Restore(ctx context.Context, id int64) error {
+	return s.change(ctx, -1, func(t *txn) error {
+		old, err := get(ctx, t.tx, id)
+		if err != nil {
+			return err
+		}
+		if old.DeletedAt.IsZero() {
+			return ErrNotDeleted
+		}
+		m := old
+		m.DeletedAt = time.Time{}
+		return t.save("restore", old, m)
+	})
+}
