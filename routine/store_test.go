@@ -25,6 +25,9 @@ func TestCreateKeepsTheDefinition(t *testing.T) {
 	}
 	wantTime(t, got.CreatedAt, start)
 	wantTime(t, got.UpdatedAt, start)
+	if zone := got.CreatedAt.Location(); zone != time.Local {
+		t.Errorf("times are given in %s, which shows on the user's clock as another hour", zone)
+	}
 }
 
 func TestCreateKeepsOnceAndWatchTriggers(t *testing.T) {

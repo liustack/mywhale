@@ -3,6 +3,7 @@ package memory_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/memory"
 )
@@ -78,7 +79,7 @@ func TestWrittenByTheUser(t *testing.T) {
 	got := f.get(m.ID)
 	if got.WhaleID != memory.Profile || got.Origin != memory.FromUser || got.Quote != "周五交周报" ||
 		!got.Resident || !got.Confirmed || got.Importance != memory.DefaultImportance ||
-		!got.CreatedAt.Equal(f.clock.t) || !got.UpdatedAt.Equal(f.clock.t) {
+		!got.CreatedAt.Equal(f.clock.t) || !got.UpdatedAt.Equal(f.clock.t) || got.CreatedAt.Location() != time.Local {
 		t.Errorf("got %+v", got)
 	}
 }
