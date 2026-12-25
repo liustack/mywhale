@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds, signs, notarizes, checks and uploads a release (docs/release.md).
+# Builds, signs, notarizes, checks and uploads a release (docs/internals/release.md).
 #
 #   make app                     a bundle signed ad hoc, for this Mac only
 #   make release                 everything, upload last

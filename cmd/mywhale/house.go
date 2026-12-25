@@ -19,7 +19,7 @@ import (
 	"github.com/liustack/mywhale/update"
 )
 
-// folder 是放数据的文件夹，或者鲸鱼干活的文件夹，里面有什么写在 docs/architecture.md。
+// folder 是放数据的文件夹，或者鲸鱼干活的文件夹，里面有什么写在 docs/internals/architecture.md。
 type folder string
 
 func (f folder) db() string      { return filepath.Join(string(f), "mywhale.db") }

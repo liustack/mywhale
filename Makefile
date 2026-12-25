@@ -43,7 +43,7 @@ fmt:
 check: check-docs check-drafts lint test
 
 # What the release targets take from outside is at the top of
-# release/release.sh, the steps are in docs/release.md.
+# release/release.sh, the steps are in docs/internals/release.md.
 export NO_UPLOAD UPLOAD_ONLY TRIAL
 
 app:
@@ -56,7 +56,7 @@ release:
 update-key:
 	@if [ -s release/update-keys.pub ]; then echo "release/update-keys.pub is there already. A new key strands every installed app."; exit 1; fi
 	@key="$$(go run ./release/feed keygen -keychain "$(UPDATE_KEYCHAIN)")" && echo "$$key" >release/update-keys.pub
-	@echo "The secret key is in the keychain as mywhale-update-key. Back it up now (docs/release.md), then commit release/update-keys.pub."
+	@echo "The secret key is in the keychain as mywhale-update-key. Back it up now (docs/internals/release.md), then commit release/update-keys.pub."
 
 # The update tests again, on apps signed with the Developer ID in the keychain.
 test-update:

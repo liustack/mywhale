@@ -812,7 +812,7 @@ func TestQuittingKeepsWhatWasWrittenSoFar(t *testing.T) {
 }
 
 func TestOutstandingChecksOfLaterRounds(t *testing.T) {
-	// docs/testing.md lists what must never go wrong in silence. These have
+	// docs/internals/testing.md lists what must never go wrong in silence. These have
 	// nothing to stand on in the engine yet.
 	for name, waits := range map[string]string{
 		"the data of DeepSeek Harness itself is not touched": "the dsh package, the engine never goes near it",
