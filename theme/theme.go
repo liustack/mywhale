@@ -183,6 +183,7 @@ const (
 	JumpWidth    float32 = 560
 	JumpHeight   float32 = 380
 	Control      float32 = 28
+	Tool         float32 = 32 // 工具栏上的按钮
 	LineRow      float32 = 34 // 卡片里一行文件、一个输入框
 	Composer     float32 = 44
 	FaceRow      float32 = 36
@@ -271,9 +272,10 @@ type Icon struct {
 	Weight sfsymbols.Weight
 }
 
-// 图标只有这四档。同一档里不混着用粗细。
+// 图标只有这五档。同一档里不混着用粗细。
 var (
-	IconBar  = Icon{15, sfsymbols.Medium}  // 工具栏、卡片标题、一行开头，配 13 到 14 号字
+	IconTool = Icon{17, sfsymbols.Regular} // 工具栏上的按钮，和系统的一样大
+	IconBar  = Icon{15, sfsymbols.Medium}  // 卡片标题、一行开头，配 13 号字
 	IconNote = Icon{12, sfsymbols.Medium}  // 说明文字旁边，配 11 到 12 号字
 	IconTick = Icon{9, sfsymbols.Semibold} // 箭头、叉，只指方向不表意思
 	IconHero = Icon{40, sfsymbols.Light}   // 空着的一页

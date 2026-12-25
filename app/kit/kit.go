@@ -77,10 +77,19 @@ func KeyButton(label, keys string, armed func() bool, k Kind, do func()) ui.Elem
 
 // IconButton 是只有图标的按钮，label 是它的名字，读屏和悬停提示都用它。
 func IconButton(symbol, label string, do func()) ui.Element {
+	return iconButton(symbol, label, theme.Control, theme.IconBar, do)
+}
+
+// ToolButton 是工具栏上的图标按钮，比别处的大一号。
+func ToolButton(symbol, label string, do func()) ui.Element {
+	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
+}
+
+func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
 	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
-		s.Size(theme.Control), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)), Tactile)
-	b.Children(func() { Icon(symbol, theme.IconBar, theme.Text) })
+	b.Children(func() { Icon(symbol, grade, theme.Text) })
 	return b
 }
 

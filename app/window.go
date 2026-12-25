@@ -233,8 +233,8 @@ func (w *Window) recede() s.Attr {
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), w.recede()).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
-			kit.IconButton("plus", "新鲸鱼 "+ui.ShortcutText(ui.Cmd, ui.KeyN), w.naming.New)
-			kit.IconButton("sidebar.left", "收起左栏", w.toggleLeft)
+			kit.ToolButton("plus", "新鲸鱼 "+ui.ShortcutText(ui.Cmd, ui.KeyN), w.naming.New)
+			kit.ToolButton("sidebar.left", "收起左栏", w.toggleLeft)
 		})
 		w.tray()
 		whales.List(w.Roster, w.at, whales.Actions{Rename: w.naming.Rename, Delete: w.askDelete})
@@ -384,7 +384,7 @@ func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Gap(theme.SM), s.Dynamic(func() s.Attr {
 		// 左栏一收，红绿灯就落在这一排上，给它让开。右栏一收，右上角的按钮也一样。
-		in, out := theme.SM+bar.Get().Left, theme.MD+theme.Control+theme.Hair
+		in, out := theme.SM+bar.Get().Left, theme.MD+theme.Tool+theme.Hair
 		if left.fits() {
 			in = theme.XL + left.whole((1-max(left.at.Get(), 0))*max(bar.Get().Left-theme.LG, 0))
 		}
@@ -392,12 +392,12 @@ func (w *Window) bar(left, right *panel) {
 		case !w.hasMore():
 			out = theme.MD
 		case right.fits():
-			out = theme.MD + right.whole((1-max(right.at.Get(), 0))*(theme.Control+theme.Hair))
+			out = theme.MD + right.whole((1-max(right.at.Get(), 0))*(theme.Tool+theme.Hair))
 		}
 		return s.Padding(0, out, 0, in)
 	})).Children(func() {
 		ui.Show(func() bool { return !left.open.Get() }, func() {
-			kit.IconButton("sidebar.left", "展开左栏", w.toggleLeft).Style(kit.Arrive)
+			kit.ToolButton("sidebar.left", "展开左栏", w.toggleLeft).Style(kit.Arrive)
 		})
 		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), w.recede()).Children(func() {
 			ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.title)
@@ -405,7 +405,7 @@ func (w *Window) bar(left, right *panel) {
 		ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
 			ui.Show(w.find.open, w.findBar, func() {
 				ui.Row().Style(w.recede()).Children(func() {
-					kit.IconButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+					kit.ToolButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
 				})
 			})
 		})
@@ -416,7 +416,7 @@ func (w *Window) bar(left, right *panel) {
 func (w *Window) corner() {
 	ui.Show(w.hasMore, func() {
 		ui.Row().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Right(theme.MD), s.Height(theme.BarHeight), s.Align(s.Center), w.recede()).Children(func() {
-			kit.IconButton("sidebar.right", "右栏", w.toggleRight)
+			kit.ToolButton("sidebar.right", "右栏", w.toggleRight)
 		})
 	})
 }
