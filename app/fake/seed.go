@@ -221,13 +221,13 @@ func (w *World) seedShelves(now time.Time, ago func(time.Duration) time.Time) {
 		return t
 	}
 	w.memories[Main] = []memories.Memory{
-		{ID: 901, Text: "发布说明里的数字必须来自测试报告，不写估计的", Source: "对，写清楚。", At: ago(92 * time.Minute), Entry: 0},
-		{ID: 902, Text: "周报用中文写，不超过一屏", Source: "以后周报用中文，别超过一屏。", At: ago(3 * day)},
-		{ID: 903, Text: "预算上限 ¥12,000，超出要重新批", Source: "上限一万二，超了重新找我批。", At: ago(6 * day)},
-		{ID: 904, Text: "在做一个叫「航海图」的开源项目，周五发 1.4", Source: "航海图这周五发 1.4。", At: ago(9 * day), Shared: true},
-		{ID: 905, Text: "早上九点前不谈工作", Source: "九点前别跟我说工作的事。", At: ago(20 * day), Shared: true},
+		{ID: 901, Text: "发布说明里的数字必须来自测试报告，不写估计的", Origin: memories.Said, Source: "对，写清楚。", At: ago(92 * time.Minute), Entry: 0},
+		{ID: 902, Text: "周报用中文写，不超过一屏", Origin: memories.Said, Source: "以后周报用中文，别超过一屏。", At: ago(3 * day)},
+		{ID: 903, Text: "预算上限 ¥12,000，超出要重新批", Origin: memories.Said, Source: "上限一万二，超了重新找我批。", At: ago(6 * day)},
+		{ID: 904, Text: "在做一个叫「航海图」的开源项目，周五发 1.4", Origin: memories.Said, Source: "航海图这周五发 1.4。", At: ago(9 * day), Shared: true},
+		{ID: 905, Text: "早上九点前不谈工作", Origin: memories.Said, Source: "九点前别跟我说工作的事。", At: ago(20 * day), Shared: true},
 	}
-	w.memories[Writer] = []memories.Memory{{ID: 911, Text: "文案不用感叹号", Source: "别用感叹号，看着累。", At: ago(4 * day)}}
+	w.memories[Writer] = []memories.Memory{{ID: 911, Text: "文案不用感叹号", Origin: memories.Said, Source: "别用感叹号，看着累。", At: ago(4 * day)}}
 	w.routines[Main] = []routines.Routine{
 		{ID: 951, Title: "写日报", When: "每个工作日 17:00", Next: next(17), Last: "昨天写好，已发给你", LastOK: true},
 		{ID: 952, Title: "收拾下载文件夹", When: "每天 22:00", Next: next(22), Last: "昨晚挪了 14 个文件", LastOK: true, Paused: true},

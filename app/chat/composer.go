@@ -19,6 +19,7 @@ import (
 func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	var field *ui.TextAreaElement
+	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
 
 	box := ui.Column().Style(s.Width(s.Fill))
@@ -35,8 +36,9 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 					case keys(k):
 						return true
 					case k.Key == ui.KeyEnter && k.Mods == 0:
-						t.Send(k.Text())
-						k.SetText("")
+						if t.Send(k.Text()) {
+							k.SetText("")
+						}
 						return true
 					case k.Key == ui.KeyUp && k.Mods == 0 && k.Text() == "":
 						return t.Amend()

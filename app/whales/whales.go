@@ -39,7 +39,9 @@ type Pod interface {
 	Create(name, duty string, look Look) (Whale, error)
 	Rename(id int64, name string) error
 	SetPinned(id int64, on bool) error
-	// Seen 说用户看过这头鲸鱼的对话了，未读清零。
+	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。
+	Reorder(ids []int64) error
+	// Seen 说用户看过这头鲸鱼的对话了，未读清零，做完了的不再打勾。
 	Seen(id int64)
 	Delete(id int64) error
 }

@@ -21,7 +21,7 @@ var (
 		"概念": {kit.Routine, kit.Artifact, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "pencil", "pin", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
 		"结果": {"checkmark", "checkmark.circle.fill", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.triangle.fill", "exclamationmark.circle.fill", "eye.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "creditcard.fill", "pin.fill"},
-		"整页": {"square.and.arrow.down", "person.crop.circle.badge.exclamationmark"},
+		"整页": {"square.and.arrow.down", "questionmark.circle", "person.crop.circle.badge.exclamationmark"},
 	}
 )
 

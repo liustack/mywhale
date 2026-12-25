@@ -20,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 )
 
@@ -34,6 +35,7 @@ type World struct {
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
 	paces    map[int64]chat.Pace
+	drafts   map[int64]string
 	replies  map[int64]*reply
 	tasks    []tasks.Task
 	memories map[int64][]memories.Memory
@@ -78,22 +80,28 @@ type reply struct {
 
 // New 用 now 当时钟造一个世界，里面已经有各种状态的鲸鱼。history 是主鲸鱼的旧消息条数。
 func New(now func() time.Time, history int) *World {
-	w := &World{
+	w := Empty(now)
+	w.seed(history)
+	return w
+}
+
+// Empty 是第一次打开的样子，一头鲸鱼都没有。
+func Empty(now func() time.Time) *World {
+	return &World{
 		now: now, next: 100000,
-		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, replies: map[int64]*reply{},
+		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
 	}
-	w.seed(history)
-	return w
 }
 
 // Services 把这个世界交给界面。
 func (w *World) Services() app.Services {
 	return app.Services{
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
-		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Now: w.now,
+		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
+		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
 	}
 }
 
@@ -124,6 +132,21 @@ func (w *World) Run(ctx context.Context) {
 			w.Step()
 		}
 	}
+}
+
+// Finish 让一头鲸鱼显示成做完了，你还没看。
+func (w *World) Finish(whale int64) {
+	w.mu.Lock()
+	w.state(whale, whales.Done, "")
+	w.mu.Unlock()
+	w.changed()
+}
+
+// Pace 说一头鲸鱼这会儿忙不忙。
+func (w *World) Pace(whale int64) chat.Pace {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.pace(whale)
 }
 
 // Step 让所有正在写的回复往前走一步。
@@ -283,6 +306,13 @@ func (w *World) whale(id int64) *whales.Whale {
 	return nil
 }
 
+func (w *World) pace(whale int64) chat.Pace {
+	if p, ok := w.paces[whale]; ok {
+		return p
+	}
+	return chat.Resting
+}
+
 func (w *World) state(id int64, st whales.State, doing string) {
 	if k := w.whale(id); k != nil {
 		k.State, k.Doing = st, doing
@@ -364,6 +394,14 @@ func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
 }
 
+func (p pod) Reorder(ids []int64) error {
+	p.w.mu.Lock()
+	slices.SortStableFunc(p.w.whales, func(a, b whales.Whale) int { return slices.Index(ids, a.ID) - slices.Index(ids, b.ID) })
+	p.w.mu.Unlock()
+	p.w.changed()
+	return nil
+}
+
 func (p pod) Seen(id int64) {
 	p.w.mu.Lock()
 	k := p.w.whale(id)
@@ -395,6 +433,10 @@ type talks struct{ w *World }
 func (t talks) Entries(whale, before int64, n int) []chat.Entry {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
+	return t.page(whale, before, n)
+}
+
+func (t talks) page(whale, before int64, n int) []chat.Entry {
 	es := t.w.talks[whale]
 	end := len(es)
 	if before != 0 {
@@ -403,22 +445,13 @@ func (t talks) Entries(whale, before int64, n int) []chat.Entry {
 	return slices.Clone(es[max(end-n, 0):end])
 }
 
-func (t talks) Pace(whale int64) chat.Pace {
-	t.w.mu.Lock()
-	defer t.w.mu.Unlock()
-	if p, ok := t.w.paces[whale]; ok {
-		return p
-	}
-	return chat.Resting
-}
-
-func (t talks) Watch(whale int64, fn func(chat.Event)) func() {
+func (t talks) Watch(whale int64, n int, fn func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
 	t.w.watchID++
 	id := t.w.watchID
 	t.w.listen[id] = listener{whale, fn}
-	return func() {
+	return t.page(whale, 0, n), t.w.pace(whale), func() {
 		t.w.mu.Lock()
 		defer t.w.mu.Unlock()
 		delete(t.w.listen, id)
@@ -494,16 +527,30 @@ func (t talks) Retry(whale, entry int64) error {
 	return nil
 }
 
-func (t talks) Amend(whale, entry int64, text string) error {
+func (t talks) Undo(int64, int64) error { return errNotFound }
+
+func (t talks) Amend(whale, entry int64, d chat.Draft) error {
 	t.w.mu.Lock()
 	e := t.w.entry(whale, entry)
 	if e == nil {
 		t.w.mu.Unlock()
 		return errNotFound
 	}
-	e.Text = text
+	e.Text, e.Attachments = d.Text, append(slices.Clone(e.Attachments), d.Attachments...)
 	t.w.mu.Unlock()
 	return t.Retry(whale, entry)
+}
+
+func (t talks) Draft(whale int64) string {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	return t.w.drafts[whale]
+}
+
+func (t talks) SaveDraft(whale int64, text string) {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	t.w.drafts[whale] = text
 }
 
 func (t talks) Search(query string, n int) []chat.Hit {
@@ -688,12 +735,12 @@ func (b book) Memories(whale int64) []memories.Memory {
 
 func (b book) Watch(fn func()) func() { return b.w.watch(fn) }
 
-func (b book) Edit(id int64, text string) error {
+func (b book) edit(id int64, fn func(m *memories.Memory)) error {
 	b.w.mu.Lock()
 	for _, ms := range b.w.memories {
 		for i := range ms {
 			if ms[i].ID == id {
-				ms[i].Text = text
+				fn(&ms[i])
 			}
 		}
 	}
@@ -701,6 +748,21 @@ func (b book) Edit(id int64, text string) error {
 	b.w.changed()
 	return nil
 }
+
+func (b book) Edit(id int64, text string) error {
+	return b.edit(id, func(m *memories.Memory) { m.Text = text })
+}
+
+func (b book) Confirm(id int64) error {
+	return b.edit(id, func(m *memories.Memory) { m.Confirmed, m.Resident = true, true })
+}
+
+func (b book) SetResident(id int64, on bool) error {
+	return b.edit(id, func(m *memories.Memory) { m.Resident = on })
+}
+
+func (b book) Tidies(int64) []memories.Tidy { return nil }
+func (b book) UndoTidy(int64, int64) error  { return errNotFound }
 
 func (b book) Forget(id int64) error {
 	b.w.mu.Lock()
