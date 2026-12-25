@@ -184,6 +184,9 @@ func (t *Thread) Attach(paths ...string) (skipped int) {
 			skipped++
 			continue
 		}
+		if slices.ContainsFunc(add, func(a Attachment) bool { return a.Path == p }) {
+			continue // 已经在上面了
+		}
 		a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size(), Folder: info.IsDir()}
 		if a.Folder {
 			a.Size = 0

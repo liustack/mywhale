@@ -86,6 +86,7 @@ type Window struct {
 	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
+	early   []string // 头一次打开，小鲸还没建好就送来的文件
 
 	c     *ui.Context
 	saved Saved
@@ -447,6 +448,9 @@ func (w *Window) follow() {
 	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
 		if hatched { // 头一次打开，引擎刚把小鲸建好
 			w.Go(w.Roster.All.Peek()[0].ID)
+			files := w.early
+			w.early = nil
+			w.Take(files)
 		}
 	})
 	made := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
@@ -912,6 +916,25 @@ func (w *Window) fold() {
 
 func (w *Window) actions() whales.Actions {
 	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+}
+
+// Take 收下从 Dock 和「打开方式」送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
+func (w *Window) Take(files []string) {
+	if len(files) == 0 {
+		return
+	}
+	at := w.at.Peek()
+	switch {
+	case at == nobody:
+		w.early = append(w.early, files...)
+		return
+	case at == inbox:
+		at = w.whale.Peek()
+		if w.Roster.Peek(at).ID == 0 {
+			at = w.Roster.All.Peek()[0].ID
+		}
+	}
+	w.give(at, files)
 }
 
 // give 切到一头鲸鱼那里，把文件放进它的输入区，等你说话。

@@ -96,3 +96,61 @@ func TestDroppedFilesGoToTheChat(t *testing.T) {
 		t.Errorf("文件应当在对话的输入框上，现在在 %v（%v）", r, ok)
 	}
 }
+
+// count 是画出来几处正好是 text 的字。
+func count(d *desk, text string) (n int) {
+	for _, t := range d.Texts() {
+		if t == text {
+			n++
+		}
+	}
+	return n
+}
+
+// 从 Dock 和「打开方式」送来的，放进眼前的输入区。停在「等你处理」就回到上次那头。都不发出去。
+func TestFilesFromTheDockGoToTheComposer(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "报价.xlsx")
+	os.WriteFile(path, []byte("x"), 0o600)
+	for name, c := range map[string]struct {
+		to    func(d *desk)
+		whale int64
+	}{
+		"眼前这头": {func(*desk) {}, fake.Accounts},
+		"等你处理": {func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) }, fake.Accounts},
+		"空白页":  {func(d *desk) { d.press(ui.Cmd, ui.KeyN) }, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := calm(t, setup{}, fake.Accounts)
+			pod := len(d.pod())
+			was := len(d.world.Services().Conversations.Entries(fake.Accounts, 0, 100))
+			c.to(d)
+			d.win.Take([]string{path, path})
+			d.Advance(settle)
+			if n := count(d, "报价.xlsx"); n != 1 {
+				t.Errorf("输入区里有 %d 个：%q", n, d.Texts())
+			}
+			if c.whale == 0 {
+				d.blank(t)
+			} else if name := d.win.Roster.Peek(c.whale).Name; !strings.Contains(d.title(t), name) {
+				t.Errorf("停在「%s」，期望「%s」", d.title(t), name)
+			}
+			if n := len(d.world.Services().Conversations.Entries(fake.Accounts, 0, 100)); n != was || len(d.pod()) != pod {
+				t.Error("替你发出去了")
+			}
+		})
+	}
+}
+
+// 头一次打开，小鲸还没建好就送来的，等它一出来放进它的输入区，只放一次。
+func TestFilesFromTheDockWaitForTheFirstWhale(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "报价.xlsx")
+	os.WriteFile(path, []byte("x"), 0o600)
+	d := open(t, setup{world: fake.Nobody(func() time.Time { return noon })})
+	d.win.Take([]string{path})
+	d.Advance(settle)
+	d.world.Hatch()
+	d.Advance(settle)
+	if n := count(d, "报价.xlsx"); n != 1 {
+		t.Errorf("输入区里有 %d 个：%q", n, d.Texts())
+	}
+}

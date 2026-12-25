@@ -171,6 +171,7 @@ func show(d *desk, begin func()) int {
 			d.visit(at)
 		}
 	})
+	mygo.App.OnOpenFile(d.brought.come)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {
