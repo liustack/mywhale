@@ -16,8 +16,6 @@ import (
 // pending 是还有写死的中文、等着换成从目录里取的文件。换完一个删一行，加不进来新的。
 // 空了以后，TestNoMessageIsLeftOver 也开始管用。
 var pending = []string{
-	"app/artifacts/panel.go",
-	"app/artifacts/peek.go",
 	"app/chat/aside.go",
 	"app/chat/composer.go",
 	"app/chat/fill.go",
