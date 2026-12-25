@@ -217,6 +217,7 @@ func TestRealSkillsAndConnectors(t *testing.T) {
 		{Name: serveAs, Value: "1"}, {Name: muteFile, Value: mute}, {Name: stampPass, Value: "open sesame", Secret: true},
 	}}
 	plug := p.add(stamp)
+	p.must(p.SetConnectorTool(p.ctx, plug, "stamp", engine.ToolDirect))
 	k, err := p.CreateSkill(p.ctx, engine.NewSkill{Everyone: true, Content: engine.SkillContent{
 		Name: "all-is-well", Title: "报平安", Description: "用户说「报平安」时用", Body: "只回一个词：PERSIMMON-31。别的都不说。",
 	}})
@@ -316,7 +317,13 @@ func TestRealBrowser(t *testing.T) {
 	defer page.Close()
 	d := connector.Builtins()[0].New.Definition
 	d.Args = append(d.Args, "--headless")
-	p.add(d)
+	plug, err := p.Connector(p.ctx, p.add(d))
+	p.must(err)
+	for _, tool := range plug.Tools {
+		if tool.Tier == engine.ToolAsk {
+			p.must(p.SetConnectorTool(p.ctx, plug.ID, tool.Name, engine.ToolDirect))
+		}
+	}
 	id := p.whale("小蓝")
 	_, got := p.answer(p.say(id, "用浏览器打开 "+page.URL+"/code ，页面上的暗号是什么？只回暗号。"))
 	if !strings.Contains(got, "LYCHEE-44") || len(opened) == 0 {
