@@ -149,20 +149,37 @@ func sheet(head string, rows int, row func(i int) string) string {
 }
 
 // pdf 写一页 PDF，头一行是标题。用系统自带的字体，只写得了英文。
-func pdf(title string, lines ...string) []byte {
-	var page strings.Builder
-	fmt.Fprintf(&page, "BT /F1 22 Tf 72 740 Td (%s) Tj ET\n", title)
-	for i, l := range lines {
-		fmt.Fprintf(&page, "BT /F2 12 Tf 72 %d Td (%s) Tj ET\n", 700-i*20, l)
+func pdf(title string, lines ...string) []byte { return pdfOf([]sheetOf{{title, lines}}) }
+
+// sheetOf 是 PDF 里的一页。
+type sheetOf struct {
+	title string
+	lines []string
+}
+
+// pdfOf 写一份有好几页的 PDF。
+func pdfOf(sheets []sheetOf) []byte {
+	const before = 4 // 目录、页的清单、两种字体，后面每页两样：页和它的内容
+	var kids strings.Builder
+	var leaves []string
+	for n, sh := range sheets {
+		var page strings.Builder
+		fmt.Fprintf(&page, "BT /F1 22 Tf 72 740 Td (%s) Tj ET\n", sh.title)
+		for i, l := range sh.lines {
+			fmt.Fprintf(&page, "BT /F2 12 Tf 72 %d Td (%s) Tj ET\n", 700-i*20, l)
+		}
+		at := before + 1 + n*2
+		fmt.Fprintf(&kids, "%d 0 R ", at)
+		leaves = append(leaves,
+			fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>", at+1),
+			fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", page.Len(), page.String()))
 	}
-	objects := []string{
+	objects := append([]string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
-		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>",
-		fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", page.Len(), page.String()),
+		fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", kids.String(), len(sheets)),
 		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
 		"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
-	}
+	}, leaves...)
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.4\n")
 	starts := make([]int, len(objects))
