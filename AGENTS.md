@@ -146,7 +146,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 脚本
 
-- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）和 `check-drafts.sh`（`make check-drafts`）。
+- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）和 `logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）。
 - 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
 - 要写复杂一点的就用 Go，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
 
