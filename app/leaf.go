@@ -60,7 +60,7 @@ func (w *Window) turn(l leaf) {
 		w.over.Set(true)
 	}
 	if w.leaf.want.Peek() == (leaf{}) && ui.Untrack(w.sides[1].away) {
-		w.leaf.aside.Set(!w.right.Peek() && ui.Untrack(w.beside) >= theme.InspectorLeast)
+		w.leaf.aside.Set(!w.right.Peek() && ui.Untrack(w.spare) >= theme.InspectorLeast)
 	}
 	w.leaf.want.Set(l)
 }
@@ -105,40 +105,41 @@ func (w *Window) asideOf(whale, root int64) *chat.Thread {
 	return t
 }
 
-// beside 是对话的正文居中以后，两边各空着多少，不算正文自己的留白。
-func (w *Window) beside() float32 {
-	free := w.c.Size().Get().Width
-	if l := w.sides[0]; l.open.Get() && l.fits() {
-		free -= l.width()
-	}
-	if w.right.Get() || !w.leaf.aside.Get() && w.leaf.drawn.Get() != (leaf{}) {
-		free -= w.sides[1].base()
-	}
-	return (free - theme.Column*w.c.Theme().FontSize/theme.SizeBody - 2*theme.LG) / 2
+// spare 是右栏收着、对话居中的时候，它两边各空着多少。正文自己的留白不算空。
+func (w *Window) spare() float32 {
+	return max((w.c.Size().Get().Width-w.sides[0].room()-theme.Column*w.Text.Get()/theme.SizeBody-2*theme.LG)/2, 0)
 }
 
-// pageWidth 是推进来的一页多宽。平常和详情一样宽，对话两边有空就占一点空的，不挤对话。
+// yield 是右栏开到 wide 那么宽时，对话的中线要往左挪多少。旁边空得下就不挪，不够多少才挪多少，
+// 挪到顶了还不够，对话才变窄。
+func (w *Window) yield(wide float32) float32 {
+	return min(max(wide-w.spare(), 0), wide/2)
+}
+
+// pageWidth 是推进来的一页多宽。平常和详情一样宽，对话旁边空得下就占空着的，不挤对话。
 func (w *Window) pageWidth() float32 {
-	base, room := w.sides[1].base(), w.beside()
-	if !w.sides[1].fits() {
-		return base
+	base, room := w.sides[1].base(), float32(math.Floor(float64(w.spare())))
+	switch {
+	case !w.sides[1].fits():
+	case room >= base:
+		return max(base, min(room, theme.PageWidth))
+	case w.leaf.aside.Get() && room >= theme.InspectorLeast:
+		return room
 	}
-	if w.leaf.aside.Get() && room >= theme.InspectorLeast {
-		return float32(math.Floor(float64(min(room, theme.PageWidth))))
-	}
-	return float32(math.Floor(float64(max(base, min(base+max(room, 0), theme.PageWidth)))))
+	return base
 }
 
-// lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在原来的中线上。
+// lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在该在的中线上。
 func (w *Window) lean() float32 {
 	right := w.sides[1]
-	if !right.fits() || w.leaf.drawn.Get() == (leaf{}) {
+	if !right.fits() {
 		return 0
 	}
-	if w.leaf.aside.Get() {
-		return min(right.room(), max(w.beside(), 0))
+	room, wide := right.room(), right.width()
+	if w.leaf.aside.Get() { // 就为了不动对话才开在空处的
+		return room - right.whole(2*w.yield(room))
 	}
-	return max(right.room()-right.base(), 0)
+	return room - right.whole(2*w.yield(wide)*room/wide)
 }
 
 // binds 让画着的那一页跟着该开的走：打开当场换上，关掉的等它滑出去再撤。

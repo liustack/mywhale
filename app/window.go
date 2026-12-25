@@ -303,7 +303,7 @@ func (w *Window) View() {
 		w.overLeft.Set(false)
 	})
 	kit.Toasts(s.Dynamic(func() s.Attr {
-		return s.Of(s.Left(left.room()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
+		return s.Of(s.Left(left.room()+w.lean()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
 	}))
 	w.overlays()
 	w.shortcuts()
@@ -606,15 +606,17 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 // bar 是对话顶上的工具栏，和窗口标题栏是同一条：中间是你在跟谁说话的胶囊，右边是更新和查找。
 //
 // 点胶囊开关右栏，胶囊自己不能动，不然鼠标底下的东西就跑了。所以有右栏可看的时候，
-// 不管它这会儿开没开，都按它开着留地方，胶囊居中在剩下的那一段里。只有右端的按钮跟着栏边走。
+// 不管它这会儿开没开，都停在它开着时对话的中线上。只有右端的按钮跟着栏边走。
 func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
+	// kept 是给右栏留的地方，moved 是其中让胶囊往左挪的那部分，剩下的只用来不让胶囊伸到右栏上面。
 	kept := func() float32 {
 		if w.hasMore() && right.fits() {
 			return right.base()
 		}
 		return 0
 	}
+	moved := func() float32 { return right.whole(2 * w.yield(kept())) }
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
 		// 让位的留白放在里面一层：留白不参与平分，不然两边留得不一样多，胶囊就偏了。
@@ -623,14 +625,14 @@ func (w *Window) bar(left, right *panel) {
 		})
 	}
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Dynamic(func() s.Attr {
-		return s.Of(s.Left(left.room()), s.PaddingRight(kept()))
+		return s.Of(s.Left(left.room()), s.PaddingRight(moved()))
 	})).Children(func() {
 		side(s.Start, func() s.Attr {
 			// 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开。
 			return s.PaddingLeft(max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM))
 		}, func() {})
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.capsule)
-		side(s.End, func() s.Attr { return s.Padding(0, theme.SM) }, func() {
+		side(s.End, func() s.Attr { return s.Padding(0, theme.SM+kept()-moved(), 0, theme.SM) }, func() {
 			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return kept() - right.room() })).Children(func() {
 				w.updates.Pill(func() bool { return w.c.Size().Get().Width-left.room()-kept() >= theme.Column })
 				ui.Show(w.hasTalk, func() {

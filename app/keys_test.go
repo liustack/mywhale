@@ -807,7 +807,8 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 	}
 }
 
-// 胶囊居中在左栏和右栏中间，右栏收着也按它开着算。盖在对话上的右栏不算。旁边的东西都不压着它。
+// 胶囊停在右栏开着时对话的中线上，右栏收着也一样：旁边空得下右栏就是这一段的正中，不够多少往左让多少。
+// 盖在对话上的右栏不算。旁边的东西都不压着它。
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
 		name        string
@@ -825,9 +826,6 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
 			lo, hi := float32(0), c.width
-			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
-				hi -= theme.InspectorWidth
-			}
 			for _, a := range d.AccessAll() {
 				if a.Role == ui.RoleSplitter && a.Name == "左栏的宽" {
 					lo = a.Bounds.X + a.Bounds.W/2
@@ -853,8 +851,13 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 				}
 			}
 			look()
-			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; abs(at-want) > 1 {
-				t.Errorf("胶囊的中线在 %v，这一段的中线在 %v", at, want)
+			away := float32(0)
+			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
+				spare := max((hi-lo-theme.Column-2*theme.LG)/2, 0)
+				away = min(max(theme.InspectorWidth-spare, 0), theme.InspectorWidth/2)
+			}
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2-away; abs(at-want) > 1 {
+				t.Errorf("胶囊的中线在 %v，应当在 %v", at, want)
 			}
 			d.press(ui.Cmd, ui.KeyF)
 			look()
