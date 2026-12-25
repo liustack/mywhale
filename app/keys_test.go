@@ -924,7 +924,7 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 	}
 }
 
-// 胶囊停在右栏开着时对话的中线上，右栏收着也一样：旁边空得下右栏就是这一段的正中，不够多少往左让多少。
+// 胶囊停在对话此刻的中线上：右栏收着，或者旁边空得下它，就是这一段的正中，不够多少往左让多少。
 // 盖在对话上的右栏不算。旁边的东西都不压着它。
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
@@ -969,7 +969,7 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 			}
 			look()
 			away := float32(0)
-			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
+			if !c.right && hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
 				spare := max((hi-lo-theme.Column-2*theme.LG)/2, 0)
 				away = min(max(theme.InspectorWidth-spare, 0), theme.InspectorWidth/2)
 			}

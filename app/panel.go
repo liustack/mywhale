@@ -48,11 +48,14 @@ func (p *panel) shift() float32 {
 	return -p.whole((1 - p.at.Get()) * p.width())
 }
 
-func (p *panel) room() float32 {
+func (p *panel) room() float32 { return p.roomAt(p.at.Get()) }
+
+// roomAt 是栏开到 at 那么多时的 room。
+func (p *panel) roomAt(at float32) float32 {
 	if !p.fits() {
 		return 0
 	}
-	return p.whole(max(p.at.Get(), 0) * p.width())
+	return p.whole(max(at, 0) * p.width())
 }
 
 func (p *panel) whole(v float32) float32 {
