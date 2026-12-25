@@ -154,7 +154,7 @@ func (w *World) Run(ctx context.Context) {
 // Overrule 演示你批准了却没做成的那一种，是应用里少数几件要喊一声的事。
 func (w *World) Overrule(whale int64) {
 	w.mu.Lock()
-	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeAlarm, Text: "你批准了，DeepSeek Harness 却没让它做", Detail: "运行 make release-check"})
+	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeAlarm, Text: "你批准了，DeepSeek Harness 却没让它做", Detail: "运行 make docs-check"})
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 }

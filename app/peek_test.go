@@ -20,7 +20,7 @@ func shelfOf(t *testing.T, missing string) string {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"发布说明-1.4.md", "限流实测.csv", "催问邮件.md"} {
+	for _, name := range []string{"README.en.md", "限流实测.csv", "催问邮件.md"} {
 		if name == missing {
 			continue
 		}
@@ -59,10 +59,10 @@ func TestSpacePreviewsAnArtifact(t *testing.T) {
 	}
 	got := (*seen)[0]
 	// 不在了的那个跳过，左右键能翻到剩下的。
-	if want := []string{filepath.Join(dir, "发布说明-1.4.md"), filepath.Join(dir, "限流实测.csv")}; !slices.Equal(got.paths, want) || got.at != 1 {
+	if want := []string{filepath.Join(dir, "README.en.md"), filepath.Join(dir, "限流实测.csv")}; !slices.Equal(got.paths, want) || got.at != 1 {
 		t.Fatalf("看的是 %q 的第 %d 个，期望 %q 的第 1 个", got.paths, got.at, want)
 	}
-	for i, name := range []string{"打开 发布说明-1.4.md", "打开 限流实测.csv"} {
+	for i, name := range []string{"打开 README.en.md", "打开 限流实测.csv"} {
 		row, _ := d.AccessNamed(name)
 		if r, ok := got.from(i); !ok || r.W == 0 || i == 1 && r != row.Bounds {
 			t.Errorf("%s 从 %v 长出来", name, r)

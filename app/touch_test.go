@@ -34,9 +34,9 @@ func TestTouchpadPullsPastTheEndAndComesBack(t *testing.T) {
 		at    ui.Point
 		mark  string // 看它的位置
 	}{
-		{"长对话的底", fake.Main, talk, "make release-check"},
-		{"不满一屏的对话", fake.Linguist, talk, "README 译成英文，别翻译腔。"},
-		{"鲸鱼列表", fake.Main, side, "等你批准：删掉 旧版首页.md，改 2 个文件"},
+		{"长对话的底", fake.Main, talk, "make docs-check"},
+		{"不满一屏的对话", fake.Practice, talk, "把这周说错的句子整理成一本，按原因分。"},
+		{"鲸鱼列表", fake.Main, side, "等你批准：删掉 旧版公告.md，改 2 个文件"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := open(t, setup{history: 40, saved: app.Saved{Whale: c.whale}})

@@ -75,15 +75,15 @@ func (b book) UndoTidy(whale, id int64) error {
 func (w *World) seedPrefs(ago func(time.Duration) time.Time) {
 	hour, day := time.Hour, 24*time.Hour
 	w.folders = []folders.Folder{
-		{Path: "/Users/you/项目/航海图", Whales: []int64{Main, Keeper}},
-		{Path: "/Users/you/文稿/对账/2026 年第四季度 流水与发票 Q4 statements", Whales: []int64{Ledger}},
-		{Path: "/Volumes/Archive/论文", Whales: []int64{Scout, Linguist}},
+		{Path: "/Users/you/项目/航海图", Whales: []int64{Main, Release, Builds}},
+		{Path: "/Users/you/文稿/对账/2026 年第四季度 流水与发票 Q4 statements", Whales: []int64{Accounts}},
+		{Path: "/Volumes/Archive/笔记", Whales: []int64{Tokyo, Practice}},
 	}
 	w.extras.prefs.tidies = map[int64][]memories.Tidy{Main: {
-		{ID: 1201, At: ago(3 * hour), Done: true, Note: "发布说明还差两张图。旧版本的支持截止日还没定，等回答。", Changes: []memories.Change{
-			{Text: "发布说明里的数字必须来自测试报告，不写估计的", Was: "发布说明里的数字要准"},
-			{Text: "1.4 的发布渠道是 stable"},
-			{Text: "1.4 先发 beta", Gone: true},
+		{ID: 1201, At: ago(3 * hour), Done: true, Note: "英文版 README 还差两张图。旧版本的支持截止日还没定，等回答。", Changes: []memories.Change{
+			{Text: "README 里的数字必须来自测试报告，不写估计的", Was: "README 里的数字要准"},
+			{Text: "文档站默认是英文"},
+			{Text: "文档站默认是中文", Gone: true},
 		}},
 		{ID: 1202, At: ago(20 * hour), Note: ""},
 		{ID: 1203, At: ago(3 * day), Done: true, Note: "周报已经发了，下周一要回头看限流的实测。"},

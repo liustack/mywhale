@@ -17,7 +17,7 @@ func (d *desk) middles(t *testing.T) (capsule, talk float32) {
 		switch {
 		case a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏"):
 			capsule = center(a.UnclippedBounds).X
-		case a.Role == ui.RoleGroup && a.Name == "等你批准：把发布渠道换成 stable":
+		case a.Role == ui.RoleGroup && a.Name == "等你批准：把文档站默认换成英文":
 			talk = center(a.UnclippedBounds).X
 		}
 	}

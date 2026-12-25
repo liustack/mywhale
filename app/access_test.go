@@ -37,7 +37,7 @@ func (d *desk) focused() (ui.AccessInfo, bool) {
 // 不碰鼠标走一圈：从左到右，每一站都有名字、看得见焦点在哪，不藏在工具栏或输入区底下。
 func TestTabWalksTheWindow(t *testing.T) {
 	for name, saved := range map[string]app.Saved{
-		"在忙": {Whale: fake.Main}, "等你验收": {Whale: fake.Keeper}, "卡住": {Whale: fake.Ledger}, "没说过话": {Whale: fake.Newborn},
+		"在忙": {Whale: fake.Main}, "等你验收": {Whale: fake.Builds}, "卡住": {Whale: fake.Accounts}, "没说过话": {Whale: fake.Newborn},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := open(t, setup{history: 20, saved: saved, still: true})
@@ -99,7 +99,7 @@ func TestTabWalksTheWindow(t *testing.T) {
 
 // 系统的三个辅助设置各管各的，开着应用改也立刻生效，关掉就回到原样。
 func TestSystemSettingsTakeAtOnce(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}, history: 20, still: true}) // 挑一头没在忙的，转圈照转，两张没法比
+	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, history: 20, still: true}) // 挑一头没在忙的，转圈照转，两张没法比
 	if d.Animating() {
 		t.Error("减弱了动态效果，还有东西在动")
 	}
@@ -123,7 +123,7 @@ func TestSystemSettingsTakeAtOnce(t *testing.T) {
 
 // 它在写的时候，读屏按整句念，不逐字打断，也不念排版的记号。
 func TestRepliesAreReadBySentence(t *testing.T) {
-	d := open(t, setup{history: 20, saved: app.Saved{Whale: fake.Keeper}, still: true})
+	d := open(t, setup{history: 20, saved: app.Saved{Whale: fake.Builds}, still: true})
 	d.UseScreenReader()
 	d.Frame()
 	d.Announcements()

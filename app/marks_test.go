@@ -15,9 +15,9 @@ func TestAStuckWhaleIsWaitingForYou(t *testing.T) {
 	d := open(t, setup{still: true})
 	img := d.Image()
 	k := float32(img.Bounds().Dx()) / theme.WindowWidth
-	row, ok := d.starts("账房")
+	row, ok := d.starts("每月对账")
 	if !ok {
-		t.Fatal("左栏里没有账房")
+		t.Fatal("左栏里没有每月对账")
 	}
 	top := row.Bounds
 	count := func(from, to float32, hit func(c color.RGBA) bool) (n int) {
@@ -49,7 +49,7 @@ func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 		}
 		return a.Name
 	}
-	d.world.Alter(fake.Ledger, func(k *whales.Whale) { k.Doing = "" })
+	d.world.Alter(fake.Accounts, func(k *whales.Whale) { k.Doing = "" })
 	d.Advance(settle)
 	was := tray()
 	d.world.SetProblem(health.Offline)

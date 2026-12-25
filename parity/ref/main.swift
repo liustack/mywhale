@@ -499,13 +499,13 @@ final class Board: NSView {
 // Whole is a window as the system lays one out: a sidebar of rows, a toolbar,
 // a page of text and a field, with what mywhale's window holds.
 struct Whole: View {
-    @State var chosen: String? = "写手"
+    @State var chosen: String? = "1.4 发版"
     @State var draft = ""
     var body: some View {
         NavigationSplitView {
             List(selection: $chosen) {
                 Section("鲸鱼") {
-                    ForEach(["小鲸", "写手", "资料员", "译员", "守夜人"], id: \.self) { name in
+                    ForEach(["小鲸", "1.4 发版", "东京之行", "练口语", "夜里的构建"], id: \.self) { name in
                         Label(name, systemImage: "person.crop.circle").badge(name == "小鲸" ? 2 : 0)
                     }
                 }
@@ -518,10 +518,10 @@ struct Whole: View {
             VStack(alignment: .leading) {
                 Text("是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。")
                 Spacer()
-                TextField("跟写手说", text: $draft).textFieldStyle(.roundedBorder).controlSize(.large)
+                TextField("跟1.4 发版说", text: $draft).textFieldStyle(.roundedBorder).controlSize(.large)
             }
             .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .navigationTitle("写手")
+            .navigationTitle("1.4 发版")
             .toolbar {
                 Button("找", systemImage: "magnifyingglass") {}
                 Button("文件", systemImage: "folder") {}

@@ -32,7 +32,7 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	if got := d.groups(); !slices.Equal(got, front) {
 		t.Fatalf("有没读的，右栏是 %q，应当是 %q", got, front)
 	}
-	for _, a := range d.named(ui.RoleButton, "读完了。草稿里有三处说得比测试结果满，我按实测改：。"+"消息串，4 条回复，1 条没看。对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。") {
+	for _, a := range d.named(ui.RoleButton, "读完了。README 里有三处说得比测试结果满，译之前先按实测改：。"+"消息串，4 条回复，1 条没看。对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。") {
 		d.ClickAt(a)
 		d.Advance(time.Second)
 	}
@@ -50,7 +50,7 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 // 没完的长活全在，完了的只露最近一件，别的点「全部」才摊开。
 func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1600, w: theme.WindowWidth})
-	if _, ok := d.starts("写 1.4 发布说明，"); !ok {
+	if _, ok := d.starts("把 README 译成英文，"); !ok {
 		t.Error("最近做完的一件不见了")
 	}
 	if _, ok := d.starts("给旧截图统一裁边，"); ok {
@@ -60,7 +60,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	if _, ok := d.starts("给旧截图统一裁边，"); !ok {
 		t.Error("点了全部还是没有")
 	}
-	d = open(t, setup{saved: app.Saved{Whale: fake.Keeper}, h: 1600, w: theme.WindowWidth})
+	d = open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1600, w: theme.WindowWidth})
 	for _, name := range []string{"整理上周失败的构建，", "把一年的构建日志按失败原因归类，"} {
 		if _, ok := d.starts(name); !ok {
 			t.Errorf("还没完的「%s」不在", name)
@@ -70,7 +70,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 
 // 一件例行任务都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}, h: 1600, w: theme.WindowWidth})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
 	d.tap(t, "让它到点自己做一件事…")
 	if _, ok := d.starts("新例行任务"); !ok || !d.HasText("要它做的") {
 		t.Errorf("没打开新建：%q", d.Texts())
@@ -79,7 +79,7 @@ func TestNoRoutinesStillOffersOne(t *testing.T) {
 
 // 右栏里收成一行的技能和连接器，出了事当场看得见，点开的一页能关也能开，点一项去设置里的那一项。
 func TestWhatAWhaleHasInHand(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
 	for _, want := range []string{"「发布前检查」没生效", "「任务清单」少 1 个工具"} {
 		if !d.HasText(want) {
 			t.Errorf("右栏里没有「%s」", want)
@@ -90,11 +90,11 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
 	sv := d.world.Services()
 	skill := func(id int64) skills.State {
-		all := sv.Skills.OfWhale(fake.Linguist).Uses
+		all := sv.Skills.OfWhale(fake.Builds).Uses
 		return all[slices.IndexFunc(all, func(u skills.Use) bool { return u.Skill == id })].State
 	}
 	tool := func(id int64) connectors.State {
-		all := sv.Connectors.OfWhale(fake.Linguist)
+		all := sv.Connectors.OfWhale(fake.Builds)
 		return all[slices.IndexFunc(all, func(u connectors.Use) bool { return u.Connector == id })].State
 	}
 	flip := func(name string) {
@@ -127,8 +127,8 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	d.tap(t, "连接器")
 	flip("任务清单")
 	flip("浏览器")
-	if tool(1102) != connectors.Off || !sv.Connectors.Browser(fake.Linguist).On {
-		t.Errorf("关了任务清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Linguist).On)
+	if tool(1102) != connectors.Off || !sv.Connectors.Browser(fake.Builds).On {
+		t.Errorf("关了任务清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Builds).On)
 	}
 	d.tap(t, "任务清单")
 	if at != app.PaneConnectors || item != 1102 {
@@ -138,24 +138,24 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 
 // 写着的、没写成的草稿都在技能那一页，右栏那一行也说。
 func TestDraftsShowUpWithTheSkills(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}, h: 1100, w: theme.WindowWidth, still: true})
-	if !d.HasText("「怎么看构建日志」没写成") {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}, h: 1100, w: theme.WindowWidth, still: true})
+	if !d.HasText("「怎么归类错句」没写成") {
 		t.Errorf("右栏没说草稿没写成：%q", d.Texts())
 	}
 	d.tap(t, "技能")
-	d.tap(t, "怎么看构建日志")
+	d.tap(t, "怎么归类错句")
 	if err := d.ChooseMenuItem("不要了"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if d.HasText("怎么看构建日志") {
+	if d.HasText("怎么归类错句") {
 		t.Error("不要了还在")
 	}
 }
 
 // 拨开关，开关自己不动，底下那句话长了短了都一样。
 func TestSwitchOfAHandStaysPut(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
 	d.tap(t, "技能")
 	find := func() ui.Rect {
 		for _, a := range d.AccessAll() {
@@ -178,7 +178,7 @@ func TestSwitchOfAHandStaysPut(t *testing.T) {
 
 // 应用里一个都没有的时候，说清它是什么，给去设置新建的入口。
 func TestEmptyHandLeadsToSettings(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Scout}, h: 1100, w: theme.WindowWidth})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}, h: 1100, w: theme.WindowWidth})
 	lib := d.world.Services().Skills
 	for _, k := range lib.Skills() {
 		if err := lib.Delete(k.ID); err != nil {
@@ -246,7 +246,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 				return
 			}
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && a.Name == "写 1.4 发布说明，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
+				if a.Role == ui.RoleButton && a.Name == "把 README 译成英文，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
 					d.ClickAt(center(a.Bounds))
 					d.Advance(time.Second)
 				}
@@ -259,20 +259,20 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	d := open(t, setup{})
 	at(d)
 	d.tap(t, "以后定时做…")
-	if !d.HasText("新例行任务") || !d.HasText("写 1.4 发布说明") {
+	if !d.HasText("新例行任务") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)
 	d.tap(t, "存成技能…")
 	d.tap(t, "让它写")
-	if got := d.world.Services().Skills.Drafts()[0].Hint; got != "写 1.4 发布说明" {
+	if got := d.world.Services().Skills.Drafts()[0].Hint; got != "把 README 译成英文" {
 		t.Errorf("要点填的是 %q", got)
 	}
 
-	d = open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
 	d.tap(t, "核对 12 月的账，没做成")
 	d.tap(t, "给它一份新的…")
-	if d.holds() != "跟账房说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Ledger) == "" {
+	if d.holds() != "跟每月对账说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Accounts) == "" {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 }

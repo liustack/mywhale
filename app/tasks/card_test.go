@@ -91,10 +91,10 @@ func press(t *testing.T, tt *ui.Tester, name string) {
 // 每个阶段说的都是真话，也只给走得通的按钮。
 func TestEveryStateOfATask(t *testing.T) {
 	for id, c := range map[int64]struct{ says, buttons, never []string }{
-		fake.TaskSurvey:  {[]string{"在读第 14 份", "在做 · 1 小时 31 分钟"}, []string{"停下这件长活", "看经过"}, []string{"接着做"}},
+		fake.TaskSurvey:  {[]string{"在看第 14 家", "在做 · 1 小时 31 分钟"}, []string{"停下这件长活", "看经过"}, []string{"接着做"}},
 		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这件长活", "拒绝", "批准"}, []string{"通过", "退回"}},
-		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}, []string{"再停一次"}, []string{"接着做", "停下这件长活"}},
-		fake.TaskClaimed: {[]string{"它说做完了：README.en.md 没核对上", "1 小时", "没找到这个文件", "全文译完，保留了原来的小标题"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
+		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, []string{"再停一次"}, []string{"接着做", "停下这件长活"}},
+		fake.TaskClaimed: {[]string{"它说做完了：错句本.md 没核对上", "1 小时", "没找到这个文件", "41 句，按原因分成 5 类"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
 		fake.TaskFailed:  {[]string{"没做成：对账单加了密码，打不开", "17 分钟"}, []string{"看经过", "给它一份新的…"}, []string{"接着做", "再做一次"}},
 		fake.TaskStopped: {[]string{"已停", "1 小时", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
 		fake.TaskSpent:   {[]string{"中断了：到上限了", "2 小时", "写 归类.csv"}, []string{"不做了", "放宽上限"}, []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
@@ -134,8 +134,8 @@ func TestWhatIsOverTakesOneLine(t *testing.T) {
 		buttons []string
 		open    []kit.Tone
 	}{
-		fake.TaskRelease: {"已核对：7 个修复逐条列出，数字都来自测试报告", nil, []kit.Tone{kit.Checked}},
-		fake.TaskClaimed: {"它说做完了：README.en.md 没核对上", nil, nil},
+		fake.TaskReadme:  {"已核对：186 行都译了，数字都来自测试报告", nil, []kit.Tone{kit.Checked}},
+		fake.TaskClaimed: {"它说做完了：错句本.md 没核对上", nil, nil},
 		fake.TaskFailed:  {"没做成：对账单加了密码，打不开", nil, nil},
 		fake.TaskStopped: {"已停", nil, nil},
 		fake.TaskSpent:   {"中断了：到上限了", []string{"不做了", "放宽上限"}, nil},
@@ -258,19 +258,19 @@ func TestWhatComesNext(t *testing.T) {
 		t.Error("说过了还能再按")
 	}
 	tt, _ = card(t, h, seeded(fake.TaskClaimed), false)
-	press(t, tt, "把 README 译成英文，它说做完了")
+	press(t, tt, "把这周说错的句子整理成一本，它说做完了")
 	press(t, tt, "让它再查一遍")
-	if len(h.said) != 2 || !strings.Contains(h.said[1], "README.en.md（没找到这个文件）") {
+	if len(h.said) != 2 || !strings.Contains(h.said[1], "错句本.md（没找到这个文件）") {
 		t.Errorf("说的是 %q", h.said)
 	}
-	tt, _ = card(t, h, seeded(fake.TaskRelease), false)
+	tt, _ = card(t, h, seeded(fake.TaskReadme), false)
 	if _, ok := tt.AccessNamed("存成技能…"); ok {
 		t.Error("收着的时候不该有")
 	}
-	press(t, tt, "写 1.4 发布说明，已核对")
+	press(t, tt, "把 README 译成英文，已核对")
 	press(t, tt, "存成技能…")
 	press(t, tt, "以后定时做…")
-	if h.kept != fake.TaskRelease || h.repeated != fake.TaskRelease {
+	if h.kept != fake.TaskReadme || h.repeated != fake.TaskReadme {
 		t.Errorf("存的是 %d，定时的是 %d", h.kept, h.repeated)
 	}
 }

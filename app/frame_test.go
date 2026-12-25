@@ -106,8 +106,8 @@ func TestPanelsSlideOnWholePixels(t *testing.T) {
 	for name, k := range map[string]ui.Key{"左栏": ui.KeyS, "右栏": ui.KeyI} {
 		t.Run(name, func(t *testing.T) {
 			d := open(t, setup{history: 40})
-			mark := map[string]string{"左栏": "资料员", "右栏": "写日报"}[name]
-			talk := "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
+			mark := map[string]string{"左栏": "东京之行", "右栏": "写日报"}[name]
+			talk := "是，要改两个文件，再把链接查一遍。改动在下面，你看过我再动。"
 			var seen int
 			for range 2 {
 				d.Key(ui.Cmd|ui.Alt, k)

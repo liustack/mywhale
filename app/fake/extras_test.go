@@ -78,17 +78,17 @@ func TestConnectorsShowEveryState(t *testing.T) {
 		t.Error("密钥又给出来了")
 	}
 	w.LoseChrome()
-	if b := sv.Connectors.Browser(fake.Scout); !b.On || !b.NoChrome || b.State != connectors.Held {
+	if b := sv.Connectors.Browser(fake.Tokyo); !b.On || !b.NoChrome || b.State != connectors.Held {
 		t.Errorf("没装 Chrome 是 %+v", b)
 	}
-	if err := sv.Computer.Set(fake.Scout, true); err != nil {
+	if err := sv.Computer.Set(fake.Tokyo, true); err != nil {
 		t.Fatal(err)
 	}
-	if u := sv.Computer.Computer(fake.Scout); !u.On || !u.Pending {
+	if u := sv.Computer.Computer(fake.Tokyo); !u.On || !u.Pending {
 		t.Errorf("刚打开是 %+v", u)
 	}
 	steps(w, 100)
-	if u := sv.Computer.Computer(fake.Scout); u.Pending {
+	if u := sv.Computer.Computer(fake.Tokyo); u.Pending {
 		t.Errorf("过一会儿是 %+v", u)
 	}
 }

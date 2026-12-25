@@ -168,7 +168,7 @@ func inputs() Scene {
 // mywhale shows them.
 func avatars() Scene {
 	s := Scene{Name: "avatars", W: 720, H: 300}
-	names := []string{"小鲸", "写手", "资料员", "译员", "守夜人"}
+	names := []string{"小鲸", "1.4 发版", "东京之行", "练口语", "夜里的构建"}
 	apps := []string{"Messages", "Notes", "Mail", "Contacts", "Reminders"}
 	x := float32(24)
 	for _, size := range []float32{88, 36, 28} {
