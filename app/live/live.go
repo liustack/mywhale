@@ -31,6 +31,7 @@ import (
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // Config 是一个 Live 要的东西，都要给。
@@ -605,10 +606,10 @@ func (l *Live) Hold() (release func(), busy string) {
 	if busy := l.work.hold(); busy != "" {
 		return nil, busy
 	}
-	free, busy := l.eng.Hold()
-	if busy != "" {
+	free, why := l.eng.Hold()
+	if len(why) > 0 {
 		l.work.free()
-		return nil, busy
+		return nil, busyWith(why)
 	}
 	return sync.OnceFunc(func() {
 		l.work.free()
@@ -622,11 +623,11 @@ func (w *work) hold() (busy string) {
 	defer w.mu.Unlock()
 	switch {
 	case w.starting:
-		return "正在打开"
+		return locales.BusyOpening()
 	case w.held:
-		return "正要重开"
+		return locales.BusyReopening()
 	case w.busy > 0:
-		return "有话正在送出去"
+		return locales.BusySending()
 	}
 	w.held = true
 	return ""

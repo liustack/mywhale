@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/routines"
 )
 

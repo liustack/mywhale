@@ -1,0 +1,6521 @@
+{
+  "@@locale": "en",
+  "dayToday": "Today",
+  "@dayToday": {
+    "description": "A day in lists and in front of a time: “Today 9:12 AM”."
+  },
+  "dayYesterday": "Yesterday",
+  "@dayYesterday": {
+    "description": "A day in lists and in front of a time."
+  },
+  "dayTomorrow": "Tomorrow",
+  "@dayTomorrow": {
+    "description": "A day in lists and in front of a time."
+  },
+  "dayAt": "{day} {time}",
+  "@dayAt": {
+    "description": "A day followed by a time of day. day is what kit.Day gives (“Today”, “Wed”, “Dec 25”), time what kit.Clock gives.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "spanUnderSecond": "Under 1 sec",
+  "@spanUnderSecond": {
+    "description": "How long something took."
+  },
+  "spanSeconds": "{count, plural, one {# sec} other {# sec}}",
+  "@spanSeconds": {
+    "description": "How long something took, under a minute.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spanMinutes": "{count, plural, one {# min} other {# min}}",
+  "@spanMinutes": {
+    "description": "A length of time under an hour.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spanHours": "{count, plural, one {# hr} other {# hr}}",
+  "@spanHours": {
+    "description": "A length of time in whole hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spanHoursMinutes": "{hours} hr {minutes} min",
+  "@spanHoursMinutes": {
+    "description": "A length of time over an hour.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "spanDecimal": "{seconds} sec",
+  "@spanDecimal": {
+    "description": "How long one step took, in seconds with one digit after the point: “1.4 sec”. seconds comes formatted.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeBytes": "{count, plural, one {# byte} other {# bytes}}",
+  "@sizeBytes": {
+    "description": "The size of a small file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sizeKB": "{count} KB",
+  "@sizeKB": {
+    "description": "The size of a file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sizeMB": "{size} MB",
+  "@sizeMB": {
+    "description": "The size of a file. size comes formatted, with one digit after the point.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tokens": "{count} tokens",
+  "@tokens": {
+    "description": "An amount of model usage. count comes formatted for the language: “1.2M”, “120 万”.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "limitReached": "At the limit",
+  "@limitReached": {
+    "description": "Beside a task or a run whose usage has reached its limit."
+  },
+  "limitNear90": "90% of the limit used",
+  "@limitNear90": {
+    "description": "Beside a task or a run that has used nine tenths of its limit."
+  },
+  "limitNear80": "80% of the limit used",
+  "@limitNear80": {
+    "description": "Beside a task or a run that has used eight tenths of its limit."
+  },
+  "joinPause": "{a}, {b}",
+  "@joinPause": {
+    "description": "Joins what VoiceOver reads of one row, part by part.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "joinList": "{a}, {b}",
+  "@joinList": {
+    "description": "Joins names or files into a list, one by one.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "joinColon": "{a}: {b}",
+  "@joinColon": {
+    "description": "A name, then what is said of it.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "quoted": "“{text}”",
+  "@quoted": {
+    "description": "Quotes a name or words somebody said.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Button that closes a dialog and does nothing."
+  },
+  "commonSave": "Save",
+  "@commonSave": {
+    "description": "Button that keeps the changes made in a dialog."
+  },
+  "commonCreate": "Create",
+  "@commonCreate": {
+    "description": "Button that makes the new thing a dialog describes."
+  },
+  "commonDelete": "Delete",
+  "@commonDelete": {
+    "description": "Button that deletes for good, in a dialog that has said what."
+  },
+  "commonEdit": "Edit…",
+  "@commonEdit": {
+    "description": "Button or menu item that opens a dialog to change something."
+  },
+  "commonTryAgain": "Try Again",
+  "@commonTryAgain": {
+    "description": "Button that does again what failed."
+  },
+  "commonUndo": "Undo",
+  "@commonUndo": {
+    "description": "Button on a message that says what was just done."
+  },
+  "commonBack": "Back",
+  "@commonBack": {
+    "description": "Button that goes back to the page before."
+  },
+  "commonMore": "More",
+  "@commonMore": {
+    "description": "Unfolds the fields of a form that are rarely needed."
+  },
+  "commonLess": "Show Less",
+  "@commonLess": {
+    "description": "Button that folds a long list up again."
+  },
+  "commonExpand": "Show All",
+  "@commonExpand": {
+    "description": "Button that unfolds a long text."
+  },
+  "commonDone": "Done",
+  "@commonDone": {
+    "description": "Button that closes the search bar."
+  },
+  "commonNotFound": "No results",
+  "@commonNotFound": {
+    "description": "Shown when a search finds nothing."
+  },
+  "commonGone": "Missing",
+  "@commonGone": {
+    "description": "Beside a file that is no longer where it was."
+  },
+  "commonAbsent": "{name}, missing",
+  "@commonAbsent": {
+    "description": "VoiceOver reads this of a file that is no longer there.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSeeOriginal": "Show Original",
+  "@commonSeeOriginal": {
+    "description": "Button that jumps to the message in the chat that something came from, or unfolds the exact error."
+  },
+  "commonHideOriginal": "Hide Original",
+  "@commonHideOriginal": {
+    "description": "Button that folds the exact error up again."
+  },
+  "commonNotChanged": "Couldn’t change this",
+  "@commonNotChanged": {
+    "description": "Title of the message shown when a setting could not be changed. The reason follows below."
+  },
+  "commonFailed": "That didn’t work",
+  "@commonFailed": {
+    "description": "Title of the message shown when an action failed. The reason follows below."
+  },
+  "commonNotDeleted": "Couldn’t delete it",
+  "@commonNotDeleted": {
+    "description": "Title of the message shown when deleting failed."
+  },
+  "commonNotOpened": "Couldn’t open it",
+  "@commonNotOpened": {
+    "description": "Title of the message shown when a file, a page or System Settings did not open."
+  },
+  "commonNotRestored": "Couldn’t bring it back",
+  "@commonNotRestored": {
+    "description": "Title of the message shown when undoing a deletion failed."
+  },
+  "commonErrorTitle": "Something went wrong",
+  "@commonErrorTitle": {
+    "description": "Title of the message shown for an error that no click caused. The reason follows below."
+  },
+  "commonDeleteTitle": "Delete “{name}”?",
+  "@commonDeleteTitle": {
+    "description": "Question at the top of a dialog that asks before deleting. name is a whale, a connector or a routine.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonEditTitle": "Edit “{name}”",
+  "@commonEditTitle": {
+    "description": "Title of the dialog that changes something. name is what is being changed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonDeleted": "“{name}” deleted",
+  "@commonDeleted": {
+    "description": "Message after deleting, with an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonFieldName": "Name",
+  "@commonFieldName": {
+    "description": "Label of the name field in a form."
+  },
+  "commonFieldShortName": "Short name",
+  "@commonFieldShortName": {
+    "description": "Label of the field for the lowercase name that whales use for a skill or a connector."
+  },
+  "commonShortNameHint": "What whales call it: lowercase letters, numbers and hyphens. Leave it empty to get one automatically.",
+  "@commonShortNameHint": {
+    "description": "Below the short name field in a form."
+  },
+  "stateNotInForce": "Not working",
+  "@stateNotInForce": {
+    "description": "Beside a skill or a connector that is on but has not reached the whale."
+  },
+  "stateUnreachable": "Can’t connect",
+  "@stateUnreachable": {
+    "description": "Beside a connector that does not answer."
+  },
+  "stateNextTalk": "On from your next message",
+  "@stateNextTalk": {
+    "description": "Beside a switch: the change reaches the whale with the next thing you say to it."
+  },
+  "fieldTime": "Time",
+  "@fieldTime": {
+    "description": "VoiceOver name of the time field."
+  },
+  "fieldDate": "Date",
+  "@fieldDate": {
+    "description": "VoiceOver name of the date field."
+  },
+  "startNoFolder": "mywhale can’t find a place for its data",
+  "@startNoFolder": {
+    "description": "Title of the dialog shown when the app cannot start."
+  },
+  "startFailed": "mywhale couldn’t open",
+  "@startFailed": {
+    "description": "Title of the dialog shown when the app cannot start. The reason follows below."
+  },
+  "startBadPackage": "This copy of mywhale is broken. Download it again.",
+  "@startBadPackage": {
+    "description": "Reason in the dialog shown when the app cannot start."
+  },
+  "startMoveFolders": "Your whales’ folders need to move first",
+  "@startMoveFolders": {
+    "description": "Title of the dialog shown when files of an old version are in the way."
+  },
+  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where they were and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open mywhale again. Your chats and memories are safe.",
+  "@startMoveFoldersDetail": {
+    "description": "place is a path, folders the paths of the old folders, one to a line.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "folders": {
+        "type": "String"
+      }
+    }
+  },
+  "startStrangeFolder": "{path} doesn’t belong to mywhale, so it won’t be used. Move it away, then open mywhale again.",
+  "@startStrangeFolder": {
+    "description": "Reason in the dialog shown when the app cannot start.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "startNewerData": "A newer mywhale was used on this Mac",
+  "@startNewerData": {
+    "description": "Title of the dialog shown when the data was written by a later version."
+  },
+  "startNewerDataDetail": "Your chats were saved by a newer version, and this one can’t read them. Download the latest version. Your chats are safe.",
+  "@startNewerDataDetail": {
+    "description": "Body of that dialog."
+  },
+  "startNoChats": "Your chats can’t be opened",
+  "@startNoChats": {
+    "description": "Title of the dialog shown when the database does not open."
+  },
+  "startNoLogin": "mywhale can’t find your DeepSeek Harness sign-in: {reason}",
+  "@startNoLogin": {
+    "description": "Reason in the dialog shown when the app cannot start. reason is an error in English.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "pickAdd": "Add",
+  "@pickAdd": {
+    "description": "Button of the open panel that adds files or folders."
+  },
+  "pickWatch": "Watch This Folder",
+  "@pickWatch": {
+    "description": "Button of the open panel that chooses the folder a routine watches."
+  },
+  "menuWhale": "Whale",
+  "@menuWhale": {
+    "description": "Menu title."
+  },
+  "menuChat": "Chat",
+  "@menuChat": {
+    "description": "Menu title."
+  },
+  "menuView": "View",
+  "@menuView": {
+    "description": "Menu title. The standard View menu."
+  },
+  "menuGo": "Go",
+  "@menuGo": {
+    "description": "Menu title. The standard Go menu, as in Finder."
+  },
+  "menuCheckUpdates": "Check for Updates…",
+  "@menuCheckUpdates": {
+    "description": "Menu item."
+  },
+  "menuSettings": "Settings…",
+  "@menuSettings": {
+    "description": "Menu item, opens the Settings window."
+  },
+  "menuSkills": "Skills…",
+  "@menuSkills": {
+    "description": "Menu item, opens that page of Settings."
+  },
+  "menuConnectors": "Connectors…",
+  "@menuConnectors": {
+    "description": "Menu item, opens that page of Settings."
+  },
+  "menuNewWhale": "New Whale…",
+  "@menuNewWhale": {
+    "description": "Menu item and command."
+  },
+  "menuEditWhale": "Name and Job…",
+  "@menuEditWhale": {
+    "description": "Menu item, opens the dialog that changes a whale."
+  },
+  "menuPin": "Pin",
+  "@menuPin": {
+    "description": "Menu item that keeps a whale at the top of the list."
+  },
+  "menuUnpin": "Unpin",
+  "@menuUnpin": {
+    "description": "Menu item."
+  },
+  "menuMoveUp": "Move Up",
+  "@menuMoveUp": {
+    "description": "Menu item that moves a whale up in the list."
+  },
+  "menuMoveDown": "Move Down",
+  "@menuMoveDown": {
+    "description": "Menu item that moves a whale down in the list."
+  },
+  "menuNewRoutine": "New Routine…",
+  "@menuNewRoutine": {
+    "description": "Menu item and command."
+  },
+  "menuAllFiles": "All Files",
+  "@menuAllFiles": {
+    "description": "Menu item that shows every file this whale made."
+  },
+  "menuDeleteWhale": "Delete…",
+  "@menuDeleteWhale": {
+    "description": "Menu item, asks before it deletes the whale."
+  },
+  "menuStop": "Stop",
+  "@menuStop": {
+    "description": "Menu item that stops what the whale is doing."
+  },
+  "menuEditLast": "Edit Last Message",
+  "@menuEditLast": {
+    "description": "Menu item that takes back the last message to change it."
+  },
+  "menuThreadLatest": "Reply to Latest in Thread",
+  "@menuThreadLatest": {
+    "description": "Menu item that opens a thread under the latest message."
+  },
+  "menuLearnLatest": "Save Recent Steps as Skill…",
+  "@menuLearnLatest": {
+    "description": "Menu item that has the whale write down how the last thing was done."
+  },
+  "menuAttach": "Add Files…",
+  "@menuAttach": {
+    "description": "Menu item that adds files to the message being written."
+  },
+  "menuPeek": "Quick Look Latest File",
+  "@menuPeek": {
+    "description": "Menu item that previews the newest file the whale made."
+  },
+  "menuApprove": "Approve",
+  "@menuApprove": {
+    "description": "Menu item that allows what the whale asks for."
+  },
+  "menuDeny": "Deny",
+  "@menuDeny": {
+    "description": "Menu item that refuses what the whale asks for."
+  },
+  "menuFind": "Find in Chat…",
+  "@menuFind": {
+    "description": "Menu item."
+  },
+  "menuLatest": "Go to Latest",
+  "@menuLatest": {
+    "description": "Menu item that scrolls to the end of the chat."
+  },
+  "menuTidyHistory": "Memory Cleanup History…",
+  "@menuTidyHistory": {
+    "description": "Menu item that shows what the whale changed when it tidied its memory."
+  },
+  "menuShowSidebar": "Show Sidebar",
+  "@menuShowSidebar": {
+    "description": "Menu item and tooltip."
+  },
+  "menuHideSidebar": "Hide Sidebar",
+  "@menuHideSidebar": {
+    "description": "Menu item and tooltip."
+  },
+  "menuShowInspector": "Show Inspector",
+  "@menuShowInspector": {
+    "description": "Menu item and tooltip of the panel on the right."
+  },
+  "menuHideInspector": "Hide Inspector",
+  "@menuHideInspector": {
+    "description": "Menu item and tooltip of the panel on the right."
+  },
+  "menuBigger": "Make Text Bigger",
+  "@menuBigger": {
+    "description": "Menu item."
+  },
+  "menuSmaller": "Make Text Smaller",
+  "@menuSmaller": {
+    "description": "Menu item."
+  },
+  "menuStandardSize": "Default Size",
+  "@menuStandardSize": {
+    "description": "Menu item that brings the text back to its normal size."
+  },
+  "menuJump": "Search and Go to…",
+  "@menuJump": {
+    "description": "Menu item that opens the search panel."
+  },
+  "menuInbox": "Waiting for You",
+  "@menuInbox": {
+    "description": "Menu item that opens the list of everything that waits for the user."
+  },
+  "menuNthWhale": "Whale {number}",
+  "@menuNthWhale": {
+    "description": "Menu item that goes to a whale by its place in the list, when it has no name to show.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarWhales": "Whales",
+  "@sidebarWhales": {
+    "description": "VoiceOver name of the list in the sidebar."
+  },
+  "sidebarNewWhale": "New Whale",
+  "@sidebarNewWhale": {
+    "description": "Tooltip of the plus button in the sidebar."
+  },
+  "sidebarSearch": "Search",
+  "@sidebarSearch": {
+    "description": "The search button in the sidebar, and the placeholder of the search panel."
+  },
+  "sidebarInbox": "Waiting for You",
+  "@sidebarInbox": {
+    "description": "Row in the sidebar that gathers everything the user has to decide or answer."
+  },
+  "sidebarInboxCount": "Waiting for You, {count, plural, one {# item} other {# items}}",
+  "@sidebarInboxCount": {
+    "description": "VoiceOver name of that row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarWidth": "Sidebar width",
+  "@sidebarWidth": {
+    "description": "VoiceOver name of the handle that resizes the sidebar."
+  },
+  "inspectorWidth": "Inspector width",
+  "@inspectorWidth": {
+    "description": "VoiceOver name of the handle that resizes the panel on the right."
+  },
+  "windowDrop": "Drop to give to {name}",
+  "@windowDrop": {
+    "description": "Shown over the chat while files are dragged over it. name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "windowDropThread": "Drop to add to this thread",
+  "@windowDropThread": {
+    "description": "Shown over a thread while files are dragged over it."
+  },
+  "windowDropRefused": "{count, plural, one {# item can’t be added} other {# items can’t be added}}",
+  "@windowDropRefused": {
+    "description": "Title of the message shown after dropping what cannot be attached.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "windowDropRefusedDetail": "Folders and unreadable files don’t work here",
+  "@windowDropRefusedDetail": {
+    "description": "Below that title."
+  },
+  "windowDeleting": "Deleting “{name}”",
+  "@windowDeleting": {
+    "description": "In place of the chat while a whale is being deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "windowDeletingDetail": "It will be gone once its work has stopped.",
+  "@windowDeletingDetail": {
+    "description": "Below that title."
+  },
+  "windowDeleteWhaleDetail": "Its chat, memories and routines are deleted with it, and you can’t get them back. The files it made stay.",
+  "@windowDeleteWhaleDetail": {
+    "description": "Body of the dialog that asks before deleting a whale."
+  },
+  "windowDeleteFailed": "Couldn’t delete “{name}”",
+  "@windowDeleteFailed": {
+    "description": "Title of the message shown when deleting a whale failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findLabel": "Find in chat",
+  "@findLabel": {
+    "description": "Placeholder and name of the search field over the chat."
+  },
+  "findPlace": "{place} of {count}",
+  "@findPlace": {
+    "description": "Which of the found places is shown.",
+    "placeholders": {
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findPrevious": "Previous",
+  "@findPrevious": {
+    "description": "Button that goes to the place found before."
+  },
+  "findNext": "Next",
+  "@findNext": {
+    "description": "Button that goes to the next place found."
+  },
+  "jumpLabel": "Search and go to",
+  "@jumpLabel": {
+    "description": "VoiceOver name of the panel and its field."
+  },
+  "jumpResults": "Results",
+  "@jumpResults": {
+    "description": "VoiceOver name of the list of results."
+  },
+  "jumpGroupWhales": "Whales",
+  "@jumpGroupWhales": {
+    "description": "Heading over results."
+  },
+  "jumpGroupWork": "Files and Tasks",
+  "@jumpGroupWork": {
+    "description": "Heading over results."
+  },
+  "jumpGroupSaid": "Messages",
+  "@jumpGroupSaid": {
+    "description": "Heading over results: what was said in the chats."
+  },
+  "jumpGroupKnown": "Skills and Memories",
+  "@jumpGroupKnown": {
+    "description": "Heading over results."
+  },
+  "jumpGroupCommands": "Commands",
+  "@jumpGroupCommands": {
+    "description": "Heading over results: menu commands."
+  },
+  "jumpInThread": "{detail} · in a thread",
+  "@jumpInThread": {
+    "description": "Under a message found in a thread. detail is the whale and the day.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "jumpMorePlaces": "{detail} · {count, plural, one {# more} other {# more}}",
+  "@jumpMorePlaces": {
+    "description": "Under a result that has more places than the one shown.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leafThread": "Thread",
+  "@leafThread": {
+    "description": "Title of a thread when its message has no text."
+  },
+  "leafCloseThread": "Close Thread",
+  "@leafCloseThread": {
+    "description": "Tooltip of the close button."
+  },
+  "leafTaskChat": "Inside the task: {title}",
+  "@leafTaskChat": {
+    "description": "VoiceOver name of the page that shows how a task went.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "leafTaskEmpty": "It hasn’t started yet",
+  "@leafTaskEmpty": {
+    "description": "On the page of a task that has done nothing so far."
+  },
+  "leafCloseTask": "Close Task",
+  "@leafCloseTask": {
+    "description": "Tooltip of the close button."
+  },
+  "leafCloseRoutine": "Close Routine",
+  "@leafCloseRoutine": {
+    "description": "Tooltip of the close button."
+  },
+  "leafFiles": "Files",
+  "@leafFiles": {
+    "description": "Title of the page with every file a whale made."
+  },
+  "leafCloseFiles": "Close Files",
+  "@leafCloseFiles": {
+    "description": "Tooltip of the close button."
+  },
+  "leafCloseSkills": "Close Skills",
+  "@leafCloseSkills": {
+    "description": "Tooltip of the close button."
+  },
+  "leafCloseConnectors": "Close Connectors",
+  "@leafCloseConnectors": {
+    "description": "Tooltip of the close button."
+  },
+  "leafCloseMemory": "Close Memory",
+  "@leafCloseMemory": {
+    "description": "Tooltip of the close button."
+  },
+  "leafTidyHistory": "Cleanup History…",
+  "@leafTidyHistory": {
+    "description": "Button on the memory page."
+  },
+  "inspectorAbout": "About this whale",
+  "@inspectorAbout": {
+    "description": "VoiceOver name of the panel on the right."
+  },
+  "inspectorJob": "Job: {job}",
+  "@inspectorJob": {
+    "description": "VoiceOver reads this of what the whale takes care of.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "inspectorJobEmpty": "Say what it takes care of…",
+  "@inspectorJobEmpty": {
+    "description": "In place of the job of a whale that has none yet."
+  },
+  "inspectorJobEdit": "Edit",
+  "@inspectorJobEdit": {
+    "description": "Shows on hover beside the job."
+  },
+  "helloNoJob": "Tell it what to take care of from now on",
+  "@helloNoJob": {
+    "description": "In the empty chat of a whale without a job."
+  },
+  "helloSuggestions": "Things you could say first",
+  "@helloSuggestions": {
+    "description": "VoiceOver name of the three suggestions in an empty chat."
+  },
+  "doubtFile": "Says it’s done, but the file didn’t check out",
+  "@doubtFile": {
+    "description": "A line in Waiting for You about a task whose proof failed."
+  },
+  "doubtCommand": "Says it’s done, but the command didn’t check out",
+  "@doubtCommand": {
+    "description": "A line in Waiting for You about a task whose proof failed."
+  },
+  "doubtLink": "Says it’s done, but the link wasn’t checked",
+  "@doubtLink": {
+    "description": "A line in Waiting for You about a task whose proof failed."
+  },
+  "handTitle": "What It Knows and Uses",
+  "@handTitle": {
+    "description": "Heading in the panel on the right."
+  },
+  "handMemory": "Memory",
+  "@handMemory": {
+    "description": "Row in the panel on the right, and the title of its page."
+  },
+  "handSkills": "Skills",
+  "@handSkills": {
+    "description": "Row in the panel on the right, and the title of its page."
+  },
+  "handConnectors": "Connectors",
+  "@handConnectors": {
+    "description": "Row in the panel on the right, and the title of its page."
+  },
+  "handNone": "None yet",
+  "@handNone": {
+    "description": "Beside a row that has nothing in it."
+  },
+  "handCountMemories": "{count, plural, one {# item} other {# items}}",
+  "@handCountMemories": {
+    "description": "Beside the Memory row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "handCount": "{count, plural, one {#} other {#}}",
+  "@handCount": {
+    "description": "Beside the Skills and Connectors rows: only the number in English.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "handItemState": "“{name}”: {state}",
+  "@handItemState": {
+    "description": "Under a row, about the one skill or connector that needs a look. state is one of the hand… states.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "handPageSkills": "Its skills",
+  "@handPageSkills": {
+    "description": "VoiceOver name of the page."
+  },
+  "handPageConnectors": "Its connectors",
+  "@handPageConnectors": {
+    "description": "VoiceOver name of the page."
+  },
+  "handPageMemory": "Its memory",
+  "@handPageMemory": {
+    "description": "VoiceOver name of the page."
+  },
+  "handNoSkills": "No skills yet",
+  "@handNoSkills": {
+    "description": "On the empty page of skills."
+  },
+  "handNoSkillsDetail": "A skill saves the way something is done, so it’s done the same way next time.",
+  "@handNoSkillsDetail": {
+    "description": "Below that title."
+  },
+  "handNoConnectors": "No connectors yet",
+  "@handNoConnectors": {
+    "description": "On the empty page of connectors."
+  },
+  "handNoConnectorsDetail": "Connect other apps and websites, and it can use them directly.",
+  "@handNoConnectorsDetail": {
+    "description": "Below that title."
+  },
+  "handNewSkill": "New Skill…",
+  "@handNewSkill": {
+    "description": "Button."
+  },
+  "handNewConnector": "New Connector…",
+  "@handNewConnector": {
+    "description": "Button."
+  },
+  "handDrafts": "Not Finished",
+  "@handDrafts": {
+    "description": "Heading over skills that are still being written."
+  },
+  "handOnlyThisWhale": "These switches are only for {name}.",
+  "@handOnlyThisWhale": {
+    "description": "Under the switches on the page of one whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "handForeign": "From Elsewhere",
+  "@handForeign": {
+    "description": "Heading over skills found in the whale’s folder that the app did not put there."
+  },
+  "handForeignDetail": "You didn’t add these here. They were already in its folder.",
+  "@handForeignDetail": {
+    "description": "Below that heading."
+  },
+  "handDraftRewrite": "Write It Again",
+  "@handDraftRewrite": {
+    "description": "Menu item for a skill that could not be written."
+  },
+  "handDraftWriting": "Writing",
+  "@handDraftWriting": {
+    "description": "State of a skill the whale is writing."
+  },
+  "handDraftStop": "Stop Writing",
+  "@handDraftStop": {
+    "description": "Menu item."
+  },
+  "handDraftFailed": "Not written",
+  "@handDraftFailed": {
+    "description": "State of a skill the whale failed to write."
+  },
+  "handDraftFailedWhy": "Not written: {reason}",
+  "@handDraftFailedWhy": {
+    "description": "The same with the reason.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "handDraftDrop": "Discard",
+  "@handDraftDrop": {
+    "description": "Menu item that throws a draft away."
+  },
+  "handDraftReady": "Ready for you",
+  "@handDraftReady": {
+    "description": "State of a skill that is written and waits for the user to keep it."
+  },
+  "handDraftReadyLong": "Written and ready for you to keep",
+  "@handDraftReadyLong": {
+    "description": "The same in full."
+  },
+  "handDraftNew": "New skill",
+  "@handDraftNew": {
+    "description": "Name of a draft that has none yet."
+  },
+  "handToolCount": "{count, plural, one {# tool} other {# tools}}",
+  "@handToolCount": {
+    "description": "Under a connector.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "handTrying": "Testing",
+  "@handTrying": {
+    "description": "State of a connector that is being tested."
+  },
+  "handNotTried": "Not working: the connection hasn’t been tested",
+  "@handNotTried": {
+    "description": "State of a connector."
+  },
+  "handToolsOff": "Not working: all its tools are off",
+  "@handToolsOff": {
+    "description": "State of a connector."
+  },
+  "handToolsMissing": "{count, plural, one {# tool missing} other {# tools missing}}",
+  "@handToolsMissing": {
+    "description": "State of a connector that lacks tools it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whaleDeleting": "Deleting",
+  "@whaleDeleting": {
+    "description": "Under a whale in the sidebar."
+  },
+  "whaleWaiting": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "@whaleWaiting": {
+    "description": "VoiceOver reads this of a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whaleUnread": "{count, plural, one {# unread} other {# unread}}",
+  "@whaleUnread": {
+    "description": "VoiceOver reads this of a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whaleUnreadThreads": "{count, plural, one {# unread in threads} other {# unread in threads}}",
+  "@whaleUnreadThreads": {
+    "description": "VoiceOver reads this of a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whaleDeleteNamed": "Delete {name}…",
+  "@whaleDeleteNamed": {
+    "description": "Item of the shortcut menu of a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleNotMoved": "Couldn’t move it",
+  "@whaleNotMoved": {
+    "description": "Title of the message shown when the order of the whales could not be saved."
+  },
+  "whaleNew": "New Whale",
+  "@whaleNew": {
+    "description": "Title of the dialog that makes a whale."
+  },
+  "whaleAskName": "What’s its name?",
+  "@whaleAskName": {
+    "description": "Question over the name field."
+  },
+  "whaleAskJob": "What does it take care of?",
+  "@whaleAskJob": {
+    "description": "Question over the field for the whale’s job."
+  },
+  "whaleAskJobHint": "You can leave this for later",
+  "@whaleAskJobHint": {
+    "description": "Placeholder of that field."
+  },
+  "whaleNameless": "Whale without a name",
+  "@whaleNameless": {
+    "description": "VoiceOver reads this of the portrait in the dialog."
+  },
+  "whaleStateThinking": "Thinking",
+  "@whaleStateThinking": {
+    "description": "What a whale is at, under its portrait and for VoiceOver."
+  },
+  "whaleStateWorking": "Working",
+  "@whaleStateWorking": {
+    "description": "What a whale is at."
+  },
+  "whaleStateWaiting": "Waiting for you",
+  "@whaleStateWaiting": {
+    "description": "What a whale is at."
+  },
+  "whaleStateBlocked": "Stuck",
+  "@whaleStateBlocked": {
+    "description": "What a whale is at: a problem keeps it from going on."
+  },
+  "whaleStateDone": "Finished",
+  "@whaleStateDone": {
+    "description": "What a whale is at."
+  },
+  "whaleEveryone": "All whales",
+  "@whaleEveryone": {
+    "description": "Switch that turns something on for every whale."
+  },
+  "whaleEveryoneDetail": "New ones too, except those you turn off",
+  "@whaleEveryoneDetail": {
+    "description": "Below that switch."
+  },
+  "starterNoJob1": "Look after my Downloads folder and sort it every Sunday evening",
+  "@starterNoJob1": {
+    "description": "A suggestion in the empty chat of a whale without a job. The user sends it as is."
+  },
+  "starterNoJob2": "Edit what I write from now on: shorter, without losing the meaning",
+  "@starterNoJob2": {
+    "description": "As above."
+  },
+  "starterNoJob3": "Every morning, give me the news that matters on one page",
+  "@starterNoJob3": {
+    "description": "As above."
+  },
+  "starterJob1": "Your job is “{job}”. Ask me three questions first, then start",
+  "@starterJob1": {
+    "description": "A suggestion for a job the app has no ready ones for. job is what the user wrote.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "starterJob2": "Your job is “{job}”. List what you’d do for me every day and every week",
+  "@starterJob2": {
+    "description": "As above.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "starterJob3": "Your job is “{job}”. Pick one small thing and finish it today",
+  "@starterJob3": {
+    "description": "As above.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "starterTranslateWords": "translat,locali",
+  "@starterTranslateWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterTranslate1": "Translate the file I drop in, and make it read like it was written that way",
+  "@starterTranslate1": {
+    "description": "Suggestion."
+  },
+  "starterTranslate2": "Make a list of our usual terms first, then always follow it",
+  "@starterTranslate2": {
+    "description": "Suggestion."
+  },
+  "starterTranslate3": "Check this translation against the original and list what’s missing or wrong",
+  "@starterTranslate3": {
+    "description": "Suggestion."
+  },
+  "starterLanguageWords": "language,spanish,french,speaking,vocabulary",
+  "@starterLanguageWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterLanguage1": "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer",
+  "@starterLanguage1": {
+    "description": "Suggestion."
+  },
+  "starterLanguage2": "I’ll say something. Pick three things that sound off and tell me how to say them",
+  "@starterLanguage2": {
+    "description": "Suggestion."
+  },
+  "starterLanguage3": "Practice with me for ten minutes every morning at nine",
+  "@starterLanguage3": {
+    "description": "Suggestion."
+  },
+  "starterMoneyWords": "bookkeep,account,invoice,receipt,expense,finance,tax,budget",
+  "@starterMoneyWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterMoney1": "Check this month’s bills against the bank statement and list what doesn’t match",
+  "@starterMoney1": {
+    "description": "Suggestion."
+  },
+  "starterMoney2": "When a new invoice lands in the folder, write down the date, the amount and who it’s from",
+  "@starterMoney2": {
+    "description": "Suggestion."
+  },
+  "starterMoney3": "Add up this month’s spending by category and mark what went up",
+  "@starterMoney3": {
+    "description": "Suggestion."
+  },
+  "starterWatchWords": "build,monitor,watch,on call,test,ops",
+  "@starterWatchWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterWatch1": "See if the last run passed. If it didn’t, tell me which step failed",
+  "@starterWatch1": {
+    "description": "Suggestion."
+  },
+  "starterWatch2": "Check every morning at eight, and don’t bother me if all is well",
+  "@starterWatch2": {
+    "description": "Suggestion."
+  },
+  "starterWatch3": "Group last week’s problems by cause and say which to fix first",
+  "@starterWatch3": {
+    "description": "Suggestion."
+  },
+  "starterCodeWords": "code,coding,develop,program,bug,refactor",
+  "@starterCodeWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterCode1": "Read this project and explain how it’s put together in ten sentences",
+  "@starterCode1": {
+    "description": "Suggestion."
+  },
+  "starterCode2": "Find the three places that need tests most, and say why",
+  "@starterCode2": {
+    "description": "Suggestion."
+  },
+  "starterCode3": "Run the tests. If any fail, explain why before you change anything",
+  "@starterCode3": {
+    "description": "Suggestion."
+  },
+  "starterMailWords": "email,mail,support,inbox",
+  "@starterMailWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterMail1": "Write a polite reply to the email I drop in, and show me first",
+  "@starterMail1": {
+    "description": "Suggestion."
+  },
+  "starterMail2": "Write a reminder to someone who hasn’t replied, without making it awkward",
+  "@starterMail2": {
+    "description": "Suggestion."
+  },
+  "starterMail3": "Put the questions we keep getting, and the answers, on one page",
+  "@starterMail3": {
+    "description": "Suggestion."
+  },
+  "starterResearchWords": "research,paper,news,study,studies",
+  "@starterResearchWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterResearch1": "Look into what I tell you, and give me the three sources you trust most",
+  "@starterResearch1": {
+    "description": "Suggestion."
+  },
+  "starterResearch2": "Every Monday morning, put the news of my field on one page",
+  "@starterResearch2": {
+    "description": "Suggestion."
+  },
+  "starterResearch3": "Read the documents I drop in and list where they disagree",
+  "@starterResearch3": {
+    "description": "Suggestion."
+  },
+  "starterWritingWords": "writ,edit,copy,blog,article,newsletter",
+  "@starterWritingWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterWriting1": "Cut the piece I drop in to half its length without losing the meaning",
+  "@starterWriting1": {
+    "description": "Suggestion."
+  },
+  "starterWriting2": "Find the three clumsiest sentences in this and show me better ones",
+  "@starterWriting2": {
+    "description": "Suggestion."
+  },
+  "starterWriting3": "Write an opening for this in the way I usually write",
+  "@starterWriting3": {
+    "description": "Suggestion."
+  },
+  "starterReportWords": "report,meeting,calendar,schedule,remind",
+  "@starterReportWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterReport1": "Turn the meeting notes I drop in into a to-do list with names on it",
+  "@starterReport1": {
+    "description": "Suggestion."
+  },
+  "starterReport2": "Every weekday at 5 PM, write up what happened today and show me",
+  "@starterReport2": {
+    "description": "Suggestion."
+  },
+  "starterReport3": "Draft a weekly report from what we talked about this week",
+  "@starterReport3": {
+    "description": "Suggestion."
+  },
+  "starterFilesWords": "file,folder,sort,organiz,tidy,download,photo",
+  "@starterFilesWords": {
+    "description": "Words in a job that call for the next three suggestions."
+  },
+  "starterFiles1": "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet",
+  "@starterFiles1": {
+    "description": "Suggestion."
+  },
+  "starterFiles2": "Find duplicate files and list them, but don’t delete any",
+  "@starterFiles2": {
+    "description": "Suggestion."
+  },
+  "starterFiles3": "Sort my Downloads folder every Sunday evening",
+  "@starterFiles3": {
+    "description": "Suggestion."
+  },
+  "settingsLabel": "Settings",
+  "@settingsLabel": {
+    "description": "VoiceOver name of the list of pages in the Settings window."
+  },
+  "settingsTrouble": "needs attention",
+  "@settingsTrouble": {
+    "description": "VoiceOver reads this after the name of a page of Settings on which something is wrong."
+  },
+  "settingsGeneral": "General",
+  "@settingsGeneral": {
+    "description": "Page of Settings and its title."
+  },
+  "settingsNotices": "Notifications",
+  "@settingsNotices": {
+    "description": "Page of Settings and its title."
+  },
+  "settingsSpending": "Usage",
+  "@settingsSpending": {
+    "description": "Page of Settings and its title: how much of the model was used, and the limits."
+  },
+  "settingsWhalesHeading": "What Whales Can Use",
+  "@settingsWhalesHeading": {
+    "description": "Heading over the pages below it in Settings."
+  },
+  "settingsSkills": "Skills",
+  "@settingsSkills": {
+    "description": "Page of Settings and its title."
+  },
+  "settingsConnectors": "Connectors",
+  "@settingsConnectors": {
+    "description": "Page of Settings and its title."
+  },
+  "settingsBrowser": "Browser",
+  "@settingsBrowser": {
+    "description": "Page of Settings and its title."
+  },
+  "settingsComputer": "Computer Use",
+  "@settingsComputer": {
+    "description": "Page of Settings and its title: whales working in the apps on this Mac."
+  },
+  "settingsFolders": "Folders",
+  "@settingsFolders": {
+    "description": "Page of Settings and its title."
+  },
+  "generalLanguage": "Language",
+  "@generalLanguage": {
+    "description": "Row on the General page. The button beside it names the language."
+  },
+  "generalLanguageSystem": "System",
+  "@generalLanguageSystem": {
+    "description": "Choice of the language: the one the system is set to. The others are named in themselves (“English”, “简体中文”)."
+  },
+  "generalTextSize": "Text size",
+  "@generalTextSize": {
+    "description": "Row on the General page."
+  },
+  "generalSizeSmall": "Small",
+  "@generalSizeSmall": {
+    "description": "One of five text sizes, in a narrow segmented control."
+  },
+  "generalSizeStandard": "Default",
+  "@generalSizeStandard": {
+    "description": "One of five text sizes, in a narrow segmented control."
+  },
+  "generalSizeLarge": "Large",
+  "@generalSizeLarge": {
+    "description": "One of five text sizes, in a narrow segmented control."
+  },
+  "generalSizeLarger": "Larger",
+  "@generalSizeLarger": {
+    "description": "One of five text sizes, in a narrow segmented control."
+  },
+  "generalSizeLargest": "Largest",
+  "@generalSizeLargest": {
+    "description": "One of five text sizes, in a narrow segmented control."
+  },
+  "generalSummon": "Show mywhale",
+  "@generalSummon": {
+    "description": "Row with the keyboard shortcut that brings the window up from anywhere."
+  },
+  "generalLogin": "Open at login",
+  "@generalLogin": {
+    "description": "Switch on the General page."
+  },
+  "generalAutoUpdate": "Update automatically",
+  "@generalAutoUpdate": {
+    "description": "Switch on the General page."
+  },
+  "noticesHeading": "Notify Me When",
+  "@noticesHeading": {
+    "description": "Heading over the switches, each of which goes on with the sentence."
+  },
+  "noticesDetail": "You won’t be notified about a whale you’re looking at.",
+  "@noticesDetail": {
+    "description": "Below the heading."
+  },
+  "noticesNeedsYou": "A whale needs an answer from you",
+  "@noticesNeedsYou": {
+    "description": "Switch."
+  },
+  "noticesNeedsYouDetail": "To approve, answer or check something. With this off, it just keeps waiting",
+  "@noticesNeedsYouDetail": {
+    "description": "Below that switch."
+  },
+  "noticesTaskDone": "A task is done",
+  "@noticesTaskDone": {
+    "description": "Switch."
+  },
+  "noticesTaskFailed": "A task didn’t work out",
+  "@noticesTaskFailed": {
+    "description": "Switch."
+  },
+  "noticesTaskFailedDetail": "It stopped halfway or something went wrong",
+  "@noticesTaskFailedDetail": {
+    "description": "Below that switch."
+  },
+  "noticesRoutineDone": "A routine has run",
+  "@noticesRoutineDone": {
+    "description": "Switch."
+  },
+  "noticesRoutineDoneDetail": "The ones that start on their own",
+  "@noticesRoutineDoneDetail": {
+    "description": "Below that switch."
+  },
+  "noticesOverLimit": "Work stopped at a limit",
+  "@noticesOverLimit": {
+    "description": "Switch."
+  },
+  "noticesOverLimitDetail": "Whales working on their own used up what you allow, so the work is on hold",
+  "@noticesOverLimitDetail": {
+    "description": "Below that switch."
+  },
+  "noticesBlocked": "macOS isn’t letting mywhale notify you",
+  "@noticesBlocked": {
+    "description": "Shown when notifications are denied in System Settings."
+  },
+  "noticesBlockedDetail": "You won’t hear about anything while the window is out of sight. Allow it in System Settings, and this goes away after the first notification.",
+  "@noticesBlockedDetail": {
+    "description": "Below that line."
+  },
+  "noticesOpenSystem": "Open System Settings",
+  "@noticesOpenSystem": {
+    "description": "Button."
+  },
+  "spendingUnreadable": "Usage can’t be read",
+  "@spendingUnreadable": {
+    "description": "Shown when the numbers cannot be read. The reason follows below."
+  },
+  "spendingUnderOne": "under 1%",
+  "@spendingUnderOne": {
+    "description": "A share of a limit."
+  },
+  "spendingPercent": "{percent}",
+  "@spendingPercent": {
+    "description": "A share of a limit, comes formatted: “42%”.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingToday": "Working on Their Own Today",
+  "@spendingToday": {
+    "description": "Heading over what whales used today while nobody was talking to them."
+  },
+  "spendingTodayDetail": "Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek Harness.",
+  "@spendingTodayDetail": {
+    "description": "Below that heading."
+  },
+  "spendingShareOfLimit": "{share} of the limit used",
+  "@spendingShareOfLimit": {
+    "description": "Headline. share is a percentage or “under 1%”.",
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingOver": "{tokens} over",
+  "@spendingOver": {
+    "description": "Beside the headline. tokens is an amount with its unit.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingUsedOf": "{used} of {limit}",
+  "@spendingUsedOf": {
+    "description": "Beside the headline. used is a bare number, limit an amount with its unit.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingMeter": "Share of today’s limit used",
+  "@spendingMeter": {
+    "description": "VoiceOver name of the meter."
+  },
+  "spendingGuessed": "Some calls were cut off, so part of this is estimated on the high side.",
+  "@spendingGuessed": {
+    "description": "Below the meter."
+  },
+  "spendingAtLimit": "At the limit, so whales have stopped working on their own until tomorrow.",
+  "@spendingAtLimit": {
+    "description": "Below the meter; the button “Raise Limit” follows on the same line."
+  },
+  "spendingRaise": "Raise Limit",
+  "@spendingRaise": {
+    "description": "Button after that line. Moves the cursor to the field of the daily limit."
+  },
+  "spendingAll": "{count, plural, one {Show All #} other {Show All #}}",
+  "@spendingAll": {
+    "description": "Row that unfolds the list of what the usage went to.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spendingInChat": "In its chat",
+  "@spendingInChat": {
+    "description": "Under a whale whose usage was not for a task."
+  },
+  "spendingPart": "{who}, {tokens}",
+  "@spendingPart": {
+    "description": "Under a line of what the usage went to. who is a whale or “In its chat”.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingPartShare": "{share} of the limit",
+  "@spendingPartShare": {
+    "description": "VoiceOver reads this at the end of such a line.",
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingLimits": "Limits for Working on Their Own",
+  "@spendingLimits": {
+    "description": "Heading over the three limits."
+  },
+  "spendingLimitsDetail": "At a limit, a whale finishes the step it’s on and stops. Tasks already under way keep the limit they started with.",
+  "@spendingLimitsDetail": {
+    "description": "Below that heading."
+  },
+  "spendingLimitDay": "All whales together, per day",
+  "@spendingLimitDay": {
+    "description": "Row with a field for a number."
+  },
+  "spendingLimitTask": "One task",
+  "@spendingLimitTask": {
+    "description": "Row with a field for a number."
+  },
+  "spendingLimitRun": "One run of a routine",
+  "@spendingLimitRun": {
+    "description": "Row with a field for a number."
+  },
+  "spendingNotEnough": "Going by the past week, not enough for one task",
+  "@spendingNotEnough": {
+    "description": "Under the daily limit."
+  },
+  "spendingEnough": "{count, plural, one {Going by the past week, enough for about # task} other {Going by the past week, enough for about # tasks}}",
+  "@spendingEnough": {
+    "description": "Under the daily limit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spendingTooLow": "Going by the past week, it would often stop halfway",
+  "@spendingTooLow": {
+    "description": "Under the limit of a task or a run."
+  },
+  "spendingUsualTask": "In the past week, a task used {share} of this on average",
+  "@spendingUsualTask": {
+    "description": "Under the limit of a task. share is a percentage.",
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingUsualRun": "In the past week, a run used {share} of this on average",
+  "@spendingUsualRun": {
+    "description": "Under the limit of a run. share is a percentage.",
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingWrong": "Enter a number above 0. Until then the limit stays at {tokens}.",
+  "@spendingWrong": {
+    "description": "Under a field with something else in it.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingField": "{title}, in million tokens",
+  "@spendingField": {
+    "description": "VoiceOver name of the field. The unit differs: Chinese counts in tens of thousands, English in millions.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingUnit": "million tokens",
+  "@spendingUnit": {
+    "description": "After the field. The number typed counts tens of thousands in Chinese and millions in English, see spendingUnitSize."
+  },
+  "spendingUnitSize": "1000000",
+  "@spendingUnitSize": {
+    "description": "Never shown: how many tokens a 1 in the field stands for, in digits. Must match spendingUnit."
+  },
+  "spendingPlaceTask": "The work itself",
+  "@spendingPlaceTask": {
+    "description": "What the usage of a task went to."
+  },
+  "spendingPlaceTidy": "Making room to go on",
+  "@spendingPlaceTidy": {
+    "description": "What the usage of a task went to: shortening what the model has read so far."
+  },
+  "spendingPlaceGone": "A deleted whale",
+  "@spendingPlaceGone": {
+    "description": "In place of the name of a whale that is gone."
+  },
+  "spendingPlaceOther": "Other",
+  "@spendingPlaceOther": {
+    "description": "At the end of a list of what the usage went to."
+  },
+  "skillsDetail": "A skill is a saved way of doing something. Whales open it when it fits and follow it.",
+  "@skillsDetail": {
+    "description": "Over the list of skills."
+  },
+  "skillsNew": "New Skill…",
+  "@skillsNew": {
+    "description": "Button."
+  },
+  "skillsNone": "No skills yet",
+  "@skillsNone": {
+    "description": "On the empty page."
+  },
+  "skillsNoneDetail": "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or a check before you publish.",
+  "@skillsNoneDetail": {
+    "description": "Below that title."
+  },
+  "skillsSearch": "Search Skills",
+  "@skillsSearch": {
+    "description": "Placeholder of the search field."
+  },
+  "skillsSearchNone": "No skill mentions “{query}”",
+  "@skillsSearchNone": {
+    "description": "Shown when the search finds nothing.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsMissed": "{count, plural, one {Not working for # whale} other {Not working for # whales}}",
+  "@skillsMissed": {
+    "description": "Beside a skill that did not reach some whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillsForAll": "All whales",
+  "@skillsForAll": {
+    "description": "Beside a skill that every whale has."
+  },
+  "skillsForNone": "Off for all",
+  "@skillsForNone": {
+    "description": "Beside a skill that no whale has."
+  },
+  "skillsForSome": "{count, plural, one {# whale} other {# whales}}",
+  "@skillsForSome": {
+    "description": "Beside a skill, how many whales have it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillsDelete": "Delete Skill",
+  "@skillsDelete": {
+    "description": "Button and menu item. Can be undone, so it does not ask."
+  },
+  "skillsWhen": "When to Use It",
+  "@skillsWhen": {
+    "description": "Heading and field label."
+  },
+  "skillsWhenDetail": "This sentence is all a whale goes by when it decides to open the skill.",
+  "@skillsWhenDetail": {
+    "description": "Below that heading."
+  },
+  "skillsWho": "Whales That Have It",
+  "@skillsWho": {
+    "description": "Heading over a list of switches, for a skill."
+  },
+  "skillsHow": "How It’s Done",
+  "@skillsHow": {
+    "description": "Heading over the text of the skill."
+  },
+  "skillsHowDetail": "Changed: {day}. Whales call it {name}.",
+  "@skillsHowDetail": {
+    "description": "Below that heading. day is “Today” or a date, name the short name.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsUnreadable": "The text can’t be read",
+  "@skillsUnreadable": {
+    "description": "In place of the text. The reason follows below."
+  },
+  "skillsFiles": "Files That Come with It",
+  "@skillsFiles": {
+    "description": "Heading over the files of a skill."
+  },
+  "skillsFileRemove": "Remove",
+  "@skillsFileRemove": {
+    "description": "Button beside such a file."
+  },
+  "skillsFileRemoveNamed": "Remove {name}",
+  "@skillsFileRemoveNamed": {
+    "description": "VoiceOver name of that button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillFormNew": "New Skill",
+  "@skillFormNew": {
+    "description": "Title of the dialog."
+  },
+  "skillFormUnsaved": "What you wrote wasn’t saved",
+  "@skillFormUnsaved": {
+    "description": "Message after closing the dialog, with a button to go on."
+  },
+  "skillFormResume": "Keep Writing",
+  "@skillFormResume": {
+    "description": "That button."
+  },
+  "skillFormNameHint": "Such as Weekly report",
+  "@skillFormNameHint": {
+    "description": "Placeholder."
+  },
+  "skillFormWhen": "When",
+  "@skillFormWhen": {
+    "description": "Label of a field, at most about ten letters wide."
+  },
+  "skillFormWhenDetail": "This is all a whale goes by when it decides to open the skill, so say exactly what it’s for.",
+  "@skillFormWhenDetail": {
+    "description": "Below that field."
+  },
+  "skillFormWhenHint": "Such as: when writing the weekly report or summing up the week",
+  "@skillFormWhenHint": {
+    "description": "Placeholder."
+  },
+  "skillFormHow": "Steps",
+  "@skillFormHow": {
+    "description": "Label of a field."
+  },
+  "skillFormHowHint": "Step by step. Markdown works",
+  "@skillFormHowHint": {
+    "description": "Placeholder."
+  },
+  "skillFormShortHint": "Such as weekly-report",
+  "@skillFormShortHint": {
+    "description": "Placeholder."
+  },
+  "skillFormFiles": "Files",
+  "@skillFormFiles": {
+    "description": "Label over the files that come with the skill."
+  },
+  "skillFormAddFiles": "Add Files…",
+  "@skillFormAddFiles": {
+    "description": "Button."
+  },
+  "skillFormFileUnreadable": "“{name}” can’t be read",
+  "@skillFormFileUnreadable": {
+    "description": "Under the files.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillFormNotOpened": "Couldn’t open it",
+  "@skillFormNotOpened": {
+    "description": "Title of the message shown when a skill cannot be opened to change it."
+  },
+  "connectorsDetail": "Connectors give whales the tools of other services. Those that can change things ask you first. Open one to decide tool by tool.",
+  "@connectorsDetail": {
+    "description": "Over the list of connectors."
+  },
+  "connectorsNew": "New Connector…",
+  "@connectorsNew": {
+    "description": "Button."
+  },
+  "connectorsNone": "No connectors yet",
+  "@connectorsNone": {
+    "description": "On the empty page."
+  },
+  "connectorsNoneDetail": "Connect your to-do list, notes or accounts, and whales can look things up and change them. Tools that can change things ask you first.",
+  "@connectorsNoneDetail": {
+    "description": "Below that title."
+  },
+  "connectorsUnreachable": "{count, plural, one {# whale can’t connect} other {# whales can’t connect}}",
+  "@connectorsUnreachable": {
+    "description": "Beside a connector.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsPartly": "{count, plural, one {# whale lacks some tools} other {# whales lack some tools}}",
+  "@connectorsPartly": {
+    "description": "Beside a connector.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsTools": "{count, plural, one {# tool} other {# tools}}",
+  "@connectorsTools": {
+    "description": "Beside a connector that works.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsTrying": "Testing",
+  "@connectorsTrying": {
+    "description": "Beside a connector that is being tested."
+  },
+  "connectorsNotTried": "Not tested",
+  "@connectorsNotTried": {
+    "description": "Beside a connector."
+  },
+  "connectorsDelete": "Delete Connector…",
+  "@connectorsDelete": {
+    "description": "Button and menu item. Asks first."
+  },
+  "connectorsTryFailed": "The test didn’t start",
+  "@connectorsTryFailed": {
+    "description": "Title of the message shown when testing could not begin."
+  },
+  "connectorsToolsOff": "All its tools are off",
+  "@connectorsToolsOff": {
+    "description": "Why a connector that is on does nothing."
+  },
+  "connectorsToolsMissing": "{count, plural, one {# tool missing} other {# tools missing}}",
+  "@connectorsToolsMissing": {
+    "description": "Beside a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsToolsMissingWhich": "Can’t be used: {tools}",
+  "@connectorsToolsMissingWhich": {
+    "description": "The same, with the names.",
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsNoReconnect": "It won’t reconnect by itself. Test it again.",
+  "@connectorsNoReconnect": {
+    "description": "Why a whale has no connection."
+  },
+  "connectorsHow": "Connection",
+  "@connectorsHow": {
+    "description": "Heading over the address of a connector."
+  },
+  "connectorsProgram": "Program",
+  "@connectorsProgram": {
+    "description": "Name before a command line."
+  },
+  "connectorsAddress": "Address",
+  "@connectorsAddress": {
+    "description": "Name before a web address."
+  },
+  "connectorsStored": "Kept in your keychain",
+  "@connectorsStored": {
+    "description": "In place of a secret."
+  },
+  "connectorsSecret": "Key",
+  "@connectorsSecret": {
+    "description": "Name before a secret without a name of its own."
+  },
+  "connectorsWho": "Whales That Can Use It",
+  "@connectorsWho": {
+    "description": "Heading over a list of switches. Also on the Browser and Computer Use pages."
+  },
+  "connectorsTest": "Connection test",
+  "@connectorsTest": {
+    "description": "Row that says how the last test went."
+  },
+  "connectorsTriedToday": "tested {time}",
+  "@connectorsTriedToday": {
+    "description": "When the last test was, today. time is a time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsTriedOn": "last tested: {day}",
+  "@connectorsTriedOn": {
+    "description": "When the last test was. day is “Yesterday” or a date.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsTriedOK": "Connected, {tried}",
+  "@connectorsTriedOK": {
+    "description": "The result of the test. tried is one of the two before.",
+    "placeholders": {
+      "tried": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsTriedBad": "Can’t connect, {tried}",
+  "@connectorsTriedBad": {
+    "description": "The result of the test. tried is one of the two before.",
+    "placeholders": {
+      "tried": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsFirstTime": "The first time, it downloads a few things. That can take minutes.",
+  "@connectorsFirstTime": {
+    "description": "While a connector is being tested."
+  },
+  "connectorsDeleteDetail": "You’d have to set up the connection and its tools again.",
+  "@connectorsDeleteDetail": {
+    "description": "Body of the dialog that asks before deleting."
+  },
+  "connectorsDeleteDetailSecret": "Its key is deleted from your keychain too, and you can’t get it back.",
+  "@connectorsDeleteDetailSecret": {
+    "description": "The same, for a connector with a secret."
+  },
+  "connectorsDeleteUsers": "{count, plural, one {# whale that uses it will lose these tools.} other {# whales that use it will lose these tools.}} {rest}",
+  "@connectorsDeleteUsers": {
+    "description": "The same, for one in use. rest is one of the two sentences before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "rest": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorFormNew": "New Connector",
+  "@connectorFormNew": {
+    "description": "Title of the dialog."
+  },
+  "connectorFormCreate": "Create and Test",
+  "@connectorFormCreate": {
+    "description": "Button."
+  },
+  "connectorFormSave": "Save and Test",
+  "@connectorFormSave": {
+    "description": "Button."
+  },
+  "connectorFormUnsaved": "What you filled in wasn’t saved",
+  "@connectorFormUnsaved": {
+    "description": "Message after closing the dialog, with a button to go on."
+  },
+  "connectorFormResume": "Keep Going",
+  "@connectorFormResume": {
+    "description": "That button."
+  },
+  "connectorFormConfig": "Setup",
+  "@connectorFormConfig": {
+    "description": "Label of the field a whole configuration is pasted into."
+  },
+  "connectorFormFilled": "Filled in from what you pasted. Check that it’s right",
+  "@connectorFormFilled": {
+    "description": "After pasting."
+  },
+  "connectorFormOther": "Paste Another",
+  "@connectorFormOther": {
+    "description": "Button after pasting."
+  },
+  "connectorFormPaste": "Paste the setup the service gives you",
+  "@connectorFormPaste": {
+    "description": "Placeholder."
+  },
+  "connectorFormPasteDetail": "It’s the part with curly braces in the service’s install guide. Paste all of it. If there is none, fill in the fields below.",
+  "@connectorFormPasteDetail": {
+    "description": "Under that field."
+  },
+  "connectorFormNameHint": "Such as To-do list",
+  "@connectorFormNameHint": {
+    "description": "Placeholder."
+  },
+  "connectorFormWhere": "Where",
+  "@connectorFormWhere": {
+    "description": "Label of the choice below."
+  },
+  "connectorFormWeb": "Web address",
+  "@connectorFormWeb": {
+    "description": "One of two choices."
+  },
+  "connectorFormLocal": "Program on this Mac",
+  "@connectorFormLocal": {
+    "description": "One of two choices."
+  },
+  "connectorFormAddress": "Address",
+  "@connectorFormAddress": {
+    "description": "Label of a field."
+  },
+  "connectorFormCommand": "Command",
+  "@connectorFormCommand": {
+    "description": "Label of a field."
+  },
+  "connectorFormCommandDetail": "Copy the whole line. It runs on this Mac as you.",
+  "@connectorFormCommandDetail": {
+    "description": "Under that field."
+  },
+  "connectorFormShortHint": "Such as issues",
+  "@connectorFormShortHint": {
+    "description": "Placeholder."
+  },
+  "connectorFormSecrets": "Keys",
+  "@connectorFormSecrets": {
+    "description": "Label over pairs of names and values."
+  },
+  "connectorFormSecretsDetail": "Only if the service asks for them. Those marked Secret go into your keychain, and you can’t see them here once they’re saved.",
+  "@connectorFormSecretsDetail": {
+    "description": "Below that label."
+  },
+  "connectorFormSecretName": "Name",
+  "@connectorFormSecretName": {
+    "description": "Placeholder of the name of a pair."
+  },
+  "connectorFormSecretKept": "Saved. Leave empty to keep it",
+  "@connectorFormSecretKept": {
+    "description": "Placeholder of a secret already stored."
+  },
+  "connectorFormSecretYours": "Put your own here",
+  "@connectorFormSecretYours": {
+    "description": "Placeholder of a value that was only an example."
+  },
+  "connectorFormSecretValue": "Value",
+  "@connectorFormSecretValue": {
+    "description": "Placeholder."
+  },
+  "connectorFormSecretValueOf": "Value of {name}",
+  "@connectorFormSecretValueOf": {
+    "description": "VoiceOver name of that field.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorFormSecret": "Secret",
+  "@connectorFormSecret": {
+    "description": "Check box beside a pair."
+  },
+  "connectorFormSecretRemove": "Remove",
+  "@connectorFormSecretRemove": {
+    "description": "Button beside a pair."
+  },
+  "connectorFormSecretAdd": "Add",
+  "@connectorFormSecretAdd": {
+    "description": "Button under the pairs."
+  },
+  "connectorFormSecretAddLabel": "Add a key",
+  "@connectorFormSecretAddLabel": {
+    "description": "VoiceOver name of that button."
+  },
+  "connectorFormSeveral": "There’s more than one connector in this. Paste one at a time.",
+  "@connectorFormSeveral": {
+    "description": "Under the field after pasting."
+  },
+  "connectorFormUnknown": "This doesn’t look right. Paste the whole part with curly braces, a web address or a command line.",
+  "@connectorFormUnknown": {
+    "description": "Under the field after pasting."
+  },
+  "toolsChange": "Can Change Things",
+  "@toolsChange": {
+    "description": "Heading over tools."
+  },
+  "toolsRead": "Only Look",
+  "@toolsRead": {
+    "description": "Heading over tools."
+  },
+  "toolsReadDetail": "That’s what the service says. mywhale can’t check it.",
+  "@toolsReadDetail": {
+    "description": "Below that heading."
+  },
+  "toolsBrowserDetail": "With Allow, it won’t ask before it orders or posts something either. Running code and uploading files start out off.",
+  "@toolsBrowserDetail": {
+    "description": "Below the first heading, on the Browser page."
+  },
+  "toolsAllOff": "Turn All Off",
+  "@toolsAllOff": {
+    "description": "Button beside a heading."
+  },
+  "toolsAllOn": "Turn All On",
+  "@toolsAllOn": {
+    "description": "Button beside a heading."
+  },
+  "toolOff": "Off",
+  "@toolOff": {
+    "description": "One of three choices for a tool, in a narrow segmented control."
+  },
+  "toolAsk": "Ask First",
+  "@toolAsk": {
+    "description": "One of three choices for a tool, in a narrow segmented control."
+  },
+  "toolAllow": "Allow",
+  "@toolAllow": {
+    "description": "One of three choices for a tool, in a narrow segmented control."
+  },
+  "browserDetailAsk": "It asks before every click and every field",
+  "@browserDetailAsk": {
+    "description": "Something to know before turning the browser on."
+  },
+  "browserDetailAskMore": "That includes sending forms, posting and ordering. If that’s too often, set “Open a page”, “Click”, “Type” and “Fill in a form” below to Allow.",
+  "@browserDetailAskMore": {
+    "description": "Below that line. The four names are those of the tools below."
+  },
+  "browserUnasked": "{tools} won’t ask first",
+  "@browserUnasked": {
+    "description": "Something to know. tools are quoted names or the line below.",
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "browserUnaskedCount": "{count, plural, one {# tool that can change things} other {# tools that can change things}}",
+  "@browserUnaskedCount": {
+    "description": "Goes into the line before, when there are many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browserUnaskedMore": "They can also send forms, post and order. To see it first, set them back to Ask First below.",
+  "@browserUnaskedMore": {
+    "description": "Below that line."
+  },
+  "browserStays": "Websites you sign in to in its window stay signed in",
+  "@browserStays": {
+    "description": "Something to know."
+  },
+  "browserStaysMore": "It can act as you on those sites. If you don’t want that, don’t sign in there.",
+  "@browserStaysMore": {
+    "description": "Below that line."
+  },
+  "browserOwn": "It uses a browser profile of its own",
+  "@browserOwn": {
+    "description": "Something to know."
+  },
+  "browserOwnMore": "It can’t see the sign-ins and history of the browser you use. Every whale has its own.",
+  "@browserOwnMore": {
+    "description": "Below that line."
+  },
+  "browserNoChrome": "Google Chrome isn’t on this Mac",
+  "@browserNoChrome": {
+    "description": "Shown at the top of the page."
+  },
+  "browserNoChromeMore": "Whales browse with it. Install it, then try again.",
+  "@browserNoChromeMore": {
+    "description": "Below that line."
+  },
+  "browserDownload": "Download",
+  "@browserDownload": {
+    "description": "Button that opens the website of Chrome."
+  },
+  "browserNeeds": "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js.",
+  "@browserNeeds": {
+    "description": "Below the heading Connection."
+  },
+  "onceOnHeading": "Once It’s On",
+  "@onceOnHeading": {
+    "description": "Heading over things to know, on the Browser and Computer Use pages."
+  },
+  "browserToolNavigate": "Open a page",
+  "@browserToolNavigate": {
+    "description": "Name of a tool."
+  },
+  "browserToolClick": "Click",
+  "@browserToolClick": {
+    "description": "Name of a tool."
+  },
+  "browserToolType": "Type",
+  "@browserToolType": {
+    "description": "Name of a tool."
+  },
+  "browserToolFill": "Fill in a form",
+  "@browserToolFill": {
+    "description": "Name of a tool."
+  },
+  "browserToolSelect": "Choose from a menu",
+  "@browserToolSelect": {
+    "description": "Name of a tool."
+  },
+  "browserToolKey": "Press a key",
+  "@browserToolKey": {
+    "description": "Name of a tool."
+  },
+  "browserToolBack": "Go back a page",
+  "@browserToolBack": {
+    "description": "Name of a tool."
+  },
+  "browserToolTabs": "Open and close tabs",
+  "@browserToolTabs": {
+    "description": "Name of a tool."
+  },
+  "browserToolHover": "Move the pointer over something",
+  "@browserToolHover": {
+    "description": "Name of a tool."
+  },
+  "browserToolDrag": "Drag things on a page",
+  "@browserToolDrag": {
+    "description": "Name of a tool."
+  },
+  "browserToolDialog": "Answer a page’s dialog",
+  "@browserToolDialog": {
+    "description": "Name of a tool."
+  },
+  "browserToolWait": "Wait for a page",
+  "@browserToolWait": {
+    "description": "Name of a tool."
+  },
+  "browserToolResize": "Resize the window",
+  "@browserToolResize": {
+    "description": "Name of a tool."
+  },
+  "browserToolMedia": "Switch to the dark or print look",
+  "@browserToolMedia": {
+    "description": "Name of a tool."
+  },
+  "browserToolClose": "Close a page",
+  "@browserToolClose": {
+    "description": "Name of a tool."
+  },
+  "browserToolDrop": "Drop files on a page",
+  "@browserToolDrop": {
+    "description": "Name of a tool."
+  },
+  "browserToolUpload": "Upload files",
+  "@browserToolUpload": {
+    "description": "Name of a tool."
+  },
+  "browserToolEvaluate": "Run code in a page",
+  "@browserToolEvaluate": {
+    "description": "Name of a tool."
+  },
+  "browserToolRun": "Run code on this Mac",
+  "@browserToolRun": {
+    "description": "Name of a tool."
+  },
+  "browserToolSnapshot": "Read a page",
+  "@browserToolSnapshot": {
+    "description": "Name of a tool."
+  },
+  "browserToolScreenshot": "Take a picture of a page",
+  "@browserToolScreenshot": {
+    "description": "Name of a tool."
+  },
+  "browserToolFind": "Search in a page",
+  "@browserToolFind": {
+    "description": "Name of a tool."
+  },
+  "browserToolConsole": "See a page’s errors",
+  "@browserToolConsole": {
+    "description": "Name of a tool."
+  },
+  "browserToolRequests": "See what a page connects to",
+  "@browserToolRequests": {
+    "description": "Name of a tool."
+  },
+  "browserToolRequest": "See what one connection sent",
+  "@browserToolRequest": {
+    "description": "Name of a tool."
+  },
+  "computerAccessibility": "Accessibility",
+  "@computerAccessibility": {
+    "description": "Name of a permission in System Settings. Must be Apple’s own word."
+  },
+  "computerAccessibilityWhy": "For clicking and typing",
+  "@computerAccessibilityWhy": {
+    "description": "Below it."
+  },
+  "computerScreen": "Screen & System Audio Recording",
+  "@computerScreen": {
+    "description": "Name of a permission in System Settings. Must be Apple’s own words."
+  },
+  "computerScreenWhy": "For seeing the screen",
+  "@computerScreenWhy": {
+    "description": "Below it."
+  },
+  "computerTooOld": "The macOS on this Mac is too old for this",
+  "@computerTooOld": {
+    "description": "At the top of the page."
+  },
+  "computerTooOldMore": "It needs macOS {version} or later.",
+  "@computerTooOldMore": {
+    "description": "Below that line.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "computerAnything": "Saying yes to an app means yes to everything in it",
+  "@computerAnything": {
+    "description": "Something to know before turning it on."
+  },
+  "computerAnythingMore": "It can delete, send and order there without asking again. Say no to apps like your passwords or your bank.",
+  "@computerAnythingMore": {
+    "description": "Below that line."
+  },
+  "computerAsks": "It asks in the chat before it first uses an app",
+  "@computerAsks": {
+    "description": "Something to know."
+  },
+  "computerAsksMore": "You can have it remember your answer, and it won’t ask again.",
+  "@computerAsksMore": {
+    "description": "Below that line."
+  },
+  "computerSees": "It sees your screen, and it can click and type",
+  "@computerSees": {
+    "description": "Something to know."
+  },
+  "computerSeesMore": "It uses your own apps, just as if you were at the keyboard.",
+  "@computerSeesMore": {
+    "description": "Below that line."
+  },
+  "computerRights": "Permissions to Give in System Settings",
+  "@computerRights": {
+    "description": "Heading."
+  },
+  "computerRightsDetail": "mywhale can’t see whether you gave them. If you didn’t, the whale can’t do anything and says so in the chat.",
+  "@computerRightsDetail": {
+    "description": "Below that heading."
+  },
+  "computerHelper": "Give them to “{app}”, not to mywhale",
+  "@computerHelper": {
+    "description": "First line. app is the name of another program.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerHelperMore": "That’s the name you’ll see in System Settings.",
+  "@computerHelperMore": {
+    "description": "Below that line."
+  },
+  "computerOpen": "Open",
+  "@computerOpen": {
+    "description": "Button that opens the right page of System Settings."
+  },
+  "computerOpenNamed": "Open {permission}",
+  "@computerOpenNamed": {
+    "description": "VoiceOver name of that button.",
+    "placeholders": {
+      "permission": {
+        "type": "String"
+      }
+    }
+  },
+  "foldersAdd": "Add Folder…",
+  "@foldersAdd": {
+    "description": "Button."
+  },
+  "foldersNotAdded": "Couldn’t add “{name}”",
+  "@foldersNotAdded": {
+    "description": "Title of the message shown when a folder could not be added.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "foldersNotRemoved": "Couldn’t remove it",
+  "@foldersNotRemoved": {
+    "description": "Title of the message shown when a folder could not be removed."
+  },
+  "foldersRemoved": "“{name}” removed",
+  "@foldersRemoved": {
+    "description": "Message with an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "foldersNotReturned": "Couldn’t add it back",
+  "@foldersNotReturned": {
+    "description": "Title of the message shown when undoing failed."
+  },
+  "foldersAll": "Every whale can change the folders you add",
+  "@foldersAll": {
+    "description": "Something to know, at the top of the page."
+  },
+  "foldersAllMore": "They can create, change and delete files there without asking each time. For anything else, they ask first.",
+  "@foldersAllMore": {
+    "description": "Below that line."
+  },
+  "foldersList": "Folders They Can Change",
+  "@foldersList": {
+    "description": "Heading over the folders."
+  },
+  "foldersRemove": "Remove",
+  "@foldersRemove": {
+    "description": "Button beside a folder. The folder itself stays where it is."
+  },
+  "foldersRemoveNamed": "Remove {name}",
+  "@foldersRemoveNamed": {
+    "description": "VoiceOver name of that button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "foldersNone": "No folders yet",
+  "@foldersNone": {
+    "description": "On the empty page."
+  },
+  "foldersNoneDetail": "For now, whales can only change their own. You can also drop a folder here.",
+  "@foldersNoneDetail": {
+    "description": "Below that title."
+  },
+  "foldersDrop": "Drop to let every whale change it",
+  "@foldersDrop": {
+    "description": "Shown while a folder is dragged over the page."
+  },
+  "foldersThroughOne": "Added when you gave it to {name}. Deleting {name} removes it too.",
+  "@foldersThroughOne": {
+    "description": "Under a folder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "foldersThroughSome": "Added when you gave it to {names}. Deleting all of them removes it too.",
+  "@foldersThroughSome": {
+    "description": "Under a folder. names is a list of whales.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLabel": "Chat",
+  "@chatLabel": {
+    "description": "VoiceOver name of the list of messages."
+  },
+  "chatHint": "Message {name}",
+  "@chatHint": {
+    "description": "Placeholder of the message field. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHintThread": "Reply in this thread",
+  "@chatHintThread": {
+    "description": "Placeholder of the message field of a thread."
+  },
+  "chatAttach": "Add Files",
+  "@chatAttach": {
+    "description": "Tooltip of the plus button."
+  },
+  "chatDetach": "Remove {name}",
+  "@chatDetach": {
+    "description": "VoiceOver name of the button that takes an attached file away.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPasted": "Pasted image {number}.png",
+  "@chatPasted": {
+    "description": "File name given to an image pasted into the message.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSend": "Send",
+  "@chatSend": {
+    "description": "The round button beside the message field."
+  },
+  "chatStop": "Stop",
+  "@chatStop": {
+    "description": "The same button while the whale is at work."
+  },
+  "chatStopping": "Stopping",
+  "@chatStopping": {
+    "description": "The same button, and the line under the messages, while work comes to a stop."
+  },
+  "chatThinking": "Thinking",
+  "@chatThinking": {
+    "description": "Under the messages before the first word of an answer."
+  },
+  "chatLatest": "Go to Latest",
+  "@chatLatest": {
+    "description": "Button over the end of the chat."
+  },
+  "chatLatestUnread": "{count, plural, one {Go to latest, # unread} other {Go to latest, # unread}}",
+  "@chatLatestUnread": {
+    "description": "VoiceOver name of that button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatNew": "{count, plural, one {# new} other {# new}}",
+  "@chatNew": {
+    "description": "On that button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSending": "Sending",
+  "@chatSending": {
+    "description": "Under a message of the user."
+  },
+  "chatSent": "Delivered",
+  "@chatSent": {
+    "description": "Under a message of the user."
+  },
+  "chatUnsent": "Not sent",
+  "@chatUnsent": {
+    "description": "Under a message of the user, and title of the message shown when sending failed."
+  },
+  "chatRetry": "Try Again",
+  "@chatRetry": {
+    "description": "Button beside a message that was not sent."
+  },
+  "chatNotStopped": "Couldn’t stop it",
+  "@chatNotStopped": {
+    "description": "Title of the message shown when stopping failed."
+  },
+  "chatNotUndone": "Couldn’t undo it",
+  "@chatNotUndone": {
+    "description": "Title of the message shown when undoing failed."
+  },
+  "chatContinue": "Keep Writing",
+  "@chatContinue": {
+    "description": "Button under an answer that reached its greatest length. Also sent as the user’s message."
+  },
+  "chatCopy": "Copy Message",
+  "@chatCopy": {
+    "description": "Item of the shortcut menu of a message."
+  },
+  "chatLearn": "Save These Steps as Skill…",
+  "@chatLearn": {
+    "description": "Item of the shortcut menu of a message."
+  },
+  "chatUnknown": "There’s something here that can’t be shown yet",
+  "@chatUnknown": {
+    "description": "In place of a message of a kind the app does not know."
+  },
+  "chatOpenFile": "Open {name}",
+  "@chatOpenFile": {
+    "description": "VoiceOver name of a file in the chat or a list.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadTitle": "Threads",
+  "@threadTitle": {
+    "description": "Heading over the threads in the panel on the right."
+  },
+  "threadAll": "{count, plural, one {Show All #} other {Show All #}}",
+  "@threadAll": {
+    "description": "Button that unfolds the list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "threadStart": "Reply in Thread",
+  "@threadStart": {
+    "description": "Button beside a message, and item of its shortcut menu."
+  },
+  "threadOpen": "Open Thread",
+  "@threadOpen": {
+    "description": "The same for a message that has a thread."
+  },
+  "threadReplies": "{count, plural, one {# reply} other {# replies}}",
+  "@threadReplies": {
+    "description": "Under a message with a thread, and at its top.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "threadNoReplies": "No replies yet",
+  "@threadNoReplies": {
+    "description": "At the top of a new thread."
+  },
+  "threadAbout": "Talk about just this message here. The whale remembers everything said before it, and nothing you say here goes back to the main chat. For tasks, routines and asking other whales, go back to the main chat.",
+  "@threadAbout": {
+    "description": "In an empty thread."
+  },
+  "threadWaiting": "Waiting for you",
+  "@threadWaiting": {
+    "description": "What a thread is at."
+  },
+  "threadWorking": "Working",
+  "@threadWorking": {
+    "description": "What a thread is at."
+  },
+  "threadMine": "You: {text}",
+  "@threadMine": {
+    "description": "The last message of a thread, when it is the user’s.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "threadGlance": "{count, plural, one {Thread, # reply} other {Thread, # replies}}. {now}",
+  "@threadGlance": {
+    "description": "VoiceOver reads this of a thread. now is the last message or what it is at.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "threadGlanceUnread": "{count, plural, one {Thread, # reply} other {Thread, # replies}}, {unread, plural, one {# unread} other {# unread}}. {now}",
+  "@threadGlanceUnread": {
+    "description": "The same with unread replies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unread": {
+        "type": "int"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRun": "Run",
+  "@stepRun": {
+    "description": "A command."
+  },
+  "stepRunNow": "Running {what}",
+  "@stepRunNow": {
+    "description": "what is the command.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRunDid": "{count, plural, one {Ran # command} other {Ran # commands}}",
+  "@stepRunDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRead": "Read",
+  "@stepRead": {
+    "description": "A file."
+  },
+  "stepReadNow": "Reading {what}",
+  "@stepReadNow": {
+    "description": "what is the name of a file.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepReadDid": "{count, plural, one {Read # file} other {Read # files}}",
+  "@stepReadDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepLook": "Look at",
+  "@stepLook": {
+    "description": "An image."
+  },
+  "stepLookNow": "Looking at {what}",
+  "@stepLookNow": {
+    "description": "what is the name of an image.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepLookDid": "{count, plural, one {Looked at # image} other {Looked at # images}}",
+  "@stepLookDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepWrite": "Write",
+  "@stepWrite": {
+    "description": "A file."
+  },
+  "stepWriteNow": "Writing {what}",
+  "@stepWriteNow": {
+    "description": "what is the name of a file.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWriteDid": "{count, plural, one {Wrote # file} other {Wrote # files}}",
+  "@stepWriteDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepChange": "Change",
+  "@stepChange": {
+    "description": "A file."
+  },
+  "stepChangeNow": "Changing {what}",
+  "@stepChangeNow": {
+    "description": "what is the name of one or more files.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepChangeDid": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@stepChangeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepSearch": "Search",
+  "@stepSearch": {
+    "description": "Text in files."
+  },
+  "stepSearchNow": "Searching for {what}",
+  "@stepSearchNow": {
+    "description": "what is what it searches for.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepSearchDid": "{count, plural, one {Searched once} other {Searched # times}}",
+  "@stepSearchDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepFind": "Find",
+  "@stepFind": {
+    "description": "Files by name."
+  },
+  "stepFindNow": "Finding {what}",
+  "@stepFindNow": {
+    "description": "what is a pattern such as *.pdf.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepFindDid": "{count, plural, one {Looked for files once} other {Looked for files # times}}",
+  "@stepFindDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepOpen": "Open",
+  "@stepOpen": {
+    "description": "A web page."
+  },
+  "stepOpenNow": "Opening {what}",
+  "@stepOpenNow": {
+    "description": "what is a web address.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepOpenDid": "{count, plural, one {Opened # page} other {Opened # pages}}",
+  "@stepOpenDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepWeb": "Search the web for",
+  "@stepWeb": {
+    "description": "The web."
+  },
+  "stepWebNow": "Searching the web for {what}",
+  "@stepWebNow": {
+    "description": "what is what it searches for.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWebDid": "{count, plural, one {Searched the web once} other {Searched the web # times}}",
+  "@stepWebDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepJobs": "Check on commands",
+  "@stepJobs": {
+    "description": "Commands that run in the background."
+  },
+  "stepJobsNow": "Checking on commands {what}",
+  "@stepJobsNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepJobsDid": "{count, plural, one {Checked on commands once} other {Checked on commands # times}}",
+  "@stepJobsDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepKill": "Stop a command",
+  "@stepKill": {
+    "description": "Commands that run in the background."
+  },
+  "stepKillNow": "Stopping a command {what}",
+  "@stepKillNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepKillDid": "{count, plural, one {Stopped # command} other {Stopped # commands}}",
+  "@stepKillDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRecall": "Check memory for",
+  "@stepRecall": {
+    "description": "Its own memory."
+  },
+  "stepRecallNow": "Checking memory for {what}",
+  "@stepRecallNow": {
+    "description": "what is what it searches for.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRecallDid": "{count, plural, one {Checked memory once} other {Checked memory # times}}",
+  "@stepRecallDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRemember": "Remember",
+  "@stepRemember": {
+    "description": "Something new in its memory."
+  },
+  "stepRememberNow": "Remembering {what}",
+  "@stepRememberNow": {
+    "description": "what is the memory.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRememberDid": "{count, plural, one {Remembered # thing} other {Remembered # things}}",
+  "@stepRememberDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepCorrect": "Change a memory",
+  "@stepCorrect": {
+    "description": "Its own memory."
+  },
+  "stepCorrectNow": "Changing a memory {what}",
+  "@stepCorrectNow": {
+    "description": "what is the memory.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepCorrectDid": "{count, plural, one {Changed # memory} other {Changed # memories}}",
+  "@stepCorrectDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepHistory": "Look back at the chat",
+  "@stepHistory": {
+    "description": "Older messages."
+  },
+  "stepHistoryNow": "Looking back at the chat {what}",
+  "@stepHistoryNow": {
+    "description": "what is what it searches for.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepHistoryDid": "{count, plural, one {Looked back at the chat once} other {Looked back at the chat # times}}",
+  "@stepHistoryDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepTask": "Start a task",
+  "@stepTask": {
+    "description": "A task of its own."
+  },
+  "stepTaskNow": "Starting a task {what}",
+  "@stepTaskNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepTaskDid": "{count, plural, one {Started # task} other {Started # tasks}}",
+  "@stepTaskDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepTasks": "Check its tasks",
+  "@stepTasks": {
+    "description": "Its tasks."
+  },
+  "stepTasksNow": "Checking its tasks {what}",
+  "@stepTasksNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepTasksDid": "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}",
+  "@stepTasksDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepProgress": "Report progress",
+  "@stepProgress": {
+    "description": "On a task."
+  },
+  "stepProgressNow": "Reporting progress {what}",
+  "@stepProgressNow": {
+    "description": "what is what it says.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepProgressDid": "{count, plural, one {Reported progress once} other {Reported progress # times}}",
+  "@stepProgressDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepFinish": "Wrap up",
+  "@stepFinish": {
+    "description": "A task."
+  },
+  "stepFinishNow": "Wrapping up {what}",
+  "@stepFinishNow": {
+    "description": "what is what it says.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepFinishDid": "{count, plural, one {Wrapped up once} other {Wrapped up # times}}",
+  "@stepFinishDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRoutineNew": "Set up a routine",
+  "@stepRoutineNew": {
+    "description": "A routine."
+  },
+  "stepRoutineNewNow": "Setting up a routine {what}",
+  "@stepRoutineNewNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineNewDid": "{count, plural, one {Set up # routine} other {Set up # routines}}",
+  "@stepRoutineNewDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRoutines": "Check its routines",
+  "@stepRoutines": {
+    "description": "Its routines."
+  },
+  "stepRoutinesNow": "Checking its routines {what}",
+  "@stepRoutinesNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutinesDid": "{count, plural, one {Checked its routines once} other {Checked its routines # times}}",
+  "@stepRoutinesDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRoutineChange": "Change a routine",
+  "@stepRoutineChange": {
+    "description": "A routine."
+  },
+  "stepRoutineChangeNow": "Changing a routine {what}",
+  "@stepRoutineChangeNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineChangeDid": "{count, plural, one {Changed a routine once} other {Changed routines # times}}",
+  "@stepRoutineChangeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRoutineRun": "Run a routine now",
+  "@stepRoutineRun": {
+    "description": "A routine."
+  },
+  "stepRoutineRunNow": "Running a routine {what}",
+  "@stepRoutineRunNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineRunDid": "{count, plural, one {Ran a routine once} other {Ran routines # times}}",
+  "@stepRoutineRunDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepRoutineDelete": "Delete a routine",
+  "@stepRoutineDelete": {
+    "description": "A routine."
+  },
+  "stepRoutineDeleteNow": "Deleting a routine {what}",
+  "@stepRoutineDeleteNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineDeleteDid": "{count, plural, one {Deleted # routine} other {Deleted # routines}}",
+  "@stepRoutineDeleteDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepWhales": "See who else is here",
+  "@stepWhales": {
+    "description": "The other whales."
+  },
+  "stepWhalesNow": "Seeing who else is here {what}",
+  "@stepWhalesNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWhalesDid": "{count, plural, one {Checked who else is here once} other {Checked who else is here # times}}",
+  "@stepWhalesDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepAskWhale": "Ask another whale",
+  "@stepAskWhale": {
+    "description": "Another whale."
+  },
+  "stepAskWhaleNow": "Asking another whale {what}",
+  "@stepAskWhaleNow": {
+    "description": "what is the whale or the question.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepAskWhaleDid": "{count, plural, one {Asked another whale once} other {Asked other whales # times}}",
+  "@stepAskWhaleDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPropose": "Suggest a new whale",
+  "@stepPropose": {
+    "description": "A new whale."
+  },
+  "stepProposeNow": "Suggesting a new whale {what}",
+  "@stepProposeNow": {
+    "description": "what is its name.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepProposeDid": "{count, plural, one {Suggested # new whale} other {Suggested # new whales}}",
+  "@stepProposeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPresent": "Hand over files",
+  "@stepPresent": {
+    "description": "Files it made."
+  },
+  "stepPresentNow": "Handing over files {what}",
+  "@stepPresentNow": {
+    "description": "what is the name of a file.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPresentDid": "{count, plural, one {Handed over files once} other {Handed over files # times}}",
+  "@stepPresentDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepFolder": "Ask for a folder",
+  "@stepFolder": {
+    "description": "A folder of the user."
+  },
+  "stepFolderNow": "Asking for a folder {what}",
+  "@stepFolderNow": {
+    "description": "what is a path.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepFolderDid": "{count, plural, one {Asked for # folder} other {Asked for # folders}}",
+  "@stepFolderDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepSkill": "Open skill",
+  "@stepSkill": {
+    "description": "A skill."
+  },
+  "stepSkillNow": "Opening skill {what}",
+  "@stepSkillNow": {
+    "description": "what is its name.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepSkillDid": "{count, plural, one {Opened # skill} other {Opened # skills}}",
+  "@stepSkillDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepSkills": "Check its skills",
+  "@stepSkills": {
+    "description": "Its skills."
+  },
+  "stepSkillsNow": "Checking its skills {what}",
+  "@stepSkillsNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepSkillsDid": "{count, plural, one {Checked its skills once} other {Checked its skills # times}}",
+  "@stepSkillsDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepDraft": "Write a skill",
+  "@stepDraft": {
+    "description": "A draft of a skill."
+  },
+  "stepDraftNow": "Writing a skill {what}",
+  "@stepDraftNow": {
+    "description": "what is its name.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDraftDid": "{count, plural, one {Wrote # skill} other {Wrote # skills}}",
+  "@stepDraftDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepComputer": "Use the computer",
+  "@stepComputer": {
+    "description": "The apps on this Mac."
+  },
+  "stepComputerNow": "Using the computer {what}",
+  "@stepComputerNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepComputerDid": "{count, plural, one {Used the computer once} other {Used the computer # times}}",
+  "@stepComputerDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepUse": "Use",
+  "@stepUse": {
+    "description": "Any other tool."
+  },
+  "stepUseNow": "Using {what}",
+  "@stepUseNow": {
+    "description": "what is the tool.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUseDid": "{count, plural, one {Used # tool} other {Used tools # times}}",
+  "@stepUseDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepToolOf": "{tool} in {place}",
+  "@stepToolOf": {
+    "description": "A tool of a connector. place is the connector or “the browser”.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "stepBrowser": "the browser",
+  "@stepBrowser": {
+    "description": "place in the line before, in the middle of a sentence."
+  },
+  "stepFailedOne": "Didn’t work: {step}",
+  "@stepFailedOne": {
+    "description": "At the end of the sum. step is what was tried, such as “Read notes.md”.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepFailedSome": "{count, plural, one {# step didn’t work} other {# steps didn’t work}}",
+  "@stepFailedSome": {
+    "description": "At the end of the sum.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepWaiting": "Waiting for approval",
+  "@stepWaiting": {
+    "description": "Before a step that waits for the user."
+  },
+  "stepSkipped": "Skipped",
+  "@stepSkipped": {
+    "description": "Before a step the user refused."
+  },
+  "stepSkippedWhy": "You didn’t approve this",
+  "@stepSkippedWhy": {
+    "description": "Below that step."
+  },
+  "stepCutOff": "Stopped before it finished",
+  "@stepCutOff": {
+    "description": "Below a step."
+  },
+  "handoffTo": "Passed to",
+  "@handoffTo": {
+    "description": "Before the name of the other whale."
+  },
+  "handoffFrom": "passed this on",
+  "@handoffFrom": {
+    "description": "After the name of the other whale."
+  },
+  "handoffBack": "replied",
+  "@handoffBack": {
+    "description": "After the name of the other whale."
+  },
+  "handoffLabel": "{from} to {to}: {text}",
+  "@handoffLabel": {
+    "description": "VoiceOver reads this.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "handoffLabelBack": "{from} replied to {to}: {text}",
+  "@handoffLabelBack": {
+    "description": "VoiceOver reads this.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "handoffFailed": "{text} (no reply: {reason})",
+  "@handoffFailed": {
+    "description": "text is what was asked and may be empty, reason one of the following.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "handoffWhyNoWhale": "that whale isn’t there",
+  "@handoffWhyNoWhale": {
+    "description": "reason in the line before, in the middle of a sentence."
+  },
+  "handoffWhyStopped": "you stopped it, and it takes no work until you talk to it",
+  "@handoffWhyStopped": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyNothing": "it finished but said nothing",
+  "@handoffWhyNothing": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyDeleted": "the whale was deleted",
+  "@handoffWhyDeleted": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyQuit": "mywhale was closed before it answered",
+  "@handoffWhyQuit": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyCutOff": "it was cut off",
+  "@handoffWhyCutOff": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyUndelivered": "it couldn’t be reached",
+  "@handoffWhyUndelivered": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyHalted": "it was stopped",
+  "@handoffWhyHalted": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "handoffWhyLimit": "today’s limit for working on their own is used up",
+  "@handoffWhyLimit": {
+    "description": "reason, in the middle of a sentence."
+  },
+  "approvalLabel": "Waiting for approval: {what}",
+  "@approvalLabel": {
+    "description": "VoiceOver name of a card, and a line in the list of whales.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalOpaque": "It doesn’t say exactly what it will do",
+  "@approvalOpaque": {
+    "description": "On a card without details."
+  },
+  "approvalOpaqueDetail": "If you’re not sure, deny it and ask what it has in mind.",
+  "@approvalOpaqueDetail": {
+    "description": "Below that line."
+  },
+  "approvalDeny": "Deny",
+  "@approvalDeny": {
+    "description": "Button."
+  },
+  "approvalApprove": "Approve",
+  "@approvalApprove": {
+    "description": "Button."
+  },
+  "approvalApproved": "Approved",
+  "@approvalApproved": {
+    "description": "On a card that is settled."
+  },
+  "approvalDenied": "Denied",
+  "@approvalDenied": {
+    "description": "On a card that is settled."
+  },
+  "approvalLapsed": "No longer needed",
+  "@approvalLapsed": {
+    "description": "On a card whose request ended before the user answered."
+  },
+  "approvalAgain": "Approve Again",
+  "@approvalAgain": {
+    "description": "Button on such a card."
+  },
+  "approvalUnchanged": "{count, plural, one {# line unchanged} other {# lines unchanged}}",
+  "@approvalUnchanged": {
+    "description": "Between the changed parts of a file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalUnchangedShow": "{count, plural, one {Show # unchanged line} other {Show # unchanged lines}}",
+  "@approvalUnchangedShow": {
+    "description": "VoiceOver name of that row, which unfolds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalNewFile": "New file",
+  "@approvalNewFile": {
+    "description": "Beside the name of a file."
+  },
+  "approvalDeletedFile": "Deleted",
+  "@approvalDeletedFile": {
+    "description": "Beside the name of a file that will be deleted."
+  },
+  "approvalChanges": "Changes to {name}",
+  "@approvalChanges": {
+    "description": "VoiceOver name of the lines of a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalRun": "Run a command",
+  "@approvalRun": {
+    "description": "Title of a card: what the whale asks to do."
+  },
+  "approvalWrite": "Write {name}",
+  "@approvalWrite": {
+    "description": "Title of a card. name is a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalChange": "Change {name}",
+  "@approvalChange": {
+    "description": "Title of a card. name is a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalChangeSome": "{count, plural, one {Change # file} other {Change # files}}",
+  "@approvalChangeSome": {
+    "description": "Title of a card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalFolder": "Change things in a folder",
+  "@approvalFolder": {
+    "description": "Title of a card."
+  },
+  "approvalFolderNote": "If you approve, every whale can change what’s in this folder",
+  "@approvalFolderNote": {
+    "description": "On that card."
+  },
+  "approvalNewWhale": "Make a new whale: {name}",
+  "@approvalNewWhale": {
+    "description": "Title of a card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalBrowser": "In the browser: {action}",
+  "@approvalBrowser": {
+    "description": "Title of a card. action is the name of a tool, such as “Open a page”.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalConnector": "Use {tool} in “{connector}”",
+  "@approvalConnector": {
+    "description": "Title of a card.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "connector": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalTool": "Use {tool}",
+  "@approvalTool": {
+    "description": "Title of a card for any other tool.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalNoSandbox": "If you approve, this step isn’t limited to its folders.",
+  "@approvalNoSandbox": {
+    "description": "On a card."
+  },
+  "approvalUnreadable": "What’s in the file now can’t be read. Below is only what would be written: {reason}",
+  "@approvalUnreadable": {
+    "description": "On a card. reason is an error in English.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalNotText": "not text, or too big",
+  "@approvalNotText": {
+    "description": "reason in the line before."
+  },
+  "approvalOwnFolder": "Its own folder",
+  "@approvalOwnFolder": {
+    "description": "Where a command runs."
+  },
+  "approvalTaskFolder": "The folder of this task",
+  "@approvalTaskFolder": {
+    "description": "Where a command runs."
+  },
+  "questionLabel": "Asking you: {question}",
+  "@questionLabel": {
+    "description": "VoiceOver name of a card.",
+    "placeholders": {
+      "question": {
+        "type": "String"
+      }
+    }
+  },
+  "questionWaiting": "Waiting for an answer: {question}",
+  "@questionWaiting": {
+    "description": "A line in the list of whales.",
+    "placeholders": {
+      "question": {
+        "type": "String"
+      }
+    }
+  },
+  "questionOwn": "Write your own answer",
+  "@questionOwn": {
+    "description": "Placeholder below the choices."
+  },
+  "questionAnswer": "Answer",
+  "@questionAnswer": {
+    "description": "Button."
+  },
+  "questionGone": "No longer needed",
+  "@questionGone": {
+    "description": "On a question that ended before it was answered."
+  },
+  "questionFailed": "Couldn’t send your answer",
+  "@questionFailed": {
+    "description": "Title of the message shown when answering failed."
+  },
+  "draftHeading": "Save These Steps as a Skill",
+  "@draftHeading": {
+    "description": "Title of the dialog that has the whale write down how something was done."
+  },
+  "draftFrom": "Starting at",
+  "@draftFrom": {
+    "description": "Label of a choice between messages."
+  },
+  "draftFromOnly": "Only this message",
+  "@draftFromOnly": {
+    "description": "Choice."
+  },
+  "draftPoint": "Focus",
+  "@draftPoint": {
+    "description": "Label of a field."
+  },
+  "draftPointHint": "A name, or the step that matters most. Optional",
+  "@draftPointHint": {
+    "description": "Placeholder."
+  },
+  "draftInto": "Save as",
+  "@draftInto": {
+    "description": "Label of a choice."
+  },
+  "draftIntoNew": "A new skill",
+  "@draftIntoNew": {
+    "description": "Choice."
+  },
+  "draftIntoOld": "A better “{name}”",
+  "@draftIntoOld": {
+    "description": "Choice: change a skill there is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "draftWrite": "Have It Written",
+  "@draftWrite": {
+    "description": "Button."
+  },
+  "draftTitleNew": "New skill: {name}",
+  "@draftTitleNew": {
+    "description": "Title of a card with a finished draft.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "draftTitleOld": "Changed skill: {name}",
+  "@draftTitleOld": {
+    "description": "Title of a card with a finished draft.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "draftTitlePlain": "New skill",
+  "@draftTitlePlain": {
+    "description": "Title of such a card when the name can’t be read."
+  },
+  "draftEdited": "Edited by you",
+  "@draftEdited": {
+    "description": "Beside that title."
+  },
+  "draftWhen": "When to use it",
+  "@draftWhen": {
+    "description": "Label on the card."
+  },
+  "draftWhenIs": "When to use it: {when}",
+  "@draftWhenIs": {
+    "description": "A line on the card.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "draftEveryone": "Every whale can use it",
+  "@draftEveryone": {
+    "description": "Check box on the card."
+  },
+  "draftDiscard": "Discard",
+  "@draftDiscard": {
+    "description": "Button on the card."
+  },
+  "draftKeep": "Keep Skill",
+  "@draftKeep": {
+    "description": "Button on the card."
+  },
+  "draftLabel": "Waiting for you to keep it: {name}",
+  "@draftLabel": {
+    "description": "VoiceOver name of the card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "draftShowAll": "Show All",
+  "@draftShowAll": {
+    "description": "Button under a long text."
+  },
+  "draftNameHint": "The name you’ll see",
+  "@draftNameHint": {
+    "description": "Placeholder."
+  },
+  "draftHow": "Steps",
+  "@draftHow": {
+    "description": "Label of a field, at most about ten letters wide."
+  },
+  "draftWhenField": "When",
+  "@draftWhenField": {
+    "description": "Label of a field, at most about ten letters wide."
+  },
+  "draftWhenHint": "When writing the weekly report",
+  "@draftWhenHint": {
+    "description": "Placeholder."
+  },
+  "draftHowHint": "Step by step",
+  "@draftHowHint": {
+    "description": "Placeholder."
+  },
+  "draftFiles": "{count, plural, one {It comes with # file, which stays as it is.} other {It comes with # files, which stay as they are.}}",
+  "@draftFiles": {
+    "description": "Below that field.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "draftOldUnreadable": "The skill as it is now can’t be read. Below is only the new one: {reason}",
+  "@draftOldUnreadable": {
+    "description": "On the card. reason is an error in English.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "draftWhyQuit": "mywhale was closed halfway",
+  "@draftWhyQuit": {
+    "description": "Why a draft was not written."
+  },
+  "draftWhyNotSent": "the whale couldn’t be reached",
+  "@draftWhyNotSent": {
+    "description": "Why a draft was not written."
+  },
+  "draftWhyNothing": "nothing came of it",
+  "@draftWhyNothing": {
+    "description": "Why a draft was not written."
+  },
+  "taskHeading": "Tasks",
+  "@taskHeading": {
+    "description": "Heading in the panel on the right."
+  },
+  "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
+  "@taskAll": {
+    "description": "Button that unfolds a list of tasks or routines.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskLabel": "Task: {title}, {state}",
+  "@taskLabel": {
+    "description": "VoiceOver name of a card. state is one of the following.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "taskWorking": "Working",
+  "@taskWorking": {
+    "description": "State of a task."
+  },
+  "taskNeedsApproval": "Needs approval",
+  "@taskNeedsApproval": {
+    "description": "State of a task."
+  },
+  "taskNeedsAnswer": "Needs an answer",
+  "@taskNeedsAnswer": {
+    "description": "State of a task."
+  },
+  "taskNeedsLook": "Needs a look",
+  "@taskNeedsLook": {
+    "description": "State of a task."
+  },
+  "taskChecked": "Checked",
+  "@taskChecked": {
+    "description": "State of a task: done, and the app has seen the proof."
+  },
+  "taskClaimed": "Says it’s done",
+  "@taskClaimed": {
+    "description": "State of a task: the whale says so, the app could not check it."
+  },
+  "taskFailed": "Didn’t work out",
+  "@taskFailed": {
+    "description": "State of a task."
+  },
+  "taskCutOff": "Cut off",
+  "@taskCutOff": {
+    "description": "State of a task."
+  },
+  "taskStopped": "Stopped",
+  "@taskStopped": {
+    "description": "State of a task, and of an answer."
+  },
+  "taskStopping": "Stopping",
+  "@taskStopping": {
+    "description": "State of a task."
+  },
+  "taskStop": "Stop Task",
+  "@taskStop": {
+    "description": "Tooltip of the stop button."
+  },
+  "taskStopAgain": "Stop Again",
+  "@taskStopAgain": {
+    "description": "Tooltip of the stop button after stopping failed."
+  },
+  "taskWontStop": "Won’t stop, still running",
+  "@taskWontStop": {
+    "description": "On a task that could not be stopped."
+  },
+  "taskWontStopWhich": "Won’t stop, still running: {what}",
+  "@taskWontStopWhich": {
+    "description": "The same with the commands that still run.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "taskYouStopped": "You stopped it",
+  "@taskYouStopped": {
+    "description": "In place of a result."
+  },
+  "taskNothingDone": "It hadn’t started when it was stopped",
+  "@taskNothingDone": {
+    "description": "On a task or answer that was stopped."
+  },
+  "taskDidBefore": "Done before it stopped",
+  "@taskDidBefore": {
+    "description": "Heading over the steps of a stopped task."
+  },
+  "taskSeeInside": "See How It Went",
+  "@taskSeeInside": {
+    "description": "Row that opens the page of a task."
+  },
+  "taskNotResumed": "Couldn’t continue",
+  "@taskNotResumed": {
+    "description": "Title of the message shown when continuing failed."
+  },
+  "taskForgot": "It lost its place, so continuing means going over everything first",
+  "@taskForgot": {
+    "description": "On a task that was cut off."
+  },
+  "taskGiveUp": "Give Up",
+  "@taskGiveUp": {
+    "description": "Button."
+  },
+  "taskContinue": "Continue",
+  "@taskContinue": {
+    "description": "Button that goes on with a task that was cut off."
+  },
+  "taskRaise": "Raise Limit",
+  "@taskRaise": {
+    "description": "Button with a menu, on a task that reached its limit."
+  },
+  "taskRaiseHalf": "To {tokens}, half more",
+  "@taskRaiseHalf": {
+    "description": "Item of that menu.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRaiseDouble": "To {tokens}, twice as much",
+  "@taskRaiseDouble": {
+    "description": "Item of that menu.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRaiseTriple": "To {tokens}, three times as much",
+  "@taskRaiseTriple": {
+    "description": "Item of that menu.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRaiseFive": "To {tokens}, five times as much",
+  "@taskRaiseFive": {
+    "description": "Item of that menu.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "taskProofBad": "Not confirmed",
+  "@taskProofBad": {
+    "description": "Beside a piece of proof."
+  },
+  "taskProofGoodLabel": "{name}, checked",
+  "@taskProofGoodLabel": {
+    "description": "VoiceOver reads this of a piece of proof.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskProofBadLabel": "{name}, not confirmed: {reason}",
+  "@taskProofBadLabel": {
+    "description": "VoiceOver reads this of a piece of proof.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "taskGiveNew": "Give It a New One…",
+  "@taskGiveNew": {
+    "description": "Button on a task that failed for want of a file."
+  },
+  "taskGiveNewSay": "Do “{title}” again with this:",
+  "@taskGiveNewSay": {
+    "description": "Put into the message field after that button. The user adds a file.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskDoAgain": "Do It Again",
+  "@taskDoAgain": {
+    "description": "Button on a task that failed."
+  },
+  "taskDoAgainSay": "“{title}” didn’t work out. Do it again.",
+  "@taskDoAgainSay": {
+    "description": "Sent to the whale as the user’s message.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRecheck": "Have It Check Again",
+  "@taskRecheck": {
+    "description": "Button on a task that says it’s done without proof."
+  },
+  "taskRecheckSay": "You said “{title}” is done, but this didn’t check out: {list}. Go over it again and give me what you really made.",
+  "@taskRecheckSay": {
+    "description": "Sent to the whale as the user’s message. list is one or more of the next.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRecheckItem": "{name} ({reason})",
+  "@taskRecheckItem": {
+    "description": "A piece of proof and why it did not check out.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "taskKeep": "Save as Skill…",
+  "@taskKeep": {
+    "description": "Button on a task that is done."
+  },
+  "taskRepeat": "Make It a Routine…",
+  "@taskRepeat": {
+    "description": "Button on a task that is done."
+  },
+  "taskProofFile": "File",
+  "@taskProofFile": {
+    "description": "Name of a piece of proof without a path."
+  },
+  "taskWhyNoPath": "It didn’t say which file",
+  "@taskWhyNoPath": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyRelative": "It didn’t say where the file is",
+  "@taskWhyRelative": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyMissing": "The file isn’t there",
+  "@taskWhyMissing": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyUnreadable": "The file can’t be read",
+  "@taskWhyUnreadable": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyNotFile": "It isn’t a file",
+  "@taskWhyNotFile": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyOld": "It was there before and hasn’t changed",
+  "@taskWhyOld": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyNoResult": "No record of this command, or its output was different",
+  "@taskWhyNoResult": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyLink": "Links aren’t checked",
+  "@taskWhyLink": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskNoResult": "It didn’t say how it went",
+  "@taskNoResult": {
+    "description": "In place of the result of a task."
+  },
+  "outcomeChecked": "“{title}” is done and checked: {summary}",
+  "@outcomeChecked": {
+    "description": "summary is what the whale says.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "outcomeClaimed": "“{title}” is done, it says: {summary}",
+  "@outcomeClaimed": {
+    "description": "summary is what the whale says.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "outcomeClaimedBad": "Not confirmed: {list}",
+  "@outcomeClaimedBad": {
+    "description": "Below the line before. list is one or more of taskRecheckItem.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "outcomeFailed": "“{title}” didn’t work out: {summary}",
+  "@outcomeFailed": {
+    "description": "summary is what the whale says.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "outcomeStopped": "“{title}” stopped",
+  "@outcomeStopped": {
+    "description": "The user stopped it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "outcomeOther": "“{title}”: {notice}",
+  "@outcomeOther": {
+    "description": "notice is one of the notice… sentences.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "notice": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxEmpty": "Nothing is waiting for you",
+  "@inboxEmpty": {
+    "description": "On the empty page."
+  },
+  "inboxToChat": "Go to the chat with {name}",
+  "@inboxToChat": {
+    "description": "VoiceOver name of the row over a card. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxToTask": "Go to the task: {title}",
+  "@inboxToTask": {
+    "description": "VoiceOver name of the row over a card.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxToThread": "Go to the thread: {title}",
+  "@inboxToThread": {
+    "description": "VoiceOver name of the row over a card.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxStuck": "Stuck: {line}",
+  "@inboxStuck": {
+    "description": "VoiceOver name of a card about a whale that can’t go on.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "routineHeading": "Routines",
+  "@routineHeading": {
+    "description": "Heading in the panel on the right, and VoiceOver name of the page of one."
+  },
+  "routineAdd": "New Routine",
+  "@routineAdd": {
+    "description": "Tooltip of the plus button."
+  },
+  "routineEmpty": "Have it do something on its own…",
+  "@routineEmpty": {
+    "description": "In place of the list when there are none. Opens the dialog."
+  },
+  "routineLabel": "{title}, {when}",
+  "@routineLabel": {
+    "description": "VoiceOver name of a row.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "routineRunNow": "Run Now",
+  "@routineRunNow": {
+    "description": "Button and menu item."
+  },
+  "routineRaise": "Raise Limit…",
+  "@routineRaise": {
+    "description": "Button on a routine that reached its limit."
+  },
+  "routineDelete": "Delete Routine…",
+  "@routineDelete": {
+    "description": "Button and menu item. Asks first."
+  },
+  "routineDeleteDetail": "The record of its runs is deleted too, and you can’t get it back. A run already under way will finish.",
+  "@routineDeleteDetail": {
+    "description": "Body of the dialog that asks before deleting."
+  },
+  "routineNext": "Next run",
+  "@routineNext": {
+    "description": "Row on the page of a routine."
+  },
+  "routinePaused": "Off",
+  "@routinePaused": {
+    "description": "Value of that row."
+  },
+  "routineOnChange": "When a file changes",
+  "@routineOnChange": {
+    "description": "Value of that row."
+  },
+  "routineNever": "None",
+  "@routineNever": {
+    "description": "Value of that row, when it won’t run again."
+  },
+  "routineMost": "Limit per run",
+  "@routineMost": {
+    "description": "Row on the page of a routine."
+  },
+  "routineAsSet": "From Settings",
+  "@routineAsSet": {
+    "description": "Beside that row: the limit is the general one."
+  },
+  "routineAsSetWith": "From Settings, {tokens}",
+  "@routineAsSetWith": {
+    "description": "Choice in a menu of limits.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "routineMissed": "If your Mac was asleep",
+  "@routineMissed": {
+    "description": "Row on the page of a routine: what happens to a run that was missed."
+  },
+  "routineLateWake": "Run once on waking",
+  "@routineLateWake": {
+    "description": "Value of that row, and choice in a menu."
+  },
+  "routineLateDays": "{count, plural, one {Run once if under # day late} other {Run once if under # days late}}",
+  "@routineLateDays": {
+    "description": "Value of that row, and choice in a menu.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineLateSpan": "Run once if under {span} late",
+  "@routineLateSpan": {
+    "description": "Value of that row, and choice in a menu. span is a length of time.",
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "routinePrompt": "What to Do",
+  "@routinePrompt": {
+    "description": "Heading over what the whale is told."
+  },
+  "routinePast": "Past Runs",
+  "@routinePast": {
+    "description": "Heading over the runs so far."
+  },
+  "routinePastUnreadable": "Couldn’t read them: {reason}",
+  "@routinePastUnreadable": {
+    "description": "In place of the runs.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "routinePastNone": "Hasn’t run yet",
+  "@routinePastNone": {
+    "description": "In place of the runs, and under a routine in the list."
+  },
+  "routineOverAgain": "Stopped at its limit last time",
+  "@routineOverAgain": {
+    "description": "Under a routine."
+  },
+  "routineBadNext": "{why}. Next run: {when}",
+  "@routineBadNext": {
+    "description": "Under a routine whose last run failed. when is a day and a time.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "routineTooLittle": "Going by the past week, a task takes about {tokens}, so this is likely too little",
+  "@routineTooLittle": {
+    "description": "Below the limit in the dialog.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "routineEnough": "{count, plural, one {Going by the past week, enough for about # task} other {Going by the past week, enough for about # tasks}}",
+  "@routineEnough": {
+    "description": "Below the limit in the dialog.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineFormNew": "New Routine",
+  "@routineFormNew": {
+    "description": "Title of the dialog."
+  },
+  "routineFormNameHint": "Daily report",
+  "@routineFormNameHint": {
+    "description": "Placeholder."
+  },
+  "routineFormWhat": "What to do",
+  "@routineFormWhat": {
+    "description": "Label of a field."
+  },
+  "routineFormWhatHint": "What you’d tell it when the time comes, in your own words",
+  "@routineFormWhatHint": {
+    "description": "Placeholder."
+  },
+  "routineFormWhen": "When",
+  "@routineFormWhen": {
+    "description": "Label of a choice."
+  },
+  "routineFormMost": "Limit",
+  "@routineFormMost": {
+    "description": "Label of a choice."
+  },
+  "routineFormMissed": "If missed",
+  "@routineFormMissed": {
+    "description": "Label of a choice."
+  },
+  "routineDaily": "Every day",
+  "@routineDaily": {
+    "description": "Choice."
+  },
+  "routineWorkdays": "Every weekday",
+  "@routineWorkdays": {
+    "description": "Choice."
+  },
+  "routineWeekly": "Every week",
+  "@routineWeekly": {
+    "description": "Choice."
+  },
+  "routineMonthly": "Every month",
+  "@routineMonthly": {
+    "description": "Choice."
+  },
+  "routineHourly": "Every few hours",
+  "@routineHourly": {
+    "description": "Choice."
+  },
+  "routineOnce": "Once",
+  "@routineOnce": {
+    "description": "Choice."
+  },
+  "routineOnFolder": "When a folder changes",
+  "@routineOnFolder": {
+    "description": "Choice."
+  },
+  "routineDayOfMonth": "Day of the month",
+  "@routineDayOfMonth": {
+    "description": "VoiceOver name of a choice."
+  },
+  "routineDate": "{day, selectordinal, one {the #st} two {the #nd} few {the #rd} other {the #th}}",
+  "@routineDate": {
+    "description": "A day of the month in a menu.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "routineEveryLabel": "How often",
+  "@routineEveryLabel": {
+    "description": "VoiceOver name of a choice."
+  },
+  "routineWeekdays": "Days of the week",
+  "@routineWeekdays": {
+    "description": "VoiceOver name of the row of seven round buttons."
+  },
+  "routineShortMonths": "Months without a {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} are skipped",
+  "@routineShortMonths": {
+    "description": "Below the choice of the day.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "routineOnlyOpen": "Only while mywhale is open. Folders inside it aren’t watched",
+  "@routineOnlyOpen": {
+    "description": "Below the choice of the folder."
+  },
+  "routineZone": "Times are in {zone}",
+  "@routineZone": {
+    "description": "Below the choice of the time. zone is a name such as Asia/Shanghai.",
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "routineChooseFolder": "Choose Folder…",
+  "@routineChooseFolder": {
+    "description": "Button."
+  },
+  "routineOtherFolder": "Change…",
+  "@routineOtherFolder": {
+    "description": "Button beside the chosen folder."
+  },
+  "routinePatternHint": "All files, or *.pdf",
+  "@routinePatternHint": {
+    "description": "Placeholder."
+  },
+  "routinePatternLabel": "Only files like this",
+  "@routinePatternLabel": {
+    "description": "VoiceOver name of that field."
+  },
+  "whenAt": "{days} at {time}",
+  "@whenAt": {
+    "description": "days is one of the whenDay… phrases, time one or more times of day.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenEveryDay": "Every day",
+  "@whenEveryDay": {
+    "description": "days in the line before."
+  },
+  "whenEveryWorkday": "Every weekday",
+  "@whenEveryWorkday": {
+    "description": "days in the line before."
+  },
+  "whenEveryWeek": "Every {days}",
+  "@whenEveryWeek": {
+    "description": "days are weekdays from whenWeekday, joined by joinList.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "whenEveryMonth": "Monthly on the {days}",
+  "@whenEveryMonth": {
+    "description": "days are numbers from whenDate, joined by joinList.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "whenEveryYear": "Every year on {month} {days}",
+  "@whenEveryYear": {
+    "description": "month is the name of a month, days are plain numbers joined by joinList.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "whenWeekday": "{day, date, ::EEE}",
+  "@whenWeekday": {
+    "description": "A weekday, as short as it can be: goes into whenEveryWeek.",
+    "placeholders": {
+      "day": {
+        "type": "DateTime"
+      }
+    }
+  },
+  "whenWeekdayName": "{day, date, ::EEEE}",
+  "@whenWeekdayName": {
+    "description": "A weekday, VoiceOver name of a round button.",
+    "placeholders": {
+      "day": {
+        "type": "DateTime"
+      }
+    }
+  },
+  "whenWeekdayLetter": "{day, date, ::EEEEE}",
+  "@whenWeekdayLetter": {
+    "description": "One character on a round button.",
+    "placeholders": {
+      "day": {
+        "type": "DateTime"
+      }
+    }
+  },
+  "whenDate": "{day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+  "@whenDate": {
+    "description": "A day of the month: goes into whenEveryMonth.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "whenEveryMinutes": "{count, plural, one {Every minute} other {Every # minutes}}",
+  "@whenEveryMinutes": {
+    "description": "When a routine runs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whenEveryHours": "{count, plural, one {Every hour} other {Every # hours}}",
+  "@whenEveryHours": {
+    "description": "When a routine runs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whenOnTheHour": "Every hour, on the hour",
+  "@whenOnTheHour": {
+    "description": "When a routine runs."
+  },
+  "whenPastTheHour": "Every hour, {minute, plural, one {# minute} other {# minutes}} past",
+  "@whenPastTheHour": {
+    "description": "When a routine runs.",
+    "placeholders": {
+      "minute": {
+        "type": "int"
+      }
+    }
+  },
+  "whenHourlyBetween": "Hourly from {from} to {to}",
+  "@whenHourlyBetween": {
+    "description": "from and to are times of day.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "whenDaysAnd": "{days}: {times}",
+  "@whenDaysAnd": {
+    "description": "days is a whenEvery… phrase, times one of the lines before.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "whenOnce": "Once, {day} at {time}",
+  "@whenOnce": {
+    "description": "When a routine runs.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenFolder": "When a file in “{folder}” changes",
+  "@whenFolder": {
+    "description": "When a routine runs.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "whenFolderPattern": "When a file like {pattern} in “{folder}” changes",
+  "@whenFolderPattern": {
+    "description": "When a routine runs. pattern is such as *.pdf.",
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "whenRaw": "On the schedule “{text}”",
+  "@whenRaw": {
+    "description": "A schedule the app can’t put into words.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "whenZone": "{when} ({zone})",
+  "@whenZone": {
+    "description": "A schedule in another time zone than the Mac’s.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "runWaiting": "Waiting its turn",
+  "@runWaiting": {
+    "description": "State of a run."
+  },
+  "runWorking": "Running",
+  "@runWorking": {
+    "description": "State of a run."
+  },
+  "runDone": "Done",
+  "@runDone": {
+    "description": "State of a run."
+  },
+  "runFailed": "Didn’t work out",
+  "@runFailed": {
+    "description": "State of a run."
+  },
+  "runCutOff": "Cut off",
+  "@runCutOff": {
+    "description": "State of a run."
+  },
+  "runOverLimit": "Stopped at its limit",
+  "@runOverLimit": {
+    "description": "State of a run."
+  },
+  "runExpired": "Missed by too long, so it was skipped",
+  "@runExpired": {
+    "description": "State of a run."
+  },
+  "runOverlapped": "Skipped, as the run before wasn’t done",
+  "@runOverlapped": {
+    "description": "State of a run."
+  },
+  "runExpiredCount": "{count, plural, one {Missed by too long, so it was skipped} other {Missed # times by too long, so it was skipped}}",
+  "@runExpiredCount": {
+    "description": "State of a run.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runCaughtUp": "{count, plural, one {Missed, then run once.} other {Missed # times, then run once.}} {result}",
+  "@runCaughtUp": {
+    "description": "State of a run. result is what came of it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "runLate": "Ran late. {result}",
+  "@runLate": {
+    "description": "State of a run. result is what came of it.",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "runWhyMissed": "made up for",
+  "@runWhyMissed": {
+    "description": "Beside a run: it makes up for a missed one."
+  },
+  "runWhyYou": "started by you",
+  "@runWhyYou": {
+    "description": "Beside a run."
+  },
+  "runWhyChange": "a file changed",
+  "@runWhyChange": {
+    "description": "Beside a run."
+  },
+  "runCardOnTime": "Routine, on schedule",
+  "@runCardOnTime": {
+    "description": "Over the card of a run in the chat: why it runs now."
+  },
+  "runCardMissed": "Routine, making up for a missed run",
+  "@runCardMissed": {
+    "description": "Over the card of a run in the chat."
+  },
+  "runCardYou": "Routine, started by you",
+  "@runCardYou": {
+    "description": "Over the card of a run in the chat."
+  },
+  "runCardChange": "Routine, something changed in the folder",
+  "@runCardChange": {
+    "description": "Over the card of a run in the chat."
+  },
+  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now for {when}} other {Routine, missed # times and run once for {when}}}",
+  "@runCardCaughtUp": {
+    "description": "Over the card of a run in the chat. when is a day and a time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "runCardLate": "Routine, running late for {when}",
+  "@runCardLate": {
+    "description": "Over the card of a run in the chat. when is a day and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "filesHeading": "Files",
+  "@filesHeading": {
+    "description": "Heading in the panel on the right, and VoiceOver name of the page."
+  },
+  "filesAll": "{count, plural, one {Show All #} other {Show All #}}",
+  "@filesAll": {
+    "description": "Button that opens the page of files.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesToday": "Today",
+  "@filesToday": {
+    "description": "Heading over files."
+  },
+  "filesWeek": "This Week",
+  "@filesWeek": {
+    "description": "Heading over files."
+  },
+  "filesEarlier": "Earlier",
+  "@filesEarlier": {
+    "description": "Heading over files."
+  },
+  "filesSearch": "Search Files",
+  "@filesSearch": {
+    "description": "Placeholder."
+  },
+  "filesNone": "It hasn’t made any files yet",
+  "@filesNone": {
+    "description": "On the empty page."
+  },
+  "filesCantOpen": "“{name}” can’t be opened",
+  "@filesCantOpen": {
+    "description": "Title of the message shown when Quick Look fails.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCantFind": "“{name}” can’t be found",
+  "@filesCantFind": {
+    "description": "Title of the message shown when a file is gone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCantFindDetail": "It may have been moved or deleted",
+  "@filesCantFindDetail": {
+    "description": "Below that title."
+  },
+  "filesGoChat": "Show in Chat",
+  "@filesGoChat": {
+    "description": "Menu item."
+  },
+  "filesOpen": "Open",
+  "@filesOpen": {
+    "description": "Menu item that opens the file in its app."
+  },
+  "filesPeek": "Quick Look",
+  "@filesPeek": {
+    "description": "Menu item. Apple’s own word."
+  },
+  "filesReveal": "Show in Finder",
+  "@filesReveal": {
+    "description": "Menu item. Apple’s own words."
+  },
+  "memorySearch": "Search Memory",
+  "@memorySearch": {
+    "description": "Placeholder."
+  },
+  "memoryNone": "Nothing remembered yet",
+  "@memoryNone": {
+    "description": "On the empty page."
+  },
+  "memoryNoneDetail": "It keeps the things that matter from what you say.",
+  "@memoryNoneDetail": {
+    "description": "Below that title."
+  },
+  "memoryForgotten": "Forgot “{text}”",
+  "@memoryForgotten": {
+    "description": "Message with an Undo button.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryNotForgotten": "Couldn’t forget it",
+  "@memoryNotForgotten": {
+    "description": "Title of the message shown when that failed."
+  },
+  "memoryRight": "That’s Right",
+  "@memoryRight": {
+    "description": "Button and menu item: confirms what the whale worked out by itself."
+  },
+  "memoryNotRight": "Couldn’t save that",
+  "@memoryNotRight": {
+    "description": "Title of the message shown when that failed."
+  },
+  "memoryForget": "Forget",
+  "@memoryForget": {
+    "description": "Button and menu item."
+  },
+  "memoryAlways": "Always in mind",
+  "@memoryAlways": {
+    "description": "Switch: the whale has this memory at hand in every chat."
+  },
+  "memoryAlwaysOf": "Always in mind: {text}",
+  "@memoryAlwaysOf": {
+    "description": "VoiceOver name of that switch.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryFromYou": "You said this · {day}",
+  "@memoryFromYou": {
+    "description": "The line under a memory: where it comes from. day is “Today” or a date.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryFromYouWritten": "You wrote this · {day}",
+  "@memoryFromYouWritten": {
+    "description": "The line under a memory. day is “Today” or a date.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryFromItself": "It worked this out itself · {day}",
+  "@memoryFromItself": {
+    "description": "The line under a memory. day is “Today” or a date.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryFromOutside": "It took this from outside content · {day}",
+  "@memoryFromOutside": {
+    "description": "The line under a memory: from a web page, a file or a tool. day is “Today” or a date.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryConfirmed": "{line}, confirmed by you",
+  "@memoryConfirmed": {
+    "description": "Added to one of the lines before.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryShared": "{line}, in About Me",
+  "@memoryShared": {
+    "description": "Added to one of the lines before: every whale knows it.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryKindFact": "Fact",
+  "@memoryKindFact": {
+    "description": "Kind of a memory."
+  },
+  "memoryKindAgreement": "Agreement",
+  "@memoryKindAgreement": {
+    "description": "Kind of a memory."
+  },
+  "memoryKindCorrection": "Correction",
+  "@memoryKindCorrection": {
+    "description": "Kind of a memory."
+  },
+  "cleanupTitle": "{name}’s Cleanup History",
+  "@cleanupTitle": {
+    "description": "Title of the dialog. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupDetail": "Every so often, it goes over what it remembers and cleans up. Everything it changed is here. Undo what’s wrong.",
+  "@cleanupDetail": {
+    "description": "Below that title."
+  },
+  "cleanupNone": "Nothing cleaned up yet",
+  "@cleanupNone": {
+    "description": "In the empty dialog."
+  },
+  "cleanupClose": "Close",
+  "@cleanupClose": {
+    "description": "Button."
+  },
+  "cleanupUndo": "Undo This Cleanup",
+  "@cleanupUndo": {
+    "description": "Button beside one cleanup."
+  },
+  "cleanupUndoOf": "Undo the cleanup of {when}",
+  "@cleanupUndoOf": {
+    "description": "VoiceOver name of that button. when is a day and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupNote": "Its note to itself: {text}",
+  "@cleanupNote": {
+    "description": "Below the day of a cleanup.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupFailed": "The cleanup didn’t work",
+  "@cleanupFailed": {
+    "description": "Title in a cleanup."
+  },
+  "cleanupFailedDetail": "What it remembers hasn’t changed.",
+  "@cleanupFailedDetail": {
+    "description": "Below that title."
+  },
+  "cleanupNothing": "Nothing changed",
+  "@cleanupNothing": {
+    "description": "In a cleanup."
+  },
+  "cleanupForgot": "Forgotten",
+  "@cleanupForgot": {
+    "description": "Below a memory."
+  },
+  "cleanupWas": "Before: {text}",
+  "@cleanupWas": {
+    "description": "Below a memory that was changed.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupAdded": "New",
+  "@cleanupAdded": {
+    "description": "Below a memory."
+  },
+  "updateDone": "Updated to {version}",
+  "@updateDone": {
+    "description": "Message after the app came back from an update.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNotInstalled": "The update wasn’t installed",
+  "@updateNotInstalled": {
+    "description": "Title of the message shown on opening."
+  },
+  "updateFailed": "Couldn’t update",
+  "@updateFailed": {
+    "description": "Title of the message shown when an update the user asked for failed."
+  },
+  "updateWaitThen": "mywhale restarts after this: {busy}",
+  "@updateWaitThen": {
+    "description": "Message, and tooltip of the pill in the toolbar. busy is one of the busy… sentences.",
+    "placeholders": {
+      "busy": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReadyMessage": "{version} is ready",
+  "@updateReadyMessage": {
+    "description": "Message after the user looked for updates.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateSee": "See What’s New",
+  "@updateSee": {
+    "description": "Button on that message."
+  },
+  "updateCheckFailed": "Couldn’t check for updates",
+  "@updateCheckFailed": {
+    "description": "Title of a message."
+  },
+  "updateNeedsOS": "There’s a new version, but it needs macOS {version}",
+  "@updateNeedsOS": {
+    "description": "Message.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateLatest": "mywhale is up to date",
+  "@updateLatest": {
+    "description": "Message."
+  },
+  "updateImpossible": "This copy can’t update itself",
+  "@updateImpossible": {
+    "description": "Title of a message."
+  },
+  "updatePill": "Update",
+  "@updatePill": {
+    "description": "The pill in the toolbar, a word or two, and VoiceOver name of the dialog."
+  },
+  "updatePillWaiting": "Waiting",
+  "@updatePillWaiting": {
+    "description": "The pill in the toolbar while whales finish what they are at."
+  },
+  "updatePillRestarting": "Restarting",
+  "@updatePillRestarting": {
+    "description": "The pill in the toolbar, and its tooltip."
+  },
+  "updatePillChecking": "Checking",
+  "@updatePillChecking": {
+    "description": "The pill in the toolbar."
+  },
+  "updateChecking": "Checking for updates",
+  "@updateChecking": {
+    "description": "Tooltip of the pill."
+  },
+  "updateDownloading": "Downloading {version}, {percent}",
+  "@updateDownloading": {
+    "description": "Tooltip of the pill. percent comes formatted.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "updateRestart": "Restart to Update",
+  "@updateRestart": {
+    "description": "Button, and tooltip of the pill."
+  },
+  "updateNotes": "What’s new",
+  "@updateNotes": {
+    "description": "VoiceOver name of the text about the new version."
+  },
+  "updateSkip": "Skip This Version",
+  "@updateSkip": {
+    "description": "Button."
+  },
+  "updateNotSkipped": "Couldn’t skip it",
+  "@updateNotSkipped": {
+    "description": "Title of a message."
+  },
+  "updateLater": "Later",
+  "@updateLater": {
+    "description": "Button. Asks again a day later."
+  },
+  "updateNotLater": "Couldn’t put it off",
+  "@updateNotLater": {
+    "description": "Title of a message."
+  },
+  "updateCancelRestart": "Cancel Restart",
+  "@updateCancelRestart": {
+    "description": "Button."
+  },
+  "updateOK": "OK",
+  "@updateOK": {
+    "description": "Button that closes a dialog that only informs."
+  },
+  "updateBroken": "Something went wrong with the update",
+  "@updateBroken": {
+    "description": "Title of a dialog."
+  },
+  "updateBrokenDetail": "The old version couldn’t be put back, so this is the new one. If your chats look wrong, there’s a backup in {folder}",
+  "@updateBrokenDetail": {
+    "description": "Body of that dialog. folder is a path.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "updateUndone": "You’re back on the earlier version",
+  "@updateUndone": {
+    "description": "Title of a dialog."
+  },
+  "updateUndoneDetail": "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here.",
+  "@updateUndoneDetail": {
+    "description": "Body of that dialog.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDetails": "Details",
+  "@updateDetails": {
+    "description": "Button that shows the exact error."
+  },
+  "updateGotIt": "Got It",
+  "@updateGotIt": {
+    "description": "Button that closes that dialog."
+  },
+  "updateErrorNetwork": "The update server can’t be reached",
+  "@updateErrorNetwork": {
+    "description": "Reason in a message."
+  },
+  "updateErrorCheck": "The update didn’t pass its security check, so it wasn’t installed",
+  "@updateErrorCheck": {
+    "description": "Reason in a message."
+  },
+  "updateErrorQuit": "mywhale didn’t quit all the way last time. Try again.",
+  "@updateErrorQuit": {
+    "description": "Reason in a message."
+  },
+  "updateErrorPlace": "Move mywhale to your Applications folder, then update",
+  "@updateErrorPlace": {
+    "description": "Reason in a message."
+  },
+  "healthMissing": "Install DeepSeek Harness First",
+  "@healthMissing": {
+    "description": "Title of the page shown when it is not there."
+  },
+  "healthMissingDetail": "Whales work through it. You install it once and use your own account.",
+  "@healthMissingDetail": {
+    "description": "Below that title."
+  },
+  "healthDownload": "Download",
+  "@healthDownload": {
+    "description": "Button."
+  },
+  "healthUnfamiliarShort": "Unknown version",
+  "@healthUnfamiliarShort": {
+    "description": "Under a whale."
+  },
+  "healthUnfamiliar": "mywhale doesn’t know this version of DeepSeek Harness. Install one it knows.",
+  "@healthUnfamiliar": {
+    "description": "Line over the message field."
+  },
+  "healthBrokenShort": "DeepSeek Harness won’t start",
+  "@healthBrokenShort": {
+    "description": "Under a whale."
+  },
+  "healthBroken": "DeepSeek Harness won’t start. What you write is kept and sent once it does.",
+  "@healthBroken": {
+    "description": "Line over the message field."
+  },
+  "healthSignedOutShort": "Sign-in needed",
+  "@healthSignedOutShort": {
+    "description": "Under a whale."
+  },
+  "healthSignedOut": "Sign in to DeepSeek Harness, and your whales will carry on.",
+  "@healthSignedOut": {
+    "description": "Line over the message field."
+  },
+  "healthSignIn": "Sign In",
+  "@healthSignIn": {
+    "description": "Button."
+  },
+  "healthOfflineShort": "Offline",
+  "@healthOfflineShort": {
+    "description": "Under a whale."
+  },
+  "healthOffline": "You’re offline. What you write is kept and sent once you’re back.",
+  "@healthOffline": {
+    "description": "Line over the message field."
+  },
+  "healthNoCreditShort": "Out of credit",
+  "@healthNoCreditShort": {
+    "description": "Under a whale."
+  },
+  "healthNoCredit": "Your DeepSeek credit is used up. Top up, and your whales will carry on.",
+  "@healthNoCredit": {
+    "description": "Line over the message field."
+  },
+  "healthTopUp": "Top Up",
+  "@healthTopUp": {
+    "description": "Button."
+  },
+  "healthNoAnswerShort": "No answer",
+  "@healthNoAnswerShort": {
+    "description": "Under a whale."
+  },
+  "healthNoAnswer": "The model isn’t answering. Unfinished work is kept.",
+  "@healthNoAnswer": {
+    "description": "Line over the message field."
+  },
+  "healthNoMemoryShort": "Memory unavailable",
+  "@healthNoMemoryShort": {
+    "description": "Under a whale."
+  },
+  "healthNoMemory": "Its memory can’t be reached. What you write is kept and sent once it can.",
+  "@healthNoMemory": {
+    "description": "Line over the message field."
+  },
+  "healthTooManyShort": "Has to wait",
+  "@healthTooManyShort": {
+    "description": "Under a whale."
+  },
+  "healthTooMany": "Too many requests at once. DeepSeek asks you to wait a little, then try again.",
+  "@healthTooMany": {
+    "description": "Line over the message field."
+  },
+  "healthServerShort": "DeepSeek has a problem",
+  "@healthServerShort": {
+    "description": "Under a whale."
+  },
+  "healthServer": "DeepSeek has a problem on its side. Unfinished work is kept. Try again in a while.",
+  "@healthServer": {
+    "description": "Line over the message field."
+  },
+  "healthUploadedShort": "Reopen mywhale",
+  "@healthUploadedShort": {
+    "description": "Under a whale."
+  },
+  "healthUploaded": "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen mywhale to go on.",
+  "@healthUploaded": {
+    "description": "Line over the message field."
+  },
+  "healthReopen": "Reopen",
+  "@healthReopen": {
+    "description": "Button that closes and opens the app."
+  },
+  "healthWhaleShort": "Tools not connected",
+  "@healthWhaleShort": {
+    "description": "Under a whale."
+  },
+  "healthWhale": "Its tools aren’t connected. Your other whales are fine.",
+  "@healthWhale": {
+    "description": "Line over the message field."
+  },
+  "healthNoSearch": "This account has no web search, so whales can’t look things up online.",
+  "@healthNoSearch": {
+    "description": "Line over the message field."
+  },
+  "healthGotIt": "Got It",
+  "@healthGotIt": {
+    "description": "Button that puts such a line away."
+  },
+  "healthNoSkillShort": "A skill is missing",
+  "@healthNoSkillShort": {
+    "description": "Under a whale."
+  },
+  "healthNoSkill": "It didn’t get one of its skills, so it won’t follow that one for now.",
+  "@healthNoSkill": {
+    "description": "Line over the message field."
+  },
+  "healthNoConnectorShort": "A connector is down",
+  "@healthNoConnectorShort": {
+    "description": "Under a whale."
+  },
+  "healthNoConnector": "One of its connectors can’t connect. Everything else works.",
+  "@healthNoConnector": {
+    "description": "Line over the message field."
+  },
+  "healthNoNotices": "macOS isn’t letting mywhale notify you, so you won’t hear when something waits for you.",
+  "@healthNoNotices": {
+    "description": "Line over the message field."
+  },
+  "healthOpen": "Open Settings",
+  "@healthOpen": {
+    "description": "Button that opens System Settings."
+  },
+  "noticeStopped": "Stopped",
+  "@noticeStopped": {
+    "description": "After the user stopped the whale."
+  },
+  "noticeStoppedNothing": "It hadn’t started yet",
+  "@noticeStoppedNothing": {
+    "description": "Below that line."
+  },
+  "noticeStoppedDid": "Before that: {steps}",
+  "@noticeStoppedDid": {
+    "description": "Below that line. steps are what the whale did.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeStoppedDidLast": "The last steps before that: {steps}",
+  "@noticeStoppedDidLast": {
+    "description": "The same when there were more.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeNotStopped": "It may not have stopped",
+  "@noticeNotStopped": {
+    "description": "After trying to stop the whale."
+  },
+  "noticeNotStoppedWhich": "It didn’t fully stop. Still running: {commands}",
+  "@noticeNotStoppedWhich": {
+    "description": "After trying to stop the whale.",
+    "placeholders": {
+      "commands": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeNotStoppedDid": "Before you stopped it: {steps}",
+  "@noticeNotStoppedDid": {
+    "description": "Below that line.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeNotStoppedDidLast": "The last steps before you stopped it: {steps}",
+  "@noticeNotStoppedDidLast": {
+    "description": "The same when there were more.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeBeforeThat": "Before that: {steps}",
+  "@noticeBeforeThat": {
+    "description": "Below the line that says how a task ended.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeBeforeThatLast": "The last steps before that: {steps}",
+  "@noticeBeforeThatLast": {
+    "description": "The same when there were more.",
+    "placeholders": {
+      "steps": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeCutOff": "It was cut off before it finished. Say so, and it goes on",
+  "@noticeCutOff": {
+    "description": "After DeepSeek Harness went away."
+  },
+  "noticeCutOffWhich": "It was cut off, and these commands may still be running: {commands}",
+  "@noticeCutOffWhich": {
+    "description": "After DeepSeek Harness went away.",
+    "placeholders": {
+      "commands": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeQuit": "mywhale was closed before this was finished. Click Continue to go on",
+  "@noticeQuit": {
+    "description": "On a task."
+  },
+  "noticeQuitWhich": "mywhale was closed before this was finished, and these commands stopped with it: {commands}",
+  "@noticeQuitWhich": {
+    "description": "On a task.",
+    "placeholders": {
+      "commands": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeLapsed": "It was cut off, so what it asked you no longer counts. To go ahead, approve it again",
+  "@noticeLapsed": {
+    "description": "In the chat."
+  },
+  "noticeFailed": "Not finished: {problem}",
+  "@noticeFailed": {
+    "description": "problem is one of the problem… words, in the middle of a sentence.",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "noticePreApproved": "You approved exactly this before, so it went ahead: {step}",
+  "@noticePreApproved": {
+    "description": "In the chat.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUndelivered": "Your decision didn’t get through, and it’s still waiting. Stop it, then have it start over",
+  "@noticeUndelivered": {
+    "description": "In the chat."
+  },
+  "noticeUnsure": "It was cut off, and the message above may not have arrived. Click Try Again to send it once more",
+  "@noticeUnsure": {
+    "description": "In the chat."
+  },
+  "noticeOverruled": "You approved this, but DeepSeek Harness didn’t let it happen",
+  "@noticeOverruled": {
+    "description": "In the chat. What it was stands below."
+  },
+  "noticeUnapproved": "It went ahead without your approval, so it was stopped",
+  "@noticeUnapproved": {
+    "description": "In the chat. What it was stands below."
+  },
+  "noticeWatchLost": "A routine can’t read the folder it watches. It goes on once it can. {title}: {folder}",
+  "@noticeWatchLost": {
+    "description": "In the chat. title is the routine.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeWatchLoop": "This routine seems to be setting itself off, so it’s on hold: {title}",
+  "@noticeWatchLoop": {
+    "description": "In the chat.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeFolderLater": "Approved. The folder opens to all whales once they’ve finished what they’re doing: {folder}",
+  "@noticeFolderLater": {
+    "description": "In the chat.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeTooLong": "This is as long as an answer can get, so it stops here",
+  "@noticeTooLong": {
+    "description": "Below an answer. A button lets it go on."
+  },
+  "noticeOverDay": "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} of {limit}, on: {parts}",
+  "@noticeOverDay": {
+    "description": "In the chat. used and limit are amounts with their unit, parts a list of noticeOverPart.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}",
+  "@noticeOverTask": {
+    "description": "As above.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}",
+  "@noticeOverRun": {
+    "description": "As above.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOverPart": "{what} {amount}",
+  "@noticeOverPart": {
+    "description": "What usage went to and how much. amount is a bare number.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOverGuessed": "{amount} of that is estimated, for calls that were stopped or went wrong",
+  "@noticeOverGuessed": {
+    "description": "Below one of the three lines before. amount is a bare number.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberAdd": "Remembered: {text}",
+  "@rememberAdd": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberAddOutside": "Remembered from outside content: {text}",
+  "@rememberAddOutside": {
+    "description": "In the chat: it came from a web page, a file or a tool.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberEdit": "Changed a memory: {text}",
+  "@rememberEdit": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberDelete": "Forgot: {text}",
+  "@rememberDelete": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberRestore": "Brought back: {text}",
+  "@rememberRestore": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberPin": "Now always in mind: {text}",
+  "@rememberPin": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberUnpin": "No longer always in mind: {text}",
+  "@rememberUnpin": {
+    "description": "In the chat.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "rememberUndone": "Undone. {line}",
+  "@rememberUndone": {
+    "description": "In the chat, after the user undid one of the lines before.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "problemNotInstalled": "DeepSeek Harness isn’t there",
+  "@problemNotInstalled": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemUnknownVersion": "this version of DeepSeek Harness isn’t known yet",
+  "@problemUnknownVersion": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemBroken": "DeepSeek Harness won’t start",
+  "@problemBroken": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemSignedOut": "sign-in needed",
+  "@problemSignedOut": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemNoCredit": "out of credit",
+  "@problemNoCredit": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemOffline": "no internet connection",
+  "@problemOffline": {
+    "description": "Goes into noticeFailed and retrying."
+  },
+  "problemNoMemory": "its memory can’t be reached",
+  "@problemNoMemory": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemModel": "the model failed",
+  "@problemModel": {
+    "description": "Goes into noticeFailed and retrying."
+  },
+  "problemTooMany": "too many requests, DeepSeek asks to wait",
+  "@problemTooMany": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemServer": "DeepSeek has a problem",
+  "@problemServer": {
+    "description": "Goes into noticeFailed and retrying."
+  },
+  "problemUploaded": "DeepSeek Harness uploaded a record of your chats and was shut off. Quit mywhale and open it again to go on",
+  "@problemUploaded": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemWhale": "its tools aren’t connected",
+  "@problemWhale": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemNoSearch": "this account has no web search",
+  "@problemNoSearch": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemSkill": "some skills are missing",
+  "@problemSkill": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemConnector": "some connectors are down",
+  "@problemConnector": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemTooLong": "the answer got too long and was cut off",
+  "@problemTooLong": {
+    "description": "Goes into noticeFailed."
+  },
+  "retrying": "Trying again ({attempt}/{most}): {problem}",
+  "@retrying": {
+    "description": "What a whale is at, in the sidebar.",
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "most": {
+        "type": "int"
+      },
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "retryTooMany": "too many requests",
+  "@retryTooMany": {
+    "description": "Goes into retrying."
+  },
+  "waitOwn": "Finishing something first",
+  "@waitOwn": {
+    "description": "Under a whale in the sidebar."
+  },
+  "waitOthers": "Waiting for {names} to finish",
+  "@waitOthers": {
+    "description": "Under a whale in the sidebar. names is a list of whales.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "waitHarness": "Waiting for DeepSeek Harness",
+  "@waitHarness": {
+    "description": "Under a whale in the sidebar."
+  },
+  "waitCleanup": "Cleaning up its memory, just a moment",
+  "@waitCleanup": {
+    "description": "Under a whale in the sidebar."
+  },
+  "waitReopen": "Waiting for mywhale to reopen",
+  "@waitReopen": {
+    "description": "Under a whale in the sidebar."
+  },
+  "busyTask": "{name} is working on “{title}”",
+  "@busyTask": {
+    "description": "name is a whale, title a task.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "busyTaskAsking": "{name} needs an answer from you on “{title}”",
+  "@busyTaskAsking": {
+    "description": "name is a whale, title a task.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "busyAsking": "{name} needs an answer from you",
+  "@busyAsking": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyAnswering": "{name} is answering",
+  "@busyAnswering": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyCommands": "{name} still has commands running",
+  "@busyCommands": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyCleanup": "{name} is cleaning up its memory",
+  "@busyCleanup": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyThreadAsking": "{name} needs an answer from you in a thread",
+  "@busyThreadAsking": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyThreadAnswering": "{name} is answering in a thread",
+  "@busyThreadAnswering": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyThreadCommands": "{name} still has commands running in a thread",
+  "@busyThreadCommands": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyThreadCleanup": "{name} is cleaning up its memory in a thread",
+  "@busyThreadCleanup": {
+    "description": "name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "busyRoutine": "The routine “{title}” is about to run",
+  "@busyRoutine": {
+    "description": "title is the routine.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "busyUnreadable": "The records can’t be read, so mywhale won’t restart now",
+  "@busyUnreadable": {
+    "description": "Stands alone."
+  },
+  "busyOpening": "mywhale is still opening",
+  "@busyOpening": {
+    "description": "Stands alone."
+  },
+  "busyReopening": "mywhale is about to reopen",
+  "@busyReopening": {
+    "description": "Stands alone."
+  },
+  "busySending": "A message is being sent",
+  "@busySending": {
+    "description": "Stands alone."
+  },
+  "notifySome": "{count, plural, one {{name}: # thing} other {{name}: # things}}",
+  "@notifySome": {
+    "description": "Several of one whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyNeedsYou": "{count, plural, one {# thing needs an answer from you} other {# things need an answer from you}}",
+  "@notifyNeedsYou": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyTaskDone": "{count, plural, one {# task is done} other {# tasks are done}}",
+  "@notifyTaskDone": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyTaskFailed": "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}",
+  "@notifyTaskFailed": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyRoutineDone": "{count, plural, one {# routine has run} other {# routines have run}}",
+  "@notifyRoutineDone": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyOverLimit": "{count, plural, one {# piece of work stopped at a limit} other {# pieces of work stopped at a limit}}",
+  "@notifyOverLimit": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "errorNotReady": "mywhale isn’t ready yet. Try again in a moment.",
+  "@errorNotReady": {
+    "description": "The engine is still starting."
+  },
+  "errorNotLast": "Only your last message can be edited.",
+  "@errorNotLast": {
+    "description": "Editing a message."
+  },
+  "errorEmpty": "Write something first.",
+  "@errorEmpty": {
+    "description": "Sending or saving nothing."
+  },
+  "errorStillRunning": "A command it started won’t stop, so it can’t be deleted yet.",
+  "@errorStillRunning": {
+    "description": "Deleting a whale."
+  },
+  "errorOwnFolder": "mywhale keeps its own records in there. Choose a folder further in.",
+  "@errorOwnFolder": {
+    "description": "Adding a folder."
+  },
+  "errorNoFolder": "This folder can’t be found.",
+  "@errorNoFolder": {
+    "description": "Adding a folder."
+  },
+  "errorOneAnswer": "Choose only one answer.",
+  "@errorOneAnswer": {
+    "description": "Answering a question."
+  },
+  "errorTaskGoesOn": "It’s still working on this. There’s no need to approve it again.",
+  "@errorTaskGoesOn": {
+    "description": "Approving again."
+  },
+  "errorNoThread": "You can’t start a thread here.",
+  "@errorNoThread": {
+    "description": "Opening a thread."
+  },
+  "errorUnfinished": "Wait until it has finished writing, then reply.",
+  "@errorUnfinished": {
+    "description": "Opening a thread."
+  },
+  "errorOldSystem": "Computer use needs macOS 14 or later.",
+  "@errorOldSystem": {
+    "description": "Turning computer use on."
+  },
+  "errorSkillContent": "Something in the form isn’t right, or it’s too long.",
+  "@errorSkillContent": {
+    "description": "Saving a skill."
+  },
+  "errorSkillName": "Another skill already has this short name.",
+  "@errorSkillName": {
+    "description": "Saving a skill."
+  },
+  "errorSkillSource": "Choose messages from one chat only.",
+  "@errorSkillSource": {
+    "description": "Having a skill written."
+  },
+  "errorDraftState": "This draft was already decided on, or isn’t finished yet.",
+  "@errorDraftState": {
+    "description": "Keeping a skill."
+  },
+  "errorSkillChanged": "The skill has changed since, so this draft no longer fits.",
+  "@errorSkillChanged": {
+    "description": "Keeping a skill."
+  },
+  "errorSkillGone": "This skill is gone.",
+  "@errorSkillGone": {
+    "description": "Any action on a skill."
+  },
+  "errorSecretLeft": "That worked, but the old key couldn’t be deleted from your keychain.",
+  "@errorSecretLeft": {
+    "description": "Changing a connector."
+  },
+  "errorPlainSecret": "Put the key in a field of its own and mark it Secret. It can’t be part of the command, the address or an ordinary field.",
+  "@errorPlainSecret": {
+    "description": "Saving a connector."
+  },
+  "errorInsecure": "Keys are only sent to https addresses, or to this Mac.",
+  "@errorInsecure": {
+    "description": "Saving a connector."
+  },
+  "errorDefinition": "Something isn’t filled in right. Check the name, the address and the name of each key.",
+  "@errorDefinition": {
+    "description": "Saving a connector."
+  },
+  "errorNoSecret": "One of the keys is still empty.",
+  "@errorNoSecret": {
+    "description": "Saving a connector."
+  },
+  "errorConnectorName": "Another connector already has this short name.",
+  "@errorConnectorName": {
+    "description": "Saving a connector."
+  },
+  "errorConnectorChanged": "It changed during the test. Try again.",
+  "@errorConnectorChanged": {
+    "description": "Testing a connector."
+  },
+  "errorConnectorGone": "This connector or tool is gone.",
+  "@errorConnectorGone": {
+    "description": "Any action on a connector."
+  },
+  "errorTaskOver": "This task has already ended.",
+  "@errorTaskOver": {
+    "description": "Any action on a task."
+  },
+  "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
+  "@errorOverLimit": {
+    "description": "Continuing a task."
+  },
+  "errorLimits": "A limit must be above 0.",
+  "@errorLimits": {
+    "description": "Setting a limit."
+  },
+  "errorTaskGone": "This task is gone.",
+  "@errorTaskGone": {
+    "description": "Any action on a task."
+  },
+  "errorRoutineGone": "This routine is gone.",
+  "@errorRoutineGone": {
+    "description": "Any action on a routine."
+  },
+  "errorRoutineEmpty": "Fill in both the name and what to do.",
+  "@errorRoutineEmpty": {
+    "description": "Saving a routine."
+  },
+  "errorZone": "This time zone isn’t known.",
+  "@errorZone": {
+    "description": "Saving a routine."
+  },
+  "errorTrigger": "Choose when it should run.",
+  "@errorTrigger": {
+    "description": "Saving a routine."
+  },
+  "errorCron": "This time doesn’t make sense.",
+  "@errorCron": {
+    "description": "Saving a routine."
+  },
+  "errorTooOften": "That’s too often. Leave at least 5 minutes in between.",
+  "@errorTooOften": {
+    "description": "Saving a routine."
+  },
+  "errorPast": "This time has already passed.",
+  "@errorPast": {
+    "description": "Saving a routine."
+  },
+  "errorCap": "A limit can’t be below 0.",
+  "@errorCap": {
+    "description": "Saving a routine."
+  },
+  "errorStale": "It takes at least 1 minute to count as late.",
+  "@errorStale": {
+    "description": "Saving a routine."
+  },
+  "errorTooMany": "It already has 50 routines. Delete a few first.",
+  "@errorTooMany": {
+    "description": "Saving a routine."
+  },
+  "errorRunActive": "The run before hasn’t finished.",
+  "@errorRunActive": {
+    "description": "Running a routine now."
+  },
+  "errorWhaleName": "Another whale already has this name.",
+  "@errorWhaleName": {
+    "description": "Saving a whale."
+  },
+  "errorWhaleNameless": "Give it a name first.",
+  "@errorWhaleNameless": {
+    "description": "Saving a whale, a skill or a connector."
+  },
+  "errorMainWhale": "The main whale can’t be deleted.",
+  "@errorMainWhale": {
+    "description": "Deleting a whale."
+  },
+  "errorWhaleGone": "This whale is gone.",
+  "@errorWhaleGone": {
+    "description": "Any action on a whale."
+  },
+  "errorMessageGone": "This message is gone.",
+  "@errorMessageGone": {
+    "description": "Any action on a message."
+  },
+  "errorNoResend": "This message doesn’t need to be sent again.",
+  "@errorNoResend": {
+    "description": "Sending a message again."
+  },
+  "errorDecided": "You’ve already decided on this.",
+  "@errorDecided": {
+    "description": "Approving or denying."
+  },
+  "errorAskGone": "This is no longer there.",
+  "@errorAskGone": {
+    "description": "Approving or denying."
+  },
+  "errorNoAnswer": "Write an answer first.",
+  "@errorNoAnswer": {
+    "description": "Answering a question."
+  },
+  "errorReapproved": "You’ve already approved this again.",
+  "@errorReapproved": {
+    "description": "Approving again."
+  },
+  "errorMindFull": "There’s no room for more things always in mind. Turn a few off first.",
+  "@errorMindFull": {
+    "description": "Turning “Always in mind” on."
+  },
+  "errorMindOutside": "What comes from outside content can’t always be in mind.",
+  "@errorMindOutside": {
+    "description": "Turning “Always in mind” on."
+  },
+  "errorMindUnconfirmed": "It worked this out itself. Confirm it first.",
+  "@errorMindUnconfirmed": {
+    "description": "Turning “Always in mind” on."
+  },
+  "errorSuperseded": "This memory has been replaced by a newer one.",
+  "@errorSuperseded": {
+    "description": "Any action on a memory."
+  },
+  "errorConflict": "It was changed again since, so this can’t be undone.",
+  "@errorConflict": {
+    "description": "Undoing a change to a memory."
+  },
+  "errorMemoryGone": "This memory is gone.",
+  "@errorMemoryGone": {
+    "description": "Any action on a memory."
+  },
+  "errorForgotten": "This memory is already forgotten.",
+  "@errorForgotten": {
+    "description": "Any action on a memory."
+  },
+  "errorNoReview": "It isn’t waiting for you to look at it.",
+  "@errorNoReview": {
+    "description": "Any action on a task."
+  },
+  "errorRestarting": "mywhale is about to reopen. Try again once it’s back.",
+  "@errorRestarting": {
+    "description": "Sending while an update goes on."
+  },
+  "errorEngine": "mywhale couldn’t get going: {reason}",
+  "@errorEngine": {
+    "description": "Shown on opening. reason is an error in English.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errorHarnessFirst": "DeepSeek Harness isn’t there. Install it before you sign in.",
+  "@errorHarnessFirst": {
+    "description": "After clicking Sign In."
+  },
+  "errorCreatedUnread": "It was made, but can’t be read.",
+  "@errorCreatedUnread": {
+    "description": "Making a whale."
+  },
+  "errorFileGone": "The file is gone. It may have been moved or deleted.",
+  "@errorFileGone": {
+    "description": "Opening a file."
+  },
+  "errorShortName": "A short name has only lowercase letters, numbers and hyphens in between.",
+  "@errorShortName": {
+    "description": "Saving a skill or a connector."
+  },
+  "errorSkillWhen": "Say when to use it.",
+  "@errorSkillWhen": {
+    "description": "Saving a skill."
+  },
+  "errorSkillHow": "Write down the steps.",
+  "@errorSkillHow": {
+    "description": "Saving a skill."
+  },
+  "errorSkillLong": "This is too long. Move the details into a file that comes with it.",
+  "@errorSkillLong": {
+    "description": "Saving a skill."
+  },
+  "errorProgram": "Enter the command to run.",
+  "@errorProgram": {
+    "description": "Saving a connector."
+  },
+  "errorAddress": "The address must start with https:// or http://.",
+  "@errorAddress": {
+    "description": "Saving a connector."
+  },
+  "errorAttach": "{name} can’t be added: {reason}",
+  "@errorAttach": {
+    "description": "Sending a message with files. reason is an error in English.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errorDraftUnsaved": "Your draft wasn’t saved: {reason}",
+  "@errorDraftUnsaved": {
+    "description": "While writing a message. reason is an error in English.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "missedNotWritten": "Its skills folder can’t be written to",
+  "@missedNotWritten": {
+    "description": "A skill that did not reach a whale."
+  },
+  "missedTampered": "Something else changed its file. Try again to put it right",
+  "@missedTampered": {
+    "description": "A skill that did not reach a whale."
+  },
+  "missedNotTaken": "It wasn’t picked up",
+  "@missedNotTaken": {
+    "description": "A skill that did not reach a whale."
+  },
+  "missedNotTakenDetail": "The file is in place, but DeepSeek Harness doesn’t list it",
+  "@missedNotTakenDetail": {
+    "description": "The same in full."
+  },
+  "plugNoProgram": "This program isn’t on this Mac",
+  "@plugNoProgram": {
+    "description": "A connector that did not connect."
+  },
+  "plugNoAnswer": "It didn’t answer in time",
+  "@plugNoAnswer": {
+    "description": "A connector that did not connect."
+  },
+  "plugMoved": "Its address has changed. Use the new one in the original message",
+  "@plugMoved": {
+    "description": "A connector that did not connect."
+  },
+  "plugKeychain": "Its key can’t be read from your keychain",
+  "@plugKeychain": {
+    "description": "A connector that did not connect."
+  },
+  "plugWrongKey": "The key is wrong or has expired",
+  "@plugWrongKey": {
+    "description": "A connector that did not connect."
+  },
+  "plugNoRight": "The key is wrong or isn’t allowed to do this",
+  "@plugNoRight": {
+    "description": "A connector that did not connect."
+  },
+  "plugFailed": "It didn’t connect",
+  "@plugFailed": {
+    "description": "A connector that did not connect."
+  },
+  "readFailed": "Couldn’t read {what}: {reason}",
+  "@readFailed": {
+    "description": "Message about one of the following. reason is an error in English.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "readWhales": "the list of whales",
+  "@readWhales": {
+    "description": "Goes into readFailed."
+  },
+  "readChat": "the chat",
+  "@readChat": {
+    "description": "Goes into readFailed."
+  },
+  "readTaskChat": "what happened in the task",
+  "@readTaskChat": {
+    "description": "Goes into readFailed."
+  },
+  "readThread": "the thread",
+  "@readThread": {
+    "description": "Goes into readFailed."
+  },
+  "readDraft": "your draft",
+  "@readDraft": {
+    "description": "Goes into readFailed."
+  },
+  "readSearch": "the search results",
+  "@readSearch": {
+    "description": "Goes into readFailed."
+  },
+  "readTasks": "the tasks",
+  "@readTasks": {
+    "description": "Goes into readFailed."
+  },
+  "readRoutines": "the routines",
+  "@readRoutines": {
+    "description": "Goes into readFailed."
+  },
+  "readRuns": "the past runs",
+  "@readRuns": {
+    "description": "Goes into readFailed."
+  },
+  "readFiles": "the files",
+  "@readFiles": {
+    "description": "Goes into readFailed."
+  },
+  "readMemory": "the memories",
+  "@readMemory": {
+    "description": "Goes into readFailed."
+  },
+  "readCleanups": "the cleanup history",
+  "@readCleanups": {
+    "description": "Goes into readFailed."
+  },
+  "readInbox": "what’s waiting for you",
+  "@readInbox": {
+    "description": "Goes into readFailed."
+  },
+  "readSkills": "the skills",
+  "@readSkills": {
+    "description": "Goes into readFailed."
+  },
+  "readSkillDrafts": "the skill drafts",
+  "@readSkillDrafts": {
+    "description": "Goes into readFailed."
+  },
+  "readItsSkills": "its skills",
+  "@readItsSkills": {
+    "description": "Goes into readFailed."
+  },
+  "readSkillUsers": "which whales have this skill",
+  "@readSkillUsers": {
+    "description": "Goes into readFailed."
+  },
+  "readConnectors": "the connectors",
+  "@readConnectors": {
+    "description": "Goes into readFailed."
+  },
+  "readItsConnectors": "its connectors",
+  "@readItsConnectors": {
+    "description": "Goes into readFailed."
+  },
+  "readComputer": "the switches for computer use",
+  "@readComputer": {
+    "description": "Goes into readFailed."
+  },
+  "readFolders": "the folders",
+  "@readFolders": {
+    "description": "Goes into readFailed."
+  },
+  "readLimits": "the limits",
+  "@readLimits": {
+    "description": "Goes into readFailed."
+  },
+  "readUsage": "today’s usage",
+  "@readUsage": {
+    "description": "Goes into readFailed."
+  },
+  "readNotices": "the switches for notifications",
+  "@readNotices": {
+    "description": "Goes into readFailed."
+  }
+}

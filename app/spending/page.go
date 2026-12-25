@@ -286,7 +286,7 @@ func limit(title string, get func() int64, set func(int64) error, worth func(lim
 }
 
 // bare 是花了多少，不带单位，后面还要写一次的时候用。
-func bare(n int64) string { return strings.TrimSuffix(kit.Tokens(n), " token") }
+func bare(n int64) string { return kit.Amount(n) }
 
 const wan = 10_000
 

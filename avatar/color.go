@@ -15,11 +15,11 @@ type Color struct {
 // ParseColor 读 #RRGGBB。
 func ParseColor(hex string) (Color, error) {
 	if len(hex) != 7 || hex[0] != '#' {
-		return Color{}, fmt.Errorf("avatar: 颜色要写成 #RRGGBB，收到 %q", hex)
+		return Color{}, fmt.Errorf("avatar: a color is written #RRGGBB, got %q", hex)
 	}
 	v, err := strconv.ParseUint(hex[1:], 16, 32)
 	if err != nil {
-		return Color{}, fmt.Errorf("avatar: 颜色要写成 #RRGGBB，收到 %q", hex)
+		return Color{}, fmt.Errorf("avatar: a color is written #RRGGBB, got %q", hex)
 	}
 	return Color{uint8(v >> 16), uint8(v >> 8), uint8(v), 1}, nil
 }

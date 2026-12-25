@@ -138,7 +138,7 @@ func (h *house) build() error {
 func (h *house) settled() {
 	h.once.Do(func() {
 		if err := h.launch.Confirm(); err != nil {
-			h.log(fmt.Errorf("更新没收好尾：%w", err))
+			h.log(fmt.Errorf("finishing the update: %w", err))
 		}
 		h.work.Go(func() {
 			// 它很快，dsh 是它自己另外去起的。

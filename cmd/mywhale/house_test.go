@@ -14,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/cmd/mywhale/demo"
@@ -269,7 +270,7 @@ func TestParse(t *testing.T) {
 		{"-data /Users/x/Library/../Library/Application%20Support/mywhale", home, ""},
 		{"-harness fake", "", "-data"},
 		{"-harness fake -data /tmp/a", "/tmp/a", ""},
-		{"-harness other", "", "只认"},
+		{"-harness other", "", "dsh or fake"},
 		{"-fake", home + "-fake", ""},
 		{"-fake -data /tmp/a", "/tmp/a", ""},
 		{"-fake=busy -data /tmp/a", "/tmp/a", ""},

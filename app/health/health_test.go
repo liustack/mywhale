@@ -1,6 +1,10 @@
 package health
 
-import "testing"
+import (
+	"testing"
+
+	_ "github.com/liustack/mywhale/app/apptest"
+)
 
 // 少一条说法，界面上就是一条空的。没装的那种占满整页，可以另外写。
 func TestEveryProblemHasWords(t *testing.T) {

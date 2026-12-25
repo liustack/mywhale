@@ -9,13 +9,15 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
 // Command 是一个命令。菜单、快捷键和 Cmd+K 都从同一张表来，不会各说各的。
 type Command struct {
-	ID    string
-	Title string
+	ID string
+	// Title 是它此刻的名字，会跟着语言变，有的还跟着界面变。
+	Title func() string
 	Icon  string
 	Key   ui.KeyShortcut
 	// Ready 报告这会儿能不能做，nil 是一直能。不能做的在菜单里置灰。
@@ -23,34 +25,27 @@ type Command struct {
 	// On 是开关类命令现在开着没有，nil 是不是开关。
 	On func() bool
 	Do func()
-	// Name 是会变的名字，nil 就一直用 Title。
-	Name func() string
 	// Face 是它在菜单里的头像，nil 就用 Icon。
 	Face func() whales.Look
 }
 
-// label 是它此刻的名字。
-func (k Command) label() string {
-	if k.Name != nil {
-		return k.Name()
-	}
-	return k.Title
-}
-
 func key(m ui.Modifiers, k ui.Key) ui.KeyShortcut { return ui.KeyShortcut{Mods: m, Key: k} }
 
-// 菜单里的分组。
+// menuID 是菜单栏上的一个菜单。
+type menuID uint8
+
 const (
-	MenuFile  = "鲸鱼"
-	MenuTalk  = "对话"
-	MenuView  = "显示"
-	MenuApp   = "mywhale"
-	MenuGoing = "前往"
+	menuApp menuID = iota
+	menuWhale
+	menuChat
+	menuView
+	menuGo
 )
 
 // Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。
 type Group struct {
-	Title    string
+	id       menuID
+	Title    func() string
 	Commands []Command
 }
 
@@ -72,7 +67,7 @@ func (w *Window) Commands() []Group {
 	decide := func(yes bool) func() {
 		return func() {
 			if w.at.Peek() == 0 {
-				kit.Tell("没成", w.inbox.Decide(yes))
+				kit.Tell(locales.CommonFailed(), w.inbox.Decide(yes))
 				return
 			}
 			now := ui.Untrack(t)
@@ -85,81 +80,81 @@ func (w *Window) Commands() []Group {
 			if yes {
 				do = w.drafts.Approve
 			}
-			kit.Tell("没成", do(id))
+			kit.Tell(locales.CommonFailed(), do(id))
 		}
 	}
-	side := func(i int, name string) func() string {
+	side := func(i int, show, hide func() string) func() string {
 		return func() string {
 			if w.sides[i] != nil && w.sides[i].open.Get() {
-				return "收起" + name
+				return hide()
 			}
-			return "展开" + name
+			return show()
 		}
 	}
 	move := func(step int) Command {
 		return Command{Ready: func() bool { return w.hasTalk() && w.Roster.CanMove(w.whale.Get(), step) }, Do: func() { w.Roster.Move(w.whale.Peek(), step) }}
 	}
 	up, down := move(-1), move(1)
-	up.ID, up.Icon, up.Title, up.Key = "up", "arrow.up", "往上挪", key(ui.Cmd|ui.Alt, ui.KeyUp)
-	down.ID, down.Icon, down.Title, down.Key = "down", "arrow.down", "往下挪", key(ui.Cmd|ui.Alt, ui.KeyDown)
+	up.ID, up.Icon, up.Title, up.Key = "up", "arrow.up", locales.MenuMoveUp, key(ui.Cmd|ui.Alt, ui.KeyUp)
+	down.ID, down.Icon, down.Title, down.Key = "down", "arrow.down", locales.MenuMoveDown, key(ui.Cmd|ui.Alt, ui.KeyDown)
 	return []Group{
-		{MenuApp, []Command{
-			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("", 0) }},
-			w.library("skills", "技能…", PaneSkills),
-			w.library("connectors", "连接器…", PaneConnectors),
+		{menuApp, func() string { return "mywhale" }, []Command{
+			{ID: "update", Icon: "arrow.down.circle", Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
+			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("", 0) }},
+			w.library("skills", locales.MenuSkills, PaneSkills),
+			w.library("connectors", locales.MenuConnectors, PaneConnectors),
 		}},
-		{MenuFile, []Command{
-			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
+		{menuWhale, locales.MenuWhale, []Command{
+			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
 			{},
-			{ID: "rename", Icon: "pencil", Title: "名字和职责…", Ready: w.hasTalk, Do: func() { w.naming.Edit(w.Roster.Peek(w.whale.Peek())) }},
-			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
+			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.naming.Edit(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "pin", Icon: "pin", Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
-				kit.Tell("没改成", w.sv.Whales.SetPinned(k.ID, !k.Pinned))
+				kit.Tell(locales.CommonNotChanged(), w.sv.Whales.SetPinned(k.ID, !k.Pinned))
 			}},
 			up,
 			down,
 			{},
-			{ID: "routine", Icon: kit.Routine, Title: "新例行任务…", Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
-			{ID: "files", Icon: kit.Artifact, Title: "全部产物", Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
+			{ID: "routine", Icon: kit.Routine, Title: locales.MenuNewRoutine, Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
+			{ID: "files", Icon: kit.Artifact, Title: locales.MenuAllFiles, Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
 			{},
-			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
-		{MenuTalk, []Command{
-			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
-			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
-			{ID: "aside", Icon: kit.Thread, Title: "在最新一条下面另开一串", Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
+		{menuChat, locales.MenuChat, []Command{
+			{ID: "stop", Icon: "stop", Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
+			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
+			{ID: "aside", Icon: kit.Thread, Title: locales.MenuThreadLatest, Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
 				w.turn(leaf{kind: asideLeaf, id: ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
 			}},
-			{ID: "learn", Icon: kit.Skill, Title: "把最近这段做法存成技能…", Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
+			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
 			}},
-			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
-			{ID: "peek", Icon: "eye", Title: "快速查看产物", Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
+			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
+			{ID: "peek", Icon: "eye", Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
-			{ID: "approve", Icon: "checkmark", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
-			{ID: "deny", Icon: "xmark", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
+			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
+			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
-			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
+			{ID: "find", Icon: "magnifyingglass", Title: locales.MenuFind, Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
+			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
 			{},
-			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: "记忆的整理记录…", Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
+			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
-		{MenuView, []Command{
-			{ID: "left", Icon: "sidebar.left", Title: "收起左栏", Name: side(0, "左栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
-			{ID: "right", Icon: "sidebar.right", Title: "收起右栏", Name: side(1, "右栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
+		{menuView, locales.MenuView, []Command{
+			{ID: "left", Icon: "sidebar.left", Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
+			{ID: "right", Icon: "sidebar.right", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
-			{ID: "bigger", Icon: "textformat.size.larger", Title: "放大字", Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
-			{ID: "smaller", Icon: "textformat.size.smaller", Title: "缩小字", Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
-			{ID: "standard", Icon: "textformat.size", Title: "标准大小", Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
+			{ID: "bigger", Icon: "textformat.size.larger", Title: locales.MenuBigger, Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
+			{ID: "smaller", Icon: "textformat.size.smaller", Title: locales.MenuSmaller, Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
+			{ID: "standard", Icon: "textformat.size", Title: locales.MenuStandardSize, Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
 		}},
-		{MenuGoing, w.places()},
+		{menuGo, locales.MenuGo, w.places()},
 	}
 }
 
 // library 是直接打开设置里一页的命令，图标和左边那一列里的一样。
-func (w *Window) library(id, title string, at Pane) Command {
+func (w *Window) library(id string, title func() string, at Pane) Command {
 	icon := ""
 	for _, p := range panes {
 		if p.id == at {
@@ -172,19 +167,19 @@ func (w *Window) library(id, title string, at Pane) Command {
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
-		{ID: "jump", Icon: "magnifyingglass", Title: "搜索和跳转…", Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
+		{ID: "jump", Icon: "magnifyingglass", Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
 		{},
-		{ID: "inbox", Icon: kit.Inbox, Title: "等你处理", Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(0) }},
+		{ID: "inbox", Icon: kit.Inbox, Title: locales.MenuInbox, Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(0) }},
 	}
 	keys := [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range keys {
-		out = append(out, Command{ID: fmt.Sprintf("whale-%d", i+1), Icon: kit.Whale, Title: "第 " + kit.Count1(i+1) + " 头鲸鱼", Key: key(ui.Cmd, k),
+		out = append(out, Command{ID: fmt.Sprintf("whale-%d", i+1), Icon: kit.Whale, Key: key(ui.Cmd, k),
 			Ready: func() bool { return i < len(w.Roster.All.Get()) },
-			Name: func() string {
+			Title: func() string {
 				if all := w.Roster.All.Get(); i < len(all) {
 					return all[i].Name
 				}
-				return "第 " + kit.Count1(i+1) + " 头鲸鱼"
+				return locales.MenuNthWhale(i + 1)
 			},
 			Face: func() whales.Look {
 				if all := w.Roster.All.Get(); i < len(all) {

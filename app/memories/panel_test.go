@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/theme"
 )

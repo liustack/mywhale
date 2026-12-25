@@ -70,4 +70,5 @@ func cut(t string, n int) string {
 }
 
 // sentence joins a heading and free text without doubling the full stop.
+// i18n: the full stops of both languages
 func sentence(t string) string { return strings.TrimRight(oneLine(t), ".。") }

@@ -129,7 +129,7 @@ func points(s string) []Point {
 func number(s string) float64 {
 	v, err := strconv.ParseFloat(s, 64)
 	if err != nil {
-		panic("avatar: 坐标写错了: " + s)
+		panic("avatar: malformed coordinates: " + s)
 	}
 	return v
 }

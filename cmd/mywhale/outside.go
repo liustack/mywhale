@@ -28,7 +28,7 @@ func newHerald(show func(context.Context, mygo.NotificationOptions) error, log f
 	return &herald{show: show, log: log, todo: make(chan engine.Notification, 100)}
 }
 
-var errTooMany = errors.New("通知攒得太多，这一条没弹")
+var errTooMany = errors.New("too many notifications are waiting, this one is left out")
 
 // Notify 是给引擎的，立刻返回。没弹成的由 run 说。
 func (h *herald) Notify(_ context.Context, n engine.Notification) error {
@@ -65,7 +65,7 @@ func (h *herald) run(ctx context.Context, blocked func(bool)) {
 			case errors.Is(err, mygo.ErrNotificationsDenied):
 				blocked(true)
 			case err != nil:
-				h.log(fmt.Errorf("通知没弹出来：%w", err))
+				h.log(fmt.Errorf("notification: %w", err))
 			default:
 				blocked(false)
 			}
@@ -76,7 +76,7 @@ func (h *herald) run(ctx context.Context, blocked func(bool)) {
 // banner 真的弹一条。没打成应用时系统不收，照实说。
 func banner(ctx context.Context, n mygo.NotificationOptions) error {
 	if !mygo.NotificationsSupported() {
-		return errors.New("要打包成应用才弹得了")
+		return errors.New("notifications need the packaged app")
 	}
 	return mygo.NewNotification(n).ShowContext(ctx)
 }

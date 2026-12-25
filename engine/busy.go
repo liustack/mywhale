@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -25,15 +24,30 @@ type BusyReport struct {
 	Reasons []BusyReason // the long tasks first
 }
 
-// BusyReason is one thing to wait for.
+// BusyWith is what something is at that must not be cut off.
+type BusyWith string
+
+const (
+	BusyAsking     BusyWith = "asking"     // waits for an answer or an approval from the user
+	BusyAnswering  BusyWith = "answering"  // is answering a message, or about to
+	BusyCommands   BusyWith = "commands"   // has commands running that it left behind
+	BusyTidying    BusyWith = "tidying"    // is tidying up its memory
+	BusyTask       BusyWith = "task"       // a long task is at work
+	BusyRoutine    BusyWith = "routine"    // a routine is about to run
+	BusyUnreadable BusyWith = "unreadable" // the records cannot be read, so nobody knows. Only from Hold
+)
+
+// BusyReason is one thing to wait for. The interface puts it into words.
 type BusyReason struct {
+	What      BusyWith
 	WhaleID   int64
 	TaskID    int64 // 0 unless it is a long task
 	RoutineID int64 // 0 unless it is a routine about to run
 	ThreadID  int64 // 0 unless it is in the thread under a message
 	// ForUser says that it waits for the user, and may do so for long.
 	ForUser bool
-	Text    string // for the user, such as "小蓝正在做「整理发票」"
+	Whale   string // its name
+	Title   string // of the long task or the routine
 }
 
 // Busy says what would be cut off if the application closed now: long tasks,
@@ -52,11 +66,11 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 	}
 	e.workStates.Range(func(_, v any) bool {
 		s := v.(workState)
-		r := BusyReason{WhaleID: s.whale, TaskID: s.task, Text: fmt.Sprintf("%s正在做「%s」", names[s.whale], s.title)}
+		r := BusyReason{WhaleID: s.whale, TaskID: s.task, What: BusyTask, Whale: names[s.whale], Title: s.title}
 		switch s.phase {
 		case task.Running:
 		case task.AwaitingApproval, task.AwaitingAnswer:
-			r.ForUser, r.Text = true, fmt.Sprintf("%s的「%s」在等你拿主意", names[s.whale], s.title)
+			r.ForUser, r.What = true, BusyAsking
 		default:
 			return true
 		}
@@ -66,13 +80,13 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 	slices.SortFunc(out.Reasons, func(a, b BusyReason) int { return cmp.Compare(a.TaskID, b.TaskID) })
 	for _, w := range all {
 		if at, ok := e.chatsAt.Load(who{whale: w.ID}); ok && at != atRest {
-			out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, ForUser: at == atAsking, Text: w.Name + string(at.(chatAt))})
+			out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, ForUser: at == BusyAsking, What: at.(BusyWith), Whale: w.Name})
 		}
 	}
 	var aside []BusyReason
 	e.chatsAt.Range(func(k, v any) bool {
-		if w, at := k.(who), v.(chatAt); w.thread != 0 && at != atRest {
-			aside = append(aside, BusyReason{WhaleID: w.whale, ThreadID: w.thread, ForUser: at == atAsking, Text: names[w.whale] + "在消息串里" + string(at)})
+		if w, at := k.(who), v.(BusyWith); w.thread != 0 && at != atRest {
+			aside = append(aside, BusyReason{WhaleID: w.whale, ThreadID: w.thread, ForUser: at == BusyAsking, What: at, Whale: names[w.whale]})
 		}
 		return true
 	})
@@ -89,7 +103,7 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 			}
 			for _, r := range list {
 				if !r.Next.IsZero() && !r.Next.After(now.Add(soon)) {
-					out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, RoutineID: r.ID, Text: fmt.Sprintf("例行任务「%s」马上到点", r.Title)})
+					out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, RoutineID: r.ID, What: BusyRoutine, Whale: w.Name, Title: r.Title})
 				}
 			}
 		}
@@ -99,12 +113,12 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 }
 
 // Hold keeps anything new from starting, if nothing is under way. When
-// something is, busy says what, for the user, and nothing is held. What comes
-// in while it is held waits for release. It is what an updater asks before it
-// closes the application.
-func (e *Engine) Hold() (release func(), busy string) {
+// something is, busy says what and nothing is held. What comes in while it is
+// held waits for release. It is what an updater asks before it closes the
+// application.
+func (e *Engine) Hold() (release func(), busy []BusyReason) {
 	if !e.isOpen() {
-		return func() {}, ""
+		return func() {}, nil
 	}
 	// The schedule starts runs, so it stands still meanwhile. For everything
 	// else the gate is shut first and then looked behind: what got through
@@ -113,14 +127,10 @@ func (e *Engine) Hold() (release func(), busy string) {
 		e.keeper.bar(true)
 		r, err := e.Busy(e.ctx)
 		if err != nil {
-			busy = "记录读不出来，先不重启"
+			busy = []BusyReason{{What: BusyUnreadable}}
 			return err
 		}
-		texts := make([]string, 0, len(r.Reasons))
-		for _, x := range r.Reasons {
-			texts = append(texts, x.Text)
-		}
-		busy = strings.Join(texts, "、")
+		busy = r.Reasons
 		return nil
 	})
 	if err != nil {
@@ -133,34 +143,27 @@ func (e *Engine) Hold() (release func(), busy string) {
 		}
 		e.schedule.post(e.schedule.look)
 	}
-	if busy != "" {
+	if len(busy) > 0 {
 		free()
 		return nil, busy
 	}
-	return sync.OnceFunc(free), ""
+	return sync.OnceFunc(free), nil
 }
 
-// chatAt is what a whale is at in its chat, in words that follow its name.
-type chatAt string
+// atRest is a whale that is at nothing in its chat.
+const atRest BusyWith = ""
 
-const (
-	atRest      chatAt = ""
-	atAsking    chatAt = "在等你拿主意"
-	atAnswering chatAt = "正在回话"
-	atCommands  chatAt = "还有命令在跑"
-	atTidying   chatAt = "在整理记忆"
-)
-
-func (c *conversation) at() chatAt {
+// at is what a whale is at in its chat.
+func (c *conversation) at() BusyWith {
 	switch {
 	case len(c.asks) > 0:
-		return atAsking
+		return BusyAsking
 	case c.round != nil || c.compacting:
-		return atTidying
+		return BusyTidying
 	case !c.atRest() || c.waking != nil || c.sending != nil || len(c.outbox) > 0 && !c.e.health.has(NoMemory, c.whale):
-		return atAnswering
+		return BusyAnswering
 	case len(c.jobs) > 0:
-		return atCommands
+		return BusyCommands
 	}
 	return atRest
 }

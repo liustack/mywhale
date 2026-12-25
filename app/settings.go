@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/computer"
@@ -15,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -36,20 +38,21 @@ const (
 // icon 是菜单里的线条图标，sign 和 ground 是左栏方块里的实心符号和底色。
 // 没有 id 的是一组的标题。
 var panes = []struct {
-	id          Pane
-	title, icon string
-	sign        string
-	ground      s.Color
+	id     Pane
+	title  func() string
+	icon   string
+	sign   string
+	ground s.Color
 }{
-	{PaneGeneral, "通用", "gearshape", "gear", theme.TileGray},
-	{PaneNotices, "通知", "bell", "bell.badge.fill", theme.TilePurple},
-	{PaneSpending, "花费", "chart.bar", "chart.bar.fill", theme.TileBlue},
-	{"", "鲸鱼能用的", "", "", s.Transparent},
-	{PaneSkills, "技能", "book.closed", "book.closed.fill", theme.TileIndigo},
-	{PaneConnectors, "连接器", "powerplug", "powerplug.fill", theme.TileGray},
-	{PaneBrowser, "浏览器", "globe", "globe", theme.TileBlue},
-	{PaneComputer, "操作电脑", "cursorarrow.click", "cursorarrow", theme.TileGray},
-	{PaneFolders, "文件夹", "folder", "folder.fill", theme.TileCyan},
+	{PaneGeneral, locales.SettingsGeneral, "gearshape", "gear", theme.TileGray},
+	{PaneNotices, locales.SettingsNotices, "bell", "bell.badge.fill", theme.TilePurple},
+	{PaneSpending, locales.SettingsSpending, "chart.bar", "chart.bar.fill", theme.TileBlue},
+	{"", locales.SettingsWhalesHeading, "", "", s.Transparent},
+	{PaneSkills, locales.SettingsSkills, "book.closed", "book.closed.fill", theme.TileIndigo},
+	{PaneConnectors, locales.SettingsConnectors, "powerplug", "powerplug.fill", theme.TileGray},
+	{PaneBrowser, locales.SettingsBrowser, "globe", "globe", theme.TileBlue},
+	{PaneComputer, locales.SettingsComputer, "cursorarrow.click", "cursorarrow", theme.TileGray},
+	{PaneFolders, locales.SettingsFolders, "folder", "folder.fill", theme.TileCyan},
 }
 
 // Settings 是设置窗口：应用自己的几项，和给鲸鱼用的东西的总库。某头鲸鱼正用着什么，
@@ -58,6 +61,11 @@ type Settings struct {
 	Summon *ui.Signal[ui.KeyShortcut] // 随时唤出窗口的快捷键
 	Login  *ui.Signal[bool]           // 开机时打开
 	Text   *ui.Signal[float32]        // 对话正文的字号，和主窗口是同一个
+	// Language 是选定的语言，空的是跟随系统。Languages 是能选的，SetLanguage 当场换。
+	// 选了什么由系统记着，和「系统设置」里给这个应用选的是同一个，所以这里不另存。
+	Language    *ui.Signal[string]
+	Languages   []string
+	SetLanguage func(tag string)
 	// Updates 是主窗口的更新，管自动更新的开关。
 	Updates *updates.Desk
 	// SetSummon 和 SetLogin 让改动生效，系统不答应就返回错误。
@@ -96,7 +104,7 @@ func (v *Settings) Go(p Pane) {
 }
 
 // Name 是这会儿那一页的名字，开窗时的标题。
-func (v *Settings) Name() string { return panes[v.row()].title }
+func (v *Settings) Name() string { return panes[v.row()].title() }
 
 func (v *Settings) build() {
 	if v.pages != nil {
@@ -157,7 +165,7 @@ func (v *Settings) bar(p *kit.Page) {
 	ui.Shortcut(0, ui.KeyEscape, back)
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 		ui.Show(deep, func() {
-			kit.Hinted(kit.IconButton("chevron.left", "返回", back), "返回", ui.Cmd, ui.KeyBracketLeft).Style(s.Margin(0, 0, 0, -theme.SM))
+			kit.Hinted(kit.IconButton("chevron.left", locales.CommonBack(), back), locales.CommonBack, ui.Cmd, ui.KeyBracketLeft).Style(s.Margin(0, 0, 0, -theme.SM))
 		})
 		ui.Text(p.Title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
 			if deep() {
@@ -221,13 +229,13 @@ func (v *Settings) side() {
 			})
 		}).Header(func(i int) bool { return panes[i].id == "" }).Select(at).SelectionColor(s.Transparent).
 			RowLabel(func(i int) string {
-				return whales.Say(panes[i].title, trouble(i))
+				return whales.Say(panes[i].title(), trouble(i))
 			}).
 			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 			RowHeight(theme.TrayRow)
 		ui.Effect(func() { list.RowHeight(theme.TrayRow * theme.Ratio()) })
 		// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
-		list.Label("设置").AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		list.Label(locales.SettingsLabel).AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	})
 }
 
@@ -244,24 +252,26 @@ func (v *Settings) row() int {
 // general 是应用自己的几项，很少改。
 func (v *Settings) general() *kit.Page {
 	at := ui.NewScrollState()
-	return &kit.Page{Title: func() string { return "通用" }, Body: func() {
-		row := func(title string, fn func()) {
+	return &kit.Page{Title: locales.SettingsGeneral, Body: func() {
+		row := func(title func() string, fn func()) {
 			kit.Still(theme.Row, func() {
 				ui.Text(title).Style(theme.Body, s.Grow(1))
 				fn()
 			})
 		}
-		kit.Leaf(at, "通用", func() {
+		kit.Leaf(at, locales.SettingsGeneral(), func() {
 			kit.Group("", "", func() {
-				row("文字大小", func() { sizes(v.Text) })
+				row(locales.GeneralLanguage, v.languages)
+				kit.Rule(theme.MD)
+				row(locales.GeneralTextSize, func() { sizes(v.Text) })
 			})
 			kit.Group("", "", func() {
-				row("唤出 mywhale", func() {
-					kit.ShortcutField(v.Summon, "唤出 mywhale", v.Recording, func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
+				row(locales.GeneralSummon, func() {
+					kit.ShortcutField(v.Summon, locales.GeneralSummon(), v.Recording, func() { kit.Tell(locales.CommonNotChanged(), v.SetSummon(v.Summon.Peek())) })
 				})
 				kit.Rule(theme.MD)
-				row("开机时打开", func() {
-					kit.Switch(v.Login.Get, "开机时打开", func(on bool) error {
+				row(locales.GeneralLogin, func() {
+					kit.Switch(v.Login.Get, locales.GeneralLogin(), func(on bool) error {
 						if err := v.SetLogin(on); err != nil {
 							return err
 						}
@@ -271,7 +281,7 @@ func (v *Settings) general() *kit.Page {
 				})
 				if v.updating() {
 					kit.Rule(theme.MD)
-					row("自动更新", func() { kit.Switch(v.Updates.Automatic, "自动更新", v.Updates.SetAutomatic) })
+					row(locales.GeneralAutoUpdate, func() { kit.Switch(v.Updates.Automatic, locales.GeneralAutoUpdate(), v.Updates.SetAutomatic) })
 				}
 			})
 		})
@@ -305,16 +315,36 @@ func (v *Settings) habit() spending.Habit {
 // updating 报告这里能不能更新，不能就没有那个开关。
 func (v *Settings) updating() bool { return v.Updates != nil && ui.Untrack(v.Updates.Works) }
 
+// languages 挑应用说哪种语言，每种都用它自己的话写，看不懂现在这种的人也找得到。
+func (v *Settings) languages() {
+	called := func(tag string) string {
+		if tag == "" {
+			return locales.GeneralLanguageSystem()
+		}
+		return i18n.Autonym(tag)
+	}
+	kit.PopUp(locales.GeneralLanguage(), func() string { return called(v.Language.Get()) }, func(m *ui.Menu) {
+		pick := func(tag string) {
+			kit.Pick(m, called(tag), v.Language.Peek() == tag, func() { v.Language.Set(tag); v.SetLanguage(tag) })
+		}
+		pick("")
+		m.Separator()
+		for _, tag := range v.Languages {
+			pick(tag)
+		}
+	}).Style(s.AlignSelf(s.Center))
+}
+
 // sizes 是文字大小的几档。两个窗口的字当场跟着变，不用另给样子看。
 func sizes(text *ui.Signal[float32]) {
 	at := ui.NewSignal(slices.Index(theme.TextSizes, text.Peek()))
 	ui.Watch(text.Get, func(now, _ float32) { at.Set(slices.Index(theme.TextSizes, now)) })
 	ui.Watch(at.Get, func(now, _ int) { text.Set(theme.TextSizes[now]) })
-	kit.Segments(at, "文字大小", "小", "标准", "大", "特大", "最大").Style(s.Width(theme.Pt(sizeWidth * float32(len(theme.TextSizes)))))
+	kit.Segments(at, locales.GeneralTextSize(), locales.GeneralSizeSmall(), locales.GeneralSizeStandard(), locales.GeneralSizeLarge(), locales.GeneralSizeLarger(), locales.GeneralSizeLargest()).Style(s.Width(theme.Pt(sizeWidth * float32(len(theme.TextSizes)))))
 }
 
-// sizeWidth 是文字大小那几段一段多宽。
-const sizeWidth float32 = 60
+// sizeWidth 是文字大小那几段一段多宽，放得下英文最长的那个词。
+const sizeWidth float32 = 72
 
 // fit 让窗口跟着字变宽变窄。正看着「通用」，多半是刚点了某一档，那一档要留在鼠标底下：
 // 它离右边多远算得出来，变了多少，右边就让出多少。别的时候左边不动。

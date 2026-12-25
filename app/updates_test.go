@@ -95,12 +95,17 @@ func (u *updater) Postpone(until time.Time) error {
 // updating 打开一个接着 u 的主窗口。
 func updating(t *testing.T, u *updater, news updates.News) *desk {
 	t.Helper()
+	return updatingIn(t, "zh-CN", u, news)
+}
+
+func updatingIn(t *testing.T, lang string, u *updater, news updates.News) *desk {
+	t.Helper()
 	world := fake.New(func() time.Time { return noon }, 0)
 	sv := world.Services()
 	sv.Updates, sv.News = u, news
 	d := &desk{world: world, win: app.NewWindow(sv, app.Saved{})}
 	d.Tester = ui.NewTesterWith(d.win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
-	d.SetLocale("zh-CN")
+	d.SetLocale(lang)
 	d.SetScale(2)
 	d.Advance(time.Second)
 	t.Cleanup(d.Close)

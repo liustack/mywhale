@@ -158,6 +158,28 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(version)) != "1.2.3" {
 		t.Errorf("Info.plist says version %q, %v", version, err)
 	}
+	// Without these macOS neither offers the language of the app in System
+	// Settings nor says its own words in it.
+	catalogs, err := filepath.Glob("../locales/*.json")
+	if err != nil || len(catalogs) < 2 {
+		t.Fatalf("the catalogs are %v, %v", catalogs, err)
+	}
+	listed, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleLocalizations", "json", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range catalogs {
+		tag := strings.TrimSuffix(filepath.Base(c), ".json")
+		if !strings.Contains(string(listed), `"`+tag+`"`) {
+			t.Errorf("Info.plist lists the languages %s, not %s", listed, tag)
+		}
+		if _, err := os.Stat(filepath.Join(bundle, "Contents", "Resources", tag+".lproj", "InfoPlist.strings")); err != nil {
+			t.Error(err)
+		}
+	}
+	if own, _ := exec.Command("/usr/bin/plutil", "-extract", "CFBundleDevelopmentRegion", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output(); strings.TrimSpace(string(own)) != "en" {
+		t.Errorf("the app's own language is %s", own)
+	}
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
 	}

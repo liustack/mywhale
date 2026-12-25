@@ -1,0 +1,6 @@
+{
+  "name": "mywhale",
+  "identifier": "com.liustack.mywhale",
+  "main": "./cmd/mywhale",
+  "i18n": { "dir": "locales", "source": "en" }
+}

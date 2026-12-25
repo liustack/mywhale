@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -108,7 +109,7 @@ func Switch(get func() bool, label string, set func(on bool) error) ui.Element {
 	return Toggle(on, label, func() {
 		if err := set(on.Peek()); err != nil {
 			on.Set(!on.Peek())
-			Tell("没改成", err)
+			Tell(locales.CommonNotChanged(), err)
 		}
 	})
 }
@@ -147,11 +148,11 @@ func Fact(icon, title, detail string, right func()) {
 }
 
 // 一样东西给了鲸鱼，到没到它手上，全应用只有这几种说法。好好的不写字，开关开着就够了。
-const (
-	NotInForce  = "没生效"
-	Unreachable = "连不上"
-	NextTalk    = "下次说话时生效" // 给了，还没轮到它换上
-)
+func NotInForce() string  { return locales.StateNotInForce() }
+func Unreachable() string { return locales.StateUnreachable() }
+
+// NextTalk 是给了，还没轮到它换上。
+func NextTalk() string { return locales.StateNextTalk() }
 
 // Mark 是一样东西此刻的样子，写在一行右端。
 type Mark struct {
@@ -205,9 +206,9 @@ func (m Mark) more(from float32) {
 			if m.Raw != "" {
 				verb := func() string {
 					if open.Get() {
-						return "收起原话"
+						return locales.CommonHideOriginal()
 					}
-					return "看原话"
+					return locales.CommonSeeOriginal()
 				}
 				Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
 			}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // sharedPlace 下面放鲸鱼干活的文件夹。它们的路径每一轮都会发给模型，而用户的数据
@@ -25,7 +25,7 @@ type misplaced struct {
 }
 
 func (m *misplaced) Error() string {
-	return fmt.Sprintf("这一版把鲸鱼的文件夹放到了 %s，路径里不带你的用户名。旧的还在原处，不会自动搬：\n%s\n把里面要留的文件拿出来，再把这几个文件夹移走或删掉，重新打开就好。对话和记忆都还在", m.shared, strings.Join(m.old, "\n"))
+	return locales.StartMoveFoldersDetail(m.shared, strings.Join(m.old, "\n"))
 }
 
 // place 找好鲸鱼干活的文件夹：它们的工作目录、技能、连接器的资料和 dsh 自己的数据都在里面。shared 是空的
@@ -69,7 +69,7 @@ func place(ctx context.Context, d *sql.DB, data folder, shared string) (folder, 
 		return "", err
 	}
 	if at, ok := info.Sys().(*syscall.Stat_t); !info.IsDir() || !ok || int(at.Uid) != os.Getuid() {
-		return "", fmt.Errorf("%s 不是 mywhale 自己的文件夹，不敢用。请移走它再打开", work)
+		return "", errors.New(locales.StartStrangeFolder(work))
 	}
 	return folder(work), os.Chmod(work, 0o700)
 }

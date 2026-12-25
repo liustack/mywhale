@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -16,14 +17,14 @@ func busyWith(t *testing.T, w *enginetest.World, want ...string) {
 	w.Must(err)
 	var got []string
 	for _, x := range r.Reasons {
-		got = append(got, x.Text)
+		got = append(got, strings.TrimSpace(fmt.Sprintln(x.What, x.Whale, x.Title)))
 	}
 	if strings.Join(got, "、") != strings.Join(want, "、") || r.Busy != (len(want) > 0) {
 		t.Errorf("busy %v with %v, want %v", r.Busy, got, want)
 	}
 	release, busy := w.Hold()
-	if (busy != "") != r.Busy {
-		t.Errorf("Hold says %q", busy)
+	if len(busy) != len(want) {
+		t.Errorf("Hold says %+v", busy)
 	}
 	if release != nil {
 		release()
@@ -37,18 +38,18 @@ func TestWhatCountsAsBusy(t *testing.T) {
 		k := w.StartTask(a, "整理发票", long)
 		w.Dsh.Play(b, func(t *enginetest.Turn) { t.Do("bash", rm, "清一下") }, func(t *enginetest.Turn) { t.Job("make"); t.Say("在编") })
 		w.Say(b, "清理")
-		busyWith(t, w, "小蓝正在做「整理发票」", "阿白在等你拿主意")
+		busyWith(t, w, "task 小蓝 整理发票", "asking 阿白")
 		w.Must(w.StopTask(ctx, k.ID))
 		w.Must(w.Approve(ctx, w.Waits().ID))
 		busyWith(t, w)
 		w.Say(b, "编译")
-		busyWith(t, w, "阿白还有命令在跑")
+		busyWith(t, w, "commands 阿白")
 		w.Must(w.Stop(ctx, b))
 		makeRoutine(w, a, daily("早报"))
 		w.Sleep(8*time.Hour + 50*time.Minute)
 		busyWith(t, w)
 		w.Sleep(time.Until(time.Date(2000, 1, 1, 8, 58, 30, 0, time.UTC)))
-		busyWith(t, w, "例行任务「早报」马上到点")
+		busyWith(t, w, "routine 小蓝 早报")
 	})
 }
 
@@ -58,7 +59,7 @@ func TestTidyingUpCountsAsBusy(t *testing.T) {
 		w.Dsh.PlayTidy(func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("x") })
 		w.Dsh.Play(id, fill(300_000))
 		w.Say(id, "一")
-		busyWith(t, w, "小蓝在整理记忆")
+		busyWith(t, w, "tidying 小蓝")
 	})
 }
 
@@ -86,8 +87,8 @@ func TestNothingStartsWhileHeld(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		r := makeRoutine(w, id, daily("早报"))
 		release, busy := w.Hold()
-		if busy != "" {
-			t.Fatalf("busy: %s", busy)
+		if len(busy) > 0 {
+			t.Fatalf("busy: %+v", busy)
 		}
 		w.Say(id, "在吗")
 		w.Sleep(10 * time.Hour)
@@ -118,8 +119,8 @@ func TestAnUpdateInTheMiddleOfTasks(t *testing.T) {
 		if x := w.TaskNow(2); x.Wait.For != engine.WaitOthers || x.Phase != engine.TaskRunning {
 			t.Errorf("the second task is %+v", x)
 		}
-		if _, busy := w.Hold(); !strings.Contains(busy, "整理") {
-			t.Errorf("Hold says %q", busy)
+		if _, busy := w.Hold(); len(busy) != 2 || busy[0].Title != "整理" {
+			t.Errorf("Hold says %+v", busy)
 		}
 		w.Must(w.Close())
 		var phases string

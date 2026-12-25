@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -107,7 +108,7 @@ func Head[V ui.StringValue](icon string, title V, right func()) ui.Element {
 func Ask[V ui.StringValue](icon, of string, title V, right func()) ui.Element {
 	sign, ok := solid[icon]
 	if !ok {
-		panic("kit: " + icon + " 没有实心的样子")
+		panic("kit: " + icon + " has no solid form")
 	}
 	return head(func() { flagged(Icon(sign, theme.IconHead, theme.Waiting), of, always(Asks)) }, title, right)
 }
@@ -183,7 +184,7 @@ func Because(what, why string) string {
 	if why == "" {
 		return what
 	}
-	return what + "：" + why
+	return locales.JoinColon(what, why)
 }
 
 // SideIcon 是左栏行首的图标，照系统的：强调色，选中了是白的，窗口退到后面变灰。

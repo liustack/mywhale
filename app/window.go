@@ -22,6 +22,7 @@ import (
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -152,9 +153,9 @@ func (w *Window) need(id int64) string {
 func wants(it pending.Item) string {
 	switch {
 	case it.Request != nil:
-		return "等你批准：" + it.Request.Title
+		return locales.ApprovalLabel(it.Request.Title)
 	}
-	return "等你回答：" + it.Question.Ask
+	return locales.QuestionWaiting(it.Question.Ask)
 }
 
 // tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
@@ -168,7 +169,7 @@ func (w *Window) tell() {
 		for _, it := range w.items.Get() {
 			if !heard[it.ID] {
 				heard[it.ID] = true
-				c.Announce(whales.Say(w.Roster.Peek(it.Whale).Name, wants(it)))
+				c.Announce(kit.Say(w.Roster.Peek(it.Whale).Name, wants(it)))
 			}
 		}
 	})
@@ -402,7 +403,7 @@ func (w *Window) follow() {
 	})
 	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
 	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
-	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell("出错了", err) }) }))
+	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell(locales.CommonErrorTitle(), err) }) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
 		if id != 0 {
 			w.whale.Set(id)
@@ -429,7 +430,7 @@ func (w *Window) fix(p health.Problem) {
 		return
 	}
 	err := w.sv.Health.Fix(p)
-	kit.Tell("没成", err)
+	kit.Tell(locales.CommonFailed(), err)
 	w.away = health.None
 	if err == nil && (p == health.SignedOut || p == health.Missing) {
 		w.away = p
@@ -451,7 +452,7 @@ func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
 			kit.Recede()).Children(func() {
-			kit.Hinted(kit.ToolButton("plus", "新鲸鱼", w.naming.New), "新鲸鱼", ui.Cmd, ui.KeyN)
+			kit.Hinted(kit.ToolButton("plus", locales.SidebarNewWhale(), w.naming.New), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
 		w.searchBox()
 		w.tray()
@@ -461,12 +462,12 @@ func (w *Window) sidebar() {
 
 // searchBox 看着是搜索框，点开是 Cmd+K 那张面板。
 func (w *Window) searchBox() {
-	b := ui.ButtonBase().Label("搜索").OnClick(func() { w.jump.open.Set(true) }).
+	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.Control)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
 			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
-	kit.Hinted(b, "搜索", ui.Cmd, ui.KeyK).Children(func() {
+	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
 		kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
-		ui.Text("搜索").Style(theme.Body, s.TextColor(theme.Secondary))
+		ui.Text(locales.SidebarSearch).Style(theme.Body, s.TextColor(theme.Secondary))
 	})
 }
 
@@ -481,7 +482,7 @@ func (w *Window) tray() {
 		}
 		return theme.Label
 	}
-	b := ui.ButtonBase().Label(func() string { return "等你处理，" + kit.Count1(n.Get()) + " 件" }).AccessSelected(chosen).OnClick(func() { w.Go(0) }).
+	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(0) }).
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
 				return s.Background(kit.Picked(chosen, on.Get))
@@ -493,7 +494,7 @@ func (w *Window) tray() {
 		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			kit.SideIcon(kit.Inbox, lit)
 		})
-		ui.Text("等你处理").Style(theme.Body, s.Grow(1), s.TextColor(ink))
+		ui.Text(locales.SidebarInbox).Style(theme.Body, s.Grow(1), s.TextColor(ink))
 		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, lit) })
 	})
 }
@@ -507,7 +508,7 @@ func (w *Window) center() {
 		}
 		return w.thread()
 	}
-	w.catches(box, here, func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }, func() {
+	w.catches(box, here, func() string { return locales.WindowDrop(w.Roster.Find(w.whale.Get()).Name) }, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
@@ -523,7 +524,7 @@ func (w *Window) center() {
 						return theme.MD
 					})).Children(func() { w.trouble(0) })
 				case p.leaving:
-					kit.Blank("trash", "正在删掉「"+w.Roster.Peek(p.at).Name+"」", "它手上的事停下来就删。", nil)
+					kit.Blank("trash", locales.WindowDeleting(w.Roster.Peek(p.at).Name), locales.WindowDeletingDetail(), nil)
 				default:
 					w.talk(w.threadOf(p.at))
 				}
@@ -617,7 +618,7 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 		return
 	}
 	if n := t.Attach(files...); n > 0 {
-		w.c.AddToast(ui.Toast{Title: "有 " + kit.Count1(n) + " 个加不进来", Description: "文件夹和读不了的文件不行", Timeout: 5 * time.Second})
+		w.c.AddToast(ui.Toast{Title: locales.WindowDropRefused(n), Description: locales.WindowDropRefusedDetail(), Timeout: 5 * time.Second})
 	}
 }
 
@@ -658,7 +659,7 @@ func (w *Window) bar(left, right *panel) {
 			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return kept() - right.room() })).Children(func() {
 				w.updates.Pill(func() bool { return w.c.Size().Get().Width-left.room()-kept() >= theme.Column })
 				ui.Show(w.hasTalk, func() {
-					kit.Hinted(kit.GlassButton("magnifyingglass", "在对话里找", w.startFind), "在对话里找", ui.Cmd, ui.KeyF)
+					kit.Hinted(kit.GlassButton("magnifyingglass", locales.FindLabel(), w.startFind), locales.FindLabel, ui.Cmd, ui.KeyF)
 				})
 			})
 		})
@@ -670,9 +671,9 @@ func (w *Window) folder(left *panel) {
 	bar := w.c.TitleBar()
 	verb := func() string {
 		if left.open.Get() {
-			return "收起左栏"
+			return locales.MenuHideSidebar()
 		}
-		return "展开左栏"
+		return locales.MenuShowSidebar()
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
@@ -706,9 +707,9 @@ func (w *Window) capsule(most func() s.Length) {
 	}
 	verb := func() string {
 		if open.Get() {
-			return "收起右栏"
+			return locales.MenuHideInspector()
 		}
-		return "展开右栏"
+		return locales.MenuShowInspector()
 	}
 	ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
 		inbox, more := on[0], on[1]
@@ -717,13 +718,13 @@ func (w *Window) capsule(most func() s.Length) {
 			shape(ui.Row()).Children(func() {
 				inside(func() {
 					ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
-					ui.Text("等你处理").Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
+					ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 				})
 			})
 		case !more:
-			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return whales.Say(k().Name, w.doing(k())) }).Children(who)
+			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
 		default:
-			b := shape(ui.ButtonBase().Label(func() string { return whales.Say(k().Name, w.doing(k()), verb()) }).
+			b := shape(ui.ButtonBase().Label(func() string { return kit.Say(k().Name, w.doing(k()), verb()) }).
 				Expanded(open).OnClick(w.toggleRight)).Style(kit.Tactile)
 			kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			b.Children(func() {
@@ -801,14 +802,14 @@ func (w *Window) overlays() {
 // farewell 是删鲸鱼前问的那一句。没有默认按钮，回车什么都不做，Esc 是取消。
 func (w *Window) farewell(panel ui.Element) {
 	k := w.leaving.Peek()
-	title := "删掉「" + k.Name + "」？"
+	title := locales.CommonDeleteTitle(k.Name)
 	panel.Role(ui.RoleAlertDialog).Label(title)
 	kit.Aside(func() { whales.Still(k.Look, k.Name, func() whales.State { return whales.Idle }, theme.FaceRow) }, title, func() {
-		ui.Text("它的对话、记忆和例行任务会一起删掉，收不回来。它做出来的文件都留着。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
+		ui.Text(locales.WindowDeleteWhaleDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 	})
 	kit.Choices(func() {
-		kit.Button("取消", kit.Plain, func() { w.asking.Set(false) })
-		kit.Delete("删掉", k.Name, func() { w.asking.Set(false); w.drop(k) })
+		kit.Button(locales.CommonCancel(), kit.Plain, func() { w.asking.Set(false) })
+		kit.Delete(locales.CommonDelete(), k.Name, func() { w.asking.Set(false); w.drop(k) })
 	})
 }
 
@@ -828,7 +829,7 @@ func (w *Window) drop(k whales.Whale) {
 		w.c.Post(func() {
 			defer mark(false)
 			if err != nil {
-				kit.Tell("没删掉「"+k.Name+"」", err)
+				kit.Tell(locales.WindowDeleteFailed(k.Name), err)
 				return
 			}
 			w.Roster.All.Set(w.sv.Whales.Whales())

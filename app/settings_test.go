@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"errors"
 	"image/color"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
@@ -71,6 +73,7 @@ type prefsSetup struct {
 	world *fake.World
 	h     float32
 	picks []string // 选文件和文件夹时选中的
+	lang  string   // 空的是中文
 }
 
 func prefs(t testing.TB, o prefsSetup) *drawer {
@@ -89,6 +92,7 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	sv.Connectors = got
 	v := app.NewSettings(sv)
 	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
+	v.Language, v.Languages = ui.NewSignal(""), apptest.Languages
 	v.SetSummon, v.SetLogin, v.Recording = func(ui.KeyShortcut) error { return nil }, func(bool) error { return nil }, func(bool) {}
 	v.PickFiles = func() []string { return o.picks }
 	v.PickFolders = v.PickFiles
@@ -97,7 +101,8 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	v.Visit = func(whale, task int64) { d.visits = append(d.visits, visit{whale, task}) }
 	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
 	d.Tester = ui.NewTesterWith(v.View, d.wide, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
-	d.SetLocale("zh-CN")
+	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
+	v.SetLanguage = func(tag string) { d.SetLocale(cmp.Or(tag, "zh-CN")) }
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
 	d.SetScale(2)
 	d.Advance(time.Second)
@@ -1279,5 +1284,28 @@ func TestTidyingCanBeUndone(t *testing.T) {
 	d.Advance(settle)
 	if d.HasText("小鲸的整理记录") {
 		t.Error("按 Esc 没关上")
+	}
+}
+
+// 在设置里换语言当场就换，停在原来那一页，每种语言用它自己的话写。
+func TestLanguageChangesAtOnce(t *testing.T) {
+	d := prefs(t, prefsSetup{pane: app.PaneGeneral})
+	var title string
+	d.v.Title = func(s string) { title = s }
+	pick := func(at, name string) {
+		t.Helper()
+		d.do(t, at)
+		if err := d.ChooseMenuItem(name); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+	}
+	pick("语言，跟随系统", "English")
+	if !d.HasText("Open at login") || !d.HasText("What Whales Can Use") || d.HasText("开机时打开") || title != "General" {
+		t.Fatalf("没换成英文，标题 %q：%q", title, d.Texts())
+	}
+	pick("Language, English", "简体中文")
+	if !d.HasText("开机时打开") || title != "通用" {
+		t.Errorf("没换回中文，标题 %q：%q", title, d.Texts())
 	}
 }
