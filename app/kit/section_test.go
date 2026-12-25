@@ -24,14 +24,14 @@ func TestTheNameOfAllFollowsTheCount(t *testing.T) {
 			}
 			return out
 		}
-		kit.Section("长活", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) }, func(v int64) {
+		kit.Section("任务", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, func(v int64) {
 			ui.Text(fmt.Sprint(v))
 		})
 	}, 400, 600)
 	d.Frame()
 	n.Set(6)
 	d.Advance(time.Second)
-	if all := d.AccessAll(); !slices.ContainsFunc(all, func(a ui.AccessInfo) bool { return a.Role == ui.RoleButton && a.Name == "全部 6 件" }) {
+	if all := d.AccessAll(); !slices.ContainsFunc(all, func(a ui.AccessInfo) bool { return a.Role == ui.RoleButton && a.Name == "全部 6 个" }) {
 		t.Errorf("读屏听到的是 %+v", all)
 	}
 }

@@ -157,7 +157,7 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-drop"+tag)
 
 		d = at(fake.Practice)
-		must(d.RightClick("练口语。说做完了，文件没核对上"))
+		must(d.RightClick("练口语。它说做完了，文件没核对上"))
 		must(d.ChooseMenuItem("删掉练口语…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)

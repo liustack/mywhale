@@ -144,17 +144,17 @@ func TestNothingIsLeftInChinese(t *testing.T) {
 				}
 			}
 			for _, k := range r.sv.Tasks.Tasks(id) {
-				check("长活", k.Summary, k.Doing)
+				check("任务", k.Summary, k.Doing)
 				for _, e := range k.Evidence {
 					check("证据", e.Title, e.Detail)
 				}
 			}
 			for _, x := range r.sv.Routines.Routines(id) {
-				check("例行任务", x.When, x.Last)
+				check("自动化", x.When, x.Last)
 				runs, err := r.sv.Routines.Runs(x.ID)
 				r.must(err)
 				for _, one := range runs {
-					check("例行任务的记录", one.Line)
+					check("自动化的记录", one.Line)
 				}
 			}
 		}
@@ -201,7 +201,7 @@ func TestAnotherLanguageIsSpokenAtOnce(t *testing.T) {
 			t.Errorf("对话里说的是 %q，%q", e.Text, e.Detail)
 		}
 		if got, _ := r.sv.Tasks.Task(k.ID); got.Summary != "You stopped it" {
-			t.Errorf("长活说的是 %q", got.Summary)
+			t.Errorf("任务说的是 %q", got.Summary)
 		}
 		after := r.sv.Pending.Items()[0].Request
 		if before.Title != "写 a.md" || after.Title != "Write a.md" || after.Why != "照你说的改" {
@@ -241,7 +241,7 @@ func TestBannersInBothLanguages(t *testing.T) {
 		both("同一头的两件", later(), "Blue：2 件｜A：它说做完了：ok\nB：它说做完了：ok", "Blue: 2 things｜A: It says it’s done: ok\nB: It says it’s done: ok")
 		r.StartTask(id, "A", done)
 		r.StartTask(other, "B", done)
-		both("两头的", later(), "2 件长活做完了｜Blue：A：它说做完了：ok\nBai：B：它说做完了：ok", "2 tasks are done｜Blue: A: It says it’s done: ok\nBai: B: It says it’s done: ok")
+		both("两头的", later(), "2 个任务做完了｜Blue：A：它说做完了：ok\nBai：B：它说做完了：ok", "2 tasks are done｜Blue: A: It says it’s done: ok\nBai: B: It says it’s done: ok")
 		r.StartTask(id, "A", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
 		both("没做成", later(), "Blue｜A：没做完：网络断了", "Blue｜A: Not finished: no internet connection")
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "") })

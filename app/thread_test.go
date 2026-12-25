@@ -46,7 +46,7 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 				t.Fatalf("%s：第 %d 帧对话从 %v 挪到了 %v", c.name, i, was, now)
 			}
 		}
-		if _, ok := d.starts("关掉产物"); !ok {
+		if _, ok := d.starts("关上文件列表"); !ok {
 			t.Errorf("%s：没打开", c.name)
 		}
 		d.Key(0, ui.KeyEscape)
@@ -57,7 +57,7 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 			}
 		}
 		d.Advance(time.Second)
-		if _, ok := d.starts("关掉产物"); ok {
+		if _, ok := d.starts("关上文件列表"); ok {
 			t.Errorf("%s：Esc 没关掉", c.name)
 		}
 		if _, ok := d.starts("写日报"); ok == c.hide && c.w > 1000 {
@@ -103,14 +103,14 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		title string
 		back  bool
 	}{
-		{"长活的经过", func(d *desk) {
+		{"任务的经过", func(d *desk) {
 			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
 			d.Advance(time.Second)
 			d.tap(t, "看经过")
 		}, work, false},
-		{"例行任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
-		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
-		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
+		{"自动化", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
+		{"全部文件", func(d *desk) { d.tap(t, "全部 7 个") }, "文件", true},
+		{"命令打开的文件", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "文件", false},
 	} {
 		d := open(t, setup{})
 		c.open(d)
@@ -125,7 +125,7 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 			continue
 		}
 		back, ok := d.starts("返回")
-		if _, shut := d.starts("关掉"); ok != c.back || shut == c.back {
+		if _, shut := d.starts("关上"); ok != c.back || shut == c.back {
 			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
 		}
 		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == work]; !c.back && head.X != want {
@@ -213,7 +213,7 @@ func TestAllArtifacts(t *testing.T) {
 	if !d.HasText("可能被挪走或删掉了") {
 		t.Error("点了不在的文件，没说为什么打不开")
 	}
-	d.tap(t, "搜产物")
+	d.tap(t, "搜索文件")
 	d.Type("预算")
 	d.Advance(time.Second)
 	if d.HasText("会议记录-1215.md") || !d.HasText("这周") {

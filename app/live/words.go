@@ -223,8 +223,6 @@ var said = []struct {
 	{whale.ErrNameTaken, locales.ErrorWhaleName},
 	{whale.ErrEmptyName, locales.ErrorWhaleNameless},
 	{whale.ErrNameTooLong, locales.OneThingNameTooLong},
-	{whale.ErrPrimaryWhale, locales.ErrorMainWhale},
-	{whale.ErrPrimaryStays, locales.OneThingMainStays},
 	{engine.ErrAtWork, locales.OneThingAtWork},
 	{whale.ErrWhaleNotFound, locales.ErrorWhaleGone},
 	{whale.ErrMessageNotFound, locales.ErrorMessageGone},
@@ -252,6 +250,19 @@ func plain(err error) error {
 		if errors.Is(err, s.err) {
 			return told{s.text, err}
 		}
+	}
+	return err
+}
+
+// stays 是什么都接的那头不能删、不能归档的说法。界面上不出现「主鲸鱼」这个词，叫它的名字。
+// 别的错照旧。
+func (l *Live) stays(id int64, err error) error {
+	name := func() string { return l.names()[id] }
+	switch {
+	case errors.Is(err, whale.ErrPrimaryWhale):
+		return told{func() string { return locales.ErrorMainWhale(name()) }, err}
+	case errors.Is(err, whale.ErrPrimaryStays):
+		return told{func() string { return locales.OneThingMainStays(name()) }, err}
 	}
 	return err
 }

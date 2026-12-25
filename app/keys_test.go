@@ -136,7 +136,7 @@ func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 // 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
-	if !d.HasText("它知道的和能用的") {
+	if !d.HasText("记忆、技能和连接器") {
 		t.Error("还没说过话就没有右栏")
 	}
 	say := whales.Starters("")[2]
@@ -163,7 +163,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 func TestDutyCanBeChanged(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}})
 	now := func() whales.Whale { return d.win.Roster.Peek(fake.Builds) }
-	d.tap(t, "它管的事：每晚跑一遍构建，坏了第二天早上告诉我")
+	d.tap(t, "负责：每晚跑一遍构建，坏了第二天早上告诉我")
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("每晚跑一遍构建和备份")
 	d.press(0, ui.KeyEnter)
@@ -172,7 +172,7 @@ func TestDutyCanBeChanged(t *testing.T) {
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if !d.HasText("编辑「夜里的构建」") || !slices.Contains(d.Texts(), "它管的事") {
+	if !d.HasText("编辑「夜里的构建」") || !slices.Contains(d.Texts(), "负责") {
 		t.Errorf("标题不对：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyA)
@@ -313,7 +313,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	sv := d.world.Services()
 	first := sv.Pending.Items()[0]
 	if first.Request == nil || first.In == 0 {
-		t.Fatal("等得最久的应当是长活里的一件审批")
+		t.Fatal("等得最久的应当是任务里的一件审批")
 	}
 	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
 	waits := func() bool {
@@ -332,7 +332,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	}
 	d.press(0, ui.KeySpace)
 	if waits() {
-		t.Error("焦点在「批准」上，空格应当批准它，那件长活还在等")
+		t.Error("焦点在「批准」上，空格应当批准它，那个任务还在等")
 	}
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)
@@ -397,7 +397,7 @@ func TestPanelsFoldAndComeBack(t *testing.T) {
 func TestInspectorTurnsBackMidway(t *testing.T) {
 	d := open(t, setup{})
 	edge := func() float32 {
-		r, ok := d.Find("例行任务")
+		r, ok := d.Find("自动化")
 		if !ok {
 			t.Fatal("找不到右栏")
 		}
@@ -650,7 +650,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}})
 	ask := func() {
 		t.Helper()
-		if err := d.RightClick("说做完了，文件没核对上"); err != nil {
+		if err := d.RightClick("它说做完了，文件没核对上"); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.ChooseMenuItem("删掉练口语…"); err != nil {

@@ -14,7 +14,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Word 是阶段的说法。「已核对」和「它说做完了」分开写，不混成一个「完成」。
+// Word 是阶段的说法。「做完了，已核对」和「它说做完了」分开写，不混成一个「完成」。
 func Word(p Phase) string {
 	switch p {
 	case Running:
@@ -41,10 +41,18 @@ func Word(p Phase) string {
 
 // Word 是这件长活走到哪了，正在停的先说正在停。
 func (t Task) Word() string {
-	if t.Stopping {
+	switch {
+	case t.Stopping:
 		return locales.TaskStopping()
+	case t.Phase == Claimed && t.unproven() >= 0:
+		return locales.TaskUnconfirmed()
 	}
 	return Word(t.Phase)
+}
+
+// unproven 是头一样没核对上的东西，都对上了是 -1。
+func (t Task) unproven() int {
+	return slices.IndexFunc(t.Evidence, func(e Evidence) bool { return !e.Verified })
 }
 
 // Meta 是花了多久。还在花的，快到上限了也说一声。
@@ -93,14 +101,14 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 			}
 		})
 	})
-	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, Word(now.Get().Phase)) })
+	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, now.Get().Word()) })
 }
 
 // Result 是一件完了的长活怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
 func Result(t Task) string {
 	switch t.Phase {
 	case Claimed:
-		if i := slices.IndexFunc(t.Evidence, func(e Evidence) bool { return !e.Verified }); i >= 0 {
+		if i := t.unproven(); i >= 0 {
 			return locales.TaskClaimedUnchecked(t.Evidence[i].Title)
 		}
 	case Stopped: // 停了就是你停的，不用再说一遍是谁
@@ -203,7 +211,7 @@ func same[T any](a, b []T) bool { return len(a) == 0 && len(b) == 0 || reflect.D
 // ended 是完了的，做成没做成都一样收成一行：是什么，怎么样了。证据、经过、下一步点开才有。
 // 只有断了的那种还等你说接不接着做，那一排按钮一直露着。
 func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
-	kit.EntryButton(theme.RowTall, kit.Say(t.Title, Word(t.Phase)), func() { still(); open.Set(!open.Peek()) }, func() {
+	kit.EntryButton(theme.RowTall, kit.Say(t.Title, t.Word()), func() { still(); open.Set(!open.Peek()) }, func() {
 		if t.Phase == Verified {
 			kit.Seal("task "+strconv.FormatInt(t.ID, 10), open.Get)
 		} else {
@@ -359,7 +367,7 @@ func proof(e Evidence) {
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
 		word := locales.TaskProofBad()
 		if e.Verified {
-			word = locales.TaskChecked()
+			word = locales.TaskProofGood()
 		}
 		kit.Plainly(word).Style(s.Shrink(0))
 	}).Role(ui.RoleGroup).Label(func() string {

@@ -9,7 +9,7 @@ import (
 // WrapUp 让一头鲸鱼收工：从 Whales 里到 WrappedUp 里，例行任务都停。主鲸鱼不能收工，
 // 手上还有事的也先不能，错误里说的就是给人看的话。对它说一句话，它就回到 Whales 里。
 func (l *Live) WrapUp(id int64) error {
-	err := l.using(func() error { return l.eng.WrapUp(l.ctx, id) })
+	err := l.using(func() error { return l.stays(id, l.eng.WrapUp(l.ctx, id)) })
 	l.now(dirt{pod: true, routines: map[int64]bool{id: true}})
 	return err
 }

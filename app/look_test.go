@@ -52,7 +52,7 @@ func TestLookOfSettings(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("字体和图标只在 macOS 上是这个样子")
 	}
-	for name, steps := range map[string][]string{"settings-connector": {"任务清单"}, "settings-form": {"任务清单", "编辑…"}} {
+	for name, steps := range map[string][]string{"settings-connector": {"待办清单"}, "settings-form": {"待办清单", "编辑…"}} {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(name+"-"+tag, func(t *testing.T) {
 				d := prefs(t, prefsSetup{dark: dark, still: true, pane: app.PaneConnectors})

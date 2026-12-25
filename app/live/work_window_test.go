@@ -24,7 +24,7 @@ func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
 	d.Dsh.PlayTask(whale, scenes...)
 	d.Dsh.Play(whale, func(t *enginetest.Turn) {
 		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
-			d.T.Errorf("长活没起来：%s", answer)
+			d.T.Errorf("任务没起来：%s", answer)
 		}
 		t.Say("放后台了")
 	})
@@ -71,10 +71,10 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 			}
 		})
 		d.shows("放后台了")
-		d.grouped("长活：整理发票，在做")
+		d.grouped("任务：整理发票，在做")
 		d.shows("在看第 3 张")
 		d.pass(time.Minute)
-		d.grouped("长活：整理发票，等你批准")
+		d.grouped("任务：整理发票，等你批准")
 		d.shows("等你批准")
 
 		d.inbox()
@@ -85,8 +85,8 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
-		d.grouped("长活：整理发票，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
-		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，已核对") // 核对过的收成一行，点开看证据
+		d.grouped("任务：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
+		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，做完了，已核对") // 核对过的收成一行，点开看证据
 		if !ok {
 			t.Fatal("卡片点不开")
 		}
@@ -109,11 +109,11 @@ func TestWindowStopsATask(t *testing.T) {
 			t.Hang()
 		})
 		d.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
-		d.press("停下这件长活")
+		d.press("停下这个任务")
 		d.shows("正在停")
 		d.hides("已停")
 		d.pass(5 * time.Second)
-		d.grouped("长活：整理照片，已停")
+		d.grouped("任务：整理照片，已停")
 		d.shows("运行 mv a b")
 	})
 }
@@ -128,7 +128,7 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 			t.Hang()
 		})
 		d.pass(5 * time.Second)
-		d.grouped("长活：翻译，中断了")
+		d.grouped("任务：翻译，中断了")
 		d.shows("到上限了")
 	})
 }
@@ -141,7 +141,7 @@ func TestWindowRoutines(t *testing.T) {
 		made, err := d.sv.Routines.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 		d.must(err)
 		d.pass(time.Second)
-		d.grouped("例行任务")
+		d.grouped("自动化")
 		d.shows("看天气")
 		d.shows("每天 09:00")
 		runs := func(want int) routines.Run {
@@ -159,7 +159,7 @@ func TestWindowRoutines(t *testing.T) {
 		d.Sleep(10 * time.Hour) // 从半夜睡到九点以后
 		d.pass(time.Second)
 		runs(1)
-		d.grouped("长活：看天气，它说做完了")
+		d.grouped("任务：看天气，它说做完了")
 		d.shows("今天晴")
 
 		flip := func() {
@@ -300,7 +300,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.inbox()
 		d.win.Visit(id, 0, got[0].TaskID) // 没说哪一条，就去卡片
 		d.pass(time.Second)
-		d.grouped("长活：整理发票，它说做完了")
+		d.grouped("任务：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
 		d.shows("没有等你处理的事")
@@ -334,7 +334,7 @@ func TestWindowFiles(t *testing.T) {
 		d.say("交")
 		d.pass(time.Second)
 		d.shows("都在这")
-		d.grouped("产物")
+		d.grouped("文件")
 		for _, name := range []string{"打开 发票.md", "打开 汇总.csv"} { // 对话里一张卡，右栏里一行
 			if n := len(slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleButton || a.Name != name })); n != 2 {
 				t.Errorf("「%s」有 %d 处", name, n)

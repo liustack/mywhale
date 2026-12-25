@@ -21,7 +21,7 @@ func TestWrappingUpAWhale(t *testing.T) {
 				t.Errorf("%s：左栏是 %q，收工的是 %q，停着 %d 件", what, a, b, n)
 			}
 		}
-		if err := r.live.WrapUp(main); err == nil || err.Error() != "主鲸鱼不能收工" {
+		if err := r.live.WrapUp(main); err == nil || err.Error() != "「小鲸」不能归档" {
 			t.Errorf("主鲸鱼收工：%v", err)
 		}
 		want("一开始", "小鲸 东京之行", "", 0)
@@ -30,7 +30,7 @@ func TestWrappingUpAWhale(t *testing.T) {
 		r.must(r.live.WrapUp(id))
 		want("收工", "小鲸", "东京之行", 1)
 		if all := r.sv.Routines.Routines(id); len(all) != 1 || !all[0].Paused {
-			t.Errorf("例行任务是 %+v", all)
+			t.Errorf("自动化是 %+v", all)
 		}
 		if n := len(r.sv.Conversations.Entries(id, 0, 50)); n == 0 {
 			t.Error("收工以后看不到对话了")
@@ -44,7 +44,7 @@ func TestWrappingUpAWhale(t *testing.T) {
 			t.Error("问过了没有通知")
 		}
 		if all := r.sv.Routines.Routines(id); all[0].Paused {
-			t.Error("例行任务没有接着")
+			t.Error("自动化没有接着")
 		}
 		r.Sleep(time.Second)
 	})

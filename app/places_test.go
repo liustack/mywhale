@@ -101,7 +101,7 @@ func TestOneLineEverywhere(t *testing.T) {
 		{fake.Main, "小鲸", "等你回答：旧版本支持到什么时候，README 里怎么写？"},
 		{fake.Builds, "夜里的构建", "等你批准：删掉 30 天前的构建缓存"},
 		{fake.Tokyo, "东京之行", "在看第 14 家酒店"},
-		{fake.Practice, "练口语", "说做完了，文件没核对上"},
+		{fake.Practice, "练口语", "它说做完了，文件没核对上"},
 	} {
 		d := open(t, setup{saved: app.Saved{Whale: c.whale}})
 		if got := d.title(t); !strings.HasPrefix(got, c.name+"，"+c.line) {
@@ -117,7 +117,7 @@ func TestOneLineEverywhere(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}})
 	d.world.Work(fake.TaskClaimed, func(k *tasks.Task) { k.Evidence[0].Verified = true })
 	d.Advance(time.Second)
-	if d.HasText("说做完了，文件没核对上") || !d.HasText("错句本整理好了") {
+	if d.HasText("它说做完了，文件没核对上") || !d.HasText("错句本整理好了") {
 		t.Error("核对上了，应当说它自己那句")
 	}
 }

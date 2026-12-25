@@ -152,7 +152,7 @@ func TestTourSettings(t *testing.T) {
 		d := at(app.PaneSpending, 0, func(w *fake.World) {
 			w.Spend(fake.Tokyo, "把 2019 到 2026 年写东京 walking tour 的游记全部读一遍，按区分组", 21_300_000, 1_250_000)
 		})
-		must(d.Focus("一件长活，万 token"))
+		must(d.Focus("一个任务，万 token"))
 		d.Key(ui.Cmd, ui.KeyA)
 		d.Type("很多")
 		d.Key(0, ui.KeyEnter)
@@ -193,7 +193,7 @@ func TestTourSettings(t *testing.T) {
 		d.Advance(beat)
 		d.shoot(t, "skill-wrong"+tag)
 
-		for name, title := range map[string]string{"works": "任务清单", "broken": "账本", "trying": "笔记"} {
+		for name, title := range map[string]string{"works": "待办清单", "broken": "账本", "trying": "笔记"} {
 			d = at(app.PaneConnectors, 1240, nil)
 			must(d.Click(title))
 			d.Advance(beat)
@@ -207,7 +207,7 @@ func TestTourSettings(t *testing.T) {
 		d.Advance(beat)
 		d.shoot(t, "connector-delete"+tag)
 		d = at(app.PaneConnectors, 0, nil)
-		must(d.Click("任务清单"))
+		must(d.Click("待办清单"))
 		d.Advance(beat)
 		must(d.Click("编辑…"))
 		d.Advance(beat)
@@ -474,8 +474,8 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 		open string
 		name string
 	}{
-		{app.PaneNotices, "", "长活做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
-		{app.PaneConnectors, "任务清单", "1.4 发版"}, {app.PaneConnectors, "任务清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
+		{app.PaneNotices, "", "任务做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
+		{app.PaneConnectors, "待办清单", "1.4 发版"}, {app.PaneConnectors, "待办清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
 	} {
 		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
 		if c.open != "" {
@@ -539,7 +539,7 @@ func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
 		title string
 		on    func(sv app.Services) (on, own bool)
 	}{
-		{app.PaneConnectors, "任务清单", func(sv app.Services) (bool, bool) {
+		{app.PaneConnectors, "待办清单", func(sv app.Services) (bool, bool) {
 			for _, u := range sv.Connectors.OfWhale(fake.Main) {
 				if u.Connector == 1102 {
 					return u.State != connectors.Off, u.Own
@@ -603,7 +603,7 @@ func TestSettingsCallTheSameThingTheSame(t *testing.T) {
 		create, keep, bin string
 	}{
 		{app.PaneSkills, "周报", "新技能…", "创建", "存储", "删掉技能"},
-		{app.PaneConnectors, "任务清单", "新连接器…", "创建并试连", "存储并试连", "删掉连接器…"},
+		{app.PaneConnectors, "待办清单", "新连接器…", "创建并试连", "存储并试连", "删掉连接器…"},
 	} {
 		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
 		has := func(name string) {
@@ -778,7 +778,7 @@ func TestNewSkillWithFiles(t *testing.T) {
 // 存过的密钥界面上看不到，空着存下就是不改。
 func TestStoredSecretsStayStored(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "任务清单", "编辑…")
+	d.do(t, "待办清单", "编辑…")
 	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改" {
 		t.Errorf("密钥那一格是「%s」，提示是「%s」", a.Value, a.Placeholder)
 	}
@@ -911,7 +911,7 @@ func TestOnlyReadyConnectorsGoUnmarked(t *testing.T) {
 			t.Error("一头连上的都没有，测不出什么")
 		}
 	}
-	d.do(t, "任务清单")
+	d.do(t, "待办清单")
 	quiet("一开始")
 	for whale, want := range map[string]string{"1.4 发版": "连不上", "夜里的构建": "少 1 个工具", "练口语": "下次说话时生效"} {
 		if got := d.beside(t, whale); got != want {
@@ -931,7 +931,7 @@ func TestOnlyReadyConnectorsGoUnmarked(t *testing.T) {
 		t.Errorf("一页里有 %d 颗「再试一次」", again)
 	}
 	d.do(t, "再试一次")
-	d.until(t, "正在试", func() bool { return d.connector(t, "任务清单").Trial == connectors.Trying }) // 试连在旁边做
+	d.until(t, "正在试", func() bool { return d.connector(t, "待办清单").Trial == connectors.Trying }) // 试连在旁边做
 	d.Advance(settle)
 	quiet("正在试")
 	d.do(t, "返回", "账本")
@@ -964,11 +964,11 @@ func (d *drawer) tier(t *testing.T, tool, tier string) {
 // 每个工具三档，点哪档就是哪档。一组能一次关掉，打开时回到该有的那一档。
 func TestToolsHaveThreeTiers(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "任务清单")
+	d.do(t, "待办清单")
 	is := func(what, list, create, drop string) {
 		t.Helper()
 		want := map[string]string{"list_issues": list, "create_issue": create, "delete_issue": drop}
-		for _, tool := range d.connector(t, "任务清单").Tools {
+		for _, tool := range d.connector(t, "待办清单").Tools {
 			if string(tool.Tier) != want[tool.Name] {
 				t.Errorf("%s：%s 是 %q，应当是 %q", what, tool.Name, tool.Tier, want[tool.Name])
 			}
@@ -991,7 +991,7 @@ func TestToolsHaveThreeTiers(t *testing.T) {
 // 改成直接用的那几个，上面当场说它们不会先问。
 func TestToolsReadLikeWords(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "任务清单")
+	d.do(t, "待办清单")
 	if d.text(t, "Create an issue").Y > d.text(t, "create_issue").Y {
 		t.Error("说明应当在名字上面")
 	}
@@ -1017,7 +1017,7 @@ func TestToolsReadLikeWords(t *testing.T) {
 // 改不成的时候，那一档要弹回来，不能看着像改成了。
 func TestATierThatFailsGoesBack(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "任务清单")
+	d.do(t, "待办清单")
 	d.wires.stuck = true
 	d.tier(t, "Create an issue", "直接用")
 	if !d.HasText("没改成") {
@@ -1025,7 +1025,7 @@ func TestATierThatFailsGoesBack(t *testing.T) {
 	}
 	d.wires.stuck = false
 	d.tier(t, "Create an issue", "直接用")
-	for _, tool := range d.connector(t, "任务清单").Tools {
+	for _, tool := range d.connector(t, "待办清单").Tools {
 		if tool.Name == "create_issue" && tool.Tier != connectors.ToolDirect {
 			t.Errorf("弹回来以后再点，成了 %q", tool.Tier)
 		}
@@ -1099,7 +1099,7 @@ func TestLimitsTakeOnlyRealNumbers(t *testing.T) {
 	purse := d.world.Services().Spending
 	limits := func() spending.Limits { l, _ := purse.Limits(); return l }
 	was := limits()
-	const field = "一件长活，万 token"
+	const field = "一个任务，万 token"
 	for _, bad := range []string{"很多", "0", "-5", ""} {
 		d.write(t, field, bad)
 		d.Key(0, ui.KeyEnter)
@@ -1178,18 +1178,18 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 // 上限旁边写着够做什么，边填边变，照最近一周真做完的算。一件都没做完过就不写。
 func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900}) // 做完的两件是 42 万和 18 万
-	for _, want := range []string{"照最近一周，大约够做 70 件长活", "最近一周，一件平均用到上限的 6%"} {
+	for _, want := range []string{"照最近一周，大约够做 70 个任务", "最近一周，一个任务平均用到上限的 6%"} {
 		if !d.HasText(want) {
 			t.Errorf("没写「%s」", want)
 		}
 	}
-	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 件长活", "20": "照最近一周，不够做完一件长活"} {
+	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 个任务", "20": "照最近一周，不够做完一个任务"} {
 		d.write(t, "所有鲸鱼，一天加起来，万 token", text)
 		if !d.HasText(want) {
 			t.Errorf("填了 %s，没写「%s」", text, want)
 		}
 	}
-	d.write(t, "一件长活，万 token", "20")
+	d.write(t, "一个任务，万 token", "20")
 	if !d.HasText("照最近一周，多半会半路停下") {
 		t.Error("比平常的一件还少，没说")
 	}
@@ -1198,7 +1198,7 @@ func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
 	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
-			t.Errorf("没做完过长活，写着「%s」", text)
+			t.Errorf("没做完过任务，写着「%s」", text)
 		}
 	}
 }
@@ -1259,7 +1259,7 @@ func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
 	if _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); !ok {
 		t.Error("没有去系统设置的出口")
 	}
-	d.do(t, "例行任务跑完了")
+	d.do(t, "自动化跑完了")
 	if !d.world.Services().Notices.Muted("routine_done") {
 		t.Error("关了一类，没静音")
 	}
@@ -1318,7 +1318,7 @@ func TestLimitFieldsFollowTheLanguage(t *testing.T) {
 	was, _ := purse.Limits()
 	for _, c := range []struct{ tag, field, holds string }{
 		{"en", "One task, in million tokens", "5"},
-		{"zh-CN", "一件长活，万 token", "500"},
+		{"zh-CN", "一个任务，万 token", "500"},
 	} {
 		d.SetLocale(c.tag)
 		d.Advance(settle)

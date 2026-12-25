@@ -65,12 +65,12 @@ func screens(tall bool) []screen {
 	out = append(out, screen{name: "等你处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
-	add("右栏：长活的经过", fake.Tokyo, func(d *desk, t testing.TB) {
+	add("右栏：任务的经过", fake.Tokyo, func(d *desk, t testing.TB) {
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
 		d.Advance(time.Second)
 	})
-	add("右栏：例行任务", fake.Builds, tap("跑一遍构建"))
-	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
+	add("右栏：自动化", fake.Builds, tap("跑一遍构建"))
+	add("右栏：全部文件", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))
 	add("右栏：连接器", fake.Accounts, tap("连接器"))
@@ -103,7 +103,7 @@ func screens(tall bool) []screen {
 	page("技能", app.PaneSkills, false)
 	page("一个技能", app.PaneSkills, false, "发布前检查")
 	page("连接器", app.PaneConnectors, false)
-	page("一个连接器", app.PaneConnectors, false, "任务清单")
+	page("一个连接器", app.PaneConnectors, false, "待办清单")
 	page("连不上的连接器", app.PaneConnectors, false, "账本")
 	page("要删连接器", app.PaneConnectors, true, "账本", "删掉连接器…")
 	page("浏览器", app.PaneBrowser, false)

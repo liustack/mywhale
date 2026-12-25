@@ -26,7 +26,7 @@ func (d *desk) groups() []string {
 
 // 右栏先说还没完的事，最后一组是它知道的和能用的。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"长活", "例行任务", "产物", "它知道的和能用的"}
+	want := []string{"任务", "自动化", "文件", "记忆、技能和连接器"}
 	d := open(t, setup{h: 1600, w: theme.WindowWidth})
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
@@ -42,7 +42,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	if _, ok := d.starts("给旧截图统一裁边，"); ok {
 		t.Error("更早完了的也露着")
 	}
-	d.tap(t, "全部 2 件")
+	d.tap(t, "全部 2 个")
 	if _, ok := d.starts("给旧截图统一裁边，"); !ok {
 		t.Error("点了全部还是没有")
 	}
@@ -57,8 +57,8 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 // 一件例行任务都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
-	d.tap(t, "让它到点自己做一件事…")
-	if _, ok := d.starts("新例行任务"); !ok || !d.HasText("要它做的") {
+	d.tap(t, "新建自动化…")
+	if _, ok := d.starts("新建自动化"); !ok || !d.HasText("要它做的") {
 		t.Errorf("没打开新建：%q", d.Texts())
 	}
 }
@@ -66,7 +66,7 @@ func TestNoRoutinesStillOffersOne(t *testing.T) {
 // 右栏里收成一行的技能和连接器，出了事当场看得见，点开的一页能关也能开，点一项去设置里的那一项。
 func TestWhatAWhaleHasInHand(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
-	for _, want := range []string{"「发布前检查」没生效", "「任务清单」少 1 个工具"} {
+	for _, want := range []string{"「发布前检查」没生效", "「待办清单」少 1 个工具"} {
 		if !d.HasText(want) {
 			t.Errorf("右栏里没有「%s」", want)
 		}
@@ -111,14 +111,14 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	d.tap(t, "返回")
 
 	d.tap(t, "连接器")
-	flip("任务清单")
+	flip("待办清单")
 	flip("浏览器")
 	if tool(1102) != connectors.Off || !sv.Connectors.Browser(fake.Builds).On {
-		t.Errorf("关了任务清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Builds).On)
+		t.Errorf("关了待办清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Builds).On)
 	}
-	d.tap(t, "任务清单")
+	d.tap(t, "待办清单")
 	if at != app.PaneConnectors || item != 1102 {
-		t.Errorf("点任务清单去了设置的「%s」第 %d 项", at, item)
+		t.Errorf("点待办清单去了设置的「%s」第 %d 项", at, item)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestAllMemories(t *testing.T) {
 	if !d.HasText("早上九点前不谈工作") {
 		t.Fatalf("记忆那一页不全：%q", d.Texts())
 	}
-	d.tap(t, "搜它记住的")
+	d.tap(t, "搜索记忆")
 	d.Type("预算")
 	d.Advance(time.Second)
 	if !d.HasText("预算上限 ¥12,000，超出要重新批") || d.HasText("早上九点前不谈工作") {
@@ -214,7 +214,7 @@ func TestSettingsOpenAtTheItem(t *testing.T) {
 	d.v.Show(app.PaneConnectors, 1102)
 	d.Advance(time.Second)
 	if !d.HasText("create_issue") && !d.HasText("Create an issue") {
-		t.Errorf("没停在任务清单：%q", d.Texts())
+		t.Errorf("没停在待办清单：%q", d.Texts())
 	}
 	v := app.NewSettings(fake.New(func() time.Time { return time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC) }, 0).Services())
 	v.Show(app.PaneSkills, 1002)
@@ -232,7 +232,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 				return
 			}
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && a.Name == "把 README 译成英文，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
+				if a.Role == ui.RoleButton && a.Name == "把 README 译成英文，做完了，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
 					d.ClickAt(center(a.Bounds))
 					d.Advance(time.Second)
 				}
@@ -245,7 +245,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	d := open(t, setup{})
 	at(d)
 	d.tap(t, "以后定时做…")
-	if !d.HasText("新例行任务") || !d.HasText("把 README 译成英文") {
+	if !d.HasText("新建自动化") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)

@@ -155,7 +155,7 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 	skipped := func(d time.Duration, st routines.Status, missed int, line string) routines.Run {
 		return routines.Run{Due: ago(d), Status: st, Cause: routines.Scheduled, Missed: missed, Line: line}
 	}
-	add(Main, 951, routines.Spec{Title: "写日报", Prompt: "把今天做完的、卡住的、明天要做的各写一句，数字从任务清单里来，不超过一屏。写好发给我。", Trigger: routines.Trigger{Cron: "0 17 * * 1-5"}, Limit: 200000}, false, "昨天写好，已发给你", true,
+	add(Main, 951, routines.Spec{Title: "写日报", Prompt: "把今天做完的、卡住的、明天要做的各写一句，数字从待办清单里来，不超过一屏。写好发给我。", Trigger: routines.Trigger{Cron: "0 17 * * 1-5"}, Limit: 200000}, false, "昨天写好，已发给你", true,
 		ran(17*time.Hour, routines.Done, routines.Scheduled, 38000, "昨天写好，已发给你"), ran(41*time.Hour, routines.Done, routines.Scheduled, 41000, "写好了，有一处卡住"),
 		skipped(65*time.Hour, routines.Overlapped, 0, "上一次还没做完，这次跳过了"))
 	add(Main, 952, routines.Spec{Title: "收拾下载文件夹", Prompt: "把下载文件夹里超过一周没动过的文件按类型分到文件夹里，别删东西。", Trigger: routines.Trigger{Cron: "0 22 * * *"}}, true, "昨晚挪了 14 个文件", true,

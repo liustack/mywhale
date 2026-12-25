@@ -80,7 +80,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		}),
 		"connectors":       pane(app.PaneConnectors, 0, true, nil),
 		"connectors-empty": pane(app.PaneConnectors, 0, false, (*fake.World).Bare),
-		"connector":        pane(app.PaneConnectors, 1240, true, nil, func(t *testing.T, d *drawer) { d.do(t, "任务清单") }),
+		"connector":        pane(app.PaneConnectors, 1240, true, nil, func(t *testing.T, d *drawer) { d.do(t, "待办清单") }),
 		"connector-broken": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本") }),
 		"connector-delete": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本", locales.ConnectorsDelete()) }),
 		"connector-new": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
@@ -255,7 +255,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("对话里没有长活 %d 的卡片", id)
+		t.Fatalf("对话里没有任务 %d 的卡片", id)
 	}
 	for name, c := range map[string]struct {
 		whale int64

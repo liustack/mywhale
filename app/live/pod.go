@@ -204,7 +204,7 @@ func (p pod) Delete(id int64) error {
 		return err
 	}
 	defer done()
-	err = p.l.eng.DeleteWhale(p.l.ctx, id)
+	err = p.l.stays(id, p.l.eng.DeleteWhale(p.l.ctx, id))
 	p.l.now(dirt{pod: true, tray: true, folders: true})
 	return plain(err)
 }

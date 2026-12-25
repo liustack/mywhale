@@ -38,7 +38,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 		return len(ts.Get())
 	}
 	kit.SectionWith(locales.TaskHeading(), order, func(t Task) int64 { return t.ID }, func(n int) string { return locales.TaskAll(n) }, kit.SectionMore{Few: few}, func(t Task) {
-		kit.Line(kit.Say(t.Title, Word(t.Phase)), theme.RowTall, func() { show(t.ID) }, func() {
+		kit.Line(kit.Say(t.Title, t.Word()), theme.RowTall, func() { show(t.ID) }, func() {
 			kit.Two(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 					ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
@@ -49,12 +49,10 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 					ui.Text(kit.When(at, now())).Style(theme.Note, theme.Figures, s.Shrink(0))
 				})
 			}, func() {
-				line := Word(t.Phase)
+				line := t.Word()
 				switch {
 				case len(t.Left) > 0:
 					line = locales.TaskWontStop()
-				case t.Stopping:
-					line = locales.TaskStopping()
 				case t.Phase == Running && t.Doing != "":
 					line = t.Doing
 				}
