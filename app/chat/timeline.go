@@ -312,7 +312,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 					ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+						kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 						ui.Text("没发出去").Style(theme.Note)
 					})
 					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) })
@@ -416,11 +416,11 @@ func (v *Stage) theirs(t *Thread, l *line) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
 			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
 				if stopping {
-					kit.Winding(theme.IconNote.Size, theme.Secondary)
+					kit.Busy(theme.SpinSmall)
 					ui.Text("正在停").Style(theme.Body, s.TextColor(theme.Secondary))
 					return
 				}
-				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				kit.Busy(theme.SpinSmall)
 				ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
 			})
 		}).Role(ui.RoleStatus)
@@ -446,9 +446,9 @@ func activity(l *line, a Activity, still func()) {
 		ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 			switch {
 			case a.Running:
-				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				kit.Busy(theme.SpinSmall)
 			case failed(a):
-				kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+				kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 			default:
 				kit.Icon("checkmark", theme.IconNote, theme.Tertiary)
 			}
@@ -484,7 +484,7 @@ func step(st Step) {
 		if st.Output != "" {
 			ink := theme.Secondary
 			if st.Failed {
-				ink = theme.Bad
+				ink = theme.BadInk
 			}
 			ui.Text(st.Output).Style(theme.Code, s.TextColor(ink), s.MaxLines(8))
 		}
@@ -634,7 +634,7 @@ func notice(t *Thread, e Entry) {
 	case NoticeOffline:
 		icon = "wifi.slash"
 	case NoticeError:
-		icon, ink = "exclamationmark.circle.fill", theme.Bad
+		icon, ink = kit.Fault, theme.Bad
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Role(ui.RoleStatus).Children(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {

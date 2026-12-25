@@ -3,9 +3,11 @@ package whales_test
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/avatar"
@@ -76,5 +78,38 @@ func TestNewWhalesPickWatersNobodyUses(t *testing.T) {
 	}
 	if l := whales.NewLook("多出来的一头", looks); l.Sea == "" {
 		t.Error("用完了也得有底色")
+	}
+}
+
+// 大头像右上角的小标：在等你是橙的，被卡住是红的，忙完了没有。
+func TestTheBigFaceWearsWhatItsWhaleNeeds(t *testing.T) {
+	colored := func(st whales.State, near color.RGBA) (n int) {
+		tt := ui.NewTester(func() {
+			theme.Apply(ui.Current())
+			ui.Box().Style(s.Padding(theme.LG)).Children(func() {
+				whales.Face(whales.NewLook("小鲸", nil), "小鲸", func() whales.State { return st }, theme.FaceBig)
+			})
+		}, 110, 110)
+		defer tt.Close()
+		tt.Advance(time.Second)
+		img := tt.Image()
+		off := func(a, b uint8) bool { d := int(a) - int(b); return d < -6 || d > 6 }
+		for y := range img.Bounds().Dy() {
+			for x := range img.Bounds().Dx() {
+				if c := img.RGBAAt(x, y); !off(c.R, near.R) && !off(c.G, near.G) && !off(c.B, near.B) {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	orange, red := color.RGBA{255, 141, 40, 255}, color.RGBA{255, 56, 60, 255}
+	for _, c := range []struct {
+		st          whales.State
+		orange, red bool
+	}{{whales.Waiting, true, false}, {whales.Blocked, false, true}, {whales.Done, false, false}} {
+		if o, r := colored(c.st, orange) > 80, colored(c.st, red) > 80; o != c.orange || r != c.red {
+			t.Errorf("%s：橙标 %v，红标 %v", c.st, o, r)
+		}
 	}
 }

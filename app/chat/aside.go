@@ -133,11 +133,11 @@ func sign(sd Side) string {
 func signed(m string) {
 	switch m {
 	case "停":
-		kit.Winding(theme.IconNote.Size, theme.Secondary)
+		kit.Busy(theme.SpinSmall)
 	case "忙":
-		kit.Pulse(theme.IconNote.Size, theme.Accent)
+		kit.Busy(theme.SpinSmall)
 	case "等":
-		kit.Icon(kit.Thread, theme.IconNote, theme.Waiting)
+		kit.Icon(kit.Solid(kit.Thread), theme.IconNote, theme.Waiting)
 	}
 }
 

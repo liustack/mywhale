@@ -56,7 +56,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				}
 				kit.Rule(theme.MD)
 				kit.Still(theme.Row, func() {
-					kit.Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
+					kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
 					ui.Text(why).Style(theme.Body, theme.Figures, s.MaxLines(3), s.Grow(1), s.MinWidth(0))
 				})
 			})
@@ -198,11 +198,11 @@ func once(r Run, now time.Time, limit int64, look func(task int64)) {
 	lead := func() {
 		switch r.Status {
 		case Running:
-			kit.Pulse(theme.IconNote.Size, theme.Accent)
+			kit.Busy(theme.SpinSmall)
 		case Waiting:
 			kit.Icon("clock", theme.IconBar, theme.Secondary)
 		case Failed, Interrupted, OverLimit:
-			kit.Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
+			kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
 		case Expired, Overlapped:
 			kit.Icon("minus.circle", theme.IconBar, theme.Secondary)
 		default:

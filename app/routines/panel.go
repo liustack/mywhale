@@ -33,7 +33,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 								return
 							}
 							ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-								kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+								kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 								ui.Text(why).Style(theme.Note, theme.Figures, s.MaxLines(2), s.MinWidth(0))
 							})
 						})

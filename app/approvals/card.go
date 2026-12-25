@@ -176,15 +176,15 @@ func change(c Change, start bool, still func()) {
 		case c.New:
 			ui.Text("新文件").Style(theme.Note, s.Shrink(0))
 		case c.Removed:
-			ui.Text("删掉").Style(theme.Note, s.TextColor(theme.Bad), s.Shrink(0))
+			ui.Text("删掉").Style(theme.Note, s.TextColor(theme.BadInk), s.Shrink(0))
 		}
 		count := func(sign string, n int, ink s.Color) {
 			if n > 0 {
 				ui.Text(sign+strconv.Itoa(n)).Style(theme.Body, theme.Figures, theme.OneLine, s.TextColor(ink), s.MinWidth(theme.LG), s.TextAlign(s.End), s.Shrink(0))
 			}
 		}
-		count("+", added, theme.Good)
-		count("−", gone, theme.Bad)
+		count("+", added, theme.GoodInk)
+		count("−", gone, theme.BadInk)
 	}).Expanded(open)
 	ui.Show(open, func() {
 		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(name + " 的改动").Children(func() {

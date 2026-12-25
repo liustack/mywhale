@@ -485,7 +485,7 @@ func (w *Window) tray() {
 	b.OnFocus(on.Set)
 	b.Children(func() {
 		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.DynamicOn(lit, func(bool) { kit.Icon(kit.Inbox, theme.IconBar, ui.Untrack(ink)) })
+			kit.SideIcon(kit.Inbox, lit)
 		})
 		ui.Text("等你处理").Style(theme.Body, s.Grow(1), s.TextColor(ink))
 		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Badge(func() string { return kit.Count1(n.Get()) }, lit) })

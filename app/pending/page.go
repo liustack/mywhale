@@ -295,7 +295,7 @@ func (p *Page) source(it Item) {
 func (p *Page) stuck(whale int64) {
 	k := p.Roster.Peek(whale)
 	kit.Card(func() {
-		kit.Head("exclamationmark.circle.fill", theme.Bad, p.Roster.Stuck(k), nil)
+		kit.Head(kit.Fault, theme.Bad, p.Roster.Stuck(k), nil)
 		if k.Last != "" {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })

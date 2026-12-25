@@ -201,21 +201,20 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 			// 没有近况的不留空行，名字居中。
 			ui.Show(func() bool { line, _ := r.under(k.Get()); return line != "" || dot(k.Get()) != none }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Focused()} }, func(on [2]bool) {
-						if on[0] {
-							kit.Icon("exclamationmark.circle.fill", theme.IconNote, ui.Untrack(ink(theme.Bad)))
-						}
-					})
 					ui.Text(func() string { line, _ := r.under(k.Get()); return line }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
 						switch {
-						case stuck.Get():
-							return ink(theme.Bad)()
-						case r.Need(k.Get().ID) != "" && !leaving():
+						case stuck.Get(), r.Need(k.Get().ID) != "" && !leaving():
 							return ink(theme.Label)()
 						}
 						return ink(theme.Secondary)()
 					}))
-					ui.Show(func() bool { return dot(k.Get()) != none }, func() {
+					// 右端一个记号：卡住了是红的叹号，不然才轮到圆点。
+					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Focused()} }, func(on [2]bool) {
+						if on[0] {
+							kit.Icon(kit.Fault, theme.IconNote, ui.Untrack(ink(theme.Bad)))
+						}
+					})
+					ui.Show(func() bool { return dot(k.Get()) != none && !stuck.Get() }, func() {
 						kit.Dot(func() s.Color {
 							if dot(k.Get()) == waits {
 								return ink(theme.Waiting)()

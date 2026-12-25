@@ -114,7 +114,7 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 	y := ui.AnimateTo(func() float32 { return float32(pose().Y) }, theme.Slide)
 	turn := ui.AnimateTo(func() float32 { return float32(pose().Turn) }, theme.Slide)
 	pin := ui.AnimateTo(func() float32 {
-		if badges[state.Get()].glyph != "" && size >= theme.FaceBig {
+		if _, ok := badges[state.Get()]; ok && size >= theme.FaceBig {
 			return 1
 		}
 		return 0
@@ -196,14 +196,16 @@ var badges = map[State]struct {
 	glyph string
 	fill  s.Color
 }{
-	Waiting: {"M12 6.6V13M12 17.2V17.3", theme.Waiting},
-	Blocked: {"M7.6 12H16.4", theme.Bad},
+	Waiting: {"", theme.Waiting}, // 和左栏的橙点是同一个意思，也是一个光的圆
+	Blocked: {"M12 6.6V13M12 17.2V17.3", theme.Bad},
 }
 
 var glyphs = func() map[State]*ui.Path {
 	out := map[State]*ui.Path{}
 	for st, b := range badges {
-		out[st] = ui.MustParsePath(b.glyph)
+		if b.glyph != "" {
+			out[st] = ui.MustParsePath(b.glyph)
+		}
 	}
 	return out
 }()
@@ -227,13 +229,16 @@ func notched(pt *ui.Painter, r ui.Rect, open float32, fn func()) {
 }
 
 func badge(pt *ui.Painter, r ui.Rect, st State, open float32) {
-	b := badges[st]
-	if open < 0.02 || b.glyph == "" {
+	b, ok := badges[st]
+	if open < 0.02 || !ok {
 		return
 	}
 	x, y, radius := corner(r)
 	radius *= open
 	pt.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, b.fill, radius)
+	if b.glyph == "" {
+		return
+	}
 	k := radius / 12 // 小标的字画在 24 见方里
 	pt.Transform(ui.Matrix{A: k, D: k, X: x - radius, Y: y - radius}, func() {
 		pt.StrokePath(glyphs[st], 3.2, theme.OnMark)

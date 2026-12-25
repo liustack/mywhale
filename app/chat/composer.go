@@ -86,7 +86,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 	draw := func(name string) {
 		switch name {
 		case "正在停":
-			kit.Winding(theme.IconBar.Size, theme.Secondary)
+			kit.Busy(theme.Spinner)
 		case "停下":
 			ui.Box().Style(s.Size(theme.StopSquare), s.Radius(theme.Hair), s.Background(theme.Label))
 		default:
@@ -95,7 +95,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 				if none { // 没东西可发，只剩一个浅箭头
 					ink = theme.Tertiary
 				}
-				kit.Icon("arrow.up", theme.IconBar, ink)
+				kit.Icon("arrow.up", theme.IconPush, ink)
 			})
 		}
 	}

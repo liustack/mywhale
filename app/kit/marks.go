@@ -47,10 +47,18 @@ func carved(name string, c s.Color) bool {
 	return inlaid[name] && (c == theme.Waiting || c == theme.Good || c == theme.Bad)
 }
 
+// Solid 是一个线条图标带着橙色时的实心样子，没有就是它自己。
+func Solid(icon string) string {
+	if fill, ok := solid[icon]; ok {
+		return fill
+	}
+	return icon
+}
+
 // Lead 是卡片标题前面的图标，和标题一样粗。
 func Lead(icon string, ink s.Color) ui.Element {
-	if fill, ok := solid[icon]; ok && ink == theme.Waiting {
-		icon = fill
+	if ink == theme.Waiting {
+		icon = Solid(icon)
 	}
 	return Icon(icon, theme.IconHead, ink)
 }
@@ -95,10 +103,7 @@ func Dot(ink func() s.Color) ui.Element {
 
 // Busy 是「正在忙」：系统的转圈，八根，0.8 秒一圈。它说明事情还在动，所以减弱动态效果时也转，停下来会像是卡住了。
 // size 是 theme.Spinner 或 theme.SpinSmall。
-func Busy(size float32) ui.Element { return BusyIn(size, theme.SpinInk) }
-
-// BusyIn 同 Busy，ink 是最深那根的颜色。
-func BusyIn(size float32, ink s.Color) ui.Element {
+func Busy(size float32) ui.Element {
 	active := ui.Current().WindowActive()
 	return ui.Box().Style(s.Size(theme.Pt(size)), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.AnimationFrameRate(30)
@@ -117,7 +122,7 @@ func BusyIn(size float32, ink s.Color) ui.Element {
 				share = behind - (spokes - 1)
 			}
 			p.Transform(ui.Rotation(float32(i)*360/spokes).Around(cx, cy), func() {
-				p.Fill(ui.Rect{X: cx - thick/2, Y: r.Y, W: thick, H: long}, ink.Alpha(dim*(theme.SpinFaint+(theme.SpinDeep-theme.SpinFaint)*float32(share))), thick/2)
+				p.Fill(ui.Rect{X: cx - thick/2, Y: r.Y, W: thick, H: long}, theme.SpinInk.Alpha(dim*(theme.SpinFaint+(theme.SpinDeep-theme.SpinFaint)*float32(share))), thick/2)
 			})
 		}
 	})
@@ -143,7 +148,3 @@ func Tile(symbol string, ground s.Color) ui.Element {
 			Icon(symbol, theme.Icon{Size: theme.Tile * sign, Weight: theme.TileWeight}, theme.OnMark)
 		})
 }
-
-// Pulse 和 Winding 是旧叫法，视图改完就删。
-func Pulse(size float32, _ s.Color) ui.Element   { return Busy(theme.SpinSmall) }
-func Winding(size float32, _ s.Color) ui.Element { return Busy(theme.Spinner) }
