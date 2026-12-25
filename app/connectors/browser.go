@@ -36,8 +36,8 @@ func (k *Sockets) BrowserPage() *kit.Page {
 				kit.Group("", "", func() {
 					kit.Fact("exclamationmark.circle", "这台电脑没装 Google Chrome", "鲸鱼的浏览器用的是它。装好以后再试一次。", func() {
 						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-							kit.Button("再试一次", kit.Plain, func() { k.retry(ui.Untrack(id)) })
-							kit.Button("去下载", kit.Plain, func() { c.OpenURL(chrome) })
+							kit.SmallButton("再试一次", func() { k.retry(ui.Untrack(id)) })
+							kit.SmallButton("去下载", func() { c.OpenURL(chrome) })
 						})
 					})
 				})
