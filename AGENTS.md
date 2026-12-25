@@ -106,20 +106,27 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 文档（`docs/`）
 
-1. 动手前跑 `make docs`，按每篇的 read_when 挑要读的。每篇开头要有 `summary` 和 `read_when`，缺了 `make check` 就失败。新建之前先看有没有重叠的。
-2. 各篇管什么：
-   - [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名下定义之前必读。
-   - [principles.md](docs/internals/principles.md)：承诺什么，冲突时的顺序，出错和打扰人的规矩，不做什么，改动怎么判断。
-   - [architecture.md](docs/internals/architecture.md)：进程、模块、数据流、入口、代码位置、扩展路径。改引擎之前必读。
-   - [design.md](docs/internals/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
-   - [decisions.md](docs/internals/decisions.md)：已定的事、理由、重议条件。
-   - [roadmap.md](docs/internals/roadmap.md)：要做什么、顺序、每一期做到哪、对照谁。
-   - [testing.md](docs/internals/testing.md)：提交前跑什么，测试怎么写，哪些测试不许删。
-   - [release.md](docs/internals/release.md)：怎么发一个版本，更新装到用户电脑上时发生什么。改打包、更新、数据库迁移之前必读。
-   - [commit.md](docs/internals/commit.md)：提交规则。
-3. 文档写结论和做法，不写推理过程和工作记录。过时的删掉，git 历史留着。改了代码让哪篇文档不对了，同一次改掉。
-4. 用中文写，不用分号，不用破折号作标点，用日常的词，不造词。
-5. 架构图、流程图用 Mermaid 画，不用字符画。目录树照旧用文本。
+1. **目录和开头。** 给用应用的人看的放 `docs/start/`、`docs/guides/`、`docs/reference/`，`audience: user`。给开发这个项目的人看的放 `docs/internals/`，`audience: dev`。每篇开头要有 `summary`（这篇回答什么问题）、`audience`、`order`（在目录里排第几，不能重复，文件名不加数字）、`read_when`（什么时候该读）。给用户看的另有 `description`，写读完能做什么，英文 70 到 160 个字符，中文 25 到 80 个字，纯文字，不带反引号。每个目录有一个 `index.md`，写 `title`、`order`、`audience` 和一句话说这一组放什么。格式见 [scripts/docs-list.sh](scripts/docs-list.sh) 开头的说明。
+2. **动手前跑 `make docs`**，按每篇的 read_when 挑要读的。新建之前先看有没有重叠的。提交前跑 `make check-docs`（`make check` 里也有），放错目录、缺字段、中文版过时、链接断了都会失败。
+3. **过时的删掉，不归档**，git 历史留着。改了代码让哪篇文档不对了，同一次改掉。
+4. **写给读者看。** 写结论和做法，不写推理过程和工作记录。
+5. **用户文档中英一对，同一次提交。** 英文是 `<名字>.md`，中文 `<名字>.zh-CN.md` 放旁边，`index.md` 也一样。中文版开头的键和英文版相同（值翻译过来，`audience` 和 `order` 照抄），多一个 `translatedFrom`，值是 `scripts/doc-hash.sh <英文文件>` 打印的那串。英文一改这个值就对不上，改完中文再换成新值。中文版每个标题末尾写 `{#英文标题的 id}`，两种语言的锚点才一样。开发文档保持中文，不配另一种语言。
+6. **文风。** 英文短而直接，用日常的词，不造词。中文不用分号，不用破折号作标点，用日常的词，不造词，代码、命令、参数、路径和英文版一字不差。带否定和条件的句子，翻完对着英文再读一遍。开发文档的中文也照这条。
+7. **用人们会搜的词。** 用户文档的标题、`summary`、`description`、第一段和小标题，用人们搜这个问题时打的词，自然地写，不堆词。定标题前先查搜索联想：英文用 Google（`https://suggestqueries.google.com/complete/search?client=firefox&q=<词>`），中文用百度（`https://suggestion.baidu.com/su?wd=<词>&action=opensearch`）。没人搜的自造词最多出现一次，当别名提一下。
+8. **新标题和 README 的行**，先把新旧并排给用户看过再用。
+9. 架构图、流程图用 Mermaid 画，不用字符画。目录树照旧用文本。
+
+开发文档各篇管什么：
+
+- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名下定义之前必读。
+- [principles.md](docs/internals/principles.md)：承诺什么，冲突时的顺序，出错和打扰人的规矩，不做什么，改动怎么判断。
+- [architecture.md](docs/internals/architecture.md)：进程、模块、数据流、入口、代码位置、扩展路径。改引擎之前必读。
+- [design.md](docs/internals/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
+- [decisions.md](docs/internals/decisions.md)：已定的事、理由、重议条件。
+- [roadmap.md](docs/internals/roadmap.md)：要做什么、顺序、每一期做到哪、对照谁。
+- [testing.md](docs/internals/testing.md)：提交前跑什么，测试怎么写，哪些测试不许删。
+- [release.md](docs/internals/release.md)：怎么发一个版本，更新装到用户电脑上时发生什么。改打包、更新、数据库迁移之前必读。
+- [commit.md](docs/internals/commit.md)：提交规则。
 
 ## 已定决策
 
