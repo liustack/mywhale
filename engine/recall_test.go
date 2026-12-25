@@ -37,22 +37,28 @@ import (
 //	without the question 15/15  0/4   12/12   4/9    3/4   21/21   3/3    0/0    0/0   1118     6
 //	some words marked   15/15   0/4   12/12   4/9    3/4   21/21   3/3    0/0   15/15  1352     6
 //	other forms found   15/15   0/4   12/12   4/9    3/4   21/21   3/3   14/14  15/15  1332     6
+//	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
 //
 // Other forms of a word come after the word as it was typed (db.Levels).
 // Without that settings.json comes before what has the word setting itself, and
 // one of the exact ones is lost.
 //
 // Best first loses pastes that have only some of the words: the longer a
-// message, the less BM25 thinks of a word in it, and the newest first found
-// some by chance. The same goes for by date. Counting the words a message has
-// (Query.CountWords of the driver, from v0.19.0) found 11 of the 15 pastes when tried.
+// message, the less BM25 thinks of a word in it. The one that no other rivals in
+// how many it has comes first for that (lone in whale/search.go). Lifting all of
+// them found as many here, where hardly any other long message has the words. Where
+// one of four does, it lost 3 of 10 of what the user changed their mind about.
+//
+// What else was tried for those: a new message counting twice as much, and the
+// last places kept for the newest. Both found fewer of them, as much of what
+// is newer still only shares a word.
 
 // recallFloor is what each kind of question got when it was last looked at. It
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
 	"same words": {15, 15}, "other words": {0, 4}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
-	"exact": {21, 21}, "buried": {3, 3}, "inflected": {14, 14}, neverSaid: {15, 15},
+	"exact": {21, 21}, "buried": {10, 10}, "inflected": {14, 14}, neverSaid: {15, 15},
 }
 
 type recallQuestion struct {

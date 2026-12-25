@@ -244,6 +244,48 @@ func TestSearchPutsTheWordAsTypedFirst(t *testing.T) {
 	}
 }
 
+// The longer a message, the less a word in it counts. One that has more of the
+// words than any other long one comes first for that, and no more than one does.
+func TestSearchFindsTheOneLongMessageWithMostOfTheWords(t *testing.T) {
+	filler := strings.Repeat("以上内容以双方确认的版本为准。", 60)
+	for name, c := range map[string]struct {
+		long []string
+		want bool
+	}{
+		"one":              {[]string{"第七条，合同逾期的付违约金"}, true},
+		"one has more":     {[]string{"第七条，合同逾期的付违约金", "合同放在柜子里"}, true},
+		"two have as many": {[]string{"第七条，合同逾期的付违约金", "合同里没写违约金"}, false},
+		"too few words":    {[]string{"合同放在柜子里"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := openStore(t)
+			w := newWhale(t, s, "a")
+			for _, text := range c.long {
+				say(t, s, w.ID, filler+text+filler)
+			}
+			for range 10 {
+				say(t, s, w.ID, "合同的事先放着")
+				say(t, s, w.ID, "违约金的事再说")
+				say(t, s, w.ID, "比例你来定")
+			}
+			q := whale.SearchQuery{Text: "合同 违约金 比例", Best: true, Limit: 8}
+			rs := find(t, s, q)
+			if got := strings.Contains(rs[0].Message.Body, c.long[0]); got != c.want || rs[0].Match != search.Some {
+				t.Errorf("the long one comes first: %v, want %v (%v)", got, c.want, rs[0].Match)
+			}
+			for _, r := range rs[1:] {
+				if len(r.Message.Body) > len(filler) {
+					t.Errorf("a long one among the first eight: %s", r.Message.Body[len(filler):len(filler)+60])
+				}
+			}
+			q.Best = false
+			if rs := find(t, s, q); rs[0].Message.Body != "比例你来定" {
+				t.Errorf("the newest first gives %s", rs[0].Message.Body)
+			}
+		})
+	}
+}
+
 // BenchmarkSearch searches 50,000 messages for a page of 20, as the window and
 // the tool of a whale do. A message has 1 KB on average, one in ten a few KB.
 // 的 and 是 are in most messages, 项目 in two of five, 熔断器 in one of 2,000.
