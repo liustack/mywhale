@@ -165,20 +165,18 @@ func (p *Page) View() {
 		}
 		return out
 	}, slices.Equal)
-	var was []int64
-	ui.Effect(func() {
-		now, at := keys.Get(), p.at.Peek()
-		i := slices.Index(was, at)
-		was = now
+	ui.WatchFunc(keys.Get, func(now, was []int64) {
+		at := p.at.Peek()
 		if len(now) == 0 || slices.Contains(now, at) {
 			return
 		}
+		i := slices.Index(was, at)
 		if i < 0 { // 刚打开这一页，从头一件起，不用滚
 			p.at.Set(now[0])
 			return
 		}
 		p.to(now[min(i, len(now)-1)], theme.Shrunk)
-	})
+	}, slices.Equal)
 	ui.Shortcut(0, ui.KeyUp, func() { p.step(-1) })
 	ui.Shortcut(0, ui.KeyDown, func() { p.step(1) })
 	ui.Shortcut(0, ui.KeyEnter, func() { // 行不行的不认回车。被卡住的是去它那里，勾好了的是交
