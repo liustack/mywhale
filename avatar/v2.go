@@ -76,7 +76,7 @@ var poses = map[State]Pose{
 	Idle:     {},
 	Thinking: {X: 3, Y: 0, Turn: 10},
 	Working:  {X: -4, Y: 3, Turn: -16},
-	Waiting:  {X: 7, Y: 1, Turn: 20},
+	Waiting:  {X: 8.5, Y: 1, Turn: 20},
 	Blocked:  {Y: 19},
 	Done:     {Y: 4, Turn: -3},
 }

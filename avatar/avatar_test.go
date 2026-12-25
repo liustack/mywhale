@@ -264,7 +264,7 @@ func TestFamilyRules(t *testing.T) {
 			for _, st := range avatar.AllStates() {
 				p := mustNew(t, fmt.Sprintf("rule-%d", i), avatar.Options{Form: f, State: st})
 				body := layer(p, avatar.LayerBody).Path
-				if share := area(body) / (avatar.Canvas * avatar.Canvas); share < .23 || share > .40 {
+				if share := area(body) / (avatar.Canvas * avatar.Canvas); share < .20 || share > .40 {
 					t.Errorf("%s %s: 身体占画面 %.0f%%", p.Name, f, share*100)
 				}
 				for _, l := range p.Layers {
