@@ -40,7 +40,7 @@ func (s *Store) hasChrome() error {
 func browser() New {
 	return New{
 		Definition: Definition{
-			Name: "browser", Title: "浏览器", Transport: Stdio, Command: "npx",
+			Name: "browser", Title: "Browser", Transport: Stdio, Command: "npx",
 			// One version, tried with dsh, so that a new release does not
 			// change what whales can do.
 			Args: []string{"-y", "@playwright/mcp@0.0.88", "--browser=chrome", "--user-data-dir=" + Dir + "/profile", "--output-dir=" + Dir + "/files"},
