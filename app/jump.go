@@ -59,10 +59,10 @@ func (w *Window) spots(q string) []spot {
 	var cmds []spot
 	for _, g := range w.Commands() {
 		for _, k := range g.Commands {
-			if k.ID == "" || k.ID == "jump" || strings.HasPrefix(k.ID, "whale-") || !has(k.label()) || k.Ready != nil && !k.Ready() {
+			if k.ID == "" || k.ID == "jump" || strings.HasPrefix(k.ID, "whale-") || !has(k.Title()) || k.Ready != nil && !k.Ready() {
 				continue
 			}
-			sp := spot{id: k.ID, title: strings.TrimSuffix(k.label(), "…"), icon: k.Icon, do: k.Do}
+			sp := spot{id: k.ID, title: strings.TrimSuffix(k.Title(), "…"), icon: k.Icon, do: k.Do}
 			if !k.Key.IsZero() {
 				sp.key = k.Key.String()
 			}

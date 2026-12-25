@@ -9,20 +9,21 @@ import (
 
 type menuLine struct {
 	item *mygo.MenuItem
-	cmd  Command
+	cmd  Command // 菜单栏上那一层只有 Title
 }
 
 // Menu 用命令表搭出菜单栏。run 在界面的协程里做一件事。
 func (w *Window) Menu(run func(func())) *mygo.Menu {
-	groups := map[string]*mygo.MenuItem{}
+	groups := map[menuID]*mygo.MenuItem{}
 	for _, g := range w.Commands() {
-		m := &mygo.MenuItem{Label: g.Title}
+		m := &mygo.MenuItem{Label: g.Title()}
+		w.menu = append(w.menu, menuLine{m, Command{Title: g.Title}})
 		for _, k := range g.Commands {
 			if k.ID == "" {
 				m.Submenu = append(m.Submenu, mygo.Separator())
 				continue
 			}
-			it := &mygo.MenuItem{ID: k.ID, Label: k.Title, Disabled: k.Ready != nil, Click: func(*mygo.MenuItem, *mygo.Window) { run(k.Do) }}
+			it := &mygo.MenuItem{ID: k.ID, Label: ui.Untrack(k.Title), Disabled: k.Ready != nil, Click: func(*mygo.MenuItem, *mygo.Window) { run(k.Do) }}
 			if k.Face == nil {
 				it.Icon = kit.MenuIcon(k.Icon)
 			}
@@ -35,22 +36,23 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 			m.Submenu = append(m.Submenu, it)
 			w.menu = append(w.menu, menuLine{it, k})
 		}
-		groups[g.Title] = m
+		groups[g.id] = m
 	}
-	own := groups[MenuApp]
+	own := groups[menuApp]
 	own.Submenu = append([]*mygo.MenuItem{{Role: mygo.RoleAbout}, mygo.Separator()}, append(own.Submenu,
 		mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(),
 		&mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide},
 		mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleQuit})...)
-	whale, view := groups[MenuFile], groups[MenuView]
+	whale, view := groups[menuWhale], groups[menuView]
 	whale.Submenu = append(whale.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleClose})
 	view.Submenu = append(view.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleToggleFullScreen})
-	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[MenuTalk], view, groups[MenuGoing], {Role: mygo.RoleWindowMenu}, {Role: mygo.RoleHelp}})
+	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGo], {Role: mygo.RoleWindowMenu}, {Role: mygo.RoleHelp}})
 }
 
-// keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，鲸鱼那几项写它的名字。
+// keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。
 func (w *Window) keepMenu() {
 	for _, l := range w.menu {
+		ui.Effect(func() { l.item.SetLabel(l.cmd.Title()) })
 		switch l.cmd.ID {
 		case "settings", "skills", "connectors": // 接没接上不会自己变
 			l.item.SetEnabled(w.Settings != nil)
@@ -61,9 +63,6 @@ func (w *Window) keepMenu() {
 		}
 		if l.cmd.On != nil {
 			ui.Effect(func() { l.item.SetChecked(l.cmd.On()) })
-		}
-		if l.cmd.Name != nil {
-			ui.Effect(func() { l.item.SetLabel(l.cmd.Name()) })
 		}
 		if l.cmd.Face != nil {
 			ui.Effect(func() { l.item.SetIcon(whales.MenuFace(l.cmd.Face())) })
