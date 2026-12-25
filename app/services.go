@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 )
 
@@ -27,5 +28,9 @@ type Services struct {
 	Routines      routines.Book
 	Artifacts     artifacts.Shelf
 	Health        health.Monitor
+	Updates       updates.Updater
+	News          updates.News // 更新的结果，这次打开时说一次
 	Now           func() time.Time
+	// Faults 把没有地方返回的错交给 fn，比如读不出对话、存不下草稿。可能来自任何协程。
+	Faults func(fn func(error)) (stop func())
 }

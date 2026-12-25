@@ -8,6 +8,8 @@ type Problem string
 const (
 	None        Problem = ""
 	Missing     Problem = "missing"       // 没装 DeepSeek Harness
+	Unfamiliar  Problem = "unfamiliar"    // 装着的版本不认识
+	Broken      Problem = "broken"        // DeepSeek Harness 起不来，或者老是自己退出
 	SignedOut   Problem = "signed_out"    // 没登录或登录过期
 	Offline     Problem = "offline"       // 断网
 	OutOfCredit Problem = "out_of_credit" // 额度用完

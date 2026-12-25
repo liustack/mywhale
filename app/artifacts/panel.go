@@ -13,7 +13,7 @@ import (
 func Panel(fs *ui.Signal[[]File], shelf Shelf, peek *Peek, now func() time.Time, icon func(name string) string) {
 	kit.Section(kit.Artifact, "产物", func() int { return len(fs.Get()) }, func() {
 		ui.For(fs, func(f File) int64 { return f.ID }, func(f File) {
-			row := kit.Line("打开 "+f.Name, func() { shelf.Open(f.ID) }, func() {
+			row := kit.Line("打开 "+f.Name, func() { kit.Tell("没打开", shelf.Open(f.ID)) }, func() {
 				kit.Icon(icon(f.Name), theme.IconBar, theme.Secondary)
 				ui.Text(f.Name).Style(theme.Label, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 				ui.Text(kit.When(f.At, now())).Style(theme.Caption, theme.Figures, s.Shrink(0))

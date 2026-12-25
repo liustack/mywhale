@@ -149,10 +149,10 @@ func Handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File) {
 		return data
 	})
 	el.ContextMenu(func(m *ui.Menu) {
-		m.Item("打开").Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { shelf.Open(f.ID) })
+		m.Item("打开").Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { kit.Tell("没打开", shelf.Open(f.ID)) })
 		if k.Ready() {
 			m.Item("快速查看").Icon(kit.MenuIcon("eye")).OnClick(look)
 		}
-		m.Item("在访达里显示").Icon(kit.MenuIcon("folder")).OnClick(func() { shelf.Reveal(f.ID) })
+		m.Item("在访达里显示").Icon(kit.MenuIcon("folder")).OnClick(func() { kit.Tell("没打开", shelf.Reveal(f.ID)) })
 	})
 }

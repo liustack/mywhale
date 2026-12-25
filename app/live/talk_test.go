@@ -1,0 +1,305 @@
+package live_test
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+func TestReplyComesPieceByPiece(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			for _, p := range []string{"周五", "发", "版。"} {
+				t.Say(p)
+				t.Pause(time.Second)
+			}
+		})
+		r.send(id, "几号发版？")
+		v.want("你 sent: 几号发版？", "它在写: 周五")
+		if _, pace := v.state(); pace != chat.Busy {
+			t.Errorf("它在写，却说 %s", pace)
+		}
+		v.same(r, id)
+		r.Sleep(5 * time.Second)
+		v.want("你 sent: 几号发版？", "它: 周五发版。")
+		if !reflect.DeepEqual(v.pieces(), []string{"发", "版。"}) {
+			t.Errorf("长出来的是 %q", v.pieces())
+		}
+		if _, pace := v.state(); pace != chat.Resting {
+			t.Errorf("它写完了，却说 %s", pace)
+		}
+		v.same(r, id)
+	})
+}
+
+// 它正写着的时候打开对话：先读到的那些和之后来的那些有重叠，接起来不多不少。
+func TestWatchingInTheMiddleMissesNothing(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		for round := range 30 {
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				for i := range 300 {
+					t.Say(fmt.Sprintf("字%d ", i))
+				}
+				t.Hang() // 不写完，写完那一下会把整条重发，盖掉前面的错
+			})
+			if err := r.sv.Conversations.Send(id, chat.Draft{Text: "写"}); err != nil {
+				t.Fatal(err)
+			}
+			for range round * 20 {
+				runtime.Gosched()
+			}
+			v := r.watch(id, 100)
+			r.Settle()
+			v.same(r, id)
+			v.stop() // 没人看了，下一轮从头读起
+			r.must(r.sv.Conversations.Stop(id))
+		}
+	})
+}
+
+func TestStoppedViewHearsNothingMore(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		v.stop()
+		r.send(id, "你好")
+		v.want()
+	})
+}
+
+func TestUnsentMessageGoesOutOnce(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Do(func(f *enginetest.Faults) { f.Send = []error{errors.New("no")} })
+		r.send(id, "你好")
+		v.want("你 unsent: 你好")
+		r.must(r.sv.Conversations.Retry(id, v.all()[0].ID))
+		v.want("你 sent: 你好", "它: ok")
+		if n := len(r.Dsh.Chat(id)); n != 1 {
+			t.Errorf("dsh 收到了 %d 次", n)
+		}
+		r.Logged()
+	})
+}
+
+func TestToolsInARowAreOneActivity(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Settle("我看看。")
+			t.Use("read", `{"file_path":"/a/测试报告.md"}`, "第一行")
+			t.Return(t.Call("bash", `{"command":"go test ./..."}`), "ok")
+			c := t.Call("mcp__other__zap", `{"x":1}`)
+			t.Pause(time.Second)
+			t.Return(c, "")
+			t.Say("好了。")
+		})
+		r.send(id, "看看")
+		v.want("你 sent: 看看", "它: 我看看。", "在做: 读 /a/测试报告.md，运行 go test ./...，用 mcp__other__zap")
+		v.same(r, id)
+		r.Sleep(2 * time.Second)
+		v.want("你 sent: 看看", "它: 我看看。", "做了: 读 /a/测试报告.md，运行 go test ./...，用 mcp__other__zap", "它: 好了。")
+		v.same(r, id)
+	})
+}
+
+func TestStopSaysWhatWasDone(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use("edit", `{"file_path":"/a/b.go","old_string":"x","new_string":"y"}`, "")
+			t.Call("bash", `{"command":"sleep 99"}`)
+			t.Hang()
+		})
+		r.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
+		r.send(id, "改")
+		r.must(r.sv.Conversations.Stop(id))
+		if _, pace := v.state(); pace != chat.Stopping {
+			t.Errorf("还没停干净，却说 %s", pace)
+		}
+		r.Sleep(5 * time.Second)
+		v.want("你 sent: 改", "做了: 改 /a/b.go，运行 sleep 99（没成）", "提示 stopped: 已停｜停之前：改 /a/b.go")
+		if got := v.walked(); !reflect.DeepEqual(got, []chat.Pace{chat.Busy, chat.Stopping, chat.Resting}) {
+			t.Errorf("忙不忙走过 %v", got)
+		}
+		v.same(r, id)
+	})
+}
+
+func TestAmendedWordsTakeThePlaceOfTheOld(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		note := filepath.Join(t.TempDir(), "说明.txt")
+		if err := os.WriteFile(note, []byte("abc"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "周四发", Attachments: []chat.Attachment{{Name: "说明.txt", Path: note, Size: 3}}}))
+		first := v.all()[0].ID
+		r.must(r.sv.Conversations.Amend(id, first, chat.Draft{Text: "周五发"}))
+		v.want("它: ok", "你 sent: 周五发", "它: ok")
+		if got := v.all()[1].Attachments; len(got) != 1 || got[0].Name != "说明.txt" {
+			t.Errorf("原来带的附件没了：%+v", got)
+		}
+		v.same(r, id)
+		if err := r.sv.Conversations.Amend(id, first, chat.Draft{Text: "周六发"}); err == nil || !strings.Contains(err.Error(), "最后一句") {
+			t.Errorf("改的不是最后一句，得到 %v", err)
+		}
+	})
+}
+
+// 旧的一页页往前取：不缺、不重，连着的工具动作不会被切成两半。
+func TestPagesJoinWithoutSeams(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		for i := range 14 { // 引擎一次给 100 条，切口正好落在工具动作中间
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				for j := range 6 {
+					t.Use("read", fmt.Sprintf(`{"file_path":"/%d/%d"}`, i, j), "")
+				}
+				t.Say(fmt.Sprintf("读完第 %d 批", i))
+			})
+			r.send(id, fmt.Sprintf("读第 %d 批", i))
+		}
+		whole := r.sv.Conversations.Entries(id, 0, 1000)
+		if len(whole) != 42 {
+			t.Fatalf("应当有 42 条，得到 %d：\n%s", len(whole), strings.Join(lines(whole), "\n"))
+		}
+		for _, size := range []int{1, 2, 5, 11} {
+			v := r.watch(id, size)
+			got := append([]chat.Entry{}, v.all()...)
+			for {
+				page := r.sv.Conversations.Entries(id, got[0].ID, size)
+				got = append(append([]chat.Entry{}, page...), got...)
+				if len(page) < size {
+					break
+				}
+			}
+			if !reflect.DeepEqual(got, whole) {
+				t.Errorf("每页 %d 条拼起来是\n%s", size, strings.Join(lines(got), "\n"))
+			}
+			v.stop()
+		}
+	})
+}
+
+func TestTalkIsThereAfterARestart(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.send(id, "你好")
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = true })
+		r.send(id, "没送到的")
+		r.again(r.Kill)
+		v := r.watch(id, 100)
+		v.want("你 sent: 你好", "它: ok", "你 unsent: 没送到的")
+	})
+}
+
+func TestDshGoingAwayIsTold(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("写到一"); t.Hang() })
+		r.send(id, "写")
+		r.Dsh.Crash()
+		r.Sleep(5 * time.Second)
+		v.want("你 sent: 写", "它: 写到一", "提示 error: 刚才断了，没做完。说一声就接着来")
+		v.same(r, id)
+	})
+}
+
+func TestFailureNamesTheProblem(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(engine.Offline, "dial tcp") })
+		r.send(id, "写")
+		v.want("你 sent: 写", "提示 offline: 没做完：网络断了")
+	})
+}
+
+func TestDraftsSurvive(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		c := r.sv.Conversations
+		c.SaveDraft(id, "写了")
+		c.SaveDraft(id, "写了一半")
+		if got := c.Draft(id); got != "写了一半" {
+			t.Errorf("草稿是 %q", got)
+		}
+		r.again(r.Restart) // 关掉时把还没写下的写下
+		if got := r.sv.Conversations.Draft(id); got != "写了一半" {
+			t.Errorf("重开以后草稿是 %q", got)
+		}
+		r.sv.Conversations.SaveDraft(id, "又改了")
+		r.Sleep(5 * time.Second)
+		r.again(r.Kill) // 断电也在
+		if got := r.sv.Conversations.Draft(id); got != "又改了" {
+			t.Errorf("断电以后草稿是 %q", got)
+		}
+	})
+}
+
+func TestPastedPictureIsKept(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		png := []byte("\x89PNG\r\n\x1a\nxxxx")
+		pic := chat.Attachment{Name: "粘贴的图片 1.png", Image: png, Size: int64(len(png))}
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看", Attachments: []chat.Attachment{pic}}))
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "再看", Attachments: []chat.Attachment{pic}}))
+		var paths []string
+		for _, e := range v.all() {
+			for _, a := range e.Attachments {
+				got, err := os.ReadFile(a.Path)
+				if err != nil || string(got) != string(png) || string(a.Image) != string(png) {
+					t.Errorf("附件 %+v 不是原来那张：%v", a.Path, err)
+				}
+				paths = append(paths, a.Path)
+			}
+		}
+		if len(paths) != 2 || paths[0] == paths[1] {
+			t.Fatalf("两张同名的图存在 %q", paths)
+		}
+		if at := r.Dsh.Chat(id)[0].Attachments; len(at) != 1 || at[0].Path != paths[0] || at[0].MIME != "image/png" {
+			t.Errorf("交给 dsh 的是 %+v", at)
+		}
+	})
+}
+
+func TestSearchFindsWhatIsShown(t *testing.T) {
+	run(t, func(r *rig) {
+		a, b := r.NewWhale("小鲸", ""), r.NewWhale("译员", "")
+		r.send(a, "周报发给谁")
+		r.Sleep(time.Second)
+		r.send(b, "周报翻成英文")
+		r.Sleep(time.Second)
+		r.send(a, "周报什么时候写")
+		v := r.watch(a, 100)
+		last := v.all()[len(v.all())-2]
+		r.must(r.sv.Conversations.Amend(a, last.ID, chat.Draft{Text: "日报什么时候写"}))
+		var got []string
+		for _, h := range r.sv.Conversations.Search("周报", 10) {
+			got = append(got, h.Text)
+		}
+		if want := []string{"周报翻成英文", "周报发给谁"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("搜到 %q，期望 %q", got, want)
+		}
+	})
+}

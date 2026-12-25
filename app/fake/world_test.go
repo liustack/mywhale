@@ -67,13 +67,13 @@ func TestStopGoesThroughStopping(t *testing.T) {
 		w.Step()
 	}
 	c.Stop(fake.Keeper)
-	if p := c.Pace(fake.Keeper); p != chat.Stopping {
+	if p := w.Pace(fake.Keeper); p != chat.Stopping {
 		t.Fatalf("按下停止后期望正在停，得到 %q", p)
 	}
 	for range 40 {
 		w.Step()
 	}
-	if p := c.Pace(fake.Keeper); p != chat.Resting {
+	if p := w.Pace(fake.Keeper); p != chat.Resting {
 		t.Fatalf("期望已经停下，得到 %q", p)
 	}
 	if e := last(w, fake.Keeper); e.Notice != chat.NoticeStopped {

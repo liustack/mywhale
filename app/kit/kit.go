@@ -267,6 +267,13 @@ func Toasts(place s.Attr) {
 	})
 }
 
+// Tell 把没做成的事说给用户，成了就什么都不说。只在事件里叫。
+func Tell(title string, err error) {
+	if err != nil {
+		ui.Current().AddToast(ui.Toast{Title: title, Description: err.Error(), Type: "error"})
+	}
+}
+
 // Toggle 是开关，跟着旁边的字做得小巧。change 在你拨动以后叫。
 func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 	at := ui.AnimateTo(func() float32 {

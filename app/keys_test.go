@@ -93,7 +93,7 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyK)
 	d.press(0, ui.KeyEscape)
 	d.Type("还在原处")
-	if got := d.win.Now().Drafts[fake.Main]; got != "还在原处" {
+	if got := d.world.Services().Conversations.Draft(fake.Main); got != "还在原处" {
 		t.Errorf("按 Esc 关掉以后焦点应当回到输入框，草稿是 %q", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestNewWhaleOnlyAsksForAName(t *testing.T) {
 func TestStopKey(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd, ui.KeyPeriod)
-	if got := d.world.Services().Conversations.Pace(fake.Main); got != chat.Stopping {
+	if got := d.world.Pace(fake.Main); got != chat.Stopping {
 		t.Fatalf("按了停下，它还是 %s", got)
 	}
 	if _, ok := d.AccessByRole(ui.RoleButton, "正在停"); !ok {
@@ -154,7 +154,7 @@ func TestFindInTheConversation(t *testing.T) {
 		t.Error("Esc 应当收起查找")
 	}
 	d.Type("接着写")
-	if got := d.win.Now().Drafts[fake.Main]; got != "接着写" {
+	if got := d.world.Services().Conversations.Draft(fake.Main); got != "接着写" {
 		t.Errorf("收起查找以后焦点应当回到输入框，草稿是 %q", got)
 	}
 }
@@ -342,7 +342,7 @@ func TestSwitchingKeepsDraftAndPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again := open(t, setup{history: 200, saved: saved})
+	again := open(t, setup{world: d.world, saved: saved})
 	if !again.HasText("写了一半的话") {
 		t.Error("重开以后草稿不见了")
 	}
@@ -405,6 +405,7 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "修复",
+		health.Unfamiliar: "再试", health.Broken: "再试",
 	} {
 		d := open(t, setup{})
 		d.world.SetProblem(p)

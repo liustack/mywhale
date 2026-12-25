@@ -1,63 +1,153 @@
 // mywhale 的程序入口：一个主窗口，关掉窗口还在，随时按快捷键唤回来。
-// 引擎接进来之前，里面是演示用的假数据。
+// 启动的顺序和为什么写在 docs/architecture.md 的「启动顺序」。
 package main
 
 import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
+	"io"
 	"log"
+	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo"
 	_ "github.com/egoist/mygo/locales/zh-Hans"
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/netproxy"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/update"
 )
 
-func main() {
-	history := flag.Int("history", 400, "演示数据里有多少条旧消息")
-	look := flag.String("theme", "", "强制 light 或 dark，不写跟随系统")
-	state := flag.String("state", "", "上次的样子存在哪个文件，不写放在应用数据目录")
-	flag.Parse()
-	if err := run(*history, *look, *state); err != nil {
-		log.Fatal(err)
+func main() { os.Exit(start(os.Args[1:])) }
+
+func start(args []string) int {
+	support, err := os.UserConfigDir()
+	user, err2 := os.UserHomeDir()
+	if err := errors.Join(err, err2); err != nil {
+		return stop("找不到放数据的地方", err)
 	}
+	home := folder(filepath.Join(support, "mywhale")) // 用户真的数据，只有它会更新
+
+	// 这一步在读参数之前：换包的小帮手是同一个程序，带着它自己的参数起来。
+	conf := update.Config{Dir: home.updates()}
+	if ran, err := conf.RunHelper(args, func(ctx context.Context, backup string) error {
+		return db.Restore(ctx, home.db(), backup)
+	}); ran {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err) // 进 updates/helper.log
+			return 1
+		}
+		return 0
+	}
+
+	o, err := parse(args, home)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return stop("mywhale 没打开", err)
+	}
+	build := update.Current()
+	if build.Released() && mygo.IsDev() {
+		return stop("mywhale 没打开", errors.New("这个安装包没打好，请重新下载"))
+	}
+	if !mygo.App.RequestSingleInstanceLock() {
+		fmt.Fprintln(os.Stderr, "mywhale 已经开着，把它唤到了前面")
+		return 0
+	}
+	if err := os.MkdirAll(string(o.data), 0o700); err != nil {
+		return stop("mywhale 没打开", err)
+	}
+	mygo.App.SetPath(mygo.PathUserData, string(o.data))
+	if logs, err := keepLog(o.data.log()); err != nil {
+		log.Println("日志没地方写：", err)
+	} else {
+		defer logs.Close()
+	}
+
+	d := &desk{state: o.data.window(), shown: func() {}}
+	quit := func() error { return nil }
+	var early func() bool // 开窗之前要做的，返回 true 就不开了
+	var sv app.Services
+	if o.fake {
+		world := fake.New(time.Now, o.history)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		sv = world.Services()
+		d.shown = func() { go world.Run(ctx) }
+	} else {
+		var worker engine.Harness
+		if o.harness == "fake" {
+			worker = newDemo()
+		} else {
+			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
+				return stop("mywhale 没打开", err)
+			}
+			if worker, err = newDsh(o.data, user); err != nil {
+				return stop("mywhale 没打开", err)
+			}
+		}
+		p := plan{
+			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
+			launch: &update.Launch{}, now: time.Now,
+		}
+		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
+		if build.Released() && o.data == home {
+			if p.launch, err = conf.Begin(); err != nil {
+				return stop("mywhale 没打开", err)
+			}
+			if p.launch.Exit {
+				return 0 // 小帮手马上要换包
+			}
+			p.updates = &update.Options{Config: conf, Client: &http.Client{Transport: netproxy.Transport()}, Now: time.Now, Quit: mygo.App.Quit}
+			p.updates.Build = build
+		}
+		h, err := open(context.Background(), p)
+		if err != nil {
+			return failed(p.launch, err)
+		}
+		sv, quit, d.shown = h.live.Services(), h.close, h.settled
+		if h.updater != nil {
+			early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
+		}
+	}
+
+	if err := show(d, sv, o.look, early, quit); err != nil {
+		return stop("mywhale 没打开", err)
+	}
+	return 0
 }
 
-func run(history int, look, state string) error {
-	if !mygo.App.RequestSingleInstanceLock() {
-		return nil
-	}
-	if state == "" {
-		dir, err := mygo.App.Path(mygo.PathUserData)
-		if err != nil {
-			return err
+// failed 是开窗之前就出了错。刚更新完的话不用说什么，旧版会自己回来，由它来说。
+func failed(launch *update.Launch, err error) int {
+	if launch.Updated != "" {
+		if undo := launch.Fail(err); undo == nil {
+			log.Println(err)
+			return 1
+		} else {
+			err = errors.Join(err, undo)
 		}
-		state = filepath.Join(dir, "window.json")
 	}
-	saved, err := app.Load(state)
+	if errors.Is(err, db.ErrNewer) {
+		return stop("这台电脑上用过更新的 mywhale", errors.New("对话是新版存的，这一版读不了。请重新下载最新版，对话都在"))
+	}
+	return stop("对话打不开", err)
+}
+
+// show 开窗，直到退出。quit 在窗口都关了以后叫。
+func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, quit func() error) error {
+	saved, err := app.Load(d.state)
 	if err != nil {
-		return err
+		log.Println("上次窗口的样子读不出来，从头来：", err)
 	}
-	switch look {
-	case "":
-	case "light":
-		mygo.Theme.SetSource(mygo.ThemeLight)
-	case "dark":
-		mygo.Theme.SetSource(mygo.ThemeDark)
-	default:
-		return errors.New("-theme 只认 light 和 dark")
-	}
-
-	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
-	world := fake.New(time.Now, history)
-	d := &desk{state: state, model: app.NewWindow(world.Services(), saved)}
-
+	mygo.Theme.SetSource(look)
+	d.model = app.NewWindow(sv, saved)
 	mygo.App.SetLanguages("zh-Hans")
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {
 		if d.win != nil {
@@ -72,127 +162,109 @@ func run(history int, look, state string) error {
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {}) // 窗口关了，鲸鱼还在干活
-	mygo.App.OnQuit(d.keep)
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.keep() })
+	mygo.App.OnQuit(func() {
+		if err := quit(); err != nil {
+			log.Println("没关干净：", err)
+		}
+	})
 	mygo.App.WhenReady(func() {
+		if early != nil && early() {
+			return
+		}
 		d.open()
-		go world.Run(ctx)
 	})
 	return mygo.App.Run()
 }
 
-// desk 是开着的主窗口和它要记住的东西。
-type desk struct {
-	model    *app.Window
-	win      *mygo.Window
-	settings *mygo.Window
-	state    string
-	summoner string // 正注册着的全局快捷键
+// options 是这一次怎么开。
+type options struct {
+	data    folder
+	fake    bool
+	harness string // dsh 或 fake
+	history int
+	look    mygo.ThemeSource
 }
 
-func (d *desk) open() {
-	d.model.PickFiles = func() []string {
-		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Multiple: true, ButtonLabel: "添加"})
+func parse(args []string, home folder) (options, error) {
+	f := flag.NewFlagSet("mywhale", flag.ContinueOnError)
+	data := f.String("data", "", "数据放在哪个文件夹，不写放在 "+string(home))
+	isFake := f.Bool("fake", false, "只看界面：全是假数据，没有引擎，什么都不存")
+	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data）")
+	history := f.Int("history", 400, "-fake 的数据里有多少条旧消息")
+	look := f.String("theme", "", "强制 light 或 dark，不写跟随系统")
+	o := options{data: home}
+	if err := f.Parse(args); err != nil {
+		return o, err
+	}
+	if f.NArg() > 0 {
+		return o, fmt.Errorf("不认识 %q", f.Arg(0))
+	}
+	o.fake, o.history = *isFake, *history
+	switch *look {
+	case "":
+		o.look = mygo.ThemeSystem
+	case "light":
+		o.look = mygo.ThemeLight
+	case "dark":
+		o.look = mygo.ThemeDark
+	default:
+		return o, errors.New("-theme 只认 light 和 dark")
+	}
+	if *data != "" {
+		dir, err := filepath.Abs(*data)
 		if err != nil {
-			return nil // 取消也走这里
+			return o, err
 		}
-		return files
+		o.data = folder(dir)
 	}
-	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
-		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {
-			r, ok := from(i)
-			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
-		}})
-	}
-	d.model.Settings = d.openSettings
-	d.win = mygo.NewWindow(mygo.WindowOptions{
-		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
-		TitleBarStyle: mygo.TitleBarHiddenInset,
-		Vibrancy:      mygo.VibrancySidebar,
-		StateKey:      "main",
-		Content:       ui.View(d.model.View),
-	})
-	d.win.OnClose(func(e *mygo.CloseEvent) {
-		if !e.Quitting {
-			e.PreventDefault()
-			d.keep()
-			d.win.Hide()
+	if o.fake {
+		if *data == "" {
+			o.data = home + "-fake" // 只存窗口的样子，不和真的混
 		}
-	})
-	d.win.OnBlur(d.keep)
-	if k := d.model.Summon(); !k.IsZero() {
-		if err := d.bind(k); err != nil {
-			log.Println("全局快捷键没注册上：", err)
-		}
+		return o, nil
 	}
+	switch o.harness = *harness; o.harness {
+	case "fake":
+		if o.data == home {
+			return o, errors.New("-harness fake 的回复是假的，要用 -data 另给一个文件夹，免得混进真的对话")
+		}
+	case "dsh":
+	default:
+		return o, errors.New("-harness 只认 dsh 和 fake")
+	}
+	return o, nil
 }
 
-func (d *desk) summon() {
-	if d.win != nil {
-		d.win.Show()
-		d.win.Focus()
-	}
-}
-
-// keep 把窗口此刻的样子存下来。
-func (d *desk) keep() {
-	if d.win == nil {
-		return
-	}
-	d.win.Update(func() {
-		if err := d.model.Now().Save(d.state); err != nil {
-			log.Println("窗口的样子没存下来：", err)
-		}
-	})
-}
-
-// bind 换掉全局快捷键。零值是不要了。
-func (d *desk) bind(k ui.KeyShortcut) error {
-	if d.summoner != "" {
-		mygo.GlobalShortcut.Unregister(d.summoner)
-		d.summoner = ""
-	}
-	if k.IsZero() {
-		return nil
-	}
-	acc := k.Accelerator()
-	if err := mygo.GlobalShortcut.Register(acc, func() {
-		// 已经在最前面就收起来，再按一次又回来。
-		if d.win.IsFocused() {
-			d.win.Hide()
-			return
-		}
-		d.summon()
-	}); err != nil {
-		return err
-	}
-	d.summoner = acc
-	return nil
-}
-
-func (d *desk) openSettings() {
-	if d.settings != nil {
-		d.settings.Show()
-		d.settings.Focus()
-		return
-	}
-	v := &app.Settings{
-		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text,
-		SetSummon: func(k ui.KeyShortcut) error {
-			if err := d.bind(k); err != nil {
-				return err
-			}
-			d.model.SetSummon(k)
-			return nil
-		},
-		SetLogin: mygo.App.SetOpenAtLogin,
-	}
-	v.Recording = func(on bool) {
-		if on {
-			d.bind(ui.KeyShortcut{})
-		} else if d.summoner == "" {
-			d.bind(d.model.Summon())
+// stop 说清为什么开不了，返回退出的代码。从访达打开的看不到命令行，所以再弹一个窗口。
+func stop(title string, err error) int {
+	fmt.Fprintf(os.Stderr, "%s：%v\n", title, err)
+	if mygo.App.IsPackaged() {
+		mygo.App.WhenReady(func() {
+			mygo.Dialog.Error(title, err.Error())
+			mygo.App.Quit()
+		})
+		if err := mygo.App.Run(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 		}
 	}
-	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: 460, Height: 236, DisableResize: true, Content: ui.View(v.View)})
-	d.settings.OnClosed(func() { d.settings = nil })
+	return 1
+}
+
+// maxLog 是日志写到多大就换一份，只留上一份。
+const maxLog = 1 << 20
+
+// keepLog 让日志也写进文件：从访达打开时没有命令行可看。
+func keepLog(path string) (io.Closer, error) {
+	if at, err := os.Stat(path); err == nil && at.Size() > maxLog {
+		if err := os.Rename(path, path+".old"); err != nil {
+			return nil, err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	return f, nil
 }

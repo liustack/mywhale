@@ -10,7 +10,7 @@ const (
 	Pending  Verdict = "pending"
 	Approved Verdict = "approved"
 	Denied   Verdict = "denied"
-	Lapsed   Verdict = "lapsed" // 发起它的进程没了，要鲸鱼重新发起
+	Lapsed   Verdict = "lapsed" // 发起它的那一回没了，不用定了
 )
 
 // Change 是要改的一个文件。
@@ -30,9 +30,13 @@ type Request struct {
 	Commands []string
 	Changes  []Change
 	// Opaque 是拿不到具体内容。这时卡片明说看不到，不装作没事。
-	Opaque  bool
+	Opaque bool
+	// Raw 是上面几样都装不下的部分的原文：不认识的动作，多出来的参数。
+	Raw     string
 	Verdict Verdict
-	At      time.Time
+	// Again 是作废了还能再批准：它会照原样重做，做的事变了就再问你。
+	Again bool
+	At    time.Time
 }
 
 // Option 是提问里的一个选项。
@@ -47,6 +51,8 @@ type Question struct {
 	// Picked 是你选的第几个，没选是 -1。Reply 是你自己写的回答。
 	Picked int
 	Reply  string
+	// Lapsed 是没答就作废了，不用答了。
+	Lapsed bool
 	At     time.Time
 }
 
@@ -55,6 +61,7 @@ func (q Question) Answered() bool { return q.Picked >= 0 || q.Reply != "" }
 
 // Desk 收你的决定。
 type Desk interface {
+	// Approve 批准一张，作废了还能再批准的也行。
 	Approve(id int64) error
 	Deny(id int64) error
 	Answer(id int64, picked int, reply string) error

@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -50,6 +51,7 @@ type Window struct {
 	naming  *whales.Naming
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
+	updates *updates.Desk
 
 	c     *ui.Context
 	saved Saved
@@ -68,12 +70,15 @@ func NewWindow(sv Services, saved Saved) *Window {
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
 		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false),
-		drags: [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
-		saved: saved,
+		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
+		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	at := saved.Whale
-	if w.Roster.Peek(at).ID == 0 {
-		at = w.Roster.All.Peek()[0].ID
+	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
+		at = all[0].ID
+	} else if len(all) == 0 {
+		at = 0
+		w.naming.New() // 一头都没有，先起个名字
 	}
 	size := saved.TextSize
 	if !slices.Contains(theme.TextSizes, size) {
@@ -112,9 +117,6 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	}
 	t, _ := chat.NewThread(w.sv.Conversations, id, w.c.Post) // 对话和窗口一样长命，不用停
 	w.threads[id] = t
-	if d := w.saved.Drafts[id]; d != "" {
-		t.Text.Set(d)
-	}
 	t.Restore(w.saved.Places[id])
 	return t
 }
@@ -125,6 +127,7 @@ func (w *Window) View() {
 	w.c = c
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
+	w.updates.Follow()
 
 	left, right := w.panels()
 	c.Root().Style(s.Background(s.Transparent)) // 左栏透出窗口的材质，别处各自铺底
@@ -206,6 +209,7 @@ func (w *Window) follow() {
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
 	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
 	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
+	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell("出错了", err) }) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
 		if id != 0 {
 			w.whale.Set(id)
@@ -223,10 +227,13 @@ func (w *Window) follow() {
 
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
-	if id := w.at.Peek(); id != 0 && w.c.WindowActive().Peek() && w.Roster.Peek(id).Unread > 0 {
+	if id := w.at.Peek(); id != 0 && w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
 		w.sv.Whales.Seen(id)
 	}
 }
+
+// news 报告它有没有等着你看的东西。
+func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
 // recede 让窗口退到后面时，控件跟着淡下去，正文不淡。
 func (w *Window) recede() s.Attr {
@@ -247,6 +254,7 @@ func (w *Window) sidebar() {
 		})
 		w.tray()
 		whales.List(w.Roster, w.at, whales.Actions{Rename: w.naming.Rename, Delete: w.askDelete})
+		w.updates.Row()
 	})
 }
 
@@ -536,6 +544,7 @@ func (w *Window) overlays() {
 	})
 	kit.Dialog(w.asking, theme.SheetSmall, w.farewell)
 	w.jumpDialog()
+	w.updates.Dialogs()
 }
 
 // farewell 是删鲸鱼前问的那一句。默认是留着，回车不会误删。

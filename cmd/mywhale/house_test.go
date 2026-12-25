@@ -1,0 +1,277 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/update"
+	"github.com/liustack/mywhale/update/updatetest"
+)
+
+// 这里的测试用真的时钟、真的本机端口和真的数据库，不联网，不碰用户的数据。
+
+// helps 说小帮手该管哪个文件夹：更新器把测试程序自己当小帮手起。
+const helps = "MYWHALE_TEST_UPDATES"
+
+func TestMain(m *testing.M) {
+	conf := update.Config{Dir: os.Getenv(helps), SameSigner: updatetest.Untouched, Open: func(string) error { return nil }}
+	if ran, err := conf.RunHelper(os.Args[1:], func(context.Context, string) error { return nil }); ran {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatalf("等不到：%s", what)
+}
+
+func planned(t *testing.T, data folder, dsh engine.Harness) plan {
+	return plan{
+		data: data, harness: dsh, launch: &update.Launch{}, now: time.Now,
+		log:  func(err error) { t.Logf("引擎说：%v", err) },
+		open: func(url string) error { t.Errorf("打开了 %s", url); return nil },
+	}
+}
+
+// moved 开起来，像窗口已经出来了那样，等到能说话。
+func moved(t *testing.T, p plan) (*house, app.Services) {
+	t.Helper()
+	h, err := open(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.settled()
+	return h, h.live.Services()
+}
+
+func whaleOf(t *testing.T, sv app.Services) whales.Whale {
+	t.Helper()
+	var k whales.Whale
+	until(t, "引擎起来，建得了鲸鱼", func() (ok bool) {
+		var err error
+		k, err = sv.Whales.Create("小鲸", "", whales.NewLook("小鲸", nil))
+		return err == nil
+	})
+	return k
+}
+
+// says 发一句。引擎刚起来那一小会儿不收，等它收。
+func says(t *testing.T, sv app.Services, whale int64, text string) {
+	t.Helper()
+	until(t, "引擎收下"+text, func() bool { return sv.Conversations.Send(whale, chat.Draft{Text: text}) == nil })
+}
+
+func texts(sv app.Services, whale int64) string {
+	var out []string
+	for _, e := range sv.Conversations.Entries(whale, 0, 100) {
+		out = append(out, e.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
+// 演示：说一句，批准一件事，关掉再开，都还在。
+func TestDemoTalksAsksAndIsKept(t *testing.T) {
+	data := folder(filepath.Join(t.TempDir(), "data"))
+	h, sv := moved(t, planned(t, data, newDemo()))
+	k := whaleOf(t, sv)
+	says(t, sv, k.ID, "你好")
+	until(t, "请你批准", func() bool { return len(sv.Pending.Items()) == 1 })
+	it := sv.Pending.Items()[0]
+	if it.Request == nil || it.Request.Title != "写 计划.md" {
+		t.Fatalf("请你批准的是 %+v", it)
+	}
+	if err := sv.Desk.Approve(it.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "说完", func() bool { return strings.Contains(texts(sv, k.ID), "傍晚对一遍") })
+	if err := h.close(); err != nil {
+		t.Fatalf("没关干净：%v", err)
+	}
+
+	h, sv = moved(t, planned(t, data, newDemo()))
+	defer h.close()
+	if got := texts(sv, k.ID); !strings.Contains(got, "你好") || !strings.Contains(got, "傍晚对一遍") {
+		t.Errorf("重开以后只有 %q", got)
+	}
+}
+
+// 窗口还没出来就退出，什么都没起，也关得掉。
+func TestQuitBeforeTheWindow(t *testing.T) {
+	h, err := open(t.Context(), planned(t, folder(t.TempDir()), newDemo()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 升级数据库之前留一份备份。更新的版本动过的数据库不碰，原样说出来。
+func TestDatabaseOfAnotherVersion(t *testing.T) {
+	seed := func(t *testing.T, ms []db.Migration) folder {
+		data := folder(t.TempDir())
+		d, err := db.Open(t.Context(), data.db(), ms...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	backups := func(data folder) int {
+		all, _ := os.ReadDir(data.backups())
+		return len(all)
+	}
+
+	old := seed(t, engine.Migrations[:len(engine.Migrations)-1])
+	h, err := open(t.Context(), planned(t, old, newDemo()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.close()
+	if n := backups(old); n != 1 {
+		t.Errorf("升级前留了 %d 份备份，应当 1 份", n)
+	}
+
+	later := db.Migration{ID: "zz-later/001", Stmts: []string{"CREATE TABLE later (x)"}}
+	fresh := seed(t, append(slices.Clone(engine.Migrations), later))
+	if _, err := open(t.Context(), planned(t, fresh, newDemo())); !errors.Is(err, db.ErrNewer) {
+		t.Errorf("新版的数据库：%v，应当是 ErrNewer", err)
+	}
+}
+
+// 从菜单里点检查更新，到下载、等鲸鱼说完、退出换包，一路走窗口。
+func TestUpdateWaitsForTheWhale(t *testing.T) {
+	root := t.TempDir()
+	srv := updatetest.NewServer(t)
+	srv.Publish(t, "1.1.0", updatetest.Zip(t, updatetest.App(t, filepath.Join(t.TempDir(), "mywhale.app"), updatetest.AppID, "1.1.0", "/usr/bin/true")))
+	data := folder(filepath.Join(root, "data"))
+	t.Setenv(helps, data.updates())
+	conf := update.Config{
+		Dir: data.updates(), App: updatetest.App(t, filepath.Join(root, "mywhale.app"), updatetest.AppID, "1.0.0", "/usr/bin/true"),
+		Build: update.Build{Version: "1.0.0", Feed: srv.URL + "/feed.json", Keys: srv.Keys()}, SameSigner: updatetest.Untouched,
+	}
+	dsh := enginetest.NewHarness(t, enginetest.NewDisk(), nil)
+	p := planned(t, data, dsh)
+	var err error
+	if p.launch, err = conf.Begin(); err != nil {
+		t.Fatal(err)
+	}
+	var quits atomic.Int32
+	p.updates = &update.Options{Config: conf, Client: srv.Client(), Now: time.Now, OS: "15.2", Quit: func() { quits.Add(1) }}
+	h, sv := moved(t, p)
+	k := whaleOf(t, sv)
+	finish := make(chan struct{})
+	dsh.Play(k.ID, func(t *enginetest.Turn) {
+		t.Say("说到一半")
+		<-finish
+	})
+	says(t, sv, k.ID, "说很久")
+
+	win := app.NewWindow(sv, app.Saved{})
+	w := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: time.Now()})
+	defer w.Close()
+	shows := func(what string) {
+		t.Helper()
+		until(t, "窗口里出现"+what, func() bool { w.Advance(50 * time.Millisecond); return w.HasText(what) })
+	}
+	press := func(name string) {
+		t.Helper()
+		var at *ui.Rect
+		for _, a := range w.AccessAll() {
+			if a.Role == ui.RoleButton && a.Name == name {
+				at = &a.Bounds
+			}
+		}
+		if at == nil {
+			t.Fatalf("没有「%s」这个按钮：%q", name, w.Texts())
+		}
+		w.ClickAt(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
+		w.Advance(time.Second)
+	}
+	shows("说到一半")
+	for _, g := range win.Commands() {
+		for _, c := range g.Commands {
+			if c.ID == "update" {
+				c.Do()
+			}
+		}
+	}
+	shows("1.1.0 下载好了")
+	press("重启更新")
+	shows("notes of 1.1.0")
+	press("重启更新")
+	shows("小鲸正在回话，完了就重启")
+	if quits.Load() != 0 {
+		t.Fatal("它还在说，应用就要退出了")
+	}
+
+	close(finish)
+	until(t, "它说完", func() bool { return !sv.Whales.Whales()[0].State.Busy() })
+	h.updater.Tick(t.Context())
+	if quits.Load() != 1 {
+		t.Fatalf("说完了也没重启：%+v", h.updater.Status())
+	}
+	if err := sv.Conversations.Send(k.ID, chat.Draft{Text: "再说一句"}); err == nil {
+		t.Error("正要退出，又收了一句话")
+	}
+	if err := h.close(); err != nil {
+		t.Errorf("没关干净：%v", err)
+	}
+}
+
+func TestParse(t *testing.T) {
+	home := folder("/Users/x/Library/Application Support/mywhale")
+	for _, c := range []struct {
+		args string
+		data folder
+		says string // 不答应时说的话里有它
+	}{
+		{"", home, ""},
+		{"-harness dsh -data /tmp/a", "/tmp/a", ""},
+		{"-harness fake", "", "-data"},
+		{"-harness fake -data /tmp/a", "/tmp/a", ""},
+		{"-harness other", "", "只认"},
+		{"-fake", home + "-fake", ""},
+		{"-fake -data /tmp/a", "/tmp/a", ""},
+		{"-fake -theme pink", "", "-theme"},
+		{"-fake what", "", "what"},
+	} {
+		o, err := parse(strings.Fields(c.args), home)
+		switch {
+		case c.says != "" && (err == nil || !strings.Contains(err.Error(), c.says)):
+			t.Errorf("%q：%v，应当说到 %s", c.args, err, c.says)
+		case c.says == "" && err != nil:
+			t.Errorf("%q：%v", c.args, err)
+		case c.says == "" && o.data != c.data:
+			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
+		}
+	}
+}

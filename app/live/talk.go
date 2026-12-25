@@ -1,0 +1,295 @@
+package live
+
+import (
+	"bytes"
+	"encoding/json"
+	"reflect"
+	"slices"
+
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/whale"
+)
+
+// chunk 是一次向引擎要多少条。
+const chunk = 100
+
+// talk 是界面正看着的一条对话：从某一条起到最新的全部消息，和它们在界面上的样子。
+// 样子永远由消息算出来，每次变化都和上一次的样子比，差在哪就说哪。
+type talk struct {
+	l     *Live
+	whale int64
+	msgs  []engine.Message
+	whole bool // 旧的都取完了
+	shown []chat.Entry
+	pace  chat.Pace
+	files map[int64][]chat.Attachment // 每句话带的附件，图片已经读好
+	fns   map[int]func(chat.Event)
+	next  int
+}
+
+func (l *Live) newTalk(whaleID int64) *talk {
+	t := &talk{l: l, whale: whaleID, files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
+	t.pace = paceOf(l.status[whaleID])
+	return t
+}
+
+func paceOf(s engine.Status) chat.Pace {
+	switch {
+	case s.Stopping:
+		return chat.Stopping
+	case s.State == engine.Thinking, s.State == engine.Working, s.State == engine.Waiting:
+		return chat.Busy
+	}
+	return chat.Resting
+}
+
+func (t *talk) tell(ev chat.Event) {
+	for _, fn := range t.fns {
+		fn(ev)
+	}
+}
+
+func (t *talk) paced() {
+	if p := paceOf(t.l.status[t.whale]); p != t.pace {
+		t.pace = p
+		t.tell(chat.Event{What: chat.Paced, Pace: p})
+	}
+}
+
+// reach 往前取，直到 before 之前有 n 条能显示的，或者取完了。before 是 0 就从最新的算起。
+// 最早那条不能是工具动作：它前面可能还连着几步，合起来才是界面上的一条。
+func (t *talk) reach(before int64, n int) error {
+	for {
+		t.shown = t.project()
+		if t.whole || len(t.msgs) > 0 && t.msgs[0].Kind != whale.KindTool && t.end(before) >= n {
+			return nil
+		}
+		var first int64
+		if len(t.msgs) > 0 {
+			first = t.msgs[0].ID
+		}
+		ms, err := t.l.eng.Messages(t.l.ctx, t.whale, first, chunk)
+		if err != nil {
+			return reading("对话", err)
+		}
+		t.whole = len(ms) < chunk
+		t.msgs = append(ms, t.msgs...)
+	}
+}
+
+// end 是 before 之前有几条。
+func (t *talk) end(before int64) int {
+	if before == 0 {
+		return len(t.shown)
+	}
+	i, _ := slices.BinarySearchFunc(t.shown, before, func(e chat.Entry, id int64) int { return int(e.ID - id) })
+	return i
+}
+
+func (t *talk) page(before int64, n int) ([]chat.Entry, error) {
+	if err := t.reach(before, n); err != nil {
+		return nil, err
+	}
+	end := t.end(before)
+	return slices.Clone(t.shown[max(end-n, 0):end]), nil
+}
+
+// reread 把手上这一段从头重读，说出差在哪。
+func (t *talk) reread() error {
+	var after int64
+	if len(t.msgs) > 0 {
+		after = t.msgs[0].ID - 1
+	}
+	var all []engine.Message
+	for {
+		ms, err := t.l.eng.MessagesAfter(t.l.ctx, t.whale, after, chunk)
+		if err != nil {
+			return reading("对话", err)
+		}
+		all = append(all, ms...)
+		if len(ms) < chunk {
+			break
+		}
+		after = ms[len(ms)-1].ID
+	}
+	t.msgs = all
+	t.change()
+	return nil
+}
+
+func (t *talk) at(id int64) (int, bool) {
+	return slices.BinarySearchFunc(t.msgs, id, func(m engine.Message, id int64) int { return int(m.ID - id) })
+}
+
+// put 收下一条消息。刚加进来的那条手上可能已经有了，那手上的更新，不用它。
+func (t *talk) put(m engine.Message, added bool) {
+	i, there := t.at(m.ID)
+	switch {
+	case there && added, !there && i == 0 && !t.whole:
+		return // 后一种是还没取到那么早
+	case there:
+		t.msgs[i] = m
+	default:
+		t.msgs = slices.Insert(t.msgs, i, m)
+	}
+	t.change()
+}
+
+// grow 接上回复新长出来的一截。手上的可能已经有了其中一段，照它从第几个字节起来对。
+func (t *talk) grow(ev engine.Event) {
+	i, there := t.at(ev.MessageID)
+	if !there && i < len(t.msgs) {
+		return // 还没取到那么早
+	}
+	if !there || ev.From > len(t.msgs[i].Text) {
+		m, err := t.l.eng.Message(t.l.ctx, ev.MessageID)
+		t.l.check("message", reading("对话", err))
+		if err == nil {
+			t.put(m, false)
+		}
+		return
+	}
+	m := &t.msgs[i]
+	have := len(m.Text) - ev.From
+	if m.State != whale.StateStreaming || have >= len(ev.Text) {
+		return
+	}
+	more := ev.Text[have:]
+	m.Text += more
+	at := t.end(m.ID)
+	t.shown[at].Text += more
+	t.tell(chat.Event{What: chat.Grew, Entry: chat.Entry{ID: m.ID}, Text: more})
+}
+
+// change 重算样子，把和上一次的差别说出去。
+func (t *talk) change() {
+	was := t.shown
+	t.shown = t.project()
+	i, j := 0, 0
+	for i < len(was) || j < len(t.shown) {
+		switch {
+		case j == len(t.shown) || i < len(was) && was[i].ID < t.shown[j].ID:
+			t.tell(chat.Event{What: chat.Removed, Entry: chat.Entry{ID: was[i].ID}})
+			i++
+		case i == len(was) || was[i].ID > t.shown[j].ID:
+			t.tell(chat.Event{What: chat.Added, Entry: t.shown[j]})
+			j++
+		default:
+			if !reflect.DeepEqual(was[i], t.shown[j]) {
+				t.tell(chat.Event{What: chat.Changed, Entry: t.shown[j]})
+			}
+			i, j = i+1, j+1
+		}
+	}
+}
+
+// project 把消息排成界面上的条目：改过的话只留新的，连着的工具动作合成一条，
+// 要批准的那一步说清批了没有。
+func (t *talk) project() []chat.Entry {
+	replaced := map[int64]bool{}
+	asked := map[int64]engine.AskStatus{} // 工具动作到它的审批
+	for i, m := range t.msgs {
+		if m.Amends != 0 {
+			replaced[m.Amends] = true
+		}
+		if m.Kind == whale.KindApproval {
+			if id := t.toolOf(i, asked); id != 0 {
+				asked[id] = m.Ask.Status
+			}
+		}
+	}
+	out := make([]chat.Entry, 0, len(t.msgs))
+	run := false // 上一条消息是工具动作，接着的并进去
+	for _, m := range t.msgs {
+		e := chat.Entry{ID: m.ID, At: m.At}
+		was := run
+		run = false
+		switch m.Kind {
+		case whale.KindUser:
+			if replaced[m.ID] {
+				continue
+			}
+			e.Kind, e.Text, e.Attachments, e.Delivery = chat.User, m.Text, t.attachments(m), deliveries[m.State]
+		case whale.KindWhale:
+			writing := m.State == whale.StateStreaming
+			if m.Text == "" && !writing {
+				continue // 还没写出字就停了
+			}
+			e.Kind, e.Text, e.Writing = chat.Whale, m.Text, writing
+		case whale.KindTool:
+			if m.Tool.Tool == askTool {
+				continue // 提问自己有一张卡片
+			}
+			run = true
+			if !was {
+				e.Kind, e.Activity = chat.Tool, &chat.Activity{}
+				out = append(out, e)
+			}
+			a := out[len(out)-1].Activity
+			a.Steps = append(a.Steps, step(m, asked[m.ID]))
+			a.Running = a.Running || m.State == whale.StateStreaming
+			continue
+		case whale.KindApproval:
+			e.Kind, e.Request = chat.Approval, t.l.request(*m.Ask)
+		case whale.KindQuestion:
+			e.Kind, e.Question = chat.Question, question(*m.Ask)
+		case whale.KindSystem:
+			notice(&e, m)
+		default:
+			// 长活、例行任务、交接、产物，引擎第二轮才有。先说有这么一条，不装作没有。
+			e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, m.Text
+			if e.Text == "" {
+				e.Text = "这里有一条还显示不了的内容"
+			}
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// toolOf 找第 i 条审批问的是前面哪一步工具动作：同一个工具、同样的参数，离得最近的那次。
+func (t *talk) toolOf(i int, taken map[int64]engine.AskStatus) int64 {
+	a := t.msgs[i].Ask
+	for i--; i >= 0 && t.msgs[i].Kind != whale.KindUser; i-- {
+		m := t.msgs[i]
+		if _, used := taken[m.ID]; used || m.Kind != whale.KindTool || m.Tool.Tool != a.Tool {
+			continue
+		}
+		if a.Unseen || bytes.Equal(compact(m.Tool.Args), compact(a.Args)) {
+			return m.ID
+		}
+	}
+	return 0
+}
+
+func compact(raw json.RawMessage) []byte {
+	var b bytes.Buffer
+	if json.Compact(&b, raw) != nil {
+		return raw
+	}
+	return b.Bytes()
+}
+
+var deliveries = map[engine.State]chat.Delivery{
+	whale.StateSending: chat.Sending, whale.StateSent: chat.Sent, whale.StateFailed: chat.Unsent,
+}
+
+// step 是工具的一步。没批准的不能写成做了，停掉的不能写成做完了。
+func step(m engine.Message, asked engine.AskStatus) chat.Step {
+	verb, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
+	s := chat.Step{Verb: verb, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed}
+	switch {
+	case asked == approval.Pending:
+		s.Verb, s.Object = "等批准", verb+" "+object
+	case asked == approval.Denied:
+		s.Verb, s.Object, s.Output, s.Failed = "跳过", verb+" "+object, "你没批准", false
+	case m.State == whale.StateStopped:
+		s.Failed = true
+		if s.Output == "" {
+			s.Output = "没做完就停了"
+		}
+	}
+	return s
+}

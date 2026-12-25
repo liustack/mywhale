@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -252,5 +254,33 @@ func TestOlderWordsLoadWithoutMovingWhatYouRead(t *testing.T) {
 		if now := k.shown(t); now != was {
 			t.Fatalf("取旧消息时画面动了：%v 变成 %v", was, now)
 		}
+	}
+}
+
+// stubborn 什么话都不收。
+type stubborn struct{ chat.Conversations }
+
+func (stubborn) Send(int64, chat.Draft) error { return errors.New("磁盘满了") }
+
+// 没交出去的话不能跟着草稿一起没了。
+func TestRefusedWordsStayInTheField(t *testing.T) {
+	src := stubborn{fake.New(func() time.Time { return noon }, 0).Services().Conversations}
+	var th *chat.Thread
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		theme.Apply(c)
+		kit.Toasts(theme.Label)
+		th, _ = chat.NewThread(src, fake.Newborn, c.Post)
+		chat.Composer(th, "小鲸", func() {}, func(ui.TextKey) bool { return false })
+	}, 720, 640, ui.TesterOptions{Now: noon})
+	defer tt.Close()
+	tt.Type("别丢了这句")
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(time.Second)
+	if got := th.Text.Peek(); got != "别丢了这句" {
+		t.Errorf("没发出去，草稿变成了 %q", got)
+	}
+	if !tt.HasText("磁盘满了") {
+		t.Errorf("没说为什么：%q", tt.Texts())
 	}
 }

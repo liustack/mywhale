@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/update"
+	"github.com/liustack/mywhale/update/updatetest"
 )
 
 // The tests here put the test program itself into app bundles, so that real
@@ -94,7 +95,7 @@ func runApp(app string) error {
 	if w.Real {
 		c.StartTimeout = 30 * time.Second
 	} else {
-		c.SameSigner, c.Open = untouched, execOpen
+		c.SameSigner, c.Open = updatetest.Untouched, execOpen
 	}
 	if w.Behave["open"] == "many times" {
 		c.Open = func(app string) error {
@@ -218,7 +219,7 @@ func runApp(app string) error {
 }
 
 type running struct {
-	*server
+	*updatetest.Server
 	home, app, dir string
 	w              world
 }
@@ -234,13 +235,13 @@ func run(t *testing.T, behave map[string]string) *running {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &running{server: newServer(t), home: home}
+	r := &running{Server: updatetest.NewServer(t), home: home}
 	r.app = makeApp(t, filepath.Join(home, "mywhale.app"), appID, "1.0.0", exe)
 	r.dir = filepath.Join(home, "updates")
 	next := makeApp(t, filepath.Join(t.TempDir(), "mywhale.app"), appID, "1.1.0", exe)
-	r.publish(t, "1.1.0", zipApp(t, next))
+	r.Publish(t, "1.1.0", updatetest.Zip(t, next))
 	os.WriteFile(filepath.Join(home, "data"), []byte("written by the user"), 0o600)
-	r.w = world{Dir: r.dir, Feed: r.URL + "/feed.json", Key: base64.StdEncoding.EncodeToString(r.keys()[0]), Real: os.Getenv(signIdentity) != "", Behave: behave}
+	r.w = world{Dir: r.dir, Feed: r.URL + "/feed.json", Key: base64.StdEncoding.EncodeToString(r.Keys()[0]), Real: os.Getenv(signIdentity) != "", Behave: behave}
 	r.save(t)
 	t.Cleanup(func() {
 		os.WriteFile(filepath.Join(home, "stop"), nil, 0o600)
@@ -355,7 +356,7 @@ func TestVersionThatCrashesAtStartIsPutBack(t *testing.T) {
 	}
 	// Two days later the feed still has 1.1.0. It is not offered again.
 	r.wait(t, "1.0.0 waits with idle")
-	if n := r.count("/feed.json"); n != 2 {
+	if n := r.Count("/feed.json"); n != 2 {
 		t.Fatalf("the feed was asked %d times, want 2: this proves nothing otherwise", n)
 	}
 }
