@@ -2,7 +2,7 @@
 
 ## 目标
 
-mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼是一件事的专人，比如 1.4 发版、三月底去东京。它记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
+mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人用。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼是一件事的专人，比如 1.4 发版、三月底去东京。它们记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
 
 它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/internals/philosophy.md](docs/internals/philosophy.md)。
 
@@ -10,7 +10,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 优先级
 
-两个目标冲突时按这个顺序：不悄悄出错 > 不失忆 > 不碰别人的东西 > 手感和做工 > 简单 > 包体小。排在后面的买不动排在前面的。详见 [docs/internals/principles.md](docs/internals/principles.md)。
+两个目标冲突时按这个顺序：不悄悄出错 > 不失忆 > 不碰别人的东西 > 手感和做工 > 简单 > 包体小。靠后的不能换掉靠前的。详见 [docs/internals/principles.md](docs/internals/principles.md)。
 
 ## 硬约束
 
@@ -22,7 +22,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 - 主程序（引擎和界面）用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。系统规定必须另做的东西（Finder 扩展这类）用系统要的语言写，里面不放业务，只把事转交给主程序。
 - 数据库只用 `github.com/liustack/sqlite`。
 - 记忆和搜索永远不用向量检索，不下模型。只用 SQLite 的全文检索、BM25 和对原文的逐字查找。
-- 用 dsh 的官方入口和配置项，尽量不靠 dsh 插件，不调它的内部接口。
+- 用 dsh 的官方入口和配置项。尽量不靠 dsh 插件，不调它的内部接口。
 
 **凭据和别人的东西**
 
@@ -36,12 +36,12 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 - 丢了用户会察觉的状态，都存在我们自己的数据库里，不存在 dsh 的会话里。
 - 给用户看的字只在 `locales/`，中英文都要有，代码里不写死，也不拿半句拼。引擎不产出句子，只给代号和数据。
 - 颜色、字号、圆角、间距、动效参数只从 `theme` 取，界面代码里不写死数值。
-- 内部模块之间不做防御式兜底，靠类型和测试。只在真实边界（用户输入、dsh 进程、文件系统、网络）处理错误。没见过的状况停下来说，不悄悄继续。
+- 内部模块之间靠类型和测试，不用兜底值防着彼此。只在真实边界（用户输入、dsh 进程、文件系统、网络）处理错误。没见过的状况停下来说，不悄悄继续。
 
 **产品**
 
 - 不做群聊，不做消息串。鲸鱼之间只有一来一回的转交。
-- 不做成写代码的开发环境。文件能就地看、能说哪里不对，不做编辑器、文件树、代码改动审阅。开发工具里的做法可以借，条件是换成不是代码的事也成立。
+- 不做成写代码的开发环境。文件能就地看、能说哪里不对，不做编辑器、文件树、代码改动审阅。开发工具里的做法可以借，条件是用在和代码无关的事上也成立。
 - 没批准的动作不执行，没有证据的后台任务不显示成做完，花费到上限就停。守着这些的测试不许删，清单在 [docs/internals/testing.md](docs/internals/testing.md)。
 - 界面上只用 [docs/internals/design.md](docs/internals/design.md)「叫法」里的词。代码里的包名和类型名不跟着改：后台任务是 `task`，例行任务是 `routine`，目标是 `Duty`，归档是 `WrapUp`，转交是 `handoff`。
 
@@ -61,7 +61,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `spend` | 花费流水和上限 |
 | `artifact` | 产物，鲸鱼做出来或改过的文件 |
 | `skill` | 技能库，和技能落到鲸鱼文件夹里的样子 |
-| `connector` | 接给鲸鱼的外部工具，每次调用的中转，密钥放钥匙串 |
+| `connector` | 接给鲸鱼的外部工具，每次调用都从它这里转发，密钥放钥匙串 |
 
 **把它们串起来的**
 
@@ -95,14 +95,14 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ### 怎么跑
 
-要在隔壁有一份打过补丁的 mygo（`go.mod` 指着 `../mygo`）。
+隔壁目录要有一份打过补丁的 mygo（`go.mod` 指着 `../mygo`）。
 
 | 命令 | 得到什么 |
 | --- | --- |
 | `go run ./cmd/mywhale` | 真的应用，要装好并登录 DeepSeek Harness，会花额度，用的是你真的数据 |
 | `go run ./cmd/mywhale -data <文件夹>` | 同上，数据放在别处 |
-| `go run ./cmd/mywhale -fake` | 只看界面，平常的一天。`-fake=busy` 是各种状态都凑齐的一份 |
-| `go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` | 真引擎、真数据库，加演的 dsh。正式程序里没有演的这份 |
+| `go run ./cmd/mywhale -fake` | 只看界面，数据是假的，平常的一天。`-fake=busy` 是各种状态都凑齐的一份 |
+| `go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` | 真引擎、真数据库，加一个假的 dsh。正式程序里没有这个假的 |
 
 ## 文档（`docs/`）
 
@@ -118,23 +118,23 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 开发文档各篇管什么：
 
-- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名下定义之前必读。
-- [principles.md](docs/internals/principles.md)：承诺什么，冲突时的顺序，出错和打扰人的规矩，不做什么，改动怎么判断。
-- [architecture.md](docs/internals/architecture.md)：进程、模块、数据流、入口、代码位置、扩展路径。改引擎之前必读。
+- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名或下定义之前必读。
+- [principles.md](docs/internals/principles.md)：承诺什么，两个目标冲突时先顾哪个，出错和打扰人的规矩，不做什么，一个改动怎么判断。
+- [architecture.md](docs/internals/architecture.md)：进程、模块、数据怎么流转，从哪些入口进来，代码在哪，要加东西动哪几处。改引擎之前必读。
 - [design.md](docs/internals/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
 - [decisions.md](docs/internals/decisions.md)：已定的事、理由、重议条件。
-- [roadmap.md](docs/internals/roadmap.md)：要做什么、顺序、每一期做到哪、对照谁。
+- [roadmap.md](docs/internals/roadmap.md)：要做什么、按什么顺序、每一期做到哪、对照业界哪一家。
 - [testing.md](docs/internals/testing.md)：提交前跑什么，测试怎么写，哪些测试不许删。
 - [release.md](docs/internals/release.md)：怎么发一个版本，更新装到用户电脑上时发生什么。改打包、更新、数据库迁移之前必读。
 - [commit.md](docs/internals/commit.md)：提交规则。
 
 ## 已定决策
 
-[docs/internals/decisions.md](docs/internals/decisions.md) 按领域记着已定的事。提议、质疑或列出待讨论的事之前，先读对应的一节。已定的事除非它的重议条件发生了或用户提出，不再拿出来讨论。用户拍板当天写进去，有对应改动就放进同一个提交。决策不能只留在草稿目录里。
+[docs/internals/decisions.md](docs/internals/decisions.md) 按领域记着已定的事。提议、质疑或列出待讨论的事之前，先读对应的一节。已定的事，除非它的重议条件发生了或用户提出，不再拿出来讨论。用户拍板当天写进去，有对应改动就放进同一个提交。决策不能只留在草稿目录里。
 
 ## 草稿目录
 
-计划、设计稿、调研笔记、原始数据放 `.issues/<YYYY-MM-DD-主题>/`，同一件事放一个目录。具体待办和交接写 `.issues/next.md`，新会话先读它。分期的规划是入库的 [docs/internals/roadmap.md](docs/internals/roadmap.md)，不在草稿目录另写一份。
+计划、设计稿、调研笔记、原始数据放 `.issues/<YYYY-MM-DD-主题>/`，同一件事放一个目录。具体待办和交接写在 `.issues/next.md`，新会话先读它。分期的规划在 [docs/internals/roadmap.md](docs/internals/roadmap.md)，是入库的，不在草稿目录另写一份。
 
 草稿目录不入库（已写入 `.git/info/exclude`）。入库的代码、文档、脚本不引用它，文档里要指就说「草稿目录」（`make check` 守着）。定下来、要长期留的结论整理后写进 `docs/`。
 
@@ -157,7 +157,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 - 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）和 `logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）。
 - 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
-- 要写复杂一点的就用 Go，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
+- 复杂一点的用 Go 写，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
 
 | 命令 | 做什么 |
 | --- | --- |
