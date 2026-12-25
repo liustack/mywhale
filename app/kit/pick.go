@@ -38,7 +38,9 @@ func PopUp(name string, now func() string, build func(m *ui.Menu)) ui.Element {
 }
 
 // Pick 是 PopUp 菜单里的一项，挑中的打勾。
-func Pick(m *ui.Menu, label string, on bool, do func()) { m.Item(label).Radio(on).OnClick(do) }
+func Pick(m *ui.Menu, label string, on bool, do func()) *ui.MenuItem {
+	return m.Item(label).Radio(on).OnClick(do)
+}
 
 // TimeOfDay 和 DayOf 是填几点、哪一天的格子，和 Field 一样高一样圆。
 func TimeOfDay(at *ui.Signal[time.Time]) ui.Element {

@@ -28,15 +28,3 @@ func (w *Window) Visit(whale, entry, task int64) {
 	}
 	w.show(whale, entry)
 }
-
-// Show 翻到一页，停在里面的那一个连接器上。id 是 0 就只翻页。
-func (v *Settings) Show(p Pane, id int64) {
-	v.Go(p)
-	if id == 0 {
-		return
-	}
-	v.build()
-	if p == PaneConnectors {
-		v.sockets.Show(id)
-	}
-}

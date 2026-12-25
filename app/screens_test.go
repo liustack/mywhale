@@ -94,7 +94,7 @@ func screens(tall bool) []screen {
 	}
 
 	page := func(name string, at app.Pane, own bool, steps ...string) {
-		out = append(out, screen{name: "设置：" + name, side: theme.SettingsSide, own: own, odd: len(steps) > 0 && steps[0] == "账本", show: func(t testing.TB, w *fake.World) *ui.Tester {
+		out = append(out, screen{name: "设置：" + name, side: theme.SettingsSide, own: own, show: func(t testing.TB, w *fake.World) *ui.Tester {
 			d := prefs(t, prefsSetup{still: true, pane: at, world: w, h: high})
 			for _, s := range steps {
 				if err := d.Click(s); err != nil {
@@ -133,12 +133,12 @@ func screens(tall bool) []screen {
 	library("技能窗口", skillsIn, false, "")
 	library("技能窗口：一个没生效的", skillsIn, false, "发布前检查")
 	library("技能窗口：新建", skillsIn, false, "", "新建技能…")
-	page("连接器", app.PaneConnectors, false)
-	page("一个连接器", app.PaneConnectors, false, "待办清单")
-	page("连不上的连接器", app.PaneConnectors, false, "账本")
-	page("要删连接器", app.PaneConnectors, true, "账本", "删掉连接器…")
-	page("浏览器", app.PaneBrowser, false)
-	page("操作电脑", app.PaneComputer, false)
+	library("连接器窗口", connectorsIn, false, "")
+	library("连接器窗口：操作电脑", connectorsIn, false, "操作电脑")
+	library("连接器窗口：有鲸鱼用不了", connectorsIn, false, "待办清单")
+	library("连接器窗口：连不上", connectorsIn, false, "账本")
+	library("连接器窗口：要删", connectorsIn, true, "账本", "删掉连接器…")
+	library("连接器窗口：新建", connectorsIn, false, "", "新建连接器…")
 	page("文件夹", app.PaneFolders, false)
 	return out
 }

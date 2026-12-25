@@ -145,6 +145,9 @@ func (b *Cupboard) open(id int64) {
 		kit.Group("", "", whales.Access{
 			All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
 			On: func(whale int64) bool { return b.use(id, whale).State != Off }, Set: func(whale int64, on bool) error { return b.lib.SetForWhale(id, whale, on) },
+			Waiting: func() []string {
+				return whales.Names(b.pod(), func(whale int64) bool { return b.use(id, whale).State == Waiting })
+			},
 		}.Row)
 		// 全文另外读，改过了再读一遍。
 		ui.DynamicOn(func() time.Time { return k().Changed }, func(at time.Time) {

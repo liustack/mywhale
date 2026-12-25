@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/skills"
@@ -100,7 +101,7 @@ func (w *Window) skillPage(paper func() s.Color) {
 }
 
 func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.visit(PaneConnectors, 0) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.toConnectors(connectors.At{New: true}) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
 }
 
 // handWords 是技能页或连接器页上的字。

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
@@ -53,12 +54,16 @@ func TestJumpFindsEverything(t *testing.T) {
 		}},
 		{"没有这个词", "", nil},
 		{"对账", "对账，", func(d *desk) bool { return item == 1003 }},
+		{"账本", "账本，", func(d *desk) bool { return item == 1103 }},
+		{"浏览器", "浏览器，", func(d *desk) bool { return item == connectors.BrowserID }},
+		{"操作", "操作电脑，", func(d *desk) bool { return item == connectors.ComputerID }},
 		{"感叹号", "公告不用感叹号", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "1.4 发版") && d.HasText("「别用感叹号，看着累。」")
 		}},
 	} {
 		d := open(t, setup{})
 		d.win.Skills = func(at skills.At) { item = at.ID }
+		d.win.Connectors = func(at connectors.At) { item = at.ID }
 		rows := d.found(t, c.q)
 		if c.there == nil {
 			if !d.HasText("没找到") {

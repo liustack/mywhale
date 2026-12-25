@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
@@ -34,10 +35,12 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
-	// Settings 打开设置，停在哪一页的哪一项。页空着是上次那一页，项是 0 就只到那一页。
-	Settings func(at Pane, id int64)
+	// Settings 打开设置，停在哪一页，空着是上次那一页。
+	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
 	Skills func(at skills.At)
+	// Connectors 打开连接器的窗口，停在哪一个。浏览器和操作电脑也在里面。
+	Connectors func(at connectors.At)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 

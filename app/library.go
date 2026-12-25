@@ -3,6 +3,8 @@ package app
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/whales"
@@ -64,3 +66,20 @@ func NewSkillsWindow(sv Services, text *ui.Signal[float32], pick func() []string
 
 // Show 停在一个技能上，或者弹出表单新写一个，窗口开没开都能叫。
 func (v *SkillsWindow) Show(at skills.At) { v.cupboard.Show(at) }
+
+// ConnectorsWindow 是连接器窗口，自带的浏览器和操作电脑也在里面。
+type ConnectorsWindow struct {
+	*Library
+	sockets *connectors.Sockets
+}
+
+// NewConnectorsWindow 做一个。
+func NewConnectorsWindow(sv Services, text *ui.Signal[float32]) *ConnectorsWindow {
+	v := newLibrary(sv, text, locales.SettingsConnectors)
+	k := connectors.NewSockets(sv.Connectors, v.here, sv.Now, func() { computer.Page(sv.Computer, v.here) })
+	v.body = k.View
+	return &ConnectorsWindow{v, k}
+}
+
+// Show 停在一个连接器、浏览器或操作电脑上，或者弹出表单新接一个，窗口开没开都能叫。
+func (v *ConnectorsWindow) Show(at connectors.At) { v.sockets.Show(at) }

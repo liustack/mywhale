@@ -74,6 +74,34 @@ func TestAConnectorIsReadyOnlyWhenItIsThere(t *testing.T) {
 	})
 }
 
+// 整组改要过引擎，规矩由那边守：全关着不能一步到直接用，单独关过的拨回来还关着，不成时说得清为什么。
+func TestAGroupOfToolsGoesThroughTheEngine(t *testing.T) {
+	run(t, func(r *rig) {
+		rack := r.sv.Connectors
+		c, err := rack.Add(ledger(r.Servers.Up("ledger", "", "read", "write")), true)
+		r.must(err)
+		r.Sleep(3 * time.Second)
+		is := func(what string, read, write connectors.Tier) {
+			t.Helper()
+			if k := rack.Connectors()[0]; k.Tools[0].Tier != read || k.Tools[1].Tier != write {
+				t.Errorf("%s：%+v", what, k.Tools)
+			}
+		}
+		r.must(rack.SetTool(c, "write", connectors.ToolOff))
+		r.must(rack.SetTools(c, false, connectors.ToolOff))
+		is("整组关掉", connectors.ToolOff, connectors.ToolOff)
+		if tools := rack.Connectors()[0].Tools; !tools[0].Aside || tools[1].Aside {
+			t.Errorf("分不出哪个是单独关的：%+v", tools)
+		}
+		if err := rack.SetTools(c, false, connectors.ToolDirect); err == nil || err.Error() != "这一组都关着，先改成先问我" {
+			t.Errorf("一步到直接用得到 %v", err)
+		}
+		is("没成", connectors.ToolOff, connectors.ToolOff)
+		r.must(rack.SetTools(c, false, connectors.ToolAsk))
+		is("拨回来", connectors.ToolAsk, connectors.ToolOff)
+	})
+}
+
 func TestAConnectorThatIsDownSaysWhy(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

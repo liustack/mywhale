@@ -47,6 +47,8 @@ type Tool struct {
 	Detail   string // 它自己的说明，多半是英文
 	ReadOnly bool   // 它自己说这个工具什么都不改
 	Tier     Tier   // 试连成功时，说自己只读的从 ToolDirect 起，别的从 ToolAsk 起
+	Aside    bool   // 是跟着整组一起关的，整组拨回来它也回来。单独关的不是
+	Alone    bool   // 不跟着整组变，只能单独开关：浏览器里跑代码和传文件的那几个
 }
 
 // Trial 是试连的结果。没试成的不会交给任何鲸鱼。
@@ -130,6 +132,9 @@ type Rack interface {
 	Try(id int64) error
 	// SetTool 定一个工具是哪一档，当场生效。正等着你点头的那一张卡片不受影响，关掉了的点了头也不会做。
 	SetTool(id int64, tool string, tier Tier) error
+	// SetTools 一次改一组：reads 是只看不改的那一组，不然是能改东西的那一组。单独关着的还关着，Alone 的不动。
+	// 全关着的一组只能拨回 ToolAsk，跟着整组关的那些才回来。一步到 ToolDirect，或者没有能回来的，都不成。
+	SetTools(id int64, reads bool, tier Tier) error
 	SetForEveryone(id int64, on bool) error
 	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。和 SetForEveryone 一样的时候等于 Follow：
 	// 拨回和大家一样，它就又跟着大家。

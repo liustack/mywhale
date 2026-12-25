@@ -6,8 +6,6 @@ import (
 	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liustack/mywhale/app/computer"
-	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/notices"
@@ -23,13 +21,10 @@ import (
 type Pane string
 
 const (
-	PaneGeneral    Pane = "general"
-	PaneNotices    Pane = "notices"
-	PaneSpending   Pane = "spending"
-	PaneConnectors Pane = "connectors"
-	PaneBrowser    Pane = "browser"
-	PaneComputer   Pane = "computer"
-	PaneFolders    Pane = "folders"
+	PaneGeneral  Pane = "general"
+	PaneNotices  Pane = "notices"
+	PaneSpending Pane = "spending"
+	PaneFolders  Pane = "folders"
 )
 
 // panes 是左边那一列，照该显示的顺序。名字和图标只在这里定，菜单也从这里取。
@@ -46,9 +41,6 @@ var panes = []struct {
 	{PaneNotices, locales.SettingsNotices, "bell", "bell.badge.fill", theme.TilePurple},
 	{PaneSpending, locales.SettingsSpending, "chart.bar", "chart.bar.fill", theme.TileBlue},
 	{"", locales.SettingsWhalesHeading, "", "", s.Transparent},
-	{PaneConnectors, locales.SettingsConnectors, "powerplug", "powerplug.fill", theme.TileGray},
-	{PaneBrowser, locales.SettingsBrowser, "globe", "globe", theme.TileBlue},
-	{PaneComputer, locales.SettingsComputer, "cursorarrow.click", "cursorarrow", theme.TileGray},
 	{PaneFolders, locales.SettingsFolders, "folder", "folder.fill", theme.TileCyan},
 }
 
@@ -83,8 +75,6 @@ type Settings struct {
 	at    *ui.Signal[Pane]
 	pod   *ui.Signal[[]whales.Whale]
 	pages map[Pane]*kit.Page
-
-	sockets *connectors.Sockets
 }
 
 // NewSettings 做一个设置窗口，要接的在返回以后再填。
@@ -106,11 +96,9 @@ func (v *Settings) build() {
 	if v.pages != nil {
 		return
 	}
-	v.sockets = connectors.NewSockets(v.sv.Connectors, v.here, v.sv.Now)
 	v.pages = map[Pane]*kit.Page{
 		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending, spending.Around{Whales: v.pod.Get, Habit: v.habit, Go: v.Visit}),
-		PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
-		PaneComputer: computer.Page(v.sv.Computer, v.here), PaneFolders: folders.Page(v.sv.Folders, v.here, v.PickFolders),
+		PaneFolders: folders.Page(v.sv.Folders, v.here, v.PickFolders),
 	}
 }
 

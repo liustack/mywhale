@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/whales"
@@ -109,7 +110,7 @@ func (w *Window) Commands() []Group {
 	return []Group{
 		{menuApp, func() string { return "mywhale" }, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("", 0) }},
+			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
 		}},
 		{menuWhale, locales.MenuWhale, []Command{
 			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
@@ -168,7 +169,7 @@ func (w *Window) Commands() []Group {
 		{menuGo, locales.MenuGo, w.places()},
 		{menuWindow, nil, []Command{ // 菜单的名字和别的几项是系统的
 			{ID: "skills", Icon: kit.Skill, Title: locales.MenuSkills, Ready: func() bool { return w.Skills != nil }, Do: func() { w.Skills(skills.At{}) }},
-			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(PaneConnectors, 0) }},
+			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Connectors != nil }, Do: func() { w.Connectors(connectors.At{}) }},
 		}},
 	}
 }

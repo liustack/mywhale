@@ -76,32 +76,120 @@ func quoted(names []string) string {
 	return out
 }
 
-// tools 是它带来的工具，能改东西的排前面。只看不改是对方自己说的，应用核对不了，照实写。
+// tools 是它带来的工具：两组各一行一个菜单，能改东西的在前。要一个个定的收在底下。
 func (k *Sockets) tools(id int64, browser bool) {
-	changes, reads := "", locales.ToolsReadDetail()
-	if browser {
-		changes, reads = locales.ToolsBrowserDetail(), ""
+	of := func(reads bool) func() []Tool {
+		return func() []Tool {
+			c, _ := k.find(id)
+			out := slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
+			if browser {
+				slices.SortStableFunc(out, func(a, b Tool) int { return known(a.Name) - known(b.Name) })
+			}
+			return out
+		}
 	}
-	k.toolGroup(id, browser, locales.ToolsChange(), changes, false)
-	k.toolGroup(id, browser, locales.ToolsRead(), reads, true)
+	changes, reads := of(false), of(true)
+	some := func(of func() []Tool) func() bool { return func() bool { return len(of()) > 0 } }
+	ui.Show(func() bool { return len(changes())+len(reads()) > 0 }, func() {
+		detail := ""
+		if browser {
+			detail = locales.ToolsBrowserDetail()
+		}
+		kit.Group(locales.ToolsTitle(), detail, func() {
+			ui.Show(some(changes), func() { k.gang(id, locales.ToolsChange(), "", false, changes) })
+			ui.Show(func() bool { return len(changes()) > 0 && len(reads()) > 0 }, func() { kit.Rule(theme.MD) })
+			claimed := locales.ToolsClaimed()
+			if browser { // 自带的是我们自己核对过的
+				claimed = ""
+			}
+			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), claimed, true, reads) })
+		})
+		kit.Unfold(ui.NewSignal(false), locales.ToolsEach(), func() {
+			k.each(id, browser, locales.ToolsChange(), changes)
+			k.each(id, browser, locales.ToolsRead(), reads)
+		})
+	})
 }
 
-func (k *Sockets) toolGroup(id int64, browser bool, title, under string, reads bool) {
-	of := func() []Tool {
-		c, _ := k.find(id)
-		out := slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
-		if browser {
-			slices.SortStableFunc(out, func(a, b Tool) int { return known(a.Name) - known(b.Name) })
+// gangLook 是一组工具此刻的样子。
+type gangLook struct {
+	tier  Tier // 都是这一档，空的是各不相同。单独关掉的不算在里面
+	back  bool // 全关着时，有没有能一起拨回来的
+	under string
+}
+
+// ganged 算一组工具怎么说。单独关掉的、单独打开的都数出来，不能只写那一个大家都是的。
+func ganged(all []Tool, claimed string) gangLook {
+	count := map[Tier]int{}
+	seen := map[Tier]bool{}
+	l := gangLook{tier: ToolOff}
+	for _, t := range all {
+		count[t.Tier]++
+		if t.Tier != ToolOff && !t.Alone {
+			seen[t.Tier] = true
 		}
-		return out
+		l.back = l.back || t.Aside && !t.Alone
 	}
-	allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Tier != ToolOff }) }
-	verb := func() string {
-		if allowed() {
-			return locales.ToolsAllOff()
+	switch {
+	case len(seen) > 1:
+		l.tier = ""
+	case seen[ToolAsk]:
+		l.tier = ToolAsk
+	case seen[ToolDirect]:
+		l.tier = ToolDirect
+	}
+	parts := []string{locales.ToolsCount(len(all))}
+	for _, x := range []struct {
+		tier Tier
+		say  func(int) string
+	}{{ToolOff, locales.ToolsCountOff}, {ToolAsk, locales.ToolsCountAsk}, {ToolDirect, locales.ToolsCountDirect}} {
+		if n := count[x.tier]; n > 0 && x.tier != l.tier {
+			parts = append(parts, x.say(n))
 		}
-		return locales.ToolsAllOn()
 	}
+	if l.tier == ToolOff && !l.back {
+		parts = append(parts, locales.ToolsOneByOne())
+	}
+	if claimed != "" {
+		parts = append(parts, claimed)
+	}
+	l.under = kit.Say(parts...)
+	return l
+}
+
+// tierWord 是一档叫什么。
+func tierWord(t Tier) string {
+	switch t {
+	case ToolOff:
+		return locales.ToolOff()
+	case ToolAsk:
+		return locales.ToolAsk()
+	case ToolDirect:
+		return locales.ToolAllow()
+	}
+	return locales.ToolsMixed()
+}
+
+// gang 是一组工具的那一行。全关着的时候只能先拨回「先问我」。
+func (k *Sockets) gang(id int64, title, claimed string, reads bool, of func() []Tool) {
+	look := func() gangLook { return ganged(of(), claimed) }
+	kit.Still(theme.RowTall, func() {
+		kit.Two(func() { ui.Text(title).Style(theme.Body, theme.OneLine) }, func() {
+			ui.Text(func() string { return look().under }).Style(theme.Note, theme.Figures, s.LineHeight(theme.LeadPassage))
+		})
+		kit.PopUp(title, func() string { return tierWord(look().tier) }, func(m *ui.Menu) {
+			now := ui.Untrack(func() gangLook { return look() })
+			for _, t := range tiers {
+				kit.Pick(m, tierWord(t), now.tier == t, func() {
+					kit.Tell(locales.CommonNotChanged(), k.rack.SetTools(id, reads, t))
+				}).Disabled(now.tier == ToolOff && (t == ToolDirect || t == ToolAsk && !now.back))
+			}
+		}).Style(s.AlignSelf(s.Center))
+	})
+}
+
+// each 把一组里的每个工具各列一行，各定各的。
+func (k *Sockets) each(id int64, browser bool, title string, of func() []Tool) {
 	names := func() []string {
 		var out []string
 		for _, t := range of() {
@@ -110,26 +198,7 @@ func (k *Sockets) toolGroup(id int64, browser bool, title, under string, reads b
 		return out
 	}
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
-		kit.GroupWith(title, under, func() {
-			kit.Turning(verb, func() {
-				to := ToolOff
-				switch {
-				case ui.Untrack(allowed):
-				case reads:
-					to = ToolDirect
-				default:
-					to = ToolAsk
-				}
-				for _, t := range ui.Untrack(of) {
-					if t.Tier != to {
-						if err := k.rack.SetTool(id, t.Name, to); err != nil {
-							kit.Tell(locales.CommonNotChanged(), err)
-							return
-						}
-					}
-				}
-			})
-		}, func() {
+		kit.Group(title, "", func() {
 			kit.Rows(names, theme.MD, func(name string) {
 				t := func() Tool {
 					all := of()

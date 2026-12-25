@@ -1,8 +1,6 @@
 package connectors
 
 import (
-	"slices"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -13,15 +11,8 @@ import (
 
 const chrome = "https://www.google.com/chrome/"
 
-// BrowserPage 是浏览器那一页：开了会怎样，开给谁，没装 Chrome 怎么办。
-func (k *Sockets) BrowserPage() *kit.Page {
-	id := func() int64 {
-		all := k.all()
-		if i := slices.IndexFunc(all, func(c Connector) bool { return c.Browser }); i >= 0 {
-			return all[i].ID
-		}
-		return 0
-	}
+// browsing 是浏览器那一页：没装 Chrome 怎么办，谁开着它，开了会怎样。连得怎么样和它的工具，建了才有。
+func (k *Sockets) browsing() {
 	// 事实和没装 Chrome 对每头鲸鱼都一样，拿头一头的看。
 	of := func() Browser {
 		k.beat.Heed()
@@ -30,38 +21,39 @@ func (k *Sockets) BrowserPage() *kit.Page {
 		}
 		return Browser{}
 	}
-	return &kit.Page{Title: func() string { return locales.SettingsBrowser() }, Trouble: func() string { return k.sick(true) }, Body: func() {
-		kit.Leaf(k.web, locales.SettingsBrowser(), func() {
-			ui.Show(func() bool { return of().NoChrome }, func() {
+	kit.Leaf(ui.NewScrollState(), locales.SettingsBrowser(), func() {
+		ui.DynamicOn(func() bool { return of().NoChrome }, func(missing bool) {
+			if missing {
 				c := ui.Current()
 				kit.Group("", "", func() {
 					kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
 						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-							kit.SmallButton(locales.CommonTryAgain(), func() { k.retry(ui.Untrack(id)) })
+							kit.SmallButton(locales.CommonTryAgain(), func() { k.retry(ui.Untrack(k.browser)) })
 							kit.SmallButton(locales.BrowserDownload(), func() { c.OpenURL(chrome) })
 						})
 					})
 				})
-			})
-			kit.Group(locales.OnceOnHeading(), "", func() {
-				ui.DynamicOn(func() string { return quoted(of().Unasked) }, func(string) { facts(ui.Untrack(of)) })
-			})
-			kit.Group(locales.ConnectorsWho(), "", func() {
-				whales.Sharing{
-					All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
-					Set:  func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
-					Mark: func(whale int64) kit.Mark { return k.mark(k.use(id(), whale)) },
-				}.View()
-			})
-			ui.DynamicOn(id, func(id int64) {
-				if id == 0 {
-					return
+				return
+			}
+			ui.DynamicOn(k.browser, func(id int64) {
+				if id != 0 {
+					k.link(id, func() string { return "" })
 				}
-				ui.Show(func() bool { return !of().NoChrome }, func() { kit.Group(locales.ConnectorsHow(), needs(ui.Untrack(of)), func() { k.status(id) }) })
-				k.tools(id, true)
 			})
 		})
-	}}
+		whales.Holders(func() []string {
+			return whales.Names(k.pod(), func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On })
+		}, func() []string { return k.in(k.browser(), Waiting)() })
+		ui.DynamicOn(func() string { b := of(); return quoted(b.Unasked) + needs(b) }, func(string) {
+			b := ui.Untrack(of)
+			kit.Group(locales.OnceOnHeading(), needs(b), func() { facts(b) })
+		})
+		ui.DynamicOn(k.browser, func(id int64) {
+			if id != 0 {
+				k.tools(id, true)
+			}
+		})
+	})
 }
 
 // Heaviest 是开了浏览器最重的后果，写在开关底下。

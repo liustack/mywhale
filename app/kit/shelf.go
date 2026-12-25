@@ -28,7 +28,8 @@ type Shelf struct {
 
 	Action func(id int64) // 右边那条工具栏的右端
 	Page   func(id int64)
-	Blank  func() // 一个都没有时右边画什么
+	Blank  func() // 一个都没有时右边画什么，总有的就是 nil
+	Foot   func() // 左边那一列的底下，没有就是 nil
 }
 
 // ShelfLook 是左边一行此刻的样子。State 是出了事才写的两三个字。
@@ -67,7 +68,9 @@ func (o Shelf) View() {
 					o.Page(id)
 				}
 			})
-			ui.Show(func() bool { return len(all.Get()) == 0 }, o.Blank)
+			if o.Blank != nil {
+				ui.Show(func() bool { return len(all.Get()) == 0 }, o.Blank)
+			}
 			ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), Recede()).Children(func() {
 				ui.DynamicOn(at.Get, func(id int64) {
 					if id == 0 {
@@ -119,6 +122,9 @@ func (o Shelf) side(all func() []int64) {
 		}, func(a, b [2]any) bool { return a == b })
 		// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
 		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		if o.Foot != nil {
+			o.Foot()
+		}
 	})
 }
 
@@ -142,9 +148,11 @@ func (o Shelf) row(id int64, row ui.ListRow) {
 		row.Element().ContextMenu(func(m *ui.Menu) { o.Menu(id, m) })
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(Picked(row.Selected, row.Focused))).Children(func() {
-		if icon := ui.Untrack(look).Icon; icon != "" {
-			SideIcon(icon, row.Focused)
-		}
+		ui.DynamicOn(func() string { return look().Icon }, func(icon string) {
+			if icon != "" { // 图标有宽有窄，放进一样宽的格子里，名字才对得齐
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { SideIcon(icon, row.Focused) })
+			}
+		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Text(func() string { return look().Title }).Style(theme.Body, theme.OneLine, s.TextColor(ink(theme.Label)))
 			ui.Show(func() bool { return look().Under != "" }, func() {

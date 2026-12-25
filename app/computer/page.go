@@ -14,45 +14,34 @@ var permissions = map[Permission]struct{ name, why func() string }{
 	ScreenRecording: {locales.ComputerScreen, locales.ComputerScreenWhy},
 }
 
-// Page 是设置里的操作电脑：开了会怎样，权限给谁，开给哪些鲸鱼。
-func Page(sw Switch, pod func() []whales.Whale) *kit.Page {
-	at, beat := ui.NewScrollState(), kit.NewBeat()
+// Page 是连接器窗口里的操作电脑：谁开着它，开了会怎样，权限给谁。
+func Page(sw Switch, pod func() []whales.Whale) {
+	beat := kit.NewBeat()
+	beat.Follow(sw.Watch)
 	of := func(whale int64) Use { beat.Heed(); return sw.Computer(whale) }
-	return &kit.Page{Title: locales.SettingsComputer, Follow: func() { beat.Follow(sw.Watch) }, Body: func() {
-		// 事实对每头鲸鱼都一样，拿头一头的看。
-		any := func() Use {
-			if all := pod(); len(all) > 0 {
-				return of(all[0].ID)
-			}
-			return Use{}
+	// 事实对每头鲸鱼都一样，拿头一头的看。
+	any := func() Use {
+		if all := pod(); len(all) > 0 {
+			return of(all[0].ID)
 		}
-		kit.Leaf(at, locales.SettingsComputer(), func() {
-			ui.DynamicOn(func() [2]string { u := any(); return [2]string{u.Helper, u.Needs} }, func([2]string) {
-				u := ui.Untrack(any)
-				if !u.Supported {
-					kit.Group("", "", func() {
-						kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
-					})
-				}
-				kit.Group(locales.OnceOnHeading(), "", func() { facts(u) })
-				if u.Supported {
-					rights(sw, u)
-				}
-			})
-			kit.Group(locales.ConnectorsWho(), "", func() {
-				whales.Sharing{
-					All: pod, On: func(whale int64) bool { return of(whale).On },
-					Set: sw.Set, Locked: func() bool { return !any().Supported },
-					Mark: func(whale int64) kit.Mark {
-						if of(whale).Pending { // 关掉也要等，换上之前它还动得了
-							return kit.Mark{Text: kit.NextTalk()}
-						}
-						return kit.Mark{}
-					},
-				}.View()
+		return Use{}
+	}
+	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {
+		ui.Show(func() bool { return !any().Supported }, func() {
+			kit.Group("", "", func() {
+				kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(ui.Untrack(any).Needs), nil)
 			})
 		})
-	}}
+		whales.Holders(func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).On }) },
+			func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).Pending }) })
+		ui.DynamicOn(func() [2]string { u := any(); return [2]string{u.Helper, u.Needs} }, func([2]string) {
+			u := ui.Untrack(any)
+			kit.Group(locales.OnceOnHeading(), "", func() { facts(u) })
+			if u.Supported {
+				rights(sw, u)
+			}
+		})
+	})
 }
 
 // Heaviest 是开了它最重的后果，写在开关底下。系统太旧开不了的，换成要多新。

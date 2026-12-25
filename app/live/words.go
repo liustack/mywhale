@@ -207,6 +207,7 @@ var said = []struct {
 	{connector.ErrNameTaken, locales.ErrorConnectorName},
 	{connector.ErrChanged, locales.ErrorConnectorChanged},
 	{connector.ErrNotFound, locales.ErrorConnectorGone},
+	{connector.ErrAllOff, locales.ErrorToolsAllOff},
 	{engine.ErrTaskOver, locales.ErrorTaskOver},
 	{engine.ErrOverLimit, locales.ErrorOverLimit},
 	{engine.ErrLimits, locales.ErrorLimits},

@@ -8,9 +8,11 @@ import (
 
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 搜索里除了鲸鱼、说过的话和命令，还找得到的东西。每一样最多列几条，多了就该再多打几个字。
@@ -51,7 +53,7 @@ func (w *Window) things(q string) []spot {
 	return slices.Concat(files, works, chores)
 }
 
-// known 是技能和记忆里提到 q 的。技能去它的窗口里看，记忆去记着它的那头鲸鱼那里。
+// known 是技能、连接器和记忆里提到 q 的。技能和连接器去各自的窗口里看，记忆去记着它的那头鲸鱼那里。
 func (w *Window) known(q string) []spot {
 	var out, facts []spot
 	if w.Skills != nil {
@@ -62,6 +64,7 @@ func (w *Window) known(q string) []spot {
 			out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Title, detail: k.When, do: func() { w.toSkills(skills.At{ID: k.ID}) }})
 		}
 	}
+	out = append(out, w.plugged(q)...)
 	seen := map[int64]bool{} // 我的资料每头鲸鱼都有一份，只列一次
 	for _, k := range w.Roster.Everyone() {
 		for _, m := range w.sv.Memories.Memories(k.ID) {
@@ -76,6 +79,26 @@ func (w *Window) known(q string) []spot {
 		}
 	}
 	return append(out, facts...)
+}
+
+// plugged 是连接器里叫这个名字的，浏览器和操作电脑没开过也找得到。
+func (w *Window) plugged(q string) (out []spot) {
+	if w.Connectors == nil {
+		return nil
+	}
+	add := func(id int64, title string) {
+		if len(out) < jumpEach && hit(q, title) {
+			out = append(out, spot{id: "connector-" + kit.Count1(int(id)), icon: kit.Plug, title: title, detail: locales.SettingsConnectors(), do: func() { w.toConnectors(connectors.At{ID: id}) }})
+		}
+	}
+	add(connectors.BrowserID, locales.SettingsBrowser())
+	add(connectors.ComputerID, locales.SettingsComputer())
+	for _, c := range w.sv.Connectors.Connectors() {
+		if !c.Browser {
+			add(c.ID, c.Title)
+		}
+	}
+	return out
 }
 
 // hit 报告几段字里有没有提到 q，不分大小写。

@@ -348,6 +348,11 @@ func (k rack) Delete(id int64) error {
 func (k rack) Try(id int64) error {
 	k.w.after(50, func() {
 		k.edit(id, func(c *connectors.Connector) {
+			for at, odd := range k.w.extras.sockets { // 试的是同一个，连上了大家都连上
+				if at[0] == id && (odd == connectors.Lost || odd == connectors.Partly) {
+					delete(k.w.extras.sockets, at)
+				}
+			}
 			c.Tried = k.w.now()
 			if strings.Contains(c.URL+c.Command, "bad") {
 				c.Trial, c.Why, c.Detail = connectors.Broken, "没连上", "dial tcp: connection refused"
@@ -367,10 +372,36 @@ func (k rack) SetTool(id int64, tool string, tier connectors.Tier) error {
 		c.Tools = slices.Clone(c.Tools)
 		for i := range c.Tools {
 			if c.Tools[i].Name == tool {
-				c.Tools[i].Tier = tier
+				c.Tools[i].Tier, c.Tools[i].Aside = tier, false
 			}
 		}
 	})
+}
+
+func (k rack) SetTools(id int64, reads bool, tier connectors.Tier) (err error) {
+	missing := k.edit(id, func(c *connectors.Connector) {
+		c.Tools = slices.Clone(c.Tools)
+		var on, aside []*connectors.Tool
+		for i := range c.Tools {
+			switch t := &c.Tools[i]; {
+			case t.Alone || t.ReadOnly != reads:
+			case t.Tier != connectors.ToolOff:
+				on = append(on, t)
+			case t.Aside:
+				aside = append(aside, t)
+			}
+		}
+		if len(on) == 0 && tier != connectors.ToolOff {
+			if on = aside; len(on) == 0 || tier == connectors.ToolDirect {
+				err = errors.New("这一组都关着，先改成先问我")
+				return
+			}
+		}
+		for _, t := range on {
+			t.Tier, t.Aside = tier, tier == connectors.ToolOff
+		}
+	})
+	return cmp.Or(missing, err)
 }
 
 func (k rack) SetForEveryone(id int64, on bool) error {
@@ -528,6 +559,11 @@ func tool(name, detail string, reads bool, tier connectors.Tier) connectors.Tool
 	return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}
 }
 
+// alone 是只能单独打开的一个，一开始关着。
+func alone(name, detail string) connectors.Tool {
+	return connectors.Tool{Name: name, Detail: detail, Tier: connectors.ToolOff, Alone: true}
+}
+
 const browserID = 1101
 
 // browserPlug 是自带的浏览器，还没试过。
@@ -535,7 +571,7 @@ func browserPlug() connectors.Connector {
 	return connectors.Connector{ID: browserID, Browser: true, Trial: connectors.Untried,
 		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
 		Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
-			tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}}
+			alone("browser_evaluate", "Evaluate JavaScript expression on page or element"), alone("browser_file_upload", "Upload one or multiple files")}}
 }
 
 // seedExtras 把每种状态都摆一个：在用、在等、没拿到，连得上、正在试、连不上、掉了线。

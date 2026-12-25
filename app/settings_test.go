@@ -2,10 +2,8 @@ package app_test
 
 import (
 	"cmp"
-	"errors"
 	"image/color"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
-	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/theme"
@@ -25,6 +22,7 @@ type drawer struct {
 	desk
 	v      *app.Settings
 	skills *app.SkillsWindow
+	plugs  *app.ConnectorsWindow
 	wires  *wires
 	visits []visit // 从设置里去了哪几处
 	// 窗口这会儿多宽，左边在哪。字号一变两样都跟着变。
@@ -38,30 +36,6 @@ type visit struct{ whale, task int64 }
 func (d *drawer) fitted(h float32) {
 	d.Resize(d.wide, h)
 	d.Advance(settle)
-}
-
-// wires 记下连接器最后一次存的是什么，密钥也在里面，假数据收下就不再给出来了。
-type wires struct {
-	connectors.Rack
-	last  connectors.Definition
-	stuck bool // 改什么工具都不成
-}
-
-func (w *wires) SetTool(id int64, tool string, tier connectors.Tier) error {
-	if w.stuck {
-		return errors.New("存不进去")
-	}
-	return w.Rack.SetTool(id, tool, tier)
-}
-
-func (w *wires) Add(d connectors.Definition, everyone bool) (int64, error) {
-	w.last = d
-	return w.Rack.Add(d, everyone)
-}
-
-func (w *wires) Update(id int64, d connectors.Definition) error {
-	w.last = d
-	return w.Rack.Update(id, d)
 }
 
 type prefsSetup struct {
@@ -90,15 +64,13 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	t.Helper()
 	o = o.filled()
 	sv := o.world.Services()
-	got := &wires{Rack: sv.Connectors}
-	sv.Connectors = got
 	v := app.NewSettings(sv)
 	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
 	v.Language, v.Languages = ui.NewSignal(""), apptest.Languages
 	v.SetSummon, v.SetLogin, v.Recording = func(ui.KeyShortcut) error { return nil }, func(bool) error { return nil }, func(bool) {}
 	v.PickFolders = func() []string { return o.picks }
 	v.Go(o.pane)
-	d := &drawer{desk: desk{world: o.world}, v: v, wires: got, wide: theme.SettingsWide(o.text.Peek())}
+	d := &drawer{desk: desk{world: o.world}, v: v, wide: theme.SettingsWide(o.text.Peek())}
 	v.Visit = func(whale, task int64) { d.visits = append(d.visits, visit{whale, task}) }
 	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
 	d.mount(t, o, v.View, d.wide, cmp.Or(o.h, theme.SettingsHeight))
@@ -145,15 +117,11 @@ func TestTourSettings(t *testing.T) {
 			}
 			return prefs(t, prefsSetup{dark: dark, pane: p, world: w, h: h})
 		}
-		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneFolders} {
+		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
 			at(p, 0, nil).shoot(t, string(p)+tag)
 		}
-		at(app.PaneBrowser, 1100, nil).shoot(t, "browser"+tag)
-		at(app.PaneComputer, 900, nil).shoot(t, "computer"+tag)
-		at(app.PaneComputer, 960, (*fake.World).AgeSystem).shoot(t, "computer-old"+tag)
 		at(app.PaneNotices, 0, (*fake.World).SilenceNotices).shoot(t, "notices-blocked"+tag)
-		at(app.PaneBrowser, 1100, (*fake.World).LoseChrome).shoot(t, "browser-nochrome"+tag)
-		for _, p := range []app.Pane{app.PaneSpending, app.PaneConnectors, app.PaneFolders} {
+		for _, p := range []app.Pane{app.PaneSpending, app.PaneFolders} {
 			at(p, 0, (*fake.World).Bare).shoot(t, string(p)+"-empty"+tag)
 		}
 		d := at(app.PaneSpending, 0, func(w *fake.World) {
@@ -165,34 +133,6 @@ func TestTourSettings(t *testing.T) {
 		d.Key(0, ui.KeyEnter)
 		d.Advance(beat)
 		d.shoot(t, "spending-over"+tag)
-
-		for name, title := range map[string]string{"works": "待办清单", "broken": "账本", "trying": "笔记"} {
-			d = at(app.PaneConnectors, 1240, nil)
-			must(d.Click(title))
-			d.Advance(beat)
-			if name == "broken" {
-				must(d.Click("看原话"))
-				d.Advance(beat)
-			}
-			d.shoot(t, "connector-"+name+tag)
-		}
-		must(d.Click("删掉连接器…"))
-		d.Advance(beat)
-		d.shoot(t, "connector-delete"+tag)
-		d = at(app.PaneConnectors, 0, nil)
-		must(d.Click("待办清单"))
-		d.Advance(beat)
-		must(d.Click("编辑…"))
-		d.Advance(beat)
-		d.shoot(t, "connector-edit"+tag)
-		d = at(app.PaneConnectors, 0, nil)
-		must(d.Click("新连接器…"))
-		d.Advance(beat)
-		d.shoot(t, "connector-new"+tag)
-		d.SetClipboard(`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`)
-		d.Key(ui.Cmd, ui.KeyV)
-		d.Advance(beat)
-		d.shoot(t, "connector-pasted"+tag)
 	}
 }
 
@@ -267,16 +207,6 @@ func (d *drawer) after() {
 	d.Advance(settle)
 }
 
-func (d *drawer) connector(t *testing.T, title string) connectors.Connector {
-	t.Helper()
-	all := d.world.Services().Connectors.Connectors()
-	i := slices.IndexFunc(all, func(c connectors.Connector) bool { return c.Title == title })
-	if i < 0 {
-		t.Fatalf("没有连接器「%s」", title)
-	}
-	return all[i]
-}
-
 func (d *drawer) switched(t *testing.T, name string) ui.AccessInfo {
 	t.Helper()
 	a, ok := d.AccessByRole(ui.RoleSwitch, name)
@@ -286,39 +216,18 @@ func (d *drawer) switched(t *testing.T, name string) ui.AccessInfo {
 	return a
 }
 
-// 每一页都能用键盘走到，标题跟着换，退回来还在原来那一行。
+// 每一页都能用键盘走到，标题跟着换。
 func TestSettingsByKeyboard(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
 	var titles []string
 	d.v.Title = func(s string) { titles = append(titles, s) }
 	d.do(t, "通用")
-	for range 6 {
+	for range 3 {
 		d.Key(0, ui.KeyDown)
 		d.Advance(settle)
 	}
-	if got := strings.Join(titles, " "); got != "通知 花费 连接器 浏览器 操作电脑 文件夹" {
+	if got := strings.Join(titles, " "); got != "通知 花费 文件夹" {
 		t.Errorf("往下走过的是：%s", got)
-	}
-	d.v.Go(app.PaneConnectors)
-	d.Advance(settle)
-	d.do(t, "账本")
-	if d.v.Name() != "连接器" || !slices.Contains(titles, "账本") {
-		t.Errorf("进了一个连接器，标题是 %v", titles[len(titles)-1])
-	}
-	d.Key(ui.Cmd, ui.KeyBracketLeft)
-	d.Advance(settle)
-	if a, ok := d.focused(); !ok || !strings.HasPrefix(a.Name, "账本") {
-		t.Errorf("退回列表，焦点在「%s」，不在刚才那一行", a.Name)
-	}
-	d.Key(0, ui.KeyEnter)
-	d.Advance(settle)
-	if titles[len(titles)-1] != "账本" {
-		t.Error("在那一行按回车，没进去")
-	}
-	d.Key(0, ui.KeyEscape)
-	d.Advance(settle)
-	if titles[len(titles)-1] != "连接器" {
-		t.Error("按 Esc，没退回列表")
 	}
 }
 
@@ -360,26 +269,12 @@ func TestSettingsFollowTheTextSize(t *testing.T) {
 
 // 字最大时每一页都没有字被挤没。
 func TestLargestTextFitsEveryPane(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
 		d := prefs(t, prefsSetup{still: true, pane: p, text: ui.NewSignal[float32](20), h: 2400})
 		d.shoot(t, string(p)+"-largest")
 		for _, a := range d.AccessAll() {
 			if a.Role != ui.RoleText && a.Bounds.W > 0 && a.Bounds.X+a.UnclippedBounds.W > d.wide+0.5 {
 				t.Errorf("%s：「%s」出了窗口右边，在 %v", p, a.Name, a.UnclippedBounds)
-			}
-		}
-	}
-}
-
-// 字放大，行首图标也放大，字和底下的说明一起往右让，不和图标挤在一起。
-func TestLeadGrowsWithTheText(t *testing.T) {
-	for _, size := range []float32{12, theme.SizeBody, 20} {
-		d := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, text: ui.NewSignal(size), h: 1600})
-		edge := d.text(t, "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。").X
-		want := edge + theme.MD + theme.LeadBox*size/theme.SizeBody + theme.SM
-		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
-			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
-				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
 			}
 		}
 	}
@@ -417,7 +312,7 @@ func TestSidebarSaysWhereTheKeysAre(t *testing.T) {
 
 // Tab 走一圈，每一站都有名字。
 func TestTabWalksTheSettings(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
 		d := prefs(t, prefsSetup{still: true, pane: p})
 		d.UseScreenReader()
 		stops := map[string]bool{}
@@ -446,8 +341,7 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 		open string
 		name string
 	}{
-		{app.PaneNotices, "", "后台任务做完了"}, 
-		{app.PaneConnectors, "待办清单", "1.4 发版"}, {app.PaneConnectors, "待办清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
+		{app.PaneNotices, "", "后台任务做完了"},
 	} {
 		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
 		if c.open != "" {
@@ -462,400 +356,6 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 				break
 			}
 		}
-	}
-}
-
-// beside 是一头鲸鱼那一行，开关左边写着的字。
-func (d *drawer) beside(t *testing.T, whale string) string {
-	t.Helper()
-	row := d.switched(t, whale).Bounds
-	out := ""
-	for _, a := range d.AccessAll() {
-		if at := center(a.Bounds); a.Role == ui.RoleText && a.Name != whale && at.X < row.X && at.X > theme.SettingsSide && abs(at.Y-(row.Y+row.H/2)) < 4 {
-			out += a.Name
-		}
-	}
-	return out
-}
-
-// 同一个动作只有一种叫法，按钮和小窗口的标题都是。
-func TestSettingsCallTheSameThingTheSame(t *testing.T) {
-	for _, c := range []struct {
-		pane              app.Pane
-		title, fresh      string
-		create, keep, bin string
-	}{
-		{app.PaneConnectors, "待办清单", "新连接器…", "创建并试连", "存储并试连", "删掉连接器…"},
-	} {
-		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
-		has := func(name string) {
-			t.Helper()
-			if _, ok := d.AccessByRole(ui.RoleButton, name); !ok {
-				t.Errorf("%s：没有「%s」", c.pane, name)
-			}
-		}
-		d.do(t, c.fresh)
-		has(c.create)
-		d.do(t, "取消", c.title)
-		has(c.bin)
-		d.do(t, "编辑…")
-		has(c.keep)
-		if !d.HasText("编辑「" + c.title + "」") {
-			t.Errorf("%s：小窗口的标题没写编辑的是哪一个", c.pane)
-		}
-	}
-}
-
-// 窗口拉到最矮，填表的小窗口也装得下：按钮一直看得见，走到哪一格哪一格就滚出来。
-func TestFormsFitTheShortestWindow(t *testing.T) {
-	for _, c := range []struct {
-		pane        app.Pane
-		open, press string
-		last        string
-	}{{app.PaneConnectors, "新连接器…", "创建并试连", "短名"}} {
-		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: theme.SettingsLeast})
-		d.do(t, c.open)
-		whole := func(a ui.AccessInfo) bool {
-			return a.Bounds.H > 0 && abs(a.Bounds.H-a.UnclippedBounds.H) < 0.01 && a.Bounds.Y >= 0 && a.Bounds.Y+a.Bounds.H <= theme.SettingsLeast
-		}
-		if b, ok := d.AccessByRole(ui.RoleButton, c.press); !ok || !whole(b) {
-			t.Errorf("「%s」在 %v，看不全", c.press, b.UnclippedBounds)
-		}
-		to := func(name string) {
-			for range 20 {
-				if a, ok := d.focused(); ok && a.Name == name {
-					break
-				}
-				d.Key(0, ui.KeyTab)
-				d.Advance(settle)
-			}
-		}
-		to("更多")
-		d.Key(0, ui.KeySpace)
-		d.Advance(settle)
-		to(c.last)
-		if a, ok := d.focused(); !ok || a.Name != c.last || !whole(a) {
-			t.Errorf("Tab 走到「%s」，它在 %v，看得见的是 %v", a.Name, a.UnclippedBounds, a.Bounds)
-		}
-		d.shoot(t, "form-short-"+string(c.pane))
-	}
-}
-
-// 存过的密钥界面上看不到，空着存下就是不改。
-func TestStoredSecretsStayStored(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "待办清单", "编辑…")
-	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改" {
-		t.Errorf("密钥那一格是「%s」，提示是「%s」", a.Value, a.Placeholder)
-	}
-	got := d.wires
-	d.write(t, "网址", "https://issues.example.com/v2")
-	d.do(t, "存储并试连")
-	want := connectors.Value{Name: "Authorization", Secret: true}
-	if len(got.last.Values) != 1 || got.last.Values[0] != want || got.last.URL != "https://issues.example.com/v2" {
-		t.Errorf("存下的是 %+v", got.last)
-	}
-}
-
-// 粘一段各家文档里的配置，几格一次填好，占位子的不当成密钥，像密钥的自己勾上。
-func TestPastedConfigFillsTheForm(t *testing.T) {
-	for text, want := range map[string]connectors.Definition{
-		`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`: {
-			Name: "calendar", Title: "calendar", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "calendar-mcp", "--dir", "/Users/you/日历 归档"},
-			Values: []connectors.Value{{Name: "CALENDAR_TOKEN", Secret: true}, {Name: "LANG", Value: "zh"}}},
-		`"docs": {"url": "https://docs.example.com/mcp", "headers": {"Authorization": "Bearer abc"}},`: {
-			Name: "docs", Title: "docs", Transport: connectors.Web, URL: "https://docs.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Value: "Bearer abc", Secret: true}}},
-	} {
-		d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-		got := d.wires
-		d.do(t, "新连接器…")
-		d.SetClipboard(text)
-		d.Key(ui.Cmd, ui.KeyV)
-		d.Advance(settle)
-		if want.Values[0].Value != "" && slices.Contains(d.Texts(), want.Values[0].Value) {
-			t.Error("粘进来的密钥原样写在界面上")
-		}
-		d.do(t, "创建并试连")
-		if !reflect.DeepEqual(got.last, want) {
-			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
-		}
-	}
-	// 占位子前面照抄的字替你写上，光标就在要填的那一格。
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "新连接器…")
-	d.SetClipboard("```json\n{“mcpServers”: {\"tracker\": {\"url\": \"https://tracker.example.com/mcp\", \"headers\": {\"Authorization\": \"Bearer YOUR_API_KEY\"},}}}\n```")
-	d.Key(ui.Cmd, ui.KeyV)
-	d.Advance(settle)
-	if a, ok := d.focused(); !ok || a.Name != "Authorization 的内容" || !d.HasText("照配置填好了，看看下面对不对") {
-		t.Errorf("粘完光标在「%s」", a.Name)
-	}
-	d.Type("tr-123")
-	d.do(t, "创建并试连")
-	if want := []connectors.Value{{Name: "Authorization", Value: "Bearer tr-123", Secret: true}}; !slices.Equal(d.wires.last.Values, want) {
-		t.Errorf("存下的密钥是 %+v", d.wires.last.Values)
-	}
-	// 只给一个网址，或者一行命令，也认。认不出的说一声，字留着。
-	for text, want := range map[string]connectors.Definition{
-		"https://mcp.notion.com/mcp": {Title: "notion", Transport: connectors.Web, URL: "https://mcp.notion.com/mcp"},
-		"npx -y @acme/notes-mcp@1.2": {Title: "notes-mcp", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@acme/notes-mcp@1.2"}},
-	} {
-		d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-		d.do(t, "新连接器…")
-		d.SetClipboard(text)
-		d.Key(ui.Cmd, ui.KeyV)
-		d.Advance(settle)
-		d.do(t, "创建并试连")
-		if !reflect.DeepEqual(d.wires.last, want) {
-			t.Errorf("粘了 %s，存下的是 %+v", text, d.wires.last)
-		}
-	}
-	d = prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "新连接器…")
-	d.SetClipboard("先去官网注册")
-	d.Key(ui.Cmd, ui.KeyV)
-	d.Advance(settle)
-	if a, _ := d.AccessByRole(ui.RoleTextField, "配置"); a.Value != "先去官网注册" || !d.HasText("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令") {
-		t.Errorf("粘了不认得的，大框里是「%s」", a.Value)
-	}
-	d.do(t, "取消")
-
-	d = prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "新连接器…")
-	d.SetClipboard(`{"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}`)
-	d.Key(ui.Cmd, ui.KeyV)
-	d.Advance(settle)
-	if !d.HasText("这段配置里不止一个连接器，一次粘一个") {
-		t.Error("一次粘了两个，没说")
-	}
-}
-
-// 命令照原样来回：引号里的空格、引号、反斜杠都不丢。
-func TestCommandsSurviveTheForm(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	got := d.wires
-	for line, want := range map[string][]string{
-		`npx -y a`: {"npx", "-y", "a"}, `run "a b" 'c d' e\ f`: {"run", "a b", "c d", "e f"}, `run "" x`: {"run", "", "x"},
-		`run 'it'\''s' "say \"hi\""`: {"run", "it's", `say "hi"`}, `run 'C:\dir'`: {"run", `C:\dir`},
-	} {
-		d.do(t, "新连接器…", "这台电脑上的程序")
-		d.write(t, "名字", "试")
-		d.write(t, "命令", line)
-		d.do(t, "创建并试连")
-		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
-			t.Errorf("%s 拆成了 %q", line, all)
-		}
-		d.do(t, "编辑…") // 再打开，拼回来的那一行存下去还是一样
-		d.write(t, "名字", "再试")
-		d.do(t, "存储并试连")
-		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
-			t.Errorf("%s 来回一趟成了 %q", line, all)
-		}
-		d.do(t, "返回")
-	}
-}
-
-// 只有连上了才什么都不写。连不上给原因和对方的原话。重试只有「试连」那一处，按一次大家都重试。
-func TestOnlyReadyConnectorsGoUnmarked(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	quiet := func(when string) {
-		t.Helper()
-		ready := 0
-		for _, w := range d.world.Services().Whales.Whales() {
-			for _, u := range d.world.Services().Connectors.OfWhale(w.ID) {
-				if u.Connector != 1102 {
-					continue
-				}
-				if u.State == connectors.Ready {
-					ready++
-				}
-				if got := d.beside(t, w.Name); (got == "") != (u.State == connectors.Ready || u.State == connectors.Off) {
-					t.Errorf("%s：%s 是 %s，写着「%s」", when, w.Name, u.State, got)
-				}
-			}
-		}
-		if when == "一开始" && ready == 0 {
-			t.Error("一头连上的都没有，测不出什么")
-		}
-	}
-	d.do(t, "待办清单")
-	quiet("一开始")
-	for whale, want := range map[string]string{"1.4 发版": "连不上", "夜里的构建": "少 1 个工具", "练口语": "下次说话时生效"} {
-		if got := d.beside(t, whale); got != want {
-			t.Errorf("%s 写着「%s」，应当是「%s」", whale, got, want)
-		}
-	}
-	if !d.HasText("它不会自己重连，要再试连一次") || !d.HasText("用不了：list_issues") {
-		t.Error("连不上和缺了一部分的没说清")
-	}
-	again := 0
-	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleButton && a.Name == "再试一次" {
-			again++
-		}
-	}
-	if again != 1 {
-		t.Errorf("一页里有 %d 颗「再试一次」", again)
-	}
-	d.do(t, "再试一次")
-	d.until(t, "正在试", func() bool { return d.connector(t, "待办清单").Trial == connectors.Trying }) // 试连在旁边做
-	d.Advance(settle)
-	quiet("正在试")
-	d.do(t, "返回", "账本")
-	if !d.HasText("密钥不对，或者过期了") || d.HasText("Unauthorized") {
-		t.Error("连不上，应当说原因，原话先收着")
-	}
-	d.do(t, "看原话")
-	if !d.HasText("Unauthorized") {
-		t.Error("点开看不到原话")
-	}
-}
-
-// tier 点一个工具的一档。
-func (d *drawer) tier(t *testing.T, tool, tier string) {
-	t.Helper()
-	group, ok := d.AccessByRole(ui.RoleRadioGroup, tool)
-	if !ok {
-		t.Fatalf("没有「%s」那一行", tool)
-	}
-	for _, a := range d.AccessAll() {
-		if at := center(a.Bounds); a.Role == ui.RoleRadio && a.Name == tier && at.X >= group.Bounds.X && at.X <= group.Bounds.X+group.Bounds.W && at.Y >= group.Bounds.Y && at.Y <= group.Bounds.Y+group.Bounds.H {
-			d.ClickAt(at)
-			d.Advance(settle)
-			return
-		}
-	}
-	t.Fatalf("「%s」没有「%s」这一档", tool, tier)
-}
-
-// 每个工具三档，点哪档就是哪档。一组能一次关掉，打开时回到该有的那一档。
-func TestToolsHaveThreeTiers(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "待办清单")
-	is := func(what, list, create, drop string) {
-		t.Helper()
-		want := map[string]string{"list_issues": list, "create_issue": create, "delete_issue": drop}
-		for _, tool := range d.connector(t, "待办清单").Tools {
-			if string(tool.Tier) != want[tool.Name] {
-				t.Errorf("%s：%s 是 %q，应当是 %q", what, tool.Name, tool.Tier, want[tool.Name])
-			}
-		}
-	}
-	is("一开始", "direct", "ask", "off")
-	d.tier(t, "Delete an issue for good", "先问我")
-	is("点了先问我", "direct", "ask", "ask")
-	d.tier(t, "Create an issue", "直接用")
-	is("点了直接用", "direct", "direct", "ask")
-	d.tier(t, "Create an issue", "先问我")
-	is("又点回先问我", "direct", "ask", "ask")
-	d.do(t, "全部关掉") // 头一组是能改东西的
-	is("关掉能改东西的一组", "direct", "off", "off")
-	d.do(t, "全部打开")
-	is("再打开", "direct", "ask", "ask")
-}
-
-// 外接的工具，看得懂的说明在上，对方起的名字在下。内置浏览器的工具都是中文名，
-// 改成直接用的那几个，上面当场说它们不会先问。
-func TestToolsReadLikeWords(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "待办清单")
-	if d.text(t, "Create an issue").Y > d.text(t, "create_issue").Y {
-		t.Error("说明应当在名字上面")
-	}
-	d = prefs(t, prefsSetup{still: true, pane: app.PaneBrowser, h: 1400})
-	for _, text := range d.Texts() {
-		if strings.Contains(text, "browser_") {
-			t.Errorf("界面上写着「%s」", text)
-		}
-	}
-	if !d.HasText("点什么、填什么，每次先问你") {
-		t.Error("没说每次先问")
-	}
-	d.tier(t, "点一下", "直接用")
-	if !d.HasText("「点一下」不会先问你") || d.HasText("点什么、填什么，每次先问你") {
-		t.Error("改成直接用，上面没说它不会先问")
-	}
-	d.tier(t, "打字", "直接用")
-	if !d.HasText("「点一下」「打字」不会先问你") {
-		t.Error("又改了一个，上面没跟着变")
-	}
-}
-
-// 改不成的时候，那一档要弹回来，不能看着像改成了。
-func TestATierThatFailsGoesBack(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "待办清单")
-	d.wires.stuck = true
-	d.tier(t, "Create an issue", "直接用")
-	if !d.HasText("没改成") {
-		t.Error("没说没改成")
-	}
-	d.wires.stuck = false
-	d.tier(t, "Create an issue", "直接用")
-	for _, tool := range d.connector(t, "待办清单").Tools {
-		if tool.Name == "create_issue" && tool.Tier != connectors.ToolDirect {
-			t.Errorf("弹回来以后再点，成了 %q", tool.Tier)
-		}
-	}
-}
-
-// 删连接器收不回来，先问，取消就什么都没动。
-func TestDeletingAConnectorAsksFirst(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "账本", "删掉连接器…")
-	if !d.HasText("它的密钥也从钥匙串里删掉，收不回来。") {
-		t.Error("没说密钥也会删掉")
-	}
-	d.do(t, "取消")
-	d.connector(t, "账本")
-	d.do(t, "删掉连接器…", "删掉")
-	if d.HasText("账本") {
-		t.Error("删了还在")
-	}
-}
-
-// 浏览器没装 Chrome 有出口，装好再试。
-func TestBrowserWithoutChromeHasAWayOut(t *testing.T) {
-	w := fake.New(func() time.Time { return noon }, 0)
-	w.LoseChrome()
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneBrowser, world: w})
-	d.do(t, "去下载")
-	if got := d.OpenedURLs(); len(got) != 1 || got[0] != "https://www.google.com/chrome/" {
-		t.Errorf("打开了 %v", got)
-	}
-	d.do(t, "再试一次")
-	d.until(t, "正在试", func() bool { return d.connector(t, "浏览器").Trial == connectors.Trying })
-	d.after()
-	if d.HasText("这台电脑没装 Google Chrome") {
-		t.Error("试成了还说没装")
-	}
-}
-
-// 系统太旧，操作电脑的开关都灰着，并说要多新。够新就写明权限给谁。
-func TestComputerSaysWhoGetsTheRights(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, h: 1000})
-	for _, want := range []string{"给「DSH Computer Use」，不是给 mywhale", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
-		if !d.HasText(want) {
-			t.Errorf("没说「%s」", want)
-		}
-	}
-	if first, last := d.text(t, "答应一个应用，就是答应它在里面做任何事"), d.text(t, "它看得到你的屏幕，能点、能打字"); first.Y > last.Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
-		t.Error("后果最重的那条应当排第一")
-	}
-	for _, on := range []string{"打开", "关掉"} { // 关掉也要等，换上之前它还动得了
-		d.do(t, "小鲸")
-		if got := d.beside(t, "小鲸"); got != "下次说话时生效" {
-			t.Errorf("%s，还没换上，写着「%s」", on, got)
-		}
-		d.after()
-		if got := d.beside(t, "小鲸"); got != "" {
-			t.Errorf("%s，换上了还写着「%s」", on, got)
-		}
-	}
-	w := fake.New(func() time.Time { return noon }, 0)
-	w.AgeSystem()
-	old := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, h: 1000, world: w})
-	if !old.HasText("要 macOS 14 或更新的。") || !old.switched(t, "小鲸").Disabled {
-		t.Error("系统太旧，开关应当灰着，并说要多新")
 	}
 }
 

@@ -62,7 +62,7 @@ func plugOf(c engine.Connector) connectors.Connector {
 		out.Values = append(out.Values, connectors.Value{Name: v.Name, Value: v.Value, Secret: v.Secret})
 	}
 	for _, t := range c.Tools {
-		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Tier: connectors.Tier(t.Tier)})
+		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Tier: connectors.Tier(t.Tier), Aside: t.Aside, Alone: t.Alone})
 	}
 	switch out.Why, out.Detail = broken(c.Problem); {
 	case c.Trying:
@@ -183,6 +183,10 @@ func (k rack) Try(id int64) error {
 
 func (k rack) SetTool(id int64, tool string, tier connectors.Tier) error {
 	return k.change(func() error { return k.l.eng.SetConnectorTool(k.l.ctx, id, tool, engine.ToolTier(tier)) })
+}
+
+func (k rack) SetTools(id int64, reads bool, tier connectors.Tier) error {
+	return k.change(func() error { return k.l.eng.SetConnectorTools(k.l.ctx, id, reads, engine.ToolTier(tier)) })
 }
 
 func (k rack) SetForEveryone(id int64, on bool) error {

@@ -1107,10 +1107,6 @@
   "@whaleEveryone": {
     "description": "Switch that turns something on for every whale."
   },
-  "whaleEveryoneDetail": "New ones too, except those you turn off",
-  "@whaleEveryoneDetail": {
-    "description": "Below that switch."
-  },
   "accessTitle": "Who Can Use It",
   "@accessTitle": {
     "description": "A row in the page of a skill or a connector, with a menu next to it."
@@ -1158,6 +1154,18 @@
   "accessNone": "No one yet",
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
+  },
+  "accessHolders": "Whales That Have It",
+  "@accessHolders": {
+    "description": "In the page of the browser and of computer use: a row that names the whales it is on for."
+  },
+  "accessHoldersNone": "None yet",
+  "@accessHoldersNone": {
+    "description": "Next to accessHolders when it is on for no whale."
+  },
+  "accessHoldersDetail": "Turn it on or off in a whale’s right sidebar, under Connectors.",
+  "@accessHoldersDetail": {
+    "description": "Under the row accessHolders."
   },
   "starterTrip": "We’re going to Tokyo for five days in late March. Help me plan it",
   "@starterTrip": {
@@ -1652,48 +1660,13 @@
   "@skillFormNotOpened": {
     "description": "Title of the message shown when a skill cannot be opened to change it."
   },
-  "connectorsDetail": "Connectors give whales the tools of other services. Those that can change things ask you first. Open one to decide tool by tool.",
-  "@connectorsDetail": {
-    "description": "Over the list of connectors."
-  },
   "connectorsNew": "New Connector…",
   "@connectorsNew": {
     "description": "Button."
   },
-  "connectorsNone": "No connectors yet",
-  "@connectorsNone": {
-    "description": "On the empty page."
-  },
   "connectorsNoneDetail": "Connect your to-do list, notes or accounts, and whales can look things up and change them. Tools that can change things ask you first.",
   "@connectorsNoneDetail": {
     "description": "Below that title."
-  },
-  "connectorsUnreachable": "{count, plural, one {# whale can’t connect} other {# whales can’t connect}}",
-  "@connectorsUnreachable": {
-    "description": "Beside a connector.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "connectorsPartly": "{count, plural, one {# whale lacks some tools} other {# whales lack some tools}}",
-  "@connectorsPartly": {
-    "description": "Beside a connector.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "connectorsTools": "{count, plural, one {# tool} other {# tools}}",
-  "@connectorsTools": {
-    "description": "Beside a connector that works.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "connectorsFewerTools": "Tools missing",
   "@connectorsFewerTools": {
@@ -1737,35 +1710,11 @@
       }
     }
   },
-  "connectorsNoReconnect": "It won’t reconnect by itself. Test it again.",
+  "connectorsNoReconnect": "It won’t reconnect by itself. Try it again.",
   "@connectorsNoReconnect": {
     "description": "Why a whale has no connection."
   },
-  "connectorsHow": "Connection",
-  "@connectorsHow": {
-    "description": "Heading over the address of a connector."
-  },
-  "connectorsProgram": "Program",
-  "@connectorsProgram": {
-    "description": "Name before a command line."
-  },
-  "connectorsAddress": "Address",
-  "@connectorsAddress": {
-    "description": "Name before a web address."
-  },
-  "connectorsStored": "Kept in your keychain",
-  "@connectorsStored": {
-    "description": "In place of a secret."
-  },
-  "connectorsSecret": "Key",
-  "@connectorsSecret": {
-    "description": "Name before a secret without a name of its own."
-  },
-  "connectorsWho": "Whales That Can Use It",
-  "@connectorsWho": {
-    "description": "Heading over a list of switches. Also on the Browser and Computer Use pages."
-  },
-  "connectorsTest": "Connection test",
+  "connectorsTest": "Connection",
   "@connectorsTest": {
     "description": "Row that says how the last test went."
   },
@@ -1833,11 +1782,11 @@
   "@connectorFormNew": {
     "description": "Title of the dialog."
   },
-  "connectorFormCreate": "Create and Test",
+  "connectorFormCreate": "Create and Connect",
   "@connectorFormCreate": {
     "description": "Button."
   },
-  "connectorFormSave": "Save and Test",
+  "connectorFormSave": "Save and Connect",
   "@connectorFormSave": {
     "description": "Button."
   },
@@ -1966,21 +1915,69 @@
   "@toolsRead": {
     "description": "Heading over tools."
   },
-  "toolsReadDetail": "That’s what the service says. mywhale can’t check it.",
-  "@toolsReadDetail": {
-    "description": "Below that heading."
+  "toolsTitle": "Its Tools",
+  "@toolsTitle": {
+    "description": "Heading in the page of a connector, over the rows toolsChange and toolsRead."
   },
-  "toolsBrowserDetail": "With Allow, it won’t ask before it orders or posts something either. Running code and uploading files start out off.",
+  "toolsMixed": "Mixed",
+  "@toolsMixed": {
+    "description": "A menu for a group of tools says this when they are not all set to the same."
+  },
+  "toolsCount": "{count, plural, one {#} other {#}}",
+  "@toolsCount": {
+    "description": "Under toolsChange or toolsRead: how many tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsCountOff": "{count, plural, one {# off} other {# off}}",
+  "@toolsCountOff": {
+    "description": "After toolsCount: how many of them are off.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsCountAsk": "{count, plural, one {# asks first} other {# ask first}}",
+  "@toolsCountAsk": {
+    "description": "After toolsCount: how many of them ask first.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsCountDirect": "{count, plural, one {# allowed} other {# allowed}}",
+  "@toolsCountDirect": {
+    "description": "After toolsCount: how many of them are used without asking.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsClaimed": "according to the service itself",
+  "@toolsClaimed": {
+    "description": "After toolsCount under toolsRead: the service says these tools change nothing, mywhale can’t check."
+  },
+  "toolsOneByOne": "each turned off separately, so turn them on one by one",
+  "@toolsOneByOne": {
+    "description": "After toolsCount when a group is off and cannot be turned on at once."
+  },
+  "toolsEach": "Set One by One",
+  "@toolsEach": {
+    "description": "Opens the list of all tools, each with its own switch."
+  },
+  "toolsBrowserDetail": "With Allow, it orders and posts without asking. The three that run code or upload files don’t change with the group. Turn those on one by one.",
   "@toolsBrowserDetail": {
     "description": "Below the first heading, on the Browser page."
   },
-  "toolsAllOff": "Turn All Off",
-  "@toolsAllOff": {
-    "description": "Button beside a heading."
-  },
-  "toolsAllOn": "Turn All On",
-  "@toolsAllOn": {
-    "description": "Button beside a heading."
+  "errorToolsAllOff": "All of these tools are off. Set them to Ask First to begin with.",
+  "@errorToolsAllOff": {
+    "description": "Why a group of tools could not be changed."
   },
   "toolOff": "Off",
   "@toolOff": {
@@ -1998,9 +1995,9 @@
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
   },
-  "browserDetailAskMore": "That includes sending forms, posting and ordering. If that’s too often, set “Open a page”, “Click”, “Type” and “Fill in a form” below to Allow.",
+  "browserDetailAskMore": "That includes submitting forms, posting and ordering. Once it has been turned on, you can change this on this page.",
   "@browserDetailAskMore": {
-    "description": "Below that line. The four names are those of the tools below."
+    "description": "Below that line."
   },
   "browserUnasked": "{tools} won’t ask first",
   "@browserUnasked": {

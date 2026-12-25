@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/theme"
@@ -63,7 +64,7 @@ func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
 	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
 	var opened []string
 	win.Skills = func(skills.At) { opened = append(opened, "技能") }
-	win.Settings = func(app.Pane, int64) { opened = append(opened, "连接器") }
+	win.Connectors = func(connectors.At) { opened = append(opened, "连接器") }
 	menu := win.Menu(func(do func()) { do() })
 	d := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
 	defer d.Close()

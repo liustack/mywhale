@@ -82,21 +82,26 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.Type("周报和月报")
 			d.do(t, locales.CommonCancel())
 		}),
-		"connectors":       pane(app.PaneConnectors, 0, true, nil),
-		"connectors-empty": pane(app.PaneConnectors, 0, false, (*fake.World).Bare),
-		"connector":        pane(app.PaneConnectors, 1240, true, nil, func(t *testing.T, d *drawer) { d.do(t, "待办清单") }),
-		"connector-broken": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本") }),
-		"connector-delete": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本", locales.ConnectorsDelete()) }),
-		"connector-new": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+		"connectors-empty": in(connectorsIn, 0, false, (*fake.World).Bare),
+		"connector": in(connectorsIn, 1240, true, nil, func(t *testing.T, d *drawer) {
+			d.pick(t, "待办清单")
+			d.do(t, locales.ToolsEach())
+		}),
+		"connector-broken": in(connectorsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "账本") }),
+		"connector-delete": in(connectorsIn, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.pick(t, "账本")
+			d.do(t, locales.ConnectorsDelete())
+		}),
+		"connector-new": in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) {
 			d.do(t, locales.ConnectorsNew(), locales.CommonMore(), locales.ConnectorFormSecretAdd())
 		}),
-		"connector-new-program": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+		"connector-new-program": in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) {
 			d.do(t, locales.ConnectorsNew(), locales.ConnectorFormLocal(), locales.ConnectorFormSecretAdd())
 		}),
-		"browser":          pane(app.PaneBrowser, 1400, true, nil),
-		"browser-nochrome": pane(app.PaneBrowser, 900, true, (*fake.World).LoseChrome),
-		"computer":         pane(app.PaneComputer, 960, true, nil),
-		"computer-old":     pane(app.PaneComputer, 960, true, (*fake.World).AgeSystem),
+		"browser":          in(connectorsIn, 1400, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.ToolsEach()) }),
+		"browser-nochrome": in(connectorsIn, 900, true, (*fake.World).LoseChrome),
+		"computer":         in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
+		"computer-old":     in(connectorsIn, 900, true, (*fake.World).AgeSystem, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
 		"folders":          pane(app.PaneFolders, 0, true, nil),
 		"folders-empty":    pane(app.PaneFolders, 0, true, (*fake.World).Bare),
 		"skill-ask": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {

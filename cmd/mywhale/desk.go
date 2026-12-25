@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -21,6 +22,7 @@ type desk struct {
 	settings *mygo.Window
 	prefs    *app.Settings // 设置窗口里的东西，第一次打开时做
 	skills   shelf[*app.SkillsWindow]
+	plugs    shelf[*app.ConnectorsWindow]
 	sv       app.Services
 	state    string
 	summoner string // 正注册着的全局快捷键
@@ -51,6 +53,7 @@ func (d *desk) open() {
 	}
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
+	d.model.Connectors = d.openConnectors
 	d.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
@@ -138,13 +141,13 @@ func (d *desk) bind(k ui.KeyShortcut) error {
 	return nil
 }
 
-// openSettings 打开设置，翻到 at 那一页的 id 那一项，空的是上次那一页。只能拉高，不能拉宽。
-func (d *desk) openSettings(at app.Pane, id int64) {
+// openSettings 打开设置，翻到 at 那一页，空的是上次那一页。只能拉高，不能拉宽。
+func (d *desk) openSettings(at app.Pane) {
 	if d.prefs == nil {
 		d.prefs = d.newPrefs()
 	}
 	if d.settings != nil {
-		d.settings.Update(func() { d.prefs.Show(at, id) })
+		d.settings.Update(func() { d.prefs.Go(at) })
 		d.settings.Show()
 		d.settings.Focus()
 		return
@@ -152,7 +155,7 @@ func (d *desk) openSettings(at app.Pane, id int64) {
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
 	d.prefs.Language.Set(language())
-	d.prefs.Show(at, id)
+	d.prefs.Go(at)
 	wide := int(theme.SettingsWide(d.model.Text.Peek()))
 	d.settings = mygo.NewWindow(mygo.WindowOptions{
 		Title: d.prefs.Name(), Width: wide, Height: int(theme.SettingsHeight),
@@ -238,6 +241,15 @@ func (d *desk) openSkills(at skills.At) {
 		})
 	}
 	k.open("skills", k.in.Library, func() { k.in.Show(at) })
+}
+
+// openConnectors 打开连接器的窗口。
+func (d *desk) openConnectors(at connectors.At) {
+	k := &d.plugs
+	if k.in == nil {
+		k.in = app.NewConnectorsWindow(d.sv, d.model.Text)
+	}
+	k.open("connectors", k.in.Library, func() { k.in.Show(at) })
 }
 
 // language 是选定的语言，没选过是空的。在「系统设置」里选的带着地区，比如 zh-Hans-CN，

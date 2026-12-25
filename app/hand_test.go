@@ -148,9 +148,8 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 			t.Errorf("右栏里没有「%s」", want)
 		}
 	}
-	var at app.Pane
 	var item int64
-	d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
+	d.win.Connectors = func(at connectors.At) { item = at.ID }
 	d.win.Skills = func(at skills.At) { item = at.ID }
 	sv := d.world.Services()
 	skill := func(id int64) skills.State {
@@ -195,8 +194,8 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 		t.Errorf("关了待办清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Builds).On)
 	}
 	d.tap(t, "待办清单")
-	if at != app.PaneConnectors || item != 1102 {
-		t.Errorf("点待办清单去了设置的「%s」第 %d 项", at, item)
+	if item != 1102 {
+		t.Errorf("点待办清单去了连接器窗口的第 %d 个", item)
 	}
 }
 
@@ -368,16 +367,6 @@ func TestAllMemories(t *testing.T) {
 	d.tap(t, "整理记录…")
 	if !d.HasText("小鲸的整理记录") {
 		t.Error("没打开整理记录")
-	}
-}
-
-// 设置里直接停在要看的那一项上，窗口开没开过都一样。
-func TestSettingsOpenAtTheItem(t *testing.T) {
-	d := prefs(t, prefsSetup{pane: app.PaneGeneral})
-	d.v.Show(app.PaneConnectors, 1102)
-	d.Advance(time.Second)
-	if !d.HasText("create_issue") && !d.HasText("Create an issue") {
-		t.Errorf("没停在待办清单：%q", d.Texts())
 	}
 }
 

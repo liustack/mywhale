@@ -127,10 +127,10 @@ func (w *Window) toSkills(at skills.At) {
 	}
 }
 
-// visit 去设置里看一项，内容、怎么连、每头鲸鱼的开关都在那边。
-func (w *Window) visit(at Pane, id int64) {
-	if w.Settings != nil {
-		w.Settings(at, id)
+// toConnectors 打开连接器的窗口。
+func (w *Window) toConnectors(at connectors.At) {
+	if w.Connectors != nil {
+		w.Connectors(at)
 	}
 }
 
@@ -156,9 +156,6 @@ func (w *Window) toDraft(d skills.Draft) {
 	w.show(d.Whale, 0)
 }
 
-// 自带的两样没有自己的编号：浏览器头一次打开才建，操作电脑根本不是连接器。
-const browserItem, computerItem int64 = -1, -2
-
 // toolsOf 是一头鲸鱼的连接器。自带的两样固定在最前面。只能在视图里叫。
 func (w *Window) toolsOf(whale int64) func() hand {
 	type now struct {
@@ -171,16 +168,16 @@ func (w *Window) toolsOf(whale int64) func() hand {
 	hands := kit.Follow(sw.Watch, func() computer.Use { return sw.Computer(whale) })
 	return func() hand {
 		got, u := at.Get(), hands.Get()
-		browser := item{id: browserItem, name: locales.SettingsBrowser(), heavy: connectors.Heaviest(got.browser), do: func() { w.visit(PaneBrowser, 0) },
+		browser := item{id: connectors.BrowserID, name: locales.SettingsBrowser(), heavy: connectors.Heaviest(got.browser), do: func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) },
 			set: func(on bool) error { return rack.SetBrowser(whale, on) }}
-		screen := item{id: computerItem, name: locales.SettingsComputer(), heavy: computer.Heaviest(u), on: u.On, locked: !u.Supported,
-			do: func() { w.visit(PaneComputer, 0) }, set: func(on bool) error { return sw.Set(whale, on) }}
+		screen := item{id: connectors.ComputerID, name: locales.SettingsComputer(), heavy: computer.Heaviest(u), on: u.On, locked: !u.Supported,
+			do: func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) }, set: func(on bool) error { return sw.Set(whale, on) }}
 		if u.Pending { // 关掉也要等，换上之前它还动得了
 			screen.why = kit.NextTalk()
 		}
 		var out hand
 		for _, c := range got.all {
-			x := item{id: c.ID, name: c.Title, do: func() { w.visit(PaneConnectors, c.ID) },
+			x := item{id: c.ID, name: c.Title, do: func() { w.toConnectors(connectors.At{ID: c.ID}) },
 				set: func(on bool) error { return rack.SetForWhale(c.ID, whale, on) }}
 			if c.Browser {
 				x = browser

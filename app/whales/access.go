@@ -17,6 +17,8 @@ type Access struct {
 	On          func(id int64) bool
 	// Set 只管这一头。拨成和 Everyone 一样，它就又跟着大家，由数据那头做。
 	Set func(id int64, on bool) error
+	// Waiting 是给了还没换上的那几头叫什么。
+	Waiting func() []string
 }
 
 // Words 说谁能用。
@@ -67,4 +69,41 @@ func (a Access) Row() {
 		ui.Text(locales.AccessTitle).Style(theme.Body, theme.OneLine, s.Shrink(0))
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Justify(s.End)).Children(func() { a.Menu().Style(s.AlignSelf(s.Center)) })
 	})
+	later(a.Waiting)
+}
+
+// later 说哪几头要等下次说话才换上，没有就不占地方。
+func later(waiting func() []string) {
+	ui.Show(func() bool { return len(waiting()) > 0 }, func() {
+		kit.Rule(theme.MD)
+		kit.Still(theme.Row, func() {
+			ui.Text(func() string { return kit.Because(kit.NextTalk(), kit.List(waiting()...)) }).Style(theme.Note, s.MinWidth(0))
+		})
+	})
+}
+
+// Holders 是一行「开着它的」和几个名字，只看：浏览器和操作电脑一头一头在右栏里开。waiting 是拨了还没换上的那几头。
+func Holders(on, waiting func() []string) {
+	kit.Group("", locales.AccessHoldersDetail(), func() {
+		kit.Still(theme.Row, func() {
+			ui.Text(locales.AccessHolders).Style(theme.Body, theme.OneLine, s.Shrink(0))
+			ui.Text(func() string {
+				if names := on(); len(names) > 0 {
+					return kit.List(names...)
+				}
+				return locales.AccessHoldersNone()
+			}).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0), s.TextAlign(s.End))
+		})
+		later(waiting)
+	})
+}
+
+// Names 是满足 is 的那几头叫什么。
+func Names(all []Whale, is func(id int64) bool) (out []string) {
+	for _, k := range all {
+		if is(k.ID) {
+			out = append(out, k.Name)
+		}
+	}
+	return out
 }

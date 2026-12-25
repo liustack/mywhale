@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 	"time"
@@ -13,25 +14,38 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Sockets 是设置里的连接器和浏览器两页。它比窗口长命，填到一半关了窗口，再打开还在填。
-type Sockets struct {
-	rack Rack
-	pod  func() []whales.Whale
-	now  func() time.Time
+// 左边那一列里不是连接器的几行。浏览器头一次打开才建，操作电脑根本不是连接器，都用固定的编号，没开过也在。
+const (
+	BrowserID  int64 = -1
+	ComputerID int64 = -2
+	ownHead    int64 = -3 // 两组的标题
+	joinedHead int64 = -4
+)
 
-	at        *ui.Signal[int64] // 正看着哪一个，0 是在列表
-	last      int64             // 刚从哪一个退回来，焦点回到它那一行
-	list, one *ui.ScrollState
-	web       *ui.ScrollState
-	form      *form
-	doomed    *ui.Signal[bool] // 问着要不要删
-	beat      kit.Beat
+// At 是打开连接器窗口时停在哪：一个连接器、BrowserID、ComputerID，或者弹出表单新接一个。
+// 都没说就停在上次那个。
+type At struct {
+	ID  int64
+	New bool
 }
 
-// NewSockets 做一个。
-func NewSockets(rack Rack, pod func() []whales.Whale, now func() time.Time) *Sockets {
-	return &Sockets{rack: rack, pod: pod, now: now, at: ui.NewSignal[int64](0), list: ui.NewScrollState(), one: ui.NewScrollState(), web: ui.NewScrollState(),
-		form: newForm(rack), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
+// Sockets 是连接器窗口里的东西：左边一列，自带的两样在最上面，右边是选中的那个。
+// 它比窗口长命，填到一半关了窗口，再打开还在填。
+type Sockets struct {
+	rack     Rack
+	pod      func() []whales.Whale
+	now      func() time.Time
+	computer func() // 画操作电脑那一页
+
+	at     *ui.Signal[int64]
+	form   *form
+	doomed *ui.Signal[bool] // 问着要不要删
+	beat   kit.Beat
+}
+
+// NewSockets 做一个。computer 画操作电脑那一页，它不是连接器，只是住在这个窗口里。
+func NewSockets(rack Rack, pod func() []whales.Whale, now func() time.Time, computer func()) *Sockets {
+	return &Sockets{rack: rack, pod: pod, now: now, computer: computer, at: ui.NewSignal[int64](0), form: newForm(rack), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
 }
 
 // all、use 同 Rack 里的，绑定里读会跟着变。
@@ -54,82 +68,139 @@ func (k *Sockets) find(id int64) (Connector, bool) {
 	return Connector{}, false
 }
 
-// Show 打开一个连接器，0 是回到列表。
-func (k *Sockets) Show(id int64) {
-	if was := k.at.Peek(); id == 0 && was != 0 {
-		k.last = was
+// Show 停在一个上，或者弹出表单，窗口开没开都能叫。
+func (k *Sockets) Show(at At) {
+	if at.ID != 0 {
+		k.at.Set(at.ID)
 	}
-	k.at.Set(id)
+	if at.New {
+		k.form.fresh()
+	}
 }
 
-// lost 是开着它却没连上的有几头，partly 是缺了一部分的有几头。
-func (k *Sockets) lost(id int64) (lost, partly int) {
+// off 是给了它却没连上的，和少了几个工具的那几头。
+func (k *Sockets) off(id int64) (lost, partly []int64) {
 	for _, w := range k.pod() {
 		switch k.use(id, w.ID).State {
 		case Lost:
-			lost++
+			lost = append(lost, w.ID)
 		case Partly:
-			partly++
+			partly = append(partly, w.ID)
 		}
 	}
 	return lost, partly
 }
 
-// sick 用几个字说连接器或浏览器有什么没好，好好的就是空的。
-func (k *Sockets) sick(browser bool) (word string) {
-	for _, c := range k.all() {
-		if c.Browser != browser {
-			continue
-		}
-		switch lost, partly := k.lost(c.ID); {
-		case c.Trial == Broken || lost > 0:
-			return kit.Unreachable()
-		case partly > 0:
-			word = locales.ConnectorsFewerTools()
-		}
+// browser 是内置的那个浏览器的编号，还没建就是 0。
+func (k *Sockets) browser() int64 {
+	all := k.all()
+	if i := slices.IndexFunc(all, func(c Connector) bool { return c.Browser }); i >= 0 {
+		return all[i].ID
 	}
-	return word
+	return 0
 }
 
-// Page 是连接器那一页。
-func (k *Sockets) Page() *kit.Page {
-	inside := func() bool { return k.at.Get() != 0 }
-	return &kit.Page{
-		Title: func() string {
-			if c, ok := k.find(k.at.Get()); ok {
-				return c.Title
+// View 画整个窗口的内容。
+func (k *Sockets) View() {
+	k.beat.Follow(k.rack.Watch)
+	own := []int64{BrowserID, ComputerID}
+	kit.Shelf{
+		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
+		All: func() []int64 { return append(slices.Clone(own), k.others()...) },
+		Rows: func() []int64 {
+			rows := append([]int64{ownHead}, own...)
+			if others := k.others(); len(others) > 0 {
+				rows = append(append(rows, joinedHead), others...)
 			}
-			return locales.SettingsConnectors()
+			return rows
 		},
-		Follow: func() { k.beat.Follow(k.rack.Watch) },
-		Deep:   inside, Back: func() { k.Show(0) }, Trouble: func() string { return k.sick(false) },
-		Action: func() {
-			ui.Show(inside, func() {
-				kit.Button(locales.CommonEdit(), kit.Plain, func() {
-					if c, ok := k.peek(k.at.Peek()); ok {
-						k.form.edit(c)
-					}
+		Head: func(id int64) bool { return id == ownHead || id == joinedHead },
+		Look: k.look, Menu: k.menu,
+		New: locales.ConnectorsNew, Fresh: k.form.fresh,
+		Action: func(id int64) {
+			if id > 0 {
+				kit.Button(locales.CommonEdit(), kit.Plain, func() { k.edit(id) })
+			}
+		},
+		Page: func(id int64) {
+			switch id {
+			case BrowserID:
+				k.browsing()
+			case ComputerID:
+				k.computer()
+			default:
+				k.open(id)
+			}
+		},
+		Foot: func() {
+			ui.Show(func() bool { return len(k.others()) == 0 }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Start), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset), s.Shrink(0)).Children(func() {
+					ui.Text(locales.ConnectorsNoneDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+					kit.Button(locales.ConnectorsNew(), kit.Plain, k.form.fresh)
 				})
-			}, func() {
-				ui.Show(func() bool { return len(k.others()) > 0 }, func() { kit.Button(locales.ConnectorsNew(), kit.Plain, k.form.fresh) })
 			})
 		},
-		Body: func() {
-			ui.Watch(func() bool { _, ok := k.find(k.at.Get()); return ok || !inside() }, func(ok, _ bool) {
-				if !ok {
-					k.Show(0)
-				}
-			})
-			ui.DynamicOn(k.at.Get, func(id int64) {
-				if id == 0 {
-					k.shelf()
-				} else {
-					k.open(id)
-				}
-			})
-			k.form.dialog(k.Show)
-			kit.Dialog(k.doomed, theme.SheetWidth, k.farewell)
-		},
+	}.View()
+	k.form.dialog(func(id int64) { k.Show(At{ID: id}) })
+	kit.Dialog(k.doomed, theme.SheetWidth, k.farewell)
+}
+
+// look 是左边一行的样子，出了事才在行尾写两三个字。
+func (k *Sockets) look(id int64) kit.ShelfLook {
+	switch id {
+	case ownHead:
+		return kit.ShelfLook{Title: locales.HandBuiltIn()}
+	case joinedHead:
+		return kit.ShelfLook{Title: locales.HandConnected()}
+	case ComputerID:
+		return kit.ShelfLook{Title: locales.SettingsComputer(), Icon: "cursorarrow.click"}
+	case BrowserID:
+		l := kit.ShelfLook{Title: locales.SettingsBrowser(), Icon: "globe"}
+		if c, ok := k.find(k.browser()); ok {
+			l.State, l.Busy = k.ailing(c)
+		}
+		return l
+	}
+	c, _ := k.find(id)
+	l := kit.ShelfLook{Title: c.Title, Icon: face(c.Transport)}
+	l.State, l.Busy = k.ailing(c)
+	return l
+}
+
+// ailing 用几个字说一个连接器有什么没好，好好的就是空的。
+func (k *Sockets) ailing(c Connector) (word string, busy bool) {
+	switch lost, partly := k.off(c.ID); {
+	case c.Trial == Trying:
+		return locales.ConnectorsTrying(), true
+	case c.Trial == Broken, c.Trial == Works && len(lost) > 0:
+		return kit.Unreachable(), false
+	case c.Trial == Untried:
+		return locales.ConnectorsNotTried(), false
+	case len(partly) > 0:
+		return locales.ConnectorsFewerTools(), false
+	}
+	return "", false
+}
+
+func (k *Sockets) menu(id int64, m *ui.Menu) {
+	at := id
+	if id == BrowserID {
+		at = ui.Untrack(k.browser)
+	}
+	if at <= 0 { // 操作电脑，和还没建的浏览器，没有能做的
+		return
+	}
+	m.Item(locales.CommonTryAgain()).Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { k.retry(at) })
+	if id == BrowserID {
+		return
+	}
+	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { k.edit(id) })
+	m.Item(locales.ConnectorsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.doom(id) })
+}
+
+func (k *Sockets) edit(id int64) {
+	if c, ok := k.peek(id); ok {
+		k.form.edit(c)
 	}
 }
 
@@ -147,39 +218,6 @@ func (k *Sockets) others() []int64 {
 		}
 	}
 	return out
-}
-
-func (k *Sockets) shelf() {
-	kit.Leaf(k.list, locales.SettingsConnectors(), func() {
-		ui.Show(func() bool { return len(k.others()) > 0 }, func() {
-			kit.Group("", locales.ConnectorsDetail(), func() {
-				kit.Rows(k.others, theme.Lead, k.row)
-			})
-		}, func() {
-			kit.Blank("powerplug", locales.ConnectorsNone(), locales.ConnectorsNoneDetail(), func() {
-				kit.Button(locales.ConnectorsNew(), kit.Prominent, k.form.fresh)
-			})
-		})
-	})
-}
-
-// trial 是试连到哪了，给列表那一行右端。
-func (k *Sockets) trial(c Connector) kit.Mark {
-	switch c.Trial {
-	case Works:
-		switch lost, partly := k.lost(c.ID); {
-		case lost > 0:
-			return kit.Mark{Text: locales.ConnectorsUnreachable(lost)}
-		case partly > 0:
-			return kit.Mark{Text: locales.ConnectorsPartly(partly)}
-		}
-		return kit.Mark{Text: locales.ConnectorsTools(len(c.Tools))}
-	case Trying:
-		return kit.Mark{Text: locales.ConnectorsTrying(), Busy: true}
-	case Broken:
-		return kit.Mark{Text: kit.Unreachable()}
-	}
-	return kit.Mark{Text: locales.ConnectorsNotTried()}
 }
 
 // face 是一个连接器的图标：网址，或者这台电脑上的一个程序。
@@ -201,107 +239,29 @@ func where(d Definition) string {
 	return line(d.Command, d.Args)
 }
 
-func (k *Sockets) row(id int64) {
-	c := func() Connector { c, _ := k.find(id); return c }
-	mark := func() kit.Mark { return k.trial(c()) }
-	l := kit.EntryButton(theme.RowTall, "", func() { k.Show(id) }, func() {
-		ui.DynamicOn(func() Transport { return c().Transport }, func(t Transport) { kit.Icon(face(t), theme.IconBar, theme.Label) })
-	}, func() {
-		kit.Two(func() { ui.Text(func() string { return c().Title }).Style(theme.Body, theme.OneLine) }, func() {
-			ui.Text(func() string { return where(c().Definition) }).Style(theme.Note, theme.OneLine)
-		})
-		kit.Marked(mark)
-		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
-	}).Label(func() string { return kit.Say(c().Title, mark().Text) })
-	if k.last == id {
-		k.last = 0
-		l.AutoFocus()
-	}
-	l.ContextMenu(func(m *ui.Menu) {
-		m.Item(locales.CommonTryAgain()).Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { k.retry(id) })
-		m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() {
-			if c, ok := k.peek(id); ok {
-				k.form.edit(c)
-			}
-		})
-		m.Item(locales.ConnectorsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.last = id; k.doom(id) })
-	})
-}
-
-// retry 再试连一次。可能要几分钟，在旁边等，结果看 Trial。
+// retry 再连一次。可能要几分钟，在旁边等，结果看 Trial。
 func (k *Sockets) retry(id int64) {
 	kit.Away(locales.ConnectorsTryFailed(), func() error { return k.rack.Try(id) })
 }
 
-// mark 是一个连接器在一头鲸鱼那里的说法。连上了的什么都不写。重试只在「试连」那一行有：
-// 按哪一头的，试的都是同一个连接器。
-func (k *Sockets) mark(u Use) kit.Mark {
-	switch u.State {
-	case Held: // 试连成功才给它
-		c, _ := k.find(u.Connector)
-		if c.Trial == Broken {
-			return kit.Mark{Text: kit.Unreachable()}
-		}
-		return kit.Mark{Text: kit.NotInForce()}
-	case Empty:
-		return kit.Mark{Text: kit.NotInForce(), Why: locales.ConnectorsToolsOff()}
-	case Waiting:
-		return kit.Mark{Text: kit.NextTalk()}
-	case Partly:
-		return kit.Mark{Text: locales.ConnectorsToolsMissing(len(u.Missing)), Raw: u.Detail, Why: locales.ConnectorsToolsMissingWhich(kit.List(u.Missing...))}
-	case Lost:
-		why := u.Why
-		if why == "" {
-			why = locales.ConnectorsNoReconnect()
-		}
-		return kit.Mark{Text: kit.Unreachable(), Raw: u.Detail, Why: why}
-	}
-	return kit.Mark{}
-}
-
+// open 是一个连接器：连得怎么样，谁能用，它的工具。
 func (k *Sockets) open(id int64) {
-	c := func() Connector { c, _ := k.find(id); return c }
-	k.one.ScrollTo(0, 0)
-	kit.Leaf(k.one, locales.SettingsConnectors(), func() {
-		kit.Group(locales.ConnectorsHow(), "", func() {
-			k.status(id)
-			// 画什么全在这一对字里，它变了才重画。
-			ui.DynamicOn(func() [2]string {
-				d := c().Definition
-				if d.Transport == Web {
-					return [2]string{locales.ConnectorsAddress(), d.URL}
-				}
-				return [2]string{locales.ConnectorsProgram(), line(d.Command, d.Args)}
-			}, func(shown [2]string) {
+	kit.Leaf(ui.NewScrollState(), locales.SettingsConnectors(), func() {
+		k.link(id, func() string { c, _ := k.find(id); return where(c.Definition) })
+		access := whales.Access{
+			All: k.pod, Everyone: func() bool { c, _ := k.find(id); return c.Everyone }, SetEveryone: func(on bool) error { return k.rack.SetForEveryone(id, on) },
+			On: func(whale int64) bool { return k.use(id, whale).State != Off }, Set: func(whale int64, on bool) error { return k.rack.SetForWhale(id, whale, on) },
+			Waiting: k.in(id, Waiting),
+		}
+		kit.Group("", "", func() {
+			access.Row()
+			ui.Show(func() bool { return len(k.in(id, Empty)()) > 0 }, func() {
 				kit.Rule(theme.MD)
-				fixed(shown[0], shown[1])
-			})
-			kept := func() []string {
-				var out []string
-				for _, v := range c().Values {
-					out = append(out, v.Name)
-				}
-				return out
-			}
-			ui.For(kept, func(name string) string { return name }, func(name string) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() {
-					kit.Rule(theme.MD)
-					value := ui.Untrack(func() string {
-						for _, v := range c().Values {
-							if v.Name == name && !v.Secret {
-								return v.Value
-							}
-						}
-						return locales.ConnectorsStored()
-					})
-					if name == "Authorization" { // 放密钥的那一格，行话不上界面
-						name = locales.ConnectorsSecret()
-					}
-					fixed(name, value)
+				kit.Still(theme.Row, func() {
+					ui.Text(kit.Because(kit.NotInForce(), locales.ConnectorsToolsOff())).Style(theme.Note, s.MinWidth(0))
 				})
 			})
 		})
-		kit.Group(locales.ConnectorsWho(), "", func() { k.sharing(id, true).View() })
 		k.tools(id, false)
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button(locales.ConnectorsDelete(), kit.Plain, func() { k.doom(id) })
@@ -309,12 +269,63 @@ func (k *Sockets) open(id int64) {
 	})
 }
 
-// fixed 是只看不改的一行。
-func fixed(name, value string) {
-	kit.Still(theme.Row, func() {
-		ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
-		ui.Text(value).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0), s.TextAlign(s.End)).TruncateMiddle().Tooltip(value)
+// in 是这会儿处在 state 的那几头叫什么。
+func (k *Sockets) in(id int64, state State) func() []string {
+	return func() []string {
+		return whales.Names(k.pod(), func(whale int64) bool { return k.use(id, whale).State == state })
+	}
+}
+
+// link 说连得怎么样。好好的只有一行小字，不好才放大成一组，说清为什么、哪几头用不了。
+func (k *Sockets) link(id int64, at func() string) {
+	well := func() bool {
+		c, _ := k.find(id)
+		lost, partly := k.off(id)
+		return c.Trial == Works && len(lost)+len(partly) == 0
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+		ui.Show(func() bool { return at() != "" || well() }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD)).Children(func() {
+				ui.Show(func() bool { return at() != "" }, func() {
+					ui.Text(at).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0)).Selectable().TruncateMiddle().Tooltip(at)
+				})
+				ui.Show(well, func() {
+					ui.Text(func() string { c, _ := k.find(id); return locales.ConnectorsTriedOK(k.tried(c)) }).Style(theme.Note, theme.OneLine, s.Shrink(0))
+					kit.Button(locales.CommonTryAgain(), kit.Quiet, func() { k.retry(id) })
+				})
+			})
+		})
+		ui.Show(func() bool { return !well() }, func() {
+			kit.Group("", "", func() {
+				k.status(id)
+				sick := func() []int64 {
+					if c, _ := k.find(id); c.Trial != Works { // 整个都没连上，不用一头一头说
+						return nil
+					}
+					lost, partly := k.off(id)
+					return append(lost, partly...)
+				}
+				ui.For(sick, func(whale int64) int64 { return whale }, func(whale int64) {
+					ui.Column().Style(s.Width(s.Fill)).Children(func() {
+						kit.Rule(theme.MD)
+						mark := func() kit.Mark { return k.mark(k.use(id, whale)) }
+						kit.Still(theme.Row, func() {
+							ui.Text(func() string { return kit.Because(mark().Text, whales.Named(whale, k.pod())) }).Style(theme.Body, s.MinWidth(0))
+						})
+						kit.Explained(theme.MD, mark)
+					})
+				})
+			})
+		})
 	})
+}
+
+// mark 是连上过，但在一头鲸鱼那里不好的说法。重试只在「连接」那一行有：按哪一头的，试的都是同一个连接器。
+func (k *Sockets) mark(u Use) kit.Mark {
+	if u.State == Partly {
+		return kit.Mark{Text: locales.ConnectorsToolsMissing(len(u.Missing)), Raw: u.Detail, Why: locales.ConnectorsToolsMissingWhich(kit.List(u.Missing...))}
+	}
+	return kit.Mark{Text: kit.Unreachable(), Raw: u.Detail, Why: cmp.Or(u.Why, locales.ConnectorsNoReconnect())}
 }
 
 // tried 是什么时候试的，今天的写钟点。
@@ -350,19 +361,6 @@ func (k *Sockets) status(id int64) {
 	kit.Explained(theme.MD, mark)
 }
 
-func (k *Sockets) sharing(id int64, everyone bool) whales.Sharing {
-	g := whales.Sharing{
-		All: k.pod, On: func(whale int64) bool { return k.use(id, whale).State != Off },
-		Set:  func(whale int64, on bool) error { return k.rack.SetForWhale(id, whale, on) },
-		Mark: func(whale int64) kit.Mark { return k.mark(k.use(id, whale)) },
-	}
-	if everyone {
-		g.Everyone = func() bool { c, _ := k.find(id); return c.Everyone }
-		g.SetEveryone = func(on bool) error { return k.rack.SetForEveryone(id, on) }
-	}
-	return g
-}
-
 func (k *Sockets) doom(id int64) {
 	k.form.id = id
 	k.doomed.Set(true)
@@ -395,12 +393,7 @@ func (k *Sockets) farewell(panel ui.Element) {
 		kit.Button(locales.CommonCancel(), kit.Plain, func() { k.doomed.Set(false) })
 		kit.Delete(locales.CommonDelete(), c.Title, func() {
 			k.doomed.Set(false)
-			if err := k.rack.Delete(c.ID); err != nil {
-				kit.Tell(locales.CommonNotDeleted(), err)
-				return
-			}
-			k.last = 0
-			k.at.Set(0)
+			kit.Tell(locales.CommonNotDeleted(), k.rack.Delete(c.ID))
 		})
 	})
 }

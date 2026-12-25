@@ -47,15 +47,16 @@ func TestLook(t *testing.T) {
 	}
 }
 
-// 设置窗口的两张：一列开关带各种状态，和填表的小窗口。
-func TestLookOfSettings(t *testing.T) {
+// 连接器窗口的两张：有鲸鱼用不了的那一个，和填表的小窗口。
+func TestLookOfConnectors(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("字体和图标只在 macOS 上是这个样子")
 	}
-	for name, steps := range map[string][]string{"settings-connector": {"待办清单"}, "settings-form": {"待办清单", "编辑…"}} {
+	for name, steps := range map[string][]string{"connectors": nil, "connector-form": {"编辑…"}} {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(name+"-"+tag, func(t *testing.T) {
-				d := prefs(t, prefsSetup{dark: dark, still: true, pane: app.PaneConnectors})
+				d := connectorsIn(t, prefsSetup{dark: dark, still: true})
+				d.pick(t, "待办清单")
 				d.do(t, steps...)
 				golden.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 			})
