@@ -5238,6 +5238,15 @@
       }
     }
   },
+  "memoryQuote": "“{text}”",
+  "@memoryQuote": {
+    "description": "The words of the user a memory came from.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "memoryKindFact": "Fact",
   "@memoryKindFact": {
     "description": "Kind of a memory."

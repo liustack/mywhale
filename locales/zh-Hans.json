@@ -931,6 +931,7 @@
   "memoryFromOutside": "它{day}从外面的内容里记下的",
   "memoryConfirmed": "{line}，你确认过",
   "memoryShared": "{line}，在我的资料里",
+  "memoryQuote": "「{text}」",
   "memoryKindFact": "事实",
   "memoryKindAgreement": "约定",
   "memoryKindCorrection": "纠正",

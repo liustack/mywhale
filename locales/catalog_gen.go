@@ -15035,6 +15035,22 @@ func (msgs Messages) MemoryShared(line string) string {
 	return Catalog.Format(msgs.locale, "memoryShared", map[string]any{"line": line})
 }
 
+// MemoryQuote says "“{text}”"
+// in the language the app shows.
+//
+// The words of the user a memory came from.
+func MemoryQuote(text string) string {
+	return Catalog.Say("memoryQuote", map[string]any{"text": text})
+}
+
+// MemoryQuote says "“{text}”"
+// in the language of msgs.
+//
+// The words of the user a memory came from.
+func (msgs Messages) MemoryQuote(text string) string {
+	return Catalog.Format(msgs.locale, "memoryQuote", map[string]any{"text": text})
+}
+
 // MemoryKindFact says "Fact"
 // in the language the app shows.
 //

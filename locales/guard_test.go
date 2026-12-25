@@ -47,8 +47,6 @@ var pending = []string{
 	"app/live/talks.go",
 	"app/live/threads.go",
 	"app/live/words.go",
-	"app/memories/panel.go",
-	"app/memories/tidied.go",
 	"app/notices/notices.go",
 	"app/notices/page.go",
 	"app/panel.go",
