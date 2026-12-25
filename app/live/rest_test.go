@@ -237,7 +237,7 @@ func TestPod(t *testing.T) {
 	})
 }
 
-// 引擎里没定过长相的，第一次见到就定下存好，底色互相避开，改名不变。
+// 不是在界面上建的，长相由引擎定，底色互相避开，改名不变。
 func TestWhaleWithoutALookGetsOneForGood(t *testing.T) {
 	run(t, func(r *rig) {
 		a, b := r.NewWhale("小鲸", ""), r.NewWhale("小鲸二号", "")

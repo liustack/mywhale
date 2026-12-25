@@ -128,7 +128,7 @@ type Whale struct {
 	ID         int64
 	Name       string
 	Duty       string
-	Avatar     Avatar
+	Look       Look
 	Primary    bool
 	Pinned     bool
 	Hidden     bool
@@ -170,7 +170,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 
 func (e *Engine) viewWhale(w whale.Whale) Whale {
 	out := Whale{
-		ID: w.ID, Name: w.Name, Duty: w.Duty, Avatar: w.Avatar, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
+		ID: w.ID, Name: w.Name, Duty: w.Duty, Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
 		Notify: w.Notify, Permission: w.Permission, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
 	}
 	if s, ok := e.statuses.Load(w.ID); ok {

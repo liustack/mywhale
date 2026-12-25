@@ -17,7 +17,7 @@ type (
 	State      = whale.State
 	Attachment = whale.Attachment
 	Permission = whale.Permission
-	Avatar     = whale.Avatar
+	Look       = whale.Look
 	Memory     = memory.Memory
 	AskKind    = approval.Kind
 	AskStatus  = approval.Status
