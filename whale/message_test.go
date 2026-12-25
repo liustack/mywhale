@@ -184,7 +184,11 @@ func TestSendState(t *testing.T) {
 	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateSent), whale.ErrBadState)
 	must(t, s.SetSendState(ctx, u.ID, whale.StateSending))
 	must(t, s.SetSendState(ctx, u.ID, whale.StateSent))
-	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateFailed), whale.ErrBadState)
+	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateSending), whale.ErrBadState)
+	// dsh had it and threw it away unread.
+	must(t, s.SetSendState(ctx, u.ID, whale.StateFailed))
+	must(t, s.SetSendState(ctx, u.ID, whale.StateSending))
+	must(t, s.SetSendState(ctx, u.ID, whale.StateSent))
 	if got := get(t, s, u.ID); got.State != whale.StateSent {
 		t.Fatalf("state = %q", got.State)
 	}

@@ -418,11 +418,13 @@ func (s *Store) FinishTool(ctx context.Context, id int64, data json.RawMessage, 
 }
 
 // SetSendState moves a message of the user from sending to sent or failed,
-// and from failed back to sending for another try.
+// from failed back to sending for another try, and from sent to failed when it
+// turns out that the whale never read it.
 func (s *Store) SetSendState(ctx context.Context, id int64, state State) error {
 	return s.change(ctx, id, func(m *Message) error {
 		ok := m.Kind == KindUser &&
 			(m.State == StateSending && (state == StateSent || state == StateFailed) ||
+				m.State == StateSent && state == StateFailed ||
 				m.State == StateFailed && state == StateSending)
 		if !ok {
 			return ErrBadState
