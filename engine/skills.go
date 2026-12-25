@@ -561,7 +561,8 @@ func (e *Engine) draftCard(ctx context.Context, draftID int64) (*approval.Reques
 }
 
 func proposedSkill(r approval.Request) (p SkillProposal, ok bool) {
-	return p, r.Standing && r.Tool == AskSkill && json.Unmarshal(r.Detail, &p) == nil
+	ok = r.Standing && r.Tool == AskSkill && json.Unmarshal(r.Detail, &p) == nil
+	return p, ok
 }
 
 func (p SkillProposal) content() SkillContent {
