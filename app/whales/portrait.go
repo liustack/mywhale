@@ -123,14 +123,16 @@ func Face(l Look, name string, st func() State, size float32) ui.Element {
 		}
 		return 0
 	}, theme.Quick)
+	// 画的时候只用 now：小窗口淡出去的那几帧，state 已经跟着它的视图释放了，头像还要接着画。
+	now := ui.Untrack(state.Get)
 	el.Draw(func(pt *ui.Painter, r ui.Rect) {
-		p := portrait(l, state.Peek(), int(math.Round(float64(r.W*pt.Scale()))))
+		p := portrait(l, now, int(math.Round(float64(r.W*pt.Scale()))))
 		at := avatar.Pose{X: float64(x.Peek()), Y: float64(y.Peek()), Turn: float64(turn.Peek())}
 		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at) })
-		badge(pt, r, state.Peek(), pin.Peek())
+		badge(pt, r, now, pin.Peek())
 	})
 	ui.Effect(func() {
-		state.Get()
+		now = state.Get()
 		x.Get()
 		y.Get()
 		turn.Get()
