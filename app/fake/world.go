@@ -37,6 +37,7 @@ type World struct {
 	mu   sync.Mutex
 	now  func() time.Time
 	next int64
+	dir  string // 说到的文件都在这下面
 
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
@@ -94,8 +95,13 @@ type reply struct {
 }
 
 // New 用 now 当时钟造一个世界，各种状态都凑齐了，给测试和样图用。平常的一天是 Calm。history 是主鲸鱼的旧消息条数。
-func New(now func() time.Time, history int) *World {
+func New(now func() time.Time, history int) *World { return NewIn(shared(), now, history) }
+
+// NewIn 同 New，说到的文件放在 dir 里，不和别人共用。要改、要删那些文件的测试用。
+func NewIn(dir string, now func() time.Time, history int) *World {
+	furnish(dir)
 	w := Empty(now)
+	w.dir = dir
 	w.seed(history)
 	return w
 }

@@ -6,29 +6,32 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/fake"
 )
 
-// shelfOf 造出小鲸的几个产物，除了 missing 说的那个，回它们所在的目录。
-func shelfOf(t *testing.T, missing string) string {
+// owned 是一份自己的假数据，文件不和别的测试共用，missing 那几个从盘上删掉。回它的产物所在的目录。
+func owned(t *testing.T, missing ...string) (*fake.World, string) {
 	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	dir := filepath.Join(home, "文稿")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"README.en.md", "限流实测.csv", "催问邮件.md"} {
-		if name == missing {
-			continue
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("一"), 0o644); err != nil {
+	root := t.TempDir()
+	w, dir := fake.NewIn(root, func() time.Time { return noon }, 40), filepath.Join(root, "文稿")
+	for _, name := range missing {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return dir
+	return w, dir
+}
+
+// in 是一个目录里的这几个文件。
+func in(dir string, names ...string) (out []string) {
+	for _, n := range names {
+		out = append(out, filepath.Join(dir, n))
+	}
+	return out
 }
 
 type peeked struct {
@@ -47,8 +50,8 @@ func (d *desk) watchPeeks() *[]peeked {
 }
 
 func TestSpacePreviewsAnArtifact(t *testing.T) {
-	dir := shelfOf(t, "催问邮件.md")
-	d := open(t, setup{history: 40})
+	world, dir := owned(t, "催问邮件.md", "接口说明-精简版.md")
+	d := open(t, setup{world: world})
 	seen := d.watchPeeks()
 	if err := d.Focus("打开 限流实测.csv"); err != nil {
 		t.Fatal(err)
@@ -58,8 +61,8 @@ func TestSpacePreviewsAnArtifact(t *testing.T) {
 		t.Fatalf("按空格看了 %d 次", len(*seen))
 	}
 	got := (*seen)[0]
-	// 不在了的那个跳过，左右键能翻到剩下的。
-	if want := []string{filepath.Join(dir, "README.en.md"), filepath.Join(dir, "限流实测.csv")}; !slices.Equal(got.paths, want) || got.at != 1 {
+	// 不在了的跳过，左右键能翻到剩下的。
+	if want := in(dir, "README.en.md", "限流实测.csv", "预算对照表 Budget vs Actual 2026 Q4 最终版 v3（含税）.csv", "会议记录-1215.md"); !slices.Equal(got.paths, want) || got.at != 1 {
 		t.Fatalf("看的是 %q 的第 %d 个，期望 %q 的第 1 个", got.paths, got.at, want)
 	}
 	for i, name := range []string{"打开 README.en.md", "打开 限流实测.csv"} {
@@ -75,18 +78,18 @@ func TestSpacePreviewsAnArtifact(t *testing.T) {
 }
 
 func TestPreviewShortcutShowsTheLatest(t *testing.T) {
-	shelfOf(t, "")
-	d := open(t, setup{history: 40})
+	world, _ := owned(t)
+	d := open(t, setup{world: world})
 	seen := d.watchPeeks()
 	d.press(ui.Cmd, ui.KeyY)
-	if len(*seen) != 1 || (*seen)[0].at != 0 || len((*seen)[0].paths) != 3 {
+	if len(*seen) != 1 || (*seen)[0].at != 0 || len((*seen)[0].paths) != 6 {
 		t.Fatalf("Cmd+Y 看的是 %+v", *seen)
 	}
 }
 
 func TestMissingArtifactSaysSo(t *testing.T) {
-	shelfOf(t, "限流实测.csv")
-	d := open(t, setup{history: 40})
+	world, _ := owned(t, "限流实测.csv")
+	d := open(t, setup{world: world})
 	seen := d.watchPeeks()
 	if err := d.Focus("打开 限流实测.csv"); err != nil {
 		t.Fatal(err)
@@ -98,8 +101,8 @@ func TestMissingArtifactSaysSo(t *testing.T) {
 }
 
 func TestArtifactsDragOut(t *testing.T) {
-	dir := shelfOf(t, "催问邮件.md")
-	d := open(t, setup{history: 40})
+	world, dir := owned(t, "催问邮件.md", "接口说明-精简版.md")
+	d := open(t, setup{world: world})
 	drag := func(name string) []string {
 		row, ok := d.AccessNamed(name)
 		if !ok {

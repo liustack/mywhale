@@ -1,12 +1,7 @@
 package fake
 
 import (
-	"bytes"
-	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"math"
+	"path/filepath"
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -141,7 +136,7 @@ const siteAfter = "[site]\nlanguage = \"en\"\nhome = \"README.en.md\"\n"
 func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add := func(d time.Duration, e chat.Entry) { e.At = ago(d); w.add(Main, e) }
 	add(96*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "README 译成英文，别翻译腔，数字照测试报告核一遍。图里是上一版的样子，别再那么干巴。",
-		Attachments: []chat.Attachment{{Name: "上一版.png", Image: picture(), Size: 184 << 10}, {Name: "README.md", Path: "~/项目/航海图/README.md", Size: 9 << 10}, {Name: "测试报告.pdf", Path: "~/文稿/测试报告.pdf", Size: 1340 << 10}}})
+		Attachments: []chat.Attachment{w.gave(papers + "/上一版.png"), w.gave(project + "/README.md"), w.gave(papers + "/测试报告.pdf")}})
 	add(95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
 		{Do: chat.DeedRead, Object: "README.md", Took: 200 * time.Millisecond, Output: "186 行"},
 		{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 1800 * time.Millisecond, Output: "11 页"},
@@ -173,19 +168,28 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	w.paces[Main] = chat.Busy
 }
 
+// gave 是你随话带的一个文件，图片连内容一起。
+func (w *World) gave(name string) chat.Attachment {
+	a := chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name)}
+	if filepath.Ext(name) == ".png" {
+		a.Image = contents()[name]
+	}
+	return a
+}
+
 func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add := func(whale int64, d time.Duration, e chat.Entry) { e.At = ago(d); w.add(whale, e) }
 
 	add(Release, 26*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "周五发 1.4。发布说明、检查、公告都归你。"})
 	add(Release, 25*time.Hour, chat.Entry{Kind: chat.Whale, Text: "发布说明写好了，7 个修复逐条列出来，会丢数据的 2 个放在最前面。检查也过了，明天写公告。"})
-	add(Release, 25*time.Hour-time.Second, chat.Entry{Kind: chat.File, Files: w.files[Release][:1]})
+	add(Release, 25*time.Hour-time.Second, chat.Entry{Kind: chat.File, Files: w.files[Release]})
 	add(Release, 40*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "公告写短点，读完就知道该不该升。"})
 	add(Release, 38*time.Minute, chat.Entry{Kind: chat.Whale, Text: "写了三版，挑了最短的一版。它只说一件事：**断网时没发出去的话，重连以后点一下就能重发。**"})
 	add(Release, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Release, Title: "删掉 旧版公告.md，改 2 个文件", Loses: true, Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
 		Changes: []approvals.Change{
 			{Path: "news/1.4.md", Before: newsBefore, After: newsAfter},
-			{Path: "news/en/1.4.md", Before: "---\ntitle: 1.4\n---\n\nWe are thrilled to announce 1.4.\n", After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
-			{Path: "news/旧版公告.md", Before: "旧内容\n", Removed: true}}}})
+			{Path: "news/en/1.4.md", Before: newsEnBefore, After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
+			{Path: "news/旧版公告.md", Before: oldNews, Removed: true}}}})
 	add(Release, 4*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 603, Whale: Release, Title: "运行一个外部工具", Dir: "~/项目/官网", Opaque: true, Verdict: approvals.Pending, At: ago(4 * time.Minute)}})
 
 	add(Tokyo, 5*24*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "排一下三月底去东京的五天行程，两个人，别排太满。"})
@@ -217,6 +221,8 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 }
 
 const newsBefore = "---\ntitle: 1.4 来了\n---\n\n我们很高兴地推出功能更强大的 1.4。\n\n[下载](/download)\n"
+const newsEnBefore = "---\ntitle: 1.4\n---\n\nWe are thrilled to announce 1.4.\n"
+const oldNews = "旧内容\n"
 const newsAfter = "---\ntitle: 1.4 来了\n---\n\n断网时没发出去的话，重连以后点一下就能重发。\n\n[下载](/download)\n"
 
 func (w *World) seedShelves(ago func(time.Duration) time.Time) {
@@ -235,33 +241,4 @@ func (w *World) seedShelves(ago func(time.Duration) time.Time) {
 // Stream 让主鲸鱼接着写一条长回复，演示逐字出现。
 func (w *World) Stream() {
 	w.Reply(Main, answer)
-}
-
-// picture 画一张像样的示意图当图片附件：一块深色面板上的几行字和一条曲线。
-func picture() []byte {
-	const wd, ht = 640, 400
-	img := image.NewNRGBA(image.Rect(0, 0, wd, ht))
-	fill := func(x0, y0, x1, y1 int, c color.NRGBA) {
-		for y := y0; y < y1; y++ {
-			for x := x0; x < x1; x++ {
-				img.SetNRGBA(x, y, c)
-			}
-		}
-	}
-	fill(0, 0, wd, ht, color.NRGBA{0xF3, 0xF5, 0xF7, 255})
-	fill(0, 0, wd, 44, color.NRGBA{0x1E, 0x33, 0x47, 255})
-	fill(24, 16, 180, 28, color.NRGBA{0xD5, 0xDF, 0xE8, 255})
-	for i, l := range []int{420, 360, 480, 300} {
-		fill(24, 76+i*28, 24+l, 86+i*28, color.NRGBA{0xC4, 0xCD, 0xD6, 255})
-	}
-	for x := 24; x < wd-24; x++ {
-		y := 300 + int(38*math.Sin(float64(x)/70)) - x/12
-		fill(x, y, x+3, y+4, color.NRGBA{0x2C, 0x6E, 0x91, 255})
-		fill(x, y+4, x+1, ht-24, color.NRGBA{0xE1, 0xEA, 0xF0, 255})
-	}
-	var b bytes.Buffer
-	if err := png.Encode(&b, img); err != nil {
-		panic(fmt.Sprintf("fake: encode picture: %v", err))
-	}
-	return b.Bytes()
 }
