@@ -13,13 +13,10 @@ type Sharing struct {
 	// Everyone 是开给所有鲸鱼，以后新来的也有。没有这一说的就是 nil。
 	Everyone    func() bool
 	SetEveryone func(on bool) error
-	// Own 报告一头是不是单独开过关过，Follow 让它回去跟着所有鲸鱼。有 Everyone 才有这两样。
-	Own    func(id int64) bool
-	Follow func(id int64) error
-
-	On   func(id int64) bool
+	On          func(id int64) bool
+	// Set 只管这一头。拨成和 Everyone 一样，它就又跟着大家，由数据那头做。
 	Set  func(id int64, on bool) error
-	Mark func(id int64) kit.Mark // 开着的时候，它那里此刻的样子
+	Mark func(id int64) kit.Mark // 它那里此刻的样子，好好的就是空的
 	// Locked 报告这会儿开不了，开关都灰着。没有这一说的就是 nil。
 	Locked func() bool
 }
@@ -46,21 +43,11 @@ func (g Sharing) View() {
 	}, theme.Lead, func(id int64) {
 		k := ui.Untrack(func() Whale { return find(id) })
 		on := func() bool { return g.On(id) }
-		mark := func() kit.Mark {
-			if !on() {
-				return kit.Mark{}
-			}
-			return g.Mark(id)
-		}
+		mark := func() kit.Mark { return g.Mark(id) }
 		// 状态写在开关左边，原因写在底下另起一行：拨一下，开关自己不能动。
 		kit.Entry(theme.Row, func() { Still(k.Look, k.Name, func() State { return Idle }, theme.FaceText) }, func() {
 			ui.Text(func() string { return find(id).Name }).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			kit.Marked(mark)
-			if g.Everyone != nil {
-				ui.Show(func() bool { return g.Own(id) }, func() {
-					kit.Turning(func() string { return "跟着所有鲸鱼" }, func() { kit.Tell("没改成", g.Follow(id)) }).Label(k.Name + "，跟着所有鲸鱼")
-				})
-			}
 			t := kit.Switch(on, k.Name, func(now bool) error { return g.Set(id, now) })
 			if g.Locked != nil {
 				t.Disabled(g.Locked)

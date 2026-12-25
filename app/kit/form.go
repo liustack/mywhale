@@ -132,7 +132,7 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 // Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
-		ui.Box().Style(s.Width(theme.LeadBox), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 			Icon(icon, theme.IconBar, theme.Label)
 		})
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
@@ -145,6 +145,13 @@ func Fact(icon, title, detail string, right func()) {
 		}
 	})
 }
+
+// 一样东西给了鲸鱼，到没到它手上，全应用只有这几种说法。好好的不写字，开关开着就够了。
+const (
+	NotInForce  = "没生效"
+	Unreachable = "连不上"
+	NextTalk    = "下次说话时生效" // 给了，还没轮到它换上
+)
 
 // Mark 是一样东西此刻的样子，写在一行右端。
 type Mark struct {
@@ -196,7 +203,7 @@ func (m Mark) more(from float32) {
 		return
 	}
 	open := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, from)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(start(from))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 			ui.Text(m.Why).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0))
 			if m.Raw != "" {
@@ -258,7 +265,7 @@ func Fields(panel ui.Element, label string, fn func()) {
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。
 func Slot[V ui.StringValue](name V, under string, fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start)).Children(func() {
-		ui.Row().Style(s.Width(theme.FormLabel), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
+		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			ui.Text(name).Style(theme.Body, theme.OneLine)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
@@ -273,7 +280,7 @@ func Slot[V ui.StringValue](name V, under string, fn func()) {
 // Wrong 是填表小窗口里没存成的原因，空着就不出现。
 func Wrong(why *ui.Signal[string]) {
 	ui.Show(func() bool { return why.Get() != "" }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, 0, 0, theme.FormLabel+theme.MD)).Role(ui.RoleAlert).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.PaddingLeft(func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD })).Role(ui.RoleAlert).Children(func() {
 			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
 			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0))
 		})

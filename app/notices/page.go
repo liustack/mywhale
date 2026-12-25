@@ -34,7 +34,7 @@ func Page(b Bell) *kit.Page {
 			ui.Show(blocked, func() {
 				kit.Group("", "", func() {
 					kit.Fact("bell.slash", "系统没让 mywhale 弹通知", "窗口不在眼前时，有事等你也不会提醒。去系统设置里允许它，弹成一次这条就收走。", func() {
-						kit.Button("打开系统设置", kit.Plain, func() { kit.Tell("没打开", b.OpenSystem()) })
+						kit.SmallButton("打开系统设置", func() { kit.Tell("没打开", b.OpenSystem()) })
 					})
 				})
 			})

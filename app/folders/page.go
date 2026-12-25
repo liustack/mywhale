@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Page 是设置里的文件夹：交给鲸鱼的有哪几个，再交一个，或者收回来。
+// Page 是设置里的文件夹：鲸鱼能改的有哪几个，再添加一个，或者移除。
 // pick 打开系统的选文件夹窗口，取消就是空的，不是在真窗口里就是 nil。
 func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Page {
 	at, over := ui.NewScrollState(), ui.NewSignal(false)
@@ -25,7 +25,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 			return
 		}
 		for _, p := range paths {
-			kit.Tell("没交成「"+filepath.Base(p)+"」", cab.Add(all[i].ID, p))
+			kit.Tell("没加上「"+filepath.Base(p)+"」", cab.Add(all[i].ID, p))
 		}
 	}
 	choose := func() {
@@ -35,7 +35,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 			c.Post(func() { add(paths) })
 		}()
 	}
-	button := func(k kit.Kind) { kit.Button("交出文件夹…", k, choose) }
+	button := func(k kit.Kind) { kit.Button("添加文件夹…", k, choose) }
 	page := &kit.Page{Title: func() string { return "文件夹" }}
 	if pick != nil {
 		some := kit.NewBeat()
@@ -49,12 +49,12 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 		have := kit.Follow(cab.Watch, cab.Folders)
 		take := func(f Folder) {
 			if err := cab.Remove(f.Path); err != nil {
-				kit.Tell("没收回", err)
+				kit.Tell("没移除", err)
 				return
 			}
-			c.ToastAction("收回了「"+filepath.Base(f.Path)+"」", "撤销", func() {
+			c.ToastAction("移除了「"+filepath.Base(f.Path)+"」", "撤销", func() {
 				for _, id := range f.Whales {
-					kit.Tell("没还回去", cab.Add(id, f.Path))
+					kit.Tell("没加回来", cab.Add(id, f.Path))
 				}
 			})
 		}
@@ -70,10 +70,10 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 		box.Children(func() {
 			kit.Leaf(at, "文件夹", func() {
 				kit.Group("", "", func() {
-					kit.Fact("folder.badge.person.crop", "交出去的文件夹，每头鲸鱼都能改", "不管经谁交出去的，所有鲸鱼都能在里面新建、修改和删除文件，动手之前不逐个问你。没交出去的，要动会先问。", nil)
+					kit.Fact("folder.badge.person.crop", "加进来的文件夹，每头鲸鱼都能改", "它们能在里面新建、修改和删除文件，动手之前不逐个问你。没加进来的，要动会先问。", nil)
 				})
 				ui.Show(func() bool { return len(have.Get()) > 0 }, func() {
-					kit.Group("已经交出去的", "", func() {
+					kit.Group("它们能改的", "", func() {
 						kit.Rows(func() []string {
 							var out []string
 							for _, f := range have.Get() {
@@ -88,12 +88,12 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 										ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
 									})
 								})
-								kit.SmallButton("收回", func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label("收回 " + filepath.Base(path))
+								kit.SmallButton("移除", func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label("移除 " + filepath.Base(path))
 							})
 						})
 					})
 				}, func() {
-					kit.Blank("folder", "还没交出文件夹", "鲸鱼现在只能改自己的文件夹。也可以直接拖进来。", func() {
+					kit.Blank("folder", "还没有添加文件夹", "鲸鱼现在只能改自己的文件夹。也可以把文件夹直接拖进来。", func() {
 						if pick != nil {
 							button(kit.Prominent)
 						}
@@ -104,7 +104,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 				ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
 					kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 						kit.Icon("folder", theme.IconBar, theme.Accent)
-						ui.Text("放开就交给所有鲸鱼").Style(theme.Headline)
+						ui.Text("放开就添加，每头鲸鱼都能改").Style(theme.Headline)
 					})
 				})
 			})
@@ -123,15 +123,15 @@ func through(f Folder, pod []whales.Whale) string {
 		if k.Main {
 			return ""
 		}
-		names = append(names, "「"+k.Name+"」")
+		names = append(names, k.Name)
 	}
 	switch len(names) {
 	case 0:
 		return ""
 	case 1:
-		return "跟着" + names[0] + "，删掉它就收回"
+		return "是交给" + names[0] + "时加的，删掉" + names[0] + "就一起移除"
 	}
-	return "跟着" + strings.Join(names, "") + "，都删掉就收回"
+	return "是交给" + strings.Join(names, "、") + "时加的，这几头都删掉就一起移除"
 }
 
 // short 把用户的文件夹写成 ~。
