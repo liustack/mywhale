@@ -580,7 +580,7 @@ func Block(title string, fn func()) { block(title, func() {}, fn) }
 // block 是右栏一组的样子，aside 是标题右端的按钮。
 func block(title string, aside, fn func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
 			ui.Text(title).Style(theme.Section, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
 			aside()
 		})

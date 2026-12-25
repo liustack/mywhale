@@ -51,8 +51,9 @@ func TestSectionTitlesAreSmall(t *testing.T) {
 	for _, name := range []string{"有几行的", "带加号的", "一段话的"} {
 		all, _ := d.AccessByRole(ui.RoleGroup, name)
 		title, _ := d.AccessByRole(ui.RoleHeading, name)
-		if title.Bounds.Y != all.Bounds.Y {
-			t.Errorf("「%s」的标题比这一组低了 %v，右端有没有按钮都该一样", name, title.Bounds.Y-all.Bounds.Y)
+		// 标题那一行高 SectionRow，字在里面居中。右端有没有按钮，这一行都一样高。
+		if mid := title.Bounds.Y + title.Bounds.H/2 - all.Bounds.Y; mid < theme.SectionRow/2-0.5 || mid > theme.SectionRow/2+0.5 {
+			t.Errorf("「%s」标题的中线离这一组的顶 %v，应当是 %v，右端有没有按钮都该一样", name, mid, theme.SectionRow/2)
 		}
 	}
 	small, _ := d.Find("小字")

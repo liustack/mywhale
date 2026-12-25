@@ -190,6 +190,7 @@ const (
 	// 卡片和组里的行。图标占 LeadBox 居中，字从 Lead 起。
 	RowHead     float32 = 44
 	Row         float32 = 36
+	SectionRow  float32 = 14 // 分组标题那一行
 	RowTall     float32 = 52
 	LeadBox     float32 = 22
 	CheckBox    float32 = 16 // 勾选框和单选圆点的边长

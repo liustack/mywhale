@@ -17,7 +17,7 @@ import (
 func (d *desk) groups() []string {
 	var out []string
 	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleHeading && a.Bounds.X == theme.WindowWidth-theme.InspectorWidth+theme.PanelInset+theme.MD && a.Bounds.Y >= theme.BarHeight {
+		if a.Role == ui.RoleHeading && a.Bounds.X == theme.WindowWidth-theme.InspectorWidth+theme.PanelInset+theme.MD && a.Bounds.Y >= 0 {
 			out = append(out, a.Name)
 		}
 	}
@@ -25,25 +25,27 @@ func (d *desk) groups() []string {
 }
 
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
-// 第一组紧贴工具栏底下起。
+// 第一组的标题坐在工具栏那一排的中线上。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	want := []string{"目标", "后台任务", "定时任务", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
 	}
-	first := func(want float32) {
+	// middle 是第一组标题的中线该在哪。标题那一行高 SectionRow，字在里面居中。
+	middle := func(want float32) {
 		t.Helper()
-		if a, ok := d.AccessByRole(ui.RoleHeading, "目标"); !ok || a.Bounds.Y != want {
-			t.Errorf("第一组从 %v 起，应当是 %v", a.Bounds.Y, want)
+		if a, ok := d.AccessByRole(ui.RoleHeading, "目标"); !ok || abs(a.Bounds.Y+a.Bounds.H/2-want) > 0.5 {
+			t.Errorf("第一组的标题在 %v 到 %v，中线应当在 %v", a.Bounds.Y, a.Bounds.Y+a.Bounds.H, want)
 		}
 	}
-	first(theme.BarHeight)
+	// 工具栏那一排在右栏上面是空的，第一组的标题就坐在这一排的中线上，和胶囊、查找一条线。
+	middle(theme.BarHeight / 2)
 	// 窄窗口里它是盖上来的一块，字不能贴着那块的边。
 	d = calm(t, setup{h: 820, w: 900}, fake.Tokyo)
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	d.Advance(time.Second)
-	first(theme.BarHeight + theme.MD)
+	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
 }
 
 // 小鲸什么都接，没有目标这一组，编辑它的小窗口里也没有。刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
