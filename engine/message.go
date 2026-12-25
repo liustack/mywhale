@@ -94,7 +94,10 @@ type Ask struct {
 	Choices []Choice
 	Multi   bool     // takes several answers
 	Answers []string // choices, and what the user wrote instead or as well
-	At      time.Time
+	// Made is the whale that came of a proposal the user agreed to, 0 for none
+	// or one that was deleted since.
+	Made int64
+	At   time.Time
 }
 
 // NoticeKind says what the application reports in a conversation.
@@ -185,6 +188,9 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		a.MessageID = m.ID
+		if a.Made, err = e.madeOf(ctx, r); err != nil {
+			return out, err
+		}
 		out.Ask = &a
 	case whale.KindSystem:
 		out.Text = ""

@@ -183,7 +183,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.must(err)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票在那里"})
-			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管发票"})
+			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管发票", "message": "管发票"})
 		})
 		r.send(id, "整理发票")
 		items := r.sv.Pending.Items()
@@ -196,6 +196,13 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		}
 		if whale.Title != "新建一头鲸鱼：阿白" || whale.Why != "管发票" || whale.Raw != "" {
 			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
+		}
+		if got := r.live.Proposed(whale.ID); got != 0 {
+			t.Errorf("还没同意，建出了第 %d 头", got)
+		}
+		r.must(r.sv.Desk.Approve(whale.ID))
+		if made := r.live.Proposed(whale.ID); made == 0 || r.sv.Conversations.Draft(made) != "管发票" {
+			t.Errorf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
 		}
 	})
 }

@@ -3,6 +3,8 @@ package tools
 import (
 	"strings"
 	"time"
+
+	"github.com/liustack/mywhale/whale"
 )
 
 // Limits on text from the model, in characters, and on result counts.
@@ -23,7 +25,7 @@ const (
 	MaxPrompt   = 4000
 	MaxCron     = 100
 	MaxPattern  = 100
-	MaxName     = 40
+	MaxName     = whale.MaxName
 	MaxDuty     = 500
 	MaxAsk      = 4000
 	MaxFiles    = 20

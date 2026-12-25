@@ -512,7 +512,7 @@ func FolderText(path string, granted bool) string {
 
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
 func WhaleMadeText(id int64, name string) string {
-	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d.", oneLine(name), id)
+	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for them to say to it is in its input box, and it begins once they send that.", oneLine(name), id)
 }
 
 func WhaleTurnedDownText(name string) string {

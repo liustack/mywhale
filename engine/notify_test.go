@@ -72,7 +72,9 @@ func TestWhatIsNotified(t *testing.T) {
 		w.Say(id, "选")
 		wantTold(t, w, "needs_you: 小蓝: 哪个")
 		w.Sleep(time.Hour)
-		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("whale_propose", args{"name": "阿白", "duty": "管账"}) })
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
+		})
 		w.Must(w.Stop(ctx, id))
 		w.Say(id, "加一头")
 		wantTold(t, w, "needs_you: 小蓝: 管账")

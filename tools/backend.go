@@ -269,6 +269,8 @@ type Ask struct {
 type Proposal struct {
 	Name string
 	Duty string
+	// Message is what the user is to say to it first.
+	Message string
 }
 
 // Delivery is finished files for the user.

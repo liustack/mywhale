@@ -60,25 +60,30 @@ func (s *Server) addWhaleTools() {
 		})
 
 	add(s, "whale_propose",
-		"Suggest a new whale to the user, for a lasting area of work that deserves its own memory and chat. "+
-			"Not for a one off job, use task_start for that. Nothing is created unless the user agrees on the card.",
+		"Suggest giving something to a new whale, which has its own chat and memory for it. "+
+			"What the user will come back to and go on talking about gets a whale of its own. "+
+			"What is handed over and only waits for a result is a long task: use task_start for that. "+
+			"Nothing is created unless the user agrees on the card.",
 		object(props{
-			"name":    str("Short name for the new whale, in the user's language.", MaxName),
-			"duty":    str("What it looks after, in the user's language.", MaxDuty),
+			"name":    str("What it is about, not a job title, in the user's language.", MaxName),
+			"duty":    str("One sentence on what it looks after, in the user's language.", MaxDuty),
+			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
 			"task_id": taskArg(),
-		}, "name", "duty"),
+		}, "name", "duty", "message"),
 		func(ctx context.Context, c Caller, a struct {
-			Name string `json:"name"`
-			Duty string `json:"duty"`
+			Name    string `json:"name"`
+			Duty    string `json:"duty"`
+			Message string `json:"message"`
 			inTask
 		}) (string, error) {
 			var v check
 			v.text("name", &a.Name, MaxName, true)
 			v.text("duty", &a.Duty, MaxDuty, true)
+			v.text("message", &a.Message, MaxAsk, true)
 			if v.err != nil {
 				return "", v.err
 			}
-			if err := s.cfg.Backend.ProposeWhale(ctx, c, Proposal{Name: a.Name, Duty: a.Duty}); err != nil {
+			if err := s.cfg.Backend.ProposeWhale(ctx, c, Proposal{Name: a.Name, Duty: a.Duty, Message: a.Message}); err != nil {
 				return "", err
 			}
 			return "The user sees a card. The whale is created only if they agree.", nil

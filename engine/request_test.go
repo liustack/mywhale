@@ -24,6 +24,44 @@ func names(w *enginetest.World) string {
 	return strings.Join(out, " ")
 }
 
+// The answer of the user must lead to a whale they can start with, and to one.
+func TestAWhaleThatIsAgreedToHasItsFirstMessageReady(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小鲸", "")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
+		})
+		w.Say(id, "三月底想去东京，之后慢慢聊")
+		a := w.Waits()
+		w.Events()
+		w.Must(w.Approve(ctx, a.ID))
+		var made int64
+		for _, e := range w.Events() {
+			if e.Kind == engine.MessageChanged && e.Message.Ask != nil && e.Message.Ask.ID == a.ID {
+				made = e.Message.Ask.Made
+			}
+		}
+		got := whaleNow(w, made)
+		if got.Name != "东京之行" || got.Duty != "三月底去东京五天" || got.NameByUser || got.DutyByUser || got.Look.Seed == got.Name {
+			t.Errorf("made %+v", got)
+		}
+		if text, err := w.Draft(ctx, made); err != nil || text != "排一下三月底去东京的五天行程" {
+			t.Errorf("the input box holds %q, %v", text, err)
+		}
+		w.Sleep(5 * time.Second)
+		if n := len(w.Dsh.Chat(made)); n != 0 {
+			t.Errorf("%d messages went out by themselves", n)
+		}
+		w.Say(made, "排一下三月底去东京的五天行程")
+		contains(t, "what it knows of itself", w.Dsh.Resident(made), "not the user's words", "> 三月底去东京五天")
+		lacks(t, "what it knows of itself", w.Dsh.Resident(made), "not taken anything on")
+		w.Must(w.DeleteWhale(ctx, made))
+		if m, err := w.Message(ctx, a.MessageID); err != nil || m.Ask.Made != 0 {
+			t.Errorf("the card after it was deleted: %+v, %v", m.Ask, err)
+		}
+	})
+}
+
 func folders(w *enginetest.World, id int64) []string {
 	w.T.Helper()
 	all, err := w.Whales(ctx, true)
@@ -51,11 +89,11 @@ func TestAWhaleIsOnlyMadeWhenTheUserAgrees(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		propose := func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "阿白", "duty": "管账"})
-			if answer, refused := turn.Ours("whale_propose", args{"name": "小蓝", "duty": "x"}); !refused {
+			turn.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
+			if answer, refused := turn.Ours("whale_propose", args{"name": "小蓝", "duty": "x", "message": "x"}); !refused {
 				t.Errorf("a name that is taken: %s", answer)
 			}
-			if answer, refused := turn.Ours("whale_propose", args{"name": "阿白", "duty": "x"}); !refused {
+			if answer, refused := turn.Ours("whale_propose", args{"name": "阿白", "duty": "x", "message": "x"}); !refused {
 				t.Errorf("proposed twice: %s", answer)
 			}
 		}
@@ -85,7 +123,9 @@ func TestAWhaleIsOnlyMadeWhenTheUserAgrees(t *testing.T) {
 		w.Say(id, "好")
 		contains(t, "the whale is told", w.Dsh.Chat(id)[0].Text, "阿白", "agreed")
 
-		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("whale_propose", args{"name": "小黑", "duty": "x"}) })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "小黑", "duty": "x", "message": "x"})
+		})
 		w.Say(id, "再来一头")
 		w.Must(w.Deny(ctx, w.Waits().ID))
 		w.Say(id, "算了")

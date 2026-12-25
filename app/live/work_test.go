@@ -586,7 +586,7 @@ func TestNothingNewWithoutYou(t *testing.T) {
 		r.must(err)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
-			t.Ours("whale_propose", map[string]any{"name": "账房", "duty": "管账"})
+			t.Ours("whale_propose", map[string]any{"name": "账房", "duty": "管账", "message": "管账"})
 		})
 		r.send(id, "整理")
 		items := r.sv.Pending.Items()

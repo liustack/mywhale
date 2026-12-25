@@ -482,9 +482,9 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 		root := w.Say(id, "你好")
 		propose := func(name string) enginetest.Scene {
 			return func(turn *enginetest.Turn) {
-				turn.Call("mcp__mywhale__whale_propose", `{"duty":"x","name":"另外一头"}`)
+				turn.Call("mcp__mywhale__whale_propose", `{"duty":"x","message":"x","name":"另外一头"}`)
 				turn.Pause(time.Second)
-				turn.Ours("whale_propose", args{"name": name, "duty": "x"})
+				turn.Ours("whale_propose", args{"name": name, "duty": "x", "message": "x"})
 			}
 		}
 		w.Dsh.Play(id, propose("主里提的"), propose("串里提的"))
@@ -568,7 +568,9 @@ func TestWhatAThreadWaitsForStaysThere(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		root := w.Say(id, "你好")
-		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("whale_propose", args{"name": "串里那头", "duty": "x"}) })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "串里那头", "duty": "x", "message": "x"})
+		})
 		aside(w, root.ID, "提一头")
 		w.Must(w.ClearHead(ctx, id))
 		w.Say(id, "还有什么没办")

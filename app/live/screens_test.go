@@ -70,7 +70,9 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			"folder": func(t *enginetest.Turn) {
 				t.Ours("folder_request", map[string]any{"path": "/Users/Shared", "reason": "The invoices are there"})
 			},
-			"whale": func(t *enginetest.Turn) { t.Ours("whale_propose", map[string]any{"name": "Bai", "duty": "Accounts"}) },
+			"whale": func(t *enginetest.Turn) {
+				t.Ours("whale_propose", map[string]any{"name": "Bai", "duty": "Accounts", "message": "Accounts"})
+			},
 		}
 		for name, ask := range asks {
 			screen("live-asks-"+name, theme.WindowHeight, func(r *rig) int64 {

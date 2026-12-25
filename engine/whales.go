@@ -188,6 +188,8 @@ type Whale struct {
 	ID         int64
 	Name       string
 	Duty       string
+	NameByUser bool // or else by a whale, or made from what the user said first
+	DutyByUser bool // or else in the words of a whale, or nobody's when empty
 	Look       Look
 	Primary    bool
 	Pinned     bool
@@ -267,7 +269,7 @@ func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, err
 
 func (e *Engine) viewWhale(w whale.Whale) Whale {
 	out := Whale{
-		ID: w.ID, Name: w.Name, Duty: w.Duty, Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
+		ID: w.ID, Name: w.Name, Duty: w.Duty, NameByUser: w.NameByUser, DutyByUser: w.DutyByUser, Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
 		Notify: w.Notify, Permission: w.Permission, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
 	}
 	if s, ok := e.statuses.Load(w.ID); ok {
@@ -374,6 +376,9 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	w, err := e.whales.CreateWhale(ctx, n)
 	if err != nil {
 		return Whale{}, err
+	}
+	if _, err := e.conversation(w.ID); err == nil {
+		return e.viewWhale(w), nil // made before, see NewWhale.Key
 	}
 	if err := e.addProgress(ctx, w.ID); err != nil {
 		return Whale{}, err

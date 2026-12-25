@@ -35,9 +35,10 @@ var matterMigration = db.Migration{ID: "whale/0011-matter", Stmts: []string{
 	// and an empty duty then is one the user left out.
 	`ALTER TABLE whales ADD COLUMN name_by_user INTEGER NOT NULL DEFAULT 1`,
 	`ALTER TABLE whales ADD COLUMN duty_by_user INTEGER NOT NULL DEFAULT 1`,
-	// The key of the message it began with, empty for one that was made first.
-	`ALTER TABLE whales ADD COLUMN begun_with TEXT NOT NULL DEFAULT ''`,
-	`CREATE UNIQUE INDEX whales_begun_with ON whales (begun_with) WHERE begun_with <> ''`,
+	// The key of what it was made for, the message it began with or a proposal,
+	// so that it is made once. Empty for none.
+	`ALTER TABLE whales ADD COLUMN made_for TEXT NOT NULL DEFAULT ''`,
+	`CREATE UNIQUE INDEX whales_made_for ON whales (made_for) WHERE made_for <> ''`,
 }}
 
 // Unsettled says that the whale has yet to find out what it looks after.
@@ -77,7 +78,7 @@ func nextID(ctx context.Context, tx *sql.Tx) (id int64, err error) {
 // name is made from the message until it has a better one.
 func (s *Store) Begin(ctx context.Context, b Beginning, also func(tx *sql.Tx) error) (w Whale, m Message, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := getWhale(ctx, tx, `begun_with = ?`, b.Key); !errors.Is(err, ErrWhaleNotFound) {
+		if _, err := getWhale(ctx, tx, `made_for = ?`, b.Key); !errors.Is(err, ErrWhaleNotFound) {
 			return errors.Join(ErrBegun, err)
 		}
 		files := make([]string, len(b.Attachments))
@@ -109,7 +110,7 @@ func (s *Store) Begin(ctx context.Context, b Beginning, also func(tx *sql.Tx) er
 // Begun gives the whale that began with a message, and that message.
 func (s *Store) Begun(ctx context.Context, key string) (w Whale, m Message, err error) {
 	err = s.read(ctx, func(tx *sql.Tx) error {
-		if w, err = getWhale(ctx, tx, `begun_with = ?`, key); err != nil {
+		if w, err = getWhale(ctx, tx, `made_for = ?`, key); err != nil {
 			return err
 		}
 		var id int64

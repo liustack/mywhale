@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,12 +26,38 @@ const (
 const maxProposals = 3
 
 type proposal struct {
-	Name string `json:"name"`
-	Duty string `json:"duty"`
+	Name    string `json:"name"`
+	Duty    string `json:"duty"`
+	Message string `json:"message"` // to be found in the input box of the new whale
+}
+
+// madeFor is the key of the whale a proposal becomes.
+func madeFor(r approval.Request) string { return fmt.Sprintf("proposal-%d", r.ID) }
+
+// madeOf gives the whale that came of a request, 0 for none.
+func (e *Engine) madeOf(ctx context.Context, r approval.Request) (int64, error) {
+	if r.Tool != AskNewWhale || r.Status != approval.Allowed {
+		return 0, nil
+	}
+	w, err := e.whales.WhaleByKey(ctx, madeFor(r))
+	if errors.Is(err, whale.ErrWhaleNotFound) {
+		return 0, nil
+	}
+	return w.ID, err
 }
 
 type folderWish struct {
 	Path string `json:"path"`
+}
+
+// ProposedWhale gives the whale that came of a proposal the user agreed to, by
+// the number of the Ask, and 0 for none.
+func (e *Engine) ProposedWhale(ctx context.Context, askID int64) (int64, error) {
+	r, err := e.approvals.Get(ctx, askID)
+	if err != nil {
+		return 0, err
+	}
+	return e.madeOf(ctx, r)
 }
 
 func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Proposal) error {
@@ -47,7 +74,7 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 			return refuse("There is a whale called %s already, see whale_list. Ask that one, or propose another name.", p.Name)
 		}
 	}
-	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{oneLine(p.Name), p.Duty}, func(pending []approval.Request) error {
+	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{oneLine(p.Name), p.Duty, p.Message}, func(pending []approval.Request) error {
 		for _, r := range pending {
 			var had proposal
 			if json.Unmarshal(r.Detail, &had) == nil && strings.EqualFold(had.Name, oneLine(p.Name)) {
@@ -165,8 +192,11 @@ func (c *conversation) grant(r approval.Request) error {
 		if err := json.Unmarshal(r.Detail, &p); err != nil {
 			return err
 		}
-		made, err := e.CreateWhale(e.ctx, NewWhale{Name: p.Name, Duty: p.Duty})
+		made, err := e.CreateWhale(e.ctx, NewWhale{Name: p.Name, Duty: p.Duty, ByWhale: true, Seed: rand.Text(), Key: madeFor(r)})
 		if err != nil {
+			return err
+		}
+		if err := e.SaveDraft(e.ctx, made.ID, p.Message); err != nil {
 			return err
 		}
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {

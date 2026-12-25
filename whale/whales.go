@@ -87,6 +87,7 @@ type NewWhale struct {
 	ByWhale    bool // the name and the duty are a whale's words and not the user's
 	Look       Look
 	Seed       string
+	Key        string // of what it is made for, the same one again gives the whale there is
 	Permission Permission
 	Folders    []string
 }
@@ -148,6 +149,11 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	}
 	var w Whale
 	err = s.write(ctx, func(tx *sql.Tx) error {
+		if n.Key != "" {
+			if w, err = getWhale(ctx, tx, `made_for = ?`, n.Key); !errors.Is(err, ErrWhaleNotFound) {
+				return err
+			}
+		}
 		if err := checkNameFree(ctx, tx, key, 0); err != nil {
 			return err
 		}
@@ -164,7 +170,7 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 		if err := insertWhale(ctx, tx, Whale{
 			ID: id, Name: name, Duty: n.Duty, NameByUser: !n.ByWhale, DutyByUser: !n.ByWhale && n.Duty != "",
 			Look: n.Look, Permission: n.Permission, CreatedAt: s.now(),
-		}, key, ""); err != nil {
+		}, key, n.Key); err != nil {
 			return err
 		}
 		if err := setFolders(ctx, tx, id, n.Folders); err != nil {
@@ -176,13 +182,13 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	return w, err
 }
 
-// insertWhale puts one at the end of the list. begunWith is the key of the
-// message it comes with, if it does.
-func insertWhale(ctx context.Context, tx *sql.Tx, w Whale, key, begunWith string) error {
+// insertWhale puts one at the end of the list. madeFor is the key of what it is
+// made for, if there is one.
+func insertWhale(ctx context.Context, tx *sql.Tx, w Whale, key, madeFor string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO whales
-		(id, name, name_key, duty, name_by_user, duty_by_user, begun_with, look_version, look_seed, look_sea, is_primary, permission, position, created_at)
+		(id, name, name_key, duty, name_by_user, duty_by_user, made_for, look_version, look_seed, look_sea, is_primary, permission, position, created_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM whales), ?, coalesce(max(position), 0) + 1, ? FROM whales`,
-		w.ID, w.Name, key, w.Duty, w.NameByUser, w.DutyByUser, begunWith, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Permission, w.CreatedAt.UnixMilli())
+		w.ID, w.Name, key, w.Duty, w.NameByUser, w.DutyByUser, madeFor, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Permission, w.CreatedAt.UnixMilli())
 	return err
 }
 
@@ -284,6 +290,15 @@ func (s *Store) WhaleByName(ctx context.Context, name string) (w Whale, err erro
 	}
 	err = s.read(ctx, func(tx *sql.Tx) error {
 		w, err = getWhale(ctx, tx, `name_key = ?`, key)
+		return err
+	})
+	return w, err
+}
+
+// WhaleByKey finds the whale that was made for something, see NewWhale.Key.
+func (s *Store) WhaleByKey(ctx context.Context, key string) (w Whale, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		w, err = getWhale(ctx, tx, `made_for = ?`, key)
 		return err
 	})
 	return w, err
