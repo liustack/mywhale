@@ -212,13 +212,18 @@ func (w *World) Kill() {
 	w.boot(file)
 }
 
-// Settle waits until everybody waits for something.
-func (w *World) Settle() { synctest.Wait() }
+// Settle waits until everybody waits for something. A busy database sleeps for
+// moments and would pass for that, so it is given a few.
+func (w *World) Settle() {
+	synctest.Wait()
+	time.Sleep(20 * time.Millisecond)
+	synctest.Wait()
+}
 
 // Sleep lets time pass.
 func (w *World) Sleep(d time.Duration) {
 	time.Sleep(d)
-	synctest.Wait()
+	w.Settle()
 }
 
 // Must fails the test on an error, and settles.
