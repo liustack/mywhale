@@ -12,7 +12,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 右栏最下面两组：这头鲸鱼会的技能，和它手上的外部工具。只列开着的，好好的就只有名字，
+// 右栏最下面两组：这头鲸鱼会的技能，和它手上的连接器。只列开着的，好好的就只有名字，
 // 没到手、没连上的说为什么。
 
 // item 是一行：名字，底下一句为什么。busy 是正在弄，bad 是没成。
@@ -143,6 +143,7 @@ func (w *Window) skillsOf(whale int64) func() []item {
 			}
 			k := got.all[i]
 			x := item{id: k.ID, name: k.Title, raw: u.Detail, menu: func(m *ui.Menu) {
+				w.shelf(m, PaneSkills)
 				m.Item("不给它用").Icon(kit.MenuIcon("minus.circle")).OnClick(func() {
 					if err := lib.SetForWhale(k.ID, whale, false); err != nil {
 						kit.Tell("没改成", err)
@@ -163,6 +164,14 @@ func (w *Window) skillsOf(whale int64) func() []item {
 			out = append(out, item{id: int64(-1_000_000 - i), name: name, why: "别人放在它文件夹里的，它读得到"})
 		}
 		return out
+	}
+}
+
+// shelf 是菜单里去设置那一页的一项，改内容、重连都在那边。
+func (w *Window) shelf(m *ui.Menu, at Pane) {
+	if w.Settings != nil {
+		m.Item("在设置里看…").Icon(kit.MenuIcon("gearshape")).OnClick(func() { w.Settings(at) })
+		m.Separator()
 	}
 }
 
@@ -188,7 +197,7 @@ func (w *Window) toDraft(d skills.Draft) {
 	w.show(d.Whale, 0, 0)
 }
 
-// toolsOf 是一头鲸鱼的外部工具那一组。
+// toolsOf 是一头鲸鱼的连接器那一组。
 func (w *Window) toolsOf(whale int64) func() []item {
 	type now struct {
 		all  []connectors.Connector
@@ -206,6 +215,7 @@ func (w *Window) toolsOf(whale int64) func() []item {
 			}
 			c := got.all[i]
 			x := item{id: c.ID, name: c.Title, raw: u.Detail, menu: func(m *ui.Menu) {
+				w.shelf(m, PaneConnectors)
 				m.Item("不给它用").Icon(kit.MenuIcon("minus.circle")).OnClick(func() {
 					if err := rack.SetForWhale(c.ID, whale, false); err != nil {
 						kit.Tell("没改成", err)

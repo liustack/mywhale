@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// inspector 是右侧栏，从上到下：职责、长活、消息串、例行任务、产物、记忆、技能、外部工具。空的组不出现。
+// inspector 是右侧栏，从上到下：职责、长活、消息串、例行任务、产物、记忆、技能、连接器。空的组不出现。
 // 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
 	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时从工具栏底下起，头上不用再让
@@ -46,7 +46,7 @@ func (w *Window) inspector() {
 			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() { w.turn(leaf{kind: filesLeaf}) })
 			memories.Panel(ms, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, w.where(id, entry), entry) })
 			w.gear("技能", "个", able)
-			w.gear("外部工具", "个", tools)
+			w.gear("连接器", "个", tools)
 		})
 		empty := func() bool {
 			return w.Roster.Find(id).Duty == "" && len(ts.Get())+len(ds.Get())+len(rs.Get())+len(fs.Get())+len(ms.Get())+len(able())+len(tools()) == 0
