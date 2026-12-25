@@ -4,6 +4,7 @@ package harness_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -57,6 +58,7 @@ type pod struct {
 	t    *testing.T
 	ctx  context.Context
 	root string
+	d    *sql.DB
 	*engine.Engine
 	key int
 }
@@ -90,21 +92,34 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	p.Engine, err = engine.New(engine.Config{
-		DB: d, Harness: h, Dir: root, Log: func(err error) { t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(root),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.Start(p.ctx); err != nil {
-		t.Fatal(err)
-	}
+	p.d = d
+	p.open(h)
 	t.Cleanup(func() {
 		if err := p.Close(); err != nil {
 			t.Error(err)
 		}
+		var tokens, guessed int64
+		if err := d.QueryRow(`SELECT COALESCE(SUM(input + output), 0), COALESCE(SUM(IIF(estimated, input + output, 0)), 0) FROM spend`).Scan(&tokens, &guessed); err != nil {
+			t.Error(err)
+		}
+		t.Logf("%d tokens were spent, %d of them a guess for calls that were cut off", tokens, guessed)
 	})
 	return p
+}
+
+// open starts the app on what is on record.
+func (p *pod) open(h *harness.Harness) {
+	p.t.Helper()
+	var err error
+	p.Engine, err = engine.New(engine.Config{
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root),
+	})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	if err := p.Start(p.ctx); err != nil {
+		p.t.Fatal(err)
+	}
 }
 
 func (p *pod) must(err error) {

@@ -307,7 +307,7 @@ This task was cut off, and the user now wants it to go on. Commands that were ru
 // taskNews tells the whale in the chat what came of a long task.
 func taskNews(o Outcome) string {
 	how, ok := map[task.Phase]string{
-		task.Verified: "is done and checked by the app", task.Claimed: "says it is done, but the app could not check that",
+		task.Verified: "is done and checked by the app", task.Claimed: "is not known to be done: it says so, but the app could not check that",
 		task.Failed: "could not be done", task.Stopped: "was stopped by the user",
 		task.Interrupted: "was cut off, and goes on only if the user says so in the app",
 	}[o.Phase]
@@ -330,15 +330,19 @@ func OutcomeText(o Outcome) string {
 	case o.Phase != task.Claimed:
 		return "The app gives no more than this as how it ended: " + string(o.Phase) + ". It said: " + said
 	}
-	text := "It says it is done: " + said
+	// What is missing comes first: a whale passes this on in the order it reads it.
+	text := "Not confirmed. The app was given nothing it could check."
 	if len(o.Unproven) > 0 {
 		bad := make([]string, len(o.Unproven))
 		for i, e := range o.Unproven {
 			bad[i] = fmt.Sprintf("%s (%s)", cmp.Or(oneLine(e.Path), oneLine(e.Excerpt), string(e.Kind)), strings.ReplaceAll(string(e.Reason), "_", " "))
 		}
-		text += "\nEvidence that did not count: " + strings.Join(bad, ", ")
+		text = "Not confirmed. The app looked, and this evidence did not count: " + strings.Join(bad, ", ")
 	}
-	return text
+	if o.Summary == "" {
+		return text + "\nIt says it is done, and not what came of it."
+	}
+	return text + "\nAll there is, is its own word that it is done: " + o.Summary
 }
 
 // whyText says why a long task did not get to its end.
