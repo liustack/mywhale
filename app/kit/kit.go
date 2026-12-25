@@ -596,10 +596,11 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 				})
 				ui.Show(func() bool { return !open.Get() && n() > few }, func() {
 					Rule(theme.MD)
-					Line(all(ui.Untrack(n)), theme.Row, unfold, func() {
-						ui.Text(func() string { return all(n()) }).Style(theme.Body, theme.OneLine, s.Grow(1))
+					said := func() string { return all(n()) }
+					Line("", theme.Row, unfold, func() {
+						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
 						Icon("chevron.right", theme.IconTick, theme.Tertiary)
-					})
+					}).Label(said)
 				})
 			})
 		})
