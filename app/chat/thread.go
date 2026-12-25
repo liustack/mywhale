@@ -347,6 +347,12 @@ func (t *Thread) EntryOf(task int64) int64 {
 	return 0
 }
 
+// last 报告一条是不是最后一条。
+func (t *Thread) last(id int64) bool {
+	ls := t.lines.Get()
+	return len(ls) > 0 && ls[len(ls)-1].id == id
+}
+
 // Empty 报告还没说过话。
 func (t *Thread) Empty() bool { return len(t.lines.Get()) == 0 }
 

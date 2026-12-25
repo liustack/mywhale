@@ -508,6 +508,11 @@ func notice(t *Thread, e Entry) {
 			if e.Undo {
 				kit.Button("撤销", kit.Quiet, func() { kit.Tell("没撤销", t.src.Undo(t.Whale, e.ID)) })
 			}
+			if e.Cut {
+				ui.Show(func() bool { return t.last(e.ID) }, func() {
+					kit.Button("接着写", kit.Quiet, func() { kit.Tell("没发出去", t.src.Send(t.Whale, Draft{Text: "接着写"})) })
+				})
+			}
 		})
 		if e.Detail != "" {
 			ui.Text(e.Detail).Style(theme.Note)
