@@ -530,12 +530,9 @@ func (c *conversation) deliver() {
 		}
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
-	if o.message != 0 {
-		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0 || c.outsideNews)
-	} else {
-		o.cause.outside = o.cause.outside || c.outsideNews
-		c.e.sessions.given(p.Session, o.cause)
-	}
+	c.e.sessions.send(p.Session, o.request, coming{
+		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside, cause: o.cause,
+	})
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)
 	}, func(err error) {
