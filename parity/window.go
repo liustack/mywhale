@@ -28,8 +28,9 @@ type window struct {
 	name string
 }
 
-// open starts the reference or the gallery on a scene.
-func (b *bench) open(name string, sc scene.Scene, look string) (*window, error) {
+// open starts the reference or the gallery on a scene, with settings of the
+// user's ("-AppleShowScrollBars", "Always") as they would be for it alone.
+func (b *bench) open(name string, sc scene.Scene, look string, defaults ...string) (*window, error) {
 	x, y, _ := strings.Cut(b.at, ",")
 	args := []string{"-scene", sc.Name, "-theme", look, "-x", x, "-y", y}
 	if name == "gallery" && b.proposed {
@@ -49,6 +50,7 @@ func (b *bench) open(name string, sc scene.Scene, look string) (*window, error) 
 		}
 		args = []string{"-scene", path, "-theme", look, "-at", b.at}
 	}
+	args = append(append(args, "--"), defaults...)
 	w := &window{b: b, cmd: exec.Command(b.tool(name), args...), name: name}
 	w.cmd.Stderr = os.Stderr
 	var err error
@@ -86,13 +88,19 @@ func (w *window) say(line string) error {
 
 // ask is say, and reports whether the window has the keyboard.
 func (w *window) ask(line string) (key bool, err error) {
+	said, err := w.hear(line)
+	return said == "key", err
+}
+
+// hear is say, and returns what the program answered.
+func (w *window) hear(line string) (string, error) {
 	if _, err := fmt.Fprintln(w.in, line); err != nil {
-		return false, err
+		return "", err
 	}
 	if !w.out.Scan() {
-		return false, fmt.Errorf("%s ended at %q", w.name, line)
+		return "", fmt.Errorf("%s ended at %q", w.name, line)
 	}
-	return w.out.Text() == "key", nil
+	return w.out.Text(), nil
 }
 
 // turn has the window take the keyboard, or give it up, and waits until it

@@ -4,7 +4,7 @@
 //	shoot front                          the process the user has in front
 //	shoot raise <pid>                    puts that process in front again
 //	shoot window <pid>                   the number of that process's window
-//	shoot film <window> <seconds> <dir>  films a window and what its program opens over it: frames named by their time, in µs
+//	shoot film <window> <seconds> <dir> [screen]  films a window and what its program opens over it: frames named by their time, in µs. With screen, all of the screen it is on, still showing that program alone
 import AppKit
 import ScreenCaptureKit
 
@@ -29,7 +29,7 @@ final class Film: NSObject, SCStreamOutput {
     }
 }
 
-func film(_ id: CGWindowID, _ seconds: Double, _ dir: String) async throws {
+func film(_ id: CGWindowID, _ seconds: Double, _ dir: String, _ wide: Bool) async throws {
     let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
     guard let window = all.windows.first(where: { $0.windowID == id }) else { fail("no window \(id) on screen") }
     // The place of the window, showing the windows of its program and nothing
@@ -37,9 +37,10 @@ func film(_ id: CGWindowID, _ seconds: Double, _ dir: String) async throws {
     guard let app = window.owningApplication, let display = all.displays.first(where: { $0.frame.intersects(window.frame) }) else { fail("window \(id) is on no screen") }
     let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
     let c = SCStreamConfiguration()
-    c.sourceRect = window.frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-    c.width = Int(window.frame.width * CGFloat(filter.pointPixelScale))
-    c.height = Int(window.frame.height * CGFloat(filter.pointPixelScale))
+    let part = wide ? display.frame : window.frame
+    c.sourceRect = part.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+    c.width = Int(part.width * CGFloat(filter.pointPixelScale))
+    c.height = Int(part.height * CGFloat(filter.pointPixelScale))
     c.minimumFrameInterval = CMTime(value: 1, timescale: 120)
     c.queueDepth = 8
     c.showsCursor = false
@@ -84,7 +85,7 @@ case "window":
 case "film":
     let done = DispatchSemaphore(value: 0)
     Task.detached {
-        do { try await film(CGWindowID(number(1)), number(2), args[3]) } catch { fail("\(error)") }
+        do { try await film(CGWindowID(number(1)), number(2), args[3], args.count > 4) } catch { fail("\(error)") }
         done.signal()
     }
     done.wait()

@@ -14,6 +14,19 @@
 //	leave             let go of it, away from everything
 //	flip|open|close <cell>
 //	pull <cell>       drag a list past its top by touchpad, hold, let go
+//	scroll <cell> <y> scrolls a list to there, as the user does
+//	over <cell> <y>   brings the mouse over a list's scroll bar, y down it
+//	grab <cell> <y>   and presses there
+//	drag <cell> <y>   goes on to there with the button down, over the same bar
+//	drop              lets go
+//	where <cell>      says how far a list is scrolled, in place of the keyboard
+//	stretch           makes the window narrower and lower in steps, and back
+//	edge              the same, by its corner with the mouse
+//	zoom|full         as the green button does
+//	tip <cell>        rests on a cell until its tooltip shows, and says after
+//	                  how many ms, the number of its window, and where that is
+//	                  from the pointer
+//	untip             takes the tooltip away
 //
 // The mouse is events made here, for this window alone: the user's pointer
 // stays where it is.
@@ -49,6 +62,12 @@ let pull: [(Double, Int64)] = [(0, 1)] + Array(repeating: (12, 2), count: 20) + 
 
 func fontWeight(_ w: Int) -> NSFont.Weight { w >= 600 ? .semibold : w >= 500 ? .medium : .regular }
 
+// Wheeled scrolls by the events it is handed: a scroll view as it comes
+// scrolls in a thread of its own, by those of the window server alone.
+final class Wheeled: NSScrollView {
+    override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
+}
+
 final class Board: NSView {
     override var isFlipped: Bool { true }
 
@@ -64,6 +83,7 @@ final class Board: NSView {
     var views: [String: NSView] = [:]
     var over: NSView?
     var down = false
+    var held = NSPoint.zero
     var popover: NSPopover?
     var sheet: NSWindow?
 
@@ -111,13 +131,20 @@ final class Board: NSView {
             case "prominent": b.keyEquivalent = "\r"
             case "danger": b.hasDestructiveAction = true
             case "disabled": b.isEnabled = false
+            case "prominent-disabled": (b.keyEquivalent, b.isEnabled) = ("\r", false)
             default: break
             }
             return place(b, c)
+        case "corner":
+            let v = NSBox(frame: c.frame)
+            (v.boxType, v.borderWidth, v.cornerRadius, v.fillColor) = (.custom, 0, 0, NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            v.autoresizingMask = [.minXMargin, .minYMargin] // keeps to the right and, as y goes down, to the bottom
+            return v
         case "tool":
             let b = NSButton(image: symbol(c.text!, 17, 400), target: nil, action: nil)
             b.bezelStyle = .toolbar
             b.showsBorderOnlyWhileMouseInside = true
+            b.toolTip = "展开左栏"
             return place(b, c)
         case "toggle":
             let t = NSSwitch()
@@ -173,7 +200,7 @@ final class Board: NSView {
             b.bezelStyle = .push
             return place(b, c)
         case "scroll":
-            let s = NSScrollView(frame: c.frame)
+            let s = Wheeled(frame: c.frame)
             s.hasVerticalScroller = true
             s.drawsBackground = false
             let d = Board(frame: NSRect(x: 0, y: 0, width: c.w, height: 1200))
@@ -208,11 +235,52 @@ final class Board: NSView {
     // window server does of the real one.
     func cross(_ v: NSView, _ type: NSEvent.EventType, _ at: NSPoint, _ window: NSWindow) {
         for area in v.trackingAreas {
-            guard let owner = area.owner as? NSResponder, let e = NSEvent.enterExitEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            guard let owner = area.owner as? NSObject, let e = NSEvent.enterExitEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil) else { continue }
-            type == .mouseEntered ? owner.mouseEntered(with: e) : owner.mouseExited(with: e)
+            // A scroll view's bars have an owner that is no view.
+            let tell = type == .mouseEntered ? #selector(NSResponder.mouseEntered(with:)) : #selector(NSResponder.mouseExited(with:))
+            if owner.responds(to: tell) { owner.perform(tell, with: e) }
         }
         for sub in v.subviews { cross(sub, type, at, window) }
+    }
+
+    // tips shows the tooltips of every view; it is AppKit's own.
+    var tips: NSObject {
+        (NSClassFromString("NSToolTipManager") as! NSObject.Type).perform(NSSelectorFromString("sharedToolTipManager")).takeUnretainedValue() as! NSObject
+    }
+
+    // tip tells it the pointer came to v, at at, and waits for the tooltip.
+    func tip(_ v: NSView, _ at: NSPoint, _ window: NSWindow) -> String {
+        guard let of = tips.perform(NSSelectorFromString("_toolTipsForView:"), with: v)?.takeUnretainedValue() else { return "no tooltip" }
+        typealias Entered = @convention(c) (AnyObject, Selector, AnyObject, NSWindow, NSPoint) -> Void
+        let entered = NSSelectorFromString("mouseEnteredToolTip:inWindow:pointInWindow:")
+        window.allowsToolTipsWhenApplicationIsInactive = true
+        let from = Date()
+        unsafeBitCast(tips.method(for: entered), to: Entered.self)(tips, entered, of, window, at)
+        while -from.timeIntervalSinceNow < 4 {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.004))
+            guard let panel = NSApp.windows.first(where: { $0.className.contains("ToolTip") && $0.isVisible }) else { continue }
+            // AppKit shows it by the user's own pointer, wherever the event was.
+            let took = -from.timeIntervalSinceNow * 1000, r = panel.frame, mouse = NSEvent.mouseLocation
+            return "\(Int(took)) \(panel.windowNumber) \(r.minX - mouse.x) \(mouse.y - r.maxY) \(r.width) \(r.height)"
+        }
+        return "no tooltip"
+    }
+
+    // wheel has the touchpad's events, one a frame, reach the list. AppKit
+    // minds the time in them: without it, it takes them for stale and drops
+    // them.
+    func wheel(_ list: NSScrollView, _ steps: [(Double, Int64)]) {
+        for (i, (by, phase)) in steps.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16 * i)) {
+                let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(by), wheel2: 0, wheel3: 0)!
+                e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                e.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                e.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: by)
+                e.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+                MainActor.assumeIsolated { list.scrollWheel(with: NSEvent(cgEvent: e)!) }
+            }
+        }
     }
 
     func obey(_ line: String, _ window: NSWindow, _ cells: [Cell]) {
@@ -247,17 +315,61 @@ final class Board: NSView {
             }
         case "pull":
             guard let list = v as? NSScrollView else { return }
-            // The steps are made ahead, each at its time, as they come from the
-            // touchpad.
-            for (i, (by, phase)) in pull.enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16 * i)) {
-                    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(by), wheel2: 0, wheel3: 0)!
-                    e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-                    e.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
-                    e.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: by)
-                    MainActor.assumeIsolated { list.scrollWheel(with: NSEvent(cgEvent: e)!) }
+            wheel(list, pull)
+        case "scroll":
+            guard let list = v as? NSScrollView, words.count > 2, let y = Double(words[2]) else { return }
+            let by = (list.contentView.bounds.minY - y) / 10 // over ten frames, as a finger does
+            // Without phases: lifted, the list would coast on.
+            wheel(list, Array(repeating: (by, 0), count: 10))
+        case "over", "grab", "drag":
+            guard let list = v as? NSScrollView, list.verticalScroller != nil, let c = cells.first(where: { $0.id == id }), words.count > 2, let y = Double(words[2]) else { return }
+            let at = NSPoint(x: c.x + c.w - 6, y: window.frame.height - c.y - y)
+            switch verb {
+            case "over":
+                cross(list, .mouseEntered, at, window)
+                over = list
+                mouse(.mouseMoved, at, window)
+            case "grab": mouse(.leftMouseDown, at, window)
+            default: mouse(.leftMouseDragged, at, window)
+            }
+            held = at
+        case "drop":
+            mouse(.leftMouseUp, held, window)
+        case "where":
+            print((v as? NSScrollView)?.contentView.bounds.minY ?? 0)
+            fflush(stdout)
+            return
+        case "stretch":
+            let from = window.frame
+            for i in 1...60 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + .microseconds(16_667 * i)) {
+                    MainActor.assumeIsolated {
+                        let by = CGFloat(i <= 30 ? i : 60 - i) * 4
+                        window.setFrame(NSRect(x: from.minX, y: from.minY + by, width: from.width - by, height: from.height - by), display: true)
+                    }
                 }
             }
+        case "edge":
+            // Events tell where they are from the window's own corner, which moves.
+            let from = NSPoint(x: window.frame.width - 1, y: 1), foot = window.frame.minY
+            mouse(.leftMouseDown, from, window)
+            for i in 1...60 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + .microseconds(16_667 * i)) {
+                    MainActor.assumeIsolated {
+                        let by = CGFloat(i <= 30 ? i : 60 - i) * 4
+                        self.mouse(i == 60 ? .leftMouseUp : .leftMouseDragged, NSPoint(x: from.x - by, y: from.y + by - (window.frame.minY - foot)), window)
+                    }
+                }
+            }
+        case "zoom": window.performZoom(nil)
+        case "full": window.toggleFullScreen(nil)
+        case "tip":
+            guard let v, let c = cells.first(where: { $0.id == id }) else { return }
+            print(tip(v, NSPoint(x: c.x + 16, y: window.frame.height - c.y - c.h / 2), window))
+            fflush(stdout)
+            return
+        case "untip":
+            tips.perform(NSSelectorFromString("abortToolTip"))
         case "leave":
             let away = NSPoint(x: 4, y: window.frame.height - 44)
             if down {
@@ -347,6 +459,7 @@ struct Whole: View {
     window.titleVisibility = .hidden
     window.backgroundColor = canvas
     window.isReleasedWhenClosed = false
+    window.collectionBehavior = .fullScreenPrimary // else a program without a Dock icon has none
     let board = Board(frame: NSRect(x: 0, y: 0, width: scene.w, height: scene.h))
     window.contentView = board
     if scene.name == "window" {

@@ -37,7 +37,7 @@ const Sample = "等你看 release 1.4 好吗？"
 
 // All returns every scene.
 func All() []Scene {
-	return []Scene{text(), icons(), controls(), inputs(), avatars(), moving(), Window}
+	return []Scene{text(), icons(), controls(), inputs(), avatars(), moving(), Bars, Stretch, Window}
 }
 
 // Named returns the scene called name.
@@ -54,6 +54,20 @@ func Named(name string) (Scene, error) {
 // the system lays out. It has no cells: the two hold different things, and
 // what is compared are the parts every window has.
 var Window = Scene{Name: "window", W: 1240, H: 820, Cells: []Cell{}}
+
+// Bars is a list to scroll: how its scroll bar looks, comes, goes and is
+// used, under each of the system's settings for them.
+var Bars = Scene{Name: "bars", W: 420, H: 420, Cells: []Cell{
+	{ID: "list", Kind: "scroll", X: 60, Y: 60, W: 300, H: 300},
+}}
+
+// Stretch is a window that changes size, with a red square that keeps 24
+// points from its right and bottom edges: a frame drawn late shows it nearer
+// or farther.
+var Stretch = Scene{Name: "stretch", W: 620, H: 460, Cells: []Cell{
+	{ID: "corner", Kind: "corner", X: 620 - 24 - 40, Y: 460 - 24 - 40, W: 40, H: 40},
+	{ID: "caret", Kind: "area", State: "filled", Text: Sample, X: 24, Y: 60, W: 280, H: 110},
+}}
 
 func text() Scene {
 	s := Scene{Name: "text", W: 760, H: 480}
@@ -124,6 +138,7 @@ func controls() Scene {
 	add("checkbox", "on", "开机时打开")
 	add("checkbox", "off", "开机时打开")
 	add("checkbox", "disabled", "开机时打开")
+	add("button", "prominent-disabled", "批准")
 	next()
 	add("segmented", "first", "今天|本周|全部")
 	add("popup", "rest", "跟随系统|浅色|深色")
