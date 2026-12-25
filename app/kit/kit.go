@@ -119,7 +119,7 @@ func Recede() s.Attr {
 		if active.Get() {
 			return 1
 		}
-		return theme.Dimmed
+		return theme.Behind
 	}))
 }
 
@@ -134,15 +134,21 @@ func GlassButton(symbol, label string, do func()) ui.Element {
 }
 
 // Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：胶囊、提示、回到最新、拖文件时的那句话。
-// 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。
+// 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。窗口退到后面，影子就没了，和系统的工具栏一样是平的。
 func Glass(el ui.Element, radius float32) ui.Element {
-	return el.Style(s.Radius(radius), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(theme.Float)).Material(glass.Glass{})
+	active := ui.Current().WindowActive()
+	return el.Style(s.Radius(radius), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Dynamic(func() s.Attr {
+		if active.Get() {
+			return s.Shadow(theme.Float)
+		}
+		return s.Of()
+	})).Material(glass.Glass{})
 }
 
 // Sheen 是玻璃按钮的底色：悬停、按下、on 为真时各深一档。玻璃会盖掉按钮自己的底，所以垫一层在里面。
 // 放在按钮的 Children 里头一个，held 跟着按钮是不是正被按着。
 func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
-	over := ui.NewSignal(false)
+	over, active := ui.NewSignal(false), ui.Current().WindowActive()
 	b.OnHover(over.Set).OnPress(held.Set)
 	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound), s.Background(func() s.Color {
 		switch lit := on(); {
@@ -152,6 +158,8 @@ func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 			return theme.Fill
 		case lit || over.Get():
 			return theme.Hover
+		case !active.Get():
+			return theme.Flat
 		}
 		return s.Transparent
 	}))

@@ -45,9 +45,10 @@ var (
 	Held      = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
 	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
-	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50)) // 输入区的边
-	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26)) // 关着的开关
-	Rested    = ink(0.12, 0.12)                                  // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
+	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50))   // 输入区的边
+	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26))   // 关着的开关
+	Rested    = ink(0.12, 0.12)                                    // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
+	Flat      = s.LightDark(s.RGBA(0, 0, 0, 0.055), s.Transparent) // 窗口退到后面时，垫在玻璃按钮里。深色的玻璃本来就是那个灰
 	Knob      = s.RGB(255, 255, 255)
 )
 
@@ -267,8 +268,11 @@ const (
 	Faint float32 = 0.001
 )
 
-// Dimmed 是窗口在后面时，工具栏淡到几成。
+// Dimmed 是按着的文字按钮、正要离开的一行淡到几成。
 const Dimmed float32 = 0.55
+
+// Behind 是窗口退到后面时，工具栏淡到几成。量的是系统的工具栏。
+const Behind float32 = 0.36
 
 // PressScale 是按下玻璃胶囊时缩到多少，也是小窗口出现时从多大长起。
 const PressScale float32 = 0.97
@@ -278,6 +282,30 @@ func Apply(c *ui.Context) { ApplyAt(c, func() float32 { return SizeBody }) }
 
 // resting 是窗口退到后面时，强调色换成的灰。系统的选中行就是这个灰。
 var resting = pair("#dcdcdc", "#464646")
+
+// 悬停提示，照系统的：等一会儿才出来，浅底小字，在鼠标底下，左边和鼠标对齐。
+const (
+	TipWait           = 1500 * time.Millisecond
+	TipWarm           = 500 * time.Millisecond // 刚看过一个，这么久以内看下一个不用再等
+	TipBelow  float32 = 18
+	TipPadX   float32 = 6
+	TipPadY   float32 = 2.5
+	TipLine   float32 = 1.4 // 一行 21 高
+	TipCorner float32 = 6
+)
+
+var (
+	tipGround = pair("#e6e6e6", "#4d4f4f")
+	tipInk    = pair("#4d4d4d", "#efefef")
+	tipShadow = s.BoxShadow{Y: 2, Blur: 6, Color: s.RGBA(0, 0, 0, 0.2)}
+)
+
+// tips 让这个窗口里所有的悬停提示长得、放得和系统一样。字号不跟着正文变，系统的也不变。
+func tips(c *ui.Context) {
+	c.SetTooltipStyle(s.Of(s.FontSize(SizeNote), s.LineHeight(TipLine), s.Padding(TipPadY, TipPadX), s.Radius(TipCorner), s.Background(tipGround), s.TextColor(tipInk),
+		s.BorderWidth(Hairline), s.BorderColor(Separator), s.Shadow(tipShadow)))
+	c.SetTooltipAtPointer(ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: TipBelow})
+}
 
 // disabled 是按不了的控件上的字。系统按不了的按钮，字在屏幕上量出来是 #b6b6b6 和 #5f5f5f，
 // 框架还要把整颗按钮再淡一半，这里是淡之前的。
@@ -296,7 +324,10 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
 		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true
+		t.ScrollbarStyle = ui.MacScrollbar(t.Dark)
+		t.TooltipDelay, t.TooltipWarm = TipWait, TipWarm
 	}
+	tips(c)
 	active := c.WindowActive()
 	ui.Effect(func() {
 		p := c.Preferences()

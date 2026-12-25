@@ -98,3 +98,21 @@ func TestAccentIsFollowed(t *testing.T) {
 		})
 	}
 }
+
+// 滚动条和悬停提示照系统的，窗口退到后面、换了强调色也不变回去。
+func TestSystemBarsAndTips(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		var cx *ui.Context
+		tt := ui.NewTesterWith(func() { cx = ui.Current(); theme.Apply(cx) }, 100, 100, ui.TesterOptions{Dark: dark})
+		tt.SetPreferences(ui.Preferences{Accent: s.Hex("#8f3fff")})
+		tt.Frame()
+		got := cx.Theme()
+		if got.ScrollbarStyle != ui.MacScrollbar(dark) {
+			t.Errorf("深色 %v：滚动条是 %+v", dark, got.ScrollbarStyle)
+		}
+		if got.TooltipDelay != theme.TipWait || got.TooltipWarm != theme.TipWarm {
+			t.Errorf("深色 %v：提示等 %v，下一个等到 %v", dark, got.TooltipDelay, got.TooltipWarm)
+		}
+		tt.Close()
+	}
+}
