@@ -43,7 +43,7 @@ const (
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, NoWebSearch, ConnectorMissing, SkillMissing,
+	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
 }
 
 // webSearch is the tool that some accounts do not have.
