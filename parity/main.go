@@ -76,14 +76,29 @@ func run(o options) error {
 		return err
 	}
 	r := &report{dir: o.out, limits: limits}
+	wants := func(name string) bool {
+		return o.scenes == "" || strings.Contains(","+o.scenes+",", ","+name+",")
+	}
 	for _, sc := range scene.All() {
-		if o.scenes != "" && !strings.Contains(","+o.scenes+",", ","+sc.Name+",") {
+		if !wants(sc.Name) {
 			continue
 		}
 		for _, look := range strings.Split(o.looks, ",") {
 			if err := b.measure(r, sc, look); err != nil {
 				return fmt.Errorf("%s, %s: %w", sc.Name, look, err)
 			}
+		}
+	}
+	if wants("tips") {
+		for _, look := range strings.Split(o.looks, ",") {
+			if err := b.tips(r, look); err != nil {
+				return fmt.Errorf("tips, %s: %w", look, err)
+			}
+		}
+	}
+	if wants("editing") {
+		if err := b.typing(r); err != nil {
+			return err
 		}
 	}
 	path, err := r.write()
