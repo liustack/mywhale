@@ -213,6 +213,8 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Builds, 9*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskSpent})
 	add(Builds, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskAsking})
 	add(Builds, 4*time.Hour, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "电脑睡着时错过了 2 次，已补跑 1 次"})
+	add(Builds, 3*time.Hour, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 604, Whale: Builds, Title: "删掉一些文件，具体是哪些要看命令", Loses: true, Why: "磁盘只剩 2 GB，今晚的构建放不下。清单里是没人再用的旧版本", Dir: "~/项目/航海图",
+		Commands: []string{"while read -r old; do rm -rf \"releases/$old\"; done < 旧版本.txt"}, Verdict: approvals.Pending, At: ago(3 * time.Hour)}})
 }
 
 const newsBefore = "---\ntitle: 1.4 来了\n---\n\n我们很高兴地推出功能更强大的 1.4。\n\n[下载](/download)\n"

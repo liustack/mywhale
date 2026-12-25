@@ -463,7 +463,7 @@
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
-  "menuAllFiles": "All Files",
+  "menuAllFiles": "All Artifacts",
   "@menuAllFiles": {
     "description": "Menu item that shows every file this whale made."
   },
@@ -491,7 +491,7 @@
   "@menuAttach": {
     "description": "Menu item that adds files to the message being written."
   },
-  "menuPeek": "Quick Look Latest File",
+  "menuPeek": "Quick Look Latest Artifact",
   "@menuPeek": {
     "description": "Menu item that previews the newest file the whale made."
   },
@@ -747,11 +747,11 @@
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
-  "leafFiles": "Files",
+  "leafFiles": "Artifacts",
   "@leafFiles": {
     "description": "Title of the page with every file a whale made."
   },
-  "leafCloseFiles": "Close Files",
+  "leafCloseFiles": "Close Artifacts",
   "@leafCloseFiles": {
     "description": "Tooltip of the close button."
   },
@@ -3731,6 +3731,10 @@
   "@approvalLostFoundHere": {
     "description": "The same for the folder that the card names on the right."
   },
+  "approvalLostFilesSome": "Delete some files",
+  "@approvalLostFilesSome": {
+    "description": "Title of a card. The command deletes files, but it can’t be told from it which. Always goes into approvalLostUnseen."
+  },
   "approvalLostContent": "Overwrite {what}",
   "@approvalLostContent": {
     "description": "Title of a card. what is one or more files or disks whose content is replaced.",
@@ -3743,6 +3747,10 @@
   "approvalLostContentPiped": "Overwrite the files found by an earlier step",
   "@approvalLostContentPiped": {
     "description": "The same when one before it in the same line finds the files."
+  },
+  "approvalLostContentSome": "Overwrite some files",
+  "@approvalLostContentSome": {
+    "description": "The same for files whose content is replaced. Always goes into approvalLostUnseen."
   },
   "approvalLostUntracked": "Delete files that Git doesn’t track",
   "@approvalLostUntracked": {
@@ -3771,6 +3779,10 @@
   "approvalLostBranchPiped": "Delete the branches found by an earlier step",
   "@approvalLostBranchPiped": {
     "description": "The same when one before it in the same line finds the branches."
+  },
+  "approvalLostBranchSome": "Delete some branches",
+  "@approvalLostBranchSome": {
+    "description": "The same for Git branches. Always goes into approvalLostUnseen."
   },
   "approvalLostRemote": "Replace commits on the remote",
   "@approvalLostRemote": {
@@ -3808,6 +3820,15 @@
   "approvalLostMore": "{what}, and maybe more",
   "@approvalLostMore": {
     "description": "Title of a card. what is one of the lines before. The command does the same to something that can’t be told in advance.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostUnseen": "{what}, check the command for which ones",
+  "@approvalLostUnseen": {
+    "description": "Title of a card. what is one of the lines before, or several. The command does it for certain, but the title can’t name what it hits, so the reader has to look at the command below.",
     "placeholders": {
       "what": {
         "type": "String"
@@ -5115,7 +5136,7 @@
       }
     }
   },
-  "filesHeading": "Files",
+  "filesHeading": "Artifacts",
   "@filesHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page."
   },
@@ -5140,7 +5161,7 @@
   "@filesEarlier": {
     "description": "Heading over files."
   },
-  "filesSearch": "Search Files",
+  "filesSearch": "Search Artifacts",
   "@filesSearch": {
     "description": "Placeholder."
   },
@@ -6698,7 +6719,7 @@
   "@readRuns": {
     "description": "Goes into readFailed."
   },
-  "readFiles": "the files",
+  "readFiles": "the artifacts",
   "@readFiles": {
     "description": "Goes into readFailed."
   },

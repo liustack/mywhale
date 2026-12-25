@@ -54,7 +54,7 @@ func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 	was := tray()
 	d.world.SetProblem(health.Offline)
 	d.Advance(settle)
-	if was != "等你处理，6 件" || tray() != "等你处理，5 件" {
+	if was != "等你处理，7 件" || tray() != "等你处理，6 件" {
 		t.Errorf("断网前是 %s，断网后是 %s，被断网卡住的那头不该算", was, tray())
 	}
 }

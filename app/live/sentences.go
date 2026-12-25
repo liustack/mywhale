@@ -253,8 +253,9 @@ const maxLost = 3
 
 // losing 说批准以后什么会收不回来。name 是一个路径在这句话里写成什么样。
 func losing(loss engine.Loss, name func(string) string) string {
-	out := ""
+	out, unseen := "", false
 	for _, t := range loss.Things {
+		unseen = unseen || t.Unseen
 		here := len(t.Targets) == 1 && filepath.Clean(t.Targets[0]) == "."
 		var names []string
 		for i, x := range t.Targets {
@@ -265,8 +266,12 @@ func losing(loss engine.Loss, name func(string) string) string {
 			names = append(names, name(x))
 		}
 		what := kit.List(names...)
-		pick := func(named func(string) string, piped func() string) string {
-			if what == "" {
+		// 目标写在命令里就写名字，是前一步找出来的就这么说，都不是就只说会没掉这一类东西。
+		pick := func(named func(string) string, piped, some func() string) string {
+			switch {
+			case t.Unseen:
+				return some()
+			case what == "":
 				return piped()
 			}
 			return named(what)
@@ -281,13 +286,13 @@ func losing(loss engine.Loss, name func(string) string) string {
 		var line string
 		switch t.Kind {
 		case approval.LostFiles:
-			line = pick(locales.ApprovalLostFiles, locales.ApprovalLostFilesPiped)
+			line = pick(locales.ApprovalLostFiles, locales.ApprovalLostFilesPiped, locales.ApprovalLostFilesSome)
 		case approval.LostFound:
 			if line = locales.ApprovalLostFound(what); here {
 				line = locales.ApprovalLostFoundHere()
 			}
 		case approval.LostContent:
-			line = pick(locales.ApprovalLostContent, locales.ApprovalLostContentPiped)
+			line = pick(locales.ApprovalLostContent, locales.ApprovalLostContentPiped, locales.ApprovalLostContentSome)
 		case approval.LostUntracked:
 			line = only(locales.ApprovalLostUntracked())
 		case approval.LostChanges:
@@ -295,11 +300,11 @@ func losing(loss engine.Loss, name func(string) string) string {
 		case approval.LostStash:
 			line = locales.ApprovalLostStash()
 		case approval.LostBranch:
-			line = pick(func(what string) string { return locales.ApprovalLostBranch(len(t.Targets), what) }, locales.ApprovalLostBranchPiped)
+			line = pick(func(what string) string { return locales.ApprovalLostBranch(len(t.Targets), what) }, locales.ApprovalLostBranchPiped, locales.ApprovalLostBranchSome)
 		case approval.LostRemote:
 			line = only(locales.ApprovalLostRemote())
 		case approval.LostRemoteBranch:
-			line = pick(locales.ApprovalLostRemoteBranch, locales.ApprovalLostRemoteBranchPiped)
+			line = pick(locales.ApprovalLostRemoteBranch, locales.ApprovalLostRemoteBranchPiped, locales.ApprovalLostRemoteBranchPiped)
 		default:
 			line = locales.ApprovalLostUnknown()
 		}
@@ -308,8 +313,11 @@ func losing(loss engine.Loss, name func(string) string) string {
 		}
 		out = line
 	}
-	if loss.More {
-		out = locales.ApprovalLostMore(out)
+	switch {
+	case unseen: // 叫人去看命令，就用不着再说可能还有别的
+		return locales.ApprovalLostUnseen(out)
+	case loss.More:
+		return locales.ApprovalLostMore(out)
 	}
 	return out
 }

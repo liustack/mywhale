@@ -10,32 +10,35 @@ import (
 )
 
 // Which commands take something away for good is a list of the common ones, in
-// the forms that are certain. What is not on it, cannot be parsed, or has its
-// target in a variable is not known, and the approval of it looks like any
-// other. The list and the reasons are in docs/architecture.md.
+// the forms that are certain. A command on it counts also when its target is in
+// a variable, then what it hits is not known but that it does is. What is not on
+// the list or cannot be parsed is not known, and the approval of it looks like
+// any other. The list and the reasons are in docs/architecture.md.
 
-// origin says where the text of a word comes from.
-type origin uint8
+// word is one argument with its quotes gone. The parts that are not written in
+// the command are one of the marks below, so that what is written around them
+// can still be read: of="$DISK" is an output, whichever it is.
+type word string
 
+// Two characters that no text has: Unicode keeps them for use inside a program.
 const (
-	fromText    origin = iota // it is written in the command
-	fromBefore                // a step before it gives it, by way of xargs or find
-	fromNowhere               // it is only known once the command runs
+	unknown word = "\uFDD0" // only known once the command runs
+	before  word = "\uFDD1" // given by a step before it, by way of xargs or find
 )
 
-// word is one argument.
-type word struct {
-	text string
-	from origin
+// told says that all of a word is written in the command.
+func (w word) told() bool { return !strings.ContainsAny(string(w), string(unknown+before)) }
+
+// cut is strings.CutPrefix.
+func (w word) cut(prefix string) (word, bool) {
+	rest, ok := strings.CutPrefix(string(w), prefix)
+	return word(rest), ok
 }
 
 // lossOfCommand reads a command as bash would. It runs nothing.
 func lossOfCommand(command string) Loss {
 	var l Loss
 	l.script(command)
-	if l.None() {
-		return Loss{} // More is of use only next to something certain
-	}
 	return l
 }
 
@@ -60,10 +63,10 @@ func (l *Loss) script(src string) {
 
 // command adds what one command takes away, or the one it runs.
 func (l *Loss) command(words []word) {
-	if len(words) == 0 || words[0].from != fromText {
+	if len(words) == 0 || !words[0].told() {
 		return
 	}
-	name, args := path.Base(words[0].text), words[1:]
+	name, args := path.Base(string(words[0])), words[1:]
 	switch name {
 	case "sudo":
 		_, rest, _ := options(args, "-u --user -g --group -h --host -p --prompt -C --close-from -D --chdir -R --chroot -T --command-timeout -U --other-user -r --role -t --type", true)
@@ -93,8 +96,8 @@ func (l *Loss) command(words []word) {
 			l.command(rest[1:]) // after for how long
 		}
 	case "sh", "bash", "zsh", "dash", "ksh":
-		if o, rest, _ := options(args, "-o -O --rcfile --init-file", true); o.any("-c") && len(rest) > 0 && rest[0].from == fromText {
-			l.script(rest[0].text)
+		if o, rest, _ := options(args, "-o -O --rcfile --init-file", true); o.any("-c") && len(rest) > 0 {
+			l.script(string(rest[0])) // the marks in it are words of it, or part of one
 		}
 	case "xargs":
 		l.xargs(args)
@@ -108,6 +111,9 @@ func (l *Loss) command(words []word) {
 		}
 	case "shred":
 		o, rest, _ := options(args, "-n --iterations -s --size --random-source", false)
+		if o.any("--help", "--version") {
+			return
+		}
 		kind := LostContent
 		if o.any("-u", "--remove") {
 			kind = LostFiles
@@ -116,14 +122,14 @@ func (l *Loss) command(words []word) {
 	case "truncate":
 		// To any other size it may as well make a file larger.
 		o, rest, _ := options(args, "-s --size -r --reference", false)
-		if size := o["-s"] + o["--size"]; size != "" && (strings.Trim(size, "0") == "" || size[0] == '-') {
+		if size := o["-s"] + o["--size"]; !o.any("--help", "--version") && size != "" && (strings.Trim(size, "0") == "" || size[0] == '-') {
 			l.add(LostContent, rest, false)
 		}
 	case "dd":
 		var out []word
 		for _, w := range args {
-			if to, ok := strings.CutPrefix(w.text, "of="); ok && !slices.Contains([]string{"/dev/null", "/dev/stdout", "/dev/stderr"}, to) {
-				out = append(out, word{to, w.from})
+			if to, ok := w.cut("of="); ok && !slices.Contains([]word{"/dev/null", "/dev/stdout", "/dev/stderr"}, to) {
+				out = append(out, to)
 			}
 		}
 		l.add(LostContent, out, false)
@@ -140,37 +146,37 @@ func (l *Loss) xargs(args []word) {
 		l.command(marked(rest, mark))
 		return
 	}
-	l.command(append(slices.Clone(rest), word{from: fromBefore}))
+	l.command(append(slices.Clone(rest), before))
 }
 
 // find deletes what it comes upon itself, or has another command do it.
 func (l *Loss) find(args []word) {
-	for len(args) > 0 && len(args[0].text) > 1 && args[0].text[0] == '-' && strings.Trim(args[0].text[1:], "HLPEXdsx") == "" {
+	for len(args) > 0 && len(args[0]) > 1 && args[0][0] == '-' && strings.Trim(string(args[0][1:]), "HLPEXdsx") == "" {
 		args = args[1:]
 	}
-	in := slices.IndexFunc(args, func(w word) bool { return w.text != "" && strings.Contains("-(!", w.text[:1]) })
+	in := slices.IndexFunc(args, func(w word) bool { return w != "" && strings.Contains("-(!", string(w[:1])) })
 	if in < 0 {
 		return
 	}
 	roots, tests := args[:in], args[in:]
 	if in == 0 {
-		roots = []word{{text: "."}}
+		roots = []word{"."}
 	}
 	for i := 0; i < len(tests); i++ {
-		switch tests[i].text {
+		switch tests[i] {
 		case "-delete":
 			l.add(LostFound, roots, false)
 		case "-exec", "-execdir", "-ok", "-okdir":
 			from := i + 1
-			for i++; i < len(tests) && tests[i].text != ";" && (tests[i].text != "+" || tests[i-1].text != "{}"); i++ {
+			for i++; i < len(tests) && tests[i] != ";" && (tests[i] != "+" || tests[i-1] != "{}"); i++ {
 			}
 			var does Loss
 			does.command(marked(tests[from:i], "{}"))
 			for _, x := range does.Things {
-				if x.Kind == LostFiles && x.Targets == nil {
+				if x.Kind == LostFiles && x.Targets == nil && !x.Unseen {
 					l.add(LostFound, roots, false)
 				} else {
-					l.add(x.Kind, plain(x.Targets), x.Targets == nil)
+					l.merge(x)
 				}
 			}
 			l.More = l.More || does.More
@@ -184,7 +190,10 @@ func (l *Loss) git(args []word) {
 		return
 	}
 	args = rest[1:]
-	switch rest[0].text {
+	if o, _, _ := options(args, "", false); o.any("--help") {
+		return
+	}
+	switch rest[0] {
 	case "clean":
 		if o, in, _ := options(args, "-e --exclude", false); o.any("-f", "--force") && !o.any("-n", "--dry-run") {
 			l.add(LostUntracked, in, len(in) == 0)
@@ -204,13 +213,13 @@ func (l *Loss) git(args []word) {
 		if o.any("-p", "--patch") || o.any("-S", "--staged") && !o.any("-W", "--worktree") {
 			return
 		}
-		l.add(LostChanges, paths, false)
+		l.add(LostChanges, listed(o, paths), false)
 	case "rm": // without -f it refuses what git has no copy of
 		if o, paths, _ := options(args, "--pathspec-from-file", false); o.any("-f", "--force") && !o.any("--cached", "-n", "--dry-run") {
-			l.add(LostFiles, paths, false)
+			l.add(LostFiles, listed(o, paths), false)
 		}
 	case "stash":
-		if len(args) > 0 && (args[0].text == "drop" || args[0].text == "clear") {
+		if len(args) > 0 && (args[0] == "drop" || args[0] == "clear") {
 			l.add(LostStash, nil, true)
 		}
 	case "branch":
@@ -234,11 +243,11 @@ func (l *Loss) checkout(args []word) {
 	case paths >= 0:
 		l.add(LostChanges, rest[paths:], false)
 	case o.any("-b", "-B", "--orphan", "-t", "--track", "--detach"):
-	case slices.ContainsFunc(rest, func(w word) bool { return w.from != fromText }):
-		l.More = true
+	case o.any("--pathspec-from-file"):
+		l.add(LostChanges, []word{unknown}, false)
 	case len(rest) > 1: // the first may be the commit to take them from
 		l.add(LostChanges, nil, true)
-	case len(rest) == 1 && (rest[0].text == "." || strings.HasPrefix(rest[0].text, "./") || strings.HasPrefix(rest[0].text, "../")):
+	case len(rest) == 1 && (rest[0] == "." || strings.HasPrefix(string(rest[0]), "./") || strings.HasPrefix(string(rest[0]), "../")):
 		l.add(LostChanges, rest, false)
 	}
 }
@@ -260,22 +269,31 @@ func (l *Loss) push(args []word) {
 		return
 	}
 	for _, ref := range rest[1:] {
-		name, plus := strings.CutPrefix(ref.text, "+")
-		from, to, split := strings.Cut(name, ":")
+		name, plus := ref.cut("+")
+		from, to, split := strings.Cut(string(name), ":")
 		if !split {
 			to = from
 		}
 		to = strings.TrimPrefix(to, "refs/heads/")
 		switch {
 		case split && from == "" && to != "":
-			l.add(LostRemoteBranch, []word{{to, ref.from}}, false)
+			l.add(LostRemoteBranch, []word{word(to)}, false)
 		case force || plus:
-			l.add(LostRemote, []word{{to, ref.from}}, false)
+			l.add(LostRemote, []word{word(to)}, false)
 		}
 	}
 }
 
-// given are the options of a command, each with its value if it takes one.
+// listed adds the files that git reads from a list, if it is told to.
+func listed(o given, paths []word) []word {
+	if o.any("--pathspec-from-file") {
+		return append(paths, unknown)
+	}
+	return paths
+}
+
+// given are the options of a command, each with its value if it takes one. A
+// value that is not told is empty.
 type given map[string]string
 
 func (g given) any(names ...string) bool {
@@ -290,33 +308,39 @@ func options(args []word, valued string, first bool) (o given, rest []word, dash
 	takes := strings.Fields(valued)
 	for i := 0; i < len(args); i++ {
 		w := args[i]
-		value := func() string { // the next word
-			if i++; i < len(args) && args[i].from == fromText {
-				return args[i].text
+		value := func(w word) string {
+			if !w.told() {
+				return ""
+			}
+			return string(w)
+		}
+		next := func() string { // the next word
+			if i++; i < len(args) {
+				return value(args[i])
 			}
 			return ""
 		}
-		switch name, has, eq := strings.Cut(w.text, "="); {
-		case w.from != fromText || len(w.text) < 2 || w.text[0] != '-':
+		switch name, has, eq := strings.Cut(string(w), "="); {
+		case len(w) < 2 || w[0] != '-' || !word(name).told() && w[1] == '-':
 			if first {
 				return o, args[i:], dashes
 			}
 			rest = append(rest, w)
-		case w.text == "--":
+		case w == "--":
 			dashes = len(rest)
 			return o, append(rest, args[i+1:]...), dashes
-		case w.text[1] == '-':
-			if o[name] = has; !eq && slices.Contains(takes, name) {
-				o[name] = value()
+		case w[1] == '-':
+			if o[name] = value(word(has)); !eq && slices.Contains(takes, name) {
+				o[name] = next()
 			}
 		default: // -abc is -a -b -c, up to one that takes the rest as its value
-			for j := 1; j < len(w.text); j++ {
-				name := "-" + w.text[j:j+1]
+			for j := 1; j < len(w); j++ {
+				name := string("-" + w[j:j+1])
 				if o[name] = ""; !slices.Contains(takes, name) {
 					continue
 				}
-				if o[name] = w.text[j+1:]; o[name] == "" {
-					o[name] = value()
+				if o[name] = value(w[j+1:]); j+1 == len(w) {
+					o[name] = next()
 				}
 				break
 			}
@@ -327,28 +351,17 @@ func options(args []word, valued string, first bool) (o given, rest []word, dash
 
 // assigned leaves out the variables set in front of a command.
 func assigned(words []word) []word {
-	for len(words) > 0 && words[0].from == fromText && strings.Contains(words[0].text, "=") {
+	for len(words) > 0 && strings.Contains(string(words[0]), "=") {
 		words = words[1:]
 	}
 	return words
 }
 
-// marked notes which words have a mark in them that is replaced by what the
-// step before gives.
+// marked puts what the step before gives in the place of mark.
 func marked(words []word, mark string) []word {
 	out := slices.Clone(words)
-	for i := range out {
-		if out[i].from == fromText && strings.Contains(out[i].text, mark) {
-			out[i] = word{from: fromBefore}
-		}
-	}
-	return out
-}
-
-func plain(texts []string) []word {
-	out := make([]word, len(texts))
-	for i, t := range texts {
-		out[i].text = t
+	for i, w := range out {
+		out[i] = word(strings.ReplaceAll(string(w), mark, string(before)))
 	}
 	return out
 }
@@ -363,28 +376,29 @@ func read(parts []syntax.WordPart) word {
 			b.WriteString(unescape(p.Value, ""))
 		case *syntax.SglQuoted:
 			if p.Dollar && strings.Contains(p.Value, `\`) {
-				return word{from: fromNowhere}
+				b.WriteString(string(unknown))
+			} else {
+				b.WriteString(p.Value)
 			}
-			b.WriteString(p.Value)
 		case *syntax.DblQuoted:
 			for _, q := range p.Parts {
-				lit, ok := q.(*syntax.Lit)
-				if !ok {
-					return word{from: fromNowhere}
+				if lit, ok := q.(*syntax.Lit); ok {
+					b.WriteString(unescape(lit.Value, "$`\"\\\n"))
+				} else {
+					b.WriteString(string(unknown))
 				}
-				b.WriteString(unescape(lit.Value, "$`\"\\\n"))
 			}
 		case *syntax.ExtGlob:
 			var src bytes.Buffer
 			if syntax.NewPrinter().Print(&src, p) != nil {
-				return word{from: fromNowhere}
+				src.WriteString(string(unknown))
 			}
 			b.Write(src.Bytes())
 		default:
-			return word{from: fromNowhere}
+			b.WriteString(string(unknown))
 		}
 	}
-	return word{text: b.String()}
+	return word(b.String())
 }
 
 // unescape drops the backslashes in front of the characters in only, or of any

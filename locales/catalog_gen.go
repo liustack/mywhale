@@ -1391,7 +1391,7 @@ func (msgs Messages) MenuNewRoutine() string {
 	return Catalog.Format(msgs.locale, "menuNewRoutine", nil)
 }
 
-// MenuAllFiles says "All Files"
+// MenuAllFiles says "All Artifacts"
 // in the language the app shows.
 //
 // Menu item that shows every file this whale made.
@@ -1399,7 +1399,7 @@ func MenuAllFiles() string {
 	return Catalog.Say("menuAllFiles", nil)
 }
 
-// MenuAllFiles says "All Files"
+// MenuAllFiles says "All Artifacts"
 // in the language of msgs.
 //
 // Menu item that shows every file this whale made.
@@ -1503,7 +1503,7 @@ func (msgs Messages) MenuAttach() string {
 	return Catalog.Format(msgs.locale, "menuAttach", nil)
 }
 
-// MenuPeek says "Quick Look Latest File"
+// MenuPeek says "Quick Look Latest Artifact"
 // in the language the app shows.
 //
 // Menu item that previews the newest file the whale made.
@@ -1511,7 +1511,7 @@ func MenuPeek() string {
 	return Catalog.Say("menuPeek", nil)
 }
 
-// MenuPeek says "Quick Look Latest File"
+// MenuPeek says "Quick Look Latest Artifact"
 // in the language of msgs.
 //
 // Menu item that previews the newest file the whale made.
@@ -2309,7 +2309,7 @@ func (msgs Messages) LeafCloseRoutine() string {
 	return Catalog.Format(msgs.locale, "leafCloseRoutine", nil)
 }
 
-// LeafFiles says "Files"
+// LeafFiles says "Artifacts"
 // in the language the app shows.
 //
 // Title of the page with every file a whale made.
@@ -2317,7 +2317,7 @@ func LeafFiles() string {
 	return Catalog.Say("leafFiles", nil)
 }
 
-// LeafFiles says "Files"
+// LeafFiles says "Artifacts"
 // in the language of msgs.
 //
 // Title of the page with every file a whale made.
@@ -2325,7 +2325,7 @@ func (msgs Messages) LeafFiles() string {
 	return Catalog.Format(msgs.locale, "leafFiles", nil)
 }
 
-// LeafCloseFiles says "Close Files"
+// LeafCloseFiles says "Close Artifacts"
 // in the language the app shows.
 //
 // Tooltip of the close button.
@@ -2333,7 +2333,7 @@ func LeafCloseFiles() string {
 	return Catalog.Say("leafCloseFiles", nil)
 }
 
-// LeafCloseFiles says "Close Files"
+// LeafCloseFiles says "Close Artifacts"
 // in the language of msgs.
 //
 // Tooltip of the close button.
@@ -10787,6 +10787,24 @@ func (msgs Messages) ApprovalLostFoundHere() string {
 	return Catalog.Format(msgs.locale, "approvalLostFoundHere", nil)
 }
 
+// ApprovalLostFilesSome says "Delete some files"
+// in the language the app shows.
+//
+// Title of a card. The command deletes files, but it can’t be told from
+// it which. Always goes into approvalLostUnseen.
+func ApprovalLostFilesSome() string {
+	return Catalog.Say("approvalLostFilesSome", nil)
+}
+
+// ApprovalLostFilesSome says "Delete some files"
+// in the language of msgs.
+//
+// Title of a card. The command deletes files, but it can’t be told from
+// it which. Always goes into approvalLostUnseen.
+func (msgs Messages) ApprovalLostFilesSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostFilesSome", nil)
+}
+
 // ApprovalLostContent says "Overwrite {what}"
 // in the language the app shows.
 //
@@ -10819,6 +10837,24 @@ func ApprovalLostContentPiped() string {
 // The same when one before it in the same line finds the files.
 func (msgs Messages) ApprovalLostContentPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostContentPiped", nil)
+}
+
+// ApprovalLostContentSome says "Overwrite some files"
+// in the language the app shows.
+//
+// The same for files whose content is replaced. Always goes into
+// approvalLostUnseen.
+func ApprovalLostContentSome() string {
+	return Catalog.Say("approvalLostContentSome", nil)
+}
+
+// ApprovalLostContentSome says "Overwrite some files"
+// in the language of msgs.
+//
+// The same for files whose content is replaced. Always goes into
+// approvalLostUnseen.
+func (msgs Messages) ApprovalLostContentSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostContentSome", nil)
 }
 
 // ApprovalLostUntracked says "Delete files that Git doesn’t track"
@@ -10901,6 +10937,22 @@ func ApprovalLostBranchPiped() string {
 // The same when one before it in the same line finds the branches.
 func (msgs Messages) ApprovalLostBranchPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostBranchPiped", nil)
+}
+
+// ApprovalLostBranchSome says "Delete some branches"
+// in the language the app shows.
+//
+// The same for Git branches. Always goes into approvalLostUnseen.
+func ApprovalLostBranchSome() string {
+	return Catalog.Say("approvalLostBranchSome", nil)
+}
+
+// ApprovalLostBranchSome says "Delete some branches"
+// in the language of msgs.
+//
+// The same for Git branches. Always goes into approvalLostUnseen.
+func (msgs Messages) ApprovalLostBranchSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostBranchSome", nil)
 }
 
 // ApprovalLostRemote says "Replace commits on the remote"
@@ -11001,6 +11053,26 @@ func ApprovalLostMore(what string) string {
 // same to something that can’t be told in advance.
 func (msgs Messages) ApprovalLostMore(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLostMore", map[string]any{"what": what})
+}
+
+// ApprovalLostUnseen says "{what}, check the command for which ones"
+// in the language the app shows.
+//
+// Title of a card. what is one of the lines before, or several. The command
+// does it for certain, but the title can’t name what it hits, so the
+// reader has to look at the command below.
+func ApprovalLostUnseen(what string) string {
+	return Catalog.Say("approvalLostUnseen", map[string]any{"what": what})
+}
+
+// ApprovalLostUnseen says "{what}, check the command for which ones"
+// in the language of msgs.
+//
+// Title of a card. what is one of the lines before, or several. The command
+// does it for certain, but the title can’t name what it hits, so the
+// reader has to look at the command below.
+func (msgs Messages) ApprovalLostUnseen(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostUnseen", map[string]any{"what": what})
 }
 
 // ApprovalFolder says "Change things in a folder"
@@ -14439,7 +14511,7 @@ func (msgs Messages) RunCardOverlapped(when string) string {
 	return Catalog.Format(msgs.locale, "runCardOverlapped", map[string]any{"when": when})
 }
 
-// FilesHeading says "Files"
+// FilesHeading says "Artifacts"
 // in the language the app shows.
 //
 // Heading in the panel on the right, and VoiceOver name of the page.
@@ -14447,7 +14519,7 @@ func FilesHeading() string {
 	return Catalog.Say("filesHeading", nil)
 }
 
-// FilesHeading says "Files"
+// FilesHeading says "Artifacts"
 // in the language of msgs.
 //
 // Heading in the panel on the right, and VoiceOver name of the page.
@@ -14519,7 +14591,7 @@ func (msgs Messages) FilesEarlier() string {
 	return Catalog.Format(msgs.locale, "filesEarlier", nil)
 }
 
-// FilesSearch says "Search Files"
+// FilesSearch says "Search Artifacts"
 // in the language the app shows.
 //
 // Placeholder.
@@ -14527,7 +14599,7 @@ func FilesSearch() string {
 	return Catalog.Say("filesSearch", nil)
 }
 
-// FilesSearch says "Search Files"
+// FilesSearch says "Search Artifacts"
 // in the language of msgs.
 //
 // Placeholder.
@@ -19091,7 +19163,7 @@ func (msgs Messages) ReadRuns() string {
 	return Catalog.Format(msgs.locale, "readRuns", nil)
 }
 
-// ReadFiles says "the files"
+// ReadFiles says "the artifacts"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -19099,7 +19171,7 @@ func ReadFiles() string {
 	return Catalog.Say("readFiles", nil)
 }
 
-// ReadFiles says "the files"
+// ReadFiles says "the artifacts"
 // in the language of msgs.
 //
 // Goes into readFailed.
