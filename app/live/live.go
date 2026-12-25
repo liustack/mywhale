@@ -82,6 +82,7 @@ func New(c Config) (*Live, error) {
 	}
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	l.drafts.init(l)
+	l.work.none.L = &l.work.mu
 	l.turn.Lock()
 	err := l.reload()
 	l.turn.Unlock()
@@ -97,22 +98,35 @@ func New(c Config) (*Live, error) {
 
 // Start 起引擎。引擎起来时会对账，改掉上次没完的那些而不逐条说，所以完了要重读一遍。
 // 返回错就是引擎没起来。这个错和重读时的错，都从 Services 的 Faults 说出来。
+//
+// 起的时候谁也不能碰引擎：它从一开始就算自己起来了，那时送进去的事会和起的过程撞上。
 func (l *Live) Start(ctx context.Context) error {
-	if err := l.eng.Start(ctx); err != nil {
+	err := l.work.start(func() error {
+		l.turn.Lock()
+		defer l.turn.Unlock()
+		if err := l.eng.Start(ctx); err != nil {
+			return err
+		}
+		l.check("reload", l.reload())
+		return nil
+	})
+	if err != nil {
 		l.faults.tell(plain(fmt.Errorf("引擎没起来：%w", err)))
 		return err
 	}
-	l.turn.Lock()
-	l.check("reload", l.reload())
-	l.turn.Unlock()
+	l.seenEarly()
+	return nil
+}
+
+// seenEarly 补上引擎起来之前看过的那些。
+func (l *Live) seenEarly() {
 	l.mu.Lock()
 	seen := l.unseen
 	l.unseen = map[int64]bool{}
 	l.mu.Unlock()
 	for id := range seen {
-		pod{l}.Seen(id)
+		pod{l}.seen(id, true)
 	}
-	return nil
 }
 
 // Close 把没存的草稿存下，不再听引擎的事。引擎不归它关，要在这之后关。
@@ -381,28 +395,88 @@ func (f *faults) tell(err error) {
 	}
 }
 
-// work 数着正在往引擎里送的话。准备重开应用时先挡住新的。
+// work 数着正在碰引擎的事。引擎正在起时谁也不能碰，准备重开应用时挡住新的话。
 type work struct {
-	mu   sync.Mutex
-	busy int
-	held bool
+	mu       sync.Mutex
+	none     sync.Cond // uses 到了 0
+	uses     int       // 正在碰引擎的
+	busy     int       // 其中正在送话、定事情的，重开要等它们
+	starting bool
+	up       bool // 是这里起的，而且起来了
+	held     bool
 }
 
 var errRestarting = errors.New("正要重开，等它回来再说")
 
-// begin 开始送一件事，done 说送完了。
-func (w *work) begin() (done func(), err error) {
+// use 开始碰一下引擎，done 说碰完了。
+func (w *work) use() (done func(), err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.held {
-		return nil, errRestarting
+	if w.starting {
+		return nil, plain(engine.ErrClosed)
 	}
-	w.busy++
+	w.uses++
 	return func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		w.busy--
+		w.uses--
+		w.none.Broadcast()
 	}, nil
+}
+
+// begin 开始送一件重开之前要送完的事，done 说送完了。
+func (w *work) begin() (done func(), err error) {
+	used, err := w.use()
+	if err != nil {
+		return nil, err
+	}
+	w.mu.Lock()
+	held := w.held
+	if !held {
+		w.busy++
+	}
+	w.mu.Unlock()
+	if held {
+		used()
+		return nil, errRestarting
+	}
+	return func() {
+		w.mu.Lock()
+		w.busy--
+		w.mu.Unlock()
+		used()
+	}, nil
+}
+
+// start 等正在碰的都完了，挡住新的，再叫 f。
+func (w *work) start(f func() error) error {
+	w.mu.Lock()
+	w.starting = true
+	for w.uses > 0 {
+		w.none.Wait()
+	}
+	w.mu.Unlock()
+	err := f()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.starting, w.up = false, err == nil
+	return err
+}
+
+func (w *work) started() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.up
+}
+
+// using 碰一下引擎。
+func (l *Live) using(f func() error) error {
+	done, err := l.work.use()
+	if err != nil {
+		return err
+	}
+	defer done()
+	return plain(f())
 }
 
 // Hold 给更新器用：能不能现在就重开。有鲸鱼在忙就说出是谁在忙什么，

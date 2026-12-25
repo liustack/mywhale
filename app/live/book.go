@@ -58,13 +58,19 @@ func (l *Live) readMemories(whaleID int64) error {
 }
 
 func (b book) Edit(id int64, text string) error {
-	return plain(b.l.eng.EditMemory(b.l.ctx, id, text))
+	return b.l.using(func() error { return b.l.eng.EditMemory(b.l.ctx, id, text) })
 }
-func (b book) Forget(id int64) error  { return plain(b.l.eng.DeleteMemory(b.l.ctx, id)) }
-func (b book) Restore(id int64) error { return plain(b.l.eng.RestoreMemory(b.l.ctx, id)) }
-func (b book) Confirm(id int64) error { return plain(b.l.eng.ConfirmMemory(b.l.ctx, id)) }
+func (b book) Forget(id int64) error {
+	return b.l.using(func() error { return b.l.eng.DeleteMemory(b.l.ctx, id) })
+}
+func (b book) Restore(id int64) error {
+	return b.l.using(func() error { return b.l.eng.RestoreMemory(b.l.ctx, id) })
+}
+func (b book) Confirm(id int64) error {
+	return b.l.using(func() error { return b.l.eng.ConfirmMemory(b.l.ctx, id) })
+}
 func (b book) SetResident(id int64, on bool) error {
-	return plain(b.l.eng.KeepMemoryInView(b.l.ctx, id, on))
+	return b.l.using(func() error { return b.l.eng.KeepMemoryInView(b.l.ctx, id, on) })
 }
 
 // tidies 是整理记录最多列多少次。
@@ -87,5 +93,5 @@ func (b book) Tidies(whaleID int64) []memories.Tidy {
 }
 
 func (b book) UndoTidy(whaleID, id int64) error {
-	return plain(b.l.eng.UndoTidy(b.l.ctx, whaleID, id))
+	return b.l.using(func() error { return b.l.eng.UndoTidy(b.l.ctx, whaleID, id) })
 }

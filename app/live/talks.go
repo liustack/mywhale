@@ -137,9 +137,13 @@ func (t talks) Retry(_, entry int64) error {
 	return plain(t.l.eng.Retry(t.l.ctx, entry))
 }
 
-func (t talks) Undo(_, entry int64) error { return plain(t.l.eng.UndoMemory(t.l.ctx, entry)) }
+func (t talks) Undo(_, entry int64) error {
+	return t.l.using(func() error { return t.l.eng.UndoMemory(t.l.ctx, entry) })
+}
 
-func (t talks) Stop(whaleID int64) error { return plain(t.l.eng.Stop(t.l.ctx, whaleID)) }
+func (t talks) Stop(whaleID int64) error {
+	return t.l.using(func() error { return t.l.eng.Stop(t.l.ctx, whaleID) })
+}
 
 func (t talks) Search(query string, n int) []chat.Hit {
 	l := t.l

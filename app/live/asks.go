@@ -38,7 +38,9 @@ func (d desk) Approve(id int64) error {
 	return nil
 }
 
-func (d desk) Deny(id int64) error { return plain(d.l.eng.Deny(d.l.ctx, id)) }
+func (d desk) Deny(id int64) error {
+	return d.l.using(func() error { return d.l.eng.Deny(d.l.ctx, id) })
+}
 
 func (d desk) Answer(id int64, picked int, reply string) error {
 	done, err := d.l.work.begin()

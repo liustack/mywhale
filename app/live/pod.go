@@ -108,9 +108,9 @@ func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
 }
 
 func (p pod) update(id int64, u engine.WhaleUpdate) error {
-	err := p.l.eng.UpdateWhale(p.l.ctx, id, u)
+	err := p.l.using(func() error { return p.l.eng.UpdateWhale(p.l.ctx, id, u) })
 	p.l.now(dirt{pod: true})
-	return plain(err)
+	return err
 }
 
 func (p pod) Rename(id int64, name string) error {
@@ -131,24 +131,30 @@ func (p pod) Reorder(ids []int64) error {
 			ids = append(ids, w.ID)
 		}
 	}
-	err = p.l.eng.ReorderWhales(p.l.ctx, ids)
+	err = p.l.using(func() error { return p.l.eng.ReorderWhales(p.l.ctx, ids) })
 	p.l.now(dirt{pod: true})
-	return plain(err)
+	return err
 }
 
-func (p pod) Seen(id int64) {
+func (p pod) Seen(id int64) { p.seen(id, false) }
+
+// seen 记下看过了。窗口比引擎先起来，那时的先攒着，late 是起来以后补的那一次。
+func (p pod) seen(id int64, late bool) {
 	l := p.l
 	ms, err := l.eng.Messages(l.ctx, id, 0, 1)
 	if err == nil && len(ms) > 0 {
-		err = l.eng.MarkRead(l.ctx, id, ms[0].ID)
+		err = l.using(func() error { return l.eng.MarkRead(l.ctx, id, ms[0].ID) })
 	}
 	switch {
 	case err == nil:
 		l.now(dirt{pod: true})
-	case errors.Is(err, engine.ErrClosed): // 窗口比引擎先起来，等它起来再说
+	case errors.Is(err, engine.ErrClosed) && !late:
 		l.mu.Lock()
 		l.unseen[id] = true
 		l.mu.Unlock()
+		if l.work.started() { // 就在这一会儿起来了
+			l.seenEarly()
+		}
 	default:
 		l.faults.tell(plain(err))
 	}

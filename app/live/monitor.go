@@ -30,7 +30,7 @@ func (m monitor) Fix(p health.Problem) error {
 	}
 	for engineSays, shown := range problems {
 		if shown == p {
-			return plain(errors.Join(opened, m.l.eng.TryAgain(m.l.ctx, engineSays)))
+			return errors.Join(opened, m.l.using(func() error { return m.l.eng.TryAgain(m.l.ctx, engineSays) }))
 		}
 	}
 	return opened
