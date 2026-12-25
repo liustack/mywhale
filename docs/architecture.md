@@ -289,7 +289,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以自己认。命
 | `rm` `rmdir` `unlink` | 写了目标的都认，`/bin/rm`、`\rm` 也认 | `--help`、`--version` 什么都不删 |
 | `find` | `-delete`，`-exec` 一类里面跑的是名单上的命令。报的是从哪个文件夹找起，没写就是当前文件夹 | `-exec` 里跑别的命令 |
 | `git clean` | 有 `-f` | 没有 `-f` 它不肯删，有 `-n` 只是看看 |
-| `git reset` | `--hard` | 别的都不动文件 |
+| `git reset` | `--hard` | 平常的写法不动文件。`--merge` 会动，太少见，没收 |
 | `git checkout` `git switch` | `-f`，`--discard-changes`，`--` 后面跟文件，`.` 和 `./` 开头的，一个提交加文件 | `git checkout 名字`：可能是换分支，要看仓库才知道 |
 | `git restore` | 会改到文件的 | 只有 `--staged`：文件还在 |
 | `git rm` | 有 `-f` | 没有 `-f` 时没提交过的它不肯删。`--cached` 不动文件 |
