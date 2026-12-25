@@ -117,7 +117,7 @@ func TestASkillThatIsNotThereSaysSo(t *testing.T) {
 		r.Dsh.Faults.SkillsDrop = []string{"weekly"}
 		k := r.skill(weekly("先列要点"), true)
 		r.Sleep(time.Minute)
-		if u := r.use(id, k); u.State != skills.Failed || u.Why != "文件写好了，DeepSeek Harness 却没认它" {
+		if u := r.use(id, k); u.State != skills.Failed || u.Why != "没装上" || u.Detail == "" {
 			t.Errorf("得到 %+v", u)
 		}
 		if p := r.sv.Health.Problem(); p != health.NoSkill || !p.Alone() || health.Short(p) == "" {
@@ -208,7 +208,7 @@ func TestAskingForASkill(t *testing.T) {
 	})
 }
 
-// 单独关过的能回到跟着所有鲸鱼。
+// 单独关过的，拨回和大家一样，就又跟着大家了：以后大家怎么变，它也怎么变。
 func TestASkillFollowsEveryoneAgain(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -220,9 +220,17 @@ func TestASkillFollowsEveryoneAgain(t *testing.T) {
 		if u := r.sv.Skills.Uses(k); len(u) != 1 || !u[0].Own {
 			t.Errorf("单独关掉的是 %+v", u)
 		}
-		r.must(r.sv.Skills.Follow(k, id))
+		r.must(r.sv.Skills.SetForWhale(k, id, true))
 		if u := r.use(id, k); u.Own || u.State == skills.Off {
-			t.Errorf("恢复以后是 %+v", u)
+			t.Errorf("拨回来以后是 %+v", u)
+		}
+		r.must(r.sv.Skills.SetForEveryone(k, false))
+		if u := r.use(id, k); u.State != skills.Off {
+			t.Errorf("大家都关了，它是 %+v", u)
+		}
+		r.must(r.sv.Skills.SetForWhale(k, id, true))
+		if u := r.use(id, k); !u.Own || u.State == skills.Off {
+			t.Errorf("只开给它，它是 %+v", u)
 		}
 	})
 }

@@ -29,7 +29,7 @@ type Text struct {
 	Files []File
 }
 
-// State 是一个技能在一头鲸鱼那里的样子。只有 InForce 能显示成「在用」。
+// State 是一个技能在一头鲸鱼那里的样子。好好的不写字，所以只有 InForce 能什么都不写。
 type State string
 
 const (
@@ -92,7 +92,8 @@ type Library interface {
 	Update(id int64, t Text) error
 	Delete(id int64) error
 	SetForEveryone(id int64, on bool) error
-	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。
+	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。和 SetForEveryone 一样的时候等于 Follow：
+	// 拨回和大家一样，它就又跟着大家。
 	SetForWhale(id, whale int64, on bool) error
 	// Follow 收回一头鲸鱼单独的开关，它从此跟着 SetForEveryone 走。没单独设过的不变。
 	Follow(id, whale int64) error

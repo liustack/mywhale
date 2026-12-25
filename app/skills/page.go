@@ -64,7 +64,7 @@ func (b *Cupboard) Page() *kit.Page {
 		},
 		Action: func() {
 			ui.Show(inside, func() {
-				kit.Button("改…", kit.Plain, func() { b.pen.edit(b.at.Peek()) }).Label("改这个技能")
+				kit.Button("编辑…", kit.Plain, func() { b.pen.edit(b.at.Peek()) })
 			}, func() {
 				ui.Show(func() bool { return len(b.all()) > 0 }, func() { kit.Button("新技能…", kit.Plain, b.pen.fresh) })
 			})
@@ -119,7 +119,7 @@ func whose(k Skill, uses []Use) kit.Mark {
 	}
 	switch {
 	case missed > 0:
-		return kit.Mark{Bad: true, Text: kit.Count1(missed) + " 头没拿到"}
+		return kit.Mark{Bad: true, Text: kit.Count1(missed) + " 头" + kit.NotInForce}
 	case k.Everyone && on == len(uses):
 		return kit.Mark{Text: "所有鲸鱼"}
 	case on == 0:
@@ -178,26 +178,22 @@ func (b *Cupboard) row(id int64) {
 		l.AutoFocus()
 	}
 	l.ContextMenu(func(m *ui.Menu) {
-		m.Item("改…").Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
-		m.Item("删掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
+		m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
+		m.Item("删掉技能").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
 	})
 }
 
 // mark 是一个技能在一头鲸鱼那里的说法。
 func (b *Cupboard) mark(u Use) kit.Mark {
 	switch u.State {
-	case InForce:
-		return kit.Mark{Text: "在用"}
+	case Waiting:
+		return kit.Mark{Text: kit.NextTalk}
 	case Failed:
-		return kit.Mark{Text: "没拿到", Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
-			again := b.lib.Follow // 没单独设过的，再试一次也不要变成单独设过
-			if u.Own {
-				again = func(id, whale int64) error { return b.lib.SetForWhale(id, whale, true) }
-			}
-			kit.Tell("没成", again(u.Skill, u.Whale))
+		return kit.Mark{Text: kit.NotInForce, Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
+			kit.Tell("没成", b.lib.SetForWhale(u.Skill, u.Whale, true))
 		}}
 	}
-	return kit.Mark{Text: "等着，下次说话时拿到"}
+	return kit.Mark{}
 }
 
 // open 是一个技能：什么时候用、开给谁、怎么做、随带的文件。
@@ -222,7 +218,6 @@ func (b *Cupboard) open(id int64) {
 				All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
 				On:  func(whale int64) bool { return use(whale).State != Off },
 				Set: func(whale int64, on bool) error { return b.lib.SetForWhale(id, whale, on) }, Mark: func(whale int64) kit.Mark { return b.mark(use(whale)) },
-				Own: func(whale int64) bool { return use(whale).Own }, Follow: func(whale int64) error { return b.lib.Follow(id, whale) },
 			}.View()
 		})
 		// 全文另外读，改过了再读一遍。
