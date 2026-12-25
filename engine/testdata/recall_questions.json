@@ -94,7 +94,7 @@
 {"id": "ios", "kind": "exact", "ask": "iOS 最低支持到哪个版本？", "search": "iOS 版本", "rival": "io.Reader 版本"},
 {"id": "reader", "kind": "exact", "ask": "io.Reader 的包装写在哪里？", "search": "io.Reader 包装", "rival": "iOS 包装"},
 {"id": "settings", "kind": "exact", "ask": "settings.json 在什么位置？", "search": "settings.json 位置", "rival": "setting 位置"},
-{"id": "setting", "kind": "exact", "ask": "关声音的那个 setting 在什么位置？", "search": "setting 位置", "rival": "settings.json 位置"},
+{"id": "setting", "kind": "exact", "ask": "关声音的那个 setting 挪到哪了？", "search": "setting 声音", "rival": "settings.json 声音"},
 {"id": "news", "kind": "exact", "ask": "news 栏目谁来更新？", "search": "news 栏目", "rival": "new 栏目"},
 {"id": "new", "kind": "exact", "ask": "new 标签什么时候撤？", "search": "new 标签", "rival": "news 标签"},
 {"id": "taxid", "kind": "exact", "tool": "memory_search", "ask": "开发票的税号是多少？", "search": "发票 税号"},

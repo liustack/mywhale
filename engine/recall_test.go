@@ -1,11 +1,13 @@
 package engine_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,13 +25,14 @@ import (
 // Never fit them to what is in recall_talk.json, or to what the search does.
 //
 // How many are right, of 15 or for the exact ones of 21, within the first 3
-// results and within the 8 a search gives when nothing else is asked for, and
-// how many characters those 8 come to on average:
+// results and within the 8 a search gives when nothing else is asked for, how
+// many characters those 8 come to on average, and how often only what the user
+// has changed their mind about was found:
 //
 //	                    same   other  next   changed by     exact  buried inflec never  long
-//	                    words  words  to it         date                  ted    said
-//	newest first        15/15   0/1    0/0    3/6    1/6   21/21   0/0    0/1    0/0    556
-//	what is around it   15/15   0/1    5/5    3/6    1/6   21/21   5/6    0/1    0/0   1062
+//	                    words  words  to it         date                  ted    said        stale
+//	newest first        15/15   0/1    0/0    3/6    1/6   21/21   0/0    0/1    0/0    556     3
+//	what is around it   15/15   0/1    5/5    3/6    1/6   21/21   5/6    0/1    0/0   1062     3
 
 // recallFloor is what each kind of question got when it was last looked at. It
 // only ever goes up. One less can be chance, two less fails. Words that were said
@@ -121,8 +124,8 @@ var (
 )
 
 // recallTalk makes the conversation and the memories.
-func recallTalk(questions []recallQuestion, plants []recallPlant) (talk []recallMessage, memories []recallPlant) {
-	r := rand.New(rand.NewPCG(2026, 12))
+func recallTalk(seed uint64, questions []recallQuestion, plants []recallPlant) (talk []recallMessage, memories []recallPlant) {
+	r := rand.New(rand.NewPCG(seed, 12))
 	first, last := time.Date(2026, 5, 20, 8, 0, 0, 0, time.UTC), time.Date(2026, 12, 19, 22, 0, 0, 0, time.UTC)
 	between := func(a, b time.Time) time.Time { return a.Add(time.Duration(r.Int64N(int64(b.Sub(a))))) }
 	one := func(list []string) string { return list[r.IntN(len(list))] }
@@ -266,7 +269,7 @@ func checkRecall(t *testing.T, questions []recallQuestion, plants []recallPlant,
 		if len(words) >= 3 {
 			several++
 		}
-		sharing, answer := 0, "\x00"
+		sharing, whole, answer := 0, 0, "\x00"
 		if i := slices.IndexFunc(plants, func(p recallPlant) bool { return p.ID == q.ID }); i >= 0 {
 			answer = plants[i].Want
 		} else if q.Kind != neverSaid {
@@ -285,9 +288,15 @@ func checkRecall(t *testing.T, questions []recallQuestion, plants []recallPlant,
 			if n > 0 {
 				sharing++
 			}
+			if n == len(words) && (q.Rival == "" || !strings.Contains(text, strings.Fields(q.Rival)[0])) {
+				whole++
+			}
 			if q.Kind == neverSaid && (n == len(words) || len(words) < 2) {
 				t.Errorf("%q was said after all: %s", q.Search, text)
 			}
+		}
+		if (q.Kind == "same words" || q.Kind == "exact") && whole > 0 {
+			t.Errorf("%q: %d others have all of the words, nothing tells them from the answer", q.Search, whole)
 		}
 		if sharing < 20 {
 			t.Errorf("%q: only %d others share a word with it", q.Search, sharing)
@@ -334,23 +343,40 @@ func plantRecall(w *enginetest.World, whaleID int64, talk []recallMessage, memor
 	w.Must(tx.Commit())
 }
 
-func TestRecall(t *testing.T) {
+// recallScore is how it went: for each kind how many were right within the
+// first 3 results and within 8.
+type recallScore struct {
+	right  map[string][2]int
+	missed map[string][]string
+	stale  int // how often only what no longer holds was found
+	long   int // characters of 8 results, on average
+}
+
+func (s recallScore) String() string {
+	var b strings.Builder
+	for _, k := range recallKinds {
+		fmt.Fprintf(&b, "%2d/%-2d  ", s.right[k][0], s.right[k][1])
+	}
+	return fmt.Sprintf("%s%4d%6d", b.String(), s.long, s.stale)
+}
+
+// recall asks all the questions about the talk of one seed.
+func recall(t *testing.T, seed uint64) recallScore {
+	t.Helper()
 	questions, plants := readRecall[recallQuestion](t, "recall_questions.json"), readRecall[recallPlant](t, "recall_talk.json")
-	talk, memories := recallTalk(questions, plants)
+	talk, memories := recallTalk(seed, questions, plants)
 	checkRecall(t, questions, plants, talk, memories)
 	answers := map[string]recallPlant{}
 	for _, p := range plants {
 		answers[p.ID] = p
 	}
+	score := recallScore{right: map[string][2]int{}, missed: map[string][]string{}}
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.Pretend(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC).Sub(time.Now()))
 		id := w.NewWhale("小蓝", "")
 		plantRecall(w, id, talk, memories)
 		var last int64
 		w.Must(w.DB.QueryRow(`SELECT max(id) FROM messages`).Scan(&last))
-		right := map[string][2]int{}
-		missed := map[string][]string{}
-		stale, length := 0, 0
 		for _, q := range questions {
 			var got [2]string
 			w.Dsh.Play(id, func(turn *enginetest.Turn) {
@@ -362,53 +388,78 @@ func TestRecall(t *testing.T) {
 					if q.From != "" {
 						a["from"], a["to"] = q.From, q.To
 					}
-					tool := q.Tool
-					if tool == "" {
-						tool = "history_search"
-					}
 					var refused bool
-					if got[i], refused = turn.Ours(tool, a); refused {
+					if got[i], refused = turn.Ours(cmp.Or(q.Tool, "history_search"), a); refused {
 						t.Errorf("%s: %s", q.Search, got[i])
 					}
 				}
 			})
 			w.Say(id, q.Ask)
-			n := right[q.Kind]
+			n, answer := score.right[q.Kind], answers[q.ID]
 			for i, text := range got {
-				ok := strings.Contains(text, answers[q.ID].Want)
+				ok := strings.Contains(text, answer.Want)
 				if q.Kind == neverSaid {
 					ok = !claimsAMatch(text)
 				}
 				if ok {
 					n[i]++
+				} else if i == 1 {
+					score.missed[q.Kind] = append(score.missed[q.Kind], q.Search)
 				}
 			}
-			if n[1] == right[q.Kind][1] {
-				missed[q.Kind] = append(missed[q.Kind], q.Search)
+			if answer.Stale != "" && strings.Contains(got[1], answer.Stale) && !strings.Contains(got[1], answer.Want) {
+				score.stale++
 			}
-			if old := answers[q.ID].Stale; old != "" && strings.Contains(got[1], old) && !strings.Contains(got[1], answers[q.ID].Want) {
-				stale++
-			}
-			right[q.Kind] = n
-			length += utf8.RuneCountInString(got[1])
+			score.right[q.Kind] = n
+			score.long += utf8.RuneCountInString(got[1])
 			// The next question comes to the same conversation.
 			_, err := w.DB.Exec(`DELETE FROM messages WHERE id > ?`, last)
 			w.Must(err)
 		}
-		var row strings.Builder
-		for _, k := range recallKinds {
-			n, floor := right[k], recallFloor[k]
-			fmt.Fprintf(&row, "%2d/%-2d  ", n[0], n[1])
-			if n[0] <= floor[0]-2 || n[1] <= floor[1]-2 || (k == "same words" || k == "exact") && n[0] < floor[0] {
-				t.Errorf("%s: %d right within 3 and %d within 8, it was %d and %d", k, n[0], n[1], floor[0], floor[1])
-			}
-		}
-		t.Logf("%s%d", row.String(), length/len(questions))
-		t.Logf("only what no longer holds: %d", stale)
-		for _, k := range recallKinds {
-			t.Logf("missed, %s: %s", k, strings.Join(missed[k], " | "))
-		}
 	})
+	score.long /= len(questions)
+	return score
+}
+
+func TestRecall(t *testing.T) {
+	s := recall(t, 2026)
+	t.Log(s)
+	for _, k := range recallKinds {
+		n, floor := s.right[k], recallFloor[k]
+		every := k == "same words" || k == "exact"
+		if n[0] <= floor[0]-2 || n[1] <= floor[1]-2 || every && n[0] < floor[0] {
+			t.Errorf("%s: %d right within 3 and %d within 8, it was %d and %d", k, n[0], n[1], floor[0], floor[1])
+		}
+		t.Logf("missed, %s: %s", k, strings.Join(s.missed[k], " | "))
+	}
+}
+
+// Where in 3000 messages the answers land is chance, which is worth a question
+// or two. To compare two ways of searching take the average of several, with
+// MYWHALE_RECALL_SEEDS=8 go test ./engine -run TestRecallOnAverage -v.
+func TestRecallOnAverage(t *testing.T) {
+	seeds, err := strconv.Atoi(cmp.Or(os.Getenv("MYWHALE_RECALL_SEEDS"), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seeds == 0 {
+		t.Skip("only to compare two ways of searching")
+	}
+	sum := map[string][2]int{}
+	stale, long := 0, 0
+	for seed := range seeds {
+		s := recall(t, uint64(seed+1))
+		for k, n := range s.right {
+			sum[k] = [2]int{sum[k][0] + n[0], sum[k][1] + n[1]}
+		}
+		stale, long = stale+s.stale, long+s.long
+	}
+	of := func(n int) float64 { return float64(n) / float64(seeds) }
+	var row strings.Builder
+	for _, k := range recallKinds {
+		fmt.Fprintf(&row, "%s %.1f/%.1f, ", k, of(sum[k][0]), of(sum[k][1]))
+	}
+	t.Logf("%s%.0f characters, %.1f times only what no longer holds", row.String(), of(long), of(stale))
 }
 
 // claimsAMatch says whether a result is given as one that fits.
