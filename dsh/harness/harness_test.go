@@ -537,6 +537,7 @@ func TestStopDropsWhatACrashLeft(t *testing.T) {
 	f.send(id, "message-1", engine.Queue)
 	<-reached
 	f.send(id, "message-2", engine.Queue)
+	time.Sleep(dshtest.WriteLag)
 	srv.Crash()
 	until[engine.Gone](f.ear)
 	f.start()
@@ -633,6 +634,13 @@ func TestAMessageSentOnceMoreGetsItsTurn(t *testing.T) {
 		"dsh never had it": {},
 		"dsh had it waiting": {before: func(f *fixture, id string) {
 			f.send(id, "hold", engine.Queue)
+			until[engine.MessageRead](f.ear)
+			f.send(id, "message-2", engine.Queue)
+			time.Sleep(dshtest.WriteLag)
+		}},
+		"dsh had it waiting and did not write it down": {before: func(f *fixture, id string) {
+			f.send(id, "hold", engine.Queue)
+			until[engine.MessageRead](f.ear)
 			f.send(id, "message-2", engine.Queue)
 		}},
 		"the whale was at it": {before: func(f *fixture, id string) {

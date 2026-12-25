@@ -110,7 +110,8 @@ func (s *session) known(m *message) (seen, underway bool) {
 // what waits in its queue, and what this process has had the whale read is in
 // our signals. That leaves:
 //
-//   - It never arrived: the new one is the only one.
+//   - It never arrived, or the process before this one said yes and was killed
+//     before it had written it down: the new one is the only one.
 //   - It waits in the queue, left by a process that is gone: it is taken back
 //     first. If a turn picks it up at that very moment it is not in the queue
 //     any more, and once we are in step with dsh it shows as read. Then there is
