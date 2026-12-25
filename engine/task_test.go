@@ -429,6 +429,25 @@ func TestATaskStopsAtTheLimitOfTheDay(t *testing.T) {
 	})
 }
 
+func TestAFileFromBeforeAnInterruptionCounts(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var path string
+		k := w.StartTask(id, "写", func(t *enginetest.Turn) {
+			path = write(t, "a.txt", "x")
+			now := time.Now() // the disk does not go by the clock of the test
+			os.Chtimes(path, now, now)
+			t.Hang()
+		})
+		w.Sleep(time.Hour)
+		w.Restart()
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": path}) })
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskVerified)
+	})
+}
+
 func TestATaskCannotGiveItselfAHigherLimit(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
