@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,46 @@ func asker(ran *int) enginetest.Scene {
 			t.Say("没删")
 		}
 	}
+}
+
+// Whoever hears of a card and asks what waits for the user is told where the
+// card is. Nothing tells him again.
+func TestACardIsKnownWhenItIsToldOf(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		ask := make(chan struct{})
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			<-ask
+			t.Ask("", "bash", "清掉旧的产物")
+		})
+		w.Say(id, "清理一下")
+		sub := w.Subscribe()
+		defer sub.Close()
+
+		release := sub.Hold()
+		close(ask)
+		var card int64
+		for card == 0 {
+			ms, err := w.Messages(ctx, id, 0, 1)
+			if err != nil {
+				t.Error(err)
+				break
+			}
+			if len(ms) == 1 && ms[0].Ask != nil {
+				card = ms[0].ID
+			}
+			runtime.Gosched()
+		}
+		// It is in the chat, and the engine stands still telling so.
+		var got int64
+		for i := 0; i < 5000 && got == 0; i++ {
+			got = w.Waits().MessageID
+		}
+		release()
+		if got != card {
+			t.Errorf("the card waits at message %d, want %d", got, card)
+		}
+	})
 }
 
 func TestNothingRunsBeforeTheUserApproves(t *testing.T) {

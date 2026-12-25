@@ -944,6 +944,10 @@ func (c *conversation) add(n whale.NewMessage) (int64, bool) {
 		c.check(err)
 		return 0, false
 	}
+	if n.Kind == whale.KindApproval || n.Kind == whale.KindQuestion {
+		// Before it is told of: whoever hears it asks Waiting where the card is.
+		c.e.cards.Store(n.Ref, m.ID)
+	}
 	c.emitMessage(MessageAdded, m)
 	return m.ID, true
 }

@@ -141,10 +141,7 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 // showRequest puts the card of a request into the chat, or finds the one there
 // is.
 func (c *conversation) showRequest(r approval.Request) {
-	id, ok := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: r.Summary, Ref: r.ID, ClientKey: fmt.Sprintf("request-%d", r.ID)})
-	if ok {
-		c.e.cards.Store(r.ID, id)
-	}
+	c.add(whale.NewMessage{Kind: whale.KindApproval, Body: r.Summary, Ref: r.ID, ClientKey: fmt.Sprintf("request-%d", r.ID)})
 }
 
 // closeRequest shows in the chat that a request is decided.
