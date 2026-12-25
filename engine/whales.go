@@ -178,6 +178,7 @@ type Whale struct {
 	// Folders were opened through this whale. All whales may write to them, see
 	// Engine.Folders. They close again with the whale.
 	Folders  []string
+	Computer bool   // it may control the computer, see Engine.Computer
 	Dir      string // its own
 	Status   Status
 	LastText string
@@ -200,9 +201,14 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
+	computers, err := e.computers(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Whale, len(all))
 	for i, w := range all {
 		out[i] = e.viewWhale(w)
+		out[i].Computer = slices.Contains(computers, w.ID)
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
 	}

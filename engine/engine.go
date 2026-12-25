@@ -53,6 +53,8 @@ type Config struct {
 	// ConnectorHTTP and Chrome are those of connector.Config.
 	ConnectorHTTP http.RoundTripper
 	Chrome        string
+	// MacOS is the version of the system, by default the one there is.
+	MacOS string
 
 	SaveEvery      time.Duration   // how often a reply being written is saved
 	StartTimeout   time.Duration   // for dsh to come up
@@ -87,6 +89,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.Secrets == nil {
 		c.Secrets = connector.Keychain{Service: "mywhale"}
+	}
+	if c.MacOS == "" {
+		c.MacOS = systemVersion()
 	}
 	if c.Location == nil {
 		c.Location = time.Local

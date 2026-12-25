@@ -442,6 +442,10 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 	if err != nil {
 		return Setup{}, err
 	}
+	computers, err := e.computers(ctx)
+	if err != nil {
+		return Setup{}, err
+	}
 	var s Setup
 	for _, w := range all {
 		dir := e.whaleDir(w.ID)
@@ -458,7 +462,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
 			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
-			SkillDir: e.skillDir(w.ID),
+			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
 		}
 		if err := e.plugIn(ctx, &s, &p); err != nil {
 			return Setup{}, err
