@@ -30,9 +30,15 @@ func window(t *testing.T, f func(d *desk)) {
 	run(t, func(r *rig) {
 		d := &desk{rig: r}
 		d.open()
-		defer func() { d.ui.Close() }()
+		defer func() { d.shut() }()
 		f(d)
 	})
+}
+
+// shut 关掉窗口。它定的语言要还回去，不然后面没有窗口的测试也跟着说它的。
+func (d *desk) shut() {
+	d.ui.SetLocale("")
+	d.ui.Close()
 }
 
 func (d *desk) open() {
