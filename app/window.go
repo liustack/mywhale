@@ -10,6 +10,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -43,6 +44,7 @@ type Window struct {
 	naming  *whales.Naming
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
+	updates *updates.Desk
 
 	c     *ui.Context
 	saved Saved
@@ -60,7 +62,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		over: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
 		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false),
-		saved: saved,
+		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -115,6 +117,7 @@ func (w *Window) View() {
 	w.c = c
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
+	w.updates.Follow()
 
 	wide := func(least float32) func() bool { return func() bool { return c.Size().Get().Width >= least } }
 	leftFits, rightFits := ui.NewMemo(wide(theme.FoldSidebar)), ui.NewMemo(wide(theme.FoldInspector))
@@ -283,6 +286,7 @@ func (w *Window) sidebar(p *panel) {
 		})
 		w.tray()
 		whales.List(w.Roster, w.at, whales.Actions{Rename: w.naming.Rename, Delete: w.askDelete})
+		w.updates.Row()
 	})
 }
 
@@ -535,6 +539,7 @@ func (w *Window) overlays() {
 	})
 	kit.Dialog(w.asking, theme.SheetSmall, w.farewell)
 	w.jumpDialog()
+	w.updates.Dialogs()
 }
 
 // farewell 是删鲸鱼前问的那一句。默认是留着，回车不会误删。

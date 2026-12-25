@@ -20,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 )
 
@@ -99,7 +100,7 @@ func Empty(now func() time.Time) *World {
 func (w *World) Services() app.Services {
 	return app.Services{
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
-		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Now: w.now,
+		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
 	}
 }

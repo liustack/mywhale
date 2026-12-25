@@ -66,6 +66,7 @@ func (w *Window) Commands() []Group {
 	}
 	return []Group{
 		{MenuApp, []Command{
+			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
 			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings() }},
 		}},
 		{MenuFile, []Command{
