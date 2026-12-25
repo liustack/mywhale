@@ -570,6 +570,9 @@ func (c *conversation) within(err error) {
 			c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, false)
 		case !k.over():
 			c.keepWithin()
+		default: // it still says that it is done, and the card counts that too
+			_, err := c.overLimit(c.e.ctx)
+			c.check(err)
 		}
 		return
 	}

@@ -133,6 +133,25 @@ func TestTaskFromStartToEnd(t *testing.T) {
 	})
 }
 
+// 收了尾还要说一句才算完，那一句也要钱，卡片上的数得跟着走。
+func TestWhatATaskSpendsAfterItsEndIsOnTheCard(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		b := r.board(id)
+		r.StartTask(id, "整理照片", func(t *enginetest.Turn) {
+			t.Spend(100, 0, 100, 1_000_000)
+			t.Done("好了")
+			t.Say("都好了")
+			t.Spend(30, 0, 100, 1_000_000)
+		})
+		r.Sleep(5 * time.Second)
+		if got := b.one(); got.Spent != 130 {
+			t.Errorf("卡片上花了 %d", got.Spent)
+		}
+		b.same()
+	})
+}
+
 func TestStoppedTaskSaysWhatItDid(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
