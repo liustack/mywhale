@@ -1,4 +1,4 @@
-.PHONY: test test-dsh test-memory lint fmt check app release update-key test-update
+.PHONY: test test-dsh test-memory generate lint fmt check app release update-key test-update
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:
@@ -14,6 +14,11 @@ test-dsh:
 test-memory:
 	go vet -tags "dsh memory" ./dsh/harness
 	go test -tags "dsh memory" -count=1 -timeout 60m -v -run '^TestMemory' ./dsh/harness
+
+# After any change in locales/*.json: writes locales/catalog_gen.go, the functions
+# the code takes its words from. The tests fail while the two disagree.
+generate:
+	go tool mygo generate
 
 lint:
 	go vet ./...
