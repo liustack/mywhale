@@ -55,6 +55,8 @@ type Window struct {
 	over        *ui.Signal[bool] // 窗口窄的时候，右栏临时盖在对话上
 	held        *ui.Signal[bool] // 开关栏的按钮正被按着
 	overLeft    *ui.Signal[bool]
+	seat        *ui.Animated     // 胶囊按右栏开到几成来站，平常和右栏一起走
+	parked      *ui.Signal[bool] // 点了胶囊，鼠标还在它上面，它先不走
 
 	leaf    sheaf
 	stage   *chat.Stage
@@ -624,24 +626,39 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 
 // bar 是对话顶上的工具栏，和窗口标题栏是同一条：中间是你在跟谁说话的胶囊，右边是更新和查找。
 //
-// 点胶囊开关右栏，胶囊自己不能动，不然鼠标底下的东西就跑了。所以有右栏可看的时候，
-// 不管它这会儿开没开，都停在它开着时对话的中线上。只有右端的按钮跟着栏边走。
+// 胶囊停在对话此刻的中线上，和右栏一起走。只有点它开关右栏的时候，它先留在鼠标底下，
+// 再点一下点的还是它，等鼠标离开了才滑过去。浏览器关标签页也是这样。右端的按钮一直跟着栏边走。
 func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
-	// kept 是给右栏留的地方，moved 是其中让胶囊往左挪的那部分，剩下的只用来不让胶囊伸到右栏上面。
-	kept := func() float32 {
-		if w.hasMore() && right.fits() {
-			return right.base()
+	w.seat, w.parked = ui.NewAnimated(right.at.Peek(), theme.Slide), ui.NewSignal(false)
+	type stand struct{ open, parked bool }
+	ui.Watch(func() stand { return stand{right.open.Get(), w.parked.Get()} }, func(now, _ stand) {
+		switch {
+		case now.parked:
+			w.seat.Stop()
+		case now.open:
+			w.seat.Set(1)
+		default:
+			w.seat.Set(0)
 		}
-		return 0
+	})
+	type around struct {
+		at         int64
+		size       ui.Size
+		left, more bool
 	}
-	moved := func() float32 { return right.whole(2 * w.yield(kept())) }
+	ui.Watch(func() around { return around{w.at.Get(), w.c.Size().Get(), left.open.Get(), w.hasMore()} }, func(_, _ around) {
+		w.parked.Set(false) // 周围变了，不等鼠标离开
+	})
+	moved := func() float32 { return w.pull(w.seat.Get()) }
+	// over 是右栏的边比胶囊那一份让位还往里多少。胶囊留在原地的时候两边对不上，正的往左挤，负的按钮自己往右走。
+	over := func() float32 { return right.room() - moved() }
 	lead := func() float32 { // 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开
 		return max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM)
 	}
-	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。
+	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。按它站的地方算，留在原地时宽窄也不变。
 	most := func() s.Length {
-		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM+kept()-moved()))
+		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM+right.roomAt(w.seat.Get())-moved()))
 	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
@@ -655,15 +672,33 @@ func (w *Window) bar(left, right *panel) {
 	})).Children(func() {
 		side(s.Start, func() s.Attr { return s.PaddingLeft(lead()) }, func() {})
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule(most) })
-		side(s.End, func() s.Attr { return s.Padding(0, theme.SM+kept()-moved(), 0, theme.SM) }, func() {
-			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return kept() - right.room() })).Children(func() {
-				w.updates.Pill(func() bool { return w.c.Size().Get().Width-left.room()-kept() >= theme.Column })
+		side(s.End, func() s.Attr { return s.Padding(0, theme.SM+max(over(), 0), 0, theme.SM) }, func() {
+			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return max(-over(), 0) })).Children(func() {
+				w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
+					kept := float32(0)
+					if w.hasMore() && right.fits() {
+						kept = right.base()
+					}
+					return w.c.Size().Get().Width-left.room()-kept >= theme.Column
+				})
 				ui.Show(w.hasTalk, func() {
 					kit.Hinted(kit.GlassButton("magnifyingglass", locales.FindLabel(), w.startFind), locales.FindLabel, ui.Cmd, ui.KeyF)
 				})
 			})
 		})
 	})
+}
+
+// unpark 是鼠标离开了胶囊。它被右栏往左挤过的话，从挤到的地方接着走，不先停一下。
+func (w *Window) unpark(capsule ui.Rect) {
+	if !w.parked.Peek() {
+		return
+	}
+	if far := ui.Untrack(func() float32 { return w.pull(1) }); far > 0 {
+		pulled := w.c.Size().Peek().Width + ui.Untrack(w.sides[0].room) - 2*capsule.Center().X
+		w.seat.Jump(max(w.seat.Peek(), min(pulled/far, 1)))
+	}
+	w.parked.Set(false)
 }
 
 // folder 是开关左栏的按钮，钉在红绿灯旁边。栏滑进滑出它都不动，连点两下点的是同一处。
@@ -693,6 +728,18 @@ func (w *Window) capsule(most func() s.Length) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), kit.Recede()).Children(fill)
 	}
 	open := w.sides[1].open
+	hovered := false
+	// 胶囊按下去会缩一点，悬停看的是外面不缩的这一层，不然点在边上就当鼠标走了。
+	still := ui.Row().Style(s.Shrink(1), s.MinWidth(0))
+	still.OnHover(func(in bool) {
+		if hovered = in; !in {
+			w.unpark(still.Bounds())
+		}
+	})
+	toggle := func() {
+		w.parked.Set(hovered)
+		w.toggleRight()
+	}
 	k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
 	who := func() {
 		inside(func() {
@@ -711,27 +758,29 @@ func (w *Window) capsule(most func() s.Length) {
 		}
 		return locales.MenuShowInspector()
 	}
-	ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
-		inbox, more := on[0], on[1]
-		switch {
-		case inbox:
-			shape(ui.Row()).Children(func() {
-				inside(func() {
-					ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
-					ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
+	still.Children(func() {
+		ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
+			inbox, more := on[0], on[1]
+			switch {
+			case inbox:
+				shape(ui.Row()).Children(func() {
+					inside(func() {
+						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
+						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
+					})
 				})
-			})
-		case !more:
-			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
-		default:
-			b := shape(ui.ButtonBase().Label(func() string { return kit.Say(k().Name, w.doing(k()), verb()) }).
-				Expanded(open).OnClick(w.toggleRight)).Style(kit.Tactile)
-			kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
-			b.Children(func() {
-				kit.Sheen(b, w.held, open.Get)
-				who()
-			})
-		}
+			case !more:
+				shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
+			default:
+				b := shape(ui.ButtonBase().Label(func() string { return kit.Say(k().Name, w.doing(k()), verb()) }).
+					Expanded(open).OnClick(toggle)).Style(kit.Tactile)
+				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
+				b.Children(func() {
+					kit.Sheen(b, w.held, open.Get)
+					who()
+				})
+			}
+		})
 	})
 }
 
