@@ -52,6 +52,9 @@ func TestJumpFindsEverything(t *testing.T) {
 		{"跑一遍", "跑一遍构建", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("要它做的")
 		}},
+		{"看完 13", "看完 13 家", func(d *desk) bool { // 后台任务经过里的话
+			return strings.HasPrefix(d.title(t), "东京之行") && d.HasText("关上这段对话") && d.HasText("看完 13 家")
+		}},
 		{"没有这个词", "", nil},
 		{"对账", "对账，", func(d *desk) bool { return item == 1003 }},
 		{"账本", "账本，", func(d *desk) bool { return item == 1103 }},
@@ -82,6 +85,7 @@ func TestJumpFindsEverything(t *testing.T) {
 			}
 		}
 		d.Advance(time.Second)
+		d.tidy(t)
 		if !c.there(d) {
 			t.Errorf("点了「%s」没到地方，在 %q，技能停在第 %d 个", c.row, d.title(t), item)
 		}

@@ -47,6 +47,7 @@ type sheaf struct {
 	over  bool             // 窄窗口里，开它之前右栏本来就盖着，关掉以后留着详情
 	el    ui.Element
 	kept  map[int64]leaf // 每头鲸鱼那边开着的一页，切走再回来还在
+	talk  *chat.Thread   // 画着的是一件长活里的对话，就是它
 }
 
 func newSheaf() sheaf {
@@ -192,7 +193,13 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 func (w *Window) workPage(task int64, paper func() s.Color) {
 	k, _ := w.sv.Tasks.Task(task)
 	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)
-	ui.OnCleanup(stop)
+	w.leaf.talk = t
+	ui.OnCleanup(func() {
+		stop()
+		if w.leaf.talk == t { // 换成另一件时，新的那段可能先画上了
+			w.leaf.talk = nil
+		}
+	})
 	v := w.stage.Beside(theme.PanelInset)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafTaskChat(k.Title)).Children(func() {
 		ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })

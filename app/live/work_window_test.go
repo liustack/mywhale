@@ -2,6 +2,7 @@ package live_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -368,4 +369,54 @@ func TestWindowFiles(t *testing.T) {
 			t.Errorf("点了文件，打开的是 %q", d.opened)
 		}
 	})
+}
+
+// 搜到的话是后台任务经过里的，要落到那一条上：主对话停在它的卡片，经过打开，停在搜到的那句。
+func TestWindowSearchGoesInsideATask(t *testing.T) {
+	const word = "暗号是向日葵"
+	work := func(t *enginetest.Turn) {
+		for i := range 60 {
+			if i == 5 {
+				t.Say(word)
+			}
+			t.Say(fmt.Sprintf("看完第 %d 张", i+1))
+		}
+		t.Done("整理好了")
+	}
+	for name, start := range map[string]func(d *desk, id int64){
+		"交代的": func(d *desk, id int64) { d.hands(id, "整理发票", work) },
+		"例行任务": func(d *desk, id int64) {
+			d.Dsh.PlayTask(id, work)
+			r, err := d.CreateRoutine(context.Background(), id, engine.RoutineSpec{Title: "整理发票", Prompt: "整理", Trigger: engine.RoutineTrigger{Cron: "0 9 * * *"}})
+			d.must(err)
+			_, err = d.RunRoutine(context.Background(), r.ID)
+			d.must(err)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			window(t, func(d *desk) {
+				id := d.main()
+				d.say("早")
+				start(d, id)
+				d.pass(time.Minute)
+				for i := range 20 { // 把卡片顶出去
+					d.say(fmt.Sprintf("闲聊 %d", i))
+				}
+				d.hides(word)
+				if d.group("后台任务：整理发票，它说做完了") {
+					t.Fatal("卡片还在眼前，试不出来")
+				}
+				d.inbox()
+				for range 2 { // 已经开着，再搜一次也一样
+					d.ui.Key(ui.Cmd, ui.KeyK)
+					d.ui.Type("向日葵")
+					d.enter()
+					d.pass(time.Second)
+					d.grouped("后台任务里的对话：整理发票")
+					d.shows(word)
+					d.grouped("后台任务：整理发票，它说做完了")
+				}
+			})
+		})
+	}
 }

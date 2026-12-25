@@ -158,8 +158,10 @@ func (d Draft) Empty() bool { return d.Text == "" && len(d.Attachments) == 0 }
 // Hit 是搜到的一条。
 type Hit struct {
 	Whale, Entry int64
-	Text         string // 提到它的那一段，一行
-	At           time.Time
+	// Task 不是 0，这一条就在那件长活自己的那段对话里，Card 是长活的卡片在主对话的哪一条。
+	Task, Card int64
+	Text       string // 提到它的那一段，一行
+	At         time.Time
 }
 
 // Conversations 是每头鲸鱼的那条对话。

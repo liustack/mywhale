@@ -177,17 +177,20 @@ func (t talks) Search(query string, n int) []chat.Hit {
 	if strings.TrimSpace(query) == "" || n <= 0 {
 		return nil
 	}
-	found, err := l.eng.Search(l.ctx, engine.SearchQuery{Text: query, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n})
-	if err != nil {
+	fail := func(err error) []chat.Hit {
 		l.faults.tell(plain(reading(locales.ReadSearch, err)))
 		return nil
 	}
+	found, err := l.eng.Search(l.ctx, engine.SearchQuery{Text: query, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n})
+	if err != nil {
+		return fail(err)
+	}
+	tasks := map[int64]int64{} // 卡片是哪件长活的
 	var out []chat.Hit
 	for _, f := range found {
 		old, err := l.rewritten(f.Message)
 		if err != nil {
-			l.faults.tell(plain(reading(locales.ReadSearch, err)))
-			return nil
+			return fail(err)
 		}
 		if old {
 			continue // 改过的旧话界面上看不到，点过去是空的
@@ -196,7 +199,18 @@ func (t talks) Search(query string, n int) []chat.Hit {
 		for _, p := range f.Snippet {
 			text.WriteString(p.Text)
 		}
-		out = append(out, chat.Hit{Whale: f.Message.WhaleID, Entry: f.Message.ID, Text: oneLine(text.String()), At: f.Message.At})
+		h := chat.Hit{Whale: f.Message.WhaleID, Entry: f.Message.ID, Card: f.Message.CardID, Text: oneLine(text.String()), At: f.Message.At}
+		if h.Card != 0 {
+			if tasks[h.Card] == 0 {
+				card, err := l.eng.Message(l.ctx, h.Card)
+				if err != nil {
+					return fail(err)
+				}
+				tasks[h.Card] = card.Task.ID
+			}
+			h.Task = tasks[h.Card]
+		}
+		out = append(out, h)
 	}
 	slices.SortStableFunc(out, func(a, b chat.Hit) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.Entry, a.Entry)) })
 	return out

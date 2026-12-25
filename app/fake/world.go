@@ -593,13 +593,23 @@ func (t talks) Search(query string, n int) []chat.Hit {
 	defer t.w.mu.Unlock()
 	var out []chat.Hit
 	for whale, es := range t.w.talks {
-		if whale >= inside {
-			continue
+		var h chat.Hit
+		if h.Whale = whale; whale >= inside {
+			i := slices.IndexFunc(t.w.tasks, func(k tasks.Task) bool { return k.ID == whale-inside })
+			if i < 0 {
+				continue // 平常的一天里没有这件
+			}
+			k := t.w.tasks[i]
+			h.Whale, h.Task = k.Whale, k.ID
+			if i := slices.IndexFunc(t.w.talks[k.Whale], func(e chat.Entry) bool { return e.Kind == chat.Task && e.Task == k.ID }); i >= 0 {
+				h.Card = t.w.talks[k.Whale][i].ID
+			}
 		}
 		for _, e := range es {
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
 			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
-				out = append(out, chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At})
+				h.Entry, h.Text, h.At = e.ID, text, e.At
+				out = append(out, h)
 			}
 		}
 	}
