@@ -224,7 +224,7 @@ func aside(p Plan, zone string) string {
 	case p.Rhythm == Monthly && p.Date > 28:
 		return locales.RoutineShortMonths(p.Date)
 	case p.Rhythm == OnChange:
-		return locales.RoutineOnlyOpen()
+		return locales.RoutineWhileClosed()
 	case zone != "" && p.Rhythm != Once:
 		return locales.RoutineZone(zone)
 	}

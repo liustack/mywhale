@@ -812,7 +812,7 @@
   "routineEveryLabel": "隔几个小时",
   "routineWeekdays": "周几",
   "routineShortMonths": "没有 {day} 号的月份不做",
-  "routineOnlyOpen": "应用开着时才盯着，不看里面的子文件夹",
+  "routineWhileClosed": "应用关着时来的文件，打开后补做一次。不看里面的子文件夹",
   "routineZone": "照 {zone} 的钟点",
   "routineChooseFolder": "选文件夹…",
   "routineOtherFolder": "换一个…",

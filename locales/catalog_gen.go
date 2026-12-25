@@ -13207,20 +13207,20 @@ func (msgs Messages) RoutineShortMonths(day int) string {
 	return Catalog.Format(msgs.locale, "routineShortMonths", map[string]any{"day": day})
 }
 
-// RoutineOnlyOpen says "Works only while mywhale is open. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language the app shows.
 //
 // Below the choice of the folder.
-func RoutineOnlyOpen() string {
-	return Catalog.Say("routineOnlyOpen", nil)
+func RoutineWhileClosed() string {
+	return Catalog.Say("routineWhileClosed", nil)
 }
 
-// RoutineOnlyOpen says "Works only while mywhale is open. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language of msgs.
 //
 // Below the choice of the folder.
-func (msgs Messages) RoutineOnlyOpen() string {
-	return Catalog.Format(msgs.locale, "routineOnlyOpen", nil)
+func (msgs Messages) RoutineWhileClosed() string {
+	return Catalog.Format(msgs.locale, "routineWhileClosed", nil)
 }
 
 // RoutineZone says "Times are in {zone}"

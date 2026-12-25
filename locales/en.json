@@ -4628,8 +4628,8 @@
       }
     }
   },
-  "routineOnlyOpen": "Works only while mywhale is open. Subfolders aren’t watched.",
-  "@routineOnlyOpen": {
+  "routineWhileClosed": "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched.",
+  "@routineWhileClosed": {
     "description": "Below the choice of the folder."
   },
   "routineZone": "Times are in {zone}",

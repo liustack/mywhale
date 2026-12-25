@@ -188,3 +188,30 @@ func TestSettingsFromBeforeAreMadeOne(t *testing.T) {
 		})
 	}
 }
+
+// Routines used to watch only while the application was open, and nothing was
+// kept of what they had seen. The first look after the upgrade takes all there
+// is for old.
+func TestWatchesFromBeforeTakeWhatIsThereForOld(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		put(w, dir, "a.pdf")
+		r := makeRoutine(w, id, watching(dir))
+		for _, s := range []string{`ALTER TABLE routines DROP COLUMN seen`, `DELETE FROM schema_migrations WHERE id = 'routine/0004-seen'`} {
+			if _, err := w.DB.Exec(s); err != nil {
+				t.Fatalf("%s: %v", s, err)
+			}
+		}
+		w.Must(w.Close())
+		put(w, dir, "b.pdf")
+		w.Reopen()
+		wantRuns(w, r.ID, "the first time after the upgrade", 0)
+		put(w, dir, "c.pdf")
+		wantRuns(w, r.ID, "a new file", 1)
+		contains(t, "what it is told", w.Dsh.TaskChat(id)[0].Text, "changed: c.pdf.")
+		w.Must(w.Close())
+		put(w, dir, "d.pdf")
+		w.Reopen()
+		wantRuns(w, r.ID, "one that came while it was closed", 2)
+	})
+}

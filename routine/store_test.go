@@ -84,7 +84,7 @@ func TestCreateRejectsBadDefinitions(t *testing.T) {
 	for _, c := range cases {
 		spec := cronSpec("0 9 * * *")
 		c.edit(&spec)
-		if _, err := e.s.Create(e.ctx, 1, 0, spec); !errors.Is(err, c.want) {
+		if _, err := e.s.Create(e.ctx, 1, 0, spec, nil); !errors.Is(err, c.want) {
 			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
 		}
 	}
@@ -104,10 +104,10 @@ func TestFiftyRoutinesPerWhale(t *testing.T) {
 	for range 50 {
 		last = e.create(cronSpec("0 9 * * *"))
 	}
-	if _, err := e.s.Create(e.ctx, 1, 0, cronSpec("0 9 * * *")); !errors.Is(err, routine.ErrTooMany) {
+	if _, err := e.s.Create(e.ctx, 1, 0, cronSpec("0 9 * * *"), nil); !errors.Is(err, routine.ErrTooMany) {
 		t.Fatalf("51st: err = %v, want ErrTooMany", err)
 	}
-	if _, err := e.s.Create(e.ctx, 2, 0, cronSpec("0 9 * * *")); err != nil {
+	if _, err := e.s.Create(e.ctx, 2, 0, cronSpec("0 9 * * *"), nil); err != nil {
 		t.Fatalf("another whale: %v", err)
 	}
 	if err := e.s.Delete(e.ctx, last.ID); err != nil {
@@ -119,7 +119,7 @@ func TestFiftyRoutinesPerWhale(t *testing.T) {
 func TestMissingRoutine(t *testing.T) {
 	e := newEnv(t)
 	_, getErr := e.s.Get(e.ctx, 9)
-	_, updErr := e.s.Update(e.ctx, 9, cronSpec("0 9 * * *"))
+	_, updErr := e.s.Update(e.ctx, 9, cronSpec("0 9 * * *"), nil)
 	_, nextErr := e.s.Next(e.ctx, 9, e.now)
 	for _, err := range []error{getErr, updErr, nextErr, e.s.Delete(e.ctx, 9), e.s.Pause(e.ctx, 9), e.s.Resume(e.ctx, 9)} {
 		if !errors.Is(err, routine.ErrNotFound) {
@@ -204,7 +204,7 @@ func TestUpdateStartsTheNewScheduleFromNow(t *testing.T) {
 	e.now = start.Add(48 * time.Hour) // 3 March 08:00
 	spec := cronSpec("0 7 * * *")
 	spec.Title = "new title"
-	got, err := e.s.Update(e.ctx, r.ID, spec)
+	got, err := e.s.Update(e.ctx, r.ID, spec, nil)
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}

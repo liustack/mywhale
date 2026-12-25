@@ -23,8 +23,9 @@ type (
 	// RoutineTrigger says when it runs: exactly one field is set.
 	RoutineTrigger = routine.Trigger
 	// Watch is a folder that sets a routine off when files in it are new or
-	// changed. Folders below it do not count, and neither does what changes
-	// while the application is closed.
+	// changed, compared to when the routine was made or let go on. What changes
+	// while the application is closed sets it off once when that opens. Folders
+	// below it do not count.
 	Watch     = routine.Watch
 	RunStatus = routine.Status
 	RunCause  = routine.Cause
@@ -139,7 +140,7 @@ func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, sp
 	if err := e.checkRoutine(&spec); err != nil {
 		return Routine{}, err
 	}
-	r, err := e.routines.Create(ctx, whaleID, messageID, spec)
+	r, err := e.routines.Create(ctx, whaleID, messageID, spec, filesNow(spec.Trigger.Watch))
 	if err != nil {
 		return Routine{}, err
 	}
@@ -176,7 +177,7 @@ func (e *Engine) UpdateRoutine(ctx context.Context, id int64, spec RoutineSpec) 
 	if err := e.checkRoutine(&spec); err != nil {
 		return Routine{}, err
 	}
-	r, err := e.routines.Update(ctx, id, spec)
+	r, err := e.routines.Update(ctx, id, spec, filesNow(spec.Trigger.Watch))
 	if err != nil {
 		return Routine{}, err
 	}
@@ -185,7 +186,7 @@ func (e *Engine) UpdateRoutine(ctx context.Context, id int64, spec RoutineSpec) 
 }
 
 // PauseRoutine stops a routine from coming up, or lets it again. Times that
-// passed meanwhile are not made up.
+// passed and files that came meanwhile are not made up.
 func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	r, err := e.routines.Get(ctx, id)
 	if err != nil {
@@ -194,7 +195,9 @@ func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	if on {
 		err = e.routines.Pause(ctx, id)
 	} else if err = e.back(ctx, r.WhaleID); err == nil {
-		err = e.routines.Resume(ctx, id)
+		if err = e.passOver(ctx, r); err == nil {
+			err = e.routines.Resume(ctx, id)
+		}
 	}
 	if err != nil {
 		return err
@@ -202,6 +205,15 @@ func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	e.events.emit(Event{Kind: WhalesChanged}) // for Whale.StoppedRoutines
 	e.routinesChanged(r.WhaleID)
 	return nil
+}
+
+// passOver takes what is in the folder of a paused routine for old, before it is
+// let go on.
+func (e *Engine) passOver(ctx context.Context, r routine.Routine) error {
+	if !r.Paused || r.Trigger.Watch.Path == "" {
+		return nil
+	}
+	return e.routines.See(ctx, r.ID, r.Trigger.Watch, filesNow(r.Trigger.Watch))
 }
 
 // DeleteRoutine removes a routine and its history. A run under way goes on as

@@ -41,7 +41,7 @@ func cronSpec(expr string) routine.Spec {
 
 func (e *env) create(spec routine.Spec) routine.Routine {
 	e.t.Helper()
-	r, err := e.s.Create(e.ctx, 1, 7, spec)
+	r, err := e.s.Create(e.ctx, 1, 7, spec, nil)
 	if err != nil {
 		e.t.Fatalf("Create: %v", err)
 	}

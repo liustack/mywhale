@@ -3,6 +3,7 @@ package routine
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,6 +15,7 @@ var (
 	ErrDuplicate  = errors.New("routine: a run for this time is already recorded")
 	ErrNotEvent   = errors.New("routine: not an event routine")
 	ErrPaused     = errors.New("routine: paused")
+	ErrOtherWatch = errors.New("routine: watches another folder by now")
 	ErrTransition = errors.New("routine: the run cannot go to that status")
 )
 
@@ -209,9 +211,49 @@ func (s *Store) RunNow(ctx context.Context, routineID int64) (Run, error) {
 	return out, err
 }
 
-// RecordEvent records that a routine's folder changed at the given time. Start
-// the run only if its status is waiting.
-func (s *Store) RecordEvent(ctx context.Context, routineID int64, at time.Time) (Run, error) {
+// Seen gives the files of a watch that are dealt with, nil if none are on
+// record.
+func (s *Store) Seen(ctx context.Context, routineID int64, w Watch) (Files, error) {
+	var seen string
+	err := s.db.QueryRowContext(ctx, `SELECT seen FROM routines WHERE id = ? AND watch_path = ? AND watch_pattern = ?`,
+		routineID, w.Path, w.Pattern).Scan(&seen)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrOtherWatch
+	}
+	if err != nil || seen == "" {
+		return nil, err
+	}
+	var out Files
+	if err := json.Unmarshal([]byte(seen), &out); err != nil {
+		return nil, fmt.Errorf("routine %d: files: %w", routineID, err)
+	}
+	return out, nil
+}
+
+// See counts the files of a watch as dealt with, without a run.
+func (s *Store) See(ctx context.Context, routineID int64, w Watch, files Files) error {
+	return see(ctx, s.db, routineID, w, files)
+}
+
+func see(ctx context.Context, x interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, routineID int64, w Watch, files Files) error {
+	seen, err := files.encode()
+	if err != nil {
+		return err
+	}
+	err = mustChange(x.ExecContext(ctx, `UPDATE routines SET seen = ? WHERE id = ? AND watch_path = ? AND watch_pattern = ?`,
+		seen, routineID, w.Path, w.Pattern))
+	if errors.Is(err, ErrNotFound) {
+		return ErrOtherWatch
+	}
+	return err
+}
+
+// RecordEvent records that a routine's folder changed at the given time, and
+// counts the files as dealt with. It does both or neither, so that no file is
+// passed over without a record. Start the run only if its status is waiting.
+func (s *Store) RecordEvent(ctx context.Context, routineID int64, w Watch, files Files, at time.Time) (Run, error) {
 	var out Run
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		r, err := getRoutine(ctx, tx, routineID)
@@ -222,6 +264,9 @@ func (s *Store) RecordEvent(ctx context.Context, routineID int64, at time.Time) 
 			return ErrNotEvent
 		case r.Paused:
 			return ErrPaused
+		}
+		if err := see(ctx, tx, routineID, w, files); err != nil {
+			return err
 		}
 		out, err = s.record(ctx, tx, Run{RoutineID: routineID, DueAt: at, Trigger: TriggerEvent, Status: StatusWaiting})
 		return err

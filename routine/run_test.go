@@ -2,6 +2,7 @@ package routine_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -176,7 +177,7 @@ func TestOnceRunsOnce(t *testing.T) {
 		}
 		// Its title can still be edited after it is over.
 		spec.Title = "renamed"
-		if _, err := e.s.Update(e.ctx, r.ID, spec); err != nil {
+		if _, err := e.s.Update(e.ctx, r.ID, spec, nil); err != nil {
 			t.Fatalf("%s: Update: %v", name, err)
 		}
 	}
@@ -247,9 +248,11 @@ func TestRunNow(t *testing.T) {
 	}
 }
 
+var inbox = routine.Watch{Path: "/inbox"}
+
 func watchSpec() routine.Spec {
 	s := cronSpec("")
-	s.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/inbox"}}
+	s.Trigger = routine.Trigger{Watch: inbox}
 	return s
 }
 
@@ -257,15 +260,15 @@ func TestRecordEvent(t *testing.T) {
 	e := newEnv(t)
 	r := e.create(watchSpec())
 	e.now = at(1, 10, 0)
-	run, err := e.s.RecordEvent(e.ctx, r.ID, at(1, 9, 59))
+	run, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{}, at(1, 9, 59))
 	if err != nil || run.Trigger != routine.TriggerEvent || run.Status != routine.StatusWaiting {
 		t.Fatalf("RecordEvent = %+v, %v", run, err)
 	}
 	wantTime(t, run.DueAt, at(1, 9, 59))
-	if _, err := e.s.RecordEvent(e.ctx, r.ID, at(1, 9, 59)); !errors.Is(err, routine.ErrDuplicate) {
+	if _, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{}, at(1, 9, 59)); !errors.Is(err, routine.ErrDuplicate) {
 		t.Fatalf("same event: err = %v, want ErrDuplicate", err)
 	}
-	second, err := e.s.RecordEvent(e.ctx, r.ID, at(1, 10, 0))
+	second, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{}, at(1, 10, 0))
 	if err != nil || second.Status != routine.StatusSkippedOverlap {
 		t.Fatalf("while waiting = %+v, %v", second, err)
 	}
@@ -275,12 +278,91 @@ func TestRecordEvent(t *testing.T) {
 	if err := e.s.Pause(e.ctx, r.ID); err != nil {
 		t.Fatalf("Pause: %v", err)
 	}
-	if _, err := e.s.RecordEvent(e.ctx, r.ID, at(2, 0, 0)); !errors.Is(err, routine.ErrPaused) {
+	if _, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{}, at(2, 0, 0)); !errors.Is(err, routine.ErrPaused) {
 		t.Fatalf("paused: err = %v", err)
 	}
 	timed := e.create(cronSpec("0 9 * * *"))
-	if _, err := e.s.RecordEvent(e.ctx, timed.ID, at(2, 0, 0)); !errors.Is(err, routine.ErrNotEvent) {
+	if _, err := e.s.RecordEvent(e.ctx, timed.ID, inbox, routine.Files{}, at(2, 0, 0)); !errors.Is(err, routine.ErrNotEvent) {
 		t.Fatalf("timed: err = %v", err)
+	}
+}
+
+func (e *env) seen(id int64, w routine.Watch) routine.Files {
+	e.t.Helper()
+	files, err := e.s.Seen(e.ctx, id, w)
+	if err != nil {
+		e.t.Fatalf("Seen: %v", err)
+	}
+	return files
+}
+
+// A look that nobody took is not an empty folder: with the first, everything is
+// old, with the second, everything is new.
+func TestFilesOfAWatch(t *testing.T) {
+	e := newEnv(t)
+	if got := e.seen(e.create(watchSpec()).ID, inbox); got != nil {
+		t.Errorf("nobody looked: %#v", got)
+	}
+	r, err := e.s.Create(e.ctx, 1, 0, watchSpec(), routine.Files{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := e.seen(r.ID, inbox); got == nil || len(got) != 0 {
+		t.Errorf("an empty folder: %#v", got)
+	}
+	was := routine.Files{"三月.pdf": "1 2"}
+	if err := e.s.See(e.ctx, r.ID, inbox, was); err != nil {
+		t.Fatal(err)
+	}
+
+	// The same folder keeps its files, whatever comes with the change.
+	spec := watchSpec()
+	spec.Title = "other"
+	if _, err := e.s.Update(e.ctx, r.ID, spec, routine.Files{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.seen(r.ID, inbox); !maps.Equal(got, was) {
+		t.Errorf("after another title: %v", got)
+	}
+	spec.Trigger.Watch.Pattern = "*.pdf"
+	if _, err := e.s.Update(e.ctx, r.ID, spec, routine.Files{"a": "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.seen(r.ID, spec.Trigger.Watch); !maps.Equal(got, routine.Files{"a": "1"}) {
+		t.Errorf("after another pattern: %v", got)
+	}
+
+	// What was seen of the folder before says nothing about this one.
+	_, seenErr := e.s.Seen(e.ctx, r.ID, inbox)
+	_, runErr := e.s.RecordEvent(e.ctx, r.ID, inbox, was, start)
+	for _, err := range []error{seenErr, runErr, e.s.See(e.ctx, r.ID, inbox, was)} {
+		if !errors.Is(err, routine.ErrOtherWatch) {
+			t.Errorf("err = %v, want ErrOtherWatch", err)
+		}
+	}
+	if got := e.runs(r.ID); len(got) != 0 {
+		t.Errorf("runs: %+v", got)
+	}
+}
+
+// Files count as dealt with only together with the record of a run.
+func TestFilesAndTheirRunAreRecordedTogether(t *testing.T) {
+	e := newEnv(t)
+	r, err := e.s.Create(e.ctx, 1, 0, watchSpec(), routine.Files{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{"a": "1"}, start); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.seen(r.ID, inbox); !maps.Equal(got, routine.Files{"a": "1"}) {
+		t.Errorf("after a run: %v", got)
+	}
+	if _, err := e.s.RecordEvent(e.ctx, r.ID, inbox, routine.Files{"a": "1", "b": "1"}, start); !errors.Is(err, routine.ErrDuplicate) {
+		t.Fatalf("same time: err = %v, want ErrDuplicate", err)
+	}
+	if got := e.seen(r.ID, inbox); len(got) != 1 {
+		t.Errorf("without a record: %v", got)
 	}
 }
 
@@ -418,7 +500,7 @@ func TestOldRunsArePruned(t *testing.T) {
 		e := newEnv(t, c.opts...)
 		r := e.create(cronSpec("0 9 * * *"))
 		other := e.create(watchSpec())
-		if _, err := e.s.RecordEvent(e.ctx, other.ID, start); err != nil {
+		if _, err := e.s.RecordEvent(e.ctx, other.ID, inbox, routine.Files{}, start); err != nil {
 			t.Fatalf("RecordEvent: %v", err)
 		}
 		for i := range c.keep + 4 {
@@ -458,7 +540,7 @@ func TestListAndDeleteWhale(t *testing.T) {
 	e := newEnv(t)
 	a := e.create(cronSpec("0 9 * * *"))
 	b := e.create(watchSpec())
-	other, err := e.s.Create(e.ctx, 2, 0, cronSpec("0 9 * * *"))
+	other, err := e.s.Create(e.ctx, 2, 0, cronSpec("0 9 * * *"), nil)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}

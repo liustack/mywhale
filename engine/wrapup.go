@@ -98,11 +98,20 @@ func (e *Engine) ComeBack(ctx context.Context, id int64) error { return e.back(c
 
 // SettleRoutines is the answer of the user to whether the routines go on that
 // stopped when the whale was wrapped up. Either way Whale.StoppedRoutines is 0
-// afterwards. Times that passed meanwhile are not made up.
+// afterwards. Times that passed and files that came meanwhile are not made up.
 func (e *Engine) SettleRoutines(ctx context.Context, whaleID int64, goOn bool) error {
 	if goOn {
 		if err := e.back(ctx, whaleID); err != nil {
 			return err
+		}
+		all, err := e.routines.List(ctx, whaleID, e.now())
+		if err != nil {
+			return err
+		}
+		for _, r := range all { // one the user paused is looked at again when that ends
+			if err := e.passOver(ctx, r.Routine); err != nil {
+				return err
+			}
 		}
 	}
 	if err := e.routines.Settle(ctx, whaleID, goOn); err != nil {
