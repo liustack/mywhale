@@ -17,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/whale"
@@ -62,6 +63,11 @@ type pod struct {
 
 func realPod(t *testing.T, limit time.Duration) *pod {
 	h, root := real(t)
+	return newPod(t, limit, h, root)
+}
+
+func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) *pod {
+	t.Helper()
 	bin := filepath.Join(root, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)

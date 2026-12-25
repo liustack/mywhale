@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/dsh"
+	"github.com/liustack/mywhale/dsh/dshtest"
 )
 
 // These run the real dsh with a model we play, because they need to know to the
@@ -24,15 +25,15 @@ func sendReal(t *testing.T, s *dsh.Session, id string, steer bool) {
 
 // answer is a model call the test has to answer.
 type answer struct {
-	*modelReply
+	*dshtest.Reply
 	request string
 	done    chan struct{}
 }
 
-func playByHand(fake *fakeDeepSeek) <-chan answer {
+func playByHand(fake *dshtest.Model) <-chan answer {
 	calls := make(chan answer)
-	fake.play = func(w *modelReply, request string) {
-		a := answer{modelReply: w, request: request, done: make(chan struct{})}
+	fake.Play = func(w *dshtest.Reply, request string) {
+		a := answer{Reply: w, request: request, done: make(chan struct{})}
 		calls <- a
 		<-a.done
 	}
@@ -40,8 +41,8 @@ func playByHand(fake *fakeDeepSeek) <-chan answer {
 }
 
 func (a answer) finish(text string) {
-	a.say(text)
-	a.end("end_turn")
+	a.Say(text)
+	a.End("end_turn")
 	close(a.done)
 }
 
@@ -53,9 +54,9 @@ func TestRealLateSteerIsReadInTheSameTurn(t *testing.T) {
 	s := realSession(t, realStart(t, r.cfg))
 	sendReal(t, s, "a", false)
 	first := <-calls
-	first.say("one")
+	first.Say("one")
 	sendReal(t, s, "b", true)
-	first.end("end_turn")
+	first.End("end_turn")
 	close(first.done)
 	second := <-calls
 	if !strings.Contains(second.request, "message b") {
@@ -77,7 +78,7 @@ func TestRealFailureLeavesTheQueue(t *testing.T) {
 	first := <-calls
 	sendReal(t, s, "steered", true)
 	sendReal(t, s, "queued", false)
-	first.refuse(400, "invalid_request_error")
+	first.Refuse(400, "invalid_request_error")
 	close(first.done)
 	if end := await(t, s, func(dsh.TurnEnded) bool { return true }); end.Outcome != dsh.Failed {
 		t.Fatalf("end = %+v", end)
@@ -210,12 +211,12 @@ func TestRealStopLeavesNothing(t *testing.T) {
 	s := realSession(t, realStart(t, r.cfg))
 	sendReal(t, s, "a", false)
 	first := <-calls
-	first.call("bash", `{"command":"sleep 77","description":"x","run_in_background":true}`)
-	first.end("tool_use")
+	first.Call("bash", `{"command":"sleep 77","description":"x","run_in_background":true}`)
+	first.End("tool_use")
 	close(first.done)
 	await(t, s, func(dsh.BackgroundStarted) bool { return true })
 	second := <-calls
-	second.say("half")
+	second.Say("half")
 	await(t, s, func(dsh.TextDelta) bool { return true })
 	sendReal(t, s, "b", true)
 	sendReal(t, s, "c", false)
