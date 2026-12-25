@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -30,6 +31,63 @@ func TestFirstLaunchAsksForAName(t *testing.T) {
 	d.press(0, ui.KeyEnter)
 	if !d.HasText("你好") {
 		t.Error("建完应当能直接说话")
+	}
+}
+
+// 没装 DeepSeek Harness 是唯一挡在前面的一步，起名字的小窗口不能盖住它。装好了再问名字，写了一半的还在。
+func TestFirstLaunchSaysWhatIsMissingFirst(t *testing.T) {
+	world := fake.Empty(func() time.Time { return noon })
+	d := open(t, setup{world: world})
+	d.Type("小")
+	world.SetProblem(health.Missing)
+	d.Advance(time.Second)
+	if d.HasText("创建") {
+		t.Fatalf("起名字的小窗口盖住了要先装的东西：%q", d.Texts())
+	}
+	if !d.HasText("先装 DeepSeek Harness") {
+		t.Fatalf("没说要先装什么：%q", d.Texts())
+	}
+	world.SetProblem(health.None)
+	d.Advance(time.Second)
+	d.Type("鲸")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
+		t.Fatalf("装好以后应当接着起名字，在 %q", got)
+	}
+}
+
+// remedy 记下界面要它修什么。
+type remedy struct {
+	health.Monitor
+	asked []health.Problem
+}
+
+func (r *remedy) Fix(p health.Problem) error { r.asked = append(r.asked, p); return nil }
+
+// 出去下载或登录，回来自己再试一次，不用再点那颗按钮。只试一次。
+func TestComingBackTriesAgain(t *testing.T) {
+	for p, button := range map[health.Problem]string{health.Missing: "去下载", health.SignedOut: "去登录"} {
+		world := fake.New(func() time.Time { return noon }, 0)
+		sv := world.Services()
+		r := &remedy{Monitor: sv.Health}
+		sv.Health = r
+		tt := ui.NewTesterWith(app.NewWindow(sv, app.Saved{}).View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+		world.SetProblem(p)
+		tt.Advance(time.Second)
+		if err := tt.Click(button); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			tt.SetWindowActive(false)
+			tt.Advance(time.Second)
+			tt.SetWindowActive(true)
+			tt.Advance(time.Second)
+		}
+		// 头一次是出去，回来那次是再试。再试又没好，要你再点。
+		if want := []health.Problem{p, p}; !slices.Equal(r.asked, want) {
+			t.Errorf("%s：叫了 %q，应当是 %q", p, r.asked, want)
+		}
+		tt.Close()
 	}
 }
 
