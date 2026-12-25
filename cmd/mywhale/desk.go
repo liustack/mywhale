@@ -1,0 +1,124 @@
+package main
+
+import (
+	"log"
+	"sync"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/theme"
+)
+
+// desk 是开着的主窗口和它要记住的东西。
+type desk struct {
+	model    *app.Window
+	win      *mygo.Window
+	settings *mygo.Window
+	state    string
+	summoner string // 正注册着的全局快捷键
+	shown    func() // 第一次显示出来时叫一次
+}
+
+func (d *desk) open() {
+	d.model.PickFiles = func() []string {
+		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Multiple: true, ButtonLabel: "添加"})
+		if err != nil {
+			return nil // 取消也走这里
+		}
+		return files
+	}
+	d.model.Settings = d.openSettings
+	d.win = mygo.NewWindow(mygo.WindowOptions{
+		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
+		TitleBarStyle: mygo.TitleBarHiddenInset,
+		Vibrancy:      mygo.VibrancySidebar,
+		StateKey:      "main",
+		Content:       ui.View(d.model.View),
+	})
+	d.win.OnClose(func(e *mygo.CloseEvent) {
+		if !e.Quitting {
+			e.PreventDefault()
+			d.keep()
+			d.win.Hide()
+		}
+	})
+	d.win.OnBlur(d.keep)
+	d.win.OnShow(sync.OnceFunc(d.shown))
+	if k := d.model.Summon(); !k.IsZero() {
+		if err := d.bind(k); err != nil {
+			log.Println("全局快捷键没注册上：", err)
+		}
+	}
+}
+
+func (d *desk) summon() {
+	if d.win != nil {
+		d.win.Show()
+		d.win.Focus()
+	}
+}
+
+// keep 把窗口此刻的样子存下来。
+func (d *desk) keep() {
+	if d.win == nil {
+		return
+	}
+	d.win.Update(func() {
+		if err := d.model.Now().Save(d.state); err != nil {
+			log.Println("窗口的样子没存下来：", err)
+		}
+	})
+}
+
+// bind 换掉全局快捷键。零值是不要了。
+func (d *desk) bind(k ui.KeyShortcut) error {
+	if d.summoner != "" {
+		mygo.GlobalShortcut.Unregister(d.summoner)
+		d.summoner = ""
+	}
+	if k.IsZero() {
+		return nil
+	}
+	acc := k.Accelerator()
+	if err := mygo.GlobalShortcut.Register(acc, func() {
+		// 已经在最前面就收起来，再按一次又回来。
+		if d.win.IsFocused() {
+			d.win.Hide()
+			return
+		}
+		d.summon()
+	}); err != nil {
+		return err
+	}
+	d.summoner = acc
+	return nil
+}
+
+func (d *desk) openSettings() {
+	if d.settings != nil {
+		d.settings.Show()
+		d.settings.Focus()
+		return
+	}
+	v := &app.Settings{
+		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text,
+		SetSummon: func(k ui.KeyShortcut) error {
+			if err := d.bind(k); err != nil {
+				return err
+			}
+			d.model.SetSummon(k)
+			return nil
+		},
+		SetLogin: mygo.App.SetOpenAtLogin,
+	}
+	v.Recording = func(on bool) {
+		if on {
+			d.bind(ui.KeyShortcut{})
+		} else if d.summoner == "" {
+			d.bind(d.model.Summon())
+		}
+	}
+	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: 460, Height: 236, DisableResize: true, Content: ui.View(v.View)})
+	d.settings.OnClosed(func() { d.settings = nil })
+}
