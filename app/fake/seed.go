@@ -43,8 +43,8 @@ func (w *World) seed(history int) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 
 	w.enlist([]whales.Whale{
-		{ID: Main, Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
-		{ID: Release, Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
+		{ID: Main, Dir: w.at(project), Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
+		{ID: Release, Dir: w.at(site), Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
 		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
 		{ID: Practice, Name: "练口语", Duty: "每天陪我练二十分钟英语", State: whales.Done, Last: "错句本整理好了", LastAt: ago(2 * time.Hour), Unread: 2},
@@ -143,7 +143,7 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 		{Do: chat.DeedSearch, Object: "滚动 帧耗时", Took: 400 * time.Millisecond, Output: "在 3 个文件里找到 9 处"},
 		{Do: chat.DeedRun, Object: "go test ./app -run TestScroll", Took: 6200 * time.Millisecond, Output: "ok  \tapp\t5.914s\np50 1.4ms  p95 4.4ms  max 6.4ms"},
 	}}})
-	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。README 里有三处说得比测试结果满，译之前先按实测改：\n\n" +
+	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。`README.md` 里有三处说得比测试结果满，译之前先按实测改：\n\n" +
 		"| 原来写的 | 实测 | 改成 |\n| --- | --- | --- |\n| 滚动不掉帧 | 最慢一帧 6.4 毫秒 | 每帧不到 7 毫秒 |\n| 启动快一倍 | 1.36 秒降到 0.23 秒 | 启动从 1.36 秒降到 0.23 秒 |\n| 支持所有系统 | 只测过 macOS 26 和 27 | 写明这两个版本 |\n\n" +
 		"「支持所有系统」这句最好别留。照着装却装不上的人，头一个怪的就是 README。"})
 	add(92*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "对，写清楚。另外跟东京之行说一声，酒店要能洗衣服。"})

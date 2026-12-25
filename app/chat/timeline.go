@@ -55,7 +55,6 @@ type Stage struct {
 	// Found 标出找到的字，没在找就是空的。
 	Found *ui.TextHighlight
 
-	md   markdown.Options
 	from *Stage
 }
 
@@ -63,17 +62,6 @@ type Stage struct {
 func (v *Stage) Beside(inset float32) *Stage {
 	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
-}
-
-// Options 是鲸鱼的话怎么排，全部对话共用一份。
-func (v *Stage) options() *markdown.Options {
-	if v.from != nil {
-		return v.from.options()
-	}
-	if v.md.Theme == nil {
-		v.md = markdown.Options{PreserveLineBreaks: true, ShareSelection: true, Theme: theme.Markdown()}
-	}
-	return &v.md
 }
 
 // headroom 是对话顶上给工具栏让出的地方，加上内容淡出去的那一截。
@@ -98,6 +86,7 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 			return s.Padding(headroom+top(), v.inset(), v.Foot.Get()+theme.LG, v.inset())
 		}))
 	})
+	v.verify(t)
 	t.restore()
 	t.say = ui.Current().Announce
 	ui.OnCleanup(func() { t.list, t.say = nil, nil })
@@ -246,7 +235,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 						if e.Text != "" {
 							ui.Text(e.Text).Style(theme.Body, theme.Passage)
 						}
-						v.files(t, e.Files)
+						v.handed(t, e.Files)
 					})
 				case Notice:
 					if e.Matter != nil && v.Roster != nil {
@@ -427,7 +416,7 @@ func (v *Stage) theirs(t *Thread, l *line) {
 		}).Role(ui.RoleStatus)
 	}, func() {
 		ui.Box().Style(s.Width(s.Fill)).Children(func() {
-			markdown.Stream(l.text, l.done, v.options()).Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
+			markdown.Stream(l.text, l.done, v.options(t)).Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
 		}).ContextMenu(v.menu(t, l))
 	})
 }
@@ -538,8 +527,8 @@ func (v *Stage) handoff(here int64, h Handover) {
 	})
 }
 
-// files 是鲸鱼一次交的几个文件，一张卡里一个一行。点一下就地看，或者拖走。不在了的变淡，说明白，后来又改过的也说。
-func (v *Stage) files(t *Thread, fs []artifacts.File) {
+// handed 是鲸鱼一次交的几个文件，一张卡里一个一行。点一下就地看，或者拖走。不在了的变淡，说明白，后来又改过的也说。
+func (v *Stage) handed(t *Thread, fs []artifacts.File) {
 	if len(fs) == 0 {
 		return
 	}
@@ -563,22 +552,6 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 			}), func() []files.File { return v.around(t) }).Description(under)
 		}
 	})
-}
-
-// around 是这段对话里看得见的文件，按出现的先后：你带来的、它交的、后台任务拿来作证的。看其中一个时左右翻的就是它们。
-func (v *Stage) around(t *Thread) (out []files.File) {
-	for _, l := range t.lines.Peek() {
-		e := l.entry.Peek()
-		for _, a := range e.Attachments {
-			out = append(out, a.look())
-		}
-		out = append(out, artifacts.Looks(e.Files)...)
-		if l.kind == Task {
-			k, _ := v.Board.Task(e.Task)
-			out = append(out, k.Files()...)
-		}
-	}
-	return out
 }
 
 // notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。

@@ -38,6 +38,8 @@ type Whale struct {
 	// Stopped 是那时停下的例行任务里，还有几个没问过你要不要接着。
 	Archived bool
 	Stopped  int
+	// Dir 是它的文件夹，话里相对的路径从那里算起。
+	Dir string
 }
 
 // Here 是左栏里的那些，Away 是归档了的。

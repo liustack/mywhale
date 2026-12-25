@@ -26,8 +26,8 @@ type File struct {
 // At 是一条路径上的文件，名字就是最后一段。
 func At(path string) File { return File{Name: filepath.Base(path), Path: path} }
 
-// local 是它在这台电脑上的完整路径。
-func (f File) local() string {
+// Local 是它在这台电脑上的完整路径。
+func (f File) Local() string {
 	rest, ok := strings.CutPrefix(f.Path, "~/")
 	if !ok {
 		return f.Path
@@ -76,10 +76,12 @@ type Peek struct {
 	spots  map[*Spot]bool          // 画着的，和它们查到的样子
 	on     func()                  // 看键盘停着的那一个，没停在文件上就是 nil
 	onSpot *Spot
+	again  *ui.Signal[int]
 	turn   int // 点过几次，慢的那次回来时已经点了别的就不管它
 }
 
-func (k *Peek) aside(fn func()) {
+// Beside 把一件要等的事放到旁边做，做完了用 Context.Post 送回来。
+func (k *Peek) Beside(fn func()) {
 	if k.Aside != nil {
 		k.Aside(fn)
 		return
@@ -104,9 +106,9 @@ func (k *Peek) Latest(all []File) {
 func (k *Peek) Look(f File, all []File, from ui.Element) {
 	k.check(f, func() func(Sight) {
 		var paths []string
-		me, at, seen := f.local(), 0, map[string]bool{}
+		me, at, seen := f.Local(), 0, map[string]bool{}
 		for _, g := range all {
-			p := g.local()
+			p := g.Local()
 			if seen[p] {
 				continue
 			}
@@ -138,8 +140,8 @@ func (k *Peek) check(f File, more func() (then func(Sight))) {
 	c := ui.Current()
 	k.turn++
 	turn := k.turn
-	k.aside(func() {
-		s := sight(f.local())
+	k.Beside(func() {
+		s := sight(f.Local())
 		var then func(Sight)
 		if s.Here {
 			then = more()
@@ -159,7 +161,7 @@ func (k *Peek) check(f File, more func() (then func(Sight))) {
 
 func (k *Peek) reveal(f File) {
 	if k.Reveal != nil {
-		kit.Tell(locales.CommonNotOpened(), k.Reveal(f.local()))
+		kit.Tell(locales.CommonNotOpened(), k.Reveal(f.Local()))
 	}
 }
 
@@ -171,7 +173,7 @@ func (k *Peek) open(f File) {
 				k.reveal(f)
 				return
 			}
-			kit.Tell(locales.CommonNotOpened(), k.Open(f.local()))
+			kit.Tell(locales.CommonNotOpened(), k.Open(f.Local()))
 		}
 	})
 }
@@ -196,17 +198,28 @@ func (k *Peek) place(path string, clicked bool, from ui.Element) (ui.Rect, bool)
 	return ui.Rect{}, false
 }
 
+// Heed 在 Effect 里叫，Again 的时候那个 Effect 跟着再跑一遍。
+func (k *Peek) Heed() { k.beat().Get() }
+
+func (k *Peek) beat() *ui.Signal[int] {
+	if k.again == nil {
+		k.again = ui.NewSignal(0)
+	}
+	return k.again
+}
+
 // Again 把画着的都重查一遍。窗口回到前面时叫，你可能刚在访达里动过它们。
 func (k *Peek) Again() {
+	k.beat().Update(func(n int) int { return n + 1 })
 	if len(k.spots) == 0 {
 		return
 	}
 	c := ui.Current()
 	paths := map[*Spot]string{}
 	for p := range k.spots {
-		paths[p] = p.local()
+		paths[p] = p.Local()
 	}
-	k.aside(func() {
+	k.Beside(func() {
 		got := map[*Spot]Sight{}
 		for p, path := range paths {
 			got[p] = sight(path)

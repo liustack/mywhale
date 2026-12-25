@@ -27,8 +27,8 @@ func (k *Peek) Spot(f File) *Spot {
 	}
 	k.spots[p] = true
 	ui.OnCleanup(func() { delete(k.spots, p) })
-	c, path := ui.Current(), p.local()
-	k.aside(func() {
+	c, path := ui.Current(), p.Local()
+	k.Beside(func() {
 		got := sight(path)
 		c.Post(func() {
 			if k.spots[p] {
@@ -88,7 +88,7 @@ func (p *Spot) Label() string {
 // Handle 让一颗按钮当这个文件用：点一下、按空格和回车都是就地看，能拖出去，右键有全部动作。
 // all 是一起翻的那些。
 func (p *Spot) Handle(el ui.Element, all func() []File) ui.Element {
-	k, path := p.k, p.local()
+	k, path := p.k, p.Local()
 	look := func() { k.Look(p.File, all(), el) }
 	el.Label(p.Label).OnClick(look)
 	if k.drawn == nil {
@@ -117,7 +117,7 @@ func (p *Spot) Handle(el ui.Element, all func() []File) ui.Element {
 
 // data 是拖出去和拷贝的内容，就是这个文件。不在了就说。
 func (p *Spot) data() transfer.Data {
-	path := p.local()
+	path := p.Local()
 	_, err := os.Stat(path)
 	if err == nil {
 		var data transfer.Data
@@ -131,11 +131,17 @@ func (p *Spot) data() transfer.Data {
 
 // Menu 只给右键的动作，点一下归那块界面自己。
 func (p *Spot) Menu(el ui.Element, all func() []File) ui.Element {
-	return el.ContextMenu(func(m *ui.Menu) { ui.Untrack(func() struct{} { p.Items(m, el, all()); return struct{}{} }) })
+	return el.ContextMenu(func(m *ui.Menu) { ui.Untrack(func() struct{} { p.items(m, el, all()); return struct{}{} }) })
 }
 
-// Items 往菜单里放全部动作。不在了的只剩去对话里看。
-func (p *Spot) Items(m *ui.Menu, el ui.Element, all []File) {
+// Menu 把一个查实了的文件的动作放进菜单，它没有自己画的那一块，比如一句话里的几个字。
+func (k *Peek) Menu(m *ui.Menu, f File, all []File) {
+	p := &Spot{File: f, k: k, now: ui.NewSignal(Sight{Known: true, Here: true})}
+	p.items(m, ui.Element{}, all)
+}
+
+// items 往菜单里放全部动作。不在了的只剩去对话里看。
+func (p *Spot) items(m *ui.Menu, el ui.Element, all []File) {
 	k := p.k
 	if !p.Missing() {
 		if !p.starts() {
@@ -155,7 +161,7 @@ func (p *Spot) Items(m *ui.Menu, el ui.Element, all []File) {
 				ui.Current().Clipboard().SetData(data)
 			}
 		})
-		m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon("link")).OnClick(func() { ui.Current().WriteClipboard(p.local()) })
+		m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon("link")).OnClick(func() { ui.Current().WriteClipboard(p.Local()) })
 	}
 	if p.Visit != nil {
 		if !p.Missing() {

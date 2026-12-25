@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
@@ -33,8 +34,10 @@ type line struct {
 	prev  *ui.Signal[*line]
 	named *whales.Amending // 起名那一行改到一半的样子
 	el    ui.Element
-	fresh bool // 刚刚变过，还没画出来
-	heard int  // 正文念到哪了，读屏用
+	fresh bool      // 刚刚变过，还没画出来
+	heard int       // 正文念到哪了，读屏用
+	names []mention // 正文里点到的文件，read 是看的哪一版
+	read  string
 }
 
 func newLine(e Entry, prev *line) *line {
@@ -84,6 +87,9 @@ type Thread struct {
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
 	pasted   int
+	// found 是话里点到的文件里查实了的，md 是照它排的。
+	found *ui.Signal[map[mention]string]
+	md    *markdown.Options
 	// say 让读屏念一句，对话开在眼前时才有。
 	say func(string)
 }
@@ -93,7 +99,7 @@ func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, st
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
 		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil),
-		News: ui.NewSignal(0), typing: ui.NewSignal(false),
+		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
 	t.Pace, t.lines = ui.NewSignal(pace), ui.NewSignalFunc(t.fill(now), nil)
