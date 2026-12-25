@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -169,6 +170,7 @@ func (c *conversation) turnStarted(w TurnStarted) {
 	c.wokeUp()
 	c.e.keeper.hold(c.who())
 	if w.RequestID != "" {
+		c.cutShort = c.cutShort && t.hidden
 		if w.RequestID == c.sent.request {
 			t.cause = c.sent.cause
 			t.attended = !c.sent.unwatched
@@ -352,8 +354,8 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	case EndCompleted:
 		c.errors = 0
 		c.e.keeper.proven()
-		c.e.health.clear(0, Offline, OutOfCredit, SignedOut)
-		c.e.health.clear(c.whale, ModelError)
+		c.e.health.clear(0, Offline, OutOfCredit, SignedOut, RateLimited, ServerError)
+		c.e.health.clear(c.whale, ModelError, WhaleBroken, Broken)
 		if !t.hidden {
 			c.unseen = true
 		}
@@ -380,9 +382,14 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 				c.renew = renewErrors
 			}
 		}
-		if t.hidden {
+		switch {
+		case t.hidden:
 			c.report(*w.Failure)
-		} else {
+		case w.Failure.Problem == TooLong:
+			// It is all there up to the cut, and the user says how to go on.
+			c.errors, c.unseen = 0, true
+			c.fail(*w.Failure)
+		default:
 			c.cutShort = true
 			c.fail(*w.Failure)
 		}
@@ -408,10 +415,22 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 
 func (c *conversation) report(f Failure) {
 	id := int64(0) // the account and the network are the same for all
-	if f.Problem == ModelError || f.Problem == Broken {
+	switch f.Problem {
+	case TooLong:
+		return
+	case ModelError, Broken, WhaleBroken:
 		id = c.whale
 	}
 	c.e.health.report(f.Problem, id, f.Detail)
+}
+
+// failureOf puts an error of a call to dsh in the user's terms.
+func failureOf(err error) Failure {
+	var sick *WhaleError
+	if errors.As(err, &sick) {
+		return Failure{Problem: WhaleBroken, Detail: sick.Detail}
+	}
+	return Failure{Problem: Broken, Detail: err.Error()}
 }
 
 // fail says in the conversation and in the health report that work was cut off

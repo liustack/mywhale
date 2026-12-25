@@ -280,6 +280,9 @@ func (k *keeper) start() {
 		return
 	}
 	k.e.health.clear(0, NotInstalled, UnknownVersion, Broken, SignedOut)
+	for _, p := range setup.Presets {
+		k.e.health.clear(p.whale, WhaleBroken)
+	}
 	// Each one that comes to rest sees whether the setup has changed meanwhile.
 	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)

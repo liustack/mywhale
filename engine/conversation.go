@@ -35,6 +35,7 @@ type conversation struct {
 	down     bool     // dsh went away under a call, wait for it to come up
 	session  *session // nil until the first message, and between two sessions
 	attached int      // the process (pass.gen) that has the session open
+	shut     int      // the last one that would not
 
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none
@@ -224,6 +225,10 @@ func (c *conversation) next() {
 		return
 	}
 	if c.session == nil || c.attached != c.pass.gen {
+		if len(c.outbox) == 0 && c.shut == c.pass.gen {
+			c.rest() // once is enough while nobody wants anything of it
+			return
+		}
 		c.open()
 		return
 	}
@@ -336,11 +341,13 @@ func (c *conversation) open() {
 				c.register(s.SessionID, true)
 			case errors.Is(err, ErrGone):
 				c.gone()
-			default:
+			case errors.Is(err, ErrNoSession):
 				// Nothing is lost with it: the next session is told what
 				// matters from our own records.
 				c.e.log(fmt.Errorf("engine: whale %d: resume: %w", c.whale, err))
 				c.endSession(renewLost)
+			default:
+				c.notOpened(fmt.Errorf("resume: %w", err))
 			}
 		})
 		return
@@ -356,13 +363,7 @@ func (c *conversation) open() {
 			c.gone()
 			return
 		default:
-			c.e.log(fmt.Errorf("engine: whale %d: new session: %w", c.whale, err))
-			if c.work != nil {
-				c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, false)
-				return
-			}
-			c.withdraw()
-			c.fail(Failure{Problem: Broken, Detail: err.Error()})
+			c.notOpened(fmt.Errorf("new session: %w", err))
 			return
 		}
 		ctx := c.e.ctx
@@ -378,6 +379,30 @@ func (c *conversation) open() {
 		c.attached = p.gen
 		c.register(id, false)
 	})
+}
+
+// notOpened gives up on what waits for a session that dsh does not open. Only
+// after several times is the session to blame, and never when dsh does not run
+// the whale at all.
+func (c *conversation) notOpened(err error) {
+	c.e.log(fmt.Errorf("engine: whale %d: %w", c.whale, err))
+	c.shut = c.pass.gen
+	f := failureOf(err)
+	if f.Problem != WhaleBroken && c.session != nil {
+		if c.errors++; c.errors >= c.e.cfg.ErrorsBeforeNew {
+			c.endSession(renewErrors)
+			return
+		}
+	}
+	switch {
+	case c.work != nil:
+		c.breakOffFor(f, false)
+	case len(c.outbox) == 0:
+		c.report(f)
+	default:
+		c.withdraw()
+		c.fail(f)
+	}
 }
 
 // register makes a session known to whoever routes signals and tool calls. One
@@ -501,7 +526,7 @@ func (c *conversation) deliver() {
 			c.turn.attended = true
 		}
 	}
-	c.sending, c.quiet, c.cutShort, c.residentLate = &o, false, false, false
+	c.sending, c.quiet, c.residentLate = &o, false, false
 	if o.message != 0 {
 		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0 || c.outsideNews)
 	} else {
@@ -533,11 +558,14 @@ func (c *conversation) deliver() {
 				c.outbox = append([]outgoing{o}, c.outbox...)
 			case c.work != nil:
 				c.e.log(fmt.Errorf("engine: task %d: send: %w", c.work.id, err))
-				c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, true)
+				c.breakOffFor(failureOf(err), true)
 			default:
 				// Should dsh have it all the same, messageRead will say so.
 				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
 				c.undelivered(o)
+				if f := failureOf(err); f.Problem == WhaleBroken {
+					c.fail(f)
+				}
 			}
 			return
 		}

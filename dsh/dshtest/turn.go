@@ -847,6 +847,13 @@ func (t *Turn) Fail(code, message string, status int) {
 	panic(cut{})
 }
 
+// Truncate ends the turn at the length limit of the model. What was written
+// stays.
+func (t *Turn) Truncate() {
+	t.do(func() { t.failure = obj{"kind": "max-tokens"} })
+	panic(cut{})
+}
+
 // ExpireLogin ends the turn the way an expired login does. dsh signs out.
 func (t *Turn) ExpireLogin() {
 	t.do(func() {

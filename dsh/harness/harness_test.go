@@ -891,7 +891,7 @@ func TestAnswer(t *testing.T) {
 func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 	for code, want := range map[string]engine.Problem{
 		"ACCOUNT_QUOTA": engine.OutOfCredit, "ACCOUNT_SIGN_IN_REQUIRED": engine.SignedOut, "TRANSPORT": engine.Offline,
-		"INVALID_REQUEST": engine.ModelError, "SOMETHING_NEW": engine.ModelError,
+		"INVALID_REQUEST": engine.ModelError, "SOMETHING_NEW": engine.ModelError, "RATE_LIMIT": engine.RateLimited, "SERVER": engine.ServerError,
 	} {
 		srv := dshtest.New(t)
 		srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("x"); turn.Fail(code, "message", 400) })
@@ -907,6 +907,20 @@ func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 	}
 }
 
+func TestAnswerAtTheLengthLimit(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("chapter one"); turn.Truncate() })
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	end, all := until[engine.TurnEnded](f.ear)
+	if end.End != engine.EndFailed || end.Failure == nil || end.Failure.Problem != engine.TooLong {
+		t.Errorf("end = %+v", end)
+	}
+	if s := only[engine.TextSettled](all); len(s) != 1 || s[0].Text != "chapter one" {
+		t.Errorf("settled = %+v", s)
+	}
+}
+
 // One whale with the wrong tools must not take the others down, and must not
 // go quiet either.
 func TestOneSickWhale(t *testing.T) {
@@ -917,23 +931,40 @@ func TestOneSickWhale(t *testing.T) {
 	srv.HideTool("bash")
 	f.send(id, "message-1", engine.Queue)
 	end, all := until[engine.TurnEnded](f.ear)
-	if end.Failure == nil || end.Failure.Problem != engine.Broken || !strings.Contains(end.Failure.Detail, "bash") {
+	if end.Failure == nil || end.Failure.Problem != engine.WhaleBroken || !strings.Contains(end.Failure.Detail, "bash") {
 		t.Errorf("end = %+v after %s", end, kinds(all))
 	}
 	if s := only[engine.TurnStarted](all); len(s) != 1 || s[0].RequestID != "message-1" {
 		t.Errorf("started = %+v", s)
 	}
 	ctx := testContext(t)
-	if err := f.h.Send(ctx, engine.Prompt{Session: id, RequestID: "message-2", Text: "x"}); err == nil || errors.Is(err, engine.ErrGone) {
+	var sick *engine.WhaleError
+	if err := f.h.Send(ctx, engine.Prompt{Session: id, RequestID: "message-2", Text: "x"}); !errors.As(err, &sick) || !strings.Contains(sick.Detail, "bash") {
 		t.Errorf("Send to the sick whale: %v", err)
 	}
-	if _, err := f.h.NewSession(ctx, "whale-1", f.dir("whale-1")); err == nil || errors.Is(err, engine.ErrGone) {
+	if err := f.h.Compact(ctx, id); !errors.As(err, &sick) {
+		t.Errorf("Compact of the sick whale: %v", err)
+	}
+	if _, err := f.h.NewSession(ctx, "whale-1", f.dir("whale-1")); !errors.As(err, &sick) {
 		t.Errorf("NewSession of the sick whale: %v", err)
 	}
 	if left := f.stop(id); len(left) != 0 {
 		t.Errorf("left = %v", left)
 	}
 	f.session("whale-2")
+}
+
+// The session of a whale whose tool server is away is there all the same.
+func TestSessionOfAWhaleSickFromTheStart(t *testing.T) {
+	srv := dshtest.New(t)
+	f := up(t, srv, "whale-1", "whale-2")
+	id := f.session("whale-1")
+	srv.BreakWhale("whale-1", "no tools")
+	f.start()
+	var sick *engine.WhaleError
+	if err := f.h.ResumeSession(testContext(t), id, "whale-1", f.dir("whale-1")); !errors.As(err, &sick) || !strings.Contains(sick.Detail, "no tools") {
+		t.Errorf("ResumeSession: %v", err)
+	}
 }
 
 func TestUploadEndsItForGood(t *testing.T) {
@@ -947,7 +978,7 @@ func TestUploadEndsItForGood(t *testing.T) {
 	}
 	for range 2 {
 		var known *engine.StartError
-		if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.Broken {
+		if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.LogUploaded {
 			t.Errorf("Start after an upload: %v", err)
 		}
 	}

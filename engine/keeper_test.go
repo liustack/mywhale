@@ -236,7 +236,7 @@ func TestProblemsAtStart(t *testing.T) {
 }
 
 func TestProblemsOnTheWayToTheModel(t *testing.T) {
-	for _, p := range []engine.Problem{engine.Offline, engine.OutOfCredit, engine.SignedOut, engine.ModelError} {
+	for _, p := range []engine.Problem{engine.Offline, engine.OutOfCredit, engine.SignedOut, engine.ModelError, engine.RateLimited, engine.ServerError} {
 		t.Run(string(p), func(t *testing.T) {
 			enginetest.Run(t, func(w *enginetest.World) {
 				id := w.NewWhale("小蓝", "")

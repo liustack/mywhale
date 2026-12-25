@@ -70,13 +70,20 @@ func (s *session) send(ctx context.Context, p engine.Prompt) error {
 		return err
 	}
 	defer s.release()
-	s.mu.Lock()
-	dead := s.dead
-	s.mu.Unlock()
-	if dead != nil {
-		return dead
+	if err := s.gone(); err != nil {
+		return err
 	}
 	return s.hand(ctx, &message{prompt: p})
+}
+
+// gone says why nothing can be done in the session any more, if so.
+func (s *session) gone() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dead == nil {
+		return nil
+	}
+	return &engine.WhaleError{Detail: s.dead.Error()}
 }
 
 // hand gives dsh a message, under the first name for it that dsh still takes.
@@ -136,10 +143,7 @@ func (s *session) stop(ctx context.Context) (left []string, err error) {
 	for _, j := range report.Running {
 		left = append(left, j.Label)
 	}
-	s.mu.Lock()
-	dead := s.dead
-	s.mu.Unlock()
-	if dead != nil {
+	if s.gone() != nil {
 		return left, nil // its last signals are out
 	}
 	if err := s.dsh.Sync(ctx); err != nil {
@@ -246,7 +250,7 @@ func (s *session) ended(err error) {
 	s.unread = nil
 	s.mu.Unlock()
 	if s.open {
-		s.tell(engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.Broken, Detail: err.Error()}})
+		s.tell(engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.WhaleBroken, Detail: err.Error()}})
 	}
 	for id := range s.jobs {
 		s.tell(engine.JobEnded{JobID: id})
@@ -405,7 +409,7 @@ func outcome(e dsh.TurnEnded) engine.TurnEnded {
 	case dsh.Stopped:
 		return engine.TurnEnded{End: engine.EndStopped}
 	case dsh.Truncated:
-		return fail(engine.ModelError, "the answer was cut off at the length limit of the model")
+		return fail(engine.TooLong, "the answer was cut off at the length limit of the model")
 	case dsh.Failed:
 		switch e.Err.Kind {
 		case dsh.NotSignedIn, dsh.LoginExpired:
@@ -414,6 +418,10 @@ func outcome(e dsh.TurnEnded) engine.TurnEnded {
 			return fail(engine.OutOfCredit, e.Err.Error())
 		case dsh.Offline:
 			return fail(engine.Offline, e.Err.Error())
+		case dsh.RateLimited:
+			return fail(engine.RateLimited, e.Err.Error())
+		case dsh.ServerFailed:
+			return fail(engine.ServerError, e.Err.Error())
 		}
 		return fail(engine.ModelError, e.Err.Error())
 	}

@@ -15,7 +15,7 @@
 //     started again. A new try would only upload more.
 //
 // One whale that is shown the wrong tools does not end dsh. Its turn fails with
-// engine.Broken, and from then on its calls return why.
+// engine.WhaleBroken, and from then on its calls return an *engine.WhaleError.
 package harness
 
 import (
@@ -123,7 +123,7 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	}
 	h.end(ctx)
 	if h.uploaded != nil {
-		return broken(h.uploaded)
+		return &engine.StartError{Problem: engine.LogUploaded, Detail: h.uploaded.Error()}
 	}
 	cfg, err := h.config(setup)
 	if err != nil {
@@ -339,6 +339,9 @@ func (h *Harness) Compact(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.gone(); err != nil {
+		return err
+	}
 	if err := s.dsh.Compact(ctx); err != nil && !errors.Is(err, dsh.ErrNothingToCompact) {
 		return r.fault(err)
 	}
@@ -428,10 +431,17 @@ type run struct {
 	asks     map[string]*session // that waits for the answer
 }
 
-// fault is err, or ErrGone when that is behind it.
+// fault is err in the words of the engine when it has any for it.
 func (r *run) fault(err error) error {
-	if err != nil && r.client.Err() != nil {
+	var tools *dsh.ToolsError
+	var preset *dsh.PresetError
+	switch {
+	case err == nil:
+		return nil
+	case r.client.Err() != nil:
 		return engine.ErrGone
+	case errors.As(err, &tools), errors.As(err, &preset):
+		return &engine.WhaleError{Detail: err.Error()}
 	}
 	return err
 }

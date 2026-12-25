@@ -16,6 +16,11 @@ var problemText = map[Problem]string{
 	Offline:        "网络断了",
 	NoMemory:       "记忆暂时不可用",
 	ModelError:     "模型出错了",
+	RateLimited:    "请求太多，DeepSeek 让先等等",
+	ServerError:    "DeepSeek 的服务出错了",
+	LogUploaded:    "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
+	WhaleBroken:    "它的工具没接上",
+	TooLong:        "话太长，写到上限被截断了",
 }
 
 // noticeText is the sentence for a notice. It is what is shown when the

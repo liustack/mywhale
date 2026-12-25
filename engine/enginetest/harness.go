@@ -82,6 +82,9 @@ type Harness struct {
 	tidy     Scene
 	asks     map[string]*asked
 	lastAsk  int
+	sick     map[string]string // presets that will not make it through a turn, and why
+	dead     map[string]string // those dsh does not run any more
+	uploaded bool
 	starts   []engine.Setup
 	prompts  []engine.Prompt
 	stops    int
@@ -97,6 +100,7 @@ type Faults struct {
 	Send       []error       // for the next messages, before they are taken
 	SendLost   []error       // for the next messages, after they are taken
 	NewSession []error       // for the next new sessions
+	Resume     []error       // for the next sessions resumed
 	Decide     error         // for every decision
 	Compact    error         // for every compaction
 	SendHangs  bool          // until the context ends
@@ -135,7 +139,46 @@ func NewHarness(t testing.TB, disk *Disk, tools func() http.Handler) *Harness {
 	return &Harness{
 		t: t, disk: disk, tools: tools, signals: make(chan engine.Signal), resident: map[string]string{},
 		open: map[string]*session{}, scenes: map[string][]Scene{}, tasks: map[string][]Scene{}, asks: map[string]*asked{},
+		sick: map[string]string{}, dead: map[string]string{},
 	}
+}
+
+// Sicken gives a whale the wrong tools. dsh finds out when it first calls the
+// model, or already at the start when their server cannot be reached. Starting
+// dsh again does not help before Heal.
+func (h *Harness) Sicken(whaleID int64, why string, fromStart bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if fromStart {
+		why = atStart + why
+	}
+	h.sick[preset(whaleID)] = why
+}
+
+// atStart marks what shows already at the start.
+const atStart = "at the start: "
+
+func (h *Harness) Heal(whaleID int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.sick, preset(whaleID))
+}
+
+// ill gives the error of every call for a whale that dsh does not run. mu is
+// held.
+func (h *Harness) ill(preset string) error {
+	if why := h.dead[preset]; why != "" {
+		return &engine.WhaleError{Detail: why}
+	}
+	return nil
+}
+
+// Upload has dsh send a session log away, which ends it for good.
+func (h *Harness) Upload() {
+	h.mu.Lock()
+	h.uploaded = true
+	h.mu.Unlock()
+	h.Crash()
 }
 
 var _ engine.Harness = (*Harness)(nil)
@@ -255,7 +298,11 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	h.starts = append(h.starts, s)
 	h.up = false
 	clear(h.open)
+	clear(h.dead)
 	err := pop(&h.Faults.Start)
+	if h.uploaded {
+		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
+	}
 	noTools := h.Faults.NoTools
 	fallsOver := h.Faults.FallsOver > 0
 	if fallsOver {
@@ -274,6 +321,9 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	h.up, h.setup = true, s
 	for _, p := range s.Presets {
 		h.resident[p.Name] = p.Resident
+		if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
+			h.dead[p.Name] = why
+		}
 	}
 	h.mu.Unlock()
 	if !noTools {
@@ -395,6 +445,9 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	if !h.up {
 		return "", engine.ErrGone
 	}
+	if err := h.ill(name); err != nil {
+		return "", err
+	}
 	if err := pop(&h.Faults.NewSession); err != nil {
 		return "", err
 	}
@@ -447,6 +500,12 @@ func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
 	if !ok {
 		return engine.ErrNoSession
 	}
+	if err := h.ill(name); err != nil {
+		return err
+	}
+	if err := pop(&h.Faults.Resume); err != nil {
+		return err
+	}
 	if was != at {
 		h.t.Errorf("dsh: %s was made with %+v, resumed with %+v", id, was, at)
 	}
@@ -487,6 +546,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	if s == nil {
 		h.t.Errorf("dsh: message %s to %s, which is not open", p.RequestID, p.Session)
 		return nil, engine.ErrNoSession
+	}
+	if err := h.ill(s.preset); err != nil {
+		return nil, err
 	}
 	if err := pop(&h.Faults.Send); err != nil {
 		return nil, err
@@ -579,6 +641,9 @@ type opening struct {
 // begin starts a turn. mu is held.
 func (h *Harness) begin(s *session, o opening) *Turn {
 	scene := o.scene
+	if why := h.sick[s.preset]; why != "" {
+		scene = func(t *Turn) { t.Fail(engine.WhaleBroken, why) }
+	}
 	if scene == nil {
 		scene = h.scene(s, o.prompt)
 	}
@@ -712,6 +777,10 @@ func (h *Harness) Compact(_ context.Context, id string) error {
 		h.t.Errorf("dsh: compact %s, which is not open or not at rest", id)
 	}
 	err := h.Faults.Compact
+	if ill := h.ill(s.preset); ill != nil {
+		h.mu.Unlock()
+		return ill
+	}
 	h.mu.Unlock()
 	h.signals <- engine.Signal{Session: id, What: engine.CompactionStarted{Ours: true}}
 	time.Sleep(3 * time.Second) // as measured
@@ -884,7 +953,7 @@ func (t *Turn) finish() {
 		h.disk.unread[s.id] = append(h.disk.unread[s.id], left...)
 		h.disk.mu.Unlock()
 		left = nil
-	case end == engine.EndStopped:
+	case end == engine.EndStopped, h.ill(s.preset) != nil:
 		dropped, left = left, nil
 	case end == engine.EndFailed:
 		// They are handed over once more, and no more than once.
@@ -1156,8 +1225,14 @@ func (t *Turn) Job(label string) (end func()) {
 	return func() { h.endJob(t.s, id, nil) }
 }
 
-// Fail ends the turn with an error.
+// Fail ends the turn with an error. With WhaleBroken dsh does not run the whale
+// any more.
 func (t *Turn) Fail(p engine.Problem, detail string) {
+	if p == engine.WhaleBroken {
+		t.h.mu.Lock()
+		t.h.dead[t.s.preset] = detail
+		t.h.mu.Unlock()
+	}
 	t.failure = &engine.Failure{Problem: p, Detail: detail}
 	runtime.Goexit()
 }

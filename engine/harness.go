@@ -10,9 +10,15 @@ import (
 // from many goroutines. Every call honours its context.
 type Harness interface {
 	// Start brings dsh up with this setup, in place of the process that runs,
-	// and returns once it is ready and has passed its own check: all parts
-	// loaded, the tools are the expected ones, the version is known, nothing
-	// is uploaded. A problem the user can act on comes back as a *StartError.
+	// and returns once it is ready: the version is known, all parts are loaded,
+	// the login is there. A problem the user can act on comes back as a
+	// *StartError.
+	//
+	// What the model is shown and whether a session log is uploaded only show
+	// with the first call of the model, so a good Start says nothing of either.
+	// A whale with the wrong tools then fails with WhaleBroken, and an upload is
+	// Gone, after which every Start gives LogUploaded.
+	//
 	// Sessions of the process before must be resumed. Once Start returns, no
 	// signal of an earlier process follows, and replacing one is not Gone.
 	Start(ctx context.Context, s Setup) error
@@ -64,9 +70,16 @@ var (
 
 // StartError is why dsh cannot be used, in terms the user can act on.
 type StartError struct {
-	Problem Problem // NotInstalled, SignedOut, UnknownVersion or Broken
+	Problem Problem // NotInstalled, SignedOut, UnknownVersion, LogUploaded or Broken
 	Detail  string
 }
+
+// WhaleError is given by every call for a whale that dsh does not run any more
+// or did not from the start, while the others go on. It lasts until dsh is
+// started again. The sessions of the whale are not lost.
+type WhaleError struct{ Detail string }
+
+func (e *WhaleError) Error() string { return "engine: dsh does not run this whale: " + e.Detail }
 
 func (e *StartError) Error() string { return "engine: dsh: " + string(e.Problem) + ": " + e.Detail }
 
@@ -235,7 +248,9 @@ const (
 
 // Failure is why a turn failed.
 type Failure struct {
-	Problem Problem // Offline, OutOfCredit, SignedOut or ModelError
+	// Problem is Offline, OutOfCredit, SignedOut, RateLimited, ServerError,
+	// TooLong, WhaleBroken or ModelError.
+	Problem Problem
 	Detail  string
 }
 
