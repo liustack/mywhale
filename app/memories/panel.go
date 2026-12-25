@@ -1,9 +1,9 @@
 package memories
 
 import (
-	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -12,10 +12,18 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Panel 是右侧栏里的记忆：记住了什么，点开看是你哪句话让它记的。记对了说一声没错，
-// 记错了当场改掉或忘掉，忘掉的能撤销。
-func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(entry int64)) {
+// row 是那一页里的一条，头尾两条带圆角，拼起来是一整块底。
+type row struct {
+	Memory
+	first, last bool
+}
+
+// Page 是一头鲸鱼记住的全部，上面能搜。点开一条看是你哪句话让它记的，记对了说一声没错，
+// 记错了当场改掉或忘掉，忘掉的能撤销。show 去那句话，top 是上面被盖住多高。
+func Page(whale int64, book Book, now func() time.Time, show func(entry int64), top func() float32) {
 	c := ui.Current()
+	ms := kit.Follow(book.Watch, func() []Memory { return book.Memories(whale) })
+	query := ui.NewSignal("")
 	// 各开各的。点开一条就收起上面那条，这一条会从鼠标底下跑掉。
 	open := ui.NewSignalFunc(map[int64]bool{}, nil)
 	forget := func(m Memory) {
@@ -26,19 +34,61 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { kit.Tell("没找回来", book.Restore(m.ID)) })
 	}
 	// 时时记着会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
-	lines := func() []Memory {
-		out := slices.Clone(ms.Get())
-		for i := range out {
-			out[i].Resident = false
+	rows := ui.NewMemoFunc(func() []row {
+		var out []row
+		q := strings.ToLower(strings.TrimSpace(query.Get()))
+		for _, m := range ms.Get() {
+			if strings.Contains(strings.ToLower(m.Text+"\n"+m.Source), q) {
+				m.Resident = false
+				out = append(out, row{m, len(out) == 0, false})
+			}
+		}
+		if len(out) > 0 {
+			out[len(out)-1].last = true
 		}
 		return out
-	}
+	}, slices.Equal)
 	resident := func(id int64) bool {
 		return slices.ContainsFunc(ms.Get(), func(m Memory) bool { return m.ID == id && m.Resident })
 	}
-	kit.Section("记忆", lines, func(m Memory) int64 { return m.ID }, func(n int) string { return fmt.Sprintf("全部 %d 条", n) }, func(m Memory) {
-		opened := func() bool { return open.Get()[m.ID] }
-		row := kit.Line(m.Text, theme.Row, func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(top)).Children(func() {
+		ui.Show(func() bool { return len(ms.Get()) > 0 }, func() {
+			ui.Box().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.PanelInset, theme.MD, theme.PanelInset), s.Shrink(0)).Children(func() {
+				kit.SearchField(query, "搜它记住的").Style(s.Width(s.Fill))
+			})
+		})
+		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
+			ui.List(rows, func(r row) int64 { return r.ID }, func(r row, _ ui.ListRow) {
+				line(r, open, book, func() bool { return resident(r.ID) }, now, show, func() { forget(r.Memory) })
+			}).EstimatedRowHeight(theme.Row).Label("记忆").AlwaysBounce().
+				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
+		}, func() {
+			ui.DynamicOn(func() bool { return len(ms.Get()) == 0 }, func(none bool) {
+				if none {
+					kit.Blank(kit.Memory, "还没记住什么", "你说过的要紧事，它会自己记下来。", nil)
+					return
+				}
+				ui.Text("没找到").Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+			})
+		})
+	})
+}
+
+// line 是一条，点开就地展开。
+func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() bool, now func() time.Time, show func(entry int64), forget func()) {
+	m, opened := r.Memory, func() bool { return open.Get()[r.ID] }
+	corner := func(on bool) float32 {
+		if on {
+			return theme.RadiusCard
+		}
+		return 0
+	}
+	a, b := corner(r.first), corner(r.last)
+	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
+		if !r.first {
+			kit.Rule(theme.MD)
+		}
+		kit.Line(m.Text, theme.Row, func() {
 			now := maps.Clone(open.Peek())
 			now[m.ID] = !now[m.ID]
 			open.Set(now)
@@ -49,17 +99,16 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 				}
 				return s.MaxLines(2)
 			}))
-		})
-		row.Expanded(opened).ContextMenu(func(menu *ui.Menu) {
+		}).Expanded(opened).ContextMenu(func(menu *ui.Menu) {
 			if m.Entry != 0 {
 				menu.Item("看原话").Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
 			}
 			if !m.Confirmed {
 				menu.Item("没错").Icon(kit.MenuIcon("checkmark")).OnClick(func() { kit.Tell("没记下", book.Confirm(m.ID)) })
 			}
-			menu.Item("忘掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { forget(m) })
+			menu.Item("忘掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(forget)
 		})
-		ui.Show(opened, func() { origin(m, book, func() bool { return resident(m.ID) }, now(), show, func() { forget(m) }) })
+		ui.Show(opened, func() { origin(m, book, resident, now(), show, forget) })
 	})
 }
 

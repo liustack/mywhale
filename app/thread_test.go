@@ -286,38 +286,6 @@ func TestSavingASkill(t *testing.T) {
 	}
 }
 
-// 右栏里的技能和连接器：没到手的说为什么，能当场不给它用，还能反悔。
-func TestWhatAWhaleHasInHand(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
-	for _, want := range []string{"发布前检查", "文件写好了，DeepSeek Harness 却没认它", "任务清单", "少 1 个工具"} {
-		if !d.HasText(want) {
-			t.Errorf("右栏里没有「%s」", want)
-		}
-	}
-	d.tap(t, "发布前检查")
-	if err := d.ChooseMenuItem("不给它用"); err != nil {
-		t.Fatal(err)
-	}
-	d.Advance(time.Second)
-	if _, ok := d.starts("发布前检查"); ok {
-		t.Error("不给它用了，右栏里还有")
-	}
-	d.tap(t, "撤销")
-	if _, ok := d.starts("发布前检查"); !ok {
-		t.Error("撤销没用")
-	}
-
-	var at app.Pane
-	d.win.Settings = func(p app.Pane) { at = p }
-	d.tap(t, "任务清单")
-	if err := d.ChooseMenuItem("在设置里看…"); err != nil {
-		t.Fatal(err)
-	}
-	if at != app.PaneConnectors {
-		t.Errorf("连接器有毛病，去的是设置的「%s」", at)
-	}
-}
-
 // 前面开着小窗口时，批准的快捷键不能定掉它后面那件事。
 func TestDialogHoldsTheVerdict(t *testing.T) {
 	for _, name := range []string{"routine", "learn"} {

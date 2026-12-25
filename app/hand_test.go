@@ -1,0 +1,238 @@
+package app_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/theme"
+)
+
+// groups 是右栏从上到下有哪几组。
+func (d *desk) groups() []string {
+	var out []string
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleHeading && a.Bounds.X == theme.WindowWidth-theme.InspectorWidth+theme.PanelInset+theme.MD && a.Bounds.Y >= theme.BarHeight {
+			out = append(out, a.Name)
+		}
+	}
+	return out
+}
+
+// 右栏先说还没完的事，最后一组是它知道的和能用的。有没读的消息串排到前面，读完了也不在你眼皮底下挪。
+func TestInspectorPutsWhatMattersFirst(t *testing.T) {
+	plain := []string{"长活", "例行任务", "产物", "消息串", "它知道的和能用的"}
+	front := []string{"长活", "消息串", "例行任务", "产物", "它知道的和能用的"}
+	d := open(t, setup{h: 1600, w: theme.WindowWidth})
+	if got := d.groups(); !slices.Equal(got, front) {
+		t.Fatalf("有没读的，右栏是 %q，应当是 %q", got, front)
+	}
+	for _, a := range d.named(ui.RoleButton, "读完了。草稿里有三处说得比测试结果满，我按实测改：。"+"消息串，4 条回复，1 条没看。对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。") {
+		d.ClickAt(a)
+		d.Advance(time.Second)
+	}
+	d.tap(t, "返回")
+	if got := d.groups(); !slices.Equal(got, front) {
+		t.Errorf("读完退回来，消息串从手底下挪走了：%q", got)
+	}
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	if got := d.groups(); !slices.Equal(got, plain) {
+		t.Errorf("都读过了，再打开是 %q，应当是 %q", got, plain)
+	}
+}
+
+// 没完的长活全在，完了的只露最近一件，别的点「全部」才摊开。
+func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1600, w: theme.WindowWidth})
+	if _, ok := d.starts("写 1.4 发布说明，"); !ok {
+		t.Error("最近做完的一件不见了")
+	}
+	if _, ok := d.starts("给旧截图统一裁边，"); ok {
+		t.Error("更早完了的也露着")
+	}
+	d.tap(t, "全部 2 件")
+	if _, ok := d.starts("给旧截图统一裁边，"); !ok {
+		t.Error("点了全部还是没有")
+	}
+	d = open(t, setup{saved: app.Saved{Whale: fake.Keeper}, h: 1600, w: theme.WindowWidth})
+	for _, name := range []string{"整理上周失败的构建，", "把一年的构建日志按失败原因归类，"} {
+		if _, ok := d.starts(name); !ok {
+			t.Errorf("还没完的「%s」不在", name)
+		}
+	}
+}
+
+// 一件例行任务都没有，也有一行带你去建。
+func TestNoRoutinesStillOffersOne(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}, h: 1600, w: theme.WindowWidth})
+	d.tap(t, "让它到点自己做一件事…")
+	if _, ok := d.starts("新例行任务"); !ok || !d.HasText("要它做的") {
+		t.Errorf("没打开新建：%q", d.Texts())
+	}
+}
+
+// 右栏里收成一行的技能和连接器，出了事当场看得见，点开的一页能关也能开，点一项去设置里的那一项。
+func TestWhatAWhaleHasInHand(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
+	for _, want := range []string{"「发布前检查」没生效", "「任务清单」少 1 个工具"} {
+		if !d.HasText(want) {
+			t.Errorf("右栏里没有「%s」", want)
+		}
+	}
+	var at app.Pane
+	var item int64
+	d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
+	sv := d.world.Services()
+	skill := func(id int64) skills.State {
+		all := sv.Skills.OfWhale(fake.Linguist).Uses
+		return all[slices.IndexFunc(all, func(u skills.Use) bool { return u.Skill == id })].State
+	}
+	tool := func(id int64) connectors.State {
+		all := sv.Connectors.OfWhale(fake.Linguist)
+		return all[slices.IndexFunc(all, func(u connectors.Use) bool { return u.Connector == id })].State
+	}
+	flip := func(name string) {
+		t.Helper()
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleSwitch && a.Name == name {
+				d.ClickAt(center(a.Bounds))
+				d.Advance(time.Second)
+				return
+			}
+		}
+		t.Fatalf("没有「%s」的开关", name)
+	}
+
+	d.tap(t, "技能")
+	if !d.HasText("文件写好了，DeepSeek Harness 却没认它") {
+		t.Error("没说为什么没生效")
+	}
+	flip("发布前检查")
+	flip("对账")
+	if skill(1002) != skills.Off || skill(1003) == skills.Off {
+		t.Errorf("关了发布前检查是 %v，开了对账是 %v", skill(1002), skill(1003))
+	}
+	d.tap(t, "周报")
+	if at != app.PaneSkills || item != 1001 {
+		t.Errorf("点周报去了设置的「%s」第 %d 项", at, item)
+	}
+	d.tap(t, "返回")
+
+	d.tap(t, "连接器")
+	flip("任务清单")
+	flip("浏览器")
+	if tool(1102) != connectors.Off || !sv.Connectors.Browser(fake.Linguist).On {
+		t.Errorf("关了任务清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Linguist).On)
+	}
+	d.tap(t, "任务清单")
+	if at != app.PaneConnectors || item != 1102 {
+		t.Errorf("点任务清单去了设置的「%s」第 %d 项", at, item)
+	}
+}
+
+// 写着的、没写成的草稿都在技能那一页，右栏那一行也说。
+func TestDraftsShowUpWithTheSkills(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}, h: 1100, w: theme.WindowWidth, still: true})
+	if !d.HasText("「怎么看构建日志」没写成") {
+		t.Errorf("右栏没说草稿没写成：%q", d.Texts())
+	}
+	d.tap(t, "技能")
+	d.tap(t, "怎么看构建日志")
+	if err := d.ChooseMenuItem("不要了"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if d.HasText("怎么看构建日志") {
+		t.Error("不要了还在")
+	}
+}
+
+// 拨开关，开关自己不动，底下那句话长了短了都一样。
+func TestSwitchOfAHandStaysPut(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
+	d.tap(t, "技能")
+	find := func() ui.Rect {
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleSwitch && a.Name == "发布前检查" {
+				return a.Bounds
+			}
+		}
+		t.Fatal("开关不见了")
+		return ui.Rect{}
+	}
+	was := find()
+	d.ClickAt(center(was))
+	for i := range 60 {
+		d.step(1)
+		if now := find(); !near(center(now), center(was)) {
+			t.Fatalf("第 %d 帧它从 %v 挪到了 %v", i, was, now)
+		}
+	}
+}
+
+// 应用里一个都没有的时候，说清它是什么，给去设置新建的入口。
+func TestEmptyHandLeadsToSettings(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Scout}, h: 1100, w: theme.WindowWidth})
+	lib := d.world.Services().Skills
+	for _, k := range lib.Skills() {
+		if err := lib.Delete(k.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var at app.Pane
+	d.win.Settings = func(p app.Pane, _ int64) { at = p }
+	d.Advance(time.Second)
+	d.tap(t, "技能")
+	d.tap(t, "新建一个…")
+	if at != app.PaneSkills {
+		t.Errorf("去的是设置的「%s」", at)
+	}
+}
+
+// 记忆那一页是全部，能搜，能去看整理记录。
+func TestAllMemories(t *testing.T) {
+	d := open(t, setup{})
+	if d.HasText("早上九点前不谈工作") {
+		t.Error("右栏里应当只有几条的数")
+	}
+	d.tap(t, "记忆")
+	if !d.HasText("早上九点前不谈工作") {
+		t.Fatalf("记忆那一页不全：%q", d.Texts())
+	}
+	d.tap(t, "搜它记住的")
+	d.Type("预算")
+	d.Advance(time.Second)
+	if !d.HasText("预算上限 ¥12,000，超出要重新批") || d.HasText("早上九点前不谈工作") {
+		t.Errorf("搜出来的是 %q", d.Texts())
+	}
+	d.tap(t, "整理记录…")
+	if !d.HasText("小鲸的整理记录") {
+		t.Error("没打开整理记录")
+	}
+}
+
+// 设置里直接停在要看的那一项上，窗口开没开过都一样。
+func TestSettingsOpenAtTheItem(t *testing.T) {
+	d := prefs(t, prefsSetup{pane: app.PaneGeneral})
+	d.v.Visit(app.PaneSkills, 1002)
+	d.Advance(time.Second)
+	if !d.HasText("准备发新版本之前用") || !d.HasText("发布前检查") {
+		t.Errorf("没停在发布前检查：%q", d.Texts())
+	}
+	d.v.Visit(app.PaneConnectors, 1102)
+	d.Advance(time.Second)
+	if !d.HasText("create_issue") && !d.HasText("Create an issue") {
+		t.Errorf("没停在任务清单：%q", d.Texts())
+	}
+	v := app.NewSettings(fake.New(func() time.Time { return time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC) }, 0).Services())
+	v.Visit(app.PaneSkills, 1002)
+	if v.Name() != "技能" {
+		t.Errorf("没开过的窗口停在「%s」", v.Name())
+	}
+}

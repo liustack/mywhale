@@ -33,8 +33,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
-	// Settings 打开设置，停在哪一页，空的是上次那一页。
-	Settings func(Pane)
+	// Settings 打开设置，停在哪一页的哪一项。页空着是上次那一页，项是 0 就只到那一页。
+	Settings func(at Pane, id int64)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 

@@ -27,6 +27,9 @@ const (
 	workLeaf           // 一件长活里的对话
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
+	bookLeaf           // 它记住的
+	skillLeaf          // 它的技能
+	toolLeaf           // 它的连接器
 )
 
 // leaf 是推进来的一页是什么。
@@ -208,6 +211,12 @@ func (w *Window) column() {
 				w.chorePage(l.id, paper)
 			case filesLeaf:
 				w.filesPage(paper)
+			case bookLeaf:
+				w.bookPage(paper)
+			case skillLeaf:
+				w.skillPage(paper)
+			case toolLeaf:
+				w.toolPage(paper)
 			}
 		})
 	})

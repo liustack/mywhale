@@ -22,7 +22,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 		return out
 	}
 	kit.SectionWith("例行任务", lines, func(r Routine) int64 { return r.ID }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) },
-		kit.SectionMore{Add: func() { d.New(whale) }, AddName: "新例行任务"}, func(r Routine) {
+		kit.SectionMore{Add: func() { d.New(whale) }, AddName: "新例行任务", Empty: "让它到点自己做一件事…"}, func(r Routine) {
 			now := func() Routine { return find(rs.Get(), r.ID) }
 			ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 				kit.Line(r.Title+"，"+r.When, theme.RowTall, func() { show(r.ID) }, func() {

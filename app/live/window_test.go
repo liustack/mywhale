@@ -387,7 +387,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	window(t, func(d *desk) {
 		d.create("小鲸")
 		d.say("你好")
-		for _, s := range []string{"例行任务", "产物", "出错了"} {
+		for _, s := range []string{"长活", "消息串", "产物", "出错了"} {
 			for _, a := range d.ui.AccessAll() {
 				if a.Role == ui.RoleGroup && a.Name == s {
 					t.Errorf("还没有%s，右栏里却有这一组", s)
@@ -395,5 +395,6 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 			}
 		}
 		d.hides("出错了")
+		d.shows("让它到点自己做一件事…") // 例行任务一件都没有，留着新建的那一行
 	})
 }

@@ -132,20 +132,20 @@ func (d *desk) bind(k ui.KeyShortcut) error {
 	return nil
 }
 
-// openSettings 打开设置，翻到 at 那一页，空的是上次那一页。只能拉高，不能拉宽。
-func (d *desk) openSettings(at app.Pane) {
+// openSettings 打开设置，翻到 at 那一页的 id 那一项，空的是上次那一页。只能拉高，不能拉宽。
+func (d *desk) openSettings(at app.Pane, id int64) {
 	if d.prefs == nil {
 		d.prefs = d.newPrefs()
 	}
 	if d.settings != nil {
-		d.settings.Update(func() { d.prefs.Go(at) })
+		d.settings.Update(func() { d.prefs.Visit(at, id) })
 		d.settings.Show()
 		d.settings.Focus()
 		return
 	}
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
-	d.prefs.Go(at)
+	d.prefs.Visit(at, id)
 	d.settings = mygo.NewWindow(mygo.WindowOptions{
 		Title: d.prefs.Name(), Width: int(theme.SettingsWidth), Height: int(theme.SettingsHeight),
 		MinWidth: int(theme.SettingsWidth), MaxWidth: int(theme.SettingsWidth), MinHeight: int(theme.SettingsLeast),
