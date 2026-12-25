@@ -10,6 +10,7 @@ import (
 
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 产物。
@@ -52,7 +53,7 @@ func (s shelf) Search(whaleID int64, query string) []artifacts.File {
 	}
 	found, err := l.eng.SearchArtifacts(l.ctx, whaleID, strings.TrimSpace(query))
 	if err != nil {
-		l.faults.tell(plain(reading("产物", err)))
+		l.faults.tell(plain(reading(locales.ReadFiles, err)))
 		return nil
 	}
 	groups := map[int64]artifacts.Group{}
@@ -72,7 +73,7 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 	if !ok {
 		ids = map[string]int64{}
 		all, err := l.eng.Artifacts(l.ctx, m.WhaleID)
-		l.check("handed", reading("产物", err))
+		l.check("handed", reading(locales.ReadFiles, err))
 		for _, a := range slices.Concat(all.Today, all.ThisWeek, all.Earlier) {
 			ids[a.Path] = a.ID
 			l.mu.Lock()
@@ -90,7 +91,7 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 	return out
 }
 
-var errFileGone = errors.New("文件不在了，可能被挪走或删掉了")
+var errFileGone = &saying{locales.ErrorFileGone}
 
 // find 给一个产物的位置，确认它还在。
 func (s shelf) find(id int64) (string, fs.FileInfo, error) {

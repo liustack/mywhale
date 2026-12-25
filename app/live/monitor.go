@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 type monitor struct{ l *Live }
@@ -46,7 +47,7 @@ func (m monitor) Fix(p health.Problem) error {
 		if err != nil {
 			m.l.leftToFix.Store(false)
 			if p == health.SignedOut {
-				return errors.New("没找到 DeepSeek Harness，先装好它再登录")
+				return &saying{locales.ErrorHarnessFirst}
 			}
 		}
 		return err

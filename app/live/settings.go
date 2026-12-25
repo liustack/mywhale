@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -17,7 +18,7 @@ type cabinet struct{ l *Live }
 func (c cabinet) Folders() []folders.Folder {
 	all, err := c.l.eng.Folders(c.l.ctx)
 	if err != nil {
-		c.l.faults.tell(plain(reading("交出去的文件夹", err)))
+		c.l.faults.tell(plain(reading(locales.ReadFolders, err)))
 		return nil
 	}
 	out := make([]folders.Folder, len(all))
@@ -77,7 +78,7 @@ func (p purse) Watch(fn func()) (stop func()) { return p.l.purseW.watch(fn) }
 
 func (p purse) Limits() (spending.Limits, error) {
 	s, err := p.l.eng.Settings(p.l.ctx)
-	return spending.Limits(s.Limits), plain(reading("花费上限", err))
+	return spending.Limits(s.Limits), plain(reading(locales.ReadLimits, err))
 }
 
 func (p purse) SetLimits(l spending.Limits) error {
@@ -89,9 +90,9 @@ func (p purse) Today() (spending.Today, error) {
 	s, err := p.l.eng.SpentToday(p.l.ctx)
 	out := spending.Today{Spent: s.Used, Guessed: s.Guessed, Limit: s.Cap}
 	for _, on := range s.On {
-		out.Parts = append(out.Parts, spending.Part{What: on.What, Spent: on.Tokens, Whale: on.WhaleID, Task: on.TaskID})
+		out.Parts = append(out.Parts, spending.Part{What: spentPlace(on), Spent: on.Tokens, Whale: on.WhaleID, Task: on.TaskID})
 	}
-	return out, plain(reading("今天的花费", err))
+	return out, plain(reading(locales.ReadUsage, err))
 }
 
 type bell struct{ l *Live }
@@ -101,7 +102,7 @@ func (b bell) Watch(fn func()) (stop func()) { return b.l.bellW.watch(fn) }
 func (b bell) Muted(k notices.Kind) bool {
 	s, err := b.l.eng.Settings(b.l.ctx)
 	if err != nil {
-		b.l.faults.tell(plain(reading("通知的开关", err)))
+		b.l.faults.tell(plain(reading(locales.ReadNotices, err)))
 	}
 	return slices.Contains(s.Muted, engine.NotificationKind(k))
 }

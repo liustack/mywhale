@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 type book struct{ l *Live }
@@ -34,7 +35,7 @@ func (l *Live) readMemories(whaleID int64) error {
 	own, err := l.eng.Memories(l.ctx, whaleID, engine.MemoryFilter{})
 	shared, err2 := l.eng.Memories(l.ctx, engine.Profile, engine.MemoryFilter{})
 	if err := errors.Join(err, err2); err != nil {
-		return reading("记忆", err)
+		return reading(locales.ReadMemory, err)
 	}
 	out := []memories.Memory{}
 	for _, m := range slices.Concat(own, shared) {
@@ -79,7 +80,7 @@ const tidies = 50
 func (b book) Tidies(whaleID int64) []memories.Tidy {
 	all, err := b.l.eng.Tidies(b.l.ctx, whaleID, tidies)
 	if err != nil {
-		b.l.faults.tell(plain(reading("整理记录", err)))
+		b.l.faults.tell(plain(reading(locales.ReadCleanups, err)))
 		return nil
 	}
 	out := make([]memories.Tidy, len(all))

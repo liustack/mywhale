@@ -12,7 +12,6 @@ package live
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"sync"
@@ -65,7 +64,8 @@ type Live struct {
 	status  map[int64]engine.Status
 	handed  map[int64]map[string]int64   // 每头鲸鱼交过的文件是几号产物
 	cards   map[int64]int64              // 长活的卡片在主对话里的哪一条
-	asks    map[int64]*approvals.Request // 等着定的审批，要改的文件是它来问的那一刻读的
+	asks    map[int64]*approvals.Request // 等着定的审批
+	stills  map[int64]*still             // 它们要改的东西，是来问的那一刻读的
 	broken  map[string]bool              // 正读不出来的东西，只说一次
 
 	// mu 只护着下面这几份列表，拿着它不做别的事。
@@ -103,17 +103,17 @@ type Live struct {
 func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
-		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{},
+		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{}, stills: map[int64]*still{},
 		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{}, paths: map[int64]string{},
 		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
 		asides: map[int64]*talk{},
 	}
-	l.sides = newLists(l, "消息串", l.readSides)
+	l.sides = newLists(l, "threads", locales.ReadThread, l.readSides)
 	l.extras.init(l)
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	l.drafts.init(l)
-	l.routines, l.files = newLists(l, "例行任务", l.readRoutines), newLists(l, "产物", l.readFiles)
+	l.routines, l.files = newLists(l, "routines", locales.ReadRoutines, l.readRoutines), newLists(l, "artifacts", locales.ReadFiles, l.readFiles)
 	l.work.none.L = &l.work.mu
 	l.turn.Lock()
 	err := l.reload()
@@ -144,7 +144,7 @@ func (l *Live) Start(ctx context.Context) error {
 		return nil
 	})
 	if err != nil {
-		l.faults.tell(plain(fmt.Errorf("引擎没起来：%w", err)))
+		l.faults.tell(plain(told{func() string { return locales.ErrorEngine(err.Error()) }, err}))
 		return err
 	}
 	l.seenEarly()
@@ -526,7 +526,7 @@ type work struct {
 	held     bool
 }
 
-var errRestarting = errors.New("正要重开，等它回来再说")
+var errRestarting = &saying{locales.ErrorRestarting}
 
 // use 开始碰一下引擎，done 说碰完了。
 func (w *work) use() (done func(), err error) {
@@ -639,10 +639,19 @@ func (w *work) free() {
 	w.held = false
 }
 
-// read 给读数据库的错加上读的是什么。
-func reading(what string, err error) error {
+// reading 给读数据库的错加上读的是什么。
+func reading(what func() string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("读不出%s：%w", what, err)
+	return told{func() string { return locales.ReadFailed(what(), err.Error()) }, err}
+}
+
+// Reworded 在应用换了一种语言以后叫。画面自己的字会跟着换，从这里给出去的句子要重写一遍。
+// 正等着你定的那几张卡片只换字：里面的文件内容还是问的那一刻的，你看到什么，批准的就是什么。
+func (l *Live) Reworded() {
+	l.turn.Lock()
+	defer l.turn.Unlock()
+	clear(l.asks)
+	l.check("reload", l.reload())
 }

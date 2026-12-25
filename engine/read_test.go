@@ -51,7 +51,7 @@ func TestAMessageOnItsWayWhenDshFallsOver(t *testing.T) {
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = false })
 		w.Dsh.Crash()
 		w.Sleep(time.Minute)
-		unsure := "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+		unsure := "notice unsure"
 		lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
 		w.Must(w.Retry(ctx, m.ID))
 		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", unsure, "whale done: ok")
@@ -67,7 +67,7 @@ func TestAMessageTakenRightBeforeDshFallsOver(t *testing.T) {
 		m := w.Say(id, "二")
 		w.Dsh.Crash()
 		w.Sleep(time.Minute)
-		unsure := "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+		unsure := "notice unsure"
 		lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
 		w.Dsh.Do(func(f *enginetest.Faults) { *f = enginetest.Faults{} })
 		w.Must(w.Retry(ctx, m.ID))

@@ -10,13 +10,14 @@ import (
 type lists[T any] struct {
 	signal
 	l    *Live
-	what string
+	key  string        // 报错时认得出是同一份，见 Live.check
+	what func() string // 读不出来时说读的是什么
 	read func(whaleID int64) ([]T, error)
 	got  map[int64][]T // 归 l.mu
 }
 
-func newLists[T any](l *Live, what string, read func(whaleID int64) ([]T, error)) lists[T] {
-	return lists[T]{l: l, what: what, read: read, got: map[int64][]T{}}
+func newLists[T any](l *Live, key string, what func() string, read func(whaleID int64) ([]T, error)) lists[T] {
+	return lists[T]{l: l, key: key, what: what, read: read, got: map[int64][]T{}}
 }
 
 func (s *lists[T]) kept(whaleID int64) ([]T, bool) {
@@ -33,7 +34,7 @@ func (s *lists[T]) of(whaleID int64) []T {
 	}
 	s.l.turn.Lock()
 	defer s.l.turn.Unlock()
-	s.l.check(s.what, s.load(whaleID))
+	s.l.check(s.key, s.load(whaleID))
 	all, _ := s.kept(whaleID)
 	return all
 }

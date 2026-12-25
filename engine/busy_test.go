@@ -135,7 +135,7 @@ func TestAnUpdateInTheMiddleOfTasks(t *testing.T) {
 		if k := phase(t, w, 2, engine.TaskInterrupted); k.Resumes {
 			t.Error("the second one has nothing to go on with")
 		}
-		contains(t, "conversation", chat(w, id), "应用关了，没做完，跑着的命令一起停了：make")
+		contains(t, "conversation", chat(w, id), "quit (left make)")
 		busyWith(t, w)
 		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了") })
 		w.Must(w.ContinueTask(ctx, k.ID, 0))

@@ -41,8 +41,8 @@ func (h *herald) Notify(_ context.Context, n engine.Notification) error {
 }
 
 // run 弹到 ctx 结束。头一条弹的时候系统才问用户答不答应，后面的跟着等。
-// 系统让不让弹，告诉 blocked。
-func (h *herald) run(ctx context.Context, blocked func(bool)) {
+// 字由 words 写，弹的时候界面是哪种语言就是哪种。系统让不让弹，告诉 blocked。
+func (h *herald) run(ctx context.Context, words func(engine.Notification) (title, text string), blocked func(bool)) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -55,8 +55,9 @@ func (h *herald) run(ctx context.Context, blocked func(bool)) {
 			if n.ThreadID != 0 {
 				at.message = n.ThreadID // 串里的事，去串挂着的那条消息
 			}
+			title, text := words(n)
 			err := h.show(ctx, mygo.NotificationOptions{
-				ID: at.id(n.Kind), Title: n.Title, Body: n.Text,
+				ID: at.id(n.Kind), Title: title, Body: text,
 				Group: string(n.Kind), // 同一类的在通知中心叠成一摞
 			})
 			switch {

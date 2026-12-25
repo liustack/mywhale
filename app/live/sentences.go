@@ -1,0 +1,316 @@
+package live
+
+import (
+	"cmp"
+	"strings"
+
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/task"
+)
+
+// 引擎只给代号、数据和别人的原话，句子都在这里写。
+//
+// 代号会多出新的，这一版不认识的不能显示成空的：照实说出了没见过的状况，带上那个代号。
+
+// troubles 是引擎说的毛病放在一句话中间的说法。
+var troubles = map[engine.Problem]func() string{
+	engine.NotInstalled: locales.ProblemNotInstalled, engine.UnknownVersion: locales.ProblemUnknownVersion, engine.Broken: locales.ProblemBroken,
+	engine.SignedOut: locales.ProblemSignedOut, engine.OutOfCredit: locales.ProblemNoCredit, engine.Offline: locales.ProblemOffline,
+	engine.NoMemory: locales.ProblemNoMemory, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
+	engine.ServerError: locales.ProblemServer, engine.LogUploaded: locales.ProblemUploaded, engine.WhaleBroken: locales.ProblemWhale,
+	engine.NoWebSearch: locales.ProblemNoSearch, engine.SkillMissing: locales.ProblemSkill, engine.ConnectorMissing: locales.ProblemConnector,
+	engine.TooLong: locales.ProblemTooLong,
+}
+
+// say 从一张代号到句子的表里取，表里没有的用 unknown 说。
+func say[K ~string](words map[K]func() string, code K, unknown func(code string) string) string {
+	if w, ok := words[code]; ok {
+		return w()
+	}
+	return unknown(string(code))
+}
+
+func trouble(p engine.Problem) string { return say(troubles, p, locales.ProblemUnknown) }
+
+// sentence 是应用自己说的一句话，一行。停下之前做了什么不在里面，那要另起一行。
+func sentence(n engine.Notice) string {
+	left := kit.List(n.Left...)
+	which := func(plain func() string, with func(string) string) string {
+		if left == "" {
+			return plain()
+		}
+		return with(left)
+	}
+	switch n.Kind {
+	case engine.NoticeStopped:
+		return locales.NoticeStopped()
+	case engine.NoticeNotStopped:
+		return which(locales.NoticeNotStopped, locales.NoticeNotStoppedWhich)
+	case engine.NoticeCutOff:
+		return which(locales.NoticeCutOff, locales.NoticeCutOffWhich)
+	case engine.NoticeQuit:
+		return which(locales.NoticeQuit, locales.NoticeQuitWhich)
+	case engine.NoticeLapsed:
+		return locales.NoticeLapsed()
+	case engine.NoticeFailed:
+		return locales.NoticeFailed(trouble(n.Problem))
+	case engine.NoticePreApproved:
+		return locales.NoticePreApproved(deed(n.Detail))
+	case engine.NoticeUndelivered:
+		return locales.NoticeUndelivered()
+	case engine.NoticeUnsure:
+		return locales.NoticeUnsure()
+	case engine.NoticeOverruled:
+		return locales.JoinColon(locales.NoticeOverruled(), deed(n.Detail))
+	case engine.NoticeUnapproved:
+		return locales.JoinColon(locales.NoticeUnapproved(), deed(n.Detail))
+	case engine.NoticeOverLimit:
+		if n.Over != nil {
+			return over(*n.Over)
+		}
+	case engine.NoticeWatchLost:
+		return locales.NoticeWatchLost(n.Title, n.Detail)
+	case engine.NoticeWatchLoop:
+		return locales.NoticeWatchLoop(n.Title)
+	case engine.NoticeFolderLater:
+		return locales.NoticeFolderLater(n.Detail)
+	case engine.NoticeMemory:
+		if n.Memory != nil {
+			return remembered(*n.Memory)
+		}
+	}
+	return locales.NoticeUnknown(string(n.Kind))
+}
+
+func remembered(m engine.MemoryChange) string {
+	text := oneLine(m.Content)
+	var line string
+	switch m.Op {
+	case "add":
+		if line = locales.RememberAdd(text); m.Origin == memory.External {
+			line = locales.RememberAddOutside(text)
+		}
+	case "edit":
+		line = locales.RememberEdit(text)
+	case "delete":
+		line = locales.RememberDelete(text)
+	case "restore":
+		line = locales.RememberRestore(text)
+	case "pin":
+		line = locales.RememberPin(text)
+	case "unpin":
+		line = locales.RememberUnpin(text)
+	default:
+		line = locales.JoinColon(locales.NoticeUnknown(m.Op), text)
+	}
+	if m.Undone {
+		return locales.RememberUndone(line)
+	}
+	return line
+}
+
+// maxPlaces 是一句话里最多说花在哪几处，再多的并成「别的」。
+const maxPlaces = 3
+
+// over 说花到了哪个上限，花在哪。
+func over(s engine.Spending) string {
+	var places []string
+	for i, on := range s.On {
+		if i == maxPlaces {
+			places = append(places, locales.SpendingPlaceOther())
+			break
+		}
+		places = append(places, locales.NoticeOverPart(spentPlace(on), kit.Amount(on.Tokens)))
+	}
+	used, limit, parts := kit.Tokens(s.Used), kit.Tokens(s.Cap), kit.List(places...)
+	var text string
+	switch s.Limit {
+	case engine.LimitDay:
+		text = locales.NoticeOverDay(used, limit, parts)
+	case engine.LimitTask:
+		text = locales.NoticeOverTask(used, limit, parts)
+	case engine.LimitRun:
+		text = locales.NoticeOverRun(used, limit, parts)
+	default:
+		return locales.NoticeUnknown(string(s.Limit))
+	}
+	if s.Guessed > 0 {
+		text = locales.JoinSentences(text, locales.NoticeOverGuessed(kit.Amount(s.Guessed)))
+	}
+	return text
+}
+
+// spentPlace 是一笔花费花在哪：一头鲸鱼、一件长活，或者一件长活里的哪一样。
+func spentPlace(on engine.SpentOn) string {
+	switch on.What {
+	case engine.SpentWhale, engine.SpentTask:
+		return on.Name
+	case engine.SpentGone:
+		return locales.SpendingPlaceGone()
+	case engine.SpentWork:
+		return locales.SpendingPlaceTask()
+	case engine.SpentTidying:
+		return locales.SpendingPlaceTidy()
+	}
+	return locales.NoticeUnknown(string(on.What))
+}
+
+// came 说一件长活，或者一次例行任务，做得怎么样。是哪一件由旁边说。它自己的话有几行就是几行。
+func came(o engine.Outcome) string {
+	summary := cmp.Or(strings.TrimSpace(o.Summary), locales.TaskNoResult())
+	switch {
+	case o.Why != nil:
+		return sentence(*o.Why)
+	case o.Phase == task.Verified:
+		return locales.RunChecked(summary)
+	case o.Phase == task.Claimed:
+		return locales.RunClaimed(summary)
+	case o.Phase == task.Failed:
+		return locales.RunFailedWhy(summary)
+	case o.Phase == task.Stopped:
+		return locales.NoticeStopped()
+	case o.Phase == "":
+		return summary // 早先的记录，整句都存着
+	}
+	return locales.JoinColon(locales.NoticeUnknown(string(o.Phase)), summary)
+}
+
+// doubts 是它说做完了，却没核对上的那几样，都对得上就空着。
+func doubts(o engine.Outcome) string {
+	var bad []string
+	for _, e := range o.Unproven {
+		bad = append(bad, locales.TaskRecheckItem(cmp.Or(e.Path, e.Excerpt, string(e.Kind)), say(unproven, e.Reason, locales.ProblemUnknown)))
+	}
+	if len(bad) == 0 {
+		return ""
+	}
+	return locales.OutcomeClaimedBad(kit.List(bad...))
+}
+
+// unproven 是一条证据为什么没核对上。
+var unproven = map[task.Reason]func() string{
+	task.ReasonNoPath: locales.TaskWhyNoPath, task.ReasonRelative: locales.TaskWhyRelative, task.ReasonMissing: locales.TaskWhyMissing,
+	task.ReasonUnreadable: locales.TaskWhyUnreadable, task.ReasonNotFile: locales.TaskWhyNotFile, task.ReasonOld: locales.TaskWhyOld,
+	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink,
+}
+
+// silent 是别的鲸鱼为什么没有回话。
+var silent = map[engine.HandoffReason]func() string{
+	engine.HandoffNoWhale: locales.HandoffWhyNoWhale, engine.HandoffTurnedAway: locales.HandoffWhyStopped, engine.HandoffNothingSaid: locales.HandoffWhyNothing,
+	engine.HandoffDeleted: locales.HandoffWhyDeleted, engine.HandoffQuit: locales.HandoffWhyQuit, engine.HandoffCutOff: locales.HandoffWhyCutOff,
+	engine.HandoffUndelivered: locales.HandoffWhyUndelivered, engine.HandoffHalted: locales.HandoffWhyHalted, engine.HandoffOverLimit: locales.HandoffWhyLimit,
+}
+
+func whySilent(h engine.Handoff) string {
+	if h.Reason == engine.HandoffProblem {
+		return trouble(h.Problem)
+	}
+	return say(silent, h.Reason, locales.ProblemUnknown)
+}
+
+// reply 是别的鲸鱼的回话：它说的，和它为这件事做的长活各怎么样了。
+func reply(h engine.Handoff) string {
+	parts := []string{strings.TrimSpace(h.Answer)}
+	for _, o := range h.Results {
+		parts = append(parts, strings.TrimSpace(came(o)+"\n"+doubts(o)))
+	}
+	return strings.TrimSpace(strings.Join(parts, "\n\n"))
+}
+
+// lastLine 是列表里一条对话最新的那一行，那一条不是谁说的话时才用。
+func (l *Live) lastLine(m engine.Message) string {
+	switch {
+	case m.Notice != nil:
+		if m.Notice.Kind == engine.NoticeStopped && len(m.Notice.Did) == 0 {
+			return locales.JoinSentences(locales.NoticeStopped(), locales.NoticeStoppedNothing())
+		}
+		return sentence(*m.Notice)
+	case m.Outcome != nil:
+		return came(*m.Outcome) + "\n" + doubts(*m.Outcome)
+	case m.Run != nil:
+		return l.runCard(*m.Run)
+	case m.Task != nil:
+		return m.Task.Title
+	case m.Handoff != nil && !m.Handoff.IsAnswer:
+		return m.Handoff.Text
+	case m.Handoff != nil && m.Handoff.Status == engine.HandoffFailed:
+		return locales.HandoffNoReply(whySilent(*m.Handoff))
+	case m.Handoff != nil:
+		return reply(*m.Handoff)
+	case m.Ask != nil:
+		return l.asking(*m.Ask)
+	}
+	return locales.NoticeUnknown(string(m.Kind))
+}
+
+// asking 是它在问什么，一行：它自己说的理由或者问题，没说就写要做的那一步。
+func (l *Live) asking(a engine.Ask) string {
+	if a.Text != "" || a.Kind != approval.KindApproval {
+		return a.Text
+	}
+	r := l.lay(a, false)
+	if len(r.Commands) > 0 {
+		return locales.JoinColon(r.Title, r.Commands[0])
+	}
+	return r.Title
+}
+
+// 通知里一行多长，只有一条时那一段多长。
+const (
+	newsLine = 60
+	newsText = 200
+)
+
+// Banner 是一条系统通知的标题和正文。同一类的攒在一起，几件就是几行。
+func (l *Live) Banner(n engine.Notification) (title, text string) {
+	if len(n.About) == 1 {
+		return n.Whale, clip(oneLine(l.news(n.About[0])), newsText)
+	}
+	lines := make([]string, len(n.About))
+	for i, a := range n.About {
+		line := oneLine(l.news(a))
+		if n.Whale == "" { // 不止一头
+			line = locales.JoinColon(a.Whale, line)
+		}
+		lines[i] = clip(line, newsLine)
+	}
+	text = strings.Join(lines, "\n")
+	if n.Whale != "" {
+		return locales.NotifySome(len(n.About), n.Whale), text
+	}
+	if of, ok := gathered[n.Kind]; ok {
+		return of(len(n.About)), text
+	}
+	return locales.NoticeUnknown(string(n.Kind)), text
+}
+
+var gathered = map[engine.NotificationKind]func(count int) string{
+	engine.NotifyNeedsYou: locales.NotifyNeedsYou, engine.NotifyTaskDone: locales.NotifyTaskDone, engine.NotifyTaskFailed: locales.NotifyTaskFailed,
+	engine.NotifyRoutineDone: locales.NotifyRoutineDone, engine.NotifyOverLimit: locales.NotifyOverLimit,
+}
+
+func (l *Live) news(a engine.About) string {
+	switch {
+	case a.Ask != nil:
+		return l.asking(*a.Ask)
+	case a.Outcome != nil:
+		return locales.JoinColon(a.Outcome.Title, came(*a.Outcome)+"\n"+doubts(*a.Outcome))
+	case a.Over != nil && a.Title != "":
+		return locales.JoinColon(a.Title, over(*a.Over))
+	case a.Over != nil:
+		return over(*a.Over)
+	}
+	return locales.NoticeUnknown("news")
+}
+
+// clip 最多留 n 个字。
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -157,19 +158,19 @@ func (t talks) Search(query string, n int) []chat.Hit {
 	}
 	found, err := l.eng.Search(l.ctx, engine.SearchQuery{Text: query, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n})
 	if err != nil {
-		l.faults.tell(plain(reading("搜索结果", err)))
+		l.faults.tell(plain(reading(locales.ReadSearch, err)))
 		return nil
 	}
 	var out []chat.Hit
 	for _, f := range found {
 		root, err := l.threadOf(f.Message)
 		if err != nil {
-			l.faults.tell(plain(reading("搜索结果", err)))
+			l.faults.tell(plain(reading(locales.ReadSearch, err)))
 			return nil
 		}
 		old, err := l.rewritten(f.Message, root)
 		if err != nil {
-			l.faults.tell(plain(reading("搜索结果", err)))
+			l.faults.tell(plain(reading(locales.ReadSearch, err)))
 			return nil
 		}
 		if old {
@@ -265,7 +266,7 @@ func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, e
 	for i, a := range as {
 		path, err := place(inbox, a)
 		if err != nil {
-			return nil, fmt.Errorf("%s 加不进来：%w", a.Name, err)
+			return nil, told{func() string { return locales.ErrorAttach(a.Name, err.Error()) }, err}
 		}
 		info, err := os.Stat(path)
 		if err != nil {
@@ -371,7 +372,7 @@ func (d *drafts) flush() {
 	for id, text := range fresh {
 		err := d.l.eng.SaveDraft(d.l.ctx, id, text)
 		if err != nil && !errors.Is(err, whale.ErrWhaleNotFound) { // 删掉的鲸鱼不用留草稿
-			d.l.faults.tell(plain(fmt.Errorf("草稿没存下来：%w", err)))
+			d.l.faults.tell(plain(told{func() string { return locales.ErrorDraftUnsaved(err.Error()) }, err}))
 		}
 	}
 }
@@ -388,7 +389,7 @@ func (t talks) Draft(whaleID int64) string {
 	}
 	text, err := t.l.eng.Draft(t.l.ctx, whaleID)
 	if err != nil {
-		t.l.faults.tell(plain(reading("草稿", err)))
+		t.l.faults.tell(plain(reading(locales.ReadDraft, err)))
 	}
 	return text
 }

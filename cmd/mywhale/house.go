@@ -128,7 +128,7 @@ func (h *house) build() error {
 		return err
 	}
 	if tell != nil {
-		go tell.run(h.ctx, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
+		go tell.run(h.ctx, h.live.Banner, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
 	}
 	return nil
 }
@@ -151,6 +151,9 @@ func (h *house) settled() {
 		})
 	})
 }
+
+// reworded 在应用换了一种语言以后叫，不等它：要重读一遍数据库，主线程不能停在这里。
+func (h *house) reworded() { h.work.Go(h.live.Reworded) }
 
 // close 关干净：草稿存下，dsh 退出，数据库合上。窗口还没出来就退出不算打不开。
 func (h *house) close() error {

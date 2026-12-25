@@ -124,6 +124,7 @@ func start(args []string) int {
 		}
 		sv, quit, d.shown = h.live.Services(), h.close, h.settled
 		mygo.Power.OnResume(h.engine.Woke)
+		mygo.App.OnLocaleChanged(func(string) { h.reworded() })
 		if h.updater != nil {
 			early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
 		}

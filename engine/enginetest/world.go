@@ -1,6 +1,7 @@
 package enginetest
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/routine"
 )
 
 // World is an engine with everything around it. Its methods return when
@@ -349,28 +351,83 @@ func Line(m engine.Message) string {
 		}
 		return s
 	case m.Ask != nil:
-		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
-	case m.Task != nil && m.Outcome:
-		return fmt.Sprintf("task outcome %s: %s%s", m.Task.Phase, m.Text, did(m.Notice))
+		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Connector+m.Ask.Text)
+	case m.Outcome != nil:
+		return "task " + how(m.Outcome)
 	case len(m.Files) > 0:
 		return fmt.Sprintf("files %d: %s", len(m.Files), m.Text)
 	case m.Handoff != nil:
-		return fmt.Sprintf("handoff %s: %s", m.Handoff.Status, m.Text)
+		h := m.Handoff
+		s := fmt.Sprintf("handoff %s: ", h.Status)
+		switch {
+		case !h.IsAnswer:
+			return s + h.Text
+		case h.Status == engine.HandoffFailed:
+			return s + "no answer, " + string(h.Reason) + string(h.Problem)
+		}
+		s += h.Answer
+		for _, o := range h.Results {
+			s += " [" + how(&o) + "]"
+		}
+		return s
 	case m.Run != nil:
-		return fmt.Sprintf("routine %s: %s", m.Run.Status, m.Text)
+		s := fmt.Sprintf("routine %s: %s", m.Run.Status, m.Run.Title)
+		if m.Run.Status == routine.StatusSkippedOverlap {
+			s += " due " + m.Run.DueAt.UTC().Format("01-02 15:04")
+		}
+		if m.Run.Missed > 0 {
+			s += fmt.Sprintf(" (missed %d)", m.Run.Missed)
+		}
+		if m.Run.Outcome != nil {
+			s += " [" + how(m.Run.Outcome) + "]"
+		}
+		return s
 	case m.Task != nil:
 		return fmt.Sprintf("task %s: %s", m.Task.Phase, m.Task.Title)
 	case m.Notice != nil:
-		return fmt.Sprintf("notice %s: %s%s", m.Notice.Kind, m.Text, did(m.Notice))
+		return "notice " + why(m.Notice)
 	}
 	return fmt.Sprintf("%s %s: %s", m.Kind, m.State, m.Text)
 }
 
-func did(n *engine.Notice) string {
-	if n == nil || len(n.Did) == 0 {
-		return ""
+func how(o *engine.Outcome) string {
+	s := fmt.Sprintf("outcome %s: %s", o.Phase, o.Summary)
+	for _, e := range o.Unproven {
+		s += fmt.Sprintf(" (%s %s)", e.Reason, cmp.Or(e.Path, e.Excerpt))
 	}
-	return " (did " + strings.Join(n.Did, ", ") + ")"
+	if o.Why != nil {
+		s += why(o.Why)
+	}
+	return s
+}
+
+// why shows a notice by its kind and what comes with it.
+func why(n *engine.Notice) string {
+	s := string(n.Kind)
+	for _, part := range []string{string(n.Problem), n.Title, n.Detail} {
+		if part != "" {
+			s += ": " + part
+		}
+	}
+	if m := n.Memory; m != nil {
+		s += fmt.Sprintf(": %s %s", m.Op, m.Content)
+	}
+	if o := n.Over; o != nil {
+		s += fmt.Sprintf(": %s %d of %d", o.Limit, o.Used, o.Cap)
+		for _, on := range o.On {
+			s += fmt.Sprintf(", %s %s %d", on.What, on.Name, on.Tokens)
+		}
+		if o.Guessed > 0 {
+			s += fmt.Sprintf(", guessed %d", o.Guessed)
+		}
+	}
+	if len(n.Left) > 0 {
+		s += " (left " + strings.Join(n.Left, ", ") + ")"
+	}
+	if len(n.Did) > 0 {
+		s += " (did " + strings.Join(n.Did, ", ") + ")"
+	}
+	return s
 }
 
 // State gives what a whale is up to.

@@ -6,9 +6,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 type pod struct{ l *Live }
@@ -25,7 +27,7 @@ func (p pod) Watch(fn func()) (stop func()) { return p.l.podW.watch(fn) }
 func (l *Live) readPod() error {
 	all, err := l.eng.Whales(l.ctx, false)
 	if err != nil {
-		return reading("鲸鱼列表", err)
+		return reading(locales.ReadWhales, err)
 	}
 	names := make(map[int64]string, len(all))
 	for _, w := range all {
@@ -37,7 +39,7 @@ func (l *Live) readPod() error {
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names),
 			Aside: whales.Aside{Unread: w.UnreadInThreads, State: whales.State(w.Status.Threads)},
-			Last:  bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
+			Last:  l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
 	}
 	// 主鲸鱼总在最上面，其余照引擎给的顺序，置顶的已经在前。
@@ -54,17 +56,20 @@ func (l *Live) readPod() error {
 // doing 是一头鲸鱼在一条对话里此刻在做什么。
 func doing(whaleID int64, s engine.Status, names map[int64]string) string {
 	if s.Stopping {
-		return "正在停"
+		return locales.TaskStopping()
 	}
 	if why := waiting(whaleID, s.Wait, names); why != "" {
 		return why
 	}
-	return cmp.Or(retrying(s.Retry), deed(s.Doing))
+	return cmp.Or(retrying(s.Retry), deed(s.Doing), kit.List(s.Jobs...))
 }
 
-// retried 是 dsh 自己在重试时说的原因。
-var retried = map[engine.Problem]string{
-	engine.RateLimited: "请求太多", engine.ServerError: "DeepSeek 的服务出错了", engine.Offline: "网络断了",
+// newest 是列表里最新的那一行。是谁说的话就用原话，不是的由这里写成句子。
+func (l *Live) newest(said string, m *engine.Message) string {
+	if m == nil {
+		return bare(said)
+	}
+	return bare(l.lastLine(*m))
 }
 
 // waiting 说你的话还没送到它那里，是在等什么。没在等就空着。
@@ -78,15 +83,15 @@ func waiting(whale int64, w engine.Wait, names map[int64]string) string {
 			}
 		}
 		if len(others) == 0 {
-			return "等手上的事做完"
+			return locales.WaitOwn()
 		}
-		return "在等" + strings.Join(others, "、") + "忙完"
+		return locales.WaitOthers(kit.List(others...))
 	case engine.WaitDsh:
-		return "等 DeepSeek Harness 起来"
+		return locales.WaitHarness()
 	case engine.WaitTidying:
-		return "在整理记忆，马上来"
+		return locales.WaitCleanup()
 	case engine.WaitUpdate:
-		return "等应用重开"
+		return locales.WaitReopen()
 	}
 	return ""
 }
@@ -121,7 +126,7 @@ func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
 			return w, nil
 		}
 	}
-	return whales.Whale{}, errors.New("建好了，但是没读出来")
+	return whales.Whale{}, &saying{locales.ErrorCreatedUnread}
 }
 
 func (p pod) update(id int64, u engine.WhaleUpdate) error {

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"time"
@@ -32,7 +33,8 @@ type Message struct {
 	ThreadID int64
 	Kind     Kind
 	State    State
-	// Text is what was said, or a sentence for a notice.
+	// Text is what was said. It is empty for what the interface has to put into
+	// words itself: a Notice, an Outcome, a Run, and a Handoff.
 	Text        string
 	Attachments []Attachment
 	Amends      int64 // the message this one takes the place of, 0 for none
@@ -41,14 +43,14 @@ type Message struct {
 
 	Tool    *ToolUse // for whale.KindTool
 	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice  *Notice  // for whale.KindSystem, and an Outcome that has a reason
+	Notice  *Notice  // for whale.KindSystem
 	Run     *Run     // for whale.KindRoutine
 	Handoff *Handoff // for whale.KindHandoff
 	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
 	Files   []File   // for whale.KindFile
-	// Outcome marks the line at the end of a long task, next to the card it
+	// Outcome is for the line at the end of a long task, next to the card it
 	// began with.
-	Outcome bool
+	Outcome *Outcome
 }
 
 // ToolUse is one thing the whale did with a tool.
@@ -76,17 +78,18 @@ type Ask struct {
 	// It cannot be approved once more.
 	Reapproved bool
 	Tool       string
+	// Connector is the name the user gave the connector whose tool it is about.
+	// Empty for anything else.
+	Connector string
 	// Text is the whale's reason, or the question.
 	Text string
-	// Note is what agreeing means beyond that, for the card to say.
-	Note string
 	// Args is what the tool would be called with. Unseen says that it could
 	// not be found out: the card must say so.
 	Args    json.RawMessage
 	Unseen  bool
 	Choices []Choice
-	Multi   bool // takes several answers
-	Answer  string
+	Multi   bool     // takes several answers
+	Answers []string // choices, and what the user wrote instead or as well
 	At      time.Time
 }
 
@@ -119,6 +122,7 @@ type Notice struct {
 	Left    []string      `json:"left,omitempty"` // could not be stopped
 	Asks    []int64       `json:"asks,omitempty"`
 	Problem Problem       `json:"problem,omitempty"`
+	Title   string        `json:"title,omitempty"` // of the routine it is about
 	Detail  string        `json:"detail,omitempty"`
 	Memory  *MemoryChange `json:"memory,omitempty"`
 	Over    *Spending     `json:"over,omitempty"`
@@ -179,22 +183,30 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		a.MessageID = m.ID
 		out.Ask = &a
 	case whale.KindSystem:
+		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Notice); err != nil {
 			return out, err
 		}
 	case whale.KindTask:
+		k, err := e.tasks.Get(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
 		if len(m.Data) > 0 {
 			var d outcomeData
 			if err := json.Unmarshal(m.Data, &d); err != nil {
 				return out, err
 			}
-			out.Outcome, out.Notice = d.Outcome, d.Notice
+			then := k
+			then.Phase = cmp.Or(d.Phase, k.Phase) // the task may have gone on since
+			o := outcomeOf(then, d.Notice)
+			out.Text, out.Outcome = "", &o
 		}
-		k, err := e.Task(ctx, m.Ref)
+		v, err := e.viewTask(ctx, k)
 		if err != nil {
 			return out, err
 		}
-		out.Task = &k
+		out.Task = &v
 	case whale.KindFile:
 		if err := json.Unmarshal(m.Data, &out.Files); err != nil {
 			return out, err
@@ -203,10 +215,12 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			out.Files[i].File = fileState(out.Files[i].Path)
 		}
 	case whale.KindHandoff:
+		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
 			return out, err
 		}
 	case whale.KindRoutine:
+		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Run); err != nil {
 			return out, err
 		}
@@ -230,12 +244,12 @@ type askDetail struct {
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
-		if r.Standing && r.Tool == AskFolder {
-			a.Note = "同意以后，所有鲸鱼都能改这个文件夹里的东西"
+		if viaConnector(r.Tool) {
+			a.Connector, a.Text = a.Text, "" // see askFirst
 		}
 		return a, nil
 	}
@@ -244,6 +258,11 @@ func viewAsk(r approval.Request) (Ask, error) {
 		return a, err
 	}
 	a.Choices, a.Multi = d.Choices, d.Multi
+	if r.Answer != "" {
+		if err := json.Unmarshal([]byte(r.Answer), &a.Answers); err != nil {
+			return a, err
+		}
+	}
 	return a, nil
 }
 

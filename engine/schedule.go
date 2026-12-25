@@ -263,7 +263,7 @@ func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err er
 	if err != nil {
 		if !w.lost {
 			w.lost = true
-			s.tell(w, Notice{Kind: NoticeWatchLost, Detail: w.title + "：" + w.Path})
+			s.tell(w, Notice{Kind: NoticeWatchLost, Title: w.title, Detail: w.Path})
 		}
 		return
 	}
@@ -296,7 +296,7 @@ func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err er
 		// The run before was for what came during the one before that, and
 		// something came again. Most likely the routine feeds itself.
 		w.again = false
-		s.tell(w, Notice{Kind: NoticeWatchLoop, Detail: w.title})
+		s.tell(w, Notice{Kind: NoticeWatchLoop, Title: w.title})
 		return
 	default:
 		w.again = true

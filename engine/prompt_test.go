@@ -74,7 +74,7 @@ func TestTaskPromptsArePinned(t *testing.T) {
 func TestHandoffsArePinned(t *testing.T) {
 	h := engine.Handoff{To: engine.HandoffSide{ID: 2, Name: "阿白"}, Text: "上月花了多少", Status: engine.HandoffDone, Answer: "三百"}
 	got := engine.HandoffText("小蓝", h.Text) + "\n" + engine.AnswerText(h)
-	h.Status, h.Answer, h.Reason = engine.HandoffFailed, "", "它被叫停了"
+	h.Status, h.Answer, h.Reason = engine.HandoffFailed, "", engine.HandoffHalted
 	pinned(t, "handoff.txt", got+"\n"+engine.AnswerText(h)+"\n")
 }
 

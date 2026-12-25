@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"reflect"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -106,7 +108,7 @@ func (t *talk) reach(before int64, n int) error {
 		}
 		ms, err := t.before(first)
 		if err != nil {
-			return reading("对话", err)
+			return reading(locales.ReadChat, err)
 		}
 		t.whole = len(ms) < chunk
 		t.msgs = append(ms, t.msgs...)
@@ -165,7 +167,7 @@ func (t *talk) reread() error {
 		}
 		ms, err := t.before(before)
 		if err != nil {
-			return reading("长活里的对话", err)
+			return reading(locales.ReadTaskChat, err)
 		}
 		more := len(ms) == chunk && ms[0].ID > after
 		ms = slices.DeleteFunc(ms, func(m engine.Message) bool { return m.ID <= after })
@@ -178,7 +180,7 @@ func (t *talk) reread() error {
 	for {
 		ms, err := t.after(after)
 		if err != nil {
-			return reading("对话", err)
+			return reading(locales.ReadChat, err)
 		}
 		all = append(all, ms...)
 		if len(ms) < chunk {
@@ -217,7 +219,7 @@ func (t *talk) grow(ev engine.Event) {
 	}
 	if !there || ev.From > len(t.msgs[i].Text) {
 		m, err := t.l.eng.Message(t.l.ctx, ev.MessageID)
-		t.l.check("message", reading("对话", err))
+		t.l.check("message", reading(locales.ReadChat, err))
 		if err == nil {
 			t.put(m, false)
 		}
@@ -313,25 +315,22 @@ func (t *talk) project() []chat.Entry {
 		case whale.KindQuestion:
 			e.Kind, e.Question = chat.Question, question(*m.Ask)
 		case whale.KindSystem:
-			notice(&e, m)
+			notice(&e, *m.Notice)
 		case whale.KindTask:
-			if m.Outcome {
-				outcome(&e, m)
+			if m.Outcome != nil {
+				outcome(&e, *m.Outcome)
 				break
 			}
 			e.Kind, e.Task = chat.Task, m.Task.ID
 		case whale.KindRoutine:
-			ranBy(&e, m)
+			t.l.ranBy(&e, *m.Run)
 		case whale.KindHandoff:
 			e.Kind, e.Handover = chat.Handoff, handover(*m.Handoff)
 		case whale.KindFile:
 			e.Kind, e.Text, e.Files = chat.File, m.Text, t.l.delivered(m)
 		default:
 			// 以后多出来的种类，先说有这么一条，不装作没有。
-			e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, m.Text
-			if e.Text == "" {
-				e.Text = "这里有一条还显示不了的内容"
-			}
+			e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, cmp.Or(m.Text, locales.ChatUnknown())
 		}
 		out = append(out, e)
 	}

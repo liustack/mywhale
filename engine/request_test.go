@@ -138,7 +138,9 @@ func TestAFolderIsOpenToAllWhales(t *testing.T) {
 		})
 		w.Say(id, "归发票")
 		a := w.Waits()
-		contains(t, "the card", a.Note, "所有鲸鱼")
+		if a.Tool != engine.AskFolder {
+			t.Errorf("the card is not known to be for a folder: %+v", a)
+		}
 		w.Must(w.Approve(ctx, a.ID))
 		w.Sleep(5 * time.Second)
 		contains(t, "what the whale is told", w.Dsh.Chat(id)[1].Text, "every other whale")

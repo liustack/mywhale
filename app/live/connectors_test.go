@@ -156,7 +156,7 @@ func TestAConnectorFilledInWrong(t *testing.T) {
 			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "a.test/mcp"}, "网址要以 https:// 或 http:// 开头"},
 			{connectors.Definition{Name: "账", Title: "a", Transport: connectors.Web, URL: "https://a.test"}, "短名只能用小写英文字母、数字和中间的短横线"},
 			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "http://a.test", Values: []connectors.Value{secret}}, "密钥只发给 https 的网址，或者这台电脑自己"},
-			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test?token=1"}, "密钥要单独放一格，勾上「密钥」，不能写在命令、网址或普通的格子里"},
+			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test?token=1"}, "密钥要单独放一格，勾上「保密」，不能写在命令、网址或普通的格子里"},
 			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test", Values: []connectors.Value{{Name: "KEY", Secret: true}}}, "有一格密钥还没填"},
 		} {
 			if _, err := r.sv.Connectors.Add(c.in, false); err == nil || err.Error() != c.want {

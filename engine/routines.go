@@ -55,7 +55,9 @@ type Run struct {
 	Tokens    int64     `json:"tokens"`
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at"`
-	Note      string    `json:"note"` // how it went
+	// Outcome is how one that has ended went. It is nil for one that was
+	// skipped, and has no TaskID when no long task came of it.
+	Outcome *Outcome `json:"outcome,omitempty"`
 }
 
 // Routines lists the routines of a whale, the oldest first.
@@ -89,10 +91,17 @@ func (e *Engine) routine(ctx context.Context, id int64) (Routine, error) {
 
 func (e *Engine) viewRun(ctx context.Context, title string, r routine.Run) (Run, error) {
 	used, err := e.spending.Run(ctx, r.ID)
-	return Run{
+	if err != nil {
+		return Run{}, err
+	}
+	out := Run{
 		ID: r.ID, RoutineID: r.RoutineID, Title: title, DueAt: r.DueAt, Cause: r.Trigger, Status: r.Status, Missed: r.Missed,
-		TaskID: r.TaskID, Tokens: used.Sum(), StartedAt: r.StartedAt, EndedAt: r.EndedAt, Note: r.Note,
-	}, err
+		TaskID: r.TaskID, Tokens: used.Sum(), StartedAt: r.StartedAt, EndedAt: r.EndedAt,
+	}
+	if r.Note != "" {
+		err = json.Unmarshal([]byte(r.Note), &out.Outcome)
+	}
+	return out, err
 }
 
 // RoutineRuns gives the history of a routine, the newest first.
@@ -244,8 +253,8 @@ func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) 
 		return err
 	}
 	if today.Used >= today.Cap {
-		e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: def.Title + "：" + spendingText(today), WhaleID: c.whale, MessageID: card}})
-		return c.endRun(r.ID, routine.StatusOverCap, spendingText(today))
+		e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Title: def.Title, Over: &today}}, WhaleID: c.whale, MessageID: card}})
+		return c.endRun(r.ID, routine.StatusOverCap, Outcome{Phase: task.Interrupted, Why: &Notice{Kind: NoticeOverLimit, Over: &today}})
 	}
 	k, err := c.startWork(newTask{
 		title: def.Title, brief: def.Prompt, limit: cmp.Or(def.TokenCap, limits.Run), card: card, why: why,
@@ -253,7 +262,7 @@ func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) 
 		before: func(taskID int64) error { return e.routines.Start(ctx, r.ID, taskID) },
 	})
 	if err != nil {
-		return errors.Join(fmt.Errorf("engine: run %d, task %d: %w", r.ID, k.ID, err), c.endRun(r.ID, routine.StatusFailed, err.Error()))
+		return errors.Join(fmt.Errorf("engine: run %d, task %d: %w", r.ID, k.ID, err), c.endRun(r.ID, routine.StatusFailed, Outcome{Phase: task.Failed, Summary: err.Error()}))
 	}
 	return c.showRun(r.ID)
 }
@@ -270,7 +279,7 @@ func (c *conversation) runCard(title string, r routine.Run) int64 {
 	if err != nil {
 		panic(err) // only strings, numbers and times
 	}
-	n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindRoutine, Ref: r.ID, Body: runText(v, c.e.cfg.Location), Data: data, ClientKey: fmt.Sprintf("run-%d", r.ID)}
+	n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindRoutine, Ref: r.ID, Body: title, Data: data, ClientKey: fmt.Sprintf("run-%d", r.ID)}
 	m, err := c.e.whales.Append(c.e.ctx, n)
 	if err != nil {
 		c.check(err)
@@ -304,7 +313,7 @@ func (c *conversation) showRun(id int64) error {
 
 // endRun closes the record of a run. One that is closed keeps how it went, as
 // does a run whose task the user took up again later.
-func (c *conversation) endRun(id int64, status routine.Status, note string) error {
+func (c *conversation) endRun(id int64, status routine.Status, how Outcome) error {
 	r, err := c.e.routines.Run(c.e.ctx, id)
 	if errors.Is(err, routine.ErrNotFound) {
 		return nil
@@ -312,8 +321,19 @@ func (c *conversation) endRun(id int64, status routine.Status, note string) erro
 	if err != nil || r.Status != routine.StatusWaiting && r.Status != routine.StatusRunning {
 		return err
 	}
-	first, _, _ := strings.Cut(note, "\n")
-	if err := c.e.routines.Finish(c.e.ctx, id, status, cut(first, 300)); err != nil {
+	// The list of runs has a line for each. The rest is with the task.
+	how.Summary, _, _ = strings.Cut(how.Summary, "\n")
+	how.Summary = cut(how.Summary, 300)
+	if how.Why != nil {
+		why := *how.Why
+		why.Did = nil
+		how.Why = &why
+	}
+	note, err := json.Marshal(how)
+	if err != nil {
+		panic(err) // only strings, numbers and times
+	}
+	if err := c.e.routines.Finish(c.e.ctx, id, status, string(note)); err != nil {
 		return err
 	}
 	c.e.schedule.post(func() { c.e.schedule.ended(r.RoutineID) })
@@ -331,23 +351,6 @@ func runStatus(p task.Phase, why *Notice) routine.Status {
 		return routine.StatusOverCap
 	}
 	return routine.StatusInterrupted
-}
-
-func runText(r Run, loc *time.Location) string {
-	due := r.DueAt.In(loc).Format("01-02 15:04")
-	switch {
-	case r.Status == routine.StatusSkippedExpired:
-		return fmt.Sprintf("%s：错过了 %d 次，过了期限，没有补", r.Title, r.Missed+1)
-	case r.Status == routine.StatusSkippedOverlap:
-		return fmt.Sprintf("%s：上一次还没做完，%s 这一次跳过了", r.Title, due)
-	case r.Status == routine.StatusOverCap && r.TaskID == 0:
-		return r.Title + "：" + r.Note
-	case r.Missed > 0:
-		return fmt.Sprintf("%s：错过了 %d 次，只补 %s 这一次", r.Title, r.Missed+1, due)
-	case r.Cause == routine.TriggerCatchUp:
-		return fmt.Sprintf("%s：晚了，补 %s 这一次", r.Title, due)
-	}
-	return r.Title
 }
 
 // reconcileRoutines tells of the runs the last run of the application was at.

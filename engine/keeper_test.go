@@ -29,13 +29,13 @@ func TestACrashInTheMiddleOfATurn(t *testing.T) {
 		before := len(w.Dsh.Starts())
 		w.Dsh.Crash()
 		w.Settle()
-		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off")
 		lines(t, w, other, "user sent: 嗨", "whale done: ok") // it was at rest
 		state(t, w, id, engine.Blocked)
 
 		// A message of now waits for dsh to be back, in the same session.
 		w.Say(id, "接着")
-		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off: 刚才断了，没做完。说一声就接着来", "user sending: 接着")
+		lines(t, w, id, "user sent: 干活", "tool done: bash ls = a", "whale stopped: 说到一半", "notice cut_off", "user sending: 接着")
 		w.Sleep(5 * time.Second)
 		if n := len(w.Dsh.Starts()) - before; n != 1 {
 			t.Errorf("started %d times, want 1", n)
@@ -115,7 +115,7 @@ func TestMemoriesSavedBeforeACrashAreShown(t *testing.T) {
 		w.Say(id, "先问再删")
 		w.Dsh.Crash()
 		w.Settle()
-		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice memory: 记住了：先问再删")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice memory: add 先问再删")
 	})
 }
 
@@ -138,7 +138,7 @@ func TestAMessageIntoAProcessThatJustEndedWaits(t *testing.T) {
 // same one again without doing anything. Or it lost it. So it is not sent again
 // by itself, and the user gets to know.
 func TestACrashWhileAMessageIsOnItsWay(t *testing.T) {
-	const unsure = "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+	const unsure = "notice unsure"
 	for name, late := range map[string]func(*enginetest.Faults){
 		"the call comes back first": func(f *enginetest.Faults) { f.GoneLags = 5 * time.Second },
 		"the end is told first":     func(f *enginetest.Faults) { f.LostLags = 5 * time.Second },
@@ -207,8 +207,8 @@ func TestACrashWhileAMessageIsOnItsWay(t *testing.T) {
 // nothing once it falls over before the whale has read the message.
 func TestAMessageDshSaidYesToBeforeItFellOver(t *testing.T) {
 	const (
-		cut    = "notice cut_off: 刚才断了，没做完。说一声就接着来"
-		unsure = "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+		cut    = "notice cut_off"
+		unsure = "notice unsure"
 	)
 	for fate, after := range map[string]time.Duration{"lost": 50 * time.Millisecond, "kept": time.Second} {
 		crash := func(t *testing.T, w *enginetest.World) (id int64, m, n engine.Message) {
@@ -628,14 +628,14 @@ func TestAPowerCutIsTold(t *testing.T) {
 		w.Say(id, "快点") // on its way at that moment
 		w.Kill()
 		want := []string{"user sent: 清理，先问再删", "tool done: mcp__mywhale__memory_write 先问再删", "whale done: 看看", "tool stopped: bash rm -r build",
-			"approval expired: 清掉旧的产物", "user failed: 快点", "notice cut_off", "notice lapsed", "notice memory: 记住了：先问再删"}
+			"approval expired: 清掉旧的产物", "user failed: 快点", "notice cut_off", "notice lapsed", "notice memory: add 先问再删"}
 		got := w.Lines(id)
 		for i := range want {
 			if i >= len(got) || !strings.HasPrefix(got[i], want[i]) {
 				t.Fatalf("conversation:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
 		}
-		lines(t, w, quiet, "user sent: 想想", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		lines(t, w, quiet, "user sent: 想想", "notice cut_off")
 		// Told once, not at every start.
 		w.Restart()
 		if again := w.Lines(id); len(again) != len(got) {

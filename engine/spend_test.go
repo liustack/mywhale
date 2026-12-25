@@ -186,6 +186,6 @@ func TestWhatIsGuessedCountsAndIsSaid(t *testing.T) {
 		})
 		w.Must(w.ContinueTask(ctx, k.ID, 0))
 		phase(t, w, k.ID, engine.TaskInterrupted)
-		contains(t, "conversation", chat(w, id), "用了 5 万 token，上限 5 万 token。花在：干活 5 万", "其中 2.1 万是估的，停掉和出错的那几次查不到用量")
+		contains(t, "conversation", chat(w, id), "over_limit: task 50000 of 50000, work  50000, guessed 21000")
 	})
 }

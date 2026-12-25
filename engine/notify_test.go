@@ -16,9 +16,25 @@ import (
 func told(w *enginetest.World) []string {
 	var out []string
 	for _, n := range w.Notifications() {
-		out = append(out, string(n.Kind)+": "+n.Title+": "+n.Text)
+		out = append(out, string(n.Kind)+": "+n.Whale+": "+about(n))
 	}
 	return out
+}
+
+// about puts what a notification is about in one line, as codes and names.
+func about(n engine.Notification) string {
+	var all []string
+	for _, a := range n.About {
+		switch {
+		case a.Ask != nil:
+			all = append(all, a.Ask.Text)
+		case a.Title != "":
+			all = append(all, a.Title)
+		case a.Outcome != nil:
+			all = append(all, a.Outcome.Title)
+		}
+	}
+	return strings.Join(all, "|")
 }
 
 func wantTold(t *testing.T, w *enginetest.World, want ...string) {
@@ -137,7 +153,7 @@ func TestNotificationsOfASortAreMerged(t *testing.T) {
 		}
 		w.Sleep(10 * time.Second)
 		all := w.Notifications()
-		if len(all) != 1 || all[0].Count != 3 || !strings.Contains(all[0].Text, "一") || !strings.Contains(all[0].Text, "三") {
+		if len(all) != 1 || about(all[0]) != "一|二|三" {
 			t.Fatalf("notifications: %+v", all)
 		}
 		// Another one right after waits, and does not get lost.

@@ -637,7 +637,7 @@ func (c *conversation) deliver() {
 			// dsh said yes and then fell over, see wentDown.
 			c.forget(o.request)
 			if o.cause.handoff != 0 {
-				c.served(o.cause.handoff, "", "它那边断了")
+				c.served(o.cause.handoff, "", noAnswer{HandoffCutOff, ""})
 			}
 			c.lost(o)
 		}
@@ -917,7 +917,11 @@ func openAsk(r approval.Request) OpenItem {
 	if r.Kind == askQuestion {
 		return OpenItem{Kind: "the user's answer", Text: r.Summary}
 	}
-	return OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(r.Tool + " " + summary(r.Detail) + ". " + r.Summary)}
+	what := r.Tool + " " + summary(r.Detail)
+	if !viaConnector(r.Tool) { // for those Summary is the name the user gave the connector
+		what += ". " + r.Summary
+	}
+	return OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(what)}
 }
 
 // withdraw gives up on everything that has not been sent.
@@ -941,7 +945,7 @@ func (c *conversation) undelivered(o outgoing) {
 			c.settleRequest(o.cause.handoff)
 		}
 	case o.cause.handoff != 0 && c.work == nil:
-		c.e.endHandoff(o.cause.handoff, HandoffFailed, "", "没能送到它那里")
+		c.e.failHandoff(o.cause.handoff, noAnswer{HandoffUndelivered, ""})
 	}
 }
 
@@ -1016,7 +1020,7 @@ func (c *conversation) notice(n Notice, key string) {
 	if err != nil {
 		panic(err) // only strings and numbers
 	}
-	c.add(whale.NewMessage{Kind: whale.KindSystem, Body: noticeText(n), Data: data, ClientKey: key})
+	c.add(whale.NewMessage{Kind: whale.KindSystem, Body: string(n.Kind), Data: data, ClientKey: key})
 }
 
 // Outgoing is what the user sends.

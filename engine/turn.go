@@ -25,10 +25,10 @@ type turn struct {
 	attended bool // the user set it off
 	hidden   bool // a round of tidying up
 	cause    cause
-	said     string // the last reply in it
-	final    bool   // nothing was done after that reply
-	answer   string // the last reply before another message was read, if final
-	why      string // it was put an end to, for whoever waits for an answer
+	said     string   // the last reply in it
+	final    bool     // nothing was done after that reply
+	answer   string   // the last reply before another message was read, if final
+	why      noAnswer // it was put an end to, for whoever waits for an answer
 	reply    *reply
 	calls    map[string]*call
 	order    []*call
@@ -465,9 +465,9 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	if id := t.cause.handoff; id != 0 {
 		switch w.End {
 		case EndFailed:
-			t.why = cmp.Or(t.why, problemText[w.Failure.Problem])
+			t.why = cmp.Or(t.why, noAnswer{HandoffProblem, w.Failure.Problem})
 		case EndStopped:
-			t.why = cmp.Or(t.why, "它被叫停了")
+			t.why = cmp.Or(t.why, noAnswer{HandoffHalted, ""})
 		}
 		c.served(id, cmp.Or(t.answer, t.said), t.why)
 	}
@@ -594,14 +594,13 @@ func (c *conversation) within(err error) {
 		return
 	}
 	if !left {
-		t.why = "今天没人看着时的花费到上限了"
+		t.why = noAnswer{HandoffOverLimit, ""}
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
 			today, err := c.e.SpentToday(c.e.ctx)
 			c.check(err)
-			n := Notice{Kind: NoticeOverLimit, Over: &today}
-			c.notice(n, "")
-			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: noticeText(n), WhaleID: c.whale, ThreadID: c.thread}})
+			c.notice(Notice{Kind: NoticeOverLimit, Over: &today}, "")
+			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Over: &today}}, WhaleID: c.whale, ThreadID: c.thread}})
 		}
 	}
 }
@@ -629,7 +628,7 @@ func (c *conversation) wentDown() {
 	c.wokeUp()
 	c.letDrift()
 	if c.work == nil && at.handoff != 0 {
-		c.served(at.handoff, "", "它那边断了")
+		c.served(at.handoff, "", noAnswer{HandoffCutOff, ""})
 	}
 	c.showMemories()
 	hidden := c.round != nil

@@ -33,8 +33,10 @@ const (
 // Status is a whale at this moment.
 type Status struct {
 	State WhaleState
-	// Doing is the tool call or command under way, for Working.
+	// Doing is the tool call under way, or the title of a long task at work, for
+	// Working. Jobs are the commands it left running, when there is none.
 	Doing string
+	Jobs  []string
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
 	Stopping bool
@@ -105,15 +107,15 @@ func (c *conversation) currentStatus() Status {
 		}
 	}
 	if s.Doing == "" && len(c.jobs) > 0 {
-		s.Doing = strings.Join(c.jobNames(), "、")
+		s.Jobs = c.jobNames()
 	}
 	toSend := len(c.outbox) > 0 || c.sending != nil
 	switch {
 	case len(c.asks) > 0 || asks:
-		s.State, s.Doing = Waiting, ""
+		s.State, s.Doing, s.Jobs = Waiting, "", nil
 	case toSend && c.turn == nil && c.e.health.has(NoMemory, c.whale), c.cutShort:
-		s.State, s.Doing = Blocked, ""
-	case s.Doing != "":
+		s.State, s.Doing, s.Jobs = Blocked, "", nil
+	case s.Doing != "", len(s.Jobs) > 0:
 		s.State = Working
 	case visible || toSend || c.awaiting != "" && c.round == nil:
 		s.State = Thinking
@@ -196,7 +198,11 @@ type Whale struct {
 	Computer bool   // it may control the computer, see Engine.Computer
 	Dir      string // its own
 	Status   Status
+	// LastText is the newest thing that was said in the chat, on one line. When
+	// the newest line is not something said, Last has it instead, for the
+	// interface to put into words.
 	LastText string
+	Last     *Message
 	LastAt   time.Time
 	Unread   int
 	// UnreadInThreads counts what came in threads, which Unread leaves out.
@@ -232,8 +238,29 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 		out[i].Computer, out[i].UnreadInThreads = slices.Contains(computers, w.ID), aside[w.ID]
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
+		if out[i].Last, err = e.unsaid(ctx, sum.MessageID, sum.Kind); err != nil {
+			return nil, err
+		}
+		if out[i].Last != nil {
+			out[i].LastText = ""
+		}
 	}
 	return out, nil
+}
+
+// unsaid gives the newest message of a list when it is not something said, and
+// nil when it is.
+func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, error) {
+	switch kind {
+	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindHandoff, whale.KindApproval:
+	default:
+		return nil, nil
+	}
+	m, err := e.Message(ctx, id)
+	if errors.Is(err, whale.ErrMessageNotFound) {
+		return nil, nil // its whale was deleted at this moment
+	}
+	return &m, err
 }
 
 func (e *Engine) viewWhale(w whale.Whale) Whale {

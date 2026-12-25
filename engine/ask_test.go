@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -194,8 +195,8 @@ func TestAQuestionWithSeveralAnswers(t *testing.T) {
 		}
 		m, err := w.Message(ctx, asks[0].MessageID)
 		w.Must(err)
-		if m.Ask.Answer != "红、绿、还有金色" {
-			t.Errorf("the card says %q", m.Ask.Answer)
+		if !slices.Equal(m.Ask.Answers, []string{"红", "绿", "还有金色"}) {
+			t.Errorf("the card says %q", m.Ask.Answers)
 		}
 	})
 }
@@ -239,7 +240,7 @@ func TestAnApprovalAfterACrashPassesTheSameActionOnce(t *testing.T) {
 		if ran != 1 {
 			t.Errorf("ran %d times, want the same action to pass once", ran)
 		}
-		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice pre_approved: 你批准过一模一样的动作，直接放行了：bash: rm -r build", "whale done: 删了")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice pre_approved: bash: rm -r build", "whale done: 删了")
 
 		w.Say(id, "再来一次")
 		if w.Waits(); ran != 1 {

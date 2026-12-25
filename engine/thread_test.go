@@ -342,7 +342,7 @@ func TestAThreadIsStoppedByItself(t *testing.T) {
 			t.Errorf("both at once: %+v", s)
 		}
 		w.Must(w.StopThread(ctx, root.ID))
-		threadLines(t, w, root.ID, "user sent: 串里问", "tool done: bash ls", "notice stopped: 已停 (did bash: ls)")
+		threadLines(t, w, root.ID, "user sent: 串里问", "tool done: bash ls", "notice stopped (did bash: ls)")
 		w.Sleep(2 * time.Minute)
 		if got := w.Lines(id); got[len(got)-1] != "whale done: 主里答完" {
 			t.Errorf("the chat: %q", got)
@@ -358,7 +358,7 @@ func TestAThreadIsCutOffAndGoesOn(t *testing.T) {
 		w.Dsh.Play(id, hangs)
 		aside(w, root.ID, "串里问")
 		w.Kill()
-		threadLines(t, w, root.ID, "user sent: 串里问", "whale stopped: 写到一半", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		threadLines(t, w, root.ID, "user sent: 串里问", "whale stopped: 写到一半", "notice cut_off")
 		if th, _ := w.Thread(ctx, root.ID); th.Status.State != engine.Blocked {
 			t.Errorf("status: %+v", th.Status)
 		}

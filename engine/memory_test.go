@@ -48,7 +48,7 @@ func TestWhatTheUserSaidBecomesResident(t *testing.T) {
 		}
 		// The line comes when the turn is over, and says where it came from.
 		got := w.Lines(id)
-		if last := got[len(got)-1]; last != "notice memory: 记住了：周报用中文" {
+		if last := got[len(got)-1]; last != "notice memory: add 周报用中文" {
 			t.Errorf("last line is %q", last)
 		}
 		ms, err := w.Messages(ctx, id, 0, 1)
@@ -284,7 +284,7 @@ func TestEveryChangeShowsAndCanBeUndone(t *testing.T) {
 		for _, m := range ms {
 			got = append(got, enginetest.Line(m)+" was "+m.Notice.Memory.Was)
 		}
-		want := "notice memory: 改了记忆：改之后 was 改之前|notice memory: 忘掉了：要删的 was |notice memory: 记住了：新说法 was 旧说法"
+		want := "notice memory: edit 改之后 was 改之前|notice memory: delete 要删的 was |notice memory: add 新说法 was 旧说法"
 		if s := strings.Join(got, "|"); s != want {
 			t.Errorf("lines:\n%s\nwant\n%s", s, want)
 		}

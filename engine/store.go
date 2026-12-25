@@ -114,6 +114,13 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		PRIMARY KEY (segment_id, mark)
 	) WITHOUT ROWID`,
 	`ALTER TABLE engine_news ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "engine/0007-words", Stmts: []string{
+	// What was kept as a sentence is data now. How a run went is an Outcome, in
+	// its record as on its card, and the answers to a question are a list.
+	`UPDATE routine_runs SET note = json_object('summary', note) WHERE note <> ''`,
+	`UPDATE messages SET data = json_remove(json_set(data, '$.outcome', json_object('summary', data ->> '$.note')), '$.note')
+		WHERE kind = 'routine' AND data ->> '$.note' <> ''`,
+	`UPDATE approval SET answer = json_array(answer) WHERE answer <> ''`,
 }}}
 
 type store struct{ d *sql.DB }

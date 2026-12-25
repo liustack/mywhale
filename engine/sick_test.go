@@ -26,7 +26,7 @@ func TestOneSickWhaleKeepsItsSession(t *testing.T) {
 		session := w.Dsh.Chat(id)[0].Session
 		w.Dsh.Sicken(id, "bash is missing", false)
 		w.Say(id, "干活")
-		contains(t, "conversation", chat(w, id), "user sent: 干活", "notice failed: 没做完：它的工具没接上")
+		contains(t, "conversation", chat(w, id), "user sent: 干活", "notice failed: whale_broken")
 		if h := w.Health(); len(h) != 1 || h[0].Problem != engine.WhaleBroken || h[0].WhaleID != id || h[0].Detail != "bash is missing" {
 			t.Errorf("health: %+v", h)
 		}
@@ -90,7 +90,7 @@ func TestATaskOfASickWhaleCanGoOnLater(t *testing.T) {
 		if !k.Resumes {
 			t.Error("its session is given up")
 		}
-		contains(t, "conversation", chat(w, id), "没做完：它的工具没接上")
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: failed: whale_broken")
 		w.Logged()
 	})
 }
@@ -154,7 +154,7 @@ func TestAnAnswerCutOffAtTheLengthLimit(t *testing.T) {
 		for range 4 {
 			w.Say(id, "写长点")
 		}
-		contains(t, "conversation", chat(w, id), "whale done: 第一章\nnotice failed: 没做完：话太长，写到上限被截断了")
+		contains(t, "conversation", chat(w, id), "whale done: 第一章\nnotice failed: too_long")
 		if len(w.Health()) != 0 {
 			t.Errorf("health: %+v, there is nothing to solve", w.Health())
 		}

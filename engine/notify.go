@@ -2,11 +2,9 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -32,15 +30,24 @@ var NotificationKinds = []NotificationKind{NotifyNeedsYou, NotifyTaskDone, Notif
 // Notification is what the system shows outside the window.
 type Notification struct {
 	Kind  NotificationKind
-	Title string // the whale, or how many things there are
-	Text  string
-	Count int // of things it stands for
+	Whale string  // its name, empty when they are of several
+	About []About // the things it stands for, the oldest first
 	// Where a click leads: the message in the chat of the whale, or with
 	// WhaleID 0, as they are of several, to the list.
 	WhaleID   int64
 	MessageID int64
 	TaskID    int64
 	ThreadID  int64 // the message whose thread it is in, 0 for the chat
+}
+
+// About is one thing a notification tells of. Exactly one of Ask, Outcome and
+// Over is set. The interface puts it into words.
+type About struct {
+	Whale   string   // its name
+	Ask     *Ask     // it waits for the user
+	Outcome *Outcome // a long task ended
+	Over    *Spending
+	Title   string // with Over, the routine that did not begin, empty for the whale itself
 }
 
 // Notifier shows notifications. The engine calls it from one goroutine at a
@@ -99,7 +106,7 @@ type notifications struct {
 	dayTold string                         // the day the limit of the day was last told
 }
 
-// heads is one thing the user should know of.
+// heads is one thing the user should know of. Its About has that one.
 type heads struct {
 	Notification
 	ask int64 // the request it is about, 0 for none
@@ -157,7 +164,7 @@ func (n *notifications) show(kind NotificationKind) {
 	if slices.Contains(muted, kind) {
 		return
 	}
-	names := map[int64]string{}
+	whales := map[int64]bool{}
 	var left []heads
 	for _, h := range all {
 		w, err := n.e.whales.Whale(n.e.ctx, h.WhaleID)
@@ -176,39 +183,30 @@ func (n *notifications) show(kind NotificationKind) {
 				continue
 			}
 		}
-		names[w.ID] = w.Name
+		whales[w.ID] = true
+		h.Whale = w.Name
 		left = append(left, h)
 	}
 	if len(left) == 0 {
 		return
 	}
 	out := left[len(left)-1].Notification
-	out.Count, out.Title = len(left), names[out.WhaleID]
+	out.About = nil
+	for _, h := range left {
+		about := h.About[0]
+		about.Whale = h.Whale
+		out.About = append(out.About, about)
+	}
 	if len(left) > 1 {
 		out.MessageID, out.TaskID, out.ThreadID = 0, 0, 0
-		var lines []string
-		for _, h := range left {
-			line := oneLine(h.Text)
-			if len(names) > 1 {
-				line = names[h.WhaleID] + "：" + line
-			}
-			lines = append(lines, cut(line, 60))
-		}
-		out.Text = strings.Join(lines, "\n")
-		out.Title = fmt.Sprintf("%s：%d 件", out.Title, len(left))
-		if len(names) > 1 {
-			out.WhaleID, out.Title = 0, fmt.Sprintf(mergedTitle[kind], len(left))
-		}
+	}
+	if len(whales) > 1 {
+		out.WhaleID, out.Whale = 0, ""
 	}
 	n.next[kind] = n.e.now().Add(notifyPause)
 	if err := n.e.cfg.Notifier.Notify(n.e.ctx, out); err != nil {
 		fail(err)
 	}
-}
-
-var mergedTitle = map[NotificationKind]string{
-	NotifyNeedsYou: "%d 件事等你拿主意", NotifyTaskDone: "%d 件长活做完了", NotifyTaskFailed: "%d 件长活没做完",
-	NotifyRoutineDone: "%d 件例行任务跑完了", NotifyOverLimit: "%d 件活花到上限停了",
 }
 
 func (n *notifications) shut() {
@@ -225,12 +223,14 @@ func (n *notifications) shut() {
 
 // needsUser tells of a new card. message is where it is.
 func (c *conversation) needsUser(r approval.Request, message int64) {
-	text := r.Summary
-	if text == "" {
-		text = (&call{tool: r.Tool, args: json.RawMessage(r.Detail)}).String()
+	a, err := viewAsk(r)
+	if err != nil {
+		c.check(err)
+		return
 	}
+	a.MessageID = message
 	c.e.notices.tell(heads{ask: r.ID, Notification: Notification{
-		Kind: NotifyNeedsYou, Text: cut(oneLine(text), 200), WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, MessageID: message,
+		Kind: NotifyNeedsYou, About: []About{{Ask: &a}}, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, MessageID: message,
 	}})
 }
 

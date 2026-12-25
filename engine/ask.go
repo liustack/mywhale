@@ -343,7 +343,7 @@ func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error 
 				return ErrOneAnswer
 			}
 		}
-		if _, err := e.approvals.Answer(e.ctx, id, strings.Join(answers, "、")); err != nil {
+		if _, err := e.approvals.Answer(e.ctx, id, answersData(answers)); err != nil {
 			return err
 		}
 		a := c.asks[id]
@@ -363,6 +363,19 @@ func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error 
 		}
 		return nil
 	})
+}
+
+// answersData is how approval keeps the answers to a question: a JSON list, or
+// nothing for none, which it refuses.
+func answersData(answers []string) string {
+	if len(answers) == 0 {
+		return ""
+	}
+	data, err := json.Marshal(answers)
+	if err != nil {
+		panic(err) // only strings
+	}
+	return string(data)
 }
 
 // Waiting lists everything that waits for the user, of all whales, the oldest

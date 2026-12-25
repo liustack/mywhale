@@ -1,0 +1,82 @@
+verified: Done, and checked by the app: All sorted.
+claimed: It says it is done: All sorted.
+Evidence that did not count: /a/x.txt (missing)
+claimed: It says it is done: it did not say what came of it.
+failed: It could not be done: It wants a login.
+from_a_later_version: The app gives no more than this as how it ended: from_a_later_version. It said: All sorted.
+stopped: It was stopped.
+not_stopped: It was not finished. The app gives no more than this as the reason: not_stopped
+cut_off: It was cut off before it was finished.
+cut_off with commands: It was cut off. Whether these commands ended is not known: make
+quit: The app was closed before it was finished.
+quit with commands: The app was closed before it was finished, which also ended these commands: make
+lapsed: It was not finished. The app gives no more than this as the reason: lapsed
+failed not_installed: It was not finished: DeepSeek Harness is not installed.
+failed unknown_version: It was not finished: the app does not know this version of DeepSeek Harness.
+failed broken: It was not finished: DeepSeek Harness does not start.
+failed signed_out: It was not finished: the user has to sign in first.
+failed out_of_credit: It was not finished: the account is out of credit.
+failed offline: It was not finished: there was no network.
+failed no_memory: It was not finished: its memory could not be reached.
+failed model_error: It was not finished: the model failed.
+failed rate_limited: It was not finished: there were too many requests.
+failed server_error: It was not finished: the servers of DeepSeek failed.
+failed log_uploaded: It was not finished: the app shut DeepSeek Harness down, and has to be opened again.
+failed whale_broken: It was not finished: its tools were not connected.
+failed no_web_search: It was not finished: this account has no web search.
+failed skill_missing: It was not finished: some skills were missing.
+failed connector_missing: It was not finished: some connectors were missing.
+failed too_long: It was not finished: the answer got too long and was cut off.
+failed from_a_later_version: It was not finished: the app gives no more than this as the reason: from_a_later_version.
+pre_approved: It was not finished. The app gives no more than this as the reason: pre_approved
+undelivered: It was not finished. The app gives no more than this as the reason: undelivered
+unsure: It was not finished. The app gives no more than this as the reason: unsure
+overruled: It was not finished. The app gives no more than this as the reason: overruled
+unapproved: It did something the user had not agreed to, and was stopped: bash: ls
+over_limit day: The limit on what may be spent today with nobody watching is used up, so it was put on hold: 60 of 50 tokens.
+over_limit task: The limit on what this long task may spend is used up, so it was put on hold: 60 of 50 tokens.
+over_limit run: The limit on what one run of this routine may spend is used up, so it was put on hold: 60 of 50 tokens.
+memory: It was not finished. The app gives no more than this as the reason: memory
+watch_lost: It was not finished. The app gives no more than this as the reason: watch_lost
+watch_loop: It was not finished. The app gives no more than this as the reason: watch_loop
+folder_later: It was not finished. The app gives no more than this as the reason: folder_later
+from_a_later_version: It was not finished. The app gives no more than this as the reason: from_a_later_version
+no answer, no_whale: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it was not there any more.
+no answer, turned_away: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: the user stopped it, and it takes nothing on until they speak to it.
+no answer, nothing_said: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it finished without saying anything.
+no answer, deleted: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it was deleted.
+no answer, quit: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: the app was closed before it answered.
+no answer, cut_off: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it was cut off.
+no answer, undelivered: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it could not be reached.
+no answer, halted: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: it was stopped.
+no answer, over_limit: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: the limit on what may be spent today with nobody watching is used up.
+no answer, problem: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: there was no network.
+no answer, from_a_later_version: Whale Bai gave no answer to what you asked it:
+> How much?
+Why, as the app puts it: the app gives no more than this as the reason: from_a_later_version.
+an answer with a task: Whale Bai answered what you asked it:
+> How much?
+Its reply:
+> On it.
+> 
+> Done, and checked by the app: 300.

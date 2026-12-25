@@ -160,6 +160,18 @@
       }
     }
   },
+  "joinSentences": "{a}. {b}",
+  "@joinSentences": {
+    "description": "Two sentences in one line. Neither has a full stop of its own.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
   "quoted": "“{text}”",
   "@quoted": {
     "description": "Quotes a name or words somebody said.",
@@ -3556,6 +3568,15 @@
   "@handoffWhyLimit": {
     "description": "reason, in the middle of a sentence."
   },
+  "handoffNoReply": "No reply: {reason}",
+  "@handoffNoReply": {
+    "description": "Below the name of a whale in the list, when what it passed on got no reply. reason is one of the handoffWhy… words.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLabel": "Waiting for approval: {what}",
   "@approvalLabel": {
     "description": "VoiceOver name of a card, and a line in the list of whales.",
@@ -4670,6 +4691,15 @@
       }
     }
   },
+  "whenMonth": "{month, select, 1 {Jan} 2 {Feb} 3 {Mar} 4 {Apr} 5 {May} 6 {Jun} 7 {Jul} 8 {Aug} 9 {Sep} 10 {Oct} 11 {Nov} 12 {Dec} other {{month}}}",
+  "@whenMonth": {
+    "description": "A month: goes into whenEveryYear. month is its number, 1 to 12.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "whenEveryMinutes": "{count, plural, one {Every minute} other {Every # minutes}}",
   "@whenEveryMinutes": {
     "description": "When a routine runs.",
@@ -4853,6 +4883,41 @@
   "@runWhyChange": {
     "description": "Beside a run."
   },
+  "runLineWaiting": "About to run",
+  "@runLineWaiting": {
+    "description": "The last run of a routine, in its line. It starts in a moment."
+  },
+  "runLineCutOff": "Cut off before it was done",
+  "@runLineCutOff": {
+    "description": "The last run of a routine, in its line."
+  },
+  "runChecked": "Done and checked: {summary}",
+  "@runChecked": {
+    "description": "What came of a run or a task whose name stands beside it. summary is in the whale’s own words.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "runClaimed": "It says it’s done: {summary}",
+  "@runClaimed": {
+    "description": "What came of a run or a task whose name stands beside it, when the app could not check it. summary is in the whale’s own words.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "runFailedWhy": "Didn’t work out: {summary}",
+  "@runFailedWhy": {
+    "description": "What came of a run or a task whose name stands beside it. summary is in the whale’s own words.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
   "runCardOnTime": "Routine, on schedule",
   "@runCardOnTime": {
     "description": "Over the card of a run in the chat: why it runs now."
@@ -4869,7 +4934,7 @@
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now for {when}} other {Routine, missed # times and run once for {when}}}",
+  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now ({when})} other {Routine, missed # times and run once ({when})}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -4881,9 +4946,18 @@
       }
     }
   },
-  "runCardLate": "Routine, running late for {when}",
+  "runCardLate": "Routine, running late ({when})",
   "@runCardLate": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "runCardOverlapped": "Skipped ({when}), as the run before wasn’t done",
+  "@runCardOverlapped": {
+    "description": "In the chat, behind the name of the routine. when is a day and a time.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -5640,7 +5714,7 @@
   "@noticeTooLong": {
     "description": "Below an answer. A button lets it go on."
   },
-  "noticeOverDay": "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} of {limit}, on: {parts}",
+  "noticeOverDay": "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
   "@noticeOverDay": {
     "description": "In the chat. used and limit are amounts with their unit, parts a list of noticeOverPart.",
     "placeholders": {
@@ -5655,7 +5729,7 @@
       }
     }
   },
-  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}",
+  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
   "@noticeOverTask": {
     "description": "As above.",
     "placeholders": {
@@ -5670,7 +5744,7 @@
       }
     }
   },
-  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}",
+  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
   "@noticeOverRun": {
     "description": "As above.",
     "placeholders": {
@@ -5702,6 +5776,15 @@
     "description": "Below one of the three lines before. amount is a bare number.",
     "placeholders": {
       "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUnknown": "Something happened that mywhale can’t explain yet ({code})",
+  "@noticeUnknown": {
+    "description": "In the chat, in place of a line that this version has no words for. code is what is kept of it, such as folder_full.",
+    "placeholders": {
+      "code": {
         "type": "String"
       }
     }
@@ -5841,6 +5924,15 @@
   "problemTooLong": "the answer got too long and was cut off",
   "@problemTooLong": {
     "description": "Goes into noticeFailed."
+  },
+  "problemUnknown": "something mywhale can’t explain yet ({code})",
+  "@problemUnknown": {
+    "description": "What went wrong, in the middle of a sentence, when this version has no words for it. code is what is kept of it, such as disk_full.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   },
   "retrying": "Trying again ({attempt}/{most}): {problem}",
   "@retrying": {

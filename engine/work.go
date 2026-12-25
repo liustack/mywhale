@@ -441,7 +441,7 @@ func (c *conversation) nudge() {
 		c.tell("nudge", NudgeText(k.id, c.jobNames()))
 		return
 	}
-	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cmp.Or(cut(strings.TrimSpace(k.last), 2000), "没有说结果"), nil)
+	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil)
 	if err != nil {
 		c.check(err)
 		return
@@ -684,9 +684,9 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 		c.check(err)
 		why.Did = did
 	}
-	line := outcomeLine(k, why)
+	o := outcomeOf(k, why)
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
-	c.check(c.e.store.addNews(c.e.ctx, who{whale: c.whale}, taskNews(k, line.Body), outside))
+	c.check(c.e.store.addNews(c.e.ctx, who{whale: c.whale}, taskNews(o), outside))
 	run, status := c.work.run, routine.StatusInterrupted
 	if run != 0 {
 		status = runStatus(k.Phase, why)
@@ -695,63 +695,38 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	c.inChat(func(main *conversation) {
 		main.unseen = true
 		if run != 0 {
-			main.check(main.endRun(run, status, line.Body))
+			main.check(main.endRun(run, status, o))
 		}
-		id, _ := main.add(line)
+		id, _ := main.add(outcomeLine(k, why))
 		main.check(main.e.tellTask(k.ID)) // Task.Why is known from here on
 		if kind, ok := parting(k, why); ok {
 			main.e.notices.tell(heads{Notification: Notification{
-				Kind: kind, Text: cut(k.Title+"："+oneLine(line.Body), 200), WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
+				Kind: kind, About: []About{{Outcome: &o}}, WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
 			}})
 		}
 		if handoff != 0 {
-			main.taskServed(handoff, line.Body)
+			main.taskServed(handoff, o)
 		}
 		main.publish()
 	})
 }
 
+// outcomeData is what the line at the end of a task keeps. The rest is with the
+// task.
 type outcomeData struct {
-	Outcome bool    `json:"outcome"`
-	Notice  *Notice `json:"notice,omitempty"`
+	Phase  Phase   `json:"phase"`
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 func outcomeLine(k task.Task, why *Notice) whale.NewMessage {
-	data, err := json.Marshal(outcomeData{Outcome: true, Notice: why})
+	data, err := json.Marshal(outcomeData{Phase: k.Phase, Notice: why})
 	if err != nil {
 		panic(err) // only strings and numbers
 	}
 	return whale.NewMessage{
-		Kind: whale.KindTask, Ref: k.ID, Body: outcomeText(k, why), Data: data,
+		Kind: whale.KindTask, Ref: k.ID, Body: string(k.Phase), Data: data,
 		ClientKey: fmt.Sprintf("task-%d-%s-%d", k.ID, k.Phase, k.UpdatedAt.UnixMilli()),
 	}
-}
-
-func outcomeText(k task.Task, why *Notice) string {
-	switch k.Phase {
-	case task.Verified:
-		return "做完了，已核对：" + k.Summary
-	case task.Claimed:
-		var bad []string
-		for _, e := range k.Evidence {
-			if !e.Verified && e.Reason != task.ReasonLink {
-				bad = append(bad, cmp.Or(e.Path, e.Excerpt)+"（"+reasonText[e.Reason]+"）")
-			}
-		}
-		if len(bad) == 0 {
-			return "它说做完了：" + k.Summary
-		}
-		return "它说做完了：" + k.Summary + "\n对不上的：" + strings.Join(bad, "、")
-	case task.Failed:
-		return "没做成：" + k.Summary
-	}
-	return noticeText(*why)
-}
-
-var reasonText = map[task.Reason]string{
-	task.ReasonNoPath: "没说是哪个文件", task.ReasonRelative: "没说在哪", task.ReasonMissing: "文件不在",
-	task.ReasonUnreadable: "文件读不了", task.ReasonNotFile: "不是文件", task.ReasonOld: "开工前就有了，没改过",
-	task.ReasonNoResult: "记录里没有这条命令跑成，或者输出不一样",
 }
 
 // eachTool goes through what a task did with tools, the latest first, until f
@@ -833,7 +808,7 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 	k.tokens = s.Used
 	if s.Used >= s.Cap {
 		for kind, tokens := range by {
-			s.On = append(s.On, SpentOn{What: spentText[kind], Tokens: tokens, WhaleID: c.whale, TaskID: k.id})
+			s.On = append(s.On, SpentOn{What: spentOn[kind], Tokens: tokens, WhaleID: c.whale, TaskID: k.id})
 		}
 		slices.SortFunc(s.On, func(a, b SpentOn) int { return cmp.Compare(b.Tokens, a.Tokens) })
 		return &s, nil
@@ -845,7 +820,7 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 	return &today, nil
 }
 
-var spentText = map[spend.Kind]string{spend.KindTurn: "干活", spend.KindCompaction: "整理上下文"}
+var spentOn = map[spend.Kind]SpentWhat{spend.KindTurn: SpentWork, spend.KindCompaction: SpentTidying}
 
 // keepWithin breaks the task off when it has used up a limit, or when nobody
 // can tell. It says whether the task may go on.

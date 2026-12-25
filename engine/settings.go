@@ -7,8 +7,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 )
 
@@ -111,12 +109,24 @@ type Spending struct {
 	On      []SpentOn `json:"on"`
 }
 
+// SpentWhat says what a part of Spending went on.
+type SpentWhat string
+
+const (
+	SpentWhale   SpentWhat = "whale"   // the chat of a whale, or its threads
+	SpentTask    SpentWhat = "task"    // a long task
+	SpentGone    SpentWhat = "gone"    // whales that are deleted
+	SpentWork    SpentWhat = "work"    // within one long task, the work itself
+	SpentTidying SpentWhat = "tidying" // and making room to go on
+)
+
 // SpentOn is one part of Spending.
 type SpentOn struct {
-	What    string `json:"what"`
-	Tokens  int64  `json:"tokens"`
-	WhaleID int64  `json:"whale_id,omitempty"`
-	TaskID  int64  `json:"task_id,omitempty"`
+	What    SpentWhat `json:"what"`
+	Name    string    `json:"name,omitempty"` // of the whale or the long task
+	Tokens  int64     `json:"tokens"`
+	WhaleID int64     `json:"whale_id,omitempty"`
+	TaskID  int64     `json:"task_id,omitempty"`
 }
 
 // SpentToday says what the whales used today with nobody watching.
@@ -134,18 +144,21 @@ func (e *Engine) SpentToday(ctx context.Context) (Spending, error) {
 	if err != nil {
 		return Spending{}, err
 	}
-	names := map[int64]string{0: "删掉的鲸鱼"}
+	names := map[int64]string{}
 	for _, w := range all {
 		names[w.ID] = w.Name
 	}
 	for _, s := range shares {
-		on := SpentOn{What: names[s.WhaleID], Tokens: s.Total.Sum(), WhaleID: s.WhaleID, TaskID: s.TaskID}
-		if s.TaskID != 0 {
+		on := SpentOn{What: SpentWhale, Name: names[s.WhaleID], Tokens: s.Total.Sum(), WhaleID: s.WhaleID, TaskID: s.TaskID}
+		switch {
+		case s.TaskID != 0:
 			k, err := e.tasks.Get(ctx, s.TaskID)
 			if err != nil {
 				return Spending{}, err
 			}
-			on.What = k.Title
+			on.What, on.Name = SpentTask, k.Title
+		case s.WhaleID == 0:
+			on.What = SpentGone
 		}
 		out.Used += on.Tokens
 		out.Guessed += s.Total.Estimated
@@ -162,37 +175,6 @@ func (e *Engine) dayLeft(ctx context.Context) (bool, error) {
 	}
 	used, err := e.spending.UnattendedDay(ctx, e.now(), e.cfg.Location)
 	return used.Sum() < l.Day, err
-}
-
-// maxSpentOn is how many parts a sentence about spending lists.
-const maxSpentOn = 3
-
-func spendingText(s Spending) string {
-	what := map[LimitKind]string{
-		LimitDay: "今天没人看着时的花费", LimitTask: "这件长活的花费", LimitRun: "这一次例行任务的花费",
-	}[s.Limit]
-	var parts []string
-	for i, on := range s.On {
-		if i == maxSpentOn {
-			parts = append(parts, "别的")
-			break
-		}
-		parts = append(parts, on.What+" "+inWan(on.Tokens))
-	}
-	text := fmt.Sprintf("%s到上限了，先停下。用了 %s token，上限 %s token。花在：%s", what, inWan(s.Used), inWan(s.Cap), strings.Join(parts, "、"))
-	if s.Guessed > 0 {
-		text += "。其中 " + inWan(s.Guessed) + "是估的，停掉和出错的那几次查不到用量"
-	}
-	return text
-}
-
-// inWan writes a number as the interface does, in units of ten thousand from
-// there on.
-func inWan(n int64) string {
-	if n < 10_000 {
-		return strconv.FormatInt(n, 10)
-	}
-	return strings.TrimSuffix(strconv.FormatFloat(float64(n)/10_000, 'f', 1, 64), ".0") + " 万"
 }
 
 func (c Config) withLimits() Config {

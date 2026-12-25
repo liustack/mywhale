@@ -251,7 +251,7 @@ func toolMessage(m whale.Message) tools.Message {
 	if m.Kind == whale.KindHandoff && json.Unmarshal(m.Data, &h) == nil {
 		switch {
 		case h.IsAnswer:
-			out.Author = h.To.Name
+			out.Author, out.Text = h.To.Name, replyText(h)
 		case h.From.ID != m.WhaleID:
 			out.Author = h.From.Name
 		}

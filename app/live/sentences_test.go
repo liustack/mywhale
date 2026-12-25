@@ -1,0 +1,203 @@
+package live
+
+import (
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/task"
+)
+
+var han = regexp.MustCompile(`\p{Han}`)
+
+// later 是这一版还不认识的代号，以后的版本或者别处写进来的。
+const later = "from_a_later_version"
+
+// 引擎的每个代号都有自己的话，两种语言都是。引擎多了一个而这里没写，这条就红。
+// 真遇到不认识的，照实说没见过，带上代号，不留空白，也不崩。
+func TestEveryCodeOfTheEngineHasWords(t *testing.T) {
+	one := engine.Spending{Limit: engine.LimitDay, Used: 60, Cap: 50, On: []engine.SpentOn{{What: engine.SpentWhale, Name: "Blue", Tokens: 60}}}
+	kinds := map[string]func(code string) string{
+		"NoticeKind": func(code string) string {
+			return sentence(engine.Notice{Kind: engine.NoticeKind(code), Problem: engine.Offline, Title: "Report", Detail: "Report", Over: &one, Memory: &engine.MemoryChange{Op: "add", Content: "x"}})
+		},
+		"Problem": func(code string) string { return trouble(engine.Problem(code)) },
+		"HandoffReason": func(code string) string {
+			return whySilent(engine.Handoff{Reason: engine.HandoffReason(code), Problem: engine.Offline})
+		},
+		"LimitKind": func(code string) string { s := one; s.Limit = engine.LimitKind(code); return over(s) },
+		"SpentWhat": func(code string) string {
+			return spentPlace(engine.SpentOn{What: engine.SpentWhat(code), Name: "Blue"})
+		},
+		"NotificationKind": func(code string) string {
+			about := engine.About{Whale: "Blue", Title: "Report", Over: &one}
+			title, _ := (&Live{}).Banner(engine.Notification{Kind: engine.NotificationKind(code), About: []engine.About{about, about}})
+			return title
+		},
+	}
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		for name, words := range kinds {
+			seen := map[string]string{}
+			for _, code := range enginetest.Codes(t, name) {
+				got := words(code)
+				if strings.TrimSpace(got) == "" || got == words(later) || strings.Contains(got, "("+code+")") || strings.Contains(got, "（"+code+"）") {
+					t.Errorf("%s：%s %s 说成 %q", tag, name, code, got)
+				}
+				if tag == "en" && han.MatchString(got) {
+					t.Errorf("%s %s 的英文里有汉字：%q", name, code, got)
+				}
+				if was := seen[got]; was != "" && name != "SpentWhat" && !(name == "HandoffReason" && was == "problem") {
+					t.Errorf("%s：%s 的 %s 和 %s 说得一样：%q", tag, name, code, was, got)
+				}
+				seen[got] = code
+			}
+			if got := words(later); !strings.Contains(got, later) || got == later {
+				t.Errorf("%s：不认识的 %s 说成 %q", tag, name, got)
+			}
+		}
+		for what, got := range map[string]string{
+			"结果":    came(engine.Outcome{Phase: later, Summary: "x"}),
+			"证据":    doubts(engine.Outcome{Unproven: []engine.TaskEvidence{{Path: "a.md", Reason: later}}}),
+			"改记忆":   sentence(engine.Notice{Kind: engine.NoticeMemory, Memory: &engine.MemoryChange{Op: later, Content: "x"}}),
+			"例行任务":  ranLine(engine.Run{Status: later}),
+			"缺了内容的": sentence(engine.Notice{Kind: engine.NoticeOverLimit}) + later,
+		} {
+			if !strings.Contains(got, later) || got == later {
+				t.Errorf("%s：不认识的%s说成 %q", tag, what, got)
+			}
+		}
+	}
+}
+
+// both 在两种语言里各问一遍。
+func both(t *testing.T, what string, ask func() string, zh, en string) {
+	t.Helper()
+	for tag, want := range map[string]string{"zh-Hans": zh, "en": en} {
+		apptest.In(t, tag)
+		if got := strings.ReplaceAll(ask(), "\u202f", " "); got != want {
+			t.Errorf("%s，%s：是\n  %q\n应当是\n  %q", tag, what, got, want)
+		}
+	}
+}
+
+// 做没做成看的是阶段，不看话里有没有「没做成」。鲸鱼的话里就有这几个字的，也不会认错。
+func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
+	bad := []engine.TaskEvidence{{Path: "a.md", Reason: task.ReasonMissing}}
+	for _, c := range []struct {
+		o      engine.Outcome
+		kind   chat.NoticeKind
+		zh, en string
+	}{
+		{engine.Outcome{Phase: task.Verified, Summary: "ok\nmore"}, chat.NoticeInfo, "「T」做完了，已核对：ok｜more", "“T” is done and checked: ok｜more"},
+		{engine.Outcome{Phase: task.Claimed, Summary: "没做成 b"}, chat.NoticeInfo, "「T」它说做完了：没做成 b｜", "“T” is done, it says: 没做成 b｜"},
+		{engine.Outcome{Phase: task.Claimed, Summary: "ok", Unproven: bad}, chat.NoticeInfo, "「T」它说做完了：ok｜对不上的：a.md（没找到这个文件）", "“T” is done, it says: ok｜Not confirmed: a.md (The file isn’t there)"},
+		{engine.Outcome{Phase: task.Failed, Summary: "no"}, chat.NoticeError, "「T」没做成：no｜", "“T” didn’t work out: no｜"},
+		{engine.Outcome{Phase: task.Failed}, chat.NoticeError, "「T」没做成：没有说结果｜", "“T” didn’t work out: It didn’t say how it went｜"},
+		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It hadn’t started yet"},
+		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"ls"}}}, chat.NoticeError,
+			"「T」没做完：网络断了｜在这之前：ls", "“T”: Not finished: no internet connection｜Before that: ls"},
+	} {
+		c.o.Title = "T"
+		both(t, string(c.o.Phase), func() string {
+			var e chat.Entry
+			if outcome(&e, c.o); e.Notice != c.kind {
+				t.Errorf("%+v 画成了 %s", c.o, e.Notice)
+			}
+			return e.Text + "｜" + e.Detail
+		}, c.zh, c.en)
+	}
+}
+
+// 一次例行任务错没错过、补没补、做没做起来，看的是记录，不从写好的句子里拆。
+func TestARunIsReadFromItsRecord(t *testing.T) {
+	now := time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC)
+	l := &Live{Config: Config{Now: func() time.Time { return now }}}
+	due := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	over := &engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeOverLimit, Over: &engine.Spending{Limit: engine.LimitDay, Used: 60, Cap: 50}}}
+	for _, c := range []struct {
+		r      engine.Run
+		zh, en string
+	}{
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerScheduled, TaskID: 1}, "task 例行任务，到点了", "task Routine, on schedule"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1, Missed: 3}, "task 例行任务，错过了 4 次，只补 昨天 09:00 这一次", "task Routine, missed 4 times and run once (Yesterday 9:00 AM)"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1}, "task 例行任务，晚了，补 昨天 09:00 这一次", "task Routine, running late (Yesterday 9:00 AM)"},
+		{engine.Run{Status: routine.StatusWaiting, Cause: routine.TriggerScheduled}, "info 早报：晚报", "info 早报：晚报"},
+		{engine.Run{Status: routine.StatusSkippedOverlap}, "info 早报：晚报：上一次还没做完，昨天 09:00 这一次跳过了", "info 早报：晚报: Skipped (Yesterday 9:00 AM), as the run before wasn’t done"},
+		{engine.Run{Status: routine.StatusSkippedExpired, Missed: 3}, "info 早报：晚报：错过了 4 次，过了期限，没有补", "info 早报：晚报: Missed 4 times by too long, so it was skipped"},
+		{engine.Run{Status: routine.StatusFailed, Outcome: &engine.Outcome{Phase: task.Failed, Summary: "no"}}, "error 早报：晚报：没做成：no", "error 早报：晚报: Didn’t work out: no"},
+		{engine.Run{Status: routine.StatusOverCap, Outcome: over}, "error 早报：晚报：今天没人看着时的花费到上限了，先停下。用了 60 token，上限 50 token。花在：",
+			"error 早报：晚报: Today’s limit for whales working on their own is reached, so work is on hold. Used 60 tokens, with a limit of 50 tokens. It went to: "},
+	} {
+		c.r.Title, c.r.DueAt = "早报：晚报", due // 名字里带着冒号，也不会拆错
+		both(t, string(c.r.Status), func() string {
+			var e chat.Entry
+			if l.ranBy(&e, c.r); e.Kind == chat.Task {
+				return "task " + e.Text
+			}
+			return string(e.Notice) + " " + e.Text
+		}, c.zh, c.en)
+	}
+	for _, c := range []struct {
+		r      engine.Run
+		zh, en string
+	}{
+		{engine.Run{Status: routine.StatusWaiting}, "等着做", "About to run"},
+		{engine.Run{Status: routine.StatusInterrupted}, "没做完就断了", "Cut off before it was done"},
+		{engine.Run{Status: routine.StatusDone, Missed: 1, Outcome: &engine.Outcome{Phase: task.Verified, Summary: "ok"}}, "错过了 2 次，只补最后一次。做完了，已核对：ok", "Missed 2 times, then run once. Done and checked: ok"},
+		{engine.Run{Status: routine.StatusDone, Outcome: &engine.Outcome{Summary: "它说做完了：晴"}}, "它说做完了：晴", "它说做完了：晴"}, // 早先存的整句
+	} {
+		both(t, "记录里的 "+string(c.r.Status), func() string { return ranLine(c.r) }, c.zh, c.en)
+	}
+}
+
+// 选了哪几个是一个个比出来的，不从连成一句的话里拆：选项里自己带着顿号、逗号也认得。
+func TestAnswersAreMatchedOneByOne(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		q := question(engine.Ask{Status: approval.Allowed, Multi: true, Choices: []engine.Choice{{Label: "A"}, {Label: "A、B"}, {Label: "B, C"}}, Answers: []string{"A、B", "B, C", "else"}})
+		if !slices.Equal(q.Picked, []int{1, 2}) || q.Reply != "else" {
+			t.Errorf("%s：选的是 %v，写的是 %q", tag, q.Picked, q.Reply)
+		}
+	}
+}
+
+// 每天隔一会儿一次的，不用再说「每天」。这靠的是 cron，不是比那两个字。
+func TestSchedulesInBothLanguages(t *testing.T) {
+	for expr, want := range map[string][2]string{
+		"*/10 * * * *":    {"每 10 分钟", "Every 10 minutes"},
+		"0 * * * *":       {"每小时整点", "Every hour, on the hour"},
+		"0 * * * 1-5":     {"每个工作日 每小时整点", "Every weekday: Every hour, on the hour"},
+		"0 9-17 * * *":    {"每天 09:00 到 17:00 每小时", "Every day: Hourly from 9:00 AM to 5:00 PM"},
+		"30 9,17 * * 1-5": {"每个工作日 09:30、17:30", "Every weekday at 9:30 AM, 5:30 PM"},
+		"0 8 1,15 * *":    {"每月 1、15 号 08:00", "Monthly on the 1st, 15th at 8:00 AM"},
+		"0 8 1 3 *":       {"每年 3 月 1 日 08:00", "Every year on Mar 1 at 8:00 AM"},
+		"0 25 * * *":      {"按「0 25 * * *」", "On the schedule “0 25 * * *”"},
+	} {
+		both(t, expr, func() string {
+			return when(routines.Trigger{Cron: expr}, time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC))
+		}, want[0], want[1])
+	}
+}
+
+// 用户看得懂的错也跟着界面走，是说的时候才取字的。底下是什么错照样认得出。
+func TestErrorsAreSaidInTheLanguageOfTheMoment(t *testing.T) {
+	inner := errors.New("disk I/O error")
+	err := plain(reading(locales.ReadChat, inner))
+	both(t, "读不出来", err.Error, "读不出对话：disk I/O error", "Couldn’t read the chat: disk I/O error")
+	if !errors.Is(err, inner) || !errors.Is(error(errFileGone), errFileGone) || errors.Is(errFileGone, errNoReview) {
+		t.Error("认不出底下是什么错")
+	}
+	both(t, "没准备好", plain(engine.ErrClosed).Error, "还没准备好，稍等一下再试", "mywhale isn’t ready yet. Try again in a moment.")
+}

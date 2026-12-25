@@ -23,7 +23,8 @@ type Thread struct {
 	// The newest reply. All zero when there is none.
 	LastID   int64
 	LastKind Kind
-	LastText string // on one line
+	LastText string // on one line, see Whale.LastText
+	Last     *Message
 	LastAt   time.Time
 	// Status is what the whale is up to in the thread. That of the whale is
 	// about its chat.
@@ -179,7 +180,9 @@ func (e *Engine) Threads(ctx context.Context, whaleID int64) ([]Thread, error) {
 	}
 	out := make([]Thread, len(all))
 	for i, t := range all {
-		out[i] = e.viewThread(t)
+		if out[i], err = e.viewThread(ctx, t); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -187,16 +190,22 @@ func (e *Engine) Threads(ctx context.Context, whaleID int64) ([]Thread, error) {
 // Thread sums up the thread under a message. One nobody has opened is empty.
 func (e *Engine) Thread(ctx context.Context, root int64) (Thread, error) {
 	t, err := e.whales.Thread(ctx, root)
-	return e.viewThread(t), err
+	if err != nil {
+		return Thread{}, err
+	}
+	return e.viewThread(ctx, t)
 }
 
-func (e *Engine) viewThread(t whale.Thread) Thread {
-	out := Thread{RootID: t.RootID, WhaleID: t.WhaleID, Replies: t.Replies, Unread: t.Unread,
+func (e *Engine) viewThread(ctx context.Context, t whale.Thread) (out Thread, err error) {
+	out = Thread{RootID: t.RootID, WhaleID: t.WhaleID, Replies: t.Replies, Unread: t.Unread,
 		LastID: t.LastID, LastKind: t.LastKind, LastText: t.LastText, LastAt: t.LastAt, Status: Status{State: Idle}}
 	if s, ok := e.threadStates.Load(t.RootID); ok {
 		out.Status = s.(threadState).Status
 	}
-	return out
+	if out.Last, err = e.unsaid(ctx, t.LastID, t.LastKind); out.Last != nil {
+		out.LastText = ""
+	}
+	return out, err
 }
 
 // ThreadMessages gives the limit messages of a thread before one, or the newest

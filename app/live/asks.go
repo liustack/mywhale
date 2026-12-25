@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -19,9 +18,11 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 审批和提问。
@@ -65,6 +66,46 @@ var verdicts = map[engine.AskStatus]approvals.Verdict{
 	approval.Cancelled: approvals.Lapsed, approval.Expired: approvals.Lapsed,
 }
 
+// still 是一张等着定的审批要改的东西，头一次见到时是什么样就一直是什么样。
+type still struct {
+	files map[string]content
+	skill *oldSkill
+}
+
+// content 是一个文件的内容，had 说有没有这个文件。
+type content struct {
+	text string
+	had  bool
+	err  error
+}
+
+// oldSkill 是要改的那个技能原来的样子。
+type oldSkill struct {
+	engine.Skill
+	err error
+}
+
+func (s *still) read(path string) (text string, had bool, err error) {
+	c, ok := s.files[path]
+	if !ok {
+		c.text, c.had, c.err = current(path)
+		s.files[path] = c
+	}
+	return c.text, c.had, c.err
+}
+
+// stillOf 是一张审批要改的东西。定完的不留。
+func (l *Live) stillOf(a engine.Ask) *still {
+	if s, ok := l.stills[a.ID]; ok {
+		return s
+	}
+	s := &still{files: map[string]content{}}
+	if a.Status == approval.Pending {
+		l.stills[a.ID] = s
+	}
+	return s
+}
+
 // request 是一张审批在界面上的样子。等着定的那些只在第一次见到时读一遍要改的文件，
 // 之后一直是那一份：卡片上看到什么，批准的就是什么。
 func (l *Live) request(a engine.Ask) *approvals.Request {
@@ -77,6 +118,7 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 		return &r
 	}
 	delete(l.asks, a.ID)
+	delete(l.stills, a.ID)
 	r := l.lay(a, false)
 	r.Verdict = verdicts[a.Status]
 	r.Again = a.Status == approval.Expired && !a.Unseen
@@ -100,11 +142,8 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	if m := wider.FindStringSubmatch(a.Text); m != nil {
 		r.Why = strings.TrimSpace(a.Text[len(m[0]):])
 		if m[1] == "danger-full-access" {
-			r.Why = strings.TrimSpace(r.Why + "\n批准以后，这一步不受文件夹限制。")
+			r.Why = strings.TrimSpace(r.Why + "\n" + locales.ApprovalNoSandbox())
 		}
-	}
-	if a.Note != "" {
-		r.Why = strings.TrimSpace(r.Why + "\n" + a.Note)
 	}
 	home := l.dirOf(a.WhaleID)
 	var args map[string]json.RawMessage
@@ -126,11 +165,15 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		}
 		return filepath.Join(home, path)
 	}
+	var now *still // 只有连文件一起读的时候才有，别处叫 lay 不用拿着 turn
+	if whole {
+		now = l.stillOf(a)
+	}
 	var missed error // 要改的文件现在读不了
 	outside := false
 	switch a.Tool {
 	case "bash":
-		r.Title = "运行一条命令"
+		r.Title = locales.ApprovalRun()
 		var cmd, dir string
 		if take("command", &cmd) {
 			r.Commands = []string{cmd}
@@ -142,17 +185,17 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		r.Dir = l.place(cmp.Or(dir, home), home, a.TaskID)
 	case "write":
 		take("file_path", &path)
-		r.Title = "写 " + filepath.Base(path)
+		r.Title = locales.ApprovalWrite(filepath.Base(path))
 		c := approvals.Change{Path: l.short(abs())}
 		if take("content", &c.After) && whole {
 			var had bool
-			c.Before, had, missed = current(abs())
+			c.Before, had, missed = now.read(abs())
 			c.New = !had && missed == nil
 			r.Changes = []approvals.Change{c}
 		}
 	case "edit":
 		take("file_path", &path)
-		r.Title = "改 " + filepath.Base(path)
+		r.Title = locales.ApprovalChange(filepath.Base(path))
 		var from, to string
 		var all bool
 		if _, ok := args["old_string"]; ok && args["new_string"] != nil && take("old_string", &from) && take("new_string", &to) {
@@ -160,12 +203,12 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			if whole {
 				c := approvals.Change{Path: l.short(abs()), Before: from, After: to}
 				// 整个文件都在手上就给整份的前后，看得出改在哪。对不上就只给这一段。
-				if now, had, err := current(abs()); err == nil && had && from != "" {
-					switch n := strings.Count(now, from); {
+				if text, had, err := now.read(abs()); err == nil && had && from != "" {
+					switch n := strings.Count(text, from); {
 					case all && n > 0:
-						c.Before, c.After = now, strings.ReplaceAll(now, from, to)
+						c.Before, c.After = text, strings.ReplaceAll(text, from, to)
 					case n == 1:
-						c.Before, c.After = now, strings.Replace(now, from, to, 1)
+						c.Before, c.After = text, strings.Replace(text, from, to, 1)
 					}
 				}
 				r.Changes = []approvals.Change{c}
@@ -173,14 +216,14 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		}
 	case "apply_patch":
 		files := patched(a.Args)
-		r.Title = fmt.Sprintf("改 %d 个文件", len(files))
+		r.Title = locales.ApprovalChangeSome(len(files))
 		if len(files) == 1 {
-			r.Title = "改 " + filepath.Base(files[0])
+			r.Title = locales.ApprovalChange(filepath.Base(files[0]))
 		}
 		if whole {
 			var text string
 			if json.Unmarshal(args["input"], &text) == nil {
-				if cs, ok := l.changes(text, home); ok {
+				if cs, ok := l.changes(now, text, home); ok {
 					r.Changes = cs
 					delete(args, "input")
 				} else {
@@ -190,36 +233,41 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			}
 		}
 	case engine.AskFolder:
-		r.Title = "改一个文件夹里的东西"
+		r.Title = locales.ApprovalFolder()
+		r.Why = strings.TrimSpace(r.Why + "\n" + locales.ApprovalFolderNote())
 		take("path", &path)
 		r.Dir = l.short(path)
 	case engine.AskNewWhale:
 		var name, duty string
 		take("name", &name)
 		take("duty", &duty) // 就是理由那一段
-		r.Title = "新建一头鲸鱼：" + name
+		r.Title = locales.ApprovalNewWhale(name)
 	case engine.AskSkill:
-		l.laySkill(&r, a, whole)
+		l.laySkill(&r, a, now)
 		args = nil
 	default:
 		if strings.HasPrefix(a.Tool, "mcp__") {
-			r.Title, r.Why, outside = a.Text, "", true // 引擎写好了是哪个连接器的哪个工具
-			if name, ok := strings.CutPrefix(a.Tool, "mcp__browser__"); ok {
-				if title := connectors.BrowserTool(name); title != name {
-					r.Title = "在浏览器里" + title
-				}
+			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true
+			server, name, _ := strings.Cut(strings.TrimPrefix(a.Tool, "mcp__"), "__")
+			switch title := connectors.BrowserTool(name); {
+			case server == "browser" && title != name:
+				r.Title = locales.ApprovalBrowser(title)
+			case server == "browser":
+				r.Title = locales.ApprovalConnector(name, locales.SettingsBrowser())
+			case a.Connector != "":
+				r.Title = locales.ApprovalConnector(name, a.Connector)
 			}
 			break
 		}
 		_, name := deedOf(a.Tool, "", nil)
-		r.Title = "用 " + cmp.Or(name, a.Tool)
+		r.Title = locales.ApprovalTool(cmp.Or(name, a.Tool))
 	}
 	if !whole {
 		r.Raw = ""
 		return r
 	}
 	if missed != nil {
-		r.Raw = "读不了它现在的内容，下面只有要写进去的：" + missed.Error()
+		r.Raw = locales.ApprovalUnreadable(missed.Error())
 	}
 	if !outside {
 		for _, k := range harmless {
@@ -239,7 +287,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 // longest 是卡片里能摊开看的文件最大多大。
 const longest = 1 << 20
 
-var errNotText = errors.New("不是文字，或者太大")
+var errNotText = &saying{locales.ApprovalNotText}
 
 // current 读一个文件现在的内容。没有这个文件不算错。
 func current(path string) (text string, had bool, err error) {
@@ -278,7 +326,7 @@ func patched(args json.RawMessage) []string {
 }
 
 // changes 把一份补丁拆成一个个文件的改动。有一行看不懂就整份不认，原文照登。
-func (l *Live) changes(patch, home string) (out []approvals.Change, ok bool) {
+func (l *Live) changes(files *still, patch, home string) (out []approvals.Change, ok bool) {
 	var before, after strings.Builder
 	var now *approvals.Change
 	end := func() {
@@ -302,7 +350,7 @@ func (l *Live) changes(patch, home string) (out []approvals.Change, ok bool) {
 			}
 			now = &approvals.Change{Path: l.short(path), New: m[1] == "Add", Removed: m[1] == "Delete"}
 			if now.Removed {
-				text, _, err := current(path)
+				text, _, err := files.read(path)
 				if err != nil {
 					return nil, false
 				}
@@ -352,9 +400,9 @@ func (l *Live) dirOf(whaleID int64) string {
 func (l *Live) place(dir, home string, taskID int64) string {
 	switch dir {
 	case home:
-		return "它自己的文件夹"
+		return locales.ApprovalOwnFolder()
 	case filepath.Join(home, "tasks", strconv.FormatInt(taskID, 10)):
-		return "这件长活的文件夹"
+		return locales.ApprovalTaskFolder()
 	}
 	return l.short(dir)
 }
@@ -386,16 +434,15 @@ func question(a engine.Ask) *approvals.Question {
 	return q
 }
 
-// answered 从存下来的一句话认出选了哪几个，剩下的是自己写的。能选好几个时，引擎用顿号连着存。
+// answered 认出答的里面哪几个是选的，剩下的是自己写的。
 func answered(a engine.Ask) (picked []int, own string) {
-	own = a.Answer
-	for i, c := range a.Choices {
-		if own == c.Label {
-			return append(picked, i), ""
+	for _, one := range a.Answers {
+		i := slices.IndexFunc(a.Choices, func(c engine.Choice) bool { return c.Label == one })
+		if i < 0 || slices.Contains(picked, i) {
+			own = kit.List(own, one)
+			continue
 		}
-		if rest, ok := strings.CutPrefix(own, c.Label+"、"); ok && a.Multi {
-			picked, own = append(picked, i), rest
-		}
+		picked = append(picked, i)
 	}
 	return picked, own
 }
@@ -415,7 +462,7 @@ func (t tray) Watch(fn func()) (stop func()) { return t.l.trayW.watch(fn) }
 func (l *Live) readTray() error {
 	asks, err := l.eng.Waiting(l.ctx)
 	if err != nil {
-		return reading("等你处理的事", err)
+		return reading(locales.ReadInbox, err)
 	}
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
@@ -423,7 +470,7 @@ func (l *Live) readTray() error {
 		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, Thread: a.ThreadID, At: a.At}
 		if a.TaskID != 0 && a.Tool != engine.AskFolder && a.Tool != engine.AskNewWhale { // 这两样总是问在主对话里
 			if it.Entry, err = l.cardOf(a.TaskID); err != nil {
-				return reading("等你处理的事", err)
+				return reading(locales.ReadInbox, err)
 			}
 		}
 		if a.Kind == approval.KindApproval {
@@ -435,6 +482,7 @@ func (l *Live) readTray() error {
 		waiting[a.ID] = a
 	}
 	maps.DeleteFunc(l.asks, func(id int64, _ *approvals.Request) bool { _, ok := waiting[id]; return !ok })
+	maps.DeleteFunc(l.stills, func(id int64, _ *still) bool { _, ok := waiting[id]; return !ok })
 	l.mu.Lock()
 	l.waiting = waiting
 	l.mu.Unlock()

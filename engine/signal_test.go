@@ -67,7 +67,7 @@ func TestTriesOfATaskCountTowardsItsLimit(t *testing.T) {
 		if tries != 3 {
 			t.Errorf("%d tries of 20000 within 50000, want 3", tries)
 		}
-		contains(t, "conversation", chat(w, id), "这件长活的花费到上限了")
+		contains(t, "conversation", chat(w, id), "over_limit: task")
 	})
 }
 
@@ -81,7 +81,7 @@ func TestWhatDshMakesOfADecision(t *testing.T) {
 		"it goes by it": {func(t *enginetest.Turn) { t.Do("bash", do, "清"); t.Say("好") }, true, ""},
 		"it does not do what was approved": {
 			func(t *enginetest.Turn) { t.Defy(t.Call("bash", do), "bash", "清"); t.Say("好") }, true,
-			"notice overruled: 你批准了，DeepSeek Harness 却没让它做：bash: rm -r build",
+			"notice overruled: bash: rm -r build",
 		},
 		"it does what was refused": {
 			func(t *enginetest.Turn) {
@@ -89,7 +89,7 @@ func TestWhatDshMakesOfADecision(t *testing.T) {
 				t.Pause(time.Second)
 				t.Say("好")
 			}, false,
-			"notice unapproved: 没得到你同意就动手了，已经叫停：bash: rm -r build",
+			"notice unapproved: bash: rm -r build",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -131,7 +131,7 @@ func TestATaskThatDoesNotWaitForTheUserIsStopped(t *testing.T) {
 		})
 		w.Sleep(time.Hour)
 		phase(t, w, k.ID, engine.TaskInterrupted)
-		contains(t, "conversation", chat(w, id), "没得到你同意就动手了")
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: unapproved: bash: rm -r build")
 		if all, _ := w.Waiting(ctx); len(all) != 0 {
 			t.Errorf("still waiting: %+v", all)
 		}

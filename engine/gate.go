@@ -61,6 +61,11 @@ var (
 	errUnplaced   = errors.New("The app cannot tell which conversation this call comes from, so it could not ask the user. Nothing was done. Try it once more, by itself.")
 )
 
+// viaConnector says whether a tool, by its name in dsh, is one of a connector.
+func viaConnector(tool string) bool {
+	return strings.HasPrefix(tool, "mcp__") && !strings.HasPrefix(tool, ownTools)
+}
+
 // askFirst asks the user about a call to a connector and waits for as long as
 // the answer takes. Only nil lets the call through.
 func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
@@ -68,7 +73,7 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 	defer e.gates.answer(askID, false)
 	w := ApprovalAsked{
 		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
-		Reason: fmt.Sprintf("用「%s」里的 %s", k.Connector.Title, k.Tool),
+		Reason: k.Connector.Title, // see Ask.Connector
 	}
 	c, err := e.toGate(ctx, k, w)
 	if err != nil {

@@ -62,10 +62,9 @@ func TestTheDayLimitSaysWhereTheTokensWent(t *testing.T) {
 		if n == nil || n.Kind != engine.NoticeOverLimit || n.Over == nil {
 			t.Fatalf("the last line is %s", enginetest.Line(ms[0]))
 		}
-		if o := n.Over; o.Limit != engine.LimitDay || o.Cap != 150 || o.Used != 160 || len(o.On) != 1 || o.On[0].WhaleID != id || o.On[0].Tokens != 160 {
+		if o := n.Over; o.Limit != engine.LimitDay || o.Cap != 150 || o.Used != 160 || len(o.On) != 1 || o.On[0].Name != "小蓝" || o.On[0].WhaleID != id || o.On[0].Tokens != 160 {
 			t.Errorf("it says %+v", *o)
 		}
-		contains(t, "the notice", ms[0].Text, "160", "150", "小蓝")
 		today, err := w.SpentToday(ctx)
 		w.Must(err)
 		if today.Used != 160 || today.Cap != 150 || len(today.On) != 1 {

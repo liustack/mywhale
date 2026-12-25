@@ -80,6 +80,32 @@ type Task struct {
 	EndedAt    time.Time
 }
 
+// Outcome is how a long task ended, or how it was left. The interface puts it
+// into words for the user, and OutcomeText does for whales.
+type Outcome struct {
+	TaskID int64  `json:"task_id,omitempty"`
+	Title  string `json:"title,omitempty"`
+	Phase  Phase  `json:"phase,omitempty"`
+	// Summary is what the whale said of it, or the error that kept it from
+	// beginning, word for word. Empty when the whale said nothing.
+	Summary string `json:"summary,omitempty"`
+	// Unproven is the evidence that did not check out. A link, which nobody can
+	// check, is not in it.
+	Unproven []TaskEvidence `json:"unproven,omitempty"`
+	// Why is for one that did not get to its end.
+	Why *Notice `json:"why,omitempty"`
+}
+
+func outcomeOf(k task.Task, why *Notice) Outcome {
+	o := Outcome{TaskID: k.ID, Title: k.Title, Phase: k.Phase, Summary: k.Summary, Why: why}
+	for _, e := range k.Evidence {
+		if !e.Verified && e.Reason != task.ReasonLink {
+			o.Unproven = append(o.Unproven, e)
+		}
+	}
+	return o
+}
+
 // Task gives a long task.
 func (e *Engine) Task(ctx context.Context, id int64) (Task, error) {
 	k, err := e.tasks.Get(ctx, id)
@@ -272,9 +298,9 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		line := outcomeLine(k, &Notice{Kind: NoticeCutOff, Did: did})
-		c.add(line)
-		if err := e.store.addNews(ctx, who{whale: k.WhaleID}, taskNews(k, line.Body), true); err != nil {
+		why := &Notice{Kind: NoticeCutOff, Did: did}
+		c.add(outcomeLine(k, why))
+		if err := e.store.addNews(ctx, who{whale: k.WhaleID}, taskNews(outcomeOf(k, why)), true); err != nil {
 			return err
 		}
 	}

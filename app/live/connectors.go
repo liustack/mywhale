@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 连接器，内置的浏览器，和操作电脑的开关。
@@ -30,26 +31,32 @@ func broken(problem string) (why, detail string) {
 	if problem == "" {
 		return "", ""
 	}
-	for _, x := range []struct{ has, why string }{
-		{connector.NoChrome, "这台电脑没装 Google Chrome"},
-		{"no such program", "这台电脑上没有这个程序"},
-		{"no answer in", "等了很久没有回应"},
-		{"the address moved", "它换地址了，用原话里的新地址"},
-		{"from the keychain", "钥匙串里读不出它的密钥"},
-		{"Unauthorized", "密钥不对，或者过期了"},
-		{"Forbidden", "密钥不对，或者没有权限"},
+	for _, x := range []struct {
+		has string
+		why func() string
+	}{
+		{connector.NoChrome, locales.BrowserNoChrome},
+		{"no such program", locales.PlugNoProgram},
+		{"no answer in", locales.PlugNoAnswer},
+		{"the address moved", locales.PlugMoved},
+		{"from the keychain", locales.PlugKeychain},
+		{"Unauthorized", locales.PlugWrongKey},
+		{"Forbidden", locales.PlugNoRight},
 	} {
 		if strings.Contains(problem, x.has) {
-			return x.why, problem
+			return x.why(), problem
 		}
 	}
-	return "没连上", problem
+	return locales.PlugFailed(), problem
 }
 
 func plugOf(c engine.Connector) connectors.Connector {
 	out := connectors.Connector{
 		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt,
 		Definition: connectors.Definition{Name: c.Name, Title: c.Title, Transport: connectors.Transport(c.Transport), Command: c.Command, Args: c.Args, URL: c.URL},
+	}
+	if out.Browser {
+		out.Title = locales.SettingsBrowser() // 应用自带的，名字跟着界面走。别的是你起的
 	}
 	for _, v := range c.Values {
 		out.Values = append(out.Values, connectors.Value{Name: v.Name, Value: v.Value, Secret: v.Secret})
@@ -99,13 +106,13 @@ func (l *Live) readSockets(whaleID int64) ([]connectors.Use, error) {
 func checkPlug(d connectors.Definition) error {
 	switch u, err := url.Parse(strings.TrimSpace(d.URL)); {
 	case strings.TrimSpace(d.Title) == "":
-		return errors.New("还没起名字")
+		return &saying{locales.ErrorWhaleNameless}
 	case !shortName.MatchString(strings.TrimSpace(d.Name)):
 		return errShortName
 	case d.Transport == connectors.Program && strings.TrimSpace(d.Command) == "":
-		return errors.New("还没写要运行哪个程序")
+		return &saying{locales.ErrorProgram}
 	case d.Transport == connectors.Web && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http"):
-		return errors.New("网址要以 https:// 或 http:// 开头")
+		return &saying{locales.ErrorAddress}
 	}
 	return nil
 }

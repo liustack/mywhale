@@ -5,6 +5,7 @@ import (
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -18,7 +19,7 @@ func (s sides) Watch(fn func()) (stop func())     { return s.l.sides.watch(fn) }
 // side 是一串在主对话里露出来的那一点。
 func (l *Live) side(t engine.Thread) *chat.Side {
 	return &chat.Side{
-		Root: t.RootID, Whale: t.WhaleID, Replies: t.Replies, Unread: t.Unread, Last: bare(t.LastText), Mine: t.LastKind == whale.KindUser, At: t.LastAt,
+		Root: t.RootID, Whale: t.WhaleID, Replies: t.Replies, Unread: t.Unread, Last: l.newest(t.LastText, t.Last), Mine: t.LastKind == whale.KindUser, At: t.LastAt,
 		Pace: paceOf(t.Status), Waiting: t.Status.State == engine.Waiting, Doing: doing(t.WhaleID, t.Status, l.names()),
 	}
 }
@@ -71,7 +72,7 @@ func (t *talk) readUnder() error {
 		all[0], err = t.l.eng.Thread(t.l.ctx, t.root)
 	}
 	if err = gone(err); err != nil {
-		return reading("消息串", err)
+		return reading(locales.ReadThread, err)
 	}
 	t.under = make(map[int64]engine.Thread, len(all))
 	for _, s := range all {
@@ -95,7 +96,7 @@ func (s sides) Root(whaleID, root int64) (chat.Entry, bool) {
 	if errors.Is(err, whale.ErrMessageNotFound) {
 		return chat.Entry{}, false
 	}
-	l.check("message", reading("对话", err))
+	l.check("message", reading(locales.ReadChat, err))
 	if err != nil || m.WhaleID != whaleID || m.ThreadID != 0 {
 		return chat.Entry{}, false
 	}

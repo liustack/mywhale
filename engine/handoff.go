@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +35,28 @@ const (
 	HandoffFailed HandoffStatus = "failed" // see Handoff.Reason
 )
 
+// HandoffReason says why there is no answer.
+type HandoffReason string
+
+const (
+	HandoffNoWhale     HandoffReason = "no_whale"     // the one asked was not there
+	HandoffTurnedAway  HandoffReason = "turned_away"  // the user stopped it, and it takes nothing on until they speak to it
+	HandoffNothingSaid HandoffReason = "nothing_said" // it finished without a word
+	HandoffDeleted     HandoffReason = "deleted"      // one of the two was deleted
+	HandoffQuit        HandoffReason = "quit"         // the application was closed
+	HandoffCutOff      HandoffReason = "cut_off"      // dsh went away
+	HandoffUndelivered HandoffReason = "undelivered"  // it could not be reached
+	HandoffHalted      HandoffReason = "halted"       // it was stopped in the middle
+	HandoffOverLimit   HandoffReason = "over_limit"   // the limit of the day is used up
+	HandoffProblem     HandoffReason = "problem"      // an error, see Handoff.Problem
+)
+
+// noAnswer is why a request fails. The zero value is for one that does not.
+type noAnswer struct {
+	reason  HandoffReason
+	problem Problem // for HandoffProblem
+}
+
 // Handoff is a request of one whale to another. It shows in both chats, and
 // once more with the answer in the chat of the one who asked.
 type Handoff struct {
@@ -45,9 +68,11 @@ type Handoff struct {
 	Status   HandoffStatus `json:"status"`
 	Text     string        `json:"text"`
 	Answer   string        `json:"answer,omitempty"`
-	Reason   string        `json:"reason,omitempty"` // why there is no answer
-	AskedIn  int64         `json:"asked_in"`         // the message in the chat of From
-	GivenIn  int64         `json:"given_in"`         // the message in the chat of To
+	Results  []Outcome     `json:"results,omitempty"` // of the long tasks it was given to, part of the answer
+	Reason   HandoffReason `json:"reason,omitempty"`  // for HandoffFailed
+	Problem  Problem       `json:"problem,omitempty"` // for HandoffProblem
+	AskedIn  int64         `json:"asked_in"`          // the message in the chat of From
+	GivenIn  int64         `json:"given_in"`          // the message in the chat of To
 	IsAnswer bool          `json:"is_answer,omitempty"`
 }
 
@@ -218,7 +243,7 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		asker.inChat(func(main *conversation) {
 			main.showHandoff(h, h.Text)
 			if to := e.of(who{whale: h.To.ID}); to == nil || !to.post(func() { to.takeRequest(h) }) {
-				e.endHandoff(h.ID, HandoffFailed, "", "没找到这头鲸鱼")
+				e.failHandoff(h.ID, noAnswer{HandoffNoWhale, ""})
 			}
 		})
 		return nil
@@ -322,7 +347,7 @@ func (e *Engine) showCards(h Handoff) {
 func (c *conversation) takeRequest(h handoffRow) {
 	c.showHandoff(h, h.Text)
 	if c.quiet {
-		c.e.endHandoff(h.ID, HandoffFailed, "", "它被你停下了，你跟它说话之前它不接活")
+		c.e.failHandoff(h.ID, noAnswer{HandoffTurnedAway, ""})
 		return
 	}
 	c.outbox = append(c.outbox, outgoing{
@@ -333,12 +358,12 @@ func (c *conversation) takeRequest(h handoffRow) {
 }
 
 // served is for the end of a turn that was about a request.
-func (c *conversation) served(id int64, answer, why string) {
-	if why != "" {
-		c.e.endHandoff(id, HandoffFailed, "", why)
+func (c *conversation) served(id int64, answer string, why noAnswer) {
+	if why != (noAnswer{}) {
+		c.e.failHandoff(id, why)
 		return
 	}
-	_, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Answer = answer })
+	_, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Answer, h.Results = answer, nil })
 	c.check(err)
 	if open {
 		c.settleRequest(id)
@@ -380,26 +405,35 @@ func (c *conversation) settleRequest(id int64) {
 		c.check(err)
 		return
 	}
-	if strings.TrimSpace(h.Answer) == "" {
-		e.endHandoff(id, HandoffFailed, "", "它做完了，但没说什么")
+	if strings.TrimSpace(h.Answer) == "" && len(h.Results) == 0 {
+		e.failHandoff(id, noAnswer{HandoffNothingSaid, ""})
 		return
 	}
-	e.endHandoff(id, HandoffDone, h.Answer, "")
+	e.endHandoff(id, func(h *Handoff) { h.Status = HandoffDone })
 }
 
 // taskServed adds what came of a long task to the answer it was started for.
-func (c *conversation) taskServed(id int64, result string) {
-	_, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Answer = strings.TrimSpace(h.Answer + "\n\n" + result) })
+func (c *conversation) taskServed(id int64, result Outcome) {
+	_, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Results = append(h.Results, result) })
 	c.check(err)
 	if open {
 		c.settleRequest(id)
 	}
 }
 
+func (h *Handoff) fail(why noAnswer) {
+	h.Status, h.Reason, h.Problem = HandoffFailed, why.reason, why.problem
+	h.Answer, h.Results = "", nil
+}
+
+func (e *Engine) failHandoff(id int64, why noAnswer) {
+	e.endHandoff(id, func(h *Handoff) { h.fail(why) })
+}
+
 // endHandoff ends a request that is open, shows that in both chats, and gives
 // the one who asked its answer.
-func (e *Engine) endHandoff(id int64, status HandoffStatus, answer, reason string) {
-	h, ended, err := e.store.changeHandoff(e.ctx, id, func(h *Handoff) { h.Status, h.Answer, h.Reason = status, answer, reason })
+func (e *Engine) endHandoff(id int64, end func(h *Handoff)) {
+	h, ended, err := e.store.changeHandoff(e.ctx, id, end)
 	if err != nil {
 		e.log(fmt.Errorf("engine: handoff %d: %w", id, err))
 		return
@@ -417,7 +451,7 @@ func (e *Engine) endHandoff(id int64, status HandoffStatus, answer, reason strin
 // that asked goes on with it.
 func (c *conversation) takeAnswer(h handoffRow) {
 	h.IsAnswer = true
-	c.showHandoff(h, cmp.Or(h.Answer, "没有回话："+h.Reason))
+	c.showHandoff(h, answerBody(h.Handoff))
 	text := AnswerText(h.Handoff)
 	if h.TaskID != 0 {
 		if w := c.e.worker(h.TaskID); w != nil && w.post(func() { w.answered(h, text) }) {
@@ -427,6 +461,20 @@ func (c *conversation) takeAnswer(h handoffRow) {
 	}
 	c.hearAnswer(h, text)
 	c.next()
+}
+
+// answerBody is what the search of the whale finds an answer by: what it says,
+// word for word. How it reads is up to the interface, and for whales to
+// replyText.
+func answerBody(h Handoff) string {
+	if h.Status == HandoffFailed {
+		return string(h.Reason)
+	}
+	parts := []string{h.Answer}
+	for _, o := range h.Results {
+		parts = append(parts, o.Title, o.Summary)
+	}
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "\n")
 }
 
 // answered is takeAnswer for the long task that asked.
@@ -467,7 +515,7 @@ func (c *conversation) hearAnswer(h handoffRow, text string) {
 func (e *Engine) dropHandoffs(ctx context.Context, whaleID int64) error {
 	open, err := e.store.handoffs(ctx, `WHERE (from_whale = ? OR to_whale = ?) AND status = ?`, whaleID, whaleID, HandoffOpen)
 	for _, h := range open {
-		e.endHandoff(h.ID, HandoffFailed, "", "鲸鱼删了")
+		e.failHandoff(h.ID, noAnswer{HandoffDeleted, ""})
 	}
 	return err
 }
@@ -480,14 +528,14 @@ func (e *Engine) reconcileHandoffs(ctx context.Context) error {
 		return err
 	}
 	for _, o := range open {
-		h, _, err := e.store.changeHandoff(ctx, o.ID, func(h *Handoff) { h.Status, h.Reason = HandoffFailed, "应用关了，没等到" })
+		h, _, err := e.store.changeHandoff(ctx, o.ID, func(h *Handoff) { h.fail(noAnswer{HandoffQuit, ""}) })
 		if err != nil {
 			return err
 		}
 		e.showCards(h.Handoff)
 		main := e.byWhale[h.From.ID]
 		h.IsAnswer = true
-		main.showHandoff(h, "没有回话："+h.Reason)
+		main.showHandoff(h, answerBody(h.Handoff))
 		if err := e.store.addNews(ctx, who{whale: h.From.ID}, AnswerText(h.Handoff), h.outside); err != nil {
 			return err
 		}

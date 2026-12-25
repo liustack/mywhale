@@ -29,9 +29,10 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 			}
 		}, func(err error) { t.Error(err) })
 		var told []bool
-		go h.run(ctx, func(on bool) { told = append(told, on) })
-		a := engine.Notification{Kind: engine.NotifyNeedsYou, Title: "小鲸", Text: "要推标签", WhaleID: 3, MessageID: 40, TaskID: 5}
-		b := engine.Notification{Kind: engine.NotifyTaskDone, Title: "账房", Text: "好了", WhaleID: 4}
+		words := func(n engine.Notification) (title, text string) { return n.Whale, n.About[0].Title }
+		go h.run(ctx, words, func(on bool) { told = append(told, on) })
+		a := engine.Notification{Kind: engine.NotifyNeedsYou, Whale: "小鲸", About: []engine.About{{Title: "要推标签"}}, WhaleID: 3, MessageID: 40, TaskID: 5}
+		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "账房", About: []engine.About{{Title: "好了"}}, WhaleID: 4}
 		for _, n := range []engine.Notification{a, b} {
 			if err := h.Notify(ctx, n); err != nil {
 				t.Fatal(err)
@@ -54,7 +55,7 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		if at, ok := parseSpot(shown[0].ID); !ok || at != (spot{whale: 3, task: 5}) {
 			t.Errorf("点了去 %+v", at)
 		}
-		h.Notify(ctx, engine.Notification{Kind: engine.NotifyNeedsYou, WhaleID: 3, MessageID: 41, ThreadID: 12})
+		h.Notify(ctx, engine.Notification{Kind: engine.NotifyNeedsYou, About: a.About, WhaleID: 3, MessageID: 41, ThreadID: 12})
 		synctest.Wait()
 		answer <- nil
 		synctest.Wait()
@@ -82,7 +83,7 @@ func TestNotifyingThatFailsIsLogged(t *testing.T) {
 		defer cancel()
 		var logged []error
 		h := newHerald(func(context.Context, mygo.NotificationOptions) error { return errors.New("no") }, func(err error) { logged = append(logged, err) })
-		go h.run(ctx, func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
+		go h.run(ctx, func(engine.Notification) (title, text string) { return "", "" }, func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
 		h.Notify(ctx, engine.Notification{})
 		synctest.Wait()
 		if len(logged) != 1 {

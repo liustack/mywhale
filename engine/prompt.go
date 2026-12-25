@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"cmp"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,7 +14,9 @@ import (
 )
 
 // Everything the model is told by the application, apart from the tools, is
-// written here, and testdata pins it word for word.
+// written here, and testdata pins it word for word. It is English whatever
+// language the interface is in: a whale must not change with that. What the
+// user sees of the same things is up to the interface.
 
 // PersonaText is the system prompt of a whale: who it is, from what the user
 // typed, and the rules every whale works by.
@@ -327,13 +331,90 @@ This task was cut off, and the user now wants it to go on. Commands that were ru
 ` + noteClose
 
 // taskNews tells the whale in the chat what came of a long task.
-func taskNews(k task.Task, result string) string {
-	how := map[task.Phase]string{
+func taskNews(o Outcome) string {
+	how, ok := map[task.Phase]string{
 		task.Verified: "is done and checked by the app", task.Claimed: "says it is done, but the app could not check that",
 		task.Failed: "could not be done", task.Stopped: "was stopped by the user",
 		task.Interrupted: "was cut off, and goes on only if the user says so in the app",
-	}[k.Phase]
-	return fmt.Sprintf("- Your long task #%d, %q, %s. Its card says:\n%s", k.ID, oneLine(k.Title), how, quoted(result))
+	}[o.Phase]
+	if !ok {
+		how = "ended as " + strconv.Quote(string(o.Phase))
+	}
+	return fmt.Sprintf("- Your long task #%d, %q, %s. What came of it:\n%s", o.TaskID, oneLine(o.Title), how, quoted(OutcomeText(o)))
+}
+
+// OutcomeText says how a long task ended.
+func OutcomeText(o Outcome) string {
+	said := cmp.Or(o.Summary, "it did not say what came of it.")
+	switch {
+	case o.Why != nil:
+		return whyText(*o.Why)
+	case o.Phase == task.Verified:
+		return "Done, and checked by the app: " + said
+	case o.Phase == task.Failed:
+		return "It could not be done: " + said
+	case o.Phase != task.Claimed:
+		return "The app gives no more than this as how it ended: " + string(o.Phase) + ". It said: " + said
+	}
+	text := "It says it is done: " + said
+	if len(o.Unproven) > 0 {
+		bad := make([]string, len(o.Unproven))
+		for i, e := range o.Unproven {
+			bad[i] = fmt.Sprintf("%s (%s)", cmp.Or(oneLine(e.Path), oneLine(e.Excerpt), string(e.Kind)), strings.ReplaceAll(string(e.Reason), "_", " "))
+		}
+		text += "\nEvidence that did not count: " + strings.Join(bad, ", ")
+	}
+	return text
+}
+
+// whyText says why a long task did not get to its end.
+func whyText(n Notice) string {
+	left := strings.Join(n.Left, ", ")
+	switch n.Kind {
+	case NoticeStopped:
+		return "It was stopped."
+	case NoticeCutOff:
+		if left != "" {
+			return "It was cut off. Whether these commands ended is not known: " + left
+		}
+		return "It was cut off before it was finished."
+	case NoticeQuit:
+		if left != "" {
+			return "The app was closed before it was finished, which also ended these commands: " + left
+		}
+		return "The app was closed before it was finished."
+	case NoticeFailed:
+		return "It was not finished: " + problemText(n.Problem) + "."
+	case NoticeUnapproved:
+		return "It did something the user had not agreed to, and was stopped: " + n.Detail
+	case NoticeOverLimit:
+		what := "The limit on what may be spent today with nobody watching is used up"
+		switch n.Over.Limit {
+		case LimitTask:
+			what = "The limit on what this long task may spend is used up"
+		case LimitRun:
+			what = "The limit on what one run of this routine may spend is used up"
+		}
+		return fmt.Sprintf("%s, so it was put on hold: %d of %d tokens.", what, n.Over.Used, n.Over.Cap)
+	}
+	return "It was not finished. The app gives no more than this as the reason: " + string(n.Kind)
+}
+
+// problemText says what went wrong, in the middle of a sentence.
+func problemText(p Problem) string {
+	text, ok := map[Problem]string{
+		NotInstalled: "DeepSeek Harness is not installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
+		Broken: "DeepSeek Harness does not start", SignedOut: "the user has to sign in first", OutOfCredit: "the account is out of credit",
+		Offline: "there was no network", NoMemory: "its memory could not be reached", ModelError: "the model failed",
+		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",
+		LogUploaded: "the app shut DeepSeek Harness down, and has to be opened again", WhaleBroken: "its tools were not connected",
+		NoWebSearch: "this account has no web search", SkillMissing: "some skills were missing", ConnectorMissing: "some connectors were missing",
+		TooLong: "the answer got too long and was cut off",
+	}[p]
+	if !ok {
+		return "the app gives no more than this as the reason: " + string(p)
+	}
+	return text
 }
 
 // HandoffText is a request of another whale, as the one who is asked gets it.
@@ -344,9 +425,52 @@ func HandoffText(from, text string) string {
 // AnswerText is what came of a request, for the one who asked.
 func AnswerText(h Handoff) string {
 	if h.Status == HandoffFailed {
-		return fmt.Sprintf("Whale %s gave no answer to what you asked it:\n%s\nWhy, as the app puts it: %s", oneLine(h.To.Name), quoted(h.Text), oneLine(h.Reason))
+		return fmt.Sprintf("Whale %s gave no answer to what you asked it:\n%s\nWhy, as the app puts it: %s.", oneLine(h.To.Name), quoted(h.Text), noAnswerText(h))
 	}
-	return fmt.Sprintf("Whale %s answered what you asked it:\n%s\nIts reply:\n%s", oneLine(h.To.Name), quoted(h.Text), quoted(h.Answer))
+	return fmt.Sprintf("Whale %s answered what you asked it:\n%s\nIts reply:\n%s", oneLine(h.To.Name), quoted(h.Text), quoted(replyText(h)))
+}
+
+// replyText is what the one who was asked gave for an answer, together with
+// what came of the long tasks it was given to.
+func replyText(h Handoff) string {
+	if h.Status == HandoffFailed {
+		return "(It gave no answer: " + noAnswerText(h) + ".)"
+	}
+	var parts []string
+	if h.Answer != "" {
+		parts = append(parts, h.Answer)
+	}
+	for _, o := range h.Results {
+		parts = append(parts, OutcomeText(o))
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// noAnswerText says why there is no answer, in the middle of a sentence.
+func noAnswerText(h Handoff) string {
+	switch h.Reason {
+	case HandoffNoWhale:
+		return "it was not there any more"
+	case HandoffTurnedAway:
+		return "the user stopped it, and it takes nothing on until they speak to it"
+	case HandoffNothingSaid:
+		return "it finished without saying anything"
+	case HandoffDeleted:
+		return "it was deleted"
+	case HandoffQuit:
+		return "the app was closed before it answered"
+	case HandoffCutOff:
+		return "it was cut off"
+	case HandoffUndelivered:
+		return "it could not be reached"
+	case HandoffHalted:
+		return "it was stopped"
+	case HandoffOverLimit:
+		return "the limit on what may be spent today with nobody watching is used up"
+	case HandoffProblem:
+		return problemText(h.Problem)
+	}
+	return "the app gives no more than this as the reason: " + oneLine(string(h.Reason))
 }
 
 // FolderText says what the user decided about a folder.

@@ -1,16 +1,15 @@
 package live
 
 import (
-	"cmp"
-	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/routine"
 )
 
@@ -36,21 +35,13 @@ func (l *Live) readRoutines(whaleID int64) ([]routines.Routine, error) {
 func (l *Live) routine(r engine.Routine) routines.Routine {
 	t := r.Trigger
 	out := routines.Routine{
-		ID: r.ID, Whale: r.WhaleID, Title: r.Title, Paused: r.Paused, Next: r.Next, Entry: r.MessageID, Last: "还没做过", LastOK: true,
+		ID: r.ID, Whale: r.WhaleID, Title: r.Title, Paused: r.Paused, Next: r.Next, Entry: r.MessageID, Last: locales.RoutinePastNone(), LastOK: true,
 		Spec: routines.Spec{Title: r.Title, Prompt: r.Prompt, Timezone: r.Timezone, Limit: r.TokenCap, Stale: r.StaleAfter,
 			Trigger: routines.Trigger{Cron: t.Cron, At: t.At, Folder: t.Watch.Path, Pattern: t.Watch.Pattern}},
 	}
-	switch {
-	case t.Cron != "":
-		out.When = every(t.Cron)
-		if here(r.Timezone, l.Now()) {
-			break
-		}
-		out.When += "（" + r.Timezone + "）"
-	case t.Watch.Path != "":
-		out.When = "「" + filepath.Base(t.Watch.Path) + "」里有" + cmp.Or(pad(t.Watch.Pattern), "文件") + "变了就做"
-	default:
-		out.When = t.At.Format("2006-01-02 15:04") + "，只做一次"
+	out.When = when(out.Spec.Trigger, l.Now())
+	if t.Cron != "" && !here(r.Timezone, l.Now()) {
+		out.When = locales.WhenZone(out.When, r.Timezone)
 	}
 	if r.Last != nil {
 		out.Last = ranLine(*r.Last)
@@ -61,13 +52,6 @@ func (l *Live) routine(r engine.Routine) routines.Routine {
 		}
 	}
 	return out
-}
-
-func pad(s string) string {
-	if s == "" {
-		return ""
-	}
-	return " " + s + " "
 }
 
 // here 报告一个时区这会儿和这台电脑的钟点是不是一样。
@@ -125,14 +109,14 @@ func (a agenda) change(f func() error) error {
 	err := a.l.using(f)
 	a.l.turn.Lock()
 	defer a.l.turn.Unlock()
-	a.l.check(a.l.routines.what, a.l.routines.refresh(func(int64) bool { return true }))
+	a.l.check(a.l.routines.key, a.l.routines.refresh(func(int64) bool { return true }))
 	return err
 }
 
 func (a agenda) Runs(id int64) ([]routines.Run, error) {
 	all, err := a.l.eng.RoutineRuns(a.l.ctx, id)
 	if err != nil {
-		return nil, plain(reading("例行任务的记录", err))
+		return nil, plain(reading(locales.ReadRuns, err))
 	}
 	out := make([]routines.Run, len(all))
 	for i, r := range all {
@@ -150,154 +134,182 @@ func ran(r engine.Run) routines.Run {
 
 // ranLine 说一次做得怎么样。错过的和补的都说出来。
 func ranLine(r engine.Run) string {
-	var out string
 	switch r.Status {
-	case routine.StatusWaiting:
-		out = "等着做"
-	case routine.StatusRunning:
-		out = "正在做"
-	case routine.StatusDone:
-		out = cmp.Or(r.Note, "做完了")
-	case routine.StatusFailed:
-		out = cmp.Or(r.Note, "没做成")
-	case routine.StatusInterrupted:
-		out = cmp.Or(r.Note, "没做完就断了")
-	case routine.StatusOverCap:
-		out = cmp.Or(r.Note, "花到上限，停了")
 	case routine.StatusSkippedExpired:
-		return fmt.Sprintf("错过了 %d 次，过了期限，没有补", r.Missed+1)
+		return locales.RunExpiredCount(r.Missed + 1)
 	case routine.StatusSkippedOverlap:
-		return "上一次还没做完，这次跳过了"
-	default:
-		out = cmp.Or(r.Note, string(r.Status))
+		return locales.RunOverlapped()
+	}
+	var out string
+	if r.Outcome != nil {
+		out = came(*r.Outcome)
+	} else {
+		out = say(stages, r.Status, locales.NoticeUnknown)
 	}
 	switch {
 	case r.Missed > 0:
-		return fmt.Sprintf("错过了 %d 次，只补最后一次。%s", r.Missed+1, out)
+		return locales.RunCaughtUp(r.Missed+1, out)
 	case r.Cause == routine.TriggerCatchUp:
-		return "晚了，补的这次。" + out
+		return locales.RunLate(out)
 	}
 	return out
 }
 
+// stages 是一次做到了哪一步，还没有结果可说时用。
+var stages = map[engine.RunStatus]func() string{
+	routine.StatusWaiting: locales.RunLineWaiting, routine.StatusRunning: locales.RunWorking, routine.StatusDone: locales.RunDone,
+	routine.StatusFailed: locales.RunFailed, routine.StatusInterrupted: locales.RunLineCutOff, routine.StatusOverCap: locales.RunOverLimit,
+}
+
 // causes 是一次例行任务为什么在这会儿做，写在它那件长活的卡片上面。
-var causes = map[engine.RunCause]string{
-	routine.TriggerScheduled: "例行任务，到点了", routine.TriggerCatchUp: "例行任务，补做错过的一次",
-	routine.TriggerManual: "例行任务，你让它现在做", routine.TriggerEvent: "例行任务，文件夹里有变化",
+var causes = map[engine.RunCause]func() string{
+	routine.TriggerScheduled: locales.RunCardOnTime, routine.TriggerCatchUp: locales.RunCardMissed,
+	routine.TriggerManual: locales.RunCardYou, routine.TriggerEvent: locales.RunCardChange,
 }
 
 // ranBy 是例行任务在对话里的那一条。做起来的是一件长活的卡片，没做起来的说明白为什么。
-func ranBy(e *chat.Entry, m engine.Message) {
-	r := ran(*m.Run)
-	e.Run = &r
-	rest, more := strings.CutPrefix(m.Text, m.Run.Title+"：")
-	if m.Run.TaskID != 0 {
-		e.Kind, e.Task, e.Text = chat.Task, m.Run.TaskID, causes[m.Run.Cause]
-		if more {
-			e.Text = "例行任务，" + rest
+func (l *Live) ranBy(e *chat.Entry, r engine.Run) {
+	in := ran(r)
+	e.Run = &in
+	if r.TaskID != 0 {
+		e.Kind, e.Task = chat.Task, r.TaskID
+		switch {
+		case r.Missed > 0:
+			e.Text = locales.RunCardCaughtUp(r.Missed+1, l.due(r))
+		case r.Cause == routine.TriggerCatchUp:
+			e.Text = locales.RunCardLate(l.due(r))
+		default:
+			e.Text = say(causes, r.Cause, locales.NoticeUnknown)
 		}
 		return
 	}
-	e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, m.Text
-	switch m.Run.Status {
-	case routine.StatusWaiting:
-		return
+	e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, l.runCard(r)
+	switch r.Status {
 	case routine.StatusFailed, routine.StatusOverCap, routine.StatusInterrupted:
 		e.Notice = chat.NoticeError
 	}
-	if !more { // 只有名字，要说出怎么了
-		e.Text = m.Run.Title + "：" + ranLine(*m.Run)
-	}
 }
 
-// every 把常见的 cron 说成话。认不出的原样给，不猜。
+// runCard 用一行说一次例行任务：是哪一件，怎么样了。平平常常到点开始的只有名字。
+func (l *Live) runCard(r engine.Run) string {
+	usual := r.Missed == 0 && r.Cause != routine.TriggerCatchUp
+	switch {
+	case r.Status == routine.StatusSkippedOverlap:
+		return locales.JoinColon(r.Title, locales.RunCardOverlapped(l.due(r)))
+	case usual && (r.TaskID != 0 || r.Status == routine.StatusWaiting):
+		return r.Title
+	}
+	return locales.JoinColon(r.Title, ranLine(r))
+}
+
+// due 是一次本来该在什么时候做。
+func (l *Live) due(r engine.Run) string {
+	now := l.Now()
+	return kit.DayTime(r.DueAt.In(now.Location()), now)
+}
+
+// when 说什么时候做，和编辑页上是同一个说法。那几格里填不出来的 cron，这里再认一遍。
+func when(t routines.Trigger, now time.Time) string {
+	if p := routines.PlanOf(t, now); p.Rhythm != routines.Written {
+		return p.Words()
+	}
+	return every(t.Cron)
+}
+
+// every 把 cron 说成话。认不出的原样给，不猜。
 func every(expr string) string {
-	raw := "按「" + expr + "」"
+	raw := locales.WhenRaw(expr)
 	f := strings.Fields(expr)
 	if len(f) != 5 {
 		return raw
 	}
-	day, ok := days(f[2], f[3], f[4])
+	day, daily, ok := days(f[2], f[3], f[4])
 	if !ok {
 		return raw
 	}
-	at, ok := hours(f[0], f[1])
-	if !ok {
+	at, join, ok := hours(f[0], f[1])
+	switch {
+	case !ok:
 		return raw
-	}
-	if day == "每天" && strings.HasPrefix(at, "每") {
+	case join != nil:
+		return join(day, at)
+	case daily:
 		return at
 	}
-	return day + " " + at
+	return locales.WhenDaysAnd(day, at)
 }
 
-func hours(minute, hour string) (string, bool) {
+// hours 说一天里的什么时候，join 把它接在哪几天后面。整天每隔多久一次的没有 join，每天都这样就不用说哪几天。
+func hours(minute, hour string) (text string, join func(days, at string) string, ok bool) {
 	if n, ok := stride(minute); ok && hour == "*" {
-		return fmt.Sprintf("每 %d 分钟", n), true
+		return locales.WhenEveryMinutes(n), nil, true
 	}
 	m, ok := number(minute)
-	if !ok {
-		return "", false
+	if !ok || m > 59 {
+		return "", nil, false
 	}
 	if n, ok := stride(hour); ok && m == 0 {
-		return fmt.Sprintf("每 %d 小时", n), true
+		return locales.WhenEveryHours(n), nil, true
 	}
 	if hour == "*" {
 		if m == 0 {
-			return "每小时整点", true
+			return locales.WhenOnTheHour(), nil, true
 		}
-		return fmt.Sprintf("每小时的第 %d 分", m), true
+		return locales.WhenPastTheHour(m), nil, true
+	}
+	clock := func(hour string) (string, bool) {
+		h, ok := number(hour)
+		return kit.Clock(time.Date(2023, 1, 1, h, m, 0, 0, time.UTC)), ok && h < 24
 	}
 	if a, b, ok := strings.Cut(hour, "-"); ok {
-		from, ok1 := number(a)
-		to, ok2 := number(b)
-		return fmt.Sprintf("%02d:%02d 到 %02d:%02d 每小时", from, m, to, m), ok1 && ok2
+		from, ok1 := clock(a)
+		to, ok2 := clock(b)
+		return locales.WhenHourlyBetween(from, to), locales.WhenDaysAnd, ok1 && ok2
 	}
 	var at []string
 	for h := range strings.SplitSeq(hour, ",") {
-		n, ok := number(h)
+		c, ok := clock(h)
 		if !ok {
-			return "", false
+			return "", nil, false
 		}
-		at = append(at, fmt.Sprintf("%02d:%02d", n, m))
+		at = append(at, c)
 	}
-	return strings.Join(at, "、"), true
+	return kit.List(at...), locales.WhenAt, true
 }
 
-var weekdays = []string{"日", "一", "二", "三", "四", "五", "六"}
-
-func days(date, month, week string) (string, bool) {
+// days 说哪几天，daily 说就是每天。
+func days(date, month, week string) (text string, daily, ok bool) {
 	switch {
 	case date == "*" && month == "*" && week == "*":
-		return "每天", true
+		return locales.WhenEveryDay(), true, true
 	case date == "*" && month == "*" && (week == "1-5" || strings.EqualFold(week, "mon-fri")):
-		return "每个工作日", true
+		return locales.WhenEveryWorkday(), false, true
 	case date == "*" && month == "*":
 		var names []string
 		for w := range strings.SplitSeq(week, ",") {
 			n, ok := number(w)
-			if !ok || n >= len(weekdays) {
-				return "", false
+			if !ok || n > 6 {
+				return "", false, false
 			}
-			names = append(names, weekdays[n])
+			names = append(names, locales.WhenWeekday(time.Date(2023, 1, 1+n, 12, 0, 0, 0, time.Local))) // 这一天是周日
 		}
-		return "每周" + strings.Join(names, "、"), true
+		return locales.WhenEveryWeek(kit.List(names...)), false, true
 	case week != "*":
-		return "", false
+		return "", false, false
 	}
-	var dates []string
+	var plain, dates []string
 	for d := range strings.SplitSeq(date, ",") {
 		n, ok := number(d)
 		if !ok {
-			return "", false
+			return "", false, false
 		}
-		dates = append(dates, strconv.Itoa(n))
+		plain, dates = append(plain, strconv.Itoa(n)), append(dates, locales.WhenDate(n))
 	}
 	if month == "*" {
-		return "每月 " + strings.Join(dates, "、") + " 号", true
+		return locales.WhenEveryMonth(kit.List(dates...)), false, true
 	}
 	n, ok := number(month)
-	return fmt.Sprintf("每年 %d 月 %s 日", n, strings.Join(dates, "、")), ok
+	return locales.WhenEveryYear(locales.WhenMonth(strconv.Itoa(n)), kit.List(plain...)), false, ok && n >= 1 && n <= 12
 }
 
 func number(s string) (int, bool) {

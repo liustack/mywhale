@@ -59,7 +59,7 @@ func TestALongTaskRunsBesideTheChat(t *testing.T) {
 		if len(k.Evidence) != 1 || !k.Evidence[0].Verified {
 			t.Errorf("evidence: %+v", k.Evidence)
 		}
-		contains(t, "conversation", chat(w, id), "task outcome verified: 做完了，已核对：都归好了")
+		contains(t, "conversation", chat(w, id), "task outcome verified: 都归好了")
 		contains(t, "what the task did", strings.Join(w.TaskLines(k.ID), "\n"), "whale done: 先看看", "task_finish")
 		lacks(t, "the chat", chat(w, id), "先看看")
 
@@ -141,7 +141,7 @@ func TestDoneIsOnlyCheckedWhenTheEvidenceHolds(t *testing.T) {
 				k := w.StartTask(id, "测试", func(t *enginetest.Turn) { t.Done("好了", c.give(t)...) })
 				phase(t, w, k.ID, c.want)
 				if c.want == engine.TaskClaimed {
-					contains(t, "conversation", chat(w, id), "它说做完了")
+					contains(t, "conversation", chat(w, id), "task outcome claimed")
 					lacks(t, "conversation", chat(w, id), "已核对")
 				}
 			})
@@ -184,7 +184,7 @@ func TestATaskThatForgetsToCloseIsRemindedOnce(t *testing.T) {
 		if n := len(w.Dsh.TaskChat(id)); n != 2 {
 			t.Errorf("%d messages, want the brief and one reminder", n)
 		}
-		contains(t, "conversation", chat(w, id), "它说做完了：真写完了")
+		contains(t, "conversation", chat(w, id), "task outcome claimed: 真写完了")
 	})
 }
 
@@ -195,7 +195,7 @@ func TestATaskThatFailed(t *testing.T) {
 			t.Ours("task_finish", args{"task_id": t.Task(), "summary": "网站要登录", "failed": true})
 		})
 		phase(t, w, k.ID, engine.TaskFailed)
-		contains(t, "conversation", chat(w, id), "没做成：网站要登录")
+		contains(t, "conversation", chat(w, id), "task outcome failed: 网站要登录")
 	})
 }
 
@@ -224,7 +224,7 @@ func TestCommandsLeftByAFinishedTaskAreEnded(t *testing.T) {
 		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"serve"} })
 		w.StartTask(id, "再预览", func(t *enginetest.Turn) { t.Job("serve"); t.Done("好了") })
 		w.Sleep(time.Minute)
-		contains(t, "conversation", chat(w, id), "notice not_stopped: 没停干净，还在跑：serve")
+		contains(t, "conversation", chat(w, id), "notice not_stopped (left serve)")
 	})
 }
 
@@ -400,7 +400,7 @@ func TestATaskStopsAtItsLimit(t *testing.T) {
 		if k.Tokens != 100 {
 			t.Errorf("used %d", k.Tokens)
 		}
-		contains(t, "conversation", chat(w, id), "task outcome interrupted: 这件长活的花费到上限了", "用了 100", "干活 100")
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: over_limit: task 100 of", "work  100")
 
 		if err := w.ContinueTask(ctx, k.ID, 0); err == nil {
 			t.Error("it goes on with nothing left to spend")
@@ -418,7 +418,7 @@ func TestATaskStopsAtTheLimitOfTheDay(t *testing.T) {
 		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Pause(time.Second); t.Done("x") })
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskInterrupted)
-		contains(t, "conversation", chat(w, id), "今天没人看着时的花费到上限了", "查资料 120")
+		contains(t, "conversation", chat(w, id), "over_limit: day", "task 查资料 120")
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
 			if _, refused := turn.Ours("task_start", args{"title": "再来", "brief": "x"}); !refused {
 				t.Error("a task was started with nothing left for the day")
@@ -467,7 +467,7 @@ func TestAnErrorInterruptsATaskAndItCanGoOn(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		k := w.StartTask(id, "查", func(t *enginetest.Turn) { t.Say("一半"); t.Fail(engine.Offline, "no route") })
 		phase(t, w, k.ID, engine.TaskInterrupted)
-		contains(t, "conversation", chat(w, id), "task outcome interrupted: 没做完：网络断了")
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: failed: offline")
 		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": write(t, "b", "")}) })
 		w.Must(w.ContinueTask(ctx, k.ID, 0))
 		phase(t, w, k.ID, engine.TaskVerified)
@@ -559,7 +559,7 @@ func TestACrashOfDshInterruptsTasks(t *testing.T) {
 		w.Dsh.Crash()
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskInterrupted)
-		contains(t, "conversation", chat(w, id), "停没停不清楚：make")
+		contains(t, "conversation", chat(w, id), "cut_off (left make)")
 		w.Say(id, "在吗")
 		contains(t, "conversation", chat(w, id), "whale done: ok")
 	})
@@ -580,7 +580,7 @@ func TestStoppingATask(t *testing.T) {
 		}
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskStopped)
-		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停 (did bash: mv a b)")
+		contains(t, "conversation", chat(w, id), "task outcome stopped: stopped (did bash: mv a b)")
 		w.Must(w.StopTask(ctx, k.ID)) // twice does nothing
 		if n := strings.Count(chat(w, id), "outcome"); n != 1 {
 			t.Errorf("%d outcomes", n)
@@ -641,8 +641,8 @@ func TestATaskThatDoesNotStopIsNotCalledStopped(t *testing.T) {
 		if len(k.Left) != 1 || k.Left[0] != "rsync" {
 			t.Errorf("left: %v", k.Left)
 		}
-		contains(t, "conversation", chat(w, id), "没停干净，还在跑：rsync")
-		lacks(t, "conversation", chat(w, id), "已停")
+		contains(t, "conversation", chat(w, id), "not_stopped (left rsync)")
+		lacks(t, "conversation", chat(w, id), "notice stopped")
 		end()
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskStopped)
@@ -657,7 +657,7 @@ func TestStoppingATaskThatCannotBeReached(t *testing.T) {
 		w.Must(w.StopTask(ctx, k.ID))
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskRunning)
-		contains(t, "conversation", chat(w, id), "没能确认停下来")
+		contains(t, "conversation", chat(w, id), "notice not_stopped")
 		w.Dsh.Do(func(f *enginetest.Faults) { f.StopHangs = false })
 		w.Must(w.StopTask(ctx, k.ID))
 		phase(t, w, k.ID, engine.TaskStopped)
@@ -717,7 +717,7 @@ func TestDeletingAWhaleGivesNothingBackToSpend(t *testing.T) {
 		w.Must(w.DeleteWhale(ctx, id))
 		today, err := w.SpentToday(ctx)
 		w.Must(err)
-		if want := []engine.SpentOn{{What: "删掉的鲸鱼", Tokens: 120}}; today.Used != 120 || !slices.Equal(today.On, want) {
+		if want := []engine.SpentOn{{What: engine.SpentGone, Tokens: 120}}; today.Used != 120 || !slices.Equal(today.On, want) {
 			t.Errorf("spent today: %+v, want 120 on %+v", today, want)
 		}
 		w.Dsh.Play(first, func(turn *enginetest.Turn) {

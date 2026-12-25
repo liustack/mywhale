@@ -52,7 +52,7 @@ func TestARoutineRunsAtItsTime(t *testing.T) {
 		if len(all) != 1 || all[0].Status != routine.StatusDone || all[0].Tokens != 10 || all[0].TaskID == 0 {
 			t.Fatalf("runs: %+v", all)
 		}
-		contains(t, "conversation", chat(w, id), "routine done: 早报", "task outcome verified: 做完了，已核对：写好了")
+		contains(t, "conversation", chat(w, id), "routine done: 早报", "task outcome verified: 写好了")
 		contains(t, "what it is told", w.Dsh.TaskChat(id)[0].Text, "写早报", "routine")
 		k := w.TaskNow(all[0].TaskID)
 		if k.TokenLimit != 2_000_000 || k.Origin.RunID != all[0].ID || k.Origin.RoutineID != r.ID {
@@ -107,7 +107,7 @@ func TestTimesSleptThroughAreMadeUpOnce(t *testing.T) {
 		if all := runs(w, s.ID); len(all) != 1 || all[0].Status != routine.StatusSkippedExpired || all[0].TaskID != 0 {
 			t.Errorf("too late: %+v", all)
 		}
-		contains(t, "conversation", chat(w, id), "早报：错过了 4 次，只补 01-04 09:00 这一次", "开会提醒：错过了 4 次，过了期限，没有补")
+		contains(t, "conversation", chat(w, id), "早报 (missed 3)", "routine skipped_expired: 开会提醒 (missed 3)")
 	})
 }
 
@@ -123,13 +123,13 @@ func TestATimeSkippedForARunThatGoesOnIsTold(t *testing.T) {
 		if all := runs(w, r.ID); len(all) != 3 || all[0].Status != routine.StatusSkippedOverlap {
 			t.Fatalf("runs: %+v", all)
 		}
-		const first = "巡检：上一次还没做完，01-01 02:00 这一次跳过了"
+		const first = "routine skipped_overlap: 巡检 due 01-01 02:00"
 		contains(t, "conversation", chat(w, id), first)
 		if strings.Contains(chat(w, id), "01-01 03:00") {
 			t.Errorf("one run in the way is told of more than once:\n%s", chat(w, id))
 		}
 		w.Sleep(90 * time.Minute) // the next one starts at 4 and is in the way at 5
-		contains(t, "conversation", chat(w, id), first, "巡检：上一次还没做完，01-01 05:00 这一次跳过了")
+		contains(t, "conversation", chat(w, id), first, "routine skipped_overlap: 巡检 due 01-01 05:00")
 	})
 }
 
@@ -181,7 +181,7 @@ func TestARunThatEndsBadly(t *testing.T) {
 				w.Dsh.PlayTask(id, c.scene)
 				w.Sleep(10 * time.Hour)
 				all := runs(w, r.ID)
-				if len(all) != 1 || all[0].Status != c.want || all[0].Note == "" {
+				if len(all) != 1 || all[0].Status != c.want || all[0].Outcome == nil {
 					t.Errorf("runs: %+v", all)
 				}
 			})
@@ -199,7 +199,7 @@ func TestARunThatFindsNothingLeftToSpend(t *testing.T) {
 		if all := runs(w, r.ID); len(all) != 1 || all[0].Status != routine.StatusOverCap || all[0].TaskID != 0 {
 			t.Errorf("runs: %+v", all)
 		}
-		contains(t, "conversation", chat(w, id), "routine over_cap: 早报：今天没人看着时的花费到上限了")
+		contains(t, "conversation", chat(w, id), "routine over_cap: 早报 [outcome interrupted: over_limit: day")
 	})
 }
 

@@ -1,7 +1,6 @@
 package live
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -14,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/skill"
 )
 
@@ -30,10 +30,10 @@ type extras struct {
 }
 
 func (x *extras) init(l *Live) {
-	x.skills, x.drafts = newLists(l, "技能", l.readSkills), newLists(l, "技能草稿", l.readSkillDrafts)
-	x.shelf, x.uses = newLists(l, "它的技能", l.readShelf), newLists(l, "谁有这个技能", l.readUses)
-	x.plugs, x.sockets = newLists(l, "连接器", l.readConnectors), newLists(l, "它的连接器", l.readSockets)
-	x.control = newLists(l, "操作电脑的开关", l.readControl)
+	x.skills, x.drafts = newLists(l, "skills", locales.ReadSkills, l.readSkills), newLists(l, "skill drafts", locales.ReadSkillDrafts, l.readSkillDrafts)
+	x.shelf, x.uses = newLists(l, "its skills", locales.ReadItsSkills, l.readShelf), newLists(l, "skill uses", locales.ReadSkillUsers, l.readUses)
+	x.plugs, x.sockets = newLists(l, "connectors", locales.ReadConnectors, l.readConnectors), newLists(l, "its connectors", locales.ReadItsConnectors, l.readSockets)
+	x.control = newLists(l, "computer", locales.ReadComputer, l.readControl)
 }
 
 func (x *extras) refreshSkills() error {
@@ -98,7 +98,7 @@ func (b library) Search(query string) []skills.Skill {
 	}
 	out, err := skillsOf(b.l.eng.SearchSkills(b.l.ctx, query))
 	if err != nil {
-		b.l.faults.tell(plain(reading("技能", err)))
+		b.l.faults.tell(plain(reading(locales.ReadSkills, err)))
 	}
 	return out
 }
@@ -121,21 +121,21 @@ func contentOf(t skills.Text) engine.SkillContent {
 
 var shortName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-var errShortName = errors.New("短名只能用小写英文字母、数字和中间的短横线")
+var errShortName = &saying{locales.ErrorShortName}
 
 // check 先说清最常见的几种没填好，说得比引擎细。别的由引擎拦。
 func check(t skills.Text) error {
 	switch {
 	case strings.TrimSpace(t.Title) == "":
-		return errors.New("还没起名字")
+		return &saying{locales.ErrorWhaleNameless}
 	case t.Name != "" && !shortName.MatchString(strings.TrimSpace(t.Name)):
 		return errShortName
 	case strings.TrimSpace(t.When) == "":
-		return errors.New("还没写什么时候用它")
+		return &saying{locales.ErrorSkillWhen}
 	case strings.TrimSpace(t.Body) == "":
-		return errors.New("还没写怎么做")
+		return &saying{locales.ErrorSkillHow}
 	case len(t.Body) > skill.MaxBody:
-		return errors.New("写得太长了，细节挪到随带的文件里")
+		return &saying{locales.ErrorSkillLong}
 	}
 	return nil
 }
@@ -196,21 +196,22 @@ var skillStates = map[engine.SkillState]skills.State{
 }
 
 // missed 是开着的技能为什么没到鲸鱼手上。
-var missed = map[engine.SkillCause]string{
-	engine.SkillNotWritten: "写不进它的技能文件夹",
-	engine.SkillTampered:   "它的文件被别处改过，再试一次会改回来",
-	engine.SkillNotTaken:   "没装上",
+var missed = map[engine.SkillCause]func() string{
+	engine.SkillNotWritten: locales.MissedNotWritten,
+	engine.SkillTampered:   locales.MissedTampered,
+	engine.SkillNotTaken:   locales.MissedNotTaken,
 }
 
 func useOf(u engine.SkillUse) skills.Use {
-	out := skills.Use{Skill: u.SkillID, Whale: u.WhaleID, Own: u.Own, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
+	out := skills.Use{Skill: u.SkillID, Whale: u.WhaleID, Own: u.Own, State: skillStates[u.State], Detail: u.Detail}
+	if u.Cause != "" {
+		out.Why = say(missed, u.Cause, locales.ProblemUnknown)
+	}
 	if u.Cause == engine.SkillNotTaken && out.Detail == "" { // dsh 只是没列出它，没有给原话
-		out.Detail = notTaken
+		out.Detail = locales.MissedNotTakenDetail()
 	}
 	return out
 }
-
-const notTaken = "文件写好了，DeepSeek Harness 没有把它列出来"
 
 func (l *Live) readShelf(whaleID int64) ([]skills.Shelf, error) {
 	s, err := l.eng.WhaleSkills(l.ctx, whaleID)
@@ -244,8 +245,8 @@ func (l *Live) readUses(id int64) ([]skills.Use, error) {
 
 var phases = map[skill.DraftState]skills.Phase{skill.DraftWriting: skills.Writing, skill.DraftReady: skills.Ready, skill.DraftFailed: skills.Unformed}
 
-var unformed = map[string]string{
-	engine.DraftInterrupted: "写到一半应用关了", engine.DraftNotSent: "没能交给它写", engine.DraftNotWritten: "它没写出来",
+var unformed = map[string]func() string{
+	engine.DraftInterrupted: locales.DraftWhyQuit, engine.DraftNotSent: locales.DraftWhyNotSent, engine.DraftNotWritten: locales.DraftWhyNothing,
 }
 
 func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
@@ -257,7 +258,7 @@ func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
 			Phase: phases[d.State], Text: textOf(d.Content), At: d.CreatedAt, Edited: d.UpdatedAt,
 		}
 		if d.Problem != "" {
-			out[i].Why = cmp.Or(unformed[d.Problem], d.Problem)
+			out[i].Why = say(unformed, d.Problem, locales.ProblemUnknown)
 		}
 	}
 	return out, err
@@ -291,32 +292,36 @@ func (b library) Drop(draft int64) error {
 }
 
 // laySkill 是一份技能草稿的卡片：全文都摊开，你看到什么，点头的就是什么。
-func (l *Live) laySkill(r *approvals.Request, a engine.Ask, whole bool) {
+// now 是它要改的技能原来的样子，空的就只要标题。
+func (l *Live) laySkill(r *approvals.Request, a engine.Ask, now *still) {
 	var p engine.SkillProposal
 	if json.Unmarshal(a.Args, &p) != nil {
-		r.Title, r.Raw = "存成一个技能", string(a.Args)
+		r.Title, r.Raw = locales.DraftTitlePlain(), string(a.Args)
 		return
 	}
 	r.Skill = p.DraftID
-	r.Title = "存成技能：" + p.Title
-	r.Why = strings.TrimSpace("什么时候用：" + p.Description + "\n" + a.Note)
+	r.Title = locales.DraftTitleNew(p.Title)
+	r.Why = locales.DraftWhenIs(p.Description)
 	if p.Improves != 0 {
-		r.Title = "改技能：" + p.Title
+		r.Title = locales.DraftTitleOld(p.Title)
 	}
-	if !whole {
+	if now == nil {
 		return
 	}
 	was := map[string]string{}
 	if p.Improves != 0 {
-		old, err := l.eng.Skill(l.ctx, p.Improves)
-		switch {
+		if now.skill == nil {
+			k, err := l.eng.Skill(l.ctx, p.Improves)
+			now.skill = &oldSkill{k, err}
+		}
+		switch old, err := now.skill.Skill, now.skill.err; {
 		case err == nil:
 			was["SKILL.md"] = old.Body
 			for _, f := range old.Files {
 				was[f.Path] = string(f.Content)
 			}
 		case !errors.Is(err, skill.ErrNotFound):
-			r.Raw = "读不出它原来的样子，下面只有新的：" + err.Error()
+			r.Raw = locales.DraftOldUnreadable(err.Error())
 		}
 	}
 	put := func(path, text string) {

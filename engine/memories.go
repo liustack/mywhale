@@ -97,7 +97,7 @@ func (e *Engine) UndoMemory(ctx context.Context, messageID int64) error {
 		if err != nil {
 			return err
 		}
-		if err := e.whales.UpdateCard(e.ctx, messageID, noticeText(n), data); err != nil {
+		if err := e.whales.UpdateCard(e.ctx, messageID, string(n.Kind), data); err != nil {
 			return err
 		}
 		c.changed(messageID)

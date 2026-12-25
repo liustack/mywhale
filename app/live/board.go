@@ -3,7 +3,6 @@ package live
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -11,9 +10,11 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/task"
 )
 
@@ -85,7 +86,7 @@ func (b board) Continue(id, limit int64) error {
 }
 
 // 引擎不会停在等你验收：做完就是做完，核对过没有写在阶段上。
-var errNoReview = errors.New("它没在等你验收")
+var errNoReview = &saying{locales.ErrorNoReview}
 
 func (b board) Accept(int64) error { return errNoReview }
 func (b board) Return(int64) error { return errNoReview }
@@ -109,7 +110,7 @@ func (l *Live) taskNow(id int64) (tasks.Task, error) {
 func (l *Live) readTask(id int64) error {
 	k, err := l.eng.Task(l.ctx, id)
 	if err != nil {
-		return reading("长活", err)
+		return reading(locales.ReadTasks, err)
 	}
 	l.putTask(k)
 	return nil
@@ -118,7 +119,7 @@ func (l *Live) readTask(id int64) error {
 func (l *Live) readTasks(whaleID int64) error {
 	all, err := l.eng.Tasks(l.ctx, whaleID)
 	if err != nil {
-		return reading("长活", err)
+		return reading(locales.ReadTasks, err)
 	}
 	ids := make([]int64, len(all))
 	for i, k := range all {
@@ -210,12 +211,15 @@ func (l *Live) task(k engine.Task) tasks.Task {
 			out.Questions = append(out.Questions, *question(a))
 		}
 	}
+	if out.Phase.Over() && k.Why == nil {
+		out.Summary = cmp.Or(out.Summary, locales.TaskNoResult())
+	}
 	if k.Why != nil {
 		for _, d := range k.Why.Did {
 			out.Did = append(out.Did, deed(d))
 		}
-		if out.Summary = k.Why.Sentence(); k.Why.Kind == engine.NoticeStopped {
-			out.Summary = "你让它停了"
+		if out.Summary = sentence(*k.Why); k.Why.Kind == engine.NoticeStopped {
+			out.Summary = locales.TaskYouStopped()
 		}
 	}
 	return out
@@ -224,9 +228,9 @@ func (l *Live) task(k engine.Task) tasks.Task {
 func (l *Live) doing(k engine.Task) string {
 	switch {
 	case len(k.Left) > 0:
-		return "停不掉，还在跑：" + strings.Join(k.Left, "、")
+		return locales.TaskWontStopWhich(kit.List(k.Left...))
 	case k.Stopping:
-		return "正在停"
+		return locales.TaskStopping()
 	}
 	if s := waiting(k.WhaleID, k.Wait, l.names()); s != "" {
 		return s
@@ -247,18 +251,11 @@ func (l *Live) names() map[int64]string {
 	return names
 }
 
-// unproven 是一条证据为什么没核对上。
-var unproven = map[task.Reason]string{
-	task.ReasonNoPath: "没说是哪个文件", task.ReasonRelative: "没说文件在哪", task.ReasonMissing: "没找到这个文件",
-	task.ReasonUnreadable: "文件读不了", task.ReasonNotFile: "不是文件", task.ReasonOld: "开工前就有了，没改过",
-	task.ReasonNoResult: "记录里没有这条命令，或者输出不一样", task.ReasonLink: "链接没去核对",
-}
-
 func (l *Live) proof(e engine.TaskEvidence) tasks.Evidence {
 	out := tasks.Evidence{Kind: string(e.Kind), Verified: e.Verified}
 	switch e.Kind {
 	case task.EvidenceFile:
-		out.Title, out.Detail = "文件", l.short(e.Path)
+		out.Title, out.Detail = locales.TaskProofFile(), l.short(e.Path)
 		if e.Path != "" {
 			out.Title = filepath.Base(e.Path)
 		}
@@ -269,29 +266,36 @@ func (l *Live) proof(e engine.TaskEvidence) tasks.Evidence {
 		out.Title = e.URL
 	}
 	if !e.Verified {
-		out.Detail = cmp.Or(unproven[e.Reason], string(e.Reason))
+		out.Detail = say(unproven, e.Reason, locales.ProblemUnknown)
 	}
 	return out
 }
 
 // outcome 是长活收尾的那一句。卡片在它开始的地方，可能早就滚过去了，所以这里说清是哪一件。
-func outcome(e *chat.Entry, m engine.Message) {
-	e.Kind, e.Task, e.Notice = chat.Notice, m.Task.ID, chat.NoticeInfo
-	text, rest, _ := strings.Cut(m.Text, "\n")
-	e.Text, e.Detail = "「"+m.Task.Title+"」"+text, rest
-	if n := m.Notice; n != nil {
-		e.Notice = chat.NoticeError
-		if len(n.Did) > 0 {
-			e.Detail = deeds("在这之前", n.Did)
+func outcome(e *chat.Entry, o engine.Outcome) {
+	e.Kind, e.Task, e.Notice = chat.Notice, o.TaskID, chat.NoticeInfo
+	first, rest, _ := strings.Cut(strings.TrimSpace(o.Summary), "\n")
+	first = cmp.Or(first, locales.TaskNoResult())
+	e.Detail = strings.TrimSpace(rest + "\n" + doubts(o))
+	switch {
+	case o.Phase == task.Stopped || o.Why != nil && o.Why.Kind == engine.NoticeStopped:
+		e.Notice, e.Text, e.Detail = chat.NoticeStopped, locales.OutcomeStopped(o.Title), locales.NoticeStoppedNothing()
+		if o.Why != nil && len(o.Why.Did) > 0 {
+			e.Detail = deeds(o.Why.Did, locales.NoticeStoppedDid, locales.NoticeStoppedDidLast)
 		}
-		if n.Kind == engine.NoticeStopped {
-			e.Notice, e.Text, e.Detail = chat.NoticeStopped, "「"+m.Task.Title+"」已停", "停之前还没动手"
-			if len(n.Did) > 0 {
-				e.Detail = deeds("停之前", n.Did)
-			}
+	case o.Why != nil:
+		e.Notice, e.Text, e.Detail = chat.NoticeError, locales.OutcomeOther(o.Title, sentence(*o.Why)), ""
+		if len(o.Why.Did) > 0 {
+			e.Detail = deeds(o.Why.Did, locales.NoticeBeforeThat, locales.NoticeBeforeThatLast)
 		}
-	} else if strings.HasPrefix(text, "没做成") {
-		e.Notice = chat.NoticeError
+	case o.Phase == task.Verified:
+		e.Text = locales.OutcomeChecked(o.Title, first)
+	case o.Phase == task.Claimed:
+		e.Text = locales.OutcomeClaimed(o.Title, first)
+	case o.Phase == task.Failed:
+		e.Notice, e.Text = chat.NoticeError, locales.OutcomeFailed(o.Title, first)
+	default:
+		e.Notice, e.Text = chat.NoticeError, locales.OutcomeOther(o.Title, came(engine.Outcome{Phase: o.Phase, Summary: first}))
 	}
 }
 
@@ -348,20 +352,26 @@ func (t talks) InsideEntries(taskID, before int64, n int) []chat.Entry {
 
 func handover(h engine.Handoff) *chat.Handover {
 	from, to := h.From, h.To
-	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Reason: h.Reason, Back: h.IsAnswer}
+	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Back: h.IsAnswer}
+	if h.Status == engine.HandoffFailed {
+		out.Reason = whySilent(h)
+	}
 	if h.IsAnswer {
 		from, to = to, from
-		out.What = h.Answer
+		out.What = reply(h)
 	}
 	out.From, out.FromName, out.To, out.ToName = from.ID, from.Name, to.ID, to.Name
 	return out
 }
 
+// retried 是 dsh 自己在重试时说的原因，比平常说毛病时短。
+var retried = map[engine.Problem]func() string{engine.RateLimited: locales.RetryTooMany}
+
 func retrying(r engine.Retry) string {
 	if r.Problem == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s，在重试（%d/%d）", cmp.Or(retried[r.Problem], "模型出错了"), r.Attempt, r.Max)
+	return locales.Retrying(r.Attempt, r.Max, say(retried, r.Problem, func(string) string { return trouble(r.Problem) }))
 }
 
 // daily 在换了一天以后把产物重读一遍，今天的变成了这周的。电脑会睡，计时器不准，所以隔一小时看一眼。

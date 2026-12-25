@@ -60,7 +60,7 @@ func TestAConnectorWaitsForTheUser(t *testing.T) {
 		w.Sleep(72 * time.Hour)
 		called(t, w, "before any answer")
 		a := w.Waits()
-		if a.Tool != "mcp__ledger__write" || string(a.Args) != entry || a.Unseen || a.Text != "用「账本」里的 write" || a.MessageID == 0 {
+		if a.Tool != "mcp__ledger__write" || string(a.Args) != entry || a.Unseen || a.Connector != "账本" || a.Text != "" || a.MessageID == 0 {
 			t.Errorf("the card shows %+v", a)
 		}
 		state(t, w, id, engine.Waiting)
@@ -69,7 +69,7 @@ func TestAConnectorWaitsForTheUser(t *testing.T) {
 		if !slices.Equal(got, []string{"write done"}) {
 			t.Errorf("the whale reads %q", got)
 		}
-		lines(t, w, id, "user sent: 记一笔", "tool done: mcp__ledger__write  = write done", "approval allowed: 用「账本」里的 write")
+		lines(t, w, id, "user sent: 记一笔", "tool done: mcp__ledger__write  = write done", "approval allowed: 账本")
 		if err := w.Approve(ctx, a.ID); !errors.Is(err, approval.ErrDecided) {
 			t.Errorf("approving twice: %v", err)
 		}
@@ -230,7 +230,7 @@ func TestAConnectorAndACrash(t *testing.T) {
 		w.Dsh.Crash()
 		w.Sleep(5 * time.Second)
 		called(t, w, "after the crash")
-		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "approval expired: 用「账本」里的 write", "notice lapsed")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "approval expired: 账本", "notice lapsed")
 		w.Dsh.Play(id, writes(&got), writes(&got))
 		w.Must(w.Approve(ctx, a.ID))
 		called(t, w, "approved after all", written)

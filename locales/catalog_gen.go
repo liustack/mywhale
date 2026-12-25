@@ -361,6 +361,22 @@ func (msgs Messages) JoinColon(a string, b string) string {
 	return Catalog.Format(msgs.locale, "joinColon", map[string]any{"a": a, "b": b})
 }
 
+// JoinSentences says "{a}. {b}"
+// in the language the app shows.
+//
+// Two sentences in one line. Neither has a full stop of its own.
+func JoinSentences(a string, b string) string {
+	return Catalog.Say("joinSentences", map[string]any{"a": a, "b": b})
+}
+
+// JoinSentences says "{a}. {b}"
+// in the language of msgs.
+//
+// Two sentences in one line. Neither has a full stop of its own.
+func (msgs Messages) JoinSentences(a string, b string) string {
+	return Catalog.Format(msgs.locale, "joinSentences", map[string]any{"a": a, "b": b})
+}
+
 // Quoted says "“{text}”"
 // in the language the app shows.
 //
@@ -10669,6 +10685,24 @@ func (msgs Messages) HandoffWhyLimit() string {
 	return Catalog.Format(msgs.locale, "handoffWhyLimit", nil)
 }
 
+// HandoffNoReply says "No reply: {reason}"
+// in the language the app shows.
+//
+// Below the name of a whale in the list, when what it passed on got no
+// reply. reason is one of the handoffWhy… words.
+func HandoffNoReply(reason string) string {
+	return Catalog.Say("handoffNoReply", map[string]any{"reason": reason})
+}
+
+// HandoffNoReply says "No reply: {reason}"
+// in the language of msgs.
+//
+// Below the name of a whale in the list, when what it passed on got no
+// reply. reason is one of the handoffWhy… words.
+func (msgs Messages) HandoffNoReply(reason string) string {
+	return Catalog.Format(msgs.locale, "handoffNoReply", map[string]any{"reason": reason})
+}
+
 // ApprovalLabel says "Waiting for approval: {what}"
 // in the language the app shows.
 //
@@ -13711,6 +13745,22 @@ func (msgs Messages) WhenDate(day int) string {
 	return Catalog.Format(msgs.locale, "whenDate", map[string]any{"day": day})
 }
 
+// WhenMonth says "{month, select, 1 {Jan} 2 {Feb} 3 {Mar} 4 {Apr} 5 {May} 6 {Jun} 7 {Jul} 8 {Aug} 9 {Sep} 10 {Oct} 11 {Nov} 12 {Dec} ot…"
+// in the language the app shows.
+//
+// A month: goes into whenEveryYear. month is its number, 1 to 12.
+func WhenMonth(month string) string {
+	return Catalog.Say("whenMonth", map[string]any{"month": month})
+}
+
+// WhenMonth says "{month, select, 1 {Jan} 2 {Feb} 3 {Mar} 4 {Apr} 5 {May} 6 {Jun} 7 {Jul} 8 {Aug} 9 {Sep} 10 {Oct} 11 {Nov} 12 {Dec} ot…"
+// in the language of msgs.
+//
+// A month: goes into whenEveryYear. month is its number, 1 to 12.
+func (msgs Messages) WhenMonth(month string) string {
+	return Catalog.Format(msgs.locale, "whenMonth", map[string]any{"month": month})
+}
+
 // WhenEveryMinutes says "{count, plural, one {Every minute} other {Every # minutes}}"
 // in the language the app shows.
 //
@@ -14111,6 +14161,92 @@ func (msgs Messages) RunWhyChange() string {
 	return Catalog.Format(msgs.locale, "runWhyChange", nil)
 }
 
+// RunLineWaiting says "About to run"
+// in the language the app shows.
+//
+// The last run of a routine, in its line. It starts in a moment.
+func RunLineWaiting() string {
+	return Catalog.Say("runLineWaiting", nil)
+}
+
+// RunLineWaiting says "About to run"
+// in the language of msgs.
+//
+// The last run of a routine, in its line. It starts in a moment.
+func (msgs Messages) RunLineWaiting() string {
+	return Catalog.Format(msgs.locale, "runLineWaiting", nil)
+}
+
+// RunLineCutOff says "Cut off before it was done"
+// in the language the app shows.
+//
+// The last run of a routine, in its line.
+func RunLineCutOff() string {
+	return Catalog.Say("runLineCutOff", nil)
+}
+
+// RunLineCutOff says "Cut off before it was done"
+// in the language of msgs.
+//
+// The last run of a routine, in its line.
+func (msgs Messages) RunLineCutOff() string {
+	return Catalog.Format(msgs.locale, "runLineCutOff", nil)
+}
+
+// RunChecked says "Done and checked: {summary}"
+// in the language the app shows.
+//
+// What came of a run or a task whose name stands beside it. summary is in
+// the whale’s own words.
+func RunChecked(summary string) string {
+	return Catalog.Say("runChecked", map[string]any{"summary": summary})
+}
+
+// RunChecked says "Done and checked: {summary}"
+// in the language of msgs.
+//
+// What came of a run or a task whose name stands beside it. summary is in
+// the whale’s own words.
+func (msgs Messages) RunChecked(summary string) string {
+	return Catalog.Format(msgs.locale, "runChecked", map[string]any{"summary": summary})
+}
+
+// RunClaimed says "It says it’s done: {summary}"
+// in the language the app shows.
+//
+// What came of a run or a task whose name stands beside it, when the app
+// could not check it. summary is in the whale’s own words.
+func RunClaimed(summary string) string {
+	return Catalog.Say("runClaimed", map[string]any{"summary": summary})
+}
+
+// RunClaimed says "It says it’s done: {summary}"
+// in the language of msgs.
+//
+// What came of a run or a task whose name stands beside it, when the app
+// could not check it. summary is in the whale’s own words.
+func (msgs Messages) RunClaimed(summary string) string {
+	return Catalog.Format(msgs.locale, "runClaimed", map[string]any{"summary": summary})
+}
+
+// RunFailedWhy says "Didn’t work out: {summary}"
+// in the language the app shows.
+//
+// What came of a run or a task whose name stands beside it. summary is in
+// the whale’s own words.
+func RunFailedWhy(summary string) string {
+	return Catalog.Say("runFailedWhy", map[string]any{"summary": summary})
+}
+
+// RunFailedWhy says "Didn’t work out: {summary}"
+// in the language of msgs.
+//
+// What came of a run or a task whose name stands beside it. summary is in
+// the whale’s own words.
+func (msgs Messages) RunFailedWhy(summary string) string {
+	return Catalog.Format(msgs.locale, "runFailedWhy", map[string]any{"summary": summary})
+}
+
 // RunCardOnTime says "Routine, on schedule"
 // in the language the app shows.
 //
@@ -14175,7 +14311,7 @@ func (msgs Messages) RunCardChange() string {
 	return Catalog.Format(msgs.locale, "runCardChange", nil)
 }
 
-// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now for {when}} other {Routine, missed # times and run once for {wh…"
+// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now ({when})} other {Routine, missed # times and run once ({when})}}"
 // in the language the app shows.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -14183,7 +14319,7 @@ func RunCardCaughtUp(count int, when string) string {
 	return Catalog.Say("runCardCaughtUp", map[string]any{"count": count, "when": when})
 }
 
-// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now for {when}} other {Routine, missed # times and run once for {wh…"
+// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now ({when})} other {Routine, missed # times and run once ({when})}}"
 // in the language of msgs.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -14191,7 +14327,7 @@ func (msgs Messages) RunCardCaughtUp(count int, when string) string {
 	return Catalog.Format(msgs.locale, "runCardCaughtUp", map[string]any{"count": count, "when": when})
 }
 
-// RunCardLate says "Routine, running late for {when}"
+// RunCardLate says "Routine, running late ({when})"
 // in the language the app shows.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -14199,12 +14335,28 @@ func RunCardLate(when string) string {
 	return Catalog.Say("runCardLate", map[string]any{"when": when})
 }
 
-// RunCardLate says "Routine, running late for {when}"
+// RunCardLate says "Routine, running late ({when})"
 // in the language of msgs.
 //
 // Over the card of a run in the chat. when is a day and a time.
 func (msgs Messages) RunCardLate(when string) string {
 	return Catalog.Format(msgs.locale, "runCardLate", map[string]any{"when": when})
+}
+
+// RunCardOverlapped says "Skipped ({when}), as the run before wasn’t done"
+// in the language the app shows.
+//
+// In the chat, behind the name of the routine. when is a day and a time.
+func RunCardOverlapped(when string) string {
+	return Catalog.Say("runCardOverlapped", map[string]any{"when": when})
+}
+
+// RunCardOverlapped says "Skipped ({when}), as the run before wasn’t done"
+// in the language of msgs.
+//
+// In the chat, behind the name of the routine. when is a day and a time.
+func (msgs Messages) RunCardOverlapped(when string) string {
+	return Catalog.Format(msgs.locale, "runCardOverlapped", map[string]any{"when": when})
 }
 
 // FilesHeading says "Files"
@@ -16469,7 +16621,7 @@ func (msgs Messages) NoticeTooLong() string {
 	return Catalog.Format(msgs.locale, "noticeTooLong", nil)
 }
 
-// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}.…"
 // in the language the app shows.
 //
 // In the chat. used and limit are amounts with their unit, parts a list of
@@ -16478,7 +16630,7 @@ func NoticeOverDay(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}.…"
 // in the language of msgs.
 //
 // In the chat. used and limit are amounts with their unit, parts a list of
@@ -16487,7 +16639,7 @@ func (msgs Messages) NoticeOverDay(used string, limit string, parts string) stri
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -16495,7 +16647,7 @@ func NoticeOverTask(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -16503,7 +16655,7 @@ func (msgs Messages) NoticeOverTask(used string, limit string, parts string) str
 	return Catalog.Format(msgs.locale, "noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -16511,7 +16663,7 @@ func NoticeOverRun(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverRun", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} of {limit}, on: {parts}"
+// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -16549,6 +16701,24 @@ func NoticeOverGuessed(amount string) string {
 // Below one of the three lines before. amount is a bare number.
 func (msgs Messages) NoticeOverGuessed(amount string) string {
 	return Catalog.Format(msgs.locale, "noticeOverGuessed", map[string]any{"amount": amount})
+}
+
+// NoticeUnknown says "Something happened that mywhale can’t explain yet ({code})"
+// in the language the app shows.
+//
+// In the chat, in place of a line that this version has no words for. code
+// is what is kept of it, such as folder_full.
+func NoticeUnknown(code string) string {
+	return Catalog.Say("noticeUnknown", map[string]any{"code": code})
+}
+
+// NoticeUnknown says "Something happened that mywhale can’t explain yet ({code})"
+// in the language of msgs.
+//
+// In the chat, in place of a line that this version has no words for. code
+// is what is kept of it, such as folder_full.
+func (msgs Messages) NoticeUnknown(code string) string {
+	return Catalog.Format(msgs.locale, "noticeUnknown", map[string]any{"code": code})
 }
 
 // RememberAdd says "Remembered: {text}"
@@ -16933,6 +17103,24 @@ func ProblemTooLong() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemTooLong() string {
 	return Catalog.Format(msgs.locale, "problemTooLong", nil)
+}
+
+// ProblemUnknown says "something mywhale can’t explain yet ({code})"
+// in the language the app shows.
+//
+// What went wrong, in the middle of a sentence, when this version has no
+// words for it. code is what is kept of it, such as disk_full.
+func ProblemUnknown(code string) string {
+	return Catalog.Say("problemUnknown", map[string]any{"code": code})
+}
+
+// ProblemUnknown says "something mywhale can’t explain yet ({code})"
+// in the language of msgs.
+//
+// What went wrong, in the middle of a sentence, when this version has no
+// words for it. code is what is kept of it, such as disk_full.
+func (msgs Messages) ProblemUnknown(code string) string {
+	return Catalog.Format(msgs.locale, "problemUnknown", map[string]any{"code": code})
 }
 
 // Retrying says "Trying again ({attempt}/{most}): {problem}"

@@ -34,7 +34,7 @@ func TestStopEndsTheTurnAndSaysWhatWasDone(t *testing.T) {
 		w.Events()
 		w.Must(w.Stop(ctx, id))
 		lines(t, w, id, "user sent: 干活", "whale done: 先看看", "tool done: bash ls = a.txt", "whale done: 再",
-			"tool stopped: bash sleep 100 = Error: tool call aborted", "notice stopped: 已停 (did bash: ls)")
+			"tool stopped: bash sleep 100 = Error: tool call aborted", "notice stopped (did bash: ls)")
 		if got := stopping(w, id); len(got) != 2 || !got[0] || got[1] {
 			t.Errorf("stopping went %v, want on and then off", got)
 		}
@@ -58,14 +58,14 @@ func TestWhatFailedWasNotDone(t *testing.T) {
 		w.Say(id, "写")
 		w.Must(w.Stop(ctx, id))
 		ls := w.Lines(id)
-		if got, want := ls[len(ls)-1], "notice stopped: 已停 (did read: /a.txt)"; got != want {
+		if got, want := ls[len(ls)-1], "notice stopped (did read: /a.txt)"; got != want {
 			t.Errorf("the chat says %q, want %q", got, want)
 		}
 
 		k := w.StartTask(id, "写", play)
 		w.Must(w.StopTask(ctx, k.ID))
 		ls = w.Lines(id)
-		if got, want := ls[len(ls)-1], "task outcome stopped: 已停 (did read: /a.txt)"; got != want {
+		if got, want := ls[len(ls)-1], "task outcome stopped: stopped (did read: /a.txt)"; got != want {
 			t.Errorf("the chat says %q, want %q", got, want)
 		}
 	})
@@ -77,7 +77,7 @@ func TestStopKeepsWhatWasBeingWritten(t *testing.T) {
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("说到", "一半"); t.Hang() })
 		w.Say(id, "讲个故事")
 		w.Must(w.Stop(ctx, id))
-		lines(t, w, id, "user sent: 讲个故事", "whale stopped: 说到一半", "notice stopped: 已停。停之前还没动手")
+		lines(t, w, id, "user sent: 讲个故事", "whale stopped: 说到一半", "notice stopped")
 	})
 }
 
@@ -92,9 +92,9 @@ func TestStoppedIsOnlySaidOnceTheSignalsAgree(t *testing.T) {
 		if got := stopping(w, id); len(got) != 1 || !got[0] {
 			t.Errorf("stopping went %v, want it to hold while the turn is not over", got)
 		}
-		lacks(t, "conversation", strings.Join(w.Lines(id), "\n"), "已停")
+		lacks(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped")
 		w.Sleep(time.Second)
-		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped: 已停")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped")
 	})
 }
 
@@ -106,8 +106,8 @@ func TestWhatCannotBeStoppedIsNamed(t *testing.T) {
 		w.Say(id, "起服务")
 		w.Must(w.Stop(ctx, id))
 		got := strings.Join(w.Lines(id), "\n")
-		contains(t, "conversation", got, "notice not_stopped: 没停干净，还在跑：npm run dev")
-		lacks(t, "conversation", got, "已停")
+		contains(t, "conversation", got, "notice not_stopped (left npm run dev)")
+		lacks(t, "conversation", got, "notice stopped")
 		state(t, w, id, engine.Working)
 	})
 }
@@ -121,12 +121,12 @@ func TestStopThatDoesNotComeBack(t *testing.T) {
 		w.Must(w.Stop(ctx, id))
 		w.Sleep(time.Minute)
 		got := strings.Join(w.Lines(id), "\n")
-		contains(t, "conversation", got, "notice not_stopped: 没能确认停下来")
-		lacks(t, "conversation", got, "已停")
+		contains(t, "conversation", got, "notice not_stopped")
+		lacks(t, "conversation", got, "notice stopped")
 		// It can be tried again.
 		w.Dsh.Do(func(f *enginetest.Faults) { f.StopHangs = false })
 		w.Must(w.Stop(ctx, id))
-		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped: 已停")
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped")
 	})
 }
 
@@ -200,7 +200,7 @@ func TestStopTakesBackWhatIsNotSentYet(t *testing.T) {
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = false })
 		w.Must(w.Stop(ctx, id))
 		w.Sleep(time.Minute)
-		lines(t, w, id, "user failed: 一", "user failed: 二", "notice stopped: 已停。停之前还没动手")
+		lines(t, w, id, "user failed: 一", "user failed: 二", "notice stopped")
 		if p := w.Dsh.Chat(id); len(p) != 0 {
 			t.Errorf("dsh got %d messages after the stop", len(p))
 		}
@@ -215,7 +215,7 @@ func TestATurnThatOutlivesTheStopIsNotCalledStopped(t *testing.T) {
 		w.Say(id, "干活")
 		w.Must(w.Stop(ctx, id))
 		w.Sleep(10 * time.Second)
-		lacks(t, "conversation", strings.Join(w.Lines(id), "\n"), "已停")
+		lacks(t, "conversation", strings.Join(w.Lines(id), "\n"), "notice stopped")
 		ms, err := w.Messages(ctx, id, 0, 1)
 		w.Must(err)
 		// Of the two commands only the first one is done.
@@ -238,6 +238,6 @@ func TestAStopNobodyAnswersIsNotCalledStopped(t *testing.T) {
 		w.Sleep(time.Minute)
 		got := strings.Join(w.Lines(id), "\n")
 		contains(t, "conversation", got, "notice not_stopped")
-		lacks(t, "conversation", got, "已停")
+		lacks(t, "conversation", got, "notice stopped")
 	})
 }
