@@ -1,0 +1,244 @@
+package release_test
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The scripts run here with stand-ins for the programs that need a
+// certificate, an account or the network.
+
+type release struct {
+	t    *testing.T
+	root string // the repository
+	dir  string
+	env  map[string]string
+}
+
+func write(t *testing.T, path, text string, mode os.FileMode) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), mode); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// prepared has everything a release needs, and a main package with the
+// given imports and body.
+func prepared(t *testing.T, program string) *release {
+	t.Helper()
+	root, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &release{t: t, root: root, dir: t.TempDir()}
+	pub, secret, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(r.dir, "bin")
+	write(t, filepath.Join(bin, "security"), `#!/bin/bash
+case "$1 $*" in
+find-identity*) echo '  1) 0000000000000000000000000000000000000000 "Developer ID Application: Test"' ;;
+find-generic-password*-w*) echo '`+base64.StdEncoding.EncodeToString(secret.Seed())+`' ;;
+esac
+`, 0o755)
+	write(t, filepath.Join(bin, "xcrun"), "#!/bin/bash\nexit 0\n", 0o755)
+
+	main := filepath.Join(r.dir, "main")
+	write(t, filepath.Join(main, "main.go"), program, 0o644)
+	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The requirements of the repository, so that nothing is downloaded.
+	write(t, filepath.Join(main, "go.mod"), strings.Replace(string(mod), "module github.com/liustack/mywhale", "module test.test/app", 1)+
+		"\nrequire github.com/liustack/mywhale v0.0.0\nreplace github.com/liustack/mywhale => "+root+"\n", 0o644)
+	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(main, "go.sum"), string(sum), 0o644)
+
+	r.env = map[string]string{
+		"PATH":        bin + ":" + os.Getenv("PATH"),
+		"GOFLAGS":     "-mod=mod",
+		"MAIN":        main,
+		"OUT":         filepath.Join(r.dir, "dist"),
+		"VERSION":     "1.2.3",
+		"UPDATE_KEYS": write(t, filepath.Join(r.dir, "keys.pub"), base64.StdEncoding.EncodeToString(pub)+"\n", 0o644),
+		"NOTES":       write(t, filepath.Join(r.dir, "notes.md"), "- 修好了一件事\n", 0o644),
+		"ICON":        write(t, filepath.Join(r.dir, "icon.icns"), "icns", 0o644),
+		"UPLOADER":    write(t, filepath.Join(bin, "upload"), "#!/bin/bash\n[ \"$1\" = --check ] || touch '"+filepath.Join(r.dir, "uploaded")+"'\n", 0o755),
+	}
+	return r
+}
+
+func (r *release) run(args ...string) (string, error) {
+	cmd := exec.Command(filepath.Join(r.root, "release", "release.sh"), args...)
+	cmd.Env = os.Environ()
+	for k, v := range r.env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func (r *release) uploaded() bool {
+	_, err := os.Stat(filepath.Join(r.dir, "uploaded"))
+	return err == nil
+}
+
+const app = `package main
+
+import (
+	"fmt"
+
+	"github.com/liustack/mywhale/update"
+)
+
+func main() { fmt.Println(update.Current().Version) }
+`
+
+func TestEverythingMissingIsSaidAtOnce(t *testing.T) {
+	r := prepared(t, app)
+	gone := filepath.Join(r.dir, "gone")
+	for _, k := range []string{"MAIN", "UPDATE_KEYS", "NOTES", "ICON", "UPLOADER"} {
+		r.env[k] = gone
+	}
+	write(t, filepath.Join(r.dir, "bin", "security"), "#!/bin/bash\nexit 1\n", 0o755)
+	write(t, filepath.Join(r.dir, "bin", "xcrun"), "#!/bin/bash\nexit 1\n", 0o755)
+	out, err := r.run()
+	if err == nil {
+		t.Fatalf("released with nothing there:\n%s", out)
+	}
+	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes", "icon", "notarytool keychain profile", "uploader"} {
+		if !strings.Contains(out, what) {
+			t.Errorf("the missing %s is not mentioned:\n%s", what, out)
+		}
+	}
+	if _, err := os.Stat(r.env["OUT"]); err == nil {
+		t.Error("something was built")
+	}
+}
+
+func TestAWrongUpdateKeyStopsTheRelease(t *testing.T) {
+	r := prepared(t, app)
+	other, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, r.env["UPDATE_KEYS"], base64.StdEncoding.EncodeToString(other), 0o644)
+	r.env["TRIAL"] = "1"
+	if out, err := r.run(); err == nil || !strings.Contains(out, "the one in the keychain is another") {
+		t.Fatalf("err %v, want a word about the wrong key:\n%s", err, out)
+	}
+}
+
+func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
+	r := prepared(t, app)
+	out, err := r.run("app")
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
+	said, err := exec.Command(filepath.Join(bundle, "Contents", "MacOS", "mywhale")).Output()
+	if err != nil || strings.TrimSpace(string(said)) != "dev" {
+		t.Errorf("the program says %q, %v, want dev", said, err)
+	}
+	version, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output()
+	if err != nil || strings.TrimSpace(string(version)) != "1.2.3" {
+		t.Errorf("Info.plist says version %q, %v", version, err)
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
+		t.Errorf("signature: %s", out)
+	}
+}
+
+// The linker says nothing when there is no variable to put the version in.
+// Such an app would never find an update.
+func TestAProgramThatDoesNotKnowItsVersionIsNotReleased(t *testing.T) {
+	r := prepared(t, "package main\n\nfunc main() {}\n")
+	r.env["TRIAL"] = "1"
+	if out, err := r.run(); err == nil || !strings.Contains(out, "the version did not get into the program") {
+		t.Fatalf("err %v, want the build to stop:\n%s", err, out)
+	}
+}
+
+func TestAnUnfitBuildIsNotUploaded(t *testing.T) {
+	r := prepared(t, app)
+	r.env["UPLOAD_ONLY"] = "1"
+	if out, err := r.run("app"); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	built := filepath.Join(r.env["OUT"], "1.2.3")
+	head, err := exec.Command("git", "-C", r.root, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, uncommitted, commit, want string }{
+		{"changes not committed", " M a.go\n", string(head), "changes not committed"},
+		{"another commit", "", "0000000\n", "another commit"},
+		{"signed for this Mac only", "", string(head), "is not signed with Developer ID"},
+	} {
+		write(t, filepath.Join(built, "uncommitted.txt"), c.uncommitted, 0o644)
+		write(t, filepath.Join(built, "commit.txt"), c.commit, 0o644)
+		out, err := r.run()
+		if err == nil || !strings.Contains(out, c.want) || r.uploaded() {
+			t.Errorf("%s: err %v, uploaded %v:\n%s", c.name, err, r.uploaded(), out)
+		}
+	}
+}
+
+// go.mod may point at a module in a folder next door. Nothing records which
+// state of it goes into a release, so it has to be a commit too.
+func TestAChangedModuleFromNextDoorCountsAsNotCommitted(t *testing.T) {
+	r := prepared(t, "package main\n\nimport _ \"example.test/next\"\n\nfunc main() {}\n")
+	r.env["TRIAL"] = "1"
+	next := filepath.Join(r.dir, "next")
+	write(t, filepath.Join(next, "go.mod"), "module example.test/next\n", 0o644)
+	source := write(t, filepath.Join(next, "next.go"), "package next\n", 0o644)
+	git := func(args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", next, "-c", "user.name=t", "-c", "user.email=t@example.test"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("add", "go.mod", "next.go")
+	git("commit", "-q", "-m", "first")
+	mod := filepath.Join(r.env["MAIN"], "go.mod")
+	b, err := os.ReadFile(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, mod, string(b)+"require example.test/next v0.0.0\nreplace example.test/next => "+next+"\n", 0o644)
+
+	noted := func(file string) string {
+		r.run() // stops later, the program has no version
+		b, err := os.ReadFile(filepath.Join(r.env["OUT"], "1.2.3", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if s := noted("uncommitted.txt"); strings.Contains(s, "example.test/next") {
+		t.Errorf("a committed module is called changed:\n%s", s)
+	}
+	if s, want := noted("modules.txt"), "example.test/next "+git("rev-parse", "HEAD"); !strings.Contains(s, want) {
+		t.Errorf("modules.txt holds %q, want %q", s, want)
+	}
+	write(t, source, "package next // changed\n", 0o644)
+	if s := noted("uncommitted.txt"); !strings.Contains(s, "example.test/next") {
+		t.Errorf("the changed module is not mentioned:\n%s", s)
+	}
+}
