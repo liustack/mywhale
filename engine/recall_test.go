@@ -39,7 +39,7 @@ import (
 //	other forms found   15/15   0/4   12/12   4/9    3/4   21/21   3/3   14/14  15/15  1332     6
 //	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
 //
-// Other forms of a word come after the word as it was typed (db.Levels).
+// Other forms of a word come after the word as it was typed (db.Level).
 // Without that settings.json comes before what has the word setting itself, and
 // one of the exact ones is lost.
 //

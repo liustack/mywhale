@@ -17,6 +17,7 @@ import (
 type Hit struct {
 	Memory Memory
 	Match  search.Match
+	Stem   bool // it has a word of the text only in another form
 }
 
 // Search finds what a whale can see, its own memories and the profile, leaving
@@ -45,10 +46,6 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 	if err != nil {
 		return nil, err
 	}
-	level, err := db.Levels(ctx, s.db, "memories_fts", text, found)
-	if err != nil {
-		return nil, err
-	}
 	now := s.now()
 	hits := make([]Hit, 0, len(found))
 	score := make(map[int64]float64, len(found))
@@ -56,7 +53,8 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 	// share of the best score of the same one.
 	best := map[int]float64{}
 	for _, f := range found {
-		best[level[f.RowID]] = max(best[level[f.RowID]], f.Score)
+		l := db.Level(f.Match, f.Stem)
+		best[l] = max(best[l], f.Score)
 	}
 	for _, f := range found {
 		// One by one: the set of whale memories is small.
@@ -64,14 +62,14 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 		if err != nil {
 			return nil, err
 		}
-		hits = append(hits, Hit{m, f.Match})
+		hits = append(hits, Hit{m, f.Match, f.Stem})
 		score[m.ID] = Score(Signals{
-			Relevance: f.Score / best[level[m.ID]], Importance: m.Importance, Age: now.Sub(m.UpdatedAt),
+			Relevance: f.Score / best[db.Level(f.Match, f.Stem)], Importance: m.Importance, Age: now.Sub(m.UpdatedAt),
 		}, s.cfg.HalfLife)
 	}
 	// Stable: equal scores keep the order of the driver.
 	slices.SortStableFunc(hits, func(a, b Hit) int {
-		return cmp.Or(cmp.Compare(level[a.Memory.ID], level[b.Memory.ID]), cmp.Compare(score[b.Memory.ID], score[a.Memory.ID]))
+		return cmp.Or(cmp.Compare(db.Level(a.Match, a.Stem), db.Level(b.Match, b.Stem)), cmp.Compare(score[b.Memory.ID], score[a.Memory.ID]))
 	})
 	return hits, nil
 }
