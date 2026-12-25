@@ -72,7 +72,7 @@ type Window struct {
 	drafts  *drafting.Desk
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	doubts  *ui.Signal[int]            // 长活变过几次，见 doubt
-	signing bool                       // 去 DeepSeek Harness 登录了，回来替你试一次
+	away    health.Problem             // 去外面办这件事了，回来替你试一次
 
 	c     *ui.Context
 	saved Saved
@@ -109,7 +109,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 		at = all[0].ID
 	} else if len(all) == 0 {
 		at = 0
-		w.naming.New() // 一头都没有，先起个名字
+		if !w.sick.Peek().Blocking() {
+			w.naming.New() // 一头都没有，先起个名字
+		}
 	}
 	size := saved.TextSize
 	if !slices.Contains(theme.TextSizes, size) {
@@ -387,6 +389,11 @@ func (w *Window) follow() {
 	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.All.Set(w.sv.Whales.Whales()); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
+	ui.Watch(func() bool { return w.sick.Get().Blocking() }, func(on, _ bool) {
+		if len(w.Roster.All.Peek()) == 0 { // 起第一个名字要让开整页的毛病，好了接着起
+			w.naming.Open.Set(!on)
+		}
+	})
 	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
 	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
 	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell("出错了", err) }) }))
@@ -401,10 +408,10 @@ func (w *Window) follow() {
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
 		if on {
 			w.look()
-			if w.signing && w.sick.Peek() == health.SignedOut { // 登录完回来了，替你试一次
-				w.fix(health.SignedOut)
+			if p := w.away; p != health.None && w.sick.Peek() == p { // 办完回来了，替你试一次
+				w.fix(p)
 			}
-			w.signing = false
+			w.away = health.None
 		}
 	})
 }
@@ -417,7 +424,10 @@ func (w *Window) fix(p health.Problem) {
 	}
 	err := w.sv.Health.Fix(p)
 	kit.Tell("没成", err)
-	w.signing = p == health.SignedOut && err == nil
+	w.away = health.None
+	if err == nil && (p == health.SignedOut || p == health.Missing) {
+		w.away = p
+	}
 }
 
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。

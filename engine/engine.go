@@ -362,6 +362,9 @@ func (e *Engine) Close() error {
 			<-c.done
 		}
 	}
+	if started {
+		errs = append(errs, e.store.set(e.ctx, settingBooksDone, true))
+	}
 	e.cancel()
 	e.running.Wait()
 	e.events.close()

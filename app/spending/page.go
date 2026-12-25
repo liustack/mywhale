@@ -142,10 +142,10 @@ func today(of func() Today, o Around, raise func()) {
 		ui.Show(func() bool { return !all.Get() && len(of().Parts) > few }, func() {
 			kit.Rule(theme.MD)
 			more := func() string { return "全部 " + kit.Count1(len(of().Parts)) + " 项" }
-			kit.Line(ui.Untrack(more), theme.Row, func() { all.Set(true) }, func() {
+			kit.Line("", theme.Row, func() { all.Set(true) }, func() {
 				ui.Text(more).Style(theme.Body, s.Grow(1))
 				kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
-			})
+			}).Label(more)
 		})
 	})
 }

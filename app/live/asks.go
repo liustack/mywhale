@@ -106,7 +106,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	if a.Note != "" {
 		r.Why = strings.TrimSpace(r.Why + "\n" + a.Note)
 	}
-	home := l.homeOf(a)
+	home := l.dirOf(a.WhaleID)
 	var args map[string]json.RawMessage
 	if !a.Unseen && json.Unmarshal(a.Args, &args) != nil {
 		r.Raw = string(a.Args) // 不是一组参数，整个照登
@@ -139,7 +139,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if dir != "" && !filepath.IsAbs(dir) {
 			dir = filepath.Join(home, dir)
 		}
-		r.Dir = l.place(cmp.Or(dir, home), home)
+		r.Dir = l.place(cmp.Or(dir, home), home, a.TaskID)
 	case "write":
 		take("file_path", &path)
 		r.Title = "写 " + filepath.Base(path)
@@ -337,6 +337,7 @@ func (l *Live) changes(patch, home string) (out []approvals.Change, ok bool) {
 	return out, len(out) > 0
 }
 
+// dirOf 是鲸鱼的工作目录。它说的每一步都从那里算起，长活里的也是。
 func (l *Live) dirOf(whaleID int64) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -348,21 +349,12 @@ func (l *Live) dirOf(whaleID int64) string {
 	return ""
 }
 
-// homeOf 是问你的那一步在哪个文件夹里跑，相对的路径从那里算起。长活有自己的一个。
-func (l *Live) homeOf(a engine.Ask) string {
-	home := l.dirOf(a.WhaleID)
-	if a.TaskID != 0 {
-		return filepath.Join(home, "tasks", strconv.FormatInt(a.TaskID, 10))
-	}
-	return home
-}
-
-func (l *Live) place(dir, home string) string {
-	if dir == home {
-		if filepath.Base(filepath.Dir(home)) == "tasks" {
-			return "这件长活的文件夹"
-		}
+func (l *Live) place(dir, home string, taskID int64) string {
+	switch dir {
+	case home:
 		return "它自己的文件夹"
+	case filepath.Join(home, "tasks", strconv.FormatInt(taskID, 10)):
+		return "这件长活的文件夹"
 	}
 	return l.short(dir)
 }

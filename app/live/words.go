@@ -3,6 +3,7 @@ package live
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/liustack/mywhale/app/chat"
@@ -31,7 +32,7 @@ var verbs = map[string]string{
 	"job_output": "看后台命令", "job_list": "看后台命令", "job_kill": "停后台命令",
 	ours + "memory_search": "查记忆", ours + "memory_write": "记", ours + "memory_update": "改记忆",
 	ours + "history_search": "翻旧话", ours + "history_read": "翻旧话",
-	ours + "task_start": "开始长活", ours + "task_list": "看手上的长活", ours + "task_progress": "说到哪一步了", ours + "task_finish": "收尾",
+	ours + "task_start": "开始长活", ours + "task_list": "看手上的长活", ours + "task_progress": "报进度", ours + "task_finish": "收尾",
 	ours + "routine_create": "定例行任务", ours + "routine_list": "看例行任务", ours + "routine_update": "改例行任务",
 	ours + "routine_run_now": "现在就跑例行任务", ours + "routine_delete": "删例行任务",
 	ours + "whale_list": "看有哪些鲸鱼", ours + "whale_ask": "问别的鲸鱼", ours + "whale_propose": "提议新建鲸鱼",
@@ -80,12 +81,30 @@ func deed(s string) string {
 	return s
 }
 
-func deeds(list []string) string {
+// 停下的那句话里最多说几步，每步多长。全的在卡片和经过里。
+const (
+	maxDeeds  = 3
+	deedRunes = 40
+)
+
+// deeds 把做过的几步串成一句，when 是什么时候之前。多了只说最后几步。
+func deeds(when string, list []string) string {
+	if len(list) > maxDeeds {
+		when, list = when+"最后几步", list[len(list)-maxDeeds:]
+	}
 	out := make([]string, len(list))
 	for i, s := range list {
+		tool, rest, _ := strings.Cut(s, ": ")
+		switch tool {
+		case "read", "read_image", "write", "edit":
+			s = tool + ": " + filepath.Base(rest)
+		}
 		out[i] = deed(s)
+		if r := []rune(out[i]); len(r) > deedRunes {
+			out[i] = string(r[:deedRunes]) + "…"
+		}
 	}
-	return strings.Join(out, "、")
+	return when + "：" + strings.Join(out, "、")
 }
 
 // notice 是应用自己说的话。认得的配上界面的样子，不认得的原样说出来。
@@ -96,12 +115,12 @@ func notice(e *chat.Entry, m engine.Message) {
 	case engine.NoticeStopped:
 		e.Notice, e.Text, e.Detail = chat.NoticeStopped, "已停", "停之前还没动手"
 		if len(n.Did) > 0 {
-			e.Detail = "停之前：" + deeds(n.Did)
+			e.Detail = deeds("停之前", n.Did)
 		}
 	case engine.NoticeNotStopped:
 		e.Notice = chat.NoticeError
 		if len(n.Did) > 0 {
-			e.Detail = "已经做了：" + deeds(n.Did)
+			e.Detail = deeds("叫停之前", n.Did)
 		}
 	case engine.NoticeCutOff, engine.NoticeUndelivered, engine.NoticeUnsure:
 		e.Notice = chat.NoticeError

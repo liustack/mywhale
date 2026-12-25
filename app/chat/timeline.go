@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -501,33 +502,59 @@ func failed(a Activity) bool {
 	return false
 }
 
+// files 是对着一个文件做的那几样。
+var files = []string{"读", "改", "写"}
+
+// named 是一步动作的说法。一行里放不下整条路径，文件只说名字，展开了有全的。
+func named(st Step) string {
+	if slices.Contains(files, st.Verb) && filepath.IsAbs(st.Object) {
+		st.Object = filepath.Base(st.Object)
+	}
+	return strings.TrimSpace(st.Verb + " " + st.Object)
+}
+
 // summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
 func summary(a Activity) string {
 	if n := len(a.Steps); a.Running && n > 0 {
-		return "正在" + a.Steps[n-1].Verb + " " + a.Steps[n-1].Object
+		return "正在" + named(a.Steps[n-1])
 	}
+	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。
 	var order []string
-	count := map[string]int{}
+	done, missed := map[string][]string{}, []Step{}
 	for _, st := range a.Steps {
-		if count[st.Verb] == 0 {
+		if st.Failed {
+			missed = append(missed, st)
+			continue
+		}
+		if done[st.Verb] == nil {
 			order = append(order, st.Verb)
 		}
-		count[st.Verb]++
+		done[st.Verb] = append(done[st.Verb], st.Object)
 	}
-	unit := map[string]string{"读": "个文件", "改": "个文件", "写": "个文件", "运行": "条命令"}
 	var parts []string
 	for _, v := range order {
-		if u := unit[v]; u != "" {
-			parts = append(parts, fmt.Sprintf("%s了 %d %s", v, count[v], u))
-		} else {
-			parts = append(parts, fmt.Sprintf("%s了 %d 次", v, count[v]))
+		all := done[v]
+		n, unit := len(all), "次"
+		switch {
+		case slices.Contains(files, v):
+			slices.Sort(all)
+			n, unit = len(slices.Compact(all)), "个文件"
+		case v == ran:
+			unit = "条命令"
 		}
+		if utf8.RuneCountInString(v) <= 2 { // 「交出文件」这样带着东西的，后面接不了「了」
+			v += "了"
+		}
+		parts = append(parts, fmt.Sprintf("%s %d %s", v, n, unit))
 	}
-	out := strings.Join(parts, "，")
-	if failed(a) {
-		out += "，有一步没成"
+	switch len(missed) {
+	case 0:
+	case 1:
+		parts = append(parts, named(missed[0])+" 没成")
+	default:
+		parts = append(parts, fmt.Sprintf("有 %d 步没成", len(missed)))
 	}
-	return out
+	return strings.Join(parts, "，")
 }
 
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。

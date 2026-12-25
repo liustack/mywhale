@@ -282,12 +282,12 @@ func outcome(e *chat.Entry, m engine.Message) {
 	if n := m.Notice; n != nil {
 		e.Notice = chat.NoticeError
 		if len(n.Did) > 0 {
-			e.Detail = "已经做了：" + deeds(n.Did)
+			e.Detail = deeds("在这之前", n.Did)
 		}
 		if n.Kind == engine.NoticeStopped {
 			e.Notice, e.Text, e.Detail = chat.NoticeStopped, "「"+m.Task.Title+"」已停", "停之前还没动手"
 			if len(n.Did) > 0 {
-				e.Detail = "停之前：" + deeds(n.Did)
+				e.Detail = deeds("停之前", n.Did)
 			}
 		}
 	} else if strings.HasPrefix(text, "没做成") {

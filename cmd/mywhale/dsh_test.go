@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +33,9 @@ func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 	if tools {
 		real = connected{real, t}
 	}
+	at := &pane{t: t}
 	p := planned(t, data, real)
+	p.open = func(url string) error { at.opened = append(at.opened, url); return nil }
 	h, sv := moved(t, p)
 	win := ui.NewTesterWith(app.NewWindow(sv, app.Saved{}).View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: time.Now()})
 	t.Cleanup(func() {
@@ -41,12 +44,14 @@ func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 			t.Errorf("没关干净：%v", err)
 		}
 	})
-	return sv, &pane{win, t}
+	at.Tester = win
+	return sv, at
 }
 
 type pane struct {
 	*ui.Tester
-	t *testing.T
+	t      *testing.T
+	opened []string // 用浏览器打开过的
 }
 
 // create 走新建鲸鱼的小窗口。引擎刚起来那一小会儿建不了，名字还在，再按一次。
@@ -192,8 +197,13 @@ func TestDshInstalledMeanwhile(t *testing.T) {
 	if err := os.WriteFile(at, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := sv.Health.Fix(health.Unfamiliar); err != nil { // 只重试，不打开网页
-		t.Fatal(err)
+	for range 2 { // 头一次是去下载，回来再试，不再打开网页
+		if err := sv.Health.Fix(health.Missing); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"https://www.deepseek.com/harness/"}; !slices.Equal(win.opened, want) {
+		t.Errorf("打开了 %q，应当是 %q", win.opened, want)
 	}
 	until(t, "起来", func() bool { return sv.Health.Problem() == health.None && srv.Starts() == 1 })
 	k := whaleOf(t, sv)

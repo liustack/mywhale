@@ -62,7 +62,7 @@ func TestApprovedLateIsPinned(t *testing.T) {
 }
 
 func TestTaskPromptsArePinned(t *testing.T) {
-	b := engine.TaskBrief{ID: 7, Title: "整理发票", Brief: "把发票归好。\n每月一个文件夹", Dir: "/w/1/tasks/7"}
+	b := engine.TaskBrief{ID: 7, Title: "整理发票", Brief: "把发票归好。\n每月一个文件夹", Dir: "/w/1/tasks/7", Home: "/w/1"}
 	pinned(t, "task.txt", engine.TaskText(b, zone))
 	b.Folder, b.Note = "/a/发票", "在归三月的"
 	b.Recent = []engine.Said{{MessageID: 9, At: at(9, 30), Text: "一月二月好了"}}

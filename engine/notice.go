@@ -38,7 +38,7 @@ func noticeText(n Notice) string {
 		if len(n.Did) == 0 {
 			return "已停。停之前还没动手"
 		}
-		return "已停。停之前做了：" + strings.Join(n.Did, "、")
+		return "已停" // what was done is for the interface to put in words
 	case NoticeNotStopped:
 		if left == "" {
 			return "没能确认停下来"

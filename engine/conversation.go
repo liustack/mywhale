@@ -382,10 +382,10 @@ func (c *conversation) harness(limit time.Duration, call func(context.Context) e
 
 // open gets a session: the one there is back, or else a new one.
 func (c *conversation) open() {
+	// A task runs here too, not in its own folder below: dsh lets a session
+	// write only where it runs and in what the user gave, and nobody is there
+	// to approve every file it makes in the folder of its whale.
 	h, dir, p := c.e.cfg.Harness, c.e.whaleDir(c.whale), c.pass
-	if c.work != nil {
-		dir = c.work.dir
-	}
 	if s := c.session; s != nil {
 		c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 			return h.ResumeSession(ctx, s.SessionID, p.preset.Name, dir)

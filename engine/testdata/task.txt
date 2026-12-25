@@ -5,7 +5,7 @@ The job:
 > 把发票归好。
 > 每月一个文件夹
 
-Your folder is /w/1/tasks/7. Put what you make there unless the job says otherwise.
+Your folder is /w/1/tasks/7. Put what you make there unless the job says otherwise. Commands do not start there but in /w/1, so use absolute paths. You may write to both.
 
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
