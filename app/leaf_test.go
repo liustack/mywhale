@@ -109,7 +109,7 @@ func TestTourLeaves(t *testing.T) {
 		d.step(80)
 		d.Advance(time.Second)
 		d.shoot(t, "skill-draft"+tag)
-		d.tap(t, "改一改…")
+		d.tap(t, "编辑…")
 		d.shoot(t, "skill-fix"+tag)
 		d = at(fake.Writer, 0)
 		d.command(t, "learn")

@@ -100,7 +100,6 @@ func (d *Desk) askForm(panel ui.Element) {
 			return
 		}
 		d.asking.Set(false)
-		ui.Current().AddToast(ui.Toast{Title: "它开始写了", Description: "写好了给你看，你收下才算数"})
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
@@ -207,7 +206,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		}
 		kit.Rule(theme.MD)
 		kit.Foot(func() {
-			kit.Button("改一改…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
+			kit.Button("编辑…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
 			ui.Spacer()
 			kit.Button("不要", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
 			kit.Button("收下", kit.Prominent, func() { kit.Tell("没成", desk.Approve(r.ID)) })
@@ -243,10 +242,10 @@ func method(body string, still func()) {
 }
 
 func (d *Desk) fixForm(panel ui.Element) {
-	const heading = "改一改这个技能"
-	panel.Label(heading)
 	k := d.fix
 	was := k.text.Peek()
+	heading := "编辑「" + was.Title + "」"
+	panel.Label(heading)
 	title, when, body := ui.NewSignal(was.Title), ui.NewSignal(was.When), ui.NewSignal(was.Body)
 	full := func() bool {
 		for _, x := range []*ui.Signal[string]{title, when, body} {
@@ -276,7 +275,7 @@ func (d *Desk) fixForm(panel ui.Element) {
 	})
 	kit.Choices(func() {
 		kit.Button("取消", kit.Plain, func() { d.fixing.Set(false) })
-		kit.Button("存好", kit.Prominent, save).Disabled(func() bool { return !full() })
+		kit.Button("存储", kit.Prominent, save).Disabled(func() bool { return !full() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 }

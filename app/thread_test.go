@@ -273,9 +273,9 @@ func TestSavingASkill(t *testing.T) {
 	if _, ok := d.starts("收下"); !ok {
 		t.Fatalf("写好了没有卡片：%q", d.Texts())
 	}
-	d.tap(t, "改一改…")
+	d.tap(t, "编辑…")
 	d.Type("，三步")
-	d.tap(t, "存好")
+	d.tap(t, "存储")
 	if !d.HasText("你改过") {
 		t.Error("改过了卡片上看不出来")
 	}
