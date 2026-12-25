@@ -173,12 +173,12 @@ func ongoing(task func() Task, h Hands, still func()) {
 			return "停不掉，还在跑"
 		case t.Stopping:
 			return "正在停"
+		case t.Phase != Running: // 头上写着在等你，这里不再说一遍
+			return "看它做到哪了"
 		case t.Doing != "":
 			return t.Doing
-		case t.Phase == Running:
+		default:
 			return Word(t.Phase)
-		default: // 头上写着在等你，这里不再说一遍
-			return "看它做到哪了"
 		}
 	}
 	lead := func() {
