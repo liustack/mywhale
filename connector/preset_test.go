@@ -31,11 +31,11 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 	want := `[{"id":"connector-2","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
 		`"serverName":"local","transport":"stdio","command":` + string(command) + `,"args":["-x","two words","--data=/whales/1/tools/local/profile","$HOME"],` +
 		`"env":{"API_TOKEN":"${credential:MYWHALE_SECRET_3}","PROBE_SERVER":"ok"},` +
-		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}},` +
+		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}},` +
 		`{"id":"connector-1","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
 		`"serverName":"remote","transport":"streamable-http","url":"` + url + `",` +
 		`"headers":{"Authorization":"${credential:MYWHALE_SECRET_1}","X-Team":"blue"},` +
-		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}}]`
+		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}}]`
 	if string(b) != want {
 		t.Fatalf("rows\n%s\nwant\n%s", b, want)
 	}
@@ -57,6 +57,18 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 func TestToolNameCountsLikeDsh(t *testing.T) {
 	if got := connector.ToolName("remote", "a😀"); got != "mcp__remote__a___01a66d0b9b47" {
 		t.Fatal(got)
+	}
+}
+
+// Its row would slow down every start of dsh for nothing.
+func TestForWhaleLeavesOutAConnectorWithoutTools(t *testing.T) {
+	f := newFixture(t)
+	c := f.check(f.create(remote("quiet", serve(t, server()).URL)).ID)
+	for _, tool := range c.Tools {
+		must(t, f.s.SetAllowed(ctx, c.ID, tool.Name, false))
+	}
+	if set := f.forWhale(blue); len(set.Rows) != 0 || len(set.Env) != 0 || len(set.Tools) != 0 || len(set.Left) != 0 {
+		t.Fatalf("set = %+v, want nothing", set)
 	}
 }
 
