@@ -45,8 +45,9 @@ type Task struct {
 	Progress float64 // 0 到 1，小于 0 是说不准
 	Step     int     // 第几步，从 1 起，0 是没有分步
 	Steps    int
-	Spent    float64 // 元
-	Limit    float64 // 元，0 是不限
+	Spent    int64 // 用了多少 token
+	Guessed  int64 // 其中多少是估的：停掉和出错的那几次没有账单
+	Limit    int64 // 最多用多少 token，0 是不限
 	Started  time.Time
 	Ended    time.Time
 	Summary  string // 做完或停下时的一句话

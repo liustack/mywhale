@@ -147,7 +147,7 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(92*time.Minute+30*time.Second-time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Scout, What: "找 20 份写得好的更新说明，挑出共同点"}})
 	add(91*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
 	add(30*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskRelease})
-	add(28*time.Minute, chat.Entry{Kind: chat.File, File: &artifacts.File{ID: 801, Name: "发布说明-1.4.md", Path: "~/文稿/发布说明-1.4.md", Size: 5 << 10, At: ago(28 * time.Minute)}})
+	add(28*time.Minute, chat.Entry{Kind: chat.File, Files: []artifacts.File{{ID: 801, Name: "发布说明-1.4.md", Path: "~/文稿/发布说明-1.4.md", Size: 5 << 10, At: ago(28 * time.Minute)}}})
 	add(27*time.Minute, chat.Entry{Kind: chat.Question, Question: &approvals.Question{ID: 701, Whale: Main, Ask: "旧版本支持到什么时候，发布说明里怎么写？", Picked: -1, Options: []approvals.Option{
 		{Title: "写具体日期", Detail: "2027 年 6 月 30 日。最清楚，要改就得发公告"},
 		{Title: "写「六个月」", Detail: "从发布那天算起，留点余地"},
@@ -198,15 +198,15 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 
 func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	w.tasks = []tasks.Task{
-		{ID: TaskSurvey, Whale: Scout, Title: "看 20 份更新说明，挑出共同点", Phase: tasks.Running, Doing: "在读第 14 份", Progress: 0.65, Step: 2, Steps: 3, Spent: 0.86, Limit: 3, Started: ago(91 * time.Minute)},
-		{ID: TaskRelease, Whale: Main, Title: "写 1.4 发布说明", Phase: tasks.Verified, Progress: 1, Spent: 0.42, Limit: 2, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "7 个修复逐条列出，数字都来自测试报告",
+		{ID: TaskSurvey, Whale: Scout, Title: "看 20 份更新说明，挑出共同点", Phase: tasks.Running, Doing: "在读第 14 份", Progress: 0.65, Step: 2, Steps: 3, Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},
+		{ID: TaskRelease, Whale: Main, Title: "写 1.4 发布说明", Phase: tasks.Verified, Progress: 1, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "7 个修复逐条列出，数字都来自测试报告",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "发布说明-1.4.md", Detail: "开工之后写的，5 KB", Verified: true}, {Kind: "command", Title: "make check", Detail: "全部通过，用时 41 秒", Verified: true}}},
-		{ID: TaskClaimed, Whale: Linguist, Title: "把 README 译成英文", Phase: tasks.Claimed, Progress: 1, Spent: 0.18, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "全文译完，保留了原来的小标题",
+		{ID: TaskClaimed, Whale: Linguist, Title: "把 README 译成英文", Phase: tasks.Claimed, Progress: 1, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "全文译完，保留了原来的小标题",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Detail: "没找到这个文件", Verified: false}}},
-		{ID: TaskReview, Whale: Keeper, Title: "整理上周失败的构建", Phase: tasks.AwaitingReview, Progress: 1, Spent: 0.31, Limit: 1, Started: ago(6 * time.Hour), Summary: "4 次失败里 3 次是同一个原因：磁盘满了",
+		{ID: TaskReview, Whale: Keeper, Title: "整理上周失败的构建", Phase: tasks.AwaitingReview, Progress: 1, Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Summary: "4 次失败里 3 次是同一个原因：磁盘满了",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "构建失败汇总.md", Detail: "开工之后写的，2 KB", Verified: true}}},
-		{ID: TaskFailed, Whale: Ledger, Title: "核对 12 月的账", Phase: tasks.Failed, Progress: 0.2, Spent: 0.05, Limit: 1, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开"},
-		{ID: 506, Whale: Main, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Progress: 0.4, Spent: 0.07, Started: ago(26 * time.Hour), Ended: ago(25 * time.Hour), Summary: "你让它停了。已裁好 12 张，原图都在"},
+		{ID: TaskFailed, Whale: Ledger, Title: "核对 12 月的账", Phase: tasks.Failed, Progress: 0.2, Spent: 50000, Limit: 1000000, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开"},
+		{ID: 506, Whale: Main, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Progress: 0.4, Spent: 70000, Started: ago(26 * time.Hour), Ended: ago(25 * time.Hour), Summary: "你让它停了。已裁好 12 张，原图都在"},
 	}
 }
 

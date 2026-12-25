@@ -155,7 +155,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
-		tasks.Card(task.Get, v.Board, v.Now)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Small) })
+			tasks.Card(task.Get, v.Board, v.Now)
+		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
 		if l.kind == Approval || l.kind == Question {
@@ -176,7 +179,14 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case File:
-					v.file(*e.File)
+					ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+						if e.Text != "" {
+							ui.Text(e.Text).Style(theme.Body)
+						}
+						for _, f := range e.Files {
+							v.file(f)
+						}
+					})
 				case Notice:
 					notice(t, e)
 				}

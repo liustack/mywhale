@@ -37,5 +37,8 @@ func outcome(r Routine, now time.Time) string {
 	if r.Paused {
 		return "停着"
 	}
+	if r.Next.IsZero() {
+		return r.Last
+	}
 	return "下次 " + kit.Day(r.Next, now) + " " + kit.Clock(r.Next)
 }

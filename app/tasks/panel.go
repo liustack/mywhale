@@ -20,7 +20,7 @@ func Panel(ts *ui.Signal[[]Task], show func(id int64)) {
 					ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 						Badge(t.Phase)
 						ui.Spacer()
-						ui.Text(kit.Money(t.Spent)).Style(theme.Caption, theme.Figures)
+						ui.Text(kit.Tokens(t.Spent)).Style(theme.Caption, theme.Figures)
 					})
 				})
 			})

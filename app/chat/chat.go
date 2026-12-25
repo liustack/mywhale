@@ -78,8 +78,9 @@ type Entry struct {
 	Kind Kind
 	At   time.Time
 
-	Text        string // 用户的话、鲸鱼的话、提示的正文
-	Writing     bool   // 鲸鱼的话还在往外写
+	// Text 是用户的话、鲸鱼的话、提示的正文。长活的卡片上是它怎么来的，多半空着。
+	Text        string
+	Writing     bool // 鲸鱼的话还在往外写
 	Delivery    Delivery
 	Attachments []Attachment
 
@@ -88,7 +89,7 @@ type Entry struct {
 	Question *approvals.Question
 	Task     int64
 	Handover *Handover
-	File     *artifacts.File
+	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind
 	Detail   string // 提示的补充，停下时列已经做了什么
 	Undo     bool   // 提示说的那件事能撤销

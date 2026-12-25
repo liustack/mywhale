@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/theme"
@@ -82,8 +83,14 @@ func Bytes(n int64) string {
 	return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
 }
 
-// Money 是花了多少，元。
-func Money(v float64) string { return "¥" + strconv.FormatFloat(v, 'f', 2, 64) }
+// Tokens 是用了多少 token。上万的按万说，留一位小数。
+func Tokens(n int64) string {
+	if n < 10_000 {
+		return strconv.FormatInt(n, 10) + " token"
+	}
+	text := strconv.FormatFloat(float64(n)/10_000, 'f', 1, 64)
+	return strings.TrimSuffix(text, ".0") + " 万 token"
+}
 
 // Count1 是一个数。
 func Count1(n int) string { return strconv.Itoa(n) }

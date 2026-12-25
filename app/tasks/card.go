@@ -77,9 +77,12 @@ func Meta(t Task, now time.Time) string {
 	if end.IsZero() {
 		end = now
 	}
-	cost := kit.Money(t.Spent)
+	cost := kit.Tokens(t.Spent)
+	if t.Guessed > 0 {
+		cost += "，其中 " + kit.Tokens(t.Guessed) + "是估的"
+	}
 	if t.Limit > 0 && !t.Phase.Over() {
-		cost += "，上限 " + kit.Money(t.Limit)
+		cost += "，上限 " + kit.Tokens(t.Limit)
 	}
 	return kit.Span(end.Sub(t.Started)) + "　" + cost
 }
