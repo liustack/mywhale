@@ -4386,6 +4386,15 @@
   "@taskNoResult": {
     "description": "In place of the result of a task."
   },
+  "taskClaimedUnchecked": "Says it’s done, but {name} didn’t check out",
+  "@taskClaimedUnchecked": {
+    "description": "The one line a finished task folds into, in its card, when something it says it made did not check out.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
     "description": "summary is what the whale says.",
@@ -4586,7 +4595,7 @@
       }
     }
   },
-  "routineMissed": "If your Mac was asleep",
+  "routineMissed": "If missed",
   "@routineMissed": {
     "description": "Row on the page of a routine: what happens to a run that was missed."
   },
@@ -5039,7 +5048,7 @@
       }
     }
   },
-  "runWhyMissed": "made up for",
+  "runWhyMissed": "catch-up",
   "@runWhyMissed": {
     "description": "Beside a run: it makes up for a missed one."
   },

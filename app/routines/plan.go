@@ -1,13 +1,15 @@
 package routines
 
 import (
-	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 )
 
 // Rhythm 是多久一次，新建和编辑时从这几样里挑。
@@ -122,40 +124,39 @@ func (p Plan) Trigger() Trigger {
 	return Trigger{Cron: p.Cron}
 }
 
-// Week 是一周的几天，从周一排起，下标照 time.Weekday。
-var Week = []struct {
-	Day  int
-	Name string
-}{{1, "一"}, {2, "二"}, {3, "三"}, {4, "四"}, {5, "五"}, {6, "六"}, {0, "日"}}
+// Week 是一周的几天，从周一排起，取值照 time.Weekday。
+var Week = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday}
+
+// dayOf 是一个落在周几的日子，目录里周几的写法要拿日子去问。
+func dayOf(d time.Weekday) time.Time { return time.Date(2023, 1, 1+int(d), 12, 0, 0, 0, time.Local) } // 这一天是周日
 
 // Words 把这几格念成一句话。
 func (p Plan) Words() string {
-	at := fmt.Sprintf(" %02d:%02d", p.At.Hour(), p.At.Minute())
+	at := kit.Clock(p.At)
 	switch p.Rhythm {
 	case Daily:
-		return "每天" + at
+		return locales.WhenAt(locales.WhenEveryDay(), at)
 	case Workdays:
-		return "每个工作日" + at
+		return locales.WhenAt(locales.WhenEveryWorkday(), at)
 	case Weekly:
 		var names []string
 		for _, d := range Week {
-			if slices.Contains(p.Days, d.Day) {
-				names = append(names, d.Name)
+			if slices.Contains(p.Days, int(d)) {
+				names = append(names, locales.WhenWeekday(dayOf(d)))
 			}
 		}
-		return "每周" + strings.Join(names, "、") + at
+		return locales.WhenAt(locales.WhenEveryWeek(kit.List(names...)), at)
 	case Monthly:
-		return fmt.Sprintf("每月 %d 号%s", p.Date, at)
+		return locales.WhenAt(locales.WhenEveryMonth(locales.WhenDate(p.Date)), at)
 	case Hourly:
-		return fmt.Sprintf("每 %d 小时", p.Every)
+		return locales.WhenEveryHours(p.Every)
 	case Once:
-		return p.At.Format("2006-01-02 15:04") + "，只做一次"
+		return locales.WhenOnce(p.At.Format(time.DateOnly), at)
 	case OnChange:
-		what := cmp.Or(strings.TrimSpace(p.Pattern), "文件")
-		if what != "文件" {
-			what = " " + what + " "
+		if pattern := strings.TrimSpace(p.Pattern); pattern != "" {
+			return locales.WhenFolderPattern(pattern, filepath.Base(p.Folder))
 		}
-		return "「" + filepath.Base(p.Folder) + "」里有" + what + "变了就做"
+		return locales.WhenFolder(filepath.Base(p.Folder))
 	}
-	return "按「" + p.Cron + "」"
+	return locales.WhenRaw(p.Cron)
 }
