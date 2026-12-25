@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -66,17 +67,17 @@ func plain(err error) error {
 	}
 	for _, k := range []struct {
 		is    error
-		words string
+		words func() string
 	}{
-		{update.ErrNetwork, "连不上更新服务器"},
-		{update.ErrManifest, "收到的更新核对不上，没有安装"},
-		{update.ErrArchive, "收到的更新核对不上，没有安装"},
-		{update.ErrSigner, "收到的更新核对不上，没有安装"},
-		{update.ErrDidNotQuit, "上次没退干净，再试一次"},
-		{update.ErrPlace, "把 mywhale 拖进「应用程序」再更新"},
+		{update.ErrNetwork, locales.UpdateErrorNetwork},
+		{update.ErrManifest, locales.UpdateErrorCheck},
+		{update.ErrArchive, locales.UpdateErrorCheck},
+		{update.ErrSigner, locales.UpdateErrorCheck},
+		{update.ErrDidNotQuit, locales.UpdateErrorQuit},
+		{update.ErrPlace, locales.UpdateErrorPlace},
 	} {
 		if errors.Is(err, k.is) {
-			return said{k.words, err}
+			return said{k.words(), err}
 		}
 	}
 	return err

@@ -2,13 +2,13 @@ package updates
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
@@ -44,10 +44,10 @@ func (d *Desk) Follow() {
 	at := d.status.Peek()
 	c.Post(func() {
 		if d.news.Updated != "" {
-			c.AddToast(ui.Toast{Title: "已更新到 " + d.news.Updated})
+			c.AddToast(ui.Toast{Title: locales.UpdateDone(d.news.Updated)})
 		}
 		if at.Phase != update.Off && at.Err != nil {
-			d.fail("更新没装上", at.Err)
+			d.fail(locales.UpdateNotInstalled(), at.Err)
 		}
 	})
 }
@@ -57,10 +57,10 @@ func (d *Desk) take(now update.Status) {
 	was := d.status.Peek()
 	d.status.Set(now)
 	if now.Phase == update.Waiting && was.Phase != update.Waiting { // 你刚说要重启，说一声在等谁，能反悔
-		d.c.AddToast(ui.Toast{Title: now.WaitingFor + "，完了就重启", Action: "取消", OnAction: func() { go d.u.CancelRestart() }})
+		d.c.AddToast(ui.Toast{Title: locales.UpdateWaitThen(now.WaitingFor), Action: locales.CommonCancel(), OnAction: func() { go d.u.CancelRestart() }})
 	}
 	if leaving(was.Phase) && !leaving(now.Phase) && now.Err != nil && now.Err != was.Err {
-		d.fail("没更新成", now.Err)
+		d.fail(locales.UpdateFailed(), now.Err)
 	}
 	if d.asked.Peek() && !looking(was.Phase) {
 		return // 这一次查还没开始，或者 Check 自己会来说
@@ -79,13 +79,13 @@ func (d *Desk) answer(now update.Status) {
 	d.asked.Set(false)
 	switch {
 	case now.Phase == update.Ready: // 先看它：下载好的那一刻，Err 可能还是上一次的
-		d.c.AddToast(ui.Toast{Title: now.Version + " 下载好了", Action: "看看", OnAction: func() { d.open.Set(true) }})
+		d.c.AddToast(ui.Toast{Title: locales.UpdateReadyMessage(now.Version), Action: locales.UpdateSee(), OnAction: func() { d.open.Set(true) }})
 	case now.Err != nil:
-		d.fail("没查成", now.Err)
+		d.fail(locales.UpdateCheckFailed(), now.Err)
 	case now.NeedsOS != "":
-		d.c.AddToast(ui.Toast{Title: "有新版，要 macOS " + now.NeedsOS + " 才能用"})
+		d.c.AddToast(ui.Toast{Title: locales.UpdateNeedsOS(now.NeedsOS)})
 	default:
-		d.c.AddToast(ui.Toast{Title: "已经是最新的"})
+		d.c.AddToast(ui.Toast{Title: locales.UpdateLatest()})
 	}
 }
 
@@ -103,7 +103,7 @@ func (d *Desk) CanCheck() bool {
 func (d *Desk) Check() {
 	switch at := d.status.Peek(); {
 	case at.Phase == update.Off:
-		d.fail("这里没法更新", at.Err)
+		d.fail(locales.UpdateImpossible(), at.Err)
 		return
 	case at.Phase == update.Ready:
 		d.open.Set(true)
@@ -201,30 +201,30 @@ func (d *Desk) Pill(roomy func() bool) {
 func (d *Desk) short(k what) string {
 	switch k {
 	case waiting:
-		return "等着重启"
+		return locales.UpdatePillWaiting()
 	case restarting:
-		return "正在重启"
+		return locales.UpdatePillRestarting()
 	case searching:
-		return "在查"
+		return locales.UpdatePillChecking()
 	case fetching:
-		return strconv.Itoa(int(share(d.status.Get())*100)) + "%"
+		return kit.Percent(share(d.status.Get()))
 	}
-	return "更新"
+	return locales.UpdatePill()
 }
 
 func (d *Desk) line(k what) string {
 	at := d.status.Get()
 	switch k {
 	case waiting:
-		return at.WaitingFor + "，完了就重启"
+		return locales.UpdateWaitThen(at.WaitingFor)
 	case restarting:
-		return "正在重启"
+		return locales.UpdatePillRestarting()
 	case searching:
-		return "正在检查更新"
+		return locales.UpdateChecking()
 	case fetching:
-		return "正在下载 " + at.Version + "，" + d.short(k)
+		return locales.UpdateDownloading(at.Version, d.short(k))
 	}
-	return "重启更新"
+	return locales.UpdateRestart()
 }
 
 func share(at update.Status) float64 {
@@ -251,32 +251,32 @@ func (d *Desk) notes(panel ui.Element) {
 	panel.Label(title)
 	ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 	if at.Notes != "" {
-		ui.ScrollView().Label("改了什么").Style(s.Width(s.Fill), s.MaxHeight(theme.NotesHeight), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Label(locales.UpdateNotes).Style(s.Width(s.Fill), s.MaxHeight(theme.NotesHeight), s.Shrink(1)).Children(func() {
 			markdown.View(at.Notes, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 		})
 	}
 	kit.Choices(func() {
-		kit.Button("跳过这一版", kit.Quiet, func() { d.do("没跳过", d.u.Skip) })
+		kit.Button(locales.UpdateSkip(), kit.Quiet, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
 		ui.Spacer()
-		kit.Button("稍后", kit.Plain, func() {
+		kit.Button(locales.UpdateLater(), kit.Plain, func() {
 			until := d.now().Add(24 * time.Hour)
-			d.do("没推迟成", func() error { return d.u.Postpone(until) })
+			d.do(locales.UpdateNotLater(), func() error { return d.u.Postpone(until) })
 		})
-		kit.Button("重启更新", kit.Prominent, func() { d.do("没更新成", func() error { return d.u.Restart(d.ctx) }) }).AutoFocus()
+		kit.Button(locales.UpdateRestart(), kit.Prominent, func() { d.do(locales.UpdateFailed(), func() error { return d.u.Restart(d.ctx) }) }).AutoFocus()
 	})
 }
 
 // under 是更新正走到哪一步。等着重启的能反悔，走完了自己收起来。
 func (d *Desk) under(panel ui.Element) {
 	k := ui.NewMemo(d.what)
-	panel.Label("更新")
+	panel.Label(locales.UpdatePill)
 	ui.Text(func() string { return d.line(k.Get()) }).Style(theme.Headline, theme.Figures).Role(ui.RoleHeading)
 	ui.Show(func() bool { return k.Get() == fetching }, func() { kit.Meter(func() float64 { return share(d.status.Get()) }) })
 	kit.Choices(func() {
 		ui.Show(func() bool { return k.Get() == waiting }, func() {
-			kit.Button("取消重启", kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
+			kit.Button(locales.UpdateCancelRestart(), kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
 		})
-		kit.Button("好", kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
+		kit.Button(locales.UpdateOK(), kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
 	})
 	ui.Watch(k.Get, func(now, _ what) {
 		if now == nothing || now == ready {
@@ -287,9 +287,9 @@ func (d *Desk) under(panel ui.Element) {
 
 // tell 说这次更新没成，以及数据在不在。
 func (d *Desk) tell(panel ui.Element) {
-	title, detail, reason := "更新出了问题", "旧的一版没能放回来，现在用的是新的。对话要是不对，备份在 "+d.news.Backups, d.news.Problem
+	title, detail, reason := locales.UpdateBroken(), locales.UpdateBrokenDetail(d.news.Backups), d.news.Problem
 	if u := d.news.Undone; u != nil {
-		title, detail, reason = "已经换回来了", "mywhale "+u.Version+" 打不开，所以换回来用这一版。对话和记忆都在。", u.Reason
+		title, detail, reason = locales.UpdateUndone(), locales.UpdateUndoneDetail(u.Version), u.Reason
 	}
 	panel.Role(ui.RoleAlertDialog).Label(title)
 	more := ui.NewSignal(false)
@@ -299,9 +299,9 @@ func (d *Desk) tell(panel ui.Element) {
 		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
 	})
 	kit.Choices(func() {
-		kit.Button("详情", kit.Quiet, func() { more.Set(!more.Peek()) })
+		kit.Button(locales.UpdateDetails(), kit.Quiet, func() { more.Set(!more.Peek()) })
 		ui.Spacer()
-		kit.Button("知道了", kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
+		kit.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})
 }
 
