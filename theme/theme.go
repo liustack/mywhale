@@ -463,3 +463,30 @@ var Parked = resting
 
 // Veil 是窄窗口里一栏盖上来时，底下的对话暗下去多少。比小窗口后面的 Scrim 浅，看得出退到后面了，字还读得了。
 var Veil = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.24))
+
+// 设置窗口顶上的标签，照系统设置窗口的工具栏。数是对着 macOS 27.3 一扇真窗口的两倍截图逐像素量的：
+// 整条 88 高，标题占上面 31.5，标签 48 高，最窄 56，几颗挨着，图标的格子 19，底下是 11 号字。
+const (
+	TabTop   float32 = 31.5
+	TabLeast float32 = 56
+	TabInset float32 = 6 // 字离标签的边
+	TabIcon  float32 = 19
+	TabGap   float32 = 3
+	tabHigh  float32 = 48
+	tabUnder float32 = 8.5 // 标签底下离那根线
+)
+
+// TabHigh 是一颗标签多高。字大了只多出字长高的那一点，图标不变，和工具栏一样。
+func TabHigh() float32 { return tabHigh + SizeNote*1.25*(Ratio()-1) }
+
+// TabBar 是整条多高。
+func TabBar() float32 { return TabTop + TabHigh() + tabUnder }
+
+// 标签那一条的颜色。深色的是量的：底比页面亮一档，选中那片玻璃是白 12.6%，上沿的亮边是白 7.5%。
+// 浅色没有截图可量，底和页面一样，玻璃照玻璃胶囊的样子，靠一层灰和一道细边。
+var (
+	TabGround = pair("#ffffff", "#262626")
+	TabPane   = ink(0.055, 0.126)
+	TabRim    = s.LightDark(s.Transparent, s.RGBA(255, 255, 255, 0.075))
+	TabEdge   = s.HighContrast(ink(0.10, 0), ink(0.50, 0.50))
+)

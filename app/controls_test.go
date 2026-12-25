@@ -26,7 +26,11 @@ type control struct {
 	name               string // kit 里叫什么
 	draw               func(on *ui.Signal[bool]) ui.Element
 	inert, off, picked bool
+	high               float32 // 比一行高的要多少，不写就是一行
 }
+
+// tall 是这个控件在一览里占多高。
+func (c control) tall() float32 { return max(c.high, cellH) }
 
 func boxed(fn func()) ui.Element { return ui.Row().Style(s.Width(s.Fill)).Children(fn) }
 
@@ -64,6 +68,10 @@ func controls() []control {
 		{name: "SearchField", draw: button(func() ui.Element { return kit.SearchField(ui.NewSignal(""), "搜索").Style() })},
 		{name: "Area", draw: button(func() ui.Element {
 			return kit.Area(ui.NewSignal(""), "可以先空着", theme.FieldHeight).Label("目标")
+		})},
+		{name: "Tabs", high: 2 * cellH, draw: button(func() ui.Element {
+			name := func(w string) func() string { return func() string { return w } }
+			return kit.Tabs(ui.NewSignal(0), "设置", name("通用"), []kit.TabItem{{Icon: "gearshape", Name: name("通用")}, {Icon: "folder", Name: name("文件夹")}})
 		})},
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
@@ -142,14 +150,14 @@ func cell(c control, state string, dark bool) image.Image {
 				el.Disabled(true)
 			}
 		})
-	}, cellW, cellH, ui.TesterOptions{Dark: dark, ReduceMotion: true, Now: noon})
+	}, cellW, c.tall(), ui.TesterOptions{Dark: dark, ReduceMotion: true, Now: noon})
 	defer tt.Close()
 	tt.SetLocale("zh-CN")
 	tt.SetScale(2)
 	tt.Advance(time.Second)
-	at := ui.Point{X: 2 * theme.LG, Y: cellH / 2}
+	at := ui.Point{X: 2 * theme.LG, Y: c.tall() / 2}
 	for _, a := range tt.AccessAll() { // 占满一行的也好，小按钮也好，落在它正中
-		if a.Role != ui.RoleText && a.Role != ui.RoleGroup {
+		if a.Role != ui.RoleText && a.Role != ui.RoleGroup && a.Role != ui.RoleHeading && a.Role != ui.RoleTabList {
 			at = center(a.Bounds)
 			break
 		}
@@ -177,36 +185,42 @@ func TestLookOfControls(t *testing.T) {
 	all := controls()
 	for tag, dark := range map[string]bool{"light": false, "dark": true} {
 		t.Run(tag, func(t *testing.T) {
-			sheet := image.NewRGBA(image.Rect(0, 0, int(2*cellW)*len(states), int(2*cellH)*len(all)))
-			for y, c := range all {
+			var tall float32
+			for _, c := range all {
+				tall += c.tall()
+			}
+			sheet := image.NewRGBA(image.Rect(0, 0, int(2*cellW)*len(states), int(2*tall)))
+			var y float32
+			for _, c := range all {
 				for x, state := range states {
 					if img := cell(c, state, dark); img != nil {
-						at := image.Pt(int(2*cellW)*x, int(2*cellH)*y)
+						at := image.Pt(int(2*cellW)*x, int(2*y))
 						draw.Draw(sheet, img.Bounds().Add(at), img, image.Point{}, draw.Src)
 					}
 				}
+				y += c.tall()
 			}
 			names := cellW
-			wide, high := names+cellW*float32(len(states)), cellH*float32(len(all)+1)
+			wide, high := names+cellW*float32(len(states)), cellH+tall
 			tt := ui.NewTesterWith(func() {
 				theme.Apply(ui.Current())
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(func() {
-					title := func(w string, width float32) {
-						ui.Row().Style(s.Width(width), s.Height(cellH), s.Padding(0, theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(w).Style(theme.Note, theme.OneLine) })
+					title := func(w string, width, high float32) {
+						ui.Row().Style(s.Width(width), s.Height(high), s.Padding(0, theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(w).Style(theme.Note, theme.OneLine) })
 					}
 					ui.Row().Children(func() {
-						title("", names)
+						title("", names, cellH)
 						for _, w := range states {
-							title(w, cellW)
+							title(w, cellW, cellH)
 						}
 					})
 					ui.Row().Children(func() {
 						ui.Column().Children(func() {
 							for _, c := range all {
-								title(c.name, names)
+								title(c.name, names, c.tall())
 							}
 						})
-						ui.Image(ui.NewBitmap(sheet)).Style(s.Width(cellW*float32(len(states))), s.Height(cellH*float32(len(all))), s.Shrink(0))
+						ui.Image(ui.NewBitmap(sheet)).Style(s.Width(cellW*float32(len(states))), s.Height(tall), s.Shrink(0))
 					})
 				})
 			}, wide, high, ui.TesterOptions{Dark: dark, Now: noon})
