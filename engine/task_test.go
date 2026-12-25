@@ -378,8 +378,7 @@ func TestATaskStopsAtItsLimit(t *testing.T) {
 		steps := 0
 		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) {
 			for {
-				t.Spend(30, 0, 100, window)
-				t.SpendSub(10, 10)
+				t.Spend(40, 10, 100, window)
 				steps++
 				t.Pause(time.Second)
 			}
@@ -392,7 +391,7 @@ func TestATaskStopsAtItsLimit(t *testing.T) {
 		if k.Tokens != 100 {
 			t.Errorf("used %d", k.Tokens)
 		}
-		contains(t, "conversation", chat(w, id), "task outcome interrupted: 这件长活的花费到上限了", "用了 100", "干活 60", "子任务 40")
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: 这件长活的花费到上限了", "用了 100", "干活 100")
 
 		if err := w.ContinueTask(ctx, k.ID, 0); err == nil {
 			t.Error("it goes on with nothing left to spend")

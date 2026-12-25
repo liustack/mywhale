@@ -1242,13 +1242,13 @@ func (t *Turn) Steered() engine.Prompt {
 
 // Spend reports a step. context is how full the session is, of window.
 func (t *Turn) Spend(input, output, context, window int64) {
-	t.settle()
-	t.signal(engine.Used{Input: input, Output: output, Context: context, Window: window})
+	t.Bill(engine.Used{Input: input, Output: output, Context: context, Window: window})
 }
 
-// SpendSub reports a step of a helper dsh started inside the turn.
-func (t *Turn) SpendSub(input, output int64) {
-	t.signal(engine.Used{Input: input, Output: output, Sub: true})
+// Bill reports a step.
+func (t *Turn) Bill(u engine.Used) {
+	t.settle()
+	t.signal(u)
 }
 
 // Compact has dsh compact by itself.

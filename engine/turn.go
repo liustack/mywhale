@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/whale"
@@ -30,6 +31,13 @@ type turn struct {
 	reply    *reply
 	calls    map[string]*call
 	order    []*call
+	calling  bool  // the model is being asked, and there is no bill for it yet
+	heard    int64 // characters of its answer
+}
+
+func (t *turn) hears(text string) {
+	t.calling = true
+	t.heard += int64(utf8.RuneCountInString(text))
 }
 
 // reply is a message being written.
@@ -102,8 +110,12 @@ func (c *conversation) handle(session string, what What) {
 		c.used(w)
 		return
 	case CompactionStarted:
+		c.summed = false
 		return
 	case CompactionEnded:
+		if w.Failed && !c.summed {
+			c.guess(0, true)
+		}
 		if !w.Ours && !w.Failed {
 			c.renewed()
 			if c.work != nil {
@@ -141,12 +153,14 @@ func (c *conversation) handle(session string, what What) {
 	}
 	switch w := what.(type) {
 	case TextGrew:
+		t.hears(w.Text)
 		c.textGrew(t, w.Text)
 	case TextSettled:
 		c.textSettled(t, w.Text)
 	case TextDropped:
 		c.textDropped(t)
 	case ThinkingGrew:
+		t.hears(w.Text)
 		if !t.hidden {
 			c.e.events.emit(Event{Kind: ThoughtGrew, WhaleID: c.whale, TaskID: c.who().task, Text: w.Text})
 		}
@@ -164,7 +178,7 @@ func (c *conversation) handle(session string, what What) {
 }
 
 func (c *conversation) turnStarted(w TurnStarted) {
-	t := &turn{request: w.RequestID, attended: w.RequestID != "", calls: map[string]*call{}}
+	t := &turn{request: w.RequestID, attended: w.RequestID != "", calls: map[string]*call{}, calling: true}
 	if c.round != nil && w.RequestID == c.round.request {
 		t.hidden = true
 	}
@@ -310,6 +324,9 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 	}
 	k.done = true
 	c.endTool(k, w, whale.StateDone)
+	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
+		t.calling = true // with what the tools gave back
+	}
 }
 
 func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
@@ -347,6 +364,12 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 }
 
 func (c *conversation) turnEnded(t *turn, w TurnEnded) {
+	switch w.End {
+	case EndStopped:
+		c.cutOff(t, "")
+	case EndFailed:
+		c.cutOff(t, w.Failure.Problem)
+	}
 	state := whale.StateDone
 	if w.End != EndCompleted {
 		state = whale.StateStopped
@@ -442,17 +465,29 @@ func (c *conversation) fail(f Failure) {
 	c.notice(Notice{Kind: NoticeFailed, Problem: f.Problem, Detail: f.Detail}, "")
 }
 
-// used enters a step into the books.
+// used enters a step into the books, and puts an end to things when that is
+// more than may be spent.
 func (c *conversation) used(w Used) {
+	n, totals, err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
+	if w.Compaction {
+		c.summed = true
+	} else {
+		if c.turn != nil {
+			c.turn.calling, c.turn.heard = false, 0
+		}
+		c.session.UsedTokens = w.Context
+		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
+		c.filled(w.Context, w.Window)
+	}
+	c.within(n, totals, err)
+}
+
+func (c *conversation) book(n spend.New, compaction bool) (spend.New, spend.Totals, error) {
 	t := c.turn
-	n := spend.New{WhaleID: c.whale, Input: w.Input, Output: w.Output, Kind: spend.KindTurn}
-	switch {
-	case w.Compaction || t != nil && t.hidden:
+	n.WhaleID, n.Kind = c.whale, spend.KindTurn
+	if compaction || t != nil && t.hidden {
 		n.Kind = spend.KindCompaction
-	case w.Sub:
-		n.Kind = spend.KindSubtask
-		fallthrough
-	default:
+	} else {
 		n.Attended = t != nil && t.attended && c.work == nil
 	}
 	if k := c.work; k != nil {
@@ -460,10 +495,37 @@ func (c *conversation) used(w Used) {
 	}
 	totals, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
 	c.check(err)
-	if !w.Compaction && !w.Sub {
-		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
-		c.filled(w.Context, w.Window)
+	return n, totals, err
+}
+
+// leastCall is what goes into a model call at least: who the whale is, and the
+// description of its tools.
+const leastCall = 20_000
+
+// guess enters a call of the model that dsh has no bill for. It counts for all
+// there was in view, and what was heard of the answer, a token a character.
+func (c *conversation) guess(heard int64, compaction bool) (spend.New, spend.Totals, error) {
+	return c.book(spend.New{Input: max(c.session.UsedTokens, leastCall), Output: heard, Estimated: true}, compaction)
+}
+
+// cutOff is for the end of a call before its bill, if one was under way. p is
+// why it failed, if it did.
+func (c *conversation) cutOff(t *turn, p Problem) {
+	calling, heard := t.calling, t.heard
+	t.calling, t.heard = false, 0
+	switch {
+	case !calling:
+	case p == SignedOut, p == OutOfCredit, p == RateLimited, p == Offline && heard == 0:
+		// It was turned away, or never got there.
+	default:
+		c.guess(heard, false)
 	}
+}
+
+// within puts an end to what goes on after a step that used up a limit, or
+// that is not in the books.
+func (c *conversation) within(n spend.New, totals spend.Totals, err error) {
+	t := c.turn
 	if k := c.work; k != nil {
 		// Without books there is no telling what it costs, so it stops too.
 		switch {
@@ -513,7 +575,11 @@ func (c *conversation) wentDown() {
 		}
 	}
 	c.expireAsks()
+	if c.compacting {
+		c.guess(0, true)
+	}
 	if t != nil {
+		c.cutOff(t, "")
 		c.closeTurn(t, whale.StateStopped)
 	}
 	c.awaiting = ""

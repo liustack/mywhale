@@ -821,6 +821,9 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 	for _, e := range entries {
 		by[e.Kind] += e.Input + e.Output
 		s.Used += e.Input + e.Output
+		if e.Estimated {
+			s.Guessed += e.Input + e.Output
+		}
 	}
 	k.tokens = s.Used
 	if s.Used >= s.Cap {
@@ -837,7 +840,7 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 	return &today, nil
 }
 
-var spentText = map[spend.Kind]string{spend.KindTurn: "干活", spend.KindCompaction: "整理上下文", spend.KindSubtask: "子任务"}
+var spentText = map[spend.Kind]string{spend.KindTurn: "干活", spend.KindCompaction: "整理上下文"}
 
 // keepWithin breaks the task off when it has used up a limit, or when nobody
 // can tell. It says whether the task may go on.

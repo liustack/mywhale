@@ -314,7 +314,7 @@ func (s *session) handle(e dsh.Event) {
 		return
 	case dsh.UsageReported:
 		s.tell(engine.Used{
-			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Output: int64(e.Output),
+			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Cached: int64(e.CacheRead), Output: int64(e.Output),
 			Context: int64(e.Total), Window: int64(e.Window), Compaction: e.Compaction,
 		})
 		return

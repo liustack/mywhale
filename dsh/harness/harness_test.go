@@ -304,7 +304,7 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		t.Errorf("results = %+v", results)
 	}
 	// The fake server says 100 in, 10 out, 1000 from the cache for each step.
-	want := engine.Used{Input: 1100, Output: 10, Context: 1110, Window: 1048576}
+	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576}
 	if used := only[engine.Used](all); len(used) != 2 || used[0] != want {
 		t.Errorf("used = %+v, want two of %+v", used, want)
 	}

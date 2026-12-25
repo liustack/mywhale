@@ -68,6 +68,7 @@ type Task struct {
 	Evidence   []TaskEvidence
 	WorkDir    string
 	Tokens     int64
+	Guessed    int64 // of the Tokens, see Spending
 	TokenLimit int64
 	CreatedAt  time.Time
 	StartedAt  time.Time // the last time
@@ -110,7 +111,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	if err != nil {
 		return out, err
 	}
-	out.Tokens = used.Sum()
+	out.Tokens, out.Guessed = used.Sum(), used.Estimated
 	if out.Origin.RunID != 0 {
 		run, err := e.routines.Run(ctx, out.Origin.RunID)
 		if err != nil && !errors.Is(err, routine.ErrNotFound) { // it may have been deleted

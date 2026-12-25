@@ -192,18 +192,19 @@ type (
 		Failure *Failure
 	}
 	// Used is the bill of one model step.
+	//
+	// A call that was stopped or failed has none, and neither has a compaction
+	// that failed.
 	Used struct {
 		Input  int64 // all of it, cached or not
+		Cached int64 // what of it came from the cache, for a small part of the price
 		Output int64
 		// Context is how much of Window the session fills after the step.
 		Context int64
 		Window  int64
-		// Compaction marks the step that wrote the summary of a compaction,
-		// and Sub a step of a helper that dsh started in this session, reported
-		// under the session that started it. Context and Window do not count
-		// for either.
+		// Compaction marks the step that wrote the summary of a compaction.
+		// Context and Window do not count for it.
 		Compaction bool
-		Sub        bool
 	}
 	// CompactionStarted and CompactionEnded frame a compaction. Ours is one
 	// that Compact asked for. Failed says that nothing was compacted.

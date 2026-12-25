@@ -48,7 +48,7 @@ func TestTheDayLimitSaysWhereTheTokensWent(t *testing.T) {
 		w.Say(id, "一")
 		w.Dsh.Begin(id, func(t *enginetest.Turn) {
 			t.Say("命令跑完了")
-			t.SpendSub(90, 10)
+			t.Spend(90, 10, 100, window)
 			t.Pause(time.Second)
 			t.Spend(60, 0, 1000, window)
 			t.Pause(time.Second)

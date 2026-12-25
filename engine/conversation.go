@@ -57,6 +57,7 @@ type conversation struct {
 	full       bool   // the session is to be compacted
 	fullAt     int64  // not before this many tokens, after a compaction that did little
 	compacted  bool   // no step since the last compaction
+	summed     bool   // there is a bill for the compaction under way
 	aftermath  bool   // dsh compacted by itself, which has to be made up for
 	tidyFails  int
 	errors     int // failed turns in a row
@@ -609,9 +610,12 @@ func (c *conversation) forget(request string) *unread {
 
 // messageRead notes that the whale has a message in front of it.
 func (c *conversation) messageRead(request string) {
-	if t := c.turn; t != nil && t.final && request != t.request {
-		// What it says from here on is about this message.
-		t.answer = cmp.Or(t.answer, t.said)
+	if t := c.turn; t != nil {
+		t.calling = true
+		if t.final && request != t.request {
+			// What it says from here on is about this message.
+			t.answer = cmp.Or(t.answer, t.said)
+		}
 	}
 	if u := c.forget(request); u != nil {
 		u.told()

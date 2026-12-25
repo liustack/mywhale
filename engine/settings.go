@@ -102,7 +102,11 @@ type Spending struct {
 	Limit LimitKind `json:"limit"`
 	Cap   int64     `json:"cap"`
 	Used  int64     `json:"used"`
-	On    []SpentOn `json:"on"`
+	// Guessed is the part of Used that nobody has a bill for: dsh reports none
+	// for a call that was stopped, failed or cut off. Each counts for all the
+	// model had in view, so it is rather too much than too little.
+	Guessed int64     `json:"guessed,omitempty"`
+	On      []SpentOn `json:"on"`
 }
 
 // SpentOn is one part of Spending.
@@ -142,6 +146,7 @@ func (e *Engine) SpentToday(ctx context.Context) (Spending, error) {
 			on.What = k.Title
 		}
 		out.Used += on.Tokens
+		out.Guessed += s.Total.Estimated
 		out.On = append(out.On, on)
 	}
 	return out, nil
@@ -172,7 +177,11 @@ func spendingText(s Spending) string {
 		}
 		parts = append(parts, fmt.Sprintf("%s %d", on.What, on.Tokens))
 	}
-	return fmt.Sprintf("%s到上限了，先停下。用了 %d，上限 %d。花在：%s", what, s.Used, s.Cap, strings.Join(parts, "、"))
+	text := fmt.Sprintf("%s到上限了，先停下。用了 %d，上限 %d。花在：%s", what, s.Used, s.Cap, strings.Join(parts, "、"))
+	if s.Guessed > 0 {
+		text += fmt.Sprintf("。其中 %d 是估的，停掉和出错的那几次查不到用量", s.Guessed)
+	}
+	return text
 }
 
 func (c Config) withLimits() Config {

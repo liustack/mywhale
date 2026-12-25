@@ -317,9 +317,14 @@ func (e *Engine) Close() error {
 	return errors.Join(errs...)
 }
 
+// keepReply is the last thing to do for a turn that will be cut off.
 func (c *conversation) keepReply() {
-	if t := c.turn; t != nil && t.reply != nil {
-		c.check(c.e.whales.SaveStreaming(c.e.ctx, t.reply.id, t.reply.text))
+	if c.turn == nil {
+		return
+	}
+	c.cutOff(c.turn, "")
+	if r := c.turn.reply; r != nil {
+		c.check(c.e.whales.SaveStreaming(c.e.ctx, r.id, r.text))
 	}
 }
 
