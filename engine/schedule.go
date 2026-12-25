@@ -35,6 +35,9 @@ type schedule struct {
 	noWatch   func()
 	watches   map[int64]*folderWatch // by routine
 	watchesOn bool
+	// inTheWay are the routines whose run under way had a later one skipped,
+	// which is told once for each such run.
+	inTheWay map[int64]bool
 }
 
 // folderWatch is what is known of the folder of one routine.
@@ -52,7 +55,7 @@ type folderWatch struct {
 }
 
 func newSchedule(e *Engine) *schedule {
-	return &schedule{actor: newActor(), e: e, noTimer: func() {}, noWatch: func() {}, watches: map[int64]*folderWatch{}}
+	return &schedule{actor: newActor(), e: e, noTimer: func() {}, noWatch: func() {}, watches: map[int64]*folderWatch{}, inTheWay: map[int64]bool{}}
 }
 
 // Woke is to be called when the computer wakes up: timers do not notice how
@@ -77,9 +80,13 @@ func (s *schedule) look() {
 		s.begin(r, "")
 	}
 	for _, r := range skipped {
-		if r.Status == routine.StatusSkippedExpired {
-			s.tellSkipped(r)
+		if r.Status == routine.StatusSkippedOverlap {
+			if s.inTheWay[r.RoutineID] {
+				continue
+			}
+			s.inTheWay[r.RoutineID] = true
 		}
+		s.tellSkipped(r)
 	}
 	s.watchFolders()
 	next, err := s.e.routines.NextAt(ctx, s.e.now())
@@ -154,6 +161,7 @@ func (s *schedule) tellSkipped(r routine.Run) {
 
 // ended hears that a run of a routine is over.
 func (s *schedule) ended(routineID int64) {
+	delete(s.inTheWay, routineID)
 	if w := s.watches[routineID]; w != nil {
 		w.runs, w.after = false, true
 	}

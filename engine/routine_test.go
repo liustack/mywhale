@@ -111,6 +111,28 @@ func TestTimesSleptThroughAreMadeUpOnce(t *testing.T) {
 	})
 }
 
+func TestATimeSkippedForARunThatGoesOnIsTold(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		hourly := daily("巡检")
+		hourly.Trigger.Cron = "0 * * * *"
+		r := makeRoutine(w, id, hourly)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Pause(150 * time.Minute); t.Done("好了") },
+			func(t *enginetest.Turn) { t.Pause(90 * time.Minute); t.Done("好了") })
+		w.Sleep(3*time.Hour + 45*time.Minute)
+		if all := runs(w, r.ID); len(all) != 3 || all[0].Status != routine.StatusSkippedOverlap {
+			t.Fatalf("runs: %+v", all)
+		}
+		const first = "巡检：上一次还没跑完，01-01 02:00 这一次跳过了"
+		contains(t, "conversation", chat(w, id), first)
+		if strings.Contains(chat(w, id), "01-01 03:00") {
+			t.Errorf("one run in the way is told of more than once:\n%s", chat(w, id))
+		}
+		w.Sleep(90 * time.Minute) // the next one starts at 4 and is in the way at 5
+		contains(t, "conversation", chat(w, id), first, "巡检：上一次还没跑完，01-01 05:00 这一次跳过了")
+	})
+}
+
 func TestPausingAndRunningByHand(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
