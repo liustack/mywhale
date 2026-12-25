@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -132,13 +133,20 @@ func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 	}
 }
 
-// 空对话里三句能点的话照职责来，点了写进输入框，不替你发。右栏一开始就有。
+// 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
+	looksAfter := func(what string) {
+		if err := d.world.Services().Whales.SetDuty(fake.Newborn, what); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+	}
+	looksAfter("")
 	if !d.HasText("它知道的和能用的") {
 		t.Error("还没说过话就没有右栏")
 	}
-	say := whales.Starters("陪我练英语口语")[2]
+	say := whales.Starters("")[2]
 	d.tap(t, say)
 	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
 		t.Errorf("输入框里是 %q，应当是 %q", got, say)
@@ -148,6 +156,10 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	}
 	if n := len(d.world.Services().Conversations.Entries(fake.Newborn, 0, 9)); n != 0 {
 		t.Error("点一下就发出去了")
+	}
+	looksAfter("每天陪我练二十分钟英语")
+	if _, ok := d.AccessByRole(ui.RoleGroup, locales.HelloSuggestions()); ok || d.HasText(whales.Starters("")[0]) {
+		t.Error("接了事还在给示例")
 	}
 }
 
