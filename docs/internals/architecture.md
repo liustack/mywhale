@@ -99,7 +99,7 @@ flowchart TB
 - 不碰数据库和 dsh，也不关引擎。谁建的谁关，都在 `cmd/mywhale`。
 - 不管窗口记住的东西（大小、停在哪头鲸鱼），那是 `window.json`。
 
-系统通知和防睡眠，引擎只认识两个小接口，真的实现在 `cmd/mywhale`。要在主线程上办的事，引擎交出去就走，从不等它办完，因为退出时主线程正等着引擎停下。
+系统通知和防睡眠，引擎只认识两个小接口，真的实现在 `cmd/mywhale`。要在主线程上办的事，引擎交出去就走，从不等它办完，因为退出时主线程正等着引擎停下。把文件移到废纸篓是例外：等它办完的是接工具调用的那一头，引擎停下时不等那一头，所以卡不住。
 
 ## 谁拥有什么
 
@@ -116,7 +116,7 @@ flowchart TB
 | 产物 | `artifact` | 引擎 |
 | 技能、草稿、开给谁 | `skill` | 引擎。磁盘上的只是副本 |
 | 连接器怎么连、有哪些工具、每个工具的档位、开给谁 | `connector`，密钥在钥匙串 | 引擎 |
-| 鲸鱼之间的转交、每次整理的记录、设置、还没告诉鲸鱼的消息 | `engine` 自己的几张表 | 引擎 |
+| 鲸鱼之间的转交、每次整理的记录、设置、还没告诉鲸鱼的消息、移进废纸篓的文件原来在哪 | `engine` 自己的几张表 | 引擎 |
 | 模型的上下文 | dsh 的会话 | dsh。我们只当它是缓存 |
 
 业务包之间不互相引用，要指别的包里的东西就存它的整数号。把它们串起来的只有 `engine`。引用的方向只有一个：`app` 的各个画面不引用 `engine`，`engine` 不引用 `dsh`，`dsh` 不引用本仓别的包。中间的转换，一头由 `app/live` 做，一头由 `dsh/harness` 做。
@@ -618,6 +618,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 整理、压缩、换会话 | `engine/tidy.go` |
 | 后台任务 | `engine/work.go` `engine/tasks.go`，证据怎么核对在 `task` |
 | 定时 | `engine/schedule.go` `engine/routines.go`，哪一刻该跑在 `routine`。连着没做成的停用和再启用在 `engine/giveup.go` |
+| 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变成界面的句子 | `app/live/sentences.go` `app/live/words.go` |

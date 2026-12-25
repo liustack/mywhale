@@ -9149,6 +9149,70 @@ func (msgs Messages) StepFolderDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFolderDid", map[string]any{"count": count})
 }
 
+// StepTrash says "Move to the Trash"
+// in the language the app shows.
+//
+// Files the user wants gone. The Trash of the Mac.
+func StepTrash() string {
+	return Catalog.Say("stepTrash", nil)
+}
+
+// StepTrash says "Move to the Trash"
+// in the language of msgs.
+//
+// Files the user wants gone. The Trash of the Mac.
+func (msgs Messages) StepTrash() string {
+	return Catalog.Format(msgs.locale, "stepTrash", nil)
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashNow(what string) string {
+	return Catalog.Say("stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepTrashDid(count int) string {
+	return Catalog.Say("stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepTrashDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashFailed(what string) string {
+	return Catalog.Say("stepTrashFailed", map[string]any{"what": what})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashFailed", map[string]any{"what": what})
+}
+
 // StepSkill says "Open skill"
 // in the language the app shows.
 //

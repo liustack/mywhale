@@ -62,6 +62,9 @@ type Backend interface {
 
 	Present(ctx context.Context, c Caller, d Delivery) error
 	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
+	// Trash moves files and folders to the Trash, and says of each whether it was,
+	// in the order they came.
+	Trash(ctx context.Context, c Caller, paths []string) ([]Trashed, error)
 }
 
 // Arguments gives the arguments of the call a Backend is serving, as they came.

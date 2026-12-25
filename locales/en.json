@@ -3124,6 +3124,37 @@
       }
     }
   },
+  "stepTrash": "Move to the Trash",
+  "@stepTrash": {
+    "description": "Files the user wants gone. The Trash of the Mac."
+  },
+  "stepTrashNow": "Moving {what} to the Trash",
+  "@stepTrashNow": {
+    "description": "what is names of files.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepTrashDid": "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}",
+  "@stepTrashDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepTrashFailed": "Couldn’t move {what} to the Trash",
+  "@stepTrashFailed": {
+    "description": "what is names of files.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepSkill": "Open skill",
   "@stepSkill": {
     "description": "A skill."

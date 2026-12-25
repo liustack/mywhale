@@ -727,6 +727,32 @@
       }
     },
     {
+      "name": "trash_put",
+      "description": "Use when the user wants files or folders gone, deleted, cleaned up or thrown out: moves them to the Trash, where they can be put back. Never use rm for that.\nYou can move what you may write to. If the user has said what is to go, do not ask again. If it is up to you what counts as old or useless, look first, and leave out what you are not sure of. The result says for each path whether it was moved.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "description": "Absolute paths of the files and folders, no wildcards. A folder goes with all that is in it.",
+            "items": {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "task_id": {
+            "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "whale_propose",
       "description": "Use when the user brings something new that they will come back to over days or weeks: offers them a whale of its own for it, with its own chat and memory.\nWhat the user will come back to and go on talking about gets a whale of its own. What is handed over and only waits for a result is a long task: use task_start for that. Nothing is created unless the user agrees on the card.",
       "input": {

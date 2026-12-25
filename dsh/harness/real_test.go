@@ -185,6 +185,9 @@ func (r refusing) DraftSkill(context.Context, tools.Caller, tools.SkillDraft) er
 func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) error {
 	return r.no("Present")
 }
+func (r refusing) Trash(context.Context, tools.Caller, []string) ([]tools.Trashed, error) {
+	return nil, r.no("Trash")
+}
 
 func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderRequest) error {
 	return r.no("RequestFolder")

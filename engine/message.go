@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/approval"
@@ -308,6 +310,15 @@ func gist(args json.RawMessage) string {
 			b, _ := json.Marshal(v)
 			return "#" + string(b)
 		}
+	}
+	if paths, ok := a["paths"].([]any); ok {
+		var names []string
+		for _, p := range paths {
+			if p, ok := p.(string); ok {
+				names = append(names, filepath.Base(p))
+			}
+		}
+		return oneLine(strings.Join(names, ", "))
 	}
 	return ""
 }

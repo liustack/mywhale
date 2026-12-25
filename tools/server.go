@@ -129,6 +129,7 @@ func New(cfg Config) *Server {
 	s.addWhaleTools()
 	s.addSkillTools()
 	s.addDeliveryTools()
+	s.addTrashTools()
 	for set, v := range s.services {
 		v.mcp.AddReceivingMiddleware(s.watchList(set))
 	}
