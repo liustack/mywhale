@@ -232,7 +232,10 @@ func TestSearchPutsTheWordAsTypedFirst(t *testing.T) {
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	s := whale.NewStore(d, func() time.Time { return now })
 	w := newWhale(t, s, "a")
-	for _, text := range []string{"这次 build 给 iOS，声音的 setting 在第二页，别的以后再说", "io 的声音 settings", "声音 settings"} {
+	for range 50 {
+		say(t, s, w.ID, "好，就这样") // or the words are too common to have a score
+	}
+	for _, text := range []string{"这次 build 给 iOS，声音的 setting 在第二页" + strings.Repeat("，别的以后再说", 20), "io 的声音 settings", "声音 settings"} {
 		say(t, s, w.ID, text)
 		now = now.AddDate(0, 0, 60)
 	}
