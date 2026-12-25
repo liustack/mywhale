@@ -182,6 +182,11 @@ func Plainly[V ui.StringValue](words V) ui.Element {
 	return ui.Text(words).Style(theme.Note, theme.Figures, s.MaxLines(2), s.MinWidth(0))
 }
 
+// Renamed 让一个会变的名字换的时候淡过去，看得出变了，又不抢眼。
+func Renamed(t ui.Element) ui.Element {
+	return t.ContentTransition(ui.ContentTransition{Animation: theme.Fade})
+}
+
 // Because 把怎么样了和为什么连成一句，没有原因就只有前半句。
 func Because(what, why string) string {
 	if why == "" {

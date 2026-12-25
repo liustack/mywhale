@@ -133,7 +133,7 @@ func (d *desk) click(t *testing.T, label string) {
 }
 
 // command 做菜单里的一件事，能做才做。
-func (d *desk) command(t *testing.T, id string) bool {
+func (d *desk) command(t testing.TB, id string) bool {
 	t.Helper()
 	for _, g := range d.win.Commands() {
 		for _, c := range g.Commands {

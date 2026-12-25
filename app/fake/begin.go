@@ -55,7 +55,29 @@ func (t talks) Begin(d chat.Draft) (int64, error) {
 		w.Alter(id, func(k *whales.Whale) { k.State, k.Doing, k.Wait = whales.Idle, "", "" })
 		t.settle(id, e.ID, true)
 	})
+	if m := about(d.Text); m.name != "" {
+		w.after(joining+20, func() { w.TakeOn(id, m.name, m.duty) })
+	}
 	return id, nil
+}
+
+// topic 是演示里听得懂的一件事：听见 about 就回 says，给自己起名字。
+type topic struct{ about, name, duty, says string }
+
+var knows = []topic{
+	{"东京", "全家去东京", "三月底全家去东京玩五天", "好。先定三件事：几个人，有没有老人孩子，想住热闹的地方还是安静的地方。你答完，我先排一版五天的给你看。"},
+	{"对账", "月底对账", "每个月底对账，对不上的列出来", "好。把上个月的对账单和流水放进来，我先对一遍，对不上的列给你看。没问题的话，以后每个月最后一天我自己对。"},
+	{"口语", "早上练口语", "每天早上陪我练二十分钟英语口语", "好，每天早上二十分钟。先说说你最近一次用英语是在哪，说了什么，我听听从哪开始。"},
+	{"面包", "学做面包", "教会我做天然酵种面包", "好，先养酵种，要一个星期左右。\n\n1. 今天：50 克全麦粉加 50 克水，搅匀，盖上，放在暖和的地方。\n2. 第二天起：每天倒掉一半，再加同样多的粉和水。\n3. 喂完四到六小时能涨一倍，就能用了。\n\n你家里现在大概多少度？天冷要多等两天。"},
+}
+
+func about(text string) topic {
+	for _, m := range knows {
+		if strings.Contains(text, m.about) {
+			return m
+		}
+	}
+	return topic{}
 }
 
 // enrol 加一头鲸鱼，拿着锁叫。
@@ -106,4 +128,18 @@ func (d desk) Proposed(id int64) int64 {
 		return p.whale
 	}
 	return 0
+}
+
+// TakeOn 是一头鲸鱼给自己起名字，写下负责什么。空着的那样不动。头一回是它自己起的，后来是你要它改的。
+func (w *World) TakeOn(id int64, name, duty string) {
+	w.mu.Lock()
+	k := w.whale(id)
+	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != ""}
+	k.Name, k.Duty = cmp.Or(name, k.Name), cmp.Or(duty, k.Duty)
+	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
+	e.Text, e.Detail = m.Words()
+	e = w.add(id, e)
+	w.mu.Unlock()
+	w.emit(id, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
 }

@@ -1,0 +1,114 @@
+package whales
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
+)
+
+// Matter 是一头鲸鱼给自己写下的：叫什么，负责什么。这一回没动的那样空着。
+type Matter struct {
+	Name, Duty string
+	Again      bool // 原来就有名字，是你要它改的
+}
+
+// Words 是对话里那一行的两排字，底下一排可以没有。
+func (m Matter) Words() (top, under string) {
+	switch {
+	case m.Name == "":
+		return locales.OneThingLooksAfter(m.Duty), ""
+	case m.Again:
+		top = locales.OneThingRenamed(m.Name)
+	default:
+		top = locales.OneThingNamed(m.Name)
+	}
+	if m.Duty != "" {
+		under = locales.OneThingLooksAfter(m.Duty)
+	}
+	return top, under
+}
+
+// Said 是对话里那一行开头的那句。
+func (m Matter) Said() string { top, _ := m.Words(); return top }
+
+// Amending 是对话里那一行改到一半的样子。滚走了再回来，写的字还在。
+type Amending struct {
+	on *ui.Signal[bool]
+	f  *form
+}
+
+// NewAmending 做一个没在改的。
+func NewAmending() *Amending { return &Amending{on: ui.NewSignal(false)} }
+
+// MatterLine 是对话里「已命名为…」那一行。latest 报告它是不是最近的一行：最近的写着这头鲸鱼此刻的
+// 名字和负责什么，点一下就地改，更早的只是历史，写着当时的。
+// still 在那一行变高变矮之前叫，点的地方不从鼠标底下跑掉。done 是改完了，焦点该回去了。
+func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done func()) {
+	now := func() Matter {
+		if !latest() {
+			return was
+		}
+		k, m := r.Find(id), was
+		if m.Name != "" {
+			m.Name = k.Name
+		}
+		if m.Duty != "" {
+			m.Duty = k.Duty
+		}
+		if m == (Matter{Again: m.Again}) { // 只写了负责什么，后来又被你清空了
+			return was
+		}
+		return m
+	}
+	top := func() string { return now().Said() }
+	under := func() string { _, u := now().Words(); return u }
+	said := func() {
+		ui.Show(func() bool { return under() != "" }, func() { kit.Plainly(under) })
+	}
+	column := s.Of(s.Align(s.Center), s.Gap(theme.Hair), s.MaxWidth(s.Percent(theme.BubbleShare)))
+	box := ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}))
+	box.Children(func() {
+		ui.DynamicOn(func() [2]bool { return [2]bool{latest(), a.on.Get()} }, func(at [2]bool) {
+			switch {
+			case !at[0]:
+				ui.Column().Style(column).Role(ui.RoleStatus).Children(func() { kit.Plainly(top); said() })
+			case at[1]:
+				a.f.card()
+				// 小窗口里它会长到输入框底下去，跟着它长，露全。底下多露一截，它是最后一条时就到了底，
+				// 「回到最新」不会压在「存储」上。
+				ui.Watch(box.Size().Get, func(z, _ ui.Size) { box.Reveal(ui.Rect{W: z.Width, H: z.Height + theme.LG}) })
+			default:
+				ui.ButtonBase().Label(func() string { return kit.Say(top(), under(), locales.CommonEdit()) }).OnClick(func() {
+					still()
+					shut := func() { still(); a.on.Set(false); done() }
+					a.f = newForm(r, id, shut)
+					a.f.cancel = shut
+					a.on.Set(true)
+				}).Group().Style(column, s.Radius(theme.RadiusControl), s.Direction(s.Vertical), s.Pressed(s.Opacity(theme.Dimmed))).Children(func() {
+					ui.Row().Style(s.Position(s.Relative), s.MaxWidth(s.Fill)).Children(func() {
+						kit.Renamed(kit.Plainly(top))
+						// 挂在外面，出来的时候那句话不挪窝。
+						ui.Text(locales.CommonEdit).Style(theme.Note, theme.OneLine, s.TextColor(theme.Link), s.Position(s.Absolute), s.Left(s.Fill), s.MarginLeft(theme.SM),
+							s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)), ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true})).AccessHidden(true)
+					})
+					said()
+				})
+			}
+		})
+	})
+}
+
+// card 是就地改的那张小卡片。
+func (f *form) card() {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), kit.Arrive).Role(ui.RoleGroup).Label(locales.CommonEditTitle(f.was.Name)).Children(func() {
+		kit.Card(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.MD)).Children(func() {
+				f.fields(false)
+				kit.Choices(f.choices)
+			})
+		})
+	})
+	ui.Shortcut(0, ui.KeyEscape, f.cancel)
+}

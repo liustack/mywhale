@@ -86,6 +86,9 @@ func TestAWhaleSaysThatItNamedItself(t *testing.T) {
 		var got []string
 		for _, e := range r.sv.Conversations.Entries(id, 0, 50) {
 			if e.Kind == chat.Notice {
+				if e.Matter == nil {
+					t.Errorf("%s 那一行就地改不了", e.Text)
+				}
 				got = append(got, e.Text+"/"+e.Detail)
 			}
 		}

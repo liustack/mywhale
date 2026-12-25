@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 )
 
@@ -30,6 +31,7 @@ type line struct {
 	done  *ui.Signal[bool]
 	open  *ui.Signal[bool] // 工具活动展开了没有
 	prev  *ui.Signal[*line]
+	named *whales.Amending // 起名那一行改到一半的样子
 	el    ui.Element
 	fresh bool // 刚刚变过，还没画出来
 	heard int  // 正文念到哪了，读屏用
@@ -39,7 +41,7 @@ func newLine(e Entry, prev *line) *line {
 	return &line{
 		id: e.ID, kind: e.Kind, entry: ui.NewSignalFunc(e, nil), rev: ui.NewSignal(0),
 		text: ui.NewSignal(e.Text), done: ui.NewSignal(!e.Writing),
-		open: ui.NewSignal(false), prev: ui.NewSignal(prev), heard: len(e.Text),
+		open: ui.NewSignal(false), named: whales.NewAmending(), prev: ui.NewSignal(prev), heard: len(e.Text),
 	}
 }
 
@@ -386,6 +388,16 @@ func (t *Thread) EntryOf(task int64) int64 {
 		}
 	}
 	return 0
+}
+
+// lastNamed 报告一条是不是最近的一次起名。
+func (t *Thread) lastNamed(id int64) bool {
+	for _, l := range slices.Backward(t.lines.Get()) {
+		if l.kind == Notice && l.entry.Get().Matter != nil {
+			return l.id == id
+		}
+	}
+	return false
 }
 
 // last 报告一条是不是最后一条。

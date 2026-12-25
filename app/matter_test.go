@@ -1,0 +1,213 @@
+package app_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
+)
+
+// taken 是一头刚用一句话建好、已经给自己起了名字的鲸鱼。
+func taken(t testing.TB, o setup) (d *desk, id int64) {
+	d = calm(t, o, fake.Main)
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("想学会做天然酵种面包")
+	d.press(0, ui.KeyEnter)
+	all := d.pod()
+	id = all[len(all)-1].ID
+	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
+	d.Advance(time.Second)
+	return d, id
+}
+
+func (d *desk) whale(id int64) whales.Whale { return d.win.Roster.Peek(id) }
+
+// 鲸鱼给自己起了名字，左栏、胶囊、右栏、输入框一起跟着变，对话里多安静的一行。你正打着的字和光标都不动。
+func TestAWhaleNamesItself(t *testing.T) {
+	d := calm(t, setup{}, fake.Main)
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("想学会做天然酵种面包")
+	d.press(0, ui.KeyEnter)
+	all := d.pod()
+	id := all[len(all)-1].ID
+	d.Type("家里只有一个")
+	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
+	for range 30 {
+		d.Frame()
+		if _, ok := d.focused(); !ok {
+			t.Fatal("改名的时候焦点不见了")
+		}
+	}
+	d.Type("小烤箱")
+	if got := d.world.Services().Conversations.Draft(id); got != "家里只有一个小烤箱" {
+		t.Errorf("正打着的字变成了 %q", got)
+	}
+	if d.holds() != "跟学做面包说" || !strings.HasPrefix(d.title(t), "学做面包") {
+		t.Errorf("输入框是 %q，胶囊是 %q", d.holds(), d.title(t))
+	}
+	for _, want := range []string{"已命名为「学做面包」", "负责：教会我做天然酵种面包"} {
+		if !d.HasText(want) {
+			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
+		}
+	}
+	d.tidy(t)
+}
+
+// 那一行上点一下就地改，不开窗口。回车存，改完光标回到输入框。
+func TestTheNamingLineIsEditedInPlace(t *testing.T) {
+	d, id := taken(t, setup{})
+	d.tap(t, "已命名为「学做面包」")
+	if d.holds() != "名字" {
+		t.Fatalf("焦点在 %q", d.holds())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("酵种")
+	d.press(0, ui.KeyTab)
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("养一缸酵种")
+	d.press(0, ui.KeyEnter)
+	if k := d.whale(id); k.Name != "酵种" || k.Duty != "养一缸酵种" {
+		t.Errorf("改成了 %+v", k)
+	}
+	if !d.HasText("已命名为「酵种」") || !d.HasText("负责：养一缸酵种") || d.HasText("已命名为「学做面包」") {
+		t.Errorf("那一行写着 %q", d.Texts())
+	}
+	if d.holds() != "跟酵种说" {
+		t.Errorf("改完焦点在 %q", d.holds())
+	}
+	d.tidy(t)
+}
+
+// 窗口再小、字再大，就地改的那张卡片打开时看得见：放得下就露全，放不下先露你要写的那一格。
+func TestTheFormOpensInSight(t *testing.T) {
+	for _, size := range []float32{0, theme.TextSizes[len(theme.TextSizes)-1]} {
+		d, _ := taken(t, setup{w: theme.WindowMinWidth, h: theme.WindowMinHeight, saved: app.Saved{TextSize: size}})
+		d.tap(t, "已命名为「学做面包」")
+		d.Advance(settle)
+		must := "存储"
+		if size != 0 {
+			must = "名字" // 整张放不下，先露你正写着的那一格
+		}
+		got, ok := d.starts(must)
+		foot, _ := d.starts("跟学做面包说")
+		if !ok || got.Bounds.Y < theme.BarHeight || got.Bounds.Y+got.Bounds.H > foot.Bounds.Y {
+			t.Errorf("字号 %v，「%s」在 %v，输入框在 %v", size, must, got.Bounds, foot.Bounds)
+		}
+		if down, ok := d.starts("回到最新"); ok && size == 0 {
+			t.Errorf("字号 %v，「回到最新」压在卡片上：%v", size, down.Bounds)
+		}
+	}
+}
+
+// Esc 是不改了，在哪一格、在按钮上按都一样。
+func TestEscapeLeavesTheNameAlone(t *testing.T) {
+	for tabs := range 4 {
+		d, id := taken(t, setup{})
+		d.tap(t, "已命名为「学做面包」")
+		d.Type("乱写")
+		for range tabs {
+			d.press(0, ui.KeyTab)
+		}
+		on := d.holds()
+		d.press(0, ui.KeyEscape)
+		if k := d.whale(id); k.Name != "学做面包" || !d.HasText("已命名为「学做面包」") || d.holds() != "跟学做面包说" {
+			t.Errorf("在「%s」按 Esc 以后叫 %q，焦点在 %q", on, k.Name, d.holds())
+		}
+	}
+}
+
+// 没改成不许显示成改成了：原因写在格子底下，写的字留着，别处还是原来的名字。
+func TestANameThatWasRefused(t *testing.T) {
+	d, id := taken(t, setup{})
+	d.tap(t, "已命名为「学做面包」")
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("小鲸")
+	d.press(0, ui.KeyEnter)
+	if !d.HasText("已经有一头叫这个名字了") {
+		t.Fatalf("没说为什么：%q", d.Texts())
+	}
+	if d.whale(id).Name != "学做面包" || !strings.HasPrefix(d.title(t), "学做面包") || d.holds() != "名字" {
+		t.Errorf("叫 %q，胶囊是 %q，焦点在 %q", d.whale(id).Name, d.title(t), d.holds())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("做面包")
+	d.press(0, ui.KeyEnter)
+	if d.whale(id).Name != "做面包" {
+		t.Errorf("再存一次，叫 %q", d.whale(id).Name)
+	}
+}
+
+// 你只改了负责什么，它这时候自己换了名字，存的时候不能把旧名字写回去。
+func TestSavingOnlyWhatYouChanged(t *testing.T) {
+	d, id := taken(t, setup{})
+	d.tap(t, "已命名为「学做面包」")
+	if err := d.world.Services().Whales.Rename(id, "欧包"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	d.press(0, ui.KeyTab)
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("只做欧包")
+	d.press(0, ui.KeyEnter)
+	if k := d.whale(id); k.Name != "欧包" || k.Duty != "只做欧包" {
+		t.Errorf("存成了 %+v", k)
+	}
+}
+
+// 后来又改过名，只有最近那一行能改，旧的是历史，写着当时的。
+func TestOnlyTheLatestNamingLineIsLive(t *testing.T) {
+	d, id := taken(t, setup{})
+	d.world.TakeOn(id, "欧包", "")
+	d.Advance(time.Second)
+	if !d.HasText("已命名为「学做面包」") || !d.HasText("已改名为「欧包」") {
+		t.Fatalf("对话里是 %q", d.Texts())
+	}
+	lines := slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool {
+		return a.Role != ui.RoleButton || !strings.Contains(a.Name, "已命名为") && !strings.Contains(a.Name, "已改名为")
+	})
+	if len(lines) != 1 || !strings.HasPrefix(lines[0].Name, "已改名为「欧包」") {
+		t.Errorf("能点的是 %+v", lines)
+	}
+}
+
+// 不用鼠标也改得了：从输入框往回走到那一行，按空格。
+func TestTheNamingLineByKeyboard(t *testing.T) {
+	d, _ := taken(t, setup{})
+	d.UseScreenReader()
+	for range 12 {
+		d.press(ui.Shift, ui.KeyTab)
+		if strings.HasPrefix(d.holds(), "已命名为「学做面包」") {
+			d.press(0, ui.KeySpace)
+			if d.holds() != "名字" {
+				t.Errorf("按空格以后焦点在 %q", d.holds())
+			}
+			return
+		}
+	}
+	t.Error("键盘走不到那一行")
+}
+
+// 编辑鲸鱼那个窗口存不成也留着，名字最长和引擎一样。
+func TestTheEditWindow(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("小鲸")
+	d.press(0, ui.KeyEnter)
+	if !d.HasText("已经有一头叫这个名字了") || !d.HasText("编辑「东京之行」") {
+		t.Fatalf("没存成却关了，或者没说为什么：%q", d.Texts())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type(strings.Repeat("长", 60))
+	d.press(0, ui.KeyEnter)
+	if n := len([]rune(d.whale(fake.Tokyo).Name)); n != 20 {
+		t.Errorf("名字有 %d 个字", n)
+	}
+}

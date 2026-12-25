@@ -176,12 +176,11 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 		}
 		return 1
 	})).Children(func() {
-		ui.DynamicOn(func() string { return k.Get().Name }, func(name string) {
-			Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)
-		})
+		name := func() string { return k.Get().Name }
+		Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-				ui.Text(func() string { return k.Get().Name }).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
+				kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
 				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Focused()} }, func(on [2]bool) {
 					if on[0] {
 						kit.Icon("pin.fill", theme.IconTick, ui.Untrack(ink(theme.Tertiary)))

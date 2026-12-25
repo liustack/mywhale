@@ -123,7 +123,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.jump = newJump()
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.foot, Found: w.find.marks,
+		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.foot, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
@@ -742,9 +742,10 @@ func (w *Window) capsule(most func() s.Length) {
 	k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
 	who := func() {
 		inside(func() {
-			ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look} }, func(who whales.Whale) {
-				whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceSmall)
-				ui.Text(who.Name).Style(theme.Headline, theme.OneLine, s.Shrink(0))
+			ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Look: k().Look} }, func(who whales.Whale) {
+				name := func() string { return k().Name }
+				whales.Face(who.Look, name, func() whales.State { return k().State }, theme.FaceSmall)
+				kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.Shrink(0))
 				ui.Show(func() bool { return w.doing(k()) != "" }, func() {
 					ui.Text(func() string { return w.doing(k()) }).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
 				})

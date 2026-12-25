@@ -32,6 +32,8 @@ type Stage struct {
 	Shelf   artifacts.Shelf
 	Peek    *artifacts.Peek
 	Now     func() time.Time
+	// Roster 让起名那一行能就地改，nil 就只写着。
+	Roster *whales.Roster
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
@@ -247,6 +249,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.files(t, e.Files)
 					})
 				case Notice:
+					if e.Matter != nil && v.Roster != nil {
+						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(l.id) }, l.named, t.still, t.Focus)
+						return
+					}
 					notice(t, e)
 				}
 			})

@@ -93,21 +93,30 @@ func MenuFace(l Look) *mygo.MenuIcon {
 const menuFace = 32
 
 // Face 画一头鲸鱼的头像，size 见方。状态变了，它从现在的姿势游到新的姿势，在忙就轻轻晃。
-func Face(l Look, name string, st func() State, size float32) ui.Element {
+func Face[N naming](l Look, name N, st func() State, size float32) ui.Element {
 	return face(l, name, st, size, true)
 }
 
 // Still 同 Face，只是不晃，给一排里好几头的地方用。
-func Still(l Look, name string, st func() State, size float32) ui.Element {
+func Still[N naming](l Look, name N, st func() State, size float32) ui.Element {
 	return face(l, name, st, size, false)
 }
 
-func face(l Look, name string, st func() State, size float32, sways bool) ui.Element {
+// naming 是名字的两种给法：定死的，或者会跟着变的。变的时候只换名字，头像不重画。
+type naming interface{ string | func() string }
+
+func face[N naming](l Look, called N, st func() State, size float32, sways bool) ui.Element {
+	name := func() string {
+		if fn, ok := any(called).(func() string); ok {
+			return fn()
+		}
+		return any(called).(string)
+	}
 	el := ui.Box().Style(s.Size(size), s.Shrink(0)).Role(ui.RoleImage).Label(func() string {
-		if name == "" {
+		if name() == "" {
 			return locales.WhaleNameless()
 		}
-		return kit.Say(name, StateName(st()))
+		return kit.Say(name(), StateName(st()))
 	})
 	state := ui.NewMemo(st)
 	pose := func() avatar.Pose { return portrait(l, state.Get(), int(size)).Pose }
@@ -121,15 +130,15 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 		return 0
 	}, theme.Quick)
 	// 画的时候只用 now：小窗口淡出去的那几帧，state 已经跟着它的视图释放了，头像还要接着画。
-	now := ui.Untrack(state.Get)
+	now, of := ui.Untrack(state.Get), ui.Untrack(name)
 	el.Draw(func(pt *ui.Painter, r ui.Rect) {
 		p := portrait(l, now, int(math.Round(float64(r.W*pt.Scale()))))
 		at := avatar.Pose{X: float64(x.Peek()), Y: float64(y.Peek()), Turn: float64(turn.Peek())}
 		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at, sways) })
-		badge(pt, r, name, pin.Peek())
+		badge(pt, r, of, pin.Peek())
 	})
 	ui.Effect(func() {
-		now = state.Get()
+		now, of = state.Get(), name()
 		x.Get()
 		y.Get()
 		turn.Get()

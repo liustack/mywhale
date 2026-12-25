@@ -139,8 +139,10 @@ func notice(e *chat.Entry, n engine.Notice) {
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
 		e.Notice = chat.NoticeError
 	case engine.NoticeMatter:
-		if n.Matter != nil && n.Matter.Name != n.Matter.WasName && n.Matter.Duty != n.Matter.WasDuty {
-			e.Detail = locales.OneThingLooksAfter(oneLine(n.Matter.Duty))
+		if n.Matter != nil {
+			m := settled(*n.Matter)
+			e.Matter = &m
+			e.Text, e.Detail = m.Words()
 		}
 	case engine.NoticeMemory:
 		if n.Memory == nil {

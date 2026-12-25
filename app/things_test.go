@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -30,7 +31,7 @@ func calm(t testing.TB, o setup, whale int64) *desk {
 	if o.world == nil {
 		o.world = fake.Calm(func() time.Time { return noon }, 40)
 	}
-	o.saved = app.Saved{Whale: whale}
+	o.saved.Whale = whale
 	return open(t, o)
 }
 
@@ -41,6 +42,15 @@ func started(t testing.TB, o setup) *desk {
 	d.Type("想学会做天然酵种面包，从养酵种开始")
 	d.press(0, ui.KeyEnter)
 	return d
+}
+
+// named 是它答过第一句，也给自己起了名字。
+func named(t testing.TB, o setup) (d *desk, id int64) {
+	d = started(t, o)
+	all := d.pod()
+	d.step(500)
+	d.Advance(settle)
+	return d, all[len(all)-1].ID
 }
 
 func things() []thing {
@@ -58,6 +68,31 @@ func things() []thing {
 			return d
 		}},
 		{name: "发出第一句在等", file: "joining", show: started},
+		{name: "鲸鱼起了名字", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := named(t, o); return d }},
+		{name: "鼠标在起名那一行上", file: "named-hover", show: func(t testing.TB, o setup) *desk {
+			d, _ := named(t, o)
+			a, _ := d.starts(whales.Matter{Name: "学做面包"}.Said())
+			d.MoveTo(center(a.Bounds))
+			return d
+		}},
+		{name: "就地改名", file: "renaming", show: func(t testing.TB, o setup) *desk {
+			d, _ := named(t, o)
+			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			return d
+		}},
+		{name: "改名没成", file: "renaming-refused", show: func(t testing.TB, o setup) *desk {
+			d, _ := named(t, o)
+			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			d.press(ui.Cmd, ui.KeyA)
+			d.Type("小鲸")
+			d.press(0, ui.KeyEnter)
+			return d
+		}},
+		{name: "编辑鲸鱼", file: "edit", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.command(t, "rename")
+			return d
+		}},
 		{name: "小鲸提议新开一头", file: "proposed", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.world.Propose()
@@ -81,17 +116,12 @@ func TestTheThingsScreens(t *testing.T) {
 			for _, o := range []struct {
 				name string
 				setup
-			}{{"light", setup{}}, {"dark", setup{dark: true}}, {"small", setup{w: theme.WindowMinWidth, h: theme.WindowMinHeight}}} {
+			}{{"light", setup{}}, {"dark", setup{dark: true}}, {"small", setup{w: theme.WindowMinWidth, h: theme.WindowMinHeight, saved: app.Saved{TextSize: largest}}}} {
 				t.Run(th.name+"/"+tag+"/"+o.name, func(t *testing.T) {
 					apptest.In(t, tag)
 					ui.NewTester(func() {}, 1, 1).Close() // 上一张图的界面定过的语言还记着，清掉
 					o.lang, o.still = tag, true
 					d := th.show(t, o.setup)
-					if o.name == "small" {
-						for d.win.Text.Peek() < largest {
-							d.press(ui.Cmd, ui.KeyEqual)
-						}
-					}
 					d.Advance(time.Second)
 					d.shoot(t, th.file+"-"+tag+"-"+o.name)
 					d.tidy(t)

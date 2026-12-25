@@ -27,6 +27,7 @@ import (
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 )
 
 var errNotFound = errors.New("fake: not found")
@@ -408,6 +409,12 @@ func (p pod) edit(id int64, fn func(k *whales.Whale)) error {
 }
 
 func (p pod) Rename(id int64, name string) error {
+	p.w.mu.Lock()
+	taken := slices.ContainsFunc(p.w.whales, func(k whales.Whale) bool { return k.ID != id && k.Name == name })
+	p.w.mu.Unlock()
+	if taken {
+		return errors.New(locales.ErrorWhaleName())
+	}
 	return p.edit(id, func(k *whales.Whale) { k.Name = name })
 }
 
@@ -514,7 +521,7 @@ func (t talks) settle(whale, id int64, ok bool) {
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
 	if ok {
-		w.Reply(whale, answer)
+		w.Reply(whale, cmp.Or(about(ch.Text).says, answer))
 	}
 }
 

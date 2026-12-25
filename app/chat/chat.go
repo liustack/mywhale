@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/whales"
 )
 
 // Kind 是对话里一条的种类。
@@ -110,9 +111,10 @@ type Entry struct {
 	Handover *Handover
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind
-	Detail   string // 提示的补充，停下时列已经做了什么
-	Undo     bool   // 提示说的那件事能撤销
-	Cut      bool   // 上面那段话写到长度上限被截断了，说一声就接着写
+	Detail   string         // 提示的补充，停下时列已经做了什么
+	Matter   *whales.Matter // 提示说的是鲸鱼给自己起了名字、写下负责什么
+	Undo     bool           // 提示说的那件事能撤销
+	Cut      bool           // 上面那段话写到长度上限被截断了，说一声就接着写
 }
 
 // Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。

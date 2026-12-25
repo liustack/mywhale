@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -81,7 +82,7 @@ func sentence(n engine.Notice) string {
 		return locales.NoticeFolderLater(n.Detail)
 	case engine.NoticeMatter:
 		if n.Matter != nil {
-			return settled(*n.Matter)
+			return settled(*n.Matter).Said()
 		}
 	case engine.NoticeMemory:
 		if n.Memory != nil {
@@ -91,15 +92,15 @@ func sentence(n engine.Notice) string {
 	return locales.NoticeUnknown(string(n.Kind))
 }
 
-// settled 说鲸鱼给自己写了什么：叫什么，管什么事。
-func settled(m engine.Matter) string {
-	switch {
-	case m.Name == m.WasName:
-		return locales.OneThingLooksAfter(oneLine(m.Duty))
-	case m.Quote != "":
-		return locales.OneThingRenamed(m.Name)
+// settled 是鲸鱼给自己写了什么：叫什么，负责什么。没动的空着。
+func settled(m engine.Matter) (out whales.Matter) {
+	if m.Name != m.WasName {
+		out.Name, out.Again = m.Name, m.Quote != ""
 	}
-	return locales.OneThingNamed(m.Name)
+	if m.Duty != m.WasDuty {
+		out.Duty = oneLine(m.Duty)
+	}
+	return out
 }
 
 func remembered(m engine.MemoryChange) string {

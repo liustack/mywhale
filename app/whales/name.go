@@ -14,34 +14,38 @@ import (
 
 // form 是改一头鲸鱼的两格：名字，负责什么。小窗口里和对话里那一行都用它。
 type form struct {
-	r          *Roster
-	id         int64
-	name, duty *ui.Signal[string]
-	wrong      *ui.Signal[string]
-	done       func() // 存好了，或者什么都没改
+	r            *Roster
+	was          Whale // 打开时的样子，存好一样换一样
+	name, duty   *ui.Signal[string]
+	wrong        *ui.Signal[string]
+	done, cancel func()
 }
 
 func newForm(r *Roster, id int64, done func()) *form {
 	k := r.Peek(id)
-	return &form{r: r, id: id, name: ui.NewSignal(k.Name), duty: ui.NewSignal(k.Duty), wrong: ui.NewSignal(""), done: done}
+	return &form{r: r, was: k, name: ui.NewSignal(k.Name), duty: ui.NewSignal(k.Duty), wrong: ui.NewSignal(""), done: done, cancel: done}
 }
 
 // ready 报告能不能存，名字不能空着。
 func (f *form) ready() bool { return strings.TrimSpace(f.name.Get()) != "" }
 
-// save 只存改过的那几样。没存成就把原因写在底下，写的字都留着，再按一次接着存剩下的。
+// save 只存你改过的那几样，你没动的它这时候自己换了，不会被写回去。
+// 没存成就把原因写在底下，写的字都留着，再按一次接着存剩下的。
 func (f *form) save() {
 	name, duty := strings.TrimSpace(f.name.Peek()), strings.Join(strings.Fields(f.duty.Peek()), " ")
 	if name == "" {
 		return
 	}
-	was := f.r.Peek(f.id)
 	var err error
-	if name != was.Name {
-		err = f.r.Pod.Rename(f.id, name)
+	if name != f.was.Name {
+		if err = f.r.Pod.Rename(f.was.ID, name); err == nil {
+			f.was.Name = name
+		}
 	}
-	if err == nil && duty != was.Duty {
-		err = f.r.Pod.SetDuty(f.id, duty)
+	if err == nil && duty != f.was.Duty {
+		if err = f.r.Pod.SetDuty(f.was.ID, duty); err == nil {
+			f.was.Duty = duty
+		}
 	}
 	f.r.Refresh() // 不等通知绕回来
 	if err != nil {
@@ -49,6 +53,12 @@ func (f *form) save() {
 		return
 	}
 	f.done()
+}
+
+// choices 是底下的两颗按钮。
+func (f *form) choices() {
+	kit.Button(locales.CommonCancel(), kit.Plain, f.cancel)
+	kit.Button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
 }
 
 // fields 是那两格，回车都是存。onDuty 是光标先落在负责什么那一格。
@@ -111,9 +121,6 @@ func EditDialog(e *Editing, r *Roster) {
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		kit.Aside(func() { Face(k.Look, k.Name, func() State { return Idle }, theme.FaceBig) }, title, func() { f.fields(e.onDuty) })
-		kit.Choices(func() {
-			kit.Button(locales.CommonCancel(), kit.Plain, func() { e.Open.Set(false) })
-			kit.Button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
-		})
+		kit.Choices(f.choices)
 	})
 }
