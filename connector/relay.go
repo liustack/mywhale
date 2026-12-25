@@ -1,0 +1,332 @@
+package connector
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// RelayConfig is what a Relay works with. Store and Dir must be set.
+type RelayConfig struct {
+	Store *Store
+	// Dir is the folder the connectors may use for a whale. Each has one of its
+	// own in there.
+	Dir func(whaleID int64) string
+	// CallLimit is how long a call may take, 2 minutes when zero.
+	CallLimit time.Duration
+}
+
+// Relay stands between dsh and the connectors: dsh only knows the Relay, which
+// makes the calls. So the keys never get to dsh, and what the user switches off
+// is off with the next call.
+//
+// A connector is started or reached when it is first needed, once for each
+// whale, and all that the whale does at the same time shares it. When it ends
+// the next call starts it anew. No call is made twice.
+type Relay struct {
+	cfg     RelayConfig
+	handler http.Handler
+	ctx     context.Context
+	cancel  context.CancelFunc
+	running sync.WaitGroup
+
+	mu    sync.Mutex
+	lines map[route]*line
+}
+
+// route is where a request leads: a connector as it was when dsh was told of
+// it, for a whale.
+type route struct{ whale, connector, revision int64 }
+
+const relayPath = "/connectors/"
+
+func (r route) String() string { return fmt.Sprintf("%s%d/%d", relayPath, r.connector, r.revision) }
+
+func routeOf(path string, whaleID int64) (route, bool) {
+	rest, ok := strings.CutPrefix(path, relayPath)
+	id, revision, both := strings.Cut(rest, "/")
+	r := route{whale: whaleID}
+	var err1, err2 error
+	r.connector, err1 = strconv.ParseInt(id, 10, 64)
+	r.revision, err2 = strconv.ParseInt(revision, 10, 64)
+	return r, ok && both && err1 == nil && err2 == nil
+}
+
+// line is an open connection to a connector.
+type line struct {
+	up      chan struct{} // closed once it is connected, or will not be
+	over    chan struct{} // closed when nothing of it is left
+	hangUp  context.CancelFunc
+	session *mcp.ClientSession
+	secrets map[string]string
+	err     error
+}
+
+type routeKey struct{}
+
+// NewRelay makes a Relay. Close ends it.
+func NewRelay(cfg RelayConfig) *Relay {
+	if cfg.CallLimit == 0 {
+		cfg.CallLimit = 2 * time.Minute
+	}
+	r := &Relay{cfg: cfg, lines: map[route]*line{}}
+	r.ctx, r.cancel = context.WithCancel(context.Background())
+	r.handler = mcp.NewStreamableHTTPHandler(func(req *http.Request) *mcp.Server {
+		return r.server(req.Context().Value(routeKey{}).(route))
+	}, &mcp.StreamableHTTPOptions{
+		// The answer is a stream, which is kept alive for as long as a call
+		// takes. A call dsh gives up ends here as well.
+		Stateless: true, PropagateRequestCancellation: true,
+	})
+	return r
+}
+
+// Serve answers a request of a whale, whose token was looked at before.
+func (r *Relay) Serve(w http.ResponseWriter, req *http.Request, whaleID int64) {
+	to, ok := routeOf(req.URL.Path, whaleID)
+	if !ok {
+		http.NotFound(w, req)
+		return
+	}
+	r.handler.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), routeKey{}, to)))
+}
+
+// HangUp ends every connection and waits until the programs are gone. The next
+// call starts them anew. Call it when dsh is gone or about to start.
+func (r *Relay) HangUp() {
+	r.mu.Lock()
+	var all []*line
+	for _, l := range r.lines {
+		all = append(all, l)
+	}
+	r.mu.Unlock()
+	for _, l := range all {
+		l.hangUp()
+	}
+	for _, l := range all {
+		<-l.over
+	}
+}
+
+// Close is HangUp for good.
+func (r *Relay) Close() {
+	r.mu.Lock()
+	r.cancel()
+	r.mu.Unlock()
+	r.running.Wait()
+}
+
+// server speaks for one connector. The tools and the calls are taken over from
+// what is behind it.
+func (r *Relay) server(to route) *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: "mywhale-relay", Version: "1"}, &mcp.ServerOptions{
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+	})
+	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if method == "tools/call" {
+				return r.call(ctx, to, req.GetParams().(*mcp.CallToolParamsRaw))
+			}
+			res, err := next(ctx, method, req)
+			if err != nil {
+				return res, err
+			}
+			switch res := res.(type) {
+			case *mcp.InitializeResult:
+				res.Instructions, err = r.instructions(ctx, to)
+			case *mcp.DiscoverResult:
+				res.Instructions, err = r.instructions(ctx, to)
+			case *mcp.ListToolsResult:
+				res.Tools, err = r.tools(ctx, to)
+			}
+			return res, err
+		}
+	})
+	return s
+}
+
+func (r *Relay) instructions(ctx context.Context, to route) (string, error) {
+	_, l, err := r.reach(ctx, to)
+	if err != nil {
+		return "", err
+	}
+	return l.session.InitializeResult().Instructions, nil
+}
+
+// tools gives those the user has seen and lets whales use.
+func (r *Relay) tools(ctx context.Context, to route) ([]*mcp.Tool, error) {
+	c, l, err := r.reach(ctx, to)
+	if err != nil {
+		return nil, err
+	}
+	out := []*mcp.Tool{}
+	for t, err := range l.session.Tools(ctx, nil) {
+		if err != nil {
+			return nil, errors.New(hide(err.Error(), l.secrets))
+		}
+		if have := c.tool(t.Name); have != nil && have.Allowed {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// refusal is an answer the model gets to read.
+func refusal(format string, args ...any) *mcp.CallToolResult {
+	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf(format, args...)}}}
+}
+
+func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
+	c, _, err := r.cfg.Store.follow(ctx, to)
+	if err == nil {
+		if t := c.tool(p.Name); t == nil || !t.Allowed {
+			return refusal("The user has switched this tool off. Go on without it."), nil
+		}
+	}
+	var l *line
+	if err == nil {
+		_, l, err = r.reach(ctx, to)
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		return refusal("The tool was not called: %v", err), nil
+	}
+	limited, cancel := context.WithTimeout(ctx, r.cfg.CallLimit)
+	defer cancel()
+	pass := &mcp.CallToolParams{Name: p.Name}
+	if len(p.Arguments) > 0 {
+		pass.Arguments = p.Arguments
+	}
+	res, err := l.session.CallTool(limited, pass)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case limited.Err() != nil:
+		return refusal("No answer in %v. It may have been done all the same.", r.cfg.CallLimit), nil
+	case err != nil:
+		return refusal("%s", hide(err.Error(), l.secrets)), nil
+	case res.NeedsInput():
+		return refusal("The tool wants to ask something back, which it cannot do here."), nil
+	}
+	if res.IsError {
+		for _, part := range res.Content {
+			if text, ok := part.(*mcp.TextContent); ok {
+				text.Text = hide(text.Text, l.secrets)
+			}
+		}
+	}
+	return res, nil
+}
+
+// errNoRoute is for the model too.
+var errNoRoute = errors.New("the user has switched this connector off or changed it")
+
+// follow gives the connector at the end of a route, if the whale has it at this
+// moment and it is still the one dsh was told of.
+func (s *Store) follow(ctx context.Context, to route) (c Connector, vs []stored, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		cs, err := ofWhale(ctx, tx, to.whale)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(cs, func(c Connector) bool { return c.ID == to.connector && c.revision == to.revision && c.Ready() })
+		if i < 0 {
+			return errNoRoute
+		}
+		c = cs[i]
+		vs, err = values(ctx, tx, c.ID)
+		return err
+	})
+	return c, vs, err
+}
+
+// reach follows a route and gives the connection, which it makes if there is
+// none.
+func (r *Relay) reach(ctx context.Context, to route) (Connector, *line, error) {
+	c, vs, err := r.cfg.Store.follow(ctx, to)
+	if err != nil {
+		return c, nil, err
+	}
+	r.mu.Lock()
+	l := r.lines[to]
+	if l == nil {
+		if r.ctx.Err() != nil {
+			r.mu.Unlock()
+			return c, nil, errors.New("the app is closing")
+		}
+		var ctx context.Context
+		l = &line{up: make(chan struct{}), over: make(chan struct{})}
+		ctx, l.hangUp = context.WithCancel(r.ctx)
+		r.lines[to] = l
+		r.running.Go(func() { r.hold(ctx, to, l, c.Definition, vs) })
+	}
+	r.mu.Unlock()
+	select {
+	case <-l.up:
+		return c, l, l.err
+	case <-ctx.Done():
+		return c, nil, ctx.Err()
+	}
+}
+
+// hold makes a connection and stays with it until it ends.
+func (r *Relay) hold(ctx context.Context, to route, l *line, d Definition, vs []stored) {
+	defer close(l.over)
+	defer l.hangUp()
+	forget := func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.lines[to] == l {
+			delete(r.lines, to)
+		}
+	}
+	w, err := r.connect(ctx, to.whale, l, d, vs)
+	if err != nil {
+		l.err = errors.New(tidy(hide(err.Error(), l.secrets)))
+		forget()
+		close(l.up)
+		return
+	}
+	l.session = w.ClientSession
+	close(l.up)
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		w.Wait() // how it ended shows in the calls
+	}()
+	select {
+	case <-ctx.Done():
+	case <-ended:
+	}
+	w.hangUp()
+	forget()
+	<-ended
+}
+
+func (r *Relay) connect(ctx context.Context, whaleID int64, l *line, d Definition, vs []stored) (w *wire, err error) {
+	if l.secrets, err = r.cfg.Store.secretsOf(vs); err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(r.cfg.Dir(whaleID), d.Name)
+	if d.Transport == Stdio {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	limited, cancel := context.WithTimeout(ctx, r.cfg.Store.cfg.CheckLimit)
+	defer cancel()
+	return r.cfg.Store.dial(limited, d, l.secrets, dir)
+}

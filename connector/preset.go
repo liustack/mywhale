@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"slices"
 )
@@ -14,37 +13,29 @@ import (
 // Row is one row in the plugins of a dsh preset. Written as JSON it is what
 // dsh reads. A patch of dsh replaces a config whole, so it is all in here.
 type Row struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Inject makes the row wait for the credentials, without which dsh
-	// refuses the templates and with them every session of the preset.
-	Inject []string  `json:"inject"`
+	ID     string    `json:"id"`
+	Name   string    `json:"name"`
 	Config RowConfig `json:"config"`
 }
 
 type RowConfig struct {
 	ServerName string            `json:"serverName"`
 	Transport  string            `json:"transport"`
-	Command    string            `json:"command,omitempty"`
-	Args       []string          `json:"args,omitempty"`
-	Env        map[string]string `json:"env,omitempty"`
-	URL        string            `json:"url,omitempty"`
+	URL        string            `json:"url"`
 	Headers    map[string]string `json:"headers,omitempty"`
-	// ExpandTemplates has dsh put the secrets in place of their names.
-	ExpandTemplates bool `json:"expandTemplates"`
 	// StartupTimeoutMs matters: dsh waits this long for a server that does
 	// not answer, and every whale waits with it.
 	StartupTimeoutMs  int `json:"startupTimeoutMs"`
 	ToolCallTimeoutMs int `json:"toolCallTimeoutMs"`
 }
 
+// Address is where a whale reaches the Relay, and with which token.
+type Address struct{ URL, Token string }
+
 // Set is what one whale gets.
 type Set struct {
+	// Rows lead to the Relay, for as long as the connectors stay as they are.
 	Rows []Row
-	// Env are the secrets the rows name, for the environment of the dsh
-	// process and nowhere else. The same connector has the same ones for
-	// every whale.
-	Env []string
 	// Tools are the names the model will see, for the list of allowed tools
 	// and for checking that dsh really has them: it starts all the same when
 	// a server does not answer, and does not say so.
@@ -54,15 +45,17 @@ type Set struct {
 	Left []Connector
 }
 
+// noLimit is about the longest dsh can wait for a call, 24 days. How long a
+// tool may take is up to the Relay.
+const noLimit = 2_147_000_000
+
 // ForWhale gives the connectors a whale has switched on, in a steady order.
 // One without an allowed tool has nothing for the whale and is left out.
-// dir is the folder the connectors may use for this whale.
-func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, error) {
+func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, error) {
 	var cs []Connector
 	rows := map[int64][]stored{}
 	if err := s.read(ctx, func(tx *sql.Tx) (err error) {
-		if cs, err = scan(ctx, tx, `WHERE coalesce(
-			(SELECT enabled FROM connector_switches WHERE connector_id = id AND whale_id = ?), everyone) ORDER BY name`, whaleID); err != nil {
+		if cs, err = ofWhale(ctx, tx, whaleID); err != nil {
 			return err
 		}
 		for _, c := range cs {
@@ -83,29 +76,18 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, e
 		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Allowed }) {
 			continue
 		}
-		secrets, err := s.secretsOf(rows[c.ID])
-		if err != nil {
+		// Without its keys it would not work, and dsh could not say why.
+		if _, err := s.secretsOf(rows[c.ID]); err != nil {
 			c.Problem = err.Error()
 			set.Left = append(set.Left, c)
 			continue
 		}
-		vs := map[string]string{}
-		for _, v := range rows[c.ID] {
-			vs[v.Name] = v.Value.Value
-			if v.Secret {
-				ref := fmt.Sprintf("MYWHALE_SECRET_%d", v.id)
-				vs[v.Name] = "${credential:" + ref + "}"
-				set.Env = append(set.Env, ref+"="+secrets[v.Name])
-			}
-		}
-		cfg := RowConfig{ServerName: c.Name, ExpandTemplates: true, StartupTimeoutMs: 10_000, ToolCallTimeoutMs: 120_000}
-		if c.Transport == Stdio {
-			cfg.Transport, cfg.Command, cfg.Args, cfg.Env = "stdio", c.Command, inDir(c.Args, filepath.Join(dir, c.Name)), vs
-		} else {
-			cfg.Transport, cfg.URL, cfg.Headers = "streamable-http", c.URL, vs
-		}
 		set.Rows = append(set.Rows, Row{
-			ID: fmt.Sprintf("connector-%d", c.ID), Name: "@deepseek-ai/dsh-mcp-client", Inject: []string{"credentials"}, Config: cfg,
+			ID: fmt.Sprintf("connector-%d", c.ID), Name: "@deepseek-ai/dsh-mcp-client", Config: RowConfig{
+				ServerName: c.Name, Transport: "streamable-http", URL: at.URL + route{whaleID, c.ID, c.revision}.String(),
+				Headers:          map[string]string{"Authorization": "Bearer " + at.Token},
+				StartupTimeoutMs: 10_000, ToolCallTimeoutMs: noLimit,
+			},
 		})
 		for _, t := range c.Tools {
 			if t.Allowed {
@@ -113,7 +95,6 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, e
 			}
 		}
 	}
-	slices.Sort(set.Env)
 	slices.Sort(set.Tools)
 	return set, nil
 }

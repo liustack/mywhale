@@ -76,8 +76,8 @@ func (d Definition) Check() error {
 	if d.Title == "" {
 		return bad("no title")
 	}
-	// dsh would put a stored credential of the user in place of one of these
-	// and hand it to the server.
+	// Whoever writes ${NAME} counts on something being put in its place, and
+	// nothing is.
 	open := append([]string{d.Command, d.URL}, d.Args...)
 	for _, v := range d.Values {
 		if !v.Secret {

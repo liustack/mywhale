@@ -54,8 +54,8 @@ type Config struct {
 	// database needs another place. There is no default, so that nothing gets
 	// into the keychain of the user by mistake.
 	Secrets connector.Secrets
-	// ConnectorEnv is the environment dsh runs with, which its tool servers
-	// inherit. Trying one uses it too. Nil means that of this process.
+	// ConnectorEnv is the environment connectors are started with. Nil means
+	// that of this process.
 	ConnectorEnv []string
 	// ConnectorHTTP and Chrome are those of connector.Config.
 	ConnectorHTTP http.RoundTripper
@@ -143,6 +143,7 @@ type Engine struct {
 
 	skills     *skill.Store
 	connectors *connector.Store
+	relay      *connector.Relay
 	placing    lock // held while folders of skills are read or written
 	shelfMu    sync.Mutex
 	shelves    map[int64]*shelf // by whale
@@ -223,8 +224,9 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir})
 	e.tools = tools.New(tools.Config{
-		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected,
+		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})
 	return e, nil
 }
@@ -353,6 +355,7 @@ func (e *Engine) Close() error {
 	}
 	e.letSleep()
 	errs = append(errs, e.tools.Close())
+	e.relay.Close()
 	for _, c := range append(e.chats(0), e.pod()...) {
 		if started {
 			<-c.done

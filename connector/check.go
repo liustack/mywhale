@@ -21,7 +21,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Check tries the connector now: it connects the way dsh will and asks for the
+// Check tries the connector now: it connects the way a Relay will and asks for the
 // tools. What it finds is stored, a failure as Problem. The error is only for
 // a check that could not be made or stored. It costs no model call and calls
 // no tool.
@@ -48,11 +48,7 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 	}
 	problem := ""
 	if err != nil {
-		problem = err.Error()
-		for _, secret := range secrets {
-			problem = strings.ReplaceAll(problem, secret, "[secret]")
-		}
-		problem = cmp.Or(tidy(problem), "unknown")
+		problem = cmp.Or(tidy(hide(err.Error(), secrets)), "unknown")
 	}
 
 	list, err := json.Marshal(tools)
@@ -83,61 +79,25 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string) (tools []Tool, err error) {
 	limited, cancel := context.WithTimeout(ctx, s.cfg.CheckLimit)
 	defer cancel()
-	for i, v := range d.Values {
-		if v.Secret {
-			d.Values[i].Value = secrets[v.Name]
-		}
-	}
-	var transport mcp.Transport
-	said := func() string { return "" }
-	if d.Transport == Stdio {
-		dir, err := os.MkdirTemp("", "mywhale-check-")
-		if err != nil {
-			return nil, err
-		}
-		defer os.RemoveAll(dir)
-		cmd, err := s.command(d, dir)
-		if err != nil {
-			return nil, err
-		}
-		// Servers started through npx and the like are children of children.
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		defer func() {
-			if cmd.Process != nil {
-				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			}
-		}()
-		errs := &tail{}
-		cmd.Stderr, said = errs, errs.String
-		transport = &mcp.CommandTransport{Command: cmd, TerminateDuration: time.Second}
-	} else {
-		transport = &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
-			Transport: withHeaders{d.Values, s.cfg.HTTP},
-			// The headers would go along to wherever it points.
-			CheckRedirect: func(r *http.Request, _ []*http.Request) error {
-				return fmt.Errorf("the address moved to %s: use that one", r.URL)
-			},
-		}}
-	}
-	defer func() {
-		if err == nil {
-			return
-		}
-		if limited.Err() != nil && ctx.Err() == nil {
-			err = fmt.Errorf("no answer in %v", s.cfg.CheckLimit)
-		}
-		if text := strings.TrimSpace(said()); text != "" {
-			err = fmt.Errorf("%w\n%s", err, text)
-		}
-	}()
-	session, err := mcp.NewClient(&mcp.Implementation{Name: ours, Version: "1"}, nil).Connect(limited, transport, nil)
+	dir, err := os.MkdirTemp("", "mywhale-check-")
 	if err != nil {
 		return nil, err
 	}
-	defer session.Close()
-	for t, err := range session.Tools(limited, nil) {
+	defer os.RemoveAll(dir)
+	w, err := s.dial(limited, d, secrets, dir)
+	if err != nil {
+		if limited.Err() != nil && ctx.Err() == nil {
+			err = fmt.Errorf("no answer in %v: %w", s.cfg.CheckLimit, err)
+		}
+		return nil, err
+	}
+	defer w.hangUp()
+	for t, err := range w.Tools(limited, nil) {
 		if err != nil {
-			return nil, err
+			if limited.Err() != nil && ctx.Err() == nil {
+				err = fmt.Errorf("no answer in %v", s.cfg.CheckLimit)
+			}
+			return nil, w.explain(err)
 		}
 		if slices.ContainsFunc(tools, func(have Tool) bool { return have.Name == t.Name }) {
 			return nil, fmt.Errorf("it offers two tools named %s, which dsh refuses", t.Name)
@@ -148,7 +108,79 @@ func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string
 	return tools, nil
 }
 
-// scrubbed are the variables dsh takes out before it starts a server.
+// wire is a connection to a server and what is behind it.
+type wire struct {
+	*mcp.ClientSession
+	cmd  *exec.Cmd // nil for a server by URL
+	said *tail
+}
+
+// hangUp ends the connection, and the program with everything it started.
+func (w *wire) hangUp() {
+	if w.ClientSession != nil {
+		w.Close() // it ends the program if it can
+	}
+	if w.cmd != nil && w.cmd.Process != nil {
+		// Servers started through npx and the like are children of children.
+		syscall.Kill(-w.cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+// explain adds to an error what the program said last.
+func (w *wire) explain(err error) error {
+	if text := strings.TrimSpace(w.said.String()); text != "" {
+		return fmt.Errorf("%w\n%s", err, text)
+	}
+	return err
+}
+
+// dial connects to a server. ctx only limits how long that may take. dir is the
+// folder a program runs in and may use.
+func (s *Store) dial(ctx context.Context, d Definition, secrets map[string]string, dir string) (*wire, error) {
+	d.Values = slices.Clone(d.Values)
+	for i, v := range d.Values {
+		if v.Secret {
+			d.Values[i].Value = secrets[v.Name]
+		}
+	}
+	w := &wire{said: &tail{}}
+	var transport mcp.Transport
+	if d.Transport == Stdio {
+		cmd, err := s.command(d, dir)
+		if err != nil {
+			return nil, err
+		}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Stderr, w.cmd = w.said, cmd
+		transport = &mcp.CommandTransport{Command: cmd, TerminateDuration: 5 * time.Second}
+	} else {
+		transport = &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
+			Transport: withHeaders{d.Values, s.cfg.HTTP},
+			// The headers would go along to wherever it points.
+			CheckRedirect: func(r *http.Request, _ []*http.Request) error {
+				return fmt.Errorf("the address moved to %s: use that one", r.URL)
+			},
+		}}
+	}
+	// Nobody here could answer a server that asks something back.
+	client := mcp.NewClient(&mcp.Implementation{Name: ours, Version: "1"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
+	var err error
+	if w.ClientSession, err = client.Connect(ctx, transport, nil); err != nil {
+		w.hangUp()
+		return nil, w.explain(err)
+	}
+	return w, nil
+}
+
+// hide takes secrets out of a text.
+func hide(text string, secrets map[string]string) string {
+	for _, secret := range secrets {
+		text = strings.ReplaceAll(text, secret, "[secret]")
+	}
+	return text
+}
+
+// scrubbed are variables a server has no business with.
 var scrubbed = regexp.MustCompile(`(?i)KEY|PASSWORD|SECRET|TOKEN|^DSH_`)
 
 func (s *Store) command(d Definition, dir string) (*exec.Cmd, error) {

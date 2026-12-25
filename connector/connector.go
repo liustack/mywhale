@@ -3,13 +3,13 @@
 // their definitions, which whale has which one, the tools each was found to
 // offer at the last check, and the rows that make dsh connect them.
 //
-// Secrets go to the keychain and never to the database. The rows for dsh name
-// them, and their values come apart, as environment for the dsh process.
+// Secrets go to the keychain and never to the database, nor to dsh.
 //
-// The package does not start dsh or write its configuration, does not pass on
-// tool calls, and does not ask the user before one: dsh calls these tools
-// without asking for approval, so what a whale must not do has to be blocked
-// here. It does not know whales beyond their numbers.
+// dsh does not reach a connector by itself. It is told of the Relay, which calls
+// the tools and keeps to what the user allows.
+//
+// The package does not start dsh or write its configuration. It does not know
+// whales beyond their numbers.
 package connector
 
 import (
@@ -111,6 +111,14 @@ type Connector struct {
 	revision int64
 }
 
+// tool gives the one of a name, nil when the last check did not find it.
+func (c Connector) tool(name string) *Tool {
+	if i := slices.IndexFunc(c.Tools, func(t Tool) bool { return t.Name == name }); i >= 0 {
+		return &c.Tools[i]
+	}
+	return nil
+}
+
 // Ready says whether whales can have the connector: it answered as it is now.
 func (c Connector) Ready() bool { return !c.CheckedAt.IsZero() && c.Problem == "" }
 
@@ -125,13 +133,13 @@ type New struct {
 type Config struct {
 	Now     func() time.Time
 	Secrets Secrets
-	// Env is the environment dsh will be started with. A check starts
-	// programs with it too. Nil means that of this process.
+	// Env is the environment programs are started with. Nil means that of this
+	// process.
 	Env []string
-	// CheckLimit is how long a check may take, 2 minutes when zero: the first
+	// CheckLimit is how long a check may take, or to connect, 2 minutes when zero: the first
 	// start of a program may have to download it.
 	CheckLimit time.Duration
-	// HTTP is how a check reaches a server by URL, http.DefaultTransport when
+	// HTTP is how a server is reached by URL, http.DefaultTransport when
 	// nil.
 	HTTP http.RoundTripper
 	// Chrome is the program the browser of a whale is, by default where Google
@@ -293,6 +301,12 @@ func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector
 		}
 	}
 	return out, nil
+}
+
+// ofWhale gives those a whale has switched on.
+func ofWhale(ctx context.Context, q querier, whaleID int64) ([]Connector, error) {
+	return scan(ctx, q, `WHERE coalesce(
+		(SELECT enabled FROM connector_switches WHERE connector_id = id AND whale_id = ?), everyone) ORDER BY name`, whaleID)
 }
 
 func get(ctx context.Context, q querier, id int64) (Connector, error) {
@@ -540,7 +554,7 @@ func (s *Store) SetAllowed(ctx context.Context, id int64, tool string, allowed b
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Name == tool }) {
+		if c.tool(tool) == nil {
 			return fmt.Errorf("%w: %s", ErrNotFound, tool)
 		}
 		stmt := `INSERT OR IGNORE INTO connector_blocked (connector_id, tool) VALUES (?, ?)`

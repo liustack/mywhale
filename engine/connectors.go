@@ -84,22 +84,13 @@ func (e *Engine) connectorDir(whaleID int64) string {
 }
 
 // plugIn puts the connectors of a whale into the setup.
-func (e *Engine) plugIn(ctx context.Context, s *Setup, p *Preset) error {
-	dir := e.connectorDir(p.whale)
-	set, err := e.connectors.ForWhale(ctx, p.whale, dir)
+func (e *Engine) plugIn(ctx context.Context, p *Preset) error {
+	at := connector.Address{URL: strings.TrimSuffix(p.ToolsURL, "/mcp"), Token: p.ToolsToken}
+	set, err := e.connectors.ForWhale(ctx, p.whale, at)
 	if err != nil {
 		return err
 	}
-	for _, r := range set.Rows {
-		if r.Config.Command == "" {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Join(dir, r.Config.ServerName), 0o700); err != nil {
-			return err
-		}
-	}
 	p.Connectors, p.ConnectorTools = set.Rows, set.Tools
-	s.Secrets = append(s.Secrets, set.Env...)
 	e.plugs.mu.Lock()
 	if e.plugs.left == nil {
 		e.plugs.left = map[int64][]connector.Connector{}

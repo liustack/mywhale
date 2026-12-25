@@ -110,10 +110,6 @@ type Setup struct {
 	// None of them lies around the folders of the whales, or dsh would not
 	// start.
 	Folders []string
-	// Secrets are NAME=value for the environment of dsh, which connectors refer
-	// to by ${credential:NAME}. They are nowhere else in a Setup, and must not
-	// be put in a log, a file or an error.
-	Secrets []string
 }
 
 // Preset is one whale in dsh.

@@ -176,9 +176,10 @@ func TestAKeyIsNowhereInPlain(t *testing.T) {
 		if got := w.Keys.All(); !slices.Equal(got, []string{key}) {
 			t.Errorf("the keychain has %q", got)
 		}
-		starts := w.Dsh.Starts()
-		if last := starts[len(starts)-1]; len(last.Secrets) != 1 || !strings.HasSuffix(last.Secrets[0], "="+key) {
-			t.Errorf("dsh gets %d secrets", len(last.Secrets))
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Theirs("ledger", "read", "{}") })
+		w.Say(id, "看看账本")
+		if got := w.Servers.Calls(); len(got) != 1 {
+			t.Errorf("called %q", got)
 		}
 		// A server that says the key in its answer is no way out either.
 		w.Servers.Up("ledger", "another", "read")
@@ -189,7 +190,7 @@ func TestAKeyIsNowhereInPlain(t *testing.T) {
 		}
 		views, err := w.WhaleConnectors(ctx, id)
 		w.Must(err)
-		said := map[string]any{"events": w.Events(), "log": w.Logged(), "views": views, "tried": wrong, "health": w.Health()}
+		said := map[string]any{"events": w.Events(), "log": w.Logged(), "views": views, "tried": wrong, "health": w.Health(), "setups": w.Dsh.Starts()}
 		for what, v := range said {
 			if raw, err := json.Marshal(v); err != nil || strings.Contains(string(raw), key) {
 				t.Errorf("the key is in the %s (%v)", what, err)

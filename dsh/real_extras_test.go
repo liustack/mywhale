@@ -26,7 +26,7 @@ func TestRealConnectorsSkillsAndFork(t *testing.T) {
 	t.Cleanup(good.Close)
 	silent := silentServer(t)
 	row := func(id, name, url string) connector.Row {
-		c := connectorRow(id, name, map[string]string{"Authorization": "Bearer ${credential:MYWHALE_SECRET_1}"})
+		c := connectorRow(id, name, map[string]string{"Authorization": "Bearer " + toolToken})
 		c.Config.URL = url
 		return c
 	}
@@ -53,7 +53,6 @@ func TestRealConnectorsSkillsAndFork(t *testing.T) {
 		}
 	}
 	r.cfg.Whales = []dsh.Whale{sick, *w} // the broken one is also dsh's default
-	r.cfg.Secrets = []string{"MYWHALE_SECRET_1=" + toolToken}
 
 	begin := time.Now()
 	c := realStart(t, r.cfg)

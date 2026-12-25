@@ -9,9 +9,8 @@
 // Where the two differ it is the stricter one. There is no bill for a call that
 // was stopped or failed, a failed turn leaves messages unread, and Stop throws
 // them away. Folders around those of the whales keep it from starting, and a
-// session has to be in the folder of its whale. Nothing of a secret may be in
-// what a whale is configured with, and a session is forked only where a turn of
-// it ended. TestRealEngine in package
+// session has to be in the folder of its whale. A session is forked only
+// where a turn of it ended. TestRealEngine in package
 // dsh/harness has the engine run on the real one.
 package enginetest
 
@@ -438,9 +437,16 @@ func (p carrier) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Body == nil {
 		r.Body = http.NoBody
 	}
+	return serve(p.h, r), nil
+}
+
+// serve is a request over no network. As on one, its context ends with it.
+func serve(h http.Handler, r *http.Request) *http.Response {
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
 	w := httptest.NewRecorder()
-	p.h.ServeHTTP(w, r)
-	return w.Result(), nil
+	h.ServeHTTP(w, r.WithContext(ctx))
+	return w.Result()
 }
 
 func (h *Harness) dial(p engine.Preset) (*mcp.ClientSession, error) {
