@@ -42,14 +42,66 @@ type Thread struct {
 	LastAt   time.Time
 }
 
+// rootKinds are the messages a thread can start at. Below the card of a long
+// task or of a run of a routine is its log, which is stored the same way and is
+// no thread.
+const rootKinds = `('user', 'whale', 'handoff', 'file')`
+
 // threadRoot gives the message a thread starts at, which is one of the main
 // conversation.
 func threadRoot(ctx context.Context, q querier, rootID int64) (Message, error) {
 	root, err := getMessage(ctx, q, rootID)
-	if err == nil && root.ThreadID != 0 {
-		err = ErrBadThread
+	if err != nil {
+		return root, err
 	}
-	return root, err
+	switch root.Kind {
+	case KindUser, KindWhale, KindHandoff, KindFile:
+		if root.ThreadID == 0 {
+			return root, nil
+		}
+	}
+	return root, ErrBadThread
+}
+
+// View is how much of what was said a conversation may look up. The words of a
+// thread stay in it, and a thread does not learn what the main conversation
+// went on to say.
+type View struct {
+	// ThreadID is the thread that looks, 0 for the main conversation.
+	ThreadID int64
+}
+
+// where is the condition on a message.
+func (v View) where() (string, []any) {
+	const inThread = `EXISTS (SELECT 1 FROM messages r WHERE r.id = messages.thread_id AND r.kind IN ` + rootKinds + `)`
+	if v.ThreadID == 0 {
+		return "NOT " + inThread, nil
+	}
+	return "(thread_id = ? OR id <= ? AND NOT " + inThread + ")", []any{v.ThreadID, v.ThreadID}
+}
+
+// Sees tells whether a message is part of a view.
+func (s *Store) Sees(ctx context.Context, v View, m Message) (ok bool, err error) {
+	cond, args := v.where()
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE id = ? AND `+cond+`)`,
+		append([]any{m.ID}, args...)...).Scan(&ok)
+	return ok, err
+}
+
+// ThreadVerbatim is RecentVerbatim for a thread: what the main conversation
+// said after the message with the number after and up to the root, as it stood
+// then, and what was said in the thread itself.
+func (s *Store) ThreadVerbatim(ctx context.Context, rootID, after int64, budget int) (out []Message, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		root, err := threadRoot(ctx, tx, rootID)
+		if err != nil {
+			return err
+		}
+		out, err = verbatim(ctx, tx, budget, `whale_id = ? AND (thread_id = 0 AND id > ? AND id <= ? AND (replaced_by = 0 OR replaced_by > ?)
+			OR thread_id = ? AND replaced_by = 0)`, root.WhaleID, after, rootID, rootID, rootID)
+		return err
+	})
+	return out, err
 }
 
 func sumThread(ctx context.Context, q querier, whaleID, rootID int64) (Thread, error) {
@@ -116,7 +168,8 @@ func (s *Store) Threads(ctx context.Context, whaleID int64) ([]Thread, error) {
 }
 
 func threadRoots(ctx context.Context, q querier, whaleID int64) ([]int64, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT thread_id FROM messages WHERE whale_id = ? AND thread_id > 0`, whaleID)
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT m.thread_id FROM messages m JOIN messages r ON r.id = m.thread_id
+		WHERE m.whale_id = ? AND r.kind IN `+rootKinds, whaleID)
 	if err != nil {
 		return nil, err
 	}
