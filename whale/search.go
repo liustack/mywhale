@@ -63,6 +63,15 @@ var camelCaseMigration = db.Migration{ID: "whale/0009-search-camelcase", Stmts: 
 	`INSERT INTO message_search (message_search) VALUES ('rebuild')`,
 }}
 
+// filterIndexMigration lets the filters of a search be answered from an index
+// alone. The driver runs them once for each statement it asks, and without the
+// index each run reads the whole table, text and all. The index starts with a
+// column that no other query narrows by, so that none of them takes it for its
+// own: filter names it.
+var filterIndexMigration = db.Migration{ID: "whale/0010-search-filter", Stmts: []string{
+	`CREATE INDEX messages_search ON messages (created_at, kind, whale_id, thread_id)`,
+}}
+
 // SearchQuery says what to look for. The filters left zero allow everything.
 type SearchQuery struct {
 	Text    string // as the user typed it
@@ -145,5 +154,5 @@ func (q SearchQuery) filter() (string, []any) {
 	if len(where) == 0 {
 		return "", nil
 	}
-	return "SELECT id FROM messages WHERE " + strings.Join(where, " AND "), args
+	return "SELECT id FROM messages INDEXED BY messages_search WHERE " + strings.Join(where, " AND "), args
 }

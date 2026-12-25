@@ -19,6 +19,7 @@ var Migrations = []db.Migration{
 	handoffMigration,
 	lookMigration,
 	camelCaseMigration,
+	filterIndexMigration,
 }
 
 // Store reads and writes the tables of this package.
