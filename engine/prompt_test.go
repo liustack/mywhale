@@ -141,16 +141,6 @@ func TestNoteIsPinned(t *testing.T) {
 	}, zone))
 }
 
-func TestThreadNoteIsPinned(t *testing.T) {
-	root := engine.Said{MessageID: 12, At: at(9, 1), Text: "周报用三段式"}
-	begun := engine.NoteText(engine.Note{Renewed: true, Thread: &engine.ThreadNote{Root: root, Forked: true}, Recent: []engine.Said{root}}, zone)
-	again := engine.NoteText(engine.Note{Renewed: true, Thread: &engine.ThreadNote{Root: root}, Recent: []engine.Said{
-		{MessageID: 11, FromUser: true, At: at(9, 0), Text: "周报怎么写"}, root,
-		{MessageID: 15, FromUser: true, At: at(9, 30), Text: "为什么是三段", Aside: true},
-	}}, zone)
-	pinned(t, "thread.txt", begun+again)
-}
-
 func TestNoteWithNothingToSayIsEmpty(t *testing.T) {
 	if got := engine.NoteText(engine.Note{Renewed: true}, zone); got != "" {
 		t.Errorf("want no note, got %q", got)

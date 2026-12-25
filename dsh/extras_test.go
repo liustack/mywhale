@@ -275,33 +275,6 @@ func TestHistoryDoesNotReportConnectors(t *testing.T) {
 	}
 }
 
-func TestForkGoesOnFromATurn(t *testing.T) {
-	srv := dshtest.New(t)
-	w := connectedWhale(t, "xiaolan")
-	c := startClient(t, srv.Config(w))
-	s := open(t, c, "xiaolan")
-	send(t, s, "第一句")
-	first, _ := next[dsh.TurnEnded](t, s)
-	send(t, s, "第二句")
-	next[dsh.TurnEnded](t, s)
-
-	f, err := c.Fork(testContext(t), s.ID(), first.Seq)
-	if err != nil {
-		t.Fatalf("Fork: %v", err)
-	}
-	if f.ID() == s.ID() || f.Whale() != "xiaolan" {
-		t.Errorf("fork = %s of %s", f.ID(), f.Whale())
-	}
-	if got := srv.Permission(f.ID()); got != dsh.WorkspaceWrite {
-		t.Errorf("the fork may do %q, want what the whale may", got)
-	}
-	send(t, f, "串里的话")
-	_, events := next[dsh.TurnEnded](t, f)
-	if got := only[dsh.PromptTaken](events); len(got) != 1 || got[0].Text != "串里的话" {
-		t.Errorf("prompts = %+v, want only what was said in the fork", got)
-	}
-}
-
 func TestSkillsListsWhatDSHAccepted(t *testing.T) {
 	srv := dshtest.New(t)
 	w := plainWhale()

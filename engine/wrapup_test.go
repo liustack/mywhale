@@ -69,7 +69,7 @@ func TestAWrappedUpWhaleNeverWorksUnseen(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.NewWhale("小鲸", "")
 		id := w.NewWhale("东京之行", "")
-		root := w.Say(id, "排行程")
+		w.Say(id, "排行程")
 		r := makeRoutine(w, id, daily("机票"))
 		w.Must(w.PauseRoutine(ctx, r.ID, true))
 		k := w.StartTask(id, "比价", func(t *enginetest.Turn) { t.Pause(time.Hour) })
@@ -78,10 +78,6 @@ func TestAWrappedUpWhaleNeverWorksUnseen(t *testing.T) {
 			t.Fatalf("the task is %s", got)
 		}
 		for name, do := range map[string]func() error{
-			"thread": func() error {
-				_, err := w.SendInThread(ctx, root.ID, engine.Outgoing{Key: "t", Text: "哪天"})
-				return err
-			},
 			"task":    func() error { return w.ContinueTask(ctx, k.ID, 0) },
 			"run":     func() error { _, err := w.RunRoutine(ctx, r.ID); return err },
 			"resume":  func() error { return w.PauseRoutine(ctx, r.ID, false) },

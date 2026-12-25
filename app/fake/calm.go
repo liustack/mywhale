@@ -37,13 +37,6 @@ func Calm(now func() time.Time, history int) *World {
 	w.seedShelves(ago)
 	w.seedRoutines(at, ago)
 	w.settle(ago)
-	w.seedAsides(ago)
-	for root := range w.asides.whale { // 串都看过了
-		if es := w.talks[-root]; len(es) > 0 {
-			w.asides.seen[root] = es[len(es)-1].ID
-			w.entry(Main, root).Side = w.side(root)
-		}
-	}
 	w.seedExtras(ago)
 	w.connect()
 	return w

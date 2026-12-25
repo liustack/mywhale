@@ -49,6 +49,12 @@ var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
 	`ALTER TABLE approval_grant ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
 }}, {ID: "approval/0004-loss", Stmts: []string{
 	`ALTER TABLE approval ADD COLUMN loss TEXT NOT NULL DEFAULT '{}'`,
+}}, {ID: "approval/0005-no-threads", Stmts: []string{
+	// The threads are gone, and the cards with them.
+	`DELETE FROM approval_grant WHERE thread_id <> 0`,
+	`DELETE FROM approval WHERE thread_id <> 0`,
+	`ALTER TABLE approval_grant DROP COLUMN thread_id`,
+	`ALTER TABLE approval DROP COLUMN thread_id`,
 }}}
 
 // Store reads and writes approvals and questions.
@@ -96,8 +102,8 @@ func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 		var grant int64
 		if fingerprint != "" {
 			err := tx.QueryRowContext(ctx, `SELECT request_id FROM approval_grant
-				WHERE whale_id = ? AND task_id = ? AND thread_id = ? AND fingerprint = ? AND used_by = 0 AND revoked = 0
-				ORDER BY request_id LIMIT 1`, n.WhaleID, n.TaskID, n.ThreadID, fingerprint).Scan(&grant)
+				WHERE whale_id = ? AND task_id = ? AND fingerprint = ? AND used_by = 0 AND revoked = 0
+				ORDER BY request_id LIMIT 1`, n.WhaleID, n.TaskID, fingerprint).Scan(&grant)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
@@ -107,9 +113,9 @@ func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 			status, decided = Allowed, at
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO approval
-			(whale_id, task_id, thread_id, kind, tool, summary, detail, choices, call_id, standing, loss, fingerprint, status, pre_approved, created_at, decided_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			n.WhaleID, n.TaskID, n.ThreadID, n.Kind, n.Tool, n.Summary, string(n.Detail), string(choices), n.CallID, n.Standing, string(lost),
+			(whale_id, task_id, kind, tool, summary, detail, choices, call_id, standing, loss, fingerprint, status, pre_approved, created_at, decided_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			n.WhaleID, n.TaskID, n.Kind, n.Tool, n.Summary, string(n.Detail), string(choices), n.CallID, n.Standing, string(lost),
 			fingerprint, status, grant != 0, at, decided)
 		if err != nil {
 			return err
@@ -209,8 +215,8 @@ func (s *Store) Reapprove(ctx context.Context, id int64) error {
 		if n != 0 {
 			return ErrReapproved
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO approval_grant (request_id, whale_id, task_id, thread_id, fingerprint) VALUES (?, ?, ?, ?, ?)`,
-			id, r.WhaleID, r.TaskID, r.ThreadID, r.Fingerprint)
+		_, err = tx.ExecContext(ctx, `INSERT INTO approval_grant (request_id, whale_id, task_id, fingerprint) VALUES (?, ?, ?, ?)`,
+			id, r.WhaleID, r.TaskID, r.Fingerprint)
 		return err
 	})
 }
@@ -223,14 +229,9 @@ func (s *Store) ExpireWhale(ctx context.Context, whaleID int64) ([]Request, erro
 }
 
 // ExpireTask is ExpireWhale for one task, or with taskID 0 for the whale's
-// main conversation without its threads.
+// main conversation.
 func (s *Store) ExpireTask(ctx context.Context, whaleID, taskID int64) ([]Request, error) {
-	return s.expire(ctx, `whale_id = ? AND task_id = ? AND thread_id = 0`, whaleID, taskID)
-}
-
-// ExpireThread is ExpireWhale for one thread.
-func (s *Store) ExpireThread(ctx context.Context, whaleID, threadID int64) ([]Request, error) {
-	return s.expire(ctx, `whale_id = ? AND task_id = 0 AND thread_id = ?`, whaleID, threadID)
+	return s.expire(ctx, `whale_id = ? AND task_id = ?`, whaleID, taskID)
 }
 
 // Reconcile is for start-up, when no process from the last run is left.
@@ -334,7 +335,7 @@ func get(ctx context.Context, tx *sql.Tx, id int64) (Request, error) {
 }
 
 func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, thread_id, kind, tool, summary, detail, choices,
+	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, choices,
 		call_id, standing, loss, fingerprint, status, pre_approved, answer, created_at, decided_at,
 		EXISTS (SELECT 1 FROM approval_grant WHERE request_id = approval.id) FROM approval `+tail, args...)
 	if err != nil {
@@ -346,7 +347,7 @@ func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request,
 		var r Request
 		var detail, choices, lost string
 		var created, decided int64
-		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.ThreadID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
+		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
 			&r.CallID, &r.Standing, &lost, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &created, &decided, &r.Reapproved); err != nil {
 			return nil, fmt.Errorf("approval: read: %w", err)
 		}

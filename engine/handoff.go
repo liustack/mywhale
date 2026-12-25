@@ -187,9 +187,6 @@ func (b backend) ListWhales(ctx context.Context, _ tools.Caller) ([]tools.Whale,
 func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) error {
 	e := b.e
 	at, err := e.locate(ctx, c, "whale_ask")
-	if err == nil {
-		err = at.aside("Other whales are asked")
-	}
 	if err != nil {
 		return err
 	}
@@ -503,7 +500,7 @@ func (c *conversation) hearAnswer(h handoffRow, text string) {
 	left, err := c.e.dayLeft(c.e.ctx)
 	c.check(err)
 	if c.quiet || !left || h.TaskID != 0 {
-		c.check(c.e.store.addNews(c.e.ctx, c.who(), text, true))
+		c.check(c.e.store.addNews(c.e.ctx, c.whale, text, true))
 		if h.parent != 0 {
 			c.settleRequest(h.parent)
 		}
@@ -541,7 +538,7 @@ func (e *Engine) reconcileHandoffs(ctx context.Context) error {
 		main := e.byWhale[h.From.ID]
 		h.IsAnswer = true
 		main.showHandoff(h, answerBody(h.Handoff))
-		if err := e.store.addNews(ctx, who{whale: h.From.ID}, AnswerText(h.Handoff), h.outside); err != nil {
+		if err := e.store.addNews(ctx, h.From.ID, AnswerText(h.Handoff), h.outside); err != nil {
 			return err
 		}
 	}

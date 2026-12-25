@@ -19,8 +19,7 @@ type session struct {
 	log        []event
 	files      int
 
-	live     bool // has an agent in the running dsh
-	seeded   bool
+	live     bool     // has an agent in the running dsh
 	header   []string // tools in the last request/header of this dsh, nil without one
 	seen     map[string]bool
 	queue    []queuedPrompt // waits for a turn
@@ -117,7 +116,7 @@ func (x *session) snapshot() obj {
 	}
 	return obj{
 		"type":        "snapshot",
-		"header":      obj{"version": 4, "id": x.id, "cwd": x.cwd, "isSeeded": x.seeded, "agentPreset": x.preset},
+		"header":      obj{"version": 4, "id": x.id, "cwd": x.cwd, "isSeeded": false, "agentPreset": x.preset},
 		"projections": obj{"asOfSeq": len(x.log) - 1, "values": obj{}},
 		"cursor":      len(x.log) - 1, "records": records(x.log[start:]), "hasMore": start > 0,
 		"assistantStream": stream,

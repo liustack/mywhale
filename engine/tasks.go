@@ -48,7 +48,7 @@ type Origin struct {
 type Task struct {
 	ID      int64
 	WhaleID int64
-	CardID  int64 // its message in the chat, whose thread is TaskMessages
+	CardID  int64 // its message in the chat, which TaskMessages are the log of
 	Title   string
 	Brief   string
 	Phase   Phase
@@ -305,7 +305,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		}
 		why := &Notice{Kind: NoticeCutOff, Did: did}
 		c.add(outcomeLine(k, why))
-		if err := e.store.addNews(ctx, who{whale: k.WhaleID}, taskNews(outcomeOf(k, why)), true); err != nil {
+		if err := e.store.addNews(ctx, k.WhaleID, taskNews(outcomeOf(k, why)), true); err != nil {
 			return err
 		}
 	}
@@ -326,9 +326,6 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	}
 	if at.task != 0 {
 		return tools.Task{}, chatOnly
-	}
-	if err := at.aside("Long tasks are started"); err != nil {
-		return tools.Task{}, err
 	}
 	limits, err := b.e.limits(ctx)
 	if err != nil {

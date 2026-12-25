@@ -58,7 +58,6 @@ type World struct {
 	refuse bool
 	opened []int64 // 打开过的产物
 
-	asides   asides
 	extras   extras
 	watchers map[int]func()
 	listen   map[int]listener
@@ -104,7 +103,6 @@ func Empty(now func() time.Time) *World {
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, files: map[int64][]artifacts.File{},
-		asides: asides{whale: map[int64]int64{}, seen: map[int64]int64{}},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
@@ -117,8 +115,8 @@ func (w *World) Services() app.Services {
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
-		Faults:  func(func(error)) func() { return func() {} }, // 假数据不会读不出来
-		Threads: sides{w}, Skills: library{w}, Connectors: rack{w}, Computer: control{w},
+		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
+		Skills: library{w}, Connectors: rack{w}, Computer: control{w},
 	}
 }
 
@@ -286,9 +284,6 @@ func (w *World) emit(whale int64, ev chat.Event) {
 	for _, fn := range fns {
 		fn(ev)
 	}
-	if whale < 0 && ev.What != chat.Grew {
-		w.sideChanged(-whale)
-	}
 }
 
 func (w *World) watch(fn func()) func() {
@@ -377,7 +372,6 @@ func (p pod) Whales() []whales.Whale {
 	out := slices.Clone(p.w.whales)
 	items := p.w.pending()
 	for i := range out {
-		out[i].Aside = p.w.asideOf(out[i].ID)
 		for _, it := range items {
 			if it.Whale == out[i].ID {
 				out[i].Waiting++
@@ -605,11 +599,7 @@ func (t talks) Search(query string, n int) []chat.Hit {
 		for _, e := range es {
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
 			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
-				h := chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At}
-				if whale < 0 {
-					h.Whale, h.Thread = t.w.asides.whale[-whale], -whale
-				}
-				out = append(out, h)
+				out = append(out, chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At})
 			}
 		}
 	}
@@ -726,7 +716,6 @@ func (w *World) pending() []pending.Item {
 			}
 		}
 	}
-	out = append(out, w.pendingAside()...)
 	out = append(out, w.pendingInside()...)
 	slices.SortFunc(out, func(a, b pending.Item) int { return a.At.Compare(b.At) })
 	return out

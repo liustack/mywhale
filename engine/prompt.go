@@ -153,14 +153,6 @@ type Said struct {
 	FromUser  bool
 	At        time.Time
 	Text      string
-	Aside     bool // said in the thread the note is for, and not in the chat
-}
-
-// ThreadNote is what a thread has to know about itself.
-type ThreadNote struct {
-	Root Said // the message it is under
-	// Forked: the session began as that of the chat and has what was said there.
-	Forked bool
 }
 
 // OpenItem is something unfinished, from the records.
@@ -178,7 +170,6 @@ type Note struct {
 	HandoffAt time.Time
 	Open      []OpenItem
 	Recent    []Said
-	Thread    *ThreadNote // for a thread, with Renewed
 	// Persona is set when the user made it the main whale, or another one in its
 	// place, and dsh does not have the new one yet.
 	Persona string
@@ -209,9 +200,7 @@ func NoteText(n Note, loc *time.Location) string {
 	if n.You != "" {
 		add("This is what is known about you now, in place of what you had:\n%s", quoted(n.You))
 	}
-	if n.Thread != nil {
-		add("%s", threadText(n, when))
-	} else if n.Renewed && (n.Handoff != "" || len(n.Open) > 0 || len(n.Recent) > 0) {
+	if n.Renewed && (n.Handoff != "" || len(n.Open) > 0 || len(n.Recent) > 0) {
 		add("Your context was renewed, so older messages are no longer in front of you. This brings you up to date. The chat went on without a break for the user, so go on as if nothing happened. Everything older can be found with history_search.")
 	}
 	if n.Renewed {
@@ -261,24 +250,11 @@ func NoteText(n Note, loc *time.Location) string {
 }
 
 func saidText(s Said, when func(time.Time) string) string {
-	who, where := "you", ""
+	who := "you"
 	if s.FromUser {
 		who = "the user"
 	}
-	if s.Aside {
-		where = ", in this thread"
-	}
-	return fmt.Sprintf("#%d, %s, %s%s:\n%s", s.MessageID, who, when(s.At), where, quoted(s.Text))
-}
-
-// threadText tells a thread that it is one.
-func threadText(n Note, when func(time.Time) string) string {
-	knows := "What was said in the chat before it and here since follows below, as far as it fits. The rest can be found with history_search."
-	if n.Thread.Forked {
-		knows = "You have the chat up to about there in front of you."
-	}
-	return "This is a thread: the user opened it under one message of your chat with them, to talk about that on the side. The message:\n" + saidText(n.Thread.Root, when) + "\n" + knows +
-		" What the chat goes on to say after that message does not reach you here, and nothing that is said here reaches you in the chat. What has to be known in both goes into your memories, which are the same. Long tasks, routines and questions to other whales are begun in the chat only."
+	return fmt.Sprintf("#%d, %s, %s:\n%s", s.MessageID, who, when(s.At), quoted(s.Text))
 }
 
 func changeText(c memory.Change, self int64) string {
@@ -287,8 +263,6 @@ func changeText(c memory.Change, self int64) string {
 	switch {
 	case c.By != 0 && c.Task != 0 && c.By == self:
 		by = fmt.Sprintf("by your long task #%d", c.Task)
-	case c.By != 0 && c.Thread != 0 && c.By == self:
-		by = "by you, in a thread"
 	case c.By != 0 && c.By == self:
 		by = "by you, in the chat"
 	case c.By != 0:

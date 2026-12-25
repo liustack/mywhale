@@ -19,7 +19,7 @@ var (
 	ErrBadKind         = errors.New("whale: the kind of message does not allow this")
 	ErrBadState        = errors.New("whale: the state of the message does not allow this")
 	ErrBadData         = errors.New("whale: the data is not JSON")
-	ErrBadThread       = errors.New("whale: a thread starts at a message of the whale's main conversation")
+	ErrBadCard         = errors.New("whale: a log is under the card of a long task or of a run, in the main conversation of its whale")
 	ErrBadLimit        = errors.New("whale: the limit must be above 0")
 	ErrBadReplaced     = errors.New("whale: only a message of the user can be rewritten, once, by another one")
 )
@@ -59,6 +59,12 @@ var messagesMigration = db.Migration{ID: "whale/0002-messages", Stmts: []string{
 var replacedMigration = db.Migration{ID: "whale/0006-replaced", Stmts: []string{
 	`ALTER TABLE messages ADD COLUMN replaces INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE messages ADD COLUMN replaced_by INTEGER NOT NULL DEFAULT 0`,
+}}
+
+// cardMigration names the column for what is left of its use, see
+// Message.CardID.
+var cardMigration = db.Migration{ID: "whale/0013-card", Stmts: []string{
+	`ALTER TABLE messages RENAME COLUMN thread_id TO card_id`,
 }}
 
 // Kind says what a line of the conversation is.
@@ -128,9 +134,9 @@ type Message struct {
 	State State
 	// SegmentID is the dsh session the message belongs to, 0 for none.
 	SegmentID int64
-	// ThreadID is 0 in the main conversation, else the message the thread
-	// starts at.
-	ThreadID int64
+	// CardID is 0 in the main conversation. In the log of a long task or of a
+	// run of a routine it is the message with the card.
+	CardID int64
 	// Replaces is the message the user rewrote as this one, and ReplacedBy the
 	// other way round. 0 for none.
 	Replaces    int64
@@ -150,7 +156,7 @@ type NewMessage struct {
 	Ref       int64
 	Data      json.RawMessage
 	SegmentID int64
-	ThreadID  int64
+	CardID    int64
 	// Replaces is a message of the user that this one is another wording of.
 	Replaces int64
 	// ClientKey, when not empty, makes a retry safe: the whale keeps one
@@ -190,10 +196,11 @@ func (s *Store) append(ctx context.Context, tx *sql.Tx, n NewMessage) (Message, 
 	if err := checkWhale(ctx, tx, n.WhaleID); err != nil {
 		return Message{}, err
 	}
-	if n.ThreadID != 0 {
-		root, err := getMessage(ctx, tx, n.ThreadID)
-		if errors.Is(err, ErrMessageNotFound) || err == nil && (root.WhaleID != n.WhaleID || root.ThreadID != 0) {
-			return Message{}, ErrBadThread
+	if n.CardID != 0 {
+		card, err := getMessage(ctx, tx, n.CardID)
+		if errors.Is(err, ErrMessageNotFound) ||
+			err == nil && (card.WhaleID != n.WhaleID || card.CardID != 0 || card.Kind != KindTask && card.Kind != KindRoutine) {
+			return Message{}, ErrBadCard
 		}
 		if err != nil {
 			return Message{}, err
@@ -210,10 +217,10 @@ func (s *Store) append(ctx context.Context, tx *sql.Tx, n NewMessage) (Message, 
 	}
 	now := s.now().UnixMilli()
 	res, err := tx.ExecContext(ctx, `INSERT INTO messages
-		(whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, client_key, created_at, updated_at)
+		(whale_id, kind, body, ref, data, state, segment_id, card_id, replaces, client_key, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (whale_id, client_key) WHERE client_key <> '' DO NOTHING`,
-		n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.ThreadID, n.Replaces, n.ClientKey, now, now)
+		n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.CardID, n.Replaces, n.ClientKey, now, now)
 	if err != nil {
 		return Message{}, err
 	}
@@ -262,14 +269,14 @@ func replace(ctx context.Context, tx *sql.Tx, n NewMessage, id int64) error {
 	return err
 }
 
-const messageColumns = `id, whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, replaced_by, client_key, created_at, updated_at`
+const messageColumns = `id, whale_id, kind, body, ref, data, state, segment_id, card_id, replaces, replaced_by, client_key, created_at, updated_at`
 
 func scanMessage(rows *sql.Rows) (Message, error) {
 	var m Message
 	var data string
 	var created, updated int64
 	err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Body, &m.Ref, &data, &m.State,
-		&m.SegmentID, &m.ThreadID, &m.Replaces, &m.ReplacedBy, &m.ClientKey, &created, &updated)
+		&m.SegmentID, &m.CardID, &m.Replaces, &m.ReplacedBy, &m.ClientKey, &created, &updated)
 	if data != "" {
 		m.Data = json.RawMessage(data)
 	}
@@ -345,11 +352,12 @@ func (s *Store) Message(ctx context.Context, id int64) (m Message, err error) {
 	return m, err
 }
 
-// Card gives the newest message of a kind in a thread that is about ref.
-func (s *Store) Card(ctx context.Context, whaleID, threadID int64, kind Kind, ref int64) (m Message, err error) {
+// Card gives the newest message of a kind that is about ref, in the log under
+// cardID or with 0 in the main conversation.
+func (s *Store) Card(ctx context.Context, whaleID, cardID int64, kind Kind, ref int64) (m Message, err error) {
 	err = s.read(ctx, func(tx *sql.Tx) error {
-		ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND thread_id = ? AND kind = ? AND ref = ? ORDER BY id DESC LIMIT 1`,
-			whaleID, threadID, kind, ref)
+		ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND card_id = ? AND kind = ? AND ref = ? ORDER BY id DESC LIMIT 1`,
+			whaleID, cardID, kind, ref)
 		if err != nil {
 			return err
 		}
@@ -469,20 +477,21 @@ func (s *Store) UpdateCard(ctx context.Context, id int64, body string, data json
 	})
 }
 
-// Before gives the limit messages of a thread that come before the message
-// before, or the newest ones for 0, oldest first.
-func (s *Store) Before(ctx context.Context, whaleID, threadID, before int64, limit int) ([]Message, error) {
-	ms, err := s.page(ctx, limit, `WHERE whale_id = ? AND thread_id = ? AND (? = 0 OR id < ?) ORDER BY id DESC LIMIT ?`,
-		whaleID, threadID, before, before, limit)
+// Before gives the limit messages that come before the message before, or the
+// newest ones for 0, oldest first. They are of the log under cardID, or with 0
+// of the main conversation.
+func (s *Store) Before(ctx context.Context, whaleID, cardID, before int64, limit int) ([]Message, error) {
+	ms, err := s.page(ctx, limit, `WHERE whale_id = ? AND card_id = ? AND (? = 0 OR id < ?) ORDER BY id DESC LIMIT ?`,
+		whaleID, cardID, before, before, limit)
 	slices.Reverse(ms)
 	return ms, err
 }
 
-// After gives the limit messages of a thread that come after the message
-// after, or the oldest ones for 0, oldest first.
-func (s *Store) After(ctx context.Context, whaleID, threadID, after int64, limit int) ([]Message, error) {
-	return s.page(ctx, limit, `WHERE whale_id = ? AND thread_id = ? AND id > ? ORDER BY id LIMIT ?`,
-		whaleID, threadID, after, limit)
+// After gives the limit messages that come after the message after, or the
+// oldest ones for 0, oldest first, from where Before does.
+func (s *Store) After(ctx context.Context, whaleID, cardID, after int64, limit int) ([]Message, error) {
+	return s.page(ctx, limit, `WHERE whale_id = ? AND card_id = ? AND id > ? ORDER BY id LIMIT ?`,
+		whaleID, cardID, after, limit)
 }
 
 func (s *Store) page(ctx context.Context, limit int, tail string, args ...any) (ms []Message, err error) {
@@ -512,7 +521,7 @@ type Summary struct {
 const summaryRunes = 200
 
 // Summaries gives the summary of every whale by its number. Tool activity and
-// threads do not show. Unread counts what the whales brought, finished.
+// logs do not show. Unread counts what the whales brought, finished.
 func (s *Store) Summaries(ctx context.Context) (map[int64]Summary, error) {
 	out := map[int64]Summary{}
 	err := s.read(ctx, func(tx *sql.Tx) error {
@@ -522,7 +531,7 @@ func (s *Store) Summaries(ctx context.Context) (map[int64]Summary, error) {
 		}
 		for _, w := range ws {
 			sum := Summary{WhaleID: w.ID}
-			ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND thread_id = 0 AND kind <> 'tool'
+			ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND card_id = 0 AND kind <> 'tool'
 				AND trim(body, char(32, 9, 10, 13)) <> '' ORDER BY id DESC LIMIT 1`, w.ID)
 			if err != nil {
 				return err
@@ -535,7 +544,7 @@ func (s *Store) Summaries(ctx context.Context) (map[int64]Summary, error) {
 				}
 			}
 			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM messages
-				WHERE whale_id = ? AND thread_id = 0 AND id > (SELECT read_id FROM whales WHERE id = ?)
+				WHERE whale_id = ? AND card_id = 0 AND id > (SELECT read_id FROM whales WHERE id = ?)
 				AND kind NOT IN ('user', 'tool', 'system') AND state <> 'streaming'`, w.ID, w.ID).Scan(&sum.Unread); err != nil {
 				return err
 			}
@@ -639,7 +648,7 @@ func (s *Store) FindUserQuote(ctx context.Context, whaleID int64, quote string) 
 func (s *Store) RecentVerbatim(ctx context.Context, whaleID int64, budget int) ([]Message, error) {
 	var out []Message
 	err := s.read(ctx, func(tx *sql.Tx) (err error) {
-		out, err = verbatim(ctx, tx, budget, `whale_id = ? AND thread_id = 0 AND replaced_by = 0`, whaleID)
+		out, err = verbatim(ctx, tx, budget, `whale_id = ? AND card_id = 0 AND replaced_by = 0`, whaleID)
 		return err
 	})
 	return out, err

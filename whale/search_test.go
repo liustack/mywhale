@@ -228,7 +228,7 @@ func BenchmarkSearch(b *testing.B) {
 		if i%2000 == 0 {
 			body.WriteString("熔断器打开了")
 		}
-		if _, err := tx.Exec(`INSERT INTO messages (whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at)
+		if _, err := tx.Exec(`INSERT INTO messages (whale_id, kind, body, ref, data, state, segment_id, card_id, client_key, created_at, updated_at)
 			VALUES (?, 'user', ?, 0, '', 'sent', 0, 0, '', ?, ?)`, w.ID, body.String(), i, i); err != nil {
 			b.Fatal(err)
 		}
@@ -241,7 +241,7 @@ func BenchmarkSearch(b *testing.B) {
 		q    whale.SearchQuery
 	}{
 		{"window", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale}, Limit: 20}},
-		{"tool", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}, WhaleID: w.ID, View: &whale.View{}, Limit: 20}},
+		{"tool", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}, WhaleID: w.ID, Limit: 20}},
 	} {
 		for _, c := range []struct{ name, text string }{{"de", "的"}, {"shi", "是"}, {"word", "项目"}, {"english", "migration"}, {"rare", "熔断器"}} {
 			b.Run(by.name+"/"+c.name, func(b *testing.B) {

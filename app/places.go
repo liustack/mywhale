@@ -84,5 +84,5 @@ func hit(q string, in ...string) bool {
 
 // toTask 去一件长活在对话里的那张卡片。
 func (w *Window) toTask(t tasks.Task) {
-	w.show(t.Whale, 0, cmp.Or(t.Card, w.threadOf(t.Whale).EntryOf(t.ID)))
+	w.show(t.Whale, cmp.Or(t.Card, w.threadOf(t.Whale).EntryOf(t.ID)))
 }

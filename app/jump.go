@@ -94,14 +94,11 @@ func (w *Window) said(q string) []spot {
 	var out []spot
 	for i, h := range hits[:min(len(hits), jumpHits)] {
 		detail := w.Roster.Find(h.Whale).Name + " · " + kit.When(h.At, w.sv.Now())
-		if h.Thread != 0 {
-			detail = locales.JumpInThread(detail)
-		}
 		if n := more[i]; n > 0 {
 			detail = locales.JumpMorePlaces(detail, n)
 		}
 		out = append(out, spot{id: "said-" + kit.Count1(int(h.Entry)) + "-" + kit.Count1(int(h.Whale)), title: around(h.Text, q), whale: h.Whale, said: true,
-			detail: detail, do: func() { w.show(h.Whale, h.Thread, h.Entry) }})
+			detail: detail, do: func() { w.show(h.Whale, h.Entry) }})
 	}
 	return out
 }

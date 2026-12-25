@@ -791,7 +791,6 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			Content     []json.RawMessage
 			JobID       string `json:"jobId"`
 			ItemID      string `json:"itemId"`
-			AtSeq       *int   `json:"atSeq"`
 			BeforeSeq   *int   `json:"beforeSeq"`
 			MaxMessages int    `json:"maxMessages"`
 			Address     struct {
@@ -847,7 +846,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 	if sess == nil {
 		if !slices.Contains([]string{
 			"session/prompt", "session/cancel", "session/state", "session/events", "session/updateQueue",
-			"session/fork", "skills/list", "permissionPresets/set", "commands/execute", "job/kill", "fileUploads/upload",
+			"skills/list", "permissionPresets/set", "commands/execute", "job/kill", "fileUploads/upload",
 		}, method) {
 			return nil, &failure{Code: "404"}
 		}
@@ -878,24 +877,6 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			end = min(end, *req.BeforeSeq)
 		}
 		return obj{"cursor": len(sess.log) - 1, "records": records(sess.log[sess.pageStart(end, req.MaxMessages):end]), "hasMore": sess.pageStart(end, req.MaxMessages) > 0}, nil
-	case "session/fork":
-		at := len(sess.log) - 1
-		if req.AtSeq != nil {
-			at = *req.AtSeq
-		}
-		if at >= len(sess.log) || sess.log[at].Type != "turn/end" {
-			return nil, &failure{Code: "session/fork-unavailable", Message: "not the end of a turn", Details: obj{}}
-		}
-		f := &session{s: s, id: s.newID("session"), cwd: sess.cwd, preset: sess.preset, permission: sess.permission, live: true, seeded: true, seen: map[string]bool{}}
-		f.log = slices.Clone(sess.log[:at+1])
-		for _, e := range f.log {
-			if e.Type == "turn/start" {
-				f.turns++
-			}
-		}
-		s.sessions[f.id] = f
-		f.append("session/end-seed", obj{})
-		return obj{"sessionId": f.id}, nil
 	case "skills/list":
 		rows := []obj{}
 		for _, name := range s.skills[sess.preset] {

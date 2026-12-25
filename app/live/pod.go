@@ -38,8 +38,7 @@ func (l *Live) readPod() error {
 		v := whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names),
-			Aside: whales.Aside{Unread: w.UnreadInThreads, State: whales.State(w.Status.Threads)},
-			Last:  l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
+			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
 		if w.Hidden {
 			wrapped = append(wrapped, v)

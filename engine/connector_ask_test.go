@@ -242,7 +242,7 @@ func TestAConnectorAndACrash(t *testing.T) {
 
 // In a long task it waits for the user like anything else that needs approval,
 // and it does not show in the chat as something the chat wants.
-func TestAConnectorInALongTaskAndInAThread(t *testing.T) {
+func TestAConnectorInALongTask(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		ledgerOf(w)
@@ -250,21 +250,12 @@ func TestAConnectorInALongTaskAndInAThread(t *testing.T) {
 		k := w.StartTask(id, "记账", writes(&got))
 		w.Sleep(9 * time.Hour)
 		a := w.Waits()
-		if a.TaskID != k.ID || a.ThreadID != 0 {
+		if a.TaskID != k.ID {
 			t.Errorf("asked in %+v", a)
 		}
 		called(t, w, "in the task, before any answer")
 		w.Must(w.Approve(ctx, a.ID))
 		called(t, w, "in the task", written)
-
-		m := replyTo(w, w.Say(id, "说点什么"))
-		w.Dsh.Play(id, writes(&got))
-		aside(w, m.ID, "记一笔")
-		if a = w.Waits(); a.ThreadID != m.ID || a.TaskID != 0 {
-			t.Errorf("asked in %+v, want the thread %d", a, m.ID)
-		}
-		w.Must(w.Deny(ctx, a.ID))
-		called(t, w, "in the thread")
 	})
 }
 

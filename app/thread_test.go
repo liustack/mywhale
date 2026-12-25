@@ -8,8 +8,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
-	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/theme"
@@ -23,65 +21,6 @@ func (d *desk) holds() string {
 		}
 	}
 	return ""
-}
-
-// side 是小鲸最近的那一串。
-func (d *desk) side(t *testing.T) chat.Side {
-	t.Helper()
-	all := d.world.Services().Threads.Threads(fake.Main)
-	if len(all) == 0 {
-		t.Fatal("假数据里没有消息串")
-	}
-	return all[0]
-}
-
-const aThread = "读完了。README 里" // 右栏里最近那一串叫什么
-
-// 打开一串就能在里面说，说的话只进那一串，Esc 关掉回到主对话。没发的字还在。
-func TestThreadKeepsItsOwnTalk(t *testing.T) {
-	d := open(t, setup{})
-	sv := d.world.Services()
-	root := d.side(t).Root
-	main := len(sv.Conversations.Entries(fake.Main, 0, 500))
-	if d.side(t).Unread == 0 {
-		t.Fatal("打开之前应当有没看的")
-	}
-	d.tap(t, aThread)
-	if got := d.holds(); got != "在这一串里说" {
-		t.Fatalf("打开以后焦点在 %q", got)
-	}
-	if d.side(t).Unread != 0 {
-		t.Error("打开看着了，还算没看")
-	}
-	if r, ok := d.Find("今天 08:50"); !ok || r.Y < theme.BarHeight+18 || r.Y > theme.BarHeight+22 {
-		t.Errorf("时间应当在头下面 20 的地方，在 %v", r.Y-theme.BarHeight)
-	}
-	d.Type("电池供电的也写上")
-	d.press(0, ui.KeyEnter)
-	es := sv.Threads.Entries(fake.Main, root, 0, 50)
-	if last := es[len(es)-1]; last.Text != "电池供电的也写上" {
-		t.Errorf("这句没进串里，最后一条是 %+v", last)
-	}
-	if n := len(sv.Conversations.Entries(fake.Main, 0, 500)); n != main {
-		t.Errorf("串里说的话进了主对话，从 %d 条变成 %d 条", main, n)
-	}
-	d.step(30)
-	if !d.command(t, "stop") {
-		t.Fatal("串里在忙，应当停得下")
-	}
-	d.step(5)
-	if pace := d.side(t).Pace; pace == chat.Busy {
-		t.Error("停的不是这一串")
-	}
-	d.Type("还没想好")
-	d.press(0, ui.KeyEscape)
-	if d.HasText("消息串，关掉") || d.holds() != "跟小鲸说" {
-		t.Errorf("Esc 以后焦点在 %q", d.holds())
-	}
-	d.tap(t, aThread)
-	if !d.HasText("还没想好") {
-		t.Error("写了一半的话丢了")
-	}
 }
 
 // 推进来一页，正在读的主对话一个像素也不动。
@@ -100,15 +39,15 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 			return r
 		}
 		was := at()
-		d.command(t, "aside")
+		d.command(t, "files")
 		for i := range 40 {
 			d.Frame()
 			if now := at(); abs(now.X-was.X)+abs(now.Y-was.Y) > 0.01 {
 				t.Fatalf("%s：第 %d 帧对话从 %v 挪到了 %v", c.name, i, was, now)
 			}
 		}
-		if d.holds() != "在这一串里说" {
-			t.Errorf("%s：没打开，焦点在 %q", c.name, d.holds())
+		if _, ok := d.starts("关掉产物"); !ok {
+			t.Errorf("%s：没打开", c.name)
 		}
 		d.Key(0, ui.KeyEscape)
 		for i := range 40 {
@@ -118,10 +57,10 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 			}
 		}
 		d.Advance(time.Second)
-		if _, ok := d.starts("关掉这一串"); ok {
+		if _, ok := d.starts("关掉产物"); ok {
 			t.Errorf("%s：Esc 没关掉", c.name)
 		}
-		if _, ok := d.starts("读完了"); ok == c.hide && c.w > 1000 {
+		if _, ok := d.starts("写日报"); ok == c.hide && c.w > 1000 {
 			t.Errorf("%s：关掉以后右栏应当是打开之前的样子", c.name)
 		}
 	}
@@ -130,14 +69,14 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 // 开着的一页跟着那头鲸鱼：切走再回来还在。点胶囊收起整栏，再点是详情。
 func TestPageStaysWithItsWhale(t *testing.T) {
 	d := open(t, setup{})
-	d.tap(t, aThread)
+	d.tap(t, "写日报")
 	d.press(ui.Cmd, ui.Key2)
 	if _, ok := d.starts("返回"); ok {
-		t.Error("别的鲸鱼那里还开着小鲸的串")
+		t.Error("别的鲸鱼那里还开着小鲸的那一页")
 	}
 	d.press(ui.Cmd, ui.Key1)
 	if _, ok := d.starts("返回"); !ok {
-		t.Error("回来以后那一串没了")
+		t.Error("回来以后那一页没了")
 	}
 	if err := d.Click(d.title(t)); err != nil {
 		t.Fatal(err)
@@ -157,19 +96,18 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 
 // 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
-	const said = "读完了。README 里有三处说得比测试结果满，译之前先按实测改："
+	const work = "看 20 家酒店，挑出 3 家"
 	for _, c := range []struct {
 		name  string
 		open  func(d *desk)
 		title string
 		back  bool
 	}{
-		{"右栏里的一串", func(d *desk) { d.tap(t, aThread) }, said, true},
-		{"对话里的一串", func(d *desk) {
+		{"长活的经过", func(d *desk) {
 			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
 			d.Advance(time.Second)
-			d.tap(t, "消息串，4 条回复")
-		}, said, false},
+			d.tap(t, "看经过")
+		}, work, false},
 		{"例行任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
 		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
 		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
@@ -190,7 +128,7 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		if _, shut := d.starts("关掉"); ok != c.back || shut == c.back {
 			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
 		}
-		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == said]; !c.back && head.X != want {
+		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == work]; !c.back && head.X != want {
 			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
 		}
 		if c.back {
@@ -200,47 +138,6 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 				t.Errorf("%s：退回去应当是详情", c.name)
 			}
 		}
-	}
-}
-
-// 串里有事等你定：主对话那一行、右栏、等你处理都说得出来。点过去就到那一串，快捷键批的是它。
-func TestThreadWaitsForYou(t *testing.T) {
-	d := open(t, setup{})
-	root := d.world.AskAside(fake.Main)
-	d.Advance(time.Second)
-	verdict := func() approvals.Verdict {
-		es := d.world.Services().Threads.Entries(fake.Main, root, 0, 50)
-		return es[len(es)-1].Request.Verdict
-	}
-	if !d.HasText("有事等你定") {
-		t.Errorf("右栏里看不出串里在等：%q", d.Texts())
-	}
-	d.press(ui.Cmd|ui.Shift, ui.KeyI)
-	if err := d.Focus("去那一串：读完了。README 里有三处说得比测试结果满，译之前先按实测改："); err != nil {
-		t.Fatal(err)
-	}
-	d.press(0, ui.KeySpace)
-	if _, ok := d.starts("关掉这一串"); !ok {
-		t.Fatal("没有到那一串")
-	}
-	d.tap(t, "在这一串里说")
-	d.press(ui.Cmd, ui.KeyEnter)
-	if got := verdict(); got != approvals.Approved {
-		t.Fatalf("焦点在串里，Cmd 回车应当批准串里那件，现在是 %q", got)
-	}
-	if d.request(t).Verdict != approvals.Pending {
-		t.Error("把主对话里的也批了")
-	}
-	if d.holds() != "在这一串里说" {
-		t.Errorf("批完焦点在 %q", d.holds())
-	}
-}
-
-// 新鲸鱼没有话，开不了串。卡片上也不给。
-func TestNoThreadWhereThereIsNothingToSay(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
-	if d.command(t, "aside") {
-		t.Error("一句话都没有，不该开得了串")
 	}
 }
 

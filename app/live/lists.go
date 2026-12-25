@@ -4,6 +4,8 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+
+	"github.com/liustack/mywhale/whale"
 )
 
 // lists 是按鲸鱼分的一种列表。界面看过的那几头才留着，变了才重读。
@@ -70,4 +72,12 @@ func (s *lists[T]) refresh(which func(whaleID int64) bool) error {
 		errs = append(errs, s.load(id))
 	}
 	return errors.Join(errs...)
+}
+
+// gone 放过一种错：鲸鱼刚被删掉，它的那几份列表就是空的。
+func gone(err error) error {
+	if errors.Is(err, whale.ErrWhaleNotFound) {
+		return nil
+	}
+	return err
 }

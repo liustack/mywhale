@@ -176,27 +176,3 @@ func TestOnlyTheUserSettlesWhatAWhaleLooksAfter(t *testing.T) {
 		}
 	})
 }
-
-func TestAWhaleCanBeRenamedInAThread(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小鲸", "")
-		root := w.Say(id, "你好")
-		var answer string
-		var refused bool
-		w.Dsh.Play(id, takes(args{"name": "阿蓝", "quote": "叫你阿蓝"}, &answer, &refused))
-		aside(w, root.ID, "叫你阿蓝")
-		if refused || whaleNow(w, id).Name != "阿蓝" {
-			t.Errorf("refused %v, %q", refused, answer)
-		}
-		lacks(t, "the chat", chat(w, id), "notice matter")
-		ms, err := w.ThreadMessages(ctx, root.ID, 0, 10)
-		w.Must(err)
-		found := false
-		for _, m := range ms {
-			found = found || m.Notice != nil && m.Notice.Matter != nil
-		}
-		if !found {
-			t.Errorf("no line in the thread: %+v", ms)
-		}
-	})
-}

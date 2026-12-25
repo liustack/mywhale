@@ -76,7 +76,6 @@ type SearchQuery struct {
 	Kinds   []Kind
 	Since   time.Time // included
 	Until   time.Time // not included
-	View    *View     // for a whale that looks something up, nil for the user
 	Limit   int       // above 0
 	Offset  int
 }
@@ -140,10 +139,6 @@ func (q SearchQuery) filter() (string, []any) {
 	}
 	if !q.Until.IsZero() {
 		where, args = append(where, "created_at < ?"), append(args, q.Until.UnixMilli())
-	}
-	if q.View != nil {
-		cond, more := q.View.where()
-		where, args = append(where, cond), append(args, more...)
 	}
 	if len(where) == 0 {
 		return "", nil

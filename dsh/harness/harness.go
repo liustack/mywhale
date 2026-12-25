@@ -351,19 +351,6 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	return s.ID(), r.attach(s)
 }
 
-// Fork implements engine.Harness. The fork works where the other session does.
-func (h *Harness) Fork(ctx context.Context, id string, mark int64, preset, _ string) (string, error) {
-	r, err := h.current()
-	if err != nil {
-		return "", err
-	}
-	s, err := r.client.Fork(ctx, id, mark)
-	if err := r.opened(s, err, preset); err != nil {
-		return "", err
-	}
-	return s.ID(), r.attach(s)
-}
-
 // Skills implements engine.Harness.
 func (h *Harness) Skills(ctx context.Context, id string) ([]string, error) {
 	r, s, err := h.session(id)
@@ -394,7 +381,7 @@ func (r *run) opened(s *dsh.Session, err error, preset string) error {
 	var refused *dsh.RemoteError
 	var other *dsh.PresetError
 	switch {
-	case errors.As(err, &refused) && (refused.Code == "session/not-found" || refused.Code == "session/fork-unavailable"),
+	case errors.As(err, &refused) && refused.Code == "session/not-found",
 		errors.As(err, &other) && other.Whale != preset:
 		return engine.ErrNoSession
 	case err != nil:

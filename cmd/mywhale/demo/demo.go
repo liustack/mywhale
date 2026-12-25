@@ -55,14 +55,6 @@ func (d *Harness) ResumeSession(ctx context.Context, id, preset, dir string) err
 	return err
 }
 
-func (d *Harness) Fork(ctx context.Context, session string, mark int64, preset, dir string) (string, error) {
-	id, err := d.Harness.Fork(ctx, session, mark, preset, dir)
-	if err == nil {
-		d.opened(id, preset)
-	}
-	return id, err
-}
-
 func (d *Harness) opened(session, preset string) {
 	var id int64
 	if _, err := fmt.Sscanf(preset, "whale-%d", &id); err != nil {

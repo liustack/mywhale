@@ -58,9 +58,9 @@ func (s *Store) StartDraft(ctx context.Context, n NewDraft) (d Draft, err error)
 			revision = k.UpdatedAt.UnixMilli()
 		}
 		now := s.now().UnixMilli()
-		res, err := tx.ExecContext(ctx, `INSERT INTO skill_drafts (whale_id, thread_id, from_id, to_id, hint,
+		res, err := tx.ExecContext(ctx, `INSERT INTO skill_drafts (whale_id, from_id, to_id, hint,
 			skill_id, revision, state, content, problem, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', '', ?, ?)`, n.Source.WhaleID, n.Source.ThreadID, n.Source.FromID,
+			VALUES (?, ?, ?, ?, ?, ?, ?, '{}', '', ?, ?)`, n.Source.WhaleID, n.Source.FromID,
 			n.Source.ToID, n.Hint, n.SkillID, revision, DraftWriting, now, now)
 		if err != nil {
 			return err
@@ -189,12 +189,12 @@ func (s *Store) Reconcile(ctx context.Context) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-const draftColumns = `id, whale_id, thread_id, from_id, to_id, hint, skill_id, revision, state, content, problem, created_at, updated_at`
+const draftColumns = `id, whale_id, from_id, to_id, hint, skill_id, revision, state, content, problem, created_at, updated_at`
 
 func scanDraft(row interface{ Scan(...any) error }) (d Draft, revision int64, err error) {
 	var content string
 	var created, updated int64
-	if err := row.Scan(&d.ID, &d.Source.WhaleID, &d.Source.ThreadID, &d.Source.FromID, &d.Source.ToID, &d.Hint,
+	if err := row.Scan(&d.ID, &d.Source.WhaleID, &d.Source.FromID, &d.Source.ToID, &d.Hint,
 		&d.SkillID, &revision, &d.State, &content, &d.Problem, &created, &updated); err != nil {
 		return Draft{}, 0, err
 	}

@@ -36,7 +36,7 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 		return tools.Self{}, refuse("This is a long task. What you are called and look after is settled in the chat.")
 	}
 	if m.Quote != "" {
-		if ok, err := e.asked(ctx, at.who, m.Quote); err != nil {
+		if ok, err := e.asked(ctx, c.WhaleID, m.Quote); err != nil {
 			return tools.Self{}, err
 		} else if !ok {
 			return tools.Self{}, refuse("None of the last messages of the user has these words in it, so nothing was changed. Copy the words they asked with exactly, or ask them what they want.")
@@ -85,16 +85,16 @@ func notTaken(err error, was whale.Whale) error {
 	return err
 }
 
-// asked says whether the user said something of late in a conversation, by the
+// asked says whether the user said something of late to a whale, by the
 // same rule as for memories.
-func (e *Engine) asked(ctx context.Context, w who, quote string) (bool, error) {
-	id, ok, err := e.whales.FindUserQuote(ctx, w.whale, quote)
+func (e *Engine) asked(ctx context.Context, whaleID int64, quote string) (bool, error) {
+	id, ok, err := e.whales.FindUserQuote(ctx, whaleID, quote)
 	if err != nil || !ok {
 		return false, err
 	}
 	left := recentWords
 	for before := int64(0); ; {
-		ms, err := e.whales.Before(ctx, w.whale, w.thread, before, 50)
+		ms, err := e.whales.Before(ctx, whaleID, 0, before, 50)
 		if err != nil || len(ms) == 0 {
 			return false, err
 		}

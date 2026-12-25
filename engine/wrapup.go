@@ -66,11 +66,6 @@ func (c *conversation) inHand() (bool, error) {
 		return true, nil
 	}
 	busy := false
-	e.chatsAt.Range(func(k, v any) bool {
-		w, at := k.(who), v.(BusyWith)
-		busy = w.whale == c.whale && w.thread != 0 && at != atRest && at != BusyTidying
-		return !busy
-	})
 	e.workStates.Range(func(_, v any) bool {
 		s := v.(workState)
 		busy = busy || s.whale == c.whale && (s.phase == task.Running || s.phase == task.AwaitingApproval || s.phase == task.AwaitingAnswer)

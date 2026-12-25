@@ -44,9 +44,6 @@ type Status struct {
 	Wait Wait
 	// Retry is about a try that failed, until one gets through.
 	Retry Retry
-	// Threads is the most pressing state among the threads of the whale, empty
-	// for nothing. All else here is about the chat.
-	Threads WhaleState
 }
 
 // Retry says that the model did not answer and is being asked once more.
@@ -93,12 +90,7 @@ func (c *conversation) waitsFor() Wait {
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
 	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor()}
-	var asks bool
-	var at string
-	if c.thread == 0 {
-		asks, at = c.e.tasksOf(c.whale)
-		s.Threads = c.e.threadsOf(c.whale)
-	}
+	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
 		s.Retry = c.turn.retry
@@ -168,10 +160,6 @@ func (c *conversation) publish() {
 			defer c.e.noteBusy()
 		}
 	}
-	if c.thread != 0 {
-		c.publishThread()
-		return
-	}
 	s := c.currentStatus()
 	if _, known := c.e.statuses.Load(c.whale); known && sameStatus(s, c.status) {
 		return
@@ -209,9 +197,7 @@ type Whale struct {
 	Last     *Message
 	LastAt   time.Time
 	Unread   int
-	// UnreadInThreads counts what came in threads, which Unread leaves out.
-	UnreadInThreads int
-	Waiting         int // things that wait for the user
+	Waiting  int // things that wait for the user
 	// StoppedRoutines are those that stopped when it was wrapped up. Ask whether
 	// they go on once it is no longer Hidden, see Engine.SettleRoutines.
 	StoppedRoutines int
@@ -235,10 +221,6 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
-	aside, err := e.whales.UnreadInThreads(ctx)
-	if err != nil {
-		return nil, err
-	}
 	stopped, err := e.routines.Stopped(ctx)
 	if err != nil {
 		return nil, err
@@ -247,7 +229,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	for i, w := range all {
 		out[i] = e.viewWhale(w)
 		out[i].StoppedRoutines = stopped[w.ID]
-		out[i].Computer, out[i].UnreadInThreads = slices.Contains(computers, w.ID), aside[w.ID]
+		out[i].Computer = slices.Contains(computers, w.ID)
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
 		if out[i].Last, err = e.unsaid(ctx, sum.MessageID, sum.Kind); err != nil {
@@ -459,12 +441,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 	err = c.call(ctx, func() error {
 		// While this runs no long task can be added. One that ends in between
 		// has nothing left to stop.
-		works, threads := e.workers(id), e.chats(id)
-		for _, t := range threads {
-			if err := t.call(e.ctx, func() error { t.withdraw(); return t.silence() }); err != nil && !errors.Is(err, ErrClosed) {
-				return err
-			}
-		}
+		works := e.workers(id)
 		for _, w := range works {
 			if err := w.call(e.ctx, w.silence); err != nil && !errors.Is(err, ErrClosed) {
 				return err
@@ -481,9 +458,6 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 			// From here on the records go, so it writes no more.
 			w.call(e.ctx, func() error { w.work.closed = true; return nil })
 		}
-		for _, t := range threads {
-			t.call(e.ctx, func() error { t.over = true; return nil })
-		}
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
 				e.memories.DeleteWhale, e.approvals.DeleteWhale, e.spending.DeleteWhale, e.tasks.DeleteWhale,
@@ -499,9 +473,6 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		}
 		for _, w := range works {
 			w.call(e.ctx, func() error { w.dismissWork(); return nil })
-		}
-		for _, t := range threads {
-			t.call(e.ctx, func() error { t.dismissThread(); return nil })
 		}
 		c.dismiss()
 		return nil

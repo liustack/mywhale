@@ -64,7 +64,6 @@ func (w *World) seed(history int) {
 	w.seedTasks(ago)
 	w.seedShelves(ago)
 	w.seedRoutines(now, ago)
-	w.seedAsides(ago)
 	w.seedExtras(ago)
 }
 

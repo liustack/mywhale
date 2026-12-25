@@ -10,33 +10,29 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 开着一串时，文件拖到哪边就进哪边，只有那一边说会怎样。
-func TestDroppedFilesGoWhereYouLetGo(t *testing.T) {
+// 文件拖到对话上就给这头鲸鱼，拖着的时候说会怎样。右栏那边不接。
+func TestDroppedFilesGoToTheChat(t *testing.T) {
 	d := open(t, setup{})
-	d.tap(t, aThread)
 	path := filepath.Join(t.TempDir(), "报价.xlsx")
 	os.WriteFile(path, []byte("x"), 0o600)
-	const toThread, toWhale = "放开就放进这一串", "放开就给小鲸"
+	const toWhale = "放开就给小鲸"
 	talk, side := ui.Point{X: 500, Y: 400}, ui.Point{X: theme.WindowWidth - 150, Y: 400}
-	for _, at := range []struct {
-		p        ui.Point
-		say, not string
-	}{{side, toThread, toWhale}, {talk, toWhale, toThread}, {side, toThread, toWhale}} {
-		if !d.DragFiles(at.p) {
-			t.Fatalf("拖到 %v 不接", at.p)
-		}
-		d.Advance(300 * time.Millisecond)
-		if !d.HasText(at.say) || d.HasText(at.not) {
-			t.Errorf("拖到 %v 应当只说「%s」：%q", at.p, at.say, d.Texts())
-		}
+	if d.DragFiles(side); d.HasText(toWhale) {
+		t.Error("拖到右栏上也说会给鲸鱼")
 	}
-	d.DropFiles(side, path)
+	if !d.DragFiles(talk) {
+		t.Fatal("拖到对话上不接")
+	}
 	d.Advance(300 * time.Millisecond)
-	if d.HasText(toThread) {
+	if !d.HasText(toWhale) {
+		t.Errorf("拖到对话上应当说「%s」：%q", toWhale, d.Texts())
+	}
+	d.DropFiles(talk, path)
+	d.Advance(300 * time.Millisecond)
+	if d.HasText(toWhale) {
 		t.Error("放开了还亮着")
 	}
-	r, ok := d.Find("报价.xlsx")
-	if !ok || r.X < theme.WindowWidth-theme.InspectorWidth {
-		t.Errorf("文件应当在串的输入框上，现在在 %v（%v）", r, ok)
+	if r, ok := d.Find("报价.xlsx"); !ok || r.X > theme.WindowWidth-theme.InspectorWidth {
+		t.Errorf("文件应当在对话的输入框上，现在在 %v（%v）", r, ok)
 	}
 }

@@ -45,18 +45,18 @@ func bodies(ms []whale.Message) []string {
 func TestAppendStoresEveryField(t *testing.T) {
 	s, _ := openStore(t)
 	w := newWhale(t, s, "a")
-	root := say(t, s, w.ID, "root")
+	card := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTask})
 	att := []whale.Attachment{
 		{Path: "/tmp/a.png", Name: "a.png", MIME: "image/png", Size: 3},
 		{Path: "/tmp/b.pdf", Name: "b.pdf", MIME: "application/pdf", Size: 4},
 	}
 	m := add(t, s, whale.NewMessage{
 		WhaleID: w.ID, Kind: whale.KindApproval, Body: "run it?", Ref: 42,
-		Data: json.RawMessage(`{"cmd":"ls"}`), ThreadID: root.ID, Attachments: att,
+		Data: json.RawMessage(`{"cmd":"ls"}`), CardID: card.ID, Attachments: att,
 	})
 	got := get(t, s, m.ID)
 	if got.WhaleID != w.ID || got.Kind != whale.KindApproval || got.State != whale.StateNone || got.Body != "run it?" ||
-		got.Ref != 42 || string(got.Data) != `{"cmd":"ls"}` || got.ThreadID != root.ID {
+		got.Ref != 42 || string(got.Data) != `{"cmd":"ls"}` || got.CardID != card.ID {
 		t.Fatalf("got %+v", got)
 	}
 	if got.CreatedAt.IsZero() || !got.UpdatedAt.Equal(got.CreatedAt) {
@@ -78,23 +78,28 @@ func TestAppendStoresEveryField(t *testing.T) {
 func TestAppendRejectsWhatBreaksARule(t *testing.T) {
 	s, _ := openStore(t)
 	a, b := newWhale(t, s, "a"), newWhale(t, s, "b")
-	other := say(t, s, b.ID, "x")
-	root := say(t, s, a.ID, "root")
-	inThread := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, ThreadID: root.ID})
+	card := func(w whale.Whale, kind whale.Kind, under int64) int64 {
+		return add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: kind, CardID: under}).ID
+	}
+	task := card(a, whale.KindTask, 0)
+	under := func(id int64) whale.NewMessage {
+		return whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, CardID: id}
+	}
 	for name, c := range map[string]struct {
 		n    whale.NewMessage
 		want error
 	}{
-		"no whale":             {whale.NewMessage{WhaleID: 999, Kind: whale.KindSystem}, whale.ErrWhaleNotFound},
-		"unknown kind":         {whale.NewMessage{WhaleID: a.ID, Kind: "poem"}, whale.ErrBadKind},
-		"user without state":   {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindUser}, whale.ErrBadState},
-		"user streaming":       {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindUser, State: whale.StateStreaming}, whale.ErrBadState},
-		"whale sent":           {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateSent}, whale.ErrBadState},
-		"card with state":      {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask, State: whale.StateDone}, whale.ErrBadState},
-		"bad json":             {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, Data: json.RawMessage(`{`)}, whale.ErrBadData},
-		"another's thread":     {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, ThreadID: other.ID}, whale.ErrBadThread},
-		"thread in a thread":   {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, ThreadID: inThread.ID}, whale.ErrBadThread},
-		"thread of no message": {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, ThreadID: 999}, whale.ErrBadThread},
+		"no whale":            {whale.NewMessage{WhaleID: 999, Kind: whale.KindSystem}, whale.ErrWhaleNotFound},
+		"unknown kind":        {whale.NewMessage{WhaleID: a.ID, Kind: "poem"}, whale.ErrBadKind},
+		"user without state":  {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindUser}, whale.ErrBadState},
+		"user streaming":      {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindUser, State: whale.StateStreaming}, whale.ErrBadState},
+		"whale sent":          {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateSent}, whale.ErrBadState},
+		"card with state":     {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask, State: whale.StateDone}, whale.ErrBadState},
+		"bad json":            {whale.NewMessage{WhaleID: a.ID, Kind: whale.KindSystem, Data: json.RawMessage(`{`)}, whale.ErrBadData},
+		"another's card":      {under(card(b, whale.KindTask, 0)), whale.ErrBadCard},
+		"a card in a log":     {under(card(a, whale.KindTask, task)), whale.ErrBadCard},
+		"under what was said": {under(say(t, s, a.ID, "x").ID), whale.ErrBadCard},
+		"under no message":    {under(999), whale.ErrBadCard},
 	} {
 		_, err := s.Append(ctx, c.n)
 		if err != c.want {
@@ -221,33 +226,34 @@ func TestPaging(t *testing.T) {
 		ids = append(ids, say(t, s, a.ID, fmt.Sprint(i)).ID)
 		say(t, s, b.ID, "b")
 	}
-	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "t", ThreadID: ids[0],
+	card := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindRoutine, Body: "run"}).ID
+	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateDone, Body: "t", CardID: card,
 		Attachments: []whale.Attachment{{Name: "f"}}})
 	for name, c := range map[string]struct {
-		after        bool
-		thread, from int64
-		limit        int
-		want         []string
+		after      bool
+		card, from int64
+		limit      int
+		want       []string
 	}{
-		"newest":         {false, 0, 0, 2, []string{"4", "5"}},
+		"newest":         {false, 0, 0, 2, []string{"5", "run"}},
 		"older":          {false, 0, ids[4], 3, []string{"1", "2", "3"}},
 		"oldest":         {false, 0, ids[1], 3, []string{"0"}},
 		"past the start": {false, 0, ids[0], 3, nil},
 		"newer":          {true, 0, ids[1], 3, []string{"2", "3", "4"}},
 		"from the start": {true, 0, 0, 2, []string{"0", "1"}},
-		"past the end":   {true, 0, ids[5], 2, nil},
-		"thread":         {false, ids[0], 0, 5, []string{"t"}},
+		"past the end":   {true, 0, card, 2, nil},
+		"a log":          {false, card, 0, 5, []string{"t"}},
 	} {
 		page := s.Before
 		if c.after {
 			page = s.After
 		}
-		ms, err := page(ctx, a.ID, c.thread, c.from, c.limit)
+		ms, err := page(ctx, a.ID, c.card, c.from, c.limit)
 		must(t, err)
 		if got := bodies(ms); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
-		if c.thread != 0 && len(ms) == 1 && len(ms[0].Attachments) != 1 {
+		if c.card != 0 && len(ms) == 1 && len(ms[0].Attachments) != 1 {
 			t.Errorf("%s: page without attachments", name)
 		}
 	}
@@ -268,15 +274,16 @@ func TestSummariesAndMarkRead(t *testing.T) {
 	if got := summaries(t, s); len(got) != 2 || got[b.ID] != (whale.Summary{WhaleID: b.ID}) {
 		t.Fatalf("empty = %+v", got)
 	}
+	task := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask})
 	say(t, s, a.ID, "question")
 	first := reply(t, s, a.ID, "answer\n\n  in two lines")
-	// Neither tool activity, an empty reply in progress nor a thread shows.
+	// Neither tool activity, an empty reply in progress nor a log shows.
 	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTool, State: whale.StateDone, Body: "ls"})
 	live := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateStreaming})
-	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindApproval, Body: "in a thread", ThreadID: first.ID})
+	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindApproval, Body: "in a log", CardID: task.ID})
 	got := summaries(t, s)[a.ID]
 	if got.MessageID != first.ID || got.Text != "answer in two lines" || got.Kind != whale.KindWhale ||
-		!got.At.Equal(first.CreatedAt) || got.Unread != 1 {
+		!got.At.Equal(first.CreatedAt) || got.Unread != 2 { // the card and the answer
 		t.Fatalf("got %+v", got)
 	}
 	must(t, s.MarkRead(ctx, a.ID, first.ID))
@@ -377,6 +384,8 @@ func TestRecentVerbatim(t *testing.T) {
 	add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateFailed, Body: "f"})
 	add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTool, State: whale.StateDone, Body: "t"})
 	add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindWhale, State: whale.StateStreaming, Body: "s"})
+	card := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTask})
+	add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindWhale, State: whale.StateDone, Body: "l", CardID: card.ID})
 	for budget, want := range map[int][]string{
 		100: {"一二三四", "五六", "七八九", "abcdefghij", "xy", "z"},
 		// All the user said (9), then the newest reply; the long one does
@@ -424,8 +433,8 @@ func TestDeleteWhaleRemovesItsMessages(t *testing.T) {
 func TestCardFindsWhatAMessageIsAbout(t *testing.T) {
 	s, _ := openStore(t)
 	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")
-	card := func(whaleID, threadID int64, kind whale.Kind, ref int64) whale.Message {
-		return add(t, s, whale.NewMessage{WhaleID: whaleID, ThreadID: threadID, Kind: kind, Ref: ref})
+	card := func(whaleID, cardID int64, kind whale.Kind, ref int64) whale.Message {
+		return add(t, s, whale.NewMessage{WhaleID: whaleID, CardID: cardID, Kind: kind, Ref: ref})
 	}
 	want := card(w.ID, 0, whale.KindApproval, 7)
 	card(w.ID, 0, whale.KindQuestion, 7)

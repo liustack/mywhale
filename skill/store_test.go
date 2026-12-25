@@ -12,7 +12,7 @@ import (
 
 func TestCreateKeepsEveryField(t *testing.T) {
 	s, _ := openStore(t)
-	from := skill.Source{WhaleID: blue, ThreadID: 3, FromID: 10, ToID: 14}
+	from := skill.Source{WhaleID: blue, FromID: 10, ToID: 14}
 	c := content("weekly-report")
 	c.Files = []skill.File{{Path: "references/style.md", Content: []byte("短句")}, {Path: "scripts/sum.py", Content: []byte("print(1)")}}
 	k, err := s.Create(ctx, skill.New{Content: c, Everyone: true, Source: from})

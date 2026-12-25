@@ -106,6 +106,14 @@ var Migrations = []db.Migration{
 			content='skills', content_rowid='id', tokenize='chinese1 camelcase')`,
 		`INSERT INTO skills_fts(skills_fts) VALUES ('rebuild')`,
 	}},
+	// What was said in threads is gone, so a draft from there has lost its
+	// source, and a skill has nothing to show for one.
+	{ID: "skill/0004-no-threads", Stmts: []string{
+		`DELETE FROM skill_drafts WHERE thread_id <> 0`,
+		`ALTER TABLE skill_drafts DROP COLUMN thread_id`,
+		`UPDATE skills SET source_from_id = 0, source_to_id = 0 WHERE source_thread_id <> 0`,
+		`ALTER TABLE skills DROP COLUMN source_thread_id`,
+	}},
 }
 
 // Store reads and writes the tables of this package.

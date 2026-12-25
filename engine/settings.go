@@ -113,7 +113,7 @@ type Spending struct {
 type SpentWhat string
 
 const (
-	SpentWhale   SpentWhat = "whale"   // the chat of a whale, or its threads
+	SpentWhale   SpentWhat = "whale"   // the chat of a whale
 	SpentTask    SpentWhat = "task"    // a long task
 	SpentGone    SpentWhat = "gone"    // whales that are deleted
 	SpentWork    SpentWhat = "work"    // within one long task, the work itself

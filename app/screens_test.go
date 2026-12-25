@@ -65,7 +65,6 @@ func screens(tall bool) []screen {
 	out = append(out, screen{name: "等你处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
-	add("右栏：消息串", fake.Main, tap("消息串，4 条回复"))
 	add("右栏：长活的经过", fake.Tokyo, func(d *desk, t testing.TB) {
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
 		d.Advance(time.Second)

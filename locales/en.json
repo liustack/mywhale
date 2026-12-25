@@ -221,10 +221,6 @@
   "@commonLess": {
     "description": "Button that folds a long list up again."
   },
-  "commonExpand": "Show All",
-  "@commonExpand": {
-    "description": "Button that unfolds a long text."
-  },
   "commonDone": "Done",
   "@commonDone": {
     "description": "Button that closes the search bar."
@@ -479,10 +475,6 @@
   "@menuEditLast": {
     "description": "Menu item that takes back the last message to change it."
   },
-  "menuThreadLatest": "Reply to Latest in Thread",
-  "@menuThreadLatest": {
-    "description": "Menu item that opens a thread under the latest message."
-  },
   "menuLearnLatest": "Save Recent Steps as Skill…",
   "@menuLearnLatest": {
     "description": "Menu item that has the whale write down how the last thing was done."
@@ -602,10 +594,6 @@
       }
     }
   },
-  "windowDropThread": "Drop to add to this thread",
-  "@windowDropThread": {
-    "description": "Shown over a thread while files are dragged over it."
-  },
   "windowDropRefused": "{count, plural, one {# item can’t be added} other {# items can’t be added}}",
   "@windowDropRefused": {
     "description": "Title of the message shown after dropping what cannot be attached.",
@@ -697,15 +685,6 @@
   "@jumpGroupCommands": {
     "description": "Heading over results: menu commands."
   },
-  "jumpInThread": "{detail} · in a thread",
-  "@jumpInThread": {
-    "description": "Under a message found in a thread. detail is the whale and the day.",
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
   "jumpMorePlaces": "{detail} · {count, plural, one {# more} other {# more}}",
   "@jumpMorePlaces": {
     "description": "Under a result that has more places than the one shown.",
@@ -717,14 +696,6 @@
         "type": "int"
       }
     }
-  },
-  "leafThread": "Thread",
-  "@leafThread": {
-    "description": "Title of a thread when its message has no text."
-  },
-  "leafCloseThread": "Close Thread",
-  "@leafCloseThread": {
-    "description": "Tooltip of the close button."
   },
   "leafTaskChat": "Inside the task: {title}",
   "@leafTaskChat": {
@@ -996,15 +967,6 @@
   },
   "whaleUnread": "{count, plural, one {# unread} other {# unread}}",
   "@whaleUnread": {
-    "description": "VoiceOver reads this of a whale.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "whaleUnreadThreads": "{count, plural, one {# unread in threads} other {# unread in threads}}",
-  "@whaleUnreadThreads": {
     "description": "VoiceOver reads this of a whale.",
     "placeholders": {
       "count": {
@@ -2321,10 +2283,6 @@
       }
     }
   },
-  "chatHintThread": "Reply in this thread",
-  "@chatHintThread": {
-    "description": "Placeholder of the message field of a thread."
-  },
   "chatAttach": "Add Files",
   "@chatAttach": {
     "description": "Tooltip of the plus button."
@@ -2430,100 +2388,6 @@
     "description": "VoiceOver name of a file in the chat or a list.",
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "threadTitle": "Threads",
-  "@threadTitle": {
-    "description": "Heading over the threads in the panel on the right."
-  },
-  "threadAll": "{count, plural, one {Show All #} other {Show All #}}",
-  "@threadAll": {
-    "description": "Button that unfolds the list.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "threadStart": "Reply in Thread",
-  "@threadStart": {
-    "description": "Button beside a message, and item of its shortcut menu."
-  },
-  "threadOpen": "Open Thread",
-  "@threadOpen": {
-    "description": "The same for a message that has a thread."
-  },
-  "threadReplies": "{count, plural, one {# reply} other {# replies}}",
-  "@threadReplies": {
-    "description": "Under a message with a thread, and at its top.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "threadNoReplies": "No replies yet",
-  "@threadNoReplies": {
-    "description": "At the top of a new thread."
-  },
-  "threadAbout": "Talk about just this message here. The whale remembers everything said before it, and nothing you say here goes back to the main chat. For tasks, routines and asking other whales, go back to the main chat.",
-  "@threadAbout": {
-    "description": "In an empty thread."
-  },
-  "threadWaiting": "Waiting for you",
-  "@threadWaiting": {
-    "description": "What a thread is at."
-  },
-  "threadWorking": "Working",
-  "@threadWorking": {
-    "description": "What a thread is at."
-  },
-  "threadMine": "You: {text}",
-  "@threadMine": {
-    "description": "The last message of a thread, when it is the user’s.",
-    "placeholders": {
-      "text": {
-        "type": "String"
-      }
-    }
-  },
-  "threadGlance": "{count, plural, one {Thread, # reply} other {Thread, # replies}}. {now}",
-  "@threadGlance": {
-    "description": "VoiceOver reads this of a thread. now is the last message or what it is at.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "now": {
-        "type": "String"
-      }
-    }
-  },
-  "threadGlanceUnread": "{count, plural, one {Thread, # reply} other {Thread, # replies}}, {unread, plural, one {# unread} other {# unread}}. {now}",
-  "@threadGlanceUnread": {
-    "description": "The same with unread replies.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "unread": {
-        "type": "int"
-      },
-      "now": {
-        "type": "String"
-      }
-    }
-  },
-  "threadRow": "{about}. {glance}",
-  "@threadRow": {
-    "description": "VoiceOver reads this of a thread in the panel on the right. about is the message it hangs under, glance what it is at.",
-    "placeholders": {
-      "about": {
-        "type": "String"
-      },
-      "glance": {
         "type": "String"
       }
     }
@@ -4478,15 +4342,6 @@
       }
     }
   },
-  "inboxToThread": "Go to the thread: {title}",
-  "@inboxToThread": {
-    "description": "VoiceOver name of the row over a card.",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "inboxGoChat": "Open Chat",
   "@inboxGoChat": {
     "description": "At the right of a line on the Waiting for You page: where clicking goes."
@@ -4494,10 +4349,6 @@
   "inboxGoTask": "Open Task",
   "@inboxGoTask": {
     "description": "The same, when it is about a task."
-  },
-  "inboxGoThread": "Open Thread",
-  "@inboxGoThread": {
-    "description": "The same, when it is about a thread."
   },
   "inboxWaiting": "Waiting for you: {line}",
   "@inboxWaiting": {
@@ -6207,42 +6058,6 @@
       }
     }
   },
-  "busyThreadAsking": "{name} needs an answer from you in a thread",
-  "@busyThreadAsking": {
-    "description": "name is a whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "busyThreadAnswering": "{name} is answering in a thread",
-  "@busyThreadAnswering": {
-    "description": "name is a whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "busyThreadCommands": "{name} still has commands running in a thread",
-  "@busyThreadCommands": {
-    "description": "name is a whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "busyThreadCleanup": "{name} is cleaning up its memory in a thread",
-  "@busyThreadCleanup": {
-    "description": "name is a whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "busyRoutine": "The routine “{title}” is about to run",
   "@busyRoutine": {
     "description": "title is the routine.",
@@ -6356,14 +6171,6 @@
   "errorTaskGoesOn": "It’s still working on this. There’s no need to approve it again.",
   "@errorTaskGoesOn": {
     "description": "Approving again."
-  },
-  "errorNoThread": "You can’t start a thread here.",
-  "@errorNoThread": {
-    "description": "Opening a thread."
-  },
-  "errorUnfinished": "Wait until it has finished writing, then reply.",
-  "@errorUnfinished": {
-    "description": "Opening a thread."
   },
   "errorOldSystem": "Computer use needs macOS 14 or later.",
   "@errorOldSystem": {
@@ -6693,10 +6500,6 @@
   },
   "readTaskChat": "what happened in the task",
   "@readTaskChat": {
-    "description": "Goes into readFailed."
-  },
-  "readThread": "the thread",
-  "@readThread": {
     "description": "Goes into readFailed."
   },
   "readDraft": "your draft",

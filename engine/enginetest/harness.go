@@ -9,8 +9,7 @@
 // Where the two differ it is the stricter one. There is no bill for a call that
 // was stopped or failed, a failed turn leaves messages unread, and Stop throws
 // them away. Folders around those of the whales keep it from starting, and a
-// session has to be in the folder of its whale. A session is forked only
-// where a turn of it ended. TestRealEngine in package
+// session has to be in the folder of its whale. TestRealEngine in package
 // dsh/harness has the engine run on the real one.
 package enginetest
 
@@ -45,8 +44,7 @@ type Disk struct {
 	tasks    map[string]int64           // session to the long task it is told it does
 	unread   map[string][]engine.Prompt // at the end of the last process, see writeLag
 	last     int
-	seq      int64               // of the entries in all logs
-	logs     map[string][]remark // by session
+	logs     map[string][]string // what a session has in its context
 }
 
 // writeLag is how long dsh may keep what it has taken in memory only. A message
@@ -56,18 +54,9 @@ type Disk struct {
 // TestRealQueueAfterACrash in package dsh.
 const writeLag = 200 * time.Millisecond
 
-// remark is something a session has in its context, or with an empty text the
-// end of a turn.
-type remark struct {
-	seq  int64
-	text string
-}
-
 // remember adds to what a session knows. mu is held.
-func (d *Disk) remember(session, text string) int64 {
-	d.seq++
-	d.logs[session] = append(d.logs[session], remark{d.seq, text})
-	return d.seq
+func (d *Disk) remember(session, text string) {
+	d.logs[session] = append(d.logs[session], text)
 }
 
 // place is what a session was opened with.
@@ -78,7 +67,7 @@ type place struct{ preset, dir string }
 func (d *Disk) aside(session string) bool { return d.tasks[session] != 0 }
 
 func NewDisk() *Disk {
-	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]remark{}}
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]string{}}
 }
 
 // Forget loses a session, so that it cannot be resumed.
@@ -153,7 +142,6 @@ type Faults struct {
 	GoneLags    time.Duration // Gone comes this long after a crash
 	NoTools     bool          // the tools are not connected at start
 	NoWebSearch bool          // the account does without
-	Fork        []error       // for the next forks
 	Skills      error         // for every look at the skills
 	SkillsLag   time.Duration // a change of the skills is noticed this late
 	SkillsDrop  []string      // skills dsh does not take, without a word
@@ -595,49 +583,13 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	return id, nil
 }
 
-// Fork implements engine.Harness.
-func (h *Harness) Fork(_ context.Context, id string, mark int64, name, dir string) (string, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.up {
-		return "", engine.ErrGone
-	}
-	if err := h.ill(name); err != nil {
-		return "", err
-	}
-	if err := pop(&h.Faults.Fork); err != nil {
-		return "", err
-	}
-	at := h.place(name, dir)
-	h.disk.mu.Lock()
-	defer h.disk.mu.Unlock()
-	if was, ok := h.disk.sessions[id]; !ok || was != at {
-		return "", engine.ErrNoSession
-	}
-	log := h.disk.logs[id]
-	i := slices.IndexFunc(log, func(r remark) bool { return r.seq == mark && r.text == "" })
-	if i < 0 {
-		h.t.Errorf("dsh: %s is to be forked at %d, where no turn of it ended", id, mark)
-		return "", engine.ErrNoSession
-	}
-	h.disk.last++
-	fork := fmt.Sprintf("session-%d", h.disk.last)
-	h.disk.sessions[fork] = at
-	h.disk.logs[fork] = slices.Clone(log[:i+1])
-	h.open[fork] = newSession(fork, at)
-	return fork, nil
-}
-
-// Knows gives what a session was told and said, forked from another one or not,
-// a line each.
+// Knows gives what a session was told and said, a line each.
 func (h *Harness) Knows(session string) string {
 	h.disk.mu.Lock()
 	defer h.disk.mu.Unlock()
 	var b strings.Builder
-	for _, r := range h.disk.logs[session] {
-		if r.text != "" {
-			b.WriteString(r.text + "\n")
-		}
+	for _, text := range h.disk.logs[session] {
+		b.WriteString(text + "\n")
 	}
 	return b.String()
 }
@@ -1162,10 +1114,10 @@ func (t *Turn) checkTools() {
 	t.checkConnectors()
 }
 
-func (t *Turn) knows(text string) int64 {
+func (t *Turn) knows(text string) {
 	t.h.disk.mu.Lock()
 	defer t.h.disk.mu.Unlock()
-	return t.h.disk.remember(t.s.id, text)
+	t.h.disk.remember(t.s.id, text)
 }
 
 // more gives the scene for the messages that came after the last step. dsh
@@ -1278,7 +1230,7 @@ func (t *Turn) finish() {
 		if end == engine.EndFailed && t.text != "" {
 			tell(engine.TextDropped{})
 		}
-		tell(engine.TurnEnded{End: end, Failure: t.failure, Mark: t.knows("")})
+		tell(engine.TurnEnded{End: end, Failure: t.failure})
 	default: // it was stopped before it began
 	}
 	for _, p := range dropped {

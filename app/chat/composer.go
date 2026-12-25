@@ -14,14 +14,11 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Composer 是输入区，name 是在跟谁说。串里的那个说清是在串里。回车发送，Shift 回车换行，组字时回车归输入法。
+// Composer 是输入区，name 是在跟谁说。回车发送，Shift 回车换行，组字时回车归输入法。
 // attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
 func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	hint := func() string { return locales.ChatHint(name) }
-	if t.Root != 0 {
-		hint = locales.ChatHintThread
-	}
 	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })

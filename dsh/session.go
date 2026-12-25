@@ -134,20 +134,6 @@ func (c *Client) OpenSession(ctx context.Context, id string, after int64) (*Sess
 	return c.open(ctx, id, after)
 }
 
-// Fork starts a conversation that knows another one up to the turn that ended
-// with the entry atSeq, see TurnEnded.Seq. What is said later on either side
-// stays there. Next returns what happens from now on.
-func (c *Client) Fork(ctx context.Context, sessionID string, atSeq int64) (*Session, error) {
-	var forked struct {
-		SessionID string `json:"sessionId"`
-	}
-	err := c.call(ctx, "session/fork", request1(obj{"sessionId": sessionID, "atSeq": atSeq}), &forked)
-	if err != nil {
-		return nil, err
-	}
-	return c.open(ctx, forked.SessionID, atSeq)
-}
-
 // FromNow has OpenSession leave out what happened before.
 const FromNow int64 = -2
 

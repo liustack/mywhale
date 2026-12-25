@@ -154,34 +154,15 @@ func (p *pod) say(id int64, text string) engine.Message {
 	return m
 }
 
-func (p *pod) aside(root int64, text string) engine.Message {
-	p.t.Helper()
-	p.key++
-	m, err := p.SendInThread(p.ctx, root, engine.Outgoing{Key: fmt.Sprint(p.key), Text: text})
-	p.must(err)
-	return m
-}
-
 // answer waits until the whale is done with a message and gives what it said.
 func (p *pod) answer(to engine.Message) (last engine.Message, all string) {
 	p.t.Helper()
 	p.until("an answer to "+to.Text, func() bool {
-		var ms []engine.Message
-		var err error
-		status := engine.Status{}
-		if to.ThreadID != 0 {
-			ms, err = p.ThreadMessagesAfter(p.ctx, to.ThreadID, to.ID, 100)
-			p.must(err)
-			th, err := p.Thread(p.ctx, to.ThreadID)
-			p.must(err)
-			status = th.Status
-		} else {
-			ms, err = p.MessagesAfter(p.ctx, to.WhaleID, to.ID, 100)
-			p.must(err)
-			ws, err := p.Whales(p.ctx, false)
-			p.must(err)
-			status = ws[slices.IndexFunc(ws, func(w engine.Whale) bool { return w.ID == to.WhaleID })].Status
-		}
+		ms, err := p.MessagesAfter(p.ctx, to.WhaleID, to.ID, 100)
+		p.must(err)
+		ws, err := p.Whales(p.ctx, false)
+		p.must(err)
+		status := ws[slices.IndexFunc(ws, func(w engine.Whale) bool { return w.ID == to.WhaleID })].Status
 		last, all = engine.Message{}, ""
 		for _, m := range ms {
 			if m.Kind == whale.KindWhale && m.State == whale.StateDone {
@@ -293,32 +274,6 @@ func TestRealSkillsAndConnectors(t *testing.T) {
 	}
 	p.until("it shows as missing", func() bool { return p.plug(other, "stamp").State == engine.ConnectorMissed })
 	p.must(p.DeleteConnector(p.ctx, plug))
-}
-
-func TestRealThread(t *testing.T) {
-	p := realPod(t, 4*time.Minute)
-	id := p.whale("小蓝")
-	root, _ := p.answer(p.say(id, "不用工具。记住第一个暗号 MANGO-77，只回好。"))
-	p.answer(p.say(id, "不用工具。再记住第二个暗号 PAPAYA-20，只回好。"))
-	// The chat is at it while the thread forks.
-	long := p.say(id, "不用工具。写一篇六百字的灯塔介绍。")
-	p.until("it writes", func() bool {
-		ms, err := p.MessagesAfter(p.ctx, id, long.ID, 1)
-		p.must(err)
-		return len(ms) > 0
-	})
-	_, got := p.answer(p.aside(root.ID, "不用工具。我告诉过你哪些暗号？全部列出来，只列暗号。"))
-	if !strings.Contains(got, "MANGO-77") || strings.Contains(got, "PAPAYA") {
-		t.Errorf("the thread knows %q", got)
-	}
-	p.answer(p.aside(root.ID, "不用工具。这一串的暗号是 DURIAN-05，只回好。"))
-	p.answer(long)
-	if _, got := p.answer(p.say(id, "不用工具。我告诉过你哪些暗号？全部列出来，只列暗号。")); !strings.Contains(got, "PAPAYA-20") || strings.Contains(got, "DURIAN") {
-		t.Errorf("the chat knows %q", got)
-	}
-	if left := p.Health(); slices.ContainsFunc(left, func(h engine.HealthItem) bool { return h.Problem != engine.NoWebSearch }) {
-		t.Errorf("health = %+v", left)
-	}
 }
 
 // The browser that is built in, without a window and on a page of our own.

@@ -24,7 +24,7 @@ func whaleMay(m Memory, e Evidence) error {
 // WhaleDelete is Delete asked for by a whale.
 func (s *Store) WhaleDelete(ctx context.Context, id int64, e Evidence) error {
 	return s.change(ctx, e.Speaker, func(t *txn) error {
-		t.by, t.task, t.thread = e.Speaker, e.Task, e.Thread
+		t.by, t.task = e.Speaker, e.Task
 		return t.delete(id, func(m Memory) error { return whaleMay(m, e) })
 	})
 }
@@ -32,7 +32,7 @@ func (s *Store) WhaleDelete(ctx context.Context, id int64, e Evidence) error {
 // WhaleRestore is Restore asked for by a whale.
 func (s *Store) WhaleRestore(ctx context.Context, id int64, e Evidence) error {
 	return s.change(ctx, e.Speaker, func(t *txn) error {
-		t.by, t.task, t.thread = e.Speaker, e.Task, e.Thread
+		t.by, t.task = e.Speaker, e.Task
 		return t.restore(id, func(m Memory) error { return whaleMay(m, e) })
 	})
 }
@@ -41,7 +41,7 @@ func (s *Store) WhaleRestore(ctx context.Context, id int64, e Evidence) error {
 // pinned takes nothing from the user, so outside content only stops unpinning.
 func (s *Store) WhaleSetResident(ctx context.Context, id int64, resident bool, e Evidence) error {
 	return s.change(ctx, e.Speaker, func(t *txn) error {
-		t.by, t.task, t.thread = e.Speaker, e.Task, e.Thread
+		t.by, t.task = e.Speaker, e.Task
 		return t.setResident(id, resident, func(m Memory) error {
 			if resident {
 				e.ExternalSeen = false

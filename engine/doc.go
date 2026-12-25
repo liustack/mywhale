@@ -7,11 +7,6 @@
 // it up when it falls over, and restarts it for a new setup once every whale
 // is at rest. dsh itself is behind the interface Harness.
 //
-// So has each thread under a message of a chat. Its dsh session begins as a copy
-// of that of the chat where the last turn before the message ended (markTurn),
-// or as a new one that is told what was said. What is said in it stays in it,
-// and only memories are shared.
-//
 // Each long task has a goroutine of the same kind, with a dsh session of its
 // own. It may never wait for the chat it belongs to, which may be waiting for
 // it: it posts there what is to be done. Routines are begun by one more
@@ -24,10 +19,10 @@
 // under way. Killed at any moment, Start brings the records back to something
 // that can be told to the user. Nothing is let in before Start is done.
 //
-// Every dsh session is registered in sessions with its whale and its task or
-// thread. Signals
-// and calls of our own tools are routed by session, never by what the model
-// says of itself. openItems is what a new session is told of work under way.
+// Every dsh session is registered in sessions with its whale and its task.
+// Signals and calls of our own tools are routed by session, never by what the
+// model says of itself. openItems is what a new session is told of work under
+// way.
 //
 // A message counts as told only once dsh says that the whale has read it. One
 // that dsh threw away is failed again, for the user to send once more.

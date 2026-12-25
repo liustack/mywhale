@@ -254,7 +254,7 @@ func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
 	out := make([]skills.Draft, len(all))
 	for i, d := range all {
 		out[i] = skills.Draft{
-			ID: d.ID, Whale: d.Source.WhaleID, From: d.Source.FromID, To: d.Source.ToID, Thread: d.Source.ThreadID, Hint: d.Hint, Improves: d.SkillID,
+			ID: d.ID, Whale: d.Source.WhaleID, From: d.Source.FromID, To: d.Source.ToID, Hint: d.Hint, Improves: d.SkillID,
 			Phase: phases[d.State], Text: textOf(d.Content), At: d.CreatedAt, Edited: d.UpdatedAt,
 		}
 		if d.Problem != "" {

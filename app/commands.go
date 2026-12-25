@@ -7,7 +7,6 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
-	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -130,9 +129,6 @@ func (w *Window) Commands() []Group {
 		{menuChat, locales.MenuChat, []Command{
 			{ID: "stop", Icon: "stop", Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
-			{ID: "aside", Icon: kit.Thread, Title: locales.MenuThreadLatest, Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
-				w.turn(leaf{kind: asideLeaf, id: ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
-			}},
 			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
@@ -229,13 +225,13 @@ func (w *Window) digits() {
 		ui.Shortcut(0, k, func() {
 			if w.at.Peek() == 0 {
 				w.inbox.Pick(i + 1)
-			} else if q, ok := asking(ui.Untrack(w.talking)); ok {
+			} else if q, ok := asking(w.thread()); ok {
 				w.replies.Pick(q, i+1)
 			}
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(ui.Untrack(w.talking)); ok && w.at.Peek() != 0 { // 「等你处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != 0 { // 「等你处理」自己管
 			w.replies.Submit(q)
 		}
 	})

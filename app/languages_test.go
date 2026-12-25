@@ -3,7 +3,6 @@ package app_test
 import (
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -176,11 +175,6 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.click(t, locales.StepReadFailed("12 月对账单.pdf")) // 列表的行也叫这个名字，点里面那颗按钮
 		return d.Tester
 	}}
-	screens["thread"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
-		d := talk(t, tag, fake.Main)
-		d.tap(t, strings.TrimRight(locales.ThreadGlance(4, ""), ".。 "))
-		return d.Tester
-	}}
 	screens["inbox"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 		d := talk(t, tag, fake.Main)
 		d.press(ui.Cmd|ui.Shift, ui.KeyI)
@@ -236,7 +230,6 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	})
 	screens["whale-new"] = at(fake.Main, command("new"))
 	screens["whale-edit"] = at(fake.Release, command("rename"))
-	screens["leaf-thread"] = at(fake.Release, command("aside"))
 	screens["leaf-files"] = at(fake.Main, command("files"))
 	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })
 	screens["leaf-skills"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })

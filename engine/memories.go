@@ -15,7 +15,7 @@ import (
 // its record instead, see Tidies.
 func (c *conversation) showMemories() {
 	ctx := c.e.ctx
-	p, _, err := c.e.store.progress(ctx, c.who())
+	p, _, err := c.e.store.progress(ctx, c.whale)
 	if err != nil {
 		c.check(err)
 		return
@@ -35,9 +35,6 @@ func (c *conversation) showMemories() {
 		if ch.Op == "supersede" {
 			continue // told with the memory that took its place
 		}
-		if ch.Thread != c.thread {
-			continue // told where it was done
-		}
 		batch, err := c.e.memories.Batch(ctx, ch.BatchID)
 		if err != nil {
 			c.check(err)
@@ -53,7 +50,7 @@ func (c *conversation) showMemories() {
 		}
 		c.notice(Notice{Kind: NoticeMemory, Memory: &line}, fmt.Sprintf("memory-change-%d", ch.ID))
 	}
-	c.check(c.e.store.setShown(ctx, c.who(), last))
+	c.check(c.e.store.setShown(ctx, c.whale, last))
 }
 
 func changeOf(ch memory.Change) MemoryChange {
@@ -73,7 +70,7 @@ func (e *Engine) UndoMemory(ctx context.Context, messageID int64) error {
 	if err != nil {
 		return err
 	}
-	c, err := e.speaks(ctx, m)
+	c, err := e.conversation(m.WhaleID)
 	if err != nil {
 		return err
 	}

@@ -99,7 +99,7 @@ func (l *liveText) drop(id int64) {
 // handle takes in one signal of dsh about the main session.
 func (c *conversation) handle(session string, what What) {
 	defer c.publish()
-	if c.session == nil || c.session.SessionID != session || c.over || c.work != nil && c.work.closed {
+	if c.session == nil || c.session.SessionID != session || c.work != nil && c.work.closed {
 		return // the last words of a session that was replaced
 	}
 	switch w := what.(type) {
@@ -140,7 +140,7 @@ func (c *conversation) handle(session string, what What) {
 				c.next()
 				return
 			}
-			c.aftermath = c.round == nil && c.thread == 0
+			c.aftermath = c.round == nil
 		}
 		return
 	case JobStarted:
@@ -426,9 +426,6 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		}
 	}
 	c.showMemories()
-	if c.work == nil && c.thread == 0 && !t.hidden {
-		c.markTurn(w.Mark)
-	}
 	if s := c.stopping; s != nil {
 		s.ended = append(s.ended, t)
 	}
@@ -600,7 +597,7 @@ func (c *conversation) within(err error) {
 			today, err := c.e.SpentToday(c.e.ctx)
 			c.check(err)
 			c.notice(Notice{Kind: NoticeOverLimit, Over: &today}, "")
-			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Over: &today}}, WhaleID: c.whale, ThreadID: c.thread}})
+			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Over: &today}}, WhaleID: c.whale}})
 		}
 	}
 }
@@ -680,13 +677,13 @@ func (e *Engine) guessLost(ctx context.Context, m whale.Message) error {
 	n := spend.New{WhaleID: m.WhaleID, Kind: spend.KindTurn, Input: leastCall, Output: int64(utf8.RuneCountInString(m.Body)), Attended: true, Estimated: true}
 	var in whale.Segment
 	var err error
-	if m.ThreadID == 0 {
+	if m.CardID == 0 {
 		in, _, err = e.whales.CurrentSegment(ctx, m.WhaleID)
 	} else {
-		var root whale.Message
-		if root, err = e.whales.Message(ctx, m.ThreadID); err == nil && root.Kind == whale.KindTask {
+		var card whale.Message
+		if card, err = e.whales.Message(ctx, m.CardID); err == nil && card.Kind == whale.KindTask {
 			var k task.Task
-			if k, err = e.tasks.Get(ctx, root.Ref); err == nil {
+			if k, err = e.tasks.Get(ctx, card.Ref); err == nil {
 				n.TaskID, n.RunID, n.Attended = k.ID, k.Origin.RoutineRunID, false
 				in, _, err = e.whales.TaskSegment(ctx, k.ID)
 			}
@@ -719,7 +716,6 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		return err
 	}
 	stopped := map[int64]int64{} // whale to its last message cut off
-	aside := map[int64]int64{}   // the same by thread
 	for _, id := range cut.Stopped {
 		m, err := e.whales.Message(ctx, id)
 		if err != nil {
@@ -730,15 +726,13 @@ func (e *Engine) reconcile(ctx context.Context) error {
 				return err
 			}
 		}
-		if m.ThreadID == 0 {
+		if m.CardID == 0 {
 			stopped[m.WhaleID] = id
-		} else {
-			aside[m.ThreadID] = id
 		}
 	}
 	asks := map[int64][]int64{}
 	for _, r := range lapsed {
-		if r.TaskID == 0 && r.ThreadID == 0 {
+		if r.TaskID == 0 {
 			asks[r.WhaleID] = append(asks[r.WhaleID], r.ID)
 		}
 	}
@@ -762,9 +756,6 @@ func (e *Engine) reconcile(ctx context.Context) error {
 			c.notice(Notice{Kind: NoticeLapsed, Asks: ids}, fmt.Sprintf("lapsed-%d", ids[len(ids)-1]))
 		}
 		c.showMemories()
-	}
-	if err := e.reconcileThreads(ctx, aside, lapsed); err != nil {
-		return err
 	}
 	if err := e.reconcileTasks(ctx); err != nil {
 		return err

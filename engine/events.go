@@ -18,8 +18,6 @@ const (
 	ThoughtGrew EventKind = "thought_grew"
 	// StatusChanged carries Status.
 	StatusChanged EventKind = "status_changed"
-	// ThreadChanged carries the whole Thread, which has its Status.
-	ThreadChanged EventKind = "thread_changed"
 	// TaskChanged carries the whole Task.
 	TaskChanged EventKind = "task_changed"
 	// RoutinesChanged says that the routines of WhaleID, or their runs, are to
@@ -52,14 +50,11 @@ const (
 type Event struct {
 	Kind    EventKind
 	WhaleID int64 // 0 when it is not about one whale
-	// TaskID is the long task whose log it is about, and ThreadID the message
-	// whose thread it is about. Both are 0 for the chat.
-	TaskID   int64
-	ThreadID int64
+	// TaskID is the long task whose log it is about, 0 for the chat.
+	TaskID int64
 
 	Busy      *BusyReport
 	Task      *Task
-	Thread    *Thread
 	Message   *Message
 	MessageID int64
 	Text      string

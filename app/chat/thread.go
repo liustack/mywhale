@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -68,9 +67,6 @@ type Thread struct {
 	Pace  *ui.Signal[Pace]
 	// News 是你翻在上面时底下新到了几条。
 	News *ui.Signal[int]
-
-	// Root 是串挂着的那条消息，它是列表里的头一条。主对话是 0。
-	Root int64
 
 	src   Conversations
 	lines *ui.Signal[[]*line]
@@ -161,8 +157,6 @@ func (t *Thread) apply(ev Event) {
 			ls[slices.Index(ls, l)] = now
 			t.byID[now.id] = now
 			t.setLines(ls)
-		case sideOnly(l.entry.Peek(), ev.Entry): // 只是下面那一串变了，这一条自己不用重画
-			l.entry.Set(ev.Entry)
 		default:
 			l.set(ev.Entry)
 			t.speak(l)
@@ -178,15 +172,6 @@ func (t *Thread) apply(ev Event) {
 	case Paced:
 		t.Pace.Set(ev.Pace)
 	}
-}
-
-// sideOnly 报告两个样子是不是只差在下面那一串上。
-func sideOnly(was, now Entry) bool {
-	if reflect.DeepEqual(was.Side, now.Side) {
-		return false
-	}
-	was.Side, now.Side = nil, nil
-	return reflect.DeepEqual(was, now)
 }
 
 // speak 让读屏把新来的话念出来。还在写的念到最近一句说完的地方，不逐字打断。
@@ -261,7 +246,7 @@ func (t *Thread) Focus() {
 	}
 }
 
-// Newest 是最近的一条能另开一串的，没有就是 0。
+// Newest 是最近的、can 说行的那一条，没有就是 0。
 func (t *Thread) Newest(can func(Entry) bool) int64 {
 	ls := t.lines.Get()
 	for i := len(ls) - 1; i >= 0; i-- {
@@ -270,17 +255,6 @@ func (t *Thread) Newest(can func(Entry) bool) int64 {
 		}
 	}
 	return 0
-}
-
-// Has 报告这条对话里有没有这一条，没取到就往前取。
-func (t *Thread) Has(entry int64) bool { return t.fetch(entry) }
-
-// Words 是一条说了什么，没有这一条就是空的。
-func (t *Thread) Words(entry int64) string {
-	if l := t.byID[entry]; l != nil {
-		return l.text.Peek()
-	}
-	return ""
 }
 
 // Turns 是到 entry 为止你说过的那几句，新的在前，最多 n 句。存技能时从里面挑从哪儿算起。
@@ -314,7 +288,7 @@ func (t *Thread) ToLatest() {
 func (t *Thread) Amend() bool {
 	ls := t.lines.Peek()
 	for i := len(ls) - 1; i >= 0; i-- {
-		if l := ls[i]; l.kind == User && l.id != t.Root {
+		if l := ls[i]; l.kind == User {
 			t.amending = l.id
 			// 当成一次编辑写进去，光标落在末尾，撤销也能回去。
 			t.field.ReplaceText(0, utf8.RuneCountInString(t.Text.Peek()), l.text.Peek())

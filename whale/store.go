@@ -21,6 +21,8 @@ var Migrations = []db.Migration{
 	camelCaseMigration,
 	filterIndexMigration,
 	matterMigration,
+	noThreadsMigration,
+	cardMigration,
 }
 
 // Store reads and writes the tables of this package.

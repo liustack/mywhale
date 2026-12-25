@@ -81,7 +81,7 @@ func (s *sessions) of(whaleID int64) []string {
 	}
 	slices.SortFunc(out, func(a, b string) int {
 		x, y := s.byID[a], s.byID[b]
-		return cmp.Or(cmp.Compare(x.task, y.task), cmp.Compare(x.thread, y.thread), cmp.Compare(a, b))
+		return cmp.Or(cmp.Compare(x.task, y.task), cmp.Compare(a, b))
 	})
 	return out
 }
@@ -273,18 +273,6 @@ func plain(args json.RawMessage) string {
 	return string(out)
 }
 
-// hasThread says whether any thread of a whale has a session.
-func (s *sessions) hasThread(whaleID int64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, l := range s.byID {
-		if l.whale == whaleID && l.thread != 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // signalLag is how far the signal of a call may be behind the call itself.
 const signalLag = 2 * time.Second
 
@@ -317,6 +305,6 @@ func (e *Engine) evidence(ctx context.Context, c tools.Caller, tool string) (mem
 	if err == outOfTurn {
 		return ev, nil
 	}
-	ev.Task, ev.Thread, ev.MessageID, ev.ExternalSeen = at.task, at.thread, at.message, at.outside
+	ev.Task, ev.MessageID, ev.ExternalSeen = at.task, at.message, at.outside
 	return ev, err
 }
