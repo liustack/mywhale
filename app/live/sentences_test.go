@@ -262,7 +262,7 @@ func TestErrorsAreSaidInTheLanguageOfTheMoment(t *testing.T) {
 	inner := errors.New("disk I/O error")
 	err := plain(reading(locales.ReadChat, inner))
 	both(t, "读不出来", err.Error, "读不出对话：disk I/O error", "Couldn’t read the chat: disk I/O error")
-	if !errors.Is(err, inner) || !errors.Is(error(errFileGone), errFileGone) || errors.Is(errFileGone, errNoReview) {
+	if !errors.Is(err, inner) || !errors.Is(error(errNotText), errNotText) || errors.Is(errNotText, errNoReview) {
 		t.Error("认不出底下是什么错")
 	}
 	both(t, "没准备好", plain(engine.ErrClosed).Error, "还没准备好，稍等一下再试", "mywhale isn’t ready yet. Try again in a moment.")

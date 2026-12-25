@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -14,22 +15,22 @@ import (
 
 // RequestCard 画一张审批。没决定时亮出全部要做的事，决定以后收成一行。
 // fresh 是你刚刚决定的，勾当着你的面画出来。
-// 点开、收起一个文件之前先叫 still，外面的滚动停在原处，点的那一行不从鼠标底下跑掉。
-func RequestCard(r Request, desk Desk, fresh bool, still func()) {
+// peek 让要改的文件右键能看，nil 就没有。点开、收起一个文件之前先叫 still，外面的滚动停在原处，点的那一行不从鼠标底下跑掉。
+func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func()) {
 	if r.Verdict != Pending {
 		settled(r, desk, fresh)
 		return
 	}
-	kit.Card(func() { request(r, desk, still) }).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title))
+	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title))
 }
 
 // RequestPart 是后台任务卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
-func RequestPart(r Request, desk Desk, still func()) {
-	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title)).Children(func() { request(r, desk, still) })
+func RequestPart(r Request, desk Desk, peek *files.Peek, still func()) {
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title)).Children(func() { request(r, desk, peek, still) })
 }
 
 // request 是一张还没定的审批里的那些行。
-func request(r Request, desk Desk, still func()) {
+func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	// 收不回来的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
 	if r.Loses {
 		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
@@ -49,7 +50,7 @@ func request(r Request, desk Desk, still func()) {
 	}
 	for i := range r.Changes {
 		kit.Rule(theme.Lead)
-		change(r.Changes[i], i == 0 && small(r.Changes[i]), still)
+		change(r.Changes[i], peek, func() []files.File { return r.files() }, i == 0 && small(r.Changes[i]), still)
 	}
 	for _, cmd := range r.Commands {
 		kit.Rule(theme.Lead)
@@ -165,15 +166,26 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 }
 
 // ChangePart 是别的卡片里的一处改动，start 是一开始就摊开。
-func ChangePart(c Change, start bool, still func()) { change(c, start, still) }
+func ChangePart(c Change, start bool, still func()) { change(c, nil, nil, start, still) }
 
-// change 是一个要改的文件：一行名字和增减，点开看改了什么。红绿只在点开以后有，那时它是内容。
-func change(c Change, start bool, still func()) {
+// files 是要动的文件里盘上已经有的。
+func (r Request) files() (out []files.File) {
+	for _, c := range r.Changes {
+		if c.File != "" {
+			out = append(out, files.At(c.File))
+		}
+	}
+	return out
+}
+
+// change 是一个要改的文件：一行名字和增减，点开看改了什么。看文件现在的样子在右键里，all 是一起翻的。
+// 红绿只在点开以后有，那时它是内容。
+func change(c Change, peek *files.Peek, all func() []files.File, start bool, still func()) {
 	d := diffOf(c)
 	added, gone := d.Stats()
 	open := ui.NewSignal(start)
 	dir, name := path.Split(c.Path)
-	kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
+	row := kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(dir).Style(theme.Body, s.TextColor(theme.Secondary), theme.OneLine, s.MinWidth(0)).TruncateStart()
 			ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
@@ -192,6 +204,9 @@ func change(c Change, start bool, still func()) {
 		count("+", added)
 		count("−", gone)
 	}).Expanded(open)
+	if peek != nil && c.File != "" {
+		peek.Spot(files.At(c.File)).Menu(row, all)
+	}
 	ui.Show(open, func() {
 		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
 			ui.DynamicOn(theme.Ratio, func(by float32) {

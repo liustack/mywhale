@@ -77,7 +77,7 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 	// 1.4 发版：一件要你批准，别的没有。
 	w.talks[Release] = slices.DeleteFunc(w.talks[Release], func(e chat.Entry) bool { return e.Request != nil })
 	add(Release, 4*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Release, Title: "把 1.4 的公告放上官网", Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(4 * time.Minute),
-		Changes: []approvals.Change{{Path: "news/1.4.md", Before: newsBefore, After: newsAfter}}}})
+		Changes: []approvals.Change{{Path: "news/1.4.md", File: w.at(site + "/news/1.4.md"), Before: newsBefore, After: newsAfter}}}})
 
 	w.talks[Tokyo] = slices.DeleteFunc(w.talks[Tokyo], func(e chat.Entry) bool { return e.Task == TaskStuck })
 
@@ -86,11 +86,11 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
 		{Do: chat.DeedRead, Object: "12 月对账单.pdf", Took: 900 * time.Millisecond, Output: "6 页"}, {Do: chat.DeedRead, Object: "12 月流水.csv", Took: 200 * time.Millisecond, Output: "214 行"}, {Do: chat.DeedWrite, Object: "对不上的.csv", Took: 100 * time.Millisecond}}}})
 	add(Accounts, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的账对完了，差 3 笔，都列在表里。两笔是手续费，一笔是 12 月 9 日的退款，对账单上有，流水里没有。"})
-	w.files[Accounts] = []artifacts.File{{ID: 831, Name: "对不上的.csv", Path: w.at(papers + "/对账/对不上的.csv"), Size: w.size(papers + "/对账/对不上的.csv"), At: ago(50 * time.Minute), Group: artifacts.Today}}
+	w.files[Accounts] = []artifacts.File{{ID: 831, Name: "对不上的.csv", Path: w.at(papers + "/对账/对不上的.csv"), Size: w.size(papers + "/对账/对不上的.csv"), At: ago(50 * time.Minute), Group: artifacts.Today, Modified: w.made(papers + "/对账/对不上的.csv")}}
 
 	for i := range w.files[Practice] {
 		f := &w.files[Practice][i]
-		f.Gone, f.Path, f.Size = false, w.at(papers+"/"+f.Name), w.size(papers+"/"+f.Name)
+		f.Gone, f.Path, f.Size, f.Modified = false, w.at(papers+"/"+f.Name), w.size(papers+"/"+f.Name), w.made(papers+"/"+f.Name)
 	}
 	say := func(d time.Duration, text string) chat.Entry {
 		return chat.Entry{Kind: chat.User, Delivery: chat.Sent, At: ago(d), Text: text}
@@ -123,7 +123,7 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 	w.tasks = slices.DeleteFunc(w.tasks, func(t tasks.Task) bool { return t.ID != TaskSurvey && t.ID != TaskReadme && t.ID != TaskClaimed })
 	for i := range w.tasks {
 		if t := &w.tasks[i]; t.ID == TaskClaimed {
-			t.Phase, t.Evidence = tasks.Verified, []tasks.Evidence{{Kind: "file", Title: "错句本.md", Detail: "开工之后写的，11 KB", Verified: true}}
+			t.Phase, t.Evidence = tasks.Verified, []tasks.Evidence{{Kind: "file", Title: "错句本.md", Path: w.at(papers + "/错句本.md"), Verified: true}}
 		}
 	}
 	w.routines[Builds] = slices.DeleteFunc(w.routines[Builds], func(r routines.Routine) bool { return !r.LastOK })

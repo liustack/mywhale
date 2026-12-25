@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
@@ -24,6 +25,7 @@ type Page struct {
 	Replies *approvals.Replies
 	Board   tasks.Board
 	Roster  *whales.Roster
+	Peek    *files.Peek
 	// Visit 去那头鲸鱼的对话，停在这一条。
 	Visit func(whale, entry int64)
 	// Draft 画一份技能草稿，和对话里的是同一张卡片。
@@ -232,7 +234,7 @@ func (p *Page) errand(key int64) {
 				case e.Request != nil && e.Request.Skill != 0 && p.Draft != nil:
 					p.Draft(*e.Request, p.Desk, func() {})
 				case e.Request != nil:
-					approvals.RequestCard(*e.Request, p.Desk, false, func() {})
+					approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
 				case e.Question != nil:
 					approvals.QuestionCard(*e.Question, p.Replies, false)
 				default:

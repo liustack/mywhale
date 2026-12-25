@@ -43,8 +43,6 @@ type Config struct {
 	Open func(url string) error
 	// Relaunch 关掉应用再打开。
 	Relaunch func()
-	// OpenFile 用系统里管它的应用打开一个文件，Reveal 在访达里显示它。
-	OpenFile, Reveal func(path string) error
 }
 
 // Live 是接在引擎上的一组界面服务。
@@ -77,7 +75,6 @@ type Live struct {
 	blocked  bool // 系统不让弹通知
 	owned    bool // 上面这件你已经知道了，不再说
 	works    works
-	paths    map[int64]string            // 几号产物在哪
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
 	// leftToFix 是你出去登录或下载了，回来还没重试。
@@ -100,7 +97,7 @@ func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{}, stills: map[int64]*still{},
-		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{}, paths: map[int64]string{},
+		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{},
 		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
 	}

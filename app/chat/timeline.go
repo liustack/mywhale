@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
@@ -29,8 +30,7 @@ type Stage struct {
 	Desk    approvals.Desk
 	Replies *approvals.Replies
 	Board   tasks.Board
-	Shelf   artifacts.Shelf
-	Peek    *artifacts.Peek
+	Peek    *files.Peek
 	Now     func() time.Time
 	// Roster 让起名那一行能就地改，nil 就只写着。
 	Roster *whales.Roster
@@ -61,7 +61,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Shelf: v.Shelf, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -198,7 +198,7 @@ func (v *Stage) dateline(l *line) {
 
 // hands 是一张后台任务卡片要用到的。
 func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
-	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat}
+	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: v.Peek, Files: func() []files.File { return v.around(t) }}
 	if v.Keep != nil {
 		h.Keep = func(k tasks.Task) { v.Keep(t, l.id, k) }
 	}
@@ -236,7 +236,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Draft(*e.Request, v.Desk, t.still)
 						return
 					}
-					approvals.RequestCard(*e.Request, v.Desk, fresh, t.still)
+					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)
 				case Question:
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
 				case Handoff:
@@ -278,7 +278,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 	e := l.entry.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(theme.SM)).Children(func() {
 		if len(e.Attachments) > 0 {
-			attached(e.Attachments)
+			v.attached(t, e.Attachments)
 		}
 		if e.Text != "" {
 			ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
@@ -330,14 +330,14 @@ func (t *Thread) lastYours() *line {
 }
 
 // attached 是随话带的东西：图片一排，文件一排，都靠右。
-func attached(as []Attachment) {
+func (v *Stage) attached(t *Thread, as []Attachment) {
 	var pics []*ui.Bitmap
-	var named, files []Attachment
+	var named, rest []Attachment
 	for _, a := range as {
 		if pic := picture(a.Image); pic != nil {
 			pics, named = append(pics, pic), append(named, a)
 		} else {
-			files = append(files, a)
+			rest = append(rest, a)
 		}
 	}
 	row := func(n int, one func(i int)) {
@@ -350,12 +350,13 @@ func attached(as []Attachment) {
 			}
 		})
 	}
+	all := func() []files.File { return v.around(t) }
 	row(len(pics), func(i int) {
 		w, h := ui.ImageSize(pics[i])
 		k := min(theme.Thumb/max(w, h), 1)
-		ui.Image(pics[i]).Label(named[i].Name).Style(s.Width(w*k), s.Height(h*k), s.Radius(theme.RadiusCard), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator))
+		thumb(v.Peek.Spot(named[i].look()), pics[i], w*k, h*k, theme.RadiusCard, all)
 	})
-	row(len(files), func(i int) { fileChip(files[i].Name, kit.Bytes(files[i].Size)) })
+	row(len(rest), func(i int) { fileChip(v.Peek.Spot(rest[i].look()), rest[i].Size, all) })
 }
 
 func picture(data []byte) *ui.Bitmap {
@@ -388,12 +389,24 @@ func FileIcon(name string) string {
 	return "doc"
 }
 
-// fileChip 是随话带的一个文件：图标、名字、多大。
-func fileChip(name, detail string) ui.Element {
-	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
-		kit.Icon(FileIcon(name), theme.IconBar, theme.Secondary)
-		kit.Two(func() { ui.Text(name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
-			ui.Text(detail).Style(theme.Note, theme.Figures, theme.OneLine)
+// thumb 是一张小图，点一下看大的。
+func thumb(p *files.Spot, pic *ui.Bitmap, wide, high, radius float32, all func() []files.File) {
+	p.Handle(ui.ButtonBase(), all).Style(s.Radius(radius), s.Pressed(s.Opacity(theme.Dimmed))).Children(func() {
+		ui.Image(pic).AccessHidden(true).Style(s.Width(wide), s.Height(high), s.Radius(radius), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator))
+	})
+}
+
+// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。
+func fileChip(p *files.Spot, size int64, all func() []files.File) ui.Element {
+	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
+		p.Icon(FileIcon(p.Name))
+		kit.Two(func() { p.Title() }, func() {
+			ui.Text(func() string {
+				if p.Missing() {
+					return locales.CommonGone()
+				}
+				return kit.Bytes(size)
+			}).Style(theme.Note, theme.Figures, theme.OneLine)
 		})
 	})
 }
@@ -497,7 +510,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 	})
 }
 
-// files 是鲸鱼一次交的几个文件，一张卡里一个一行。点开，按空格快速查看，或者拖走。不在了的变淡，说明白。
+// files 是鲸鱼一次交的几个文件，一张卡里一个一行。点一下就地看，或者拖走。不在了的变淡，说明白，后来又改过的也说。
 func (v *Stage) files(t *Thread, fs []artifacts.File) {
 	if len(fs) == 0 {
 		return
@@ -507,30 +520,37 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 			if i > 0 {
 				kit.Rule(theme.Lead)
 			}
-			ink, name := theme.Secondary, locales.ChatOpenFile(f.Name)
-			if f.Gone {
-				ink, name = theme.Tertiary, locales.CommonAbsent(f.Name)
+			p := v.Peek.Spot(f.Look(nil))
+			under := func() string {
+				switch {
+				case p.Missing():
+					return locales.CommonGone()
+				case f.Changed(p.Now()):
+					return locales.FilesChanged()
+				}
+				return kit.Bytes(f.Size)
 			}
-			row := kit.EntryButton(theme.RowTall, name, func() { artifacts.Open(f, v.Shelf) }, func() {
-				kit.Icon(FileIcon(f.Name), theme.IconBar, ink)
-			}, func() {
-				kit.Two(func() {
-					n := ui.Text(f.Name).Style(theme.Body, theme.OneLine).TruncateMiddle()
-					if f.Gone {
-						n.Style(s.TextColor(theme.Secondary))
-					}
-				}, func() {
-					ui.Text(func() string {
-						if f.Gone {
-							return locales.CommonGone()
-						}
-						return kit.Bytes(f.Size)
-					}).Style(theme.Note, theme.Figures, theme.OneLine)
-				})
-			})
-			artifacts.Handle(row, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
+			p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(FileIcon(f.Name)) }, func() {
+				kit.Two(func() { p.Title() }, func() { ui.Text(under).Style(theme.Note, theme.Figures, theme.OneLine) })
+			}), func() []files.File { return v.around(t) }).Description(under)
 		}
 	})
+}
+
+// around 是这段对话里看得见的文件，按出现的先后：你带来的、它交的、后台任务拿来作证的。看其中一个时左右翻的就是它们。
+func (v *Stage) around(t *Thread) (out []files.File) {
+	for _, l := range t.lines.Peek() {
+		e := l.entry.Peek()
+		for _, a := range e.Attachments {
+			out = append(out, a.look())
+		}
+		out = append(out, artifacts.Looks(e.Files)...)
+		if l.kind == Task {
+			k, _ := v.Board.Task(e.Task)
+			out = append(out, k.Files()...)
+		}
+	}
+	return out
 }
 
 // notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。

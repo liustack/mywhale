@@ -1,10 +1,6 @@
 package live
 
 import (
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -37,9 +33,6 @@ func (l *Live) readFiles(whaleID int64) ([]artifacts.File, error) {
 }
 
 func (l *Live) file(a engine.Artifact, group artifacts.Group) artifacts.File {
-	l.mu.Lock()
-	l.paths[a.ID] = a.Path
-	l.mu.Unlock()
 	return artifacts.File{
 		ID: a.ID, Name: a.Name, Path: a.Path, Size: a.Size, At: a.RegisteredAt, Entry: a.MessageID, Task: a.TaskID,
 		Group: group, Gone: a.File == engine.FileMissing,
@@ -76,9 +69,6 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 		l.check("handed", reading(locales.ReadFiles, err))
 		for _, a := range slices.Concat(all.Today, all.ThisWeek, all.Earlier) {
 			ids[a.Path] = a.ID
-			l.mu.Lock()
-			l.paths[a.ID] = a.Path
-			l.mu.Unlock()
 		}
 		if err == nil {
 			l.handed[m.WhaleID] = ids
@@ -86,47 +76,7 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 	}
 	out := make([]artifacts.File, len(m.Files))
 	for i, f := range m.Files {
-		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing}
+		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified}
 	}
 	return out
-}
-
-var errFileGone = &saying{locales.ErrorFileGone}
-
-// find 给一个产物的位置，确认它还在。
-func (s shelf) find(id int64) (string, fs.FileInfo, error) {
-	s.l.mu.Lock()
-	path := s.l.paths[id]
-	s.l.mu.Unlock()
-	if path == "" {
-		return "", nil, errFileGone
-	}
-	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil, errFileGone
-	}
-	return path, info, err
-}
-
-// runs 是双击就会跑起来的那几种。
-var runs = []string{".app", ".command", ".tool", ".terminal", ".workflow", ".action", ".pkg", ".mpkg", ".scpt", ".scptd", ".applescript", ".jar", ".fileloc", ".inetloc", ".webloc", ".mobileconfig", ".prefpane", ".shortcut"}
-
-// Open 打开一个产物。会跑起来的那几种只在访达里亮出来：它写的东西要不要跑，不能靠点一下文件名就算你同意。
-func (s shelf) Open(id int64) error {
-	path, info, err := s.find(id)
-	if err != nil {
-		return err
-	}
-	if info.Mode()&0o111 != 0 || slices.Contains(runs, strings.ToLower(filepath.Ext(path))) {
-		return s.l.Reveal(path)
-	}
-	return s.l.OpenFile(path)
-}
-
-func (s shelf) Reveal(id int64) error {
-	path, _, err := s.find(id)
-	if err != nil {
-		return err
-	}
-	return s.l.Reveal(path)
 }

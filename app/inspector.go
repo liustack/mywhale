@@ -41,7 +41,7 @@ func (w *Window) inspector() {
 			w.goal(id)
 			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
-			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() { w.into(filesLeaf, 0) })
+			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })
 			w.knows(ms.Get, able, tools)
 		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
@@ -53,6 +53,11 @@ func (w *Window) inspector() {
 		// 拖窗口的那一条只到第一组标题上面，不盖住标题右端的按钮和底下的行。
 		ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(head))
 	})
+}
+
+// shelf 是画一头鲸鱼的产物要用到的。
+func (w *Window) shelf(whale int64) artifacts.List {
+	return artifacts.List{Shelf: w.sv.Artifacts, Peek: w.Peek, Now: w.sv.Now, Icon: chat.FileIcon, Visit: func(entry int64) { w.show(whale, entry) }}
 }
 
 // goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。什么都接的那头没有这一组。

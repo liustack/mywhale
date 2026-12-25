@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // 假数据里说到的文件，盘上真的有一份：图、PDF、表格、文稿。点开看得到东西，拖得走，删掉了也真的没有。
@@ -70,6 +71,15 @@ func (w *World) size(name string) int64 {
 		return 0
 	}
 	return info.Size()
+}
+
+// made 是它最近一次改是什么时候，不在了的是零值。
+func (w *World) made(name string) time.Time {
+	info, err := os.Stat(w.at(name))
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
 }
 
 // contents 是全部文件的内容，按从根上算起的名字。

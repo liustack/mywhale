@@ -7,7 +7,9 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,9 +18,9 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/apptest"
-	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -31,6 +33,7 @@ type talk struct {
 	world  *fake.World
 	thread *chat.Thread
 	whale  int64
+	peek   *files.Peek
 }
 
 // start 打开一头鲸鱼的对话，带输入区。
@@ -43,7 +46,7 @@ func start(t *testing.T, whale int64, history int) *talk {
 // startOn 是 start，对话从 src 来。
 func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int64) *talk {
 	t.Helper()
-	k := &talk{world: world, whale: whale}
+	k := &talk{world: world, whale: whale, peek: &files.Peek{Aside: func(f func()) { f() }}}
 	sv := k.world.Services()
 	k.Tester = ui.NewTesterWith(func() {
 		c := ui.Current()
@@ -51,12 +54,12 @@ func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 		k.thread, _ = chat.NewThread(src, whale, c.Post)
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				chat.Timeline(k.thread, &chat.Stage{Peek: &artifacts.Peek{}, Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+				chat.Timeline(k.thread, &chat.Stage{Peek: k.peek, Desk: sv.Desk, Board: sv.Tasks, Now: sv.Now,
 					Whale: func(int64) whales.Whale { return whales.Whale{Name: "东京之行"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.LG), s.Right(theme.LG)).Children(func() {
 				chat.Latest(k.thread)
-				chat.Composer(k.thread, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
+				chat.Composer(k.thread, k.peek, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 			})
 		})
 	}, 720, 640, ui.TesterOptions{Now: noon})
@@ -181,6 +184,7 @@ func TestUpArrowInAnEmptyBoxAmendsTheLastThingYouSaid(t *testing.T) {
 }
 
 func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // 贴进来的图会落在临时文件夹里
 	k := start(t, fake.Builds, 0)
 	var buf bytes.Buffer
 	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 30)))
@@ -324,6 +328,71 @@ type stubborn struct{ chat.Conversations }
 
 func (stubborn) Send(int64, chat.Draft) error { return errors.New("磁盘满了") }
 
+// looks 记下看过哪几回，每一回是从哪个看起、能翻到哪些。
+func (k *talk) looks() *[]string {
+	var out []string
+	k.peek.Show = func(paths []string, at int, _ func(int) (ui.Rect, bool)) error {
+		names := []string{filepath.Base(paths[at]) + "："}
+		for _, p := range paths {
+			names = append(names, filepath.Base(p))
+		}
+		out = append(out, strings.Join(names, " "))
+		return nil
+	}
+	return &out
+}
+
+func (k *talk) press(t *testing.T, button string) {
+	t.Helper()
+	b, ok := k.AccessByRole(ui.RoleButton, button)
+	if !ok {
+		t.Fatalf("没有「%s」，有的是 %q", button, k.Texts())
+	}
+	k.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+	k.Advance(time.Second)
+}
+
+// 你带来的图和文件点一下就看，左右翻的是这段对话里的：你带来的，后台任务拿来作证的，它交的，按先后。
+func TestWhatYouSentCanBeLookedAt(t *testing.T) {
+	k := start(t, fake.Main, 0)
+	saw := k.looks()
+	k.thread.Reveal(k.entries(100)[0].ID)
+	k.Advance(time.Second)
+	const all = "上一版.png README.md 测试报告.pdf README.en.md"
+	k.press(t, "快速查看 上一版.png")
+	k.press(t, "快速查看 测试报告.pdf")
+	if want := []string{"上一版.png： " + all, "测试报告.pdf： " + all}; !slices.Equal(*saw, want) {
+		t.Errorf("看的是 %q", *saw)
+	}
+}
+
+// 还没发出去的只在它们自己之间翻。贴进来的图没有文件，要先落在盘上才看得了。
+func TestWhatWaitsToBeSentCanBeLookedAt(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // 贴进来的图会落在临时文件夹里
+	k := start(t, fake.Newborn, 0)
+	saw := k.looks()
+	note := filepath.Join(t.TempDir(), "说明.txt")
+	if err := os.WriteFile(note, []byte("一"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k.thread.Attach(note)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	k.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, buf.Bytes()))))
+	k.Command("paste")
+	k.Advance(time.Second)
+	pasted := k.thread.Files.Peek()[1]
+	k.press(t, "快速查看 "+pasted.Name)
+	if want := []string{pasted.Name + "： 说明.txt " + pasted.Name}; !slices.Equal(*saw, want) {
+		t.Errorf("看的是 %q，期望 %q", *saw, want)
+	}
+	if got, err := os.ReadFile(pasted.Path); err != nil || !bytes.Equal(got, buf.Bytes()) {
+		t.Errorf("落在盘上的不是贴进来的那张：%v", err)
+	}
+}
+
 // 没交出去的话不能跟着草稿一起没了。
 func TestRefusedWordsStayInTheField(t *testing.T) {
 	src := stubborn{fake.New(func() time.Time { return noon }, 0).Services().Conversations}
@@ -333,7 +402,7 @@ func TestRefusedWordsStayInTheField(t *testing.T) {
 		theme.Apply(c)
 		kit.Toasts(theme.Body)
 		th, _ = chat.NewThread(src, fake.Newborn, c.Post)
-		chat.Composer(th, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
+		chat.Composer(th, &files.Peek{}, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 	}, 720, 640, ui.TesterOptions{Now: noon})
 	defer tt.Close()
 	tt.Type("别丢了这句")

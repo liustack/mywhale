@@ -180,11 +180,11 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }
 
-// seedFiles 摆产物：今天、这周、更早的都有，有几个后来不在了，有一个名字特别长。
+// seedFiles 摆产物：今天、这周、更早的都有，有几个后来不在了，有一个后来又改过，有一个名字特别长。
 func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
 	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string) {
-		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group})
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name)})
 	}
 	gone := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64) {
 		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(moved + "/" + name), Size: kb << 10, At: ago(at), Group: group, Gone: true})
@@ -202,5 +202,7 @@ func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md")
 	gone(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11)
 	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv")
+	words := &w.files[Practice][1]
+	words.Modified = words.Modified.Add(-time.Hour) // 交了以后又加过词
 	gone(Practice, 823, artifacts.Today, 2*time.Hour, "原句和改法.md", 46)
 }

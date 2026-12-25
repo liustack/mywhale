@@ -123,14 +123,14 @@ func TestApprovalShowsTheFiles(t *testing.T) {
 			changes    []approvals.Change
 			raw        string // 该在原文里的一段，空着就是不该有原文
 		}{
-			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, old), "写 a.txt", []approvals.Change{{Path: old, Before: "一\n二\n三\n", After: "新"}}, ""},
+			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, old), "写 a.txt", []approvals.Change{{Path: old, File: old, Before: "一\n二\n三\n", After: "新"}}, ""},
 			{"write", fmt.Sprintf(`{"file_path":"%s/c.txt","content":"新"}`, dir), "写 c.txt", []approvals.Change{{Path: dir + "/c.txt", After: "新", New: true}}, ""},
-			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, binary), "写 b.bin", []approvals.Change{{Path: binary, After: "新"}}, "读不了它现在的内容"},
+			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, binary), "写 b.bin", []approvals.Change{{Path: binary, File: binary, After: "新"}}, "读不了它现在的内容"},
 			{"write", `{"file_path":"/x"}`, "写 x", nil, ""},
-			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"二","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "一\n二\n三\n", After: "一\n2\n三\n"}}, ""},
-			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"没有","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "没有", After: "2"}}, ""},
+			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"二","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, File: old, Before: "一\n二\n三\n", After: "一\n2\n三\n"}}, ""},
+			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"没有","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, File: old, Before: "没有", After: "2"}}, ""},
 			{"apply_patch", fmt.Sprintf(`{"input":"*** Begin Patch\n*** Update File: %s\n@@\n 一\n-二\n+2\n*** Delete File: %s\n*** Add File: /n\n+好\n*** End Patch\n"}`, old, old), "删掉 a.txt，改 2 个文件", []approvals.Change{
-				{Path: old, Before: "@@\n一\n二\n", After: "@@\n一\n2\n"}, {Path: old, Before: "一\n二\n三\n", Removed: true}, {Path: "/n", After: "好\n", New: true}}, ""},
+				{Path: old, File: old, Before: "@@\n一\n二\n", After: "@@\n一\n2\n"}, {Path: old, File: old, Before: "一\n二\n三\n", Removed: true}, {Path: "/n", After: "好\n", New: true}}, ""},
 			{"apply_patch", `{"input":"看不懂的补丁"}`, "改 0 个文件", nil, "看不懂的补丁"},
 			{"schedule_create", `{"every":"1h"}`, "用 schedule_create", nil, `"every": "1h"`},
 		} {

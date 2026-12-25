@@ -8,6 +8,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/liustack/mywhale/artifact"
 	"github.com/liustack/mywhale/task"
@@ -31,12 +32,15 @@ const (
 
 // File is one file on a card.
 type File struct {
-	Path   string    `json:"path"`
-	Name   string    `json:"name"`
-	Type   string    `json:"type"` // MIME
-	Size   int64     `json:"size"`
-	TaskID int64     `json:"task_id,omitempty"` // the long task it is from
-	File   FileState `json:"-"`                 // as it is now
+	Path   string `json:"path"`
+	Name   string `json:"name"`
+	Type   string `json:"type"` // MIME
+	Size   int64  `json:"size"`
+	TaskID int64  `json:"task_id,omitempty"` // the long task it is from
+	// Modified is when it was last changed before it was handed over, zero on
+	// the cards of before this was kept.
+	Modified time.Time `json:"modified,omitzero"`
+	File     FileState `json:"-"` // as it is now
 }
 
 // Artifacts lists the files a whale handed over.
@@ -71,7 +75,7 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 		case task.ReasonUnreadable:
 			return refuse("%s cannot be read. Nothing was shown. Check the file and call it again.", path)
 		}
-		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task}
+		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task, Modified: info.ModTime()}
 	}
 	data, err := json.Marshal(files)
 	if err != nil {

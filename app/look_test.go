@@ -25,6 +25,7 @@ func TestLook(t *testing.T) {
 		"calm":     {make: fake.Calm},
 		"ledger":   {saved: app.Saved{Whale: fake.Accounts}},
 		"approval": {saved: app.Saved{Whale: fake.Release}},
+		"handed":   {saved: app.Saved{Whale: fake.Practice}},
 		"largest":  {saved: app.Saved{TextSize: 20}},
 		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
 		"tray":     {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},

@@ -609,6 +609,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 数据更新得久时先开的窗口 | `app/opening.go`，等多久、什么时候换成真的在 `cmd/mywhale/upgrade.go` `cmd/mywhale/desk.go` |
 | 设置窗口 | `app/settings.go`，开窗和随内容变大小在 `cmd/mywhale/desk.go` |
 | 技能窗口、连接器窗口 | `app/library.go`，左右两栏的骨架是 `kit.Shelf`，画法在 `app/skills` `app/connectors` `app/computer` |
+| 看文件：点一下、右键、拖出去、会跑起来的有哪些 | `app/files`，那张单子在 `runs.go` |
 | 共用控件 | `app/kit`。颜色和尺寸只在 `theme` |
 | 只看界面用的假数据 | `app/fake`，`-fake` 是平常的一天，`-fake=busy` 是各种状态凑齐。说到的文件在系统的临时文件夹里真有一份，在 `app/fake/disk.go` 里加 |
 

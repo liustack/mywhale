@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/drafting"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
@@ -33,8 +34,8 @@ type Window struct {
 	PickFiles func() []string
 	// PickFolder 打开系统的选文件夹窗口，没选就是空的。不是在真窗口里就是 nil。
 	PickFolder func() string
-	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
-	Peek *artifacts.Peek
+	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
+	Peek *files.Peek
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
 	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
@@ -95,7 +96,7 @@ type Window struct {
 func NewWindow(sv Services, saved Saved) *Window {
 	w := &Window{
 		sv:   sv,
-		Peek: &artifacts.Peek{},
+		Peek: &files.Peek{},
 		gone: ui.NewSignalFunc(map[int64]bool{}, nil), doubts: ui.NewSignal(0),
 		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
@@ -115,7 +116,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Draft = w.show, w.drafts.Card
+	w.inbox.Visit, w.inbox.Draft, w.inbox.Peek = w.show, w.drafts.Card, w.Peek
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -133,7 +134,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.find = newFinder()
 	w.jump = newJump()
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
-	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
@@ -320,7 +321,6 @@ func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
 	w.chores.PickFolder = w.PickFolder
-	w.Peek.Visit = func(entry int64) { w.show(w.whale.Peek(), entry) }
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
@@ -449,13 +449,13 @@ func (w *Window) follow() {
 			w.Go(w.Roster.All.Peek()[0].ID)
 		}
 	})
-	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
-	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
+	made := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
+	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(func() { made(); w.Peek.Again() }) }))
 	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell(locales.CommonErrorTitle(), err) }) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
 		if id > 0 {
 			w.whale.Set(id)
-			files()
+			made()
 		}
 		w.find.open.Set(false)
 		w.look()
@@ -463,6 +463,7 @@ func (w *Window) follow() {
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
 		if on {
 			w.look()
+			w.Peek.Again()
 			if p := w.away; p != health.None && w.sick.Peek() == p { // 办完回来了，替你试一次
 				w.fix(p)
 			}
@@ -624,7 +625,7 @@ func (w *Window) talk(t *chat.Thread) {
 			in.Children(func() {
 				w.stopped(t.Whale)
 				w.trouble(t.Whale)
-				chat.Composer(t, hint, func() { w.attachPicked(t) }, w.takeKey)
+				chat.Composer(t, w.Peek, hint, func() { w.attachPicked(t) }, w.takeKey)
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {

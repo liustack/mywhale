@@ -9,14 +9,15 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
 // Composer 是输入区，hint 是空着时写的那句。回车发送，Shift 回车换行，组字时回车归输入法。
-// attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
-func Composer(t *Thread, hint func() string, attach func(), keys func(ui.TextKey) bool) ui.Element {
+// peek 看还没发出去的附件，attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
+func Composer(t *Thread, peek *files.Peek, hint func() string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
@@ -26,7 +27,7 @@ func Composer(t *Thread, hint func() string, attach func(), keys func(ui.TextKey
 	box.Style(s.Radius(theme.Composer/2), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Rim))
 	box.OnClick(func() { field.Focus() }).Focusable().TabStop(false).FocusRing(false)
 	box.Children(func() {
-		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray() })
+		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
 			kit.Hinted(kit.IconButton("plus", locales.ChatAttach(), attach), locales.ChatAttach, ui.Cmd|ui.Shift, ui.KeyA).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
@@ -147,17 +148,24 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 	b.Children(func() { kit.Swap(now, []string{send, stop, halting}, theme.HeightLarge, draw) })
 }
 
-// tray 是输入框上面那一排附件，每个都能去掉。
-func (t *Thread) tray() {
+// tray 是输入框上面那一排附件，点一下就地看，每个都能去掉。
+func (t *Thread) tray(peek *files.Peek) {
+	all := func() (out []files.File) {
+		for _, a := range t.Files.Peek() {
+			out = append(out, a.look())
+		}
+		return out
+	}
 	ui.Row().Style(s.Gap(theme.SM), s.Wrap(true), s.Padding(theme.MD, theme.MD, theme.XS, theme.MD)).Children(func() {
 		ui.For(t.Files, func(a Attachment) string { return a.Path + a.Name }, func(a Attachment) {
+			p := peek.Spot(a.look())
 			ui.Box().Group().Style(s.Position(s.Relative), kit.Arrive).Children(func() {
 				if pic := picture(a.Image); pic != nil {
 					w, h := ui.ImageSize(pic)
 					k := theme.TrayThumb / max(h, 1)
-					ui.Image(pic).Label(a.Name).Style(s.Width(min(w*k, theme.Thumb)), s.Height(theme.TrayThumb), s.Radius(theme.RadiusRow), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator))
+					thumb(p, pic, min(w*k, theme.Thumb), theme.TrayThumb, theme.RadiusRow, all)
 				} else {
-					fileChip(a.Name, kit.Bytes(a.Size)).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
+					fileChip(p, a.Size, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
 				}
 				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
@@ -203,8 +211,23 @@ func (t *Thread) paste(c *ui.Context) bool {
 		return false
 	}
 	t.pasted++
-	t.Files.Set(append(slices.Clone(t.Files.Peek()), Attachment{Name: locales.ChatPasted(t.pasted), Image: png, Size: int64(len(png))}))
+	a := Attachment{Name: locales.ChatPasted(t.pasted), Image: png, Size: int64(len(png))}
+	if a.Path, err = set(a.Name, png); err != nil {
+		kit.Tell(locales.CommonFailed(), err)
+		return true
+	}
+	t.Files.Set(append(slices.Clone(t.Files.Peek()), a))
 	return true
+}
+
+// set 把贴进来的图放进系统的临时文件夹，有了文件才看得了、拖得走。发出去时会另收一份，这份系统自己清。
+func set(name string, data []byte) (path string, err error) {
+	dir, err := os.MkdirTemp("", "mywhale-pasted-") // 只有自己读得了
+	if err != nil {
+		return "", err
+	}
+	path = filepath.Join(dir, name)
+	return path, os.WriteFile(path, data, 0o600)
 }
 
 // Latest 是「回到最新」，你翻上去时才在，带着底下新到了几条。

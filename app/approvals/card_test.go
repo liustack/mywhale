@@ -2,13 +2,17 @@ package approvals_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/kit/kittest"
 	"github.com/liustack/mywhale/theme"
@@ -36,7 +40,7 @@ func show(t *testing.T, card func()) *ui.Tester {
 
 func TestCardShowsWhatItCannotLayOut(t *testing.T) {
 	tt := show(t, func() {
-		approvals.RequestCard(approvals.Request{ID: 1, Title: "用 cron", Raw: `{"every":"1h"}`, Verdict: approvals.Pending}, &table{}, false, func() {})
+		approvals.RequestCard(approvals.Request{ID: 1, Title: "用 cron", Raw: `{"every":"1h"}`, Verdict: approvals.Pending}, &table{}, nil, false, func() {})
 	})
 	if !tt.HasText(`{"every":"1h"}`) {
 		t.Errorf("原文没亮出来：%q", tt.Texts())
@@ -46,7 +50,7 @@ func TestCardShowsWhatItCannotLayOut(t *testing.T) {
 func TestLapsedRequestCanBeApprovedAgain(t *testing.T) {
 	d := &table{}
 	tt := show(t, func() {
-		approvals.RequestCard(approvals.Request{ID: 7, Title: "运行命令", Verdict: approvals.Lapsed, Again: true}, d, false, func() {})
+		approvals.RequestCard(approvals.Request{ID: 7, Title: "运行命令", Verdict: approvals.Lapsed, Again: true}, d, nil, false, func() {})
 	})
 	if err := tt.Click("再批准"); err != nil {
 		t.Fatal(err)
@@ -69,7 +73,7 @@ func TestOnlyWhatIsLostIsRed(t *testing.T) {
 	} {
 		c.r.ID, c.r.Title = 7, "删掉 build"
 		d := &table{}
-		tt := show(t, func() { approvals.RequestCard(c.r, d, false, func() {}) })
+		tt := show(t, func() { approvals.RequestCard(c.r, d, nil, false, func() {}) })
 		var got []kit.Tone
 		for _, f := range kittest.Flags(tt) {
 			got = append(got, f.Tone)
@@ -88,7 +92,7 @@ func TestOnlyWhatIsLostIsRed(t *testing.T) {
 func TestRefusedDecisionIsTold(t *testing.T) {
 	d := &table{err: errors.New("已经定过了")}
 	tt := show(t, func() {
-		approvals.RequestCard(approvals.Request{ID: 7, Title: "运行命令", Verdict: approvals.Pending}, d, false, func() {})
+		approvals.RequestCard(approvals.Request{ID: 7, Title: "运行命令", Verdict: approvals.Pending}, d, nil, false, func() {})
 	})
 	if err := tt.Click("批准"); err != nil {
 		t.Fatal(err)
@@ -250,7 +254,7 @@ func TestApprovalButtonsAreTheRegularSize(t *testing.T) {
 		"看不到的": {Opaque: true},
 	} {
 		r.ID, r.Title, r.Verdict = 7, "跑一下", approvals.Pending
-		tt := show(t, func() { approvals.RequestCard(r, &table{}, false, func() {}) })
+		tt := show(t, func() { approvals.RequestCard(r, &table{}, nil, false, func() {}) })
 		tt.Advance(time.Second)
 		for _, b := range []string{"拒绝", "批准"} {
 			a, ok := tt.AccessByRole(ui.RoleButton, b)
@@ -264,5 +268,40 @@ func TestApprovalButtonsAreTheRegularSize(t *testing.T) {
 				t.Errorf("%s：「%s」的圆角是 %.1f，应当是 %v", name, b, got, theme.RadiusControl)
 			}
 		}
+	}
+}
+
+// 要改的文件，点一下照旧是展开改动。看它现在的样子在右键里，新写的文件盘上还没有，就没有这几项。
+func TestAFileToChangeCanBeLookedAt(t *testing.T) {
+	old := filepath.Join(t.TempDir(), "预算.md")
+	if err := os.WriteFile(old, []byte("一"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var looked []string
+	peek := &files.Peek{Aside: func(f func()) { f() }, Show: func(paths []string, _ int, _ func(int) (ui.Rect, bool)) error { looked = paths; return nil }}
+	r := approvals.Request{ID: 7, Title: "改两个文件", Verdict: approvals.Pending, Changes: []approvals.Change{
+		{Path: "预算.md", File: old, Before: strings.Repeat("旧\n", 20), After: "新"}, {Path: "新的.md", New: true, After: strings.Repeat("新\n", 20)}}}
+	tt := show(t, func() { approvals.RequestCard(r, &table{}, peek, false, func() {}) })
+	tt.SetLocale("zh-CN")
+	tt.Advance(time.Second)
+	if err := tt.Click("预算.md"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if row, _ := tt.AccessByRole(ui.RoleButton, "预算.md"); !row.Expanded || looked != nil {
+		t.Errorf("点一下，展开是 %v，看了 %q", row.Expanded, looked)
+	}
+	if err := tt.RightClick("预算.md"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("快速查看"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !slices.Equal(looked, []string{old}) {
+		t.Errorf("看的是 %q", looked)
+	}
+	if err := tt.RightClick("新的.md"); err == nil && slices.Contains(tt.Menu(), "快速查看") {
+		t.Errorf("还没有的文件，右键里是 %q", tt.Menu())
 	}
 }

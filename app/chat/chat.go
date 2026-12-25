@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -42,6 +43,9 @@ type Attachment struct {
 	Size  int64
 	Image []byte // 图片的内容，不是图片就空着
 }
+
+// look 是看它要用的。
+func (a Attachment) look() files.File { return files.File{Name: a.Name, Path: a.Path} }
 
 // Step 是鲸鱼用工具做的一步。
 type Step struct {

@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -81,6 +82,9 @@ type Hands struct {
 	Say          func(words string) bool
 	Give         func(words string)
 	Keep, Repeat func(t Task)
+	// Peek 看证据里的文件，Files 是一起翻的那些。
+	Peek  *files.Peek
+	Files func() []files.File
 }
 
 // Card 画一个后台任务。task 每次都给最新的样子。要你定的事就在卡片里定，不用去别处。
@@ -199,7 +203,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 		})
 	}
 	ui.For(ui.NewMemoFunc(func() []approvals.Request { return task().Requests }, same[approvals.Request]), func(r approvals.Request) int64 { return r.ID }, func(r approvals.Request) {
-		part(func() { approvals.RequestPart(r, h.Desk, still) })
+		part(func() { approvals.RequestPart(r, h.Desk, h.Peek, still) })
 	})
 	ui.For(ui.NewMemoFunc(func() []approvals.Question { return task().Questions }, same[approvals.Question]), func(q approvals.Question) int64 { return q.ID }, func(q approvals.Question) {
 		part(func() { approvals.QuestionPart(q, h.Replies) })
@@ -231,7 +235,7 @@ func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
 		kit.Chevron(open.Get)
 	}).Description(Result(t)).Expanded(open)
 	ui.Show(open, func() {
-		proofs(t)
+		proofs(t, h)
 		done(t)
 		past(t, h)
 		switch t.Phase {
@@ -341,18 +345,50 @@ func Wider(t Task) []int64 {
 var times = [...]func(tokens string) string{locales.TaskRaiseHalf, locales.TaskRaiseDouble, locales.TaskRaiseTriple, locales.TaskRaiseFive}
 
 // proofs 是它交的证据。没核对上的，标题底下说的是哪样东西，它自己的话写在这里。
-func proofs(t Task) {
+func proofs(t Task, h Hands) {
 	if t.Phase == Claimed && t.Summary != "" && Result(t) != kit.Because(Word(t.Phase), t.Summary) {
 		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(t.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 	}
 	for _, e := range t.Evidence {
 		kit.Rule(theme.Lead)
-		proof(e)
+		if e.Path != "" {
+			paper(e, h)
+		} else {
+			proof(e)
+		}
 	}
 }
 
-// proof 是一条证据，右端写核对上了没有。
+// paper 是证据里的一个文件，点一下就地看。
+func paper(e Evidence, h Hands) {
+	p := h.Peek.Spot(files.At(e.Path))
+	under := func() string {
+		if p.Missing() && e.Verified { // 核对的时候还在。没核对上的，底下那句已经说了是为什么
+			return locales.CommonGone()
+		}
+		if e.Detail == "" && p.Now().Here {
+			return kit.Bytes(p.Now().Size)
+		}
+		return e.Detail
+	}
+	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon("doc.text") }, func() {
+		kit.Two(func() { p.Title() }, func() {
+			ui.Show(func() bool { return under() != "" }, func() { ui.Text(under).Style(theme.Note, theme.OneLine) })
+		})
+		kit.Plainly(e.word()).Style(s.Shrink(0))
+	}), h.Files).Description(func() string { return kit.Say(under(), e.word()) })
+}
+
+// word 是核对上了没有。
+func (e Evidence) word() string {
+	if e.Verified {
+		return locales.TaskProofGood()
+	}
+	return locales.TaskProofBad()
+}
+
+// proof 是一条命令或者链接的证据，右端写核对上了没有。
 func proof(e Evidence) {
 	icon := map[string]string{"command": "terminal", "link": "link"}[e.Kind]
 	if icon == "" {
@@ -364,16 +400,9 @@ func proof(e Evidence) {
 			if e.Kind == "command" {
 				st = theme.Code
 			}
-			name := ui.Text(e.Title).Style(st, theme.OneLine)
-			if e.Kind == "file" {
-				name.TruncateMiddle()
-			}
+			ui.Text(e.Title).Style(st, theme.OneLine)
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
-		word := locales.TaskProofBad()
-		if e.Verified {
-			word = locales.TaskProofGood()
-		}
-		kit.Plainly(word).Style(s.Shrink(0))
+		kit.Plainly(e.word()).Style(s.Shrink(0))
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {
 			return locales.TaskProofGoodLabel(e.Title)

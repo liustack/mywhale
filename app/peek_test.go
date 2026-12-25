@@ -53,7 +53,7 @@ func TestSpacePreviewsAnArtifact(t *testing.T) {
 	world, dir := owned(t, "催问邮件.md", "接口说明-精简版.md")
 	d := open(t, setup{world: world})
 	seen := d.watchPeeks()
-	if err := d.Focus("打开 限流实测.csv"); err != nil {
+	if err := d.Focus("快速查看 限流实测.csv"); err != nil {
 		t.Fatal(err)
 	}
 	d.press(0, ui.KeySpace)
@@ -65,7 +65,7 @@ func TestSpacePreviewsAnArtifact(t *testing.T) {
 	if want := in(dir, "README.en.md", "限流实测.csv", "预算对照表 Budget vs Actual 2026 Q4 最终版 v3（含税）.csv", "会议记录-1215.md"); !slices.Equal(got.paths, want) || got.at != 1 {
 		t.Fatalf("看的是 %q 的第 %d 个，期望 %q 的第 1 个", got.paths, got.at, want)
 	}
-	for i, name := range []string{"打开 README.en.md", "打开 限流实测.csv"} {
+	for i, name := range []string{"快速查看 README.en.md", "快速查看 限流实测.csv"} {
 		row, _ := d.AccessNamed(name)
 		if r, ok := got.from(i); !ok || r.W == 0 || i == 1 && r != row.Bounds {
 			t.Errorf("%s 从 %v 长出来", name, r)
@@ -91,7 +91,7 @@ func TestMissingArtifactSaysSo(t *testing.T) {
 	world, _ := owned(t, "限流实测.csv")
 	d := open(t, setup{world: world})
 	seen := d.watchPeeks()
-	if err := d.Focus("打开 限流实测.csv"); err != nil {
+	if err := d.Focus("限流实测.csv，不在了"); err != nil {
 		t.Fatal(err)
 	}
 	d.press(0, ui.KeySpace)
@@ -120,10 +120,10 @@ func TestArtifactsDragOut(t *testing.T) {
 		d.Release(ui.Point{X: from.X - 30, Y: from.Y})
 		return files
 	}
-	if got := drag("打开 限流实测.csv"); !slices.Equal(got, []string{filepath.Join(dir, "限流实测.csv")}) {
+	if got := drag("快速查看 限流实测.csv"); !slices.Equal(got, []string{filepath.Join(dir, "限流实测.csv")}) {
 		t.Errorf("拖出去的是 %q", got)
 	}
-	if got := drag("打开 催问邮件.md"); len(got) != 0 {
+	if got := drag("催问邮件.md，不在了"); len(got) != 0 {
 		t.Errorf("不在了的文件拖出去了 %q", got)
 	}
 	if !strings.Contains(strings.Join(d.Texts(), "\n"), "找不到「催问邮件.md」") {

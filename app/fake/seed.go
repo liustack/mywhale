@@ -160,7 +160,7 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(5*time.Minute, chat.Entry{Kind: chat.Whale, Text: "是，要改两个文件，再把链接查一遍。改动在下面，你看过我再动。"})
 	add(5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 601, Whale: Main, Title: "把文档站默认换成英文", Dir: "~/项目/航海图", Verdict: approvals.Pending,
 		Commands: []string{"make docs-check"},
-		Changes:  []approvals.Change{{Path: "site.toml", Before: siteBefore, After: siteAfter}, {Path: "README.md", Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
+		Changes:  []approvals.Change{{Path: "site.toml", File: w.at(project + "/site.toml"), Before: siteBefore, After: siteAfter}, {Path: "README.md", File: w.at(project + "/README.md"), Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
 	add(time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{
 		{Do: chat.DeedRead, Object: "site.toml", Took: 100 * time.Millisecond, Output: "3 行"},
 		{Do: chat.DeedCheck, Object: "README.en.md 里的 9 个数字"},
@@ -187,9 +187,9 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Release, 38*time.Minute, chat.Entry{Kind: chat.Whale, Text: "写了三版，挑了最短的一版。它只说一件事：**断网时没发出去的话，重连以后点一下就能重发。**"})
 	add(Release, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Release, Title: "删掉 旧版公告.md，改 2 个文件", Loses: true, Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
 		Changes: []approvals.Change{
-			{Path: "news/1.4.md", Before: newsBefore, After: newsAfter},
-			{Path: "news/en/1.4.md", Before: newsEnBefore, After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
-			{Path: "news/旧版公告.md", Before: oldNews, Removed: true}}}})
+			{Path: "news/1.4.md", File: w.at(site + "/news/1.4.md"), Before: newsBefore, After: newsAfter},
+			{Path: "news/en/1.4.md", File: w.at(site + "/news/en/1.4.md"), Before: newsEnBefore, After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
+			{Path: "news/旧版公告.md", File: w.at(site + "/news/旧版公告.md"), Before: oldNews, Removed: true}}}})
 	add(Release, 4*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 603, Whale: Release, Title: "运行一个外部工具", Dir: "~/项目/官网", Opaque: true, Verdict: approvals.Pending, At: ago(4 * time.Minute)}})
 
 	add(Tokyo, 5*24*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "排一下三月底去东京的五天行程，两个人，别排太满。"})

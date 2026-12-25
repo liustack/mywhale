@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/files"
 )
 
 // Phase 是后台任务走到哪了。取值和 task 包一致。
@@ -35,7 +36,8 @@ func (p Phase) Over() bool {
 type Evidence struct {
 	Kind     string // file、command、link
 	Title    string // 文件名、命令、链接
-	Detail   string // 命令的输出摘录，文件在哪，没核对上的说为什么
+	Path     string // 文件在哪，完整路径，别的种类空着
+	Detail   string // 命令的输出摘录，没核对上的说为什么
 	Verified bool
 }
 
@@ -77,6 +79,16 @@ type Task struct {
 	// Requests 和 Questions 是它这会儿等着你定的事，和「等你处理」里的是同一批。
 	Requests  []approvals.Request
 	Questions []approvals.Question
+}
+
+// Files 是证据里的文件。
+func (t Task) Files() (out []files.File) {
+	for _, e := range t.Evidence {
+		if e.Path != "" {
+			out = append(out, files.At(e.Path))
+		}
+	}
+	return out
 }
 
 // Board 是全部后台任务。

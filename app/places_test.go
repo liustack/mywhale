@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -40,12 +41,12 @@ func TestJumpFindsEverything(t *testing.T) {
 	has := func(rows []string, start string) bool {
 		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })
 	}
-	item := int64(0)
+	item, looked := int64(0), ""
 	for _, c := range []struct {
 		q, row string
 		there  func(d *desk) bool
 	}{
-		{"en.md", "README.en.md", func(d *desk) bool { return slices.Contains(d.world.Opened(), 801) }},
+		{"en.md", "README.en.md", func(d *desk) bool { return filepath.Base(looked) == "README.en.md" }},
 		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("中断了：到上限了")
 		}},
@@ -65,6 +66,7 @@ func TestJumpFindsEverything(t *testing.T) {
 		}},
 	} {
 		d := open(t, setup{})
+		d.win.Peek.Show = func(paths []string, at int, _ func(int) (ui.Rect, bool)) error { looked = paths[at]; return nil }
 		d.win.Skills = func(at skills.At) { item = at.ID }
 		d.win.Connectors = func(at connectors.At) { item = at.ID }
 		rows := d.found(t, c.q)
