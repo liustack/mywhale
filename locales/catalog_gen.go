@@ -8085,7 +8085,7 @@ func (msgs Messages) FoldersThroughOne(name string) string {
 	return Catalog.Format(msgs.locale, "foldersThroughOne", map[string]any{"name": name})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language the app shows.
 //
 // Under a folder. names is a list of whales.
@@ -8093,7 +8093,7 @@ func FoldersThroughSome(names string) string {
 	return Catalog.Say("foldersThroughSome", map[string]any{"names": names})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language of msgs.
 //
 // Under a folder. names is a list of whales.

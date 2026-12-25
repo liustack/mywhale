@@ -2455,7 +2455,7 @@
       }
     }
   },
-  "foldersThroughSome": "Added when you gave it to {names}. Deleting all of them removes it too.",
+  "foldersThroughSome": "Added for {names}. Goes when all of them are deleted.",
   "@foldersThroughSome": {
     "description": "Under a folder. names is a list of whales.",
     "placeholders": {

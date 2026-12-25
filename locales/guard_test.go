@@ -34,7 +34,6 @@ var pending = []string{
 	"app/doubt.go",
 	"app/drafting/drafting.go",
 	"app/finder.go",
-	"app/folders/page.go",
 	"app/gear.go",
 	"app/hand.go",
 	"app/hello.go",
