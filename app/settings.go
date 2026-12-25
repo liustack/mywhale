@@ -110,12 +110,12 @@ func (v *Settings) build() {
 	if v.pages != nil {
 		return
 	}
-	v.cupboard = skills.NewCupboard(v.sv.Skills, v.pod.Get, v.sv.Now, v.PickFiles)
-	v.sockets = connectors.NewSockets(v.sv.Connectors, v.pod.Get, v.sv.Now)
+	v.cupboard = skills.NewCupboard(v.sv.Skills, v.here, v.sv.Now, v.PickFiles)
+	v.sockets = connectors.NewSockets(v.sv.Connectors, v.here, v.sv.Now)
 	v.pages = map[Pane]*kit.Page{
 		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending, spending.Around{Whales: v.pod.Get, Habit: v.habit, Go: v.Visit}),
 		PaneSkills: v.cupboard.Page(), PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
-		PaneComputer: computer.Page(v.sv.Computer, v.pod.Get), PaneFolders: folders.Page(v.sv.Folders, v.pod.Get, v.PickFolders),
+		PaneComputer: computer.Page(v.sv.Computer, v.here), PaneFolders: folders.Page(v.sv.Folders, v.here, v.PickFolders),
 	}
 }
 
@@ -287,6 +287,9 @@ func (v *Settings) general() *kit.Page {
 		})
 	}}
 }
+
+// here 是左栏里的那些。技能、连接器、文件夹给谁用，挑的是它们，花过的钱连归档了的一起算。
+func (v *Settings) here() []whales.Whale { return whales.Here(v.pod.Get()) }
 
 // habit 是最近一周平常花多少。例行任务派出去的那件长活算例行任务的。没做完的不算，花多少不作数。
 func (v *Settings) habit() spending.Habit {

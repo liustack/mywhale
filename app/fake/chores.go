@@ -40,7 +40,13 @@ func (b routineBook) edit(id int64, fn func(r *routines.Routine)) error {
 }
 
 func (b routineBook) SetPaused(id int64, on bool) error {
-	return b.edit(id, func(r *routines.Routine) { r.Paused = on; b.w.plan(r) })
+	return b.edit(id, func(r *routines.Routine) {
+		r.Paused = on
+		b.w.plan(r)
+		if k := b.w.whale(r.Whale); !on && k != nil {
+			k.Archived = false
+		}
+	})
 }
 
 // RunNow 记下一次，过一会儿做完。

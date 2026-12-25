@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"time"
 )
 
@@ -17,7 +18,7 @@ func (w *Window) usual() int64 {
 // typical 是最近一周做完的长活平均一件花多少，用来把上限换算成看得懂的话。一件都没有就是 0。
 func (w *Window) typical() int64 {
 	var sum, n int64
-	for _, k := range w.Roster.All.Peek() {
+	for _, k := range slices.Concat(w.Roster.All.Peek(), w.Roster.Archived.Peek()) {
 		for _, t := range w.sv.Tasks.Tasks(k.ID) {
 			if t.Phase.Over() && t.Spent > 0 && w.sv.Now().Sub(t.Ended) < 7*24*time.Hour {
 				sum, n = sum+t.Spent, n+1

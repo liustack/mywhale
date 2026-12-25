@@ -33,7 +33,7 @@ func (g Sharing) View() {
 		})
 		kit.Rule(theme.Lead)
 	}
-	find := func(id int64) Whale { return find(g.All(), id) }
+	find := func(id int64) Whale { return find(id, g.All()) }
 	kit.Rows(func() []int64 {
 		all := g.All()
 		out := make([]int64, len(all))

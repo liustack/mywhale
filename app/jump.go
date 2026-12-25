@@ -46,9 +46,13 @@ func (w *Window) spots(q string) []spot {
 		}
 	}
 	var pod []spot
-	for _, k := range w.Roster.All.Get() {
+	for _, k := range w.Roster.Everyone() {
 		if has(k.Name, k.Duty) {
-			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: w.Roster.Under(k), whale: k.ID, do: func() { w.Go(k.ID) }})
+			detail := w.Roster.Under(k)
+			if k.Archived {
+				detail = locales.SidebarArchived()
+			}
+			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: detail, whale: k.ID, do: func() { w.Go(k.ID) }})
 		}
 	}
 	group(locales.JumpGroupWhales(), pod)

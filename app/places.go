@@ -28,7 +28,7 @@ func (w *Window) things(q string) []spot {
 			*to = append(*to, sp)
 		}
 	}
-	for _, k := range w.Roster.All.Get() {
+	for _, k := range w.Roster.Everyone() {
 		for _, f := range w.sv.Artifacts.Search(k.ID, q) {
 			add(&files, spot{id: "file-" + kit.Count1(int(f.ID)), icon: chat.FileIcon(f.Name), title: f.Name, detail: k.Name,
 				do: func() { artifacts.Open(f, w.sv.Artifacts) }}, f.At)
@@ -62,7 +62,7 @@ func (w *Window) known(q string) []spot {
 		}
 	}
 	seen := map[int64]bool{} // 我的资料每头鲸鱼都有一份，只列一次
-	for _, k := range w.Roster.All.Get() {
+	for _, k := range w.Roster.Everyone() {
 		for _, m := range w.sv.Memories.Memories(k.ID) {
 			if len(facts) == jumpEach || seen[m.ID] || !hit(q, m.Text, m.Source) {
 				continue

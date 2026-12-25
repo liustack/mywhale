@@ -32,9 +32,15 @@ func (f *form) ready() bool { return strings.TrimSpace(f.name.Get()) != "" }
 // save 只存你改过的那几样，你没动的它这时候自己换了，不会被写回去。
 // 没存成就把原因写在底下，写的字都留着，再按一次接着存剩下的。
 func (f *form) save() {
+	if f.keep() {
+		f.done()
+	}
+}
+
+func (f *form) keep() bool {
 	name, duty := strings.TrimSpace(f.name.Peek()), strings.Join(strings.Fields(f.duty.Peek()), " ")
 	if name == "" {
-		return
+		return false
 	}
 	var err error
 	if name != f.was.Name {
@@ -50,9 +56,8 @@ func (f *form) save() {
 	f.r.Refresh() // 不等通知绕回来
 	if err != nil {
 		f.wrong.Set(err.Error())
-		return
 	}
-	f.done()
+	return err == nil
 }
 
 // choices 是底下的两颗按钮。
@@ -114,13 +119,29 @@ func (e *Editing) start(k Whale, onDuty bool) {
 }
 
 // EditDialog 画这个窗口。
-func EditDialog(e *Editing, r *Roster) {
+// 左下角是归档，改了一半的先存好。
+func EditDialog(e *Editing, r *Roster, do Actions) {
 	kit.Dialog(e.Open, theme.SheetWidth, func(panel ui.Element) {
 		k := r.Peek(e.id)
 		f := newForm(r, e.id, func() { e.Open.Set(false) })
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		kit.Aside(func() { Face(k.Look, k.Name, func() State { return Idle }, theme.FaceBig) }, title, func() { f.fields(e.onDuty) })
-		kit.Choices(f.choices)
+		kit.Choices(func() {
+			if !k.Main {
+				put, away := do.Archive, locales.MenuArchive()
+				if k.Archived {
+					put, away = do.Unarchive, locales.MenuUnarchive()
+				}
+				kit.Button(away, kit.Plain, func() {
+					if f.keep() {
+						f.done()
+						put(r.Peek(k.ID))
+					}
+				}).Disabled(func() bool { return !f.ready() })
+				ui.Spacer()
+			}
+			f.choices()
+		})
 	})
 }

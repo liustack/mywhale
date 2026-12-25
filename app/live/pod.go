@@ -33,27 +33,21 @@ func (l *Live) readPod() error {
 	for _, w := range all {
 		names[w.ID] = w.Name
 	}
-	var out, wrapped []whales.Whale
+	out := make([]whales.Whale, 0, len(all))
 	for _, w := range all {
-		v := whales.Whale{
+		out = append(out, whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
-		}
-		if w.Hidden {
-			wrapped = append(wrapped, v)
-		} else {
-			out = append(out, v)
-		}
+			Archived: w.Hidden, Stopped: w.StoppedRoutines,
+		})
 	}
-	// 主鲸鱼总在最上面，其余照引擎给的顺序，置顶的已经在前。
+	// 主鲸鱼总在最上面，归档了的在最后，其余照引擎给的顺序，置顶的已经在前。
 	slices.SortStableFunc(out, func(a, b whales.Whale) int { return -cmp.Compare(rank(a), rank(b)) })
 	l.mu.Lock()
-	asked := slices.EqualFunc(l.all, all, func(a, b engine.Whale) bool { return a.ID == b.ID && a.StoppedRoutines == b.StoppedRoutines })
 	l.all = all
 	l.mu.Unlock()
-	changed := swap(&l.mu, &l.pod, out)
-	if swap(&l.mu, &l.wrapped, wrapped) || changed || !asked {
+	if swap(&l.mu, &l.pod, out) {
 		l.podW.tell()
 	}
 	return nil
@@ -105,8 +99,11 @@ func waiting(whale int64, w engine.Wait, names map[int64]string) string {
 }
 
 func rank(w whales.Whale) int {
-	if w.Main {
+	switch {
+	case w.Main:
 		return 1
+	case w.Archived:
+		return -1
 	}
 	return 0
 }

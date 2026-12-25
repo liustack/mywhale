@@ -75,6 +75,7 @@ type Window struct {
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	doubts  *ui.Signal[int]            // 长活变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
+	put     put
 
 	c     *ui.Context
 	saved Saved
@@ -96,7 +97,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
-	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck, Wants: w.wants, Doubt: w.doubt}
+	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
+	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
@@ -283,6 +285,7 @@ func (w *Window) View() {
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
+	w.minding()
 	w.recount()
 	w.updates.Follow()
 
@@ -455,7 +458,7 @@ func (w *Window) sidebar() {
 		})
 		w.searchBox()
 		w.tray()
-		whales.List(w.Roster, w.at, whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete})
+		whales.List(w.Roster, w.at, w.actions())
 	})
 }
 
@@ -567,6 +570,7 @@ func (w *Window) talk(t *chat.Thread) {
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
+				w.stopped(t.Whale)
 				w.trouble(t.Whale)
 				chat.Composer(t, hint, func() { w.attachPicked(t) }, w.takeKey)
 			})
@@ -789,6 +793,9 @@ func (w *Window) capsule(most func() s.Length) {
 
 // doing 是胶囊里名字后面那句，和左栏写的是同一句。闲着又没事找你的，就只有名字。
 func (w *Window) doing(k whales.Whale) string {
+	if k.Archived {
+		return locales.SidebarArchived()
+	}
 	if k.State == whales.Idle && w.need(k.ID) == "" && w.doubt(k) == "" {
 		return ""
 	}
@@ -829,6 +836,10 @@ func (w *Window) fold() {
 	}
 }
 
+func (w *Window) actions() whales.Actions {
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive}
+}
+
 func (w *Window) askDelete(k whales.Whale) {
 	w.leaving.Set(k)
 	w.asking.Set(true)
@@ -836,7 +847,7 @@ func (w *Window) askDelete(k whales.Whale) {
 
 // overlays 是浮在窗口上的：编辑鲸鱼、删鲸鱼、搜索和跳转。
 func (w *Window) overlays() {
-	whales.EditDialog(w.editing, w.Roster)
+	whales.EditDialog(w.editing, w.Roster, w.actions())
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
 	w.chores.Dialogs()
 	w.drafts.Dialogs()

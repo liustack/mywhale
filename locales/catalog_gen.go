@@ -1359,6 +1359,40 @@ func (msgs Messages) MenuMoveDown() string {
 	return Catalog.Format(msgs.locale, "menuMoveDown", nil)
 }
 
+// MenuArchive says "Archive"
+// in the language the app shows.
+//
+// Menu item and button: puts away a whale whose matter is over. Everything
+// it has stays.
+func MenuArchive() string {
+	return Catalog.Say("menuArchive", nil)
+}
+
+// MenuArchive says "Archive"
+// in the language of msgs.
+//
+// Menu item and button: puts away a whale whose matter is over. Everything
+// it has stays.
+func (msgs Messages) MenuArchive() string {
+	return Catalog.Format(msgs.locale, "menuArchive", nil)
+}
+
+// MenuUnarchive says "Unarchive"
+// in the language the app shows.
+//
+// Menu item and button: puts it back in the sidebar.
+func MenuUnarchive() string {
+	return Catalog.Say("menuUnarchive", nil)
+}
+
+// MenuUnarchive says "Unarchive"
+// in the language of msgs.
+//
+// Menu item and button: puts it back in the sidebar.
+func (msgs Messages) MenuUnarchive() string {
+	return Catalog.Format(msgs.locale, "menuUnarchive", nil)
+}
+
 // MenuNewRoutine says "New Automation…"
 // in the language the app shows.
 //
@@ -1743,6 +1777,40 @@ func SidebarWhales() string {
 // VoiceOver name of the list in the sidebar.
 func (msgs Messages) SidebarWhales() string {
 	return Catalog.Format(msgs.locale, "sidebarWhales", nil)
+}
+
+// SidebarArchived says "Archived"
+// in the language the app shows.
+//
+// Heading of the group at the bottom of the sidebar with the whales put
+// away, and what the toolbar and search say of such a whale.
+func SidebarArchived() string {
+	return Catalog.Say("sidebarArchived", nil)
+}
+
+// SidebarArchived says "Archived"
+// in the language of msgs.
+//
+// Heading of the group at the bottom of the sidebar with the whales put
+// away, and what the toolbar and search say of such a whale.
+func (msgs Messages) SidebarArchived() string {
+	return Catalog.Format(msgs.locale, "sidebarArchived", nil)
+}
+
+// SidebarArchivedCount says "Archived, {count, plural, one {# whale} other {# whales}}"
+// in the language the app shows.
+//
+// VoiceOver name of that heading.
+func SidebarArchivedCount(count int) string {
+	return Catalog.Say("sidebarArchivedCount", map[string]any{"count": count})
+}
+
+// SidebarArchivedCount says "Archived, {count, plural, one {# whale} other {# whales}}"
+// in the language of msgs.
+//
+// VoiceOver name of that heading.
+func (msgs Messages) SidebarArchivedCount(count int) string {
+	return Catalog.Format(msgs.locale, "sidebarArchivedCount", map[string]any{"count": count})
 }
 
 // SidebarNewWhale says "New Whale"
@@ -2396,7 +2464,7 @@ func (msgs Messages) InspectorJobEmpty() string {
 // InspectorJobEdit says "Edit"
 // in the language the app shows.
 //
-// Shows on hover beside what the whale takes care of.
+// Tooltip on what the whale takes care of, in the panel on the right.
 func InspectorJobEdit() string {
 	return Catalog.Say("inspectorJobEdit", nil)
 }
@@ -2404,7 +2472,7 @@ func InspectorJobEdit() string {
 // InspectorJobEdit says "Edit"
 // in the language of msgs.
 //
-// Shows on hover beside what the whale takes care of.
+// Tooltip on what the whale takes care of, in the panel on the right.
 func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
@@ -3119,6 +3187,72 @@ func WhaleNotMoved() string {
 // saved.
 func (msgs Messages) WhaleNotMoved() string {
 	return Catalog.Format(msgs.locale, "whaleNotMoved", nil)
+}
+
+// WhaleArchived says "“{name}” archived"
+// in the language the app shows.
+//
+// Notice after archiving, with an Undo button.
+func WhaleArchived(name string) string {
+	return Catalog.Say("whaleArchived", map[string]any{"name": name})
+}
+
+// WhaleArchived says "“{name}” archived"
+// in the language of msgs.
+//
+// Notice after archiving, with an Undo button.
+func (msgs Messages) WhaleArchived(name string) string {
+	return Catalog.Format(msgs.locale, "whaleArchived", map[string]any{"name": name})
+}
+
+// WhaleNotArchived says "Couldn’t archive “{name}”"
+// in the language the app shows.
+//
+// Title of a notice, the reason is below it.
+func WhaleNotArchived(name string) string {
+	return Catalog.Say("whaleNotArchived", map[string]any{"name": name})
+}
+
+// WhaleNotArchived says "Couldn’t archive “{name}”"
+// in the language of msgs.
+//
+// Title of a notice, the reason is below it.
+func (msgs Messages) WhaleNotArchived(name string) string {
+	return Catalog.Format(msgs.locale, "whaleNotArchived", map[string]any{"name": name})
+}
+
+// WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
+// in the language the app shows.
+//
+// Above the message field when an archived whale is back, once. The button
+// beside it is routineTurnOn.
+func WhaleStopped(count int) string {
+	return Catalog.Say("whaleStopped", map[string]any{"count": count})
+}
+
+// WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
+// in the language of msgs.
+//
+// Above the message field when an archived whale is back, once. The button
+// beside it is routineTurnOn.
+func (msgs Messages) WhaleStopped(count int) string {
+	return Catalog.Format(msgs.locale, "whaleStopped", map[string]any{"count": count})
+}
+
+// WhaleStoppedLeave says "Leave Off"
+// in the language the app shows.
+//
+// Name of the small x at the end of that line.
+func WhaleStoppedLeave() string {
+	return Catalog.Say("whaleStoppedLeave", nil)
+}
+
+// WhaleStoppedLeave says "Leave Off"
+// in the language of msgs.
+//
+// Name of the small x at the end of that line.
+func (msgs Messages) WhaleStoppedLeave() string {
+	return Catalog.Format(msgs.locale, "whaleStoppedLeave", nil)
 }
 
 // WhaleJob says "Takes care of"

@@ -50,6 +50,7 @@ type World struct {
 	proposals map[int64]*proposal
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
+	stopped   map[int64]bool           // 归档时停下、还没问过你的例行任务
 	files     map[int64][]artifacts.File
 	folders   []folders.Folder
 	limits    spending.Limits
@@ -105,7 +106,7 @@ func Nobody(now func() time.Time) *World {
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, proposals: map[int64]*proposal{},
-		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, files: map[int64][]artifacts.File{},
+		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
@@ -381,15 +382,16 @@ func (p pod) Whales() []whales.Whale {
 			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b whales.Whale) int {
-		if a.Pinned != b.Pinned {
-			if a.Pinned {
-				return -1
-			}
-			return 1
+	rank := func(k whales.Whale) int {
+		switch {
+		case k.Archived:
+			return 2
+		case k.Pinned:
+			return 0
 		}
-		return 0
-	})
+		return 1
+	}
+	slices.SortStableFunc(out, func(a, b whales.Whale) int { return rank(a) - rank(b) })
 	return out
 }
 
@@ -495,6 +497,7 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w.mu.Lock()
 	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
 	w.last(whale, d.Text)
+	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
 	w.refuse = false
 	w.mu.Unlock()

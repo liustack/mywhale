@@ -455,6 +455,14 @@
   "@menuMoveDown": {
     "description": "Menu item that moves a whale down in the list."
   },
+  "menuArchive": "Archive",
+  "@menuArchive": {
+    "description": "Menu item and button: puts away a whale whose matter is over. Everything it has stays."
+  },
+  "menuUnarchive": "Unarchive",
+  "@menuUnarchive": {
+    "description": "Menu item and button: puts it back in the sidebar."
+  },
   "menuNewRoutine": "New Automation…",
   "@menuNewRoutine": {
     "description": "Menu item and command."
@@ -555,6 +563,19 @@
   "sidebarWhales": "Whales",
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
+  },
+  "sidebarArchived": "Archived",
+  "@sidebarArchived": {
+    "description": "Heading of the group at the bottom of the sidebar with the whales put away, and what the toolbar and search say of such a whale."
+  },
+  "sidebarArchivedCount": "Archived, {count, plural, one {# whale} other {# whales}}",
+  "@sidebarArchivedCount": {
+    "description": "VoiceOver name of that heading.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "sidebarNewWhale": "New Whale",
   "@sidebarNewWhale": {
@@ -769,7 +790,7 @@
   },
   "inspectorJobEdit": "Edit",
   "@inspectorJobEdit": {
-    "description": "Shows on hover beside what the whale takes care of."
+    "description": "Tooltip on what the whale takes care of, in the panel on the right."
   },
   "helloSuggestions": "Things you could say first",
   "@helloSuggestions": {
@@ -1002,6 +1023,37 @@
   "whaleNotMoved": "Couldn’t move it",
   "@whaleNotMoved": {
     "description": "Title of the message shown when the order of the whales could not be saved."
+  },
+  "whaleArchived": "“{name}” archived",
+  "@whaleArchived": {
+    "description": "Notice after archiving, with an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleNotArchived": "Couldn’t archive “{name}”",
+  "@whaleNotArchived": {
+    "description": "Title of a notice, the reason is below it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleStopped": "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it",
+  "@whaleStopped": {
+    "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whaleStoppedLeave": "Leave Off",
+  "@whaleStoppedLeave": {
+    "description": "Name of the small x at the end of that line."
   },
   "whaleJob": "Takes care of",
   "@whaleJob": {

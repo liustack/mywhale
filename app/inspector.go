@@ -64,15 +64,11 @@ func (w *Window) duty(id int64) {
 				}
 				return theme.Label
 			})))
-			ui.Show(func() bool { return !empty() }, func() {
-				ui.Text(locales.InspectorJobEdit()).Style(theme.Note, theme.Passage, theme.OneLine, s.TextColor(theme.Link), s.Shrink(0), s.Opacity(0),
-					s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
-			})
 		}).Label(func() string {
 			if empty() {
 				return words()
 			}
 			return locales.InspectorJob(words())
-		})
+		}).Tooltip(locales.InspectorJobEdit)
 	})
 }

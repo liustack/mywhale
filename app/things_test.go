@@ -95,6 +95,20 @@ func things() []thing {
 		}},
 		{name: "小鲸的右栏", file: "inspector-main", show: func(t testing.TB, o setup) *desk { return calm(t, o, fake.Main) }},
 		{name: "有事的一头的右栏", file: "inspector-busy", show: func(t testing.TB, o setup) *desk { return calm(t, o, fake.Tokyo) }},
+		{name: "刚归档", file: "archived", show: archived},
+		{name: "已归档那一组开着", file: "archived-open", show: func(t testing.TB, o setup) *desk {
+			d := archived(t, o)
+			d.win.Go(fake.Builds)
+			d.Advance(8 * time.Second) // 提示条走了
+			return d
+		}},
+		{name: "回来了，问自动化", file: "stopped", show: func(t testing.TB, o setup) *desk {
+			d := archived(t, o)
+			d.win.Go(fake.Builds)
+			d.Advance(8 * time.Second)
+			d.press(ui.Cmd|ui.Ctrl, ui.KeyA)
+			return d
+		}},
 		{name: "小鲸提议新开一头", file: "proposed", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.world.Propose()

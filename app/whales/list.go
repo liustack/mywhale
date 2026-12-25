@@ -2,6 +2,7 @@ package whales
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 type Roster struct {
 	Pod Pod
 	Now func() time.Time
-	All *ui.Signal[[]Whale]
+	// All 是左栏里的那些，Archived 是归档了的，Shelf 是那一组开着没有。
+	All, Archived *ui.Signal[[]Whale]
+	Shelf         *ui.Signal[bool]
 	// Need 说一头鲸鱼在等你做什么，空着就是没在等。Stuck 说挡住它的是什么。
 	Need  func(id int64) string
 	Stuck func(Whale) string
@@ -28,18 +31,36 @@ type Roster struct {
 	Leaving *ui.Signal[map[int64]bool]
 }
 
-// Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。
-func (r *Roster) Refresh() { r.All.Set(r.Pod.Whales()) }
+// NewRoster 读一遍 pod。别的那几个函数由窗口填。
+func NewRoster(p Pod, now func() time.Time) *Roster {
+	all := p.Whales()
+	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false)}
+}
 
-// Find 找一头鲸鱼，绑定里读会跟着变。没有就是零值。
-func (r *Roster) Find(id int64) Whale { return find(r.All.Get(), id) }
+// Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。
+func (r *Roster) Refresh() {
+	all := r.Pod.Whales()
+	r.All.Set(Here(all))
+	r.Archived.Set(Away(all))
+	if len(r.Archived.Peek()) == 0 {
+		r.Shelf.Set(false) // 下回再有，还是收着
+	}
+}
+
+// Everyone 是全部鲸鱼，归档了的在后面。
+func (r *Roster) Everyone() []Whale { return slices.Concat(r.All.Get(), r.Archived.Get()) }
+
+// Find 找一头鲸鱼，归档了的也算，绑定里读会跟着变。没有就是零值。
+func (r *Roster) Find(id int64) Whale { return find(id, r.All.Get(), r.Archived.Get()) }
 
 // Peek 同 Find，事件里用。
-func (r *Roster) Peek(id int64) Whale { return find(r.All.Peek(), id) }
+func (r *Roster) Peek(id int64) Whale { return find(id, r.All.Peek(), r.Archived.Peek()) }
 
-func find(all []Whale, id int64) Whale {
-	if i := slices.IndexFunc(all, func(k Whale) bool { return k.ID == id }); i >= 0 {
-		return all[i]
+func find(id int64, in ...[]Whale) Whale {
+	for _, all := range in {
+		if i := slices.IndexFunc(all, func(k Whale) bool { return k.ID == id }); i >= 0 {
+			return all[i]
+		}
 	}
 	return Whale{}
 }
@@ -78,26 +99,46 @@ func (st State) Busy() bool { return st == Thinking || st == Working }
 
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
-	Edit   func(Whale)
-	Delete func(Whale)
+	Edit, Delete, Archive, Unarchive func(Whale)
 }
 
+// shelf 是「已归档」那一行在列表里的号，哪头鲸鱼都不会是它。
+const shelf int64 = math.MinInt64
+
 // List 画鲸鱼列表。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
+// 归档了的跟在最后，一行标题，点了才列出来。标题在上，展开的在它底下，点的那一行不挪窝。
 func List(r *Roster, at *ui.Signal[int64], do Actions) {
 	ids := ui.NewMemoFunc(func() []int64 {
-		all := r.All.Get()
-		out := make([]int64, len(all))
-		for i, k := range all {
-			out[i] = k.ID
+		var out []int64
+		add := func(ks []Whale) {
+			for _, k := range ks {
+				out = append(out, k.ID)
+			}
+		}
+		add(r.All.Get())
+		if away := r.Archived.Get(); len(away) > 0 {
+			out = append(out, shelf)
+			if r.Shelf.Get() {
+				add(away)
+			}
 		}
 		return out
 	}, slices.Equal)
 	list := ui.List(ids, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) {
+		if id == shelf {
+			r.shelf(row)
+			return
+		}
 		k := ui.NewMemo(func() Whale { return r.Find(id) })
 		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
 		r.row(k, row)
-	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
-		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
+	}).Header(func(id int64) bool { return id == shelf }).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
+		RowLabel(func(id int64) string {
+			if id == shelf {
+				return locales.SidebarArchived()
+			}
+			return r.Describe(r.Find(id))
+		}).
 		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label(locales.SidebarWhales())
@@ -105,6 +146,17 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 	// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
 	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
+}
+
+// shelf 是「已归档」那一行。
+func (r *Roster) shelf(row ui.ListRow) {
+	b := ui.ButtonBase().Label(func() string { return locales.SidebarArchivedCount(len(r.Archived.Get())) }).Expanded(r.Shelf).OnClick(func() { r.Shelf.Set(!r.Shelf.Peek()) }).Group().
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Hover(s.Background(theme.Hover)))
+	b.Children(func() {
+		ui.Text(locales.SidebarArchived).Style(theme.Note, theme.OneLine)
+		kit.Chevron(r.Shelf.Get)
+	})
+	row.Element().Style(s.Justify(s.End))
 }
 
 // Move 把一头鲸鱼往上（-1）或往下（1）挪一格，CanMove 报告挪不挪得动。
@@ -145,11 +197,12 @@ func (r *Roster) arrange(ids []int64) {
 		}
 		return 2
 	}
-	now := slices.Clone(r.All.Peek())
+	now := slices.Clone(r.All.Peek()) // 归档了的不排，拖它、拖到它那里都不算数
 	slices.SortStableFunc(now, func(a, b Whale) int { return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(at(a), at(b))) })
 	r.All.Set(now)
-	for i, k := range now {
-		ids[i] = k.ID
+	ids = ids[:0]
+	for _, k := range now {
+		ids = append(ids, k.ID)
 	}
 	if err := r.Pod.Reorder(ids); err != nil {
 		r.Refresh()
@@ -236,7 +289,7 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if k.Pinned {
 		pin, icon = locales.MenuUnpin(), "pin.slash"
 	}
-	if !k.Main {
+	if !k.Main && !k.Archived {
 		m.Item(pin).Icon(kit.MenuIcon(icon)).OnClick(func() { kit.Tell(locales.CommonNotChanged(), r.Pod.SetPinned(k.ID, !k.Pinned)) })
 	}
 	can := func(step int) bool { return ui.Untrack(func() bool { return r.CanMove(k.ID, step) }) }
@@ -249,6 +302,11 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	m.Item(locales.MenuEditWhale()).Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
+		if k.Archived {
+			m.Item(locales.MenuUnarchive()).Icon(kit.MenuIcon("tray.and.arrow.up")).OnClick(func() { do.Unarchive(k) })
+		} else {
+			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon("archivebox")).OnClick(func() { do.Archive(k) })
+		}
 		m.Item(locales.WhaleDeleteNamed(k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

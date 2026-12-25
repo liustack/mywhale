@@ -198,6 +198,33 @@ func TestWindowRoutines(t *testing.T) {
 	})
 }
 
+// 归档从头走到尾：收起，它的自动化不再做，说一句话回来，问一次自动化接不接着。
+func TestWindowArchive(t *testing.T) {
+	window(t, func(d *desk) {
+		d.main()
+		id := d.begin("东京之行")
+		_, err := d.sv.Routines.Create(id, routines.Spec{Title: "看机票", Prompt: "看机票", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
+		d.must(err)
+		d.pass(time.Second)
+		d.ui.Key(ui.Cmd|ui.Ctrl, ui.KeyA)
+		d.pass(time.Second)
+		d.shows("已归档")
+		if r := d.sv.Routines.Routines(id)[0]; !r.Paused {
+			t.Errorf("归档了，自动化还开着：%+v", r)
+		}
+		d.win.Go(id)
+		d.pass(time.Second)
+		d.say("酒店订好了")
+		d.pass(time.Second)
+		d.shows("归档时停用了 1 个自动化")
+		d.press("启用")
+		d.pass(time.Second)
+		if r := d.sv.Routines.Routines(id)[0]; r.Paused || d.ui.HasText("归档时停用了 1 个自动化") || d.ui.HasText("已归档") {
+			t.Errorf("回来以后：%+v，画面上是 %q", r, d.ui.Texts())
+		}
+	})
+}
+
 // 交接两边都看得见：问的那边和干活的那边。
 func TestWindowHandover(t *testing.T) {
 	window(t, func(d *desk) {

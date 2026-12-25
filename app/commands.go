@@ -115,7 +115,7 @@ func (w *Window) Commands() []Group {
 			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
 			{},
 			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
-			{ID: "pin", Icon: "pin", Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
+			{ID: "pin", Icon: "pin", Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main && !current().Archived }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell(locales.CommonNotChanged(), w.sv.Whales.SetPinned(k.ID, !k.Pinned))
 			}},
@@ -125,6 +125,18 @@ func (w *Window) Commands() []Group {
 			{ID: "routine", Icon: kit.Routine, Title: locales.MenuNewRoutine, Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
 			{ID: "files", Icon: kit.Artifact, Title: locales.MenuAllFiles, Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
 			{},
+			{ID: "archive", Icon: "archivebox", Title: func() string {
+				if current().Archived {
+					return locales.MenuUnarchive()
+				}
+				return locales.MenuArchive()
+			}, Key: key(ui.Cmd|ui.Ctrl, ui.KeyA), Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() {
+				if k := w.Roster.Peek(w.whale.Peek()); k.Archived {
+					w.unarchive(k)
+				} else {
+					w.archive(k)
+				}
+			}},
 			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{menuChat, locales.MenuChat, []Command{
@@ -245,8 +257,11 @@ func asking(t *chat.Thread) (q approvals.Question, ok bool) {
 	return q, ui.Untrack(func() bool { q, ok = t.Asking(); return ok })
 }
 
-// takeKey 让审批的两个快捷键越过空着的输入框：里面没字，删到行首没有意义。
+// takeKey 让审批的两个快捷键越过空着的输入框：里面没字，删到行首没有意义。刚归档完的 Cmd+Z 也越过去。
 func (w *Window) takeKey(k ui.TextKey) bool {
+	if k.Key == ui.KeyZ && k.Mods == ui.Cmd && w.undo() {
+		return true
+	}
 	for _, g := range w.Commands() {
 		for _, c := range g.Commands {
 			if (c.ID == "approve" || c.ID == "deny") && c.Key == key(k.Mods, k.Key) && ui.Untrack(c.Ready) {
