@@ -26,7 +26,16 @@ var Migrations = []db.Migration{{ID: "spend/0001-create", Stmts: []string{
 	`CREATE INDEX spend_run ON spend (run_id) WHERE run_id != 0`,
 	`CREATE INDEX spend_whale ON spend (whale_id, at)`,
 	`CREATE INDEX spend_at ON spend (at)`,
+}}, {ID: "spend/0002-cached-estimated", Stmts: []string{
+	`ALTER TABLE spend ADD COLUMN cached INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE spend ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0`,
 }}}
+
+// totals reads a Total.
+const totals = `coalesce(sum(input), 0), coalesce(sum(output), 0), coalesce(sum(cached), 0),
+	coalesce(sum(CASE WHEN estimated THEN input + output ELSE 0 END), 0)`
+
+func (t *Total) fields() []any { return []any{&t.Input, &t.Output, &t.Cached, &t.Estimated} }
 
 // Store reads and writes the ledger.
 type Store struct {
@@ -45,8 +54,10 @@ func (s *Store) Record(ctx context.Context, n New, loc *time.Location) (Totals, 
 	switch {
 	case n.Kind != KindTurn && n.Kind != KindCompaction && n.Kind != KindSubtask:
 		return Totals{}, fmt.Errorf("%w: %q", ErrKind, n.Kind)
-	case n.Input < 0 || n.Output < 0:
+	case n.Input < 0 || n.Output < 0 || n.Cached < 0:
 		return Totals{}, ErrNegative
+	case n.Cached > n.Input:
+		return Totals{}, ErrCached
 	case n.Attended && (n.TaskID != 0 || n.RunID != 0):
 		return Totals{}, ErrAttended
 	}
@@ -57,9 +68,9 @@ func (s *Store) Record(ctx context.Context, n New, loc *time.Location) (Totals, 
 	defer tx.Rollback()
 
 	now := s.now()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO spend (whale_id, task_id, run_id, input, output, kind, attended, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.WhaleID, n.TaskID, n.RunID, n.Input, n.Output, n.Kind, n.Attended, now.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO spend (whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.WhaleID, n.TaskID, n.RunID, n.Input, n.Cached, n.Output, n.Kind, n.Attended, n.Estimated, now.UnixMilli()); err != nil {
 		return Totals{}, fmt.Errorf("spend: record: %w", err)
 	}
 	var out Totals
@@ -133,7 +144,7 @@ type Share struct {
 // Unattended says what UnattendedDay went on, the most first.
 func (s *Store) Unattended(ctx context.Context, at time.Time, loc *time.Location) ([]Share, error) {
 	from, to := day(at, loc)
-	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, task_id, run_id, sum(input), sum(output) FROM spend
+	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, task_id, run_id, `+totals+` FROM spend
 		WHERE attended = 0 AND at >= ? AND at < ? GROUP BY whale_id, task_id, run_id
 		ORDER BY sum(input) + sum(output) DESC, whale_id, task_id`, from, to)
 	if err != nil {
@@ -143,7 +154,7 @@ func (s *Store) Unattended(ctx context.Context, at time.Time, loc *time.Location
 	var out []Share
 	for rows.Next() {
 		var x Share
-		if err := rows.Scan(&x.WhaleID, &x.TaskID, &x.RunID, &x.Total.Input, &x.Total.Output); err != nil {
+		if err := rows.Scan(append([]any{&x.WhaleID, &x.TaskID, &x.RunID}, x.Total.fields()...)...); err != nil {
 			return nil, fmt.Errorf("spend: read: %w", err)
 		}
 		out = append(out, x)
@@ -158,8 +169,8 @@ type querier interface {
 func sum(ctx context.Context, q querier, cond string, args ...any) (Total, error) {
 	var t Total
 	err := q.QueryRowContext(ctx,
-		`SELECT coalesce(sum(input), 0), coalesce(sum(output), 0) FROM spend WHERE `+cond, args...).
-		Scan(&t.Input, &t.Output)
+		`SELECT `+totals+` FROM spend WHERE `+cond, args...).
+		Scan(t.fields()...)
 	if err != nil {
 		return Total{}, fmt.Errorf("spend: sum: %w", err)
 	}
@@ -183,7 +194,7 @@ func (s *Store) RunEntries(ctx context.Context, runID int64) ([]Entry, error) {
 }
 
 func (s *Store) entries(ctx context.Context, cond string, args ...any) ([]Entry, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT id, whale_id, task_id, run_id, input, output, kind, attended, at
+	rows, err := s.d.QueryContext(ctx, `SELECT id, whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, at
 		FROM spend WHERE `+cond+` ORDER BY at, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("spend: read: %w", err)
@@ -193,7 +204,7 @@ func (s *Store) entries(ctx context.Context, cond string, args ...any) ([]Entry,
 	for rows.Next() {
 		var e Entry
 		var at int64
-		if err := rows.Scan(&e.ID, &e.WhaleID, &e.TaskID, &e.RunID, &e.Input, &e.Output, &e.Kind, &e.Attended, &at); err != nil {
+		if err := rows.Scan(&e.ID, &e.WhaleID, &e.TaskID, &e.RunID, &e.Input, &e.Cached, &e.Output, &e.Kind, &e.Attended, &e.Estimated, &at); err != nil {
 			return nil, fmt.Errorf("spend: read: %w", err)
 		}
 		e.At = time.UnixMilli(at)
