@@ -22,10 +22,11 @@ const (
 // as long as the user takes: no timer decides anything.
 type ask struct {
 	message int64
-	askID   string // of an approval
+	askID   string // of an approval, dsh's or one of gates
 	callID  string // and of the call it is about
 	group   *questions
 	index   int
+	over    bool // the call is, as dsh says
 }
 
 // questions are those dsh asked in one call and wants answered in one.
@@ -36,18 +37,16 @@ type questions struct {
 	left    int
 }
 
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
+// approvalAsked opens a card. args are those of the action, nil when they cannot
+// be known.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
-		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, false) })
+		c.decide(w.AskID, false)
 		return
 	}
-	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, ThreadID: c.thread, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
-	k := t.calls[w.CallID]
-	if k != nil && k.tool == w.Tool {
-		n.Args, n.Detail = k.args, k.args
-	}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, ThreadID: c.thread, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: args}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
 	if errors.Is(err, approval.ErrBadJSON) {
 		// Arguments that can be read in two ways are not shown as if they
@@ -58,15 +57,15 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 	if err != nil {
 		// Not on record means not allowed.
 		c.check(err)
-		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, false) })
+		c.decide(w.AskID, false)
 		return
 	}
 	if r.PreApproved {
-		if k != nil {
+		if k := t.calls[w.CallID]; k != nil {
 			k.agreed = true
 		}
 		c.notice(Notice{Kind: NoticePreApproved, Asks: []int64{r.ID}, Detail: (&call{tool: w.Tool, args: n.Args}).String()}, "")
-		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, true) })
+		c.decide(w.AskID, true)
 		return
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
@@ -102,6 +101,14 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		c.asks[r.ID] = &ask{message: id, group: g, index: i}
 		c.needsUser(r, id)
 	}
+}
+
+// decide passes a decision on to whoever asked.
+func (c *conversation) decide(askID string, yes bool) {
+	if c.e.gates.answer(askID, yes) {
+		return
+	}
+	c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, askID, yes) })
 }
 
 // reply gives dsh a decision. It has been recorded before, so a failure is
@@ -279,7 +286,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		if k := c.turn.calls[a.callID]; k != nil {
 			k.agreed, k.begun = true, e.now()
 		}
-		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, true) })
+		c.decide(a.askID, true)
 		return nil
 	})
 }
@@ -311,7 +318,7 @@ func (e *Engine) Deny(ctx context.Context, id int64) error {
 		a := c.asks[id]
 		c.settle(id)
 		if a.group == nil {
-			c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, false) })
+			c.decide(a.askID, false)
 			return nil
 		}
 		c.dropQuestions(a.group, approval.Denied)

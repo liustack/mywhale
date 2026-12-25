@@ -276,6 +276,18 @@ func (s *Store) SetWhale(ctx context.Context, id, whaleID int64, on bool) error 
 	return affectOne(res, err, ErrNotFound)
 }
 
+// ClearWhale takes a whale's own switch away, so that it goes with everyone. One
+// without is as good.
+func (s *Store) ClearWhale(ctx context.Context, id, whaleID int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := get(ctx, tx, `id = ?`, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM skill_switches WHERE skill_id = ? AND whale_id = ?`, id, whaleID)
+		return err
+	})
+}
+
 // ForWhale gives the skills a whale has switched on, whole and by name, for
 // Compare and Sync.
 func (s *Store) ForWhale(ctx context.Context, whaleID int64) (out []Skill, err error) {
@@ -301,19 +313,29 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64) (out []Skill, err e
 // Switches gives the whales with a switch of their own for a skill, and how
 // it is set. The others have it when it is for everyone.
 func (s *Store) Switches(ctx context.Context, id int64) (map[int64]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT whale_id, enabled FROM skill_switches WHERE skill_id = ?`, id)
+	return s.switches(ctx, `SELECT whale_id, enabled FROM skill_switches WHERE skill_id = ?`, id)
+}
+
+// OwnSwitches gives the skills a whale has a switch of its own for, and how it
+// is set.
+func (s *Store) OwnSwitches(ctx context.Context, whaleID int64) (map[int64]bool, error) {
+	return s.switches(ctx, `SELECT skill_id, enabled FROM skill_switches WHERE whale_id = ?`, whaleID)
+}
+
+func (s *Store) switches(ctx context.Context, query string, of int64) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, query, of)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := map[int64]bool{}
 	for rows.Next() {
-		var whaleID int64
+		var id int64
 		var on bool
-		if err := rows.Scan(&whaleID, &on); err != nil {
+		if err := rows.Scan(&id, &on); err != nil {
 			return nil, err
 		}
-		out[whaleID] = on
+		out[id] = on
 	}
 	return out, rows.Err()
 }

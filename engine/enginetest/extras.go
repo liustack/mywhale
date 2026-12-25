@@ -5,24 +5,19 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	conn "github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 )
 
-var credential = regexp.MustCompile(`\$\{credential:([^}]*)\}`)
-
-// checkExtras fails the test over a setup that dsh would not take, or that
-// gives a secret away. mu is held.
+// checkExtras fails the test over a setup that dsh would not take. mu is held.
 func (h *Harness) checkExtras(s engine.Setup) {
-	secrets := map[string]string{}
-	for _, kv := range s.Secrets {
-		name, value, _ := strings.Cut(kv, "=")
-		secrets[name] = value
-	}
 	for _, p := range s.Presets {
 		if p.SkillDir != "" {
 			if info, err := os.Stat(p.SkillDir); err != nil || !info.IsDir() || !filepath.IsAbs(p.SkillDir) {
@@ -34,27 +29,12 @@ func (h *Harness) checkExtras(s engine.Setup) {
 				}
 			}
 		}
-		raw, err := json.Marshal(p)
-		if err != nil {
-			h.t.Error(err)
-		}
-		for name, value := range secrets {
-			if value != "" && strings.Contains(string(raw), value) {
-				h.t.Errorf("dsh: %s itself is in the setup of %s", name, p.Name)
-			}
-		}
-		rows, err := json.Marshal(p.Connectors)
-		if err != nil {
-			h.t.Error(err)
-		}
-		for _, m := range credential.FindAllStringSubmatch(string(rows), -1) {
-			if _, ok := secrets[m[1]]; !ok {
-				h.t.Errorf("dsh: a connector of %s needs %s, which is not among the secrets", p.Name, m[1])
-			}
-		}
 		for _, c := range p.Connectors {
 			if ms := c.Config.StartupTimeoutMs; ms <= 0 || ms > 15_000 {
 				h.t.Errorf("dsh: %s may hold every whale up for %d ms", c.Config.ServerName, ms)
+			}
+			if c.Config.Headers["Authorization"] != "Bearer "+p.ToolsToken || !strings.HasPrefix(c.Config.URL, strings.TrimSuffix(p.ToolsURL, "/mcp")+"/connectors/") {
+				h.t.Errorf("dsh: %s of %s does not lead to the application", c.Config.ServerName, p.Name)
 			}
 			if len(toolsOf(p, c.Config.ServerName)) == 0 {
 				h.t.Errorf("dsh: %s has no tool of %s", p.Name, c.Config.ServerName)
@@ -86,6 +66,87 @@ func (h *Harness) RestoreConnector(name string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.cut, name)
+}
+
+// Theirs calls a tool of a connector for real, through the application, and
+// gives what the model reads. When the turn is stopped the call is given up.
+func (t *Turn) Theirs(connector, tool, args string) (answer string, failed bool) {
+	call := t.Call("mcp__"+connector+"__"+tool, args)
+	answer, failed = t.reach(connector, tool, args)
+	t.finishTheirs(call, answer, failed)
+	return answer, failed
+}
+
+func (t *Turn) finishTheirs(call, answer string, failed bool) {
+	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
+	t.signal(engine.ToolEnded{CallID: call, Output: answer, Failed: failed})
+}
+
+// reach is a call to a connector that nothing is said of.
+func (t *Turn) reach(connector, tool, args string) (answer string, failed bool) {
+	ctx, cancel := context.WithCancel(context.Background())
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		select {
+		case <-t.stop:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	defer func() {
+		cancel()
+		<-over
+	}()
+	answer, failed = t.h.CallConnector(ctx, t.s.preset, connector, tool, args)
+	select {
+	case <-t.stop:
+		runtime.Goexit()
+	default:
+	}
+	return answer, failed
+}
+
+// CallConnector calls a tool of a connector as a preset, outside any turn. It
+// ends with dsh.
+func (h *Harness) CallConnector(ctx context.Context, name, connector, tool, args string) (answer string, failed bool) {
+	h.mu.Lock()
+	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
+	p, died := h.setup.Presets[i], h.died
+	h.mu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		select {
+		case <-died:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	defer func() {
+		cancel()
+		<-over
+	}()
+	i = slices.IndexFunc(p.Connectors, func(r conn.Row) bool { return r.Config.ServerName == connector })
+	if i < 0 {
+		h.t.Errorf("dsh: %s has no connector %s", name, connector)
+		return "", true
+	}
+	p.ToolsURL = p.Connectors[i].Config.URL
+	c, err := h.dial(p)
+	if err != nil {
+		return err.Error(), true
+	}
+	defer c.Close()
+	res, err := c.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: json.RawMessage(args)})
+	if err != nil {
+		return err.Error(), true
+	}
+	for _, part := range res.Content {
+		answer += part.(*mcp.TextContent).Text
+	}
+	return answer, res.IsError
 }
 
 // checkConnectors tells of the connectors that are not there, the first time

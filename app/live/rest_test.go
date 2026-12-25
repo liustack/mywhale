@@ -769,3 +769,31 @@ func TestAnUploadLeavesOnlyRelaunching(t *testing.T) {
 		}
 	})
 }
+
+// 改职责当场存下，鲸鱼从下一轮起照新的做。
+func TestSettingAWhalesDuty(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "管周报")
+		r.send(id, "在吗")
+		duty := func() string { return r.sv.Whales.Whales()[0].Duty }
+		var told atomic.Int32
+		defer r.sv.Whales.Watch(func() { told.Add(1) })()
+		r.must(r.sv.Whales.SetDuty(id, " 管账本 \n"))
+		if got := duty(); got != "管账本" || told.Load() == 0 {
+			t.Errorf("职责是 %q，叫了 %d 声", got, told.Load())
+		}
+		r.Sleep(time.Minute)
+		r.send(id, "在吗")
+		starts := r.Dsh.Starts()
+		if p := starts[len(starts)-1].Presets[0].Persona; !strings.Contains(p, "管账本") || strings.Contains(p, "管周报") {
+			t.Errorf("鲸鱼读到的是 %s", p)
+		}
+		r.must(r.sv.Whales.SetDuty(id, ""))
+		if got := duty(); got != "" {
+			t.Errorf("清空以后是 %q", got)
+		}
+		if err := r.sv.Whales.SetDuty(99, "管账本"); err == nil {
+			t.Error("没有这头鲸鱼也说改好了")
+		}
+	})
+}

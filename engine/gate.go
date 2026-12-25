@@ -1,0 +1,177 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/liustack/mywhale/connector"
+)
+
+// gates are the calls to connectors that wait for the user. dsh does not ask
+// about those, see connector.Relay, so the application does: the call stands
+// still while a card like any other is in the conversation it comes from.
+type gates struct {
+	mu   sync.Mutex
+	last int
+	open map[string]chan bool // by the AskID of the card
+}
+
+const gatePrefix = "connector-"
+
+func (g *gates) add() (askID string, answer <-chan bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.open == nil {
+		g.open = map[string]chan bool{}
+	}
+	g.last++
+	askID = fmt.Sprint(gatePrefix, g.last)
+	c := make(chan bool, 1)
+	g.open[askID] = c
+	return askID, c
+}
+
+// answer says whether askID is of a gate at all. The first answer counts.
+func (g *gates) answer(askID string, yes bool) bool {
+	if !strings.HasPrefix(askID, gatePrefix) {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if c := g.open[askID]; c != nil {
+		c <- yes
+		delete(g.open, askID)
+	}
+	return true
+}
+
+// waits says whether the caller is still there.
+func (g *gates) waits(askID string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.open[askID] != nil
+}
+
+// The model reads these.
+var (
+	errNotAllowed = errors.New("This call was not allowed, and nothing was done. Do not try to get to it another way. Go on without it, or say what you wanted to do.")
+	errUnplaced   = errors.New("The app cannot tell which conversation this call comes from, so it could not ask the user. Nothing was done. Try it once more, by itself.")
+)
+
+// askFirst asks the user about a call to a connector and waits for as long as
+// the answer takes. Only nil lets the call through.
+func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
+	askID, answer := e.gates.add()
+	defer e.gates.answer(askID, false)
+	w := ApprovalAsked{
+		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
+		Reason: fmt.Sprintf("用「%s」里的 %s", k.Connector.Title, k.Tool),
+	}
+	c, err := e.toGate(ctx, k, w)
+	if err != nil {
+		return err
+	}
+	select {
+	case yes := <-answer:
+		if !yes {
+			return errNotAllowed
+		}
+		return nil
+	case <-ctx.Done():
+		e.gates.answer(askID, false)
+		c.post(func() {
+			defer c.publish()
+			c.dropGates()
+		})
+		return ctx.Err()
+	case <-e.ctx.Done():
+		return ErrClosed
+	}
+}
+
+// toGate finds the conversation a call comes from and has it open the card.
+func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) (*conversation, error) {
+	late, cancel := e.timeout(signalLag)
+	defer cancel()
+	for loose := false; ; {
+		c, again := e.knock(k, w, loose)
+		switch {
+		case c != nil:
+			return c, nil
+		case again == nil, loose:
+			return nil, errUnplaced
+		}
+		select {
+		case <-again:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-late.Done():
+			loose = true
+		}
+	}
+}
+
+func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conversation, again <-chan struct{}) {
+	e.sessions.passing.Lock()
+	defer e.sessions.passing.Unlock()
+	at, ok, again := e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose)
+	if !ok {
+		return nil, again
+	}
+	w.CallID = at.call
+	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k) }) {
+		return nil, nil // it has just been deleted, or the engine closes
+	}
+	return c, nil
+}
+
+// gateAsked opens the card for a call to a connector.
+func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call) {
+	defer c.publish()
+	t := c.turn
+	if c.session == nil || c.session.SessionID != session || c.over || t == nil || c.stopping != nil {
+		c.decide(w.AskID, false)
+		return
+	}
+	if at := t.calls[w.CallID]; at == nil || at.done {
+		c.decide(w.AskID, false)
+		return
+	}
+	t.gates = append(t.gates, w.AskID)
+	c.approvalAsked(t, w, k.Args)
+}
+
+// closeGates gives a no to every call the user has not answered. A stop does not
+// do so by itself, although it withdraws the cards: dsh drops the calls, and a
+// whale that read a no first would go on for a moment.
+func (c *conversation) closeGates(t *turn) {
+	for _, askID := range t.gates {
+		c.e.gates.answer(askID, false)
+	}
+	t.gates = nil
+}
+
+// gateLeft notes that a call is over, and withdraws its card.
+func (c *conversation) gateLeft(callID string) {
+	for _, a := range c.asks {
+		a.over = a.over || a.callID == callID
+	}
+	c.dropGates()
+}
+
+// dropGates withdraws the cards nobody waits for any more. It takes both to
+// tell: that the caller is gone may be the first sign of a crash, after which
+// the card has to stay for the user to approve it all the same. And of two calls
+// that are the same nobody knows which one is over.
+func (c *conversation) dropGates() {
+	for _, id := range c.pendingAsks() {
+		if a := c.asks[id]; a.over && strings.HasPrefix(a.askID, gatePrefix) && !c.e.gates.waits(a.askID) {
+			_, err := c.e.approvals.Cancel(c.e.ctx, id)
+			c.check(err)
+			c.settle(id)
+		}
+	}
+}

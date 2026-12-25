@@ -42,7 +42,9 @@ func (k *Sockets) BrowserPage() *kit.Page {
 					})
 				})
 			})
-			kit.Group("开了以后", "", func() { facts(ui.Untrack(of)) })
+			kit.Group("开了以后", "", func() {
+				ui.DynamicOn(func() bool { return len(of().Unasked) > 0 }, func(bool) { facts(ui.Untrack(of)) })
+			})
 			kit.Group("开给哪些鲸鱼", "", func() {
 				whales.Sharing{
 					All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
@@ -74,7 +76,8 @@ func facts(b Browser) {
 		first = false
 		kit.Fact(icon, title, detail, nil)
 	}
-	say(b.Unasked, "hand.raised.slash", "点什么、填什么，不会先问你", "包括提交表单、发帖、下单。")
+	say(len(b.Unasked) == 0, "hand.raised", "点什么、填什么，每次先问你", "包括提交表单、发帖、下单。嫌问得多，在下面把信得过的改成直接用。")
+	say(len(b.Unasked) > 0, "hand.raised.slash", "有 "+kit.Count1(len(b.Unasked))+" 个能改东西的工具，不会先问你", "提交表单、发帖、下单也可能用到它们。想先看一眼的，在下面改成先问我。")
 	say(b.StaysSigned, "person.badge.key", "你在它的窗口里登录过的网站，会一直登着", "它能用你的身份在那些网站上做事。不想给的，别在它的窗口里登。")
 	say(b.OwnProfile, "macwindow.on.rectangle", "用的是它自己的浏览器资料", "看不到你平时那个浏览器里的登录和历史。每头鲸鱼各用各的。")
 	say(b.Downloads, "arrow.down.circle", "头一次要先下载一个小程序", "这台电脑上还要有 Google Chrome 和 Node.js。")

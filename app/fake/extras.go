@@ -37,12 +37,12 @@ func (k skill) use(whale int64) skills.Use {
 	on, own := k.switched[whale]
 	switch u, odd := k.state[whale]; {
 	case own && !on || !own && !k.Everyone:
-		return skills.Use{Skill: k.ID, Whale: whale, State: skills.Off}
+		return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.Off}
 	case odd:
-		u.Skill, u.Whale = k.ID, whale
+		u.Skill, u.Whale, u.Own = k.ID, whale, own
 		return u
 	}
-	return skills.Use{Skill: k.ID, Whale: whale, State: skills.InForce}
+	return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.InForce}
 }
 
 // 技能。
@@ -140,6 +140,10 @@ func (b library) SetForWhale(id, whale int64, on bool) error {
 		k.switched[whale] = on
 		k.state[whale] = skills.Use{State: skills.Waiting}
 	})
+}
+
+func (b library) Follow(id, whale int64) error {
+	return b.edit(id, func(k *skill) { delete(k.switched, whale) })
 }
 
 func (b library) OfWhale(whale int64) skills.Shelf {
@@ -315,7 +319,7 @@ func (k rack) Add(d connectors.Definition, everyone bool) (int64, error) {
 		return 0, errors.New("名字和怎么连都要写")
 	}
 	k.w.mu.Lock()
-	c := connectors.Connector{ID: k.w.id(), Definition: hide(d), Everyone: everyone, Unasked: true, Trial: connectors.Untried}
+	c := connectors.Connector{ID: k.w.id(), Definition: hide(d), Everyone: everyone, Trial: connectors.Untried}
 	c.Name = cmp.Or(c.Name, fmt.Sprintf("tools-%d", c.ID))
 	k.w.extras.plugs = append(k.w.extras.plugs, c)
 	k.w.mu.Unlock()
@@ -349,19 +353,19 @@ func (k rack) Try(id int64) error {
 			}
 			c.Trial, c.Why, c.Detail = connectors.Works, "", ""
 			if len(c.Tools) == 0 {
-				c.Tools = []connectors.Tool{{Name: "search", Detail: "Search", ReadOnly: true, Allowed: true}, {Name: "write", Detail: "Write", Allowed: true}}
+				c.Tools = []connectors.Tool{{Name: "search", Detail: "Search", ReadOnly: true, Tier: connectors.ToolDirect}, {Name: "write", Detail: "Write", Tier: connectors.ToolAsk}}
 			}
 		})
 	})
 	return k.edit(id, func(c *connectors.Connector) { c.Trial = connectors.Trying })
 }
 
-func (k rack) Allow(id int64, tool string, on bool) error {
+func (k rack) SetTool(id int64, tool string, tier connectors.Tier) error {
 	return k.edit(id, func(c *connectors.Connector) {
 		c.Tools = slices.Clone(c.Tools)
 		for i := range c.Tools {
 			if c.Tools[i].Name == tool {
-				c.Tools[i].Allowed = on
+				c.Tools[i].Tier = tier
 			}
 		}
 	})
@@ -386,6 +390,14 @@ func (k rack) SetForWhale(id, whale int64, on bool) error {
 	return nil
 }
 
+func (k rack) Follow(id, whale int64) error {
+	k.w.mu.Lock()
+	delete(k.w.extras.switched, [2]int64{id, whale})
+	k.w.mu.Unlock()
+	k.w.changed()
+	return nil
+}
+
 func (k rack) OfWhale(whale int64) []connectors.Use {
 	all := k.Connectors()
 	k.w.mu.Lock()
@@ -395,12 +407,13 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 		u := connectors.Use{Connector: c.ID, Whale: whale, State: connectors.Ready}
 		var allowed []string
 		for _, t := range c.Tools {
-			if t.Allowed {
+			if t.Tier != connectors.ToolOff {
 				allowed = append(allowed, t.Name)
 			}
 		}
 		at := [2]int64{c.ID, whale}
 		on, own := k.w.extras.switched[at]
+		u.Own = own
 		switch odd, ok := k.w.extras.sockets[at]; {
 		case own && !on || !own && !c.Everyone:
 			u.State = connectors.Off
@@ -423,15 +436,18 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 }
 
 func (k rack) Browser(whale int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Unasked: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
 	for _, c := range k.Connectors() {
 		if !c.Browser {
 			continue
 		}
 		b.Trying, b.Why, b.NoChrome = c.Trial == connectors.Trying, c.Why, c.Why == noChrome
 		for _, t := range c.Tools {
-			if !t.Allowed {
+			switch {
+			case t.Tier == connectors.ToolOff:
 				b.Blocked = append(b.Blocked, t.Name)
+			case t.Tier == connectors.ToolDirect && !t.ReadOnly:
+				b.Unasked = append(b.Unasked, t.Name)
 			}
 		}
 		for _, u := range k.OfWhale(whale) {
@@ -518,20 +534,20 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1052, Whale: Keeper, Hint: "怎么看构建日志", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
 	}
 
-	tool := func(name, detail string, reads, allowed bool) connectors.Tool {
-		return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Allowed: allowed}
+	tool := func(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
+		return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}
 	}
 	w.extras.plugs = []connectors.Connector{
-		{ID: 1101, Browser: true, Unasked: true, Trial: connectors.Works, Tried: ago(day),
+		{ID: 1101, Browser: true, Trial: connectors.Works, Tried: ago(day),
 			Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
-			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, true), tool("browser_click", "Perform click on a web page", false, true), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, true),
-				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, false), tool("browser_file_upload", "Upload one or multiple files", false, false)}},
-		{ID: 1102, Everyone: true, Unasked: true, Trial: connectors.Works, Tried: ago(2 * day),
+			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
+				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}},
+		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "任务清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
-			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, true), tool("create_issue", "Create an issue", false, true), tool("delete_issue", "Delete an issue for good", false, false)}},
-		{ID: 1103, Unasked: true, Trial: connectors.Broken, Why: "对方不认，看看密钥对不对", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
+			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, connectors.ToolDirect), tool("create_issue", "Create an issue", false, connectors.ToolAsk), tool("delete_issue", "Delete an issue for good", false, connectors.ToolOff)}},
+		{ID: 1103, Trial: connectors.Broken, Why: "对方不认，看看密钥对不对", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
 			Definition: connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: "https://ledger.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}}},
-		{ID: 1104, Unasked: true, Trial: connectors.Trying,
+		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
 	}
 	w.extras.switched = map[[2]int64]bool{{1101, Scout}: true, {1103, Ledger}: true, {1104, Main}: true, {1102, Newborn}: false}

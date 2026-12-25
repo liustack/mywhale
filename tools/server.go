@@ -42,6 +42,9 @@ type Config struct {
 	// that stops being true. Calls come one at a time and in order. It may call
 	// Connected but must not call Grant, Revoke, Disconnect or Close.
 	OnConnection func(whaleID int64, connected bool)
+	// Relay answers what whales ask below /connectors/, which is not about the
+	// tools of the app. Nil means that there is nothing.
+	Relay func(w http.ResponseWriter, r *http.Request, whaleID int64)
 }
 
 // Server is the MCP service. It is an http.Handler.
@@ -108,8 +111,13 @@ func (s *Server) Fingerprint() string {
 
 // ServeHTTP answers 401 with nothing else to anyone without a live token.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.whale(r.Header); !ok {
+	id, ok := s.whale(r.Header)
+	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	if s.cfg.Relay != nil && strings.HasPrefix(r.URL.Path, "/connectors/") {
+		s.cfg.Relay(w, r, id)
 		return
 	}
 	s.handler.ServeHTTP(w, r)

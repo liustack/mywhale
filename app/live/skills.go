@@ -178,6 +178,10 @@ func (b library) SetForWhale(id, whaleID int64, on bool) error {
 	return b.l.using(func() error { return b.l.eng.SetSkillForWhale(b.l.ctx, id, whaleID, on) })
 }
 
+func (b library) Follow(id, whaleID int64) error {
+	return b.l.using(func() error { return b.l.eng.SkillFollowsEveryone(b.l.ctx, id, whaleID) })
+}
+
 var skillStates = map[engine.SkillState]skills.State{
 	engine.SkillOff: skills.Off, engine.SkillWaiting: skills.Waiting, engine.SkillInForce: skills.InForce, engine.SkillFailed: skills.Failed,
 }
@@ -190,7 +194,7 @@ var missed = map[engine.SkillCause]string{
 }
 
 func useOf(u engine.SkillUse) skills.Use {
-	return skills.Use{Skill: u.SkillID, Whale: u.WhaleID, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
+	return skills.Use{Skill: u.SkillID, Whale: u.WhaleID, Own: u.Own, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
 }
 
 func (l *Live) readShelf(whaleID int64) ([]skills.Shelf, error) {

@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
 )
 
 func ledger(url string, values ...engine.ConnectorValue) engine.ConnectorDefinition {
@@ -67,7 +70,7 @@ func TestAConnectorIsReadyOnlyOnceDshHasIt(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		c := connect(w, ledger(w.Servers.Up("ledger", "", "read", "write")), false)
-		if c, err := w.Connector(ctx, c.ID); err != nil || !c.Ready() || len(c.Tools) != 2 || !c.Unasked {
+		if c, err := w.Connector(ctx, c.ID); err != nil || !c.Ready() || len(c.Tools) != 2 {
 			t.Errorf("it was not tried by itself: %+v, %v", c, err)
 		}
 		wantPlug(t, "off", plug(w, id, "ledger"), engine.ConnectorOff)
@@ -88,12 +91,12 @@ func TestAConnectorIsReadyOnlyOnceDshHasIt(t *testing.T) {
 		// A whale at work keeps what it has, and that is what shows.
 		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("好") })
 		w.Say(other, "忙一会")
-		w.Must(w.AllowConnectorTool(ctx, c.ID, "write", false))
+		w.Must(w.SetConnectorTool(ctx, c.ID, "write", engine.ToolOff))
 		wantPlug(t, "a tool switched off, dsh not told yet", plug(w, id, "ledger"), engine.ConnectorWaiting, "read", "write")
 		w.Sleep(2 * time.Minute)
 		w.Say(id, "在吗")
 		wantPlug(t, "without the tool", plug(w, id, "ledger"), engine.ConnectorReady, "read")
-		w.Must(w.AllowConnectorTool(ctx, c.ID, "read", false))
+		w.Must(w.SetConnectorTool(ctx, c.ID, "read", engine.ToolOff))
 		w.Sleep(3 * time.Second)
 		wantPlug(t, "all tools off", plug(w, id, "ledger"), engine.ConnectorEmpty)
 		w.Must(w.DeleteConnector(ctx, c.ID))
@@ -171,14 +174,16 @@ func TestAKeyIsNowhereInPlain(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		url := w.Servers.Up("ledger", key, "read")
 		c := connect(w, ledger(url, engine.ConnectorValue{Name: "Authorization", Value: key, Secret: true}), true)
+		w.Must(w.SetConnectorTool(ctx, c.ID, "read", engine.ToolDirect))
 		w.Say(id, "在吗")
 		wantPlug(t, "with the key", plug(w, id, "ledger"), engine.ConnectorReady, "read")
 		if got := w.Keys.All(); !slices.Equal(got, []string{key}) {
 			t.Errorf("the keychain has %q", got)
 		}
-		starts := w.Dsh.Starts()
-		if last := starts[len(starts)-1]; len(last.Secrets) != 1 || !strings.HasSuffix(last.Secrets[0], "="+key) {
-			t.Errorf("dsh gets %d secrets", len(last.Secrets))
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Theirs("ledger", "read", "{}") })
+		w.Say(id, "看看账本")
+		if got := w.Servers.Calls(); len(got) != 1 {
+			t.Errorf("called %q", got)
 		}
 		// A server that says the key in its answer is no way out either.
 		w.Servers.Up("ledger", "another", "read")
@@ -189,7 +194,7 @@ func TestAKeyIsNowhereInPlain(t *testing.T) {
 		}
 		views, err := w.WhaleConnectors(ctx, id)
 		w.Must(err)
-		said := map[string]any{"events": w.Events(), "log": w.Logged(), "views": views, "tried": wrong, "health": w.Health()}
+		said := map[string]any{"events": w.Events(), "log": w.Logged(), "views": views, "tried": wrong, "health": w.Health(), "setups": w.Dsh.Starts()}
 		for what, v := range said {
 			if raw, err := json.Marshal(v); err != nil || strings.Contains(string(raw), key) {
 				t.Errorf("the key is in the %s (%v)", what, err)
@@ -280,6 +285,39 @@ func TestWhatAConnectorKeptGoesWithTheWhale(t *testing.T) {
 			if _, err := os.Stat(p); (err == nil) != want {
 				t.Errorf("%s: %v, want it there: %t", p, err, want)
 			}
+		}
+	})
+}
+
+// A whale that had a switch of its own can go with everyone again, now and
+// whenever that changes.
+func TestAConnectorGoesWithEveryoneAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		c := connect(w, ledger(w.Servers.Up("ledger", "", "read", "write")), true)
+		is := func(when string, state engine.ConnectorState, own bool, rows int) {
+			t.Helper()
+			w.Sleep(3 * time.Second)
+			w.Say(id, "在吗")
+			if x := plug(w, id, "ledger"); x.State != state || x.Own != own {
+				t.Errorf("%s: %s, own %v", when, x.State, x.Own)
+			}
+			if got := rowsOf(w, id); len(got) != rows {
+				t.Errorf("%s: dsh has %q", when, got)
+			}
+		}
+		is("for everyone", engine.ConnectorReady, false, 1)
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, id, false))
+		is("switched off for one", engine.ConnectorOff, true, 0)
+		w.Must(w.ConnectorFollowsEveryone(ctx, c.ID, id))
+		is("with everyone again", engine.ConnectorReady, false, 1)
+		w.Must(w.SetConnectorForEveryone(ctx, c.ID, false))
+		is("nobody has it", engine.ConnectorOff, false, 0)
+		if err := w.ConnectorFollowsEveryone(ctx, 99, id); !errors.Is(err, connector.ErrNotFound) {
+			t.Errorf("no such connector: %v", err)
+		}
+		if err := w.ConnectorFollowsEveryone(ctx, c.ID, 99); !errors.Is(err, whale.ErrWhaleNotFound) {
+			t.Errorf("no such whale: %v", err)
 		}
 	})
 }

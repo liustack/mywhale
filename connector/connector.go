@@ -3,16 +3,17 @@
 // their definitions, which whale has which one, the tools each was found to
 // offer at the last check, and the rows that make dsh connect them.
 //
-// Secrets go to the keychain and never to the database. The rows for dsh name
-// them, and their values come apart, as environment for the dsh process.
+// Secrets go to the keychain and never to the database, nor to dsh.
 //
-// The package does not start dsh or write its configuration, does not pass on
-// tool calls, and does not ask the user before one: dsh calls these tools
-// without asking for approval, so what a whale must not do has to be blocked
-// here. It does not know whales beyond their numbers.
+// dsh does not reach a connector by itself. It is told of the Relay, which calls
+// the tools and keeps to what the user allows.
+//
+// The package does not start dsh or write its configuration. It does not know
+// whales beyond their numbers.
 package connector
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -84,7 +85,38 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 		enabled INTEGER NOT NULL,
 		PRIMARY KEY (connector_id, whale_id)
 	) WITHOUT ROWID`,
+}}, {ID: "connector/0002-tiers", Stmts: []string{
+	// A row only where it is not the default, see Tier. By name, not in tools: a
+	// tool may be off before the first check.
+	`CREATE TABLE connector_tools (
+		connector_id INTEGER NOT NULL,
+		tool TEXT NOT NULL,
+		tier TEXT NOT NULL,
+		PRIMARY KEY (connector_id, tool)
+	) WITHOUT ROWID`,
+	`INSERT INTO connector_tools SELECT connector_id, tool, 'off' FROM connector_blocked`,
+	// They were used without asking, which nobody ever chose.
+	`INSERT OR IGNORE INTO connector_tools SELECT c.id, t.value ->> 'Name', 'ask'
+		FROM connectors c, json_each(c.tools) t WHERE NOT t.value ->> 'ReadOnly'`,
+	`DROP TABLE connector_blocked`,
 }}}
+
+// Tier is the user's word on what whales may do with a tool. Until there is one
+// a tool that the server calls read-only is Direct, and any other Ask.
+type Tier string
+
+const (
+	Off    Tier = "off"
+	Ask    Tier = "ask"    // the user is asked before each call
+	Direct Tier = "direct" // called without asking
+)
+
+func usual(readOnly bool) Tier {
+	if readOnly {
+		return Direct
+	}
+	return Ask
+}
 
 // Tool is one tool a server offers.
 type Tool struct {
@@ -92,8 +124,7 @@ type Tool struct {
 	Description string
 	// ReadOnly is the server's word that the tool changes nothing.
 	ReadOnly bool
-	// Allowed is the user's word that whales may call it.
-	Allowed bool `json:"-"`
+	Tier     Tier `json:"-"`
 }
 
 type Connector struct {
@@ -111,6 +142,14 @@ type Connector struct {
 	revision int64
 }
 
+// tool gives the one of a name, nil when the last check did not find it.
+func (c Connector) tool(name string) *Tool {
+	if i := slices.IndexFunc(c.Tools, func(t Tool) bool { return t.Name == name }); i >= 0 {
+		return &c.Tools[i]
+	}
+	return nil
+}
+
 // Ready says whether whales can have the connector: it answered as it is now.
 func (c Connector) Ready() bool { return !c.CheckedAt.IsZero() && c.Problem == "" }
 
@@ -118,20 +157,20 @@ func (c Connector) Ready() bool { return !c.CheckedAt.IsZero() && c.Problem == "
 type New struct {
 	Definition Definition
 	Everyone   bool
-	Blocked    []string // tools no whale may call
+	Blocked    []string // tools that are off from the start
 }
 
 // Config is what a Store works with.
 type Config struct {
 	Now     func() time.Time
 	Secrets Secrets
-	// Env is the environment dsh will be started with. A check starts
-	// programs with it too. Nil means that of this process.
+	// Env is the environment programs are started with. Nil means that of this
+	// process.
 	Env []string
-	// CheckLimit is how long a check may take, 2 minutes when zero: the first
+	// CheckLimit is how long a check may take, or to connect, 2 minutes when zero: the first
 	// start of a program may have to download it.
 	CheckLimit time.Duration
-	// HTTP is how a check reaches a server by URL, http.DefaultTransport when
+	// HTTP is how a server is reached by URL, http.DefaultTransport when
 	// nil.
 	HTTP http.RoundTripper
 	// Chrome is the program the browser of a whale is, by default where Google
@@ -230,19 +269,20 @@ func values(ctx context.Context, q querier, id int64) ([]stored, error) {
 	return out, rows.Err()
 }
 
-func blocked(ctx context.Context, q querier, id int64) (map[string]bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT tool FROM connector_blocked WHERE connector_id = ?`, id)
+func tiersOf(ctx context.Context, q querier, id int64) (map[string]Tier, error) {
+	rows, err := q.QueryContext(ctx, `SELECT tool, tier FROM connector_tools WHERE connector_id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]bool{}
+	out := map[string]Tier{}
 	for rows.Next() {
 		var tool string
-		if err := rows.Scan(&tool); err != nil {
+		var tier Tier
+		if err := rows.Scan(&tool, &tier); err != nil {
 			return nil, err
 		}
-		out[tool] = true
+		out[tool] = tier
 	}
 	return out, rows.Err()
 }
@@ -284,15 +324,22 @@ func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector
 		for _, v := range vs {
 			c.Values = append(c.Values, v.Value)
 		}
-		no, err := blocked(ctx, q, c.ID)
+		set, err := tiersOf(ctx, q, c.ID)
 		if err != nil {
 			return nil, err
 		}
 		for i := range c.Tools {
-			c.Tools[i].Allowed = !no[c.Tools[i].Name]
+			t := &c.Tools[i]
+			t.Tier = cmp.Or(set[t.Name], usual(t.ReadOnly))
 		}
 	}
 	return out, nil
+}
+
+// ofWhale gives those a whale has switched on.
+func ofWhale(ctx context.Context, q querier, whaleID int64) ([]Connector, error) {
+	return scan(ctx, q, `WHERE coalesce(
+		(SELECT enabled FROM connector_switches WHERE connector_id = id AND whale_id = ?), everyone) ORDER BY name`, whaleID)
 }
 
 func get(ctx context.Context, q querier, id int64) (Connector, error) {
@@ -423,7 +470,7 @@ func (s *Store) create(ctx context.Context, n New, builtin string) (Connector, e
 			return 0, err
 		}
 		for _, tool := range n.Blocked {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO connector_blocked (connector_id, tool) VALUES (?, ?)`, id, tool); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO connector_tools (connector_id, tool, tier) VALUES (?, ?, ?)`, id, tool, Off); err != nil {
 				return 0, err
 			}
 		}
@@ -437,6 +484,12 @@ func (s *Store) Update(ctx context.Context, id int64, d Definition) (Connector, 
 	d = d.clean()
 	return s.save(ctx, d, func(tx *sql.Tx, args string, now int64) (int64, error) {
 		if err := checkFree(ctx, tx, d.Name, id); err != nil {
+			return 0, err
+		}
+		// Another server is not let through on the word given for this one.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM connector_tools WHERE tier = ? AND connector_id =
+			(SELECT id FROM connectors WHERE id = ? AND (transport, command, args, url) <> (?, ?, ?, ?))`,
+			Direct, id, d.Transport, d.Command, args, d.URL); err != nil {
 			return 0, err
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE connectors SET name = ?, title = ?, transport = ?, command = ?, args = ?, url = ?,
@@ -493,7 +546,7 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		for _, stmt := range []string{
-			`DELETE FROM connector_blocked WHERE connector_id = ?`,
+			`DELETE FROM connector_tools WHERE connector_id = ?`,
 			`DELETE FROM connector_switches WHERE connector_id = ?`,
 		} {
 			if _, err := tx.ExecContext(ctx, stmt, id); err != nil {
@@ -532,22 +585,22 @@ func (s *Store) sweep(ctx context.Context) error {
 	return nil
 }
 
-// SetAllowed says whether whales may call a tool the last check found. It
-// holds through later checks.
-func (s *Store) SetAllowed(ctx context.Context, id int64, tool string, allowed bool) error {
+// SetTier says what whales may do with a tool the last check found. It holds
+// through later checks.
+func (s *Store) SetTier(ctx context.Context, id int64, tool string, tier Tier) error {
+	if !slices.Contains([]Tier{Off, Ask, Direct}, tier) {
+		return fmt.Errorf("connector: no such tier: %q", tier)
+	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		c, err := get(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Name == tool }) {
+		if c.tool(tool) == nil {
 			return fmt.Errorf("%w: %s", ErrNotFound, tool)
 		}
-		stmt := `INSERT OR IGNORE INTO connector_blocked (connector_id, tool) VALUES (?, ?)`
-		if allowed {
-			stmt = `DELETE FROM connector_blocked WHERE connector_id = ? AND tool = ?`
-		}
-		_, err = tx.ExecContext(ctx, stmt, id, tool)
+		_, err = tx.ExecContext(ctx, `INSERT INTO connector_tools (connector_id, tool, tier) VALUES (?, ?, ?)
+			ON CONFLICT (connector_id, tool) DO UPDATE SET tier = excluded.tier`, id, tool, tier)
 		return err
 	})
 }
@@ -565,6 +618,18 @@ func (s *Store) SetWhale(ctx context.Context, id, whaleID int64, on bool) error 
 		SELECT id, ?, ? FROM connectors WHERE id = ?
 		ON CONFLICT (connector_id, whale_id) DO UPDATE SET enabled = excluded.enabled`, whaleID, on, id)
 	return affectOne(res, err, ErrNotFound)
+}
+
+// ClearWhale takes a whale's own switch away, so that it goes with everyone. One
+// without is as good.
+func (s *Store) ClearWhale(ctx context.Context, id, whaleID int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := get(ctx, tx, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM connector_switches WHERE connector_id = ? AND whale_id = ?`, id, whaleID)
+		return err
+	})
 }
 
 // Switches gives the whales with a switch of their own for a connector, and how

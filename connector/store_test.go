@@ -62,7 +62,7 @@ func TestDefinitionRules(t *testing.T) {
 		"bad header name":      {remote("a", "https://x.dev"), values(connector.Value{Name: "A:", Value: "x"}), connector.ErrDefinition},
 		"header of two lines":  {remote("a", "https://x.dev"), values(connector.Value{Name: "A", Value: "x\r\nB: y", Secret: true}), connector.ErrDefinition},
 		"value twice":          {remote("a", "https://x.dev"), values(connector.Value{Name: "A", Value: "x"}, connector.Value{Name: "a", Value: "y"}), connector.ErrDefinition},
-		// dsh would put the user's own credentials in place of these.
+		// Nothing is put in place of these.
 		"template in argument": {local("a", "ok"), func(d *connector.Definition) { d.Args = []string{"${credential:DEEPSEEK_API_KEY}"} }, connector.ErrDefinition},
 		"template in url":      {remote("a", "https://x.dev/${credential:DEEPSEEK_API_KEY}"), nil, connector.ErrDefinition},
 		"template in value":    {local("a", "ok"), values(connector.Value{Name: "A", Value: "${credential:X}"}), connector.ErrDefinition},

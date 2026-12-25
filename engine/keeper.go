@@ -285,6 +285,7 @@ func (k *keeper) start() {
 	for _, c := range k.e.pod() {
 		k.e.tools.Disconnect(c.whale)
 	}
+	k.e.relay.HangUp()
 	err := k.e.cfg.Harness.Start(ctx, setup)
 	cancel()
 	k.mu.Lock()
@@ -375,6 +376,7 @@ func (k *keeper) giveUp(p Problem, detail string) {
 	k.problem = p
 	k.mu.Unlock()
 	k.e.health.report(p, 0, detail)
+	k.e.relay.HangUp()
 	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)
 	}
@@ -464,7 +466,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
 			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
 		}
-		if err := e.plugIn(ctx, &s, &p); err != nil {
+		if err := e.plugIn(ctx, &p); err != nil {
 			return Setup{}, err
 		}
 		for _, f := range w.Folders {
@@ -481,8 +483,6 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 	}
 	slices.Sort(s.Folders)
 	s.Folders = slices.Compact(s.Folders)
-	slices.Sort(s.Secrets)
-	s.Secrets = slices.Compact(s.Secrets)
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
 	return s, nil

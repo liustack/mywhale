@@ -58,6 +58,7 @@ type SkillUse struct {
 	SkillID int64
 	WhaleID int64
 	State   SkillState
+	Own     bool       // it has a switch of its own, else it goes with everyone
 	Cause   SkillCause // for SkillFailed
 	Detail  string
 }
@@ -316,6 +317,14 @@ func (e *Engine) SetSkillForWhale(ctx context.Context, id, whaleID int64, on boo
 	return e.changeSkills(func() error { return e.skills.SetWhale(ctx, id, whaleID, on) })
 }
 
+// SkillFollowsEveryone takes away the switch a whale has of its own for a skill.
+func (e *Engine) SkillFollowsEveryone(ctx context.Context, id, whaleID int64) error {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return err
+	}
+	return e.changeSkills(func() error { return e.skills.ClearWhale(ctx, id, whaleID) })
+}
+
 // WhaleSkills are all skills as one whale has them.
 type WhaleSkills struct {
 	Uses []SkillUse // by the name of the skill
@@ -385,6 +394,10 @@ func (e *Engine) shelfState(ctx context.Context, whaleID int64) (func(SkillItem)
 	if err != nil {
 		return nil, err
 	}
+	own, err := e.skills.OwnSwitches(ctx, whaleID)
+	if err != nil {
+		return nil, err
+	}
 	disk, diskErr := skill.Compare(e.skillDir(whaleID), on)
 	e.shelfMu.Lock()
 	defer e.shelfMu.Unlock()
@@ -395,6 +408,7 @@ func (e *Engine) shelfState(ctx context.Context, whaleID int64) (func(SkillItem)
 	}
 	return func(k SkillItem) SkillUse {
 		u := SkillUse{SkillID: k.ID, WhaleID: whaleID, State: SkillWaiting}
+		_, u.Own = own[k.ID]
 		fail := func(why SkillCause, detail string) { u.State, u.Cause, u.Detail = SkillFailed, why, detail }
 		switch {
 		case !slices.ContainsFunc(on, func(x Skill) bool { return x.ID == k.ID }):

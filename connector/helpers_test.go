@@ -51,6 +51,13 @@ func TestMain(m *testing.M) {
 		}
 		s.AddTool(&mcp.Tool{Name: "env", Description: strings.Join(names, " "), InputSchema: schema}, nothing)
 		s.Run(ctx, &mcp.StdioTransport{})
+	case "pid":
+		s := mcp.NewServer(&mcp.Implementation{Name: "pid", Version: "1"}, nil)
+		s.AddTool(&mcp.Tool{Name: "pid", InputSchema: schema}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			dir, err := os.Getwd()
+			return says(fmt.Sprintf("%d\n%s\n%s", os.Getpid(), dir, os.Args[1])), err
+		})
+		s.Run(ctx, &mcp.StdioTransport{})
 	case "silent":
 		time.Sleep(time.Minute)
 	}
@@ -173,7 +180,7 @@ func (f *fixture) check(id int64) connector.Connector {
 
 func (f *fixture) forWhale(whale int64) connector.Set {
 	f.Helper()
-	set, err := f.s.ForWhale(ctx, whale, "/whales/1/tools")
+	set, err := f.s.ForWhale(ctx, whale, connector.Address{URL: "http://127.0.0.1:7100", Token: "t0ken"})
 	must(f.T, err)
 	return set
 }

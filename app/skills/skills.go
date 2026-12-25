@@ -42,6 +42,7 @@ const (
 // Use 是一个技能在一头鲸鱼那里怎么样。
 type Use struct {
 	Skill, Whale int64
+	Own          bool // 单独开过关过，不跟着所有鲸鱼
 	State        State
 	Why          string // 没拿到的原因，一句话
 	Detail       string // 系统给的原话，多半是英文，没有就空着
@@ -93,6 +94,8 @@ type Library interface {
 	SetForEveryone(id int64, on bool) error
 	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。
 	SetForWhale(id, whale int64, on bool) error
+	// Follow 收回一头鲸鱼单独的开关，它从此跟着 SetForEveryone 走。没单独设过的不变。
+	Follow(id, whale int64) error
 	// OfWhale 是一头鲸鱼的技能，Uses 是一个技能在每头鲸鱼那里怎么样。
 	OfWhale(whale int64) Shelf
 	Uses(id int64) []Use
