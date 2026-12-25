@@ -1,0 +1,264 @@
+package app_test
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"image"
+	"image/draw"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/golden"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/theme"
+)
+
+// control 是一览里的一行。draw 照给的开没开画一个。inert 是点不动的，只看平常和窗口退后。
+// off 是有停用样子的，picked 是有开和关、选中和没选中的。
+type control struct {
+	name               string // kit 里叫什么
+	draw               func(on *ui.Signal[bool]) ui.Element
+	inert, off, picked bool
+}
+
+func boxed(fn func()) ui.Element { return ui.Row().Style(s.Width(s.Fill)).Children(fn) }
+
+func controls() []control {
+	do := func() {}
+	words := func(w string) func() {
+		return func() { ui.Text(w).Style(theme.Body, theme.OneLine, s.Grow(1)) }
+	}
+	still := func(draw func()) func(*ui.Signal[bool]) ui.Element {
+		return func(*ui.Signal[bool]) ui.Element { return boxed(draw) }
+	}
+	button := func(draw func() ui.Element) func(*ui.Signal[bool]) ui.Element {
+		return func(*ui.Signal[bool]) ui.Element { return draw() }
+	}
+	return []control{
+		{name: "Button", off: true, draw: button(func() ui.Element { return kit.Button("拒绝", kit.Plain, do) })},
+		{name: "Button", off: true, draw: button(func() ui.Element { return kit.Button("批准", kit.Prominent, do) })},
+		{name: "Button", draw: button(func() ui.Element { return kit.Button("撤销", kit.Quiet, do) })},
+		{name: "Delete", off: true, draw: button(func() ui.Element { return kit.Delete("删掉", "控件", do) })},
+		{name: "SmallButton", off: true, draw: button(func() ui.Element { return kit.SmallButton("再试一次", do) })},
+		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
+		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
+		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("sidebar.left", "左栏", do) })},
+		{name: "GlassButton", draw: button(func() ui.Element { return kit.GlassButton("magnifyingglass", "找", do) })},
+		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
+		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
+		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
+		{name: "PopUp", draw: button(func() ui.Element {
+			return kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {})
+		})},
+		{name: "Toggle", picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Toggle(on, "开关", do) }},
+		{name: "Check", picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Check(on, "密钥", do) }},
+		{name: "Segments", draw: button(func() ui.Element { return kit.Segments(ui.NewSignal(0), "哪一种", "网址", "程序") })},
+		{name: "Field", draw: button(func() ui.Element { return kit.Field(ui.NewSignal(""), "名字").Label("名字").Style(s.Width(s.Fill)) })},
+		{name: "SearchField", draw: button(func() ui.Element { return kit.SearchField(ui.NewSignal(""), "搜索").Style() })},
+		{name: "Area", draw: button(func() ui.Element {
+			return kit.Area(ui.NewSignal(""), "可以先空着", theme.FieldHeight).Label("职责")
+		})},
+		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
+		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
+		{name: "EntryButton", draw: button(func() ui.Element {
+			return kit.EntryButton(theme.Row, "一行", do, func() { kit.Icon(kit.Task, theme.IconBar, theme.Secondary) }, words("卡片里的一行"))
+		})},
+		{name: "EntryCheck", picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return kit.EntryCheck(theme.Row, "勾一行", on, do, words("能勾的一行"))
+		}},
+		{name: "EntryRadio", draw: button(func() ui.Element { return kit.EntryRadio(theme.Row, "挑一行", do, words("挑一个")) })},
+		{name: "Line", draw: button(func() ui.Element { return kit.Line("一行", theme.Row, do, words("右栏里的一行")) })},
+		{name: "Still", inert: true, draw: button(func() ui.Element { return kit.Still(theme.Row, words("点不动的一行")) })},
+		{name: "Entry", inert: true, draw: button(func() ui.Element { return kit.Entry(theme.Row, do, words("卡片里的字")) })},
+		{name: "Head", inert: true, draw: button(func() ui.Element { return kit.Head("terminal", "标题", nil) })},
+		{name: "Ask", inert: true, draw: button(func() ui.Element { return kit.Ask("terminal", "控件", "在等你", nil) })},
+		{name: "Warn", inert: true, draw: button(func() ui.Element { return kit.Warn("控件") })},
+		{name: "Seal", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return boxed(func() { kit.Seal("控件", on.Get) }) }},
+		{name: "Dot", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return parked(on, func() { kit.Dot("控件", func() kit.Tone { return kit.Asks }, on.Get) })
+		}},
+		{name: "Dot", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return parked(on, func() { kit.Dot("控件", func() kit.Tone { return kit.News }, on.Get) })
+		}},
+		{name: "Tally", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return parked(on, func() { kit.Tally("6", on.Get) })
+		}},
+		{name: "SideIcon", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return parked(on, func() { kit.SideIcon(kit.Inbox, on.Get) })
+		}},
+		{name: "Plainly", inert: true, draw: button(func() ui.Element { return kit.Plainly("没做成：对账单加了密码") })},
+		{name: "Refused", inert: true, draw: button(func() ui.Element { return kit.Refused(ui.NewSignal("要填一个大于 0 的数")) })},
+		{name: "Busy", inert: true, draw: button(func() ui.Element { return kit.Busy(theme.Spinner) })},
+		{name: "Marked", inert: true, draw: still(func() { kit.Marked(func() kit.Mark { return kit.Mark{Text: "正在试", Busy: true} }) })},
+		{name: "Tick", inert: true, draw: button(func() ui.Element { return kit.Tick(theme.IconBar, theme.Secondary, false) })},
+		{name: "Meter", inert: true, draw: button(func() ui.Element { return kit.Meter(func() float64 { return 0.6 }) })},
+		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
+		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
+		{name: "Tile", inert: true, draw: button(func() ui.Element { return kit.Tile("gear", theme.TileGray) })},
+		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
+		{name: "Glass", inert: true, draw: button(func() ui.Element {
+			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Control), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
+		})},
+	}
+}
+
+// parked 是左栏里的一行，选中了是强调色的底。
+func parked(on *ui.Signal[bool], fn func()) ui.Element {
+	return ui.Row().Style(s.Height(theme.Control), s.Padding(0, theme.SM), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Background(kit.Picked(on.Get, on.Get))).Children(fn)
+}
+
+// offSheet 是 kit 里给出元素却不进一览的，各有各的理由。
+var offSheet = map[string]string{
+	"Icon": "是图标不是控件，全部图标由 TestEveryIconExists 看着", "Swap": "是图标换来换去的动画，静止的样子就是图标",
+	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
+	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
+	"Switch": "就是 Toggle，多了存不成时拨回来",
+}
+
+// states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。
+// 有两样驱动不了：系统菜单弹出来的样子归系统画，拖着文件悬在上面的样子不是控件的。
+var states = []string{"平常", "悬停", "按下", "键盘在上面", "停用", "选中", "窗口退后"}
+
+const cellW, cellH float32 = 168, 56
+
+// cell 单独画一个控件的一种样子，没有这种样子就是 nil。
+func cell(c control, state string, dark bool) image.Image {
+	if c.inert && (state == "悬停" || state == "按下" || state == "键盘在上面") || state == "停用" && !c.off || state == "选中" && !c.picked {
+		return nil
+	}
+	tt := ui.NewTesterWith(func() {
+		theme.Apply(ui.Current())
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.SM), s.Align(s.Center)).Children(func() {
+			el := c.draw(ui.NewSignal(state == "选中"))
+			if state == "停用" {
+				el.Disabled(true)
+			}
+		})
+	}, cellW, cellH, ui.TesterOptions{Dark: dark, ReduceMotion: true, Now: noon})
+	defer tt.Close()
+	tt.SetLocale("zh-CN")
+	tt.SetScale(2)
+	tt.Advance(time.Second)
+	at := ui.Point{X: 2 * theme.LG, Y: cellH / 2}
+	for _, a := range tt.AccessAll() { // 占满一行的也好，小按钮也好，落在它正中
+		if a.Role != ui.RoleText && a.Role != ui.RoleGroup {
+			at = center(a.Bounds)
+			break
+		}
+	}
+	switch state {
+	case "悬停":
+		tt.MoveTo(at)
+	case "按下":
+		tt.MoveTo(at)
+		tt.Press(at, 0)
+	case "键盘在上面":
+		tt.Key(0, ui.KeyTab)
+	case "窗口退后":
+		tt.SetWindowActive(false)
+	}
+	tt.Advance(200 * time.Millisecond) // 够颜色变完，不到提示冒出来
+	return tt.Image()
+}
+
+// 控件一览：kit 里每个控件的每种样子排成一张，改了哪个控件一眼看得出。
+func TestLookOfControls(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("字体和图标只在 macOS 上是这个样子")
+	}
+	all := controls()
+	for tag, dark := range map[string]bool{"light": false, "dark": true} {
+		t.Run(tag, func(t *testing.T) {
+			sheet := image.NewRGBA(image.Rect(0, 0, int(2*cellW)*len(states), int(2*cellH)*len(all)))
+			for y, c := range all {
+				for x, state := range states {
+					if img := cell(c, state, dark); img != nil {
+						at := image.Pt(int(2*cellW)*x, int(2*cellH)*y)
+						draw.Draw(sheet, img.Bounds().Add(at), img, image.Point{}, draw.Src)
+					}
+				}
+			}
+			names := cellW
+			wide, high := names+cellW*float32(len(states)), cellH*float32(len(all)+1)
+			tt := ui.NewTesterWith(func() {
+				theme.Apply(ui.Current())
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(func() {
+					title := func(w string, width float32) {
+						ui.Row().Style(s.Width(width), s.Height(cellH), s.Padding(0, theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(w).Style(theme.Note, theme.OneLine) })
+					}
+					ui.Row().Children(func() {
+						title("", names)
+						for _, w := range states {
+							title(w, cellW)
+						}
+					})
+					ui.Row().Children(func() {
+						ui.Column().Children(func() {
+							for _, c := range all {
+								title(c.name, names)
+							}
+						})
+						ui.Image(ui.NewBitmap(sheet)).Style(s.Width(cellW*float32(len(states))), s.Height(cellH*float32(len(all))), s.Shrink(0))
+					})
+				})
+			}, wide, high, ui.TesterOptions{Dark: dark, Now: noon})
+			defer tt.Close()
+			tt.SetScale(2)
+			tt.Advance(time.Second)
+			golden.Match(t, tt, "testdata/controls-"+tag+".png", golden.Tolerance{Channel: 6})
+		})
+	}
+}
+
+// kit 里新加了控件却没放进一览，就是没人看过它的每种样子。
+func TestEveryControlIsOnTheSheet(t *testing.T) {
+	shown := map[string]bool{}
+	for _, c := range controls() {
+		shown[c.name] = true
+	}
+	files, err := filepath.Glob("kit/*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatal(files, err)
+	}
+	var made []string
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !fn.Name.IsExported() || fn.Type.Results == nil {
+				continue
+			}
+			out := fn.Type.Results.List[0].Type
+			if star, ok := out.(*ast.StarExpr); ok {
+				out = star.X
+			}
+			if sel, ok := out.(*ast.SelectorExpr); ok && strings.HasSuffix(sel.Sel.Name, "Element") {
+				made = append(made, fn.Name.Name)
+			}
+		}
+	}
+	for _, name := range made {
+		if !shown[name] && offSheet[name] == "" {
+			t.Errorf("kit.%s 不在控件一览里", name)
+		}
+	}
+	for name := range offSheet {
+		if !slices.Contains(made, name) {
+			t.Errorf("kit 里没有 %s 了，把它从 offSheet 里去掉", name)
+		}
+	}
+}
