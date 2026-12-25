@@ -133,7 +133,8 @@ func (s *Store) UnattendedDay(ctx context.Context, at time.Time, loc *time.Locat
 	return sum(ctx, s.d, `attended = 0 AND at >= ? AND at < ?`, from, to)
 }
 
-// Share is what one task, or one whale outside of any, used.
+// Share is what one task, or one whale outside of any, used. Without a WhaleID
+// it is that of whales that were deleted.
 type Share struct {
 	WhaleID int64
 	TaskID  int64
@@ -216,9 +217,10 @@ func (s *Store) entries(ctx context.Context, cond string, args ...any) ([]Entry,
 	return out, nil
 }
 
-// DeleteWhale removes everything this package holds for a whale.
+// DeleteWhale takes a whale and its tasks out of the ledger. The numbers stay
+// as nobody's: they were spent, and the totals of the day go by them.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM spend WHERE whale_id = ?`, whaleID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE spend SET whale_id = 0, task_id = 0, run_id = 0 WHERE whale_id = ?`, whaleID); err != nil {
 		return fmt.Errorf("spend: delete whale %d: %w", whaleID, err)
 	}
 	return nil

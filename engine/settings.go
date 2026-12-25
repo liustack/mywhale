@@ -133,7 +133,7 @@ func (e *Engine) SpentToday(ctx context.Context) (Spending, error) {
 	if err != nil {
 		return Spending{}, err
 	}
-	names := map[int64]string{}
+	names := map[int64]string{0: "删掉的鲸鱼"}
 	for _, w := range all {
 		names[w.ID] = w.Name
 	}

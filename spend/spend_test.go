@@ -243,9 +243,11 @@ func TestOver(t *testing.T) {
 	}
 }
 
+// The day's total must not shrink with a whale, or deleting one would give the
+// others more to spend.
 func TestDeleteWhale(t *testing.T) {
-	s, _, d := open(t)
-	record(t, s, turn(1, 7, 0, 1, 1))
+	s, c, d := open(t)
+	record(t, s, turn(1, 7, 5, 1, 1))
 	record(t, s, turn(2, 8, 0, 1, 1))
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
@@ -261,6 +263,14 @@ func TestDeleteWhale(t *testing.T) {
 	kept, _ := s.Task(ctx, 8)
 	if gone.Sum() != 0 || kept.Sum() != 2 {
 		t.Fatalf("gone %+v kept %+v", gone, kept)
+	}
+	got, err := s.Unattended(ctx, c.t, time.UTC)
+	want := []spend.Share{
+		{Total: spend.Total{Input: 1, Output: 1}}, // nobody's
+		{WhaleID: 2, TaskID: 8, Total: spend.Total{Input: 1, Output: 1}},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("the day: %+v, %v, want %+v", got, err, want)
 	}
 }
 

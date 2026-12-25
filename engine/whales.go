@@ -372,8 +372,9 @@ func (e *Engine) whalesChanged(ctx context.Context) error {
 // ErrStillRunning refuses to delete a whale that cannot be stopped.
 var ErrStillRunning = errors.New("engine: something the whale started cannot be stopped")
 
-// DeleteWhale stops a whale and removes all records of it. The files in its
-// folder stay: they may be the user's, and nothing would bring them back.
+// DeleteWhale stops a whale and removes all records of it. What it spent goes
+// on counting without its name. The files in its folder stay: they may be the
+// user's, and nothing would bring them back.
 func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 	w, err := e.whales.Whale(ctx, id)
 	if err != nil {

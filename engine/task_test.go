@@ -705,6 +705,28 @@ func TestDeletingAWhaleEndsItsTasks(t *testing.T) {
 	})
 }
 
+func TestDeletingAWhaleGivesNothingBackToSpend(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		first := w.NewWhale("小蓝", "")
+		id := w.NewWhale("阿白", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		w.StartTask(id, "干活", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Done("x") })
+		w.Sleep(time.Minute)
+		w.Must(w.DeleteWhale(ctx, id))
+		today, err := w.SpentToday(ctx)
+		w.Must(err)
+		if want := []engine.SpentOn{{What: "删掉的鲸鱼", Tokens: 120}}; today.Used != 120 || !slices.Equal(today.On, want) {
+			t.Errorf("spent today: %+v, want 120 on %+v", today, want)
+		}
+		w.Dsh.Play(first, func(turn *enginetest.Turn) {
+			if _, refused := turn.Ours("task_start", args{"title": "再来", "brief": "x"}); !refused {
+				t.Error("a task was started with nothing left for the day")
+			}
+		})
+		w.Say(first, "再来一件")
+	})
+}
+
 func TestATaskThatCannotBegin(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
