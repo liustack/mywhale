@@ -2396,15 +2396,6 @@
   "@chatUnknown": {
     "description": "In place of a message of a kind the app does not know."
   },
-  "chatOpenFile": "Open {name}",
-  "@chatOpenFile": {
-    "description": "VoiceOver name of a file in the chat or a list.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "stepRun": "Run",
   "@stepRun": {
     "description": "A command."
@@ -5083,7 +5074,7 @@
   "@filesGoChat": {
     "description": "Menu item."
   },
-  "filesOpen": "Open",
+  "filesOpen": "Open with Default App",
   "@filesOpen": {
     "description": "Menu item that opens the file in its app."
   },
@@ -5094,6 +5085,36 @@
   "filesReveal": "Show in Finder",
   "@filesReveal": {
     "description": "Menu item. Apple’s own words."
+  },
+  "filesCopy": "Copy",
+  "@filesCopy": {
+    "description": "Menu item that copies the file itself."
+  },
+  "filesCopyPath": "Copy Path",
+  "@filesCopyPath": {
+    "description": "Menu item that copies where the file is, as text."
+  },
+  "filesChanged": "Changed since",
+  "@filesChanged": {
+    "description": "Below the name of a file that was changed after the whale handed it over."
+  },
+  "filesPeekNamed": "Quick Look {name}",
+  "@filesPeekNamed": {
+    "description": "VoiceOver name of a file. Clicking it opens Quick Look.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesRevealNamed": "Show {name} in Finder",
+  "@filesRevealNamed": {
+    "description": "VoiceOver name of an app or a script. Clicking it only shows it in Finder.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "memorySearch": "Search Memory",
   "@memorySearch": {
@@ -6428,10 +6449,6 @@
   "errorHarnessFirst": "DeepSeek Harness isn’t there. Install it before you sign in.",
   "@errorHarnessFirst": {
     "description": "After clicking Sign In."
-  },
-  "errorFileGone": "The file is gone. It may have been moved or deleted.",
-  "@errorFileGone": {
-    "description": "Opening a file."
   },
   "errorShortName": "A short name has only lowercase letters, numbers and hyphens in between.",
   "@errorShortName": {

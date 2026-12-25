@@ -302,10 +302,15 @@ var (
 	tipShadow = s.BoxShadow{Y: 2, Blur: 6, Color: s.RGBA(0, 0, 0, 0.2)}
 )
 
+// Tip 是悬停提示的样子。自己画提示的地方也用它。
+func Tip() s.Attr {
+	return s.Of(s.FontSize(SizeNote), s.LineHeight(TipLine), s.Padding(TipPadY, TipPadX), s.Radius(TipCorner), s.Background(tipGround), s.TextColor(tipInk),
+		s.BorderWidth(Hairline), s.BorderColor(Separator), s.Shadow(tipShadow))
+}
+
 // tips 让这个窗口里所有的悬停提示长得、放得和系统一样。字号不跟着正文变，系统的也不变。
 func tips(c *ui.Context) {
-	c.SetTooltipStyle(s.Of(s.FontSize(SizeNote), s.LineHeight(TipLine), s.Padding(TipPadY, TipPadX), s.Radius(TipCorner), s.Background(tipGround), s.TextColor(tipInk),
-		s.BorderWidth(Hairline), s.BorderColor(Separator), s.Shadow(tipShadow)))
+	c.SetTooltipStyle(Tip())
 	c.SetTooltipAtPointer(ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: TipBelow})
 }
 

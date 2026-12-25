@@ -180,22 +180,29 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }
 
-// seedFiles 摆产物：今天、这周、更早的都有，有一个后来不在了，有一个名字特别长。
+// seedFiles 摆产物：今天、这周、更早的都有，有几个后来不在了，有一个后来又改过，有一个名字特别长。
 func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
-	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64, gone bool) {
-		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: "~/文稿/" + name, Size: kb << 10, At: ago(at), Group: group, Gone: gone})
+	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string) {
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name)})
 	}
-	add(Main, 801, artifacts.Today, 28*time.Minute, "README.en.md", 11, false)
-	add(Main, 802, artifacts.ThisWeek, 2*day, "限流实测.csv", 38, false)
-	add(Main, 803, artifacts.ThisWeek, 2*day, "催问邮件.md", 2, false)
-	add(Main, 804, artifacts.ThisWeek, 3*day, "预算对照表 Budget vs Actual 2026 Q4 最终版 v3（含税）.xlsx", 96, false)
-	add(Main, 805, artifacts.Earlier, 9*day, "会议记录-1215.md", 8, false)
-	add(Main, 806, artifacts.Earlier, 16*day, "旧版首页截图.png", 640, true)
-	add(Main, 807, artifacts.Earlier, 30*day, "接口说明-精简版.md", 12, false)
-	add(Release, 811, artifacts.ThisWeek, 25*time.Hour, "发布说明-1.4.md", 5, false)
-	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md", 4, false)
-	add(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11, true)
-	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv", 3, false)
-	add(Practice, 823, artifacts.Today, 2*time.Hour, "原句和改法.docx", 46, true)
+	gone := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64) {
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(moved + "/" + name), Size: kb << 10, At: ago(at), Group: group, Gone: true})
+	}
+	add(Main, 801, artifacts.Today, 28*time.Minute, "README.en.md")
+	add(Main, 802, artifacts.ThisWeek, 2*day, "限流实测.csv")
+	add(Main, 803, artifacts.ThisWeek, 2*day, "催问邮件.md")
+	add(Main, 804, artifacts.ThisWeek, 3*day, budget)
+	add(Main, 805, artifacts.Earlier, 9*day, "会议记录-1215.md")
+	gone(Main, 806, artifacts.Earlier, 16*day, "旧版首页截图.png", 640)
+	add(Main, 807, artifacts.Earlier, 30*day, "接口说明-精简版.md")
+	add(Release, 811, artifacts.ThisWeek, 25*time.Hour, "发布说明-1.4.md")
+	add(Release, 812, artifacts.ThisWeek, 25*time.Hour, "对比图-浅色.png")
+	add(Release, 813, artifacts.ThisWeek, 25*time.Hour, "对比图-深色.png")
+	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md")
+	gone(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11)
+	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv")
+	words := &w.files[Practice][1]
+	words.Modified = words.Modified.Add(-time.Hour) // 交了以后又加过词
+	gone(Practice, 823, artifacts.Today, 2*time.Hour, "原句和改法.md", 46)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/kit/kittest"
 	"github.com/liustack/mywhale/app/tasks"
@@ -59,7 +60,7 @@ func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Sign
 		now = ui.NewSignalFunc(k, nil)
 		rs := approvals.NewReplies(h, c.Post)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Background(theme.Canvas)).Children(func() {
-			tasks.Card(now.Get, tasks.Hands{Board: h, Desk: h, Replies: rs, Now: func() time.Time { return noon }, Look: func(id int64) { h.looked = id },
+			tasks.Card(now.Get, tasks.Hands{Board: h, Desk: h, Replies: rs, Peek: &files.Peek{Aside: func(f func()) { f() }}, Now: func() time.Time { return noon }, Look: func(id int64) { h.looked = id },
 				Say: func(w string) bool { h.said = append(h.said, w); return true }, Give: func(w string) { h.given = w },
 				Keep: func(k tasks.Task) { h.kept = k.ID }, Repeat: func(k tasks.Task) { h.repeated = k.ID }}, ui.NewSignal(false), func() {})
 		})

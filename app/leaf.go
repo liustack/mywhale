@@ -5,7 +5,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/kit"
@@ -241,7 +240,8 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 // filesPage 是全部产物。
 func (w *Window) filesPage(paper func() s.Color) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.MenuAllFiles()).Children(func() {
-		artifacts.Page(w.whale.Peek(), w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() float32 { return theme.BarHeight })
+		whale := w.whale.Peek()
+		w.shelf(whale).Page(whale, func() float32 { return theme.BarHeight })
 		w.lid(locales.LeafFiles, locales.LeafCloseFiles(), paper, nil)
 	})
 }

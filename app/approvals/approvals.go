@@ -15,7 +15,8 @@ const (
 
 // Change 是要改的一个文件。
 type Change struct {
-	Path          string
+	Path          string // 写给人看的，不一定是完整路径
+	File          string // 盘上现有的那个文件的完整路径，新写的没有
 	Before, After string
 	New, Removed  bool
 }

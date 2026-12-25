@@ -6,9 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
@@ -18,10 +20,10 @@ import (
 // 搜索里除了鲸鱼、说过的话和命令，还找得到的东西。每一样最多列几条，多了就该再多打几个字。
 const jumpEach = 4
 
-// things 是文件、后台任务和例行任务里提到 q 的。文件点了就打开，另外两样去看它。
+// things 是文件、后台任务和例行任务里提到 q 的。文件点了就地看，另外两样去看它。
 func (w *Window) things(q string) []spot {
 	now := w.sv.Now()
-	var files, works, chores []spot
+	var papers, works, chores []spot
 	add := func(to *[]spot, sp spot, at time.Time) {
 		if len(*to) < jumpEach {
 			if when := kit.When(at, now); when != "" {
@@ -33,8 +35,10 @@ func (w *Window) things(q string) []spot {
 	}
 	for _, k := range w.Roster.Everyone() {
 		for _, f := range w.sv.Artifacts.Search(k.ID, q) {
-			add(&files, spot{id: "file-" + kit.Count1(int(f.ID)), icon: chat.FileIcon(f.Name), title: f.Name, detail: k.Name,
-				do: func() { artifacts.Open(f, w.sv.Artifacts) }}, f.At)
+			it := f.Look(func(entry int64) { w.jump.open.Set(false); w.show(k.ID, entry) })
+			all := func() []files.File { return artifacts.Looks(w.sv.Artifacts.Files(k.ID)) }
+			add(&papers, spot{id: "file-" + kit.Count1(int(f.ID)), icon: chat.FileIcon(f.Name), title: f.Name, detail: k.Name,
+				do: func() { w.Peek.Look(it, all(), ui.Element{}) }, file: &it, all: all}, f.At)
 		}
 		for _, t := range w.sv.Tasks.Tasks(k.ID) {
 			if hit(q, t.Title) {
@@ -50,7 +54,7 @@ func (w *Window) things(q string) []spot {
 			}
 		}
 	}
-	return slices.Concat(files, works, chores)
+	return slices.Concat(papers, works, chores)
 }
 
 // known 是技能、连接器和记忆里提到 q 的。技能和连接器去各自的窗口里看，记忆去记着它的那头鲸鱼那里。

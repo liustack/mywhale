@@ -161,7 +161,7 @@ const long = 160
 func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 	k := d.find(r)
 	if k == nil {
-		approvals.RequestCard(r, desk, false, still)
+		approvals.RequestCard(r, desk, nil, false, still)
 		return
 	}
 	title := func() string {

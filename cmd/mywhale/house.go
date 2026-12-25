@@ -47,9 +47,7 @@ type plan struct {
 	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
-	// openFile 打开一个文件，reveal 在访达里显示它，again 关掉应用再打开。
-	openFile, reveal func(path string) error
-	again            func()
+	again   func() // 关掉应用再打开
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
 	show   func(ctx context.Context, n mygo.NotificationOptions) error
 	awake  engine.Awake
@@ -113,7 +111,7 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 
-	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, OpenFile: h.openFile, Reveal: h.reveal, Relaunch: h.again, Updates: updates.None()}
+	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Relaunch: h.again, Updates: updates.None()}
 	c.News = updates.News{Undone: h.launch.Undone, Problem: h.launch.Problem, Backups: h.data.backups()}
 	if h.updates != nil {
 		if h.launch.Updated != "" {

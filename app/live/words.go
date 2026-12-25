@@ -56,6 +56,26 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 	return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
 }
 
+// touched 是一步读写的文件，完整路径，相对的从 dir 算起。不是对着文件做的就没有。
+func touched(tool string, args json.RawMessage, dir string) []string {
+	var paths []string
+	switch tool {
+	case "read", "read_image", "write", "edit":
+		var a struct {
+			Path string `json:"file_path"`
+		}
+		if json.Unmarshal(args, &a) == nil && a.Path != "" {
+			paths = []string{a.Path}
+		}
+	case "apply_patch":
+		paths = patched(args)
+	}
+	for i, p := range paths {
+		paths[i] = within(dir, p)
+	}
+	return paths
+}
+
 // plug 把外面的工具在 dsh 里的名字写成谁的哪一个，不是外面的照旧。
 func plug(tool string) string {
 	rest, ok := strings.CutPrefix(tool, "mcp__")

@@ -39,7 +39,7 @@ func (l *Live) readPod() error {
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
-			Archived: w.Hidden, Stopped: w.StoppedRoutines,
+			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir,
 		})
 	}
 	// 主鲸鱼总在最上面，归档了的在最后，其余照引擎给的顺序，置顶的已经在前。

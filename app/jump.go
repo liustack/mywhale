@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -27,6 +28,9 @@ type spot struct {
 	key                     string
 	head, said              bool
 	do                      func()
+	// file 是一个文件，右键有它的全部动作，all 是和它一起翻的。
+	file *files.File
+	all  func() []files.File
 }
 
 // 说过的话最多列几条，为了合掉重复的先多找一些。
@@ -214,6 +218,9 @@ func (w *Window) jumpDialog() {
 				}
 				w.spot(sp, j.query.Peek(), row)
 				row.Element().OnClick(func() { run(sp) })
+				if sp.file != nil {
+					w.Peek.Spot(*sp.file).Menu(row.Element(), sp.all)
+				}
 			}).Header(func(sp spot) bool { return sp.head }).Select(pick).KeepFocus().SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).RowHeight(theme.JumpRow).
 				RowLabel(func(sp spot) string { return kit.Say(sp.title, sp.detail) })
 			// 高度总是整行，底边不会切在一行中间。

@@ -210,7 +210,7 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		out.Doing = l.doing(k)
 	}
 	for _, e := range k.Evidence {
-		out.Evidence = append(out.Evidence, l.proof(e))
+		out.Evidence = append(out.Evidence, l.proof(e, k.WorkDir))
 	}
 	for _, a := range k.Asks {
 		if a.Kind == approval.KindApproval {
@@ -259,13 +259,14 @@ func (l *Live) names() map[int64]string {
 	return names
 }
 
-func (l *Live) proof(e engine.TaskEvidence) tasks.Evidence {
+// proof 是一条证据。文件的路径可能是从任务的文件夹 dir 算起的。
+func (l *Live) proof(e engine.TaskEvidence, dir string) tasks.Evidence {
 	out := tasks.Evidence{Kind: string(e.Kind), Verified: e.Verified}
 	switch e.Kind {
 	case task.EvidenceFile:
-		out.Title, out.Detail = locales.TaskProofFile(), l.short(e.Path)
+		out.Title = locales.TaskProofFile()
 		if e.Path != "" {
-			out.Title = filepath.Base(e.Path)
+			out.Title, out.Path = filepath.Base(e.Path), within(dir, e.Path)
 		}
 	case task.EvidenceCommand: // 第一行是命令，后面是输出
 		out.Title, out.Detail, _ = strings.Cut(e.Excerpt, "\n")

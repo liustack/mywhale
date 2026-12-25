@@ -7577,22 +7577,6 @@ func (msgs Messages) ChatUnknown() string {
 	return Catalog.Format(msgs.locale, "chatUnknown", nil)
 }
 
-// ChatOpenFile says "Open {name}"
-// in the language the app shows.
-//
-// VoiceOver name of a file in the chat or a list.
-func ChatOpenFile(name string) string {
-	return Catalog.Say("chatOpenFile", map[string]any{"name": name})
-}
-
-// ChatOpenFile says "Open {name}"
-// in the language of msgs.
-//
-// VoiceOver name of a file in the chat or a list.
-func (msgs Messages) ChatOpenFile(name string) string {
-	return Catalog.Format(msgs.locale, "chatOpenFile", map[string]any{"name": name})
-}
-
 // StepRun says "Run"
 // in the language the app shows.
 //
@@ -14285,7 +14269,7 @@ func (msgs Messages) FilesGoChat() string {
 	return Catalog.Format(msgs.locale, "filesGoChat", nil)
 }
 
-// FilesOpen says "Open"
+// FilesOpen says "Open with Default App"
 // in the language the app shows.
 //
 // Menu item that opens the file in its app.
@@ -14293,7 +14277,7 @@ func FilesOpen() string {
 	return Catalog.Say("filesOpen", nil)
 }
 
-// FilesOpen says "Open"
+// FilesOpen says "Open with Default App"
 // in the language of msgs.
 //
 // Menu item that opens the file in its app.
@@ -14331,6 +14315,88 @@ func FilesReveal() string {
 // Menu item. Apple’s own words.
 func (msgs Messages) FilesReveal() string {
 	return Catalog.Format(msgs.locale, "filesReveal", nil)
+}
+
+// FilesCopy says "Copy"
+// in the language the app shows.
+//
+// Menu item that copies the file itself.
+func FilesCopy() string {
+	return Catalog.Say("filesCopy", nil)
+}
+
+// FilesCopy says "Copy"
+// in the language of msgs.
+//
+// Menu item that copies the file itself.
+func (msgs Messages) FilesCopy() string {
+	return Catalog.Format(msgs.locale, "filesCopy", nil)
+}
+
+// FilesCopyPath says "Copy Path"
+// in the language the app shows.
+//
+// Menu item that copies where the file is, as text.
+func FilesCopyPath() string {
+	return Catalog.Say("filesCopyPath", nil)
+}
+
+// FilesCopyPath says "Copy Path"
+// in the language of msgs.
+//
+// Menu item that copies where the file is, as text.
+func (msgs Messages) FilesCopyPath() string {
+	return Catalog.Format(msgs.locale, "filesCopyPath", nil)
+}
+
+// FilesChanged says "Changed since"
+// in the language the app shows.
+//
+// Below the name of a file that was changed after the whale handed it over.
+func FilesChanged() string {
+	return Catalog.Say("filesChanged", nil)
+}
+
+// FilesChanged says "Changed since"
+// in the language of msgs.
+//
+// Below the name of a file that was changed after the whale handed it over.
+func (msgs Messages) FilesChanged() string {
+	return Catalog.Format(msgs.locale, "filesChanged", nil)
+}
+
+// FilesPeekNamed says "Quick Look {name}"
+// in the language the app shows.
+//
+// VoiceOver name of a file. Clicking it opens Quick Look.
+func FilesPeekNamed(name string) string {
+	return Catalog.Say("filesPeekNamed", map[string]any{"name": name})
+}
+
+// FilesPeekNamed says "Quick Look {name}"
+// in the language of msgs.
+//
+// VoiceOver name of a file. Clicking it opens Quick Look.
+func (msgs Messages) FilesPeekNamed(name string) string {
+	return Catalog.Format(msgs.locale, "filesPeekNamed", map[string]any{"name": name})
+}
+
+// FilesRevealNamed says "Show {name} in Finder"
+// in the language the app shows.
+//
+// VoiceOver name of an app or a script. Clicking it only shows it in
+// Finder.
+func FilesRevealNamed(name string) string {
+	return Catalog.Say("filesRevealNamed", map[string]any{"name": name})
+}
+
+// FilesRevealNamed says "Show {name} in Finder"
+// in the language of msgs.
+//
+// VoiceOver name of an app or a script. Clicking it only shows it in
+// Finder.
+func (msgs Messages) FilesRevealNamed(name string) string {
+	return Catalog.Format(msgs.locale, "filesRevealNamed", map[string]any{"name": name})
 }
 
 // MemorySearch says "Search Memory"
@@ -18169,22 +18235,6 @@ func ErrorHarnessFirst() string {
 // After clicking Sign In.
 func (msgs Messages) ErrorHarnessFirst() string {
 	return Catalog.Format(msgs.locale, "errorHarnessFirst", nil)
-}
-
-// ErrorFileGone says "The file is gone. It may have been moved or deleted."
-// in the language the app shows.
-//
-// Opening a file.
-func ErrorFileGone() string {
-	return Catalog.Say("errorFileGone", nil)
-}
-
-// ErrorFileGone says "The file is gone. It may have been moved or deleted."
-// in the language of msgs.
-//
-// Opening a file.
-func (msgs Messages) ErrorFileGone() string {
-	return Catalog.Format(msgs.locale, "errorFileGone", nil)
 }
 
 // ErrorShortName says "A short name has only lowercase letters, numbers and hyphens in between."

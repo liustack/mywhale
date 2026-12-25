@@ -285,7 +285,7 @@ func (t *talk) project() []chat.Entry {
 				a.Steps = a.Steps[:len(a.Steps)-1]
 			}
 			refused = m
-			a.Steps = append(a.Steps, step(m, asked[m.ID]))
+			a.Steps = append(a.Steps, t.step(m, asked[m.ID]))
 			a.Running = a.Running || m.State == whale.StateStreaming
 			continue
 		case whale.KindApproval:
@@ -370,9 +370,9 @@ var deliveries = map[engine.State]chat.Delivery{
 }
 
 // step 是工具的一步。没批准的不能写成做了，停掉的不能写成做完了。
-func step(m engine.Message, asked engine.AskStatus) chat.Step {
+func (t *talk) step(m engine.Message, asked engine.AskStatus) chat.Step {
 	do, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
-	s := chat.Step{Do: do, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
+	s := chat.Step{Do: do, Object: object, Files: touched(m.Tool.Tool, m.Tool.Args, t.l.dirOf(t.whale)), Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
 	switch {
 	case asked == approval.Pending:
 		s.Held = chat.HeldWaiting

@@ -167,12 +167,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		return true
 	}
 	var path string
-	abs := func() string {
-		if filepath.IsAbs(path) {
-			return path
-		}
-		return filepath.Join(home, path)
-	}
+	abs := func() string { return within(home, path) }
 	var now *still // 只有连文件一起读的时候才有，别处叫 lay 不用拿着 turn
 	if whole {
 		now = l.stillOf(a)
@@ -201,7 +196,9 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if take("content", &c.After) && whole {
 			var had bool
 			c.Before, had, missed = now.read(abs())
-			c.New = !had && missed == nil
+			if c.New = !had && missed == nil; !c.New {
+				c.File = abs()
+			}
 			r.Changes = []approvals.Change{c}
 		}
 	case "edit":
@@ -212,7 +209,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if _, ok := args["old_string"]; ok && args["new_string"] != nil && take("old_string", &from) && take("new_string", &to) {
 			take("replace_all", &all)
 			if whole {
-				c := approvals.Change{Path: l.short(abs()), Before: from, After: to}
+				c := approvals.Change{Path: l.short(abs()), File: abs(), Before: from, After: to}
 				// 整个文件都在手上就给整份的前后，看得出改在哪。对不上就只给这一段。
 				if text, had, err := now.read(abs()); err == nil && had && from != "" {
 					switch n := strings.Count(text, from); {
@@ -363,10 +360,11 @@ func (l *Live) changes(files *still, patch, home string) (out []approvals.Change
 		if m := heads.FindStringSubmatch(bareLine); m != nil {
 			end()
 			path := strings.TrimSpace(m[2])
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(home, path)
-			}
+			path = within(home, path)
 			now = &approvals.Change{Path: l.short(path), New: m[1] == "Add", Removed: m[1] == "Delete"}
+			if !now.New {
+				now.File = path
+			}
 			if now.Removed {
 				text, _, err := files.read(path)
 				if err != nil {
@@ -401,6 +399,14 @@ func (l *Live) changes(files *still, patch, home string) (out []approvals.Change
 	}
 	end()
 	return out, len(out) > 0
+}
+
+// within 是一条路径的完整写法，相对的从 dir 算起。
+func within(dir, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(dir, path)
 }
 
 // dirOf 是鲸鱼的工作目录。它说的每一步都从那里算起，后台任务里的也是。

@@ -1,12 +1,7 @@
 package fake
 
 import (
-	"bytes"
-	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"math"
+	"path/filepath"
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -48,8 +43,8 @@ func (w *World) seed(history int) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 
 	w.enlist([]whales.Whale{
-		{ID: Main, Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
-		{ID: Release, Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
+		{ID: Main, Dir: w.at(project), Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
+		{ID: Release, Dir: w.at(site), Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
 		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
 		{ID: Practice, Name: "练口语", Duty: "每天陪我练二十分钟英语", State: whales.Done, Last: "错句本整理好了", LastAt: ago(2 * time.Hour), Unread: 2},
@@ -141,14 +136,14 @@ const siteAfter = "[site]\nlanguage = \"en\"\nhome = \"README.en.md\"\n"
 func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add := func(d time.Duration, e chat.Entry) { e.At = ago(d); w.add(Main, e) }
 	add(96*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "README 译成英文，别翻译腔，数字照测试报告核一遍。图里是上一版的样子，别再那么干巴。",
-		Attachments: []chat.Attachment{{Name: "上一版.png", Image: picture(), Size: 184 << 10}, {Name: "README.md", Path: "~/项目/航海图/README.md", Size: 9 << 10}, {Name: "测试报告.pdf", Path: "~/文稿/测试报告.pdf", Size: 1340 << 10}}})
+		Attachments: []chat.Attachment{w.gave(papers + "/上一版.png"), w.gave(project + "/README.md"), w.gave(papers + "/测试报告.pdf")}})
 	add(95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
-		{Do: chat.DeedRead, Object: "README.md", Took: 200 * time.Millisecond, Output: "186 行"},
-		{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 1800 * time.Millisecond, Output: "11 页"},
+		{Do: chat.DeedRead, Object: "README.md", Files: []string{w.at(project + "/README.md")}, Took: 200 * time.Millisecond, Output: "186 行"},
+		{Do: chat.DeedRead, Object: "测试报告.pdf", Files: []string{w.at(papers + "/测试报告.pdf")}, Took: 1800 * time.Millisecond, Output: "11 页"},
 		{Do: chat.DeedSearch, Object: "滚动 帧耗时", Took: 400 * time.Millisecond, Output: "在 3 个文件里找到 9 处"},
 		{Do: chat.DeedRun, Object: "go test ./app -run TestScroll", Took: 6200 * time.Millisecond, Output: "ok  \tapp\t5.914s\np50 1.4ms  p95 4.4ms  max 6.4ms"},
 	}}})
-	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。README 里有三处说得比测试结果满，译之前先按实测改：\n\n" +
+	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。`README.md` 里有三处说得比测试结果满，译之前先按实测改：\n\n" +
 		"| 原来写的 | 实测 | 改成 |\n| --- | --- | --- |\n| 滚动不掉帧 | 最慢一帧 6.4 毫秒 | 每帧不到 7 毫秒 |\n| 启动快一倍 | 1.36 秒降到 0.23 秒 | 启动从 1.36 秒降到 0.23 秒 |\n| 支持所有系统 | 只测过 macOS 26 和 27 | 写明这两个版本 |\n\n" +
 		"「支持所有系统」这句最好别留。照着装却装不上的人，头一个怪的就是 README。"})
 	add(92*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "对，写清楚。另外跟东京之行说一声，酒店要能洗衣服。"})
@@ -165,12 +160,21 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(5*time.Minute, chat.Entry{Kind: chat.Whale, Text: "是，要改两个文件，再把链接查一遍。改动在下面，你看过我再动。"})
 	add(5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 601, Whale: Main, Title: "把文档站默认换成英文", Dir: "~/项目/航海图", Verdict: approvals.Pending,
 		Commands: []string{"make docs-check"},
-		Changes:  []approvals.Change{{Path: "site.toml", Before: siteBefore, After: siteAfter}, {Path: "README.md", Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
+		Changes:  []approvals.Change{{Path: "site.toml", File: w.at(project + "/site.toml"), Before: siteBefore, After: siteAfter}, {Path: "README.md", File: w.at(project + "/README.md"), Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
 	add(time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{
-		{Do: chat.DeedRead, Object: "site.toml", Took: 100 * time.Millisecond, Output: "3 行"},
+		{Do: chat.DeedRead, Object: "site.toml", Files: []string{w.at(project + "/site.toml")}, Took: 100 * time.Millisecond, Output: "3 行"},
 		{Do: chat.DeedCheck, Object: "README.en.md 里的 9 个数字"},
 	}}})
 	w.paces[Main] = chat.Busy
+}
+
+// gave 是你随话带的一个文件，图片连内容一起。
+func (w *World) gave(name string) chat.Attachment {
+	a := chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name)}
+	if filepath.Ext(name) == ".png" {
+		a.Image = contents()[name]
+	}
+	return a
 }
 
 func (w *World) seedOthers(ago func(time.Duration) time.Time) {
@@ -178,14 +182,14 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 
 	add(Release, 26*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "周五发 1.4。发布说明、检查、公告都归你。"})
 	add(Release, 25*time.Hour, chat.Entry{Kind: chat.Whale, Text: "发布说明写好了，7 个修复逐条列出来，会丢数据的 2 个放在最前面。检查也过了，明天写公告。"})
-	add(Release, 25*time.Hour-time.Second, chat.Entry{Kind: chat.File, Files: w.files[Release][:1]})
+	add(Release, 25*time.Hour-time.Second, chat.Entry{Kind: chat.File, Files: w.files[Release]})
 	add(Release, 40*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "公告写短点，读完就知道该不该升。"})
 	add(Release, 38*time.Minute, chat.Entry{Kind: chat.Whale, Text: "写了三版，挑了最短的一版。它只说一件事：**断网时没发出去的话，重连以后点一下就能重发。**"})
 	add(Release, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Release, Title: "删掉 旧版公告.md，改 2 个文件", Loses: true, Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
 		Changes: []approvals.Change{
-			{Path: "news/1.4.md", Before: newsBefore, After: newsAfter},
-			{Path: "news/en/1.4.md", Before: "---\ntitle: 1.4\n---\n\nWe are thrilled to announce 1.4.\n", After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
-			{Path: "news/旧版公告.md", Before: "旧内容\n", Removed: true}}}})
+			{Path: "news/1.4.md", File: w.at(site + "/news/1.4.md"), Before: newsBefore, After: newsAfter},
+			{Path: "news/en/1.4.md", File: w.at(site + "/news/en/1.4.md"), Before: newsEnBefore, After: "---\ntitle: 1.4\n---\n\nMessages that failed offline now go out with one click.\n"},
+			{Path: "news/旧版公告.md", File: w.at(site + "/news/旧版公告.md"), Before: oldNews, Removed: true}}}})
 	add(Release, 4*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 603, Whale: Release, Title: "运行一个外部工具", Dir: "~/项目/官网", Opaque: true, Verdict: approvals.Pending, At: ago(4 * time.Minute)}})
 
 	add(Tokyo, 5*24*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "排一下三月底去东京的五天行程，两个人，别排太满。"})
@@ -197,7 +201,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Tokyo, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经看完 13 家，有两家拿不准：住客一半说安静，一半说隔壁说话都听得见。我先都留着，看完再下判断。"})
 
 	add(Accounts, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
-	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "12 月对账单.pdf", Failed: true, Output: "文件加了密码"}}}})
+	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "12 月对账单.pdf", Files: []string{w.at(papers + "/对账/12 月对账单.pdf")}, Failed: true, Output: "文件加了密码"}}}})
 	add(Accounts, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskFailed})
 	add(Accounts, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskLost})
 	add(Accounts, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的对账单要密码，我打不开。你另存一份不带密码的拖进来，我接着对。"})
@@ -217,6 +221,8 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 }
 
 const newsBefore = "---\ntitle: 1.4 来了\n---\n\n我们很高兴地推出功能更强大的 1.4。\n\n[下载](/download)\n"
+const newsEnBefore = "---\ntitle: 1.4\n---\n\nWe are thrilled to announce 1.4.\n"
+const oldNews = "旧内容\n"
 const newsAfter = "---\ntitle: 1.4 来了\n---\n\n断网时没发出去的话，重连以后点一下就能重发。\n\n[下载](/download)\n"
 
 func (w *World) seedShelves(ago func(time.Duration) time.Time) {
@@ -235,33 +241,4 @@ func (w *World) seedShelves(ago func(time.Duration) time.Time) {
 // Stream 让主鲸鱼接着写一条长回复，演示逐字出现。
 func (w *World) Stream() {
 	w.Reply(Main, answer)
-}
-
-// picture 画一张像样的示意图当图片附件：一块深色面板上的几行字和一条曲线。
-func picture() []byte {
-	const wd, ht = 640, 400
-	img := image.NewNRGBA(image.Rect(0, 0, wd, ht))
-	fill := func(x0, y0, x1, y1 int, c color.NRGBA) {
-		for y := y0; y < y1; y++ {
-			for x := x0; x < x1; x++ {
-				img.SetNRGBA(x, y, c)
-			}
-		}
-	}
-	fill(0, 0, wd, ht, color.NRGBA{0xF3, 0xF5, 0xF7, 255})
-	fill(0, 0, wd, 44, color.NRGBA{0x1E, 0x33, 0x47, 255})
-	fill(24, 16, 180, 28, color.NRGBA{0xD5, 0xDF, 0xE8, 255})
-	for i, l := range []int{420, 360, 480, 300} {
-		fill(24, 76+i*28, 24+l, 86+i*28, color.NRGBA{0xC4, 0xCD, 0xD6, 255})
-	}
-	for x := 24; x < wd-24; x++ {
-		y := 300 + int(38*math.Sin(float64(x)/70)) - x/12
-		fill(x, y, x+3, y+4, color.NRGBA{0x2C, 0x6E, 0x91, 255})
-		fill(x, y+4, x+1, ht-24, color.NRGBA{0xE1, 0xEA, 0xF0, 255})
-	}
-	var b bytes.Buffer
-	if err := png.Encode(&b, img); err != nil {
-		panic(fmt.Sprintf("fake: encode picture: %v", err))
-	}
-	return b.Bytes()
 }

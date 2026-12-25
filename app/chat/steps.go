@@ -139,6 +139,14 @@ func (st Step) Said() (verb, object string) {
 	return st.Do.Word(), st.Object
 }
 
+// before 是对象前面还要说的一截：没做的那种，原来是要做什么。
+func (st Step) before() string {
+	if _, ok := held[st.Held]; ok {
+		return st.Do.Word()
+	}
+	return ""
+}
+
 // output 是展开一步看到的内容。没批准的和半路停掉没留下东西的，说一句缘故。
 func (st Step) output() string {
 	switch {
@@ -150,13 +158,13 @@ func (st Step) output() string {
 	return st.Output
 }
 
-// files 是对着一个文件做的那几样。
-var files = []Deed{DeedRead, DeedChange, DeedWrite}
+// onFile 是对着一个文件做的那几样。
+var onFile = []Deed{DeedRead, DeedChange, DeedWrite}
 
-// object 是一步说给一行里的对象。一行里放不下整条路径，文件只说名字，展开了有全的。
+// object 是一步说给一行里的对象。一行里放不下整条路径，文件只说名字。
 func object(st Step) string {
 	_, o := st.Said()
-	if st.as(files...) && filepath.IsAbs(o) {
+	if st.as(onFile...) && filepath.IsAbs(o) {
 		return filepath.Base(o)
 	}
 	return o
@@ -206,7 +214,7 @@ func summary(a Activity) string {
 	for _, k := range order {
 		all := done[k]
 		n := len(all)
-		if all[0].as(files...) {
+		if all[0].as(onFile...) {
 			names := make([]string, n)
 			for i, st := range all {
 				names[i] = st.Object

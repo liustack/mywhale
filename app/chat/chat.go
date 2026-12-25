@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -43,12 +44,16 @@ type Attachment struct {
 	Image []byte // 图片的内容，不是图片就空着
 }
 
+// look 是看它要用的。
+func (a Attachment) look() files.File { return files.File{Name: a.Name, Path: a.Path} }
+
 // Step 是鲸鱼用工具做的一步。
 type Step struct {
-	Do     Deed   // 读、改、运行、搜索
-	Held   Held   // 没照平常做下来的缘故，空的是照常
-	Object string // 文件、命令、要搜的词
-	Output string // 展开看的内容
+	Do     Deed     // 读、改、运行、搜索
+	Held   Held     // 没照平常做下来的缘故，空的是照常
+	Object string   // 文件、命令、要搜的词
+	Files  []string // 对着做的文件，完整路径，别的步骤空着
+	Output string   // 展开看的内容
 	Failed bool
 	Took   time.Duration
 }

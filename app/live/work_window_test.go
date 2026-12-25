@@ -94,7 +94,9 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		d.ui.ClickAt(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
 		d.pass(time.Second)
 		d.shows("整理好了")
-		d.grouped("汇总.md，已核对")
+		if row, ok := d.ui.AccessByRole(ui.RoleButton, "快速查看 汇总.md"); !ok || !strings.HasSuffix(row.Description, "，已核对") {
+			t.Errorf("证据里的文件是 %+v", row)
+		}
 		d.grouped("https://example.com，没核对上：链接没去核对")
 		if k.Spent != 10_000 || k.Guessed != 0 {
 			t.Errorf("花了 %d，估的 %d", k.Spent, k.Guessed)
@@ -343,6 +345,11 @@ func unseen(d *desk, whale int64) []engine.Notification {
 func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
+		var looked []string
+		d.win.Peek.Show = func(paths []string, _ int, _ func(int) (ui.Rect, bool)) error {
+			looked = paths
+			return nil
+		}
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			var paths []string
 			for _, name := range []string{"发票.md", "汇总.csv"} {
@@ -358,15 +365,15 @@ func TestWindowFiles(t *testing.T) {
 		d.pass(time.Second)
 		d.shows("都在这")
 		d.grouped("产物")
-		for _, name := range []string{"打开 发票.md", "打开 汇总.csv"} { // 对话里一张卡，右栏里一行
+		for _, name := range []string{"快速查看 发票.md", "快速查看 汇总.csv"} { // 对话里一张卡，右栏里一行
 			if n := len(slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleButton || a.Name != name })); n != 2 {
 				t.Errorf("「%s」有 %d 处", name, n)
 			}
 		}
 		d.must(d.ui.Click("发票.md"))
 		d.pass(time.Second)
-		if len(d.opened) != 1 || !strings.HasSuffix(d.opened[0], "发票.md") {
-			t.Errorf("点了文件，打开的是 %q", d.opened)
+		if len(looked) != 2 || !strings.HasSuffix(looked[0], "发票.md") {
+			t.Errorf("点了文件，看的是 %q", looked)
 		}
 	})
 }

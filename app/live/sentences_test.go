@@ -1,6 +1,7 @@
 package live
 
 import (
+	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
@@ -262,8 +263,30 @@ func TestErrorsAreSaidInTheLanguageOfTheMoment(t *testing.T) {
 	inner := errors.New("disk I/O error")
 	err := plain(reading(locales.ReadChat, inner))
 	both(t, "读不出来", err.Error, "读不出对话：disk I/O error", "Couldn’t read the chat: disk I/O error")
-	if !errors.Is(err, inner) || !errors.Is(error(errFileGone), errFileGone) || errors.Is(errFileGone, errNoReview) {
+	if !errors.Is(err, inner) || !errors.Is(error(errNotText), errNotText) || errors.Is(errNotText, errNoReview) {
 		t.Error("认不出底下是什么错")
 	}
 	both(t, "没准备好", plain(engine.ErrClosed).Error, "还没准备好，稍等一下再试", "mywhale isn’t ready yet. Try again in a moment.")
+}
+
+// 一步读写了哪几个文件，从工具的参数里认。相对的从鲸鱼的文件夹算起，不是对着文件做的就没有。
+func TestFilesAStepTouched(t *testing.T) {
+	for _, c := range []struct {
+		tool, args string
+		want       []string
+	}{
+		{"read", `{"file_path":"a.txt","offset":3}`, []string{"/w/1/a.txt"}},
+		{"read_image", `{"file_path":"/x/b.png"}`, []string{"/x/b.png"}},
+		{"write", `{"file_path":"../c.md","content":"c"}`, []string{"/w/c.md"}},
+		{"edit", `{"file_path":"/x/d.md","old_string":"a","new_string":"b"}`, []string{"/x/d.md"}},
+		{"apply_patch", `{"input":"*** Begin Patch\n*** Update File: e.md\n@@\n-a\n+b\n*** Add File: /x/f.md\n+c\n*** End Patch"}`, []string{"/w/1/e.md", "/x/f.md"}},
+		{"read", `{"file_path":""}`, nil},
+		{"read", `"不是一组参数"`, nil},
+		{"bash", `{"command":"cat a.txt"}`, nil},
+		{"mcp__notes__read", `{"file_path":"/x/g.md"}`, nil},
+	} {
+		if got := touched(c.tool, json.RawMessage(c.args), "/w/1"); !slices.Equal(got, c.want) {
+			t.Errorf("%s %s：是 %q，期望 %q", c.tool, c.args, got, c.want)
+		}
+	}
 }

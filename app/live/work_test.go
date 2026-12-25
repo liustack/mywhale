@@ -447,24 +447,18 @@ func TestFilesHandedOver(t *testing.T) {
 		if got := s.Search(id, "run"); len(got) != 1 || got[0].Name != "RUN.command" {
 			t.Errorf("搜到 %+v", got)
 		}
-		doc, script := card.Files[0], card.Files[1]
-		r.must(s.Open(doc.ID))
-		r.must(s.Open(script.ID)) // 打开它等于让它跑，只在访达里亮出来
-		r.must(s.Reveal(doc.ID))
-		if want := []string{"file " + doc.Path, "reveal " + script.Path, "reveal " + doc.Path}; !slices.Equal(r.opened, want) {
-			t.Errorf("打开的是 %q", r.opened)
+		doc := card.Files[0]
+		info, err := os.Stat(doc.Path)
+		if err != nil || !info.ModTime().Equal(doc.Modified) { // 差一点点以后都会说成改过
+			t.Errorf("交的时候记下 %v，盘上是 %v %v", doc.Modified, info.ModTime(), err)
 		}
 		if err := os.Remove(doc.Path); err != nil {
 			t.Fatal(err)
-		}
-		if err := s.Open(doc.ID); err == nil || err.Error() != "文件不在了，可能被挪走或删掉了" {
-			t.Errorf("文件没了，打开得到 %v", err)
 		}
 		r.Sleep(48 * time.Hour) // 过了两天，分组跟着变
 		if got := s.Files(id); got[0].Group == artifacts.Today || !slices.ContainsFunc(got, func(f artifacts.File) bool { return f.Gone }) {
 			t.Errorf("两天以后是 %+v", got)
 		}
-		r.opened = nil
 	})
 }
 
