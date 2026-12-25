@@ -82,7 +82,7 @@ func (d *Desk) menu(m *ui.Menu, r Routine) {
 	m.Item("现在做一次").Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
 	m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
 	m.Separator()
-	m.Item("删掉…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
+	m.Item("删掉例行任务…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
 }
 
 func (d *Desk) run(id int64) { kit.Tell("没成", d.Book.RunNow(id)) }

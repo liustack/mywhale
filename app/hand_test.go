@@ -110,7 +110,7 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	}
 
 	d.tap(t, "技能")
-	if !d.HasText("没装上") {
+	if !d.HasText("没生效，没装上") {
 		t.Error("没说为什么没生效")
 	}
 	flip("发布前检查")
@@ -189,7 +189,7 @@ func TestEmptyHandLeadsToSettings(t *testing.T) {
 	d.win.Settings = func(p app.Pane, _ int64) { at = p }
 	d.Advance(time.Second)
 	d.tap(t, "技能")
-	d.tap(t, "新建一个…")
+	d.tap(t, "新技能…")
 	if at != app.PaneSkills {
 		t.Errorf("去的是设置的「%s」", at)
 	}

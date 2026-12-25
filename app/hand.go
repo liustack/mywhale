@@ -97,11 +97,11 @@ func state(now func() item, words func() string) {
 
 // skillPage 和 toolPage 是这头鲸鱼的开关：应用里有的全列出来，拨开就给它，点一行去设置里看那一项。
 func (w *Window) skillPage(paper func() s.Color) {
-	w.handPage("技能", "技能把一套做法存下来，下次照着做。", "新建一个…", PaneSkills, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
+	w.handPage("技能", "技能把一套做法存下来，下次照着做。", "新技能…", PaneSkills, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
 }
 
 func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage("连接器", "接上别的应用和网站，它就能直接用。", "接一个…", PaneConnectors, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+	w.handPage("连接器", "接上别的应用和网站，它就能直接用。", "新连接器…", PaneConnectors, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
 }
 
 func (w *Window) handPage(title, what, fresh string, at Pane, now func() hand, icon string, paper func() s.Color) {

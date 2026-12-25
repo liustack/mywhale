@@ -45,11 +45,15 @@ func TestJumpFindsEverything(t *testing.T) {
 		there  func(d *desk) bool
 	}{
 		{"1.4.md", "发布说明-1.4.md", func(d *desk) bool { return slices.Contains(d.world.Opened(), 801) }},
-		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool { return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("读 2026-01 到 2026-08 的 212 份日志") }},
+		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool {
+			return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("读 2026-01 到 2026-08 的 212 份日志")
+		}},
 		{"夜里的构建", "看夜里的构建", func(d *desk) bool { return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("要它做的") }},
 		{"没有这个词", "", nil},
 		{"对账", "对账，", func(d *desk) bool { return at == app.PaneSkills && item == 1003 }},
-		{"感叹号", "文案不用感叹号", func(d *desk) bool { return strings.HasPrefix(d.title(t), "写手") && d.HasText("「别用感叹号，看着累。」") }},
+		{"感叹号", "文案不用感叹号", func(d *desk) bool {
+			return strings.HasPrefix(d.title(t), "写手") && d.HasText("「别用感叹号，看着累。」")
+		}},
 	} {
 		d := open(t, setup{})
 		d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
@@ -77,7 +81,9 @@ func TestJumpFindsEverything(t *testing.T) {
 	}
 	d := open(t, setup{history: 40})
 	rows := d.found(t, "发布")
-	at1 := func(start string) int { return slices.IndexFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) }) }
+	at1 := func(start string) int {
+		return slices.IndexFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })
+	}
 	if f, w, s := at1("发布说明-1.4.md"), at1("写 1.4 发布说明"), at1("说过的话"); f < 0 || w < f || s < w {
 		t.Errorf("次序是 %q", rows)
 	}
