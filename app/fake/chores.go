@@ -4,8 +4,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 例行任务。
@@ -46,6 +49,21 @@ func (b routineBook) SetPaused(id int64, on bool) error {
 		if k := b.w.whale(r.Whale); !on && k != nil {
 			k.Archived = false
 		}
+	})
+}
+
+// GiveUp 演示夜里跑构建那一件连着三次没做成，被停用了。
+func (w *World) GiveUp() {
+	const why, nightly = "没做成：代码仓库要重新登录", 961
+	w.mu.Lock()
+	r := approvals.Request{ID: w.id(), Whale: Builds, Title: locales.RoutineStopped("跑一遍构建"), Verdict: approvals.Pending, At: w.now(),
+		Stopped: &approvals.Stopped{Routine: nightly, Name: "跑一遍构建", Since: w.now().Add(-59 * time.Hour).Truncate(time.Hour), Times: 3, Why: why}}
+	card := w.add(Builds, chat.Entry{Kind: chat.Approval, Request: &r})
+	w.mu.Unlock()
+	w.emit(Builds, chat.Event{What: chat.Added, Entry: card})
+	routineBook{w}.edit(nightly, func(r *routines.Routine) {
+		r.Paused, r.Last, r.LastOK = true, why, false
+		w.plan(r)
 	})
 }
 

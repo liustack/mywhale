@@ -86,6 +86,7 @@ type Window struct {
 	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
+	early   []string // 头一次打开，小鲸还没建好就送来的文件
 
 	c     *ui.Context
 	saved Saved
@@ -116,7 +117,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Draft, w.inbox.Peek = w.show, w.drafts.Card, w.Peek
+	w.inbox.Visit, w.inbox.Draft, w.inbox.Stopped, w.inbox.Peek = w.show, w.drafts.Card, w.halted, w.Peek
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -136,7 +137,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
+		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
@@ -163,7 +164,10 @@ func (w *Window) need(id int64) string {
 
 // brief 同 wants，只是地方太窄，写不下是哪一件。what 是写得下时说的那一件。
 func brief(it pending.Item) (short, what string) {
-	if it.Request != nil {
+	switch {
+	case it.Request != nil && it.Request.Stopped != nil:
+		return it.Request.Title, it.Request.Title
+	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}
 	return locales.TaskNeedsAnswer(), it.Question.Ask
@@ -172,9 +176,17 @@ func brief(it pending.Item) (short, what string) {
 func wants(it pending.Item) string {
 	switch {
 	case it.Request != nil:
-		return locales.ApprovalLabel(it.Request.Title)
+		return it.Request.Label()
 	}
 	return locales.QuestionWaiting(it.Question.Ask)
+}
+
+// halted 是一件被停用了的例行任务的卡片。
+func (w *Window) halted(r approvals.Request, desk approvals.Desk) {
+	approvals.StoppedCard(r, desk, func() {
+		w.Go(r.Whale)
+		w.turn(leaf{kind: choreLeaf, id: r.Stopped.Routine})
+	}, w.sv.Now())
 }
 
 // tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
@@ -447,6 +459,9 @@ func (w *Window) follow() {
 	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
 		if hatched { // 头一次打开，引擎刚把小鲸建好
 			w.Go(w.Roster.All.Peek()[0].ID)
+			files := w.early
+			w.early = nil
+			w.Take(files)
 		}
 	})
 	made := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
@@ -911,7 +926,33 @@ func (w *Window) fold() {
 }
 
 func (w *Window) actions() whales.Actions {
-	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive}
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+}
+
+// Take 收下从 Dock 和「打开方式」送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
+func (w *Window) Take(files []string) {
+	if len(files) == 0 {
+		return
+	}
+	at := w.at.Peek()
+	switch {
+	case at == nobody:
+		w.early = append(w.early, files...)
+		return
+	case at == inbox:
+		at = w.whale.Peek()
+		if w.Roster.Peek(at).ID == 0 {
+			at = w.Roster.All.Peek()[0].ID
+		}
+	}
+	w.give(at, files)
+}
+
+// give 切到一头鲸鱼那里，把文件放进它的输入区，等你说话。
+func (w *Window) give(id int64, files []string) {
+	w.Go(id)
+	w.attach(w.threadOf(id), files)
+	w.home()
 }
 
 func (w *Window) askDelete(k whales.Whale) {

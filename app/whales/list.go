@@ -103,6 +103,8 @@ func (st State) Busy() bool { return st == Thinking || st == Working }
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
 	Edit, Delete, Archive, Unarchive func(Whale)
+	// Give 收到从别的应用拖到一头鲸鱼那一行上的文件和文件夹。
+	Give func(id int64, files []string)
 }
 
 // shelf 是「已归档」那一行在列表里的号，哪头鲸鱼都不会是它。
@@ -134,7 +136,14 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		}
 		k := ui.NewMemo(func() Whale { return r.Find(id) })
 		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
-		r.row(k, row)
+		over := ui.NewSignal(false)
+		busy := func() bool { return ui.Untrack(r.Leaving.Get)[id] } // 正在删，不接
+		row.Element().OnFileDragOver(func(on bool) { over.Set(on && !busy()) }).OnFileDrop(func(files []string) {
+			if !busy() {
+				do.Give(id, files)
+			}
+		})
+		r.row(k, row, over.Get)
 	}).Header(func(id int64) bool { return id == shelf }).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string {
 			if id == shelf {
@@ -215,18 +224,21 @@ func (r *Roster) arrange(ids []int64) {
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
 // 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行，键盘在这一列时是强调色底，
-// 字和圆点都反白，键盘在别处时是灰底，字照旧。近况那行不管轻重都是次要色，轻重看圆点。
-func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
+// 字和圆点都反白，键盘在别处时是灰底，字照旧。拖着文件停在一行上，那行也是强调色底，松手就给它，
+// 访达的边栏就是这样。近况那行不管轻重都是次要色，轻重看圆点。
+func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over func() bool) {
+	lit := func() bool { return over() || at.Focused() }
+	chosen := func() bool { return over() || at.Selected() }
 	ink := func(usual s.Color) func() s.Color {
 		return func() s.Color {
-			if at.Focused() {
+			if lit() {
 				return theme.OnAccent
 			}
 			return usual
 		}
 	}
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(at.Selected, at.Focused)), s.Opacity(func() float32 {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
@@ -237,7 +249,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 				kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
-				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Focused()} }, func(on [2]bool) {
+				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, lit()} }, func(on [2]bool) {
 					if on[0] {
 						kit.Icon("pin.fill", theme.IconTick, ui.Untrack(ink(theme.Tertiary)))
 					}
@@ -250,7 +262,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return r.Under(k.Get()) }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(ink(theme.Secondary)))
 					ui.Show(func() bool { return r.dot(k.Get()) != 0 }, func() {
-						kit.Dot(k.Peek().Name, func() kit.Tone { return r.dot(k.Get()) }, at.Focused)
+						kit.Dot(k.Peek().Name, func() kit.Tone { return r.dot(k.Get()) }, lit)
 					})
 				})
 			})

@@ -334,6 +334,25 @@ func (e *Engine) usable(folder string) (string, error) {
 	return real, nil
 }
 
+// Private reports whether a path is one of the application's own, or in one of
+// them. What whales have in their folders is not: it is their work, and goes
+// from one to another.
+func (e *Engine) Private(path string) bool {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false // there is nothing
+	}
+	for _, dir := range []string{e.cfg.Dir, cmp.Or(e.cfg.Records, e.cfg.Dir)} {
+		own, err := filepath.EvalSymlinks(dir)
+		if err != nil || !within(real, own) {
+			continue
+		}
+		rel, err := filepath.Rel(filepath.Join(own, "whales"), real)
+		return err != nil || strings.HasPrefix(rel, "..") || !strings.Contains(rel, "/")
+	}
+	return false
+}
+
 func (e *Engine) checkFolders(folders []string) error {
 	for _, f := range folders {
 		if err := checkFolder(f); err != nil {

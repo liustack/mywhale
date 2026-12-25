@@ -1,7 +1,11 @@
 // Package approvals 是审批和提问：鲸鱼要做有后果的事先问你，或者让你选一个。
 package approvals
 
-import "time"
+import (
+	"time"
+
+	"github.com/liustack/mywhale/locales"
+)
 
 // Verdict 是一张审批的结果。
 type Verdict string
@@ -44,7 +48,26 @@ type Request struct {
 	Skill int64
 	// NewWhale 是提议把一件事交给一头新鲸鱼。
 	NewWhale bool
-	At       time.Time
+	// Stopped 是一件连着没做成、被停用了的例行任务，别的审批是 nil。批准是启用，拒绝是就让它停着。
+	Stopped *Stopped
+	At      time.Time
+}
+
+// Stopped 是一件被停用了的例行任务。
+type Stopped struct {
+	Routine int64
+	Name    string
+	Since   time.Time // 从哪一次起没做成
+	Times   int       // 连着几次
+	Why     string    // 最后一次怎么没做成
+}
+
+// Label 是一张没定的审批在卡片外面的说法：左栏、胶囊、读屏。
+func (r Request) Label() string {
+	if r.Stopped != nil {
+		return r.Title // 没有谁在等你批准，停用了就是停用了
+	}
+	return locales.ApprovalLabel(r.Title)
 }
 
 // Option 是提问里的一个选项。

@@ -86,6 +86,7 @@ var solid = map[string]string{
 	"plus":                "plus.circle.fill",
 	Skill:                 "book.closed.circle.fill",
 	Stuck:                 "hourglass.circle.fill",
+	Routine:               "repeat.circle.fill",
 }
 
 // inlaid 是带底的符号：里面的记号单独一层，涂成白的。别的实心符号整个就是一层，不能这么涂。

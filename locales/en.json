@@ -636,7 +636,7 @@
       }
     }
   },
-  "windowDropRefusedDetail": "Folders, and files that can’t be read, can’t be added",
+  "windowDropRefusedDetail": "Files that can’t be read, and mywhale’s own files, can’t be added",
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
@@ -4435,6 +4435,35 @@
   "@routinePaused": {
     "description": "Value of that row."
   },
+  "routineTurnedOn": "Turned on",
+  "@routineTurnedOn": {
+    "description": "On the card of a routine that was turned off by itself, once the user turned it on again. Its name follows."
+  },
+  "routineStopped": "“{title}” was turned off",
+  "@routineStopped": {
+    "description": "Title of the card of a routine that was turned off by itself because it kept failing. Also a notification.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "routineFailedSince": "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}",
+  "@routineFailedSince": {
+    "description": "On that card, below what went wrong the last time. when is a day and a time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "routineVisit": "Show Routine",
+  "@routineVisit": {
+    "description": "Button on that card. Opens the page of the routine."
+  },
   "routineOnChange": "When a file changes",
   "@routineOnChange": {
     "description": "Value of that row."
@@ -4934,6 +4963,10 @@
   "@runWhyChange": {
     "description": "Beside a run."
   },
+  "runWhyResumed": "after it was turned on",
+  "@runWhyResumed": {
+    "description": "Beside a run that makes up for the failed ones."
+  },
   "runLineWaiting": "About to run",
   "@runLineWaiting": {
     "description": "The last run of a routine, in its line. It starts in a moment."
@@ -4983,6 +5016,10 @@
   },
   "runCardChange": "Routine, something changed in the folder",
   "@runCardChange": {
+    "description": "Over the card of a run in the chat."
+  },
+  "runCardResumed": "Routine, run again after it was turned on",
+  "@runCardResumed": {
     "description": "Over the card of a run in the chat."
   },
   "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}",

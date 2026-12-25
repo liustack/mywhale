@@ -246,6 +246,19 @@ func (c *conversation) grant(r approval.Request) error {
 		}
 		c.next()
 		return nil
+	case AskRoutine:
+		s, _ := stoppedRoutine(r)
+		def, err := e.routines.Get(e.ctx, s.ID)
+		if err != nil {
+			return err
+		}
+		if err := e.letGoOn(e.ctx, def); err != nil {
+			return err
+		}
+		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
+			return err
+		}
+		e.routinesChanged(c.whale)
 	default:
 		return fmt.Errorf("engine: nothing to do for a request of %s", r.Tool)
 	}
@@ -259,6 +272,9 @@ func (c *conversation) turnDown(r approval.Request) error {
 		return err
 	}
 	c.closeRequest(r.ID)
+	if r.Tool == AskRoutine {
+		return nil // no whale asked
+	}
 	if p, ok := proposedSkill(r); ok {
 		c.e.draftGone(p.DraftID)
 		c.e.events.emit(Event{Kind: SkillsChanged})

@@ -48,6 +48,8 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
+	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
+	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -60,7 +62,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -225,6 +227,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Draft(*e.Request, v.Desk, t.still)
 						return
 					}
+					if v.Stopped != nil && e.Request.Stopped != nil && e.Request.Verdict == approvals.Pending {
+						v.Stopped(*e.Request, v.Desk)
+						return
+					}
 					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)
 				case Question:
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
@@ -345,7 +351,7 @@ func (v *Stage) attached(t *Thread, as []Attachment) {
 		k := min(theme.Thumb/max(w, h), 1)
 		thumb(v.Peek.Spot(named[i].look()), pics[i], w*k, h*k, theme.RadiusCard, all)
 	})
-	row(len(rest), func(i int) { fileChip(v.Peek.Spot(rest[i].look()), rest[i].Size, all) })
+	row(len(rest), func(i int) { fileChip(v.Peek.Spot(rest[i].look()), rest[i], all) })
 }
 
 func picture(data []byte) *ui.Bitmap {
@@ -385,17 +391,23 @@ func thumb(p *files.Spot, pic *ui.Bitmap, wide, high, radius float32, all func()
 	})
 }
 
-// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。
-func fileChip(p *files.Spot, size int64, all func() []files.File) ui.Element {
+// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
+func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
+	icon := FileIcon(p.Name)
+	if a.Folder {
+		icon = "folder"
+	}
 	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
-		p.Icon(FileIcon(p.Name))
+		p.Icon(icon)
 		kit.Two(func() { p.Title() }, func() {
-			ui.Text(func() string {
-				if p.Missing() {
-					return locales.CommonGone()
-				}
-				return kit.Bytes(size)
-			}).Style(theme.Note, theme.Figures, theme.OneLine)
+			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {
+				ui.Text(func() string {
+					if p.Missing() {
+						return locales.CommonGone()
+					}
+					return kit.Bytes(a.Size)
+				}).Style(theme.Note, theme.Figures, theme.OneLine)
+			})
 		})
 	})
 }

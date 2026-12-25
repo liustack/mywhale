@@ -3,6 +3,7 @@ package release_test
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -182,6 +183,41 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	}
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
+	}
+}
+
+// What the Dock and Open With offer the app. It takes what people hand to a
+// whale, never everything, and takes over from no other app.
+func TestTheAppOpensWhatPeopleHandIt(t *testing.T) {
+	out, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleDocumentTypes", "json", "-o", "-", "Info.plist").Output()
+	if err != nil {
+		t.Fatalf("no types are declared: %s", out)
+	}
+	var kinds []struct {
+		CFBundleTypeName, CFBundleTypeRole, LSHandlerRank string
+		LSItemContentTypes                                []string
+	}
+	if err := json.Unmarshal(out, &kinds); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, k := range kinds {
+		if k.CFBundleTypeRole != "Viewer" || k.LSHandlerRank != "Alternate" || len(k.LSItemContentTypes) == 0 {
+			t.Errorf("%s: role %q, rank %q, types %q", k.CFBundleTypeName, k.CFBundleTypeRole, k.LSHandlerRank, k.LSItemContentTypes)
+		}
+		for _, id := range k.LSItemContentTypes {
+			listed[id] = true
+		}
+	}
+	for _, id := range []string{"public.image", "com.adobe.pdf", "public.text", "org.openxmlformats.wordprocessingml.document", "public.spreadsheet", "public.presentation", "public.audiovisual-content", "public.archive", "public.folder"} {
+		if !listed[id] {
+			t.Errorf("%s is not declared", id)
+		}
+	}
+	for _, id := range []string{"public.item", "public.data", "public.content", "public.composite-content", "public.directory", "com.apple.package", "public.executable"} {
+		if listed[id] {
+			t.Errorf("%s takes in nearly everything", id)
+		}
 	}
 }
 

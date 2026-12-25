@@ -359,6 +359,54 @@ func TestPastedPictureIsKept(t *testing.T) {
 	})
 }
 
+// 文件夹不抄，说的是原来那一个，重开以后还是文件夹。
+func TestAFolderStaysWhereItIs(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir := filepath.Join(t.TempDir(), "发票")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "归一下", Attachments: []chat.Attachment{{Name: "发票", Path: dir, Folder: true}}}))
+		p := r.Dsh.Chat(id)[0]
+		if len(p.Attachments) != 0 || !strings.Contains(p.Text, dir) {
+			t.Errorf("交给 dsh 的是 %+v", p)
+		}
+		if es, _ := os.ReadDir(filepath.Join(r.Dir, "whales", fmt.Sprint(id), "inbox")); len(es) != 0 {
+			t.Errorf("抄了 %d 份", len(es))
+		}
+		if all := r.sv.Folders.Folders(); len(all) != 0 {
+			t.Errorf("交出去的文件夹多了 %+v", all)
+		}
+		r.again(r.Restart)
+		if got := r.watch(id, 100).all()[0].Attachments; len(got) != 1 || !got[0].Folder || got[0].Path != dir {
+			t.Errorf("重开以后是 %+v", got)
+		}
+	})
+}
+
+// 太大的也收一份，只是不上传，话里说的是收好的那份在哪。
+func TestALargeFileIsNotUploaded(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		for name, size := range map[string]int64{"刚好.mov": engine.UploadLimit, "大一点.mov": engine.UploadLimit + 1} {
+			path := filepath.Join(t.TempDir(), name)
+			if err := errors.Join(os.WriteFile(path, nil, 0o600), os.Truncate(path, size)); err != nil {
+				t.Fatal(err)
+			}
+			r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看看", Attachments: []chat.Attachment{{Name: name, Path: path, Size: size}}}))
+			all := r.Dsh.Chat(id)
+			p, kept := all[len(all)-1], filepath.Join(r.Dir, "whales", fmt.Sprint(id), "inbox", name)
+			if up := len(p.Attachments) == 1; up != (size <= engine.UploadLimit) || strings.Contains(p.Text, "- file: "+kept+"\n") == up {
+				t.Errorf("%s 上传了没有：%v，话是 %q", name, up, p.Text)
+			}
+			if strings.Contains(p.Text, path) {
+				t.Errorf("话里带着你电脑上的路径：%q", p.Text)
+			}
+		}
+	})
+}
+
 // 界面上的搜索新的在前，不看哪条更贴。给鲸鱼的那种按贴合程度排，不能串到这边来。
 func TestSearchPutsTheNewestFirst(t *testing.T) {
 	run(t, func(r *rig) {

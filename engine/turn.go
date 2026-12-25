@@ -785,6 +785,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 	if err := e.reconcileSkills(ctx); err != nil {
 		return err
 	}
+	if err := e.reconcileStopped(ctx); err != nil {
+		return err
+	}
 	if err := e.reconcileRequests(ctx); err != nil {
 		return err
 	}

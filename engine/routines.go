@@ -186,7 +186,8 @@ func (e *Engine) UpdateRoutine(ctx context.Context, id int64, spec RoutineSpec) 
 }
 
 // PauseRoutine stops a routine from coming up, or lets it again. Times that
-// passed and files that came meanwhile are not made up.
+// passed and files that came meanwhile are not made up, except by one run for a
+// routine that was turned off over its failures.
 func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	r, err := e.routines.Get(ctx, id)
 	if err != nil {
@@ -195,8 +196,8 @@ func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	if on {
 		err = e.routines.Pause(ctx, id)
 	} else if err = e.back(ctx, r.WhaleID); err == nil {
-		if err = e.passOver(ctx, r); err == nil {
-			err = e.routines.Resume(ctx, id)
+		if err = e.letGoOn(ctx, r); err == nil {
+			err = e.settleStopped(ctx, r.WhaleID, id, true)
 		}
 	}
 	if err != nil {
@@ -224,6 +225,9 @@ func (e *Engine) DeleteRoutine(ctx context.Context, id int64) error {
 		return err
 	}
 	if err := e.routines.Delete(ctx, id); err != nil {
+		return err
+	}
+	if err := e.settleStopped(ctx, r.WhaleID, id, false); err != nil {
 		return err
 	}
 	e.routinesChanged(r.WhaleID)
@@ -275,7 +279,8 @@ func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) 
 	}
 	if today.Used >= today.Cap {
 		e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Title: def.Title, Over: &today}}, WhaleID: c.whale, MessageID: card}})
-		return c.endRun(r.ID, routine.StatusOverCap, Outcome{Phase: task.Interrupted, Why: &Notice{Kind: NoticeOverLimit, Over: &today}})
+		_, err := c.endRun(r.ID, routine.StatusOverCap, Outcome{Phase: task.Interrupted, Why: &Notice{Kind: NoticeOverLimit, Over: &today}})
+		return err
 	}
 	k, err := c.startWork(newTask{
 		title: def.Title, brief: def.Prompt, limit: cmp.Or(def.TokenCap, limits.Run), card: card, why: why,
@@ -283,7 +288,8 @@ func (c *conversation) startRun(def routine.Routine, r routine.Run, why string) 
 		before: func(taskID int64) error { return e.routines.Start(ctx, r.ID, taskID) },
 	})
 	if err != nil {
-		return errors.Join(fmt.Errorf("engine: run %d, task %d: %w", r.ID, k.ID, err), c.endRun(r.ID, routine.StatusFailed, Outcome{Phase: task.Failed, Summary: err.Error()}))
+		_, end := c.endRun(r.ID, routine.StatusFailed, Outcome{Phase: task.Failed, Summary: err.Error()})
+		return errors.Join(fmt.Errorf("engine: run %d, task %d: %w", r.ID, k.ID, err), end)
 	}
 	return c.showRun(r.ID)
 }
@@ -333,14 +339,15 @@ func (c *conversation) showRun(id int64) error {
 }
 
 // endRun closes the record of a run. One that is closed keeps how it went, as
-// does a run whose task the user took up again later.
-func (c *conversation) endRun(id int64, status routine.Status, how Outcome) error {
+// does a run whose task the user took up again later. tell is false when the
+// user need not hear of it outside the window, see closeRun.
+func (c *conversation) endRun(id int64, status routine.Status, how Outcome) (tell bool, err error) {
 	r, err := c.e.routines.Run(c.e.ctx, id)
 	if errors.Is(err, routine.ErrNotFound) {
-		return nil
+		return true, nil
 	}
 	if err != nil || r.Status != routine.StatusWaiting && r.Status != routine.StatusRunning {
-		return err
+		return true, err
 	}
 	// The list of runs has a line for each. The rest is with the task.
 	how.Summary, _, _ = strings.Cut(how.Summary, "\n")
@@ -354,11 +361,11 @@ func (c *conversation) endRun(id int64, status routine.Status, how Outcome) erro
 	if err != nil {
 		panic(err) // only strings, numbers and times
 	}
-	if err := c.e.routines.Finish(c.e.ctx, id, status, string(note)); err != nil {
-		return err
+	if tell, err = c.closeRun(r, status, how, string(note)); err != nil {
+		return true, err
 	}
 	c.e.schedule.post(func() { c.e.schedule.ended(r.RoutineID) })
-	return c.showRun(id)
+	return tell, c.showRun(id)
 }
 
 // runStatus is how a run went by how its task ended.

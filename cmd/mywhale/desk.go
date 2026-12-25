@@ -27,9 +27,10 @@ type desk struct {
 	plugs    shelf[*app.ConnectorsWindow]
 	sv       app.Services
 	state    string
-	summoner string // 正注册着的全局快捷键
-	shown    func() // 第一次显示出来时叫一次
-	wanted   *spot  // 窗口还没开好时点了通知，开好了再去
+	summoner string    // 正注册着的全局快捷键
+	shown    func()    // 第一次显示出来时叫一次
+	wanted   *spot     // 窗口还没开好时点了通知，开好了再去
+	brought  *arrivals // 从 Dock 和「打开方式」送来的文件
 	saved    app.Saved
 	early    func() bool  // 开窗之前要做的，返回 true 就不开了
 	quit     func() error // 窗口都关了以后叫
@@ -43,7 +44,12 @@ func newDesk(state string) *desk {
 	if err != nil {
 		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
-	return &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+	d := &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+	d.brought = newArrivals(func(files []string) {
+		d.summon()
+		d.win.Update(func() { d.model.Take(files) })
+	})
+	return d
 }
 
 // move 在打开了的数据库上搭好其余的，交给窗口用。
@@ -116,6 +122,7 @@ func (d *desk) begun() {
 	if d.wanted != nil {
 		d.visit(*d.wanted)
 	}
+	d.brought.open()
 }
 
 // leave 是要退出了。数据更新到一半不停，做完再退，窗口先收起来。

@@ -1999,7 +1999,7 @@ func (msgs Messages) WindowDropRefused(count int) string {
 	return Catalog.Format(msgs.locale, "windowDropRefused", map[string]any{"count": count})
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language the app shows.
 //
 // Below that title.
@@ -2007,7 +2007,7 @@ func WindowDropRefusedDetail() string {
 	return Catalog.Say("windowDropRefusedDetail", nil)
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language of msgs.
 //
 // Below that title.
@@ -12647,6 +12647,76 @@ func (msgs Messages) RoutinePaused() string {
 	return Catalog.Format(msgs.locale, "routinePaused", nil)
 }
 
+// RoutineTurnedOn says "Turned on"
+// in the language the app shows.
+//
+// On the card of a routine that was turned off by itself, once the user
+// turned it on again. Its name follows.
+func RoutineTurnedOn() string {
+	return Catalog.Say("routineTurnedOn", nil)
+}
+
+// RoutineTurnedOn says "Turned on"
+// in the language of msgs.
+//
+// On the card of a routine that was turned off by itself, once the user
+// turned it on again. Its name follows.
+func (msgs Messages) RoutineTurnedOn() string {
+	return Catalog.Format(msgs.locale, "routineTurnedOn", nil)
+}
+
+// RoutineStopped says "“{title}” was turned off"
+// in the language the app shows.
+//
+// Title of the card of a routine that was turned off by itself because it
+// kept failing. Also a notification.
+func RoutineStopped(title string) string {
+	return Catalog.Say("routineStopped", map[string]any{"title": title})
+}
+
+// RoutineStopped says "“{title}” was turned off"
+// in the language of msgs.
+//
+// Title of the card of a routine that was turned off by itself because it
+// kept failing. Also a notification.
+func (msgs Messages) RoutineStopped(title string) string {
+	return Catalog.Format(msgs.locale, "routineStopped", map[string]any{"title": title})
+}
+
+// RoutineFailedSince says "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}"
+// in the language the app shows.
+//
+// On that card, below what went wrong the last time. when is a day and a
+// time.
+func RoutineFailedSince(count int, when string) string {
+	return Catalog.Say("routineFailedSince", map[string]any{"count": count, "when": when})
+}
+
+// RoutineFailedSince says "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}"
+// in the language of msgs.
+//
+// On that card, below what went wrong the last time. when is a day and a
+// time.
+func (msgs Messages) RoutineFailedSince(count int, when string) string {
+	return Catalog.Format(msgs.locale, "routineFailedSince", map[string]any{"count": count, "when": when})
+}
+
+// RoutineVisit says "Show Routine"
+// in the language the app shows.
+//
+// Button on that card. Opens the page of the routine.
+func RoutineVisit() string {
+	return Catalog.Say("routineVisit", nil)
+}
+
+// RoutineVisit says "Show Routine"
+// in the language of msgs.
+//
+// Button on that card. Opens the page of the routine.
+func (msgs Messages) RoutineVisit() string {
+	return Catalog.Format(msgs.locale, "routineVisit", nil)
+}
+
 // RoutineOnChange says "When a file changes"
 // in the language the app shows.
 //
@@ -13895,6 +13965,22 @@ func (msgs Messages) RunWhyChange() string {
 	return Catalog.Format(msgs.locale, "runWhyChange", nil)
 }
 
+// RunWhyResumed says "after it was turned on"
+// in the language the app shows.
+//
+// Beside a run that makes up for the failed ones.
+func RunWhyResumed() string {
+	return Catalog.Say("runWhyResumed", nil)
+}
+
+// RunWhyResumed says "after it was turned on"
+// in the language of msgs.
+//
+// Beside a run that makes up for the failed ones.
+func (msgs Messages) RunWhyResumed() string {
+	return Catalog.Format(msgs.locale, "runWhyResumed", nil)
+}
+
 // RunLineWaiting says "About to run"
 // in the language the app shows.
 //
@@ -14043,6 +14129,22 @@ func RunCardChange() string {
 // Over the card of a run in the chat.
 func (msgs Messages) RunCardChange() string {
 	return Catalog.Format(msgs.locale, "runCardChange", nil)
+}
+
+// RunCardResumed says "Routine, run again after it was turned on"
+// in the language the app shows.
+//
+// Over the card of a run in the chat.
+func RunCardResumed() string {
+	return Catalog.Say("runCardResumed", nil)
+}
+
+// RunCardResumed says "Routine, run again after it was turned on"
+// in the language of msgs.
+//
+// Over the card of a run in the chat.
+func (msgs Messages) RunCardResumed() string {
+	return Catalog.Format(msgs.locale, "runCardResumed", nil)
 }
 
 // RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}"

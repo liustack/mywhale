@@ -24,6 +24,9 @@ const (
 
 // AskText says what a card asks for, on one line.
 func AskText(a Ask) string {
+	if r := a.Routine; r != nil {
+		return fmt.Sprintf("turning on your routine %q again, which was turned off after %d runs in a row failed", cut(oneLine(r.Title), gistValue), r.Times)
+	}
 	why := cut(noSecrets(a.Text), gistLine)
 	if a.Kind == askQuestion {
 		return why

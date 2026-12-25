@@ -260,6 +260,12 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	case engine.AskSkill:
 		l.laySkill(&r, a, now)
 		args = nil
+	case engine.AskRoutine:
+		args = nil
+		if s := a.Routine; s != nil {
+			r.Title = locales.RoutineStopped(s.Title)
+			r.Stopped = &approvals.Stopped{Routine: s.ID, Name: s.Title, Since: s.Since, Times: s.Times, Why: oneLine(came(s.Last))}
+		}
 	default:
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true

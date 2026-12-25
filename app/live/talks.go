@@ -164,6 +164,8 @@ func (t talks) Retry(_, entry int64) error {
 	return plain(t.l.eng.Retry(t.l.ctx, entry))
 }
 
+func (t talks) Private(path string) bool { return t.l.eng.Private(path) }
+
 func (t talks) Undo(_, entry int64) error {
 	return t.l.using(func() error { return t.l.eng.UndoMemory(t.l.ctx, entry) })
 }
@@ -254,7 +256,7 @@ func (t *talk) attachments(m engine.Message) []chat.Attachment {
 	}
 	as := make([]chat.Attachment, len(m.Attachments))
 	for i, a := range m.Attachments {
-		as[i] = chat.Attachment{Name: a.Name, Path: a.Path, Size: a.Size}
+		as[i] = chat.Attachment{Name: a.Name, Path: a.Path, Size: a.Size, Folder: a.MIME == engine.FolderMIME}
 		if strings.HasPrefix(a.MIME, "image/") && a.Size < largest {
 			as[i].Image, _ = os.ReadFile(a.Path) // 文件没了就当普通文件显示，名字还在
 		}
@@ -264,6 +266,7 @@ func (t *talk) attachments(m engine.Message) []chat.Attachment {
 }
 
 // keep 把附件收进这头鲸鱼的文件夹。你之后挪走、改掉原来那份，对话里的还是你给它的那份。
+// 文件夹不收，只记在哪。
 func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, error) {
 	if len(as) == 0 {
 		return nil, nil
@@ -285,6 +288,10 @@ func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, e
 func keepIn(inbox string, as []chat.Attachment) ([]engine.Attachment, error) {
 	out := make([]engine.Attachment, len(as))
 	for i, a := range as {
+		if a.Folder { // 抄一份可能很大，而且你要它看的就是那一个
+			out[i] = engine.Attachment{Name: a.Name, Path: a.Path, MIME: engine.FolderMIME}
+			continue
+		}
 		path, err := place(inbox, a)
 		if err != nil {
 			return nil, told{func() string { return locales.ErrorAttach(a.Name, err.Error()) }, err}

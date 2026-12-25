@@ -38,6 +38,7 @@ type World struct {
 	now  func() time.Time
 	next int64
 	dir  string // 说到的文件都在这下面
+	own  string // 应用自己的文件夹
 
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
@@ -512,6 +513,13 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	return nil
 }
 
+// Keep 说应用自己的东西在 dir 里。
+func (w *World) Keep(dir string) { w.own = dir }
+
+func (t talks) Private(path string) bool {
+	return t.w.own != "" && strings.HasPrefix(path+"/", t.w.own+"/")
+}
+
 // settle 定下一句话送到没有。送到了就开始回。
 func (t talks) settle(whale, id int64, ok bool) {
 	w := t.w
@@ -696,6 +704,19 @@ func (d desk) draftOn(id int64) (draft int64) {
 
 func (d desk) Approve(id int64) error {
 	d.w.accept(id)
+	d.w.mu.Lock()
+	var on int64
+	for _, it := range d.w.pending() {
+		if it.Request != nil && it.Request.ID == id && it.Request.Stopped != nil {
+			on = it.Request.Stopped.Routine
+		}
+	}
+	d.w.mu.Unlock()
+	if on != 0 {
+		if err := (routineBook{d.w}).SetPaused(on, false); err != nil {
+			return err
+		}
+	}
 	return d.decide(id, approvals.Approved)
 }
 func (d desk) Deny(id int64) error { return d.decide(id, approvals.Denied) }
