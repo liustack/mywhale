@@ -29,13 +29,20 @@ func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.Memor
 	}
 	out := make([]tools.FoundMemory, len(hits))
 	for i, h := range hits {
-		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Loose: loose(h.Match)}
+		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.Stem)}
 	}
 	return out, nil
 }
 
-// loose says that a result does not have all the words searched for.
-func loose(m search.Match) bool { return m != search.Phrase && m != search.All }
+func fit(m search.Match, stem bool) tools.Fit {
+	switch {
+	case m != search.Phrase && m != search.All:
+		return tools.SomeWords
+	case stem:
+		return tools.OtherForm
+	}
+	return tools.AsTyped
+}
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
 	ev, err := b.e.evidence(ctx, c, "memory_write")
@@ -255,7 +262,7 @@ func join(all []tools.Passage, p tools.Passage) []tools.Passage {
 
 // hitLine is a result of a search, with the part that matches of a long one.
 func hitLine(h whale.SearchResult) tools.Line {
-	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Loose: loose(h.Match)}
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: fit(h.Match, h.Stem)}
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}

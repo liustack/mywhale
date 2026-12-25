@@ -17,7 +17,7 @@ import (
 type Hit struct {
 	Memory Memory
 	Match  search.Match
-	Stem   bool // it has a word of the text only in another form
+	Stem   bool // it has all the words, but one or more only in another form
 }
 
 // Search finds what a whale can see, its own memories and the profile, leaving

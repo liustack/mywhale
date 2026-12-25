@@ -104,7 +104,7 @@ type SearchQuery struct {
 type SearchResult struct {
 	Message Message
 	Match   search.Match // how close it is
-	Stem    bool         // it has a word of the text only in another form
+	Stem    bool         // it has all the words, but one or more only in another form
 	// Snippet is the part of it that fits best, or all of a message no longer
 	// than that.
 	Snippet []search.Part

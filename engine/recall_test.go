@@ -38,10 +38,13 @@ import (
 //	some words marked   15/15   0/4   12/12   4/9    3/4   21/21   3/3    0/0   15/15  1352     6
 //	other forms found   15/15   0/4   12/12   4/9    3/4   21/21   3/3   14/14  15/15  1332     6
 //	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
+//	other forms marked  15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1350     6
 //
 // Other forms of a word come after the word as it was typed (db.Level).
 // Without that settings.json comes before what has the word setting itself, and
-// one of the exact ones is lost.
+// one of the exact ones is lost. Where nothing has the words as they were
+// searched and another form was found, it was right all 14 times, so a search does
+// not begin with a warning then.
 //
 // Best first loses pastes that have only some of the words: the longer a
 // message, the less BM25 thinks of a word in it. The one that no other rivals in

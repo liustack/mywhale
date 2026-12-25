@@ -11,7 +11,7 @@ func (s *Server) addMemoryTools() {
 	add(s, "memory_search",
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
-			"A result marked "+loose+" does not have all your words and may be about something else. "+
+			"A result marked "+someWords+" does not have all your words and may be about something else, one marked "+otherForm+" has one of them only in another form: decided for decide, but also io for iOS. "+
 			"Resident memories are already in your context with their numbers, no need to search for those. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
@@ -38,11 +38,11 @@ func (s *Server) addMemoryTools() {
 				return "No memory matches. " + next, nil
 			}
 			var lines []string
-			if !slices.ContainsFunc(found, func(m FoundMemory) bool { return !m.Loose }) {
+			if !slices.ContainsFunc(found, func(m FoundMemory) bool { return m.Fit != SomeWords }) {
 				lines = append(lines, "No memory has all of your words, only some of them. If none of these is about it, go on looking. "+next)
 			}
 			for _, m := range found {
-				lines = append(lines, s.memoryLine(m.Memory, m.Loose))
+				lines = append(lines, s.memoryLine(m.Memory, m.Fit))
 			}
 			return strings.Join(lines, "\n"), nil
 		})
@@ -103,7 +103,7 @@ func (s *Server) addMemoryTools() {
 			if len(r.Near) > 0 {
 				out += "\nYou also remember this, and it still counts:"
 				for _, m := range r.Near {
-					out += "\n" + s.memoryLine(m, false)
+					out += "\n" + s.memoryLine(m, AsTyped)
 				}
 				out += "\nIf what you just saved makes one of these wrong, make the same call again with its number in replaces. If they are only related, leave them."
 			}
@@ -149,8 +149,8 @@ func (s *Server) addMemoryTools() {
 }
 
 // memoryLine is a memory in a list.
-func (s *Server) memoryLine(m Memory, isLoose bool) string {
-	return fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, isLoose), m.traits(), s.date(m.Updated), oneLine(m.Content))
+func (s *Server) memoryLine(m Memory, f Fit) string {
+	return fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, f), m.traits(), s.date(m.Updated), oneLine(m.Content))
 }
 
 var origins = map[string]string{"user": "said by the user", "inferred": "your inference", "external": "from outside content"}
