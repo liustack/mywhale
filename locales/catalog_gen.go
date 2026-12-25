@@ -1279,7 +1279,7 @@ func (msgs Messages) MenuNewWhale() string {
 	return Catalog.Format(msgs.locale, "menuNewWhale", nil)
 }
 
-// MenuEditWhale says "Name and Job…"
+// MenuEditWhale says "Edit Whale…"
 // in the language the app shows.
 //
 // Menu item, opens the dialog that changes a whale.
@@ -1287,7 +1287,7 @@ func MenuEditWhale() string {
 	return Catalog.Say("menuEditWhale", nil)
 }
 
-// MenuEditWhale says "Name and Job…"
+// MenuEditWhale says "Edit Whale…"
 // in the language of msgs.
 //
 // Menu item, opens the dialog that changes a whale.
@@ -2325,7 +2325,7 @@ func (msgs Messages) InspectorAbout() string {
 	return Catalog.Format(msgs.locale, "inspectorAbout", nil)
 }
 
-// InspectorJob says "Job: {job}"
+// InspectorJob says "Looks After: {job}"
 // in the language the app shows.
 //
 // VoiceOver reads this of what the whale takes care of.
@@ -2333,7 +2333,7 @@ func InspectorJob(job string) string {
 	return Catalog.Say("inspectorJob", map[string]any{"job": job})
 }
 
-// InspectorJob says "Job: {job}"
+// InspectorJob says "Looks After: {job}"
 // in the language of msgs.
 //
 // VoiceOver reads this of what the whale takes care of.
@@ -2344,7 +2344,7 @@ func (msgs Messages) InspectorJob(job string) string {
 // InspectorJobEmpty says "Say what it takes care of…"
 // in the language the app shows.
 //
-// In place of the job of a whale that has none yet.
+// In place of what a whale takes care of, when it has nothing yet.
 func InspectorJobEmpty() string {
 	return Catalog.Say("inspectorJobEmpty", nil)
 }
@@ -2352,7 +2352,7 @@ func InspectorJobEmpty() string {
 // InspectorJobEmpty says "Say what it takes care of…"
 // in the language of msgs.
 //
-// In place of the job of a whale that has none yet.
+// In place of what a whale takes care of, when it has nothing yet.
 func (msgs Messages) InspectorJobEmpty() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEmpty", nil)
 }
@@ -2360,7 +2360,7 @@ func (msgs Messages) InspectorJobEmpty() string {
 // InspectorJobEdit says "Edit"
 // in the language the app shows.
 //
-// Shows on hover beside the job.
+// Shows on hover beside what the whale takes care of.
 func InspectorJobEdit() string {
 	return Catalog.Say("inspectorJobEdit", nil)
 }
@@ -2368,7 +2368,7 @@ func InspectorJobEdit() string {
 // InspectorJobEdit says "Edit"
 // in the language of msgs.
 //
-// Shows on hover beside the job.
+// Shows on hover beside what the whale takes care of.
 func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
@@ -2376,7 +2376,7 @@ func (msgs Messages) InspectorJobEdit() string {
 // HelloNoJob says "Tell it what to take care of from now on"
 // in the language the app shows.
 //
-// In the empty chat of a whale without a job.
+// In the empty chat of a whale that takes care of nothing yet.
 func HelloNoJob() string {
 	return Catalog.Say("helloNoJob", nil)
 }
@@ -2384,7 +2384,7 @@ func HelloNoJob() string {
 // HelloNoJob says "Tell it what to take care of from now on"
 // in the language of msgs.
 //
-// In the empty chat of a whale without a job.
+// In the empty chat of a whale that takes care of nothing yet.
 func (msgs Messages) HelloNoJob() string {
 	return Catalog.Format(msgs.locale, "helloNoJob", nil)
 }
@@ -3136,7 +3136,7 @@ func (msgs Messages) WhaleAskName() string {
 // WhaleAskJob says "What does it take care of?"
 // in the language the app shows.
 //
-// Question over the field for the whale’s job.
+// Question over the field for what a new whale takes care of.
 func WhaleAskJob() string {
 	return Catalog.Say("whaleAskJob", nil)
 }
@@ -3144,9 +3144,27 @@ func WhaleAskJob() string {
 // WhaleAskJob says "What does it take care of?"
 // in the language of msgs.
 //
-// Question over the field for the whale’s job.
+// Question over the field for what a new whale takes care of.
 func (msgs Messages) WhaleAskJob() string {
 	return Catalog.Format(msgs.locale, "whaleAskJob", nil)
+}
+
+// WhaleJob says "Looks After"
+// in the language the app shows.
+//
+// Over the field for what a whale takes care of, in the dialog that changes
+// one.
+func WhaleJob() string {
+	return Catalog.Say("whaleJob", nil)
+}
+
+// WhaleJob says "Looks After"
+// in the language of msgs.
+//
+// Over the field for what a whale takes care of, in the dialog that changes
+// one.
+func (msgs Messages) WhaleJob() string {
+	return Catalog.Format(msgs.locale, "whaleJob", nil)
 }
 
 // WhaleAskJobHint says "You can leave this for later"
@@ -3293,584 +3311,54 @@ func (msgs Messages) WhaleEveryoneDetail() string {
 	return Catalog.Format(msgs.locale, "whaleEveryoneDetail", nil)
 }
 
-// StarterNoJob1 says "Look after my Downloads folder and sort it every Sunday evening"
+// StarterTrip says "Plan five days in Tokyo at the end of March"
 // in the language the app shows.
 //
-// A suggestion in the empty chat of a whale without a job. The user sends
-// it as is.
-func StarterNoJob1() string {
-	return Catalog.Say("starterNoJob1", nil)
+// One of the three examples in the empty chat of a whale that takes care of
+// nothing yet. A click puts it in the message box, the user sends it as is.
+func StarterTrip() string {
+	return Catalog.Say("starterTrip", nil)
 }
 
-// StarterNoJob1 says "Look after my Downloads folder and sort it every Sunday evening"
+// StarterTrip says "Plan five days in Tokyo at the end of March"
 // in the language of msgs.
 //
-// A suggestion in the empty chat of a whale without a job. The user sends
-// it as is.
-func (msgs Messages) StarterNoJob1() string {
-	return Catalog.Format(msgs.locale, "starterNoJob1", nil)
+// One of the three examples in the empty chat of a whale that takes care of
+// nothing yet. A click puts it in the message box, the user sends it as is.
+func (msgs Messages) StarterTrip() string {
+	return Catalog.Format(msgs.locale, "starterTrip", nil)
 }
 
-// StarterNoJob2 says "Edit what I write from now on: shorter, without losing the meaning"
-// in the language the app shows.
-//
-// As above.
-func StarterNoJob2() string {
-	return Catalog.Say("starterNoJob2", nil)
-}
-
-// StarterNoJob2 says "Edit what I write from now on: shorter, without losing the meaning"
-// in the language of msgs.
-//
-// As above.
-func (msgs Messages) StarterNoJob2() string {
-	return Catalog.Format(msgs.locale, "starterNoJob2", nil)
-}
-
-// StarterNoJob3 says "Every morning, give me the news that matters on one page"
+// StarterAccounts says "Go over my accounts at the end of every month"
 // in the language the app shows.
 //
 // As above.
-func StarterNoJob3() string {
-	return Catalog.Say("starterNoJob3", nil)
+func StarterAccounts() string {
+	return Catalog.Say("starterAccounts", nil)
 }
 
-// StarterNoJob3 says "Every morning, give me the news that matters on one page"
+// StarterAccounts says "Go over my accounts at the end of every month"
 // in the language of msgs.
 //
 // As above.
-func (msgs Messages) StarterNoJob3() string {
-	return Catalog.Format(msgs.locale, "starterNoJob3", nil)
+func (msgs Messages) StarterAccounts() string {
+	return Catalog.Format(msgs.locale, "starterAccounts", nil)
 }
 
-// StarterJob1 says "Your job is “{job}”. Ask me three questions first, then start"
-// in the language the app shows.
-//
-// A suggestion for a job the app has no ready ones for. job is what the
-// user wrote.
-func StarterJob1(job string) string {
-	return Catalog.Say("starterJob1", map[string]any{"job": job})
-}
-
-// StarterJob1 says "Your job is “{job}”. Ask me three questions first, then start"
-// in the language of msgs.
-//
-// A suggestion for a job the app has no ready ones for. job is what the
-// user wrote.
-func (msgs Messages) StarterJob1(job string) string {
-	return Catalog.Format(msgs.locale, "starterJob1", map[string]any{"job": job})
-}
-
-// StarterJob2 says "Your job is “{job}”. List what you’d do for me every day and every week"
+// StarterPractice says "Practice Spanish with me for 20 minutes a day"
 // in the language the app shows.
 //
 // As above.
-func StarterJob2(job string) string {
-	return Catalog.Say("starterJob2", map[string]any{"job": job})
+func StarterPractice() string {
+	return Catalog.Say("starterPractice", nil)
 }
 
-// StarterJob2 says "Your job is “{job}”. List what you’d do for me every day and every week"
+// StarterPractice says "Practice Spanish with me for 20 minutes a day"
 // in the language of msgs.
 //
 // As above.
-func (msgs Messages) StarterJob2(job string) string {
-	return Catalog.Format(msgs.locale, "starterJob2", map[string]any{"job": job})
-}
-
-// StarterJob3 says "Your job is “{job}”. Pick one small thing and finish it today"
-// in the language the app shows.
-//
-// As above.
-func StarterJob3(job string) string {
-	return Catalog.Say("starterJob3", map[string]any{"job": job})
-}
-
-// StarterJob3 says "Your job is “{job}”. Pick one small thing and finish it today"
-// in the language of msgs.
-//
-// As above.
-func (msgs Messages) StarterJob3(job string) string {
-	return Catalog.Format(msgs.locale, "starterJob3", map[string]any{"job": job})
-}
-
-// StarterTranslate1 says "Translate the file I drop in, and make it read like it was written that way"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterTranslate1() string {
-	return Catalog.Say("starterTranslate1", nil)
-}
-
-// StarterTranslate1 says "Translate the file I drop in, and make it read like it was written that way"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterTranslate1() string {
-	return Catalog.Format(msgs.locale, "starterTranslate1", nil)
-}
-
-// StarterTranslate2 says "Make a list of our usual terms first, then always follow it"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterTranslate2() string {
-	return Catalog.Say("starterTranslate2", nil)
-}
-
-// StarterTranslate2 says "Make a list of our usual terms first, then always follow it"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterTranslate2() string {
-	return Catalog.Format(msgs.locale, "starterTranslate2", nil)
-}
-
-// StarterTranslate3 says "Check this translation against the original and list what’s missing or wrong"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterTranslate3() string {
-	return Catalog.Say("starterTranslate3", nil)
-}
-
-// StarterTranslate3 says "Check this translation against the original and list what’s missing or wrong"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterTranslate3() string {
-	return Catalog.Format(msgs.locale, "starterTranslate3", nil)
-}
-
-// StarterLanguage1 says "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterLanguage1() string {
-	return Catalog.Say("starterLanguage1", nil)
-}
-
-// StarterLanguage1 says "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterLanguage1() string {
-	return Catalog.Format(msgs.locale, "starterLanguage1", nil)
-}
-
-// StarterLanguage2 says "I’ll say something. Pick three things that sound off and tell me how to say them"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterLanguage2() string {
-	return Catalog.Say("starterLanguage2", nil)
-}
-
-// StarterLanguage2 says "I’ll say something. Pick three things that sound off and tell me how to say them"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterLanguage2() string {
-	return Catalog.Format(msgs.locale, "starterLanguage2", nil)
-}
-
-// StarterLanguage3 says "Practice with me for ten minutes every morning at nine"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterLanguage3() string {
-	return Catalog.Say("starterLanguage3", nil)
-}
-
-// StarterLanguage3 says "Practice with me for ten minutes every morning at nine"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterLanguage3() string {
-	return Catalog.Format(msgs.locale, "starterLanguage3", nil)
-}
-
-// StarterMoney1 says "Check this month’s bills against the bank statement and list what doesn’t match"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMoney1() string {
-	return Catalog.Say("starterMoney1", nil)
-}
-
-// StarterMoney1 says "Check this month’s bills against the bank statement and list what doesn’t match"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMoney1() string {
-	return Catalog.Format(msgs.locale, "starterMoney1", nil)
-}
-
-// StarterMoney2 says "When a new invoice lands in the folder, write down the date, the amount and who it’s from"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMoney2() string {
-	return Catalog.Say("starterMoney2", nil)
-}
-
-// StarterMoney2 says "When a new invoice lands in the folder, write down the date, the amount and who it’s from"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMoney2() string {
-	return Catalog.Format(msgs.locale, "starterMoney2", nil)
-}
-
-// StarterMoney3 says "Add up this month’s spending by category and mark what went up"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMoney3() string {
-	return Catalog.Say("starterMoney3", nil)
-}
-
-// StarterMoney3 says "Add up this month’s spending by category and mark what went up"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMoney3() string {
-	return Catalog.Format(msgs.locale, "starterMoney3", nil)
-}
-
-// StarterWatch1 says "See if the last run passed. If it didn’t, tell me which step failed"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWatch1() string {
-	return Catalog.Say("starterWatch1", nil)
-}
-
-// StarterWatch1 says "See if the last run passed. If it didn’t, tell me which step failed"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWatch1() string {
-	return Catalog.Format(msgs.locale, "starterWatch1", nil)
-}
-
-// StarterWatch2 says "Check every morning at eight, and don’t bother me if all is well"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWatch2() string {
-	return Catalog.Say("starterWatch2", nil)
-}
-
-// StarterWatch2 says "Check every morning at eight, and don’t bother me if all is well"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWatch2() string {
-	return Catalog.Format(msgs.locale, "starterWatch2", nil)
-}
-
-// StarterWatch3 says "Group last week’s problems by cause and say which to fix first"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWatch3() string {
-	return Catalog.Say("starterWatch3", nil)
-}
-
-// StarterWatch3 says "Group last week’s problems by cause and say which to fix first"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWatch3() string {
-	return Catalog.Format(msgs.locale, "starterWatch3", nil)
-}
-
-// StarterCode1 says "Read this project and explain how it’s put together in ten sentences"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterCode1() string {
-	return Catalog.Say("starterCode1", nil)
-}
-
-// StarterCode1 says "Read this project and explain how it’s put together in ten sentences"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterCode1() string {
-	return Catalog.Format(msgs.locale, "starterCode1", nil)
-}
-
-// StarterCode2 says "Find the three places that need tests most, and say why"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterCode2() string {
-	return Catalog.Say("starterCode2", nil)
-}
-
-// StarterCode2 says "Find the three places that need tests most, and say why"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterCode2() string {
-	return Catalog.Format(msgs.locale, "starterCode2", nil)
-}
-
-// StarterCode3 says "Run the tests. If any fail, explain why before you change anything"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterCode3() string {
-	return Catalog.Say("starterCode3", nil)
-}
-
-// StarterCode3 says "Run the tests. If any fail, explain why before you change anything"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterCode3() string {
-	return Catalog.Format(msgs.locale, "starterCode3", nil)
-}
-
-// StarterMail1 says "Write a polite reply to the email I drop in, and show me first"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMail1() string {
-	return Catalog.Say("starterMail1", nil)
-}
-
-// StarterMail1 says "Write a polite reply to the email I drop in, and show me first"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMail1() string {
-	return Catalog.Format(msgs.locale, "starterMail1", nil)
-}
-
-// StarterMail2 says "Write a reminder to someone who hasn’t replied, without making it awkward"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMail2() string {
-	return Catalog.Say("starterMail2", nil)
-}
-
-// StarterMail2 says "Write a reminder to someone who hasn’t replied, without making it awkward"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMail2() string {
-	return Catalog.Format(msgs.locale, "starterMail2", nil)
-}
-
-// StarterMail3 says "Put the questions we keep getting, and the answers, on one page"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterMail3() string {
-	return Catalog.Say("starterMail3", nil)
-}
-
-// StarterMail3 says "Put the questions we keep getting, and the answers, on one page"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterMail3() string {
-	return Catalog.Format(msgs.locale, "starterMail3", nil)
-}
-
-// StarterResearch1 says "Look into what I tell you, and give me the three sources you trust most"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterResearch1() string {
-	return Catalog.Say("starterResearch1", nil)
-}
-
-// StarterResearch1 says "Look into what I tell you, and give me the three sources you trust most"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterResearch1() string {
-	return Catalog.Format(msgs.locale, "starterResearch1", nil)
-}
-
-// StarterResearch2 says "Every Monday morning, put the news of my field on one page"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterResearch2() string {
-	return Catalog.Say("starterResearch2", nil)
-}
-
-// StarterResearch2 says "Every Monday morning, put the news of my field on one page"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterResearch2() string {
-	return Catalog.Format(msgs.locale, "starterResearch2", nil)
-}
-
-// StarterResearch3 says "Read the documents I drop in and list where they disagree"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterResearch3() string {
-	return Catalog.Say("starterResearch3", nil)
-}
-
-// StarterResearch3 says "Read the documents I drop in and list where they disagree"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterResearch3() string {
-	return Catalog.Format(msgs.locale, "starterResearch3", nil)
-}
-
-// StarterWriting1 says "Cut the piece I drop in to half its length without losing the meaning"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWriting1() string {
-	return Catalog.Say("starterWriting1", nil)
-}
-
-// StarterWriting1 says "Cut the piece I drop in to half its length without losing the meaning"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWriting1() string {
-	return Catalog.Format(msgs.locale, "starterWriting1", nil)
-}
-
-// StarterWriting2 says "Find the three clumsiest sentences in this and show me better ones"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWriting2() string {
-	return Catalog.Say("starterWriting2", nil)
-}
-
-// StarterWriting2 says "Find the three clumsiest sentences in this and show me better ones"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWriting2() string {
-	return Catalog.Format(msgs.locale, "starterWriting2", nil)
-}
-
-// StarterWriting3 says "Write an opening for this in the way I usually write"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterWriting3() string {
-	return Catalog.Say("starterWriting3", nil)
-}
-
-// StarterWriting3 says "Write an opening for this in the way I usually write"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterWriting3() string {
-	return Catalog.Format(msgs.locale, "starterWriting3", nil)
-}
-
-// StarterReport1 says "Turn the meeting notes I drop in into a to-do list with names on it"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterReport1() string {
-	return Catalog.Say("starterReport1", nil)
-}
-
-// StarterReport1 says "Turn the meeting notes I drop in into a to-do list with names on it"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterReport1() string {
-	return Catalog.Format(msgs.locale, "starterReport1", nil)
-}
-
-// StarterReport2 says "Every weekday at 5 PM, write up what happened today and show me"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterReport2() string {
-	return Catalog.Say("starterReport2", nil)
-}
-
-// StarterReport2 says "Every weekday at 5 PM, write up what happened today and show me"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterReport2() string {
-	return Catalog.Format(msgs.locale, "starterReport2", nil)
-}
-
-// StarterReport3 says "Draft a weekly report from what we talked about this week"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterReport3() string {
-	return Catalog.Say("starterReport3", nil)
-}
-
-// StarterReport3 says "Draft a weekly report from what we talked about this week"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterReport3() string {
-	return Catalog.Format(msgs.locale, "starterReport3", nil)
-}
-
-// StarterFiles1 says "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterFiles1() string {
-	return Catalog.Say("starterFiles1", nil)
-}
-
-// StarterFiles1 says "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterFiles1() string {
-	return Catalog.Format(msgs.locale, "starterFiles1", nil)
-}
-
-// StarterFiles2 says "Find duplicate files and list them, but don’t delete any"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterFiles2() string {
-	return Catalog.Say("starterFiles2", nil)
-}
-
-// StarterFiles2 says "Find duplicate files and list them, but don’t delete any"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterFiles2() string {
-	return Catalog.Format(msgs.locale, "starterFiles2", nil)
-}
-
-// StarterFiles3 says "Sort my Downloads folder every Sunday evening"
-// in the language the app shows.
-//
-// Suggestion.
-func StarterFiles3() string {
-	return Catalog.Say("starterFiles3", nil)
-}
-
-// StarterFiles3 says "Sort my Downloads folder every Sunday evening"
-// in the language of msgs.
-//
-// Suggestion.
-func (msgs Messages) StarterFiles3() string {
-	return Catalog.Format(msgs.locale, "starterFiles3", nil)
+func (msgs Messages) StarterPractice() string {
+	return Catalog.Format(msgs.locale, "starterPractice", nil)
 }
 
 // SettingsLabel says "Settings"

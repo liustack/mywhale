@@ -59,7 +59,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"spending":        pane(app.PaneSpending, 0, true, nil),
 		"spending-empty":  pane(app.PaneSpending, 0, true, (*fake.World).Bare),
 		"spending-over": pane(app.PaneSpending, 0, true, func(w *fake.World) {
-			w.Spend(fake.Scout, "把近几年的论文全部读一遍", 21_300_000, 1_250_000)
+			w.Spend(fake.Tokyo, "把近几年的东京游记全部读一遍", 21_300_000, 1_250_000)
 		}, func(t *testing.T, d *drawer) {
 			d.write(t, locales.SpendingField(locales.SpendingLimitTask()), "a lot")
 			d.Key(0, ui.KeyEnter)
@@ -122,7 +122,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			return open(t, setup{lang: tag, history: 40}).Tester
 		}},
 		"main-delete": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
-			d := open(t, setup{lang: tag, saved: app.Saved{Whale: fake.Ledger}})
+			d := open(t, setup{lang: tag, saved: app.Saved{Whale: fake.Accounts}})
 			if !d.command(t, "delete") {
 				t.Fatal("这头鲸鱼应当删得掉")
 			}
@@ -162,16 +162,16 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	talk := func(t *testing.T, tag string, whale int64) *desk {
 		return open(t, setup{lang: tag, w: theme.WindowWidth, h: high, still: true, saved: app.Saved{Whale: whale}})
 	}
-	for name, whale := range map[string]int64{"main": fake.Main, "ledger": fake.Ledger, "writer": fake.Writer, "scout": fake.Scout, "keeper": fake.Keeper, "newborn": fake.Newborn} {
+	for name, whale := range map[string]int64{"main": fake.Main, "ledger": fake.Accounts, "writer": fake.Release, "scout": fake.Tokyo, "keeper": fake.Builds, "newborn": fake.Newborn} {
 		screens["chat-"+name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester { return talk(t, tag, whale).Tester }}
 	}
 	// 窗口最小、字号最大，输入区和卡片上的按钮放不放得下。
 	screens["chat-smallest"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 		largest := theme.TextSizes[len(theme.TextSizes)-1]
-		return open(t, setup{lang: tag, w: theme.WindowMinWidth, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Writer, TextSize: largest}}).Tester
+		return open(t, setup{lang: tag, w: theme.WindowMinWidth, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Release, TextSize: largest}}).Tester
 	}}
 	screens["chat-steps"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
-		d := talk(t, tag, fake.Ledger)
+		d := talk(t, tag, fake.Accounts)
 		d.click(t, locales.StepReadFailed("12 月对账单.pdf")) // 列表的行也叫这个名字，点里面那颗按钮
 		return d.Tester
 	}}
@@ -229,12 +229,12 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.Type("周报")
 	})
 	screens["whale-new"] = at(fake.Main, command("new"))
-	screens["whale-edit"] = at(fake.Writer, command("rename"))
+	screens["whale-edit"] = at(fake.Release, command("rename"))
 	screens["leaf-files"] = at(fake.Main, command("files"))
 	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })
-	screens["leaf-skills"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
-	screens["leaf-connectors"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
-	screens["leaf-memory"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
+	screens["leaf-skills"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
+	screens["leaf-connectors"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
+	screens["leaf-memory"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
 	// 长活的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
 	said := func(t *testing.T, tag string) {
 		apptest.In(t, tag)
@@ -261,11 +261,11 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		whale int64
 		open  []int64
 	}{
-		"tasks-running": {whale: fake.Scout},
-		"tasks-checked": {fake.Main, []int64{fake.TaskRelease}},
-		"tasks-claimed": {fake.Linguist, []int64{fake.TaskClaimed}},
-		"tasks-failed":  {fake.Ledger, []int64{fake.TaskFailed, fake.TaskLost}},
-		"tasks-asking":  {whale: fake.Keeper},
+		"tasks-running": {whale: fake.Tokyo},
+		"tasks-checked": {fake.Main, []int64{fake.TaskReadme}},
+		"tasks-claimed": {fake.Practice, []int64{fake.TaskClaimed}},
+		"tasks-failed":  {fake.Accounts, []int64{fake.TaskFailed, fake.TaskLost}},
+		"tasks-asking":  {whale: fake.Builds},
 	} {
 		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			d := tall(t, tag, c.whale)
@@ -284,21 +284,21 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			return d.Tester
 		}}
 	}
-	routine("routine-detail", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "看夜里的构建") })
-	routine("routine-over", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "Release Notes Digest") })
-	routine("routine-delete", fake.Keeper, func(t *testing.T, d *desk) {
-		d.tap(t, "看夜里的构建")
+	routine("routine-detail", fake.Builds, func(t *testing.T, d *desk) { d.tap(t, "跑一遍构建") })
+	routine("routine-over", fake.Builds, func(t *testing.T, d *desk) { d.tap(t, "Dependency Digest") })
+	routine("routine-delete", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, "跑一遍构建")
 		d.tap(t, locales.RoutineDelete())
 	})
-	routine("routine-edit", fake.Keeper, func(t *testing.T, d *desk) {
-		d.tap(t, "Release Notes Digest")
+	routine("routine-edit", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, "Dependency Digest")
 		d.tap(t, locales.RoutineRaise())
 	})
 	for name, rhythm := range map[string]func() string{
 		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
 		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,
 	} {
-		routine(name, fake.Keeper, func(t *testing.T, d *desk) {
+		routine(name, fake.Builds, func(t *testing.T, d *desk) {
 			d.tap(t, locales.RoutineAdd())
 			if rhythm != nil {
 				d.tap(t, locales.RoutineFormWhen())
@@ -311,9 +311,9 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
-			who := fake.Linguist
+			who := fake.Practice
 			if p.Alone() {
-				who = fake.Ledger
+				who = fake.Accounts
 			}
 			d := open(t, setup{lang: tag, saved: app.Saved{Whale: who}})
 			d.world.SetProblem(p)

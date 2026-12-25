@@ -46,9 +46,9 @@ func screens(tall bool) []screen {
 	names := []struct {
 		id   int64
 		name string
-	}{{fake.Ledger, "账房"}, {fake.Main, "小鲸"}, {fake.Writer, "写手"}, {fake.Scout, "资料员"}, {fake.Linguist, "译员"}, {fake.Keeper, "守夜人"}, {fake.Newborn, "Coach"}}
+	}{{fake.Accounts, "每月对账"}, {fake.Main, "小鲸"}, {fake.Release, "1.4 发版"}, {fake.Tokyo, "东京之行"}, {fake.Practice, "练口语"}, {fake.Builds, "夜里的构建"}, {fake.Newborn, "Podcast"}}
 	for _, k := range names {
-		out = append(out, screen{name: k.name + "的对话", whale: k.id, show: func(t testing.TB, w *fake.World) *ui.Tester { return window(w, k.id, t, nil) }})
+		out = append(out, screen{name: k.name + "的对话", whale: k.id, odd: k.id == fake.Newborn, show: func(t testing.TB, w *fake.World) *ui.Tester { return window(w, k.id, t, nil) }})
 	}
 	add := func(name string, whale int64, do func(d *desk, t testing.TB)) {
 		out = append(out, screen{name: name, whale: whale, show: func(t testing.TB, w *fake.World) *ui.Tester {
@@ -65,20 +65,20 @@ func screens(tall bool) []screen {
 	out = append(out, screen{name: "等你处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
-	add("右栏：长活的经过", fake.Scout, func(d *desk, t testing.TB) {
+	add("右栏：长活的经过", fake.Tokyo, func(d *desk, t testing.TB) {
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
 		d.Advance(time.Second)
 	})
-	add("右栏：例行任务", fake.Keeper, tap("看夜里的构建"))
+	add("右栏：例行任务", fake.Builds, tap("跑一遍构建"))
 	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))
-	add("右栏：连接器", fake.Ledger, tap("连接器"))
+	add("右栏：连接器", fake.Accounts, tap("连接器"))
 	add("搜索面板", fake.Main, func(d *desk, t testing.TB) { d.press(ui.Cmd, ui.KeyK) })
 	add("搜索面板，打了字", fake.Main, func(d *desk, t testing.TB) { d.press(ui.Cmd, ui.KeyK); d.Type("账"); d.Advance(settle) })
 
 	for _, p := range []health.Problem{health.SignedOut, health.Offline, health.OutOfCredit, health.WhaleBroken, health.NoSearch, health.Uploaded, health.Missing} {
-		add("出了事："+string(p), fake.Ledger, func(d *desk, t testing.TB) { d.world.SetProblem(p); d.Advance(settle) })
+		add("出了事："+string(p), fake.Accounts, func(d *desk, t testing.TB) { d.world.SetProblem(p); d.Advance(settle) })
 		out[len(out)-1].own = p == health.Uploaded
 	}
 

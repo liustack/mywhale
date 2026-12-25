@@ -32,7 +32,7 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		words := func(n engine.Notification) (title, text string) { return n.Whale, n.About[0].Title }
 		go h.run(ctx, words, func(on bool) { told = append(told, on) })
 		a := engine.Notification{Kind: engine.NotifyNeedsYou, Whale: "小鲸", About: []engine.About{{Title: "要推标签"}}, WhaleID: 3, MessageID: 40, TaskID: 5}
-		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "账房", About: []engine.About{{Title: "好了"}}, WhaleID: 4}
+		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "每月对账", About: []engine.About{{Title: "好了"}}, WhaleID: 4}
 		for _, n := range []engine.Notification{a, b} {
 			if err := h.Notify(ctx, n); err != nil {
 				t.Fatal(err)

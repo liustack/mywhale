@@ -121,16 +121,19 @@ func (w *Window) pageWidth() float32 {
 }
 
 // lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在该在的中线上。
-func (w *Window) lean() float32 {
+func (w *Window) lean() float32 { return w.sides[1].room() - w.pull(w.sides[1].at.Get()) }
+
+// pull 是右栏开到 at 那么多时，对话右边实际让出多宽，中线往左挪它的一半。
+func (w *Window) pull(at float32) float32 {
 	right := w.sides[1]
 	if !right.fits() {
 		return 0
 	}
-	room, wide := right.room(), right.width()
+	room, wide := right.roomAt(at), right.width()
 	if w.leaf.aside.Get() { // 就为了不动对话才开在空处的
-		return room - right.whole(2*w.yield(room))
+		return right.whole(2 * w.yield(room))
 	}
-	return room - right.whole(2*w.yield(wide)*room/wide)
+	return right.whole(2 * w.yield(wide) * room / wide)
 }
 
 // binds 让画着的那一页跟着该开的走：打开当场换上，关掉的等它滑出去再撤。

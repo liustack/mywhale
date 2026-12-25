@@ -230,13 +230,13 @@ func TestRoutineDetail(t *testing.T) {
 func TestRoutineStoppedAtItsLimit(t *testing.T) {
 	const digest = 962
 	b := &book{}
-	tt, d := stand(t, b, fake.Keeper, digest, nil)
+	tt, d := stand(t, b, fake.Builds, digest, nil)
 	if !tt.HasText("上次到上限停了，周一 08:30 再做") {
 		t.Errorf("没说下次什么时候：%q", tt.Texts())
 	}
 	tap(t, tt, "调高上限…")
 	tap(t, tt, "存储")
-	if got := one(b, fake.Keeper, digest).Spec.Limit; got != 1_000_000 {
+	if got := one(b, fake.Builds, digest).Spec.Limit; got != 1_000_000 {
 		t.Errorf("上限调到了 %d", got)
 	}
 	if err := d.Book.SetPaused(digest, true); err != nil {

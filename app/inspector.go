@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// inspector 是右侧栏，从上到下：职责、长活、例行任务、产物，最后是它知道的和能用的。空的组不出现。
+// inspector 是右侧栏，从上到下：它管的事、长活、例行任务、产物，最后是它知道的和能用的。空的组不出现。
 // 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
 	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时从工具栏底下起，头上不用再让
@@ -46,7 +46,7 @@ func (w *Window) inspector() {
 	})
 }
 
-// duty 是它替你管什么，一段字，点一下就能改。
+// duty 是它管的事，一段字，点一下就能改。
 func (w *Window) duty(id int64) {
 	ui.DynamicOn(func() string { return w.Roster.Find(id).Duty }, func(duty string) {
 		words, ink, label := duty, theme.Label, locales.InspectorJob(duty)

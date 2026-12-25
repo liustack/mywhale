@@ -31,7 +31,7 @@ func TestTour(t *testing.T) {
 			d.Advance(400 * time.Millisecond)
 			d.shoot(t, "main-"+string(rune('1'+i))+tag)
 		}
-		for name, id := range map[string]int64{"writer": fake.Writer, "scout": fake.Scout, "ledger": fake.Ledger, "keeper": fake.Keeper, "linguist": fake.Linguist, "newborn": fake.Newborn} {
+		for name, id := range map[string]int64{"writer": fake.Release, "scout": fake.Tokyo, "ledger": fake.Accounts, "keeper": fake.Builds, "linguist": fake.Practice, "newborn": fake.Newborn} {
 			at(id).shoot(t, name+tag)
 		}
 		d = at(fake.Main)
@@ -56,9 +56,9 @@ func TestTour(t *testing.T) {
 		d.shoot(t, "find"+tag)
 		for _, p := range []health.Problem{health.Missing, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 			health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoNotices} {
-			d = at(fake.Linguist)
+			d = at(fake.Practice)
 			if p.Alone() {
-				d = at(fake.Ledger)
+				d = at(fake.Accounts)
 			}
 			d.world.SetProblem(p)
 			d.Advance(time.Second)
@@ -75,7 +75,7 @@ func TestTour(t *testing.T) {
 		d.Resize(600, 700)
 		d.Advance(time.Second)
 		d.shoot(t, "slim"+tag)
-		d = at(fake.Scout)
+		d = at(fake.Tokyo)
 		d.Key(ui.Cmd|ui.Alt, ui.KeyS)
 		d.Key(ui.Cmd|ui.Alt, ui.KeyI)
 		d.SetWindowActive(false)
@@ -103,7 +103,7 @@ func TestTourInAction(t *testing.T) {
 		}
 		beat := 500 * time.Millisecond
 
-		d := at(fake.Keeper)
+		d := at(fake.Builds)
 		d.Type("把上周失败的构建按原因分一下，磁盘满的单独列")
 		d.Advance(beat)
 		d.shoot(t, "act-typing"+tag)
@@ -125,7 +125,7 @@ func TestTourInAction(t *testing.T) {
 		d.Advance(beat)
 		d.shoot(t, "act-stopped"+tag)
 
-		d = at(fake.Keeper)
+		d = at(fake.Builds)
 		d.world.RefuseNext()
 		d.Type("今晚多看一次")
 		d.Key(0, ui.KeyEnter)
@@ -133,7 +133,7 @@ func TestTourInAction(t *testing.T) {
 		d.Advance(beat)
 		d.shoot(t, "act-unsent"+tag)
 
-		d = at(fake.Ledger)
+		d = at(fake.Accounts)
 		must(d.Click("没读成 12 月对账单.pdf"))
 		d.Advance(beat)
 		d.shoot(t, "act-steps"+tag)
@@ -156,9 +156,9 @@ func TestTourInAction(t *testing.T) {
 		d.Advance(beat)
 		d.shoot(t, "act-drop"+tag)
 
-		d = at(fake.Linguist)
-		must(d.RightClick("译员。说做完了，文件没核对上"))
-		must(d.ChooseMenuItem("删掉译员…"))
+		d = at(fake.Practice)
+		must(d.RightClick("练口语。说做完了，文件没核对上"))
+		must(d.ChooseMenuItem("删掉练口语…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)
 	}
@@ -176,7 +176,7 @@ func TestTourText(t *testing.T) {
 		d.Scroll(ui.Point{X: 620, Y: 420}, 0, -1200)
 		d.Advance(time.Second)
 		d.shoot(t, "text-back"+tag)
-		d = open(t, setup{history: 40, saved: app.Saved{TextSize: size, Whale: fake.Writer}})
+		d = open(t, setup{history: 40, saved: app.Saved{TextSize: size, Whale: fake.Release}})
 		d.shoot(t, "text-writer"+tag)
 		d.Key(ui.Cmd, ui.KeyK)
 		d.Advance(time.Second)
@@ -203,7 +203,7 @@ func TestTourMotion(t *testing.T) {
 	d = open(t, setup{history: 40})
 	d.Key(ui.Cmd, ui.KeyEnter)
 	film(d, "approve", 3)
-	d = open(t, setup{history: 40, saved: app.Saved{Whale: fake.Keeper}})
+	d = open(t, setup{history: 40, saved: app.Saved{Whale: fake.Builds}})
 	d.Type("今晚多看一次")
 	d.Advance(time.Second)
 	d.Key(0, ui.KeyEnter)

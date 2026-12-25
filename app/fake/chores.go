@@ -160,14 +160,18 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		skipped(65*time.Hour, routines.Overlapped, 0, "上一次还没做完，这次跳过了"))
 	add(Main, 952, routines.Spec{Title: "收拾下载文件夹", Prompt: "把下载文件夹里超过一周没动过的文件按类型分到文件夹里，别删东西。", Trigger: routines.Trigger{Cron: "0 22 * * *"}}, true, "昨晚挪了 14 个文件", true,
 		ran(12*time.Hour, routines.Done, routines.Scheduled, 22000, "昨晚挪了 14 个文件"))
-	late := ran(4*time.Hour, routines.Done, routines.CatchUp, 61000, "错过了 3 次，只补最后一次。都过了")
+	late := ran(4*time.Hour, routines.Done, routines.CatchUp, 61000, "错过了 3 次，只补最后一次。过了")
 	late.Missed = 2
-	add(Keeper, 961, routines.Spec{Title: "看夜里的构建", Prompt: "看一眼最近一次构建过没过，没过就说清哪一步挂了。", Trigger: routines.Trigger{Cron: "0 23 * * *"}}, false, "昨晚 6 次都过了", true,
-		late, ran(28*time.Hour, routines.Done, routines.Scheduled, 58000, "都过了"), skipped(52*time.Hour, routines.Expired, 4, "错过了 5 次，过了期限，没有补"))
-	add(Keeper, 962, routines.Spec{Title: "Release Notes Digest：把关注的 12 个项目的更新说明收成一页", Prompt: "看一遍这 12 个项目这周的更新说明，挑出和我们有关的，一条一句。", Trigger: routines.Trigger{Cron: "30 8 * * 1"}, Limit: 500000}, false, "花到上限，停了", false,
+	add(Builds, 961, routines.Spec{Title: "跑一遍构建", Prompt: "拉下最新的代码跑一遍构建和测试，没过就说清哪一步挂了。", Trigger: routines.Trigger{Cron: "0 23 * * *"}}, false, "昨晚的过了", true,
+		late, ran(28*time.Hour, routines.Done, routines.Scheduled, 58000, "过了"), skipped(52*time.Hour, routines.Expired, 4, "错过了 5 次，过了期限，没有补"))
+	add(Builds, 962, routines.Spec{Title: "Dependency Digest：把用到的 12 个依赖的更新说明收成一页", Prompt: "看一遍这 12 个依赖这周的更新说明，挑出会弄坏构建的，一条一句。", Trigger: routines.Trigger{Cron: "30 8 * * 1"}, Limit: 500000}, false, "花到上限，停了", false,
 		ran(4*day, routines.OverLimit, routines.Scheduled, 500000, "花到上限，停了"), ran(11*day, routines.Failed, routines.Manual, 12000, "没连上网"))
-	add(Ledger, 971, routines.Spec{Title: "新来的发票记一笔", Prompt: "文件夹里来了新发票，就把日期、金额、对方记进流水。", Trigger: routines.Trigger{Folder: "~/文稿/发票", Pattern: "*.pdf"}}, false, "记了 2 张", true,
+	add(Accounts, 971, routines.Spec{Title: "新来的发票记一笔", Prompt: "文件夹里来了新发票，就把日期、金额、对方记进流水。", Trigger: routines.Trigger{Folder: "~/文稿/发票", Pattern: "*.pdf"}}, false, "记了 2 张", true,
 		ran(3*day, routines.Done, routines.Changed, 9000, "记了 2 张"))
+	add(Accounts, 972, routines.Spec{Title: "月底对账", Prompt: "把这个月的对账单和流水对一遍，对不上的逐笔列出来，不猜原因。", Trigger: routines.Trigger{Cron: "0 9 28 * *"}}, false, "11 月的对完了，差 1 笔", true,
+		ran(27*day, routines.Done, routines.Scheduled, 52000, "11 月的对完了，差 1 笔"))
+	add(Practice, 981, routines.Spec{Title: "练二十分钟英语", Prompt: "用英语问我，一次问一句，我答完再问下一句。二十分钟收，说错的地方最后一起讲。", Trigger: routines.Trigger{Cron: "0 20 * * *"}}, false, "昨晚练了，改了 3 处", true,
+		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }
 
 // seedFiles 摆产物：今天、这周、更早的都有，有一个后来不在了，有一个名字特别长。
@@ -176,14 +180,16 @@ func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64, gone bool) {
 		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: "~/文稿/" + name, Size: kb << 10, At: ago(at), Group: group, Gone: gone})
 	}
-	add(Main, 801, artifacts.Today, 28*time.Minute, "发布说明-1.4.md", 5, false)
+	add(Main, 801, artifacts.Today, 28*time.Minute, "README.en.md", 11, false)
 	add(Main, 802, artifacts.ThisWeek, 2*day, "限流实测.csv", 38, false)
 	add(Main, 803, artifacts.ThisWeek, 2*day, "催问邮件.md", 2, false)
 	add(Main, 804, artifacts.ThisWeek, 3*day, "预算对照表 Budget vs Actual 2026 Q4 最终版 v3（含税）.xlsx", 96, false)
 	add(Main, 805, artifacts.Earlier, 9*day, "会议记录-1215.md", 8, false)
 	add(Main, 806, artifacts.Earlier, 16*day, "旧版首页截图.png", 640, true)
 	add(Main, 807, artifacts.Earlier, 30*day, "接口说明-精简版.md", 12, false)
-	add(Linguist, 821, artifacts.Today, 2*time.Hour, "README.en.md", 11, true)
-	add(Linguist, 822, artifacts.Today, 2*time.Hour, "术语表.csv", 3, false)
-	add(Linguist, 823, artifacts.Today, 2*time.Hour, "中英对照.docx", 46, true)
+	add(Release, 811, artifacts.ThisWeek, 25*time.Hour, "发布说明-1.4.md", 5, false)
+	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md", 4, false)
+	add(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11, true)
+	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv", 3, false)
+	add(Practice, 823, artifacts.Today, 2*time.Hour, "原句和改法.docx", 46, true)
 }

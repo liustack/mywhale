@@ -13,12 +13,12 @@ import (
 // TestTourLeaves 拍右栏里推进来的每一页，和它们带出来的小窗口，给人看。
 func TestTourLeaves(t *testing.T) {
 	tour(t, func(tag string, at func(whale int64, w float32) *desk) {
-		d := at(fake.Scout, 0)
+		d := at(fake.Tokyo, 0)
 		d.shoot(t, "task-talk-0-card"+tag)
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[1])
 		d.Advance(time.Second)
 		d.shoot(t, "task-talk-1-open"+tag)
-		d = at(fake.Linguist, 0)
+		d = at(fake.Practice, 0)
 		d.shoot(t, "files-in-talk"+tag)
 		d = at(fake.Main, 0)
 		d.press(ui.Cmd|ui.Shift, ui.KeyI)
@@ -54,9 +54,9 @@ func TestTourLeaves(t *testing.T) {
 		d.press(0, ui.KeyEscape)
 		d.tap(t, "删掉例行任务…")
 		d.shoot(t, "chore-delete"+tag)
-		d = at(fake.Keeper, 0)
+		d = at(fake.Builds, 0)
 		d.shoot(t, "chore-column"+tag)
-		d.tap(t, "Release Notes Digest")
+		d.tap(t, "Dependency Digest")
 		d.shoot(t, "chore-page-long"+tag)
 
 		d = at(fake.Main, 0)
@@ -77,7 +77,7 @@ func TestTourLeaves(t *testing.T) {
 		d.shoot(t, "skill-draft"+tag)
 		d.tap(t, "编辑…")
 		d.shoot(t, "skill-fix"+tag)
-		d = at(fake.Writer, 0)
+		d = at(fake.Release, 0)
 		d.command(t, "learn")
 		d.Advance(time.Second)
 		d.tap(t, "写成")

@@ -20,7 +20,7 @@ type Whale struct {
 	ID      int64
 	Name    string
 	Look    Look   // 长相，新建时定的，改名不变
-	Duty    string // 它的职责，一句话
+	Duty    string // 它管的事，一句话
 	Main    bool   // 主鲸鱼
 	State   State
 	Doing   string // 此刻在做什么，空着就按状态说
@@ -38,7 +38,7 @@ type Pod interface {
 	Watch(fn func()) (stop func())
 	Create(name, duty string, look Look) (Whale, error)
 	Rename(id int64, name string) error
-	// SetDuty 改它的职责，空着就是没定。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
+	// SetDuty 改它管的事，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
 	SetPinned(id int64, on bool) error
 	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。

@@ -41,7 +41,7 @@ func find(all []Whale, id int64) Whale {
 	return Whale{}
 }
 
-// Line 是它此刻的近况：在忙就说在忙什么，不忙就是最新一句，还没说过话就是它的职责。
+// Line 是它此刻的近况：在忙就说在忙什么，不忙就是最新一句，还没说过话就是它管的事。
 func (k Whale) Line() string {
 	switch {
 	case k.State.Busy() && k.Doing != "":
