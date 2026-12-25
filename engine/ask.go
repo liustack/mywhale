@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/task"
@@ -76,7 +77,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 	}
 	g := &questions{askID: w.AskID, left: len(w.Questions)}
 	for i, q := range w.Questions {
-		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices})
+		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi})
 		if err != nil {
 			panic(err) // only strings
 		}
@@ -260,21 +261,37 @@ func (e *Engine) Deny(ctx context.Context, id int64) error {
 	})
 }
 
+// ErrOneAnswer refuses several answers to a question that takes one.
+var ErrOneAnswer = errors.New("engine: this question takes one answer")
+
 // Answer answers a question with one of its choices, or with anything else.
-// The whale goes on once all it asked in one go is answered.
-func (e *Engine) Answer(ctx context.Context, id int64, answer string) error {
+// One with Ask.Multi takes several. The whale goes on once all it asked in one
+// go is answered.
+func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error {
+	answers = slices.DeleteFunc(slices.Clone(answers), func(s string) bool { return s == "" })
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
-		if _, err := e.approvals.Answer(e.ctx, id, answer); err != nil {
+		if len(answers) > 1 {
+			if view, err := viewAsk(r); err != nil {
+				return err
+			} else if !view.Multi {
+				return ErrOneAnswer
+			}
+		}
+		if _, err := e.approvals.Answer(e.ctx, id, strings.Join(answers, "、")); err != nil {
 			return err
 		}
 		a := c.asks[id]
 		c.settle(id)
 		g := a.group
-		if slices.Contains(r.Choices, answer) {
-			g.answers[a.index].Choice = answer
-		} else {
-			g.answers[a.index].Text = answer
+		var own []string
+		for _, s := range answers {
+			if slices.Contains(r.Choices, s) {
+				g.answers[a.index].Choices = append(g.answers[a.index].Choices, s)
+			} else {
+				own = append(own, s)
+			}
 		}
+		g.answers[a.index].Text = strings.Join(own, "\n")
 		if g.left--; g.left == 0 {
 			c.reply(func(ctx context.Context) error { return e.cfg.Harness.Answer(ctx, g.askID, g.answers) })
 		}

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -132,6 +133,8 @@ type asked struct {
 	allow  chan bool
 	answer chan []engine.Answer
 	done   bool
+
+	questions []engine.Question
 }
 
 // NewHarness makes a dsh that is not running. tools gives the tool server its
@@ -498,6 +501,30 @@ func (h *Harness) place(name, dir string) place {
 	return place{preset: name, dir: dir, aside: dir != p.Dir}
 }
 
+func (h *Harness) CloseSession(_ context.Context, id string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ErrGone
+	}
+	s := h.open[id]
+	if s == nil {
+		return engine.ErrNoSession
+	}
+	if s.turn != nil || len(s.jobs) > 0 {
+		h.t.Errorf("dsh: %s was closed while it was at work", id)
+	}
+	delete(h.open, id)
+	return nil
+}
+
+// Open gives the sessions that are open.
+func (h *Harness) Open() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Sorted(maps.Keys(h.open))
+}
+
 func within(path, folder string) bool {
 	return path == folder || strings.HasPrefix(path, strings.TrimSuffix(folder, "/")+"/")
 }
@@ -837,6 +864,14 @@ func (h *Harness) Answer(_ context.Context, askID string, answers []engine.Answe
 		if a.answer == nil {
 			h.t.Errorf("dsh: %s is an approval", askID)
 			return
+		}
+		for i, one := range answers {
+			if q := a.questions[i]; one.QuestionID != q.ID || len(one.Choices) > 1 && !q.Multi || len(one.Choices) == 0 && one.Text == "" ||
+				slices.ContainsFunc(one.Choices, func(l string) bool {
+					return !slices.ContainsFunc(q.Choices, func(c engine.Choice) bool { return c.Label == l })
+				}) {
+				h.t.Errorf("dsh: %+v does not answer %+v", one, q)
+			}
 		}
 		a.answer <- answers
 	})
@@ -1181,7 +1216,7 @@ func (t *Turn) Do(tool, args, reason string) bool {
 // Question asks the user and waits. Nil means that they did not want to answer.
 func (t *Turn) Question(qs ...engine.Question) []engine.Answer {
 	call := t.Call("ask_user_question", "{}")
-	a := &asked{answer: make(chan []engine.Answer, 1)}
+	a := &asked{answer: make(chan []engine.Answer, 1), questions: qs}
 	t.signal(engine.QuestionAsked{AskID: t.ask(a), CallID: call, Questions: qs})
 	select {
 	case answers := <-a.answer:

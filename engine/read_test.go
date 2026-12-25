@@ -132,3 +132,51 @@ func TestStoppingACommandAtRestIsOneStop(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestSessionsAreClosedWhenNobodyNeedsThem(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "你好")
+		w.Must(w.ClearHead(ctx, id))
+		w.Say(id, "重新来")
+		k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Pause(time.Minute); t.Done("好了") })
+		if n := len(w.Dsh.Open()); n != 2 {
+			t.Errorf("%d sessions open with a task at work, want 2", n)
+		}
+		w.Sleep(time.Hour)
+		phase(t, w, k.ID, engine.TaskClaimed)
+		p := w.Dsh.Chat(id)
+		if open := w.Dsh.Open(); len(open) != 1 || open[0] != p[len(p)-1].Session {
+			t.Errorf("open: %v, want the one of the chat", open)
+		}
+		other := w.NewWhale("阿白", "")
+		w.Say(other, "你好")
+		w.Must(w.DeleteWhale(ctx, other))
+		if n := len(w.Dsh.Open()); n > 1 {
+			t.Errorf("%d sessions open after the whale is gone", n)
+		}
+	})
+}
+
+// The end of a command is only told in the session that began it.
+func TestASessionIsNotReplacedUnderACommand(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var end func()
+		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") })
+		w.Say(id, "编译")
+		w.Must(w.ClearHead(ctx, id))
+		w.Say(id, "在吗")
+		state(t, w, id, engine.Working)
+		end()
+		w.Sleep(time.Minute)
+		if s := w.State(id); s == engine.Working {
+			t.Error("it still shows a command that has ended")
+		}
+		w.Say(id, "现在呢")
+		p := w.Dsh.Chat(id)
+		if p[1].Session != p[0].Session || p[2].Session == p[0].Session {
+			t.Errorf("sessions %s, %s, %s, want the new one once the command is over", p[0].Session, p[1].Session, p[2].Session)
+		}
+	})
+}

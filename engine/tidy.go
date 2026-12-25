@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -61,7 +62,8 @@ func (c *conversation) watchAge() {
 // come before the next message, the rest can wait for a pause.
 func (c *conversation) roundDue() string {
 	switch {
-	case c.renew != "":
+	case c.renew != "" && len(c.jobs) == 0:
+		// Only this session is told when a command ends that it left running.
 		return tidyRenew
 	case len(c.outbox) > 0:
 		return ""
@@ -215,10 +217,30 @@ func (c *conversation) renewed() {
 	}
 }
 
+// closeSession has dsh let go of a session nobody comes back to. That it does
+// is of no consequence, so nothing waits for it.
+func (c *conversation) closeSession() {
+	if c.session == nil {
+		return
+	}
+	id := c.session.SessionID
+	c.e.sessions.close(id)
+	if c.attached == 0 || !c.e.keeper.isUp(c.attached) {
+		return
+	}
+	ctx, cancel := c.e.timeout(c.e.cfg.SendTimeout)
+	c.e.spawn(func() {
+		defer cancel()
+		if err := c.e.cfg.Harness.CloseSession(ctx, id); err != nil && !errors.Is(err, ErrGone) && !errors.Is(err, ErrNoSession) {
+			c.e.log(fmt.Errorf("engine: whale %d: close session: %w", c.whale, err))
+		}
+	})
+}
+
 // endSession leaves the session. The next message opens a new one.
 func (c *conversation) endSession(reason string) {
 	c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, reason, ""))
-	c.e.sessions.close(c.session.SessionID)
+	c.closeSession()
 	c.awaiting = ""
 	c.giveBack()
 	c.session, c.attached = nil, 0
@@ -228,7 +250,7 @@ func (c *conversation) endSession(reason string) {
 }
 
 // ClearHead gives the whale a fresh start when it has lost the thread. The
-// conversation and the memories stay.
+// conversation and the memories stay. Commands it left running are waited for.
 func (e *Engine) ClearHead(ctx context.Context, whaleID int64) error {
 	c, err := e.conversation(whaleID)
 	if err != nil {

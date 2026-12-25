@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -326,6 +327,20 @@ func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error
 	return r.attach(s)
 }
 
+// CloseSession implements engine.Harness.
+func (h *Harness) CloseSession(_ context.Context, id string) error {
+	r, s, err := h.session(id)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	delete(r.sessions, id)
+	maps.DeleteFunc(r.asks, func(_ string, of *session) bool { return of == s })
+	r.mu.Unlock()
+	s.dsh.Close()
+	return nil
+}
+
 // Send implements engine.Harness.
 func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 	r, s, err := h.session(p.Session)
@@ -387,10 +402,7 @@ func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Ans
 		}
 		out := make([]dsh.Answer, len(answers))
 		for i, a := range answers {
-			out[i] = dsh.Answer{ID: a.QuestionID, Custom: a.Text}
-			if a.Choice != "" {
-				out[i].Selected = []string{a.Choice}
-			}
+			out[i] = dsh.Answer{ID: a.QuestionID, Selected: a.Choices, Custom: a.Text}
 		}
 		return s.Answer(ctx, askID, out)
 	})

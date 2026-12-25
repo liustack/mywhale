@@ -857,24 +857,24 @@ func TestAnswer(t *testing.T) {
 	answers := make(chan []dsh.Answer, 1)
 	srv.OnPrompt(func(turn *dshtest.Turn) {
 		answers <- turn.Ask(
-			dsh.Question{ID: "a", Header: "h", Text: "which", Options: []dsh.Option{{Label: "red", Description: "warm"}, {Label: "blue"}}},
+			dsh.Question{ID: "a", Header: "h", Text: "which", Options: []dsh.Option{{Label: "red", Description: "warm"}, {Label: "blue"}}, MultiSelect: true},
 			dsh.Question{ID: "b", Text: "why"})
 	})
 	f := up(t, srv, "whale-1")
 	id := f.session("whale-1")
 	f.send(id, "message-1", engine.Queue)
 	ask, all := until[engine.QuestionAsked](f.ear)
-	want := []engine.Question{{ID: "a", Header: "h", Text: "which", Choices: []engine.Choice{{Label: "red", Detail: "warm"}, {Label: "blue"}}}, {ID: "b", Text: "why"}}
+	want := []engine.Question{{ID: "a", Header: "h", Text: "which", Choices: []engine.Choice{{Label: "red", Detail: "warm"}, {Label: "blue"}}, Multi: true}, {ID: "b", Text: "why"}}
 	if !reflect.DeepEqual(ask.Questions, want) {
 		t.Errorf("questions = %+v", ask.Questions)
 	}
 	if calls := only[engine.ToolStarted](all); len(calls) != 1 || calls[0].CallID != ask.CallID || calls[0].Tool != "ask_user_question" {
 		t.Errorf("ask = %+v, calls = %+v", ask, calls)
 	}
-	if err := f.h.Answer(testContext(t), ask.AskID, []engine.Answer{{QuestionID: "a", Choice: "red"}, {QuestionID: "b", Text: "so"}}); err != nil {
+	if err := f.h.Answer(testContext(t), ask.AskID, []engine.Answer{{QuestionID: "a", Choices: []string{"red", "blue"}}, {QuestionID: "b", Text: "so"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-answers; len(got) != 2 || !slices.Equal(got[0].Selected, []string{"red"}) || got[1].Custom != "so" || len(got[1].Selected) != 0 {
+	if got := <-answers; len(got) != 2 || !slices.Equal(got[0].Selected, []string{"red", "blue"}) || got[1].Custom != "so" || len(got[1].Selected) != 0 {
 		t.Errorf("the whale got %+v", got)
 	}
 	until[engine.TurnEnded](f.ear)
@@ -1033,6 +1033,32 @@ func TestSessionsStayWithTheirWhale(t *testing.T) {
 			t.Errorf("a session in %s", dir)
 		}
 	}
+}
+
+func TestCloseSession(t *testing.T) {
+	f := up(t, dshtest.New(t), "whale-1")
+	one, two := f.session("whale-1"), f.session("whale-1")
+	f.send(one, "message-1", engine.Queue)
+	until[engine.TurnEnded](f.ear)
+	if err := f.h.CloseSession(testContext(t), one); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.CloseSession(testContext(t), one); !errors.Is(err, engine.ErrNoSession) {
+		t.Errorf("closed twice: %v", err)
+	}
+	if err := f.h.Send(testContext(t), engine.Prompt{Session: one, RequestID: "x", Text: "x"}); !errors.Is(err, engine.ErrNoSession) {
+		t.Errorf("Send to a closed session: %v", err)
+	}
+	f.send(two, "message-2", engine.Queue)
+	_, all := until[engine.TurnEnded](f.ear)
+	if s := only[engine.TurnStarted](all); len(s) != 1 || s[0].RequestID != "message-2" || len(only[engine.TurnEnded](all)) != 1 {
+		t.Errorf("signals = %+v, want nothing of the closed session", all)
+	}
+	if err := f.h.ResumeSession(testContext(t), one, "whale-1", f.dir("whale-1")); err != nil {
+		t.Fatalf("resume it: %v", err)
+	}
+	f.send(one, "message-3", engine.Queue)
+	until[engine.TurnEnded](f.ear)
 }
 
 func TestAttachments(t *testing.T) {

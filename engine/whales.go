@@ -423,6 +423,7 @@ func (c *conversation) dismiss() {
 	delete(e.byWhale, c.whale)
 	delete(e.tokens, c.whale)
 	e.mu.Unlock()
+	c.closeSession()
 	e.tools.Revoke(c.whale)
 	e.sessions.closeWhale(c.whale)
 	e.batches.Delete(c.whale)

@@ -280,7 +280,7 @@ func TestAQuestionOfATask(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		k := w.StartTask(id, "选", func(t *enginetest.Turn) {
 			got := t.Question(engine.Question{ID: "q", Text: "哪个", Choices: []engine.Choice{{Label: "甲"}}})
-			t.Done("选了" + got[0].Choice)
+			t.Done("选了" + got[0].Choices[0])
 		})
 		phase(t, w, k.ID, engine.TaskAwaitingAnswer)
 		state(t, w, id, engine.Waiting)

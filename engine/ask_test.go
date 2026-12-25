@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -116,8 +117,44 @@ func TestAQuestionWaitsForItsAnswers(t *testing.T) {
 		}
 		state(t, w, id, engine.Waiting)
 		w.Must(w.Answer(ctx, asks[0].ID, "蓝"))
-		if len(got) != 2 || got[0] != (engine.Answer{QuestionID: "color", Choice: "蓝"}) || got[1] != (engine.Answer{QuestionID: "name", Text: "小明"}) {
+		if want := []engine.Answer{{QuestionID: "color", Choices: []string{"蓝"}}, {QuestionID: "name", Text: "小明"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("dsh got %+v", got)
+		}
+	})
+}
+
+func TestAQuestionWithSeveralAnswers(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var got []engine.Answer
+		choices := []engine.Choice{{Label: "红"}, {Label: "蓝"}, {Label: "绿"}}
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Question(
+				engine.Question{ID: "colors", Text: "要哪几种", Choices: choices, Multi: true},
+				engine.Question{ID: "one", Text: "哪种打底", Choices: choices})
+			t.Say("好")
+		})
+		w.Say(id, "刷墙")
+		asks, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(asks) != 2 || !asks[0].Multi || asks[1].Multi {
+			t.Fatalf("asks: %+v", asks)
+		}
+		if err := w.Answer(ctx, asks[1].ID, "红", "蓝"); !errors.Is(err, engine.ErrOneAnswer) {
+			t.Errorf("two answers to a question that takes one: %v", err)
+		}
+		if err := w.Answer(ctx, asks[0].ID); !errors.Is(err, approval.ErrNoAnswer) {
+			t.Errorf("no answer: %v", err)
+		}
+		w.Must(w.Answer(ctx, asks[1].ID, "红"))
+		w.Must(w.Answer(ctx, asks[0].ID, "红", "绿", "还有金色"))
+		if want := []engine.Answer{{QuestionID: "colors", Choices: []string{"红", "绿"}, Text: "还有金色"}, {QuestionID: "one", Choices: []string{"红"}}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the whale got %+v, want %+v", got, want)
+		}
+		m, err := w.Message(ctx, asks[0].MessageID)
+		w.Must(err)
+		if m.Ask.Answer != "红、绿、还有金色" {
+			t.Errorf("the card says %q", m.Ask.Answer)
 		}
 	})
 }

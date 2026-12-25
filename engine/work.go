@@ -490,9 +490,7 @@ func (c *conversation) dismissWork() {
 	k := c.work
 	k.closed = true
 	k.idle()
-	if c.session != nil {
-		c.e.sessions.close(c.session.SessionID)
-	}
+	c.closeSession()
 	c.ageTimer()
 	c.noToolsTimer()
 	c.e.mu.Lock()

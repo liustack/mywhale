@@ -37,6 +37,9 @@ type Harness interface {
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
+	// CloseSession lets go of an open session at rest. No signal of it follows,
+	// and it can be resumed. ErrNoSession says that it was not open.
+	CloseSession(ctx context.Context, session string) error
 	// Send hands over a message and returns once dsh has taken it. That the
 	// whale got to read it is another matter: MessageRead or MessageDropped
 	// says. The same RequestID again is taken without a second message.
@@ -133,11 +136,11 @@ type Prompt struct {
 	Attachments []Attachment
 }
 
-// Answer is what the user said to one question: one of its choices, or words
-// of their own.
+// Answer is what the user said to one question: labels of its choices, words of
+// their own, or both. Only a question with Multi gets more than one.
 type Answer struct {
 	QuestionID string
-	Choice     string
+	Choices    []string
 	Text       string
 }
 
@@ -236,6 +239,7 @@ type Question struct {
 	Header  string
 	Text    string
 	Choices []Choice
+	Multi   bool // takes several of the choices
 }
 
 // Choice is an answer on offer.

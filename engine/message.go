@@ -78,6 +78,7 @@ type Ask struct {
 	Args    json.RawMessage
 	Unseen  bool
 	Choices []Choice
+	Multi   bool // takes several answers
 	Answer  string
 	At      time.Time
 }
@@ -211,6 +212,7 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 type askDetail struct {
 	Header  string   `json:"header,omitempty"`
 	Choices []Choice `json:"choices,omitempty"`
+	Multi   bool     `json:"multi,omitempty"`
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
@@ -226,7 +228,7 @@ func viewAsk(r approval.Request) (Ask, error) {
 	if err := json.Unmarshal(r.Detail, &d); err != nil {
 		return a, err
 	}
-	a.Choices = d.Choices
+	a.Choices, a.Multi = d.Choices, d.Multi
 	return a, nil
 }
 

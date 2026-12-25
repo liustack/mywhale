@@ -241,8 +241,8 @@ func (s *session) read() {
 // ended is for a session that dsh or our own check cut off while the process
 // goes on. The commands are being killed by package dsh.
 func (s *session) ended(err error) {
-	if s.r.client.Err() != nil {
-		return // Gone says it all
+	if s.r.client.Err() != nil || errors.Is(err, dsh.ErrClosed) {
+		return // Gone says it all, or CloseSession was called
 	}
 	s.mu.Lock()
 	s.dead = err
@@ -293,7 +293,7 @@ func (s *session) handle(e dsh.Event) {
 		s.asks(e.ID)
 		q := engine.QuestionAsked{AskID: e.ID, CallID: e.CallID}
 		for _, one := range e.Questions {
-			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text}
+			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text, Multi: one.MultiSelect}
 			for _, o := range one.Options {
 				out.Choices = append(out.Choices, engine.Choice{Label: o.Label, Detail: o.Description})
 			}
