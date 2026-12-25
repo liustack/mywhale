@@ -143,7 +143,7 @@ func TestANameThatWasRefused(t *testing.T) {
 	}
 }
 
-// 你只改了负责什么，它这时候自己换了名字，存的时候不能把旧名字写回去。
+// 你只改了目标，它这时候自己换了名字，存的时候不能把旧名字写回去。
 func TestSavingOnlyWhatYouChanged(t *testing.T) {
 	d, id := taken(t, setup{})
 	d.tap(t, "已命名为「学做面包」")

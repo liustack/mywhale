@@ -1,4 +1,4 @@
-// Package tasks 是长活：界面需要的数据和动作，以及对话里和右侧栏里的长活卡片。
+// Package tasks 是后台任务：界面需要的数据和动作，以及对话里和右侧栏里的后台任务卡片。
 package tasks
 
 import (
@@ -7,7 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 )
 
-// Phase 是长活走到哪了。取值和 task 包一致。
+// Phase 是后台任务走到哪了。取值和 task 包一致。
 type Phase string
 
 const (
@@ -22,7 +22,7 @@ const (
 	Stopped          Phase = "stopped"
 )
 
-// Over 报告长活是不是已经不动了。
+// Over 报告后台任务是不是已经不动了。
 func (p Phase) Over() bool {
 	switch p {
 	case Verified, Claimed, Failed, Interrupted, Stopped:
@@ -39,14 +39,14 @@ type Evidence struct {
 	Verified bool
 }
 
-// Origin 是一件长活怎么来的。都是 0 就是说不清。
+// Origin 是一个后台任务怎么来的。都是 0 就是说不清。
 type Origin struct {
 	Entry    int64 // 对话里的哪一句话
 	Routine  int64 // 哪件例行任务
 	Handover int64 // 别的鲸鱼交来的哪一次
 }
 
-// Task 是一件长活。
+// Task 是一个后台任务。
 type Task struct {
 	ID       int64
 	Whale    int64
@@ -79,7 +79,7 @@ type Task struct {
 	Questions []approvals.Question
 }
 
-// Board 是全部长活。
+// Board 是全部后台任务。
 type Board interface {
 	Tasks(whale int64) []Task // 新的在前
 	Task(id int64) (Task, bool)

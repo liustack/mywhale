@@ -18,7 +18,7 @@ import (
 // 搜索里除了鲸鱼、说过的话和命令，还找得到的东西。每一样最多列几条，多了就该再多打几个字。
 const jumpEach = 4
 
-// things 是文件、长活和例行任务里提到 q 的。文件点了就打开，另外两样去看它。
+// things 是文件、后台任务和例行任务里提到 q 的。文件点了就打开，另外两样去看它。
 func (w *Window) things(q string) []spot {
 	now := w.sv.Now()
 	var files, works, chores []spot
@@ -106,7 +106,7 @@ func hit(q string, in ...string) bool {
 	return strings.Contains(strings.ToLower(strings.Join(in, "\n")), strings.ToLower(q))
 }
 
-// toTask 去一件长活在对话里的那张卡片。
+// toTask 去一个后台任务在对话里的那张卡片。
 func (w *Window) toTask(t tasks.Task) {
 	w.show(t.Whale, cmp.Or(t.Card, w.threadOf(t.Whale).EntryOf(t.ID)))
 }

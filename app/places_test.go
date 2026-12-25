@@ -35,7 +35,7 @@ func (d *desk) found(t *testing.T, q string) []string {
 	return out
 }
 
-// 搜索找得到文件、长活、例行任务、技能和记忆，每一样点了都到得了地方。
+// 搜索找得到文件、后台任务、例行任务、技能和记忆，每一样点了都到得了地方。
 func TestJumpFindsEverything(t *testing.T) {
 	has := func(rows []string, start string) bool {
 		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })

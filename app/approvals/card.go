@@ -23,7 +23,7 @@ func RequestCard(r Request, desk Desk, fresh bool, still func()) {
 	kit.Card(func() { request(r, desk, still) }).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title))
 }
 
-// RequestPart 是长活卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
+// RequestPart 是后台任务卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
 func RequestPart(r Request, desk Desk, still func()) {
 	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title)).Children(func() { request(r, desk, still) })
 }

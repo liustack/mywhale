@@ -23,7 +23,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// board 是界面手里的长活列表：叫一声就重读一遍，和真的界面一样。
+// board 是界面手里的后台任务列表：叫一声就重读一遍，和真的界面一样。
 type board struct {
 	r     *rig
 	whale int64
@@ -70,7 +70,7 @@ func (b *board) same() {
 	}
 }
 
-// 一件长活从头到尾：在做，等你批准，做完并核对过。每一步界面都看得到。
+// 一个后台任务从头到尾：在做，等你批准，做完并核对过。每一步界面都看得到。
 func TestTaskFromStartToEnd(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -230,7 +230,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 	})
 }
 
-// 点开一件长活，看它在里面说的做的，正在进行的也一个字一个字来。主对话里没有这些。
+// 点开一个后台任务，看它在里面说的做的，正在进行的也一个字一个字来。主对话里没有这些。
 func TestInsideATask(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -611,7 +611,7 @@ func TestNothingNewWithoutYou(t *testing.T) {
 	})
 }
 
-// 长活说了几百条，往前翻不漏不重。事件断了一截，重读一遍接上。
+// 后台任务说了几百条，往前翻不漏不重。事件断了一截，重读一遍接上。
 func TestLongTaskIsReadInPages(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

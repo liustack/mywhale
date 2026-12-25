@@ -12,7 +12,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// jump 是 Cmd+K：一个框里找鲸鱼、文件、长活、说过的话和命令。键盘触发的，天天用，所以不做进出场动画。
+// jump 是 Cmd+K：一个框里找鲸鱼、文件、后台任务、说过的话和命令。键盘触发的，天天用，所以不做进出场动画。
 type jump struct {
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
@@ -35,7 +35,7 @@ const (
 	jumpReach = 60
 )
 
-// spots 是搜到的，分几组：鲸鱼，文件和长活，说过的话，技能和记忆，命令。空的组不出现。
+// spots 是搜到的，分几组：鲸鱼，文件和后台任务，说过的话，技能和记忆，命令。空的组不出现。
 func (w *Window) spots(q string) []spot {
 	q = strings.ToLower(strings.TrimSpace(q))
 	has := func(ss ...string) bool { return q == "" || strings.Contains(strings.ToLower(strings.Join(ss, " ")), q) }

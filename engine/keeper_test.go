@@ -572,7 +572,7 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 func TestDeletingAWhale(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		first, id := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
-		w.StartTask(id, "长活", func(t *enginetest.Turn) { t.Done("好") })
+		w.StartTask(id, "后台任务", func(t *enginetest.Turn) { t.Done("好") })
 		makeRoutine(w, id, daily("早报"))
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("memory_write", args{"kind": "fact", "content": "x"})

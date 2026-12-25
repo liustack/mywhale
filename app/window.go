@@ -26,7 +26,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Window 是主窗口：左边鲸鱼列表，中间对话，右边这头鲸鱼的长活、记忆、例行任务和产物。
+// Window 是主窗口：左边鲸鱼列表，中间对话，右边这头鲸鱼的后台任务、记忆、例行任务和产物。
 type Window struct {
 	Roster *whales.Roster
 	// PickFiles 打开系统的选文件窗口，不是在真窗口里就是 nil。
@@ -81,7 +81,7 @@ type Window struct {
 	chores  *routines.Desk
 	drafts  *drafting.Desk
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
-	doubts  *ui.Signal[int]            // 长活变过几次，见 doubt
+	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
 

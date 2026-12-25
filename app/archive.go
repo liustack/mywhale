@@ -93,7 +93,7 @@ func (w *Window) minding() {
 	ui.Shortcut(ui.Cmd, ui.KeyZ, func() { w.undo() })
 }
 
-// stopped 是归档时停下的自动化接不接着，回来以后在输入框上面问一次，答了就没了。
+// stopped 是归档时停下的例行任务接不接着，回来以后在输入框上面问一次，答了就没了。
 func (w *Window) stopped(whale int64) {
 	n := func() int {
 		if k := w.Roster.Find(whale); !k.Archived {

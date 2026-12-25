@@ -21,7 +21,7 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Play(id, says("甲方案"))
 		root := w.Say(id, "有哪些办法")
-		k := w.StartTask(id, "归发票", func(turn *enginetest.Turn) { turn.Say("长活里说的话"); turn.Done("归好了") })
+		k := w.StartTask(id, "归发票", func(turn *enginetest.Turn) { turn.Say("收据里说的话"); turn.Done("归好了") })
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
 			turn.Ours("memory_write", remember("爱喝茶", "我爱喝茶", nil))
 			turn.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
@@ -103,7 +103,7 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 			t.Errorf("drafts: %+v, %v", ds, err)
 		}
 		s := whale.NewStore(w.DB, time.Now)
-		for text, want := range map[string]int{"串里": 0, "长活": 1, "方案": 2} {
+		for text, want := range map[string]int{"串里": 0, "收据": 1, "方案": 2} {
 			if found, err := s.Search(ctx, whale.SearchQuery{Text: text, Limit: 10}); err != nil || len(found) != want {
 				t.Errorf("%s finds %+v, %v, want %d", text, found, err, want)
 			}

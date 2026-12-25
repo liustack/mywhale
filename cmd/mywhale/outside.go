@@ -50,7 +50,7 @@ func (h *herald) run(ctx context.Context, words func(engine.Notification) (title
 		case n := <-h.todo:
 			at := spot{n.WhaleID, n.MessageID, n.TaskID}
 			if n.Kind == engine.NotifyNeedsYou && n.TaskID != 0 {
-				at.message = 0 // 那一条在长活自己的对话里，主对话里找不到，去它的卡片
+				at.message = 0 // 那一条在后台任务自己的对话里，主对话里找不到，去它的卡片
 			}
 			title, text := words(n)
 			err := h.show(ctx, mygo.NotificationOptions{

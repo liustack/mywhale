@@ -32,7 +32,7 @@ func (d *Desk) Name(whale, id int64) func() string {
 }
 
 // Page 是一件例行任务的详情：什么时候做，要它做什么，每次做得怎么样。
-// look 打开做那一次的长活，said 去你要它做的那句话。top 是上面被盖住多高。
+// look 打开做那一次的后台任务，said 去你要它做的那句话。top 是上面被盖住多高。
 func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), said func(entry int64)) {
 	now := d.follow(whale, id)
 	type history struct {
@@ -174,7 +174,7 @@ func (d *Desk) Cap(limit int64) string {
 // limit 是真正管用的那个上限，0 是不知道。
 func (d *Desk) limit(own int64) int64 { return cmp.Or(own, d.Usual()) }
 
-// worth 把一个上限换算成看得懂的：照最近一周，够做几件长活。算不出来就是空的。
+// worth 把一个上限换算成看得懂的：照最近一周，够做几个后台任务。算不出来就是空的。
 func worth(limit, typical int64) string {
 	switch {
 	case limit <= 0 || typical <= 0:

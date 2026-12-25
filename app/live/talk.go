@@ -19,12 +19,12 @@ import (
 // chunk 是一次向引擎要多少条。
 const chunk = 100
 
-// talk 是界面正看着的一条对话，或者一件长活里的那段：从某一条起到最新的全部消息，和它们在界面上的样子。
+// talk 是界面正看着的一条对话，或者一个后台任务里的那段：从某一条起到最新的全部消息，和它们在界面上的样子。
 // 样子永远由消息算出来，每次变化都和上一次的样子比，差在哪就说哪。
 type talk struct {
 	l     *Live
 	whale int64
-	task  int64 // 是一件长活里的那段，0 就是主对话
+	task  int64 // 是一个后台任务里的那段，0 就是主对话
 	msgs  []engine.Message
 	whole bool // 旧的都取完了
 	shown []chat.Entry
@@ -38,7 +38,7 @@ func (l *Live) newTalk(whaleID int64) *talk {
 	return &talk{l: l, whale: whaleID, pace: paceOf(l.status[whaleID]), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 }
 
-// newInside 是一件长活里的那段对话。
+// newInside 是一个后台任务里的那段对话。
 func (l *Live) newInside(k tasks.Task) *talk {
 	return &talk{l: l, whale: k.Whale, task: k.ID, pace: paceInside(k), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 }
@@ -138,7 +138,7 @@ func (t *talk) reread() error {
 		after = t.msgs[0].ID - 1
 	}
 	var all []engine.Message
-	for t.task != 0 { // 长活的只能从新往旧取
+	for t.task != 0 { // 后台任务的只能从新往旧取
 		var before int64
 		if len(all) > 0 {
 			before = all[0].ID

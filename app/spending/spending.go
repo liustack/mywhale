@@ -6,13 +6,13 @@ package spending
 // 一件后台任务在它的卡片上放宽，例行任务在它自己的表单里改。
 type Limits struct {
 	Day  int64 // 全部鲸鱼一天加起来
-	Task int64 // 一件长活
+	Task int64 // 一个后台任务
 	Run  int64 // 例行任务的一次
 }
 
 // Part 是花在了哪。
 type Part struct {
-	What  string // 长活的名字，或者鲸鱼的名字
+	What  string // 后台任务的名字，或者鲸鱼的名字
 	Spent int64
 	Whale int64
 	Task  int64 // 0 是在对话里

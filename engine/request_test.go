@@ -334,7 +334,7 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 			}
 		}
 		at = time.Now().Add(time.Minute)
-		k := w.StartTask(id, "归发票", propose("长活里提的"))
+		k := w.StartTask(id, "归发票", propose("后台任务里提的"))
 		w.Dsh.Play(id, propose("对话里提的"))
 		w.Say(id, "提一头")
 		w.Sleep(2 * time.Minute)
@@ -344,7 +344,7 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 			t.Fatalf("%d cards", len(all))
 		}
 		for _, a := range all {
-			if want := strings.Contains(string(a.Args), "长活里提的"); want != (a.TaskID == k.ID) {
+			if want := strings.Contains(string(a.Args), "后台任务里提的"); want != (a.TaskID == k.ID) {
 				t.Errorf("%s is of task %d", a.Args, a.TaskID)
 			}
 		}

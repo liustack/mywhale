@@ -18,11 +18,11 @@ import (
 	"github.com/liustack/mywhale/task"
 )
 
-// 长活。
+// 后台任务。
 
 type board struct{ l *Live }
 
-// works 是界面看过的长活。列过的那几头鲸鱼，它们的全在。别的只有单独问过的那几件。
+// works 是界面看过的后台任务。列过的那几头鲸鱼，它们的全在。别的只有单独问过的那几件。
 type works struct {
 	got map[int64]tasks.Task
 	of  map[int64][]int64 // 一头鲸鱼的，新的在前
@@ -132,7 +132,7 @@ func (l *Live) readTasks(whaleID int64) error {
 	return nil
 }
 
-// readWorks 把手上的长活全部重读一遍。
+// readWorks 把手上的后台任务全部重读一遍。
 func (l *Live) readWorks() error {
 	l.mu.Lock()
 	var ids, owners []int64
@@ -149,7 +149,7 @@ func (l *Live) readWorks() error {
 	}
 	for _, id := range ids {
 		err := l.readTask(id)
-		if errors.Is(err, task.ErrNotFound) { // 鲸鱼删了，它的长活也没了
+		if errors.Is(err, task.ErrNotFound) { // 鲸鱼删了，它的后台任务也没了
 			l.mu.Lock()
 			delete(l.works.got, id)
 			l.mu.Unlock()
@@ -160,7 +160,7 @@ func (l *Live) readWorks() error {
 	return errors.Join(errs...)
 }
 
-// putTask 收下一件长活最新的样子。
+// putTask 收下一个后台任务最新的样子。
 func (l *Live) putTask(k engine.Task) {
 	now := l.task(k)
 	l.mu.Lock()
@@ -271,7 +271,7 @@ func (l *Live) proof(e engine.TaskEvidence) tasks.Evidence {
 	return out
 }
 
-// outcome 是长活收尾的那一句。卡片在它开始的地方，可能早就滚过去了，所以这里说清是哪一件。
+// outcome 是后台任务收尾的那一句。卡片在它开始的地方，可能早就滚过去了，所以这里说清是哪一件。
 func outcome(e *chat.Entry, o engine.Outcome) {
 	e.Kind, e.Task, e.Notice = chat.Notice, o.TaskID, chat.NoticeInfo
 	first, rest, _ := strings.Cut(strings.TrimSpace(o.Summary), "\n")
@@ -299,7 +299,7 @@ func outcome(e *chat.Entry, o engine.Outcome) {
 	}
 }
 
-// 长活里的对话。
+// 后台任务里的对话。
 
 func (t talks) Inside(taskID int64, n int, fn func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
 	l := t.l

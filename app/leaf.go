@@ -14,7 +14,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 右栏平常是这头鲸鱼的详情。点开一件长活里的对话、一件例行任务或者全部产物，
+// 右栏平常是这头鲸鱼的详情。点开一个后台任务里的对话、一件例行任务或者全部产物，
 // 就在详情上面推进来一页，关掉它又是详情。原来右栏收着的，关掉以后还收着。
 // 这一页和详情一样宽，右栏开着的时候推进来，对话不用再挪一次。
 
@@ -22,7 +22,7 @@ type leafKind uint8
 
 const (
 	noLeaf    leafKind = iota
-	workLeaf           // 一件长活里的对话
+	workLeaf           // 一个后台任务里的对话
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
 	bookLeaf           // 它记住的
@@ -188,7 +188,7 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	})
 }
 
-// workPage 是一件长活里的对话，只能看。
+// workPage 是一个后台任务里的对话，只能看。
 func (w *Window) workPage(task int64, paper func() s.Color) {
 	k, _ := w.sv.Tasks.Task(task)
 	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)

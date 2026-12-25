@@ -239,7 +239,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	screens["leaf-skills"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
 	screens["leaf-connectors"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
 	screens["leaf-memory"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
-	// 长活的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
+	// 后台任务的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
 	said := func(t *testing.T, tag string) {
 		apptest.In(t, tag)
 		ui.NewTester(func() {}, 1, 1).Close() // 上一张图的界面定过的语言还记着，清掉

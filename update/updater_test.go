@@ -349,7 +349,7 @@ func TestRestartWaitsForRunningWork(t *testing.T) {
 	u := f.start(t)
 	u.Tick(ctx)
 
-	f.busy = "1 件长活在跑"
+	f.busy = "1 个后台任务在跑"
 	if err := u.Restart(ctx); err != nil {
 		t.Fatal(err)
 	}

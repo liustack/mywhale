@@ -1,6 +1,6 @@
 package chat
 
-// Inside 把一件长活自己的那段对话当成一条只能看的对话。只有看用得到的那几样能叫。
+// Inside 把一个后台任务自己的那段对话当成一条只能看的对话。只有看用得到的那几样能叫。
 type Inside struct {
 	Conversations
 	Task int64

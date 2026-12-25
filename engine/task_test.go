@@ -329,7 +329,7 @@ func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
 			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x"}); !refused {
 				t.Errorf("a task started a task: %s", answer)
 			}
-			turn.Ours("memory_write", args{"kind": "fact", "content": "记自长活"})
+			turn.Ours("memory_write", args{"kind": "fact", "content": "记自后台任务"})
 			turn.Done("好了")
 		})
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
@@ -343,7 +343,7 @@ func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
 		if len(changes) != 1 || changes[0].Task != 1 {
 			t.Errorf("changes: %+v", changes)
 		}
-		contains(t, "what the chat is told", w.Dsh.Chat(id)[1].Text, "记自长活")
+		contains(t, "what the chat is told", w.Dsh.Chat(id)[1].Text, "记自后台任务")
 	})
 }
 

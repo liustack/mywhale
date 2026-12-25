@@ -39,11 +39,11 @@ type Stage struct {
 	Visit func(id int64)
 	// Held 说你的话还没送到一头鲸鱼那里是在等什么，没在等就空着。绑定里读会跟着变。
 	Held func(id int64) string
-	// Look 打开一件长活里的对话，nil 就没有入口。
+	// Look 打开一个后台任务里的对话，nil 就没有入口。
 	Look func(task int64)
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
-	// Keep 把一件做成了的长活的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
+	// Keep 把一件做成了的后台任务的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
 	Keep   func(t *Thread, card int64, k tasks.Task)
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
@@ -196,7 +196,7 @@ func (v *Stage) dateline(l *line) {
 	})
 }
 
-// hands 是一张长活卡片要用到的。
+// hands 是一张后台任务卡片要用到的。
 func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
 	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat}
 	if v.Keep != nil {

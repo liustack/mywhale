@@ -20,7 +20,7 @@ import (
 
 var han = regexp.MustCompile(`\p{Han}`)
 
-// busyDays 让两头鲸鱼把会给鲸鱼留话的事都碰一遍：长活做完、没核对上、没做成、被停、断了、
+// busyDays 让两头鲸鱼把会给鲸鱼留话的事都碰一遍：后台任务做完、没核对上、没做成、被停、断了、
 // 花到上限，问别的鲸鱼有回话和没回话，例行任务，记忆，审批，最后断一次电。人写的和鲸鱼说的
 // 全是英文，除了假的 dsh 自己的那几句，见 pretend。heard 是鲸鱼一路听到的。
 func busyDays(r *rig) (blue, bai int64, heard string) {
@@ -77,7 +77,7 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 	return blue, bai, pretend.Replace(strings.ReplaceAll(said.String(), r.Dir, "DIR"))
 }
 
-// pretend 去掉假的 dsh 和起长活的帮手自己写的中文。
+// pretend 去掉假的 dsh 和起后台任务的帮手自己写的中文。
 var pretend = strings.NewReplacer("，放后台", "", "放后台了", "", "做好了", "", "把", "", "这件事做完", "")
 
 // 送给鲸鱼的话不跟着界面走：换一种语言把同样的事做一遍，鲸鱼听到的一个字不差，里面也没有我们写的中文。

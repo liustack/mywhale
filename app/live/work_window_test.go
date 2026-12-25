@@ -18,7 +18,7 @@ import (
 
 // 第二轮的能力，从窗口走到假的 dsh 再回来。
 
-// hands 让鲸鱼把一件事放到后台做，scenes 是那件长活一回合一回合怎么做。
+// hands 让鲸鱼把一件事放到后台做，scenes 是那个后台任务一回合一回合怎么做。
 func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
 	d.T.Helper()
 	d.Dsh.PlayTask(whale, scenes...)
@@ -198,7 +198,7 @@ func TestWindowRoutines(t *testing.T) {
 	})
 }
 
-// 归档从头走到尾：收起，它的自动化不再做，说一句话回来，问一次自动化接不接着。
+// 归档从头走到尾：收起，它的例行任务不再做，说一句话回来，问一次例行任务接不接着。
 func TestWindowArchive(t *testing.T) {
 	window(t, func(d *desk) {
 		d.main()
@@ -284,7 +284,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 	})
 }
 
-// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那件长活的卡片。
+// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那个后台任务的卡片。
 func TestWindowAndNotifications(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -329,7 +329,7 @@ func TestWindowAndNotifications(t *testing.T) {
 	})
 }
 
-// unseen 不经过窗口起一件长活，给没在看对话的时候用。
+// unseen 不经过窗口起一个后台任务，给没在看对话的时候用。
 func unseen(d *desk, whale int64) []engine.Notification {
 	d.T.Helper()
 	d.Notifications()
@@ -338,7 +338,7 @@ func unseen(d *desk, whale int64) []engine.Notification {
 	return d.Notifications()
 }
 
-// 长活交上来的文件，右栏里有，点得开。
+// 后台任务交上来的文件，右栏里有，点得开。
 func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()

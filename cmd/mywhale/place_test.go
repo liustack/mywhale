@@ -40,7 +40,7 @@ func (l lived) plan(t *testing.T, h engine.Harness, work *folder) plan {
 	return p
 }
 
-// 发给模型的话里，不管是聊天、长活还是例行任务，都不带用户的家目录。家目录里有用户名。
+// 发给模型的话里，不管是聊天、后台任务还是例行任务，都不带用户的家目录。家目录里有用户名。
 func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	l := livesIn(t)
 	dsh := enginetest.NewHarness(t, enginetest.NewDisk(), nil)

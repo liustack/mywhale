@@ -161,13 +161,13 @@ var stages = map[engine.RunStatus]func() string{
 	routine.StatusFailed: locales.RunFailed, routine.StatusInterrupted: locales.RunLineCutOff, routine.StatusOverCap: locales.RunOverLimit,
 }
 
-// causes 是一次例行任务为什么在这会儿做，写在它那件长活的卡片上面。
+// causes 是一次例行任务为什么在这会儿做，写在它那个后台任务的卡片上面。
 var causes = map[engine.RunCause]func() string{
 	routine.TriggerScheduled: locales.RunCardOnTime, routine.TriggerCatchUp: locales.RunCardMissed,
 	routine.TriggerManual: locales.RunCardYou, routine.TriggerEvent: locales.RunCardChange,
 }
 
-// ranBy 是例行任务在对话里的那一条。做起来的是一件长活的卡片，没做起来的说明白为什么。
+// ranBy 是例行任务在对话里的那一条。做起来的是一个后台任务的卡片，没做起来的说明白为什么。
 func (l *Live) ranBy(e *chat.Entry, r engine.Run) {
 	in := ran(r)
 	e.Run = &in

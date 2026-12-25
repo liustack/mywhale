@@ -699,7 +699,7 @@ func TestBackgroundCommandIsFollowedToItsEnd(t *testing.T) {
 func TestCrashIsReportedAndSessionsContinue(t *testing.T) {
 	srv := dshtest.New(t)
 	srv.OnPrompt(func(turn *dshtest.Turn) {
-		if turn.Prompt == "长活" {
+		if turn.Prompt == "后台任务" {
 			turn.BashForever("sleep 100")
 		}
 		turn.Say("在")
@@ -712,7 +712,7 @@ func TestCrashIsReportedAndSessionsContinue(t *testing.T) {
 	}
 	send(t, s, "在吗")
 	next[dsh.TurnEnded](t, s)
-	lost := send(t, s, "长活")
+	lost := send(t, s, "后台任务")
 	seen, _ := next[dsh.ToolStarted](t, s)
 	waiting := send(t, s, "排队")
 	time.Sleep(dshtest.WriteLag) // or it would be lost

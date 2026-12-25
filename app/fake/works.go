@@ -10,11 +10,11 @@ import (
 	"github.com/liustack/mywhale/app/tasks"
 )
 
-// 长活。
+// 后台任务。
 
 type board struct{ w *World }
 
-// inside 加上长活的号，就是它自己那段对话记在谁名下。比哪头鲸鱼的号都大。
+// inside 加上后台任务的号，就是它自己那段对话记在谁名下。比哪头鲸鱼的号都大。
 const inside int64 = 1 << 40
 
 func (b board) Tasks(whale int64) []tasks.Task {
@@ -87,14 +87,14 @@ func (b board) Continue(id, limit int64) error {
 func (b board) Accept(int64) error { return errNotFound }
 func (b board) Return(int64) error { return errNotFound }
 
-// Work 改一件长活，看卡片怎么变。
+// Work 改一个后台任务，看卡片怎么变。
 func (w *World) Work(id int64, change func(t *tasks.Task)) {
 	if err := (board{w}).move(id, change); err != nil {
 		panic(err)
 	}
 }
 
-// pendingInside 是长活里等着你定的事。拿着锁叫。
+// pendingInside 是后台任务里等着你定的事。拿着锁叫。
 func (w *World) pendingInside() []pending.Item {
 	var out []pending.Item
 	for i := range w.tasks {
@@ -120,7 +120,7 @@ func (w *World) cardOf(task, whale int64) int64 {
 	return 0
 }
 
-// asked 是长活里的一件事定了，它接着做。
+// asked 是后台任务里的一件事定了，它接着做。
 func (w *World) asked(id int64) {
 	w.mu.Lock()
 	for i := range w.tasks {

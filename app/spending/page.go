@@ -92,7 +92,7 @@ func today(of func() Today, o Around) {
 				ui.Text(locales.SpendingAtLimit()).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage)).Role(ui.RoleStatus)
 			})
 		})
-		type spot [2]int64 // 哪头鲸鱼，哪件长活
+		type spot [2]int64 // 哪头鲸鱼，哪个后台任务
 		find := func(at spot) Part {
 			ps := of().Parts
 			if i := slices.IndexFunc(ps, func(p Part) bool { return at == spot{p.Whale, p.Task} }); i >= 0 {
@@ -183,7 +183,7 @@ func limit(p Purse, of func() int64, task func() int64) {
 	})
 }
 
-// enough 把一天的上限换算成够做几件长活。没做完过就换算不了，不写。
+// enough 把一天的上限换算成够做几个后台任务。没做完过就换算不了，不写。
 func enough(limit, task int64) string {
 	if task <= 0 {
 		return ""

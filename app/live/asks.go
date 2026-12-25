@@ -403,7 +403,7 @@ func (l *Live) changes(files *still, patch, home string) (out []approvals.Change
 	return out, len(out) > 0
 }
 
-// dirOf 是鲸鱼的工作目录。它说的每一步都从那里算起，长活里的也是。
+// dirOf 是鲸鱼的工作目录。它说的每一步都从那里算起，后台任务里的也是。
 func (l *Live) dirOf(whaleID int64) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

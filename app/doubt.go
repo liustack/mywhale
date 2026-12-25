@@ -9,7 +9,7 @@ import (
 	"github.com/liustack/mywhale/locales"
 )
 
-// lately 是长活完了以后多久以内，鲸鱼最新那句说的还是这件事。
+// lately 是后台任务完了以后多久以内，鲸鱼最新那句说的还是这件事。
 const lately = 5 * time.Minute
 
 // doubt 说一头鲸鱼最新那句「做完了」里有什么没核对上，没有就是空的。它自己说译好了、写好了，
@@ -39,7 +39,7 @@ func (w *Window) doubt(k whales.Whale) string {
 	return ""
 }
 
-// recount 让 doubt 跟着长活变。
+// recount 让 doubt 跟着后台任务变。
 func (w *Window) recount() {
 	ui.OnCleanup(w.sv.Tasks.Watch(func() { w.c.Post(func() { w.doubts.Update(func(n int) int { return n + 1 }) }) }))
 }

@@ -39,7 +39,7 @@ func Word(p Phase) string {
 	return string(p)
 }
 
-// Word 是这件长活走到哪了，正在停的先说正在停。
+// Word 是这个后台任务走到哪了，正在停的先说正在停。
 func (t Task) Word() string {
 	switch {
 	case t.Stopping:
@@ -74,7 +74,7 @@ type Hands struct {
 	Desk    approvals.Desk
 	Replies *approvals.Replies
 	Now     func() time.Time
-	// Look 打开长活里的那段对话，nil 就没有这个入口。
+	// Look 打开后台任务里的那段对话，nil 就没有这个入口。
 	Look func(id int64)
 	// Say 替你跟它说一句，没说出去返回 false。Give 把一句话写进输入框，等你加上东西再发。
 	// Keep 把它的做法存成技能，Repeat 把它做成例行任务。nil 就没有要它们的那几颗按钮。
@@ -83,7 +83,7 @@ type Hands struct {
 	Keep, Repeat func(t Task)
 }
 
-// Card 画一件长活。task 每次都给最新的样子。要你定的事就在卡片里定，不用去别处。
+// Card 画一个后台任务。task 每次都给最新的样子。要你定的事就在卡片里定，不用去别处。
 // open 是完了的那种展开了没有。展开、收起之前先叫 still，外面的滚动停在原处。
 func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 	now := ui.NewMemoFunc(task, func(a, b Task) bool { return reflect.DeepEqual(a, b) })
@@ -104,7 +104,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, now.Get().Word()) })
 }
 
-// Result 是一件完了的长活怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
+// Result 是一件完了的后台任务怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
 func Result(t Task) string {
 	switch t.Phase {
 	case Claimed:

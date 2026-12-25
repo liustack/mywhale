@@ -166,7 +166,7 @@ func TestOnlyTheUserSettlesWhatAWhaleLooksAfter(t *testing.T) {
 		if !refused || !strings.Contains(answer, "another whale") {
 			t.Errorf("asked by another whale: refused %v, %q", refused, answer)
 		}
-		w.StartTask(id, "长活", func(t *enginetest.Turn) {
+		w.StartTask(id, "后台任务", func(t *enginetest.Turn) {
 			answer, refused = t.Ours("whale_take_on", args{"name": "东京之行", "duty": "去东京", "task_id": 1})
 			t.Done("好")
 		})

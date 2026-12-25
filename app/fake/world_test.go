@@ -91,7 +91,7 @@ func TestDecidingEmptiesTheTray(t *testing.T) {
 	if err := s.Desk.Answer(701, []int{0}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Desk.Approve(611); err != nil { // 长活里问的
+	if err := s.Desk.Approve(611); err != nil { // 后台任务里问的
 		t.Fatal(err)
 	}
 	if got := len(s.Pending.Items()); got != before-3 {
@@ -135,7 +135,7 @@ func TestForgottenMemoryComesBackToItsPlace(t *testing.T) {
 func TestSettingADuty(t *testing.T) {
 	pod := world(t).Services().Whales
 	if err := pod.SetDuty(fake.Main, " 管账本 "); err != nil || pod.Whales()[0].Duty != "管账本" {
-		t.Errorf("管的事是 %q，%v", pod.Whales()[0].Duty, err)
+		t.Errorf("目标是 %q，%v", pod.Whales()[0].Duty, err)
 	}
 	if pod.SetDuty(99, "管账本") == nil {
 		t.Error("没有这头鲸鱼也说改好了")

@@ -59,10 +59,10 @@ type Live struct {
 	// turn 让改动一件一件来。下面这一组归拿着它的人。
 	turn    gate
 	talks   map[int64]*talk // 主对话，按鲸鱼
-	insides map[int64]*talk // 长活里的对话，按长活
+	insides map[int64]*talk // 后台任务里的对话，按后台任务
 	status  map[int64]engine.Status
 	handed  map[int64]map[string]int64   // 每头鲸鱼交过的文件是几号产物
-	cards   map[int64]int64              // 长活的卡片在主对话里的哪一条
+	cards   map[int64]int64              // 后台任务的卡片在主对话里的哪一条
 	asks    map[int64]*approvals.Request // 等着定的审批
 	stills  map[int64]*still             // 它们要改的东西，是来问的那一刻读的
 	broken  map[string]bool              // 正读不出来的东西，只说一次
@@ -178,7 +178,7 @@ func (l *Live) Services() app.Services {
 type dirt struct {
 	pod, tray, health, folders, spent bool
 	memories, routines, files         map[int64]bool // 哪几头鲸鱼的
-	tasks                             map[int64]bool // 哪几件长活
+	tasks                             map[int64]bool // 哪几个后台任务
 	skills, plugs                     bool           // 技能和它们到没到鲸鱼手上，连接器和操作电脑的开关也一样
 }
 
@@ -210,7 +210,7 @@ func (l *Live) pump() {
 func (l *Live) take(ev engine.Event, d *dirt) {
 	t := l.talks[ev.WhaleID]
 	if ev.TaskID != 0 {
-		t = l.insides[ev.TaskID] // 长活里的话在它自己那一段对话里
+		t = l.insides[ev.TaskID] // 后台任务里的话在它自己那一段对话里
 	}
 	switch ev.Kind {
 	case engine.MessageAdded, engine.MessageChanged:

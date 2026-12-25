@@ -623,7 +623,7 @@ func TestHoldNamesWhoIsBusy(t *testing.T) {
 	})
 }
 
-// 长活是引擎自己起的，也要等它。挡住以后，引擎自己也不起新的。
+// 后台任务是引擎自己起的，也要等它。挡住以后，引擎自己也不起新的。
 func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -658,7 +658,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 	})
 }
 
-// 长活有自己的一段对话，不混进主对话里。它要批准的事照样进「等你处理」。
+// 后台任务有自己的一段对话，不混进主对话里。它要批准的事照样进「等你处理」。
 func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

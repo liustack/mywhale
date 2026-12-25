@@ -161,7 +161,7 @@ func over(s engine.Spending) string {
 	return text
 }
 
-// spentPlace 是一笔花费花在哪：一头鲸鱼、一件长活，或者一件长活里的哪一样。
+// spentPlace 是一笔花费花在哪：一头鲸鱼、一个后台任务，或者一个后台任务里的哪一样。
 func spentPlace(on engine.SpentOn) string {
 	switch on.What {
 	case engine.SpentWhale, engine.SpentTask:
@@ -176,7 +176,7 @@ func spentPlace(on engine.SpentOn) string {
 	return locales.NoticeUnknown(string(on.What))
 }
 
-// came 说一件长活，或者一次例行任务，做得怎么样。是哪一件由旁边说。它自己的话有几行就是几行。
+// came 说一个后台任务，或者一次例行任务，做得怎么样。是哪一件由旁边说。它自己的话有几行就是几行。
 func came(o engine.Outcome) string {
 	summary := cmp.Or(strings.TrimSpace(o.Summary), locales.TaskNoResult())
 	switch {
@@ -229,7 +229,7 @@ func whySilent(h engine.Handoff) string {
 	return say(silent, h.Reason, locales.ProblemUnknown)
 }
 
-// reply 是别的鲸鱼的回话：它说的，和它为这件事做的长活各怎么样了。
+// reply 是别的鲸鱼的回话：它说的，和它为这件事做的后台任务各怎么样了。
 func reply(h engine.Handoff) string {
 	parts := []string{strings.TrimSpace(h.Answer)}
 	for _, o := range h.Results {

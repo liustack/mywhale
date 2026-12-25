@@ -127,7 +127,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	}
 }
 
-// 它管的事在右栏里点一下就能改，菜单里那一项连名字一起改。
+// 目标在右栏里点一下就能改，菜单里那一项连名字一起改。
 func TestDutyCanBeChanged(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}})
 	now := func() whales.Whale { return d.win.Roster.Peek(fake.Builds) }

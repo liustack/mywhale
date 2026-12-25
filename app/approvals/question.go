@@ -197,7 +197,7 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 	})
 }
 
-// QuestionPart 是长活卡片里的一个提问，没有自己的底。答了就在原处收成一行，留一会儿能撤。
+// QuestionPart 是后台任务卡片里的一个提问，没有自己的底。答了就在原处收成一行，留一会儿能撤。
 func QuestionPart(q Question, rs *Replies) {
 	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
 		if held {

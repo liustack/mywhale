@@ -97,7 +97,7 @@ type Entry struct {
 	Kind Kind
 	At   time.Time
 
-	// Text 是用户的话、鲸鱼的话、提示的正文。长活的卡片上是它怎么来的，多半空着。
+	// Text 是用户的话、鲸鱼的话、提示的正文。后台任务的卡片上是它怎么来的，多半空着。
 	Text        string
 	Writing     bool // 鲸鱼的话还在往外写
 	Delivery    Delivery
@@ -106,7 +106,7 @@ type Entry struct {
 	Activity *Activity
 	Request  *approvals.Request
 	Question *approvals.Question
-	Task     int64         // 哪件长活。卡片和它收尾的那句提示都有
+	Task     int64         // 哪个后台任务。卡片和它收尾的那句提示都有
 	Run      *routines.Run // 是例行任务做的这一次
 	Handover *Handover
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
@@ -169,7 +169,7 @@ type Conversations interface {
 	// Watch 给最近的 n 条和这会儿忙不忙，并把这之后的变化按发生的顺序交给 fn，
 	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。
 	Watch(whale int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
-	// Inside 看一件长活自己的那段对话：它说的、做的、问你的。给法和 Watch 一样，
+	// Inside 看一个后台任务自己的那段对话：它说的、做的、问你的。给法和 Watch 一样，
 	// 没人往里打字，所以只能看。InsideEntries 往前翻。
 	Inside(task int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
 	InsideEntries(task, before int64, n int) []Entry

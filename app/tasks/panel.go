@@ -11,7 +11,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Panel 是右侧栏里的长活：正在做的写做到哪，停下来的写结果。点一下到对话里那张卡片。
+// Panel 是右侧栏里的后台任务：正在做的写做到哪，停下来的写结果。点一下到对话里那张卡片。
 // 没完的全列出来，中断了等你说接不接着做的也算，完了的先只露最近一件。
 func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 	closed := func(t Task) bool { return t.Phase.Over() && t.Phase != Interrupted }

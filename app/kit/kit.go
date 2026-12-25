@@ -216,7 +216,7 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element 
 	})
 }
 
-// Card 是对话里一件能动手的东西：要你定的，长活。鲸鱼的话不装框，所以有框就说明这里能点。
+// Card 是对话里一件能动手的东西：要你定的，后台任务。鲸鱼的话不装框，所以有框就说明这里能点。
 // 只有一层底，里面用 Rule 分行，不再套带底带圆角的块。
 func Card(fn func()) ui.Element {
 	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))

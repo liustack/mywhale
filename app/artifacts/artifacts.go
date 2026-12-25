@@ -20,7 +20,7 @@ type File struct {
 	Size  int64
 	At    time.Time
 	Entry int64 // 在对话里的哪一条交的
-	Task  int64 // 是哪件长活交的，0 是对话里交的
+	Task  int64 // 是哪个后台任务交的，0 是对话里交的
 	Group Group
 	Gone  bool // 文件已经不在那里了
 }

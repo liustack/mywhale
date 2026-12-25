@@ -19,14 +19,14 @@ import (
 const (
 	Main     int64 = 1 // 主鲸鱼，对话最长，正在回复
 	Release  int64 = 2 // 在等你批准
-	Tokyo    int64 = 3 // 长活在跑
+	Tokyo    int64 = 3 // 后台任务在跑
 	Accounts int64 = 4 // 被卡住
 	Builds   int64 = 5 // 空闲，有例行任务
 	Practice int64 = 6 // 做完了，有未读
 	Newborn  int64 = 7 // 还没接事，也没说过话
 )
 
-// 长活。
+// 后台任务。
 const (
 	TaskSurvey  int64 = 501 // 在跑
 	TaskReadme  int64 = 502 // 做完，已核对

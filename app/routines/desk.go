@@ -21,7 +21,7 @@ type Desk struct {
 	PickFolder func() string
 	// Made 在新建了一件以后叫。
 	Made func(r Routine)
-	// Usual 是没单独定过的一次最多花多少，Typical 是最近一周一件长活大约花多少，0 都是不知道。
+	// Usual 是没单独定过的一次最多花多少，Typical 是最近一周一个后台任务大约花多少，0 都是不知道。
 	Usual, Typical func() int64
 
 	open, asking *ui.Signal[bool]

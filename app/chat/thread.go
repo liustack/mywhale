@@ -380,7 +380,7 @@ func apart(prev, l *line) bool {
 	return a.YearDay() != b.YearDay() || a.Year() != b.Year() || b.Sub(a) > 40*time.Minute
 }
 
-// EntryOf 是一件长活的卡片在哪一条，没有就是 0。
+// EntryOf 是一个后台任务的卡片在哪一条，没有就是 0。
 func (t *Thread) EntryOf(task int64) int64 {
 	for _, l := range t.lines.Peek() {
 		if l.kind == Task && l.entry.Peek().Task == task {

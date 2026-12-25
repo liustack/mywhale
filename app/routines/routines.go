@@ -68,7 +68,7 @@ type Run struct {
 	Status         Status
 	Cause          Cause
 	Missed         int    // 之前还错过几次，只补这一次
-	Task           int64  // 做它的那件长活，没做成就是 0
+	Task           int64  // 做它的那个后台任务，没做成就是 0
 	Spent          int64  // token
 	Line           string // 怎么样，一句话。错过、补跑、没补都说清
 }

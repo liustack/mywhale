@@ -15,7 +15,7 @@ func (w *Window) usual() int64 {
 	return l.Run
 }
 
-// typical 是最近一周做完的长活平均一件花多少，用来把上限换算成看得懂的话。一件都没有就是 0。
+// typical 是最近一周做完的后台任务平均一件花多少，用来把上限换算成看得懂的话。一件都没有就是 0。
 func (w *Window) typical() int64 {
 	var sum, n int64
 	for _, k := range slices.Concat(w.Roster.All.Peek(), w.Roster.Archived.Peek()) {

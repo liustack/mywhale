@@ -64,7 +64,7 @@ type Settings struct {
 	Recording func(on bool)
 	// PickFolders 打开系统的选文件夹窗口，取消就是空的。不是在真窗口里就是 nil。
 	PickFolders func() []string
-	// Visit 去主窗口里的一头鲸鱼，task 不是 0 就停在那件长活跟前。没有主窗口就是 nil。
+	// Visit 去主窗口里的一头鲸鱼，task 不是 0 就停在那个后台任务跟前。没有主窗口就是 nil。
 	Visit func(whale, task int64)
 	// Title 在换了页的时候叫，窗口的标题跟着写是哪一页。
 	Title func(string)

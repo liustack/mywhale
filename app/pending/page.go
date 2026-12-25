@@ -252,7 +252,7 @@ func (p *Page) errand(key int64) {
 	})
 }
 
-// source 说是谁、什么时候，是哪件长活里的事。点它去那里。
+// source 说是谁、什么时候，是哪个后台任务里的事。点它去那里。
 func (p *Page) source(it Item) {
 	k := p.Roster.Peek(it.Whale)
 	from, to, name := "", locales.InboxGoChat(), kit.Named(locales.InboxToChat, k.Name)
