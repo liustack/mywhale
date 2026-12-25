@@ -23,10 +23,13 @@ func ink(light, dark float32) s.Color {
 // 底色，最多叠两层：纸面，纸面上的一组。
 var (
 	Canvas  = pair("#ffffff", "#1e1e1e") // 对话的底，textBackgroundColor
-	Sidebar = pair("#f0f0f0", "#2a2a2a") // 左栏，拿不到系统材质，或者盖在对话上的时候
+	Sidebar = pair("#ededed", "#282828") // 左栏。系统的侧栏垫的是窗口自己的底，不透桌面，量出来就是这两个数
 	Group   = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
 	Raised  = pair("#ffffff", "#2a2a2a") // 浮层
 )
+
+// SidebarBehind 是窗口退到后面时左栏的底。
+var SidebarBehind = pair("#f2f2f2", "#282828")
 
 // 文字三档。Tertiary 不写字，只给箭头和不能点的图标。系统设了增强对比度，淡的换成深一档的。
 var (

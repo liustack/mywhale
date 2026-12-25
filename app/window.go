@@ -195,7 +195,6 @@ func (w *Window) View() {
 
 	left, right := w.panels()
 	w.tell()
-	c.Root().Style(s.Background(s.Transparent)) // 左栏透出窗口的材质，别处各自铺底
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
 		// 从左到右排，读屏和 Tab 也就从左到右走。谁盖着谁由各自的 ZIndex 定。
 		left.draw(func() {
