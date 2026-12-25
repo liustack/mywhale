@@ -89,7 +89,7 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 				return ErrUnconfirmed
 			}
 		}
-		t.by, t.task = e.Speaker, e.Task
+		t.by, t.task, t.thread = e.Speaker, e.Task, e.Thread
 		var err error
 		res.Memory, err = t.add(m, d.Replaces)
 		return err
@@ -273,6 +273,7 @@ type txn struct {
 	batchWhale int64 // -1 for the owner of the first memory saved
 	by         int64 // the whale making the change, 0 for the user
 	task       int64 // the long task it does so in, 0 for none
+	thread     int64 // the thread it does so in, 0 for none
 	used       map[int64]int
 }
 
@@ -426,9 +427,9 @@ func (t *txn) log(op string, before *Memory, after Memory) error {
 		return err
 	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO memory_changes
-		(batch_id, memory_id, whale_id, op, before, after, created_at, by_whale, by_task)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now), t.by, t.task)
+		(batch_id, memory_id, whale_id, op, before, after, created_at, by_whale, by_task, by_thread)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.batch, after.ID, after.WhaleID, op, was, string(is), millis(t.now), t.by, t.task, t.thread)
 	return err
 }
 

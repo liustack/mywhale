@@ -315,10 +315,12 @@ func TestABatchByNumber(t *testing.T) {
 	wantErr(t, err, memory.ErrNotFound)
 }
 
-func TestAChangeSaysWhichLongTaskMadeIt(t *testing.T) {
+func TestAChangeSaysWhereItWasMade(t *testing.T) {
 	f := newFixture(t)
 	inTask := f.evidence()
 	inTask.Task = 7
+	aside := f.evidence()
+	aside.Thread = 9
 	r, err := f.s.Write(ctx, memory.Draft{WhaleID: whale, Kind: memory.Fact, Content: "a"}, inTask)
 	if err != nil {
 		t.Fatal(err)
@@ -329,18 +331,21 @@ func TestAChangeSaysWhichLongTaskMadeIt(t *testing.T) {
 	if err := f.s.WhaleDelete(ctx, r.Memory.ID, inTask); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.Restore(ctx, r.Memory.ID); err != nil { // the user
+	if err := f.s.WhaleRestore(ctx, r.Memory.ID, aside); err != nil {
 		t.Fatal(err)
 	}
-	var tasks []int64
+	if err := f.s.Delete(ctx, r.Memory.ID); err != nil { // the user
+		t.Fatal(err)
+	}
+	var tasks, threads []int64
 	all, _, err := f.s.ChangesSince(ctx, whale, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range all {
-		tasks = append(tasks, c.Task)
+		tasks, threads = append(tasks, c.Task), append(threads, c.Thread)
 	}
-	if !slices.Equal(tasks, []int64{7, 0, 7, 0}) {
-		t.Errorf("tasks = %v", tasks)
+	if !slices.Equal(tasks, []int64{7, 0, 7, 0, 0}) || !slices.Equal(threads, []int64{0, 0, 0, 9, 0}) {
+		t.Errorf("tasks = %v, threads = %v", tasks, threads)
 	}
 }
