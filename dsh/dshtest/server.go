@@ -228,7 +228,7 @@ func (s *Server) Crash() {
 		s.t.Error("dshtest: Crash without a running dsh")
 		return
 	}
-	p.exit(137)
+	p.exit(killed)
 }
 
 func (s *Server) with(fn func()) {
@@ -356,6 +356,9 @@ func (p *proc) exit(code int) {
 			s.proc = nil
 		}
 		for _, sess := range s.sessions {
+			if code == killed {
+				sess.loseTail()
+			}
 			sess.interrupt()
 		}
 		p.dropConns()

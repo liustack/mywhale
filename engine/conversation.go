@@ -99,6 +99,7 @@ type outgoing struct {
 	// whatever the user has said.
 	alone     bool
 	unwatched bool   // it is not the user who set it off
+	again     bool   // the user sends it once more, see Prompt.Again
 	news      string // what the whale is to be told in any case, if it cannot go out
 	folder    string // dsh has to know of it first
 	draft     int64  // the skill it asks for, 0 for none
@@ -574,7 +575,7 @@ func (c *conversation) deliver() {
 		c.undelivered(o)
 		return
 	}
-	p.Session, p.RequestID, p.Mode = c.session.SessionID, o.request, Steer
+	p.Session, p.RequestID, p.Mode, p.Again = c.session.SessionID, o.request, Steer, o.again
 	u := &unread{outgoing: o, told: told}
 	c.forget(o.request)
 	c.unread = append(c.unread, u)
@@ -587,12 +588,9 @@ func (c *conversation) deliver() {
 		}
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
-	if o.message != 0 {
-		c.e.sessions.said(p.Session, o.message, len(p.Attachments) > 0 || c.outsideNews)
-	} else {
-		o.cause.outside = o.cause.outside || c.outsideNews
-		c.e.sessions.given(p.Session, o.cause)
-	}
+	c.e.sessions.send(p.Session, o.request, coming{
+		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside, cause: o.cause, unwatched: o.unwatched,
+	})
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)
 	}, func(err error) {
@@ -610,6 +608,9 @@ func (c *conversation) deliver() {
 				if c.work == nil {
 					c.undelivered(o)
 				}
+			case errors.Is(err, ErrGoneMidway):
+				c.gone()
+				c.lost(o)
 			case errors.Is(err, ErrGone):
 				c.gone()
 				c.outbox = append([]outgoing{o}, c.outbox...)
@@ -633,15 +634,45 @@ func (c *conversation) deliver() {
 			c.sendState(o.message, whale.StateSent)
 		}
 		if u.adrift && c.work == nil {
-			// dsh took it and then fell over, see wentDown.
-			c.cutShort = true
-			c.notice(Notice{Kind: NoticeCutOff}, "")
+			// dsh said yes and then fell over, see wentDown.
+			c.forget(o.request)
 			if o.cause.handoff != 0 {
 				c.served(o.cause.handoff, "", "它那边断了")
 			}
+			c.lost(o)
 		}
 		c.expect()
 	})
+}
+
+// lost is for messages the whale had not read when dsh went. Whether dsh said
+// yes to them makes no difference: it does so before they are safe on disk, and
+// what it took in its last moments is gone without a trace. What did reach the
+// disk comes up with the next message, see messageRead.
+//
+// They are not sent again by themselves. dsh says yes to a message it still has
+// and does nothing, and the user would wait for ever.
+func (c *conversation) lost(all ...outgoing) {
+	if len(all) == 0 {
+		return
+	}
+	if c.work != nil {
+		c.breakOff(task.Interrupted, Notice{Kind: NoticeCutOff}, false)
+		return
+	}
+	said, own := false, false
+	for _, o := range all {
+		c.undelivered(o)
+		said = said || o.message != 0
+		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0 && o.draft == 0
+	}
+	if own {
+		c.cutShort = true
+		c.notice(Notice{Kind: NoticeCutOff}, "")
+	}
+	if said {
+		c.notice(Notice{Kind: NoticeUnsure}, "")
+	}
 }
 
 // opening says that a turn is about to begin, or has begun and the whale has
@@ -1107,7 +1138,9 @@ func (e *Engine) Retry(ctx context.Context, messageID int64) error {
 			return err
 		}
 		c.changed(messageID)
-		c.outbox = append(c.outbox, userMessage(messageID))
+		o := userMessage(messageID)
+		o.again = true
+		c.outbox = append(c.outbox, o)
 		c.post(c.next)
 		return nil
 	})

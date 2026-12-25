@@ -11,14 +11,15 @@ import (
 
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/harness"
+	"github.com/liustack/mywhale/engine"
 )
 
 // model 是鲸鱼用的模型，DeepSeek 账号就有。
 const model = "deepseek-flash"
 
-// newDsh 是真的 dsh。它的东西放在我们自己的文件夹里，只有登录用 DeepSeek Harness
-// 的那一份，这里只交出路径，不打开。
-func newDsh(data folder, home string) (*harness.Harness, error) {
+// newDsh 是真的 dsh。它的东西放在鲸鱼干活的文件夹里：用户发来的文件由它存，存在哪它会
+// 告诉模型。只有登录用 DeepSeek Harness 的那一份，这里只交出路径，不打开。
+func newDsh(home string) (func(work folder) engine.Harness, error) {
 	login := filepath.Join(home, ".dsh", ".credentials.yaml")
 	// dsh 换掉登录文件时是改名顶替，指着链接的话会把链接换成另一份，所以要给真的那个。
 	if real, err := filepath.EvalSymlinks(login); err == nil {
@@ -26,10 +27,12 @@ func newDsh(data folder, home string) (*harness.Harness, error) {
 	} else if !os.IsNotExist(err) { // 没有就是没登录，由 dsh 说
 		return nil, fmt.Errorf("看不到 DeepSeek Harness 的登录：%w", err)
 	}
-	return harness.New(harness.Config{
-		Dir: data.dsh(), CredentialsFile: login, Model: model,
-		Launcher: finding{dsh.Exec{}, func() []string { return findDsh(appFolders(home)) }},
-	}), nil
+	return func(work folder) engine.Harness {
+		return harness.New(harness.Config{
+			Dir: work.dsh(), CredentialsFile: login, Model: model,
+			Launcher: finding{dsh.Exec{}, func() []string { return findDsh(appFolders(home)) }},
+		})
+	}, nil
 }
 
 func appFolders(home string) []string {

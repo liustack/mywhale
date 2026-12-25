@@ -50,6 +50,8 @@ func TestScriptsOnlySendWhatDSHSends(t *testing.T) {
 		turn.Say("b")
 		turn.Hold(release)
 		turn.Bash("ls", "x")
+		turn.BashEnds("false", "[exit code: 1]", "completed", "exit code: 1")
+		turn.BashPromoted("sleep 2", "").Finish("completed", "exit code: 0")
 		turn.Approval("write", "{}", "why")
 		turn.Ask(dsh.Question{ID: "q", Header: "h", Text: "t", Options: []dsh.Option{{Label: "a", Description: "b"}}})
 		turn.Background("sleep 1").Finish("completed", "exit code: 0")

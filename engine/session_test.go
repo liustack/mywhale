@@ -483,6 +483,30 @@ func TestUnwatchedSpendingStopsAtItsLimit(t *testing.T) {
 	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
+// Compacting is a big call as well, and would take what was not saved.
+func TestNothingIsCompactedWhenThereIsNothingLeftToTidyWith(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		w.StartTask(id, "查", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Done("x") })
+		w.Sleep(time.Minute)
+		w.Dsh.Play(id, fill(200_000), fill(210_000), fill(220_000), fill(230_000))
+		for n, text := range []string{"一", "二", "三"} {
+			w.Say(id, text)
+			w.Sleep(time.Minute)
+			if _, compacts := w.Dsh.Counts(); compacts != 0 || tidies(t, w, id)[0].Outcome != "skipped" {
+				t.Errorf("after %d messages compacted %d times, %+v", n+1, compacts, tidies(t, w, id)[0])
+			}
+		}
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1000, Task: 1000, Run: 100}))
+		w.Say(id, "四")
+		w.Sleep(time.Minute)
+		if _, compacts := w.Dsh.Counts(); compacts != 1 || tidies(t, w, id)[0].Outcome != "done" {
+			t.Errorf("with room again compacted %d times, %+v", compacts, tidies(t, w, id)[0])
+		}
+	})
+}
+
 func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -498,6 +522,32 @@ func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
 		contains(t, "conversation", got, "命令跑完了", "notice over_limit")
 		lacks(t, "conversation", got, "bash")
 	}, func(c *engine.Config) { c.DayTokens = 100 })
+}
+
+func TestTheLimitDoesNotCutOffAChatThatDshCompacts(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		w.StartTask(id, "查", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Done("x") })
+		w.Sleep(time.Minute)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Spend(10, 10, 100, window)
+			t.Say("前半")
+			t.Bill(engine.Used{Input: 50, Output: 5, Compaction: true})
+			t.Pause(time.Second)
+			t.Say("后半")
+		})
+		before, err := w.SpentToday(ctx)
+		w.Must(err)
+		w.Say(id, "聊")
+		w.Sleep(time.Minute)
+		contains(t, "conversation", chat(w, id), "whale done: 后半")
+		after, err := w.SpentToday(ctx)
+		w.Must(err)
+		if n := after.Used - before.Used; n != 55 {
+			t.Errorf("%d more counts as unwatched, want the 55 of the compaction", n)
+		}
+	})
 }
 
 func TestNoNewSessionCanBeHad(t *testing.T) {

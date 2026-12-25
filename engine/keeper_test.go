@@ -134,6 +134,130 @@ func TestAMessageIntoAProcessThatJustEndedWaits(t *testing.T) {
 	})
 }
 
+// dsh may still have a message that was on its way, and then says yes to the
+// same one again without doing anything. Or it lost it. So it is not sent again
+// by itself, and the user gets to know.
+func TestACrashWhileAMessageIsOnItsWay(t *testing.T) {
+	const unsure = "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+	for name, late := range map[string]func(*enginetest.Faults){
+		"the call comes back first": func(f *enginetest.Faults) { f.GoneLags = 5 * time.Second },
+		"the end is told first":     func(f *enginetest.Faults) { f.LostLags = 5 * time.Second },
+	} {
+		// dsh had no time to write the message down, or it had.
+		for fate, after := range map[string]time.Duration{"lost": 50 * time.Millisecond, "kept": time.Second} {
+			fail := func(w *enginetest.World) {
+				w.Dsh.Do(func(f *enginetest.Faults) {
+					f.SendLost, f.LostLags, f.TurnLags = []error{engine.ErrGoneMidway}, after+50*time.Millisecond, time.Minute
+					late(f)
+				})
+			}
+			crash := func(w *enginetest.World) (id int64, m engine.Message) {
+				id = w.NewWhale("小蓝", "")
+				w.Say(id, "一")
+				fail(w)
+				go func() { time.Sleep(after); w.Dsh.Crash() }()
+				m = w.Say(id, "二")
+				w.Sleep(time.Minute)
+				w.Dsh.Do(func(f *enginetest.Faults) { *f = enginetest.Faults{} })
+				lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
+				return id, m
+			}
+			t.Run(name+", "+fate+", and the user sends it again", func(t *testing.T) {
+				enginetest.Run(t, func(w *enginetest.World) {
+					id, m := crash(w)
+					w.Must(w.Retry(ctx, m.ID))
+					w.Sleep(time.Minute)
+					lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", unsure, "whale done: ok")
+					state(t, w, id, engine.Done)
+				})
+			})
+			t.Run(name+", "+fate+", and the user says something else", func(t *testing.T) {
+				enginetest.Run(t, func(w *enginetest.World) {
+					id, _ := crash(w)
+					w.Say(id, "三")
+					w.Sleep(time.Minute)
+					want := []string{"user failed: 二", unsure, "user sent: 三", "whale done: ok"}
+					if fate == "kept" { // it comes up with the next one, in a turn of its own
+						want = []string{"user sent: 二", unsure, "user sent: 三", "whale done: ok", "whale done: ok"}
+					}
+					lines(t, w, id, append([]string{"user sent: 一", "whale done: ok"}, want...)...)
+					state(t, w, id, engine.Done)
+				})
+			})
+			t.Run(name+", "+fate+", in a long task", func(t *testing.T) {
+				enginetest.Run(t, func(w *enginetest.World) {
+					id := w.NewWhale("小蓝", "")
+					w.Say(id, "一")
+					w.Dsh.Play(id, func(t *enginetest.Turn) {
+						fail(w)
+						t.Ours("task_start", args{"title": "查", "brief": "x"})
+					})
+					w.Say(id, "查")
+					time.Sleep(after)
+					w.Dsh.Crash()
+					w.Sleep(time.Minute)
+					phase(t, w, 1, engine.TaskInterrupted)
+				})
+			})
+		}
+	}
+}
+
+// dsh says yes to a message before it is safe on disk. So its yes is worth
+// nothing once it falls over before the whale has read the message.
+func TestAMessageDshSaidYesToBeforeItFellOver(t *testing.T) {
+	const (
+		cut    = "notice cut_off: 刚才断了，没做完。说一声就接着来"
+		unsure = "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+	)
+	for fate, after := range map[string]time.Duration{"lost": 50 * time.Millisecond, "kept": time.Second} {
+		crash := func(t *testing.T, w *enginetest.World) (id int64, m, n engine.Message) {
+			id = w.NewWhale("小蓝", "")
+			w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("写着"); t.Hang() })
+			w.Say(id, "写")
+			m, n = w.Say(id, "等等"), w.Say(id, "还有")
+			lines(t, w, id, "user sent: 写", "whale streaming: 写着", "user sent: 等等", "user sent: 还有")
+			time.Sleep(after)
+			w.Dsh.Crash()
+			w.Sleep(time.Minute)
+			// Two were lost, and it is said once.
+			lines(t, w, id, "user sent: 写", "whale stopped: 写着", "user failed: 等等", "user failed: 还有", cut, unsure)
+			return id, m, n
+		}
+		t.Run(fate+", and the user sends them again", func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id, m, n := crash(t, w)
+				w.Must(w.Retry(ctx, m.ID))
+				w.Sleep(time.Minute)
+				if fate == "lost" { // or else the first one brought it up
+					contains(t, "conversation", chat(w, id), "user sent: 等等", "user failed: 还有")
+					w.Must(w.Retry(ctx, n.ID))
+					w.Sleep(time.Minute)
+				}
+				contains(t, "conversation", chat(w, id), "user sent: 等等", "user sent: 还有", "whale done: ok")
+				if log := w.Dsh.Knows(w.Dsh.Prompts()[0].Session); strings.Count(log, "等等") != 1 || strings.Count(log, "还有") != 1 {
+					t.Errorf("the whale got to read:\n%s", log)
+				}
+			})
+		})
+		t.Run(fate+", and the user says something else", func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id, _, _ := crash(t, w)
+				w.Say(id, "算了")
+				w.Sleep(time.Minute)
+				got, log := chat(w, id), w.Dsh.Knows(w.Dsh.Prompts()[0].Session)
+				want := "user failed: 等等"
+				if fate == "kept" {
+					want = "user sent: 等等"
+				}
+				if !strings.Contains(got, want) || strings.Contains(log, "等等") != (fate == "kept") {
+					t.Errorf("want %q, got:\n%s\nand the whale got to read:\n%s", want, got, log)
+				}
+			})
+		})
+	}
+}
+
 func TestCrashesWithWorkDoneInBetweenAreNotCountedTogether(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

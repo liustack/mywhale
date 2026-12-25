@@ -32,7 +32,12 @@ import (
 type Config struct {
 	DB      *sql.DB // opened with Migrations
 	Harness Harness
-	Dir     string // where whales have their folders, absolute
+	// Dir is where whales have their folders, absolute. The model is told of
+	// them, so nothing private may be in the path.
+	Dir string
+	// Records is where the application keeps its own things, absolute, when
+	// that is not Dir. Whales are not let in there either.
+	Records string
 	Log     func(error)
 	Clock   Clock
 	// Notifier and Awake reach out to the system. Without them nothing is
@@ -168,6 +173,8 @@ type Engine struct {
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
 
+	telling lock // held while a long task is read and told of
+
 	starting lock // held by Start until it is back, and Close waits for it
 
 	mu      sync.Mutex
@@ -185,14 +192,14 @@ type Engine struct {
 
 // New makes an engine. Nothing runs before Start.
 func New(cfg Config) (*Engine, error) {
-	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || cfg.Secrets == nil || !filepath.IsAbs(cfg.Dir) {
-		return nil, errors.New("engine: DB, Harness, Log, Secrets and an absolute Dir are needed")
+	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || cfg.Secrets == nil || !filepath.IsAbs(cfg.Dir) || cfg.Records != "" && !filepath.IsAbs(cfg.Records) {
+		return nil, errors.New("engine: DB, Harness, Log, Secrets and an absolute Dir are needed, and Records has to be absolute")
 	}
 	cfg = cfg.withDefaults()
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, threads: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
-		settingMu: newLock(), handing: newLock(), starting: newLock(),
+		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(),
 		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()

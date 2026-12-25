@@ -42,13 +42,20 @@ import (
 type Disk struct {
 	mu       sync.Mutex
 	sessions map[string]place
-	taken    map[string]bool  // requests, by session and number
-	tasks    map[string]int64 // session to the long task it is told it does
-	unread   map[string][]engine.Prompt
+	taken    map[string]bool            // requests, by session and number
+	tasks    map[string]int64           // session to the long task it is told it does
+	unread   map[string][]engine.Prompt // at the end of the last process, see writeLag
 	last     int
 	seq      int64               // of the entries in all logs
 	logs     map[string][]remark // by session
 }
+
+// writeLag is how long dsh may keep what it has taken in memory only. A message
+// it said yes to is gone without a trace when it is killed within that time
+// and has not read it. After that it waits for the next process, which takes
+// it up with the next message. The real one does both, see
+// TestRealQueueAfterACrash in package dsh.
+const writeLag = 200 * time.Millisecond
 
 // remark is something a session has in its context, or with an empty text the
 // end of a turn.
@@ -99,6 +106,7 @@ type Harness struct {
 	mu       sync.Mutex
 	up       bool
 	died     chan struct{} // closed when it goes down
+	killed   time.Time     // when it last did so the hard way, zero if it was let go in peace
 	starting bool
 	closed   bool
 	setup    engine.Setup
@@ -156,8 +164,9 @@ type session struct {
 	turn    *Turn
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
-	redone  map[string]bool // handed over again after a turn that failed
-	over    map[string]bool // labels of commands that ended
+	taken   map[string]time.Time // requests, since it was opened
+	redone  map[string]bool      // handed over again after a turn that failed
+	over    map[string]bool      // labels of commands that ended
 	jobs    map[string]string
 	lastJob int
 
@@ -453,6 +462,7 @@ func (h *Harness) Close(context.Context) error {
 		return nil
 	}
 	h.closed = true
+	h.killed = time.Time{}
 	turns := h.kill()
 	h.mu.Unlock()
 	for _, t := range turns {
@@ -492,6 +502,7 @@ const crashed = "crashed by the test"
 // Crash ends the process the hard way.
 func (h *Harness) Crash() {
 	h.mu.Lock()
+	h.killed = time.Now()
 	turns, lag := h.kill(), h.Faults.GoneLags
 	h.mu.Unlock()
 	for _, t := range turns {
@@ -571,7 +582,7 @@ func (h *Harness) Knows(session string) string {
 }
 
 func newSession(id string, at place) *session {
-	return &session{id: id, place: at, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
+	return &session{id: id, place: at, taken: map[string]time.Time{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
 }
 
 // Dir gives where a session works.
@@ -665,7 +676,7 @@ func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-died:
-			return engine.ErrGone
+			return engine.ErrGoneMidway
 		}
 	}
 	lost, err := h.take(p)
@@ -706,6 +717,13 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	key := p.Session + " " + p.RequestID
 	known := h.disk.taken[key]
 	h.disk.taken[key] = true
+	if p.Again && s.taken[p.RequestID].IsZero() {
+		known = false
+		h.disk.unread[s.id] = slices.DeleteFunc(h.disk.unread[s.id], func(q engine.Prompt) bool { return q.RequestID == p.RequestID })
+	}
+	if s.taken[p.RequestID].IsZero() {
+		s.taken[p.RequestID] = time.Now()
+	}
 	h.disk.mu.Unlock()
 	if known {
 		return lost, nil
@@ -719,6 +737,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	if s.turn == nil {
 		// What a process before this one left unread comes first.
 		h.disk.mu.Lock()
+		for _, q := range h.disk.unread[s.id] {
+			s.taken[q.RequestID] = time.Now()
+		}
 		s.queued = append(h.disk.unread[s.id], s.queued...)
 		delete(h.disk.unread, s.id)
 		h.disk.mu.Unlock()
@@ -797,7 +818,7 @@ func (h *Harness) begin(s *session, o opening) *Turn {
 	}
 	t := &Turn{
 		h: h, s: s, Prompt: o.prompt, stop: make(chan struct{}), done: make(chan struct{}), begun: make(chan struct{}),
-		steers: make(chan engine.Prompt, 100), over: engine.EndCompleted, unread: slices.Clone(o.along),
+		steers: make(chan engine.Prompt, 100), commands: map[string]bool{}, over: engine.EndCompleted, unread: slices.Clone(o.along),
 	}
 	if o.prompt.RequestID != "" {
 		t.unread = append(t.unread, o.prompt)
@@ -1020,17 +1041,18 @@ func (h *Harness) endJob(s *session, job string, scene Scene) (woken *Turn) {
 
 // Turn is one turn being played.
 type Turn struct {
-	h       *Harness
-	s       *session
-	Prompt  engine.Prompt // what set it off
-	stop    chan struct{}
-	done    chan struct{}
-	begun   chan struct{}
-	steers  chan engine.Prompt
-	failure *engine.Failure
-	calls   int
-	open    []string // calls that have not ended
-	text    string   // of the step, not settled
+	h        *Harness
+	s        *session
+	Prompt   engine.Prompt // what set it off
+	stop     chan struct{}
+	done     chan struct{}
+	begun    chan struct{}
+	steers   chan engine.Prompt
+	failure  *engine.Failure
+	calls    int
+	open     []string        // calls that have not ended
+	commands map[string]bool // calls that are commands
+	text     string          // of the step, not settled
 
 	// Guarded by h.mu.
 	over    engine.End
@@ -1131,7 +1153,13 @@ func (t *Turn) finish() {
 	switch {
 	case !up:
 		h.disk.mu.Lock()
-		h.disk.unread[s.id] = append(h.disk.unread[s.id], left...)
+		for _, p := range left {
+			if !h.killed.IsZero() && h.killed.Sub(s.taken[p.RequestID]) < writeLag {
+				delete(h.disk.taken, s.id+" "+p.RequestID)
+				continue
+			}
+			h.disk.unread[s.id] = append(h.disk.unread[s.id], p)
+		}
 		h.disk.mu.Unlock()
 		left = nil
 	case end == engine.EndStopped, h.ill(s.preset) != nil:
@@ -1246,20 +1274,22 @@ func (t *Turn) Call(tool, args string) string {
 	t.calls++
 	id := fmt.Sprintf("%s-call-%d", t.Prompt.RequestID, t.calls)
 	t.open = append(t.open, id)
+	t.commands[id] = tool == "bash"
 	t.signal(engine.ToolStarted{CallID: id, Tool: tool, Args: json.RawMessage(args)})
 	return id
 }
 
-// Return ends a call.
-func (t *Turn) Return(call, output string) {
-	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
-	t.signal(engine.ToolEnded{CallID: call, Output: output})
-}
+// Return ends a call. A command exits with 0.
+func (t *Turn) Return(call, output string) { t.end(call, output, t.commands[call]) }
 
-// ReturnFailed ends a call that did not work.
-func (t *Turn) ReturnFailed(call, output string) {
+// ReturnUnproven ends a call of a command that exited with an error, was
+// killed or runs on. dsh does not call that failed: it only shows in output,
+// and in that nothing says that it succeeded.
+func (t *Turn) ReturnUnproven(call, output string) { t.end(call, output, false) }
+
+func (t *Turn) end(call, output string, succeeded bool) {
 	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
-	t.signal(engine.ToolEnded{CallID: call, Output: output, Failed: true})
+	t.signal(engine.ToolEnded{CallID: call, Output: output, Succeeded: succeeded})
 }
 
 // Use is a whole call to a tool of dsh.

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -232,6 +233,7 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		turn.Think("hm")
 		turn.Say("one ", "two")
 		turn.Bash("ls", "a.txt")
+		turn.BashEnds("ls b", "[exit code: 1]", "completed", "exit code: 1")
 		turn.Say("done")
 	})
 	f := up(t, srv, "whale-1")
@@ -255,16 +257,17 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		t.Errorf("settled = %+v", s)
 	}
 	calls, results := only[engine.ToolStarted](all), only[engine.ToolEnded](all)
-	if len(calls) != 1 || calls[0].Tool != "bash" || !json.Valid(calls[0].Args) {
+	if len(calls) != 2 || calls[0].Tool != "bash" || !json.Valid(calls[0].Args) {
 		t.Fatalf("calls = %+v", calls)
 	}
-	if len(results) != 1 || results[0].CallID != calls[0].CallID || results[0].Output != "a.txt" || results[0].Failed {
+	if len(results) != 2 || results[0] != (engine.ToolEnded{CallID: calls[0].CallID, Output: "a.txt", Succeeded: true}) ||
+		results[1] != (engine.ToolEnded{CallID: calls[1].CallID, Output: "[exit code: 1]"}) {
 		t.Errorf("results = %+v", results)
 	}
 	// The fake server says 100 in, 10 out, 1000 from the cache for each step.
 	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576}
-	if used := only[engine.Used](all); len(used) != 2 || used[0] != want {
-		t.Errorf("used = %+v, want two of %+v", used, want)
+	if used := only[engine.Used](all); len(used) != 3 || used[0] != want {
+		t.Errorf("used = %+v, want three of %+v", used, want)
 	}
 	for _, s := range f.ear.heard {
 		if s.Session != id {
@@ -534,6 +537,7 @@ func TestStopDropsWhatACrashLeft(t *testing.T) {
 	f.send(id, "message-1", engine.Queue)
 	<-reached
 	f.send(id, "message-2", engine.Queue)
+	time.Sleep(dshtest.WriteLag)
 	srv.Crash()
 	until[engine.Gone](f.ear)
 	f.start()
@@ -592,6 +596,134 @@ func TestStopEndsEverything(t *testing.T) {
 	if left := f.stop(id); len(left) != 0 {
 		t.Errorf("a second stop left %v", left)
 	}
+}
+
+// The user presses retry when it was not clear whether dsh had the message.
+// It is answered whatever became of it, and read once more only if the turn it
+// was read in is gone.
+func TestAMessageSentOnceMoreGetsItsTurn(t *testing.T) {
+	again := func(f *fixture, id string) {
+		f.t.Helper()
+		p := engine.Prompt{Session: id, RequestID: "message-2", Mode: engine.Queue, Text: "message-2", Again: true}
+		if err := f.h.Send(testContext(f.t), p); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	// read gives the messages read up to an answer to message-2, and what comes
+	// in the moment after.
+	read := func(f *fixture) []string {
+		f.t.Helper()
+		var out []string
+		for answered := false; !answered; {
+			end, all := until[engine.TextSettled](f.ear)
+			answered = end.Text == "read message-2"
+			for _, r := range only[engine.MessageRead](all) {
+				out = append(out, r.RequestID)
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+		for _, r := range only[engine.MessageRead](f.ear.rest()) {
+			out = append(out, r.RequestID)
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		before func(f *fixture, id string) // the crash
+		after  func(f *fixture, id string) // it
+	}{
+		"dsh never had it": {},
+		"dsh had it waiting": {before: func(f *fixture, id string) {
+			f.send(id, "hold", engine.Queue)
+			until[engine.MessageRead](f.ear)
+			f.send(id, "message-2", engine.Queue)
+			time.Sleep(dshtest.WriteLag)
+		}},
+		"dsh had it waiting and did not write it down": {before: func(f *fixture, id string) {
+			f.send(id, "hold", engine.Queue)
+			until[engine.MessageRead](f.ear)
+			f.send(id, "message-2", engine.Queue)
+		}},
+		"the whale was at it": {before: func(f *fixture, id string) {
+			f.send(id, "message-2", engine.Queue)
+			until[engine.MessageRead](f.ear)
+		}},
+		"the whale was at it, long ago": {
+			before: func(f *fixture, id string) {
+				f.send(id, "message-2", engine.Queue)
+				until[engine.MessageRead](f.ear)
+			},
+			after: func(f *fixture, id string) {
+				for n := range 60 {
+					f.send(id, fmt.Sprintf("message-%d", 100+n), engine.Queue)
+					until[engine.TurnEnded](f.ear)
+				}
+				f.srv.Crash()
+				until[engine.Gone](f.ear)
+				f.start()
+				if err := f.h.ResumeSession(testContext(f.t), id, "whale-1", f.dir("whale-1")); err != nil {
+					f.t.Fatal(err)
+				}
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := dshtest.New(t)
+			var crashed atomic.Bool
+			srv.OnPrompt(func(turn *dshtest.Turn) {
+				if !crashed.Load() && turn.Prompt != "message-1" {
+					turn.Hold(nil)
+				}
+				turn.Say("read " + turn.Prompt)
+			})
+			f := up(t, srv, "whale-1")
+			id := f.session("whale-1")
+			f.send(id, "message-1", engine.Queue)
+			until[engine.TurnEnded](f.ear)
+			if c.before != nil {
+				c.before(f, id)
+			}
+			crashed.Store(true)
+			srv.Crash()
+			until[engine.Gone](f.ear)
+			f.start()
+			if err := f.h.ResumeSession(testContext(t), id, "whale-1", f.dir("whale-1")); err != nil {
+				t.Fatal(err)
+			}
+			if c.after != nil {
+				c.after(f, id)
+			}
+			again(f, id)
+			if got := read(f); !slices.Equal(got, []string{"message-2"}) {
+				t.Errorf("read %v, want message-2 once", got)
+			}
+		})
+	}
+
+	t.Run("the same dsh has it waiting", func(t *testing.T) {
+		srv := dshtest.New(t)
+		free := make(chan struct{})
+		srv.OnPrompt(func(turn *dshtest.Turn) {
+			if turn.Prompt == "message-1" {
+				turn.Hold(free)
+			}
+			turn.Say("read " + turn.Prompt)
+		})
+		f := up(t, srv, "whale-1")
+		id := f.session("whale-1")
+		f.send(id, "message-1", engine.Queue)
+		until[engine.MessageRead](f.ear)
+		f.send(id, "message-2", engine.Queue)
+		again(f, id)
+		close(free)
+		if got := read(f); !slices.Equal(got, []string{"message-2"}) {
+			t.Errorf("read %v, want message-2 once", got)
+		}
+		again(f, id) // pressed just as it was read
+		time.Sleep(100 * time.Millisecond)
+		if more := f.ear.rest(); len(more) != 0 {
+			t.Errorf("once more after it was read: %s", kinds(more))
+		}
+	})
 }
 
 func TestStopNamesWhatItCannotEnd(t *testing.T) {

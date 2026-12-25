@@ -89,6 +89,20 @@ func (e *Engine) Task(ctx context.Context, id int64) (Task, error) {
 	return e.viewTask(ctx, k)
 }
 
+// tellTask tells how a long task is now. Its own goroutine and that of the chat
+// both do, so reading and telling go together: else what was read first could
+// be told last, and would stand.
+func (e *Engine) tellTask(id int64) error {
+	e.telling.Lock()
+	defer e.telling.Unlock()
+	v, err := e.Task(e.ctx, id)
+	if err != nil {
+		return err
+	}
+	e.events.emit(Event{Kind: TaskChanged, WhaleID: v.WhaleID, TaskID: id, Task: &v})
+	return nil
+}
+
 // Tasks lists the long tasks of a whale, the newest first, or only those in
 // one of the phases.
 func (e *Engine) Tasks(ctx context.Context, whaleID int64, phases ...Phase) ([]Task, error) {
