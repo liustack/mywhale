@@ -161,7 +161,7 @@ const (
 
 func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Passage, error) {
 	hits, err := b.e.whales.Search(ctx, whale.SearchQuery{
-		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
+		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
 	})
 	if err != nil {
 		return nil, err
@@ -177,7 +177,7 @@ func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.Hist
 		}
 		p := tools.Passage{results[h.Message.ID]}
 		if i < searchWithContext {
-			before, after, err := b.around(ctx, h.Message, searchContext)
+			before, after, err := b.around(ctx, h.Message, searchContext, func(m whale.Message) bool { return m.ReplacedBy != 0 })
 			if err != nil {
 				return nil, err
 			}
@@ -239,7 +239,7 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 	if err != nil {
 		return nil, err
 	}
-	before, after, err := b.around(ctx, m, w.Around)
+	before, after, err := b.around(ctx, m, w.Around, func(whale.Message) bool { return false })
 	if err != nil {
 		return nil, err
 	}
@@ -252,10 +252,11 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 
 // around gives the n messages on each side of one, oldest first, from where it
 // was said: the chat, or the log of the same card. Only what was said counts,
-// or a few tool calls would push it all out, and no reply in progress.
-func (b backend) around(ctx context.Context, m whale.Message, n int) (before, after []whale.Message, err error) {
+// or a few tool calls would push it all out, and no reply in progress. Neither
+// do those to drop.
+func (b backend) around(ctx context.Context, m whale.Message, n int, drop func(whale.Message) bool) (before, after []whale.Message, err error) {
 	const pageSize = 50
-	other := func(m whale.Message) bool { return !said(m) || m.State == whale.StateStreaming }
+	other := func(m whale.Message) bool { return !said(m) || m.State == whale.StateStreaming || drop(m) }
 	for from := m.ID; len(before) < n; {
 		page, err := b.e.whales.Before(ctx, m.WhaleID, m.CardID, from, pageSize)
 		if err != nil {

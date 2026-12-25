@@ -15,15 +15,17 @@ func (s *Server) addHistoryTools() {
 			"The first ones come with what was said right before and after, indented. "+
 			"A result ending in [part] is the part of a longer message that matches, one ending in [cut] is only its beginning. Read the rest with history_read.",
 		object(props{
-			"query": str("Words that were likely said, in the language they were said in. A few keywords work better than a question.", MaxQuery),
+			"query": str("Words that were likely said, in the language they were said in. Give all the distinctive ones.", MaxQuery),
 			"from":  str("Only messages from this day on, like 2026-12-25.", 10),
 			"to":    str("Only messages up to and including this day, like 2026-12-25.", 10),
+			"sort":  choice("newest: among messages that match equally well, the newest first. Leave it out to have the best match first.", []string{"newest"}),
 			"limit": number(fmt.Sprintf("Most results to return, 1 to %d, default %d.", MaxResults, DefaultResults)),
 		}, "query"),
 		func(ctx context.Context, c Caller, a struct {
 			Query string `json:"query"`
 			From  string `json:"from"`
 			To    string `json:"to"`
+			Sort  string `json:"sort"`
 			Limit int    `json:"limit"`
 		}) (string, error) {
 			var v check
@@ -33,11 +35,14 @@ func (s *Server) addHistoryTools() {
 			if !from.IsZero() && !to.IsZero() && from.After(to) {
 				v.fail("from is after to.")
 			}
+			if a.Sort != "" {
+				v.oneOf("sort", a.Sort, []string{"newest"})
+			}
 			v.count("limit", &a.Limit, DefaultResults, MaxResults)
 			if v.err != nil {
 				return "", v.err
 			}
-			q := HistoryQuery{Query: a.Query, From: from, Limit: a.Limit}
+			q := HistoryQuery{Query: a.Query, From: from, Limit: a.Limit, Newest: a.Sort != ""}
 			if !to.IsZero() {
 				q.Before = to.AddDate(0, 0, 1)
 			}
@@ -48,9 +53,13 @@ func (s *Server) addHistoryTools() {
 			if len(found) == 0 {
 				return "No message matches.", nil
 			}
-			passages := make([]string, len(found))
-			for i, p := range found {
-				passages[i] = s.passage(p)
+			order := "Best match first."
+			if q.Newest {
+				order = "Newest first among equally good matches."
+			}
+			passages := []string{order + " Where messages disagree, what the user said last holds."}
+			for _, p := range found {
+				passages = append(passages, s.passage(p))
 			}
 			return strings.Join(passages, "\n\n"), nil
 		})

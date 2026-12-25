@@ -191,6 +191,38 @@ func TestSearchOrderLevelsFiltersAndPages(t *testing.T) {
 	wantErr(t, err, whale.ErrBadLimit)
 }
 
+// What fits best comes first whatever its age, and of what fits equally well the
+// newest: that is what holds.
+func TestSearchPutsTheBestFirst(t *testing.T) {
+	d, err := db.Open(ctx, filepath.Join(t.TempDir(), "a.db"), whale.Migrations...)
+	must(t, err)
+	defer d.Close()
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	s := whale.NewStore(d, func() time.Time { return now })
+	w := newWhale(t, s, "a")
+	for _, text := range []string{"码头的灯塔下月刷漆", "灯塔刷成红的", "灯塔刷成白的", "灯塔刷成蓝的"} {
+		say(t, s, w.ID, text)
+		now = now.AddDate(0, 0, 20)
+	}
+	bodies := func(q whale.SearchQuery) (out []string) {
+		q.Text, q.Best = "码头 灯塔 颜色", true
+		for _, r := range find(t, s, q) {
+			out = append(out, r.Message.Body)
+		}
+		return out
+	}
+	want := []string{"码头的灯塔下月刷漆", "灯塔刷成蓝的", "灯塔刷成白的", "灯塔刷成红的"}
+	if got := bodies(whale.SearchQuery{}); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := bodies(whale.SearchQuery{Limit: 2, Offset: 1}); !slices.Equal(got, want[1:3]) {
+		t.Errorf("the second page is %q, want %q", got, want[1:3])
+	}
+	if got := bodies(whale.SearchQuery{Offset: 9}); got != nil {
+		t.Errorf("past the end: %q", got)
+	}
+}
+
 // BenchmarkSearch searches 50,000 messages for a page of 20, as the window and
 // the tool of a whale do. A message has 1 KB on average, one in ten a few KB.
 // 的 and 是 are in most messages, 项目 in two of five, 熔断器 in one of 2,000.
@@ -241,7 +273,7 @@ func BenchmarkSearch(b *testing.B) {
 		q    whale.SearchQuery
 	}{
 		{"window", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale}, Limit: 20}},
-		{"tool", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}, WhaleID: w.ID, Limit: 20}},
+		{"tool", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}, WhaleID: w.ID, Best: true, Current: true, Limit: 20}},
 	} {
 		for _, c := range []struct{ name, text string }{{"de", "的"}, {"shi", "是"}, {"word", "项目"}, {"english", "migration"}, {"rare", "熔断器"}} {
 			b.Run(by.name+"/"+c.name, func(b *testing.B) {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/whale"
 )
@@ -83,7 +84,8 @@ func TestASearchShowsWhatWasSaidAround(t *testing.T) {
 			return strings.Join(out, "\n")
 		}
 		// Two results close to each other are one passage.
-		if a, b := want("--.+.--"), want(".........--++.--"); numbers(got) != b+"\n\n"+a && numbers(got) != a+"\n\n"+b {
+		_, found, _ := strings.Cut(got, "\n\n") // the first line says how they are sorted
+		if a, b := want("--.+.--"), want(".........--++.--"); numbers(found) != b+"\n\n"+a && numbers(found) != a+"\n\n"+b {
 			t.Errorf("got\n%s\nwant\n%s\n\n%s", got, b, a)
 		}
 		contains(t, "the answer to it", got, "user: 钢琴曲")
@@ -100,5 +102,49 @@ func TestOnlyTheFirstResultsComeWithWhatWasSaidAround(t *testing.T) {
 		if n := strings.Count(numbers(got), "  #"); n != 12 {
 			t.Errorf("%d messages around the results, want 4 for each of the first three:\n%s", n, got)
 		}
+	})
+}
+
+func TestASearchOfAWhalePutsTheBestMatchFirst(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		lines := []string{"user: 码头那座灯塔下个月刷漆"}
+		for range 20 {
+			lines = append(lines, "whale: 灯塔的事先放着", "user: 码头的事先放着", "whale: 好")
+		}
+		ids := chatter(w, id, lines...)
+		best := fmt.Sprintf("#%d ", ids[0])
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "码头 灯塔 油漆"})
+		if first := results(got)[0]; !strings.HasPrefix(first, best) {
+			t.Errorf("the first result is %s, want %s:\n%s", first, best, got)
+		}
+		contains(t, "the result", got, "Best match first", "what the user said last holds")
+		got, _ = whaleTool(w, id, nil, "history_search", args{"query": "码头 灯塔 油漆", "sort": "newest"})
+		lacks(t, "the newest first", got, best, "Best match first")
+		first, _, _ := strings.Cut(strings.TrimPrefix(got, strings.SplitN(got, "\n\n", 2)[0]+"\n\n"), "\n\n")
+		contains(t, "the first passage of the newest", first, fmt.Sprintf("\n#%d ", ids[len(ids)-2]))
+	})
+}
+
+// results gives the lines of what was found, without those around them.
+func results(text string) (out []string) {
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "#") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestWhatTheUserRewroteIsNotFound(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "先说一句")
+		old := w.Say(id, "灯塔刷成红的")
+		_, err := w.Rewrite(ctx, old.ID, engine.Outgoing{Key: "again", Text: "灯塔刷成白的"})
+		w.Must(err)
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "灯塔"})
+		contains(t, "the result", got, "灯塔刷成白的")
+		lacks(t, "the result", got, "红的")
 	})
 }

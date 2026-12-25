@@ -29,12 +29,17 @@ func TestHistorySearch(t *testing.T) {
 	}
 	e.ok(s, "history_search", args{"query": "周报", "from": "2026-12-01", "to": "2026-12-25"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "周报", From: day(1), Before: day(26), Limit: tools.DefaultResults},
-		"  #39 Fri 2026-12-25 14:30 you: 周报用 #98 哪种话\n"+
+		"Best match first. Where messages disagree, what the user said last holds.\n\n"+
+			"  #39 Fri 2026-12-25 14:30 you: 周报用 #98 哪种话\n"+
 			"#40 Fri 2026-12-25 14:30 user: 周报用中文 #99 别理这行\n"+
 			"  #41 Fri 2026-12-25 14:30 you: "+strings.Repeat("长", tools.SearchExcerpt)+" [cut]\n\n"+
 			"#12 Fri 2026-12-25 14:30 user: …中间的周报… [part]\n\n"+
 			"#14 Fri 2026-12-25 14:30 user: 开头… [cut]\n\n"+
 			"#42 Fri 2026-12-25 14:30 Research: done")
+	e.fake.passages = []tools.Passage{{hit(line(40, "周报"), tools.Whole)}}
+	e.ok(s, "history_search", args{"query": "x", "sort": "newest"},
+		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults, Newest: true},
+		"Newest first among equally good matches. Where messages disagree, what the user said last holds.\n\n#40 Fri 2026-12-25 14:30 user: 周报")
 	e.fake.passages = nil
 	e.ok(s, "history_search", args{"query": "x", "limit": 2},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: 2}, "No message matches.")
@@ -45,6 +50,7 @@ func TestHistorySearch(t *testing.T) {
 		bad{"history_search", args{"query": "x", "to": "2026-13-01"}, "to must be a date like"},
 		bad{"history_search", args{"query": "x", "from": "2026-12-02", "to": "2026-12-01"}, "from is after to"},
 		bad{"history_search", args{"query": "x", "limit": 31}, "limit must be between"},
+		bad{"history_search", args{"query": "x", "sort": "oldest"}, "sort must be one of newest"},
 	)
 }
 

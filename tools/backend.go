@@ -156,6 +156,9 @@ type HistoryQuery struct {
 	From   time.Time // start of the first day, zero for no bound
 	Before time.Time // start of the day after the last one, zero for no bound
 	Limit  int
+	// Newest puts the newest first among those that match equally well, in place
+	// of the best.
+	Newest bool
 }
 
 // HistoryWindow asks for a message with Around messages on each side.

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "26dc3cd383212d600a40deafd94ee825df24e13624f15c9bb04acf2ab031b206",
+  "fingerprint": "b159c1a0f146e37cdf056b5cd2602fea2c63eafb1c6af32d4e97ea1fbf77efb6",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -85,8 +85,15 @@
             "type": "integer"
           },
           "query": {
-            "description": "Words that were likely said, in the language they were said in. A few keywords work better than a question.",
+            "description": "Words that were likely said, in the language they were said in. Give all the distinctive ones.",
             "maxLength": 200,
+            "type": "string"
+          },
+          "sort": {
+            "description": "newest: among messages that match equally well, the newest first. Leave it out to have the best match first.",
+            "enum": [
+              "newest"
+            ],
             "type": "string"
           },
           "to": {
