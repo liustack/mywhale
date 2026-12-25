@@ -58,6 +58,7 @@ const (
 	CatchUp   Cause = "catch_up"  // 错过了，补的
 	Manual    Cause = "manual"    // 你点的
 	Changed   Cause = "event"     // 盯的文件夹变了
+	Resumed   Cause = "resumed"   // 连着没做成停用了，你启用以后补的
 )
 
 // Run 是做过的一次。
@@ -80,7 +81,7 @@ type Book interface {
 	Create(whale int64, s Spec) (Routine, error)
 	// Update 整个换掉，新的时间从这会儿算起。
 	Update(id int64, s Spec) error
-	// SetPaused 停着的时候错过的，恢复以后不补。
+	// SetPaused 停着的时候错过的，恢复以后不补。连着没做成被停用的除外，补一次。
 	SetPaused(id int64, on bool) error
 	// Delete 连同每次的记录一起删。正在做的那次接着做完。
 	Delete(id int64) error

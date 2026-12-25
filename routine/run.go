@@ -47,6 +47,7 @@ const (
 	TriggerCatchUp   Cause = "catch_up"
 	TriggerManual    Cause = "manual"
 	TriggerEvent     Cause = "event"
+	TriggerResumed   Cause = "resumed" // the user let it go on after GiveUp
 )
 
 // lateAfter is how late an alarm may ring and still count as on time.
@@ -235,9 +236,12 @@ func (s *Store) See(ctx context.Context, routineID int64, w Watch, files Files) 
 	return see(ctx, s.db, routineID, w, files)
 }
 
-func see(ctx context.Context, x interface {
+// execer is the database, or a transaction in it.
+type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}, routineID int64, w Watch, files Files) error {
+}
+
+func see(ctx context.Context, x execer, routineID int64, w Watch, files Files) error {
 	seen, err := files.encode()
 	if err != nil {
 		return err
@@ -286,27 +290,71 @@ func (s *Store) Finish(ctx context.Context, runID int64, status Status, note str
 	if status == StatusRunning {
 		return fmt.Errorf("%w: use Start", ErrTransition)
 	}
-	return s.move(ctx, runID, status,
+	return s.write(ctx, func(tx *sql.Tx) error { return s.finish(ctx, tx, runID, status, note) })
+}
+
+func (s *Store) finish(ctx context.Context, tx *sql.Tx, runID int64, status Status, note string) error {
+	return moveRun(ctx, tx, runID, status,
 		`UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?`,
 		status, note, s.now().UnixMilli(), runID)
 }
 
-func (s *Store) move(ctx context.Context, runID int64, to Status, update string, args ...any) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		var from Status
-		err := tx.QueryRowContext(ctx, `SELECT status FROM routine_runs WHERE id = ?`, runID).Scan(&from)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
+// GiveUp is Finish, and pauses the routine with it, so that no other run gets
+// in between. It reports whether the routine was on until then.
+func (s *Store) GiveUp(ctx context.Context, runID int64, status Status, note string) (was bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		if err := s.finish(ctx, tx, runID, status, note); err != nil {
+			return err
 		}
+		res, err := tx.ExecContext(ctx, `UPDATE routines SET paused = 1, stopped = 0, updated_at = ?
+			WHERE id = (SELECT routine_id FROM routine_runs WHERE id = ?) AND paused = 0`, s.now().UnixMilli(), runID)
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(transitions[from], to) {
-			return fmt.Errorf("%w: %s to %s", ErrTransition, from, to)
-		}
-		_, err = tx.ExecContext(ctx, update, args...)
+		n, err := res.RowsAffected()
+		was = n > 0
 		return err
 	})
+	return was, err
+}
+
+// MakeUp lets a paused routine go on from now, and records one run for what it
+// missed. It does nothing to one that is not paused, and gives false. Start the
+// run only if its status is waiting.
+func (s *Store) MakeUp(ctx context.Context, routineID int64) (run Run, ok bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		r, err := getRoutine(ctx, tx, routineID)
+		if err != nil || !r.Paused {
+			return err
+		}
+		if err := s.resume(ctx, tx, routineID); err != nil {
+			return err
+		}
+		ok = true
+		run, err = s.record(ctx, tx, Run{RoutineID: routineID, DueAt: s.now(), Trigger: TriggerResumed, Status: StatusWaiting})
+		return err
+	})
+	return run, ok && err == nil, err
+}
+
+func (s *Store) move(ctx context.Context, runID int64, to Status, update string, args ...any) error {
+	return s.write(ctx, func(tx *sql.Tx) error { return moveRun(ctx, tx, runID, to, update, args...) })
+}
+
+func moveRun(ctx context.Context, tx *sql.Tx, runID int64, to Status, update string, args ...any) error {
+	var from Status
+	err := tx.QueryRowContext(ctx, `SELECT status FROM routine_runs WHERE id = ?`, runID).Scan(&from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(transitions[from], to) {
+		return fmt.Errorf("%w: %s to %s", ErrTransition, from, to)
+	}
+	_, err = tx.ExecContext(ctx, update, args...)
+	return err
 }
 
 // Reconcile is for startup: runs left unfinished by the last exit become

@@ -406,9 +406,11 @@ func (s *Store) Pause(ctx context.Context, id int64) error {
 }
 
 // Resume starts it again from now: times that passed while paused are gone.
-func (s *Store) Resume(ctx context.Context, id int64) error {
+func (s *Store) Resume(ctx context.Context, id int64) error { return s.resume(ctx, s.db, id) }
+
+func (s *Store) resume(ctx context.Context, x execer, id int64) error {
 	now := s.now().UnixMilli()
-	return mustChange(s.db.ExecContext(ctx, `UPDATE routines SET
+	return mustChange(x.ExecContext(ctx, `UPDATE routines SET
 		cursor_ms = CASE WHEN paused = 1 THEN max(cursor_ms, ?) ELSE cursor_ms END,
 		paused = 0, stopped = 0, updated_at = ? WHERE id = ?`, now, now, id))
 }

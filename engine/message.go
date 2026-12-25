@@ -96,7 +96,9 @@ type Ask struct {
 	// Made is the whale that came of a proposal the user agreed to, 0 for none
 	// or one that was deleted since.
 	Made int64
-	At   time.Time
+	// Routine is what a card of AskRoutine is about, nil for any other.
+	Routine *StoppedRoutine
+	At      time.Time
 }
 
 // NoticeKind says what the application reports in a conversation.
@@ -261,6 +263,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
+		}
+		if s, ok := stoppedRoutine(r); ok {
+			a.Routine = &s
 		}
 		return a, nil
 	}

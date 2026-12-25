@@ -48,6 +48,8 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
+	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
+	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -60,7 +62,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -223,6 +225,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Approval:
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
+						return
+					}
+					if v.Stopped != nil && e.Request.Stopped != nil && e.Request.Verdict == approvals.Pending {
+						v.Stopped(*e.Request, v.Desk)
 						return
 					}
 					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)

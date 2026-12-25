@@ -30,6 +30,8 @@ type Page struct {
 	Visit func(whale, entry int64)
 	// Draft 画一份技能草稿，和对话里的是同一张卡片。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
+	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
+	Stopped func(r approvals.Request, desk approvals.Desk)
 
 	at *ui.Signal[int64]
 	// blocks 是每件事画出来的整块：谁在问的那一行，和底下的卡片。
@@ -233,6 +235,8 @@ func (p *Page) errand(key int64) {
 				switch {
 				case e.Request != nil && e.Request.Skill != 0 && p.Draft != nil:
 					p.Draft(*e.Request, p.Desk, func() {})
+				case e.Request != nil && e.Request.Stopped != nil && p.Stopped != nil:
+					p.Stopped(*e.Request, p.Desk)
 				case e.Request != nil:
 					approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
 				case e.Question != nil:

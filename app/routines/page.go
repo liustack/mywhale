@@ -235,7 +235,7 @@ func word(st Status) string {
 }
 
 // causes 是这一次为什么不是照常到点做的。
-var causes = map[Cause]func() string{CatchUp: locales.RunWhyMissed, Manual: locales.RunWhyYou, Changed: locales.RunWhyChange}
+var causes = map[Cause]func() string{CatchUp: locales.RunWhyMissed, Manual: locales.RunWhyYou, Changed: locales.RunWhyChange, Resumed: locales.RunWhyResumed}
 
 func brief(r Run, now time.Time, limit int64) string {
 	at := r.Started

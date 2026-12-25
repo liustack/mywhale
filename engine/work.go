@@ -694,12 +694,15 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	handoff := c.work.handoff
 	c.inChat(func(main *conversation) {
 		main.unseen = true
+		tell := true
 		if run != 0 {
-			main.check(main.endRun(run, status, o))
+			var err error
+			tell, err = main.endRun(run, status, o)
+			main.check(err)
 		}
 		id, _ := main.add(outcomeLine(k, why))
 		main.check(main.e.tellTask(k.ID)) // Task.Why is known from here on
-		if kind, ok := parting(k, why); ok {
+		if kind, ok := parting(k, why); ok && tell {
 			main.e.notices.tell(heads{Notification: Notification{
 				Kind: kind, About: []About{{Outcome: &o}}, WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
 			}})

@@ -114,6 +114,18 @@ func things() []thing {
 			d.world.Propose()
 			return d
 		}},
+		{name: "例行任务停用了", file: "given-up", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Builds)
+			d.world.GiveUp()
+			return d
+		}},
+		// 平常的一天里本来就等着一件，加上停用的这件。
+		{name: "例行任务停用了，在等你处理", file: "given-up-tray", own: 2, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Builds)
+			d.world.GiveUp()
+			d.press(ui.Cmd|ui.Shift, ui.KeyI)
+			return d
+		}},
 		{name: "同意了新开一头", file: "agreed", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.world.Propose()

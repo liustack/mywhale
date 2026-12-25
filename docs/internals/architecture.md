@@ -522,6 +522,8 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 - 哪些文件是早就有的，看库里存的一份清单：文件名、大小、修改时间。建的时候当场拍，换了文件夹、停用后再启用都重新拍。应用关着时来的文件，打开后一比就看得出，补跑一次。不拿文件的时间和建的时间比，因为拷进来的文件带着旧时间。
 - 清单更新和运行记录在同一个事务里写，要么这批文件算处理过并且有一条记录，要么下次还看得到。没有清单的（老版本建的，或者建的时候文件夹读不到），第一次看到时补拍，那一次什么都不处理。
 - 到点的至少隔 5 分钟一次。每头鲸鱼最多 50 个。
+- 连着 3 次没做成就停用，走 `approval` 开一张卡（`engine/giveup.go`）。次数每次从运行记录里现数，不另存。做成一次就从头数，断网、太频繁、服务器出错、到了每天的上限、用户自己停的、应用退出打断的，不算也不打断。最后那次的记录和停用写在同一个事务里，中间插不进第 4 次。
+- 因为这个停用的，不管从卡片上还是从它的页面上启用，都补跑一次，来由记成 `resumed`，次数从这一次重新数起。
 
 ## 不让电脑睡着
 
@@ -549,7 +551,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 
 一共五类，也能只让某一头鲸鱼不发：
 
-- 要你拿主意（审批、提问、要文件夹、提议新鲸鱼）
+- 要你拿主意（审批、提问、要文件夹、提议新鲸鱼、例行任务连着没做成被停用了）
 - 后台任务做完了
 - 后台任务没做成
 - 例行任务做完一次
@@ -560,6 +562,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 其余的事只留在对话和活动记录里。
 
 - 窗口在最前面，而且正看着那头鲸鱼，就不发。
+- 例行任务连着没做成，只说头一次和停用那一次。会自己好的（断网、太频繁、服务器出错）一次都不说，它的页面上写着。
 - 同一类的 3 秒内凑成一条，一类一分钟最多一条，在通知中心叠成一摞。凑的时候已经办完的不再说。
 - 点一下回到那头鲸鱼的那条消息或那件后台任务。涉及好几头的，去「等你处理」。应用关了再点也认得。
 - 第一次真要发时才问用户答不答应。不答应，界面说一次并给出去系统设置的地方。
@@ -612,11 +615,12 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |
 | 后台任务 | `engine/work.go` `engine/tasks.go`，证据怎么核对在 `task` |
-| 定时 | `engine/schedule.go` `engine/routines.go`，哪一刻该跑在 `routine` |
+| 定时 | `engine/schedule.go` `engine/routines.go`，哪一刻该跑在 `routine`。连着没做成的停用和再启用在 `engine/giveup.go` |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变成界面的句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，每一块的画法在 `app/<业务>/` |
+| 从外面拖进来、送进来的文件 | 拖到窗口里在 `app/drop.go`，拖到左栏在 `app/whales/list.go`，Dock 和「打开方式」在 `cmd/mywhale/arrivals.go`，都到 `chat.Thread` 的 `Attach` |
 | 数据更新得久时先开的窗口 | `app/opening.go`，等多久、什么时候换成真的在 `cmd/mywhale/upgrade.go` `cmd/mywhale/desk.go` |
 | 设置窗口 | `app/settings.go`，开窗和随内容变大小在 `cmd/mywhale/desk.go` |
 | 技能窗口、连接器窗口 | `app/library.go`，左右两栏的骨架是 `kit.Shelf`，画法在 `app/skills` `app/connectors` `app/computer` |
