@@ -31,6 +31,13 @@ func realEnv(root string) []string {
 
 func real(t *testing.T) (*harness.Harness, string) {
 	t.Helper()
+	cfg, root := login(t)
+	return harness.New(cfg), root
+}
+
+// login is bare with the login of DeepSeek Harness, by its path alone.
+func login(t *testing.T) (harness.Config, string) {
+	t.Helper()
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +55,7 @@ func real(t *testing.T) (*harness.Harness, string) {
 	})
 	cfg, root := bare(t)
 	cfg.CredentialsFile = credentials
-	return harness.New(cfg), root
+	return cfg, root
 }
 
 // bare is the configuration of the installed dsh without a login. It looks at
