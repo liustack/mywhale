@@ -93,7 +93,7 @@ func Dot(ink func() s.Color) ui.Element {
 	return ui.Box().Style(s.Size(theme.Dot), s.Radius(theme.RadiusRound), s.Background(ink), s.Shrink(0)).AccessHidden(true)
 }
 
-// Busy 是「正在忙」：系统的转圈，八根，0.8 秒一圈。它说明事情还在动，所以减弱动态效果时也转，系统的也转。
+// Busy 是「正在忙」：系统的转圈，八根，0.8 秒一圈。它说明事情还在动，所以减弱动态效果时也转，停下来会像是卡住了。
 // size 是 theme.Spinner 或 theme.SpinSmall。
 func Busy(size float32) ui.Element { return BusyIn(size, theme.SpinInk) }
 
