@@ -1,7 +1,6 @@
 package app
 
 import (
-	"math"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -17,6 +16,7 @@ import (
 
 // 右栏平常是这头鲸鱼的详情。点开一件长活里的对话、一件例行任务或者全部产物，
 // 就在详情上面推进来一页，关掉它又是详情。原来右栏收着的，关掉以后还收着。
+// 这一页和详情一样宽，右栏开着的时候推进来，对话不用再挪一次。
 
 type leafKind uint8
 
@@ -44,15 +44,13 @@ type sheaf struct {
 	want  *ui.Signal[leaf] // 该开着哪一页，零值是没有
 	drawn *ui.Signal[leaf] // 正画着哪一页，收走的路上还画着它
 	in    *ui.Animated     // 推进来多少
-	// aside 是开它的时候右栏收着、两边又空得下：它就在空着的地方打开，对话一动不动。
-	aside *ui.Signal[bool]
-	over  bool // 窄窗口里，开它之前右栏本来就盖着，关掉以后留着详情
+	over  bool             // 窄窗口里，开它之前右栏本来就盖着，关掉以后留着详情
 	el    ui.Element
 	kept  map[int64]leaf // 每头鲸鱼那边开着的一页，切走再回来还在
 }
 
 func newSheaf() sheaf {
-	return sheaf{want: ui.NewSignal(leaf{}), drawn: ui.NewSignal(leaf{}), aside: ui.NewSignal(false), kept: map[int64]leaf{}}
+	return sheaf{want: ui.NewSignal(leaf{}), drawn: ui.NewSignal(leaf{}), kept: map[int64]leaf{}}
 }
 
 // into 从右栏里推进来一页，它左上角是退回去的箭头。
@@ -65,9 +63,6 @@ func (w *Window) turn(l leaf) {
 			w.leaf.over = w.over.Peek()
 		}
 		w.over.Set(true)
-	}
-	if w.leaf.want.Peek() == (leaf{}) && ui.Untrack(w.sides[1].away) {
-		w.leaf.aside.Set(!w.right.Peek() && ui.Untrack(w.spare) >= theme.InspectorLeast)
 	}
 	w.leaf.want.Set(l)
 }
@@ -96,46 +91,6 @@ func (w *Window) within() bool {
 // typing 是光标在对话的输入框里。这时候按数字打出来的是字，选不了选项。
 func (w *Window) typing() bool { return w.at.Get() != 0 && w.talking().Typing() }
 
-// spare 是右栏收着、对话居中的时候，它两边各空着多少。正文自己的留白不算空。
-func (w *Window) spare() float32 {
-	return max((w.c.Size().Get().Width-w.sides[0].room()-theme.Column*w.Text.Get()/theme.SizeBody-2*theme.LG)/2, 0)
-}
-
-// yield 是右栏开到 wide 那么宽时，对话的中线要往左挪多少。旁边空得下就不挪，不够多少才挪多少，
-// 挪到顶了还不够，对话才变窄。
-func (w *Window) yield(wide float32) float32 {
-	return min(max(wide-w.spare(), 0), wide/2)
-}
-
-// pageWidth 是推进来的一页多宽。平常和详情一样宽，对话旁边空得下就占空着的，不挤对话。
-func (w *Window) pageWidth() float32 {
-	base, room := w.sides[1].base(), float32(math.Floor(float64(w.spare())))
-	switch {
-	case !w.sides[1].fits():
-	case room >= base:
-		return max(base, min(room, theme.PageWidth))
-	case w.leaf.aside.Get() && room >= theme.InspectorLeast:
-		return room
-	}
-	return base
-}
-
-// lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在该在的中线上。
-func (w *Window) lean() float32 { return w.sides[1].room() - w.pull(w.sides[1].at.Get()) }
-
-// pull 是右栏开到 at 那么多时，对话右边实际让出多宽，中线往左挪它的一半。
-func (w *Window) pull(at float32) float32 {
-	right := w.sides[1]
-	if !right.fits() {
-		return 0
-	}
-	room, wide := right.roomAt(at), right.width()
-	if w.leaf.aside.Get() { // 就为了不动对话才开在空处的
-		return right.whole(2 * w.yield(room))
-	}
-	return right.whole(2 * w.yield(wide) * room / wide)
-}
-
 // binds 让画着的那一页跟着该开的走：打开当场换上，关掉的等它滑出去再撤。
 func (w *Window) binds(right *panel) {
 	w.leaf.in = ui.NewAnimated(0, theme.Slide)
@@ -158,12 +113,10 @@ func (w *Window) binds(right *panel) {
 		case now.away || w.leaf.drawn.Peek() == none:
 			w.leaf.in.Jump(0)
 			w.leaf.drawn.Set(none)
-			w.leaf.aside.Set(false)
 		case now.open: // 底下是详情，这一页自己滑出去
 			w.leaf.in.Set(0)
 			if now.still {
 				w.leaf.drawn.Set(none)
-				w.leaf.aside.Set(false)
 			}
 		}
 	})
@@ -174,14 +127,14 @@ func (w *Window) column() {
 	right := w.sides[1]
 	none := func() bool { return w.leaf.drawn.Get() == (leaf{}) }
 	covered := func() bool { return !none() && w.leaf.in.Get() > 0.998 }
-	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.base)).Hidden(covered).Children(w.inspector)
+	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).Children(w.inspector)
 	paper := func() s.Color {
 		if right.fits() {
 			return theme.Canvas
 		}
 		return theme.Raised
 	}
-	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(w.pageWidth), s.Background(paper), s.X(func() float32 {
+	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(right.width), s.Background(paper), s.X(func() float32 {
 		return right.whole((1 - w.leaf.in.Get()) * right.width())
 	})).Hidden(none)
 	el.Children(func() {

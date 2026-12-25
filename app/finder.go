@@ -65,7 +65,7 @@ func (w *Window) findBar() {
 		go1(0)
 	})
 	none := func() bool { return len(hits.Get()) == 0 }
-	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(func() s.Length { return s.Px(w.lean()) }), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
+	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
 			Role(ui.RoleToolbar).Label(locales.FindLabel()).Children(func() {
 			box := ui.Row().Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRound), s.Background(theme.Hover))

@@ -28,40 +28,119 @@ func (d *desk) middles(t *testing.T) (capsule, talk float32) {
 	return capsule, talk
 }
 
-// 用快捷键开关右栏，胶囊和对话每一帧都在一条中线上，是一个动作。
-// 对话一侧空得下整个右栏的窗口（默认的栏宽下是 1536 起），对话也一动不动，右栏开在空地上。
-func TestInspectorOpensBesideTheTalk(t *testing.T) {
-	for _, c := range []struct {
-		width float32
-		still bool // 对话动不动
-	}{{1240, false}, {1400, false}, {1536, true}, {1720, true}} {
-		for _, shut := range []bool{false, true} {
-			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main, HideInspector: shut}})
-			_, was := d.middles(t)
-			slide := func() {
-				t.Helper()
-				last := was
-				for i := range 60 {
-					d.Frame()
-					capsule, talk := d.middles(t)
-					if abs(capsule-talk) > 0.5 {
-						t.Fatalf("宽 %v，第 %d 帧胶囊在 %v，对话在 %v", c.width, i, capsule, talk)
+// gaps 是对话的正文左右两边各空着多少，从两边栏的边算起，栏收着就从窗口的边算起。
+func (d *desk) gaps(t *testing.T, width float32) (left, right float32) {
+	t.Helper()
+	lo, hi := float32(0), width
+	var talk ui.Rect
+	for _, a := range d.AccessAll() {
+		switch {
+		case a.Role == ui.RoleSplitter && a.Name == "左栏的宽":
+			lo = max(center(a.UnclippedBounds).X, 0)
+		case a.Role == ui.RoleSplitter && a.Name == "右栏的宽":
+			hi = min(center(a.UnclippedBounds).X, hi)
+		case a.Role == ui.RoleGroup && a.Name == "等你批准：把文档站默认换成英文":
+			talk = a.UnclippedBounds
+		}
+	}
+	if talk.W == 0 {
+		t.Fatal("没找到对话里的那张卡片")
+	}
+	return talk.X - lo, hi - talk.X - talk.W
+}
+
+// 对话的正文在两边栏之间那块地方的正中，栏开没开、窗口多宽、右栏里推没推进来一页都一样。
+func TestTalkSitsBetweenTheColumns(t *testing.T) {
+	for _, width := range []float32{theme.WindowWidth, 1700} {
+		for _, hideLeft := range []bool{true, false} {
+			for _, hideRight := range []bool{false, true} {
+				for _, page := range []bool{false, true} {
+					d := open(t, setup{w: width, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main, HideSidebar: hideLeft, HideInspector: hideRight}})
+					if page {
+						d.command(t, "files")
+						d.Advance(settle)
 					}
-					if c.still && talk != was {
-						t.Fatalf("宽 %v，第 %d 帧对话从 %v 挪到了 %v", c.width, i, was, talk)
+					if l, r := d.gaps(t, width); abs(l-r) > 0.5 {
+						t.Errorf("宽 %v，左栏收着 %v，右栏收着 %v，推进来一页 %v：对话左边空 %v，右边空 %v", width, hideLeft, hideRight, page, l, r)
 					}
-					if abs(talk-last) > 24 {
-						t.Fatalf("宽 %v，第 %d 帧对话从 %v 跳到了 %v", c.width, i, last, talk)
-					}
-					last = talk
+					d.tidy(t)
+					d.Close()
 				}
 			}
-			d.Key(ui.Cmd|ui.Alt, ui.KeyI)
-			slide()
-			_, was = d.middles(t)
-			d.Key(ui.Cmd|ui.Alt, ui.KeyI)
-			slide()
-			d.Close()
+		}
+	}
+}
+
+// 用快捷键开关右栏，右栏、胶囊和对话是一个动作：每一帧对话都在剩下那块地方的正中，胶囊都在对话的中线上。
+// 走到一半反悔，就从此刻的位置折回去。
+func TestInspectorAndTalkMoveAsOne(t *testing.T) {
+	for _, width := range []float32{1240, 1400, 1536, 1720} {
+		for _, hideLeft := range []bool{false, true} {
+			for _, shut := range []bool{false, true} {
+				d := open(t, setup{w: width, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main, HideSidebar: hideLeft, HideInspector: shut}})
+				_, home := d.middles(t)
+				last := home
+				slide := func(frames int) {
+					t.Helper()
+					d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+					for i := range frames {
+						d.Frame()
+						capsule, talk := d.middles(t)
+						if abs(capsule-talk) > 0.5 {
+							t.Fatalf("宽 %v，第 %d 帧胶囊在 %v，对话在 %v", width, i, capsule, talk)
+						}
+						if l, r := d.gaps(t, width); abs(l-r) > 1 { // 右栏收到只剩最后一个点就不画了
+							t.Fatalf("宽 %v，第 %d 帧对话左边空 %v，右边空 %v", width, i, l, r)
+						}
+						if abs(talk-last) > 24 {
+							t.Fatalf("宽 %v，第 %d 帧对话从 %v 跳到了 %v", width, i, last, talk)
+						}
+						last = talk
+					}
+				}
+				slide(60)
+				if moved := abs(last - home); moved != theme.InspectorWidth/2 {
+					t.Errorf("宽 %v，右栏收着 %v，对话挪了 %v，应当是右栏的一半", width, shut, moved)
+				}
+				slide(8)
+				if part := abs(last - home); part == 0 || part == theme.InspectorWidth/2 {
+					t.Fatalf("宽 %v，8 帧以后对话应当还在半路，挪了 %v", width, part)
+				}
+				slide(60)
+				slide(60)
+				if last != home {
+					t.Errorf("宽 %v，开关完对话从 %v 到了 %v", width, home, last)
+				}
+				d.Close()
+			}
+		}
+	}
+}
+
+// 窄窗口里右栏盖在对话上，开关它，对话的框一动不动。
+func TestTalkHoldsStillUnderAnInspectorThatCovers(t *testing.T) {
+	d := open(t, setup{w: 900, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main}})
+	card := func() ui.Rect {
+		t.Helper()
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleGroup && a.Name == "等你批准：把文档站默认换成英文" {
+				return a.UnclippedBounds
+			}
+		}
+		t.Fatal("没找到对话里的那张卡片")
+		return ui.Rect{}
+	}
+	was := card()
+	for _, opens := range []bool{true, false} {
+		d.Key(ui.Cmd|ui.Alt, ui.KeyI)
+		for i := range 60 {
+			d.Frame()
+			if now := card(); now != was {
+				t.Fatalf("右栏打开 %v，第 %d 帧对话从 %v 到了 %v", opens, i, was, now)
+			}
+		}
+		if d.HasText("催问邮件.md") != opens {
+			t.Fatalf("右栏应当开着 %v", opens)
 		}
 	}
 }
@@ -127,8 +206,8 @@ func TestCapsuleWaitsForThePointerToLeave(t *testing.T) {
 				}
 				shoot("capsule-3-just-opened-pointer-on-it")
 				last, talk := d.middles(t)
-				if width < 1536 && abs(last-talk) < 1 {
-					t.Errorf("宽 %v，收着 %v，对话没有让位", width, shut)
+				if owed := theme.InspectorWidth/2 - abs(center(was).X-center(d.capsule(t)).X); abs(abs(last-talk)-owed) > 0.5 {
+					t.Errorf("宽 %v，收着 %v，对话离胶囊 %v，应当是 %v", width, shut, abs(last-talk), owed)
 				}
 				d.MoveTo(elsewhere)
 				for i := range 60 {
