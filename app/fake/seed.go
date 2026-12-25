@@ -148,7 +148,7 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(91*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
 	add(30*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskRelease})
 	add(28*time.Minute, chat.Entry{Kind: chat.File, File: &artifacts.File{ID: 801, Name: "发布说明-1.4.md", Path: "~/文稿/发布说明-1.4.md", Size: 5 << 10, At: ago(28 * time.Minute)}})
-	add(27*time.Minute, chat.Entry{Kind: chat.Question, Question: &approvals.Question{ID: 701, Whale: Main, Ask: "旧版本支持到什么时候，发布说明里怎么写？", Picked: -1, Options: []approvals.Option{
+	add(27*time.Minute, chat.Entry{Kind: chat.Question, Question: &approvals.Question{ID: 701, Whale: Main, Ask: "旧版本支持到什么时候，发布说明里怎么写？", Options: []approvals.Option{
 		{Title: "写具体日期", Detail: "2027 年 6 月 30 日。最清楚，要改就得发公告"},
 		{Title: "写「六个月」", Detail: "从发布那天算起，留点余地"},
 		{Title: "先不写", Detail: "等 1.5 定下来再说"},

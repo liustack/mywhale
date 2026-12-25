@@ -2,6 +2,7 @@ package approvals_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,7 +70,7 @@ func TestRefusedDecisionIsTold(t *testing.T) {
 
 func TestLapsedQuestionTakesNoAnswer(t *testing.T) {
 	tt := show(t, func() {
-		approvals.QuestionCard(approvals.Question{ID: 1, Ask: "用哪个？", Options: []approvals.Option{{Title: "甲"}}, Picked: -1, Lapsed: true}, approvals.NewReplies(&table{}, func(fn func()) { fn() }), false)
+		approvals.QuestionCard(approvals.Question{ID: 1, Ask: "用哪个？", Options: []approvals.Option{{Title: "甲"}}, Lapsed: true}, approvals.NewReplies(&table{}, func(fn func()) { fn() }), false)
 	})
 	if tt.HasText("甲") {
 		t.Error("作废的问题还能选")
@@ -79,16 +80,18 @@ func TestLapsedQuestionTakesNoAnswer(t *testing.T) {
 // answers 记下交出去的回答。
 type answers struct {
 	approvals.Desk
-	got []int
+	got  [][]int
+	said []string
+	err  error
 }
 
-func (a *answers) Answer(_ int64, picked int, _ string) error {
-	a.got = append(a.got, picked)
-	return nil
+func (a *answers) Answer(_ int64, picked []int, said string) error {
+	a.got, a.said = append(a.got, picked), append(a.said, said)
+	return a.err
 }
 
 func ask() approvals.Question {
-	return approvals.Question{ID: 3, Ask: "用哪个？", Options: []approvals.Option{{Title: "甲"}, {Title: "乙"}}, Picked: -1}
+	return approvals.Question{ID: 3, Ask: "用哪个？", Options: []approvals.Option{{Title: "甲"}, {Title: "乙"}}}
 }
 
 // 点了选项先留着，反悔就当没点过。退出前还留着的要交出去。
@@ -111,7 +114,99 @@ func TestAnswerCanBeTakenBack(t *testing.T) {
 		t.Fatalf("撤了以后应当能重选：%v", err)
 	}
 	rs.Flush()
-	if len(d.got) != 1 || d.got[0] != 1 {
+	if len(d.got) != 1 || !slices.Equal(d.got[0], []int{1}) {
 		t.Errorf("交出去的是 %v，应当只有乙", d.got)
+	}
+}
+
+func several() approvals.Question {
+	return approvals.Question{ID: 4, Ask: "要哪几个？", Multi: true, Options: []approvals.Option{{Title: "甲"}, {Title: "乙"}, {Title: "丙"}}}
+}
+
+// checked 是勾着的那几个。
+func checked(tt *ui.Tester) (on []string) {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleCheckBox && a.Checked {
+			on = append(on, a.Name)
+		}
+	}
+	return on
+}
+
+// 能选好几个的，点一下只是勾上，按了「回答」才算答。撤了以后勾的还在。
+func TestSeveralAreTickedThenAnswered(t *testing.T) {
+	d := &answers{}
+	rs := approvals.NewReplies(d, func(fn func()) { fn() })
+	tt := show(t, func() { approvals.QuestionCard(several(), rs, false) })
+	click := func(name string) {
+		t.Helper()
+		if err := tt.Click(name); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+	}
+	if rs.Submit(several()) {
+		t.Error("一个都没勾就交得出去")
+	}
+	click("丙")
+	click("甲")
+	click("乙")
+	click("乙")
+	if got := checked(tt); !slices.Equal(got, []string{"甲", "丙"}) || tt.HasText("撤销") {
+		t.Fatalf("勾着的是 %q，窗口里是 %q", got, tt.Texts())
+	}
+	click("回答")
+	if !tt.HasText("甲、丙") {
+		t.Fatalf("答了以后应当写着选了什么：%q", tt.Texts())
+	}
+	click("撤销")
+	if got := checked(tt); !slices.Equal(got, []string{"甲", "丙"}) {
+		t.Errorf("撤了以后勾着的是 %q", got)
+	}
+	click("回答")
+	rs.Flush()
+	if len(d.got) != 1 || !slices.Equal(d.got[0], []int{0, 2}) {
+		t.Errorf("交出去的是 %v", d.got)
+	}
+}
+
+// 数字键勾，Return 交，焦点在哪一行都行。
+func TestSeveralByKeyboard(t *testing.T) {
+	d := &answers{}
+	rs := approvals.NewReplies(d, func(fn func()) { fn() })
+	tt := show(t, func() { approvals.QuestionCard(several(), rs, false) })
+	tt.Key(0, ui.KeyTab)
+	tt.Key(0, ui.KeySpace)
+	tt.Key(0, ui.Key3)
+	if got := checked(tt); !slices.Equal(got, []string{"甲", "丙"}) {
+		t.Fatalf("勾着的是 %q", got)
+	}
+	tt.Key(0, ui.KeyEnter)
+	rs.Flush()
+	if len(d.got) != 1 || !slices.Equal(d.got[0], []int{0, 2}) {
+		t.Errorf("交出去的是 %v", d.got)
+	}
+}
+
+// 没答上要说出来，卡片回到能答的样子，勾过的还在。
+func TestRefusedAnswerIsTold(t *testing.T) {
+	d := &answers{err: errors.New("这个问题只能选一个")}
+	rs := approvals.NewReplies(d, func(fn func()) { fn() })
+	tt := show(t, func() {
+		approvals.QuestionCard(several(), rs, false)
+		ui.Button("到点了").OnClick(rs.Flush)
+	})
+	rs.Pick(several(), 1)
+	rs.Pick(several(), 2)
+	rs.Submit(several())
+	if err := tt.Click("到点了"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("这个问题只能选一个") {
+		t.Errorf("没成，却没说：%q", tt.Texts())
+	}
+	if got := checked(tt); !slices.Equal(got, []string{"甲", "乙"}) {
+		t.Errorf("勾着的是 %q", got)
 	}
 }

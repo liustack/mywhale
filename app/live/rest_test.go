@@ -206,19 +206,49 @@ func TestQuestionIsAnsweredOrLapses(t *testing.T) {
 		v := r.watch(id, 100)
 		r.Dsh.Play(id, ask, ask, ask)
 		r.send(id, "一")
-		v.want("你 sent: 一", `提问 -1 "" 作废=false: 用哪个？`)
+		v.want("你 sent: 一", `提问 [] "" 作废=false: 用哪个？`)
 		q := r.sv.Pending.Items()[0].Question
 		if !reflect.DeepEqual(q.Options, []approvals.Option{{Title: "甲", Detail: "快"}, {Title: "乙"}}) {
 			t.Errorf("选项是 %+v", q.Options)
 		}
-		r.must(r.sv.Desk.Answer(q.ID, 1, ""))
+		r.must(r.sv.Desk.Answer(q.ID, []int{1}, ""))
 		r.send(id, "二")
-		r.must(r.sv.Desk.Answer(r.sv.Pending.Items()[0].Question.ID, -1, "都不用"))
+		r.must(r.sv.Desk.Answer(r.sv.Pending.Items()[0].Question.ID, nil, "都不用"))
 		r.send(id, "三")
 		r.must(r.sv.Conversations.Stop(id))
 		r.Sleep(5 * time.Second)
-		v.want("你 sent: 一", `提问 1 "" 作废=false: 用哪个？`, "你 sent: 二", `提问 -1 "都不用" 作废=false: 用哪个？`,
-			"你 sent: 三", `提问 -1 "" 作废=true: 用哪个？`, "提示 stopped: 已停｜停之前还没动手")
+		v.want("你 sent: 一", `提问 [1] "" 作废=false: 用哪个？`, "你 sent: 二", `提问 [] "都不用" 作废=false: 用哪个？`,
+			"你 sent: 三", `提问 [] "" 作废=true: 用哪个？`, "提示 stopped: 已停｜停之前还没动手")
+	})
+}
+
+// 能选好几个的，选的和写的一起交，重开以后还认得出。只能选一个的给了几个，说得出为什么不收。
+func TestQuestionWithSeveralAnswers(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		choices := []engine.Choice{{Label: "甲"}, {Label: "乙"}, {Label: "丙"}}
+		var got []engine.Answer
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Question(engine.Question{ID: "many", Text: "要哪几个？", Choices: choices, Multi: true}, engine.Question{ID: "one", Text: "先做哪个？", Choices: choices})
+		})
+		r.send(id, "做")
+		items := r.sv.Pending.Items()
+		many, one := items[0].Question, items[1].Question
+		if !many.Multi || one.Multi {
+			t.Fatalf("得到 %+v 和 %+v", many, one)
+		}
+		if err := r.sv.Desk.Answer(one.ID, []int{0, 1}, ""); err == nil || err.Error() != "这个问题只能选一个" {
+			t.Errorf("给了两个，说的是 %v", err)
+		}
+		r.must(r.sv.Desk.Answer(one.ID, []int{2}, ""))
+		r.must(r.sv.Desk.Answer(many.ID, []int{0, 2}, "再加个丁"))
+		r.Settle()
+		if want := []engine.Answer{{QuestionID: "many", Choices: []string{"甲", "丙"}, Text: "再加个丁"}, {QuestionID: "one", Choices: []string{"丙"}}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("鲸鱼收到 %+v", got)
+		}
+		v.want("你 sent: 做", `提问 [0 2] "再加个丁" 作废=false: 要哪几个？`, `提问 [2] "" 作废=false: 先做哪个？`)
+		v.same(r, id)
 	})
 }
 
@@ -653,7 +683,7 @@ func TestEventsAddUpToWhatIsThere(t *testing.T) {
 					r.Sleep(300 * time.Millisecond)
 					for _, it := range r.sv.Pending.Items() {
 						if it.Question != nil {
-							r.sv.Desk.Answer(it.Question.ID, 0, "")
+							r.sv.Desk.Answer(it.Question.ID, []int{0}, "")
 						} else if rnd.IntN(2) == 0 {
 							r.sv.Desk.Approve(it.Request.ID)
 						} else {

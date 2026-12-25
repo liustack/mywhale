@@ -203,7 +203,7 @@ func (w *Window) shortcuts() {
 	}
 }
 
-// digits 让数字键选提问里的第几个，没在打字时才轮得到它。
+// digits 让数字键选提问里的第几个，Return 交出勾好的，没在打字时才轮得到它们。
 func (w *Window) digits() {
 	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(0, k, func() {
@@ -214,6 +214,11 @@ func (w *Window) digits() {
 			}
 		})
 	}
+	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != 0 { // 「等你处理」自己管
+			w.replies.Submit(q)
+		}
+	})
 }
 
 func asking(t *chat.Thread) (q approvals.Question, ok bool) {

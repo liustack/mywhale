@@ -160,9 +160,12 @@ func (p *Page) View() {
 	})
 	ui.Shortcut(0, ui.KeyUp, func() { p.step(-1) })
 	ui.Shortcut(0, ui.KeyDown, func() { p.step(1) })
-	ui.Shortcut(0, ui.KeyEnter, func() { // 要你定的都不认回车，只有被卡住的认：去它那里
-		if e := ui.Untrack(p.current); e.stuck() {
+	ui.Shortcut(0, ui.KeyEnter, func() { // 行不行的不认回车。被卡住的是去它那里，勾好了的是交
+		switch e := ui.Untrack(p.current); {
+		case e.stuck():
 			p.Visit(e.Whale, e.Entry)
+		case e.Question != nil:
+			p.Replies.Submit(*e.Question)
 		}
 	})
 	all := ui.NewMemoFunc(func() []int64 {

@@ -178,7 +178,7 @@ func line(e chat.Entry) string {
 	case chat.Approval:
 		return fmt.Sprintf("审批 %s: %s", e.Request.Verdict, e.Request.Title)
 	case chat.Question:
-		return fmt.Sprintf("提问 %d %q 作废=%v: %s", e.Question.Picked, e.Question.Reply, e.Question.Lapsed, e.Question.Ask)
+		return fmt.Sprintf("提问 %v %q 作废=%v: %s", e.Question.Picked, e.Question.Reply, e.Question.Lapsed, e.Question.Ask)
 	case chat.Notice:
 		s := fmt.Sprintf("提示 %s: %s", e.Notice, e.Text)
 		if e.Detail != "" {

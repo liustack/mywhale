@@ -184,6 +184,13 @@ func EntryButton(height float32, label string, do func(), lead, fn func()) ui.El
 	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
 }
 
+// EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
+func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
+	const in = (theme.LeadBox - theme.CheckBox) / 2 // 框在图标那一列的正中
+	return ui.Checkbox(on, "").Label(label).OnChange(change).Style(entry(height), s.Padding(theme.SM, theme.MD, theme.SM, theme.MD+in), s.Gap(theme.SM+in),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+}
+
 // RingInside 把焦点环画在按钮里面。铺满卡片和组的一行用它，画在外面会被圆角裁掉。
 func RingInside(b ui.Element) ui.Element {
 	return b.FocusRing(false).DrawOver(func(p *ui.Painter, r ui.Rect) {

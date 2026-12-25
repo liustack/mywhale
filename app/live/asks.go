@@ -38,22 +38,23 @@ func (d desk) Deny(id int64) error {
 	return d.l.using(func() error { return d.l.eng.Deny(d.l.ctx, id) })
 }
 
-func (d desk) Answer(id int64, picked int, reply string) error {
+func (d desk) Answer(id int64, picked []int, reply string) error {
 	done, err := d.l.work.begin()
 	if err != nil {
 		return err
 	}
 	defer done()
-	if picked >= 0 {
-		d.l.mu.Lock()
-		a, ok := d.l.waiting[id]
-		d.l.mu.Unlock()
-		if !ok || picked >= len(a.Choices) {
+	d.l.mu.Lock()
+	a := d.l.waiting[id]
+	d.l.mu.Unlock()
+	var answers []string
+	for _, i := range picked {
+		if i >= len(a.Choices) {
 			return plain(approval.ErrNotFound)
 		}
-		reply = a.Choices[picked].Label
+		answers = append(answers, a.Choices[i].Label)
 	}
-	return plain(d.l.eng.Answer(d.l.ctx, id, reply))
+	return plain(d.l.eng.Answer(d.l.ctx, id, append(answers, reply)...))
 }
 
 var verdicts = map[engine.AskStatus]approvals.Verdict{
@@ -348,20 +349,32 @@ func (l *Live) short(path string) string {
 }
 
 func question(a engine.Ask) *approvals.Question {
-	q := &approvals.Question{ID: a.ID, Whale: a.WhaleID, Ask: a.Text, Picked: -1, At: a.At}
+	q := &approvals.Question{ID: a.ID, Whale: a.WhaleID, Ask: a.Text, Multi: a.Multi, At: a.At}
 	for _, c := range a.Choices {
 		q.Options = append(q.Options, approvals.Option{Title: c.Label, Detail: c.Detail})
 	}
 	switch a.Status {
 	case approval.Pending:
 	case approval.Allowed:
-		if q.Picked = slices.IndexFunc(a.Choices, func(c engine.Choice) bool { return c.Label == a.Answer }); q.Picked < 0 {
-			q.Reply = a.Answer
-		}
+		q.Picked, q.Reply = answered(a)
 	default:
 		q.Lapsed = true
 	}
 	return q
+}
+
+// answered 从存下来的一句话认出选了哪几个，剩下的是自己写的。能选好几个时，引擎用顿号连着存。
+func answered(a engine.Ask) (picked []int, own string) {
+	own = a.Answer
+	for i, c := range a.Choices {
+		if own == c.Label {
+			return append(picked, i), ""
+		}
+		if rest, ok := strings.CutPrefix(own, c.Label+"、"); ok && a.Multi {
+			picked, own = append(picked, i), rest
+		}
+	}
+	return picked, own
 }
 
 // 等你处理。

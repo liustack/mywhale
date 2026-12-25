@@ -2,6 +2,7 @@ package approvals
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,39 +17,65 @@ import (
 const Regret = 5 * time.Second
 
 // Replies 收你的回答，先留一会儿，能反悔。对话里和「等你处理」里的同一个问题共用一份，
-// 所以它跟着窗口活，不跟着卡片：卡片滚出去了，答案照样交得出去。
+// 所以它跟着窗口活，不跟着卡片：卡片滚出去了，勾到一半的还在，答案照样交得出去。
 type Replies struct {
-	desk Desk
-	post func(func())
-	held *ui.Signal[map[int64]reply]
-	stop map[int64]func() bool
+	desk   Desk
+	post   func(func())
+	held   *ui.Signal[map[int64]reply]
+	stop   map[int64]func() bool
+	drafts map[int64]*draft
 }
 
 type reply struct {
-	picked int
+	picked []int
 	own    string
+}
+
+// draft 是一个问题还没交的回答：勾了哪几个，写了什么。
+type draft struct {
+	marks *ui.Signal[[]int] // 从小到大
+	own   *ui.Signal[string]
 }
 
 // NewReplies 把回答交给 desk，post 把计时到点的事送回界面的协程。
 func NewReplies(desk Desk, post func(func())) *Replies {
-	return &Replies{desk: desk, post: post, held: ui.NewSignalFunc(map[int64]reply{}, nil), stop: map[int64]func() bool{}}
+	return &Replies{desk: desk, post: post, held: ui.NewSignalFunc(map[int64]reply{}, nil), stop: map[int64]func() bool{}, drafts: map[int64]*draft{}}
+}
+
+func (r *Replies) draft(id int64) *draft {
+	d := r.drafts[id]
+	if d == nil {
+		d = &draft{ui.NewSignalFunc([]int(nil), slices.Equal), ui.NewSignal("")}
+		r.drafts[id] = d
+	}
+	return d
+}
+
+// mark 勾上或去掉第 i 个。
+func (d *draft) mark(i int, on bool) {
+	now := slices.DeleteFunc(slices.Clone(d.marks.Peek()), func(j int) bool { return j == i })
+	if on {
+		now = append(now, i)
+		slices.Sort(now)
+	}
+	d.marks.Set(now)
 }
 
 // Held 报告这个问题刚答过、还没交出去。
 func (r *Replies) Held(id int64) bool { _, ok := r.held.Get()[id]; return ok }
 
-// Give 记下一个回答，过一会儿交出去。
-func (r *Replies) Give(id int64, picked int, own string) {
+// give 记下一个回答，过一会儿交出去。
+func (r *Replies) give(id int64, a reply) {
 	if _, ok := r.held.Peek()[id]; ok {
 		return
 	}
 	now := maps.Clone(r.held.Peek())
-	now[id] = reply{picked, own}
+	now[id] = a
 	r.held.Set(now)
 	r.stop[id] = time.AfterFunc(Regret, func() { r.post(func() { r.send(id) }) }).Stop
 }
 
-// Undo 收回还没交出去的回答。
+// Undo 收回还没交出去的回答。勾过的、写过的都还在，接着改。
 func (r *Replies) Undo(id int64) {
 	if stop := r.stop[id]; stop != nil {
 		stop()
@@ -70,6 +97,9 @@ func (r *Replies) send(id int64) {
 		return // 刚好在到点的时候撤了
 	}
 	err := r.desk.Answer(id, a.picked, a.own)
+	if err == nil {
+		delete(r.drafts, id)
+	}
 	r.drop(id)
 	kit.Tell("没答上", err)
 }
@@ -81,12 +111,36 @@ func (r *Replies) drop(id int64) {
 	r.held.Set(now)
 }
 
-// Pick 是按数字键选第 n 个，从 1 起。没有这一个就返回 false。
+// takes 报告这个问题这会儿还收不收回答。
+func (r *Replies) takes(q Question) bool {
+	return !q.Answered() && !q.Lapsed && !ui.Untrack(func() bool { return r.Held(q.ID) })
+}
+
+// Pick 是按数字键选第 n 个，从 1 起，没有这一个就返回 false。能选好几个的，是勾上或去掉它。
 func (r *Replies) Pick(q Question, n int) bool {
-	if n < 1 || n > len(q.Options) || q.Answered() || q.Lapsed || ui.Untrack(func() bool { return r.Held(q.ID) }) {
+	if n < 1 || n > len(q.Options) || !r.takes(q) {
 		return false
 	}
-	r.Give(q.ID, n-1, "")
+	if q.Multi {
+		d := r.draft(q.ID)
+		d.mark(n-1, !slices.Contains(d.marks.Peek(), n-1))
+	} else {
+		r.give(q.ID, reply{picked: []int{n - 1}})
+	}
+	return true
+}
+
+// Submit 交出能选好几个的问题里勾了的和写了的，什么都还没有就返回 false。
+func (r *Replies) Submit(q Question) bool {
+	if !q.Multi || !r.takes(q) {
+		return false
+	}
+	d := r.draft(q.ID)
+	a := reply{d.marks.Peek(), strings.TrimSpace(d.own.Peek())}
+	if len(a.picked) == 0 && a.own == "" {
+		return false
+	}
+	r.give(q.ID, a)
 	return true
 }
 
@@ -104,13 +158,18 @@ func Digit(k ui.KeyEvent) int {
 	return 0
 }
 
-// QuestionCard 画一个选择题。点一下就算答了，留一会儿能撤，也可以自己写。
+// QuestionCard 画一个选择题。只能选一个的，点一下就算答了。能选好几个的，勾完按「回答」。
+// 答了留一会儿能撤，也可以自己写。
 func QuestionCard(q Question, rs *Replies, fresh bool) {
-	said := func(picked int, own string) string {
-		if picked >= 0 {
-			return q.Options[picked].Title
+	said := func(picked []int, own string) string {
+		var all []string
+		for _, i := range picked {
+			all = append(all, q.Options[i].Title)
 		}
-		return own
+		if own != "" {
+			all = append(all, own)
+		}
+		return strings.Join(all, "、")
 	}
 	switch {
 	case q.Answered():
@@ -131,10 +190,14 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 }
 
 func asking(q Question, rs *Replies) {
-	own := ui.NewSignal("")
+	d := rs.draft(q.ID)
+	own := d.own
+	wrote := func() bool { return strings.TrimSpace(own.Get()) != "" }
 	give := func() {
-		if t := strings.TrimSpace(own.Peek()); t != "" {
-			rs.Give(q.ID, -1, t)
+		if q.Multi {
+			rs.Submit(q)
+		} else if t := strings.TrimSpace(own.Peek()); t != "" {
+			rs.give(q.ID, reply{own: t})
 		}
 	}
 	kit.Card(func() {
@@ -145,15 +208,26 @@ func asking(q Question, rs *Replies) {
 			if o.Detail == "" {
 				height = theme.Row
 			}
-			kit.EntryButton(height, o.Title, func() { rs.Give(q.ID, i, "") }, func() {
+			number := func() {
 				ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary)).AccessHidden(true)
-			}, func() {
+			}
+			words := func() {
 				kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
 					if o.Detail != "" {
 						ui.Text(o.Detail).Style(theme.Note)
 					}
 				})
-			}).Description(o.Detail).OnKey(func(k ui.KeyEvent) bool { return rs.Pick(q, Digit(k)) })
+			}
+			var row ui.Element
+			if q.Multi {
+				on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
+				row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
+			} else {
+				row = kit.EntryButton(height, o.Title, func() { rs.Pick(q, i+1) }, number, words)
+			}
+			row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
+				return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))
+			})
 			kit.Rule(theme.Lead)
 		}
 		typing := ui.NewSignal(false)
@@ -162,8 +236,8 @@ func asking(q Question, rs *Replies) {
 			f.OnFocus(typing.Set)
 			f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
 				theme.Body, s.PlaceholderColor(theme.Secondary))
-			ui.Show(func() bool { return typing.Get() || own.Get() != "" }, func() {
-				kit.SmallButton("回答", give).Disabled(func() bool { return strings.TrimSpace(own.Get()) == "" })
+			ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
+				kit.SmallButton("回答", give).Disabled(func() bool { return !wrote() })
 			})
 		})
 		// 焦点圈画在整行上，一看就知道这一行能打字。
@@ -173,5 +247,11 @@ func asking(q Question, rs *Replies) {
 			}
 		})
 		ui.Watch(typing.Get, func(bool, bool) { line.Repaint() })
+		if q.Multi {
+			kit.Rule(theme.MD)
+			kit.Foot(func() {
+				kit.Button("回答", kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
+			})
+		}
 	}).Role(ui.RoleGroup).Label("在问你：" + q.Ask)
 }
