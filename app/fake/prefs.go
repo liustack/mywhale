@@ -1,0 +1,91 @@
+package fake
+
+import (
+	"slices"
+	"time"
+
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/folders"
+	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/tasks"
+)
+
+// prefs 是设置窗口里那几页要的、别处用不到的。
+type prefs struct {
+	quiet  bool // 系统不让弹通知
+	old    bool // 系统太旧，操作不了电脑
+	tidies map[int64][]memories.Tidy
+}
+
+// SilenceNotices 演示系统不让弹通知，AgeSystem 演示系统太旧。
+func (w *World) SilenceNotices() { w.pref(func() { w.extras.prefs.quiet = true }) }
+func (w *World) AgeSystem()      { w.pref(func() { w.extras.prefs.old = true }) }
+
+// Bare 演示什么都还没有：没技能，没连接器，没交出文件夹，今天没花。
+func (w *World) Bare() {
+	w.pref(func() {
+		w.extras.skills, w.extras.drafts, w.folders, w.tasks = nil, nil, nil, nil
+		w.extras.plugs = slices.DeleteFunc(w.extras.plugs, func(c connectors.Connector) bool { return !c.Browser })
+	})
+}
+
+// Spend 演示今天又花了一笔，guessed 是其中估的。
+func (w *World) Spend(whale int64, what string, spent, guessed int64) {
+	w.pref(func() {
+		w.tasks = append(w.tasks, tasks.Task{ID: w.id(), Whale: whale, Title: what, Phase: tasks.Failed, Spent: spent, Guessed: guessed, Started: w.now(), Ended: w.now()})
+	})
+}
+
+func (w *World) pref(f func()) {
+	w.mu.Lock()
+	f()
+	w.mu.Unlock()
+	w.changed()
+}
+
+func (b bell) Blocked() bool {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return b.w.extras.prefs.quiet
+}
+
+func (b book) Tidies(whale int64) []memories.Tidy {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.extras.prefs.tidies[whale])
+}
+
+// UndoTidy 撤掉一次，它改的就都不在记录里了。
+func (b book) UndoTidy(whale, id int64) error {
+	b.w.mu.Lock()
+	all := b.w.extras.prefs.tidies[whale]
+	i := slices.IndexFunc(all, func(t memories.Tidy) bool { return t.ID == id })
+	if i < 0 {
+		b.w.mu.Unlock()
+		return errNotFound
+	}
+	all = slices.Clone(all)
+	all[i].Changes = nil
+	b.w.extras.prefs.tidies[whale] = all
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (w *World) seedPrefs(ago func(time.Duration) time.Time) {
+	hour, day := time.Hour, 24*time.Hour
+	w.folders = []folders.Folder{
+		{Path: "/Users/you/项目/航海图", Whales: []int64{Main, Keeper}},
+		{Path: "/Users/you/文稿/对账/2026 年第四季度 流水与发票 Q4 statements", Whales: []int64{Ledger}},
+		{Path: "/Volumes/Archive/论文", Whales: []int64{Scout, Linguist}},
+	}
+	w.extras.prefs.tidies = map[int64][]memories.Tidy{Main: {
+		{ID: 1201, At: ago(3 * hour), Done: true, Note: "发布说明还差两张图。旧版本的支持截止日还没定，等回答。", Changes: []memories.Change{
+			{Text: "发布说明里的数字必须来自测试报告，不写估计的", Was: "发布说明里的数字要准"},
+			{Text: "1.4 的发布渠道是 stable"},
+			{Text: "1.4 先发 beta", Gone: true},
+		}},
+		{ID: 1202, At: ago(20 * hour), Note: ""},
+		{ID: 1203, At: ago(3 * day), Done: true, Note: "周报已经发了，下周一要回头看限流的实测。"},
+	}}
+}

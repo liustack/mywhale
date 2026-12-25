@@ -23,6 +23,7 @@ type extras struct {
 	switched map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets  map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
 	control  map[int64]computer.Use
+	prefs    prefs
 }
 
 type skill struct {
@@ -463,7 +464,7 @@ func (c control) Computer(whale int64) computer.Use {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	u := c.w.extras.control[whale]
-	u.Supported, u.Needs, u.Helper, u.AsksPerApp, u.RunsCode = true, "14", "DSH Computer Use", true, true
+	u.Supported, u.Needs, u.Helper, u.AsksPerApp, u.RunsCode = !c.w.extras.prefs.old, "14", "DSH Computer Use", true, true
 	u.Permissions = []computer.Permission{computer.Accessibility, computer.ScreenRecording}
 	return u
 }
@@ -526,5 +527,6 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
 	}
 	w.extras.switched = map[[2]int64]bool{{1101, Scout}: true, {1103, Ledger}: true, {1104, Main}: true, {1102, Newborn}: false}
+	w.seedPrefs(ago)
 	w.extras.sockets = map[[2]int64]connectors.State{{1102, Writer}: connectors.Lost, {1102, Linguist}: connectors.Partly, {1102, Keeper}: connectors.Waiting}
 }
