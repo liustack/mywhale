@@ -45,6 +45,7 @@ type event struct {
 }
 
 type queuedPrompt struct {
+	taken     time.Time
 	id, rpcID string
 	content   []json.RawMessage
 	notice    string
@@ -200,8 +201,44 @@ func (x *session) enqueue(q queuedPrompt, steer bool) {
 	if steer {
 		target, list = "next-step", &x.steered
 	}
+	q.taken = time.Now()
 	*list = append(*list, q)
 	x.append("agent/inbox/spliced", obj{"target": target, "start": len(*list) - 1, "inserted": []obj{q.message()}})
+}
+
+// killed is the exit code of a dsh that was not let go in peace.
+const killed = 137
+
+// WriteLag is how long dsh may keep a prompt in memory only after it said yes
+// to it. The real one writes its log in batches, see TestRealQueueAfterACrash.
+const WriteLag = 200 * time.Millisecond
+
+// loseTail forgets the prompts that came last and are not on disk yet, as when
+// dsh is killed. What is followed by anything else is taken to be there: dsh
+// writes everything down before it calls the model.
+func (x *session) loseTail() {
+	for len(x.log) > 0 {
+		data, _ := x.log[len(x.log)-1].Data.(obj)
+		in, _ := data["inserted"].([]obj)
+		if len(in) == 0 {
+			return
+		}
+		lost := false
+		for _, list := range []*[]queuedPrompt{&x.queue, &x.steered} {
+			*list = slices.DeleteFunc(*list, func(q queuedPrompt) bool {
+				if q.id != in[0]["id"] || time.Since(q.taken) >= WriteLag {
+					return false
+				}
+				delete(x.seen, q.rpcID)
+				lost = true
+				return true
+			})
+		}
+		if !lost {
+			return
+		}
+		x.log = x.log[:len(x.log)-1]
+	}
 }
 
 // claim takes everything that waits for a step, and one thing that waits for a

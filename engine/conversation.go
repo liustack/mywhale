@@ -634,33 +634,44 @@ func (c *conversation) deliver() {
 			c.sendState(o.message, whale.StateSent)
 		}
 		if u.adrift && c.work == nil {
-			// dsh took it and then fell over, see wentDown.
-			c.cutShort = true
-			c.notice(Notice{Kind: NoticeCutOff}, "")
+			// dsh said yes and then fell over, see wentDown.
+			c.forget(o.request)
 			if o.cause.handoff != 0 {
 				c.served(o.cause.handoff, "", "它那边断了")
 			}
+			c.lost(o)
 		}
 		c.expect()
 	})
 }
 
-// lost is for a message that dsh may or may not have taken before it went. It
-// is not sent again by itself: dsh would say yes to a message it had, do
-// nothing, and the user would wait for ever. If dsh does have it, it comes up
-// with the next message, see messageRead.
-func (c *conversation) lost(o outgoing) {
+// lost is for messages the whale had not read when dsh went. Whether dsh said
+// yes to them makes no difference: it does so before they are safe on disk, and
+// what it took in its last moments is gone without a trace. What did reach the
+// disk comes up with the next message, see messageRead.
+//
+// They are not sent again by themselves. dsh says yes to a message it still has
+// and does nothing, and the user would wait for ever.
+func (c *conversation) lost(all ...outgoing) {
+	if len(all) == 0 {
+		return
+	}
 	if c.work != nil {
 		c.breakOff(task.Interrupted, Notice{Kind: NoticeCutOff}, false)
 		return
 	}
-	c.undelivered(o)
-	switch {
-	case o.message != 0:
-		c.notice(Notice{Kind: NoticeUnsure}, "")
-	case o.news == "" && o.cause.handoff == 0:
+	said, own := false, false
+	for _, o := range all {
+		c.undelivered(o)
+		said = said || o.message != 0
+		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0 && o.draft == 0
+	}
+	if own {
 		c.cutShort = true
 		c.notice(Notice{Kind: NoticeCutOff}, "")
+	}
+	if said {
+		c.notice(Notice{Kind: NoticeUnsure}, "")
 	}
 }
 

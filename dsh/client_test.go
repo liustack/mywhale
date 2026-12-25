@@ -715,6 +715,7 @@ func TestCrashIsReportedAndSessionsContinue(t *testing.T) {
 	lost := send(t, s, "长活")
 	seen, _ := next[dsh.ToolStarted](t, s)
 	waiting := send(t, s, "排队")
+	time.Sleep(dshtest.WriteLag) // or it would be lost
 
 	srv.Crash()
 	var crash *dsh.CrashError

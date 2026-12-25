@@ -82,11 +82,102 @@ func running(t *testing.T, command string) bool {
 	return strings.Contains("\n"+string(out), "\n"+command+"\n")
 }
 
+// refusing is the application behind our tools when a test is not about them. A
+// real model may call one all the same: it is told no, and the log says so.
+type refusing struct{ t *testing.T }
+
+var _ tools.Backend = refusing{}
+
+func (r refusing) no(tool string) error {
+	r.t.Logf("the model called %s", tool)
+	return tools.Refusal("this is not available right now, go on without it")
+}
+
+func (r refusing) SearchMemory(context.Context, tools.Caller, tools.MemoryQuery) ([]tools.Memory, error) {
+	return nil, r.no("SearchMemory")
+}
+
+func (r refusing) WriteMemory(context.Context, tools.Caller, tools.MemoryDraft) (tools.MemoryResult, error) {
+	return tools.MemoryResult{}, r.no("WriteMemory")
+}
+
+func (r refusing) UpdateMemory(context.Context, tools.Caller, tools.MemoryChange) (tools.MemoryResult, error) {
+	return tools.MemoryResult{}, r.no("UpdateMemory")
+}
+
+func (r refusing) SearchHistory(context.Context, tools.Caller, tools.HistoryQuery) ([]tools.Message, error) {
+	return nil, r.no("SearchHistory")
+}
+
+func (r refusing) ReadHistory(context.Context, tools.Caller, tools.HistoryWindow) ([]tools.Message, error) {
+	return nil, r.no("ReadHistory")
+}
+
+func (r refusing) StartTask(context.Context, tools.Caller, tools.NewTask) (tools.Task, error) {
+	return tools.Task{}, r.no("StartTask")
+}
+
+func (r refusing) ListTasks(context.Context, tools.Caller) ([]tools.Task, error) {
+	return nil, r.no("ListTasks")
+}
+
+func (r refusing) ReportProgress(context.Context, tools.Caller, string) error {
+	return r.no("ReportProgress")
+}
+
+func (r refusing) FinishTask(context.Context, tools.Caller, tools.TaskFinish) (tools.Task, error) {
+	return tools.Task{}, r.no("FinishTask")
+}
+
+func (r refusing) CreateRoutine(context.Context, tools.Caller, tools.RoutineSpec) (tools.Routine, error) {
+	return tools.Routine{}, r.no("CreateRoutine")
+}
+
+func (r refusing) ListRoutines(context.Context, tools.Caller) ([]tools.Routine, error) {
+	return nil, r.no("ListRoutines")
+}
+
+func (r refusing) UpdateRoutine(context.Context, tools.Caller, tools.RoutineChange) (tools.Routine, error) {
+	return tools.Routine{}, r.no("UpdateRoutine")
+}
+
+func (r refusing) DeleteRoutine(context.Context, tools.Caller, int64) error {
+	return r.no("DeleteRoutine")
+}
+
+func (r refusing) RunRoutine(context.Context, tools.Caller, int64) error { return r.no("RunRoutine") }
+
+func (r refusing) ListWhales(context.Context, tools.Caller) ([]tools.Whale, error) {
+	return nil, r.no("ListWhales")
+}
+
+func (r refusing) AskWhale(context.Context, tools.Caller, tools.Ask) error { return r.no("AskWhale") }
+
+func (r refusing) ProposeWhale(context.Context, tools.Caller, tools.Proposal) error {
+	return r.no("ProposeWhale")
+}
+
+func (r refusing) ListSkills(context.Context, tools.Caller) ([]tools.Skill, error) {
+	return nil, r.no("ListSkills")
+}
+
+func (r refusing) DraftSkill(context.Context, tools.Caller, tools.SkillDraft) error {
+	return r.no("DraftSkill")
+}
+
+func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) error {
+	return r.no("Present")
+}
+
+func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderRequest) error {
+	return r.no("RequestFolder")
+}
+
 func TestRealSmoke(t *testing.T) {
 	h, root := real(t)
 	defer h.Close(context.Background())
 	e := listen(t, h)
-	server := tools.New(tools.Config{Backend: struct{ tools.Backend }{}})
+	server := tools.New(tools.Config{Backend: refusing{t}})
 	defer server.Close()
 	url, err := server.Start()
 	if err != nil {
