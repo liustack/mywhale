@@ -1,7 +1,6 @@
 package artifacts
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -120,15 +119,7 @@ func Page(whale int64, shelf Shelf, peek *Peek, now func() time.Time, icon func(
 	})
 }
 
-// Place 是一个文件的第二行：前面一段，一个点，再是它在哪。路径长了从开头截。
-func Place(first func() string, path string) ui.Element {
-	return ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
-		ui.Text(func() string { return first() + " ·" }).Style(theme.Note, theme.Figures, s.Shrink(0))
-		ui.Text(path).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
-	})
-}
-
-// entry 是一行：名字，底下是什么时候、多大、在哪。一组里头尾两行带圆角，拼起来是一整块底。
+// entry 是一行：名字，底下是什么时候、多大。一组里头尾两行带圆角，拼起来是一整块底。
 func entry(x slot, shelf Shelf, peek *Peek, now func() time.Time, icon func(string) string, all func() []File) {
 	f := x.file
 	corner := func(on bool) float32 {
@@ -145,12 +136,12 @@ func entry(x slot, shelf Shelf, peek *Peek, now func() time.Time, icon func(stri
 		row := kit.Line(label(f), theme.RowTall, func() { Open(f, shelf) }, func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() { name(f, icon) })
-				Place(func() string {
+				ui.Text(func() string {
 					if f.Gone {
 						return locales.CommonGone()
 					}
 					return kit.When(f.At, now()) + " · " + kit.Bytes(f.Size)
-				}, filepath.Dir(f.Path)).Style(s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM))
+				}).Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM))
 			})
 		})
 		handle(row, f, shelf, peek, all, true)
