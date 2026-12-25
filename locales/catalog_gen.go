@@ -8715,6 +8715,24 @@ func (msgs Messages) StepRunDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRunDid", map[string]any{"count": count})
 }
 
+// StepRunFailed says "Couldn’t run {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepRunFailed(what string) string {
+	return Catalog.Say("stepRunFailed", map[string]any{"what": what})
+}
+
+// StepRunFailed says "Couldn’t run {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepRunFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepRunFailed", map[string]any{"what": what})
+}
+
 // StepRead says "Read"
 // in the language the app shows.
 //
@@ -8761,6 +8779,24 @@ func StepReadDid(count int) string {
 // Sums up.
 func (msgs Messages) StepReadDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepReadDid", map[string]any{"count": count})
+}
+
+// StepReadFailed says "Couldn’t read {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepReadFailed(what string) string {
+	return Catalog.Say("stepReadFailed", map[string]any{"what": what})
+}
+
+// StepReadFailed says "Couldn’t read {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepReadFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepReadFailed", map[string]any{"what": what})
 }
 
 // StepLook says "Look at"
@@ -8811,6 +8847,24 @@ func (msgs Messages) StepLookDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepLookDid", map[string]any{"count": count})
 }
 
+// StepLookFailed says "Couldn’t look at {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepLookFailed(what string) string {
+	return Catalog.Say("stepLookFailed", map[string]any{"what": what})
+}
+
+// StepLookFailed says "Couldn’t look at {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepLookFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepLookFailed", map[string]any{"what": what})
+}
+
 // StepWrite says "Write"
 // in the language the app shows.
 //
@@ -8857,6 +8911,24 @@ func StepWriteDid(count int) string {
 // Sums up.
 func (msgs Messages) StepWriteDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWriteDid", map[string]any{"count": count})
+}
+
+// StepWriteFailed says "Couldn’t write {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepWriteFailed(what string) string {
+	return Catalog.Say("stepWriteFailed", map[string]any{"what": what})
+}
+
+// StepWriteFailed says "Couldn’t write {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepWriteFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepWriteFailed", map[string]any{"what": what})
 }
 
 // StepChange says "Change"
@@ -8907,6 +8979,24 @@ func (msgs Messages) StepChangeDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepChangeDid", map[string]any{"count": count})
 }
 
+// StepChangeFailed says "Couldn’t change {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepChangeFailed(what string) string {
+	return Catalog.Say("stepChangeFailed", map[string]any{"what": what})
+}
+
+// StepChangeFailed says "Couldn’t change {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepChangeFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepChangeFailed", map[string]any{"what": what})
+}
+
 // StepSearch says "Search"
 // in the language the app shows.
 //
@@ -8953,6 +9043,24 @@ func StepSearchDid(count int) string {
 // Sums up.
 func (msgs Messages) StepSearchDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepSearchDid", map[string]any{"count": count})
+}
+
+// StepSearchFailed says "Couldn’t search for {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepSearchFailed(what string) string {
+	return Catalog.Say("stepSearchFailed", map[string]any{"what": what})
+}
+
+// StepSearchFailed says "Couldn’t search for {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepSearchFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepSearchFailed", map[string]any{"what": what})
 }
 
 // StepFind says "Find"
@@ -9003,6 +9111,24 @@ func (msgs Messages) StepFindDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFindDid", map[string]any{"count": count})
 }
 
+// StepFindFailed says "Couldn’t find {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepFindFailed(what string) string {
+	return Catalog.Say("stepFindFailed", map[string]any{"what": what})
+}
+
+// StepFindFailed says "Couldn’t find {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepFindFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepFindFailed", map[string]any{"what": what})
+}
+
 // StepOpen says "Open"
 // in the language the app shows.
 //
@@ -9051,6 +9177,24 @@ func (msgs Messages) StepOpenDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepOpenDid", map[string]any{"count": count})
 }
 
+// StepOpenFailed says "Couldn’t open {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepOpenFailed(what string) string {
+	return Catalog.Say("stepOpenFailed", map[string]any{"what": what})
+}
+
+// StepOpenFailed says "Couldn’t open {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepOpenFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepOpenFailed", map[string]any{"what": what})
+}
+
 // StepWeb says "Search the web for"
 // in the language the app shows.
 //
@@ -9097,6 +9241,24 @@ func StepWebDid(count int) string {
 // Sums up.
 func (msgs Messages) StepWebDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWebDid", map[string]any{"count": count})
+}
+
+// StepWebFailed says "Couldn’t search the web for {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepWebFailed(what string) string {
+	return Catalog.Say("stepWebFailed", map[string]any{"what": what})
+}
+
+// StepWebFailed says "Couldn’t search the web for {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepWebFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepWebFailed", map[string]any{"what": what})
 }
 
 // StepJobs says "Check on commands"
@@ -9289,6 +9451,24 @@ func StepRememberDid(count int) string {
 // Sums up.
 func (msgs Messages) StepRememberDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRememberDid", map[string]any{"count": count})
+}
+
+// StepRememberFailed says "Couldn’t remember {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepRememberFailed(what string) string {
+	return Catalog.Say("stepRememberFailed", map[string]any{"what": what})
+}
+
+// StepRememberFailed says "Couldn’t remember {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepRememberFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepRememberFailed", map[string]any{"what": what})
 }
 
 // StepCorrect says "Change a memory"
@@ -10299,6 +10479,72 @@ func (msgs Messages) StepUseDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepUseDid", map[string]any{"count": count})
 }
 
+// StepUseFailed says "Couldn’t use {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepUseFailed(what string) string {
+	return Catalog.Say("stepUseFailed", map[string]any{"what": what})
+}
+
+// StepUseFailed says "Couldn’t use {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepUseFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepUseFailed", map[string]any{"what": what})
+}
+
+// StepCheck says "Check"
+// in the language the app shows.
+//
+// Something the whale checked against a source.
+func StepCheck() string {
+	return Catalog.Say("stepCheck", nil)
+}
+
+// StepCheck says "Check"
+// in the language of msgs.
+//
+// Something the whale checked against a source.
+func (msgs Messages) StepCheck() string {
+	return Catalog.Format(msgs.locale, "stepCheck", nil)
+}
+
+// StepCheckNow says "Checking {what}"
+// in the language the app shows.
+//
+// what is what it checks.
+func StepCheckNow(what string) string {
+	return Catalog.Say("stepCheckNow", map[string]any{"what": what})
+}
+
+// StepCheckNow says "Checking {what}"
+// in the language of msgs.
+//
+// what is what it checks.
+func (msgs Messages) StepCheckNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepCheckNow", map[string]any{"what": what})
+}
+
+// StepCheckDid says "{count, plural, one {Checked # thing} other {Checked # things}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepCheckDid(count int) string {
+	return Catalog.Say("stepCheckDid", map[string]any{"count": count})
+}
+
+// StepCheckDid says "{count, plural, one {Checked # thing} other {Checked # things}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepCheckDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepCheckDid", map[string]any{"count": count})
+}
+
 // StepToolOf says "{tool} in {place}"
 // in the language the app shows.
 //
@@ -10365,6 +10611,40 @@ func (msgs Messages) StepFailedSome(count int) string {
 	return Catalog.Format(msgs.locale, "stepFailedSome", map[string]any{"count": count})
 }
 
+// StepFailedMark says "Failed"
+// in the language the app shows.
+//
+// At the end of a step that did not work.
+func StepFailedMark() string {
+	return Catalog.Say("stepFailedMark", nil)
+}
+
+// StepFailedMark says "Failed"
+// in the language of msgs.
+//
+// At the end of a step that did not work.
+func (msgs Messages) StepFailedMark() string {
+	return Catalog.Format(msgs.locale, "stepFailedMark", nil)
+}
+
+// StepJoin says "{first} · {next}"
+// in the language the app shows.
+//
+// Joins the parts of the sum of several steps, such as “Read 2 files ·
+// Ran 1 command”.
+func StepJoin(first string, next string) string {
+	return Catalog.Say("stepJoin", map[string]any{"first": first, "next": next})
+}
+
+// StepJoin says "{first} · {next}"
+// in the language of msgs.
+//
+// Joins the parts of the sum of several steps, such as “Read 2 files ·
+// Ran 1 command”.
+func (msgs Messages) StepJoin(first string, next string) string {
+	return Catalog.Format(msgs.locale, "stepJoin", map[string]any{"first": first, "next": next})
+}
+
 // StepWaiting says "Waiting for approval"
 // in the language the app shows.
 //
@@ -10381,6 +10661,38 @@ func (msgs Messages) StepWaiting() string {
 	return Catalog.Format(msgs.locale, "stepWaiting", nil)
 }
 
+// StepWaitingNow says "Waiting for approval: {what}"
+// in the language the app shows.
+//
+// what is the step, such as “Write notes.md”.
+func StepWaitingNow(what string) string {
+	return Catalog.Say("stepWaitingNow", map[string]any{"what": what})
+}
+
+// StepWaitingNow says "Waiting for approval: {what}"
+// in the language of msgs.
+//
+// what is the step, such as “Write notes.md”.
+func (msgs Messages) StepWaitingNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepWaitingNow", map[string]any{"what": what})
+}
+
+// StepWaitingDid says "{count, plural, one {# step waiting for approval} other {# steps waiting for approval}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepWaitingDid(count int) string {
+	return Catalog.Say("stepWaitingDid", map[string]any{"count": count})
+}
+
+// StepWaitingDid says "{count, plural, one {# step waiting for approval} other {# steps waiting for approval}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepWaitingDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepWaitingDid", map[string]any{"count": count})
+}
+
 // StepSkipped says "Skipped"
 // in the language the app shows.
 //
@@ -10395,6 +10707,38 @@ func StepSkipped() string {
 // Before a step the user refused.
 func (msgs Messages) StepSkipped() string {
 	return Catalog.Format(msgs.locale, "stepSkipped", nil)
+}
+
+// StepSkippedNow says "Skipped: {what}"
+// in the language the app shows.
+//
+// what is the step the user refused.
+func StepSkippedNow(what string) string {
+	return Catalog.Say("stepSkippedNow", map[string]any{"what": what})
+}
+
+// StepSkippedNow says "Skipped: {what}"
+// in the language of msgs.
+//
+// what is the step the user refused.
+func (msgs Messages) StepSkippedNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepSkippedNow", map[string]any{"what": what})
+}
+
+// StepSkippedDid says "{count, plural, one {Skipped # step} other {Skipped # steps}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepSkippedDid(count int) string {
+	return Catalog.Say("stepSkippedDid", map[string]any{"count": count})
+}
+
+// StepSkippedDid says "{count, plural, one {Skipped # step} other {Skipped # steps}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepSkippedDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepSkippedDid", map[string]any{"count": count})
 }
 
 // StepSkippedWhy says "You didn’t approve this"

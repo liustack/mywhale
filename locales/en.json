@@ -2690,6 +2690,15 @@
       }
     }
   },
+  "stepRunFailed": "Couldn’t run {what}",
+  "@stepRunFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepRead": "Read",
   "@stepRead": {
     "description": "A file."
@@ -2709,6 +2718,15 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepReadFailed": "Couldn’t read {what}",
+  "@stepReadFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -2734,6 +2752,15 @@
       }
     }
   },
+  "stepLookFailed": "Couldn’t look at {what}",
+  "@stepLookFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepWrite": "Write",
   "@stepWrite": {
     "description": "A file."
@@ -2753,6 +2780,15 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepWriteFailed": "Couldn’t write {what}",
+  "@stepWriteFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -2778,6 +2814,15 @@
       }
     }
   },
+  "stepChangeFailed": "Couldn’t change {what}",
+  "@stepChangeFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepSearch": "Search",
   "@stepSearch": {
     "description": "Text in files."
@@ -2797,6 +2842,15 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepSearchFailed": "Couldn’t search for {what}",
+  "@stepSearchFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -2822,6 +2876,15 @@
       }
     }
   },
+  "stepFindFailed": "Couldn’t find {what}",
+  "@stepFindFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepOpen": "Open",
   "@stepOpen": {
     "description": "A web page."
@@ -2844,6 +2907,15 @@
       }
     }
   },
+  "stepOpenFailed": "Couldn’t open {what}",
+  "@stepOpenFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepWeb": "Search the web for",
   "@stepWeb": {
     "description": "The web."
@@ -2863,6 +2935,15 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepWebFailed": "Couldn’t search the web for {what}",
+  "@stepWebFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -2951,6 +3032,15 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepRememberFailed": "Couldn’t remember {what}",
+  "@stepRememberFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -3416,6 +3506,37 @@
       }
     }
   },
+  "stepUseFailed": "Couldn’t use {what}",
+  "@stepUseFailed": {
+    "description": "At the end of the sum, when one such step did not work. what may be empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepCheck": "Check",
+  "@stepCheck": {
+    "description": "Something the whale checked against a source."
+  },
+  "stepCheckNow": "Checking {what}",
+  "@stepCheckNow": {
+    "description": "what is what it checks.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepCheckDid": "{count, plural, one {Checked # thing} other {Checked # things}}",
+  "@stepCheckDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepToolOf": "{tool} in {place}",
   "@stepToolOf": {
     "description": "A tool of a connector. place is the connector or “the browser”.",
@@ -3450,13 +3571,65 @@
       }
     }
   },
+  "stepFailedMark": "Failed",
+  "@stepFailedMark": {
+    "description": "At the end of a step that did not work."
+  },
+  "stepJoin": "{first} · {next}",
+  "@stepJoin": {
+    "description": "Joins the parts of the sum of several steps, such as “Read 2 files · Ran 1 command”.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
   "stepWaiting": "Waiting for approval",
   "@stepWaiting": {
     "description": "Before a step that waits for the user."
   },
+  "stepWaitingNow": "Waiting for approval: {what}",
+  "@stepWaitingNow": {
+    "description": "what is the step, such as “Write notes.md”.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWaitingDid": "{count, plural, one {# step waiting for approval} other {# steps waiting for approval}}",
+  "@stepWaitingDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepSkipped": "Skipped",
   "@stepSkipped": {
     "description": "Before a step the user refused."
+  },
+  "stepSkippedNow": "Skipped: {what}",
+  "@stepSkippedNow": {
+    "description": "what is the step the user refused.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepSkippedDid": "{count, plural, one {Skipped # step} other {Skipped # steps}}",
+  "@stepSkippedDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "stepSkippedWhy": "You didn’t approve this",
   "@stepSkippedWhy": {

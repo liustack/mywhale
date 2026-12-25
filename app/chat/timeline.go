@@ -3,7 +3,6 @@ package chat
 import (
 	"bytes"
 	"cmp"
-	"fmt"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
@@ -12,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -426,98 +425,27 @@ func activity(l *line, a Activity, still func()) {
 	})
 }
 
-// ran 是跑了一条命令，对象就是命令本身，照代码排。读的、改的、搜的是名字。
-const ran = "运行"
-
 func step(st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
+		verb, object := st.Said()
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
-			ui.Text(st.Verb).Style(theme.Body, s.TextColor(theme.Secondary), s.Shrink(0))
+			ui.Text(verb).Style(theme.Body, s.TextColor(theme.Secondary), s.Shrink(0))
 			as := theme.Body
-			if st.Verb == ran {
+			if st.as(DeedRun) { // 命令本身照代码排
 				as = theme.Code
 			}
-			ui.Text(st.Object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
+			ui.Text(object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			if st.Failed {
-				kit.Plainly("没成").Style(s.Shrink(0))
+				kit.Plainly(locales.StepFailedMark()).Style(s.Shrink(0))
 			}
 			if st.Took > 0 {
 				ui.Text(took(st.Took)).Style(theme.Note, theme.Figures, s.Shrink(0))
 			}
 		})
-		if st.Output != "" {
-			ui.Text(st.Output).Style(theme.Code, s.TextColor(theme.Secondary), s.MaxLines(8))
+		if out := st.output(); out != "" {
+			ui.Text(out).Style(theme.Code, s.TextColor(theme.Secondary), s.MaxLines(8))
 		}
 	})
-}
-
-func took(d time.Duration) string { return fmt.Sprintf("%.1f 秒", d.Seconds()) }
-
-// files 是对着一个文件做的那几样。
-var files = []string{"读", "改", "写"}
-
-// named 是一步动作的说法。一行里放不下整条路径，文件只说名字，展开了有全的。
-func named(st Step) string {
-	return strings.TrimSpace(st.Verb + " " + object(st))
-}
-
-func object(st Step) string {
-	if slices.Contains(files, st.Verb) && filepath.IsAbs(st.Object) {
-		return filepath.Base(st.Object)
-	}
-	return st.Object
-}
-
-// missing 是没成的一步：没读成哪个文件。动词长的放在后面说，不然念不通。
-func missing(st Step) string {
-	if utf8.RuneCountInString(st.Verb) == 1 {
-		return strings.TrimSpace("没" + st.Verb + "成 " + object(st))
-	}
-	return named(st) + " 没成"
-}
-
-// summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
-func summary(a Activity) string {
-	if n := len(a.Steps); a.Running && n > 0 {
-		return "正在" + named(a.Steps[n-1])
-	}
-	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。
-	var order []string
-	done, missed := map[string][]string{}, []Step{}
-	for _, st := range a.Steps {
-		if st.Failed {
-			missed = append(missed, st)
-			continue
-		}
-		if done[st.Verb] == nil {
-			order = append(order, st.Verb)
-		}
-		done[st.Verb] = append(done[st.Verb], st.Object)
-	}
-	var parts []string
-	for _, v := range order {
-		all := done[v]
-		n, unit := len(all), "次"
-		switch {
-		case slices.Contains(files, v):
-			slices.Sort(all)
-			n, unit = len(slices.Compact(all)), "个文件"
-		case v == ran:
-			unit = "条命令"
-		}
-		if utf8.RuneCountInString(v) <= 2 { // 「交出文件」这样带着东西的，后面接不了「了」
-			v += "了"
-		}
-		parts = append(parts, fmt.Sprintf("%s %d %s", v, n, unit))
-	}
-	switch len(missed) {
-	case 0:
-	case 1:
-		parts = append(parts, missing(missed[0]))
-	default:
-		parts = append(parts, fmt.Sprintf("有 %d 步没成", len(missed)))
-	}
-	return strings.Join(parts, "，")
 }
 
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。

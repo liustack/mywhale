@@ -25,23 +25,23 @@ const (
 	ours    = "mcp__mywhale__"
 )
 
-// verbs 是每个工具在界面上的说法。
-var verbs = map[string]string{
-	"bash": "运行", "read": "读", "read_image": "看", "write": "写", "edit": "改", "apply_patch": "改",
-	"grep": "搜索", "glob": "找", "web_fetch": "打开", "web_search": "上网搜",
-	"job_output": "看后台命令", "job_list": "看后台命令", "job_kill": "停后台命令",
-	ours + "memory_search": "查记忆", ours + "memory_write": "记", ours + "memory_update": "改记忆",
-	ours + "history_search": "翻旧话", ours + "history_read": "翻旧话",
-	ours + "task_start": "开始长活", ours + "task_list": "看手上的长活", ours + "task_progress": "报进度", ours + "task_finish": "收尾",
-	ours + "routine_create": "定例行任务", ours + "routine_list": "看例行任务", ours + "routine_update": "改例行任务",
-	ours + "routine_run_now": "现在就跑例行任务", ours + "routine_delete": "删例行任务",
-	ours + "whale_list": "看有哪些鲸鱼", ours + "whale_ask": "问别的鲸鱼", ours + "whale_propose": "提议新建鲸鱼",
-	ours + "present": "交出文件", ours + "folder_request": "要一个文件夹",
-	"skill": "翻开技能", ours + "skill_list": "看有哪些技能", ours + "skill_draft": "写一份技能", "cua_run_code": "操作电脑",
+// verbs 是每个工具做的是哪一类事。
+var verbs = map[string]chat.Deed{
+	"bash": chat.DeedRun, "read": chat.DeedRead, "read_image": chat.DeedLook, "write": chat.DeedWrite, "edit": chat.DeedChange, "apply_patch": chat.DeedChange,
+	"grep": chat.DeedSearch, "glob": chat.DeedFind, "web_fetch": chat.DeedOpen, "web_search": chat.DeedWeb,
+	"job_output": chat.DeedJobs, "job_list": chat.DeedJobs, "job_kill": chat.DeedKill,
+	ours + "memory_search": chat.DeedRecall, ours + "memory_write": chat.DeedRemember, ours + "memory_update": chat.DeedCorrect,
+	ours + "history_search": chat.DeedHistory, ours + "history_read": chat.DeedHistory,
+	ours + "task_start": chat.DeedTask, ours + "task_list": chat.DeedTasks, ours + "task_progress": chat.DeedProgress, ours + "task_finish": chat.DeedFinish,
+	ours + "routine_create": chat.DeedRoutineNew, ours + "routine_list": chat.DeedRoutines, ours + "routine_update": chat.DeedRoutineChange,
+	ours + "routine_run_now": chat.DeedRoutineRun, ours + "routine_delete": chat.DeedRoutineDelete,
+	ours + "whale_list": chat.DeedWhales, ours + "whale_ask": chat.DeedAskWhale, ours + "whale_propose": chat.DeedPropose,
+	ours + "present": chat.DeedPresent, ours + "folder_request": chat.DeedFolder,
+	"skill": chat.DeedSkill, ours + "skill_list": chat.DeedSkills, ours + "skill_draft": chat.DeedDraft, "cua_run_code": chat.DeedComputer,
 }
 
-// deedOf 是一步工具动作的说法。不认识的工具照它的名字说，不猜。
-func deedOf(tool, summary string, args json.RawMessage) (verb, object string) {
+// deedOf 是一步工具动作是哪一类事、对着什么。不认识的工具照它的名字说，不猜。
+func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object string) {
 	if tool == "apply_patch" {
 		if files := patched(args); len(files) > 0 {
 			summary = strings.Join(files, "、")
@@ -50,7 +50,7 @@ func deedOf(tool, summary string, args json.RawMessage) (verb, object string) {
 	if v, ok := verbs[tool]; ok {
 		return v, summary
 	}
-	return "用", strings.TrimSpace(plug(tool) + " " + summary)
+	return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
 }
 
 // plug 把外面的工具在 dsh 里的名字写成谁的哪一个，不是外面的照旧。
@@ -73,7 +73,7 @@ func plug(tool string) string {
 func deed(s string) string {
 	tool, rest, _ := strings.Cut(s, ": ")
 	if v, ok := verbs[tool]; ok {
-		return strings.TrimSpace(v + " " + rest)
+		return strings.TrimSpace(v.Word() + " " + rest)
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		return strings.TrimSpace("用 " + plug(tool) + " " + rest)

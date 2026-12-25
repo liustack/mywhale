@@ -15,7 +15,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
-	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
@@ -280,22 +280,34 @@ func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
 
 // 一串动作说成一句话：没成的不能说成做了，同一个文件不算两个。
 func TestActivitySaysWhatWasReallyDone(t *testing.T) {
-	did := func(verb, object string) chat.Step { return chat.Step{Verb: verb, Object: object} }
-	failed := func(verb, object string) chat.Step {
-		return chat.Step{Verb: verb, Object: object, Failed: true}
+	did := func(do chat.Deed, object string) chat.Step { return chat.Step{Do: do, Object: object} }
+	failed := func(do chat.Deed, object string) chat.Step {
+		return chat.Step{Do: do, Object: object, Failed: true}
 	}
-	for want, steps := range map[string][]chat.Step{
-		"读了 2 个文件，运行了 2 条命令，记了 1 次": {did("读", "a"), did("运行", "ls"), did("读", "b"), did("运行", "ls"), did("读", "a"), did("记", "")},
-		"没写成 b.txt":          {failed("写", "/a/很深的/文件夹/b.txt")},
-		"写了 1 个文件，没写成 b.txt": {did("写", "a.txt"), failed("写", "b.txt")},
-		"读了 1 个文件，有 2 步没成":   {failed("写", "b.txt"), did("读", "a.txt"), failed("改", "c.txt")},
-		"跳过了 1 次":            {did("跳过", "写 b.txt")},
-		"写了 1 个文件，交出文件 1 次":  {did("写", "a.txt"), did("交出文件", "a.txt")},
+	skipped := chat.Step{Do: chat.DeedWrite, Object: "b.txt", Held: chat.HeldSkipped}
+	for _, c := range []struct {
+		zh, en string
+		steps  []chat.Step
+	}{
+		{"读了 2 个文件，运行了 2 条命令，记了 1 次", "Read 2 files · Ran 2 commands · Remembered 1 thing",
+			[]chat.Step{did(chat.DeedRead, "a"), did(chat.DeedRun, "ls"), did(chat.DeedRead, "b"), did(chat.DeedRun, "ls"), did(chat.DeedRead, "a"), did(chat.DeedRemember, "")}},
+		{"没写成 b.txt", "Couldn’t write b.txt", []chat.Step{failed(chat.DeedWrite, "/a/很深的/文件夹/b.txt")}},
+		{"写了 1 个文件，没写成 b.txt", "Wrote 1 file · Couldn’t write b.txt", []chat.Step{did(chat.DeedWrite, "a.txt"), failed(chat.DeedWrite, "b.txt")}},
+		{"读了 1 个文件，有 2 步没成", "Read 1 file · 2 steps didn’t work",
+			[]chat.Step{failed(chat.DeedWrite, "b.txt"), did(chat.DeedRead, "a.txt"), failed(chat.DeedChange, "c.txt")}},
+		{"看手上的长活 没成", "Didn’t work: Check its tasks", []chat.Step{failed(chat.DeedTasks, "")}},
+		{"跳过了 1 次", "Skipped 1 step", []chat.Step{skipped}},
+		{"写了 1 个文件，交出文件 1 次", "Wrote 1 file · Handed over files once", []chat.Step{did(chat.DeedWrite, "a.txt"), did(chat.DeedPresent, "a.txt")}},
 	} {
-		world := fake.New(func() time.Time { return noon }, 0)
-		k := startOn(t, world, frozen{world.Services().Conversations, []chat.Entry{{ID: 1, Kind: chat.Tool, At: noon, Activity: &chat.Activity{Steps: steps}}}}, fake.Newborn)
-		if !k.HasText(want) {
-			t.Errorf("没说 %q：%q", want, k.Texts())
+		for tag, want := range map[string]string{"zh-CN": c.zh, "en": c.en} {
+			apptest.In(t, tag)
+			world := fake.New(func() time.Time { return noon }, 0)
+			k := startOn(t, world, frozen{world.Services().Conversations, []chat.Entry{{ID: 1, Kind: chat.Tool, At: noon, Activity: &chat.Activity{Steps: c.steps}}}}, fake.Newborn)
+			k.SetLocale(tag)
+			k.Frame()
+			if !k.HasText(want) {
+				t.Errorf("没说 %q：%q", want, k.Texts())
+			}
 		}
 	}
 }
