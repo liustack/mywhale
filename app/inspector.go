@@ -42,6 +42,14 @@ func (w *Window) inspector() {
 			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon)
 			memories.Panel(ms, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(w.whale.Peek(), entry) })
 		})
+		empty := func() bool {
+			return w.Roster.Find(id).Duty == "" && len(ts.Get())+len(rs.Get())+len(fs.Get())+len(ms.Get()) == 0
+		}
+		ui.Show(empty, func() {
+			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Padding(theme.PanelInset), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text("它记住的事、做出来的文件都收在这里").Style(theme.Body, s.TextColor(theme.Secondary), s.TextAlign(s.Center))
+			})
+		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
 		ui.Show(w.sides[1].fits, func() {
 			kit.Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))

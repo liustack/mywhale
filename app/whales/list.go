@@ -189,27 +189,30 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 				ui.Spacer()
 				ui.Text(func() string { return kit.When(k.Get().LastAt, r.Now()) }).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0), s.TextColor(ink(theme.Secondary)))
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-				ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Selected()} }, func(on [2]bool) {
-					if on[0] {
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, ui.Untrack(ink(theme.Bad)))
-					}
-				})
-				ui.Text(func() string { line, _ := r.under(k.Get()); return line }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
-					switch {
-					case stuck.Get():
-						return ink(theme.Bad)()
-					case r.Need(k.Get().ID) != "" && !leaving():
-						return ink(theme.Label)()
-					}
-					return ink(theme.Secondary)()
-				}))
-				ui.Show(func() bool { return dot(k.Get()) != none }, func() {
-					kit.Dot(func() s.Color {
-						if dot(k.Get()) == waits {
-							return ink(theme.Waiting)()
+			// 没有近况的不留空行，名字居中。
+			ui.Show(func() bool { line, _ := r.under(k.Get()); return line != "" || dot(k.Get()) != none }, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Selected()} }, func(on [2]bool) {
+						if on[0] {
+							kit.Icon("exclamationmark.circle.fill", theme.IconNote, ui.Untrack(ink(theme.Bad)))
 						}
-						return ink(theme.Unseen)()
+					})
+					ui.Text(func() string { line, _ := r.under(k.Get()); return line }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
+						switch {
+						case stuck.Get():
+							return ink(theme.Bad)()
+						case r.Need(k.Get().ID) != "" && !leaving():
+							return ink(theme.Label)()
+						}
+						return ink(theme.Secondary)()
+					}))
+					ui.Show(func() bool { return dot(k.Get()) != none }, func() {
+						kit.Dot(func() s.Color {
+							if dot(k.Get()) == waits {
+								return ink(theme.Waiting)()
+							}
+							return ink(theme.Unseen)()
+						})
 					})
 				})
 			})
@@ -244,8 +247,10 @@ func (r *Roster) Describe(k Whale) string {
 	if k.Unread > 0 {
 		out += "，" + strconv.Itoa(k.Unread) + " 条没看"
 	}
-	line, _ := r.under(k)
-	return out + "。" + line
+	if line, _ := r.under(k); line != "" && line != StateName(k.State) {
+		out += "。" + line
+	}
+	return out
 }
 
 func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
