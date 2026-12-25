@@ -1831,6 +1831,10 @@
       }
     }
   },
+  "connectorsFewerTools": "Tools missing",
+  "@connectorsFewerTools": {
+    "description": "A few words beside Connectors or Browser in the sidebar of Settings, when some tools cannot be used."
+  },
   "connectorsTrying": "Testing",
   "@connectorsTrying": {
     "description": "Beside a connector that is being tested."
@@ -2149,6 +2153,18 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "browserToolsJoin": "{a}, {b}",
+  "@browserToolsJoin": {
+    "description": "Joins the quoted names of tools, one by one, before “won’t ask first”.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
       }
     }
   },

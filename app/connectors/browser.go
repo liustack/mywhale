@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -29,23 +30,23 @@ func (k *Sockets) BrowserPage() *kit.Page {
 		}
 		return Browser{}
 	}
-	return &kit.Page{Title: func() string { return "浏览器" }, Trouble: func() string { return k.sick(true) }, Body: func() {
-		kit.Leaf(k.web, "浏览器", func() {
+	return &kit.Page{Title: func() string { return locales.SettingsBrowser() }, Trouble: func() string { return k.sick(true) }, Body: func() {
+		kit.Leaf(k.web, locales.SettingsBrowser(), func() {
 			ui.Show(func() bool { return of().NoChrome }, func() {
 				c := ui.Current()
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", "这台电脑没装 Google Chrome", "鲸鱼的浏览器用的是它。装好以后再试一次。", func() {
+					kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
 						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-							kit.SmallButton("再试一次", func() { k.retry(ui.Untrack(id)) })
-							kit.SmallButton("去下载", func() { c.OpenURL(chrome) })
+							kit.SmallButton(locales.CommonTryAgain(), func() { k.retry(ui.Untrack(id)) })
+							kit.SmallButton(locales.BrowserDownload(), func() { c.OpenURL(chrome) })
 						})
 					})
 				})
 			})
-			kit.Group("开了以后", "", func() {
+			kit.Group(locales.OnceOnHeading(), "", func() {
 				ui.DynamicOn(func() string { return quoted(of().Unasked) }, func(string) { facts(ui.Untrack(of)) })
 			})
-			kit.Group("开给哪些鲸鱼", "", func() {
+			kit.Group(locales.ConnectorsWho(), "", func() {
 				whales.Sharing{
 					All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
 					Set:  func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
@@ -56,7 +57,7 @@ func (k *Sockets) BrowserPage() *kit.Page {
 				if id == 0 {
 					return
 				}
-				ui.Show(func() bool { return !of().NoChrome }, func() { kit.Group("怎么连", needs(ui.Untrack(of)), func() { k.status(id) }) })
+				ui.Show(func() bool { return !of().NoChrome }, func() { kit.Group(locales.ConnectorsHow(), needs(ui.Untrack(of)), func() { k.status(id) }) })
 				k.tools(id, true)
 			})
 		})
@@ -76,16 +77,16 @@ func facts(b Browser) {
 		first = false
 		kit.Fact(icon, title, detail, nil)
 	}
-	say(len(b.Unasked) == 0, "hand.raised", "点什么、填什么，每次先问你", "包括提交表单、发帖、下单。不想每一步都问，把下面的「打开网页」「点一下」「打字」「填表单」改成直接用。")
-	say(len(b.Unasked) > 0, "hand.raised.slash", unasked(b.Unasked)+"不会先问你", "提交表单、发帖、下单也可能用到。想先看一眼的，在下面改回先问我。")
-	say(b.StaysSigned, "person.badge.key", "你在它的窗口里登录过的网站，会一直登着", "它能用你的身份在那些网站上做事。不想给的，别在它的窗口里登。")
-	say(b.OwnProfile, "macwindow.on.rectangle", "用的是它自己的浏览器资料", "看不到你平时那个浏览器里的登录和历史。每头鲸鱼各用各的。")
+	say(len(b.Unasked) == 0, "hand.raised", locales.BrowserDetailAsk(), locales.BrowserDetailAskMore())
+	say(len(b.Unasked) > 0, "hand.raised.slash", locales.BrowserUnasked(unasked(b.Unasked)), locales.BrowserUnaskedMore())
+	say(b.StaysSigned, "person.badge.key", locales.BrowserStays(), locales.BrowserStaysMore())
+	say(b.OwnProfile, "macwindow.on.rectangle", locales.BrowserOwn(), locales.BrowserOwnMore())
 }
 
 // unasked 说哪几个不问，多了只说几个。
 func unasked(names []string) string {
 	if len(names) > 3 {
-		return kit.Count1(len(names)) + " 个能改东西的工具"
+		return locales.BrowserUnaskedCount(len(names))
 	}
 	return quoted(names)
 }
@@ -95,5 +96,5 @@ func needs(b Browser) string {
 	if !b.Downloads {
 		return ""
 	}
-	return "第一次用要下载一点东西，这台电脑上还要有 Google Chrome 和 Node.js。"
+	return locales.BrowserNeeds()
 }

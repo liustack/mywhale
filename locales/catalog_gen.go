@@ -5939,6 +5939,24 @@ func (msgs Messages) ConnectorsTools(count int) string {
 	return Catalog.Format(msgs.locale, "connectorsTools", map[string]any{"count": count})
 }
 
+// ConnectorsFewerTools says "Tools missing"
+// in the language the app shows.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func ConnectorsFewerTools() string {
+	return Catalog.Say("connectorsFewerTools", nil)
+}
+
+// ConnectorsFewerTools says "Tools missing"
+// in the language of msgs.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func (msgs Messages) ConnectorsFewerTools() string {
+	return Catalog.Format(msgs.locale, "connectorsFewerTools", nil)
+}
+
 // ConnectorsTrying says "Testing"
 // in the language the app shows.
 //
@@ -7011,6 +7029,24 @@ func BrowserUnaskedCount(count int) string {
 // Goes into the line before, when there are many.
 func (msgs Messages) BrowserUnaskedCount(count int) string {
 	return Catalog.Format(msgs.locale, "browserUnaskedCount", map[string]any{"count": count})
+}
+
+// BrowserToolsJoin says "{a}, {b}"
+// in the language the app shows.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func BrowserToolsJoin(a string, b string) string {
+	return Catalog.Say("browserToolsJoin", map[string]any{"a": a, "b": b})
+}
+
+// BrowserToolsJoin says "{a}, {b}"
+// in the language of msgs.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func (msgs Messages) BrowserToolsJoin(a string, b string) string {
+	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
 }
 
 // BrowserUnaskedMore says "They can also send forms, post and order. To see it first, set them back to Ask First below."
