@@ -137,6 +137,8 @@ var said = []struct {
 	{engine.ErrFolder, "找不到这个文件夹"},
 	{engine.ErrOneAnswer, "这个问题只能选一个"},
 	{engine.ErrTaskGoesOn, "这件事还在做，不用再批准"},
+	{engine.ErrNoThread, "这一条下面不能另开一串"},
+	{engine.ErrRootUnfinished, "等它写完再在下面说"},
 	{whale.ErrNameTaken, "已经有一头叫这个名字了"},
 	{whale.ErrEmptyName, "还没起名字"},
 	{whale.ErrPrimaryWhale, "主鲸鱼不能删"},

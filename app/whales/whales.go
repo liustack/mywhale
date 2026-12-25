@@ -28,7 +28,15 @@ type Whale struct {
 	LastAt  time.Time
 	Unread  int
 	Waiting int // 等你处理的有几件
-	Pinned  bool
+	// Aside 是消息串里的事：几条未读，此刻最要紧的是什么。没有就是零值。State 和 Unread 只说主对话。
+	Aside  Aside
+	Pinned bool
+}
+
+// Aside 是一头鲸鱼的消息串合起来的样子。
+type Aside struct {
+	Unread int
+	State  State // 都闲着就空着
 }
 
 // Pod 是鲸群。Whales 按该显示的顺序给，置顶的在前。

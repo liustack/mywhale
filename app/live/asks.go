@@ -397,7 +397,7 @@ func (l *Live) readTray() error {
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
 	for _, a := range asks {
-		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, At: a.At}
+		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, Thread: a.ThreadID, At: a.At}
 		if a.Kind == approval.KindApproval {
 			it.Request = l.request(a)
 		} else {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
@@ -70,6 +71,8 @@ type Live struct {
 	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
 	leftToLogin atomic.Bool
 
+	asides                        map[int64]*talk // 界面正看着的消息串，按挂着的那条消息。归拿着 turn 的人
+	sides                         lists[chat.Side]
 	podW, trayW, healthW, memoryW signal
 	faults                        faults
 	drafts                        drafts
@@ -84,7 +87,9 @@ func New(c Config) (*Live, error) {
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{},
 		broken:  map[string]bool{},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
+		asides: map[int64]*talk{},
 	}
+	l.sides = newLists(l, "消息串", l.readSides)
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	l.drafts.init(l)
 	l.work.none.L = &l.work.mu
@@ -148,6 +153,7 @@ func (l *Live) Services() app.Services {
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: noTasks{}, Routines: noRoutines{}, Artifacts: noFiles{},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
+		Threads: sides{l},
 	}
 }
 
@@ -155,6 +161,7 @@ func (l *Live) Services() app.Services {
 type dirt struct {
 	pod, tray, health bool
 	memories          map[int64]bool
+	sides             map[int64]bool // 哪几头鲸鱼的消息串
 }
 
 // batch 是一口气最多处理多少件事，再多也要停下来把列表刷新一次。
@@ -169,7 +176,7 @@ func (l *Live) pump() {
 			return
 		}
 		l.turn.Lock()
-		d := dirt{memories: map[int64]bool{}}
+		d := dirt{memories: map[int64]bool{}, sides: map[int64]bool{}}
 		for n := 0; ok; n++ {
 			l.take(ev, &d)
 			if n == batch {
@@ -186,6 +193,9 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 	t := l.talks[ev.WhaleID]
 	if ev.TaskID != 0 {
 		t = nil // 长活里的话在它自己那一段对话里
+	}
+	if ev.ThreadID != 0 {
+		t = l.asides[ev.ThreadID] // 消息串里的话也是
 	}
 	switch ev.Kind {
 	case engine.MessageAdded, engine.MessageChanged:
@@ -206,6 +216,9 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		}
 	case engine.WhalesChanged:
 		d.pod, d.tray = true, true
+	case engine.ThreadChanged:
+		d.sides[ev.WhaleID] = true
+		l.sideChanged(*ev.Thread)
 	case engine.MemoriesChanged:
 		d.memories[ev.WhaleID] = true
 	case engine.HealthChanged:
@@ -240,9 +253,16 @@ func (l *Live) reload() error {
 	for _, id := range owners {
 		err = errors.Join(err, l.readMemories(id))
 	}
+	for _, t := range l.asides {
+		err = errors.Join(err, t.reread())
+		t.paced()
+	}
+	err = errors.Join(err, l.sides.refresh(anyone))
 	l.readHealth()
 	return err
 }
+
+func anyone(int64) bool { return true }
 
 // refresh 重读几份列表，变了就告诉在看的人。拿着 turn 叫。
 func (l *Live) refresh(d dirt) {
@@ -254,6 +274,9 @@ func (l *Live) refresh(d dirt) {
 	}
 	if d.health {
 		l.readHealth()
+	}
+	if len(d.sides) > 0 {
+		l.check("threads", l.sides.refresh(func(id int64) bool { return d.sides[id] }))
 	}
 	if len(d.memories) > 0 {
 		l.mu.Lock()

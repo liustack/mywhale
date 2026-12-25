@@ -67,6 +67,7 @@ func (w *World) seed(history int) {
 	w.seedOthers(ago)
 	w.seedTasks(ago)
 	w.seedShelves(now, ago)
+	w.seedAsides(ago)
 }
 
 // history 造出一条很长的旧对话：隔几个小时聊一轮，一轮七条。
