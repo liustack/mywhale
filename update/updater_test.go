@@ -12,12 +12,13 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/update"
+	"github.com/liustack/mywhale/update/updatetest"
 )
 
 func TestNewVersionIsDownloadedAndWaits(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	var seen []update.Phase
 	var last update.Status
@@ -43,7 +44,7 @@ func TestNewVersionIsDownloadedAndWaits(t *testing.T) {
 	if f.quit != 0 {
 		t.Fatal("the app was asked to quit although nobody said to restart")
 	}
-	for _, a := range f.agents {
+	for _, a := range f.Agents {
 		if a != "mywhale" {
 			t.Fatalf("a request says %q, want only the app's name", a)
 		}
@@ -55,7 +56,7 @@ func TestNewVersionIsDownloadedAndWaits(t *testing.T) {
 	f.advance(48 * time.Hour)
 	again.Tick(ctx)
 	want(t, again, update.Ready, "1.1.0")
-	if n := f.count("/app.zip"); n != 1 {
+	if n := f.Count("/app.zip"); n != 1 {
 		t.Fatalf("downloaded the same version %d times", n)
 	}
 }
@@ -63,67 +64,67 @@ func TestNewVersionIsDownloadedAndWaits(t *testing.T) {
 func TestNothingNewer(t *testing.T) {
 	for _, version := range []string{"1.0.0", "0.9.9"} {
 		f := installed(t)
-		f.publish(t, version, zipApp(t, small(t, version)))
+		f.Publish(t, version, updatetest.Zip(t, small(t, version)))
 		u := f.start(t)
 		if err := u.Check(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		want(t, u, update.Idle, "")
-		if f.count("/feed.json") != 1 || f.count("/app.zip") != 0 {
-			t.Fatalf("feed asked %d times, %s downloaded %d times", f.count("/feed.json"), version, f.count("/app.zip"))
+		if f.Count("/feed.json") != 1 || f.Count("/app.zip") != 0 {
+			t.Fatalf("feed asked %d times, %s downloaded %d times", f.Count("/feed.json"), version, f.Count("/app.zip"))
 		}
 	}
 }
 
 func TestBadUpdatesAreRefused(t *testing.T) {
-	good := zipApp(t, small(t, "1.1.0"))
+	good := updatetest.Zip(t, small(t, "1.1.0"))
 	for name, c := range map[string]struct {
 		want    error
 		publish func(t *testing.T, f *fixture)
 	}{
 		"signed with someone else's key": {update.ErrManifest, func(t *testing.T, f *fixture) {
-			_, f.key = newKey(t)
-			f.publish(t, "1.1.0", good)
+			_, f.Key = newKey(t)
+			f.Publish(t, "1.1.0", good)
 		}},
 		"the archive is another file": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good)
-			f.archive = append([]byte("X"), good[1:]...)
+			f.Publish(t, "1.1.0", good)
+			f.Archive = append([]byte("X"), good[1:]...)
 		}},
 		"the archive is cut short": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good)
-			f.archive = good[:len(good)/2]
+			f.Publish(t, "1.1.0", good)
+			f.Archive = good[:len(good)/2]
 		}},
 		"the archive goes on": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good)
-			f.archive = append(slices.Clone(good), 0)
+			f.Publish(t, "1.1.0", good)
+			f.Archive = append(slices.Clone(good), 0)
 		}},
 		"an old version sold as a new one": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", zipApp(t, small(t, "0.5.0")))
+			f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "0.5.0")))
 		}},
 		"another new version than announced": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", zipApp(t, small(t, "1.0.5")))
+			f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.0.5")))
 		}},
 		"the transfer breaks off": {update.ErrNetwork, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good, func(m *update.Manifest) { m.URL = f.URL + "/broken.zip" })
+			f.Publish(t, "1.1.0", good, func(m *update.Manifest) { m.URL = f.URL + "/broken.zip" })
 		}},
 		"another app": {update.ErrArchive, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", zipApp(t, makeApp(t, filepath.Join(t.TempDir(), "mywhale.app"), "dev.test.other", "1.1.0", "/usr/bin/true")))
+			f.Publish(t, "1.1.0", updatetest.Zip(t, makeApp(t, filepath.Join(t.TempDir(), "mywhale.app"), "dev.test.other", "1.1.0", "/usr/bin/true")))
 		}},
 		"a manifest for another app": {update.ErrManifest, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good, func(m *update.Manifest) { m.App = "dev.test.other" })
+			f.Publish(t, "1.1.0", good, func(m *update.Manifest) { m.App = "dev.test.other" })
 		}},
 		"a manifest for another machine": {update.ErrManifest, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good, func(m *update.Manifest) { m.Target = "darwin-vax" })
+			f.Publish(t, "1.1.0", good, func(m *update.Manifest) { m.Target = "darwin-vax" })
 		}},
 		"another signer": {update.ErrSigner, func(t *testing.T, f *fixture) {
 			f.opts.SameSigner = nil // the real check, which an ad hoc signature cannot pass
-			f.publish(t, "1.1.0", good)
+			f.Publish(t, "1.1.0", good)
 		}},
 		"sent on to plain http": {update.ErrNetwork, func(t *testing.T, f *fixture) {
-			f.publish(t, "1.1.0", good, func(m *update.Manifest) { m.URL = f.URL + "/elsewhere.zip" })
+			f.Publish(t, "1.1.0", good, func(m *update.Manifest) { m.URL = f.URL + "/elsewhere.zip" })
 		}},
 		"the server is down": {update.ErrNetwork, func(t *testing.T, f *fixture) {
-			f.set(http.StatusBadGateway)
+			f.SetStatus(http.StatusBadGateway)
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -151,7 +152,7 @@ func TestBadUpdatesAreRefused(t *testing.T) {
 // nothing about who made it.
 func TestNoRoomIsNotABadDownload(t *testing.T) {
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	if err := os.MkdirAll(f.opts.Dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -172,33 +173,33 @@ func upToDate(m *update.Manifest) { m.Size = 1 }
 func TestChecksOnceADayAndBacksOffWhenItFails(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.0.0", nil, upToDate)
+	f.Publish(t, "1.0.0", nil, upToDate)
 	u := f.start(t)
 	u.Tick(ctx)
 	u.Tick(ctx)
-	if n := f.count("/feed.json"); n != 1 {
+	if n := f.Count("/feed.json"); n != 1 {
 		t.Fatalf("%d requests, want 1", n)
 	}
 	f.advance(23 * time.Hour)
 	// Starting the app over and over does not ask more often.
 	u = f.start(t)
 	u.Tick(ctx)
-	if n := f.count("/feed.json"); n != 1 {
+	if n := f.Count("/feed.json"); n != 1 {
 		t.Fatalf("%d requests within a day, want 1", n)
 	}
 	f.advance(time.Hour)
 	u.Tick(ctx)
-	if n := f.count("/feed.json"); n != 2 {
+	if n := f.Count("/feed.json"); n != 2 {
 		t.Fatalf("%d requests after a day, want 2", n)
 	}
 
-	f.set(http.StatusInternalServerError)
+	f.SetStatus(http.StatusInternalServerError)
 	f.advance(24 * time.Hour)
-	last := f.count("/feed.json")
+	last := f.Count("/feed.json")
 	var waits []int // hours from one try to the next
 	for range 100 {
 		u.Tick(ctx)
-		if n := f.count("/feed.json"); n != last {
+		if n := f.Count("/feed.json"); n != last {
 			waits, last = append(waits, 0), n
 		}
 		if len(waits) == 0 {
@@ -212,7 +213,7 @@ func TestChecksOnceADayAndBacksOffWhenItFails(t *testing.T) {
 	}
 
 	// The user can always ask, and a success ends the waiting.
-	f.publish(t, "1.0.0", nil, upToDate)
+	f.Publish(t, "1.0.0", nil, upToDate)
 	if err := u.Check(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +225,7 @@ func TestChecksOnceADayAndBacksOffWhenItFails(t *testing.T) {
 func TestAutomaticChecksCanBeTurnedOff(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	if !u.Status().Automatic {
 		t.Fatal("automatic checks are off for a new user")
@@ -234,7 +235,7 @@ func TestAutomaticChecksCanBeTurnedOff(t *testing.T) {
 	}
 	u = f.start(t)
 	u.Tick(ctx)
-	if n := f.count("/feed.json"); n != 0 || u.Status().Automatic {
+	if n := f.Count("/feed.json"); n != 0 || u.Status().Automatic {
 		t.Fatalf("%d requests with automatic checks off", n)
 	}
 	if err := u.Check(ctx); err != nil {
@@ -249,7 +250,7 @@ func TestAutomaticChecksCanBeTurnedOff(t *testing.T) {
 func TestSkippedVersionStaysAway(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	u.Tick(ctx)
 	if err := u.Skip(); err != nil {
@@ -261,7 +262,7 @@ func TestSkippedVersionStaysAway(t *testing.T) {
 	u.Tick(ctx)
 	want(t, u, update.Idle, "")
 
-	f.publish(t, "1.2.0", zipApp(t, small(t, "1.2.0")))
+	f.Publish(t, "1.2.0", updatetest.Zip(t, small(t, "1.2.0")))
 	f.advance(48 * time.Hour)
 	u.Tick(ctx)
 	want(t, u, update.Ready, "1.2.0")
@@ -279,7 +280,7 @@ func TestSkippedVersionStaysAway(t *testing.T) {
 func TestPostponedUpdateKeepsQuiet(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	u.Tick(ctx)
 	if err := u.Postpone(f.now().Add(72 * time.Hour)); err != nil {
@@ -301,13 +302,13 @@ func TestPostponedUpdateKeepsQuiet(t *testing.T) {
 
 func TestTooOldASystemIsToldAndNothingDownloaded(t *testing.T) {
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")), func(m *update.Manifest) { m.MinimumOS = "16" })
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")), func(m *update.Manifest) { m.MinimumOS = "16" })
 	u := f.start(t)
 	if err := u.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if s := want(t, u, update.Idle, ""); s.NeedsOS != "16" || f.count("/app.zip") != 0 {
-		t.Fatalf("status = %+v, downloads %d", s, f.count("/app.zip"))
+	if s := want(t, u, update.Idle, ""); s.NeedsOS != "16" || f.Count("/app.zip") != 0 {
+		t.Fatalf("status = %+v, downloads %d", s, f.Count("/app.zip"))
 	}
 }
 
@@ -322,7 +323,7 @@ func TestWhereUpdatesCannotWork(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := installed(t)
-			f.publish(t, "1.1.0", nil, upToDate)
+			f.Publish(t, "1.1.0", nil, upToDate)
 			parent := filepath.Dir(f.opts.App)
 			t.Cleanup(func() { os.Chmod(parent, 0o755) })
 			c.change(f)
@@ -334,7 +335,7 @@ func TestWhereUpdatesCannotWork(t *testing.T) {
 			if err := u.Check(context.Background()); !errors.Is(err, c.want) {
 				t.Fatalf("Check = %v, want %v", err, c.want)
 			}
-			if f.count("/feed.json") != 0 {
+			if f.Count("/feed.json") != 0 {
 				t.Fatal("asked the network although it could not install anything")
 			}
 		})
@@ -344,7 +345,7 @@ func TestWhereUpdatesCannotWork(t *testing.T) {
 func TestRestartWaitsForRunningWork(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	u.Tick(ctx)
 
@@ -375,7 +376,7 @@ func TestRestartWaitsForRunningWork(t *testing.T) {
 func TestStagedVersionChangedOnDiskIsThrownAway(t *testing.T) {
 	ctx := context.Background()
 	f := installed(t)
-	f.publish(t, "1.1.0", zipApp(t, small(t, "1.1.0")))
+	f.Publish(t, "1.1.0", updatetest.Zip(t, small(t, "1.1.0")))
 	u := f.start(t)
 	u.Tick(ctx)
 	var plists []string
