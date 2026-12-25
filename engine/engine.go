@@ -30,7 +30,12 @@ import (
 type Config struct {
 	DB      *sql.DB // opened with Migrations
 	Harness Harness
-	Dir     string // where whales have their folders, absolute
+	// Dir is where whales have their folders, absolute. The model is told of
+	// them, so nothing private may be in the path.
+	Dir string
+	// Records is where the application keeps its own things, absolute, when
+	// that is not Dir. Whales are not let in there either.
+	Records string
 	Log     func(error)
 	Clock   Clock
 	// Notifier and Awake reach out to the system. Without them nothing is
@@ -155,8 +160,8 @@ type Engine struct {
 
 // New makes an engine. Nothing runs before Start.
 func New(cfg Config) (*Engine, error) {
-	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || !filepath.IsAbs(cfg.Dir) {
-		return nil, errors.New("engine: DB, Harness, Log and an absolute Dir are needed")
+	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || !filepath.IsAbs(cfg.Dir) || cfg.Records != "" && !filepath.IsAbs(cfg.Records) {
+		return nil, errors.New("engine: DB, Harness, Log and an absolute Dir are needed, and Records has to be absolute")
 	}
 	cfg = cfg.withDefaults()
 	e := &Engine{

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -230,8 +231,8 @@ type (
 var (
 	// ErrFolder refuses a folder that cannot be handed to a whale.
 	ErrFolder = errors.New("engine: not a folder with an absolute path")
-	// ErrOwnFolder refuses the folder of the application, what is in it and
-	// what lies around it, such as the whole home folder. A whale that could
+	// ErrOwnFolder refuses the folders of the application, what is in them and
+	// what lies around them, such as the whole home folder. A whale that could
 	// write there could agree to its own requests, and dsh does not start with
 	// one. A narrower folder will do.
 	ErrOwnFolder = errors.New("engine: the folder holds the records of the application")
@@ -274,12 +275,14 @@ func (e *Engine) usable(folder string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w: %s", ErrFolder, folder)
 	}
-	own, err := filepath.EvalSymlinks(e.cfg.Dir)
-	if err != nil {
-		return "", err
-	}
-	if within(real, own) || within(own, real) {
-		return "", fmt.Errorf("%w: %s", ErrOwnFolder, folder)
+	for _, dir := range []string{e.cfg.Dir, cmp.Or(e.cfg.Records, e.cfg.Dir)} {
+		own, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			return "", err
+		}
+		if within(real, own) || within(own, real) {
+			return "", fmt.Errorf("%w: %s", ErrOwnFolder, folder)
+		}
 	}
 	return real, nil
 }

@@ -82,19 +82,20 @@ func start(args []string) int {
 		sv = world.Services()
 		d.shown = func() { go world.Run(ctx) }
 	} else {
-		var worker engine.Harness
+		var worker func(work folder) engine.Harness
 		if o.harness == "fake" {
-			worker = newDemo()
+			pretend := newDemo()
+			worker = func(folder) engine.Harness { return pretend }
 		} else {
 			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
 				return stop("mywhale 没打开", err)
 			}
-			if worker, err = newDsh(o.data, user); err != nil {
+			if worker, err = newDsh(user); err != nil {
 				return stop("mywhale 没打开", err)
 			}
 		}
 		p := plan{
-			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, again: func() { mygo.App.Relaunch(args...) },
+			data: o.data, shared: o.shared, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, again: func() { mygo.App.Relaunch(args...) },
 			launch: &update.Launch{}, now: time.Now,
 		}
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
@@ -133,6 +134,9 @@ func failed(launch *update.Launch, err error) int {
 		} else {
 			err = errors.Join(err, undo)
 		}
+	}
+	if old := (*misplaced)(nil); errors.As(err, &old) {
+		return stop("鲸鱼的文件夹要先挪一下", old)
 	}
 	if errors.Is(err, db.ErrNewer) {
 		return stop("这台电脑上用过更新的 mywhale", errors.New("对话是新版存的，这一版读不了。请重新下载最新版，对话都在"))
@@ -180,6 +184,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 // options 是这一次怎么开。
 type options struct {
 	data    folder
+	shared  string // 见 plan
 	fake    bool
 	harness string // dsh 或 fake
 	history int
@@ -223,6 +228,9 @@ func parse(args []string, home folder) (options, error) {
 			o.data = home + "-fake" // 只存窗口的样子，不和真的混
 		}
 		return o, nil
+	}
+	if o.data == home {
+		o.shared = sharedPlace // 另给了数据文件夹的，全都放在那里面
 	}
 	switch o.harness = *harness; o.harness {
 	case "fake":

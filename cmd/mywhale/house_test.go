@@ -53,7 +53,7 @@ func until(t *testing.T, what string, ok func() bool) {
 
 func planned(t *testing.T, data folder, dsh engine.Harness) plan {
 	return plan{
-		data: data, harness: dsh, launch: &update.Launch{}, now: time.Now,
+		data: data, harness: func(folder) engine.Harness { return dsh }, launch: &update.Launch{}, now: time.Now,
 		log:  func(err error) { t.Logf("引擎说：%v", err) },
 		open: func(url string) error { t.Errorf("打开了 %s", url); return nil },
 	}
@@ -247,6 +247,15 @@ func TestUpdateWaitsForTheWhale(t *testing.T) {
 	}
 }
 
+// words 拆开一行参数，%20 是参数里的空格。
+func words(line string) []string {
+	out := strings.Fields(line)
+	for i := range out {
+		out[i] = strings.ReplaceAll(out[i], "%20", " ")
+	}
+	return out
+}
+
 func TestParse(t *testing.T) {
 	home := folder("/Users/x/Library/Application Support/mywhale")
 	for _, c := range []struct {
@@ -256,6 +265,7 @@ func TestParse(t *testing.T) {
 	}{
 		{"", home, ""},
 		{"-harness dsh -data /tmp/a", "/tmp/a", ""},
+		{"-data /Users/x/Library/../Library/Application%20Support/mywhale", home, ""},
 		{"-harness fake", "", "-data"},
 		{"-harness fake -data /tmp/a", "/tmp/a", ""},
 		{"-harness other", "", "只认"},
@@ -264,7 +274,7 @@ func TestParse(t *testing.T) {
 		{"-fake -theme pink", "", "-theme"},
 		{"-fake what", "", "what"},
 	} {
-		o, err := parse(strings.Fields(c.args), home)
+		o, err := parse(words(c.args), home)
 		switch {
 		case c.says != "" && (err == nil || !strings.Contains(err.Error(), c.says)):
 			t.Errorf("%q：%v，应当说到 %s", c.args, err, c.says)
@@ -272,6 +282,8 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q：%v", c.args, err)
 		case c.says == "" && o.data != c.data:
 			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
+		case c.says == "" && (o.shared != "") != (c.data == home):
+			t.Errorf("%q 的鲸鱼在 %q 下面干活，只有用户真的数据才该挪到外面", c.args, o.shared)
 		}
 	}
 }

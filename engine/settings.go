@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -189,4 +190,19 @@ func (c Config) withLimits() Config {
 	c.TaskTokens = cmp.Or(c.TaskTokens, defaultTaskTokens)
 	c.RunTokens = cmp.Or(c.RunTokens, defaultRunTokens)
 	return c
+}
+
+const settingWorkName = "work_name"
+
+// WorkName gives the name of the folder that Config.Dir is to have in a place
+// it shares with others. It is made up the first time and kept with the
+// records, so that they find the folders of their whales again.
+func WorkName(ctx context.Context, d *sql.DB) (string, error) {
+	s := store{d}
+	var name string
+	if err := s.setting(ctx, settingWorkName, &name); err != nil || name != "" {
+		return name, err
+	}
+	name = strings.ToLower(rand.Text())
+	return name, s.set(ctx, settingWorkName, name)
 }
