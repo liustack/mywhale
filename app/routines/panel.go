@@ -17,7 +17,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 	lines := func() []Routine {
 		out := slices.Clone(rs.Get())
 		for i := range out {
-			out[i].Paused, out[i].Next, out[i].Last, out[i].LastOK = false, time.Time{}, "", false
+			out[i].Paused, out[i].Next, out[i].Last, out[i].LastOK, out[i].Over = false, time.Time{}, "", false, false
 		}
 		return out
 	}
@@ -27,18 +27,18 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 			ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 				kit.Line(r.Title+"，"+r.When, theme.RowTall, func() { show(r.ID) }, func() {
 					kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
-						ui.DynamicOn(func() string { return bad(now()) }, func(why string) {
+						ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
 							if why == "" {
 								ui.Text(r.When).Style(theme.Note, theme.OneLine)
 								return
 							}
 							ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 								kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
-								ui.Text(why).Style(theme.Note, theme.OneLine, s.MinWidth(0))
+								ui.Text(why).Style(theme.Note, theme.Figures, s.MaxLines(2), s.MinWidth(0))
 							})
 						})
 					})
-				}).Style(s.Padding(theme.SM, theme.ToggleWidth+2*theme.MD, theme.SM, theme.MD)).Description(func() string { return bad(now()) }).ContextMenu(func(m *ui.Menu) { d.menu(m, r) })
+				}).Style(s.Padding(theme.SM, theme.ToggleWidth+2*theme.MD, theme.SM, theme.MD)).Description(func() string { return bad(now(), d.Now()) }).ContextMenu(func(m *ui.Menu) { d.menu(m, r) })
 				ui.Row().Style(s.Position(s.Absolute), s.Right(theme.MD), s.Top(0), s.Bottom(0), s.Align(s.Center)).Children(func() { d.toggle(now) })
 			})
 		})
@@ -51,12 +51,19 @@ func find(rs []Routine, id int64) Routine {
 	return Routine{}
 }
 
-// bad 是上一次没做成的原因，做成了就是空的。
-func bad(r Routine) string {
-	if r.LastOK {
+// bad 是上一次没做成的原因，和下次什么时候再做。做成了就是空的。
+func bad(r Routine, now time.Time) string {
+	why := r.Last
+	switch {
+	case r.LastOK:
 		return ""
+	case r.Over:
+		why = "上次到上限停了"
 	}
-	return r.Last
+	if r.Paused || r.Next.IsZero() {
+		return why
+	}
+	return why + "，" + kit.Day(r.Next, now) + " " + kit.Clock(r.Next) + " 再做"
 }
 
 // toggle 是一件例行任务的开关，拨了就生效。

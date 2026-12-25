@@ -86,7 +86,7 @@ func TestTourLeaves(t *testing.T) {
 		d.Advance(time.Second)
 		d.shoot(t, "chore-edit-folder"+tag)
 		d.press(0, ui.KeyEscape)
-		d.tap(t, "删掉…")
+		d.tap(t, "删掉例行任务…")
 		d.shoot(t, "chore-delete"+tag)
 		d = at(fake.Keeper, 0)
 		d.shoot(t, "chore-column"+tag)

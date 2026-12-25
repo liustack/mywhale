@@ -98,6 +98,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
 		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
 	}
+	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Said, w.inbox.Draft = w.show, w.said1, w.drafts.Card
 	w.leaf = newSheaf()

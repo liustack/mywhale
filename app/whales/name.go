@@ -19,7 +19,9 @@ type Naming struct {
 }
 
 // NewNaming 做一个关着的。
-func NewNaming() *Naming { return &Naming{Open: ui.NewSignal(false), Name: ui.NewSignal(""), Duty: ui.NewSignal("")} }
+func NewNaming() *Naming {
+	return &Naming{Open: ui.NewSignal(false), Name: ui.NewSignal(""), Duty: ui.NewSignal("")}
+}
 
 // New 开始起一头新鲸鱼的名字，Edit 改一头已有的名字和职责，EditDuty 直接去改职责。
 func (n *Naming) New()             { n.start(Whale{}, false) }

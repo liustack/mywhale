@@ -144,7 +144,7 @@ func TestWindowRoutines(t *testing.T) {
 		d.pass(time.Second)
 		d.grouped("例行任务")
 		d.shows("看天气")
-		d.shows("每天 9:00")
+		d.shows("每天 09:00")
 		runs := func(want int) routines.Run {
 			d.T.Helper()
 			rs, err := d.sv.Routines.Runs(made.ID)
@@ -181,7 +181,7 @@ func TestWindowRoutines(t *testing.T) {
 		runs(1)
 
 		d.Dsh.PlayTask(id, fine)
-		if err := d.ui.RightClick("每天 9:00（UTC）"); err != nil {
+		if err := d.ui.RightClick("每天 09:00（UTC）"); err != nil {
 			t.Fatal(err)
 		}
 		d.must(d.ui.ChooseMenuItem("现在做一次"))

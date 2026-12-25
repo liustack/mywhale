@@ -300,7 +300,7 @@ func TestRoutines(t *testing.T) {
 		made, err := b.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * 1-5"}})
 		r.must(err)
 		all := b.Routines(id)
-		if len(all) != 1 || all[0].ID != made.ID || !strings.HasPrefix(all[0].When, "每个工作日 9:00") || all[0].Next.IsZero() || all[0].Last != "还没做过" || told < 2 {
+		if len(all) != 1 || all[0].ID != made.ID || !strings.HasPrefix(all[0].When, "每个工作日 09:00") || all[0].Next.IsZero() || all[0].Last != "还没做过" || told < 2 {
 			t.Fatalf("建好的是 %+v，说了 %d 次", all, told)
 		}
 		r.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("晴") })

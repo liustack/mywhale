@@ -12,7 +12,10 @@ import (
 // hello 是还没说过话的鲸鱼：它是谁，替你管什么，和三句照它的职责写的话。点一句就写进输入框，
 // 你看过、改过再发。
 func (w *Window) hello(t *chat.Thread) {
-	who := func() whales.Whale { k := w.Roster.Find(t.Whale); return whales.Whale{Name: k.Name, Duty: k.Duty, Look: k.Look} }
+	who := func() whales.Whale {
+		k := w.Roster.Find(t.Whale)
+		return whales.Whale{Name: k.Name, Duty: k.Duty, Look: k.Look}
+	}
 	ui.DynamicOn(who, func(k whales.Whale) {
 		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, theme.LG, theme.Composer, theme.LG)).Children(func() {
 			whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(t.Whale).State }, theme.FaceBig)

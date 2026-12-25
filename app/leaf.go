@@ -235,7 +235,11 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	case l.kind == asideLeaf, l.kind == workLeaf:
 		lead = theme.PanelInset
 	}
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.SM, 0, lead), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
+	end := theme.SM
+	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
+		end = theme.PanelInset
+	}
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, end, 0, lead), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 		if back {
 			kit.IconButton("chevron.left", "返回", func() { w.shut() }).Tooltip("返回" + esc)
 		}
@@ -298,7 +302,9 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 			k, _ := w.sv.Tasks.Task(task)
 			w.show(whale, 0, k.Card)
 		}, func(entry int64) { w.show(whale, w.where(whale, entry), entry) })
-		w.lid(w.chores.Name(whale, id), "关掉这件例行任务", paper, nil)
+		w.lid(w.chores.Name(whale, id), "关掉这件例行任务", paper, func() {
+			kit.SmallButton("编辑…", func() { w.chores.EditOf(whale, id) })
+		})
 	})
 	there := func() bool {
 		return slices.ContainsFunc(w.sv.Routines.Routines(whale), func(r routines.Routine) bool { return r.ID == id })

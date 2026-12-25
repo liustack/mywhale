@@ -39,9 +39,9 @@ func Day(t, now time.Time) string {
 		return week[t.Weekday()]
 	}
 	if t.Year() == now.Year() {
-		return fmt.Sprintf("%d月%d日", int(t.Month()), t.Day())
+		return fmt.Sprintf("%d 月 %d 日", int(t.Month()), t.Day())
 	}
-	return fmt.Sprintf("%d年%d月%d日", t.Year(), int(t.Month()), t.Day())
+	return fmt.Sprintf("%d 年 %d 月 %d 日", t.Year(), int(t.Month()), t.Day())
 }
 
 // When 给列表用：今天写钟点，别的日子写哪天。
@@ -69,7 +69,7 @@ func Span(d time.Duration) string {
 	if m == 0 {
 		return fmt.Sprintf("%d 小时", h)
 	}
-	return fmt.Sprintf("%d 小时 %d 分", h, m)
+	return fmt.Sprintf("%d 小时 %d 分钟", h, m)
 }
 
 // Bytes 是文件有多大。
@@ -90,6 +90,19 @@ func Tokens(n int64) string {
 	}
 	text := strconv.FormatFloat(float64(n)/10_000, 'f', 1, 64)
 	return strings.TrimSuffix(text, ".0") + " 万 token"
+}
+
+// Used 是用掉了上限的几成，快到了才说，八成以前是空的。没有上限就没有这回事。
+func Used(spent, limit int64) string {
+	switch {
+	case limit <= 0 || spent*10 < limit*8:
+		return ""
+	case spent >= limit:
+		return "到上限了"
+	case spent*10 >= limit*9:
+		return "用了上限的九成"
+	}
+	return "用了上限的八成"
 }
 
 // Count1 是一个数。
