@@ -12,12 +12,13 @@ func TestMemorySearch(t *testing.T) {
 	s := e.session(1)
 	report := tools.Memory{ID: 12, Kind: "agreement", Content: "Weekly report\nin Chinese", Origin: "user", Resident: true, Updated: friday}
 	works := tools.Memory{ID: 9, Kind: "fact", Content: "Works in Shanghai", Profile: true, Origin: "inferred", Updated: friday}
-	e.fake.memories = []tools.FoundMemory{{Memory: report}, {Memory: works, Loose: true}}
+	e.fake.memories = []tools.FoundMemory{{Memory: report}, {Memory: works, Fit: tools.OtherForm}, {Memory: works, Fit: tools.SomeWords}}
 	e.ok(s, "memory_search", args{"query": " report "},
 		"SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "report", Limit: tools.DefaultResults},
 		"#12 agreement, said by the user, resident, Fri 2026-12-25: Weekly report in Chinese\n"+
+			"#9 [other word form] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai\n"+
 			"#9 [some words] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai")
-	e.fake.memories = []tools.FoundMemory{{Memory: works, Loose: true}}
+	e.fake.memories = []tools.FoundMemory{{Memory: works, Fit: tools.SomeWords}}
 	e.ok(s, "memory_search", args{"query": "x"},
 		"SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "x", Limit: tools.DefaultResults},
 		"No memory has all of your words, only some of them. If none of these is about it, go on looking. Try other words for it, or search what was said with history_search. "+

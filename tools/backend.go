@@ -120,8 +120,17 @@ type Memory struct {
 // FoundMemory is a result of a search.
 type FoundMemory struct {
 	Memory
-	Loose bool // it does not have all the words searched for
+	Fit Fit
 }
+
+// Fit is how a result fits the words searched for.
+type Fit int
+
+const (
+	AsTyped   Fit = iota // it has all of them
+	OtherForm            // it has all, but one or more only in another form
+	SomeWords            // it does not have all of them
+)
 
 // Kinds of memory.
 var Kinds = []string{"fact", "agreement", "correction"}
@@ -198,9 +207,9 @@ func (p Passage) Has(id int64) bool {
 // Line is a message of a Passage.
 type Line struct {
 	Message
-	Hit   bool // it is a result, and not only said around one
-	Loose bool // a result that does not have all the words searched for
-	Part  bool // Text of a result is the part of a long message that matches
+	Hit  bool // it is a result, and not only said around one
+	Fit  Fit  // of a result
+	Part bool // Text of a result is the part of a long message that matches
 }
 
 // NewTask is a long task to start.

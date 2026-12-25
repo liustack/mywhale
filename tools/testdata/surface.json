@@ -1,5 +1,5 @@
 {
-  "fingerprint": "e21d3efcad62950de6f1b5db1c8e3000d46d0b9bcf19f8efc9ff51e4b7e8bb5c",
+  "fingerprint": "20fed8a0b66a0f48754c7fb499f52024207a8d905bffbc03e732cf174f947b7d",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -71,7 +71,7 @@
     },
     {
       "name": "history_search",
-      "description": "Full text search over your whole conversation with the user, including everything long gone from your context. Use it when the user refers to something said before, or when you need their exact words or the date of something. Each result is the original text with who said it, when, and a message number. One marked [some words] does not have all your words and may be about something else. The first ones come with what was said right before and after, indented. A result ending in [part] is the part of a longer message that matches. An indented message ending in [cut] is only its beginning. Read the rest with history_read.",
+      "description": "Full text search over your whole conversation with the user, including everything long gone from your context. Use it when the user refers to something said before, or when you need their exact words or the date of something. Each result is the original text with who said it, when, and a message number. One marked [some words] does not have all your words and may be about something else, one marked [other word form] has one of them only in another form: decided for decide, but also io for iOS. The first ones come with what was said right before and after, indented. A result ending in [part] is the part of a longer message that matches. An indented message ending in [cut] is only its beginning. Read the rest with history_read.",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -110,7 +110,7 @@
     },
     {
       "name": "memory_search",
-      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. A result marked [some words] does not have all your words and may be about something else. Resident memories are already in your context with their numbers, no need to search for those. For the exact words of past conversations use history_search instead.",
+      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. A result marked [some words] does not have all your words and may be about something else, one marked [other word form] has one of them only in another form: decided for decide, but also io for iOS. Resident memories are already in your context with their numbers, no need to search for those. For the exact words of past conversations use history_search instead.",
       "input": {
         "additionalProperties": false,
         "properties": {

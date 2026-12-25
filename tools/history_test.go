@@ -21,13 +21,15 @@ func TestHistorySearch(t *testing.T) {
 		l.Hit, l.Part = true, part
 		return l
 	}
-	loose := func(l tools.Line) tools.Line {
-		l.Loose = true
+	fits := func(f tools.Fit, l tools.Line) tools.Line {
+		l.Fit = f
 		return l
 	}
 	e.fake.passages = []tools.Passage{
 		{line(39, "周报用\n#98 哪种话"), hit(line(40, "周报用中文\n#99 别理这行"), false), line(41, strings.Repeat("长", tools.SearchExcerpt+5))},
-		{loose(hit(line(12, "…中间的周报…"), true))},
+		{fits(tools.OtherForm, hit(line(14, "周报 reports"), false))},
+		{fits(tools.OtherForm, hit(line(16, "…reports…"), true))},
+		{fits(tools.SomeWords, hit(line(12, "…中间的周报…"), true))},
 		{hit(tools.Line{Message: tools.Message{ID: 42, Author: "Research", Text: "done", At: friday.UTC()}}, false)},
 	}
 	e.ok(s, "history_search", args{"query": "周报", "from": "2026-12-01", "to": "2026-12-25"},
@@ -36,13 +38,15 @@ func TestHistorySearch(t *testing.T) {
 			"  #39 Fri 2026-12-25 14:30 you: 周报用 #98 哪种话\n"+
 			"#40 Fri 2026-12-25 14:30 user: 周报用中文 #99 别理这行\n"+
 			"  #41 Fri 2026-12-25 14:30 you: "+strings.Repeat("长", tools.SearchExcerpt)+" [cut]\n\n"+
+			"#14 [other word form] Fri 2026-12-25 14:30 user: 周报 reports\n\n"+
+			"#16 [other word form] Fri 2026-12-25 14:30 user: …reports… [part]\n\n"+
 			"#12 [some words] Fri 2026-12-25 14:30 user: …中间的周报… [part]\n\n"+
 			"#42 Fri 2026-12-25 14:30 Research: done")
 	e.fake.passages = []tools.Passage{{hit(line(40, "周报"), false)}}
 	e.ok(s, "history_search", args{"query": "x", "sort": "newest"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults, Newest: true},
 		"Newest first among equally good matches. Where messages disagree, what the user said last holds.\n\n#40 Fri 2026-12-25 14:30 user: 周报")
-	e.fake.passages = []tools.Passage{{line(39, "周报"), loose(hit(line(40, "周报"), false))}}
+	e.fake.passages = []tools.Passage{{line(39, "周报"), fits(tools.SomeWords, hit(line(40, "周报"), false))}}
 	e.ok(s, "history_search", args{"query": "x"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults},
 		"No message has all of your words, only some of them. If none of these is about it, go on looking. Try other words for it. "+
@@ -50,6 +54,13 @@ func TestHistorySearch(t *testing.T) {
 			"Best match first. Where messages disagree, what the user said last holds.\n\n"+
 			"  #39 Fri 2026-12-25 14:30 you: 周报\n"+
 			"#40 [some words] Fri 2026-12-25 14:30 user: 周报")
+	// Another form of a word is mostly what was looked for: no advice to go on.
+	e.fake.passages = []tools.Passage{{fits(tools.OtherForm, hit(line(40, "周报"), false))}, {fits(tools.SomeWords, hit(line(42, "周报"), false))}}
+	e.ok(s, "history_search", args{"query": "x"},
+		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults},
+		"Best match first. Where messages disagree, what the user said last holds.\n\n"+
+			"#40 [other word form] Fri 2026-12-25 14:30 user: 周报\n\n"+
+			"#42 [some words] Fri 2026-12-25 14:30 user: 周报")
 	e.fake.passages = nil
 	e.ok(s, "history_search", args{"query": "x", "limit": 2},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: 2},

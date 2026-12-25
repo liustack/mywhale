@@ -248,6 +248,51 @@ func TestASearchByStemsTellsWhatHasOnlySomeOfTheWords(t *testing.T) {
 	})
 }
 
+// What fits only by another form of a word can be another word, and is told from
+// what has the words as they were searched and from what has only some of them.
+func TestASearchTellsWhatHasAWordOnlyInAnotherForm(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		texts := []string{"the io reader is slow", "灯塔 build 给 iOS", "灯塔的 io 太慢", "灯塔刷成白色"}
+		for _, text := range texts {
+			chatter(w, id, "user: "+text, "whale: 好", "whale: 好", "whale: 好", "whale: 好")
+			_, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: id, Kind: "fact", Content: text})
+			w.Must(err)
+		}
+		const form, some = "[other word form]", "[some words]"
+		for _, tool := range []string{"history_search", "memory_search"} {
+			for query, want := range map[string][]string{ // by text, "-" is not found
+				"iOS":    {form, "", form, "-"},
+				"io":     {"", form, "", "-"},
+				"灯塔 iOS": {some, "", form, some},
+				"灯塔":     {"-", "", "", ""},
+			} {
+				got, _ := whaleTool(w, id, nil, tool, args{"query": query})
+				lacks(t, tool, got, "all of your words")
+				found := results(got)
+				for i, text := range texts {
+					mark := "-"
+					for _, l := range found {
+						if !strings.HasSuffix(l, ": "+text) {
+							continue
+						}
+						mark = ""
+						if _, after, _ := strings.Cut(l, " "); strings.HasPrefix(after, "[") {
+							mark = after[:strings.Index(after, "]")+1]
+						}
+					}
+					if mark != want[i] {
+						t.Errorf("%s for %s marks %q with %q, not %q:\n%s", tool, query, text, mark, want[i], got)
+					}
+				}
+				if first := found[0]; strings.Contains(first, "[") {
+					t.Errorf("%s for %s puts this before what has the words themselves: %s", tool, query, first)
+				}
+			}
+		}
+	})
+}
+
 func TestASearchShowsWhereALongMessageHasAnotherFormOfAWord(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
