@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
@@ -203,6 +204,11 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	default:
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = a.Text, "", true // 引擎写好了是哪个连接器的哪个工具
+			if name, ok := strings.CutPrefix(a.Tool, "mcp__browser__"); ok {
+				if title := connectors.BrowserTool(name); title != name {
+					r.Title = "在浏览器里" + title
+				}
+			}
 			break
 		}
 		_, name := deedOf(a.Tool, "", nil)

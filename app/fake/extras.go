@@ -545,7 +545,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	w.extras.plugs = []connectors.Connector{
 		{ID: 1101, Browser: true, Trial: connectors.Works, Tried: ago(day),
 			Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
-			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
+			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
 				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}},
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "任务清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},

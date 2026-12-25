@@ -261,7 +261,7 @@ func (k *Sockets) open(id int64) {
 					name, value = "网址", d.URL
 				}
 				kit.Rule(theme.MD)
-				told(name, value)
+				fixed(name, value)
 			})
 			kept := func() []string {
 				var out []string
@@ -281,20 +281,23 @@ func (k *Sockets) open(id int64) {
 						}
 						return "存在钥匙串里"
 					})
-					told(name, value)
+					if name == "Authorization" { // 放密钥的那一格，行话不上界面
+						name = "密钥"
+					}
+					fixed(name, value)
 				})
 			})
 		})
 		kit.Group("开给哪些鲸鱼", "", func() { k.sharing(id, true).View() })
-		k.tools(id, "")
+		k.tools(id, false)
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button("删掉连接器…", kit.Danger, func() { k.doom(id) })
 		})
 	})
 }
 
-// told 是只看不改的一行。
-func told(name, value string) {
+// fixed 是只看不改的一行。
+func fixed(name, value string) {
 	kit.Still(theme.Row, func() {
 		ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
 		ui.Text(value).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0), s.TextAlign(s.End)).TruncateMiddle().Tooltip(value)
@@ -318,7 +321,7 @@ func (k *Sockets) status(id int64) {
 		case Works:
 			m.Text = k.tried(c) + "，连得上"
 		case Trying:
-			m.Text, m.Busy, m.Why = "正在试", true, "头一次可能要先下载，几分钟都正常。"
+			m.Text, m.Busy, m.Why = "正在试", true, "第一次用要下载一点东西，几分钟都正常。"
 		case Broken:
 			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, true, c.Why, c.Detail
 		default:
@@ -346,100 +349,6 @@ func (k *Sockets) sharing(id int64, everyone bool) whales.Sharing {
 	}
 	return g
 }
-
-// tools 是它带来的工具，会改东西的排前面。只看不改是它自己说的，应用核对不了，照实写。
-func (k *Sockets) tools(id int64, under string) {
-	group := func(title, under string, reads bool) {
-		of := func() []Tool {
-			c, _ := k.find(id)
-			return slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
-		}
-		allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Tier != ToolOff }) }
-		verb := func() string {
-			if allowed() {
-				return "全部关掉"
-			}
-			return "全部打开"
-		}
-		names := func() []string {
-			var out []string
-			for _, t := range of() {
-				out = append(out, t.Name)
-			}
-			return out
-		}
-		ui.Show(func() bool { return len(of()) > 0 }, func() {
-			kit.GroupWith(title, under, func() {
-				kit.Turning(verb, func() {
-					to := ToolOff
-					switch {
-					case ui.Untrack(allowed):
-					case reads:
-						to = ToolDirect
-					default:
-						to = ToolAsk
-					}
-					for _, t := range ui.Untrack(of) {
-						if t.Tier != to {
-							if err := k.rack.SetTool(id, t.Name, to); err != nil {
-								kit.Tell("没改成", err)
-								return
-							}
-						}
-					}
-				})
-			}, func() {
-				kit.Rows(names, theme.MD, func(name string) {
-					t := func() Tool {
-						all := of()
-						if i := slices.IndexFunc(all, func(t Tool) bool { return t.Name == name }); i >= 0 {
-							return all[i]
-						}
-						return Tool{}
-					}
-					detail := ui.Untrack(func() string { return t().Detail })
-					kit.Still(theme.RowTall, func() {
-						kit.Two(func() { ui.Text(name).Style(theme.Body, theme.OneLine) }, func() {
-							if detail != "" {
-								ui.Text(detail).Style(theme.Note, theme.OneLine).TooltipTruncated()
-							}
-						})
-						tiered(func() Tier { return t().Tier }, name, func(to Tier) error { return k.rack.SetTool(id, name, to) })
-					})
-				})
-			})
-		})
-	}
-	group("能改东西的工具", under, false)
-	group("它说自己只看不改的工具", "这是对方自己说的，应用核对不了。", true)
-}
-
-var tiers = []Tier{ToolOff, ToolAsk, ToolDirect}
-
-// tiered 是一个工具的三档。改不成就弹回原来那一档。
-func tiered(get func() Tier, tool string, set func(Tier) error) {
-	want := ui.Untrack(get) // 你最后点的，或者数据说的，哪个晚算哪个
-	at := ui.NewSignal(slices.Index(tiers, want))
-	ui.Watch(get, func(now, _ Tier) {
-		want = now
-		at.Set(slices.Index(tiers, now))
-	})
-	ui.Watch(at.Get, func(now, was int) {
-		if tiers[now] == want {
-			return
-		}
-		want = tiers[now]
-		if err := set(want); err != nil {
-			want = tiers[was]
-			at.Set(was)
-			kit.Tell("没改成", err)
-		}
-	})
-	kit.Segments(at, tool, "关", "先问我", "直接用").Style(s.Width(theme.Pt(tiersWidth)))
-}
-
-// tiersWidth 放得下三段一样宽的「先问我」。
-const tiersWidth = 216
 
 func (k *Sockets) doom(id int64) {
 	k.form.id = id

@@ -883,11 +883,11 @@ func TestToolsHaveThreeTiers(t *testing.T) {
 		}
 	}
 	is("一开始", "direct", "ask", "off")
-	d.tier(t, "delete_issue", "先问我")
+	d.tier(t, "Delete an issue for good", "先问我")
 	is("点了先问我", "direct", "ask", "ask")
-	d.tier(t, "create_issue", "直接用")
+	d.tier(t, "Create an issue", "直接用")
 	is("点了直接用", "direct", "direct", "ask")
-	d.tier(t, "create_issue", "先问我")
+	d.tier(t, "Create an issue", "先问我")
 	is("又点回先问我", "direct", "ask", "ask")
 	d.do(t, "全部关掉") // 头一组是能改东西的
 	is("关掉能改东西的一组", "direct", "off", "off")
@@ -895,17 +895,44 @@ func TestToolsHaveThreeTiers(t *testing.T) {
 	is("再打开", "direct", "ask", "ask")
 }
 
+// 外接的工具，看得懂的说明在上，对方起的名字在下。内置浏览器的工具都是中文名，
+// 改成直接用的那几个，上面当场说它们不会先问。
+func TestToolsReadLikeWords(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
+	d.do(t, "任务清单")
+	if d.text(t, "Create an issue").Y > d.text(t, "create_issue").Y {
+		t.Error("说明应当在名字上面")
+	}
+	d = prefs(t, prefsSetup{still: true, pane: app.PaneBrowser, h: 1400})
+	for _, text := range d.Texts() {
+		if strings.Contains(text, "browser_") {
+			t.Errorf("界面上写着「%s」", text)
+		}
+	}
+	if !d.HasText("点什么、填什么，每次先问你") {
+		t.Error("没说每次先问")
+	}
+	d.tier(t, "点一下", "直接用")
+	if !d.HasText("「点一下」不会先问你") || d.HasText("点什么、填什么，每次先问你") {
+		t.Error("改成直接用，上面没说它不会先问")
+	}
+	d.tier(t, "打字", "直接用")
+	if !d.HasText("「点一下」「打字」不会先问你") {
+		t.Error("又改了一个，上面没跟着变")
+	}
+}
+
 // 改不成的时候，那一档要弹回来，不能看着像改成了。
 func TestATierThatFailsGoesBack(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
 	d.do(t, "任务清单")
 	d.wires.stuck = true
-	d.tier(t, "create_issue", "直接用")
+	d.tier(t, "Create an issue", "直接用")
 	if !d.HasText("没改成") {
 		t.Error("没说没改成")
 	}
 	d.wires.stuck = false
-	d.tier(t, "create_issue", "直接用")
+	d.tier(t, "Create an issue", "直接用")
 	for _, tool := range d.connector(t, "任务清单").Tools {
 		if tool.Name == "create_issue" && tool.Tier != connectors.ToolDirect {
 			t.Errorf("弹回来以后再点，成了 %q", tool.Tier)
