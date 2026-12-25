@@ -26,12 +26,14 @@ func (b *board) bar(words []string, id string) {
 		case "scroll":
 			// A finger on the touchpad, over the middle of the list.
 			from := b.offset(id)
-			b.wheel(c, 0, 1)
-			for range 10 {
-				time.Sleep(16 * time.Millisecond)
-				b.wheel(c, (float64(from)-y)/10, 2)
-			}
-			b.wheel(c, 0, 4)
+			go func() {
+				b.wheel(c, 0, 1)
+				for range 10 {
+					time.Sleep(16 * time.Millisecond)
+					b.wheel(c, (float64(from)-y)/10, 2)
+				}
+				b.wheel(c, 0, 4)
+			}()
 		case "over":
 			at()
 			b.mouse(moved)

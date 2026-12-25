@@ -68,9 +68,7 @@ func (b *bench) bars(r *report, look string) error {
 			ms := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
 			r.num(look, what+"stays", "ms", ms(p.stay), ms(q.stay), l.Wait)
 			r.num(look, what+"fades", "ms", ms(p.fade), ms(q.fade), l.Took)
-			// The system's bar does not hear of a mouse made here: its own
-			// numbers are read from NSScrollerImp (macOS 27).
-			r.num(look, what+"width under the mouse", "pt", 11, length(q.over.Thumb.Dx()), l.Size)
+			r.num(look, what+"width under the mouse", "pt", length(p.over.Thumb.Dx()), length(q.over.Thumb.Dx()), l.Size)
 		}
 		r.num(look, what+"a press on the track goes", "pt", p.paged, q.paged, l.Far)
 		r.num(look, what+"a drag of 60 goes", "pt", p.held, q.held, l.Far)
@@ -107,12 +105,36 @@ func (b *bench) bar(side, look, setting string, strip image.Rectangle) (out barr
 		v, _ := strconv.ParseFloat(said, 64)
 		return v
 	}
-	shot := func() *measure.Shot {
+	// shot is the bar after a line, once it settled. A photograph takes longer
+	// than an overlay bar stays, on a busy Mac: that one is filmed.
+	shot := func(lines ...string) *measure.Shot {
+		s := shotNone
 		if err != nil {
-			return &measure.Shot{W: 1, H: 1, Pix: make([][3]float64, 1)}
+			return s
 		}
-		var s *measure.Shot
-		if s, err = w.shoot(); err != nil {
+		if setting == "Always" {
+			for _, line := range lines {
+				do(300*time.Millisecond, "%s", line)
+			}
+			if err == nil {
+				s, err = w.shoot()
+			}
+		} else {
+			var film []measure.Frame
+			until := time.Duration(len(lines)) * 230 * time.Millisecond
+			film, err = w.film(until+300*time.Millisecond, func() error {
+				for _, line := range lines {
+					do(230*time.Millisecond, "%s", line)
+				}
+				return err
+			})
+			for _, f := range film {
+				if f.At < until+150*time.Millisecond {
+					s = f.Shot
+				}
+			}
+		}
+		if err != nil {
 			return shotNone
 		}
 		s = s.Cut(strip)
@@ -126,15 +148,15 @@ func (b *bench) bar(side, look, setting string, strip image.Rectangle) (out barr
 		}
 		out.stay, out.fade = measure.Stay(film, strip)
 	}
-	do(220*time.Millisecond, "scroll list 300")
-	out.rest = measure.ReadBar(shot())
-	thumb := func() int { return (out.rest.Thumb.Min.Y + out.rest.Thumb.Max.Y) / 2 / scale }
-	do(300*time.Millisecond, "over list %d", thumb())
-	out.over = measure.ReadBar(shot())
+	out.rest = measure.ReadBar(shot("scroll list 300"))
+	thumb := (out.rest.Thumb.Min.Y + out.rest.Thumb.Max.Y) / 2 / scale
+	// It shows again as it scrolls, away and back.
+	out.over = measure.ReadBar(shot("scroll list 310", "scroll list 300", fmt.Sprintf("over list %d", thumb)))
+	do(230*time.Millisecond, "scroll list 310")
+	do(230*time.Millisecond, "scroll list 300")
 	from := at()
-	do(100*time.Millisecond, "grab list %d", thumb())
-	shot()
-	do(100*time.Millisecond, "drag list %d", thumb()+60)
+	do(100*time.Millisecond, "grab list %d", thumb)
+	do(100*time.Millisecond, "drag list %d", thumb+60)
 	out.held = at() - from
 	do(100*time.Millisecond, "drop")
 	do(220*time.Millisecond, "scroll list 100")
