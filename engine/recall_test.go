@@ -36,6 +36,10 @@ import (
 //	best first          15/15   0/3   12/12   2/6    3/4   21/21   3/3    0/0    0/0   1024     9
 //	without the question 15/15  0/4   12/12   4/9    3/4   21/21   3/3    0/0    0/0   1118     6
 //	some words marked   15/15   0/4   12/12   4/9    3/4   21/21   3/3    0/0   15/15  1352     6
+//	  with porter, tried 15/15  0/4   12/12   4/9    3/4   20/21   3/3   14/14  15/15  1332     6
+//
+// Porter is not used: it finds "decided" for "decide", and puts settings.json
+// before what has the word setting itself.
 //
 // Best first loses pastes that have only some of the words: the longer a
 // message, the less BM25 thinks of a word in it, and the newest first found
@@ -351,6 +355,23 @@ func plantRecall(w *enginetest.World, whaleID int64, talk []recallMessage, memor
 	w.Must(tx.Commit())
 }
 
+// cutBy makes the indexes of messages and memories again with another
+// tokenizer, in the database of this test alone.
+func cutBy(w *enginetest.World, tokenizer string) {
+	w.T.Helper()
+	for _, t := range [][3]string{{"message_search", "body", "searchable_messages"}, {"memories_fts", "content", "memories"}} {
+		for _, s := range []string{
+			`DROP TABLE ` + t[0],
+			fmt.Sprintf(`CREATE VIRTUAL TABLE %s USING fts5(%s, content='%s', content_rowid='id', tokenize='%s')`, t[0], t[1], t[2], tokenizer),
+			fmt.Sprintf(`INSERT INTO %[1]s (%[1]s) VALUES ('rebuild')`, t[0]),
+			fmt.Sprintf(`INSERT INTO %[1]s (%[1]s) VALUES ('integrity-check')`, t[0]),
+		} {
+			_, err := w.DB.Exec(s)
+			w.Must(err)
+		}
+	}
+}
+
 // recallScore is how it went: for each kind how many were right within the
 // first 3 results and within 8.
 type recallScore struct {
@@ -383,6 +404,9 @@ func recall(t *testing.T, seed uint64) recallScore {
 		w.Pretend(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC).Sub(time.Now()))
 		id := w.NewWhale("小蓝", "")
 		plantRecall(w, id, talk, memories)
+		if tokenizer := os.Getenv("MYWHALE_RECALL_TOKENIZER"); tokenizer != "" {
+			cutBy(w, tokenizer)
+		}
 		var last int64
 		w.Must(w.DB.QueryRow(`SELECT max(id) FROM messages`).Scan(&last))
 		for _, q := range questions {
@@ -444,7 +468,8 @@ func TestRecall(t *testing.T) {
 
 // Where in 3000 messages the answers land is chance, which is worth a question
 // or two. To compare two ways of searching take the average of several, with
-// MYWHALE_RECALL_SEEDS=8 go test ./engine -run TestRecallOnAverage -v.
+// MYWHALE_RECALL_SEEDS=8 go test ./engine -run TestRecallOnAverage -v. Another
+// tokenizer is tried with MYWHALE_RECALL_TOKENIZER='porter chinese1 camelcase'.
 func TestRecallOnAverage(t *testing.T) {
 	seeds, err := strconv.Atoi(cmp.Or(os.Getenv("MYWHALE_RECALL_SEEDS"), "0"))
 	if err != nil {

@@ -220,3 +220,16 @@ func TestASearchTellsWhatHasOnlySomeOfTheWords(t *testing.T) {
 		}
 	})
 }
+
+// Where a long message has a word only by its stem, the driver does not say
+// where. Its beginning is then given as that, and not as what matches.
+func TestALongMessageFoundNobodyKnowsWhereShowsItsBeginning(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		cutBy(w, "porter chinese1 camelcase")
+		chatter(w, id, "user: 开头第一句。"+strings.Repeat("前面都是别的事。\n", 200)+"we decided on the lighthouse\n"+strings.Repeat("后面也是别的事。\n", 200))
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "decide"})
+		contains(t, "the result", got, "开头第一句", " [cut]")
+		lacks(t, "the result", got, "[part]", "lighthouse")
+	})
+}
