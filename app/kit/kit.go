@@ -419,12 +419,30 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框，照系统的样子：白底、细边，聚焦时一圈强调色。
+// Field 是一行的输入框，照系统的样子：细边，聚焦时外面收进来一圈半透明的强调色，3 宽。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
-		theme.Body, s.PlaceholderColor(theme.Secondary))
+	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
+		theme.Body, s.PlaceholderColor(theme.Secondary),
+		ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true, Shadow: true}), s.Shadow(s.BoxShadow{Color: theme.Halo.Alpha(0)}),
+		s.Focused(s.BorderColor(theme.Halo), s.Shadow(s.BoxShadow{Spread: 2, Color: theme.Halo})))
+	f.FocusRing(false)
 	return f
+}
+
+// ShortcutField 是录快捷键的框，和 Field 是一家。框架的框自己带边，底和圆角从主题里取，所以给它换一份。
+func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording func(bool), change func()) {
+	c := ui.Current()
+	ui.Themed(func() *ui.Theme {
+		t := *c.Theme()
+		t.Surface, t.Radius = theme.Well, theme.RadiusRow
+		return &t
+	}).Style(s.Background(s.Transparent), s.Width(theme.FieldWidth), s.Shrink(0)).Children(func() {
+		rec := ui.ShortcutRecorder(value)
+		rec.OnRecording(recording)
+		rec.OnChange(change)
+		rec.Label(label).Style(s.Width(s.Fill))
+	})
 }
 
 // Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。

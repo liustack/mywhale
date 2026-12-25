@@ -44,10 +44,7 @@ func (v *Settings) View() {
 		kit.Panel(func() {
 			row("文字大小", func() { sizes(v.Text) })
 			row("唤出 mywhale", func() {
-				rec := ui.ShortcutRecorder(v.Summon)
-				rec.OnRecording(v.Recording)
-				rec.OnChange(func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
-				rec.Label("唤出 mywhale").Style(s.Width(theme.FieldWidth), s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.FontSize(theme.Pt(theme.SizeBody)))
+				kit.ShortcutField(v.Summon, "唤出 mywhale", v.Recording, func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
 			})
 			row("开机时打开", func() {
 				kit.Toggle(v.Login, "开机时打开", func() {

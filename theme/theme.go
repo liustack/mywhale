@@ -24,6 +24,7 @@ func ink(light, dark float32) s.Color {
 var (
 	Canvas  = pair("#ffffff", "#1e1e1e") // 对话的底，textBackgroundColor
 	Sidebar = pair("#ededed", "#282828") // 左栏。系统的侧栏垫的是窗口自己的底，不透桌面，量出来就是这两个数
+	Well    = pair("#ffffff", "#171717") // 打字的地方，深色里比纸面陷下去一点
 	Group   = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
 	Raised  = pair("#ffffff", "#2a2a2a") // 浮层
 )
@@ -61,6 +62,7 @@ var (
 	Bad      = pair("#bf2c2c", "#ff7b72")                                         // 没做成，或会没掉，差异里的减
 	OnMark   = pair("#ffffff", "#1e1e1e")                                         // 写在橙、绿、红上面的字
 	Pushed   = s.Palette.AccentHover                                              // 强调色按钮按着的时候，浅色变深，深色变亮
+	Halo     = s.Palette.Focus                                                    // 键盘在哪，外面那一圈
 	Dropping = s.Palette.Accent.Alpha(0.08)                                       // 拖着文件经过
 	Found    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34)) // 找到的字，和系统一样是黄的
 )
@@ -220,6 +222,7 @@ const (
 	JumpRows            = 10  // 搜索面板最多露出几行
 	FindWidth   float32 = 432 // 查找条里的搜索框最宽
 	FieldWidth  float32 = 180
+	FieldHeight float32 = 26  // 一行的输入框
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
 	Thumb       float32 = 220 // 图片附件最长的一边
@@ -236,6 +239,7 @@ var (
 	Press = spring(140, 0) // 按下玻璃胶囊
 
 	Flip = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
+	Glow = spring(280, 0)    // 聚焦的那一圈收进来
 
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
@@ -277,6 +281,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.InactiveAccent = pick(resting)
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
+		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true
 	}
 	active := c.WindowActive()
 	ui.Effect(func() {
@@ -288,6 +293,10 @@ func ApplyAt(c *ui.Context, body func() float32) {
 				*t = *t.WithAccent(p.Accent)
 			}
 			t.AccentPressed, t.AccentHover = selected(t.Accent, t.Dark), pushed(t.Accent, t.Dark)
+			t.Focus, t.Selection = halo(t.Accent, t.Dark), marked(t.Accent, t.Dark)
+			if p.HighContrast {
+				t.Focus.A = 255
+			}
 			if !active.Get() { // 底变灰了，写在上面的字跟着换回来
 				t.AccentText = t.Text
 			}
@@ -332,6 +341,23 @@ func pushed(accent s.Color, dark bool) s.Color {
 		return s.Hex("#2d87ff")
 	}
 	return accent.Mix(s.RGB(255, 255, 255), 0.14)
+}
+
+// halo 是聚焦的那一圈，半透明。蓝的是量的，对着 keyboardFocusIndicatorColor。
+func halo(accent s.Color, dark bool) s.Color {
+	if accent == systemBlue {
+		return side(s.LightDark(s.RGBA(27, 105, 249, 0.5), s.RGBA(44, 170, 255, 0.5)), dark)
+	}
+	return accent.Alpha(0.5)
+}
+
+// marked 是选中的字的底，照 selectedTextBackgroundColor 混的，每种强调色都只差一级以内。
+func marked(accent s.Color, dark bool) s.Color {
+	under := s.RGB(255, 255, 255)
+	if dark {
+		under = s.RGB(90, 90, 90)
+	}
+	return accent.Mix(under, 0.7)
 }
 
 // Icon 是图标的一档：多大、线多粗。大小按旁边的字定，粗细和旁边的字一致。
