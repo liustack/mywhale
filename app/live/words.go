@@ -191,7 +191,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 var problems = map[engine.Problem]health.Problem{
 	engine.NotInstalled: health.Missing, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
 	engine.SignedOut: health.SignedOut, engine.OutOfCredit: health.OutOfCredit, engine.Offline: health.Offline,
-	engine.NoMemory: health.NoMemory, engine.ModelError: health.ModelError,
+	engine.NoMemory: health.NoMemory, engine.NoKit: health.NoKit, engine.ModelError: health.ModelError,
 	engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError, engine.WhaleBroken: health.WhaleBroken,
 	engine.LogUploaded: health.Uploaded, engine.NoWebSearch: health.NoSearch,
 	engine.SkillMissing: health.NoSkill, engine.ConnectorMissing: health.NoConnector,

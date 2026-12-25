@@ -466,7 +466,7 @@ func problemText(p Problem) string {
 	text, ok := map[Problem]string{
 		NotInstalled: "DeepSeek Harness is not installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
 		Broken: "DeepSeek Harness does not start", SignedOut: "the user has to sign in first", OutOfCredit: "the account is out of credit",
-		Offline: "there was no network", NoMemory: "its memory could not be reached", ModelError: "the model failed",
+		Offline: "there was no network", NoMemory: "its memory could not be reached", NoKit: "some of its tools could not be reached", ModelError: "the model failed",
 		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",
 		LogUploaded: "the app shut DeepSeek Harness down, and has to be opened again", WhaleBroken: "its tools were not connected",
 		NoWebSearch: "this account has no web search", SkillMissing: "some skills were missing", ConnectorMissing: "some connectors were missing",

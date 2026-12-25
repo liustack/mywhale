@@ -22,6 +22,7 @@ var friday = time.Date(2026, 12, 25, 14, 30, 0, 0, zone)
 
 type link struct {
 	whale     int64
+	set       tools.Set
 	connected bool
 }
 
@@ -47,10 +48,10 @@ func newEnv(t *testing.T) *env {
 			defer e.mu.Unlock()
 			e.logged = append(e.logged, err.Error())
 		},
-		OnConnection: func(whale int64, connected bool) {
+		OnConnection: func(whale int64, set tools.Set, connected bool) {
 			e.mu.Lock()
 			defer e.mu.Unlock()
-			e.links = append(e.links, link{whale, connected})
+			e.links = append(e.links, link{whale, set, connected})
 		},
 	})
 	hs := httptest.NewServer(e.srv)
@@ -70,16 +71,25 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func (e *env) dial(token, version string) (*mcp.ClientSession, error) {
+	return e.dialAt(e.url, token, version)
+}
+
+func (e *env) dialAt(url, token, version string) (*mcp.ClientSession, error) {
 	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	return c.Connect(context.Background(), &mcp.StreamableClientTransport{
-		Endpoint:   e.url,
+		Endpoint:   url,
 		HTTPClient: &http.Client{Transport: bearer(token)},
 	}, &mcp.ClientSessionOptions{ProtocolVersion: version})
 }
 
-func (e *env) session(whale int64) *mcp.ClientSession {
+func (e *env) session(whale int64) *mcp.ClientSession { return e.at(e.url, whale) }
+
+// kit is a session with the tools that are loaded on demand.
+func (e *env) kit(whale int64) *mcp.ClientSession { return e.at(tools.KitURL(e.url), whale) }
+
+func (e *env) at(url string, whale int64) *mcp.ClientSession {
 	e.t.Helper()
-	s, err := e.dial(e.srv.Grant(whale), "")
+	s, err := e.dialAt(url, e.srv.Grant(whale), "")
 	if err != nil {
 		e.t.Fatalf("connect: %v", err)
 	}

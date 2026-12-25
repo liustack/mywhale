@@ -206,7 +206,7 @@ func TestRealSmoke(t *testing.T) {
 	}
 	setup := engine.Setup{Presets: []engine.Preset{{
 		Name: "whale-1", Persona: "你是小蓝，一头鲸鱼。回答要短，照用户说的做，不多做。",
-		ToolsURL: url, ToolsToken: server.Grant(1), Permission: whale.PermissionWorkspaceWrite, Dir: dir,
+		ToolsURL: url, KitURL: tools.KitURL(url), ToolsToken: server.Grant(1), Permission: whale.PermissionWorkspaceWrite, Dir: dir,
 	}}}
 
 	if err := h.Start(within(t, time.Minute), engine.Setup{}); err != nil {
@@ -215,8 +215,10 @@ func TestRealSmoke(t *testing.T) {
 	if err := h.Start(within(t, time.Minute), setup); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if !server.Connected(1) {
-		t.Error("dsh has not listed our tools when Start is back")
+	for _, set := range tools.Sets {
+		if !server.Connected(1, set) {
+			t.Errorf("dsh has not listed the tools of %s when Start is back", set)
+		}
 	}
 	id, err := h.NewSession(within(t, 30*time.Second), "whale-1", dir)
 	if err != nil {

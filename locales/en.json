@@ -5594,6 +5594,14 @@
   "@healthNoMemory": {
     "description": "Line over the message field."
   },
+  "healthNoKitShort": "Some tools unavailable",
+  "@healthNoKitShort": {
+    "description": "Under a whale."
+  },
+  "healthNoKit": "Some of its tools can’t be reached. What you write is kept and sent once they can.",
+  "@healthNoKit": {
+    "description": "Line over the message field."
+  },
   "healthTooManyShort": "Has to wait",
   "@healthTooManyShort": {
     "description": "Under a whale."
@@ -6008,6 +6016,10 @@
   },
   "problemNoMemory": "its memory can’t be reached",
   "@problemNoMemory": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemNoKit": "some of its tools can’t be reached",
+  "@problemNoKit": {
     "description": "Goes into noticeFailed."
   },
   "problemModel": "the model failed",

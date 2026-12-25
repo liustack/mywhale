@@ -526,7 +526,7 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 // 出毛病时先说是什么，再给一个能按的下一步。
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
-		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试",
+		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
 		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
 		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "去打开",
 	} {

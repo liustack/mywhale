@@ -1113,6 +1113,65 @@ func TestWrongToolsStopTheWhale(t *testing.T) {
 	}
 }
 
+func kitWhale() dsh.Whale {
+	w := plainWhale()
+	w.Kit = &dsh.Kit{
+		ToolServer: dsh.ToolServer{URL: "http://127.0.0.1:1/kit", Token: "kit-token"},
+		Tools:      []string{"mcp__mywhale-kit__routine_create", "mcp__mywhale-kit__skill_draft"},
+	}
+	return w
+}
+
+// The tools of the kit are not there at first, and are once the model has loaded
+// them. Neither is wrong.
+func TestToolsOfTheKitComeWhenTheyAreLoaded(t *testing.T) {
+	srv := dshtest.New(t)
+	c := startClient(t, srv.Config(kitWhale()))
+	s := open(t, c, "xiaolan")
+	const load, create = "mcp__mywhale-kit__load_tools", "mcp__mywhale-kit__routine_create"
+	var before, after []string
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		before = turn.Shown()
+		turn.Load("routine_create")
+		after = turn.Shown()
+	})
+	send(t, s, "提醒我")
+	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed || c.WhaleErr("xiaolan") != nil {
+		t.Fatalf("end = %+v, %v", end, c.WhaleErr("xiaolan"))
+	}
+	if !slices.Contains(before, load) || slices.Contains(before, create) || !slices.Contains(after, create) || slices.Contains(after, "mcp__mywhale-kit__skill_draft") {
+		t.Errorf("shown %v, and then %v", before, after)
+	}
+}
+
+// Without what loads them the model could never get at the tools of the kit. And
+// a tool of the kit that is not known to be one is a tool too many.
+func TestAKitThatIsNotAsItShouldBeStopsTheWhale(t *testing.T) {
+	for name, tc := range map[string]struct {
+		setup               func(*dshtest.Server)
+		missing, unexpected []string
+	}{
+		"nothing to load with": {func(s *dshtest.Server) { s.HideTool("mcp__mywhale-kit__load_tools") }, []string{"mcp__mywhale-kit__load_tools"}, nil},
+		"a tool nobody listed": {func(s *dshtest.Server) { s.AddTool("mcp__mywhale-kit__format_disk") }, nil, []string{"mcp__mywhale-kit__format_disk"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := dshtest.New(t)
+			tc.setup(srv)
+			c := startClient(t, srv.Config(kitWhale()))
+			s := open(t, c, "xiaolan")
+			send(t, s, "在吗")
+			var err error
+			for err == nil {
+				_, err = s.Next(testContext(t))
+			}
+			var wrong *dsh.ToolsError
+			if !errors.As(err, &wrong) || !slices.Equal(wrong.Missing, tc.missing) || !slices.Equal(wrong.Unexpected, tc.unexpected) {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+}
+
 // Uploading is a setting of the whole process, so no whale can go on.
 func TestSessionLogUploadStopsEverything(t *testing.T) {
 	srv := dshtest.New(t)
@@ -1157,14 +1216,15 @@ func TestErrorsHideSecrets(t *testing.T) {
 	w := plainWhale()
 	w.Tools = append(w.Tools, dsh.ToolPrefix+"memory_search")
 	w.ToolServer = &dsh.ToolServer{URL: "http://127.0.0.1:1/mcp", Token: "tool-token"}
+	w.Kit = kitWhale().Kit
 	cfg := srv.Config(w)
-	srv.Warn("sent Bearer tool-token", "open http://127.0.0.1:1234/?token=login-token")
+	srv.Warn("sent Bearer tool-token", "and kit-token", "open http://127.0.0.1:1234/?token=login-token")
 	srv.BreakWhale("xiaolan", "refused tool-token")
 	c := startClient(t, cfg)
 	srv.Crash()
 	<-c.Done()
 	text := c.Err().Error() + c.WhaleErr("xiaolan").Error()
-	for _, secret := range []string{"tool-token", "login-token"} {
+	for _, secret := range []string{"tool-token", "kit-token", "login-token"} {
 		if strings.Contains(text, secret) {
 			t.Errorf("%q holds %s", text, secret)
 		}

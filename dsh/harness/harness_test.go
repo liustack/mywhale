@@ -155,7 +155,7 @@ func setupFor(t *testing.T, names ...string) engine.Setup {
 			t.Fatal(err)
 		}
 		s.Presets = append(s.Presets, engine.Preset{
-			Name: name, Persona: "You are " + name, ToolsURL: "http://127.0.0.1:1/mcp", ToolsToken: "token-" + name,
+			Name: name, Persona: "You are " + name, ToolsURL: "http://127.0.0.1:1/mcp", KitURL: "http://127.0.0.1:1/kit", ToolsToken: "token-" + name,
 			Permission: whale.PermissionWorkspaceWrite, Dir: dir, Resident: "resident of " + name,
 		})
 	}

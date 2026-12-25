@@ -493,11 +493,11 @@ func (e *Engine) token(whaleID int64) string {
 }
 
 // toolsConnected is told by the tool server and must not hold it up.
-func (e *Engine) toolsConnected(whaleID int64, connected bool) {
+func (e *Engine) toolsConnected(whaleID int64, set tools.Set, connected bool) {
 	if !connected {
 		return
 	}
-	e.health.clear(whaleID, NoMemory)
+	e.health.clear(whaleID, without[set])
 	if c, err := e.conversation(whaleID); err == nil {
 		for _, c := range append(e.workers(whaleID), c) {
 			c.post(c.next)

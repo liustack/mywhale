@@ -6,7 +6,7 @@ import (
 )
 
 func (s *Server) addDeliveryTools() {
-	add(s, "present",
+	add(s, Standing, "present",
 		"Hand finished files to the user: they appear as file cards in the chat. "+
 			"Use it for results meant for the user, not for scratch or working files. Writing a path in a message does not do this.",
 		object(props{
@@ -39,7 +39,7 @@ func (s *Server) addDeliveryTools() {
 			return "Shown to the user as file cards.", nil
 		})
 
-	add(s, "folder_request",
+	add(s, Standing, "folder_request",
 		"Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. "+
 			"A yes opens the folder to all whales, not only to you. "+
 			"Ask only when the job at hand needs it, for the narrowest folder that will do.",

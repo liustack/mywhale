@@ -120,7 +120,8 @@ type Preset struct {
 	// expand in it has to be escaped below this line. A session keeps the one
 	// dsh was started with, so a new one takes a new Start and a new session.
 	Persona    string
-	ToolsURL   string // our MCP server
+	ToolsURL   string // our MCP server with the tools a whale always has
+	KitURL     string // and the one with those it loads when it needs them
 	ToolsToken string // this whale's own
 	Permission Permission
 	Dir        string // where the whale works

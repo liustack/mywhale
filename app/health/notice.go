@@ -18,6 +18,7 @@ var words = map[Problem]struct{ short, line, next func() string }{
 	OutOfCredit: {locales.HealthNoCreditShort, locales.HealthNoCredit, locales.HealthTopUp},
 	ModelError:  {locales.HealthNoAnswerShort, locales.HealthNoAnswer, locales.CommonTryAgain},
 	NoMemory:    {locales.HealthNoMemoryShort, locales.HealthNoMemory, locales.CommonTryAgain},
+	NoKit:       {locales.HealthNoKitShort, locales.HealthNoKit, locales.CommonTryAgain},
 	RateLimited: {locales.HealthTooManyShort, locales.HealthTooMany, locales.CommonTryAgain},
 	ServerError: {locales.HealthServerShort, locales.HealthServer, locales.CommonTryAgain},
 	Uploaded:    {locales.HealthUploadedShort, locales.HealthUploaded, locales.HealthReopen},

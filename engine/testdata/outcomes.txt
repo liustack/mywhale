@@ -19,6 +19,7 @@ failed signed_out: It was not finished: the user has to sign in first.
 failed out_of_credit: It was not finished: the account is out of credit.
 failed offline: It was not finished: there was no network.
 failed no_memory: It was not finished: its memory could not be reached.
+failed no_kit: It was not finished: some of its tools could not be reached.
 failed model_error: It was not finished: the model failed.
 failed rate_limited: It was not finished: there were too many requests.
 failed server_error: It was not finished: the servers of DeepSeek failed.

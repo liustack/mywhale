@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -274,6 +275,10 @@ func (t *talk) project() []chat.Entry {
 		case whale.KindTool:
 			if m.Tool.Tool == askTool {
 				continue // 提问自己有一张卡片
+			}
+			if toolname.Loads(m.Tool.Tool) {
+				run = was // 载入工具是鲸鱼自己的准备，前后的动作照样连成一条
+				continue
 			}
 			run = true
 			if !was {

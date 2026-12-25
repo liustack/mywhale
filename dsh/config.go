@@ -75,6 +75,8 @@ type Whale struct {
 	Optional []string
 	// ToolServer provides the tools named ToolPrefix + name.
 	ToolServer *ToolServer
+	// Kit provides the tools the model loads when it needs them.
+	Kit *Kit
 	// Connectors may come and go, ConnectorsChecked tells which are there.
 	Connectors []Connector
 	// SkillDir is the folder package skill keeps up to date. It goes with the
@@ -89,6 +91,19 @@ type ToolServer struct {
 	URL   string
 	Token string
 }
+
+// Kit is another ToolServer of ours. dsh keeps its tools out of the list the model
+// is shown, names them in the system prompt, and adds a tool that loads them.
+type Kit struct {
+	ToolServer
+	// Tools are the names the model sees once they are loaded, prefix included.
+	// It has to be all of them: when the model loads one that is left out here,
+	// dsh says it did so and never lets it be called.
+	Tools []string
+}
+
+// loadTool is what a whale with a Kit is always shown of it.
+var loadTool = toolname.In(toolname.Kit, toolname.Load)
 
 // Connector is a tool server the user added, which the application stands in
 // for. What is behind it is not ours, so it may fail without stopping the whale.
@@ -267,6 +282,9 @@ func (c Config) secrets() []string {
 		if w.ToolServer != nil {
 			all = append(all, w.ToolServer.Token)
 		}
+		if w.Kit != nil {
+			all = append(all, w.Kit.Token)
+		}
 	}
 	return all
 }
@@ -282,6 +300,9 @@ func (c Config) allTools() []string {
 
 func (w Whale) allTools() []string {
 	all := slices.Clone(w.Tools)
+	if w.Kit != nil {
+		all = append(append(all, loadTool), w.Kit.Tools...)
+	}
 	for _, c := range w.Connectors {
 		all = append(all, c.Tools...)
 	}
@@ -346,20 +367,13 @@ func (w Whale) preset(order int) patchRow {
 			},
 		},
 	})
-	if s := w.ToolServer; s != nil {
-		parts = append(parts, patchRow{
-			ID: "mywhale-tools", Name: "@deepseek-ai/dsh-mcp-client",
-			Config: obj{
-				"serverName": toolname.Standing, "transport": "streamable-http", "url": s.URL,
-				"headers": obj{"Authorization": "Bearer " + s.Token},
-				// Marks the preset broken when the server is unreachable, which
-				// Start checks. Without it the tools just go missing.
-				"failOnStartupError": true,
-				// dsh comes up only after every server answered. One that takes the
-				// call and says nothing would hold up all whales.
-				"startupTimeoutMs": 10000,
-			},
-		})
+	if w.ToolServer != nil {
+		parts = append(parts, w.ToolServer.row("mywhale-tools", toolname.Standing))
+	}
+	if w.Kit != nil {
+		r := w.Kit.row("mywhale-kit", toolname.Kit)
+		r.Config.(obj)["toolLoading"] = "on-demand"
+		parts = append(parts, r)
 	}
 	if w.SkillDir != "" {
 		parts = append(parts,
@@ -378,6 +392,22 @@ func (w Whale) preset(order int) patchRow {
 	return patchRow{ID: "preset-" + w.ID, Name: "@deepseek-ai/dsh-agent-preset", Config: config}
 }
 
+func (s ToolServer) row(id, name string) patchRow {
+	return patchRow{
+		ID: id, Name: "@deepseek-ai/dsh-mcp-client",
+		Config: obj{
+			"serverName": name, "transport": "streamable-http", "url": s.URL,
+			"headers": obj{"Authorization": "Bearer " + s.Token},
+			// Marks the preset broken when the server is unreachable, which
+			// Start checks. Without it the tools just go missing.
+			"failOnStartupError": true,
+			// dsh comes up only after every server answered. One that takes the
+			// call and says nothing would hold up all whales.
+			"startupTimeoutMs": 10000,
+		},
+	}
+}
+
 // plainText keeps dsh from reading {{name}} as a template variable. An unknown
 // variable fails every turn of the session.
 func plainText(s string) string {
@@ -390,6 +420,7 @@ func plainText(s string) string {
 var (
 	whaleID  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	ownTool  = regexp.MustCompile(`^` + ToolPrefix + `[A-Za-z0-9_-]+$`)
+	kitTool  = regexp.MustCompile(`^` + toolname.In(toolname.Kit, "") + `[A-Za-z0-9_-]+$`)
 	builtins = []string{
 		"bash", "read", "read_image", "write", "edit", "apply_patch",
 		"glob", "grep", "job_list", "job_output", "job_kill",
@@ -481,6 +512,19 @@ func (w Whale) validate(writable []string) error {
 	if own != (w.ToolServer != nil) {
 		return bad(field("ToolServer"), "and tools starting with %s must be set together", ToolPrefix)
 	}
+	if w.Kit != nil {
+		if len(w.Kit.Tools) == 0 {
+			return bad(field("Kit.Tools"), "is empty")
+		}
+		for _, name := range w.Kit.Tools {
+			if !kitTool.MatchString(name) || name == loadTool {
+				return bad(field("Kit.Tools"), "names %q, which is not a tool to load from %s", name, toolname.Kit)
+			}
+		}
+		if err := w.Kit.validate(field("Kit")); err != nil {
+			return err
+		}
+	}
 	if err := w.validateSkills(field("SkillDir"), writable); err != nil {
 		return err
 	}
@@ -494,14 +538,19 @@ func (w Whale) validate(writable []string) error {
 			return bad(field("Connectors"), "%s was not made by Connectors", c.Name)
 		}
 	}
-	if s := w.ToolServer; s != nil {
-		u, err := url.Parse(s.URL)
-		if err != nil || u.Scheme != "http" || !loopback(u.Hostname()) {
-			return bad(field("ToolServer.URL"), "must be a loopback http address")
-		}
-		if s.Token == "" {
-			return bad(field("ToolServer.Token"), "is empty")
-		}
+	if w.ToolServer != nil {
+		return w.ToolServer.validate(field("ToolServer"))
+	}
+	return nil
+}
+
+func (s ToolServer) validate(field string) error {
+	u, err := url.Parse(s.URL)
+	if err != nil || u.Scheme != "http" || !loopback(u.Hostname()) {
+		return bad(field+".URL", "must be a loopback http address")
+	}
+	if s.Token == "" {
+		return bad(field+".Token", "is empty")
 	}
 	return nil
 }

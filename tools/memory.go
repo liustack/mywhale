@@ -8,7 +8,7 @@ import (
 )
 
 func (s *Server) addMemoryTools() {
-	add(s, "memory_search",
+	add(s, Standing, "memory_search",
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
 			"A result marked "+someWords+" does not have all your words and may be about something else, one marked "+otherForm+" has one of them only in another form: decided for decide, but also io for iOS. "+
@@ -47,7 +47,7 @@ func (s *Server) addMemoryTools() {
 			return strings.Join(lines, "\n"), nil
 		})
 
-	add(s, "memory_write",
+	add(s, Standing, "memory_write",
 		"Save one thing you will need beyond this conversation: a lasting fact, an agreement about how to work, or a correction the user gave you. "+
 			"Save it as soon as you learn it, not at the end. "+
 			"Do not save what only matters for the job at hand, and do not copy the chat: everything said stays searchable with history_search. "+
@@ -110,7 +110,7 @@ func (s *Server) addMemoryTools() {
 			return out, nil
 		})
 
-	add(s, "memory_update",
+	add(s, Standing, "memory_update",
 		"Change a memory you have by its number: edit its text, delete it, restore a deleted one, pin it (make it resident) or unpin it. "+
 			"Use it when a memory turns out wrong or out of date, when the user asks you to forget something, or to free resident space. "+
 			"When the new information is a different statement, prefer memory_write with replaces.",

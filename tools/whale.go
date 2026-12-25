@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) addWhaleTools() {
-	add(s, "whale_list",
+	add(s, Standing, "whale_list",
 		"List all whales and what each one looks after. Use it before whale_ask to find the right one, "+
 			"and before whale_propose to make sure no whale already covers that work.",
 		object(props{}),
@@ -27,7 +27,7 @@ func (s *Server) addWhaleTools() {
 			return strings.Join(lines, "\n"), nil
 		})
 
-	add(s, "whale_ask",
+	add(s, Standing, "whale_ask",
 		"Hand a message to another whale. It works on it and its reply comes to you later, so this returns at once. "+
 			"Use it when the matter belongs to that whale's duty. It costs the user money, so do not use it for what you can do yourself, "+
 			"and do not send thanks or acknowledgements.",
@@ -59,8 +59,8 @@ func (s *Server) addWhaleTools() {
 			return fmt.Sprintf("Sent to whale #%d. Its reply will come to you later, do not wait or send it again.", a.WhaleID), nil
 		})
 
-	add(s, "whale_propose",
-		"Suggest giving something to a new whale, which has its own chat and memory for it. "+
+	add(s, OnDemand, "whale_propose",
+		"Use when the user brings something new that they will come back to over days or weeks: offers them a whale of its own for it, with its own chat and memory.\n"+
 			"What the user will come back to and go on talking about gets a whale of its own. "+
 			"What is handed over and only waits for a result is a long task: use task_start for that. "+
 			"Nothing is created unless the user agrees on the card.",
@@ -89,7 +89,7 @@ func (s *Server) addWhaleTools() {
 			return "The user sees a card. The whale is created only if they agree.", nil
 		})
 
-	add(s, "whale_take_on",
+	add(s, Standing, "whale_take_on",
 		"Write down what you are called and what you look after. The user sees both in the app. "+
 			"Call it once by yourself, with both, as soon as you know what this is about. The main whale does not. "+
 			"After that only when the user asks for another name or for something else to look after: "+

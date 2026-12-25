@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) addTaskTools() {
-	add(s, "task_start",
+	add(s, Standing, "task_start",
 		"Hand a big job to a separate run that works on its own, with your identity and memory, while you stay free to talk with the user. "+
 			"Use it for work that takes many steps or a long time, such as research, going through many files or building something. "+
 			"Do quick things yourself. "+
@@ -46,7 +46,7 @@ func (s *Server) addTaskTools() {
 			return fmt.Sprintf("Started long task #%d. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
 		})
 
-	add(s, "task_list",
+	add(s, Standing, "task_list",
 		"List your long tasks with where each one stands, what it has cost and its result. "+
 			"Use it when the user asks how something is going, or before starting a job that may already be running. "+
 			"Do not call it over and over to wait for a task.",
@@ -69,7 +69,7 @@ func (s *Server) addTaskTools() {
 			return strings.Join(lines, "\n"), nil
 		})
 
-	add(s, "task_progress",
+	add(s, Standing, "task_progress",
 		"Only inside a long task: update the line on the task's card that tells the user where you are. "+
 			"Call it when you reach a new stage, not after every step.",
 		object(props{
@@ -92,7 +92,7 @@ func (s *Server) addTaskTools() {
 			return "Noted on the card.", nil
 		})
 
-	add(s, "task_finish",
+	add(s, Standing, "task_finish",
 		"Only inside a long task: close it. Call it once, as the last thing you do. "+
 			"The app checks the evidence itself against the files on disk and the record of your tool calls. "+
 			"Without evidence it can check, the task only shows to the user as \"it says it is done\". "+

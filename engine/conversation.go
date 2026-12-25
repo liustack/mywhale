@@ -12,6 +12,7 @@ import (
 
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -450,11 +451,23 @@ func (c *conversation) broken(err error) {
 	c.withdraw()
 }
 
-// toolsReady says whether dsh has our tools for this whale. Without them the
-// whale would chat on with no memory and nobody would know, so nothing is sent
-// until they are there.
+// toolsAway gives the problems of this whale with our tools: one for each set
+// that dsh has not connected to.
+func (c *conversation) toolsAway() []Problem {
+	var out []Problem
+	for _, set := range tools.Sets {
+		if !c.e.tools.Connected(c.whale, set) {
+			out = append(out, without[set])
+		}
+	}
+	return out
+}
+
+// toolsReady says whether dsh has all our tools for this whale. Without them it
+// would chat on with no memory, or delete what should go to the Trash, and nobody
+// would know. So nothing is sent until they are there.
 func (c *conversation) toolsReady() bool {
-	if c.e.tools.Connected(c.whale) {
+	if len(c.toolsAway()) == 0 {
 		c.noToolsTimer()
 		return true
 	}
@@ -462,8 +475,10 @@ func (c *conversation) toolsReady() bool {
 		c.toolsTimer = c.e.cfg.Clock.AfterFunc(c.e.cfg.ToolsWait, func() {
 			c.post(func() {
 				c.toolsTimer = nil
-				if !c.e.tools.Connected(c.whale) && len(c.outbox) > 0 {
-					c.e.health.report(NoMemory, c.whale, "")
+				if away := c.toolsAway(); len(away) > 0 && len(c.outbox) > 0 {
+					for _, p := range away {
+						c.e.health.report(p, c.whale, "")
+					}
 					c.publish()
 				}
 			})
@@ -1146,7 +1161,7 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
+	if !c.cutShort || p == NoMemory || p == NoKit || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
 		return
 	}
 	c.cutShort = false

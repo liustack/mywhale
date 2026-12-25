@@ -15837,6 +15837,38 @@ func (msgs Messages) HealthNoMemory() string {
 	return Catalog.Format(msgs.locale, "healthNoMemory", nil)
 }
 
+// HealthNoKitShort says "Some tools unavailable"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthNoKitShort() string {
+	return Catalog.Say("healthNoKitShort", nil)
+}
+
+// HealthNoKitShort says "Some tools unavailable"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthNoKitShort() string {
+	return Catalog.Format(msgs.locale, "healthNoKitShort", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language the app shows.
+//
+// Line over the message field.
+func HealthNoKit() string {
+	return Catalog.Say("healthNoKit", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language of msgs.
+//
+// Line over the message field.
+func (msgs Messages) HealthNoKit() string {
+	return Catalog.Format(msgs.locale, "healthNoKit", nil)
+}
+
 // HealthTooManyShort says "Has to wait"
 // in the language the app shows.
 //
@@ -16847,6 +16879,22 @@ func ProblemNoMemory() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemNoMemory() string {
 	return Catalog.Format(msgs.locale, "problemNoMemory", nil)
+}
+
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemNoKit() string {
+	return Catalog.Say("problemNoKit", nil)
+}
+
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemNoKit() string {
+	return Catalog.Format(msgs.locale, "problemNoKit", nil)
 }
 
 // ProblemModel says "the model failed"

@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -95,7 +96,11 @@ func (p *pod) opening(id int64, long bool) (o opening) {
 			case m.Kind == whale.KindWhale:
 				o.text += m.Text + "\n"
 			case m.Tool != nil:
-				o.tools = append(o.tools, strings.TrimPrefix(m.Tool.Tool, "mcp__mywhale__"))
+				name, ours := toolname.Ours(m.Tool.Tool)
+				if !ours {
+					name = m.Tool.Tool
+				}
+				o.tools = append(o.tools, name)
 			case m.Ask != nil && m.Kind == whale.KindQuestion:
 				o.asked = append(o.asked, m.Ask.Text)
 			case m.Ask != nil:

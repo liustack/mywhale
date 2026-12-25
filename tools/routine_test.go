@@ -12,7 +12,7 @@ import (
 // results show it as it is.
 func TestRoutineCreate(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.kit(1)
 	c := tools.Caller{WhaleID: 1}
 	e.fake.routine = tools.Routine{ID: 2, Next: friday}
 	e.ok(s, "routine_create", args{"title": "News", "prompt": "Sum up the news", "cron": "0  9 * * 1-5",
@@ -90,7 +90,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestRoutineUpdate(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.kit(1)
 	c := tools.Caller{WhaleID: 1}
 	e.fake.routine = tools.Routine{ID: 2, Paused: true}
 	e.ok(s, "routine_update", args{"id": 2, "paused": true},
