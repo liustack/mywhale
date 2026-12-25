@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -27,17 +28,17 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		m.EditItems()
 		if words(l) != "" {
-			m.Item("拷贝这一条").Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(words(l)) })
+			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(words(l)) })
 		}
 		if v.opens(l) {
-			name := "在下面另开一串"
+			name := locales.ThreadStart()
 			if l.entry.Peek().Side != nil {
-				name = "打开下面那一串"
+				name = locales.ThreadOpen()
 			}
 			m.Item(name).Icon(kit.MenuIcon(kit.Thread)).OnClick(func() { v.Asides.Open(l.id) })
 		}
 		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
-			m.Item("把这段做法存成技能…").Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
+			m.Item(locales.ChatLearn()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
 		}
 	}
 }
@@ -50,7 +51,7 @@ func (v *Stage) opens(l *line) bool { return v.Asides != nil && v.Asides.Can(l.e
 func (v *Stage) branch(l *line) {
 	able := func() bool { return v.Asides != nil && v.Asides.Can(l.entry.Get()) && l.done.Get() }
 	ui.Show(able, func() {
-		kit.QuietIcon(kit.Thread, "在下面另开一串", func() { v.Asides.Open(l.id) }).TabStop(false).Style(s.Opacity(0), s.GroupHover(s.Opacity(1)))
+		kit.QuietIcon(kit.Thread, locales.ThreadStart(), func() { v.Asides.Open(l.id) }).TabStop(false).Style(s.Opacity(0), s.GroupHover(s.Opacity(1)))
 	})
 }
 
@@ -95,7 +96,7 @@ func Peek(side func() Side) {
 	ui.Box().Style(s.Size(theme.IconBar.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 		ui.Show(func() bool { return moving(side()) }, func() { kit.Busy(theme.SpinSmall) }, func() { kit.Icon(kit.Thread, theme.IconNote, theme.Secondary) })
 	})
-	ui.Text(func() string { return kit.Count1(side().Replies) + " 条回复" }).Style(theme.Body, theme.Figures, theme.OneLine, s.Shrink(0))
+	ui.Text(func() string { return locales.ThreadReplies(side().Replies) }).Style(theme.Body, theme.Figures, theme.OneLine, s.Shrink(0))
 	ui.Text(func() string { return gist(side()) }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
 	ui.Show(func() bool { return side().Unread > 0 }, func() { unread(func() string { return news(side()) }) })
 }
@@ -112,7 +113,7 @@ func Peep(sd Side) {
 }
 
 // news 说一串里有几条没看。你已经在这头鲸鱼这里了，不用再拿颜色喊。
-func news(sd Side) string { return kit.Count1(sd.Unread) + " 条没看" }
+func news(sd Side) string { return locales.WhaleUnread(sd.Unread) }
 
 func unread(words func() string) { kit.Plainly(words).Style(s.Shrink(0)) }
 
@@ -123,27 +124,26 @@ func moving(sd Side) bool { return !sd.Waiting && (sd.Pace == Busy || sd.Pace ==
 func gist(sd Side) string {
 	switch {
 	case sd.Waiting:
-		return "有事等你定"
+		return locales.ThreadWaiting()
 	case sd.Pace == Stopping:
-		return "正在停"
+		return locales.ChatStopping()
 	case sd.Pace == Busy:
 		if sd.Doing != "" {
 			return sd.Doing
 		}
-		return "在干活"
+		return locales.ThreadWorking()
 	case sd.Mine:
-		return "你：" + sd.Last
+		return locales.ThreadMine(sd.Last)
 	}
 	return sd.Last
 }
 
 // Glance 是读屏念的一整行。
 func Glance(sd Side) string {
-	out := "消息串，" + kit.Count1(sd.Replies) + " 条回复"
 	if sd.Unread > 0 {
-		out += "，" + news(sd)
+		return locales.ThreadGlanceUnread(sd.Replies, sd.Unread, gist(sd))
 	}
-	return out + "。" + gist(sd)
+	return locales.ThreadGlance(sd.Replies, gist(sd))
 }
 
 // long 是串顶上那条消息多长就先收着，只露头几行。
@@ -163,20 +163,20 @@ func (v *Stage) root(t *Thread, l *line) {
 			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, v.paper()) })
 		})
 		ui.Show(func() bool { return !more.Get() }, func() {
-			kit.Button("展开", kit.Quiet, func() { t.still(); more.Set(true) }).Style(s.AlignSelf(s.Start))
+			kit.Button(locales.CommonExpand(), kit.Quiet, func() { t.still(); more.Set(true) }).Style(s.AlignSelf(s.Start))
 		})
 		n := func() int { return max(t.said()-1, 0) }
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.PaddingTop(theme.SM)).Children(func() {
 			ui.Text(func() string {
 				if n() == 0 {
-					return "还没有回复"
+					return locales.ThreadNoReplies()
 				}
-				return kit.Count1(n()) + " 条回复"
+				return locales.ThreadReplies(n())
 			}).Style(theme.Note, theme.Figures, s.Shrink(0))
 			ui.Box().Style(s.Grow(1), s.Height(theme.Line), s.Background(theme.Separator))
 		})
 		ui.Show(func() bool { return n() == 0 }, func() {
-			ui.Text("在这里就这一条单独聊，它记得这条之前说过的话，这里说的不会回到主对话。长活、例行任务和问别的鲸鱼，回主对话说。").Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.Padding(theme.SM, 0))
+			ui.Text(locales.ThreadAbout).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.Padding(theme.SM, 0))
 		})
 	})
 }

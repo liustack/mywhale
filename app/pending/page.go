@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -192,8 +193,8 @@ func (p *Page) View() {
 		}
 		return out
 	}, slices.Equal)
-	ui.Show(func() bool { return len(all.Get()) == 0 }, func() { kit.Blank(kit.Inbox, "没有等你处理的事", "", nil) }, func() {
-		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center))
+	ui.Show(func() bool { return len(all.Get()) == 0 }, func() { kit.Blank(kit.Inbox, locales.InboxEmpty(), "", nil) }, func() {
+		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label(locales.SidebarInbox).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center))
 		p.list.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(all, func(k int64) int64 { return k }, p.errand)
@@ -255,17 +256,17 @@ func (p *Page) errand(key int64) {
 // source 说是谁、什么时候，是哪件长活或者哪一串里的事。点它去那里。
 func (p *Page) source(it Item) {
 	k := p.Roster.Peek(it.Whale)
-	icon, from, to := "", "", "去对话"
+	icon, from, to, name := "", "", locales.InboxGoChat(), locales.InboxToChat(k.Name)
 	switch {
 	case it.In != 0:
 		t, _ := p.Board.Task(it.In)
-		icon, from, to = kit.Task, t.Title, "去长活"
+		icon, from, to, name = kit.Task, t.Title, locales.InboxGoTask(), locales.InboxToTask(t.Title)
 	case it.Thread != 0:
-		icon, from, to = kit.Thread, p.Said(it.Whale, it.Thread), "去那一串"
+		icon, from, to = kit.Thread, p.Said(it.Whale, it.Thread), locales.InboxGoThread()
+		name = locales.InboxToThread(from)
 	}
-	name := "去" + k.Name + "的对话"
-	if from != "" {
-		name = to + "：" + from
+	if from == "" {
+		name = locales.InboxToChat(k.Name)
 	}
 	who := ui.ButtonBase().Label(name).OnClick(func() { p.Visit(it.Whale, it.Thread, it.Entry) }).
 		Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
@@ -300,5 +301,5 @@ func (p *Page) stuck(whale int64) {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
-	}).Role(ui.RoleGroup).Label("在等你：" + p.Roster.Stuck(k))
+	}).Role(ui.RoleGroup).Label(locales.InboxWaiting(p.Roster.Stuck(k)))
 }

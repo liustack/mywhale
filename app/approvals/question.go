@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -108,7 +109,7 @@ func (r *Replies) send(id int64) {
 		delete(r.drafts, id)
 	}
 	r.drop(id)
-	kit.Tell("没答上", err)
+	kit.Tell(locales.QuestionFailed(), err)
 }
 
 func (r *Replies) drop(id int64) {
@@ -176,23 +177,23 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 		if own != "" {
 			all = append(all, own)
 		}
-		return strings.Join(all, "、")
+		return kit.List(all...)
 	}
 	switch {
 	case q.Answered():
 		outcome("", fresh, q.Ask, said(q.Picked, q.Reply), func() {})
 		return
 	case q.Lapsed:
-		outcome("clock.badge.xmark.fill", fresh, "不用答了", q.Ask, func() {})
+		outcome("clock.badge.xmark.fill", fresh, locales.QuestionGone(), q.Ask, func() {})
 		return
 	}
 	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
 		if held {
 			a := rs.held.Peek()[q.ID]
-			outcome("", true, q.Ask, said(a.picked, a.own), func() { kit.Button("撤销", kit.Quiet, func() { rs.Undo(q.ID) }) })
+			outcome("", true, q.Ask, said(a.picked, a.own), func() { kit.Button(locales.CommonUndo(), kit.Quiet, func() { rs.Undo(q.ID) }) })
 			return
 		}
-		kit.Card(func() { asking(q, rs) }).Role(ui.RoleGroup).Label("在问你：" + q.Ask)
+		kit.Card(func() { asking(q, rs) }).Role(ui.RoleGroup).Label(locales.QuestionLabel(q.Ask))
 	})
 }
 
@@ -203,7 +204,7 @@ func QuestionPart(q Question, rs *Replies) {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Children(func() { QuestionCard(q, rs, true) })
 			return
 		}
-		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label("在问你：" + q.Ask).Children(func() { asking(q, rs) })
+		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.QuestionLabel(q.Ask)).Children(func() { asking(q, rs) })
 	})
 }
 
@@ -219,7 +220,7 @@ func asking(q Question, rs *Replies) {
 		}
 	}
 	typing := ui.NewSignal(false)
-	kit.Ask("questionmark.bubble", "提问 "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
+	kit.Ask("questionmark.bubble", "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
 	kit.Rule(theme.Lead)
 	for i, o := range q.Options {
 		height := theme.RowTall
@@ -254,12 +255,12 @@ func asking(q Question, rs *Replies) {
 		kit.Rule(theme.Lead)
 	}
 	line := kit.Entry(theme.Row, func() {}, func() {
-		f := ui.TextInput(own).Placeholder("自己写一句").OnSubmit(give).Label("自己写一句").FocusRing(false)
+		f := ui.TextInput(own).Placeholder(locales.QuestionOwn).OnSubmit(give).Label(locales.QuestionOwn).FocusRing(false)
 		f.OnFocus(typing.Set)
 		f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
 			theme.Body, s.PlaceholderColor(theme.Secondary))
 		ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
-			kit.SmallButton("回答", give).Disabled(func() bool { return !wrote() })
+			kit.SmallButton(locales.QuestionAnswer(), give).Disabled(func() bool { return !wrote() })
 		})
 	})
 	// 焦点圈画在整行上，一看就知道这一行能打字。
@@ -272,7 +273,7 @@ func asking(q Question, rs *Replies) {
 	if q.Multi {
 		kit.Rule(theme.Lead)
 		kit.Foot(func() {
-			kit.Button("回答", kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
+			kit.Button(locales.QuestionAnswer(), kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
 		})
 	}
 }

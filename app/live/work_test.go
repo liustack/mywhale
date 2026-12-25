@@ -499,7 +499,7 @@ func TestLimitsAndNotices(t *testing.T) {
 			t.Error("放开了还静音")
 		}
 		for i, k := range notices.Kinds { // 两边各写一份，要对得上
-			if engine.NotificationKinds[i] != engine.NotificationKind(k) || notices.Words[k] == "" {
+			if engine.NotificationKinds[i] != engine.NotificationKind(k) || notices.Words[k] == nil {
 				t.Errorf("第 %d 类是 %q，引擎说 %q", i, k, engine.NotificationKinds[i])
 			}
 		}

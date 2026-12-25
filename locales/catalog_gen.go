@@ -2501,7 +2501,7 @@ func (msgs Messages) HelloSuggestions() string {
 	return Catalog.Format(msgs.locale, "helloSuggestions", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2509,7 +2509,7 @@ func DoubtFile() string {
 	return Catalog.Say("doubtFile", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2517,7 +2517,7 @@ func (msgs Messages) DoubtFile() string {
 	return Catalog.Format(msgs.locale, "doubtFile", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2525,7 +2525,7 @@ func DoubtCommand() string {
 	return Catalog.Say("doubtCommand", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2533,7 +2533,7 @@ func (msgs Messages) DoubtCommand() string {
 	return Catalog.Format(msgs.locale, "doubtCommand", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2541,7 +2541,7 @@ func DoubtLink() string {
 	return Catalog.Say("doubtLink", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -3177,6 +3177,24 @@ func (msgs Messages) WhaleUnreadThreads(count int) string {
 	return Catalog.Format(msgs.locale, "whaleUnreadThreads", map[string]any{"count": count})
 }
 
+// WhaleDescribed says "{summary}. {line}"
+// in the language the app shows.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func WhaleDescribed(summary string, line string) string {
+	return Catalog.Say("whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
+// WhaleDescribed says "{summary}. {line}"
+// in the language of msgs.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func (msgs Messages) WhaleDescribed(summary string, line string) string {
+	return Catalog.Format(msgs.locale, "whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
 // WhaleDeleteNamed says "Delete {name}…"
 // in the language the app shows.
 //
@@ -3503,22 +3521,6 @@ func (msgs Messages) StarterJob3(job string) string {
 	return Catalog.Format(msgs.locale, "starterJob3", map[string]any{"job": job})
 }
 
-// StarterTranslateWords says "translat,locali"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterTranslateWords() string {
-	return Catalog.Say("starterTranslateWords", nil)
-}
-
-// StarterTranslateWords says "translat,locali"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterTranslateWords() string {
-	return Catalog.Format(msgs.locale, "starterTranslateWords", nil)
-}
-
 // StarterTranslate1 says "Translate the file I drop in, and make it read like it was written that way"
 // in the language the app shows.
 //
@@ -3565,22 +3567,6 @@ func StarterTranslate3() string {
 // Suggestion.
 func (msgs Messages) StarterTranslate3() string {
 	return Catalog.Format(msgs.locale, "starterTranslate3", nil)
-}
-
-// StarterLanguageWords says "language,spanish,french,speaking,vocabulary"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterLanguageWords() string {
-	return Catalog.Say("starterLanguageWords", nil)
-}
-
-// StarterLanguageWords says "language,spanish,french,speaking,vocabulary"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterLanguageWords() string {
-	return Catalog.Format(msgs.locale, "starterLanguageWords", nil)
 }
 
 // StarterLanguage1 says "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer"
@@ -3631,22 +3617,6 @@ func (msgs Messages) StarterLanguage3() string {
 	return Catalog.Format(msgs.locale, "starterLanguage3", nil)
 }
 
-// StarterMoneyWords says "bookkeep,account,invoice,receipt,expense,finance,tax,budget"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterMoneyWords() string {
-	return Catalog.Say("starterMoneyWords", nil)
-}
-
-// StarterMoneyWords says "bookkeep,account,invoice,receipt,expense,finance,tax,budget"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterMoneyWords() string {
-	return Catalog.Format(msgs.locale, "starterMoneyWords", nil)
-}
-
 // StarterMoney1 says "Check this month’s bills against the bank statement and list what doesn’t match"
 // in the language the app shows.
 //
@@ -3693,22 +3663,6 @@ func StarterMoney3() string {
 // Suggestion.
 func (msgs Messages) StarterMoney3() string {
 	return Catalog.Format(msgs.locale, "starterMoney3", nil)
-}
-
-// StarterWatchWords says "build,monitor,watch,on call,test,ops"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterWatchWords() string {
-	return Catalog.Say("starterWatchWords", nil)
-}
-
-// StarterWatchWords says "build,monitor,watch,on call,test,ops"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterWatchWords() string {
-	return Catalog.Format(msgs.locale, "starterWatchWords", nil)
 }
 
 // StarterWatch1 says "See if the last run passed. If it didn’t, tell me which step failed"
@@ -3759,22 +3713,6 @@ func (msgs Messages) StarterWatch3() string {
 	return Catalog.Format(msgs.locale, "starterWatch3", nil)
 }
 
-// StarterCodeWords says "code,coding,develop,program,bug,refactor"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterCodeWords() string {
-	return Catalog.Say("starterCodeWords", nil)
-}
-
-// StarterCodeWords says "code,coding,develop,program,bug,refactor"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterCodeWords() string {
-	return Catalog.Format(msgs.locale, "starterCodeWords", nil)
-}
-
 // StarterCode1 says "Read this project and explain how it’s put together in ten sentences"
 // in the language the app shows.
 //
@@ -3821,22 +3759,6 @@ func StarterCode3() string {
 // Suggestion.
 func (msgs Messages) StarterCode3() string {
 	return Catalog.Format(msgs.locale, "starterCode3", nil)
-}
-
-// StarterMailWords says "email,mail,support,inbox"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterMailWords() string {
-	return Catalog.Say("starterMailWords", nil)
-}
-
-// StarterMailWords says "email,mail,support,inbox"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterMailWords() string {
-	return Catalog.Format(msgs.locale, "starterMailWords", nil)
 }
 
 // StarterMail1 says "Write a polite reply to the email I drop in, and show me first"
@@ -3887,22 +3809,6 @@ func (msgs Messages) StarterMail3() string {
 	return Catalog.Format(msgs.locale, "starterMail3", nil)
 }
 
-// StarterResearchWords says "research,paper,news,study,studies"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterResearchWords() string {
-	return Catalog.Say("starterResearchWords", nil)
-}
-
-// StarterResearchWords says "research,paper,news,study,studies"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterResearchWords() string {
-	return Catalog.Format(msgs.locale, "starterResearchWords", nil)
-}
-
 // StarterResearch1 says "Look into what I tell you, and give me the three sources you trust most"
 // in the language the app shows.
 //
@@ -3949,22 +3855,6 @@ func StarterResearch3() string {
 // Suggestion.
 func (msgs Messages) StarterResearch3() string {
 	return Catalog.Format(msgs.locale, "starterResearch3", nil)
-}
-
-// StarterWritingWords says "writ,edit,copy,blog,article,newsletter"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterWritingWords() string {
-	return Catalog.Say("starterWritingWords", nil)
-}
-
-// StarterWritingWords says "writ,edit,copy,blog,article,newsletter"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterWritingWords() string {
-	return Catalog.Format(msgs.locale, "starterWritingWords", nil)
 }
 
 // StarterWriting1 says "Cut the piece I drop in to half its length without losing the meaning"
@@ -4015,22 +3905,6 @@ func (msgs Messages) StarterWriting3() string {
 	return Catalog.Format(msgs.locale, "starterWriting3", nil)
 }
 
-// StarterReportWords says "report,meeting,calendar,schedule,remind"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterReportWords() string {
-	return Catalog.Say("starterReportWords", nil)
-}
-
-// StarterReportWords says "report,meeting,calendar,schedule,remind"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterReportWords() string {
-	return Catalog.Format(msgs.locale, "starterReportWords", nil)
-}
-
 // StarterReport1 says "Turn the meeting notes I drop in into a to-do list with names on it"
 // in the language the app shows.
 //
@@ -4077,22 +3951,6 @@ func StarterReport3() string {
 // Suggestion.
 func (msgs Messages) StarterReport3() string {
 	return Catalog.Format(msgs.locale, "starterReport3", nil)
-}
-
-// StarterFilesWords says "file,folder,sort,organiz,tidy,download,photo"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterFilesWords() string {
-	return Catalog.Say("starterFilesWords", nil)
-}
-
-// StarterFilesWords says "file,folder,sort,organiz,tidy,download,photo"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterFilesWords() string {
-	return Catalog.Format(msgs.locale, "starterFilesWords", nil)
 }
 
 // StarterFiles1 says "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet"
@@ -4723,6 +4581,24 @@ func NoticesOpenSystem() string {
 // Button.
 func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
+}
+
+// NoticesNotShowing says "Off in macOS"
+// in the language the app shows.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func NoticesNotShowing() string {
+	return Catalog.Say("noticesNotShowing", nil)
+}
+
+// NoticesNotShowing says "Off in macOS"
+// in the language of msgs.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func (msgs Messages) NoticesNotShowing() string {
+	return Catalog.Format(msgs.locale, "noticesNotShowing", nil)
 }
 
 // SpendingUnreadable says "Usage can’t be read"
@@ -5937,6 +5813,24 @@ func (msgs Messages) ConnectorsTools(count int) string {
 	return Catalog.Format(msgs.locale, "connectorsTools", map[string]any{"count": count})
 }
 
+// ConnectorsFewerTools says "Tools missing"
+// in the language the app shows.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func ConnectorsFewerTools() string {
+	return Catalog.Say("connectorsFewerTools", nil)
+}
+
+// ConnectorsFewerTools says "Tools missing"
+// in the language of msgs.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func (msgs Messages) ConnectorsFewerTools() string {
+	return Catalog.Format(msgs.locale, "connectorsFewerTools", nil)
+}
+
 // ConnectorsTrying says "Testing"
 // in the language the app shows.
 //
@@ -7011,6 +6905,24 @@ func (msgs Messages) BrowserUnaskedCount(count int) string {
 	return Catalog.Format(msgs.locale, "browserUnaskedCount", map[string]any{"count": count})
 }
 
+// BrowserToolsJoin says "{a}, {b}"
+// in the language the app shows.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func BrowserToolsJoin(a string, b string) string {
+	return Catalog.Say("browserToolsJoin", map[string]any{"a": a, "b": b})
+}
+
+// BrowserToolsJoin says "{a}, {b}"
+// in the language of msgs.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func (msgs Messages) BrowserToolsJoin(a string, b string) string {
+	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
+}
+
 // BrowserUnaskedMore says "They can also send forms, post and order. To see it first, set them back to Ask First below."
 // in the language the app shows.
 //
@@ -8083,7 +7995,7 @@ func (msgs Messages) FoldersThroughOne(name string) string {
 	return Catalog.Format(msgs.locale, "foldersThroughOne", map[string]any{"name": name})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language the app shows.
 //
 // Under a folder. names is a list of whales.
@@ -8091,7 +8003,7 @@ func FoldersThroughSome(names string) string {
 	return Catalog.Say("foldersThroughSome", map[string]any{"names": names})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language of msgs.
 //
 // Under a folder. names is a list of whales.
@@ -8683,6 +8595,24 @@ func (msgs Messages) ThreadGlanceUnread(count int, unread int, now string) strin
 	return Catalog.Format(msgs.locale, "threadGlanceUnread", map[string]any{"count": count, "unread": unread, "now": now})
 }
 
+// ThreadRow says "{about}. {glance}"
+// in the language the app shows.
+//
+// VoiceOver reads this of a thread in the panel on the right. about is the
+// message it hangs under, glance what it is at.
+func ThreadRow(about string, glance string) string {
+	return Catalog.Say("threadRow", map[string]any{"about": about, "glance": glance})
+}
+
+// ThreadRow says "{about}. {glance}"
+// in the language of msgs.
+//
+// VoiceOver reads this of a thread in the panel on the right. about is the
+// message it hangs under, glance what it is at.
+func (msgs Messages) ThreadRow(about string, glance string) string {
+	return Catalog.Format(msgs.locale, "threadRow", map[string]any{"about": about, "glance": glance})
+}
+
 // StepRun says "Run"
 // in the language the app shows.
 //
@@ -8729,6 +8659,24 @@ func StepRunDid(count int) string {
 // Sums up.
 func (msgs Messages) StepRunDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRunDid", map[string]any{"count": count})
+}
+
+// StepRunFailed says "Couldn’t run {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepRunFailed(what string) string {
+	return Catalog.Say("stepRunFailed", map[string]any{"what": what})
+}
+
+// StepRunFailed says "Couldn’t run {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepRunFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepRunFailed", map[string]any{"what": what})
 }
 
 // StepRead says "Read"
@@ -8779,6 +8727,24 @@ func (msgs Messages) StepReadDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepReadDid", map[string]any{"count": count})
 }
 
+// StepReadFailed says "Couldn’t read {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepReadFailed(what string) string {
+	return Catalog.Say("stepReadFailed", map[string]any{"what": what})
+}
+
+// StepReadFailed says "Couldn’t read {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepReadFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepReadFailed", map[string]any{"what": what})
+}
+
 // StepLook says "Look at"
 // in the language the app shows.
 //
@@ -8825,6 +8791,24 @@ func StepLookDid(count int) string {
 // Sums up.
 func (msgs Messages) StepLookDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepLookDid", map[string]any{"count": count})
+}
+
+// StepLookFailed says "Couldn’t look at {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepLookFailed(what string) string {
+	return Catalog.Say("stepLookFailed", map[string]any{"what": what})
+}
+
+// StepLookFailed says "Couldn’t look at {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepLookFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepLookFailed", map[string]any{"what": what})
 }
 
 // StepWrite says "Write"
@@ -8875,6 +8859,24 @@ func (msgs Messages) StepWriteDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWriteDid", map[string]any{"count": count})
 }
 
+// StepWriteFailed says "Couldn’t write {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepWriteFailed(what string) string {
+	return Catalog.Say("stepWriteFailed", map[string]any{"what": what})
+}
+
+// StepWriteFailed says "Couldn’t write {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepWriteFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepWriteFailed", map[string]any{"what": what})
+}
+
 // StepChange says "Change"
 // in the language the app shows.
 //
@@ -8921,6 +8923,24 @@ func StepChangeDid(count int) string {
 // Sums up.
 func (msgs Messages) StepChangeDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepChangeDid", map[string]any{"count": count})
+}
+
+// StepChangeFailed says "Couldn’t change {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepChangeFailed(what string) string {
+	return Catalog.Say("stepChangeFailed", map[string]any{"what": what})
+}
+
+// StepChangeFailed says "Couldn’t change {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepChangeFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepChangeFailed", map[string]any{"what": what})
 }
 
 // StepSearch says "Search"
@@ -8971,6 +8991,24 @@ func (msgs Messages) StepSearchDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepSearchDid", map[string]any{"count": count})
 }
 
+// StepSearchFailed says "Couldn’t search for {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepSearchFailed(what string) string {
+	return Catalog.Say("stepSearchFailed", map[string]any{"what": what})
+}
+
+// StepSearchFailed says "Couldn’t search for {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepSearchFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepSearchFailed", map[string]any{"what": what})
+}
+
 // StepFind says "Find"
 // in the language the app shows.
 //
@@ -9017,6 +9055,24 @@ func StepFindDid(count int) string {
 // Sums up.
 func (msgs Messages) StepFindDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFindDid", map[string]any{"count": count})
+}
+
+// StepFindFailed says "Couldn’t find {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepFindFailed(what string) string {
+	return Catalog.Say("stepFindFailed", map[string]any{"what": what})
+}
+
+// StepFindFailed says "Couldn’t find {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepFindFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepFindFailed", map[string]any{"what": what})
 }
 
 // StepOpen says "Open"
@@ -9067,6 +9123,24 @@ func (msgs Messages) StepOpenDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepOpenDid", map[string]any{"count": count})
 }
 
+// StepOpenFailed says "Couldn’t open {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepOpenFailed(what string) string {
+	return Catalog.Say("stepOpenFailed", map[string]any{"what": what})
+}
+
+// StepOpenFailed says "Couldn’t open {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepOpenFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepOpenFailed", map[string]any{"what": what})
+}
+
 // StepWeb says "Search the web for"
 // in the language the app shows.
 //
@@ -9113,6 +9187,24 @@ func StepWebDid(count int) string {
 // Sums up.
 func (msgs Messages) StepWebDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWebDid", map[string]any{"count": count})
+}
+
+// StepWebFailed says "Couldn’t search the web for {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepWebFailed(what string) string {
+	return Catalog.Say("stepWebFailed", map[string]any{"what": what})
+}
+
+// StepWebFailed says "Couldn’t search the web for {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepWebFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepWebFailed", map[string]any{"what": what})
 }
 
 // StepJobs says "Check on commands"
@@ -9305,6 +9397,24 @@ func StepRememberDid(count int) string {
 // Sums up.
 func (msgs Messages) StepRememberDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRememberDid", map[string]any{"count": count})
+}
+
+// StepRememberFailed says "Couldn’t remember {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepRememberFailed(what string) string {
+	return Catalog.Say("stepRememberFailed", map[string]any{"what": what})
+}
+
+// StepRememberFailed says "Couldn’t remember {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepRememberFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepRememberFailed", map[string]any{"what": what})
 }
 
 // StepCorrect says "Change a memory"
@@ -10315,6 +10425,72 @@ func (msgs Messages) StepUseDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepUseDid", map[string]any{"count": count})
 }
 
+// StepUseFailed says "Couldn’t use {what}"
+// in the language the app shows.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func StepUseFailed(what string) string {
+	return Catalog.Say("stepUseFailed", map[string]any{"what": what})
+}
+
+// StepUseFailed says "Couldn’t use {what}"
+// in the language of msgs.
+//
+// At the end of the sum, when one such step did not work. what may be
+// empty.
+func (msgs Messages) StepUseFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepUseFailed", map[string]any{"what": what})
+}
+
+// StepCheck says "Check"
+// in the language the app shows.
+//
+// Something the whale checked against a source.
+func StepCheck() string {
+	return Catalog.Say("stepCheck", nil)
+}
+
+// StepCheck says "Check"
+// in the language of msgs.
+//
+// Something the whale checked against a source.
+func (msgs Messages) StepCheck() string {
+	return Catalog.Format(msgs.locale, "stepCheck", nil)
+}
+
+// StepCheckNow says "Checking {what}"
+// in the language the app shows.
+//
+// what is what it checks.
+func StepCheckNow(what string) string {
+	return Catalog.Say("stepCheckNow", map[string]any{"what": what})
+}
+
+// StepCheckNow says "Checking {what}"
+// in the language of msgs.
+//
+// what is what it checks.
+func (msgs Messages) StepCheckNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepCheckNow", map[string]any{"what": what})
+}
+
+// StepCheckDid says "{count, plural, one {Checked # thing} other {Checked # things}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepCheckDid(count int) string {
+	return Catalog.Say("stepCheckDid", map[string]any{"count": count})
+}
+
+// StepCheckDid says "{count, plural, one {Checked # thing} other {Checked # things}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepCheckDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepCheckDid", map[string]any{"count": count})
+}
+
 // StepToolOf says "{tool} in {place}"
 // in the language the app shows.
 //
@@ -10381,6 +10557,40 @@ func (msgs Messages) StepFailedSome(count int) string {
 	return Catalog.Format(msgs.locale, "stepFailedSome", map[string]any{"count": count})
 }
 
+// StepFailedMark says "Failed"
+// in the language the app shows.
+//
+// At the end of a step that did not work.
+func StepFailedMark() string {
+	return Catalog.Say("stepFailedMark", nil)
+}
+
+// StepFailedMark says "Failed"
+// in the language of msgs.
+//
+// At the end of a step that did not work.
+func (msgs Messages) StepFailedMark() string {
+	return Catalog.Format(msgs.locale, "stepFailedMark", nil)
+}
+
+// StepJoin says "{first} · {next}"
+// in the language the app shows.
+//
+// Joins the parts of the sum of several steps, such as “Read 2 files ·
+// Ran 1 command”.
+func StepJoin(first string, next string) string {
+	return Catalog.Say("stepJoin", map[string]any{"first": first, "next": next})
+}
+
+// StepJoin says "{first} · {next}"
+// in the language of msgs.
+//
+// Joins the parts of the sum of several steps, such as “Read 2 files ·
+// Ran 1 command”.
+func (msgs Messages) StepJoin(first string, next string) string {
+	return Catalog.Format(msgs.locale, "stepJoin", map[string]any{"first": first, "next": next})
+}
+
 // StepWaiting says "Waiting for approval"
 // in the language the app shows.
 //
@@ -10397,6 +10607,38 @@ func (msgs Messages) StepWaiting() string {
 	return Catalog.Format(msgs.locale, "stepWaiting", nil)
 }
 
+// StepWaitingNow says "Waiting for approval: {what}"
+// in the language the app shows.
+//
+// what is the step, such as “Write notes.md”.
+func StepWaitingNow(what string) string {
+	return Catalog.Say("stepWaitingNow", map[string]any{"what": what})
+}
+
+// StepWaitingNow says "Waiting for approval: {what}"
+// in the language of msgs.
+//
+// what is the step, such as “Write notes.md”.
+func (msgs Messages) StepWaitingNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepWaitingNow", map[string]any{"what": what})
+}
+
+// StepWaitingDid says "{count, plural, one {# step waiting for approval} other {# steps waiting for approval}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepWaitingDid(count int) string {
+	return Catalog.Say("stepWaitingDid", map[string]any{"count": count})
+}
+
+// StepWaitingDid says "{count, plural, one {# step waiting for approval} other {# steps waiting for approval}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepWaitingDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepWaitingDid", map[string]any{"count": count})
+}
+
 // StepSkipped says "Skipped"
 // in the language the app shows.
 //
@@ -10411,6 +10653,38 @@ func StepSkipped() string {
 // Before a step the user refused.
 func (msgs Messages) StepSkipped() string {
 	return Catalog.Format(msgs.locale, "stepSkipped", nil)
+}
+
+// StepSkippedNow says "Skipped: {what}"
+// in the language the app shows.
+//
+// what is the step the user refused.
+func StepSkippedNow(what string) string {
+	return Catalog.Say("stepSkippedNow", map[string]any{"what": what})
+}
+
+// StepSkippedNow says "Skipped: {what}"
+// in the language of msgs.
+//
+// what is the step the user refused.
+func (msgs Messages) StepSkippedNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepSkippedNow", map[string]any{"what": what})
+}
+
+// StepSkippedDid says "{count, plural, one {Skipped # step} other {Skipped # steps}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepSkippedDid(count int) string {
+	return Catalog.Say("stepSkippedDid", map[string]any{"count": count})
+}
+
+// StepSkippedDid says "{count, plural, one {Skipped # step} other {Skipped # steps}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepSkippedDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepSkippedDid", map[string]any{"count": count})
 }
 
 // StepSkippedWhy says "You didn’t approve this"
@@ -12577,6 +12851,24 @@ func (msgs Messages) TaskNoResult() string {
 	return Catalog.Format(msgs.locale, "taskNoResult", nil)
 }
 
+// TaskClaimedUnchecked says "Says it’s done, but {name} didn’t check out"
+// in the language the app shows.
+//
+// The one line a finished task folds into, in its card, when something it
+// says it made did not check out.
+func TaskClaimedUnchecked(name string) string {
+	return Catalog.Say("taskClaimedUnchecked", map[string]any{"name": name})
+}
+
+// TaskClaimedUnchecked says "Says it’s done, but {name} didn’t check out"
+// in the language of msgs.
+//
+// The one line a finished task folds into, in its card, when something it
+// says it made did not check out.
+func (msgs Messages) TaskClaimedUnchecked(name string) string {
+	return Catalog.Format(msgs.locale, "taskClaimedUnchecked", map[string]any{"name": name})
+}
+
 // OutcomeChecked says "“{title}” is done and checked: {summary}"
 // in the language the app shows.
 //
@@ -12737,6 +13029,54 @@ func (msgs Messages) InboxToThread(title string) string {
 	return Catalog.Format(msgs.locale, "inboxToThread", map[string]any{"title": title})
 }
 
+// InboxGoChat says "Open Chat"
+// in the language the app shows.
+//
+// At the right of a line on the Waiting for You page: where clicking goes.
+func InboxGoChat() string {
+	return Catalog.Say("inboxGoChat", nil)
+}
+
+// InboxGoChat says "Open Chat"
+// in the language of msgs.
+//
+// At the right of a line on the Waiting for You page: where clicking goes.
+func (msgs Messages) InboxGoChat() string {
+	return Catalog.Format(msgs.locale, "inboxGoChat", nil)
+}
+
+// InboxGoTask says "Open Task"
+// in the language the app shows.
+//
+// The same, when it is about a task.
+func InboxGoTask() string {
+	return Catalog.Say("inboxGoTask", nil)
+}
+
+// InboxGoTask says "Open Task"
+// in the language of msgs.
+//
+// The same, when it is about a task.
+func (msgs Messages) InboxGoTask() string {
+	return Catalog.Format(msgs.locale, "inboxGoTask", nil)
+}
+
+// InboxGoThread says "Open Thread"
+// in the language the app shows.
+//
+// The same, when it is about a thread.
+func InboxGoThread() string {
+	return Catalog.Say("inboxGoThread", nil)
+}
+
+// InboxGoThread says "Open Thread"
+// in the language of msgs.
+//
+// The same, when it is about a thread.
+func (msgs Messages) InboxGoThread() string {
+	return Catalog.Format(msgs.locale, "inboxGoThread", nil)
+}
+
 // InboxStuck says "Stuck: {line}"
 // in the language the app shows.
 //
@@ -12751,6 +13091,24 @@ func InboxStuck(line string) string {
 // VoiceOver name of a card about a whale that can’t go on.
 func (msgs Messages) InboxStuck(line string) string {
 	return Catalog.Format(msgs.locale, "inboxStuck", map[string]any{"line": line})
+}
+
+// InboxWaiting says "Waiting for you: {line}"
+// in the language the app shows.
+//
+// VoiceOver name of the card of a whale that needs something from the user.
+// line says what.
+func InboxWaiting(line string) string {
+	return Catalog.Say("inboxWaiting", map[string]any{"line": line})
+}
+
+// InboxWaiting says "Waiting for you: {line}"
+// in the language of msgs.
+//
+// VoiceOver name of the card of a whale that needs something from the user.
+// line says what.
+func (msgs Messages) InboxWaiting(line string) string {
+	return Catalog.Format(msgs.locale, "inboxWaiting", map[string]any{"line": line})
 }
 
 // RoutineHeading says "Routines"
@@ -12993,7 +13351,7 @@ func (msgs Messages) RoutineAsSetWith(tokens string) string {
 	return Catalog.Format(msgs.locale, "routineAsSetWith", map[string]any{"tokens": tokens})
 }
 
-// RoutineMissed says "If your Mac was asleep"
+// RoutineMissed says "If missed"
 // in the language the app shows.
 //
 // Row on the page of a routine: what happens to a run that was missed.
@@ -13001,7 +13359,7 @@ func RoutineMissed() string {
 	return Catalog.Say("routineMissed", nil)
 }
 
-// RoutineMissed says "If your Mac was asleep"
+// RoutineMissed says "If missed"
 // in the language of msgs.
 //
 // Row on the page of a routine: what happens to a run that was missed.
@@ -14113,7 +14471,7 @@ func (msgs Messages) RunLate(result string) string {
 	return Catalog.Format(msgs.locale, "runLate", map[string]any{"result": result})
 }
 
-// RunWhyMissed says "made up for"
+// RunWhyMissed says "catch-up"
 // in the language the app shows.
 //
 // Beside a run: it makes up for a missed one.
@@ -14121,7 +14479,7 @@ func RunWhyMissed() string {
 	return Catalog.Say("runWhyMissed", nil)
 }
 
-// RunWhyMissed says "made up for"
+// RunWhyMissed says "catch-up"
 // in the language of msgs.
 //
 // Beside a run: it makes up for a missed one.
@@ -14841,6 +15199,22 @@ func MemoryShared(line string) string {
 // Added to one of the lines before: every whale knows it.
 func (msgs Messages) MemoryShared(line string) string {
 	return Catalog.Format(msgs.locale, "memoryShared", map[string]any{"line": line})
+}
+
+// MemoryQuote says "“{text}”"
+// in the language the app shows.
+//
+// The words of the user a memory came from.
+func MemoryQuote(text string) string {
+	return Catalog.Say("memoryQuote", map[string]any{"text": text})
+}
+
+// MemoryQuote says "“{text}”"
+// in the language of msgs.
+//
+// The words of the user a memory came from.
+func (msgs Messages) MemoryQuote(text string) string {
+	return Catalog.Format(msgs.locale, "memoryQuote", map[string]any{"text": text})
 }
 
 // MemoryKindFact says "Fact"

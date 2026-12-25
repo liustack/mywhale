@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 )
 
 // Peek 是快速查看：空格看一眼，不打开别的应用。整个窗口共用一个。
@@ -118,14 +119,14 @@ func Open(f File, shelf Shelf) {
 		gone(f, fs.ErrNotExist)
 		return
 	}
-	kit.Tell("没打开", shelf.Open(f.ID))
+	kit.Tell(locales.CommonNotOpened(), shelf.Open(f.ID))
 }
 
 // gone 说这个文件用不了，多半是被挪走或删掉了。
 func gone(f File, err error) {
-	t := ui.Toast{Title: "打不开「" + f.Name + "」", Description: err.Error(), Timeout: 5 * time.Second}
+	t := ui.Toast{Title: locales.FilesCantOpen(f.Name), Description: err.Error(), Timeout: 5 * time.Second}
 	if errors.Is(err, fs.ErrNotExist) {
-		t.Title, t.Description = "找不到「"+f.Name+"」", "可能被挪走或删掉了"
+		t.Title, t.Description = locales.FilesCantFind(f.Name), locales.FilesCantFindDetail()
 	}
 	ui.Current().AddToast(t)
 }
@@ -140,7 +141,7 @@ func Handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File) {
 func handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File, listed bool) {
 	visit := func(m *ui.Menu) {
 		if listed && f.Entry != 0 && k.Visit != nil {
-			m.Item("去对话里看").Icon(kit.MenuIcon("text.bubble")).OnClick(func() { k.Visit(f.Entry) })
+			m.Item(locales.FilesGoChat()).Icon(kit.MenuIcon("text.bubble")).OnClick(func() { k.Visit(f.Entry) })
 		}
 	}
 	if f.Gone { // 不在了，看不了也拖不走
@@ -175,11 +176,11 @@ func handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File, list
 		return data
 	})
 	el.ContextMenu(func(m *ui.Menu) {
-		m.Item("打开").Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { kit.Tell("没打开", shelf.Open(f.ID)) })
+		m.Item(locales.FilesOpen()).Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { kit.Tell(locales.CommonNotOpened(), shelf.Open(f.ID)) })
 		if k.Ready() {
-			m.Item("快速查看").Icon(kit.MenuIcon("eye")).OnClick(look)
+			m.Item(locales.FilesPeek()).Icon(kit.MenuIcon("eye")).OnClick(look)
 		}
-		m.Item("在访达里显示").Icon(kit.MenuIcon("folder")).OnClick(func() { kit.Tell("没打开", shelf.Reveal(f.ID)) })
+		m.Item(locales.FilesReveal()).Icon(kit.MenuIcon("folder")).OnClick(func() { kit.Tell(locales.CommonNotOpened(), shelf.Reveal(f.ID)) })
 		visit(m)
 	})
 }

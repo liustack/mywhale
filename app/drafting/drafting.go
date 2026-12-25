@@ -2,7 +2,6 @@
 package drafting
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -13,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -78,7 +78,7 @@ func (d *Desk) Dialogs() {
 }
 
 func (d *Desk) askForm(panel ui.Element) {
-	const heading = "把这段做法存成技能"
+	heading := locales.DraftHeading()
 	panel.Label(heading)
 	a := d.ask
 	from, hint, improves, wrong := ui.NewSignal(a.turns[0].Entry), ui.NewSignal(a.hint), ui.NewSignal[int64](0), ui.NewSignal("")
@@ -86,15 +86,15 @@ func (d *Desk) askForm(panel ui.Element) {
 	turn := func(id int64) string {
 		i := slices.IndexFunc(a.turns, func(t Turn) bool { return t.Entry == id })
 		if text := a.turns[max(i, 0)].Text; text != "" {
-			return "「" + fold(text, 22) + "」"
+			return locales.Quoted(fold(text, 22))
 		}
-		return "只有这一条"
+		return locales.DraftFromOnly()
 	}
 	into := func(id int64) string {
 		if i := slices.IndexFunc(all, func(k skills.Skill) bool { return k.ID == id }); i >= 0 {
-			return "改进「" + all[i].Title + "」"
+			return locales.DraftIntoOld(all[i].Title)
 		}
-		return "新技能"
+		return locales.DraftIntoNew()
 	}
 	write := func() {
 		if err := d.lib.Ask(a.whale, from.Peek(), a.to, strings.TrimSpace(hint.Peek()), improves.Peek()); err != nil {
@@ -105,19 +105,19 @@ func (d *Desk) askForm(panel ui.Element) {
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
-		kit.Slot("从哪句起", "", func() {
-			kit.PopUp("从哪句起", func() string { return turn(from.Get()) }, func(m *ui.Menu) {
+		kit.Slot(locales.DraftFrom(), "", func() {
+			kit.PopUp(locales.DraftFrom(), func() string { return turn(from.Get()) }, func(m *ui.Menu) {
 				for _, t := range a.turns {
 					kit.Pick(m, turn(t.Entry), from.Peek() == t.Entry, func() { from.Set(t.Entry) })
 				}
 			})
 		})
-		kit.Slot("要点", "", func() {
-			kit.Field(hint, "叫什么，或者哪一步最要紧，可以不写").OnSubmit(write).Label("要点").AutoFocus().Style(s.Width(s.Fill))
+		kit.Slot(locales.DraftPoint(), "", func() {
+			kit.Field(hint, locales.DraftPointHint()).OnSubmit(write).Label(locales.DraftPoint()).AutoFocus().Style(s.Width(s.Fill))
 		})
 		if len(all) > 0 {
-			kit.Slot("写成", "", func() {
-				kit.PopUp("写成", func() string { return into(improves.Get()) }, func(m *ui.Menu) {
+			kit.Slot(locales.DraftInto(), "", func() {
+				kit.PopUp(locales.DraftInto(), func() string { return into(improves.Get()) }, func(m *ui.Menu) {
 					kit.Pick(m, into(0), improves.Peek() == 0, func() { improves.Set(0) })
 					m.Separator()
 					for _, k := range all {
@@ -129,8 +129,8 @@ func (d *Desk) askForm(panel ui.Element) {
 	})
 	kit.Wrong(wrong)
 	kit.Choices(func() {
-		kit.Button("取消", kit.Plain, func() { d.asking.Set(false) })
-		kit.Button("让它写", kit.Prominent, write)
+		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
+		kit.Button(locales.DraftWrite(), kit.Prominent, write)
 	})
 }
 
@@ -171,17 +171,17 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 	}
 	title := func() string {
 		if k.improves != 0 {
-			return "改技能：" + k.text.Get().Title
+			return locales.DraftTitleOld(k.text.Get().Title)
 		}
-		return "存成技能：" + k.text.Get().Title
+		return locales.DraftTitleNew(k.text.Get().Title)
 	}
 	kit.Card(func() {
 		kit.Ask(kit.Skill, r.Title, title, func() {
-			ui.Show(k.edited, func() { ui.Text("你改过").Style(theme.Note, s.Shrink(0)) })
+			ui.Show(k.edited, func() { ui.Text(locales.DraftEdited()).Style(theme.Note, s.Shrink(0)) })
 		})
 		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
-			kit.Two(func() { ui.Text("什么时候用").Style(theme.Note) }, func() {
+			kit.Two(func() { ui.Text(locales.DraftWhen()).Style(theme.Note) }, func() {
 				ui.Text(func() string { return k.text.Get().When }).Style(theme.Body, theme.Passage)
 			})
 		})
@@ -204,16 +204,16 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				approvals.ChangePart(c, false, still)
 			}
 			kit.Rule(theme.Lead)
-			kit.EntryCheck(theme.Row, "所有鲸鱼都能用", k.everyone, func() {}, func() { ui.Text("所有鲸鱼都能用").Style(theme.Body, s.Grow(1)) })
+			kit.EntryCheck(theme.Row, locales.DraftEveryone(), k.everyone, func() {}, func() { ui.Text(locales.DraftEveryone()).Style(theme.Body, s.Grow(1)) })
 		}
 		kit.Rule(theme.Lead)
 		kit.Foot(func() {
-			kit.Button("编辑…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
+			kit.Button(locales.CommonEdit(), kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
 			ui.Spacer()
-			kit.Button("不要", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
-			kit.Button("收下", kit.Prominent, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+			kit.Button(locales.DraftDiscard(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
+			kit.Button(locales.DraftKeep(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
 		})
-	}).Role(ui.RoleGroup).Label("等你收下：" + r.Title)
+	}).Role(ui.RoleGroup).Label(locales.DraftLabel(r.Title))
 }
 
 // ended 让一段话以换行收尾，不然改动里会多出一句和内容无关的提醒。
@@ -238,7 +238,7 @@ func method(body string, still func()) {
 			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }) })
 		})
 		ui.Show(func() bool { return !more.Get() }, func() {
-			kit.Button("全部展开", kit.Quiet, func() { still(); more.Set(true) }).Style(s.AlignSelf(s.Start))
+			kit.Button(locales.DraftShowAll(), kit.Quiet, func() { still(); more.Set(true) }).Style(s.AlignSelf(s.Start))
 		})
 	})
 }
@@ -246,7 +246,7 @@ func method(body string, still func()) {
 func (d *Desk) fixForm(panel ui.Element) {
 	k := d.fix
 	was := k.text.Peek()
-	heading := "编辑「" + was.Title + "」"
+	heading := locales.CommonEditTitle(was.Title)
 	panel.Label(heading)
 	title, when, body := ui.NewSignal(was.Title), ui.NewSignal(was.When), ui.NewSignal(was.Body)
 	full := func() bool {
@@ -271,13 +271,17 @@ func (d *Desk) fixForm(panel ui.Element) {
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
-		kit.Slot("名字", "", func() { kit.Field(title, "给你看的名字").Label("名字").AutoFocus().Style(s.Width(s.Fill)) })
-		kit.Slot("什么时候用", "鲸鱼只凭这一句决定要不要翻开它。", func() { kit.Area(when, "写周报的时候用", theme.AreaShort).Label("什么时候用") })
-		kit.Slot("怎么做", files(len(was.Files)), func() { kit.Area(body, "一步一步写清楚", theme.AreaTall).Label("怎么做") })
+		kit.Slot(locales.CommonFieldName(), "", func() {
+			kit.Field(title, locales.DraftNameHint()).Label(locales.CommonFieldName()).AutoFocus().Style(s.Width(s.Fill))
+		})
+		kit.Slot(locales.DraftWhenField(), locales.SkillsWhenDetail(), func() {
+			kit.Area(when, locales.DraftWhenHint(), theme.AreaShort).Label(locales.DraftWhenField())
+		})
+		kit.Slot(locales.DraftHow(), files(len(was.Files)), func() { kit.Area(body, locales.DraftHowHint(), theme.AreaTall).Label(locales.DraftHow()) })
 	})
 	kit.Choices(func() {
-		kit.Button("取消", kit.Plain, func() { d.fixing.Set(false) })
-		kit.Button("存储", kit.Prominent, save).Disabled(func() bool { return !full() })
+		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.fixing.Set(false) })
+		kit.Button(locales.CommonSave(), kit.Prominent, save).Disabled(func() bool { return !full() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 }
@@ -286,5 +290,5 @@ func files(n int) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("还带着 %d 个文件，照原样留着。", n)
+	return locales.DraftFiles(n)
 }

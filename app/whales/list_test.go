@@ -4,9 +4,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/apptest"
 )
 
 func TestDescribeSaysEachThingOnce(t *testing.T) {
+	apptest.In(t, "zh-Hans")
 	r := &Roster{
 		Leaving: ui.NewSignalFunc(map[int64]bool{}, nil),
 		Need:    func(int64) string { return "" },

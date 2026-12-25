@@ -1,7 +1,6 @@
 package artifacts
 
 import (
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,17 +9,18 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
 // Panel 是右侧栏里最近的几个产物。单击打开，空格快速查看，能拖到访达和别的应用。点「全部」去 all。
 func Panel(fs *ui.Signal[[]File], shelf Shelf, peek *Peek, now func() time.Time, icon func(name string) string, all func()) {
-	kit.SectionWith("产物", fs.Get, func(f File) int64 { return f.ID }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, kit.SectionMore{All: all}, func(f File) {
+	kit.SectionWith(locales.FilesHeading(), fs.Get, func(f File) int64 { return f.ID }, locales.FilesAll, kit.SectionMore{All: all}, func(f File) {
 		row := kit.Line(label(f), theme.Row, func() { Open(f, shelf) }, func() {
 			name(f, icon)
 			ui.Text(func() string {
 				if f.Gone {
-					return "不在了"
+					return locales.CommonGone()
 				}
 				return kit.When(f.At, now())
 			}).Style(theme.Note, theme.Figures, s.Shrink(0))
@@ -32,9 +32,9 @@ func Panel(fs *ui.Signal[[]File], shelf Shelf, peek *Peek, now func() time.Time,
 
 func label(f File) string {
 	if f.Gone {
-		return f.Name + "，不在了"
+		return locales.CommonAbsent(f.Name)
 	}
-	return "打开 " + f.Name
+	return locales.ChatOpenFile(f.Name)
 }
 
 // name 是图标和名字，不在了的变淡。
@@ -64,8 +64,8 @@ func (x slot) key() int64 {
 
 var groups = []struct {
 	is   Group
-	name string
-}{{Today, "今天"}, {ThisWeek, "这周"}, {Earlier, "更早"}}
+	name func() string
+}{{Today, locales.FilesToday}, {ThisWeek, locales.FilesWeek}, {Earlier, locales.FilesEarlier}}
 
 // slots 把文件按什么时候交的分好组，空的组不出现。
 func slots(fs []File) []slot {
@@ -75,7 +75,7 @@ func slots(fs []File) []slot {
 		if len(in) == 0 {
 			continue
 		}
-		out = append(out, slot{head: g.name, at: int64(i)})
+		out = append(out, slot{head: g.name(), at: int64(i)})
 		for j, f := range in {
 			out = append(out, slot{file: f, first: j == 0, last: j == len(in)-1})
 		}
@@ -97,7 +97,7 @@ func Page(whale int64, shelf Shelf, peek *Peek, now func() time.Time, icon func(
 	rows := ui.NewMemoFunc(func() []slot { return slots(found.Get()) }, nil)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(top)).Children(func() {
 		ui.Box().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.PanelInset, theme.MD, theme.PanelInset), s.Shrink(0)).Children(func() {
-			kit.SearchField(query, "搜产物").AutoFocus().Style(s.Width(s.Fill))
+			kit.SearchField(query, locales.FilesSearch()).AutoFocus().Style(s.Width(s.Fill))
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 			list := ui.List(rows, slot.key, func(x slot, r ui.ListRow) {
@@ -106,15 +106,15 @@ func Page(whale int64, shelf Shelf, peek *Peek, now func() time.Time, icon func(
 					return
 				}
 				entry(x, shelf, peek, now, icon, func() []File { return found.Peek() })
-			}).EstimatedRowHeight(theme.RowTall).Label("产物")
+			}).EstimatedRowHeight(theme.RowTall).Label(locales.FilesHeading)
 			list.AlwaysBounce()
 			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
 		}, func() {
 			ui.Text(func() string {
 				if strings.TrimSpace(query.Get()) != "" {
-					return "没找到"
+					return locales.CommonNotFound()
 				}
-				return "它还没做出文件"
+				return locales.FilesNone()
 			}).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
 		})
 	})
@@ -140,7 +140,7 @@ func entry(x slot, shelf Shelf, peek *Peek, now func() time.Time, icon func(stri
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM)).Children(func() {
 					first := kit.When(f.At, now()) + " · " + kit.Bytes(f.Size)
 					if f.Gone {
-						first = "不在了"
+						first = locales.CommonGone()
 					}
 					ui.Text(first).Style(theme.Note, theme.Figures, s.Shrink(0))
 					ui.Text(filepath.Dir(f.Path)).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()

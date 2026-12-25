@@ -400,18 +400,15 @@ var deliveries = map[engine.State]chat.Delivery{
 
 // step 是工具的一步。没批准的不能写成做了，停掉的不能写成做完了。
 func step(m engine.Message, asked engine.AskStatus) chat.Step {
-	verb, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
-	s := chat.Step{Verb: verb, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
+	do, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
+	s := chat.Step{Do: do, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
 	switch {
 	case asked == approval.Pending:
-		s.Verb, s.Object = "等批准", verb+" "+object
+		s.Held = chat.HeldWaiting
 	case asked == approval.Denied:
-		s.Verb, s.Object, s.Output, s.Failed = "跳过", verb+" "+object, "你没批准", false
+		s.Held, s.Output, s.Failed = chat.HeldSkipped, "", false
 	case m.State == whale.StateStopped:
-		s.Failed = true
-		if s.Output == "" {
-			s.Output = "没做完就停了"
-		}
+		s.Held, s.Failed = chat.HeldCutOff, true
 	}
 	return s
 }

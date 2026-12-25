@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -14,43 +15,45 @@ import (
 // 平常只有几个，出了事才多一句，点开的一页里是全部。
 func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 	type row struct {
-		icon, name, unit string
-		n                func() int
-		say              func() item // 最要紧的那一样，没有就是零值
-		kind             leafKind
+		icon  string
+		name  func() string
+		count func(n int) string
+		n     func() int
+		say   func() item // 最要紧的那一样，没有就是零值
+		kind  leafKind
 	}
 	rows := []row{
-		{kit.Memory, "记忆", "条", func() int { return len(ms()) }, func() item { return item{} }, bookLeaf},
-		{kit.Skill, "技能", "个", func() int { return able().held() }, func() item { return able().loudest() }, skillLeaf},
-		{kit.Plug, "连接器", "个", func() int { return tools().held() }, func() item { return tools().loudest() }, toolLeaf},
+		{kit.Memory, locales.HandMemory, locales.HandCountMemories, func() int { return len(ms()) }, func() item { return item{} }, bookLeaf},
+		{kit.Skill, locales.HandSkills, locales.HandCount, func() int { return able().held() }, func() item { return able().loudest() }, skillLeaf},
+		{kit.Plug, locales.HandConnectors, locales.HandCount, func() int { return tools().held() }, func() item { return tools().loudest() }, toolLeaf},
 	}
-	kit.Group("它知道的和能用的", "", func() {
+	kit.Group(locales.HandTitle(), "", func() {
 		for i, r := range rows {
 			if i > 0 {
 				kit.Rule(theme.Lead)
 			}
 			count := func() string {
 				if n := r.n(); n > 0 {
-					return kit.Count1(n) + " " + r.unit
+					return r.count(n)
 				}
-				return "还没有"
+				return locales.HandNone()
 			}
 			said := func() string {
 				if x := r.say(); x.name != "" {
-					return "「" + x.name + "」" + x.short
+					return locales.HandItemState(x.name, x.short)
 				}
 				return ""
 			}
-			kit.EntryButton(theme.Row, r.name, func() { w.into(r.kind, 0) }, func() { kit.Icon(r.icon, theme.IconBar, theme.Secondary) }, func() {
+			kit.EntryButton(theme.Row, r.name(), func() { w.into(r.kind, 0) }, func() { kit.Icon(r.icon, theme.IconBar, theme.Secondary) }, func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
-					ui.Text(r.name).Style(theme.Body, theme.OneLine)
+					ui.Text(r.name()).Style(theme.Body, theme.OneLine)
 					state(r.say, said)
 				})
 				ui.Text(count).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
 				kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 			}).Description(func() string {
 				if why := said(); why != "" {
-					return count() + "，" + why
+					return kit.Say(count(), why)
 				}
 				return count()
 			})
@@ -92,14 +95,17 @@ func state(now func() item, words func() string) {
 
 // skillPage 和 toolPage 是这头鲸鱼的开关：应用里有的全列出来，拨开就给它，点一行去设置里看那一项。
 func (w *Window) skillPage(paper func() s.Color) {
-	w.handPage("技能", "技能把一套做法存下来，下次照着做。", "新技能…", PaneSkills, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
+	w.handPage(handWords{locales.HandSkills(), locales.HandPageSkills(), locales.HandNoSkills(), locales.HandNoSkillsDetail(), locales.HandNewSkill(), locales.LeafCloseSkills()}, PaneSkills, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
 }
 
 func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage("连接器", "接上别的应用和网站，它就能直接用。", "新连接器…", PaneConnectors, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, PaneConnectors, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
 }
 
-func (w *Window) handPage(title, what, fresh string, at Pane, now func() hand, icon string, paper func() s.Color) {
+// handWords 是技能页或连接器页上的字。
+type handWords struct{ title, page, none, what, fresh, shut string }
+
+func (w *Window) handPage(words handWords, at Pane, now func() hand, icon string, paper func() s.Color) {
 	type key struct {
 		id   int64
 		name string
@@ -128,24 +134,24 @@ func (w *Window) handPage(title, what, fresh string, at Pane, now func() hand, i
 	}
 	drafts, all := func() []item { return now().drafts }, func() []item { return now().all }
 	bare := func() bool { h := now(); return len(h.drafts)+len(h.all)+len(h.strangers) == 0 }
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("它的" + title).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(words.page).Children(func() {
 		ui.Show(bare, func() {
-			kit.Blank(icon, "还没有"+title, what, func() {
-				kit.Button(fresh, kit.Plain, func() { w.visit(at, 0) }).Disabled(w.Settings == nil)
+			kit.Blank(icon, words.none, words.what, func() {
+				kit.Button(words.fresh, kit.Plain, func() { w.visit(at, 0) }).Disabled(w.Settings == nil)
 			})
 		}, func() {
-			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
+			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
-				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Group("还没写好的", "", rows(drafts)) })
+				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Group(locales.HandDrafts(), "", rows(drafts)) })
 				ui.Show(func() bool { return len(all()) > 0 }, func() {
-					kit.Group("", "开关只管「"+w.Roster.Peek(w.whale.Peek()).Name+"」这一头。", rows(all))
+					kit.Group("", locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name), rows(all))
 				}, func() {
-					kit.Group("", what, func() {
-						kit.Line(fresh, theme.Row, func() { w.visit(at, 0) }, func() { ui.Text(fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+					kit.Group("", words.what, func() {
+						kit.Line(words.fresh, theme.Row, func() { w.visit(at, 0) }, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
 					})
 				})
 				ui.Show(func() bool { return len(now().strangers) > 0 }, func() {
-					kit.Group("别处来的", "不是你在这里加的，是它的文件夹里本来就有的。", func() {
+					kit.Group(locales.HandForeign(), locales.HandForeignDetail(), func() {
 						kit.Rows(func() []string { return now().strangers }, theme.MD, func(name string) {
 							kit.Still(theme.Row, func() { ui.Text(name).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle() })
 						})
@@ -153,7 +159,7 @@ func (w *Window) handPage(title, what, fresh string, at Pane, now func() hand, i
 				})
 			})
 		})
-		w.lid(func() string { return title }, "关掉"+title, paper, nil)
+		w.lid(func() string { return words.title }, words.shut, paper, nil)
 	})
 }
 
@@ -191,10 +197,10 @@ func (w *Window) handRow(now func() item) {
 // bookPage 是它记住的全部，at 是先点开哪一条，0 是都收着。
 func (w *Window) bookPage(at int64, paper func() s.Color) {
 	id := w.whale.Peek()
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("它的记忆").Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.HandPageMemory()).Children(func() {
 		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, w.where(id, entry), entry) }, func() float32 { return theme.BarHeight })
-		w.lid(func() string { return "记忆" }, "关掉记忆", paper, func() {
-			kit.SmallButton("整理记录…", func() { w.tidied.Set(true) })
+		w.lid(locales.HandMemory, locales.LeafCloseMemory(), paper, func() {
+			kit.SmallButton(locales.LeafTidyHistory, func() { w.tidied.Set(true) })
 		})
 	})
 }

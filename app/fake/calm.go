@@ -69,8 +69,8 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 			e.Request = &r
 		case e.Activity != nil && e.Activity.Running:
 			e.At, e.Activity = ago(21*time.Minute), &chat.Activity{Steps: []chat.Step{
-				{Verb: "改", Object: "release.toml", Took: 100 * time.Millisecond}, {Verb: "改", Object: "docs/release-1.4.md", Took: 100 * time.Millisecond},
-				{Verb: "运行", Object: "make release-check", Took: 41 * time.Second, Output: "9 个数字都和测试报告对得上"}}}
+				{Do: chat.DeedChange, Object: "release.toml", Took: 100 * time.Millisecond}, {Do: chat.DeedChange, Object: "docs/release-1.4.md", Took: 100 * time.Millisecond},
+				{Do: chat.DeedRun, Object: "make release-check", Took: 41 * time.Second, Output: "9 个数字都和测试报告对得上"}}}
 		case e.At.After(ago(7 * time.Minute)): // 让最后几句早一点，这会儿已经没事了
 			e.At = e.At.Add(-20 * time.Minute)
 		}
@@ -87,7 +87,7 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 	w.talks[Ledger] = nil
 	add(Ledger, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
 	add(Ledger, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
-		{Verb: "读", Object: "12 月对账单.pdf", Took: 900 * time.Millisecond, Output: "6 页"}, {Verb: "读", Object: "12 月流水.csv", Took: 200 * time.Millisecond, Output: "214 行"}, {Verb: "写", Object: "对不上的.csv", Took: 100 * time.Millisecond}}}})
+		{Do: chat.DeedRead, Object: "12 月对账单.pdf", Took: 900 * time.Millisecond, Output: "6 页"}, {Do: chat.DeedRead, Object: "12 月流水.csv", Took: 200 * time.Millisecond, Output: "214 行"}, {Do: chat.DeedWrite, Object: "对不上的.csv", Took: 100 * time.Millisecond}}}})
 	add(Ledger, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的账对完了，差 3 笔，都列在表里。两笔是手续费，一笔是 12 月 9 日的退款，对账单上有，流水里没有。"})
 	w.files[Ledger] = []artifacts.File{{ID: 831, Name: "对不上的.csv", Path: "~/文稿/对账/对不上的.csv", Size: 1 << 10, At: ago(50 * time.Minute), Group: artifacts.Today}}
 

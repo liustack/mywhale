@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -68,29 +69,29 @@ func (d *Desk) Dialogs() {
 	kit.Dialog(d.open, theme.EditorWidth, d.form)
 	kit.Dialog(d.asking, theme.SheetWidth, func(panel ui.Element) {
 		r := d.now
-		title := "删掉「" + r.Title + "」？"
+		title := locales.CommonDeleteTitle(r.Title)
 		panel.Role(ui.RoleAlertDialog).Label(title)
 		kit.Aside(func() { kit.Icon("clock", theme.IconHero, theme.Secondary) }, title, func() {
-			ui.Text("每次的记录会一起删掉，收不回来。正在做的那次接着做完。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
+			ui.Text(locales.RoutineDeleteDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
 		kit.Choices(func() {
-			kit.Button("取消", kit.Plain, func() { d.asking.Set(false) })
-			kit.Delete("删掉", r.Title, func() { d.asking.Set(false); kit.Tell("没删掉", d.Book.Delete(r.ID)) })
+			kit.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
+			kit.Delete(locales.CommonDelete(), r.Title, func() { d.asking.Set(false); kit.Tell(locales.CommonNotDeleted(), d.Book.Delete(r.ID)) })
 		})
 	})
 }
 
 var rhythms = []struct {
 	is   Rhythm
-	name string
-}{{Daily, "每天"}, {Workdays, "每个工作日"}, {Weekly, "每周"}, {Monthly, "每月"}, {Hourly, "隔几个小时"}, {Once, "只做一次"}, {OnChange, "文件夹里有变化"}}
+	name func() string
+}{{Daily, locales.RoutineDaily}, {Workdays, locales.RoutineWorkdays}, {Weekly, locales.RoutineWeekly}, {Monthly, locales.RoutineMonthly}, {Hourly, locales.RoutineHourly}, {Once, locales.RoutineOnce}, {OnChange, locales.RoutineOnFolder}}
 
 // form 是新建和编辑的那张表。改了什么时候，后面要填的几格跟着换。
 func (d *Desk) form(panel ui.Element) {
 	was, fresh := d.now, d.now.ID == 0
-	heading, verb := "新例行任务", "创建"
+	heading, verb := locales.RoutineFormNew(), locales.CommonCreate()
 	if !fresh {
-		heading, verb = "编辑「"+was.Title+"」", "存储"
+		heading, verb = locales.CommonEditTitle(was.Title), locales.CommonSave()
 	}
 	panel.Label(heading)
 	p := PlanOf(was.Spec.Trigger, d.Now())
@@ -139,15 +140,17 @@ func (d *Desk) form(panel ui.Element) {
 	}
 	ui.Text(heading).Style(theme.Headline, s.MaxLines(2)).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
-		kit.Slot("名字", "", func() { kit.Field(title, "每天的日报").Label("名字").AutoFocus().Style(s.Width(s.Fill)) })
-		kit.Slot("要它做的", "", func() {
-			kit.Area(prompt, "到时候跟它说的话，照平时交代事情那样写", theme.AreaMiddle).Label("要它做的")
+		kit.Slot(locales.CommonFieldName(), "", func() {
+			kit.Field(title, locales.RoutineFormNameHint()).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
 		})
-		kit.Slot("什么时候", "", func() {
+		kit.Slot(locales.RoutineFormWhat(), "", func() {
+			kit.Area(prompt, locales.RoutineFormWhatHint(), theme.AreaMiddle).Label(locales.RoutineFormWhat)
+		})
+		kit.Slot(locales.RoutineFormWhen(), "", func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Wrap(true)).Children(func() {
-				kit.PopUp("什么时候", func() string { return called(rhythm.Get(), p) }, func(m *ui.Menu) {
+				kit.PopUp(locales.RoutineFormWhen(), func() string { return called(rhythm.Get(), p) }, func(m *ui.Menu) {
 					for _, r := range rhythms {
-						kit.Pick(m, r.name, rhythm.Peek() == r.is, func() { rhythm.Set(r.is) })
+						kit.Pick(m, r.name(), rhythm.Peek() == r.is, func() { rhythm.Set(r.is) })
 					}
 					if p.Rhythm == Written {
 						m.Separator()
@@ -164,8 +167,8 @@ func (d *Desk) form(panel ui.Element) {
 				}
 			})
 		})
-		kit.Slot("一次最多", "", func() {
-			kit.PopUp("一次最多", func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
+		kit.Slot(locales.RoutineFormMost(), "", func() {
+			kit.PopUp(locales.RoutineFormMost(), func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
 				all := append([]int64{0}, steps...)
 				if !slices.Contains(all, limit.Peek()) {
 					all = append(all, limit.Peek())
@@ -182,8 +185,8 @@ func (d *Desk) form(panel ui.Element) {
 			})
 		})
 		ui.Show(func() bool { return rhythm.Get() != OnChange }, func() {
-			kit.Slot("错过了", "", func() {
-				kit.PopUp("错过了", func() string { return Late(stale.Get()) }, func(m *ui.Menu) {
+			kit.Slot(locales.RoutineFormMissed(), "", func() {
+				kit.PopUp(locales.RoutineFormMissed(), func() string { return Late(stale.Get()) }, func(m *ui.Menu) {
 					steps := []time.Duration{0, time.Hour, 6 * time.Hour, 24 * time.Hour}
 					if !slices.Contains(steps, stale.Peek()) {
 						steps = append(steps, stale.Peek())
@@ -198,7 +201,7 @@ func (d *Desk) form(panel ui.Element) {
 	})
 	kit.Wrong(wrong)
 	kit.Choices(func() {
-		kit.Button("取消", kit.Plain, func() { d.open.Set(false) })
+		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
 		kit.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save) // 写一段话的框里回车是换行，交表用 Cmd+回车
@@ -207,7 +210,7 @@ func (d *Desk) form(panel ui.Element) {
 func called(r Rhythm, p Plan) string {
 	for _, x := range rhythms {
 		if x.is == r {
-			return x.name
+			return x.name()
 		}
 	}
 	p.Rhythm = Written
@@ -218,11 +221,11 @@ func called(r Rhythm, p Plan) string {
 func aside(p Plan, zone string) string {
 	switch {
 	case p.Rhythm == Monthly && p.Date > 28:
-		return "没有 " + kit.Count1(p.Date) + " 号的月份不做"
+		return locales.RoutineShortMonths(p.Date)
 	case p.Rhythm == OnChange:
-		return "应用开着时才盯着，不看里面的子文件夹"
+		return locales.RoutineOnlyOpen()
 	case zone != "" && p.Rhythm != Once:
-		return "照 " + zone + " 的钟点"
+		return locales.RoutineZone(zone)
 	}
 	return ""
 }
@@ -233,14 +236,14 @@ func (d *Desk) when(r Rhythm, at *ui.Signal[time.Time], date, every *ui.Signal[i
 	case Daily, Workdays, Weekly:
 		kit.TimeOfDay(at)
 	case Monthly:
-		kit.PopUp("几号", func() string { return kit.Count1(date.Get()) + " 号" }, func(m *ui.Menu) {
+		kit.PopUp(locales.RoutineDayOfMonth(), func() string { return locales.RoutineDate(date.Get()) }, func(m *ui.Menu) {
 			for n := 1; n <= 31; n++ {
-				kit.Pick(m, kit.Count1(n)+" 号", date.Peek() == n, func() { date.Set(n) })
+				kit.Pick(m, locales.RoutineDate(n), date.Peek() == n, func() { date.Set(n) })
 			}
 		})
 		kit.TimeOfDay(at)
 	case Hourly:
-		kit.PopUp("隔几个小时", func() string { return Plan{Rhythm: Hourly, Every: every.Get()}.Words() }, func(m *ui.Menu) {
+		kit.PopUp(locales.RoutineEveryLabel(), func() string { return Plan{Rhythm: Hourly, Every: every.Get()}.Words() }, func(m *ui.Menu) {
 			for _, n := range []int{1, 2, 3, 4, 6, 8, 12} {
 				kit.Pick(m, Plan{Rhythm: Hourly, Every: n}.Words(), every.Peek() == n, func() { every.Set(n) })
 			}
@@ -253,13 +256,14 @@ func (d *Desk) when(r Rhythm, at *ui.Signal[time.Time], date, every *ui.Signal[i
 
 // weekdays 是一周里挑哪几天，和提醒事项一样，一排七个，点亮的就做。
 func weekdays(days *ui.Signal[[]int]) {
-	ui.Row().Style(s.Gap(theme.XS)).Role(ui.RoleGroup).Label("周几").Children(func() {
+	ui.Row().Style(s.Gap(theme.XS)).Role(ui.RoleGroup).Label(locales.RoutineWeekdays).Children(func() {
 		for _, day := range Week {
-			on := func() bool { return slices.Contains(days.Get(), day.Day) }
-			b := ui.ButtonBase().Label("周"+day.Name).AccessSelected(on).OnClick(func() {
-				now := slices.DeleteFunc(slices.Clone(days.Peek()), func(n int) bool { return n == day.Day })
+			n := int(day)
+			on := func() bool { return slices.Contains(days.Get(), n) }
+			b := ui.ButtonBase().Label(locales.WhenWeekdayName(dayOf(day))).AccessSelected(on).OnClick(func() {
+				now := slices.DeleteFunc(slices.Clone(days.Peek()), func(d int) bool { return d == n })
 				if len(now) == len(days.Peek()) {
-					now = append(now, day.Day)
+					now = append(now, n)
 				}
 				days.Set(now)
 			}).Style(s.Size(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
@@ -269,7 +273,7 @@ func weekdays(days *ui.Signal[[]int]) {
 				return s.Of(s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
 			}))
 			b.Children(func() {
-				ui.Text(day.Name).Style(theme.Body, s.TextColor(func() s.Color {
+				ui.Text(locales.WhenWeekdayLetter(dayOf(day))).Style(theme.Body, s.TextColor(func() s.Color {
 					if on() {
 						return theme.OnAccent
 					}
@@ -292,9 +296,9 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 		})
 		kit.SmallButton(func() string {
 			if folder.Get() == "" {
-				return "选文件夹…"
+				return locales.RoutineChooseFolder()
 			}
-			return "换一个…"
+			return locales.RoutineOtherFolder()
 		}, func() {
 			go func() {
 				if got := d.PickFolder(); got != "" {
@@ -303,6 +307,6 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 			}()
 		}).Disabled(d.PickFolder == nil)
 		ui.Box().Style(s.Grow(1))
-		kit.Field(pattern, "全部文件，或者 *.pdf").Label("只看这样的文件").Style(s.Width(theme.FieldWidth), s.Shrink(0))
+		kit.Field(pattern, locales.RoutinePatternHint()).Label(locales.RoutinePatternLabel).Style(s.Width(theme.FieldWidth), s.Shrink(0))
 	})
 }

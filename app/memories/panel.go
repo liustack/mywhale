@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -28,10 +29,10 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 	open := ui.NewSignalFunc(map[int64]bool{at: true}, nil)
 	forget := func(m Memory) {
 		if err := book.Forget(m.ID); err != nil {
-			kit.Tell("没忘掉", err)
+			kit.Tell(locales.MemoryNotForgotten(), err)
 			return
 		}
-		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { kit.Tell("没找回来", book.Restore(m.ID)) })
+		c.ToastAction(locales.MemoryForgotten(m.Text), locales.CommonUndo(), func() { kit.Tell(locales.CommonNotRestored(), book.Restore(m.ID)) })
 	}
 	// 时时记着会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
 	rows := ui.NewMemoFunc(func() []row {
@@ -54,13 +55,13 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(top)).Children(func() {
 		ui.Show(func() bool { return len(ms.Get()) > 0 }, func() {
 			ui.Box().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.PanelInset, theme.MD, theme.PanelInset), s.Shrink(0)).Children(func() {
-				kit.SearchField(query, "搜它记住的").Style(s.Width(s.Fill))
+				kit.SearchField(query, locales.MemorySearch()).Style(s.Width(s.Fill))
 			})
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 			list := ui.List(rows, func(r row) int64 { return r.ID }, func(r row, _ ui.ListRow) {
 				line(r, open, book, func() bool { return resident(r.ID) }, now, show, func() { forget(r.Memory) })
-			}).EstimatedRowHeight(theme.Row).Label("记忆")
+			}).EstimatedRowHeight(theme.Row).Label(locales.HandMemory)
 			list.AlwaysBounce()
 			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
 			if i := slices.IndexFunc(rows.Peek(), func(r row) bool { return r.ID == at }); i > 0 {
@@ -69,10 +70,10 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 		}, func() {
 			ui.DynamicOn(func() bool { return len(ms.Get()) == 0 }, func(none bool) {
 				if none {
-					kit.Blank(kit.Memory, "还没记住什么", "你说过的要紧事，它会自己记下来。", nil)
+					kit.Blank(kit.Memory, locales.MemoryNone(), locales.MemoryNoneDetail(), nil)
 					return
 				}
-				ui.Text("没找到").Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+				ui.Text(locales.CommonNotFound).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
 			})
 		})
 	})
@@ -105,12 +106,12 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 			}))
 		}).Expanded(opened).ContextMenu(func(menu *ui.Menu) {
 			if m.Entry != 0 {
-				menu.Item("看原话").Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
+				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
 			}
 			if !m.Confirmed {
-				menu.Item("没错").Icon(kit.MenuIcon("checkmark")).OnClick(func() { kit.Tell("没记下", book.Confirm(m.ID)) })
+				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon("checkmark")).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
 			}
-			menu.Item("忘掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(forget)
+			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon("trash")).Danger().OnClick(forget)
 		})
 		ui.Show(opened, func() { origin(m, book, resident, now(), show, forget) })
 	})
@@ -118,20 +119,21 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 
 // from 是一条记忆从哪来的一句话。不是你说的不能写成你说的。
 func from(m Memory, now time.Time) string {
-	out := "你" + kit.Day(m.At, now) + "说的"
+	day := kit.Day(m.At, now)
+	out := locales.MemoryFromYou(day)
 	switch {
 	case m.Origin == Inferred:
-		out = "它" + kit.Day(m.At, now) + "自己推断的"
+		out = locales.MemoryFromItself(day)
 	case m.Origin == External:
-		out = "它" + kit.Day(m.At, now) + "从外面的内容里记下的"
+		out = locales.MemoryFromOutside(day)
 	case m.Source == "":
-		out = "你" + kit.Day(m.At, now) + "写的"
+		out = locales.MemoryFromYouWritten(day)
 	}
 	if m.Confirmed {
-		out += "，你确认过"
+		out = locales.MemoryConfirmed(out)
 	}
 	if m.Shared {
-		out += "，在我的资料里"
+		out = locales.MemoryShared(out)
 	}
 	return out
 }
@@ -141,28 +143,28 @@ func origin(m Memory, book Book, resident func() bool, now time.Time, show func(
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(0, theme.MD, theme.MD, theme.MD), kit.Arrive).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 0, theme.SM), s.BorderWidth(0, 0, 0, theme.Hair), s.BorderColor(theme.Separator), s.Gap(theme.Hair)).Children(func() {
 			if m.Source != "" {
-				ui.Text("「"+m.Source+"」").Style(theme.Note, s.TextColor(theme.Label))
+				ui.Text(locales.MemoryQuote(m.Source)).Style(theme.Note, s.TextColor(theme.Label))
 			}
 			ui.Text(from(m, now)).Style(theme.Note, theme.Figures)
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-			ui.Text("时时记着").Style(theme.Body, s.Grow(1))
+			ui.Text(locales.MemoryAlways).Style(theme.Body, s.Grow(1))
 			on := kit.Mirror(resident)
-			kit.Toggle(on, "时时记着："+m.Text, func() {
+			kit.Toggle(on, locales.MemoryAlwaysOf(m.Text), func() {
 				if err := book.SetResident(m.ID, on.Peek()); err != nil {
 					on.Set(!on.Peek())
-					kit.Tell("没改成", err)
+					kit.Tell(locales.CommonNotChanged(), err)
 				}
 			})
 		})
 		ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 			if !m.Confirmed {
-				kit.SmallButton("没错", func() { kit.Tell("没记下", book.Confirm(m.ID)) })
+				kit.SmallButton(locales.MemoryRight(), func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
 			}
 			if m.Entry != 0 {
-				kit.SmallButton("看原话", func() { show(m.Entry) })
+				kit.SmallButton(locales.CommonSeeOriginal(), func() { show(m.Entry) })
 			}
-			kit.SmallButton("忘掉", forget)
+			kit.SmallButton(locales.MemoryForget(), forget)
 		})
 	})
 }

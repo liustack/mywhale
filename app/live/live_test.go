@@ -166,7 +166,8 @@ func line(e chat.Entry) string {
 	case chat.Tool:
 		var steps []string
 		for _, s := range e.Activity.Steps {
-			w := s.Verb + " " + s.Object
+			verb, object := s.Said()
+			w := verb + " " + object
 			if s.Failed {
 				w += "（没成）"
 			}

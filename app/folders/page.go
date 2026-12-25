@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -25,7 +26,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 			return
 		}
 		for _, p := range paths {
-			kit.Tell("没加上「"+filepath.Base(p)+"」", cab.Add(all[i].ID, p))
+			kit.Tell(locales.FoldersNotAdded(filepath.Base(p)), cab.Add(all[i].ID, p))
 		}
 	}
 	choose := func() {
@@ -35,8 +36,8 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 			c.Post(func() { add(paths) })
 		}()
 	}
-	button := func(k kit.Kind) { kit.Button("添加文件夹…", k, choose) }
-	page := &kit.Page{Title: func() string { return "文件夹" }}
+	button := func(k kit.Kind) { kit.Button(locales.FoldersAdd(), k, choose) }
+	page := &kit.Page{Title: locales.SettingsFolders}
 	if pick != nil {
 		some := kit.NewBeat()
 		page.Follow = func() { some.Follow(cab.Watch) }
@@ -49,12 +50,12 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 		have := kit.Follow(cab.Watch, cab.Folders)
 		take := func(f Folder) {
 			if err := cab.Remove(f.Path); err != nil {
-				kit.Tell("没移除", err)
+				kit.Tell(locales.FoldersNotRemoved(), err)
 				return
 			}
-			c.ToastAction("移除了「"+filepath.Base(f.Path)+"」", "撤销", func() {
+			c.ToastAction(locales.FoldersRemoved(filepath.Base(f.Path)), locales.CommonUndo(), func() {
 				for _, id := range f.Whales {
-					kit.Tell("没加回来", cab.Add(id, f.Path))
+					kit.Tell(locales.FoldersNotReturned(), cab.Add(id, f.Path))
 				}
 			})
 		}
@@ -68,12 +69,12 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 		box := ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Direction(s.Vertical), s.Position(s.Relative))
 		box.OnFileDrop(add).OnFileDragOver(over.Set)
 		box.Children(func() {
-			kit.Leaf(at, "文件夹", func() {
+			kit.Leaf(at, locales.SettingsFolders(), func() {
 				kit.Group("", "", func() {
-					kit.Fact("folder.badge.person.crop", "加进来的文件夹，每头鲸鱼都能改", "它们能在里面新建、修改和删除文件，动手之前不逐个问你。没加进来的，要动会先问。", nil)
+					kit.Fact("folder.badge.person.crop", locales.FoldersAll(), locales.FoldersAllMore(), nil)
 				})
 				ui.Show(func() bool { return len(have.Get()) > 0 }, func() {
-					kit.Group("它们能改的", "", func() {
+					kit.Group(locales.FoldersList(), "", func() {
 						kit.Rows(func() []string {
 							var out []string
 							for _, f := range have.Get() {
@@ -88,12 +89,12 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 										ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
 									})
 								})
-								kit.SmallButton("移除", func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label("移除 " + filepath.Base(path))
+								kit.SmallButton(locales.FoldersRemove(), func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label(locales.FoldersRemoveNamed(filepath.Base(path)))
 							})
 						})
 					})
 				}, func() {
-					kit.Blank("folder", "还没有添加文件夹", "鲸鱼现在只能改自己的文件夹。也可以把文件夹直接拖进来。", func() {
+					kit.Blank("folder", locales.FoldersNone(), locales.FoldersNoneDetail(), func() {
 						if pick != nil {
 							button(kit.Prominent)
 						}
@@ -104,7 +105,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 				ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
 					kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 						kit.Icon("folder", theme.IconBar, theme.Accent)
-						ui.Text("放开就添加，每头鲸鱼都能改").Style(theme.Headline)
+						ui.Text(locales.FoldersDrop()).Style(theme.Headline)
 					})
 				})
 			})
@@ -129,9 +130,9 @@ func through(f Folder, pod []whales.Whale) string {
 	case 0:
 		return ""
 	case 1:
-		return "是交给" + names[0] + "时加的，删掉" + names[0] + "就一起移除"
+		return locales.FoldersThroughOne(names[0])
 	}
-	return "是交给" + strings.Join(names, "、") + "时加的，这几头都删掉就一起移除"
+	return locales.FoldersThroughSome(kit.List(names...))
 }
 
 // short 把用户的文件夹写成 ~。

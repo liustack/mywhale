@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -134,9 +135,9 @@ func (p *panel) draw(dismiss, fn func()) {
 
 // divider 是栏边上那根线，拖它改宽，双击回到原来的宽，左右箭头也能挪。
 func (p *panel) divider() {
-	name, way := "右栏的宽", float32(-1)
+	name, way := locales.InspectorWidth(), float32(-1)
 	if p.left {
-		name, way = "左栏的宽", 1
+		name, way = locales.SidebarWidth(), 1
 	}
 	set := func(v float32) {
 		p.drag.Set(max(min(v, p.size.most, ui.Untrack(p.most)), p.size.least))

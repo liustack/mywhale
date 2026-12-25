@@ -44,7 +44,8 @@ type Attachment struct {
 
 // Step 是鲸鱼用工具做的一步。
 type Step struct {
-	Verb   string // 读、改、运行、搜索
+	Do     Deed   // 读、改、运行、搜索
+	Held   Held   // 没照平常做下来的缘故，空的是照常
 	Object string // 文件、命令、要搜的词
 	Output string // 展开看的内容
 	Failed bool

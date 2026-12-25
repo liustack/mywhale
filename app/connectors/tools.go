@@ -7,73 +7,83 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
 // browserTools 是内置浏览器的工具叫什么，常用的在前。浏览器的版本是定死的，所以能逐个起名字。
 // 别的连接器的工具各家自己定，没法翻。
-var browserTools = []struct{ name, title string }{
-	{"browser_navigate", "打开网页"},
-	{"browser_click", "点一下"},
-	{"browser_type", "打字"},
-	{"browser_fill_form", "填表单"},
-	{"browser_select_option", "选下拉菜单里的一项"},
-	{"browser_press_key", "按一个键"},
-	{"browser_navigate_back", "退回上一页"},
-	{"browser_tabs", "开关标签页"},
-	{"browser_hover", "把鼠标移过去"},
-	{"browser_drag", "拖动网页里的东西"},
-	{"browser_handle_dialog", "回答网页弹出的框"},
-	{"browser_wait_for", "等网页变好"},
-	{"browser_resize", "改窗口大小"},
-	{"browser_emulate_media", "换成深色或打印的样子"},
-	{"browser_close", "关掉网页"},
-	{"browser_drop", "把文件拖进网页"},
-	{"browser_file_upload", "上传文件"},
-	{"browser_evaluate", "在网页里跑代码"},
-	{"browser_run_code_unsafe", "在这台电脑上跑代码"},
+var browserTools = []struct {
+	name  string
+	title func() string
+}{
+	{"browser_navigate", locales.BrowserToolNavigate},
+	{"browser_click", locales.BrowserToolClick},
+	{"browser_type", locales.BrowserToolType},
+	{"browser_fill_form", locales.BrowserToolFill},
+	{"browser_select_option", locales.BrowserToolSelect},
+	{"browser_press_key", locales.BrowserToolKey},
+	{"browser_navigate_back", locales.BrowserToolBack},
+	{"browser_tabs", locales.BrowserToolTabs},
+	{"browser_hover", locales.BrowserToolHover},
+	{"browser_drag", locales.BrowserToolDrag},
+	{"browser_handle_dialog", locales.BrowserToolDialog},
+	{"browser_wait_for", locales.BrowserToolWait},
+	{"browser_resize", locales.BrowserToolResize},
+	{"browser_emulate_media", locales.BrowserToolMedia},
+	{"browser_close", locales.BrowserToolClose},
+	{"browser_drop", locales.BrowserToolDrop},
+	{"browser_file_upload", locales.BrowserToolUpload},
+	{"browser_evaluate", locales.BrowserToolEvaluate},
+	{"browser_run_code_unsafe", locales.BrowserToolRun},
 
-	{"browser_snapshot", "读网页上的字"},
-	{"browser_take_screenshot", "拍下网页"},
-	{"browser_find", "在网页里找"},
-	{"browser_console_messages", "看网页报的错"},
-	{"browser_network_requests", "看网页连了哪里"},
-	{"browser_network_request", "看其中一次传了什么"},
+	{"browser_snapshot", locales.BrowserToolSnapshot},
+	{"browser_take_screenshot", locales.BrowserToolScreenshot},
+	{"browser_find", locales.BrowserToolFind},
+	{"browser_console_messages", locales.BrowserToolConsole},
+	{"browser_network_requests", locales.BrowserToolRequests},
+	{"browser_network_request", locales.BrowserToolRequest},
 }
 
 // BrowserTool 是内置浏览器的一个工具叫什么。不认得的给回原名。
 func BrowserTool(name string) string {
 	if i := known(name); i < len(browserTools) {
-		return browserTools[i].title
+		return browserTools[i].title()
 	}
 	return name
 }
 
 // known 是它排第几，不认得的排在最后。
 func known(name string) int {
-	if i := slices.IndexFunc(browserTools, func(t struct{ name, title string }) bool { return t.name == name }); i >= 0 {
-		return i
+	for i, t := range browserTools {
+		if t.name == name {
+			return i
+		}
 	}
 	return len(browserTools)
 }
 
 // quoted 是几个浏览器的工具，写进一句话里。
 func quoted(names []string) string {
-	var out strings.Builder
-	for _, n := range names {
-		out.WriteString("「" + BrowserTool(n) + "」")
+	out := ""
+	for i, n := range names {
+		one := locales.Quoted(BrowserTool(n))
+		if i > 0 {
+			one = locales.BrowserToolsJoin(out, one)
+		}
+		out = one
 	}
-	return out.String()
+	return out
 }
 
 // tools 是它带来的工具，能改东西的排前面。只看不改是对方自己说的，应用核对不了，照实写。
 func (k *Sockets) tools(id int64, browser bool) {
-	changes, reads := "", "这是对方自己说的，应用核对不了。"
+	changes, reads := "", locales.ToolsReadDetail()
 	if browser {
-		changes, reads = "改成直接用，它下单、发帖也不再问你。跑代码和上传文件，一开始就关着。", ""
+		changes, reads = locales.ToolsBrowserDetail(), ""
 	}
-	k.toolGroup(id, browser, "能改东西的", changes, false)
-	k.toolGroup(id, browser, "只看不改的", reads, true)
+	k.toolGroup(id, browser, locales.ToolsChange(), changes, false)
+	k.toolGroup(id, browser, locales.ToolsRead(), reads, true)
 }
 
 func (k *Sockets) toolGroup(id int64, browser bool, title, under string, reads bool) {
@@ -88,9 +98,9 @@ func (k *Sockets) toolGroup(id int64, browser bool, title, under string, reads b
 	allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Tier != ToolOff }) }
 	verb := func() string {
 		if allowed() {
-			return "全部关掉"
+			return locales.ToolsAllOff()
 		}
-		return "全部打开"
+		return locales.ToolsAllOn()
 	}
 	names := func() []string {
 		var out []string
@@ -113,7 +123,7 @@ func (k *Sockets) toolGroup(id int64, browser bool, title, under string, reads b
 				for _, t := range ui.Untrack(of) {
 					if t.Tier != to {
 						if err := k.rack.SetTool(id, t.Name, to); err != nil {
-							kit.Tell("没改成", err)
+							kit.Tell(locales.CommonNotChanged(), err)
 							return
 						}
 					}
@@ -182,11 +192,11 @@ func tiered(get func() Tier, tool string, set func(Tier) error) {
 		if err := set(want); err != nil {
 			want = tiers[was]
 			at.Set(was)
-			kit.Tell("没改成", err)
+			kit.Tell(locales.CommonNotChanged(), err)
 		}
 	})
-	kit.Segments(at, tool, "关", "先问我", "直接用").Style(s.Width(theme.Pt(tiersWidth)))
+	kit.Segments(at, tool, locales.ToolOff(), locales.ToolAsk(), locales.ToolAllow()).Style(s.MinWidth(theme.Pt(tiersWidth)))
 }
 
-// tiersWidth 放得下三段一样宽的「先问我」。
+// tiersWidth 放得下三段一样宽的「先问我」。别的语言的词更长（英文的 Ask First）就按词撑开。
 const tiersWidth = 216

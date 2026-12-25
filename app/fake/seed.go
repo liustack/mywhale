@@ -93,7 +93,7 @@ func (w *World) history(n int, last time.Time) {
 			}[i/7%3]
 		case 1:
 			e.Kind = chat.Tool
-			e.Activity = &chat.Activity{Steps: []chat.Step{{Verb: "读", Object: "会议记录.md", Took: 300 * time.Millisecond}, {Verb: "搜索", Object: "预算", Took: 200 * time.Millisecond}}}
+			e.Activity = &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "会议记录.md", Took: 300 * time.Millisecond}, {Do: chat.DeedSearch, Object: "预算", Took: 200 * time.Millisecond}}}
 		case 2:
 			e.Kind = chat.Whale
 			e.Text = "整理好了。**三件事要跟**：\n\n- 预算上限定在 `¥12,000`，超出要重新批\n- 接口冻结在周三，之后只修 bug\n- 第三方 API 的限流还没有对方的书面答复"
@@ -145,10 +145,10 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(96*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "1.4 的发布说明，按这份草稿和测试报告写一版能直接发的。图里是上一版的样子，别再那么干巴。",
 		Attachments: []chat.Attachment{{Name: "上一版.png", Image: picture(), Size: 184 << 10}, {Name: "发布说明草稿.md", Path: "~/文稿/发布说明草稿.md", Size: 6 << 10}, {Name: "测试报告.pdf", Path: "~/文稿/测试报告.pdf", Size: 1340 << 10}}})
 	add(95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
-		{Verb: "读", Object: "发布说明草稿.md", Took: 200 * time.Millisecond, Output: "42 行"},
-		{Verb: "读", Object: "测试报告.pdf", Took: 1800 * time.Millisecond, Output: "11 页"},
-		{Verb: "搜索", Object: "滚动 帧耗时", Took: 400 * time.Millisecond, Output: "在 3 个文件里找到 9 处"},
-		{Verb: "运行", Object: "go test ./app -run TestScroll", Took: 6200 * time.Millisecond, Output: "ok  \tapp\t5.914s\np50 1.4ms  p95 4.4ms  max 6.4ms"},
+		{Do: chat.DeedRead, Object: "发布说明草稿.md", Took: 200 * time.Millisecond, Output: "42 行"},
+		{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 1800 * time.Millisecond, Output: "11 页"},
+		{Do: chat.DeedSearch, Object: "滚动 帧耗时", Took: 400 * time.Millisecond, Output: "在 3 个文件里找到 9 处"},
+		{Do: chat.DeedRun, Object: "go test ./app -run TestScroll", Took: 6200 * time.Millisecond, Output: "ok  \tapp\t5.914s\np50 1.4ms  p95 4.4ms  max 6.4ms"},
 	}}})
 	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。草稿里有三处说得比测试结果满，我按实测改：\n\n" +
 		"| 草稿里写的 | 实测 | 改成 |\n| --- | --- | --- |\n| 滚动不掉帧 | 最慢一帧 6.4 毫秒 | 每帧不到 7 毫秒 |\n| 启动快一倍 | 1.36 秒降到 0.23 秒 | 启动从 1.36 秒降到 0.23 秒 |\n| 修了几个小问题 | 7 个，其中 2 个丢数据 | 逐条列出来 |\n\n" +
@@ -169,8 +169,8 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 		Commands: []string{"make release-check"},
 		Changes:  []approvals.Change{{Path: "release.toml", Before: configBefore, After: configAfter}, {Path: "docs/release-1.4.md", Before: releaseBefore, After: releaseAfter}}, At: ago(5 * time.Minute)}})
 	add(time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{
-		{Verb: "读", Object: "release.toml", Took: 100 * time.Millisecond, Output: "3 行"},
-		{Verb: "核对", Object: "发布说明-1.4.md 里的 9 个数字"},
+		{Do: chat.DeedRead, Object: "release.toml", Took: 100 * time.Millisecond, Output: "3 行"},
+		{Do: chat.DeedCheck, Object: "发布说明-1.4.md 里的 9 个数字"},
 	}}})
 	w.paces[Main] = chat.Busy
 }
@@ -193,7 +193,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Scout, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经读完 13 篇，有两篇结论相反。一篇说更新说明越短越有人看，另一篇说列全了投诉更少。我先都留着，读完再下判断。"})
 
 	add(Ledger, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
-	add(Ledger, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Verb: "读", Object: "12 月对账单.pdf", Failed: true, Output: "文件加了密码"}}}})
+	add(Ledger, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "12 月对账单.pdf", Failed: true, Output: "文件加了密码"}}}})
 	add(Ledger, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskFailed})
 	add(Ledger, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskLost})
 	add(Ledger, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的对账单要密码，我打不开。你另存一份不带密码的拖进来，我接着对。"})

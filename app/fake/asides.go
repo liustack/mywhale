@@ -197,7 +197,7 @@ func (w *World) seedAsides(ago func(time.Duration) time.Time) {
 		say(80*time.Minute, "最慢那一帧 6.4 毫秒是在什么机器上量的？"),
 		answer(79*time.Minute, "一台 M2 Air，接着电源，窗口开到最大。换成电池供电会慢一点，最慢 **7.1 毫秒**。"),
 		say(78*time.Minute, "那「不到 7 毫秒」就不严谨了。"),
-		chat.Entry{Kind: chat.Tool, At: ago(77 * time.Minute), Activity: &chat.Activity{Steps: []chat.Step{{Verb: "读", Object: "测试报告.pdf", Took: 900 * time.Millisecond, Output: "第 4 页"}}}},
+		chat.Entry{Kind: chat.Tool, At: ago(77 * time.Minute), Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 900 * time.Millisecond, Output: "第 4 页"}}}},
 		answer(76*time.Minute, "对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。"))
 	under(func(e chat.Entry) bool { return e.Kind == chat.User && e.At.After(ago(93*time.Minute)) }, true,
 		say(90*time.Minute, "别找大公司的，找小团队写的。"),

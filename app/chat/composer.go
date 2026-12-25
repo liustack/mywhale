@@ -4,13 +4,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -18,9 +18,9 @@ import (
 // attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
 func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
-	hint := "跟" + name + "说"
+	hint := func() string { return locales.ChatHint(name) }
 	if t.Root != 0 {
-		hint = "在这一串里说"
+		hint = locales.ChatHintThread
 	}
 	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
@@ -32,7 +32,7 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray() })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.Hinted(kit.IconButton("plus", "添加文件", attach), "添加文件", ui.Cmd|ui.Shift, ui.KeyA)
+			kit.Hinted(kit.IconButton("plus", locales.ChatAttach(), attach), locales.ChatAttach, ui.Cmd|ui.Shift, ui.KeyA)
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {
@@ -77,17 +77,25 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 // 忙着又写了字，它回到发送，左边多出一个停止：能插话，也能停。
 func (t *Thread) controls(empty *ui.Memo[bool]) {
 	round := s.Of(s.Size(theme.Control), s.Radius(theme.RadiusRound), s.Shrink(0))
+	// face 是按钮此刻画的是哪一样，和上面写什么字分开。
+	const send, stop, halting = "send", "stop", "stopping"
 	stopping := func() string {
 		if t.Pace.Get() == Stopping {
-			return "正在停"
+			return halting
 		}
-		return "停下"
+		return stop
+	}
+	said := func() string {
+		if t.Pace.Get() == Stopping {
+			return locales.ChatStopping()
+		}
+		return locales.ChatStop()
 	}
 	draw := func(name string) {
 		switch name {
-		case "正在停":
+		case halting:
 			kit.Busy(theme.Spinner)
-		case "停下":
+		case stop:
 			ui.Box().Style(s.Size(theme.StopSquare), s.Radius(theme.Hair), s.Background(theme.Label))
 		default:
 			ui.DynamicOn(empty.Get, func(none bool) {
@@ -101,9 +109,9 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 	}
 	rest := s.Of(s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
 	ui.Show(func() bool { return t.Pace.Get() != Resting && !empty.Get() }, func() {
-		b := ui.ButtonBase().Label(stopping).OnClick(t.Stop).Style(round, kit.Arrive, rest)
-		kit.Hinted(b, stopping, ui.Cmd, ui.KeyPeriod).Children(func() {
-			kit.Swap(stopping, []string{"停下", "正在停"}, theme.Control, draw)
+		b := ui.ButtonBase().Label(said).OnClick(t.Stop).Style(round, kit.Arrive, rest)
+		kit.Hinted(b, said, ui.Cmd, ui.KeyPeriod).Children(func() {
+			kit.Swap(stopping, []string{stop, halting}, theme.Control, draw)
 		})
 	})
 	halt := func() bool { return t.Pace.Get() != Resting && empty.Get() }
@@ -111,14 +119,20 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		if halt() {
 			return stopping()
 		}
-		return "发送"
+		return send
+	}
+	label := func() string {
+		if halt() {
+			return said()
+		}
+		return locales.ChatSend()
 	}
 	lit := kit.Lit()
-	b := ui.ButtonBase().Label(now).Tooltip(func() string {
+	b := ui.ButtonBase().Label(label).Tooltip(func() string {
 		if halt() {
-			return stopping() + " " + ui.ShortcutText(ui.Cmd, ui.KeyPeriod)
+			return said() + " " + ui.ShortcutText(ui.Cmd, ui.KeyPeriod)
 		}
-		return "发送 " + ui.ShortcutText(0, ui.KeyEnter)
+		return locales.ChatSend() + " " + ui.ShortcutText(0, ui.KeyEnter)
 	}).OnClick(func() {
 		if t.Pace.Peek() != Resting && empty.Peek() {
 			t.Stop()
@@ -134,7 +148,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		}
 		return s.Of(s.Background(lit()), s.Pressed(s.Background(theme.Pushed)))
 	}))
-	b.Children(func() { kit.Swap(now, []string{"发送", "停下", "正在停"}, theme.Control, draw) })
+	b.Children(func() { kit.Swap(now, []string{send, stop, halting}, theme.Control, draw) })
 }
 
 // tray 是输入框上面那一排附件，每个都能去掉。
@@ -149,7 +163,7 @@ func (t *Thread) tray() {
 				} else {
 					fileChip(a.Name, kit.Bytes(a.Size)).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
 				}
-				x := ui.ButtonBase().Label("去掉 "+a.Name).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
+				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
 				x.Children(func() { kit.Icon("xmark", theme.IconTick, theme.Canvas) })
 			})
@@ -193,7 +207,7 @@ func (t *Thread) paste(c *ui.Context) bool {
 		return false
 	}
 	t.pasted++
-	t.Files.Set(append(slices.Clone(t.Files.Peek()), Attachment{Name: "粘贴的图片 " + strconv.Itoa(t.pasted) + ".png", Image: png, Size: int64(len(png))}))
+	t.Files.Set(append(slices.Clone(t.Files.Peek()), Attachment{Name: locales.ChatPasted(t.pasted), Image: png, Size: int64(len(png))}))
 	return true
 }
 
@@ -202,16 +216,16 @@ func Latest(t *Thread) {
 	ui.Show(func() bool { t.lines.Get(); return t.list != nil && !t.list.AtEnd() }, func() {
 		b := ui.ButtonBase().Label(func() string {
 			if n := t.News.Get(); n > 0 {
-				return "回到最新，" + strconv.Itoa(n) + " 条没看"
+				return locales.ChatLatestUnread(n)
 			}
-			return "回到最新"
+			return locales.ChatLatest()
 		}).OnClick(t.ToLatest)
-		kit.Hinted(b, "回到最新", ui.Cmd, ui.KeyDown)
+		kit.Hinted(b, locales.ChatLatest, ui.Cmd, ui.KeyDown)
 		kit.Glass(b, theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.MinWidth(theme.Toast), s.Padding(0, theme.MD), s.Gap(theme.XS), kit.Tactile, kit.Arrive)
 		b.Children(func() {
 			kit.Sheen(b, ui.NewSignal(false), func() bool { return false })
 			ui.Show(func() bool { return t.News.Get() > 0 }, func() {
-				ui.Text(func() string { return strconv.Itoa(t.News.Get()) + " 条新的" }).Style(theme.Body, theme.Figures)
+				ui.Text(func() string { return locales.ChatNew(t.News.Get()) }).Style(theme.Body, theme.Figures)
 			})
 			kit.Icon("arrow.down", theme.IconBar, theme.Label)
 		})

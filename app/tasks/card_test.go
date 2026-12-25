@@ -275,6 +275,23 @@ func TestWhatComesNext(t *testing.T) {
 	}
 }
 
+// 鲸鱼说英文的时候，缺东西的原因也认得出，不让它白做一次。
+func TestLackingSomethingIsKnownInEnglishToo(t *testing.T) {
+	for said, lacking := range map[string]bool{
+		"The statement is Password protected": true, "I can’t open the archive": true, "Couldn't read the sheet, it looks corrupted": true,
+		"report.csv was not found": true, "The scan is too blurry to make out": true, "The receipt is missing": true,
+		"The network dropped three times": false, "The tests failed": false,
+	} {
+		k := seeded(fake.TaskFailed)
+		k.Summary = said
+		tt, _ := card(t, &hands{}, k, false)
+		press(t, tt, k.Title+"，"+tasks.Word(k.Phase))
+		if _, ok := tt.AccessNamed("给它一份新的…"); ok != lacking {
+			t.Errorf("%q：认作缺东西的是 %v，应当是 %v", said, ok, lacking)
+		}
+	}
+}
+
 // 按了停就看得出正在停，不能再按第二下。
 func TestStoppingShows(t *testing.T) {
 	h := &hands{}

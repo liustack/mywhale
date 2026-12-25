@@ -4,12 +4,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 )
 
 // Tell 替你把一句话发出去，输入框里写了一半的不动。没发出去就说一声，返回 false。
 func (t *Thread) Tell(text string) bool {
 	if err := t.src.Send(t.Whale, Draft{Text: text}); err != nil {
-		kit.Tell("没发出去", err)
+		kit.Tell(locales.ChatUnsent(), err)
 		return false
 	}
 	t.ToLatest()

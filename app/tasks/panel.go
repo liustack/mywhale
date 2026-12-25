@@ -1,13 +1,13 @@
 package tasks
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -37,8 +37,8 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 		}
 		return len(ts.Get())
 	}
-	kit.SectionWith("长活", order, func(t Task) int64 { return t.ID }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) }, kit.SectionMore{Few: few}, func(t Task) {
-		kit.Line(t.Title+"，"+Word(t.Phase), theme.RowTall, func() { show(t.ID) }, func() {
+	kit.SectionWith(locales.TaskHeading(), order, func(t Task) int64 { return t.ID }, func(n int) string { return locales.TaskAll(n) }, kit.SectionMore{Few: few}, func(t Task) {
+		kit.Line(kit.Say(t.Title, Word(t.Phase)), theme.RowTall, func() { show(t.ID) }, func() {
 			kit.Two(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 					ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
@@ -52,9 +52,9 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 				line := Word(t.Phase)
 				switch {
 				case len(t.Left) > 0:
-					line = "停不掉，还在跑"
+					line = locales.TaskWontStop()
 				case t.Stopping:
-					line = "正在停"
+					line = locales.TaskStopping()
 				case t.Phase == Running && t.Doing != "":
 					line = t.Doing
 				}

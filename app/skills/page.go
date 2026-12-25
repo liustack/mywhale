@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -55,7 +56,7 @@ func (b *Cupboard) Page() *kit.Page {
 			if k, ok := b.find(b.at.Get()); ok {
 				return k.Title
 			}
-			return "技能"
+			return locales.SettingsSkills()
 		},
 		Follow: func() { b.beat.Follow(b.lib.Watch) },
 		Deep:   inside, Back: func() { b.Show(0) },
@@ -67,9 +68,9 @@ func (b *Cupboard) Page() *kit.Page {
 		},
 		Action: func() {
 			ui.Show(inside, func() {
-				kit.Button("编辑…", kit.Plain, func() { b.pen.edit(b.at.Peek()) })
+				kit.Button(locales.CommonEdit(), kit.Plain, func() { b.pen.edit(b.at.Peek()) })
 			}, func() {
-				ui.Show(func() bool { return len(b.all()) > 0 }, func() { kit.Button("新技能…", kit.Plain, b.pen.fresh) })
+				ui.Show(func() bool { return len(b.all()) > 0 }, func() { kit.Button(locales.SkillsNew(), kit.Plain, b.pen.fresh) })
 			})
 		},
 		Body: func() {
@@ -122,13 +123,13 @@ func whose(k Skill, uses []Use) kit.Mark {
 	}
 	switch {
 	case missed > 0:
-		return kit.Mark{Text: kit.Count1(missed) + " 头" + kit.NotInForce()}
+		return kit.Mark{Text: locales.SkillsMissed(missed)}
 	case k.Everyone && on == len(uses):
-		return kit.Mark{Text: "所有鲸鱼"}
+		return kit.Mark{Text: locales.SkillsForAll()}
 	case on == 0:
-		return kit.Mark{Text: "没开给谁"}
+		return kit.Mark{Text: locales.SkillsForNone()}
 	}
-	return kit.Mark{Text: kit.Count1(on) + " 头鲸鱼"}
+	return kit.Mark{Text: locales.SkillsForSome(on)}
 }
 
 // shelf 是一列技能，上面一个搜索框。
@@ -137,14 +138,14 @@ func (b *Cupboard) shelf() {
 		all, hits []Skill
 	}
 	have := ui.NewMemoFunc(func() seen { return seen{b.all(), b.lib.Search(b.query.Get())} }, nil)
-	kit.Leaf(b.list, "技能", func() {
+	kit.Leaf(b.list, locales.SettingsSkills(), func() {
 		ui.Show(func() bool { return len(have.Get().all) > 0 }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD)).Children(func() {
-				f := kit.SearchField(b.query, "搜索技能")
+				f := kit.SearchField(b.query, locales.SkillsSearch())
 				f.Style(s.Width(s.Fill))
 				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
 				ui.Show(func() bool { return len(have.Get().hits) > 0 }, func() {
-					kit.Group("", "技能是存下来反复用的做法。碰到该用的时候，鲸鱼自己会翻开来照着做。", func() {
+					kit.Group("", locales.SkillsDetail(), func() {
 						kit.Rows(func() []int64 {
 							var out []int64
 							for _, k := range have.Get().hits {
@@ -154,13 +155,13 @@ func (b *Cupboard) shelf() {
 						}, theme.MD, b.row)
 					})
 				}, func() {
-					ui.Text(func() string { return "没有提到「" + kit.Fold(b.query.Get(), 20) + "」的技能" }).
+					ui.Text(func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) }).
 						Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
 				})
 			})
 		}, func() {
-			kit.Blank("book.closed", "还没有技能", "把一套做法存下来，下次鲸鱼照着再做一遍。写周报、对账、发版前的检查，都合适。", func() {
-				kit.Button("新技能…", kit.Prominent, b.pen.fresh)
+			kit.Blank("book.closed", locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
+				kit.Button(locales.SkillsNew(), kit.Prominent, b.pen.fresh)
 			})
 		})
 	})
@@ -175,14 +176,14 @@ func (b *Cupboard) row(id int64) {
 		})
 		kit.Marked(mark)
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
-	}).Label(func() string { return whales.Say(k().Title, k().When, mark().Text) })
+	}).Label(func() string { return kit.Say(k().Title, k().When, mark().Text) })
 	if b.last == id {
 		b.last = 0
 		l.AutoFocus()
 	}
 	l.ContextMenu(func(m *ui.Menu) {
-		m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
-		m.Item("删掉技能").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
+		m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
+		m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
 	})
 }
 
@@ -192,8 +193,8 @@ func (b *Cupboard) mark(u Use) kit.Mark {
 	case Waiting:
 		return kit.Mark{Text: kit.NextTalk()}
 	case Failed:
-		return kit.Mark{Text: kit.NotInForce(), Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
-			kit.Tell("没成", b.lib.SetForWhale(u.Skill, u.Whale, true))
+		return kit.Mark{Text: kit.NotInForce(), Why: u.Why, Raw: u.Detail, Fix: locales.CommonTryAgain(), Do: func() {
+			kit.Tell(locales.CommonFailed(), b.lib.SetForWhale(u.Skill, u.Whale, true))
 		}}
 	}
 	return kit.Mark{}
@@ -210,13 +211,13 @@ func (b *Cupboard) open(id int64) {
 		return Use{Skill: id, Whale: whale, State: Off}
 	}
 	b.one.ScrollTo(0, 0)
-	kit.Leaf(b.one, "技能", func() {
-		kit.Group("什么时候用", "鲸鱼只凭这一句决定要不要翻开它。", func() {
+	kit.Leaf(b.one, locales.SettingsSkills(), func() {
+		kit.Group(locales.SkillsWhen(), locales.SkillsWhenDetail(), func() {
 			kit.Still(theme.Row, func() {
 				ui.Text(func() string { return k().When }).Style(theme.Body, theme.Passage, s.MinWidth(0)).Selectable()
 			})
 		})
-		kit.Group("开给哪些鲸鱼", "", func() {
+		kit.Group(locales.SkillsWho(), "", func() {
 			whales.Sharing{
 				All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
 				On:  func(whale int64) bool { return use(whale).State != Off },
@@ -227,16 +228,16 @@ func (b *Cupboard) open(id int64) {
 		ui.DynamicOn(func() time.Time { return k().Changed }, func(at time.Time) {
 			t, err := b.lib.Text(id)
 			if err != nil {
-				kit.Group("怎么做", "", func() { kit.Fact("exclamationmark.circle", "全文读不出来", err.Error(), nil) })
+				kit.Group(locales.SkillsHow(), "", func() { kit.Fact("exclamationmark.circle", locales.SkillsUnreadable(), err.Error(), nil) })
 				return
 			}
-			kit.Group("怎么做", kit.Day(at, b.now())+"改的，鲸鱼叫它 "+t.Name, func() {
+			kit.Group(locales.SkillsHow(), locales.SkillsHowDetail(kit.Day(at, b.now()), t.Name), func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD)).Children(func() {
 					markdown.View(t.Body, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 				})
 			})
 			if len(t.Files) > 0 {
-				kit.Group("随带的文件", "", func() {
+				kit.Group(locales.SkillsFiles(), "", func() {
 					for i, f := range t.Files {
 						if i > 0 {
 							kit.Rule(theme.Lead)
@@ -247,7 +248,7 @@ func (b *Cupboard) open(id int64) {
 			}
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button("删掉技能", kit.Plain, func() { b.drop(id) })
+			kit.Button(locales.SkillsDelete(), kit.Plain, func() { b.drop(id) })
 		})
 	})
 }
@@ -258,7 +259,7 @@ func attached(f File, drop func()) {
 		ui.Text(f.Path).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		ui.Text(kit.Bytes(int64(len(f.Content)))).Style(theme.Note, theme.Figures, s.Shrink(0))
 		if drop != nil {
-			kit.SmallButton("去掉", drop).Label("去掉 " + f.Path)
+			kit.SmallButton(locales.SkillsFileRemove(), drop).Label(locales.SkillsFileRemoveNamed(f.Path))
 		}
 	})
 }
@@ -269,25 +270,25 @@ func (b *Cupboard) drop(id int64) {
 	k := ui.Untrack(func() Skill { k, _ := b.find(id); return k })
 	t, err := b.lib.Text(id)
 	if err != nil {
-		kit.Tell("没删掉", err)
+		kit.Tell(locales.CommonNotDeleted(), err)
 		return
 	}
 	uses := slices.Clone(b.lib.Uses(id))
 	if err := b.lib.Delete(id); err != nil {
-		kit.Tell("没删掉", err)
+		kit.Tell(locales.CommonNotDeleted(), err)
 		return
 	}
 	b.last = 0
 	b.at.Set(0)
-	c.ToastAction("删掉了「"+k.Title+"」", "撤销", func() {
+	c.ToastAction(locales.CommonDeleted(k.Title), locales.CommonUndo(), func() {
 		back, err := b.lib.Create(t, k.Everyone)
 		if err != nil {
-			kit.Tell("没找回来", err)
+			kit.Tell(locales.CommonNotRestored(), err)
 			return
 		}
 		for _, u := range uses {
 			if u.Own {
-				kit.Tell("没找回来", b.lib.SetForWhale(back, u.Whale, u.State != Off))
+				kit.Tell(locales.CommonNotRestored(), b.lib.SetForWhale(back, u.Whale, u.State != Off))
 			}
 		}
 	})

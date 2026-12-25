@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 )
 
 // lately 是长活完了以后多久以内，鲸鱼最新那句说的还是这件事。
@@ -26,11 +27,13 @@ func (w *Window) doubt(k whales.Whale) string {
 	}
 	for _, e := range last.Evidence {
 		if !e.Verified {
-			what := map[string]string{"command": "命令", "link": "链接"}[e.Kind]
-			if what == "" {
-				what = "文件"
+			switch e.Kind {
+			case "command":
+				return locales.DoubtCommand()
+			case "link":
+				return locales.DoubtLink()
 			}
-			return "说做完了，" + what + "没核对上"
+			return locales.DoubtFile()
 		}
 	}
 	return ""

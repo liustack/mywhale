@@ -3,6 +3,7 @@ package app_test
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,8 +12,10 @@ import (
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -28,12 +31,93 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		show  func(t *testing.T, tag string) *ui.Tester
 		mixed bool // 画面里有假数据的中文，或者还没换完的部分，不查汉字
 	}
+	// pane 是设置里的一页。高 0 是窗口本来的高，change 改假数据，then 是打开以后再点几下。
+	// 用到 locales 里的名字要在开了窗口以后，那时才是这种语言。
+	pane := func(p app.Pane, h float32, mixed bool, change func(w *fake.World), then ...func(t *testing.T, d *drawer)) screen {
+		return screen{mixed: mixed, show: func(t *testing.T, tag string) *ui.Tester {
+			w := fake.New(func() time.Time { return noon }, 0)
+			if change != nil {
+				change(w)
+			}
+			d := prefs(t, prefsSetup{still: true, pane: p, world: w, h: h, lang: tag})
+			for _, step := range then {
+				step(t, d)
+				d.Advance(settle)
+			}
+			return d.Tester
+		}}
+	}
 	screens := map[string]screen{
 		"general": {show: func(t *testing.T, tag string) *ui.Tester {
 			return prefs(t, prefsSetup{pane: app.PaneGeneral, lang: tag}).Tester
 		}},
 		"general-largest": {show: func(t *testing.T, tag string) *ui.Tester {
 			return prefs(t, prefsSetup{pane: app.PaneGeneral, lang: tag, text: ui.NewSignal[float32](20), dark: true}).Tester
+		}},
+		// 设置里的几页。假数据里技能、连接器和鲸鱼的名字是中文，按名字点它们。
+		"notices":         pane(app.PaneNotices, 0, false, nil),
+		"notices-blocked": pane(app.PaneNotices, 0, false, (*fake.World).SilenceNotices),
+		"spending":        pane(app.PaneSpending, 0, true, nil),
+		"spending-empty":  pane(app.PaneSpending, 0, true, (*fake.World).Bare),
+		"spending-over": pane(app.PaneSpending, 0, true, func(w *fake.World) {
+			w.Spend(fake.Scout, "把近几年的论文全部读一遍", 21_300_000, 1_250_000)
+		}, func(t *testing.T, d *drawer) {
+			d.write(t, locales.SpendingField(locales.SpendingLimitTask()), "a lot")
+			d.Key(0, ui.KeyEnter)
+		}),
+		"skills":       pane(app.PaneSkills, 0, true, nil),
+		"skills-empty": pane(app.PaneSkills, 0, false, (*fake.World).Bare),
+		"skills-none": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.Key(ui.Cmd, ui.KeyF)
+			d.Type("zzz")
+		}),
+		"skill":     pane(app.PaneSkills, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "发布前检查") }),
+		"skill-new": pane(app.PaneSkills, 900, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsNew(), locales.CommonMore()) }),
+		"skill-unsaved": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, "周报", locales.CommonEdit())
+			d.Key(ui.Cmd, ui.KeyA)
+			d.Type("周报和月报")
+			d.do(t, locales.CommonCancel())
+		}),
+		"connectors":       pane(app.PaneConnectors, 0, true, nil),
+		"connectors-empty": pane(app.PaneConnectors, 0, false, (*fake.World).Bare),
+		"connector":        pane(app.PaneConnectors, 1240, true, nil, func(t *testing.T, d *drawer) { d.do(t, "任务清单") }),
+		"connector-broken": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本") }),
+		"connector-delete": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本", locales.ConnectorsDelete()) }),
+		"connector-new": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, locales.ConnectorsNew(), locales.CommonMore(), locales.ConnectorFormSecretAdd())
+		}),
+		"connector-new-program": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, locales.ConnectorsNew(), locales.ConnectorFormLocal(), locales.ConnectorFormSecretAdd())
+		}),
+		"browser":          pane(app.PaneBrowser, 1400, true, nil),
+		"browser-nochrome": pane(app.PaneBrowser, 900, true, (*fake.World).LoseChrome),
+		"computer":         pane(app.PaneComputer, 960, true, nil),
+		"computer-old":     pane(app.PaneComputer, 960, true, (*fake.World).AgeSystem),
+		"folders":          pane(app.PaneFolders, 0, true, nil),
+		"folders-empty":    pane(app.PaneFolders, 0, true, (*fake.World).Bare),
+		"skill-ask": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			return d.Tester
+		}},
+		"skill-draft": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
+			d.step(80)
+			return d.Tester
+		}},
+		"skill-fix": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
+			d.step(80)
+			d.Advance(time.Second)
+			d.tap(t, locales.CommonEdit())
+			return d.Tester
 		}},
 		"main": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			return open(t, setup{lang: tag, history: 40}).Tester
@@ -74,6 +158,162 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"update-broken": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			return updatingIn(t, tag, &updater{}, updates.News{Problem: "exit status 2", Backups: "/Users/you/Library/Application Support/mywhale/backups"}).Tester
 		}},
+	}
+	// 对话和它带出来的几页。窗口开得高，卡片都露着。
+	talk := func(t *testing.T, tag string, whale int64) *desk {
+		return open(t, setup{lang: tag, w: theme.WindowWidth, h: high, still: true, saved: app.Saved{Whale: whale}})
+	}
+	for name, whale := range map[string]int64{"main": fake.Main, "ledger": fake.Ledger, "writer": fake.Writer, "scout": fake.Scout, "keeper": fake.Keeper, "newborn": fake.Newborn} {
+		screens["chat-"+name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester { return talk(t, tag, whale).Tester }}
+	}
+	// 窗口最小、字号最大，输入区和卡片上的按钮放不放得下。
+	screens["chat-smallest"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		largest := theme.TextSizes[len(theme.TextSizes)-1]
+		return open(t, setup{lang: tag, w: theme.WindowMinWidth, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Writer, TextSize: largest}}).Tester
+	}}
+	screens["chat-steps"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Ledger)
+		d.click(t, locales.StepReadFailed("12 月对账单.pdf")) // 列表的行也叫这个名字，点里面那颗按钮
+		return d.Tester
+	}}
+	screens["thread"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.tap(t, strings.TrimRight(locales.ThreadGlance(4, ""), ".。 "))
+		return d.Tester
+	}}
+	screens["inbox"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.press(ui.Cmd|ui.Shift, ui.KeyI)
+		return d.Tester
+	}}
+	screens["files"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.command(t, "files")
+		return d.Tester
+	}}
+	screens["memories"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		// 右栏那一行的名字换没换成目录里的，都走得到。
+		name := locales.HandMemory()
+		if _, ok := d.starts(name); !ok {
+			name = "记忆"
+		}
+		d.tap(t, name)
+		d.tap(t, "预算上限 ¥12,000，超出要重新批")
+		return d.Tester
+	}}
+	screens["tidied"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := open(t, setup{lang: tag, history: 20, still: true})
+		d.command(t, "tidies")
+		return d.Tester
+	}}
+	// 主窗口里走得到的每一页：打开一头鲸鱼，做一两步。
+	at := func(whale int64, steps func(t *testing.T, d *desk)) screen {
+		return screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag, history: 40, saved: app.Saved{Whale: whale}})
+			steps(t, d)
+			return d.Tester
+		}}
+	}
+	command := func(id string) func(t *testing.T, d *desk) {
+		return func(t *testing.T, d *desk) {
+			if !d.command(t, id) {
+				t.Fatalf("%s 现在做不了", id)
+			}
+		}
+	}
+	screens["hello"] = at(fake.Newborn, func(*testing.T, *desk) {})
+	screens["jump"] = at(fake.Main, command("jump"))
+	screens["jump-found"] = at(fake.Main, func(t *testing.T, d *desk) {
+		command("jump")(t, d)
+		d.Advance(time.Second)
+		d.Type("周报")
+	})
+	screens["find"] = at(fake.Main, func(t *testing.T, d *desk) {
+		command("find")(t, d)
+		d.Advance(time.Second)
+		d.Type("周报")
+	})
+	screens["whale-new"] = at(fake.Main, command("new"))
+	screens["whale-edit"] = at(fake.Writer, command("rename"))
+	screens["leaf-thread"] = at(fake.Writer, command("aside"))
+	screens["leaf-files"] = at(fake.Main, command("files"))
+	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })
+	screens["leaf-skills"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
+	screens["leaf-connectors"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
+	screens["leaf-memory"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
+	// 长活的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
+	said := func(t *testing.T, tag string) {
+		apptest.In(t, tag)
+		ui.NewTester(func() {}, 1, 1).Close() // 上一张图的界面定过的语言还记着，清掉
+	}
+	tall := func(t *testing.T, tag string, whale int64) *desk {
+		said(t, tag)
+		return open(t, setup{w: theme.WindowWidth, h: high, still: true, lang: tag, saved: app.Saved{Whale: whale}})
+	}
+	// unfold 点开对话里那张完了的卡片。右栏里有一行同名的，不点它。
+	unfold := func(t *testing.T, d *desk, id int64) {
+		t.Helper()
+		k, _ := d.world.Services().Tasks.Task(id)
+		for _, at := range d.named(ui.RoleButton, kit.Say(k.Title, k.Word())) {
+			if at.X < theme.WindowWidth-theme.InspectorWidth {
+				d.ClickAt(at)
+				d.Advance(settle)
+				return
+			}
+		}
+		t.Fatalf("对话里没有长活 %d 的卡片", id)
+	}
+	for name, c := range map[string]struct {
+		whale int64
+		open  []int64
+	}{
+		"tasks-running": {whale: fake.Scout},
+		"tasks-checked": {fake.Main, []int64{fake.TaskRelease}},
+		"tasks-claimed": {fake.Linguist, []int64{fake.TaskClaimed}},
+		"tasks-failed":  {fake.Ledger, []int64{fake.TaskFailed, fake.TaskLost}},
+		"tasks-asking":  {whale: fake.Keeper},
+	} {
+		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := tall(t, tag, c.whale)
+			for _, id := range c.open {
+				unfold(t, d, id)
+			}
+			return d.Tester
+		}}
+	}
+	routine := func(name string, whale int64, do func(t *testing.T, d *desk)) {
+		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			said(t, tag)
+			d := open(t, setup{still: true, lang: tag, saved: app.Saved{Whale: whale}})
+			do(t, d)
+			d.Advance(settle)
+			return d.Tester
+		}}
+	}
+	routine("routine-detail", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "看夜里的构建") })
+	routine("routine-over", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "Release Notes Digest") })
+	routine("routine-delete", fake.Keeper, func(t *testing.T, d *desk) {
+		d.tap(t, "看夜里的构建")
+		d.tap(t, locales.RoutineDelete())
+	})
+	routine("routine-edit", fake.Keeper, func(t *testing.T, d *desk) {
+		d.tap(t, "Release Notes Digest")
+		d.tap(t, locales.RoutineRaise())
+	})
+	for name, rhythm := range map[string]func() string{
+		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
+		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,
+	} {
+		routine(name, fake.Keeper, func(t *testing.T, d *desk) {
+			d.tap(t, locales.RoutineAdd())
+			if rhythm != nil {
+				d.tap(t, locales.RoutineFormWhen())
+				if err := d.ChooseMenuItem(rhythm()); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {

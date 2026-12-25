@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -19,12 +20,12 @@ func RequestCard(r Request, desk Desk, fresh bool, still func()) {
 		settled(r, desk, fresh)
 		return
 	}
-	kit.Card(func() { request(r, desk, still) }).Role(ui.RoleGroup).Label("等你批准：" + r.Title)
+	kit.Card(func() { request(r, desk, still) }).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title))
 }
 
 // RequestPart 是长活卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
 func RequestPart(r Request, desk Desk, still func()) {
-	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label("等你批准：" + r.Title).Children(func() { request(r, desk, still) })
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title)).Children(func() { request(r, desk, still) })
 }
 
 // request 是一张还没定的审批里的那些行。
@@ -42,8 +43,8 @@ func request(r Request, desk Desk, still func()) {
 	if r.Opaque {
 		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
-			kit.Two(func() { ui.Text("看不到它具体要做什么").Style(theme.Body) },
-				func() { ui.Text("拿不准就拒绝，再问它打算做什么。").Style(theme.Note) })
+			kit.Two(func() { ui.Text(locales.ApprovalOpaque).Style(theme.Body) },
+				func() { ui.Text(locales.ApprovalOpaqueDetail).Style(theme.Note) })
 		})
 	}
 	for i := range r.Changes {
@@ -63,21 +64,21 @@ func request(r Request, desk Desk, still func()) {
 	kit.Rule(theme.Lead)
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
-		approve := func() { kit.Tell("没成", desk.Approve(r.ID)) }
-		kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
+		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
+		kit.Button(locales.ApprovalDeny(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 		switch {
 		case removes(r):
-			kit.Delete("批准", about(r), approve)
+			kit.Delete(locales.ApprovalApprove(), about(r), approve)
 		case r.Opaque:
-			kit.Button("批准", kit.Plain, approve)
+			kit.Button(locales.ApprovalApprove(), kit.Plain, approve)
 		default:
-			kit.Button("批准", kit.Prominent, approve)
+			kit.Button(locales.ApprovalApprove(), kit.Prominent, approve)
 		}
 	})
 }
 
 // about 是这张审批在数标记时叫什么。
-func about(r Request) string { return "审批 " + strconv.FormatInt(r.ID, 10) }
+func about(r Request) string { return "request " + strconv.FormatInt(r.ID, 10) }
 
 func removes(r Request) bool {
 	for _, c := range r.Changes {
@@ -111,16 +112,16 @@ func where(dir string) {
 
 // settled 是定了以后的一行：定了什么、是哪一件。
 func settled(r Request, desk Desk, fresh bool) {
-	icon, word := "", "已批准"
+	icon, word := "", locales.ApprovalApproved()
 	switch r.Verdict {
 	case Denied:
-		icon, word = "xmark.circle.fill", "已拒绝"
+		icon, word = "xmark.circle.fill", locales.ApprovalDenied()
 	case Lapsed:
-		icon, word = "clock.badge.xmark.fill", "作废了"
+		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
 	}
 	outcome(icon, fresh, word, r.Title, func() {
 		if r.Again {
-			kit.Button("再批准", kit.Quiet, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+			kit.Button(locales.ApprovalAgain(), kit.Quiet, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
 		}
 	})
 }
@@ -157,12 +158,11 @@ func diffOf(c Change) *editor.DiffState {
 
 // unchanged 是没改的几行收成的一行，和卡片里别的行一样平，点一下全展开。
 func unchanged(sep ui.Element, d *editor.DiffSeparator) {
-	what := strconv.Itoa(d.Lines) + " 行没变"
 	sep.Children(func() {
-		kit.RingInside(ui.ButtonBase().Label("展开"+what).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
+		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
 			Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
-				ui.Text(what).Style(theme.Note, theme.Figures)
+				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)
 			})
 	})
 }
@@ -183,9 +183,9 @@ func change(c Change, start bool, still func()) {
 		})
 		switch {
 		case c.New:
-			ui.Text("新文件").Style(theme.Note, s.Shrink(0))
+			ui.Text(locales.ApprovalNewFile).Style(theme.Note, s.Shrink(0))
 		case c.Removed:
-			ui.Text("删掉").Style(theme.Note, s.Shrink(0))
+			ui.Text(locales.ApprovalDeletedFile).Style(theme.Note, s.Shrink(0))
 		}
 		count := func(sign string, n int) {
 			if n > 0 {
@@ -196,7 +196,7 @@ func change(c Change, start bool, still func()) {
 		count("−", gone)
 	}).Expanded(open)
 	ui.Show(open, func() {
-		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(name + " 的改动").Children(func() {
+		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
 			ui.DynamicOn(theme.Ratio, func(by float32) {
 				d.Font.Size = theme.SizeCode * by
 				editor.DiffView(d).Style(s.Width(s.Fill))

@@ -77,8 +77,8 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 	return blue, bai, pretend.Replace(strings.ReplaceAll(said.String(), r.Dir, "DIR"))
 }
 
-// pretend 去掉假的 dsh 和起长活的帮手自己写的中文，和动作的动词：那是 verbs 里的。
-var pretend = strings.NewReplacer("，放后台", "", "放后台了", "", "做好了", "", "把", "", "这件事做完", "", "运行", "")
+// pretend 去掉假的 dsh 和起长活的帮手自己写的中文。
+var pretend = strings.NewReplacer("，放后台", "", "放后台了", "", "做好了", "", "把", "", "这件事做完", "")
 
 // 送给鲸鱼的话不跟着界面走：换一种语言把同样的事做一遍，鲸鱼听到的一个字不差，里面也没有我们写的中文。
 func TestWhalesHearTheSameInEveryLanguage(t *testing.T) {
@@ -131,7 +131,10 @@ func TestNothingIsLeftInChinese(t *testing.T) {
 		for _, id := range []int64{blue, bai} {
 			for _, e := range r.sv.Conversations.Entries(id, 0, 200) {
 				switch e.Kind {
-				case chat.Tool: // 每一步的说法归对话那边
+				case chat.Tool:
+					for _, s := range e.Activity.Steps {
+						check("动作", s.Do.Word(), s.Object)
+					}
 				case chat.Handoff:
 					check("交接", e.Handover.What, e.Handover.Reason)
 				case chat.Approval:
@@ -147,7 +150,7 @@ func TestNothingIsLeftInChinese(t *testing.T) {
 				}
 			}
 			for _, x := range r.sv.Routines.Routines(id) {
-				check("例行任务", x.Last)
+				check("例行任务", x.When, x.Last)
 				runs, err := r.sv.Routines.Runs(x.ID)
 				r.must(err)
 				for _, one := range runs {

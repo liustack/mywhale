@@ -176,6 +176,8 @@ func TestAnswersAreMatchedOneByOne(t *testing.T) {
 // 每天隔一会儿一次的，不用再说「每天」。这靠的是 cron，不是比那两个字。
 func TestSchedulesInBothLanguages(t *testing.T) {
 	for expr, want := range map[string][2]string{
+		"0 9 * * *":       {"每天 09:00", "Every day at 9:00 AM"},
+		"0 9 * * 1,3":     {"每周一、三 09:00", "Every Mon, Wed at 9:00 AM"},
 		"*/10 * * * *":    {"每 10 分钟", "Every 10 minutes"},
 		"0 * * * *":       {"每小时整点", "Every hour, on the hour"},
 		"0 * * * 1-5":     {"每个工作日 每小时整点", "Every weekday: Every hour, on the hour"},
