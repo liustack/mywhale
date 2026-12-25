@@ -2,6 +2,7 @@ package connector_test
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -92,6 +93,9 @@ func TestForWhaleFollowsTheSwitches(t *testing.T) {
 	}
 	if got := of(orange); got != nil {
 		t.Fatalf("orange has %v", got)
+	}
+	if got, err := f.s.Switches(ctx, private.ID); err != nil || !maps.Equal(got, map[int64]bool{blue: true}) {
+		t.Fatalf("switches = %v, %v", got, err)
 	}
 	wantErr(t, f.s.SetEveryone(ctx, 99, true), connector.ErrNotFound)
 	wantErr(t, f.s.SetWhale(ctx, 99, blue, true), connector.ErrNotFound)
