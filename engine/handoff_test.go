@@ -3,6 +3,7 @@ package engine_test
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -262,11 +263,12 @@ func TestAStopBeforeTheRequestArrives(t *testing.T) {
 // neither would ever go on.
 func TestAskingAWhaleThatWaitsForARestart(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		a, b := w.NewWhale("小蓝", ""), int64(0)
-		w.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b, "还剩几箱")(t) }, says("他说三箱"))
+		// The turn runs elsewhere and reads who to ask only a minute in.
+		a, b := w.NewWhale("小蓝", ""), new(atomic.Int64)
+		w.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b.Load(), "还剩几箱")(t) }, says("他说三箱"))
 		w.Say(a, "问问小白")
-		b = apart(w, "小白") // the other one is at work, so there is no restart yet
-		w.Dsh.Play(b, says("三箱"))
+		b.Store(apart(w, "小白")) // the other one is at work, so there is no restart yet
+		w.Dsh.Play(b.Load(), says("三箱"))
 		starts := len(w.Dsh.Starts())
 		w.Sleep(2 * time.Minute)
 		contains(t, "the one who asked", chat(w, a), "handoff done: 三箱", "whale done: 他说三箱")
@@ -278,15 +280,15 @@ func TestAskingAWhaleThatWaitsForARestart(t *testing.T) {
 
 func TestATaskAsksAWhaleThatWaitsForARestart(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		a, b := w.NewWhale("小蓝", ""), int64(0)
-		k := w.StartTask(a, "盘点", func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b, "还剩几箱")(t) }, func(t *enginetest.Turn) {
+		a, b := w.NewWhale("小蓝", ""), new(atomic.Int64)
+		k := w.StartTask(a, "盘点", func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b.Load(), "还剩几箱")(t) }, func(t *enginetest.Turn) {
 			if !strings.Contains(t.Prompt.Text, "三箱") {
 				panic(t.Prompt.Text)
 			}
 			t.Done("盘好了")
 		})
-		b = apart(w, "小白")
-		w.Dsh.Play(b, says("三箱"))
+		b.Store(apart(w, "小白"))
+		w.Dsh.Play(b.Load(), says("三箱"))
 		starts := len(w.Dsh.Starts())
 		w.Sleep(2 * time.Minute)
 		phase(t, w, k.ID, engine.TaskClaimed)
