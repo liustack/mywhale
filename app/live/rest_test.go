@@ -146,6 +146,10 @@ func TestLapsedApprovalCanBeApprovedOnceMore(t *testing.T) {
 			t.Errorf("对话是\n%s", got)
 		}
 		v.same(r, id)
+		r.again(r.Restart)
+		if card = r.watch(id, 100).all()[2].Request; card.Verdict != approvals.Approved || card.Again {
+			t.Errorf("重开以后卡片是 %+v", card)
+		}
 	})
 }
 

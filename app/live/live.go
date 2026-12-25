@@ -52,7 +52,6 @@ type Live struct {
 	talks  map[int64]*talk
 	status map[int64]engine.Status
 	asks   map[int64]*approvals.Request // 等着定的审批，要改的文件是它来问的那一刻读的
-	redone map[int64]bool               // 作废以后又批准过的审批
 	broken map[string]bool              // 正读不出来的东西，只说一次
 
 	// mu 只护着下面这几份列表，拿着它不做别的事。
@@ -77,7 +76,7 @@ func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{},
-		redone: map[int64]bool{}, broken: map[string]bool{},
+		broken:  map[string]bool{},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
 	}
 	l.ctx, l.cancel = context.WithCancel(context.Background())

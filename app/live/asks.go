@@ -31,11 +31,7 @@ func (d desk) Approve(id int64) error {
 		return err
 	}
 	defer done()
-	if err := d.l.eng.Approve(d.l.ctx, id); err != nil {
-		return plain(err)
-	}
-	d.l.approvedAgain(id)
-	return nil
+	return plain(d.l.eng.Approve(d.l.ctx, id))
 }
 
 func (d desk) Deny(id int64) error {
@@ -60,17 +56,6 @@ func (d desk) Answer(id int64, picked int, reply string) error {
 	return plain(d.l.eng.Answer(d.l.ctx, id, reply))
 }
 
-// approvedAgain 记下一张作废的又批准了。引擎不发事件也不留记号，只能自己记着，
-// 重开以后按钮会再出现，再按会说已经批准过了。
-func (l *Live) approvedAgain(id int64) {
-	l.turn.Lock()
-	defer l.turn.Unlock()
-	l.redone[id] = true
-	for _, t := range l.talks {
-		t.change()
-	}
-}
-
 var verdicts = map[engine.AskStatus]approvals.Verdict{
 	approval.Pending: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
 	approval.Cancelled: approvals.Lapsed, approval.Expired: approvals.Lapsed,
@@ -91,7 +76,7 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 	r := l.lay(a, false)
 	r.Verdict = verdicts[a.Status]
 	r.Again = a.Status == approval.Expired && !a.Unseen
-	if l.redone[a.ID] {
+	if a.Reapproved {
 		r.Verdict, r.Again = approvals.Approved, false
 	}
 	return &r
