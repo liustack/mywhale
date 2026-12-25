@@ -176,6 +176,8 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	in(TaskSurvey, 40*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Verb: "读", Object: "13 份更新说明", Took: 9 * time.Second}, {Verb: "写", Object: "摘记.md", Took: time.Second}}}})
 	in(TaskSurvey, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完 13 篇，共同点有三条：\n\n1. 第一句就说**你会少遇到什么麻烦**。\n2. 会丢数据的修复放最前面。\n3. 不写「若干优化」。\n\n有两篇结论相反，先都留着。"})
 	in(TaskSurvey, time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Verb: "读", Object: "第 14 份"}}}})
+	in(TaskStuck, 99*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先数了一遍，一共 1,914 页。整站拉下来再分。"})
+	in(TaskStuck, 95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Verb: "运行", Object: "wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}}}})
 	in(TaskAsking, 5*time.Hour, chat.Entry{Kind: chat.Whale, Text: "4 次失败里 3 次是同一个原因：磁盘满了。"})
 	in(TaskAsking, 4*time.Hour, chat.Entry{Kind: chat.Approval, Request: &asks})
 	in(TaskRelease, 40*time.Minute, chat.Entry{Kind: chat.Whale, Text: "草稿和测试报告对完了，7 个修复逐条列出来。"})

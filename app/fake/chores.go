@@ -115,7 +115,18 @@ func (w *World) plan(r *routines.Routine) {
 			r.Next = p.At
 		}
 	default:
-		for r.Next = p.At; !r.Next.After(now); {
+		on := func(t time.Time) bool {
+			switch day := int(t.Weekday()); p.Rhythm {
+			case routines.Workdays:
+				return day != 0 && day != 6
+			case routines.Weekly:
+				return slices.Contains(p.Days, day)
+			case routines.Monthly:
+				return t.Day() == p.Date
+			}
+			return true
+		}
+		for r.Next = p.At; !r.Next.After(now) || !on(r.Next); {
 			r.Next = r.Next.AddDate(0, 0, 1)
 		}
 	}
@@ -137,7 +148,8 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		w.runs[id] = runs
 	}
 	ran := func(d time.Duration, st routines.Status, cause routines.Cause, spent int64, line string) routines.Run {
-		return routines.Run{Due: ago(d), Started: ago(d), Ended: ago(d - 3*time.Minute), Status: st, Cause: cause, Spent: spent, Line: line}
+		at := ago(d).Truncate(time.Hour)
+		return routines.Run{Due: at, Started: at, Ended: at.Add(3 * time.Minute), Status: st, Cause: cause, Spent: spent, Line: line}
 	}
 	skipped := func(d time.Duration, st routines.Status, missed int, line string) routines.Run {
 		return routines.Run{Due: ago(d), Status: st, Cause: routines.Scheduled, Missed: missed, Line: line}
