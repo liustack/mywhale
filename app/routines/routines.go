@@ -1,20 +1,27 @@
 // Package routines 是例行任务：到点或某件事发生时鲸鱼自己去做的事。
 package routines
 
-import "time"
+import (
+	"time"
 
-// Trigger 说什么时候做，三样只填一样。
+	"github.com/liustack/mywhale/locales"
+)
+
+// Trigger 说什么时候做。Cron、At、Folder 只填一样。
 type Trigger struct {
 	Cron    string    // 五段的 cron，照 Spec.Timezone 的钟点
 	At      time.Time // 只做一次
 	Folder  string    // 这个文件夹里有文件变了，只在应用开着时有效，不看子文件夹
 	Pattern string    // 只看名字像这样的文件，比如 *.pdf，空着是全部
+	Once    bool      // 等到头一批文件就算办完，只和 Folder 一起
+	Until   time.Time // 最晚等到什么时候，零值是一直等。有它就有 Once
 }
 
-// Spec 是一件例行任务里你能定的那些。
+// Spec 是一件例行任务里你能定的那些。Prompt 和 Remind 只填一样，填 Remind 的是提醒。
 type Spec struct {
 	Title    string
 	Prompt   string // 到时候跟鲸鱼说的话
+	Remind   string // 到时候跟你说的话。谁都不用干活，不花钱，错过了总会补
 	Trigger  Trigger
 	Timezone string        // 空着就用这台电脑的
 	Limit    int64         // 一次最多用多少 token，0 是照设置里的
@@ -26,7 +33,7 @@ type Routine struct {
 	ID     int64
 	Whale  int64
 	Title  string
-	When   string    // 每个工作日 09:00
+	When   string    // 每个工作日 09:00，提醒 · 每周五 17:00
 	Next   time.Time // 没有下一次就是零值：停着，盯着文件夹，或者只做一次的已经做过
 	Last   string    // 上一次的结果，一句话
 	LastOK bool
@@ -34,6 +41,14 @@ type Routine struct {
 	Paused bool
 	Spec   Spec
 	Entry  int64 // 你在哪一句话里要的，0 是自己建的
+}
+
+// Called 是一件例行任务什么时候做的说法，是提醒的先说它是提醒。
+func Called(s Spec, when string) string {
+	if s.Remind == "" {
+		return when
+	}
+	return locales.WhenReminder(when)
 }
 
 // Status 是一次做得怎么样。取值和 routine 包一致。
@@ -85,7 +100,7 @@ type Book interface {
 	SetPaused(id int64, on bool) error
 	// Delete 连同每次的记录一起删。正在做的那次接着做完。
 	Delete(id int64) error
-	// RunNow 现在就做一次，停着的也行，原来的时间不变。
+	// RunNow 现在就做一次，停着的也行，原来的时间不变。提醒没有这一说。
 	RunNow(id int64) error
 	// Runs 是每次的记录，新的在前。
 	Runs(id int64) ([]Run, error)

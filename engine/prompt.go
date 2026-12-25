@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
@@ -179,6 +180,9 @@ type Note struct {
 	You string
 	// News is what came of things the whale set going, a text for each.
 	News []string
+	// Now is the time of the message. It goes with the news, which the user may
+	// answer with "in half an hour".
+	Now time.Time
 	// Changes are memories changed by others, or in a long task of its own,
 	// since the whale last looked.
 	Changes []memory.Change
@@ -240,7 +244,7 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 	}
 	if len(n.News) > 0 {
-		add("Since your last turn. The user has seen all of this in the chat, so do not repeat it unless it helps:\n%s", strings.Join(n.News, "\n"))
+		add("Since your last turn. It is %s now. The user has seen all of this in the chat, so do not repeat it unless it helps:\n%s", when(n.Now), strings.Join(n.News, "\n"))
 	}
 	if len(n.Changes) > 0 {
 		var b strings.Builder
@@ -399,6 +403,29 @@ func taskNews(o Outcome) string {
 		how = "ended as " + strconv.Quote(string(o.Phase))
 	}
 	return fmt.Sprintf("- Your long task #%d, %q, %s. What came of it:\n%s", o.TaskID, oneLine(o.Title), how, quoted(OutcomeText(o)))
+}
+
+// remindedText tells the whale what a routine told the user itself: a reminder,
+// or that no files came in time.
+func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string {
+	at := r.DueAt.In(loc).Format("Mon 2006-01-02 15:04")
+	from := fmt.Sprintf("routine #%d, %q", def.ID, oneLine(def.Title))
+	if r.Trigger == routine.TriggerNothing {
+		return fmt.Sprintf("- %s: the app told the user that no new file had come to %s by then. That was %s, and it is over. It was to do this once a file came:\n%s",
+			at, pathText(def.Trigger.Watch.Path), from, quoted(cut(def.Prompt, openText)))
+	}
+	late := ""
+	if r.Trigger == routine.TriggerCatchUp {
+		late = " That came late, once the app was open and the computer awake again."
+		if r.Missed > 0 {
+			late += fmt.Sprintf(" Times before it that were missed as well: %d.", r.Missed)
+		}
+	}
+	often := "It was for one time and is over."
+	if def.Trigger.At.IsZero() {
+		often = "It repeats, and only its last time is told here."
+	}
+	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
 }
 
 // OutcomeText says how a long task ended.

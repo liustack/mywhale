@@ -65,6 +65,20 @@ func TestCreateRejectsBadDefinitions(t *testing.T) {
 		{"pattern without folder", func(s *routine.Spec) { s.Trigger = routine.Trigger{Watch: routine.Watch{Pattern: "*"}} }, routine.ErrTrigger},
 		{"bad pattern", func(s *routine.Spec) { s.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/a", Pattern: "["}} }, routine.ErrTrigger},
 		{"once in the past", func(s *routine.Spec) { s.Trigger = routine.Trigger{At: start} }, routine.ErrPast},
+		{"reminder with a prompt", func(s *routine.Spec) { s.Remind = "call" }, routine.ErrReminder},
+		{"reminder for a folder", func(s *routine.Spec) {
+			s.Prompt, s.Remind, s.Trigger = "", "call", routine.Trigger{Watch: routine.Watch{Path: "/a"}}
+		}, routine.ErrReminder},
+		{"reminder with a token cap", func(s *routine.Spec) { s.Prompt, s.Remind, s.TokenCap = "", "call", 1 }, routine.ErrReminder},
+		{"reminder that goes stale", func(s *routine.Spec) { s.Prompt, s.Remind, s.StaleAfter = "", "call", time.Hour }, routine.ErrReminder},
+		{"once by the clock", func(s *routine.Spec) { s.Trigger.Once = true }, routine.ErrWatchOnly},
+		{"until by the clock", func(s *routine.Spec) { s.Trigger.Until = start.Add(time.Hour) }, routine.ErrWatchOnly},
+		{"until without once", func(s *routine.Spec) {
+			s.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/a"}, Until: start.Add(time.Hour)}
+		}, routine.ErrWatchOnly},
+		{"until in the past", func(s *routine.Spec) {
+			s.Trigger = routine.Trigger{Watch: routine.Watch{Path: "/a"}, Once: true, Until: start}
+		}, routine.ErrPast},
 		{"garbage", func(s *routine.Spec) { s.Trigger.Cron = "soon" }, routine.ErrCron},
 		{"six fields", func(s *routine.Spec) { s.Trigger.Cron = "0 0 9 * * *" }, routine.ErrCron},
 		{"descriptor", func(s *routine.Spec) { s.Trigger.Cron = "@daily" }, routine.ErrCron},

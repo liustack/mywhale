@@ -158,6 +158,10 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		at INTEGER NOT NULL
 	)`,
 	`CREATE INDEX engine_trash_whale ON engine_trash (whale_id, id)`,
+}}, {ID: "engine/0012-reminded", Stmts: []string{
+	// The routine that told the user something itself. Only the last time of
+	// each waits for the whale. 0 is news of anything else.
+	`ALTER TABLE engine_news ADD COLUMN routine_id INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -272,6 +276,21 @@ type newsRow struct {
 func (s store) addNews(ctx context.Context, whaleID int64, text string, outside bool) error {
 	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
 	return err
+}
+
+// addReminded is addNews for what a routine told the user itself. It takes the
+// place of what the same one told before, so that a daily reminder does not
+// pile up while the user is away, and one that is told again after a crash is
+// there once.
+func (s store) addReminded(ctx context.Context, whaleID, routineID int64, text string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM engine_news WHERE routine_id = ?`, routineID); err != nil {
+			return err
+		}
+		// These are words the user was shown, not something the whale has read.
+		_, err := tx.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside, routine_id) VALUES (?, ?, 0, ?)`, whaleID, text, routineID)
+		return err
+	})
 }
 
 func (s store) news(ctx context.Context, whaleID int64) ([]newsRow, error) {

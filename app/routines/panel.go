@@ -87,7 +87,9 @@ func (d *Desk) toggle(now func() Routine) {
 }
 
 func (d *Desk) menu(m *ui.Menu, r Routine) {
-	m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+	if r.Spec.Remind == "" {
+		m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+	}
 	turn := locales.RoutineTurnOff()
 	if r.Paused {
 		turn = locales.RoutineTurnOn()

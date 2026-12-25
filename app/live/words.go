@@ -248,6 +248,8 @@ var said = []struct {
 	{routine.ErrEmpty, locales.ErrorRoutineEmpty},
 	{routine.ErrTimezone, locales.ErrorZone},
 	{routine.ErrTrigger, locales.ErrorTrigger},
+	{routine.ErrWatchOnly, locales.ErrorTrigger},
+	{routine.ErrReminder, locales.ErrorReminder},
 	{routine.ErrCron, locales.ErrorCron},
 	{routine.ErrTooOften, locales.ErrorTooOften},
 	{routine.ErrPast, locales.ErrorPast},

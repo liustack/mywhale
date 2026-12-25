@@ -1,6 +1,7 @@
 package routines
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -95,9 +96,19 @@ func (d *Desk) form(panel ui.Element) {
 	}
 	panel.Label(heading)
 	p := PlanOf(was.Spec.Trigger, d.Now())
-	title, prompt, wrong := ui.NewSignal(was.Spec.Title), ui.NewSignal(was.Spec.Prompt), ui.NewSignal("")
+	const work, remind = 0, 1
+	kind := ui.NewSignal(work)
+	if was.Spec.Remind != "" {
+		kind = ui.NewSignal(remind)
+	}
+	reminds := func() bool { return kind.Get() == remind }
+	title, prompt, wrong := ui.NewSignal(was.Spec.Title), ui.NewSignal(cmp.Or(was.Spec.Remind, was.Spec.Prompt)), ui.NewSignal("")
 	rhythm, at, days := ui.NewSignal(p.Rhythm), ui.NewSignal(p.At), ui.NewSignalFunc(p.Days, nil)
 	date, every, folder, pattern := ui.NewSignal(p.Date), ui.NewSignal(p.Every), ui.NewSignal(p.Folder), ui.NewSignal(p.Pattern)
+	single, ends, until := ui.NewSignal(p.Single), ui.NewSignal(!p.Until.IsZero()), ui.NewSignal(p.Until)
+	if p.Until.IsZero() {
+		until = ui.NewSignal(d.Now().Truncate(time.Hour).Add(2 * time.Hour))
+	}
 	steps := []int64{100_000, 200_000, 500_000, 1_000_000, 3_000_000, 10_000_000}
 	most := was.Spec.Limit
 	if d.raise {
@@ -110,7 +121,11 @@ func (d *Desk) form(panel ui.Element) {
 	}
 	limit, stale := ui.NewSignal(most), ui.NewSignal(was.Spec.Stale)
 	plan := func() Plan {
-		return Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Cron: p.Cron}
+		now := Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Single: single.Get(), Cron: p.Cron}
+		if now.Single && ends.Get() {
+			now.Until = until.Get()
+		}
+		return now
 	}
 	ready := func() bool {
 		now := plan()
@@ -123,6 +138,9 @@ func (d *Desk) form(panel ui.Element) {
 		spec := Spec{Title: strings.TrimSpace(title.Peek()), Prompt: strings.TrimSpace(prompt.Peek()), Trigger: ui.Untrack(plan).Trigger(), Timezone: was.Spec.Timezone, Limit: limit.Peek(), Stale: stale.Peek()}
 		if spec.Trigger.Folder != "" {
 			spec.Stale = 0 // 盯文件夹的说不上错过
+		}
+		if ui.Untrack(reminds) { // 不花钱，错过了总会补
+			spec.Remind, spec.Prompt, spec.Limit, spec.Stale = spec.Prompt, "", 0, 0
 		}
 		made, err := was, error(nil)
 		if fresh {
@@ -144,13 +162,32 @@ func (d *Desk) form(panel ui.Element) {
 		kit.Slot(locales.CommonFieldName(), "", func() {
 			kit.Field(title, locales.RoutineFormNameHint()).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
 		})
-		kit.Slot(locales.RoutineFormWhat(), "", func() {
-			kit.Area(prompt, locales.RoutineFormWhatHint(), theme.AreaMiddle).Label(locales.RoutineFormWhat)
+		kit.Slot(locales.RoutineFormKind(), "", func() {
+			ui.Row().Children(func() {
+				kit.Segments(kind, locales.RoutineFormKind(), locales.RoutineFormWork(), locales.RoutineReminder())
+			})
+		})
+		ui.Effect(func() {
+			if reminds() && rhythm.Peek() == OnChange {
+				rhythm.Set(Daily) // 提醒只按时间来
+			}
+		})
+		ui.DynamicOn(reminds, func(reminds bool) {
+			words, hint := locales.RoutineFormWhat, locales.RoutineFormWhatHint()
+			if reminds {
+				words, hint = locales.RoutineFormRemind, ""
+			}
+			kit.Slot(words(), "", func() {
+				kit.Area(prompt, hint, theme.AreaMiddle).Label(words)
+			})
 		})
 		kit.Slot(locales.RoutineFormWhen(), "", func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				kit.PopUp(locales.RoutineFormWhen(), func() string { return called(rhythm.Get(), p) }, func(m *ui.Menu) {
 					for _, r := range rhythms {
+						if kind.Peek() == remind && r.is == OnChange {
+							continue
+						}
 						kit.Pick(m, r.name(), rhythm.Peek() == r.is, func() { rhythm.Set(r.is) })
 					}
 					if p.Rhythm == Written {
@@ -168,34 +205,44 @@ func (d *Desk) form(panel ui.Element) {
 				}
 			})
 		})
-		kit.Slot(locales.RoutineFormMost(), "", func() {
-			kit.PopUp(locales.RoutineFormMost(), func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
-				all := append([]int64{0}, steps...)
-				if !slices.Contains(all, limit.Peek()) {
-					all = append(all, limit.Peek())
-					slices.Sort(all)
-				}
-				for _, v := range all {
-					kit.Pick(m, d.Cap(v), limit.Peek() == v, func() { limit.Set(v) })
-				}
+		ui.Show(func() bool { return rhythm.Get() == OnChange }, func() {
+			kit.Slot(locales.RoutineFormSingle(), "", func() {
+				ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center)).Children(func() {
+					kit.Toggle(single, locales.RoutineFormSingle(), func() {})
+				})
 			})
-			ui.DynamicOn(func() string { return worth(d.limit(limit.Get()), d.Typical()) }, func(text string) {
-				if text != "" {
-					ui.Text(text).Style(theme.Note, s.LineHeight(theme.LeadPassage))
-				}
-			})
+			ui.Show(single.Get, func() { d.latest(ends, until) })
 		})
-		ui.Show(func() bool { return rhythm.Get() != OnChange }, func() {
-			kit.Slot(locales.RoutineFormMissed(), "", func() {
-				kit.PopUp(locales.RoutineFormMissed(), func() string { return Late(stale.Get()) }, func(m *ui.Menu) {
-					steps := []time.Duration{0, time.Hour, 6 * time.Hour, 24 * time.Hour}
-					if !slices.Contains(steps, stale.Peek()) {
-						steps = append(steps, stale.Peek())
-						slices.Sort(steps)
+		ui.Show(func() bool { return !reminds() }, func() {
+			kit.Slot(locales.RoutineFormMost(), "", func() {
+				kit.PopUp(locales.RoutineFormMost(), func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
+					all := append([]int64{0}, steps...)
+					if !slices.Contains(all, limit.Peek()) {
+						all = append(all, limit.Peek())
+						slices.Sort(all)
 					}
-					for _, v := range steps {
-						kit.Pick(m, Late(v), stale.Peek() == v, func() { stale.Set(v) })
+					for _, v := range all {
+						kit.Pick(m, d.Cap(v), limit.Peek() == v, func() { limit.Set(v) })
 					}
+				})
+				ui.DynamicOn(func() string { return worth(d.limit(limit.Get()), d.Typical()) }, func(text string) {
+					if text != "" {
+						ui.Text(text).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+					}
+				})
+			})
+			ui.Show(func() bool { return rhythm.Get() != OnChange }, func() {
+				kit.Slot(locales.RoutineFormMissed(), "", func() {
+					kit.PopUp(locales.RoutineFormMissed(), func() string { return Late(stale.Get()) }, func(m *ui.Menu) {
+						steps := []time.Duration{0, time.Hour, 6 * time.Hour, 24 * time.Hour}
+						if !slices.Contains(steps, stale.Peek()) {
+							steps = append(steps, stale.Peek())
+							slices.Sort(steps)
+						}
+						for _, v := range steps {
+							kit.Pick(m, Late(v), stale.Peek() == v, func() { stale.Set(v) })
+						}
+					})
 				})
 			})
 		})
@@ -282,6 +329,26 @@ func weekdays(days *ui.Signal[[]int]) {
 				}))
 			})
 		}
+	})
+}
+
+// latest 是等一次的最晚等到什么时候，不填就一直等。
+func (d *Desk) latest(ends *ui.Signal[bool], until *ui.Signal[time.Time]) {
+	said := func(ends bool) string {
+		if ends {
+			return locales.RoutineUntilThen()
+		}
+		return locales.RoutineNoEnd()
+	}
+	kit.Slot(locales.RoutineFormLatest(), "", func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			kit.PopUp(locales.RoutineFormLatest(), func() string { return said(ends.Get()) }, func(m *ui.Menu) {
+				for _, v := range []bool{false, true} {
+					kit.Pick(m, said(v), ends.Peek() == v, func() { ends.Set(v) })
+				}
+			})
+			ui.Show(ends.Get, func() { d.when(Once, until, nil, nil) })
+		})
 	})
 }
 

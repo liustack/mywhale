@@ -29,6 +29,8 @@ func about(n engine.Notification) string {
 		switch {
 		case a.Ask != nil:
 			all = append(all, a.Ask.Text)
+		case a.Told != nil:
+			all = append(all, a.Told.Title+" "+a.Told.Remind)
 		case a.Title != "":
 			all = append(all, a.Title)
 		case a.Outcome != nil:

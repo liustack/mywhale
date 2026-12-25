@@ -29,16 +29,16 @@ func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.Memor
 	}
 	out := make([]tools.FoundMemory, len(hits))
 	for i, h := range hits {
-		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.Stem)}
+		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.OtherForm)}
 	}
 	return out, nil
 }
 
-func fit(m search.Match, stem bool) tools.Fit {
+func fit(m search.Match, otherForm bool) tools.Fit {
 	switch {
 	case m != search.Phrase && m != search.All:
 		return tools.SomeWords
-	case stem:
+	case otherForm:
 		return tools.OtherForm
 	}
 	return tools.AsTyped
@@ -262,7 +262,7 @@ func join(all []tools.Passage, p tools.Passage) []tools.Passage {
 
 // hitLine is a result of a search, with the part that matches of a long one.
 func hitLine(h whale.SearchResult) tools.Line {
-	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: fit(h.Match, h.Stem)}
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: fit(h.Match, h.OtherForm)}
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}

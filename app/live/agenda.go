@@ -1,6 +1,7 @@
 package live
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -36,13 +37,14 @@ func (l *Live) routine(r engine.Routine) routines.Routine {
 	t := r.Trigger
 	out := routines.Routine{
 		ID: r.ID, Whale: r.WhaleID, Title: r.Title, Paused: r.Paused, Next: r.Next, Entry: r.MessageID, Last: locales.RoutinePastNone(), LastOK: true,
-		Spec: routines.Spec{Title: r.Title, Prompt: r.Prompt, Timezone: r.Timezone, Limit: r.TokenCap, Stale: r.StaleAfter,
-			Trigger: routines.Trigger{Cron: t.Cron, At: t.At, Folder: t.Watch.Path, Pattern: t.Watch.Pattern}},
+		Spec: routines.Spec{Title: r.Title, Prompt: r.Prompt, Remind: r.Remind, Timezone: r.Timezone, Limit: r.TokenCap, Stale: r.StaleAfter,
+			Trigger: routines.Trigger{Cron: t.Cron, At: t.At, Folder: t.Watch.Path, Pattern: t.Watch.Pattern, Once: t.Once, Until: t.Until}},
 	}
 	out.When = when(out.Spec.Trigger, l.Now())
 	if t.Cron != "" && !here(r.Timezone, l.Now()) {
 		out.When = locales.WhenZone(out.When, r.Timezone)
 	}
+	out.When = routines.Called(out.Spec, out.When)
 	if r.Last != nil {
 		out.Last = ranLine(*r.Last)
 		switch r.Last.Status {
@@ -67,8 +69,8 @@ func here(zone string, now time.Time) bool {
 
 func (a agenda) spec(s routines.Spec) engine.RoutineSpec {
 	return engine.RoutineSpec{
-		Title: s.Title, Prompt: s.Prompt, Timezone: s.Timezone, TokenCap: s.Limit, StaleAfter: s.Stale,
-		Trigger: engine.RoutineTrigger{Cron: s.Trigger.Cron, At: s.Trigger.At, Watch: engine.Watch{Path: s.Trigger.Folder, Pattern: s.Trigger.Pattern}},
+		Title: s.Title, Prompt: s.Prompt, Remind: s.Remind, Timezone: s.Timezone, TokenCap: s.Limit, StaleAfter: s.Stale,
+		Trigger: engine.RoutineTrigger{Cron: s.Trigger.Cron, At: s.Trigger.At, Watch: engine.Watch{Path: s.Trigger.Folder, Pattern: s.Trigger.Pattern}, Once: s.Trigger.Once, Until: s.Trigger.Until},
 	}
 }
 
@@ -141,9 +143,14 @@ func ranLine(r engine.Run) string {
 		return locales.RunOverlapped()
 	}
 	var out string
-	if r.Outcome != nil {
+	switch {
+	case r.Folder != "":
+		return locales.RunNothingCame()
+	case r.Remind != "":
+		out = locales.RunReminded()
+	case r.Outcome != nil:
 		out = came(*r.Outcome)
-	} else {
+	default:
 		out = say(stages, r.Status, locales.NoticeUnknown)
 	}
 	switch {
@@ -171,6 +178,10 @@ var causes = map[engine.RunCause]func() string{
 func (l *Live) ranBy(e *chat.Entry, r engine.Run) {
 	in := ran(r)
 	e.Run = &in
+	if text, about, ok := l.reminds(r); ok {
+		e.Kind, e.Notice, e.Text, e.Detail = chat.Notice, chat.NoticeReminder, text, about
+		return
+	}
 	if r.TaskID != 0 {
 		e.Kind, e.Task = chat.Task, r.TaskID
 		switch {
@@ -190,10 +201,33 @@ func (l *Live) ranBy(e *chat.Entry, r engine.Run) {
 	}
 }
 
+// reminds 是只跟你说一声的那几次：说什么，底下写它是哪来的、本来是几点的。
+func (l *Live) reminds(r engine.Run) (text, about string, ok bool) {
+	switch when := l.due(r); {
+	case r.Status == routine.StatusSkippedOverlap || r.Status == routine.StatusSkippedExpired:
+		return "", "", false
+	case r.Folder != "":
+		return locales.NothingCame(filepath.Base(r.Folder)), locales.NothingCameBy(r.Title, when), true
+	case r.Remind == "":
+		return "", "", false
+	case r.Missed > 0:
+		return r.Remind, locales.ReminderCaughtUp(r.Missed+1, when), true
+	case r.Cause == routine.TriggerCatchUp:
+		return r.Remind, locales.ReminderLate(when), true
+	default:
+		return r.Remind, locales.ReminderAt(when), true
+	}
+}
+
 // runCard 用一行说一次例行任务：是哪一件，怎么样了。平平常常到点开始的只有名字。
 func (l *Live) runCard(r engine.Run) string {
 	usual := r.Missed == 0 && r.Cause != routine.TriggerCatchUp
+	text, _, reminds := l.reminds(r)
 	switch {
+	case reminds && r.Folder != "":
+		return locales.JoinColon(r.Title, text)
+	case reminds:
+		return locales.JoinColon(locales.RoutineReminder(), text)
 	case r.Status == routine.StatusSkippedOverlap:
 		return locales.JoinColon(r.Title, locales.RunCardOverlapped(l.due(r)))
 	case usual && (r.TaskID != 0 || r.Status == routine.StatusWaiting):

@@ -406,6 +406,42 @@ func TestRoutines(t *testing.T) {
 	})
 }
 
+// 到点的提醒从引擎一路到对话、通知和例行任务页，一个后台任务也不起。响过一次的停用。
+func TestAReminderReachesTheChat(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		b := r.sv.Routines
+		at := time.Now().Add(time.Hour).Truncate(time.Minute)
+		made, err := b.Create(id, routines.Spec{Title: "吃药", Remind: "把药吃了", Trigger: routines.Trigger{At: at}})
+		r.must(err)
+		if made.Spec.Remind != "把药吃了" || !strings.HasPrefix(made.When, "提醒 · ") {
+			t.Errorf("建好的是 %+v", made)
+		}
+		r.Sleep(time.Hour + time.Minute)
+		es := v.all()
+		if len(es) != 1 || es[0].Notice != chat.NoticeReminder || es[0].Text != "把药吃了" || !strings.HasPrefix(es[0].Detail, "提醒 · 今天 ") {
+			t.Errorf("对话里是 %+v", es)
+		}
+		ns := r.Notifications()
+		if len(ns) != 1 {
+			t.Fatalf("弹了 %d 条", len(ns))
+		}
+		if title, text := r.live.Banner(ns[0]); title != "小鲸" || !strings.HasSuffix(text, "：把药吃了") {
+			t.Errorf("通知是 %q，%q", title, text)
+		}
+		if got := b.Routines(id)[0]; !got.Paused || !got.LastOK || got.Last != "提醒过了" {
+			t.Errorf("响过以后是 %+v", got)
+		}
+		runs, err := b.Runs(made.ID)
+		r.must(err)
+		if len(runs) != 1 || runs[0].Task != 0 || runs[0].Spent != 0 {
+			t.Errorf("记录是 %+v", runs)
+		}
+		v.same(r, id)
+	})
+}
+
 func TestFilesHandedOver(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

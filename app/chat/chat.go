@@ -95,6 +95,9 @@ const (
 	NoticeError   NoticeKind = "error"
 	NoticeAlarm   NoticeKind = "alarm" // 批准了却没做，没同意就做了
 	NoticeInfo    NoticeKind = "info"
+	// NoticeReminder 是到点跟你说的一句：你要的提醒，或者等的文件到最晚时间也没来。
+	// Text 是那句话，Detail 写它是提醒、本来是几点的。
+	NoticeReminder NoticeKind = "reminder"
 )
 
 // Entry 是对话里的一条。按 Kind 只用其中一部分字段。

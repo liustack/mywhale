@@ -386,6 +386,14 @@ func Line(m engine.Message) string {
 			s += " [" + how(&o) + "]"
 		}
 		return s
+	case m.Run != nil && m.Run.Folder != "":
+		return fmt.Sprintf("nothing came by %s to %s: %s", m.Run.DueAt.UTC().Format("01-02 15:04"), filepath.Base(m.Run.Folder), m.Run.Title)
+	case m.Run != nil && m.Run.Remind != "":
+		s := fmt.Sprintf("reminder %s: %s", m.Run.DueAt.UTC().Format("01-02 15:04"), m.Run.Remind)
+		if m.Run.Cause == routine.TriggerCatchUp {
+			s += fmt.Sprintf(" (late, missed %d)", m.Run.Missed)
+		}
+		return s
 	case m.Run != nil:
 		s := fmt.Sprintf("routine %s: %s", m.Run.Status, m.Run.Title)
 		if m.Run.Status == routine.StatusSkippedOverlap {

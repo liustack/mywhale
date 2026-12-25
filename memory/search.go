@@ -15,9 +15,9 @@ import (
 
 // Hit is a memory found.
 type Hit struct {
-	Memory Memory
-	Match  search.Match
-	Stem   bool // it has all the words, but one or more only in another form
+	Memory    Memory
+	Match     search.Match
+	OtherForm bool // it has all the words, but one or more only in another form
 }
 
 // Search finds what a whale can see, its own memories and the profile, leaving
@@ -46,15 +46,19 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 	if err != nil {
 		return nil, err
 	}
+	other, err := db.OtherForms(ctx, s.db, "memories_fts", text, found)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now()
 	hits := make([]Hit, 0, len(found))
 	score := make(map[int64]float64, len(found))
 	// The driver's scores compare only within a level, so relevance is the
 	// share of the best score of the same one.
-	best := map[int]float64{}
+	best, level := map[int]float64{}, map[int64]int{}
 	for _, f := range found {
 		l := db.Level(f.Match, f.Stem)
-		best[l] = max(best[l], f.Score)
+		level[f.RowID], best[l] = l, max(best[l], f.Score)
 	}
 	for _, f := range found {
 		// One by one: the set of whale memories is small.
@@ -62,14 +66,14 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 		if err != nil {
 			return nil, err
 		}
-		hits = append(hits, Hit{m, f.Match, f.Stem})
+		hits = append(hits, Hit{m, f.Match, other[f.RowID]})
 		score[m.ID] = Score(Signals{
-			Relevance: f.Score / best[db.Level(f.Match, f.Stem)], Importance: m.Importance, Age: now.Sub(m.UpdatedAt),
+			Relevance: f.Score / best[level[f.RowID]], Importance: m.Importance, Age: now.Sub(m.UpdatedAt),
 		}, s.cfg.HalfLife)
 	}
 	// Stable: equal scores keep the order of the driver.
 	slices.SortStableFunc(hits, func(a, b Hit) int {
-		return cmp.Or(cmp.Compare(db.Level(a.Match, a.Stem), db.Level(b.Match, b.Stem)), cmp.Compare(score[b.Memory.ID], score[a.Memory.ID]))
+		return cmp.Or(cmp.Compare(level[a.Memory.ID], level[b.Memory.ID]), cmp.Compare(score[b.Memory.ID], score[a.Memory.ID]))
 	})
 	return hits, nil
 }

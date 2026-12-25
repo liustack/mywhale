@@ -4503,6 +4503,10 @@
   "@routineNever": {
     "description": "Value of that row, when it won’t run again."
   },
+  "routineReminder": "Reminder",
+  "@routineReminder": {
+    "description": "What a routine is called that only tells the user something: heading over its words, and label of the field."
+  },
   "routineMost": "Limit per run",
   "@routineMost": {
     "description": "Row on the page of a routine."
@@ -4616,6 +4620,34 @@
   "routineFormWhatHint": "What you’d tell it when the time comes, in your own words",
   "@routineFormWhatHint": {
     "description": "Placeholder."
+  },
+  "routineFormKind": "Type",
+  "@routineFormKind": {
+    "description": "Label of a field in the window for a routine: whether the whale does something, or the user is only reminded."
+  },
+  "routineFormWork": "Work",
+  "@routineFormWork": {
+    "description": "One of the two types: the whale does something. The other is routineReminder."
+  },
+  "routineFormRemind": "Remind of",
+  "@routineFormRemind": {
+    "description": "Label of the field for what a reminder says to the user."
+  },
+  "routineFormSingle": "Just once",
+  "@routineFormSingle": {
+    "description": "Label of a switch, for a routine that watches a folder: it ends with the first files."
+  },
+  "routineFormLatest": "Wait",
+  "@routineFormLatest": {
+    "description": "Label of a field that comes with “Just once”. Its choices are routineNoEnd and routineUntilThen."
+  },
+  "routineNoEnd": "As long as it takes",
+  "@routineNoEnd": {
+    "description": "How long to wait for files: without an end."
+  },
+  "routineUntilThen": "Until",
+  "@routineUntilThen": {
+    "description": "How long to wait for files: a day and a time follow in fields of their own."
   },
   "routineFormWhen": "When",
   "@routineFormWhen": {
@@ -4899,6 +4931,36 @@
       }
     }
   },
+  "whenFolderOnce": "{when}, just once",
+  "@whenFolderOnce": {
+    "description": "When a routine runs that ends with the first files. when is “When a file in … changes”.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "whenFolderUntil": "{when}, just once, by {until}",
+  "@whenFolderUntil": {
+    "description": "The same, with a time after which it isn’t waited for any more. until is a date and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "whenReminder": "Reminder · {when}",
+  "@whenReminder": {
+    "description": "When a reminder comes. when is such as “Every day at 9:00 AM”.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "whenRaw": "On the schedule “{text}”",
   "@whenRaw": {
     "description": "A schedule the app can’t put into words.",
@@ -4951,6 +5013,14 @@
   "runOverlapped": "Skipped because the previous run wasn’t done",
   "@runOverlapped": {
     "description": "State of a run."
+  },
+  "runReminded": "Reminded you",
+  "@runReminded": {
+    "description": "State of a run of a reminder."
+  },
+  "runNothingCame": "No file came in time",
+  "@runNothingCame": {
+    "description": "State of a run, when a routine waited for a file until a time."
   },
   "runExpiredCount": "{count, plural, one {Skipped because it was too late to run} other {Missed # times and skipped because it was too late to run}}",
   "@runExpiredCount": {
@@ -5078,6 +5148,57 @@
   "@runCardOverlapped": {
     "description": "In the chat, behind the name of the routine. when is a day and a time.",
     "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAt": "Reminder · {when}",
+  "@reminderAt": {
+    "description": "In the chat, under what the user wanted to be reminded of. when is a day and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderLate": "Late reminder · {when}",
+  "@reminderLate": {
+    "description": "The same, when mywhale was closed or the Mac asleep at that time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderCaughtUp": "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once · {when}}}",
+  "@reminderCaughtUp": {
+    "description": "The same, when a repeated one was missed several times. when is the last of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingCame": "Nothing new came to “{folder}”",
+  "@nothingCame": {
+    "description": "In the chat and in a notification: a routine waited for a file until a time.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingCameBy": "Time is up for {title} · {when}",
+  "@nothingCameBy": {
+    "description": "Under that. title is the routine, when a day and a time.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
       "when": {
         "type": "String"
       }
@@ -6284,6 +6405,15 @@
       }
     }
   },
+  "notifyReminder": "{count, plural, one {# reminder} other {# reminders}}",
+  "@notifyReminder": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "errorNotReady": "mywhale isn’t ready yet. Try again in a moment.",
   "@errorNotReady": {
     "description": "The engine is still starting."
@@ -6407,6 +6537,10 @@
   "errorTrigger": "Choose when it should run.",
   "@errorTrigger": {
     "description": "Saving a routine."
+  },
+  "errorReminder": "A reminder goes by time only.",
+  "@errorReminder": {
+    "description": "Saving a reminder."
   },
   "errorCron": "This schedule can’t be read.",
   "@errorCron": {

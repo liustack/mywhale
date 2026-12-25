@@ -146,7 +146,7 @@ func (e *Engine) letGoOn(ctx context.Context, def routine.Routine) error {
 	if err != nil {
 		return err
 	}
-	if n < failuresBeforeStop {
+	if n < failuresBeforeStop || def.Remind != "" {
 		return e.routines.Resume(ctx, def.ID)
 	}
 	run, ok, err := e.routines.MakeUp(ctx, def.ID)

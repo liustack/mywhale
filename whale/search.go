@@ -104,7 +104,8 @@ type SearchQuery struct {
 type SearchResult struct {
 	Message Message
 	Match   search.Match // how close it is
-	Stem    bool         // it has all the words, but one or more only in another form
+	// OtherForm says it has all the words, but one or more only in another form.
+	OtherForm bool
 	// Snippet is the part of it that fits best, or all of a message no longer
 	// than that.
 	Snippet []search.Part
@@ -138,6 +139,10 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			}
 			hits = hits[min(q.Offset, len(hits)):min(q.Offset+q.Limit, len(hits))]
 		}
+		other, err := db.OtherForms(ctx, tx, "message_search", q.Text, hits)
+		if err != nil {
+			return err
+		}
 		for _, h := range hits {
 			m, err := getMessage(ctx, tx, h.RowID)
 			if err != nil {
@@ -147,7 +152,7 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			if err != nil {
 				return err
 			}
-			out = append(out, SearchResult{Message: m, Match: h.Match, Stem: h.Stem, Snippet: parts})
+			out = append(out, SearchResult{Message: m, Match: h.Match, OtherForm: other[h.RowID], Snippet: parts})
 		}
 		return nil
 	})

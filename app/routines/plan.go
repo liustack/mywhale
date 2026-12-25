@@ -35,13 +35,15 @@ type Plan struct {
 	Every   int       // 隔几个小时
 	Folder  string
 	Pattern string
-	Cron    string // Written 才有
+	Single  bool      // 盯文件夹的，等到头一批文件就算办完
+	Until   time.Time // 盯文件夹的，最晚等到什么时候
+	Cron    string    // Written 才有
 }
 
 // PlanOf 把触发的条件拆成界面上的几格。now 给没说清的几格一个像样的起点。
 func PlanOf(t Trigger, now time.Time) Plan {
 	nine := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, now.Location())
-	p := Plan{At: nine, Days: []int{int(now.Weekday())}, Date: now.Day(), Every: 2, Pattern: t.Pattern, Folder: t.Folder, Cron: t.Cron}
+	p := Plan{At: nine, Days: []int{int(now.Weekday())}, Date: now.Day(), Every: 2, Pattern: t.Pattern, Folder: t.Folder, Single: t.Once, Until: t.Until, Cron: t.Cron}
 	switch {
 	case t.Folder != "":
 		p.Rhythm = OnChange
@@ -119,7 +121,7 @@ func (p Plan) Trigger() Trigger {
 	case Once:
 		return Trigger{At: p.At.Truncate(time.Minute)}
 	case OnChange:
-		return Trigger{Folder: p.Folder, Pattern: strings.TrimSpace(p.Pattern)}
+		return Trigger{Folder: p.Folder, Pattern: strings.TrimSpace(p.Pattern), Once: p.Single, Until: p.Until}
 	}
 	return Trigger{Cron: p.Cron}
 }
@@ -153,10 +155,18 @@ func (p Plan) Words() string {
 	case Once:
 		return locales.WhenOnce(p.At.Format(time.DateOnly), at)
 	case OnChange:
+		when := locales.WhenFolder(filepath.Base(p.Folder))
 		if pattern := strings.TrimSpace(p.Pattern); pattern != "" {
-			return locales.WhenFolderPattern(pattern, filepath.Base(p.Folder))
+			when = locales.WhenFolderPattern(pattern, filepath.Base(p.Folder))
 		}
-		return locales.WhenFolder(filepath.Base(p.Folder))
+		switch {
+		case !p.Until.IsZero():
+			until := p.Until.In(p.At.Location())
+			return locales.WhenFolderUntil(when, locales.DayAt(until.Format(time.DateOnly), kit.Clock(until)))
+		case p.Single:
+			return locales.WhenFolderOnce(when)
+		}
+		return when
 	}
 	return locales.WhenRaw(p.Cron)
 }

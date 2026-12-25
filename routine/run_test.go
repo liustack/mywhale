@@ -440,7 +440,7 @@ func TestStatusTransitions(t *testing.T) {
 	all := []routine.Status{waiting, running, routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted,
 		routine.StatusOverCap, routine.StatusSkippedExpired, routine.StatusSkippedOverlap}
 	allowed := map[routine.Status][]routine.Status{
-		waiting: {running, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
+		waiting: {running, routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
 		running: {routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
 	}
 	for _, from := range all {
@@ -498,11 +498,11 @@ func TestReconcileInterruptsAndDoesNotRerun(t *testing.T) {
 	}
 	e.finish(runs[2].ID)
 	e.now = at(1, 9, 30)
-	changed, err := e.s.Reconcile(e.ctx)
+	changed, untold, err := e.s.Reconcile(e.ctx)
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
-	if len(changed) != 2 || changed[0].RoutineID != a.ID || changed[1].RoutineID != b.ID {
+	if len(untold) != 0 || len(changed) != 2 || changed[0].RoutineID != a.ID || changed[1].RoutineID != b.ID {
 		t.Fatalf("changed %+v", changed)
 	}
 	for _, r := range changed {

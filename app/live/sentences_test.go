@@ -214,6 +214,38 @@ func TestARunIsReadFromItsRecord(t *testing.T) {
 			return string(e.Notice) + " " + e.Text
 		}, c.zh, c.en)
 	}
+	const rent, inbox = "交房租：3000", "/Users/me/合同"
+	done, late := routine.StatusDone, routine.TriggerCatchUp
+	for _, c := range []struct {
+		r              engine.Run
+		line, enLine   string // 对话里的那一条
+		news, enNews   string // 通知
+		small, enSmall string // 每次的记录
+	}{
+		{engine.Run{Status: done, Remind: rent}, "交房租：3000｜提醒 · 昨天 09:00", "交房租：3000｜Reminder · Yesterday 9:00 AM",
+			"提醒 · 昨天 09:00：交房租：3000", "Reminder · Yesterday 9:00 AM: 交房租：3000", "提醒过了", "Reminded you"},
+		{engine.Run{Status: done, Remind: rent, Cause: late}, "交房租：3000｜晚到的提醒 · 昨天 09:00", "交房租：3000｜Late reminder · Yesterday 9:00 AM",
+			"晚到的提醒 · 昨天 09:00：交房租：3000", "Late reminder · Yesterday 9:00 AM: 交房租：3000", "晚了，补的这次。提醒过了", "Ran late. Reminded you"},
+		{engine.Run{Status: done, Remind: rent, Cause: late, Missed: 2}, "交房租：3000｜提醒，错过了 3 次，只补最后这次 · 昨天 09:00", "交房租：3000｜Reminder, missed 3 times and shown once · Yesterday 9:00 AM",
+			"提醒，错过了 3 次，只补最后这次 · 昨天 09:00：交房租：3000", "Reminder, missed 3 times and shown once · Yesterday 9:00 AM: 交房租：3000", "错过了 3 次，只补最后一次。提醒过了", "Missed 3 times, then run once. Reminded you"},
+		{engine.Run{Status: done, Folder: inbox}, "「合同」里没等到新文件｜「房租」等到了最晚时间 · 昨天 09:00", "Nothing new came to “合同”｜Time is up for 房租 · Yesterday 9:00 AM",
+			"房租：「合同」里没等到新文件", "房租: Nothing new came to “合同”", "到最晚时间也没等到文件", "No file came in time"},
+	} {
+		c.r.Title, c.r.DueAt = "房租", due
+		what := c.r.Folder + string(c.r.Cause)
+		both(t, "对话里 "+what, func() string {
+			var e chat.Entry
+			if l.ranBy(&e, c.r); e.Kind != chat.Notice || e.Notice != chat.NoticeReminder {
+				t.Errorf("成了 %+v", e)
+			}
+			return e.Text + "｜" + e.Detail
+		}, c.line, c.enLine)
+		both(t, "通知 "+what, func() string {
+			_, text := l.Banner(engine.Notification{Kind: engine.NotifyReminder, Whale: "小蓝", About: []engine.About{{Whale: "小蓝", Title: "房租", Told: &c.r}}})
+			return text
+		}, c.news, c.enNews)
+		both(t, "记录里 "+what, func() string { return ranLine(c.r) }, c.small, c.enSmall)
+	}
 	for _, c := range []struct {
 		r      engine.Run
 		zh, en string

@@ -293,6 +293,31 @@ func TestASearchTellsWhatHasAWordOnlyInAnotherForm(t *testing.T) {
 	})
 }
 
+// The driver tells how it found a text as a whole. Every word can stand in it as
+// typed, only not side by side, where another form of one does.
+func TestASearchDoesNotMarkWhatHasEveryWordAsTyped(t *testing.T) {
+	for _, tool := range []string{"history_search", "memory_search"} {
+		t.Run(tool, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				const has, lacksOne = "book flights now, the flight is cheap", "book flights now, the train is full"
+				for _, text := range []string{has, lacksOne, "Book Flights, 订 Flight 去灯塔"} {
+					chatter(w, id, "user: "+text, "whale: 好", "whale: 好", "whale: 好", "whale: 好")
+					_, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: id, Kind: "fact", Content: text})
+					w.Must(err)
+				}
+				got, _ := whaleTool(w, id, nil, tool, args{"query": "book flight"})
+				contains(t, tool, got, has, lacksOne, "灯塔")
+				for _, l := range results(got) {
+					if strings.Contains(l, "[other word form]") != strings.HasSuffix(l, lacksOne) {
+						t.Errorf("%q", l)
+					}
+				}
+			})
+		})
+	}
+}
+
 func TestASearchShowsWhereALongMessageHasAnotherFormOfAWord(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

@@ -386,7 +386,7 @@ func (l *Live) Banner(n engine.Notification) (title, text string) {
 
 var gathered = map[engine.NotificationKind]func(count int) string{
 	engine.NotifyNeedsYou: locales.NotifyNeedsYou, engine.NotifyTaskDone: locales.NotifyTaskDone, engine.NotifyTaskFailed: locales.NotifyTaskFailed,
-	engine.NotifyRoutineDone: locales.NotifyRoutineDone, engine.NotifyOverLimit: locales.NotifyOverLimit,
+	engine.NotifyRoutineDone: locales.NotifyRoutineDone, engine.NotifyOverLimit: locales.NotifyOverLimit, engine.NotifyReminder: locales.NotifyReminder,
 }
 
 func (l *Live) news(a engine.About) string {
@@ -395,6 +395,12 @@ func (l *Live) news(a engine.About) string {
 		return l.asking(*a.Ask)
 	case a.Outcome != nil:
 		return locales.JoinColon(a.Outcome.Title, came(*a.Outcome)+"\n"+doubts(*a.Outcome))
+	case a.Told != nil:
+		text, about, _ := l.reminds(*a.Told)
+		if a.Told.Folder != "" {
+			about = a.Told.Title
+		}
+		return locales.JoinColon(about, text)
 	case a.Over != nil && a.Title != "":
 		return locales.JoinColon(a.Title, over(*a.Over))
 	case a.Over != nil:
