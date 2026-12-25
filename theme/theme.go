@@ -189,12 +189,14 @@ const (
 	TrayRow      float32 = 32
 
 	// 卡片和组里的行。图标占 LeadBox 居中，字从 Lead 起。
-	RowHead  float32 = 44
-	Row      float32 = 36
-	RowTall  float32 = 52
-	LeadBox  float32 = 22
-	CheckBox float32 = 16 // 框架画的勾选框，边长
-	Lead     float32 = MD + LeadBox + SM
+	RowHead     float32 = 44
+	Row         float32 = 36
+	RowTall     float32 = 52
+	LeadBox     float32 = 22
+	CheckBox    float32 = 16 // 勾选框和单选圆点的边长
+	CheckCorner float32 = 5  // 勾选框的角
+	RadioDot    float32 = 5  // 单选圆点里头那一点
+	Lead        float32 = MD + LeadBox + SM
 
 	Control      float32 = 28
 	ControlSmall float32 = 24

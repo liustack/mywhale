@@ -208,9 +208,42 @@ func EntryButton(height float32, label string, do func(), lead, fn func()) ui.El
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	const in = (theme.LeadBox - theme.CheckBox) / 2 // 框在图标那一列的正中
-	return ui.Checkbox(on, "").Label(label).OnChange(change).Style(entry(height), s.Padding(theme.SM, theme.MD, theme.SM, theme.MD+in), s.Gap(theme.SM+in),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
+		Children(entryIn(func() { tickBox(on.Get) }, fn))
+}
+
+// EntryRadio 是几个里挑一个的一行，点下去就算选了。行首是系统单选的圆点，按着的时候亮。
+func EntryRadio(height float32, label string, do, fn func()) ui.Element {
+	held := ui.NewSignal(false)
+	return EntryButton(height, label, do, func() { radio(held.Get) }, fn).OnPress(held.Set)
+}
+
+// tickBox 是系统的勾选框：没勾是一块浅灰，勾上是强调色。
+func tickBox(on func() bool) {
+	mark(theme.CheckCorner, on, func(p *ui.Painter, r ui.Rect) {
+		p.StrokePath((&ui.Path{}).MoveTo(r.X+3.9, r.Y+8.5).LineTo(r.X+7, r.Y+11.9).LineTo(r.X+12.1, r.Y+4.2), 2, theme.OnAccent)
+	})
+}
+
+// radio 是系统的单选圆点。
+func radio(on func() bool) {
+	mark(theme.CheckBox/2, on, func(p *ui.Painter, r ui.Rect) {
+		const d = theme.RadioDot
+		p.Fill(ui.Rect{X: r.X + (r.W-d)/2, Y: r.Y + (r.H-d)/2, W: d, H: d}, theme.OnAccent, d/2)
+	})
+}
+
+func mark(corner float32, on func() bool, sign func(p *ui.Painter, r ui.Rect)) {
+	lit := ui.Untrack(on)
+	el := ui.Box().Style(s.Size(theme.CheckBox), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
+		if !lit {
+			p.Fill(r, theme.Track, corner)
+			return
+		}
+		p.Fill(r, theme.Accent, corner)
+		sign(p, r)
+	})
+	ui.Effect(func() { lit = on(); el.Repaint() })
 }
 
 // RingInside 把焦点环画在按钮里面。铺满卡片和组的一行用它，画在外面会被圆角裁掉。
