@@ -285,7 +285,7 @@ func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 	}
 	for want, steps := range map[string][]chat.Step{
 		"读了 2 个文件，运行了 2 条命令，记了 1 次": {did("读", "a"), did("运行", "ls"), did("读", "b"), did("运行", "ls"), did("读", "a"), did("记", "")},
-		"写 b.txt 没成":          {failed("写", "b.txt")},
+		"写 b.txt 没成":          {failed("写", "/a/很深的/文件夹/b.txt")},
 		"写了 1 个文件，写 b.txt 没成": {did("写", "a.txt"), failed("写", "b.txt")},
 		"读了 1 个文件，有 2 步没成":    {failed("写", "b.txt"), did("读", "a.txt"), failed("改", "c.txt")},
 		"跳过了 1 次":             {did("跳过", "写 b.txt")},

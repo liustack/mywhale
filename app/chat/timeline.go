@@ -479,10 +479,21 @@ func failed(a Activity) bool {
 	return false
 }
 
+// files 是对着一个文件做的那几样。
+var files = []string{"读", "改", "写"}
+
+// named 是一步动作的说法。一行里放不下整条路径，文件只说名字，展开了有全的。
+func named(st Step) string {
+	if slices.Contains(files, st.Verb) && filepath.IsAbs(st.Object) {
+		st.Object = filepath.Base(st.Object)
+	}
+	return strings.TrimSpace(st.Verb + " " + st.Object)
+}
+
 // summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
 func summary(a Activity) string {
 	if n := len(a.Steps); a.Running && n > 0 {
-		return "正在" + a.Steps[n-1].Verb + " " + a.Steps[n-1].Object
+		return "正在" + named(a.Steps[n-1])
 	}
 	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。
 	var order []string
@@ -497,7 +508,6 @@ func summary(a Activity) string {
 		}
 		done[st.Verb] = append(done[st.Verb], st.Object)
 	}
-	files := []string{"读", "改", "写"}
 	var parts []string
 	for _, v := range order {
 		all := done[v]
@@ -517,7 +527,7 @@ func summary(a Activity) string {
 	switch len(missed) {
 	case 0:
 	case 1:
-		parts = append(parts, strings.TrimSpace(missed[0].Verb+" "+missed[0].Object)+" 没成")
+		parts = append(parts, named(missed[0])+" 没成")
 	default:
 		parts = append(parts, fmt.Sprintf("有 %d 步没成", len(missed)))
 	}
