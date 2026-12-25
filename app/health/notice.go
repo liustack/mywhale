@@ -11,7 +11,9 @@ import (
 // words 是每种问题的说法：出了什么事、现在怎么样、下一步点哪里。
 var words = map[Problem]struct{ icon, title, detail, next string }{
 	Missing:     {"square.and.arrow.down", "先装 DeepSeek Harness", "鲸鱼靠它干活。装一次就行，用你自己的账号。", "去下载"},
-	SignedOut:   {"person.crop.circle.badge.exclamationmark", "登录过期了", "重新登录后，鲸鱼从停下的地方接着干。", "重新登录"},
+	Unfamiliar:  {"questionmark.circle", "这个版本的 DeepSeek Harness 还不认识", "装一个认识的版本，再回来点一下。", "再试一次"},
+	Broken:      {"exclamationmark.triangle.fill", "DeepSeek Harness 起不来", "你说的话先存着，它起来就发。", "再试一次"},
+	SignedOut:   {"person.crop.circle.badge.exclamationmark", "登录过期了", "在 DeepSeek Harness 里重新登录，鲸鱼从停下的地方接着干。", "登录好了"},
 	Offline:     {"wifi.slash", "没有网络", "你说的话先存着，连上就发。", "再试一次"},
 	OutOfCredit: {"creditcard.fill", "额度用完了", "在忙的鲸鱼都停下了，充值后接着干。", "去充值"},
 	ModelError:  {"exclamationmark.triangle.fill", "模型没有回应", "已经试了 3 次，做了一半的事都留着。", "再试一次"},
@@ -19,7 +21,7 @@ var words = map[Problem]struct{ icon, title, detail, next string }{
 }
 
 // Blocking 报告这个问题是不是挡在前面：不解决什么都做不了，占满整页。
-func (p Problem) Blocking() bool { return p == Missing || p == SignedOut }
+func (p Problem) Blocking() bool { return p == Missing || p == Unfamiliar || p == SignedOut }
 
 // Gate 是挡在前面的一整页：一句话说清，一个按钮。
 func Gate(p Problem, m Monitor) {

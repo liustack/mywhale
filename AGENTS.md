@@ -8,8 +8,8 @@
 
 | 目录 | 管什么 |
 | --- | --- |
-| `cmd/mywhale` | 程序入口 |
-| `dsh` | `dsh sdk` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端 |
+| `cmd/mywhale` | 程序入口。`-fake` 只看界面，`-harness fake -data <文件夹>` 是真引擎真数据库加演的 dsh |
+| `dsh` | `dsh web` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端，`dsh/harness` 把它接到引擎要的接口上 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去 |
 | `whale` | 鲸鱼、对话记录、底下的 dsh 会话 |
 | `memory` | 记忆 |
@@ -20,8 +20,8 @@
 | `tools` | 挂给 dsh 的工具（MCP 服务） |
 | `avatar` | 按名字生成鲸鱼头像 |
 | `theme` | 颜色、字号、圆角、间距、动效参数，全应用只定义这一份 |
-| `app` | 窗口和界面 |
-| `update` | 自动更新：查、下载、核对、换包、退回旧版 |
+| `app` | 窗口和界面。`app/live` 让界面用上引擎，`app/fake` 是只看界面用的假数据 |
+| `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
 | `release` | 打包、签名、公证、上传的脚本和模板 |
 
 界面只调用 `engine`，不直接碰数据库和 dsh。

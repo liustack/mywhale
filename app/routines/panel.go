@@ -14,7 +14,7 @@ func Panel(rs *ui.Signal[[]Routine], book Book, now func() time.Time) {
 	kit.Section(kit.Routine, "例行任务", func() int { return len(rs.Get()) }, func() {
 		ui.For(rs, func(r Routine) int64 { return r.ID }, func(r Routine) {
 			row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.XS+2, theme.RowInset), s.Radius(theme.RadiusRow))
-			row.ContextMenu(func(m *ui.Menu) { m.Item("现在做一次").OnClick(func() { book.RunNow(r.ID) }) })
+			row.ContextMenu(func(m *ui.Menu) { m.Item("现在做一次").OnClick(func() { kit.Tell("没成", book.RunNow(r.ID)) }) })
 			row.Children(func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 					ui.Text(r.Title).Style(theme.Label, theme.OneLine)
@@ -22,7 +22,12 @@ func Panel(rs *ui.Signal[[]Routine], book Book, now func() time.Time) {
 					ui.Text(outcome(r, now())).Style(theme.Caption, theme.Figures, theme.OneLine)
 				})
 				on := ui.NewSignal(!r.Paused)
-				kit.Toggle(on, r.Title, func() { book.SetPaused(r.ID, !on.Peek()) })
+				kit.Toggle(on, r.Title, func() {
+					if err := book.SetPaused(r.ID, !on.Peek()); err != nil {
+						on.Set(!on.Peek())
+						kit.Tell("没改成", err)
+					}
+				})
 			})
 		})
 	})

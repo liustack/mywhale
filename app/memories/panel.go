@@ -15,10 +15,10 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 	open := ui.NewSignal[int64](0)
 	forget := func(m Memory) {
 		if err := book.Forget(m.ID); err != nil {
-			c.AddToast(ui.Toast{Title: "没忘掉", Description: err.Error(), Type: "error"})
+			kit.Tell("没忘掉", err)
 			return
 		}
-		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { book.Restore(m.ID) })
+		c.ToastAction("忘掉了「"+m.Text+"」", "撤销", func() { kit.Tell("没找回来", book.Restore(m.ID)) })
 	}
 	kit.Section(kit.Memory, "记忆", func() int { return len(ms.Get()) }, func() {
 		ui.For(ms, func(m Memory) int64 { return m.ID }, func(m Memory) {
@@ -45,16 +45,34 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 	})
 }
 
+// from 是一条记忆从哪来的一句话。不是你说的不能写成你说的。
+func from(m Memory, now time.Time) string {
+	out := "你" + kit.Day(m.At, now) + "说的"
+	switch {
+	case m.Origin == Inferred:
+		out = "它" + kit.Day(m.At, now) + "自己推断的"
+	case m.Origin == External:
+		out = "它" + kit.Day(m.At, now) + "从外面的内容里记下的"
+	case m.Source == "":
+		out = "你" + kit.Day(m.At, now) + "写的"
+	}
+	if m.Confirmed {
+		out += "，你确认过"
+	}
+	if m.Shared {
+		out += "，在我的资料里"
+	}
+	return out
+}
+
 // origin 是一条记忆的来由：那句原话、哪天说的。
 func origin(m Memory, now time.Time, show func(int64), forget func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), kit.Arrive).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 0, theme.RowInset), s.BorderWidth(0, 0, 0, 2), s.BorderColor(theme.Line), s.Gap(theme.Hair)).Children(func() {
-			ui.Text("「"+m.Source+"」").Style(theme.Small, s.LineHeight(theme.BodyLeading))
-			said := "你" + kit.Day(m.At, now) + "说的"
-			if m.Shared {
-				said += "，在我的资料里"
+			if m.Source != "" {
+				ui.Text("「"+m.Source+"」").Style(theme.Small, s.LineHeight(theme.BodyLeading))
 			}
-			ui.Text(said).Style(theme.Caption, theme.Figures)
+			ui.Text(from(m, now)).Style(theme.Caption, theme.Figures)
 		})
 		ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 			if m.Entry != 0 {

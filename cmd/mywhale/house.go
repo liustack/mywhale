@@ -1,0 +1,144 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/liustack/mywhale/app/live"
+	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/update"
+)
+
+// folder 是放数据的文件夹，里面有什么写在 docs/architecture.md。
+type folder string
+
+func (f folder) db() string      { return filepath.Join(string(f), "mywhale.db") }
+func (f folder) dsh() string     { return filepath.Join(string(f), "dsh") }
+func (f folder) backups() string { return filepath.Join(string(f), "backups") }
+func (f folder) updates() string { return filepath.Join(string(f), "updates") }
+func (f folder) window() string  { return filepath.Join(string(f), "window.json") }
+func (f folder) log() string     { return filepath.Join(string(f), "mywhale.log") }
+
+// plan 是搭起一整套要的东西。
+type plan struct {
+	data    folder
+	harness engine.Harness
+	log     func(error)
+	open    func(url string) error
+	launch  *update.Launch
+	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
+	updates *update.Options
+	now     func() time.Time
+}
+
+// house 是开着的数据库、引擎、接在上面的界面服务和更新器。
+type house struct {
+	plan
+	db      *sql.DB
+	engine  *engine.Engine
+	live    *live.Live
+	updater *update.Updater // 不更新时是 nil
+
+	once   sync.Once
+	stuck  bool // 引擎起到一半没起来
+	ctx    context.Context
+	cancel context.CancelFunc
+	work   sync.WaitGroup
+}
+
+// open 搭到能开窗为止：数据库升级好了，现状读进来了，引擎还没动。
+func open(ctx context.Context, p plan) (*house, error) {
+	if err := os.MkdirAll(string(p.data), 0o700); err != nil {
+		return nil, err
+	}
+	h := &house{plan: p}
+	h.ctx, h.cancel = context.WithCancel(ctx)
+	if err := h.build(); err != nil {
+		h.cancel()
+		return nil, errors.Join(err, h.tear())
+	}
+	return h, nil
+}
+
+func (h *house) build() error {
+	d, up, err := db.OpenUpgrading(h.ctx, h.data.db(), h.data.backups(), engine.Migrations...)
+	if err != nil {
+		return err
+	}
+	h.db = d
+	if err := h.launch.KeepBackup(up.Backup); err != nil {
+		return err
+	}
+	if h.engine, err = engine.New(engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log}); err != nil {
+		return err
+	}
+
+	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Updates: updates.None()}
+	c.News = updates.News{Undone: h.launch.Undone, Problem: h.launch.Problem, Backups: h.data.backups()}
+	if h.updates != nil {
+		if h.launch.Updated != "" {
+			c.News.Updated = h.updates.Build.Version
+		}
+		o := *h.updates
+		// 更新器先有，界面服务后有。真要问忙不忙时两边都齐了。
+		o.Hold = func() (func(), string) { return h.live.Hold() }
+		if h.updater, err = update.New(o); err != nil {
+			return err
+		}
+		c.Updates = h.updater
+	}
+	h.live, err = live.New(c)
+	return err
+}
+
+// settled 在第一个窗口出来以后叫：新版算是站住了，引擎这才开始动。
+// 在那之前出事会退回旧版和旧数据，所以那之前不收用户的话，也不起 dsh。
+func (h *house) settled() {
+	h.once.Do(func() {
+		if err := h.launch.Confirm(); err != nil {
+			h.log(fmt.Errorf("更新没收好尾：%w", err))
+		}
+		h.work.Go(func() {
+			// 它很快，不随退出取消：起到一半的引擎关不掉。dsh 是它自己另外去起的。
+			if err := h.live.Start(context.WithoutCancel(h.ctx)); err != nil {
+				h.stuck = true
+				h.log(err) // 窗口里由 live 说
+			}
+			if h.updater != nil {
+				h.updater.Run(h.ctx)
+			}
+		})
+	})
+}
+
+// close 关干净：草稿存下，dsh 退出，数据库合上。窗口还没出来就退出不算打不开。
+func (h *house) close() error {
+	h.cancel()
+	h.work.Wait()
+	var err error
+	h.once.Do(func() { err = h.launch.Confirm() })
+	return errors.Join(err, h.tear())
+}
+
+func (h *house) tear() error {
+	var errs []error
+	if h.live != nil {
+		h.live.Close()
+	}
+	// 起到一半的引擎，Close 会一直等一个没起来的协程。这时 dsh 还没起，跟着进程一起没了就好。
+	if h.engine != nil && !h.stuck {
+		errs = append(errs, h.engine.Close())
+	}
+	if h.db != nil {
+		errs = append(errs, h.db.Close())
+	}
+	return errors.Join(errs...)
+}
