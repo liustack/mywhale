@@ -32,6 +32,9 @@ import (
 const helps = "MYWHALE_TEST_UPDATES"
 
 func TestMain(m *testing.M) {
+	if mode := os.Getenv(stages); mode != "" {
+		os.Exit(onStage(mode))
+	}
 	conf := update.Config{Dir: os.Getenv(helps), SameSigner: updatetest.Untouched, Open: func(string) error { return nil }}
 	if ran, err := conf.RunHelper(os.Args[1:], func(context.Context, string) error { return nil }); ran {
 		if err != nil {

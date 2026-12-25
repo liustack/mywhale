@@ -35,6 +35,17 @@ type Upgrade struct {
 	Applied []string // IDs of the migrations that ran now
 }
 
+// Step is how far an upgrade is.
+type Step int
+
+const (
+	// Migrating begins with the backup, and only when a database with data in
+	// it has something to migrate.
+	Migrating Step = iota + 1
+	// Undoing begins when a migration failed and the backup is put back.
+	Undoing
+)
+
 // OpenUpgrading is Open for a database with a user's data in it. When there
 // is something to migrate it first writes a copy into the folder backups and
 // checks that the copy is sound. Without a sound copy nothing is migrated.
@@ -43,6 +54,12 @@ type Upgrade struct {
 //
 // A database that a newer version has migrated is refused with ErrNewer.
 func OpenUpgrading(ctx context.Context, path, backups string, migrations ...Migration) (*sql.DB, Upgrade, error) {
+	return OpenTelling(ctx, path, backups, func(Step) {}, migrations...)
+}
+
+// OpenTelling is OpenUpgrading for one who shows the user that it takes a
+// while: tell is called as each Step begins.
+func OpenTelling(ctx context.Context, path, backups string, tell func(Step), migrations ...Migration) (*sql.DB, Upgrade, error) {
 	var up Upgrade
 	_, err := os.Stat(path)
 	isNew := errors.Is(err, os.ErrNotExist)
@@ -68,6 +85,7 @@ func OpenUpgrading(ctx context.Context, path, backups string, migrations ...Migr
 			}
 		}
 		if len(up.Applied) > 0 {
+			tell(Migrating)
 			if up.Backup, err = backUp(ctx, path, backups, up.Applied[0]); err != nil {
 				return nil, Upgrade{}, fmt.Errorf("db: nothing was migrated, the backup before it failed: %w", err)
 			}
@@ -81,6 +99,7 @@ func OpenUpgrading(ctx context.Context, path, backups string, migrations ...Migr
 	if up.Backup == "" {
 		return nil, Upgrade{}, err
 	}
+	tell(Undoing)
 	// The context may be what ended the migration. Putting the data back
 	// must not end with it.
 	if undo := Restore(context.WithoutCancel(ctx), path, up.Backup); undo != nil {

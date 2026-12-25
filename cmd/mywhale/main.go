@@ -16,9 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
-	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -72,10 +70,8 @@ func start(args []string) int {
 		defer logs.Close()
 	}
 
-	d := &desk{state: o.data.window(), shown: func() {}}
-	quit := func() error { return nil }
-	var early func() bool // 开窗之前要做的，返回 true 就不开了
-	var sv app.Services
+	d := newDesk(o.data.window())
+	mygo.Theme.SetSource(o.look)
 	if o.fake != "" {
 		world := fake.Calm(time.Now, o.history)
 		if o.fake == busy {
@@ -83,57 +79,67 @@ func start(args []string) int {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		sv = world.Services()
-		d.shown = func() { go world.Run(ctx) }
-	} else {
-		var worker func(work folder) engine.Harness
-		if o.harness == "fake" {
-			pretend, err := pretender()
-			if err != nil {
-				return stop(locales.StartFailed(), err)
-			}
-			worker = func(folder) engine.Harness { return pretend }
-		} else {
-			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
-				return stop(locales.StartFailed(), err)
-			}
-			if worker, err = newDsh(user); err != nil {
-				return stop(locales.StartFailed(), err)
-			}
-		}
-		p := plan{
-			data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
-			log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
-			again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
-			launch: &update.Launch{}, now: time.Now,
-		}
-		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
-		if build.Released() && o.data == home {
-			if p.launch, err = conf.Begin(); err != nil {
-				return stop(locales.StartFailed(), err)
-			}
-			if p.launch.Exit {
-				return 0 // 小帮手马上要换包
-			}
-			p.updates = &update.Options{Config: conf, Client: &http.Client{Transport: netproxy.Transport()}, Now: time.Now, Quit: mygo.App.Quit}
-			p.updates.Build = build
-		}
-		h, err := open(context.Background(), p)
+		d.sv, d.shown = world.Services(), func() { go world.Run(ctx) }
+		return d.start()
+	}
+	var worker func(work folder) engine.Harness
+	if o.harness == "fake" {
+		pretend, err := pretender()
 		if err != nil {
+			return stop(locales.StartFailed(), err)
+		}
+		worker = func(folder) engine.Harness { return pretend }
+	} else {
+		if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
+			return stop(locales.StartFailed(), err)
+		}
+		if worker, err = newDsh(user); err != nil {
+			return stop(locales.StartFailed(), err)
+		}
+	}
+	p := plan{
+		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
+		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
+		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
+		launch: &update.Launch{}, now: time.Now,
+	}
+	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
+	if build.Released() && o.data == home {
+		if p.launch, err = conf.Begin(); err != nil {
+			return stop(locales.StartFailed(), err)
+		}
+		if p.launch.Exit {
+			return 0 // 小帮手马上要换包
+		}
+		p.updates = &update.Options{Config: conf, Client: &http.Client{Transport: netproxy.Transport()}, Now: time.Now, Quit: mygo.App.Quit}
+		p.updates.Build = build
+	}
+	return run(d, p, patience)
+}
+
+// run 打开真的数据，开窗，直到退出，返回退出的代码。数据更新了 wait 这么久还没完，
+// 就先开窗说一声，更新完了再就地换成真的。
+func run(d *desk, p plan, wait time.Duration) int {
+	ctx := context.Background()
+	u := upgrade(ctx, p.data)
+	if u.within(wait) {
+		if err := d.move(ctx, p, u.got); err != nil {
 			return failed(p.launch, err)
 		}
-		sv, quit, d.shown = h.live.Services(), h.close, h.settled
-		mygo.Power.OnResume(h.engine.Woke)
-		mygo.App.OnLocaleChanged(func(string) { h.reworded() })
-		if h.updater != nil {
-			early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
-		}
+		return d.start()
 	}
-
-	if err := show(d, sv, o.look, early, quit); err != nil {
-		return stop(locales.StartFailed(), err)
-	}
-	return 0
+	failure := 0
+	code := show(d, func() {
+		d.hold(u, func() {
+			if err := d.move(ctx, p, u.got); err != nil {
+				d.win.Hide() // 没更新成，不能还停在那句话上
+				failure = failed(p.launch, err)
+				return
+			}
+			d.take()
+		})
+	})
+	return max(code, failure)
 }
 
 // failed 是开窗之前就出了错。刚更新完的话不用说什么，旧版会自己回来，由它来说。
@@ -141,6 +147,9 @@ func failed(launch *update.Launch, err error) int {
 	if launch.Updated != "" {
 		if undo := launch.Fail(err); undo == nil {
 			log.Println(err)
+			if mygo.App.IsReady() {
+				mygo.App.Quit()
+			}
 			return 1
 		} else {
 			err = errors.Join(err, undo)
@@ -155,21 +164,8 @@ func failed(launch *update.Launch, err error) int {
 	return stop(locales.StartNoChats(), err)
 }
 
-// show 开窗，直到退出。quit 在窗口都关了以后叫。
-func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, quit func() error) error {
-	saved, err := app.Load(d.state)
-	if err != nil {
-		log.Println("the window's last state cannot be read, starting afresh:", err)
-	}
-	mygo.Theme.SetSource(look)
-	d.sv, d.model = sv, app.NewWindow(sv, saved)
-	kit.Region = mygo.App.Region
-	mygo.App.SetMenu(d.model.Menu(func(do func()) {
-		if d.win != nil {
-			d.win.Show()
-			d.win.Update(do)
-		}
-	}))
+// show 让应用跑起来，直到退出，返回退出的代码。能开窗了就叫 begin。
+func show(d *desk, begin func()) int {
 	mygo.App.OnNotificationClick(func(id string) { // 上次开着时弹的也算
 		if at, ok := parseSpot(id); ok {
 			d.visit(at)
@@ -182,19 +178,17 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {}) // 窗口关了，鲸鱼还在干活
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.settle(); d.keep() })
+	mygo.App.OnBeforeQuit(d.leave)
 	mygo.App.OnQuit(func() {
-		if err := quit(); err != nil {
+		if err := d.quit(); err != nil {
 			log.Println("closing:", err)
 		}
 	})
-	mygo.App.WhenReady(func() {
-		if early != nil && early() {
-			return
-		}
-		d.open()
-	})
-	return mygo.App.Run()
+	mygo.App.WhenReady(begin)
+	if err := mygo.App.Run(); err != nil {
+		return stop(locales.StartFailed(), err)
+	}
+	return 0
 }
 
 // options 是这一次怎么开。
@@ -288,6 +282,13 @@ func parse(args []string, home folder) (options, error) {
 // stop 说清为什么开不了，返回退出的代码。从访达打开的看不到命令行，所以再弹一个窗口。
 func stop(title string, err error) int {
 	fmt.Fprintf(os.Stderr, "%s: %v\n", title, err)
+	if mygo.App.IsReady() { // 已经开着窗说过在更新数据了
+		if mygo.App.IsPackaged() {
+			mygo.Dialog.Error(title, err.Error())
+		}
+		mygo.App.Quit()
+		return 1
+	}
 	if mygo.App.IsPackaged() {
 		mygo.App.WhenReady(func() {
 			mygo.Dialog.Error(title, err.Error())

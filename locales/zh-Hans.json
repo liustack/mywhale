@@ -64,6 +64,8 @@
   "startNewerData": "这台电脑上用过更新的 mywhale",
   "startNewerDataDetail": "对话是新版存的，这一版读不了。请重新下载最新版，对话都在",
   "startNoChats": "对话打不开",
+  "startUpdating": "正在更新数据…",
+  "startUndoing": "没更新成，正在恢复原来的数据…",
   "startNoLogin": "看不到 DeepSeek Harness 的登录：{reason}",
   "pickAdd": "添加",
   "pickWatch": "就盯它",

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -252,5 +253,35 @@ func TestOnlyTheNewestBackupsAreKept(t *testing.T) {
 	}
 	if _, err := os.Stat(last); err != nil {
 		t.Fatalf("the newest backup was removed: %v", err)
+	}
+}
+
+// What the user is told while it lasts: nothing when there is nothing to
+// migrate, and no longer that it migrates once that has failed.
+func TestStepsOfAnUpgrade(t *testing.T) {
+	ctx := context.Background()
+	path, backups := userDatabase(t)
+	for _, c := range []struct {
+		name       string
+		path       string
+		migrations []db.Migration
+		want       []db.Step
+	}{
+		{"new", filepath.Join(t.TempDir(), "new.db"), []db.Migration{notes}, nil},
+		{"up to date", path, []db.Migration{notes}, nil},
+		{"fails", path, []db.Migration{notes, pinned, broken}, []db.Step{db.Migrating, db.Undoing}},
+		{"older", path, []db.Migration{notes, pinned}, []db.Step{db.Migrating}},
+	} {
+		var told []db.Step
+		d, _, err := db.OpenTelling(ctx, c.path, backups, func(s db.Step) { told = append(told, s) }, c.migrations...)
+		if (err != nil) != (c.name == "fails") {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if d != nil {
+			d.Close()
+		}
+		if !slices.Equal(told, c.want) {
+			t.Errorf("%s: told %v, want %v", c.name, told, c.want)
+		}
 	}
 }

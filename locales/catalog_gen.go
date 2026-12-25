@@ -1085,6 +1085,42 @@ func (msgs Messages) StartNoChats() string {
 	return Catalog.Format(msgs.locale, "startNoChats", nil)
 }
 
+// StartUpdating says "Updating your data…"
+// in the language the app shows.
+//
+// The only text in the main window while a new version converts the chats
+// of an old one, when that takes longer than a second.
+func StartUpdating() string {
+	return Catalog.Say("startUpdating", nil)
+}
+
+// StartUpdating says "Updating your data…"
+// in the language of msgs.
+//
+// The only text in the main window while a new version converts the chats
+// of an old one, when that takes longer than a second.
+func (msgs Messages) StartUpdating() string {
+	return Catalog.Format(msgs.locale, "startUpdating", nil)
+}
+
+// StartUndoing says "The update didn’t work. Putting your data back…"
+// in the language the app shows.
+//
+// Takes the place of startUpdating when converting the chats failed and the
+// backup is being restored.
+func StartUndoing() string {
+	return Catalog.Say("startUndoing", nil)
+}
+
+// StartUndoing says "The update didn’t work. Putting your data back…"
+// in the language of msgs.
+//
+// Takes the place of startUpdating when converting the chats failed and the
+// backup is being restored.
+func (msgs Messages) StartUndoing() string {
+	return Catalog.Format(msgs.locale, "startUndoing", nil)
+}
+
 // StartNoLogin says "mywhale can’t find your DeepSeek Harness sign-in: {reason}"
 // in the language the app shows.
 //
