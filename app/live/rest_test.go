@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -386,6 +387,41 @@ func TestHoldNamesWhoIsBusy(t *testing.T) {
 		}
 		release()
 		r.send(id, "等等")
+	})
+}
+
+// 长活是引擎自己起的，也要等它。挡住以后，引擎自己也不起新的。
+func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.StartTask(id, "整理发票", func(t *enginetest.Turn) { t.Pause(time.Minute) })
+		if release, busy := r.live.Hold(); release != nil || busy != "小鲸正在做「整理发票」" {
+			t.Errorf("长活在跑，得到 %q", busy)
+		}
+		r.Sleep(10 * time.Minute)
+		r.StopTask(context.Background(), 1)
+		r.Sleep(time.Minute)
+		at := time.Now().Add(10 * time.Minute)
+		_, err := r.CreateRoutine(context.Background(), id, engine.RoutineSpec{Title: "看天气", Prompt: "看天气", Trigger: engine.RoutineTrigger{At: at}})
+		r.must(err)
+		release, busy := r.live.Hold()
+		if release == nil {
+			t.Fatalf("都闲着，得到 %q", busy)
+		}
+		r.Sleep(time.Hour)
+		runs := func() int {
+			all, err := r.RoutineRuns(context.Background(), 1)
+			r.must(err)
+			return len(all)
+		}
+		if n := runs(); n != 0 {
+			t.Errorf("正要重开，例行任务却跑了 %d 次", n)
+		}
+		release()
+		r.Sleep(time.Minute)
+		if n := runs(); n != 1 {
+			t.Errorf("不重开了，错过的跑了 %d 次", n)
+		}
 	})
 }
 

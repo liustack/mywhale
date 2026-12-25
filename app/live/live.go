@@ -480,36 +480,43 @@ func (l *Live) using(f func() error) error {
 }
 
 // Hold 给更新器用：能不能现在就重开。有鲸鱼在忙就说出是谁在忙什么，
-// 都闲着就挡住新活，直到 release。
-//
-// 引擎有了自己的 Hold 就换成它的。现在这份往保守里说：在等用户拿主意也算忙，
-// 因为重开会让那张审批作废。它挡不住引擎自己起的活，那要引擎来挡。
+// 都闲着就挡住新活，直到 release。忙不忙由引擎说，这里只多管一样：
+// 界面正送着的话和正定着的事，和挡住以后不再收新的。
 func (l *Live) Hold() (release func(), busy string) {
-	l.work.mu.Lock()
-	defer l.work.mu.Unlock()
-	if l.work.held || l.work.busy > 0 {
-		return nil, "有话正在送出去"
+	if busy := l.work.hold(); busy != "" {
+		return nil, busy
 	}
-	all, err := l.eng.Whales(l.ctx, true)
-	if err != nil {
-		return nil, "看不出有没有鲸鱼在忙"
+	free, busy := l.eng.Hold()
+	if busy != "" {
+		l.work.free()
+		return nil, busy
 	}
-	for _, w := range all {
-		switch {
-		case w.Status.Stopping:
-			return nil, w.Name + "正在停下"
-		case w.Status.State == engine.Waiting:
-			return nil, w.Name + "在等你拿主意"
-		case w.Status.State == engine.Thinking, w.Status.State == engine.Working:
-			return nil, w.Name + "正在回话"
-		}
-	}
-	l.work.held = true
 	return sync.OnceFunc(func() {
-		l.work.mu.Lock()
-		defer l.work.mu.Unlock()
-		l.work.held = false
+		l.work.free()
+		free()
 	}), ""
+}
+
+// hold 挡住新的话。挡不了就说为什么。
+func (w *work) hold() (busy string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case w.starting:
+		return "正在打开"
+	case w.held:
+		return "正要重开"
+	case w.busy > 0:
+		return "有话正在送出去"
+	}
+	w.held = true
+	return ""
+}
+
+func (w *work) free() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.held = false
 }
 
 // read 给读数据库的错加上读的是什么。
