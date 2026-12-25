@@ -20,7 +20,7 @@ type fake struct {
 	err   error
 	raw   string // the arguments of the last DraftSkill
 
-	memories []tools.Memory
+	memories []tools.FoundMemory
 	written  tools.MemoryResult
 	passages []tools.Passage
 	messages []tools.Message
@@ -40,7 +40,7 @@ func (f *fake) record(method string, c tools.Caller, arg any) error {
 	return f.err
 }
 
-func (f *fake) SearchMemory(_ context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.Memory, error) {
+func (f *fake) SearchMemory(_ context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.FoundMemory, error) {
 	return f.memories, f.record("SearchMemory", c, q)
 }
 

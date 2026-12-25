@@ -161,7 +161,7 @@ func TestASearchLeavesOutWhatTheWhaleWasJustAsked(t *testing.T) {
 		var first, second, third string
 		w.Dsh.Play(id, func(t *enginetest.Turn) { first = search(t) })
 		w.Say(id, "灯塔是什么颜色？")
-		if first != "No message matches." {
+		if !strings.HasPrefix(first, "No message matches.") {
 			t.Errorf("nobody said anything of it before, and it finds\n%s", first)
 		}
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
@@ -190,5 +190,33 @@ func TestATaskFindsWhatTheUserJustSaid(t *testing.T) {
 			t.Done("好了")
 		})
 		contains(t, "the search of the task", got, "user: 灯塔刷漆，放后台")
+	})
+}
+
+// What has only some of the words must not pass for the answer.
+func TestASearchTellsWhatHasOnlySomeOfTheWords(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		chatter(w, id, "user: 灯塔刷成白色", "whale: 好", "whale: 好", "whale: 好", "whale: 好", "user: 灯塔的钥匙在抽屉里")
+		for _, text := range []string{"灯塔刷成白色", "灯塔的钥匙在抽屉里"} {
+			_, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: id, Kind: "fact", Content: text})
+			w.Must(err)
+		}
+		for _, tool := range []string{"history_search", "memory_search"} {
+			got, _ := whaleTool(w, id, nil, tool, args{"query": "灯塔 钥匙"})
+			lacks(t, tool, got, "all of your words")
+			for _, l := range strings.Split(got, "\n") {
+				if strings.HasPrefix(l, "#") && strings.Contains(l, "[some words]") != strings.Contains(l, "白色") {
+					t.Errorf("%s: %q", tool, l)
+				}
+			}
+			got, _ = whaleTool(w, id, nil, tool, args{"query": "灯塔 高度"})
+			contains(t, tool, got, "has all of your words, only some of them", "Do not guess.")
+			if n := strings.Count(got, "[some words] "); n != 2 {
+				t.Errorf("%s marks %d of 2:\n%s", tool, n, got)
+			}
+			got, _ = whaleTool(w, id, nil, tool, args{"query": "潜艇"})
+			contains(t, tool, got, "matches. Try other words", "Do not guess.")
+		}
 	})
 }

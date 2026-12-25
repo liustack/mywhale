@@ -9,6 +9,8 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"github.com/liustack/sqlite/search"
+
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
@@ -20,17 +22,20 @@ type backend struct{ e *Engine }
 
 var _ tools.Backend = backend{}
 
-func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.Memory, error) {
+func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.FoundMemory, error) {
 	hits, err := b.e.memories.Search(ctx, c.WhaleID, q.Query, q.Limit)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]tools.Memory, len(hits))
+	out := make([]tools.FoundMemory, len(hits))
 	for i, h := range hits {
-		out[i] = toolMemory(h.Memory)
+		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Loose: loose(h.Match)}
 	}
 	return out, nil
 }
+
+// loose says that a result does not have all the words searched for.
+func loose(m search.Match) bool { return m != search.Phrase && m != search.All }
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
 	ev, err := b.e.evidence(ctx, c, "memory_write")
@@ -238,7 +243,7 @@ func join(all []tools.Passage, p tools.Passage) []tools.Passage {
 
 // hitLine is a result of a search, with the part that matches of a long one.
 func hitLine(h whale.SearchResult) tools.Line {
-	l := tools.Line{Message: toolMessage(h.Message), Hit: true}
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Loose: loose(h.Match)}
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}

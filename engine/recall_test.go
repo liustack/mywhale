@@ -35,6 +35,7 @@ import (
 //	what is around it   15/15   0/1    5/5    3/6    1/6   21/21   5/6    0/1    0/0   1062     3
 //	best first          15/15   0/3   12/12   2/6    3/4   21/21   3/3    0/0    0/0   1024     9
 //	without the question 15/15  0/4   12/12   4/9    3/4   21/21   3/3    0/0    0/0   1118     6
+//	some words marked   15/15   0/4   12/12   4/9    3/4   21/21   3/3    0/0   15/15  1352     6
 //
 // Best first loses pastes that have only some of the words: the longer a
 // message, the less BM25 thinks of a word in it, and the newest first found
@@ -46,7 +47,7 @@ import (
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
 	"same words": {15, 15}, "other words": {0, 4}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
-	"exact": {21, 21}, "buried": {3, 3}, "inflected": {0, 1}, neverSaid: {0, 0},
+	"exact": {21, 21}, "buried": {3, 3}, "inflected": {0, 1}, neverSaid: {15, 15},
 }
 
 type recallQuestion struct {
@@ -471,5 +472,8 @@ func TestRecallOnAverage(t *testing.T) {
 
 // claimsAMatch says whether a result is given as one that fits.
 func claimsAMatch(text string) bool {
-	return strings.Contains("\n"+text, "\n#")
+	return slices.ContainsFunc(strings.Split(text, "\n"), func(l string) bool {
+		_, after, _ := strings.Cut(l, " ")
+		return strings.HasPrefix(l, "#") && !strings.HasPrefix(after, "[some words]")
+	})
 }

@@ -106,7 +106,7 @@ func (r refusing) no(tool string) error {
 	return tools.Refusal("this is not available right now, go on without it")
 }
 
-func (r refusing) SearchMemory(context.Context, tools.Caller, tools.MemoryQuery) ([]tools.Memory, error) {
+func (r refusing) SearchMemory(context.Context, tools.Caller, tools.MemoryQuery) ([]tools.FoundMemory, error) {
 	return nil, r.no("SearchMemory")
 }
 

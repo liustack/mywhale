@@ -24,7 +24,7 @@ type Caller struct {
 // user or another whale is only started here.
 type Backend interface {
 	// SearchMemory looks in the whale's own memories and the profile.
-	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]Memory, error)
+	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]FoundMemory, error)
 	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)
 	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
 
@@ -117,6 +117,12 @@ type Memory struct {
 	Updated  time.Time
 }
 
+// FoundMemory is a result of a search.
+type FoundMemory struct {
+	Memory
+	Loose bool // it does not have all the words searched for
+}
+
 // Kinds of memory.
 var Kinds = []string{"fact", "agreement", "correction"}
 
@@ -189,8 +195,9 @@ func (p Passage) Has(id int64) bool {
 // Line is a message of a Passage.
 type Line struct {
 	Message
-	Hit  bool // it is a result, and not only said around one
-	Part Part // what Text is of a result
+	Hit   bool // it is a result, and not only said around one
+	Loose bool // a result that does not have all the words searched for
+	Part  Part // what Text is of a result
 }
 
 // Part says how much of a message is given.

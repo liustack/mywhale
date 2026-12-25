@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -12,6 +13,7 @@ func (s *Server) addHistoryTools() {
 		"Full text search over your whole conversation with the user, including everything long gone from your context. "+
 			"Use it when the user refers to something said before, or when you need their exact words or the date of something. "+
 			"Each result is the original text with who said it, when, and a message number. "+
+			"One marked "+loose+" does not have all your words and may be about something else. "+
 			"The first ones come with what was said right before and after, indented. "+
 			"A result ending in [part] is the part of a longer message that matches, one ending in [cut] is only its beginning. Read the rest with history_read.",
 		object(props{
@@ -50,14 +52,19 @@ func (s *Server) addHistoryTools() {
 			if err != nil {
 				return "", err
 			}
+			const next = "Try other words for it. If that finds nothing either, tell the user you cannot find it. Do not guess."
 			if len(found) == 0 {
-				return "No message matches.", nil
+				return "No message matches. " + next, nil
 			}
 			order := "Best match first."
 			if q.Newest {
 				order = "Newest first among equally good matches."
 			}
-			passages := []string{order + " Where messages disagree, what the user said last holds."}
+			first := order + " Where messages disagree, what the user said last holds."
+			if !slices.ContainsFunc(slices.Concat(found...), func(l Line) bool { return l.Hit && !l.Loose }) {
+				first = "No message has all of your words, only some of them. If none of these is about it, go on looking. " + next + "\n" + first
+			}
+			passages := []string{first}
 			for _, p := range found {
 				passages = append(passages, s.passage(p))
 			}
@@ -92,7 +99,7 @@ func (s *Server) addHistoryTools() {
 			for i, m := range found {
 				// Indented, so that a line inside a message cannot pass for
 				// the next message.
-				lines[i] = s.head(m) + strings.ReplaceAll(cut(m.Text, ReadExcerpt), "\n", "\n  ")
+				lines[i] = s.head(m, false) + strings.ReplaceAll(cut(m.Text, ReadExcerpt), "\n", "\n  ")
 			}
 			return strings.Join(lines, "\n"), nil
 		})
@@ -106,14 +113,14 @@ func (s *Server) passage(p Passage) string {
 		text := oneLine(l.Text)
 		switch {
 		case !l.Hit:
-			lines[i] = "  " + s.head(l.Message) + cut(text, SearchExcerpt)
+			lines[i] = "  " + s.head(l.Message, false) + cut(text, SearchExcerpt)
 			continue
 		case l.Part == Matching:
 			text += " [part]"
 		case l.Part == Beginning:
 			text += " [cut]"
 		}
-		lines[i] = s.head(l.Message) + text
+		lines[i] = s.head(l.Message, l.Loose) + text
 	}
 	return strings.Join(lines, "\n")
 }
@@ -130,7 +137,7 @@ func (s *Server) day(v *check, name, value string) time.Time {
 	return t
 }
 
-func (s *Server) head(m Message) string {
+func (s *Server) head(m Message, isLoose bool) string {
 	who := m.Author
 	switch {
 	case m.FromUser:
@@ -138,5 +145,16 @@ func (s *Server) head(m Message) string {
 	case who == "":
 		who = "you"
 	}
-	return fmt.Sprintf("#%d %s %s: ", m.ID, s.minute(m.At), who)
+	return fmt.Sprintf("%s %s %s: ", resultNumber(m.ID, isLoose), s.minute(m.At), who)
+}
+
+// loose marks a result that does not have all the words searched for. It stands
+// before the text, where no text can pass for it.
+const loose = "[some words]"
+
+func resultNumber(id int64, isLoose bool) string {
+	if isLoose {
+		return fmt.Sprintf("#%d %s", id, loose)
+	}
+	return fmt.Sprintf("#%d", id)
 }

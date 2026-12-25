@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -10,6 +11,7 @@ func (s *Server) addMemoryTools() {
 	add(s, "memory_search",
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
+			"A result marked "+loose+" does not have all your words and may be about something else. "+
 			"Resident memories are already in your context with their numbers, no need to search for those. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
@@ -30,12 +32,17 @@ func (s *Server) addMemoryTools() {
 			if err != nil {
 				return "", err
 			}
+			const next = "Try other words for it, or search what was said with history_search. " +
+				"If that finds nothing either, tell the user you do not have it. Do not guess."
 			if len(found) == 0 {
-				return "No memory matches.", nil
+				return "No memory matches. " + next, nil
 			}
-			lines := make([]string, len(found))
-			for i, m := range found {
-				lines[i] = fmt.Sprintf("#%d %s, %s: %s", m.ID, m.traits(), s.date(m.Updated), oneLine(m.Content))
+			var lines []string
+			if !slices.ContainsFunc(found, func(m FoundMemory) bool { return !m.Loose }) {
+				lines = append(lines, "No memory has all of your words, only some of them. If none of these is about it, go on looking. "+next)
+			}
+			for _, m := range found {
+				lines = append(lines, fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, m.Loose), m.traits(), s.date(m.Updated), oneLine(m.Content)))
 			}
 			return strings.Join(lines, "\n"), nil
 		})
