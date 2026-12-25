@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/whale"
@@ -44,6 +45,7 @@ type call struct {
 	raw     string
 	args    json.RawMessage // raw, or nil when that is not JSON
 	message int64
+	begun   time.Time // when it began, or was approved
 	done    bool
 }
 
@@ -280,7 +282,7 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 }
 
 func (c *conversation) toolStarted(t *turn, w ToolStarted) {
-	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args))}
+	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args)), begun: c.e.now()}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
 	defer func() { t.final = false }()
@@ -319,7 +321,7 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 		keep = recordedOutput
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
-		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed,
+		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, TookMS: c.e.now().Sub(k.begun).Milliseconds(),
 	}), state))
 	c.changed(k.message)
 }

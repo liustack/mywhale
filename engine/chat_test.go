@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -236,6 +237,41 @@ func TestAMessageTooLateForTheTurnIsAnsweredNext(t *testing.T) {
 		w.Sleep(time.Minute)
 		lines(t, w, id, "user sent: 写", "whale done: 快写完了", "user sent: 等等", "whale done: 看到了")
 		state(t, w, id, engine.Done)
+	})
+}
+
+func TestAToolTellsHowLongItTook(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			call := t.Call("bash", `{"command":"make"}`)
+			t.Pause(3 * time.Second)
+			t.Return(call, "ok")
+			call = t.Call("bash", rm)
+			t.Pause(time.Second)
+			t.Ask(call, "bash", "清掉旧的产物")
+			t.Pause(2 * time.Second)
+			t.Return(call, "done")
+			t.Call("bash", `{"command":"sleep"}`)
+			t.Hang()
+		})
+		w.Say(id, "编译")
+		w.Sleep(time.Hour)
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		w.Sleep(time.Minute)
+		took := func() (out []time.Duration) {
+			ms, err := w.Messages(ctx, id, 0, 50)
+			w.Must(err)
+			for _, m := range ms {
+				if m.Tool != nil {
+					out = append(out, m.Tool.Took)
+				}
+			}
+			return out
+		}
+		if got := took(); !slices.Equal(got, []time.Duration{3 * time.Second, 2 * time.Second, 0}) {
+			t.Errorf("took %v", got)
+		}
 	})
 }
 

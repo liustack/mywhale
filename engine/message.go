@@ -58,6 +58,9 @@ type ToolUse struct {
 	Summary string // the command, file or query, on one line
 	Output  string // cut when long
 	Failed  bool
+	// Took is how long it ran, from the approval on if it needed one. 0 until it
+	// has ended, and when nobody saw the end.
+	Took time.Duration
 }
 
 // Ask is a request for approval or a question.
@@ -137,6 +140,7 @@ type toolData struct {
 	Args   string `json:"args"`
 	Output string `json:"output,omitempty"`
 	Failed bool   `json:"failed,omitempty"`
+	TookMS int64  `json:"took_ms,omitempty"`
 }
 
 // view turns a stored message into what the interface shows.
@@ -155,7 +159,8 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &d); err != nil {
 			return out, err
 		}
-		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed}
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed,
+			Took: time.Duration(d.TookMS) * time.Millisecond}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
 		if err != nil {

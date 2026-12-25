@@ -279,7 +279,7 @@ var deliveries = map[engine.State]chat.Delivery{
 // step 是工具的一步。没批准的不能写成做了，停掉的不能写成做完了。
 func step(m engine.Message, asked engine.AskStatus) chat.Step {
 	verb, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
-	s := chat.Step{Verb: verb, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed}
+	s := chat.Step{Verb: verb, Object: object, Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
 	switch {
 	case asked == approval.Pending:
 		s.Verb, s.Object = "等批准", verb+" "+object

@@ -23,6 +23,7 @@ const (
 type ask struct {
 	message int64
 	askID   string // of an approval
+	callID  string // and of the call it is about
 	group   *questions
 	index   int
 }
@@ -65,7 +66,7 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		return
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
-	c.asks[r.ID] = &ask{message: id, askID: w.AskID}
+	c.asks[r.ID] = &ask{message: id, askID: w.AskID, callID: w.CallID}
 	c.e.cards.Store(r.ID, id)
 	c.needsUser(r, id)
 }
@@ -235,6 +236,9 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		}
 		a := c.asks[id]
 		c.settle(id)
+		if k := c.turn.calls[a.callID]; k != nil {
+			k.begun = e.now()
+		}
 		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, true) })
 		return nil
 	})
