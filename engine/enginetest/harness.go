@@ -5,6 +5,12 @@
 // What Harness does follows recordings of dsh 0.3.0-rc.5 through its web entry.
 // A stopped tool call reports a failure before the turn ends, a session has to
 // be resumed after a restart, a message during a turn is read at the next step.
+//
+// Where the two differ it is the stricter one. There is no bill for a call that
+// was stopped or failed, a failed turn leaves messages unread, and Stop throws
+// them away. Folders around those of the whales keep it from starting, and a
+// session has to be in the folder of its whale. TestRealEngine in package
+// dsh/harness has the engine run on the real one.
 package enginetest
 
 import (

@@ -17,9 +17,15 @@
 // What must survive a crash is in the business packages, plus a few tables of
 // our own for what has no other home (see store.go). Memory holds only what is
 // under way. Killed at any moment, Start brings the records back to something
-// that can be told to the user.
+// that can be told to the user. Nothing is let in before Start is done.
 //
 // Every dsh session is registered in sessions with its whale and task. Signals
 // and calls of our own tools are routed by session, never by what the model
 // says of itself. openItems is what a new session is told of work under way.
+//
+// A message counts as told only once dsh says that the whale has read it. One
+// that dsh threw away is failed again, for the user to send once more.
+//
+// Every step is entered in spend with its bill, or with a guess when dsh has
+// none, and the limits are looked at after each.
 package engine

@@ -101,7 +101,8 @@ type Setup struct {
 type Preset struct {
 	Name string
 	// Persona is the system prompt, to be taken as written: whatever dsh would
-	// expand in it has to be escaped below this line.
+	// expand in it has to be escaped below this line. A session keeps the one
+	// dsh was started with, so a new one takes a new Start and a new session.
 	Persona    string
 	ToolsURL   string // our MCP server
 	ToolsToken string // this whale's own
