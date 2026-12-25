@@ -30,6 +30,9 @@ const (
 	// MemoriesChanged says that memories of WhaleID, or the profile for 0,
 	// are to be read again.
 	MemoriesChanged EventKind = "memories_changed"
+	// SkillsChanged says that the skills, their drafts, or how the whales stand
+	// to them are to be read again.
+	SkillsChanged EventKind = "skills_changed"
 	// HealthChanged says that Health is to be read again.
 	HealthChanged EventKind = "health_changed"
 	// Lost says that events before this one were dropped because the

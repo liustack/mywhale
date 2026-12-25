@@ -106,7 +106,7 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 	if err != nil {
 		return err
 	}
-	main, err := e.conversation(at.whale)
+	main, err := e.talk(ctx, at.whale, at.thread)
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 			return err
 		}
 		r, err := e.approvals.Open(e.ctx, approval.New{
-			WhaleID: at.whale, TaskID: at.task, Kind: askApproval, Tool: tool, Summary: reason, Detail: detail, Standing: true,
+			WhaleID: at.whale, TaskID: at.task, ThreadID: at.thread, Kind: askApproval, Tool: tool, Summary: reason, Detail: detail, Standing: true,
 		})
 		if err != nil {
 			return err
@@ -201,6 +201,20 @@ func (c *conversation) grant(r approval.Request) error {
 			c.notice(Notice{Kind: NoticeFolderLater, Detail: f.Path}, "")
 		}
 		c.tellAsker(r, FolderText(f.Path, true), f.Path, true)
+	case AskSkill:
+		var p SkillProposal
+		if err := json.Unmarshal(r.Detail, &p); err != nil {
+			return err
+		}
+		d, err := e.skills.Draft(e.ctx, p.DraftID)
+		if err != nil {
+			return err
+		}
+		if _, err := c.acceptDraft(&r, d, p.content(), false); err != nil {
+			return err
+		}
+		c.next()
+		return nil
 	default:
 		return fmt.Errorf("engine: nothing to do for a request of %s", r.Tool)
 	}
@@ -214,6 +228,12 @@ func (c *conversation) turnDown(r approval.Request) error {
 		return err
 	}
 	c.closeRequest(r.ID)
+	if p, ok := proposedSkill(r); ok {
+		c.e.draftGone(p.DraftID)
+		c.e.events.emit(Event{Kind: SkillsChanged})
+		c.tellAsker(r, SkillTurnedDownText(p.Name), "", false)
+		return nil
+	}
 	var p proposal
 	var f folderWish
 	if err := json.Unmarshal(r.Detail, &p); err != nil {

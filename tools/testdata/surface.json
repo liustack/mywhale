@@ -1,5 +1,5 @@
 {
-  "fingerprint": "259346988210c6bd52fc0515b5f11ef0eaa59278910e0190e8b8125d44bb58eb",
+  "fingerprint": "b5cacd389979e4bbf0f4f1925a7e3981330bc96bb48e60ab7d142d49e2dac762",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -420,6 +420,84 @@
         "required": [
           "id"
         ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "skill_draft",
+      "description": "Write down a way of working as a skill, for the user to look at. Use it when the user asks to keep how you just did something, or when a note from the app asks you to. Nothing takes effect unless the user agrees on the card. To change a draft they have not decided on yet, call this again with the same name. Not inside a long task.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "The skill itself, in Markdown: the steps in order, what to watch out for, how the user wants the result, how to check it. Write it for somebody who has not seen this conversation. Leave out what only held this one time, and never put in passwords or keys.",
+            "maxLength": 40000,
+            "type": "string"
+          },
+          "description": {
+            "description": "What it does and when to use it. This is all you will see before you load it, so name the occasions and the words the user is likely to use.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "draft_id": {
+            "description": "Only when a note from the app asks for this draft: the number it gave you.",
+            "type": "integer"
+          },
+          "files": {
+            "description": "Files that go with it, such as a template or a script. Usually none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "description": "Path below the folder of the skill, like templates/report.md.",
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "text": {
+                  "description": "What is in the file.",
+                  "maxLength": 20000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "improves": {
+            "description": "Only to change a skill that is there: its number, from skill_list. Give the whole new text, not only the change.",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Short name to call it by: lower case letters, digits and single hyphens, like weekly-report.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "title": {
+            "description": "What the user sees it as, in their language.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "name",
+          "description",
+          "body"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "skill_list",
+      "description": "List the skills you have, with their numbers. A skill is a way of doing something that the user keeps, so that it is done the same way next time. To use one, load it with the skill tool. Use this before skill_draft, to improve a skill that is there instead of making a second one.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
         "type": "object"
       }
     },

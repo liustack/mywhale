@@ -331,6 +331,36 @@ func WhaleTurnedDownText(name string) string {
 	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
 }
 
+// SkillAskText has the whale write a skill the user asked for in the app.
+func SkillAskText(d SkillDraft) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\nThe user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about ", noteOpen)
+	if d.Source.FromID == d.Source.ToID {
+		fmt.Fprintf(&b, "message #%d and what led to it", d.Source.FromID)
+	} else {
+		fmt.Fprintf(&b, "messages #%d to #%d", d.Source.FromID, d.Source.ToID)
+	}
+	b.WriteString(". If they are not in front of you, read them with history_read.\n")
+	if d.Hint != "" {
+		fmt.Fprintf(&b, "What they said about it:\n%s\n", quoted(d.Hint))
+	}
+	fmt.Fprintf(&b, "Write it now with skill_draft and draft_id %d", d.ID)
+	if d.SkillID != 0 {
+		fmt.Fprintf(&b, ". It is to make skill #%d better: load that one first, and give the whole new text", d.SkillID)
+	}
+	b.WriteString(". If nothing there is worth keeping, do not write one and say why.\n" + noteClose)
+	return b.String()
+}
+
+// SkillMadeText and SkillTurnedDownText say what became of a drafted skill.
+func SkillMadeText(k Skill) string {
+	return fmt.Sprintf("The user agreed to the skill you wrote. It is skill #%d, %s, now, and you can load it. They may have changed its text.", k.ID, k.Name)
+}
+
+func SkillTurnedDownText(name string) string {
+	return fmt.Sprintf("The user did not agree to the skill you wrote, %s. Do not write it again unless they bring it up.", name)
+}
+
 // ContinueText asks the whale to pick up after an error, when the user presses
 // try again.
 const ContinueText = noteOpen + `

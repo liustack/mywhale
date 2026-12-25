@@ -214,7 +214,7 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		}
 		asker.inChat(func(main *conversation) {
 			main.showHandoff(h, h.Text)
-			if to := e.of(who{h.To.ID, 0}); to == nil || !to.post(func() { to.takeRequest(h) }) {
+			if to := e.of(who{whale: h.To.ID}); to == nil || !to.post(func() { to.takeRequest(h) }) {
 				e.endHandoff(h.ID, HandoffFailed, "", "没找到这头鲸鱼")
 			}
 		})
@@ -405,7 +405,7 @@ func (e *Engine) endHandoff(id int64, status HandoffStatus, answer, reason strin
 		return
 	}
 	e.showCards(h.Handoff)
-	if main := e.of(who{h.From.ID, 0}); main != nil {
+	if main := e.of(who{whale: h.From.ID}); main != nil {
 		main.post(func() { main.takeAnswer(h) })
 	}
 }

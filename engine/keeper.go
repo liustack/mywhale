@@ -302,6 +302,9 @@ func (k *keeper) start() {
 		}
 	}
 	k.mu.Unlock()
+	if err == nil {
+		k.e.sweepFolders(setup)
+	}
 	if err != nil && shuttingNow {
 		return
 	}
@@ -446,9 +449,13 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		if err != nil {
 			return Setup{}, err
 		}
+		if err := os.MkdirAll(e.skillDir(w.ID), 0o700); err != nil {
+			return Setup{}, err
+		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
 			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
+			SkillDir: e.skillDir(w.ID),
 		}
 		for _, f := range w.Folders {
 			// dsh does not come up at all for a folder that is not there, or

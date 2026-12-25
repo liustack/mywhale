@@ -34,6 +34,7 @@ type turn struct {
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
 	retry    Retry
+	drafts   []int64 // of skills, which it was asked to write
 }
 
 func (t *turn) hears(text string) {
@@ -378,6 +379,9 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 		}
 	}
 	c.cancelAsks()
+	for _, id := range t.drafts {
+		c.e.draftOver(id, DraftNotWritten)
+	}
 	c.turn = nil
 }
 
@@ -697,6 +701,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		return err
 	}
 	if err := e.reconcileHandoffs(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileSkills(ctx); err != nil {
 		return err
 	}
 	if err := e.reconcileRequests(ctx); err != nil {

@@ -21,6 +21,7 @@ var problemText = map[Problem]string{
 	LogUploaded:    "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
 	WhaleBroken:    "它的工具没接上",
 	NoWebSearch:    "这个账号没有联网搜索",
+	SkillMissing:   "有的技能没接上",
 	TooLong:        "话太长，写到上限被截断了",
 }
 

@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +50,23 @@ func (s *sessions) readOutside(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.byID[id] == nil || s.byID[id].outside
+}
+
+// of gives the sessions of a whale, its chat first.
+func (s *sessions) of(whaleID int64) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for id, l := range s.byID {
+		if l.whale == whaleID {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		x, y := s.byID[a], s.byID[b]
+		return cmp.Or(cmp.Compare(x.task, y.task), cmp.Compare(x.thread, y.thread), cmp.Compare(a, b))
+	})
+	return out
 }
 
 func (s *sessions) close(id string) {

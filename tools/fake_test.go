@@ -18,6 +18,7 @@ type fake struct {
 	mu    sync.Mutex
 	calls []call
 	err   error
+	raw   string // the arguments of the last DraftSkill
 
 	memories []tools.Memory
 	written  tools.MemoryResult
@@ -27,6 +28,7 @@ type fake struct {
 	routine  tools.Routine
 	routines []tools.Routine
 	whales   []tools.Whale
+	skills   []tools.Skill
 }
 
 func (f *fake) record(method string, c tools.Caller, arg any) error {
@@ -102,6 +104,15 @@ func (f *fake) AskWhale(_ context.Context, c tools.Caller, a tools.Ask) error {
 
 func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal) error {
 	return f.record("ProposeWhale", c, p)
+}
+
+func (f *fake) ListSkills(_ context.Context, c tools.Caller) ([]tools.Skill, error) {
+	return f.skills, f.record("ListSkills", c, nil)
+}
+
+func (f *fake) DraftSkill(ctx context.Context, c tools.Caller, d tools.SkillDraft) error {
+	f.raw = string(tools.Arguments(ctx))
+	return f.record("DraftSkill", c, d)
 }
 
 func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) error {

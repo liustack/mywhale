@@ -19,6 +19,7 @@ import (
 	"github.com/liustack/mywhale/artifact"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
@@ -116,6 +117,11 @@ type Engine struct {
 	artifacts *artifact.Store
 	store     store
 
+	skills  *skill.Store
+	placing lock // held while folders of skills are read or written
+	shelfMu sync.Mutex
+	shelves map[int64]*shelf // by whale
+
 	tools     *tools.Server
 	toolsURL  string
 	stopTools func() error
@@ -163,6 +169,7 @@ func New(cfg Config) (*Engine, error) {
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
 		settingMu: newLock(), handing: newLock(), starting: newLock(),
+		placing: newLock(), shelves: map[int64]*shelf{},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()
 	now := cfg.Clock.Now
@@ -173,6 +180,7 @@ func New(cfg Config) (*Engine, error) {
 	e.tasks = task.NewStore(cfg.DB, now)
 	e.routines = routine.NewStore(cfg.DB, now)
 	e.artifacts = artifact.NewStore(cfg.DB, now)
+	e.skills = skill.NewStore(cfg.DB, now)
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)

@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
@@ -21,7 +22,8 @@ import (
 // Migrations is the schema of every business package and of the engine, for
 // db.Open.
 var Migrations = slices.Concat(whale.Migrations, memory.Migrations, approval.Migrations,
-	spend.Migrations, task.Migrations, routine.Migrations, artifact.Migrations, own)
+	spend.Migrations, task.Migrations, routine.Migrations, artifact.Migrations, own,
+	skill.Migrations)
 
 // own holds how far the engine has come with a whale, which no business
 // package has a place for: losing it would tell the whale or the user the same

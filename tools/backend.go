@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -50,8 +51,50 @@ type Backend interface {
 	AskWhale(ctx context.Context, c Caller, a Ask) error
 	ProposeWhale(ctx context.Context, c Caller, p Proposal) error
 
+	// ListSkills returns the skills a whale has switched on.
+	ListSkills(ctx context.Context, c Caller) ([]Skill, error)
+	// DraftSkill shows the user a skill to agree to. It takes effect with that
+	// and not before.
+	DraftSkill(ctx context.Context, c Caller, d SkillDraft) error
+
 	Present(ctx context.Context, c Caller, d Delivery) error
 	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
+}
+
+// Arguments gives the arguments of the call a Backend is serving, as they came.
+// Two sessions of a whale use one token, and this tells their calls apart when
+// both use a tool at the same moment.
+func Arguments(ctx context.Context) json.RawMessage {
+	raw, _ := ctx.Value(argumentsKey{}).(json.RawMessage)
+	return raw
+}
+
+type argumentsKey struct{}
+
+// Skill is a way of doing something that a whale has.
+type Skill struct {
+	ID          int64
+	Name        string // what it is loaded by
+	Title       string // for the user
+	Description string
+	InForce     bool // it can be loaded now
+}
+
+// SkillDraft is a skill a whale proposes.
+type SkillDraft struct {
+	Title       string      `json:"title"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	Files       []SkillFile `json:"files"`
+	Improves    int64       `json:"improves"` // the skill it is a new text for, 0 for none
+	DraftID     int64       `json:"draft_id"` // the draft the user asked for, 0 for none
+}
+
+// SkillFile goes with a skill.
+type SkillFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
 }
 
 // MemoryQuery is a search of memories.

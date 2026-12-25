@@ -393,7 +393,7 @@ func (c *conversation) publishWork() {
 
 // inChat runs f on the goroutine of the chat, which a task never waits for.
 func (c *conversation) inChat(f func(main *conversation)) {
-	if main := c.e.of(who{c.whale, 0}); main != nil {
+	if main := c.e.of(who{whale: c.whale}); main != nil {
 		main.post(func() { f(main) })
 	}
 }

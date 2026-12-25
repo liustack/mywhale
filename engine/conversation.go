@@ -16,7 +16,11 @@ import (
 )
 
 // who tells the sessions of a whale apart: its chat, or one of its long tasks.
-type who struct{ whale, task int64 } // task is 0 for the chat
+type who struct {
+	whale  int64
+	task   int64 // 0 for the chat
+	thread int64 // the message of the chat a thread is under, 0 for none
+}
 
 // conversation does everything to one whale's chat, or to one long task, on
 // one goroutine. All fields below the actor belong to that goroutine.
@@ -91,6 +95,7 @@ type outgoing struct {
 	unwatched bool   // it is not the user who set it off
 	news      string // what the whale is to be told in any case, if it cannot go out
 	folder    string // dsh has to know of it first
+	draft     int64  // the skill it asks for, 0 for none
 	cause     cause
 }
 
@@ -124,9 +129,9 @@ func newConversation(e *Engine, whaleID int64) *conversation {
 
 func (c *conversation) who() who {
 	if c.work != nil {
-		return who{c.whale, c.work.id}
+		return who{whale: c.whale, task: c.work.id}
 	}
-	return who{c.whale, 0}
+	return who{whale: c.whale}
 }
 
 // load takes up what the last run left, before the goroutine starts.
@@ -424,6 +429,7 @@ func (c *conversation) register(id string, resumed bool) {
 		c.watchAge()
 	}
 	c.e.sessions.open(id, l)
+	c.e.confirmSkills(c.whale)
 }
 
 // broken is for when our own database fails: what waits is given back to the
@@ -627,6 +633,13 @@ func (c *conversation) messageRead(request string) {
 	}
 	if u := c.forget(request); u != nil {
 		u.told()
+		if u.draft != 0 {
+			if c.turn != nil {
+				c.turn.drafts = append(c.turn.drafts, u.draft)
+			} else {
+				c.e.draftOver(u.draft, DraftNotWritten)
+			}
+		}
 	}
 	if id := messageOf(request); id != 0 {
 		// It got through, whatever was thought of it before.
@@ -669,7 +682,7 @@ func (c *conversation) messageDropped(w MessageDropped) {
 		c.e.log(fmt.Errorf("engine: whale %d: %s was not read: %s", c.whale, w.RequestID, w.Detail))
 		if c.work != nil {
 			c.breakOffFor(Failure{Problem: Broken, Detail: w.Detail}, false)
-		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 {
+		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 && u.draft == 0 {
 			c.cutShort = true
 			c.notice(Notice{Kind: NoticeCutOff}, "")
 		}
@@ -819,6 +832,8 @@ func (c *conversation) undelivered(o outgoing) {
 	switch {
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
+	case o.draft != 0:
+		c.e.draftOver(o.draft, DraftNotSent)
 	case o.news != "":
 		c.check(c.e.store.addNews(c.e.ctx, c.whale, o.news, true))
 		if o.cause.handoff != 0 {
@@ -1037,7 +1052,7 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory || p == NoWebSearch {
+	if !c.cutShort || p == NoMemory || p == NoWebSearch || p == SkillMissing {
 		return
 	}
 	c.cutShort = false
