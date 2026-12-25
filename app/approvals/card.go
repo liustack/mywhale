@@ -103,7 +103,7 @@ func where(dir string) {
 	if dir == "" {
 		return
 	}
-	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Percent(50))).Children(func() {
+	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Percent(theme.WhereShare))).Children(func() {
 		kit.Icon("folder", theme.IconNote, theme.Secondary)
 		ui.Text(dir).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
 	})
@@ -133,7 +133,7 @@ func outcome(icon string, fresh bool, word, what string, more func()) {
 		} else {
 			kit.Icon(icon, theme.IconBar, theme.Secondary)
 		}
-		ui.Text(word).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Shrink(0), s.MaxWidth(s.Percent(60)))
+		ui.Text(word).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Shrink(0), s.MaxWidth(s.Percent(theme.WordShare)))
 		ui.Text(what).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
 		more()
 	})

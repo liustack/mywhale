@@ -174,6 +174,9 @@ const (
 	Column      float32 = 640 // 卡片和输入区最宽
 	Prose       float32 = 560 // 字最宽，再宽眼睛找不到下一行
 	BubbleShare float32 = 78  // 你的话最宽占这一栏的百分之几
+	WhereShare  float32 = 50  // 卡片标题右边「在哪个文件夹」最宽占这一行的百分之几
+	WordShare   float32 = 60  // 定了以后那一行里，你的回答最宽占百分之几
+	SheetShare  float32 = 94  // 小窗口里的长列表最高占窗口的百分之几
 	BubbleInset float32 = 6   // 气泡里上下留多少，一行时正好 32 高
 	ChipWidth   float32 = 300 // 随话带的文件最宽
 
