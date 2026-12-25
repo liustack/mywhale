@@ -39,10 +39,10 @@ const (
 
 // Button 是一个写着具体动作的按钮。
 func Button(label string, k Kind, do func()) ui.Element {
-	rest, held, ink := theme.Fill, theme.Held, theme.Label
+	rest, held, ink := func() s.Color { return theme.Fill }, theme.Held, theme.Label
 	switch k {
 	case Prominent:
-		rest, held, ink = theme.Accent, theme.Chosen, theme.OnAccent
+		rest, held, ink = Lit(), theme.Pushed, theme.OnAccent
 	case Danger:
 		ink = theme.Bad
 	case Quiet:
@@ -53,6 +53,17 @@ func Button(label string, k Kind, do func()) ui.Element {
 		s.Background(rest), s.Pressed(s.Background(held)))
 	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) })
 	return b
+}
+
+// Lit 是主按钮的底：强调色，窗口退到后面时和普通按钮一样。
+func Lit() func() s.Color {
+	active := ui.Current().WindowActive()
+	return func() s.Color {
+		if active.Get() {
+			return theme.Accent
+		}
+		return theme.Fill
+	}
 }
 
 // textButton 占的地方不比字大多少，和前面那句话排在一行里。点得到的范围往外多留一圈。
@@ -382,16 +393,20 @@ func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 			return 1
 		}
 		return 0
-	}, theme.Quick)
+	}, theme.Flip)
 	el := ui.SwitchBase(on).Label(label).Style(s.Width(theme.ToggleWidth), s.Height(theme.ToggleHeight), s.Radius(theme.RadiusRound), s.Shrink(0))
 	el.OnChange(change)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		v := min(max(at.Peek(), 0), 1)
-		p.Fill(r, theme.Held, r.H/2)
+		p.Fill(r, theme.Track, r.H/2)
 		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
 		const edge = 1.5
 		h, w := r.H-2*edge, theme.ToggleKnob
-		p.Fill(ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}, theme.Knob, h/2)
+		knob := ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}
+		for _, u := range theme.Under {
+			p.Shadow(knob, h/2, u.X, u.Y, u.Blur, u.Spread, u.Color)
+		}
+		p.Fill(knob, theme.Knob, h/2)
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })
 	return el

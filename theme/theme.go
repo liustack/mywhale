@@ -40,11 +40,12 @@ var (
 
 // 控件的底和线。
 var (
-	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16)) // 按钮，你的话
-	Held      = s.HighContrast(ink(0.14, 0.15), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
+	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16))   // 按钮，你的话
+	Held      = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
 	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
 	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50)) // 输入区的边
+	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26)) // 关着的开关
 	Knob      = s.RGB(255, 255, 255)
 )
 
@@ -59,6 +60,7 @@ var (
 	Good     = pair("#1c7350", "#62c79c")                                         // 核对过了，差异里的加
 	Bad      = pair("#bf2c2c", "#ff7b72")                                         // 没做成，或会没掉，差异里的减
 	OnMark   = pair("#ffffff", "#1e1e1e")                                         // 写在橙、绿、红上面的字
+	Pushed   = s.Palette.AccentHover                                              // 强调色按钮按着的时候，浅色变深，深色变亮
 	Dropping = s.Palette.Accent.Alpha(0.08)                                       // 拖着文件经过
 	Found    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34)) // 找到的字，和系统一样是黄的
 )
@@ -69,6 +71,9 @@ var (
 	Lift  = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(0, 0, 0, 0.26), s.RGBA(0, 0, 0, 0.6))}
 	Scrim = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(0, 0, 0, 0.42))
 )
+
+// Under 是开关旋钮的影子，两层：贴着旋钮的一圈，和很淡很宽的一圈。
+var Under = [2]s.BoxShadow{{Y: 1, Blur: 4, Color: s.RGBA(0, 0, 0, 0.10)}, {Y: 3, Blur: 20, Color: s.RGBA(0, 0, 0, 0.095)}}
 
 // 字号，照系统的文字样式。
 const (
@@ -190,7 +195,7 @@ const (
 
 	Control      float32 = 28
 	ControlSmall float32 = 24
-	ButtonInset  float32 = 18
+	ButtonInset  float32 = 14
 	Composer     float32 = 36
 	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
 	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上
@@ -201,7 +206,7 @@ const (
 	Ring         float32 = 16 // 进度圈
 	ToggleWidth  float32 = 36
 	ToggleHeight float32 = 16
-	ToggleKnob   float32 = 20 // 开关上那颗药丸有多宽
+	ToggleKnob   float32 = 21 // 开关上那颗药丸有多宽
 	Toast        float32 = 36
 
 	FaceRow   float32 = 36
@@ -229,6 +234,8 @@ var (
 	Slide = spring(360, 0) // 栏和面板进出，列表换位置，卡片收成一行
 	Quick = spring(220, 0) // 小东西出现、展开、互换
 	Press = spring(140, 0) // 按下玻璃胶囊
+
+	Flip = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
 
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
@@ -280,7 +287,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 			if p.Accent.IsSet() {
 				*t = *t.WithAccent(p.Accent)
 			}
-			t.AccentPressed = selected(t.Accent, t.Dark)
+			t.AccentPressed, t.AccentHover = selected(t.Accent, t.Dark), pushed(t.Accent, t.Dark)
 			if !active.Get() { // 底变灰了，写在上面的字跟着换回来
 				t.AccentText = t.Text
 			}
@@ -307,10 +314,24 @@ func selected(accent s.Color, dark bool) s.Color {
 	if dark {
 		by = 0.18
 	}
-	if accent == s.Hex("#007aff") {
+	if accent == systemBlue {
 		return side(pair("#0064e1", "#0059d1"), dark)
 	}
 	return accent.Mix(black, by)
+}
+
+// systemBlue 是没改过强调色时的那个蓝。
+var systemBlue = s.Hex("#007aff")
+
+// pushed 是强调色按钮按下去的底：浅色里深一点，深色里亮一点。蓝的是量的，别的按一样的比例。
+func pushed(accent s.Color, dark bool) s.Color {
+	if !dark {
+		return accent.Mix(s.RGB(0, 0, 0), 0.1)
+	}
+	if accent == systemBlue {
+		return s.Hex("#2d87ff")
+	}
+	return accent.Mix(s.RGB(255, 255, 255), 0.14)
 }
 
 // Icon 是图标的一档：多大、线多粗。大小按旁边的字定，粗细和旁边的字一致。
