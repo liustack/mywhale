@@ -139,11 +139,14 @@ type Engine struct {
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
 
+	starting lock // held by Start until it is back, and Close waits for it
+
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
 	works   map[int64]*conversation // by number of the long task
 	tokens  map[int64]string
-	started bool
+	begun   bool // Start was called
+	started bool // and all is running
 	closed  bool
 	running sync.WaitGroup // actors, calls to dsh, and the reader of signals
 
@@ -159,7 +162,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
-		settingMu: newLock(), handing: newLock(),
+		settingMu: newLock(), handing: newLock(), starting: newLock(),
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()
 	now := cfg.Clock.Now
@@ -191,14 +194,22 @@ func (e *Engine) log(err error) { e.cfg.Log(err) }
 // Start puts the records of the last run in order and then brings dsh up
 // behind. Once it returns everything can be read, and messages can be sent:
 // they go out when dsh is there. Health says if it does not come.
+//
+// Until then the engine can be read, and all that would set a whale going gives
+// ErrClosed. After an error it stays like that, and only Close is left.
 func (e *Engine) Start(ctx context.Context) error {
+	e.starting.Lock()
+	defer e.starting.Unlock()
 	e.mu.Lock()
-	if e.started || e.closed {
-		e.mu.Unlock()
+	begun, closed := e.begun, e.closed
+	e.begun = true
+	e.mu.Unlock()
+	switch {
+	case closed:
+		return ErrClosed
+	case begun:
 		return errors.New("engine: started before")
 	}
-	e.started = true
-	e.mu.Unlock()
 
 	all, err := e.whales.Whales(ctx, true)
 	if err != nil {
@@ -209,7 +220,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		if err := c.load(ctx); err != nil {
 			return err
 		}
+		e.mu.Lock()
 		e.byWhale[w.ID] = c
+		e.mu.Unlock()
 	}
 	if err := e.reconcile(ctx); err != nil {
 		return err
@@ -225,16 +238,29 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.keeper.changed(ctx); err != nil {
 		return err
 	}
-	e.spawn(e.read)
-	e.spawn(e.keeper.run)
 	for _, c := range e.pod() {
 		c.publish()
-		e.spawn(c.run)
 	}
 	e.keeper.post(e.keeper.start)
-	e.spawn(e.notices.run)
-	e.spawn(e.schedule.run)
 	e.schedule.post(e.schedule.look)
+	return e.setGoing()
+}
+
+// setGoing starts all goroutines, or none when Close came first: Close waits
+// for each of them if there is one.
+func (e *Engine) setGoing() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed {
+		return ErrClosed
+	}
+	e.started = true
+	for _, c := range e.byWhale {
+		e.running.Go(c.run)
+	}
+	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run} {
+		e.running.Go(f)
+	}
 	return nil
 }
 
@@ -247,6 +273,10 @@ func (e *Engine) Close() error {
 		return nil
 	}
 	e.closed = true
+	e.mu.Unlock()
+	e.starting.Lock()
+	defer e.starting.Unlock()
+	e.mu.Lock()
 	started := e.started
 	e.mu.Unlock()
 	var errs []error
@@ -270,9 +300,9 @@ func (e *Engine) Close() error {
 		errs = append(errs, e.cfg.Harness.Close(ctx))
 		cancel()
 		close(e.stopReading)
-		if e.stopTools != nil {
-			errs = append(errs, e.stopTools())
-		}
+	}
+	if e.stopTools != nil {
+		errs = append(errs, e.stopTools())
 	}
 	e.letSleep()
 	errs = append(errs, e.tools.Close())

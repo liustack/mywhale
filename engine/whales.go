@@ -319,6 +319,9 @@ func (e *Engine) ReorderWhales(ctx context.Context, ids []int64) error {
 
 func (e *Engine) whalesChanged(ctx context.Context) error {
 	e.events.emit(Event{Kind: WhalesChanged})
+	if !e.isOpen() {
+		return nil // Start reads them
+	}
 	return e.keeper.changed(ctx)
 }
 

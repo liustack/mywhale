@@ -6,8 +6,9 @@ import (
 	"sync"
 )
 
-// ErrClosed is returned once the engine, or the whale, is gone.
-var ErrClosed = errors.New("engine: closed")
+// ErrClosed is returned until Start is done, and once the engine or the whale
+// is gone.
+var ErrClosed = errors.New("engine: not running")
 
 // actor runs functions one at a time on its own goroutine. The queue has no
 // bound, so that whoever posts, above all the reader of dsh, never waits.
