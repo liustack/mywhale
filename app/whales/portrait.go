@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/whale"
 )
 
 // Look 是一头鲸鱼的长相，新建时定下来，以后改名也不变。
@@ -19,32 +20,17 @@ type Look struct {
 	Sea  avatar.Sea // 底色
 }
 
-// NewLook 给一个新名字定长相。底色先用名字自己的，别的鲸鱼用过了就换一片没人用的水。
+// NewLook 给一个新名字定长相，和引擎用同一套挑法，所以还没创建时看到的就是创建出来的。
 func NewLook(name string, others []Look) Look {
-	p, err := avatar.New(name, avatar.Options{})
+	taken := make([]string, len(others))
+	for i, l := range others {
+		taken[i] = string(l.Sea)
+	}
+	l, err := whale.NewLook(name, taken)
 	if err != nil {
-		return Look{} // 名字还空着
+		panic(err) // 什么名字都有长相，错了就是代码错了
 	}
-	seas := avatar.AllSeas()
-	for _, i := range spread(slices.Index(seas, p.Traits.Sea), len(seas)) {
-		if !slices.ContainsFunc(others, func(l Look) bool { return l.Sea == seas[i] }) {
-			return Look{name, seas[i]}
-		}
-	}
-	return Look{name, p.Traits.Sea}
-}
-
-// spread 从 start 起隔 3 个走完 0 到 n，每个走到一次。底色按色相排，隔着挑，
-// 挨着新建的几头颜色才差得开。先走遍离 start 差 3 的倍数的，再挪一格走下一轮。
-func spread(start, n int) []int {
-	const step = 3
-	out := make([]int, 0, n)
-	for from := range step {
-		for i := from; i < n; i += step {
-			out = append(out, (start+i)%n)
-		}
-	}
-	return out
+	return Look{Seed: l.Seed, Sea: avatar.Sea(l.Sea)}
 }
 
 // picture 是排好的一张头像，路径已经换成能直接画的。
