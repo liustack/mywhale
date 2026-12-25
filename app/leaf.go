@@ -260,7 +260,8 @@ func (w *Window) asidePage(root int64, paper func() s.Color) {
 	v := w.stage.Beside(theme.Composer+theme.LG, theme.PanelInset, paper)
 	v.Desk, v.Learn = deskThen{w.drafts, t.Focus}, w.learn
 	w.seeing(whale, root)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串").Children(func() {
+	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串")
+	w.catches(page, func() *chat.Thread { return t }, func() string { return "放开就放进这一串" }, func() {
 		w.talkIn(t, v, func() float32 { return 0 }, nil)
 		w.lid(func() string { return cmp.Or(w.said1(whale, root), "消息串") }, "关掉这一串", paper, nil)
 	})

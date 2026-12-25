@@ -469,14 +469,13 @@ func (w *Window) tray() {
 // center 是对话或「等你处理」。顶上淡出去一截，工具栏盖在那里。
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
-	box.OnFileDrop(func(files []string) {
-		if w.at.Peek() != 0 {
-			w.attach(w.thread(), files)
+	here := func() *chat.Thread {
+		if w.at.Peek() == 0 {
+			return nil
 		}
-	})
-	dropping := ui.NewSignal(false)
-	box.OnFileDragOver(dropping.Set)
-	box.Children(func() {
+		return w.thread()
+	}
+	w.catches(box, here, func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
@@ -500,15 +499,6 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
-		ui.Show(dropping, func() {
-			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
-				s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-					kit.Icon("paperclip", theme.IconBar, theme.Accent)
-					ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Headline)
-				})
-			})
-		})
 	})
 }
 
