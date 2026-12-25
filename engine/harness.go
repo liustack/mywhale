@@ -29,9 +29,10 @@ type Harness interface {
 	Signals() <-chan Signal
 
 	// NewSession opens a session with a preset, working in dir. That is the
-	// Dir of the preset for the chat, and for a long task a folder below it or
-	// one the whale may write to otherwise. A preset has any number of sessions
-	// open at a time, and they do not wait for each other.
+	// Dir of the preset for the chat, and a folder below it for a long task:
+	// elsewhere dsh would not find what the whale always has in view. A preset
+	// has any number of sessions open at a time, and they do not wait for each
+	// other.
 	NewSession(ctx context.Context, preset, dir string) (session string, err error)
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
@@ -84,7 +85,14 @@ func (e *WhaleError) Error() string { return "engine: dsh does not run this whal
 func (e *StartError) Error() string { return "engine: dsh: " + string(e.Problem) + ": " + e.Detail }
 
 // Setup is all that dsh is configured with.
-type Setup struct{ Presets []Preset }
+type Setup struct {
+	Presets []Preset
+	// Folders are more places whales may write to, by their path without
+	// links. dsh has one list for all of them, whoever a folder was given to.
+	// None of them lies around the folders of the whales, or dsh would not
+	// start.
+	Folders []string
+}
 
 // Preset is one whale in dsh.
 type Preset struct {
@@ -95,9 +103,8 @@ type Preset struct {
 	ToolsURL   string // our MCP server
 	ToolsToken string // this whale's own
 	Permission Permission
-	Dir        string   // where the whale works
-	Folders    []string // more places it may write to
-	Resident   string   // see SetResident
+	Dir        string // where the whale works
+	Resident   string // see SetResident
 
 	whale int64
 }

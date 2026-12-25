@@ -63,7 +63,7 @@ func noticeText(n Notice) string {
 	case NoticeWatchLoop:
 		return "这件例行任务像是在自己触发自己，先不接着跑了：" + n.Detail
 	case NoticeFolderLater:
-		return "批准了。等大家手上的事做完，它才能动这个文件夹：" + n.Detail
+		return "批准了。等大家手上的事做完，这个文件夹才会打开给所有鲸鱼：" + n.Detail
 	case NoticeMemory:
 		return memoryText(*n.Memory)
 	}

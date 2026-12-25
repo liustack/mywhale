@@ -95,7 +95,7 @@ func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 	}
 	p := k.running.Presets[i]
 	if !k.active[w] && k.dirty() {
-		if slices.ContainsFunc(folders, func(f string) bool { return !p.reaches(f) }) {
+		if slices.ContainsFunc(folders, func(f string) bool { return !k.running.reaches(p, f) }) {
 			k.needs[w.whale] = true
 			return pass{}, wait
 		}
@@ -129,10 +129,10 @@ func (k *keeper) tasksAtWork() bool {
 	return false
 }
 
-// reaches says whether dsh lets the whale write to a folder.
-func (p Preset) reaches(folder string) bool {
+// reaches says whether dsh lets a whale write to a folder.
+func (s *Setup) reaches(p Preset, folder string) bool {
 	return p.Permission == whale.PermissionFull || within(folder, p.Dir) ||
-		slices.ContainsFunc(p.Folders, func(f string) bool { return within(folder, f) })
+		slices.ContainsFunc(s.Folders, func(f string) bool { return within(folder, f) })
 }
 
 // hold marks a session busy without asking: dsh began something by itself.
@@ -191,12 +191,12 @@ func (k *keeper) why() Problem {
 // dirty says whether the running dsh has an old setup. What is resident
 // changes without a restart.
 func (k *keeper) dirty() bool {
-	bare := func(s Setup) []Preset {
-		ps := slices.Clone(s.Presets)
-		for i := range ps {
-			ps[i].Resident = ""
+	bare := func(s Setup) Setup {
+		s.Presets = slices.Clone(s.Presets)
+		for i := range s.Presets {
+			s.Presets[i].Resident = ""
 		}
-		return ps
+		return s
 	}
 	return k.force || !reflect.DeepEqual(bare(k.wanted), bare(*k.running))
 }
@@ -416,15 +416,19 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
 		}
 		for _, f := range w.Folders {
-			// dsh does not come up at all for a folder that is not there.
-			if info, err := os.Stat(f); err != nil || !info.IsDir() {
-				e.log(fmt.Errorf("engine: folder of whale %d left out: %s", w.ID, f))
+			// dsh does not come up at all for a folder that is not there, or
+			// that lies around ours.
+			real, err := e.usable(f)
+			if err != nil {
+				e.log(fmt.Errorf("engine: folder of whale %d left out: %w", w.ID, err))
 				continue
 			}
-			p.Folders = append(p.Folders, f)
+			s.Folders = append(s.Folders, real)
 		}
 		s.Presets = append(s.Presets, p)
 	}
+	slices.Sort(s.Folders)
+	s.Folders = slices.Compact(s.Folders)
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
 	return s, nil

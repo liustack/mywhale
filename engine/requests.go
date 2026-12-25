@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -82,7 +83,9 @@ func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.Fold
 	} else if ok {
 		return refuse("You may write to %s already. Go ahead.", r.Path)
 	}
-	if err := e.keepOut(real); err != nil {
+	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
+		return refuse("%s holds the records of this app, which no whale may write to. Ask for a narrower folder.", real)
+	} else if err != nil {
 		return err
 	}
 	return e.request(ctx, at, AskFolder, r.Reason, folderWish{real}, func(pending []approval.Request) error {
@@ -94,19 +97,6 @@ func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.Fold
 		}
 		return nil
 	})
-}
-
-// keepOut refuses the folder with the records of the application, and any
-// around it: a whale that could write there could agree to its own requests.
-func (e *Engine) keepOut(real string) error {
-	own, err := realFolder(e.cfg.Dir)
-	if err != nil {
-		return err
-	}
-	if within(real, own) || within(own, real) {
-		return refuse("%s holds the records of this app, which no whale may write to. Ask for a narrower folder.", real)
-	}
-	return nil
 }
 
 // request puts a card in front of the user, in the chat even when a long task

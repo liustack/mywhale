@@ -44,7 +44,7 @@ type conversation struct {
 	unread   []*unread // on their way or with dsh, and not read by the whale
 	awaiting string    // one of them whose turn is about to begin
 	turn     *turn
-	waking   func()    // stops the wait for a turn dsh begins over the end of a command, nil for none
+	waking   func()            // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number
 	stopping *stopping
@@ -199,7 +199,9 @@ func (c *conversation) next() {
 			if !c.keepWithin() {
 				return
 			}
-			folders = append(folders, c.work.dir)
+			if c.work.folder != "" {
+				folders = append(folders, c.work.folder)
+			}
 		} else if len(c.outbox) == 0 && c.session == nil {
 			c.rest()
 			return

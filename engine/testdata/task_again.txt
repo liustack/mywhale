@@ -5,17 +5,13 @@ The job:
 > 把发票归好。
 > 每月一个文件夹
 
-Your folder is /w/1/tasks/7. Put what you make there unless the job says otherwise.
+The job is about the folder /a/发票, which you may write to. Commands do not start there but in /w/1/tasks/7, so use absolute paths. Keep what is only for yourself in the latter.
 
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
 - At each new stage, say where you are with task_progress, task_id 7.
 - When the job is done, check the result yourself, then call task_finish with task_id 7, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
-
-What you always keep in mind:
-> # 我的资料
-> - 住上海
 
 This task was begun before and your context of it is gone. Look at what is there already before you do anything a second time.
 Where you last said you were:

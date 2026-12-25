@@ -995,8 +995,7 @@ func TestSetupReachesDSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := down(t, dshtest.New(t), "whale-1", "whale-2")
-	f.setup.Presets[0].Folders = []string{link}
-	f.setup.Presets[1].Folders = []string{real}
+	f.setup.Folders = []string{link, real}
 	f.setup.Presets[1].Permission = whale.PermissionReadOnly
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.WorkspaceWrite {
@@ -1006,16 +1005,33 @@ func TestSetupReachesDSH(t *testing.T) {
 		t.Errorf("whale-2 has %s", got)
 	}
 	f.setup.Presets[0].Permission = whale.PermissionFull
-	f.setup.Presets[0].Folders = nil
+	f.setup.Folders = nil
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.DangerFullAccess {
 		t.Errorf("whale-1 has %s", got)
 	}
 	// The resident material must be out of reach.
-	f.setup.Presets[0].Folders = []string{filepath.Dir(filepath.Dir(f.dir("whale-1")))}
+	f.setup.Folders = []string{filepath.Dir(filepath.Dir(f.dir("whale-1")))}
 	var known *engine.StartError
 	if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.Broken {
 		t.Errorf("a folder around our own: %v", err)
+	}
+}
+
+// The resident material is only found from below the folder of the whale.
+func TestSessionsStayWithTheirWhale(t *testing.T) {
+	f := up(t, dshtest.New(t), "whale-1", "whale-2")
+	task := filepath.Join(f.dir("whale-1"), "tasks", "1")
+	if err := os.MkdirAll(task, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.h.NewSession(testContext(t), "whale-1", task); err != nil {
+		t.Errorf("below its folder: %v", err)
+	}
+	for _, dir := range []string{t.TempDir(), f.dir("whale-2"), filepath.Dir(f.dir("whale-1"))} {
+		if _, err := f.h.NewSession(testContext(t), "whale-1", dir); err == nil {
+			t.Errorf("a session in %s", dir)
+		}
 	}
 }
 

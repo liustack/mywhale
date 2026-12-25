@@ -230,14 +230,13 @@ type TaskBrief struct {
 	ID    int64
 	Title string
 	Brief string
-	Dir   string
+	Dir   string // its own, where it runs
+	// Folder is what the job is about, empty for nothing in particular.
+	Folder string
 	// Run says why a routine set it off, empty when none did.
-	Run string
-	// Memories are those always in view, set when dsh does not find them from
-	// where the task works.
-	Memories string
-	Note     string // what it said about its progress
-	Recent   []Said // what it said so far, empty for a new one
+	Run    string
+	Note   string // what it said about its progress
+	Recent []Said // what it said so far, empty for a new one
 }
 
 // TaskText puts a session in the picture of its long task.
@@ -249,7 +248,11 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 		p("%s\n", b.Run)
 	}
 	p("\nThe job:\n%s\n", quoted(b.Brief))
-	p("\nYour folder is %s. Put what you make there unless the job says otherwise.\n", b.Dir)
+	if b.Folder == "" {
+		p("\nYour folder is %s. Put what you make there unless the job says otherwise.\n", b.Dir)
+	} else {
+		p("\nThe job is about the folder %s, which you may write to. Commands do not start there but in %s, so use absolute paths. Keep what is only for yourself in the latter.\n", b.Folder, b.Dir)
+	}
 	p(`
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
@@ -257,9 +260,6 @@ How it goes:
 - When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
 `, b.ID, b.ID)
-	if b.Memories != "" {
-		p("\nWhat you always keep in mind:\n%s\n", quoted(b.Memories))
-	}
 	if b.Note != "" || len(b.Recent) > 0 {
 		p("\nThis task was begun before and your context of it is gone. Look at what is there already before you do anything a second time.\n")
 		if b.Note != "" {
@@ -317,7 +317,7 @@ func AnswerText(h Handoff) string {
 // FolderText says what the user decided about a folder.
 func FolderText(path string, granted bool) string {
 	if granted {
-		return "The user agreed: you may write to " + path + " now."
+		return "The user agreed: you may write to " + path + " now, and so may every other whale."
 	}
 	return "The user did not agree to let you write to " + path + ". Do not ask for it again unless they bring it up."
 }

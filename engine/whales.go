@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,13 +134,15 @@ type Whale struct {
 	Hidden     bool
 	Notify     bool
 	Permission Permission
-	Folders    []string // it may write to, besides its own
-	Dir        string   // its own
-	Status     Status
-	LastText   string
-	LastAt     time.Time
-	Unread     int
-	Waiting    int // things that wait for the user
+	// Folders were opened through this whale. All whales may write to them, see
+	// Engine.Folders. They close again with the whale.
+	Folders  []string
+	Dir      string // its own
+	Status   Status
+	LastText string
+	LastAt   time.Time
+	Unread   int
+	Waiting  int // things that wait for the user
 }
 
 // Whales lists the whales in the order to show them.
@@ -183,14 +186,78 @@ type (
 	WhaleUpdate = whale.WhaleUpdate
 )
 
-// ErrFolder refuses a folder that cannot be handed to a whale.
-var ErrFolder = errors.New("engine: not a folder with an absolute path")
+var (
+	// ErrFolder refuses a folder that cannot be handed to a whale.
+	ErrFolder = errors.New("engine: not a folder with an absolute path")
+	// ErrOwnFolder refuses the folder of the application, what is in it and
+	// what lies around it, such as the whole home folder. A whale that could
+	// write there could agree to its own requests, and dsh does not start with
+	// one. A narrower folder will do.
+	ErrOwnFolder = errors.New("engine: the folder holds the records of the application")
+)
 
-func checkFolders(folders []string) error {
-	for _, f := range folders {
-		if info, err := os.Lstat(f); !filepath.IsAbs(f) || err != nil || !info.IsDir() {
-			return fmt.Errorf("%w: %s", ErrFolder, f)
+// Folder is one that whales may write to besides their own.
+type Folder struct {
+	Path string
+	// WhaleIDs are the whales it was opened through. It is open to all of them,
+	// and closes when none of these has it any more.
+	WhaleIDs []int64
+}
+
+// Folders lists the folders open to all whales, by path. dsh has one list for
+// all of them. A whale that may only read does not write there either.
+func (e *Engine) Folders(ctx context.Context) ([]Folder, error) {
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	by := map[string][]int64{}
+	for _, w := range all {
+		for _, f := range w.Folders {
+			if real, err := e.usable(f); err == nil {
+				f = real // two ways to write it are one folder
+			}
+			by[f] = append(by[f], w.ID)
 		}
+	}
+	out := make([]Folder, 0, len(by))
+	for _, path := range slices.Sorted(maps.Keys(by)) {
+		out = append(out, Folder{path, by[path]})
+	}
+	return out, nil
+}
+
+// usable gives the path of a folder without links, if whales can be let in.
+func (e *Engine) usable(folder string) (string, error) {
+	real, err := realFolder(folder)
+	if err != nil {
+		return "", fmt.Errorf("%w: %s", ErrFolder, folder)
+	}
+	own, err := filepath.EvalSymlinks(e.cfg.Dir)
+	if err != nil {
+		return "", err
+	}
+	if within(real, own) || within(own, real) {
+		return "", fmt.Errorf("%w: %s", ErrOwnFolder, folder)
+	}
+	return real, nil
+}
+
+func (e *Engine) checkFolders(folders []string) error {
+	for _, f := range folders {
+		if err := checkFolder(f); err != nil {
+			return err
+		}
+		if _, err := e.usable(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkFolder(f string) error {
+	if info, err := os.Lstat(f); !filepath.IsAbs(f) || err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: %s", ErrFolder, f)
 	}
 	return nil
 }
@@ -199,7 +266,7 @@ func checkFolders(folders []string) error {
 // talked to right away. If others are at work, its first message waits for
 // dsh to be restarted once they are done.
 func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
-	if err := checkFolders(n.Folders); err != nil {
+	if err := e.checkFolders(n.Folders); err != nil {
 		return Whale{}, err
 	}
 	if !e.isOpen() {
@@ -223,7 +290,7 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 // dsh, which takes effect with a new session behind the next message.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
-		if err := checkFolders(*u.Folders); err != nil {
+		if err := e.checkFolders(*u.Folders); err != nil {
 			return err
 		}
 	}

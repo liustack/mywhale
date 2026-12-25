@@ -359,9 +359,14 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 		w.Say(id, "干活")
 		all, err := w.Tasks(ctx, id)
 		w.Must(err)
-		if len(all) != 1 || all[0].Title != "二" {
+		if len(all) != 1 || all[0].Title != "二" || all[0].WorkDir != mine {
 			t.Errorf("tasks: %+v", all)
 		}
+		// dsh only finds what is always in view from below the whale's folder.
+		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1", "tasks", "1") {
+			t.Errorf("it runs in %s", dir)
+		}
+		contains(t, "the brief", w.Dsh.TaskChat(id)[0].Text, mine, "absolute paths")
 	})
 }
 

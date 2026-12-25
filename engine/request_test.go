@@ -121,10 +121,70 @@ func TestAFolderIsOnlyOpenedWhenTheUserAgrees(t *testing.T) {
 		contains(t, "conversation", chat(w, id), "notice folder_later")
 		w.Sleep(2 * time.Minute)
 		starts := w.Dsh.Starts()
-		if last := starts[len(starts)-1].Presets; !slices.Equal(last[0].Folders, []string{dir}) || len(last[1].Folders) != 0 {
-			t.Errorf("dsh is set up with %+v", last)
+		if last := starts[len(starts)-1]; !slices.Equal(last.Folders, []string{dir}) {
+			t.Errorf("dsh is set up with %v", last.Folders)
 		}
 		contains(t, "then it is told", w.Dsh.Chat(id)[1].Text, dir, "may write")
+	})
+}
+
+// dsh has one list of folders for all whales, so nobody may be told otherwise.
+func TestAFolderIsOpenToAllWhales(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		dir := real(t)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("folder_request", args{"path": dir, "reason": "发票在那里"})
+		})
+		w.Say(id, "归发票")
+		a := w.Waits()
+		contains(t, "the card", a.Note, "所有鲸鱼")
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(5 * time.Second)
+		contains(t, "what the whale is told", w.Dsh.Chat(id)[1].Text, "every other whale")
+		all, err := w.Folders(ctx)
+		w.Must(err)
+		if len(all) != 1 || all[0].Path != dir || !slices.Equal(all[0].WhaleIDs, []int64{id}) {
+			t.Errorf("folders: %+v", all)
+		}
+		w.Dsh.PlayTask(other, long)
+		w.Dsh.Play(other, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "我也要"}); !refused || !strings.Contains(answer, "already") {
+				t.Errorf("asking for a folder that is open: %s", answer)
+			}
+			if answer, refused := turn.Ours("task_start", args{"title": "对账", "brief": "x", "folder": dir}); refused {
+				t.Error(answer)
+			}
+		})
+		w.Say(other, "对账")
+		w.Must(w.Stop(ctx, other))
+
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{}}))
+		if all, err := w.Folders(ctx); err != nil || len(all) != 0 {
+			t.Errorf("folders after it was taken away: %+v, %v", all, err)
+		}
+	})
+}
+
+// dsh does not start at all with such a folder.
+func TestAFolderAroundTheApplicationIsRefused(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		data, err := filepath.EvalSymlinks(w.Dir)
+		w.Must(err)
+		starts := len(w.Dsh.Starts())
+		for _, path := range []string{filepath.Dir(data), data, filepath.Join(data, "whales"), "/"} {
+			if err := w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{path}}); !errors.Is(err, engine.ErrOwnFolder) {
+				t.Errorf("%s for a whale there is: %v", path, err)
+			}
+			if _, err := w.CreateWhale(ctx, engine.NewWhale{Name: "阿白", Folders: []string{path}}); !errors.Is(err, engine.ErrOwnFolder) {
+				t.Errorf("%s for a new whale: %v", path, err)
+			}
+		}
+		w.Sleep(5 * time.Second)
+		if len(w.Dsh.Starts()) != starts || names(w) != "小蓝" {
+			t.Errorf("whales %s, dsh started %d times more", names(w), len(w.Dsh.Starts())-starts)
+		}
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -345,14 +346,16 @@ func TestANewWhaleIsNotKeptOutByBusyOnes(t *testing.T) {
 func TestWhatDshIsConfiguredWith(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "管周报")
-		folder := t.TempDir()
+		folder := real(t)
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
 		p := starts[len(starts)-1].Presets[0]
-		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || len(p.Folders) != 1 || p.Folders[0] != folder || p.ToolsToken == "" ||
-			p.Dir != filepath.Join(w.Dir, "whales", "1") {
+		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || p.ToolsToken == "" || p.Dir != filepath.Join(w.Dir, "whales", "1") {
 			t.Errorf("preset: %+v", p)
+		}
+		if got := starts[len(starts)-1].Folders; !slices.Equal(got, []string{folder}) {
+			t.Errorf("folders: %v", got)
 		}
 		if _, err := os.Stat(filepath.Join(p.Dir, "inbox")); err != nil {
 			t.Error(err)
@@ -363,7 +366,7 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 		// One that goes away later must not keep dsh from coming up.
 		w.Must(os.RemoveAll(folder))
 		w.Restart()
-		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Presets[0].Folders != nil {
+		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Folders != nil {
 			t.Errorf("starts: %+v", starts)
 		}
 		w.Logged()

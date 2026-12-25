@@ -71,6 +71,8 @@ type Ask struct {
 	Tool      string
 	// Text is the whale's reason, or the question.
 	Text string
+	// Note is what agreeing means beyond that, for the card to say.
+	Note string
 	// Args is what the tool would be called with. Unseen says that it could
 	// not be found out: the card must say so.
 	Args    json.RawMessage
@@ -215,6 +217,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
+		if r.Standing && r.Tool == AskFolder {
+			a.Note = "同意以后，所有鲸鱼都能改这个文件夹里的东西"
+		}
 		return a, nil
 	}
 	var d askDetail

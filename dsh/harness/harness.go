@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/liustack/mywhale/dsh"
@@ -213,13 +214,14 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 			Tools: slices.Concat(h.cfg.Tools, OwnTools), ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
 			Permission: permissions[p.Permission],
 		})
-		for _, f := range p.Folders {
-			// dsh drops the whole sandbox over a symlink.
-			if f, err = filepath.EvalSymlinks(f); err != nil {
-				return c, err
-			}
-			c.WritableDirs = append(c.WritableDirs, f)
+	}
+	for _, f := range setup.Folders {
+		// dsh drops the whole sandbox over a symlink.
+		f, err := filepath.EvalSymlinks(f)
+		if err != nil {
+			return c, err
 		}
+		c.WritableDirs = append(c.WritableDirs, f)
 	}
 	slices.Sort(c.WritableDirs)
 	c.WritableDirs = slices.Compact(c.WritableDirs)
@@ -282,6 +284,17 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	}
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return "", err
+	}
+	if p, ok := r.presets[preset]; ok {
+		// dsh itself would let it work next to its folder as well, where the
+		// others live.
+		home, err := filepath.EvalSymlinks(p.Dir)
+		if err != nil {
+			return "", err
+		}
+		if rel, err := filepath.Rel(home, dir); err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+			return "", fmt.Errorf("harness: %s is outside the folder of %s", dir, preset)
+		}
 	}
 	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir})
 	if err != nil {

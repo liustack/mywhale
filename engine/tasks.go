@@ -321,7 +321,15 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
-	for _, f := range append([]string{e.whaleDir(whaleID)}, w.Folders...) {
+	open := []string{e.whaleDir(whaleID)}
+	all, err := e.Folders(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, f := range all {
+		open = append(open, f.Path)
+	}
+	for _, f := range open {
 		if f, err := realFolder(f); err == nil && within(real, f) {
 			return true, nil
 		}
@@ -445,5 +453,5 @@ func realFolder(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return real, checkFolders([]string{real})
+	return real, checkFolder(real)
 }

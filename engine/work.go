@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
@@ -30,7 +29,8 @@ type work struct {
 	run      int64 // of a routine, 0 for none
 	handoff  int64 // the request of another whale it is done for
 	limit    int64
-	dir      string
+	dir      string // its own, where the session runs
+	folder   string // what it is about when that is elsewhere, or empty
 	title    string
 	brief    string
 	why      string // how a run of a routine came about, not kept
@@ -106,8 +106,11 @@ func newWork(e *Engine, k task.Task) *conversation {
 	c := newConversation(e, k.WhaleID)
 	c.work = &work{
 		id: k.ID, card: k.CardID, run: k.Origin.RoutineRunID, handoff: k.Origin.HandoffID, limit: k.TokenLimit,
-		dir: k.WorkDir, title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
+		dir: e.taskDir(k), title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
 		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{},
+	}
+	if k.WorkDir != c.work.dir {
+		c.work.folder = k.WorkDir
 	}
 	return c
 }
@@ -220,12 +223,11 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		_, failErr := c.e.tasks.Fail(ctx, k.ID, err.Error())
 		return k, errors.Join(err, failErr)
 	}
-	if k.WorkDir == "" {
-		k.WorkDir = c.e.taskDir(k)
-		if err := os.MkdirAll(k.WorkDir, 0o755); err != nil {
-			return fail(err)
-		}
+	dir := c.e.taskDir(k)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fail(err)
 	}
+	k.WorkDir = cmp.Or(k.WorkDir, dir)
 	if n.before != nil {
 		if err := n.before(k.ID); err != nil {
 			return fail(err)
@@ -249,8 +251,9 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 	return k, nil
 }
 
-// taskDir is where a task works that was given no folder. It is below the
-// folder of the whale, as dsh only finds what is always in view from there.
+// taskDir is where the session of a task runs, whatever folder it is about. It
+// is below the folder of the whale, as dsh only finds what is always in view
+// from there.
 func (e *Engine) taskDir(k task.Task) string {
 	return filepath.Join(e.whaleDir(k.WhaleID), "tasks", fmt.Sprint(k.ID))
 }
@@ -289,14 +292,7 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 // brief gathers what a session needs to know of the task it works on.
 func (c *conversation) brief() (TaskBrief, error) {
 	ctx, k := c.e.ctx, c.work
-	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Note: k.note, Run: k.why}
-	if home := c.e.whaleDir(c.whale); !within(k.dir, home) {
-		core, err := c.e.memories.Core(ctx, c.whale)
-		if err != nil {
-			return b, err
-		}
-		b.Memories = memory.RenderCore(core)
-	}
+	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Folder: k.folder, Note: k.note, Run: k.why}
 	said, err := c.e.whales.Before(ctx, c.whale, k.card, 0, 200)
 	if err != nil {
 		return b, err

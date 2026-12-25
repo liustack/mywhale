@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -300,6 +301,13 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	clear(h.open)
 	clear(h.dead)
 	err := pop(&h.Faults.Start)
+	for _, f := range s.Folders {
+		if real, statErr := filepath.EvalSymlinks(f); statErr != nil {
+			err = statErr
+		} else if slices.ContainsFunc(s.Presets, func(p engine.Preset) bool { return within(p.Dir, real) || within(real, filepath.Dir(p.Dir)) }) {
+			err = &engine.StartError{Problem: engine.Broken, Detail: "a folder around that of a whale: " + f}
+		}
+	}
 	if h.uploaded {
 		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
 	}
@@ -465,8 +473,15 @@ func newSession(id string, at place) *session {
 	return &session{id: id, place: at, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
 }
 
-// place checks where a session is to work: dsh would come up in a folder that
-// is not there, or in one it cannot write to, and fail at every step.
+// Dir gives where a session works.
+func (h *Harness) Dir(session string) string {
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	return h.disk.sessions[session].dir
+}
+
+// place checks where a session is to work: outside the folder of its whale it
+// would not find what is always in view.
 func (h *Harness) place(name, dir string) place {
 	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
 	if i < 0 {
@@ -474,14 +489,17 @@ func (h *Harness) place(name, dir string) place {
 		return place{}
 	}
 	p := h.setup.Presets[i]
-	under := func(root string) bool { return dir == root || strings.HasPrefix(dir, root+"/") }
-	if !under(p.Dir) && !slices.ContainsFunc(p.Folders, under) && p.Permission != engine.Permission("full") {
-		h.t.Errorf("dsh: %s may not write to %s", name, dir)
+	if !within(dir, p.Dir) {
+		h.t.Errorf("dsh: %s cannot work in %s, outside of %s", name, dir, p.Dir)
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		h.t.Errorf("dsh: %s is to work in %s: %v", name, dir, err)
 	}
 	return place{preset: name, dir: dir, aside: dir != p.Dir}
+}
+
+func within(path, folder string) bool {
+	return path == folder || strings.HasPrefix(path, strings.TrimSuffix(folder, "/")+"/")
 }
 
 func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
