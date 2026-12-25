@@ -36,8 +36,8 @@ func broken(problem string) (why, detail string) {
 		{"no answer in", "等了很久没有回应"},
 		{"the address moved", "它换地址了，用原话里的新地址"},
 		{"from the keychain", "钥匙串里读不出它的密钥"},
-		{"Unauthorized", "对方不认，看看密钥对不对"},
-		{"Forbidden", "对方不认，看看密钥对不对"},
+		{"Unauthorized", "密钥不对，或者过期了"},
+		{"Forbidden", "密钥不对，或者没有权限"},
 	} {
 		if strings.Contains(problem, x.has) {
 			return x.why, problem
@@ -183,7 +183,16 @@ func (k rack) SetForEveryone(id int64, on bool) error {
 }
 
 func (k rack) SetForWhale(id, whaleID int64, on bool) error {
-	return k.change(func() error { return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on) })
+	return k.change(func() error {
+		c, err := k.l.eng.Connector(k.l.ctx, id)
+		switch {
+		case err != nil:
+			return err
+		case c.Everyone == on:
+			return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID)
+		}
+		return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on)
+	})
 }
 
 func (k rack) Follow(id, whaleID int64) error {

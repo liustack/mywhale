@@ -276,14 +276,20 @@ func entry(height float32) s.Attr {
 
 func entryIn(lead, fn func()) func() {
 	return func() {
-		ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
+		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
 		fn()
 	}
 }
 
+// start 是一行的字此刻从哪起。from 按标准字号给，行首那一块跟着字长，两边的留白不变。
+func start(from float32) func() float32 {
+	lead := max(0, from-theme.MD-theme.SM)
+	return func() float32 { return from + lead*(theme.Ratio()-1) }
+}
+
 // Rule 是卡片和组里分行的线，从 from 起，右边和内容对齐。
 func Rule(from float32) {
-	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, from), s.Background(theme.Separator), s.Shrink(0))
+	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
 
 // Foot 是卡片的按钮行，靠右。
@@ -309,15 +315,20 @@ func Dot(ink func() s.Color) ui.Element {
 
 // Meter 是一条细进度。小于 0 是说不准，画一段来回走的。
 func Meter(now func() float64) ui.Element {
+	return MeterIn(now, func() s.Color { return theme.Accent })
+}
+
+// MeterIn 同 Meter，ink 说这会儿是什么颜色。
+func MeterIn(now func() float64, ink func() s.Color) ui.Element {
 	el := ui.Box().Style(s.Width(s.Fill), s.Height(theme.XS)).Role(ui.RoleProgress)
 	at := ui.AnimateTo(func() float32 { return float32(max(now(), 0)) }, theme.Slide)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, theme.Fill, r.H/2)
 		if v := at.Peek(); v > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, theme.Accent, r.H/2)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, ui.Untrack(ink), r.H/2)
 		}
 	})
-	ui.Effect(func() { at.Get(); el.Repaint() })
+	ui.Effect(func() { at.Get(); ink(); el.Repaint() })
 	return el
 }
 
@@ -381,6 +392,7 @@ func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
+		panel.Style(s.Width(theme.Pt(width))) // 字大了，一行还放得下一样多
 		// 小窗口在压暗的那层里，收走时跟着它一起淡，自己只管往上走。
 		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Sheet, ExitDuration: theme.SheetAway, ExitEase: ui.EaseInOut, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-theme.LG)), s.Exit(s.Y(-theme.LG)))
 		fn(panel)
@@ -515,7 +527,7 @@ func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording fun
 		t := *c.Theme()
 		t.Surface, t.Radius = theme.Well, theme.RadiusRow
 		return &t
-	}).Style(s.Background(s.Transparent), s.Width(theme.FieldWidth), s.Shrink(0)).Children(func() {
+	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Shrink(0)).Children(func() {
 		rec := ui.ShortcutRecorder(value)
 		rec.OnRecording(recording)
 		rec.OnChange(change)

@@ -43,10 +43,10 @@ func Page(sw Switch, pod func() []whales.Whale) *kit.Page {
 					All: pod, On: func(whale int64) bool { return of(whale).On },
 					Set: sw.Set, Locked: func() bool { return !any().Supported },
 					Mark: func(whale int64) kit.Mark {
-						if of(whale).Pending {
-							return kit.Mark{Text: "等鲸鱼都闲下来"}
+						if of(whale).Pending { // 关掉也要等，换上之前它还动得了
+							return kit.Mark{Text: kit.NextTalk}
 						}
-						return kit.Mark{Text: "开着"}
+						return kit.Mark{}
 					},
 				}.View()
 			})
@@ -54,22 +54,23 @@ func Page(sw Switch, pod func() []whales.Whale) *kit.Page {
 	}}
 }
 
+// facts 是打开之前要知道的几件事，后果最重的排第一。
 func facts(u Use) {
-	kit.Fact("cursorarrow.click", "它看得到你的屏幕，能点、能打字", "用的是你自己的应用，和你坐在电脑前做的一样。", nil)
-	if u.AsksPerApp {
-		kit.Rule(theme.Lead)
-		kit.Fact("questionmark.bubble", "头一次动每个应用之前，会在对话里问你", "答应的时候可以让它记住，以后就不再问。", nil)
-	}
 	if u.RunsCode {
+		kit.Fact("hand.raised.slash", "答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。", nil)
 		kit.Rule(theme.Lead)
-		kit.Fact("hand.raised.slash", "答应了一个应用，里面的每一步都不再问", "它现写程序来操作，在 mywhale 外面单独跑。点哪里、填什么，不会再给你看。", nil)
 	}
+	if u.AsksPerApp {
+		kit.Fact("questionmark.bubble", "头一次动每个应用之前，会在对话里问你", "答应的时候可以让它记住，以后就不再问。", nil)
+		kit.Rule(theme.Lead)
+	}
+	kit.Fact("cursorarrow.click", "它看得到你的屏幕，能点、能打字", "用的是你自己的应用，和你坐在电脑前做的一样。", nil)
 }
 
 // rights 是系统权限。给的是另一个程序，给没给这里查不到，都照实说。
 func rights(sw Switch, u Use) {
-	kit.Group("要你在系统设置里给的权限", "这里查不到你给没给。没给的话它动手会失败，会在对话里告诉你。", func() {
-		kit.Fact("person.badge.shield.checkmark", "给「"+u.Helper+"」，不是给 mywhale", "动手的是它，DeepSeek Harness 带的一个程序。列表里认准这个名字。", nil)
+	kit.Group("要你在系统设置里给的权限", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", func() {
+		kit.Fact("person.badge.shield.checkmark", "给「"+u.Helper+"」，不是给 mywhale", "系统设置里显示的是这个名字。", nil)
 		for _, p := range u.Permissions {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.RowTall, func() {}, func() {

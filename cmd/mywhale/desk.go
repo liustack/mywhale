@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"math"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -138,17 +139,18 @@ func (d *desk) openSettings(at app.Pane, id int64) {
 		d.prefs = d.newPrefs()
 	}
 	if d.settings != nil {
-		d.settings.Update(func() { d.prefs.Visit(at, id) })
+		d.settings.Update(func() { d.prefs.Show(at, id) })
 		d.settings.Show()
 		d.settings.Focus()
 		return
 	}
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
-	d.prefs.Visit(at, id)
+	d.prefs.Show(at, id)
+	wide := int(theme.SettingsWide(d.model.Text.Peek()))
 	d.settings = mygo.NewWindow(mygo.WindowOptions{
-		Title: d.prefs.Name(), Width: int(theme.SettingsWidth), Height: int(theme.SettingsHeight),
-		MinWidth: int(theme.SettingsWidth), MaxWidth: int(theme.SettingsWidth), MinHeight: int(theme.SettingsLeast),
+		Title: d.prefs.Name(), Width: wide, Height: int(theme.SettingsHeight),
+		MinWidth: wide, MaxWidth: wide, MinHeight: int(theme.SettingsLeast),
 		TitleBarStyle: mygo.TitleBarHiddenInset, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 		Content: ui.View(d.prefs.View),
 	})
@@ -184,12 +186,35 @@ func (d *desk) newPrefs() *app.Settings {
 	}
 	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: "添加"}) }
 	v.PickFolders = func() []string {
-		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "交给鲸鱼"})
+		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "添加"})
 	}
+	v.Fit = d.fit
+	v.Visit = func(whale, task int64) { d.visit(spot{whale: whale, task: task}) }
 	v.Title = func(title string) {
 		if d.settings != nil {
 			d.settings.SetTitle(title)
 		}
 	}
 	return v
+}
+
+// fit 改设置窗口的宽，右边挪 right，不出屏幕。先松开挡路的那道限制再改，免得中间闪一下。
+func (d *desk) fit(width, right float32) {
+	w := d.settings
+	if w == nil {
+		return
+	}
+	b := w.Bounds()
+	area := mygo.Screen.DisplayMatching(b).WorkArea
+	edge, was := b.X+b.Width+int(math.Round(float64(right))), b.Width
+	b.Width = min(int(width), area.Width)
+	b.X = max(min(edge, area.X+area.Width)-b.Width, area.X)
+	least, most := func() { w.SetMinimumSize(b.Width, int(theme.SettingsLeast)) }, func() { w.SetMaximumSize(b.Width, 0) }
+	first, last := least, most
+	if b.Width > was {
+		first, last = most, least
+	}
+	first()
+	w.SetBounds(b)
+	last()
 }

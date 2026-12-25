@@ -72,7 +72,7 @@ type Connector struct {
 	Tried    time.Time
 }
 
-// State 是一个连接器在一头鲸鱼那里的样子。只有 Ready 能显示成「能用」。
+// State 是一个连接器在一头鲸鱼那里的样子。好好的不写字，所以只有 Ready 能什么都不写。
 type State string
 
 const (
@@ -131,7 +131,8 @@ type Rack interface {
 	// SetTool 定一个工具是哪一档，当场生效。正等着你点头的那一张卡片不受影响，关掉了的点了头也不会做。
 	SetTool(id int64, tool string, tier Tier) error
 	SetForEveryone(id int64, on bool) error
-	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。
+	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。和 SetForEveryone 一样的时候等于 Follow：
+	// 拨回和大家一样，它就又跟着大家。
 	SetForWhale(id, whale int64, on bool) error
 	// Follow 收回一头鲸鱼单独的开关，它从此跟着 SetForEveryone 走。没单独设过的不变。
 	Follow(id, whale int64) error

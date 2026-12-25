@@ -137,7 +137,9 @@ func (b library) SetForWhale(id, whale int64, on bool) error {
 		b.w.after(50, func() { b.edit(id, func(k *skill) { delete(k.state, whale) }) })
 	}
 	return b.edit(id, func(k *skill) {
-		k.switched[whale] = on
+		if k.switched[whale] = on; k.Everyone == on {
+			delete(k.switched, whale)
+		}
 		k.state[whale] = skills.Use{State: skills.Waiting}
 	})
 }
@@ -385,6 +387,9 @@ func (k rack) SetForWhale(id, whale int64, on bool) error {
 	})
 	k.w.mu.Lock()
 	k.w.extras.switched[at], k.w.extras.sockets[at] = on, connectors.Waiting
+	if slices.ContainsFunc(k.w.extras.plugs, func(c connectors.Connector) bool { return c.ID == id && c.Everyone == on }) {
+		delete(k.w.extras.switched, at)
+	}
 	k.w.mu.Unlock()
 	k.w.changed()
 	return nil
@@ -526,7 +531,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从任务清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}})
 	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
 		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Writer, Linguist)
-	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "文件写好了，DeepSeek Harness 却没认它"}
+	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
 	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Ledger).
 		state[Ledger] = skills.Use{State: skills.Waiting}
 	w.extras.drafts = []skills.Draft{
@@ -540,12 +545,12 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	w.extras.plugs = []connectors.Connector{
 		{ID: 1101, Browser: true, Trial: connectors.Works, Tried: ago(day),
 			Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
-			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
+			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
 				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}},
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "任务清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
 			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, connectors.ToolDirect), tool("create_issue", "Create an issue", false, connectors.ToolAsk), tool("delete_issue", "Delete an issue for good", false, connectors.ToolOff)}},
-		{ID: 1103, Trial: connectors.Broken, Why: "对方不认，看看密钥对不对", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
+		{ID: 1103, Trial: connectors.Broken, Why: "密钥不对，或者过期了", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
 			Definition: connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: "https://ledger.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}}},
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},

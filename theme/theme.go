@@ -449,7 +449,7 @@ const (
 )
 
 // 设置窗口。左边选哪一页，右边是那一页，里面的组宽 SettingsWidth - SettingsSide - 2*LG。
-// 宽是定死的，只能拉高，和「系统设置」一样。
+// 宽只跟着文字大小走（SettingsWide），用户只能拉高，和「系统设置」一样。
 const (
 	SettingsHeight float32 = 620
 	SettingsLeast  float32 = 440
@@ -476,3 +476,9 @@ const (
 
 // CapsuleLine 是胶囊里名字后面那句最宽到哪，再长就截断，不让一句话把胶囊撑成一条。
 const CapsuleLine float32 = 220
+
+// SettingsWide 是正文 text 号时设置窗口多宽，一行放得下的字和标准大小时一样多。
+func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody }
+
+// Parked 是列表里选中的一行，键盘在别处的时候。和窗口退到后面时是同一个灰。
+var Parked = resting

@@ -62,19 +62,23 @@ func (k *Sockets) Show(id int64) {
 	k.at.Set(id)
 }
 
-// lost 是开着它却没连上、或者缺了一部分的有几头。
-func (k *Sockets) lost(id int64) (n int) {
+// lost 是开着它却没连上的有几头，partly 是缺了一部分的有几头。
+func (k *Sockets) lost(id int64) (lost, partly int) {
 	for _, w := range k.pod() {
-		if st := k.use(id, w.ID).State; st == Lost || st == Partly {
-			n++
+		switch k.use(id, w.ID).State {
+		case Lost:
+			lost++
+		case Partly:
+			partly++
 		}
 	}
-	return n
+	return lost, partly
 }
 
 func (k *Sockets) sick(browser bool) bool {
 	return slices.ContainsFunc(k.all(), func(c Connector) bool {
-		return c.Browser == browser && (c.Trial == Broken || k.lost(c.ID) > 0)
+		lost, partly := k.lost(c.ID)
+		return c.Browser == browser && (c.Trial == Broken || lost+partly > 0)
 	})
 }
 
@@ -92,13 +96,13 @@ func (k *Sockets) Page() *kit.Page {
 		Deep:   inside, Back: func() { k.Show(0) }, Trouble: func() bool { return k.sick(false) },
 		Action: func() {
 			ui.Show(inside, func() {
-				kit.Button("改…", kit.Plain, func() {
+				kit.Button("编辑…", kit.Plain, func() {
 					if c, ok := k.peek(k.at.Peek()); ok {
 						k.form.edit(c)
 					}
-				}).Label("改怎么连")
+				})
 			}, func() {
-				ui.Show(func() bool { return len(k.others()) > 0 }, func() { kit.Button("接一个…", kit.Plain, k.form.fresh).Label("接一个连接器") })
+				ui.Show(func() bool { return len(k.others()) > 0 }, func() { kit.Button("新连接器…", kit.Plain, k.form.fresh) })
 			})
 		},
 		Body: func() {
@@ -144,7 +148,7 @@ func (k *Sockets) shelf() {
 			})
 		}, func() {
 			kit.Blank("powerplug", "还没接外面的工具", "把任务清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。", func() {
-				kit.Button("接一个…", kit.Prominent, k.form.fresh)
+				kit.Button("新连接器…", kit.Prominent, k.form.fresh)
 			})
 		})
 	})
@@ -154,14 +158,17 @@ func (k *Sockets) shelf() {
 func (k *Sockets) trial(c Connector) kit.Mark {
 	switch c.Trial {
 	case Works:
-		if n := k.lost(c.ID); n > 0 {
-			return kit.Mark{Text: kit.Count1(n) + " 头用不全", Bad: true}
+		switch lost, partly := k.lost(c.ID); {
+		case lost > 0:
+			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable, Bad: true}
+		case partly > 0:
+			return kit.Mark{Text: kit.Count1(partly) + " 头少几个工具", Bad: true}
 		}
 		return kit.Mark{Text: kit.Count1(len(c.Tools)) + " 个工具"}
 	case Trying:
 		return kit.Mark{Text: "正在试", Busy: true}
 	case Broken:
-		return kit.Mark{Text: "连不上", Bad: true}
+		return kit.Mark{Text: kit.Unreachable, Bad: true}
 	}
 	return kit.Mark{Text: "还没试"}
 }
@@ -203,41 +210,42 @@ func (k *Sockets) row(id int64) {
 	}
 	l.ContextMenu(func(m *ui.Menu) {
 		m.Item("再试一次").Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { k.retry(id) })
-		m.Item("改…").Icon(kit.MenuIcon("pencil")).OnClick(func() {
+		m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() {
 			if c, ok := k.peek(id); ok {
 				k.form.edit(c)
 			}
 		})
-		m.Item("删掉…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.last = id; k.doom(id) })
+		m.Item("删掉连接器…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.last = id; k.doom(id) })
 	})
 }
 
 // retry 再试连一次。可能要几分钟，在旁边等，结果看 Trial。
 func (k *Sockets) retry(id int64) { kit.Away("没试成", func() error { return k.rack.Try(id) }) }
 
-// mark 是一个连接器在一头鲸鱼那里的说法。只有连上了的才说能用。
+// mark 是一个连接器在一头鲸鱼那里的说法。连上了的什么都不写。重试只在「试连」那一行有：
+// 按哪一头的，试的都是同一个连接器。
 func (k *Sockets) mark(u Use) kit.Mark {
-	again := func(m kit.Mark) kit.Mark {
-		m.Bad, m.Raw, m.Fix, m.Do = true, u.Detail, "再试一次", func() { k.retry(u.Connector) }
-		return m
-	}
 	switch u.State {
-	case Ready:
-		return kit.Mark{Text: "能用"}
-	case Held:
-		return kit.Mark{Text: "试连成功才有"}
+	case Held: // 试连成功才给它
+		c, _ := k.find(u.Connector)
+		if c.Trial == Broken {
+			return kit.Mark{Text: kit.Unreachable, Bad: true}
+		}
+		return kit.Mark{Text: kit.NotInForce}
 	case Empty:
-		return kit.Mark{Text: "工具都关着"}
+		return kit.Mark{Text: kit.NotInForce, Why: "工具都关着"}
+	case Waiting:
+		return kit.Mark{Text: kit.NextTalk}
 	case Partly:
-		return again(kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Why: "用不了：" + strings.Join(u.Missing, "、")})
+		return kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Bad: true, Raw: u.Detail, Why: "用不了：" + strings.Join(u.Missing, "、")}
 	case Lost:
 		why := u.Why
 		if why == "" {
-			why = "这会儿没连上，它不会自己重连"
+			why = "它不会自己重连，要再试连一次"
 		}
-		return again(kit.Mark{Text: "断了", Why: why})
+		return kit.Mark{Text: kit.Unreachable, Bad: true, Raw: u.Detail, Why: why}
 	}
-	return kit.Mark{Text: "等鲸鱼都闲下来"}
+	return kit.Mark{}
 }
 
 func (k *Sockets) open(id int64) {
@@ -253,7 +261,7 @@ func (k *Sockets) open(id int64) {
 					name, value = "网址", d.URL
 				}
 				kit.Rule(theme.MD)
-				told(name, value)
+				fixed(name, value)
 			})
 			kept := func() []string {
 				var out []string
@@ -273,20 +281,23 @@ func (k *Sockets) open(id int64) {
 						}
 						return "存在钥匙串里"
 					})
-					told(name, value)
+					if name == "Authorization" { // 放密钥的那一格，行话不上界面
+						name = "密钥"
+					}
+					fixed(name, value)
 				})
 			})
 		})
 		kit.Group("开给哪些鲸鱼", "", func() { k.sharing(id, true).View() })
-		k.tools(id, "")
+		k.tools(id, false)
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button("删掉连接器…", kit.Danger, func() { k.doom(id) })
 		})
 	})
 }
 
-// told 是只看不改的一行。
-func told(name, value string) {
+// fixed 是只看不改的一行。
+func fixed(name, value string) {
 	kit.Still(theme.Row, func() {
 		ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
 		ui.Text(value).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0), s.TextAlign(s.End)).TruncateMiddle().Tooltip(value)
@@ -310,9 +321,9 @@ func (k *Sockets) status(id int64) {
 		case Works:
 			m.Text = k.tried(c) + "，连得上"
 		case Trying:
-			m.Text, m.Busy, m.Why = "正在试", true, "头一次可能要先下载，几分钟都正常。"
+			m.Text, m.Busy, m.Why = "正在试", true, "第一次用要下载一点东西，几分钟都正常。"
 		case Broken:
-			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，连不上", true, c.Why, c.Detail
+			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, true, c.Why, c.Detail
 		default:
 			m.Text = "还没试"
 		}
@@ -335,105 +346,9 @@ func (k *Sockets) sharing(id int64, everyone bool) whales.Sharing {
 	if everyone {
 		g.Everyone = func() bool { c, _ := k.find(id); return c.Everyone }
 		g.SetEveryone = func(on bool) error { return k.rack.SetForEveryone(id, on) }
-		g.Own = func(whale int64) bool { return k.use(id, whale).Own }
-		g.Follow = func(whale int64) error { return k.rack.Follow(id, whale) }
 	}
 	return g
 }
-
-// tools 是它带来的工具，会改东西的排前面。只看不改是它自己说的，应用核对不了，照实写。
-func (k *Sockets) tools(id int64, under string) {
-	group := func(title, under string, reads bool) {
-		of := func() []Tool {
-			c, _ := k.find(id)
-			return slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
-		}
-		allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Tier != ToolOff }) }
-		verb := func() string {
-			if allowed() {
-				return "全部关掉"
-			}
-			return "全部打开"
-		}
-		names := func() []string {
-			var out []string
-			for _, t := range of() {
-				out = append(out, t.Name)
-			}
-			return out
-		}
-		ui.Show(func() bool { return len(of()) > 0 }, func() {
-			kit.GroupWith(title, under, func() {
-				kit.Turning(verb, func() {
-					to := ToolOff
-					switch {
-					case ui.Untrack(allowed):
-					case reads:
-						to = ToolDirect
-					default:
-						to = ToolAsk
-					}
-					for _, t := range ui.Untrack(of) {
-						if t.Tier != to {
-							if err := k.rack.SetTool(id, t.Name, to); err != nil {
-								kit.Tell("没改成", err)
-								return
-							}
-						}
-					}
-				})
-			}, func() {
-				kit.Rows(names, theme.MD, func(name string) {
-					t := func() Tool {
-						all := of()
-						if i := slices.IndexFunc(all, func(t Tool) bool { return t.Name == name }); i >= 0 {
-							return all[i]
-						}
-						return Tool{}
-					}
-					detail := ui.Untrack(func() string { return t().Detail })
-					kit.Still(theme.RowTall, func() {
-						kit.Two(func() { ui.Text(name).Style(theme.Body, theme.OneLine) }, func() {
-							if detail != "" {
-								ui.Text(detail).Style(theme.Note, theme.OneLine).TooltipTruncated()
-							}
-						})
-						tiered(func() Tier { return t().Tier }, name, func(to Tier) error { return k.rack.SetTool(id, name, to) })
-					})
-				})
-			})
-		})
-	}
-	group("能改东西的工具", under, false)
-	group("它说自己只看不改的工具", "这是对方自己说的，应用核对不了。", true)
-}
-
-var tiers = []Tier{ToolOff, ToolAsk, ToolDirect}
-
-// tiered 是一个工具的三档。改不成就弹回原来那一档。
-func tiered(get func() Tier, tool string, set func(Tier) error) {
-	want := ui.Untrack(get) // 你最后点的，或者数据说的，哪个晚算哪个
-	at := ui.NewSignal(slices.Index(tiers, want))
-	ui.Watch(get, func(now, _ Tier) {
-		want = now
-		at.Set(slices.Index(tiers, now))
-	})
-	ui.Watch(at.Get, func(now, was int) {
-		if tiers[now] == want {
-			return
-		}
-		want = tiers[now]
-		if err := set(want); err != nil {
-			want = tiers[was]
-			at.Set(was)
-			kit.Tell("没改成", err)
-		}
-	})
-	kit.Segments(at, tool, "关", "先问我", "直接用").Style(s.Width(theme.Pt(tiersWidth)))
-}
-
-// tiersWidth 放得下三段一样宽的「先问我」。
-const tiersWidth = 216
 
 func (k *Sockets) doom(id int64) {
 	k.form.id = id

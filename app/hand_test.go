@@ -110,7 +110,7 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	}
 
 	d.tap(t, "技能")
-	if !d.HasText("文件写好了，DeepSeek Harness 却没认它") {
+	if !d.HasText("没装上") {
 		t.Error("没说为什么没生效")
 	}
 	flip("发布前检查")
@@ -220,18 +220,18 @@ func TestAllMemories(t *testing.T) {
 // 设置里直接停在要看的那一项上，窗口开没开过都一样。
 func TestSettingsOpenAtTheItem(t *testing.T) {
 	d := prefs(t, prefsSetup{pane: app.PaneGeneral})
-	d.v.Visit(app.PaneSkills, 1002)
+	d.v.Show(app.PaneSkills, 1002)
 	d.Advance(time.Second)
 	if !d.HasText("准备发新版本之前用") || !d.HasText("发布前检查") {
 		t.Errorf("没停在发布前检查：%q", d.Texts())
 	}
-	d.v.Visit(app.PaneConnectors, 1102)
+	d.v.Show(app.PaneConnectors, 1102)
 	d.Advance(time.Second)
 	if !d.HasText("create_issue") && !d.HasText("Create an issue") {
 		t.Errorf("没停在任务清单：%q", d.Texts())
 	}
 	v := app.NewSettings(fake.New(func() time.Time { return time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC) }, 0).Services())
-	v.Visit(app.PaneSkills, 1002)
+	v.Show(app.PaneSkills, 1002)
 	if v.Name() != "技能" {
 		t.Errorf("没开过的窗口停在「%s」", v.Name())
 	}

@@ -112,7 +112,7 @@ func TestAKeyNeverComesBack(t *testing.T) {
 			return fmt.Sprintf("%+v %+v", r.sv.Connectors.Connectors(), r.sv.Connectors.OfWhale(r.first()))
 		}
 		k := r.sv.Connectors.Connectors()[0]
-		if k.Trial != connectors.Broken || k.Why != "对方不认，看看密钥对不对" || strings.Contains(seen(), "sk-wrong") {
+		if k.Trial != connectors.Broken || k.Why != "密钥不对，或者过期了" || strings.Contains(seen(), "sk-wrong") {
 			t.Errorf("错的密钥：%s", seen())
 		}
 		d = k.Definition
@@ -296,7 +296,24 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 	})
 }
 
-// 单独关过的能回到跟着所有鲸鱼。
+// 浏览器的工具，卡片上叫的和设置里的是同一个名字，才知道去改哪一个。
+func TestTheCardOfTheBrowserUsesItsWords(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		d := ledger(r.Servers.Up("browser", "", "browser_click"))
+		d.Name, d.Title = "browser", "浏览器"
+		_, err := r.sv.Connectors.Add(d, true)
+		r.must(err)
+		r.Sleep(3 * time.Second)
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Theirs("browser", "browser_click", `{"target":"e1"}`) })
+		r.send(id, "点一下")
+		if got := r.sv.Pending.Items()[0].Request.Title; got != "在浏览器里点一下" {
+			t.Errorf("卡片写着「%s」", got)
+		}
+	})
+}
+
+// 单独关过的，拨回和大家一样，就又跟着大家了：以后大家怎么变，它也怎么变。
 func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -310,9 +327,17 @@ func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
 		if u := r.plug(id); !u.Own || u.State != connectors.Off {
 			t.Errorf("单独关掉的是 %+v", u)
 		}
-		r.must(r.sv.Connectors.Follow(c, id))
+		r.must(r.sv.Connectors.SetForWhale(c, id, true))
 		if u := r.plug(id); u.Own || u.State == connectors.Off {
-			t.Errorf("恢复以后是 %+v", u)
+			t.Errorf("拨回来以后是 %+v", u)
+		}
+		r.must(r.sv.Connectors.SetForEveryone(c, false))
+		if u := r.plug(id); u.State != connectors.Off {
+			t.Errorf("大家都关了，它是 %+v", u)
+		}
+		r.must(r.sv.Connectors.SetForWhale(c, id, true))
+		if u := r.plug(id); !u.Own || u.State == connectors.Off {
+			t.Errorf("只开给它，它是 %+v", u)
 		}
 	})
 }
