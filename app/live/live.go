@@ -96,21 +96,14 @@ func New(c Config) (*Live, error) {
 }
 
 // Start 起引擎。引擎起来时会对账，改掉上次没完的那些而不逐条说，所以完了要重读一遍。
-// 没起来的话，也从 Services 的 Faults 说出来。
+// 返回错就是引擎没起来。这个错和重读时的错，都从 Services 的 Faults 说出来。
 func (l *Live) Start(ctx context.Context) error {
-	err := l.start(ctx)
-	if err != nil && ctx.Err() == nil {
-		l.faults.tell(plain(fmt.Errorf("引擎没起来：%w", err)))
-	}
-	return err
-}
-
-func (l *Live) start(ctx context.Context) error {
 	if err := l.eng.Start(ctx); err != nil {
+		l.faults.tell(plain(fmt.Errorf("引擎没起来：%w", err)))
 		return err
 	}
 	l.turn.Lock()
-	err := l.reload()
+	l.check("reload", l.reload())
 	l.turn.Unlock()
 	l.mu.Lock()
 	seen := l.unseen
@@ -119,7 +112,7 @@ func (l *Live) start(ctx context.Context) error {
 	for id := range seen {
 		pod{l}.Seen(id)
 	}
-	return err
+	return nil
 }
 
 // Close 把没存的草稿存下，不再听引擎的事。引擎不归它关，要在这之后关。
