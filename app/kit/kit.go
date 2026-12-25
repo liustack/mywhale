@@ -413,6 +413,51 @@ func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 	return el
 }
 
+// Segments 是并排挑一个的控件，照系统的样子：几段一样宽，选中的一段是强调色，
+// 没选中的两段之间一根竖线。窗口退到后面时，选中的那段变灰。
+func Segments(at *ui.Signal[int], label string, names ...string) ui.Element {
+	active := ui.Current().WindowActive()
+	parts := ui.SegmentedBase(at)
+	each := make([]s.Track, len(names))
+	for i := range each {
+		each[i] = s.Fr(1)
+	}
+	return parts.Group.Label(label).Style(s.Columns(s.Tracks(each...)), s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Shrink(0)).Children(func() {
+		for i, name := range names {
+			chosen := func() bool { return at.Get() == i }
+			b := parts.Segment().Label(name)
+			b.Style(s.Height(s.Fill), s.Padding(0, theme.SegmentInset), s.Radius(theme.RadiusControl), s.Align(s.Center), s.Justify(s.Center), s.Dynamic(func() s.Attr {
+				switch {
+				case !chosen():
+					return s.Pressed(s.Background(theme.Fill))
+				case !active.Get():
+					return s.Background(theme.Rested)
+				}
+				return s.Background(theme.Accent)
+			}))
+			b.Children(func() {
+				ui.Text(name).Style(theme.Body, theme.OneLine, s.TextColor(func() s.Color {
+					if chosen() {
+						return theme.OnAccent
+					}
+					return theme.Label
+				}))
+			})
+			if i == 0 {
+				continue
+			}
+			apart := func() bool { return !chosen() && at.Get() != i-1 }
+			b.Draw(func(p *ui.Painter, r ui.Rect) {
+				if ui.Untrack(apart) {
+					h := r.H - 2*theme.SegmentRule
+					p.Fill(ui.Rect{X: r.X, Y: r.Y + theme.SegmentRule, W: theme.Line, H: h}, theme.Tertiary, 0)
+				}
+			})
+			ui.Effect(func() { apart(); b.Repaint() })
+		}
+	})
+}
+
 // Mirror 是跟着 get 走的开关值。开关自己先拨过去，数据随后跟上，两边是同一个就不会跳。
 func Mirror(get func() bool) *ui.Signal[bool] {
 	on := ui.NewSignal(ui.Untrack(get))

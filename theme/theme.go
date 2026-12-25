@@ -47,6 +47,7 @@ var (
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
 	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50)) // 输入区的边
 	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26)) // 关着的开关
+	Rested    = ink(0.12, 0.12)                                  // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
 	Knob      = s.RGB(255, 255, 255)
 )
 
@@ -198,6 +199,8 @@ const (
 	Control      float32 = 28
 	ControlSmall float32 = 24
 	ButtonInset  float32 = 14
+	SegmentInset float32 = 12 // 分段里的字离这一段的边
+	SegmentRule  float32 = 5  // 分段之间的竖线离上下边
 	Composer     float32 = 36
 	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
 	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上

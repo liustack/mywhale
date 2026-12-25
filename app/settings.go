@@ -87,5 +87,5 @@ func sizes(text *ui.Signal[float32]) {
 	at := ui.NewSignal(slices.Index(theme.TextSizes, text.Peek()))
 	ui.Watch(text.Get, func(now, _ float32) { at.Set(slices.Index(theme.TextSizes, now)) })
 	ui.Watch(at.Get, func(now, _ int) { text.Set(theme.TextSizes[now]) })
-	ui.Segmented(at, "小", "标准", "大", "特大", "最大").Label("文字大小").Style(s.Height(theme.Pt(theme.ControlSmall)), s.FontSize(theme.Pt(theme.SizeBody)))
+	kit.Segments(at, "文字大小", "小", "标准", "大", "特大", "最大")
 }
