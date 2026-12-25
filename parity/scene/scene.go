@@ -21,6 +21,7 @@ type Cell struct {
 	Weight int     `json:"weight,omitempty"` // as in CSS: 400, 500, 600
 	Symbol string  `json:"symbol,omitempty"`
 	State  string  `json:"state,omitempty"` // on, off, disabled, prominent, danger...
+	Ink    string  `json:"ink,omitempty"`   // the system color of a mark: red, orange, green, blue, gray
 }
 
 // Scene is one window of components.
@@ -29,6 +30,9 @@ type Scene struct {
 	W     int    `json:"w"`
 	H     int    `json:"h"`
 	Cells []Cell `json:"cells"`
+	// Quiet scenes are measured without the keyboard: the programs only
+	// pretend to be in front.
+	Quiet bool `json:"-"`
 }
 
 // Sample is the sentence the text scene sets, the product's own mix of
@@ -37,7 +41,7 @@ const Sample = "等你看 release 1.4 好吗？"
 
 // All returns every scene.
 func All() []Scene {
-	return []Scene{text(), icons(), controls(), inputs(), avatars(), moving(), Bars, Stretch, Window}
+	return []Scene{text(), icons(), controls(), inputs(), avatars(), moving(), marks(), Bars, Stretch, Window}
 }
 
 // Named returns the scene called name.
@@ -191,4 +195,66 @@ func moving() Scene {
 		{ID: "scroll", Kind: "scroll", X: 24, Y: 120, W: 200, H: 260},
 	}
 	return s
+}
+
+// marks are the signs of state and the icons: dots, the count in a sidebar,
+// symbols in each way of coloring them, the tiles of System Settings'
+// sidebar, and the spinner.
+func marks() Scene {
+	s := Scene{Name: "marks", W: 640, H: 420, Quiet: true}
+	add := func(c Cell) { s.Cells = append(s.Cells, c) }
+	for i, ink := range []string{"orange", "blue", "red", "green"} {
+		add(Cell{ID: "dot-" + ink, Kind: "dot", Ink: ink, X: 24 + float32(i)*40, Y: 48, W: 24, H: 24})
+	}
+	for i, size := range []float32{SpinMini, SpinSmall} {
+		add(Cell{ID: fmt.Sprintf("spin-%g", size), Kind: "spin", Size: size, X: 200 + float32(i)*40, Y: 48, W: 24, H: 24})
+	}
+	// Each sign as it stands beside text of 11 and of 13 points.
+	for row, size := range []float32{11, 13} {
+		for col, m := range []struct{ name, state, ink string }{
+			{"exclamationmark.circle.fill", "palette", "red"}, {"checkmark.seal.fill", "palette", "green"}, {"questionmark.bubble.fill", "palette", "orange"},
+			{"pencil.circle.fill", "palette", "orange"}, {"exclamationmark.triangle.fill", "multicolor", "gray"}, {"exclamationmark.circle.fill", "multicolor", "gray"},
+			{"bell.badge", "hierarchical", "blue"}, {"stop.circle.fill", "mono", "label"},
+		} {
+			kind := "sign"
+			if m.state == "hierarchical" {
+				kind = "layers" // the system blends its fainter layers in a wider space of color
+			}
+			add(Cell{ID: fmt.Sprintf("sign-%s-%s-%g", m.name, m.state, size), Kind: kind, Symbol: m.name, State: m.state, Ink: m.ink, Size: size,
+				X: 24 + float32(col)*40, Y: 88 + float32(row)*36, W: 32, H: 28})
+		}
+	}
+	for i, t := range Tiles {
+		add(Cell{ID: "tile-" + t.Pane, Kind: "tile", Text: t.System, Symbol: t.Symbol, Ink: t.Ink, X: 24 + float32(i)*40, Y: 168, W: 28, H: 28, Size: 20})
+	}
+	// A sidebar's rows, as wide as its list, 32 apart: the reference has one
+	// list, which stands where the rows are.
+	for i, r := range []struct{ id, state, text string }{{"plain", "", ""}, {"count", "count", "6"}, {"chosen", "chosen", "6"}, {"strong", "strong", "6"}, {"wide", "strong", "128"}} {
+		add(Cell{ID: "side-" + r.id, Kind: "side", Symbol: "tray", State: r.state, Text: r.text, X: 24, Y: 220 + float32(i)*32, W: 240, H: 32})
+	}
+	for i, r := range []struct {
+		id, symbol string
+		weight     int
+	}{{"row", "folder", 400}, {"head", "folder", 600}, {"push", "plus", 400}, {"chevron", "chevron.right", 600}} {
+		add(Cell{ID: "icon-" + r.id, Kind: "grade", State: r.id, Symbol: r.symbol, Weight: r.weight, X: 300 + float32(i)*44, Y: 220, W: 36, H: 32})
+	}
+	add(Cell{ID: "icon-hero", Kind: "grade", State: "hero", Symbol: "tray", Weight: 400, X: 300, Y: 270, W: 80, H: 60})
+	return s
+}
+
+// The sizes of the system's spinner.
+const (
+	SpinMini  float32 = 10
+	SpinSmall float32 = 16
+)
+
+// Tiles are tiles of System Settings, by the type of file whose icon each
+// is, with the symbol and the color mywhale would draw it with.
+var Tiles = []struct{ Pane, System, Symbol, Ink string }{
+	{"general", "com.apple.graphic-icon.gear", "gear", "gray"},
+	{"notifications", "com.apple.graphic-icon.notifications", "bell.badge.fill", "red"},
+	{"files", "com.apple.graphic-icon.file-sharing", "folder.fill", "cyan"},
+	{"focus", "com.apple.graphic-icon.focus", "moon.fill", "indigo"},
+	{"privacy", "com.apple.graphic-icon.privacy", "hand.raised.fill", "blue"},
+	{"energy", "com.apple.graphic-icon.energy", "bolt.fill", "green"},
 }

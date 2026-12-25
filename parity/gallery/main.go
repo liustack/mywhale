@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,13 +35,15 @@ func main() {
 	y := flag.Int("y", 80, "top edge of the window")
 	proposed := flag.Bool("proposed", false, "draw with what would bring the theme to the system's: symbols at AppKit's size, its caret, its focus ring")
 	system := flag.Bool("system", false, "embed the system's text view where the scene has several lines of text")
+	quiet := flag.Bool("quiet", false, "never take the keyboard")
+	front := flag.Bool("front", false, "draw as if the window had the keyboard")
 	flag.Parse()
-	if err := run(*name, *look, *x, *y, *proposed, *system); err != nil {
+	if err := run(*name, *look, *x, *y, *proposed, *system, *quiet, *front); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(name, look string, x, y int, proposed, system bool) error {
+func run(name, look string, x, y int, proposed, system, quiet, front bool) error {
 	sc, err := scene.Named(name)
 	if err != nil {
 		return err
@@ -55,13 +58,20 @@ func run(name, look string, x, y int, proposed, system bool) error {
 	}
 	b := &board{scene: sc, proposed: proposed, system: system, parts: map[string]*part{}}
 	mygo.App.SetLanguages("zh-Hans")
-	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	policy := mygo.ActivationPolicyAccessory
+	if quiet {
+		policy = mygo.ActivationPolicyProhibited
+	}
+	mygo.App.SetActivationPolicy(policy)
 	mygo.App.WhenReady(func() {
 		b.win = mygo.NewWindow(mygo.WindowOptions{
 			Title: "parity gallery", Width: sc.W, Height: sc.H, Position: &mygo.Point{X: x, Y: y},
 			TitleBarStyle: mygo.TitleBarHiddenInset, Hidden: true, Content: ui.View(b.view),
 		})
 		b.win.ShowInactive()
+		if front {
+			b.pose()
+		}
 		fmt.Println("window", objc.Send[int](objc.ID(b.win.NativeHandle()), objc.RegisterName("windowNumber")))
 	})
 	go func() {
@@ -117,7 +127,7 @@ func (b *board) view() {
 				align = s.Start
 			}
 			justify := s.Start
-			if c.Kind == "symbol" {
+			if slices.Contains([]string{"symbol", "dot", "spin", "sign", "layers", "tile", "grade"}, c.Kind) {
 				justify = s.Center
 			}
 			if c.Kind == "corner" {
@@ -139,6 +149,8 @@ func (b *board) draw(c scene.Cell) {
 		p.el = ui.Text(c.Text).Style(s.FontSize(c.Size), s.FontWeight(s.Weight(c.Weight)), s.TextColor(s.Palette.Text), s.SingleLine(true))
 	case "symbol":
 		b.symbol(c)
+	case "dot", "spin", "sign", "layers", "tile", "side", "grade":
+		mark(c)
 	case "button":
 		kind := map[string]kit.Kind{"prominent": kit.Prominent, "prominent-disabled": kit.Prominent, "danger": kit.Danger}[c.State]
 		p.el = kit.Button(c.Text, kind, no).Disabled(strings.HasSuffix(c.State, "disabled"))
@@ -207,6 +219,12 @@ func (b *board) draw(c scene.Cell) {
 			}
 		})
 	}
+}
+
+// pose tells the window it has the keyboard, which it has not.
+func (b *board) pose() {
+	win, sel := objc.ID(b.win.NativeHandle()), objc.RegisterName
+	win.Send(sel("delegate")).Send(sel("windowDidBecomeKey:"), objc.ID(0))
 }
 
 // embed draws the area c with the system's text view.

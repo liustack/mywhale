@@ -121,6 +121,11 @@ func (b *bench) measure(r *report, sc scene.Scene, look string) error {
 			return err
 		}
 	}
+	for _, state := range []string{"", "front "} {
+		if a, z := ref.films[state+"spin"], own.films[state+"spin"]; a != nil && z != nil {
+			r.spins(sc, look, state, a, z)
+		}
+	}
 	for i, st := range states[sc.Name] {
 		if i >= len(ref.states) || i >= len(own.states) {
 			break
@@ -185,6 +190,9 @@ type shots struct {
 }
 
 func (b *bench) collect(side string, sc scene.Scene, look string) (out shots, err error) {
+	if sc.Quiet {
+		return b.still(side, sc, look)
+	}
 	w, err := b.open(side, sc, look)
 	if err != nil {
 		return out, err
@@ -245,18 +253,85 @@ func (b *bench) collect(side string, sc scene.Scene, look string) (out shots, er
 	return out, nil
 }
 
+// still photographs a quiet scene behind and as if in front, and films what
+// turns in it.
+func (b *bench) still(side string, sc scene.Scene, look string) (out shots, err error) {
+	defer func() { b.front = false }()
+	for _, b.front = range []bool{false, true} {
+		w, err := b.open(side, sc, look)
+		if err != nil {
+			return out, err
+		}
+		defer w.close()
+		time.Sleep(time.Second) // ours waits a second for the keyboard before it draws as behind
+		s, err := w.shoot()
+		if err != nil {
+			return out, err
+		}
+		film, err := w.film(1700*time.Millisecond, func() error { return nil })
+		if err != nil {
+			return out, err
+		}
+		if b.front {
+			out.front, out.films["front spin"] = s, film
+		} else {
+			out.rest, out.films = s, map[string][]measure.Frame{"spin": film}
+		}
+	}
+	return out, nil
+}
+
+// spins compares how the spinners turn.
+func (r *report) spins(sc scene.Scene, look, state string, a, b []measure.Frame) {
+	l := r.limits["spin"]
+	for _, c := range sc.Cells {
+		if c.Kind != "spin" {
+			continue
+		}
+		at := image.Rect(int(c.X)*scale, int(c.Y)*scale, int(c.X+c.W)*scale, int(c.Y+c.H)*scale)
+		p, q := measure.Turning(a, at), measure.Turning(b, at)
+		say := func(t measure.Turn) string {
+			return fmt.Sprintf("%.0f ms a turn, spokes %.0f%% to %.0f%%", float64(t.Period.Microseconds())/1000, 100*t.Faint, 100*t.Deep)
+		}
+		wrong := math.Abs(float64((p.Period-q.Period).Microseconds())/1000) > l.Took || math.Abs(p.Deep-q.Deep) > l.Ink || math.Abs(p.Faint-q.Faint) > l.Ink
+		r.facts = append(r.facts, fact{look: look, what: state + c.ID, system: say(p), ours: say(q), wrong: wrong})
+	}
+}
+
 // compare measures cells of two pictures of a scene and files what differs.
 func (r *report) compare(sc scene.Scene, look, state string, cells []scene.Cell, a, b *measure.Shot, sheet string) error {
 	const room = 8 // around a cell, for shadows and rings
 	var strips []*measure.Shot
 	for _, c := range cells {
 		at := image.Rect(int(c.X-room)*scale, int(c.Y-room)*scale, int(c.X+c.W+room)*scale, int(c.Y+c.H+room)*scale)
-		if c.Kind == "symbol" || c.Kind == "avatar" {
+		if c.Kind == "symbol" || c.Kind == "avatar" || sc.Quiet {
 			at = image.Rect(int(c.X)*scale, int(c.Y)*scale, int(c.X+c.W)*scale, int(c.Y+c.H)*scale)
 		}
 		p, q := a.Cut(at), b.Cut(at)
 		strips = append(strips, measure.Sheet(p, q, 4))
-		if c.Kind == "avatar" || c.Kind == "popover" || c.Kind == "sheet" || c.Kind == "scroll" {
+		if c.Kind == "side" {
+			// The sign before a row and the count at its end, each on the
+			// row's own color.
+			for _, part := range []struct {
+				id       string
+				from, to float32
+			}{{"icon", 14, 42}, {"count", c.W - 52, c.W - 14}} {
+				at := image.Rect(int(c.X+part.from)*scale, int(c.Y+5)*scale, int(c.X+part.to)*scale, int(c.Y+c.H-5)*scale)
+				p, q := a.Cut(at), b.Cut(at)
+				// Behind, and for what is chosen, ours differs on purpose: the
+				// count stays orange, and has no ground of its own.
+				if part.id == "count" && state == "" {
+					continue
+				}
+				l, m := measure.Of(p, p.At(0, 0)), measure.Of(q, q.At(0, 0))
+				if l.Box.Empty() || m.Box.Empty() {
+					continue // a count mywhale does not show
+				}
+				r.judge(row{scene: sc.Name, look: look, id: state + c.ID + "-" + part.id}, r.limits["side-"+part.id], l, m, measure.Between(p, q, p.At(0, 0), 6))
+			}
+			continue
+		}
+		if c.Kind == "avatar" || c.Kind == "popover" || c.Kind == "sheet" || c.Kind == "scroll" || c.Kind == "spin" {
 			continue // looked at, not measured against each other
 		}
 		back := a.At(a.W-20, a.H-20)

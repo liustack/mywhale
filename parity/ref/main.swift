@@ -32,11 +32,12 @@
 // stays where it is.
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct Cell: Decodable {
     var id: String, kind: String
     var x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat
-    var text: String?, size: CGFloat?, weight: Int?, symbol: String?, state: String?
+    var text: String?, size: CGFloat?, weight: Int?, symbol: String?, state: String?, ink: String?
     var frame: NSRect { NSRect(x: x, y: y, width: w, height: h) }
 }
 
@@ -52,6 +53,10 @@ func option(_ name: String) -> String? {
 
 let dark = option("theme") == "dark"
 let swiftUI = option("via") == "swiftui"
+// Quiet, the program can never take the keyboard, and -front has it draw as
+// if it had: whoever uses the Mac types on undisturbed.
+let quiet = CommandLine.arguments.contains("-quiet")
+let front = CommandLine.arguments.contains("-front")
 // The system's colors for a page of text.
 let canvas = NSColor.textBackgroundColor
 let ink = NSColor.labelColor
@@ -59,6 +64,40 @@ let ink = NSColor.labelColor
 // What a pull past the top is: how far each step goes, and its phase (began,
 // changed, ended). The gallery has the same.
 let pull: [(Double, Int64)] = [(0, 1)] + Array(repeating: (12, 2), count: 20) + Array(repeating: (0, 2), count: 6) + [(0, 4)]
+
+// The system's colors of the marks.
+let inks: [String: NSColor] = ["red": .systemRed, "orange": .systemOrange, "green": .systemGreen, "blue": .systemBlue, "gray": .secondaryLabelColor, "label": .labelColor]
+
+// Pretender and Posing make a window look as the one in front does, without
+// it being that.
+final class Pretender: NSApplication {
+    override var isActive: Bool { front || super.isActive }
+}
+
+final class Posing: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    @objc func hasKeyAppearance() -> Bool { true }
+    @objc func hasMainAppearance() -> Bool { true }
+    @objc func _hasActiveAppearance() -> Bool { true }
+}
+
+// Side is a sidebar with the rows of the scene: a count as it comes, one the
+// app made stand out, and the chosen row.
+struct Side: View {
+    let rows: [Cell]
+    @State var chosen: String?
+    var body: some View {
+        List(selection: $chosen) {
+            ForEach(rows, id: \.id) { c in
+                Label("收件箱", systemImage: c.symbol!).badge(Int(c.text ?? "") ?? 0)
+                    .badgeProminence(c.state == "strong" || c.state == "chosen" ? .increased : .standard)
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollDisabled(true)
+    }
+}
 
 func fontWeight(_ w: Int) -> NSFont.Weight { w >= 600 ? .semibold : w >= 500 ? .medium : .regular }
 
@@ -115,6 +154,52 @@ final class Board: NSView {
             l.textColor = ink
             let v = place(l, c, centered: false)
             v.frame.origin.x -= 2 // a label's own margin
+            return v
+        case "dot":
+            let v = NSBox(frame: NSRect(x: c.x + (c.w - 8) / 2, y: c.y + (c.h - 8) / 2, width: 8, height: 8))
+            (v.boxType, v.borderWidth, v.cornerRadius, v.fillColor) = (.custom, 0, 4, inks[c.ink!]!)
+            return v
+        case "spin":
+            let p = NSProgressIndicator()
+            p.style = .spinning
+            p.controlSize = c.size! < 16 ? .mini : .small
+            p.sizeToFit()
+            p.setFrameOrigin(NSPoint(x: c.x + (c.w - p.frame.width) / 2, y: c.y + (c.h - p.frame.height) / 2))
+            p.startAnimation(nil)
+            return p
+        case "sign", "layers":
+            let color = inks[c.ink!]!
+            let how: NSImage.SymbolConfiguration = switch c.state {
+            case "palette": .init(paletteColors: [.white, color])
+            case "multicolor": .preferringMulticolor()
+            case "hierarchical": .init(hierarchicalColor: color)
+            default: .init(pointSize: c.size!, weight: .regular)
+            }
+            let v = NSImageView(image: symbol(c.symbol!, c.size!, 400).withSymbolConfiguration(.init(pointSize: c.size!, weight: .regular).applying(how))!)
+            v.contentTintColor = color
+            v.imageScaling = .scaleNone
+            v.frame = c.frame
+            return v
+        case "tile":
+            // The icon leaves a margin around its square.
+            let side = c.size! * 1024 / 824
+            let v = NSImageView(image: NSWorkspace.shared.icon(for: UTType(c.text!)!))
+            v.imageScaling = .scaleProportionallyUpOrDown
+            v.frame = NSRect(x: c.x + (c.w - side) / 2, y: c.y + (c.h - side) / 2, width: side, height: side)
+            return v
+        case "grade":
+            // As SwiftUI and AppKit draw them there, measured from controls.
+            let (size, scale): (CGFloat, NSImage.SymbolScale) = switch c.state {
+            case "push": (13, .large)
+            case "chevron": (10, .medium)
+            case "hero": (36, .medium)
+            default: (13, .medium)
+            }
+            let v = NSImageView(image: NSImage(systemSymbolName: c.symbol!, accessibilityDescription: nil)!
+                .withSymbolConfiguration(.init(pointSize: size, weight: fontWeight(c.weight!), scale: scale))!)
+            v.contentTintColor = c.state == "chevron" || c.state == "hero" ? .tertiaryLabelColor : ink
+            v.imageScaling = .scaleNone
+            v.frame = c.frame
             return v
         case "symbol":
             let img = symbol(c.symbol!, c.size!, c.weight!)
@@ -447,13 +532,18 @@ struct Whole: View {
     }
 }
 
+@MainActor func emphasize(_ v: NSView) {
+    if let row = v as? NSTableRowView, front { row.isEmphasized = true }
+    v.subviews.forEach(emphasize)
+}
+
 @MainActor func run() throws {
-    let app = NSApplication.shared
-    app.setActivationPolicy(.accessory)
+    let app = Pretender.shared
+    app.setActivationPolicy(quiet ? .prohibited : .accessory)
     app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let scene = try JSONDecoder().decode(Scene.self, from: Data(contentsOf: URL(fileURLWithPath: option("scene")!)))
     let at = (option("at") ?? "80,80").split(separator: ",").map { CGFloat(Double($0)!) }
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: scene.w, height: scene.h),
+    let window = (front ? Posing.self : NSWindow.self).init(contentRect: NSRect(x: 0, y: 0, width: scene.w, height: scene.h),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
@@ -473,6 +563,15 @@ struct Whole: View {
         window.setContentSize(NSSize(width: scene.w, height: scene.h))
     }
     let bench = Bench()
+    let rows = scene.cells.filter { $0.kind == "side" }
+    if let first = rows.first {
+        let list = NSHostingView(rootView: Side(rows: rows, chosen: rows.first { $0.state == "chosen" }?.id))
+        list.frame = NSRect(x: first.x, y: first.y - 10, width: first.w, height: CGFloat(rows.count) * first.h + 20)
+        board.addSubview(list)
+        // A row draws as chosen in front by what it is told, not by the window.
+        // SwiftUI takes that back whenever it lays the row out again.
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in MainActor.assumeIsolated { emphasize(list) } }
+    }
     for c in scene.cells {
         if let v = bench.build(c) {
             board.addSubview(v)

@@ -14,6 +14,14 @@
   "tip": {"wait": 100, "size": 1, "shift": 2, "color": 16},
   "stretch": {"shift": 4, "steps": 12},
   "shade": {"size": 2, "ink": 0.03, "radius": 1.5},
+  "dot": {"size": 1, "color": 4, "ink": 0.05, "mean": 0.03, "shift": 0.5},
+  "sign": {"size": 0.5, "color": 4, "ink": 0.05, "mean": 0.03, "shift": 0.5},
+  "layers": {"size": 0.5, "ink": 0.12, "mean": 0.05, "shift": 0.5},
+  "grade": {"size": 0.5, "ink": 0.05, "mean": 0.03, "shift": 0.5},
+  "tile": {"size": 1, "ink": 0.1, "mean": 0.09, "shift": 0.5},
+  "side-icon": {"size": 0.5, "ink": 0.1, "shift": 1},
+  "side-count": {"size": 0.5, "shift": 1},
+  "spin": {"took": 34, "ink": 0.05},
   "editing": {"steps": 20},
   "motion": {"wait": 17, "took": 34, "over": 0.02, "far": 2, "back": 50}
 }
