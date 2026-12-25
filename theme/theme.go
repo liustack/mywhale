@@ -169,7 +169,7 @@ const (
 	Thread         float32 = 0.5 // 栏和栏之间的线
 
 	BarHeight    float32 = 52  // 工具栏，和红绿灯同一条中线
-	BarTitle     float32 = 44  // 工具栏上的标题
+	Capsule      float32 = 38  // 工具栏正中的胶囊
 	Column       float32 = 640 // 对话一行最宽，再宽眼睛找不到下一行
 	BubbleShare  float32 = 78  // 你的话最宽占这一栏的百分之几
 	RowHeight    float32 = 56

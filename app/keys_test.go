@@ -21,7 +21,7 @@ import (
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Role == ui.RoleButton && a.Bounds.H == theme.BarTitle) {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule) {
 			return a.Name
 		}
 	}
@@ -588,6 +588,63 @@ func TestTextSizeKeepsYourPlace(t *testing.T) {
 }
 
 // 栏边上的线能拖，双击回到原来的宽，窗口再开还是你拖成的样子。对话始终留得下。
+func TestCapsuleSitsInTheMiddle(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		width, text float32
+		left, right bool // 收起来的栏
+	}{
+		{"平常", theme.WindowWidth, theme.SizeBody, false, false},
+		{"右栏收着", theme.WindowWidth, theme.SizeBody, false, true},
+		{"两边都收着", theme.WindowWidth, theme.SizeBody, true, true},
+		{"最窄", theme.WindowMinWidth, theme.SizeBody, false, false},
+		{"最大的字", theme.WindowWidth, 20, false, false},
+		{"最窄加最大的字", theme.WindowMinWidth, 20, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
+			lo, hi := float32(0), c.width
+			var capsule ui.Rect
+			var rest []ui.AccessInfo
+			for _, a := range d.AccessAll() {
+				switch {
+				case a.Role == ui.RoleSplitter && a.Bounds.X < c.width/2:
+					lo = a.Bounds.X + a.Bounds.W/2
+				case a.Role == ui.RoleSplitter:
+					hi = a.Bounds.X + a.Bounds.W/2
+				}
+			}
+			look := func() {
+				rest = nil
+				for _, a := range d.AccessAll() {
+					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.X+a.Bounds.W > hi+1 || a.Bounds.H > theme.BarHeight {
+						continue
+					}
+					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule {
+						capsule = a.Bounds
+					} else if a.Role == ui.RoleButton || a.Role == ui.RoleToolbar {
+						rest = append(rest, a)
+					}
+				}
+				for _, a := range rest {
+					if a.Bounds.X < capsule.X+capsule.W && a.Bounds.X+a.Bounds.W > capsule.X {
+						t.Errorf("「%s」%v 压着胶囊 %v", a.Name, a.Bounds, capsule)
+					}
+				}
+			}
+			look()
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; at < want-1 || at > want+1 {
+				t.Errorf("胶囊的中线在 %v，这一栏的中线在 %v", at, want)
+			}
+			d.press(ui.Cmd, ui.KeyF)
+			look()
+			if capsule.W < theme.Capsule {
+				t.Errorf("查找时胶囊只剩 %v 宽", capsule.W)
+			}
+		})
+	}
+}
+
 func TestColumnsDragAndStay(t *testing.T) {
 	d := open(t, setup{history: 40})
 	seam := func(name string) ui.AccessInfo {

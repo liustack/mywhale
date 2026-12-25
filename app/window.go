@@ -378,34 +378,47 @@ func (w *Window) attach(files []string) {
 	}
 }
 
-// bar 是对话顶上的工具栏，和窗口标题栏是同一条：左边是你在跟谁说话，右边是查找。
+// bar 是对话顶上的工具栏，和窗口标题栏是同一条：正中是你在跟谁说话的胶囊，右边是查找。
 // 左栏收起时，最左边多出展开的按钮。
 func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Gap(theme.SM), s.Dynamic(func() s.Attr {
-		// 左栏一收，红绿灯就落在这一排上，给它让开。右栏一收，右上角的按钮也一样。
-		in, out := theme.SM+bar.Get().Left, theme.MD+theme.Tool+theme.Hair
-		if left.fits() {
-			in = theme.XL + left.whole((1-max(left.at.Get(), 0))*max(bar.Get().Left-theme.LG, 0))
-		}
-		switch {
-		case !w.hasMore():
-			out = theme.MD
-		case right.fits():
-			out = theme.MD + right.whole((1-max(right.at.Get(), 0))*(theme.Tool+theme.Hair))
-		}
-		return s.Padding(0, out, 0, in)
-	})).Children(func() {
-		ui.Show(func() bool { return !left.open.Get() }, func() {
-			kit.ToolButton("sidebar.left", "展开左栏", w.toggleLeft).Style(kit.Arrive)
+	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
+	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
+		// 让位的留白放在里面一层：留白不参与平分，不然两边留得不一样多，胶囊就偏了。
+		ui.Row().Style(s.Grow(1), s.Basis(0)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.Align(s.Center), s.Justify(at), s.Dynamic(inset)).Children(fill)
 		})
-		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), w.recede()).Children(func() {
-			ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.title)
+	}
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center)).Children(func() {
+		side(s.Start, func() s.Attr {
+			// 左栏一收，红绿灯就落在这一排上，给它让开。
+			in := theme.SM + bar.Get().Left
+			if left.fits() {
+				in = theme.MD + left.whole((1-max(left.at.Get(), 0))*max(bar.Get().Left-theme.XS, 0))
+			}
+			return s.PaddingLeft(in)
+		}, func() {
+			ui.Show(func() bool { return !left.open.Get() }, func() {
+				kit.ToolButton("sidebar.left", "展开左栏", w.toggleLeft).Style(kit.Arrive)
+			})
 		})
-		ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
-			ui.Show(w.find.open, w.findBar, func() {
-				ui.Row().Style(w.recede()).Children(func() {
-					kit.ToolButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+		ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.capsule)
+		side(s.End, func() s.Attr {
+			// 右栏一收，右上角的按钮就在这一排上，一样给它让开。
+			out := theme.MD + theme.Tool + theme.Hair
+			switch {
+			case !w.hasMore():
+				out = theme.MD
+			case right.fits():
+				out = theme.MD + right.whole((1-max(right.at.Get(), 0))*(theme.Tool+theme.Hair))
+			}
+			return s.PaddingRight(out)
+		}, func() {
+			ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
+				ui.Show(w.find.open, w.findBar, func() {
+					ui.Row().Style(w.recede()).Children(func() {
+						kit.ToolButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+					})
 				})
 			})
 		})
@@ -421,36 +434,37 @@ func (w *Window) corner() {
 	})
 }
 
-// title 是工具栏上的标题：头像、名字，底下一行是它此刻在做什么，闲着时写它管什么。点它开关右栏。
-func (w *Window) title() {
-	ui.DynamicOn(func() whales.Whale {
-		if w.at.Get() == 0 {
-			return whales.Whale{}
-		}
-		k := w.Roster.Find(w.whale.Get())
-		return whales.Whale{ID: k.ID, Name: k.Name, Look: k.Look}
-	}, func(who whales.Whale) {
-		row := s.Of(s.Height(theme.BarTitle), s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), s.Shrink(1))
-		if who.ID == 0 {
-			ui.Row().Style(row).Children(func() {
-				kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text)
+// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。点它开关右栏。
+func (w *Window) capsule() {
+	shape := func(el ui.Element) ui.Element {
+		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.LG, 0, theme.XS+1), s.Align(s.Center), s.Shrink(1), s.MinWidth(0))
+	}
+	inside := func(fill func()) {
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), w.recede()).Children(fill)
+	}
+	ui.Show(func() bool { return w.at.Get() == 0 }, func() {
+		shape(ui.Row()).Children(func() {
+			inside(func() {
+				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
 				ui.Text("等你处理").Style(theme.Strong, theme.OneLine).Role(ui.RoleHeading)
 			})
-			return
-		}
-		k := func() whales.Whale { return w.Roster.Find(who.ID) }
-		b := ui.ButtonBase().Label(func() string { return whales.Describe(k()) }).OnClick(w.toggleRight).Style(row, kit.Tactile)
+		})
+	}, func() {
+		k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
+		b := shape(ui.ButtonBase().Label(func() string { return whales.Describe(k()) }).OnClick(w.toggleRight)).Style(kit.Tactile)
 		b.Children(func() {
-			whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
-			ui.Column().Style(s.MinWidth(0), s.Align(s.Start)).Children(func() {
-				ui.Text(who.Name).Style(theme.Strong, theme.OneLine)
-				ui.Show(func() bool { return doing(k()) != "" }, func() {
-					ui.Text(func() string { return doing(k()) }).Style(theme.Caption, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
-						if k().State == whales.Waiting {
-							return s.TextColor(theme.Buoy)
-						}
-						return s.TextColor(theme.Secondary)
-					}))
+			inside(func() {
+				ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look} }, func(who whales.Whale) {
+					whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
+					ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
+					ui.Show(func() bool { return k().State != whales.Idle }, func() {
+						ui.Text(func() string { return doing(k()) }).Style(theme.Small, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
+							if k().State == whales.Waiting {
+								return s.TextColor(theme.Buoy)
+							}
+							return s.TextColor(theme.Secondary)
+						}))
+					})
 				})
 			})
 		})
@@ -458,11 +472,8 @@ func (w *Window) title() {
 }
 
 func doing(k whales.Whale) string {
-	switch {
-	case k.State.Busy():
+	if k.State.Busy() {
 		return k.Line()
-	case k.State == whales.Idle:
-		return k.Duty
 	}
 	return whales.StateName(k.State)
 }
