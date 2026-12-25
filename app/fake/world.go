@@ -1,0 +1,796 @@
+// Package fake 是演示用的假数据，实现界面要的全部接口。
+// 时间由调用方推着走：真窗口里用 Run，测试里自己调 Step。
+package fake
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/whales"
+)
+
+var errNotFound = errors.New("fake: not found")
+
+// World 是一整套假数据。
+type World struct {
+	mu   sync.Mutex
+	now  func() time.Time
+	next int64
+
+	whales   []whales.Whale
+	talks    map[int64][]chat.Entry
+	paces    map[int64]chat.Pace
+	replies  map[int64]*reply
+	tasks    []tasks.Task
+	memories map[int64][]memories.Memory
+	forgot   map[int64]forgotten
+	routines map[int64][]routines.Routine
+	files    map[int64][]artifacts.File
+	problem  health.Problem
+	step     int
+	later    []timer
+	// refuse 让下一次 Send 发不出去，演示「没发出去」。
+	refuse bool
+
+	watchers map[int]func()
+	listen   map[int]listener
+	watchID  int
+}
+
+// timer 是再过几步要做的一件事。
+type timer struct {
+	steps int
+	fn    func()
+}
+
+type listener struct {
+	whale int64
+	fn    func(chat.Event)
+}
+
+type forgotten struct {
+	whale int64
+	at    int
+	m     memories.Memory
+}
+
+// reply 是一条正在往外写的回复。
+type reply struct {
+	entry int64
+	rest  []rune
+	wait  int // 还要等几步才开始写，这期间是「在想」
+	stop  int // 大于 0 是正在停，数到 0 就停下
+}
+
+// New 用 now 当时钟造一个世界，里面已经有各种状态的鲸鱼。history 是主鲸鱼的旧消息条数。
+func New(now func() time.Time, history int) *World {
+	w := &World{
+		now: now, next: 100000,
+		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, replies: map[int64]*reply{},
+		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
+		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
+		watchers: map[int]func(){}, listen: map[int]listener{},
+	}
+	w.seed(history)
+	return w
+}
+
+// Services 把这个世界交给界面。
+func (w *World) Services() app.Services {
+	return app.Services{
+		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
+		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Now: w.now,
+	}
+}
+
+// SetProblem 换一种问题，看界面怎么说。
+func (w *World) SetProblem(p health.Problem) {
+	w.mu.Lock()
+	w.problem = p
+	w.mu.Unlock()
+	w.changed()
+}
+
+// RefuseNext 让下一句话发不出去。
+func (w *World) RefuseNext() {
+	w.mu.Lock()
+	w.refuse = true
+	w.mu.Unlock()
+}
+
+// Run 每 40 毫秒走一步，直到 ctx 结束。
+func (w *World) Run(ctx context.Context) {
+	t := time.NewTicker(40 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			w.Step()
+		}
+	}
+}
+
+// Step 让所有正在写的回复往前走一步。
+func (w *World) Step() {
+	type out struct {
+		whale int64
+		ev    chat.Event
+	}
+	var outs []out
+	var podChanged bool
+	var due []func()
+	w.mu.Lock()
+	w.later = slices.DeleteFunc(w.later, func(t timer) bool {
+		if t.steps == w.step {
+			due = append(due, t.fn)
+		}
+		return t.steps == w.step
+	})
+	w.step++
+	for id, r := range w.replies {
+		switch {
+		case r.stop > 0:
+			if r.stop--; r.stop > 0 {
+				continue
+			}
+			delete(w.replies, id)
+			w.paces[id] = chat.Resting
+			if e := w.entry(id, r.entry); e != nil {
+				if e.Text == "" {
+					w.drop(id, r.entry)
+					outs = append(outs, out{id, chat.Event{What: chat.Removed, Entry: chat.Entry{ID: r.entry}}})
+				} else {
+					e.Writing = false
+					outs = append(outs, out{id, chat.Event{What: chat.Changed, Entry: *e}})
+				}
+			}
+			n := w.add(id, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeStopped, Text: "已停", Detail: "停之前读了 3 个文件，没有改动"})
+			outs = append(outs, out{id, chat.Event{What: chat.Added, Entry: n}}, out{id, chat.Event{What: chat.Paced, Pace: chat.Resting}})
+			w.state(id, whales.Idle, "")
+			podChanged = true
+		case r.wait > 0:
+			if r.wait--; r.wait == 0 {
+				w.state(id, whales.Working, "在回你")
+				podChanged = true
+			}
+		default:
+			n := min(2, len(r.rest))
+			text := string(r.rest[:n])
+			r.rest = r.rest[n:]
+			e := w.entry(id, r.entry)
+			e.Text += text
+			outs = append(outs, out{id, chat.Event{What: chat.Grew, Entry: chat.Entry{ID: r.entry}, Text: text}})
+			if len(r.rest) == 0 {
+				e.Writing = false
+				delete(w.replies, id)
+				w.paces[id] = chat.Resting
+				w.state(id, whales.Idle, "")
+				w.last(id, e.Text)
+				outs = append(outs, out{id, chat.Event{What: chat.Changed, Entry: *e}}, out{id, chat.Event{What: chat.Paced, Pace: chat.Resting}})
+				podChanged = true
+			}
+		}
+	}
+	w.mu.Unlock()
+	for _, fn := range due {
+		fn()
+	}
+	for _, o := range outs {
+		w.emit(o.whale, o.ev)
+	}
+	if podChanged {
+		w.changed()
+	}
+}
+
+// after 过 steps 步再做 fn。
+func (w *World) after(steps int, fn func()) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.later = append(w.later, timer{w.step + steps, fn})
+}
+
+func (w *World) changed() {
+	w.mu.Lock()
+	fns := make([]func(), 0, len(w.watchers))
+	for _, fn := range w.watchers {
+		fns = append(fns, fn)
+	}
+	w.mu.Unlock()
+	for _, fn := range fns {
+		fn()
+	}
+}
+
+func (w *World) emit(whale int64, ev chat.Event) {
+	w.mu.Lock()
+	var fns []func(chat.Event)
+	for _, l := range w.listen {
+		if l.whale == whale {
+			fns = append(fns, l.fn)
+		}
+	}
+	w.mu.Unlock()
+	for _, fn := range fns {
+		fn(ev)
+	}
+}
+
+func (w *World) watch(fn func()) func() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.watchID++
+	id := w.watchID
+	w.watchers[id] = fn
+	return func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		delete(w.watchers, id)
+	}
+}
+
+// 下面几个都要拿着锁调用。
+
+func (w *World) id() int64 { w.next++; return w.next }
+
+func (w *World) add(whale int64, e chat.Entry) chat.Entry {
+	if e.ID == 0 {
+		e.ID = w.id()
+	}
+	if e.At.IsZero() {
+		e.At = w.now()
+	}
+	w.talks[whale] = append(w.talks[whale], e)
+	return e
+}
+
+func (w *World) entry(whale, id int64) *chat.Entry {
+	es := w.talks[whale]
+	for i := len(es) - 1; i >= 0; i-- {
+		if es[i].ID == id {
+			return &es[i]
+		}
+	}
+	return nil
+}
+
+func (w *World) drop(whale, id int64) {
+	w.talks[whale] = slices.DeleteFunc(w.talks[whale], func(e chat.Entry) bool { return e.ID == id })
+}
+
+func (w *World) whale(id int64) *whales.Whale {
+	for i := range w.whales {
+		if w.whales[i].ID == id {
+			return &w.whales[i]
+		}
+	}
+	return nil
+}
+
+func (w *World) state(id int64, st whales.State, doing string) {
+	if k := w.whale(id); k != nil {
+		k.State, k.Doing = st, doing
+	}
+}
+
+func (w *World) last(id int64, text string) {
+	if k := w.whale(id); k != nil {
+		k.Last, k.LastAt = plain(text), w.now()
+	}
+}
+
+// plain 去掉 Markdown 记号，只留第一行，给列表用。
+func plain(text string) string {
+	text, _, _ = strings.Cut(strings.TrimSpace(text), "\n")
+	return strings.NewReplacer("**", "", "`", "", "# ", "").Replace(text)
+}
+
+// 鲸群。
+
+type pod struct{ w *World }
+
+func (p pod) Whales() []whales.Whale {
+	p.w.mu.Lock()
+	defer p.w.mu.Unlock()
+	out := slices.Clone(p.w.whales)
+	items := p.w.pending()
+	for i := range out {
+		for _, it := range items {
+			if it.Whale == out[i].ID {
+				out[i].Waiting++
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b whales.Whale) int {
+		if a.Pinned != b.Pinned {
+			if a.Pinned {
+				return -1
+			}
+			return 1
+		}
+		return 0
+	})
+	return out
+}
+
+func (p pod) Watch(fn func()) func() { return p.w.watch(fn) }
+
+func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
+	if strings.TrimSpace(name) == "" {
+		return whales.Whale{}, errors.New("fake: empty name")
+	}
+	p.w.mu.Lock()
+	k := whales.Whale{ID: p.w.id(), Name: name, Look: look, Duty: duty, State: whales.Idle, LastAt: p.w.now()}
+	p.w.whales = append(p.w.whales, k)
+	p.w.mu.Unlock()
+	p.w.changed()
+	return k, nil
+}
+
+func (p pod) edit(id int64, fn func(k *whales.Whale)) error {
+	p.w.mu.Lock()
+	k := p.w.whale(id)
+	if k == nil {
+		p.w.mu.Unlock()
+		return errNotFound
+	}
+	fn(k)
+	p.w.mu.Unlock()
+	p.w.changed()
+	return nil
+}
+
+func (p pod) Rename(id int64, name string) error {
+	return p.edit(id, func(k *whales.Whale) { k.Name = name })
+}
+
+func (p pod) SetPinned(id int64, on bool) error {
+	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
+}
+
+func (p pod) Seen(id int64) {
+	p.w.mu.Lock()
+	k := p.w.whale(id)
+	seen := k == nil || k.Unread == 0 && k.State != whales.Done
+	if !seen {
+		k.Unread = 0
+		if k.State == whales.Done {
+			k.State = whales.Idle
+		}
+	}
+	p.w.mu.Unlock()
+	if !seen {
+		p.w.changed()
+	}
+}
+
+func (p pod) Delete(id int64) error {
+	p.w.mu.Lock()
+	p.w.whales = slices.DeleteFunc(p.w.whales, func(k whales.Whale) bool { return k.ID == id && !k.Main })
+	p.w.mu.Unlock()
+	p.w.changed()
+	return nil
+}
+
+// 对话。
+
+type talks struct{ w *World }
+
+func (t talks) Entries(whale, before int64, n int) []chat.Entry {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	es := t.w.talks[whale]
+	end := len(es)
+	if before != 0 {
+		end = max(slices.IndexFunc(es, func(e chat.Entry) bool { return e.ID == before }), 0)
+	}
+	return slices.Clone(es[max(end-n, 0):end])
+}
+
+func (t talks) Pace(whale int64) chat.Pace {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	if p, ok := t.w.paces[whale]; ok {
+		return p
+	}
+	return chat.Resting
+}
+
+func (t talks) Watch(whale int64, fn func(chat.Event)) func() {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	t.w.watchID++
+	id := t.w.watchID
+	t.w.listen[id] = listener{whale, fn}
+	return func() {
+		t.w.mu.Lock()
+		defer t.w.mu.Unlock()
+		delete(t.w.listen, id)
+	}
+}
+
+func (t talks) Send(whale int64, d chat.Draft) error {
+	w := t.w
+	w.mu.Lock()
+	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
+	w.last(whale, d.Text)
+	refuse := w.refuse || w.problem == health.Offline
+	w.refuse = false
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
+	w.after(15, func() { t.settle(whale, e.ID, !refuse) })
+	return nil
+}
+
+// settle 定下一句话送到没有。送到了就开始回。
+func (t talks) settle(whale, id int64, ok bool) {
+	w := t.w
+	w.mu.Lock()
+	e := w.entry(whale, id)
+	if e == nil {
+		w.mu.Unlock()
+		return
+	}
+	e.Delivery = chat.Unsent
+	if ok {
+		e.Delivery = chat.Sent
+	}
+	ch := *e
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	if ok {
+		w.Reply(whale, answer)
+	}
+}
+
+// Reply 让一头鲸鱼开始写一条回复。已经在写就不再起一条。
+func (w *World) Reply(whale int64, text string) {
+	w.mu.Lock()
+	if w.replies[whale] != nil {
+		w.mu.Unlock()
+		return
+	}
+	e := w.add(whale, chat.Entry{Kind: chat.Whale, Writing: true})
+	w.replies[whale] = &reply{entry: e.ID, rest: []rune(text), wait: 20}
+	w.paces[whale] = chat.Busy
+	w.state(whale, whales.Thinking, "在想")
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	w.emit(whale, chat.Event{What: chat.Paced, Pace: chat.Busy})
+	w.changed()
+}
+
+func (t talks) Retry(whale, entry int64) error {
+	w := t.w
+	w.mu.Lock()
+	e := w.entry(whale, entry)
+	if e == nil {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	e.Delivery = chat.Sending
+	ch := *e
+	ok := w.problem != health.Offline
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	w.after(15, func() { t.settle(whale, entry, ok) })
+	return nil
+}
+
+func (t talks) Amend(whale, entry int64, text string) error {
+	t.w.mu.Lock()
+	e := t.w.entry(whale, entry)
+	if e == nil {
+		t.w.mu.Unlock()
+		return errNotFound
+	}
+	e.Text = text
+	t.w.mu.Unlock()
+	return t.Retry(whale, entry)
+}
+
+func (t talks) Search(query string, n int) []chat.Hit {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	var out []chat.Hit
+	for whale, es := range t.w.talks {
+		for _, e := range es {
+			text := strings.Join(strings.Fields(plain(e.Text)), " ")
+			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
+				out = append(out, chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At})
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b chat.Hit) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Entry, b.Entry)) })
+	return out[:min(n, len(out))]
+}
+
+func (t talks) Stop(whale int64) error {
+	w := t.w
+	w.mu.Lock()
+	busy := w.paces[whale] == chat.Busy
+	if busy {
+		r := w.replies[whale]
+		if r == nil { // 开场就在忙的那头，还没开始写回复
+			r = &reply{}
+			w.replies[whale] = r
+		}
+		r.stop = 20
+		w.paces[whale] = chat.Stopping
+	}
+	w.mu.Unlock()
+	if busy {
+		w.emit(whale, chat.Event{What: chat.Paced, Pace: chat.Stopping})
+	}
+	return nil
+}
+
+// 审批和提问。
+
+type desk struct{ w *World }
+
+// touch 找到带着这张卡的那一条，改完通知出去。
+func (d desk) touch(match func(e *chat.Entry) bool, change func(e *chat.Entry)) error {
+	w := d.w
+	w.mu.Lock()
+	for whale, es := range w.talks {
+		for i := len(es) - 1; i >= 0; i-- {
+			if !match(&es[i]) {
+				continue
+			}
+			change(&es[i])
+			ev := chat.Event{What: chat.Changed, Entry: es[i]}
+			if k := w.whale(whale); k != nil && k.State == whales.Waiting {
+				k.State, k.Doing = whales.Working, "接着干"
+			}
+			w.mu.Unlock()
+			w.emit(whale, ev)
+			w.changed()
+			return nil
+		}
+	}
+	w.mu.Unlock()
+	return errNotFound
+}
+
+func (d desk) decide(id int64, v approvals.Verdict) error {
+	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
+		r := *e.Request
+		r.Verdict = v
+		e.Request = &r
+	})
+}
+
+func (d desk) Approve(id int64) error { return d.decide(id, approvals.Approved) }
+func (d desk) Deny(id int64) error    { return d.decide(id, approvals.Denied) }
+
+func (d desk) Answer(id int64, picked int, text string) error {
+	return d.touch(func(e *chat.Entry) bool { return e.Question != nil && e.Question.ID == id }, func(e *chat.Entry) {
+		q := *e.Question
+		q.Picked, q.Reply = picked, text
+		e.Question = &q
+	})
+}
+
+// 等你处理。
+
+type tray struct{ w *World }
+
+func (w *World) pending() []pending.Item {
+	var out []pending.Item
+	for _, k := range w.whales {
+		for i := range w.talks[k.ID] {
+			e := &w.talks[k.ID][i]
+			switch {
+			case e.Request != nil && e.Request.Verdict == approvals.Pending:
+				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
+			case e.Question != nil && !e.Question.Answered():
+				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})
+			case e.Task != 0:
+				for _, t := range w.tasks {
+					if t.ID == e.Task && t.Phase == tasks.AwaitingReview {
+						out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Task: &t})
+					}
+				}
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b pending.Item) int { return a.At.Compare(b.At) })
+	return out
+}
+
+func (t tray) Items() []pending.Item {
+	t.w.mu.Lock()
+	defer t.w.mu.Unlock()
+	return t.w.pending()
+}
+
+func (t tray) Watch(fn func()) func() { return t.w.watch(fn) }
+
+// 长活。
+
+type board struct{ w *World }
+
+func (b board) Tasks(whale int64) []tasks.Task {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	var out []tasks.Task
+	for _, t := range b.w.tasks {
+		if t.Whale == whale {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func (b board) Task(id int64) (tasks.Task, bool) {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	for _, t := range b.w.tasks {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return tasks.Task{}, false
+}
+
+func (b board) Watch(fn func()) func() { return b.w.watch(fn) }
+
+func (b board) move(id int64, fn func(t *tasks.Task)) error {
+	b.w.mu.Lock()
+	i := slices.IndexFunc(b.w.tasks, func(t tasks.Task) bool { return t.ID == id })
+	if i < 0 {
+		b.w.mu.Unlock()
+		return errNotFound
+	}
+	fn(&b.w.tasks[i])
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b board) Stop(id int64) error {
+	return b.move(id, func(t *tasks.Task) { t.Phase, t.Ended, t.Summary = tasks.Stopped, b.w.now(), "你让它停了" })
+}
+func (b board) Accept(id int64) error {
+	return b.move(id, func(t *tasks.Task) { t.Phase, t.Ended = tasks.Verified, b.w.now() })
+}
+func (b board) Return(id int64) error {
+	return b.move(id, func(t *tasks.Task) { t.Phase, t.Doing = tasks.Running, "照你的意见再改" })
+}
+
+// 记忆。
+
+type book struct{ w *World }
+
+func (b book) Memories(whale int64) []memories.Memory {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.memories[whale])
+}
+
+func (b book) Watch(fn func()) func() { return b.w.watch(fn) }
+
+func (b book) Edit(id int64, text string) error {
+	b.w.mu.Lock()
+	for _, ms := range b.w.memories {
+		for i := range ms {
+			if ms[i].ID == id {
+				ms[i].Text = text
+			}
+		}
+	}
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b book) Forget(id int64) error {
+	b.w.mu.Lock()
+	for whale, ms := range b.w.memories {
+		if i := slices.IndexFunc(ms, func(m memories.Memory) bool { return m.ID == id }); i >= 0 {
+			b.w.forgot[id] = forgotten{whale, i, ms[i]}
+			b.w.memories[whale] = slices.Delete(slices.Clone(ms), i, i+1)
+		}
+	}
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b book) Restore(id int64) error {
+	b.w.mu.Lock()
+	f, ok := b.w.forgot[id]
+	if ok {
+		delete(b.w.forgot, id)
+		b.w.memories[f.whale] = slices.Insert(slices.Clone(b.w.memories[f.whale]), f.at, f.m)
+	}
+	b.w.mu.Unlock()
+	b.w.changed()
+	if !ok {
+		return errNotFound
+	}
+	return nil
+}
+
+// 例行任务。
+
+type routineBook struct{ w *World }
+
+func (b routineBook) Routines(whale int64) []routines.Routine {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.routines[whale])
+}
+
+func (b routineBook) Watch(fn func()) func() { return b.w.watch(fn) }
+
+func (b routineBook) edit(id int64, fn func(r *routines.Routine)) error {
+	b.w.mu.Lock()
+	for _, rs := range b.w.routines {
+		for i := range rs {
+			if rs[i].ID == id {
+				fn(&rs[i])
+			}
+		}
+	}
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b routineBook) SetPaused(id int64, on bool) error {
+	return b.edit(id, func(r *routines.Routine) { r.Paused = on })
+}
+
+func (b routineBook) RunNow(id int64) error {
+	return b.edit(id, func(r *routines.Routine) { r.Last, r.LastOK = "刚刚跑过一次", true })
+}
+
+// 产物。
+
+type shelf struct{ w *World }
+
+func (s shelf) Files(whale int64) []artifacts.File {
+	s.w.mu.Lock()
+	defer s.w.mu.Unlock()
+	return slices.Clone(s.w.files[whale])
+}
+
+func (s shelf) Watch(fn func()) func() { return s.w.watch(fn) }
+func (s shelf) Open(int64) error       { return nil }
+func (s shelf) Reveal(int64) error     { return nil }
+
+// 挡在前面的问题。
+
+type monitor struct{ w *World }
+
+func (m monitor) Problem() health.Problem {
+	m.w.mu.Lock()
+	defer m.w.mu.Unlock()
+	return m.w.problem
+}
+
+func (m monitor) Watch(fn func()) func() { return m.w.watch(fn) }
+
+func (m monitor) Fix(health.Problem) error {
+	m.w.SetProblem(health.None)
+	return nil
+}

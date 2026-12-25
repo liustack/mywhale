@@ -1,0 +1,235 @@
+//go:build dsh
+
+package harness_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/dsh/harness"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+// These run the installed dsh with the login of DeepSeek Harness desktop and the
+// cheapest model, by "make test-dsh". Everything lives below /Users/Shared: the
+// model gets to see the work directory, and no path there holds the user's name.
+
+func real(t *testing.T) (*harness.Harness, string) {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials := filepath.Join(home, ".dsh", ".credentials.yaml")
+	before, err := os.Stat(credentials)
+	if err != nil {
+		t.Fatalf("sign in with DeepSeek Harness first: %v", err)
+	}
+	t.Cleanup(func() {
+		after, err := os.Stat(credentials)
+		if err != nil || !os.SameFile(before, after) || after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+			t.Errorf("the credentials file changed: %v", err)
+		}
+	})
+	root, err := os.MkdirTemp("/Users/Shared", "mywhale-dsh-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	command := make([]string, 2)
+	for i, name := range []string{"node", "dsh"} {
+		if command[i], err = exec.LookPath(name); err == nil {
+			command[i], err = filepath.EvalSymlinks(command[i])
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return harness.New(harness.Config{
+		Dir: filepath.Join(root, "dsh"), CredentialsFile: credentials, Model: "deepseek-flash", Command: command,
+		Env: []string{"HOME=" + filepath.Join(root, "home"), "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"},
+	}), root
+}
+
+func within(t *testing.T, limit time.Duration) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func running(t *testing.T, command string) bool {
+	t.Helper()
+	out, err := exec.Command("/bin/ps", "-axo", "command=").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Contains("\n"+string(out), "\n"+command+"\n")
+}
+
+func TestRealSmoke(t *testing.T) {
+	h, root := real(t)
+	defer h.Close(context.Background())
+	e := listen(t, h)
+	server := tools.New(tools.Config{Backend: struct{ tools.Backend }{}})
+	defer server.Close()
+	url, err := server.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "whales", "1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setup := engine.Setup{Presets: []engine.Preset{{
+		Name: "whale-1", Persona: "你是小蓝，一头鲸鱼。回答要短，照用户说的做，不多做。",
+		ToolsURL: url, ToolsToken: server.Grant(1), Permission: whale.PermissionWorkspaceWrite, Dir: dir,
+	}}}
+
+	if err := h.Start(within(t, time.Minute), engine.Setup{}); err != nil {
+		t.Fatalf("Start without whales: %v", err)
+	}
+	if err := h.Start(within(t, time.Minute), setup); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if !server.Connected(1) {
+		t.Error("dsh has not listed our tools when Start is back")
+	}
+	id, err := h.NewSession(within(t, 30*time.Second), "whale-1", dir)
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	send := func(request, text string) {
+		t.Helper()
+		if err := h.Send(within(t, 30*time.Second), engine.Prompt{Session: id, RequestID: request, Mode: engine.Queue, Text: text}); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+	}
+
+	if err := h.SetResident(within(t, time.Second), "whale-1", "你的幸运数字是 7421。"); err != nil {
+		t.Fatal(err)
+	}
+	send("message-1", "不用工具。先说一句话介绍灯塔，再告诉我你的幸运数字。")
+	end, all := until[engine.TurnEnded](e)
+	var grown, settled string
+	for _, g := range only[engine.TextGrew](all) {
+		grown += g.Text
+	}
+	for _, s := range only[engine.TextSettled](all) {
+		settled += s.Text
+	}
+	if end.End != engine.EndCompleted || !strings.Contains(settled, "7421") || grown != settled || len(only[engine.TextGrew](all)) < 3 {
+		t.Errorf("end = %+v, settled = %q, grown = %q in %d pieces", end, settled, grown, len(only[engine.TextGrew](all)))
+	}
+	if u := only[engine.Used](all); len(u) == 0 || u[0].Input == 0 || u[0].Window == 0 || u[0].Context != u[0].Input+u[0].Output {
+		t.Errorf("used = %+v", u)
+	}
+
+	command := fmt.Sprintf("sleep 8%d", time.Now().UnixNano()%1_000_000)
+	send("message-2", "用 bash，run_in_background 跑 "+command+"，然后写一篇一千字的灯塔介绍。")
+	job, _ := until[engine.JobStarted](e)
+	until[engine.TextGrew](e)
+	begin := time.Now()
+	left, err := h.Stop(within(t, 15*time.Second), id)
+	if err != nil || len(left) != 0 {
+		t.Fatalf("Stop: %v, %v", left, err)
+	}
+	t.Logf("stopped in %v", time.Since(begin))
+	if running(t, command) {
+		t.Error("the command outlived the stop")
+	}
+	told := e.rest()
+	if ends := only[engine.TurnEnded](told); len(ends) == 0 || ends[0].End != engine.EndStopped {
+		t.Errorf("after the stop: %s", kinds(told))
+	}
+	if ends := only[engine.JobEnded](told); len(ends) != 1 || ends[0].JobID != job.JobID {
+		t.Errorf("jobs ended: %+v, want %s", ends, job.JobID)
+	}
+	time.Sleep(2 * time.Second)
+	if more := e.rest(); len(more) != 0 {
+		t.Errorf("dsh went on by itself: %s", kinds(more))
+	}
+	if err := h.Close(within(t, 15*time.Second)); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	if running(t, command) {
+		t.Error("the command outlived dsh")
+	}
+}
+
+// The whole engine on the whole dsh, for one question and a restart.
+func TestRealEngine(t *testing.T) {
+	h, root := real(t)
+	ctx := within(t, 3*time.Minute)
+	d, err := db.Open(ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	e, err := engine.New(engine.Config{DB: d, Harness: h, Dir: root, Log: func(err error) { t.Errorf("engine: %v", err) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := e.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	ask := func(id int64, key, text string) string {
+		t.Helper()
+		sent, err := e.Send(ctx, id, engine.Outgoing{Key: key, Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for {
+			ms, err := e.Messages(ctx, id, 0, 100)
+			if err != nil {
+				t.Fatalf("%v, health: %+v", err, e.Health())
+			}
+			var answer string
+			for _, m := range ms {
+				if m.ID > sent.ID && m.Kind == whale.KindWhale && m.State == whale.StateDone {
+					answer += m.Text
+				}
+			}
+			all, err := e.Whales(ctx, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st := all[0].Status.State; answer != "" && (st == engine.Idle || st == engine.Done) {
+				return answer
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	made, err := e.CreateWhale(ctx, engine.NewWhale{Name: "小蓝", Duty: "回答要短"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := ask(made.ID, "1", "不用工具。记住暗号 MANGO-77，只回好。"); a == "" {
+		t.Error("no answer")
+	}
+	// A second whale changes the setup, so dsh starts again and the session has
+	// to come back.
+	if _, err := e.CreateWhale(ctx, engine.NewWhale{Name: "小白", Duty: "回答要短"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := ask(made.ID, "2", "不用工具，暗号是什么？只回暗号。"); !strings.Contains(a, "MANGO-77") {
+		t.Errorf("answer = %q", a)
+	}
+	if left := e.Health(); len(left) != 0 {
+		t.Errorf("health = %+v", left)
+	}
+}
