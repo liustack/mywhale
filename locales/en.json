@@ -1009,6 +1009,18 @@
       }
     }
   },
+  "whaleDescribed": "{summary}. {line}",
+  "@whaleDescribed": {
+    "description": "What VoiceOver reads of a whale in the sidebar. summary is its name and counts, line is its latest news.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "whaleDeleteNamed": "Delete {name}…",
   "@whaleDeleteNamed": {
     "description": "Item of the shortcut menu of a whale.",

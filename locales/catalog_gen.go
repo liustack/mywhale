@@ -3161,6 +3161,24 @@ func (msgs Messages) WhaleUnreadThreads(count int) string {
 	return Catalog.Format(msgs.locale, "whaleUnreadThreads", map[string]any{"count": count})
 }
 
+// WhaleDescribed says "{summary}. {line}"
+// in the language the app shows.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func WhaleDescribed(summary string, line string) string {
+	return Catalog.Say("whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
+// WhaleDescribed says "{summary}. {line}"
+// in the language of msgs.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func (msgs Messages) WhaleDescribed(summary string, line string) string {
+	return Catalog.Format(msgs.locale, "whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
 // WhaleDeleteNamed says "Delete {name}…"
 // in the language the app shows.
 //

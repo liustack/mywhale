@@ -3,12 +3,12 @@ package whales
 import (
 	"cmp"
 	"slices"
-	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -59,7 +59,7 @@ func (k Whale) Line() string {
 func (r *Roster) Under(k Whale) string {
 	switch {
 	case r.Leaving.Get()[k.ID]:
-		return "正在删"
+		return locales.WhaleDeleting()
 	case r.Need(k.ID) != "":
 		return r.Need(k.ID)
 	case k.State == Blocked:
@@ -97,7 +97,7 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
 		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
-		Label("鲸鱼")
+		Label(locales.SidebarWhales())
 	list.AlwaysBounce()
 	// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
 	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
@@ -150,7 +150,7 @@ func (r *Roster) arrange(ids []int64) {
 	}
 	if err := r.Pod.Reorder(ids); err != nil {
 		r.All.Set(r.Pod.Whales())
-		kit.Tell("没挪成", err)
+		kit.Tell(locales.WhaleNotMoved(), err)
 	}
 }
 
@@ -222,18 +222,18 @@ func (r *Roster) dot(k Whale) kit.Tone {
 
 // Describe 是读屏念的一整行。
 func (r *Roster) Describe(k Whale) string {
-	out := Say(k.Name, StateName(k.State))
+	out := kit.Say(k.Name, StateName(k.State))
 	if k.Waiting > 0 {
-		out += "，" + strconv.Itoa(k.Waiting) + " 件等你处理"
+		out = kit.Say(out, locales.WhaleWaiting(k.Waiting))
 	}
 	if k.Unread > 0 {
-		out += "，" + strconv.Itoa(k.Unread) + " 条没看"
+		out = kit.Say(out, locales.WhaleUnread(k.Unread))
 	}
 	if k.Aside.Unread > 0 {
-		out += "，消息串里 " + strconv.Itoa(k.Aside.Unread) + " 条没看"
+		out = kit.Say(out, locales.WhaleUnreadThreads(k.Aside.Unread))
 	}
 	if line := r.Under(k); line != "" && line != StateName(k.State) {
-		out += "。" + line
+		out = locales.WhaleDescribed(out, line)
 	}
 	return out
 }
@@ -242,23 +242,23 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if ui.Untrack(r.Leaving.Get)[k.ID] {
 		return // 正在删，别的都不用做了
 	}
-	pin, icon := "置顶", "pin"
+	pin, icon := locales.MenuPin(), "pin"
 	if k.Pinned {
-		pin, icon = "取消置顶", "pin.slash"
+		pin, icon = locales.MenuUnpin(), "pin.slash"
 	}
 	if !k.Main {
-		m.Item(pin).Icon(kit.MenuIcon(icon)).OnClick(func() { kit.Tell("没改成", r.Pod.SetPinned(k.ID, !k.Pinned)) })
+		m.Item(pin).Icon(kit.MenuIcon(icon)).OnClick(func() { kit.Tell(locales.CommonNotChanged(), r.Pod.SetPinned(k.ID, !k.Pinned)) })
 	}
 	can := func(step int) bool { return ui.Untrack(func() bool { return r.CanMove(k.ID, step) }) }
 	if can(-1) {
-		m.Item("往上挪").Icon(kit.MenuIcon("arrow.up")).OnClick(func() { r.Move(k.ID, -1) })
+		m.Item(locales.MenuMoveUp()).Icon(kit.MenuIcon("arrow.up")).OnClick(func() { r.Move(k.ID, -1) })
 	}
 	if can(1) {
-		m.Item("往下挪").Icon(kit.MenuIcon("arrow.down")).OnClick(func() { r.Move(k.ID, 1) })
+		m.Item(locales.MenuMoveDown()).Icon(kit.MenuIcon("arrow.down")).OnClick(func() { r.Move(k.ID, 1) })
 	}
-	m.Item("名字和职责…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
+	m.Item(locales.MenuEditWhale()).Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
-		m.Item("删掉" + k.Name + "…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
+		m.Item(locales.WhaleDeleteNamed(k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

@@ -193,6 +193,7 @@
   "whaleWaiting": "{count, plural, other {# 件等你处理}}",
   "whaleUnread": "{count, plural, other {# 条没看}}",
   "whaleUnreadThreads": "{count, plural, other {消息串里 # 条没看}}",
+  "whaleDescribed": "{summary}。{line}",
   "whaleDeleteNamed": "删掉{name}…",
   "whaleNotMoved": "没挪成",
   "whaleNew": "新鲸鱼",
