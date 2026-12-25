@@ -179,6 +179,9 @@ func (l *Live) pump() {
 
 func (l *Live) take(ev engine.Event, d *dirt) {
 	t := l.talks[ev.WhaleID]
+	if ev.TaskID != 0 {
+		t = nil // 长活里的话在它自己那一段对话里
+	}
 	switch ev.Kind {
 	case engine.MessageAdded, engine.MessageChanged:
 		d.pod = true
@@ -206,6 +209,8 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		l.check("reload", l.reload())
 	case engine.ThoughtGrew:
 		// 界面不显示它在想什么。
+	case engine.TaskChanged, engine.RoutinesChanged, engine.BusyChanged:
+		// 长活和例行任务的界面还没接，卡片变样走 MessageChanged。更新器自己定时来问忙不忙。
 	}
 }
 

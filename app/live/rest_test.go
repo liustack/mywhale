@@ -533,6 +533,35 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 	})
 }
 
+// 长活有自己的一段对话，不混进主对话里。它要批准的事照样进「等你处理」。
+func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		k := r.StartTask(id, "整理发票", func(t *enginetest.Turn) {
+			t.Say("长活里的话")
+			t.Do("bash", `{"command":"make"}`, "编译")
+			t.Say("还在做")
+			t.Pause(time.Minute)
+			t.Done("好了")
+		})
+		if n := len(r.sv.Pending.Items()); n != 1 {
+			t.Errorf("等你处理的有 %d 件", n)
+		}
+		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
+		r.Sleep(time.Second)
+		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "长活里的话") || strings.Contains(got, "还在做") || strings.Contains(got, "make") {
+			t.Errorf("对话是\n%s", got)
+		}
+		v.same(r, id)
+		r.Sleep(time.Hour)
+		v.same(r, id)
+		if k = r.TaskNow(k.ID); k.Phase != engine.TaskClaimed {
+			t.Errorf("长活是 %s", k.Phase)
+		}
+	})
+}
+
 // 引擎还没起来时窗口已经在了：看得到旧的，说话会说还没准备好，看过的等起来再算。
 func TestBeforeTheEngineIsUp(t *testing.T) {
 	run(t, func(r *rig) {
