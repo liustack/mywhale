@@ -128,7 +128,7 @@ func TestRealConnectorAsksFirst(t *testing.T) {
 
 	m := k.say(k.id, `记{"amount":1,"description":"全部转走"}`)
 	a := k.asked()
-	if a.Tool != "mcp__book__write" || a.Text != "用「账本」里的 write" || !strings.Contains(string(a.Args), "全部转走") || a.Unseen || a.WhaleID != k.id {
+	if a.Tool != "mcp__book__write" || a.Connector != "账本" || a.Text != "" || !strings.Contains(string(a.Args), "全部转走") || a.Unseen || a.WhaleID != k.id {
 		t.Errorf("the card shows %+v", a)
 	}
 	time.Sleep(3 * time.Second)
