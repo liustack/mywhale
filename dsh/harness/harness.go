@@ -1,0 +1,487 @@
+// Package harness lets the engine drive the real dsh: it implements
+// engine.Harness with package dsh. The engine knows nothing of dsh, and dsh
+// nothing of the engine.
+//
+// Where the two see things differently this package makes up for it:
+//
+//   - dsh leaves messages alone that were still unread when a turn failed. They
+//     are handed over again, so that they get their turn.
+//   - dsh never takes a request id twice, not even of a message that was thrown
+//     away unread. Such a message goes out with "~2" behind its id, and signals
+//     name it without.
+//   - dsh needs at least one preset. Without any whale it runs with a spare one,
+//     so that a missing login shows before the first whale is made.
+//   - An upload of session logs ends dsh for good, until the application is
+//     started again. A new try would only upload more.
+//
+// One whale that is shown the wrong tools does not end dsh. Its turn fails with
+// engine.Broken, and from then on its calls return why.
+package harness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+
+	"github.com/liustack/mywhale/dsh"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/whale"
+)
+
+// Config says how to run dsh. The rest comes with engine.Setup.
+type Config struct {
+	// Dir is where dsh keeps its things: its data in home, and in agents the
+	// rules file it looks for, which is not the user's.
+	Dir string
+	// CredentialsFile is the login of DeepSeek Harness desktop.
+	CredentialsFile string
+	Model           string
+	// Tools are the tools of dsh that whales get. Nil means Tools.
+	Tools []string
+
+	// See the fields of the same names in dsh.Config.
+	Command  []string
+	Env      []string
+	Launcher dsh.Launcher
+}
+
+// Tools are the tools of dsh that suit a whale.
+var Tools = []string{
+	"bash", "job_list", "job_output", "job_kill",
+	"read", "read_image", "write", "edit", "glob", "grep",
+	"ask_user_question", "web_search", "web_fetch",
+}
+
+// OwnTools are the names of what package tools serves, kept up to date by a
+// test. They cannot be asked for while running: the engine takes the first
+// listing with a whale's token as the sign that dsh has connected.
+var OwnTools = []string{
+	dsh.ToolPrefix + "folder_request",
+	dsh.ToolPrefix + "history_read",
+	dsh.ToolPrefix + "history_search",
+	dsh.ToolPrefix + "memory_search",
+	dsh.ToolPrefix + "memory_update",
+	dsh.ToolPrefix + "memory_write",
+	dsh.ToolPrefix + "present",
+	dsh.ToolPrefix + "routine_create",
+	dsh.ToolPrefix + "routine_delete",
+	dsh.ToolPrefix + "routine_list",
+	dsh.ToolPrefix + "routine_run_now",
+	dsh.ToolPrefix + "routine_update",
+	dsh.ToolPrefix + "task_finish",
+	dsh.ToolPrefix + "task_list",
+	dsh.ToolPrefix + "task_progress",
+	dsh.ToolPrefix + "task_start",
+	dsh.ToolPrefix + "whale_ask",
+	dsh.ToolPrefix + "whale_list",
+	dsh.ToolPrefix + "whale_propose",
+}
+
+// spare is the preset dsh runs with when there is no whale.
+const spare = "nobody"
+
+// Harness is an engine.Harness.
+type Harness struct {
+	cfg     Config
+	signals chan engine.Signal
+
+	// changing is held while dsh is started or closed.
+	changing sync.Mutex
+	closed   bool
+	uploaded error
+
+	mu  sync.Mutex
+	run *run // nil while dsh is down
+}
+
+var _ engine.Harness = (*Harness)(nil)
+
+// New makes a harness. Nothing runs before Start.
+func New(cfg Config) *Harness {
+	if cfg.Tools == nil {
+		cfg.Tools = Tools
+	}
+	return &Harness{cfg: cfg, signals: make(chan engine.Signal)}
+}
+
+// Signals implements engine.Harness.
+func (h *Harness) Signals() <-chan engine.Signal { return h.signals }
+
+// Start implements engine.Harness. A single whale whose tools do not work does
+// not keep the others from working: its sessions do not open and say why.
+//
+// What the model is shown can only be checked with the first turn of a session.
+func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
+	h.changing.Lock()
+	defer h.changing.Unlock()
+	if h.closed {
+		return errors.New("harness: closed")
+	}
+	h.end(ctx)
+	if h.uploaded != nil {
+		return broken(h.uploaded)
+	}
+	cfg, err := h.config(setup)
+	if err != nil {
+		return startError(err)
+	}
+	for _, p := range setup.Presets {
+		if err := dsh.WriteBriefing(filepath.Dir(p.Dir), p.Name, p.Resident); err != nil {
+			return err
+		}
+	}
+	client, err := dsh.Start(ctx, cfg)
+	if err != nil {
+		return startError(err)
+	}
+	if err := allBroken(client, setup); err != nil {
+		client.Close(ctx)
+		return err
+	}
+	r := &run{
+		h: h, client: client, quit: make(chan struct{}), watched: make(chan struct{}),
+		presets: map[string]engine.Preset{}, sessions: map[string]*session{}, asks: map[string]*session{},
+	}
+	for _, p := range setup.Presets {
+		r.presets[p.Name] = p
+	}
+	h.mu.Lock()
+	h.run = r
+	h.mu.Unlock()
+	go r.watch()
+	return nil
+}
+
+// Close implements engine.Harness.
+func (h *Harness) Close(ctx context.Context) error {
+	h.changing.Lock()
+	defer h.changing.Unlock()
+	if h.closed {
+		return nil
+	}
+	h.closed = true
+	err := h.end(ctx)
+	close(h.signals)
+	return err
+}
+
+// end takes dsh down, if it is up, and returns when it has said its last.
+func (h *Harness) end(ctx context.Context) error {
+	h.mu.Lock()
+	r := h.run
+	h.run = nil
+	h.mu.Unlock()
+	if r == nil {
+		return nil
+	}
+	close(r.quit)
+	err := r.client.Close(ctx)
+	<-r.watched
+	if errors.Is(r.client.Err(), dsh.ErrSessionLogUploaded) {
+		h.uploaded = r.client.Err()
+	}
+	return err
+}
+
+// current gives the dsh that runs.
+func (h *Harness) current() (*run, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.run == nil || h.run.client.Err() != nil {
+		return nil, engine.ErrGone
+	}
+	return h.run, nil
+}
+
+func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
+	c := dsh.Config{
+		DataDir: filepath.Join(h.cfg.Dir, "home"), RulesDir: filepath.Join(h.cfg.Dir, "agents"),
+		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
+		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
+	}
+	for _, p := range setup.Presets {
+		dir, err := filepath.EvalSymlinks(p.Dir)
+		if err != nil {
+			return c, err
+		}
+		c.Whales = append(c.Whales, dsh.Whale{
+			ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
+			Tools: slices.Concat(h.cfg.Tools, OwnTools), ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+			Permission: permissions[p.Permission],
+		})
+		for _, f := range p.Folders {
+			// dsh drops the whole sandbox over a symlink.
+			if f, err = filepath.EvalSymlinks(f); err != nil {
+				return c, err
+			}
+			c.WritableDirs = append(c.WritableDirs, f)
+		}
+	}
+	slices.Sort(c.WritableDirs)
+	c.WritableDirs = slices.Compact(c.WritableDirs)
+	if len(c.Whales) == 0 {
+		c.Whales = []dsh.Whale{{ID: spare, Persona: "Say nothing.", Permission: dsh.ReadOnly}}
+	}
+	return c, nil
+}
+
+var permissions = map[engine.Permission]dsh.Permission{
+	whale.PermissionReadOnly:       dsh.ReadOnly,
+	whale.PermissionWorkspaceWrite: dsh.WorkspaceWrite,
+	whale.PermissionFull:           dsh.DangerFullAccess,
+}
+
+// allBroken gives the reason when no whale can work. That is our tool server's
+// doing and may pass, so it is no *engine.StartError.
+func allBroken(c *dsh.Client, s engine.Setup) error {
+	var first error
+	for _, p := range s.Presets {
+		err := c.WhaleErr(p.Name)
+		if err == nil {
+			return nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+func broken(err error) error {
+	return &engine.StartError{Problem: engine.Broken, Detail: err.Error()}
+}
+
+// startError sorts out what the user can do something about. Anything else is
+// worth another try.
+func startError(err error) error {
+	var version *dsh.VersionError
+	var parts *dsh.PartsError
+	var config *dsh.ConfigError
+	switch {
+	case errors.Is(err, dsh.ErrNotInstalled):
+		return &engine.StartError{Problem: engine.NotInstalled, Detail: err.Error()}
+	case errors.Is(err, dsh.ErrNotSignedIn), errors.Is(err, dsh.ErrLoginExpired):
+		return &engine.StartError{Problem: engine.SignedOut, Detail: err.Error()}
+	case errors.As(err, &version):
+		return &engine.StartError{Problem: engine.UnknownVersion, Detail: err.Error()}
+	case errors.As(err, &parts), errors.As(err, &config):
+		return broken(err)
+	}
+	return err
+}
+
+// NewSession implements engine.Harness.
+func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, error) {
+	r, err := h.current()
+	if err != nil {
+		return "", err
+	}
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		return "", err
+	}
+	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir})
+	if err != nil {
+		return "", r.fault(err)
+	}
+	return s.ID(), r.attach(s)
+}
+
+// ResumeSession implements engine.Harness. The session goes on in the directory
+// it was made with.
+func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	s, err := r.client.OpenSession(ctx, id, dsh.FromNow)
+	var refused *dsh.RemoteError
+	var other *dsh.PresetError
+	switch {
+	case errors.As(err, &refused) && refused.Code == "session/not-found",
+		errors.As(err, &other) && other.Whale != preset:
+		return engine.ErrNoSession
+	case err != nil:
+		return r.fault(err)
+	case s.Whale() != preset:
+		s.Close()
+		return engine.ErrNoSession
+	}
+	return r.attach(s)
+}
+
+// Send implements engine.Harness.
+func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
+	r, s, err := h.session(p.Session)
+	if err != nil {
+		return err
+	}
+	return r.fault(s.send(ctx, p))
+}
+
+// Stop implements engine.Harness. Messages the whale has not read are thrown
+// away: dsh would keep them until the next one and then take them along.
+func (h *Harness) Stop(ctx context.Context, id string) ([]string, error) {
+	r, s, err := h.session(id)
+	if err != nil {
+		return nil, err
+	}
+	left, err := s.stop(ctx)
+	return left, r.fault(err)
+}
+
+// Compact implements engine.Harness.
+func (h *Harness) Compact(ctx context.Context, id string) error {
+	r, s, err := h.session(id)
+	if err != nil {
+		return err
+	}
+	if err := s.dsh.Compact(ctx); err != nil && !errors.Is(err, dsh.ErrNothingToCompact) {
+		return r.fault(err)
+	}
+	return r.fault(s.dsh.Sync(ctx))
+}
+
+// SetResident implements engine.Harness.
+func (h *Harness) SetResident(_ context.Context, preset, text string) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	p, ok := r.presets[preset]
+	if !ok {
+		return fmt.Errorf("harness: no preset %q", preset)
+	}
+	return dsh.WriteBriefing(filepath.Dir(p.Dir), p.Name, text)
+}
+
+// Decide implements engine.Harness.
+func (h *Harness) Decide(ctx context.Context, askID string, allow bool) error {
+	return h.settle(askID, func(s *dsh.Session) error { return s.Approve(ctx, askID, allow) })
+}
+
+// Answer implements engine.Harness.
+func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Answer) error {
+	return h.settle(askID, func(s *dsh.Session) error {
+		if answers == nil {
+			return s.Decline(ctx, askID)
+		}
+		out := make([]dsh.Answer, len(answers))
+		for i, a := range answers {
+			out[i] = dsh.Answer{ID: a.QuestionID, Custom: a.Text}
+			if a.Choice != "" {
+				out[i].Selected = []string{a.Choice}
+			}
+		}
+		return s.Answer(ctx, askID, out)
+	})
+}
+
+// settle gives dsh an answer. One that comes after the call was cut off is not
+// an error: nothing waits for it any more.
+func (h *Harness) settle(askID string, f func(*dsh.Session) error) error {
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	s := r.asks[askID]
+	r.mu.Unlock()
+	if s == nil {
+		return dsh.ErrUnknownRequest
+	}
+	if err := f(s.dsh); !errors.Is(err, dsh.ErrWithdrawn) {
+		return r.fault(err)
+	}
+	return nil
+}
+
+func (h *Harness) session(id string) (*run, *session, error) {
+	r, err := h.current()
+	if err != nil {
+		return nil, nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.sessions[id]
+	if s == nil {
+		return nil, nil, engine.ErrNoSession
+	}
+	return r, s, nil
+}
+
+// run is one dsh process.
+type run struct {
+	h       *Harness
+	client  *dsh.Client
+	presets map[string]engine.Preset
+	quit    chan struct{} // closed when nobody wants to hear from it any more
+	watched chan struct{} // closed when nothing more comes from it
+	readers sync.WaitGroup
+
+	mu       sync.Mutex
+	over     bool
+	sessions map[string]*session
+	asks     map[string]*session // that waits for the answer
+}
+
+// fault is err, or ErrGone when that is behind it.
+func (r *run) fault(err error) error {
+	if err != nil && r.client.Err() != nil {
+		return engine.ErrGone
+	}
+	return err
+}
+
+func (r *run) attach(d *dsh.Session) error {
+	s := newSession(r, d)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.over {
+		return engine.ErrGone
+	}
+	r.sessions[d.ID()] = s
+	r.readers.Go(s.read)
+	return nil
+}
+
+// watch says that dsh is gone, after everything else there was to say.
+func (r *run) watch() {
+	defer close(r.watched)
+	<-r.client.Done()
+	r.mu.Lock()
+	r.over = true
+	r.mu.Unlock()
+	r.readers.Wait()
+	r.tell("", engine.Gone{Detail: r.client.Err().Error()})
+}
+
+func (r *run) tell(session string, w engine.What) {
+	select {
+	case <-r.quit:
+		return
+	default:
+	}
+	select {
+	case r.h.signals <- engine.Signal{Session: session, What: w}:
+	case <-r.quit:
+	}
+}
+
+// load reads an attachment and says what dsh is to do with it.
+func load(p *dsh.Prompt, a engine.Attachment) error {
+	data, err := os.ReadFile(a.Path)
+	if err != nil {
+		return err
+	}
+	switch a.MIME {
+	case "image/png", "image/jpeg", "image/webp", "image/gif":
+		p.Images = append(p.Images, dsh.Image{Name: a.Name, MediaType: a.MIME, Data: data})
+	default:
+		p.Files = append(p.Files, dsh.File{Name: a.Name, Data: data})
+	}
+	return nil
+}
