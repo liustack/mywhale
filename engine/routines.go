@@ -283,9 +283,10 @@ func (e *Engine) routinesChanged(whaleID int64) {
 
 // remind does a run that is only to be told: a reminder, or that no files came
 // to a folder in time. It puts a line in the chat and tells of it outside the
-// window. No model runs and nothing is spent, so no limit is asked. The line
-// comes before the record is closed. Should the application go away in between,
-// the next start does this again, and a line that is there stays the only one.
+// window. No model runs and nothing is spent, so no limit is asked. The whale
+// hears of it with the next message, as the user may just answer "done". All
+// that comes before the record is closed. Should the application go away in
+// between, the next start does this again, and what is there stays the only one.
 func (c *conversation) remind(def routine.Routine, r routine.Run) error {
 	line := c.runCard(def, r)
 	if line == 0 {
@@ -293,6 +294,9 @@ func (c *conversation) remind(def routine.Routine, r routine.Run) error {
 	}
 	v, err := c.e.viewRun(c.e.ctx, def, r)
 	if err != nil {
+		return err
+	}
+	if err := c.e.store.addReminded(c.e.ctx, c.whale, def.ID, remindedText(def, r, c.e.cfg.Location)); err != nil {
 		return err
 	}
 	c.e.notices.tell(heads{Notification: Notification{Kind: NotifyReminder, About: []About{{Told: &v}}, WhaleID: c.whale, MessageID: line}})

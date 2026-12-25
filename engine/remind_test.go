@@ -8,6 +8,7 @@ import (
 
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 )
 
@@ -138,9 +139,63 @@ func TestAReminderIsNotLostBetweenItsRecordAndItsLine(t *testing.T) {
 						t.Errorf("runs: %+v", all)
 					}
 				}
+				w.Say(id, "打过了")
+				if n := strings.Count(w.Dsh.Chat(id)[0].Text, "> 给房东打电话"); n != 1 {
+					t.Errorf("the whale is told %d times", n)
+				}
 			})
 		})
 	}
+}
+
+// The user may answer a reminder with nothing but "done". The whale hears of
+// it with that message: not before, not twice, and without a turn of its own.
+func TestTheWhaleKnowsWhatTheUserWasRemindedOf(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		makeRoutine(w, id, reminder(engine.RoutineTrigger{At: on(1, 10, 0)}))
+		daily := reminder(engine.RoutineTrigger{Cron: "0 11 * * *"})
+		daily.Title, daily.Remind = "药", "吃药"
+		makeRoutine(w, id, daily)
+		makeRoutine(w, id, waiting(dir, on(1, 15, 0)))
+		say := func(text string) string {
+			t.Helper()
+			w.Say(id, text)
+			all := w.Dsh.Chat(id)
+			return all[len(all)-1].Text
+		}
+		w.Sleep(9 * time.Hour)
+		lacks(t, "before its time", say("早"), "reminded", "房东")
+		n := len(w.Dsh.Prompts())
+		w.Sleep(6*time.Hour + time.Minute)
+		if len(w.Dsh.Prompts()) != n {
+			t.Errorf("%d turns for it alone", len(w.Dsh.Prompts())-n)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("memory_write", remember("爱喝茶", "我爱喝茶", nil)) })
+		contains(t, "after three of them", say("打过了，我爱喝茶"), "打过了", "It is Sat 2000-01-01 15:01 now.",
+			"- Sat 2000-01-01 10:00: the app reminded the user of the words below. That was routine #1, \"房东\". It was for one time and is over.\n> 给房东打电话",
+			"- Sat 2000-01-01 11:00: the app reminded the user of the words below. That was routine #2, \"药\". It repeats, and only its last time is told here.\n> 吃药",
+			"- Sat 2000-01-01 15:00: the app told the user that no new file had come to "+dir+" by then. That was routine #3, \"等合同\", and it is over.")
+		if m := memories(t, w, id)[0]; m.Origin != memory.FromUser {
+			t.Errorf("what the user says after a reminder counts as from %s", m.Origin)
+		}
+		lacks(t, "the message after", say("好"), "reminded", "Since your last turn")
+
+		// A week nobody speaks to it, partly with the application closed.
+		w.Sleep(2 * 24 * time.Hour)
+		w.Must(w.Close())
+		w.Pretend(5 * 24 * time.Hour)
+		w.Reopen()
+		w.Settle()
+		w.Must(w.ClearHead(ctx, id))
+		w.Settle()
+		w.Restart()
+		got := say("吃了")
+		contains(t, "a new session", got, "context was renewed", "- Sat 2000-01-08 11:00: the app reminded the user of the words below. That came late, once the app was open and the computer awake again. Times before it that were missed as well: 4.")
+		if n := strings.Count(got, "> 吃药"); n != 1 {
+			t.Errorf("a daily one is told %d times:\n%s", n, got)
+		}
+	})
 }
 
 func TestAReminderIsNotMutedWithWhatRoutinesDid(t *testing.T) {

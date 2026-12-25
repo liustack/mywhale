@@ -768,7 +768,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	if err != nil {
 		return p, nil, err
 	}
-	n := Note{WhaleID: c.whale}
+	n := Note{WhaleID: c.whale, Now: c.e.now()}
 	p.Text = o.text
 	c.outsideNews = false
 	if o.message != 0 {
