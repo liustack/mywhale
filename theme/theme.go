@@ -23,10 +23,14 @@ func ink(light, dark float32) s.Color {
 // 底色，最多叠两层：纸面，纸面上的一组。
 var (
 	Canvas  = pair("#ffffff", "#1e1e1e") // 对话的底，textBackgroundColor
-	Sidebar = pair("#f0f0f0", "#2a2a2a") // 左栏，拿不到系统材质，或者盖在对话上的时候
+	Sidebar = pair("#ededed", "#282828") // 左栏。系统的侧栏垫的是窗口自己的底，不透桌面，量出来就是这两个数
+	Well    = pair("#ffffff", "#171717") // 打字的地方，深色里比纸面陷下去一点
 	Group   = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
 	Raised  = pair("#ffffff", "#2a2a2a") // 浮层
 )
+
+// SidebarBehind 是窗口退到后面时左栏的底。
+var SidebarBehind = pair("#f2f2f2", "#282828")
 
 // 文字三档。Tertiary 不写字，只给箭头和不能点的图标。系统设了增强对比度，淡的换成深一档的。
 var (
@@ -37,11 +41,13 @@ var (
 
 // 控件的底和线。
 var (
-	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16)) // 按钮，你的话
-	Held      = s.HighContrast(ink(0.14, 0.15), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
+	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16))   // 按钮，你的话
+	Held      = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
 	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
 	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50)) // 输入区的边
+	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26)) // 关着的开关
+	Rested    = ink(0.12, 0.12)                                  // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
 	Knob      = s.RGB(255, 255, 255)
 )
 
@@ -56,6 +62,8 @@ var (
 	Good     = pair("#1c7350", "#62c79c")                                         // 核对过了，差异里的加
 	Bad      = pair("#bf2c2c", "#ff7b72")                                         // 没做成，或会没掉，差异里的减
 	OnMark   = pair("#ffffff", "#1e1e1e")                                         // 写在橙、绿、红上面的字
+	Pushed   = s.Palette.AccentHover                                              // 强调色按钮按着的时候，浅色变深，深色变亮
+	Halo     = s.Palette.Focus                                                    // 键盘在哪，外面那一圈
 	Dropping = s.Palette.Accent.Alpha(0.08)                                       // 拖着文件经过
 	Found    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34)) // 找到的字，和系统一样是黄的
 )
@@ -66,6 +74,9 @@ var (
 	Lift  = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(0, 0, 0, 0.26), s.RGBA(0, 0, 0, 0.6))}
 	Scrim = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(0, 0, 0, 0.42))
 )
+
+// Under 是开关旋钮的影子，两层：贴着旋钮的一圈，和很淡很宽的一圈。
+var Under = [2]s.BoxShadow{{Y: 1, Blur: 4, Color: s.RGBA(0, 0, 0, 0.10)}, {Y: 3, Blur: 20, Color: s.RGBA(0, 0, 0, 0.095)}}
 
 // 字号，照系统的文字样式。
 const (
@@ -178,16 +189,20 @@ const (
 	TrayRow      float32 = 32
 
 	// 卡片和组里的行。图标占 LeadBox 居中，字从 Lead 起。
-	RowHead  float32 = 44
-	Row      float32 = 36
-	RowTall  float32 = 52
-	LeadBox  float32 = 22
-	CheckBox float32 = 16 // 框架画的勾选框，边长
-	Lead     float32 = MD + LeadBox + SM
+	RowHead     float32 = 44
+	Row         float32 = 36
+	RowTall     float32 = 52
+	LeadBox     float32 = 22
+	CheckBox    float32 = 16 // 勾选框和单选圆点的边长
+	CheckCorner float32 = 5  // 勾选框的角
+	RadioDot    float32 = 5  // 单选圆点里头那一点
+	Lead        float32 = MD + LeadBox + SM
 
 	Control      float32 = 28
 	ControlSmall float32 = 24
-	ButtonInset  float32 = 18
+	ButtonInset  float32 = 14
+	SegmentInset float32 = 12 // 分段里的字离这一段的边
+	SegmentRule  float32 = 5  // 分段之间的竖线离上下边
 	Composer     float32 = 36
 	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
 	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上
@@ -198,7 +213,7 @@ const (
 	Ring         float32 = 16 // 进度圈
 	ToggleWidth  float32 = 36
 	ToggleHeight float32 = 16
-	ToggleKnob   float32 = 20 // 开关上那颗药丸有多宽
+	ToggleKnob   float32 = 21 // 开关上那颗药丸有多宽
 	Toast        float32 = 36
 
 	FaceRow   float32 = 36
@@ -212,6 +227,7 @@ const (
 	JumpRows            = 10  // 搜索面板最多露出几行
 	FindWidth   float32 = 432 // 查找条里的搜索框最宽
 	FieldWidth  float32 = 180
+	FieldHeight float32 = 26  // 一行的输入框
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
 	Thumb       float32 = 220 // 图片附件最长的一边
@@ -227,9 +243,16 @@ var (
 	Quick = spring(220, 0) // 小东西出现、展开、互换
 	Press = spring(140, 0) // 按下玻璃胶囊
 
+	Sheet = spring(220, 0)    // 小窗口落下来
+	Flip  = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
+	Glow  = spring(280, 0)    // 聚焦的那一圈收进来
+
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
+
+// SheetAway 是小窗口收回去要多久。收走时没人等它，匀着走，不像弹簧那样一下就没了大半。
+const SheetAway = 260 * time.Millisecond
 
 // Settle 是东西展开、收起要多久才算停下，比 Slide 宽一点。
 const Settle = 600 * time.Millisecond
@@ -267,6 +290,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.InactiveAccent = pick(resting)
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
+		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true
 	}
 	active := c.WindowActive()
 	ui.Effect(func() {
@@ -277,7 +301,11 @@ func ApplyAt(c *ui.Context, body func() float32) {
 			if p.Accent.IsSet() {
 				*t = *t.WithAccent(p.Accent)
 			}
-			t.AccentPressed = selected(t.Accent, t.Dark)
+			t.AccentPressed, t.AccentHover = selected(t.Accent, t.Dark), pushed(t.Accent, t.Dark)
+			t.Focus, t.Selection = halo(t.Accent, t.Dark), marked(t.Accent, t.Dark)
+			if p.HighContrast {
+				t.Focus.A = 255
+			}
 			if !active.Get() { // 底变灰了，写在上面的字跟着换回来
 				t.AccentText = t.Text
 			}
@@ -304,10 +332,41 @@ func selected(accent s.Color, dark bool) s.Color {
 	if dark {
 		by = 0.18
 	}
-	if accent == s.Hex("#007aff") {
+	if accent == systemBlue {
 		return side(pair("#0064e1", "#0059d1"), dark)
 	}
 	return accent.Mix(black, by)
+}
+
+// systemBlue 是没改过强调色时的那个蓝。
+var systemBlue = s.Hex("#007aff")
+
+// pushed 是强调色按钮按下去的底：浅色里深一点，深色里亮一点。蓝的是量的，别的按一样的比例。
+func pushed(accent s.Color, dark bool) s.Color {
+	if !dark {
+		return accent.Mix(s.RGB(0, 0, 0), 0.1)
+	}
+	if accent == systemBlue {
+		return s.Hex("#2d87ff")
+	}
+	return accent.Mix(s.RGB(255, 255, 255), 0.14)
+}
+
+// halo 是聚焦的那一圈，半透明。蓝的是量的，对着 keyboardFocusIndicatorColor。
+func halo(accent s.Color, dark bool) s.Color {
+	if accent == systemBlue {
+		return side(s.LightDark(s.RGBA(27, 105, 249, 0.5), s.RGBA(44, 170, 255, 0.5)), dark)
+	}
+	return accent.Alpha(0.5)
+}
+
+// marked 是选中的字的底，照 selectedTextBackgroundColor 混的，每种强调色都只差一级以内。
+func marked(accent s.Color, dark bool) s.Color {
+	under := s.RGB(255, 255, 255)
+	if dark {
+		under = s.RGB(90, 90, 90)
+	}
+	return accent.Mix(under, 0.7)
 }
 
 // Icon 是图标的一档：多大、线多粗。大小按旁边的字定，粗细和旁边的字一致。

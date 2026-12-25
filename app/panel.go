@@ -86,10 +86,10 @@ func (p *panel) rehearse(of func() int64) {
 	})
 }
 
-// draw 画这一栏。左栏的底是窗口的侧栏材质，不加色。右栏和对话同一张纸。
+// draw 画这一栏。左栏有自己的底，窗口退到后面时跟系统一样换一档。右栏和对话同一张纸。
 // 盖在对话上的时候换成浮层的底，不透明，带影子，点别处就 dismiss。
 func (p *panel) draw(dismiss, fn func()) {
-	vibrant := ui.Current().Vibrancy()
+	active := ui.Current().WindowActive()
 	el := ui.Column().Style(s.Position(s.Absolute), s.ZIndex(3), s.Top(p.top), s.Bottom(0), s.Width(p.width))
 	at := func() s.Length { return s.Offset(p.shift()) }
 	if p.left {
@@ -107,14 +107,15 @@ func (p *panel) draw(dismiss, fn func()) {
 		paper := theme.Canvas
 		if p.left {
 			paper = theme.Sidebar
+			if !active.Get() {
+				paper = theme.SidebarBehind
+			}
 		}
 		switch {
 		case !p.fits() && p.left:
 			return s.Of(s.Background(paper), s.Shadow(theme.Lift))
 		case !p.fits():
 			return s.Of(s.Background(theme.Raised), s.Shadow(theme.Lift))
-		case p.left && vibrant.Get():
-			return s.Background(s.Transparent)
 		}
 		return s.Background(paper)
 	}))

@@ -23,7 +23,7 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
 
 	box := ui.Column().Style(s.Width(s.Fill))
-	box.Style(s.Radius(theme.Composer/2), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Rim))
+	box.Style(s.Radius(theme.Composer/2), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Rim))
 	box.OnClick(func() { field.Focus() }).Focusable().TabStop(false).FocusRing(false)
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray() })
@@ -102,6 +102,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		}
 		return "发送"
 	}
+	lit := kit.Lit()
 	b := ui.ButtonBase().Label(now).Tooltip(func() string {
 		if halt() {
 			return stopping() + " " + ui.ShortcutText(ui.Cmd, ui.KeyPeriod)
@@ -120,7 +121,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		case empty.Get():
 			return s.Background(s.Transparent)
 		}
-		return s.Of(s.Background(theme.Accent), s.Pressed(s.Background(theme.Chosen)))
+		return s.Of(s.Background(lit()), s.Pressed(s.Background(theme.Pushed)))
 	}))
 	b.Children(func() { kit.Swap(now, []string{"发送", "停下", "正在停"}, theme.Control, draw) })
 }

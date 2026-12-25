@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -61,5 +62,39 @@ func TestTextIsReadable(t *testing.T) {
 		if got := contrast(over(id, gd), gd); got < c.least {
 			t.Errorf("深色，%s：对比度 %.2f，至少要 %.1f", c.name, got, c.least)
 		}
+	}
+}
+
+// 聚焦圈、选中的字、按下的主按钮都跟着系统的强调色走。选中的字的底和系统报的只差一级以内。
+func TestAccentIsFollowed(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		accent       string
+		dark, strong bool
+		halo         s.Color
+		marked       string
+		pushed       string
+	}{
+		{"蓝，浅色", "#007aff", false, false, s.RGBA(27, 105, 249, 0.5), "#b3d7ff", "#006ee6"},
+		{"蓝，深色", "#007aff", true, false, s.RGBA(44, 170, 255, 0.5), "#3f648c", "#2d87ff"},
+		{"橙，浅色", "#f7821b", false, false, s.RGBA(247, 130, 27, 0.5), "#fddabb", "#de7518"},
+		{"紫，深色", "#a550a7", true, false, s.RGBA(165, 80, 167, 0.5), "#715771", "#b269b3"},
+		{"增强对比度，圈不透明", "#f7821b", false, true, s.RGB(247, 130, 27), "#fddabb", "#de7518"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var cx *ui.Context
+			tt := ui.NewTesterWith(func() { cx = ui.Current(); theme.Apply(cx) }, 100, 100, ui.TesterOptions{Dark: c.dark})
+			defer tt.Close()
+			tt.SetPreferences(ui.Preferences{Accent: s.Hex(c.accent), HighContrast: c.strong})
+			tt.Frame()
+			for _, k := range []struct {
+				name      string
+				got, want s.Color
+			}{{"聚焦圈", theme.Halo, c.halo}, {"选中的字", s.Palette.Selection, s.Hex(c.marked)}, {"按下的主按钮", theme.Pushed, s.Hex(c.pushed)}} {
+				if got := cx.Theme().Resolve(k.got); got != k.want {
+					t.Errorf("%s是 %v，应当是 %v", k.name, got, k.want)
+				}
+			}
+		})
 	}
 }

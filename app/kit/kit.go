@@ -39,10 +39,10 @@ const (
 
 // Button 是一个写着具体动作的按钮。
 func Button(label string, k Kind, do func()) ui.Element {
-	rest, held, ink := theme.Fill, theme.Held, theme.Label
+	rest, held, ink := func() s.Color { return theme.Fill }, theme.Held, theme.Label
 	switch k {
 	case Prominent:
-		rest, held, ink = theme.Accent, theme.Chosen, theme.OnAccent
+		rest, held, ink = Lit(), theme.Pushed, theme.OnAccent
 	case Danger:
 		ink = theme.Bad
 	case Quiet:
@@ -53,6 +53,17 @@ func Button(label string, k Kind, do func()) ui.Element {
 		s.Background(rest), s.Pressed(s.Background(held)))
 	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) })
 	return b
+}
+
+// Lit 是主按钮的底：强调色，窗口退到后面时和普通按钮一样。
+func Lit() func() s.Color {
+	active := ui.Current().WindowActive()
+	return func() s.Color {
+		if active.Get() {
+			return theme.Accent
+		}
+		return theme.Fill
+	}
 }
 
 // textButton 占的地方不比字大多少，和前面那句话排在一行里。点得到的范围往外多留一圈。
@@ -101,12 +112,23 @@ func iconButton(symbol, label string, size float32, grade theme.Icon, do func())
 	return b
 }
 
+// Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。
+func Recede() s.Attr {
+	active := ui.Current().WindowActive()
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
+		if active.Get() {
+			return 1
+		}
+		return theme.Dimmed
+	}))
+}
+
 // GlassButton 是浮在内容上的工具栏按钮，圆的玻璃底板，和胶囊一样高。
 func GlassButton(symbol, label string, do func()) ui.Element {
 	b := Glass(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), theme.RadiusRound).Style(s.Size(theme.Tool), s.Shrink(0), Tactile)
 	b.Children(func() {
 		Sheen(b, ui.NewSignal(false), func() bool { return false })
-		Icon(symbol, theme.IconTool, theme.Label)
+		Icon(symbol, theme.IconTool, theme.Label).Style(Recede())
 	})
 	return b
 }
@@ -186,9 +208,42 @@ func EntryButton(height float32, label string, do func(), lead, fn func()) ui.El
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	const in = (theme.LeadBox - theme.CheckBox) / 2 // 框在图标那一列的正中
-	return ui.Checkbox(on, "").Label(label).OnChange(change).Style(entry(height), s.Padding(theme.SM, theme.MD, theme.SM, theme.MD+in), s.Gap(theme.SM+in),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
+		Children(entryIn(func() { tickBox(on.Get) }, fn))
+}
+
+// EntryRadio 是几个里挑一个的一行，点下去就算选了。行首是系统单选的圆点，按着的时候亮。
+func EntryRadio(height float32, label string, do, fn func()) ui.Element {
+	held := ui.NewSignal(false)
+	return EntryButton(height, label, do, func() { radio(held.Get) }, fn).OnPress(held.Set)
+}
+
+// tickBox 是系统的勾选框：没勾是一块浅灰，勾上是强调色。
+func tickBox(on func() bool) {
+	mark(theme.CheckCorner, on, func(p *ui.Painter, r ui.Rect) {
+		p.StrokePath((&ui.Path{}).MoveTo(r.X+3.9, r.Y+8.5).LineTo(r.X+7, r.Y+11.9).LineTo(r.X+12.1, r.Y+4.2), 2, theme.OnAccent)
+	})
+}
+
+// radio 是系统的单选圆点。
+func radio(on func() bool) {
+	mark(theme.CheckBox/2, on, func(p *ui.Painter, r ui.Rect) {
+		const d = theme.RadioDot
+		p.Fill(ui.Rect{X: r.X + (r.W-d)/2, Y: r.Y + (r.H-d)/2, W: d, H: d}, theme.OnAccent, d/2)
+	})
+}
+
+func mark(corner float32, on func() bool, sign func(p *ui.Painter, r ui.Rect)) {
+	lit := ui.Untrack(on)
+	el := ui.Box().Style(s.Size(theme.CheckBox), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
+		if !lit {
+			p.Fill(r, theme.Track, corner)
+			return
+		}
+		p.Fill(r, theme.Accent, corner)
+		sign(p, r)
+	})
+	ui.Effect(func() { lit = on(); el.Repaint() })
 }
 
 // RingInside 把焦点环画在按钮里面。铺满卡片和组的一行用它，画在外面会被圆角裁掉。
@@ -308,9 +363,10 @@ func Chevron(open func() bool) ui.Element {
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
-		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
+		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
-		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Quick, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Scale(theme.PressScale)), s.Exit(s.Opacity(0)))
+		// 小窗口在压暗的那层里，收走时跟着它一起淡，自己只管往上走。
+		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Sheet, ExitDuration: theme.SheetAway, ExitEase: ui.EaseInOut, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-theme.LG)), s.Exit(s.Y(-theme.LG)))
 		fn(panel)
 	})
 }
@@ -382,19 +438,68 @@ func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 			return 1
 		}
 		return 0
-	}, theme.Quick)
+	}, theme.Flip)
 	el := ui.SwitchBase(on).Label(label).Style(s.Width(theme.ToggleWidth), s.Height(theme.ToggleHeight), s.Radius(theme.RadiusRound), s.Shrink(0))
 	el.OnChange(change)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		v := min(max(at.Peek(), 0), 1)
-		p.Fill(r, theme.Held, r.H/2)
+		p.Fill(r, theme.Track, r.H/2)
 		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
 		const edge = 1.5
 		h, w := r.H-2*edge, theme.ToggleKnob
-		p.Fill(ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}, theme.Knob, h/2)
+		knob := ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}
+		for _, u := range theme.Under {
+			p.Shadow(knob, h/2, u.X, u.Y, u.Blur, u.Spread, u.Color)
+		}
+		p.Fill(knob, theme.Knob, h/2)
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })
 	return el
+}
+
+// Segments 是并排挑一个的控件，照系统的样子：几段一样宽，选中的一段是强调色，
+// 没选中的两段之间一根竖线。窗口退到后面时，选中的那段变灰。
+func Segments(at *ui.Signal[int], label string, names ...string) ui.Element {
+	active := ui.Current().WindowActive()
+	parts := ui.SegmentedBase(at)
+	each := make([]s.Track, len(names))
+	for i := range each {
+		each[i] = s.Fr(1)
+	}
+	return parts.Group.Label(label).Style(s.Columns(s.Tracks(each...)), s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Shrink(0)).Children(func() {
+		for i, name := range names {
+			chosen := func() bool { return at.Get() == i }
+			b := parts.Segment().Label(name)
+			b.Style(s.Height(s.Fill), s.Padding(0, theme.SegmentInset), s.Radius(theme.RadiusControl), s.Align(s.Center), s.Justify(s.Center), s.Dynamic(func() s.Attr {
+				switch {
+				case !chosen():
+					return s.Pressed(s.Background(theme.Fill))
+				case !active.Get():
+					return s.Background(theme.Rested)
+				}
+				return s.Background(theme.Accent)
+			}))
+			b.Children(func() {
+				ui.Text(name).Style(theme.Body, theme.OneLine, s.TextColor(func() s.Color {
+					if chosen() {
+						return theme.OnAccent
+					}
+					return theme.Label
+				}))
+			})
+			if i == 0 {
+				continue
+			}
+			apart := func() bool { return !chosen() && at.Get() != i-1 }
+			b.Draw(func(p *ui.Painter, r ui.Rect) {
+				if ui.Untrack(apart) {
+					h := r.H - 2*theme.SegmentRule
+					p.Fill(ui.Rect{X: r.X, Y: r.Y + theme.SegmentRule, W: theme.Line, H: h}, theme.Tertiary, 0)
+				}
+			})
+			ui.Effect(func() { apart(); b.Repaint() })
+		}
+	})
 }
 
 // Mirror 是跟着 get 走的开关值。开关自己先拨过去，数据随后跟上，两边是同一个就不会跳。
@@ -404,12 +509,30 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框，照系统的样子：白底、细边，聚焦时一圈强调色。
+// Field 是一行的输入框，照系统的样子：细边，聚焦时外面收进来一圈半透明的强调色，3 宽。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
-		theme.Body, s.PlaceholderColor(theme.Secondary))
+	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
+		theme.Body, s.PlaceholderColor(theme.Secondary),
+		ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true, Shadow: true}), s.Shadow(s.BoxShadow{Color: theme.Halo.Alpha(0)}),
+		s.Focused(s.BorderColor(theme.Halo), s.Shadow(s.BoxShadow{Spread: 2, Color: theme.Halo})))
+	f.FocusRing(false)
 	return f
+}
+
+// ShortcutField 是录快捷键的框，和 Field 是一家。框架的框自己带边，底和圆角从主题里取，所以给它换一份。
+func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording func(bool), change func()) {
+	c := ui.Current()
+	ui.Themed(func() *ui.Theme {
+		t := *c.Theme()
+		t.Surface, t.Radius = theme.Well, theme.RadiusRow
+		return &t
+	}).Style(s.Background(s.Transparent), s.Width(theme.FieldWidth), s.Shrink(0)).Children(func() {
+		rec := ui.ShortcutRecorder(value)
+		rec.OnRecording(recording)
+		rec.OnChange(change)
+		rec.Label(label).Style(s.Width(s.Fill))
+	})
 }
 
 // Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -646,6 +647,32 @@ func TestTextSizeIsAlsoInSettings(t *testing.T) {
 	sheet.Advance(settle)
 	if got := d.win.Text.Peek(); got != theme.SizeBody {
 		t.Errorf("Cmd+0 应当回到标准，得到 %v", got)
+	}
+}
+
+// 分段照系统的样子：高 24，几段一样宽，方向键能换。
+func TestSegmentsAreEven(t *testing.T) {
+	text := ui.NewSignal[float32](theme.SizeBody)
+	v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{}), Login: ui.NewSignal(false), Text: text}
+	sheet := ui.NewTesterWith(v.View, 460, 240, ui.TesterOptions{Now: noon})
+	defer sheet.Close()
+	sheet.Frame()
+	var wide []float32
+	for _, a := range sheet.AccessAll() {
+		if a.Role == ui.RoleRadio {
+			wide = append(wide, a.Bounds.W)
+			if a.Bounds.H != theme.ControlSmall || a.Checked != (a.Name == "标准") {
+				t.Errorf("「%s」高 %v，选中 %v", a.Name, a.Bounds.H, a.Checked)
+			}
+		}
+	}
+	if len(wide) != len(theme.TextSizes) || slices.Max(wide)-slices.Min(wide) > 0.01 {
+		t.Errorf("几段的宽是 %v", wide)
+	}
+	sheet.Click("标准")
+	sheet.Key(0, ui.KeyRight)
+	if text.Peek() != 15 {
+		t.Errorf("按了右键，字号是 %v", text.Peek())
 	}
 }
 

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -97,6 +98,28 @@ func TestMainWindowShowsWithoutStrayReads(t *testing.T) {
 				if strings.Contains(at, "mywhale") { // 框架自己插件里的读法改不了
 					t.Errorf("%s: %s", what, at)
 				}
+			}
+		}
+	}
+}
+
+// 左栏垫的是自己的底，不透桌面。窗口退到后面，浅色的亮一档。
+func TestSidebarHasItsOwnGround(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		d := open(t, setup{dark: dark, still: true})
+		for _, front := range []bool{true, false} {
+			d.SetWindowActive(front)
+			d.Advance(settle)
+			want := theme.Sidebar
+			if !front {
+				want = theme.SidebarBehind
+			}
+			light, black, _ := want.Pair()
+			if dark {
+				light = black
+			}
+			if got := d.Image().RGBAAt(8, int(theme.WindowHeight)*2-40); got != (color.RGBA{R: light.R, G: light.G, B: light.B, A: 255}) {
+				t.Errorf("深色 %v，在前面 %v：左栏是 %v，应当是 %v", dark, front, got, light)
 			}
 		}
 	}

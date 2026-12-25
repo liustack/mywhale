@@ -223,7 +223,7 @@ func asking(q Question, rs *Replies) {
 				on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
 				row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
 			} else {
-				row = kit.EntryButton(height, o.Title, func() { rs.Pick(q, i+1) }, number, words)
+				row = kit.EntryRadio(height, o.Title, func() { rs.Pick(q, i+1) }, func() { words(); number() })
 			}
 			row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
 				return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))

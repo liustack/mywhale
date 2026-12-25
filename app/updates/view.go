@@ -172,7 +172,7 @@ func (d *Desk) Pill(roomy func() bool) {
 		}
 		say := func() string { return d.line(k) }
 		b := kit.Glass(ui.ButtonBase().Label(say).Tooltip(say).OnClick(func() { d.open.Set(true) }), theme.RadiusRound).
-			Style(s.Height(theme.Tool), s.MinWidth(theme.Tool), s.Justify(s.Center), s.Align(s.Center), s.Gap(theme.XS), s.Shrink(0), kit.Tactile, kit.Arrive, s.Dynamic(func() s.Attr {
+			Style(s.Height(theme.Tool), s.MinWidth(theme.Tool), s.Justify(s.Center), s.Align(s.Center), s.Shrink(0), kit.Tactile, kit.Arrive, s.Dynamic(func() s.Attr {
 				if roomy() {
 					return s.Padding(0, theme.MD, 0, theme.SM)
 				}
@@ -180,16 +180,18 @@ func (d *Desk) Pill(roomy func() bool) {
 			}))
 		b.Children(func() {
 			kit.Sheen(b, ui.NewSignal(false), func() bool { return false })
-			switch k {
-			case ready:
-				kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Accent)
-			case fetching:
-				kit.Ring(func() float64 { return share(d.status.Get()) })
-			default:
-				kit.Winding(theme.Ring, theme.Secondary)
-			}
-			ui.Show(roomy, func() {
-				ui.Text(func() string { return d.short(k) }).Style(theme.Body, theme.Figures, theme.OneLine)
+			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
+				switch k {
+				case ready:
+					kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Accent)
+				case fetching:
+					kit.Ring(func() float64 { return share(d.status.Get()) })
+				default:
+					kit.Winding(theme.Ring, theme.Secondary)
+				}
+				ui.Show(roomy, func() {
+					ui.Text(func() string { return d.short(k) }).Style(theme.Body, theme.Figures, theme.OneLine)
+				})
 			})
 		})
 	})

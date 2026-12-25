@@ -39,7 +39,6 @@ func (d *desk) open() {
 	d.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
-		Vibrancy:      mygo.VibrancySidebar,
 		StateKey:      "main",
 		Content:       ui.View(d.model.View),
 	})
