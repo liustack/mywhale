@@ -462,3 +462,6 @@ const (
 	SecretName     float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight     float32 = 420 // 整理记录最高到哪，再长就滚
 )
+
+// Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
+const Shrunk = 360 * time.Millisecond

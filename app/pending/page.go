@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"reflect"
 	"slices"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -29,13 +30,18 @@ type Page struct {
 	// Draft 画一份技能草稿，和对话里的是同一张卡片。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 
-	at    *ui.Signal[int64]
-	cards map[int64]ui.Element
+	at *ui.Signal[int64]
+	// blocks 是每件事画出来的整块：谁在问的那一行，和底下的卡片。
+	blocks map[int64]ui.Element
+	list   ui.Element
+	seen   *ui.ScrollState
+	c      *ui.Context
+	later  func() // 等收完再滚的那一次，叫它就不滚了
 }
 
 // NewPage 做一页，办到哪一件跟着窗口记着。
 func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster) *Page {
-	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), cards: map[int64]ui.Element{}}
+	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), blocks: map[int64]ui.Element{}, seen: ui.NewScrollState()}
 }
 
 // errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时两样都是 nil。
@@ -117,18 +123,36 @@ func (p *Page) step(by int) {
 	}
 	now := ui.Untrack(p.current).key
 	i := slices.IndexFunc(open, func(e errand) bool { return e.key == now })
-	p.to(open[min(max(i+by, 0), len(open)-1)].key)
+	p.to(open[min(max(i+by, 0), len(open)-1)].key, 0)
 }
 
-func (p *Page) to(key int64) {
+// to 换到一件，连「谁在问」那一行一起露出来。本来就看得全的不滚，要滚就停在正中，
+// 一屏放不下的从头露起。wait 是等多久再滚：上面那件正在收起来，底下的会自己顶上来，收完才知道差多少。
+func (p *Page) to(key int64, wait time.Duration) {
 	p.at.Set(key)
-	if card, ok := p.cards[key]; ok {
-		card.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center, Animation: &theme.Slide})
+	if p.later != nil {
+		p.later()
 	}
+	p.later = p.c.After(wait, func() { p.reveal(key) })
+}
+
+func (p *Page) reveal(key int64) {
+	block, ok := p.blocks[key]
+	if !ok {
+		return
+	}
+	all, b := p.list.Bounds(), block.Bounds()
+	b.H -= theme.XL // 底下那段留白不算
+	top, room := all.Y+theme.BarHeight, all.H-theme.BarHeight
+	if b.Y >= top+theme.SM && b.Y+b.H <= top+room-theme.SM {
+		return
+	}
+	p.seen.ScrollTo(0, ui.Untrack(p.seen.Y)+b.Y-top-max((room-b.H)/2, theme.EdgeFade), theme.Slide)
 }
 
 // View 画这一页。
 func (p *Page) View() {
+	p.c = ui.Current()
 	// 当前那件办完了，焦点落到顶上来的下一件。
 	keys := ui.NewMemoFunc(func() []int64 {
 		var out []int64
@@ -149,7 +173,7 @@ func (p *Page) View() {
 			p.at.Set(now[0])
 			return
 		}
-		p.to(now[min(i, len(now)-1)])
+		p.to(now[min(i, len(now)-1)], theme.Shrunk)
 	})
 	ui.Shortcut(0, ui.KeyUp, func() { p.step(-1) })
 	ui.Shortcut(0, ui.KeyDown, func() { p.step(1) })
@@ -169,7 +193,8 @@ func (p *Page) View() {
 		return out
 	}, slices.Equal)
 	ui.Show(func() bool { return len(all.Get()) == 0 }, func() { kit.Blank(kit.Inbox, "没有等你处理的事", "", nil) }, func() {
-		ui.ScrollView().AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center)).Children(func() {
+		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center))
+		p.list.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(all, func(k int64) int64 { return k }, p.errand)
 			})
@@ -188,13 +213,14 @@ func (p *Page) errand(key int64) {
 		}
 		return last // 办完了还要画着它收起来，给最后的样子
 	}, func(a, b errand) bool { return reflect.DeepEqual(a, b) })
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.PaddingBottom(theme.XL),
-		ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true))).Children(func() {
+	block := ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.PaddingBottom(theme.XL),
+		ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true)))
+	p.blocks[key] = block
+	ui.OnCleanup(func() { delete(p.blocks, key) })
+	block.Children(func() {
 		from := ui.Untrack(it.Get)
 		p.source(from.Item)
 		card := ui.Column().Style(s.Width(s.Fill), s.Radius(theme.RadiusCard))
-		p.cards[key] = card
-		ui.OnCleanup(func() { delete(p.cards, key) })
 		card.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerPress {
 				p.at.Set(key)
