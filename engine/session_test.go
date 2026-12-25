@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -262,15 +263,71 @@ func TestASessionThatIsLostIsReplaced(t *testing.T) {
 	})
 }
 
-func TestANewPersonaTakesANewSession(t *testing.T) {
+// It must never take a restart or a new session: every whale gets its name and
+// its duty after the first answer.
+func TestANewNameAndDutyGoOnInTheSameSession(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		other := w.NewWhale("小蓝", "")
+		c := connect(w, ledger(w.Servers.Up("ledger", "", "read")), false)
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, other, true))
+		w.Sleep(3 * time.Second)
+		w.Say(other, "在吗")
+		wantPlug(t, "before", plug(w, other, "ledger"), engine.ConnectorReady, "read")
+		starts := len(w.Dsh.Starts())
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("完了") })
+		w.Say(other, "干活")
+
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "阿白"})
+		w.Must(err)
+		id := made.ID
+		w.Say(id, "你好")
+		w.Sleep(5 * time.Second)
+		lacks(t, "resident at first", w.Dsh.Resident(id), "管发票")
+		name, duty := "发票", "管发票"
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Name: &name, Duty: &duty}))
+		w.Say(id, "你管什么")
+		contains(t, "resident after it", w.Dsh.Resident(id), "Your name is 发票.", "in the user's words:\n> 管发票")
+		if s := sessions(w, id); len(s) != 2 || s[0] != s[1] || len(tidies(t, w, id)) != 0 {
+			t.Errorf("sessions %v and %d rounds, want one session and none", s, len(tidies(t, w, id)))
+		}
+		if p := w.Dsh.Chat(id)[1]; p.Text != "你管什么" {
+			t.Errorf("the message went out as %q", p.Text)
+		}
+		wantPlug(t, "after", plug(w, other, "ledger"), engine.ConnectorReady, "read")
+		w.Sleep(time.Hour)
+		lines(t, w, other, "user sent: 在吗", "whale done: ok", "user sent: 干活", "whale done: 完了")
+		if n := len(w.Dsh.Starts()); n != starts {
+			t.Errorf("dsh was started %d times more", n-starts)
+		}
+	})
+}
+
+// It must not answer to its old name without anybody knowing why.
+func TestANewNameIsToldInTheMessageWhenDshCannotBeGivenIt(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		w.Say(id, "你好")
-		duty := "管发票"
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
+		name := "阿蓝"
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Name: &name}))
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SetResident = []error{os.ErrPermission} })
+		w.Say(id, "你叫什么")
+		w.Say(id, "还有呢")
+		p := w.Dsh.Chat(id)
+		contains(t, "the first message after it", p[1].Text, "Your name is 阿蓝.")
+		lacks(t, "the one after that", p[2].Text, "阿蓝")
+		contains(t, "resident", w.Dsh.Resident(id), "Your name is 阿蓝.")
+		w.Logged()
+	})
+}
+
+func TestAnotherMainWhaleTakesANewSession(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Say(id, "你好")
+		w.Must(w.SetPrimary(ctx, other))
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
-		contains(t, "the persona", starts[len(starts)-1].Presets[0].Persona, "管发票")
+		lacks(t, "the persona", starts[len(starts)-1].Presets[0].Persona, "main whale")
 		w.Say(id, "你管什么")
 		if s := sessions(w, id); s[0] == s[1] {
 			t.Error("the session is the one with the old persona")
@@ -285,17 +342,17 @@ func TestANewPersonaTakesANewSession(t *testing.T) {
 // others let it, the whale is told in a message.
 func TestANewPersonaIsToldWhileOthersAreBusy(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		w.Say(id, "你好")
 		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Hour) })
 		w.Say(other, "干活")
-		duty := "管发票"
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
+		w.Must(w.SetPrimary(ctx, id))
 		w.Say(id, "你管什么")
 		w.Say(id, "还有呢")
 		p := w.Dsh.Chat(id)
-		contains(t, "the first message after it", p[1].Text, "管发票")
-		lacks(t, "the one after that", p[2].Text, "管发票")
+		contains(t, "the first message after it", p[1].Text, "You are the main whale")
+		lacks(t, "the one after that", p[2].Text, "You are the main whale")
 		w.Sleep(2 * time.Hour)
 		w.Say(id, "现在呢")
 		if s := sessions(w, id); s[0] != s[2] || s[2] == s[3] {

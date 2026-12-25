@@ -138,6 +138,7 @@ type Faults struct {
 	Send        []error       // for the next messages, before they are taken
 	SendLost    []error       // for the next messages, after they are taken
 	NewSession  []error       // for the next new sessions
+	SetResident []error       // for the next times that what is resident changes
 	Resume      []error       // for the next sessions resumed
 	Decide      error         // for every decision
 	Compact     error         // for every compaction
@@ -1029,6 +1030,9 @@ func (h *Harness) SetResident(_ context.Context, name, text string) error {
 	defer h.mu.Unlock()
 	if !h.up {
 		return engine.ErrGone
+	}
+	if err := pop(&h.Faults.SetResident); err != nil {
+		return err
 	}
 	if h.resident[name] == text {
 		h.t.Errorf("dsh: %s was given the resident memories it has", name)

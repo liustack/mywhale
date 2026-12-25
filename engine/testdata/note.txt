@@ -1,6 +1,11 @@
 <mywhale-note>
-The user changed who you are. From now on this is your description, in place of the one you started with:
-> You are 小蓝.
+The user changed your place among the whales. From now on this is your description, in place of the one you started with:
+> You are a whale.
+
+This is what is known about you now, in place of what you had:
+> ## You
+> 
+> Your name is 小蓝.
 
 Your context was renewed, so older messages are no longer in front of you. This brings you up to date. The chat went on without a break for the user, so go on as if nothing happened. Everything older can be found with history_search.
 

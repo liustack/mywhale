@@ -615,8 +615,7 @@ func TestAThreadKeepsItsWordsWhenItsSessionChanges(t *testing.T) {
 		aside(w, root.ID, "串里第二句")
 		contains(t, "after the compaction", lastTold(w, id), "This is a thread", "串里头一句", "串里满了")
 		s := lastSession(w)
-		duty := "改管账"
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
+		w.Must(w.SetPrimary(ctx, w.NewWhale("阿白", "")))
 		w.Sleep(5 * time.Second)
 		aside(w, root.ID, "串里第三句")
 		if lastSession(w) == s {

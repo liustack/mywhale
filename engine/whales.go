@@ -386,8 +386,8 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	return e.viewWhale(w), err
 }
 
-// UpdateWhale changes a whale. A new name or duty makes a new person of it for
-// dsh, which takes effect with a new session behind the next message.
+// UpdateWhale changes a whale for the user. It hears of a new name or duty with
+// the next message, in the session it has.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
 		if err := e.checkFolders(*u.Folders); err != nil {

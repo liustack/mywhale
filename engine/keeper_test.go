@@ -397,18 +397,15 @@ func TestASettingsChangeWaitsForWhalesAtWork(t *testing.T) {
 		w.Say(id, "干活")
 		w.Say(other, "嗨")
 		before := len(w.Dsh.Starts())
-		name := "小黑"
-		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Name: &name}))
+		p := engine.Permission(whale.PermissionReadOnly)
+		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Permission: &p}))
 		w.Sleep(time.Minute)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted while a whale was at work")
 		}
-		// It is not kept waiting, and knows about its name all the same.
-		w.Say(other, "你叫什么")
-		lines(t, w, other, "user sent: 嗨", "whale done: ok", "user sent: 你叫什么", "whale done: ok")
-		contains(t, "the message", w.Dsh.Chat(other)[1].Text, "The user changed who you are", "> You are 小黑")
-		w.Say(other, "好")
-		lacks(t, "the next message", w.Dsh.Chat(other)[2].Text, "changed who you are")
+		// It is not kept waiting.
+		w.Say(other, "在吗")
+		lines(t, w, other, "user sent: 嗨", "whale done: ok", "user sent: 在吗", "whale done: ok")
 
 		w.Sleep(2 * time.Hour)
 		if n := len(w.Dsh.Starts()) - before; n != 1 {
@@ -416,11 +413,10 @@ func TestASettingsChangeWaitsForWhalesAtWork(t *testing.T) {
 		}
 		w.Say(other, "再说一遍")
 		w.Say(id, "还在吗")
-		if s := sessions(w, other); s[0] != s[2] || s[2] == s[3] {
-			t.Errorf("sessions of the renamed whale: %v, want a new one after the restart", s)
-		}
-		if s := sessions(w, id); s[0] != s[1] {
-			t.Errorf("sessions of the other: %v, want the same one resumed", s)
+		for _, id := range []int64{id, other} {
+			if s := sessions(w, id); s[0] != s[len(s)-1] {
+				t.Errorf("sessions of whale %d: %v, want the same one resumed", id, s)
+			}
 		}
 	})
 }

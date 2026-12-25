@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
-	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -564,8 +563,8 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			return Setup{}, err
 		}
 		p := Preset{
-			Name: presetName(w.ID), Persona: PersonaText(w), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
+			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
+			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core), whale: w.ID,
 			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {

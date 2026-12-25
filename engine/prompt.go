@@ -18,21 +18,45 @@ import (
 // language the interface is in: a whale must not change with that. What the
 // user sees of the same things is up to the interface.
 
-// PersonaText is the system prompt of a whale: who it is, from what the user
-// typed, and the rules every whale works by.
-func PersonaText(w whale.Whale) string {
+// PersonaText is the system prompt of a whale: the rules every whale works by,
+// and whether it is the main one. A change of it takes a new session, so
+// whatever changes along the way is in ResidentText.
+func PersonaText(primary bool) string {
+	place := "You look after one thing for the user, and stay with it for as long as it goes on.\n"
+	if primary {
+		place = "You are the main whale: anything new comes to you first.\n"
+	}
+	return `You are a whale. You live in mywhale, an app on the user's own computer, as one long-lived assistant with a single chat with the user that never starts over. The same person comes back tomorrow and expects you to know where you left off.
+` + place + `Your name and what you look after are in the briefing the app gives you, under "You". It can change while you talk, and the newest one counts.
+` + houseRules
+}
+
+// ResidentText is what a whale always has in front of it: who it is, and the
+// memories that are resident. It can change at any time.
+func ResidentText(w whale.Whale, core memory.Core) string {
+	text := YouText(w)
+	if known := memory.RenderCore(core); known != "" {
+		text += "\n" + known
+	}
+	return text
+}
+
+// YouText says who a whale is. Words of the user and words of a whale are told
+// apart: only the first are what the user wants.
+func YouText(w whale.Whale) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are %s, a whale. You live in mywhale, an app on the user's own computer, as one long-lived assistant with a single chat with the user that never starts over. The same person comes back tomorrow and expects you to know where you left off.\n", oneLine(w.Name))
-	if w.Primary {
-		b.WriteString("You are the main whale: anything new comes to you first.\n")
+	fmt.Fprintf(&b, "## You\n\nYour name is %s.\n", oneLine(w.Name))
+	duty := strings.TrimSpace(w.Duty)
+	switch {
+	case duty == "" && w.Unsettled():
+		b.WriteString("You have not taken anything on yet.\n")
+	case duty == "":
+		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
+	case w.DutyByUser:
+		b.WriteString("What you look after, in the user's words:\n" + quoted(duty) + "\n")
+	default:
+		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
-	b.WriteString("\n# Your job\n\n")
-	if duty := strings.TrimSpace(w.Duty); duty != "" {
-		b.WriteString("In the user's words:\n" + quoted(duty) + "\n")
-	} else {
-		b.WriteString("The user has not given you a particular job. Help with what they bring.\n")
-	}
-	b.WriteString(houseRules)
 	return b.String()
 }
 
@@ -131,9 +155,11 @@ type Note struct {
 	Open      []OpenItem
 	Recent    []Said
 	Thread    *ThreadNote // for a thread, with Renewed
-	// Persona is set when the user changed the whale and dsh does not have the
-	// new one yet.
+	// Persona is set when the user made it the main whale, or another one in its
+	// place, and dsh does not have the new one yet.
 	Persona string
+	// You is set when dsh could not be given a new ResidentText.
+	You string
 	// News is what came of things the whale set going, a text for each.
 	News []string
 	// Changes are memories changed by others, or in a long task of its own,
@@ -154,7 +180,10 @@ func NoteText(n Note, loc *time.Location) string {
 	add := func(format string, a ...any) { parts = append(parts, fmt.Sprintf(format, a...)) }
 	when := func(t time.Time) string { return t.In(loc).Format("Mon 2006-01-02 15:04") }
 	if n.Persona != "" {
-		add("The user changed who you are. From now on this is your description, in place of the one you started with:\n%s", quoted(n.Persona))
+		add("The user changed your place among the whales. From now on this is your description, in place of the one you started with:\n%s", quoted(n.Persona))
+	}
+	if n.You != "" {
+		add("This is what is known about you now, in place of what you had:\n%s", quoted(n.You))
 	}
 	if n.Thread != nil {
 		add("%s", threadText(n, when))

@@ -72,7 +72,7 @@ type conversation struct {
 	tidyFails  int
 	errors     int // failed turns in a row
 
-	residentLate bool   // dsh could not be told the resident memories before this message
+	residentLate bool   // dsh could not be given the resident text before this message
 	outsideNews  bool   // so is the news in front of this message
 	toldPersona  string // told in a message, as dsh has an older one
 	ageTimer     func()
@@ -523,15 +523,19 @@ func (c *conversation) noToolsTimer() {
 	}
 }
 
-// giveResident hands dsh the resident memories when they have changed. It
-// reports whether that is under way.
+// giveResident hands dsh what the whale always has in front of it when that has
+// changed. It reports whether that is under way.
 func (c *conversation) giveResident() bool {
-	core, err := c.e.memories.Core(c.e.ctx, c.whale)
+	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
+	var core memory.Core
+	if err == nil {
+		core, err = c.e.memories.Core(c.e.ctx, c.whale)
+	}
 	if err != nil {
 		c.broken(err)
 		return true
 	}
-	text := memory.RenderCore(core)
+	text := ResidentText(w, core)
 	if c.residentLate || !c.e.keeper.takeResident(c.whale, text) {
 		return false
 	}
@@ -852,9 +856,12 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return p, nil, err
 	}
 	// The setup with the new persona is waiting for the other whales.
-	persona := PersonaText(w)
+	persona := PersonaText(w.Primary)
 	if persona != c.pass.preset.Persona && persona != c.toldPersona {
 		n.Persona = persona
+	}
+	if c.residentLate {
+		n.You = YouText(w)
 	}
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {

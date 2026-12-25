@@ -864,8 +864,7 @@ func TestSettingAWhalesDuty(t *testing.T) {
 		}
 		r.Sleep(time.Minute)
 		r.send(id, "在吗")
-		starts := r.Dsh.Starts()
-		if p := starts[len(starts)-1].Presets[0].Persona; !strings.Contains(p, "管账本") || strings.Contains(p, "管周报") {
+		if p := r.Dsh.Resident(id); !strings.Contains(p, "管账本") || strings.Contains(p, "管周报") {
 			t.Errorf("鲸鱼读到的是 %s", p)
 		}
 		r.must(r.sv.Whales.SetDuty(id, ""))
