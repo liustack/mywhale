@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/whale"
@@ -114,7 +115,7 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 	y := ui.AnimateTo(func() float32 { return float32(pose().Y) }, theme.Slide)
 	turn := ui.AnimateTo(func() float32 { return float32(pose().Turn) }, theme.Slide)
 	pin := ui.AnimateTo(func() float32 {
-		if _, ok := badges[state.Get()]; ok && size >= theme.FaceBig {
+		if asking(state.Get()) && size >= theme.FaceBig {
 			return 1
 		}
 		return 0
@@ -125,7 +126,7 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 		p := portrait(l, now, int(math.Round(float64(r.W*pt.Scale()))))
 		at := avatar.Pose{X: float64(x.Peek()), Y: float64(y.Peek()), Turn: float64(turn.Peek())}
 		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at, sways) })
-		badge(pt, r, now, pin.Peek())
+		badge(pt, r, name, pin.Peek())
 	})
 	ui.Effect(func() {
 		now = state.Get()
@@ -190,25 +191,9 @@ func ink(c avatar.Color) s.Color {
 	return s.RGB(c.R, c.G, c.B).Alpha(float32(c.A))
 }
 
-// badges 是头像右上角的小标：在等你、被卡住。只画在最大的头像上，小头像旁边都有字说清楚。
-// 忙完了没有小标，绿勾只给核对过的事。
-var badges = map[State]struct {
-	glyph string
-	fill  s.Color
-}{
-	Waiting: {"", theme.Waiting}, // 和左栏的橙点是同一个意思，也是一个光的圆
-	Blocked: {"M12 6.6V13M12 17.2V17.3", theme.Bad},
-}
-
-var glyphs = func() map[State]*ui.Path {
-	out := map[State]*ui.Path{}
-	for st, b := range badges {
-		if b.glyph != "" {
-			out[st] = ui.MustParsePath(b.glyph)
-		}
-	}
-	return out
-}()
+// asking 报告这个状态的头像右上角有没有橙圆：在等你，和被卡住要你给它东西，是同一件事。
+// 只画在最大的头像上，小头像旁边都有字说清楚。忙完了没有小标，绿的只给核对过的事。
+func asking(st State) bool { return st == Waiting || st == Blocked }
 
 // corner 是小标的位置：圆心和半径。放右上，右下是鲸鱼的脸。
 func corner(r ui.Rect) (x, y, radius float32) {
@@ -228,19 +213,11 @@ func notched(pt *ui.Painter, r ui.Rect, open float32, fn func()) {
 	pt.ClipPath(hole, fn)
 }
 
-func badge(pt *ui.Painter, r ui.Rect, st State, open float32) {
-	b, ok := badges[st]
-	if open < 0.02 || !ok {
+func badge(pt *ui.Painter, r ui.Rect, of string, open float32) {
+	if open < 0.02 {
 		return
 	}
 	x, y, radius := corner(r)
 	radius *= open
-	pt.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, b.fill, radius)
-	if b.glyph == "" {
-		return
-	}
-	k := radius / 12 // 小标的字画在 24 见方里
-	pt.Transform(ui.Matrix{A: k, D: k, X: x - radius, Y: y - radius}, func() {
-		pt.StrokePath(glyphs[st], 3.2, theme.OnMark)
-	})
+	kit.PaintAsk(pt, ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, of)
 }

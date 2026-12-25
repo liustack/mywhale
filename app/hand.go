@@ -71,26 +71,21 @@ func (h hand) loudest() item {
 	return item{}
 }
 
-// state 是名字底下那一句，前面的图标说它是哪一种。没话说就不占地方。
+// state 是名字底下那一句，正在弄的前面有个转圈。没话说就不占地方。
 func state(now func() item, words func() string) {
 	type look struct {
-		words            string
-		busy, bad, waits bool
+		words string
+		busy  bool
 	}
-	ui.DynamicOn(func() look { x := now(); return look{words(), x.busy, x.bad, x.waits} }, func(l look) {
+	ui.DynamicOn(func() look { return look{words(), now().busy} }, func(l look) {
 		if l.words == "" {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-			switch {
-			case l.busy:
+			if l.busy {
 				kit.Busy(theme.SpinSmall)
-			case l.bad:
-				kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-			case l.waits:
-				kit.Icon(kit.Solid(kit.Skill), theme.IconNote, theme.Waiting)
 			}
-			ui.Text(l.words).Style(theme.Note, s.MaxLines(2), s.MinWidth(0))
+			kit.Plainly(l.words)
 		})
 	})
 }

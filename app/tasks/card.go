@@ -3,6 +3,7 @@ package tasks
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -35,23 +36,6 @@ func Word(p Phase) string {
 		return "已停"
 	}
 	return string(p)
-}
-
-// Mark 是阶段的图标和颜色。绿色只给核对过的。
-func Mark(p Phase) (icon string, ink s.Color) {
-	switch p {
-	case AwaitingApproval, AwaitingAnswer, AwaitingReview:
-		return kit.Solid(kit.Task), theme.Waiting
-	case Verified:
-		return kit.Proved, theme.Good
-	case Claimed:
-		return "checkmark.circle.dotted", theme.Secondary
-	case Failed, Interrupted:
-		return kit.Fault, theme.Bad
-	case Stopped:
-		return "stop.circle.fill", theme.Secondary
-	}
-	return kit.Task, theme.Secondary
 }
 
 // Word 是这件长活走到哪了，正在停的先说正在停。
@@ -90,67 +74,47 @@ type Hands struct {
 	Keep, Repeat func(t Task)
 }
 
-// shape 是卡片的三种样子：还没完的，核对过收成一行的，别的完了的。
-type shape uint8
-
-const (
-	going shape = iota
-	proved
-	over
-)
-
-func shapeOf(t Task) shape {
-	switch {
-	case t.Phase == Verified:
-		return proved
-	case t.Phase.Over():
-		return over
-	}
-	return going
-}
-
 // Card 画一件长活。task 每次都给最新的样子。要你定的事就在卡片里定，不用去别处。
-// open 是核对过的那种展开了没有。展开、收起之前先叫 still，外面的滚动停在原处。
+// open 是完了的那种展开了没有。展开、收起之前先叫 still，外面的滚动停在原处。
 func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 	now := ui.NewMemoFunc(task, func(a, b Task) bool { return reflect.DeepEqual(a, b) })
 	c := kit.Card(func() {
-		ui.DynamicOn(func() shape { return shapeOf(now.Get()) }, func(sh shape) {
-			t := ui.Untrack(now.Get)
-			switch sh {
-			case going:
+		ui.DynamicOn(func() Phase {
+			if p := now.Get().Phase; p.Over() {
+				return p
+			}
+			return Running // 还没完的一直是同一张卡片，自己跟着变
+		}, func(p Phase) {
+			if p.Over() {
+				ended(ui.Untrack(now.Get), h, open, still)
+			} else {
 				ongoing(now.Get, h, still)
-			case proved: // 办完了的不占地方，一行说清，点开看证据
-				icon, ink := Mark(t.Phase)
-				kit.EntryButton(theme.RowHead, t.Title+"，"+Word(t.Phase), func() { still(); open.Set(!open.Peek()) }, func() { kit.Icon(icon, theme.IconHead, ink) }, func() {
-					ui.Text(t.Title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0))
-					ui.Text(Meta(t, h.Now())).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
-					kit.Chevron(open.Get)
-				}).Expanded(open)
-				ui.Show(open, func() { proofs(t); past(t, h); keep(t, h) })
-			case over:
-				ui.DynamicOn(func() Phase { return now.Get().Phase }, func(Phase) { ended(ui.Untrack(now.Get), h) })
 			}
 		})
 	})
 	c.Role(ui.RoleGroup).Label(func() string { return "长活：" + now.Get().Title + "，" + Word(now.Get().Phase) })
 }
 
-// head 是卡片头上的两行：名字，停在哪一步、花了多久。
+// Result 是一件完了的长活怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
+func Result(t Task) string {
+	switch t.Phase {
+	case Claimed:
+		if i := slices.IndexFunc(t.Evidence, func(e Evidence) bool { return !e.Verified }); i >= 0 {
+			return kit.Because(Word(t.Phase), t.Evidence[i].Title+" 没核对上")
+		}
+	case Stopped: // 停了就是你停的，不用再说一遍是谁
+		return Word(t.Phase)
+	}
+	return kit.Because(Word(t.Phase), t.Summary)
+}
+
+// head 是还没完的卡片头上的两行：名字，走到哪一步、花了多久。要你定的事自己带着橙色，头上不再说一遍。
 func head(task func() Task, h Hands, right func()) {
-	mark := func() string { icon, _ := Mark(task().Phase); return icon }
-	kit.Entry(theme.RowTall, func() {
-		ui.DynamicOn(mark, func(icon string) {
-			_, ink := Mark(ui.Untrack(task).Phase)
-			if !ui.Untrack(task).Phase.Over() {
-				icon, ink = kit.Task, theme.Secondary // 要你定的事自己带着橙色，头上不再说一遍
-			}
-			kit.Icon(icon, theme.IconHead, ink)
-		})
-	}, func() {
+	kit.Entry(theme.RowTall, func() { kit.Icon(kit.Task, theme.IconHead, theme.Secondary) }, func() {
 		kit.Two(func() {
 			ui.Text(func() string { return task().Title }).Style(theme.Headline, s.MaxLines(3)).Role(ui.RoleHeading)
 		}, func() {
-			ui.Text(func() string { t := task(); return t.Word() + " · " + Meta(t, h.Now()) }).Style(theme.Note, theme.Figures, s.MaxLines(2))
+			kit.Plainly(func() string { t := task(); return t.Word() + " · " + Meta(t, h.Now()) })
 		})
 		right()
 	})
@@ -193,9 +157,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	lead := func() {
 		ui.DynamicOn(func() [2]bool { return [2]bool{stuck(), task().Phase == Running && !task().Stopping} }, func(on [2]bool) {
 			switch {
-			case on[0]:
-				kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
-			case on[1]:
+			case !on[0] && on[1]:
 				kit.Busy(theme.SpinSmall)
 			case !ui.Untrack(stopping):
 				kit.Icon("text.bubble", theme.IconBar, theme.Secondary)
@@ -237,20 +199,44 @@ func ongoing(task func() Task, h Hands, still func()) {
 
 func same[T any](a, b []T) bool { return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b) }
 
-// ended 是完了的、没核对过的：为什么停在这里，之前做了什么，能接着做的给出接着做。
-func ended(t Task, h Hands) {
-	head(func() Task { return t }, h, func() {})
-	proofs(t)
-	done(t)
-	past(t, h)
-	switch t.Phase {
-	case Interrupted:
+// ended 是完了的，做成没做成都一样收成一行：是什么，怎么样了。证据、经过、下一步点开才有。
+// 只有断了的那种还等你说接不接着做，那一排按钮一直露着。
+func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
+	kit.EntryButton(theme.RowTall, t.Title+"，"+Word(t.Phase), func() { still(); open.Set(!open.Peek()) }, func() {
+		if t.Phase == Verified {
+			kit.Seal("长活 "+strconv.FormatInt(t.ID, 10), open.Get)
+		} else {
+			kit.Icon(kit.Task, theme.IconHead, theme.Secondary)
+		}
+	}, func() {
+		lines := func(most int) func() int {
+			return func() int {
+				if open.Get() {
+					return most
+				}
+				return 1
+			}
+		}
+		kit.Two(func() { ui.Text(t.Title).Style(theme.Headline, s.MaxLines(lines(3))) },
+			func() { kit.Plainly(Result(t)).Style(s.MaxLines(lines(6))) })
+		kit.Chevron(open.Get)
+	}).Description(Result(t)).Expanded(open)
+	ui.Show(open, func() {
+		proofs(t)
+		done(t)
+		past(t, h)
+		switch t.Phase {
+		case Verified:
+			keep(t, h)
+		case Failed:
+			again(t, h)
+		case Claimed:
+			recheck(t, h)
+		}
+	})
+	if t.Phase == Interrupted {
 		kit.Rule(theme.Lead)
 		resume(t, h)
-	case Failed:
-		again(t, h)
-	case Claimed:
-		recheck(t, h)
 	}
 }
 
@@ -285,6 +271,7 @@ func past(t Task, h Hands) {
 	kit.Rule(theme.Lead)
 	kit.EntryButton(theme.Row, look, func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
 		ui.Text(look).Style(theme.Body, theme.OneLine, s.Grow(1))
+		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 	})
 }
@@ -300,7 +287,7 @@ func resume(t Task, h Hands) {
 		kit.Tell("没接上", err)
 	}
 	if !t.Resumes {
-		kit.Entry(theme.Row, func() { kit.Icon("info.circle.fill", theme.IconBar, theme.Secondary) }, func() {
+		kit.Entry(theme.Row, func() {}, func() {
 			ui.Text("它不记得做到哪了，接着做会从头看起").Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
 		})
 		kit.Rule(theme.Lead)
@@ -343,9 +330,9 @@ func Wider(t Task) []int64 {
 // times 是 Wider 的几档，各是已经花掉的几倍。
 var times = [...]string{"多一半", "多一倍", "多两倍", "多四倍"}
 
-// proofs 是它交的话和证据。
+// proofs 是它交的证据。没核对上的，标题底下说的是哪样东西，它自己的话写在这里。
 func proofs(t Task) {
-	if t.Summary != "" {
+	if t.Phase == Claimed && t.Summary != "" && Result(t) != kit.Because(Word(t.Phase), t.Summary) {
 		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(t.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 	}
@@ -355,7 +342,7 @@ func proofs(t Task) {
 	}
 }
 
-// proof 是一条证据。核对过的打勾，没核对上的写出来。
+// proof 是一条证据，右端写核对上了没有。
 func proof(e Evidence) {
 	icon := map[string]string{"command": "terminal", "link": "link"}[e.Kind]
 	if icon == "" {
@@ -372,14 +359,11 @@ func proof(e Evidence) {
 				name.TruncateMiddle()
 			}
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
+		word := "没核对上"
 		if e.Verified {
-			kit.Icon(kit.Proved, theme.IconBar, theme.Good)
-		} else {
-			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-				kit.Icon("exclamationmark.circle", theme.IconNote, theme.Secondary)
-				ui.Text("没核对上").Style(theme.Note, theme.OneLine)
-			})
+			word = "已核对"
 		}
+		kit.Plainly(word).Style(s.Shrink(0))
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {
 			return e.Title + "，已核对"

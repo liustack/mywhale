@@ -56,7 +56,6 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				}
 				kit.Rule(theme.MD)
 				kit.Still(theme.Row, func() {
-					kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
 					ui.Text(why).Style(theme.Body, theme.Figures, s.MaxLines(3), s.Grow(1), s.MinWidth(0))
 				})
 			})
@@ -118,7 +117,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				}, nil), func(r row) int64 { return r.ID }, func(r row) {
 					ui.Column().Style(s.Width(s.Fill)).Children(func() {
 						if !r.first {
-							kit.Rule(theme.Lead)
+							kit.Rule(theme.MD)
 						}
 						once(r.Run, d.Now(), d.limit(now().Spec.Limit), look)
 					})
@@ -126,7 +125,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button("删掉例行任务…", kit.Danger, func() { d.Remove(ui.Untrack(now)) })
+			kit.Button("删掉例行任务…", kit.Plain, func() { d.Remove(ui.Untrack(now)) })
 		})
 	})
 }
@@ -193,31 +192,20 @@ func Late(stale time.Duration) string {
 	return kit.Span(stale) + "以内补一次"
 }
 
-// once 是做过的一次：怎么样，什么时候，多久。没做成的、没做的都照实说，快花到上限的也说。
+// once 是做过的一次：怎么样，什么时候，多久。没做成的、没做的都照实写，不带图标，快花到上限的也说。
 func once(r Run, now time.Time, limit int64, look func(task int64)) {
-	lead := func() {
-		switch r.Status {
-		case Running:
-			kit.Busy(theme.SpinSmall)
-		case Waiting:
-			kit.Icon("clock", theme.IconBar, theme.Secondary)
-		case Failed, Interrupted, OverLimit:
-			kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
-		case Expired, Overlapped:
-			kit.Icon("minus.circle", theme.IconBar, theme.Secondary)
-		default:
-			kit.Icon("checkmark", theme.IconBar, theme.Secondary)
-		}
-	}
 	line, under := cmp.Or(r.Line, word(r.Status)), brief(r, now, limit)
 	body := func() {
-		kit.Two(func() { ui.Text(line).Style(theme.Body, s.MaxLines(3)) }, func() { ui.Text(under).Style(theme.Note, theme.Figures, s.MaxLines(2)) })
+		kit.Two(func() { ui.Text(line).Style(theme.Body, s.MaxLines(3)) }, func() { kit.Plainly(under) })
+		if r.Status == Running {
+			kit.Busy(theme.SpinSmall)
+		}
 	}
 	if r.Task == 0 {
-		kit.Entry(theme.RowTall, lead, body).Role(ui.RoleGroup).Label(line + "，" + under)
+		kit.Still(theme.RowTall, body).Role(ui.RoleGroup).Label(line + "，" + under)
 		return
 	}
-	kit.EntryButton(theme.RowTall, line+"，"+under, func() { look(r.Task) }, lead, func() {
+	kit.Line(line+"，"+under, theme.RowTall, func() { look(r.Task) }, func() {
 		body()
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 	})

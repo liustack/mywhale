@@ -75,7 +75,7 @@ func (d *Desk) Dialogs() {
 		})
 		kit.Choices(func() {
 			kit.Button("取消", kit.Plain, func() { d.asking.Set(false) })
-			kit.Button("删掉", kit.Danger, func() { d.asking.Set(false); kit.Tell("没删掉", d.Book.Delete(r.ID)) })
+			kit.Delete("删掉", r.Title, func() { d.asking.Set(false); kit.Tell("没删掉", d.Book.Delete(r.ID)) })
 		})
 	})
 }

@@ -2,12 +2,14 @@ package kit_test
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/kit/kittest"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -51,7 +53,7 @@ func TestTheSignInAMarkIsWhite(t *testing.T) {
 	if !sfsymbols.Available() {
 		t.Skip("不是 macOS")
 	}
-	for name, ink := range map[string]s.Color{kit.Fault: theme.Bad, kit.Proved: theme.Good} {
+	for name, ink := range map[string]s.Color{"exclamationmark.circle.fill": theme.Bad, "checkmark.seal.fill": theme.Good} {
 		if n := count(shown(t, true, func() { kit.Icon(name, theme.IconHero, ink) }), white); n < 40 {
 			t.Errorf("%s 里只有 %d 个白点", name, n)
 		}
@@ -74,21 +76,53 @@ func TestLeadOfWhatWaitsIsSolid(t *testing.T) {
 		t.Skip("不是 macOS")
 	}
 	orange := [3]uint8{255, 146, 48}
-	for _, name := range []string{"questionmark.bubble", "pencil.line", "terminal", "eye.slash", kit.Skill, kit.Task} {
-		img := shown(t, true, func() { kit.Lead(name, theme.Waiting) })
+	for _, name := range []string{"questionmark.bubble", "pencil.line", "terminal", "eye.slash", kit.Skill, kit.Stuck} {
+		img := shown(t, true, func() { kit.Ask(name, "一件事", "", nil) })
 		if o, w := count(img, orange), count(img, white); o < 100 || w < 5 {
 			t.Errorf("%s 画出来 %d 个橙点 %d 个白点", name, o, w)
 		}
 	}
 }
 
-// 徽标在选中的行上只剩数，不在的时候是橙底。
-func TestBadgeLosesItsGroundOnTheChosenRow(t *testing.T) {
-	orange := [3]uint8{255, 141, 40}
-	badge := func(on bool) int {
-		return count(shown(t, false, func() { kit.Badge("6", func() bool { return on }) }), orange)
-	}
-	if off, on := badge(false), badge(true); off < 400 || on != 0 {
-		t.Errorf("平常 %d 个橙点，选中了 %d 个", off, on)
+// 每一处带颜色的标记画出来正好报一次，说清是哪种、哪件事。守着「一件事只报一次」的测试照它数，
+// 这里漏一声，那边就白守了。没颜色的一声不响。
+func TestEveryMarkReportsItselfOnce(t *testing.T) {
+	no, yes := func() bool { return false }, func() bool { return true }
+	for name, c := range map[string]struct {
+		draw func()
+		want []kit.Tone
+	}{
+		"在等你的标题": {func() { kit.Ask("terminal", "甲", "", nil) }, []kit.Tone{kit.Asks}},
+		"平常的标题":  {func() { kit.Head("terminal", "", nil) }, nil},
+		"红叹号":    {func() { kit.Warn("甲") }, []kit.Tone{kit.Alarm}},
+		"收不回的按钮": {func() { kit.Delete("删", "甲", func() {}) }, []kit.Tone{kit.Alarm}},
+		"平常的按钮":  {func() { kit.Button("删", kit.Plain, func() {}) }, nil},
+		"没点开的章":  {func() { kit.Seal("甲", no) }, nil},
+		"点开了的章":  {func() { kit.Seal("甲", yes) }, []kit.Tone{kit.Checked}},
+		"橙点":     {func() { kit.Dot("甲", func() kit.Tone { return kit.Asks }, no) }, []kit.Tone{kit.Asks}},
+		"蓝点":     {func() { kit.Dot("甲", func() kit.Tone { return kit.News }, no) }, []kit.Tone{kit.News}},
+		"选中行上的点": {func() { kit.Dot("甲", func() kit.Tone { return kit.Asks }, yes) }, []kit.Tone{kit.Asks}},
+		"头像上的圆": {func() {
+			ui.Box().Style(s.Size(theme.LG)).Draw(func(p *ui.Painter, r ui.Rect) { kit.PaintAsk(p, r, "甲") })
+		}, []kit.Tone{kit.Asks}},
+		"数":       {func() { kit.Tally("6", no) }, nil},
+		"照实写的一句话": {func() { kit.Plainly("没做成") }, nil},
+	} {
+		tt := ui.NewTesterWith(func() {
+			theme.Apply(ui.Current())
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(c.draw)
+		}, 90, 60, ui.TesterOptions{})
+		tt.Frame()
+		var got []kit.Tone
+		for _, f := range kittest.Flags(tt) {
+			if f.Of != "甲" {
+				t.Errorf("%s：说的是 %q", name, f.Of)
+			}
+			got = append(got, f.Tone)
+		}
+		tt.Close()
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s：报了 %v，应当是 %v", name, got, c.want)
+		}
 	}
 }

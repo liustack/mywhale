@@ -46,7 +46,7 @@ func TestJumpFindsEverything(t *testing.T) {
 	}{
 		{"1.4.md", "发布说明-1.4.md", func(d *desk) bool { return slices.Contains(d.world.Opened(), 801) }},
 		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool {
-			return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("读 2026-01 到 2026-08 的 212 份日志")
+			return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("中断了：到上限了")
 		}},
 		{"夜里的构建", "看夜里的构建", func(d *desk) bool { return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("要它做的") }},
 		{"没有这个词", "", nil},

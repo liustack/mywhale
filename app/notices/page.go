@@ -17,7 +17,12 @@ var details = map[Kind]string{
 // Page 是设置里的通知：哪几类要弹，系统没让弹的话去哪里打开。
 func Page(b Bell) *kit.Page {
 	at, blocked := ui.NewScrollState(), ui.NewSignal(b.Blocked())
-	return &kit.Page{Title: func() string { return "通知" }, Trouble: blocked.Get, Follow: func() {
+	return &kit.Page{Title: func() string { return "通知" }, Trouble: func() string {
+		if blocked.Get() {
+			return "弹不出"
+		}
+		return ""
+	}, Follow: func() {
 		c := ui.Current()
 		again := func() { c.Post(func() { blocked.Set(b.Blocked()) }) }
 		ui.OnCleanup(b.Watch(again))

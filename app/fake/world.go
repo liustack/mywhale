@@ -90,7 +90,7 @@ type reply struct {
 	stop  int // 大于 0 是正在停，数到 0 就停下
 }
 
-// New 用 now 当时钟造一个世界，里面已经有各种状态的鲸鱼。history 是主鲸鱼的旧消息条数。
+// New 用 now 当时钟造一个世界，各种状态都凑齐了，给测试和样图用。平常的一天是 Calm。history 是主鲸鱼的旧消息条数。
 func New(now func() time.Time, history int) *World {
 	w := Empty(now)
 	w.seed(history)
@@ -149,6 +149,22 @@ func (w *World) Run(ctx context.Context) {
 			w.Step()
 		}
 	}
+}
+
+// Overrule 演示你批准了却没做成的那一种，是应用里少数几件要喊一声的事。
+func (w *World) Overrule(whale int64) {
+	w.mu.Lock()
+	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeAlarm, Text: "你批准了，DeepSeek Harness 却没让它做", Detail: "运行 make release-check"})
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+}
+
+// Alter 改一头鲸鱼此刻的样子。
+func (w *World) Alter(whale int64, change func(k *whales.Whale)) {
+	w.mu.Lock()
+	change(w.whale(whale))
+	w.mu.Unlock()
+	w.changed()
 }
 
 // Finish 让一头鲸鱼显示成做完了，你还没看。

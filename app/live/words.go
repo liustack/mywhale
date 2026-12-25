@@ -133,9 +133,9 @@ func notice(e *chat.Entry, m engine.Message) {
 			e.Notice, e.Text, e.Cut = chat.NoticeInfo, "写到长度上限，停在这里了", true
 		}
 	case engine.NoticeOverruled:
-		e.Notice, e.Text, e.Detail = chat.NoticeError, "你批准了，DeepSeek Harness 却没让它做", deed(n.Detail)
+		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, "你批准了，DeepSeek Harness 却没让它做", deed(n.Detail)
 	case engine.NoticeUnapproved:
-		e.Notice, e.Text, e.Detail = chat.NoticeError, "没经你同意就动手了，已经叫停", deed(n.Detail)
+		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, "没经你同意就动手了，已经叫停", deed(n.Detail)
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
 		e.Notice = chat.NoticeError
 	case engine.NoticePreApproved:

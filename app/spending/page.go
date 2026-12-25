@@ -90,24 +90,18 @@ func today(of func() Today, o Around, raise func()) {
 					return bare(t.Spent) + "，上限 " + kit.Tokens(t.Limit)
 				}).Style(theme.Note, theme.Figures)
 			})
-			kit.MeterIn(func() float64 {
+			kit.Meter(func() float64 {
 				t := of()
 				if t.Limit <= 0 {
 					return 0
 				}
 				return min(float64(t.Spent)/float64(t.Limit), 1)
-			}, func() s.Color {
-				if out() {
-					return theme.Bad
-				}
-				return theme.Accent
 			}).Label("今天用了上限的几成")
 			ui.Show(func() bool { return of().Guessed > 0 }, func() {
 				ui.Text("有几次没做完，花了多少是估的，往多里算。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
 			})
 			ui.Show(out, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
-					kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 					ui.Text("花到上限了，你没看着的活先不往下做。等到明天，或者").Style(theme.Note, s.TextColor(theme.Label), s.MinWidth(0))
 					kit.Button("调高上限", kit.Quiet, raise)
 				})
@@ -268,14 +262,8 @@ func limit(title string, get func() int64, set func(int64) error, worth func(lim
 	}
 	kit.Still(theme.RowTall, func() {
 		kit.Two(func() { ui.Text(title).Style(theme.Body) }, func() {
-			ui.Show(func() bool { return wrong.Get() != "" }, func() {
-				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Role(ui.RoleAlert).Children(func() {
-					kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-					ui.Text(wrong).Style(theme.Note, s.TextColor(theme.Label))
-				})
-			}, func() {
-				ui.Show(func() bool { return told() != "" }, func() { ui.Text(told).Style(theme.Note, theme.Figures) })
-			})
+			kit.Refused(wrong)
+			ui.Show(func() bool { return wrong.Get() == "" && told() != "" }, func() { ui.Text(told).Style(theme.Note, theme.Figures) })
 		})
 		f := kit.Field(text, "").OnSubmit(settle).OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEscape {

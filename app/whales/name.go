@@ -110,9 +110,7 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 					f.AutoFocus()
 				}
 			})
-			ui.Show(func() bool { return failed.Get() != "" }, func() {
-				ui.Text(failed).Style(theme.Note, s.TextColor(theme.BadInk)).Role(ui.RoleAlert)
-			})
+			kit.Refused(failed)
 		})
 		kit.Choices(func() {
 			kit.Button("取消", kit.Plain, func() { n.Open.Set(false) })

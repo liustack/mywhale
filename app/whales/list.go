@@ -20,6 +20,8 @@ type Roster struct {
 	// Need 说一头鲸鱼在等你做什么，空着就是没在等。Stuck 说挡住它的是什么。
 	Need  func(id int64) string
 	Stuck func(Whale) string
+	// Wants 报告它被卡住以后是不是要你给一样东西。会自己好的（断了网）不算在等你。
+	Wants func(Whale) bool
 	// Doubt 说它最新那句「做完了」里有什么没核对上，空着就是没有。
 	Doubt func(Whale) string
 	// Leaving 是正在删的那几头，删完才从列表里走。
@@ -52,24 +54,21 @@ func (k Whale) Line() string {
 	return k.Duty
 }
 
-// under 是列表里名字下面那一行，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，近况。
-// 不点进去就知道轻重。
-func (r *Roster) under(k Whale) (line string, stuck bool) {
+// Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，近况。
+// 左栏、胶囊、搜索说的都是它，不点进去就知道轻重。
+func (r *Roster) Under(k Whale) string {
 	switch {
 	case r.Leaving.Get()[k.ID]:
-		return "正在删", false
+		return "正在删"
 	case r.Need(k.ID) != "":
-		return r.Need(k.ID), false
+		return r.Need(k.ID)
 	case k.State == Blocked:
-		return r.Stuck(k), true
+		return r.Stuck(k)
 	case !k.State.Busy() && r.Doubt(k) != "":
-		return r.Doubt(k), false
+		return r.Doubt(k)
 	}
-	return k.Line(), false
+	return k.Line()
 }
-
-// Under 是一头鲸鱼此刻的一句话。左栏、胶囊、搜索说的都是它。
-func (r *Roster) Under(k Whale) string { line, _ := r.under(k); return line }
 
 // Busy 报告它是不是正在想或正在干活。
 func (st State) Busy() bool { return st == Thinking || st == Working }
@@ -166,7 +165,7 @@ func (r *Roster) Looks() []Look {
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
 // 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行，键盘在这一列时是强调色底，
-// 字和圆点都反白，键盘在别处时是灰底，字照旧。
+// 字和圆点都反白，键盘在别处时是灰底，字照旧。近况那行不管轻重都是次要色，轻重看圆点。
 func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	ink := func(usual s.Color) func() s.Color {
 		return func() s.Color {
@@ -176,7 +175,6 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 			return usual
 		}
 	}
-	stuck := ui.NewMemo(func() bool { _, bad := r.under(k.Get()); return bad })
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(at.Selected, at.Focused)), s.Opacity(func() float32 {
 		if leaving() {
@@ -199,28 +197,11 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 				ui.Text(func() string { return kit.When(k.Get().LastAt, r.Now()) }).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0), s.TextColor(ink(theme.Secondary)))
 			})
 			// 没有近况的不留空行，名字居中。
-			ui.Show(func() bool { line, _ := r.under(k.Get()); return line != "" || dot(k.Get()) != none }, func() {
+			ui.Show(func() bool { return r.Under(k.Get()) != "" || r.dot(k.Get()) != 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					ui.Text(func() string { line, _ := r.under(k.Get()); return line }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
-						switch {
-						case stuck.Get(), r.Need(k.Get().ID) != "" && !leaving():
-							return ink(theme.Label)()
-						}
-						return ink(theme.Secondary)()
-					}))
-					// 右端一个记号：卡住了是红的叹号，不然才轮到圆点。
-					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Focused()} }, func(on [2]bool) {
-						if on[0] {
-							kit.Icon(kit.Fault, theme.IconNote, ui.Untrack(ink(theme.Bad)))
-						}
-					})
-					ui.Show(func() bool { return dot(k.Get()) != none && !stuck.Get() }, func() {
-						kit.Dot(func() s.Color {
-							if dot(k.Get()) == waits {
-								return ink(theme.Waiting)()
-							}
-							return ink(theme.Unseen)()
-						})
+					ui.Text(func() string { return r.Under(k.Get()) }).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextColor(ink(theme.Secondary)))
+					ui.Show(func() bool { return r.dot(k.Get()) != 0 }, func() {
+						kit.Dot(k.Peek().Name, func() kit.Tone { return r.dot(k.Get()) }, at.Focused)
 					})
 				})
 			})
@@ -228,22 +209,15 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	})
 }
 
-type mark uint8
-
-const (
-	none mark = iota
-	waits
-	unread
-)
-
-func dot(k Whale) mark {
+// dot 是一行右端的那个圆点，没有就是 0。在等你的压过有新的，一行只有一个。
+func (r *Roster) dot(k Whale) kit.Tone {
 	switch {
-	case k.Waiting > 0:
-		return waits
+	case k.Waiting > 0 || k.State == Blocked && r.Wants(k):
+		return kit.Asks
 	case k.Unread+k.Aside.Unread > 0 || k.State == Done:
-		return unread
+		return kit.News
 	}
-	return none
+	return 0
 }
 
 // Describe 是读屏念的一整行。
@@ -258,7 +232,7 @@ func (r *Roster) Describe(k Whale) string {
 	if k.Aside.Unread > 0 {
 		out += "，消息串里 " + strconv.Itoa(k.Aside.Unread) + " 条没看"
 	}
-	if line, _ := r.under(k); line != "" && line != StateName(k.State) {
+	if line := r.Under(k); line != "" && line != StateName(k.State) {
 		out += "。" + line
 	}
 	return out

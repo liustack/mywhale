@@ -1,6 +1,7 @@
 package routines
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"time"
@@ -28,14 +29,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 				kit.Line(r.Title+"，"+r.When, theme.RowTall, func() { show(r.ID) }, func() {
 					kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
 						ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
-							if why == "" {
-								ui.Text(r.When).Style(theme.Note, theme.OneLine)
-								return
-							}
-							ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-								kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-								ui.Text(why).Style(theme.Note, theme.Figures, s.MaxLines(2), s.MinWidth(0))
-							})
+							kit.Plainly(cmp.Or(why, r.When))
 						})
 					})
 				}).Style(s.Padding(theme.SM, theme.ToggleWidth+2*theme.MD, theme.SM, theme.MD)).Description(func() string { return bad(now(), d.Now()) }).ContextMenu(func(m *ui.Menu) { d.menu(m, r) })

@@ -75,11 +75,20 @@ func (k *Sockets) lost(id int64) (lost, partly int) {
 	return lost, partly
 }
 
-func (k *Sockets) sick(browser bool) bool {
-	return slices.ContainsFunc(k.all(), func(c Connector) bool {
-		lost, partly := k.lost(c.ID)
-		return c.Browser == browser && (c.Trial == Broken || lost+partly > 0)
-	})
+// sick 用几个字说连接器或浏览器有什么没好，好好的就是空的。
+func (k *Sockets) sick(browser bool) (word string) {
+	for _, c := range k.all() {
+		if c.Browser != browser {
+			continue
+		}
+		switch lost, partly := k.lost(c.ID); {
+		case c.Trial == Broken || lost > 0:
+			return kit.Unreachable
+		case partly > 0:
+			word = "少工具"
+		}
+	}
+	return word
 }
 
 // Page 是连接器那一页。
@@ -93,7 +102,7 @@ func (k *Sockets) Page() *kit.Page {
 			return "连接器"
 		},
 		Follow: func() { k.beat.Follow(k.rack.Watch) },
-		Deep:   inside, Back: func() { k.Show(0) }, Trouble: func() bool { return k.sick(false) },
+		Deep:   inside, Back: func() { k.Show(0) }, Trouble: func() string { return k.sick(false) },
 		Action: func() {
 			ui.Show(inside, func() {
 				kit.Button("编辑…", kit.Plain, func() {
@@ -160,15 +169,15 @@ func (k *Sockets) trial(c Connector) kit.Mark {
 	case Works:
 		switch lost, partly := k.lost(c.ID); {
 		case lost > 0:
-			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable, Bad: true}
+			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable}
 		case partly > 0:
-			return kit.Mark{Text: kit.Count1(partly) + " 头少几个工具", Bad: true}
+			return kit.Mark{Text: kit.Count1(partly) + " 头少几个工具"}
 		}
 		return kit.Mark{Text: kit.Count1(len(c.Tools)) + " 个工具"}
 	case Trying:
 		return kit.Mark{Text: "正在试", Busy: true}
 	case Broken:
-		return kit.Mark{Text: kit.Unreachable, Bad: true}
+		return kit.Mark{Text: kit.Unreachable}
 	}
 	return kit.Mark{Text: "还没试"}
 }
@@ -229,7 +238,7 @@ func (k *Sockets) mark(u Use) kit.Mark {
 	case Held: // 试连成功才给它
 		c, _ := k.find(u.Connector)
 		if c.Trial == Broken {
-			return kit.Mark{Text: kit.Unreachable, Bad: true}
+			return kit.Mark{Text: kit.Unreachable}
 		}
 		return kit.Mark{Text: kit.NotInForce}
 	case Empty:
@@ -237,13 +246,13 @@ func (k *Sockets) mark(u Use) kit.Mark {
 	case Waiting:
 		return kit.Mark{Text: kit.NextTalk}
 	case Partly:
-		return kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Bad: true, Raw: u.Detail, Why: "用不了：" + strings.Join(u.Missing, "、")}
+		return kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Raw: u.Detail, Why: "用不了：" + strings.Join(u.Missing, "、")}
 	case Lost:
 		why := u.Why
 		if why == "" {
 			why = "它不会自己重连，要再试连一次"
 		}
-		return kit.Mark{Text: kit.Unreachable, Bad: true, Raw: u.Detail, Why: why}
+		return kit.Mark{Text: kit.Unreachable, Raw: u.Detail, Why: why}
 	}
 	return kit.Mark{}
 }
@@ -291,7 +300,7 @@ func (k *Sockets) open(id int64) {
 		kit.Group("开给哪些鲸鱼", "", func() { k.sharing(id, true).View() })
 		k.tools(id, false)
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button("删掉连接器…", kit.Danger, func() { k.doom(id) })
+			kit.Button("删掉连接器…", kit.Plain, func() { k.doom(id) })
 		})
 	})
 }
@@ -323,7 +332,7 @@ func (k *Sockets) status(id int64) {
 		case Trying:
 			m.Text, m.Busy, m.Why = "正在试", true, "第一次用要下载一点东西，几分钟都正常。"
 		case Broken:
-			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, true, c.Why, c.Detail
+			m.Text, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, c.Why, c.Detail
 		default:
 			m.Text = "还没试"
 		}
@@ -380,7 +389,7 @@ func (k *Sockets) farewell(panel ui.Element) {
 	})
 	kit.Choices(func() {
 		kit.Button("取消", kit.Plain, func() { k.doomed.Set(false) })
-		kit.Button("删掉", kit.Danger, func() {
+		kit.Delete("删掉", c.Title, func() {
 			k.doomed.Set(false)
 			if err := k.rack.Delete(c.ID); err != nil {
 				kit.Tell("没删掉", err)

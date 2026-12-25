@@ -33,7 +33,6 @@ type Kind uint8
 const (
 	Plain     Kind = iota // 灰底
 	Prominent             // 强调色底。一张卡片、一个窗口最多一颗，只在右端，永远是「让它往下走」
-	Danger                // 收不回的，灰底红字，不做默认
 	Quiet                 // 没有底的链接色文字，只跟在一句话后面
 )
 
@@ -43,16 +42,17 @@ func Button(label string, k Kind, do func()) ui.Element {
 	switch k {
 	case Prominent:
 		rest, held, ink = Lit(), theme.Pushed, theme.OnAccent
-	case Danger:
-		ink = theme.BadInk
 	case Quiet:
 		return textButton(label, do)
 	}
-	b := ui.ButtonBase().Label(label).OnClick(do).Style(
+	return button(label, rest, held, func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) }, do)
+}
+
+func button(label string, rest func() s.Color, held s.Color, words, do func()) ui.Element {
+	return ui.ButtonBase().Label(label).OnClick(do).Style(
 		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.ButtonInset), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Background(rest), s.Pressed(s.Background(held)), s.Disabled(s.Background(theme.Fill))) // 按不了的主按钮和别的一样灰，系统也这样
-	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) })
-	return b
+		s.Background(rest), s.Pressed(s.Background(held)), s.Disabled(s.Background(theme.Fill))). // 按不了的主按钮和别的一样灰，系统也这样
+		Children(words)
 }
 
 // Lit 是主按钮的底：强调色，窗口退到后面时和普通按钮一样。
@@ -200,16 +200,6 @@ func Card(fn func()) ui.Element {
 	return c
 }
 
-// Head 是卡片的标题行：图标、标题，右端可以有一点信息。
-func Head[V ui.StringValue](icon string, ink s.Color, title V, right func()) ui.Element {
-	return Entry(theme.RowHead, func() { Lead(icon, ink) }, func() {
-		ui.Text(title).Style(theme.Headline, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
-		if right != nil {
-			right()
-		}
-	})
-}
-
 // Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。
 func Entry(height float32, lead, fn func()) ui.Element {
 	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
@@ -297,22 +287,17 @@ func Foot(fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowTall)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
 }
 
-// Meter 是一条细进度。小于 0 是说不准，画一段来回走的。
+// Meter 是一条细进度，满了也还是这个颜色，超没超由旁边的字说。
 func Meter(now func() float64) ui.Element {
-	return MeterIn(now, func() s.Color { return theme.Accent })
-}
-
-// MeterIn 同 Meter，ink 说这会儿是什么颜色。
-func MeterIn(now func() float64, ink func() s.Color) ui.Element {
 	el := ui.Box().Style(s.Width(s.Fill), s.Height(theme.XS)).Role(ui.RoleProgress)
 	at := ui.AnimateTo(func() float32 { return float32(max(now(), 0)) }, theme.Slide)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, theme.Fill, r.H/2)
 		if v := at.Peek(); v > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, ui.Untrack(ink), r.H/2)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, theme.Accent, r.H/2)
 		}
 	})
-	ui.Effect(func() { at.Get(); ink(); el.Repaint() })
+	ui.Effect(func() { at.Get(); el.Repaint() })
 	return el
 }
 
@@ -394,9 +379,6 @@ func Toasts(place s.Attr) {
 	}, func(t ui.ToastParts) {
 		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.SM), s.MinHeight(theme.Pt(theme.Toast)), s.MaxWidth(s.Fill), s.Padding(theme.SM, theme.PanelInset), Arrive)
 		t.Root.Children(func() {
-			if t.Type == "error" {
-				Icon(Fault, theme.IconBar, theme.Bad)
-			}
 			ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.MinWidth(0))
 			if t.Description != "" {
 				ui.Text(t.Description).Style(theme.Note, theme.OneLine, s.MinWidth(0))
@@ -412,7 +394,7 @@ func Toasts(place s.Attr) {
 // Tell 把没做成的事说给用户，成了就什么都不说。只在事件里叫。
 func Tell(title string, err error) {
 	if err != nil {
-		ui.Current().AddToast(ui.Toast{Title: title, Description: err.Error(), Type: "error"})
+		ui.Current().AddToast(ui.Toast{Title: title, Description: err.Error()})
 	}
 }
 

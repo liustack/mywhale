@@ -82,8 +82,8 @@ final class Posing: NSWindow {
     @objc func _hasActiveAppearance() -> Bool { true }
 }
 
-// Side is a sidebar with the rows of the scene: a count as it comes, one the
-// app made stand out, and the chosen row.
+// Side is a sidebar with the rows of the scene: a count as it comes, and the
+// chosen row.
 struct Side: View {
     let rows: [Cell]
     @State var chosen: String?
@@ -91,7 +91,6 @@ struct Side: View {
         List(selection: $chosen) {
             ForEach(rows, id: \.id) { c in
                 Label("收件箱", systemImage: c.symbol!).badge(Int(c.text ?? "") ?? 0)
-                    .badgeProminence(c.state == "strong" || c.state == "chosen" ? .increased : .standard)
             }
         }
         .listStyle(.sidebar)

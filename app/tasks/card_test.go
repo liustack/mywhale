@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/kit/kittest"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/theme"
 )
@@ -92,14 +94,18 @@ func TestEveryStateOfATask(t *testing.T) {
 		fake.TaskSurvey:  {[]string{"在读第 14 份", "在做 · 1 小时 31 分钟"}, []string{"停下这件长活", "看经过"}, []string{"接着做"}},
 		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这件长活", "拒绝", "批准"}, []string{"通过", "退回"}},
 		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}, []string{"再停一次"}, []string{"接着做", "停下这件长活"}},
-		fake.TaskClaimed: {[]string{"它说做完了 · 1 小时", "没找到这个文件", "没核对上"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
-		fake.TaskFailed:  {[]string{"没做成 · 17 分钟", "对账单加了密码，打不开"}, []string{"看经过", "给它一份新的…"}, []string{"接着做", "再做一次"}},
-		fake.TaskStopped: {[]string{"已停 · 1 小时", "你让它停了", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
-		fake.TaskSpent:   {[]string{"中断了 · 2 小时", "到上限了", "写 归类.csv"}, []string{"不做了", "放宽上限"}, []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
+		fake.TaskClaimed: {[]string{"它说做完了：README.en.md 没核对上", "1 小时", "没找到这个文件", "全文译完，保留了原来的小标题"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
+		fake.TaskFailed:  {[]string{"没做成：对账单加了密码，打不开", "17 分钟"}, []string{"看经过", "给它一份新的…"}, []string{"接着做", "再做一次"}},
+		fake.TaskStopped: {[]string{"已停", "1 小时", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
+		fake.TaskSpent:   {[]string{"中断了：到上限了", "2 小时", "写 归类.csv"}, []string{"不做了", "放宽上限"}, []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
 		fake.TaskLost:    {[]string{"停之前还没动手", "它不记得做到哪了，接着做会从头看起"}, []string{"不做了", "接着做"}, []string{"放宽上限"}},
 	} {
 		for _, dark := range []bool{false, true} {
-			tt, _ := card(t, &hands{}, seeded(id), dark)
+			k := seeded(id)
+			tt, _ := card(t, &hands{}, k, dark)
+			if k.Phase.Over() { // 完了的收成一行，点开才有这些
+				press(t, tt, k.Title+"，"+tasks.Word(k.Phase))
+			}
 			shoot(t, tt, "task-"+string(seeded(id).Phase)+"-"+string(rune('0'+id%10)), dark)
 			for _, w := range c.says {
 				if !tt.HasText(w) {
@@ -116,6 +122,48 @@ func TestEveryStateOfATask(t *testing.T) {
 					t.Errorf("%d：不该有「%s」", id, w)
 				}
 			}
+		}
+	}
+}
+
+// 完了的只占一行，说清怎么样了，一处颜色都没有。断了的那种还等你说接不接着做，按钮一直露着。
+// 核对过的点开看证据，那时章才是绿的。
+func TestWhatIsOverTakesOneLine(t *testing.T) {
+	for id, c := range map[int64]struct {
+		says    string
+		buttons []string
+		open    []kit.Tone
+	}{
+		fake.TaskRelease: {"已核对：7 个修复逐条列出，数字都来自测试报告", nil, []kit.Tone{kit.Checked}},
+		fake.TaskClaimed: {"它说做完了：README.en.md 没核对上", nil, nil},
+		fake.TaskFailed:  {"没做成：对账单加了密码，打不开", nil, nil},
+		fake.TaskStopped: {"已停", nil, nil},
+		fake.TaskSpent:   {"中断了：到上限了", []string{"不做了", "放宽上限"}, nil},
+		fake.TaskLost:    {"中断了：应用关过一次，做到一半断了", []string{"不做了", "接着做"}, nil},
+	} {
+		k := seeded(id)
+		tt, _ := card(t, &hands{}, k, false)
+		line := k.Title + "，" + tasks.Word(k.Phase)
+		if !tt.HasText(c.says) {
+			t.Errorf("%d：说的是 %q", id, tt.Texts())
+		}
+		for _, b := range []string{"不做了", "接着做", "放宽上限", "看经过", "再做一次", "让它再查一遍"} {
+			if _, ok := tt.AccessNamed(b); ok != slices.Contains(c.buttons, b) {
+				t.Errorf("%d：收着的时候「%s」在不在：%v", id, b, ok)
+			}
+		}
+		tones := func() (out []kit.Tone) {
+			for _, f := range kittest.Flags(tt) {
+				out = append(out, f.Tone)
+			}
+			return out
+		}
+		if got := tones(); len(got) > 0 {
+			t.Errorf("%d：收着的时候有带颜色的标记 %v", id, got)
+		}
+		press(t, tt, line)
+		if got := tones(); !slices.Equal(got, c.open) {
+			t.Errorf("%d：点开以后带颜色的是 %v，应当是 %v", id, got, c.open)
 		}
 	}
 }
@@ -194,12 +242,14 @@ func TestWhatComesNext(t *testing.T) {
 	h := &hands{}
 	k := seeded(fake.TaskFailed)
 	tt, _ := card(t, h, k, false)
+	press(t, tt, "核对 12 月的账，没做成")
 	press(t, tt, "给它一份新的…")
 	if !strings.Contains(h.given, "核对 12 月的账") || len(h.said) != 0 {
 		t.Errorf("写进输入框的是 %q，发出去的是 %q", h.given, h.said)
 	}
 	k.Summary = "网断了三次"
 	tt, _ = card(t, h, k, false)
+	press(t, tt, "核对 12 月的账，没做成")
 	press(t, tt, "再做一次")
 	if len(h.said) != 1 || !strings.Contains(h.said[0], "核对 12 月的账") {
 		t.Fatalf("说的是 %q", h.said)
@@ -208,6 +258,7 @@ func TestWhatComesNext(t *testing.T) {
 		t.Error("说过了还能再按")
 	}
 	tt, _ = card(t, h, seeded(fake.TaskClaimed), false)
+	press(t, tt, "把 README 译成英文，它说做完了")
 	press(t, tt, "让它再查一遍")
 	if len(h.said) != 2 || !strings.Contains(h.said[1], "README.en.md（没找到这个文件）") {
 		t.Errorf("说的是 %q", h.said)

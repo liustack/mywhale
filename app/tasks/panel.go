@@ -49,24 +49,16 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 					ui.Text(kit.When(at, now())).Style(theme.Note, theme.Figures, s.Shrink(0))
 				})
 			}, func() {
-				icon, ink := Mark(t.Phase)
-				word := Word(t.Phase)
-				if len(t.Left) > 0 {
-					icon, ink, word = kit.Fault, theme.Bad, "停不掉，还在跑"
-				} else if t.Phase == Running {
-					line := t.Doing
-					if t.Stopping {
-						line = "正在停"
-					} else if line == "" {
-						line = Word(t.Phase)
-					}
-					ui.Text(line).Style(theme.Note, theme.OneLine)
-					return
+				line := Word(t.Phase)
+				switch {
+				case len(t.Left) > 0:
+					line = "停不掉，还在跑"
+				case t.Stopping:
+					line = "正在停"
+				case t.Phase == Running && t.Doing != "":
+					line = t.Doing
 				}
-				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					kit.Icon(icon, theme.IconNote, ink)
-					ui.Text(word).Style(theme.Note, theme.OneLine)
-				})
+				kit.Plainly(line).Style(theme.OneLine)
 			})
 		})
 	})

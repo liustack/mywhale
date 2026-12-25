@@ -90,7 +90,7 @@ func (d *Desk) answer(now update.Status) {
 }
 
 func (d *Desk) fail(title string, err error) {
-	d.c.AddToast(ui.Toast{Title: title, Description: plain(err).Error(), Type: "error"})
+	d.c.AddToast(ui.Toast{Title: title, Description: plain(err).Error()})
 }
 
 // CanCheck 报告这里能不能更新。放错了地方的也算能，点了会说挪到哪。
@@ -183,7 +183,7 @@ func (d *Desk) Pill(roomy func() bool) {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 				switch k {
 				case ready:
-					kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Accent)
+					kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Label)
 				case fetching:
 					kit.Ring(func() float64 { return share(d.status.Get()) })
 				default:

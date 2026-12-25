@@ -20,6 +20,7 @@ func TestLook(t *testing.T) {
 		do    func(d *desk)
 	}{
 		"main":     {},
+		"ledger":   {saved: app.Saved{Whale: fake.Ledger}},
 		"approval": {saved: app.Saved{Whale: fake.Writer}},
 		"largest":  {saved: app.Saved{TextSize: 20}},
 		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},

@@ -85,6 +85,7 @@ const (
 	NoticeStopped NoticeKind = "stopped" // 你让它停了
 	NoticeOffline NoticeKind = "offline"
 	NoticeError   NoticeKind = "error"
+	NoticeAlarm   NoticeKind = "alarm" // 批准了却没做，没同意就做了
 	NoticeInfo    NoticeKind = "info"
 )
 

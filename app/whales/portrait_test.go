@@ -81,7 +81,7 @@ func TestNewWhalesPickWatersNobodyUses(t *testing.T) {
 	}
 }
 
-// 大头像右上角的小标：在等你是橙的，被卡住是红的，忙完了没有。
+// 大头像右上角的小标：在等你和被卡住都是橙的，忙完了没有，什么时候都没有红的。
 func TestTheBigFaceWearsWhatItsWhaleNeeds(t *testing.T) {
 	colored := func(st whales.State, near color.RGBA) (n int) {
 		tt := ui.NewTester(func() {
@@ -107,7 +107,7 @@ func TestTheBigFaceWearsWhatItsWhaleNeeds(t *testing.T) {
 	for _, c := range []struct {
 		st          whales.State
 		orange, red bool
-	}{{whales.Waiting, true, false}, {whales.Blocked, false, true}, {whales.Done, false, false}} {
+	}{{whales.Waiting, true, false}, {whales.Blocked, true, false}, {whales.Done, false, false}} {
 		if o, r := colored(c.st, orange) > 80, colored(c.st, red) > 80; o != c.orange || r != c.red {
 			t.Errorf("%s：橙标 %v，红标 %v", c.st, o, r)
 		}

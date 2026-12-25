@@ -14,13 +14,13 @@ func semantic(light, dark, strongLight, strongDark string) s.Color {
 	return s.HighContrast(pair(light, dark), pair(strongLight, strongDark))
 }
 
-// 有含义的颜色，都是系统的语义色。只画图标、圆点、徽标，写字用底下的 Ink 或 Label。
+// 有含义的颜色，都是系统的语义色。只有 kit 里的标记能用，写字用底下的 Ink 或 Label。
 var (
 	Waiting = semantic("#ff8d28", "#ff9230", "#c55300", "#ffa056") // systemOrange，在等你
 	Good    = semantic("#34c759", "#30d158", "#008932", "#4ad968") // systemGreen，核对过了
-	Bad     = semantic("#ff383c", "#ff4245", "#e9152d", "#ff6165") // systemRed，出了错要你处理
+	Bad     = semantic("#ff383c", "#ff4245", "#e9152d", "#ff6165") // systemRed，批准了却没做、没同意就做了、会删东西的那一下
 	Unseen  = semantic("#0088ff", "#0091ff", "#1e6ef4", "#5cb8ff") // systemBlue，有新的。不跟强调色，不然强调色选了橙就和「在等你」分不开
-	OnMark  = s.RGB(255, 255, 255)                                 // 写在橙、绿、红上面的字和记号，深色里也是白的
+	OnMark  = s.RGB(255, 255, 255)                                 // 橙、绿、红里面的记号，深色里也是白的
 )
 
 // 拿来写字的红和绿：差异的增减，删掉一类按钮上的字。平常那档颜色写小字看不清，用系统给增强对比度的那档。
@@ -63,14 +63,10 @@ var SideRest = ink(0.165, 0.255)
 
 // 标记的大小，照系统量的。
 const (
-	Dot        float32 = 8  // 圆点
-	Badge      float32 = 18 // 带数字的徽标最窄多宽，正好放一个数
-	BadgeTall  float32 = 17
-	BadgeInset float32 = 4
-	BadgeText  float32 = 10
-	BadgeLine  float32 = 1.5 // 这一行多高，是字体自身行高的倍数，数正好在 17 高的中间
-	Spinner    float32 = 16  // 转圈，系统的小号
-	SpinSmall  float32 = 10  // 11 号字旁边的，系统的迷你号
+	Dot       float32 = 8  // 圆点
+	Pluck     float32 = 18 // 附件角上那颗去掉的叉
+	Spinner   float32 = 16 // 转圈，系统的小号
+	SpinSmall float32 = 10 // 11 号字旁边的，系统的迷你号
 )
 
 // 转圈照系统的：八根，一圈 0.8 秒，领头的最深，跟在后面的匀着淡下去。

@@ -110,7 +110,7 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	}
 
 	d.tap(t, "技能")
-	if !d.HasText("没生效，没装上") {
+	if !d.HasText("没生效：没装上") {
 		t.Error("没说为什么没生效")
 	}
 	flip("发布前检查")
@@ -270,6 +270,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 
 	d = open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d.tap(t, "核对 12 月的账，没做成")
 	d.tap(t, "给它一份新的…")
 	if d.holds() != "跟账房说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Ledger) == "" {
 		t.Errorf("焦点在 %q", d.holds())

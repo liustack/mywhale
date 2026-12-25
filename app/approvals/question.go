@@ -219,7 +219,7 @@ func asking(q Question, rs *Replies) {
 		}
 	}
 	typing := ui.NewSignal(false)
-	kit.Head("questionmark.bubble", theme.Waiting, q.Ask, nil)
+	kit.Ask("questionmark.bubble", "提问 "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
 	kit.Rule(theme.Lead)
 	for i, o := range q.Options {
 		height := theme.RowTall

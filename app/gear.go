@@ -78,7 +78,7 @@ func (w *Window) skillsOf(whale int64) func() hand {
 				case skills.Waiting:
 					x.why = kit.NextTalk
 				case skills.Failed:
-					x.why, x.short, x.raw, x.bad = because(kit.NotInForce, u.Why), kit.NotInForce, u.Detail, true
+					x.why, x.short, x.raw, x.bad = kit.Because(kit.NotInForce, u.Why), kit.NotInForce, u.Detail, true
 				}
 			}
 			out.all = append(out.all, x)
@@ -108,7 +108,7 @@ func (w *Window) draftItem(d skills.Draft) item {
 	case skills.Writing:
 		x.why, x.short, x.busy, x.menu = "正在写", "正在写", true, drop("不写了")
 	case skills.Unformed:
-		x.why, x.short, x.bad, x.menu = "没写成，"+d.Why, "没写成", true, drop("不要了")
+		x.why, x.short, x.bad, x.menu = kit.Because("没写成", d.Why), "没写成", true, drop("不要了")
 	case skills.Ready:
 		x.why, x.short, x.waits, x.do = "写好了，等你收下", "等你收下", true, func() { w.toDraft(d) }
 	}
@@ -173,18 +173,10 @@ func (w *Window) toolsOf(whale int64) func() hand {
 	}
 }
 
-// because 先说是哪一种，再说为什么。
-func because(what, why string) string {
-	if why == "" {
-		return what
-	}
-	return what + "，" + why
-}
-
 // tell 说一个连接器在这头鲸鱼这里怎么样。好好的就什么都不说。
 func (x *item) tell(c connectors.Connector, u connectors.Use) {
 	x.on, x.raw = u.State != connectors.Off, u.Detail
-	broken := func(why string) { x.why, x.short, x.bad = because(kit.Unreachable, why), kit.Unreachable, true }
+	broken := func(why string) { x.why, x.short, x.bad = kit.Because(kit.Unreachable, why), kit.Unreachable, true }
 	switch u.State {
 	case connectors.Held:
 		switch c.Trial {
@@ -194,10 +186,10 @@ func (x *item) tell(c connectors.Connector, u connectors.Use) {
 		case connectors.Trying:
 			x.why, x.short, x.busy = "正在试", "正在试", true
 		default:
-			x.why = because(kit.NotInForce, "还没试过连不连得上")
+			x.why = kit.Because(kit.NotInForce, "还没试过连不连得上")
 		}
 	case connectors.Empty:
-		x.why = because(kit.NotInForce, "工具都关着")
+		x.why = kit.Because(kit.NotInForce, "工具都关着")
 	case connectors.Waiting:
 		x.why = kit.NextTalk
 	case connectors.Partly:

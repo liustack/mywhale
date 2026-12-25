@@ -93,53 +93,31 @@ func (v *Stage) under(t *Thread, l *line) {
 // Peek 是一串露在主对话里的那一行里的东西。
 func Peek(side func() Side) {
 	ui.Box().Style(s.Size(theme.IconBar.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-		ui.DynamicOn(func() string { return sign(side()) }, func(m string) {
-			if m == "" {
-				kit.Icon(kit.Thread, theme.IconNote, theme.Secondary)
-				return
-			}
-			signed(m)
-		})
+		ui.Show(func() bool { return moving(side()) }, func() { kit.Busy(theme.SpinSmall) }, func() { kit.Icon(kit.Thread, theme.IconNote, theme.Secondary) })
 	})
 	ui.Text(func() string { return kit.Count1(side().Replies) + " 条回复" }).Style(theme.Body, theme.Figures, theme.OneLine, s.Shrink(0))
 	ui.Text(func() string { return gist(side()) }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
-	ui.Show(func() bool { return side().Unread > 0 }, func() { kit.Dot(func() s.Color { return theme.Unseen }) })
+	ui.Show(func() bool { return side().Unread > 0 }, func() { unread(func() string { return news(side()) }) })
 }
 
-// Peep 是一串列在右栏里的第二行：在忙、在停、等你的先给个记号，再是那一句，没看的带蓝点。
+// Peep 是一串列在右栏里的第二行：在动的先转圈，再是那一句，右端是几条没看。
 func Peep(sd Side) {
-	if m := sign(sd); m != "" {
-		signed(m)
+	if moving(sd) {
+		kit.Busy(theme.SpinSmall)
 	}
 	ui.Text(gist(sd)).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0))
 	if sd.Unread > 0 {
-		kit.Dot(func() s.Color { return theme.Unseen })
+		unread(func() string { return news(sd) })
 	}
 }
 
-// sign 是一串此刻要不要先给个记号：等你、在停、在忙，闲着就是空的。
-func sign(sd Side) string {
-	switch {
-	case sd.Waiting:
-		return "等"
-	case sd.Pace == Stopping:
-		return "停"
-	case sd.Pace == Busy:
-		return "忙"
-	}
-	return ""
-}
+// news 说一串里有几条没看。你已经在这头鲸鱼这里了，不用再拿颜色喊。
+func news(sd Side) string { return kit.Count1(sd.Unread) + " 条没看" }
 
-func signed(m string) {
-	switch m {
-	case "停":
-		kit.Busy(theme.SpinSmall)
-	case "忙":
-		kit.Busy(theme.SpinSmall)
-	case "等":
-		kit.Icon(kit.Solid(kit.Thread), theme.IconNote, theme.Waiting)
-	}
-}
+func unread(words func() string) { kit.Plainly(words).Style(s.Shrink(0)) }
+
+// moving 报告一串是不是正在动。等你定的停在那里，不算。
+func moving(sd Side) bool { return !sd.Waiting && (sd.Pace == Busy || sd.Pace == Stopping) }
 
 // gist 是一串此刻最该知道的一句：等你，在做什么，或者最后说了什么。
 func gist(sd Side) string {
@@ -163,7 +141,7 @@ func gist(sd Side) string {
 func Glance(sd Side) string {
 	out := "消息串，" + kit.Count1(sd.Replies) + " 条回复"
 	if sd.Unread > 0 {
-		out += "，" + kit.Count1(sd.Unread) + " 条没看"
+		out += "，" + news(sd)
 	}
 	return out + "。" + gist(sd)
 }

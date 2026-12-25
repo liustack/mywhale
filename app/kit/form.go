@@ -20,8 +20,8 @@ type Page struct {
 	Body   func()
 	// Follow 在窗口开着时听着数据的变化，不管看的是不是这一页。没有要听的就是 nil。
 	Follow func()
-	// Trouble 报告这一页里有没有出了事、要你看一眼的。没有就是 nil。
-	Trouble func() bool
+	// Trouble 用两三个字说这一页里有什么没好，好好的就是空的。没有这一说的就是 nil。
+	Trouble func() string
 }
 
 // Beat 让直接从接口读的地方跟着数据变：读之前 Heed 一下，数据一变就重读。
@@ -156,7 +156,6 @@ const (
 // Mark 是一样东西此刻的样子，写在一行右端。
 type Mark struct {
 	Text string
-	Bad  bool // 没做成，前面一个红的叹号
 	Busy bool // 正在做，前面一个转圈
 	// Why 是再说清楚一点，写在这一行底下。Raw 是对方或系统给的原话，收着，点开才看得到。
 	Why, Raw string
@@ -168,10 +167,7 @@ type Mark struct {
 // Show 画图标和那几个字。
 func (m Mark) Show() {
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-		switch {
-		case m.Bad:
-			Icon(Fault, theme.IconNote, theme.Bad)
-		case m.Busy:
+		if m.Busy {
 			Busy(theme.SpinSmall)
 		}
 		if m.Text != "" {
@@ -183,10 +179,10 @@ func (m Mark) Show() {
 // Marked 画会变的那一个。只有看得见的变了才重画。
 func Marked(m func() Mark) {
 	type look struct {
-		text      string
-		bad, busy bool
+		text string
+		busy bool
 	}
-	ui.DynamicOn(func() look { m := m(); return look{m.Text, m.Bad, m.Busy} }, func(l look) { Mark{Text: l.text, Bad: l.bad, Busy: l.busy}.Show() })
+	ui.DynamicOn(func() look { m := m(); return look{m.Text, m.Busy} }, func(l look) { Mark{Text: l.text, Busy: l.busy}.Show() })
 }
 
 // Explained 画会变的那一个的说明，字从 from 起，和它说的那一行的名字对齐。
@@ -279,10 +275,15 @@ func Slot[V ui.StringValue](name V, under string, fn func()) {
 
 // Wrong 是填表小窗口里没存成的原因，空着就不出现。
 func Wrong(why *ui.Signal[string]) {
-	ui.Show(func() bool { return why.Get() != "" }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.PaddingLeft(func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD })).Role(ui.RoleAlert).Children(func() {
-			Icon(Fault, theme.IconNote, theme.Bad)
-			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0))
+	Refused(why).Style(s.PaddingLeft(func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD }))
+}
+
+// Refused 是填的东西为什么没收下，写在那一格底下，空着就不占地方。比旁边的说明深一档，
+// 不用红字和叹号：你正看着这一格，不用再喊一声。
+func Refused(why *ui.Signal[string]) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		ui.Show(func() bool { return why.Get() != "" }, func() {
+			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0)).Role(ui.RoleAlert)
 		})
 	})
 }

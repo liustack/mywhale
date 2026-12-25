@@ -176,7 +176,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		return "存成技能：" + k.text.Get().Title
 	}
 	kit.Card(func() {
-		kit.Head(kit.Skill, theme.Waiting, title, func() {
+		kit.Ask(kit.Skill, r.Title, title, func() {
 			ui.Show(k.edited, func() { ui.Text("你改过").Style(theme.Note, s.Shrink(0)) })
 		})
 		kit.Rule(theme.Lead)

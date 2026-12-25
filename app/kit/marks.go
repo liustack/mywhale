@@ -8,17 +8,70 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 状态标记，全应用只有这几种，规矩在 docs/design.md 的「状态标记和图标」：
+// 状态标记。该不该标、标几处，规矩在 docs/design.md 的「状态标记和图标」。
 //
-//	橙点、橙徽标       在等你
-//	蓝点               有新的，你还没看
-//	红底白叹号 Fault   出了错，要你处理
-//	绿底白勾 Proved    核对过了
-//	转圈 Busy          正在忙
+// 平常的一屏里一处颜色都没有。带颜色的只有下面这几种，页面只能从这里要，自己画不了：
+//
+//	Ask、Dot(Asks)     橙，要你定一件事，你不定它就不往下走
+//	Warn、Delete       红，批准了却没做、没同意就做了、会删东西的那一下
+//	Dot(News)          蓝，有新的，你还没看。只在左栏
+//	Seal               绿，应用核对过。点开看证据时才绿，平常是灰的
+//
+// 没做成、停了、没接上不是标记，是事实，用 Plainly 照实写。正在忙是灰的转圈 Busy。
+//
+// 每一处都要说清它说的是哪件事（of），测试照着它数：一件事只许有一处颜色。
+type Tone uint8
+
 const (
-	Fault  = "exclamationmark.circle.fill"
-	Proved = "checkmark.seal.fill"
+	Asks    Tone = iota + 1 // 橙，在等你
+	Alarm                   // 红
+	News                    // 蓝，有新的
+	Checked                 // 绿，核对过
 )
+
+func (t Tone) ink() s.Color {
+	return map[Tone]s.Color{Asks: theme.Waiting, Alarm: theme.Bad, News: theme.Unseen, Checked: theme.Good}[t]
+}
+
+// Flag 是画出来的一处带颜色的标记：哪一种，说的是哪件事，画在哪。
+type Flag struct {
+	Tone Tone
+	Of   string
+	At   ui.Rect
+}
+
+var hear func(Flag)
+
+// Flags 让每一处带颜色的标记在画的时候报上来，给测试数。平常没人听，什么都不做。
+func Flags(fn func(Flag)) (stop func()) {
+	hear = fn
+	return func() { hear = nil }
+}
+
+func raise(t Tone, of string, at ui.Rect) {
+	if hear != nil && t != 0 {
+		hear(Flag{t, of, at})
+	}
+}
+
+// flagged 让一个元素画出来时报一声。tone 此刻是 0 就是没带颜色。
+func flagged(el ui.Element, of string, tone func() Tone) ui.Element {
+	return el.DrawOver(func(_ *ui.Painter, r ui.Rect) {
+		if hear != nil {
+			raise(ui.Untrack(tone), of, r)
+		}
+	})
+}
+
+func always(t Tone) func() Tone { return func() Tone { return t } }
+
+const (
+	bang = "exclamationmark.circle.fill"
+	seal = "checkmark.seal.fill"
+)
+
+// Stuck 是被卡住、要你给它一样东西。
+const Stuck = "hourglass"
 
 // solid 是在等你的卡片上，线条图标换成的实心样子：橙底，里面的记号是白的。
 // 亮橙的细线在浅底上看不清，系统在小尺寸上也用带底的那种。
@@ -28,17 +81,15 @@ var solid = map[string]string{
 	"terminal":            "apple.terminal.circle.fill",
 	"eye.slash":           "eye.slash.circle.fill",
 	Skill:                 "book.closed.circle.fill",
-	Task:                  "list.bullet.circle.fill",
-	Thread:                "bubble.left.and.bubble.right.fill",
+	Stuck:                 "hourglass.circle.fill",
 }
 
 // inlaid 是带底的符号：里面的记号单独一层，涂成白的。别的实心符号整个就是一层，不能这么涂。
 var inlaid = func() map[string]bool {
-	out := map[string]bool{Fault: true, Proved: true}
+	out := map[string]bool{bang: true, seal: true}
 	for _, name := range solid {
 		out[name] = true
 	}
-	delete(out, solid[Thread]) // 两个气泡，里面没有记号
 	return out
 }()
 
@@ -47,20 +98,92 @@ func carved(name string, c s.Color) bool {
 	return inlaid[name] && (c == theme.Waiting || c == theme.Good || c == theme.Bad)
 }
 
-// Solid 是一个线条图标带着橙色时的实心样子，没有就是它自己。
-func Solid(icon string) string {
-	if fill, ok := solid[icon]; ok {
-		return fill
-	}
-	return icon
+// Head 是卡片的标题行：图标、标题，右端可以有一点信息。图标是灰的，只说这是什么。
+func Head[V ui.StringValue](icon string, title V, right func()) ui.Element {
+	return head(func() { Icon(icon, theme.IconHead, theme.Secondary) }, title, right)
 }
 
-// Lead 是卡片标题前面的图标，和标题一样粗。
-func Lead(icon string, ink s.Color) ui.Element {
-	if ink == theme.Waiting {
-		icon = Solid(icon)
+// Ask 是在等你定的那张卡片的标题行，图标换成橙底的实心样子。of 是哪件事。
+func Ask[V ui.StringValue](icon, of string, title V, right func()) ui.Element {
+	sign, ok := solid[icon]
+	if !ok {
+		panic("kit: " + icon + " 没有实心的样子")
 	}
-	return Icon(icon, theme.IconHead, ink)
+	return head(func() { flagged(Icon(sign, theme.IconHead, theme.Waiting), of, always(Asks)) }, title, right)
+}
+
+func head[V ui.StringValue](lead func(), title V, right func()) ui.Element {
+	return Entry(theme.RowHead, lead, func() {
+		ui.Text(title).Style(theme.Headline, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+		if right != nil {
+			right()
+		}
+	})
+}
+
+// Warn 是红的叹号，全应用只给三种事：批准了却没做，没同意就做了，和东西被传了出去。
+// 一屏最多一处，看过就退成灰字。别的没成的事都用 Plainly。
+func Warn(of string) ui.Element {
+	return flagged(Icon(bang, theme.IconNote, theme.Bad), of, always(Alarm))
+}
+
+// Delete 是收不回的那一下：灰底红字，不做默认。只在问你「真的要删吗」和会删文件的审批里有，
+// 通往那一问的按钮是平常的样子。
+func Delete(label, of string, do func()) ui.Element {
+	return button(label, func() s.Color { return theme.Fill }, theme.Held, func() {
+		flagged(ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(theme.BadInk)), of, always(Alarm))
+	}, do)
+}
+
+// Seal 是应用自己核对过的章。平常是灰的，seen 为真、你正点开看证据时才是绿的。
+func Seal(of string, seen func() bool) {
+	ui.DynamicOn(seen, func(on bool) {
+		ink, tone := theme.Secondary, Tone(0)
+		if on {
+			ink, tone = theme.Good, Checked
+		}
+		flagged(Icon(seal, theme.IconHead, ink), of, always(tone))
+	})
+}
+
+// Dot 是左栏一行右端的圆点，人在别处时靠它找过来。lit 报告它在不在选中的一行上，在就是白的。
+func Dot(of string, tone func() Tone, lit func() bool) ui.Element {
+	return flagged(ui.Box().Style(s.Size(theme.Dot), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(func() s.Color {
+		if lit() {
+			return theme.OnAccent
+		}
+		return tone().ink()
+	})).AccessHidden(true), of, tone)
+}
+
+// PaintAsk 在画布上画一个在等你的橙圆，头像右上角用。
+func PaintAsk(p *ui.Painter, r ui.Rect, of string) {
+	p.Fill(r, theme.Waiting, r.W/2)
+	raise(Asks, of, r)
+}
+
+// Tally 是左栏一行右端的数，照系统的左栏：灰的字，没有底，选中了是白的。
+func Tally[V ui.StringValue](n V, lit func() bool) ui.Element {
+	return ui.Text(n).Style(theme.Body, theme.Figures, theme.OneLine, s.Shrink(0), s.TextColor(func() s.Color {
+		if lit() {
+			return theme.OnAccent
+		}
+		return theme.Secondary
+	}))
+}
+
+// Plainly 照实写一件事怎么样了：没做成、停了、没接上、几条没看。次要色的小字，没有图标，也没有颜色。
+// 全应用说这类话都用它，别自己拼。
+func Plainly[V ui.StringValue](words V) ui.Element {
+	return ui.Text(words).Style(theme.Note, theme.Figures, s.MaxLines(2), s.MinWidth(0))
+}
+
+// Because 把怎么样了和为什么连成一句，没有原因就只有前半句。
+func Because(what, why string) string {
+	if why == "" {
+		return what
+	}
+	return what + "：" + why
 }
 
 // SideIcon 是左栏行首的图标，照系统的：强调色，选中了是白的，窗口退到后面变灰。
@@ -76,29 +199,6 @@ func SideIcon(name string, chosen func() bool) {
 		}
 		Icon(name, theme.IconSide, ink)
 	})
-}
-
-// Badge 是带数字的徽标，全应用只有「等你处理」的总数用它。on 报告它在不在选中的一行上，
-// 在就只剩白的数，没有底，和系统的左栏一样。
-func Badge[V ui.StringValue](n V, on func() bool) ui.Element {
-	return ui.Text(n).Style(theme.Note, s.FontSize(theme.Pt(theme.BadgeText)), s.FontWeight(s.Semibold),
-		s.Height(theme.Pt(theme.BadgeTall)), s.MinWidth(theme.Pt(theme.Badge)), s.LineHeight(theme.BadgeLine), s.Padding(0, theme.BadgeInset),
-		s.Radius(theme.RadiusRound), s.TextAlign(s.Center), s.Shrink(0), s.TextColor(func() s.Color {
-			if on() {
-				return theme.OnAccent // 窗口退到后面，那一行变灰，数也跟着变深
-			}
-			return theme.OnMark
-		}), s.Background(func() s.Color {
-			if on() {
-				return s.Transparent
-			}
-			return theme.Waiting
-		}))
-}
-
-// Dot 是一行右端的圆点。
-func Dot(ink func() s.Color) ui.Element {
-	return ui.Box().Style(s.Size(theme.Dot), s.Radius(theme.RadiusRound), s.Background(ink), s.Shrink(0)).AccessHidden(true)
 }
 
 // Busy 是「正在忙」：系统的转圈，八根，0.8 秒一圈。它说明事情还在动，所以减弱动态效果时也转，停下来会像是卡住了。

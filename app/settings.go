@@ -192,9 +192,11 @@ func (v *Settings) side() {
 				v.at.Set(panes[i].id)
 			}
 		})
-		trouble := func(i int) bool {
-			p := v.pages[panes[i].id]
-			return p != nil && p.Trouble != nil && p.Trouble()
+		trouble := func(i int) string {
+			if p := v.pages[panes[i].id]; p != nil && p.Trouble != nil {
+				return p.Trouble()
+			}
+			return ""
 		}
 		list := ui.List(func() []int { return rows }, func(i int) int { return i }, func(i int, row ui.ListRow) {
 			p := panes[i]
@@ -215,21 +217,11 @@ func (v *Settings) side() {
 					kit.Tile(p.sign, p.ground)
 				})
 				ui.Text(p.title).Style(theme.Body, theme.OneLine, s.Grow(1), s.TextColor(ink))
-				ui.DynamicOn(func() [2]bool { return [2]bool{trouble(i), row.Focused()} }, func(on [2]bool) {
-					switch {
-					case on[0] && on[1]:
-						kit.Icon(kit.Fault, theme.IconNote, theme.OnAccent)
-					case on[0]:
-						kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-					}
-				})
+				ui.Show(func() bool { return trouble(i) != "" }, func() { kit.Tally(func() string { return trouble(i) }, row.Focused).Style(s.FontSize(theme.SizeNote)) })
 			})
 		}).Header(func(i int) bool { return panes[i].id == "" }).Select(at).SelectionColor(s.Transparent).
 			RowLabel(func(i int) string {
-				if trouble(i) {
-					return whales.Say(panes[i].title, "有问题")
-				}
-				return panes[i].title
+				return whales.Say(panes[i].title, trouble(i))
 			}).
 			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 			RowHeight(theme.TrayRow)

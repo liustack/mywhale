@@ -11,7 +11,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/kit"
 )
 
@@ -34,8 +33,6 @@ type line struct {
 	el    ui.Element
 	fresh bool // 刚刚变过，还没画出来
 	heard int  // 正文念到哪了，读屏用
-	// files 是交来的文件里还要单独给卡的，画着的时候才有。
-	files *ui.Signal[[]artifacts.File]
 }
 
 func newLine(e Entry, prev *line) *line {

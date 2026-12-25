@@ -30,6 +30,9 @@ var words = map[Problem]struct{ short, line, next string }{
 // Short 是几个字的说法，列表里用，没有问题就空着。
 func Short(p Problem) string { return words[p].short }
 
+// Yours 报告这个问题是不是要你动手才过得去。断了网这样的会自己好，不算在等你。
+func Yours(p Problem) bool { return words[p].next != "" }
+
 // Blocking 报告这个问题是不是挡在前面：没装就什么都做不了，占满整页。
 // 别的都不挡着翻旧对话、写草稿。
 func (p Problem) Blocking() bool { return p == Missing }
@@ -49,17 +52,12 @@ func Gate(fix func()) {
 // Banner 是不挡路的问题：输入区上面一行小字，照样能翻旧对话、写草稿。
 func Banner(p Problem, fix func()) {
 	w := words[p]
-	icon, ink := kit.Fault, theme.Bad
-	switch p {
-	case Offline:
-		icon, ink = "wifi.slash", theme.Secondary
-	case NoSearch, NoNotices:
-		icon, ink = "info.circle.fill", theme.Secondary
-	}
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.ControlSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
 		ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).
 		Children(func() {
-			kit.Icon(icon, theme.IconNote, ink)
+			if p == Uploaded { // 东西已经出去了，只有这一种要喊
+				kit.Warn(string(p))
+			}
 			ui.Text(w.line).Style(theme.Note, s.Grow(1), s.MinWidth(0))
 			if w.next != "" {
 				kit.Button(w.next, kit.Quiet, fix)

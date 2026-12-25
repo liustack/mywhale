@@ -1139,7 +1139,7 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	}
 	w.Spend(fake.Scout, "读论文", 11_300_000, 1_250_000)
 	d.Advance(settle)
-	if !d.HasText("用了上限的 107%") || !d.HasText("超了 130 万 token") || !d.HasText("有几次没做完，花了多少是估的，往多里算。") || bar().R < bar().B {
+	if !d.HasText("用了上限的 107%") || !d.HasText("超了 130 万 token") || !d.HasText("有几次没做完，花了多少是估的，往多里算。") || bar().B < bar().R {
 		t.Errorf("花过了头，写着 %q，进度条是 %v", d.Texts(), bar())
 	}
 	d.do(t, "调高上限")
@@ -1242,12 +1242,12 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 // 系统没让弹，左边那一列看得出来，页里有出口。
 func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
-	if _, ok := d.AccessNamed("通知，有问题"); ok {
+	if _, ok := d.AccessNamed("通知，弹不出"); ok {
 		t.Error("没被挡也说有问题")
 	}
 	d.world.SilenceNotices()
 	d.Advance(settle)
-	if _, ok := d.AccessNamed("通知，有问题"); !ok {
+	if _, ok := d.AccessNamed("通知，弹不出"); !ok {
 		t.Error("系统没让弹，左边那一列看不出来")
 	}
 	d.do(t, "通知")

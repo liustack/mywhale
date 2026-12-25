@@ -52,7 +52,7 @@ type errand struct {
 
 func (e errand) stuck() bool { return e.key < 0 }
 
-// errands 是全部要办的，等得最久的在前。被卡住的也要你动手才走得下去，一起算，
+// errands 是全部要办的，等得最久的在前。被卡住要你给东西的也一起算，
 // 但要去它的对话里办，所以排在能当场定的后面。
 func (p *Page) errands() []errand {
 	var out []errand
@@ -60,7 +60,7 @@ func (p *Page) errands() []errand {
 		out = append(out, errand{it.ID, it})
 	}
 	for _, k := range p.Roster.All.Get() {
-		if k.State == whales.Blocked && k.Waiting == 0 {
+		if k.State == whales.Blocked && k.Waiting == 0 && p.Roster.Wants(k) {
 			out = append(out, errand{-k.ID, Item{Whale: k.ID, At: k.LastAt}})
 		}
 	}
@@ -295,10 +295,10 @@ func (p *Page) source(it Item) {
 func (p *Page) stuck(whale int64) {
 	k := p.Roster.Peek(whale)
 	kit.Card(func() {
-		kit.Head(kit.Fault, theme.Bad, p.Roster.Stuck(k), nil)
+		kit.Ask(kit.Stuck, k.Name, p.Roster.Stuck(k), nil)
 		if k.Last != "" {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
-	}).Role(ui.RoleGroup).Label("被卡住：" + p.Roster.Stuck(k))
+	}).Role(ui.RoleGroup).Label("在等你：" + p.Roster.Stuck(k))
 }

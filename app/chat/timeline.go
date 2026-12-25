@@ -9,6 +9,7 @@ import (
 	_ "image/png"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -164,17 +165,12 @@ func carded(k Kind) bool { return k == Approval || k == Question || k == Task ||
 // row 是一行：上面留多少白由和前一条的关系定。一句话和它带出来的卡片贴得最近，
 // 同一边的近一点，换人说话拉开。
 func (v *Stage) row(t *Thread, l *line) {
-	shown := func() bool { return true }
-	if l.kind == File {
-		l.files = v.unproven(t, l)
-		shown = func() bool { return len(l.files.Get()) > 0 || l.entry.Peek().Text != "" }
-	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
 			prev := l.prev.Get()
 			gap := theme.LG
 			switch {
-			case prev == nil || !shown() || apart(prev, l):
+			case prev == nil || apart(prev, l):
 				gap = 0
 			case prev.kind == Whale && carded(l.kind):
 				gap = theme.SM
@@ -188,26 +184,9 @@ func (v *Stage) row(t *Thread, l *line) {
 				v.root(t, l)
 				return
 			}
-			ui.Show(shown, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
-					v.entry(t, l)
-					v.under(t, l)
-				})
-			})
-		})
-	})
-}
-
-// unproven 是一条里还要单独给卡的文件。旁边那件长活的证据里已经列着的，就不再说一遍。
-// 核对过的长活收成一行，看不见证据，文件还是要给。
-func (v *Stage) unproven(t *Thread, l *line) *ui.Signal[[]artifacts.File] {
-	return kit.Follow(v.Board.Watch, func() []artifacts.File {
-		ts := v.Board.Tasks(t.Whale)
-		return slices.DeleteFunc(slices.Clone(l.entry.Peek().Files), func(f artifacts.File) bool {
-			return slices.ContainsFunc(ts, func(k tasks.Task) bool {
-				return k.Phase != tasks.Verified && slices.ContainsFunc(k.Evidence, func(e tasks.Evidence) bool {
-					return e.Kind == "file" && filepath.Base(e.Title) == f.Name
-				})
+			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+				v.entry(t, l)
+				v.under(t, l)
 			})
 		})
 	})
@@ -274,15 +253,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 						if e.Text != "" {
 							ui.Text(e.Text).Style(theme.Body, theme.Passage)
 						}
-						ui.DynamicOn(func() string { // 旁边的证据变了，要给的也跟着变
-							var paths []string
-							for _, f := range l.files.Get() {
-								paths = append(paths, f.Path)
-							}
-							return strings.Join(paths, "\n")
-						}, func(string) {
-							v.files(t, l.files.Peek())
-						})
+						v.files(t, e.Files)
 					})
 				case Notice:
 					notice(t, e)
@@ -311,10 +282,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			switch d {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-					ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-						kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-						ui.Text("没发出去").Style(theme.Note)
-					})
+					kit.Plainly("没发出去")
 					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
@@ -443,16 +411,9 @@ func aside(b ui.Element) ui.Element {
 func activity(l *line, a Activity, still func()) {
 	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }))
 	head.Children(func() {
-		ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-			switch {
-			case a.Running:
-				kit.Busy(theme.SpinSmall)
-			case failed(a):
-				kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
-			default:
-				kit.Icon("checkmark", theme.IconNote, theme.Tertiary)
-			}
-		})
+		if a.Running { // 做完了的前面什么都没有，没成的由那句话说
+			kit.Busy(theme.SpinSmall)
+		}
 		ui.Text(summary(a)).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
 		kit.Chevron(l.open.Get)
 	})
@@ -477,40 +438,42 @@ func step(st Step) {
 				as = theme.Code
 			}
 			ui.Text(st.Object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
+			if st.Failed {
+				kit.Plainly("没成").Style(s.Shrink(0))
+			}
 			if st.Took > 0 {
 				ui.Text(took(st.Took)).Style(theme.Note, theme.Figures, s.Shrink(0))
 			}
 		})
 		if st.Output != "" {
-			ink := theme.Secondary
-			if st.Failed {
-				ink = theme.BadInk
-			}
-			ui.Text(st.Output).Style(theme.Code, s.TextColor(ink), s.MaxLines(8))
+			ui.Text(st.Output).Style(theme.Code, s.TextColor(theme.Secondary), s.MaxLines(8))
 		}
 	})
 }
 
 func took(d time.Duration) string { return fmt.Sprintf("%.1f 秒", d.Seconds()) }
 
-func failed(a Activity) bool {
-	for _, st := range a.Steps {
-		if st.Failed {
-			return true
-		}
-	}
-	return false
-}
-
 // files 是对着一个文件做的那几样。
 var files = []string{"读", "改", "写"}
 
 // named 是一步动作的说法。一行里放不下整条路径，文件只说名字，展开了有全的。
 func named(st Step) string {
+	return strings.TrimSpace(st.Verb + " " + object(st))
+}
+
+func object(st Step) string {
 	if slices.Contains(files, st.Verb) && filepath.IsAbs(st.Object) {
-		st.Object = filepath.Base(st.Object)
+		return filepath.Base(st.Object)
 	}
-	return strings.TrimSpace(st.Verb + " " + st.Object)
+	return st.Object
+}
+
+// missing 是没成的一步：没读成哪个文件。动词长的放在后面说，不然念不通。
+func missing(st Step) string {
+	if utf8.RuneCountInString(st.Verb) == 1 {
+		return strings.TrimSpace("没" + st.Verb + "成 " + object(st))
+	}
+	return named(st) + " 没成"
 }
 
 // summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
@@ -550,7 +513,7 @@ func summary(a Activity) string {
 	switch len(missed) {
 	case 0:
 	case 1:
-		parts = append(parts, named(missed[0])+" 没成")
+		parts = append(parts, missing(missed[0]))
 	default:
 		parts = append(parts, fmt.Sprintf("有 %d 步没成", len(missed)))
 	}
@@ -625,22 +588,16 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 	})
 }
 
-// notice 是应用自己说的话，居中，不和对话混在一起。
+// notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。
+// 只有批准了却没做、没同意就做了的那一句前面是红的，等你接着说过话，它就退成和别的一样。
 func notice(t *Thread, e Entry) {
-	icon, ink := "info.circle.fill", theme.Secondary
-	switch e.Notice {
-	case NoticeStopped:
-		icon = "stop.circle.fill"
-	case NoticeOffline:
-		icon = "wifi.slash"
-	case NoticeError:
-		icon, ink = kit.Fault, theme.Bad
-	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Role(ui.RoleStatus).Children(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-				kit.Icon(icon, theme.IconNote, ink)
-				ui.Text(e.Text).Style(theme.Note)
+				if e.Notice == NoticeAlarm {
+					ui.Show(func() bool { return t.alarming(e.ID) }, func() { kit.Warn("警报 " + strconv.FormatInt(e.ID, 10)) })
+				}
+				kit.Plainly(e.Text)
 			})
 			if e.Undo {
 				kit.Button("撤销", kit.Quiet, func() { kit.Tell("没撤销", t.src.Undo(t.Whale, e.ID)) })
@@ -652,7 +609,20 @@ func notice(t *Thread, e Entry) {
 			}
 		})
 		if e.Detail != "" {
-			ui.Text(e.Detail).Style(theme.Note)
+			kit.Plainly(e.Detail)
 		}
 	})
+}
+
+// alarming 报告一条警报是不是还没人理：它是最后一条，后面你也还没说过话。
+func (t *Thread) alarming(id int64) bool {
+	for _, l := range slices.Backward(t.lines.Get()) {
+		switch {
+		case l.id == id:
+			return true
+		case l.kind == User, l.kind == Notice && l.entry.Peek().Notice == NoticeAlarm:
+			return false
+		}
+	}
+	return false
 }

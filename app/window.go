@@ -94,7 +94,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
-	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck, Doubt: w.doubt}
+	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck, Wants: w.wants, Doubt: w.doubt}
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
@@ -183,6 +183,12 @@ func (w *Window) stuck(k whales.Whale) string {
 		return why
 	}
 	return whales.StateName(whales.Blocked)
+}
+
+// wants 报告一头被卡住的鲸鱼是不是要你给它东西。它自己说了被什么卡住的，都要你动手。
+func (w *Window) wants(k whales.Whale) bool {
+	p := w.sick.Get()
+	return k.Doing != "" || p == health.None || health.Yours(p)
 }
 
 // Updates 是更新的那几处，设置里也要用。
@@ -488,7 +494,7 @@ func (w *Window) tray() {
 			kit.SideIcon(kit.Inbox, lit)
 		})
 		ui.Text("等你处理").Style(theme.Body, s.Grow(1), s.TextColor(ink))
-		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Badge(func() string { return kit.Count1(n.Get()) }, lit) })
+		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, lit) })
 	})
 }
 
@@ -611,7 +617,7 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 		return
 	}
 	if n := t.Attach(files...); n > 0 {
-		w.c.AddToast(ui.Toast{Title: "有 " + kit.Count1(n) + " 个加不进来", Description: "文件夹和读不了的文件不行", Type: "error", Timeout: 5 * time.Second})
+		w.c.AddToast(ui.Toast{Title: "有 " + kit.Count1(n) + " 个加不进来", Description: "文件夹和读不了的文件不行", Timeout: 5 * time.Second})
 	}
 }
 
@@ -802,7 +808,7 @@ func (w *Window) farewell(panel ui.Element) {
 	})
 	kit.Choices(func() {
 		kit.Button("取消", kit.Plain, func() { w.asking.Set(false) })
-		kit.Button("删掉", kit.Danger, func() { w.asking.Set(false); w.drop(k) })
+		kit.Delete("删掉", k.Name, func() { w.asking.Set(false); w.drop(k) })
 	})
 }
 

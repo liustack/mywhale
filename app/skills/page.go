@@ -59,8 +59,11 @@ func (b *Cupboard) Page() *kit.Page {
 		},
 		Follow: func() { b.beat.Follow(b.lib.Watch) },
 		Deep:   inside, Back: func() { b.Show(0) },
-		Trouble: func() bool {
-			return slices.ContainsFunc(b.all(), func(k Skill) bool { return b.missed(k.ID) > 0 })
+		Trouble: func() string {
+			if slices.ContainsFunc(b.all(), func(k Skill) bool { return b.missed(k.ID) > 0 }) {
+				return kit.NotInForce
+			}
+			return ""
 		},
 		Action: func() {
 			ui.Show(inside, func() {
@@ -119,7 +122,7 @@ func whose(k Skill, uses []Use) kit.Mark {
 	}
 	switch {
 	case missed > 0:
-		return kit.Mark{Bad: true, Text: kit.Count1(missed) + " 头" + kit.NotInForce}
+		return kit.Mark{Text: kit.Count1(missed) + " 头" + kit.NotInForce}
 	case k.Everyone && on == len(uses):
 		return kit.Mark{Text: "所有鲸鱼"}
 	case on == 0:
@@ -189,7 +192,7 @@ func (b *Cupboard) mark(u Use) kit.Mark {
 	case Waiting:
 		return kit.Mark{Text: kit.NextTalk}
 	case Failed:
-		return kit.Mark{Text: kit.NotInForce, Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
+		return kit.Mark{Text: kit.NotInForce, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
 			kit.Tell("没成", b.lib.SetForWhale(u.Skill, u.Whale, true))
 		}}
 	}
@@ -244,7 +247,7 @@ func (b *Cupboard) open(id int64) {
 			}
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button("删掉技能", kit.Danger, func() { b.drop(id) })
+			kit.Button("删掉技能", kit.Plain, func() { b.drop(id) })
 		})
 	})
 }

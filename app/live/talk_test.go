@@ -284,8 +284,8 @@ func TestAnswerCutOffAtTheLimitCanGoOn(t *testing.T) {
 // dsh 没照你说的做，照实说出来是哪一件。
 func TestDshGoingAgainstADecisionIsTold(t *testing.T) {
 	for yes, want := range map[bool]string{
-		true:  "提示 error: 你批准了，DeepSeek Harness 却没让它做｜运行 rm -r build",
-		false: "提示 error: 没经你同意就动手了，已经叫停｜运行 rm -r build",
+		true:  "提示 alarm: 你批准了，DeepSeek Harness 却没让它做｜运行 rm -r build",
+		false: "提示 alarm: 没经你同意就动手了，已经叫停｜运行 rm -r build",
 	} {
 		run(t, func(r *rig) {
 			id := r.NewWhale("小鲸", "")

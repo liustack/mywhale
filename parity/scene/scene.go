@@ -229,7 +229,7 @@ func marks() Scene {
 	}
 	// A sidebar's rows, as wide as its list, 32 apart: the reference has one
 	// list, which stands where the rows are.
-	for i, r := range []struct{ id, state, text string }{{"plain", "", ""}, {"count", "count", "6"}, {"chosen", "chosen", "6"}, {"strong", "strong", "6"}, {"wide", "strong", "128"}} {
+	for i, r := range []struct{ id, state, text string }{{"plain", "", ""}, {"count", "count", "6"}, {"chosen", "chosen", "6"}} {
 		add(Cell{ID: "side-" + r.id, Kind: "side", Symbol: "tray", State: r.state, Text: r.text, X: 24, Y: 220 + float32(i)*32, W: 240, H: 32})
 	}
 	for i, r := range []struct {

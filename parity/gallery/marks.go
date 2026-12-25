@@ -25,7 +25,8 @@ var grades = map[string]theme.Icon{"row": theme.IconBar, "head": theme.IconHead,
 func mark(c scene.Cell) {
 	switch c.Kind {
 	case "dot":
-		kit.Dot(func() s.Color { return inks[c.Ink] })
+		tone := map[string]kit.Tone{"orange": kit.Asks, "blue": kit.News, "red": kit.Alarm, "green": kit.Checked}[c.Ink]
+		kit.Dot(c.ID, func() kit.Tone { return tone }, func() bool { return false })
 	case "spin":
 		kit.Busy(c.Size)
 	case "tile":
@@ -60,10 +61,8 @@ func mark(c scene.Cell) {
 			if chosen {
 				text.Style(s.TextColor(theme.OnAccent), s.FontWeight(s.Semibold))
 			}
-			// mywhale has no plain count: what is not waiting for the user
-			// gets a dot, or nothing.
-			if c.State == "strong" || chosen {
-				kit.Badge(func() string { return c.Text }, func() bool { return chosen })
+			if c.Text != "" {
+				kit.Tally(c.Text, func() bool { return chosen })
 			}
 		})
 	}

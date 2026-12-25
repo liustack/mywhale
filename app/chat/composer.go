@@ -150,7 +150,7 @@ func (t *Thread) tray() {
 					fileChip(a.Name, kit.Bytes(a.Size)).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
 				}
 				x := ui.ButtonBase().Label("去掉 "+a.Name).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
-					s.Size(theme.Badge), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
+					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
 				x.Children(func() { kit.Icon("xmark", theme.IconTick, theme.Canvas) })
 			})
 		})

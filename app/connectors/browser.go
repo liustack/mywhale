@@ -29,7 +29,7 @@ func (k *Sockets) BrowserPage() *kit.Page {
 		}
 		return Browser{}
 	}
-	return &kit.Page{Title: func() string { return "浏览器" }, Trouble: func() bool { return k.sick(true) }, Body: func() {
+	return &kit.Page{Title: func() string { return "浏览器" }, Trouble: func() string { return k.sick(true) }, Body: func() {
 		kit.Leaf(k.web, "浏览器", func() {
 			ui.Show(func() bool { return of().NoChrome }, func() {
 				c := ui.Current()

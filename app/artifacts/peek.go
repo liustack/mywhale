@@ -123,7 +123,7 @@ func Open(f File, shelf Shelf) {
 
 // gone 说这个文件用不了，多半是被挪走或删掉了。
 func gone(f File, err error) {
-	t := ui.Toast{Title: "打不开「" + f.Name + "」", Description: err.Error(), Type: "error", Timeout: 5 * time.Second}
+	t := ui.Toast{Title: "打不开「" + f.Name + "」", Description: err.Error(), Timeout: 5 * time.Second}
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Title, t.Description = "找不到「"+f.Name+"」", "可能被挪走或删掉了"
 	}

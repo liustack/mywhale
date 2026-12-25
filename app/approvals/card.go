@@ -29,7 +29,12 @@ func RequestPart(r Request, desk Desk, still func()) {
 
 // request 是一张还没定的审批里的那些行。
 func request(r Request, desk Desk, still func()) {
-	kit.Head(sign(r), theme.Waiting, r.Title, func() { where(r.Dir) })
+	// 会删文件的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
+	if removes(r) {
+		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
+	} else {
+		kit.Ask(sign(r), about(r), r.Title, func() { where(r.Dir) })
+	}
 	if r.Why != "" {
 		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
@@ -58,17 +63,21 @@ func request(r Request, desk Desk, still func()) {
 	kit.Rule(theme.Lead)
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
-		yes := kit.Prominent
+		approve := func() { kit.Tell("没成", desk.Approve(r.ID)) }
+		kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
 		switch {
 		case removes(r):
-			yes = kit.Danger
+			kit.Delete("批准", about(r), approve)
 		case r.Opaque:
-			yes = kit.Plain
+			kit.Button("批准", kit.Plain, approve)
+		default:
+			kit.Button("批准", kit.Prominent, approve)
 		}
-		kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
-		kit.Button("批准", yes, func() { kit.Tell("没成", desk.Approve(r.ID)) })
 	})
 }
+
+// about 是这张审批在数标记时叫什么。
+func about(r Request) string { return "审批 " + strconv.FormatInt(r.ID, 10) }
 
 func removes(r Request) bool {
 	for _, c := range r.Changes {
@@ -161,7 +170,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 // ChangePart 是别的卡片里的一处改动，start 是一开始就摊开。
 func ChangePart(c Change, start bool, still func()) { change(c, start, still) }
 
-// change 是一个要改的文件：一行名字和增减，点开看改了什么。红绿底铺满卡片左右。
+// change 是一个要改的文件：一行名字和增减，点开看改了什么。红绿只在点开以后有，那时它是内容。
 func change(c Change, start bool, still func()) {
 	d := diffOf(c)
 	added, gone := d.Stats()
@@ -176,15 +185,15 @@ func change(c Change, start bool, still func()) {
 		case c.New:
 			ui.Text("新文件").Style(theme.Note, s.Shrink(0))
 		case c.Removed:
-			ui.Text("删掉").Style(theme.Note, s.TextColor(theme.BadInk), s.Shrink(0))
+			ui.Text("删掉").Style(theme.Note, s.Shrink(0))
 		}
-		count := func(sign string, n int, ink s.Color) {
+		count := func(sign string, n int) {
 			if n > 0 {
-				ui.Text(sign+strconv.Itoa(n)).Style(theme.Body, theme.Figures, theme.OneLine, s.TextColor(ink), s.MinWidth(theme.LG), s.TextAlign(s.End), s.Shrink(0))
+				ui.Text(sign+strconv.Itoa(n)).Style(theme.Body, theme.Figures, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(theme.LG), s.TextAlign(s.End), s.Shrink(0))
 			}
 		}
-		count("+", added, theme.GoodInk)
-		count("−", gone, theme.BadInk)
+		count("+", added)
+		count("−", gone)
 	}).Expanded(open)
 	ui.Show(open, func() {
 		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(name + " 的改动").Children(func() {
