@@ -42,7 +42,7 @@ func (s *Server) addMemoryTools() {
 				lines = append(lines, "No memory has all of your words, only some of them. If none of these is about it, go on looking. "+next)
 			}
 			for _, m := range found {
-				lines = append(lines, fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, m.Loose), m.traits(), s.date(m.Updated), oneLine(m.Content)))
+				lines = append(lines, s.memoryLine(m.Memory, m.Loose))
 			}
 			return strings.Join(lines, "\n"), nil
 		})
@@ -99,7 +99,15 @@ func (s *Server) addMemoryTools() {
 			if r.Known {
 				return fmt.Sprintf("You have this one already: #%d, %s. Nothing was added.", r.Memory.ID, r.standing()), nil
 			}
-			return saved("Saved", r), nil
+			out := saved("Saved", r)
+			if len(r.Near) > 0 {
+				out += "\nYou also remember this, and it still counts:"
+				for _, m := range r.Near {
+					out += "\n" + s.memoryLine(m, false)
+				}
+				out += "\nIf what you just saved makes one of these wrong, make the same call again with its number in replaces. If they are only related, leave them."
+			}
+			return out, nil
 		})
 
 	add(s, "memory_update",
@@ -138,6 +146,11 @@ func (s *Server) addMemoryTools() {
 			done := map[string]string{"edit": "Edited", "restore": "Restored", "pin": "Pinned", "unpin": "Unpinned"}
 			return saved(done[a.Action], r), nil
 		})
+}
+
+// memoryLine is a memory in a list.
+func (s *Server) memoryLine(m Memory, isLoose bool) string {
+	return fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, isLoose), m.traits(), s.date(m.Updated), oneLine(m.Content))
 }
 
 var origins = map[string]string{"user": "said by the user", "inferred": "your inference", "external": "from outside content"}

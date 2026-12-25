@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -551,5 +552,73 @@ func TestAnAgreementInViewIsNotSwappedInSilence(t *testing.T) {
 		}
 		w.Say(id, "好")
 		contains(t, "resident memories", w.Dsh.Resident(id), "周报用中文")
+	})
+}
+
+// What a new memory may make wrong is told to the whale, which can then have the
+// new one take its place. Each is there once at any time.
+func TestSavingTellsOfTheMemoriesCloseToIt(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		add := func(owner int64, text string) int64 {
+			m, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: owner, Kind: memory.Fact, Content: text})
+			w.Must(err)
+			return m.ID
+		}
+		old, _, about := add(id, "老客户的折扣是 88 折"), add(id, "周报每周五发"), add(engine.Profile, "用户的折扣是 88 折")
+		holds := func() (out []string) {
+			for _, m := range memories(t, w, id) {
+				if m.SupersededBy == 0 {
+					out = append(out, fmt.Sprintf("#%d %s", m.ID, m.Content))
+				}
+			}
+			slices.Sort(out)
+			return out
+		}
+		draft := args{"kind": "fact", "content": "老客户的折扣改成 85 折"}
+		got, _ := whaleTool(w, id, nil, "memory_write", draft)
+		saved := memories(t, w, id)[0]
+		if want := fmt.Sprintf("Saved #%d: ", saved.ID); !strings.HasPrefix(got, want) || saved.Content != draft["content"] {
+			t.Errorf("%s\nwant it to start with %q", got, want)
+		}
+		contains(t, "the answer", got, fmt.Sprintf("\n#%d fact, said by the user, ", old), "老客户的折扣是 88 折")
+		lacks(t, "the answer", got, "周报", "用户的折扣", fmt.Sprintf("#%d ", about), fmt.Sprintf("\n#%d", saved.ID))
+		if n := len(holds()); n != 3 {
+			t.Errorf("%q, want the two there were and the new one", holds())
+		}
+
+		// The very same again adds nothing, and has nothing to tell.
+		got, _ = whaleTool(w, id, nil, "memory_write", draft)
+		if want := fmt.Sprintf("You have this one already: #%d", saved.ID); !strings.HasPrefix(got, want) || strings.Contains(got, "\n") {
+			t.Errorf("%s\nwant only %q", got, want)
+		}
+
+		// As it is told to: the old one is gone, and the new one is there once.
+		draft["replaces"] = old
+		got, _ = whaleTool(w, id, nil, "memory_write", draft)
+		contains(t, "the answer", got, fmt.Sprintf("It replaces #%d and #%d.", old, saved.ID))
+		lacks(t, "the answer", got, "still counts")
+		if left := holds(); len(left) != 2 || !strings.HasSuffix(left[0]+left[1], "85 折") {
+			t.Errorf("%q, want the report and the new discount", left)
+		}
+	})
+}
+
+// That the look for close ones fails keeps nothing from being saved.
+func TestAMemoryIsSavedWhenTheCloseOnesCannotBeFound(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for _, s := range []string{`DROP TABLE memories_fts`, `CREATE TABLE memories_fts (memories_fts, content)`} {
+			_, err := w.DB.Exec(s)
+			w.Must(err)
+		}
+		got, refused := whaleTool(w, id, nil, "memory_write", args{"kind": "fact", "content": "老客户的折扣改成 85 折"})
+		ms := memories(t, w, id)
+		if refused || len(ms) != 1 || !strings.HasPrefix(got, fmt.Sprintf("Saved #%d: ", ms[0].ID)) {
+			t.Errorf("%d memories, and the whale is told %q", len(ms), got)
+		}
+		if l := w.Logged(); len(l) != 1 || !strings.Contains(l[0], "close to a new one") {
+			t.Errorf("logged %q", l)
+		}
 	})
 }

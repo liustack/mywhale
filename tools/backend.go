@@ -155,6 +155,9 @@ type MemoryResult struct {
 	NotResident string
 	Replaced    []int64 // the memories this one took the place of
 	Known       bool    // the whale had this very memory, and nothing was written
+	// Near are older memories that share many words with one just written, and
+	// still hold. It may make one of them wrong, which only the whale can tell.
+	Near []Memory
 }
 
 // HistoryQuery is a full text search of what was said.

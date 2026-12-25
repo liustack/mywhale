@@ -75,3 +75,30 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 	})
 	return hits, nil
 }
+
+// maxNear is the most memories Near gives.
+const maxNear = 3
+
+// Near finds the memories of an owner that have at least half of the words of a
+// text, those with the most of them first: what a new one may take the place of.
+// Nearly all memories share a word like 的 with it, which says nothing.
+func (s *Store) Near(ctx context.Context, owner int64, text string) ([]Memory, error) {
+	found, err := search.Find(ctx, s.db, search.Query{
+		Table: "memories_fts", Text: text, Limit: math.MaxInt32, CountWords: true,
+		In: `SELECT id FROM memories WHERE whale_id = ? AND ` + active, Args: []any{owner},
+	})
+	if err != nil {
+		return nil, err
+	}
+	found = slices.DeleteFunc(found, func(h search.Hit) bool { return 2*h.Matched < h.Words })
+	slices.SortStableFunc(found, func(a, b search.Hit) int { return cmp.Compare(b.Matched, a.Matched) })
+	var near []Memory
+	for _, h := range found[:min(len(found), maxNear)] {
+		m, err := get(ctx, s.db, h.RowID)
+		if err != nil {
+			return nil, err
+		}
+		near = append(near, m)
+	}
+	return near, nil
+}

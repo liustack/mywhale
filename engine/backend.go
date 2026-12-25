@@ -46,6 +46,12 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 	if d.AboutUser {
 		owner = memory.Profile
 	}
+	// Before the write, so that the new one is not among them. They are only a
+	// hint: when they cannot be looked up the memory is saved all the same.
+	near, err := b.e.memories.Near(ctx, owner, d.Content)
+	if err != nil {
+		b.e.log(fmt.Errorf("engine: whale %d: memories close to a new one: %w", c.WhaleID, err))
+	}
 	res, err := b.store(ev).Write(ctx, memory.Draft{
 		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Quote: d.Quote,
 		Resident:    d.Resident != nil && *d.Resident,
@@ -58,10 +64,16 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 	if !res.Known {
 		b.e.memoriesChanged(d.AboutUser, c.WhaleID)
 	}
-	return tools.MemoryResult{
+	out := tools.MemoryResult{
 		Memory: toolMemory(res.Memory), NotResident: string(res.Demoted),
 		Replaced: res.Replaced, Known: res.Known,
-	}, nil
+	}
+	for _, m := range near {
+		if !res.Known && !slices.Contains(res.Replaced, m.ID) {
+			out.Near = append(out.Near, toolMemory(m))
+		}
+	}
+	return out, nil
 }
 
 func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.MemoryChange) (tools.MemoryResult, error) {

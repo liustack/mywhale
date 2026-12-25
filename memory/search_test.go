@@ -144,3 +144,59 @@ func TestSearchPutsTheWordAsTypedFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestNearGivesWhatSharesHalfOfTheWords(t *testing.T) {
+	f := newFixture(t)
+	near := func(owner int64, text string) []string {
+		t.Helper()
+		ms, err := f.s.Near(ctx, owner, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range ms {
+			out = append(out, m.Content)
+		}
+		return out
+	}
+	add := func(owner int64, content string) memory.Memory {
+		t.Helper()
+		m, err := f.s.WriteByUser(ctx, memory.UserDraft{WhaleID: owner, Kind: memory.Fact, Content: content})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	add(whale, "老客户的折扣是 88 折")
+	add(whale, "我的猫是黑的")
+	add(whale, "The staging server runs on port 8080")
+	add(memory.Profile, "老客户的折扣是五折")
+	add(other, "老客户的折扣是六折")
+	gone, old := add(whale, "老客户的折扣是七折"), add(whale, "老客户的折扣是九折")
+	if err := f.s.Delete(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteByUser(ctx, memory.UserDraft{WhaleID: whale, Kind: memory.Fact, Content: "不再打折", Replaces: old.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string][]string{
+		"老客户的折扣改成 85 折":      {"老客户的折扣是 88 折"},
+		"王总的车是白的":            nil, // 的 and 是 alone
+		"servers of staging": {"The staging server runs on port 8080"},
+		"？！":                 nil,
+	} {
+		if got := near(whale, text); !slices.Equal(got, want) {
+			t.Errorf("near %q: %q, want %q", text, got, want)
+		}
+	}
+	if got := near(memory.Profile, "老客户的折扣改成 85 折"); !slices.Equal(got, []string{"老客户的折扣是五折"}) {
+		t.Errorf("near in the profile: %q", got)
+	}
+	// Three at most, the closest of them first.
+	for _, content := range []string{"灯塔 码头 仓库", "灯塔 码头 仓库 钥匙", "灯塔 码头", "灯塔 码头 钥匙"} {
+		add(whale, content)
+	}
+	if got := near(whale, "灯塔 码头 仓库 钥匙"); len(got) != 3 || got[0] != "灯塔 码头 仓库 钥匙" || slices.Contains(got, "灯塔 码头") {
+		t.Errorf("near four words: %q", got)
+	}
+}
