@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -354,6 +355,12 @@ func TestHealth(t *testing.T) {
 				t.Errorf("%s 显示成 %q", p, got)
 			}
 			r.must(r.sv.Health.Fix(want))
+			if want == health.SignedOut { // 头一次是去登录，回来才重试
+				if got := r.sv.Health.Problem(); got != want {
+					t.Errorf("刚去登录就显示 %q", got)
+				}
+				r.must(r.sv.Health.Fix(want))
+			}
 			r.Sleep(5 * time.Second)
 			if got := r.sv.Health.Problem(); got != health.None {
 				t.Errorf("%s 办好了，还显示 %q", p, got)
@@ -362,7 +369,8 @@ func TestHealth(t *testing.T) {
 		if told.Load() != 9 {
 			t.Errorf("变了 8 次加上登记时一次，说了 %d 次", told.Load())
 		}
-		if len(r.opened) != 1 || !strings.Contains(r.opened[0], "top_up") {
+		slices.Sort(r.opened)
+		if len(r.opened) != 2 || r.opened[0] != "dsh://" || !strings.Contains(r.opened[1], "top_up") {
 			t.Errorf("打开了 %q", r.opened)
 		}
 	})

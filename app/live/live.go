@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/liustack/mywhale/app"
@@ -64,6 +65,8 @@ type Live struct {
 	problem  health.Problem
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
+	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
+	leftToLogin atomic.Bool
 
 	podW, trayW, healthW, memoryW signal
 	faults                        faults
