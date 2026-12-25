@@ -35,7 +35,7 @@ func (d *desk) side(t *testing.T) chat.Side {
 	return all[0]
 }
 
-const aThread = "读完了。草稿里" // 右栏里最近那一串叫什么
+const aThread = "读完了。README 里" // 右栏里最近那一串叫什么
 
 // 打开一串就能在里面说，说的话只进那一串，Esc 关掉回到主对话。没发的字还在。
 func TestThreadKeepsItsOwnTalk(t *testing.T) {
@@ -93,7 +93,7 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 	}{{"平常", theme.WindowWidth, false}, {"很宽", 1720, false}, {"很宽，右栏收着", 1720, true}, {"窄", 900, false}} {
 		d := open(t, setup{w: c.w, h: 820, saved: app.Saved{Whale: fake.Main, HideInspector: c.hide}})
 		at := func() ui.Rect {
-			r, ok := d.Find("把发布渠道换成 stable")
+			r, ok := d.Find("把文档站默认换成英文")
 			if !ok {
 				t.Fatalf("%s：找不到那张卡片", c.name)
 			}
@@ -157,7 +157,7 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 
 // 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
-	const said = "读完了。草稿里有三处说得比测试结果满，我按实测改："
+	const said = "读完了。README 里有三处说得比测试结果满，译之前先按实测改："
 	for _, c := range []struct {
 		name  string
 		open  func(d *desk)
@@ -216,7 +216,7 @@ func TestThreadWaitsForYou(t *testing.T) {
 		t.Errorf("右栏里看不出串里在等：%q", d.Texts())
 	}
 	d.press(ui.Cmd|ui.Shift, ui.KeyI)
-	if err := d.Focus("去那一串：读完了。草稿里有三处说得比测试结果满，我按实测改："); err != nil {
+	if err := d.Focus("去那一串：读完了。README 里有三处说得比测试结果满，译之前先按实测改："); err != nil {
 		t.Fatal(err)
 	}
 	d.press(0, ui.KeySpace)
@@ -247,9 +247,9 @@ func TestNoThreadWhereThereIsNothingToSay(t *testing.T) {
 // 批准拒绝以后，卡片收成一行，焦点回到输入框，不会丢。
 func TestDecidingSendsFocusHome(t *testing.T) {
 	for _, name := range []string{"批准", "拒绝"} {
-		d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 		d.tap(t, name)
-		if got := d.holds(); got != "跟写手说" {
+		if got := d.holds(); got != "跟1.4 发版说" {
 			t.Errorf("%s以后焦点在 %q", name, got)
 		}
 	}

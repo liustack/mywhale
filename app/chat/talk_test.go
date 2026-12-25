@@ -52,7 +52,7 @@ func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				chat.Timeline(k.thread, &chat.Stage{Peek: &artifacts.Peek{}, Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-					Whale: func(int64) whales.Whale { return whales.Whale{Name: "资料员"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
+					Whale: func(int64) whales.Whale { return whales.Whale{Name: "东京之行"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.LG), s.Right(theme.LG)).Children(func() {
 				chat.Latest(k.thread)
@@ -79,7 +79,7 @@ func (k *talk) step(n int) {
 }
 
 func TestEnterSendsAndShiftEnterBreaksTheLine(t *testing.T) {
-	k := start(t, fake.Keeper, 0)
+	k := start(t, fake.Builds, 0)
 	k.Type("先看第一条")
 	k.Key(ui.Shift, ui.KeyEnter)
 	k.Type("再看第二条")
@@ -93,7 +93,7 @@ func TestEnterSendsAndShiftEnterBreaksTheLine(t *testing.T) {
 }
 
 func TestEnterWhileComposingBelongsToTheInputMethod(t *testing.T) {
-	k := start(t, fake.Keeper, 0)
+	k := start(t, fake.Builds, 0)
 	before := len(k.entries(100))
 	k.Compose("nihao", 5)
 	k.Key(0, ui.KeyEnter)
@@ -108,7 +108,7 @@ func TestEnterWhileComposingBelongsToTheInputMethod(t *testing.T) {
 }
 
 func TestBlankDraftIsNotSent(t *testing.T) {
-	k := start(t, fake.Keeper, 0)
+	k := start(t, fake.Builds, 0)
 	before := len(k.entries(100))
 	k.Type("  ")
 	k.Key(0, ui.KeyEnter)
@@ -159,7 +159,7 @@ func TestBusyWhaleCanBeStoppedOrInterrupted(t *testing.T) {
 }
 
 func TestUpArrowInAnEmptyBoxAmendsTheLastThingYouSaid(t *testing.T) {
-	k := start(t, fake.Ledger, 0)
+	k := start(t, fake.Accounts, 0)
 	k.Key(0, ui.KeyUp)
 	if got := k.thread.Text.Peek(); got != "12 月的账对一下。" {
 		t.Fatalf("拿回来的是 %q", got)
@@ -181,7 +181,7 @@ func TestUpArrowInAnEmptyBoxAmendsTheLastThingYouSaid(t *testing.T) {
 }
 
 func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
-	k := start(t, fake.Keeper, 0)
+	k := start(t, fake.Builds, 0)
 	var buf bytes.Buffer
 	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 30)))
 	k.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, buf.Bytes()))))
@@ -211,7 +211,7 @@ func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
 }
 
 func TestPastingTextStillPastesText(t *testing.T) {
-	k := start(t, fake.Keeper, 0)
+	k := start(t, fake.Builds, 0)
 	k.SetClipboard("一段话")
 	k.Command("paste")
 	if got := k.thread.Text.Peek(); got != "一段话" {

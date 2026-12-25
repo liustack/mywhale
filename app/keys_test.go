@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -31,16 +32,16 @@ func (d *desk) title(t *testing.T) string {
 	return ""
 }
 
-// request 是写手最近那张审批现在的样子。
+// request 是 1.4 发版最近那张审批现在的样子。
 func (d *desk) request(t *testing.T) approvals.Request {
 	t.Helper()
-	es := d.world.Services().Conversations.Entries(fake.Writer, 0, 100)
+	es := d.world.Services().Conversations.Entries(fake.Release, 0, 100)
 	for i := len(es) - 1; i >= 0; i-- {
 		if es[i].Kind == chat.Approval {
 			return *es[i].Request
 		}
 	}
-	t.Fatal("写手那里没有审批")
+	t.Fatal("1.4 发版那里没有审批")
 	return approvals.Request{}
 }
 
@@ -72,9 +73,9 @@ func TestNumberKeysSwitchWhales(t *testing.T) {
 func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	d := open(t, setup{history: 40})
 	d.press(ui.Cmd, ui.KeyK)
-	d.Type("账房")
+	d.Type("每月对账")
 	d.press(0, ui.KeyEnter)
-	if got := d.title(t); !strings.HasPrefix(got, "账房") {
+	if got := d.title(t); !strings.HasPrefix(got, "每月对账") {
 		t.Fatalf("跳到了 %q", got)
 	}
 	d.press(ui.Cmd, ui.KeyK)
@@ -128,49 +129,56 @@ func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 	d.Type("每个月对账")
 	d.press(0, ui.KeyEnter)
 	if got := d.title(t); !strings.HasPrefix(got, "对账员") || duty() != "每个月对账" {
-		t.Errorf("在 %q，职责是 %q", got, duty())
+		t.Errorf("在 %q，管的事是 %q", got, duty())
 	}
 }
 
-// 空对话里三句能点的话照职责来，点了写进输入框，不替你发。右栏一开始就有。
+// 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
 	if !d.HasText("它知道的和能用的") {
 		t.Error("还没说过话就没有右栏")
 	}
-	say := whales.Starters("陪我练英语口语")[2]
+	say := whales.Starters("")[2]
 	d.tap(t, say)
 	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
 		t.Errorf("输入框里是 %q，应当是 %q", got, say)
 	}
-	if d.holds() != "跟Coach说" {
+	if d.holds() != "跟Podcast说" {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 	if n := len(d.world.Services().Conversations.Entries(fake.Newborn, 0, 9)); n != 0 {
 		t.Error("点一下就发出去了")
 	}
+	if err := d.world.Services().Whales.SetDuty(fake.Newborn, "每月一期播客"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(settle)
+	if _, ok := d.AccessByRole(ui.RoleGroup, locales.HelloSuggestions()); ok || d.HasText(whales.Starters("")[0]) {
+		t.Error("接了事还在给示例")
+	}
 }
 
-// 职责在右栏里点一下就能改，菜单里那一项名字和职责都能改。
+// 它管的事在右栏里点一下就能改，菜单里那一项连名字一起改。
 func TestDutyCanBeChanged(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}})
-	now := func() whales.Whale { return d.win.Roster.Peek(fake.Keeper) }
-	d.tap(t, "职责：盯着夜里的构建")
+	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}})
+	now := func() whales.Whale { return d.win.Roster.Peek(fake.Builds) }
+	d.tap(t, "它管的事：每晚跑一遍构建，坏了第二天早上告诉我")
 	d.press(ui.Cmd, ui.KeyA)
-	d.Type("盯着构建和备份")
+	d.Type("每晚跑一遍构建和备份")
 	d.press(0, ui.KeyEnter)
-	if now().Duty != "盯着构建和备份" || now().Name != "守夜人" || !d.HasText("盯着构建和备份") {
+	if now().Duty != "每晚跑一遍构建和备份" || now().Name != "夜里的构建" || !d.HasText("每晚跑一遍构建和备份") {
 		t.Errorf("改成了 %+v", now())
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if !d.HasText("编辑「守夜人」") {
+	if !d.HasText("编辑「夜里的构建」") || !slices.Contains(d.Texts(), "它管的事") {
 		t.Errorf("标题不对：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("值班员")
 	d.press(0, ui.KeyEnter)
-	if now().Duty != "盯着构建和备份" || now().Name != "值班员" {
+	if now().Duty != "每晚跑一遍构建和备份" || now().Name != "值班员" {
 		t.Errorf("改成了 %+v", now())
 	}
 }
@@ -218,13 +226,13 @@ func TestFindInTheConversation(t *testing.T) {
 }
 
 func TestApprovalKeys(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 	d.press(ui.Cmd, ui.KeyEnter)
 	if got := d.request(t).Verdict; got != approvals.Approved {
 		t.Fatalf("Cmd 回车应当批准，现在是 %q", got)
 	}
 
-	d = open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d = open(t, setup{saved: app.Saved{Whale: fake.Release}})
 	d.press(ui.Cmd, ui.KeyBackspace)
 	if got := d.request(t).Verdict; got != approvals.Denied {
 		t.Fatalf("Cmd 删除应当拒绝，现在是 %q", got)
@@ -239,7 +247,7 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 		"跳转":  func(d *desk) { d.press(ui.Cmd, ui.KeyK) },
 		"起名字": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
 	} {
-		d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 		begin(d)
 		for _, k := range []ui.Key{ui.KeyBackspace, ui.KeyEnter} {
 			d.Type("写了一半")
@@ -253,15 +261,15 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 
 // 会删东西的，Cmd 回车批不动，菜单里也是灰的，连着按也一样。拒绝照旧。
 func TestApprovalKeyNeverDeletes(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 	verdict := func() approvals.Verdict {
 		t.Helper()
-		for _, e := range d.world.Services().Conversations.Entries(fake.Writer, 0, 100) {
+		for _, e := range d.world.Services().Conversations.Entries(fake.Release, 0, 100) {
 			if e.Kind == chat.Approval && e.Request.Loses {
 				return e.Request.Verdict
 			}
 		}
-		t.Fatal("写手那里没有会删东西的审批")
+		t.Fatal("1.4 发版那里没有会删东西的审批")
 		return ""
 	}
 	d.press(ui.Cmd, ui.KeyBackspace) // 底下那件先拒掉，轮到会删东西的
@@ -283,7 +291,7 @@ func TestApprovalKeyNeverDeletes(t *testing.T) {
 
 // 右端永远是让它往下走的那颗，但它不认回车：没有默认按钮，手快的人不会误批。
 func TestApprovalHasNoDefault(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 	no, ok := d.AccessNamed("拒绝")
 	yes, ok2 := d.AccessNamed("批准")
 	if !ok || !ok2 {
@@ -335,8 +343,8 @@ func TestInboxByKeyboard(t *testing.T) {
 	if left := sv.Pending.Items(); len(left) != 0 {
 		t.Errorf("还剩 %d 件没办完：%+v", len(left), left)
 	}
-	d.press(0, ui.KeyEnter) // 剩下的是被卡住的账房，回车去它那里
-	if got := d.title(t); !strings.HasPrefix(got, "账房") {
+	d.press(0, ui.KeyEnter) // 剩下的是被卡住的每月对账，回车去它那里
+	if got := d.title(t); !strings.HasPrefix(got, "每月对账") {
 		t.Errorf("回车应当去被卡住的那头，在 %q", got)
 	}
 }
@@ -370,7 +378,7 @@ func TestPanelsFoldAndComeBack(t *testing.T) {
 	for _, c := range []struct {
 		key  ui.Key
 		text string
-	}{{ui.KeyS, "译员"}, {ui.KeyI, "催问邮件.md"}} {
+	}{{ui.KeyS, "练口语"}, {ui.KeyI, "催问邮件.md"}} {
 		if !d.HasText(c.text) {
 			t.Fatalf("一开始应当看得到%s", c.text)
 		}
@@ -424,12 +432,12 @@ func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	d := open(t, setup{})
 	d.Resize(theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
-	if d.HasText("催问邮件.md") || !d.HasText("译员") {
+	if d.HasText("催问邮件.md") || !d.HasText("练口语") {
 		t.Error("窄了先收右栏，左栏还在")
 	}
 	d.Resize(theme.SidebarWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
-	if d.HasText("译员") {
+	if d.HasText("练口语") {
 		t.Error("再窄就收左栏")
 	}
 	paper := func() uint8 { return d.Image().RGBAAt(8*2, 400*2).R } // 对话边上的空白
@@ -450,7 +458,7 @@ func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	}
 	d.Resize(theme.WindowWidth, theme.WindowHeight)
 	d.Advance(time.Second)
-	if !d.HasText("译员") || !d.HasText("催问邮件.md") {
+	if !d.HasText("练口语") || !d.HasText("催问邮件.md") {
 		t.Error("拉宽以后两边应当自己回来")
 	}
 }
@@ -553,7 +561,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 	} {
 		at := fake.Main
 		if p.Alone() { // 只关一头鲸鱼的，在它那里说
-			at = fake.Ledger
+			at = fake.Accounts
 		}
 		d := open(t, setup{saved: app.Saved{Whale: at}})
 		d.world.SetProblem(p)
@@ -570,7 +578,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 
 // 一头鲸鱼自己的问题不打扰别的对话，也不出现在「等你处理」。
 func TestOneWhalesProblemStaysWithIt(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
 	d.world.SetProblem(health.WhaleBroken)
 	d.Advance(time.Second)
 	const said = "它的工具没接上，别的鲸鱼不受影响"
@@ -605,7 +613,7 @@ func TestNoSearchIsSaidOnce(t *testing.T) {
 }
 
 func TestEverythingPressableHasAName(t *testing.T) {
-	for _, id := range []int64{fake.Main, fake.Writer, fake.Scout, fake.Ledger, fake.Newborn} {
+	for _, id := range []int64{fake.Main, fake.Release, fake.Tokyo, fake.Accounts, fake.Newborn} {
 		d := open(t, setup{history: 20, saved: app.Saved{Whale: id}})
 		for _, a := range d.AccessAll() {
 			if a.Role == ui.RoleButton && a.Name == "" {
@@ -639,13 +647,13 @@ func TestMenuListsEveryCommandOnce(t *testing.T) {
 }
 
 func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}})
 	ask := func() {
 		t.Helper()
 		if err := d.RightClick("说做完了，文件没核对上"); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.ChooseMenuItem("删掉译员…"); err != nil {
+		if err := d.ChooseMenuItem("删掉练口语…"); err != nil {
 			t.Fatal(err)
 		}
 		d.Advance(time.Second)
@@ -663,7 +671,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	if err := d.Click("删掉"); err != nil {
 		t.Fatal(err)
 	}
-	d.until(t, "从列表里走掉", func() bool { return !d.HasText("译员") })
+	d.until(t, "从列表里走掉", func() bool { return !d.HasText("练口语") })
 	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
 		t.Errorf("正看着的那头删掉以后应当回到主鲸鱼，在 %q", got)
 	}
@@ -707,12 +715,12 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 		}
 		return r.H
 	}
-	const said = "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
-	theirs, card, row := tall(said), tall("make release-check"), tall("等你批准：删掉 旧版首页.md，改 2 个文件")
+	const said = "是，要改两个文件，再把链接查一遍。改动在下面，你看过我再动。"
+	theirs, card, row := tall(said), tall("make docs-check"), tall("等你批准：删掉 旧版公告.md，改 2 个文件")
 	d.Key(ui.Cmd, ui.KeyEqual)
 	d.Key(ui.Cmd|ui.Shift, ui.KeyEqual)
 	d.Advance(settle)
-	for what, was := range map[string]float32{said: theirs, "make release-check": card, "等你批准：删掉 旧版首页.md，改 2 个文件": row} {
+	for what, was := range map[string]float32{said: theirs, "make docs-check": card, "等你批准：删掉 旧版公告.md，改 2 个文件": row} {
 		if now := tall(what); now < was*1.2 {
 			t.Errorf("放大两档以后「%s」高 %v，原来 %v", what, now, was)
 		}

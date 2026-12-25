@@ -1,7 +1,8 @@
 verified: Done, and checked by the app: All sorted.
-claimed: It says it is done: All sorted.
-Evidence that did not count: /a/x.txt (missing)
-claimed: It says it is done: it did not say what came of it.
+claimed: Not confirmed. The app looked, and this evidence did not count: /a/x.txt (missing)
+All there is, is its own word that it is done: All sorted.
+claimed: Not confirmed. The app was given nothing it could check.
+It says it is done, and not what came of it.
 failed: It could not be done: It wants a login.
 from_a_later_version: The app gives no more than this as how it ended: from_a_later_version. It said: All sorted.
 stopped: It was stopped.

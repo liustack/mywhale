@@ -155,7 +155,7 @@ func (b library) OfWhale(whale int64) skills.Shelf {
 	for _, k := range b.w.extras.skills {
 		out.Uses = append(out.Uses, k.use(whale))
 	}
-	if whale == Scout {
+	if whale == Tokyo {
 		out.Strangers = []string{"old-notes"}
 	}
 	return out
@@ -530,13 +530,13 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	add(1001, true, 9*day, skills.Text{Name: "weekly-report", Title: "周报", When: "写周报或者汇总一周进展时用",
 		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从任务清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}})
 	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
-		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Writer, Linguist)
-	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
-	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Ledger).
-		state[Ledger] = skills.Use{State: skills.Waiting}
+		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Release, Builds)
+	release.state[Builds] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
+	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Accounts).
+		state[Accounts] = skills.Use{State: skills.Waiting}
 	w.extras.drafts = []skills.Draft{
-		{ID: 1051, Whale: Writer, Hint: "写首页的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
-		{ID: 1052, Whale: Keeper, Hint: "怎么看构建日志", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
+		{ID: 1051, Whale: Release, Hint: "写公告的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
+		{ID: 1052, Whale: Practice, Hint: "怎么归类错句", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
 	}
 
 	tool := func(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
@@ -555,7 +555,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
 	}
-	w.extras.switched = map[[2]int64]bool{{1101, Scout}: true, {1103, Ledger}: true, {1104, Main}: true, {1102, Newborn}: false}
+	w.extras.switched = map[[2]int64]bool{{1101, Tokyo}: true, {1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
 	w.seedPrefs(ago)
-	w.extras.sockets = map[[2]int64]connectors.State{{1102, Writer}: connectors.Lost, {1102, Linguist}: connectors.Partly, {1102, Keeper}: connectors.Waiting}
+	w.extras.sockets = map[[2]int64]connectors.State{{1102, Release}: connectors.Lost, {1102, Builds}: connectors.Partly, {1102, Practice}: connectors.Waiting}
 }

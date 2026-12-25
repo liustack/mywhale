@@ -21,9 +21,9 @@ func TestPressingNeverMovesWhatYouPressed(t *testing.T) {
 		inbox bool
 	}{
 		{name: "小鲸", saved: app.Saved{Whale: fake.Main}, w: theme.WindowWidth},
-		{name: "写手", saved: app.Saved{Whale: fake.Writer}, w: theme.WindowWidth},
-		{name: "资料员", saved: app.Saved{Whale: fake.Scout}, w: theme.WindowWidth},
-		{name: "账房", saved: app.Saved{Whale: fake.Ledger}, w: theme.WindowWidth},
+		{name: "1.4 发版", saved: app.Saved{Whale: fake.Release}, w: theme.WindowWidth},
+		{name: "东京之行", saved: app.Saved{Whale: fake.Tokyo}, w: theme.WindowWidth},
+		{name: "每月对账", saved: app.Saved{Whale: fake.Accounts}, w: theme.WindowWidth},
 		{name: "两边收着", saved: app.Saved{Whale: fake.Main, HideSidebar: true, HideInspector: true}, w: theme.WindowWidth},
 		{name: "中等窗口", saved: app.Saved{Whale: fake.Main}, w: 900},
 		{name: "最窄", saved: app.Saved{Whale: fake.Main}, w: theme.WindowMinWidth},

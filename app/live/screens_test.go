@@ -63,6 +63,9 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			"delete-more": func(t *enginetest.Turn) {
 				t.Do("bash", `{"command":"git reset --hard && git clean -fdx && rm -rf build dist .cache tmp out \"$TMPDIR/old\""}`, "Start over from a clean copy")
 			},
+			"delete-unseen": func(t *enginetest.Turn) {
+				t.Do("bash", `{"command":"while read -r old; do rm -rf \"releases/$old\"; done < old.txt"}`, "The disk is full, and the build needs room")
+			},
 			"write": func(t *enginetest.Turn) {
 				t.Do("write", `{"file_path":"report.md","content":"# Week 52\nAll done\n"}`, "Write the report down")
 			},

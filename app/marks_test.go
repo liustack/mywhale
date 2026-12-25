@@ -15,9 +15,9 @@ func TestAStuckWhaleIsWaitingForYou(t *testing.T) {
 	d := open(t, setup{still: true})
 	img := d.Image()
 	k := float32(img.Bounds().Dx()) / theme.WindowWidth
-	row, ok := d.starts("账房")
+	row, ok := d.starts("每月对账")
 	if !ok {
-		t.Fatal("左栏里没有账房")
+		t.Fatal("左栏里没有每月对账")
 	}
 	top := row.Bounds
 	count := func(from, to float32, hit func(c color.RGBA) bool) (n int) {
@@ -49,12 +49,12 @@ func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 		}
 		return a.Name
 	}
-	d.world.Alter(fake.Ledger, func(k *whales.Whale) { k.Doing = "" })
+	d.world.Alter(fake.Accounts, func(k *whales.Whale) { k.Doing = "" })
 	d.Advance(settle)
 	was := tray()
 	d.world.SetProblem(health.Offline)
 	d.Advance(settle)
-	if was != "等你处理，6 件" || tray() != "等你处理，5 件" {
+	if was != "等你处理，7 件" || tray() != "等你处理，6 件" {
 		t.Errorf("断网前是 %s，断网后是 %s，被断网卡住的那头不该算", was, tray())
 	}
 }

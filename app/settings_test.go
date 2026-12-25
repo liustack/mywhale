@@ -150,7 +150,7 @@ func TestTourSettings(t *testing.T) {
 			at(p, 0, (*fake.World).Bare).shoot(t, string(p)+"-empty"+tag)
 		}
 		d := at(app.PaneSpending, 0, func(w *fake.World) {
-			w.Spend(fake.Scout, "把 2019 到 2026 年关于 long-context retrieval 的论文全部读一遍，按结论分组", 21_300_000, 1_250_000)
+			w.Spend(fake.Tokyo, "把 2019 到 2026 年写东京 walking tour 的游记全部读一遍，按区分组", 21_300_000, 1_250_000)
 		})
 		must(d.Focus("一件长活，万 token"))
 		d.Key(ui.Cmd, ui.KeyA)
@@ -405,7 +405,7 @@ func TestLeadGrowsWithTheText(t *testing.T) {
 		d.do(t, "发布前检查")
 		edge := d.text(t, "鲸鱼只凭这一句决定要不要翻开它。").X
 		want := edge + theme.MD + theme.LeadBox*size/theme.SizeBody + theme.SM
-		for _, s := range []string{"译员", "没装上"} {
+		for _, s := range []string{"夜里的构建", "没装上"} {
 			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
 				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
 			}
@@ -474,8 +474,8 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 		open string
 		name string
 	}{
-		{app.PaneNotices, "", "长活做完了"}, {app.PaneSkills, "发布前检查", "译员"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
-		{app.PaneConnectors, "任务清单", "写手"}, {app.PaneConnectors, "任务清单", "Coach"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
+		{app.PaneNotices, "", "长活做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
+		{app.PaneConnectors, "任务清单", "1.4 发版"}, {app.PaneConnectors, "任务清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
 	} {
 		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
 		if c.open != "" {
@@ -520,11 +520,11 @@ func TestOnlySkillsInForceGoUnmarked(t *testing.T) {
 	}
 	d.do(t, "发布前检查")
 	quiet("一开始")
-	if got := d.beside(t, "译员"); got != "没生效" || !d.HasText("没装上") {
+	if got := d.beside(t, "夜里的构建"); got != "没生效" || !d.HasText("没装上") {
 		t.Errorf("没拿到的写着「%s」，原因要写「没装上」", got)
 	}
 	d.do(t, "再试一次")
-	if got := d.beside(t, "译员"); got != "下次说话时生效" {
+	if got := d.beside(t, "夜里的构建"); got != "下次说话时生效" {
 		t.Errorf("再试以后，拿到之前写着「%s」", got)
 	}
 	quiet("在等")
@@ -584,12 +584,12 @@ func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
 func TestTryingASkillAgainKeepsItWithEveryone(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1400})
 	lib := d.world.Services().Skills
-	if err := errors.Join(lib.SetForEveryone(1002, true), lib.Follow(1002, fake.Linguist)); err != nil {
+	if err := errors.Join(lib.SetForEveryone(1002, true), lib.Follow(1002, fake.Builds)); err != nil {
 		t.Fatal(err)
 	}
 	d.do(t, "发布前检查", "再试一次")
 	for _, u := range lib.Uses(1002) {
-		if u.Whale == fake.Linguist && u.Own {
+		if u.Whale == fake.Builds && u.Own {
 			t.Errorf("再试以后是 %+v", u)
 		}
 	}
@@ -640,7 +640,7 @@ func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 		}
 		return out
 	}
-	if err := lib.SetForWhale(1001, fake.Scout, false); err != nil { // 开给所有，单独关掉一头
+	if err := lib.SetForWhale(1001, fake.Tokyo, false); err != nil { // 开给所有，单独关掉一头
 		t.Fatal(err)
 	}
 	for _, title := range []string{"发布前检查", "周报"} {
@@ -652,7 +652,7 @@ func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 		d.do(t, "撤销")
 		for _, k := range lib.Skills() {
 			for _, u := range lib.Uses(k.ID) {
-				if k.Title == "周报" && u.Own != (u.Whale == fake.Scout) {
+				if k.Title == "周报" && u.Own != (u.Whale == fake.Tokyo) {
 					t.Errorf("周报在 %d 那里单独设过是 %v", u.Whale, u.Own)
 				}
 			}
@@ -913,7 +913,7 @@ func TestOnlyReadyConnectorsGoUnmarked(t *testing.T) {
 	}
 	d.do(t, "任务清单")
 	quiet("一开始")
-	for whale, want := range map[string]string{"写手": "连不上", "译员": "少 1 个工具", "守夜人": "下次说话时生效"} {
+	for whale, want := range map[string]string{"1.4 发版": "连不上", "夜里的构建": "少 1 个工具", "练口语": "下次说话时生效"} {
 		if got := d.beside(t, whale); got != want {
 			t.Errorf("%s 写着「%s」，应当是「%s」", whale, got, want)
 		}
@@ -1136,13 +1136,13 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 		}
 		return d.Image().RGBAAt(int(a.Bounds.X*2)+8, int(a.Bounds.Y*2)+4)
 	}
-	w.Spend(fake.Scout, "翻一页", 90_000, 0)
-	w.Spend(fake.Scout, "读一半", 9_910_000, 0)
+	w.Spend(fake.Tokyo, "翻一页", 90_000, 0)
+	w.Spend(fake.Tokyo, "读一半", 9_910_000, 0)
 	d.Advance(settle)
 	if !d.HasText("用了上限的 50%") || !d.HasText("不到 1%") || bar().B < bar().R {
 		t.Errorf("花了一半，写着 %q，进度条是 %v", d.Texts(), bar())
 	}
-	w.Spend(fake.Scout, "读论文", 11_300_000, 1_250_000)
+	w.Spend(fake.Tokyo, "读游记", 11_300_000, 1_250_000)
 	d.Advance(settle)
 	if !d.HasText("用了上限的 107%") || !d.HasText("超了 130 万 token") || !d.HasText("有几次没做完，花了多少是估的，往多里算。") || bar().B < bar().R {
 		t.Errorf("花过了头，写着 %q，进度条是 %v", d.Texts(), bar())
@@ -1158,16 +1158,16 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Spend(9999, "走了的那头做的", 9_000_000, 0)
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
-	if !d.HasText("资料员，86 万 token") {
+	if !d.HasText("东京之行，86 万 token") {
 		t.Errorf("没写是谁花的：%q", d.Texts())
 	}
-	a, ok := d.starts("看 20 份更新说明，挑出共同点")
+	a, ok := d.starts("看 20 家酒店，挑出 3 家")
 	if !ok {
 		t.Fatal("那一处点不动")
 	}
 	d.ClickAt(center(a.Bounds))
 	d.Advance(settle)
-	if want := (visit{fake.Scout, fake.TaskSurvey}); !slices.Equal(d.visits, []visit{want}) {
+	if want := (visit{fake.Tokyo, fake.TaskSurvey}); !slices.Equal(d.visits, []visit{want}) {
 		t.Errorf("去了 %v，应当是 %v", d.visits, want)
 	}
 	if _, ok := d.starts("走了的那头做的"); ok {
@@ -1232,9 +1232,9 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 			t.Errorf("%s 经 %v 交出去", path, got)
 		}
 	}
-	const paper = "/Volumes/Archive/论文"
+	const paper = "/Volumes/Archive/笔记"
 	was := whales(paper)
-	d.do(t, "移除 论文")
+	d.do(t, "移除 笔记")
 	if whales(paper) != nil {
 		t.Error("没移除")
 	}
@@ -1272,12 +1272,12 @@ func TestTidyingCanBeUndone(t *testing.T) {
 		t.Fatal("菜单里没有整理记录")
 	}
 	d.Advance(settle)
-	if !d.HasText("原来记的是：发布说明里的数字要准") {
+	if !d.HasText("原来记的是：README 里的数字要准") {
 		t.Fatal("看不到改了什么")
 	}
 	d.click(t, "撤销这一次")
 	d.Advance(settle)
-	if d.HasText("原来记的是：发布说明里的数字要准") {
+	if d.HasText("原来记的是：README 里的数字要准") {
 		t.Error("撤销了还在")
 	}
 	d.Key(0, ui.KeyEscape)

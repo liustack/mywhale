@@ -200,6 +200,6 @@ func (w *World) seedAsides(ago func(time.Duration) time.Time) {
 		chat.Entry{Kind: chat.Tool, At: ago(77 * time.Minute), Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 900 * time.Millisecond, Output: "第 4 页"}}}},
 		answer(76*time.Minute, "对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。"))
 	under(func(e chat.Entry) bool { return e.Kind == chat.User && e.At.After(ago(93*time.Minute)) }, true,
-		say(90*time.Minute, "别找大公司的，找小团队写的。"),
-		answer(89*time.Minute, "明白，我转告资料员。"))
+		say(90*time.Minute, "要楼里就有洗衣机的，别让我抱着衣服出门。"),
+		answer(89*time.Minute, "明白，我转告那边。"))
 }

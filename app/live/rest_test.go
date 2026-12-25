@@ -160,7 +160,9 @@ func TestApprovalSaysWhatIsLost(t *testing.T) {
 			{"bash", fmt.Sprintf(`{"command":"rm -rf %s/old"}`, home), "删掉 ~/old", true},
 			{"bash", `{"command":"git reset --hard && git clean -fdx"}`, "丢掉还没提交的改动，删掉 Git 没在管的文件", true},
 			{"apply_patch", `{"input":"*** Begin Patch\n*** Delete File: /x/a.md\n*** End Patch\n"}`, "删掉 a.md", true},
-			{"bash", `{"command":"rm -rf \"$DIR\""}`, "运行一条命令", false},
+			{"bash", `{"command":"rm -rf \"$DIR\""}`, "删掉一些文件，具体是哪些要看命令", true},
+			{"bash", `{"command":"echo \"rm -rf $DIR\""}`, "运行一条命令", false},
+			{"bash", `{"command":"sh clean.sh \"$DIR\""}`, "运行一条命令", false},
 			{"bash", `{"command":"make"}`, "运行一条命令", false},
 			{"write", `{"file_path":"/x/a.md","content":"rm -rf x"}`, "写 a.md", false},
 		} {

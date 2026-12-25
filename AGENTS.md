@@ -1,6 +1,6 @@
 # mywhale
 
-装在自己电脑上的桌面应用。里面的每头鲸鱼是一个长期角色，底下干活的是 DeepSeek Harness（`dsh`）。只支持 dsh，界面用 egoist/mygo 的原生界面，全部是 Go，不用 cgo。
+装在自己电脑上的桌面应用。主鲸鱼什么都接，其余每头鲸鱼管一件事，底下干活的是 DeepSeek Harness（`dsh`）。只支持 dsh，界面用 egoist/mygo 的原生界面，全部是 Go，不用 cgo。
 
 ## 目录
 

@@ -124,14 +124,14 @@ func TestEveryDeletionIsRed(t *testing.T) {
 	}
 }
 
-// 平常的一天，小鲸那一屏一处颜色都没有。整个窗口就两个点：写手等你批准，译员有新的。
+// 平常的一天，小鲸那一屏一处颜色都没有。整个窗口就两个点：1.4 发版等你批准，练口语有新的。
 func TestAnOrdinaryDayIsQuiet(t *testing.T) {
 	d := open(t, setup{still: true, world: fake.Calm(func() time.Time { return noon }, 40)})
 	var got []string
 	for _, f := range kittest.Flags(d.Tester) {
 		got = append(got, fmt.Sprintf("%s %d", f.Of, f.Tone))
 	}
-	if want := []string{fmt.Sprintf("写手 %d", kit.Asks), fmt.Sprintf("译员 %d", kit.News)}; !slices.Equal(got, want) {
+	if want := []string{fmt.Sprintf("1.4 发版 %d", kit.Asks), fmt.Sprintf("练口语 %d", kit.News)}; !slices.Equal(got, want) {
 		t.Errorf("带颜色的是 %q，应当是 %q", got, want)
 	}
 }

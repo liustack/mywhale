@@ -153,32 +153,32 @@ func (t talks) InsideEntries(task, before int64, n int) []chat.Entry {
 
 func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	did := []string{"读 截图清单.txt", "运行 sips --cropToHeightWidth 800 1280 图-01.png 等 12 张", "写 裁好的/说明.md"}
-	asks := approvals.Request{ID: 611, Whale: Keeper, Title: "删掉 30 天前的构建缓存", Loses: true, Why: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
+	asks := approvals.Request{ID: 611, Whale: Builds, Title: "删掉 30 天前的构建缓存", Loses: true, Why: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
 		Commands: []string{"find .cache/build -mtime +30 -delete"}, Verdict: approvals.Pending, At: ago(4 * time.Hour)}
 	w.tasks = []tasks.Task{
-		{ID: TaskSurvey, Whale: Scout, Title: "看 20 份更新说明，挑出共同点", Phase: tasks.Running, Doing: "在读第 14 份", Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},
-		{ID: TaskStuck, Whale: Scout, Title: "把 Release Notes Archive 2019-2026 整站下载下来，按产品和版本号分文件夹存好，再列一张目录", Phase: tasks.Running, Stopping: true, Doing: "停不掉，还在跑：wget",
-			Left: []string{"wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}, Spent: 240000, Guessed: 90000, Limit: 3000000, Started: ago(100 * time.Minute)},
-		{ID: TaskRelease, Whale: Main, Title: "写 1.4 发布说明", Phase: tasks.Verified, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "7 个修复逐条列出，数字都来自测试报告",
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "发布说明-1.4.md", Detail: "开工之后写的，5 KB", Verified: true}, {Kind: "command", Title: "make check", Detail: "全部通过，用时 41 秒", Verified: true}}},
-		{ID: TaskClaimed, Whale: Linguist, Title: "把 README 译成英文", Phase: tasks.Claimed, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "全文译完，保留了原来的小标题",
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Detail: "没找到这个文件", Verified: false}}},
-		{ID: TaskAsking, Whale: Keeper, Title: "整理上周失败的构建", Phase: tasks.AwaitingApproval, Doing: "等你批准", Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Requests: []approvals.Request{asks}},
-		{ID: TaskSpent, Whale: Keeper, Title: "把一年的构建日志按失败原因归类", Phase: tasks.Interrupted, Spent: 1020000, Guessed: 40000, Limit: 1000000, Started: ago(11 * time.Hour), Ended: ago(9 * time.Hour), Summary: "到上限了", Resumes: true,
+		{ID: TaskSurvey, Whale: Tokyo, Title: "看 20 家酒店，挑出 3 家", Phase: tasks.Running, Doing: "在看第 14 家", Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},
+		{ID: TaskStuck, Whale: Tokyo, Title: "把 Tokyo Metro 和 JR East 2027 春季时刻表整站下载下来，按线路和车站分文件夹存好，再列一张目录", Phase: tasks.Running, Stopping: true, Doing: "停不掉，还在跑：wget",
+			Left: []string{"wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, Spent: 240000, Guessed: 90000, Limit: 3000000, Started: ago(100 * time.Minute)},
+		{ID: TaskReadme, Whale: Main, Title: "把 README 译成英文", Phase: tasks.Verified, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "186 行都译了，数字都来自测试报告",
+			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Detail: "开工之后写的，11 KB", Verified: true}, {Kind: "command", Title: "make docs-check", Detail: "42 个链接都打得开，用时 41 秒", Verified: true}}},
+		{ID: TaskClaimed, Whale: Practice, Title: "把这周说错的句子整理成一本", Phase: tasks.Claimed, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "41 句，按原因分成 5 类",
+			Evidence: []tasks.Evidence{{Kind: "file", Title: "错句本.md", Detail: "没找到这个文件", Verified: false}}},
+		{ID: TaskAsking, Whale: Builds, Title: "整理上周失败的构建", Phase: tasks.AwaitingApproval, Doing: "等你批准", Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Requests: []approvals.Request{asks}},
+		{ID: TaskSpent, Whale: Builds, Title: "把一年的构建日志按失败原因归类", Phase: tasks.Interrupted, Spent: 1020000, Guessed: 40000, Limit: 1000000, Started: ago(11 * time.Hour), Ended: ago(9 * time.Hour), Summary: "到上限了", Resumes: true,
 			Did: []string{"读 2026-01 到 2026-08 的 212 份日志", "写 归类.csv"}},
-		{ID: TaskFailed, Whale: Ledger, Title: "核对 12 月的账", Phase: tasks.Failed, Spent: 50000, Limit: 1000000, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开"},
-		{ID: TaskLost, Whale: Ledger, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Spent: 30000, Limit: 1000000, Started: ago(69 * time.Minute), Ended: ago(51 * time.Minute), Summary: "应用关过一次，做到一半断了"},
+		{ID: TaskFailed, Whale: Accounts, Title: "核对 12 月的账", Phase: tasks.Failed, Spent: 50000, Limit: 1000000, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开"},
+		{ID: TaskLost, Whale: Accounts, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Spent: 30000, Limit: 1000000, Started: ago(69 * time.Minute), Ended: ago(51 * time.Minute), Summary: "应用关过一次，做到一半断了"},
 		{ID: TaskStopped, Whale: Main, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Spent: 70000, Guessed: 20000, Started: ago(26 * time.Hour), Ended: ago(25 * time.Hour), Summary: "你让它停了", Did: did},
 	}
 	in := func(task int64, d time.Duration, e chat.Entry) { e.At = ago(d); w.add(inside+task, e) }
-	in(TaskSurvey, 91*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedWeb, Object: "release notes 写得好的例子", Took: 2 * time.Second}, {Do: chat.DeedOpen, Object: "https://example.com/changelog", Took: time.Second}}}})
-	in(TaskSurvey, 80*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先收了 20 份：大公司的 6 份，小团队的 14 份。小团队的写得更像人话，先从那边读起。"})
-	in(TaskSurvey, 40*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "13 份更新说明", Took: 9 * time.Second}, {Do: chat.DeedWrite, Object: "摘记.md", Took: time.Second}}}})
-	in(TaskSurvey, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完 13 篇，共同点有三条：\n\n1. 第一句就说**你会少遇到什么麻烦**。\n2. 会丢数据的修复放最前面。\n3. 不写「若干优化」。\n\n有两篇结论相反，先都留着。"})
-	in(TaskSurvey, time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRead, Object: "第 14 份"}}}})
+	in(TaskSurvey, 91*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedWeb, Object: "东京 酒店 自助洗衣 安静", Took: 2 * time.Second}, {Do: chat.DeedOpen, Object: "https://example.com/tokyo-hotels", Took: time.Second}}}})
+	in(TaskSurvey, 80*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。"})
+	in(TaskSurvey, 40*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "13 家的住客评价", Took: 9 * time.Second}, {Do: chat.DeedWrite, Object: "酒店对照.md", Took: time.Second}}}})
+	in(TaskSurvey, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "看完 13 家，留下来的都过得了这三条：\n\n1. 楼里有**投币洗衣机**。\n2. 走到地铁站不超过 8 分钟。\n3. 夜里十一点以后还能入住。\n\n有两家的评价对不上，先都留着。"})
+	in(TaskSurvey, time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRead, Object: "第 14 家的住客评价"}}}})
 	in(TaskStuck, 99*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先数了一遍，一共 1,914 页。整站拉下来再分。"})
-	in(TaskStuck, 95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRun, Object: "wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}}}})
+	in(TaskStuck, 95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRun, Object: "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}}}})
 	in(TaskAsking, 5*time.Hour, chat.Entry{Kind: chat.Whale, Text: "4 次失败里 3 次是同一个原因：磁盘满了。"})
 	in(TaskAsking, 4*time.Hour, chat.Entry{Kind: chat.Approval, Request: &asks})
-	in(TaskRelease, 40*time.Minute, chat.Entry{Kind: chat.Whale, Text: "草稿和测试报告对完了，7 个修复逐条列出来。"})
+	in(TaskReadme, 40*time.Minute, chat.Entry{Kind: chat.Whale, Text: "和测试报告对完了，三处说满的先改好再译。"})
 }

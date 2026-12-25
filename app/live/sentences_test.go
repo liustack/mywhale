@@ -98,6 +98,12 @@ func TestWhatIsLostHasWords(t *testing.T) {
 	one := func(kind approval.LostKind, targets ...string) engine.Loss {
 		return engine.Loss{Things: []approval.Lost{{Kind: kind, Targets: targets}}}
 	}
+	unseen := func(kinds ...approval.LostKind) (l engine.Loss) {
+		for _, k := range kinds {
+			l.Things = append(l.Things, approval.Lost{Kind: k, Unseen: true})
+		}
+		return l
+	}
 	covered := map[approval.LostKind]bool{}
 	for _, c := range []struct {
 		loss   engine.Loss
@@ -127,6 +133,16 @@ func TestWhatIsLostHasWords(t *testing.T) {
 		{engine.Loss{Things: []approval.Lost{{Kind: approval.LostChanges}, {Kind: approval.LostUntracked}}},
 			"丢掉还没提交的改动，删掉 Git 没在管的文件", "Discard uncommitted changes · Delete files that Git doesn’t track"},
 		{engine.Loss{Things: []approval.Lost{{Kind: approval.LostFiles, Targets: []string{"build"}}}, More: true}, "删掉 build，可能还有别的", "Delete build, and maybe more"},
+		{unseen(approval.LostFiles), "删掉一些文件，具体是哪些要看命令", "Delete some files, check the command for which ones"},
+		{unseen(approval.LostContent), "盖掉一些文件里原来的内容，具体是哪些要看命令", "Overwrite some files, check the command for which ones"},
+		{unseen(approval.LostUntracked), "删掉 Git 没在管的文件，具体是哪些要看命令", "Delete files that Git doesn’t track, check the command for which ones"},
+		{unseen(approval.LostChanges), "丢掉还没提交的改动，具体是哪些要看命令", "Discard uncommitted changes, check the command for which ones"},
+		{unseen(approval.LostBranch), "删掉一些分支，具体是哪些要看命令", "Delete some branches, check the command for which ones"},
+		{unseen(approval.LostRemote), "盖掉远端的提交，具体是哪些要看命令", "Replace commits on the remote, check the command for which ones"},
+		{unseen(approval.LostRemoteBranch), "删掉远端的分支，具体是哪些要看命令", "Delete branches on the remote, check the command for which ones"},
+		{unseen(approval.LostFiles, approval.LostChanges), "删掉一些文件，丢掉还没提交的改动，具体是哪些要看命令", "Delete some files · Discard uncommitted changes, check the command for which ones"},
+		{engine.Loss{Things: []approval.Lost{{Kind: approval.LostFiles, Targets: []string{"build"}}, {Kind: approval.LostBranch, Unseen: true}}, More: true},
+			"删掉 build，删掉一些分支，具体是哪些要看命令", "Delete build · Delete some branches, check the command for which ones"},
 	} {
 		covered[c.loss.Things[0].Kind] = true
 		both(t, string(c.loss.Things[0].Kind), func() string { return losing(c.loss, func(s string) string { return s }) }, c.zh, c.en)

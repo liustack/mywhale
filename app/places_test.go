@@ -44,15 +44,17 @@ func TestJumpFindsEverything(t *testing.T) {
 		q, row string
 		there  func(d *desk) bool
 	}{
-		{"1.4.md", "发布说明-1.4.md", func(d *desk) bool { return slices.Contains(d.world.Opened(), 801) }},
+		{"en.md", "README.en.md", func(d *desk) bool { return slices.Contains(d.world.Opened(), 801) }},
 		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool {
-			return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("中断了：到上限了")
+			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("中断了：到上限了")
 		}},
-		{"夜里的构建", "看夜里的构建", func(d *desk) bool { return strings.HasPrefix(d.title(t), "守夜人") && d.HasText("要它做的") }},
+		{"跑一遍", "跑一遍构建", func(d *desk) bool {
+			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("要它做的")
+		}},
 		{"没有这个词", "", nil},
 		{"对账", "对账，", func(d *desk) bool { return at == app.PaneSkills && item == 1003 }},
-		{"感叹号", "文案不用感叹号", func(d *desk) bool {
-			return strings.HasPrefix(d.title(t), "写手") && d.HasText("「别用感叹号，看着累。」")
+		{"感叹号", "公告不用感叹号", func(d *desk) bool {
+			return strings.HasPrefix(d.title(t), "1.4 发版") && d.HasText("「别用感叹号，看着累。」")
 		}},
 	} {
 		d := open(t, setup{})
@@ -80,11 +82,11 @@ func TestJumpFindsEverything(t *testing.T) {
 		}
 	}
 	d := open(t, setup{history: 40})
-	rows := d.found(t, "发布")
+	rows := d.found(t, "README")
 	at1 := func(start string) int {
 		return slices.IndexFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })
 	}
-	if f, w, s := at1("发布说明-1.4.md"), at1("写 1.4 发布说明"), at1("说过的话"); f < 0 || w < f || s < w {
+	if f, w, s := at1("README.en.md"), at1("把 README 译成英文"), at1("说过的话"); f < 0 || w < f || s < w {
 		t.Errorf("次序是 %q", rows)
 	}
 }
@@ -96,10 +98,10 @@ func TestOneLineEverywhere(t *testing.T) {
 		name  string
 		line  string
 	}{
-		{fake.Main, "小鲸", "等你回答：旧版本支持到什么时候，发布说明里怎么写？"},
-		{fake.Keeper, "守夜人", "等你批准：删掉 30 天前的构建缓存"},
-		{fake.Scout, "资料员", "在读第 14 篇论文"},
-		{fake.Linguist, "译员", "说做完了，文件没核对上"},
+		{fake.Main, "小鲸", "等你回答：旧版本支持到什么时候，README 里怎么写？"},
+		{fake.Builds, "夜里的构建", "等你批准：删掉 30 天前的构建缓存"},
+		{fake.Tokyo, "东京之行", "在看第 14 家酒店"},
+		{fake.Practice, "练口语", "说做完了，文件没核对上"},
 	} {
 		d := open(t, setup{saved: app.Saved{Whale: c.whale}})
 		if got := d.title(t); !strings.HasPrefix(got, c.name+"，"+c.line) {
@@ -112,10 +114,10 @@ func TestOneLineEverywhere(t *testing.T) {
 			t.Errorf("搜索里是 %q", rows)
 		}
 	}
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}})
 	d.world.Work(fake.TaskClaimed, func(k *tasks.Task) { k.Evidence[0].Verified = true })
 	d.Advance(time.Second)
-	if d.HasText("说做完了，文件没核对上") || !d.HasText("README 的英文版译好了") {
+	if d.HasText("说做完了，文件没核对上") || !d.HasText("错句本整理好了") {
 		t.Error("核对上了，应当说它自己那句")
 	}
 }

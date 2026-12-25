@@ -218,9 +218,9 @@ func TestRestartWaitsForWork(t *testing.T) {
 	u := &updater{}
 	u.set(waits)
 	d := updating(t, u, updates.News{})
-	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "账房正在回话" })
+	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
 	d.Advance(time.Second)
-	if !d.HasText("账房正在回话") {
+	if !d.HasText("每月对账正在回话") {
 		t.Fatalf("没说在等谁：%q", d.Texts())
 	}
 	d.shoot(t, "update-waiting")

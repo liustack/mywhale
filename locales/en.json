@@ -439,7 +439,7 @@
   "@menuNewWhale": {
     "description": "Menu item and command."
   },
-  "menuEditWhale": "Name and Job…",
+  "menuEditWhale": "Edit Whale…",
   "@menuEditWhale": {
     "description": "Menu item, opens the dialog that changes a whale."
   },
@@ -463,7 +463,7 @@
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
-  "menuAllFiles": "All Files",
+  "menuAllFiles": "All Artifacts",
   "@menuAllFiles": {
     "description": "Menu item that shows every file this whale made."
   },
@@ -491,7 +491,7 @@
   "@menuAttach": {
     "description": "Menu item that adds files to the message being written."
   },
-  "menuPeek": "Quick Look Latest File",
+  "menuPeek": "Quick Look Latest Artifact",
   "@menuPeek": {
     "description": "Menu item that previews the newest file the whale made."
   },
@@ -747,11 +747,11 @@
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
-  "leafFiles": "Files",
+  "leafFiles": "Artifacts",
   "@leafFiles": {
     "description": "Title of the page with every file a whale made."
   },
-  "leafCloseFiles": "Close Files",
+  "leafCloseFiles": "Close Artifacts",
   "@leafCloseFiles": {
     "description": "Tooltip of the close button."
   },
@@ -775,7 +775,7 @@
   "@inspectorAbout": {
     "description": "VoiceOver name of the panel on the right."
   },
-  "inspectorJob": "Job: {job}",
+  "inspectorJob": "Looks After: {job}",
   "@inspectorJob": {
     "description": "VoiceOver reads this of what the whale takes care of.",
     "placeholders": {
@@ -786,15 +786,15 @@
   },
   "inspectorJobEmpty": "Say what it takes care of…",
   "@inspectorJobEmpty": {
-    "description": "In place of the job of a whale that has none yet."
+    "description": "In place of what a whale takes care of, when it has nothing yet."
   },
   "inspectorJobEdit": "Edit",
   "@inspectorJobEdit": {
-    "description": "Shows on hover beside the job."
+    "description": "Shows on hover beside what the whale takes care of."
   },
   "helloNoJob": "Tell it what to take care of from now on",
   "@helloNoJob": {
-    "description": "In the empty chat of a whale without a job."
+    "description": "In the empty chat of a whale that takes care of nothing yet."
   },
   "helloSuggestions": "Things you could say first",
   "@helloSuggestions": {
@@ -1047,7 +1047,11 @@
   },
   "whaleAskJob": "What does it take care of?",
   "@whaleAskJob": {
-    "description": "Question over the field for the whale’s job."
+    "description": "Question over the field for what a new whale takes care of."
+  },
+  "whaleJob": "Looks After",
+  "@whaleJob": {
+    "description": "Over the field for what a whale takes care of, in the dialog that changes one."
   },
   "whaleAskJobHint": "You can leave this for later",
   "@whaleAskJobHint": {
@@ -1085,164 +1089,17 @@
   "@whaleEveryoneDetail": {
     "description": "Below that switch."
   },
-  "starterNoJob1": "Look after my Downloads folder and sort it every Sunday evening",
-  "@starterNoJob1": {
-    "description": "A suggestion in the empty chat of a whale without a job. The user sends it as is."
+  "starterTrip": "Plan five days in Tokyo at the end of March",
+  "@starterTrip": {
+    "description": "One of the three examples in the empty chat of a whale that takes care of nothing yet. A click puts it in the message box, the user sends it as is."
   },
-  "starterNoJob2": "Edit what I write from now on: shorter, without losing the meaning",
-  "@starterNoJob2": {
+  "starterAccounts": "Go over my accounts at the end of every month",
+  "@starterAccounts": {
     "description": "As above."
   },
-  "starterNoJob3": "Every morning, give me the news that matters on one page",
-  "@starterNoJob3": {
+  "starterPractice": "Practice Spanish with me for 20 minutes a day",
+  "@starterPractice": {
     "description": "As above."
-  },
-  "starterJob1": "Your job is “{job}”. Ask me three questions first, then start",
-  "@starterJob1": {
-    "description": "A suggestion for a job the app has no ready ones for. job is what the user wrote.",
-    "placeholders": {
-      "job": {
-        "type": "String"
-      }
-    }
-  },
-  "starterJob2": "Your job is “{job}”. List what you’d do for me every day and every week",
-  "@starterJob2": {
-    "description": "As above.",
-    "placeholders": {
-      "job": {
-        "type": "String"
-      }
-    }
-  },
-  "starterJob3": "Your job is “{job}”. Pick one small thing and finish it today",
-  "@starterJob3": {
-    "description": "As above.",
-    "placeholders": {
-      "job": {
-        "type": "String"
-      }
-    }
-  },
-  "starterTranslate1": "Translate the file I drop in, and make it read like it was written that way",
-  "@starterTranslate1": {
-    "description": "Suggestion."
-  },
-  "starterTranslate2": "Make a list of our usual terms first, then always follow it",
-  "@starterTranslate2": {
-    "description": "Suggestion."
-  },
-  "starterTranslate3": "Check this translation against the original and list what’s missing or wrong",
-  "@starterTranslate3": {
-    "description": "Suggestion."
-  },
-  "starterLanguage1": "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer",
-  "@starterLanguage1": {
-    "description": "Suggestion."
-  },
-  "starterLanguage2": "I’ll say something. Pick three things that sound off and tell me how to say them",
-  "@starterLanguage2": {
-    "description": "Suggestion."
-  },
-  "starterLanguage3": "Practice with me for ten minutes every morning at nine",
-  "@starterLanguage3": {
-    "description": "Suggestion."
-  },
-  "starterMoney1": "Check this month’s bills against the bank statement and list what doesn’t match",
-  "@starterMoney1": {
-    "description": "Suggestion."
-  },
-  "starterMoney2": "When a new invoice lands in the folder, write down the date, the amount and who it’s from",
-  "@starterMoney2": {
-    "description": "Suggestion."
-  },
-  "starterMoney3": "Add up this month’s spending by category and mark what went up",
-  "@starterMoney3": {
-    "description": "Suggestion."
-  },
-  "starterWatch1": "See if the last run passed. If it didn’t, tell me which step failed",
-  "@starterWatch1": {
-    "description": "Suggestion."
-  },
-  "starterWatch2": "Check every morning at eight, and don’t bother me if all is well",
-  "@starterWatch2": {
-    "description": "Suggestion."
-  },
-  "starterWatch3": "Group last week’s problems by cause and say which to fix first",
-  "@starterWatch3": {
-    "description": "Suggestion."
-  },
-  "starterCode1": "Read this project and explain how it’s put together in ten sentences",
-  "@starterCode1": {
-    "description": "Suggestion."
-  },
-  "starterCode2": "Find the three places that need tests most, and say why",
-  "@starterCode2": {
-    "description": "Suggestion."
-  },
-  "starterCode3": "Run the tests. If any fail, explain why before you change anything",
-  "@starterCode3": {
-    "description": "Suggestion."
-  },
-  "starterMail1": "Write a polite reply to the email I drop in, and show me first",
-  "@starterMail1": {
-    "description": "Suggestion."
-  },
-  "starterMail2": "Write a reminder to someone who hasn’t replied, without making it awkward",
-  "@starterMail2": {
-    "description": "Suggestion."
-  },
-  "starterMail3": "Put the questions we keep getting, and the answers, on one page",
-  "@starterMail3": {
-    "description": "Suggestion."
-  },
-  "starterResearch1": "Look into what I tell you, and give me the three sources you trust most",
-  "@starterResearch1": {
-    "description": "Suggestion."
-  },
-  "starterResearch2": "Every Monday morning, put the news of my field on one page",
-  "@starterResearch2": {
-    "description": "Suggestion."
-  },
-  "starterResearch3": "Read the documents I drop in and list where they disagree",
-  "@starterResearch3": {
-    "description": "Suggestion."
-  },
-  "starterWriting1": "Cut the piece I drop in to half its length without losing the meaning",
-  "@starterWriting1": {
-    "description": "Suggestion."
-  },
-  "starterWriting2": "Find the three clumsiest sentences in this and show me better ones",
-  "@starterWriting2": {
-    "description": "Suggestion."
-  },
-  "starterWriting3": "Write an opening for this in the way I usually write",
-  "@starterWriting3": {
-    "description": "Suggestion."
-  },
-  "starterReport1": "Turn the meeting notes I drop in into a to-do list with names on it",
-  "@starterReport1": {
-    "description": "Suggestion."
-  },
-  "starterReport2": "Every weekday at 5 PM, write up what happened today and show me",
-  "@starterReport2": {
-    "description": "Suggestion."
-  },
-  "starterReport3": "Draft a weekly report from what we talked about this week",
-  "@starterReport3": {
-    "description": "Suggestion."
-  },
-  "starterFiles1": "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet",
-  "@starterFiles1": {
-    "description": "Suggestion."
-  },
-  "starterFiles2": "Find duplicate files and list them, but don’t delete any",
-  "@starterFiles2": {
-    "description": "Suggestion."
-  },
-  "starterFiles3": "Sort my Downloads folder every Sunday evening",
-  "@starterFiles3": {
-    "description": "Suggestion."
   },
   "settingsLabel": "Settings",
   "@settingsLabel": {
@@ -3874,6 +3731,10 @@
   "@approvalLostFoundHere": {
     "description": "The same for the folder that the card names on the right."
   },
+  "approvalLostFilesSome": "Delete some files",
+  "@approvalLostFilesSome": {
+    "description": "Title of a card. The command deletes files, but it can’t be told from it which. Always goes into approvalLostUnseen."
+  },
   "approvalLostContent": "Overwrite {what}",
   "@approvalLostContent": {
     "description": "Title of a card. what is one or more files or disks whose content is replaced.",
@@ -3886,6 +3747,10 @@
   "approvalLostContentPiped": "Overwrite the files found by an earlier step",
   "@approvalLostContentPiped": {
     "description": "The same when one before it in the same line finds the files."
+  },
+  "approvalLostContentSome": "Overwrite some files",
+  "@approvalLostContentSome": {
+    "description": "The same for files whose content is replaced. Always goes into approvalLostUnseen."
   },
   "approvalLostUntracked": "Delete files that Git doesn’t track",
   "@approvalLostUntracked": {
@@ -3914,6 +3779,10 @@
   "approvalLostBranchPiped": "Delete the branches found by an earlier step",
   "@approvalLostBranchPiped": {
     "description": "The same when one before it in the same line finds the branches."
+  },
+  "approvalLostBranchSome": "Delete some branches",
+  "@approvalLostBranchSome": {
+    "description": "The same for Git branches. Always goes into approvalLostUnseen."
   },
   "approvalLostRemote": "Replace commits on the remote",
   "@approvalLostRemote": {
@@ -3951,6 +3820,15 @@
   "approvalLostMore": "{what}, and maybe more",
   "@approvalLostMore": {
     "description": "Title of a card. what is one of the lines before. The command does the same to something that can’t be told in advance.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostUnseen": "{what}, check the command for which ones",
+  "@approvalLostUnseen": {
+    "description": "Title of a card. what is one of the lines before, or several. The command does it for certain, but the title can’t name what it hits, so the reader has to look at the command below.",
     "placeholders": {
       "what": {
         "type": "String"
@@ -5258,7 +5136,7 @@
       }
     }
   },
-  "filesHeading": "Files",
+  "filesHeading": "Artifacts",
   "@filesHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page."
   },
@@ -5283,7 +5161,7 @@
   "@filesEarlier": {
     "description": "Heading over files."
   },
-  "filesSearch": "Search Files",
+  "filesSearch": "Search Artifacts",
   "@filesSearch": {
     "description": "Placeholder."
   },
@@ -6841,7 +6719,7 @@
   "@readRuns": {
     "description": "Goes into readFailed."
   },
-  "readFiles": "the files",
+  "readFiles": "the artifacts",
   "@readFiles": {
     "description": "Goes into readFailed."
   },

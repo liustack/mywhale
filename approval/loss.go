@@ -28,13 +28,16 @@ var LostKinds = []LostKind{LostFiles, LostFound, LostContent, LostUntracked, Los
 type Lost struct {
 	Kind LostKind `json:"kind"`
 	// Targets are as the action has them. Of the kinds that are about named
-	// things, none means that a step before it finds out which.
+	// things, none means that a step before it finds out which, unless Unseen.
 	Targets []string `json:"targets,omitempty"`
+	// Unseen says that something is lost for certain, and that the action does
+	// not tell what: the target is in a variable, say. Targets has none then.
+	Unseen bool `json:"unseen,omitempty"`
 }
 
 // Loss is what an action takes away that cannot be brought back. It holds what
-// is certain and nothing else: an empty one means that nothing is known, never
-// that the action is harmless.
+// is certain and nothing else, be it only that something is lost and not what:
+// an empty one means that nothing is known, never that the action is harmless.
 type Loss struct {
 	Things []Lost `json:"things"`
 	// More says that the action does the same to what cannot be told from it.
@@ -61,7 +64,7 @@ func LossOf(tool string, args json.RawMessage) Loss {
 		var gone []word
 		for line := range strings.Lines(a.Input) {
 			if path, ok := strings.CutPrefix(line, "*** Delete File: "); ok {
-				gone = append(gone, word{text: strings.TrimSpace(path)})
+				gone = append(gone, word(strings.TrimSpace(path)))
 			}
 		}
 		var l Loss
@@ -73,28 +76,53 @@ func LossOf(tool string, args json.RawMessage) Loss {
 
 // add takes one more. all says that it is lost even when no target is named.
 func (l *Loss) add(kind LostKind, targets []word, all bool) {
-	one, piped := Lost{Kind: kind}, false
+	one, piped, unseen := Lost{Kind: kind}, false, false
 	for _, w := range targets {
-		switch w.from {
-		case fromText:
-			if !slices.Contains(one.Targets, w.text) {
-				one.Targets = append(one.Targets, w.text)
+		switch {
+		case w.told():
+			if !slices.Contains(one.Targets, string(w)) {
+				one.Targets = append(one.Targets, string(w))
 			}
-		case fromBefore:
+		case strings.Contains(string(w), string(unknown)):
+			unseen = true
+		default:
 			piped = true
-		case fromNowhere:
+		}
+	}
+	switch {
+	case one.Targets != nil:
+		l.More = l.More || piped || unseen
+	case piped || all:
+		l.More = l.More || unseen
+	case !unseen:
+		return
+	case kind == LostFound: // in a folder that is not told, which leaves nothing to say but that
+		one = Lost{Kind: LostFiles, Unseen: true}
+	default:
+		one.Unseen = true
+	}
+	l.merge(one)
+}
+
+// merge puts one more with the others of its kind. Next to one that says what
+// is lost, another of which it cannot be told is More.
+func (l *Loss) merge(one Lost) {
+	at := func(like func(Lost) bool) int {
+		return slices.IndexFunc(l.Things, func(t Lost) bool { return t.Kind == one.Kind && like(t) })
+	}
+	if one.Unseen {
+		if i := at(func(Lost) bool { return true }); i < 0 {
+			l.Things = append(l.Things, one)
+		} else if !l.Things[i].Unseen {
 			l.More = true
 		}
-	}
-	if one.Targets == nil {
-		if !piped && !all || slices.ContainsFunc(l.Things, func(t Lost) bool { return t.Kind == kind && t.Targets == nil }) {
-			return
-		}
-		l.Things = append(l.Things, one)
 		return
 	}
-	l.More = l.More || piped
-	i := slices.IndexFunc(l.Things, func(t Lost) bool { return t.Kind == kind && t.Targets != nil })
+	if i := at(func(t Lost) bool { return t.Unseen }); i >= 0 {
+		l.Things[i], l.More = one, true
+		return
+	}
+	i := at(func(t Lost) bool { return (t.Targets == nil) == (one.Targets == nil) })
 	if i < 0 {
 		l.Things = append(l.Things, one)
 		return

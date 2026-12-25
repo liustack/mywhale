@@ -62,21 +62,21 @@ func TestRefusedMessageStaysAndCanBeRetried(t *testing.T) {
 func TestStopGoesThroughStopping(t *testing.T) {
 	w := world(t)
 	c := w.Services().Conversations
-	w.Reply(fake.Keeper, "一二三四五六七八九十一二三四五六七八九十")
+	w.Reply(fake.Builds, "一二三四五六七八九十一二三四五六七八九十")
 	for range 24 {
 		w.Step()
 	}
-	c.Stop(fake.Keeper)
-	if p := w.Pace(fake.Keeper); p != chat.Stopping {
+	c.Stop(fake.Builds)
+	if p := w.Pace(fake.Builds); p != chat.Stopping {
 		t.Fatalf("按下停止后期望正在停，得到 %q", p)
 	}
 	for range 40 {
 		w.Step()
 	}
-	if p := w.Pace(fake.Keeper); p != chat.Resting {
+	if p := w.Pace(fake.Builds); p != chat.Resting {
 		t.Fatalf("期望已经停下，得到 %q", p)
 	}
-	if e := last(w, fake.Keeper); e.Notice != chat.NoticeStopped {
+	if e := last(w, fake.Builds); e.Notice != chat.NoticeStopped {
 		t.Fatalf("期望最后一条说已停，得到 %+v", e)
 	}
 }
@@ -135,7 +135,7 @@ func TestForgottenMemoryComesBackToItsPlace(t *testing.T) {
 func TestSettingADuty(t *testing.T) {
 	pod := world(t).Services().Whales
 	if err := pod.SetDuty(fake.Main, " 管账本 "); err != nil || pod.Whales()[0].Duty != "管账本" {
-		t.Errorf("职责是 %q，%v", pod.Whales()[0].Duty, err)
+		t.Errorf("管的事是 %q，%v", pod.Whales()[0].Duty, err)
 	}
 	if pod.SetDuty(99, "管账本") == nil {
 		t.Error("没有这头鲸鱼也说改好了")

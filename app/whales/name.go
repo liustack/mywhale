@@ -11,12 +11,12 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Naming 是新鲸鱼和编辑共用的小窗口：它叫什么，替你管什么。头像跟着名字变。
+// Naming 是新鲸鱼和编辑共用的小窗口：它叫什么，管什么事。头像跟着名字变。
 type Naming struct {
 	Open       *ui.Signal[bool]
 	Name, Duty *ui.Signal[string]
 	was        Whale // 零值是新鲸鱼。改名时长相不变
-	onDuty     bool  // 光标先落在职责那一格
+	onDuty     bool  // 光标先落在它管的事那一格
 }
 
 // NewNaming 做一个关着的。
@@ -24,7 +24,7 @@ func NewNaming() *Naming {
 	return &Naming{Open: ui.NewSignal(false), Name: ui.NewSignal(""), Duty: ui.NewSignal("")}
 }
 
-// New 开始起一头新鲸鱼的名字，Edit 改一头已有的名字和职责，EditDuty 直接去改职责。
+// New 开始起一头新鲸鱼的名字，Edit 改一头已有的，EditDuty 直接去改它管的事。
 func (n *Naming) New()             { n.start(Whale{}, false) }
 func (n *Naming) Edit(k Whale)     { n.start(k, false) }
 func (n *Naming) EditDuty(k Whale) { n.start(k, true) }
@@ -73,9 +73,9 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 			n.Open.Set(false)
 			done(id)
 		}
-		title, verb := locales.WhaleNew(), locales.CommonCreate()
+		title, verb, named, minds := locales.WhaleNew(), locales.CommonCreate(), locales.WhaleAskName(), locales.WhaleAskJob()
 		if n.was.ID != 0 {
-			title, verb = locales.CommonEditTitle(n.was.Name), locales.CommonSave()
+			title, verb, named, minds = locales.CommonEditTitle(n.was.Name), locales.CommonSave(), locales.CommonFieldName(), locales.WhaleJob()
 		}
 		panel.Label(title)
 		kit.Aside(func() {
@@ -89,14 +89,14 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 					fn()
 				})
 			}
-			asked(locales.WhaleAskName(), func() {
+			asked(named, func() {
 				f := kit.Field(n.Name, "").MaxLength(20).OnSubmit(settle)
 				f.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
 				if !n.onDuty {
 					f.AutoFocus()
 				}
 			})
-			asked(locales.WhaleAskJob(), func() {
+			asked(minds, func() {
 				f := kit.Area(n.Duty, locales.WhaleAskJobHint(), theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
 					if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
 						settle()
@@ -104,7 +104,7 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 					}
 					return false
 				})
-				f.Label(locales.WhaleAskJob())
+				f.Label(minds)
 				if n.onDuty {
 					end := utf8.RuneCountInString(n.Duty.Peek())
 					f.SetTextSelection(end, end)

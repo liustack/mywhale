@@ -13,7 +13,7 @@ import (
 // 字放大了，卡片里没有图标的几行也跟着往右让，和有图标的行一条线。
 func TestCardLinesUpAtEverySize(t *testing.T) {
 	for _, size := range []float32{12, theme.SizeBody, 20} {
-		d := open(t, setup{h: 3000, w: theme.WindowWidth, saved: app.Saved{Whale: fake.Writer, TextSize: size}})
+		d := open(t, setup{h: 3000, w: theme.WindowWidth, saved: app.Saved{Whale: fake.Release, TextSize: size}})
 		at := func(words string) ui.Rect {
 			t.Helper()
 			r, ok := d.Find(words)
@@ -28,9 +28,9 @@ func TestCardLinesUpAtEverySize(t *testing.T) {
 				t.Errorf("%v 号字，「%s」从 %v 起，「%s」从 %v 起", size, a, x, b, y)
 			}
 		}
-		same("3 行没变", "删掉 旧版首页.md，改 2 个文件")
-		es := d.world.Services().Conversations.Entries(fake.Writer, 0, 1)
-		if err := d.world.Services().Skills.Ask(fake.Writer, es[0].ID, es[0].ID, "写周报的办法", 0); err != nil {
+		same("3 行没变", "删掉 旧版公告.md，改 2 个文件")
+		es := d.world.Services().Conversations.Entries(fake.Release, 0, 1)
+		if err := d.world.Services().Skills.Ask(fake.Release, es[0].ID, es[0].ID, "写周报的办法", 0); err != nil {
 			t.Fatal(err)
 		}
 		d.step(80)
