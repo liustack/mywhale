@@ -4397,7 +4397,7 @@
       }
     }
   },
-  "routineMissed": "If your Mac was asleep",
+  "routineMissed": "If missed",
   "@routineMissed": {
     "description": "Row on the page of a routine: what happens to a run that was missed."
   },
@@ -4850,7 +4850,7 @@
       }
     }
   },
-  "runWhyMissed": "made up for",
+  "runWhyMissed": "catch-up",
   "@runWhyMissed": {
     "description": "Beside a run: it makes up for a missed one."
   },

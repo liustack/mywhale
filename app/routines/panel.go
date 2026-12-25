@@ -2,13 +2,13 @@ package routines
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -22,11 +22,11 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 		}
 		return out
 	}
-	kit.SectionWith("例行任务", lines, func(r Routine) int64 { return r.ID }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) },
-		kit.SectionMore{Add: func() { d.New(whale) }, AddName: "新例行任务", Empty: "让它到点自己做一件事…"}, func(r Routine) {
+	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.TaskAll(n) },
+		kit.SectionMore{Add: func() { d.New(whale) }, AddName: locales.RoutineAdd(), Empty: locales.RoutineEmpty()}, func(r Routine) {
 			now := func() Routine { return find(rs.Get(), r.ID) }
 			ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
-				kit.Line(r.Title+"，"+r.When, theme.RowTall, func() { show(r.ID) }, func() {
+				kit.Line(locales.RoutineLabel(r.Title, r.When), theme.RowTall, func() { show(r.ID) }, func() {
 					kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
 						ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
 							kit.Plainly(cmp.Or(why, r.When))
@@ -52,12 +52,12 @@ func bad(r Routine, now time.Time) string {
 	case r.LastOK:
 		return ""
 	case r.Over:
-		why = "上次到上限停了"
+		why = locales.RoutineOverAgain()
 	}
 	if r.Paused || r.Next.IsZero() {
 		return why
 	}
-	return why + "，" + kit.Day(r.Next, now) + " " + kit.Clock(r.Next) + " 再做"
+	return locales.RoutineBadNext(why, kit.DayTime(r.Next, now))
 }
 
 // toggle 是一件例行任务的开关，拨了就生效。
@@ -67,16 +67,16 @@ func (d *Desk) toggle(now func() Routine) {
 	kit.Toggle(on, r.Title, func() {
 		if err := d.Book.SetPaused(r.ID, !on.Peek()); err != nil {
 			on.Set(!on.Peek())
-			kit.Tell("没改成", err)
+			kit.Tell(locales.CommonNotChanged(), err)
 		}
 	})
 }
 
 func (d *Desk) menu(m *ui.Menu, r Routine) {
-	m.Item("现在做一次").Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
-	m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
+	m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
 	m.Separator()
-	m.Item("删掉例行任务…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
+	m.Item(locales.RoutineDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
 }
 
-func (d *Desk) run(id int64) { kit.Tell("没成", d.Book.RunNow(id)) }
+func (d *Desk) run(id int64) { kit.Tell(locales.CommonFailed(), d.Book.RunNow(id)) }

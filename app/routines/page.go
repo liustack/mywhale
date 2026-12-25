@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -42,7 +43,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 	busy := func() bool {
 		return slices.ContainsFunc(past.Get().runs, func(r Run) bool { return r.Status == Running || r.Status == Waiting })
 	}
-	ui.ScrollView().ScrollPadding(func() (float32, float32) { return top(), 0 }).Label("例行任务").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
+	ui.ScrollView().ScrollPadding(func() (float32, float32) { return top(), 0 }).Label(locales.RoutineHeading).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 		return s.Padding(top()+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)
 	})).Children(func() {
 		kit.Panel(func() {
@@ -60,43 +61,43 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				})
 			})
 			kit.Rule(theme.MD)
-			kit.Still(theme.Row, func() { fact("下一次", func() string { return next(now(), d.Now()) }) })
+			kit.Still(theme.Row, func() { fact(locales.RoutineNext, func() string { return next(now(), d.Now()) }) })
 			kit.Rule(theme.MD)
 			kit.Still(theme.Row, func() {
-				fact("一次最多", func() string { limit, _ := d.most(now().Spec.Limit); return limit })
+				fact(locales.RoutineMost, func() string { limit, _ := d.most(now().Spec.Limit); return limit })
 				ui.Show(func() bool { _, usual := d.most(now().Spec.Limit); return usual }, func() {
-					ui.Text("照设置里的").Style(theme.Note, theme.OneLine, s.Shrink(0))
+					ui.Text(locales.RoutineAsSet).Style(theme.Note, theme.OneLine, s.Shrink(0))
 				})
 			})
 			ui.Show(func() bool { return now().Spec.Trigger.Folder == "" }, func() {
 				kit.Rule(theme.MD)
-				kit.Still(theme.Row, func() { fact("电脑睡着错过了", func() string { return Late(now().Spec.Stale) }) })
+				kit.Still(theme.Row, func() { fact(locales.RoutineMissed, func() string { return Late(now().Spec.Stale) }) })
 			})
 			kit.Rule(theme.MD)
 			kit.Foot(func() {
-				kit.Button("现在做一次", kit.Plain, func() { d.run(id) }).Disabled(busy)
+				kit.Button(locales.RoutineRunNow(), kit.Plain, func() { d.run(id) }).Disabled(busy)
 				ui.Show(func() bool { return now().Over }, func() { // 不放宽，下次多半还停在这里
-					kit.Button("调高上限…", kit.Prominent, func() { d.Raise(ui.Untrack(now)) })
+					kit.Button(locales.RoutineRaise(), kit.Prominent, func() { d.Raise(ui.Untrack(now)) })
 				})
 			})
 		})
-		kit.GroupWith("要它做的", "", nil, func() {
+		kit.GroupWith(locales.RoutinePrompt(), "", nil, func() {
 			ui.Text(func() string { return now().Spec.Prompt }).Style(theme.Body, theme.Passage, s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Selectable()
 			ui.Show(func() bool { return now().Entry != 0 }, func() {
 				kit.Rule(theme.MD)
-				kit.Line("看原话", theme.Row, func() { said(ui.Untrack(now).Entry) }, func() {
-					ui.Text("看原话").Style(theme.Body, theme.OneLine, s.Grow(1))
+				kit.Line(locales.CommonSeeOriginal(), theme.Row, func() { said(ui.Untrack(now).Entry) }, func() {
+					ui.Text(locales.CommonSeeOriginal).Style(theme.Body, theme.OneLine, s.Grow(1))
 					kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 				})
 			})
 		})
-		kit.GroupWith("做过的", "", nil, func() {
+		kit.GroupWith(locales.RoutinePast(), "", nil, func() {
 			ui.DynamicOn(func() string { // 一次都没有，或者读不出来
 				switch h := past.Get(); {
 				case h.err != nil:
-					return "没读出来：" + h.err.Error()
+					return locales.RoutinePastUnreadable(h.err.Error())
 				case len(h.runs) == 0:
-					return "还没做过"
+					return locales.RoutinePastNone()
 				}
 				return ""
 			}, func(none string) {
@@ -125,12 +126,12 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button("删掉例行任务…", kit.Plain, func() { d.Remove(ui.Untrack(now)) })
+			kit.Button(locales.RoutineDelete(), kit.Plain, func() { d.Remove(ui.Untrack(now)) })
 		})
 	})
 }
 
-func fact(name string, now func() string) {
+func fact(name, now func() string) {
 	ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
 	ui.Text(now).Style(theme.Body, theme.Figures, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextAlign(s.End), s.TextColor(theme.Secondary))
 }
@@ -139,13 +140,13 @@ func fact(name string, now func() string) {
 func next(r Routine, now time.Time) string {
 	switch {
 	case r.Paused:
-		return "停着"
+		return locales.RoutinePaused()
 	case r.Spec.Trigger.Folder != "":
-		return "文件一变就做"
+		return locales.RoutineOnChange()
 	case r.Next.IsZero():
-		return "没有了"
+		return locales.RoutineNever()
 	}
-	return kit.Day(r.Next, now) + " " + kit.Clock(r.Next)
+	return kit.DayTime(r.Next, now)
 }
 
 // most 是一次最多花多少，usual 说这个数是不是设置里的。设置里的读不出来就只说照它的。
@@ -156,14 +157,14 @@ func (d *Desk) most(limit int64) (words string, usual bool) {
 	if n := d.Usual(); n > 0 {
 		return kit.Tokens(n), true
 	}
-	return "照设置里的", false
+	return locales.RoutineAsSet(), false
 }
 
 // Cap 是一次最多花多少的说法，Late 是错过了怎么办的说法。
 func (d *Desk) Cap(limit int64) string {
 	words, usual := d.most(limit)
 	if usual {
-		return "照设置里的，" + words
+		return locales.RoutineAsSetWith(words)
 	}
 	return words
 }
@@ -177,19 +178,19 @@ func worth(limit, typical int64) string {
 	case limit <= 0 || typical <= 0:
 		return ""
 	case limit < typical:
-		return "照最近一周，一件长活大约要 " + kit.Tokens(typical) + "，这些多半不够"
+		return locales.RoutineTooLittle(kit.Tokens(typical))
 	}
-	return "照最近一周，大约够做 " + kit.Count1(int(limit/typical)) + " 件长活"
+	return locales.RoutineEnough(int(limit / typical))
 }
 
 func Late(stale time.Duration) string {
 	switch {
 	case stale == 0:
-		return "醒来补一次"
+		return locales.RoutineLateWake()
 	case stale%(24*time.Hour) == 0:
-		return kit.Count1(int(stale/(24*time.Hour))) + " 天以内补一次"
+		return locales.RoutineLateDays(int(stale / (24 * time.Hour)))
 	}
-	return kit.Span(stale) + "以内补一次"
+	return locales.RoutineLateSpan(kit.Span(stale))
 }
 
 // once 是做过的一次：怎么样，什么时候，多久。没做成的、没做的都照实写，不带图标，快花到上限的也说。
@@ -202,10 +203,10 @@ func once(r Run, now time.Time, limit int64, look func(task int64)) {
 		}
 	}
 	if r.Task == 0 {
-		kit.Still(theme.RowTall, body).Role(ui.RoleGroup).Label(line + "，" + under)
+		kit.Still(theme.RowTall, body).Role(ui.RoleGroup).Label(kit.Say(line, under))
 		return
 	}
-	kit.Line(line+"，"+under, theme.RowTall, func() { look(r.Task) }, func() {
+	kit.Line(kit.Say(line, under), theme.RowTall, func() { look(r.Task) }, func() {
 		body()
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 	})
@@ -214,37 +215,40 @@ func once(r Run, now time.Time, limit int64, look func(task int64)) {
 func word(st Status) string {
 	switch st {
 	case Waiting:
-		return "在排队"
+		return locales.RunWaiting()
 	case Running:
-		return "正在做"
+		return locales.RunWorking()
 	case Failed:
-		return "没做成"
+		return locales.RunFailed()
 	case Interrupted:
-		return "中断了"
+		return locales.RunCutOff()
 	case OverLimit:
-		return "花到上限，停了"
+		return locales.RunOverLimit()
 	case Expired:
-		return "错过太久，没有补"
+		return locales.RunExpired()
 	case Overlapped:
-		return "上一次还没做完，这次跳过了"
+		return locales.RunOverlapped()
 	}
-	return "做完了"
+	return locales.RunDone()
 }
+
+// causes 是这一次为什么不是照常到点做的。
+var causes = map[Cause]func() string{CatchUp: locales.RunWhyMissed, Manual: locales.RunWhyYou, Changed: locales.RunWhyChange}
 
 func brief(r Run, now time.Time, limit int64) string {
 	at := r.Started
 	if at.IsZero() {
 		at = r.Due
 	}
-	parts := []string{kit.Day(at, now) + " " + kit.Clock(at)}
+	parts := []string{kit.DayTime(at, now)}
 	if !r.Started.IsZero() && !r.Ended.IsZero() {
 		parts = append(parts, kit.Span(r.Ended.Sub(r.Started)))
 	}
 	if used := kit.Used(r.Spent, limit); used != "" && r.Status != OverLimit {
 		parts = append(parts, used)
 	}
-	if why := map[Cause]string{CatchUp: "补的", Manual: "你点的", Changed: "文件变了"}[r.Cause]; why != "" {
-		parts = append(parts, why)
+	if why := causes[r.Cause]; why != nil {
+		parts = append(parts, why())
 	}
 	return strings.Join(parts, " · ")
 }

@@ -12977,7 +12977,7 @@ func (msgs Messages) RoutineAsSetWith(tokens string) string {
 	return Catalog.Format(msgs.locale, "routineAsSetWith", map[string]any{"tokens": tokens})
 }
 
-// RoutineMissed says "If your Mac was asleep"
+// RoutineMissed says "If missed"
 // in the language the app shows.
 //
 // Row on the page of a routine: what happens to a run that was missed.
@@ -12985,7 +12985,7 @@ func RoutineMissed() string {
 	return Catalog.Say("routineMissed", nil)
 }
 
-// RoutineMissed says "If your Mac was asleep"
+// RoutineMissed says "If missed"
 // in the language of msgs.
 //
 // Row on the page of a routine: what happens to a run that was missed.
@@ -14081,7 +14081,7 @@ func (msgs Messages) RunLate(result string) string {
 	return Catalog.Format(msgs.locale, "runLate", map[string]any{"result": result})
 }
 
-// RunWhyMissed says "made up for"
+// RunWhyMissed says "catch-up"
 // in the language the app shows.
 //
 // Beside a run: it makes up for a missed one.
@@ -14089,7 +14089,7 @@ func RunWhyMissed() string {
 	return Catalog.Say("runWhyMissed", nil)
 }
 
-// RunWhyMissed says "made up for"
+// RunWhyMissed says "catch-up"
 // in the language of msgs.
 //
 // Beside a run: it makes up for a missed one.

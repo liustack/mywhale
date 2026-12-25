@@ -117,6 +117,39 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			return d.Tester
 		}}
 	}
+	routine := func(name string, whale int64, do func(t *testing.T, d *desk)) {
+		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			said(t, tag)
+			d := open(t, setup{still: true, lang: tag, saved: app.Saved{Whale: whale}})
+			do(t, d)
+			d.Advance(settle)
+			return d.Tester
+		}}
+	}
+	routine("routine-detail", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "看夜里的构建") })
+	routine("routine-over", fake.Keeper, func(t *testing.T, d *desk) { d.tap(t, "Release Notes Digest") })
+	routine("routine-delete", fake.Keeper, func(t *testing.T, d *desk) {
+		d.tap(t, "看夜里的构建")
+		d.tap(t, locales.RoutineDelete())
+	})
+	routine("routine-edit", fake.Keeper, func(t *testing.T, d *desk) {
+		d.tap(t, "Release Notes Digest")
+		d.tap(t, locales.RoutineRaise())
+	})
+	for name, rhythm := range map[string]func() string{
+		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
+		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,
+	} {
+		routine(name, fake.Keeper, func(t *testing.T, d *desk) {
+			d.tap(t, locales.RoutineAdd())
+			if rhythm != nil {
+				d.tap(t, locales.RoutineFormWhen())
+				if err := d.ChooseMenuItem(rhythm()); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
