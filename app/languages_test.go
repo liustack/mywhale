@@ -3,6 +3,7 @@ package app_test
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -75,6 +77,54 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			return updatingIn(t, tag, &updater{}, updates.News{Problem: "exit status 2", Backups: "/Users/you/Library/Application Support/mywhale/backups"}).Tester
 		}},
 	}
+	// 对话和它带出来的几页。窗口开得高，卡片都露着。
+	talk := func(t *testing.T, tag string, whale int64) *desk {
+		return open(t, setup{lang: tag, w: theme.WindowWidth, h: high, still: true, saved: app.Saved{Whale: whale}})
+	}
+	for name, whale := range map[string]int64{"main": fake.Main, "ledger": fake.Ledger, "writer": fake.Writer, "scout": fake.Scout, "keeper": fake.Keeper, "newborn": fake.Newborn} {
+		screens["chat-"+name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester { return talk(t, tag, whale).Tester }}
+	}
+	// 窗口最小、字号最大，输入区和卡片上的按钮放不放得下。
+	screens["chat-smallest"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		largest := theme.TextSizes[len(theme.TextSizes)-1]
+		return open(t, setup{lang: tag, w: theme.WindowMinWidth, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Writer, TextSize: largest}}).Tester
+	}}
+	screens["chat-steps"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Ledger)
+		d.click(t, locales.StepReadFailed("12 月对账单.pdf")) // 列表的行也叫这个名字，点里面那颗按钮
+		return d.Tester
+	}}
+	screens["thread"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.tap(t, strings.TrimRight(locales.ThreadGlance(4, ""), ".。 "))
+		return d.Tester
+	}}
+	screens["inbox"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.press(ui.Cmd|ui.Shift, ui.KeyI)
+		return d.Tester
+	}}
+	screens["files"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		d.command(t, "files")
+		return d.Tester
+	}}
+	screens["memories"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := talk(t, tag, fake.Main)
+		// 右栏那一行的名字换没换成目录里的，都走得到。
+		name := locales.HandMemory()
+		if _, ok := d.starts(name); !ok {
+			name = "记忆"
+		}
+		d.tap(t, name)
+		d.tap(t, "预算上限 ¥12,000，超出要重新批")
+		return d.Tester
+	}}
+	screens["tidied"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		d := open(t, setup{lang: tag, history: 20, still: true})
+		d.command(t, "tidies")
+		return d.Tester
+	}}
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
