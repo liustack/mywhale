@@ -137,7 +137,9 @@ func (b library) SetForWhale(id, whale int64, on bool) error {
 		b.w.after(50, func() { b.edit(id, func(k *skill) { delete(k.state, whale) }) })
 	}
 	return b.edit(id, func(k *skill) {
-		k.switched[whale] = on
+		if k.switched[whale] = on; k.Everyone == on {
+			delete(k.switched, whale)
+		}
 		k.state[whale] = skills.Use{State: skills.Waiting}
 	})
 }
@@ -385,6 +387,9 @@ func (k rack) SetForWhale(id, whale int64, on bool) error {
 	})
 	k.w.mu.Lock()
 	k.w.extras.switched[at], k.w.extras.sockets[at] = on, connectors.Waiting
+	if slices.ContainsFunc(k.w.extras.plugs, func(c connectors.Connector) bool { return c.ID == id && c.Everyone == on }) {
+		delete(k.w.extras.switched, at)
+	}
 	k.w.mu.Unlock()
 	k.w.changed()
 	return nil

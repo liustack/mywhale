@@ -183,7 +183,16 @@ func (k rack) SetForEveryone(id int64, on bool) error {
 }
 
 func (k rack) SetForWhale(id, whaleID int64, on bool) error {
-	return k.change(func() error { return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on) })
+	return k.change(func() error {
+		c, err := k.l.eng.Connector(k.l.ctx, id)
+		switch {
+		case err != nil:
+			return err
+		case c.Everyone == on:
+			return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID)
+		}
+		return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on)
+	})
 }
 
 func (k rack) Follow(id, whaleID int64) error {

@@ -175,7 +175,16 @@ func (b library) SetForEveryone(id int64, on bool) error {
 }
 
 func (b library) SetForWhale(id, whaleID int64, on bool) error {
-	return b.l.using(func() error { return b.l.eng.SetSkillForWhale(b.l.ctx, id, whaleID, on) })
+	return b.l.using(func() error {
+		k, err := b.l.eng.Skill(b.l.ctx, id)
+		switch {
+		case err != nil:
+			return err
+		case k.Everyone == on:
+			return b.l.eng.SkillFollowsEveryone(b.l.ctx, id, whaleID)
+		}
+		return b.l.eng.SetSkillForWhale(b.l.ctx, id, whaleID, on)
+	})
 }
 
 func (b library) Follow(id, whaleID int64) error {

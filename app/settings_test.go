@@ -491,7 +491,7 @@ func TestOnlySkillsInForceSayInUse(t *testing.T) {
 	}
 }
 
-// 单独关过的那头，行里能点回跟着所有鲸鱼。没单独设过的没有这一项。
+// 某头鲸鱼的开关拨回和大家一样，它就又跟着大家了，不留下单独设过的痕迹。
 func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
 	for _, c := range []struct {
 		pane  app.Pane
@@ -522,16 +522,20 @@ func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
 			if gotOn, gotOwn := c.on(d.world.Services()); gotOn != on || gotOwn != own {
 				t.Errorf("%s，%s：开着 %v，单独设过 %v", c.title, when, gotOn, gotOwn)
 			}
-			if _, ok := d.AccessByRole(ui.RoleButton, "小鲸，跟着所有鲸鱼"); ok != own {
-				t.Errorf("%s，%s：那个按钮在不在是 %v", c.title, when, ok)
+			if d.HasText("跟着所有鲸鱼") {
+				t.Errorf("%s，%s：还写着「跟着所有鲸鱼」", c.title, when)
 			}
 		}
 		d.do(t, c.title)
 		is("一开始", true, false)
 		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
 		is("单独关掉", false, true)
-		d.do(t, "小鲸，跟着所有鲸鱼")
-		is("点回去", true, false)
+		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
+		is("拨回来", true, false)
+		d.ClickAt(center(d.switched(t, "所有鲸鱼").Bounds))
+		is("大家都关了", false, false)
+		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
+		is("只开给它", true, true)
 	}
 }
 

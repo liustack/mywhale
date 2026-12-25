@@ -296,7 +296,7 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 	})
 }
 
-// 单独关过的能回到跟着所有鲸鱼。
+// 单独关过的，拨回和大家一样，就又跟着大家了：以后大家怎么变，它也怎么变。
 func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -310,9 +310,17 @@ func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
 		if u := r.plug(id); !u.Own || u.State != connectors.Off {
 			t.Errorf("单独关掉的是 %+v", u)
 		}
-		r.must(r.sv.Connectors.Follow(c, id))
+		r.must(r.sv.Connectors.SetForWhale(c, id, true))
 		if u := r.plug(id); u.Own || u.State == connectors.Off {
-			t.Errorf("恢复以后是 %+v", u)
+			t.Errorf("拨回来以后是 %+v", u)
+		}
+		r.must(r.sv.Connectors.SetForEveryone(c, false))
+		if u := r.plug(id); u.State != connectors.Off {
+			t.Errorf("大家都关了，它是 %+v", u)
+		}
+		r.must(r.sv.Connectors.SetForWhale(c, id, true))
+		if u := r.plug(id); !u.Own || u.State == connectors.Off {
+			t.Errorf("只开给它，它是 %+v", u)
 		}
 	})
 }
