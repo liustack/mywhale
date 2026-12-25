@@ -158,6 +158,13 @@ type (
 		Missing []MissingConnector
 	}
 
+	// ToolsChecked says which of Whale.Optional the model does without. It comes
+	// like ConnectorsChecked.
+	ToolsChecked struct {
+		At
+		Missing []string
+	}
+
 	// CompactionStarted and CompactionEnded surround the shortening of the
 	// conversation. Err is empty on success. dsh may try twice in a row when it
 	// acts on its own, the second try then reports that nothing got smaller.
@@ -268,6 +275,7 @@ func (e ApprovalDecided) size() int   { return baseSize }
 func (e QuestionAsked) size() int     { return baseSize }
 func (e RequestWithdrawn) size() int  { return baseSize }
 func (e ConnectorsChecked) size() int { return baseSize }
+func (e ToolsChecked) size() int      { return baseSize }
 func (e CompactionStarted) size() int { return baseSize }
 func (e CompactionEnded) size() int   { return baseSize }
 func (e Retrying) size() int          { return baseSize }

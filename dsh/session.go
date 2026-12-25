@@ -648,6 +648,20 @@ func (s *Session) record(e logEvent) {
 			s.c.mu.Unlock()
 			events = append(events, checked)
 		}
+		if e.Type == "request/header" && len(s.whale.Optional) > 0 && s.ofThisRun(e) {
+			tools, err := toolsIn(e)
+			if err != nil {
+				s.failClient(err)
+				return
+			}
+			checked := ToolsChecked{At: At{Seq: e.Seq, Time: time.UnixMilli(e.Time)}}
+			for _, name := range s.whale.Optional {
+				if !tools[name] {
+					checked.Missing = append(checked.Missing, name)
+				}
+			}
+			events = append(events, checked)
+		}
 		if e.Type == "assistant/attempt" {
 			s.discardDraft()
 		}
@@ -698,7 +712,7 @@ func (s *Session) check(e logEvent) error {
 			}
 		}
 		for _, name := range s.whale.Tools {
-			if !got[name] {
+			if !got[name] && !slices.Contains(s.whale.Optional, name) {
 				wrong.Missing = append(wrong.Missing, name)
 			}
 		}
