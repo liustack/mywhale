@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
@@ -243,10 +245,7 @@ func (l *Live) rewritten(m engine.Message) (bool, error) {
 
 // 附件。
 
-// largest 是界面里直接看的图最大多大，再大只显示成文件。
-const largest = 20 << 20
-
-// attachments 是一句话带的附件，图片连内容一起。读过的留着，正写着字时不能每次都读盘。
+// attachments 是一句话带的附件。量过多大的留着，正写着字时不能每次都读盘。
 func (t *talk) attachments(m engine.Message) []chat.Attachment {
 	if len(m.Attachments) == 0 {
 		return nil
@@ -256,9 +255,9 @@ func (t *talk) attachments(m engine.Message) []chat.Attachment {
 	}
 	as := make([]chat.Attachment, len(m.Attachments))
 	for i, a := range m.Attachments {
-		as[i] = chat.Attachment{Name: a.Name, Path: a.Path, Size: a.Size, Folder: a.MIME == engine.FolderMIME}
-		if strings.HasPrefix(a.MIME, "image/") && a.Size < largest {
-			as[i].Image, _ = os.ReadFile(a.Path) // 文件没了就当普通文件显示，名字还在
+		as[i] = chat.Attachment{Name: a.Name, Path: a.Path, Size: a.Size, Folder: a.MIME == engine.FolderMIME, Shape: files.Shape{W: float32(a.Width), H: float32(a.Height)}}
+		if as[i].Shape == (files.Shape{}) && !as[i].Folder { // sent before this was kept, or too soon to know
+			as[i].Shape = files.Measure(a.Path)
 		}
 	}
 	t.files[m.ID] = as
@@ -301,12 +300,33 @@ func keepIn(inbox string, as []chat.Attachment) ([]engine.Attachment, error) {
 			return nil, err
 		}
 		kind := mime.TypeByExtension(filepath.Ext(path))
-		if len(a.Image) > 0 {
-			kind = http.DetectContentType(a.Image)
+		if chat.FileIcon(path) == "photo" && info.Size() < sniffed {
+			if kind, err = pictureType(path); err != nil {
+				return nil, err
+			}
 		}
-		out[i] = engine.Attachment{Name: a.Name, Path: path, Size: info.Size(), MIME: kind}
+		out[i] = engine.Attachment{Name: a.Name, Path: path, Size: info.Size(), MIME: kind, Width: int(a.Shape.W), Height: int(a.Shape.H)}
 	}
 	return out, nil
+}
+
+// sniffed is how large a picture may be to go to the model as one.
+const sniffed = 20 << 20
+
+// pictureType tells what a picture is by what is in it, as its name may lie
+// and the model refuses one of the wrong type.
+func pictureType(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	head := make([]byte, 512) // all DetectContentType looks at
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", err
+	}
+	return http.DetectContentType(head[:n]), nil
 }
 
 // place 把一个附件放进 dir，重名的后面加个数。同一个盘上只是记一笔，不占地方也不费时间。
@@ -319,13 +339,11 @@ func place(dir string, a chat.Attachment) (string, error) {
 			name = fmt.Sprintf("%s %d%s", stem, i, ext)
 		}
 		path := filepath.Join(dir, name)
-		if a.Path != "" {
-			switch err := clone(a.Path, path); {
-			case err == nil:
-				return path, nil
-			case errors.Is(err, fs.ErrExist):
-				continue
-			}
+		switch err := clone(a.Path, path); {
+		case err == nil:
+			return path, nil
+		case errors.Is(err, fs.ErrExist):
+			continue
 		}
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if errors.Is(err, fs.ErrExist) {
@@ -343,10 +361,6 @@ func place(dir string, a chat.Attachment) (string, error) {
 }
 
 func fill(f *os.File, a chat.Attachment) error {
-	if a.Path == "" {
-		_, err := f.Write(a.Image)
-		return err
-	}
 	from, err := os.Open(a.Path)
 	if err != nil {
 		return err

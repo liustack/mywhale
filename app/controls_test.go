@@ -124,6 +124,12 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Tile", high: 2 * cellH, draw: button(func() ui.Element {
+			return kit.Tile(func() {
+				ui.Row().Style(s.Padding(theme.SM, 0, 0, 0), s.Justify(s.Center)).Children(func() { kit.PlayMark(theme.LookRow) })
+				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconBar, theme.Secondary) }, words("一段视频"))
+			}).Label("一段视频").Style(s.Width(s.Fill))
+		})},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {
 			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.HeightLarge), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })

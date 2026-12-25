@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/connector"
@@ -93,6 +94,12 @@ func furnish(ctx context.Context, p plan, on opened) (*house, error) {
 	return h, nil
 }
 
+// survey is files.Survey in the numbers the engine keeps.
+func survey(ctx context.Context, path string) (width, height int, shows bool) {
+	shape, shows := files.Survey(ctx, path)
+	return int(shape.W), int(shape.H), shows
+}
+
 func (h *house) build(up db.Upgrade) error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
@@ -101,7 +108,7 @@ func (h *house) build(up db.Upgrade) error {
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets}
+	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
 	var tell *herald
 	if h.show != nil {

@@ -206,7 +206,7 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
 	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string) {
-		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name)})
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name), Shape: w.shape(papers + "/" + name)})
 	}
 	gone := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64) {
 		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(moved + "/" + name), Size: kb << 10, At: ago(at), Group: group, Gone: true})
@@ -221,6 +221,7 @@ func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	add(Release, 811, artifacts.ThisWeek, 25*time.Hour, "发布说明-1.4.md")
 	add(Release, 812, artifacts.ThisWeek, 25*time.Hour, "对比图-浅色.png")
 	add(Release, 813, artifacts.ThisWeek, 25*time.Hour, "对比图-深色.png")
+	add(Release, 814, artifacts.ThisWeek, 25*time.Hour, "断网重发.mp4")
 	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md")
 	gone(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11)
 	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv")

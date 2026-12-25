@@ -2,7 +2,9 @@
 package files
 
 import (
+	"context"
 	"errors"
+	"image"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,6 +21,10 @@ type File struct {
 	Name string
 	Path string // 完整路径，可以写成 ~ 开头
 	Gone bool   // 拿到手时就知道不在了
+	// Shape is that of what is in it, to keep room for its picture. Zero is
+	// not known. Plain says there is nothing to see of it.
+	Shape Shape
+	Plain bool
 	// Visit 去对话里交它的那一条，nil 就没有这个动作。
 	Visit func()
 }
@@ -72,6 +78,12 @@ type Peek struct {
 	// Aside 把一件要等的事放到旁边做，nil 就起一个协程。
 	Aside func(func())
 
+	// Draw makes a picture of what is in a file, w by h at most at scale, and
+	// takes its time. It fails for a file there is nothing to see of, and
+	// never gives the icon of its kind. Nil shows every file by its name.
+	Draw func(ctx context.Context, path string, w, h, scale float32) (*image.RGBA, error)
+
+	album  album
 	drawn  map[string][]ui.Element // 这会儿画着的，翻到哪个就缩回哪个
 	spots  map[*Spot]bool          // 画着的，和它们查到的样子
 	on     func()                  // 看键盘停着的那一个，没停在文件上就是 nil

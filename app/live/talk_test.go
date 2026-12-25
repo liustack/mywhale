@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -337,14 +338,15 @@ func TestPastedPictureIsKept(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		v := r.watch(id, 100)
 		png := []byte("\x89PNG\r\n\x1a\nxxxx")
-		pic := chat.Attachment{Name: "粘贴的图片 1.png", Image: png, Size: int64(len(png))}
+		pic := chat.Attachment{Name: "粘贴的图片 1.png", Path: filepath.Join(t.TempDir(), "粘贴的图片 1.png"), Size: int64(len(png)), Shape: files.Shape{W: 640, H: 400}}
+		r.must(os.WriteFile(pic.Path, png, 0o600))
 		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看", Attachments: []chat.Attachment{pic}}))
 		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "再看", Attachments: []chat.Attachment{pic}}))
 		var paths []string
 		for _, e := range v.all() {
 			for _, a := range e.Attachments {
 				got, err := os.ReadFile(a.Path)
-				if err != nil || string(got) != string(png) || string(a.Image) != string(png) {
+				if err != nil || string(got) != string(png) || a.Shape != pic.Shape {
 					t.Errorf("附件 %+v 不是原来那张：%v", a.Path, err)
 				}
 				paths = append(paths, a.Path)

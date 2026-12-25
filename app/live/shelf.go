@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 )
@@ -76,7 +77,11 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 	}
 	out := make([]artifacts.File, len(m.Files))
 	for i, f := range m.Files {
-		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified}
+		shape := files.Shape{W: float32(f.Width), H: float32(f.Height)}
+		if shape == (files.Shape{}) && !f.Plain { // a card of before this was kept
+			shape = files.Measure(f.Path)
+		}
+		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified, Shape: shape, Plain: f.Plain}
 	}
 	return out
 }

@@ -17,6 +17,7 @@ type Spot struct {
 	File
 	k   *Peek
 	now *ui.Signal[Sight]
+	pic ui.Element // the picture of it, when there is one
 }
 
 // Spot 在画一个文件的地方叫。
@@ -89,17 +90,16 @@ func (p *Spot) Label() string {
 // all 是一起翻的那些。
 func (p *Spot) Handle(el ui.Element, all func() []File) ui.Element {
 	k, path := p.k, p.Local()
-	look := func() { k.Look(p.File, all(), el) }
-	el.Label(p.Label).OnClick(look)
-	if k.drawn == nil {
-		k.drawn = map[string][]ui.Element{}
-	}
-	k.drawn[path] = append(k.drawn[path], el)
-	ui.OnCleanup(func() {
-		k.drawn[path] = slices.DeleteFunc(k.drawn[path], func(x ui.Element) bool { return x == el })
-		if len(k.drawn[path]) == 0 {
-			delete(k.drawn, path)
+	look := func() { // 有画面就从画面上长出来
+		from := el
+		if p.pic != (ui.Element{}) {
+			from = p.pic
 		}
+		k.Look(p.File, all(), from)
+	}
+	el.Label(p.Label).OnClick(look)
+	k.lies(path, el)
+	ui.OnCleanup(func() {
 		if k.onSpot == p {
 			k.on, k.onSpot = nil, nil
 		}
@@ -113,6 +113,32 @@ func (p *Spot) Handle(el ui.Element, all func() []File) ui.Element {
 	})
 	el.DragDataFrom(p.data)
 	return p.Menu(el, all)
+}
+
+// face says where the picture of the file is drawn: the preview grows from it
+// and shrinks back to it, not to the whole card.
+func (p *Spot) face(el ui.Element) {
+	p.pic = el
+	p.k.lies(p.Local(), el)
+	ui.OnCleanup(func() {
+		if p.pic == el {
+			p.pic = ui.Element{}
+		}
+	})
+}
+
+// lies keeps where a file is drawn, for as long as it is.
+func (k *Peek) lies(path string, el ui.Element) {
+	if k.drawn == nil {
+		k.drawn = map[string][]ui.Element{}
+	}
+	k.drawn[path] = append(k.drawn[path], el)
+	ui.OnCleanup(func() {
+		k.drawn[path] = slices.DeleteFunc(k.drawn[path], func(x ui.Element) bool { return x == el })
+		if len(k.drawn[path]) == 0 {
+			delete(k.drawn, path)
+		}
+	})
 }
 
 // data 是拖出去和拷贝的内容，就是这个文件。不在了就说。

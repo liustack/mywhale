@@ -54,7 +54,14 @@ func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 // startIn 是 startOn，鲸鱼的文件夹是 dir。
 func startIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64, dir string) *talk {
 	t.Helper()
+	return openIn(t, world, src, whale, dir, 720, 640, ui.TesterOptions{Now: noon}, func(*talk) {})
+}
+
+// openIn is startIn in a window of a size, after ready has had its say.
+func openIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64, dir string, w, h float32, o ui.TesterOptions, ready func(k *talk)) *talk {
+	t.Helper()
 	k := &talk{world: world, whale: whale, peek: &files.Peek{Aside: func(f func()) { f() }}}
+	ready(k)
 	sv := k.world.Services()
 	k.Tester = ui.NewTesterWith(func() {
 		c := ui.Current()
@@ -71,7 +78,7 @@ func startIn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 				chat.Composer(k.thread, k.peek, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 			})
 		})
-	}, 720, 640, ui.TesterOptions{Now: noon})
+	}, w, h, o)
 	k.Advance(time.Second)
 	t.Cleanup(k.Close)
 	return k
@@ -211,7 +218,7 @@ func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
 	if err := k.Click("去掉 对账单.csv"); err != nil {
 		t.Fatal(err)
 	}
-	if got := k.thread.Files.Peek(); len(got) != 1 || len(got[0].Image) == 0 {
+	if got := k.thread.Files.Peek(); len(got) != 1 || got[0].Shape != (files.Shape{W: 40, H: 30}) {
 		t.Fatalf("应当只剩图片，有 %d 个", len(got))
 	}
 	k.Key(0, ui.KeyEnter)
