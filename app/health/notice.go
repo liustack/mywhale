@@ -18,6 +18,12 @@ var words = map[Problem]struct{ icon, title, detail, next string }{
 	OutOfCredit: {"creditcard.fill", "额度用完了", "在忙的鲸鱼都停下了，充值后接着干。", "去充值"},
 	ModelError:  {"exclamationmark.triangle.fill", "模型没有回应", "已经试了 3 次，做了一半的事都留着。", "再试一次"},
 	NoMemory:    {kit.Memory, "记忆暂时用不了", "还能聊，但它这会儿想不起以前的事。", "修复"},
+	RateLimited: {"exclamationmark.triangle.fill", "请求太多了", "DeepSeek 让先等等，过一会儿再试。", "再试一次"},
+	ServerError: {"exclamationmark.triangle.fill", "DeepSeek 的服务出错了", "做了一半的事都留着，过一会儿再试。", "再试一次"},
+	Uploaded:    {"exclamationmark.triangle.fill", "要重开应用", "DeepSeek Harness 把会话记录传了出去，已经停用。", "重开"},
+	WhaleBroken: {"exclamationmark.triangle.fill", "有一头鲸鱼的工具没接上", "别的鲸鱼不受影响。", "再试一次"},
+	NoSearch:    {"info.circle.fill", "这个账号没有联网搜索", "鲸鱼查不了网上的东西，别的照常。", "知道了"},
+	NoNotices:   {"info.circle.fill", "系统没让弹通知", "窗口不在眼前时，有事等你也不会提醒。", "去打开"},
 }
 
 // Blocking 报告这个问题是不是挡在前面：不解决什么都做不了，占满整页。
@@ -39,7 +45,7 @@ func Gate(p Problem, m Monitor) {
 func Banner(p Problem, m Monitor) {
 	w := words[p]
 	ink := theme.Coral
-	if p == Offline || p == NoMemory {
+	if p == Offline || p == NoMemory || p == NoSearch || p == NoNotices {
 		ink = theme.Secondary
 	}
 	row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center), s.Padding(theme.SM, theme.SM, theme.SM, theme.LG), kit.Arrive)

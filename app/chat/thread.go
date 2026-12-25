@@ -139,7 +139,15 @@ func (t *Thread) apply(ev Event) {
 		}
 		t.setLines(append(slices.Clone(t.lines.Peek()), l))
 	case Changed:
-		if l := t.byID[ev.Entry.ID]; l != nil {
+		switch l := t.byID[ev.Entry.ID]; {
+		case l == nil:
+		case l.kind != ev.Entry.Kind: // 例行任务刚到点是一句话，跑起来变成一张卡片
+			ls := slices.Clone(t.lines.Peek())
+			now := newLine(ev.Entry, nil)
+			ls[slices.Index(ls, l)] = now
+			t.byID[now.id] = now
+			t.setLines(ls)
+		default:
 			l.set(ev.Entry)
 		}
 	case Grew:

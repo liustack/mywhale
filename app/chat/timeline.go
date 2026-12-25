@@ -2,6 +2,7 @@ package chat
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"image"
 	_ "image/jpeg"
@@ -421,11 +422,18 @@ func summary(a Activity) string {
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
-	icon, before, after, other := kit.HandOut, "交给", "", to
+	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
+	icon, before, after, other, verb := kit.HandOut, "交给", "", to, "交给"
 	if h.To == here {
 		icon, before, after, other = kit.HandIn, "", "交来", from
 	}
-	ui.ButtonBase().Label(from.Name+"交给"+to.Name+"："+h.What).OnClick(func() { v.Visit(other.ID) }).
+	if h.Back {
+		after, verb = "回话", "回话给"
+	}
+	if h.What == "" || !h.Back && h.Status == HandoverFailed {
+		h.What = strings.TrimSpace(h.What + "（没回成：" + h.Reason + "）")
+	}
+	ui.ButtonBase().Label(from.Name+verb+to.Name+"："+h.What).OnClick(func() { v.Visit(other.ID) }).
 		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed))).
 		Children(func() {
