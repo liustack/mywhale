@@ -156,7 +156,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 		case t.Stopping:
 			return locales.TaskStopping()
 		case t.Phase != Running: // 头上写着在等你，这里不再说一遍
-			return locales.TaskSeeInside()
+			return locales.TaskSeeProgress()
 		case t.Doing != "":
 			return t.Doing
 		default:

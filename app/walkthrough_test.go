@@ -95,6 +95,10 @@ func TestUnfinishedWorkIsNotOver(t *testing.T) {
 	if len(d.named(ui.RoleButton, "看它做到哪了")) == 0 {
 		t.Errorf("还在做的那件，按钮是 %q", d.Texts())
 	}
+	d = open(t, setup{h: 1600, still: true, saved: app.Saved{Whale: fake.Builds}}) // 停在那里等你批准，也还没完
+	if !slices.Contains(d.Texts(), "看它做到哪了") || slices.Contains(d.Texts(), "看经过") {
+		t.Errorf("等你批准的那件，写着 %q", d.Texts())
+	}
 }
 
 // 在对话里找用的是全应用那一种搜索框，聚焦时外面有一圈。

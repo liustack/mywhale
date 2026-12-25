@@ -7137,7 +7137,7 @@ func (msgs Messages) FoldersRemoveNamed(name string) string {
 	return Catalog.Format(msgs.locale, "foldersRemoveNamed", map[string]any{"name": name})
 }
 
-// FoldersNoneDetail says "For now, whales can only change their own. You can also drop a folder here."
+// FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
 // in the language the app shows.
 //
 // Below that title.
@@ -7145,7 +7145,7 @@ func FoldersNoneDetail() string {
 	return Catalog.Say("foldersNoneDetail", nil)
 }
 
-// FoldersNoneDetail says "For now, whales can only change their own. You can also drop a folder here."
+// FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
 // in the language of msgs.
 //
 // Below that title.

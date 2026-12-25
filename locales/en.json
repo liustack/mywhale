@@ -2253,7 +2253,7 @@
       }
     }
   },
-  "foldersNoneDetail": "For now, whales can only change their own. You can also drop a folder here.",
+  "foldersNoneDetail": "For now, whales can only change their own folders. You can also drop a folder here.",
   "@foldersNoneDetail": {
     "description": "Below that title."
   },
