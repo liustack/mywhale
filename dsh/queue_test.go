@@ -252,3 +252,36 @@ func TestWithdrawnPromptDoesNotPassForSent(t *testing.T) {
 	again("after a restart", "b", dsh.ErrPromptWithdrawn)
 	again("after a restart", "c", dsh.ErrPromptWithdrawn)
 }
+
+// The played dsh loses what the real one does, see TestRealQueueAfterACrash.
+func TestQueueAfterACrash(t *testing.T) {
+	for name, c := range map[string]struct {
+		after time.Duration
+		want  []string
+	}{"killed at once": {0, nil}, "killed later": {dshtest.WriteLag, []string{"b", "c"}}} {
+		t.Run(name, func(t *testing.T) {
+			srv := dshtest.New(t)
+			srv.OnPrompt(func(turn *dshtest.Turn) { turn.Hold(nil) })
+			cfg := srv.Config(plainWhale())
+			client := startClient(t, cfg)
+			s, err := client.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaolan"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sendAs(t, s, "a", false)
+			next[dsh.PromptTaken](t, s)
+			sendAs(t, s, "b", false)
+			sendAs(t, s, "c", true)
+			time.Sleep(c.after)
+			srv.Crash()
+			<-client.Done()
+			if s, err = startClient(t, cfg).OpenSession(testContext(t), s.ID(), dsh.FromNow); err != nil {
+				t.Fatal(err)
+			}
+			queued, err := s.Queued(testContext(t))
+			if slices.Sort(queued); err != nil || !slices.Equal(queued, c.want) {
+				t.Errorf("queued = %q, %v, want %q", queued, err, c.want)
+			}
+		})
+	}
+}

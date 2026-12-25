@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/dsh"
 )
@@ -98,40 +99,107 @@ func TestRealFailureLeavesTheQueue(t *testing.T) {
 	}
 }
 
-// What nobody got to read outlives dsh. The next process says so, lets go of
-// it, and only takes it under a new name.
-func TestRealQueueOutlivesACrash(t *testing.T) {
+// What becomes of a prompt when dsh is killed before the model has read it.
+// dsh says yes to it at once and writes it down up to 200 ms later. Until then
+// it is lost without a word, and its request id is as good as new. After that
+// it waits in the queue of the next process, which does nothing about it before
+// the next prompt, and says yes to the same one again without doing anything.
+func TestRealQueueAfterACrash(t *testing.T) {
+	for name, c := range map[string]struct {
+		steer bool
+		after time.Duration
+		kept  bool
+	}{
+		"queued, killed at once":  {},
+		"queued, killed later":    {after: time.Second, kept: true},
+		"steered, killed at once": {steer: true},
+		"steered, killed later":   {steer: true, after: time.Second, kept: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, fake := fakeModel(t, "")
+			calls := playByHand(fake)
+			client := realStart(t, r.cfg)
+			s := realSession(t, client)
+			sendReal(t, s, "a", false)
+			first := <-calls
+			sendReal(t, s, "b", c.steer)
+			if queued, err := s.Queued(realContext(t)); err != nil || !slices.Equal(queued, []string{"b"}) {
+				t.Fatalf("queued = %q, %v, want b", queued, err)
+			}
+			time.Sleep(c.after)
+			killDSH(t, r.cfg.DataDir)
+			<-client.Done()
+			close(first.done)
+
+			s, err := realStart(t, r.cfg).OpenSession(realContext(t), s.ID(), dsh.FromNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			queued, err := s.Queued(realContext(t))
+			if err != nil || slices.Equal(queued, []string{"b"}) != c.kept || !c.kept && len(queued) != 0 {
+				t.Fatalf("queued = %q, %v, kept should be %v", queued, err, c.kept)
+			}
+			if c.kept {
+				// This is why a message is not sent again by itself.
+				sendReal(t, s, "b", c.steer)
+				select {
+				case call := <-calls:
+					close(call.done)
+					t.Fatal("the same id again set the model going")
+				case <-time.After(time.Second):
+				}
+				if err := s.Withdraw(realContext(t), "b"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sendReal(t, s, "a", false) // was read, so nothing comes of it
+			sendReal(t, s, "b~123", false)
+			last := <-calls
+			if n := strings.Count(last.request, "message b"); n != 1 {
+				t.Errorf("the model got to read it %d times", n)
+			}
+			last.finish("done")
+			if _, end, _ := until(t, s, "b~123"); end.Outcome != dsh.Completed || !slices.Equal(end.RequestIDs, []string{"b~123"}) {
+				t.Errorf("end = %+v", end)
+			}
+		})
+	}
+}
+
+// A prompt that begins a turn is on disk before the model hears of it. Whoever
+// sends it again under a new name has the model read it twice.
+func TestRealReadPromptAfterACrash(t *testing.T) {
 	r, fake := fakeModel(t, "")
 	calls := playByHand(fake)
-	c := realStart(t, r.cfg)
-	s := realSession(t, c)
+	client := realStart(t, r.cfg)
+	s := realSession(t, client)
 	sendReal(t, s, "a", false)
 	first := <-calls
-	sendReal(t, s, "b", false)
 	killDSH(t, r.cfg.DataDir)
-	<-c.Done()
+	<-client.Done()
 	close(first.done)
 
 	s, err := realStart(t, r.cfg).OpenSession(realContext(t), s.ID(), dsh.FromNow)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if queued, err := s.Queued(realContext(t)); err != nil || !slices.Equal(queued, []string{"b"}) {
-		t.Fatalf("queued = %q, %v, want b", queued, err)
+	if queued, err := s.Queued(realContext(t)); err != nil || len(queued) != 0 {
+		t.Fatalf("queued = %q, %v, want none", queued, err)
 	}
-	if err := s.Withdraw(realContext(t), "b"); err != nil {
-		t.Fatal(err)
+	sendReal(t, s, "a", false)
+	select {
+	case call := <-calls:
+		close(call.done)
+		t.Fatal("the same id again set the model going")
+	case <-time.After(time.Second):
 	}
-	sendReal(t, s, "a", false) // was read, so nothing comes of it
-	sendReal(t, s, "b~123", false)
+	sendReal(t, s, "a~123", false)
 	last := <-calls
-	if n := strings.Count(last.request, "message b"); n != 1 {
-		t.Errorf("the model got to read it %d times", n)
+	if n := strings.Count(last.request, "message a"); n != 2 {
+		t.Errorf("the model got to read it %d times, want 2", n)
 	}
 	last.finish("done")
-	if _, end, _ := until(t, s, "b~123"); end.Outcome != dsh.Completed || !slices.Equal(end.RequestIDs, []string{"b~123"}) {
-		t.Errorf("end = %+v", end)
-	}
+	until(t, s, "a~123")
 }
 
 // Stopping kills the background commands, and dsh wants to tell the model about

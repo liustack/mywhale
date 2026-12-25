@@ -599,19 +599,11 @@ func (c *conversation) wentDown() {
 	defer c.publish()
 	c.down = false
 	t, awaited := c.turn, c.awaiting != ""
-	if c.work == nil {
-		if t == nil && c.sending != nil {
-			awaited = false // how the call comes back says what became of it
-		}
-		at := cause{}
-		if t != nil {
-			at = t.cause
-		} else if awaited && c.awaiting == c.sent.request {
-			at = c.sent.cause
-		}
-		if at.handoff != 0 {
-			defer c.served(at.handoff, "", "它那边断了")
-		}
+	at := cause{}
+	if t != nil {
+		at = t.cause
+	} else if awaited && c.sending == nil && c.awaiting == c.sent.request {
+		at = c.sent.cause
 	}
 	c.expireAsks()
 	if c.compacting {
@@ -624,6 +616,9 @@ func (c *conversation) wentDown() {
 	c.awaiting = ""
 	c.wokeUp()
 	c.letDrift()
+	if c.work == nil && at.handoff != 0 {
+		c.served(at.handoff, "", "它那边断了")
+	}
 	c.showMemories()
 	hidden := c.round != nil
 	left := c.jobNames()
@@ -642,12 +637,18 @@ func (c *conversation) wentDown() {
 		c.endStop(s)
 	} else if hidden {
 		c.endRound(false)
-	} else if t != nil || awaited {
-		c.cutShort = true
-		c.notice(Notice{Kind: NoticeCutOff, Left: left}, "")
-	} else if len(left) > 0 {
+	} else if t != nil || len(left) > 0 {
+		c.cutShort = c.cutShort || t != nil
 		c.notice(Notice{Kind: NoticeCutOff, Left: left}, "")
 	}
+	var unread []outgoing
+	for _, u := range slices.Clone(c.unread) {
+		// How a call under way comes back says what became of its message.
+		if c.sending == nil || u.request != c.sending.request {
+			unread = append(unread, c.forget(u.request).outgoing)
+		}
+	}
+	c.lost(unread...)
 	c.next()
 }
 

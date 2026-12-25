@@ -879,6 +879,11 @@ type File struct {
 
 // Send hands a prompt to dsh and returns its request id, which PromptTaken and
 // TurnEnded repeat. It returns once dsh has the prompt, not once it is done.
+//
+// Having it does not mean that it is on disk. dsh writes in batches, up to 200
+// ms later, and at the latest before it calls the model. A prompt that has to
+// wait is lost without a word when dsh is killed before that, and its request
+// id counts as new again. After that it waits in the queue of the next process.
 func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 	id := p.RequestID
 	if id == "" {
@@ -919,9 +924,10 @@ func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 }
 
 // Queued gives the request ids of the prompts the model has not read, those of
-// an earlier dsh process included.
+// an earlier dsh process included. Of those it only knows what that one had
+// time to write down, see Send.
 func (s *Session) Queued(ctx context.Context) ([]string, error) {
-	st, err := s.state(ctx)
+	st, err := s.queueState(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -937,7 +943,7 @@ func (s *Session) Queued(ctx context.Context) ([]string, error) {
 // Withdraw takes back a prompt that is still waiting in the queue. It returns
 // ErrNotQueued when the model already has it.
 func (s *Session) Withdraw(ctx context.Context, requestID string) error {
-	st, err := s.state(ctx)
+	st, err := s.queueState(ctx)
 	if err != nil {
 		return err
 	}
@@ -970,6 +976,7 @@ func (s *Session) Skills(ctx context.Context) ([]string, error) {
 
 type sessionState struct {
 	Cursor  int64 `json:"cursor"`
+	Active  bool  `json:"active"` // without it dsh does not say what is in Queue
 	Running bool  `json:"running"`
 	Queue   []struct {
 		ID    string `json:"id"`
@@ -980,6 +987,15 @@ type sessionState struct {
 func (s *Session) state(ctx context.Context) (sessionState, error) {
 	var st sessionState
 	err := s.c.callSafe(ctx, "session/state", request1(obj{"sessionId": s.id}), &st)
+	return st, err
+}
+
+// queueState is state for whoever relies on the queue.
+func (s *Session) queueState(ctx context.Context) (sessionState, error) {
+	st, err := s.state(ctx)
+	if err == nil && !st.Active {
+		err = &ProtocolError{Problem: "the session is not running, so dsh does not say what waits in it"}
+	}
 	return st, err
 }
 

@@ -64,11 +64,14 @@ func TestAMessageTakenRightBeforeDshFallsOver(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		w.Say(id, "一")
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLags, f.TurnLags = 2*time.Second, time.Minute })
-		w.Say(id, "二")
+		m := w.Say(id, "二")
 		w.Dsh.Crash()
 		w.Sleep(time.Minute)
-		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", "notice cut_off: 刚才断了，没做完。说一声就接着来")
-		state(t, w, id, engine.Blocked)
+		unsure := "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
+		w.Dsh.Do(func(f *enginetest.Faults) { *f = enginetest.Faults{} })
+		w.Must(w.Retry(ctx, m.ID))
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", unsure, "whale done: ok")
 		w.Logged()
 	})
 }
