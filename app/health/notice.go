@@ -12,7 +12,7 @@ import (
 var words = map[Problem]struct{ short, line, next string }{
 	Unfamiliar:  {"版本不认识", "这个版本的 DeepSeek Harness 还不认识，装一个认识的再来", "再试一次"},
 	Broken:      {"DeepSeek Harness 起不来", "DeepSeek Harness 起不来，你说的话先存着，它起来就发", "再试一次"},
-	SignedOut:   {"登录过期了", "登录过期了，在 DeepSeek Harness 里重新登录，鲸鱼就接着干", "去登录"},
+	SignedOut:   {"需要登录", "在 DeepSeek Harness 里登录，鲸鱼就接着干", "去登录"},
 	Offline:     {"没有网络", "没有网络，你说的话先存着，连上就发", ""},
 	OutOfCredit: {"额度用完了", "额度用完了，充值以后鲸鱼接着干", "去充值"},
 	ModelError:  {"模型没有回应", "模型没有回应，做了一半的事都留着", "再试一次"},
