@@ -75,8 +75,11 @@ func start(args []string) int {
 	quit := func() error { return nil }
 	var early func() bool // 开窗之前要做的，返回 true 就不开了
 	var sv app.Services
-	if o.fake {
-		world := fake.New(time.Now, o.history)
+	if o.fake != "" {
+		world := fake.Calm(time.Now, o.history)
+		if o.fake == busy {
+			world = fake.New(time.Now, o.history)
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		sv = world.Services()
@@ -196,27 +199,52 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 type options struct {
 	data    folder
 	shared  string // 见 plan
-	fake    bool
+	fake    stage
 	harness string // dsh 或 fake
 	history int
 	look    mygo.ThemeSource
 }
 
+// stage 是只看界面时演哪一份假数据，空的就是不演。写法是 -fake 或 -fake=busy。
+type stage string
+
+const (
+	calm stage = "calm" // 平常的一天
+	busy stage = "busy" // 各种状态都凑齐
+)
+
+func (d *stage) String() string   { return string(*d) }
+func (d *stage) IsBoolFlag() bool { return true } // 光写 -fake 也行
+
+func (d *stage) Set(v string) error {
+	switch v {
+	case "true", string(calm):
+		*d = calm
+	case string(busy):
+		*d = busy
+	case "false":
+		*d = ""
+	default:
+		return errors.New("只认 busy，不写就是平常的一天")
+	}
+	return nil
+}
+
 func parse(args []string, home folder) (options, error) {
 	f := flag.NewFlagSet("mywhale", flag.ContinueOnError)
 	data := f.String("data", "", "数据放在哪个文件夹，不写放在 "+string(home))
-	isFake := f.Bool("fake", false, "只看界面：全是假数据，没有引擎，什么都不存")
+	o := options{data: home}
+	f.Var(&o.fake, "fake", "只看界面：全是假数据，没有引擎，什么都不存。平常的一天，-fake=busy 是各种状态都凑齐")
 	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data，编的时候要带 -tags demo）")
 	history := f.Int("history", 400, "-fake 的数据里有多少条旧消息")
 	look := f.String("theme", "", "强制 light 或 dark，不写跟随系统")
-	o := options{data: home}
 	if err := f.Parse(args); err != nil {
 		return o, err
 	}
 	if f.NArg() > 0 {
 		return o, fmt.Errorf("不认识 %q", f.Arg(0))
 	}
-	o.fake, o.history = *isFake, *history
+	o.history = *history
 	switch *look {
 	case "":
 		o.look = mygo.ThemeSystem
@@ -234,7 +262,7 @@ func parse(args []string, home folder) (options, error) {
 		}
 		o.data = folder(dir)
 	}
-	if o.fake {
+	if o.fake != "" {
 		if *data == "" {
 			o.data = home + "-fake" // 只存窗口的样子，不和真的混
 		}

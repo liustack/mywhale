@@ -3,6 +3,7 @@ package app_test
 import (
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/golden"
@@ -18,8 +19,10 @@ func TestLook(t *testing.T) {
 	scenes := map[string]struct {
 		saved app.Saved
 		do    func(d *desk)
+		make  func(now func() time.Time, history int) *fake.World // 不写就是各种状态凑齐的那一份
 	}{
 		"main":     {},
+		"calm":     {make: fake.Calm},
 		"ledger":   {saved: app.Saved{Whale: fake.Ledger}},
 		"approval": {saved: app.Saved{Whale: fake.Writer}},
 		"largest":  {saved: app.Saved{TextSize: 20}},
@@ -29,7 +32,11 @@ func TestLook(t *testing.T) {
 	for name, sc := range scenes {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(name+"-"+tag, func(t *testing.T) {
-				d := open(t, setup{dark: dark, history: 40, saved: sc.saved, still: true})
+				make := sc.make
+				if make == nil {
+					make = fake.New
+				}
+				d := open(t, setup{dark: dark, saved: sc.saved, still: true, world: make(func() time.Time { return noon }, 40)})
 				if sc.do != nil {
 					sc.do(d)
 				}

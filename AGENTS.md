@@ -8,7 +8,7 @@
 
 | 目录 | 管什么 |
 | --- | --- |
-| `cmd/mywhale` | 程序入口。`-fake` 只看界面，`go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` 是真引擎真数据库加演的 dsh，正式程序里没有演的这份 |
+| `cmd/mywhale` | 程序入口。`-fake` 只看界面，演的是平常的一天，`-fake=busy` 是各种状态都凑齐的那一份，`go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` 是真引擎真数据库加演的 dsh，正式程序里没有演的这份 |
 | `dsh` | `dsh web` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端，`dsh/harness` 把它接到引擎要的接口上 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去 |
 | `whale` | 鲸鱼、对话记录、底下的 dsh 会话 |

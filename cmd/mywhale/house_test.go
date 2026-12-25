@@ -272,6 +272,8 @@ func TestParse(t *testing.T) {
 		{"-harness other", "", "只认"},
 		{"-fake", home + "-fake", ""},
 		{"-fake -data /tmp/a", "/tmp/a", ""},
+		{"-fake=busy -data /tmp/a", "/tmp/a", ""},
+		{"-fake=loud", "", "busy"},
 		{"-fake -theme pink", "", "-theme"},
 		{"-fake what", "", "what"},
 	} {
@@ -285,6 +287,15 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
 		case c.says == "" && (o.shared != "") != (c.data == home):
 			t.Errorf("%q 的鲸鱼在 %q 下面干活，只有用户真的数据才该挪到外面", c.args, o.shared)
+		}
+	}
+}
+
+// 光写 -fake 演的是平常的一天，要看各种状态得说出来。
+func TestTheDemoIsAnOrdinaryDay(t *testing.T) {
+	for args, want := range map[string]stage{"": "", "-fake": calm, "-fake=calm": calm, "-fake=busy": busy, "-fake=false": ""} {
+		if o, err := parse(words(args), folder("/Users/x/mywhale")); err != nil || o.fake != want {
+			t.Errorf("%q 演的是 %q，应当是 %q，%v", args, o.fake, want, err)
 		}
 	}
 }
