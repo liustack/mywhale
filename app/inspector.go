@@ -13,7 +13,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// inspector 是右侧栏，从上到下：它管的事、长活、例行任务、产物，最后是它知道的和能用的。空的组不出现。
+// inspector 是右侧栏，从上到下：它负责什么，在做什么，做出了什么，以后自己会做什么，最后三行是它记得的和会的。
+// 空的组不出现。
 // 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
 	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时从工具栏底下起，头上不用再让
@@ -32,8 +33,8 @@ func (w *Window) inspector() {
 		})).Children(func() {
 			w.duty(id)
 			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
-			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() { w.into(filesLeaf, 0) })
+			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.knows(ms.Get, able, tools)
 		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
@@ -46,21 +47,32 @@ func (w *Window) inspector() {
 	})
 }
 
-// duty 是它管的事，一段字，点一下就能改。
+// duty 是它负责什么，一段话，点一下就能改。没写的留一行让你写，什么事都接的那头照实说。
 func (w *Window) duty(id int64) {
-	ui.DynamicOn(func() string { return w.Roster.Find(id).Duty }, func(duty string) {
-		words, ink, label := duty, theme.Label, locales.InspectorJob(duty)
-		if duty == "" {
-			words, ink, label = locales.InspectorJobEmpty(), theme.Secondary, locales.InspectorJobEmpty()
+	empty := func() bool { return w.Roster.Find(id).Job() == "" }
+	words := func() string {
+		if empty() {
+			return locales.InspectorJobEmpty()
 		}
-		b := kit.RingInside(ui.ButtonBase().Label(label).OnClick(func() { w.editing.EditDuty(w.Roster.Peek(id)) })).Group().
-			Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD), s.Gap(theme.SM), s.Align(s.Start), s.Justify(s.Start), s.Radius(theme.RadiusRow), s.Pressed(s.Opacity(theme.Dimmed)))
-		b.Children(func() {
-			ui.Text(words).Style(theme.Body, theme.Passage, s.TextColor(ink), s.Grow(1), s.MinWidth(0))
-			if duty != "" {
+		return w.Roster.Find(id).Job()
+	}
+	kit.Group(locales.InspectorDuty(), "", func() {
+		kit.Line("", theme.Row, func() { w.editing.EditDuty(w.Roster.Peek(id)) }, func() {
+			kit.Renamed(ui.Text(words).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
+				if empty() {
+					return theme.Secondary
+				}
+				return theme.Label
+			})))
+			ui.Show(func() bool { return !empty() }, func() {
 				ui.Text(locales.InspectorJobEdit()).Style(theme.Note, theme.Passage, theme.OneLine, s.TextColor(theme.Link), s.Shrink(0), s.Opacity(0),
 					s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+			})
+		}).Label(func() string {
+			if empty() {
+				return words()
 			}
+			return locales.InspectorJob(words())
 		})
 	})
 }

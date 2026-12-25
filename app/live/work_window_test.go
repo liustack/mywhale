@@ -162,18 +162,15 @@ func TestWindowRoutines(t *testing.T) {
 		d.grouped("任务：看天气，它说做完了")
 		d.shows("今天晴")
 
-		flip := func() {
+		turn := func(item string) {
 			d.T.Helper()
-			a, ok := d.ui.AccessByRole(ui.RoleSwitch, "看天气")
-			if !ok {
-				d.T.Fatal("没有开关")
-			}
-			d.ui.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+			d.must(d.ui.RightClick("每天 09:00（UTC）"))
+			d.must(d.ui.ChooseMenuItem(item))
 			d.pass(time.Second)
 		}
-		flip()
+		turn("停用")
 		if !d.sv.Routines.Routines(id)[0].Paused {
-			t.Fatal("关了开关，却没停")
+			t.Fatal("停用了，却没停")
 		}
 		d.Sleep(48 * time.Hour)
 		d.pass(time.Second)
@@ -189,7 +186,7 @@ func TestWindowRoutines(t *testing.T) {
 			t.Errorf("手动做的那次记成 %+v", r)
 		}
 
-		flip()
+		turn("启用")
 		d.Dsh.PlayTask(id, fine)
 		d.Pretend(3 * 24 * time.Hour)
 		d.Woke()

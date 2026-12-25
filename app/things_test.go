@@ -93,6 +93,8 @@ func things() []thing {
 			d.command(t, "rename")
 			return d
 		}},
+		{name: "小鲸的右栏", file: "inspector-main", show: func(t testing.TB, o setup) *desk { return calm(t, o, fake.Main) }},
+		{name: "有事的一头的右栏", file: "inspector-busy", show: func(t testing.TB, o setup) *desk { return calm(t, o, fake.Tokyo) }},
 		{name: "小鲸提议新开一头", file: "proposed", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.world.Propose()

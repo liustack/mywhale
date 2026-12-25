@@ -11,7 +11,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// knows 是右栏最下面一组：它知道的和能用的，记忆、技能、连接器各一行。
+// knows 是右栏最下面三行：记忆、技能、连接器。自己说得清，不加标题，读屏那边有。
 // 平常只有几个，出了事才多一句，点开的一页里是全部。
 func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 	type row struct {
@@ -27,7 +27,7 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 		{kit.Skill, locales.HandSkills, locales.HandCount, func() int { return able().held() }, func() item { return able().loudest() }, skillLeaf},
 		{kit.Plug, locales.HandConnectors, locales.HandCount, func() int { return tools().held() }, func() item { return tools().loudest() }, toolLeaf},
 	}
-	kit.Group(locales.HandTitle(), "", func() {
+	fill := func() {
 		for i, r := range rows {
 			if i > 0 {
 				kit.Rule(theme.Lead)
@@ -58,7 +58,8 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 				return count()
 			})
 		}
-	})
+	}
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.HandTitle()).Children(func() { kit.Panel(fill) })
 }
 
 // loudest 是最该先说的那一样：等你的，没成的，正在弄的。都好好的就是零值。

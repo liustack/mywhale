@@ -12,9 +12,9 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Panel 是右侧栏里的例行任务：做什么，多久一次，开关就在旁边。点一行看它的详情。
+// Panel 是右侧栏里的例行任务：做什么，多久一次，停用了的写着。点一行看它的详情，开关在那里，右键也停得了。
 func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64)) {
-	// 开关和上次怎么样都会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
+	// 停没停用和上次怎么样都会自己变，不放进行里：行不重画，键盘停在上面的不会丢。
 	lines := func() []Routine {
 		out := slices.Clone(rs.Get())
 		for i := range out {
@@ -25,16 +25,25 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.TaskAll(n) },
 		kit.SectionMore{Add: func() { d.New(whale) }, AddName: locales.RoutineAdd(), Empty: locales.RoutineEmpty()}, func(r Routine) {
 			now := func() Routine { return find(rs.Get(), r.ID) }
-			ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
-				kit.Line(locales.RoutineLabel(r.Title, r.When), theme.RowTall, func() { show(r.ID) }, func() {
-					kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
-						ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
-							kit.Plainly(cmp.Or(why, r.When))
-						})
+			off := func() bool { return now().Paused }
+			kit.Line(locales.RoutineLabel(r.Title, r.When), theme.RowTall, func() { show(r.ID) }, func() {
+				kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
+					ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
+						kit.Plainly(cmp.Or(why, r.When))
 					})
-				}).Style(s.Padding(theme.SM, theme.ToggleWidth+2*theme.MD, theme.SM, theme.MD)).Description(func() string { return bad(now(), d.Now()) }).ContextMenu(func(m *ui.Menu) { d.menu(m, r) })
-				ui.Row().Style(s.Position(s.Absolute), s.Right(theme.MD), s.Top(0), s.Bottom(0), s.Align(s.Center)).Children(func() { d.toggle(now) })
-			})
+				})
+				ui.Show(off, func() { kit.Plainly(locales.RoutinePaused()).Style(theme.OneLine, s.Shrink(0)) })
+				kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+			}).Description(func() string {
+				why := bad(now(), d.Now())
+				switch {
+				case !off():
+					return why
+				case why == "":
+					return locales.RoutinePaused()
+				}
+				return kit.Say(locales.RoutinePaused(), why)
+			}).ContextMenu(func(m *ui.Menu) { d.menu(m, ui.Untrack(now)) })
 		})
 }
 
@@ -74,6 +83,11 @@ func (d *Desk) toggle(now func() Routine) {
 
 func (d *Desk) menu(m *ui.Menu, r Routine) {
 	m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+	turn := locales.RoutineTurnOff()
+	if r.Paused {
+		turn = locales.RoutineTurnOn()
+	}
+	m.Item(turn).Icon(kit.MenuIcon("power")).OnClick(func() { kit.Tell(locales.CommonNotChanged(), d.Book.SetPaused(r.ID, !r.Paused)) })
 	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
 	m.Separator()
 	m.Item(locales.RoutineDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })

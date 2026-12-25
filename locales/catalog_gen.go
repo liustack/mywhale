@@ -2343,6 +2343,24 @@ func (msgs Messages) InspectorAbout() string {
 	return Catalog.Format(msgs.locale, "inspectorAbout", nil)
 }
 
+// InspectorDuty says "Takes Care Of"
+// in the language the app shows.
+//
+// Heading at the top of the panel on the right, over what the whale takes
+// care of.
+func InspectorDuty() string {
+	return Catalog.Say("inspectorDuty", nil)
+}
+
+// InspectorDuty says "Takes Care Of"
+// in the language of msgs.
+//
+// Heading at the top of the panel on the right, over what the whale takes
+// care of.
+func (msgs Messages) InspectorDuty() string {
+	return Catalog.Format(msgs.locale, "inspectorDuty", nil)
+}
+
 // InspectorJob says "Takes care of: {job}"
 // in the language the app shows.
 //
@@ -12585,6 +12603,38 @@ func RoutineRunNow() string {
 // Button and menu item.
 func (msgs Messages) RoutineRunNow() string {
 	return Catalog.Format(msgs.locale, "routineRunNow", nil)
+}
+
+// RoutineTurnOff says "Turn Off"
+// in the language the app shows.
+//
+// Menu item on an automation that is on.
+func RoutineTurnOff() string {
+	return Catalog.Say("routineTurnOff", nil)
+}
+
+// RoutineTurnOff says "Turn Off"
+// in the language of msgs.
+//
+// Menu item on an automation that is on.
+func (msgs Messages) RoutineTurnOff() string {
+	return Catalog.Format(msgs.locale, "routineTurnOff", nil)
+}
+
+// RoutineTurnOn says "Turn On"
+// in the language the app shows.
+//
+// Menu item on an automation that is off.
+func RoutineTurnOn() string {
+	return Catalog.Say("routineTurnOn", nil)
+}
+
+// RoutineTurnOn says "Turn On"
+// in the language of msgs.
+//
+// Menu item on an automation that is off.
+func (msgs Messages) RoutineTurnOn() string {
+	return Catalog.Format(msgs.locale, "routineTurnOn", nil)
 }
 
 // RoutineRaise says "Raise Limit…"

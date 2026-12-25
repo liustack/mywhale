@@ -750,6 +750,10 @@
   "@inspectorAbout": {
     "description": "VoiceOver name of the panel on the right."
   },
+  "inspectorDuty": "Takes Care Of",
+  "@inspectorDuty": {
+    "description": "Heading at the top of the panel on the right, over what the whale takes care of."
+  },
   "inspectorJob": "Takes care of: {job}",
   "@inspectorJob": {
     "description": "VoiceOver reads this of what the whale takes care of.",
@@ -4378,6 +4382,14 @@
   "routineRunNow": "Run Now",
   "@routineRunNow": {
     "description": "Button and menu item."
+  },
+  "routineTurnOff": "Turn Off",
+  "@routineTurnOff": {
+    "description": "Menu item on an automation that is on."
+  },
+  "routineTurnOn": "Turn On",
+  "@routineTurnOn": {
+    "description": "Menu item on an automation that is off."
   },
   "routineRaise": "Raise Limit…",
   "@routineRaise": {

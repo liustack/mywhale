@@ -24,12 +24,72 @@ func (d *desk) groups() []string {
 	return out
 }
 
-// 右栏先说还没完的事，最后一组是它知道的和能用的。
+// 右栏从上到下：负责什么，在做什么，做出了什么，以后自己会做什么。底下三行自己说得清，不加标题，只告诉读屏。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"任务", "自动化", "文件", "记忆、技能和连接器"}
+	want := []string{"负责", "任务", "文件", "自动化"}
 	d := open(t, setup{h: 1600, w: theme.WindowWidth})
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
+	}
+	if _, ok := d.AccessByRole(ui.RoleGroup, "记忆、技能和连接器"); !ok {
+		t.Error("读屏说不出底下三行是什么")
+	}
+}
+
+// 小鲸什么事都接。刚建的一头还没写负责什么，留一行让你写，空的任务和文件整组不出现。
+func TestWhatAWhaleTakesCareOf(t *testing.T) {
+	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
+	if _, ok := d.starts("负责：什么事都行"); !ok {
+		t.Errorf("小鲸的右栏是 %q", d.Texts())
+	}
+	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
+	if got := d.groups(); !slices.Equal(got, []string{"负责", "自动化"}) {
+		t.Errorf("刚接了事的右栏是 %q", got)
+	}
+	if err := d.world.Services().Whales.SetDuty(id, ""); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	d.tap(t, "写上它负责什么…")
+	if d.holds() != "负责" {
+		t.Errorf("焦点在 %q", d.holds())
+	}
+}
+
+// 右栏里没有开关，停用的那件写着字。点开它的一页有开关，右键也停得了。
+func TestAutomationsAreQuietInTheInspector(t *testing.T) {
+	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Builds)
+	rs := d.world.Services().Routines
+	r := rs.Routines(fake.Builds)[0]
+	switches := func() (n int) {
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleSwitch {
+				n++
+			}
+		}
+		return n
+	}
+	if switches() != 0 || d.HasText("已停用") {
+		t.Fatalf("右栏里有 %d 个开关，字是 %q", switches(), d.Texts())
+	}
+	for _, step := range []struct {
+		item string
+		off  bool
+	}{{"停用", true}, {"启用", false}} {
+		if err := d.RightClick(r.Title); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.ChooseMenuItem(step.item); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(time.Second)
+		if off := rs.Routines(fake.Builds)[0].Paused; off != step.off || d.HasText("已停用") != step.off {
+			t.Errorf("点了%s，停着 %v，画面上写着已停用 %v", step.item, off, d.HasText("已停用"))
+		}
+	}
+	d.tap(t, r.Title)
+	if switches() != 1 {
+		t.Errorf("点开的一页有 %d 个开关", switches())
 	}
 }
 
