@@ -378,7 +378,8 @@ func TestHealth(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		var told atomic.Int32
 		defer r.sv.Health.Watch(func() { told.Add(1) })()
-		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError} {
+		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError,
+			engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError} {
 			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(p, "") })
 			r.send(id, "做")
 			if got := r.sv.Health.Problem(); got != want {
@@ -390,8 +391,19 @@ func TestHealth(t *testing.T) {
 				t.Errorf("%s 办好了，还显示 %q", p, got)
 			}
 		}
-		if told.Load() != 9 {
-			t.Errorf("变了 8 次加上登记时一次，说了 %d 次", told.Load())
+		if told.Load() != 13 {
+			t.Errorf("变了 12 次加上登记时一次，说了 %d 次", told.Load())
+		}
+		r.Dsh.Sicken(id, "少了工具", false)
+		r.send(id, "做")
+		if got := r.sv.Health.Problem(); got != health.ModelError {
+			t.Errorf("一头鲸鱼起不来，显示成 %q", got)
+		}
+		r.Dsh.Heal(id)
+		r.must(r.sv.Health.Fix(health.ModelError))
+		r.Sleep(5 * time.Second)
+		if got := r.sv.Health.Problem(); got != health.None {
+			t.Errorf("它好了，还显示 %q", got)
 		}
 		if len(r.opened) != 1 || !strings.Contains(r.opened[0], "top_up") {
 			t.Errorf("打开了 %q", r.opened)

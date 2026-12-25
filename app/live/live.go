@@ -61,6 +61,7 @@ type Live struct {
 	items    []pending.Item
 	waiting  map[int64]engine.Ask
 	problem  health.Problem
+	cause    engine.Problem              // problem 在引擎里是哪一种，几种会显示成同一样
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
 
@@ -280,13 +281,14 @@ func (l *Live) check(what string, err error) {
 }
 
 func (l *Live) readHealth() {
-	p := health.None
+	p, cause := health.None, engine.Problem("")
 	if all := l.eng.Health(); len(all) > 0 {
-		p = problems[all[0].Problem]
+		cause = all[0].Problem
+		p = problems[cause]
 	}
 	l.mu.Lock()
 	same := l.problem == p
-	l.problem = p
+	l.problem, l.cause = p, cause
 	l.mu.Unlock()
 	if !same {
 		l.healthW.tell()

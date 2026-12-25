@@ -98,6 +98,9 @@ var problems = map[engine.Problem]health.Problem{
 	engine.NotInstalled: health.Missing, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
 	engine.SignedOut: health.SignedOut, engine.OutOfCredit: health.OutOfCredit, engine.Offline: health.Offline,
 	engine.NoMemory: health.NoMemory, engine.ModelError: health.ModelError,
+	// 下面几种界面还没有自己的说法，用下一步最接近的那一种。
+	engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError, engine.WhaleBroken: health.ModelError,
+	engine.LogUploaded: health.Broken,
 }
 
 // told 是说给用户听的错，原来的错还在里面。
@@ -118,6 +121,10 @@ var said = []struct {
 	{engine.ErrNotLast, "只有最后一句能改"},
 	{engine.ErrEmpty, "还没写字"},
 	{engine.ErrStillRunning, "它起的命令停不掉，先别删"},
+	{engine.ErrOwnFolder, "这个文件夹里有应用自己的记录，换个小一点的"},
+	{engine.ErrFolder, "找不到这个文件夹"},
+	{engine.ErrOneAnswer, "这个问题只能选一个"},
+	{engine.ErrTaskGoesOn, "这件事还在做，不用再批准"},
 	{whale.ErrNameTaken, "已经有一头叫这个名字了"},
 	{whale.ErrEmptyName, "还没起名字"},
 	{whale.ErrPrimaryWhale, "主鲸鱼不能删"},
