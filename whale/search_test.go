@@ -228,7 +228,7 @@ func BenchmarkSearch(b *testing.B) {
 		if i%2000 == 0 {
 			body.WriteString("熔断器打开了")
 		}
-		if _, err := tx.Exec(`INSERT INTO messages (whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at)
+		if _, err := tx.Exec(`INSERT INTO messages (whale_id, kind, body, ref, data, state, segment_id, card_id, client_key, created_at, updated_at)
 			VALUES (?, 'user', ?, 0, '', 'sent', 0, 0, '', ?, ?)`, w.ID, body.String(), i, i); err != nil {
 			b.Fatal(err)
 		}

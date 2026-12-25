@@ -911,7 +911,7 @@ func (c *conversation) add(n whale.NewMessage) (int64, bool) {
 		n.SegmentID = c.session.ID
 	}
 	if c.work != nil {
-		n.ThreadID = c.work.card
+		n.CardID = c.work.card
 	}
 	m, err := c.e.whales.Append(c.e.ctx, n)
 	if err != nil {
@@ -943,7 +943,7 @@ func (c *conversation) emitMessage(kind EventKind, m whale.Message) {
 	}
 	out := c.event(kind)
 	out.MessageID, out.Message = v.ID, &v
-	if m.ThreadID == 0 {
+	if m.CardID == 0 {
 		out.TaskID = 0 // it is the card of the task, which is in the chat
 	}
 	c.e.events.emit(out)

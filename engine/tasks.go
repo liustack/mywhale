@@ -48,7 +48,7 @@ type Origin struct {
 type Task struct {
 	ID      int64
 	WhaleID int64
-	CardID  int64 // its message in the chat, whose thread is TaskMessages
+	CardID  int64 // its message in the chat, which TaskMessages are the log of
 	Title   string
 	Brief   string
 	Phase   Phase

@@ -460,7 +460,7 @@ func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (Sk
 	if err != nil {
 		return SkillDraft{}, err
 	}
-	if first.WhaleID != whaleID || last.WhaleID != whaleID || first.ThreadID != 0 || last.ThreadID != 0 {
+	if first.WhaleID != whaleID || last.WhaleID != whaleID || first.CardID != 0 || last.CardID != 0 {
 		return SkillDraft{}, skill.ErrSource
 	}
 	c, err := e.conversation(whaleID)

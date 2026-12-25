@@ -3,7 +3,7 @@
 // was said.
 //
 // Under the card of a long task or of a run of a routine is its log: messages
-// whose ThreadID is the number of the card. Nothing that shows the main
+// whose CardID is its number. Nothing that shows the main
 // conversation counts them.
 //
 // Other business packages point at whales and messages by their numbers, so

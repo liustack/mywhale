@@ -53,6 +53,7 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 				t.Fatalf("%s: %v", s, err)
 			}
 		}
+		exec(`ALTER TABLE messages RENAME COLUMN card_id TO thread_id`)
 		for _, was := range []string{"whale/0005-threads", "approval/0003-threads", "memory/0005-change-thread", "engine/0006-threads"} {
 			i := slices.IndexFunc(engine.Migrations, func(m db.Migration) bool { return m.ID == was })
 			for _, s := range engine.Migrations[i].Stmts {
@@ -61,7 +62,7 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 		}
 		exec(`ALTER TABLE skills ADD COLUMN source_thread_id INTEGER NOT NULL DEFAULT 0`)
 		exec(`ALTER TABLE skill_drafts ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`)
-		exec(`DELETE FROM schema_migrations WHERE id LIKE '%/%-no-threads'`)
+		exec(`DELETE FROM schema_migrations WHERE id LIKE '%/%-no-threads' OR id = 'whale/0013-card'`)
 		now := time.Now().UnixMilli()
 		for i, under := range []int64{root.ID, answer[0].ID} {
 			said, segment := int64(9001+10*i), int64(9001+i)
@@ -114,6 +115,11 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 			if n != 0 {
 				t.Errorf("%d rows left in %s", n, rows)
 			}
+		}
+		var left int
+		w.Must(w.DB.QueryRow(`SELECT count(*) FROM sqlite_schema WHERE sql LIKE '%thread%' OR name = 'engine_mark'`).Scan(&left))
+		if left != 0 {
+			t.Errorf("the schema still tells of threads in %d places", left)
 		}
 
 		// The chat goes on in the session it had, and what waited can be agreed to.

@@ -86,8 +86,8 @@ func TestTheInterfaceHearsOfEveryStage(t *testing.T) {
 					t.Fatalf("event %+v", e)
 				}
 				stages = append(stages, string(e.Task.Phase))
-			case e.Message != nil && (e.TaskID != 0) != (e.Message.ThreadID != 0):
-				t.Errorf("event about task %d with a message of thread %d", e.TaskID, e.Message.ThreadID)
+			case e.Message != nil && (e.TaskID != 0) != (e.Message.CardID != 0):
+				t.Errorf("event about task %d with a message under card %d", e.TaskID, e.Message.CardID)
 			}
 		}
 		if got := strings.Join(slices.Compact(stages), " "); got != "running awaiting_approval running claimed" {

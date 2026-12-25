@@ -677,13 +677,13 @@ func (e *Engine) guessLost(ctx context.Context, m whale.Message) error {
 	n := spend.New{WhaleID: m.WhaleID, Kind: spend.KindTurn, Input: leastCall, Output: int64(utf8.RuneCountInString(m.Body)), Attended: true, Estimated: true}
 	var in whale.Segment
 	var err error
-	if m.ThreadID == 0 {
+	if m.CardID == 0 {
 		in, _, err = e.whales.CurrentSegment(ctx, m.WhaleID)
 	} else {
-		var root whale.Message
-		if root, err = e.whales.Message(ctx, m.ThreadID); err == nil && root.Kind == whale.KindTask {
+		var card whale.Message
+		if card, err = e.whales.Message(ctx, m.CardID); err == nil && card.Kind == whale.KindTask {
 			var k task.Task
-			if k, err = e.tasks.Get(ctx, root.Ref); err == nil {
+			if k, err = e.tasks.Get(ctx, card.Ref); err == nil {
 				n.TaskID, n.RunID, n.Attended = k.ID, k.Origin.RoutineRunID, false
 				in, _, err = e.whales.TaskSegment(ctx, k.ID)
 			}
@@ -726,7 +726,7 @@ func (e *Engine) reconcile(ctx context.Context) error {
 				return err
 			}
 		}
-		if m.ThreadID == 0 {
+		if m.CardID == 0 {
 			stopped[m.WhaleID] = id
 		}
 	}

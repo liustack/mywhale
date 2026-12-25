@@ -192,7 +192,7 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 	const pageSize = 50
 	var before []whale.Message
 	_, err = collect(func(from int64) ([]whale.Message, error) {
-		ms, err := b.e.whales.Before(ctx, c.WhaleID, m.ThreadID, from, pageSize)
+		ms, err := b.e.whales.Before(ctx, c.WhaleID, m.CardID, from, pageSize)
 		var kept []whale.Message
 		for _, m := range ms {
 			if said(m) {
@@ -206,7 +206,7 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 		return nil, err
 	}
 	after, err := collect(func(from int64) ([]whale.Message, error) {
-		return b.e.whales.After(ctx, c.WhaleID, m.ThreadID, from, pageSize)
+		return b.e.whales.After(ctx, c.WhaleID, m.CardID, from, pageSize)
 	}, func(ms []whale.Message) int64 { return ms[len(ms)-1].ID })
 	if err != nil {
 		return nil, err
