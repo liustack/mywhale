@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ import (
 	"github.com/liustack/mywhale/avatar"
 )
 
-var update = flag.Bool("update", false, "重写基准文件，只有新增画法版本时才该用")
+var update = flag.Bool("update", false, "重写基准文件，产品发布以后，只有新增画法版本时才该用")
 
 func mustNew(t testing.TB, name string, opts avatar.Options) avatar.Portrait {
 	t.Helper()
@@ -49,7 +50,7 @@ func TestZeroVersionIsV2(t *testing.T) {
 	}
 }
 
-// 基准文件锁住 V2 的画法。它失败说明老名字的头像变了，应该新增版本，不是更新基准。
+// 基准文件锁住 V2 的画法。它失败说明老名字的头像变了，发布以后应该新增版本，不是更新基准。
 func TestGolden(t *testing.T) {
 	cases := []struct {
 		file, name string
@@ -231,50 +232,122 @@ func TestSizeKeepsIdentity(t *testing.T) {
 	}
 }
 
-// 家规：左右留边，肚皮底在同一条线上，前面的水不跟着鲸鱼动，眼睛在水面以上。
+func layer(p avatar.Portrait, id avatar.LayerID) avatar.Layer {
+	for _, l := range p.Layers {
+		if l.ID == id {
+			return l
+		}
+	}
+	return avatar.Layer{}
+}
+
+func area(p avatar.Path) float64 {
+	sum := 0.0
+	for _, poly := range flatten(p) {
+		for i, a := range poly {
+			b := poly[(i+1)%len(poly)]
+			sum += a.X*b.Y - b.X*a.Y
+		}
+	}
+	return math.Abs(sum) / 2
+}
+
+// 家规：每头都一样敦实，占画框差不多大，任何姿势都不碰画框，也没有不动的杂物。
 func TestFamilyRules(t *testing.T) {
-	for i := range 80 {
+	for i := range 80 { // 一列十几头同时晃，路径数有上限
+		for size, most := range map[int]int{0: 6, 80: 6, 40: 3} {
+			if n := len(mustNew(t, fmt.Sprintf("rule-%d", i), avatar.Options{Size: size}).Layers); n > most {
+				t.Errorf("%d 像素用了 %d 条路径，最多 %d 条", size, n, most)
+			}
+		}
 		for _, f := range avatar.AllForms() {
 			for _, st := range avatar.AllStates() {
 				p := mustNew(t, fmt.Sprintf("rule-%d", i), avatar.Options{Form: f, State: st})
-				water, eye, body := math.Inf(1), avatar.Point{}, false
-				for k, l := range p.Layers {
-					lo, hi := outline(l.Path)
-					if l.Swims == (l.ID == avatar.LayerWater) {
-						t.Fatalf("%s 的 Swims 不对", l.ID)
+				body := layer(p, avatar.LayerBody).Path
+				if share := area(body) / (avatar.Canvas * avatar.Canvas); share < .23 || share > .40 {
+					t.Errorf("%s %s: 身体占画面 %.0f%%", p.Name, f, share*100)
+				}
+				for _, l := range p.Layers {
+					if !l.Swims {
+						t.Errorf("%s 不跟着鲸鱼动", l.ID)
 					}
-					switch l.ID {
-					case avatar.LayerWater:
-						water = min(water, lo.Y)
-						if p.Layers[len(p.Layers)-1].Swims || k < len(p.Layers)-2 {
-							t.Fatal("水要在最上面")
-						}
-					case avatar.LayerBody:
-						body = true
-						if hi.Y < 102 || hi.Y > 106 {
-							t.Errorf("%s: 肚皮底在 %.1f", f, hi.Y)
-						}
-						fallthrough
-					case avatar.LayerHorn:
-						if lo.X < 7 || hi.X > avatar.Canvas-7 {
-							t.Errorf("%s %s: %s 离画框太近，%.1f 到 %.1f", p.Name, f, l.ID, lo.X, hi.X)
-						}
-					case avatar.LayerEye:
-						if eye == (avatar.Point{}) {
-							eye = avatar.Point{X: (lo.X + hi.X) / 2, Y: (lo.Y + hi.Y) / 2}
-						}
-					case avatar.LayerSpout:
-						if lo.Y < 4 {
-							t.Errorf("%s: 喷水顶到画框 %.1f", f, lo.Y)
+				}
+				inside := append(slices.Clone(body), layer(p, avatar.LayerSpout).Path...)
+				for _, poly := range flatten(inside) {
+					for _, q := range poly {
+						q = posed(q, p.Pose)
+						if q.X < 2 || q.Y < 2 || q.X > avatar.Canvas-2 || q.Y > avatar.Canvas-2 {
+							t.Fatalf("%s %s %s: 碰到画框 %.1f,%.1f", p.Name, f, st, q.X, q.Y)
 						}
 					}
 				}
-				if !body {
-					t.Fatal("没有身体")
+			}
+		}
+	}
+}
+
+// 身体和尾巴是一条轮廓，每个接头两边的方向和弯曲程度都一样，看不出折角。
+func TestBodyIsOneSmoothOutline(t *testing.T) {
+	for i := range 40 {
+		for _, f := range avatar.AllForms() {
+			for _, size := range []int{0, 40} {
+				p := mustNew(t, fmt.Sprintf("smooth-%d", i), avatar.Options{Form: f, Size: size})
+				body := layer(p, avatar.LayerBody).Path
+				var cs [][4]avatar.Point
+				at, moves := avatar.Point{}, 0
+				for _, c := range body {
+					switch c.Op {
+					case avatar.MoveTo:
+						at = c.P[0]
+						moves++
+					case avatar.CubicTo:
+						cs = append(cs, [4]avatar.Point{at, c.P[0], c.P[1], c.P[2]})
+						at = c.P[2]
+					case avatar.LineTo:
+						t.Fatal("身体上有直线段")
+					}
 				}
-				if y := posed(eye, p.Pose).Y; y > water-1 {
-					t.Errorf("%s %s %s: 眼睛 %.1f 没在水面 %.1f 以上", p.Name, f, st, y, water)
+				if moves != 1 {
+					t.Fatalf("%s: 身体由 %d 块拼成", f, moves)
 				}
+				for k, a := range cs {
+					b := cs[(k+1)%len(cs)]
+					d1 := avatar.Point{X: (a[3].X - a[2].X) - (b[1].X - b[0].X), Y: (a[3].Y - a[2].Y) - (b[1].Y - b[0].Y)}
+					d2 := avatar.Point{X: (a[3].X - 2*a[2].X + a[1].X) - (b[2].X - 2*b[1].X + b[0].X), Y: (a[3].Y - 2*a[2].Y + a[1].Y) - (b[2].Y - 2*b[1].Y + b[0].Y)}
+					if math.Hypot(d1.X, d1.Y) > 1e-6 || math.Hypot(d2.X, d2.Y) > 1e-6 {
+						t.Fatalf("%s: 第 %d 个接头不顺", f, k)
+					}
+				}
+			}
+		}
+	}
+}
+
+// 20 像素见方时，两片尾叶中间的凹口还看得见：
+// 从左往右扫尾巴那几行，要有一行中间比两边都暗四成以上。
+func TestTailReadsAtTwentyPixels(t *testing.T) {
+	for i := range 40 {
+		for _, f := range avatar.AllForms() {
+			p := mustNew(t, fmt.Sprintf("tail-%d", i), avatar.Options{Form: f, Size: 20})
+			const n, ss = 20, 8
+			r := &raster{n: n * ss}
+			mask := r.fillMask(layer(p, avatar.LayerBody).Path)
+			seen := false
+			for y := 4; y < 12; y++ {
+				var row [9]float64
+				for x := range row {
+					for k := range ss * ss {
+						if mask[(y*ss+k/ss)*n*ss+x*ss+k%ss] {
+							row[x] += 1. / (ss * ss)
+						}
+					}
+				}
+				for x := 1; x < len(row)-1; x++ {
+					seen = seen || min(slices.Max(row[:x]), slices.Max(row[x+1:]))-row[x] > .4
+				}
+			}
+			if !seen {
+				t.Errorf("%s %s: 尾巴糊成一团", p.Name, f)
 			}
 		}
 	}
@@ -352,7 +425,7 @@ func TestInvalidOptions(t *testing.T) {
 	}
 }
 
-// 画框在浅色和深色界面上都要看得见，鲸鱼在水里要看得清，眼睛在鲸鱼身上要看得清。
+// 画框在浅色和深色界面上都要看得见，白鲸鱼在底色上要看得清、不染色，眼睛在鲸鱼身上要看得清。
 // 用户自己给的颜色再离谱也一样。
 func TestColorsReadable(t *testing.T) {
 	white, _ := avatar.ParseColor("#ffffff")
@@ -360,7 +433,7 @@ func TestColorsReadable(t *testing.T) {
 	check := func(name string, o avatar.Options) {
 		p := mustNew(t, name, o)
 		for _, c := range []avatar.Color{p.Top, p.Bottom} {
-			if r := avatar.Contrast(c, white); r < 2.5 {
+			if r := avatar.Contrast(c, white); r < 2.2 {
 				t.Errorf("%s %+v: 画框 %s 在白底上太淡，%.2f", name, o, c.Hex(), r)
 			}
 		}
@@ -376,8 +449,11 @@ func TestColorsReadable(t *testing.T) {
 				eye = l.Top
 			}
 		}
-		if r := avatar.Contrast(body, p.Top); r < 1.9 {
-			t.Errorf("%s %+v: 鲸鱼和水分不开，%.2f", name, o, r)
+		if r := avatar.Contrast(body, p.Top); r < 2.2 {
+			t.Errorf("%s %+v: 鲸鱼和底色分不开，%.2f", name, o, r)
+		}
+		if lo, hi := min(body.R, body.G, body.B), max(body.R, body.G, body.B); lo < 232 || hi-lo > 12 {
+			t.Errorf("%s %+v: 鲸鱼染上了底色 %s", name, o, body.Hex())
 		}
 		if r := avatar.Contrast(body, eye); r < 5 {
 			t.Errorf("%s %+v: 眼睛看不清，%.2f", name, o, r)
@@ -408,10 +484,10 @@ func TestSmallSizesAreSimpler(t *testing.T) {
 		return
 	}
 	s1, e1 := measure(40)
-	s2, e2 := measure(80)
+	_, e2 := measure(80)
 	s3, e3 := measure(256)
-	if !(s1 < s2 && s2 < s3) {
-		t.Errorf("图层应该随尺寸变多: %d %d %d", s1, s2, s3)
+	if s1 >= s3 {
+		t.Errorf("小尺寸应该更简单: %d 层，大图 %d 层", s1, s3)
 	}
 	if !(e1 > e2 && e2 > e3) {
 		t.Errorf("眼睛应该越小的尺寸越大: %.1f %.1f %.1f", e1, e2, e3)

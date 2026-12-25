@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// 本文件和 v2_*.go 是第二版画法。这里任何一个数字变了，老名字的头像都会变样。
-// 要改画法就新增 v3_*.go。
+// 本文件和 v2_*.go 是第二版画法。这里任何一个数字变了，老名字的头像都会变样，
+// 所以产品发布以后要改画法就新增 v3_*.go。
 
 // dice 给每个维度单独一颗骰子。维度之间互不牵连，
 // 覆盖其中一个，别的都不变。
@@ -37,15 +37,12 @@ func pick[T any](d dice, key string, from []T) T {
 
 func traitsV2(d dice, o Options) Traits {
 	t := Traits{
-		Form:    pick(d, "form", AllForms()),
-		Sea:     pick(d, "sea", AllSeas()),
-		Dusky:   d.unit("dusky") < .38,
-		Tail:    pick(d, "tail", []int{0, 1, 2}),
-		Eye:     pick(d, "eye", []Eye{EyeRound, EyeRound, EyeTall, EyeSmall}),
-		Pattern: pick(d, "pattern", []Pattern{PatternPlain, PatternPlain, PatternGroove, PatternSpot, PatternFreckle}),
-		Spout:   pick(d, "spout", []Spout{SpoutNone, SpoutNone, SpoutNone, SpoutFountain, SpoutDrops}),
-		length:  d.both("length"), girth: d.both("girth"), fluke: d.both("fluke"), swing: d.both("swing"),
-		mouth: d.both("mouth"), gaze: d.both("gaze"), wave: d.both("wave"),
+		Form:   pick(d, "form", AllForms()),
+		Sea:    pick(d, "sea", AllSeas()),
+		Tail:   pick(d, "tail", []int{0, 1, 2}),
+		Eye:    pick(d, "eye", []Eye{EyeOpen, EyeOpen, EyeOpen, EyeSquint, EyeSmile}),
+		Spout:  pick(d, "spout", []Spout{SpoutNone, SpoutFan, SpoutFan, SpoutDrops}),
+		length: d.both("length"), girth: d.both("girth"), lean: d.both("lean"), swing: d.both("swing"),
 	}
 	if o.Form != "" {
 		t.Form = o.Form
@@ -59,29 +56,29 @@ func traitsV2(d dice, o Options) Traits {
 	return t
 }
 
-// seas 的明暗和饱和度在一个水平上，整列放一起是一家的。
-// 白鲸鱼在上面都看得清，画框在浅色和深色界面上也都看得清，见测试。
+// seas 是干净的饱和色，深到白鲸鱼一眼看得清，又亮到在深色界面上不闷。见测试。
 var seas = map[Sea]lch{
-	Coast:  {.565, .095, 240},
-	Kelp:   {.555, .085, 170},
-	Dusk:   {.56, .115, 288},
-	Sand:   {.60, .105, 72},
-	Coral:  {.57, .12, 8},
-	Ice:    {.565, .085, 208},
-	Night:  {.50, .12, 264},
-	Grape:  {.54, .11, 328},
-	Tundra: {.575, .085, 128},
-	Clay:   {.585, .115, 42},
+	Coast:  {.60, .145, 245},
+	Kelp:   {.58, .115, 162},
+	Dusk:   {.56, .165, 292},
+	Sand:   {.68, .145, 66},
+	Coral:  {.59, .175, 16},
+	Ice:    {.60, .105, 205},
+	Night:  {.51, .165, 265},
+	Grape:  {.56, .165, 328},
+	Tundra: {.62, .135, 138},
+	Clay:   {.63, .165, 42},
+	Bloom:  {.64, .17, 354},
 }
 
-// poses 是每种状态的姿势。离水面多远、头朝哪，扫一眼就分得出。
+// poses 是每种状态的姿势。高低和头的朝向，扫一眼就分得出。
 var poses = map[State]Pose{
 	Idle:     {},
-	Thinking: {X: 3, Y: -3, Turn: 9},
-	Working:  {X: -2, Y: 4, Turn: -14},
-	Waiting:  {X: 3, Y: -7, Turn: 20},
-	Blocked:  {Y: 15, Turn: 3},
-	Done:     {Y: -2},
+	Thinking: {X: 3, Y: 0, Turn: 10},
+	Working:  {X: -4, Y: 3, Turn: -16},
+	Waiting:  {X: 7, Y: 1, Turn: 20},
+	Blocked:  {Y: 19},
+	Done:     {Y: 4, Turn: -3},
 }
 
 func drawV2(name string, o Options) (Portrait, error) {
@@ -94,15 +91,19 @@ func drawV2(name string, o Options) (Portrait, error) {
 			return Portrait{}, err
 		}
 		sea = c.lch()
-		sea.L = min(max(sea.L, .40), .60) // 太浅看不见白鲸鱼，太深看不见水
+		sea.L = min(max(sea.L, .40), .64) // 太浅看不见白鲸鱼，太深看不见画框
 	}
 	if o.State == Blocked {
-		sea.C *= .25
+		sea.C *= .14
+	}
+	bend := 4.0 // 从上到下色相也走一点，比只压暗透亮
+	if sea.H > 25 && sea.H < 110 {
+		bend = -7 // 橙黄往红里暗，不然发褐
 	}
 	p := Portrait{
 		Name: name, Version: V2, State: o.State, Size: o.Size, Traits: t,
-		Top:    lch{sea.L + .055, sea.C, sea.H}.color(),
-		Bottom: lch{sea.L - .10, sea.C, sea.H}.color(),
+		Top:    lch{sea.L + .045, sea.C, sea.H - bend}.color(),
+		Bottom: lch{sea.L - .05, sea.C, sea.H + bend}.color(),
 		Pose:   poses[o.State],
 	}
 	switch o.State {
@@ -113,6 +114,9 @@ func drawV2(name string, o Options) (Portrait, error) {
 	}
 	b := brush{Traits: t, sea: sea, state: o.State}
 	b.tiny, b.small = o.Size > 0 && o.Size <= 40, o.Size > 0 && o.Size <= 88
+	if b.tiny { // 这么小看不出歪一点，歪了反而让尾巴落在半个像素上
+		b.lean, b.swing = b.lean*.25, b.swing*.25
+	}
 	p.Layers = b.paint()
 	return p, nil
 }

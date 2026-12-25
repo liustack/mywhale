@@ -70,7 +70,7 @@ func (p Portrait) SVG(opts SVGOptions) string {
 	if style != "" {
 		b.WriteString("<style>" + strings.ReplaceAll(style, "@@", prefix) + "</style>")
 	}
-	b.WriteString(`<defs><clipPath id="` + prefix + `f"><rect width="128" height="128" rx="` + num(Corner*Canvas) + `"/></clipPath>` +
+	b.WriteString(`<defs><clipPath id="` + prefix + `f"><path d="` + frame.String() + `"/></clipPath>` +
 		strings.ReplaceAll(defs, "@@", prefix) + `</defs>` + strings.ReplaceAll(body, "@@", prefix) + `</svg>`)
 	return b.String()
 }
@@ -136,3 +136,28 @@ func (s Sway) css() string {
 		"@media (prefers-reduced-motion:no-preference){#@@s{transform-origin:" + num(Pivot.X) + "px " + num(Pivot.Y) +
 		"px;animation:@@k " + num(period/2) + "ms ease-in-out " + num(-past*period) + "ms infinite alternate}}"
 }
+
+// frame 是画框：苹果那种连续曲率的圆角，直边慢慢弯过去，没有接痕。
+// 系数是 iOS 系统圆角的公开近似值，单位是圆角半径。界面用 mygo 自己的，不用它。
+var frame = func() Path {
+	const r, w = Corner * Canvas, Canvas
+	var p Path
+	// 四个角是同一个角转四次，这里写右上角
+	corner := [7]Point{{w - 1.08849*r, 0}, {w - .86841*r, 0}, {w - .63149*r, .07491 * r},
+		{w - .37282*r, .16906 * r}, {w - .16906*r, .37282 * r}, {w - .07491*r, .63149 * r}, {w, .86841 * r}}
+	p.move(Point{1.52866 * r, 0})
+	for i := range 4 {
+		at := func(q Point) Point {
+			for range i {
+				q = Point{w - q.Y, q.X}
+			}
+			return q
+		}
+		p.line(at(Point{w - 1.52866*r, 0}))
+		p.cubic(at(corner[0]), at(corner[1]), at(corner[2]))
+		p.cubic(at(corner[3]), at(corner[4]), at(corner[5]))
+		p.cubic(at(corner[6]), at(Point{w, 1.08849 * r}), at(Point{w, 1.52866 * r}))
+	}
+	p.close()
+	return p
+}()
