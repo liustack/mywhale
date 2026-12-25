@@ -465,3 +465,11 @@ const (
 
 // Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
 const Shrunk = 360 * time.Millisecond
+
+// PageTitle 是一页的标题：设置里的一页，右栏里推进来的一页。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
+var PageTitle = s.Of(s.FontSize(Pt(SizePage)), s.LineHeight(leadPage), s.FontWeight(s.Semibold), s.TextColor(Label))
+
+const (
+	SizePage float32 = 15
+	leadPage float32 = 1.075
+)

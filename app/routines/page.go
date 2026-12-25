@@ -12,17 +12,28 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Page 是一件例行任务的详情：什么时候做，要它做什么，每次做得怎么样。
-// look 打开做那一次的长活，said 去你要它做的那句话。top 是上面被盖住多高。
-func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), said func(entry int64)) {
+// follow 是一件例行任务最新的样子。删掉以后它那一页还要滑走，给最后的样子。
+func (d *Desk) follow(whale, id int64) func() Routine {
 	rs := kit.Follow(d.Book.Watch, func() []Routine { return d.Book.Routines(whale) })
 	var last Routine
-	now := ui.NewMemoFunc(func() Routine { // 删掉以后这一页还要滑走，给最后的样子
+	return ui.NewMemoFunc(func() Routine {
 		if r := find(rs.Get(), id); r.ID != 0 {
 			last = r
 		}
 		return last
 	}, nil).Get
+}
+
+// Name 是一件例行任务叫什么，写在它那一页的头上。只能在视图里叫。
+func (d *Desk) Name(whale, id int64) func() string {
+	now := d.follow(whale, id)
+	return func() string { return now().Title }
+}
+
+// Page 是一件例行任务的详情：什么时候做，要它做什么，每次做得怎么样。
+// look 打开做那一次的长活，said 去你要它做的那句话。top 是上面被盖住多高。
+func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), said func(entry int64)) {
+	now := d.follow(whale, id)
 	type history struct {
 		runs []Run
 		err  error

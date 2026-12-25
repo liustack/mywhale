@@ -95,7 +95,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck}
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
-	w.chores.Made = func(r routines.Routine) { w.turn(leaf{choreLeaf, r.ID}) }
+	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
+		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
+	}
 	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Said, w.inbox.Draft = w.show, w.said1, w.drafts.Card
 	w.leaf = newSheaf()
@@ -118,8 +120,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.replies.Given = func() { w.home() }
 	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
-		Look: func(task int64) { w.turn(leaf{workLeaf, task}) }, Learn: w.learn, Draft: w.drafts.Card,
-		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{asideLeaf, root}) }, Shown: func() int64 {
+		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
+		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{kind: asideLeaf, id: root}) }, Shown: func() int64 {
 			if l := w.leaf.want.Get(); l.kind == asideLeaf {
 				return l.id
 			}
@@ -206,7 +208,7 @@ func (w *Window) show(whale, thread, entry int64) {
 			return
 		}
 		t.Reveal(thread)
-		w.turn(leaf{asideLeaf, thread})
+		w.turn(leaf{kind: asideLeaf, id: thread})
 		w.c.Post(func() { w.asideOf(whale, thread).Reveal(entry) })
 	})
 }

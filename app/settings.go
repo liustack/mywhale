@@ -150,7 +150,7 @@ func (v *Settings) bar(p *kit.Page) {
 		ui.Show(deep, func() {
 			kit.Hinted(kit.IconButton("chevron.left", "返回", back), "返回", ui.Cmd, ui.KeyBracketLeft).Style(s.Margin(0, 0, 0, -theme.SM))
 		})
-		ui.Text(p.Title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
+		ui.Text(p.Title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
 			if deep() {
 				return s.PaddingLeft(0)
 			}

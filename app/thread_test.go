@@ -129,11 +129,11 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	d := open(t, setup{})
 	d.tap(t, aThread)
 	d.press(ui.Cmd, ui.Key2)
-	if _, ok := d.starts("关掉这一串"); ok {
+	if _, ok := d.starts("返回"); ok {
 		t.Error("别的鲸鱼那里还开着小鲸的串")
 	}
 	d.press(ui.Cmd, ui.Key1)
-	if _, ok := d.starts("关掉这一串"); !ok {
+	if _, ok := d.starts("返回"); !ok {
 		t.Error("回来以后那一串没了")
 	}
 	if err := d.Click(d.title(t)); err != nil {
@@ -147,8 +147,56 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if _, ok := d.starts("关掉这一串"); ok || !d.HasText("催问邮件.md") {
+	if _, ok := d.starts("返回"); ok || !d.HasText("催问邮件.md") {
 		t.Error("再点开应当是详情")
+	}
+}
+
+// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
+func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
+	const said = "读完了。草稿里有三处说得比测试结果满，我按实测改："
+	for _, c := range []struct {
+		name  string
+		open  func(d *desk)
+		title string
+		back  bool
+	}{
+		{"右栏里的一串", func(d *desk) { d.tap(t, aThread) }, said, true},
+		{"对话里的一串", func(d *desk) {
+			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
+			d.Advance(time.Second)
+			d.tap(t, "消息串，4 条回复")
+		}, said, false},
+		{"例行任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
+		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
+		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
+	} {
+		d := open(t, setup{})
+		c.open(d)
+		var head ui.Rect
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleHeading && a.Name == c.title && a.Bounds.Y < theme.BarHeight {
+				head = a.Bounds
+			}
+		}
+		if head.W == 0 {
+			t.Errorf("%s：头上没写「%s」：%q", c.name, c.title, d.Texts())
+			continue
+		}
+		back, ok := d.starts("返回")
+		if _, shut := d.starts("关掉"); ok != c.back || shut == c.back {
+			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
+		}
+		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == said]; !c.back && head.X != want {
+			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
+		}
+		if c.back {
+			d.ClickAt(center(back.Bounds))
+			d.Advance(time.Second)
+			if !d.HasText("催问邮件.md") {
+				t.Errorf("%s：退回去应当是详情", c.name)
+			}
+		}
 	}
 }
 

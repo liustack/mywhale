@@ -129,7 +129,7 @@ func (w *Window) Commands() []Group {
 			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
 			{ID: "aside", Icon: kit.Thread, Title: "在最新一条下面另开一串", Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
-				w.turn(leaf{asideLeaf, ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
+				w.turn(leaf{kind: asideLeaf, id: ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
 			}},
 			{ID: "learn", Icon: kit.Skill, Title: "把最近这段做法存成技能…", Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
