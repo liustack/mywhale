@@ -3,7 +3,6 @@ package live
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -39,8 +38,8 @@ func (l *Live) readPod() error {
 			State: whales.State(w.Status.State), Doing: deed(w.Status.Doing),
 			Last: bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
-		if r := w.Status.Retry; r.Problem != "" {
-			out[i].Doing = fmt.Sprintf("%s，在重试（%d/%d）", cmp.Or(retried[r.Problem], "模型出错了"), r.Attempt, r.Max)
+		if s := retrying(w.Status.Retry); s != "" {
+			out[i].Doing = s
 		}
 		if s := waiting(w.ID, w.Status.Wait, names); s != "" {
 			out[i].Doing = s
@@ -151,6 +150,9 @@ func (p pod) Reorder(ids []int64) error {
 	return err
 }
 
+// Facing 直接告诉引擎，它的事就不弹通知。
+func (p pod) Facing(id int64) { p.l.eng.SetFocus(id) }
+
 func (p pod) Seen(id int64) { p.seen(id, false) }
 
 // seen 记下看过了。窗口比引擎先起来，那时的先攒着，late 是起来以后补的那一次。
@@ -182,6 +184,6 @@ func (p pod) Delete(id int64) error {
 	}
 	defer done()
 	err = p.l.eng.DeleteWhale(p.l.ctx, id)
-	p.l.now(dirt{pod: true, tray: true})
+	p.l.now(dirt{pod: true, tray: true, folders: true})
 	return plain(err)
 }

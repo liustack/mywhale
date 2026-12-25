@@ -17,7 +17,7 @@ func Panel(ts *ui.Signal[[]Task], show func(id int64)) {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 					ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 					if t.Phase != Running {
-						ui.Text(kit.Money(t.Spent)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), s.Shrink(0))
+						ui.Text(kit.Tokens(t.Spent)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), s.Shrink(0))
 					}
 				})
 			}, func() {
@@ -35,7 +35,7 @@ func Panel(ts *ui.Signal[[]Task], show func(id int64)) {
 					ui.Text(Word(t.Phase)).Style(theme.Note, theme.OneLine)
 				})
 			})
-			if t.Phase == Running {
+			if t.Phase == Running && t.Progress >= 0 { // 说不准就不画，空圈看着像还没动
 				kit.Ring(func() float64 { return t.Progress })
 			}
 		})

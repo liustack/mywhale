@@ -3,21 +3,88 @@ package routines
 
 import "time"
 
+// Trigger 说什么时候做，三样只填一样。
+type Trigger struct {
+	Cron    string    // 五段的 cron，照 Spec.Timezone 的钟点
+	At      time.Time // 只做一次
+	Folder  string    // 这个文件夹里有文件变了，只在应用开着时有效，不看子文件夹
+	Pattern string    // 只看名字像这样的文件，比如 *.pdf，空着是全部
+}
+
+// Spec 是一件例行任务里你能定的那些。
+type Spec struct {
+	Title    string
+	Prompt   string // 到时候跟鲸鱼说的话
+	Trigger  Trigger
+	Timezone string        // 空着就用这台电脑的
+	Limit    int64         // 一次最多用多少 token，0 是照设置里的
+	Stale    time.Duration // 错过多久以上就不补了，0 是总要补一次
+}
+
 // Routine 是一件例行任务。
 type Routine struct {
 	ID     int64
+	Whale  int64
 	Title  string
-	When   string // 每个工作日 9:00
-	Next   time.Time
-	Last   string // 上一次的结果，一句话
+	When   string    // 每个工作日 9:00
+	Next   time.Time // 没有下一次就是零值：停着，盯着文件夹，或者只做一次的已经做过
+	Last   string    // 上一次的结果，一句话
 	LastOK bool
 	Paused bool
+	Spec   Spec
+	Entry  int64 // 你在哪一句话里要的，0 是自己建的
+}
+
+// Status 是一次做得怎么样。取值和 routine 包一致。
+type Status string
+
+const (
+	Waiting     Status = "waiting"
+	Running     Status = "running"
+	Done        Status = "done"
+	Failed      Status = "failed"
+	Interrupted Status = "interrupted"
+	OverLimit   Status = "over_cap"        // 花到上限停下的
+	Expired     Status = "skipped_expired" // 错过太久，没有补
+	Overlapped  Status = "skipped_overlap" // 上一次还没做完，这次跳过
+)
+
+// Cause 是这一次为什么做。取值和 routine 包一致。
+type Cause string
+
+const (
+	Scheduled Cause = "scheduled" // 到点了
+	CatchUp   Cause = "catch_up"  // 错过了，补的
+	Manual    Cause = "manual"    // 你点的
+	Changed   Cause = "event"     // 盯的文件夹变了
+)
+
+// Run 是做过的一次。
+type Run struct {
+	ID             int64
+	Due            time.Time // 本来该什么时候做
+	Started, Ended time.Time
+	Status         Status
+	Cause          Cause
+	Missed         int    // 之前还错过几次，只补这一次
+	Task           int64  // 做它的那件长活，没做成就是 0
+	Spent          int64  // token
+	Line           string // 怎么样，一句话。错过、补跑、没补都说清
 }
 
 // Book 是一头鲸鱼的例行任务。
 type Book interface {
 	Routines(whale int64) []Routine
 	Watch(fn func()) (stop func())
+	Create(whale int64, s Spec) (Routine, error)
+	// Update 整个换掉，新的时间从这会儿算起。
+	Update(id int64, s Spec) error
+	// SetPaused 停着的时候错过的，恢复以后不补。
 	SetPaused(id int64, on bool) error
+	// Delete 连同每次的记录一起删。正在做的那次接着做完。
+	Delete(id int64) error
+	// RunNow 现在就做一次，停着的也行，原来的时间不变。
 	RunNow(id int64) error
+	// Runs 是每次的记录，新的在前。
+	Runs(id int64) ([]Run, error)
 }

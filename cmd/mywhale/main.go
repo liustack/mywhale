@@ -84,7 +84,10 @@ func start(args []string) int {
 	} else {
 		var worker func(work folder) engine.Harness
 		if o.harness == "fake" {
-			pretend := newDemo()
+			pretend, err := pretender()
+			if err != nil {
+				return stop("mywhale 没打开", err)
+			}
 			worker = func(folder) engine.Harness { return pretend }
 		} else {
 			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
@@ -95,7 +98,8 @@ func start(args []string) int {
 			}
 		}
 		p := plan{
-			data: o.data, shared: o.shared, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, again: func() { mygo.App.Relaunch(args...) },
+			data: o.data, shared: o.shared, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
+			again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
 			launch: &update.Launch{}, now: time.Now,
 		}
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
@@ -114,6 +118,7 @@ func start(args []string) int {
 			return failed(p.launch, err)
 		}
 		sv, quit, d.shown = h.live.Services(), h.close, h.settled
+		mygo.Power.OnResume(h.engine.Woke)
 		if h.updater != nil {
 			early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
 		}
@@ -159,6 +164,11 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 			d.win.Update(do)
 		}
 	}))
+	mygo.App.OnNotificationClick(func(id string) { // 上次开着时弹的也算
+		if at, ok := parseSpot(id); ok {
+			d.visit(at)
+		}
+	})
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {
@@ -195,7 +205,7 @@ func parse(args []string, home folder) (options, error) {
 	f := flag.NewFlagSet("mywhale", flag.ContinueOnError)
 	data := f.String("data", "", "数据放在哪个文件夹，不写放在 "+string(home))
 	isFake := f.Bool("fake", false, "只看界面：全是假数据，没有引擎，什么都不存")
-	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data）")
+	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data，编的时候要带 -tags demo）")
 	history := f.Int("history", 400, "-fake 的数据里有多少条旧消息")
 	look := f.String("theme", "", "强制 light 或 dark，不写跟随系统")
 	o := options{data: home}

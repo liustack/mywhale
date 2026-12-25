@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/liustack/mywhale/cmd/mywhale/demo"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -94,7 +95,7 @@ func TestWhalesKeepTheirPlace(t *testing.T) {
 	l := livesIn(t)
 	var first, second folder
 	for _, at := range []*folder{&first, &second} {
-		h, err := open(t.Context(), l.plan(t, newDemo(), at))
+		h, err := open(t.Context(), l.plan(t, demo.New(), at))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +127,7 @@ func TestWhalesKeepTheirPlace(t *testing.T) {
 	other := livesIn(t)
 	other.shared = l.shared
 	var third folder
-	h, err := open(t.Context(), other.plan(t, newDemo(), &third))
+	h, err := open(t.Context(), other.plan(t, demo.New(), &third))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ func TestWhalesOfAnotherDataFolderStayInIt(t *testing.T) {
 	data := folder(filepath.Join(t.TempDir(), "data"))
 	var work folder
 	p := planned(t, data, nil)
-	p.harness = func(at folder) engine.Harness { work = at; return newDemo() }
+	p.harness = func(at folder) engine.Harness { work = at; return demo.New() }
 	h, err := open(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +157,7 @@ func TestWhalesOfAnotherDataFolderStayInIt(t *testing.T) {
 func TestAPlaceThatIsNotOursIsRefused(t *testing.T) {
 	l := livesIn(t)
 	var work folder
-	h, err := open(t.Context(), l.plan(t, newDemo(), &work))
+	h, err := open(t.Context(), l.plan(t, demo.New(), &work))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestAPlaceThatIsNotOursIsRefused(t *testing.T) {
 	if err := os.Symlink(l.home, string(work)); err != nil {
 		t.Fatal(err)
 	}
-	if h, err := open(t.Context(), l.plan(t, newDemo(), &work)); err == nil {
+	if h, err := open(t.Context(), l.plan(t, demo.New(), &work)); err == nil {
 		h.close()
 		t.Error("在一个链接指着的地方干活")
 	}
@@ -182,7 +183,7 @@ func TestOldWhaleFoldersAreNotMoved(t *testing.T) {
 		}
 	}
 	var work folder
-	_, err := open(t.Context(), l.plan(t, newDemo(), &work))
+	_, err := open(t.Context(), l.plan(t, demo.New(), &work))
 	var at *misplaced
 	if !errors.As(err, &at) || !slices.Equal(at.old, old) {
 		t.Fatalf("旧文件夹还在时：%v", err)
@@ -195,7 +196,7 @@ func TestOldWhaleFoldersAreNotMoved(t *testing.T) {
 			t.Fatal(err) // 也说明没动过它
 		}
 	}
-	h, err := open(t.Context(), l.plan(t, newDemo(), &work))
+	h, err := open(t.Context(), l.plan(t, demo.New(), &work))
 	if err != nil {
 		t.Fatalf("移走以后：%v", err)
 	}
@@ -206,7 +207,7 @@ func TestOldWhaleFoldersAreNotMoved(t *testing.T) {
 func TestTheRecordsAreNotHandedToAWhale(t *testing.T) {
 	l := livesIn(t)
 	var work folder
-	h, sv := moved(t, l.plan(t, newDemo(), &work))
+	h, sv := moved(t, l.plan(t, demo.New(), &work))
 	defer h.close()
 	k := whaleOf(t, sv)
 	for _, dir := range []string{l.home, string(l.data), l.data.backups(), l.shared, string(work)} {

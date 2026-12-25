@@ -14,15 +14,19 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
@@ -39,6 +43,8 @@ type Config struct {
 	Open func(url string) error
 	// Relaunch 关掉应用再打开。
 	Relaunch func()
+	// OpenFile 用系统里管它的应用打开一个文件，Reveal 在访达里显示它。
+	OpenFile, Reveal func(path string) error
 }
 
 // Live 是接在引擎上的一组界面服务。
@@ -51,11 +57,14 @@ type Live struct {
 	wait   sync.WaitGroup
 
 	// turn 让改动一件一件来。下面这一组归拿着它的人。
-	turn   gate
-	talks  map[int64]*talk
-	status map[int64]engine.Status
-	asks   map[int64]*approvals.Request // 等着定的审批，要改的文件是它来问的那一刻读的
-	broken map[string]bool              // 正读不出来的东西，只说一次
+	turn    gate
+	talks   map[int64]*talk // 主对话，按鲸鱼
+	insides map[int64]*talk // 长活里的对话，按长活
+	status  map[int64]engine.Status
+	handed  map[int64]map[string]int64   // 每头鲸鱼交过的文件是几号产物
+	cards   map[int64]int64              // 长活的卡片在主对话里的哪一条
+	asks    map[int64]*approvals.Request // 等着定的审批，要改的文件是它来问的那一刻读的
+	broken  map[string]bool              // 正读不出来的东西，只说一次
 
 	// mu 只护着下面这几份列表，拿着它不做别的事。
 	mu       sync.Mutex
@@ -63,18 +72,25 @@ type Live struct {
 	pod      []whales.Whale
 	items    []pending.Item
 	waiting  map[int64]engine.Ask
-	problem  health.Problem
-	cause    engine.Problem              // problem 在引擎里是哪一种，几种会显示成同一样
+	problems []health.Item
+	blocked  bool // 系统不让弹通知
+	owned    bool // 上面这件你已经知道了，不再说
+	works    works
+	paths    map[int64]string            // 几号产物在哪
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
 	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
 	leftToLogin atomic.Bool
 
-	podW, trayW, healthW, memoryW signal
-	faults                        faults
-	drafts                        drafts
-	work                          work
-	keys                          keys
+	routines lists[routines.Routine]
+	files    lists[artifacts.File]
+
+	podW, trayW, healthW, memoryW, boardW signal
+	folderW, purseW, bellW                signal
+	faults                                faults
+	drafts                                drafts
+	work                                  work
+	keys                                  keys
 }
 
 // New 接上一个引擎，把现状读进来。引擎起没起来都行，还没起就用 Start 起。
@@ -82,11 +98,13 @@ func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{},
-		broken:  map[string]bool{},
+		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{}, paths: map[int64]string{},
+		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
 	}
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	l.drafts.init(l)
+	l.routines, l.files = newLists(l, "例行任务", l.readRoutines), newLists(l, "产物", l.readFiles)
 	l.work.none.L = &l.work.mu
 	l.turn.Lock()
 	err := l.reload()
@@ -98,6 +116,7 @@ func New(c Config) (*Live, error) {
 	}
 	l.wait.Go(l.pump)
 	l.wait.Go(l.drafts.run)
+	l.wait.Go(l.daily)
 	return l, nil
 }
 
@@ -146,15 +165,16 @@ func (l *Live) Close() {
 func (l *Live) Services() app.Services {
 	return app.Services{
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
-		Tasks: noTasks{}, Routines: noRoutines{}, Artifacts: noFiles{},
+		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
 	}
 }
 
 // dirt 是要重读的几份列表。
 type dirt struct {
-	pod, tray, health bool
-	memories          map[int64]bool
+	pod, tray, health, folders, spent bool
+	memories, routines, files         map[int64]bool // 哪几头鲸鱼的
+	tasks                             map[int64]bool // 哪几件长活
 }
 
 // batch 是一口气最多处理多少件事，再多也要停下来把列表刷新一次。
@@ -169,7 +189,7 @@ func (l *Live) pump() {
 			return
 		}
 		l.turn.Lock()
-		d := dirt{memories: map[int64]bool{}}
+		d := dirt{memories: map[int64]bool{}, routines: map[int64]bool{}, files: map[int64]bool{}, tasks: map[int64]bool{}}
 		for n := 0; ok; n++ {
 			l.take(ev, &d)
 			if n == batch {
@@ -185,12 +205,15 @@ func (l *Live) pump() {
 func (l *Live) take(ev engine.Event, d *dirt) {
 	t := l.talks[ev.WhaleID]
 	if ev.TaskID != 0 {
-		t = nil // 长活里的话在它自己那一段对话里
+		t = l.insides[ev.TaskID] // 长活里的话在它自己那一段对话里
 	}
 	switch ev.Kind {
 	case engine.MessageAdded, engine.MessageChanged:
 		d.pod = true
 		d.tray = d.tray || ev.Message.Ask != nil
+		if ev.TaskID != 0 && ev.Message.Ask != nil {
+			d.tasks[ev.TaskID] = true // 它等着你定的事变了
+		}
 		if t != nil {
 			t.put(*ev.Message, ev.Kind == engine.MessageAdded)
 		}
@@ -199,13 +222,13 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 			t.grow(ev)
 		}
 	case engine.StatusChanged:
-		d.pod = true
+		d.pod, d.spent = true, true
 		l.status[ev.WhaleID] = *ev.Status
 		if t != nil {
 			t.paced()
 		}
 	case engine.WhalesChanged:
-		d.pod, d.tray = true, true
+		d.pod, d.tray, d.folders = true, true, true
 	case engine.MemoriesChanged:
 		d.memories[ev.WhaleID] = true
 	case engine.HealthChanged:
@@ -214,8 +237,23 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		l.check("reload", l.reload())
 	case engine.ThoughtGrew:
 		// 界面不显示它在想什么。
-	case engine.TaskChanged, engine.RoutinesChanged, engine.BusyChanged:
-		// 长活和例行任务的界面还没接，卡片变样走 MessageChanged。更新器自己定时来问忙不忙。
+	case engine.TaskChanged:
+		d.spent = true
+		l.putTask(*ev.Task)
+		delete(d.tasks, ev.TaskID)
+		if t != nil {
+			t.paced()
+		}
+	case engine.RoutinesChanged:
+		d.routines[ev.WhaleID] = true
+	case engine.ArtifactsChanged:
+		d.files[ev.WhaleID] = true
+		delete(l.handed, ev.WhaleID)
+		if t != nil {
+			t.change() // 刚交的那张卡片知道自己是几号了
+		}
+	case engine.BusyChanged:
+		// 更新器自己定时来问忙不忙。
 	}
 }
 
@@ -233,10 +271,18 @@ func (l *Live) reload() error {
 	for _, w := range all {
 		l.status[w.ID] = w.Status
 	}
-	for _, t := range l.talks {
-		err = errors.Join(err, t.reread())
-		t.paced()
+	clear(l.handed)
+	err = errors.Join(err, l.readWorks())
+	for _, of := range []map[int64]*talk{l.talks, l.insides} {
+		for _, t := range of {
+			err = errors.Join(err, t.reread())
+			t.paced()
+		}
 	}
+	every := func(int64) bool { return true }
+	err = errors.Join(err, l.routines.refresh(every), l.files.refresh(every))
+	l.folderW.tell()
+	l.purseW.tell()
 	for _, id := range owners {
 		err = errors.Join(err, l.readMemories(id))
 	}
@@ -254,6 +300,21 @@ func (l *Live) refresh(d dirt) {
 	}
 	if d.health {
 		l.readHealth()
+	}
+	for id := range d.tasks {
+		l.check("task", l.readTask(id))
+	}
+	if len(d.routines) > 0 {
+		l.check("routines", l.routines.refresh(func(id int64) bool { return d.routines[id] }))
+	}
+	if len(d.files) > 0 {
+		l.check("artifacts", l.files.refresh(func(id int64) bool { return d.files[id] }))
+	}
+	if d.folders {
+		l.folderW.tell()
+	}
+	if d.spent {
+		l.purseW.tell()
 	}
 	if len(d.memories) > 0 {
 		l.mu.Lock()
@@ -291,16 +352,20 @@ func (l *Live) check(what string, err error) {
 }
 
 func (l *Live) readHealth() {
-	p, cause := health.None, engine.Problem("")
-	if all := l.eng.Health(); len(all) > 0 {
-		cause = all[0].Problem
-		p = problems[cause]
+	var now []health.Item
+	for _, i := range l.eng.Health() {
+		now = append(now, health.Item{Problem: problems[i.Problem], Whale: i.WhaleID, Detail: i.Detail, Since: i.Since})
 	}
 	l.mu.Lock()
-	same := l.problem == p
-	l.problem, l.cause = p, cause
+	if l.blocked && !l.owned { // 不耽误干活，排在后面。没有联网搜索是一直在的，窗口说过就收起来，不能让它挡住这一件
+		i := slices.IndexFunc(now, func(i health.Item) bool { return i.Problem == health.NoSearch })
+		if i < 0 {
+			i = len(now)
+		}
+		now = slices.Insert(now, i, health.Item{Problem: health.NoNotices})
+	}
 	l.mu.Unlock()
-	if !same {
+	if swap(&l.mu, &l.problems, now) {
 		l.healthW.tell()
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/routines"
 )
 
 // Kind 是对话里一条的种类。
@@ -56,11 +57,26 @@ type Activity struct {
 	Steps   []Step
 }
 
-// Handover 是鲸鱼之间的一次交接。
+// Handover 是鲸鱼之间的一次交接。请求在两边的对话里各有一条，回话只在请求的那边。
 type Handover struct {
 	From, To int64
-	What     string
+	// FromName 和 ToName 是当时的名字，那头鲸鱼后来删了也还在。
+	FromName, ToName string
+	What             string // 要它做什么，或者它回的话
+	// Back 是回话：From 是干活的那头，To 是当初请求的那头。
+	Back   bool
+	Status HandoverStatus
+	Reason string // 没回成是为什么
 }
+
+// HandoverStatus 是请求到哪一步了。取值和 engine 包一致。
+type HandoverStatus string
+
+const (
+	HandoverOpen   HandoverStatus = "open"
+	HandoverDone   HandoverStatus = "done"
+	HandoverFailed HandoverStatus = "failed"
+)
 
 // NoticeKind 是系统提示的种类。
 type NoticeKind string
@@ -78,17 +94,19 @@ type Entry struct {
 	Kind Kind
 	At   time.Time
 
-	Text        string // 用户的话、鲸鱼的话、提示的正文
-	Writing     bool   // 鲸鱼的话还在往外写
+	// Text 是用户的话、鲸鱼的话、提示的正文。长活的卡片上是它怎么来的，多半空着。
+	Text        string
+	Writing     bool // 鲸鱼的话还在往外写
 	Delivery    Delivery
 	Attachments []Attachment
 
 	Activity *Activity
 	Request  *approvals.Request
 	Question *approvals.Question
-	Task     int64
+	Task     int64         // 哪件长活。卡片和它收尾的那句提示都有
+	Run      *routines.Run // 是例行任务做的这一次
 	Handover *Handover
-	File     *artifacts.File
+	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind
 	Detail   string // 提示的补充，停下时列已经做了什么
 	Undo     bool   // 提示说的那件事能撤销
@@ -147,6 +165,10 @@ type Conversations interface {
 	// Watch 给最近的 n 条和这会儿忙不忙，并把这之后的变化按发生的顺序交给 fn，
 	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。
 	Watch(whale int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
+	// Inside 看一件长活自己的那段对话：它说的、做的、问你的。给法和 Watch 一样，
+	// 没人往里打字，所以只能看。InsideEntries 往前翻。
+	Inside(task int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
+	InsideEntries(task, before int64, n int) []Entry
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
 	Retry(whale, entry int64) error

@@ -26,6 +26,9 @@ var problemText = map[Problem]string{
 
 // noticeText is the sentence for a notice. It is what is shown when the
 // interface has nothing better to make of the fields.
+// Sentence says a notice in words, for where there is no message with it.
+func (n Notice) Sentence() string { return noticeText(n) }
+
 func noticeText(n Notice) string {
 	left := strings.Join(n.Left, "、")
 	switch n.Kind {

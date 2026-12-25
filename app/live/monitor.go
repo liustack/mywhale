@@ -2,8 +2,10 @@ package live
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/engine"
 )
 
 type monitor struct{ l *Live }
@@ -11,7 +13,16 @@ type monitor struct{ l *Live }
 func (m monitor) Problem() health.Problem {
 	m.l.mu.Lock()
 	defer m.l.mu.Unlock()
-	return m.l.problem
+	if len(m.l.problems) == 0 {
+		return health.None
+	}
+	return m.l.problems[0].Problem
+}
+
+func (m monitor) All() []health.Item {
+	m.l.mu.Lock()
+	defer m.l.mu.Unlock()
+	return slices.Clone(m.l.problems)
 }
 
 func (m monitor) Watch(fn func()) (stop func()) { return m.l.healthW.watch(fn) }
@@ -37,22 +48,21 @@ func (m monitor) Fix(p health.Problem) error {
 		return nil
 	}
 	m.l.leftToLogin.Store(false)
-	if p == health.Uploaded { // 引擎不会再动了，只有重开
+	switch p {
+	case health.Uploaded: // 引擎不会再动了，只有重开
 		m.l.Relaunch()
 		return nil
+	case health.NoNotices:
+		return bell(m).OpenSystem()
 	}
 	var opened error
 	if url := pages[p]; url != "" {
 		opened = m.l.Open(url)
 	}
-	m.l.mu.Lock()
-	shown, cause := m.l.problem, m.l.cause
-	m.l.mu.Unlock()
-	if p != shown { // 点的时候刚好换了问题，照样重试一次
-		for engineSays, as := range problems {
-			if as == p {
-				cause = engineSays
-			}
+	var cause engine.Problem
+	for engineSays, as := range problems {
+		if as == p {
+			cause = engineSays
 		}
 	}
 	return errors.Join(opened, m.l.using(func() error { return m.l.eng.TryAgain(m.l.ctx, cause) }))

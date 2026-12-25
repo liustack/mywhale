@@ -59,9 +59,12 @@ func Meta(t Task, now time.Time) string {
 	if end.IsZero() {
 		end = now
 	}
-	cost := kit.Money(t.Spent)
+	cost := kit.Tokens(t.Spent)
+	if t.Guessed > 0 {
+		cost += "，其中 " + kit.Tokens(t.Guessed) + "是估的"
+	}
 	if t.Limit > 0 && !t.Phase.Over() {
-		cost += "，上限 " + kit.Money(t.Limit)
+		cost += "，上限 " + kit.Tokens(t.Limit)
 	}
 	return kit.Span(end.Sub(t.Started)) + " · " + cost
 }
@@ -118,7 +121,8 @@ func running(task func() Task, title func() string, board Board, now func() time
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, theme.Lead)).Children(func() {
 		note := func(text func() string) { ui.Text(text).Style(theme.Note, theme.Figures, theme.OneLine) }
 		note(func() string { return Doing(task()) })
-		kit.Meter(func() float64 { return task().Progress })
+		// 说不准就不画，空着的一条看着像还没动。
+		ui.Show(func() bool { return task().Progress >= 0 }, func() { kit.Meter(func() float64 { return task().Progress }) })
 		note(func() string { return Meta(task(), now()) })
 	})
 }
