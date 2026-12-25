@@ -168,7 +168,7 @@ func TestDshTroubleReachesTheWindow(t *testing.T) {
 		shown string
 	}{
 		{"没装", func(s *dshtest.Server) dsh.Launcher { return missing{s} }, health.Missing, "先装 DeepSeek Harness"},
-		{"没登录", func(s *dshtest.Server) dsh.Launcher { s.SignOut(); return s }, health.SignedOut, "登录过期了"},
+		{"没登录", func(s *dshtest.Server) dsh.Launcher { s.SignOut(); return s }, health.SignedOut, "需要登录"},
 		{"版本不认识", func(s *dshtest.Server) dsh.Launcher { s.SetVersion("9.9.9"); return s }, health.Unfamiliar, "还不认识"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

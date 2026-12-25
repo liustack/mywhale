@@ -74,10 +74,10 @@ var seas = map[Sea]lch{
 // poses 是每种状态的姿势。高低和头的朝向，扫一眼就分得出。
 var poses = map[State]Pose{
 	Idle:     {},
-	Thinking: {X: 6, Y: 0, Turn: 10},
-	Working:  {X: -1, Y: 4, Turn: -13},
+	Thinking: {X: 3, Y: 0, Turn: 10},
+	Working:  {X: -4, Y: 3, Turn: -16},
 	Waiting:  {X: 8.5, Y: 1, Turn: 20},
-	Blocked:  {Y: 12},
+	Blocked:  {Y: 19},
 	Done:     {Y: 4, Turn: -3},
 }
 

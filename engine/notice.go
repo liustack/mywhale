@@ -11,7 +11,7 @@ var problemText = map[Problem]string{
 	NotInstalled:     "没找到 DeepSeek Harness",
 	UnknownVersion:   "这个版本的 DeepSeek Harness 还不认识",
 	Broken:           "DeepSeek Harness 起不来",
-	SignedOut:        "登录过期了",
+	SignedOut:        "需要登录",
 	OutOfCredit:      "额度用完了",
 	Offline:          "网络断了",
 	NoMemory:         "记忆暂时不可用",
