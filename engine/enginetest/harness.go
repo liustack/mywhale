@@ -115,6 +115,7 @@ type Faults struct {
 	StopHangs   bool          // until the context ends
 	StopLeaves  []string      // what Stop cannot end
 	StopLags    time.Duration // Stop comes back this long before its signals
+	DropsMute   bool          // nothing is said of messages that are thrown away
 	LostLags    time.Duration // the errors of SendLost come this late
 	TurnLags    time.Duration // a turn begins this long after its message
 	GoneLags    time.Duration // Gone comes this long after a crash
@@ -1052,6 +1053,7 @@ func (t *Turn) finish() {
 	} else if up {
 		h.advance(s)
 	}
+	mute := h.Faults.DropsMute
 	var withdrawn []engine.What
 	for id, a := range h.asks {
 		if a.turn == t && !a.done {
@@ -1087,7 +1089,9 @@ func (t *Turn) finish() {
 		h.disk.mu.Lock()
 		delete(h.disk.taken, s.id+" "+p.RequestID) // it is taken again when it is sent again
 		h.disk.mu.Unlock()
-		tell(engine.MessageDropped{RequestID: p.RequestID, Detail: "not read before the turn ended"})
+		if !mute {
+			tell(engine.MessageDropped{RequestID: p.RequestID, Detail: "not read before the turn ended"})
+		}
 	}
 }
 

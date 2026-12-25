@@ -66,6 +66,9 @@ func TestAWhaleSickFromTheStart(t *testing.T) {
 		if n := len(w.Logged()); n > 5 {
 			t.Errorf("tried %d times in an hour", n)
 		}
+		for range 5 {
+			w.Say(id, "在吗")
+		}
 		w.Dsh.Heal(id)
 		w.Must(w.TryAgain(ctx, engine.WhaleBroken))
 		w.Sleep(time.Minute)
@@ -74,6 +77,7 @@ func TestAWhaleSickFromTheStart(t *testing.T) {
 		if p[len(p)-1].Session != session {
 			t.Error("the session was given up")
 		}
+		w.Logged()
 	})
 }
 

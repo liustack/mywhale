@@ -26,6 +26,21 @@ func TestAMessageStoppedUnreadIsNotCalledSent(t *testing.T) {
 	})
 }
 
+// Whatever dsh says of it, what the whale has not read when it was stopped does
+// not count as sent.
+func TestAMessageThrownAwayWithoutAWord(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, busy)
+		w.Dsh.Do(func(f *enginetest.Faults) { f.DropsMute = true })
+		w.Say(id, "干活")
+		w.Say(id, "对了，别删东西")
+		w.Must(w.Stop(ctx, id))
+		w.Sleep(time.Minute)
+		contains(t, "conversation", chat(w, id), "user failed: 对了，别删东西")
+	})
+}
+
 func TestAMessageLeftUnreadByAFailureGetsItsTurn(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
