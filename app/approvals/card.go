@@ -30,8 +30,8 @@ func RequestPart(r Request, desk Desk, still func()) {
 
 // request 是一张还没定的审批里的那些行。
 func request(r Request, desk Desk, still func()) {
-	// 会删文件的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
-	if removes(r) {
+	// 收不回来的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
+	if r.Loses {
 		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
 	} else {
 		kit.Ask(sign(r), about(r), r.Title, func() { where(r.Dir) })
@@ -63,11 +63,11 @@ func request(r Request, desk Desk, still func()) {
 	}
 	kit.Rule(theme.Lead)
 	kit.Foot(func() {
-		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
+		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。收不回来的写成红字。
 		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
 		kit.Button(locales.ApprovalDeny(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 		switch {
-		case removes(r):
+		case r.Loses:
 			kit.Delete(locales.ApprovalApprove(), about(r), approve)
 		case r.Opaque:
 			kit.Button(locales.ApprovalApprove(), kit.Plain, approve)
@@ -79,15 +79,6 @@ func request(r Request, desk Desk, still func()) {
 
 // about 是这张审批在数标记时叫什么。
 func about(r Request) string { return "request " + strconv.FormatInt(r.ID, 10) }
-
-func removes(r Request) bool {
-	for _, c := range r.Changes {
-		if c.Removed {
-			return true
-		}
-	}
-	return false
-}
 
 // sign 说这张审批主要是要动什么：文件、命令，还是看不到。
 func sign(r Request) string {
@@ -120,8 +111,12 @@ func settled(r Request, desk Desk, fresh bool) {
 		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
 	}
 	outcome(icon, fresh, word, r.Title, func() {
-		if r.Again {
-			kit.Button(locales.ApprovalAgain(), kit.Quiet, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
+		again := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
+		switch {
+		case r.Again && r.Loses: // 点了照样是批准，一样是红字
+			kit.Delete(locales.ApprovalAgain(), about(r), again)
+		case r.Again:
+			kit.Button(locales.ApprovalAgain(), kit.Quiet, again)
 		}
 	})
 }

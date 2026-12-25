@@ -3848,6 +3848,115 @@
       }
     }
   },
+  "approvalLostFiles": "Delete {what}",
+  "@approvalLostFiles": {
+    "description": "Title of a card. what is one or more files or folders, as in the command.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostFilesPiped": "Delete the files found by an earlier step",
+  "@approvalLostFilesPiped": {
+    "description": "Title of a card. The command does not name the files, one before it in the same line finds them."
+  },
+  "approvalLostFound": "Delete files found in {where}",
+  "@approvalLostFound": {
+    "description": "Title of a card. The command searches one or more folders and deletes what it finds.",
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostFoundHere": "Delete files found in this folder",
+  "@approvalLostFoundHere": {
+    "description": "The same for the folder that the card names on the right."
+  },
+  "approvalLostContent": "Overwrite {what}",
+  "@approvalLostContent": {
+    "description": "Title of a card. what is one or more files or disks whose content is replaced.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostContentPiped": "Overwrite the files found by an earlier step",
+  "@approvalLostContentPiped": {
+    "description": "The same when one before it in the same line finds the files."
+  },
+  "approvalLostUntracked": "Delete files that Git doesn’t track",
+  "@approvalLostUntracked": {
+    "description": "Title of a card, for git clean. The folders may follow after a colon."
+  },
+  "approvalLostChanges": "Discard uncommitted changes",
+  "@approvalLostChanges": {
+    "description": "Title of a card, for git reset --hard and the like. The files may follow after a colon."
+  },
+  "approvalLostStash": "Discard changes put aside with git stash",
+  "@approvalLostStash": {
+    "description": "Title of a card, for git stash drop."
+  },
+  "approvalLostBranch": "{count, plural, one {Delete the branch {what}} other {Delete the branches {what}}}",
+  "@approvalLostBranch": {
+    "description": "Title of a card, for git branch -D. what is the names.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostBranchPiped": "Delete the branches found by an earlier step",
+  "@approvalLostBranchPiped": {
+    "description": "The same when one before it in the same line finds the branches."
+  },
+  "approvalLostRemote": "Replace commits on the remote",
+  "@approvalLostRemote": {
+    "description": "Title of a card, for git push --force. The branches may follow after a colon."
+  },
+  "approvalLostRemoteBranch": "Delete {what} on the remote",
+  "@approvalLostRemoteBranch": {
+    "description": "Title of a card, for git push --delete. what is one or more branches.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostRemoteBranchPiped": "Delete branches on the remote",
+  "@approvalLostRemoteBranchPiped": {
+    "description": "The same when one before it in the same line finds the branches."
+  },
+  "approvalLostUnknown": "Do something that can’t be undone",
+  "@approvalLostUnknown": {
+    "description": "Title of a card, when this version of mywhale does not know what it is."
+  },
+  "approvalLostSome": "{names} and {count} more",
+  "@approvalLostSome": {
+    "description": "what in the lines before, when there are many. names is the first three.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostMore": "{what}, and maybe more",
+  "@approvalLostMore": {
+    "description": "Title of a card. what is one of the lines before. The command does the same to something that can’t be told in advance.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "approvalFolder": "Change things in a folder",
   "@approvalFolder": {
     "description": "Title of a card."

@@ -11231,6 +11231,290 @@ func (msgs Messages) ApprovalChangeSome(count int) string {
 	return Catalog.Format(msgs.locale, "approvalChangeSome", map[string]any{"count": count})
 }
 
+// ApprovalLostFiles says "Delete {what}"
+// in the language the app shows.
+//
+// Title of a card. what is one or more files or folders, as in the command.
+func ApprovalLostFiles(what string) string {
+	return Catalog.Say("approvalLostFiles", map[string]any{"what": what})
+}
+
+// ApprovalLostFiles says "Delete {what}"
+// in the language of msgs.
+//
+// Title of a card. what is one or more files or folders, as in the command.
+func (msgs Messages) ApprovalLostFiles(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostFiles", map[string]any{"what": what})
+}
+
+// ApprovalLostFilesPiped says "Delete the files found by an earlier step"
+// in the language the app shows.
+//
+// Title of a card. The command does not name the files, one before it in
+// the same line finds them.
+func ApprovalLostFilesPiped() string {
+	return Catalog.Say("approvalLostFilesPiped", nil)
+}
+
+// ApprovalLostFilesPiped says "Delete the files found by an earlier step"
+// in the language of msgs.
+//
+// Title of a card. The command does not name the files, one before it in
+// the same line finds them.
+func (msgs Messages) ApprovalLostFilesPiped() string {
+	return Catalog.Format(msgs.locale, "approvalLostFilesPiped", nil)
+}
+
+// ApprovalLostFound says "Delete files found in {where}"
+// in the language the app shows.
+//
+// Title of a card. The command searches one or more folders and deletes
+// what it finds.
+func ApprovalLostFound(where string) string {
+	return Catalog.Say("approvalLostFound", map[string]any{"where": where})
+}
+
+// ApprovalLostFound says "Delete files found in {where}"
+// in the language of msgs.
+//
+// Title of a card. The command searches one or more folders and deletes
+// what it finds.
+func (msgs Messages) ApprovalLostFound(where string) string {
+	return Catalog.Format(msgs.locale, "approvalLostFound", map[string]any{"where": where})
+}
+
+// ApprovalLostFoundHere says "Delete files found in this folder"
+// in the language the app shows.
+//
+// The same for the folder that the card names on the right.
+func ApprovalLostFoundHere() string {
+	return Catalog.Say("approvalLostFoundHere", nil)
+}
+
+// ApprovalLostFoundHere says "Delete files found in this folder"
+// in the language of msgs.
+//
+// The same for the folder that the card names on the right.
+func (msgs Messages) ApprovalLostFoundHere() string {
+	return Catalog.Format(msgs.locale, "approvalLostFoundHere", nil)
+}
+
+// ApprovalLostContent says "Overwrite {what}"
+// in the language the app shows.
+//
+// Title of a card. what is one or more files or disks whose content is
+// replaced.
+func ApprovalLostContent(what string) string {
+	return Catalog.Say("approvalLostContent", map[string]any{"what": what})
+}
+
+// ApprovalLostContent says "Overwrite {what}"
+// in the language of msgs.
+//
+// Title of a card. what is one or more files or disks whose content is
+// replaced.
+func (msgs Messages) ApprovalLostContent(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostContent", map[string]any{"what": what})
+}
+
+// ApprovalLostContentPiped says "Overwrite the files found by an earlier step"
+// in the language the app shows.
+//
+// The same when one before it in the same line finds the files.
+func ApprovalLostContentPiped() string {
+	return Catalog.Say("approvalLostContentPiped", nil)
+}
+
+// ApprovalLostContentPiped says "Overwrite the files found by an earlier step"
+// in the language of msgs.
+//
+// The same when one before it in the same line finds the files.
+func (msgs Messages) ApprovalLostContentPiped() string {
+	return Catalog.Format(msgs.locale, "approvalLostContentPiped", nil)
+}
+
+// ApprovalLostUntracked says "Delete files that Git doesn’t track"
+// in the language the app shows.
+//
+// Title of a card, for git clean. The folders may follow after a colon.
+func ApprovalLostUntracked() string {
+	return Catalog.Say("approvalLostUntracked", nil)
+}
+
+// ApprovalLostUntracked says "Delete files that Git doesn’t track"
+// in the language of msgs.
+//
+// Title of a card, for git clean. The folders may follow after a colon.
+func (msgs Messages) ApprovalLostUntracked() string {
+	return Catalog.Format(msgs.locale, "approvalLostUntracked", nil)
+}
+
+// ApprovalLostChanges says "Discard uncommitted changes"
+// in the language the app shows.
+//
+// Title of a card, for git reset --hard and the like. The files may follow
+// after a colon.
+func ApprovalLostChanges() string {
+	return Catalog.Say("approvalLostChanges", nil)
+}
+
+// ApprovalLostChanges says "Discard uncommitted changes"
+// in the language of msgs.
+//
+// Title of a card, for git reset --hard and the like. The files may follow
+// after a colon.
+func (msgs Messages) ApprovalLostChanges() string {
+	return Catalog.Format(msgs.locale, "approvalLostChanges", nil)
+}
+
+// ApprovalLostStash says "Discard changes put aside with git stash"
+// in the language the app shows.
+//
+// Title of a card, for git stash drop.
+func ApprovalLostStash() string {
+	return Catalog.Say("approvalLostStash", nil)
+}
+
+// ApprovalLostStash says "Discard changes put aside with git stash"
+// in the language of msgs.
+//
+// Title of a card, for git stash drop.
+func (msgs Messages) ApprovalLostStash() string {
+	return Catalog.Format(msgs.locale, "approvalLostStash", nil)
+}
+
+// ApprovalLostBranch says "{count, plural, one {Delete the branch {what}} other {Delete the branches {what}}}"
+// in the language the app shows.
+//
+// Title of a card, for git branch -D. what is the names.
+func ApprovalLostBranch(count int, what string) string {
+	return Catalog.Say("approvalLostBranch", map[string]any{"count": count, "what": what})
+}
+
+// ApprovalLostBranch says "{count, plural, one {Delete the branch {what}} other {Delete the branches {what}}}"
+// in the language of msgs.
+//
+// Title of a card, for git branch -D. what is the names.
+func (msgs Messages) ApprovalLostBranch(count int, what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostBranch", map[string]any{"count": count, "what": what})
+}
+
+// ApprovalLostBranchPiped says "Delete the branches found by an earlier step"
+// in the language the app shows.
+//
+// The same when one before it in the same line finds the branches.
+func ApprovalLostBranchPiped() string {
+	return Catalog.Say("approvalLostBranchPiped", nil)
+}
+
+// ApprovalLostBranchPiped says "Delete the branches found by an earlier step"
+// in the language of msgs.
+//
+// The same when one before it in the same line finds the branches.
+func (msgs Messages) ApprovalLostBranchPiped() string {
+	return Catalog.Format(msgs.locale, "approvalLostBranchPiped", nil)
+}
+
+// ApprovalLostRemote says "Replace commits on the remote"
+// in the language the app shows.
+//
+// Title of a card, for git push --force. The branches may follow after a
+// colon.
+func ApprovalLostRemote() string {
+	return Catalog.Say("approvalLostRemote", nil)
+}
+
+// ApprovalLostRemote says "Replace commits on the remote"
+// in the language of msgs.
+//
+// Title of a card, for git push --force. The branches may follow after a
+// colon.
+func (msgs Messages) ApprovalLostRemote() string {
+	return Catalog.Format(msgs.locale, "approvalLostRemote", nil)
+}
+
+// ApprovalLostRemoteBranch says "Delete {what} on the remote"
+// in the language the app shows.
+//
+// Title of a card, for git push --delete. what is one or more branches.
+func ApprovalLostRemoteBranch(what string) string {
+	return Catalog.Say("approvalLostRemoteBranch", map[string]any{"what": what})
+}
+
+// ApprovalLostRemoteBranch says "Delete {what} on the remote"
+// in the language of msgs.
+//
+// Title of a card, for git push --delete. what is one or more branches.
+func (msgs Messages) ApprovalLostRemoteBranch(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostRemoteBranch", map[string]any{"what": what})
+}
+
+// ApprovalLostRemoteBranchPiped says "Delete branches on the remote"
+// in the language the app shows.
+//
+// The same when one before it in the same line finds the branches.
+func ApprovalLostRemoteBranchPiped() string {
+	return Catalog.Say("approvalLostRemoteBranchPiped", nil)
+}
+
+// ApprovalLostRemoteBranchPiped says "Delete branches on the remote"
+// in the language of msgs.
+//
+// The same when one before it in the same line finds the branches.
+func (msgs Messages) ApprovalLostRemoteBranchPiped() string {
+	return Catalog.Format(msgs.locale, "approvalLostRemoteBranchPiped", nil)
+}
+
+// ApprovalLostUnknown says "Do something that can’t be undone"
+// in the language the app shows.
+//
+// Title of a card, when this version of mywhale does not know what it is.
+func ApprovalLostUnknown() string {
+	return Catalog.Say("approvalLostUnknown", nil)
+}
+
+// ApprovalLostUnknown says "Do something that can’t be undone"
+// in the language of msgs.
+//
+// Title of a card, when this version of mywhale does not know what it is.
+func (msgs Messages) ApprovalLostUnknown() string {
+	return Catalog.Format(msgs.locale, "approvalLostUnknown", nil)
+}
+
+// ApprovalLostSome says "{names} and {count} more"
+// in the language the app shows.
+//
+// what in the lines before, when there are many. names is the first three.
+func ApprovalLostSome(count string, names string) string {
+	return Catalog.Say("approvalLostSome", map[string]any{"count": count, "names": names})
+}
+
+// ApprovalLostSome says "{names} and {count} more"
+// in the language of msgs.
+//
+// what in the lines before, when there are many. names is the first three.
+func (msgs Messages) ApprovalLostSome(count string, names string) string {
+	return Catalog.Format(msgs.locale, "approvalLostSome", map[string]any{"count": count, "names": names})
+}
+
+// ApprovalLostMore says "{what}, and maybe more"
+// in the language the app shows.
+//
+// Title of a card. what is one of the lines before. The command does the
+// same to something that can’t be told in advance.
+func ApprovalLostMore(what string) string {
+	return Catalog.Say("approvalLostMore", map[string]any{"what": what})
+}
+
+// ApprovalLostMore says "{what}, and maybe more"
+// in the language of msgs.
+//
+// Title of a card. what is one of the lines before. The command does the
+// same to something that can’t be told in advance.
+func (msgs Messages) ApprovalLostMore(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostMore", map[string]any{"what": what})
+}
+
 // ApprovalFolder says "Change things in a folder"
 // in the language the app shows.
 //

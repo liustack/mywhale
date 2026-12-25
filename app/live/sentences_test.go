@@ -92,6 +92,51 @@ func both(t *testing.T, what string, ask func() string, zh, en string) {
 	}
 }
 
+// 批准了会没掉什么，每一种都说得出，两种语言都是。一句里的名字多了只说头几个。
+func TestWhatIsLostHasWords(t *testing.T) {
+	one := func(kind approval.LostKind, targets ...string) engine.Loss {
+		return engine.Loss{Things: []approval.Lost{{Kind: kind, Targets: targets}}}
+	}
+	covered := map[approval.LostKind]bool{}
+	for _, c := range []struct {
+		loss   engine.Loss
+		zh, en string
+	}{
+		{one(approval.LostFiles, "build"), "删掉 build", "Delete build"},
+		{one(approval.LostFiles, "a", "b", "c", "d", "e"), "删掉 a、b、c 和另外 2 个", "Delete a, b, c and 2 more"},
+		{one(approval.LostFiles), "删掉前一步找出来的文件", "Delete the files found by an earlier step"},
+		{one(approval.LostFound, "a", "b"), "删掉 a、b 里找到的文件", "Delete files found in a, b"},
+		{one(approval.LostFound, "."), "删掉这个文件夹里找到的文件", "Delete files found in this folder"},
+		{one(approval.LostContent, "a.log"), "盖掉 a.log 里原来的内容", "Overwrite a.log"},
+		{one(approval.LostContent), "盖掉前一步找出来的文件", "Overwrite the files found by an earlier step"},
+		{one(approval.LostUntracked), "删掉 Git 没在管的文件", "Delete files that Git doesn’t track"},
+		{one(approval.LostUntracked, "build/"), "删掉 Git 没在管的文件：build/", "Delete files that Git doesn’t track: build/"},
+		{one(approval.LostChanges), "丢掉还没提交的改动", "Discard uncommitted changes"},
+		{one(approval.LostChanges, "."), "丢掉还没提交的改动", "Discard uncommitted changes"},
+		{one(approval.LostChanges, "a.md"), "丢掉还没提交的改动：a.md", "Discard uncommitted changes: a.md"},
+		{one(approval.LostStash), "丢掉用 git stash 收起来的改动", "Discard changes put aside with git stash"},
+		{one(approval.LostBranch, "old"), "删掉分支 old", "Delete the branch old"},
+		{one(approval.LostBranch, "a", "b"), "删掉分支 a、b", "Delete the branches a, b"},
+		{one(approval.LostBranch), "删掉前一步找出来的分支", "Delete the branches found by an earlier step"},
+		{one(approval.LostRemote), "盖掉远端的提交", "Replace commits on the remote"},
+		{one(approval.LostRemote, "main"), "盖掉远端的提交：main", "Replace commits on the remote: main"},
+		{one(approval.LostRemoteBranch, "old"), "删掉远端的 old", "Delete old on the remote"},
+		{one(approval.LostRemoteBranch), "删掉远端的分支", "Delete branches on the remote"},
+		{one(later, "x"), "做一件收不回来的事", "Do something that can’t be undone"},
+		{engine.Loss{Things: []approval.Lost{{Kind: approval.LostChanges}, {Kind: approval.LostUntracked}}},
+			"丢掉还没提交的改动，删掉 Git 没在管的文件", "Discard uncommitted changes · Delete files that Git doesn’t track"},
+		{engine.Loss{Things: []approval.Lost{{Kind: approval.LostFiles, Targets: []string{"build"}}}, More: true}, "删掉 build，可能还有别的", "Delete build, and maybe more"},
+	} {
+		covered[c.loss.Things[0].Kind] = true
+		both(t, string(c.loss.Things[0].Kind), func() string { return losing(c.loss, func(s string) string { return s }) }, c.zh, c.en)
+	}
+	for _, kind := range approval.LostKinds {
+		if !covered[kind] {
+			t.Errorf("%s 没有自己的话", kind)
+		}
+	}
+}
+
 // 做没做成看的是阶段，不看话里有没有「没做成」。鲸鱼的话里就有这几个字的，也不会认错。
 func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 	bad := []engine.TaskEvidence{{Path: "a.md", Reason: task.ReasonMissing}}

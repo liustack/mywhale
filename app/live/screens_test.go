@@ -57,6 +57,12 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			"run": func(t *enginetest.Turn) {
 				t.Do("bash", `{"command":"brew install ffmpeg"}`, "escalate sandbox to danger-full-access: Needed to cut the video")
 			},
+			"delete": func(t *enginetest.Turn) {
+				t.Do("bash", `{"command":"find .cache/build -mtime +30 -delete"}`, "The disk is full, and the build needs room")
+			},
+			"delete-more": func(t *enginetest.Turn) {
+				t.Do("bash", `{"command":"git reset --hard && git clean -fdx && rm -rf build dist .cache tmp out \"$TMPDIR/old\""}`, "Start over from a clean copy")
+			},
 			"write": func(t *enginetest.Turn) {
 				t.Do("write", `{"file_path":"report.md","content":"# Week 52\nAll done\n"}`, "Write the report down")
 			},

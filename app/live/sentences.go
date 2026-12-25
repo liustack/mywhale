@@ -2,6 +2,7 @@ package live
 
 import (
 	"cmp"
+	"path/filepath"
 	"strings"
 
 	"github.com/liustack/mywhale/app/kit"
@@ -247,8 +248,78 @@ func (l *Live) lastLine(m engine.Message) string {
 	return locales.NoticeUnknown(string(m.Kind))
 }
 
+// maxLost 是一句话里最多说几个会没掉的名字，全的在卡片上的命令里。
+const maxLost = 3
+
+// losing 说批准以后什么会收不回来。name 是一个路径在这句话里写成什么样。
+func losing(loss engine.Loss, name func(string) string) string {
+	out := ""
+	for _, t := range loss.Things {
+		here := len(t.Targets) == 1 && filepath.Clean(t.Targets[0]) == "."
+		var names []string
+		for i, x := range t.Targets {
+			if i == maxLost {
+				names = []string{locales.ApprovalLostSome(kit.Count1(len(t.Targets)-maxLost), kit.List(names...))}
+				break
+			}
+			names = append(names, name(x))
+		}
+		what := kit.List(names...)
+		pick := func(named func(string) string, piped func() string) string {
+			if what == "" {
+				return piped()
+			}
+			return named(what)
+		}
+		// 本来就是说全部的那几种，写明了只动哪些才跟在后面。
+		only := func(all string) string {
+			if what == "" || here {
+				return all
+			}
+			return locales.JoinColon(all, what)
+		}
+		var line string
+		switch t.Kind {
+		case approval.LostFiles:
+			line = pick(locales.ApprovalLostFiles, locales.ApprovalLostFilesPiped)
+		case approval.LostFound:
+			if line = locales.ApprovalLostFound(what); here {
+				line = locales.ApprovalLostFoundHere()
+			}
+		case approval.LostContent:
+			line = pick(locales.ApprovalLostContent, locales.ApprovalLostContentPiped)
+		case approval.LostUntracked:
+			line = only(locales.ApprovalLostUntracked())
+		case approval.LostChanges:
+			line = only(locales.ApprovalLostChanges())
+		case approval.LostStash:
+			line = locales.ApprovalLostStash()
+		case approval.LostBranch:
+			line = pick(func(what string) string { return locales.ApprovalLostBranch(len(t.Targets), what) }, locales.ApprovalLostBranchPiped)
+		case approval.LostRemote:
+			line = only(locales.ApprovalLostRemote())
+		case approval.LostRemoteBranch:
+			line = pick(locales.ApprovalLostRemoteBranch, locales.ApprovalLostRemoteBranchPiped)
+		default:
+			line = locales.ApprovalLostUnknown()
+		}
+		if out != "" {
+			line = locales.StepJoin(out, line)
+		}
+		out = line
+	}
+	if loss.More {
+		out = locales.ApprovalLostMore(out)
+	}
+	return out
+}
+
 // asking 是它在问什么，一行：它自己说的理由或者问题，没说就写要做的那一步。
+// 批准了就收不回来的，理由前面先说会没掉什么：通知和左栏那一行里只看得到开头。
 func (l *Live) asking(a engine.Ask) string {
+	if !a.Loss.None() && a.Text != "" {
+		return locales.JoinColon(l.lay(a, false).Title, a.Text)
+	}
 	if a.Text != "" || a.Kind != approval.KindApproval {
 		return a.Text
 	}

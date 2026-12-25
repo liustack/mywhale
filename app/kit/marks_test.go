@@ -95,7 +95,7 @@ func TestEveryMarkReportsItselfOnce(t *testing.T) {
 		"在等你的标题": {func() { kit.Ask("terminal", "甲", "", nil) }, []kit.Tone{kit.Asks}},
 		"平常的标题":  {func() { kit.Head("terminal", "", nil) }, nil},
 		"红叹号":    {func() { kit.Warn("甲") }, []kit.Tone{kit.Alarm}},
-		"收不回的按钮": {func() { kit.Delete("删", "甲", func() {}) }, []kit.Tone{kit.Alarm}},
+		"收不回的按钮": {func() { kit.Delete("删", "甲", func() {}) }, []kit.Tone{kit.Gone}},
 		"平常的按钮":  {func() { kit.Button("删", kit.Plain, func() {}) }, nil},
 		"没点开的章":  {func() { kit.Seal("甲", no) }, nil},
 		"点开了的章":  {func() { kit.Seal("甲", yes) }, []kit.Tone{kit.Checked}},

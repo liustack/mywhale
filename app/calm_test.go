@@ -18,7 +18,8 @@ import (
 // 注意力的预算，规矩在 docs/design.md 的「状态标记和图标」。静止的一屏里：
 //
 //   - 左栏之外，带颜色的标记不多过这一屏里正等你定的事，一件都没有就是零处。
-//   - 红的最多一处。
+//   - 红色的警报最多一处。收不回来的那颗「批准」是红字，那是这个动作自己的样子，不算警报：
+//     一屏上有两张会删东西的审批，两颗都红。它照样占一件等你定的事。
 //   - 一件事最多一处。
 //   - 左栏一行最多一个点，而且没有红的。
 //
@@ -79,7 +80,7 @@ func budget(t *testing.T, flags []kit.Flag, side float32, due int) (left, rest i
 			if was, ok := rows[f.At.Y]; ok {
 				t.Errorf("左栏一行里有两个点：%s 和 %s", was, f.Of)
 			}
-			if rows[f.At.Y] = f.Of; f.Tone == kit.Alarm {
+			if rows[f.At.Y] = f.Of; f.Tone == kit.Alarm || f.Tone == kit.Gone {
 				t.Errorf("左栏里「%s」是红的", f.Of)
 			}
 			continue
@@ -97,9 +98,30 @@ func budget(t *testing.T, flags []kit.Flag, side float32, due int) (left, rest i
 		t.Errorf("带颜色的有 %d 处，正等你定的只有 %d 件：%v", rest, due, flags)
 	}
 	if red > 1 {
-		t.Errorf("红的有 %d 处", red)
+		t.Errorf("红色的警报有 %d 处", red)
 	}
 	return left, rest
+}
+
+// 「等你处理」里同时有两张会删东西的审批，两颗「批准」都是红字，一颗都不能因为别处红过了就画成平常的。
+func TestEveryDeletionIsRed(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	d := open(t, setup{w: theme.WindowWidth, h: high, still: true, world: world})
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	var want, got []string
+	for _, it := range world.Services().Pending.Items() {
+		if it.Request != nil && it.Request.Loses {
+			want = append(want, fmt.Sprintf("request %d", it.Request.ID))
+		}
+	}
+	for _, f := range kittest.Flags(d.Tester) {
+		if f.Tone == kit.Gone {
+			got = append(got, f.Of)
+		}
+	}
+	if len(want) < 2 || !slices.Equal(got, want) {
+		t.Errorf("红字的是 %q，会删东西的是 %q", got, want)
+	}
 }
 
 // 平常的一天，小鲸那一屏一处颜色都没有。整个窗口就两个点：写手等你批准，译员有新的。

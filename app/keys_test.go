@@ -664,11 +664,11 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 		return r.H
 	}
 	const said = "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
-	theirs, card, row := tall(said), tall("make release-check"), tall("等你批准：替换首页第一段")
+	theirs, card, row := tall(said), tall("make release-check"), tall("等你批准：删掉 旧版首页.md，改 2 个文件")
 	d.Key(ui.Cmd, ui.KeyEqual)
 	d.Key(ui.Cmd|ui.Shift, ui.KeyEqual)
 	d.Advance(settle)
-	for what, was := range map[string]float32{said: theirs, "make release-check": card, "等你批准：替换首页第一段": row} {
+	for what, was := range map[string]float32{said: theirs, "make release-check": card, "等你批准：删掉 旧版首页.md，改 2 个文件": row} {
 		if now := tall(what); now < was*1.2 {
 			t.Errorf("放大两档以后「%s」高 %v，原来 %v", what, now, was)
 		}

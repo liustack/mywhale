@@ -153,7 +153,7 @@ func (t talks) InsideEntries(task, before int64, n int) []chat.Entry {
 
 func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	did := []string{"读 截图清单.txt", "运行 sips --cropToHeightWidth 800 1280 图-01.png 等 12 张", "写 裁好的/说明.md"}
-	asks := approvals.Request{ID: 611, Whale: Keeper, Title: "删掉 30 天前的构建缓存", Why: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
+	asks := approvals.Request{ID: 611, Whale: Keeper, Title: "删掉 30 天前的构建缓存", Loses: true, Why: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
 		Commands: []string{"find .cache/build -mtime +30 -delete"}, Verdict: approvals.Pending, At: ago(4 * time.Hour)}
 	w.tasks = []tasks.Task{
 		{ID: TaskSurvey, Whale: Scout, Title: "看 20 份更新说明，挑出共同点", Phase: tasks.Running, Doing: "在读第 14 份", Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},

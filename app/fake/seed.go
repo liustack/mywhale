@@ -180,7 +180,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 
 	add(Writer, 40*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "首页第一段重写，读完要让人想点下载。"})
 	add(Writer, 38*time.Minute, chat.Entry{Kind: chat.Whale, Text: "写了三版，挑了最短的一版。它只说一件事：**你明天回来，它还记得昨天说到哪。**"})
-	add(Writer, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Writer, Title: "替换首页第一段", Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
+	add(Writer, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Writer, Title: "删掉 旧版首页.md，改 2 个文件", Loses: true, Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
 		Changes: []approvals.Change{
 			{Path: "content/index.md", Before: "---\ntitle: 首页\n---\n\n一款功能强大的智能助手。\n\n[下载](/download)\n", After: "---\ntitle: 首页\n---\n\n你明天回来，它还记得昨天说到哪。\n\n[下载](/download)\n"},
 			{Path: "content/en/index.md", Before: "---\ntitle: Home\n---\n\nA powerful AI assistant.\n", After: "---\ntitle: Home\n---\n\nCome back tomorrow. It remembers where you left off.\n"},

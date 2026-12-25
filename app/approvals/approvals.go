@@ -29,6 +29,9 @@ type Request struct {
 	Dir      string // 在哪个目录
 	Commands []string
 	Changes  []Change
+	// Loses 是批准了就收不回来的：会删、会盖掉、会丢掉没存的改动。Title 里写着是什么。
+	// 不是的那些不等于没有后果，只是不知道，界面上什么都不多说。
+	Loses bool
 	// Opaque 是拿不到具体内容。这时卡片明说看不到，不装作没事。
 	Opaque bool
 	// Raw 是上面几样都装不下的部分的原文：不认识的动作，多出来的参数。
