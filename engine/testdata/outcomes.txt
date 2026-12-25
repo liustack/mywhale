@@ -49,7 +49,7 @@ no answer, no_whale: Whale Bai gave no answer to what you asked it:
 Why, as the app puts it: it was not there any more.
 no answer, turned_away: Whale Bai gave no answer to what you asked it:
 > How much?
-Why, as the app puts it: the user stopped it, and it takes nothing on until they speak to it.
+Why, as the app puts it: the user had stopped that whale, and a stopped whale takes nothing on until the user speaks to it.
 no answer, nothing_said: Whale Bai gave no answer to what you asked it:
 > How much?
 Why, as the app puts it: it finished without saying anything.

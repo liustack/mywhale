@@ -541,7 +541,7 @@ func noAnswerText(h Handoff) string {
 	case HandoffNoWhale:
 		return "it was not there any more"
 	case HandoffTurnedAway:
-		return "the user stopped it, and it takes nothing on until they speak to it"
+		return "the user had stopped that whale, and a stopped whale takes nothing on until the user speaks to it"
 	case HandoffNothingSaid:
 		return "it finished without saying anything"
 	case HandoffDeleted:
