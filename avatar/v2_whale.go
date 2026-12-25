@@ -6,48 +6,51 @@ import "math"
 //
 //   - 只有一头鲸鱼、一只眼、一道肚皮、一点喷水。没有场景，没有花纹。
 //   - 身体和尾巴是一条连续的曲线，处处曲率连续，没有拼接，姿势怎么转都没有缝。
-//   - 每种身形都一样敦实，差别在头，没有细长的。全身只有两个叶尖是尖的。
+//   - 每种身形都一样敦实，差别在比例和重心，没有细长的。全身只有两个叶尖是尖的。
 //   - 鲸鱼是白的，不染底色。底色只出现在眼睛和肚皮那一点阴影里。
 //   - 朝右，朝着名字，和别家朝左的鲸鱼标志分开。
 //
-// 鲸鱼是一颗往后收细再翘起来的水滴，尾巴是这条线的终点，不是插在身上的零件。
-// 改尾巴先看整条鱼的背线和肚子那条线，再看尾叶。数字由测试量着：
+// 尾巴照真鲸的尾叶来，全家共用一套比例，变的只是张开多少、往后仰多少。数字由测试量着：
 //
-//   - 后背从头顶一笔扫到尾柄，只凹一次，凹得宽，没有夹出来的脖子。
-//   - 肚子那条线一路兜上去变成尾柄的外侧，几乎不往里凹。
-//   - 尾柄根部有身高的两成半到四成粗，到尾叶前才收到最细，一成半到两成半。
-//   - 尾叶宽占身长四成上下，是尾柄最细处的 3.5 到 4 倍。再大像插了把扇子，尾柄再细像根杆。
-//   - 两片尾叶对称，前缘鼓，后缘先凸后凹，中间一个缺口，整个朝头那边微微倾。
+//   - 尾柄从身体一路收细，再猛地张开：叶展是尾柄最细处的 5 到 8 倍。
+//   - 叶尖收成一个点，60 度上下，只留极小的圆角。
+//   - 前缘鼓出去，后缘凹进来，像刀锋。整条尾巴是一弯月牙，不是两个圆球。
+//   - 中间有缺口，比两个叶尖的连线低叶展的三到四成半。
+//   - 叶展占身长三到四成半。再小就读不出是鲸鱼。
+//   - 往后仰 3 到 30 度，不正正地立着。
 
-// form 是一种身形。body 从尾柄右边接着后背，顺时针绕过头和肚子，回到尾柄左边。
+// form 是一种身形。body 从尾柄右边的鞍部接着后背，顺时针回到尾柄左边。
 type form struct {
 	body      []Point
+	tail      tail
 	eye, blow Point
 	mouth     float64 // 肚皮那道弧的前端有多高
 }
 
-// 五种身形的后半段是同一条收法，接同一条尾巴，差别在头：多高、多方、最高处靠前还是靠后。
+// tail 是尾巴长在哪、多大、往哪边歪。
+type tail struct {
+	neck Point   // 尾柄最细的地方
+	size float64 // 尾叶放大多少
+	lean float64 // 往后仰多少度，负的是往后
+}
+
 var formsV2 = map[Form]form{
-	Loaf:  {points(`43.5,65 51,69 61,67.5 73,59 87,49.5 101,47 114,52.5 122,64 122,80 113,93.5 96,101.5 75,103 54,99 36,88 25,71`), Point{98, 73}, Point{94, 45}, 82},
-	Ball:  {points(`43,64 49.5,67 58,64 69,51 82,37.5 97,34 111,40 121,55 123,75 115,94 97,105.5 75,107.5 54,103 36,90 24.5,71`), Point{97, 66}, Point{94, 32}, 80},
-	Block: {points(`43.5,65 51,69 61,66.5 74,54 90,41.5 108,38 120,44 123,59 123,81 116,98 97,105 75,105.5 54,101 36,88.5 25,71`), Point{102, 65}, Point{99, 36}, 81},
-	Drop:  {points(`43.5,65 51,69.5 61.5,68.5 75,58 88,43 102,35 116,41 123,57 120,77 109,93 92,101.5 72,102 53,97 36,87 25,71`), Point{101, 63}, Point{99, 34}, 77},
-	Arch:  {points(`43,63.5 49,66 56,62.5 65,50 77,40 91,41 105,50 118,64 124,80 115,95 97,103 75,105 54,100.5 36,88.5 25,71`), Point{99, 75}, Point{88, 38}, 86},
+	Loaf:  {points(`33.5,63.5 43.2,59 53,48 66,41 84,39 103,45 117,59 120,77 110,93 90,102 66,103 44,99.5 29.5,89 21.3,75`), tail{Point{18.5, 50}, 0.9, -17}, Point{97, 67}, Point{80, 40}, 80},
+	Ball:  {points(`33,62.5 41.2,55.5 50,42 64,32 84,30 103,38 115,54 117,76 107,95 88,105 65,106 43,101 28.5,89 20.8,75`), tail{Point{18.5, 48}, 0.88, -20}, Point{95, 63}, Point{76, 31}, 78},
+	Block: {points(`33.5,63.5 43.2,59.5 53,49 66,42 86,36 106,36 118,45 121,62 119,82 109,97 89,104 65,104 43,99.5 29,89 21.3,75`), tail{Point{18.5, 50}, 0.93, -15}, Point{100, 65}, Point{88, 36}, 81},
+	Drop:  {points(`33.5,64.5 44.2,60.5 54,51.5 68,42 86,35 105,37 118,50 121,72 112,91 93,102 70,104 47,99.5 30,89 21.3,76`), tail{Point{18.5, 51}, 0.9, -18}, Point{100, 65}, Point{85, 35}, 80},
+	Arch:  {points(`32.5,61.5 40.2,54.5 49,41 62,32 80,34 97,44 112,58 119,76 110,93 90,103 66,105 43,100.5 28.5,88.5 20.8,74.5`), tail{Point{18.5, 47}, 0.9, -20}, Point{97, 70}, Point{66, 32}, 83},
 }
 
 // fluke 是尾叶的模板，原点在尾柄最细处的正中，朝上长。只写右半边：
 // 从尾柄沿前缘鼓出去到叶尖，再沿后缘凹回来到缺口边上，左半边是镜像。
 // 叶尖上两个点几乎重合，收成一个很小的圆角。
-var fluke = points(`7.4,12 5.9,5 5.9,-.5 9.2,-4.6 16,-8.8 21.6,-16.6 23.4,-27.6 22,-29.6 17,-24.4 11.8,-22.6 7,-22.6 2.2,-17`)
-
-var neck = Point{35, 47} // 尾柄最细的地方
+var fluke = points(`3.8,8 3.4,2.5 5,-2.8 12,-6.2 20.6,-11 25.8,-20.5 25.8,-31.4 24.8,-32.2 19.6,-27 13,-23.8 6.6,-22.8 2.4,-17.8`)
 
 const (
-	spread = .95   // 尾叶放大多少
-	tilt   = 7.0   // 尾叶朝头那边倾多少度
 	notch  = -11.5 // 缺口
-	margin = 12.0  // 鲸鱼离画框左右多远
-	middle = 63.5  // 整头鲸鱼上下的正中
+	margin = 9.0   // 鲸鱼离画框左右多远
+	middle = 72.0  // 身体的上下中线
 )
 
 type brush struct {
@@ -64,7 +67,7 @@ func (b *brush) add(id LayerID, p Path, top, bottom Color) {
 
 func (b *brush) paint() []Layer {
 	f := formsV2[b.Form]
-	outline := append(b.tail(), f.body...)
+	outline := append(b.tail(f.tail), f.body...)
 	place := b.placer(outline)
 	for i, p := range outline {
 		outline[i] = place(p)
@@ -79,27 +82,27 @@ func (b *brush) paint() []Layer {
 		b.spout(place(f.blow))
 	}
 	b.add(LayerBody, body, Color{255, 255, 255, 1}, lch{.965, .008, b.sea.H}.color())
-	b.belly(cs, place(Point{0, f.mouth}).Y, place(Point{54, 0}).X)
+	b.belly(cs, place(Point{0, f.mouth}).Y, place(Point{40, 0}).X)
 	b.eye(place(f.eye))
 	return b.layers
 }
 
 // tail 从尾柄左边绕过两片尾叶到尾柄右边。
-func (b *brush) tail() []Point {
-	open, size, dip := 1.0, spread, notch
-	lean := tilt + b.swing*3
+func (b *brush) tail(t tail) []Point {
+	open, size, dip := 1.0, t.size, notch
+	lean := t.lean + b.swing*5
 	switch b.Tail {
 	case 1: // 张得开一点
-		open = 1.08
+		open = 1.12
 	case 2: // 收拢，更直
-		open, lean = .92, lean-2
+		open, lean = .9, lean+4
 	}
 	if b.tiny {
-		size *= 1.08
+		size *= 1.12
 		dip += 1.5 // 缺口挖深，下面再撑宽
 		lean *= .7 // 歪着的缺口落在像素格子上容易糊
 	}
-	at := func(p Point) Point { return p.mul(size).rotate(lean).add(neck) }
+	at := func(p Point) Point { return p.mul(size).rotate(lean).add(t.neck) }
 	n := len(fluke)
 	out := make([]Point, 2*n+1)
 	for i, p := range fluke {
@@ -120,7 +123,7 @@ func (b *brush) tail() []Point {
 func (b *brush) placer(outline []Point) func(Point) Point {
 	pose := func(p Point) Point {
 		p = Point{p.X * (1 + b.length*.03), p.Y * (1 + b.girth*.05)}
-		return p.rotate(b.lean * 3)
+		return p.rotate(b.lean * 4)
 	}
 	turned := make([]Point, len(outline))
 	for i, p := range outline {
@@ -128,7 +131,7 @@ func (b *brush) placer(outline []Point) func(Point) Point {
 	}
 	lo, hi := soft(turned).Bounds()
 	k := (Canvas - 2*margin) / (hi.X - lo.X)
-	mid := lo.add(hi).mul(.5)
+	mid := Point{(lo.X + hi.X) / 2, pose(Point{75, 72}).Y}
 	return func(p Point) Point { return pose(p).sub(mid).mul(k).add(Point{Canvas / 2, middle}) }
 }
 

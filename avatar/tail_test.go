@@ -8,19 +8,17 @@ import (
 	"github.com/liustack/mywhale/avatar"
 )
 
-// 后半段的规矩，都从轮廓上量：身体往后收细，顺势翘上去变成尾柄，尾叶是这条线的终点。
+// 鲸尾的规矩，都从轮廓上量：叶尖尖，尾柄细，中间有缺口，往后仰。
 // 长度用占多少倍来说，和画多大没关系。
 type tailShape struct {
 	left, right, notch avatar.Point // 两个叶尖和缺口
 	span               float64      // 叶尖到叶尖
 	neck               float64      // 尾柄最细处
-	root               float64      // 从最细处往身体走六成叶展，尾柄有多粗
 	depth              float64      // 缺口比两个叶尖的连线低多少
+	leftTip, rightTip  float64      // 叶尖夹角，度
 	mouth              float64      // 缺口张开的角度
-	length, height     float64      // 整头鲸鱼多长，身体最厚处多高
-	bends              int          // 后背从头顶到尾柄，弯的方向换了几次
-	hollow             float64      // 后背凹得最急的地方，半径多大
-	pinch              float64      // 肚子到尾柄那条外侧线一共往里凹多少度
+	below              float64      // 从最细处往身体走三成叶展，尾柄有多粗
+	length             float64      // 整头鲸鱼多长
 }
 
 func gap(a, b avatar.Point) float64 { return math.Hypot(a.X-b.X, a.Y-b.Y) }
@@ -40,8 +38,8 @@ func angleAt(ring []avatar.Point, i int, reach float64) float64 {
 	return math.Abs(math.Remainder(turn, 2*math.Pi)) * 180 / math.Pi
 }
 
-// measureTail 沿轮廓量后半段。鲸鱼朝右，所以最左边的点在一个叶尖上。
-// 轮廓顺时针走：左叶尖、缺口、右叶尖、后背、头、肚子。
+// measureTail 沿轮廓量尾巴。鲸鱼朝右，所以最左边的点是一个叶尖。
+// 轮廓顺时针走：左叶尖、缺口、右叶尖、后背、头、肚子。过了缺口第一个最高的点是另一个叶尖。
 func measureTail(ring []avatar.Point) tailShape {
 	n, a := len(ring), 0
 	lo, hi := math.Inf(1), math.Inf(-1)
@@ -51,29 +49,29 @@ func measureTail(ring []avatar.Point) tailShape {
 		}
 		lo, hi = min(lo, p.X), max(hi, p.X)
 	}
-	walked := func(i, step int, far float64) int {
-		for sum := 0.0; sum < far; {
-			next := (i + step + n) % n
-			sum += gap(ring[i], ring[next])
-			i = next
-		}
-		return i
+	b := a
+	for ring[b].X < ring[a].X+avatar.Canvas*.2 {
+		b = (b + 1) % n
 	}
-	// 叶尖是往外鼓、又弯得最急的那一点。
-	reach := (hi - lo) * .045
-	sharpest := func(from, to int) int {
-		best, least := from, math.Inf(1)
-		for i := from; i != to; i = (i + 1) % n {
-			p, q, o := ring[walked(i, -1, reach)], ring[walked(i, 1, reach)], ring[i]
-			outward := (o.X-p.X)*(q.Y-o.Y)-(o.Y-p.Y)*(q.X-o.X) > 0
-			if turn := angleAt(ring, i, reach); outward && turn < least {
-				best, least = i, turn
+	for i := b; ring[i].Y < ring[b].Y+avatar.Canvas*.1; i = (i + 1) % n {
+		if ring[i].Y < ring[b].Y {
+			b = i
+		}
+	}
+	// 最左和最高的点在圆角上，叶尖是旁边弯得最急的那一点。
+	reach := gap(ring[a], ring[b]) * .12
+	sharpest := func(at int) int {
+		best := at
+		for _, step := range []int{1, n - 1} {
+			for i := at; gap(ring[i], ring[at]) < reach/2; i = (i + step) % n {
+				if angleAt(ring, i, reach) < angleAt(ring, best, reach) {
+					best = i
+				}
 			}
 		}
 		return best
 	}
-	a = sharpest(walked(a, -1, reach*3), walked(a, 1, reach*3))
-	b := sharpest(walked(a, 1, (hi-lo)*.25), walked(a, 1, (hi-lo)*.75))
+	a, b = sharpest(a), sharpest(b)
 	t := tailShape{left: ring[a], right: ring[b], span: gap(ring[a], ring[b]), length: hi - lo}
 	at := a
 	for i := a; i != b; i = (i + 1) % n {
@@ -84,60 +82,25 @@ func measureTail(ring []avatar.Point) tailShape {
 		}
 	}
 	t.notch = ring[at]
-	t.mouth = angleAt(ring, at, reach)
+	t.leftTip, t.rightTip, t.mouth = angleAt(ring, a, reach), angleAt(ring, b, reach), angleAt(ring, at, reach)
 
 	// 尾柄两边：从左叶尖倒着走到肚子，从右叶尖顺着走到后背。
 	t.neck = math.Inf(1)
 	var l, r int
-	for i := a; i != walked(a, -1, t.span); i = (i - 1 + n) % n {
-		for j := b; j != walked(b, 1, t.span); j = (j + 1) % n {
+	for i := a; ring[i].Y < avatar.Canvas*.7; i = (i - 1 + n) % n {
+		for j := b; ring[j].X < t.right.X+avatar.Canvas*.06; j = (j + 1) % n {
 			if d := gap(ring[i], ring[j]); d < t.neck {
 				t.neck, l, r = d, i, j
 			}
 		}
 	}
-	down := walked(l, -1, t.span*.6)
-	t.root = math.Inf(1)
-	for j := r; j != walked(r, 1, t.span*1.5); j = (j + 1) % n {
-		t.root = min(t.root, gap(ring[j], ring[down]))
+	down, across := l, r
+	for gap(ring[down], ring[l]) < t.span*.3 {
+		down = (down - 1 + n) % n
 	}
-
-	// 头顶是身体这半边最高的点。
-	crown := r
-	for i := r; ring[i].Y < avatar.Canvas*.7; i = (i + 1) % n {
-		if ring[i].X > t.right.X+avatar.Canvas*.06 && (crown == r || ring[i].Y < ring[crown].Y) {
-			crown = i
-		}
-	}
-	bottom := crown
-	for i := crown; i != l; i = (i + 1) % n {
-		if ring[i].Y > ring[bottom].Y {
-			bottom = i
-		}
-	}
-	t.height = ring[bottom].Y - ring[crown].Y
-
-	// 顺时针走，往外鼓是右转。step 太小会量到取样的毛刺。
-	step := t.length * .03
-	bend := func(i int) float64 {
-		p, q := ring[walked(i, -1, step)], ring[walked(i, 1, step)]
-		in, out := math.Atan2(ring[i].Y-p.Y, ring[i].X-p.X), math.Atan2(q.Y-ring[i].Y, q.X-ring[i].X)
-		return math.Remainder(out-in, 2*math.Pi) / step
-	}
-	t.hollow = math.Inf(1)
-	was := -1.0
-	for i := walked(r, 1, step*1.5); i != crown; i = (i + 1) % n { // 跳过尾叶根上的那个弯
-		k := bend(i)
-		if k < 0 {
-			t.hollow = min(t.hollow, -1/k)
-		}
-		if math.Abs(k) > .1/t.length && k*was < 0 {
-			t.bends++
-			was = k
-		}
-	}
-	for i := bottom; i != l; i = (i + 1) % n {
-		t.pinch += max(-bend(i), 0) * gap(ring[i], ring[(i+1)%n]) * 180 / math.Pi
+	t.below = math.Inf(1)
+	for ; ring[across].X < t.right.X+avatar.Canvas*.2; across = (across + 1) % n {
+		t.below = min(t.below, gap(ring[across], ring[down]))
 	}
 	return t
 }
@@ -183,26 +146,24 @@ func eachTail(t *testing.T, seeds int, fn func(p avatar.Portrait, ring []avatar.
 	}
 }
 
-func TestBodyRunsIntoItsTail(t *testing.T) {
+func TestTailIsAWhalesFluke(t *testing.T) {
 	low, high := map[string]float64{}, map[string]float64{}
 	eachTail(t, 200, func(p avatar.Portrait, ring []avatar.Point) {
 		s := measureTail(ring)
-		one, two := gap(s.left, s.notch), gap(s.right, s.notch)
+		lean := math.Atan2(s.right.Y-s.left.Y, s.right.X-s.left.X) * 180 / math.Pi
 		for _, r := range []struct {
 			what     string
 			got      float64
 			min, max float64
 		}{
-			{"尾叶宽占身长多少", s.span / s.length, .35, .48},
-			{"尾叶宽是尾柄最细处的几倍", s.span / s.neck, 3.3, 4.5},
-			{"尾柄最细处占身高多少", s.neck / s.height, .14, .26},
-			{"尾柄根部占身高多少", s.root / s.height, .22, .40},
-			{"两片尾叶的长度差", math.Abs(one-two) / max(one, two), 0, .1},
-			{"缺口深度占尾叶宽多少", s.depth / s.span, .27, .45},
-			{"缺口张开几度", s.mouth, 55, 100},
-			{"后背弯的方向换几次", float64(s.bends), 1, 1},
-			{"后背凹处的半径占身长多少", s.hollow / s.length, .045, 1},
-			{"外侧线往里凹几度", s.pinch, 0, 15},
+			{"叶展是尾柄最细处的几倍", s.span / s.neck, 5, 8},
+			{"叶展占身长多少", s.span / s.length, .30, .45},
+			{"缺口深度占叶展多少", s.depth / s.span, .28, .47},
+			{"缺口张开几度", s.mouth, 45, 100},
+			{"左叶尖几度", s.leftTip, 30, 68},
+			{"右叶尖几度", s.rightTip, 30, 68},
+			{"往后仰几度", -lean, 3, 30},
+			{"尾柄往身体走几倍粗", s.below / s.neck, 1.4, 4},
 		} {
 			if _, ok := low[r.what]; !ok {
 				low[r.what], high[r.what] = r.got, r.got
