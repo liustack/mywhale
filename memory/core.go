@@ -31,6 +31,7 @@ func (s *Store) Core(ctx context.Context, whaleID int64) (Core, error) {
 	return c, nil
 }
 
+// i18n: for the whale to read, so it does not follow the language of the interface
 var kindNames = map[Kind]string{Fact: "事实", Agreement: "约定", Correction: "纠正"}
 
 // RenderCore writes a Core as Markdown, one memory to a line. The same Core
@@ -52,7 +53,7 @@ func RenderCore(c Core) string {
 			b.WriteString("- [" + kindNames[m.Kind] + "] " + strings.Join(strings.Fields(m.Content), " ") + "\n")
 		}
 	}
-	section("我的资料", c.Profile)
+	section("我的资料", c.Profile) // i18n: these two are for the whale to read
 	section("这头鲸鱼的记忆", c.Whale)
 	return b.String()
 }

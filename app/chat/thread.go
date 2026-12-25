@@ -213,7 +213,7 @@ func sentences(text string) int {
 	for i, r := range text {
 		after := i + utf8.RuneLen(r)
 		switch r {
-		case '。', '！', '？', '\n':
+		case '。', '！', '？', '\n': // i18n: 认句子的末尾
 			end = after
 		case '.', '!', '?':
 			// 「1. 」是编号，不是一句的末尾。
