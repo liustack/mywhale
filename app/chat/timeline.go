@@ -520,14 +520,12 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 						n.Style(s.TextColor(theme.Secondary))
 					}
 				}, func() {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+					artifacts.Place(func() string {
 						if f.Gone {
-							ui.Text(locales.CommonGone).Style(theme.Note, s.Shrink(0))
-						} else {
-							ui.Text(kit.Bytes(f.Size)).Style(theme.Note, theme.Figures, s.Shrink(0))
+							return locales.CommonGone()
 						}
-						ui.Text(f.Path).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
-					})
+						return kit.Bytes(f.Size)
+					}, f.Path)
 				})
 			})
 			artifacts.Handle(row, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
