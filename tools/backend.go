@@ -197,17 +197,8 @@ type Line struct {
 	Message
 	Hit   bool // it is a result, and not only said around one
 	Loose bool // a result that does not have all the words searched for
-	Part  Part // what Text is of a result
+	Part  bool // Text of a result is the part of a long message that matches
 }
-
-// Part says how much of a message is given.
-type Part int
-
-const (
-	Whole     Part = iota
-	Matching       // the part of a long message that matches
-	Beginning      // the beginning of one, as nobody knows where it matches
-)
 
 // NewTask is a long task to start.
 type NewTask struct {

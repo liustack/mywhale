@@ -247,12 +247,9 @@ func hitLine(h whale.SearchResult) tools.Line {
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}
-	l.Text, l.Part = "", tools.Beginning
+	l.Text, l.Part = "", true
 	for _, p := range h.Snippet {
 		l.Text += p.Text
-		if p.Hit {
-			l.Part = tools.Matching
-		}
 	}
 	return l
 }
