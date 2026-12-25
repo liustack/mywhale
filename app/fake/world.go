@@ -757,9 +757,6 @@ func (b book) SetResident(id int64, on bool) error {
 	return b.edit(id, func(m *memories.Memory) { m.Resident = on })
 }
 
-func (b book) Tidies(int64) []memories.Tidy { return nil }
-func (b book) UndoTidy(int64, int64) error  { return errNotFound }
-
 func (b book) Forget(id int64) error {
 	b.w.mu.Lock()
 	for whale, ms := range b.w.memories {

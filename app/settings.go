@@ -3,15 +3,53 @@ package app
 import (
 	"slices"
 
-	"github.com/egoist/mygo/ui"
-
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/notices"
+	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
-// Settings 是设置窗口。只放很少改的全局项，别的都在用到它的地方。
+// Pane 是设置里的一页。空的是上次看的那一页。
+type Pane string
+
+const (
+	PaneGeneral    Pane = "general"
+	PaneNotices    Pane = "notices"
+	PaneSpending   Pane = "spending"
+	PaneSkills     Pane = "skills"
+	PaneConnectors Pane = "connectors"
+	PaneBrowser    Pane = "browser"
+	PaneComputer   Pane = "computer"
+	PaneFolders    Pane = "folders"
+)
+
+// panes 是左边那一列，照该显示的顺序。名字和图标只在这里定，菜单也从这里取。
+// 没有 id 的是一组的标题。
+var panes = []struct {
+	id          Pane
+	title, icon string
+}{
+	{PaneGeneral, "通用", "gearshape"},
+	{PaneNotices, "通知", "bell"},
+	{PaneSpending, "花费", "chart.bar"},
+	{"", "鲸鱼能用的", ""},
+	{PaneSkills, "技能", "book.closed"},
+	{PaneConnectors, "连接器", "powerplug"},
+	{PaneBrowser, "浏览器", "globe"},
+	{PaneComputer, "操作电脑", "cursorarrow.click"},
+	{PaneFolders, "文件夹", "folder"},
+}
+
+// Settings 是设置窗口：应用自己的几项，和给鲸鱼用的东西的总库。某头鲸鱼正用着什么，
+// 在它自己的右栏里看。它比窗口长命，关了再开还停在上次那一页，写到一半的也还在。
 type Settings struct {
 	Summon *ui.Signal[ui.KeyShortcut] // 随时唤出窗口的快捷键
 	Login  *ui.Signal[bool]           // 开机时打开
@@ -23,64 +61,220 @@ type Settings struct {
 	SetLogin  func(bool) error
 	// Recording 在录快捷键的开始和结束各叫一次，好让系统先松开旧的那个。
 	Recording func(on bool)
+	// PickFiles、PickFolders 打开系统的选择窗口，取消就是空的。不是在真窗口里就是 nil。
+	PickFiles, PickFolders func() []string
+	// Title 在换了页的时候叫，窗口的标题跟着写是哪一页。
+	Title func(string)
+
+	sv    Services
+	at    *ui.Signal[Pane]
+	pod   *ui.Signal[[]whales.Whale]
+	pages map[Pane]*kit.Page
+
+	cupboard *skills.Cupboard
+	sockets  *connectors.Sockets
+}
+
+// NewSettings 做一个设置窗口，要接的在返回以后再填。
+func NewSettings(sv Services) *Settings {
+	return &Settings{sv: sv, at: ui.NewSignal(PaneGeneral), pod: ui.NewSignalFunc(sv.Whales.Whales(), nil)}
+}
+
+// Go 翻到一页，空的就停在上次那一页。
+func (v *Settings) Go(p Pane) {
+	if p != "" {
+		v.at.Set(p)
+	}
+}
+
+// Name 是这会儿那一页的名字，开窗时的标题。
+func (v *Settings) Name() string { return panes[v.row()].title }
+
+func (v *Settings) build() {
+	if v.pages != nil {
+		return
+	}
+	v.cupboard = skills.NewCupboard(v.sv.Skills, v.pod.Get, v.sv.Now, v.PickFiles)
+	v.sockets = connectors.NewSockets(v.sv.Connectors, v.pod.Get, v.sv.Now)
+	v.pages = map[Pane]*kit.Page{
+		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending),
+		PaneSkills: v.cupboard.Page(), PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
+		PaneComputer: computer.Page(v.sv.Computer, v.pod.Get), PaneFolders: folders.Page(v.sv.Folders, v.pod.Get, v.PickFolders),
+	}
 }
 
 // View 画设置窗口。
 func (v *Settings) View() {
 	c := ui.Current()
 	theme.Apply(c)
-	first := true
-	row := func(title string, fn func()) {
-		if !first {
-			kit.Rule(theme.MD)
+	v.build()
+	again := func() { c.Post(func() { v.pod.Set(v.sv.Whales.Whales()) }) }
+	ui.OnCleanup(v.sv.Whales.Watch(again))
+	again() // 关着的时候可能又多了一头
+	for _, p := range v.pages {
+		if p.Follow != nil {
+			p.Follow()
 		}
-		first = false
-		kit.Still(theme.Row, func() {
-			ui.Text(title).Style(theme.Body, s.Grow(1))
-			fn()
-		})
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.LG)).Children(func() {
-		kit.Panel(func() {
-			row("文字大小", func() { sizes(v.Text) })
-			row("唤出 mywhale", func() {
-				kit.ShortcutField(v.Summon, "唤出 mywhale", v.Recording, func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
-			})
-			row("开机时打开", func() {
-				kit.Toggle(v.Login, "开机时打开", func() {
-					if err := v.SetLogin(v.Login.Peek()); err != nil {
-						v.Login.Set(!v.Login.Peek())
-						kit.Tell("没改成", err)
+	page := func() *kit.Page { return v.pages[v.at.Get()] }
+	ui.Effect(func() {
+		if title := page().Title(); v.Title != nil {
+			v.Title(title)
+		}
+	})
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(func() {
+		v.side()
+		ui.Box().Style(s.Width(theme.Line), s.Height(s.Fill), s.Background(theme.Separator), s.Shrink(0))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
+			ui.DynamicOn(v.at.Get, func(p Pane) { v.pages[p].Body() })
+			ui.DynamicOn(v.at.Get, func(p Pane) { v.bar(v.pages[p]) })
+			kit.Toasts(s.Of(s.Left(theme.SettingsSide+theme.Line), s.Right(0), s.Bottom(theme.MD)))
+		})
+	})
+}
+
+// bar 是一页顶上的工具栏，和标题栏是同一条：退回去、这是哪一页、这一页能做的那件事。
+func (v *Settings) bar(p *kit.Page) {
+	deep := p.Deep
+	if deep == nil {
+		deep = func() bool { return false }
+	}
+	back := func() {
+		if ui.Untrack(deep) {
+			p.Back()
+		}
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, back)
+	ui.Shortcut(0, ui.KeyEscape, back)
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
+		ui.Show(deep, func() {
+			kit.Hinted(kit.IconButton("chevron.left", "返回", back), "返回", ui.Cmd, ui.KeyBracketLeft).Style(s.Margin(0, 0, 0, -theme.SM))
+		})
+		ui.Text(p.Title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
+			if deep() {
+				return s.PaddingLeft(0)
+			}
+			return s.PaddingLeft(theme.MD) // 和组标题、行里的字同一条线
+		})).Role(ui.RoleHeading)
+		if p.Action != nil {
+			p.Action()
+		}
+	})
+}
+
+// side 是左边那一列。上下键换页，字和图标选中了变白。
+func (v *Settings) side() {
+	active := ui.Current().WindowActive()
+	ui.Column().Style(s.Width(theme.SettingsSide), s.Height(s.Fill), s.Shrink(0), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset), s.Background(func() s.Color {
+		if active.Get() {
+			return theme.Sidebar
+		}
+		return theme.SidebarBehind
+	})).Children(func() {
+		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
+		rows := make([]int, len(panes))
+		for i := range rows {
+			rows[i] = i
+		}
+		at := ui.NewSignal(v.row())
+		ui.Watch(v.at.Get, func(Pane, Pane) { at.Set(v.row()) })
+		ui.Watch(at.Get, func(i, _ int) {
+			if panes[i].id != "" {
+				v.at.Set(panes[i].id)
+			}
+		})
+		trouble := func(i int) bool {
+			p := v.pages[panes[i].id]
+			return p != nil && p.Trouble != nil && p.Trouble()
+		}
+		ui.List(func() []int { return rows }, func(i int) int { return i }, func(i int, row ui.ListRow) {
+			p := panes[i]
+			if p.id == "" {
+				ui.Text(p.title).Style(theme.Note, s.Padding(0, 0, theme.XS, 0)).Role(ui.RoleHeading)
+				row.Element().Style(s.Justify(s.End), s.Align(s.Start))
+				return
+			}
+			ink := func() s.Color {
+				if row.Selected() {
+					return theme.OnAccent
+				}
+				return theme.Label
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+					ui.DynamicOn(row.Selected, func(bool) { kit.Icon(p.icon, theme.IconBar, ui.Untrack(ink)) })
+				})
+				ui.Text(p.title).Style(theme.Body, theme.OneLine, s.Grow(1), s.TextColor(ink))
+				ui.DynamicOn(func() [2]bool { return [2]bool{trouble(i), row.Selected()} }, func(on [2]bool) {
+					switch {
+					case on[0] && on[1]:
+						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.OnAccent)
+					case on[0]:
+						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
 					}
 				})
 			})
-			if v.updating() {
-				row("自动更新", func() {
-					on := kit.Mirror(v.Updates.Automatic)
-					kit.Toggle(on, "自动更新", func() {
-						if err := v.Updates.SetAutomatic(on.Peek()); err != nil {
-							on.Set(!on.Peek())
-							kit.Tell("没改成", err)
+		}).Header(func(i int) bool { return panes[i].id == "" }).Select(at).SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).RowHeight(theme.TrayRow).
+			RowLabel(func(i int) string {
+				if trouble(i) {
+					return whales.Say(panes[i].title, "有问题")
+				}
+				return panes[i].title
+			}).
+			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Justify(s.Center))).
+			Label("设置").AutoFocus().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	})
+}
+
+func (v *Settings) row() int {
+	at := v.at.Peek()
+	for i, p := range panes {
+		if p.id == at {
+			return i
+		}
+	}
+	return 0
+}
+
+// general 是应用自己的几项，很少改。
+func (v *Settings) general() *kit.Page {
+	at := ui.NewScrollState()
+	return &kit.Page{Title: func() string { return "通用" }, Body: func() {
+		row := func(title string, fn func()) {
+			kit.Still(theme.Row, func() {
+				ui.Text(title).Style(theme.Body, s.Grow(1))
+				fn()
+			})
+		}
+		kit.Leaf(at, "通用", func() {
+			kit.Group("", "", func() {
+				row("文字大小", func() { sizes(v.Text) })
+			})
+			kit.Group("", "", func() {
+				row("唤出 mywhale", func() {
+					kit.ShortcutField(v.Summon, "唤出 mywhale", v.Recording, func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
+				})
+				kit.Rule(theme.MD)
+				row("开机时打开", func() {
+					kit.Switch(v.Login.Get, "开机时打开", func(on bool) error {
+						if err := v.SetLogin(on); err != nil {
+							return err
 						}
+						v.Login.Set(on)
+						return nil
 					})
 				})
-			}
+				if v.updating() {
+					kit.Rule(theme.MD)
+					row("自动更新", func() { kit.Switch(v.Updates.Automatic, "自动更新", v.Updates.SetAutomatic) })
+				}
+			})
 		})
-	})
-	kit.Toasts(s.Of(s.Left(0), s.Right(0), s.Bottom(theme.MD)))
+	}}
 }
 
 // updating 报告这里能不能更新，不能就没有那个开关。
 func (v *Settings) updating() bool { return v.Updates != nil && ui.Untrack(v.Updates.Works) }
-
-// Height 是设置窗口里头该有多高，正好装下这几行。
-func (v *Settings) Height() float32 {
-	rows := float32(3)
-	if v.updating() {
-		rows++
-	}
-	return 2*theme.LG + rows*(theme.Row+theme.Line) - theme.Line
-}
 
 // sizes 是文字大小的几档。主窗口的字当场跟着变，不用另给样子看。
 func sizes(text *ui.Signal[float32]) {

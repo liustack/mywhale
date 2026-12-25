@@ -15,6 +15,8 @@ type desk struct {
 	model    *app.Window
 	win      *mygo.Window
 	settings *mygo.Window
+	prefs    *app.Settings // 设置窗口里的东西，第一次打开时做
+	sv       app.Services
 	state    string
 	summoner string // 正注册着的全局快捷键
 	shown    func() // 第一次显示出来时叫一次
@@ -130,23 +132,41 @@ func (d *desk) bind(k ui.KeyShortcut) error {
 	return nil
 }
 
-func (d *desk) openSettings() {
+// openSettings 打开设置，翻到 at 那一页，空的是上次那一页。只能拉高，不能拉宽。
+func (d *desk) openSettings(at app.Pane) {
+	if d.prefs == nil {
+		d.prefs = d.newPrefs()
+	}
 	if d.settings != nil {
+		d.settings.Update(func() { d.prefs.Go(at) })
 		d.settings.Show()
 		d.settings.Focus()
 		return
 	}
-	v := &app.Settings{
-		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text, Updates: d.model.Updates(),
-		SetSummon: func(k ui.KeyShortcut) error {
-			if err := d.bind(k); err != nil {
-				return err
-			}
-			d.model.SetSummon(k)
-			return nil
-		},
-		SetLogin: mygo.App.SetOpenAtLogin,
+	d.prefs.Summon.Set(d.model.Summon())
+	d.prefs.Login.Set(mygo.App.OpenAtLogin())
+	d.prefs.Go(at)
+	d.settings = mygo.NewWindow(mygo.WindowOptions{
+		Title: d.prefs.Name(), Width: int(theme.SettingsWidth), Height: int(theme.SettingsHeight),
+		MinWidth: int(theme.SettingsWidth), MaxWidth: int(theme.SettingsWidth), MinHeight: int(theme.SettingsLeast),
+		TitleBarStyle: mygo.TitleBarHiddenInset, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
+		Content: ui.View(d.prefs.View),
+	})
+	d.settings.OnClosed(func() { d.settings = nil })
+}
+
+// newPrefs 做设置窗口里的东西。它一直留着，窗口关了再开，写到一半的还在。
+func (d *desk) newPrefs() *app.Settings {
+	v := app.NewSettings(d.sv)
+	v.Summon, v.Login, v.Text, v.Updates = ui.NewSignal(d.model.Summon()), ui.NewSignal(mygo.App.OpenAtLogin()), d.model.Text, d.model.Updates()
+	v.SetSummon = func(k ui.KeyShortcut) error {
+		if err := d.bind(k); err != nil {
+			return err
+		}
+		d.model.SetSummon(k)
+		return nil
 	}
+	v.SetLogin = mygo.App.SetOpenAtLogin
 	v.Recording = func(on bool) {
 		if on {
 			d.bind(ui.KeyShortcut{})
@@ -154,6 +174,22 @@ func (d *desk) openSettings() {
 			d.bind(d.model.Summon())
 		}
 	}
-	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: int(theme.SettingsWidth), Height: int(v.Height()), DisableResize: true, Content: ui.View(v.View)})
-	d.settings.OnClosed(func() { d.settings = nil })
+	pick := func(o mygo.OpenDialogOptions) []string {
+		o.Parent, o.Multiple = d.settings, true
+		paths, err := mygo.Dialog.Open(o)
+		if err != nil {
+			return nil // 取消也走这里
+		}
+		return paths
+	}
+	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: "添加"}) }
+	v.PickFolders = func() []string {
+		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "交给鲸鱼"})
+	}
+	v.Title = func(title string) {
+		if d.settings != nil {
+			d.settings.SetTitle(title)
+		}
+	}
+	return v
 }

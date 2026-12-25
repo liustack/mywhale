@@ -60,7 +60,7 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
 	deciding := func() bool {
-		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() {
+		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() || w.tidied.Get() {
 			return false
 		}
 		if inbox() {
@@ -105,7 +105,9 @@ func (w *Window) Commands() []Group {
 	return []Group{
 		{MenuApp, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings() }},
+			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
+			w.library("skills", "技能…", PaneSkills),
+			w.library("connectors", "连接器…", PaneConnectors),
 		}},
 		{MenuFile, []Command{
 			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
@@ -141,6 +143,8 @@ func (w *Window) Commands() []Group {
 			{},
 			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
 			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
+			{},
+			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: "记忆的整理记录…", Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
 		{MenuView, []Command{
 			{ID: "left", Icon: "sidebar.left", Title: "收起左栏", Name: side(0, "左栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
@@ -152,6 +156,17 @@ func (w *Window) Commands() []Group {
 		}},
 		{MenuGoing, w.places()},
 	}
+}
+
+// library 是直接打开设置里一页的命令，图标和左边那一列里的一样。
+func (w *Window) library(id, title string, at Pane) Command {
+	icon := ""
+	for _, p := range panes {
+		if p.id == at {
+			icon = p.icon
+		}
+	}
+	return Command{ID: id, Icon: icon, Title: title, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(at) }}
 }
 
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。

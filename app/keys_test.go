@@ -634,9 +634,7 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 
 func TestTextSizeIsAlsoInSettings(t *testing.T) {
 	d := open(t, setup{history: 40})
-	v := &app.Settings{Summon: ui.NewSignal(d.win.Summon()), Login: ui.NewSignal(false), Text: d.win.Text}
-	sheet := ui.NewTesterWith(v.View, 460, 240, ui.TesterOptions{Now: noon})
-	defer sheet.Close()
+	sheet := prefs(t, prefsSetup{text: d.win.Text})
 	if err := sheet.Click("大"); err != nil {
 		t.Fatal(err)
 	}
@@ -653,10 +651,7 @@ func TestTextSizeIsAlsoInSettings(t *testing.T) {
 // 分段照系统的样子：高 24，几段一样宽，方向键能换。
 func TestSegmentsAreEven(t *testing.T) {
 	text := ui.NewSignal[float32](theme.SizeBody)
-	v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{}), Login: ui.NewSignal(false), Text: text}
-	sheet := ui.NewTesterWith(v.View, 460, 240, ui.TesterOptions{Now: noon})
-	defer sheet.Close()
-	sheet.Frame()
+	sheet := prefs(t, prefsSetup{text: text})
 	var wide []float32
 	for _, a := range sheet.AccessAll() {
 		if a.Role == ui.RoleRadio {

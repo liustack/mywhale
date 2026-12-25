@@ -39,7 +39,13 @@ func (c cabinet) Watch(fn func()) func() { return c.w.watch(fn) }
 
 func (c cabinet) Add(whale int64, path string) error {
 	c.w.mu.Lock()
-	c.w.folders = append(c.w.folders, folders.Folder{Path: path, Whales: []int64{whale}})
+	all := slices.Clone(c.w.folders)
+	if i := slices.IndexFunc(all, func(f folders.Folder) bool { return f.Path == path }); i < 0 {
+		all = append(all, folders.Folder{Path: path, Whales: []int64{whale}})
+	} else if !slices.Contains(all[i].Whales, whale) {
+		all[i].Whales = append(slices.Clone(all[i].Whales), whale)
+	}
+	c.w.folders = all
 	c.w.mu.Unlock()
 	c.w.changed()
 	return nil
@@ -74,7 +80,7 @@ func (p purse) Today() (spending.Today, error) {
 	defer p.w.mu.Unlock()
 	out := spending.Today{Limit: p.w.limits.Day}
 	for _, t := range p.w.tasks {
-		out.Spent += t.Spent
+		out.Spent, out.Guessed = out.Spent+t.Spent, out.Guessed+t.Guessed
 		out.Parts = append(out.Parts, spending.Part{What: t.Title, Spent: t.Spent, Whale: t.Whale, Task: t.ID})
 	}
 	slices.SortStableFunc(out.Parts, func(a, b spending.Part) int { return int(b.Spent - a.Spent) })
@@ -97,6 +103,5 @@ func (b bell) Mute(k notices.Kind, on bool) error {
 	b.w.changed()
 	return nil
 }
-func (b bell) Blocked() bool          { return false }
 func (b bell) OpenSystem() error      { return nil }
 func (b bell) Watch(fn func()) func() { return b.w.watch(fn) }

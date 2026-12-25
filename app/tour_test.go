@@ -160,15 +160,6 @@ func TestTourInAction(t *testing.T) {
 		must(d.ChooseMenuItem("删掉译员…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)
-
-		v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), Login: ui.NewSignal(true),
-			SetSummon: func(ui.KeyShortcut) error { return nil }, SetLogin: func(bool) error { return nil }, Recording: func(bool) {}, Text: ui.NewSignal[float32](theme.SizeBody)}
-		sd := &desk{Tester: ui.NewTesterWith(v.View, theme.SettingsWidth, v.Height(), ui.TesterOptions{Dark: dark})}
-		sd.SetLocale("zh-CN")
-		sd.SetScale(2)
-		sd.Advance(time.Second)
-		sd.shoot(t, "settings"+tag)
-		sd.Close()
 	}
 }
 

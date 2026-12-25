@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/threads"
@@ -32,8 +33,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
-	// Settings 打开设置。
-	Settings func()
+	// Settings 打开设置，停在哪一页，空的是上次那一页。
+	Settings func(Pane)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 
@@ -62,6 +63,7 @@ type Window struct {
 	naming  *whales.Naming
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
+	tidied  *ui.Signal[bool] // 看着记忆的整理记录
 	updates *updates.Desk
 	replies *approvals.Replies
 	inbox   *pending.Page
@@ -86,7 +88,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
-		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false),
+		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
@@ -763,6 +765,10 @@ func (w *Window) overlays() {
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
 	w.chores.Dialogs()
 	w.drafts.Dialogs()
+	kit.Dialog(w.tidied, theme.EditorWidth, func(panel ui.Element) {
+		k := w.Roster.Peek(w.whale.Peek())
+		memories.Tidied(panel, k.ID, k.Name, w.sv.Memories, w.sv.Now, func() { w.tidied.Set(false) })
+	})
 	w.jumpDialog()
 	w.updates.Dialogs()
 }
