@@ -35,21 +35,24 @@ const (
 )
 
 // panes 是左边那一列，照该显示的顺序。名字和图标只在这里定，菜单也从这里取。
+// icon 是菜单里的线条图标，sign 和 ground 是左栏方块里的实心符号和底色。
 // 没有 id 的是一组的标题。
 var panes = []struct {
-	id    Pane
-	title func() string
-	icon  string
+	id     Pane
+	title  func() string
+	icon   string
+	sign   string
+	ground s.Color
 }{
-	{PaneGeneral, locales.SettingsGeneral, "gearshape"},
-	{PaneNotices, locales.SettingsNotices, "bell"},
-	{PaneSpending, locales.SettingsSpending, "chart.bar"},
-	{"", locales.SettingsWhalesHeading, ""},
-	{PaneSkills, locales.SettingsSkills, "book.closed"},
-	{PaneConnectors, locales.SettingsConnectors, "powerplug"},
-	{PaneBrowser, locales.SettingsBrowser, "globe"},
-	{PaneComputer, locales.SettingsComputer, "cursorarrow.click"},
-	{PaneFolders, locales.SettingsFolders, "folder"},
+	{PaneGeneral, locales.SettingsGeneral, "gearshape", "gear", theme.TileGray},
+	{PaneNotices, locales.SettingsNotices, "bell", "bell.badge.fill", theme.TilePurple},
+	{PaneSpending, locales.SettingsSpending, "chart.bar", "chart.bar.fill", theme.TileBlue},
+	{"", locales.SettingsWhalesHeading, "", "", s.Transparent},
+	{PaneSkills, locales.SettingsSkills, "book.closed", "book.closed.fill", theme.TileIndigo},
+	{PaneConnectors, locales.SettingsConnectors, "powerplug", "powerplug.fill", theme.TileGray},
+	{PaneBrowser, locales.SettingsBrowser, "globe", "globe", theme.TileBlue},
+	{PaneComputer, locales.SettingsComputer, "cursorarrow.click", "cursorarrow", theme.TileGray},
+	{PaneFolders, locales.SettingsFolders, "folder", "folder.fill", theme.TileCyan},
 }
 
 // Settings 是设置窗口：应用自己的几项，和给鲸鱼用的东西的总库。某头鲸鱼正用着什么，
@@ -217,15 +220,15 @@ func (v *Settings) side() {
 			}
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(kit.Picked(row.Selected, row.Focused))).Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-					ui.DynamicOn(row.Focused, func(bool) { kit.Icon(p.icon, theme.IconBar, ui.Untrack(ink)) })
+					kit.Tile(p.sign, p.ground)
 				})
 				ui.Text(p.title).Style(theme.Body, theme.OneLine, s.Grow(1), s.TextColor(ink))
 				ui.DynamicOn(func() [2]bool { return [2]bool{trouble(i), row.Focused()} }, func(on [2]bool) {
 					switch {
 					case on[0] && on[1]:
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.OnAccent)
+						kit.Icon(kit.Fault, theme.IconNote, theme.OnAccent)
 					case on[0]:
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+						kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 					}
 				})
 			})

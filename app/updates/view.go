@@ -187,7 +187,7 @@ func (d *Desk) Pill(roomy func() bool) {
 				case fetching:
 					kit.Ring(func() float64 { return share(d.status.Get()) })
 				default:
-					kit.Winding(theme.Ring, theme.Secondary)
+					kit.Busy(theme.Spinner)
 				}
 				ui.Show(roomy, func() {
 					ui.Text(func() string { return d.short(k) }).Style(theme.Body, theme.Figures, theme.OneLine)

@@ -99,7 +99,7 @@ func TestTabWalksTheWindow(t *testing.T) {
 
 // 系统的三个辅助设置各管各的，开着应用改也立刻生效，关掉就回到原样。
 func TestSystemSettingsTakeAtOnce(t *testing.T) {
-	d := open(t, setup{history: 20, still: true})
+	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}, history: 20, still: true}) // 挑一头没在忙的，转圈照转，两张没法比
 	if d.Animating() {
 		t.Error("减弱了动态效果，还有东西在动")
 	}

@@ -41,13 +41,13 @@ func Word(p Phase) string {
 func Mark(p Phase) (icon string, ink s.Color) {
 	switch p {
 	case AwaitingApproval, AwaitingAnswer, AwaitingReview:
-		return kit.Task, theme.Waiting
+		return kit.Solid(kit.Task), theme.Waiting
 	case Verified:
-		return "checkmark.seal.fill", theme.Good
+		return kit.Proved, theme.Good
 	case Claimed:
 		return "checkmark.circle.dotted", theme.Secondary
 	case Failed, Interrupted:
-		return "exclamationmark.circle.fill", theme.Bad
+		return kit.Fault, theme.Bad
 	case Stopped:
 		return "stop.circle.fill", theme.Secondary
 	}
@@ -121,7 +121,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 				ongoing(now.Get, h, still)
 			case proved: // 办完了的不占地方，一行说清，点开看证据
 				icon, ink := Mark(t.Phase)
-				kit.EntryButton(theme.RowHead, t.Title+"，"+Word(t.Phase), func() { still(); open.Set(!open.Peek()) }, func() { kit.Icon(icon, theme.IconBar, ink) }, func() {
+				kit.EntryButton(theme.RowHead, t.Title+"，"+Word(t.Phase), func() { still(); open.Set(!open.Peek()) }, func() { kit.Icon(icon, theme.IconHead, ink) }, func() {
 					ui.Text(t.Title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0))
 					ui.Text(Meta(t, h.Now())).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
 					kit.Chevron(open.Get)
@@ -142,9 +142,9 @@ func head(task func() Task, h Hands, right func()) {
 		ui.DynamicOn(mark, func(icon string) {
 			_, ink := Mark(ui.Untrack(task).Phase)
 			if !ui.Untrack(task).Phase.Over() {
-				ink = theme.Secondary // 要你定的事自己带着橙色，头上不再说一遍
+				icon, ink = kit.Task, theme.Secondary // 要你定的事自己带着橙色，头上不再说一遍
 			}
-			kit.Icon(icon, theme.IconBar, ink)
+			kit.Icon(icon, theme.IconHead, ink)
 		})
 	}, func() {
 		kit.Two(func() {
@@ -162,9 +162,9 @@ func ongoing(task func() Task, h Hands, still func()) {
 	stopping := func() bool { return task().Stopping && !stuck() }
 	stop := func() { kit.Tell("没停下", h.Board.Stop(ui.Untrack(task).ID)) }
 	head(task, h, func() {
-		// 正在停的时候那颗按钮让给转着的弧，停不掉的能再停一次。
+		// 正在停的时候那颗按钮让给转圈，停不掉的能再停一次。
 		ui.Show(stopping, func() {
-			ui.Box().Style(s.Size(theme.Control), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label("正在停").Role(ui.RoleStatus).Children(func() { kit.Winding(theme.IconBar.Size, theme.Secondary) })
+			ui.Box().Style(s.Size(theme.Control), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label("正在停").Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
 		}, func() {
 			ui.DynamicOn(stuck, func(again bool) {
 				name := "停下这件长活"
@@ -194,9 +194,9 @@ func ongoing(task func() Task, h Hands, still func()) {
 		ui.DynamicOn(func() [2]bool { return [2]bool{stuck(), task().Phase == Running && !task().Stopping} }, func(on [2]bool) {
 			switch {
 			case on[0]:
-				kit.Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
+				kit.Icon(kit.Fault, theme.IconBar, theme.Bad)
 			case on[1]:
-				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				kit.Busy(theme.SpinSmall)
 			case !ui.Untrack(stopping):
 				kit.Icon("text.bubble", theme.IconBar, theme.Secondary)
 			}
@@ -373,7 +373,7 @@ func proof(e Evidence) {
 			}
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
 		if e.Verified {
-			kit.Icon("checkmark", theme.IconBar, theme.Good)
+			kit.Icon(kit.Proved, theme.IconBar, theme.Good)
 		} else {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
 				kit.Icon("exclamationmark.circle", theme.IconNote, theme.Secondary)

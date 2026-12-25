@@ -158,7 +158,7 @@ func NextTalk() string { return locales.StateNextTalk() }
 type Mark struct {
 	Text string
 	Bad  bool // 没做成，前面一个红的叹号
-	Busy bool // 正在做，前面一个呼吸的点
+	Busy bool // 正在做，前面一个转圈
 	// Why 是再说清楚一点，写在这一行底下。Raw 是对方或系统给的原话，收着，点开才看得到。
 	Why, Raw string
 	// Fix 是能当场做的下一步，Do 去做。
@@ -171,9 +171,9 @@ func (m Mark) Show() {
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
 		switch {
 		case m.Bad:
-			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+			Icon(Fault, theme.IconNote, theme.Bad)
 		case m.Busy:
-			Pulse(theme.IconNote.Size, theme.Accent)
+			Busy(theme.SpinSmall)
 		}
 		if m.Text != "" {
 			ui.Text(m.Text).Style(theme.Note, theme.OneLine, theme.Figures)
@@ -282,7 +282,7 @@ func Slot[V ui.StringValue](name V, under string, fn func()) {
 func Wrong(why *ui.Signal[string]) {
 	ui.Show(func() bool { return why.Get() != "" }, func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.PaddingLeft(func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD })).Role(ui.RoleAlert).Children(func() {
-			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+			Icon(Fault, theme.IconNote, theme.Bad)
 			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0))
 		})
 	})

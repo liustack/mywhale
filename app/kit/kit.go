@@ -45,7 +45,7 @@ func Button(label string, k Kind, do func()) ui.Element {
 	case Prominent:
 		rest, held, ink = Lit(), theme.Pushed, theme.OnAccent
 	case Danger:
-		ink = theme.Bad
+		ink = theme.BadInk
 	case Quiet:
 		return textButton(label, do)
 	}
@@ -97,7 +97,7 @@ func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.K
 
 // IconButton 是只有图标的按钮，label 是它的名字，读屏和悬停提示都用它。
 func IconButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Control, theme.IconBar, do)
+	return iconButton(symbol, label, theme.Control, theme.IconPush, do)
 }
 
 // ToolButton 是工具栏上的图标按钮，比别处的大一号。
@@ -203,7 +203,7 @@ func Card(fn func()) ui.Element {
 
 // Head 是卡片的标题行：图标、标题，右端可以有一点信息。
 func Head[V ui.StringValue](icon string, ink s.Color, title V, right func()) ui.Element {
-	return Entry(theme.RowHead, func() { Icon(icon, theme.IconBar, ink) }, func() {
+	return Entry(theme.RowHead, func() { Lead(icon, ink) }, func() {
 		ui.Text(title).Style(theme.Headline, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 		if right != nil {
 			right()
@@ -298,22 +298,6 @@ func Foot(fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowTall)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
 }
 
-// Badge 是带数字的胶囊，全应用只有「等你处理」的总数用它。on 报告它在不在选中的一行上，在就反过来。
-func Badge[V ui.StringValue](n V, on func() bool) ui.Element {
-	return ui.Text(n).Style(theme.Note, s.FontWeight(s.Semibold), theme.Figures, s.MinWidth(theme.Badge), s.Padding(theme.Hair, theme.BadgeInset),
-		s.Radius(theme.RadiusRound), s.TextAlign(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
-			if on() {
-				return s.Of(s.Background(theme.OnAccent), s.TextColor(theme.Chosen))
-			}
-			return s.Of(s.Background(theme.Waiting), s.TextColor(theme.OnMark))
-		}))
-}
-
-// Dot 是一行右端的圆点。
-func Dot(ink func() s.Color) ui.Element {
-	return ui.Box().Style(s.Size(theme.Dot), s.Radius(theme.RadiusRound), s.Background(ink), s.Shrink(0)).AccessHidden(true)
-}
-
 // Meter 是一条细进度。小于 0 是说不准，画一段来回走的。
 func Meter(now func() float64) ui.Element {
 	return MeterIn(now, func() s.Color { return theme.Accent })
@@ -347,33 +331,6 @@ func Ring(now func() float64) ui.Element {
 	})
 	ui.Effect(func() { at = now(); el.Repaint() })
 	return el
-}
-
-// Pulse 是「正在进行」的标记：一个点，一呼一吸。它说明事情还在动，所以减弱动态效果时停在最亮。
-func Pulse(size float32, color s.Color) ui.Element {
-	return ui.Box().Style(s.Size(size), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
-		a := float32(1)
-		if !p.ReduceMotion() {
-			a = breath(p.Now().UnixMilli())
-			p.AnimationFrameRate(30)
-		}
-		d := r.W * 0.5
-		p.Fill(ui.Rect{X: r.X + (r.W-d)/2, Y: r.Y + (r.H-d)/2, W: d, H: d}, color.Alpha(0.35+0.65*a), d/2)
-	})
-}
-
-// Winding 是「正在停」：一圈在收的弧线，和「在做」的呼吸点分得开。
-func Winding(size float32, ink s.Color) ui.Element {
-	return ui.Box().Style(s.Size(size), s.Shrink(0)).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
-		turn := float32(0)
-		if !p.ReduceMotion() {
-			turn = float32(p.Now().UnixMilli()%900) / 900 * 360
-			p.AnimationFrameRate(60)
-		}
-		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		ring := (&ui.Path{}).Circle(cx, cy, r.W/2-1).Trim(0, 0.7)
-		p.Transform(ui.Rotation(turn).Around(cx, cy), func() { p.StrokePath(ring, 1.8, ink) })
-	})
 }
 
 // Chevron 是展开的箭头，打开时转过去。
@@ -439,7 +396,7 @@ func Toasts(place s.Attr) {
 		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.SM), s.MinHeight(theme.Pt(theme.Toast)), s.MaxWidth(s.Fill), s.Padding(theme.SM, theme.PanelInset), Arrive)
 		t.Root.Children(func() {
 			if t.Type == "error" {
-				Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
+				Icon(Fault, theme.IconBar, theme.Bad)
 			}
 			ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.MinWidth(0))
 			if t.Description != "" {
@@ -539,7 +496,7 @@ func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording fun
 // Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。
 func Blank(icon, title, detail string, more func()) ui.Element {
 	return ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
-		Icon(icon, theme.IconHero, theme.Secondary)
+		Icon(icon, theme.IconHero, theme.Tertiary)
 		ui.Text(title).Style(theme.Headline, s.TextAlign(s.Center), s.Margin(theme.XS, 0, 0, 0)).Role(ui.RoleHeading)
 		if detail != "" {
 			ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.SheetWidth)))

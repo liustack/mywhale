@@ -47,11 +47,11 @@ func TestTextIsReadable(t *testing.T) {
 		{"二级在卡片上", theme.Secondary, theme.Group, 4.5},
 		{"二级在左栏上", theme.Secondary, theme.Sidebar, 4.2},
 		{"二级在浮层上", theme.Secondary, theme.Raised, 4.5},
-		{"在等你", theme.Waiting, theme.Group, 4.5},
-		{"徽标上的数", theme.OnMark, theme.Waiting, 4.5},
-		{"核对过了", theme.Good, theme.Group, 4.5},
-		{"没做成", theme.Bad, theme.Group, 4.5},
-		{"没做成在左栏上", theme.Bad, theme.Sidebar, 4.5},
+		// 写字的红和绿用系统给增强对比度的那一档，平常那档 11 号字看不清，只画图标和圆点。
+		{"差异里加的", theme.GoodInk, theme.Canvas, 4.5},
+		{"差异里加的，在卡片上", theme.GoodInk, theme.Group, 4.2},
+		{"差异里减的", theme.BadInk, theme.Canvas, 4.5},
+		{"差异里减的，在卡片上", theme.BadInk, theme.Group, 4.2},
 		{"文字按钮", theme.Link, theme.Canvas, 4.5},
 	} {
 		il, id, _ := c.ink.Pair()

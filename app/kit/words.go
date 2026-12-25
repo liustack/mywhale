@@ -1,23 +1,16 @@
 package kit
 
 import (
-	"math"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/liustack/mywhale/locales"
-	"github.com/liustack/mywhale/theme"
 )
 
 // 时间、数量和几样东西连着说，全应用只在这里写。放进一句话之前先在这里写好，
 // 再当成一段字交给目录里的那一句，别的地方不自己拼。
-
-func breath(ms int64) float32 {
-	period := theme.Breathe.Milliseconds()
-	return float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(ms%period)/float64(period)))
-}
 
 // Region 是用户在系统里选的日期和时间的写法，真窗口里是 mygo.App.Region。
 // 没人给就照语言最常用的那个地方。开窗之前定下，后面不再换。

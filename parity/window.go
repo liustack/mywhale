@@ -34,6 +34,13 @@ type window struct {
 func (b *bench) open(name string, sc scene.Scene, look string, defaults ...string) (*window, error) {
 	x, y, _ := strings.Cut(b.at, ",")
 	args := []string{"-scene", sc.Name, "-theme", look, "-x", x, "-y", y}
+	if b.quiet(sc) {
+		args = append(args, "-quiet")
+		if b.front {
+			args = append(args, "-front")
+		}
+	}
+	quiet := args[8:]
 	if name == "gallery" && b.proposed {
 		args = append(args, "-proposed")
 	}
@@ -49,7 +56,7 @@ func (b *bench) open(name string, sc scene.Scene, look string, defaults ...strin
 		if err := os.WriteFile(path, data, 0o644); err != nil {
 			return nil, err
 		}
-		args = []string{"-scene", path, "-theme", look, "-at", b.at}
+		args = append([]string{"-scene", path, "-theme", look, "-at", b.at}, quiet...)
 	}
 	args = append(append(args, "--"), defaults...)
 	w := &window{b: b, cmd: exec.Command(b.tool(name), args...), name: name}
@@ -74,6 +81,11 @@ func (b *bench) open(name string, sc scene.Scene, look string, defaults ...strin
 	time.Sleep(time.Second) // the first frame, and what fades in
 	return w, nil
 }
+
+// quiet reports whether a scene is measured with programs that cannot take the
+// keyboard at all, and only draw as if they had it: whoever uses the Mac types
+// on undisturbed.
+func (b *bench) quiet(sc scene.Scene) bool { return sc.Quiet || !b.keys }
 
 // close ends the program, and with it its window.
 func (w *window) close() {

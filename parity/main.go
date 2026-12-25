@@ -112,7 +112,8 @@ func run(o options) error {
 // bench has the built programs and where they are.
 type bench struct {
 	options
-	tmp string
+	tmp   string
+	front bool // open windows that look as if in front, in quiet scenes
 }
 
 func (b *bench) tool(name string) string { return filepath.Join(b.tmp, name) }

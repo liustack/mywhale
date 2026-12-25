@@ -84,11 +84,11 @@ func state(now func() item, words func() string) {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			switch {
 			case l.busy:
-				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				kit.Busy(theme.SpinSmall)
 			case l.bad:
-				kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+				kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 			case l.waits:
-				kit.Icon(kit.Skill, theme.IconNote, theme.Waiting)
+				kit.Icon(kit.Solid(kit.Skill), theme.IconNote, theme.Waiting)
 			}
 			ui.Text(l.words).Style(theme.Note, s.MaxLines(2), s.MinWidth(0))
 		})

@@ -52,7 +52,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 				icon, ink := Mark(t.Phase)
 				word := Word(t.Phase)
 				if len(t.Left) > 0 {
-					icon, ink, word = "exclamationmark.circle.fill", theme.Bad, "停不掉，还在跑"
+					icon, ink, word = kit.Fault, theme.Bad, "停不掉，还在跑"
 				} else if t.Phase == Running {
 					line := t.Doing
 					if t.Stopping {

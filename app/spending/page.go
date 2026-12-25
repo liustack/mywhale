@@ -107,7 +107,7 @@ func today(of func() Today, o Around, raise func()) {
 			})
 			ui.Show(out, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
-					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+					kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 					ui.Text("花到上限了，你没看着的活先不往下做。等到明天，或者").Style(theme.Note, s.TextColor(theme.Label), s.MinWidth(0))
 					kit.Button("调高上限", kit.Quiet, raise)
 				})
@@ -270,7 +270,7 @@ func limit(title string, get func() int64, set func(int64) error, worth func(lim
 		kit.Two(func() { ui.Text(title).Style(theme.Body) }, func() {
 			ui.Show(func() bool { return wrong.Get() != "" }, func() {
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Role(ui.RoleAlert).Children(func() {
-					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+					kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 					ui.Text(wrong).Style(theme.Note, s.TextColor(theme.Label))
 				})
 			}, func() {
