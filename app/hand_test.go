@@ -74,7 +74,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 }
 
 // 右栏里没有开关，停用的那件写着字。点开它的一页有开关，右键也停得了。
-func TestAutomationsAreQuietInTheInspector(t *testing.T) {
+func TestRoutinesAreQuietInTheInspector(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Builds)
 	rs := d.world.Services().Routines
 	r := rs.Routines(fake.Builds)[0]
@@ -110,7 +110,7 @@ func TestAutomationsAreQuietInTheInspector(t *testing.T) {
 	}
 }
 
-// 没完的长活全在，完了的只露最近一件，别的点「全部」才摊开。
+// 没完的后台任务全在，完了的只露最近一件，别的点「全部」才摊开。
 func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1600, w: theme.WindowWidth})
 	if _, ok := d.starts("把 README 译成英文，"); !ok {
@@ -370,7 +370,7 @@ func TestAllMemories(t *testing.T) {
 	}
 }
 
-// 做成了的长活，点一下就把下次照做的表填好。没做成的，说一句就去做。
+// 做成了的后台任务，点一下就把下次照做的表填好。没做成的，说一句就去做。
 func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	at := func(d *desk) {
 		t.Helper()
@@ -391,7 +391,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 	d := open(t, setup{})
 	at(d)
-	d.tap(t, "以后定时做…")
+	d.tap(t, "设成例行任务…")
 	if !d.HasText("新建例行任务") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}

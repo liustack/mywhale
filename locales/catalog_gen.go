@@ -3593,7 +3593,7 @@ func (msgs Messages) AccessHoldersNone() string {
 	return Catalog.Format(msgs.locale, "accessHoldersNone", nil)
 }
 
-// AccessHoldersDetail says "Turn it on or off in a whale’s right sidebar, under Connectors."
+// AccessHoldersDetail says "Turn it on or off in a whale’s inspector, under Connectors."
 // in the language the app shows.
 //
 // Under the row accessHolders.
@@ -3601,7 +3601,7 @@ func AccessHoldersDetail() string {
 	return Catalog.Say("accessHoldersDetail", nil)
 }
 
-// AccessHoldersDetail says "Turn it on or off in a whale’s right sidebar, under Connectors."
+// AccessHoldersDetail says "Turn it on or off in a whale’s inspector, under Connectors."
 // in the language of msgs.
 //
 // Under the row accessHolders.
@@ -4405,7 +4405,7 @@ func (msgs Messages) SpendingEnough(count int) string {
 	return Catalog.Format(msgs.locale, "spendingEnough", map[string]any{"count": count})
 }
 
-// SpendingPlaceTask says "The work itself"
+// SpendingPlaceTask says "Working"
 // in the language the app shows.
 //
 // What the usage of a task went to.
@@ -4413,7 +4413,7 @@ func SpendingPlaceTask() string {
 	return Catalog.Say("spendingPlaceTask", nil)
 }
 
-// SpendingPlaceTask says "The work itself"
+// SpendingPlaceTask says "Working"
 // in the language of msgs.
 //
 // What the usage of a task went to.
@@ -11951,7 +11951,7 @@ func (msgs Messages) TaskKeep() string {
 	return Catalog.Format(msgs.locale, "taskKeep", nil)
 }
 
-// TaskRepeat says "Automate This…"
+// TaskRepeat says "Make It a Routine…"
 // in the language the app shows.
 //
 // Button on a task that is done.
@@ -11959,7 +11959,7 @@ func TaskRepeat() string {
 	return Catalog.Say("taskRepeat", nil)
 }
 
-// TaskRepeat says "Automate This…"
+// TaskRepeat says "Make It a Routine…"
 // in the language of msgs.
 //
 // Button on a task that is done.
@@ -17045,7 +17045,7 @@ func (msgs Messages) NotifyTaskDone(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}"
+// NotifyTaskFailed says "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -17053,7 +17053,7 @@ func NotifyTaskFailed(count int) string {
 	return Catalog.Say("notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}"
+// NotifyTaskFailed says "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -17061,7 +17061,7 @@ func (msgs Messages) NotifyTaskFailed(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyRoutineDone says "{count, plural, one {# routine has run} other {# routines have run}}"
+// NotifyRoutineDone says "{count, plural, one {# routine is done} other {# routines are done}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -17069,7 +17069,7 @@ func NotifyRoutineDone(count int) string {
 	return Catalog.Say("notifyRoutineDone", map[string]any{"count": count})
 }
 
-// NotifyRoutineDone says "{count, plural, one {# routine has run} other {# routines have run}}"
+// NotifyRoutineDone says "{count, plural, one {# routine is done} other {# routines are done}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -17077,7 +17077,7 @@ func (msgs Messages) NotifyRoutineDone(count int) string {
 	return Catalog.Format(msgs.locale, "notifyRoutineDone", map[string]any{"count": count})
 }
 
-// NotifyOverLimit says "{count, plural, one {# piece of work stopped at a limit} other {# pieces of work stopped at a limit}}"
+// NotifyOverLimit says "{count, plural, one {# thing stopped at a limit} other {# things stopped at a limit}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -17085,7 +17085,7 @@ func NotifyOverLimit(count int) string {
 	return Catalog.Say("notifyOverLimit", map[string]any{"count": count})
 }
 
-// NotifyOverLimit says "{count, plural, one {# piece of work stopped at a limit} other {# pieces of work stopped at a limit}}"
+// NotifyOverLimit says "{count, plural, one {# thing stopped at a limit} other {# things stopped at a limit}}"
 // in the language of msgs.
 //
 // Several of several whales.

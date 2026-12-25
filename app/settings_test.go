@@ -33,7 +33,7 @@ type drawer struct {
 	fits       int
 }
 
-// visit 是去一头鲸鱼那里，停在哪件长活跟前。
+// visit 是去一头鲸鱼那里，停在哪个后台任务跟前。
 type visit struct{ whale, task int64 }
 
 // fitted 把窗口拉到它要的大小，真窗口是 cmd/mywhale 在拉。
@@ -462,7 +462,7 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	}
 }
 
-// 每一处写着是谁花的，点了去那件长活跟前。鲸鱼不在了的点不动。
+// 每一处写着是谁花的，点了去那个后台任务跟前。鲸鱼不在了的点不动。
 func TestSpendingLeadsToWhereItWent(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Spend(9999, "走了的那头做的", 9_000_000, 0)
@@ -604,11 +604,11 @@ func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 		t.Error("没有去系统设置的出口")
 	}
 	d.fitted()
-	d.do(t, "例行任务跑完了")
+	d.do(t, "例行任务做完了")
 	bell := d.world.Services().Notices
 	for _, k := range notices.Kinds {
 		if bell.Muted(k) != (k == notices.RoutineDone) {
-			t.Errorf("关了「例行任务跑完了」，%s 静音是 %v", k, bell.Muted(k))
+			t.Errorf("关了「例行任务做完了」，%s 静音是 %v", k, bell.Muted(k))
 		}
 	}
 }

@@ -1167,7 +1167,7 @@
   "@accessHoldersNone": {
     "description": "Next to accessHolders when it is on for no whale."
   },
-  "accessHoldersDetail": "Turn it on or off in a whale’s right sidebar, under Connectors.",
+  "accessHoldersDetail": "Turn it on or off in a whale’s inspector, under Connectors.",
   "@accessHoldersDetail": {
     "description": "Under the row accessHolders."
   },
@@ -1408,7 +1408,7 @@
       }
     }
   },
-  "spendingPlaceTask": "The work itself",
+  "spendingPlaceTask": "Working",
   "@spendingPlaceTask": {
     "description": "What the usage of a task went to."
   },
@@ -4167,7 +4167,7 @@
   "@taskKeep": {
     "description": "Button on a task that is done."
   },
-  "taskRepeat": "Automate This…",
+  "taskRepeat": "Make It a Routine…",
   "@taskRepeat": {
     "description": "Button on a task that is done."
   },
@@ -6087,7 +6087,7 @@
       }
     }
   },
-  "notifyTaskFailed": "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}",
+  "notifyTaskFailed": "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}",
   "@notifyTaskFailed": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6096,7 +6096,7 @@
       }
     }
   },
-  "notifyRoutineDone": "{count, plural, one {# routine has run} other {# routines have run}}",
+  "notifyRoutineDone": "{count, plural, one {# routine is done} other {# routines are done}}",
   "@notifyRoutineDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6105,7 +6105,7 @@
       }
     }
   },
-  "notifyOverLimit": "{count, plural, one {# piece of work stopped at a limit} other {# pieces of work stopped at a limit}}",
+  "notifyOverLimit": "{count, plural, one {# thing stopped at a limit} other {# things stopped at a limit}}",
   "@notifyOverLimit": {
     "description": "Several of several whales.",
     "placeholders": {

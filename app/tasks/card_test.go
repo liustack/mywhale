@@ -269,7 +269,7 @@ func TestWhatComesNext(t *testing.T) {
 	}
 	press(t, tt, "把 README 译成英文，做完了，已核对")
 	press(t, tt, "存成技能…")
-	press(t, tt, "以后定时做…")
+	press(t, tt, "设成例行任务…")
 	if h.kept != fake.TaskReadme || h.repeated != fake.TaskReadme {
 		t.Errorf("存的是 %d，定时的是 %d", h.kept, h.repeated)
 	}
