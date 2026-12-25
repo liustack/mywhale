@@ -152,7 +152,7 @@ func part(of func() Part, limit func() int64, o Around) {
 		})
 		ui.Text(much).Style(theme.Body, theme.Figures, s.Shrink(0))
 		if there {
-			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+			kit.Arrow()
 		}
 	}
 	if !there {

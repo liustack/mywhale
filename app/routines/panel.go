@@ -33,7 +33,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 					})
 				})
 				ui.Show(off, func() { kit.Plainly(locales.RoutinePaused()).Style(theme.OneLine, s.Shrink(0)) })
-				kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+				kit.Arrow()
 			}).Description(func() string {
 				why := bad(now(), d.Now())
 				switch {

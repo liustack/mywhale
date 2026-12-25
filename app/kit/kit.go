@@ -349,7 +349,12 @@ func Chevron(open func() bool) ui.Element {
 		}
 		return 0
 	}, theme.Quick)
-	return ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), ui.LivePose(ui.AnimatedPose{Rotate: turn})).
+	return Arrow().Style(ui.LivePose(ui.AnimatedPose{Rotate: turn}))
+}
+
+// Arrow 是一行右端「点了去别处」的箭头。和会转的 Chevron 装在同一个方框里，上下两行的箭头才在一条竖线上。
+func Arrow() ui.Element {
+	return ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).
 		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
@@ -590,7 +595,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 				said := func() string { return all(n()) }
 				Line("", theme.Row, unfold, func() {
 					ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
-					Icon("chevron.right", theme.IconTick, theme.Tertiary)
+					Arrow()
 				}).Label(said)
 			})
 		})

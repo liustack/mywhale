@@ -122,6 +122,7 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
+		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {
 			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.HeightLarge), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
 		})},

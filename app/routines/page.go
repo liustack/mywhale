@@ -87,7 +87,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				kit.Rule(theme.MD)
 				kit.Line(locales.CommonSeeOriginal(), theme.Row, func() { said(ui.Untrack(now).Entry) }, func() {
 					ui.Text(locales.CommonSeeOriginal).Style(theme.Body, theme.OneLine, s.Grow(1))
-					kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+					kit.Arrow()
 				})
 			})
 		})
@@ -210,7 +210,7 @@ func once(r Run, now time.Time, limit int64, look func(task int64)) {
 	}
 	kit.Line(kit.Say(line, under), theme.RowTall, func() { look(r.Task) }, func() {
 		body()
-		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+		kit.Arrow()
 	})
 }
 

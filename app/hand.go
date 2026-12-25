@@ -52,7 +52,7 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 					state(r.say, said)
 				})
 				ui.Text(count).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
-				kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+				kit.Arrow()
 			}).Description(func() string {
 				if why := said(); why != "" {
 					return kit.Say(count(), why)

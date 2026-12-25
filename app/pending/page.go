@@ -282,7 +282,7 @@ func (p *Page) source(it Item) {
 		})
 		ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
 			ui.Text(to).Style(theme.Note)
-			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+			kit.Arrow()
 		})
 	})
 }

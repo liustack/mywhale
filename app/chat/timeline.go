@@ -493,7 +493,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 			ui.Text(after).Style(quiet, s.Shrink(0))
 		}
 		ui.Text(h.What).Style(quiet, theme.OneLine)
-		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+		kit.Arrow()
 	})
 }
 

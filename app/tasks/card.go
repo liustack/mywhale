@@ -181,7 +181,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	} else {
 		kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
 			words()
-			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+			kit.Arrow()
 		}).Description(doing)
 	}
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
@@ -278,7 +278,7 @@ func past(t Task, h Hands) {
 	kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
 		ui.Text(locales.TaskSeeInside).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
-		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+		kit.Arrow()
 	})
 }
 
