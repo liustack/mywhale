@@ -274,7 +274,7 @@ func (b library) Ask(whaleID, from, to int64, hint string, improves int64) error
 	return plain(err)
 }
 
-func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
+func (b library) Accept(draft int64, t skills.Text) error {
 	if err := check(t); err != nil {
 		return err
 	}
@@ -283,7 +283,7 @@ func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
 		return err
 	}
 	defer done()
-	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t), everyone)
+	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t), false)
 	return plain(err)
 }
 

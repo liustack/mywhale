@@ -23,10 +23,11 @@ const (
 )
 
 // At 是打开连接器窗口时停在哪：一个连接器、BrowserID、ComputerID，或者弹出表单新接一个。
-// 都没说就停在上次那个。
+// 都没说就停在上次那个。For 是新接的时候正看着哪头鲸鱼，默认就只给它，0 是没有。
 type At struct {
 	ID  int64
 	New bool
+	For int64
 }
 
 // Sockets 是连接器窗口里的东西：左边一列，自带的两样在最上面，右边是选中的那个。
@@ -45,7 +46,7 @@ type Sockets struct {
 
 // NewSockets 做一个。computer 画操作电脑那一页，它不是连接器，只是住在这个窗口里。
 func NewSockets(rack Rack, pod func() []whales.Whale, now func() time.Time, computer func()) *Sockets {
-	return &Sockets{rack: rack, pod: pod, now: now, computer: computer, at: ui.NewSignal[int64](0), form: newForm(rack), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
+	return &Sockets{rack: rack, pod: pod, now: now, computer: computer, at: ui.NewSignal[int64](0), form: newForm(rack, pod), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
 }
 
 // all、use 同 Rack 里的，绑定里读会跟着变。
@@ -74,7 +75,7 @@ func (k *Sockets) Show(at At) {
 		k.at.Set(at.ID)
 	}
 	if at.New {
-		k.form.fresh()
+		k.form.fresh(at.For)
 	}
 }
 
@@ -104,6 +105,7 @@ func (k *Sockets) browser() int64 {
 func (k *Sockets) View() {
 	k.beat.Follow(k.rack.Watch)
 	own := []int64{BrowserID, ComputerID}
+	fresh := func() { k.form.fresh(0) }
 	kit.Shelf{
 		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
 		All: func() []int64 { return append(slices.Clone(own), k.others()...) },
@@ -116,7 +118,7 @@ func (k *Sockets) View() {
 		},
 		Head: func(id int64) bool { return id == ownHead || id == joinedHead },
 		Look: k.look, Menu: k.menu,
-		New: locales.ConnectorsNew, Fresh: k.form.fresh,
+		New: locales.ConnectorsNew, Fresh: fresh,
 		Action: func(id int64) {
 			if id > 0 {
 				kit.Button(locales.CommonEdit(), kit.Plain, func() { k.edit(id) })
@@ -136,7 +138,7 @@ func (k *Sockets) View() {
 			ui.Show(func() bool { return len(k.others()) == 0 }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Start), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset), s.Shrink(0)).Children(func() {
 					ui.Text(locales.ConnectorsNoneDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
-					kit.Button(locales.ConnectorsNew(), kit.Plain, k.form.fresh)
+					kit.Button(locales.ConnectorsNew(), kit.Plain, fresh)
 				})
 			})
 		},

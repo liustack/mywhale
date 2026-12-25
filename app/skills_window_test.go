@@ -330,8 +330,8 @@ func TestNewSkillWithFiles(t *testing.T) {
 		t.Errorf("随带的文件是 %v，%v", text.Files, err)
 	}
 	for _, u := range lib.Uses(hits[0].ID) {
-		if u.State != skills.Off {
-			t.Error("新写的技能自己就开给了鲸鱼")
+		if u.State == skills.Off || u.Own {
+			t.Errorf("手写的技能应当所有鲸鱼都有，%d 那里是 %+v", u.Whale, u)
 		}
 	}
 }

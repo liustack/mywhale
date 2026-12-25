@@ -92,7 +92,7 @@ func (p *pen) dialog(done func(id int64)) {
 		save := func() {
 			id, err := p.id, error(nil)
 			if id == 0 {
-				id, err = p.lib.Create(p.text(), false)
+				id, err = p.lib.Create(p.text(), true) // 你自己写的，每头鲸鱼都用得上
 			} else {
 				err = p.lib.Update(id, p.text())
 			}

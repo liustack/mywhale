@@ -1155,6 +1155,10 @@
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
   },
+  "accessChoose": "Choose…",
+  "@accessChoose": {
+    "description": "A menu that says who can use a new connector, before anything is picked."
+  },
   "accessHolders": "Whales That Have It",
   "@accessHolders": {
     "description": "In the page of the browser and of computer use: a row that names the whales it is on for."
@@ -3959,10 +3963,6 @@
         "type": "String"
       }
     }
-  },
-  "draftEveryone": "Every whale can use it",
-  "@draftEveryone": {
-    "description": "Check box on the card."
   },
   "draftDiscard": "Discard",
   "@draftDiscard": {

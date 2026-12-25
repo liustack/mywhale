@@ -41,7 +41,6 @@ type Desk struct {
 type draft struct {
 	id, improves int64
 	text         *ui.Signal[skills.Text]
-	everyone     *ui.Signal[bool]
 	edited       *ui.Signal[bool]
 }
 
@@ -53,7 +52,7 @@ func New(desk approvals.Desk, lib skills.Library) *Desk {
 // Approve 批准一张。是看过的技能草稿，就照你改过的样子收下。
 func (d *Desk) Approve(id int64) error {
 	if k := d.known[id]; k != nil {
-		return d.lib.Accept(k.id, k.text.Peek(), k.everyone.Peek())
+		return d.lib.Accept(k.id, k.text.Peek())
 	}
 	return d.Desk.Approve(id)
 }
@@ -149,11 +148,7 @@ func (d *Desk) find(r approvals.Request) *draft {
 	if i < 0 {
 		return nil
 	}
-	everyone := false
-	if x := all[i]; x.Improves != 0 { // 改进已有的，谁能用照原来的
-		everyone = slices.ContainsFunc(d.lib.Skills(), func(k skills.Skill) bool { return k.ID == x.Improves && k.Everyone })
-	}
-	k := &draft{id: all[i].ID, improves: all[i].Improves, text: ui.NewSignalFunc(all[i].Text, nil), everyone: ui.NewSignal(everyone), edited: ui.NewSignal(false)}
+	k := &draft{id: all[i].ID, improves: all[i].Improves, text: ui.NewSignalFunc(all[i].Text, nil), edited: ui.NewSignal(false)}
 	d.known[r.ID] = k
 	return k
 }
@@ -203,8 +198,6 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				kit.Rule(theme.Lead)
 				approvals.ChangePart(c, false, still)
 			}
-			kit.Rule(theme.Lead)
-			kit.EntryCheck(theme.Row, locales.DraftEveryone(), k.everyone, func() {}, func() { ui.Text(locales.DraftEveryone()).Style(theme.Body, s.Grow(1)) })
 		}
 		kit.Rule(theme.Lead)
 		kit.Foot(func() {

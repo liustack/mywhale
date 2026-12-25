@@ -232,7 +232,7 @@ func (b library) settle(draft int64, v approvals.Verdict) {
 	})
 }
 
-func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
+func (b library) Accept(draft int64, t skills.Text) error {
 	b.w.mu.Lock()
 	i := slices.IndexFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft && d.Phase == skills.Ready })
 	var d skills.Draft
@@ -247,7 +247,7 @@ func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
 	if id != 0 {
 		err = b.Update(id, t)
 	} else {
-		id, err = b.Create(t, everyone)
+		id, err = b.Create(t, false)
 	}
 	if err != nil {
 		return err
@@ -269,7 +269,7 @@ func (w *World) decided(draft int64, v approvals.Verdict) error {
 	}
 	for _, d := range b.Drafts() {
 		if d.ID == draft {
-			return b.Accept(draft, d.Text, false)
+			return b.Accept(draft, d.Text)
 		}
 	}
 	return errNotFound

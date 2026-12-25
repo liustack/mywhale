@@ -101,7 +101,7 @@ func (w *Window) skillPage(paper func() s.Color) {
 }
 
 func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.toConnectors(connectors.At{New: true}) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.toConnectors(connectors.At{New: true, For: w.whale.Peek()}) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
 }
 
 // handWords 是技能页或连接器页上的字。

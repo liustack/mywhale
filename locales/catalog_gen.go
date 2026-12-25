@@ -3543,6 +3543,22 @@ func (msgs Messages) AccessNone() string {
 	return Catalog.Format(msgs.locale, "accessNone", nil)
 }
 
+// AccessChoose says "Choose…"
+// in the language the app shows.
+//
+// A menu that says who can use a new connector, before anything is picked.
+func AccessChoose() string {
+	return Catalog.Say("accessChoose", nil)
+}
+
+// AccessChoose says "Choose…"
+// in the language of msgs.
+//
+// A menu that says who can use a new connector, before anything is picked.
+func (msgs Messages) AccessChoose() string {
+	return Catalog.Format(msgs.locale, "accessChoose", nil)
+}
+
 // AccessHolders says "Whales That Have It"
 // in the language the app shows.
 //
@@ -11389,22 +11405,6 @@ func DraftWhenIs(when string) string {
 // A line on the card.
 func (msgs Messages) DraftWhenIs(when string) string {
 	return Catalog.Format(msgs.locale, "draftWhenIs", map[string]any{"when": when})
-}
-
-// DraftEveryone says "Every whale can use it"
-// in the language the app shows.
-//
-// Check box on the card.
-func DraftEveryone() string {
-	return Catalog.Say("draftEveryone", nil)
-}
-
-// DraftEveryone says "Every whale can use it"
-// in the language of msgs.
-//
-// Check box on the card.
-func (msgs Messages) DraftEveryone() string {
-	return Catalog.Format(msgs.locale, "draftEveryone", nil)
 }
 
 // DraftDiscard says "Discard"

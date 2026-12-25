@@ -178,7 +178,7 @@ func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 		}
 		text := r.sv.Skills.Drafts()[0].Text
 		text.Body = "先问重点，再列"
-		r.must(r.sv.Skills.Accept(q.Skill, text, true))
+		r.must(r.sv.Skills.Accept(q.Skill, text))
 		if got, _ := r.sv.Skills.Text(all[0].ID); got.Body != "先问重点，再列" || len(r.sv.Pending.Items()) != 0 {
 			t.Errorf("收下以后 %+v", got)
 		}

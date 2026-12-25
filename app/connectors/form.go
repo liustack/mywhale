@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -15,6 +17,7 @@ import (
 // form 是填怎么连的小窗口，新接和改已有的共用。存下就自动试连。
 type form struct {
 	rack Rack
+	pod  func() []whales.Whale
 
 	open                *ui.Signal[bool]
 	id                  int64      // 0 是新的
@@ -26,7 +29,9 @@ type form struct {
 	title, url, command *ui.Signal[string]
 	name, failed        *ui.Signal[string]
 	values              *ui.Signal[[]*value]
-	raise               func() // 把光标放进名字那一格，窗口画出来才有
+	everyone            *ui.Signal[bool]           // 新接的给谁用：所有鲸鱼
+	given               *ui.Signal[map[int64]bool] // 和 everyone 不一样的那几头
+	raise               func()                     // 把光标放进名字那一格，窗口画出来才有
 	next                int64
 	kept                bool
 	stored              map[string]bool // 钥匙串里已经有的，按名称
@@ -58,12 +63,54 @@ const (
 	byProgram
 )
 
-func newForm(rack Rack) *form {
+func newForm(rack Rack, pod func() []whales.Whale) *form {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &form{rack: rack, open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
+	return &form{rack: rack, pod: pod, everyone: ui.NewSignal(false), given: ui.NewSignalFunc(map[int64]bool(nil), nil), open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
 }
 
-func (f *form) fresh() { f.start(0, Definition{Transport: Web}, Definition{Transport: Web}) }
+// fresh 新接一个，whale 是正看着的那头，默认只给它。0 就谁都不给，等你选。
+func (f *form) fresh(whale int64) {
+	if f.open.Peek() {
+		return
+	}
+	f.everyone.Set(false)
+	f.given.Set(nil)
+	if whale != 0 {
+		f.given.Set(map[int64]bool{whale: true})
+	}
+	f.start(0, Definition{Transport: Web}, Definition{Transport: Web})
+}
+
+// access 是新接的给谁用。选着玩的时候什么都没存，存下连接器以后才一起给出去。
+func (f *form) access() whales.Access {
+	return whales.Access{
+		All: f.pod, Unset: locales.AccessChoose(),
+		Everyone:    f.everyone.Get,
+		SetEveryone: func(on bool) error { f.given.Set(nil); f.everyone.Set(on); return nil },
+		On: func(id int64) bool {
+			on, own := f.given.Get()[id]
+			return on || !own && f.everyone.Get()
+		},
+		Set: func(id int64, on bool) error {
+			given := maps.Clone(f.given.Peek())
+			if given == nil {
+				given = map[int64]bool{}
+			}
+			if given[id] = on; on == f.everyone.Peek() {
+				delete(given, id)
+			}
+			f.given.Set(given)
+			return nil
+		},
+	}
+}
+
+// share 把刚建好的给出去。没给成的说一声，窗口里写着的也是实情。
+func (f *form) share(id int64) {
+	for whale, on := range f.given.Peek() {
+		kit.Tell(locales.CommonNotChanged(), f.rack.SetForWhale(id, whale, on))
+	}
+}
 
 func (f *form) edit(c Connector) { f.start(c.ID, c.Definition, c.Definition) }
 
@@ -217,10 +264,23 @@ func (f *form) dialog(done func(id int64)) {
 		if f.id != 0 {
 			title, verb = locales.CommonEditTitle(kit.Fold(f.was.Title, 20)), locales.ConnectorFormSave()
 		}
+		web := func() bool { return f.way.Get() == byWeb }
+		lacking := func() bool {
+			at := f.command.Get()
+			if web() {
+				at = f.url.Get()
+			}
+			return blank(f.title.Get()) || blank(at) || f.id == 0 && !f.everyone.Get() && len(f.given.Get()) == 0
+		}
 		save := func() {
+			if ui.Untrack(lacking) { // 按回车也走这里
+				return
+			}
 			id, err := f.id, error(nil)
 			if id == 0 {
-				id, err = f.rack.Add(f.definition(), false)
+				if id, err = f.rack.Add(f.definition(), f.everyone.Peek()); err == nil {
+					f.share(id)
+				}
 			} else {
 				err = f.rack.Update(id, f.definition())
 			}
@@ -235,7 +295,6 @@ func (f *form) dialog(done func(id int64)) {
 			f.open.Set(false)
 			done(id)
 		}
-		web := func() bool { return f.way.Get() == byWeb }
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 		kit.Fields(panel, title, func() {
@@ -265,6 +324,9 @@ func (f *form) dialog(done func(id int64)) {
 				})
 			})
 			f.cells(web, save)
+			if f.id == 0 {
+				kit.Slot(locales.AccessTitle(), "", func() { f.access().Menu() })
+			}
 			kit.More(f.more, func() {
 				kit.Slot(locales.CommonFieldShortName(), locales.CommonShortNameHint(), func() {
 					kit.Field(f.name, locales.ConnectorFormShortHint()).OnSubmit(save).Label(locales.CommonFieldShortName()).Style(s.Width(s.Fill))
@@ -274,13 +336,7 @@ func (f *form) dialog(done func(id int64)) {
 		kit.Wrong(f.failed)
 		kit.Choices(func(big kit.Large) {
 			big.Button(locales.CommonCancel(), kit.Plain, func() { f.open.Set(false) })
-			big.Button(verb, kit.Prominent, save).Disabled(func() bool {
-				at := f.command.Get()
-				if web() {
-					at = f.url.Get()
-				}
-				return strings.TrimSpace(f.title.Get()) == "" || strings.TrimSpace(at) == ""
-			})
+			big.Button(verb, kit.Prominent, save).Disabled(lacking)
 		})
 	})
 }

@@ -1,6 +1,8 @@
 package whales
 
 import (
+	"cmp"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -17,6 +19,8 @@ type Access struct {
 	On          func(id int64) bool
 	// Set 只管这一头。拨成和 Everyone 一样，它就又跟着大家，由数据那头做。
 	Set func(id int64, on bool) error
+	// Unset 是一头都没给时写什么，空着就照实写还没给谁。
+	Unset string
 	// Waiting 是给了还没换上的那几头叫什么。
 	Waiting func() []string
 }
@@ -39,7 +43,7 @@ func (a Access) Words() string {
 	case everyone:
 		return locales.AccessAllButSome(len(off))
 	case len(on) == 0:
-		return locales.AccessNone()
+		return cmp.Or(a.Unset, locales.AccessNone())
 	case len(on) == 1:
 		return locales.AccessOnly(on[0].Name)
 	}

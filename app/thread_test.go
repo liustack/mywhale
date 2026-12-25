@@ -193,6 +193,12 @@ func TestSavingASkill(t *testing.T) {
 	if !slices.ContainsFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" }) {
 		t.Errorf("收下的不是改过的样子：%+v", got)
 	}
+	k := got[slices.IndexFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" })]
+	for _, u := range lib.Uses(k.ID) {
+		if k.Everyone || (u.State != skills.Off) != (u.Whale == fake.Main) {
+			t.Errorf("鲸鱼写的技能应当只有它自己有，%d 那里是 %+v", u.Whale, u)
+		}
+	}
 }
 
 // 前面开着小窗口时，批准的快捷键不能定掉它后面那件事。
