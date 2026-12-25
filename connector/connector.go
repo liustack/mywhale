@@ -99,6 +99,8 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 	`INSERT OR IGNORE INTO connector_tools SELECT c.id, t.value ->> 'Name', 'ask'
 		FROM connectors c, json_each(c.tools) t WHERE NOT t.value ->> 'ReadOnly'`,
 	`DROP TABLE connector_blocked`,
+}}, {ID: "connector/0003-aside", Stmts: []string{
+	`ALTER TABLE connector_tools ADD COLUMN aside INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // Tier is the user's word on what whales may do with a tool. Until there is one
@@ -125,6 +127,12 @@ type Tool struct {
 	// ReadOnly is the server's word that the tool changes nothing.
 	ReadOnly bool
 	Tier     Tier `json:"-"`
+	// Aside says that it was turned off with its group, see SetTiers, and so
+	// comes back with it. One turned off alone does not.
+	Aside bool `json:"-"`
+	// Alone says that it goes with no group: a Builtin has it off, and only
+	// its own switch turns it on.
+	Alone bool `json:"-"`
 }
 
 type Connector struct {
@@ -269,20 +277,26 @@ func values(ctx context.Context, q querier, id int64) ([]stored, error) {
 	return out, rows.Err()
 }
 
-func tiersOf(ctx context.Context, q querier, id int64) (map[string]Tier, error) {
-	rows, err := q.QueryContext(ctx, `SELECT tool, tier FROM connector_tools WHERE connector_id = ?`, id)
+// setting is a row of connector_tools.
+type setting struct {
+	tier  Tier
+	aside bool
+}
+
+func tiersOf(ctx context.Context, q querier, id int64) (map[string]setting, error) {
+	rows, err := q.QueryContext(ctx, `SELECT tool, tier, aside FROM connector_tools WHERE connector_id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]Tier{}
+	out := map[string]setting{}
 	for rows.Next() {
 		var tool string
-		var tier Tier
-		if err := rows.Scan(&tool, &tier); err != nil {
+		var x setting
+		if err := rows.Scan(&tool, &x.tier, &x.aside); err != nil {
 			return nil, err
 		}
-		out[tool] = tier
+		out[tool] = x
 	}
 	return out, rows.Err()
 }
@@ -330,7 +344,7 @@ func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector
 		}
 		for i := range c.Tools {
 			t := &c.Tools[i]
-			t.Tier = cmp.Or(set[t.Name], usual(t.ReadOnly))
+			t.Tier, t.Aside, t.Alone = cmp.Or(set[t.Name].tier, usual(t.ReadOnly)), set[t.Name].aside, alone(c.Builtin, t.Name)
 		}
 	}
 	return out, nil
@@ -585,11 +599,24 @@ func (s *Store) sweep(ctx context.Context) error {
 	return nil
 }
 
+func (t Tier) check() error {
+	if !slices.Contains([]Tier{Off, Ask, Direct}, t) {
+		return fmt.Errorf("connector: no such tier: %q", t)
+	}
+	return nil
+}
+
+func setTier(ctx context.Context, tx *sql.Tx, id int64, tool string, tier Tier, aside bool) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO connector_tools (connector_id, tool, tier, aside) VALUES (?, ?, ?, ?)
+		ON CONFLICT (connector_id, tool) DO UPDATE SET tier = excluded.tier, aside = excluded.aside`, id, tool, tier, aside)
+	return err
+}
+
 // SetTier says what whales may do with a tool the last check found. It holds
 // through later checks.
 func (s *Store) SetTier(ctx context.Context, id int64, tool string, tier Tier) error {
-	if !slices.Contains([]Tier{Off, Ask, Direct}, tier) {
-		return fmt.Errorf("connector: no such tier: %q", tier)
+	if err := tier.check(); err != nil {
+		return err
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		c, err := get(ctx, tx, id)
@@ -599,9 +626,48 @@ func (s *Store) SetTier(ctx context.Context, id int64, tool string, tier Tier) e
 		if c.tool(tool) == nil {
 			return fmt.Errorf("%w: %s", ErrNotFound, tool)
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO connector_tools (connector_id, tool, tier) VALUES (?, ?, ?)
-			ON CONFLICT (connector_id, tool) DO UPDATE SET tier = excluded.tier`, id, tool, tier)
+		return setTier(ctx, tx, id, tool, tier, false)
+	})
+}
+
+// ErrAllOff is why a group that is off cannot be Direct in one step, and why
+// one with each tool turned off alone cannot come back at all.
+var ErrAllOff = errors.New("connector: all the tools of the group are off")
+
+// SetTiers says it of a whole group at once: the tools that call themselves
+// read-only, or the others. A tool turned off alone stays off, and one that is
+// Alone is not touched. When all of the group is off, those turned off with it
+// come back, and only to Ask.
+func (s *Store) SetTiers(ctx context.Context, id int64, readOnly bool, tier Tier) error {
+	if err := tier.check(); err != nil {
 		return err
+	}
+	return s.write(ctx, func(tx *sql.Tx) error {
+		c, err := get(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		var on, aside []Tool
+		for _, t := range c.Tools {
+			switch {
+			case t.Alone || t.ReadOnly != readOnly:
+			case t.Tier != Off:
+				on = append(on, t)
+			case t.Aside:
+				aside = append(aside, t)
+			}
+		}
+		if len(on) == 0 && tier != Off {
+			if on = aside; len(on) == 0 || tier == Direct {
+				return ErrAllOff
+			}
+		}
+		for _, t := range on {
+			if err := setTier(ctx, tx, id, t.Name, tier, tier == Off); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

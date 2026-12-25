@@ -20,6 +20,11 @@ const browserKey = "browser"
 // Builtins gives them all.
 func Builtins() []Builtin { return []Builtin{{Key: browserKey, New: browser()}} }
 
+// alone says whether a tool of a builtin goes with no group.
+func alone(key, tool string) bool {
+	return slices.ContainsFunc(Builtins(), func(b Builtin) bool { return b.Key == key && slices.Contains(b.New.Blocked, tool) })
+}
+
 // NoChrome is the Problem of the browser on a computer without Google Chrome.
 const NoChrome = "Google Chrome is not installed"
 

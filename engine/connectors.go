@@ -389,6 +389,12 @@ func (e *Engine) SetConnectorTool(ctx context.Context, id int64, tool string, to
 	return e.changeConnectors(func() error { return e.connectors.SetTier(ctx, id, tool, to) })
 }
 
+// SetConnectorTools says it of all its tools that call themselves read-only, or
+// of all the others, see connector.Store.SetTiers.
+func (e *Engine) SetConnectorTools(ctx context.Context, id int64, readOnly bool, to ToolTier) error {
+	return e.changeConnectors(func() error { return e.connectors.SetTiers(ctx, id, readOnly, to) })
+}
+
 // SetConnectorForEveryone switches one for all whales without a switch of their
 // own, those yet to come too.
 func (e *Engine) SetConnectorForEveryone(ctx context.Context, id int64, on bool) error {
