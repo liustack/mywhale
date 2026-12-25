@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -608,7 +609,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
 				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
-				ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button("收起", Quiet, func() { open.Set(false) }) })
+				ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
 				if more.Add != nil {
 					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.XS, -theme.XS, -theme.XS, 0))
 				}

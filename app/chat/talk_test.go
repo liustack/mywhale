@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"

@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -26,7 +27,7 @@ func MenuButton(label string, k Kind, build func(m *ui.Menu)) ui.Element {
 
 // PopUp 是表单里几样挑一样的按钮，点开是系统菜单，写着现在挑的是哪样。name 是读屏念的这一格叫什么。
 func PopUp(name string, now func() string, build func(m *ui.Menu)) ui.Element {
-	b := ui.ButtonBase().Label(func() string { return name + "，" + now() }).Menu(build).Style(
+	b := ui.ButtonBase().Label(func() string { return Say(name, now()) }).Menu(build).Style(
 		s.Height(theme.Pt(theme.FieldHeight)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Shrink(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start), s.Align(s.Center),
 		s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() {
@@ -40,8 +41,12 @@ func PopUp(name string, now func() string, build func(m *ui.Menu)) ui.Element {
 func Pick(m *ui.Menu, label string, on bool, do func()) { m.Item(label).Radio(on).OnClick(do) }
 
 // TimeOfDay 和 DayOf 是填几点、哪一天的格子，和 Field 一样高一样圆。
-func TimeOfDay(at *ui.Signal[time.Time]) ui.Element { return dated(ui.TimeInput(at)).Label("几点") }
-func DayOf(at *ui.Signal[time.Time]) ui.Element     { return dated(ui.DateInput(at)).Label("哪天") }
+func TimeOfDay(at *ui.Signal[time.Time]) ui.Element {
+	return dated(ui.TimeInput(at)).Label(locales.FieldTime)
+}
+func DayOf(at *ui.Signal[time.Time]) ui.Element {
+	return dated(ui.DateInput(at)).Label(locales.FieldDate)
+}
 
 func dated(el ui.Element) ui.Element {
 	return el.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Padding(0, theme.SM), s.Radius(theme.RadiusRow), s.Background(theme.Well), theme.Body, theme.Figures)

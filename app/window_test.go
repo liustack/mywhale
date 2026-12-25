@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/theme"
 )

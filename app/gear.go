@@ -76,9 +76,9 @@ func (w *Window) skillsOf(whale int64) func() hand {
 				x.on = u.State != skills.Off
 				switch u.State {
 				case skills.Waiting:
-					x.why = kit.NextTalk
+					x.why = kit.NextTalk()
 				case skills.Failed:
-					x.why, x.short, x.raw, x.bad = because(kit.NotInForce, u.Why), kit.NotInForce, u.Detail, true
+					x.why, x.short, x.raw, x.bad = because(kit.NotInForce(), u.Why), kit.NotInForce(), u.Detail, true
 				}
 			}
 			out.all = append(out.all, x)
@@ -184,7 +184,7 @@ func because(what, why string) string {
 // tell 说一个连接器在这头鲸鱼这里怎么样。好好的就什么都不说。
 func (x *item) tell(c connectors.Connector, u connectors.Use) {
 	x.on, x.raw = u.State != connectors.Off, u.Detail
-	broken := func(why string) { x.why, x.short, x.bad = because(kit.Unreachable, why), kit.Unreachable, true }
+	broken := func(why string) { x.why, x.short, x.bad = because(kit.Unreachable(), why), kit.Unreachable(), true }
 	switch u.State {
 	case connectors.Held:
 		switch c.Trial {
@@ -194,12 +194,12 @@ func (x *item) tell(c connectors.Connector, u connectors.Use) {
 		case connectors.Trying:
 			x.why, x.short, x.busy = "正在试", "正在试", true
 		default:
-			x.why = because(kit.NotInForce, "还没试过连不连得上")
+			x.why = because(kit.NotInForce(), "还没试过连不连得上")
 		}
 	case connectors.Empty:
-		x.why = because(kit.NotInForce, "工具都关着")
+		x.why = because(kit.NotInForce(), "工具都关着")
 	case connectors.Waiting:
-		x.why = kit.NextTalk
+		x.why = kit.NextTalk()
 	case connectors.Partly:
 		x.why, x.bad = "少 "+kit.Count1(len(u.Missing))+" 个工具", true
 		x.short = x.why

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"

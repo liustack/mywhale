@@ -160,7 +160,7 @@ func (k *Sockets) trial(c Connector) kit.Mark {
 	case Works:
 		switch lost, partly := k.lost(c.ID); {
 		case lost > 0:
-			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable, Bad: true}
+			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable(), Bad: true}
 		case partly > 0:
 			return kit.Mark{Text: kit.Count1(partly) + " 头少几个工具", Bad: true}
 		}
@@ -168,7 +168,7 @@ func (k *Sockets) trial(c Connector) kit.Mark {
 	case Trying:
 		return kit.Mark{Text: "正在试", Busy: true}
 	case Broken:
-		return kit.Mark{Text: kit.Unreachable, Bad: true}
+		return kit.Mark{Text: kit.Unreachable(), Bad: true}
 	}
 	return kit.Mark{Text: "还没试"}
 }
@@ -229,13 +229,13 @@ func (k *Sockets) mark(u Use) kit.Mark {
 	case Held: // 试连成功才给它
 		c, _ := k.find(u.Connector)
 		if c.Trial == Broken {
-			return kit.Mark{Text: kit.Unreachable, Bad: true}
+			return kit.Mark{Text: kit.Unreachable(), Bad: true}
 		}
-		return kit.Mark{Text: kit.NotInForce}
+		return kit.Mark{Text: kit.NotInForce()}
 	case Empty:
-		return kit.Mark{Text: kit.NotInForce, Why: "工具都关着"}
+		return kit.Mark{Text: kit.NotInForce(), Why: "工具都关着"}
 	case Waiting:
-		return kit.Mark{Text: kit.NextTalk}
+		return kit.Mark{Text: kit.NextTalk()}
 	case Partly:
 		return kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Bad: true, Raw: u.Detail, Why: "用不了：" + strings.Join(u.Missing, "、")}
 	case Lost:
@@ -243,7 +243,7 @@ func (k *Sockets) mark(u Use) kit.Mark {
 		if why == "" {
 			why = "它不会自己重连，要再试连一次"
 		}
-		return kit.Mark{Text: kit.Unreachable, Bad: true, Raw: u.Detail, Why: why}
+		return kit.Mark{Text: kit.Unreachable(), Bad: true, Raw: u.Detail, Why: why}
 	}
 	return kit.Mark{}
 }
@@ -307,7 +307,7 @@ func fixed(name, value string) {
 // tried 是什么时候试的，今天的写钟点。
 func (k *Sockets) tried(c Connector) string {
 	when := kit.When(c.Tried, k.now())
-	if kit.Day(c.Tried, k.now()) == "今天" {
+	if kit.Today(c.Tried, k.now()) {
 		when += " "
 	}
 	return when + "试过"
@@ -323,7 +323,7 @@ func (k *Sockets) status(id int64) {
 		case Trying:
 			m.Text, m.Busy, m.Why = "正在试", true, "第一次用要下载一点东西，几分钟都正常。"
 		case Broken:
-			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, true, c.Why, c.Detail
+			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable(), true, c.Why, c.Detail
 		default:
 			m.Text = "还没试"
 		}

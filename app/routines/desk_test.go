@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/egoist/mygo/locales/zh-Hans"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"

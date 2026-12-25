@@ -1,22 +1,49 @@
 package kit
 
 import (
-	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
+	"github.com/egoist/mygo/i18n"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
+
+// 时间、数量和几样东西连着说，全应用只在这里写。放进一句话之前先在这里写好，
+// 再当成一段字交给目录里的那一句，别的地方不自己拼。
 
 func breath(ms int64) float32 {
 	period := theme.Breathe.Milliseconds()
 	return float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(ms%period)/float64(period)))
 }
 
-// Clock 是几点几分。
-func Clock(t time.Time) string { return t.Format("15:04") }
+// Region 是用户在系统里选的日期和时间的写法，真窗口里是 mygo.App.Region。
+// 没人给就照语言最常用的那个地方。开窗之前定下，后面不再换。
+var Region = func() i18n.Region { return i18n.RegionFor(i18n.Locale()) }
+
+func date(t time.Time, skeleton string) string {
+	return spaced(i18n.FormatDate(Region().FormatLocale(i18n.Locale()), t, i18n.DateOptions{Skeleton: skeleton}))
+}
+
+// spaced 照我们中文的排法，在汉字和数字之间空一格。系统的数据写成「12月25日」「120万」，
+// 和句子里别的数字（「3 分钟」）就不是一个样子了。
+func spaced(s string) string {
+	var out strings.Builder
+	var last rune
+	for _, r := range s {
+		if unicode.IsDigit(last) && unicode.Is(unicode.Han, r) || unicode.Is(unicode.Han, last) && unicode.IsDigit(r) {
+			out.WriteByte(' ')
+		}
+		out.WriteRune(r)
+		last = r
+	}
+	return out.String()
+}
+
+// Clock 是几点几分，12 还是 24 小时照用户的系统。
+func Clock(t time.Time) string { return date(t, "jm") }
 
 func days(a, b time.Time) int {
 	y, m, d := a.Date()
@@ -24,32 +51,36 @@ func days(a, b time.Time) int {
 	return int(time.Date(y2, m2, d2, 12, 0, 0, 0, time.UTC).Sub(time.Date(y, m, d, 12, 0, 0, 0, time.UTC)).Hours() / 24)
 }
 
-var week = [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
+// Today 报告 t 是不是今天。
+func Today(t, now time.Time) bool { return days(t, now) == 0 }
 
 // Day 是哪一天：今天、昨天、周几、几月几日。
 func Day(t, now time.Time) string {
 	switch d := days(t, now); {
 	case d == 0:
-		return "今天"
+		return locales.DayToday()
 	case d == 1:
-		return "昨天"
+		return locales.DayYesterday()
 	case d == -1:
-		return "明天"
+		return locales.DayTomorrow()
 	case d > 1 && d < 7, d < 0 && d > -7:
-		return week[t.Weekday()]
+		return date(t, "EEE")
 	}
 	if t.Year() == now.Year() {
-		return fmt.Sprintf("%d 月 %d 日", int(t.Month()), t.Day())
+		return date(t, "MMMd")
 	}
-	return fmt.Sprintf("%d 年 %d 月 %d 日", t.Year(), int(t.Month()), t.Day())
+	return date(t, "yMMMd")
 }
+
+// DayTime 是哪一天的几点。
+func DayTime(t, now time.Time) string { return locales.DayAt(Day(t, now), Clock(t)) }
 
 // When 给列表用：今天写钟点，别的日子写哪天。
 func When(t, now time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	if days(t, now) == 0 {
+	if Today(t, now) {
 		return Clock(t)
 	}
 	return Day(t, now)
@@ -59,37 +90,41 @@ func When(t, now time.Time) string {
 func Span(d time.Duration) string {
 	switch {
 	case d < time.Second:
-		return "不到 1 秒"
+		return locales.SpanUnderSecond()
 	case d < time.Minute:
-		return fmt.Sprintf("%d 秒", int(d.Seconds()))
+		return locales.SpanSeconds(int(d.Seconds()))
 	case d < time.Hour:
-		return fmt.Sprintf("%d 分钟", int(d.Minutes()))
+		return locales.SpanMinutes(int(d.Minutes()))
 	}
 	h, m := int(d.Hours()), int(d.Minutes())%60
 	if m == 0 {
-		return fmt.Sprintf("%d 小时", h)
+		return locales.SpanHours(h)
 	}
-	return fmt.Sprintf("%d 小时 %d 分钟", h, m)
+	return locales.SpanHoursMinutes(h, m)
 }
 
 // Bytes 是文件有多大。
 func Bytes(n int64) string {
 	switch {
 	case n < 1<<10:
-		return fmt.Sprintf("%d 字节", n)
+		return locales.SizeBytes(int(n))
 	case n < 1<<20:
-		return fmt.Sprintf("%d KB", n>>10)
+		return locales.SizeKB(int(n >> 10))
 	}
-	return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
+	return locales.SizeMB(i18n.FormatNumber(i18n.Locale(), float64(n)/(1<<20), i18n.NumberOptions{MinFractionDigits: 1, MaxFractionDigits: 1}))
 }
 
-// Tokens 是用了多少 token。上万的按万说，留一位小数。
-func Tokens(n int64) string {
-	if n < 10_000 {
-		return strconv.FormatInt(n, 10) + " token"
-	}
-	text := strconv.FormatFloat(float64(n)/10_000, 'f', 1, 64)
-	return strings.TrimSuffix(text, ".0") + " 万 token"
+// Amount 是一个大数，不带单位：中文按万说，英文按千和百万说，最多一位小数。
+func Amount(n int64) string {
+	return spaced(i18n.FormatNumber(i18n.Locale(), n, i18n.NumberOptions{Notation: i18n.CompactShort, MaxFractionDigits: 1}))
+}
+
+// Tokens 是用了多少 token。
+func Tokens(n int64) string { return locales.Tokens(Amount(n)) }
+
+// Percent 是百分之几，share 是 1 就是全部。
+func Percent(share float64) string {
+	return i18n.FormatNumber(i18n.Locale(), share, i18n.NumberOptions{Percent: true})
 }
 
 // Used 是用掉了上限的几成，快到了才说，八成以前是空的。没有上限就没有这回事。
@@ -98,12 +133,32 @@ func Used(spent, limit int64) string {
 	case limit <= 0 || spent*10 < limit*8:
 		return ""
 	case spent >= limit:
-		return "到上限了"
+		return locales.LimitReached()
 	case spent*10 >= limit*9:
-		return "用了上限的九成"
+		return locales.LimitNear90()
 	}
-	return "用了上限的八成"
+	return locales.LimitNear80()
 }
 
 // Count1 是一个数。
-func Count1(n int) string { return strconv.Itoa(n) }
+func Count1(n int) string { return i18n.FormatNumber(i18n.Locale(), n, i18n.NumberOptions{}) }
+
+// List 把几个名字连成一串，空的跳过。
+func List(names ...string) string { return join(names, locales.JoinList) }
+
+// Say 把几截话连成读屏念的一句，空的跳过。
+func Say(parts ...string) string { return join(parts, locales.JoinPause) }
+
+func join(parts []string, two func(a, b string) string) string {
+	out := ""
+	for _, p := range parts {
+		switch {
+		case p == "":
+		case out == "":
+			out = p
+		default:
+			out = two(out, p)
+		}
+	}
+	return out
+}

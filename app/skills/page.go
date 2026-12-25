@@ -119,7 +119,7 @@ func whose(k Skill, uses []Use) kit.Mark {
 	}
 	switch {
 	case missed > 0:
-		return kit.Mark{Bad: true, Text: kit.Count1(missed) + " 头" + kit.NotInForce}
+		return kit.Mark{Bad: true, Text: kit.Count1(missed) + " 头" + kit.NotInForce()}
 	case k.Everyone && on == len(uses):
 		return kit.Mark{Text: "所有鲸鱼"}
 	case on == 0:
@@ -187,9 +187,9 @@ func (b *Cupboard) row(id int64) {
 func (b *Cupboard) mark(u Use) kit.Mark {
 	switch u.State {
 	case Waiting:
-		return kit.Mark{Text: kit.NextTalk}
+		return kit.Mark{Text: kit.NextTalk()}
 	case Failed:
-		return kit.Mark{Text: kit.NotInForce, Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
+		return kit.Mark{Text: kit.NotInForce(), Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
 			kit.Tell("没成", b.lib.SetForWhale(u.Skill, u.Whale, true))
 		}}
 	}
