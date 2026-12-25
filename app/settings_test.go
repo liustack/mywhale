@@ -191,6 +191,26 @@ func TestTourSettings(t *testing.T) {
 	}
 }
 
+// TestTourTidied 拍整理记录。
+func TestTourTidied(t *testing.T) {
+	if os.Getenv("MYWHALE_SHOTS") == "" {
+		t.Skip("要看图才跑")
+	}
+	for _, dark := range []bool{false, true} {
+		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
+		d := open(t, setup{dark: dark, history: 40})
+		for _, g := range d.win.Commands() {
+			for _, c := range g.Commands {
+				if c.ID == "tidies" {
+					c.Do()
+				}
+			}
+		}
+		d.Advance(time.Second)
+		d.shoot(t, "tidied"+tag)
+	}
+}
+
 // do 做几步，哪一步没做成就停。
 func (d *drawer) do(t *testing.T, labels ...string) {
 	t.Helper()
@@ -771,5 +791,27 @@ func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
 	d.do(t, "例行任务跑完了")
 	if !d.world.Services().Notices.Muted("routine_done") {
 		t.Error("关了一类，没静音")
+	}
+}
+
+// 整理记录从菜单打开，撤销一次以后就没有那几处改动了。
+func TestTidyingCanBeUndone(t *testing.T) {
+	d := open(t, setup{history: 20, still: true})
+	if !d.command(t, "tidies") {
+		t.Fatal("菜单里没有整理记录")
+	}
+	d.Advance(settle)
+	if !d.HasText("原来记的是：发布说明里的数字要准") {
+		t.Fatal("看不到改了什么")
+	}
+	d.click(t, "撤销这一次")
+	d.Advance(settle)
+	if d.HasText("原来记的是：发布说明里的数字要准") {
+		t.Error("撤销了还在")
+	}
+	d.Key(0, ui.KeyEscape)
+	d.Advance(settle)
+	if d.HasText("小鲸的整理记录") {
+		t.Error("按 Esc 没关上")
 	}
 }

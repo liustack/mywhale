@@ -59,7 +59,7 @@ func (w *Window) Commands() []Group {
 	t := func() *chat.Thread { return w.threadOf(w.whale.Get()) }
 	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
 	deciding := func() bool {
-		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() {
+		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() || w.tidied.Get() {
 			return false
 		}
 		if inbox() {
@@ -140,6 +140,8 @@ func (w *Window) Commands() []Group {
 			{},
 			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
 			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.thread().ToLatest() }},
+			{},
+			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: "记忆的整理记录…", Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
 		{MenuView, []Command{
 			{ID: "left", Icon: "sidebar.left", Title: "收起左栏", Name: side(0, "左栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
