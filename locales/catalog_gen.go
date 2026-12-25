@@ -11299,6 +11299,24 @@ func (msgs Messages) ApprovalLostFoundHere() string {
 	return Catalog.Format(msgs.locale, "approvalLostFoundHere", nil)
 }
 
+// ApprovalLostFilesSome says "Delete some files"
+// in the language the app shows.
+//
+// Title of a card. The command deletes files, but it can’t be told from
+// it which. Always goes into approvalLostUnseen.
+func ApprovalLostFilesSome() string {
+	return Catalog.Say("approvalLostFilesSome", nil)
+}
+
+// ApprovalLostFilesSome says "Delete some files"
+// in the language of msgs.
+//
+// Title of a card. The command deletes files, but it can’t be told from
+// it which. Always goes into approvalLostUnseen.
+func (msgs Messages) ApprovalLostFilesSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostFilesSome", nil)
+}
+
 // ApprovalLostContent says "Overwrite {what}"
 // in the language the app shows.
 //
@@ -11331,6 +11349,24 @@ func ApprovalLostContentPiped() string {
 // The same when one before it in the same line finds the files.
 func (msgs Messages) ApprovalLostContentPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostContentPiped", nil)
+}
+
+// ApprovalLostContentSome says "Overwrite some files"
+// in the language the app shows.
+//
+// The same for files whose content is replaced. Always goes into
+// approvalLostUnseen.
+func ApprovalLostContentSome() string {
+	return Catalog.Say("approvalLostContentSome", nil)
+}
+
+// ApprovalLostContentSome says "Overwrite some files"
+// in the language of msgs.
+//
+// The same for files whose content is replaced. Always goes into
+// approvalLostUnseen.
+func (msgs Messages) ApprovalLostContentSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostContentSome", nil)
 }
 
 // ApprovalLostUntracked says "Delete files that Git doesn’t track"
@@ -11413,6 +11449,22 @@ func ApprovalLostBranchPiped() string {
 // The same when one before it in the same line finds the branches.
 func (msgs Messages) ApprovalLostBranchPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostBranchPiped", nil)
+}
+
+// ApprovalLostBranchSome says "Delete some branches"
+// in the language the app shows.
+//
+// The same for Git branches. Always goes into approvalLostUnseen.
+func ApprovalLostBranchSome() string {
+	return Catalog.Say("approvalLostBranchSome", nil)
+}
+
+// ApprovalLostBranchSome says "Delete some branches"
+// in the language of msgs.
+//
+// The same for Git branches. Always goes into approvalLostUnseen.
+func (msgs Messages) ApprovalLostBranchSome() string {
+	return Catalog.Format(msgs.locale, "approvalLostBranchSome", nil)
 }
 
 // ApprovalLostRemote says "Replace commits on the remote"
@@ -11513,6 +11565,26 @@ func ApprovalLostMore(what string) string {
 // same to something that can’t be told in advance.
 func (msgs Messages) ApprovalLostMore(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLostMore", map[string]any{"what": what})
+}
+
+// ApprovalLostUnseen says "{what}, check the command for which ones"
+// in the language the app shows.
+//
+// Title of a card. what is one of the lines before, or several. The command
+// does it for certain, but the title can’t name what it hits, so the
+// reader has to look at the command below.
+func ApprovalLostUnseen(what string) string {
+	return Catalog.Say("approvalLostUnseen", map[string]any{"what": what})
+}
+
+// ApprovalLostUnseen says "{what}, check the command for which ones"
+// in the language of msgs.
+//
+// Title of a card. what is one of the lines before, or several. The command
+// does it for certain, but the title can’t name what it hits, so the
+// reader has to look at the command below.
+func (msgs Messages) ApprovalLostUnseen(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostUnseen", map[string]any{"what": what})
 }
 
 // ApprovalFolder says "Change things in a folder"
