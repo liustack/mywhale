@@ -152,7 +152,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
 		kit.RingInside(ui.ButtonBase().Label("展开"+what).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
 			Children(func() {
-				ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
 				ui.Text(what).Style(theme.Note, theme.Figures)
 			})
 	})

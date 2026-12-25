@@ -227,7 +227,7 @@ func ended(text string) string {
 // method 是怎么做，照排好的样子给你看。太长的先收着，点一下全展开。
 func method(body string, still func()) {
 	more := ui.NewSignal(utf8.RuneCountInString(body) <= long)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, theme.Lead)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead))).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), s.Dynamic(func() s.Attr {
 			if more.Get() {
 				return s.Of()
