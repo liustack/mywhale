@@ -69,7 +69,7 @@ func (st State) Busy() bool { return st == Thinking || st == Working }
 
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
-	Rename func(Whale)
+	Edit   func(Whale)
 	Delete func(Whale)
 }
 
@@ -274,7 +274,7 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if can(1) {
 		m.Item("往下挪").Icon(kit.MenuIcon("arrow.down")).OnClick(func() { r.Move(k.ID, 1) })
 	}
-	m.Item("改名…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Rename(k) })
+	m.Item("名字和职责…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
 		m.Item("删掉" + k.Name + "…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })

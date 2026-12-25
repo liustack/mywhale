@@ -112,7 +112,7 @@ func (w *Window) Commands() []Group {
 		{MenuFile, []Command{
 			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
 			{},
-			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: w.hasTalk, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "rename", Icon: "pencil", Title: "名字和职责…", Ready: w.hasTalk, Do: func() { w.naming.Edit(w.Roster.Peek(w.whale.Peek())) }},
 			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell("没改成", w.sv.Whales.SetPinned(k.ID, !k.Pinned))

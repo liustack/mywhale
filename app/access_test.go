@@ -75,7 +75,7 @@ func TestTabWalksTheWindow(t *testing.T) {
 				switch {
 				case a.Bounds.X < theme.SidebarWidth:
 					place = 0
-				case a.Bounds.X > theme.WindowWidth-theme.InspectorWidth-theme.Grip && saved.Whale != fake.Newborn:
+				case a.Bounds.X > theme.WindowWidth-theme.InspectorWidth-theme.Grip:
 					place = 3
 				case a.Bounds.Y < theme.BarHeight/2 && a.Bounds.H <= theme.Capsule:
 					place = 1

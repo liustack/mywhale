@@ -62,7 +62,7 @@ func (w *Window) duty(id int64) {
 		if duty == "" {
 			words, ink, label = "写上它替你管什么…", theme.Secondary, "写上它替你管什么…"
 		}
-		b := kit.RingInside(ui.ButtonBase().Label(label).OnClick(func() { w.naming.Rename(w.Roster.Peek(id)) })).Group().
+		b := kit.RingInside(ui.ButtonBase().Label(label).OnClick(func() { w.naming.EditDuty(w.Roster.Peek(id)) })).Group().
 			Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD), s.Gap(theme.SM), s.Align(s.Start), s.Justify(s.Start), s.Radius(theme.RadiusRow), s.Pressed(s.Opacity(theme.Dimmed)))
 		b.Children(func() {
 			ui.Text(words).Style(theme.Body, theme.Passage, s.TextColor(ink), s.Grow(1), s.MinWidth(0))

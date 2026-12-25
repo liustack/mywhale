@@ -356,8 +356,8 @@ func (w *Window) hasTalk() bool {
 	return w.at.Get() != 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
 }
 
-// hasMore 报告眼前这条对话有没有右栏可看：得说过话。
-func (w *Window) hasMore() bool { return w.hasTalk() && !w.threadOf(w.at.Get()).Empty() }
+// hasMore 报告眼前有没有右栏可看。是条对话就有，还没说过话的也能先定职责、加例行任务。
+func (w *Window) hasMore() bool { return w.hasTalk() }
 
 // follow 把服务里会变的数据接进来。
 func (w *Window) follow() {
@@ -417,7 +417,7 @@ func (w *Window) sidebar() {
 		})
 		w.searchBox()
 		w.tray()
-		whales.List(w.Roster, w.at, whales.Actions{Rename: w.naming.Rename, Delete: w.askDelete})
+		whales.List(w.Roster, w.at, whales.Actions{Edit: w.naming.Edit, Delete: w.askDelete})
 	})
 }
 
@@ -511,7 +511,7 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	w.talkIn(t, w.stage, w.searching, func() { w.hello(t.Whale) })
+	w.talkIn(t, w.stage, w.searching, func() { w.hello(t) })
 }
 
 // talkIn 画一条对话和它底下的输入区，主对话和串都用它。hello 是一句话都没有时画的，nil 就是不会空着。
@@ -570,20 +570,6 @@ func (w *Window) ailing(whale int64) health.Problem {
 		}
 	}
 	return p
-}
-
-// hello 是还没说过话的鲸鱼：它是谁，做什么的。输入框就在底下。
-func (w *Window) hello(id int64) {
-	k := w.Roster.Peek(id)
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.PaddingBottom(theme.Composer)).Children(func() {
-		whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(id).State }, theme.FaceBig)
-		ui.Text(k.Name).Style(theme.Title, s.Margin(theme.LG, 0, theme.XS, 0)).Role(ui.RoleHeading)
-		duty := k.Duty
-		if duty == "" {
-			duty = "告诉它以后替你管什么"
-		}
-		ui.Text(duty).Style(theme.Body, s.TextColor(theme.Secondary))
-	})
 }
 
 func (w *Window) attachPicked(t *chat.Thread) {
@@ -663,7 +649,7 @@ func (w *Window) folder(left *panel) {
 }
 
 // capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。右栏只从这里开关，开着时胶囊底色深一点。
-// 「等你处理」和还没说过话的鲸鱼没有右栏，胶囊就只是标题，按不动。
+// 「等你处理」没有右栏，胶囊就只是标题，按不动。
 func (w *Window) capsule() {
 	shape := func(el ui.Element) ui.Element {
 		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0))

@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -99,8 +100,13 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	}
 }
 
-func TestNewWhaleOnlyAsksForAName(t *testing.T) {
+// 新鲸鱼问名字和它替你管什么，后面那样可以空着，回车就建。
+func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 	d := open(t, setup{})
+	duty := func() string {
+		all := d.world.Services().Whales.Whales()
+		return all[len(all)-1].Duty
+	}
 	d.press(ui.Cmd, ui.KeyN)
 	d.press(0, ui.KeyEnter)
 	if n := len(d.world.Services().Whales.Whales()); n != 7 {
@@ -115,6 +121,57 @@ func TestNewWhaleOnlyAsksForAName(t *testing.T) {
 	d.press(0, ui.KeyEnter)
 	if !d.HasText("你好") {
 		t.Error("建完应当能直接说话")
+	}
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("对账员")
+	d.press(0, ui.KeyTab)
+	d.Type("每个月对账")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "对账员") || duty() != "每个月对账" {
+		t.Errorf("在 %q，职责是 %q", got, duty())
+	}
+}
+
+// 空对话里三句能点的话照职责来，点了写进输入框，不替你发。右栏一开始就有。
+func TestNewbornOffersAFirstMove(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
+	if !d.HasText("它知道的和能用的") {
+		t.Error("还没说过话就没有右栏")
+	}
+	say := whales.Starters("陪我练英语口语")[2]
+	d.tap(t, say)
+	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
+		t.Errorf("输入框里是 %q，应当是 %q", got, say)
+	}
+	if d.holds() != "跟Coach说" {
+		t.Errorf("焦点在 %q", d.holds())
+	}
+	if n := len(d.world.Services().Conversations.Entries(fake.Newborn, 0, 9)); n != 0 {
+		t.Error("点一下就发出去了")
+	}
+}
+
+// 职责在右栏里点一下就能改，菜单里那一项名字和职责都能改。
+func TestDutyCanBeChanged(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}})
+	now := func() whales.Whale { return d.win.Roster.Peek(fake.Keeper) }
+	d.tap(t, "职责：盯着夜里的构建")
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("盯着构建和备份")
+	d.press(0, ui.KeyEnter)
+	if now().Duty != "盯着构建和备份" || now().Name != "守夜人" || !d.HasText("盯着构建和备份") {
+		t.Errorf("改成了 %+v", now())
+	}
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if !d.HasText("编辑「守夜人」") {
+		t.Errorf("标题不对：%q", d.Texts())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("值班员")
+	d.press(0, ui.KeyEnter)
+	if now().Duty != "盯着构建和备份" || now().Name != "值班员" {
+		t.Errorf("改成了 %+v", now())
 	}
 }
 
