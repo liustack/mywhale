@@ -4709,6 +4709,24 @@ func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
 }
 
+// NoticesNotShowing says "Off in macOS"
+// in the language the app shows.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func NoticesNotShowing() string {
+	return Catalog.Say("noticesNotShowing", nil)
+}
+
+// NoticesNotShowing says "Off in macOS"
+// in the language of msgs.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func (msgs Messages) NoticesNotShowing() string {
+	return Catalog.Format(msgs.locale, "noticesNotShowing", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //
@@ -5921,6 +5939,24 @@ func (msgs Messages) ConnectorsTools(count int) string {
 	return Catalog.Format(msgs.locale, "connectorsTools", map[string]any{"count": count})
 }
 
+// ConnectorsFewerTools says "Tools missing"
+// in the language the app shows.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func ConnectorsFewerTools() string {
+	return Catalog.Say("connectorsFewerTools", nil)
+}
+
+// ConnectorsFewerTools says "Tools missing"
+// in the language of msgs.
+//
+// A few words beside Connectors or Browser in the sidebar of Settings, when
+// some tools cannot be used.
+func (msgs Messages) ConnectorsFewerTools() string {
+	return Catalog.Format(msgs.locale, "connectorsFewerTools", nil)
+}
+
 // ConnectorsTrying says "Testing"
 // in the language the app shows.
 //
@@ -6995,6 +7031,24 @@ func (msgs Messages) BrowserUnaskedCount(count int) string {
 	return Catalog.Format(msgs.locale, "browserUnaskedCount", map[string]any{"count": count})
 }
 
+// BrowserToolsJoin says "{a}, {b}"
+// in the language the app shows.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func BrowserToolsJoin(a string, b string) string {
+	return Catalog.Say("browserToolsJoin", map[string]any{"a": a, "b": b})
+}
+
+// BrowserToolsJoin says "{a}, {b}"
+// in the language of msgs.
+//
+// Joins the quoted names of tools, one by one, before “won’t ask
+// first”.
+func (msgs Messages) BrowserToolsJoin(a string, b string) string {
+	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
+}
+
 // BrowserUnaskedMore says "They can also send forms, post and order. To see it first, set them back to Ask First below."
 // in the language the app shows.
 //
@@ -8067,7 +8121,7 @@ func (msgs Messages) FoldersThroughOne(name string) string {
 	return Catalog.Format(msgs.locale, "foldersThroughOne", map[string]any{"name": name})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language the app shows.
 //
 // Under a folder. names is a list of whales.
@@ -8075,7 +8129,7 @@ func FoldersThroughSome(names string) string {
 	return Catalog.Say("foldersThroughSome", map[string]any{"names": names})
 }
 
-// FoldersThroughSome says "Added when you gave it to {names}. Deleting all of them removes it too."
+// FoldersThroughSome says "Added for {names}. Goes when all of them are deleted."
 // in the language of msgs.
 //
 // Under a folder. names is a list of whales.

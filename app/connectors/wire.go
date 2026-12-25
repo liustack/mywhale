@@ -2,13 +2,14 @@ package connectors
 
 import (
 	"encoding/json"
-	"errors"
 	"maps"
 	"net/url"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/liustack/mywhale/locales"
 )
 
 // words 把一行命令拆成一格一格，引号里的空格不拆，反斜杠让后面那个字照原样。
@@ -70,9 +71,14 @@ func secretive(name string) bool { return secretWords.MatchString(name) }
 var shortName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 var (
-	errSeveral = errors.New("这段配置里不止一个连接器，一次粘一个")
-	errUnknown = errors.New("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令")
+	errSeveral error = &unread{locales.ConnectorFormSeveral}
+	errUnknown error = &unread{locales.ConnectorFormUnknown}
 )
+
+// unread 是粘进来的一段认不了的原因，要显示的时候才照界面的语言写成句子。
+type unread struct{ say func() string }
+
+func (e *unread) Error() string { return e.say() }
 
 // holder 是文档里占位子的那一截，要用户换成自己的。
 // i18n: 认说明里留着等人填的那一格

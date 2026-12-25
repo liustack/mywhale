@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -170,15 +171,15 @@ func (f *form) paste(text string) bool {
 
 // source 是新接时的第一格：对方给的配置粘在这里，底下几格就自己填好。
 func (f *form) source() {
-	kit.Slot("配置", "", func() {
+	kit.Slot(locales.ConnectorFormConfig(), "", func() {
 		ui.Show(f.known, func() {
 			ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 				kit.Icon("checkmark.circle", theme.IconBar, theme.Secondary)
-				ui.Text("照配置填好了，看看下面对不对").Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
-				kit.SmallButton("换一段", func() { f.known.Set(false) })
+				ui.Text(locales.ConnectorFormFilled()).Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
+				kit.SmallButton(locales.ConnectorFormOther(), func() { f.known.Set(false) })
 			})
 		}, func() {
-			kit.Area(f.config, "把对方给的配置粘在这里", theme.AreaMiddle).OnPaste(func(text string) bool {
+			kit.Area(f.config, locales.ConnectorFormPaste(), theme.AreaMiddle).OnPaste(func(text string) bool {
 				if f.paste(text) {
 					return true
 				}
@@ -186,8 +187,8 @@ func (f *form) source() {
 					f.failed.Set(errUnknown.Error())
 				}
 				return false
-			}).Label("配置").AutoFocus()
-			ui.Text("对方的安装说明里带花括号的那一段，整段粘进来。没有就自己填下面几格。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
+			}).Label(locales.ConnectorFormConfig()).AutoFocus()
+			ui.Text(locales.ConnectorFormPasteDetail()).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
 	})
 	// 拖进来的、一个字一个字打的，凑成一段能认的也算。
@@ -209,12 +210,12 @@ func (f *form) dialog(done func(id int64)) {
 			return
 		}
 		id, was, now := f.id, f.was, f.definition()
-		c.ToastAction("刚才填的没存", "接着填", func() { f.start(id, was, now) })
+		c.ToastAction(locales.ConnectorFormUnsaved(), locales.ConnectorFormResume(), func() { f.start(id, was, now) })
 	})
 	kit.Dialog(f.open, theme.EditorWidth, func(panel ui.Element) {
-		title, verb := "新连接器", "创建并试连"
+		title, verb := locales.ConnectorFormNew(), locales.ConnectorFormCreate()
 		if f.id != 0 {
-			title, verb = "编辑「"+kit.Fold(f.was.Title, 20)+"」", "存储并试连"
+			title, verb = locales.CommonEditTitle(kit.Fold(f.was.Title, 20)), locales.ConnectorFormSave()
 		}
 		save := func() {
 			id, err := f.id, error(nil)
@@ -241,36 +242,38 @@ func (f *form) dialog(done func(id int64)) {
 			if f.id == 0 {
 				f.source()
 			}
-			kit.Slot("名字", "", func() {
-				field := kit.Field(f.title, "比如 任务清单").OnPaste(f.paste).OnSubmit(save)
-				field.Label("名字").Style(s.Width(s.Fill))
+			kit.Slot(locales.CommonFieldName(), "", func() {
+				field := kit.Field(f.title, locales.ConnectorFormNameHint()).OnPaste(f.paste).OnSubmit(save)
+				field.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
 				if f.id != 0 {
 					field.AutoFocus()
 				}
 				f.raise = func() { field.Focus() }
 			})
-			kit.Slot("在哪", "", func() {
-				ui.Row().Children(func() { kit.Segments(f.way, "在哪", "一个网址", "这台电脑上的程序") })
+			kit.Slot(locales.ConnectorFormWhere(), "", func() {
+				ui.Row().Children(func() {
+					kit.Segments(f.way, locales.ConnectorFormWhere(), locales.ConnectorFormWeb(), locales.ConnectorFormLocal())
+				})
 			})
 			ui.Show(web, func() {
-				kit.Slot("网址", "", func() {
-					kit.Field(f.url, "https://").OnPaste(f.paste).OnSubmit(save).Label("网址").Style(s.Width(s.Fill))
+				kit.Slot(locales.ConnectorFormAddress(), "", func() {
+					kit.Field(f.url, "https://").OnPaste(f.paste).OnSubmit(save).Label(locales.ConnectorFormAddress()).Style(s.Width(s.Fill))
 				})
 			}, func() {
-				kit.Slot("命令", "整行照抄。它用你的身份在这台电脑上跑。", func() {
-					kit.Field(f.command, "npx -y …").OnPaste(f.paste).OnSubmit(save).Label("命令").Style(s.Width(s.Fill))
+				kit.Slot(locales.ConnectorFormCommand(), locales.ConnectorFormCommandDetail(), func() {
+					kit.Field(f.command, "npx -y …").OnPaste(f.paste).OnSubmit(save).Label(locales.ConnectorFormCommand()).Style(s.Width(s.Fill))
 				})
 			})
 			f.cells(web, save)
 			kit.More(f.more, func() {
-				kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
-					kit.Field(f.name, "比如 issues").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+				kit.Slot(locales.CommonFieldShortName(), locales.CommonShortNameHint(), func() {
+					kit.Field(f.name, locales.ConnectorFormShortHint()).OnSubmit(save).Label(locales.CommonFieldShortName()).Style(s.Width(s.Fill))
 				})
 			})
 		})
 		kit.Wrong(f.failed)
 		kit.Choices(func() {
-			kit.Button("取消", kit.Plain, func() { f.open.Set(false) })
+			kit.Button(locales.CommonCancel(), kit.Plain, func() { f.open.Set(false) })
 			kit.Button(verb, kit.Prominent, save).Disabled(func() bool {
 				at := f.command.Get()
 				if web() {
@@ -284,25 +287,25 @@ func (f *form) dialog(done func(id int64)) {
 
 // cells 是密钥和别的几格。密钥读不回来，存过的写明存着，空着就是不改。
 func (f *form) cells(web func() bool, save func()) {
-	kit.Slot("密钥", "对方要的才填。勾上「保密」的存进这台 Mac 的钥匙串，存好以后这里也看不到。", func() {
+	kit.Slot(locales.ConnectorFormSecrets(), locales.ConnectorFormSecretsDetail(), func() {
 		ui.For(f.values, func(v *value) int64 { return v.key }, func(v *value) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				name := kit.Field(v.name, "名称").OnChange(func() {
+				name := kit.Field(v.name, locales.ConnectorFormSecretName()).OnChange(func() {
 					if !v.decided {
 						v.secret.Set(secretive(v.name.Peek()))
 					}
 				}).OnSubmit(save)
-				name.Label("名称").Style(s.Width(theme.Pt(theme.SecretName)), s.Shrink(0))
+				name.Label(locales.ConnectorFormSecretName()).Style(s.Width(theme.Pt(theme.SecretName)), s.Shrink(0))
 				content := kit.Field(v.value, "").Password(v.secret.Get).Placeholder(func() string {
 					switch {
 					case v.secret.Get() && f.stored[strings.TrimSpace(v.name.Get())]:
-						return "已经存着，空着就不改"
+						return locales.ConnectorFormSecretKept()
 					case v.held:
-						return "换成你自己的，填在这里"
+						return locales.ConnectorFormSecretYours()
 					}
-					return "内容"
+					return locales.ConnectorFormSecretValue()
 				}).OnSubmit(save)
-				content.Label(func() string { return v.name.Get() + " 的内容" }).Style(s.Grow(1), s.MinWidth(0))
+				content.Label(func() string { return locales.ConnectorFormSecretValueOf(v.name.Get()) }).Style(s.Grow(1), s.MinWidth(0))
 				if v.next {
 					v.next = false
 					if blank(v.name.Peek()) {
@@ -311,21 +314,21 @@ func (f *form) cells(web func() bool, save func()) {
 						content.AutoFocus()
 					}
 				}
-				kit.Check(v.secret, "保密", func() { v.decided = true })
-				kit.IconButton("minus.circle", "去掉这一格", func() {
+				kit.Check(v.secret, locales.ConnectorFormSecret(), func() { v.decided = true })
+				kit.IconButton("minus.circle", locales.ConnectorFormSecretRemove(), func() {
 					f.values.Set(slices.DeleteFunc(slices.Clone(f.values.Peek()), func(o *value) bool { return o == v }))
 				})
 			})
 		})
 		ui.Row().Children(func() {
-			kit.SmallButton("加一个", func() {
+			kit.SmallButton(locales.ConnectorFormSecretAdd(), func() {
 				v := f.value(Value{}, false)
 				if ui.Untrack(web) && len(f.values.Peek()) == 0 {
 					v = f.value(Value{Name: "Authorization", Secret: true}, false)
 				}
 				v.next = true
 				f.values.Set(append(slices.Clone(f.values.Peek()), v))
-			}).Label("加一个密钥")
+			}).Label(locales.ConnectorFormSecretAddLabel())
 		})
 	})
 }

@@ -1309,3 +1309,30 @@ func TestLanguageChangesAtOnce(t *testing.T) {
 		t.Errorf("没换回中文，标题 %q：%q", title, d.Texts())
 	}
 }
+
+// 上限那一格中文按万填，英文按百万填。页面开着换了语言，格子里的数要跟着换，
+// 不然离开那一格时旧的数会按新单位存下去，上限一下大了一百倍。
+func TestLimitFieldsFollowTheLanguage(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900})
+	purse := d.world.Services().Spending
+	was, _ := purse.Limits()
+	for _, c := range []struct{ tag, field, holds string }{
+		{"en", "One task, in million tokens", "5"},
+		{"zh-CN", "一件长活，万 token", "500"},
+	} {
+		d.SetLocale(c.tag)
+		d.Advance(settle)
+		a, ok := d.AccessByRole(ui.RoleTextField, c.field)
+		if !ok || a.Value != c.holds {
+			t.Fatalf("%s 的格子里是「%s」，应当是「%s」", c.tag, a.Value, c.holds)
+		}
+		if err := d.Focus(c.field); err != nil {
+			t.Fatal(err)
+		}
+		d.Key(0, ui.KeyEnter)
+		d.Advance(settle)
+		if now, _ := purse.Limits(); now != was {
+			t.Fatalf("%s 按了回车，上限成了 %+v，原来是 %+v", c.tag, now, was)
+		}
+	}
+}

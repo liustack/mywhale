@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -38,7 +39,7 @@ func (p *pen) fresh() { p.start(0, Text{}, Text{}) }
 func (p *pen) edit(id int64) {
 	t, err := p.lib.Text(id)
 	if err != nil {
-		kit.Tell("打不开", err)
+		kit.Tell(locales.SkillFormNotOpened(), err)
 		return
 	}
 	p.start(id, t, t)
@@ -81,12 +82,12 @@ func (p *pen) dialog(done func(id int64)) {
 			return
 		}
 		id, was, now := p.id, p.was, p.text()
-		c.ToastAction("刚才写的没存", "接着写", func() { p.start(id, was, now) })
+		c.ToastAction(locales.SkillFormUnsaved(), locales.SkillFormResume(), func() { p.start(id, was, now) })
 	})
 	kit.Dialog(p.open, theme.EditorWidth, func(panel ui.Element) {
-		title, verb := "新技能", "创建"
+		title, verb := locales.SkillFormNew(), locales.CommonCreate()
 		if p.id != 0 {
-			title, verb = "编辑「"+kit.Fold(p.was.Title, 20)+"」", "存储"
+			title, verb = locales.CommonEditTitle(kit.Fold(p.was.Title, 20)), locales.CommonSave()
 		}
 		save := func() {
 			id, err := p.id, error(nil)
@@ -109,25 +110,25 @@ func (p *pen) dialog(done func(id int64)) {
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 		kit.Fields(panel, title, func() {
-			kit.Slot("名字", "", func() {
-				kit.Field(p.title, "比如 周报").OnSubmit(save).Label("名字").AutoFocus().Style(s.Width(s.Fill))
+			kit.Slot(locales.CommonFieldName(), "", func() {
+				kit.Field(p.title, locales.SkillFormNameHint()).OnSubmit(save).Label(locales.CommonFieldName()).AutoFocus().Style(s.Width(s.Fill))
 			})
-			kit.Slot("什么时候用", "鲸鱼只凭这一句决定要不要翻开它，说清楚是哪种事。", func() {
-				kit.Area(p.when, "比如 写周报，或者汇总一周进展的时候", theme.AreaShort).OnSubmit(save).Label("什么时候用")
+			kit.Slot(locales.SkillFormWhen(), locales.SkillFormWhenDetail(), func() {
+				kit.Area(p.when, locales.SkillFormWhenHint(), theme.AreaShort).OnSubmit(save).Label(locales.SkillFormWhen())
 			})
-			kit.Slot("怎么做", "", func() {
-				kit.Area(p.body, "一步一步写。能用 Markdown", theme.AreaTall).OnSubmit(save).Label("怎么做")
+			kit.Slot(locales.SkillFormHow(), "", func() {
+				kit.Area(p.body, locales.SkillFormHowHint(), theme.AreaTall).OnSubmit(save).Label(locales.SkillFormHow())
 			})
 			p.enclosed()
 			kit.More(p.more, func() {
-				kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
-					kit.Field(p.name, "比如 weekly-report").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+				kit.Slot(locales.CommonFieldShortName(), locales.CommonShortNameHint(), func() {
+					kit.Field(p.name, locales.SkillFormShortHint()).OnSubmit(save).Label(locales.CommonFieldShortName()).Style(s.Width(s.Fill))
 				})
 			})
 		})
 		kit.Wrong(p.failed)
 		kit.Choices(func() {
-			kit.Button("取消", kit.Plain, func() { p.open.Set(false) })
+			kit.Button(locales.CommonCancel(), kit.Plain, func() { p.open.Set(false) })
 			kit.Button(verb, kit.Prominent, save).Disabled(func() bool { return blank(p.title.Get()) || blank(p.when.Get()) || blank(p.body.Get()) })
 		})
 	})
@@ -139,7 +140,7 @@ func (p *pen) enclosed() {
 	if p.pick == nil && len(p.files.Peek()) == 0 {
 		return
 	}
-	kit.Slot("随带的文件", "", func() {
+	kit.Slot(locales.SkillFormFiles(), "", func() {
 		ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
 			kit.Panel(func() {
 				kit.Rows(func() []string {
@@ -160,7 +161,7 @@ func (p *pen) enclosed() {
 			return
 		}
 		ui.Row().Children(func() {
-			kit.SmallButton("添加文件…", func() {
+			kit.SmallButton(locales.SkillFormAddFiles(), func() {
 				go func() {
 					paths := p.pick()
 					c.Post(func() { p.enclose(paths) })
@@ -176,7 +177,7 @@ func (p *pen) enclose(paths []string) {
 	for _, path := range paths {
 		content, err := os.ReadFile(path)
 		if err != nil {
-			p.failed.Set("读不了「" + filepath.Base(path) + "」")
+			p.failed.Set(locales.SkillFormFileUnreadable(filepath.Base(path)))
 			continue
 		}
 		f := File{Path: filepath.Base(path), Content: content}

@@ -1413,6 +1413,10 @@
   "@noticesOpenSystem": {
     "description": "Button."
   },
+  "noticesNotShowing": "Off in macOS",
+  "@noticesNotShowing": {
+    "description": "A few words beside Notifications in the sidebar of Settings, when macOS does not let mywhale notify."
+  },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."
@@ -1827,6 +1831,10 @@
       }
     }
   },
+  "connectorsFewerTools": "Tools missing",
+  "@connectorsFewerTools": {
+    "description": "A few words beside Connectors or Browser in the sidebar of Settings, when some tools cannot be used."
+  },
   "connectorsTrying": "Testing",
   "@connectorsTrying": {
     "description": "Beside a connector that is being tested."
@@ -2148,6 +2156,18 @@
       }
     }
   },
+  "browserToolsJoin": "{a}, {b}",
+  "@browserToolsJoin": {
+    "description": "Joins the quoted names of tools, one by one, before “won’t ask first”.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
   "browserUnaskedMore": "They can also send forms, post and order. To see it first, set them back to Ask First below.",
   "@browserUnaskedMore": {
     "description": "Below that line."
@@ -2451,7 +2471,7 @@
       }
     }
   },
-  "foldersThroughSome": "Added when you gave it to {names}. Deleting all of them removes it too.",
+  "foldersThroughSome": "Added for {names}. Goes when all of them are deleted.",
   "@foldersThroughSome": {
     "description": "Under a folder. names is a list of whales.",
     "placeholders": {
