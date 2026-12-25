@@ -55,6 +55,14 @@ func Page(sw Switch, pod func() []whales.Whale) *kit.Page {
 	}}
 }
 
+// Heaviest 是开了它最重的后果，写在开关底下。系统太旧开不了的，换成要多新。
+func Heaviest(u Use) string {
+	if !u.Supported {
+		return locales.ComputerTooOldMore(u.Needs)
+	}
+	return locales.ComputerWarning()
+}
+
 // facts 是打开之前要知道的几件事，后果最重的排第一。
 func facts(u Use) {
 	if u.RunsCode {

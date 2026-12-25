@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
@@ -23,8 +24,10 @@ type item struct {
 	why   string // 有话要说时换成它：没生效、连不上、正在写
 	short string // 收成一行时怎么说它，接在名字后面
 	raw   string // 系统给的原话
+	heavy string // 开了它最重的后果，一直写着，关着的时候也在
 
 	on, busy, bad bool
+	locked        bool // 开关拨不动
 	waits         bool // 在等你
 
 	set  func(on bool) error // 开关，nil 就没有
@@ -37,6 +40,7 @@ func (x item) under() string { return cmp.Or(x.why, x.about) }
 // hand 是一头鲸鱼的技能，或者它的连接器。
 type hand struct {
 	drafts []item
+	own    []item // 应用自带的，没开过也在
 	all    []item // 应用里有的每一个，关着的也在
 	// strangers 是别人放在它文件夹里的，应用不认识也不动，但是鲸鱼读得到。
 	strangers []string
@@ -44,7 +48,7 @@ type hand struct {
 
 // held 是开着几个。
 func (h hand) held() (n int) {
-	for _, x := range h.all {
+	for _, x := range slices.Concat(h.own, h.all) {
 		if x.on {
 			n++
 		}
@@ -145,33 +149,65 @@ func (w *Window) toDraft(d skills.Draft) {
 	w.show(d.Whale, 0)
 }
 
-// toolsOf 是一头鲸鱼的连接器。只能在视图里叫。
+// 自带的两样没有自己的编号：浏览器头一次打开才建，操作电脑根本不是连接器。
+const browserItem, computerItem int64 = -1, -2
+
+// toolsOf 是一头鲸鱼的连接器。自带的两样固定在最前面。只能在视图里叫。
 func (w *Window) toolsOf(whale int64) func() hand {
 	type now struct {
-		all  []connectors.Connector
-		uses []connectors.Use
+		all     []connectors.Connector
+		uses    []connectors.Use
+		browser connectors.Browser
 	}
-	rack := w.sv.Connectors
-	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale)} })
+	rack, sw := w.sv.Connectors, w.sv.Computer
+	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale), rack.Browser(whale)} })
+	hands := kit.Follow(sw.Watch, func() computer.Use { return sw.Computer(whale) })
 	return func() hand {
+		got, u := at.Get(), hands.Get()
+		browser := item{id: browserItem, name: locales.SettingsBrowser(), heavy: connectors.Heaviest(got.browser), do: func() { w.visit(PaneBrowser, 0) },
+			set: func(on bool) error { return rack.SetBrowser(whale, on) }}
+		screen := item{id: computerItem, name: locales.SettingsComputer(), heavy: computer.Heaviest(u), on: u.On, locked: !u.Supported,
+			do: func() { w.visit(PaneComputer, 0) }, set: func(on bool) error { return sw.Set(whale, on) }}
+		if u.Pending { // 关掉也要等，换上之前它还动得了
+			screen.why = kit.NextTalk()
+		}
 		var out hand
-		got := at.Get()
 		for _, c := range got.all {
 			x := item{id: c.ID, name: c.Title, do: func() { w.visit(PaneConnectors, c.ID) },
 				set: func(on bool) error { return rack.SetForWhale(c.ID, whale, on) }}
 			if c.Browser {
-				x.set = func(on bool) error { return rack.SetBrowser(whale, on) }
-			}
-			if n := len(c.Tools); n > 0 {
-				x.about = locales.HandToolCount(n)
+				x = browser
 			}
 			if i := slices.IndexFunc(got.uses, func(u connectors.Use) bool { return u.Connector == c.ID }); i >= 0 {
 				x.tell(c, got.uses[i])
 			}
+			if c.Browser {
+				browser = x
+				continue
+			}
+			x.about = toolCount(c.Tools)
 			out.all = append(out.all, x)
 		}
+		out.own = []item{browser, screen}
 		return out
 	}
+}
+
+// toolCount 说一个连接器有几个工具，几个是想用就用的。
+func toolCount(all []connectors.Tool) string {
+	if len(all) == 0 {
+		return ""
+	}
+	direct := 0
+	for _, t := range all {
+		if t.Tier == connectors.ToolDirect {
+			direct++
+		}
+	}
+	if direct == 0 {
+		return locales.HandToolCount(len(all))
+	}
+	return locales.HandToolsDirect(locales.HandToolCount(len(all)), direct)
 }
 
 // tell 说一个连接器在这头鲸鱼这里怎么样。好好的就什么都不说。

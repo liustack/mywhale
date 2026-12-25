@@ -470,7 +470,16 @@ func (k rack) SetBrowser(whale int64, on bool) error {
 			return k.SetForWhale(c.ID, whale, on)
 		}
 	}
-	return errNotFound
+	if !on {
+		return nil
+	}
+	k.w.mu.Lock() // 头一次打开才有它
+	k.w.extras.plugs = append(k.w.extras.plugs, browserPlug())
+	k.w.mu.Unlock()
+	if err := k.SetForWhale(browserID, whale, true); err != nil {
+		return err
+	}
+	return k.Try(browserID)
 }
 
 const noChrome = "这台电脑没装 Google Chrome"
@@ -515,6 +524,20 @@ func (c control) Set(whale int64, on bool) error {
 
 func (c control) OpenSettings(computer.Permission) error { return nil }
 
+func tool(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
+	return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}
+}
+
+const browserID = 1101
+
+// browserPlug 是自带的浏览器，还没试过。
+func browserPlug() connectors.Connector {
+	return connectors.Connector{ID: browserID, Browser: true, Trial: connectors.Untried,
+		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
+		Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
+			tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}}
+}
+
 // seedExtras 把每种状态都摆一个：在用、在等、没拿到，连得上、正在试、连不上、掉了线。
 func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
@@ -539,14 +562,10 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1052, Whale: Practice, Hint: "怎么归类错句", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
 	}
 
-	tool := func(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
-		return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}
-	}
+	used := browserPlug()
+	used.Trial, used.Tried = connectors.Works, ago(day)
 	w.extras.plugs = []connectors.Connector{
-		{ID: 1101, Browser: true, Trial: connectors.Works, Tried: ago(day),
-			Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
-			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
-				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, connectors.ToolOff), tool("browser_file_upload", "Upload one or multiple files", false, connectors.ToolOff)}},
+		used,
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "待办清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
 			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, connectors.ToolDirect), tool("create_issue", "Create an issue", false, connectors.ToolAsk), tool("delete_issue", "Delete an issue for good", false, connectors.ToolOff)}},

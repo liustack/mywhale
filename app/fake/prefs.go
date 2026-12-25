@@ -4,7 +4,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/tasks"
@@ -25,7 +24,7 @@ func (w *World) AgeSystem()      { w.pref(func() { w.extras.prefs.old = true }) 
 func (w *World) Bare() {
 	w.pref(func() {
 		w.extras.skills, w.extras.drafts, w.folders, w.tasks = nil, nil, nil, nil
-		w.extras.plugs = slices.DeleteFunc(w.extras.plugs, func(c connectors.Connector) bool { return !c.Browser })
+		w.extras.plugs = nil
 	})
 }
 

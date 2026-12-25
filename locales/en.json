@@ -886,6 +886,14 @@
   "@handNoConnectorsDetail": {
     "description": "Below that title."
   },
+  "handBuiltIn": "Built In",
+  "@handBuiltIn": {
+    "description": "Heading over the browser and computer use, in a whale’s connectors."
+  },
+  "handConnected": "Connected",
+  "@handConnected": {
+    "description": "Heading over the connectors you added yourself."
+  },
   "handNewSkill": "New Skill…",
   "@handNewSkill": {
     "description": "Button."
@@ -951,6 +959,18 @@
   "@handToolCount": {
     "description": "Under a connector.",
     "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "handToolsDirect": "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}",
+  "@handToolsDirect": {
+    "description": "Under a connector: how many tools, and how many of them a whale uses without asking. tools is handToolCount.",
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      },
       "count": {
         "type": "int"
       }
@@ -2211,6 +2231,10 @@
   "computerHelperMore": "That’s the name you’ll see in System Settings.",
   "@computerHelperMore": {
     "description": "Below that line."
+  },
+  "computerWarning": "Sees your screen, clicks and types. Once you say yes to an app, it does anything there without asking",
+  "@computerWarning": {
+    "description": "Under the switch for computer use in a whale’s connectors: the gravest thing about turning it on."
   },
   "computerOpen": "Open",
   "@computerOpen": {

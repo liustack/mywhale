@@ -63,7 +63,7 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 
 // loudest 是最该先说的那一样：等你的，没成的，正在弄的。都好好的就是零值。
 func (h hand) loudest() item {
-	all := slices.DeleteFunc(slices.Concat(h.drafts, h.all), func(x item) bool { return x.short == "" })
+	all := slices.DeleteFunc(slices.Concat(h.drafts, h.own, h.all), func(x item) bool { return x.short == "" })
 	for _, is := range []func(x item) bool{
 		func(x item) bool { return x.waits }, func(x item) bool { return x.bad }, func(x item) bool { return x.busy },
 	} {
@@ -132,8 +132,8 @@ func (w *Window) handPage(words handWords, at Pane, now func() hand, icon string
 			})
 		}
 	}
-	drafts, all := func() []item { return now().drafts }, func() []item { return now().all }
-	bare := func() bool { h := now(); return len(h.drafts)+len(h.all)+len(h.strangers) == 0 }
+	drafts, own, all := func() []item { return now().drafts }, func() []item { return now().own }, func() []item { return now().all }
+	bare := func() bool { h := now(); return len(h.drafts)+len(h.own)+len(h.all)+len(h.strangers) == 0 }
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(words.page).Children(func() {
 		ui.Show(bare, func() {
 			kit.Blank(icon, words.none, words.what, func() {
@@ -143,13 +143,20 @@ func (w *Window) handPage(words handWords, at Pane, now func() hand, icon string
 			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
 				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Group(locales.HandDrafts(), "", rows(drafts)) })
-				ui.Show(func() bool { return len(all()) > 0 }, func() {
-					kit.Group("", locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name), rows(all))
-				}, func() {
-					kit.Group("", words.what, func() {
-						kit.Line(words.fresh, theme.Row, func() { w.visit(at, 0) }, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+				fresh := func() {
+					kit.Line(words.fresh, theme.Row, func() { w.visit(at, 0) }, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+				}
+				only := func() string { return locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name) }
+				if len(ui.Untrack(own)) > 0 { // 有没有自带的看是哪一页，不会变
+					kit.Group(locales.HandBuiltIn(), "", rows(own))
+					kit.Group(locales.HandConnected(), only(), func() {
+						rows(all)()
+						ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Rule(theme.MD) })
+						fresh()
 					})
-				})
+				} else {
+					ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Group("", only(), rows(all)) }, func() { kit.Group("", words.what, fresh) })
+				}
 				ui.Show(func() bool { return len(now().strangers) > 0 }, func() {
 					kit.Group(locales.HandForeign(), locales.HandForeignDetail(), func() {
 						kit.Rows(func() []string { return now().strangers }, theme.MD, func(name string) {
@@ -176,8 +183,15 @@ func (w *Window) handRow(now func() item) {
 				do()
 			}
 		}, func() {
-			kit.Two(func() { ui.Text(x.name).Style(theme.Body, theme.OneLine) }, func() { state(now, func() string { return now().under() }) })
-		}).Style(s.Padding(theme.SM, right, theme.SM, theme.MD)).Description(func() string { return now().under() }).Tooltip(func() string { return now().raw })
+			kit.Two(func() { ui.Text(x.name).Style(theme.Body, theme.OneLine) }, func() {
+				state(now, func() string { return now().under() })
+				ui.DynamicOn(func() string { return now().heavy }, func(heavy string) {
+					if heavy != "" {
+						ui.Text(heavy).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.MinWidth(0))
+					}
+				})
+			})
+		}).Style(s.Padding(theme.SM, right, theme.SM, theme.MD)).Description(func() string { return kit.Say(now().under(), now().heavy) }).Tooltip(func() string { return now().raw })
 		if x.menu != nil {
 			open := func(m *ui.Menu) { ui.Untrack(now).menu(m) }
 			row.ContextMenu(open)
@@ -189,7 +203,7 @@ func (w *Window) handRow(now func() item) {
 			return
 		}
 		ui.Row().Style(s.Position(s.Absolute), s.Right(theme.MD), s.Top(0), s.Height(theme.Pt(theme.RowTall)), s.Align(s.Center)).Children(func() {
-			kit.Switch(func() bool { return now().on }, x.name, func(on bool) error { return ui.Untrack(now).set(on) })
+			kit.Switch(func() bool { return now().on }, x.name, func(on bool) error { return ui.Untrack(now).set(on) }).Disabled(func() bool { return now().locked })
 		})
 	})
 }

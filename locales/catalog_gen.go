@@ -2783,6 +2783,38 @@ func (msgs Messages) HandNoConnectorsDetail() string {
 	return Catalog.Format(msgs.locale, "handNoConnectorsDetail", nil)
 }
 
+// HandBuiltIn says "Built In"
+// in the language the app shows.
+//
+// Heading over the browser and computer use, in a whale’s connectors.
+func HandBuiltIn() string {
+	return Catalog.Say("handBuiltIn", nil)
+}
+
+// HandBuiltIn says "Built In"
+// in the language of msgs.
+//
+// Heading over the browser and computer use, in a whale’s connectors.
+func (msgs Messages) HandBuiltIn() string {
+	return Catalog.Format(msgs.locale, "handBuiltIn", nil)
+}
+
+// HandConnected says "Connected"
+// in the language the app shows.
+//
+// Heading over the connectors you added yourself.
+func HandConnected() string {
+	return Catalog.Say("handConnected", nil)
+}
+
+// HandConnected says "Connected"
+// in the language of msgs.
+//
+// Heading over the connectors you added yourself.
+func (msgs Messages) HandConnected() string {
+	return Catalog.Format(msgs.locale, "handConnected", nil)
+}
+
 // HandNewSkill says "New Skill…"
 // in the language the app shows.
 //
@@ -3023,6 +3055,24 @@ func HandToolCount(count int) string {
 // Under a connector.
 func (msgs Messages) HandToolCount(count int) string {
 	return Catalog.Format(msgs.locale, "handToolCount", map[string]any{"count": count})
+}
+
+// HandToolsDirect says "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}"
+// in the language the app shows.
+//
+// Under a connector: how many tools, and how many of them a whale uses
+// without asking. tools is handToolCount.
+func HandToolsDirect(tools string, count int) string {
+	return Catalog.Say("handToolsDirect", map[string]any{"tools": tools, "count": count})
+}
+
+// HandToolsDirect says "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}"
+// in the language of msgs.
+//
+// Under a connector: how many tools, and how many of them a whale uses
+// without asking. tools is handToolCount.
+func (msgs Messages) HandToolsDirect(tools string, count int) string {
+	return Catalog.Format(msgs.locale, "handToolsDirect", map[string]any{"tools": tools, "count": count})
 }
 
 // HandTrying says "Testing"
@@ -7167,6 +7217,24 @@ func ComputerHelperMore() string {
 // Below that line.
 func (msgs Messages) ComputerHelperMore() string {
 	return Catalog.Format(msgs.locale, "computerHelperMore", nil)
+}
+
+// ComputerWarning says "Sees your screen, clicks and types. Once you say yes to an app, it does anything there without asking"
+// in the language the app shows.
+//
+// Under the switch for computer use in a whale’s connectors: the gravest
+// thing about turning it on.
+func ComputerWarning() string {
+	return Catalog.Say("computerWarning", nil)
+}
+
+// ComputerWarning says "Sees your screen, clicks and types. Once you say yes to an app, it does anything there without asking"
+// in the language of msgs.
+//
+// Under the switch for computer use in a whale’s connectors: the gravest
+// thing about turning it on.
+func (msgs Messages) ComputerWarning() string {
+	return Catalog.Format(msgs.locale, "computerWarning", nil)
 }
 
 // ComputerOpen says "Open"

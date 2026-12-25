@@ -199,6 +199,96 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	}
 }
 
+// switchOf 是叫这个名字的开关。
+func (d *desk) switchOf(t *testing.T, name string) ui.AccessInfo {
+	t.Helper()
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleSwitch && a.Name == name {
+			return a
+		}
+	}
+	t.Fatalf("没有「%s」的开关，窗口里是 %q", name, d.Texts())
+	return ui.AccessInfo{}
+}
+
+func (d *desk) flip(t *testing.T, name string) {
+	t.Helper()
+	d.ClickAt(center(d.switchOf(t, name).Bounds))
+	d.Advance(50 * time.Millisecond)
+}
+
+// 浏览器和操作电脑固定在连接器那一页的最上面，没建过也在，后果写在开关底下，关着的时候就看得见。
+func TestTheBuiltInTwoAreAlwaysInHand(t *testing.T) {
+	const ask, sees = "点什么、填什么，每次先问你", "看得到你的屏幕，能点、能打字。答应一个应用，它在里面做什么都不再问"
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
+	d.tap(t, "连接器")
+	for _, want := range []string{"自带的", "接进来的", ask, sees, "新建连接器…", "开关只管「1.4 发版」这一头。"} {
+		if !d.HasText(want) {
+			t.Errorf("连接器那一页没写「%s」：%q", want, d.Texts())
+		}
+	}
+	sv := w.Services()
+	d.flip(t, "浏览器")
+	d.flip(t, "操作电脑")
+	if !sv.Connectors.Browser(fake.Release).On || !sv.Computer.Computer(fake.Release).On {
+		t.Errorf("拨开以后，浏览器是 %+v，操作电脑是 %+v", sv.Connectors.Browser(fake.Release), sv.Computer.Computer(fake.Release))
+	}
+	if sv.Connectors.Browser(fake.Main).On || sv.Computer.Computer(fake.Main).On {
+		t.Error("别的鲸鱼也开了")
+	}
+	d.Advance(time.Second)
+	// 开和关都要等换上，没换上之前照实写。
+	if !d.HasText("下次说话时生效") || !d.HasText(sees) {
+		t.Errorf("操作电脑没写什么时候生效：%q", d.Texts())
+	}
+	d.step(60)
+	d.Advance(time.Second)
+	if d.HasText("下次说话时生效") {
+		t.Errorf("换上了还写着：%q", d.Texts())
+	}
+	d.flip(t, "操作电脑")
+	d.Advance(time.Second)
+	if !d.HasText("下次说话时生效") || sv.Computer.Computer(fake.Release).On {
+		t.Error("关掉也要等换上，没写")
+	}
+	d.tidy(t)
+}
+
+// 有工具改成直接用了，浏览器底下那句跟着改口。普通的连接器也写着有几个直接用。
+func TestHandSaysWhatWontAsk(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, still: true})
+	d.tap(t, "连接器")
+	if !d.HasText("没连上") && !d.HasText("连不上") {
+		t.Errorf("待办清单在它这里掉了线，没说：%q", d.Texts())
+	}
+	rack := d.world.Services().Connectors
+	if err := rack.SetTool(1101, "browser_navigate", connectors.ToolDirect); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if !d.HasText("「打开网页」不会先问你") {
+		t.Errorf("浏览器底下还是老话：%q", d.Texts())
+	}
+	d = open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1100, w: theme.WindowWidth, still: true})
+	d.tap(t, "连接器")
+	if !d.HasText("3 个工具，1 个直接用") {
+		t.Errorf("待办清单没说有几个直接用：%q", d.Texts())
+	}
+}
+
+// 系统太旧，操作电脑拨不动，底下写着要多新。
+func TestTooOldForTheComputer(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.AgeSystem()
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
+	d.tap(t, "连接器")
+	if !d.switchOf(t, "操作电脑").Disabled || !d.HasText("要 macOS 14 或更新的。") {
+		t.Errorf("拨得动，或者没说要多新：%q", d.Texts())
+	}
+}
+
 // 写着的、没写成的草稿都在技能那一页，右栏那一行也说。
 func TestDraftsShowUpWithTheSkills(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}, h: 1100, w: theme.WindowWidth, still: true})
@@ -252,7 +342,7 @@ func TestEmptyHandLeadsToSettings(t *testing.T) {
 	d.win.Settings = func(p app.Pane, _ int64) { at = p }
 	d.Advance(time.Second)
 	d.tap(t, "技能")
-	d.tap(t, "新技能…")
+	d.tap(t, "新建技能…")
 	if at != app.PaneSkills {
 		t.Errorf("去的是设置的「%s」", at)
 	}

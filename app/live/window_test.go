@@ -439,3 +439,31 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 		d.shows("新建定时任务…") // 例行任务一件都没有，留着新建的那一行
 	})
 }
+
+// 从没开过浏览器的库里，在右栏一拨就开了。操作电脑也是，都只开给这一头。
+func TestTheBrowserOpensFromTheSidePanel(t *testing.T) {
+	window(t, func(d *desk) {
+		id, other := d.main(), d.NewWhale("阿白", "")
+		if n := len(d.sv.Connectors.Connectors()); n != 0 {
+			d.T.Fatalf("库里已经有 %d 个连接器", n)
+		}
+		d.press("连接器")
+		d.pass(time.Second)
+		for _, name := range []string{"浏览器", "操作电脑"} {
+			all := slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch || a.Name != name })
+			if len(all) != 1 {
+				d.T.Fatalf("「%s」的开关有 %d 个：%q", name, len(all), d.ui.Texts())
+			}
+			b := all[0].Bounds
+			d.ui.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+			d.pass(3 * time.Second)
+		}
+		if !d.sv.Connectors.Browser(id).On || !d.sv.Computer.Computer(id).On {
+			d.T.Errorf("拨开以后，浏览器 %+v，操作电脑 %+v", d.sv.Connectors.Browser(id), d.sv.Computer.Computer(id))
+		}
+		if d.sv.Connectors.Browser(other).On || d.sv.Computer.Computer(other).On {
+			d.T.Error("另一头也开了")
+		}
+		d.shows("连不上：这台电脑没装 Google Chrome")
+	})
+}

@@ -64,6 +64,14 @@ func (k *Sockets) BrowserPage() *kit.Page {
 	}}
 }
 
+// Heaviest 是开了浏览器最重的后果，写在开关底下。
+func Heaviest(b Browser) string {
+	if len(b.Unasked) > 0 {
+		return locales.BrowserUnasked(unasked(b.Unasked))
+	}
+	return locales.BrowserDetailAsk()
+}
+
 // facts 是打开之前要知道的几件事。
 func facts(b Browser) {
 	first := true

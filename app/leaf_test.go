@@ -88,6 +88,16 @@ func TestTourLeaves(t *testing.T) {
 		d.step(80)
 		d.Advance(time.Second)
 		d.shoot(t, "skill-improve"+tag)
+
+		d = at(fake.Release, 0)
+		d.tap(t, "技能")
+		d.shoot(t, "hand-skills"+tag)
+		d = at(fake.Release, 0)
+		d.tap(t, "连接器")
+		d.shoot(t, "hand-connectors"+tag)
+		d.flip(t, "操作电脑")
+		d.Advance(time.Second)
+		d.shoot(t, "hand-computer-waiting"+tag)
 	})
 }
 
