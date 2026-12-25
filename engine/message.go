@@ -22,6 +22,7 @@ type (
 	Memory     = memory.Memory
 	AskKind    = approval.Kind
 	AskStatus  = approval.Status
+	Loss       = approval.Loss
 )
 
 // Message is one line of a conversation as the interface shows it.
@@ -85,8 +86,11 @@ type Ask struct {
 	Text string
 	// Args is what the tool would be called with. Unseen says that it could
 	// not be found out: the card must say so.
-	Args    json.RawMessage
-	Unseen  bool
+	Args   json.RawMessage
+	Unseen bool
+	// Loss is what approving it takes away for good. An empty one says nothing
+	// about it, least of all that it is harmless.
+	Loss    Loss
 	Choices []Choice
 	Multi   bool     // takes several answers
 	Answers []string // choices, and what the user wrote instead or as well
@@ -247,7 +251,7 @@ func viewAsk(r approval.Request) (Ask, error) {
 	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Reapproved = r.Reapproved
-		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
+		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
 		}

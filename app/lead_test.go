@@ -28,7 +28,7 @@ func TestCardLinesUpAtEverySize(t *testing.T) {
 				t.Errorf("%v 号字，「%s」从 %v 起，「%s」从 %v 起", size, a, x, b, y)
 			}
 		}
-		same("3 行没变", "替换首页第一段")
+		same("3 行没变", "删掉 旧版首页.md，改 2 个文件")
 		es := d.world.Services().Conversations.Entries(fake.Writer, 0, 1)
 		if err := d.world.Services().Skills.Ask(fake.Writer, es[0].ID, es[0].ID, "写周报的办法", 0); err != nil {
 			t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -461,5 +462,50 @@ func TestAThreadIsAskedOnItsOwn(t *testing.T) {
 	}
 	if r := in(7); !r.PreApproved {
 		t.Errorf("the same action in thread 7 = %+v, want it passed", r)
+	}
+}
+
+// What the user sees on a card stays with the request, however old it gets.
+func TestARequestKeepsWhatItTakesAway(t *testing.T) {
+	s, _, _ := open(t)
+	want := approval.Loss{Things: []approval.Lost{{Kind: approval.LostFiles, Targets: []string{"build"}}}, More: true}
+	r := ask(t, s, 1, 7, `{"command":"rm -rf build \"$OLD\""}`)
+	pending, err := s.Pending(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for how, got := range map[string]approval.Loss{"opened": r.Loss, "read": get(t, s, r.ID).Loss, "waiting": pending[0].Loss} {
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, want %+v", how, got, want)
+		}
+	}
+	if got := ask(t, s, 1, 0, `{"command":"ls"}`).Loss; !got.None() {
+		t.Errorf("ls takes away %+v", got)
+	}
+	if got := question(t, s, 1).Loss; !got.None() {
+		t.Errorf("a question takes away %+v", got)
+	}
+}
+
+// A request from before there was such a thing is read as one nothing is known of.
+func TestOldRequestsHaveNoLoss(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	d, err := db.Open(ctx, path, approval.Migrations[:3]...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO approval (id, whale_id, task_id, kind, tool, summary, detail, choices, call_id, fingerprint, status, pre_approved, created_at, decided_at)
+		VALUES (5, 1, 0, 'approval', 'bash', '', '{"command":"rm x"}', 'null', '', '', 'pending', 0, 1, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = db.Open(ctx, path, approval.Migrations...); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if r := get(t, approval.NewStore(d, time.Now), 5); !r.Loss.None() {
+		t.Errorf("it takes away %+v", r.Loss)
 	}
 }

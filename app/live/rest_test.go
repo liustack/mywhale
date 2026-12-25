@@ -128,7 +128,7 @@ func TestApprovalShowsTheFiles(t *testing.T) {
 			{"write", `{"file_path":"/x"}`, "写 x", nil, ""},
 			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"二","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "一\n二\n三\n", After: "一\n2\n三\n"}}, ""},
 			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"没有","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "没有", After: "2"}}, ""},
-			{"apply_patch", fmt.Sprintf(`{"input":"*** Begin Patch\n*** Update File: %s\n@@\n 一\n-二\n+2\n*** Delete File: %s\n*** Add File: /n\n+好\n*** End Patch\n"}`, old, old), "改 3 个文件", []approvals.Change{
+			{"apply_patch", fmt.Sprintf(`{"input":"*** Begin Patch\n*** Update File: %s\n@@\n 一\n-二\n+2\n*** Delete File: %s\n*** Add File: /n\n+好\n*** End Patch\n"}`, old, old), "删掉 a.txt，改 2 个文件", []approvals.Change{
 				{Path: old, Before: "@@\n一\n二\n", After: "@@\n一\n2\n"}, {Path: old, Before: "一\n二\n三\n", Removed: true}, {Path: "/n", After: "好\n", New: true}}, ""},
 			{"apply_patch", `{"input":"看不懂的补丁"}`, "改 0 个文件", nil, "看不懂的补丁"},
 			{"schedule_create", `{"every":"1h"}`, "用 schedule_create", nil, `"every": "1h"`},
@@ -138,6 +138,38 @@ func TestApprovalShowsTheFiles(t *testing.T) {
 			q := r.sv.Pending.Items()[0].Request
 			if q.Title != c.title || !reflect.DeepEqual(q.Changes, c.changes) || !strings.Contains(q.Raw, c.raw) || (c.raw == "") != (q.Raw == "") {
 				t.Errorf("%s %s\n得到 %q %+v 原文 %q", c.tool, c.args, q.Title, q.Changes, q.Raw)
+			}
+			r.must(r.sv.Desk.Deny(q.ID))
+		}
+	})
+}
+
+// 收不回来的命令，标题写会没掉什么，标成收不回来。认不出的和平常一样，一个字都不多说。
+func TestApprovalSaysWhatIsLost(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		home, err := os.UserHomeDir()
+		r.must(err)
+		for _, c := range []struct {
+			tool, args string
+			title      string
+			loses      bool
+		}{
+			{"bash", `{"command":"find . -name '*.log' -delete"}`, "删掉这个文件夹里找到的文件", true},
+			{"bash", fmt.Sprintf(`{"command":"rm -rf %s/old"}`, home), "删掉 ~/old", true},
+			{"bash", `{"command":"git reset --hard && git clean -fdx"}`, "丢掉还没提交的改动，删掉 Git 没在管的文件", true},
+			{"apply_patch", `{"input":"*** Begin Patch\n*** Delete File: /x/a.md\n*** End Patch\n"}`, "删掉 a.md", true},
+			{"bash", `{"command":"rm -rf \"$DIR\""}`, "删掉一些文件，具体是哪些要看命令", true},
+			{"bash", `{"command":"echo \"rm -rf $DIR\""}`, "运行一条命令", false},
+			{"bash", `{"command":"sh clean.sh \"$DIR\""}`, "运行一条命令", false},
+			{"bash", `{"command":"make"}`, "运行一条命令", false},
+			{"write", `{"file_path":"/x/a.md","content":"rm -rf x"}`, "写 a.md", false},
+		} {
+			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do(c.tool, c.args, "") })
+			r.send(id, "做")
+			q := r.sv.Pending.Items()[0].Request
+			if q.Title != c.title || q.Loses != c.loses || q.Why != "" {
+				t.Errorf("%s\n得到 %q，收不回来 %v，另外写着 %q", c.args, q.Title, q.Loses, q.Why)
 			}
 			r.must(r.sv.Desk.Deny(q.ID))
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/kit/kittest"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -52,6 +53,35 @@ func TestLapsedRequestCanBeApprovedAgain(t *testing.T) {
 	}
 	if d.approved != 7 {
 		t.Errorf("批准的是 %d", d.approved)
+	}
+}
+
+// 收不回来的，批准是红字，标题前没有颜色。作废了再批准的那颗也是。别的照旧。
+func TestOnlyWhatIsLostIsRed(t *testing.T) {
+	for name, c := range map[string]struct {
+		r    approvals.Request
+		want []kit.Tone
+	}{
+		"收不回来": {approvals.Request{Loses: true, Verdict: approvals.Pending, Commands: []string{"rm -rf build"}}, []kit.Tone{kit.Gone}},
+		"看不出来": {approvals.Request{Verdict: approvals.Pending, Commands: []string{`rm -rf "$DIR"`}}, []kit.Tone{kit.Asks}},
+		"作废了的": {approvals.Request{Loses: true, Verdict: approvals.Lapsed, Again: true}, []kit.Tone{kit.Gone}},
+		"批准过了": {approvals.Request{Loses: true, Verdict: approvals.Approved}, nil},
+	} {
+		c.r.ID, c.r.Title = 7, "删掉 build"
+		d := &table{}
+		tt := show(t, func() { approvals.RequestCard(c.r, d, false, func() {}) })
+		var got []kit.Tone
+		for _, f := range kittest.Flags(tt) {
+			got = append(got, f.Tone)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s：带颜色的是 %v，应当是 %v", name, got, c.want)
+		}
+		if name == "作废了的" {
+			if err := tt.Click("再批准"); err != nil || d.approved != 7 {
+				t.Errorf("再批准没成：%v，批准的是 %d", err, d.approved)
+			}
+		}
 	}
 }
 

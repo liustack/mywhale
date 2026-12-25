@@ -246,7 +246,15 @@ func TestBannersInBothLanguages(t *testing.T) {
 		both("没做成", later(), "Blue｜A：没做完：网络断了", "Blue｜A: Not finished: no internet connection")
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "") })
 		r.send(id, "Clean")
-		both("没说理由的审批", later(), "Blue｜运行一条命令：rm -r build", "Blue｜Run a command: rm -r build")
+		both("没说理由的删除", later(), "Blue｜删掉 build：rm -r build", "Blue｜Delete build: rm -r build")
+		r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "占地方") })
+		r.send(id, "Clean")
+		both("说了理由的删除", later(), "Blue｜删掉 build：占地方", "Blue｜Delete build: 占地方")
+		r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"make"}`, "") })
+		r.send(id, "Build")
+		both("没说理由的审批", later(), "Blue｜运行一条命令：make", "Blue｜Run a command: make")
 	})
 }
 

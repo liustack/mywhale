@@ -53,7 +53,9 @@ func TestInboxShowsWhoIsAsking(t *testing.T) {
 			see(all[i], "往上换一件")
 		}
 		for i, it := range all[:len(all)-1] {
-			if it.Request != nil {
+			if it.Request != nil && it.Request.Loses {
+				d.press(ui.Cmd, ui.KeyBackspace) // 会删东西的，快捷键只能拒绝
+			} else if it.Request != nil {
 				d.press(ui.Cmd, ui.KeyEnter)
 			} else if d.press(0, ui.Key1); it.Question.Multi {
 				d.press(0, ui.KeyEnter)

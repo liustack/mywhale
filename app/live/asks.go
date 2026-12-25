@@ -138,7 +138,7 @@ var harmless = []string{"description", "timeoutMs", "justification", "sandbox_pe
 // lay 把工具和它的参数排成卡片。认得的排成命令和改动，排不下的原文照登，一样都不藏。
 // whole 是要不要连文件一起读，定完的卡片只剩标题，用不着。
 func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
-	r := approvals.Request{ID: a.ID, Whale: a.WhaleID, Why: a.Text, Verdict: approvals.Pending, At: a.At, Opaque: a.Unseen}
+	r := approvals.Request{ID: a.ID, Whale: a.WhaleID, Why: a.Text, Verdict: approvals.Pending, At: a.At, Opaque: a.Unseen, Loses: !a.Loss.None()}
 	if m := wider.FindStringSubmatch(a.Text); m != nil {
 		r.Why = strings.TrimSpace(a.Text[len(m[0]):])
 		if m[1] == "danger-full-access" {
@@ -174,6 +174,9 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	switch a.Tool {
 	case "bash":
 		r.Title = locales.ApprovalRun()
+		if r.Loses {
+			r.Title = losing(a.Loss, l.short)
+		}
 		var cmd, dir string
 		if take("command", &cmd) {
 			r.Commands = []string{cmd}
@@ -219,6 +222,12 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		r.Title = locales.ApprovalChangeSome(len(files))
 		if len(files) == 1 {
 			r.Title = locales.ApprovalChange(filepath.Base(files[0]))
+		}
+		if r.Loses { // 删掉哪几个写在前面，左栏放不下的是后半句
+			r.Title = losing(a.Loss, filepath.Base)
+			if kept := len(files) - len(a.Loss.Things[0].Targets); kept > 0 {
+				r.Title = locales.StepJoin(r.Title, locales.ApprovalChangeSome(kept))
+			}
 		}
 		if whole {
 			var text string

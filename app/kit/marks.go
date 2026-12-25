@@ -14,7 +14,8 @@ import (
 // 平常的一屏里一处颜色都没有。带颜色的只有下面这几种，页面只能从这里要，自己画不了：
 //
 //	Ask、Dot(Asks)     橙，要你定一件事，你不定它就不往下走
-//	Warn、Delete       红，批准了却没做、没同意就做了、会删东西的那一下
+//	Warn               红叹号，批准了却没做、没同意就做了、东西传了出去
+//	Delete             红字的按钮，按下去就收不回来
 //	Dot(News)          蓝，有新的，你还没看。只在左栏
 //	Seal               绿，应用核对过。点开看证据时才绿，平常是灰的
 //
@@ -25,13 +26,14 @@ type Tone uint8
 
 const (
 	Asks    Tone = iota + 1 // 橙，在等你
-	Alarm                   // 红
+	Alarm                   // 红，出了不该出的事
+	Gone                    // 红字，按下去就收不回来。这是那个动作自己的样子，不是警报
 	News                    // 蓝，有新的
 	Checked                 // 绿，核对过
 )
 
 func (t Tone) ink() s.Color {
-	return map[Tone]s.Color{Asks: theme.Waiting, Alarm: theme.Bad, News: theme.Unseen, Checked: theme.Good}[t]
+	return map[Tone]s.Color{Asks: theme.Waiting, Alarm: theme.Bad, Gone: theme.BadInk, News: theme.Unseen, Checked: theme.Good}[t]
 }
 
 // Flag 是画出来的一处带颜色的标记：哪一种，说的是哪件事，画在哪。
@@ -128,11 +130,11 @@ func Warn(of string) ui.Element {
 	return flagged(Icon(bang, theme.IconNote, theme.Bad), of, always(Alarm))
 }
 
-// Delete 是收不回的那一下：灰底红字，不做默认。只在问你「真的要删吗」和会删文件的审批里有，
-// 通往那一问的按钮是平常的样子。
+// Delete 是收不回的那一下：灰底红字，不做默认，回车和快捷键都按不动它。
+// 只在问你「真的要删吗」和批准了就收不回来的审批里有，有几张就红几颗。通往那一问的按钮是平常的样子。
 func Delete(label, of string, do func()) ui.Element {
 	return button(label, func() s.Color { return theme.Fill }, theme.Held, func() {
-		flagged(ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(theme.BadInk)), of, always(Alarm))
+		flagged(ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(theme.BadInk)), of, always(Gone))
 	}, do)
 }
 
@@ -187,11 +189,11 @@ func Because(what, why string) string {
 	return locales.JoinColon(what, why)
 }
 
-// SideIcon 是左栏行首的图标，照系统的：强调色，选中了是白的，窗口退到后面变灰。
+// SideIcon 是左栏行首的图标：灰的，选中了是白的，窗口退到后面再淡一档。不用强调色，蓝在这里已经表示「有新的」。
 func SideIcon(name string, chosen func() bool) {
 	active := ui.Current().WindowActive()
 	ui.Dynamic(func() {
-		ink := theme.Accent
+		ink := theme.Secondary
 		switch {
 		case !active.Get():
 			ink = theme.SideRest

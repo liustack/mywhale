@@ -180,7 +180,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 
 	add(Writer, 40*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "首页第一段重写，读完要让人想点下载。"})
 	add(Writer, 38*time.Minute, chat.Entry{Kind: chat.Whale, Text: "写了三版，挑了最短的一版。它只说一件事：**你明天回来，它还记得昨天说到哪。**"})
-	add(Writer, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Writer, Title: "替换首页第一段", Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
+	add(Writer, 5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 602, Whale: Writer, Title: "删掉 旧版首页.md，改 2 个文件", Loses: true, Dir: "~/项目/官网", Verdict: approvals.Pending, At: ago(5 * time.Minute),
 		Changes: []approvals.Change{
 			{Path: "content/index.md", Before: "---\ntitle: 首页\n---\n\n一款功能强大的智能助手。\n\n[下载](/download)\n", After: "---\ntitle: 首页\n---\n\n你明天回来，它还记得昨天说到哪。\n\n[下载](/download)\n"},
 			{Path: "content/en/index.md", Before: "---\ntitle: Home\n---\n\nA powerful AI assistant.\n", After: "---\ntitle: Home\n---\n\nCome back tomorrow. It remembers where you left off.\n"},
@@ -208,6 +208,8 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Keeper, 9*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskSpent})
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskAsking})
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "电脑睡着时错过了 2 次，已补看 1 次"})
+	add(Keeper, 3*time.Hour, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 604, Whale: Keeper, Title: "删掉一些文件，具体是哪些要看命令", Loses: true, Why: "磁盘只剩 2 GB，今晚的构建放不下。清单里是没人再用的旧版本", Dir: "~/项目/航海图",
+		Commands: []string{"while read -r old; do rm -rf \"releases/$old\"; done < 旧版本.txt"}, Verdict: approvals.Pending, At: ago(3 * time.Hour)}})
 }
 
 func (w *World) seedShelves(ago func(time.Duration) time.Time) {
