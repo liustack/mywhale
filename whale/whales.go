@@ -1,11 +1,13 @@
 package whale
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/liustack/mywhale/db"
 )
@@ -63,6 +65,8 @@ type Whale struct {
 	ID         int64
 	Name       string
 	Duty       string
+	NameByUser bool // or else by a whale or the application, see TakeOn
+	DutyByUser bool // or else in the words of a whale, and nobody's when empty
 	Look       Look
 	Primary    bool
 	Pinned     bool
@@ -75,12 +79,14 @@ type Whale struct {
 }
 
 // NewWhale is what a whale is created with. An empty Permission means
-// PermissionWorkspaceWrite. An empty Look is made from the name, with a sea
-// that no other whale has as long as there is one.
+// PermissionWorkspaceWrite. An empty Look is made from Seed, or else from the
+// name, with a sea that no other whale has as long as there is one.
 type NewWhale struct {
 	Name       string
 	Duty       string
+	ByWhale    bool // the name and the duty are a whale's words and not the user's
 	Look       Look
+	Seed       string
 	Permission Permission
 	Folders    []string
 }
@@ -126,6 +132,9 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	if err != nil {
 		return Whale{}, err
 	}
+	if utf8.RuneCountInString(name) > MaxName {
+		return Whale{}, ErrNameTooLong
+	}
 	if n.Permission == "" {
 		n.Permission = PermissionWorkspaceWrite
 	}
@@ -144,19 +153,18 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 		}
 		if n.Look == (Look{}) {
 			var err error
-			if n.Look, err = newLook(ctx, tx, name); err != nil {
+			if n.Look, err = newLook(ctx, tx, cmp.Or(n.Seed, name)); err != nil {
 				return err
 			}
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO whales
-			(name, name_key, duty, look_version, look_seed, look_sea, is_primary, permission, position, created_at)
-			SELECT ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM whales), ?, coalesce(max(position), 0) + 1, ? FROM whales`,
-			name, key, n.Duty, n.Look.Version, n.Look.Seed, n.Look.Sea, n.Permission, s.now().UnixMilli())
+		id, err := nextID(ctx, tx)
 		if err != nil {
 			return err
 		}
-		id, err := res.LastInsertId()
-		if err != nil {
+		if err := insertWhale(ctx, tx, Whale{
+			ID: id, Name: name, Duty: n.Duty, NameByUser: !n.ByWhale, DutyByUser: !n.ByWhale && n.Duty != "",
+			Look: n.Look, Permission: n.Permission, CreatedAt: s.now(),
+		}, key, ""); err != nil {
 			return err
 		}
 		if err := setFolders(ctx, tx, id, n.Folders); err != nil {
@@ -166,6 +174,16 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 		return err
 	})
 	return w, err
+}
+
+// insertWhale puts one at the end of the list. begunWith is the key of the
+// message it comes with, if it does.
+func insertWhale(ctx context.Context, tx *sql.Tx, w Whale, key, begunWith string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO whales
+		(id, name, name_key, duty, name_by_user, duty_by_user, begun_with, look_version, look_seed, look_sea, is_primary, permission, position, created_at)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM whales), ?, coalesce(max(position), 0) + 1, ? FROM whales`,
+		w.ID, w.Name, key, w.Duty, w.NameByUser, w.DutyByUser, begunWith, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Permission, w.CreatedAt.UnixMilli())
+	return err
 }
 
 func setFolders(ctx context.Context, tx *sql.Tx, whaleID int64, folders []string) error {
@@ -180,7 +198,7 @@ func setFolders(ctx context.Context, tx *sql.Tx, whaleID int64, folders []string
 	return nil
 }
 
-const whaleColumns = `id, name, duty, look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, position, created_at`
+const whaleColumns = `id, name, duty, name_by_user, duty_by_user, look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, position, created_at`
 
 func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Whale, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+whaleColumns+` FROM whales `+tail, args...)
@@ -192,7 +210,7 @@ func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Wha
 	for rows.Next() {
 		var w Whale
 		var created int64
-		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary,
+		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.NameByUser, &w.DutyByUser, &w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary,
 			&w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Position, &created); err != nil {
 			return nil, err
 		}
@@ -280,6 +298,8 @@ func (s *Store) Whales(ctx context.Context, includeHidden bool) (ws []Whale, err
 	return ws, err
 }
 
+// UpdateWhale changes a whale for the user. A name or a duty they change is
+// theirs from then on.
 func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Permission != nil && !u.Permission.valid() {
 		return ErrBadPermission
@@ -290,10 +310,11 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		}
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
-		w, err := getWhale(ctx, tx, `id = ?`, id)
+		was, err := getWhale(ctx, tx, `id = ?`, id)
 		if err != nil {
 			return err
 		}
+		w := was
 		set(&w.Name, u.Name)
 		set(&w.Duty, u.Duty)
 		set(&w.Look, u.Look)
@@ -301,16 +322,10 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		set(&w.Hidden, u.Hidden)
 		set(&w.Notify, u.Notify)
 		set(&w.Permission, u.Permission)
-		name, key, err := foldName(w.Name)
-		if err != nil {
-			return err
-		}
-		if err := checkNameFree(ctx, tx, key, id); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, look_version = ?,
-			look_seed = ?, look_sea = ?, pinned = ?, hidden = ?, notify = ?, permission = ? WHERE id = ?`,
-			name, key, w.Duty, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Hidden, w.Notify, w.Permission, id); err != nil {
+		w.Name = strings.TrimSpace(w.Name)
+		w.NameByUser = w.NameByUser || w.Name != was.Name
+		w.DutyByUser = w.DutyByUser || w.Duty != was.Duty
+		if err := updateWhale(ctx, tx, was, &w); err != nil {
 			return err
 		}
 		if u.Folders != nil {
@@ -318,6 +333,25 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		}
 		return nil
 	})
+}
+
+// updateWhale writes a whale that was read before, all but its folders.
+func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
+	name, key, err := foldName(w.Name)
+	if err != nil {
+		return err
+	}
+	if name != was.Name && utf8.RuneCountInString(name) > MaxName {
+		return ErrNameTooLong
+	}
+	if err := checkNameFree(ctx, tx, key, w.ID); err != nil {
+		return err
+	}
+	w.Name = name
+	_, err = tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, name_by_user = ?, duty_by_user = ?, look_version = ?,
+		look_seed = ?, look_sea = ?, pinned = ?, hidden = ?, notify = ?, permission = ? WHERE id = ?`,
+		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Hidden, w.Notify, w.Permission, w.ID)
+	return err
 }
 
 func set[T any](dst, src *T) {
@@ -332,7 +366,9 @@ func (s *Store) SetPrimary(ctx context.Context, id int64) error {
 		if err := checkWhale(ctx, tx, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 0 WHERE is_primary = 1`); err != nil {
+		// The one that was took anything on. It does not start to look for
+		// something of its own now.
+		if _, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 0, duty_by_user = duty_by_user OR duty = '' WHERE is_primary = 1 AND id <> ?`, id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1 WHERE id = ?`, id)

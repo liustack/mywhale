@@ -168,7 +168,15 @@ func checkData(data json.RawMessage) error {
 
 // Append adds a message at the end of the conversation. With a ClientKey the
 // whale already has, it adds nothing and returns that message.
-func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
+func (s *Store) Append(ctx context.Context, n NewMessage) (m Message, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		m, err = s.append(ctx, tx, n)
+		return err
+	})
+	return m, err
+}
+
+func (s *Store) append(ctx context.Context, tx *sql.Tx, n NewMessage) (Message, error) {
 	states := statesOf(n.Kind)
 	if states == nil {
 		return Message{}, ErrBadKind
@@ -179,68 +187,63 @@ func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
 	if err := checkData(n.Data); err != nil {
 		return Message{}, err
 	}
-	var m Message
-	err := s.write(ctx, func(tx *sql.Tx) error {
-		if err := checkWhale(ctx, tx, n.WhaleID); err != nil {
-			return err
+	if err := checkWhale(ctx, tx, n.WhaleID); err != nil {
+		return Message{}, err
+	}
+	if n.ThreadID != 0 {
+		root, err := getMessage(ctx, tx, n.ThreadID)
+		if errors.Is(err, ErrMessageNotFound) || err == nil && (root.WhaleID != n.WhaleID || root.ThreadID != 0) {
+			return Message{}, ErrBadThread
 		}
-		if n.ThreadID != 0 {
-			root, err := getMessage(ctx, tx, n.ThreadID)
-			if errors.Is(err, ErrMessageNotFound) || err == nil && (root.WhaleID != n.WhaleID || root.ThreadID != 0) {
-				return ErrBadThread
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if n.SegmentID != 0 {
-			g, err := getSegment(ctx, tx, `id = ?`, n.SegmentID)
-			if err != nil {
-				return err
-			}
-			if g.WhaleID != n.WhaleID {
-				return ErrSegmentNotFound
-			}
-		}
-		now := s.now().UnixMilli()
-		res, err := tx.ExecContext(ctx, `INSERT INTO messages
-			(whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, client_key, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (whale_id, client_key) WHERE client_key <> '' DO NOTHING`,
-			n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.ThreadID, n.Replaces, n.ClientKey, now, now)
 		if err != nil {
-			return err
+			return Message{}, err
 		}
-		added, err := res.RowsAffected()
+	}
+	if n.SegmentID != 0 {
+		g, err := getSegment(ctx, tx, `id = ?`, n.SegmentID)
 		if err != nil {
-			return err
+			return Message{}, err
 		}
-		var id int64
-		if added == 0 {
-			if err := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE whale_id = ? AND client_key = ?`,
-				n.WhaleID, n.ClientKey).Scan(&id); err != nil {
-				return err
-			}
-		} else {
-			if id, err = res.LastInsertId(); err != nil {
-				return err
-			}
-			for _, a := range n.Attachments {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO message_attachments (message_id, path, name, mime, size)
-					VALUES (?, ?, ?, ?, ?)`, id, a.Path, a.Name, a.MIME, a.Size); err != nil {
-					return err
-				}
-			}
-			if n.Replaces != 0 {
-				if err := replace(ctx, tx, n, id); err != nil {
-					return err
-				}
+		if g.WhaleID != n.WhaleID {
+			return Message{}, ErrSegmentNotFound
+		}
+	}
+	now := s.now().UnixMilli()
+	res, err := tx.ExecContext(ctx, `INSERT INTO messages
+		(whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, client_key, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (whale_id, client_key) WHERE client_key <> '' DO NOTHING`,
+		n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.ThreadID, n.Replaces, n.ClientKey, now, now)
+	if err != nil {
+		return Message{}, err
+	}
+	added, err := res.RowsAffected()
+	if err != nil {
+		return Message{}, err
+	}
+	var id int64
+	if added == 0 {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE whale_id = ? AND client_key = ?`,
+			n.WhaleID, n.ClientKey).Scan(&id); err != nil {
+			return Message{}, err
+		}
+	} else {
+		if id, err = res.LastInsertId(); err != nil {
+			return Message{}, err
+		}
+		for _, a := range n.Attachments {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO message_attachments (message_id, path, name, mime, size)
+				VALUES (?, ?, ?, ?, ?)`, id, a.Path, a.Name, a.MIME, a.Size); err != nil {
+				return Message{}, err
 			}
 		}
-		m, err = getMessage(ctx, tx, id)
-		return err
-	})
-	return m, err
+		if n.Replaces != 0 {
+			if err := replace(ctx, tx, n, id); err != nil {
+				return Message{}, err
+			}
+		}
+	}
+	return getMessage(ctx, tx, id)
 }
 
 // replace marks the message that n, now stored as id, was written for.

@@ -11,6 +11,7 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.50.0
+	golang.org/x/text v0.43.0
 	mvdan.cc/sh/v3 v3.15.0
 )
 
@@ -31,7 +32,6 @@ require (
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
 
