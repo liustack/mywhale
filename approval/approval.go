@@ -77,6 +77,7 @@ type Request struct {
 	Fingerprint string // empty for a question and when there were no Args
 	Status      Status
 	PreApproved bool // allowed by a pre-approval, without asking
+	Reapproved  bool // expired, and approved again since
 	Answer      string
 	CreatedAt   time.Time
 	DecidedAt   time.Time // zero while pending

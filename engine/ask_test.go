@@ -193,6 +193,7 @@ func TestAnApprovalAfterACrashPassesTheSameActionOnce(t *testing.T) {
 
 		w.Dsh.Play(id, asker(&ran), asker(&ran))
 		w.Must(w.Approve(ctx, a.ID))
+		approvedAgain(t, w, a.ID)
 		contains(t, "what the whale is told", w.Dsh.Chat(id)[1].Text, "approved it", rm)
 		if ran != 1 {
 			t.Errorf("ran %d times, want the same action to pass once", ran)
@@ -204,6 +205,21 @@ func TestAnApprovalAfterACrashPassesTheSameActionOnce(t *testing.T) {
 			t.Errorf("ran %d times, want the second time to be asked about", ran)
 		}
 	})
+}
+
+// approvedAgain checks that the card of a lapsed approval says so, where it is
+// read and to whoever follows the events.
+func approvedAgain(t *testing.T, w *enginetest.World, id int64) {
+	t.Helper()
+	var told *engine.Ask
+	for _, e := range w.Events() {
+		if e.Kind == engine.MessageChanged && e.Message.Ask != nil && e.Message.Ask.ID == id {
+			told = e.Message.Ask
+		}
+	}
+	if told == nil || !told.Reapproved || told.Status != approval.Expired {
+		t.Errorf("the events tell of the card %+v, want approved again", told)
+	}
 }
 
 func TestAfterACrashAnythingElseIsAskedAbout(t *testing.T) {

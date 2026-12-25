@@ -507,6 +507,7 @@ func TestARestartInterruptsTasks(t *testing.T) {
 					t.Done("好了")
 				})
 				w.Must(w.Approve(ctx, asked))
+				approvedAgain(t, w, asked)
 				phase(t, w, k.ID, engine.TaskClaimed)
 			})
 		})

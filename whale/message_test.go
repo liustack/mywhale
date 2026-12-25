@@ -421,6 +421,30 @@ func TestDeleteWhaleRemovesItsMessages(t *testing.T) {
 	}
 }
 
+func TestCardFindsWhatAMessageIsAbout(t *testing.T) {
+	s, _ := openStore(t)
+	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")
+	card := func(whaleID, threadID int64, kind whale.Kind, ref int64) whale.Message {
+		return add(t, s, whale.NewMessage{WhaleID: whaleID, ThreadID: threadID, Kind: kind, Ref: ref})
+	}
+	want := card(w.ID, 0, whale.KindApproval, 7)
+	card(w.ID, 0, whale.KindQuestion, 7)
+	card(w.ID, 0, whale.KindApproval, 8)
+	card(other.ID, 0, whale.KindApproval, 7)
+	task := card(w.ID, 0, whale.KindTask, 1)
+	in := card(w.ID, task.ID, whale.KindApproval, 9)
+	got, err := s.Card(ctx, w.ID, 0, whale.KindApproval, 7)
+	if must(t, err); got.ID != want.ID {
+		t.Errorf("got message %d, want %d", got.ID, want.ID)
+	}
+	got, err = s.Card(ctx, w.ID, task.ID, whale.KindApproval, 9)
+	if must(t, err); got.ID != in.ID {
+		t.Errorf("in the thread got message %d, want %d", got.ID, in.ID)
+	}
+	_, err = s.Card(ctx, w.ID, 0, whale.KindApproval, 9)
+	wantErr(t, err, whale.ErrMessageNotFound)
+}
+
 func TestFinishToolKeepsWhatItGaveBack(t *testing.T) {
 	s, _ := openStore(t)
 	w := newWhale(t, s, "a")

@@ -278,8 +278,11 @@ func TestPreApprovalPassesTheSameActionOnce(t *testing.T) {
 	if r := get(t, s, got.ID); !r.PreApproved || r.Status != approval.Allowed {
 		t.Fatalf("stored %+v", r)
 	}
-	if r := get(t, s, old.ID); r.Status != approval.Expired {
-		t.Fatalf("old request became %s", r.Status)
+	if r := get(t, s, old.ID); r.Status != approval.Expired || !r.Reapproved {
+		t.Fatalf("old request became %+v", r)
+	}
+	if got.Reapproved {
+		t.Fatal("the new request says it was approved again")
 	}
 	if again := ask(t, s, 1, 5, `{"cmd":"a","n":1}`); again.Status != approval.Pending || again.PreApproved {
 		t.Fatalf("second time: %+v, want pending", again)

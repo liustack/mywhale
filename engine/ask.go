@@ -222,6 +222,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 			if err := e.approvals.Reapprove(e.ctx, id); err != nil {
 				return err
 			}
+			c.cardChanged(r)
 			if c.work != nil {
 				return c.goAgain("approved", ApprovedLateText(r.Tool, string(r.Detail)), 0)
 			}
@@ -237,6 +238,20 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, true) })
 		return nil
 	})
+}
+
+// cardChanged tells of the card of a request that is settled already.
+func (c *conversation) cardChanged(r approval.Request) {
+	var thread int64
+	if c.work != nil {
+		thread = c.work.card
+	}
+	m, err := c.e.whales.Card(c.e.ctx, c.whale, thread, whale.KindApproval, r.ID)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	c.changed(m.ID)
 }
 
 // Deny refuses an approval, or leaves a question unanswered. Questions the

@@ -319,7 +319,8 @@ func get(ctx context.Context, tx *sql.Tx, id int64) (Request, error) {
 
 func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, choices,
-		call_id, standing, fingerprint, status, pre_approved, answer, created_at, decided_at FROM approval `+tail, args...)
+		call_id, standing, fingerprint, status, pre_approved, answer, created_at, decided_at,
+		EXISTS (SELECT 1 FROM approval_grant WHERE request_id = approval.id) FROM approval `+tail, args...)
 	if err != nil {
 		return nil, fmt.Errorf("approval: read: %w", err)
 	}
@@ -330,7 +331,7 @@ func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request,
 		var detail, choices string
 		var created, decided int64
 		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
-			&r.CallID, &r.Standing, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &created, &decided); err != nil {
+			&r.CallID, &r.Standing, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &created, &decided, &r.Reapproved); err != nil {
 			return nil, fmt.Errorf("approval: read: %w", err)
 		}
 		if detail != "" {

@@ -342,6 +342,23 @@ func (s *Store) Message(ctx context.Context, id int64) (m Message, err error) {
 	return m, err
 }
 
+// Card gives the newest message of a kind in a thread that is about ref.
+func (s *Store) Card(ctx context.Context, whaleID, threadID int64, kind Kind, ref int64) (m Message, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND thread_id = ? AND kind = ? AND ref = ? ORDER BY id DESC LIMIT 1`,
+			whaleID, threadID, kind, ref)
+		if err != nil {
+			return err
+		}
+		if len(ms) == 0 {
+			return ErrMessageNotFound
+		}
+		m = ms[0]
+		return attach(ctx, tx, ms)
+	})
+	return m, err
+}
+
 // change reads a message, lets f judge and alter it, and writes back what
 // may change after a message is appended.
 func (s *Store) change(ctx context.Context, id int64, f func(m *Message) error) error {

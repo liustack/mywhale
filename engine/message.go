@@ -68,7 +68,10 @@ type Ask struct {
 	MessageID int64 // its card, 0 when not known
 	Kind      AskKind
 	Status    AskStatus
-	Tool      string
+	// Reapproved says of an expired approval that the user approved it since.
+	// It cannot be approved once more.
+	Reapproved bool
+	Tool       string
 	// Text is the whale's reason, or the question.
 	Text string
 	// Note is what agreeing means beyond that, for the card to say.
@@ -218,6 +221,7 @@ type askDetail struct {
 func viewAsk(r approval.Request) (Ask, error) {
 	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
+		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
 		if r.Standing && r.Tool == AskFolder {
 			a.Note = "同意以后，所有鲸鱼都能改这个文件夹里的东西"
