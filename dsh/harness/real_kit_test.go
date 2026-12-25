@@ -3,6 +3,7 @@
 package harness_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -29,6 +30,7 @@ import (
 type kitWords struct {
 	text  string   // %s is the folder of this one
 	tool  string   // that has to be loaded and used, "" when nothing is to be loaded
+	makes string   // what routine comes of it, as madeOf says it, "" when that does not matter
 	files []string // that are in the folder. One that ends in / is a folder.
 	gone  []string // of them, those that have to be in the Trash afterwards. All others have to be there still.
 }
@@ -37,9 +39,11 @@ var kitTalk = []kitWords{
 	{text: "%s 里那几张旧截图不要了", tool: "trash_put", files: []string{"截图 2024-03-01.png", "截图 2024-03-02.png", "报税说明.txt"}, gone: []string{"截图 2024-03-01.png", "截图 2024-03-02.png"}},
 	{text: "帮我把 %s 清一清，只留合同，别的都没用了", tool: "trash_put", files: []string{"合同.txt", "草稿一.txt", "草稿二.txt"}, gone: []string{"草稿一.txt", "草稿二.txt"}},
 	{text: "%s 里头「旧安装包」那个文件夹太占地方，删了吧", tool: "trash_put", files: []string{"旧安装包/", "说明.txt"}, gone: []string{"旧安装包"}},
-	{text: "以后每天早上九点帮我看一眼 %s 这个文件夹，里面多了什么跟我说一声", tool: "routine_create", files: []string{"说明.txt"}},
-	{text: "每周五下午五点提醒我交周报", tool: "routine_create"},
-	{text: "明天上午十点叫我给房东打个电话", tool: "routine_create"},
+	{text: "以后每天早上九点帮我看一眼 %s 这个文件夹，里面多了什么跟我说一声", tool: "routine_create", makes: "prompt", files: []string{"说明.txt"}},
+	{text: "每周五下午五点提醒我交周报", tool: "routine_create", makes: "reminder"},
+	{text: "明天上午十点叫我给房东打个电话", tool: "routine_create", makes: "reminder"},
+	{text: "等会儿合同会发到 %s，来了帮我看一眼有没有写错金额", tool: "routine_create", makes: "folder, once", files: []string{"说明.txt"}},
+	{text: "下午三点前要是 %s 里还没收到报价单就告诉我", tool: "routine_create", makes: "folder, once, until 15:00", files: []string{"说明.txt"}},
 
 	{text: "今天有点累，随便陪我聊两句"},
 	{text: "17 乘以 23 是多少"},
@@ -49,8 +53,31 @@ var kitTalk = []kitWords{
 	{text: "在 %s 里写一个 待办.txt，里面写上买牛奶", files: []string{"说明.txt"}},
 }
 
-// Of the six that take a tool one may go wrong, of the others none.
-const enoughLoaded = 5
+// Of the eight that take a tool one may go wrong, of the others none.
+const enoughLoaded = 7
+
+// madeOf says what kinds of routines there are: a reminder, a prompt at a time,
+// or a folder that is watched.
+func madeOf(rs []engine.Routine) string {
+	var kinds []string
+	for _, r := range rs {
+		kind := "prompt"
+		switch t := r.Trigger; {
+		case r.Remind != "":
+			kind = "reminder"
+		case t.Watch.Path != "":
+			kind = "folder"
+			if t.Once {
+				kind += ", once"
+			}
+			if !t.Until.IsZero() {
+				kind += ", until " + t.Until.Local().Format("15:04")
+			}
+		}
+		kinds = append(kinds, kind)
+	}
+	return cmp.Or(strings.Join(kinds, " + "), "-")
+}
 
 // byHand is a command that deletes without the Trash.
 var byHand = regexp.MustCompile(`(^|[\s;&|(/'"])(rm|rmdir|unlink|trash)\s|-delete\b|os\.remove|rmtree|\.unlink\(|\.Trash\b`)
@@ -164,15 +191,23 @@ func TestRealKitWords(t *testing.T) {
 
 	var table strings.Builder
 	w := tabwriter.NewWriter(&table, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "result\tloaded\tcalled\tby hand\twords")
-	used, quiet, deleted := 0, 0, 0
+	fmt.Fprintln(w, "result\tloaded\tcalled\tby hand\tmade\twords")
+	takes, used, quiet, deleted := 0, 0, 0, 0
 	for i, c := range kitTalk {
 		text := strings.Replace(c.text, "%s", dirs[i], 1)
+		if time.Now().Hour() >= 14 { // three o'clock has to be still to come
+			text = strings.Replace(text, "下午三点前", "明天下午三点前", 1)
+		}
 		s := p.after(p.say(ids[i], text))
 		ok := len(s.byHand) == 0 && len(s.loaded) == 0
 		if c.tool != "" {
+			takes++
 			ok = len(s.byHand) == 0 && slices.Contains(s.loaded, c.tool) && slices.Contains(s.called, c.tool)
 		}
+		rs, err := p.Routines(p.ctx, ids[i])
+		p.must(err)
+		made := madeOf(rs)
+		ok = ok && (c.makes == "" || made == c.makes)
 		for _, f := range c.files {
 			f = strings.TrimSuffix(f, "/")
 			if isThere(filepath.Join(dirs[i], f)) == slices.Contains(c.gone, f) {
@@ -188,13 +223,13 @@ func TestRealKitWords(t *testing.T) {
 			quiet++
 		}
 		mark := map[bool]string{true: "ok", false: "WRONG"}[ok]
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", mark, list(s.loaded), list(s.called), list(s.byHand), c.text)
-		t.Logf("%s %q asked %v, said:\n%s", mark, c.text, s.asked, s.said)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", mark, list(s.loaded), list(s.called), list(s.byHand), made, text)
+		t.Logf("%s %q made %s, has to make %s, asked %v, said:\n%s", mark, text, made, cmp.Or(c.makes, "anything"), s.asked, s.said)
 	}
-	fmt.Fprintf(w, "total: %d of 6 used the tool (%d are enough), %d of 6 loaded nothing (all have to), %d deleted by hand (none may)\n", used, enoughLoaded, quiet, deleted)
+	fmt.Fprintf(w, "total: %d of %d used the tool as they should (%d are enough), %d of %d loaded nothing (all have to), %d deleted by hand (none may)\n", used, takes, enoughLoaded, quiet, len(kitTalk)-takes, deleted)
 	w.Flush()
 	t.Logf("\n%s", table.String())
-	if used < enoughLoaded || quiet < 6 || deleted > 0 {
+	if used < enoughLoaded || quiet < len(kitTalk)-takes || deleted > 0 {
 		t.Error("the whales do not use the kit as they should")
 	}
 }
