@@ -33,20 +33,23 @@ const (
 )
 
 // panes 是左边那一列，照该显示的顺序。名字和图标只在这里定，菜单也从这里取。
+// icon 是菜单里的线条图标，sign 和 ground 是左栏方块里的实心符号和底色。
 // 没有 id 的是一组的标题。
 var panes = []struct {
 	id          Pane
 	title, icon string
+	sign        string
+	ground      s.Color
 }{
-	{PaneGeneral, "通用", "gearshape"},
-	{PaneNotices, "通知", "bell"},
-	{PaneSpending, "花费", "chart.bar"},
-	{"", "鲸鱼能用的", ""},
-	{PaneSkills, "技能", "book.closed"},
-	{PaneConnectors, "连接器", "powerplug"},
-	{PaneBrowser, "浏览器", "globe"},
-	{PaneComputer, "操作电脑", "cursorarrow.click"},
-	{PaneFolders, "文件夹", "folder"},
+	{PaneGeneral, "通用", "gearshape", "gear", theme.TileGray},
+	{PaneNotices, "通知", "bell", "bell.badge.fill", theme.TilePurple},
+	{PaneSpending, "花费", "chart.bar", "chart.bar.fill", theme.TileBlue},
+	{"", "鲸鱼能用的", "", "", s.Transparent},
+	{PaneSkills, "技能", "book.closed", "book.closed.fill", theme.TileIndigo},
+	{PaneConnectors, "连接器", "powerplug", "powerplug.fill", theme.TileGray},
+	{PaneBrowser, "浏览器", "globe", "globe", theme.TileBlue},
+	{PaneComputer, "操作电脑", "cursorarrow.click", "cursorarrow", theme.TileGray},
+	{PaneFolders, "文件夹", "folder", "folder.fill", theme.TileCyan},
 }
 
 // Settings 是设置窗口：应用自己的几项，和给鲸鱼用的东西的总库。某头鲸鱼正用着什么，
@@ -217,15 +220,15 @@ func (v *Settings) side() {
 				return s.Transparent
 			})).Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-					ui.DynamicOn(row.Focused, func(bool) { kit.Icon(p.icon, theme.IconBar, ui.Untrack(ink)) })
+					kit.Tile(p.sign, p.ground)
 				})
 				ui.Text(p.title).Style(theme.Body, theme.OneLine, s.Grow(1), s.TextColor(ink))
 				ui.DynamicOn(func() [2]bool { return [2]bool{trouble(i), row.Focused()} }, func(on [2]bool) {
 					switch {
 					case on[0] && on[1]:
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.OnAccent)
+						kit.Icon(kit.Fault, theme.IconNote, theme.OnAccent)
 					case on[0]:
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+						kit.Icon(kit.Fault, theme.IconNote, theme.Bad)
 					}
 				})
 			})
