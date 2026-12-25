@@ -99,7 +99,7 @@ func New(c Config) (*Live, error) {
 // Start 起引擎。引擎起来时会对账，改掉上次没完的那些而不逐条说，所以完了要重读一遍。
 // 返回错就是引擎没起来。这个错和重读时的错，都从 Services 的 Faults 说出来。
 //
-// 起的时候谁也不能碰引擎：它从一开始就算自己起来了，那时送进去的事会和起的过程撞上。
+// 起的时候谁也不碰引擎：它正在改记录，那时读到的是改了一半的，送进去的它也不收。
 func (l *Live) Start(ctx context.Context) error {
 	err := l.work.start(func() error {
 		l.turn.Lock()
