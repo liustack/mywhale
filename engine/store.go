@@ -142,6 +142,10 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	// The limits of a long task and of a run can no longer be seen or set, so
 	// they are the defaults again.
 	`UPDATE engine_setting SET value = json_object('day', value ->> '$.day') WHERE key = 'limits'`,
+}}, {ID: "engine/0010-alone", Stmts: []string{
+	// The turn under way in the chat, or the last one, was not set off by the
+	// user. After a crash that says how to book the call it had begun.
+	`ALTER TABLE engine_whale ADD COLUMN alone INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -174,6 +178,33 @@ func (s store) setTold(ctx context.Context, whaleID, change int64) error {
 func (s store) setShown(ctx context.Context, whaleID, change int64) error {
 	_, err := s.d.ExecContext(ctx, `UPDATE engine_whale SET shown = ? WHERE whale_id = ?`, change, whaleID)
 	return err
+}
+
+func (s store) setAlone(ctx context.Context, whaleID int64, alone bool) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_whale SET alone = ? WHERE whale_id = ?`, alone, whaleID)
+	return err
+}
+
+// takeAlone gives the whales whose last turn nobody had set off, and starts
+// over.
+func (s store) takeAlone(ctx context.Context) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `UPDATE engine_whale SET alone = 0 WHERE alone = 1 RETURNING whale_id`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			out[id] = true
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // session gives what is known of a dsh session. One without a record was cut

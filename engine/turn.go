@@ -228,6 +228,7 @@ func (c *conversation) turnStarted(w TurnStarted) {
 			c.awaiting = ""
 		}
 	}
+	c.noteAlone(t)
 	// After a stop only the user sets the whale going again. dsh may still
 	// have had something to say, such as that a command ended.
 	quiet := c.quiet
@@ -238,6 +239,20 @@ func (c *conversation) turnStarted(w TurnStarted) {
 	if quiet && c.stopping == nil {
 		c.halt(&stopping{silent: true})
 	}
+}
+
+// noteAlone puts on record whether the user set off a turn of the chat, for
+// guessLost. A round of tidying up leaves no message to guess by, and a long
+// task is always alone.
+func (c *conversation) noteAlone(t *turn) {
+	if c.work != nil || t.hidden || c.alone == !t.attended {
+		return
+	}
+	if err := c.e.store.setAlone(c.e.ctx, c.whale, !t.attended); err != nil {
+		c.check(err)
+		return
+	}
+	c.alone = !t.attended
 }
 
 func (c *conversation) textGrew(t *turn, text string) {
@@ -670,23 +685,23 @@ func (c *conversation) jobNames() []string {
 }
 
 // guessLost is guess for the call that was writing m when the last run died.
-func (e *Engine) guessLost(ctx context.Context, m whale.Message) error {
+// alone are the whales in whose chat it was a turn the user had not set off.
+func (e *Engine) guessLost(ctx context.Context, m whale.Message, alone map[int64]bool) error {
 	if m.Kind != whale.KindWhale {
 		return nil // a tool was at work, and the call before it has its bill
 	}
-	n := spend.New{WhaleID: m.WhaleID, Kind: spend.KindTurn, Input: leastCall, Output: int64(utf8.RuneCountInString(m.Body)), Attended: true, Estimated: true}
+	n := spend.New{WhaleID: m.WhaleID, Kind: spend.KindTurn, Input: leastCall, Output: int64(utf8.RuneCountInString(m.Body)), Estimated: true}
 	var in whale.Segment
 	var err error
 	if m.CardID == 0 {
+		n.Attended = !alone[m.WhaleID]
 		in, _, err = e.whales.CurrentSegment(ctx, m.WhaleID)
 	} else {
-		var card whale.Message
-		if card, err = e.whales.Message(ctx, m.CardID); err == nil && card.Kind == whale.KindTask {
-			var k task.Task
-			if k, err = e.tasks.Get(ctx, card.Ref); err == nil {
-				n.TaskID, n.RunID, n.Attended = k.ID, k.Origin.RoutineRunID, false
-				in, _, err = e.whales.TaskSegment(ctx, k.ID)
-			}
+		// The card may be that of a run, so it is the task that knows its card.
+		var k task.Task
+		if k, err = e.tasks.OnCard(ctx, m.CardID); err == nil {
+			n.TaskID, n.RunID = k.ID, k.Origin.RoutineRunID
+			in, _, err = e.whales.TaskSegment(ctx, k.ID)
 		}
 	}
 	if err != nil {
@@ -708,6 +723,10 @@ func (e *Engine) reconcile(ctx context.Context) error {
 	if err := errors.Join(e.store.setting(ctx, settingBooksDone, &booksDone), e.store.set(ctx, settingBooksDone, false)); err != nil {
 		return err
 	}
+	alone, err := e.store.takeAlone(ctx)
+	if err != nil {
+		return err
+	}
 	lapsed, err := e.approvals.Reconcile(ctx)
 	if err != nil {
 		return err
@@ -722,7 +741,7 @@ func (e *Engine) reconcile(ctx context.Context) error {
 			return err
 		}
 		if !booksDone {
-			if err := e.guessLost(ctx, m); err != nil {
+			if err := e.guessLost(ctx, m, alone); err != nil {
 				return err
 			}
 		}

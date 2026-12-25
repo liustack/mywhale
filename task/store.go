@@ -102,6 +102,19 @@ func (s *Store) Get(ctx context.Context, id int64) (Task, error) {
 	return got[0], nil
 }
 
+// OnCard returns the task whose messages hang under a card, which is a card of
+// its own or that of a run of a routine.
+func (s *Store) OnCard(ctx context.Context, cardID int64) (Task, error) {
+	got, err := s.query(ctx, `WHERE card_id = ?`, cardID)
+	if err != nil {
+		return Task{}, err
+	}
+	if len(got) != 1 {
+		return Task{}, fmt.Errorf("%w: %d on card %d", ErrNotFound, len(got), cardID)
+	}
+	return got[0], nil
+}
+
 // Place records where a new task is shown and where it works, which are only
 // known once it has a number.
 func (s *Store) Place(ctx context.Context, id, cardID int64, workDir string) error {

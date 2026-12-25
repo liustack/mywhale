@@ -53,6 +53,7 @@ type conversation struct {
 	asks     map[int64]*ask    // pending ones by number
 	stopping *stopping
 	quiet    bool // stopped, and the user has not spoken since
+	alone    bool // the last turn was not set off by the user, as on record
 	cutShort bool // the last turn did not get to its end
 
 	round      *round // tidying up, nobody sees it
@@ -544,6 +545,7 @@ func (c *conversation) deliver() {
 		// From here on the user is in on it.
 		if c.sent.unwatched = false; c.turn != nil {
 			c.turn.attended = true
+			c.noteAlone(c.turn)
 		}
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
