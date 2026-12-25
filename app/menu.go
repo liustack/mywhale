@@ -17,7 +17,9 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	groups := map[menuID]*mygo.MenuItem{}
 	for _, g := range w.Commands() {
 		m := &mygo.MenuItem{Label: g.Title()}
-		w.menu = append(w.menu, menuLine{m, Command{Title: g.Title}})
+		if g.id != menuApp { // 应用的名字哪种语言都一样
+			w.menu = append(w.menu, menuLine{m, Command{Title: g.Title}})
+		}
 		for _, k := range g.Commands {
 			if k.ID == "" {
 				m.Submenu = append(m.Submenu, mygo.Separator())
