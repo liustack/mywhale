@@ -62,19 +62,23 @@ func (k *Sockets) Show(id int64) {
 	k.at.Set(id)
 }
 
-// lost 是开着它却没连上、或者缺了一部分的有几头。
-func (k *Sockets) lost(id int64) (n int) {
+// lost 是开着它却没连上的有几头，partly 是缺了一部分的有几头。
+func (k *Sockets) lost(id int64) (lost, partly int) {
 	for _, w := range k.pod() {
-		if st := k.use(id, w.ID).State; st == Lost || st == Partly {
-			n++
+		switch k.use(id, w.ID).State {
+		case Lost:
+			lost++
+		case Partly:
+			partly++
 		}
 	}
-	return n
+	return lost, partly
 }
 
 func (k *Sockets) sick(browser bool) bool {
 	return slices.ContainsFunc(k.all(), func(c Connector) bool {
-		return c.Browser == browser && (c.Trial == Broken || k.lost(c.ID) > 0)
+		lost, partly := k.lost(c.ID)
+		return c.Browser == browser && (c.Trial == Broken || lost+partly > 0)
 	})
 }
 
@@ -154,14 +158,17 @@ func (k *Sockets) shelf() {
 func (k *Sockets) trial(c Connector) kit.Mark {
 	switch c.Trial {
 	case Works:
-		if n := k.lost(c.ID); n > 0 {
-			return kit.Mark{Text: kit.Count1(n) + " 头用不全", Bad: true}
+		switch lost, partly := k.lost(c.ID); {
+		case lost > 0:
+			return kit.Mark{Text: kit.Count1(lost) + " 头" + kit.Unreachable, Bad: true}
+		case partly > 0:
+			return kit.Mark{Text: kit.Count1(partly) + " 头少几个工具", Bad: true}
 		}
 		return kit.Mark{Text: kit.Count1(len(c.Tools)) + " 个工具"}
 	case Trying:
 		return kit.Mark{Text: "正在试", Busy: true}
 	case Broken:
-		return kit.Mark{Text: "连不上", Bad: true}
+		return kit.Mark{Text: kit.Unreachable, Bad: true}
 	}
 	return kit.Mark{Text: "还没试"}
 }
@@ -215,29 +222,30 @@ func (k *Sockets) row(id int64) {
 // retry 再试连一次。可能要几分钟，在旁边等，结果看 Trial。
 func (k *Sockets) retry(id int64) { kit.Away("没试成", func() error { return k.rack.Try(id) }) }
 
-// mark 是一个连接器在一头鲸鱼那里的说法。只有连上了的才说能用。
+// mark 是一个连接器在一头鲸鱼那里的说法。连上了的什么都不写。重试只在「试连」那一行有：
+// 按哪一头的，试的都是同一个连接器。
 func (k *Sockets) mark(u Use) kit.Mark {
-	again := func(m kit.Mark) kit.Mark {
-		m.Bad, m.Raw, m.Fix, m.Do = true, u.Detail, "再试一次", func() { k.retry(u.Connector) }
-		return m
-	}
 	switch u.State {
-	case Ready:
-		return kit.Mark{Text: "能用"}
-	case Held:
-		return kit.Mark{Text: "试连成功才有"}
+	case Held: // 试连成功才给它
+		c, _ := k.find(u.Connector)
+		if c.Trial == Broken {
+			return kit.Mark{Text: kit.Unreachable, Bad: true}
+		}
+		return kit.Mark{Text: kit.NotInForce}
 	case Empty:
-		return kit.Mark{Text: "工具都关着"}
+		return kit.Mark{Text: kit.NotInForce, Why: "工具都关着"}
+	case Waiting:
+		return kit.Mark{Text: kit.NextTalk}
 	case Partly:
-		return again(kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Why: "用不了：" + strings.Join(u.Missing, "、")})
+		return kit.Mark{Text: "少 " + kit.Count1(len(u.Missing)) + " 个工具", Bad: true, Raw: u.Detail, Why: "用不了：" + strings.Join(u.Missing, "、")}
 	case Lost:
 		why := u.Why
 		if why == "" {
-			why = "这会儿没连上，它不会自己重连"
+			why = "它不会自己重连，要再试连一次"
 		}
-		return again(kit.Mark{Text: "断了", Why: why})
+		return kit.Mark{Text: kit.Unreachable, Bad: true, Raw: u.Detail, Why: why}
 	}
-	return kit.Mark{Text: "等鲸鱼都闲下来"}
+	return kit.Mark{}
 }
 
 func (k *Sockets) open(id int64) {
@@ -312,7 +320,7 @@ func (k *Sockets) status(id int64) {
 		case Trying:
 			m.Text, m.Busy, m.Why = "正在试", true, "头一次可能要先下载，几分钟都正常。"
 		case Broken:
-			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，连不上", true, c.Why, c.Detail
+			m.Text, m.Bad, m.Why, m.Raw = k.tried(c)+"，"+kit.Unreachable, true, c.Why, c.Detail
 		default:
 			m.Text = "还没试"
 		}

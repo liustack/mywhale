@@ -117,7 +117,7 @@ func TestASkillThatIsNotThereSaysSo(t *testing.T) {
 		r.Dsh.Faults.SkillsDrop = []string{"weekly"}
 		k := r.skill(weekly("先列要点"), true)
 		r.Sleep(time.Minute)
-		if u := r.use(id, k); u.State != skills.Failed || u.Why != "文件写好了，DeepSeek Harness 却没认它" {
+		if u := r.use(id, k); u.State != skills.Failed || u.Why != "没装上" || u.Detail == "" {
 			t.Errorf("得到 %+v", u)
 		}
 		if p := r.sv.Health.Problem(); p != health.NoSkill || !p.Alone() || health.Short(p) == "" {

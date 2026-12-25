@@ -72,7 +72,7 @@ type Connector struct {
 	Tried    time.Time
 }
 
-// State 是一个连接器在一头鲸鱼那里的样子。只有 Ready 能显示成「能用」。
+// State 是一个连接器在一头鲸鱼那里的样子。好好的不写字，所以只有 Ready 能什么都不写。
 type State string
 
 const (

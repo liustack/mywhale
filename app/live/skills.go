@@ -199,12 +199,18 @@ var skillStates = map[engine.SkillState]skills.State{
 var missed = map[engine.SkillCause]string{
 	engine.SkillNotWritten: "写不进它的技能文件夹",
 	engine.SkillTampered:   "它的文件被别处改过，再试一次会改回来",
-	engine.SkillNotTaken:   "文件写好了，DeepSeek Harness 却没认它",
+	engine.SkillNotTaken:   "没装上",
 }
 
 func useOf(u engine.SkillUse) skills.Use {
-	return skills.Use{Skill: u.SkillID, Whale: u.WhaleID, Own: u.Own, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
+	out := skills.Use{Skill: u.SkillID, Whale: u.WhaleID, Own: u.Own, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
+	if u.Cause == engine.SkillNotTaken && out.Detail == "" { // dsh 只是没列出它，没有给原话
+		out.Detail = notTaken
+	}
+	return out
 }
+
+const notTaken = "文件写好了，DeepSeek Harness 没有把它列出来"
 
 func (l *Live) readShelf(whaleID int64) ([]skills.Shelf, error) {
 	s, err := l.eng.WhaleSkills(l.ctx, whaleID)

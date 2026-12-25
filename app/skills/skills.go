@@ -29,7 +29,7 @@ type Text struct {
 	Files []File
 }
 
-// State 是一个技能在一头鲸鱼那里的样子。只有 InForce 能显示成「在用」。
+// State 是一个技能在一头鲸鱼那里的样子。好好的不写字，所以只有 InForce 能什么都不写。
 type State string
 
 const (

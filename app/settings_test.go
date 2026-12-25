@@ -241,6 +241,15 @@ func (d *drawer) do(t *testing.T, labels ...string) {
 	}
 }
 
+func (d *drawer) named(whale int64) string {
+	for _, w := range d.world.Services().Whales.Whales() {
+		if w.ID == whale {
+			return w.Name
+		}
+	}
+	return ""
+}
+
 // text 是写着 s 的那几个字在哪。
 func (d *drawer) text(t *testing.T, s string) ui.Rect {
 	t.Helper()
@@ -456,39 +465,43 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 	}
 }
 
-// 技能只有真拿到了才说在用：刚打开是等着，没拿到说原因，能再试。
-func TestOnlySkillsInForceSayInUse(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
-	d.do(t, "发布前检查")
-	for _, want := range []string{"没拿到", "文件写好了，DeepSeek Harness 却没认它"} {
-		if !d.HasText(want) {
-			t.Errorf("没说「%s」", want)
+// beside 是一头鲸鱼那一行，开关左边写着的字。
+func (d *drawer) beside(t *testing.T, whale string) string {
+	t.Helper()
+	row := d.switched(t, whale).Bounds
+	out := ""
+	for _, a := range d.AccessAll() {
+		if at := center(a.Bounds); a.Role == ui.RoleText && a.Name != whale && at.X < row.X && at.X > theme.SettingsSide && abs(at.Y-(row.Y+row.H/2)) < 4 {
+			out += a.Name
 		}
+	}
+	return out
+}
+
+// 开着的技能，只有真拿到了才什么都不写。还没拿到、没拿到，都有话，没拿到的说原因，能再试。
+func TestOnlySkillsInForceGoUnmarked(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
+	quiet := func(when string) {
+		t.Helper()
+		for _, u := range d.world.Services().Skills.Uses(1002) {
+			name := d.named(u.Whale)
+			if got := d.beside(t, name); (got == "") != (u.State == skills.InForce || u.State == skills.Off) {
+				t.Errorf("%s：%s 是 %s，写着「%s」", when, name, u.State, got)
+			}
+		}
+	}
+	d.do(t, "发布前检查")
+	quiet("一开始")
+	if got := d.beside(t, "译员"); got != "没生效" || !d.HasText("没装上") {
+		t.Errorf("没拿到的写着「%s」，原因要写「没装上」", got)
 	}
 	d.do(t, "再试一次")
-	if !d.HasText("等着，下次说话时拿到") || d.HasText("没拿到") {
-		t.Error("再试以后，拿到之前应当是等着")
+	if got := d.beside(t, "译员"); got != "下次说话时生效" {
+		t.Errorf("再试以后，拿到之前写着「%s」", got)
 	}
+	quiet("在等")
 	d.after()
-	if d.HasText("等着，下次说话时拿到") {
-		t.Error("拿到了还说等着")
-	}
-	uses := d.world.Services().Skills.Uses(1002)
-	inForce := 0
-	for _, u := range uses {
-		if u.State == skills.InForce {
-			inForce++
-		}
-	}
-	shown := 0
-	for _, text := range d.Texts() {
-		if text == "在用" {
-			shown++
-		}
-	}
-	if shown != inForce {
-		t.Errorf("真在用的有 %d 头，写着在用的有 %d 头", inForce, shown)
-	}
+	quiet("拿到了")
 }
 
 // 某头鲸鱼的开关拨回和大家一样，它就又跟着大家了，不留下单独设过的痕迹。
@@ -783,39 +796,54 @@ func TestCommandsSurviveTheForm(t *testing.T) {
 	}
 }
 
-// 只有连上了才说能用。连不上给原因和对方的原话，断了有再试一次。
-func TestOnlyReadyConnectorsSayUsable(t *testing.T) {
+// 只有连上了才什么都不写。连不上给原因和对方的原话。重试只有「试连」那一处，按一次大家都重试。
+func TestOnlyReadyConnectorsGoUnmarked(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	count := func() (shown, ready int) {
-		for _, text := range d.Texts() {
-			if text == "能用" {
-				shown++
-			}
-		}
+	quiet := func(when string) {
+		t.Helper()
+		ready := 0
 		for _, w := range d.world.Services().Whales.Whales() {
 			for _, u := range d.world.Services().Connectors.OfWhale(w.ID) {
-				if u.Connector == 1102 && u.State == connectors.Ready {
+				if u.Connector != 1102 {
+					continue
+				}
+				if u.State == connectors.Ready {
 					ready++
+				}
+				if got := d.beside(t, w.Name); (got == "") != (u.State == connectors.Ready || u.State == connectors.Off) {
+					t.Errorf("%s：%s 是 %s，写着「%s」", when, w.Name, u.State, got)
 				}
 			}
 		}
-		return shown, ready
+		if when == "一开始" && ready == 0 {
+			t.Error("一头连上的都没有，测不出什么")
+		}
 	}
 	d.do(t, "任务清单")
-	if shown, ready := count(); shown != ready || ready == 0 {
-		t.Errorf("连上的有 %d 头，写着能用的有 %d 头", ready, shown)
+	quiet("一开始")
+	for whale, want := range map[string]string{"写手": "连不上", "译员": "少 1 个工具", "守夜人": "下次说话时生效"} {
+		if got := d.beside(t, whale); got != want {
+			t.Errorf("%s 写着「%s」，应当是「%s」", whale, got, want)
+		}
 	}
-	if !d.HasText("断了") || !d.HasText("这会儿没连上，它不会自己重连") || !d.HasText("用不了：list_issues") {
-		t.Error("断了和缺了一部分的没说清")
+	if !d.HasText("它不会自己重连，要再试连一次") || !d.HasText("用不了：list_issues") {
+		t.Error("连不上和缺了一部分的没说清")
+	}
+	again := 0
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "再试一次" {
+			again++
+		}
+	}
+	if again != 1 {
+		t.Errorf("一页里有 %d 颗「再试一次」", again)
 	}
 	d.do(t, "再试一次")
 	d.until(t, "正在试", func() bool { return d.connector(t, "任务清单").Trial == connectors.Trying }) // 试连在旁边做
 	d.Advance(settle)
-	if shown, _ := count(); shown != 0 || !d.HasText("正在试") {
-		t.Errorf("正在试的时候，还有 %d 头写着能用", shown)
-	}
+	quiet("正在试")
 	d.do(t, "返回", "账本")
-	if !d.HasText("对方不认，看看密钥对不对") || d.HasText("Unauthorized") {
+	if !d.HasText("密钥不对，或者过期了") || d.HasText("Unauthorized") {
 		t.Error("连不上，应当说原因，原话先收着")
 	}
 	d.do(t, "看原话")
@@ -925,9 +953,15 @@ func TestComputerSaysWhoGetsTheRights(t *testing.T) {
 			t.Errorf("没说「%s」", want)
 		}
 	}
-	d.do(t, "小鲸")
-	if !d.HasText("等鲸鱼都闲下来") {
-		t.Error("还没生效，没说在等")
+	for _, on := range []string{"打开", "关掉"} { // 关掉也要等，换上之前它还动得了
+		d.do(t, "小鲸")
+		if got := d.beside(t, "小鲸"); got != "下次说话时生效" {
+			t.Errorf("%s，还没换上，写着「%s」", on, got)
+		}
+		d.after()
+		if got := d.beside(t, "小鲸"); got != "" {
+			t.Errorf("%s，换上了还写着「%s」", on, got)
+		}
 	}
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.AgeSystem()

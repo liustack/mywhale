@@ -112,7 +112,7 @@ func TestAKeyNeverComesBack(t *testing.T) {
 			return fmt.Sprintf("%+v %+v", r.sv.Connectors.Connectors(), r.sv.Connectors.OfWhale(r.first()))
 		}
 		k := r.sv.Connectors.Connectors()[0]
-		if k.Trial != connectors.Broken || k.Why != "对方不认，看看密钥对不对" || strings.Contains(seen(), "sk-wrong") {
+		if k.Trial != connectors.Broken || k.Why != "密钥不对，或者过期了" || strings.Contains(seen(), "sk-wrong") {
 			t.Errorf("错的密钥：%s", seen())
 		}
 		d = k.Definition

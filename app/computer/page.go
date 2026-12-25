@@ -43,10 +43,10 @@ func Page(sw Switch, pod func() []whales.Whale) *kit.Page {
 					All: pod, On: func(whale int64) bool { return of(whale).On },
 					Set: sw.Set, Locked: func() bool { return !any().Supported },
 					Mark: func(whale int64) kit.Mark {
-						if of(whale).Pending {
-							return kit.Mark{Text: "等鲸鱼都闲下来"}
+						if of(whale).Pending { // 关掉也要等，换上之前它还动得了
+							return kit.Mark{Text: kit.NextTalk}
 						}
-						return kit.Mark{Text: "开着"}
+						return kit.Mark{}
 					},
 				}.View()
 			})

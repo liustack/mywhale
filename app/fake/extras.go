@@ -531,7 +531,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从任务清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}})
 	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
 		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Writer, Linguist)
-	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "文件写好了，DeepSeek Harness 却没认它"}
+	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
 	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Ledger).
 		state[Ledger] = skills.Use{State: skills.Waiting}
 	w.extras.drafts = []skills.Draft{
@@ -550,7 +550,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "任务清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
 			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, connectors.ToolDirect), tool("create_issue", "Create an issue", false, connectors.ToolAsk), tool("delete_issue", "Delete an issue for good", false, connectors.ToolOff)}},
-		{ID: 1103, Trial: connectors.Broken, Why: "对方不认，看看密钥对不对", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
+		{ID: 1103, Trial: connectors.Broken, Why: "密钥不对，或者过期了", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
 			Definition: connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: "https://ledger.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}}},
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},

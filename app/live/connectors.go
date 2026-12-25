@@ -36,8 +36,8 @@ func broken(problem string) (why, detail string) {
 		{"no answer in", "等了很久没有回应"},
 		{"the address moved", "它换地址了，用原话里的新地址"},
 		{"from the keychain", "钥匙串里读不出它的密钥"},
-		{"Unauthorized", "对方不认，看看密钥对不对"},
-		{"Forbidden", "对方不认，看看密钥对不对"},
+		{"Unauthorized", "密钥不对，或者过期了"},
+		{"Forbidden", "密钥不对，或者没有权限"},
 	} {
 		if strings.Contains(problem, x.has) {
 			return x.why, problem

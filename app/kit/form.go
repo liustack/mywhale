@@ -146,6 +146,13 @@ func Fact(icon, title, detail string, right func()) {
 	})
 }
 
+// 一样东西给了鲸鱼，到没到它手上，全应用只有这几种说法。好好的不写字，开关开着就够了。
+const (
+	NotInForce  = "没生效"
+	Unreachable = "连不上"
+	NextTalk    = "下次说话时生效" // 给了，还没轮到它换上
+)
+
 // Mark 是一样东西此刻的样子，写在一行右端。
 type Mark struct {
 	Text string
