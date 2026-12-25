@@ -824,14 +824,25 @@ func TestATaskSaysHowItWasLeft(t *testing.T) {
 			t.Errorf("told of %+v, why %+v", k, k.Why)
 		}
 		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1_000_000, Task: 1_000_000, Run: 10}))
-		quit := w.StartTask(id, "长的", func(t *enginetest.Turn) { t.Hang() })
+		quit := w.StartTask(id, "长的", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
 		w.Restart()
-		if k := w.TaskNow(quit.ID); k.Why == nil || k.Why.Kind != engine.NoticeQuit {
+		if k := w.TaskNow(quit.ID); k.Why == nil || k.Why.Kind != engine.NoticeQuit || len(k.Why.Did) != 1 {
 			t.Errorf("after quitting, why %+v", k.Why)
 		}
 		w.Must(w.ContinueTask(ctx, quit.ID, 0))
 		if k := w.TaskNow(quit.ID); k.Why != nil {
 			t.Errorf("done, and left because of %+v", k.Why)
+		}
+		crash := w.StartTask(id, "又一件", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
+		w.Kill()
+		if k := w.TaskNow(crash.ID); k.Why == nil || k.Why.Kind != engine.NoticeCutOff || len(k.Why.Did) != 1 {
+			t.Errorf("after the power went, why %+v", k.Why)
 		}
 	})
 }

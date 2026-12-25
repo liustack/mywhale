@@ -583,9 +583,6 @@ func (c *conversation) settleWork() {
 	}
 	e := k.ending
 	k.ending, k.left = nil, nil
-	if e.to == task.Stopped {
-		e.why.Did = c.didAll()
-	}
 	c.cancelAsks()
 	c.moveTo(e.to)
 	c.parted(e.why)
@@ -679,8 +676,14 @@ func (c *conversation) shelve() {
 }
 
 // outcome tells the chat how a task ended, and the whale with the next
-// message. why is nil when the task was closed.
+// message. why is nil when the task was closed, and gets what was done until
+// then.
 func (c *conversation) outcome(k task.Task, why *Notice) {
+	if why != nil {
+		did, err := c.e.didIn(k)
+		c.check(err)
+		why.Did = did
+	}
 	line := outcomeLine(k, why)
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
 	c.check(c.e.store.addNews(c.e.ctx, who{whale: c.whale}, taskNews(k, line.Body), outside))
@@ -751,11 +754,11 @@ var reasonText = map[task.Reason]string{
 	task.ReasonNoResult: "记录里没有这条命令跑成，或者输出不一样",
 }
 
-// eachTool goes through what the task did with tools, the latest first, until
-// f says that it has seen enough.
-func (c *conversation) eachTool(f func(m whale.Message, d toolData) (more bool)) error {
+// eachTool goes through what a task did with tools, the latest first, until f
+// says that it has seen enough.
+func (e *Engine) eachTool(whaleID, card int64, f func(m whale.Message, d toolData) (more bool)) error {
 	for before := int64(0); ; {
-		ms, err := c.e.whales.Before(c.e.ctx, c.whale, c.work.card, before, 100)
+		ms, err := e.whales.Before(e.ctx, whaleID, card, before, 100)
 		if err != nil || len(ms) == 0 {
 			return err
 		}
@@ -775,24 +778,24 @@ func (c *conversation) eachTool(f func(m whale.Message, d toolData) (more bool))
 	}
 }
 
-// didAll lists what the task has done, for whoever stopped it.
-func (c *conversation) didAll() []string {
+// didIn lists what a task that was left has done.
+func (e *Engine) didIn(k task.Task) ([]string, error) {
 	var did []string
-	c.check(c.eachTool(func(_ whale.Message, d toolData) bool {
+	err := e.eachTool(k.WhaleID, k.CardID, func(_ whale.Message, d toolData) bool {
 		if !d.Failed && !strings.HasPrefix(d.Tool, ownTools) {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
 		}
 		return len(did) < maxDid
-	}))
+	})
 	slices.Reverse(did)
-	return did
+	return did, err
 }
 
 // ranCommand looks a command up in the record of the task: it must have been
 // run in it, have exited with 0, and have printed the excerpt.
 func (c *conversation) ranCommand(command, excerpt string) (result int64, err error) {
 	command, excerpt = oneLine(command), oneLine(excerpt)
-	err = c.eachTool(func(m whale.Message, d toolData) bool {
+	err = c.e.eachTool(c.whale, c.work.card, func(m whale.Message, d toolData) bool {
 		var a struct {
 			Command string `json:"command"`
 		}

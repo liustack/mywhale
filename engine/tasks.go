@@ -228,7 +228,7 @@ func (e *Engine) onTask(ctx context.Context, id int64, f func(c *conversation) e
 func (e *Engine) StopTask(ctx context.Context, id int64) error {
 	err := e.onTask(ctx, id, func(c *conversation) error {
 		if c.work.phase == task.Interrupted {
-			why := Notice{Kind: NoticeStopped, Did: c.didAll()}
+			why := Notice{Kind: NoticeStopped}
 			c.moveTo(task.Stopped)
 			c.parted(why)
 			return nil
@@ -268,7 +268,11 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 				return err
 			}
 		}
-		line := outcomeLine(k, &Notice{Kind: NoticeCutOff})
+		did, err := e.didIn(k)
+		if err != nil {
+			return err
+		}
+		line := outcomeLine(k, &Notice{Kind: NoticeCutOff, Did: did})
 		c.add(line)
 		if err := e.store.addNews(ctx, who{whale: k.WhaleID}, taskNews(k, line.Body), true); err != nil {
 			return err
