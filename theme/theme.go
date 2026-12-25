@@ -279,6 +279,9 @@ func Apply(c *ui.Context) { ApplyAt(c, func() float32 { return SizeBody }) }
 // resting 是窗口退到后面时，强调色换成的灰。系统的选中行就是这个灰。
 var resting = pair("#dcdcdc", "#464646")
 
+// disabled 是按不了的控件上的字，量的是系统按不了的按钮。
+var disabled = pair("#b6b6b6", "#5c5c5c")
+
 // ApplyAt 让窗口用这套主题，并跟着系统的强调色、对比度走。body 是对话正文的字号，会变。
 func ApplyAt(c *ui.Context, body func() float32) {
 	light, dark := *ui.LightTheme(), *ui.DarkTheme()
@@ -288,6 +291,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.Border, t.Text, t.TextMuted = pick(Separator), pick(Label), pick(Secondary)
 		t.Danger, t.Warning, t.Success = pick(Bad), pick(Waiting), pick(Good)
 		t.InactiveAccent = pick(resting)
+		t.DisabledText = pick(disabled)
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
 		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true

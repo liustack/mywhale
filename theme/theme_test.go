@@ -98,3 +98,16 @@ func TestAccentIsFollowed(t *testing.T) {
 		})
 	}
 }
+
+// 按不了的控件上的字，灰得和系统一样。
+func TestDisabledText(t *testing.T) {
+	for dark, want := range map[bool]string{false: "#b6b6b6", true: "#5c5c5c"} {
+		var cx *ui.Context
+		tt := ui.NewTesterWith(func() { cx = ui.Current(); theme.Apply(cx) }, 100, 100, ui.TesterOptions{Dark: dark})
+		tt.Frame()
+		if got := cx.Theme().DisabledText; got != s.Hex(want) {
+			t.Errorf("深色 %v：%v，应当是 %s", dark, got, want)
+		}
+		tt.Close()
+	}
+}
