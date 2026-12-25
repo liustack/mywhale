@@ -36,6 +36,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
+	// Cover 画在对话上面，盖住整块，换一头鲸鱼就重画。只有演示程序的画廊小样用，平常是 nil。
+	Cover func()
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
 	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
@@ -591,6 +593,9 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
+		if w.Cover != nil {
+			ui.DynamicOn(w.at.Get, func(int64) { w.Cover() })
+		}
 	})
 }
 

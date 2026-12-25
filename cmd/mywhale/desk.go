@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
@@ -36,6 +37,7 @@ type desk struct {
 	opening  *app.Opening // 数据更新得久时先开的那个样子
 	holding  bool         // 数据还在更新
 	leaving  bool         // 更新到一半时说了要退出
+	gallery  bool         // 点文件打开画廊小样，见 options
 }
 
 func newDesk(state string) *desk {
@@ -161,6 +163,14 @@ func (d *desk) dress() {
 			r, ok := from(i)
 			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
 		}})
+	}
+	if d.gallery {
+		v := gallery.NewViewer()
+		d.model.Cover = v.View
+		d.model.Peek.Show = func(paths []string, at int, _ func(int) (ui.Rect, bool)) error {
+			v.Show(paths, at)
+			return nil
+		}
 	}
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem
 	d.model.Settings = d.openSettings
