@@ -195,10 +195,18 @@ func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
 			w.mu.Unlock()
 			return
 		}
+		title, change := "存成技能：", approvals.Change{Path: "SKILL.md", New: true}
+		if j := slices.IndexFunc(w.extras.skills, func(k skill) bool { return k.ID == improves }); j >= 0 { // 照原来的改
+			was := w.extras.skills[j].text
+			text.Name, text.Title, text.When, text.Files = was.Name, was.Title, was.When, was.Files
+			text.Body = was.Body + "\n4. 写完念一遍，念不顺的改短。"
+			title, change.New, change.Before = "改技能：", false, was.Body
+		}
+		change.After = text.Body
 		w.extras.drafts[i].Phase, w.extras.drafts[i].Text = skills.Ready, text
 		e := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{
-			ID: w.id(), Whale: whale, Skill: d.ID, Title: "存成技能：" + text.Title, Why: "什么时候用：" + text.When, Verdict: approvals.Pending, At: w.now(),
-			Changes: []approvals.Change{{Path: "SKILL.md", After: text.Body, New: true}},
+			ID: w.id(), Whale: whale, Skill: d.ID, Title: title + text.Title, Why: "什么时候用：" + text.When, Verdict: approvals.Pending, At: w.now(),
+			Changes: []approvals.Change{change},
 		}})
 		w.mu.Unlock()
 		w.emit(whale, chat.Event{What: chat.Added, Entry: e})

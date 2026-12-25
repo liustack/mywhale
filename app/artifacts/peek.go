@@ -20,6 +20,9 @@ type Peek struct {
 	// 不在真窗口里就是 nil。
 	Show func(paths []string, at int, from func(i int) (ui.Rect, bool)) error
 
+	// Visit 去对话里交它的那一条，nil 就没有这个入口。
+	Visit func(entry int64)
+
 	rows map[int64]ui.Element // 右栏里画着的每一个，翻到哪个就缩回哪个
 	at   int64                // 键盘停在哪一个上，没有就是 0
 }
@@ -109,6 +112,15 @@ func (f File) local() string {
 	return filepath.Join(home, rest)
 }
 
+// Open 打开一个产物。已经知道不在了的，直说。
+func Open(f File, shelf Shelf) {
+	if f.Gone {
+		gone(f, fs.ErrNotExist)
+		return
+	}
+	kit.Tell("没打开", shelf.Open(f.ID))
+}
+
 // gone 说这个文件用不了，多半是被挪走或删掉了。
 func gone(f File, err error) {
 	t := ui.Toast{Title: "打不开「" + f.Name + "」", Description: err.Error(), Type: "error", Timeout: 5 * time.Second}
@@ -121,6 +133,20 @@ func gone(f File, err error) {
 // Handle 让一块界面当一个产物用：空格快速查看，能拖出去，右键有全部动作。
 // 点一下和回车打开它，归那块界面自己写。all 是一起翻的那些。
 func Handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File) {
+	handle(el, f, shelf, k, all, false)
+}
+
+// handle 同 Handle，listed 是在右栏里列着的，菜单里多一项去对话里看。
+func handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File, listed bool) {
+	visit := func(m *ui.Menu) {
+		if listed && f.Entry != 0 && k.Visit != nil {
+			m.Item("去对话里看").Icon(kit.MenuIcon("text.bubble")).OnClick(func() { k.Visit(f.Entry) })
+		}
+	}
+	if f.Gone { // 不在了，看不了也拖不走
+		el.ContextMenu(visit)
+		return
+	}
 	look := func() { k.Open(all(), f.ID, el) }
 	el.OnKey(func(ev ui.KeyEvent) bool {
 		if ev.Key != ui.KeySpace || ev.Mods != 0 || !k.Ready() {
@@ -154,5 +180,6 @@ func Handle(el ui.Element, f File, shelf Shelf, k *Peek, all func() []File) {
 			m.Item("快速查看").Icon(kit.MenuIcon("eye")).OnClick(look)
 		}
 		m.Item("在访达里显示").Icon(kit.MenuIcon("folder")).OnClick(func() { kit.Tell("没打开", shelf.Reveal(f.ID)) })
+		visit(m)
 	})
 }

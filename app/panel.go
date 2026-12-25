@@ -14,12 +14,14 @@ type panel struct {
 	fits  func() bool // 够宽就把对话挤开，不够就盖在对话上
 	at    *ui.Animated
 	width func() float32
-	drag  *ui.Signal[float32] // 你拖出来的宽，0 是没拖过
-	size  span
-	most  func() float32   // 这会儿最多能拖到多宽
-	step  func() float32   // 滑动时一步是多少
-	dry   *ui.Signal[bool] // 收着的时候正在暗处先画一遍
-	left  bool
+	// base 是平常多宽。右栏推进来一页的时候，width 会比它宽。
+	base func() float32
+	drag *ui.Signal[float32] // 你拖出来的宽，0 是没拖过
+	size span
+	most func() float32   // 这会儿最多能拖到多宽
+	step func() float32   // 滑动时一步是多少
+	dry  *ui.Signal[bool] // 收着的时候正在暗处先画一遍
+	left bool
 }
 
 // span 是一栏平常多宽，最窄最宽到哪。

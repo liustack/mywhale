@@ -279,6 +279,10 @@ func Apply(c *ui.Context) { ApplyAt(c, func() float32 { return SizeBody }) }
 // resting 是窗口退到后面时，强调色换成的灰。系统的选中行就是这个灰。
 var resting = pair("#dcdcdc", "#464646")
 
+// disabled 是按不了的控件上的字。系统按不了的按钮，字在屏幕上量出来是 #b6b6b6 和 #5f5f5f，
+// 框架还要把整颗按钮再淡一半，这里是淡之前的。
+var disabled = pair("#6d6d6d", "#a0a0a0")
+
 // ApplyAt 让窗口用这套主题，并跟着系统的强调色、对比度走。body 是对话正文的字号，会变。
 func ApplyAt(c *ui.Context, body func() float32) {
 	light, dark := *ui.LightTheme(), *ui.DarkTheme()
@@ -288,6 +292,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.Border, t.Text, t.TextMuted = pick(Separator), pick(Label), pick(Secondary)
 		t.Danger, t.Warning, t.Success = pick(Bad), pick(Waiting), pick(Good)
 		t.InactiveAccent = pick(resting)
+		t.DisabledText = pick(disabled)
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
 		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true
@@ -389,6 +394,27 @@ var (
 const (
 	BadgeShare float32 = 0.33
 	BadgeMax   float32 = 18
+)
+
+// 按住开关时旋钮鼓成一片镜片。数是 NSSwitch 按住时量的：旋钮从 21x13 长到 35x22，
+// 透出来的轨道四边各缩进去 2。
+const (
+	LensWider  float32 = 14
+	LensTaller float32 = 9
+	LensShrink float32 = 2
+)
+
+// LensRim 是镜片的边，LensShade 是透过镜片看见的轨道深了多少。
+var (
+	LensRim   = s.LightDark(s.RGBA(0, 0, 0, 0.32), s.RGBA(0, 0, 0, 0.6))
+	LensShade = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(255, 255, 255, 0.04))
+)
+
+// 右栏推进来的一页。
+const (
+	PageWidth  float32 = 400 // 旁边空着就放宽到多宽
+	RootHeight float32 = 132 // 串顶上那条消息收着时露多高
+	AreaMiddle float32 = 92  // 四行字，写例行任务和技能的说明用
 )
 
 // 设置窗口。左边选哪一页，右边是那一页，里面的组宽 SettingsWidth - SettingsSide - 2*LG。

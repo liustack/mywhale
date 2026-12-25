@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -10,10 +12,13 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -24,6 +29,8 @@ type Window struct {
 	Roster *whales.Roster
 	// PickFiles 打开系统的选文件窗口，不是在真窗口里就是 nil。
 	PickFiles func() []string
+	// PickFolder 打开系统的选文件夹窗口，没选就是空的。不是在真窗口里就是 nil。
+	PickFolder func() string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
 	// Settings 打开设置，停在哪一页，空的是上次那一页。
@@ -47,6 +54,7 @@ type Window struct {
 	held        *ui.Signal[bool] // 开关栏的按钮正被按着
 	overLeft    *ui.Signal[bool]
 
+	leaf    sheaf
 	stage   *chat.Stage
 	threads map[int64]*chat.Thread
 	foot    *ui.Signal[float32]
@@ -59,6 +67,8 @@ type Window struct {
 	updates *updates.Desk
 	replies *approvals.Replies
 	inbox   *pending.Page
+	chores  *routines.Desk
+	drafts  *drafting.Desk
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	signing bool                       // 去 DeepSeek Harness 登录了，回来替你试一次
 
@@ -84,7 +94,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck}
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
-	w.inbox = pending.NewPage(w.items, sv.Desk, w.replies, sv.Tasks, w.Roster, w.show)
+	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
+	w.chores.Made = func(r routines.Routine) { w.turn(leaf{choreLeaf, r.ID}) }
+	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
+	w.inbox.Visit, w.inbox.Said, w.inbox.Draft = w.show, w.said1, w.drafts.Card
+	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
 		at = all[0].ID
@@ -101,8 +115,16 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(at), nil)
 	w.find = newFinder()
 	w.jump = newJump()
-	w.stage = &chat.Stage{Desk: sv.Desk, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks}
+	w.replies.Given = func() { w.home() }
+	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
+		Look: func(task int64) { w.turn(leaf{workLeaf, task}) }, Learn: w.learn, Draft: w.drafts.Card,
+		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{asideLeaf, root}) }, Shown: func() int64 {
+			if l := w.leaf.want.Get(); l.kind == asideLeaf {
+				return l.id
+			}
+			return 0
+		}}}
 	return w
 }
 
@@ -120,10 +142,8 @@ func wants(it pending.Item) string {
 	switch {
 	case it.Request != nil:
 		return "等你批准：" + it.Request.Title
-	case it.Question != nil:
-		return "等你回答：" + it.Question.Ask
 	}
-	return "等你验收：" + it.Task.Title
+	return "等你回答：" + it.Question.Ask
 }
 
 // tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
@@ -160,19 +180,73 @@ func (w *Window) Updates() *updates.Desk { return w.updates }
 // Settle 把还留着能反悔的回答都交出去，退出之前叫。
 func (w *Window) Settle() { w.replies.Flush() }
 
-// Go 切到一头鲸鱼的对话，0 是「等你处理」。
+// Go 切到一头鲸鱼的对话，0 是「等你处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
+	if was := w.at.Peek(); was != id {
+		if was != 0 {
+			w.leaf.kept[was] = w.leaf.want.Peek()
+		}
+		w.leaf.want.Set(w.leaf.kept[id])
+	}
 	w.at.Set(id)
 	w.overLeft.Set(false)
 }
 
-// show 切过去并停在某一条。
-func (w *Window) show(whale, entry int64) {
+// show 切过去并停在某一条。thread 不是 0，那一条就在这条消息下面的串里。
+func (w *Window) show(whale, thread, entry int64) {
 	w.Go(whale)
 	w.over.Set(false)
-	if entry != 0 {
-		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
+	if entry == 0 {
+		return
 	}
+	w.c.Post(func() {
+		t := w.threadOf(whale)
+		if thread == 0 {
+			t.Reveal(entry)
+			return
+		}
+		t.Reveal(thread)
+		w.turn(leaf{asideLeaf, thread})
+		w.c.Post(func() { w.asideOf(whale, thread).Reveal(entry) })
+	})
+}
+
+// said1 是一条消息说了什么，一行。文件和交接没有字，说它是什么。
+func (w *Window) said1(whale, entry int64) string {
+	e, ok := w.sv.Threads.Root(whale, entry)
+	switch {
+	case !ok:
+		return ""
+	case len(e.Files) > 0:
+		return e.Files[0].Name
+	case e.Handover != nil:
+		return e.Handover.What
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(e.Text), "\n")
+	return strings.NewReplacer("**", "", "`", "", "# ", "").Replace(line)
+}
+
+// home 把焦点放回你正在的那条对话的输入框。办完一件事，按的那颗按钮就没了，不能让焦点跟着丢。
+func (w *Window) home() {
+	if ui.Untrack(w.hasTalk) {
+		ui.Untrack(w.talking).Focus()
+	}
+}
+
+// deskThen 是交了决定以后再做一件事的 Desk。
+type deskThen struct {
+	approvals.Desk
+	then func()
+}
+
+func (d deskThen) Approve(id int64) error { return d.after(d.Desk.Approve(id)) }
+func (d deskThen) Deny(id int64) error    { return d.after(d.Desk.Deny(id)) }
+
+func (d deskThen) after(err error) error {
+	if err == nil {
+		d.then()
+	}
+	return err
 }
 
 func (w *Window) thread() *chat.Thread { return w.threadOf(w.whale.Peek()) }
@@ -191,12 +265,15 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
+	w.chores.PickFolder = w.PickFolder
+	w.Peek.Visit = func(entry int64) { w.show(w.whale.Peek(), w.where(w.whale.Peek(), entry), entry) }
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
 	w.updates.Follow()
 
 	left, right := w.panels()
+	w.binds(right)
 	w.tell()
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
 		// 从左到右排，读屏和 Tab 也就从左到右走。谁盖着谁由各自的 ZIndex 定。
@@ -212,13 +289,16 @@ func (w *Window) View() {
 			Children(w.center)
 		right.draw(func() {
 			if !w.held.Peek() {
-				w.over.Set(false)
+				w.fold()
 			}
-		}, w.inspector)
+		}, w.column)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
+		if w.shut() {
+			return
+		}
 		w.over.Set(false)
 		w.overLeft.Set(false)
 	})
@@ -235,13 +315,15 @@ func (w *Window) View() {
 func (w *Window) panels() (left, right *panel) {
 	size, scale := w.c.Size(), w.c.Scale()
 	make := func(i int, z span) *panel {
-		return &panel{left: i == 0, size: z, drag: w.drags[i], width: w.width(w.drags[i], z), dry: ui.NewSignal(false),
+		wide := w.width(w.drags[i], z)
+		return &panel{left: i == 0, size: z, drag: w.drags[i], width: wide, base: wide, dry: ui.NewSignal(false),
 			step: func() float32 { return theme.SlideStep / max(scale.Get(), 1) }}
 	}
 	left = make(0, span{theme.SidebarWidth, theme.SidebarLeast, theme.SidebarMost})
 	right = make(1, span{theme.InspectorWidth, theme.InspectorLeast, theme.InspectorMost})
 	left.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+theme.TalkLeast }).Get
-	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+right.width()+theme.TalkLeast }).Get
+	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+right.base()+theme.TalkLeast }).Get
+	right.width = func() float32 { return right.base() + (w.pageWidth()-right.base())*w.leaf.in.Get() }
 	left.most = func() float32 {
 		return size.Get().Width - theme.TalkLeast - right.room()
 	}
@@ -252,7 +334,9 @@ func (w *Window) panels() (left, right *panel) {
 		return size.Get().Width - theme.TalkLeast - left.width()
 	}
 	left.open = ui.NewMemo(func() bool { return left.fits() && w.left.Get() || !left.fits() && w.overLeft.Get() })
-	right.open = ui.NewMemo(func() bool { return w.hasMore() && (right.fits() && w.right.Get() || !right.fits() && w.over.Get()) })
+	right.open = ui.NewMemo(func() bool {
+		return w.hasMore() && (right.fits() && (w.right.Get() || w.leaf.want.Get() != leaf{}) || !right.fits() && w.over.Get())
+	})
 	for _, p := range []*panel{left, right} {
 		p.at = ui.AnimateTo(func() float32 {
 			if p.open.Get() {
@@ -377,13 +461,13 @@ func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	box.OnFileDrop(func(files []string) {
 		if w.at.Peek() != 0 {
-			w.attach(files)
+			w.attach(w.thread(), files)
 		}
 	})
 	dropping := ui.NewSignal(false)
 	box.OnFileDragOver(dropping.Set)
 	box.Children(func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -425,25 +509,37 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
+	w.talkIn(t, w.stage, w.searching, func() { w.hello(t.Whale) })
+}
+
+// talkIn 画一条对话和它底下的输入区，主对话和串都用它。hello 是一句话都没有时画的，nil 就是不会空着。
+func (w *Window) talkIn(t *chat.Thread, v *chat.Stage, top func() float32, hello func()) {
 	name := func() string { return w.Roster.Find(t.Whale).Name }
+	inset := cmp.Or(v.Inset, theme.LG)
+	paper := v.Paper
+	if paper == nil {
+		paper = func() s.Color { return theme.Canvas }
+	}
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Show(t.Empty, func() { w.hello(t.Whale) }, func() { chat.Timeline(t, w.stage, w.searching) })
+			ui.Show(func() bool { return hello != nil && t.Empty() }, hello, func() { chat.Timeline(t, v, top) })
 		})
-		kit.Edge(w.foot.Get, true)
-		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.LG, theme.LG, theme.LG))
+		kit.EdgeOn(v.Foot.Get, true, paper)
+		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, inset, theme.LG, inset))
 		foot.Children(func() {
 			// 放在发送按钮正上方。正文从左边起，右边最空，不压字。
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
-				w.trouble(t.Whale)
-				ui.DynamicOn(name, func(n string) { chat.Composer(t, n, w.attachPicked, w.takeKey) })
+				if t.Root == 0 {
+					w.trouble(t.Whale)
+				}
+				ui.DynamicOn(name, func(n string) { chat.Composer(t, n, func() { w.attachPicked(t) }, w.takeKey) })
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
 				if h > 0 {
-					w.foot.Set(h + theme.LG)
+					v.Foot.Set(h + theme.LG)
 				}
 			})
 		})
@@ -488,21 +584,21 @@ func (w *Window) hello(id int64) {
 	})
 }
 
-func (w *Window) attachPicked() {
+func (w *Window) attachPicked(t *chat.Thread) {
 	if w.PickFiles == nil {
 		return
 	}
 	go func() {
 		files := w.PickFiles()
-		w.c.Post(func() { w.attach(files) })
+		w.c.Post(func() { w.attach(t, files) })
 	}()
 }
 
-func (w *Window) attach(files []string) {
+func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
-	if n := w.thread().Attach(files...); n > 0 {
+	if n := t.Attach(files...); n > 0 {
 		w.c.AddToast(ui.Toast{Title: "有 " + kit.Count1(n) + " 个加不进来", Description: "文件夹和读不了的文件不行", Type: "error", Timeout: 5 * time.Second})
 	}
 }
@@ -515,7 +611,7 @@ func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
 	kept := func() float32 {
 		if w.hasMore() && right.fits() {
-			return right.width()
+			return right.base()
 		}
 		return 0
 	}
@@ -586,9 +682,9 @@ func (w *Window) capsule() {
 	}
 	verb := func() string {
 		if open.Get() {
-			return "收起详情"
+			return "收起右栏"
 		}
-		return "显示详情"
+		return "展开右栏"
 	}
 	ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
 		inbox, more := on[0], on[1]
@@ -629,12 +725,30 @@ func (w *Window) toggleLeft() {
 	w.left.Set(!w.left.Peek())
 }
 
+// toggleRight 开关右栏。推进来一页的时候，收起的是整栏，再开就是详情。
 func (w *Window) toggleRight() {
-	if !ui.Untrack(w.sides[1].fits) {
-		w.over.Set(!w.over.Peek())
+	if ui.Untrack(w.sides[1].open.Get) {
+		w.fold()
 		return
 	}
-	w.right.Set(!w.right.Peek())
+	if ui.Untrack(w.sides[1].fits) {
+		w.right.Set(true)
+	} else {
+		w.over.Set(true)
+	}
+}
+
+// fold 收起整个右栏。
+func (w *Window) fold() {
+	inside := ui.Untrack(w.within)
+	w.leaf.want.Set(leaf{})
+	w.over.Set(false)
+	if ui.Untrack(w.sides[1].fits) {
+		w.right.Set(false)
+	}
+	if inside {
+		w.thread().Focus()
+	}
 }
 
 func (w *Window) askDelete(k whales.Whale) {
@@ -649,6 +763,8 @@ func (w *Window) overlays() {
 		w.Go(id)
 	})
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
+	w.chores.Dialogs()
+	w.drafts.Dialogs()
 	kit.Dialog(w.tidied, theme.EditorWidth, func(panel ui.Element) {
 		k := w.Roster.Peek(w.whale.Peek())
 		memories.Tidied(panel, k.ID, k.Name, w.sv.Memories, w.sv.Now, func() { w.tidied.Set(false) })

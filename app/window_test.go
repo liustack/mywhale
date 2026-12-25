@@ -44,6 +44,7 @@ func open(t testing.TB, o setup) *desk {
 		world = fake.New(func() time.Time { return noon }, o.history)
 	}
 	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
+	d.win.PickFolder = func() string { return "/Users/me/文稿/发票" }
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
@@ -123,4 +124,16 @@ func TestSidebarHasItsOwnGround(t *testing.T) {
 			}
 		}
 	}
+}
+
+func shots() string { return os.Getenv("MYWHALE_SHOTS") }
+
+// starts 找名字以 name 开头、看得见的一颗按钮、开关或输入框。
+func (d *desk) starts(name string) (ui.AccessInfo, bool) {
+	for _, a := range d.AccessAll() {
+		if strings.HasPrefix(a.Name, name) && a.Bounds.W > 0 && a.Bounds.H > 0 && a.Role != ui.RoleText && a.Role != ui.RoleGroup && a.Role != ui.RoleHeading {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
 }
