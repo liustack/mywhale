@@ -44,6 +44,15 @@ func TestFilesAreHandedOver(t *testing.T) {
 		if len(found) != 1 {
 			t.Errorf("found %+v", found)
 		}
+		// Whoever reads the list on hearing of the message would come too early.
+		told, card := false, false
+		for _, e := range w.Events() {
+			told = told || card && e.Kind == engine.ArtifactsChanged && e.WhaleID == id
+			card = card || e.MessageID == ms[i].ID
+		}
+		if !told {
+			t.Error("nobody was told that the list has changed")
+		}
 		w.Must(os.Remove(path))
 		m, err := w.Message(ctx, ms[i].ID)
 		w.Must(err)
