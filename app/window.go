@@ -458,7 +458,7 @@ func (w *Window) tray() {
 			if chosen() {
 				return s.Background(kit.Picked(chosen, on.Get))
 			}
-			return s.Hover(s.Background(theme.Hover))
+			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
 	b.OnFocus(on.Set)
 	b.Children(func() {

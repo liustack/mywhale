@@ -206,14 +206,14 @@ func Entry(height float32, lead, fn func()) ui.Element {
 	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
 }
 
-// EntryButton 是点得动的一行。
+// EntryButton 是点得动的一行。鼠标停在上面不变色，按下去才变，和系统的分组列表一样。
 func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
 }
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height), s.Pressed(s.Background(theme.Fill))).
 		Children(entryIn(func() { tickBox(on.Get) }, fn))
 }
 
@@ -578,9 +578,9 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	})
 }
 
-// Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。
+// Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。鼠标停在上面不变色，按下去才变。
 func Line(label string, height float32, do func(), fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height), s.Pressed(s.Background(theme.Fill))).Children(fn)
 }
 
 // Still 是组里点不动的一行。
