@@ -67,6 +67,12 @@ var cardMigration = db.Migration{ID: "whale/0013-card", Stmts: []string{
 	`ALTER TABLE messages RENAME COLUMN thread_id TO card_id`,
 }}
 
+// How large what is in the file is, 0 when that was not known.
+var shapeMigration = db.Migration{ID: "whale/0016-attachment-shape", Stmts: []string{
+	`ALTER TABLE message_attachments ADD COLUMN width INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE message_attachments ADD COLUMN height INTEGER NOT NULL DEFAULT 0`,
+}}
+
 // Kind says what a line of the conversation is.
 type Kind string
 
@@ -120,6 +126,9 @@ type Attachment struct {
 	Name string
 	MIME string
 	Size int64
+	// Width and Height are the size of the picture or the page in it, for its
+	// room in the conversation. 0 is not known.
+	Width, Height int
 }
 
 type Message struct {
@@ -239,8 +248,8 @@ func (s *Store) append(ctx context.Context, tx *sql.Tx, n NewMessage) (Message, 
 			return Message{}, err
 		}
 		for _, a := range n.Attachments {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO message_attachments (message_id, path, name, mime, size)
-				VALUES (?, ?, ?, ?, ?)`, id, a.Path, a.Name, a.MIME, a.Size); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO message_attachments (message_id, path, name, mime, size, width, height)
+				VALUES (?, ?, ?, ?, ?, ?, ?)`, id, a.Path, a.Name, a.MIME, a.Size, a.Width, a.Height); err != nil {
 				return Message{}, err
 			}
 		}
@@ -313,14 +322,14 @@ func every(Message) (take, more bool) { return true, true }
 
 func attach(ctx context.Context, q querier, ms []Message) error {
 	for i := range ms {
-		rows, err := q.QueryContext(ctx, `SELECT id, path, name, mime, size FROM message_attachments
+		rows, err := q.QueryContext(ctx, `SELECT id, path, name, mime, size, width, height FROM message_attachments
 			WHERE message_id = ? ORDER BY id`, ms[i].ID)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
 			var a Attachment
-			if err := rows.Scan(&a.ID, &a.Path, &a.Name, &a.MIME, &a.Size); err != nil {
+			if err := rows.Scan(&a.ID, &a.Path, &a.Name, &a.MIME, &a.Size, &a.Width, &a.Height); err != nil {
 				rows.Close()
 				return err
 			}

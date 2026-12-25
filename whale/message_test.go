@@ -47,7 +47,7 @@ func TestAppendStoresEveryField(t *testing.T) {
 	w := newWhale(t, s, "a")
 	card := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTask})
 	att := []whale.Attachment{
-		{Path: "/tmp/a.png", Name: "a.png", MIME: "image/png", Size: 3},
+		{Path: "/tmp/a.png", Name: "a.png", MIME: "image/png", Size: 3, Width: 640, Height: 400},
 		{Path: "/tmp/b.pdf", Name: "b.pdf", MIME: "application/pdf", Size: 4},
 	}
 	m := add(t, s, whale.NewMessage{
