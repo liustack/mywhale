@@ -42,7 +42,7 @@ func TestPromptSurface(t *testing.T) {
 		"folder_request", "history_read", "history_search", "memory_search", "memory_update", "memory_write", "present",
 		"routine_create", "routine_delete", "routine_list", "routine_run_now", "routine_update",
 		"skill_draft", "skill_list",
-		"task_finish", "task_list", "task_progress", "task_start", "whale_ask", "whale_list", "whale_propose",
+		"task_finish", "task_list", "task_progress", "task_start", "whale_ask", "whale_list", "whale_propose", "whale_take_on",
 	}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools %v\nwant %v", names, want)

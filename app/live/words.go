@@ -38,7 +38,8 @@ var verbs = map[string]chat.Deed{
 	ours + "routine_create": chat.DeedRoutineNew, ours + "routine_list": chat.DeedRoutines, ours + "routine_update": chat.DeedRoutineChange,
 	ours + "routine_run_now": chat.DeedRoutineRun, ours + "routine_delete": chat.DeedRoutineDelete,
 	ours + "whale_list": chat.DeedWhales, ours + "whale_ask": chat.DeedAskWhale, ours + "whale_propose": chat.DeedPropose,
-	ours + "present": chat.DeedPresent, ours + "folder_request": chat.DeedFolder,
+	ours + "whale_take_on": chat.DeedTakeOn,
+	ours + "present":       chat.DeedPresent, ours + "folder_request": chat.DeedFolder,
 	"skill": chat.DeedSkill, ours + "skill_list": chat.DeedSkills, ours + "skill_draft": chat.DeedDraft, "cua_run_code": chat.DeedComputer,
 }
 
@@ -137,6 +138,10 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
 		e.Notice = chat.NoticeError
+	case engine.NoticeMatter:
+		if n.Matter != nil && n.Matter.Name != n.Matter.WasName && n.Matter.Duty != n.Matter.WasDuty {
+			e.Detail = locales.OneThingLooksAfter(oneLine(n.Matter.Duty))
+		}
 	case engine.NoticeMemory:
 		if n.Memory == nil {
 			break

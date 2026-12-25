@@ -1,0 +1,114 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+// recentWords is how many of the user's last messages can hold the words with
+// which they ask a whale to change. What they said longer ago may have been
+// overtaken by what they did since.
+const recentWords = 3
+
+// Matter is what a whale wrote about itself, or what it stands for: the name
+// and what it looks after, before and after.
+type Matter struct {
+	Name    string `json:"name"`
+	WasName string `json:"was_name"`
+	Duty    string `json:"duty"`
+	WasDuty string `json:"was_duty"`
+	// Quote is the user asking for it, empty when it was the whale's own idea.
+	Quote string `json:"quote,omitempty"`
+}
+
+func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (tools.Self, error) {
+	e := b.e
+	at, err := e.locate(ctx, c, "whale_take_on")
+	if err != nil {
+		return tools.Self{}, err
+	}
+	if at.task != 0 {
+		return tools.Self{}, refuse("This is a long task. What you are called and look after is settled in the chat.")
+	}
+	if m.Quote != "" {
+		if ok, err := e.asked(ctx, at.who, m.Quote); err != nil {
+			return tools.Self{}, err
+		} else if !ok {
+			return tools.Self{}, refuse("None of the last messages of the user has these words in it, so nothing was changed. Copy the words they asked with exactly, or ask them what they want.")
+		}
+	} else if at.handoff != 0 {
+		return tools.Self{}, refuse("This comes from another whale and not from the user. What you look after is settled with the user.")
+	}
+	talk := e.of(at.who)
+	if talk == nil {
+		return tools.Self{}, ErrClosed
+	}
+	var out tools.Self
+	err = talk.call(ctx, func() error {
+		if talk.round != nil {
+			return refuse("This turn is for tidying up. Leave what you are called and look after as it is.")
+		}
+		was, now, err := e.whales.TakeOn(e.ctx, c.WhaleID, whale.Matter{Name: oneLine(m.Name), Duty: m.Duty, Asked: m.Quote != ""})
+		if err != nil {
+			return notTaken(err, was)
+		}
+		out = tools.Self{Name: now.Name, NameKept: m.Name != "" && m.Quote == "" && was.NameByUser}
+		if was.Name == now.Name && was.Duty == now.Duty {
+			return nil
+		}
+		talk.notice(Notice{Kind: NoticeMatter, Matter: &Matter{Name: now.Name, WasName: was.Name, Duty: now.Duty, WasDuty: was.Duty, Quote: m.Quote}}, "")
+		if err := e.whalesChanged(e.ctx); err != nil {
+			e.log(fmt.Errorf("engine: whale %d: %w", c.WhaleID, err))
+		}
+		return nil
+	})
+	return out, err
+}
+
+// notTaken tells a whale why it stays as it was.
+func notTaken(err error, was whale.Whale) error {
+	switch {
+	case errors.Is(err, whale.ErrByUser):
+		return refuse("The user has settled what you look after themselves, so it stays. Only when they ask you for a change in the chat can you make it, with their words in quote.")
+	case errors.Is(err, whale.ErrSettled) && was.Primary:
+		return refuse("You are the main whale and take on anything, so there is nothing to write down. Only when the user asks you for another name can you change it, with their words in quote.")
+	case errors.Is(err, whale.ErrSettled):
+		return refuse("You have written that down before. Only when the user asks you for a change can you make it, with their words in quote.")
+	case errors.Is(err, whale.ErrNameTaken):
+		return refuse("Another whale has that name. Take another one.")
+	}
+	return err
+}
+
+// asked says whether the user said something of late in a conversation, by the
+// same rule as for memories.
+func (e *Engine) asked(ctx context.Context, w who, quote string) (bool, error) {
+	id, ok, err := e.whales.FindUserQuote(ctx, w.whale, quote)
+	if err != nil || !ok {
+		return false, err
+	}
+	left := recentWords
+	for before := int64(0); ; {
+		ms, err := e.whales.Before(ctx, w.whale, w.thread, before, 50)
+		if err != nil || len(ms) == 0 {
+			return false, err
+		}
+		for _, m := range slices.Backward(ms) {
+			if m.Kind != whale.KindUser {
+				continue
+			}
+			if m.ID == id {
+				return true, nil
+			}
+			if left--; left == 0 {
+				return false, nil
+			}
+		}
+		before = ms[0].ID
+	}
+}

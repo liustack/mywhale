@@ -88,4 +88,48 @@ func (s *Server) addWhaleTools() {
 			}
 			return "The user sees a card. The whale is created only if they agree.", nil
 		})
+
+	add(s, "whale_take_on",
+		"Write down what you are called and what you look after. The user sees both in the app. "+
+			"Call it once by yourself, with both, as soon as you know what this is about. "+
+			"After that only when the user asks for another name or for something else to look after: "+
+			"then give what is to change and their words in quote.",
+		object(props{
+			"name": str("What this is about in a few words, not a job title, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.", MaxName),
+			"duty": str("One sentence on what you look after as you understand it, in the language the user writes in.", MaxDuty),
+			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages.",
+				MaxQuote),
+			"task_id": taskArg(),
+		}),
+		func(ctx context.Context, c Caller, a struct {
+			Name  string `json:"name"`
+			Duty  string `json:"duty"`
+			Quote string `json:"quote"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.text("quote", &a.Quote, MaxQuote, false)
+			v.text("name", &a.Name, MaxName, a.Quote == "")
+			v.text("duty", &a.Duty, MaxDuty, a.Quote == "")
+			if a.Name == "" && a.Duty == "" {
+				v.fail("give the name or the duty that is to change.")
+			}
+			if v.err != nil {
+				return "", v.err
+			}
+			now, err := s.cfg.Backend.TakeOn(ctx, c, Matter{Name: a.Name, Duty: a.Duty, Quote: a.Quote})
+			if err != nil {
+				return "", err
+			}
+			seen := "The user sees that in the chat, so go on without mentioning it."
+			switch {
+			case now.NameKept:
+				return fmt.Sprintf("What you look after is written down. You are still called %s, as the user chose that name themselves. %s", oneLine(now.Name), seen), nil
+			case a.Duty == "":
+				return fmt.Sprintf("You are called %s now. %s", oneLine(now.Name), seen), nil
+			case a.Name == "":
+				return "What you look after is written down. " + seen, nil
+			}
+			return fmt.Sprintf("You are called %s now, and what you look after is written down. %s", oneLine(now.Name), seen), nil
+		})
 }

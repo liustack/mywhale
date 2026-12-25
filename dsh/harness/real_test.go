@@ -159,6 +159,10 @@ func (r refusing) ListWhales(context.Context, tools.Caller) ([]tools.Whale, erro
 
 func (r refusing) AskWhale(context.Context, tools.Caller, tools.Ask) error { return r.no("AskWhale") }
 
+func (r refusing) TakeOn(context.Context, tools.Caller, tools.Matter) (tools.Self, error) {
+	return tools.Self{}, r.no("TakeOn")
+}
+
 func (r refusing) ProposeWhale(context.Context, tools.Caller, tools.Proposal) error {
 	return r.no("ProposeWhale")
 }

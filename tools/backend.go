@@ -50,6 +50,8 @@ type Backend interface {
 	ListWhales(ctx context.Context, c Caller) ([]Whale, error)
 	AskWhale(ctx context.Context, c Caller, a Ask) error
 	ProposeWhale(ctx context.Context, c Caller, p Proposal) error
+	// TakeOn changes what the calling whale is called and what it looks after.
+	TakeOn(ctx context.Context, c Caller, m Matter) (Self, error)
 
 	// ListSkills returns the skills a whale has switched on.
 	ListSkills(ctx context.Context, c Caller) ([]Skill, error)
@@ -271,6 +273,18 @@ type Proposal struct {
 	Duty string
 	// Message is what the user is to say to it first.
 	Message string
+}
+
+// Matter is what a whale writes about itself. Empty fields stay as they are.
+type Matter struct {
+	Name, Duty string
+	Quote      string // of the user asking for it, empty when it is its own idea
+}
+
+// Self is what came of a Matter.
+type Self struct {
+	Name     string
+	NameKept bool // the user has given it, so the one in the Matter does not count
 }
 
 // Delivery is finished files for the user.

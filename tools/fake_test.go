@@ -28,6 +28,7 @@ type fake struct {
 	routine  tools.Routine
 	routines []tools.Routine
 	whales   []tools.Whale
+	self     tools.Self
 	skills   []tools.Skill
 }
 
@@ -100,6 +101,10 @@ func (f *fake) ListWhales(_ context.Context, c tools.Caller) ([]tools.Whale, err
 
 func (f *fake) AskWhale(_ context.Context, c tools.Caller, a tools.Ask) error {
 	return f.record("AskWhale", c, a)
+}
+
+func (f *fake) TakeOn(_ context.Context, c tools.Caller, m tools.Matter) (tools.Self, error) {
+	return f.self, f.record("TakeOn", c, m)
 }
 
 func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal) error {

@@ -120,6 +120,7 @@ const (
 	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read
 	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
 	NoticeFolderLater NoticeKind = "folder_later" // a folder is granted once the others are done
+	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
 )
 
 // Notice is what the application itself put into the conversation.
@@ -133,6 +134,7 @@ type Notice struct {
 	Detail  string        `json:"detail,omitempty"`
 	Memory  *MemoryChange `json:"memory,omitempty"`
 	Over    *Spending     `json:"over,omitempty"`
+	Matter  *Matter       `json:"matter,omitempty"`
 }
 
 // MemoryChange is one memory the whale wrote or changed.

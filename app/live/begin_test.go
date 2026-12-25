@@ -3,11 +3,13 @@ package live_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/engine/enginetest"
 )
 
 func TestBeginningAWhaleWithASentence(t *testing.T) {
@@ -61,6 +63,36 @@ func TestASentenceThatCannotBeginAWhale(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(r.Dir, "whales", "2")); !os.IsNotExist(err) {
 			t.Errorf("留下了文件夹：%v", err)
+		}
+	})
+}
+
+func TestAWhaleSaysThatItNamedItself(t *testing.T) {
+	run(t, func(r *rig) {
+		r.NewWhale("小鲸", "")
+		id, err := r.live.Begin(chat.Draft{Text: "排一下三月底去东京的五天行程"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		take := func(a map[string]any) enginetest.Scene {
+			return func(t *enginetest.Turn) { t.Ours("whale_take_on", a) }
+		}
+		r.Dsh.Play(id, take(map[string]any{"name": "东京之行", "duty": "三月底去东京五天"}),
+			take(map[string]any{"name": "去玩", "quote": "叫去玩"}), take(map[string]any{"duty": "去大阪", "quote": "改去大阪"}))
+		r.Sleep(5 * time.Second)
+		r.send(id, "叫去玩")
+		r.send(id, "改去大阪")
+		var got []string
+		for _, e := range r.sv.Conversations.Entries(id, 0, 50) {
+			if e.Kind == chat.Notice {
+				got = append(got, e.Text+"/"+e.Detail)
+			}
+		}
+		if want := []string{"它起名叫「东京之行」/它管的事：三月底去东京五天", "它改名叫「去玩」/", "它管的事：去大阪/"}; !slices.Equal(got, want) {
+			t.Errorf("对话里写着 %q", got)
+		}
+		if w := r.sv.Whales.Whales()[1]; w.Name != "去玩" || w.Duty != "去大阪" {
+			t.Errorf("列表里是 %+v", w)
 		}
 	})
 }

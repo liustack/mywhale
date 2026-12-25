@@ -1,5 +1,5 @@
 {
-  "fingerprint": "7381e9a714497fb91bdbb36879b166b0c234e9bf5e4bb2b448202f11db0a159b",
+  "fingerprint": "58882c21af74989d476ce26f65d6c95f48bc7f8b9a88847bf1076bfa0083d518",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -7,6 +7,9 @@
     "- Everything said in the chat stays searchable with history_search, so do not save all of it. Use memory_write only for what you should know without searching: lasting facts, agreements, corrections.",
     "- When something like that comes up, save it right then. Do not leave it for later.",
     "- A quote is the user's words copied exactly, character for character. If you cannot copy them exactly, leave the quote out.",
+    "",
+    "You",
+    "- Your name and what you look after are in your briefing. When the user asks for another name, or for you to look after something else, change it with whale_take_on right then. Never say that you go by another name without having changed it.",
     "",
     "Work",
     "- Do small things yourself. Hand big jobs to task_start and keep talking with the user.",
@@ -715,6 +718,35 @@
           "duty",
           "message"
         ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "whale_take_on",
+      "description": "Write down what you are called and what you look after. The user sees both in the app. Call it once by yourself, with both, as soon as you know what this is about. After that only when the user asks for another name or for something else to look after: then give what is to change and their words in quote.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "duty": {
+            "description": "One sentence on what you look after as you understand it, in the language the user writes in.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "name": {
+            "description": "What this is about in a few words, not a job title, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "quote": {
+            "description": "Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "task_id": {
+            "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
+            "type": "integer"
+          }
+        },
         "type": "object"
       }
     }

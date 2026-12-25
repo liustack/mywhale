@@ -19892,3 +19892,103 @@ func OneThingNameTooLong() string {
 func (msgs Messages) OneThingNameTooLong() string {
 	return Catalog.Format(msgs.locale, "oneThingNameTooLong", nil)
 }
+
+// OneThingStep says "Take a name"
+// in the language the app shows.
+//
+// What a whale did in the chat: it wrote down its own name and what it
+// looks after.
+func OneThingStep() string {
+	return Catalog.Say("oneThingStep", nil)
+}
+
+// OneThingStep says "Take a name"
+// in the language of msgs.
+//
+// What a whale did in the chat: it wrote down its own name and what it
+// looks after.
+func (msgs Messages) OneThingStep() string {
+	return Catalog.Format(msgs.locale, "oneThingStep", nil)
+}
+
+// OneThingStepNow says "Taking a name {what}"
+// in the language the app shows.
+//
+// what is empty as a rule.
+func OneThingStepNow(what string) string {
+	return Catalog.Say("oneThingStepNow", map[string]any{"what": what})
+}
+
+// OneThingStepNow says "Taking a name {what}"
+// in the language of msgs.
+//
+// what is empty as a rule.
+func (msgs Messages) OneThingStepNow(what string) string {
+	return Catalog.Format(msgs.locale, "oneThingStepNow", map[string]any{"what": what})
+}
+
+// OneThingStepDid says "{count, plural, one {Took a name # time} other {Took a name # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func OneThingStepDid(count int) string {
+	return Catalog.Say("oneThingStepDid", map[string]any{"count": count})
+}
+
+// OneThingStepDid says "{count, plural, one {Took a name # time} other {Took a name # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) OneThingStepDid(count int) string {
+	return Catalog.Format(msgs.locale, "oneThingStepDid", map[string]any{"count": count})
+}
+
+// OneThingNamed says "It named itself “{name}”"
+// in the language the app shows.
+//
+// In the chat, once, when a new whale knows what it looks after.
+func OneThingNamed(name string) string {
+	return Catalog.Say("oneThingNamed", map[string]any{"name": name})
+}
+
+// OneThingNamed says "It named itself “{name}”"
+// in the language of msgs.
+//
+// In the chat, once, when a new whale knows what it looks after.
+func (msgs Messages) OneThingNamed(name string) string {
+	return Catalog.Format(msgs.locale, "oneThingNamed", map[string]any{"name": name})
+}
+
+// OneThingRenamed says "It goes by “{name}” now"
+// in the language the app shows.
+//
+// In the chat, when the user asked it for another name.
+func OneThingRenamed(name string) string {
+	return Catalog.Say("oneThingRenamed", map[string]any{"name": name})
+}
+
+// OneThingRenamed says "It goes by “{name}” now"
+// in the language of msgs.
+//
+// In the chat, when the user asked it for another name.
+func (msgs Messages) OneThingRenamed(name string) string {
+	return Catalog.Format(msgs.locale, "oneThingRenamed", map[string]any{"name": name})
+}
+
+// OneThingLooksAfter says "Looks after: {text}"
+// in the language the app shows.
+//
+// In the chat, when what the whale looks after has changed and its name has
+// not.
+func OneThingLooksAfter(text string) string {
+	return Catalog.Say("oneThingLooksAfter", map[string]any{"text": text})
+}
+
+// OneThingLooksAfter says "Looks after: {text}"
+// in the language of msgs.
+//
+// In the chat, when what the whale looks after has changed and its name has
+// not.
+func (msgs Messages) OneThingLooksAfter(text string) string {
+	return Catalog.Format(msgs.locale, "oneThingLooksAfter", map[string]any{"text": text})
+}

@@ -6912,5 +6912,54 @@
   "oneThingNameTooLong": "That name is too long",
   "@oneThingNameTooLong": {
     "description": "Shown when a whale cannot be named so."
+  },
+  "oneThingStep": "Take a name",
+  "@oneThingStep": {
+    "description": "What a whale did in the chat: it wrote down its own name and what it looks after."
+  },
+  "oneThingStepNow": "Taking a name {what}",
+  "@oneThingStepNow": {
+    "description": "what is empty as a rule.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingStepDid": "{count, plural, one {Took a name # time} other {Took a name # times}}",
+  "@oneThingStepDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oneThingNamed": "It named itself “{name}”",
+  "@oneThingNamed": {
+    "description": "In the chat, once, when a new whale knows what it looks after.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingRenamed": "It goes by “{name}” now",
+  "@oneThingRenamed": {
+    "description": "In the chat, when the user asked it for another name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingLooksAfter": "Looks after: {text}",
+  "@oneThingLooksAfter": {
+    "description": "In the chat, when what the whale looks after has changed and its name has not.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
   }
 }

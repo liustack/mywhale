@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/whale"
 )
 
 var han = regexp.MustCompile(`\p{Han}`)
@@ -56,6 +57,18 @@ func TestTheEngineKnowsNoLanguage(t *testing.T) {
 	walk("engine")
 	if len(seen) < 5 {
 		t.Errorf("went through %d packages only", len(seen))
+	}
+}
+
+// So is what a whale is told about itself, however that came about.
+func TestWhatAWhaleIsToldAboutItselfIsEnglish(t *testing.T) {
+	for _, w := range []whale.Whale{
+		{Name: "Whale", Primary: true}, {Name: "Plan five…"}, {Name: "Blue", NameByUser: true}, {Name: "Blue", DutyByUser: true},
+		{Name: "Tokyo Trip", Duty: "Five days"}, {Name: "Tokyo Trip", Duty: "Five days", DutyByUser: true},
+	} {
+		if text := engine.PersonaText(w.Primary) + engine.YouText(w); han.MatchString(text) {
+			t.Errorf("%+v is told:\n%s", w, text)
+		}
 	}
 }
 

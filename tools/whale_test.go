@@ -80,3 +80,28 @@ func TestFolderRequest(t *testing.T) {
 		bad{"folder_request", args{"path": "/a", "reason": strings.Repeat("a", tools.MaxReason+1)}, "reason is too long"},
 	)
 }
+
+func TestWhaleTakeOn(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	c := tools.Caller{WhaleID: 1}
+	e.fake.self = tools.Self{Name: "Tokyo Trip"}
+	const seen = " The user sees that in the chat, so go on without mentioning it."
+	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March"},
+		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
+		"You are called Tokyo Trip now, and what you look after is written down."+seen)
+	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "quote": "call you Tokyo Trip"},
+		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Quote: "call you Tokyo Trip"}, "You are called Tokyo Trip now."+seen)
+	e.ok(s, "whale_take_on", args{"duty": "Osaka", "quote": "make it Osaka", "task_id": 3},
+		"TakeOn", tools.Caller{WhaleID: 1, TaskID: 3}, tools.Matter{Duty: "Osaka", Quote: "make it Osaka"}, "What you look after is written down."+seen)
+	e.fake.self = tools.Self{Name: "Blue", NameKept: true}
+	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March"},
+		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
+		"What you look after is written down. You are still called Blue, as the user chose that name themselves."+seen)
+	e.rejects(s,
+		bad{"whale_take_on", args{"name": "n"}, "duty is required"},
+		bad{"whale_take_on", args{"duty": "d"}, "name is required"},
+		bad{"whale_take_on", args{"quote": "q"}, "give the name or the duty"},
+		bad{"whale_take_on", args{"name": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "name is too long"},
+	)
+}

@@ -1231,5 +1231,11 @@
   "readNotices": "通知的开关",
   "oneThingWaitJoining": "正在安顿它，几秒就好",
   "oneThingFirstName": "小鲸",
-  "oneThingNameTooLong": "名字太长了"
+  "oneThingNameTooLong": "名字太长了",
+  "oneThingStep": "给自己起名",
+  "oneThingStepNow": "正在给自己起名 {what}",
+  "oneThingStepDid": "{count, plural, other {给自己起名 # 次}}",
+  "oneThingNamed": "它起名叫「{name}」",
+  "oneThingRenamed": "它改名叫「{name}」",
+  "oneThingLooksAfter": "它管的事：{text}"
 }

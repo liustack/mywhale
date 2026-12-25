@@ -30,7 +30,8 @@ func TestEveryCodeOfTheEngineHasWords(t *testing.T) {
 	one := engine.Spending{Limit: engine.LimitDay, Used: 60, Cap: 50, On: []engine.SpentOn{{What: engine.SpentWhale, Name: "Blue", Tokens: 60}}}
 	kinds := map[string]func(code string) string{
 		"NoticeKind": func(code string) string {
-			return sentence(engine.Notice{Kind: engine.NoticeKind(code), Problem: engine.Offline, Title: "Report", Detail: "Report", Over: &one, Memory: &engine.MemoryChange{Op: "add", Content: "x"}})
+			return sentence(engine.Notice{Kind: engine.NoticeKind(code), Problem: engine.Offline, Title: "Report", Detail: "Report", Over: &one, Memory: &engine.MemoryChange{Op: "add", Content: "x"},
+				Matter: &engine.Matter{Name: "Tokyo Trip"}})
 		},
 		"Problem": func(code string) string { return trouble(engine.Problem(code)) },
 		"HandoffReason": func(code string) string {

@@ -79,12 +79,27 @@ func sentence(n engine.Notice) string {
 		return locales.NoticeWatchLoop(n.Title)
 	case engine.NoticeFolderLater:
 		return locales.NoticeFolderLater(n.Detail)
+	case engine.NoticeMatter:
+		if n.Matter != nil {
+			return settled(*n.Matter)
+		}
 	case engine.NoticeMemory:
 		if n.Memory != nil {
 			return remembered(*n.Memory)
 		}
 	}
 	return locales.NoticeUnknown(string(n.Kind))
+}
+
+// settled 说鲸鱼给自己写了什么：叫什么，管什么事。
+func settled(m engine.Matter) string {
+	switch {
+	case m.Name == m.WasName:
+		return locales.OneThingLooksAfter(oneLine(m.Duty))
+	case m.Quote != "":
+		return locales.OneThingRenamed(m.Name)
+	}
+	return locales.OneThingNamed(m.Name)
 }
 
 func remembered(m engine.MemoryChange) string {

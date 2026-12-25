@@ -45,11 +45,16 @@ func ResidentText(w whale.Whale, core memory.Core) string {
 // apart: only the first are what the user wants.
 func YouText(w whale.Whale) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## You\n\nYour name is %s.\n", oneLine(w.Name))
+	b.WriteString("## You\n\n")
+	if w.Unsettled() && !w.NameByUser {
+		fmt.Fprintf(&b, "The app shows you as %q for now, from the first thing the user said. That is not a name yet.\n", oneLine(w.Name))
+	} else {
+		fmt.Fprintf(&b, "Your name is %s.\n", oneLine(w.Name))
+	}
 	duty := strings.TrimSpace(w.Duty)
 	switch {
-	case duty == "" && w.Unsettled():
-		b.WriteString("You have not taken anything on yet.\n")
+	case w.Unsettled():
+		b.WriteString(unsettledRules)
 	case duty == "":
 		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
 	case w.DutyByUser:
@@ -59,6 +64,17 @@ func YouText(w whale.Whale) string {
 	}
 	return b.String()
 }
+
+// unsettledRules are for a whale that has yet to find out what it looks after.
+const unsettledRules = `
+You have not taken anything on yet. Until you have, this comes on top of how you work:
+- When it is clear what the user wants to get done, start on it now. First call whale_take_on with a name and one sentence on what you look after, once, without asking and without mentioning it. Then do the work in the same turn.
+- Let the first few words of your answer show what you take it to be, as part of getting going. Do not repeat back what they asked for.
+- What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply.
+- Offer to keep an eye on something only when it plainly has to be looked at again and again. Set nothing up before they say yes.
+- If they give you a role and nothing to do yet, such as being their writer, take it as they put it, and ask which piece of work to start with. Wait with whale_take_on until there is one.
+- If they only say hello, ask what they would like to hand to you. Do not call whale_take_on for that.
+`
 
 const houseRules = `
 # How you work
