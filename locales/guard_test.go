@@ -60,7 +60,6 @@ var pending = []string{
 	"app/tasks/card.go",
 	"app/tasks/next.go",
 	"app/tasks/panel.go",
-	"app/threads/panel.go",
 	"app/whales/list.go",
 	"app/whales/name.go",
 	"app/whales/portrait.go",

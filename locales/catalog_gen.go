@@ -8667,6 +8667,24 @@ func (msgs Messages) ThreadGlanceUnread(count int, unread int, now string) strin
 	return Catalog.Format(msgs.locale, "threadGlanceUnread", map[string]any{"count": count, "unread": unread, "now": now})
 }
 
+// ThreadRow says "{about}. {glance}"
+// in the language the app shows.
+//
+// VoiceOver reads this of a thread in the panel on the right. about is the
+// message it hangs under, glance what it is at.
+func ThreadRow(about string, glance string) string {
+	return Catalog.Say("threadRow", map[string]any{"about": about, "glance": glance})
+}
+
+// ThreadRow says "{about}. {glance}"
+// in the language of msgs.
+//
+// VoiceOver reads this of a thread in the panel on the right. about is the
+// message it hangs under, glance what it is at.
+func (msgs Messages) ThreadRow(about string, glance string) string {
+	return Catalog.Format(msgs.locale, "threadRow", map[string]any{"about": about, "glance": glance})
+}
+
 // StepRun says "Run"
 // in the language the app shows.
 //

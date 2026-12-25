@@ -535,6 +535,7 @@
   "threadMine": "你：{text}",
   "threadGlance": "{count, plural, other {消息串，# 条回复}}。{now}",
   "threadGlanceUnread": "{count, plural, other {消息串，# 条回复}}，{unread, plural, other {# 条没看}}。{now}",
+  "threadRow": "{about}。{glance}",
   "stepRun": "运行",
   "stepRunNow": "正在运行 {what}",
   "stepRunDid": "{count, plural, other {运行了 # 条命令}}",
