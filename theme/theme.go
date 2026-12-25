@@ -441,6 +441,15 @@ const (
 	TidyHeight     float32 = 420 // 整理记录最高到哪，再长就滚
 )
 
+// 技能和连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。
+const (
+	LibraryWidth  float32 = 760
+	LibraryHeight float32 = 560
+	LibraryLeast  float32 = 640 // 最窄
+	LibraryShort  float32 = 420 // 最矮
+	LibrarySide   float32 = 240
+)
+
 // Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
 const Shrunk = 360 * time.Millisecond
 

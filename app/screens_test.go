@@ -14,8 +14,8 @@ import (
 // screen 是应用里的一屏，怎么走到那里。数注意力和出图都走这一份清单，多了一屏就加在这里。
 type screen struct {
 	name  string
-	whale int64 // 是哪头鲸鱼的，0 是不只一头
-	prefs bool  // 设置窗口里的
+	whale int64   // 是哪头鲸鱼的，0 是不只一头
+	side  float32 // 左边那一列多宽，不是主窗口的才写
 	// own 是这一屏自己带着一件要你看的事：正在问「真的要删吗」，或者东西被传了出去。
 	own bool
 	// due 是自己另造了一份数据的那几屏，里面有几件要你定的事。
@@ -94,7 +94,7 @@ func screens(tall bool) []screen {
 	}
 
 	page := func(name string, at app.Pane, own bool, steps ...string) {
-		out = append(out, screen{name: "设置：" + name, prefs: true, own: own, odd: len(steps) > 0 && steps[0] == "账本", show: func(t testing.TB, w *fake.World) *ui.Tester {
+		out = append(out, screen{name: "设置：" + name, side: theme.SettingsSide, own: own, odd: len(steps) > 0 && steps[0] == "账本", show: func(t testing.TB, w *fake.World) *ui.Tester {
 			d := prefs(t, prefsSetup{still: true, pane: at, world: w, h: high})
 			for _, s := range steps {
 				if err := d.Click(s); err != nil {
@@ -111,8 +111,28 @@ func screens(tall bool) []screen {
 	page("通用", app.PaneGeneral, false)
 	page("通知", app.PaneNotices, false)
 	page("花费", app.PaneSpending, false)
-	page("技能", app.PaneSkills, false)
-	page("一个技能", app.PaneSkills, false, "发布前检查")
+	library := func(name string, open func(t testing.TB, o prefsSetup) *drawer, own bool, pick string, steps ...string) {
+		out = append(out, screen{name: name, side: theme.LibrarySide, own: own, odd: pick == "账本", show: func(t testing.TB, w *fake.World) *ui.Tester {
+			d := open(t, prefsSetup{still: true, world: w, h: high})
+			if pick != "" {
+				d.pick(t, pick)
+			}
+			for _, s := range steps {
+				if err := d.Click(s); err != nil {
+					t.Fatal(err)
+				}
+				d.Advance(settle)
+			}
+			if !tall {
+				d.Resize(theme.LibraryWidth, theme.LibraryHeight)
+				d.Advance(settle)
+			}
+			return d.Tester
+		}})
+	}
+	library("技能窗口", skillsIn, false, "")
+	library("技能窗口：一个没生效的", skillsIn, false, "发布前检查")
+	library("技能窗口：新建", skillsIn, false, "", "新建技能…")
 	page("连接器", app.PaneConnectors, false)
 	page("一个连接器", app.PaneConnectors, false, "待办清单")
 	page("连不上的连接器", app.PaneConnectors, false, "账本")

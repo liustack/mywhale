@@ -74,7 +74,7 @@ func (w *Window) skillsOf(whale int64) func() hand {
 			}
 		}
 		for _, k := range got.all {
-			x := item{id: k.ID, name: k.Title, about: k.When, do: func() { w.visit(PaneSkills, k.ID) },
+			x := item{id: k.ID, name: k.Title, about: k.When, do: func() { w.toSkills(skills.At{ID: k.ID}) },
 				set: func(on bool) error { return lib.SetForWhale(k.ID, whale, on) }}
 			if i := slices.IndexFunc(got.shelf.Uses, func(u skills.Use) bool { return u.Skill == k.ID }); i >= 0 {
 				u := got.shelf.Uses[i]
@@ -118,6 +118,13 @@ func (w *Window) draftItem(d skills.Draft) item {
 		x.why, x.short, x.waits, x.do = locales.HandDraftReadyLong(), locales.HandDraftReady(), true, func() { w.toDraft(d) }
 	}
 	return x
+}
+
+// toSkills 打开技能的窗口。不是在真窗口里就没有。
+func (w *Window) toSkills(at skills.At) {
+	if w.Skills != nil {
+		w.Skills(at)
+	}
 }
 
 // visit 去设置里看一项，内容、怎么连、每头鲸鱼的开关都在那边。

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
 )
 
@@ -38,7 +39,6 @@ func TestJumpFindsEverything(t *testing.T) {
 	has := func(rows []string, start string) bool {
 		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })
 	}
-	at := app.Pane("")
 	item := int64(0)
 	for _, c := range []struct {
 		q, row string
@@ -52,13 +52,13 @@ func TestJumpFindsEverything(t *testing.T) {
 			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("要它做的")
 		}},
 		{"没有这个词", "", nil},
-		{"对账", "对账，", func(d *desk) bool { return at == app.PaneSkills && item == 1003 }},
+		{"对账", "对账，", func(d *desk) bool { return item == 1003 }},
 		{"感叹号", "公告不用感叹号", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "1.4 发版") && d.HasText("「别用感叹号，看着累。」")
 		}},
 	} {
 		d := open(t, setup{})
-		d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
+		d.win.Skills = func(at skills.At) { item = at.ID }
 		rows := d.found(t, c.q)
 		if c.there == nil {
 			if !d.HasText("没找到") {
@@ -78,7 +78,7 @@ func TestJumpFindsEverything(t *testing.T) {
 		}
 		d.Advance(time.Second)
 		if !c.there(d) {
-			t.Errorf("点了「%s」没到地方，在 %q，设置停在「%s」%d", c.row, d.title(t), at, item)
+			t.Errorf("点了「%s」没到地方，在 %q，技能停在第 %d 个", c.row, d.title(t), item)
 		}
 	}
 	d := open(t, setup{history: 40})

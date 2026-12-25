@@ -14,82 +14,81 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Cupboard 是设置里的技能库：一列技能，点进去看全文、开给哪些鲸鱼，新写一个或者改一个。
+// At 是打开技能窗口时停在哪：一个技能，或者弹出表单新写一个。都没说就停在上次那个。
+type At struct {
+	ID  int64
+	New bool
+}
+
+// Cupboard 是技能窗口里的东西：左边一列技能，右边是选中那个的全文、谁能用，新写一个或者改一个。
 // 它比窗口长命，写到一半关了窗口，再打开还在写。
 type Cupboard struct {
-	lib  Library
-	pod  func() []whales.Whale
-	now  func() time.Time
-	pick func() []string
-
-	query     *ui.Signal[string]
-	at        *ui.Signal[int64] // 正看着哪一个，0 是在列表
-	last      int64             // 刚从哪一个退回来，焦点回到它那一行
-	list, one *ui.ScrollState
-	pen       *pen
-	beat      kit.Beat
+	lib   Library
+	pod   func() []whales.Whale
+	now   func() time.Time
+	query *ui.Signal[string]
+	at    *ui.Signal[int64]
+	pen   *pen
+	beat  kit.Beat
 }
 
 // NewCupboard 做一个。pick 打开系统的选文件窗口，不是在真窗口里就是 nil。
 func NewCupboard(lib Library, pod func() []whales.Whale, now func() time.Time, pick func() []string) *Cupboard {
-	return &Cupboard{lib: lib, pod: pod, now: now, pick: pick, query: ui.NewSignal(""), at: ui.NewSignal[int64](0),
-		list: ui.NewScrollState(), one: ui.NewScrollState(), pen: newPen(lib, pick), beat: kit.NewBeat()}
+	return &Cupboard{lib: lib, pod: pod, now: now, query: ui.NewSignal(""), at: ui.NewSignal[int64](0), pen: newPen(lib, pick), beat: kit.NewBeat()}
 }
 
 // all、uses 同 Library 里的，绑定里读会跟着变。
 func (b *Cupboard) all() []Skill        { b.beat.Heed(); return b.lib.Skills() }
 func (b *Cupboard) uses(id int64) []Use { b.beat.Heed(); return b.lib.Uses(id) }
 
-// Show 打开一个技能，0 是回到列表。
-func (b *Cupboard) Show(id int64) {
-	if was := b.at.Peek(); id == 0 && was != 0 {
-		b.last = was
+// Show 停在一个技能上，或者弹出表单。正搜着别的就先清掉，左边才看得见它。
+func (b *Cupboard) Show(at At) {
+	if at.ID != 0 {
+		b.query.Set("")
+		b.at.Set(at.ID)
 	}
-	b.at.Set(id)
+	if at.New {
+		b.pen.fresh()
+	}
 }
 
-// Page 是设置窗口里的那一页。
-func (b *Cupboard) Page() *kit.Page {
-	inside := func() bool { return b.at.Get() != 0 }
-	return &kit.Page{
-		Title: func() string {
-			if k, ok := b.find(b.at.Get()); ok {
-				return k.Title
-			}
-			return locales.SettingsSkills()
-		},
-		Follow: func() { b.beat.Follow(b.lib.Watch) },
-		Deep:   inside, Back: func() { b.Show(0) },
-		Trouble: func() string {
-			if slices.ContainsFunc(b.all(), func(k Skill) bool { return b.missed(k.ID) > 0 }) {
-				return kit.NotInForce()
-			}
-			return ""
-		},
-		Action: func() {
-			ui.Show(inside, func() {
-				kit.Button(locales.CommonEdit(), kit.Plain, func() { b.pen.edit(b.at.Peek()) })
-			}, func() {
-				ui.Show(func() bool { return len(b.all()) > 0 }, func() { kit.Button(locales.SkillsNew(), kit.Plain, b.pen.fresh) })
-			})
-		},
-		Body: func() {
-			// 看着的那个没了，就回到列表。
-			ui.Watch(func() bool { _, ok := b.find(b.at.Get()); return ok || !inside() }, func(ok, _ bool) {
-				if !ok {
-					b.Show(0)
-				}
-			})
-			ui.DynamicOn(b.at.Get, func(id int64) {
-				if id == 0 {
-					b.shelf()
-				} else {
-					b.open(id)
-				}
-			})
-			b.pen.dialog(b.Show)
-		},
+// View 画整个窗口的内容。
+func (b *Cupboard) View() {
+	b.beat.Follow(b.lib.Watch)
+	ids := func(all []Skill) []int64 {
+		out := make([]int64, len(all))
+		for i, k := range all {
+			out[i] = k.ID
+		}
+		return out
 	}
+	kit.Shelf{
+		Label: locales.SettingsSkills, At: b.at, High: theme.RowTall,
+		All:  func() []int64 { return ids(b.all()) },
+		Rows: func() []int64 { b.beat.Heed(); return ids(b.lib.Search(b.query.Get())) },
+		Look: func(id int64) kit.ShelfLook {
+			k, _ := b.find(id)
+			l := kit.ShelfLook{Title: k.Title, Under: k.When}
+			if len(b.missed(id)) > 0 {
+				l.State = kit.NotInForce()
+			}
+			return l
+		},
+		Menu: func(id int64, m *ui.Menu) {
+			m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
+			m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
+		},
+		Query: b.query, Find: locales.SkillsSearch, Lost: func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) },
+		New: locales.SkillsNew, Fresh: b.pen.fresh,
+		Action: func(id int64) { kit.Button(locales.CommonEdit(), kit.Plain, func() { b.pen.edit(id) }) },
+		Page:   b.open,
+		Blank: func() {
+			kit.Blank("book.closed", locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
+				kit.Button(locales.SkillsNew(), kit.Prominent, b.pen.fresh)
+			})
+		},
+	}.View()
+	b.pen.dialog(func(id int64) { b.Show(At{ID: id}) })
 }
 
 func (b *Cupboard) find(id int64) (Skill, bool) {
@@ -100,130 +99,53 @@ func (b *Cupboard) find(id int64) (Skill, bool) {
 	return Skill{}, false
 }
 
-// missed 是开着它却没拿到的有几头。
-func (b *Cupboard) missed(id int64) (n int) {
+// missed 是开着它却没拿到的那几头。归档了的不算，它们这会儿用不着。
+func (b *Cupboard) missed(id int64) (out []int64) {
+	pod := b.pod()
 	for _, u := range b.uses(id) {
-		if u.State == Failed {
-			n++
+		if u.State == Failed && slices.ContainsFunc(pod, func(k whales.Whale) bool { return k.ID == u.Whale }) {
+			out = append(out, u.Whale)
 		}
 	}
-	return n
+	return out
 }
 
-// whose 说一个技能开给了谁。
-func whose(k Skill, uses []Use) kit.Mark {
-	on, missed := 0, 0
-	for _, u := range uses {
-		if u.State != Off {
-			on++
-		}
-		if u.State == Failed {
-			missed++
-		}
+func (b *Cupboard) use(id, whale int64) Use {
+	all := b.uses(id)
+	if i := slices.IndexFunc(all, func(u Use) bool { return u.Whale == whale }); i >= 0 {
+		return all[i]
 	}
-	switch {
-	case missed > 0:
-		return kit.Mark{Text: locales.SkillsMissed(missed)}
-	case k.Everyone && on == len(uses):
-		return kit.Mark{Text: locales.SkillsForAll()}
-	case on == 0:
-		return kit.Mark{Text: locales.SkillsForNone()}
-	}
-	return kit.Mark{Text: locales.SkillsForSome(on)}
+	return Use{Skill: id, Whale: whale, State: Off}
 }
 
-// shelf 是一列技能，上面一个搜索框。
-func (b *Cupboard) shelf() {
-	type seen struct {
-		all, hits []Skill
-	}
-	have := ui.NewMemoFunc(func() seen { return seen{b.all(), b.lib.Search(b.query.Get())} }, nil)
-	kit.Leaf(b.list, locales.SettingsSkills(), func() {
-		ui.Show(func() bool { return len(have.Get().all) > 0 }, func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD)).Children(func() {
-				f := kit.SearchField(b.query, locales.SkillsSearch())
-				f.Style(s.Width(s.Fill))
-				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
-				ui.Show(func() bool { return len(have.Get().hits) > 0 }, func() {
-					kit.Group("", locales.SkillsDetail(), func() {
-						kit.Rows(func() []int64 {
-							var out []int64
-							for _, k := range have.Get().hits {
-								out = append(out, k.ID)
-							}
-							return out
-						}, theme.MD, b.row)
-					})
-				}, func() {
-					ui.Text(func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) }).
-						Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
-				})
-			})
-		}, func() {
-			kit.Blank("book.closed", locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
-				kit.Button(locales.SkillsNew(), kit.Prominent, b.pen.fresh)
-			})
-		})
-	})
-}
-
-func (b *Cupboard) row(id int64) {
-	k := func() Skill { k, _ := b.find(id); return k }
-	mark := func() kit.Mark { return whose(k(), b.uses(id)) }
-	l := kit.Line("", theme.RowTall, func() { b.Show(id) }, func() {
-		kit.Two(func() { ui.Text(func() string { return k().Title }).Style(theme.Body, theme.OneLine) }, func() {
-			ui.Text(func() string { return k().When }).Style(theme.Note, theme.OneLine)
-		})
-		kit.Marked(mark)
-		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
-	}).Label(func() string { return kit.Say(k().Title, k().When, mark().Text) })
-	if b.last == id {
-		b.last = 0
-		l.AutoFocus()
-	}
-	l.ContextMenu(func(m *ui.Menu) {
-		m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
-		m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
-	})
-}
-
-// mark 是一个技能在一头鲸鱼那里的说法。
-func (b *Cupboard) mark(u Use) kit.Mark {
-	switch u.State {
-	case Waiting:
-		return kit.Mark{Text: kit.NextTalk()}
-	case Failed:
-		return kit.Mark{Text: kit.NotInForce(), Why: u.Why, Raw: u.Detail, Fix: locales.CommonTryAgain(), Do: func() {
-			kit.Tell(locales.CommonFailed(), b.lib.SetForWhale(u.Skill, u.Whale, true))
-		}}
-	}
-	return kit.Mark{}
-}
-
-// open 是一个技能：什么时候用、开给谁、怎么做、随带的文件。
+// open 是一个技能：没生效的先说，再是什么时候用、谁能用、怎么做、随带的文件。
 func (b *Cupboard) open(id int64) {
 	k := func() Skill { k, _ := b.find(id); return k }
-	use := func(whale int64) Use {
-		all := b.uses(id)
-		if i := slices.IndexFunc(all, func(u Use) bool { return u.Whale == whale }); i >= 0 {
-			return all[i]
-		}
-		return Use{Skill: id, Whale: whale, State: Off}
-	}
-	b.one.ScrollTo(0, 0)
-	kit.Leaf(b.one, locales.SettingsSkills(), func() {
+	kit.Leaf(ui.NewScrollState(), locales.SettingsSkills(), func() {
+		ui.Show(func() bool { return len(b.missed(id)) > 0 }, func() {
+			kit.Group("", "", func() {
+				kit.Rows(func() []int64 { return b.missed(id) }, theme.MD, func(whale int64) {
+					kit.Still(theme.Row, func() {
+						ui.Text(func() string { return kit.Because(kit.NotInForce(), whales.Named(whale, b.pod())) }).Style(theme.Body, s.MinWidth(0))
+					})
+					kit.Explained(theme.MD, func() kit.Mark {
+						u := b.use(id, whale)
+						return kit.Mark{Why: u.Why, Raw: u.Detail, Fix: locales.CommonTryAgain(), Do: func() {
+							kit.Tell(locales.CommonFailed(), b.lib.SetForWhale(id, whale, true))
+						}}
+					})
+				})
+			})
+		})
 		kit.Group(locales.SkillsWhen(), locales.SkillsWhenDetail(), func() {
 			kit.Still(theme.Row, func() {
 				ui.Text(func() string { return k().When }).Style(theme.Body, theme.Passage, s.MinWidth(0)).Selectable()
 			})
 		})
-		kit.Group(locales.SkillsWho(), "", func() {
-			whales.Sharing{
-				All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
-				On:  func(whale int64) bool { return use(whale).State != Off },
-				Set: func(whale int64, on bool) error { return b.lib.SetForWhale(id, whale, on) }, Mark: func(whale int64) kit.Mark { return b.mark(use(whale)) },
-			}.View()
-		})
+		kit.Group("", "", whales.Access{
+			All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
+			On: func(whale int64) bool { return b.use(id, whale).State != Off }, Set: func(whale int64, on bool) error { return b.lib.SetForWhale(id, whale, on) },
+		}.Row)
 		// 全文另外读，改过了再读一遍。
 		ui.DynamicOn(func() time.Time { return k().Changed }, func(at time.Time) {
 			t, err := b.lib.Text(id)
@@ -278,8 +200,6 @@ func (b *Cupboard) drop(id int64) {
 		kit.Tell(locales.CommonNotDeleted(), err)
 		return
 	}
-	b.last = 0
-	b.at.Set(0)
 	c.ToastAction(locales.CommonDeleted(k.Title), locales.CommonUndo(), func() {
 		back, err := b.lib.Create(t, k.Everyone)
 		if err != nil {
@@ -291,6 +211,7 @@ func (b *Cupboard) drop(id int64) {
 				kit.Tell(locales.CommonNotRestored(), b.lib.SetForWhale(back, u.Whale, u.State != Off))
 			}
 		}
+		b.Show(At{ID: back})
 	})
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -93,19 +94,19 @@ func state(now func() item, words func() string) {
 	})
 }
 
-// skillPage 和 toolPage 是这头鲸鱼的开关：应用里有的全列出来，拨开就给它，点一行去设置里看那一项。
+// skillPage 和 toolPage 是这头鲸鱼的开关：应用里有的全列出来，拨开就给它，点一行去技能或连接器的窗口看那一项。
 func (w *Window) skillPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandSkills(), locales.HandPageSkills(), locales.HandNoSkills(), locales.HandNoSkillsDetail(), locales.HandNewSkill(), locales.LeafCloseSkills()}, PaneSkills, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
+	w.handPage(handWords{locales.HandSkills(), locales.HandPageSkills(), locales.HandNoSkills(), locales.HandNoSkillsDetail(), locales.HandNewSkill(), locales.LeafCloseSkills()}, func() { w.toSkills(skills.At{New: true}) }, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
 }
 
 func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, PaneConnectors, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.visit(PaneConnectors, 0) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
 }
 
 // handWords 是技能页或连接器页上的字。
 type handWords struct{ title, page, none, what, fresh, shut string }
 
-func (w *Window) handPage(words handWords, at Pane, now func() hand, icon string, paper func() s.Color) {
+func (w *Window) handPage(words handWords, create func(), now func() hand, icon string, paper func() s.Color) {
 	type key struct {
 		id   int64
 		name string
@@ -137,14 +138,14 @@ func (w *Window) handPage(words handWords, at Pane, now func() hand, icon string
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(words.page).Children(func() {
 		ui.Show(bare, func() {
 			kit.Blank(icon, words.none, words.what, func() {
-				kit.Button(words.fresh, kit.Plain, func() { w.visit(at, 0) }).Disabled(w.Settings == nil)
+				kit.Button(words.fresh, kit.Plain, create)
 			})
 		}, func() {
 			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
 				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Group(locales.HandDrafts(), "", rows(drafts)) })
 				fresh := func() {
-					kit.Line(words.fresh, theme.Row, func() { w.visit(at, 0) }, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+					kit.Line(words.fresh, theme.Row, create, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
 				}
 				only := func() string { return locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name) }
 				if len(ui.Untrack(own)) > 0 { // 有没有自带的看是哪一页，不会变

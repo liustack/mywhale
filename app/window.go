@@ -17,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -35,6 +36,8 @@ type Window struct {
 	Peek *artifacts.Peek
 	// Settings 打开设置，停在哪一页的哪一项。页空着是上次那一页，项是 0 就只到那一页。
 	Settings func(at Pane, id int64)
+	// Skills 打开技能的窗口，停在哪一个。
+	Skills func(at skills.At)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 

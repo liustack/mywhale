@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"testing"
@@ -39,10 +40,7 @@ func TestNothingShoutsMoreThanItNeedsTo(t *testing.T) {
 					if sc.own {
 						due++
 					}
-					side := theme.SidebarWidth
-					if sc.prefs {
-						side = theme.SettingsSide
-					}
+					side := cmp.Or(sc.side, theme.SidebarWidth)
 					left, rest := budget(t, kittest.Flags(tt), side, due)
 					t.Logf("左栏 %d，别处 %d，等你定的 %d", left, rest, due)
 				})
@@ -53,7 +51,7 @@ func TestNothingShoutsMoreThanItNeedsTo(t *testing.T) {
 
 // waiting 是这一屏里正等你定的有几件。
 func waiting(world *fake.World, sc screen) (n int) {
-	if sc.prefs {
+	if sc.side != 0 {
 		return 0
 	}
 	sv := world.Services()

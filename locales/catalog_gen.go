@@ -1233,34 +1233,34 @@ func (msgs Messages) MenuSettings() string {
 	return Catalog.Format(msgs.locale, "menuSettings", nil)
 }
 
-// MenuSkills says "Skills…"
+// MenuSkills says "Skills"
 // in the language the app shows.
 //
-// Menu item, opens that page of Settings.
+// Item of the Window menu. Opens the window of that name.
 func MenuSkills() string {
 	return Catalog.Say("menuSkills", nil)
 }
 
-// MenuSkills says "Skills…"
+// MenuSkills says "Skills"
 // in the language of msgs.
 //
-// Menu item, opens that page of Settings.
+// Item of the Window menu. Opens the window of that name.
 func (msgs Messages) MenuSkills() string {
 	return Catalog.Format(msgs.locale, "menuSkills", nil)
 }
 
-// MenuConnectors says "Connectors…"
+// MenuConnectors says "Connectors"
 // in the language the app shows.
 //
-// Menu item, opens that page of Settings.
+// Item of the Window menu. Opens the window of that name.
 func MenuConnectors() string {
 	return Catalog.Say("menuConnectors", nil)
 }
 
-// MenuConnectors says "Connectors…"
+// MenuConnectors says "Connectors"
 // in the language of msgs.
 //
-// Menu item, opens that page of Settings.
+// Item of the Window menu. Opens the window of that name.
 func (msgs Messages) MenuConnectors() string {
 	return Catalog.Format(msgs.locale, "menuConnectors", nil)
 }
@@ -3449,6 +3449,118 @@ func (msgs Messages) WhaleEveryoneDetail() string {
 	return Catalog.Format(msgs.locale, "whaleEveryoneDetail", nil)
 }
 
+// AccessTitle says "Who Can Use It"
+// in the language the app shows.
+//
+// A row in the page of a skill or a connector, with a menu next to it.
+func AccessTitle() string {
+	return Catalog.Say("accessTitle", nil)
+}
+
+// AccessTitle says "Who Can Use It"
+// in the language of msgs.
+//
+// A row in the page of a skill or a connector, with a menu next to it.
+func (msgs Messages) AccessTitle() string {
+	return Catalog.Format(msgs.locale, "accessTitle", nil)
+}
+
+// AccessEveryone says "All Whales, Including New Ones"
+// in the language the app shows.
+//
+// First item in the menu of accessTitle. Below it is every whale by name.
+func AccessEveryone() string {
+	return Catalog.Say("accessEveryone", nil)
+}
+
+// AccessEveryone says "All Whales, Including New Ones"
+// in the language of msgs.
+//
+// First item in the menu of accessTitle. Below it is every whale by name.
+func (msgs Messages) AccessEveryone() string {
+	return Catalog.Format(msgs.locale, "accessEveryone", nil)
+}
+
+// AccessAllBut says "All whales except {name}"
+// in the language the app shows.
+//
+// What the menu of accessTitle says now.
+func AccessAllBut(name string) string {
+	return Catalog.Say("accessAllBut", map[string]any{"name": name})
+}
+
+// AccessAllBut says "All whales except {name}"
+// in the language of msgs.
+//
+// What the menu of accessTitle says now.
+func (msgs Messages) AccessAllBut(name string) string {
+	return Catalog.Format(msgs.locale, "accessAllBut", map[string]any{"name": name})
+}
+
+// AccessAllButSome says "{count, plural, one {All whales except #} other {All whales except #}}"
+// in the language the app shows.
+//
+// What the menu of accessTitle says now.
+func AccessAllButSome(count int) string {
+	return Catalog.Say("accessAllButSome", map[string]any{"count": count})
+}
+
+// AccessAllButSome says "{count, plural, one {All whales except #} other {All whales except #}}"
+// in the language of msgs.
+//
+// What the menu of accessTitle says now.
+func (msgs Messages) AccessAllButSome(count int) string {
+	return Catalog.Format(msgs.locale, "accessAllButSome", map[string]any{"count": count})
+}
+
+// AccessOnly says "Only {name}"
+// in the language the app shows.
+//
+// What the menu of accessTitle says now.
+func AccessOnly(name string) string {
+	return Catalog.Say("accessOnly", map[string]any{"name": name})
+}
+
+// AccessOnly says "Only {name}"
+// in the language of msgs.
+//
+// What the menu of accessTitle says now.
+func (msgs Messages) AccessOnly(name string) string {
+	return Catalog.Format(msgs.locale, "accessOnly", map[string]any{"name": name})
+}
+
+// AccessSome says "{count, plural, one {# whale} other {# whales}}"
+// in the language the app shows.
+//
+// What the menu of accessTitle says now: some, not all.
+func AccessSome(count int) string {
+	return Catalog.Say("accessSome", map[string]any{"count": count})
+}
+
+// AccessSome says "{count, plural, one {# whale} other {# whales}}"
+// in the language of msgs.
+//
+// What the menu of accessTitle says now: some, not all.
+func (msgs Messages) AccessSome(count int) string {
+	return Catalog.Format(msgs.locale, "accessSome", map[string]any{"count": count})
+}
+
+// AccessNone says "No one yet"
+// in the language the app shows.
+//
+// What the menu of accessTitle says now.
+func AccessNone() string {
+	return Catalog.Say("accessNone", nil)
+}
+
+// AccessNone says "No one yet"
+// in the language of msgs.
+//
+// What the menu of accessTitle says now.
+func (msgs Messages) AccessNone() string {
+	return Catalog.Format(msgs.locale, "accessNone", nil)
+}
+
 // StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it"
 // in the language the app shows.
 //
@@ -4637,22 +4749,6 @@ func (msgs Messages) SpendingPlaceOther() string {
 	return Catalog.Format(msgs.locale, "spendingPlaceOther", nil)
 }
 
-// SkillsDetail says "A skill is a saved way of doing something. Whales open it when it fits and follow it."
-// in the language the app shows.
-//
-// Over the list of skills.
-func SkillsDetail() string {
-	return Catalog.Say("skillsDetail", nil)
-}
-
-// SkillsDetail says "A skill is a saved way of doing something. Whales open it when it fits and follow it."
-// in the language of msgs.
-//
-// Over the list of skills.
-func (msgs Messages) SkillsDetail() string {
-	return Catalog.Format(msgs.locale, "skillsDetail", nil)
-}
-
 // SkillsNew says "New Skill…"
 // in the language the app shows.
 //
@@ -4733,70 +4829,6 @@ func (msgs Messages) SkillsSearchNone(query string) string {
 	return Catalog.Format(msgs.locale, "skillsSearchNone", map[string]any{"query": query})
 }
 
-// SkillsMissed says "{count, plural, one {Not working for # whale} other {Not working for # whales}}"
-// in the language the app shows.
-//
-// Beside a skill that did not reach some whales.
-func SkillsMissed(count int) string {
-	return Catalog.Say("skillsMissed", map[string]any{"count": count})
-}
-
-// SkillsMissed says "{count, plural, one {Not working for # whale} other {Not working for # whales}}"
-// in the language of msgs.
-//
-// Beside a skill that did not reach some whales.
-func (msgs Messages) SkillsMissed(count int) string {
-	return Catalog.Format(msgs.locale, "skillsMissed", map[string]any{"count": count})
-}
-
-// SkillsForAll says "All whales"
-// in the language the app shows.
-//
-// Beside a skill that every whale has.
-func SkillsForAll() string {
-	return Catalog.Say("skillsForAll", nil)
-}
-
-// SkillsForAll says "All whales"
-// in the language of msgs.
-//
-// Beside a skill that every whale has.
-func (msgs Messages) SkillsForAll() string {
-	return Catalog.Format(msgs.locale, "skillsForAll", nil)
-}
-
-// SkillsForNone says "Off for all"
-// in the language the app shows.
-//
-// Beside a skill that no whale has.
-func SkillsForNone() string {
-	return Catalog.Say("skillsForNone", nil)
-}
-
-// SkillsForNone says "Off for all"
-// in the language of msgs.
-//
-// Beside a skill that no whale has.
-func (msgs Messages) SkillsForNone() string {
-	return Catalog.Format(msgs.locale, "skillsForNone", nil)
-}
-
-// SkillsForSome says "{count, plural, one {# whale} other {# whales}}"
-// in the language the app shows.
-//
-// Beside a skill, how many whales have it.
-func SkillsForSome(count int) string {
-	return Catalog.Say("skillsForSome", map[string]any{"count": count})
-}
-
-// SkillsForSome says "{count, plural, one {# whale} other {# whales}}"
-// in the language of msgs.
-//
-// Beside a skill, how many whales have it.
-func (msgs Messages) SkillsForSome(count int) string {
-	return Catalog.Format(msgs.locale, "skillsForSome", map[string]any{"count": count})
-}
-
 // SkillsDelete says "Delete Skill"
 // in the language the app shows.
 //
@@ -4843,22 +4875,6 @@ func SkillsWhenDetail() string {
 // Below that heading.
 func (msgs Messages) SkillsWhenDetail() string {
 	return Catalog.Format(msgs.locale, "skillsWhenDetail", nil)
-}
-
-// SkillsWho says "Whales That Have It"
-// in the language the app shows.
-//
-// Heading over a list of switches, for a skill.
-func SkillsWho() string {
-	return Catalog.Say("skillsWho", nil)
-}
-
-// SkillsWho says "Whales That Have It"
-// in the language of msgs.
-//
-// Heading over a list of switches, for a skill.
-func (msgs Messages) SkillsWho() string {
-	return Catalog.Format(msgs.locale, "skillsWho", nil)
 }
 
 // SkillsHow says "How It’s Done"

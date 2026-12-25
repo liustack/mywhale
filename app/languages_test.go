@@ -30,21 +30,24 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		show  func(t *testing.T, tag string) *ui.Tester
 		mixed bool // 画面里有假数据的中文，或者还没换完的部分，不查汉字
 	}
-	// pane 是设置里的一页。高 0 是窗口本来的高，change 改假数据，then 是打开以后再点几下。
+	// in 是设置、技能、连接器里的一个窗口，pane 是设置里的一页。高 0 是窗口本来的高，change 改假数据，then 是打开以后再点几下。
 	// 用到 locales 里的名字要在开了窗口以后，那时才是这种语言。
-	pane := func(p app.Pane, h float32, mixed bool, change func(w *fake.World), then ...func(t *testing.T, d *drawer)) screen {
+	in := func(open func(t testing.TB, o prefsSetup) *drawer, h float32, mixed bool, change func(w *fake.World), then ...func(t *testing.T, d *drawer)) screen {
 		return screen{mixed: mixed, show: func(t *testing.T, tag string) *ui.Tester {
 			w := fake.New(func() time.Time { return noon }, 0)
 			if change != nil {
 				change(w)
 			}
-			d := prefs(t, prefsSetup{still: true, pane: p, world: w, h: h, lang: tag})
+			d := open(t, prefsSetup{still: true, world: w, h: h, lang: tag})
 			for _, step := range then {
 				step(t, d)
 				d.Advance(settle)
 			}
 			return d.Tester
 		}}
+	}
+	pane := func(p app.Pane, h float32, mixed bool, change func(w *fake.World), then ...func(t *testing.T, d *drawer)) screen {
+		return in(func(t testing.TB, o prefsSetup) *drawer { o.pane = p; return prefs(t, o) }, h, mixed, change, then...)
 	}
 	screens := map[string]screen{
 		"general": {show: func(t *testing.T, tag string) *ui.Tester {
@@ -64,16 +67,17 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.write(t, locales.SpendingField(locales.SpendingLimitTask()), "a lot")
 			d.Key(0, ui.KeyEnter)
 		}),
-		"skills":       pane(app.PaneSkills, 0, true, nil),
-		"skills-empty": pane(app.PaneSkills, 0, false, (*fake.World).Bare),
-		"skills-none": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
+		"skills":       in(skillsIn, 0, true, nil),
+		"skills-empty": in(skillsIn, 0, false, (*fake.World).Bare),
+		"skills-none": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
 			d.Key(ui.Cmd, ui.KeyF)
 			d.Type("zzz")
 		}),
-		"skill":     pane(app.PaneSkills, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "发布前检查") }),
-		"skill-new": pane(app.PaneSkills, 900, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsNew(), locales.CommonMore()) }),
-		"skill-unsaved": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.do(t, "周报", locales.CommonEdit())
+		"skill":     in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
+		"skill-new": in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsNew(), locales.CommonMore()) }),
+		"skill-unsaved": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.pick(t, "周报")
+			d.do(t, locales.CommonEdit())
 			d.Key(ui.Cmd, ui.KeyA)
 			d.Type("周报和月报")
 			d.do(t, locales.CommonCancel())

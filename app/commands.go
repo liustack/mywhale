@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -39,6 +40,7 @@ const (
 	menuChat
 	menuView
 	menuGo
+	menuWindow
 )
 
 // Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。
@@ -108,8 +110,6 @@ func (w *Window) Commands() []Group {
 		{menuApp, func() string { return "mywhale" }, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
 			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("", 0) }},
-			w.library("skills", locales.MenuSkills, PaneSkills),
-			w.library("connectors", locales.MenuConnectors, PaneConnectors),
 		}},
 		{menuWhale, locales.MenuWhale, []Command{
 			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
@@ -166,18 +166,11 @@ func (w *Window) Commands() []Group {
 			{ID: "standard", Icon: "textformat.size", Title: locales.MenuStandardSize, Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
 		}},
 		{menuGo, locales.MenuGo, w.places()},
+		{menuWindow, nil, []Command{ // 菜单的名字和别的几项是系统的
+			{ID: "skills", Icon: kit.Skill, Title: locales.MenuSkills, Ready: func() bool { return w.Skills != nil }, Do: func() { w.Skills(skills.At{}) }},
+			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(PaneConnectors, 0) }},
+		}},
 	}
-}
-
-// library 是直接打开设置里一页的命令，图标和左边那一列里的一样。
-func (w *Window) library(id string, title func() string, at Pane) Command {
-	icon := ""
-	for _, p := range panes {
-		if p.id == at {
-			icon = p.icon
-		}
-	}
-	return Command{ID: id, Icon: icon, Title: title, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(at, 0) }}
 }
 
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。

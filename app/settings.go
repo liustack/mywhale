@@ -11,7 +11,6 @@ import (
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/notices"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
@@ -27,7 +26,6 @@ const (
 	PaneGeneral    Pane = "general"
 	PaneNotices    Pane = "notices"
 	PaneSpending   Pane = "spending"
-	PaneSkills     Pane = "skills"
 	PaneConnectors Pane = "connectors"
 	PaneBrowser    Pane = "browser"
 	PaneComputer   Pane = "computer"
@@ -48,7 +46,6 @@ var panes = []struct {
 	{PaneNotices, locales.SettingsNotices, "bell", "bell.badge.fill", theme.TilePurple},
 	{PaneSpending, locales.SettingsSpending, "chart.bar", "chart.bar.fill", theme.TileBlue},
 	{"", locales.SettingsWhalesHeading, "", "", s.Transparent},
-	{PaneSkills, locales.SettingsSkills, "book.closed", "book.closed.fill", theme.TileIndigo},
 	{PaneConnectors, locales.SettingsConnectors, "powerplug", "powerplug.fill", theme.TileGray},
 	{PaneBrowser, locales.SettingsBrowser, "globe", "globe", theme.TileBlue},
 	{PaneComputer, locales.SettingsComputer, "cursorarrow.click", "cursorarrow", theme.TileGray},
@@ -73,8 +70,8 @@ type Settings struct {
 	SetLogin  func(bool) error
 	// Recording 在录快捷键的开始和结束各叫一次，好让系统先松开旧的那个。
 	Recording func(on bool)
-	// PickFiles、PickFolders 打开系统的选择窗口，取消就是空的。不是在真窗口里就是 nil。
-	PickFiles, PickFolders func() []string
+	// PickFolders 打开系统的选文件夹窗口，取消就是空的。不是在真窗口里就是 nil。
+	PickFolders func() []string
 	// Visit 去主窗口里的一头鲸鱼，task 不是 0 就停在那件长活跟前。没有主窗口就是 nil。
 	Visit func(whale, task int64)
 	// Title 在换了页的时候叫，窗口的标题跟着写是哪一页。
@@ -87,8 +84,7 @@ type Settings struct {
 	pod   *ui.Signal[[]whales.Whale]
 	pages map[Pane]*kit.Page
 
-	cupboard *skills.Cupboard
-	sockets  *connectors.Sockets
+	sockets *connectors.Sockets
 }
 
 // NewSettings 做一个设置窗口，要接的在返回以后再填。
@@ -110,11 +106,10 @@ func (v *Settings) build() {
 	if v.pages != nil {
 		return
 	}
-	v.cupboard = skills.NewCupboard(v.sv.Skills, v.here, v.sv.Now, v.PickFiles)
 	v.sockets = connectors.NewSockets(v.sv.Connectors, v.here, v.sv.Now)
 	v.pages = map[Pane]*kit.Page{
 		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending, spending.Around{Whales: v.pod.Get, Habit: v.habit, Go: v.Visit}),
-		PaneSkills: v.cupboard.Page(), PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
+		PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
 		PaneComputer: computer.Page(v.sv.Computer, v.here), PaneFolders: folders.Page(v.sv.Folders, v.here, v.PickFolders),
 	}
 }

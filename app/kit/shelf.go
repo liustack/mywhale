@@ -1,0 +1,159 @@
+package kit
+
+import (
+	"slices"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/theme"
+)
+
+// Shelf 是放一批东西的窗口：左边一列，右边是选中的那一个。技能和连接器都用它。
+type Shelf struct {
+	Label func() string // 读屏念左边那一列叫什么
+	// All 是能选的每一个，Rows 是左边从上到下的行：搜过的只剩搜到的，分组标题也在里面。
+	All, Rows func() []int64
+	Head      func(id int64) bool // 哪几行是分组标题，没有分组就是 nil
+	Look      func(id int64) ShelfLook
+	High      float32           // 一行多高
+	At        *ui.Signal[int64] // 选中的那一个，0 是一个都没有
+	Menu      func(id int64, m *ui.Menu)
+
+	// Query 是搜索框里的字，不能搜就是 nil。Find 是框里的提示，Lost 是搜不到时说的。
+	Query      *ui.Signal[string]
+	Find, Lost func() string
+
+	New   func() string // 左上角加号叫什么
+	Fresh func()
+
+	Action func(id int64) // 右边那条工具栏的右端
+	Page   func(id int64)
+	Blank  func() // 一个都没有时右边画什么
+}
+
+// ShelfLook 是左边一行此刻的样子。State 是出了事才写的两三个字。
+type ShelfLook struct {
+	Title, Under, State string
+	Icon                string
+	Busy                bool
+}
+
+// View 画整个窗口的内容。选中的那个没了，就停在顶上来的那一个。
+func (o Shelf) View() {
+	all := ui.NewMemoFunc(o.All, slices.Equal)
+	ui.WatchFunc(all.Get, func(now, was []int64) {
+		at := o.At.Peek()
+		switch {
+		case slices.Contains(now, at):
+		case len(now) == 0:
+			o.At.Set(0)
+		default:
+			o.At.Set(now[min(max(slices.Index(was, at), 0), len(now)-1)])
+		}
+	}, slices.Equal)
+	// 刚建好的那个，列表还没跟上的一瞬间先什么都不画。
+	at := ui.NewMemo(func() int64 {
+		if id := o.At.Get(); slices.Contains(all.Get(), id) {
+			return id
+		}
+		return 0
+	})
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(func() {
+		o.side(all.Get)
+		ui.Box().Style(s.Width(theme.Line), s.Height(s.Fill), s.Background(theme.Separator), s.Shrink(0))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
+			ui.DynamicOn(at.Get, func(id int64) {
+				if id != 0 {
+					o.Page(id)
+				}
+			})
+			ui.Show(func() bool { return len(all.Get()) == 0 }, o.Blank)
+			ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), Recede()).Children(func() {
+				ui.DynamicOn(at.Get, func(id int64) {
+					if id == 0 {
+						return
+					}
+					ui.Text(func() string { return o.Look(id).Title }).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0), s.PaddingLeft(theme.MD)).Role(ui.RoleHeading)
+					o.Action(id)
+				})
+			})
+		})
+	})
+}
+
+// side 是左边那一列。选中的那行，键盘在这一列时是强调色底白字，在别处时是灰的。
+func (o Shelf) side(all func() []int64) {
+	active := ui.Current().WindowActive()
+	ground := func() s.Color {
+		if active.Get() {
+			return theme.Sidebar
+		}
+		return theme.SidebarBehind
+	}
+	ui.Column().Style(s.Width(theme.Pt(theme.LibrarySide)), s.MaxWidth(s.Percent(42)), s.Height(s.Fill), s.Shrink(0), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset), s.Background(ground)).Children(func() {
+		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0), s.Align(s.Center), s.Justify(s.End), Recede()).Children(func() {
+			ToolButton("plus", o.New(), o.Fresh)
+		})
+		if o.Query != nil {
+			ui.Show(func() bool { return len(all()) > 0 }, func() {
+				f := SearchField(o.Query, o.Find())
+				f.Style(s.Width(s.Fill), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
+				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
+			})
+			ui.Show(func() bool { return len(all()) > 0 && len(o.Rows()) == 0 }, func() {
+				ui.Text(o.Lost).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset)).Role(ui.RoleStatus)
+			})
+		}
+		rows := ui.NewMemoFunc(o.Rows, slices.Equal)
+		list := ui.List(rows, func(id int64) int64 { return id }, o.row).Select(o.At).SelectionColor(s.Transparent).
+			RowLabel(func(id int64) string { l := o.Look(id); return Say(l.Title, l.Under, l.State) }).
+			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).RowHeight(o.High)
+		if o.Head != nil {
+			list.Header(o.Head)
+		}
+		ui.Effect(func() { list.RowHeight(o.High * theme.Ratio()) })
+		ui.WatchFunc(func() [2]any { return [2]any{o.At.Get(), len(rows.Get())} }, func([2]any, [2]any) {
+			if i := slices.Index(rows.Peek(), o.At.Peek()); i >= 0 {
+				list.ScrollTo(i, 0)
+			}
+		}, func(a, b [2]any) bool { return a == b })
+		// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
+		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	})
+}
+
+func (o Shelf) row(id int64, row ui.ListRow) {
+	look := func() ShelfLook { return o.Look(id) }
+	lead := s.Padding(0, theme.SidebarLead-theme.SidebarInset)
+	if o.Head != nil && o.Head(id) {
+		ui.Text(func() string { return look().Title }).Style(theme.Section, lead, s.PaddingBottom(theme.XS)).Role(ui.RoleHeading)
+		row.Element().Style(s.Justify(s.End), s.Align(s.Start))
+		return
+	}
+	ink := func(rest s.Color) func() s.Color {
+		return func() s.Color {
+			if row.Focused() {
+				return theme.OnAccent
+			}
+			return rest
+		}
+	}
+	if o.Menu != nil {
+		row.Element().ContextMenu(func(m *ui.Menu) { o.Menu(id, m) })
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(Picked(row.Selected, row.Focused))).Children(func() {
+		if icon := ui.Untrack(look).Icon; icon != "" {
+			SideIcon(icon, row.Focused)
+		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
+			ui.Text(func() string { return look().Title }).Style(theme.Body, theme.OneLine, s.TextColor(ink(theme.Label)))
+			ui.Show(func() bool { return look().Under != "" }, func() {
+				ui.Text(func() string { return look().Under }).Style(theme.Note, theme.OneLine, s.TextColor(ink(theme.Secondary)))
+			})
+		})
+		ui.Show(func() bool { return look().Busy }, func() { Busy(theme.SpinSmall) })
+		ui.Show(func() bool { return look().State != "" }, func() {
+			Tally(func() string { return look().State }, row.Focused).Style(s.FontSize(theme.Pt(theme.SizeNote)))
+		})
+	})
+}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"image/color"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/theme"
 )
@@ -26,6 +24,7 @@ import (
 type drawer struct {
 	desk
 	v      *app.Settings
+	skills *app.SkillsWindow
 	wires  *wires
 	visits []visit // 从设置里去了哪几处
 	// 窗口这会儿多宽，左边在哪。字号一变两样都跟着变。
@@ -76,17 +75,20 @@ type prefsSetup struct {
 	lang  string   // 空的是中文
 }
 
-func prefs(t testing.TB, o prefsSetup) *drawer {
-	t.Helper()
+// filled 补上没写的。
+func (o prefsSetup) filled() prefsSetup {
 	if o.world == nil {
 		o.world = fake.New(func() time.Time { return noon }, 0)
 	}
 	if o.text == nil {
 		o.text = ui.NewSignal[float32](theme.SizeBody)
 	}
-	if o.h == 0 {
-		o.h = theme.SettingsHeight
-	}
+	return o
+}
+
+func prefs(t testing.TB, o prefsSetup) *drawer {
+	t.Helper()
+	o = o.filled()
 	sv := o.world.Services()
 	got := &wires{Rack: sv.Connectors}
 	sv.Connectors = got
@@ -94,15 +96,21 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
 	v.Language, v.Languages = ui.NewSignal(""), apptest.Languages
 	v.SetSummon, v.SetLogin, v.Recording = func(ui.KeyShortcut) error { return nil }, func(bool) error { return nil }, func(bool) {}
-	v.PickFiles = func() []string { return o.picks }
-	v.PickFolders = v.PickFiles
+	v.PickFolders = func() []string { return o.picks }
 	v.Go(o.pane)
 	d := &drawer{desk: desk{world: o.world}, v: v, wires: got, wide: theme.SettingsWide(o.text.Peek())}
 	v.Visit = func(whale, task int64) { d.visits = append(d.visits, visit{whale, task}) }
 	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
-	d.Tester = ui.NewTesterWith(v.View, d.wide, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
-	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
+	d.mount(t, o, v.View, d.wide, cmp.Or(o.h, theme.SettingsHeight))
 	v.SetLanguage = func(tag string) { d.SetLocale(cmp.Or(tag, "zh-CN")) }
+	return d
+}
+
+// mount 把一个窗口开起来，不真的显示。
+func (d *drawer) mount(t testing.TB, o prefsSetup, view func(), w, h float32) {
+	t.Helper()
+	d.Tester = ui.NewTesterWith(view, w, h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
+	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
 	d.SetScale(2)
 	d.Advance(time.Second)
@@ -114,7 +122,6 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 		}
 		d.Close()
 	})
-	return d
 }
 
 // TestTourSettings 把设置窗口的每一页、每种状态都拍一张，给人看，不比对。
@@ -138,7 +145,7 @@ func TestTourSettings(t *testing.T) {
 			}
 			return prefs(t, prefsSetup{dark: dark, pane: p, world: w, h: h})
 		}
-		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneFolders} {
+		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneFolders} {
 			at(p, 0, nil).shoot(t, string(p)+tag)
 		}
 		at(app.PaneBrowser, 1100, nil).shoot(t, "browser"+tag)
@@ -146,7 +153,7 @@ func TestTourSettings(t *testing.T) {
 		at(app.PaneComputer, 960, (*fake.World).AgeSystem).shoot(t, "computer-old"+tag)
 		at(app.PaneNotices, 0, (*fake.World).SilenceNotices).shoot(t, "notices-blocked"+tag)
 		at(app.PaneBrowser, 1100, (*fake.World).LoseChrome).shoot(t, "browser-nochrome"+tag)
-		for _, p := range []app.Pane{app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneFolders} {
+		for _, p := range []app.Pane{app.PaneSpending, app.PaneConnectors, app.PaneFolders} {
 			at(p, 0, (*fake.World).Bare).shoot(t, string(p)+"-empty"+tag)
 		}
 		d := at(app.PaneSpending, 0, func(w *fake.World) {
@@ -158,40 +165,6 @@ func TestTourSettings(t *testing.T) {
 		d.Key(0, ui.KeyEnter)
 		d.Advance(beat)
 		d.shoot(t, "spending-over"+tag)
-
-		d = at(app.PaneSkills, 0, nil)
-		d.Key(ui.Cmd, ui.KeyF)
-		d.Type("报销")
-		d.Advance(beat)
-		d.shoot(t, "skills-none"+tag)
-		d = at(app.PaneSkills, 1000, nil)
-		must(d.Click("发布前检查"))
-		d.Advance(beat)
-		must(d.Click("所有鲸鱼"))
-		d.Advance(beat)
-		d.shoot(t, "skill"+tag)
-		d = at(app.PaneSkills, 0, nil)
-		must(d.Click("周报"))
-		d.Advance(beat)
-		must(d.Click("编辑…"))
-		d.Advance(beat)
-		d.shoot(t, "skill-edit"+tag)
-		d.Key(ui.Cmd, ui.KeyA)
-		d.Type("周报和月报")
-		must(d.Click("取消"))
-		d.Advance(beat)
-		d.shoot(t, "skill-unsaved"+tag)
-		d = at(app.PaneSkills, 720, nil)
-		must(d.Click("新技能…"))
-		d.Advance(beat)
-		must(d.Click("更多"))
-		d.Advance(beat)
-		for field, text := range map[string]string{"名字": "每周汇总", "什么时候用": "周五下午", "怎么做": "先列三件最要紧的事。", "短名": "weekly-report"} {
-			d.write(t, field, text)
-		}
-		must(d.Click("创建"))
-		d.Advance(beat)
-		d.shoot(t, "skill-wrong"+tag)
 
 		for name, title := range map[string]string{"works": "待办清单", "broken": "账本", "trying": "笔记"} {
 			d = at(app.PaneConnectors, 1240, nil)
@@ -319,32 +292,32 @@ func TestSettingsByKeyboard(t *testing.T) {
 	var titles []string
 	d.v.Title = func(s string) { titles = append(titles, s) }
 	d.do(t, "通用")
-	for range 7 {
+	for range 6 {
 		d.Key(0, ui.KeyDown)
 		d.Advance(settle)
 	}
-	if got := strings.Join(titles, " "); got != "通知 花费 技能 连接器 浏览器 操作电脑 文件夹" {
+	if got := strings.Join(titles, " "); got != "通知 花费 连接器 浏览器 操作电脑 文件夹" {
 		t.Errorf("往下走过的是：%s", got)
 	}
-	d.v.Go(app.PaneSkills)
+	d.v.Go(app.PaneConnectors)
 	d.Advance(settle)
-	d.do(t, "周报")
-	if d.v.Name() != "技能" || !slices.Contains(titles, "周报") {
-		t.Errorf("进了一个技能，标题是 %v", titles[len(titles)-1])
+	d.do(t, "账本")
+	if d.v.Name() != "连接器" || !slices.Contains(titles, "账本") {
+		t.Errorf("进了一个连接器，标题是 %v", titles[len(titles)-1])
 	}
 	d.Key(ui.Cmd, ui.KeyBracketLeft)
 	d.Advance(settle)
-	if a, ok := d.focused(); !ok || !strings.HasPrefix(a.Name, "周报") {
+	if a, ok := d.focused(); !ok || !strings.HasPrefix(a.Name, "账本") {
 		t.Errorf("退回列表，焦点在「%s」，不在刚才那一行", a.Name)
 	}
 	d.Key(0, ui.KeyEnter)
 	d.Advance(settle)
-	if titles[len(titles)-1] != "周报" {
+	if titles[len(titles)-1] != "账本" {
 		t.Error("在那一行按回车，没进去")
 	}
 	d.Key(0, ui.KeyEscape)
 	d.Advance(settle)
-	if titles[len(titles)-1] != "技能" {
+	if titles[len(titles)-1] != "连接器" {
 		t.Error("按 Esc，没退回列表")
 	}
 }
@@ -387,7 +360,7 @@ func TestSettingsFollowTheTextSize(t *testing.T) {
 
 // 字最大时每一页都没有字被挤没。
 func TestLargestTextFitsEveryPane(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
 		d := prefs(t, prefsSetup{still: true, pane: p, text: ui.NewSignal[float32](20), h: 2400})
 		d.shoot(t, string(p)+"-largest")
 		for _, a := range d.AccessAll() {
@@ -401,11 +374,10 @@ func TestLargestTextFitsEveryPane(t *testing.T) {
 // 字放大，行首图标也放大，字和底下的说明一起往右让，不和图标挤在一起。
 func TestLeadGrowsWithTheText(t *testing.T) {
 	for _, size := range []float32{12, theme.SizeBody, 20} {
-		d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, text: ui.NewSignal(size), h: 1600})
-		d.do(t, "发布前检查")
-		edge := d.text(t, "鲸鱼只凭这一句决定要不要翻开它。").X
+		d := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, text: ui.NewSignal(size), h: 1600})
+		edge := d.text(t, "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。").X
 		want := edge + theme.MD + theme.LeadBox*size/theme.SizeBody + theme.SM
-		for _, s := range []string{"夜里的构建", "没装上"} {
+		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
 			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
 				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
 			}
@@ -445,7 +417,7 @@ func TestSidebarSaysWhereTheKeysAre(t *testing.T) {
 
 // Tab 走一圈，每一站都有名字。
 func TestTabWalksTheSettings(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
 		d := prefs(t, prefsSetup{still: true, pane: p})
 		d.UseScreenReader()
 		stops := map[string]bool{}
@@ -474,7 +446,7 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 		open string
 		name string
 	}{
-		{app.PaneNotices, "", "后台任务做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
+		{app.PaneNotices, "", "后台任务做完了"}, 
 		{app.PaneConnectors, "待办清单", "1.4 发版"}, {app.PaneConnectors, "待办清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
 	} {
 		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
@@ -506,95 +478,6 @@ func (d *drawer) beside(t *testing.T, whale string) string {
 	return out
 }
 
-// 开着的技能，只有真拿到了才什么都不写。还没拿到、没拿到，都有话，没拿到的说原因，能再试。
-func TestOnlySkillsInForceGoUnmarked(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
-	quiet := func(when string) {
-		t.Helper()
-		for _, u := range d.world.Services().Skills.Uses(1002) {
-			name := d.named(u.Whale)
-			if got := d.beside(t, name); (got == "") != (u.State == skills.InForce || u.State == skills.Off) {
-				t.Errorf("%s：%s 是 %s，写着「%s」", when, name, u.State, got)
-			}
-		}
-	}
-	d.do(t, "发布前检查")
-	quiet("一开始")
-	if got := d.beside(t, "夜里的构建"); got != "没生效" || !d.HasText("没装上") {
-		t.Errorf("没拿到的写着「%s」，原因要写「没装上」", got)
-	}
-	d.do(t, "再试一次")
-	if got := d.beside(t, "夜里的构建"); got != "下次说话时生效" {
-		t.Errorf("再试以后，拿到之前写着「%s」", got)
-	}
-	quiet("在等")
-	d.after()
-	quiet("拿到了")
-}
-
-// 某头鲸鱼的开关拨回和大家一样，它就又跟着大家了，不留下单独设过的痕迹。
-func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
-	for _, c := range []struct {
-		pane  app.Pane
-		title string
-		on    func(sv app.Services) (on, own bool)
-	}{
-		{app.PaneConnectors, "待办清单", func(sv app.Services) (bool, bool) {
-			for _, u := range sv.Connectors.OfWhale(fake.Main) {
-				if u.Connector == 1102 {
-					return u.State != connectors.Off, u.Own
-				}
-			}
-			return false, false
-		}},
-		{app.PaneSkills, "周报", func(sv app.Services) (bool, bool) {
-			for _, u := range sv.Skills.OfWhale(fake.Main).Uses {
-				if u.Skill == 1001 {
-					return u.State != skills.Off, u.Own
-				}
-			}
-			return false, false
-		}},
-	} {
-		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
-		is := func(when string, on, own bool) {
-			t.Helper()
-			d.after()
-			if gotOn, gotOwn := c.on(d.world.Services()); gotOn != on || gotOwn != own {
-				t.Errorf("%s，%s：开着 %v，单独设过 %v", c.title, when, gotOn, gotOwn)
-			}
-			if d.HasText("跟着所有鲸鱼") {
-				t.Errorf("%s，%s：还写着「跟着所有鲸鱼」", c.title, when)
-			}
-		}
-		d.do(t, c.title)
-		is("一开始", true, false)
-		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
-		is("单独关掉", false, true)
-		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
-		is("拨回来", true, false)
-		d.ClickAt(center(d.switched(t, "所有鲸鱼").Bounds))
-		is("大家都关了", false, false)
-		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
-		is("只开给它", true, true)
-	}
-}
-
-// 没拿到技能的再试一次，不会顺手把它变成单独设过。
-func TestTryingASkillAgainKeepsItWithEveryone(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1400})
-	lib := d.world.Services().Skills
-	if err := errors.Join(lib.SetForEveryone(1002, true), lib.Follow(1002, fake.Builds)); err != nil {
-		t.Fatal(err)
-	}
-	d.do(t, "发布前检查", "再试一次")
-	for _, u := range lib.Uses(1002) {
-		if u.Whale == fake.Builds && u.Own {
-			t.Errorf("再试以后是 %+v", u)
-		}
-	}
-}
-
 // 同一个动作只有一种叫法，按钮和小窗口的标题都是。
 func TestSettingsCallTheSameThingTheSame(t *testing.T) {
 	for _, c := range []struct {
@@ -602,7 +485,6 @@ func TestSettingsCallTheSameThingTheSame(t *testing.T) {
 		title, fresh      string
 		create, keep, bin string
 	}{
-		{app.PaneSkills, "周报", "新技能…", "创建", "存储", "删掉技能"},
 		{app.PaneConnectors, "待办清单", "新连接器…", "创建并试连", "存储并试连", "删掉连接器…"},
 	} {
 		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
@@ -624,52 +506,13 @@ func TestSettingsCallTheSameThingTheSame(t *testing.T) {
 	}
 }
 
-// 删技能能撤销，开给谁也照原样。
-func TestDeletedSkillComesBackAsItWas(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
-	lib := d.world.Services().Skills
-	on := func(title string) (out []int64) {
-		for _, k := range lib.Skills() {
-			if k.Title == title {
-				for _, u := range lib.Uses(k.ID) {
-					if u.State != skills.Off {
-						out = append(out, u.Whale)
-					}
-				}
-			}
-		}
-		return out
-	}
-	if err := lib.SetForWhale(1001, fake.Tokyo, false); err != nil { // 开给所有，单独关掉一头
-		t.Fatal(err)
-	}
-	for _, title := range []string{"发布前检查", "周报"} {
-		was := on(title)
-		d.do(t, title, "删掉技能")
-		if len(on(title)) != 0 || !d.HasText("删掉了「"+title+"」") {
-			t.Fatalf("「%s」没删掉", title)
-		}
-		d.do(t, "撤销")
-		for _, k := range lib.Skills() {
-			for _, u := range lib.Uses(k.ID) {
-				if k.Title == "周报" && u.Own != (u.Whale == fake.Tokyo) {
-					t.Errorf("周报在 %d 那里单独设过是 %v", u.Whale, u.Own)
-				}
-			}
-		}
-		if got := on(title); !slices.Equal(got, was) {
-			t.Errorf("「%s」撤销以后开给 %v，原来是 %v", title, got, was)
-		}
-	}
-}
-
 // 窗口拉到最矮，填表的小窗口也装得下：按钮一直看得见，走到哪一格哪一格就滚出来。
 func TestFormsFitTheShortestWindow(t *testing.T) {
 	for _, c := range []struct {
 		pane        app.Pane
 		open, press string
 		last        string
-	}{{app.PaneSkills, "新技能…", "创建", "短名"}, {app.PaneConnectors, "新连接器…", "创建并试连", "短名"}} {
+	}{{app.PaneConnectors, "新连接器…", "创建并试连", "短名"}} {
 		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: theme.SettingsLeast})
 		d.do(t, c.open)
 		whole := func(a ui.AccessInfo) bool {
@@ -695,83 +538,6 @@ func TestFormsFitTheShortestWindow(t *testing.T) {
 			t.Errorf("Tab 走到「%s」，它在 %v，看得见的是 %v", a.Name, a.UnclippedBounds, a.Bounds)
 		}
 		d.shoot(t, "form-short-"+string(c.pane))
-	}
-}
-
-// 短名收在「更多」里。因为它没存成的时候自己打开，看得见才改得了。
-func TestAWrongShortNameShowsItself(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 900})
-	d.do(t, "新技能…")
-	d.write(t, "名字", "又一份周报")
-	d.write(t, "什么时候用", "周五")
-	d.write(t, "怎么做", "照旧")
-	d.do(t, "更多")
-	d.write(t, "短名", "weekly-report")
-	d.do(t, "更多")
-	if _, ok := d.AccessByRole(ui.RoleTextField, "短名"); ok {
-		t.Error("收起来了还看得见短名")
-	}
-	d.do(t, "创建")
-	if _, ok := d.AccessByRole(ui.RoleTextField, "短名"); !ok || !d.HasText("已经有一个技能用这个短名了") {
-		t.Error("短名重了，没说，或者看不到那一格")
-	}
-}
-
-// 写到一半走开不拦着，能回来接着写。什么都没改就什么都不说。
-func TestUnsavedSkillCanBePickedUpAgain(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills})
-	d.do(t, "周报", "编辑…", "取消")
-	if d.HasText("接着写") {
-		t.Error("什么都没改，也说没存")
-	}
-	d.do(t, "编辑…")
-	d.write(t, "名字", "月报")
-	d.Key(0, ui.KeyEscape)
-	d.Advance(settle)
-	if d.HasText("月报") {
-		t.Error("没存，列表里已经变了")
-	}
-	d.do(t, "接着写")
-	if a, ok := d.AccessByRole(ui.RoleTextField, "名字"); !ok || a.Value != "月报" {
-		t.Errorf("接着写，名字里是「%s」", a.Value)
-	}
-	d.do(t, "存储")
-	if !d.HasText("月报") || d.HasText("接着写") {
-		t.Error("存下以后，应当看得到新名字，不再说没存")
-	}
-}
-
-func TestNewSkillWithFiles(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "核对.sh")
-	if err := os.WriteFile(file, []byte("make check\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 900, picks: []string{file}})
-	d.do(t, "新技能…")
-	if a, _ := d.AccessByRole(ui.RoleButton, "创建"); !a.Disabled {
-		t.Error("什么都没写就能创建")
-	}
-	d.write(t, "名字", "查链接")
-	d.write(t, "什么时候用", "发文章之前")
-	d.write(t, "怎么做", "逐个点开")
-	d.do(t, "添加文件…")
-	for deadline := time.Now().Add(5 * time.Second); !d.HasText("核对.sh") && time.Now().Before(deadline); {
-		d.Frame()
-	}
-	d.do(t, "创建")
-	lib := d.world.Services().Skills
-	hits := lib.Search("查链接")
-	if len(hits) != 1 {
-		t.Fatalf("存下了 %d 个", len(hits))
-	}
-	text, err := lib.Text(hits[0].ID)
-	if err != nil || len(text.Files) != 1 || string(text.Files[0].Content) != "make check\n" {
-		t.Errorf("随带的文件是 %v，%v", text.Files, err)
-	}
-	for _, u := range lib.Uses(hits[0].ID) {
-		if u.State != skills.Off {
-			t.Error("新写的技能自己就开给了鲸鱼")
-		}
 	}
 }
 

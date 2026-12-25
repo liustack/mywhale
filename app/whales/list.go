@@ -65,6 +65,9 @@ func find(id int64, in ...[]Whale) Whale {
 	return Whale{}
 }
 
+// Named 是一头鲸鱼叫什么，不在里面就是空的。
+func Named(id int64, all []Whale) string { return find(id, all).Name }
+
 // Line 是它此刻的近况：在忙就说在忙什么，不忙就是最新一句，还没说过话就是它的目标。
 func (k Whale) Line() string {
 	switch {

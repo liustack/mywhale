@@ -9,6 +9,7 @@ import (
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
 )
 
@@ -50,15 +51,15 @@ func (w *Window) things(q string) []spot {
 	return slices.Concat(files, works, chores)
 }
 
-// known 是技能和记忆里提到 q 的。技能去设置里看，记忆去记着它的那头鲸鱼那里。
+// known 是技能和记忆里提到 q 的。技能去它的窗口里看，记忆去记着它的那头鲸鱼那里。
 func (w *Window) known(q string) []spot {
 	var out, facts []spot
-	if w.Settings != nil {
+	if w.Skills != nil {
 		for _, k := range w.sv.Skills.Search(q) {
 			if len(out) == jumpEach {
 				break
 			}
-			out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Title, detail: k.When, do: func() { w.visit(PaneSkills, k.ID) }})
+			out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Title, detail: k.When, do: func() { w.toSkills(skills.At{ID: k.ID}) }})
 		}
 	}
 	seen := map[int64]bool{} // 我的资料每头鲸鱼都有一份，只列一次

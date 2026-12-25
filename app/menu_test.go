@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -53,5 +55,30 @@ func TestMenuFollowsTheLanguage(t *testing.T) {
 		if want := []string{c.bar, c.settings, c.left, name}; !slices.Equal(got, want) {
 			t.Errorf("%s 的菜单是 %q，应当是 %q", c.tag, got, want)
 		}
+	}
+}
+
+// 技能和连接器在「窗口」菜单里，各开各的窗口。它们只是开个窗口，名字后面没有省略号。
+func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
+	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
+	var opened []string
+	win.Skills = func(skills.At) { opened = append(opened, "技能") }
+	win.Settings = func(app.Pane, int64) { opened = append(opened, "连接器") }
+	menu := win.Menu(func(do func()) { do() })
+	d := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+	defer d.Close()
+	d.SetLocale("zh-CN")
+	d.Advance(time.Second)
+	bar := menu.Items()
+	window := bar[slices.IndexFunc(bar, func(it *mygo.MenuItem) bool { return it.Role == mygo.RoleWindowMenu })]
+	var names []string
+	for _, it := range window.Submenu {
+		if it.ID != "" {
+			names = append(names, it.Label)
+			it.Click(it, nil)
+		}
+	}
+	if want := []string{"技能", "连接器"}; !slices.Equal(names, want) || !slices.Equal(opened, want) {
+		t.Errorf("「窗口」菜单里是 %q，打开的是 %q", names, opened)
 	}
 }

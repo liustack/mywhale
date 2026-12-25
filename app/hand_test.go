@@ -151,6 +151,7 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	var at app.Pane
 	var item int64
 	d.win.Settings = func(p app.Pane, id int64) { at, item = p, id }
+	d.win.Skills = func(at skills.At) { item = at.ID }
 	sv := d.world.Services()
 	skill := func(id int64) skills.State {
 		all := sv.Skills.OfWhale(fake.Builds).Uses
@@ -182,8 +183,8 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 		t.Errorf("关了发布前检查是 %v，开了对账是 %v", skill(1002), skill(1003))
 	}
 	d.tap(t, "周报")
-	if at != app.PaneSkills || item != 1001 {
-		t.Errorf("点周报去了设置的「%s」第 %d 项", at, item)
+	if item != 1001 {
+		t.Errorf("点周报去了技能窗口的第 %d 个", item)
 	}
 	d.tap(t, "返回")
 
@@ -338,13 +339,13 @@ func TestEmptyHandLeadsToSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var at app.Pane
-	d.win.Settings = func(p app.Pane, _ int64) { at = p }
+	var at skills.At
+	d.win.Skills = func(to skills.At) { at = to }
 	d.Advance(time.Second)
 	d.tap(t, "技能")
 	d.tap(t, "新建技能…")
-	if at != app.PaneSkills {
-		t.Errorf("去的是设置的「%s」", at)
+	if !at.New {
+		t.Error("没弹出新建技能")
 	}
 }
 
@@ -373,20 +374,10 @@ func TestAllMemories(t *testing.T) {
 // 设置里直接停在要看的那一项上，窗口开没开过都一样。
 func TestSettingsOpenAtTheItem(t *testing.T) {
 	d := prefs(t, prefsSetup{pane: app.PaneGeneral})
-	d.v.Show(app.PaneSkills, 1002)
-	d.Advance(time.Second)
-	if !d.HasText("准备发新版本之前用") || !d.HasText("发布前检查") {
-		t.Errorf("没停在发布前检查：%q", d.Texts())
-	}
 	d.v.Show(app.PaneConnectors, 1102)
 	d.Advance(time.Second)
 	if !d.HasText("create_issue") && !d.HasText("Create an issue") {
 		t.Errorf("没停在待办清单：%q", d.Texts())
-	}
-	v := app.NewSettings(fake.New(func() time.Time { return time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC) }, 0).Services())
-	v.Show(app.PaneSkills, 1002)
-	if v.Name() != "技能" {
-		t.Errorf("没开过的窗口停在「%s」", v.Name())
 	}
 }
 

@@ -423,13 +423,13 @@
   "@menuSettings": {
     "description": "Menu item, opens the Settings window."
   },
-  "menuSkills": "Skills…",
+  "menuSkills": "Skills",
   "@menuSkills": {
-    "description": "Menu item, opens that page of Settings."
+    "description": "Item of the Window menu. Opens the window of that name."
   },
-  "menuConnectors": "Connectors…",
+  "menuConnectors": "Connectors",
   "@menuConnectors": {
-    "description": "Menu item, opens that page of Settings."
+    "description": "Item of the Window menu. Opens the window of that name."
   },
   "menuNewWhale": "New Whale",
   "@menuNewWhale": {
@@ -1111,6 +1111,54 @@
   "@whaleEveryoneDetail": {
     "description": "Below that switch."
   },
+  "accessTitle": "Who Can Use It",
+  "@accessTitle": {
+    "description": "A row in the page of a skill or a connector, with a menu next to it."
+  },
+  "accessEveryone": "All Whales, Including New Ones",
+  "@accessEveryone": {
+    "description": "First item in the menu of accessTitle. Below it is every whale by name."
+  },
+  "accessAllBut": "All whales except {name}",
+  "@accessAllBut": {
+    "description": "What the menu of accessTitle says now.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accessAllButSome": "{count, plural, one {All whales except #} other {All whales except #}}",
+  "@accessAllButSome": {
+    "description": "What the menu of accessTitle says now.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accessOnly": "Only {name}",
+  "@accessOnly": {
+    "description": "What the menu of accessTitle says now.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accessSome": "{count, plural, one {# whale} other {# whales}}",
+  "@accessSome": {
+    "description": "What the menu of accessTitle says now: some, not all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accessNone": "No one yet",
+  "@accessNone": {
+    "description": "What the menu of accessTitle says now."
+  },
   "starterTrip": "We’re going to Tokyo for five days in late March. Help me plan it",
   "@starterTrip": {
     "description": "One of the three examples in the empty chat of a whale that takes care of nothing yet. A click puts it in the message box, the user sends it as is."
@@ -1469,10 +1517,6 @@
   "@spendingPlaceOther": {
     "description": "At the end of a list of what the usage went to."
   },
-  "skillsDetail": "A skill is a saved way of doing something. Whales open it when it fits and follow it.",
-  "@skillsDetail": {
-    "description": "Over the list of skills."
-  },
   "skillsNew": "New Skill…",
   "@skillsNew": {
     "description": "Button."
@@ -1498,32 +1542,6 @@
       }
     }
   },
-  "skillsMissed": "{count, plural, one {Not working for # whale} other {Not working for # whales}}",
-  "@skillsMissed": {
-    "description": "Beside a skill that did not reach some whales.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "skillsForAll": "All whales",
-  "@skillsForAll": {
-    "description": "Beside a skill that every whale has."
-  },
-  "skillsForNone": "Off for all",
-  "@skillsForNone": {
-    "description": "Beside a skill that no whale has."
-  },
-  "skillsForSome": "{count, plural, one {# whale} other {# whales}}",
-  "@skillsForSome": {
-    "description": "Beside a skill, how many whales have it.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "skillsDelete": "Delete Skill",
   "@skillsDelete": {
     "description": "Button and menu item. Can be undone, so it does not ask."
@@ -1535,10 +1553,6 @@
   "skillsWhenDetail": "This sentence is all a whale goes by when it decides to open the skill.",
   "@skillsWhenDetail": {
     "description": "Below that heading."
-  },
-  "skillsWho": "Whales That Have It",
-  "@skillsWho": {
-    "description": "Heading over a list of switches, for a skill."
   },
   "skillsHow": "How It’s Done",
   "@skillsHow": {

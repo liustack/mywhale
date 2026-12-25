@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -19,6 +20,7 @@ type desk struct {
 	win      *mygo.Window
 	settings *mygo.Window
 	prefs    *app.Settings // 设置窗口里的东西，第一次打开时做
+	skills   shelf[*app.SkillsWindow]
 	sv       app.Services
 	state    string
 	summoner string // 正注册着的全局快捷键
@@ -48,6 +50,7 @@ func (d *desk) open() {
 		}})
 	}
 	d.model.Settings = d.openSettings
+	d.model.Skills = d.openSkills
 	d.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
@@ -180,17 +183,8 @@ func (d *desk) newPrefs() *app.Settings {
 			d.bind(d.model.Summon())
 		}
 	}
-	pick := func(o mygo.OpenDialogOptions) []string {
-		o.Parent, o.Multiple = d.settings, true
-		paths, err := mygo.Dialog.Open(o)
-		if err != nil {
-			return nil // 取消也走这里
-		}
-		return paths
-	}
-	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: locales.PickAdd()}) }
 	v.PickFolders = func() []string {
-		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: locales.PickAdd()})
+		return pick(mygo.OpenDialogOptions{Parent: d.settings, Directory: true, CreateDirectories: true, ButtonLabel: locales.PickAdd()})
 	}
 	v.Fit = d.fit
 	v.Visit = func(whale, task int64) { d.visit(spot{whale: whale, task: task}) }
@@ -200,6 +194,50 @@ func (d *desk) newPrefs() *app.Settings {
 		}
 	}
 	return v
+}
+
+// pick 打开系统的选择窗口，能选好几样。
+func pick(o mygo.OpenDialogOptions) []string {
+	o.Multiple = true
+	paths, err := mygo.Dialog.Open(o)
+	if err != nil {
+		return nil // 取消也走这里
+	}
+	return paths
+}
+
+// shelf 是技能或连接器的窗口，和里面的东西。里面的一直留着，窗口关了再开，写到一半的还在。
+type shelf[T interface{ View() }] struct {
+	in  T
+	win *mygo.Window
+}
+
+// open 打开这个窗口，do 在里面翻到该停的地方。它记得自己上次多大、在哪。
+func (k *shelf[T]) open(key string, lib *app.Library, do func()) {
+	if k.win != nil {
+		k.win.Update(do)
+		k.win.Show()
+		k.win.Focus()
+		return
+	}
+	do()
+	k.win = mygo.NewWindow(mygo.WindowOptions{
+		Title: lib.Name(), Width: int(theme.LibraryWidth), Height: int(theme.LibraryHeight), MinWidth: int(theme.LibraryLeast), MinHeight: int(theme.LibraryShort),
+		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Content: ui.View(k.in.View),
+	})
+	lib.Title = k.win.SetTitle
+	k.win.OnClosed(func() { k.win, lib.Title = nil, nil })
+}
+
+// openSkills 打开技能的窗口。
+func (d *desk) openSkills(at skills.At) {
+	k := &d.skills
+	if k.in == nil {
+		k.in = app.NewSkillsWindow(d.sv, d.model.Text, func() []string {
+			return pick(mygo.OpenDialogOptions{Parent: k.win, ButtonLabel: locales.PickAdd()})
+		})
+	}
+	k.open("skills", k.in.Library, func() { k.in.Show(at) })
 }
 
 // language 是选定的语言，没选过是空的。在「系统设置」里选的带着地区，比如 zh-Hans-CN，

@@ -62,3 +62,17 @@ func TestLookOfSettings(t *testing.T) {
 		}
 	}
 }
+
+// 技能的窗口：左边一列，右边选中的那一个没生效。
+func TestLookOfSkills(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("字体和图标只在 macOS 上是这个样子")
+	}
+	for tag, dark := range map[string]bool{"light": false, "dark": true} {
+		t.Run(tag, func(t *testing.T) {
+			d := skillsIn(t, prefsSetup{dark: dark, still: true})
+			d.pick(t, "发布前检查")
+			golden.Match(t, d.Tester, "testdata/skills-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+		})
+	}
+}
