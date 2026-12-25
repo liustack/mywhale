@@ -307,6 +307,8 @@ func TestRealFileSystemByDefault(t *testing.T) {
 var heads = map[string]string{
 	"a.pdf": "%PDF-1.7\n", "junk before.pdf": "\ufeff\n%PDF-1.4\n", "a.PNG": "\x89PNG\r\n\x1a\n\x00", "a.jpg": "\xff\xd8\xff\xe0\x00", "a.jpeg": "\xff\xd8\xff\xe1\x00",
 	"a.gif": "GIF89a\x01", "old.gif": "GIF87a\x01", "a.docx": "PK\x03\x04\x14", "a.xlsx": "PK\x03\x04\x14", "a.pptx": "PK\x03\x04\x14",
+	// With a password.
+	"locked.docx": "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\x00", "locked.xlsx": "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\x00",
 }
 
 // An empty file proves nothing, and neither does one that is not what its name

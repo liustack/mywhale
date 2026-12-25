@@ -12,7 +12,9 @@ import (
 // in as much, as some programs put something before it.
 const headSize = 1024
 
-var zipped = []string{"PK\x03\x04"}
+// office files are zip archives. One with a password is kept in the older
+// compound format instead.
+var office = []string{"PK\x03\x04", "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"}
 
 // magic is what files of the kinds that can be told for sure begin with.
 var magic = map[string][]string{
@@ -20,9 +22,9 @@ var magic = map[string][]string{
 	".jpg":  {"\xff\xd8\xff"},
 	".jpeg": {"\xff\xd8\xff"},
 	".gif":  {"GIF87a", "GIF89a"},
-	".docx": zipped,
-	".xlsx": zipped,
-	".pptx": zipped,
+	".docx": office,
+	".xlsx": office,
+	".pptx": office,
 }
 
 // Hollow says why a file of this size holds nothing to show for: ReasonEmpty,
