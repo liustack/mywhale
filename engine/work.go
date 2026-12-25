@@ -780,7 +780,7 @@ func (c *conversation) eachTool(f func(m whale.Message, d toolData) (more bool))
 func (c *conversation) didAll() []string {
 	var did []string
 	c.check(c.eachTool(func(_ whale.Message, d toolData) bool {
-		if !strings.HasPrefix(d.Tool, ownTools) {
+		if !d.Failed && !strings.HasPrefix(d.Tool, ownTools) {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
 		}
 		return len(did) < maxDid

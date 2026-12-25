@@ -148,7 +148,7 @@ func (c *conversation) endStop(s *stopping) {
 	var did []string
 	for _, t := range ended {
 		for _, k := range t.order {
-			if k.done {
+			if k.done && !k.failed {
 				did = append(did, k.String())
 			}
 		}

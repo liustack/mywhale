@@ -1287,6 +1287,12 @@ func (t *Turn) Return(call, output string) { t.end(call, output, t.commands[call
 // and in that nothing says that it succeeded.
 func (t *Turn) ReturnUnproven(call, output string) { t.end(call, output, false) }
 
+// Fault ends a call with an error of the tool.
+func (t *Turn) Fault(call, output string) {
+	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
+	t.signal(engine.ToolEnded{CallID: call, Output: output, Failed: true})
+}
+
 func (t *Turn) end(call, output string, succeeded bool) {
 	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
 	t.signal(engine.ToolEnded{CallID: call, Output: output, Succeeded: succeeded})
@@ -1411,6 +1417,35 @@ func (t *Turn) Do(tool, args, reason string) bool {
 	call := t.Call(tool, args)
 	if !t.Ask(call, tool, reason) {
 		t.Return(call, "Error: the user refused")
+		return false
+	}
+	t.Return(call, "done")
+	return true
+}
+
+// Outside is a call that the sandbox of dsh refuses at first. As the refusal
+// tells it to, the model makes the same call again, asking for more. args are
+// those of the first one.
+func (t *Turn) Outside(tool, args, why string) bool {
+	hint := "[sandbox: file access denied under workspace-write mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
+	first := t.Call(tool, args)
+	if tool == "bash" {
+		t.ReturnUnproven(first, "[stderr]\nbash: Operation not permitted\n"+hint+"\n[exit code: 1]")
+	} else {
+		t.Fault(first, "Error: "+hint)
+	}
+	var again map[string]any
+	if err := json.Unmarshal([]byte(args), &again); err != nil {
+		panic(err)
+	}
+	again["sandbox_permissions"], again["justification"] = "danger-full-access", why
+	data, err := json.Marshal(again)
+	if err != nil {
+		panic(err)
+	}
+	call := t.Call(tool, string(data))
+	if !t.Ask(call, tool, "escalate sandbox to danger-full-access: "+why) {
+		t.Fault(call, `Error: the user rejected escalating this operation to "danger-full-access"; it stays denied, so stop and explain instead of working around it`)
 		return false
 	}
 	t.Return(call, "done")

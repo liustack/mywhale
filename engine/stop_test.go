@@ -45,6 +45,32 @@ func TestStopEndsTheTurnAndSaysWhatWasDone(t *testing.T) {
 	})
 }
 
+// A step that was refused did nothing, so it is not among what was done.
+func TestWhatFailedWasNotDone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		play := func(t *enginetest.Turn) {
+			t.Use("read", `{"file_path":"/a.txt"}`, "一")
+			t.Fault(t.Call("write", `{"file_path":"/b.txt","content":"二"}`), "Error: [sandbox: file access denied under workspace-write mode]")
+			t.Hang()
+		}
+		w.Dsh.Play(id, play)
+		w.Say(id, "写")
+		w.Must(w.Stop(ctx, id))
+		ls := w.Lines(id)
+		if got, want := ls[len(ls)-1], "notice stopped: 已停。停之前做了：read: /a.txt"; got != want {
+			t.Errorf("the chat says %q, want %q", got, want)
+		}
+
+		k := w.StartTask(id, "写", play)
+		w.Must(w.StopTask(ctx, k.ID))
+		ls = w.Lines(id)
+		if got, want := ls[len(ls)-1], "task outcome stopped: 已停。停之前做了：read: /a.txt"; got != want {
+			t.Errorf("the chat says %q, want %q", got, want)
+		}
+	})
+}
+
 func TestStopKeepsWhatWasBeingWritten(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

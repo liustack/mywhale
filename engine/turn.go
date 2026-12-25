@@ -58,6 +58,7 @@ type call struct {
 	begun   time.Time // when it began, or was approved
 	agreed  bool      // it was approved
 	done    bool
+	failed  bool // the tool gave an error in place of doing it
 }
 
 func (k *call) String() string {
@@ -349,7 +350,7 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 		t.order = slices.DeleteFunc(t.order, func(o *call) bool { return o == k })
 		return
 	}
-	k.done = true
+	k.done, k.failed = true, w.Failed
 	c.endTool(k, w, whale.StateDone)
 	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
 		t.calling = true // with what the tools gave back
