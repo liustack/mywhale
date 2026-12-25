@@ -114,6 +114,13 @@ func (s *Session) ask(r *request) {
 	}
 	s.early = append(s.early, r)
 	time.AfterFunc(argumentsLimit, func() {
+		// Only when the log is read up to now it is certain that the call is not
+		// in it. An error means that this process is lost, or as good as.
+		ctx, cancel := context.WithTimeout(context.Background(), reconnectLimit)
+		defer cancel()
+		if st, err := s.state(ctx); err == nil {
+			s.await(ctx, func() bool { return s.live.seq >= st.Cursor || !slices.Contains(s.early, r) })
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if slices.Contains(s.early, r) {
