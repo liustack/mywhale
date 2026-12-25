@@ -40,7 +40,13 @@ type File struct {
 	// Modified is when it was last changed before it was handed over, zero on
 	// the cards of before this was kept.
 	Modified time.Time `json:"modified,omitzero"`
-	File     FileState `json:"-"` // as it is now
+	// Width and Height are the size of what is in it as it was handed over, so
+	// that the card keeps room for its picture. 0 is not known. Plain says that
+	// it was opened and there is nothing to see of it.
+	Width  int       `json:"width,omitempty"`
+	Height int       `json:"height,omitempty"`
+	Plain  bool      `json:"plain,omitempty"`
+	File   FileState `json:"-"` // as it is now
 }
 
 // Artifacts lists the files a whale handed over.
@@ -52,6 +58,10 @@ func (e *Engine) Artifacts(ctx context.Context, whaleID int64) (ArtifactGroups, 
 func (e *Engine) SearchArtifacts(ctx context.Context, whaleID int64, query string) ([]Artifact, error) {
 	return e.artifacts.Search(ctx, whaleID, query)
 }
+
+// surveyTime is how long the whale waits for the files of one card to be
+// measured. What takes longer goes on the card without a size.
+const surveyTime = 5 * time.Second
 
 func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) error {
 	at, err := b.e.locate(ctx, c, "present")
@@ -76,6 +86,16 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 			return refuse("%s cannot be read. Nothing was shown. Check the file and call it again.", path)
 		}
 		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task, Modified: info.ModTime()}
+	}
+	if survey := b.e.cfg.Survey; survey != nil {
+		ctx, cancel := context.WithTimeout(ctx, surveyTime)
+		defer cancel()
+		for i := range files {
+			f := &files[i]
+			var shows bool
+			f.Width, f.Height, shows = survey(ctx, f.Path)
+			f.Plain = !shows
+		}
 	}
 	data, err := json.Marshal(files)
 	if err != nil {

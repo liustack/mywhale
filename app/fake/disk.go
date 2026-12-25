@@ -2,6 +2,7 @@ package fake
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"image"
 	"image/color"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/liustack/mywhale/app/files"
 )
 
 // 假数据里说到的文件，盘上真的有一份：图、PDF、表格、文稿。点开看得到东西，拖得走，删掉了也真的没有。
@@ -82,6 +85,21 @@ func (w *World) made(name string) time.Time {
 	return info.ModTime()
 }
 
+// shape is how large what is in it is, as the engine finds out when a file is
+// handed over.
+func (w *World) shape(name string) files.Shape {
+	if name == papers+"/断网重发.mp4" {
+		return files.Shape{W: 640, H: 400}
+	}
+	return files.Measure(w.at(name))
+}
+
+// clip is two seconds of a line being drawn, made with ffmpeg from the picture
+// below: two seconds is all a frame needs.
+//
+//go:embed testdata/clip.mp4
+var clip []byte
+
 // contents 是全部文件的内容，按从根上算起的名字。
 var contents = sync.OnceValue(func() map[string][]byte {
 	out := map[string][]byte{}
@@ -121,6 +139,7 @@ var contents = sync.OnceValue(func() map[string][]byte {
 	out[papers+"/上一版.png"] = picture()
 	out[papers+"/对比图-浅色.png"] = bars(false)
 	out[papers+"/对比图-深色.png"] = bars(true)
+	out[papers+"/断网重发.mp4"] = clip
 	return out
 })
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -168,13 +169,9 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	w.paces[Main] = chat.Busy
 }
 
-// gave 是你随话带的一个文件，图片连内容一起。
+// gave 是你随话带的一个文件。
 func (w *World) gave(name string) chat.Attachment {
-	a := chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name)}
-	if filepath.Ext(name) == ".png" {
-		a.Image = contents()[name]
-	}
-	return a
+	return chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name), Shape: files.Measure(w.at(name))}
 }
 
 func (w *World) seedOthers(ago func(time.Duration) time.Time) {

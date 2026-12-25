@@ -160,12 +160,18 @@ func (t *Thread) tray(peek *files.Peek) {
 		ui.For(t.Files, func(a Attachment) string { return a.Path + a.Name }, func(a Attachment) {
 			p := peek.Spot(a.look())
 			ui.Box().Group().Style(s.Position(s.Relative), kit.Arrive).Children(func() {
-				if pic := picture(a.Image); pic != nil {
-					w, h := ui.ImageSize(pic)
-					k := theme.TrayThumb / max(h, 1)
-					thumb(p, pic, min(w*k, theme.Thumb), theme.TrayThumb, theme.RadiusRow, all)
-				} else {
-					fileChip(p, a, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
+				chip := func() { fileChip(p, a, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb)) }
+				switch f := a.look(); {
+				case a.Folder || !peek.CanLook(f):
+					chip()
+				case files.Pictorial(f.Path):
+					pic := p.Frame(theme.TrayThumb*theme.LookWide, theme.TrayThumb)
+					ui.Show(pic.Shows, func() { bare(p, pic, theme.RadiusRow, all) }, chip)
+				default:
+					chip()
+					if a.Shape == (files.Shape{}) { // found out while you write, for the room it takes once sent
+						peek.Learn(f, func(is files.Shape) { t.shaped(a, is) })
+					}
 				}
 				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
@@ -190,13 +196,24 @@ func (t *Thread) Attach(paths ...string) (skipped int) {
 		a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size(), Folder: info.IsDir()}
 		if a.Folder {
 			a.Size = 0
-		} else if FileIcon(p) == "photo" && info.Size() < 20<<20 {
-			a.Image, _ = os.ReadFile(p) // 读不出来就当普通文件显示
+		} else {
+			a.Shape = files.Measure(p)
 		}
 		add = append(add, a)
 	}
 	t.Files.Set(add)
 	return skipped
+}
+
+// shaped notes how large what is in an attachment is.
+func (t *Thread) shaped(a Attachment, is files.Shape) {
+	fs := slices.Clone(t.Files.Peek())
+	for i := range fs {
+		if fs[i].Path == a.Path {
+			fs[i].Shape = is
+			t.Files.Set(fs)
+		}
+	}
 }
 
 // Detach 去掉一个附件。
@@ -216,11 +233,12 @@ func (t *Thread) paste(c *ui.Context) bool {
 		return false
 	}
 	t.pasted++
-	a := Attachment{Name: locales.ChatPasted(t.pasted), Image: png, Size: int64(len(png))}
+	a := Attachment{Name: locales.ChatPasted(t.pasted), Size: int64(len(png))}
 	if a.Path, err = set(a.Name, png); err != nil {
 		kit.Tell(locales.CommonFailed(), err)
 		return true
 	}
+	a.Shape = files.Measure(a.Path)
 	t.Files.Set(append(slices.Clone(t.Files.Peek()), a))
 	return true
 }

@@ -30,6 +30,9 @@ type File struct {
 
 	// Modified 是交的那一刻文件的修改时间，以前交的没记，是零值。
 	Modified time.Time
+	// Shape and Plain are those of files.File, as it was handed over.
+	Shape files.Shape
+	Plain bool
 }
 
 // Shelf 是一头鲸鱼的产物。
@@ -42,7 +45,7 @@ type Shelf interface {
 
 // Look 是看这个文件要用的。visit 去对话里交它的那一条，nil 就没有。
 func (f File) Look(visit func(entry int64)) files.File {
-	out := files.File{Name: f.Name, Path: f.Path, Gone: f.Gone}
+	out := files.File{Name: f.Name, Path: f.Path, Gone: f.Gone, Shape: f.Shape, Plain: f.Plain}
 	if visit != nil && f.Entry != 0 {
 		out.Visit = func() { visit(f.Entry) }
 	}

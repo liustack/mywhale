@@ -224,6 +224,12 @@ func Card(fn func()) ui.Element {
 	return c
 }
 
+// Tile is a card that is one button, all of it.
+func Tile(fn func()) ui.Element {
+	return ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip),
+		s.Pressed(s.Background(theme.Held))).Children(fn)
+}
+
 // Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。
 func Entry(height float32, lead, fn func()) ui.Element {
 	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))

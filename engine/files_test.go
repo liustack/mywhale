@@ -1,7 +1,9 @@
 package engine_test
 
 import (
+	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +98,43 @@ func TestFilesAreHandedOver(t *testing.T) {
 		w.Must(err)
 		if m.Files[0].File != engine.FileMissing {
 			t.Errorf("the file is %s after it was deleted", m.Files[0].File)
+		}
+	})
+}
+
+// The card says how large what is in each file is, from the moment it is
+// there, so that its picture never moves what is around it.
+func TestACardSaysHowLargeItsPicturesAre(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.StartTask(id, "图", func(turn *enginetest.Turn) {
+			paths := []string{write(turn, "甲.webp", "x"), write(turn, "乙.md", "x"), write(turn, "慢.mov", "x")}
+			if answer, refused := turn.Ours("present", args{"paths": paths, "note": "x"}); refused {
+				t.Error(answer)
+			}
+			turn.Done("好了")
+		})
+		ms, err := w.Messages(ctx, id, 0, 100)
+		w.Must(err)
+		i := slices.IndexFunc(ms, func(m engine.Message) bool { return m.Kind == whale.KindFile })
+		if i < 0 || len(ms[i].Files) != 3 {
+			t.Fatalf("messages: %+v", ms)
+		}
+		for i, f := range ms[i].Files {
+			want := []engine.File{{Width: 640, Height: 400}, {Plain: true}, {}}[i]
+			if f.Width != want.Width || f.Height != want.Height || f.Plain != want.Plain {
+				t.Errorf("%s: %d×%d, plain %v", f.Name, f.Width, f.Height, f.Plain)
+			}
+		}
+	}, func(c *engine.Config) {
+		c.Survey = func(_ context.Context, path string) (width, height int, shows bool) {
+			switch filepath.Ext(path) {
+			case ".webp":
+				return 640, 400, true
+			case ".mov":
+				return 0, 0, true
+			}
+			return 0, 0, false
 		}
 	})
 }

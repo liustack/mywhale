@@ -40,13 +40,13 @@ const (
 type Attachment struct {
 	Name   string
 	Path   string
-	Size   int64  // 文件夹不算多大，是 0
-	Image  []byte // 图片的内容，不是图片就空着
+	Size   int64       // 文件夹不算多大，是 0
+	Shape  files.Shape // how large what is in it is, for the room its picture takes
 	Folder bool
 }
 
 // look 是看它要用的。
-func (a Attachment) look() files.File { return files.File{Name: a.Name, Path: a.Path} }
+func (a Attachment) look() files.File { return files.File{Name: a.Name, Path: a.Path, Shape: a.Shape} }
 
 // Step 是鲸鱼用工具做的一步。
 type Step struct {
