@@ -187,11 +187,11 @@ func Because(what, why string) string {
 	return locales.JoinColon(what, why)
 }
 
-// SideIcon 是左栏行首的图标，照系统的：强调色，选中了是白的，窗口退到后面变灰。
+// SideIcon 是左栏行首的图标：灰的，选中了是白的，窗口退到后面再淡一档。不用强调色，蓝在这里已经表示「有新的」。
 func SideIcon(name string, chosen func() bool) {
 	active := ui.Current().WindowActive()
 	ui.Dynamic(func() {
-		ink := theme.Accent
+		ink := theme.Secondary
 		switch {
 		case !active.Get():
 			ink = theme.SideRest
