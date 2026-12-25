@@ -43,7 +43,7 @@ read_when:
 - 题面和搜索词在 `engine/testdata/recall_questions.json`，答案在 `recall_talk.json`。加题先写问题和搜索词，再写答案，搜索词不照着答案写。
 - 每一类有自己的及格线，只往上调。任何一类掉 2 题以上就失败，「原词」和「精确的字」一题都不许掉。
 - 改了搜索，分数没涨或者掉了，先想清楚为什么，不改题去凑分。
-- 答案落在哪一天有运气成分，差一两题不说明什么。要比两种做法，用几份不同的对话取平均：`MYWHALE_RECALL_SEEDS=8 go test ./engine -run TestRecallOnAverage -v`。想试别的分词，加上 `MYWHALE_RECALL_TOKENIZER`，只改测试自己的库。
+- 答案落在哪一天有运气成分，差一两题不说明什么。要比两种做法，用几份不同的对话取平均：`MYWHALE_RECALL_SEEDS=8 go test ./engine -run TestRecallOnAverage -v`。
 
 ## 两种语言
 
