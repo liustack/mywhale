@@ -138,11 +138,11 @@ func draftName(d skills.Draft) string {
 func (w *Window) toDraft(d skills.Draft) {
 	for _, it := range w.items.Peek() {
 		if it.Request != nil && it.Request.Skill == d.ID {
-			w.show(it.Whale, it.Thread, it.Entry)
+			w.show(it.Whale, it.Entry)
 			return
 		}
 	}
-	w.show(d.Whale, 0, 0)
+	w.show(d.Whale, 0)
 }
 
 // toolsOf 是一头鲸鱼的连接器。只能在视图里叫。

@@ -476,7 +476,7 @@ func (l *Live) readTray() error {
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
 	for _, a := range asks {
-		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, Thread: a.ThreadID, At: a.At}
+		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, At: a.At}
 		if a.TaskID != 0 && a.Tool != engine.AskFolder && a.Tool != engine.AskNewWhale { // 这两样总是问在主对话里
 			if it.Entry, err = l.cardOf(a.TaskID); err != nil {
 				return reading(locales.ReadInbox, err)

@@ -24,10 +24,8 @@ type Page struct {
 	Replies *approvals.Replies
 	Board   tasks.Board
 	Roster  *whales.Roster
-	// Visit 去那头鲸鱼的对话，停在这一条。thread 不是 0 就打开那条消息下面的串。
-	Visit func(whale, thread, entry int64)
-	// Said 是一条消息说了什么，一行，给串里的事写来源用。
-	Said func(whale, entry int64) string
+	// Visit 去那头鲸鱼的对话，停在这一条。
+	Visit func(whale, entry int64)
 	// Draft 画一份技能草稿，和对话里的是同一张卡片。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 
@@ -182,7 +180,7 @@ func (p *Page) View() {
 	ui.Shortcut(0, ui.KeyEnter, func() { // 行不行的不认回车。被卡住的是去它那里，勾好了的是交
 		switch e := ui.Untrack(p.current); {
 		case e.stuck():
-			p.Visit(e.Whale, e.Thread, e.Entry)
+			p.Visit(e.Whale, e.Entry)
 		case e.Question != nil:
 			p.Replies.Submit(*e.Question)
 		}
@@ -254,22 +252,18 @@ func (p *Page) errand(key int64) {
 	})
 }
 
-// source 说是谁、什么时候，是哪件长活或者哪一串里的事。点它去那里。
+// source 说是谁、什么时候，是哪件长活里的事。点它去那里。
 func (p *Page) source(it Item) {
 	k := p.Roster.Peek(it.Whale)
-	icon, from, to, name := "", "", locales.InboxGoChat(), locales.InboxToChat(k.Name)
-	switch {
-	case it.In != 0:
+	from, to, name := "", locales.InboxGoChat(), locales.InboxToChat(k.Name)
+	if it.In != 0 {
 		t, _ := p.Board.Task(it.In)
-		icon, from, to, name = kit.Task, t.Title, locales.InboxGoTask(), locales.InboxToTask(t.Title)
-	case it.Thread != 0:
-		icon, from, to = kit.Thread, p.Said(it.Whale, it.Thread), locales.InboxGoThread()
-		name = locales.InboxToThread(from)
+		from, to = t.Title, locales.InboxGoTask()
+		if from != "" {
+			name = locales.InboxToTask(from)
+		}
 	}
-	if from == "" {
-		name = locales.InboxToChat(k.Name)
-	}
-	who := ui.ButtonBase().Label(name).OnClick(func() { p.Visit(it.Whale, it.Thread, it.Entry) }).
+	who := ui.ButtonBase().Label(name).OnClick(func() { p.Visit(it.Whale, it.Entry) }).
 		Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
 	who.Children(func() {
 		whales.Still(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceSmall)
@@ -281,7 +275,7 @@ func (p *Page) source(it Item) {
 		}, func() {
 			if from != "" {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					kit.Icon(icon, theme.IconNote, theme.Secondary)
+					kit.Icon(kit.Task, theme.IconNote, theme.Secondary)
 					ui.Text(from).Style(theme.Note, theme.OneLine, s.MinWidth(0))
 				})
 			}

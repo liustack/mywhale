@@ -421,7 +421,7 @@ var (
 // 右栏推进来的一页。
 const (
 	PageWidth  float32 = 400 // 旁边空着就放宽到多宽
-	RootHeight float32 = 132 // 串顶上那条消息收着时露多高
+	FoldHeight float32 = 132 // 技能草稿里写怎么做的那一段收着时露多高
 	AreaMiddle float32 = 92  // 四行字，写例行任务和技能的说明用
 )
 

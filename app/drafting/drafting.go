@@ -232,7 +232,7 @@ func method(body string, still func()) {
 			if more.Get() {
 				return s.Of()
 			}
-			return s.MaxHeight(theme.Pt(theme.RootHeight))
+			return s.MaxHeight(theme.Pt(theme.FoldHeight))
 		})).Children(func() {
 			markdown.View(body, &markdown.Options{PreserveLineBreaks: true, Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }) })

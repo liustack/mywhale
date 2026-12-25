@@ -19,7 +19,6 @@ import (
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
-	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -44,7 +43,6 @@ type Services struct {
 	// Faults 把没有地方返回的错交给 fn，比如读不出对话、存不下草稿。可能来自任何协程。
 	Faults func(fn func(error)) (stop func())
 
-	Threads    threads.Sides
 	Skills     skills.Library
 	Connectors connectors.Rack
 	Computer   computer.Switch

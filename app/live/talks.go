@@ -62,10 +62,10 @@ func (t talks) Entries(whaleID, before int64, n int) []chat.Entry {
 }
 
 // keys 给没交出去的话留着它的号。同一句再按一次发送，还是同一个号，引擎就认得出
-// 它是不是已经收下了，不会变成两句。每条对话各留各的，同一句话说在两处是两句。
+// 它是不是已经收下了，不会变成两句。每头鲸鱼各留各的，同一句话说给两头是两句。
 type keys struct {
 	mu   sync.Mutex
-	kept map[int64]kept // 主对话按鲸鱼，消息串按挂着的那条消息，取负数
+	kept map[int64]kept // 按鲸鱼
 }
 
 type kept struct {
@@ -73,52 +73,48 @@ type kept struct {
 	draft chat.Draft
 }
 
-func (k *keys) of(place int64, d chat.Draft) string {
+func (k *keys) of(whaleID int64, d chat.Draft) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if o, ok := k.kept[place]; ok && reflect.DeepEqual(o.draft, d) {
+	if o, ok := k.kept[whaleID]; ok && reflect.DeepEqual(o.draft, d) {
 		return o.key
 	}
 	if k.kept == nil {
 		k.kept = map[int64]kept{}
 	}
 	o := kept{rand.Text(), d}
-	k.kept[place] = o
+	k.kept[whaleID] = o
 	return o.key
 }
 
-func (k *keys) gone(place int64) {
+func (k *keys) gone(whaleID int64) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	delete(k.kept, place)
+	delete(k.kept, whaleID)
 }
 
 func (t talks) Send(whaleID int64, d chat.Draft) error {
-	return t.l.send(whaleID, 0, d, func(o engine.Outgoing) error {
+	return t.l.send(whaleID, d, func(o engine.Outgoing) error {
 		_, err := t.l.eng.Send(t.l.ctx, whaleID, o)
 		return err
 	})
 }
 
-// send 把一句话交给引擎。root 是说在哪条消息下面的串里，0 是主对话。
-func (l *Live) send(whaleID, root int64, d chat.Draft, give func(engine.Outgoing) error) error {
+// send 把一句话交给引擎。
+func (l *Live) send(whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
 	done, err := l.work.begin()
 	if err != nil {
 		return err
 	}
 	defer done()
-	place := whaleID
-	if root != 0 {
-		place = -root
-	}
-	o := engine.Outgoing{Key: l.keys.of(place, d), Text: d.Text}
+	o := engine.Outgoing{Key: l.keys.of(whaleID, d), Text: d.Text}
 	if o.Attachments, err = l.keep(whaleID, d.Attachments); err != nil {
 		return plain(err)
 	}
 	if err := give(o); err != nil {
 		return plain(err)
 	}
-	l.keys.gone(place)
+	l.keys.gone(whaleID)
 	return nil
 }
 
@@ -127,7 +123,7 @@ func (t talks) Amend(whaleID, entry int64, d chat.Draft) error {
 	if err != nil {
 		return plain(err)
 	}
-	return t.l.send(whaleID, was.ThreadID, d, func(o engine.Outgoing) error {
+	return t.l.send(whaleID, d, func(o engine.Outgoing) error {
 		o.Attachments = append(slices.Clone(was.Attachments), o.Attachments...)
 		_, err := t.l.eng.Rewrite(t.l.ctx, entry, o)
 		return err
@@ -163,12 +159,7 @@ func (t talks) Search(query string, n int) []chat.Hit {
 	}
 	var out []chat.Hit
 	for _, f := range found {
-		root, err := l.threadOf(f.Message)
-		if err != nil {
-			l.faults.tell(plain(reading(locales.ReadSearch, err)))
-			return nil
-		}
-		old, err := l.rewritten(f.Message, root)
+		old, err := l.rewritten(f.Message)
 		if err != nil {
 			l.faults.tell(plain(reading(locales.ReadSearch, err)))
 			return nil
@@ -180,33 +171,20 @@ func (t talks) Search(query string, n int) []chat.Hit {
 		for _, p := range f.Snippet {
 			text.WriteString(p.Text)
 		}
-		out = append(out, chat.Hit{Whale: f.Message.WhaleID, Entry: f.Message.ID, Thread: root, Text: oneLine(text.String()), At: f.Message.At})
+		out = append(out, chat.Hit{Whale: f.Message.WhaleID, Entry: f.Message.ID, Text: oneLine(text.String()), At: f.Message.At})
 	}
 	slices.SortStableFunc(out, func(a, b chat.Hit) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.Entry, a.Entry)) })
 	return out
 }
 
-// threadOf 是一条消息在哪条下面的串里。长活里的话也挂在一条下面，那是它的卡片，不算串。
-func (l *Live) threadOf(m engine.Message) (int64, error) {
-	if m.ThreadID == 0 {
-		return 0, nil
-	}
-	_, err := l.eng.Thread(l.ctx, m.ThreadID)
-	if errors.Is(err, engine.ErrNoThread) {
-		return 0, nil
-	}
-	return m.ThreadID, err
-}
-
-// rewritten 报告一句话是不是后来改过。改的那句总是同一条对话里你的下一句。
-func (l *Live) rewritten(m engine.Message, root int64) (bool, error) {
+// rewritten 报告一句话是不是后来改过。改的那句总是你的下一句。
+func (l *Live) rewritten(m engine.Message) (bool, error) {
 	if m.Kind != whale.KindUser {
 		return false, nil
 	}
-	t := &talk{l: l, whale: m.WhaleID, root: root}
 	after := m.ID
 	for {
-		ms, err := t.after(after)
+		ms, err := l.eng.MessagesAfter(l.ctx, m.WhaleID, after, chunk)
 		if err != nil {
 			return false, err
 		}

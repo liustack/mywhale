@@ -185,8 +185,6 @@ var said = []struct {
 	{engine.ErrFolder, locales.ErrorNoFolder},
 	{engine.ErrOneAnswer, locales.ErrorOneAnswer},
 	{engine.ErrTaskGoesOn, locales.ErrorTaskGoesOn},
-	{engine.ErrNoThread, locales.ErrorNoThread},
-	{engine.ErrRootUnfinished, locales.ErrorUnfinished},
 	{engine.ErrOldSystem, locales.ErrorOldSystem},
 	{skill.ErrContent, locales.ErrorSkillContent},
 	{skill.ErrNameTaken, locales.ErrorSkillName},

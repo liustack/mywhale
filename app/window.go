@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -19,7 +18,6 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
-	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -103,7 +101,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Said, w.inbox.Draft = w.show, w.said1, w.drafts.Card
+	w.inbox.Visit, w.inbox.Draft = w.show, w.drafts.Card
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -130,13 +128,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
-		},
-		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{kind: asideLeaf, id: root}) }, Shown: func() int64 {
-			if l := w.leaf.want.Get(); l.kind == asideLeaf {
-				return l.id
-			}
-			return 0
-		}}}
+		}}
 	return w
 }
 
@@ -210,44 +202,19 @@ func (w *Window) Go(id int64) {
 	w.overLeft.Set(false)
 }
 
-// show 切过去并停在某一条。thread 不是 0，那一条就在这条消息下面的串里。
-func (w *Window) show(whale, thread, entry int64) {
+// show 切过去并停在某一条，entry 是 0 就只切过去。
+func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
 	w.over.Set(false)
-	if entry == 0 {
-		return
+	if entry != 0 {
+		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
 	}
-	w.c.Post(func() {
-		t := w.threadOf(whale)
-		if thread == 0 {
-			t.Reveal(entry)
-			return
-		}
-		t.Reveal(thread)
-		w.turn(leaf{kind: asideLeaf, id: thread})
-		w.c.Post(func() { w.asideOf(whale, thread).Reveal(entry) })
-	})
 }
 
-// said1 是一条消息说了什么，一行。文件和交接没有字，说它是什么。
-func (w *Window) said1(whale, entry int64) string {
-	e, ok := w.sv.Threads.Root(whale, entry)
-	switch {
-	case !ok:
-		return ""
-	case len(e.Files) > 0:
-		return e.Files[0].Name
-	case e.Handover != nil:
-		return e.Handover.What
-	}
-	line, _, _ := strings.Cut(strings.TrimSpace(e.Text), "\n")
-	return strings.NewReplacer("**", "", "`", "", "# ", "").Replace(line)
-}
-
-// home 把焦点放回你正在的那条对话的输入框。办完一件事，按的那颗按钮就没了，不能让焦点跟着丢。
+// home 把焦点放回对话的输入框。办完一件事，按的那颗按钮就没了，不能让焦点跟着丢。
 func (w *Window) home() {
 	if ui.Untrack(w.hasTalk) {
-		ui.Untrack(w.talking).Focus()
+		w.thread().Focus()
 	}
 }
 
@@ -267,7 +234,9 @@ func (d deskThen) after(err error) error {
 	return err
 }
 
-func (w *Window) thread() *chat.Thread { return w.threadOf(w.whale.Peek()) }
+// talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
+func (w *Window) talking() *chat.Thread { return w.threadOf(w.whale.Get()) }
+func (w *Window) thread() *chat.Thread  { return w.threadOf(w.whale.Peek()) }
 
 func (w *Window) threadOf(id int64) *chat.Thread {
 	if t := w.threads[id]; t != nil {
@@ -284,7 +253,7 @@ func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
 	w.chores.PickFolder = w.PickFolder
-	w.Peek.Visit = func(entry int64) { w.show(w.whale.Peek(), w.where(w.whale.Peek(), entry), entry) }
+	w.Peek.Visit = func(entry int64) { w.show(w.whale.Peek(), entry) }
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
@@ -542,37 +511,25 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	w.talkIn(t, w.stage, w.searching, func() { w.hello(t) })
-}
-
-// talkIn 画一条对话和它底下的输入区，主对话和串都用它。hello 是一句话都没有时画的，nil 就是不会空着。
-func (w *Window) talkIn(t *chat.Thread, v *chat.Stage, top func() float32, hello func()) {
 	name := func() string { return w.Roster.Find(t.Whale).Name }
-	inset := cmp.Or(v.Inset, theme.LG)
-	paper := v.Paper
-	if paper == nil {
-		paper = func() s.Color { return theme.Canvas }
-	}
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Show(func() bool { return hello != nil && t.Empty() }, hello, func() { chat.Timeline(t, v, top) })
+			ui.Show(t.Empty, func() { w.hello(t) }, func() { chat.Timeline(t, w.stage, w.searching) })
 		})
-		kit.EdgeOn(v.Foot.Get, true, paper)
-		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, inset, theme.LG, inset))
+		kit.Edge(w.foot.Get, true)
+		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.LG, theme.LG, theme.LG))
 		foot.Children(func() {
 			// 放在发送按钮正上方。正文从左边起，右边最空，不压字。
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
-				if t.Root == 0 {
-					w.trouble(t.Whale)
-				}
+				w.trouble(t.Whale)
 				ui.DynamicOn(name, func(n string) { chat.Composer(t, n, func() { w.attachPicked(t) }, w.takeKey) })
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
 				if h > 0 {
-					v.Foot.Set(h + theme.LG)
+					w.foot.Set(h + theme.LG)
 				}
 			})
 		})

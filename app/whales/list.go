@@ -214,7 +214,7 @@ func (r *Roster) dot(k Whale) kit.Tone {
 	switch {
 	case k.Waiting > 0 || k.State == Blocked && r.Wants(k):
 		return kit.Asks
-	case k.Unread+k.Aside.Unread > 0 || k.State == Done:
+	case k.Unread > 0 || k.State == Done:
 		return kit.News
 	}
 	return 0
@@ -228,9 +228,6 @@ func (r *Roster) Describe(k Whale) string {
 	}
 	if k.Unread > 0 {
 		out = kit.Say(out, locales.WhaleUnread(k.Unread))
-	}
-	if k.Aside.Unread > 0 {
-		out = kit.Say(out, locales.WhaleUnreadThreads(k.Aside.Unread))
 	}
 	if line := r.Under(k); line != "" && line != StateName(k.State) {
 		out = locales.WhaleDescribed(out, line)

@@ -37,8 +37,6 @@ type Stage struct {
 	Visit func(id int64)
 	// Look 打开一件长活里的对话，nil 就没有入口。
 	Look func(task int64)
-	// Asides 是消息下面的串，串自己里面没有。
-	Asides *Asides
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
 	// Keep 把一件做成了的长活的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
@@ -46,9 +44,8 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
-	// Inset 是内容离两边多远，0 是平常的。Paper 是底色，nil 是对话的那张纸。
+	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
-	Paper func() s.Color
 	// Foot 是输入区有多高，对话给它让出地方。
 	Foot *ui.Signal[float32]
 	// Found 标出找到的字，没在找就是空的。
@@ -58,10 +55,10 @@ type Stage struct {
 	from *Stage
 }
 
-// Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。不能再开串，也不进查找。
-func (v *Stage) Beside(foot, inset float32, paper func() s.Color) *Stage {
+// Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
+func (v *Stage) Beside(inset float32) *Stage {
 	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Shelf: v.Shelf, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Draft: v.Draft,
-		Foot: ui.NewSignal(foot), Inset: inset, Paper: paper, from: v}
+		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
 // Options 是鲸鱼的话怎么排，全部对话共用一份。
@@ -165,7 +162,7 @@ func carded(k Kind) bool { return k == Approval || k == Question || k == Task ||
 // 同一边的近一点，换人说话拉开。
 func (v *Stage) row(t *Thread, l *line) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
 			prev := l.prev.Get()
 			gap := theme.LG
 			switch {
@@ -179,14 +176,7 @@ func (v *Stage) row(t *Thread, l *line) {
 			return s.PaddingTop(gap)
 		})).Children(func() {
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
-			if t.Root == l.id {
-				v.root(t, l)
-				return
-			}
-			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
-				v.entry(t, l)
-				v.under(t, l)
-			})
+			v.entry(t, l)
 		})
 	})
 }
@@ -262,6 +252,19 @@ func (v *Stage) entry(t *Thread, l *line) {
 	}
 }
 
+// menu 是一条消息的右键菜单：编辑那几样，拷贝整条，存成技能。
+func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
+	return func(m *ui.Menu) {
+		m.EditItems()
+		if text := l.text.Peek(); text != "" {
+			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(text) })
+		}
+		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
+			m.Item(locales.ChatLearn()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
+		}
+	}
+}
+
 // yours 是你的话：附件在上，话在一个浅灰的泡里，靠右。
 func (v *Stage) yours(t *Thread, l *line) {
 	e := l.entry.Peek()
@@ -270,12 +273,8 @@ func (v *Stage) yours(t *Thread, l *line) {
 			attached(e.Attachments)
 		}
 		if e.Text != "" {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(func() {
-				v.branch(l)
-				b := ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
-					s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
-				b.ContextMenu(v.menu(t, l))
-			})
+			ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
+				s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare))).ContextMenu(v.menu(t, l))
 		}
 		ui.DynamicOn(func() Delivery { return l.entry.Get().Delivery }, func(d Delivery) {
 			switch d {
@@ -392,10 +391,8 @@ func (v *Stage) theirs(t *Thread, l *line) {
 			})
 		}).Role(ui.RoleStatus)
 	}, func() {
-		ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
-			md := markdown.Stream(l.text, l.done, v.options())
-			md.Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
-			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Right(0)).Children(func() { v.branch(l) })
+		ui.Box().Style(s.Width(s.Fill)).Children(func() {
+			markdown.Stream(l.text, l.done, v.options()).Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
 		}).ContextMenu(v.menu(t, l))
 	})
 }

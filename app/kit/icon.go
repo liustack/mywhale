@@ -18,7 +18,6 @@ const (
 	Memory   = "brain"
 	Routine  = "repeat"
 	Artifact = "shippingbox"
-	Thread   = "bubble.left.and.bubble.right"
 	Skill    = "book.closed"
 	Plug     = "powerplug"
 	HandOut  = "arrowshape.turn.up.right"

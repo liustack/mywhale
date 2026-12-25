@@ -24,26 +24,12 @@ func (d *desk) groups() []string {
 	return out
 }
 
-// 右栏先说还没完的事，最后一组是它知道的和能用的。有没读的消息串排到前面，读完了也不在你眼皮底下挪。
+// 右栏先说还没完的事，最后一组是它知道的和能用的。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	plain := []string{"长活", "例行任务", "产物", "消息串", "它知道的和能用的"}
-	front := []string{"长活", "消息串", "例行任务", "产物", "它知道的和能用的"}
+	want := []string{"长活", "例行任务", "产物", "它知道的和能用的"}
 	d := open(t, setup{h: 1600, w: theme.WindowWidth})
-	if got := d.groups(); !slices.Equal(got, front) {
-		t.Fatalf("有没读的，右栏是 %q，应当是 %q", got, front)
-	}
-	for _, a := range d.named(ui.RoleButton, "读完了。草稿里有三处说得比测试结果满，我按实测改：。"+"消息串，4 条回复，1 条没看。对。报告第 4 页写明是接电源量的，我建议改成「接着电源时每帧不到 7 毫秒」。") {
-		d.ClickAt(a)
-		d.Advance(time.Second)
-	}
-	d.tap(t, "返回")
-	if got := d.groups(); !slices.Equal(got, front) {
-		t.Errorf("读完退回来，消息串从手底下挪走了：%q", got)
-	}
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	if got := d.groups(); !slices.Equal(got, plain) {
-		t.Errorf("都读过了，再打开是 %q，应当是 %q", got, plain)
+	if got := d.groups(); !slices.Equal(got, want) {
+		t.Errorf("右栏是 %q，应当是 %q", got, want)
 	}
 }
 

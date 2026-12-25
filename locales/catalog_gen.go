@@ -553,22 +553,6 @@ func (msgs Messages) CommonLess() string {
 	return Catalog.Format(msgs.locale, "commonLess", nil)
 }
 
-// CommonExpand says "Show All"
-// in the language the app shows.
-//
-// Button that unfolds a long text.
-func CommonExpand() string {
-	return Catalog.Say("commonExpand", nil)
-}
-
-// CommonExpand says "Show All"
-// in the language of msgs.
-//
-// Button that unfolds a long text.
-func (msgs Messages) CommonExpand() string {
-	return Catalog.Format(msgs.locale, "commonExpand", nil)
-}
-
 // CommonDone says "Done"
 // in the language the app shows.
 //
@@ -1455,22 +1439,6 @@ func (msgs Messages) MenuEditLast() string {
 	return Catalog.Format(msgs.locale, "menuEditLast", nil)
 }
 
-// MenuThreadLatest says "Reply to Latest in Thread"
-// in the language the app shows.
-//
-// Menu item that opens a thread under the latest message.
-func MenuThreadLatest() string {
-	return Catalog.Say("menuThreadLatest", nil)
-}
-
-// MenuThreadLatest says "Reply to Latest in Thread"
-// in the language of msgs.
-//
-// Menu item that opens a thread under the latest message.
-func (msgs Messages) MenuThreadLatest() string {
-	return Catalog.Format(msgs.locale, "menuThreadLatest", nil)
-}
-
 // MenuLearnLatest says "Save Recent Steps as Skill…"
 // in the language the app shows.
 //
@@ -1893,22 +1861,6 @@ func (msgs Messages) WindowDrop(name string) string {
 	return Catalog.Format(msgs.locale, "windowDrop", map[string]any{"name": name})
 }
 
-// WindowDropThread says "Drop to add to this thread"
-// in the language the app shows.
-//
-// Shown over a thread while files are dragged over it.
-func WindowDropThread() string {
-	return Catalog.Say("windowDropThread", nil)
-}
-
-// WindowDropThread says "Drop to add to this thread"
-// in the language of msgs.
-//
-// Shown over a thread while files are dragged over it.
-func (msgs Messages) WindowDropThread() string {
-	return Catalog.Format(msgs.locale, "windowDropThread", nil)
-}
-
 // WindowDropRefused says "{count, plural, one {# item can’t be added} other {# items can’t be added}}"
 // in the language the app shows.
 //
@@ -2181,22 +2133,6 @@ func (msgs Messages) JumpGroupCommands() string {
 	return Catalog.Format(msgs.locale, "jumpGroupCommands", nil)
 }
 
-// JumpInThread says "{detail} · in a thread"
-// in the language the app shows.
-//
-// Under a message found in a thread. detail is the whale and the day.
-func JumpInThread(detail string) string {
-	return Catalog.Say("jumpInThread", map[string]any{"detail": detail})
-}
-
-// JumpInThread says "{detail} · in a thread"
-// in the language of msgs.
-//
-// Under a message found in a thread. detail is the whale and the day.
-func (msgs Messages) JumpInThread(detail string) string {
-	return Catalog.Format(msgs.locale, "jumpInThread", map[string]any{"detail": detail})
-}
-
 // JumpMorePlaces says "{detail} · {count, plural, one {# more} other {# more}}"
 // in the language the app shows.
 //
@@ -2211,38 +2147,6 @@ func JumpMorePlaces(detail string, count int) string {
 // Under a result that has more places than the one shown.
 func (msgs Messages) JumpMorePlaces(detail string, count int) string {
 	return Catalog.Format(msgs.locale, "jumpMorePlaces", map[string]any{"detail": detail, "count": count})
-}
-
-// LeafThread says "Thread"
-// in the language the app shows.
-//
-// Title of a thread when its message has no text.
-func LeafThread() string {
-	return Catalog.Say("leafThread", nil)
-}
-
-// LeafThread says "Thread"
-// in the language of msgs.
-//
-// Title of a thread when its message has no text.
-func (msgs Messages) LeafThread() string {
-	return Catalog.Format(msgs.locale, "leafThread", nil)
-}
-
-// LeafCloseThread says "Close Thread"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseThread() string {
-	return Catalog.Say("leafCloseThread", nil)
-}
-
-// LeafCloseThread says "Close Thread"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseThread() string {
-	return Catalog.Format(msgs.locale, "leafCloseThread", nil)
 }
 
 // LeafTaskChat says "Inside the task: {title}"
@@ -3143,22 +3047,6 @@ func WhaleUnread(count int) string {
 // VoiceOver reads this of a whale.
 func (msgs Messages) WhaleUnread(count int) string {
 	return Catalog.Format(msgs.locale, "whaleUnread", map[string]any{"count": count})
-}
-
-// WhaleUnreadThreads says "{count, plural, one {# unread in threads} other {# unread in threads}}"
-// in the language the app shows.
-//
-// VoiceOver reads this of a whale.
-func WhaleUnreadThreads(count int) string {
-	return Catalog.Say("whaleUnreadThreads", map[string]any{"count": count})
-}
-
-// WhaleUnreadThreads says "{count, plural, one {# unread in threads} other {# unread in threads}}"
-// in the language of msgs.
-//
-// VoiceOver reads this of a whale.
-func (msgs Messages) WhaleUnreadThreads(count int) string {
-	return Catalog.Format(msgs.locale, "whaleUnreadThreads", map[string]any{"count": count})
 }
 
 // WhaleDescribed says "{summary}. {line}"
@@ -8009,22 +7897,6 @@ func (msgs Messages) ChatHint(name string) string {
 	return Catalog.Format(msgs.locale, "chatHint", map[string]any{"name": name})
 }
 
-// ChatHintThread says "Reply in this thread"
-// in the language the app shows.
-//
-// Placeholder of the message field of a thread.
-func ChatHintThread() string {
-	return Catalog.Say("chatHintThread", nil)
-}
-
-// ChatHintThread says "Reply in this thread"
-// in the language of msgs.
-//
-// Placeholder of the message field of a thread.
-func (msgs Messages) ChatHintThread() string {
-	return Catalog.Format(msgs.locale, "chatHintThread", nil)
-}
-
 // ChatAttach says "Add Files"
 // in the language the app shows.
 //
@@ -8365,218 +8237,6 @@ func ChatOpenFile(name string) string {
 // VoiceOver name of a file in the chat or a list.
 func (msgs Messages) ChatOpenFile(name string) string {
 	return Catalog.Format(msgs.locale, "chatOpenFile", map[string]any{"name": name})
-}
-
-// ThreadTitle says "Threads"
-// in the language the app shows.
-//
-// Heading over the threads in the panel on the right.
-func ThreadTitle() string {
-	return Catalog.Say("threadTitle", nil)
-}
-
-// ThreadTitle says "Threads"
-// in the language of msgs.
-//
-// Heading over the threads in the panel on the right.
-func (msgs Messages) ThreadTitle() string {
-	return Catalog.Format(msgs.locale, "threadTitle", nil)
-}
-
-// ThreadAll says "{count, plural, one {Show All #} other {Show All #}}"
-// in the language the app shows.
-//
-// Button that unfolds the list.
-func ThreadAll(count int) string {
-	return Catalog.Say("threadAll", map[string]any{"count": count})
-}
-
-// ThreadAll says "{count, plural, one {Show All #} other {Show All #}}"
-// in the language of msgs.
-//
-// Button that unfolds the list.
-func (msgs Messages) ThreadAll(count int) string {
-	return Catalog.Format(msgs.locale, "threadAll", map[string]any{"count": count})
-}
-
-// ThreadStart says "Reply in Thread"
-// in the language the app shows.
-//
-// Button beside a message, and item of its shortcut menu.
-func ThreadStart() string {
-	return Catalog.Say("threadStart", nil)
-}
-
-// ThreadStart says "Reply in Thread"
-// in the language of msgs.
-//
-// Button beside a message, and item of its shortcut menu.
-func (msgs Messages) ThreadStart() string {
-	return Catalog.Format(msgs.locale, "threadStart", nil)
-}
-
-// ThreadOpen says "Open Thread"
-// in the language the app shows.
-//
-// The same for a message that has a thread.
-func ThreadOpen() string {
-	return Catalog.Say("threadOpen", nil)
-}
-
-// ThreadOpen says "Open Thread"
-// in the language of msgs.
-//
-// The same for a message that has a thread.
-func (msgs Messages) ThreadOpen() string {
-	return Catalog.Format(msgs.locale, "threadOpen", nil)
-}
-
-// ThreadReplies says "{count, plural, one {# reply} other {# replies}}"
-// in the language the app shows.
-//
-// Under a message with a thread, and at its top.
-func ThreadReplies(count int) string {
-	return Catalog.Say("threadReplies", map[string]any{"count": count})
-}
-
-// ThreadReplies says "{count, plural, one {# reply} other {# replies}}"
-// in the language of msgs.
-//
-// Under a message with a thread, and at its top.
-func (msgs Messages) ThreadReplies(count int) string {
-	return Catalog.Format(msgs.locale, "threadReplies", map[string]any{"count": count})
-}
-
-// ThreadNoReplies says "No replies yet"
-// in the language the app shows.
-//
-// At the top of a new thread.
-func ThreadNoReplies() string {
-	return Catalog.Say("threadNoReplies", nil)
-}
-
-// ThreadNoReplies says "No replies yet"
-// in the language of msgs.
-//
-// At the top of a new thread.
-func (msgs Messages) ThreadNoReplies() string {
-	return Catalog.Format(msgs.locale, "threadNoReplies", nil)
-}
-
-// ThreadAbout says "Talk about just this message here. The whale remembers everything said before it, and nothing you say here goes back …"
-// in the language the app shows.
-//
-// In an empty thread.
-func ThreadAbout() string {
-	return Catalog.Say("threadAbout", nil)
-}
-
-// ThreadAbout says "Talk about just this message here. The whale remembers everything said before it, and nothing you say here goes back …"
-// in the language of msgs.
-//
-// In an empty thread.
-func (msgs Messages) ThreadAbout() string {
-	return Catalog.Format(msgs.locale, "threadAbout", nil)
-}
-
-// ThreadWaiting says "Waiting for you"
-// in the language the app shows.
-//
-// What a thread is at.
-func ThreadWaiting() string {
-	return Catalog.Say("threadWaiting", nil)
-}
-
-// ThreadWaiting says "Waiting for you"
-// in the language of msgs.
-//
-// What a thread is at.
-func (msgs Messages) ThreadWaiting() string {
-	return Catalog.Format(msgs.locale, "threadWaiting", nil)
-}
-
-// ThreadWorking says "Working"
-// in the language the app shows.
-//
-// What a thread is at.
-func ThreadWorking() string {
-	return Catalog.Say("threadWorking", nil)
-}
-
-// ThreadWorking says "Working"
-// in the language of msgs.
-//
-// What a thread is at.
-func (msgs Messages) ThreadWorking() string {
-	return Catalog.Format(msgs.locale, "threadWorking", nil)
-}
-
-// ThreadMine says "You: {text}"
-// in the language the app shows.
-//
-// The last message of a thread, when it is the user’s.
-func ThreadMine(text string) string {
-	return Catalog.Say("threadMine", map[string]any{"text": text})
-}
-
-// ThreadMine says "You: {text}"
-// in the language of msgs.
-//
-// The last message of a thread, when it is the user’s.
-func (msgs Messages) ThreadMine(text string) string {
-	return Catalog.Format(msgs.locale, "threadMine", map[string]any{"text": text})
-}
-
-// ThreadGlance says "{count, plural, one {Thread, # reply} other {Thread, # replies}}. {now}"
-// in the language the app shows.
-//
-// VoiceOver reads this of a thread. now is the last message or what it is
-// at.
-func ThreadGlance(count int, now string) string {
-	return Catalog.Say("threadGlance", map[string]any{"count": count, "now": now})
-}
-
-// ThreadGlance says "{count, plural, one {Thread, # reply} other {Thread, # replies}}. {now}"
-// in the language of msgs.
-//
-// VoiceOver reads this of a thread. now is the last message or what it is
-// at.
-func (msgs Messages) ThreadGlance(count int, now string) string {
-	return Catalog.Format(msgs.locale, "threadGlance", map[string]any{"count": count, "now": now})
-}
-
-// ThreadGlanceUnread says "{count, plural, one {Thread, # reply} other {Thread, # replies}}, {unread, plural, one {# unread} other {# unread}}. …"
-// in the language the app shows.
-//
-// The same with unread replies.
-func ThreadGlanceUnread(count int, unread int, now string) string {
-	return Catalog.Say("threadGlanceUnread", map[string]any{"count": count, "unread": unread, "now": now})
-}
-
-// ThreadGlanceUnread says "{count, plural, one {Thread, # reply} other {Thread, # replies}}, {unread, plural, one {# unread} other {# unread}}. …"
-// in the language of msgs.
-//
-// The same with unread replies.
-func (msgs Messages) ThreadGlanceUnread(count int, unread int, now string) string {
-	return Catalog.Format(msgs.locale, "threadGlanceUnread", map[string]any{"count": count, "unread": unread, "now": now})
-}
-
-// ThreadRow says "{about}. {glance}"
-// in the language the app shows.
-//
-// VoiceOver reads this of a thread in the panel on the right. about is the
-// message it hangs under, glance what it is at.
-func ThreadRow(about string, glance string) string {
-	return Catalog.Say("threadRow", map[string]any{"about": about, "glance": glance})
-}
-
-// ThreadRow says "{about}. {glance}"
-// in the language of msgs.
-//
-// VoiceOver reads this of a thread in the panel on the right. about is the
-// message it hangs under, glance what it is at.
-func (msgs Messages) ThreadRow(about string, glance string) string {
-	return Catalog.Format(msgs.locale, "threadRow", map[string]any{"about": about, "glance": glance})
 }
 
 // StepRun says "Run"
@@ -13335,22 +12995,6 @@ func (msgs Messages) InboxToTask(title string) string {
 	return Catalog.Format(msgs.locale, "inboxToTask", map[string]any{"title": title})
 }
 
-// InboxToThread says "Go to the thread: {title}"
-// in the language the app shows.
-//
-// VoiceOver name of the row over a card.
-func InboxToThread(title string) string {
-	return Catalog.Say("inboxToThread", map[string]any{"title": title})
-}
-
-// InboxToThread says "Go to the thread: {title}"
-// in the language of msgs.
-//
-// VoiceOver name of the row over a card.
-func (msgs Messages) InboxToThread(title string) string {
-	return Catalog.Format(msgs.locale, "inboxToThread", map[string]any{"title": title})
-}
-
 // InboxGoChat says "Open Chat"
 // in the language the app shows.
 //
@@ -13381,22 +13025,6 @@ func InboxGoTask() string {
 // The same, when it is about a task.
 func (msgs Messages) InboxGoTask() string {
 	return Catalog.Format(msgs.locale, "inboxGoTask", nil)
-}
-
-// InboxGoThread says "Open Thread"
-// in the language the app shows.
-//
-// The same, when it is about a thread.
-func InboxGoThread() string {
-	return Catalog.Say("inboxGoThread", nil)
-}
-
-// InboxGoThread says "Open Thread"
-// in the language of msgs.
-//
-// The same, when it is about a thread.
-func (msgs Messages) InboxGoThread() string {
-	return Catalog.Format(msgs.locale, "inboxGoThread", nil)
 }
 
 // InboxWaiting says "Waiting for you: {line}"
@@ -17963,70 +17591,6 @@ func (msgs Messages) BusyCleanup(name string) string {
 	return Catalog.Format(msgs.locale, "busyCleanup", map[string]any{"name": name})
 }
 
-// BusyThreadAsking says "{name} needs an answer from you in a thread"
-// in the language the app shows.
-//
-// name is a whale.
-func BusyThreadAsking(name string) string {
-	return Catalog.Say("busyThreadAsking", map[string]any{"name": name})
-}
-
-// BusyThreadAsking says "{name} needs an answer from you in a thread"
-// in the language of msgs.
-//
-// name is a whale.
-func (msgs Messages) BusyThreadAsking(name string) string {
-	return Catalog.Format(msgs.locale, "busyThreadAsking", map[string]any{"name": name})
-}
-
-// BusyThreadAnswering says "{name} is answering in a thread"
-// in the language the app shows.
-//
-// name is a whale.
-func BusyThreadAnswering(name string) string {
-	return Catalog.Say("busyThreadAnswering", map[string]any{"name": name})
-}
-
-// BusyThreadAnswering says "{name} is answering in a thread"
-// in the language of msgs.
-//
-// name is a whale.
-func (msgs Messages) BusyThreadAnswering(name string) string {
-	return Catalog.Format(msgs.locale, "busyThreadAnswering", map[string]any{"name": name})
-}
-
-// BusyThreadCommands says "{name} still has commands running in a thread"
-// in the language the app shows.
-//
-// name is a whale.
-func BusyThreadCommands(name string) string {
-	return Catalog.Say("busyThreadCommands", map[string]any{"name": name})
-}
-
-// BusyThreadCommands says "{name} still has commands running in a thread"
-// in the language of msgs.
-//
-// name is a whale.
-func (msgs Messages) BusyThreadCommands(name string) string {
-	return Catalog.Format(msgs.locale, "busyThreadCommands", map[string]any{"name": name})
-}
-
-// BusyThreadCleanup says "{name} is cleaning up its memory in a thread"
-// in the language the app shows.
-//
-// name is a whale.
-func BusyThreadCleanup(name string) string {
-	return Catalog.Say("busyThreadCleanup", map[string]any{"name": name})
-}
-
-// BusyThreadCleanup says "{name} is cleaning up its memory in a thread"
-// in the language of msgs.
-//
-// name is a whale.
-func (msgs Messages) BusyThreadCleanup(name string) string {
-	return Catalog.Format(msgs.locale, "busyThreadCleanup", map[string]any{"name": name})
-}
-
 // BusyRoutine says "The routine “{title}” is about to run"
 // in the language the app shows.
 //
@@ -18329,38 +17893,6 @@ func ErrorTaskGoesOn() string {
 // Approving again.
 func (msgs Messages) ErrorTaskGoesOn() string {
 	return Catalog.Format(msgs.locale, "errorTaskGoesOn", nil)
-}
-
-// ErrorNoThread says "You can’t start a thread here."
-// in the language the app shows.
-//
-// Opening a thread.
-func ErrorNoThread() string {
-	return Catalog.Say("errorNoThread", nil)
-}
-
-// ErrorNoThread says "You can’t start a thread here."
-// in the language of msgs.
-//
-// Opening a thread.
-func (msgs Messages) ErrorNoThread() string {
-	return Catalog.Format(msgs.locale, "errorNoThread", nil)
-}
-
-// ErrorUnfinished says "Wait until it has finished writing, then reply."
-// in the language the app shows.
-//
-// Opening a thread.
-func ErrorUnfinished() string {
-	return Catalog.Say("errorUnfinished", nil)
-}
-
-// ErrorUnfinished says "Wait until it has finished writing, then reply."
-// in the language of msgs.
-//
-// Opening a thread.
-func (msgs Messages) ErrorUnfinished() string {
-	return Catalog.Format(msgs.locale, "errorUnfinished", nil)
 }
 
 // ErrorOldSystem says "Computer use needs macOS 14 or later."
@@ -19577,22 +19109,6 @@ func ReadTaskChat() string {
 // Goes into readFailed.
 func (msgs Messages) ReadTaskChat() string {
 	return Catalog.Format(msgs.locale, "readTaskChat", nil)
-}
-
-// ReadThread says "the thread"
-// in the language the app shows.
-//
-// Goes into readFailed.
-func ReadThread() string {
-	return Catalog.Say("readThread", nil)
-}
-
-// ReadThread says "the thread"
-// in the language of msgs.
-//
-// Goes into readFailed.
-func (msgs Messages) ReadThread() string {
-	return Catalog.Format(msgs.locale, "readThread", nil)
 }
 
 // ReadDraft says "your draft"

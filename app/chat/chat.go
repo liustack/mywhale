@@ -113,22 +113,6 @@ type Entry struct {
 	Detail   string // 提示的补充，停下时列已经做了什么
 	Undo     bool   // 提示说的那件事能撤销
 	Cut      bool   // 上面那段话写到长度上限被截断了，说一声就接着写
-
-	Side *Side // 这条下面的那一串，没人在下面说过话就是 nil
-}
-
-// Side 是一条消息下面的那一串话，在主对话里只露这么多。
-type Side struct {
-	Root    int64 // 挂在哪条消息下面
-	Whale   int64
-	Replies int // 你和鲸鱼一共说了几条
-	Unread  int
-	Last    string // 最后说的，一行
-	Mine    bool   // 最后那句是你说的
-	At      time.Time
-	Pace    Pace
-	Waiting bool   // 里面有事等你定
-	Doing   string // 此刻在做什么，闲着就空着
 }
 
 // Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。
@@ -172,7 +156,6 @@ func (d Draft) Empty() bool { return d.Text == "" && len(d.Attachments) == 0 }
 // Hit 是搜到的一条。
 type Hit struct {
 	Whale, Entry int64
-	Thread       int64  // 在哪条消息下面的串里，0 是主对话
 	Text         string // 提到它的那一段，一行
 	At           time.Time
 }

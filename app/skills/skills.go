@@ -70,7 +70,6 @@ type Draft struct {
 	ID         int64
 	Whale      int64 // 谁写的
 	From, To   int64 // 照对话里从哪条到哪条写的
-	Thread     int64 // 那几条在哪条消息下面的串里，0 是主对话
 	Hint       string
 	Improves   int64 // 是给哪个技能改的，0 是新的
 	Phase      Phase

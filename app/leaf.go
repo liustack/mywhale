@@ -1,7 +1,6 @@
 package app
 
 import (
-	"cmp"
 	"math"
 	"slices"
 
@@ -12,19 +11,17 @@ import (
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
-	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
-// 右栏平常是这头鲸鱼的详情。点开一串消息、一件长活里的对话、一件例行任务或者全部产物，
+// 右栏平常是这头鲸鱼的详情。点开一件长活里的对话、一件例行任务或者全部产物，
 // 就在详情上面推进来一页，关掉它又是详情。原来右栏收着的，关掉以后还收着。
 
 type leafKind uint8
 
 const (
 	noLeaf    leafKind = iota
-	asideLeaf          // 一条消息下面的串，id 是那条消息
 	workLeaf           // 一件长活里的对话
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
@@ -52,11 +49,10 @@ type sheaf struct {
 	over  bool // 窄窗口里，开它之前右栏本来就盖着，关掉以后留着详情
 	el    ui.Element
 	kept  map[int64]leaf // 每头鲸鱼那边开着的一页，切走再回来还在
-	talks map[int64]*chat.Thread
 }
 
 func newSheaf() sheaf {
-	return sheaf{want: ui.NewSignal(leaf{}), drawn: ui.NewSignal(leaf{}), aside: ui.NewSignal(false), kept: map[int64]leaf{}, talks: map[int64]*chat.Thread{}}
+	return sheaf{want: ui.NewSignal(leaf{}), drawn: ui.NewSignal(leaf{}), aside: ui.NewSignal(false), kept: map[int64]leaf{}}
 }
 
 // into 从右栏里推进来一页，它左上角是退回去的箭头。
@@ -97,33 +93,8 @@ func (w *Window) within() bool {
 	return w.leaf.want.Get() != (leaf{}) && w.leaf.el != (ui.Element{}) && w.leaf.el.FocusWithin()
 }
 
-// talking 是你正在哪条对话里：焦点在串里就是那一串，不然是主对话。停下、批准、改上一句都落在它上面。
-func (w *Window) talking() *chat.Thread {
-	if l := w.leaf.want.Get(); l.kind == asideLeaf && w.within() {
-		return w.asideOf(w.whale.Get(), l.id)
-	}
-	return w.threadOf(w.whale.Get())
-}
-
-// typing 是光标在主对话或者开着的那一串的输入框里。这时候按数字打出来的是字，选不了选项。
-func (w *Window) typing() bool {
-	if w.at.Get() == 0 {
-		return false
-	}
-	l := w.leaf.want.Get()
-	return w.threadOf(w.whale.Get()).Typing() || l.kind == asideLeaf && w.asideOf(w.whale.Get(), l.id).Typing()
-}
-
-// asideOf 是一条消息下面的串。写了一半的话在这次开着应用的时候都还在。
-func (w *Window) asideOf(whale, root int64) *chat.Thread {
-	if t := w.leaf.talks[root]; t != nil {
-		return t
-	}
-	t, _ := chat.NewThread(threads.Talk{Conversations: w.sv.Conversations, Sides: w.sv.Threads, Root: root}, whale, w.c.Post)
-	t.Root = root
-	w.leaf.talks[root] = t
-	return t
-}
+// typing 是光标在对话的输入框里。这时候按数字打出来的是字，选不了选项。
+func (w *Window) typing() bool { return w.at.Get() != 0 && w.talking().Typing() }
 
 // spare 是右栏收着、对话居中的时候，它两边各空着多少。正文自己的留白不算空。
 func (w *Window) spare() float32 {
@@ -213,8 +184,6 @@ func (w *Window) column() {
 	el.Children(func() {
 		ui.DynamicOn(w.leaf.drawn.Get, func(l leaf) {
 			switch l.kind {
-			case asideLeaf:
-				w.asidePage(l.id, paper)
 			case workLeaf:
 				w.workPage(l.id, paper)
 			case choreLeaf:
@@ -242,7 +211,7 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	switch { // 名字和底下的字一条线：底下是组的从组里的字起，是对话的从话起
 	case back:
 		lead = theme.PanelInset - theme.SM
-	case l.kind == asideLeaf, l.kind == workLeaf:
+	case l.kind == workLeaf:
 		lead = theme.PanelInset
 	}
 	end := theme.SM
@@ -263,42 +232,12 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	})
 }
 
-// asidePage 是一条消息下面的串：那条消息在最上面，回复接着往下，底下是输入区。
-func (w *Window) asidePage(root int64, paper func() s.Color) {
-	whale := w.whale.Peek()
-	t := w.asideOf(whale, root)
-	v := w.stage.Beside(theme.Composer+theme.LG, theme.PanelInset, paper)
-	v.Desk, v.Learn = deskThen{w.drafts, t.Focus}, w.learn
-	w.seeing(whale, root)
-	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafThread())
-	w.catches(page, func() *chat.Thread { return t }, func() string { return locales.WindowDropThread() }, func() {
-		w.talkIn(t, v, func() float32 { return 0 }, nil)
-		w.lid(func() string { return cmp.Or(w.said1(whale, root), locales.LeafThread()) }, locales.LeafCloseThread(), paper, nil)
-	})
-}
-
-// seeing 是正看着一串：窗口在前面时，里面的未读随到随清。
-func (w *Window) seeing(whale, root int64) {
-	active := w.c.WindowActive()
-	all := kit.Follow(w.sv.Threads.Watch, func() []chat.Side { return w.sv.Threads.Threads(whale) })
-	ui.Effect(func() {
-		if !active.Get() {
-			return
-		}
-		for _, sd := range all.Get() {
-			if sd.Root == root && sd.Unread > 0 {
-				w.c.Post(func() { w.sv.Threads.Seen(whale, root) })
-			}
-		}
-	})
-}
-
 // workPage 是一件长活里的对话，只能看。
 func (w *Window) workPage(task int64, paper func() s.Color) {
 	k, _ := w.sv.Tasks.Task(task)
 	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)
 	ui.OnCleanup(stop)
-	v := w.stage.Beside(0, theme.PanelInset, paper)
+	v := w.stage.Beside(theme.PanelInset)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafTaskChat(k.Title)).Children(func() {
 		ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
 		w.lid(func() string { return k.Title }, locales.LeafCloseTask(), paper, nil)
@@ -311,8 +250,8 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 		w.chores.Page(whale, id, func() float32 { return theme.BarHeight }, func(task int64) {
 			k, _ := w.sv.Tasks.Task(task)
-			w.show(whale, 0, k.Card)
-		}, func(entry int64) { w.show(whale, w.where(whale, entry), entry) })
+			w.show(whale, k.Card)
+		}, func(entry int64) { w.show(whale, entry) })
 		w.lid(w.chores.Name(whale, id), locales.LeafCloseRoutine(), paper, func() {
 			kit.SmallButton(locales.CommonEdit, func() { w.chores.EditOf(whale, id) })
 		})
@@ -335,19 +274,6 @@ func (w *Window) filesPage(paper func() s.Color) {
 		artifacts.Page(w.whale.Peek(), w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() float32 { return theme.BarHeight })
 		w.lid(locales.LeafFiles, locales.LeafCloseFiles(), paper, nil)
 	})
-}
-
-// where 是一条在哪条消息下面的串里，在主对话里就是 0。
-func (w *Window) where(whale, entry int64) int64 {
-	if _, ok := w.sv.Threads.Root(whale, entry); ok {
-		return 0
-	}
-	for _, sd := range w.sv.Threads.Threads(whale) {
-		if w.asideOf(whale, sd.Root).Has(entry) {
-			return sd.Root
-		}
-	}
-	return 0
 }
 
 // learn 从一条往回找你说过的话，问清楚再让鲸鱼写成技能。

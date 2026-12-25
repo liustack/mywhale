@@ -11,6 +11,12 @@ import (
 	"github.com/liustack/mywhale/app/skills"
 )
 
+func steps(w *fake.World, n int) {
+	for range n {
+		w.Step()
+	}
+}
+
 func TestADraftBecomesASkillOnlyWithAYes(t *testing.T) {
 	w := world(t)
 	sv := w.Services()

@@ -24,24 +24,18 @@ const chunk = 100
 type talk struct {
 	l     *Live
 	whale int64
-	// task 是一件长活里的那段，root 是这条消息下面的串，都是 0 就是主对话。
-	task, root int64
-	msgs       []engine.Message
-	whole      bool // 旧的都取完了
-	shown      []chat.Entry
-	pace       chat.Pace
-	files      map[int64][]chat.Attachment // 每句话带的附件，图片已经读好
-	fns        map[int]func(chat.Event)
-	next       int
-	// under 是主对话里哪几条下面有串，串自己的在它那一条名下。
-	under map[int64]engine.Thread
+	task  int64 // 是一件长活里的那段，0 就是主对话
+	msgs  []engine.Message
+	whole bool // 旧的都取完了
+	shown []chat.Entry
+	pace  chat.Pace
+	files map[int64][]chat.Attachment // 每句话带的附件，图片已经读好
+	fns   map[int]func(chat.Event)
+	next  int
 }
 
 func (l *Live) newTalk(whaleID int64) *talk {
-	t := &talk{l: l, whale: whaleID, files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
-	t.pace = paceOf(l.status[whaleID])
-	l.check("threads", t.readUnder())
-	return t
+	return &talk{l: l, whale: whaleID, pace: paceOf(l.status[whaleID]), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 }
 
 // newInside 是一件长活里的那段对话。
@@ -77,9 +71,6 @@ func (t *talk) tell(ev chat.Event) {
 
 func (t *talk) paced() {
 	p := paceOf(t.l.status[t.whale])
-	if t.root != 0 {
-		p = paceOf(t.under[t.root].Status)
-	}
 	if t.task != 0 {
 		k, err := t.l.taskNow(t.task)
 		t.l.check("task", err)
@@ -115,22 +106,12 @@ func (t *talk) reach(before int64, n int) error {
 	}
 }
 
-// before 是 id 之前的一段，after 是 id 之后的。
+// before 是 id 之前的一段。
 func (t *talk) before(id int64) ([]engine.Message, error) {
-	if t.root != 0 {
-		return t.l.eng.ThreadMessages(t.l.ctx, t.root, id, chunk)
-	}
 	if t.task != 0 {
 		return t.l.eng.TaskMessages(t.l.ctx, t.task, id, chunk)
 	}
 	return t.l.eng.Messages(t.l.ctx, t.whale, id, chunk)
-}
-
-func (t *talk) after(id int64) ([]engine.Message, error) {
-	if t.root != 0 {
-		return t.l.eng.ThreadMessagesAfter(t.l.ctx, t.root, id, chunk)
-	}
-	return t.l.eng.MessagesAfter(t.l.ctx, t.whale, id, chunk)
 }
 
 // end 是 before 之前有几条。
@@ -156,9 +137,6 @@ func (t *talk) reread() error {
 	if len(t.msgs) > 0 {
 		after = t.msgs[0].ID - 1
 	}
-	if err := t.readUnder(); err != nil {
-		return err
-	}
 	var all []engine.Message
 	for t.task != 0 { // 长活的只能从新往旧取
 		var before int64
@@ -178,7 +156,7 @@ func (t *talk) reread() error {
 		}
 	}
 	for {
-		ms, err := t.after(after)
+		ms, err := t.l.eng.MessagesAfter(t.l.ctx, t.whale, after, chunk)
 		if err != nil {
 			return reading(locales.ReadChat, err)
 		}
@@ -333,13 +311,6 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, cmp.Or(m.Text, locales.ChatUnknown())
 		}
 		out = append(out, e)
-	}
-	if t.root == 0 {
-		for i, e := range out {
-			if s, ok := t.under[e.ID]; ok && s.Replies > 0 {
-				out[i].Side = t.l.side(s)
-			}
-		}
 	}
 	return out
 }
