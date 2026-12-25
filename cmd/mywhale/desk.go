@@ -189,6 +189,7 @@ func (d *desk) newPrefs() *app.Settings {
 		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "添加"})
 	}
 	v.Fit = d.fit
+	v.Visit = func(whale, task int64) { d.visit(spot{whale: whale, task: task}) }
 	v.Title = func(title string) {
 		if d.settings != nil {
 			d.settings.SetTitle(title)

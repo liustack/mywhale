@@ -23,11 +23,15 @@ import (
 // drawer 是一个开着的设置窗口和它背后的假数据。
 type drawer struct {
 	desk
-	v     *app.Settings
-	wires *wires
+	v      *app.Settings
+	wires  *wires
+	visits []visit // 从设置里去了哪几处
 	// 窗口这会儿多宽，左边在哪。字号一变两样都跟着变。
 	wide, left float32
 }
+
+// visit 是去一头鲸鱼那里，停在哪件长活跟前。
+type visit struct{ whale, task int64 }
 
 // fitted 把窗口拉到它要的宽，真窗口是 cmd/mywhale 在拉。
 func (d *drawer) fitted(h float32) {
@@ -90,6 +94,7 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	v.PickFolders = v.PickFiles
 	v.Go(o.pane)
 	d := &drawer{desk: desk{world: o.world}, v: v, wires: got, wide: theme.SettingsWide(o.text.Peek())}
+	v.Visit = func(whale, task int64) { d.visits = append(d.visits, visit{whale, task}) }
 	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
 	d.Tester = ui.NewTesterWith(v.View, d.wide, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")
@@ -1029,17 +1034,85 @@ func TestLimitsTakeOnlyRealNumbers(t *testing.T) {
 	}
 }
 
-func TestSpendingSaysWhatIsGuessed(t *testing.T) {
+// 花费先说占上限的几成。花过了头进度条变红，写超了多少，估的说一声，旁边能去调高。
+func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
-	if d.HasText("是估的") {
-		t.Error("没有估的也说有")
+	if !d.HasText("用了上限的 0%") || !d.HasText("0，上限 2000 万 token") || d.HasText("是估的") {
+		t.Errorf("还没花的时候写着 %q", d.Texts())
 	}
-	w.Spend(fake.Scout, "读论文", 21_300_000, 1_250_000)
+	bar := func() color.RGBA {
+		a, ok := d.AccessByRole(ui.RoleProgress, "今天用了上限的几成")
+		if !ok {
+			t.Fatal("没有进度条")
+		}
+		return d.Image().RGBAAt(int(a.Bounds.X*2)+8, int(a.Bounds.Y*2)+4)
+	}
+	w.Spend(fake.Scout, "翻一页", 90_000, 0)
+	w.Spend(fake.Scout, "读一半", 9_910_000, 0)
 	d.Advance(settle)
-	if !d.HasText("其中 125 万 token 是估的") || !d.HasText("花到上限了") {
-		t.Error("估了多少、花到上限了，都要说")
+	if !d.HasText("用了上限的 50%") || !d.HasText("不到 1%") || bar().B < bar().R {
+		t.Errorf("花了一半，写着 %q，进度条是 %v", d.Texts(), bar())
+	}
+	w.Spend(fake.Scout, "读论文", 11_300_000, 1_250_000)
+	d.Advance(settle)
+	if !d.HasText("用了上限的 107%") || !d.HasText("超了 130 万 token") || !d.HasText("有几次没做完，花了多少是估的，往多里算。") || bar().R < bar().B {
+		t.Errorf("花过了头，写着 %q，进度条是 %v", d.Texts(), bar())
+	}
+	d.do(t, "调高上限")
+	if a, ok := d.focused(); !ok || a.Name != "所有鲸鱼，一天加起来，万 token" {
+		t.Errorf("按了调高上限，光标在「%s」", a.Name)
+	}
+}
+
+// 每一处写着是谁花的，点了去那件长活跟前。鲸鱼不在了的点不动。
+func TestSpendingLeadsToWhereItWent(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Spend(9999, "走了的那头做的", 9_000_000, 0)
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
+	if !d.HasText("资料员，86 万 token") {
+		t.Errorf("没写是谁花的：%q", d.Texts())
+	}
+	a, ok := d.starts("看 20 份更新说明，挑出共同点")
+	if !ok {
+		t.Fatal("那一处点不动")
+	}
+	d.ClickAt(center(a.Bounds))
+	d.Advance(settle)
+	if want := (visit{fake.Scout, fake.TaskSurvey}); !slices.Equal(d.visits, []visit{want}) {
+		t.Errorf("去了 %v，应当是 %v", d.visits, want)
+	}
+	if _, ok := d.starts("走了的那头做的"); ok {
+		t.Error("鲸鱼不在了，还能点")
+	}
+}
+
+// 上限旁边写着够做什么，边填边变，照最近一周真做完的算。一件都没做完过就不写。
+func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900}) // 做完的两件是 42 万和 18 万
+	for _, want := range []string{"照最近一周，大约够做 70 件长活", "最近一周，一件平均用到上限的 6%"} {
+		if !d.HasText(want) {
+			t.Errorf("没写「%s」", want)
+		}
+	}
+	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 件长活", "20": "照最近一周，不够做完一件长活"} {
+		d.write(t, "所有鲸鱼，一天加起来，万 token", text)
+		if !d.HasText(want) {
+			t.Errorf("填了 %s，没写「%s」", text, want)
+		}
+	}
+	d.write(t, "一件长活，万 token", "20")
+	if !d.HasText("照最近一周，多半会半路停下") {
+		t.Error("比平常的一件还少，没说")
+	}
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900, world: w})
+	for _, text := range d.Texts() {
+		if strings.Contains(text, "最近一周") {
+			t.Errorf("没做完过长活，写着「%s」", text)
+		}
 	}
 }
 

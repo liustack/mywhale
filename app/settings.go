@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/spending"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -63,6 +64,8 @@ type Settings struct {
 	Recording func(on bool)
 	// PickFiles、PickFolders 打开系统的选择窗口，取消就是空的。不是在真窗口里就是 nil。
 	PickFiles, PickFolders func() []string
+	// Visit 去主窗口里的一头鲸鱼，task 不是 0 就停在那件长活跟前。没有主窗口就是 nil。
+	Visit func(whale, task int64)
 	// Title 在换了页的时候叫，窗口的标题跟着写是哪一页。
 	Title func(string)
 	// Fit 在字号变了的时候叫：窗口该多宽，右边那条边往右挪多少。
@@ -99,7 +102,7 @@ func (v *Settings) build() {
 	v.cupboard = skills.NewCupboard(v.sv.Skills, v.pod.Get, v.sv.Now, v.PickFiles)
 	v.sockets = connectors.NewSockets(v.sv.Connectors, v.pod.Get, v.sv.Now)
 	v.pages = map[Pane]*kit.Page{
-		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending),
+		PaneGeneral: v.general(), PaneNotices: notices.Page(v.sv.Notices), PaneSpending: spending.Page(v.sv.Spending, spending.Around{Whales: v.pod.Get, Habit: v.habit, Go: v.Visit}),
 		PaneSkills: v.cupboard.Page(), PaneConnectors: v.sockets.Page(), PaneBrowser: v.sockets.BrowserPage(),
 		PaneComputer: computer.Page(v.sv.Computer, v.pod.Get), PaneFolders: folders.Page(v.sv.Folders, v.pod.Get, v.PickFolders),
 	}
@@ -286,6 +289,30 @@ func (v *Settings) general() *kit.Page {
 			})
 		})
 	}}
+}
+
+// habit 是最近一周平常花多少。例行任务派出去的那件长活算例行任务的。没做完的不算，花多少不作数。
+func (v *Settings) habit() spending.Habit {
+	since := v.sv.Now().AddDate(0, 0, -7)
+	var task, run []int64
+	for _, w := range v.pod.Get() {
+		for _, t := range v.sv.Tasks.Tasks(w.ID) {
+			switch {
+			case t.Phase != tasks.Verified && t.Phase != tasks.Claimed || t.Ended.Before(since) || t.Spent <= 0:
+			case t.Origin.Routine != 0:
+				run = append(run, t.Spent)
+			default:
+				task = append(task, t.Spent)
+			}
+		}
+	}
+	mean := func(all []int64) (sum int64) {
+		for _, n := range all {
+			sum += n
+		}
+		return sum / int64(max(len(all), 1))
+	}
+	return spending.Habit{Task: mean(task), Run: mean(run)}
 }
 
 // updating 报告这里能不能更新，不能就没有那个开关。

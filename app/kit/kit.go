@@ -309,15 +309,20 @@ func Dot(ink func() s.Color) ui.Element {
 
 // Meter 是一条细进度。小于 0 是说不准，画一段来回走的。
 func Meter(now func() float64) ui.Element {
+	return MeterIn(now, func() s.Color { return theme.Accent })
+}
+
+// MeterIn 同 Meter，ink 说这会儿是什么颜色。
+func MeterIn(now func() float64, ink func() s.Color) ui.Element {
 	el := ui.Box().Style(s.Width(s.Fill), s.Height(theme.XS)).Role(ui.RoleProgress)
 	at := ui.AnimateTo(func() float32 { return float32(max(now(), 0)) }, theme.Slide)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, theme.Fill, r.H/2)
 		if v := at.Peek(); v > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, theme.Accent, r.H/2)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, ui.Untrack(ink), r.H/2)
 		}
 	})
-	ui.Effect(func() { at.Get(); el.Repaint() })
+	ui.Effect(func() { at.Get(); ink(); el.Repaint() })
 	return el
 }
 
