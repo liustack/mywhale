@@ -206,6 +206,7 @@ func TestWindowAnswersWithSeveral(t *testing.T) {
 			t.Error("还能反悔就交出去了")
 		}
 		d.pass(6 * time.Second)
+		d.Settle() // 答案这时才从窗口交出去，等它走到
 		if len(got) != 1 || !slices.Equal(got[0].Choices, []string{"甲", "丙"}) {
 			t.Errorf("鲸鱼收到 %+v", got)
 		}

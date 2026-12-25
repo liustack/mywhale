@@ -2,6 +2,8 @@
 // 每一种都说清下一步点哪里。
 package health
 
+import "time"
+
 // Problem 是一种问题。
 type Problem string
 
@@ -22,6 +24,7 @@ const (
 	NoSearch    Problem = "no_search"     // 账号没有联网搜索，鲸鱼照样干活
 	NoSkill     Problem = "no_skill"      // 一头鲸鱼有开着的技能没拿到，别的照常
 	NoConnector Problem = "no_connector"  // 一头鲸鱼有开着的连接器没连上，别的照常
+	NoNotices   Problem = "no_notices"    // 系统不让弹通知
 )
 
 // Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
@@ -29,9 +32,19 @@ func (p Problem) Alone() bool {
 	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoSkill || p == NoConnector
 }
 
+// Item 是这会儿的一个问题。
+type Item struct {
+	Problem Problem
+	Whale   int64  // 只关一头鲸鱼的事才有
+	Detail  string // 原话，多半是英文
+	Since   time.Time
+}
+
 // Monitor 说此刻有什么问题，最要紧的一个。
 type Monitor interface {
 	Problem() Problem
+	// All 是这会儿的全部问题，最要紧的在前。
+	All() []Item
 	Watch(fn func()) (stop func())
 	// Fix 做这个问题的下一步：打开安装页、重新登录、重试、重开应用。
 	Fix(p Problem) error

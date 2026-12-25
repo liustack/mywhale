@@ -25,6 +25,9 @@ const (
 	// RoutinesChanged says that the routines of WhaleID, or their runs, are to
 	// be read again.
 	RoutinesChanged EventKind = "routines_changed"
+	// ArtifactsChanged says that the files WhaleID handed over are to be read
+	// again.
+	ArtifactsChanged EventKind = "artifacts_changed"
 	// BusyChanged carries Busy. An updater that waits goes on when it is over.
 	BusyChanged EventKind = "busy_changed"
 	// WhalesChanged says that the list of whales is to be read again.

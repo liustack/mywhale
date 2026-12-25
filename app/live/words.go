@@ -11,7 +11,9 @@ import (
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -111,6 +113,8 @@ func notice(e *chat.Entry, m engine.Message) {
 		e.Notice, e.Text, e.Detail = chat.NoticeError, "你批准了，DeepSeek Harness 却没让它做", deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeError, "没经你同意就动手了，已经叫停", deed(n.Detail)
+	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
+		e.Notice = chat.NoticeError
 	case engine.NoticePreApproved:
 		e.Text = "你批准过一模一样的动作，直接放行了：" + deed(n.Detail)
 	case engine.NoticeMemory:
@@ -170,6 +174,21 @@ var said = []struct {
 	{connector.ErrNameTaken, "已经有一个连接器用这个短名了"},
 	{connector.ErrChanged, "试的时候它又改了，再试一次"},
 	{connector.ErrNotFound, "这个连接器或工具不在了"},
+	{engine.ErrTaskOver, "这件长活已经结束了"},
+	{engine.ErrOverLimit, "花到上限了，放宽一点再接着做"},
+	{engine.ErrLimits, "上限要大于 0"},
+	{task.ErrNotFound, "这件长活不在了"},
+	{routine.ErrNotFound, "这件例行任务不在了"},
+	{routine.ErrEmpty, "名字和要做的事都要写"},
+	{routine.ErrTimezone, "不认识这个时区"},
+	{routine.ErrTrigger, "什么时候做，选一样填好"},
+	{routine.ErrCron, "看不懂这个时间"},
+	{routine.ErrTooOften, "太勤了，至少隔 5 分钟"},
+	{routine.ErrPast, "这个时间已经过了"},
+	{routine.ErrTokenCap, "上限不能小于 0"},
+	{routine.ErrStaleAfter, "至少过 1 分钟才算过期"},
+	{routine.ErrTooMany, "它已经有 50 件例行任务了，先删几件"},
+	{routine.ErrRunActive, "上一次还没做完"},
 	{whale.ErrNameTaken, "已经有一头叫这个名字了"},
 	{whale.ErrEmptyName, "还没起名字"},
 	{whale.ErrPrimaryWhale, "主鲸鱼不能删"},

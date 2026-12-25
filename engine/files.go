@@ -86,6 +86,7 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 				return err
 			}
 		}
+		b.e.events.emit(Event{Kind: ArtifactsChanged, WhaleID: c.WhaleID})
 		return nil
 	})
 }

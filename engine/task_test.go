@@ -743,3 +743,45 @@ func TestTheWhaleIsToldWhatIsOpen(t *testing.T) {
 		contains(t, "after a compaction", p[len(p)-1].Text, "整理发票", "清一下", "发票在那里", "上月花了多少", "阿白")
 	})
 }
+
+// The interface lists tasks without reading the chat, so how one was left has
+// to be in it, and an event has to come once it is.
+func TestATaskSaysHowItWasLeft(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		last := func(id int64) (k engine.Task) {
+			for _, e := range w.Events() {
+				if e.Kind == engine.TaskChanged && e.TaskID == id {
+					k = *e.Task
+				}
+			}
+			return k
+		}
+		stopped := w.StartTask(id, "整理", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
+		if stopped.Why != nil {
+			t.Errorf("at work, and left because of %+v", stopped.Why)
+		}
+		w.Must(w.StopTask(ctx, stopped.ID))
+		if k := last(stopped.ID); k.Phase != engine.TaskStopped || k.Why == nil || k.Why.Kind != engine.NoticeStopped || len(k.Why.Did) != 1 {
+			t.Errorf("told of %+v, why %+v", k, k.Why)
+		}
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1_000_000, Task: 10, Run: 10}))
+		over := w.StartTask(id, "大活", func(t *enginetest.Turn) { t.Spend(20, 0, 1, window); t.Pause(time.Hour) })
+		if k := last(over.ID); k.Phase != engine.TaskInterrupted || k.Why == nil || k.Why.Over == nil || k.Why.Over.Used != 20 {
+			t.Errorf("told of %+v, why %+v", k, k.Why)
+		}
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1_000_000, Task: 1_000_000, Run: 10}))
+		quit := w.StartTask(id, "长的", func(t *enginetest.Turn) { t.Hang() })
+		w.Restart()
+		if k := w.TaskNow(quit.ID); k.Why == nil || k.Why.Kind != engine.NoticeQuit {
+			t.Errorf("after quitting, why %+v", k.Why)
+		}
+		w.Must(w.ContinueTask(ctx, quit.ID, 0))
+		if k := w.TaskNow(quit.ID); k.Why != nil {
+			t.Errorf("done, and left because of %+v", k.Why)
+		}
+	})
+}

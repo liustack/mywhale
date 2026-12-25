@@ -23,16 +23,6 @@ func (l *Live) side(t engine.Thread) *chat.Side {
 	}
 }
 
-func (l *Live) names() map[int64]string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	out := make(map[int64]string, len(l.all))
-	for _, w := range l.all {
-		out[w.ID] = w.Name
-	}
-	return out
-}
-
 func (l *Live) readSides(whaleID int64) ([]chat.Side, error) {
 	all, err := l.eng.Threads(l.ctx, whaleID)
 	if err != nil {
@@ -69,6 +59,9 @@ func (l *Live) sideChanged(t engine.Thread) {
 
 // readUnder 读这条对话里哪几条下面有串，串只读自己。
 func (t *talk) readUnder() error {
+	if t.task != 0 {
+		return nil // 长活里没有串
+	}
 	var all []engine.Thread
 	var err error
 	if t.root == 0 {

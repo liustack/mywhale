@@ -51,5 +51,7 @@ type Pod interface {
 	Reorder(ids []int64) error
 	// Seen 说用户看过这头鲸鱼的对话了，未读清零，做完了的不再打勾。
 	Seen(id int64)
+	// Facing 说用户正看着哪头鲸鱼的对话，窗口要在最前面。0 是没在看。它的事就不弹通知。
+	Facing(id int64)
 	Delete(id int64) error
 }

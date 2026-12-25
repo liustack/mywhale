@@ -17,10 +17,13 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -44,6 +47,9 @@ type World struct {
 	forgot   map[int64]forgotten
 	routines map[int64][]routines.Routine
 	files    map[int64][]artifacts.File
+	folders  []folders.Folder
+	limits   spending.Limits
+	muted    map[notices.Kind]bool
 	problem  health.Problem
 	step     int
 	later    []timer
@@ -96,8 +102,9 @@ func Empty(now func() time.Time) *World {
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
-		asides:   asides{whale: map[int64]int64{}, seen: map[int64]int64{}},
-		extras:   extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
+		asides: asides{whale: map[int64]int64{}, seen: map[int64]int64{}},
+		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
+		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
 	}
 }
@@ -106,7 +113,8 @@ func Empty(now func() time.Time) *World {
 func (w *World) Services() app.Services {
 	return app.Services{
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
-		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
+		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
+		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults:  func(func(error)) func() { return func() {} }, // 假数据不会读不出来
 		Threads: sides{w}, Skills: library{w}, Connectors: rack{w}, Computer: control{w},
 	}

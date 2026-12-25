@@ -12,7 +12,8 @@ import (
 type Item struct {
 	ID       int64
 	Whale    int64
-	Entry    int64 // 在对话里的哪一条
+	Entry    int64 // 在对话里的哪一条，长活里的事指它那张卡片
+	In       int64 // 是哪件长活里的事，0 是对话里的
 	Thread   int64 // 那一条在哪条消息下面的串里，0 是主对话
 	At       time.Time
 	Request  *approvals.Request

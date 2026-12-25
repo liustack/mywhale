@@ -10,11 +10,14 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
@@ -31,6 +34,9 @@ type Services struct {
 	Memories      memories.Book
 	Routines      routines.Book
 	Artifacts     artifacts.Shelf
+	Folders       folders.Cabinet
+	Spending      spending.Purse
+	Notices       notices.Bell
 	Health        health.Monitor
 	Updates       updates.Updater
 	News          updates.News // 更新的结果，这次打开时说一次

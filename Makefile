@@ -1,4 +1,4 @@
-.PHONY: test test-dsh lint fmt check app release update-key test-update
+.PHONY: test test-dsh test-memory lint fmt check app release update-key test-update
 
 test:
 	go test -race ./...
@@ -8,8 +8,15 @@ test-dsh:
 	go vet -tags dsh ./dsh ./dsh/harness
 	go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
 
+# Whether a whale still knows 20 agreements after three compactions and a new
+# session. Before a release. As test-dsh, and takes a few minutes.
+test-memory:
+	go vet -tags "dsh memory" ./dsh/harness
+	go test -tags "dsh memory" -count=1 -timeout 60m -v -run '^TestMemory' ./dsh/harness
+
 lint:
 	go vet ./...
+	go vet -tags demo ./cmd/...
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 fmt:

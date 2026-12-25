@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/cmd/mywhale/demo"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -98,7 +99,7 @@ func texts(sv app.Services, whale int64) string {
 // 演示：说一句，批准一件事，关掉再开，都还在。
 func TestDemoTalksAsksAndIsKept(t *testing.T) {
 	data := folder(filepath.Join(t.TempDir(), "data"))
-	h, sv := moved(t, planned(t, data, newDemo()))
+	h, sv := moved(t, planned(t, data, demo.New()))
 	k := whaleOf(t, sv)
 	says(t, sv, k.ID, "你好")
 	until(t, "请你批准", func() bool { return len(sv.Pending.Items()) == 1 })
@@ -114,7 +115,7 @@ func TestDemoTalksAsksAndIsKept(t *testing.T) {
 		t.Fatalf("没关干净：%v", err)
 	}
 
-	h, sv = moved(t, planned(t, data, newDemo()))
+	h, sv = moved(t, planned(t, data, demo.New()))
 	defer h.close()
 	if got := texts(sv, k.ID); !strings.Contains(got, "你好") || !strings.Contains(got, "傍晚对一遍") {
 		t.Errorf("重开以后只有 %q", got)
@@ -123,7 +124,7 @@ func TestDemoTalksAsksAndIsKept(t *testing.T) {
 
 // 窗口还没出来就退出，什么都没起，也关得掉。
 func TestQuitBeforeTheWindow(t *testing.T) {
-	h, err := open(t.Context(), planned(t, folder(t.TempDir()), newDemo()))
+	h, err := open(t.Context(), planned(t, folder(t.TempDir()), demo.New()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +152,7 @@ func TestDatabaseOfAnotherVersion(t *testing.T) {
 	}
 
 	old := seed(t, engine.Migrations[:len(engine.Migrations)-1])
-	h, err := open(t.Context(), planned(t, old, newDemo()))
+	h, err := open(t.Context(), planned(t, old, demo.New()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestDatabaseOfAnotherVersion(t *testing.T) {
 
 	later := db.Migration{ID: "zz-later/001", Stmts: []string{"CREATE TABLE later (x)"}}
 	fresh := seed(t, append(slices.Clone(engine.Migrations), later))
-	if _, err := open(t.Context(), planned(t, fresh, newDemo())); !errors.Is(err, db.ErrNewer) {
+	if _, err := open(t.Context(), planned(t, fresh, demo.New())); !errors.Is(err, db.ErrNewer) {
 		t.Errorf("新版的数据库：%v，应当是 ErrNewer", err)
 	}
 }
@@ -290,7 +291,7 @@ func TestOnlyTheRealDataHasTheRealKeys(t *testing.T) {
 }
 
 func TestAHouseWhoseEngineDidNotStartIsClosed(t *testing.T) {
-	p := planned(t, folder(filepath.Join(t.TempDir(), "data")), newDemo())
+	p := planned(t, folder(filepath.Join(t.TempDir(), "data")), demo.New())
 	h, err := open(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)

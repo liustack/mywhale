@@ -1,7 +1,11 @@
 // Package tasks 是长活：界面需要的数据和动作，以及对话里和右侧栏里的长活卡片。
 package tasks
 
-import "time"
+import (
+	"time"
+
+	"github.com/liustack/mywhale/app/approvals"
+)
 
 // Phase 是长活走到哪了。取值和 task 包一致。
 type Phase string
@@ -31,26 +35,48 @@ func (p Phase) Over() bool {
 type Evidence struct {
 	Kind     string // file、command、link
 	Title    string // 文件名、命令、链接
-	Detail   string // 命令的输出摘录，文件改于何时
+	Detail   string // 命令的输出摘录，文件在哪，没核对上的说为什么
 	Verified bool
+}
+
+// Origin 是一件长活怎么来的。都是 0 就是说不清。
+type Origin struct {
+	Entry    int64 // 对话里的哪一句话
+	Routine  int64 // 哪件例行任务
+	Handover int64 // 别的鲸鱼交来的哪一次
 }
 
 // Task 是一件长活。
 type Task struct {
 	ID       int64
 	Whale    int64
+	Card     int64 // 它的卡片是主对话里的哪一条
 	Title    string
+	Brief    string // 交代它做什么的原话
+	Origin   Origin
 	Phase    Phase
 	Doing    string  // 此刻这一步在做什么
 	Progress float64 // 0 到 1，小于 0 是说不准
 	Step     int     // 第几步，从 1 起，0 是没有分步
 	Steps    int
-	Spent    float64 // 元
-	Limit    float64 // 元，0 是不限
+	Spent    int64 // 用了多少 token
+	Guessed  int64 // 其中多少是估的：停掉和出错的那几次没有账单
+	Limit    int64 // 最多用多少 token，0 是不限
 	Started  time.Time
 	Ended    time.Time
 	Summary  string // 做完或停下时的一句话
 	Evidence []Evidence
+
+	// Stopping 是按了停还没停干净，Left 是停不掉、还在跑的。
+	Stopping bool
+	Left     []string
+	// Did 是停下或中断之前做了什么。
+	Did []string
+	// Resumes 是接着做时它还记得做到哪。不然它从头看起，只有交代的话和自己说过的话。
+	Resumes bool
+	// Requests 和 Questions 是它这会儿等着你定的事，和「等你处理」里的是同一批。
+	Requests  []approvals.Request
+	Questions []approvals.Question
 }
 
 // Board 是全部长活。
@@ -58,7 +84,10 @@ type Board interface {
 	Tasks(whale int64) []Task // 新的在前
 	Task(id int64) (Task, bool)
 	Watch(fn func()) (stop func())
+	// Stop 按下就返回，停干净以前 Stopping 是真的。中断的那种按了就算不做了。
 	Stop(id int64) error
+	// Continue 让中断的接着做。limit 是新的上限，连已经用掉的一起算，0 是照原来的。
+	Continue(id, limit int64) error
 	// Accept 是你看过了，算做完。Return 是退回去接着做。
 	Accept(id int64) error
 	Return(id int64) error

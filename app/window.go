@@ -191,6 +191,7 @@ func (w *Window) View() {
 	w.c = c
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
+	w.facing()
 	w.updates.Follow()
 
 	left, right := w.panels()

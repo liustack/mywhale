@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -65,6 +66,9 @@ type Task struct {
 	Asks    []Ask // what it waits for the user with
 	Note    string
 	Summary string
+	// Why says how one that is TaskInterrupted or TaskStopped was left, and what
+	// it had done by then. It is nil otherwise.
+	Why *Notice
 	// Evidence is what it was closed with, checked.
 	Evidence   []TaskEvidence
 	WorkDir    string
@@ -143,7 +147,29 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 			return out, err
 		}
 	}
+	if k.Phase == task.Interrupted || k.Phase == task.Stopped {
+		if out.Why, err = e.whyLeft(ctx, k); err != nil {
+			return out, err
+		}
+	}
 	return out, nil
+}
+
+// whyLeft reads from the chat how a task was left the last time. The line may
+// come a moment after the phase, and with it the task changes once more.
+func (e *Engine) whyLeft(ctx context.Context, k task.Task) (*Notice, error) {
+	m, err := e.whales.Card(ctx, k.WhaleID, 0, whale.KindTask, k.ID)
+	if errors.Is(err, whale.ErrMessageNotFound) || err == nil && len(m.Data) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var d outcomeData
+	if err := json.Unmarshal(m.Data, &d); err != nil {
+		return nil, err
+	}
+	return d.Notice, nil
 }
 
 // TaskMessages gives the limit messages of a long task before one, or the

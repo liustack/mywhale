@@ -46,7 +46,8 @@ func run(t *testing.T, f func(r *rig), config ...func(*engine.Config)) {
 
 func (r *rig) attach() {
 	r.T.Helper()
-	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Relaunch: func() { r.opened = append(r.opened, "relaunch") }, Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
+	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Relaunch: func() { r.opened = append(r.opened, "relaunch") }, Open: func(url string) error { r.opened = append(r.opened, url); return nil },
+		OpenFile: func(path string) error { r.opened = append(r.opened, "file "+path); return nil }, Reveal: func(path string) error { r.opened = append(r.opened, "reveal "+path); return nil }})
 	if err != nil {
 		r.T.Fatal(err)
 	}
@@ -188,6 +189,20 @@ func line(e chat.Entry) string {
 			s += "［能撤销］"
 		}
 		return s
+	case chat.Task:
+		return strings.TrimSpace(fmt.Sprintf("长活 %d %s", e.Task, e.Text))
+	case chat.Handoff:
+		h := e.Handover
+		if h.Back {
+			return fmt.Sprintf("回话 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What+h.Reason)
+		}
+		return fmt.Sprintf("交接 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What)
+	case chat.File:
+		var names []string
+		for _, f := range e.Files {
+			names = append(names, fmt.Sprintf("%s#%d", f.Name, f.ID))
+		}
+		return "文件 " + strings.Join(names, " ") + " " + e.Text
 	}
 	return fmt.Sprintf("%s?", e.Kind)
 }

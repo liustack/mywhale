@@ -3,7 +3,6 @@ package live
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -60,10 +59,7 @@ func doing(whaleID int64, s engine.Status, names map[int64]string) string {
 	if why := waiting(whaleID, s.Wait, names); why != "" {
 		return why
 	}
-	if r := s.Retry; r.Problem != "" {
-		return fmt.Sprintf("%s，在重试（%d/%d）", cmp.Or(retried[r.Problem], "模型出错了"), r.Attempt, r.Max)
-	}
-	return deed(s.Doing)
+	return cmp.Or(retrying(s.Retry), deed(s.Doing))
 }
 
 // retried 是 dsh 自己在重试时说的原因。
@@ -157,6 +153,9 @@ func (p pod) Reorder(ids []int64) error {
 	return err
 }
 
+// Facing 直接告诉引擎，它的事就不弹通知。
+func (p pod) Facing(id int64) { p.l.eng.SetFocus(id) }
+
 func (p pod) Seen(id int64) { p.seen(id, false) }
 
 // seen 记下看过了。窗口比引擎先起来，那时的先攒着，late 是起来以后补的那一次。
@@ -188,6 +187,6 @@ func (p pod) Delete(id int64) error {
 	}
 	defer done()
 	err = p.l.eng.DeleteWhale(p.l.ctx, id)
-	p.l.now(dirt{pod: true, tray: true})
+	p.l.now(dirt{pod: true, tray: true, folders: true})
 	return plain(err)
 }

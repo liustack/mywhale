@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/connector"
@@ -44,8 +45,13 @@ type plan struct {
 	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
-	again   func() // 关掉再打开
-	launch  *update.Launch
+	// openFile 打开一个文件，reveal 在访达里显示它，again 关掉应用再打开。
+	openFile, reveal func(path string) error
+	again            func()
+	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
+	show   func(ctx context.Context, n mygo.NotificationOptions) error
+	awake  engine.Awake
+	launch *update.Launch
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
 	now     func() time.Time
@@ -88,11 +94,17 @@ func (h *house) build() error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
 	}
-	if h.engine, err = engine.New(engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log, Secrets: h.secrets}); err != nil {
+	conf := engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	var tell *herald
+	if h.show != nil {
+		tell = newHerald(h.show, h.log)
+		conf.Notifier = tell
+	}
+	if h.engine, err = engine.New(conf); err != nil {
 		return err
 	}
 
-	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Relaunch: h.plan.again, Updates: updates.None()}
+	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, OpenFile: h.openFile, Reveal: h.reveal, Relaunch: h.again, Updates: updates.None()}
 	c.News = updates.News{Undone: h.launch.Undone, Problem: h.launch.Problem, Backups: h.data.backups()}
 	if h.updates != nil {
 		if h.launch.Updated != "" {
@@ -106,8 +118,13 @@ func (h *house) build() error {
 		}
 		c.Updates = h.updater
 	}
-	h.live, err = live.New(c)
-	return err
+	if h.live, err = live.New(c); err != nil {
+		return err
+	}
+	if tell != nil {
+		go tell.run(h.ctx, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
+	}
+	return nil
 }
 
 // settled 在第一个窗口出来以后叫：新版算是站住了，引擎这才开始动。
