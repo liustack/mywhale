@@ -303,6 +303,23 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.tap(t, "看房价")
 		d.tap(t, locales.CommonEdit())
 	})
+	routine("routine-new-reminder", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, locales.RoutineAdd())
+		d.click(t, locales.RoutineReminder())
+	})
+	routine("routine-new-wait", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, locales.RoutineAdd())
+		d.tap(t, locales.RoutineFormWhen())
+		if err := d.ChooseMenuItem(locales.RoutineOnFolder()); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+		d.click(t, locales.RoutineFormSingle())
+		d.tap(t, locales.RoutineFormLatest())
+		if err := d.ChooseMenuItem(locales.RoutineUntilThen()); err != nil {
+			t.Fatal(err)
+		}
+	})
 	for name, rhythm := range map[string]func() string{
 		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
 		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,

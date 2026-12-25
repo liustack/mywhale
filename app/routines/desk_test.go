@@ -226,7 +226,77 @@ func TestAReminderIsNotWork(t *testing.T) {
 	}
 }
 
-// 只等一次和最晚时间表单里没有格子，改别的不能把它们弄丢。
+// 手工建提醒：换成提醒以后不问花多少、错过了怎么办，也盯不了文件夹。之前选过的那些不带进去。
+func TestNewReminder(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Tokyo, 992, nil) // 旁边那一页也是提醒
+	tap(t, tt, "新建例行任务")
+	tt.Type("房东")
+	choose(t, tt, "一次最多", "50 万 token")
+	choose(t, tt, "错过了", "1 小时以内补一次")
+	choose(t, tt, "什么时候", "文件夹里有变化")
+	tap(t, tt, "提醒")
+	for _, not := range []string{"要它做的", "一次最多", "选文件夹…", "只要一次"} {
+		if tt.HasText(not) {
+			t.Errorf("新建提醒问了「%s」", not)
+		}
+	}
+	for _, a := range tt.AccessAll() {
+		if strings.HasPrefix(a.Name, "错过了，") && a.Role == ui.RoleButton {
+			t.Error("新建提醒问了错过了怎么办")
+		}
+	}
+	tap(t, tt, "提醒什么")
+	tt.Type("给房东打电话")
+	tap(t, tt, "创建")
+	want := routines.Spec{Title: "房东", Remind: "给房东打电话", Trigger: routines.Trigger{Cron: "0 9 * * *"}}
+	if len(b.made) != 1 || b.made[0] != want {
+		t.Errorf("建的是 %+v，应当是 %+v", b.made, want)
+	}
+}
+
+// 只等一次和最晚时间一层层露出来：盯文件夹才问只要一次，只要一次才问最晚，最晚可以不填。
+func TestNewWatchForOneTime(t *testing.T) {
+	for name, c := range map[string]struct {
+		until bool
+		want  time.Time
+	}{"一直等": {}, "等到": {true, time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}} {
+		t.Run(name, func(t *testing.T) {
+			b := &book{}
+			tt, _ := stand(t, b, fake.Main, report, nil)
+			tap(t, tt, "新建例行任务")
+			tt.Type("合同")
+			tap(t, tt, "要它做的")
+			tt.Type("看金额")
+			if tt.HasText("只要一次") {
+				t.Error("按时间的不该问只要一次")
+			}
+			choose(t, tt, "什么时候", "文件夹里有变化")
+			tap(t, tt, "选文件夹…")
+			for range 200 { // 系统窗口在别的协程里
+				time.Sleep(time.Millisecond)
+				tt.Frame()
+			}
+			if tt.HasText("最晚") {
+				t.Error("没说只要一次，不该问最晚")
+			}
+			tap(t, tt, "只要一次")
+			if !tt.HasText("一直等") {
+				t.Errorf("最晚没有先空着：%q", tt.Texts())
+			}
+			if c.until {
+				choose(t, tt, "最晚", "等到")
+			}
+			tap(t, tt, "创建")
+			want := routines.Trigger{Folder: "/Users/me/文稿/发票", Once: true, Until: c.want}
+			if len(b.made) != 1 || b.made[0].Trigger != want {
+				t.Errorf("建的是 %+v，应当是 %+v", b.made, want)
+			}
+		})
+	}
+}
+
+// 改别的，只等一次和最晚时间不能丢。
 func TestEditingKeepsHowLongToWait(t *testing.T) {
 	const bills = 971
 	b := &book{}

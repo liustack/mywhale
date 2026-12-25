@@ -13135,6 +13135,128 @@ func (msgs Messages) RoutineFormWhatHint() string {
 	return Catalog.Format(msgs.locale, "routineFormWhatHint", nil)
 }
 
+// RoutineFormKind says "Type"
+// in the language the app shows.
+//
+// Label of a field in the window for a routine: whether the whale does
+// something, or the user is only reminded.
+func RoutineFormKind() string {
+	return Catalog.Say("routineFormKind", nil)
+}
+
+// RoutineFormKind says "Type"
+// in the language of msgs.
+//
+// Label of a field in the window for a routine: whether the whale does
+// something, or the user is only reminded.
+func (msgs Messages) RoutineFormKind() string {
+	return Catalog.Format(msgs.locale, "routineFormKind", nil)
+}
+
+// RoutineFormWork says "Work"
+// in the language the app shows.
+//
+// One of the two types: the whale does something. The other is
+// routineReminder.
+func RoutineFormWork() string {
+	return Catalog.Say("routineFormWork", nil)
+}
+
+// RoutineFormWork says "Work"
+// in the language of msgs.
+//
+// One of the two types: the whale does something. The other is
+// routineReminder.
+func (msgs Messages) RoutineFormWork() string {
+	return Catalog.Format(msgs.locale, "routineFormWork", nil)
+}
+
+// RoutineFormRemind says "Remind of"
+// in the language the app shows.
+//
+// Label of the field for what a reminder says to the user.
+func RoutineFormRemind() string {
+	return Catalog.Say("routineFormRemind", nil)
+}
+
+// RoutineFormRemind says "Remind of"
+// in the language of msgs.
+//
+// Label of the field for what a reminder says to the user.
+func (msgs Messages) RoutineFormRemind() string {
+	return Catalog.Format(msgs.locale, "routineFormRemind", nil)
+}
+
+// RoutineFormSingle says "Just once"
+// in the language the app shows.
+//
+// Label of a switch, for a routine that watches a folder: it ends with the
+// first files.
+func RoutineFormSingle() string {
+	return Catalog.Say("routineFormSingle", nil)
+}
+
+// RoutineFormSingle says "Just once"
+// in the language of msgs.
+//
+// Label of a switch, for a routine that watches a folder: it ends with the
+// first files.
+func (msgs Messages) RoutineFormSingle() string {
+	return Catalog.Format(msgs.locale, "routineFormSingle", nil)
+}
+
+// RoutineFormLatest says "Wait"
+// in the language the app shows.
+//
+// Label of a field that comes with “Just once”. Its choices are
+// routineNoEnd and routineUntilThen.
+func RoutineFormLatest() string {
+	return Catalog.Say("routineFormLatest", nil)
+}
+
+// RoutineFormLatest says "Wait"
+// in the language of msgs.
+//
+// Label of a field that comes with “Just once”. Its choices are
+// routineNoEnd and routineUntilThen.
+func (msgs Messages) RoutineFormLatest() string {
+	return Catalog.Format(msgs.locale, "routineFormLatest", nil)
+}
+
+// RoutineNoEnd says "As long as it takes"
+// in the language the app shows.
+//
+// How long to wait for files: without an end.
+func RoutineNoEnd() string {
+	return Catalog.Say("routineNoEnd", nil)
+}
+
+// RoutineNoEnd says "As long as it takes"
+// in the language of msgs.
+//
+// How long to wait for files: without an end.
+func (msgs Messages) RoutineNoEnd() string {
+	return Catalog.Format(msgs.locale, "routineNoEnd", nil)
+}
+
+// RoutineUntilThen says "Until"
+// in the language the app shows.
+//
+// How long to wait for files: a day and a time follow in fields of their
+// own.
+func RoutineUntilThen() string {
+	return Catalog.Say("routineUntilThen", nil)
+}
+
+// RoutineUntilThen says "Until"
+// in the language of msgs.
+//
+// How long to wait for files: a day and a time follow in fields of their
+// own.
+func (msgs Messages) RoutineUntilThen() string {
+	return Catalog.Format(msgs.locale, "routineUntilThen", nil)
+}
+
 // RoutineFormWhen says "When"
 // in the language the app shows.
 //

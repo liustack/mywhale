@@ -4621,6 +4621,34 @@
   "@routineFormWhatHint": {
     "description": "Placeholder."
   },
+  "routineFormKind": "Type",
+  "@routineFormKind": {
+    "description": "Label of a field in the window for a routine: whether the whale does something, or the user is only reminded."
+  },
+  "routineFormWork": "Work",
+  "@routineFormWork": {
+    "description": "One of the two types: the whale does something. The other is routineReminder."
+  },
+  "routineFormRemind": "Remind of",
+  "@routineFormRemind": {
+    "description": "Label of the field for what a reminder says to the user."
+  },
+  "routineFormSingle": "Just once",
+  "@routineFormSingle": {
+    "description": "Label of a switch, for a routine that watches a folder: it ends with the first files."
+  },
+  "routineFormLatest": "Wait",
+  "@routineFormLatest": {
+    "description": "Label of a field that comes with “Just once”. Its choices are routineNoEnd and routineUntilThen."
+  },
+  "routineNoEnd": "As long as it takes",
+  "@routineNoEnd": {
+    "description": "How long to wait for files: without an end."
+  },
+  "routineUntilThen": "Until",
+  "@routineUntilThen": {
+    "description": "How long to wait for files: a day and a time follow in fields of their own."
+  },
   "routineFormWhen": "When",
   "@routineFormWhen": {
     "description": "Label of a choice."
