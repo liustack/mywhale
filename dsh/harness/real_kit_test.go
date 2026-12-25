@@ -272,3 +272,37 @@ func TestRealKitIsLoadedAgain(t *testing.T) {
 		t.Error("the long task did not move the one file that was to go")
 	}
 }
+
+// The user answers a reminder that came up by itself, without saying what it was
+// about. The whale has to know, and to know what time it is.
+func TestRealKitKnowsWhatItRemindedOf(t *testing.T) {
+	p := realPod(t, 10*time.Minute)
+	p.whale("小鲸")
+	id := p.whale("小蓝")
+	r, err := p.CreateRoutine(p.ctx, id, engine.RoutineSpec{Title: "房东", Remind: "给房东打电话说水管的事", Trigger: engine.RoutineTrigger{At: p.clock.Now().Add(2 * time.Hour)}})
+	p.must(err)
+	p.forward(time.Until(r.Trigger.At) + time.Second)
+	p.until("the reminder came", func() bool {
+		all, err := p.RoutineRuns(p.ctx, r.ID)
+		p.must(err)
+		return len(all) == 1 && !all[0].EndedAt.IsZero()
+	})
+	p.forward(5 * time.Minute)
+
+	asked := p.clock.Now()
+	s := p.after(p.say(id, "再过一小时提醒我一次"))
+	rs, err := p.Routines(p.ctx, id)
+	p.must(err)
+	right := 0
+	for _, x := range rs { // another one, or the old one at another time
+		in := x.Trigger.At.Sub(asked)
+		t.Logf("#%d %q, paused %v, in %v: %s%s", x.ID, x.Title, x.Paused, in.Round(time.Second), x.Remind, x.Prompt)
+		if !x.Paused && strings.Contains(x.Remind, "房东") && in > 55*time.Minute && in < 65*time.Minute {
+			right++
+		}
+	}
+	t.Logf("loaded %s, called %s, asked %v, said:\n%s", list(s.loaded), list(s.called), s.asked, s.said)
+	if right != 1 {
+		t.Errorf("%d reminders about the landlord in an hour, want 1", right)
+	}
+}

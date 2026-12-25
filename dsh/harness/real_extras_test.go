@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -60,7 +61,23 @@ type pod struct {
 	root string
 	d    *sql.DB
 	*engine.Engine
-	key int
+	key   int
+	clock fastClock
+}
+
+// fastClock is the clock of the machine, put forward by hand. Timers go on as
+// they are, so whoever does that says Woke, as after a sleep.
+type fastClock struct {
+	engine.RealClock
+	ahead *atomic.Int64
+}
+
+func (c fastClock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
+
+// forward lets time pass.
+func (p *pod) forward(d time.Duration) {
+	p.clock.ahead.Add(int64(d))
+	p.Woke()
 }
 
 func realPod(t *testing.T, limit time.Duration) *pod {
@@ -86,7 +103,7 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 			t.Fatal(err)
 		}
 	}
-	p := &pod{t: t, ctx: within(t, limit), root: root}
+	p := &pod{t: t, ctx: within(t, limit), root: root, clock: fastClock{ahead: &atomic.Int64{}}}
 	d, err := db.Open(p.ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +129,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Clock: p.clock,
 	})
 	if err != nil {
 		p.t.Fatal(err)
