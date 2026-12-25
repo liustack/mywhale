@@ -9,7 +9,8 @@
 //	drive find    <pid> <name>            the same, only what holds this name
 //	drive press   <pid> <name>            as a screen reader does, -n takes the nth of that name (from 1)
 //	drive set     <pid> <name> <text>     gives a text field this text
-//	drive menu    <pid> <menu> <item>     chooses from the menu bar
+//	drive focus   <pid> <name>            moves the focus there, as leaving a field makes it count
+//	drive menu    <pid> <menu> <item>     chooses from the menu bar, or lists it
 //	drive size    <pid> <w> <h>
 //	drive shot    <pid> <file>
 //
@@ -309,14 +310,24 @@ case "press":
 case "set":
     guard args.count == 2 else { fail("set <name> <text>") }
     done(AXUIElementSetAttributeValue(one(args[0]).element, kAXValueAttribute as CFString, args[1] as CFString), "set")
+case "focus":
+    done(AXUIElementSetAttributeValue(one(args[0]).element, kAXFocusedAttribute as CFString, true as CFBoolean), "focus")
 case "menu":
     guard let bar = read(app, kAXMenuBarAttribute) else { fail("no menu bar") }
     var at = bar as! AXUIElement
+    // The items of a menu lie in an AXMenu below its title.
+    func items(_ e: AXUIElement) -> [AXUIElement] {
+        (read(e, kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { text($0, kAXRoleAttribute) == kAXMenuRole ? read($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] : [$0] }
+    }
     for want in args {
-        // The items of a menu lie in an AXMenu below its title.
-        let lies = (read(at, kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { text($0, kAXRoleAttribute) == kAXMenuRole ? read($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] : [$0] }
-        guard let next = lies.first(where: { text($0, kAXTitleAttribute) == want }) else { fail("no \"\(want)\" among: " + lies.map { text($0, kAXTitleAttribute) }.joined(separator: ", ")) }
+        guard let next = items(at).first(where: { text($0, kAXTitleAttribute) == want }) else { fail("no \"\(want)\" among: " + items(at).map { text($0, kAXTitleAttribute) }.joined(separator: ", ")) }
         at = next
+    }
+    // Pressing the title of a menu would open it and leave it open.
+    let below = items(at)
+    if !below.isEmpty {
+        print(below.map { text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }.joined(separator: "\n"))
+        break
     }
     guard (read(at, kAXEnabledAttribute) as? Bool) ?? true else { fail("\"\(args.last!)\" is greyed out") }
     done(AXUIElementPerformAction(at, kAXPressAction as CFString), "menu")
