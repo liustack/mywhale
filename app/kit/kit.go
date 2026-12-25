@@ -112,12 +112,23 @@ func iconButton(symbol, label string, size float32, grade theme.Icon, do func())
 	return b
 }
 
+// Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。
+func Recede() s.Attr {
+	active := ui.Current().WindowActive()
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
+		if active.Get() {
+			return 1
+		}
+		return theme.Dimmed
+	}))
+}
+
 // GlassButton 是浮在内容上的工具栏按钮，圆的玻璃底板，和胶囊一样高。
 func GlassButton(symbol, label string, do func()) ui.Element {
 	b := Glass(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), theme.RadiusRound).Style(s.Size(theme.Tool), s.Shrink(0), Tactile)
 	b.Children(func() {
 		Sheen(b, ui.NewSignal(false), func() bool { return false })
-		Icon(symbol, theme.IconTool, theme.Label)
+		Icon(symbol, theme.IconTool, theme.Label).Style(Recede())
 	})
 	return b
 }

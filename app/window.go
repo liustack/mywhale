@@ -319,22 +319,11 @@ func (w *Window) look() {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。
-func (w *Window) recede() s.Attr {
-	active := w.c.WindowActive()
-	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
-		if active.Get() {
-			return 1
-		}
-		return theme.Dimmed
-	}))
-}
-
 // sidebar 是左栏：红绿灯那一行、搜索、等你处理、鲸鱼。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
-			w.recede()).Children(func() {
+			kit.Recede()).Children(func() {
 			kit.Hinted(kit.ToolButton("plus", "新鲸鱼", w.naming.New), "新鲸鱼", ui.Cmd, ui.KeyN)
 		})
 		w.searchBox()
@@ -562,7 +551,7 @@ func (w *Window) folder(left *panel) {
 		}
 		return "展开左栏"
 	}
-	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), w.recede(), s.Dynamic(func() s.Attr {
+	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
 		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open).OnPress(w.held.Set)
@@ -577,7 +566,7 @@ func (w *Window) capsule() {
 		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0))
 	}
 	inside := func(fill func()) {
-		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), w.recede()).Children(fill)
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), kit.Recede()).Children(fill)
 	}
 	open := w.sides[1].open
 	k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
