@@ -31,8 +31,12 @@ func (m monitor) Fix(p health.Problem) error {
 	m.l.mu.Lock()
 	shown, cause := m.l.problem, m.l.cause
 	m.l.mu.Unlock()
-	if p != shown || cause == "" {
-		return opened // 已经不是这个问题了
+	if p != shown { // 点的时候刚好换了问题，照样重试一次
+		for engineSays, as := range problems {
+			if as == p {
+				cause = engineSays
+			}
+		}
 	}
 	return errors.Join(opened, m.l.using(func() error { return m.l.eng.TryAgain(m.l.ctx, cause) }))
 }
