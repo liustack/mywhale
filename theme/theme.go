@@ -408,3 +408,9 @@ var (
 	LensRim   = s.LightDark(s.RGBA(0, 0, 0, 0.32), s.RGBA(0, 0, 0, 0.6))
 	LensShade = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(255, 255, 255, 0.04))
 )
+
+// 右栏推进来的一页。
+const (
+	PageWidth  float32 = 400 // 旁边空着就放宽到多宽
+	RootHeight float32 = 132 // 串顶上那条消息收着时露多高
+)

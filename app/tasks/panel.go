@@ -35,9 +35,6 @@ func Panel(ts *ui.Signal[[]Task], show func(id int64)) {
 					ui.Text(Word(t.Phase)).Style(theme.Note, theme.OneLine)
 				})
 			})
-			if t.Phase == Running && t.Progress >= 0 { // 说不准就不画，空圈看着像还没动
-				kit.Ring(func() float64 { return t.Progress })
-			}
 		})
 	})
 }

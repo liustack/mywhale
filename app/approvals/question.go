@@ -24,6 +24,8 @@ type Replies struct {
 	held   *ui.Signal[map[int64]reply]
 	stop   map[int64]func() bool
 	drafts map[int64]*draft
+	// Given 在你刚答完一个问题时叫，卡片正要收成一行。nil 就不叫。
+	Given func()
 }
 
 type reply struct {
@@ -72,6 +74,9 @@ func (r *Replies) give(id int64, a reply) {
 	now := maps.Clone(r.held.Peek())
 	now[id] = a
 	r.held.Set(now)
+	if r.Given != nil {
+		r.Given()
+	}
 	r.stop[id] = time.AfterFunc(Regret, func() { r.post(func() { r.send(id) }) }).Stop
 }
 
@@ -185,7 +190,18 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 			outcome("", true, q.Ask, said(a.picked, a.own), func() { kit.Button("撤销", kit.Quiet, func() { rs.Undo(q.ID) }) })
 			return
 		}
-		asking(q, rs)
+		kit.Card(func() { asking(q, rs) }).Role(ui.RoleGroup).Label("在问你：" + q.Ask)
+	})
+}
+
+// QuestionPart 是长活卡片里的一个提问，没有自己的底。答了就在原处收成一行，留一会儿能撤。
+func QuestionPart(q Question, rs *Replies) {
+	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
+		if held {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Children(func() { QuestionCard(q, rs, true) })
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label("在问你：" + q.Ask).Children(func() { asking(q, rs) })
 	})
 }
 
@@ -200,58 +216,56 @@ func asking(q Question, rs *Replies) {
 			rs.give(q.ID, reply{own: t})
 		}
 	}
-	kit.Card(func() {
-		kit.Head("questionmark.bubble", theme.Waiting, q.Ask, nil)
-		kit.Rule(theme.MD)
-		for i, o := range q.Options {
-			height := theme.RowTall
-			if o.Detail == "" {
-				height = theme.Row
-			}
-			number := func() {
-				ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary)).AccessHidden(true)
-			}
-			words := func() {
-				kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
-					if o.Detail != "" {
-						ui.Text(o.Detail).Style(theme.Note)
-					}
-				})
-			}
-			var row ui.Element
-			if q.Multi {
-				on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
-				row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
-			} else {
-				row = kit.EntryRadio(height, o.Title, func() { rs.Pick(q, i+1) }, func() { words(); number() })
-			}
-			row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
-				return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))
-			})
-			kit.Rule(theme.Lead)
+	kit.Head("questionmark.bubble", theme.Waiting, q.Ask, nil)
+	kit.Rule(theme.MD)
+	for i, o := range q.Options {
+		height := theme.RowTall
+		if o.Detail == "" {
+			height = theme.Row
 		}
-		typing := ui.NewSignal(false)
-		line := kit.Entry(theme.Row, func() {}, func() {
-			f := ui.TextInput(own).Placeholder("自己写一句").OnSubmit(give).Label("自己写一句").FocusRing(false)
-			f.OnFocus(typing.Set)
-			f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
-				theme.Body, s.PlaceholderColor(theme.Secondary))
-			ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
-				kit.SmallButton("回答", give).Disabled(func() bool { return !wrote() })
+		number := func() {
+			ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary)).AccessHidden(true)
+		}
+		words := func() {
+			kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
+				if o.Detail != "" {
+					ui.Text(o.Detail).Style(theme.Note)
+				}
 			})
-		})
-		// 焦点圈画在整行上，一看就知道这一行能打字。
-		line.Draw(func(p *ui.Painter, r ui.Rect) {
-			if typing.Peek() {
-				p.FocusRing(ui.Rect{X: r.X + theme.XS, Y: r.Y + theme.XS, W: r.W - 2*theme.XS, H: r.H - 2*theme.XS}, theme.RadiusRow)
-			}
-		})
-		ui.Watch(typing.Get, func(bool, bool) { line.Repaint() })
+		}
+		var row ui.Element
 		if q.Multi {
-			kit.Rule(theme.MD)
-			kit.Foot(func() {
-				kit.Button("回答", kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
-			})
+			on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
+			row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
+		} else {
+			row = kit.EntryRadio(height, o.Title, func() { rs.Pick(q, i+1) }, func() { words(); number() })
 		}
-	}).Role(ui.RoleGroup).Label("在问你：" + q.Ask)
+		row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
+			return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))
+		})
+		kit.Rule(theme.Lead)
+	}
+	typing := ui.NewSignal(false)
+	line := kit.Entry(theme.Row, func() {}, func() {
+		f := ui.TextInput(own).Placeholder("自己写一句").OnSubmit(give).Label("自己写一句").FocusRing(false)
+		f.OnFocus(typing.Set)
+		f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
+			theme.Body, s.PlaceholderColor(theme.Secondary))
+		ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
+			kit.SmallButton("回答", give).Disabled(func() bool { return !wrote() })
+		})
+	})
+	// 焦点圈画在整行上，一看就知道这一行能打字。
+	line.Draw(func(p *ui.Painter, r ui.Rect) {
+		if typing.Peek() {
+			p.FocusRing(ui.Rect{X: r.X + theme.XS, Y: r.Y + theme.XS, W: r.W - 2*theme.XS, H: r.H - 2*theme.XS}, theme.RadiusRow)
+		}
+	})
+	ui.Watch(typing.Get, func(bool, bool) { line.Repaint() })
+	if q.Multi {
+		kit.Rule(theme.MD)
+		kit.Foot(func() {
+			kit.Button("回答", kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
+		})
+	}
 }

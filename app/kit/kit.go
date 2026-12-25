@@ -159,6 +159,11 @@ func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 
 // Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
 func Edge(solid func() float32, bottom bool) ui.Element {
+	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas })
+}
+
+// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。
+func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))
 	if bottom {
 		e.Style(s.Bottom(0))
@@ -168,12 +173,13 @@ func Edge(solid func() float32, bottom bool) ui.Element {
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		full := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
 		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W, H: r.H - full.H}
-		from, to := theme.Canvas, theme.Canvas.Alpha(0)
+		ground := ui.Untrack(paper)
+		from, to := ground, ground.Alpha(0)
 		if bottom {
 			full.Y, fade.Y = r.Y+r.H-full.H, r.Y
 			from, to = to, from
 		}
-		p.Fill(full, theme.Canvas, 0)
+		p.Fill(full, ground, 0)
 		p.FillGradient(fade, ui.LinearGradient{From: from, To: to, Angle: 180}, 0)
 	})
 }
