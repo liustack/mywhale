@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -31,16 +32,22 @@ type live struct {
 	who
 	running bool
 	outside bool
-	message int64             // of the chat, that it is answering
-	handoff int64             // the request of another whale it is answering, 0 for none
-	root    int64             // see handoffRow
-	foreign map[string]bool   // calls to other tools that are not over
-	own     map[string]string // calls to ours, and which
+	message int64              // of the chat, that it is answering
+	handoff int64              // the request of another whale it is answering, 0 for none
+	root    int64              // see handoffRow
+	foreign map[string]bool    // calls to other tools that are not over
+	own     map[string]ownCall // calls to ours
+}
+
+// ownCall is a call to one of our tools.
+type ownCall struct {
+	tool string
+	args string // as plain gives them
 }
 
 // open registers a session.
 func (s *sessions) open(id string, l live) {
-	l.foreign, l.own = map[string]bool{}, map[string]string{}
+	l.foreign, l.own = map[string]bool{}, map[string]ownCall{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.byID[id] = &l
@@ -127,7 +134,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 		clear(l.own)
 	case ToolStarted:
 		if name, ours := strings.CutPrefix(w.Tool, ownTools); ours {
-			l.own[w.CallID] = name
+			l.own[w.CallID] = ownCall{name, plain(w.Args)}
 			close(s.called)
 			s.called = make(chan struct{})
 		} else {
@@ -147,34 +154,70 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 }
 
 // using finds the session of a whale that has a call to one of our tools open.
-// When several do at the same moment, the one the model says it is in counts,
-// and it is taken to have read whatever any of them has. again is closed when
-// it is worth another look.
-func (s *sessions) using(c tools.Caller, tool string) (at live, ok bool, again <-chan struct{}) {
+// When several do at the same moment, the one that gave these arguments counts,
+// and among those that gave the same the one the model says it is in. It is
+// taken to have read whatever any of them has. A call that could be from two is
+// from none. again is closed when it is worth another look.
+func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, again <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var all []*live
+	var all, alike []*live
 	outside := false
 	for _, l := range s.byID {
 		if l.whale != c.WhaleID {
 			continue
 		}
-		for _, name := range l.own {
-			if name == tool {
-				all = append(all, l)
-				outside = outside || l.outside
-				break
+		uses, gave := false, false
+		for _, k := range l.own {
+			if k.tool == tool {
+				uses, gave = true, gave || k.args == args
 			}
 		}
-	}
-	for _, l := range all {
-		if len(all) == 1 || l.task == c.TaskID {
-			at = *l
-			at.outside = outside
-			return at, true, s.called
+		if uses {
+			all = append(all, l)
+			outside = outside || l.outside
+		}
+		if gave {
+			alike = append(alike, l)
 		}
 	}
-	return live{}, false, s.called
+	if len(all) > 1 {
+		all = alike
+	}
+	if len(all) > 1 {
+		all = slices.DeleteFunc(all, func(l *live) bool { return l.task != c.TaskID })
+	}
+	if len(all) != 1 {
+		return live{}, false, s.called
+	}
+	at = *all[0]
+	at.outside = outside
+	return at, true, s.called
+}
+
+// plain writes arguments the one way that two copies of them share.
+func plain(args json.RawMessage) string {
+	var v any
+	if json.Unmarshal(args, &v) != nil {
+		return string(args)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // it was JSON
+	}
+	return string(out)
+}
+
+// hasThread says whether any thread of a whale has a session.
+func (s *sessions) hasThread(whaleID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.byID {
+		if l.whale == whaleID && l.thread != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // signalLag is how far the signal of a call may be behind the call itself.
@@ -187,7 +230,7 @@ func (e *Engine) locate(ctx context.Context, c tools.Caller, tool string) (live,
 	late, cancel := e.timeout(signalLag)
 	defer cancel()
 	for {
-		at, ok, again := e.sessions.using(c, tool)
+		at, ok, again := e.sessions.using(c, tool, plain(tools.Arguments(ctx)))
 		if ok {
 			return at, nil
 		}
@@ -209,6 +252,6 @@ func (e *Engine) evidence(ctx context.Context, c tools.Caller, tool string) (mem
 	if err == outOfTurn {
 		return ev, nil
 	}
-	ev.Task, ev.MessageID, ev.ExternalSeen = at.task, at.message, at.outside
+	ev.Task, ev.Thread, ev.MessageID, ev.ExternalSeen = at.task, at.thread, at.message, at.outside
 	return ev, err
 }

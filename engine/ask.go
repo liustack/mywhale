@@ -43,7 +43,7 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, false) })
 		return
 	}
-	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, ThreadID: c.thread, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
 	k := t.calls[w.CallID]
 	if k != nil && k.tool == w.Tool {
 		n.Args, n.Detail = k.args, k.args
@@ -86,7 +86,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		if err != nil {
 			panic(err) // only strings
 		}
-		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, ThreadID: c.thread, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
 		for _, choice := range q.Choices {
 			n.Choices = append(n.Choices, choice.Label)
 		}
@@ -192,7 +192,11 @@ func (c *conversation) pendingAsks() []int64 {
 
 // expireAsks is for when dsh is gone and with it whoever waited for an answer.
 func (c *conversation) expireAsks() {
-	expired, err := c.e.approvals.ExpireTask(c.e.ctx, c.whale, c.who().task)
+	expire, id := c.e.approvals.ExpireTask, c.who().task
+	if c.thread != 0 {
+		expire, id = c.e.approvals.ExpireThread, c.thread
+	}
+	expired, err := expire(c.e.ctx, c.whale, id)
 	c.check(err)
 	ids := c.pendingAsks()
 	for _, id := range ids {
@@ -220,8 +224,8 @@ func (c *conversation) dropQuestions(g *questions, as AskStatus) {
 	}
 }
 
-// onAsk runs f on the goroutine of the chat or the long task a request belongs
-// to.
+// onAsk runs f on the goroutine of the chat, the thread or the long task a
+// request belongs to.
 func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r approval.Request) error) error {
 	r, err := e.approvals.Get(ctx, id)
 	if err != nil {
@@ -239,7 +243,7 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 	if r.TaskID != 0 && !r.Standing {
 		return e.onTask(ctx, r.TaskID, decide)
 	}
-	c, err := e.conversation(r.WhaleID)
+	c, err := e.talk(ctx, r.WhaleID, r.ThreadID)
 	if err != nil {
 		return err
 	}
@@ -284,7 +288,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 
 // cardChanged tells of the card of a request that is settled already.
 func (c *conversation) cardChanged(r approval.Request) {
-	var thread int64
+	thread := c.thread
 	if c.work != nil {
 		thread = c.work.card
 	}

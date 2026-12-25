@@ -40,6 +40,7 @@ type Notification struct {
 	WhaleID   int64
 	MessageID int64
 	TaskID    int64
+	ThreadID  int64 // the message whose thread it is in, 0 for the chat
 }
 
 // Notifier shows notifications. The engine calls it from one goroutine at a
@@ -184,7 +185,7 @@ func (n *notifications) show(kind NotificationKind) {
 	out := left[len(left)-1].Notification
 	out.Count, out.Title = len(left), names[out.WhaleID]
 	if len(left) > 1 {
-		out.MessageID, out.TaskID = 0, 0
+		out.MessageID, out.TaskID, out.ThreadID = 0, 0, 0
 		var lines []string
 		for _, h := range left {
 			line := oneLine(h.Text)
@@ -229,7 +230,7 @@ func (c *conversation) needsUser(r approval.Request, message int64) {
 		text = (&call{tool: r.Tool, args: json.RawMessage(r.Detail)}).String()
 	}
 	c.e.notices.tell(heads{ask: r.ID, Notification: Notification{
-		Kind: NotifyNeedsYou, Text: cut(oneLine(text), 200), WhaleID: r.WhaleID, TaskID: r.TaskID, MessageID: message,
+		Kind: NotifyNeedsYou, Text: cut(oneLine(text), 200), WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, MessageID: message,
 	}})
 }
 

@@ -75,7 +75,8 @@ type Config struct {
 	// is this old.
 	ErrorsBeforeNew int
 	SessionAge      time.Duration
-	RecentChars     int // of the last messages, told to a new session
+	ThreadIdle      time.Duration // before the session of a thread is closed until it is needed
+	RecentChars     int           // of the last messages, told to a new session
 
 	ProfileChars int // of memories always in view, about the user
 	WhaleChars   int // and of each whale
@@ -112,6 +113,7 @@ func (c Config) withDefaults() Config {
 	c.ContextTokens = cmp.Or(c.ContextTokens, 200_000)
 	c.ErrorsBeforeNew = cmp.Or(c.ErrorsBeforeNew, 3)
 	c.SessionAge = cmp.Or(c.SessionAge, 14*24*time.Hour)
+	c.ThreadIdle = cmp.Or(c.ThreadIdle, 30*time.Minute)
 	c.RecentChars = cmp.Or(c.RecentChars, 8000)
 	c.ProfileChars = cmp.Or(c.ProfileChars, 1500)
 	c.WhaleChars = cmp.Or(c.WhaleChars, 6000)
@@ -159,8 +161,10 @@ type Engine struct {
 	statuses sync.Map // whale to Status
 	// workStates is long task to workState, for as long as it is in memory.
 	workStates sync.Map
-	chatsAt    sync.Map // whale to chatAt
-	busy       busyNote
+	// threadStates is the message a thread is under to threadState, likewise.
+	threadStates sync.Map
+	chatsAt      sync.Map // who to chatAt
+	busy         busyNote
 
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
@@ -170,6 +174,7 @@ type Engine struct {
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
 	works   map[int64]*conversation // by number of the long task
+	threads map[int64]*conversation // by the message they are under
 	tokens  map[int64]string
 	begun   bool // Start was called
 	started bool // and all is running
@@ -187,7 +192,7 @@ func New(cfg Config) (*Engine, error) {
 	cfg = cfg.withDefaults()
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
-		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, threads: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
 		settingMu: newLock(), handing: newLock(), starting: newLock(),
 		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
@@ -289,8 +294,10 @@ func (e *Engine) setGoing() error {
 		return ErrClosed
 	}
 	e.started = true
-	for _, c := range e.byWhale {
-		e.running.Go(c.run)
+	for _, all := range []map[int64]*conversation{e.byWhale, e.threads} {
+		for _, c := range all {
+			e.running.Go(c.run)
+		}
 	}
 	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run} {
 		e.running.Go(f)
@@ -326,7 +333,7 @@ func (e *Engine) Close() error {
 			c.close()
 			<-c.done
 		}
-		for _, c := range e.pod() {
+		for _, c := range append(e.chats(0), e.pod()...) {
 			c.post(c.keepReply)
 			c.close()
 		}
@@ -340,7 +347,7 @@ func (e *Engine) Close() error {
 	}
 	e.letSleep()
 	errs = append(errs, e.tools.Close())
-	for _, c := range e.pod() {
+	for _, c := range append(e.chats(0), e.pod()...) {
 		if started {
 			<-c.done
 		}
@@ -415,14 +422,19 @@ func (e *Engine) conversation(whaleID int64) (*conversation, error) {
 func (e *Engine) of(w who) *conversation {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if w.task != 0 {
+	switch {
+	case w.task != 0:
 		return e.works[w.task]
+	case w.thread != 0:
+		return e.threads[w.thread]
 	}
 	return e.byWhale[w.whale]
 }
 
-// everyone gives the chats, and the long tasks after them.
-func (e *Engine) everyone() []*conversation { return append(e.pod(), e.workers(0)...) }
+// everyone gives the chats, their threads after them, and then the long tasks.
+func (e *Engine) everyone() []*conversation {
+	return slices.Concat(e.pod(), e.chats(0), e.workers(0))
+}
 
 func (e *Engine) isOpen() bool {
 	e.mu.Lock()
@@ -430,7 +442,7 @@ func (e *Engine) isOpen() bool {
 	return e.started && !e.closed
 }
 
-// pod gives the conversations in the order of their whales.
+// pod gives the chats in the order of their whales.
 func (e *Engine) pod() []*conversation {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -470,7 +482,7 @@ func (e *Engine) toolsConnected(whaleID int64, connected bool) {
 	}
 	e.health.clear(whaleID, NoMemory)
 	if c, err := e.conversation(whaleID); err == nil {
-		for _, c := range append(e.workers(whaleID), c) {
+		for _, c := range slices.Concat(e.workers(whaleID), e.chats(whaleID), []*conversation{c}) {
 			c.post(c.next)
 		}
 	}

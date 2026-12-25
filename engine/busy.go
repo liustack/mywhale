@@ -30,6 +30,7 @@ type BusyReason struct {
 	WhaleID   int64
 	TaskID    int64 // 0 unless it is a long task
 	RoutineID int64 // 0 unless it is a routine about to run
+	ThreadID  int64 // 0 unless it is in the thread under a message
 	// ForUser says that it waits for the user, and may do so for long.
 	ForUser bool
 	Text    string // for the user, such as "小蓝正在做「整理发票」"
@@ -64,10 +65,19 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 	})
 	slices.SortFunc(out.Reasons, func(a, b BusyReason) int { return cmp.Compare(a.TaskID, b.TaskID) })
 	for _, w := range all {
-		if at, ok := e.chatsAt.Load(w.ID); ok && at != atRest {
+		if at, ok := e.chatsAt.Load(who{whale: w.ID}); ok && at != atRest {
 			out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, ForUser: at == atAsking, Text: w.Name + string(at.(chatAt))})
 		}
 	}
+	var aside []BusyReason
+	e.chatsAt.Range(func(k, v any) bool {
+		if w, at := k.(who), v.(chatAt); w.thread != 0 && at != atRest {
+			aside = append(aside, BusyReason{WhaleID: w.whale, ThreadID: w.thread, ForUser: at == atAsking, Text: names[w.whale] + "在消息串里" + string(at)})
+		}
+		return true
+	})
+	slices.SortFunc(aside, func(a, b BusyReason) int { return cmp.Compare(a.ThreadID, b.ThreadID) })
+	out.Reasons = append(out.Reasons, aside...)
 	now := e.now()
 	if near, err := e.routines.UpcomingWithin(ctx, now, soon); err != nil {
 		return out, err

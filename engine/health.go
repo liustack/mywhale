@@ -130,7 +130,7 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 	default:
 		e.keeper.retry()
 	}
-	for _, c := range e.pod() {
+	for _, c := range e.everyone() {
 		c.post(func() { c.pickUp(p) })
 	}
 	return nil

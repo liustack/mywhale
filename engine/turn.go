@@ -96,7 +96,7 @@ func (l *liveText) drop(id int64) {
 // handle takes in one signal of dsh about the main session.
 func (c *conversation) handle(session string, what What) {
 	defer c.publish()
-	if c.session == nil || c.session.SessionID != session || c.work != nil && c.work.closed {
+	if c.session == nil || c.session.SessionID != session || c.over || c.work != nil && c.work.closed {
 		return // the last words of a session that was replaced
 	}
 	switch w := what.(type) {
@@ -137,7 +137,7 @@ func (c *conversation) handle(session string, what What) {
 				c.next()
 				return
 			}
-			c.aftermath = c.round == nil
+			c.aftermath = c.round == nil && c.thread == 0
 		}
 		return
 	case JobStarted:
@@ -175,7 +175,7 @@ func (c *conversation) handle(session string, what What) {
 	case ThinkingGrew:
 		t.hears(w.Text)
 		if !t.hidden {
-			c.e.events.emit(Event{Kind: ThoughtGrew, WhaleID: c.whale, TaskID: c.who().task, Text: w.Text})
+			c.e.events.emit(grew(c.event(ThoughtGrew), 0, w.Text, 0))
 		}
 	case ToolStarted:
 		c.toolStarted(t, w)
@@ -196,6 +196,11 @@ func (c *conversation) handle(session string, what What) {
 	case TurnEnded:
 		c.turnEnded(t, w)
 	}
+}
+
+func grew(e Event, message int64, text string, from int) Event {
+	e.MessageID, e.Text, e.From = message, text, from
+	return e
 }
 
 func (c *conversation) turnStarted(w TurnStarted) {
@@ -249,7 +254,7 @@ func (c *conversation) textGrew(t *turn, text string) {
 	from := len(r.text)
 	r.text += text
 	c.e.live.set(r.id, r.text)
-	c.e.events.emit(Event{Kind: ReplyGrew, WhaleID: c.whale, TaskID: c.who().task, MessageID: r.id, Text: text, From: from})
+	c.e.events.emit(grew(c.event(ReplyGrew), r.id, text, from))
 	c.saveLater(r)
 }
 
@@ -411,6 +416,9 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		}
 	}
 	c.showMemories()
+	if c.work == nil && c.thread == 0 && !t.hidden {
+		c.markTurn(w.Mark)
+	}
 	if s := c.stopping; s != nil {
 		s.ended = append(s.ended, t)
 	}
@@ -578,7 +586,7 @@ func (c *conversation) within(attended bool, err error) {
 			c.check(err)
 			n := Notice{Kind: NoticeOverLimit, Over: &today}
 			c.notice(n, "")
-			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: noticeText(n), WhaleID: c.whale}})
+			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: noticeText(n), WhaleID: c.whale, ThreadID: c.thread}})
 		}
 	}
 }
@@ -664,6 +672,7 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		return err
 	}
 	stopped := map[int64]int64{} // whale to its last message cut off
+	aside := map[int64]int64{}   // the same by thread
 	for _, id := range cut.Stopped {
 		m, err := e.whales.Message(ctx, id)
 		if err != nil {
@@ -671,11 +680,13 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		}
 		if m.ThreadID == 0 {
 			stopped[m.WhaleID] = id
+		} else {
+			aside[m.ThreadID] = id
 		}
 	}
 	asks := map[int64][]int64{}
 	for _, r := range lapsed {
-		if r.TaskID == 0 {
+		if r.TaskID == 0 && r.ThreadID == 0 {
 			asks[r.WhaleID] = append(asks[r.WhaleID], r.ID)
 		}
 	}
@@ -699,6 +710,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 			c.notice(Notice{Kind: NoticeLapsed, Asks: ids}, fmt.Sprintf("lapsed-%d", ids[len(ids)-1]))
 		}
 		c.showMemories()
+	}
+	if err := e.reconcileThreads(ctx, aside, lapsed); err != nil {
+		return err
 	}
 	if err := e.reconcileTasks(ctx); err != nil {
 		return err
