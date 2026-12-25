@@ -138,7 +138,7 @@ func TestARunIsReadFromItsRecord(t *testing.T) {
 		{engine.Run{Status: routine.StatusSkippedExpired, Missed: 3}, "info 早报：晚报：错过了 4 次，过了期限，没有补", "info 早报：晚报: Missed 4 times by too long, so it was skipped"},
 		{engine.Run{Status: routine.StatusFailed, Outcome: &engine.Outcome{Phase: task.Failed, Summary: "no"}}, "error 早报：晚报：没做成：no", "error 早报：晚报: Didn’t work out: no"},
 		{engine.Run{Status: routine.StatusOverCap, Outcome: over}, "error 早报：晚报：今天没人看着时的花费到上限了，先停下。用了 60 token，上限 50 token。花在：",
-			"error 早报：晚报: Today’s limit for whales working on their own is reached, so work is on hold. Used 60 tokens, with a limit of 50 tokens. It went to: "},
+			"error 早报：晚报: Today’s limit for whales working on their own is reached, so work is on hold. Used 60 tokens (limit 50 tokens): "},
 	} {
 		c.r.Title, c.r.DueAt = "早报：晚报", due // 名字里带着冒号，也不会拆错
 		both(t, string(c.r.Status), func() string {

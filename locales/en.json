@@ -935,15 +935,6 @@
   "@handDraftFailed": {
     "description": "State of a skill the whale failed to write."
   },
-  "handDraftFailedWhy": "Not written: {reason}",
-  "@handDraftFailedWhy": {
-    "description": "The same with the reason.",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "handDraftDrop": "Discard",
   "@handDraftDrop": {
     "description": "Menu item that throws a draft away."
@@ -1256,10 +1247,6 @@
   "settingsLabel": "Settings",
   "@settingsLabel": {
     "description": "VoiceOver name of the list of pages in the Settings window."
-  },
-  "settingsTrouble": "needs attention",
-  "@settingsTrouble": {
-    "description": "VoiceOver reads this after the name of a page of Settings on which something is wrong."
   },
   "settingsGeneral": "General",
   "@settingsGeneral": {
@@ -4525,15 +4512,6 @@
   "@inboxGoThread": {
     "description": "The same, when it is about a thread."
   },
-  "inboxStuck": "Stuck: {line}",
-  "@inboxStuck": {
-    "description": "VoiceOver name of a card about a whale that can’t go on.",
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
   "inboxWaiting": "Waiting for you: {line}",
   "@inboxWaiting": {
     "description": "VoiceOver name of the card of a whale that needs something from the user. line says what.",
@@ -5355,18 +5333,6 @@
       }
     }
   },
-  "memoryKindFact": "Fact",
-  "@memoryKindFact": {
-    "description": "Kind of a memory."
-  },
-  "memoryKindAgreement": "Agreement",
-  "@memoryKindAgreement": {
-    "description": "Kind of a memory."
-  },
-  "memoryKindCorrection": "Correction",
-  "@memoryKindCorrection": {
-    "description": "Kind of a memory."
-  },
   "cleanupTitle": "{name}’s Cleanup History",
   "@cleanupTitle": {
     "description": "Title of the dialog. name is the whale.",
@@ -5930,7 +5896,7 @@
   "@noticeTooLong": {
     "description": "Below an answer. A button lets it go on."
   },
-  "noticeOverDay": "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
+  "noticeOverDay": "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverDay": {
     "description": "In the chat. used and limit are amounts with their unit, parts a list of noticeOverPart.",
     "placeholders": {
@@ -5945,7 +5911,7 @@
       }
     }
   },
-  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
+  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {
     "description": "As above.",
     "placeholders": {
@@ -5960,7 +5926,7 @@
       }
     }
   },
-  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}",
+  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverRun": {
     "description": "As above.",
     "placeholders": {

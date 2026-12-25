@@ -43,7 +43,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.shows(locales.OutcomeStopped("Clean"))
 			d.shoot("live-talk-" + tag)
 		})
-		screen("live-list", theme.WindowHeight, func(r *rig) int64 { // 停了的，等你批准的，在等别的鲸鱼的
+		screen("live-list", theme.WindowHeight, func(r *rig) int64 { // 停了的，等你批准的
 			id, other, third := r.NewWhale("Blue", ""), r.NewWhale("Bai", ""), r.NewWhale("Coral", "")
 			r.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Hour) })
 			r.send(other, "Go on")

@@ -2953,22 +2953,6 @@ func (msgs Messages) HandDraftFailed() string {
 	return Catalog.Format(msgs.locale, "handDraftFailed", nil)
 }
 
-// HandDraftFailedWhy says "Not written: {reason}"
-// in the language the app shows.
-//
-// The same with the reason.
-func HandDraftFailedWhy(reason string) string {
-	return Catalog.Say("handDraftFailedWhy", map[string]any{"reason": reason})
-}
-
-// HandDraftFailedWhy says "Not written: {reason}"
-// in the language of msgs.
-//
-// The same with the reason.
-func (msgs Messages) HandDraftFailedWhy(reason string) string {
-	return Catalog.Format(msgs.locale, "handDraftFailedWhy", map[string]any{"reason": reason})
-}
-
 // HandDraftDrop says "Discard"
 // in the language the app shows.
 //
@@ -4015,24 +3999,6 @@ func SettingsLabel() string {
 // VoiceOver name of the list of pages in the Settings window.
 func (msgs Messages) SettingsLabel() string {
 	return Catalog.Format(msgs.locale, "settingsLabel", nil)
-}
-
-// SettingsTrouble says "needs attention"
-// in the language the app shows.
-//
-// VoiceOver reads this after the name of a page of Settings on which
-// something is wrong.
-func SettingsTrouble() string {
-	return Catalog.Say("settingsTrouble", nil)
-}
-
-// SettingsTrouble says "needs attention"
-// in the language of msgs.
-//
-// VoiceOver reads this after the name of a page of Settings on which
-// something is wrong.
-func (msgs Messages) SettingsTrouble() string {
-	return Catalog.Format(msgs.locale, "settingsTrouble", nil)
 }
 
 // SettingsGeneral says "General"
@@ -13077,22 +13043,6 @@ func (msgs Messages) InboxGoThread() string {
 	return Catalog.Format(msgs.locale, "inboxGoThread", nil)
 }
 
-// InboxStuck says "Stuck: {line}"
-// in the language the app shows.
-//
-// VoiceOver name of a card about a whale that can’t go on.
-func InboxStuck(line string) string {
-	return Catalog.Say("inboxStuck", map[string]any{"line": line})
-}
-
-// InboxStuck says "Stuck: {line}"
-// in the language of msgs.
-//
-// VoiceOver name of a card about a whale that can’t go on.
-func (msgs Messages) InboxStuck(line string) string {
-	return Catalog.Format(msgs.locale, "inboxStuck", map[string]any{"line": line})
-}
-
 // InboxWaiting says "Waiting for you: {line}"
 // in the language the app shows.
 //
@@ -15217,54 +15167,6 @@ func (msgs Messages) MemoryQuote(text string) string {
 	return Catalog.Format(msgs.locale, "memoryQuote", map[string]any{"text": text})
 }
 
-// MemoryKindFact says "Fact"
-// in the language the app shows.
-//
-// Kind of a memory.
-func MemoryKindFact() string {
-	return Catalog.Say("memoryKindFact", nil)
-}
-
-// MemoryKindFact says "Fact"
-// in the language of msgs.
-//
-// Kind of a memory.
-func (msgs Messages) MemoryKindFact() string {
-	return Catalog.Format(msgs.locale, "memoryKindFact", nil)
-}
-
-// MemoryKindAgreement says "Agreement"
-// in the language the app shows.
-//
-// Kind of a memory.
-func MemoryKindAgreement() string {
-	return Catalog.Say("memoryKindAgreement", nil)
-}
-
-// MemoryKindAgreement says "Agreement"
-// in the language of msgs.
-//
-// Kind of a memory.
-func (msgs Messages) MemoryKindAgreement() string {
-	return Catalog.Format(msgs.locale, "memoryKindAgreement", nil)
-}
-
-// MemoryKindCorrection says "Correction"
-// in the language the app shows.
-//
-// Kind of a memory.
-func MemoryKindCorrection() string {
-	return Catalog.Say("memoryKindCorrection", nil)
-}
-
-// MemoryKindCorrection says "Correction"
-// in the language of msgs.
-//
-// Kind of a memory.
-func (msgs Messages) MemoryKindCorrection() string {
-	return Catalog.Format(msgs.locale, "memoryKindCorrection", nil)
-}
-
 // CleanupTitle says "{name}’s Cleanup History"
 // in the language the app shows.
 //
@@ -16995,7 +16897,7 @@ func (msgs Messages) NoticeTooLong() string {
 	return Catalog.Format(msgs.locale, "noticeTooLong", nil)
 }
 
-// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}.…"
+// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // In the chat. used and limit are amounts with their unit, parts a list of
@@ -17004,7 +16906,7 @@ func NoticeOverDay(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used}, with a limit of {limit}.…"
+// NoticeOverDay says "Today’s limit for whales working on their own is reached, so work is on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // In the chat. used and limit are amounts with their unit, parts a list of
@@ -17013,7 +16915,7 @@ func (msgs Messages) NoticeOverDay(used string, limit string, parts string) stri
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -17021,7 +16923,7 @@ func NoticeOverTask(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -17029,7 +16931,7 @@ func (msgs Messages) NoticeOverTask(used string, limit string, parts string) str
 	return Catalog.Format(msgs.locale, "noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
+// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -17037,7 +16939,7 @@ func NoticeOverRun(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverRun", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used}, with a limit of {limit}. It went to: {parts}"
+// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // As above.
