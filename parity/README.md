@@ -75,7 +75,7 @@ swiftc -swift-version 5 -O -o /tmp/drive parity/drive/main.swift
 /tmp/drive shot $pid /tmp/a.png               # 只截它的窗口
 ```
 
-`press`、`set`、`menu` 走读屏软件的那条路，窗口在后面也行，不碰键盘鼠标。只有要验鼠标和按键本身时才用 `click`、`key`、`paste` 和 `scroll`：它们要把窗口带到前面，所以会先等用户的手离开电脑。全部用法在 `drive/main.swift` 开头。
+`press`、`set`、`menu` 走读屏软件的那条路，窗口在后面也行，不碰键盘鼠标。只有要验鼠标和按键本身时才用 `click`、`key`、`paste` 和 `scroll`：它们要把窗口带到前面，所以会先等用户的手离开电脑。鼠标和滚轮用的是用户那一只，用完放回原处，指着的不是这个程序就停下。`focus` 把光标移到一格里，有的框离开了才算填好。全部用法在 `drive/main.swift` 开头。
 
 造的点击为什么会点不动：直接发给一个进程的鼠标事件不带窗口号，系统不替你填，AppKit 收到就扔了。`drive` 自己把号填上，所以点得动，也不会点到别的程序上。
 

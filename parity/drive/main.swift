@@ -1,6 +1,6 @@
 // Drives one program's window from outside, as a user would, and
-// photographs it. Everything but the wheel goes to that process alone, never to
-// whatever is in front, and the user's pointer stays where it is.
+// photographs it. Keys go to that process alone, never to whatever is in front.
+// The mouse is the user's, and is put back where it was.
 //
 // What works while the window is behind others, and disturbs nobody:
 //
@@ -20,7 +20,7 @@
 //
 //	drive raise   <pid>
 //	drive click   <pid> <x> <y> | <name>  -n as above, -right, -double, -hold <s>
-//	drive hover   <pid> <x> <y> | <name>
+//	drive hover   <pid> <x> <y> | <name>  for a second, or -hold <s>
 //	drive drag    <pid> <x> <y> <x> <y>
 //	drive scroll  <pid> <x> <y> <by>      in points, up is positive, -steps <n> splits it
 //	drive key     <pid> <keys>            cmd+shift+i, return, esc, down, 1
@@ -204,16 +204,41 @@ func place(_ s: [String]) -> CGPoint {
 
 let source = CGEventSource(stateID: .privateState)
 
-/// AppKit gives a mouse event to the window it names. One made by
-/// CGEventCreateMouseEvent names none: posted to the whole system the window
-/// server fills it in, posted to a process nobody does, and AppKit drops it.
+/// Where the user had the pointer, once this has taken it.
+var pointer: CGPoint?
+
+/// The mouse is the Mac's own, taken for a moment from a user who has let go of
+/// it. Events for one program alone looked better, but clicks among them get
+/// lost on a second screen, and the wheel never arrives at all.
 func mouse(_ type: CGEventType, _ at: CGPoint, clicks: Int64 = 1, button: CGMouseButton = .left) {
-    guard let over = windows().first(where: { $0.frame.contains(at) }) else { fail("\(at) is in no window of \(pid)") }
+    ours(at)
     guard let ev = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: at, mouseButton: button) else { fail("no event") }
     ev.setIntegerValueField(.mouseEventClickState, value: clicks)
-    ev.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(over.id))
-    ev.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(over.id))
-    ev.postToPid(pid)
+    ev.post(tap: .cghidEventTap)
+}
+
+/// Stops short of touching anybody else's window.
+func ours(_ at: CGPoint) {
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    let top = all.first { w in
+        guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b) else { return false }
+        return (w[kCGWindowLayer as String] as? Int ?? 0) < 24 && (w[kCGWindowAlpha as String] as? Double ?? 1) > 0 && r.contains(at)
+    }
+    guard top?[kCGWindowOwnerPID as String] as? pid_t == pid, frontmost() == pid else {
+        giveBack()
+        fail("something else is at \(at)")
+    }
+    if pointer == nil { pointer = CGEvent(source: nil)?.location }
+}
+
+func frontmost() -> pid_t? {
+    RunLoop.current.run(until: Date().addingTimeInterval(0.002)) // or the workspace never hears of a change
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier
+}
+
+func giveBack() {
+    if let p = pointer { CGWarpMouseCursorPosition(p) }
+    pointer = nil
 }
 
 func click(_ at: CGPoint) {
@@ -334,37 +359,43 @@ case "menu":
 case "click":
     raise()
     click(place(args))
+    giveBack()
 case "hover":
+    raise()
     mouse(.mouseMoved, place(args))
+    wait(option("-hold", 1))
+    giveBack()
 case "drag":
     guard args.count == 4 else { fail("drag <x> <y> <x> <y>") }
     raise()
     let from = place(Array(args[0..<2])), to = place(Array(args[2..<4]))
     mouse(.mouseMoved, from)
+    wait(0.05)
     mouse(.leftMouseDown, from)
     for i in 1...20 {
         wait(0.016)
-        mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * Double(i) / 20, y: from.y + (to.y - from.y) * Double(i) / 20))
+        let at = CGPoint(x: from.x + (to.x - from.x) * Double(i) / 20, y: from.y + (to.y - from.y) * Double(i) / 20)
+        guard let ev = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: at, mouseButton: .left) else { fail("no event") }
+        ev.post(tap: .cghidEventTap)
     }
     wait(0.1)
-    mouse(.leftMouseUp, to)
+    CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: to, mouseButton: .left)?.post(tap: .cghidEventTap)
+    wait(0.05)
+    giveBack()
 case "scroll":
     guard args.count == 3 else { fail("scroll <x> <y> <by>") }
     let at = place(Array(args[0..<2])), steps = max(1, Int(option("-steps", 1)))
     raise()
-    // A wheel turned for one program alone never gets to its windows. So the
-    // pointer goes there for a moment, and the wheel is the Mac's own.
-    let was = CGEvent(source: nil)!.location
-    CGWarpMouseCursorPosition(at)
+    mouse(.mouseMoved, at)
     wait(0.05)
     for _ in 0..<steps {
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { CGWarpMouseCursorPosition(was); fail("something else came in front") }
+        ours(at)
         guard let ev = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(number(args[2]) / Double(steps)), wheel2: 0, wheel3: 0) else { fail("no event") }
         ev.location = at
         ev.post(tap: .cghidEventTap)
-        RunLoop.current.run(until: Date().addingTimeInterval(0.016))
+        wait(0.016)
     }
-    CGWarpMouseCursorPosition(was)
+    giveBack()
 case "key":
     raise()
     for k in args { key(k) }
