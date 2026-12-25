@@ -31,6 +31,7 @@ var verbs = map[string]string{
 	ours + "routine_run_now": "现在就跑例行任务", ours + "routine_delete": "删例行任务",
 	ours + "whale_list": "看有哪些鲸鱼", ours + "whale_ask": "问别的鲸鱼", ours + "whale_propose": "提议新建鲸鱼",
 	ours + "present": "交出文件", ours + "folder_request": "要一个文件夹",
+	"skill": "翻开技能", ours + "skill_list": "看有哪些技能", ours + "skill_draft": "写一份技能", "cua_run_code": "操作电脑",
 }
 
 // deedOf 是一步工具动作的说法。不认识的工具照它的名字说，不猜。
