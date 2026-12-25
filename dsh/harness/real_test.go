@@ -24,6 +24,11 @@ import (
 // cheapest model, by "make test-dsh". Everything lives below /Users/Shared: the
 // model gets to see the work directory, and no path there holds the user's name.
 
+// realEnv is what dsh runs with. Programs of ours it may start go in bin.
+func realEnv(root string) []string {
+	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"}
+}
+
 func real(t *testing.T) (*harness.Harness, string) {
 	t.Helper()
 	home, err := os.UserHomeDir()
@@ -57,7 +62,7 @@ func real(t *testing.T) (*harness.Harness, string) {
 	}
 	return harness.New(harness.Config{
 		Dir: filepath.Join(root, "dsh"), CredentialsFile: credentials, Model: "deepseek-flash", Command: command,
-		Env: []string{"HOME=" + filepath.Join(root, "home"), "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"},
+		Env: realEnv(root),
 	}), root
 }
 

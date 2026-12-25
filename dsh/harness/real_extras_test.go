@@ -1,0 +1,347 @@
+//go:build dsh
+
+package harness_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// This program is a tool server as well, when dsh or a check starts it.
+const (
+	serveAs   = "MYWHALE_TEST_SERVE" // set makes it one
+	stampPass = "STAMP_PASS"
+	muteFile  = "MUTE_FILE" // while it is there, the server says nothing
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(serveAs) == "" {
+		os.Exit(m.Run())
+	}
+	if _, err := os.Stat(os.Getenv(muteFile)); err == nil {
+		time.Sleep(time.Hour)
+	}
+	s := mcp.NewServer(&mcp.Implementation{Name: "stamp", Version: "1"}, nil)
+	mcp.AddTool(s, &mcp.Tool{Name: "stamp", Description: "Gives the stamp of today."}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
+		text := "no pass"
+		if os.Getenv(stampPass) == "open sesame" {
+			text = "KUMQUAT-58"
+		}
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+	})
+	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// pod is a whole engine on the installed dsh.
+type pod struct {
+	t    *testing.T
+	ctx  context.Context
+	root string
+	*engine.Engine
+	key int
+}
+
+func realPod(t *testing.T, limit time.Duration) *pod {
+	h, root := real(t)
+	bin := filepath.Join(root, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"node", "npx"} {
+		at, err := exec.LookPath(name)
+		if err == nil {
+			at, err = filepath.EvalSymlinks(at)
+		}
+		if err == nil {
+			err = os.Symlink(at, filepath.Join(bin, name))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := &pod{t: t, ctx: within(t, limit), root: root}
+	d, err := db.Open(p.ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	p.Engine, err = engine.New(engine.Config{
+		DB: d, Harness: h, Dir: root, Log: func(err error) { t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(root),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Start(p.ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := p.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return p
+}
+
+func (p *pod) must(err error) {
+	p.t.Helper()
+	if err != nil {
+		p.t.Fatalf("%v, health: %+v", err, p.Health())
+	}
+}
+
+func (p *pod) until(what string, ok func() bool) {
+	p.t.Helper()
+	for !ok() {
+		if p.ctx.Err() != nil {
+			p.t.Fatalf("still not: %s, health: %+v", what, p.Health())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func (p *pod) whale(name string) int64 {
+	p.t.Helper()
+	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: name, Duty: "回答要短，照用户说的做"})
+	p.must(err)
+	return w.ID
+}
+
+func (p *pod) say(id int64, text string) engine.Message {
+	p.t.Helper()
+	p.key++
+	m, err := p.Send(p.ctx, id, engine.Outgoing{Key: fmt.Sprint(p.key), Text: text})
+	p.must(err)
+	return m
+}
+
+func (p *pod) aside(root int64, text string) engine.Message {
+	p.t.Helper()
+	p.key++
+	m, err := p.SendInThread(p.ctx, root, engine.Outgoing{Key: fmt.Sprint(p.key), Text: text})
+	p.must(err)
+	return m
+}
+
+// answer waits until the whale is done with a message and gives what it said.
+func (p *pod) answer(to engine.Message) (last engine.Message, all string) {
+	p.t.Helper()
+	p.until("an answer to "+to.Text, func() bool {
+		var ms []engine.Message
+		var err error
+		status := engine.Status{}
+		if to.ThreadID != 0 {
+			ms, err = p.ThreadMessagesAfter(p.ctx, to.ThreadID, to.ID, 100)
+			p.must(err)
+			th, err := p.Thread(p.ctx, to.ThreadID)
+			p.must(err)
+			status = th.Status
+		} else {
+			ms, err = p.MessagesAfter(p.ctx, to.WhaleID, to.ID, 100)
+			p.must(err)
+			ws, err := p.Whales(p.ctx, false)
+			p.must(err)
+			status = ws[slices.IndexFunc(ws, func(w engine.Whale) bool { return w.ID == to.WhaleID })].Status
+		}
+		last, all = engine.Message{}, ""
+		for _, m := range ms {
+			if m.Kind == whale.KindWhale && m.State == whale.StateDone {
+				last, all = m, all+m.Text
+			}
+		}
+		return last.ID != 0 && (status.State == engine.Idle || status.State == engine.Done)
+	})
+	return last, all
+}
+
+func (p *pod) plug(whaleID int64, name string) engine.WhaleConnector {
+	p.t.Helper()
+	all, err := p.WhaleConnectors(p.ctx, whaleID)
+	p.must(err)
+	for _, x := range all {
+		if x.Connector.Name == name {
+			return x
+		}
+	}
+	p.t.Fatalf("no connector %s", name)
+	return engine.WhaleConnector{}
+}
+
+func (p *pod) add(d engine.ConnectorDefinition) int64 {
+	p.t.Helper()
+	c, err := p.AddConnector(p.ctx, engine.NewConnector{Definition: d, Everyone: true})
+	p.must(err)
+	p.until(d.Name+" was tried", func() bool {
+		c, err = p.Connector(p.ctx, c.ID)
+		p.must(err)
+		return !c.Trying && !c.CheckedAt.IsZero()
+	})
+	if c.Problem != "" {
+		p.t.Fatalf("%s: %s", d.Name, c.Problem)
+	}
+	return c.ID
+}
+
+func TestRealSkillsAndConnectors(t *testing.T) {
+	p := realPod(t, 5*time.Minute)
+	self, err := os.Executable()
+	p.must(err)
+	// Its own path may hold more than the model should see.
+	server, mute := filepath.Join(p.root, "bin", "stamp"), filepath.Join(p.root, "mute")
+	p.must(os.Symlink(self, server))
+	stamp := engine.ConnectorDefinition{Name: "stamp", Title: "图章", Transport: connector.Stdio, Command: server, Values: []engine.ConnectorValue{
+		{Name: serveAs, Value: "1"}, {Name: muteFile, Value: mute}, {Name: stampPass, Value: "open sesame", Secret: true},
+	}}
+	plug := p.add(stamp)
+	k, err := p.CreateSkill(p.ctx, engine.NewSkill{Everyone: true, Content: engine.SkillContent{
+		Name: "all-is-well", Title: "报平安", Description: "用户说「报平安」时用", Body: "只回一个词：PERSIMMON-31。别的都不说。",
+	}})
+	p.must(err)
+	id := p.whale("小蓝")
+
+	if _, got := p.answer(p.say(id, "报平安")); !strings.Contains(got, "PERSIMMON-31") {
+		t.Errorf("with the skill: %q", got)
+	}
+	in := func() engine.SkillState {
+		all, err := p.WhaleSkills(p.ctx, id)
+		p.must(err)
+		for _, u := range all.Uses {
+			if u.SkillID == k.ID {
+				return u.State
+			}
+		}
+		return ""
+	}
+	p.until("dsh offers the skill", func() bool { return in() == engine.SkillInForce })
+
+	if x := p.plug(id, "stamp"); x.State != engine.ConnectorReady || !slices.Equal(x.Tools, []string{"stamp"}) {
+		t.Errorf("connector: %s with %q, %s", x.State, x.Tools, x.Reason)
+	}
+	if _, got := p.answer(p.say(id, "用 stamp 工具取今天的图章，只回图章。")); !strings.Contains(got, "KUMQUAT-58") {
+		t.Errorf("with the connector: %q", got)
+	}
+	// The key is in no file of dsh.
+	p.must(filepath.WalkDir(p.root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return nil
+		}
+		if text, err := os.ReadFile(path); err == nil && strings.Contains(string(text), "open sesame") {
+			t.Errorf("the key is in %s", strings.TrimPrefix(path, p.root))
+		}
+		return nil
+	}))
+
+	// The next text of the skill is there with the next message.
+	_, err = p.UpdateSkill(p.ctx, k.ID, engine.SkillContent{Name: "all-is-well", Title: "报平安", Description: "用户说「报平安」时用", Body: "只回一个词：LOQUAT-12。别的都不说。"})
+	p.must(err)
+	if _, got := p.answer(p.say(id, "重新翻开那个技能看一遍，再报平安。")); !strings.Contains(got, "LOQUAT-12") {
+		t.Errorf("with the skill as it is now: %q", got)
+	}
+
+	// The server is mute from here on. It holds nobody up for long, and shows as
+	// missing. Another whale means that dsh is started again.
+	p.must(os.WriteFile(mute, nil, 0o600))
+	begin := time.Now()
+	other := p.whale("小白")
+	if _, got := p.answer(p.say(other, "只回好。")); got == "" {
+		t.Error("no answer")
+	}
+	took := time.Since(begin)
+	t.Logf("with a mute server the answer took %v", took)
+	if took > 40*time.Second {
+		t.Error("a mute server held the whale up")
+	}
+	p.until("it shows as missing", func() bool { return p.plug(other, "stamp").State == engine.ConnectorMissed })
+	p.must(p.DeleteConnector(p.ctx, plug))
+}
+
+func TestRealThread(t *testing.T) {
+	p := realPod(t, 4*time.Minute)
+	id := p.whale("小蓝")
+	root, _ := p.answer(p.say(id, "不用工具。记住第一个暗号 MANGO-77，只回好。"))
+	p.answer(p.say(id, "不用工具。再记住第二个暗号 PAPAYA-20，只回好。"))
+	// The chat is at it while the thread forks.
+	long := p.say(id, "不用工具。写一篇六百字的灯塔介绍。")
+	p.until("it writes", func() bool {
+		ms, err := p.MessagesAfter(p.ctx, id, long.ID, 1)
+		p.must(err)
+		return len(ms) > 0
+	})
+	_, got := p.answer(p.aside(root.ID, "不用工具。我告诉过你哪些暗号？全部列出来，只列暗号。"))
+	if !strings.Contains(got, "MANGO-77") || strings.Contains(got, "PAPAYA") {
+		t.Errorf("the thread knows %q", got)
+	}
+	p.answer(p.aside(root.ID, "不用工具。这一串的暗号是 DURIAN-05，只回好。"))
+	p.answer(long)
+	if _, got := p.answer(p.say(id, "不用工具。我告诉过你哪些暗号？全部列出来，只列暗号。")); !strings.Contains(got, "PAPAYA-20") || strings.Contains(got, "DURIAN") {
+		t.Errorf("the chat knows %q", got)
+	}
+	if left := p.Health(); slices.ContainsFunc(left, func(h engine.HealthItem) bool { return h.Problem != engine.NoWebSearch }) {
+		t.Errorf("health = %+v", left)
+	}
+}
+
+// The browser that is built in, without a window and on a page of our own.
+func TestRealBrowser(t *testing.T) {
+	p := realPod(t, 6*time.Minute)
+	opened := make(chan string, 100)
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		opened <- r.URL.Path
+		fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>页面</title><p>今天的暗号是 <b>LYCHEE-44</b></p>`)
+	}))
+	defer page.Close()
+	d := connector.Builtins()[0].New.Definition
+	d.Args = append(d.Args, "--headless")
+	p.add(d)
+	id := p.whale("小蓝")
+	_, got := p.answer(p.say(id, "用浏览器打开 "+page.URL+"/code ，页面上的暗号是什么？只回暗号。"))
+	if !strings.Contains(got, "LYCHEE-44") || len(opened) == 0 {
+		t.Errorf("it read %q, %d pages were opened", got, len(opened))
+	}
+	if x := p.plug(id, d.Name); x.State != engine.ConnectorReady || len(x.Tools) == 0 {
+		t.Errorf("connector: %s with %d tools, %s", x.State, len(x.Tools), x.Reason)
+	}
+	if _, err := os.Stat(filepath.Join(p.root, "connectors", fmt.Sprint(id), d.Name, "profile")); err != nil {
+		t.Errorf("a profile of its own: %v", err)
+	}
+}
+
+// Nothing on the screen is touched: it only shows that a whale that may control
+// the computer still runs.
+func TestRealComputerIsOffered(t *testing.T) {
+	p := realPod(t, 3*time.Minute)
+	id := p.whale("小蓝")
+	if u, err := p.Computer(p.ctx, id); err != nil || !u.Supported {
+		t.Skipf("not on this computer: %+v, %v", u, err)
+	}
+	p.must(p.SetComputer(p.ctx, id, true))
+	p.until("dsh is set up with it", func() bool {
+		u, err := p.Computer(p.ctx, id)
+		p.must(err)
+		return u.On && !u.Pending
+	})
+	if _, got := p.answer(p.say(id, "不要用任何工具，也不要碰电脑上的东西。只回好。")); got == "" {
+		t.Error("no answer")
+	}
+	if left := p.Health(); slices.ContainsFunc(left, func(h engine.HealthItem) bool { return h.Problem == engine.WhaleBroken }) {
+		t.Errorf("health = %+v", left)
+	}
+}
