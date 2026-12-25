@@ -2,6 +2,7 @@ package whale_test
 
 import (
 	"database/sql"
+	"math/rand/v2"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -190,8 +191,9 @@ func TestSearchOrderLevelsFiltersAndPages(t *testing.T) {
 	wantErr(t, err, whale.ErrBadLimit)
 }
 
-// BenchmarkSearch searches 100,000 messages for a page of 20. A rare word is
-// in one message of twenty, the common one in all of them.
+// BenchmarkSearch searches 50,000 messages for a page of 20, as the window and
+// the tool of a whale do. A message has 1 KB on average, one in ten a few KB.
+// 的 and 是 are in most messages, 项目 in two of five, 熔断器 in one of 2,000.
 func BenchmarkSearch(b *testing.B) {
 	d, err := db.Open(ctx, filepath.Join(b.TempDir(), "b.db"), whale.Migrations...)
 	if err != nil {
@@ -203,35 +205,55 @@ func BenchmarkSearch(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	filler := strings.Repeat("我们今天讨论了一下项目的进度和下一步的安排。The build is green and the tests pass. ", 2)
+	pieces := []string{
+		"这周的周报我已经整理好了", "明天是发版的日子", "帮我看一下这个接口是不是超时了", "项目的进度和下一步的安排",
+		"数据库的备份脚本跑过了", "王总说这个方案是可以的", "The build is green and the tests pass. ",
+		"please check the migration ", "把日志里的错误挑出来", "下午三点开会讨论预算", "这是一个很常见的问题", "改完以后记得同步给大家",
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
 	tx, err := d.Begin()
 	if err != nil {
 		b.Fatal(err)
 	}
-	for i := range 100_000 {
-		body := filler
-		switch i % 20 {
-		case 0:
-			body += "周报记得发给大家"
-		case 10:
-			body += "please check the migration"
+	for i := range 50_000 {
+		n := 2 + rng.IntN(20)
+		if i%10 == 0 {
+			n = 100 + rng.IntN(150)
+		}
+		var body strings.Builder
+		for range n {
+			body.WriteString(pieces[rng.IntN(len(pieces))])
+			body.WriteString("。")
+		}
+		if i%2000 == 0 {
+			body.WriteString("熔断器打开了")
 		}
 		if _, err := tx.Exec(`INSERT INTO messages (whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at)
-			VALUES (?, 'user', ?, 0, '', 'sent', 0, 0, '', ?, ?)`, w.ID, body, i, i); err != nil {
+			VALUES (?, 'user', ?, 0, '', 'sent', 0, 0, '', ?, ?)`, w.ID, body.String(), i, i); err != nil {
 			b.Fatal(err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		b.Fatal(err)
 	}
-	for _, c := range []struct{ name, text string }{{"chinese", "周报"}, {"english", "migration"}, {"common", "项目"}} {
-		b.Run(c.name, func(b *testing.B) {
-			for b.Loop() {
-				rs, err := s.Search(ctx, whale.SearchQuery{Text: c.text, Limit: 20})
-				if err != nil || len(rs) != 20 {
-					b.Fatal(len(rs), err)
+	for _, by := range []struct {
+		name string
+		q    whale.SearchQuery
+	}{
+		{"window", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale}, Limit: 20}},
+		{"tool", whale.SearchQuery{Kinds: []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}, WhaleID: w.ID, View: &whale.View{}, Limit: 20}},
+	} {
+		for _, c := range []struct{ name, text string }{{"de", "的"}, {"shi", "是"}, {"word", "项目"}, {"english", "migration"}, {"rare", "熔断器"}} {
+			b.Run(by.name+"/"+c.name, func(b *testing.B) {
+				q := by.q
+				q.Text = c.text
+				for b.Loop() {
+					rs, err := s.Search(ctx, q)
+					if err != nil || len(rs) != 20 {
+						b.Fatal(len(rs), err)
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }

@@ -8,9 +8,8 @@ import (
 // Signals are what the order of search results is made of, within one match
 // tier of the driver.
 type Signals struct {
-	// Relevance is in [0, 1]. The driver gives no score yet, so Search
-	// leaves it 0. Its weight is kept so that filling it in is all there is
-	// to do later.
+	// Relevance is in [0, 1]: how well the text fits, 1 for the best fit of
+	// its match tier.
 	Relevance  float64
 	Importance int // MinImportance to MaxImportance
 	Age        time.Duration

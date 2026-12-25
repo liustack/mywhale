@@ -94,10 +94,10 @@ func TestSearchOrder(t *testing.T) {
 
 	hits := f.search("weekly report")
 	want := []string{
-		"old but vital weekly report", // 0.25 + 0.15/8
-		"new weekly report",           // 0.15
+		"old but vital weekly report", // importance outweighs a little fit
+		"new weekly report",
+		"old weekly report", // fits better than the long one, however old
 		"this weekly report is long and wordy, still a phrase",
-		"old weekly report", // 0.15/8
 		"report on Friday, weekly",
 	}
 	if got := contents(hits); !slices.Equal(got, want) {
@@ -108,5 +108,21 @@ func TestSearchOrder(t *testing.T) {
 	}
 	if two, err := f.s.Search(ctx, whale, "weekly report", 2); err != nil || len(two) != 2 {
 		t.Errorf("limit 2 gave %d, %v", len(two), err)
+	}
+}
+
+func TestSearchPutsTheCloserFitFirst(t *testing.T) {
+	f := newFixture(t)
+	write := func(content string) {
+		f.write(memory.Draft{WhaleID: whale, Content: content, Importance: 1}, f.evidence())
+	}
+	about := "staging: deploy staging first"
+	mentions := "the office plants need water on Friday, the printer is out of toner again, and somebody left the staging key on a desk"
+	write(about)
+	f.clock.t = f.clock.t.Add(30 * day)
+	write(mentions)
+
+	if got, want := contents(f.search("staging")), []string{about, mentions}; !slices.Equal(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }

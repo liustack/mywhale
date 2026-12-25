@@ -45,6 +45,12 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 	now := s.now()
 	hits := make([]Hit, 0, len(found))
 	score := make(map[int64]float64, len(found))
+	// The driver's scores compare only within one Match, so relevance is
+	// the share of the best score of the same Match.
+	best := map[search.Match]float64{}
+	for _, f := range found {
+		best[f.Match] = max(best[f.Match], f.Score)
+	}
 	for _, f := range found {
 		// One by one: the set of whale memories is small.
 		m, err := get(ctx, s.db, f.RowID)
@@ -52,7 +58,9 @@ func (s *Store) find(ctx context.Context, text, in string, args ...any) ([]Hit, 
 			return nil, err
 		}
 		hits = append(hits, Hit{m, f.Match})
-		score[m.ID] = Score(Signals{Importance: m.Importance, Age: now.Sub(m.UpdatedAt)}, s.cfg.HalfLife)
+		score[m.ID] = Score(Signals{
+			Relevance: f.Score / best[f.Match], Importance: m.Importance, Age: now.Sub(m.UpdatedAt),
+		}, s.cfg.HalfLife)
 	}
 	// Stable: equal scores keep the order of the driver.
 	slices.SortStableFunc(hits, func(a, b Hit) int {
