@@ -431,32 +431,6 @@ func Tell(title string, err error) {
 	}
 }
 
-// Toggle 是开关，尺寸照系统分组表单里的那种。change 在你拨动以后叫。
-func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
-	at := ui.AnimateTo(func() float32 {
-		if on.Get() {
-			return 1
-		}
-		return 0
-	}, theme.Flip)
-	el := ui.SwitchBase(on).Label(label).Style(s.Width(theme.ToggleWidth), s.Height(theme.ToggleHeight), s.Radius(theme.RadiusRound), s.Shrink(0))
-	el.OnChange(change)
-	el.Draw(func(p *ui.Painter, r ui.Rect) {
-		v := min(max(at.Peek(), 0), 1)
-		p.Fill(r, theme.Track, r.H/2)
-		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
-		const edge = 1.5
-		h, w := r.H-2*edge, theme.ToggleKnob
-		knob := ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}
-		for _, u := range theme.Under {
-			p.Shadow(knob, h/2, u.X, u.Y, u.Blur, u.Spread, u.Color)
-		}
-		p.Fill(knob, theme.Knob, h/2)
-	})
-	ui.Effect(func() { at.Get(); el.Repaint() })
-	return el
-}
-
 // Segments 是并排挑一个的控件，照系统的样子：几段一样宽，选中的一段是强调色，
 // 没选中的两段之间一根竖线。窗口退到后面时，选中的那段变灰。
 func Segments(at *ui.Signal[int], label string, names ...string) ui.Element {

@@ -394,3 +394,17 @@ const (
 	BadgeShare float32 = 0.33
 	BadgeMax   float32 = 18
 )
+
+// 按住开关时旋钮鼓成一片镜片。数是 NSSwitch 按住时量的：旋钮从 21x13 长到 35x22，
+// 透出来的轨道四边各缩进去 2。
+const (
+	LensWider  float32 = 14
+	LensTaller float32 = 9
+	LensShrink float32 = 2
+)
+
+// LensRim 是镜片的边，LensShade 是透过镜片看见的轨道深了多少。
+var (
+	LensRim   = s.LightDark(s.RGBA(0, 0, 0, 0.32), s.RGBA(0, 0, 0, 0.6))
+	LensShade = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(255, 255, 255, 0.04))
+)
