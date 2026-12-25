@@ -91,14 +91,14 @@ func TestDecidingEmptiesTheTray(t *testing.T) {
 	if err := s.Desk.Answer(701, []int{0}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Tasks.Accept(fake.TaskReview); err != nil {
+	if err := s.Desk.Approve(611); err != nil { // 长活里问的
 		t.Fatal(err)
 	}
 	if got := len(s.Pending.Items()); got != before-3 {
 		t.Fatalf("处理了三件，期望剩 %d，得到 %d", before-3, got)
 	}
-	if k, _ := s.Tasks.Task(fake.TaskReview); k.Phase != tasks.Verified {
-		t.Fatalf("期望已核对，得到 %q", k.Phase)
+	if k, _ := s.Tasks.Task(fake.TaskAsking); k.Phase != tasks.Running || len(k.Requests) != 0 {
+		t.Fatalf("期望接着做，得到 %q，还有 %d 件", k.Phase, len(k.Requests))
 	}
 	for _, e := range s.Conversations.Entries(fake.Main, 0, 20) {
 		if e.Request != nil && e.Request.Verdict != approvals.Denied {

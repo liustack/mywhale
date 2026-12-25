@@ -5,59 +5,13 @@ import (
 	"strings"
 
 	"github.com/liustack/mywhale/app/artifacts"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/notices"
-	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/spending"
-	"github.com/liustack/mywhale/app/tasks"
 )
 
 func (p pod) Facing(int64) {}
-
-// 长活里的对话，演示里没有。
-
-func (t talks) Inside(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
-	return nil, chat.Resting, func() {}
-}
-func (t talks) InsideEntries(int64, int64, int) []chat.Entry { return nil }
-
-func (b board) Continue(id, limit int64) error {
-	return b.move(id, func(t *tasks.Task) {
-		t.Phase, t.Doing = tasks.Running, "接着做"
-		if limit > 0 {
-			t.Limit = limit
-		}
-	})
-}
-
-// 例行任务。
-
-func (b routineBook) Create(whale int64, s routines.Spec) (routines.Routine, error) {
-	b.w.mu.Lock()
-	r := routines.Routine{ID: b.w.id(), Whale: whale, Title: s.Title, When: s.Trigger.Cron, Next: s.Trigger.At, Spec: s}
-	b.w.routines[whale] = append(b.w.routines[whale], r)
-	b.w.mu.Unlock()
-	b.w.changed()
-	return r, nil
-}
-
-func (b routineBook) Update(id int64, s routines.Spec) error {
-	return b.edit(id, func(r *routines.Routine) { r.Title, r.Next, r.Spec = s.Title, s.Trigger.At, s })
-}
-
-func (b routineBook) Delete(id int64) error {
-	b.w.mu.Lock()
-	for whale, rs := range b.w.routines {
-		b.w.routines[whale] = slices.DeleteFunc(slices.Clone(rs), func(r routines.Routine) bool { return r.ID == id })
-	}
-	b.w.mu.Unlock()
-	b.w.changed()
-	return nil
-}
-
-func (b routineBook) Runs(int64) ([]routines.Run, error) { return nil, nil }
 
 func (s shelf) Search(whale int64, query string) []artifacts.File {
 	return slices.DeleteFunc(s.Files(whale), func(f artifacts.File) bool {
