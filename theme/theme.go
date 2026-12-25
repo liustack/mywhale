@@ -155,7 +155,7 @@ const (
 	WindowHeight    float32 = 820
 	WindowMinWidth  float32 = 560
 	WindowMinHeight float32 = 420
-	SettingsWidth   float32 = 460
+	SettingsWidth   float32 = 720
 
 	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收右栏，再收左栏。
 	SidebarWidth   float32 = 264
@@ -389,4 +389,19 @@ var (
 const (
 	BadgeShare float32 = 0.33
 	BadgeMax   float32 = 18
+)
+
+// 设置窗口。左边选哪一页，右边是那一页，里面的组宽 SettingsWidth - SettingsSide - 2*LG。
+// 宽是定死的，只能拉高，和「系统设置」一样。
+const (
+	SettingsHeight float32 = 620
+	SettingsLeast  float32 = 440
+	SettingsSide   float32 = 220
+	EditorWidth    float32 = 560 // 写技能、填连接器的小窗口
+	FormLabel      float32 = 76  // 小窗口里每一格前面的名字
+	AreaShort      float32 = 52  // 两行字
+	AreaTall       float32 = 200
+	NumberWidth    float32 = 80
+	SecretName     float32 = 148 // 密钥那几格里，名称占多宽
+	TidyHeight     float32 = 420 // 整理记录最高到哪，再长就滚
 )
