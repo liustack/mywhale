@@ -1,11 +1,8 @@
 package whale
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
-	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -100,19 +97,16 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 	var out []SearchResult
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		in, args := q.filter()
-		// Find orders a level by relevance, so all of it is read and put
-		// in order of time here: the number of a message grows with time.
+		// The number of a message grows with time, so the newest of a level
+		// is the one with the largest.
 		hits, err := search.Find(ctx, tx, search.Query{
-			Table: "message_search", Text: q.Text, In: in, Args: args, Limit: math.MaxInt32,
+			Table: "message_search", Text: q.Text, In: in, Args: args,
+			Order: search.Newest, Limit: q.Limit, Offset: q.Offset,
 		})
 		if err != nil {
 			return err
 		}
-		slices.SortFunc(hits, func(a, b search.Hit) int {
-			return cmp.Or(cmp.Compare(a.Match, b.Match), cmp.Compare(b.RowID, a.RowID))
-		})
-		hits = hits[min(q.Offset, len(hits)):]
-		for _, h := range hits[:min(q.Limit, len(hits))] {
+		for _, h := range hits {
 			m, err := getMessage(ctx, tx, h.RowID)
 			if err != nil {
 				return err
