@@ -64,6 +64,32 @@ func TestWrappingUpAWhaleUntilItIsSpokenTo(t *testing.T) {
 	})
 }
 
+// It can be taken out again with nothing to do. Its routines wait to be asked
+// about all the same.
+func TestTakingAWhaleOutAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id := w.NewWhale("东京之行", "")
+		makeRoutine(w, id, daily("机票"))
+		w.Must(w.WrapUp(ctx, id))
+		w.Events()
+		w.Must(w.ComeBack(ctx, id))
+		told := 0
+		for _, e := range w.Events() {
+			if e.Kind == engine.WhalesChanged {
+				told++
+			}
+		}
+		if got := whaleNow(w, id); told != 1 || got.Hidden || got.StoppedRoutines != 1 {
+			t.Errorf("taken out, told %d times: %+v", told, got)
+		}
+		w.Must(w.ComeBack(ctx, id))
+		if n := len(w.Events()); n != 0 {
+			t.Errorf("%d events for one that is out", n)
+		}
+	})
+}
+
 // Whatever the user has it do brings it back, so that no whale works unseen.
 func TestAWrappedUpWhaleNeverWorksUnseen(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {

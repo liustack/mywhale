@@ -92,6 +92,10 @@ func (e *Engine) back(ctx context.Context, id int64) error {
 	return err
 }
 
+// ComeBack takes a whale out again that was wrapped up, with nothing for it to
+// do. Its routines stay stopped until SettleRoutines.
+func (e *Engine) ComeBack(ctx context.Context, id int64) error { return e.back(ctx, id) }
+
 // SettleRoutines is the answer of the user to whether the routines go on that
 // stopped when the whale was wrapped up. Either way Whale.StoppedRoutines is 0
 // afterwards. Times that passed meanwhile are not made up.
