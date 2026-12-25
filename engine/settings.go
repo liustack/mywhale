@@ -204,6 +204,10 @@ func (c Config) withLimits() Config {
 
 const settingWorkName = "work_name"
 
+// settingBooksDone says that the last run closed in good order: what its calls
+// cost until then is in the books.
+const settingBooksDone = "books_done"
+
 // WorkName gives the name of the folder that Config.Dir is to have in a place
 // it shares with others. It is made up the first time and kept with the
 // records, so that they find the folders of their whales again.

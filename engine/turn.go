@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/spend"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -672,11 +673,43 @@ func (c *conversation) jobNames() []string {
 	return out
 }
 
+// guessLost is guess for the call that was writing m when the last run died.
+func (e *Engine) guessLost(ctx context.Context, m whale.Message) error {
+	if m.Kind != whale.KindWhale {
+		return nil // a tool was at work, and the call before it has its bill
+	}
+	n := spend.New{WhaleID: m.WhaleID, Kind: spend.KindTurn, Input: leastCall, Output: int64(utf8.RuneCountInString(m.Body)), Attended: true, Estimated: true}
+	var in whale.Segment
+	var err error
+	if m.ThreadID == 0 {
+		in, _, err = e.whales.CurrentSegment(ctx, m.WhaleID)
+	} else {
+		var root whale.Message
+		if root, err = e.whales.Message(ctx, m.ThreadID); err == nil && root.Kind == whale.KindTask {
+			var k task.Task
+			if k, err = e.tasks.Get(ctx, root.Ref); err == nil {
+				n.TaskID, n.RunID, n.Attended = k.ID, k.Origin.RoutineRunID, false
+				in, _, err = e.whales.TaskSegment(ctx, k.ID)
+			}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	n.Input = max(n.Input, in.UsedTokens)
+	_, err = e.spending.Record(ctx, n, e.cfg.Location)
+	return err
+}
+
 // reconcile tells the user what the last run left unfinished, before anything
 // else happens.
 func (e *Engine) reconcile(ctx context.Context) error {
 	cut, err := e.whales.Reconcile(ctx)
 	if err != nil {
+		return err
+	}
+	var booksDone bool
+	if err := errors.Join(e.store.setting(ctx, settingBooksDone, &booksDone), e.store.set(ctx, settingBooksDone, false)); err != nil {
 		return err
 	}
 	lapsed, err := e.approvals.Reconcile(ctx)
@@ -692,6 +725,11 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		m, err := e.whales.Message(ctx, id)
 		if err != nil {
 			return err
+		}
+		if !booksDone {
+			if err := e.guessLost(ctx, m); err != nil {
+				return err
+			}
 		}
 		if m.ThreadID == 0 {
 			stopped[m.WhaleID] = id

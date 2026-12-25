@@ -109,6 +109,20 @@ func TestACallThatWasCutOffIsGuessed(t *testing.T) {
 			func(w *enginetest.World, id int64) { w.Restart() },
 			[]string{first, "turn 40100/0 1 guessed"},
 		},
+		"the power went": {
+			func(t *enginetest.Turn) { step(t); t.Say("写"); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Sleep(time.Minute); w.Kill() },
+			[]string{first, "turn 40100/0 1 guessed"},
+		},
+		"the power went during a tool": {
+			func(t *enginetest.Turn) {
+				t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+				t.Call("bash", `{"command":"make"}`)
+				t.Hang()
+			},
+			func(w *enginetest.World, id int64) { w.Sleep(time.Minute); w.Kill() },
+			[]string{"turn 40000/0 100"},
+		},
 		"a compaction failed": {
 			func(t *enginetest.Turn) { step(t); t.FailToCompact() }, nil,
 			[]string{first, "compaction 40100/0 0 guessed"},
@@ -127,6 +141,24 @@ func TestACallThatWasCutOffIsGuessed(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The limit of a task holds over a power cut as well.
+func TestATaskPaysForTheCallThePowerCut(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) {
+			t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+			t.Use("read", `{"file_path":"a"}`, "")
+			t.Say("写")
+			t.Hang()
+		})
+		w.Sleep(time.Minute)
+		w.Kill()
+		if k := w.TaskNow(k.ID); k.Tokens != 80_201 || k.Guessed != 40_101 {
+			t.Errorf("used %d, of which %d are a guess", k.Tokens, k.Guessed)
+		}
+	})
 }
 
 func TestWhatIsGuessedCountsAndIsSaid(t *testing.T) {
