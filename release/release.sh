@@ -157,6 +157,14 @@ build_app() {
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 	printf 'APPL????' >"$app/Contents/PkgInfo"
+	# A folder for each language is what makes macOS say its own words, as in
+	# the open panel, in it. The name of the app is the same in all of them.
+	local catalog lproj
+	for catalog in "$root"/locales/*.json; do
+		lproj=$app/Contents/Resources/$(basename "$catalog" .json).lproj
+		mkdir -p "$lproj"
+		echo '/* The same in every language. */' >"$lproj/InfoPlist.strings"
+	done
 	if [ -f "$ICON" ]; then
 		cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
 		plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
