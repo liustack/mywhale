@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -17,23 +18,23 @@ import (
 func Word(p Phase) string {
 	switch p {
 	case Running:
-		return "在做"
+		return locales.TaskWorking()
 	case AwaitingApproval:
-		return "等你批准"
+		return locales.TaskNeedsApproval()
 	case AwaitingAnswer:
-		return "等你回答"
+		return locales.TaskNeedsAnswer()
 	case AwaitingReview: // 引擎从不停在这里，见 live 包
-		return "等你看一眼"
+		return locales.TaskNeedsLook()
 	case Verified:
-		return "已核对"
+		return locales.TaskChecked()
 	case Claimed:
-		return "它说做完了"
+		return locales.TaskClaimed()
 	case Failed:
-		return "没做成"
+		return locales.TaskFailed()
 	case Interrupted:
-		return "中断了"
+		return locales.TaskCutOff()
 	case Stopped:
-		return "已停"
+		return locales.TaskStopped()
 	}
 	return string(p)
 }
@@ -41,7 +42,7 @@ func Word(p Phase) string {
 // Word 是这件长活走到哪了，正在停的先说正在停。
 func (t Task) Word() string {
 	if t.Stopping {
-		return "正在停"
+		return locales.TaskStopping()
 	}
 	return Word(t.Phase)
 }
@@ -92,7 +93,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 			}
 		})
 	})
-	c.Role(ui.RoleGroup).Label(func() string { return "长活：" + now.Get().Title + "，" + Word(now.Get().Phase) })
+	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, Word(now.Get().Phase)) })
 }
 
 // Result 是一件完了的长活怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
@@ -100,7 +101,7 @@ func Result(t Task) string {
 	switch t.Phase {
 	case Claimed:
 		if i := slices.IndexFunc(t.Evidence, func(e Evidence) bool { return !e.Verified }); i >= 0 {
-			return kit.Because(Word(t.Phase), t.Evidence[i].Title+" 没核对上")
+			return locales.TaskClaimedUnchecked(t.Evidence[i].Title)
 		}
 	case Stopped: // 停了就是你停的，不用再说一遍是谁
 		return Word(t.Phase)
@@ -124,16 +125,16 @@ func head(task func() Task, h Hands, right func()) {
 func ongoing(task func() Task, h Hands, still func()) {
 	stuck := func() bool { return len(task().Left) > 0 }
 	stopping := func() bool { return task().Stopping && !stuck() }
-	stop := func() { kit.Tell("没停下", h.Board.Stop(ui.Untrack(task).ID)) }
+	stop := func() { kit.Tell(locales.ChatNotStopped(), h.Board.Stop(ui.Untrack(task).ID)) }
 	head(task, h, func() {
 		// 正在停的时候那颗按钮让给转圈，停不掉的能再停一次。
 		ui.Show(stopping, func() {
-			ui.Box().Style(s.Size(theme.Control), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label("正在停").Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
+			ui.Box().Style(s.Size(theme.Control), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label(locales.TaskStopping).Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
 		}, func() {
 			ui.DynamicOn(stuck, func(again bool) {
-				name := "停下这件长活"
+				name := locales.TaskStop()
 				if again {
-					name = "再停一次"
+					name = locales.TaskStopAgain()
 				}
 				kit.StopButton(name, stop)
 			})
@@ -143,11 +144,11 @@ func ongoing(task func() Task, h Hands, still func()) {
 	doing := func() string {
 		switch t := task(); {
 		case len(t.Left) > 0:
-			return "停不掉，还在跑"
+			return locales.TaskWontStop()
 		case t.Stopping:
-			return "正在停"
+			return locales.TaskStopping()
 		case t.Phase != Running: // 头上写着在等你，这里不再说一遍
-			return look
+			return locales.TaskSeeInside()
 		case t.Doing != "":
 			return t.Doing
 		default:
@@ -170,7 +171,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	if h.Look == nil {
 		kit.Entry(theme.Row, lead, words)
 	} else {
-		kit.EntryButton(theme.Row, look, func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
+		kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
 			words()
 			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 		}).Description(doing)
@@ -202,9 +203,9 @@ func same[T any](a, b []T) bool { return len(a) == 0 && len(b) == 0 || reflect.D
 // ended 是完了的，做成没做成都一样收成一行：是什么，怎么样了。证据、经过、下一步点开才有。
 // 只有断了的那种还等你说接不接着做，那一排按钮一直露着。
 func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
-	kit.EntryButton(theme.RowTall, t.Title+"，"+Word(t.Phase), func() { still(); open.Set(!open.Peek()) }, func() {
+	kit.EntryButton(theme.RowTall, kit.Say(t.Title, Word(t.Phase)), func() { still(); open.Set(!open.Peek()) }, func() {
 		if t.Phase == Verified {
-			kit.Seal("长活 "+strconv.FormatInt(t.ID, 10), open.Get)
+			kit.Seal("task "+strconv.FormatInt(t.ID, 10), open.Get)
 		} else {
 			kit.Icon(kit.Task, theme.IconHead, theme.Secondary)
 		}
@@ -249,10 +250,10 @@ func done(t Task) {
 	kit.Entry(theme.Row, func() {}, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
 			if len(t.Did) == 0 {
-				ui.Text("停之前还没动手").Style(theme.Body, s.TextColor(theme.Secondary))
+				ui.Text(locales.TaskNothingDone).Style(theme.Body, s.TextColor(theme.Secondary))
 				return
 			}
-			ui.Text("停之前做了").Style(theme.Note)
+			ui.Text(locales.TaskDidBefore).Style(theme.Note)
 			for _, d := range t.Did {
 				ui.Text(d).Style(theme.Body, s.MaxLines(2))
 			}
@@ -260,17 +261,14 @@ func done(t Task) {
 	})
 }
 
-// look 是看它怎么一步步做的入口叫什么，做着的、做完的都叫这个。
-const look = "看经过"
-
-// past 是那个入口。
+// past 是看它怎么一步步做的入口。
 func past(t Task, h Hands) {
 	if h.Look == nil {
 		return
 	}
 	kit.Rule(theme.Lead)
-	kit.EntryButton(theme.Row, look, func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
-		ui.Text(look).Style(theme.Body, theme.OneLine, s.Grow(1))
+	kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
+		ui.Text(locales.TaskSeeInside).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 	})
@@ -284,29 +282,29 @@ func resume(t Task, h Hands) {
 		if err != nil && limit == 0 && t.Limit > 0 {
 			spent.Set(true) // 照原来的上限走不下去，换成放宽
 		}
-		kit.Tell("没接上", err)
+		kit.Tell(locales.TaskNotResumed(), err)
 	}
 	if !t.Resumes {
 		kit.Entry(theme.Row, func() {}, func() {
-			ui.Text("它不记得做到哪了，接着做会从头看起").Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+			ui.Text(locales.TaskForgot).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
 		})
 		kit.Rule(theme.Lead)
 	}
 	kit.Foot(func() {
-		kit.Button("不做了", kit.Plain, func() { kit.Tell("没成", h.Board.Stop(t.ID)) })
+		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), h.Board.Stop(t.ID)) })
 		ui.DynamicOn(spent.Get, func(over bool) {
 			if !over {
-				kit.Button("接着做", kit.Prominent, func() { go1(0) })
+				kit.Button(locales.TaskContinue(), kit.Prominent, func() { go1(0) })
 				return
 			}
-			kit.MenuButton("放宽上限", kit.Prominent, func(m *ui.Menu) {
+			kit.MenuButton(locales.TaskRaise(), kit.Prominent, func(m *ui.Menu) {
 				var last int64
 				for i, limit := range Wider(t) {
 					if limit == last { // 花得很少的时候，几档凑成同一个整数
 						continue
 					}
 					last = limit
-					m.Item("放宽到 " + kit.Tokens(limit) + "，" + times[i]).OnClick(func() { go1(limit) })
+					m.Item(times[i](kit.Tokens(limit))).OnClick(func() { go1(limit) })
 				}
 			})
 		})
@@ -328,7 +326,7 @@ func Wider(t Task) []int64 {
 }
 
 // times 是 Wider 的几档，各是已经花掉的几倍。
-var times = [...]string{"多一半", "多一倍", "多两倍", "多四倍"}
+var times = [...]func(tokens string) string{locales.TaskRaiseHalf, locales.TaskRaiseDouble, locales.TaskRaiseTriple, locales.TaskRaiseFive}
 
 // proofs 是它交的证据。没核对上的，标题底下说的是哪样东西，它自己的话写在这里。
 func proofs(t Task) {
@@ -359,15 +357,15 @@ func proof(e Evidence) {
 				name.TruncateMiddle()
 			}
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
-		word := "没核对上"
+		word := locales.TaskProofBad()
 		if e.Verified {
-			word = "已核对"
+			word = locales.TaskChecked()
 		}
 		kit.Plainly(word).Style(s.Shrink(0))
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {
-			return e.Title + "，已核对"
+			return locales.TaskProofGoodLabel(e.Title)
 		}
-		return e.Title + "，没核对上：" + e.Detail
+		return locales.TaskProofBadLabel(e.Title, e.Detail)
 	})
 }

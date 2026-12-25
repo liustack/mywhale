@@ -11,8 +11,10 @@ import (
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -74,6 +76,46 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"update-broken": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			return updatingIn(t, tag, &updater{}, updates.News{Problem: "exit status 2", Backups: "/Users/you/Library/Application Support/mywhale/backups"}).Tester
 		}},
+	}
+	// 长活的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
+	said := func(t *testing.T, tag string) {
+		apptest.In(t, tag)
+		ui.NewTester(func() {}, 1, 1).Close() // 上一张图的界面定过的语言还记着，清掉
+	}
+	tall := func(t *testing.T, tag string, whale int64) *desk {
+		said(t, tag)
+		return open(t, setup{w: theme.WindowWidth, h: high, still: true, lang: tag, saved: app.Saved{Whale: whale}})
+	}
+	// unfold 点开对话里那张完了的卡片。右栏里有一行同名的，不点它。
+	unfold := func(t *testing.T, d *desk, id int64) {
+		t.Helper()
+		k, _ := d.world.Services().Tasks.Task(id)
+		for _, at := range d.named(ui.RoleButton, kit.Say(k.Title, k.Word())) {
+			if at.X < theme.WindowWidth-theme.InspectorWidth {
+				d.ClickAt(at)
+				d.Advance(settle)
+				return
+			}
+		}
+		t.Fatalf("对话里没有长活 %d 的卡片", id)
+	}
+	for name, c := range map[string]struct {
+		whale int64
+		open  []int64
+	}{
+		"tasks-running": {whale: fake.Scout},
+		"tasks-checked": {fake.Main, []int64{fake.TaskRelease}},
+		"tasks-claimed": {fake.Linguist, []int64{fake.TaskClaimed}},
+		"tasks-failed":  {fake.Ledger, []int64{fake.TaskFailed, fake.TaskLost}},
+		"tasks-asking":  {whale: fake.Keeper},
+	} {
+		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := tall(t, tag, c.whale)
+			for _, id := range c.open {
+				unfold(t, d, id)
+			}
+			return d.Tester
+		}}
 	}
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {

@@ -4209,6 +4209,15 @@
   "@taskNoResult": {
     "description": "In place of the result of a task."
   },
+  "taskClaimedUnchecked": "Says it’s done, but {name} didn’t check out",
+  "@taskClaimedUnchecked": {
+    "description": "The one line a finished task folds into, in its card, when something it says it made did not check out.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
     "description": "summary is what the whale says.",

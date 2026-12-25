@@ -12543,6 +12543,24 @@ func (msgs Messages) TaskNoResult() string {
 	return Catalog.Format(msgs.locale, "taskNoResult", nil)
 }
 
+// TaskClaimedUnchecked says "Says it’s done, but {name} didn’t check out"
+// in the language the app shows.
+//
+// The one line a finished task folds into, in its card, when something it
+// says it made did not check out.
+func TaskClaimedUnchecked(name string) string {
+	return Catalog.Say("taskClaimedUnchecked", map[string]any{"name": name})
+}
+
+// TaskClaimedUnchecked says "Says it’s done, but {name} didn’t check out"
+// in the language of msgs.
+//
+// The one line a finished task folds into, in its card, when something it
+// says it made did not check out.
+func (msgs Messages) TaskClaimedUnchecked(name string) string {
+	return Catalog.Format(msgs.locale, "taskClaimedUnchecked", map[string]any{"name": name})
+}
+
 // OutcomeChecked says "“{title}” is done and checked: {summary}"
 // in the language the app shows.
 //

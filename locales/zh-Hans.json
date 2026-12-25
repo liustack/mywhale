@@ -777,6 +777,7 @@
   "taskWhyNoResult": "记录里没有这条命令，或者输出不一样",
   "taskWhyLink": "链接没去核对",
   "taskNoResult": "没有说结果",
+  "taskClaimedUnchecked": "它说做完了：{name} 没核对上",
   "outcomeChecked": "「{title}」做完了，已核对：{summary}",
   "outcomeClaimed": "「{title}」它说做完了：{summary}",
   "outcomeClaimedBad": "对不上的：{list}",

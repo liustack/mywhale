@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -35,11 +36,11 @@ func lacks(t Task) bool {
 func again(t Task, h Hands) {
 	if lacks(t) && h.Give != nil {
 		foot(func() {
-			kit.Button("给它一份新的…", kit.Prominent, func() { h.Give("「" + t.Title + "」照这一份再做：") })
+			kit.Button(locales.TaskGiveNew(), kit.Prominent, func() { h.Give(locales.TaskGiveNewSay(t.Title)) })
 		})
 		return
 	}
-	once(h, "再做一次", kit.Prominent, "「"+t.Title+"」没做成，再做一次。")
+	once(h, locales.TaskDoAgain(), kit.Prominent, locales.TaskDoAgainSay(t.Title))
 }
 
 // recheck 是它说做完了，却有东西没核对上的。
@@ -47,13 +48,13 @@ func recheck(t Task, h Hands) {
 	var off []string
 	for _, e := range t.Evidence {
 		if !e.Verified {
-			off = append(off, e.Title+"（"+e.Detail+"）")
+			off = append(off, locales.TaskRecheckItem(e.Title, e.Detail))
 		}
 	}
 	if len(off) == 0 {
 		return
 	}
-	once(h, "让它再查一遍", kit.Plain, "「"+t.Title+"」你说做完了，可是这些没核对上："+strings.Join(off, "、")+"。再查一遍，把真做出来的交给我。")
+	once(h, locales.TaskRecheck(), kit.Plain, locales.TaskRecheckSay(t.Title, kit.List(off...)))
 }
 
 // once 是替你跟它说一句的按钮，说出去了就按不了第二下。
@@ -73,7 +74,7 @@ func keep(t Task, h Hands) {
 		return
 	}
 	foot(func() {
-		kit.Button("存成技能…", kit.Plain, func() { h.Keep(t) })
-		kit.Button("以后定时做…", kit.Plain, func() { h.Repeat(t) })
+		kit.Button(locales.TaskKeep(), kit.Plain, func() { h.Keep(t) })
+		kit.Button(locales.TaskRepeat(), kit.Plain, func() { h.Repeat(t) })
 	})
 }
