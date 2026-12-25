@@ -167,7 +167,7 @@ func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 		{engine.Outcome{Phase: task.Claimed, Summary: "ok", Unproven: bad}, chat.NoticeInfo, "「T」它说做完了：ok｜没核对上的：a.md（没找到这个文件）", "Says “T” is done: ok｜Not confirmed: a.md (The file isn’t there)"},
 		{engine.Outcome{Phase: task.Failed, Summary: "no"}, chat.NoticeError, "「T」没做成：no｜", "“T” didn’t work out: no｜"},
 		{engine.Outcome{Phase: task.Failed}, chat.NoticeError, "「T」没做成：没有说结果｜", "“T” didn’t work out: It didn’t say how it went｜"},
-		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It hadn’t started yet"},
+		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It was stopped before it started"},
 		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"ls"}}}, chat.NoticeError,
 			"「T」没做完：网络断了｜在这之前：ls", "“T”: Not finished: no internet connection｜Before that: ls"},
 	} {
@@ -193,11 +193,11 @@ func TestARunIsReadFromItsRecord(t *testing.T) {
 		zh, en string
 	}{
 		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerScheduled, TaskID: 1}, "task 例行任务，到点了", "task Routine, on time"},
-		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1, Missed: 3}, "task 例行任务，错过了 4 次，只补 昨天 09:00 这一次", "task Routine, missed 4 times and run once (Yesterday 9:00 AM)"},
-		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1}, "task 例行任务，晚了，补 昨天 09:00 这一次", "task Routine, running late (Yesterday 9:00 AM)"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1, Missed: 3}, "task 例行任务，错过了 4 次，只补 昨天 09:00 这一次", "task Routine, missed 4 times and run once · Yesterday 9:00 AM"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1}, "task 例行任务，晚了，补 昨天 09:00 这一次", "task Routine, running late · Yesterday 9:00 AM"},
 		{engine.Run{Status: routine.StatusWaiting, Cause: routine.TriggerScheduled}, "info 早报：晚报", "info 早报：晚报"},
-		{engine.Run{Status: routine.StatusSkippedOverlap}, "info 早报：晚报：上一次还没做完，昨天 09:00 这一次跳过了", "info 早报：晚报: Skipped (Yesterday 9:00 AM), as the run before wasn’t done"},
-		{engine.Run{Status: routine.StatusSkippedExpired, Missed: 3}, "info 早报：晚报：错过了 4 次，过了期限，没有补", "info 早报：晚报: Missed 4 times, too late to run, so they were skipped"},
+		{engine.Run{Status: routine.StatusSkippedOverlap}, "info 早报：晚报：上一次还没做完，昨天 09:00 这一次跳过了", "info 早报：晚报: Skipped because the previous run wasn’t done · Yesterday 9:00 AM"},
+		{engine.Run{Status: routine.StatusSkippedExpired, Missed: 3}, "info 早报：晚报：错过了 4 次，过了期限，没有补", "info 早报：晚报: Missed 4 times and skipped because it was too late to run"},
 		{engine.Run{Status: routine.StatusFailed, Outcome: &engine.Outcome{Phase: task.Failed, Summary: "no"}}, "error 早报：晚报：没做成：no", "error 早报：晚报: Didn’t work out: no"},
 		{engine.Run{Status: routine.StatusOverCap, Outcome: over}, "error 早报：晚报：今天没人看着时的花费到上限了，先停下。用了 60 token，上限 50 token。花在：",
 			"error 早报：晚报: Today’s limit for whales working on their own is reached, so work is on hold. Used 60 tokens (limit 50 tokens): "},

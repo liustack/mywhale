@@ -321,7 +321,7 @@
   "@stateUnreachable": {
     "description": "Beside a connector that does not answer."
   },
-  "stateNextTalk": "On from your next message",
+  "stateNextTalk": "Starts with your next message",
   "@stateNextTalk": {
     "description": "Beside a switch: the change reaches the whale with the next thing you say to it."
   },
@@ -543,7 +543,7 @@
   "@menuStandardSize": {
     "description": "Menu item that brings the text back to its normal size."
   },
-  "menuJump": "Search and Go to…",
+  "menuJump": "Search…",
   "@menuJump": {
     "description": "Menu item that opens the search panel."
   },
@@ -606,7 +606,7 @@
   "@inspectorWidth": {
     "description": "VoiceOver name of the handle that resizes the panel on the right."
   },
-  "windowDrop": "Drop to give to {name}",
+  "windowDrop": "Drop to give it to {name}",
   "@windowDrop": {
     "description": "Shown over the chat while files are dragged over it. name is a whale.",
     "placeholders": {
@@ -628,7 +628,7 @@
       }
     }
   },
-  "windowDropRefusedDetail": "Folders and unreadable files don’t work here",
+  "windowDropRefusedDetail": "Folders, and files that can’t be read, can’t be added",
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
@@ -641,7 +641,7 @@
       }
     }
   },
-  "windowDeletingDetail": "It will be gone once its work has stopped.",
+  "windowDeletingDetail": "It’s deleted as soon as its work stops.",
   "@windowDeletingDetail": {
     "description": "Below that title."
   },
@@ -682,7 +682,7 @@
   "@findNext": {
     "description": "Button that goes to the next place found."
   },
-  "jumpLabel": "Search and go to",
+  "jumpLabel": "Search",
   "@jumpLabel": {
     "description": "VoiceOver name of the panel and its field."
   },
@@ -784,7 +784,7 @@
       }
     }
   },
-  "inspectorJobEmpty": "Set a goal…",
+  "inspectorJobEmpty": "Set a Goal…",
   "@inspectorJobEmpty": {
     "description": "In place of the goal of a whale, when it has nothing yet."
   },
@@ -792,7 +792,7 @@
   "@inspectorJobEdit": {
     "description": "Tooltip on the goal of the whale, in the panel on the right."
   },
-  "helloSuggestions": "Things you could say first",
+  "helloSuggestions": "Suggestions",
   "@helloSuggestions": {
     "description": "VoiceOver name of the three suggestions in an empty chat."
   },
@@ -828,7 +828,7 @@
   "@handNone": {
     "description": "Beside a row that has nothing in it."
   },
-  "handCountMemories": "{count, plural, one {# item} other {# items}}",
+  "handCountMemories": "{count, plural, one {#} other {#}}",
   "@handCountMemories": {
     "description": "Beside the Memory row.",
     "placeholders": {
@@ -874,7 +874,7 @@
   "@handNoSkills": {
     "description": "On the empty page of skills."
   },
-  "handNoSkillsDetail": "A skill saves the way something is done, so it’s done the same way next time.",
+  "handNoSkillsDetail": "A skill saves how something is done, so it’s done the same way next time.",
   "@handNoSkillsDetail": {
     "description": "Below that title."
   },
@@ -882,7 +882,7 @@
   "@handNoConnectors": {
     "description": "On the empty page of connectors."
   },
-  "handNoConnectorsDetail": "Connect other apps and websites, and it can use them directly.",
+  "handNoConnectorsDetail": "Connect other apps and websites so it can use them.",
   "@handNoConnectorsDetail": {
     "description": "Below that title."
   },
@@ -890,7 +890,7 @@
   "@handBuiltIn": {
     "description": "Heading over the browser and computer use, in a whale’s connectors."
   },
-  "handConnected": "Connected",
+  "handConnected": "Added by You",
   "@handConnected": {
     "description": "Heading over the connectors you added yourself."
   },
@@ -935,7 +935,7 @@
   "@handDraftStop": {
     "description": "Menu item."
   },
-  "handDraftFailed": "Not written",
+  "handDraftFailed": "Couldn’t write it",
   "@handDraftFailed": {
     "description": "State of a skill the whale failed to write."
   },
@@ -943,11 +943,11 @@
   "@handDraftDrop": {
     "description": "Menu item that throws a draft away."
   },
-  "handDraftReady": "Ready for you",
+  "handDraftReady": "Ready to review",
   "@handDraftReady": {
     "description": "State of a skill that is written and waits for the user to keep it."
   },
-  "handDraftReadyLong": "Written and ready for you to keep",
+  "handDraftReadyLong": "Written and ready for you to review",
   "@handDraftReadyLong": {
     "description": "The same in full."
   },
@@ -1079,7 +1079,7 @@
   "@whaleJob": {
     "description": "Over the field for the goal of a whale, in the dialog that changes one."
   },
-  "whaleNameless": "Whale without a name",
+  "whaleNameless": "Unnamed whale",
   "@whaleNameless": {
     "description": "VoiceOver reads this of the portrait in the dialog."
   },
@@ -1107,11 +1107,11 @@
   "@whaleEveryone": {
     "description": "Switch that turns something on for every whale."
   },
-  "accessTitle": "Who Can Use It",
+  "accessTitle": "Who can use it",
   "@accessTitle": {
     "description": "A row in the page of a skill or a connector, with a menu next to it."
   },
-  "accessEveryone": "All Whales, Including New Ones",
+  "accessEveryone": "All whales, including new ones",
   "@accessEveryone": {
     "description": "First item in the menu of accessTitle. Below it is every whale by name."
   },
@@ -1151,7 +1151,7 @@
       }
     }
   },
-  "accessNone": "No one yet",
+  "accessNone": "No whales yet",
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
   },
@@ -1159,7 +1159,7 @@
   "@accessChoose": {
     "description": "A menu that says who can use a new connector, before anything is picked."
   },
-  "accessHolders": "Whales That Have It",
+  "accessHolders": "Whales that have it",
   "@accessHolders": {
     "description": "In the page of the browser and of computer use: a row that names the whales it is on for."
   },
@@ -1167,7 +1167,7 @@
   "@accessHoldersNone": {
     "description": "Next to accessHolders when it is on for no whale."
   },
-  "accessHoldersDetail": "Turn it on or off in a whale’s inspector, under Connectors.",
+  "accessHoldersDetail": "Turn it on or off for a whale in its inspector, under Connectors.",
   "@accessHoldersDetail": {
     "description": "Under the row accessHolders."
   },
@@ -1280,7 +1280,7 @@
   "@noticesNeedsYou": {
     "description": "Switch."
   },
-  "noticesNeedsYouDetail": "It needs your approval or an answer, didn’t get done, or stopped at the limit",
+  "noticesNeedsYouDetail": "An approval, a question, work that didn’t get done, or a limit reached",
   "@noticesNeedsYouDetail": {
     "description": "Below that switch. It covers all of these."
   },
@@ -1288,11 +1288,11 @@
   "@noticesTaskDone": {
     "description": "Switch."
   },
-  "noticesRoutineDone": "A routine has run",
+  "noticesRoutineDone": "A routine is done",
   "@noticesRoutineDone": {
     "description": "Switch."
   },
-  "noticesRoutineDoneDetail": "The ones that start on their own",
+  "noticesRoutineDoneDetail": "Only runs that start on their own",
   "@noticesRoutineDoneDetail": {
     "description": "Below that switch."
   },
@@ -1300,7 +1300,7 @@
   "@noticesBlocked": {
     "description": "Shown when notifications are denied in System Settings."
   },
-  "noticesBlockedDetail": "Allow it in System Settings. This goes away after the first notification.",
+  "noticesBlockedDetail": "Allow it in System Settings. This message goes away after the first notification.",
   "@noticesBlockedDetail": {
     "description": "Below that line."
   },
@@ -1312,7 +1312,7 @@
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."
   },
-  "spendingUnderOne": "under 1%",
+  "spendingUnderOne": "Under 1%",
   "@spendingUnderOne": {
     "description": "A share of a limit."
   },
@@ -1367,11 +1367,11 @@
   "@spendingMeter": {
     "description": "VoiceOver name of the meter."
   },
-  "spendingGuessed": "Some calls were cut off, so part of this is estimated on the high side.",
+  "spendingGuessed": "Some work was cut off, so part of this is a high estimate.",
   "@spendingGuessed": {
     "description": "Below the meter."
   },
-  "spendingAtLimit": "At the limit, so whales have stopped working on their own until tomorrow.",
+  "spendingAtLimit": "Today’s limit is reached. Whales start working on their own again tomorrow.",
   "@spendingAtLimit": {
     "description": "Below the meter; the button “Raise Limit” follows on the same line."
   },
@@ -1400,19 +1400,19 @@
       }
     }
   },
-  "spendingLimitsDetail": "At the limit, whales finish the step they’re on and stop. Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek Harness.",
+  "spendingLimitsDetail": "At the limit, whales finish the step they’re on, then stop. Chatting with them doesn’t count and has no limit. Usage is charged to the account signed in to DeepSeek Harness.",
   "@spendingLimitsDetail": {
     "description": "Below that row."
   },
-  "spendingLimitDay": "Most per day",
+  "spendingLimitDay": "Daily limit",
   "@spendingLimitDay": {
     "description": "A row with a menu: the most all whales together spend in a day while nobody watches."
   },
-  "spendingNotEnough": "Going by the past week, not enough for one background task",
+  "spendingNotEnough": "Based on the past week, not enough for one background task",
   "@spendingNotEnough": {
     "description": "Under the daily limit."
   },
-  "spendingEnough": "{count, plural, one {Going by the past week, enough for about # background task} other {Going by the past week, enough for about # background tasks}}",
+  "spendingEnough": "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enough for about # background tasks}}",
   "@spendingEnough": {
     "description": "Under the daily limit.",
     "placeholders": {
@@ -1425,7 +1425,7 @@
   "@spendingPlaceTask": {
     "description": "What the usage of a task went to."
   },
-  "spendingPlaceTidy": "Tidying up the earlier chat",
+  "spendingPlaceTidy": "Tidying up the chat",
   "@spendingPlaceTidy": {
     "description": "What the usage of a task went to: shortening what the model has read so far."
   },
@@ -1445,7 +1445,7 @@
   "@skillsNone": {
     "description": "On the empty page."
   },
-  "skillsNoneDetail": "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or a check before you publish.",
+  "skillsNoneDetail": "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or checks before you publish.",
   "@skillsNoneDetail": {
     "description": "Below that title."
   },
@@ -1479,11 +1479,11 @@
   "@skillsWhen": {
     "description": "Heading and field label."
   },
-  "skillsWhenDetail": "This sentence is all a whale goes by when it decides to open the skill.",
+  "skillsWhenDetail": "Whales decide whether to open the skill from this sentence alone.",
   "@skillsWhenDetail": {
     "description": "Below that heading."
   },
-  "skillsHow": "How It’s Done",
+  "skillsHow": "Steps",
   "@skillsHow": {
     "description": "Heading over the text of the skill."
   },
@@ -1506,7 +1506,7 @@
   "@skillsUnreadable": {
     "description": "In place of the text. The reason follows below."
   },
-  "skillsFiles": "Files That Come with It",
+  "skillsFiles": "Included Files",
   "@skillsFiles": {
     "description": "Heading over the files of a skill."
   },
@@ -1535,7 +1535,7 @@
   "@skillFormResume": {
     "description": "That button."
   },
-  "skillFormNameHint": "Such as Weekly report",
+  "skillFormNameHint": "Weekly report",
   "@skillFormNameHint": {
     "description": "Placeholder."
   },
@@ -1543,11 +1543,11 @@
   "@skillFormWhen": {
     "description": "Label of a field, at most about ten letters wide."
   },
-  "skillFormWhenDetail": "This is all a whale goes by when it decides to open the skill, so say exactly what it’s for.",
+  "skillFormWhenDetail": "Whales decide whether to open the skill from this alone, so say exactly what it’s for.",
   "@skillFormWhenDetail": {
     "description": "Below that field."
   },
-  "skillFormWhenHint": "Such as: when writing the weekly report or summing up the week",
+  "skillFormWhenHint": "When writing the weekly report or summing up the week",
   "@skillFormWhenHint": {
     "description": "Placeholder."
   },
@@ -1555,11 +1555,11 @@
   "@skillFormHow": {
     "description": "Label of a field."
   },
-  "skillFormHowHint": "Step by step. Markdown works",
+  "skillFormHowHint": "Step by step. Markdown works.",
   "@skillFormHowHint": {
     "description": "Placeholder."
   },
-  "skillFormShortHint": "Such as weekly-report",
+  "skillFormShortHint": "weekly-report",
   "@skillFormShortHint": {
     "description": "Placeholder."
   },
@@ -1588,7 +1588,7 @@
   "@connectorsNew": {
     "description": "Button."
   },
-  "connectorsNoneDetail": "Connect your to-do list, notes or accounts, and whales can look things up and change them. Tools that can change things ask you first.",
+  "connectorsNoneDetail": "Connect your to-do list, notes or accounts so whales can look things up and change them. They ask you before using a tool that can make changes.",
   "@connectorsNoneDetail": {
     "description": "Below that title."
   },
@@ -1608,11 +1608,11 @@
   "@connectorsDelete": {
     "description": "Button and menu item. Asks first."
   },
-  "connectorsTryFailed": "The test didn’t start",
+  "connectorsTryFailed": "Couldn’t test it",
   "@connectorsTryFailed": {
     "description": "Title of the message shown when testing could not begin."
   },
-  "connectorsToolsMissingWhich": "Can’t be used: {tools}",
+  "connectorsToolsMissingWhich": "Unavailable: {tools}",
   "@connectorsToolsMissingWhich": {
     "description": "The same, with the names.",
     "placeholders": {
@@ -1680,7 +1680,7 @@
       }
     }
   },
-  "connectorsFirstTime": "The first time, it downloads a few things. That can take minutes.",
+  "connectorsFirstTime": "The first time, it downloads a few things. That can take a few minutes.",
   "@connectorsFirstTime": {
     "description": "While a connector is being tested."
   },
@@ -1728,7 +1728,7 @@
   "@connectorFormConfig": {
     "description": "Label of the field a whole configuration is pasted into."
   },
-  "connectorFormFilled": "Filled in from what you pasted. Check that it’s right",
+  "connectorFormFilled": "Filled in from what you pasted. Check that it’s right.",
   "@connectorFormFilled": {
     "description": "After pasting."
   },
@@ -1744,7 +1744,7 @@
   "@connectorFormPasteDetail": {
     "description": "Under that field."
   },
-  "connectorFormNameHint": "Such as To-do list",
+  "connectorFormNameHint": "To-do list",
   "@connectorFormNameHint": {
     "description": "Placeholder."
   },
@@ -1776,7 +1776,7 @@
   "@connectorFormCommandDetail": {
     "description": "Under that field."
   },
-  "connectorFormShortHint": "Such as issues",
+  "connectorFormShortHint": "issues",
   "@connectorFormShortHint": {
     "description": "Placeholder."
   },
@@ -1792,7 +1792,7 @@
   "@connectorFormSecretName": {
     "description": "Placeholder of the name of a pair."
   },
-  "connectorFormSecretKept": "Saved. Leave empty to keep it",
+  "connectorFormSecretKept": "Saved. Leave empty to keep it.",
   "@connectorFormSecretKept": {
     "description": "Placeholder of a secret already stored."
   },
@@ -1921,11 +1921,11 @@
       }
     }
   },
-  "toolsEach": "Set One by One",
+  "toolsEach": "Set Each Tool",
   "@toolsEach": {
     "description": "Opens the list of all tools, each with its own switch."
   },
-  "toolsBrowserDetail": "With Allow, it orders and posts without asking. The three that run code or upload files don’t change with the group. Turn those on one by one.",
+  "toolsBrowserDetail": "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change with the group.",
   "@toolsBrowserDetail": {
     "description": "Below the first heading, on the Browser page."
   },
@@ -1945,7 +1945,7 @@
   "@toolAllow": {
     "description": "One of three choices for a tool, in a narrow segmented control."
   },
-  "browserDetailAsk": "It asks before every click and every field",
+  "browserDetailAsk": "It asks before it clicks or types anything",
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
   },
@@ -1958,7 +1958,7 @@
       }
     }
   },
-  "browserUnaskedCount": "{count, plural, one {# tool that can change things} other {# tools that can change things}}",
+  "browserUnaskedCount": "{count, plural, one {# tool that can make changes won’t ask first} other {# tools that can make changes won’t ask first}}",
   "@browserUnaskedCount": {
     "description": "In place of browserUnasked when there are more than three.",
     "placeholders": {
@@ -1979,11 +1979,11 @@
       }
     }
   },
-  "browserStays": "Websites you sign in to in its window stay signed in",
+  "browserStays": "Websites you sign in to in its window stay signed in, so it can act as you there",
   "@browserStays": {
     "description": "Something to know."
   },
-  "browserOwn": "It uses a browser profile of its own",
+  "browserOwn": "It has its own browser profile, so it can’t see your usual sign-ins or history",
   "@browserOwn": {
     "description": "Something to know."
   },
@@ -2136,11 +2136,11 @@
       }
     }
   },
-  "computerAnything": "Saying yes to an app means yes to everything in it",
+  "computerAnything": "If you allow an app, you allow everything in it",
   "@computerAnything": {
     "description": "Something to know before turning it on."
   },
-  "computerAnythingMore": "It can delete, send and order there without asking again. Say no to apps like your passwords or your bank.",
+  "computerAnythingMore": "It can delete, send and order there without asking again. Don’t allow apps like your passwords or your bank.",
   "@computerAnythingMore": {
     "description": "Below that line."
   },
@@ -2148,7 +2148,7 @@
   "@computerAsks": {
     "description": "Something to know."
   },
-  "computerAsksMore": "You can have it remember your answer, and it won’t ask again.",
+  "computerAsksMore": "It can remember your answer and not ask again.",
   "@computerAsksMore": {
     "description": "Below that line."
   },
@@ -2156,19 +2156,19 @@
   "@computerSees": {
     "description": "Something to know."
   },
-  "computerSeesMore": "It uses your own apps, just as if you were at the keyboard.",
+  "computerSeesMore": "It uses your own apps, just as you do.",
   "@computerSeesMore": {
     "description": "Below that line."
   },
-  "computerRights": "Permissions to Give in System Settings",
+  "computerRights": "Permissions in System Settings",
   "@computerRights": {
     "description": "Heading."
   },
-  "computerRightsDetail": "mywhale can’t see whether you gave them. If you didn’t, the whale can’t do anything and says so in the chat.",
+  "computerRightsDetail": "mywhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in the chat.",
   "@computerRightsDetail": {
     "description": "Below that heading."
   },
-  "computerHelper": "Give them to “{app}”, not to mywhale",
+  "computerHelper": "Allow “{app}”, not mywhale",
   "@computerHelper": {
     "description": "First line. app is the name of another program.",
     "placeholders": {
@@ -2177,11 +2177,11 @@
       }
     }
   },
-  "computerHelperMore": "That’s the name you’ll see in System Settings.",
+  "computerHelperMore": "That’s its name in System Settings.",
   "@computerHelperMore": {
     "description": "Below that line."
   },
-  "computerWarning": "Sees your screen, clicks and types. Once you say yes to an app, it does anything there without asking",
+  "computerWarning": "Sees your screen, clicks and types. If you allow an app, it does anything there without asking.",
   "@computerWarning": {
     "description": "Under the switch for computer use in a whale’s connectors: the gravest thing about turning it on."
   },
@@ -2253,7 +2253,7 @@
   "@foldersDrop": {
     "description": "Shown while a folder is dragged over the page."
   },
-  "foldersThroughOne": "Added for {name}. Goes when {name} is deleted.",
+  "foldersThroughOne": "Added for {name}. Removed when {name} is deleted.",
   "@foldersThroughOne": {
     "description": "Under a folder.",
     "placeholders": {
@@ -2262,7 +2262,7 @@
       }
     }
   },
-  "foldersThroughSome": "Added for {names}. Goes when all of them are deleted.",
+  "foldersThroughSome": "Added for {names}. Removed when all of them are deleted.",
   "@foldersThroughSome": {
     "description": "Under a folder. names is a list of whales.",
     "placeholders": {
@@ -2384,7 +2384,7 @@
   "@chatLearn": {
     "description": "Item of the shortcut menu of a message."
   },
-  "chatUnknown": "There’s something here that can’t be shown yet",
+  "chatUnknown": "This can’t be shown yet",
   "@chatUnknown": {
     "description": "In place of a message of a kind the app does not know."
   },
@@ -3517,7 +3517,7 @@
       }
     }
   },
-  "approvalUnchangedShow": "{count, plural, one {Show # unchanged line} other {Show # unchanged lines}}",
+  "approvalUnchangedShow": "{count, plural, one {Show # Unchanged Line} other {Show # Unchanged Lines}}",
   "@approvalUnchangedShow": {
     "description": "VoiceOver name of that row, which unfolds.",
     "placeholders": {
@@ -3530,7 +3530,7 @@
   "@approvalNewFile": {
     "description": "Beside the name of a file."
   },
-  "approvalDeletedFile": "Deleted",
+  "approvalDeletedFile": "Delete",
   "@approvalDeletedFile": {
     "description": "Beside the name of a file that will be deleted."
   },
@@ -3826,7 +3826,7 @@
   "@draftPoint": {
     "description": "Label of a field."
   },
-  "draftPointHint": "A name, or the step that matters most. Optional",
+  "draftPointHint": "Optional: a name, or the step that matters most",
   "@draftPointHint": {
     "description": "Placeholder."
   },
@@ -3838,7 +3838,7 @@
   "@draftIntoNew": {
     "description": "Choice."
   },
-  "draftIntoOld": "A better “{name}”",
+  "draftIntoOld": "An improved “{name}”",
   "@draftIntoOld": {
     "description": "Choice: change a skill there is.",
     "placeholders": {
@@ -3847,7 +3847,7 @@
       }
     }
   },
-  "draftWrite": "Have It Written",
+  "draftWrite": "Write Skill",
   "@draftWrite": {
     "description": "Button."
   },
@@ -3898,7 +3898,7 @@
   "@draftKeep": {
     "description": "Button on the card."
   },
-  "draftLabel": "Waiting for you to keep it: {name}",
+  "draftLabel": "Ready to review: {name}",
   "@draftLabel": {
     "description": "VoiceOver name of the card.",
     "placeholders": {
@@ -3957,7 +3957,7 @@
   "@draftWhyNotSent": {
     "description": "Why a draft was not written."
   },
-  "draftWhyNothing": "nothing came of it",
+  "draftWhyNothing": "it didn’t write anything",
   "@draftWhyNothing": {
     "description": "Why a draft was not written."
   },
@@ -4055,7 +4055,7 @@
   "@taskYouStopped": {
     "description": "In place of a result."
   },
-  "taskNothingDone": "It hadn’t started when it was stopped",
+  "taskNothingDone": "It was stopped before it started",
   "@taskNothingDone": {
     "description": "On a task or answer that was stopped."
   },
@@ -4075,7 +4075,7 @@
   "@taskNotResumed": {
     "description": "Title of the message shown when continuing failed."
   },
-  "taskForgot": "It lost its place, so continuing means going over everything first",
+  "taskForgot": "It lost its place. If you continue, it goes over everything again first.",
   "@taskForgot": {
     "description": "On a task that was cut off."
   },
@@ -4182,7 +4182,7 @@
       }
     }
   },
-  "taskRecheck": "Have It Check Again",
+  "taskRecheck": "Check Again",
   "@taskRecheck": {
     "description": "Button on a task that says it’s done without proof."
   },
@@ -4416,7 +4416,7 @@
   "@routineDelete": {
     "description": "Button and menu item. Asks first."
   },
-  "routineDeleteDetail": "The record of its runs is deleted too, and you can’t get it back. A run already under way will finish.",
+  "routineDeleteDetail": "Its past runs are deleted too, and you can’t get them back. A run that has already started will finish.",
   "@routineDeleteDetail": {
     "description": "Body of the dialog that asks before deleting."
   },
@@ -4516,7 +4516,7 @@
       }
     }
   },
-  "routineTooLittle": "Going by the past week, a background task takes about {tokens}, so this is likely too little",
+  "routineTooLittle": "Based on the past week, a background task takes about {tokens}, so this may not be enough",
   "@routineTooLittle": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -4525,7 +4525,7 @@
       }
     }
   },
-  "routineEnough": "{count, plural, one {Going by the past week, enough for about # background task} other {Going by the past week, enough for about # background tasks}}",
+  "routineEnough": "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enough for about # background tasks}}",
   "@routineEnough": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -4620,7 +4620,7 @@
       }
     }
   },
-  "routineOnlyOpen": "Only while mywhale is open. Folders inside it aren’t watched",
+  "routineOnlyOpen": "Works only while mywhale is open. Subfolders aren’t watched.",
   "@routineOnlyOpen": {
     "description": "Below the choice of the folder."
   },
@@ -4877,15 +4877,15 @@
   "@runOverLimit": {
     "description": "State of a run."
   },
-  "runExpired": "Too late to run, so it was skipped",
+  "runExpired": "Skipped because it was too late to run",
   "@runExpired": {
     "description": "State of a run."
   },
-  "runOverlapped": "Skipped, as the run before wasn’t done",
+  "runOverlapped": "Skipped because the previous run wasn’t done",
   "@runOverlapped": {
     "description": "State of a run."
   },
-  "runExpiredCount": "{count, plural, one {Too late to run, so it was skipped} other {Missed # times, too late to run, so they were skipped}}",
+  "runExpiredCount": "{count, plural, one {Skipped because it was too late to run} other {Missed # times and skipped because it was too late to run}}",
   "@runExpiredCount": {
     "description": "State of a run.",
     "placeholders": {
@@ -4978,7 +4978,7 @@
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now ({when})} other {Routine, missed # times and run once ({when})}}",
+  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -4990,7 +4990,7 @@
       }
     }
   },
-  "runCardLate": "Routine, running late ({when})",
+  "runCardLate": "Routine, running late · {when}",
   "@runCardLate": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -4999,7 +4999,7 @@
       }
     }
   },
-  "runCardOverlapped": "Skipped ({when}), as the run before wasn’t done",
+  "runCardOverlapped": "Skipped because the previous run wasn’t done · {when}",
   "@runCardOverlapped": {
     "description": "In the chat, behind the name of the routine. when is a day and a time.",
     "placeholders": {
@@ -5087,7 +5087,7 @@
   "@memoryNone": {
     "description": "On the empty page."
   },
-  "memoryNoneDetail": "It keeps the things that matter from what you say.",
+  "memoryNoneDetail": "It remembers what matters from what you say.",
   "@memoryNoneDetail": {
     "description": "Below that title."
   },
@@ -5156,7 +5156,7 @@
       }
     }
   },
-  "memoryFromOutside": "It took this from outside content · {day}",
+  "memoryFromOutside": "From outside content · {day}",
   "@memoryFromOutside": {
     "description": "The line under a memory: from a web page, a file or a tool. day is “Today” or a date.",
     "placeholders": {
@@ -5165,7 +5165,7 @@
       }
     }
   },
-  "memoryConfirmed": "{line}, confirmed by you",
+  "memoryConfirmed": "{line} · Confirmed by you",
   "@memoryConfirmed": {
     "description": "Added to one of the lines before.",
     "placeholders": {
@@ -5174,7 +5174,7 @@
       }
     }
   },
-  "memoryShared": "{line}, in About Me",
+  "memoryShared": "{line} · In About Me",
   "@memoryShared": {
     "description": "Added to one of the lines before: every whale knows it.",
     "placeholders": {
@@ -5201,7 +5201,7 @@
       }
     }
   },
-  "cleanupDetail": "Every so often, it goes over what it remembers and cleans up. Everything it changed is here. Undo what’s wrong.",
+  "cleanupDetail": "Every so often, it goes over what it remembers. Everything it changed is listed here, and you can undo what’s wrong.",
   "@cleanupDetail": {
     "description": "Below that title."
   },
@@ -5366,7 +5366,7 @@
   "@updateRestart": {
     "description": "Button, and tooltip of the pill."
   },
-  "updateNotes": "What’s new",
+  "updateNotes": "What’s New",
   "@updateNotes": {
     "description": "VoiceOver name of the text about the new version."
   },
@@ -5568,7 +5568,7 @@
   "@healthNoSkillShort": {
     "description": "Under a whale."
   },
-  "healthNoSkill": "It didn’t get one of its skills, so it won’t follow that one for now.",
+  "healthNoSkill": "One of its skills didn’t load, so it won’t use that one for now.",
   "@healthNoSkill": {
     "description": "Line over the message field."
   },
@@ -5592,7 +5592,7 @@
   "@noticeStopped": {
     "description": "After the user stopped the whale."
   },
-  "noticeStoppedNothing": "It hadn’t started yet",
+  "noticeStoppedNothing": "It was stopped before it started",
   "@noticeStoppedNothing": {
     "description": "Below that line."
   },
@@ -5663,7 +5663,7 @@
       }
     }
   },
-  "noticeCutOff": "It was cut off before it finished. Say so, and it goes on",
+  "noticeCutOff": "It was cut off before it finished. Send a message, and it picks up where it left off.",
   "@noticeCutOff": {
     "description": "After DeepSeek Harness went away."
   },
@@ -5676,7 +5676,7 @@
       }
     }
   },
-  "noticeQuit": "mywhale was closed before this was finished. Click Continue to go on",
+  "noticeQuit": "mywhale was closed before this was finished. Click Continue to pick up where it left off.",
   "@noticeQuit": {
     "description": "On a task."
   },
@@ -5689,7 +5689,7 @@
       }
     }
   },
-  "noticeLapsed": "It was cut off, so what it asked you no longer counts. To go ahead, approve it again",
+  "noticeLapsed": "It was cut off, so what it asked you no longer counts. To go ahead, approve it again.",
   "@noticeLapsed": {
     "description": "In the chat."
   },
@@ -5711,11 +5711,11 @@
       }
     }
   },
-  "noticeUndelivered": "Your answer didn’t get through, and it’s still waiting. Stop it, then have it start over",
+  "noticeUndelivered": "Your answer didn’t get through, and it’s still waiting. Stop it, then ask it to start over.",
   "@noticeUndelivered": {
     "description": "In the chat."
   },
-  "noticeUnsure": "It was cut off, and the message above may not have arrived. Click Try Again to send it once more",
+  "noticeUnsure": "It was cut off, and the message above may not have arrived. Click Try Again to send it once more.",
   "@noticeUnsure": {
     "description": "In the chat."
   },
@@ -5727,7 +5727,7 @@
   "@noticeUnapproved": {
     "description": "In the chat. What it was stands below."
   },
-  "noticeWatchLost": "A routine can’t read the folder it watches. It goes on once it can. {title}: {folder}",
+  "noticeWatchLost": "A routine can’t read the folder it watches. It starts again once it can. {title}: {folder}",
   "@noticeWatchLost": {
     "description": "In the chat. title is the routine.",
     "placeholders": {
@@ -6183,7 +6183,7 @@
   "@errorStillRunning": {
     "description": "Deleting a whale."
   },
-  "errorOwnFolder": "mywhale keeps its own records in there. Choose a folder further in.",
+  "errorOwnFolder": "mywhale keeps its own records in this folder. Choose a folder inside it.",
   "@errorOwnFolder": {
     "description": "Adding a folder."
   },
@@ -6291,7 +6291,7 @@
   "@errorTrigger": {
     "description": "Saving a routine."
   },
-  "errorCron": "This time doesn’t make sense.",
+  "errorCron": "This schedule can’t be read.",
   "@errorCron": {
     "description": "Saving a routine."
   },
@@ -6315,7 +6315,7 @@
   "@errorTooMany": {
     "description": "Saving a routine."
   },
-  "errorRunActive": "The run before hasn’t finished.",
+  "errorRunActive": "The previous run hasn’t finished.",
   "@errorRunActive": {
     "description": "Running a routine now."
   },
@@ -6392,7 +6392,7 @@
   "@errorForgotten": {
     "description": "Any action on a memory."
   },
-  "errorNoReview": "It isn’t waiting for you to look at it.",
+  "errorNoReview": "It isn’t waiting for your review.",
   "@errorNoReview": {
     "description": "Any action on a task."
   },
@@ -6400,7 +6400,7 @@
   "@errorRestarting": {
     "description": "Sending while an update goes on."
   },
-  "errorEngine": "mywhale couldn’t get going: {reason}",
+  "errorEngine": "mywhale couldn’t start: {reason}",
   "@errorEngine": {
     "description": "Shown on opening. reason is an error in English.",
     "placeholders": {
@@ -6466,7 +6466,7 @@
   "@missedNotWritten": {
     "description": "A skill that did not reach a whale."
   },
-  "missedTampered": "Something else changed its file. Try again to put it right",
+  "missedTampered": "Something else changed its file. Try again to put it right.",
   "@missedTampered": {
     "description": "A skill that did not reach a whale."
   },
@@ -6486,7 +6486,7 @@
   "@plugNoAnswer": {
     "description": "A connector that did not connect."
   },
-  "plugMoved": "Its address has changed. Use the new one in the original message",
+  "plugMoved": "Its address has changed. Use the new one in the original message.",
   "@plugMoved": {
     "description": "A connector that did not connect."
   },
@@ -6630,11 +6630,11 @@
   "@oneThingNameTooLong": {
     "description": "Shown when a whale cannot be named so."
   },
-  "oneThingStep": "Take a name",
+  "oneThingStep": "Choose a name",
   "@oneThingStep": {
     "description": "What a whale did in the chat: it wrote down its own name and what it looks after."
   },
-  "oneThingStepNow": "Taking a name {what}",
+  "oneThingStepNow": "Choosing a name {what}",
   "@oneThingStepNow": {
     "description": "what is empty as a rule.",
     "placeholders": {
@@ -6643,7 +6643,7 @@
       }
     }
   },
-  "oneThingStepDid": "{count, plural, one {Took a name # time} other {Took a name # times}}",
+  "oneThingStepDid": "{count, plural, one {Chose a name # time} other {Chose a name # times}}",
   "@oneThingStepDid": {
     "description": "Sums up.",
     "placeholders": {
