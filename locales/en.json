@@ -6904,5 +6904,13 @@
   "oneThingWaitJoining": "Settling in, just a few seconds",
   "@oneThingWaitJoining": {
     "description": "Under a new whale in the sidebar, while DeepSeek Harness takes it up."
+  },
+  "oneThingFirstName": "Whale",
+  "@oneThingFirstName": {
+    "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
+  },
+  "oneThingNameTooLong": "That name is too long",
+  "@oneThingNameTooLong": {
+    "description": "Shown when a whale cannot be named so."
   }
 }

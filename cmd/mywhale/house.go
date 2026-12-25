@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -101,6 +102,7 @@ func (h *house) build() error {
 		return err
 	}
 	conf := engine.Config{DB: d, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
 	var tell *herald
 	if h.show != nil {
 		tell = newHerald(h.show, h.log)

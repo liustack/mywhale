@@ -19858,3 +19858,37 @@ func OneThingWaitJoining() string {
 func (msgs Messages) OneThingWaitJoining() string {
 	return Catalog.Format(msgs.locale, "oneThingWaitJoining", nil)
 }
+
+// OneThingFirstName says "Whale"
+// in the language the app shows.
+//
+// The name of the whale that is there when the app is opened for the first
+// time. It takes on anything.
+func OneThingFirstName() string {
+	return Catalog.Say("oneThingFirstName", nil)
+}
+
+// OneThingFirstName says "Whale"
+// in the language of msgs.
+//
+// The name of the whale that is there when the app is opened for the first
+// time. It takes on anything.
+func (msgs Messages) OneThingFirstName() string {
+	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
+}
+
+// OneThingNameTooLong says "That name is too long"
+// in the language the app shows.
+//
+// Shown when a whale cannot be named so.
+func OneThingNameTooLong() string {
+	return Catalog.Say("oneThingNameTooLong", nil)
+}
+
+// OneThingNameTooLong says "That name is too long"
+// in the language of msgs.
+//
+// Shown when a whale cannot be named so.
+func (msgs Messages) OneThingNameTooLong() string {
+	return Catalog.Format(msgs.locale, "oneThingNameTooLong", nil)
+}

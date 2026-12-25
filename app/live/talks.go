@@ -122,6 +122,32 @@ func (l *Live) send(whaleID, root int64, d chat.Draft, give func(engine.Outgoing
 	return nil
 }
 
+// Begin 用第一句话建一头鲸鱼，说的是一张空白页上写的那份。要么鲸鱼和这句话都有了，
+// 要么都没有，出错时那份还在写它的人手上，再按一次发送就是再试一次，不会变成两头。
+//
+// 返回时这头鲸鱼已经在 Whales 里，这句话已经在它的对话里。
+func (l *Live) Begin(d chat.Draft) (whaleID int64, err error) {
+	done, err := l.work.begin()
+	if err != nil {
+		return 0, err
+	}
+	defer done()
+	b := engine.Beginning{Key: l.keys.of(blank, d), Text: d.Text}
+	if len(d.Attachments) > 0 {
+		b.Attach = func(inbox string) ([]engine.Attachment, error) { return keepIn(inbox, d.Attachments) }
+	}
+	made, _, err := l.eng.BeginWhale(l.ctx, b)
+	if err != nil {
+		return 0, plain(err)
+	}
+	l.keys.gone(blank)
+	l.now(dirt{pod: true})
+	return made.ID, nil
+}
+
+// blank 是空白页在 keys 里的位置，没有哪头鲸鱼是 0 号。
+const blank = 0
+
 func (t talks) Amend(whaleID, entry int64, d chat.Draft) error {
 	was, err := t.l.eng.Message(t.l.ctx, entry)
 	if err != nil {
@@ -262,6 +288,10 @@ func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, e
 	if err := os.MkdirAll(inbox, 0o700); err != nil {
 		return nil, err
 	}
+	return keepIn(inbox, as)
+}
+
+func keepIn(inbox string, as []chat.Attachment) ([]engine.Attachment, error) {
 	out := make([]engine.Attachment, len(as))
 	for i, a := range as {
 		path, err := place(inbox, a)

@@ -147,7 +147,11 @@ func (s store) progress(ctx context.Context, w who) (p progress, ok bool, err er
 }
 
 func (s store) addWhale(ctx context.Context, whaleID, change int64) error {
-	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_whale (whale_id, told, shown) VALUES (?, ?, ?)`, whaleID, change, change)
+	return s.write(ctx, func(tx *sql.Tx) error { return addWhale(ctx, tx, whaleID, change) })
+}
+
+func addWhale(ctx context.Context, tx *sql.Tx, whaleID, change int64) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO engine_whale (whale_id, told, shown) VALUES (?, ?, ?)`, whaleID, change, change)
 	return err
 }
 

@@ -219,6 +219,7 @@ var said = []struct {
 	{routine.ErrRunActive, locales.ErrorRunActive},
 	{whale.ErrNameTaken, locales.ErrorWhaleName},
 	{whale.ErrEmptyName, locales.ErrorWhaleNameless},
+	{whale.ErrNameTooLong, locales.OneThingNameTooLong},
 	{whale.ErrPrimaryWhale, locales.ErrorMainWhale},
 	{whale.ErrWhaleNotFound, locales.ErrorWhaleGone},
 	{whale.ErrMessageNotFound, locales.ErrorMessageGone},

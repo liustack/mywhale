@@ -38,8 +38,11 @@ type Config struct {
 	// Records is where the application keeps its own things, absolute, when
 	// that is not Dir. Whales are not let in there either.
 	Records string
-	Log     func(error)
-	Clock   Clock
+	// FirstWhale is the name of the main whale that is made when there is no
+	// whale at all, in the language of the user. Empty leaves it at none.
+	FirstWhale string
+	Log        func(error)
+	Clock      Clock
 	// Notifier and Awake reach out to the system. Without them nothing is
 	// shown outside the window, and the computer sleeps when it likes.
 	Notifier Notifier
@@ -175,6 +178,8 @@ type Engine struct {
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
 
+	beginning lock // held while a whale is begun
+
 	telling lock // held while a long task is read and told of
 
 	starting lock // held by Start until it is back, and Close waits for it
@@ -192,7 +197,8 @@ type Engine struct {
 	stopReading chan struct{}
 }
 
-// New makes an engine. Nothing runs before Start.
+// New makes an engine. Nothing runs before Start, but there is a whale to show,
+// see Config.FirstWhale.
 func New(cfg Config) (*Engine, error) {
 	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || cfg.Secrets == nil || !filepath.IsAbs(cfg.Dir) || cfg.Records != "" && !filepath.IsAbs(cfg.Records) {
 		return nil, errors.New("engine: DB, Harness, Log, Secrets and an absolute Dir are needed, and Records has to be absolute")
@@ -201,7 +207,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, threads: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
-		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(),
+		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(), beginning: newLock(),
 		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()
@@ -229,7 +235,7 @@ func New(cfg Config) (*Engine, error) {
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})
-	return e, nil
+	return e, e.addFirstWhale(e.ctx)
 }
 
 func (e *Engine) now() time.Time { return e.cfg.Clock.Now() }

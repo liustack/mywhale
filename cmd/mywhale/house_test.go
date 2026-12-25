@@ -72,15 +72,14 @@ func moved(t *testing.T, p plan) (*house, app.Services) {
 	return h, h.live.Services()
 }
 
+// whaleOf 是头一次打开就有的那头。
 func whaleOf(t *testing.T, sv app.Services) whales.Whale {
 	t.Helper()
-	var k whales.Whale
-	until(t, "引擎起来，建得了鲸鱼", func() (ok bool) {
-		var err error
-		k, err = sv.Whales.Create("小鲸", "", whales.NewLook("小鲸", nil))
-		return err == nil
-	})
-	return k
+	all := sv.Whales.Whales()
+	if len(all) != 1 || all[0].Name != "小鲸" || !all[0].Main {
+		t.Fatalf("头一次打开，列表里是 %+v", all)
+	}
+	return all[0]
 }
 
 // says 发一句。引擎刚起来那一小会儿不收，等它收。

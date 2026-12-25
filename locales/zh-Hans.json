@@ -1229,5 +1229,7 @@
   "readLimits": "花费上限",
   "readUsage": "今天的花费",
   "readNotices": "通知的开关",
-  "oneThingWaitJoining": "正在安顿它，几秒就好"
+  "oneThingWaitJoining": "正在安顿它，几秒就好",
+  "oneThingFirstName": "小鲸",
+  "oneThingNameTooLong": "名字太长了"
 }

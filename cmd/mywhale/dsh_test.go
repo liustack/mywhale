@@ -54,19 +54,6 @@ type pane struct {
 	opened []string // 用浏览器打开过的
 }
 
-// create 走新建鲸鱼的小窗口。引擎刚起来那一小会儿建不了，名字还在，再按一次。
-func (p *pane) create(sv app.Services, name string) {
-	p.t.Helper()
-	p.shows("创建")
-	p.Type(name)
-	until(p.t, "建出"+name, func() bool {
-		p.Key(0, ui.KeyEnter)
-		p.Advance(time.Second)
-		return len(sv.Whales.Whales()) == 1
-	})
-	p.Advance(time.Second)
-}
-
 func (p *pane) say(text string) {
 	p.Type(text)
 	p.Key(0, ui.KeyEnter)
@@ -139,7 +126,7 @@ func TestDshTalksAndAsks(t *testing.T) {
 		}
 	})
 	sv, win := stand(t, srv, true)
-	win.create(sv, "小鲸")
+	win.shows("小鲸")
 	win.UseScreenReader()
 	win.Frame()
 	win.say("发版")
@@ -160,8 +147,8 @@ func TestDshTalksAndAsks(t *testing.T) {
 
 // dsh 起来了却连不上我们的工具：话不发出去，窗口里要说，不能一直转圈。
 func TestDshWithoutOurTools(t *testing.T) {
-	sv, win := stand(t, dshtest.New(t), false)
-	win.create(sv, "小鲸")
+	_, win := stand(t, dshtest.New(t), false)
+	win.shows("小鲸")
 	win.say("在吗")
 	win.shows("记忆连不上，你说的话先存着，连上就发")
 }

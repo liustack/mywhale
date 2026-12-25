@@ -227,6 +227,7 @@ func tidyLine(line string) string {
 		}
 	}
 	line = strings.TrimLeft(oneLine(b.String()), "#>*-+`~= ")
+	// i18n: the marks at the end of a sentence in both languages
 	return strings.TrimRight(line, "*`~=。.!！,，:： ")
 }
 
@@ -271,5 +272,6 @@ func shorten(line string, most int) string {
 			kept = kept[:i]
 		}
 	}
+	// i18n: the marks within a sentence in both languages
 	return strings.TrimRight(kept, " ,，、:：;；") + "…"
 }

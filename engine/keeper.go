@@ -84,12 +84,29 @@ func (k *keeper) enter(w who, folders ...string) (pass, verdict) {
 	if delete(k.kept, w); v == wait {
 		k.kept[w] = true
 	}
+	missed := v == wait && !slices.ContainsFunc(k.wanted.Presets, func(p Preset) bool { return p.whale == w.whale })
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
 	}
+	if missed {
+		// The setup could not be read when it was made. Without another look it
+		// would wait for ever.
+		k.post(func() {
+			if err := k.changed(k.e.ctx); err != nil {
+				k.giveBack(w, err)
+			}
+		})
+	}
 	k.tellKept()
 	return p, v
+}
+
+// giveBack has somebody who waits give up on what they wanted to send.
+func (k *keeper) giveBack(w who, err error) {
+	if c := k.e.of(w); c != nil {
+		c.post(func() { c.broken(err); c.publish() })
+	}
 }
 
 // tellKept has those that wait look what for.
