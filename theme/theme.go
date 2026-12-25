@@ -473,3 +473,6 @@ const (
 	SizePage float32 = 15
 	leadPage float32 = 1.075
 )
+
+// CapsuleLine 是胶囊里名字后面那句最宽到哪，再长就截断，不让一句话把胶囊撑成一条。
+const CapsuleLine float32 = 220

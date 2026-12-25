@@ -20,6 +20,8 @@ type Roster struct {
 	// Need 说一头鲸鱼在等你做什么，空着就是没在等。Stuck 说挡住它的是什么。
 	Need  func(id int64) string
 	Stuck func(Whale) string
+	// Doubt 说它最新那句「做完了」里有什么没核对上，空着就是没有。
+	Doubt func(Whale) string
 	// Leaving 是正在删的那几头，删完才从列表里走。
 	Leaving *ui.Signal[map[int64]bool]
 }
@@ -60,9 +62,14 @@ func (r *Roster) under(k Whale) (line string, stuck bool) {
 		return r.Need(k.ID), false
 	case k.State == Blocked:
 		return r.Stuck(k), true
+	case !k.State.Busy() && r.Doubt(k) != "":
+		return r.Doubt(k), false
 	}
 	return k.Line(), false
 }
+
+// Under 是一头鲸鱼此刻的一句话。左栏、胶囊、搜索说的都是它。
+func (r *Roster) Under(k Whale) string { line, _ := r.under(k); return line }
 
 // Busy 报告它是不是正在想或正在干活。
 func (st State) Busy() bool { return st == Thinking || st == Working }

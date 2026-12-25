@@ -71,6 +71,7 @@ type Window struct {
 	chores  *routines.Desk
 	drafts  *drafting.Desk
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
+	doubts  *ui.Signal[int]            // 长活变过几次，见 doubt
 	signing bool                       // 去 DeepSeek Harness 登录了，回来替你试一次
 
 	c     *ui.Context
@@ -81,9 +82,9 @@ type Window struct {
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
 	w := &Window{
-		sv:    sv,
-		Peek:  &artifacts.Peek{},
-		gone:  ui.NewSignalFunc(map[int64]bool{}, nil),
+		sv:   sv,
+		Peek: &artifacts.Peek{},
+		gone: ui.NewSignalFunc(map[int64]bool{}, nil), doubts: ui.NewSignal(0),
 		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
@@ -93,7 +94,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
-	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck}
+	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck, Doubt: w.doubt}
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
@@ -278,6 +279,7 @@ func (w *Window) View() {
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
+	w.recount()
 	w.updates.Follow()
 
 	left, right := w.panels()
@@ -611,6 +613,13 @@ func (w *Window) bar(left, right *panel) {
 		return 0
 	}
 	moved := func() float32 { return right.whole(2 * w.yield(kept())) }
+	lead := func() float32 { // 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开
+		return max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM)
+	}
+	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。
+	most := func() s.Length {
+		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM+kept()-moved()))
+	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
 		// 让位的留白放在里面一层：留白不参与平分，不然两边留得不一样多，胶囊就偏了。
@@ -621,11 +630,8 @@ func (w *Window) bar(left, right *panel) {
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Dynamic(func() s.Attr {
 		return s.Of(s.Left(left.room()), s.PaddingRight(moved()))
 	})).Children(func() {
-		side(s.Start, func() s.Attr {
-			// 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开。
-			return s.PaddingLeft(max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM))
-		}, func() {})
-		ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.capsule)
+		side(s.Start, func() s.Attr { return s.PaddingLeft(lead()) }, func() {})
+		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule(most) })
 		side(s.End, func() s.Attr { return s.Padding(0, theme.SM+kept()-moved(), 0, theme.SM) }, func() {
 			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return kept() - right.room() })).Children(func() {
 				w.updates.Pill(func() bool { return w.c.Size().Get().Width-left.room()-kept() >= theme.Column })
@@ -655,10 +661,10 @@ func (w *Window) folder(left *panel) {
 }
 
 // capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。右栏只从这里开关，开着时胶囊底色深一点。
-// 「等你处理」没有右栏，胶囊就只是标题，按不动。
-func (w *Window) capsule() {
+// most 是它最宽到哪。「等你处理」没有右栏，胶囊就只是标题，按不动。
+func (w *Window) capsule(most func() s.Length) {
 	shape := func(el ui.Element) ui.Element {
-		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0))
+		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.MaxWidth(most))
 	}
 	inside := func(fill func()) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), kit.Recede()).Children(fill)
@@ -670,8 +676,8 @@ func (w *Window) capsule() {
 			ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look} }, func(who whales.Whale) {
 				whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceSmall)
 				ui.Text(who.Name).Style(theme.Headline, theme.OneLine, s.Shrink(0))
-				ui.Show(func() bool { return k().State != whales.Idle }, func() {
-					ui.Text(func() string { return doing(k()) }).Style(theme.Note, theme.OneLine, s.MinWidth(0))
+				ui.Show(func() bool { return w.doing(k()) != "" }, func() {
+					ui.Text(func() string { return w.doing(k()) }).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
 				})
 			})
 		})
@@ -693,9 +699,9 @@ func (w *Window) capsule() {
 				})
 			})
 		case !more:
-			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return whales.Say(k().Name, doing(k())) }).Children(who)
+			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return whales.Say(k().Name, w.doing(k())) }).Children(who)
 		default:
-			b := shape(ui.ButtonBase().Label(func() string { return whales.Say(k().Name, doing(k()), verb()) }).
+			b := shape(ui.ButtonBase().Label(func() string { return whales.Say(k().Name, w.doing(k()), verb()) }).
 				Expanded(open).OnClick(w.toggleRight)).Style(kit.Tactile)
 			kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			b.Children(func() {
@@ -706,11 +712,12 @@ func (w *Window) capsule() {
 	})
 }
 
-func doing(k whales.Whale) string {
-	if k.State.Busy() {
-		return k.Line()
+// doing 是胶囊里名字后面那句，和左栏写的是同一句。闲着又没事找你的，就只有名字。
+func (w *Window) doing(k whales.Whale) string {
+	if k.State == whales.Idle && w.need(k.ID) == "" && w.doubt(k) == "" {
+		return ""
 	}
-	return whales.StateName(k.State)
+	return w.Roster.Under(k)
 }
 
 func (w *Window) toggleLeft() {

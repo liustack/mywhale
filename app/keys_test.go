@@ -590,7 +590,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
 	ask := func() {
 		t.Helper()
-		if err := d.RightClick("README 的英文版译好了"); err != nil {
+		if err := d.RightClick("说做完了，文件没核对上"); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.ChooseMenuItem("删掉译员…"); err != nil {
