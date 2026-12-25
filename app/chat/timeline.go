@@ -90,7 +90,7 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		t.list = ui.List(t.lines, func(l *line) int64 { return l.id }, func(l *line, r ui.ListRow) {
 			l.el = r.Element()
 			v.row(t, l)
-		}).FollowEnd().EstimatedRowHeight(96).Label("对话")
+		}).FollowEnd().EstimatedRowHeight(96).Label(locales.ChatLabel)
 		t.list.AlwaysBounce()                                                                                 // 话少时也拉得动，和「信息」一样
 		t.list.ScrollPadding(func() (float32, float32) { return headroom + top(), v.Foot.Peek() + theme.SM }) // 用键盘走到哪，都不藏在栏底下
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
@@ -281,15 +281,15 @@ func (v *Stage) yours(t *Thread, l *line) {
 			switch d {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-					kit.Plainly("没发出去")
-					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) })
+					kit.Plainly(locales.ChatUnsent)
+					kit.Button(locales.ChatRetry(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
-				ui.Text("发送中").Style(theme.Note).Role(ui.RoleStatus)
+				ui.Text(locales.ChatSending).Style(theme.Note).Role(ui.RoleStatus)
 			case Sent:
 				// 只有最后一句写「已送达」，旧的不用一直挂着。
 				ui.Show(func() bool { return t.lastYours() == l && v.fresh(l) }, func() {
-					ui.Text("已送达").Style(theme.Note)
+					ui.Text(locales.ChatSent).Style(theme.Note)
 				})
 			}
 		})
@@ -384,11 +384,11 @@ func (v *Stage) theirs(t *Thread, l *line) {
 			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
 				if stopping {
 					kit.Busy(theme.SpinSmall)
-					ui.Text("正在停").Style(theme.Body, s.TextColor(theme.Secondary))
+					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
 					return
 				}
 				kit.Busy(theme.SpinSmall)
-				ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
+				ui.Text(locales.ChatThinking).Style(theme.Body, s.TextColor(theme.Secondary))
 			})
 		}).Role(ui.RoleStatus)
 	}, func() {
@@ -452,18 +452,18 @@ func step(st Step) {
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
 	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
-	icon, before, after, other, verb := kit.HandOut, "交给", "", to, "交给"
+	icon, before, after, other, label := kit.HandOut, locales.HandoffTo(), "", to, locales.HandoffLabel
 	if h.To == here {
-		icon, before, after, other = kit.HandIn, "", "交来", from
+		icon, before, after, other = kit.HandIn, "", locales.HandoffFrom(), from
 	}
 	if h.Back {
-		after, verb = "回话", "回话给"
+		after, label = locales.HandoffBack(), locales.HandoffLabelBack
 	}
 	if h.What == "" || !h.Back && h.Status == HandoverFailed {
-		h.What = strings.TrimSpace(h.What + "（没回成：" + h.Reason + "）")
+		h.What = strings.TrimSpace(locales.HandoffFailed(h.What, h.Reason))
 	}
 	quiet := s.Of(theme.Body, s.TextColor(theme.Secondary))
-	aside(ui.ButtonBase().Label(from.Name + verb + to.Name + "：" + h.What).OnClick(func() { v.Visit(other.ID) })).Children(func() {
+	aside(ui.ButtonBase().Label(label(from.Name, to.Name, h.What)).OnClick(func() { v.Visit(other.ID) })).Children(func() {
 		kit.Icon(icon, theme.IconNote, theme.Secondary)
 		if before != "" {
 			ui.Text(before).Style(quiet, s.Shrink(0))
@@ -488,9 +488,9 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 			if i > 0 {
 				kit.Rule(theme.Lead)
 			}
-			ink, name := theme.Secondary, "打开 "+f.Name
+			ink, name := theme.Secondary, locales.ChatOpenFile(f.Name)
 			if f.Gone {
-				ink, name = theme.Tertiary, f.Name+"，不在了"
+				ink, name = theme.Tertiary, locales.CommonAbsent(f.Name)
 			}
 			row := kit.EntryButton(theme.RowTall, name, func() { artifacts.Open(f, v.Shelf) }, func() {
 				kit.Icon(FileIcon(f.Name), theme.IconBar, ink)
@@ -503,7 +503,7 @@ func (v *Stage) files(t *Thread, fs []artifacts.File) {
 				}, func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 						if f.Gone {
-							ui.Text("不在了").Style(theme.Note, s.Shrink(0))
+							ui.Text(locales.CommonGone).Style(theme.Note, s.Shrink(0))
 						} else {
 							ui.Text(kit.Bytes(f.Size)).Style(theme.Note, theme.Figures, s.Shrink(0))
 						}
@@ -523,16 +523,16 @@ func notice(t *Thread, e Entry) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 				if e.Notice == NoticeAlarm {
-					ui.Show(func() bool { return t.alarming(e.ID) }, func() { kit.Warn("警报 " + strconv.FormatInt(e.ID, 10)) })
+					ui.Show(func() bool { return t.alarming(e.ID) }, func() { kit.Warn("alarm " + strconv.FormatInt(e.ID, 10)) })
 				}
 				kit.Plainly(e.Text)
 			})
 			if e.Undo {
-				kit.Button("撤销", kit.Quiet, func() { kit.Tell("没撤销", t.src.Undo(t.Whale, e.ID)) })
+				kit.Button(locales.CommonUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) })
 			}
 			if e.Cut {
 				ui.Show(func() bool { return t.last(e.ID) }, func() {
-					kit.Button("接着写", kit.Quiet, func() { kit.Tell("没发出去", t.src.Send(t.Whale, Draft{Text: "接着写"})) })
+					kit.Button(locales.ChatContinue(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Send(t.Whale, Draft{Text: locales.ChatContinue()})) })
 				})
 			}
 		})

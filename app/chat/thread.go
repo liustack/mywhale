@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 )
 
 // page 是一次取多少条旧消息，near 是离最早一条还有几行时去取。
@@ -243,7 +244,7 @@ func (t *Thread) Send(text string) bool {
 		err = t.src.Send(t.Whale, d)
 	}
 	if err != nil {
-		kit.Tell("没发出去", err)
+		kit.Tell(locales.ChatUnsent(), err)
 		return false
 	}
 	t.amending = 0
@@ -297,7 +298,7 @@ func (t *Thread) Turns(entry int64, n int) []Entry {
 // Stop 让鲸鱼停下。
 func (t *Thread) Stop() {
 	if t.Pace.Peek() == Busy {
-		kit.Tell("没停下", t.src.Stop(t.Whale))
+		kit.Tell(locales.ChatNotStopped(), t.src.Stop(t.Whale))
 	}
 }
 
