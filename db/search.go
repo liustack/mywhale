@@ -1,6 +1,8 @@
 package db
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/liustack/sqlite/search"
@@ -12,7 +14,11 @@ import (
 // stem, so that decide finds decided, after what has the word itself. An index
 // made by other rules is made again: when this changes, each needs a new
 // Migration with the statements of Index.
-const Tokenizer = "chinese1 camelcase stem"
+const Tokenizer = asTyped + " stem"
+
+// asTyped cuts as Tokenizer does, and knows no stems: what is asked by it finds
+// only the words themselves.
+const asTyped = "chinese1 camelcase"
 
 // Index gives the statements that make a search index again by Tokenizer.
 // columns are those it covers of the table or view content, which holds the
@@ -34,4 +40,43 @@ func Level(m search.Match, stem bool) int {
 		return 2*int(m) + 1
 	}
 	return 2 * int(m)
+}
+
+// OtherForms tells which of the rows that search.Find found in a table for text
+// have a word of it only in another form. Hit.Stem is of the row as a whole:
+// for book flight it says so of "book flights, a flight" too, where both words
+// stand, only not side by side. So the index is asked for the words themselves.
+func OtherForms(ctx context.Context, q search.Querier, table, text string, hits []search.Hit) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	var ids []int64
+	for _, h := range hits {
+		if h.Stem {
+			out[h.RowID], ids = true, append(ids, h.RowID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	expr, err := search.Expr(asTyped, text)
+	if err != nil {
+		return nil, err
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	// With the + the index is read once, and not once for each row.
+	rows, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid FROM %[1]s WHERE %[1]s MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`, table), expr, string(list))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		delete(out, id)
+	}
+	return out, rows.Err()
 }
