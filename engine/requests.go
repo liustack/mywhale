@@ -99,14 +99,14 @@ func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.Fold
 	})
 }
 
-// request puts a card in front of the user, in the chat even when a long task
-// asks. check sees the pending ones of the same sort.
+// request puts a card in front of the user, where the whale asks, or in the
+// chat when a long task does. check sees the pending ones of the same sort.
 func (e *Engine) request(ctx context.Context, at live, tool, reason string, args any, check func([]approval.Request) error) error {
 	detail, err := json.Marshal(args)
 	if err != nil {
 		return err
 	}
-	main, err := e.conversation(at.whale)
+	main, err := e.talk(ctx, at.whale, at.thread)
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 			return err
 		}
 		r, err := e.approvals.Open(e.ctx, approval.New{
-			WhaleID: at.whale, TaskID: at.task, Kind: askApproval, Tool: tool, Summary: reason, Detail: detail, Standing: true,
+			WhaleID: at.whale, TaskID: at.task, ThreadID: at.thread, Kind: askApproval, Tool: tool, Summary: reason, Detail: detail, Standing: true,
 		})
 		if err != nil {
 			return err
@@ -141,10 +141,7 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 // showRequest puts the card of a request into the chat, or finds the one there
 // is.
 func (c *conversation) showRequest(r approval.Request) {
-	id, ok := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: r.Summary, Ref: r.ID, ClientKey: fmt.Sprintf("request-%d", r.ID)})
-	if ok {
-		c.e.cards.Store(r.ID, id)
-	}
+	c.add(whale.NewMessage{Kind: whale.KindApproval, Body: r.Summary, Ref: r.ID, ClientKey: fmt.Sprintf("request-%d", r.ID)})
 }
 
 // closeRequest shows in the chat that a request is decided.
@@ -201,6 +198,20 @@ func (c *conversation) grant(r approval.Request) error {
 			c.notice(Notice{Kind: NoticeFolderLater, Detail: f.Path}, "")
 		}
 		c.tellAsker(r, FolderText(f.Path, true), f.Path, true)
+	case AskSkill:
+		var p SkillProposal
+		if err := json.Unmarshal(r.Detail, &p); err != nil {
+			return err
+		}
+		d, err := e.skills.Draft(e.ctx, p.DraftID)
+		if err != nil {
+			return err
+		}
+		if _, err := c.acceptDraft(&r, d, p.content(), false); err != nil {
+			return err
+		}
+		c.next()
+		return nil
 	default:
 		return fmt.Errorf("engine: nothing to do for a request of %s", r.Tool)
 	}
@@ -214,6 +225,12 @@ func (c *conversation) turnDown(r approval.Request) error {
 		return err
 	}
 	c.closeRequest(r.ID)
+	if p, ok := proposedSkill(r); ok {
+		c.e.draftGone(p.DraftID)
+		c.e.events.emit(Event{Kind: SkillsChanged})
+		c.tellAsker(r, SkillTurnedDownText(p.Name), "", false)
+		return nil
+	}
 	var p proposal
 	var f folderWish
 	if err := json.Unmarshal(r.Detail, &p); err != nil {
@@ -236,7 +253,7 @@ func (c *conversation) turnDown(r approval.Request) error {
 func (c *conversation) tellAsker(r approval.Request, text, folder string, goOn bool) {
 	rest := func(main *conversation) {
 		if !goOn || r.TaskID != 0 {
-			main.check(main.e.store.addNews(main.e.ctx, main.whale, "- "+text, false))
+			main.check(main.e.store.addNews(main.e.ctx, main.who(), "- "+text, false))
 			return
 		}
 		main.outbox = append(main.outbox, outgoing{
@@ -268,9 +285,16 @@ func (e *Engine) reconcileRequests(ctx context.Context) error {
 		return err
 	}
 	for _, r := range all {
-		if r.Standing {
-			e.byWhale[r.WhaleID].showRequest(r)
+		if !r.Standing {
+			continue
 		}
+		c := e.byWhale[r.WhaleID]
+		if r.ThreadID != 0 {
+			if c, err = e.openThread(ctx, r.WhaleID, r.ThreadID); err != nil {
+				return err
+			}
+		}
+		c.showRequest(r)
 	}
 	return nil
 }

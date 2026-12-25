@@ -27,6 +27,10 @@ type World struct {
 	DB  *sql.DB
 	Dir string
 
+	// Keys stands for the keychain, Servers for the connectors by URL.
+	Keys    *Keys
+	Servers *Servers
+
 	disk   *Disk
 	config func(*engine.Config)
 	key    int
@@ -103,7 +107,7 @@ func (w *World) Awake() bool {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -133,6 +137,7 @@ func (w *World) boot(file string) {
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
 		Notifier: notifier{w}, Awake: awake{w},
+		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Chrome: filepath.Join(w.Dir, "bin", "chrome"),
 		Log: func(err error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()

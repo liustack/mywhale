@@ -73,4 +73,7 @@ var Migrations = []db.Migration{
 	{ID: "memory/0004-change-task", Stmts: []string{
 		`ALTER TABLE memory_changes ADD COLUMN by_task INTEGER NOT NULL DEFAULT 0`,
 	}},
+	{ID: "memory/0005-change-thread", Stmts: []string{
+		`ALTER TABLE memory_changes ADD COLUMN by_thread INTEGER NOT NULL DEFAULT 0`,
+	}},
 }

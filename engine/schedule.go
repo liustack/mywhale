@@ -120,7 +120,7 @@ func (s *schedule) begin(r routine.Run, why string) {
 	if w := s.watches[r.RoutineID]; w != nil {
 		w.runs = true
 	}
-	main := s.e.of(who{def.WhaleID, 0})
+	main := s.e.of(who{whale: def.WhaleID})
 	if main == nil {
 		return // the whale is being deleted
 	}
@@ -147,7 +147,7 @@ func (s *schedule) tellSkipped(r routine.Run) {
 		s.e.log(fmt.Errorf("engine: run %d: %w", r.ID, err))
 		return
 	}
-	if main := s.e.of(who{def.WhaleID, 0}); main != nil {
+	if main := s.e.of(who{whale: def.WhaleID}); main != nil {
 		main.post(func() { main.runCard(def.Title, r) })
 	}
 }
@@ -310,7 +310,7 @@ func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err er
 }
 
 func (s *schedule) tell(w *folderWatch, n Notice) {
-	if main := s.e.of(who{w.whale, 0}); main != nil {
+	if main := s.e.of(who{whale: w.whale}); main != nil {
 		main.post(func() { main.notice(n, "") })
 	}
 }

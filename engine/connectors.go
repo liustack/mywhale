@@ -1,0 +1,512 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/whale"
+)
+
+type (
+	// ConnectorDefinition says how a tool server from outside is reached. The
+	// value of a secret can only be written: read back it is empty.
+	ConnectorDefinition = connector.Definition
+	ConnectorValue      = connector.Value
+	// NewConnector is what a connector is made from.
+	NewConnector  = connector.New
+	ConnectorTool = connector.Tool
+)
+
+// Connector is a tool server from outside, for the whales it is switched on
+// for.
+type Connector struct {
+	connector.Connector
+	// Trying: it is being tried right now. The first time can take minutes, as a
+	// program may have to be downloaded.
+	Trying bool
+	// Unasked says that whales use its tools without asking the user. dsh has no
+	// way to ask, so all there is are the switches of the single tools.
+	Unasked bool
+}
+
+// ConnectorState is how a whale stands to a connector.
+type ConnectorState string
+
+const (
+	ConnectorOff ConnectorState = "off"
+	// ConnectorUntried: it is on, and no whale gets it before it was tried.
+	ConnectorUntried ConnectorState = "untried"
+	// ConnectorLeftOut: it is on, and the whale does not get it, for Reason.
+	ConnectorLeftOut ConnectorState = "left_out"
+	// ConnectorEmpty: it is on, and each of its tools is switched off.
+	ConnectorEmpty ConnectorState = "empty"
+	// ConnectorWaiting: dsh has not been set up with it as it is now, or has not
+	// said yet whether it came up. That shows with the first message.
+	ConnectorWaiting ConnectorState = "waiting"
+	ConnectorReady   ConnectorState = "ready"   // the whale has all of Tools
+	ConnectorPartly  ConnectorState = "partly"  // the whale does without Missing
+	ConnectorMissed  ConnectorState = "missing" // dsh did not get it up, Reason says why if that is known
+)
+
+// WhaleConnector is one connector as one whale has it.
+type WhaleConnector struct {
+	Connector Connector
+	State     ConnectorState
+	Reason    string
+	// Tools are the ones the whale has at this moment, as dsh said, by the names
+	// of the server. One that was switched off is among them until dsh is set up
+	// anew, for which the whales have to be at rest.
+	Tools   []string
+	Missing []string // those it should have and has not
+}
+
+// plugs is what is known of the connectors of the running dsh.
+type plugs struct {
+	mu      sync.Mutex
+	heard   map[int64]bool               // whales dsh told us about since it came up
+	missing map[int64][]MissingConnector // what they do without
+	left    map[int64][]connector.Connector
+	asked   map[string]bool // connectors that were tried for the reason, since dsh came up
+	trying  map[int64]int   // connectors being tried
+}
+
+func (e *Engine) connectorDir(whaleID int64) string {
+	return filepath.Join(e.cfg.Dir, "connectors", fmt.Sprint(whaleID))
+}
+
+// plugIn puts the connectors of a whale into the setup.
+func (e *Engine) plugIn(ctx context.Context, s *Setup, p *Preset) error {
+	dir := e.connectorDir(p.whale)
+	set, err := e.connectors.ForWhale(ctx, p.whale, dir)
+	if err != nil {
+		return err
+	}
+	for _, r := range set.Rows {
+		if r.Config.Command == "" {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Join(dir, r.Config.ServerName), 0o700); err != nil {
+			return err
+		}
+	}
+	p.Connectors, p.ConnectorTools = set.Rows, set.Tools
+	s.Secrets = append(s.Secrets, set.Env...)
+	e.plugs.mu.Lock()
+	if e.plugs.left == nil {
+		e.plugs.left = map[int64][]connector.Connector{}
+	}
+	e.plugs.left[p.whale] = set.Left
+	e.plugs.mu.Unlock()
+	e.reportConnectors(p.whale)
+	return nil
+}
+
+// unplug forgets a deleted whale.
+func (e *Engine) unplug(whaleID int64) {
+	e.plugs.mu.Lock()
+	defer e.plugs.mu.Unlock()
+	delete(e.plugs.heard, whaleID)
+	delete(e.plugs.missing, whaleID)
+	delete(e.plugs.left, whaleID)
+}
+
+// sweepFolders removes what whales that are gone left with their skills and
+// connectors, such as a browser that is signed in. That is only possible once
+// the dsh that had them is gone too. The folders whales work in stay.
+func (e *Engine) sweepFolders(s Setup) {
+	for _, kind := range []string{"skills", "connectors"} {
+		root := filepath.Join(e.cfg.Dir, kind)
+		entries, err := os.ReadDir(root)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			e.log(fmt.Errorf("engine: %w", err))
+		}
+		for _, d := range entries {
+			id, err := strconv.ParseInt(d.Name(), 10, 64)
+			if err != nil || slices.ContainsFunc(s.Presets, func(p Preset) bool { return p.whale == id }) {
+				continue
+			}
+			// One made since the setup was read is there all the same.
+			if _, err := e.whales.Whale(e.ctx, id); !errors.Is(err, whale.ErrWhaleNotFound) {
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(root, d.Name())); err != nil {
+				e.log(fmt.Errorf("engine: %w", err))
+			}
+		}
+	}
+}
+
+// connectorsForgotten is for a dsh that has just come up and has said nothing
+// yet.
+func (e *Engine) connectorsForgotten() {
+	e.plugs.mu.Lock()
+	e.plugs.asked = map[string]bool{}
+	clear(e.plugs.heard)
+	clear(e.plugs.missing)
+	e.plugs.mu.Unlock()
+	for _, c := range e.pod() {
+		e.reportConnectors(c.whale)
+	}
+	e.events.emit(Event{Kind: ConnectorsChanged})
+}
+
+// connectorsChecked takes in which connectors a whale does without. dsh does
+// not say why, so those are tried once.
+func (e *Engine) connectorsChecked(whaleID int64, missing []MissingConnector) {
+	e.plugs.mu.Lock()
+	e.plugs.heard[whaleID], e.plugs.missing[whaleID] = true, missing
+	var names []string
+	for _, m := range missing {
+		if m.Gone && !e.plugs.asked[m.Name] {
+			e.plugs.asked[m.Name] = true
+			names = append(names, m.Name)
+		}
+	}
+	e.plugs.mu.Unlock()
+	e.reportConnectors(whaleID)
+	e.events.emit(Event{Kind: ConnectorsChanged, WhaleID: whaleID})
+	if len(names) == 0 {
+		return
+	}
+	e.spawn(func() {
+		all, err := e.connectors.List(e.ctx)
+		if err != nil {
+			e.log(fmt.Errorf("engine: connectors: %w", err))
+			return
+		}
+		for _, c := range all {
+			if slices.Contains(names, c.Name) {
+				e.tryConnector(e.ctx, c.ID)
+			}
+		}
+		e.reportConnectors(whaleID)
+	})
+}
+
+// reportConnectors says in Health what a whale should have and has not.
+func (e *Engine) reportConnectors(whaleID int64) {
+	e.plugs.mu.Lock()
+	var names []string
+	for _, c := range e.plugs.left[whaleID] {
+		if c.Problem != "" {
+			names = append(names, c.Name)
+		}
+	}
+	for _, m := range e.plugs.missing[whaleID] {
+		names = append(names, m.Name)
+	}
+	e.plugs.mu.Unlock()
+	slices.Sort(names)
+	if names = slices.Compact(names); len(names) > 0 {
+		e.health.report(ConnectorMissing, whaleID, strings.Join(names, ", "))
+	} else {
+		e.health.clear(whaleID, ConnectorMissing)
+	}
+}
+
+// tryConnector tries one and keeps what comes of it. The error is only for a
+// try that could not be made.
+func (e *Engine) tryConnector(ctx context.Context, id int64) (Connector, error) {
+	count := func(by int) {
+		e.plugs.mu.Lock()
+		e.plugs.trying[id] += by
+		e.plugs.mu.Unlock()
+		e.events.emit(Event{Kind: ConnectorsChanged})
+	}
+	count(1)
+	c, err := e.connectors.Check(ctx, id)
+	count(-1)
+	if err != nil && !errors.Is(err, connector.ErrNotFound) && !errors.Is(err, connector.ErrChanged) && e.ctx.Err() == nil {
+		e.log(fmt.Errorf("engine: try connector %d: %w", id, err))
+	}
+	return e.viewConnector(c), err
+}
+
+func (e *Engine) viewConnector(c connector.Connector) Connector {
+	e.plugs.mu.Lock()
+	defer e.plugs.mu.Unlock()
+	return Connector{Connector: c, Trying: e.plugs.trying[c.ID] > 0, Unasked: true}
+}
+
+// tryLater tries one behind, and gives it to the whales when it works.
+func (e *Engine) tryLater(id int64) {
+	e.spawn(func() {
+		if _, err := e.tryConnector(e.ctx, id); err == nil {
+			e.logSetup(e.pluggedAnew())
+		}
+	})
+}
+
+func (e *Engine) logSetup(err error) {
+	if err != nil && e.ctx.Err() == nil {
+		e.log(fmt.Errorf("engine: connectors: %w", err))
+	}
+}
+
+// pluggedAnew has dsh set up again if it lacks a connector that works, or if
+// the setup is another one by now. That waits until all whales are at rest.
+func (e *Engine) pluggedAnew() error {
+	all, err := e.connectors.List(e.ctx)
+	if err != nil {
+		return err
+	}
+	e.plugs.mu.Lock()
+	lacking := false
+	for _, ms := range e.plugs.missing {
+		for _, m := range ms {
+			lacking = lacking || slices.ContainsFunc(all, func(c connector.Connector) bool { return c.Name == m.Name && c.Ready() })
+		}
+	}
+	e.plugs.mu.Unlock()
+	if lacking {
+		e.keeper.mu.Lock()
+		e.keeper.force = true
+		e.keeper.mu.Unlock()
+	}
+	return e.keeper.changed(e.ctx)
+}
+
+// tryMissing tries whatever a whale should have and has not, and goes on with
+// what works.
+func (e *Engine) tryMissing() {
+	all, err := e.connectors.List(e.ctx)
+	if err != nil {
+		e.logSetup(err)
+		return
+	}
+	names := map[string]bool{}
+	e.plugs.mu.Lock()
+	for _, ms := range e.plugs.missing {
+		for _, m := range ms {
+			names[m.Name] = true
+		}
+	}
+	for _, cs := range e.plugs.left {
+		for _, c := range cs {
+			names[c.Name] = true
+		}
+	}
+	e.plugs.mu.Unlock()
+	for _, c := range all {
+		if names[c.Name] {
+			e.tryConnector(e.ctx, c.ID)
+		}
+	}
+	e.logSetup(e.pluggedAnew())
+}
+
+// Connectors lists them by name.
+func (e *Engine) Connectors(ctx context.Context) ([]Connector, error) {
+	all, err := e.connectors.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Connector, len(all))
+	for i, c := range all {
+		out[i] = e.viewConnector(c)
+	}
+	return out, nil
+}
+
+// Connector gives one.
+func (e *Engine) Connector(ctx context.Context, id int64) (Connector, error) {
+	c, err := e.connectors.Connector(ctx, id)
+	return e.viewConnector(c), err
+}
+
+// changeConnectors does something to the connectors and brings dsh up to it.
+// ErrSecretLeft is given back though all was done.
+func (e *Engine) changeConnectors(f func() error) error {
+	if !e.isOpen() {
+		return ErrClosed
+	}
+	done := f()
+	if done != nil && !errors.Is(done, connector.ErrSecretLeft) {
+		return done
+	}
+	e.events.emit(Event{Kind: ConnectorsChanged})
+	return cmp.Or(e.keeper.changed(e.ctx), done)
+}
+
+// AddConnector makes a connector and tries it behind. No whale gets it before
+// it was tried and works.
+func (e *Engine) AddConnector(ctx context.Context, n NewConnector) (Connector, error) {
+	var c connector.Connector
+	err := e.changeConnectors(func() (err error) {
+		c, err = e.connectors.Create(ctx, n)
+		return err
+	})
+	if c.ID != 0 {
+		e.tryLater(c.ID)
+	}
+	return e.viewConnector(c), err
+}
+
+// UpdateConnector changes how one is reached. A secret left empty stays. Whales
+// lose it until it has been tried again, which happens behind.
+func (e *Engine) UpdateConnector(ctx context.Context, id int64, d ConnectorDefinition) (Connector, error) {
+	var c connector.Connector
+	err := e.changeConnectors(func() (err error) {
+		c, err = e.connectors.Update(ctx, id, d)
+		return err
+	})
+	if c.ID != 0 {
+		e.tryLater(c.ID)
+	}
+	return e.viewConnector(c), err
+}
+
+// DeleteConnector removes one with its keys. Whales lose it once dsh is set up
+// anew.
+func (e *Engine) DeleteConnector(ctx context.Context, id int64) error {
+	return e.changeConnectors(func() error { return e.connectors.Delete(ctx, id) })
+}
+
+// TryConnector tries one now and gives back what came of it: its tools, or a
+// Problem. It calls no tool and costs nothing. When it works, whales that did
+// without get it.
+func (e *Engine) TryConnector(ctx context.Context, id int64) (Connector, error) {
+	if !e.isOpen() {
+		return Connector{}, ErrClosed
+	}
+	c, err := e.tryConnector(ctx, id)
+	if err != nil {
+		return c, err
+	}
+	return c, e.pluggedAnew()
+}
+
+// AllowConnectorTool says whether whales may use a single tool of it.
+func (e *Engine) AllowConnectorTool(ctx context.Context, id int64, tool string, on bool) error {
+	return e.changeConnectors(func() error { return e.connectors.SetAllowed(ctx, id, tool, on) })
+}
+
+// SetConnectorForEveryone switches one for all whales without a switch of their
+// own, those yet to come too.
+func (e *Engine) SetConnectorForEveryone(ctx context.Context, id int64, on bool) error {
+	return e.changeConnectors(func() error { return e.connectors.SetEveryone(ctx, id, on) })
+}
+
+// SetConnectorForWhale switches one for one whale, whatever everyone has.
+func (e *Engine) SetConnectorForWhale(ctx context.Context, id, whaleID int64, on bool) error {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return err
+	}
+	return e.changeConnectors(func() error { return e.connectors.SetWhale(ctx, id, whaleID, on) })
+}
+
+const browser = "browser"
+
+// OpenBrowser lets a whale use a browser of its own, or no longer. It is the
+// Google Chrome of this computer with a profile for this whale, which stays
+// signed in where the user signed in. The first time adds the connector and
+// tries it behind, and what is missing for it is its Problem, NoChrome above
+// all.
+func (e *Engine) OpenBrowser(ctx context.Context, whaleID int64, on bool) (Connector, error) {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return Connector{}, err
+	}
+	var c connector.Connector
+	err := e.changeConnectors(func() error {
+		all, err := e.connectors.List(ctx)
+		if err != nil {
+			return err
+		}
+		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == browser }); i >= 0 {
+			c = all[i]
+		} else if !on {
+			return nil
+		} else if c, err = e.connectors.AddBuiltin(ctx, browser, false); err != nil {
+			return err
+		}
+		return e.connectors.SetWhale(ctx, c.ID, whaleID, on)
+	})
+	if err == nil && on && !c.Ready() {
+		e.tryLater(c.ID)
+	}
+	return e.viewConnector(c), err
+}
+
+// NoChrome is the Problem of the browser without Google Chrome.
+const NoChrome = connector.NoChrome
+
+// serverName gives a tool by the name of the server. One that the last try did
+// not find goes by what the model calls it.
+func (c Connector) serverName(tool string) string {
+	for _, t := range c.Tools {
+		if connector.ToolName(c.Name, t.Name) == tool {
+			return t.Name
+		}
+	}
+	return strings.TrimPrefix(tool, connector.ToolName(c.Name, ""))
+}
+
+// WhaleConnectors says how a whale stands to each connector.
+func (e *Engine) WhaleConnectors(ctx context.Context, whaleID int64) ([]WhaleConnector, error) {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return nil, err
+	}
+	all, err := e.Connectors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	wanted, running := e.keeper.presets(whaleID)
+	e.plugs.mu.Lock()
+	heard := e.plugs.heard[whaleID]
+	missing := slices.Clone(e.plugs.missing[whaleID])
+	left := slices.Clone(e.plugs.left[whaleID])
+	e.plugs.mu.Unlock()
+	out := make([]WhaleConnector, len(all))
+	for i, c := range all {
+		switches, err := e.connectors.Switches(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		on, own := switches[whaleID]
+		x := WhaleConnector{Connector: c, State: ConnectorWaiting}
+		var lost MissingConnector
+		if m := slices.IndexFunc(missing, func(m MissingConnector) bool { return m.Name == c.Name }); m >= 0 {
+			lost = missing[m]
+		}
+		if heard {
+			for _, tool := range running.toolsOf(c.Name) {
+				if name := c.serverName(tool); slices.Contains(lost.Tools, tool) {
+					x.Missing = append(x.Missing, name)
+				} else {
+					x.Tools = append(x.Tools, name)
+				}
+			}
+		}
+		l := slices.IndexFunc(left, func(l connector.Connector) bool { return l.ID == c.ID })
+		switch {
+		case own && !on || !own && !c.Everyone:
+			x.State = ConnectorOff
+		case c.Problem != "" && lost.Name == "":
+			x.State, x.Reason = ConnectorLeftOut, c.Problem
+		case c.Problem == "" && !c.Ready():
+			x.State = ConnectorUntried
+		case l >= 0 && left[l].Problem != "":
+			x.State, x.Reason = ConnectorLeftOut, left[l].Problem
+		case c.Ready() && !slices.ContainsFunc(c.Tools, func(t ConnectorTool) bool { return t.Allowed }):
+			x.State = ConnectorEmpty
+		case !heard || !sameConnector(wanted, running, c.Name):
+		case lost.Gone:
+			x.State, x.Reason = ConnectorMissed, c.Problem
+		case len(lost.Tools) > 0:
+			x.State = ConnectorPartly
+		default:
+			x.State = ConnectorReady
+		}
+		out[i] = x
+	}
+	return out, nil
+}

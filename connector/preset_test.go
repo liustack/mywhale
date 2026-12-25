@@ -2,6 +2,7 @@ package connector_test
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -31,11 +32,11 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 	want := `[{"id":"connector-2","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
 		`"serverName":"local","transport":"stdio","command":` + string(command) + `,"args":["-x","two words","--data=/whales/1/tools/local/profile","$HOME"],` +
 		`"env":{"API_TOKEN":"${credential:MYWHALE_SECRET_3}","PROBE_SERVER":"ok"},` +
-		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}},` +
+		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}},` +
 		`{"id":"connector-1","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
 		`"serverName":"remote","transport":"streamable-http","url":"` + url + `",` +
 		`"headers":{"Authorization":"${credential:MYWHALE_SECRET_1}","X-Team":"blue"},` +
-		`"expandTemplates":true,"startupTimeoutMs":30000,"toolCallTimeoutMs":120000}}]`
+		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}}]`
 	if string(b) != want {
 		t.Fatalf("rows\n%s\nwant\n%s", b, want)
 	}
@@ -60,6 +61,18 @@ func TestToolNameCountsLikeDsh(t *testing.T) {
 	}
 }
 
+// Its row would slow down every start of dsh for nothing.
+func TestForWhaleLeavesOutAConnectorWithoutTools(t *testing.T) {
+	f := newFixture(t)
+	c := f.check(f.create(remote("quiet", serve(t, server()).URL)).ID)
+	for _, tool := range c.Tools {
+		must(t, f.s.SetAllowed(ctx, c.ID, tool.Name, false))
+	}
+	if set := f.forWhale(blue); len(set.Rows) != 0 || len(set.Env) != 0 || len(set.Tools) != 0 || len(set.Left) != 0 {
+		t.Fatalf("set = %+v, want nothing", set)
+	}
+}
+
 func TestForWhaleFollowsTheSwitches(t *testing.T) {
 	f := newFixture(t)
 	url := serve(t, server()).URL
@@ -80,6 +93,9 @@ func TestForWhaleFollowsTheSwitches(t *testing.T) {
 	}
 	if got := of(orange); got != nil {
 		t.Fatalf("orange has %v", got)
+	}
+	if got, err := f.s.Switches(ctx, private.ID); err != nil || !maps.Equal(got, map[int64]bool{blue: true}) {
+		t.Fatalf("switches = %v, %v", got, err)
 	}
 	wantErr(t, f.s.SetEveryone(ctx, 99, true), connector.ErrNotFound)
 	wantErr(t, f.s.SetWhale(ctx, 99, blue, true), connector.ErrNotFound)

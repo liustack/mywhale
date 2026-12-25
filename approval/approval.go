@@ -6,7 +6,7 @@
 //
 // When the process is gone the user may still approve the action and have it
 // started again. That leaves a pre-approval which passes one new request with
-// the same fingerprint, whale and task, so that a rerun which does something
+// the same fingerprint, whale, task and thread, so that a rerun which does something
 // else is asked about again.
 package approval
 
@@ -50,13 +50,16 @@ var (
 type New struct {
 	WhaleID int64
 	TaskID  int64 // 0 for the main conversation
-	Kind    Kind
-	Tool    string
-	Summary string
-	Detail  json.RawMessage // what to show; nil when it cannot be seen
-	Args    json.RawMessage // the tool's arguments, for the fingerprint
-	Choices []string        // offered answers to a question
-	CallID  string          // dsh's number for the call
+	// ThreadID is the thread of the main conversation it is asked in, by its
+	// first message, 0 for none.
+	ThreadID int64
+	Kind     Kind
+	Tool     string
+	Summary  string
+	Detail   json.RawMessage // what to show; nil when it cannot be seen
+	Args     json.RawMessage // the tool's arguments, for the fingerprint
+	Choices  []string        // offered answers to a question
+	CallID   string          // dsh's number for the call
 	// Standing is for a request the application carries out itself. No process
 	// waits for it, so it does not expire with one.
 	Standing bool
@@ -67,6 +70,7 @@ type Request struct {
 	ID          int64
 	WhaleID     int64
 	TaskID      int64
+	ThreadID    int64
 	Kind        Kind
 	Tool        string
 	Summary     string

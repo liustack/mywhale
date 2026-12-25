@@ -1,6 +1,7 @@
 package skill_test
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -191,6 +192,9 @@ func TestSwitches(t *testing.T) {
 	must(t, s.SetWhale(ctx, private.ID, blue, false))
 	must(t, s.SetWhale(ctx, private.ID, blue, true))
 	must(t, s.SetWhale(ctx, shared.ID, orange, false))
+	if got, err := s.Switches(ctx, private.ID); err != nil || !maps.Equal(got, map[int64]bool{blue: true}) {
+		t.Fatalf("switches = %v, %v", got, err)
+	}
 	of := func(w int64) []string {
 		t.Helper()
 		ks, err := s.ForWhale(ctx, w)

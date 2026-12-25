@@ -41,6 +41,9 @@ type Status struct {
 	Wait Wait
 	// Retry is about a try that failed, until one gets through.
 	Retry Retry
+	// Threads is the most pressing state among the threads of the whale, empty
+	// for nothing. All else here is about the chat.
+	Threads WhaleState
 }
 
 // Retry says that the model did not answer and is being asked once more.
@@ -85,7 +88,12 @@ func (c *conversation) waitsFor() Wait {
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
 	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor()}
-	asks, at := c.e.tasksOf(c.whale)
+	var asks bool
+	var at string
+	if c.thread == 0 {
+		asks, at = c.e.tasksOf(c.whale)
+		s.Threads = c.e.threadsOf(c.whale)
+	}
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
 		s.Retry = c.turn.retry
@@ -148,21 +156,27 @@ func (c *conversation) publish() {
 		return
 	}
 	if at, had := c.at(), chatAt(""); true {
-		if v, ok := c.e.chatsAt.Swap(c.whale, at); ok {
+		if v, ok := c.e.chatsAt.Swap(c.who(), at); ok {
 			had = v.(chatAt)
 		}
 		if at != had {
 			defer c.e.noteBusy()
 		}
 	}
+	if c.thread != 0 {
+		c.publishThread()
+		return
+	}
 	s := c.currentStatus()
-	if _, known := c.e.statuses.Load(c.whale); known && reflect.DeepEqual(s, c.status) {
+	if _, known := c.e.statuses.Load(c.whale); known && sameStatus(s, c.status) {
 		return
 	}
 	c.status = s
 	c.e.statuses.Store(c.whale, s)
 	c.e.events.emit(Event{Kind: StatusChanged, WhaleID: c.whale, Status: &s})
 }
+
+func sameStatus(a, b Status) bool { return reflect.DeepEqual(a, b) }
 
 // Whale is a whale as the list shows it.
 type Whale struct {
@@ -178,12 +192,15 @@ type Whale struct {
 	// Folders were opened through this whale. All whales may write to them, see
 	// Engine.Folders. They close again with the whale.
 	Folders  []string
+	Computer bool   // it may control the computer, see Engine.Computer
 	Dir      string // its own
 	Status   Status
 	LastText string
 	LastAt   time.Time
 	Unread   int
-	Waiting  int // things that wait for the user
+	// UnreadInThreads counts what came in threads, which Unread leaves out.
+	UnreadInThreads int
+	Waiting         int // things that wait for the user
 }
 
 // Whales lists the whales in the order to show them.
@@ -200,9 +217,18 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
+	computers, err := e.computers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	aside, err := e.whales.UnreadInThreads(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Whale, len(all))
 	for i, w := range all {
 		out[i] = e.viewWhale(w)
+		out[i].Computer, out[i].UnreadInThreads = slices.Contains(computers, w.ID), aside[w.ID]
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
 	}
@@ -323,6 +349,7 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	if err := e.adopt(newConversation(e, w.ID)); err != nil {
 		return Whale{}, err
 	}
+	e.placeSkills(ctx, w.ID)
 	err = e.whalesChanged(ctx)
 	return e.viewWhale(w), err
 }
@@ -386,7 +413,12 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 	err = c.call(ctx, func() error {
 		// While this runs no long task can be added. One that ends in between
 		// has nothing left to stop.
-		works := e.workers(id)
+		works, threads := e.workers(id), e.chats(id)
+		for _, t := range threads {
+			if err := t.call(e.ctx, func() error { t.withdraw(); return t.silence() }); err != nil && !errors.Is(err, ErrClosed) {
+				return err
+			}
+		}
 		for _, w := range works {
 			if err := w.call(e.ctx, w.silence); err != nil && !errors.Is(err, ErrClosed) {
 				return err
@@ -403,10 +435,13 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 			// From here on the records go, so it writes no more.
 			w.call(e.ctx, func() error { w.work.closed = true; return nil })
 		}
+		for _, t := range threads {
+			t.call(e.ctx, func() error { t.over = true; return nil })
+		}
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
 				e.memories.DeleteWhale, e.approvals.DeleteWhale, e.spending.DeleteWhale, e.tasks.DeleteWhale,
-				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
+				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
 			} {
 				if err := remove(e.ctx, tx, id); err != nil {
 					return err
@@ -418,6 +453,9 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		}
 		for _, w := range works {
 			w.call(e.ctx, func() error { w.dismissWork(); return nil })
+		}
+		for _, t := range threads {
+			t.call(e.ctx, func() error { t.dismissThread(); return nil })
 		}
 		c.dismiss()
 		return nil
@@ -472,7 +510,11 @@ func (c *conversation) dismiss() {
 	e.sessions.closeWhale(c.whale)
 	e.batches.Delete(c.whale)
 	e.statuses.Delete(c.whale)
-	e.chatsAt.Delete(c.whale)
+	e.shelfMu.Lock()
+	delete(e.shelves, c.whale)
+	e.shelfMu.Unlock()
+	e.unplug(c.whale)
+	e.chatsAt.Delete(c.who())
 	for id := range c.asks {
 		e.cards.Delete(id)
 	}

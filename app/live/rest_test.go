@@ -616,7 +616,7 @@ func TestBeforeTheEngineIsUp(t *testing.T) {
 		r.live.Close()
 		r.Kill()
 		// 再接一台还没起的，用同一个数据库的另一份。
-		eng, err := engine.New(engine.Config{DB: r.DB, Harness: nothing{}, Dir: r.Dir, Log: func(error) {}})
+		eng, err := engine.New(engine.Config{DB: r.DB, Harness: nothing{}, Dir: r.Dir, Log: func(error) {}, Secrets: r.Keys})
 		r.must(err)
 		r.Engine, eng = eng, r.Engine
 		r.attach()

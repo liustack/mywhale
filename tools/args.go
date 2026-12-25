@@ -55,7 +55,7 @@ func add[A any](s *Server, name, description string, schema map[string]any,
 					}
 					c.TaskID = t.task()
 				}
-				return run(ctx, c, a)
+				return run(context.WithValue(ctx, argumentsKey{}, req.Params.Arguments), c, a)
 			}()
 			var refusal Refusal
 			switch {

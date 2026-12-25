@@ -31,6 +31,11 @@ const (
 	// NoWebSearch says that the account has no web search. Whales work all the
 	// same.
 	NoWebSearch Problem = "no_web_search"
+	// SkillMissing says that a whale does not have skills that are switched on
+	// for it, by name. ConnectorMissing is the same for connectors. Whales work
+	// all the same.
+	SkillMissing     Problem = "skill_missing"
+	ConnectorMissing Problem = "connector_missing"
 	// TooLong is an answer cut off at the length limit. It is told in the
 	// conversation and is no matter of Health.
 	TooLong Problem = "too_long"
@@ -38,7 +43,7 @@ const (
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, NoWebSearch,
+	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
 }
 
 // webSearch is the tool that some accounts do not have.
@@ -117,11 +122,15 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 		}
 	}
 	switch p {
+	case SkillMissing:
+		e.skillsChanged()
+	case ConnectorMissing:
+		e.spawn(e.tryMissing)
 	case Offline, OutOfCredit, ModelError, RateLimited, ServerError, NoWebSearch:
 	default:
 		e.keeper.retry()
 	}
-	for _, c := range e.pod() {
+	for _, c := range e.everyone() {
 		c.post(func() { c.pickUp(p) })
 	}
 	return nil

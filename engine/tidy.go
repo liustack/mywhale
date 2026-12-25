@@ -212,7 +212,7 @@ func (c *conversation) compact() {
 // makes up for it.
 func (c *conversation) renewed() {
 	if c.session != nil && !c.session.renewed {
-		c.session.renewed = true
+		c.session.renewed, c.from = true, 0
 		c.check(c.e.store.setRenewed(c.e.ctx, c.session.ID, true))
 	}
 }
@@ -240,6 +240,7 @@ func (c *conversation) closeSession() {
 // endSession leaves the session. The next message opens a new one.
 func (c *conversation) endSession(reason string) {
 	c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, reason, ""))
+	c.check(c.e.store.dropMarks(c.e.ctx, c.session.ID))
 	c.closeSession()
 	c.awaiting = ""
 	c.giveBack()

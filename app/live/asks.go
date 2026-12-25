@@ -195,6 +195,9 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		take("name", &name)
 		take("duty", &duty) // 就是理由那一段
 		r.Title = "新建一头鲸鱼：" + name
+	case engine.AskSkill:
+		l.laySkill(&r, a, whole)
+		args = nil
 	default:
 		_, name := deedOf(a.Tool, "", nil)
 		r.Title = "用 " + cmp.Or(name, a.Tool)
@@ -411,7 +414,7 @@ func (l *Live) readTray() error {
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
 	for _, a := range asks {
-		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, At: a.At}
+		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, Thread: a.ThreadID, At: a.At}
 		if a.TaskID != 0 && a.Tool != engine.AskFolder && a.Tool != engine.AskNewWhale { // 这两样总是问在主对话里
 			if it.Entry, err = l.cardOf(a.TaskID); err != nil {
 				return reading("等你处理的事", err)

@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -130,6 +131,12 @@ type Config struct {
 	// CheckLimit is how long a check may take, 2 minutes when zero: the first
 	// start of a program may have to download it.
 	CheckLimit time.Duration
+	// HTTP is how a check reaches a server by URL, http.DefaultTransport when
+	// nil.
+	HTTP http.RoundTripper
+	// Chrome is the program the browser of a whale is, by default where Google
+	// Chrome puts it.
+	Chrome string
 }
 
 // Store reads and writes the tables of this package.
@@ -148,6 +155,12 @@ func NewStore(d *sql.DB, cfg Config) *Store {
 	}
 	if cfg.CheckLimit == 0 {
 		cfg.CheckLimit = 2 * time.Minute
+	}
+	if cfg.HTTP == nil {
+		cfg.HTTP = http.DefaultTransport
+	}
+	if cfg.Chrome == "" {
+		cfg.Chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 	}
 	return &Store{db: d, cfg: cfg}
 }
@@ -552,6 +565,26 @@ func (s *Store) SetWhale(ctx context.Context, id, whaleID int64, on bool) error 
 		SELECT id, ?, ? FROM connectors WHERE id = ?
 		ON CONFLICT (connector_id, whale_id) DO UPDATE SET enabled = excluded.enabled`, whaleID, on, id)
 	return affectOne(res, err, ErrNotFound)
+}
+
+// Switches gives the whales with a switch of their own for a connector, and how
+// it is set. The others have it when it is for everyone.
+func (s *Store) Switches(ctx context.Context, id int64) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT whale_id, enabled FROM connector_switches WHERE connector_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var whaleID int64
+		var on bool
+		if err := rows.Scan(&whaleID, &on); err != nil {
+			return nil, err
+		}
+		out[whaleID] = on
+	}
+	return out, rows.Err()
 }
 
 // DeleteWhale forgets a whale's switches, inside the transaction that removes

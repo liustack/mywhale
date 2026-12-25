@@ -35,17 +35,9 @@ func (l *Live) readPod() error {
 	for i, w := range all {
 		out[i] = whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
-			State: whales.State(w.Status.State), Doing: deed(w.Status.Doing),
-			Last: bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
-		}
-		if s := retrying(w.Status.Retry); s != "" {
-			out[i].Doing = s
-		}
-		if s := waiting(w.ID, w.Status.Wait, names); s != "" {
-			out[i].Doing = s
-		}
-		if w.Status.Stopping {
-			out[i].Doing = "正在停"
+			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names),
+			Aside: whales.Aside{Unread: w.UnreadInThreads, State: whales.State(w.Status.Threads)},
+			Last:  bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
 	}
 	// 主鲸鱼总在最上面，其余照引擎给的顺序，置顶的已经在前。
@@ -57,6 +49,17 @@ func (l *Live) readPod() error {
 		l.podW.tell()
 	}
 	return nil
+}
+
+// doing 是一头鲸鱼在一条对话里此刻在做什么。
+func doing(whaleID int64, s engine.Status, names map[int64]string) string {
+	if s.Stopping {
+		return "正在停"
+	}
+	if why := waiting(whaleID, s.Wait, names); why != "" {
+		return why
+	}
+	return cmp.Or(retrying(s.Retry), deed(s.Doing))
 }
 
 // retried 是 dsh 自己在重试时说的原因。

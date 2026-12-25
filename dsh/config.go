@@ -243,6 +243,10 @@ func (c Config) Patch() ([]byte, error) {
 	disabled := disabledRows
 	if !slices.Contains(c.allTools(), computerTool) {
 		disabled = slices.Concat(disabled, computerRows)
+	} else {
+		// dsh asks for each application. Half a minute without an answer is a
+		// no to it unless it is told to wait.
+		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{"agentPreset": "ptc", "approvalTimeoutMs": false}})
 	}
 	for _, id := range disabled {
 		rows = append(rows, patchRow{ID: id, Disabled: true})

@@ -256,7 +256,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		}
 		line := outcomeLine(k, &Notice{Kind: NoticeCutOff})
 		c.add(line)
-		if err := e.store.addNews(ctx, k.WhaleID, taskNews(k, line.Body), true); err != nil {
+		if err := e.store.addNews(ctx, who{whale: k.WhaleID}, taskNews(k, line.Body), true); err != nil {
 			return err
 		}
 	}
@@ -277,6 +277,9 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	}
 	if at.task != 0 {
 		return tools.Task{}, chatOnly
+	}
+	if err := at.aside("Long tasks are started"); err != nil {
+		return tools.Task{}, err
 	}
 	limits, err := b.e.limits(ctx)
 	if err != nil {

@@ -18,6 +18,8 @@ const (
 	ThoughtGrew EventKind = "thought_grew"
 	// StatusChanged carries Status.
 	StatusChanged EventKind = "status_changed"
+	// ThreadChanged carries the whole Thread, which has its Status.
+	ThreadChanged EventKind = "thread_changed"
 	// TaskChanged carries the whole Task.
 	TaskChanged EventKind = "task_changed"
 	// RoutinesChanged says that the routines of WhaleID, or their runs, are to
@@ -33,6 +35,11 @@ const (
 	// MemoriesChanged says that memories of WhaleID, or the profile for 0,
 	// are to be read again.
 	MemoriesChanged EventKind = "memories_changed"
+	// SkillsChanged says that the skills, their drafts, or how the whales stand
+	// to them are to be read again.
+	SkillsChanged EventKind = "skills_changed"
+	// ConnectorsChanged is the same for connectors.
+	ConnectorsChanged EventKind = "connectors_changed"
 	// HealthChanged says that Health is to be read again.
 	HealthChanged EventKind = "health_changed"
 	// Lost says that events before this one were dropped because the
@@ -45,11 +52,14 @@ const (
 type Event struct {
 	Kind    EventKind
 	WhaleID int64 // 0 when it is not about one whale
-	// TaskID is the long task whose thread it is about, 0 for the chat.
-	TaskID int64
+	// TaskID is the long task whose log it is about, and ThreadID the message
+	// whose thread it is about. Both are 0 for the chat.
+	TaskID   int64
+	ThreadID int64
 
 	Busy      *BusyReport
 	Task      *Task
+	Thread    *Thread
 	Message   *Message
 	MessageID int64
 	Text      string

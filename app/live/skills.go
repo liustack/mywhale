@@ -1,0 +1,317 @@
+package live
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/skill"
+)
+
+// extras 是给鲸鱼添的本事：技能、连接器、操作电脑。界面看过的才留着，变了重读。
+type extras struct {
+	skills lists[skills.Skill] // 整个库在 0 名下，草稿和连接器也是
+	drafts lists[skills.Draft]
+	shelf  lists[skills.Shelf] // 每头鲸鱼一份
+	uses   lists[skills.Use]   // 按技能
+
+	plugs   lists[connectors.Connector]
+	sockets lists[connectors.Use] // 按鲸鱼
+	control lists[computer.Use]   // 每头鲸鱼一份
+}
+
+func (x *extras) init(l *Live) {
+	x.skills, x.drafts = newLists(l, "技能", l.readSkills), newLists(l, "技能草稿", l.readSkillDrafts)
+	x.shelf, x.uses = newLists(l, "它的技能", l.readShelf), newLists(l, "谁有这个技能", l.readUses)
+	x.plugs, x.sockets = newLists(l, "连接器", l.readConnectors), newLists(l, "它的连接器", l.readSockets)
+	x.control = newLists(l, "操作电脑的开关", l.readControl)
+}
+
+func (x *extras) refreshSkills() error {
+	return errors.Join(x.skills.refresh(anyone), x.drafts.refresh(anyone), x.shelf.refresh(anyone), x.uses.refresh(anyone))
+}
+
+func (x *extras) refreshPlugs() error {
+	return errors.Join(x.plugs.refresh(anyone), x.sockets.refresh(anyone), x.control.refresh(anyone))
+}
+
+// together 把几份列表的变化并成一处来看。
+func together(fn func(), of ...*signal) (stop func()) {
+	var stops []func()
+	for _, s := range of {
+		stops = append(stops, s.watch(fn))
+	}
+	return func() {
+		for _, stop := range stops {
+			stop()
+		}
+	}
+}
+
+// 技能。
+
+type library struct{ l *Live }
+
+func (b library) Skills() []skills.Skill { return b.l.extras.skills.of(0) }
+func (b library) Drafts() []skills.Draft { return b.l.extras.drafts.of(0) }
+
+func (b library) Watch(fn func()) (stop func()) {
+	x := &b.l.extras
+	return together(fn, &x.skills.signal, &x.drafts.signal, &x.shelf.signal, &x.uses.signal)
+}
+
+func (b library) OfWhale(whaleID int64) skills.Shelf {
+	if s := b.l.extras.shelf.of(whaleID); len(s) > 0 {
+		return s[0]
+	}
+	return skills.Shelf{}
+}
+
+func (b library) Uses(id int64) []skills.Use { return b.l.extras.uses.of(id) }
+
+func skillOf(k engine.SkillItem) skills.Skill {
+	return skills.Skill{ID: k.ID, Name: k.Name, Title: k.Title, When: k.Description, Everyone: k.Everyone, Files: k.Files, Changed: k.UpdatedAt}
+}
+
+func (l *Live) readSkills(int64) ([]skills.Skill, error) { return skillsOf(l.eng.Skills(l.ctx)) }
+
+func skillsOf(all []engine.SkillItem, err error) ([]skills.Skill, error) {
+	out := make([]skills.Skill, len(all))
+	for i, k := range all {
+		out[i] = skillOf(k)
+	}
+	return out, err
+}
+
+func (b library) Search(query string) []skills.Skill {
+	if strings.TrimSpace(query) == "" {
+		return b.Skills()
+	}
+	out, err := skillsOf(b.l.eng.SearchSkills(b.l.ctx, query))
+	if err != nil {
+		b.l.faults.tell(plain(reading("技能", err)))
+	}
+	return out
+}
+
+func textOf(c engine.SkillContent) skills.Text {
+	t := skills.Text{Name: c.Name, Title: c.Title, When: c.Description, Body: c.Body}
+	for _, f := range c.Files {
+		t.Files = append(t.Files, skills.File{Path: f.Path, Content: f.Content})
+	}
+	return t
+}
+
+func contentOf(t skills.Text) engine.SkillContent {
+	c := engine.SkillContent{Name: t.Name, Title: t.Title, Description: t.When, Body: t.Body}
+	for _, f := range t.Files {
+		c.Files = append(c.Files, engine.SkillFile{Path: f.Path, Content: f.Content})
+	}
+	return c
+}
+
+var shortName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+var errShortName = errors.New("短名只能用小写英文字母、数字和中间的短横线")
+
+// check 先说清最常见的几种没填好，说得比引擎细。别的由引擎拦。
+func check(t skills.Text) error {
+	switch {
+	case strings.TrimSpace(t.Title) == "":
+		return errors.New("还没起名字")
+	case t.Name != "" && !shortName.MatchString(strings.TrimSpace(t.Name)):
+		return errShortName
+	case strings.TrimSpace(t.When) == "":
+		return errors.New("还没写什么时候用它")
+	case strings.TrimSpace(t.Body) == "":
+		return errors.New("还没写怎么做")
+	case len(t.Body) > skill.MaxBody:
+		return errors.New("写得太长了，细节挪到随带的文件里")
+	}
+	return nil
+}
+
+func (b library) Text(id int64) (skills.Text, error) {
+	k, err := b.l.eng.Skill(b.l.ctx, id)
+	return textOf(k.Content), plain(err)
+}
+
+func (b library) Create(t skills.Text, everyone bool) (id int64, err error) {
+	if err := check(t); err != nil {
+		return 0, err
+	}
+	return id, b.l.using(func() error {
+		k, err := b.l.eng.CreateSkill(b.l.ctx, engine.NewSkill{Content: contentOf(t), Everyone: everyone})
+		id = k.ID
+		return err
+	})
+}
+
+func (b library) Update(id int64, t skills.Text) error {
+	if err := check(t); err != nil {
+		return err
+	}
+	return b.l.using(func() error {
+		_, err := b.l.eng.UpdateSkill(b.l.ctx, id, contentOf(t))
+		return err
+	})
+}
+
+func (b library) Delete(id int64) error {
+	return b.l.using(func() error { return b.l.eng.DeleteSkill(b.l.ctx, id) })
+}
+
+func (b library) SetForEveryone(id int64, on bool) error {
+	return b.l.using(func() error { return b.l.eng.SetSkillForEveryone(b.l.ctx, id, on) })
+}
+
+func (b library) SetForWhale(id, whaleID int64, on bool) error {
+	return b.l.using(func() error { return b.l.eng.SetSkillForWhale(b.l.ctx, id, whaleID, on) })
+}
+
+var skillStates = map[engine.SkillState]skills.State{
+	engine.SkillOff: skills.Off, engine.SkillWaiting: skills.Waiting, engine.SkillInForce: skills.InForce, engine.SkillFailed: skills.Failed,
+}
+
+// missed 是开着的技能为什么没到鲸鱼手上。
+var missed = map[engine.SkillCause]string{
+	engine.SkillNotWritten: "写不进它的技能文件夹",
+	engine.SkillTampered:   "它的文件被别处改过，再试一次会改回来",
+	engine.SkillNotTaken:   "文件写好了，DeepSeek Harness 却没认它",
+}
+
+func useOf(u engine.SkillUse) skills.Use {
+	return skills.Use{Skill: u.SkillID, Whale: u.WhaleID, State: skillStates[u.State], Why: missed[u.Cause], Detail: u.Detail}
+}
+
+func (l *Live) readShelf(whaleID int64) ([]skills.Shelf, error) {
+	s, err := l.eng.WhaleSkills(l.ctx, whaleID)
+	if err != nil {
+		return nil, gone(err)
+	}
+	out := skills.Shelf{Strangers: s.Unknown, Dir: s.Dir}
+	for _, u := range s.Uses {
+		out.Uses = append(out.Uses, useOf(u))
+	}
+	return []skills.Shelf{out}, nil
+}
+
+// readUses 是一个技能在界面列着的每头鲸鱼那里怎么样。
+func (l *Live) readUses(id int64) ([]skills.Use, error) {
+	all, err := l.eng.SkillUses(l.ctx, id)
+	if errors.Is(err, skill.ErrNotFound) {
+		return nil, nil // 刚删掉
+	}
+	shown := l.names()
+	var out []skills.Use
+	for _, u := range all {
+		if _, ok := shown[u.WhaleID]; ok {
+			out = append(out, useOf(u))
+		}
+	}
+	return out, err
+}
+
+// 草稿。
+
+var phases = map[skill.DraftState]skills.Phase{skill.DraftWriting: skills.Writing, skill.DraftReady: skills.Ready, skill.DraftFailed: skills.Unformed}
+
+var unformed = map[string]string{
+	engine.DraftInterrupted: "写到一半应用关了", engine.DraftNotSent: "没能交给它写", engine.DraftNotWritten: "它没写出来",
+}
+
+func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
+	all, err := l.eng.SkillDrafts(l.ctx)
+	out := make([]skills.Draft, len(all))
+	for i, d := range all {
+		out[i] = skills.Draft{
+			ID: d.ID, Whale: d.Source.WhaleID, From: d.Source.FromID, To: d.Source.ToID, Thread: d.Source.ThreadID, Hint: d.Hint, Improves: d.SkillID,
+			Phase: phases[d.State], Text: textOf(d.Content), At: d.CreatedAt, Edited: d.UpdatedAt,
+		}
+		if d.Problem != "" {
+			out[i].Why = cmp.Or(unformed[d.Problem], d.Problem)
+		}
+	}
+	return out, err
+}
+
+func (b library) Ask(whaleID, from, to int64, hint string, improves int64) error {
+	done, err := b.l.work.begin()
+	if err != nil {
+		return err
+	}
+	defer done()
+	_, err = b.l.eng.AskForSkill(b.l.ctx, whaleID, engine.SkillAsk{From: from, To: to, Hint: hint, Improves: improves})
+	return plain(err)
+}
+
+func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
+	if err := check(t); err != nil {
+		return err
+	}
+	done, err := b.l.work.begin()
+	if err != nil {
+		return err
+	}
+	defer done()
+	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t), everyone)
+	return plain(err)
+}
+
+func (b library) Drop(draft int64) error {
+	return b.l.using(func() error { return b.l.eng.DropSkillDraft(b.l.ctx, draft) })
+}
+
+// laySkill 是一份技能草稿的卡片：全文都摊开，你看到什么，点头的就是什么。
+func (l *Live) laySkill(r *approvals.Request, a engine.Ask, whole bool) {
+	var p engine.SkillProposal
+	if json.Unmarshal(a.Args, &p) != nil {
+		r.Title, r.Raw = "存成一个技能", string(a.Args)
+		return
+	}
+	r.Skill = p.DraftID
+	r.Title = "存成技能：" + p.Title
+	r.Why = strings.TrimSpace("什么时候用：" + p.Description + "\n" + a.Note)
+	if p.Improves != 0 {
+		r.Title = "改技能：" + p.Title
+	}
+	if !whole {
+		return
+	}
+	was := map[string]string{}
+	if p.Improves != 0 {
+		old, err := l.eng.Skill(l.ctx, p.Improves)
+		switch {
+		case err == nil:
+			was["SKILL.md"] = old.Body
+			for _, f := range old.Files {
+				was[f.Path] = string(f.Content)
+			}
+		case !errors.Is(err, skill.ErrNotFound):
+			r.Raw = "读不出它原来的样子，下面只有新的：" + err.Error()
+		}
+	}
+	put := func(path, text string) {
+		before, had := was[path]
+		delete(was, path)
+		if !had || before != text {
+			r.Changes = append(r.Changes, approvals.Change{Path: path, Before: before, After: text, New: !had})
+		}
+	}
+	put("SKILL.md", p.Body)
+	for _, f := range p.Files {
+		put(f.Path, f.Text)
+	}
+	for _, path := range slices.Sorted(maps.Keys(was)) {
+		r.Changes = append(r.Changes, approvals.Change{Path: path, Before: was[path], Removed: true})
+	}
+}

@@ -162,6 +162,9 @@ func (b backend) ListWhales(ctx context.Context, _ tools.Caller) ([]tools.Whale,
 func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) error {
 	e := b.e
 	at, err := e.locate(ctx, c, "whale_ask")
+	if err == nil {
+		err = at.aside("Other whales are asked")
+	}
 	if err != nil {
 		return err
 	}
@@ -214,7 +217,7 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		}
 		asker.inChat(func(main *conversation) {
 			main.showHandoff(h, h.Text)
-			if to := e.of(who{h.To.ID, 0}); to == nil || !to.post(func() { to.takeRequest(h) }) {
+			if to := e.of(who{whale: h.To.ID}); to == nil || !to.post(func() { to.takeRequest(h) }) {
 				e.endHandoff(h.ID, HandoffFailed, "", "没找到这头鲸鱼")
 			}
 		})
@@ -405,7 +408,7 @@ func (e *Engine) endHandoff(id int64, status HandoffStatus, answer, reason strin
 		return
 	}
 	e.showCards(h.Handoff)
-	if main := e.of(who{h.From.ID, 0}); main != nil {
+	if main := e.of(who{whale: h.From.ID}); main != nil {
 		main.post(func() { main.takeAnswer(h) })
 	}
 }
@@ -447,7 +450,7 @@ func (c *conversation) hearAnswer(h handoffRow, text string) {
 	left, err := c.e.dayLeft(c.e.ctx)
 	c.check(err)
 	if c.quiet || !left || h.TaskID != 0 {
-		c.check(c.e.store.addNews(c.e.ctx, c.whale, text, true))
+		c.check(c.e.store.addNews(c.e.ctx, c.who(), text, true))
 		if h.parent != 0 {
 			c.settleRequest(h.parent)
 		}
@@ -485,7 +488,7 @@ func (e *Engine) reconcileHandoffs(ctx context.Context) error {
 		main := e.byWhale[h.From.ID]
 		h.IsAnswer = true
 		main.showHandoff(h, "没有回话："+h.Reason)
-		if err := e.store.addNews(ctx, h.From.ID, AnswerText(h.Handoff), h.outside); err != nil {
+		if err := e.store.addNews(ctx, who{whale: h.From.ID}, AnswerText(h.Handoff), h.outside); err != nil {
 			return err
 		}
 	}

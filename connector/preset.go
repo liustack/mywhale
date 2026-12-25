@@ -32,8 +32,8 @@ type RowConfig struct {
 	Headers    map[string]string `json:"headers,omitempty"`
 	// ExpandTemplates has dsh put the secrets in place of their names.
 	ExpandTemplates bool `json:"expandTemplates"`
-	// StartupTimeoutMs matters: without it one server that does not answer
-	// holds up every new session of the whale for a minute.
+	// StartupTimeoutMs matters: dsh waits this long for a server that does
+	// not answer, and every whale waits with it.
 	StartupTimeoutMs  int `json:"startupTimeoutMs"`
 	ToolCallTimeoutMs int `json:"toolCallTimeoutMs"`
 }
@@ -55,6 +55,7 @@ type Set struct {
 }
 
 // ForWhale gives the connectors a whale has switched on, in a steady order.
+// One without an allowed tool has nothing for the whale and is left out.
 // dir is the folder the connectors may use for this whale.
 func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, error) {
 	var cs []Connector
@@ -79,6 +80,9 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, e
 			set.Left = append(set.Left, c)
 			continue
 		}
+		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Allowed }) {
+			continue
+		}
 		secrets, err := s.secretsOf(rows[c.ID])
 		if err != nil {
 			c.Problem = err.Error()
@@ -94,7 +98,7 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, dir string) (Set, e
 				set.Env = append(set.Env, ref+"="+secrets[v.Name])
 			}
 		}
-		cfg := RowConfig{ServerName: c.Name, ExpandTemplates: true, StartupTimeoutMs: 30_000, ToolCallTimeoutMs: 120_000}
+		cfg := RowConfig{ServerName: c.Name, ExpandTemplates: true, StartupTimeoutMs: 10_000, ToolCallTimeoutMs: 120_000}
 		if c.Transport == Stdio {
 			cfg.Transport, cfg.Command, cfg.Args, cfg.Env = "stdio", c.Command, inDir(c.Args, filepath.Join(dir, c.Name)), vs
 		} else {
