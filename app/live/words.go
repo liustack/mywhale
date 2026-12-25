@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/connector"
@@ -59,8 +60,11 @@ func plug(tool string) string {
 	if !ok || !split {
 		return tool
 	}
-	if server == "browser" {
+	if server == "browser" { // 和设置里叫一样的名字，才知道去改哪一个
 		server = "浏览器"
+		if title := connectors.BrowserTool(name); title != name {
+			name = "「" + title + "」"
+		}
 	}
 	return server + " 里的 " + name
 }

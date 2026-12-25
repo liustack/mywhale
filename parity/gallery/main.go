@@ -76,11 +76,12 @@ func run(name, look string, x, y int, proposed, system bool) error {
 
 // part is what a line of the standard input may act on.
 type part struct {
-	el   ui.Element
-	open *ui.Signal[bool]
-	text func(from, to int) // selects, if the part edits text
-	end  int
-	view *textview.View // the system's, in place of el
+	el     ui.Element
+	open   *ui.Signal[bool]
+	text   func(from, to int) // selects, if the part edits text
+	end    int
+	view   *textview.View // the system's, in place of el
+	offset func() float32 // how far a list is scrolled
 }
 
 func (p *part) focus() {
@@ -99,6 +100,7 @@ type board struct {
 	parts    map[string]*part
 	x, y     float32 // where the mouse is
 	down     bool
+	whole    frame // the window's, before it changed size
 }
 
 func (b *board) view() {
@@ -118,6 +120,10 @@ func (b *board) view() {
 			if c.Kind == "symbol" {
 				justify = s.Center
 			}
+			if c.Kind == "corner" {
+				ui.Box().Style(s.Position(s.Absolute), s.Right(float32(b.scene.W)-c.X-c.W), s.Bottom(float32(b.scene.H)-c.Y-c.H), s.Width(c.W), s.Height(c.H), s.Background(s.RGB(255, 0, 0)))
+				continue
+			}
 			ui.Row().Style(s.Position(s.Absolute), s.Left(c.X), s.Top(c.Y), s.Width(c.W), s.Height(c.H), s.Align(align), s.Justify(justify)).
 				Children(func() { b.draw(c) })
 		}
@@ -134,10 +140,13 @@ func (b *board) draw(c scene.Cell) {
 	case "symbol":
 		b.symbol(c)
 	case "button":
-		kind := map[string]kit.Kind{"prominent": kit.Prominent, "danger": kit.Danger}[c.State]
-		p.el = kit.Button(c.Text, kind, no).Disabled(c.State == "disabled")
+		kind := map[string]kit.Kind{"prominent": kit.Prominent, "prominent-disabled": kit.Prominent, "danger": kit.Danger}[c.State]
+		p.el = kit.Button(c.Text, kind, no).Disabled(strings.HasSuffix(c.State, "disabled"))
 	case "tool":
 		p.el = kit.IconButton(c.Text, "展开左栏", no)
+		if b.proposed {
+			below(p.el)
+		}
 	case "toggle":
 		p.open = ui.NewSignal(c.State == "on")
 		p.el = kit.Toggle(p.open, "开关", no).Disabled(c.State == "disabled")
@@ -189,7 +198,9 @@ func (b *board) draw(c scene.Cell) {
 		p.el = kit.Button("打开", kit.Plain, no)
 		kit.Dialog(p.open, 320, func(ui.Element) { words(c) })
 	case "scroll":
-		list := ui.ScrollView()
+		list, at := ui.ScrollView(), ui.NewScrollState()
+		p.offset = at.Y
+		list.TrackScroll(at)
 		list.Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			for i := range 40 {
 				ui.Row().Style(s.Height(30), s.Padding(0, 8), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(fmt.Sprintf("第 %d 行", i+1)).Style(s.FontSize(theme.SizeBody)) })
@@ -249,6 +260,18 @@ func (b *board) obey(line string) {
 			b.down = false
 		}
 		b.mouse(moved)
+	case "zoom", "full":
+		b.win.Update(func() {
+			objc.ID(b.win.NativeHandle()).Send(objc.RegisterName(map[string]string{"zoom": "performZoom:", "full": "toggleFullScreen:"}[words[0]]), 0)
+		})
+	case "stretch":
+		go b.stretch(func(by float64) { b.size(by) }, nil)
+	case "edge":
+		b.corner(0, pressed)
+		go b.stretch(func(by float64) { b.corner(by, dragged) }, func() { b.corner(0, released) })
+	case "scroll", "over", "grab", "drag", "drop", "where":
+		b.bar(words, id)
+		return
 	case "pull":
 		for _, c := range b.scene.Cells {
 			if c.ID == id {
@@ -299,15 +322,17 @@ var (
 // where it is.
 func (b *board) mouse(a act) {
 	b.win.Update(func() {
-		type point struct{ X, Y float64 }
-		sel := objc.RegisterName
-		win := objc.ID(b.win.NativeHandle())
-		ev := objc.Send[objc.ID](objc.ID(objc.GetClass("NSEvent")),
-			sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-			a.kind, point{float64(b.x), float64(b.scene.H) - float64(b.y)}, uint(0), objc.Send[float64](objc.ID(objc.GetClass("NSProcessInfo")).Send(sel("processInfo")), sel("systemUptime")),
-			objc.Send[int](win, sel("windowNumber")), objc.ID(0), 0, 1, float32(1))
-		win.Send(sel("firstResponder")).Send(sel(a.name), ev)
+		objc.ID(b.win.NativeHandle()).Send(objc.RegisterName("firstResponder")).Send(objc.RegisterName(a.name), b.event(a))
 	})
+}
+
+func (b *board) event(a act) objc.ID {
+	type point struct{ X, Y float64 }
+	sel := objc.RegisterName
+	return objc.Send[objc.ID](objc.ID(objc.GetClass("NSEvent")),
+		sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+		a.kind, point{float64(b.x), float64(b.scene.H) - float64(b.y)}, uint(0), objc.Send[float64](objc.ID(objc.GetClass("NSProcessInfo")).Send(sel("processInfo")), sel("systemUptime")),
+		objc.Send[int](objc.ID(b.win.NativeHandle()), sel("windowNumber")), objc.ID(0), 0, 1, float32(1))
 }
 
 // pull drags the list of c past its top by touchpad, holds, and lets go, in

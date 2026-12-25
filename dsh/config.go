@@ -48,12 +48,8 @@ type Config struct {
 	// Command runs dsh. Empty means "dsh" from PATH.
 	Command []string
 	// Env is the environment dsh starts from. Nil means this process's
-	// environment without its DSH_ variables. Connectors run with its PATH.
+	// environment without its DSH_ variables.
 	Env []string
-	// Secrets are NAME=value pairs that connectors refer to as
-	// ${credential:NAME}. They go into the environment of dsh, which keeps them
-	// from the commands it runs, and nowhere else.
-	Secrets []string
 	// Launcher replaces the real process in tests, see package dshtest.
 	Launcher Launcher
 }
@@ -92,8 +88,8 @@ type ToolServer struct {
 	Token string
 }
 
-// Connector is a tool server the user added. It is not ours, so it may fail
-// without stopping the whale.
+// Connector is a tool server the user added, which the application stands in
+// for. What is behind it is not ours, so it may fail without stopping the whale.
 type Connector struct {
 	// Name is the serverName in Row.
 	Name string
@@ -271,11 +267,6 @@ func (c Config) secrets() []string {
 			all = append(all, w.ToolServer.Token)
 		}
 	}
-	for _, kv := range c.Secrets {
-		if _, value, _ := strings.Cut(kv, "="); value != "" {
-			all = append(all, value)
-		}
-	}
 	return all
 }
 
@@ -403,7 +394,6 @@ var (
 		"glob", "grep", "job_list", "job_output", "job_kill",
 		"ask_user_question", "web_search", "web_fetch", skillTool, computerTool,
 	}
-	secretRef = regexp.MustCompile(`\$\{credential:([^}]*)\}`)
 	// inseparable tools come from one dsh part that installs all of them.
 	inseparable = [][]string{{"glob", "grep"}, {"job_list", "job_output", "job_kill"}}
 )
@@ -424,17 +414,6 @@ func (c Config) validate() error {
 			return bad("WritableDirs", "must hold absolute paths, got %q", d)
 		}
 	}
-	secrets := map[string]bool{}
-	for i, kv := range c.Secrets {
-		name, _, ok := strings.Cut(kv, "=")
-		if !ok || name == "" {
-			return bad("Secrets", "must hold NAME=value, number %d does not", i+1)
-		}
-		if strings.HasPrefix(name, "DSH_") || name == "PATH" || name == "HOME" {
-			return bad("Secrets", "must not change %s", name)
-		}
-		secrets[name] = true
-	}
 	if len(c.Whales) == 0 {
 		return bad("Whales", "needs at least one whale")
 	}
@@ -447,14 +426,14 @@ func (c Config) validate() error {
 			return bad("Whales", "lists %q twice", w.ID)
 		}
 		seen[w.ID] = true
-		if err := w.validate(c.WritableDirs, secrets); err != nil {
+		if err := w.validate(c.WritableDirs); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (w Whale) validate(writable []string, secrets map[string]bool) error {
+func (w Whale) validate(writable []string) error {
 	field := func(name string) string { return "whale " + w.ID + ": " + name }
 	if strings.TrimSpace(w.Persona) == "" {
 		return bad(field("Persona"), "is empty")
@@ -512,12 +491,6 @@ func (w Whale) validate(writable []string, secrets map[string]bool) error {
 		seen[c.Name] = true
 		if c.startLimit == 0 {
 			return bad(field("Connectors"), "%s was not made by Connectors", c.Name)
-		}
-		// dsh would wait for the secret forever, and the whole whale with it.
-		for _, ref := range secretRef.FindAllSubmatch(c.Row, -1) {
-			if name := string(ref[1]); !secrets[name] {
-				return bad(field("Connectors"), "%s needs the secret %s, which is not in Secrets", c.Name, name)
-			}
 		}
 	}
 	if s := w.ToolServer; s != nil {

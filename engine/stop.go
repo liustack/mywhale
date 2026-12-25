@@ -133,6 +133,9 @@ func (c *conversation) endStop(s *stopping) {
 		c.giveBack()
 	}
 	c.letDrift()
+	if c.turn != nil {
+		c.closeGates(c.turn) // it could not be stopped, and goes on
+	}
 	left := slices.Concat(s.left, c.jobNames())
 	slices.Sort(left)
 	left = slices.Compact(left)

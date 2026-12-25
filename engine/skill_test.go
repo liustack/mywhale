@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/skill"
+	"github.com/liustack/mywhale/whale"
 )
 
 func weekly(body string) engine.SkillContent {
@@ -345,6 +346,37 @@ func TestALongTaskDraftsNoSkill(t *testing.T) {
 		w.Sleep(time.Minute)
 		if !refused || !strings.Contains(got, "long task") {
 			t.Errorf("answer: %s", got)
+		}
+	})
+}
+
+// A whale that had a switch of its own can go with everyone again, now and
+// whenever that changes.
+func TestASkillGoesWithEveryoneAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := newSkill(w, weekly("先列要点"), true)
+		is := func(when string, state engine.SkillState, own bool) {
+			t.Helper()
+			if u := use(w, id, k.ID); u.State != state || u.Own != own {
+				t.Errorf("%s: %+v", when, u)
+			}
+		}
+		is("for everyone", engine.SkillWaiting, false)
+		w.Must(w.SetSkillForWhale(ctx, k.ID, id, false))
+		is("switched off for one", engine.SkillOff, true)
+		w.Must(w.SkillFollowsEveryone(ctx, k.ID, id))
+		is("with everyone again", engine.SkillWaiting, false)
+		if _, err := os.Stat(skillFile(w, id, "weekly")); err != nil {
+			t.Errorf("its file: %v", err)
+		}
+		w.Must(w.SetSkillForEveryone(ctx, k.ID, false))
+		is("nobody has it", engine.SkillOff, false)
+		if err := w.SkillFollowsEveryone(ctx, 99, id); !errors.Is(err, skill.ErrNotFound) {
+			t.Errorf("no such skill: %v", err)
+		}
+		if err := w.SkillFollowsEveryone(ctx, k.ID, 99); !errors.Is(err, whale.ErrWhaleNotFound) {
+			t.Errorf("no such whale: %v", err)
 		}
 	})
 }

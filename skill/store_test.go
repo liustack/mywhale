@@ -216,6 +216,22 @@ func TestSwitches(t *testing.T) {
 	if got := of(orange); got != nil {
 		t.Fatalf("orange has %v", got)
 	}
+	// Until it is taken away. From then on the whale goes with everyone.
+	must(t, s.ClearWhale(ctx, shared.ID, orange))
+	must(t, s.ClearWhale(ctx, shared.ID, orange))
+	if got := of(orange); !slices.Equal(got, []string{"shared"}) {
+		t.Fatalf("back with everyone orange has %v", got)
+	}
+	must(t, s.SetEveryone(ctx, shared.ID, false))
+	if got := of(orange); got != nil {
+		t.Fatalf("everyone has it no longer, orange has %v", got)
+	}
+	must(t, s.SetEveryone(ctx, shared.ID, true))
+	if got, err := s.OwnSwitches(ctx, blue); err != nil || !maps.Equal(got, map[int64]bool{private.ID: true}) {
+		t.Fatalf("switches of blue = %v, %v", got, err)
+	}
+	wantErr(t, s.ClearWhale(ctx, 99, orange), skill.ErrNotFound)
+	must(t, s.SetWhale(ctx, shared.ID, orange, false))
 	wantErr(t, s.SetEveryone(ctx, 99, true), skill.ErrNotFound)
 	wantErr(t, s.SetWhale(ctx, 99, blue, true), skill.ErrNotFound)
 

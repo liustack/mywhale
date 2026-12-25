@@ -10,5 +10,10 @@
   "progress": {"size": 1, "color": 12},
   "field": {"size": 1, "radius": 1, "color": 12},
   "area": {"size": 1, "color": 12},
+  "bar": {"size": 0.5, "color": 12, "wait": 150, "took": 90, "far": 4},
+  "tip": {"wait": 100, "size": 1, "shift": 2, "color": 16},
+  "stretch": {"shift": 4, "steps": 12},
+  "shade": {"size": 2, "ink": 0.03, "radius": 1.5},
+  "editing": {"steps": 20},
   "motion": {"wait": 17, "took": 34, "over": 0.02, "far": 2, "back": 50}
 }

@@ -27,6 +27,7 @@ type limit struct {
 	Mean, Shift         float64
 	Wait, Took, Over    float64
 	Far, Back           float64
+	Steps               float64
 }
 
 func readLimits(path string) (map[string]limit, error) {
@@ -48,6 +49,7 @@ type report struct {
 	dir    string
 	limits map[string]limit
 	rows   []row
+	facts  []fact
 	sheets []string
 }
 
@@ -88,8 +90,16 @@ func part(x, y, w, h int) image.Rectangle {
 
 // measure compares a scene in one look.
 func (b *bench) measure(r *report, sc scene.Scene, look string) error {
-	if sc.Name == scene.Window.Name {
+	switch sc.Name {
+	case scene.Window.Name:
 		return b.whole(r, look)
+	case scene.Bars.Name:
+		return b.bars(r, look)
+	case scene.Stretch.Name:
+		if look == "dark" {
+			return nil // the film is dark where the window is not
+		}
+		return b.stretch(r)
 	}
 	var ref, own shots
 	for _, side := range []struct {
@@ -347,6 +357,27 @@ func (r *report) pull(sc scene.Scene, look string, a, b measure.Pulled) {
 	r.rows = append(r.rows, line)
 }
 
+// felt writes the facts, what is beyond the limits first.
+func (r *report) felt(out *strings.Builder) {
+	if len(r.facts) == 0 {
+		return
+	}
+	out.WriteString("\n## Use\n\n| what | beyond | system | ours |\n| --- | --- | --- | --- |\n")
+	for _, wrong := range []bool{true, false} {
+		for _, f := range r.facts {
+			if f.wrong != wrong {
+				continue
+			}
+			mark := ""
+			if wrong {
+				mark = "yes"
+			}
+			clean := strings.NewReplacer("|", "‸", "\n", "⏎").Replace
+			fmt.Fprintf(out, "| %s | %s | %s | %s |\n", clean(strings.TrimSpace(f.look+" "+f.what)), mark, clean(f.system), clean(f.ours))
+		}
+	}
+}
+
 // write files the report, what is beyond the limits first.
 func (r *report) write() (string, error) {
 	var out strings.Builder
@@ -370,6 +401,7 @@ func (r *report) write() (string, error) {
 	table("Beyond the limits", func(w row) bool { return len(w.wrong) > 0 && !moving(w) }, still)
 	table("Motion", moving, film)
 	table("Within the limits", func(w row) bool { return len(w.wrong) == 0 && !moving(w) }, still)
+	r.felt(&out)
 	out.WriteString("\n## Pictures\n\n")
 	for _, name := range r.sheets {
 		fmt.Fprintf(&out, "- [%s](%s)\n", strings.TrimSuffix(name, ".png"), name)

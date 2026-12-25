@@ -34,7 +34,8 @@ type turn struct {
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
 	retry    Retry
-	drafts   []int64 // of skills, which it was asked to write
+	drafts   []int64  // of skills, which it was asked to write
+	gates    []string // calls to connectors that were asked about, see closeGates
 }
 
 func (t *turn) hears(text string) {
@@ -183,7 +184,11 @@ func (c *conversation) handle(session string, what What) {
 	case ToolEnded:
 		c.toolEnded(t, w)
 	case ApprovalAsked:
-		c.approvalAsked(t, w)
+		var args json.RawMessage
+		if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
+			args = k.args
+		}
+		c.approvalAsked(t, w, args)
 	case QuestionAsked:
 		c.questionAsked(t, w)
 	case AskWithdrawn:
@@ -338,6 +343,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 }
 
 func (c *conversation) toolEnded(t *turn, w ToolEnded) {
+	c.gateLeft(w.CallID)
 	k := t.calls[w.CallID]
 	if k == nil || k.done {
 		return
@@ -389,6 +395,7 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 		}
 	}
 	c.cancelAsks()
+	c.closeGates(t)
 	for _, id := range t.drafts {
 		c.e.draftOver(id, DraftNotWritten)
 	}

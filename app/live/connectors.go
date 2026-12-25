@@ -36,8 +36,8 @@ func broken(problem string) (why, detail string) {
 		{"no answer in", "等了很久没有回应"},
 		{"the address moved", "它换地址了，用原话里的新地址"},
 		{"from the keychain", "钥匙串里读不出它的密钥"},
-		{"Unauthorized", "对方不认，看看密钥对不对"},
-		{"Forbidden", "对方不认，看看密钥对不对"},
+		{"Unauthorized", "密钥不对，或者过期了"},
+		{"Forbidden", "密钥不对，或者没有权限"},
 	} {
 		if strings.Contains(problem, x.has) {
 			return x.why, problem
@@ -48,14 +48,14 @@ func broken(problem string) (why, detail string) {
 
 func plugOf(c engine.Connector) connectors.Connector {
 	out := connectors.Connector{
-		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt, Unasked: c.Unasked,
+		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt,
 		Definition: connectors.Definition{Name: c.Name, Title: c.Title, Transport: connectors.Transport(c.Transport), Command: c.Command, Args: c.Args, URL: c.URL},
 	}
 	for _, v := range c.Values {
 		out.Values = append(out.Values, connectors.Value{Name: v.Name, Value: v.Value, Secret: v.Secret})
 	}
 	for _, t := range c.Tools {
-		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Allowed: t.Allowed})
+		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Tier: connectors.Tier(t.Tier)})
 	}
 	switch out.Why, out.Detail = broken(c.Problem); {
 	case c.Trying:
@@ -89,7 +89,7 @@ func (l *Live) readSockets(whaleID int64) ([]connectors.Use, error) {
 	}
 	out := make([]connectors.Use, len(all))
 	for i, x := range all {
-		out[i] = connectors.Use{Connector: x.Connector.ID, Whale: whaleID, State: plugStates[x.State], Tools: x.Tools, Missing: x.Missing}
+		out[i] = connectors.Use{Connector: x.Connector.ID, Whale: whaleID, Own: x.Own, State: plugStates[x.State], Tools: x.Tools, Missing: x.Missing}
 		out[i].Why, out[i].Detail = broken(x.Reason)
 	}
 	return out, nil
@@ -174,8 +174,8 @@ func (k rack) Try(id int64) error {
 	})
 }
 
-func (k rack) Allow(id int64, tool string, on bool) error {
-	return k.change(func() error { return k.l.eng.AllowConnectorTool(k.l.ctx, id, tool, on) })
+func (k rack) SetTool(id int64, tool string, tier connectors.Tier) error {
+	return k.change(func() error { return k.l.eng.SetConnectorTool(k.l.ctx, id, tool, engine.ToolTier(tier)) })
 }
 
 func (k rack) SetForEveryone(id int64, on bool) error {
@@ -183,7 +183,20 @@ func (k rack) SetForEveryone(id int64, on bool) error {
 }
 
 func (k rack) SetForWhale(id, whaleID int64, on bool) error {
-	return k.change(func() error { return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on) })
+	return k.change(func() error {
+		c, err := k.l.eng.Connector(k.l.ctx, id)
+		switch {
+		case err != nil:
+			return err
+		case c.Everyone == on:
+			return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID)
+		}
+		return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on)
+	})
+}
+
+func (k rack) Follow(id, whaleID int64) error {
+	return k.change(func() error { return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID) })
 }
 
 func (k rack) SetBrowser(whaleID int64, on bool) error {
@@ -194,7 +207,7 @@ func (k rack) SetBrowser(whaleID int64, on bool) error {
 }
 
 func (k rack) Browser(whaleID int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Unasked: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
 	for _, x := range connector.Builtins() {
 		if x.Key == "browser" {
 			b.Blocked = x.New.Blocked
@@ -209,8 +222,11 @@ func (k rack) Browser(whaleID int64) connectors.Browser {
 	b.Trying, b.NoChrome, b.Why = c.Trial == connectors.Trying, strings.Contains(c.Detail, connector.NoChrome), c.Why
 	b.Blocked = nil
 	for _, t := range c.Tools {
-		if !t.Allowed {
+		switch {
+		case t.Tier == connectors.ToolOff:
 			b.Blocked = append(b.Blocked, t.Name)
+		case t.Tier == connectors.ToolDirect && !t.ReadOnly:
+			b.Unasked = append(b.Unasked, t.Name)
 		}
 	}
 	for _, u := range k.OfWhale(whaleID) {

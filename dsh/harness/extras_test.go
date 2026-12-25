@@ -2,11 +2,9 @@ package harness_test
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/liustack/mywhale/connector"
@@ -23,15 +21,14 @@ func (f *fixture) equip(name string) {
 		f.t.Fatal(err)
 	}
 	row := func(id, name string) connector.Row {
-		return connector.Row{ID: "connector-" + id, Name: "@deepseek-ai/dsh-mcp-client", Inject: []string{"credentials"}, Config: connector.RowConfig{
+		return connector.Row{ID: "connector-" + id, Name: "@deepseek-ai/dsh-mcp-client", Config: connector.RowConfig{
 			ServerName: name, Transport: "streamable-http", URL: "http://127.0.0.1:1/mcp",
-			Headers: map[string]string{"Authorization": "${credential:MYWHALE_SECRET_1}"}, ExpandTemplates: true, StartupTimeoutMs: 1000,
+			Headers: map[string]string{"Authorization": "Bearer " + p.ToolsToken}, StartupTimeoutMs: 1000,
 		}}
 	}
 	p.Connectors = []connector.Row{row("1", "notes"), row("2", "mail")}
 	p.ConnectorTools = []string{"mcp__notes__find", "mcp__mail__send"}
 	p.Computer = true
-	f.setup.Secrets = []string{"MYWHALE_SECRET_1=hunter2"}
 }
 
 func TestSkillsConnectorsAndTheComputerReachDSH(t *testing.T) {
@@ -63,19 +60,6 @@ func TestSkillsConnectorsAndTheComputerReachDSH(t *testing.T) {
 	f.send(two, "message-2", engine.Queue)
 	if end, all := until[engine.TurnEnded](f.ear); end.End != engine.EndCompleted || len(only[engine.ConnectorsChecked](all)) != 0 {
 		t.Errorf("the whale without any: %+v, %+v", end, all)
-	}
-
-	root := filepath.Dir(filepath.Dir(filepath.Dir(f.dir("whale-1"))))
-	if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if b, err := os.ReadFile(path); err == nil && strings.Contains(string(b), "hunter2") {
-			t.Errorf("the secret is in %s", path)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
 	}
 }
 
