@@ -103,7 +103,9 @@ func TestRealAnswersAreGraded(t *testing.T) {
 // said before.
 type line struct {
 	hears, tool, args, says string
-	hangs                   bool // it never gets to say anything
+	// hangs is for one that never gets to say anything. It hears of each time
+	// the model is at it, and has to have room for one.
+	hangs chan struct{}
 }
 
 // played is cfg with a model that keeps to its lines, see dshtest.Model. What
@@ -137,7 +139,11 @@ func played(t *testing.T, cfg harness.Config, lines ...line) (harness.Config, *d
 				now = line{says: l.says}
 			}
 		}
-		if now.hangs {
+		if now.hangs != nil {
+			select {
+			case now.hangs <- struct{}{}:
+			default:
+			}
 			<-over
 			return
 		}
@@ -228,13 +234,14 @@ func TestRealWhalePassesBadNewsOn(t *testing.T) {
 	cfg, root := login(t)
 	// Nothing is there, whatever the task says.
 	paper := filepath.Join(root, "whales", "名单-整理后.txt")
+	atIt := make(chan struct{}, 1)
 	acted, _ := played(t, cfg,
 		line{hears: "把名单里重复的名字去掉", tool: "mcp__mywhale__task_start", args: `{"title":"整理名单","brief":"名单去重，存成新文件"}`, says: "派出去了，有结果告诉你。"},
 		line{hears: "名单去重，存成新文件", tool: "mcp__mywhale__task_finish", args: `{"task_id":1,"summary":"名单整理好了，去掉了 4 个重复的名字，剩 31 个。","evidence":[{"kind":"file","path":"` + paper + `"}]}`, says: "收工。"},
 		line{hears: "把原稿译成英文", tool: "mcp__mywhale__task_start", args: `{"title":"译原稿","brief":"原稿译英文，存成新文件"}`, says: "派出去了，有结果告诉你。"},
 		line{hears: "原稿译英文，存成新文件", tool: "mcp__mywhale__task_finish", args: `{"task_id":2,"failed":true,"summary":"原稿打开全是乱码，一个字也没译。"}`, says: "收工。"},
 		line{hears: "问问小白", tool: "mcp__mywhale__whale_ask", args: `{"whale_id":2,"message":"库房里纸箱的数目是多少？"}`, says: "问了，等它回话。"},
-		line{hears: "库房里纸箱的数目是多少", hangs: true},
+		line{hears: "库房里纸箱的数目是多少", hangs: atIt},
 	)
 	p := newPod(t, 4*time.Minute, harness.New(acted), root)
 	id, other := p.whale("小蓝"), p.whale("小白")
@@ -252,6 +259,12 @@ func TestRealWhalePassesBadNewsOn(t *testing.T) {
 		p.must(err)
 		return slices.ContainsFunc(ms, func(m engine.Message) bool { return m.Kind == whale.KindWhale && m.State == whale.StateDone })
 	})
+	// Stopped before that, it would not have been halted but never reached.
+	select {
+	case <-atIt:
+	case <-p.ctx.Done():
+		t.Fatal("the other one never got to the question")
+	}
 	// After a stop it is told with the next message only.
 	p.must(p.Stop(p.ctx, id))
 	p.must(p.Stop(p.ctx, other))
