@@ -325,7 +325,7 @@ func (w *Window) View() {
 		w.overLeft.Set(false)
 	})
 	kit.Toasts(s.Dynamic(func() s.Attr {
-		return s.Of(s.Left(left.room()+w.lean()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
+		return s.Of(s.Left(left.room()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
 	}))
 	w.overlays()
 	w.shortcuts()
@@ -351,14 +351,13 @@ func (w *Window) panels() (left, right *panel) {
 	size, scale := w.c.Size(), w.c.Scale()
 	make := func(i int, z span) *panel {
 		wide := w.width(w.drags[i], z)
-		return &panel{left: i == 0, size: z, drag: w.drags[i], width: wide, base: wide, dry: ui.NewSignal(false),
+		return &panel{left: i == 0, size: z, drag: w.drags[i], width: wide, dry: ui.NewSignal(false),
 			step: func() float32 { return theme.SlideStep / max(scale.Get(), 1) }}
 	}
 	left = make(0, span{theme.SidebarWidth, theme.SidebarLeast, theme.SidebarMost})
 	right = make(1, span{theme.InspectorWidth, theme.InspectorLeast, theme.InspectorMost})
 	left.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+theme.TalkLeast }).Get
-	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+right.base()+theme.TalkLeast }).Get
-	right.width = func() float32 { return right.base() + (w.pageWidth()-right.base())*w.leaf.in.Get() }
+	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+right.width()+theme.TalkLeast }).Get
 	left.most = func() float32 {
 		return size.Get().Width - theme.TalkLeast - right.room()
 	}
@@ -489,7 +488,7 @@ func (w *Window) tray() {
 			if chosen() {
 				return s.Background(kit.Picked(chosen, on.Get))
 			}
-			return s.Hover(s.Background(theme.Hover))
+			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
 	b.OnFocus(on.Set)
 	b.Children(func() {
@@ -501,7 +500,7 @@ func (w *Window) tray() {
 	})
 }
 
-// center 是对话或「等你处理」。顶上淡出去一截，工具栏盖在那里。
+// center 是对话或「等你处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	here := func() *chat.Thread {
@@ -517,7 +516,7 @@ func (w *Window) center() {
 		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 	}
 	w.catches(box, here, give, func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -653,7 +652,8 @@ func (w *Window) bar(left, right *panel) {
 	ui.Watch(func() around { return around{w.at.Get(), w.c.Size().Get(), left.open.Get(), w.hasMore()} }, func(_, _ around) {
 		w.parked.Set(false) // 周围变了，不等鼠标离开
 	})
-	moved := func() float32 { return w.pull(w.seat.Get()) }
+	// moved 是胶囊给右栏让出多宽，和对话让的是同一个算法，只是它有自己的弹簧。
+	moved := func() float32 { return right.roomAt(w.seat.Get()) }
 	// over 是右栏的边比胶囊那一份让位还往里多少。胶囊留在原地的时候两边对不上，正的往左挤，负的按钮自己往右走。
 	over := func() float32 { return right.room() - moved() }
 	lead := func() float32 { // 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开
@@ -661,7 +661,7 @@ func (w *Window) bar(left, right *panel) {
 	}
 	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。按它站的地方算，留在原地时宽窄也不变。
 	most := func() s.Length {
-		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM+right.roomAt(w.seat.Get())-moved()))
+		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM))
 	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
@@ -680,7 +680,7 @@ func (w *Window) bar(left, right *panel) {
 				w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
 					kept := float32(0)
 					if w.hasMore() && right.fits() {
-						kept = right.base()
+						kept = right.width()
 					}
 					return w.c.Size().Get().Width-left.room()-kept >= theme.Column
 				})
@@ -697,7 +697,7 @@ func (w *Window) unpark(capsule ui.Rect) {
 	if !w.parked.Peek() {
 		return
 	}
-	if far := ui.Untrack(func() float32 { return w.pull(1) }); far > 0 {
+	if far := ui.Untrack(func() float32 { return w.sides[1].roomAt(1) }); far > 0 {
 		pulled := w.c.Size().Peek().Width + ui.Untrack(w.sides[0].room) - 2*capsule.Center().X
 		w.seat.Jump(max(w.seat.Peek(), min(pulled/far, 1)))
 	}

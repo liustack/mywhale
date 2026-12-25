@@ -23,13 +23,17 @@ func (d *desk) holds() string {
 	return ""
 }
 
-// 推进来一页，正在读的主对话一个像素也不动。
-func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
+// 右栏开着的时候推进来一页，正在读的主对话一个像素也不动。右栏收着的，和打开右栏一样让一半，关掉又回来。
+func TestOpeningAPageMovesTheTalkOnlyWithTheInspector(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		w    float32
 		hide bool
-	}{{"平常", theme.WindowWidth, false}, {"很宽", 1720, false}, {"很宽，右栏收着", 1720, true}, {"窄", 900, false}} {
+		by   float32 // 对话往左让多少
+	}{
+		{"平常", theme.WindowWidth, false, 0}, {"平常，右栏收着", theme.WindowWidth, true, theme.InspectorWidth / 2},
+		{"很宽", 1720, false, 0}, {"很宽，右栏收着", 1720, true, theme.InspectorWidth / 2}, {"窄", 900, false, 0},
+	} {
 		d := open(t, setup{w: c.w, h: 820, saved: app.Saved{Whale: fake.Main, HideInspector: c.hide}})
 		at := func() ui.Rect {
 			r, ok := d.Find("把文档站默认换成英文")
@@ -39,23 +43,28 @@ func TestOpeningAPageNeverMovesTheTalk(t *testing.T) {
 			return r
 		}
 		was := at()
-		d.command(t, "files")
-		for i := range 40 {
-			d.Frame()
-			if now := at(); abs(now.X-was.X)+abs(now.Y-was.Y) > 0.01 {
-				t.Fatalf("%s：第 %d 帧对话从 %v 挪到了 %v", c.name, i, was, now)
+		slide := func(when string, to float32) {
+			t.Helper()
+			last := at()
+			for i := range 60 {
+				d.Frame()
+				now := at()
+				if most := min(c.by, 24); abs(now.X-last.X) > most+0.01 || abs(now.Y-was.Y) > 0.01 {
+					t.Fatalf("%s：%s第 %d 帧对话从 %v 到了 %v", c.name, when, i, last, now)
+				}
+				last = now
+			}
+			if abs(last.X-to) > 0.01 {
+				t.Errorf("%s：%s以后对话停在 %v，应当在 %v", c.name, when, last.X, to)
 			}
 		}
+		d.command(t, "files")
+		slide("打开", was.X-c.by)
 		if _, ok := d.starts("关上文件列表"); !ok {
 			t.Errorf("%s：没打开", c.name)
 		}
 		d.Key(0, ui.KeyEscape)
-		for i := range 40 {
-			d.Frame()
-			if now := at(); abs(now.X-was.X)+abs(now.Y-was.Y) > 0.01 {
-				t.Fatalf("%s：关掉时第 %d 帧对话挪到了 %v", c.name, i, now)
-			}
-		}
+		slide("关掉", was.X)
 		d.Advance(time.Second)
 		if _, ok := d.starts("关上文件列表"); ok {
 			t.Errorf("%s：Esc 没关掉", c.name)

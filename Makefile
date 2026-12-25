@@ -1,4 +1,15 @@
-.PHONY: test test-dsh test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts test test-dsh test-memory generate lint fmt check app release update-key test-update
+
+# Lists the docs with what each is for and when to read it.
+docs:
+	@scripts/docs-list.sh
+
+check-docs:
+	@scripts/docs-list.sh --check
+
+# Checked-in files must not point at the draft folder, which is not checked in.
+check-drafts:
+	@scripts/check-drafts.sh
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:
@@ -28,7 +39,7 @@ lint:
 fmt:
 	gofmt -w .
 
-check: lint test
+check: check-docs check-drafts lint test
 
 # What the release targets take from outside is at the top of
 # release/release.sh, the steps are in docs/release.md.
