@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -130,6 +131,12 @@ type Config struct {
 	// CheckLimit is how long a check may take, 2 minutes when zero: the first
 	// start of a program may have to download it.
 	CheckLimit time.Duration
+	// HTTP is how a check reaches a server by URL, http.DefaultTransport when
+	// nil.
+	HTTP http.RoundTripper
+	// Chrome is the program the browser of a whale is, by default where Google
+	// Chrome puts it.
+	Chrome string
 }
 
 // Store reads and writes the tables of this package.
@@ -148,6 +155,12 @@ func NewStore(d *sql.DB, cfg Config) *Store {
 	}
 	if cfg.CheckLimit == 0 {
 		cfg.CheckLimit = 2 * time.Minute
+	}
+	if cfg.HTTP == nil {
+		cfg.HTTP = http.DefaultTransport
+	}
+	if cfg.Chrome == "" {
+		cfg.Chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 	}
 	return &Store{db: d, cfg: cfg}
 }
