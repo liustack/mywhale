@@ -37,6 +37,8 @@ type Config struct {
 	News    updates.News
 	// Open 用系统的浏览器打开一个网址。
 	Open func(url string) error
+	// Relaunch 关掉应用再打开。
+	Relaunch func()
 }
 
 // Live 是接在引擎上的一组界面服务。

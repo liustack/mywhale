@@ -25,6 +25,8 @@ type Saved struct {
 	Summon string `json:",omitempty"`
 	// TextSize 是选过的正文字号，没选过是 0。
 	TextSize float32 `json:",omitempty"`
+	// NoSearch 是你已经知道这个账号没有联网搜索，不用再说。
+	NoSearch bool `json:",omitempty"`
 }
 
 // Load 读上次存下的样子。第一次打开没有这个文件，给一份全新的。
@@ -61,7 +63,7 @@ func (v Saved) Save(path string) error {
 
 // Now 是窗口此刻的样子。只在界面的协程里调用。
 func (w *Window) Now() Saved {
-	v := Saved{Whale: w.whale.Peek(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), Summon: w.saved.Summon, TextSize: w.Text.Peek(),
+	v := Saved{Whale: w.whale.Peek(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), Summon: w.saved.Summon, TextSize: w.Text.Peek(), NoSearch: w.unsearched.Peek(),
 		Sidebar: w.drags[0].Peek(), Inspector: w.drags[1].Peek(), Places: map[int64]chat.Spot{}}
 	// 没打开过的对话，位置照旧留着。
 	for id, p := range w.saved.Places {

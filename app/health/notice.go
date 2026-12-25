@@ -17,6 +17,11 @@ var words = map[Problem]struct{ short, line, next string }{
 	OutOfCredit: {"额度用完了", "额度用完了，充值以后鲸鱼接着干", "去充值"},
 	ModelError:  {"模型没有回应", "模型没有回应，做了一半的事都留着", "再试一次"},
 	NoMemory:    {"记忆连不上", "记忆连不上，你说的话先存着，连上就发", "再试一次"},
+	RateLimited: {"要先等等", "请求太多，DeepSeek 让先等等，过一会儿再试", "再试一次"},
+	ServerError: {"DeepSeek 出错了", "DeepSeek 的服务出错了，做了一半的事都留着，过一会儿再试", "再试一次"},
+	Uploaded:    {"要重开应用", "DeepSeek Harness 把会话记录传了出去，已经停用，重开应用才能接着用", "重开"},
+	WhaleBroken: {"工具没接上", "它的工具没接上，别的鲸鱼不受影响", "再试一次"},
+	NoSearch:    {"", "这个账号没有联网搜索，鲸鱼查不了网上的东西", "知道了"},
 }
 
 // Short 是几个字的说法，列表里用，没有问题就空着。
@@ -42,8 +47,11 @@ func Gate(fix func()) {
 func Banner(p Problem, fix func()) {
 	w := words[p]
 	icon, ink := "exclamationmark.circle.fill", theme.Bad
-	if p == Offline {
+	switch p {
+	case Offline:
 		icon, ink = "wifi.slash", theme.Secondary
+	case NoSearch:
+		icon, ink = "info.circle.fill", theme.Secondary
 	}
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.ControlSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
 		ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).

@@ -446,11 +446,14 @@ func TestHealth(t *testing.T) {
 		var told atomic.Int32
 		defer r.sv.Health.Watch(func() { told.Add(1) })()
 		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError,
-			engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError} {
+			engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError} {
 			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(p, "") })
 			r.send(id, "做")
 			if got := r.sv.Health.Problem(); got != want {
 				t.Errorf("%s 显示成 %q", p, got)
+			}
+			if got := r.sv.Whales.Whales()[0].State; want.Alone() && got != whales.Blocked {
+				t.Errorf("%s 时那头鲸鱼写着 %q", p, got)
 			}
 			r.must(r.sv.Health.Fix(want))
 			if want == health.SignedOut { // 头一次是去登录，回来才重试
@@ -469,11 +472,14 @@ func TestHealth(t *testing.T) {
 		}
 		r.Dsh.Sicken(id, "少了工具", false)
 		r.send(id, "做")
-		if got := r.sv.Health.Problem(); got != health.ModelError {
+		if got := r.sv.Health.Problem(); got != health.WhaleBroken {
 			t.Errorf("一头鲸鱼起不来，显示成 %q", got)
 		}
+		if got := r.sv.Whales.Whales()[0].State; got != whales.Blocked { // 界面靠它认出是哪一头
+			t.Errorf("起不来的那头写着 %q", got)
+		}
 		r.Dsh.Heal(id)
-		r.must(r.sv.Health.Fix(health.ModelError))
+		r.must(r.sv.Health.Fix(health.WhaleBroken))
 		r.Sleep(5 * time.Second)
 		if got := r.sv.Health.Problem(); got != health.None {
 			t.Errorf("它好了，还显示 %q", got)
@@ -715,5 +721,21 @@ func TestStartThatFailsIsTold(t *testing.T) {
 			t.Errorf("说的是 %q", r.faults)
 		}
 		r.faults = nil
+	})
+}
+
+// 会话记录被传了出去，引擎停着不动，下一步只有重开。
+func TestAnUploadLeavesOnlyRelaunching(t *testing.T) {
+	run(t, func(r *rig) {
+		r.NewWhale("小鲸", "")
+		r.Dsh.Upload()
+		r.Sleep(time.Hour)
+		if got := r.sv.Health.Problem(); got != health.Uploaded {
+			t.Fatalf("显示成 %q", got)
+		}
+		r.must(r.sv.Health.Fix(health.Uploaded))
+		if !slices.Equal(r.opened, []string{"relaunch"}) {
+			t.Errorf("做的是 %q", r.opened)
+		}
 	})
 }

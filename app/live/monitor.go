@@ -37,6 +37,10 @@ func (m monitor) Fix(p health.Problem) error {
 		return nil
 	}
 	m.l.leftToLogin.Store(false)
+	if p == health.Uploaded { // 引擎不会再动了，只有重开
+		m.l.Relaunch()
+		return nil
+	}
 	var opened error
 	if url := pages[p]; url != "" {
 		opened = m.l.Open(url)

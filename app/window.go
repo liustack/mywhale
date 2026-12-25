@@ -32,11 +32,12 @@ type Window struct {
 
 	sv Services
 	// at 是左栏选中的，0 是「等你处理」。whale 是最近看的那头鲸鱼。
-	at    *ui.Signal[int64]
-	whale *ui.Signal[int64]
-	items *ui.Signal[[]pending.Item]
-	made  *ui.Signal[[]artifacts.File] // 最近看的那头鲸鱼的产物
-	sick  *ui.Signal[health.Problem]
+	at         *ui.Signal[int64]
+	whale      *ui.Signal[int64]
+	items      *ui.Signal[[]pending.Item]
+	unsearched *ui.Signal[bool]             // 说过这个账号没有联网搜索了
+	made       *ui.Signal[[]artifacts.File] // 最近看的那头鲸鱼的产物
+	sick       *ui.Signal[health.Problem]
 
 	left, right *ui.Signal[bool] // 你想不想看到两边的栏
 	sides       [2]*panel        // 左栏、右栏
@@ -71,8 +72,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		Peek:  &artifacts.Peek{},
 		gone:  ui.NewSignalFunc(map[int64]bool{}, nil),
 		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
-		sick:  ui.NewSignal(sv.Health.Problem()),
-		left:  ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
+		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
+		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
 		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false),
@@ -300,6 +301,10 @@ func (w *Window) follow() {
 
 // fix 做一个问题的下一步。
 func (w *Window) fix(p health.Problem) {
+	if p == health.NoSearch { // 没什么可修的，知道了就不再说
+		w.unsearched.Set(true)
+		return
+	}
 	err := w.sv.Health.Fix(p)
 	kit.Tell("没成", err)
 	w.signing = p == health.SignedOut && err == nil
@@ -396,11 +401,11 @@ func (w *Window) center() {
 				case p.at == 0:
 					ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(w.inbox.View)
 					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.AlignSelf(s.Center), s.PaddingBottom(func() float32 {
-						if w.sick.Get() == health.None {
+						if w.ailing(0) == health.None {
 							return 0
 						}
 						return theme.MD
-					})).Children(w.trouble)
+					})).Children(func() { w.trouble(0) })
 				case p.leaving:
 					kit.Blank("trash", "正在删掉「"+w.Roster.Peek(p.at).Name+"」", "它手上的事停下来就删。", nil)
 				default:
@@ -441,7 +446,7 @@ func (w *Window) talk(t *chat.Thread) {
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
-				w.trouble()
+				w.trouble(t.Whale)
 				ui.DynamicOn(name, func(n string) { chat.Composer(t, n, w.attachPicked, w.takeKey) })
 			})
 			size := in.Size()
@@ -455,12 +460,27 @@ func (w *Window) talk(t *chat.Thread) {
 }
 
 // trouble 是出了事的那一行，好了就收走。对话和「等你处理」底下都有，一头鲸鱼都没有时也看得到。
-func (w *Window) trouble() {
-	ui.DynamicOn(w.sick.Get, func(p health.Problem) {
+func (w *Window) trouble(whale int64) {
+	ui.DynamicOn(func() health.Problem { return w.ailing(whale) }, func(p health.Problem) {
 		if p != health.None {
 			health.Banner(p, func() { w.fix(p) })
 		}
 	})
+}
+
+// ailing 是在一头鲸鱼的对话里要说的问题，「等你处理」是 0。只关一头鲸鱼的，只在它那里说。
+func (w *Window) ailing(whale int64) health.Problem {
+	p := w.sick.Get()
+	switch {
+	case p == health.NoSearch && w.unsearched.Get():
+		return health.None
+	case p.Alone():
+		blocked := func(k whales.Whale) bool { return k.State == whales.Blocked }
+		if slices.ContainsFunc(w.Roster.All.Get(), blocked) && !blocked(w.Roster.Find(whale)) {
+			return health.None
+		}
+	}
+	return p
 }
 
 // hello 是还没说过话的鲸鱼：它是谁，做什么的。输入框就在底下。

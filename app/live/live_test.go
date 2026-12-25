@@ -46,7 +46,7 @@ func run(t *testing.T, f func(r *rig), config ...func(*engine.Config)) {
 
 func (r *rig) attach() {
 	r.T.Helper()
-	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
+	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Relaunch: func() { r.opened = append(r.opened, "relaunch") }, Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
 	if err != nil {
 		r.T.Fatal(err)
 	}

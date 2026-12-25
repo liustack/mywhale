@@ -438,9 +438,14 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试",
-		health.Unfamiliar: "再试", health.Broken: "再试",
+		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
+		health.Uploaded: "重开", health.NoSearch: "知道了",
 	} {
-		d := open(t, setup{})
+		at := fake.Main
+		if p.Alone() { // 只关一头鲸鱼的，在它那里说
+			at = fake.Ledger
+		}
+		d := open(t, setup{saved: app.Saved{Whale: at}})
 		d.world.SetProblem(p)
 		d.Advance(time.Second)
 		found := false
@@ -450,6 +455,42 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 		if !found {
 			t.Errorf("%s 时没有写着%s的按钮：%q", p, want, d.Texts())
 		}
+	}
+}
+
+// 一头鲸鱼自己的问题不打扰别的对话，也不出现在「等你处理」。
+func TestOneWhalesProblemStaysWithIt(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d.world.SetProblem(health.WhaleBroken)
+	d.Advance(time.Second)
+	const said = "它的工具没接上，别的鲸鱼不受影响"
+	if !d.HasText(said) {
+		t.Fatalf("被卡住的那头应当说出来：%q", d.Texts())
+	}
+	d.click(t, "等你处理")
+	if d.HasText(said) {
+		t.Error("「等你处理」底下不该说")
+	}
+	d.click(t, "小鲸")
+	if d.HasText(said) {
+		t.Error("别的鲸鱼那里不该说")
+	}
+}
+
+// 这个账号没有联网搜索，说一次就够，重开也不再说。
+func TestNoSearchIsSaidOnce(t *testing.T) {
+	d := open(t, setup{})
+	d.world.SetProblem(health.NoSearch)
+	d.Advance(time.Second)
+	d.click(t, "知道了")
+	if d.HasText("知道了") || !d.win.Now().NoSearch {
+		t.Error("知道了以后应当收走，并且记住")
+	}
+	d = open(t, setup{saved: d.win.Now()})
+	d.world.SetProblem(health.NoSearch)
+	d.Advance(time.Second)
+	if d.HasText("知道了") {
+		t.Error("说过一次就不再说")
 	}
 }
 

@@ -33,6 +33,7 @@ type plan struct {
 	harness engine.Harness
 	log     func(error)
 	open    func(url string) error
+	again   func() // 关掉再打开
 	launch  *update.Launch
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
@@ -80,7 +81,7 @@ func (h *house) build() error {
 		return err
 	}
 
-	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Updates: updates.None()}
+	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Relaunch: h.plan.again, Updates: updates.None()}
 	c.News = updates.News{Undone: h.launch.Undone, Problem: h.launch.Problem, Backups: h.data.backups()}
 	if h.updates != nil {
 		if h.launch.Updated != "" {
