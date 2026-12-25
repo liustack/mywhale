@@ -431,40 +431,6 @@ func TestAStandingRequestOutlivesTheProcess(t *testing.T) {
 	}
 }
 
-// A thread asks, loses its process and is approved again on its own: nothing of
-// it reaches the main conversation or another thread, and the other way round.
-func TestAThreadIsAskedOnItsOwn(t *testing.T) {
-	s, _, _ := open(t)
-	in := func(threadID int64) approval.Request {
-		t.Helper()
-		r, err := s.Open(ctx, approval.New{
-			WhaleID: 1, ThreadID: threadID, Kind: approval.KindApproval, Tool: "bash", Args: json.RawMessage(`{"cmd":"a"}`),
-		})
-		if err != nil || r.ThreadID != threadID {
-			t.Fatalf("Open in %d = %+v, %v", threadID, r, err)
-		}
-		return r
-	}
-	main, seven, nine := in(0), in(7), in(9)
-	if got, err := s.ExpireThread(ctx, 1, 7); err != nil || !slices.Equal(ids(got), []int64{seven.ID}) {
-		t.Fatalf("ExpireThread = %v %v", ids(got), err)
-	}
-	if err := s.Reapprove(ctx, seven.ID); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []int64{0, 9} {
-		if r := in(id); r.Status != approval.Pending {
-			t.Errorf("the approval of thread 7 let one of %d pass", id)
-		}
-	}
-	if got, err := s.ExpireTask(ctx, 1, 0); err != nil || slices.Contains(ids(got), nine.ID) || !slices.Contains(ids(got), main.ID) {
-		t.Errorf("ExpireTask = %v %v, want the main conversation only", ids(got), err)
-	}
-	if r := in(7); !r.PreApproved {
-		t.Errorf("the same action in thread 7 = %+v, want it passed", r)
-	}
-}
-
 // What the user sees on a card stays with the request, however old it gets.
 func TestARequestKeepsWhatItTakesAway(t *testing.T) {
 	s, _, _ := open(t)

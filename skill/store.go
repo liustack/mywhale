@@ -17,10 +17,9 @@ import (
 // Source is the stretch of conversation a skill was made from. Zero for a
 // skill the user wrote.
 type Source struct {
-	WhaleID  int64
-	ThreadID int64 // 0 for the main conversation
-	FromID   int64 // the first message
-	ToID     int64 // the last message
+	WhaleID int64
+	FromID  int64 // the first message
+	ToID    int64 // the last message
 }
 
 // Skill is one skill, whole.
@@ -96,9 +95,9 @@ func (s *Store) create(ctx context.Context, tx *sql.Tx, n New) (Skill, error) {
 	}
 	now := s.now().UnixMilli()
 	res, err := tx.ExecContext(ctx, `INSERT INTO skills (name, title, description, body, everyone,
-		source_whale_id, source_thread_id, source_from_id, source_to_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.Name, c.Title, c.Description, c.Body, n.Everyone,
-		n.Source.WhaleID, n.Source.ThreadID, n.Source.FromID, n.Source.ToID, now, now)
+		source_whale_id, source_from_id, source_to_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.Name, c.Title, c.Description, c.Body, n.Everyone,
+		n.Source.WhaleID, n.Source.FromID, n.Source.ToID, now, now)
 	if err != nil {
 		return Skill{}, err
 	}
@@ -176,9 +175,9 @@ func get(ctx context.Context, q querier, where string, arg any) (Skill, error) {
 	var k Skill
 	var created, updated int64
 	err := q.QueryRowContext(ctx, `SELECT id, name, title, description, body, everyone,
-		source_whale_id, source_thread_id, source_from_id, source_to_id, created_at, updated_at
+		source_whale_id, source_from_id, source_to_id, created_at, updated_at
 		FROM skills WHERE `+where, arg).Scan(&k.ID, &k.Name, &k.Title, &k.Description, &k.Body, &k.Everyone,
-		&k.Source.WhaleID, &k.Source.ThreadID, &k.Source.FromID, &k.Source.ToID, &created, &updated)
+		&k.Source.WhaleID, &k.Source.FromID, &k.Source.ToID, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Skill{}, ErrNotFound
 	}

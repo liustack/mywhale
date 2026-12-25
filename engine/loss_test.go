@@ -12,8 +12,8 @@ import (
 )
 
 // What a whale would take away for good is told wherever it asks: in the chat,
-// in a thread, from a long task and from a routine with nobody watching. A tool
-// that deletes and a command that does are told in the same way.
+// from a long task and from a routine with nobody watching. A tool that deletes
+// and a command that does are told in the same way.
 func TestAskingToDeleteSaysSoEverywhere(t *testing.T) {
 	const patch = `{"input":"*** Begin Patch\n*** Delete File: old.md\n*** End Patch\n"}`
 	lost := func(target string) engine.Loss {

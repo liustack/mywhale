@@ -43,16 +43,46 @@ var handoffMigration = db.Migration{ID: "whale/0007-handoff-time", Stmts: []stri
 	`ALTER TABLE segments ADD COLUMN handoff_at INTEGER NOT NULL DEFAULT 0`,
 }}
 
+// Threads were asides under a message, each with a session of its own. There are
+// none since noThreadsMigration.
+var threadsMigration = db.Migration{ID: "whale/0005-threads", Stmts: []string{
+	// The newest message of a thread the user has seen.
+	`CREATE TABLE thread_reads (
+		root_id INTEGER PRIMARY KEY,
+		read_id INTEGER NOT NULL
+	)`,
+	`CREATE TRIGGER thread_reads_delete AFTER DELETE ON messages BEGIN
+		DELETE FROM thread_reads WHERE root_id = old.id;
+	END`,
+	`ALTER TABLE segments ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
+	// The main conversation still has one open session at a time, and now so
+	// does each thread.
+	`DROP INDEX segments_one_current`,
+	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id, thread_id) WHERE task_id = 0 AND ended_at IS NULL`,
+}}
+
+// noThreadsMigration takes out what was said in threads. Below the card of a
+// long task or of a run of a routine is its log, which is stored the same way
+// and stays.
+var noThreadsMigration = db.Migration{ID: "whale/0012-no-threads", Stmts: []string{
+	`DROP TRIGGER thread_reads_delete`,
+	`DROP TABLE thread_reads`,
+	`DELETE FROM messages WHERE thread_id IN
+		(SELECT id FROM messages WHERE thread_id = 0 AND kind IN ('user', 'whale', 'handoff', 'file'))`,
+	`DELETE FROM message_attachments WHERE message_id NOT IN (SELECT id FROM messages)`,
+	`DELETE FROM segments WHERE thread_id <> 0`,
+	`DROP INDEX segments_one_current`,
+	`ALTER TABLE segments DROP COLUMN thread_id`,
+	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id) WHERE task_id = 0 AND ended_at IS NULL`,
+}}
+
 // Segment is one dsh session under a whale.
 type Segment struct {
 	ID      int64
 	WhaleID int64
 	// TaskID is the long task the session works on, 0 for the main
-	// conversation and for threads.
-	TaskID int64
-	// ThreadID is the message whose thread the session talks in, 0 for the
-	// main conversation and for long tasks.
-	ThreadID     int64
+	// conversation.
+	TaskID       int64
 	SessionID    string // dsh's own
 	StartedAt    time.Time
 	EndedAt      time.Time // zero while it is open
@@ -62,14 +92,14 @@ type Segment struct {
 	WindowTokens int64
 }
 
-const segmentColumns = `id, whale_id, task_id, thread_id, session_id, started_at, ended_at, end_reason, handoff, used_tokens, window_tokens`
+const segmentColumns = `id, whale_id, task_id, session_id, started_at, ended_at, end_reason, handoff, used_tokens, window_tokens`
 
 func getSegment(ctx context.Context, q querier, where string, arg any) (Segment, error) {
 	var g Segment
 	var started int64
 	var ended sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT `+segmentColumns+` FROM segments WHERE `+where, arg).Scan(
-		&g.ID, &g.WhaleID, &g.TaskID, &g.ThreadID, &g.SessionID, &started, &ended, &g.EndReason, &g.Handoff, &g.UsedTokens, &g.WindowTokens)
+		&g.ID, &g.WhaleID, &g.TaskID, &g.SessionID, &started, &ended, &g.EndReason, &g.Handoff, &g.UsedTokens, &g.WindowTokens)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Segment{}, ErrSegmentNotFound
 	}
@@ -116,7 +146,7 @@ func (s *Store) OpenSegment(ctx context.Context, whaleID, taskID int64, sessionI
 }
 
 func currentSegment(ctx context.Context, q querier, whaleID int64) (Segment, error) {
-	return getSegment(ctx, q, `whale_id = ? AND task_id = 0 AND thread_id = 0 AND ended_at IS NULL`, whaleID)
+	return getSegment(ctx, q, `whale_id = ? AND task_id = 0 AND ended_at IS NULL`, whaleID)
 }
 
 // CurrentSegment gives the open session of the main conversation, if any.
@@ -165,7 +195,7 @@ func (s *Store) SaveHandoff(ctx context.Context, id int64, text string) error {
 func (s *Store) LastHandoff(ctx context.Context, whaleID int64) (text string, at time.Time, err error) {
 	var ms int64
 	err = s.db.QueryRowContext(ctx, `SELECT handoff, handoff_at FROM segments
-		WHERE whale_id = ? AND task_id = 0 AND thread_id = 0 AND handoff <> '' ORDER BY id DESC LIMIT 1`, whaleID).Scan(&text, &ms)
+		WHERE whale_id = ? AND task_id = 0 AND handoff <> '' ORDER BY id DESC LIMIT 1`, whaleID).Scan(&text, &ms)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, nil
 	}

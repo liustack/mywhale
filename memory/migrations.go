@@ -84,4 +84,7 @@ var Migrations = []db.Migration{
 			content='memories', content_rowid='id', tokenize='chinese1 camelcase')`,
 		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
 	}},
+	{ID: "memory/0007-no-threads", Stmts: []string{
+		`ALTER TABLE memory_changes DROP COLUMN by_thread`,
+	}},
 }

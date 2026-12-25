@@ -2,9 +2,9 @@
 // the dsh sessions underneath, the unsent drafts, and the search over what
 // was said.
 //
-// A message of the main conversation can carry a thread: messages whose
-// ThreadID is its number. A thread has its own dsh session and its own read
-// mark, and nothing that shows the main conversation counts it.
+// Under the card of a long task or of a run of a routine is its log: messages
+// whose ThreadID is the number of the card. Nothing that shows the main
+// conversation counts them.
 //
 // Other business packages point at whales and messages by their numbers, so
 // a number is never used twice.

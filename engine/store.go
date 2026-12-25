@@ -121,6 +121,16 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	`UPDATE messages SET data = json_remove(json_set(data, '$.outcome', json_object('summary', data ->> '$.note')), '$.note')
 		WHERE kind = 'routine' AND data ->> '$.note' <> ''`,
 	`UPDATE approval SET answer = json_array(answer) WHERE answer <> ''`,
+}}, {ID: "engine/0008-no-threads", Stmts: []string{
+	`DROP TABLE engine_thread`,
+	`DROP TABLE engine_mark`,
+	`DELETE FROM engine_news WHERE thread_id <> 0`,
+	`ALTER TABLE engine_news DROP COLUMN thread_id`,
+	`DELETE FROM engine_session WHERE segment_id NOT IN (SELECT id FROM segments)`,
+	// What came from a message of a thread shows no way back to it.
+	`UPDATE memories SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
+	`UPDATE routines SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
+	`UPDATE artifact SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -275,7 +285,7 @@ func (s store) tidyBatch(ctx context.Context, whaleID, id int64) (batch int64, e
 }
 
 func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news", "engine_thread", "engine_mark"} {
+	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE whale_id = ?`, whaleID); err != nil {
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}

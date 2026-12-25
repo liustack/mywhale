@@ -18,7 +18,6 @@ type Change struct {
 	Op      string
 	By      int64   // the whale that made it, 0 for the user
 	Task    int64   // the long task it was made in, 0 for none
-	Thread  int64   // the thread it was made in, 0 for none
 	Before  *Memory // nil for a new memory
 	After   Memory
 	At      time.Time
@@ -144,7 +143,7 @@ func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64, only ..
 }
 
 func changes(ctx context.Context, q querier, where string, args ...any) ([]Change, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale, by_task, by_thread
+	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale, by_task
 		FROM memory_changes `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -156,7 +155,7 @@ func changes(ctx context.Context, q querier, where string, args ...any) ([]Chang
 		var before sql.NullString
 		var after string
 		var at int64
-		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By, &c.Task, &c.Thread); err != nil {
+		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By, &c.Task); err != nil {
 			return nil, err
 		}
 		if before.Valid {

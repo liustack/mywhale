@@ -319,8 +319,6 @@ func TestAChangeSaysWhereItWasMade(t *testing.T) {
 	f := newFixture(t)
 	inTask := f.evidence()
 	inTask.Task = 7
-	aside := f.evidence()
-	aside.Thread = 9
 	r, err := f.s.Write(ctx, memory.Draft{WhaleID: whale, Kind: memory.Fact, Content: "a"}, inTask)
 	if err != nil {
 		t.Fatal(err)
@@ -331,21 +329,21 @@ func TestAChangeSaysWhereItWasMade(t *testing.T) {
 	if err := f.s.WhaleDelete(ctx, r.Memory.ID, inTask); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.WhaleRestore(ctx, r.Memory.ID, aside); err != nil {
+	if err := f.s.WhaleRestore(ctx, r.Memory.ID, f.evidence()); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.s.Delete(ctx, r.Memory.ID); err != nil { // the user
 		t.Fatal(err)
 	}
-	var tasks, threads []int64
+	var tasks []int64
 	all, _, err := f.s.ChangesSince(ctx, whale, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range all {
-		tasks, threads = append(tasks, c.Task), append(threads, c.Thread)
+		tasks = append(tasks, c.Task)
 	}
-	if !slices.Equal(tasks, []int64{7, 0, 7, 0, 0}) || !slices.Equal(threads, []int64{0, 0, 0, 9, 0}) {
-		t.Errorf("tasks = %v, threads = %v", tasks, threads)
+	if !slices.Equal(tasks, []int64{7, 0, 7, 0, 0}) {
+		t.Errorf("tasks = %v", tasks)
 	}
 }
