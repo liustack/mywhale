@@ -16,8 +16,16 @@ import (
 
 // Keys stands in for the keychain. The zero value is empty.
 type Keys struct {
-	mu   sync.Mutex
-	keys map[string]string
+	mu     sync.Mutex
+	keys   map[string]string
+	locked bool
+}
+
+// Lock has the keychain give nothing out, or lets it again.
+func (k *Keys) Lock(on bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.locked = on
 }
 
 func (k *Keys) Set(account, secret string) error {
@@ -33,6 +41,9 @@ func (k *Keys) Set(account, secret string) error {
 func (k *Keys) Get(account string) (string, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.locked {
+		return "", errors.New("the keychain is locked")
+	}
 	if s, ok := k.keys[account]; ok {
 		return s, nil
 	}

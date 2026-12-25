@@ -119,6 +119,9 @@ func (c *conversation) handle(session string, what What) {
 			c.e.health.clear(0, NoWebSearch)
 		}
 		return
+	case ConnectorsChecked:
+		c.e.connectorsChecked(c.whale, w.Missing)
+		return
 	case CompactionStarted:
 		c.summed = false
 		return

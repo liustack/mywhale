@@ -33,6 +33,8 @@ const (
 	// SkillsChanged says that the skills, their drafts, or how the whales stand
 	// to them are to be read again.
 	SkillsChanged EventKind = "skills_changed"
+	// ConnectorsChanged is the same for connectors.
+	ConnectorsChanged EventKind = "connectors_changed"
 	// HealthChanged says that Health is to be read again.
 	HealthChanged EventKind = "health_changed"
 	// Lost says that events before this one were dropped because the

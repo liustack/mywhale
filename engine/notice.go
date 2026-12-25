@@ -8,21 +8,22 @@ import (
 
 // problemText says what went wrong in the user's words.
 var problemText = map[Problem]string{
-	NotInstalled:   "没找到 DeepSeek Harness",
-	UnknownVersion: "这个版本的 DeepSeek Harness 还不认识",
-	Broken:         "DeepSeek Harness 起不来",
-	SignedOut:      "登录过期了",
-	OutOfCredit:    "额度用完了",
-	Offline:        "网络断了",
-	NoMemory:       "记忆暂时不可用",
-	ModelError:     "模型出错了",
-	RateLimited:    "请求太多，DeepSeek 让先等等",
-	ServerError:    "DeepSeek 的服务出错了",
-	LogUploaded:    "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
-	WhaleBroken:    "它的工具没接上",
-	NoWebSearch:    "这个账号没有联网搜索",
-	SkillMissing:   "有的技能没接上",
-	TooLong:        "话太长，写到上限被截断了",
+	NotInstalled:     "没找到 DeepSeek Harness",
+	UnknownVersion:   "这个版本的 DeepSeek Harness 还不认识",
+	Broken:           "DeepSeek Harness 起不来",
+	SignedOut:        "登录过期了",
+	OutOfCredit:      "额度用完了",
+	Offline:          "网络断了",
+	NoMemory:         "记忆暂时不可用",
+	ModelError:       "模型出错了",
+	RateLimited:      "请求太多，DeepSeek 让先等等",
+	ServerError:      "DeepSeek 的服务出错了",
+	LogUploaded:      "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
+	WhaleBroken:      "它的工具没接上",
+	NoWebSearch:      "这个账号没有联网搜索",
+	SkillMissing:     "有的技能没接上",
+	ConnectorMissing: "有的连接器没连上",
+	TooLong:          "话太长，写到上限被截断了",
 }
 
 // noticeText is the sentence for a notice. It is what is shown when the

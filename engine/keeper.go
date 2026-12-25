@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/whale"
 )
@@ -303,6 +305,7 @@ func (k *keeper) start() {
 	}
 	k.mu.Unlock()
 	if err == nil {
+		k.e.connectorsForgotten()
 		k.e.sweepFolders(setup)
 	}
 	if err != nil && shuttingNow {
@@ -457,6 +460,9 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
 			SkillDir: e.skillDir(w.ID),
 		}
+		if err := e.plugIn(ctx, &s, &p); err != nil {
+			return Setup{}, err
+		}
 		for _, f := range w.Folders {
 			// dsh does not come up at all for a folder that is not there, or
 			// that lies around ours.
@@ -471,6 +477,8 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 	}
 	slices.Sort(s.Folders)
 	s.Folders = slices.Compact(s.Folders)
+	slices.Sort(s.Secrets)
+	s.Secrets = slices.Compact(s.Secrets)
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
 	return s, nil
@@ -484,4 +492,42 @@ func compareNames(a, b string) int {
 		return -1
 	}
 	return 1
+}
+
+// presets gives a whale as dsh is to have it and as the running one has it. The
+// zero Preset stands for not at all.
+func (k *keeper) presets(whaleID int64) (wanted, running Preset) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	find := func(s Setup) Preset {
+		if i := slices.IndexFunc(s.Presets, func(p Preset) bool { return p.whale == whaleID }); i >= 0 {
+			return s.Presets[i]
+		}
+		return Preset{}
+	}
+	if k.running != nil {
+		running = find(*k.running)
+	}
+	return find(k.wanted), running
+}
+
+// toolsOf gives the tools a whale is to have of a connector.
+func (p Preset) toolsOf(name string) []string {
+	var out []string
+	for _, t := range p.ConnectorTools {
+		if strings.HasPrefix(t, connector.ToolName(name, "")) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// sameConnector tells whether a whale has a connector the way it should.
+func sameConnector(wanted, running Preset, name string) bool {
+	row := func(p Preset) int {
+		return slices.IndexFunc(p.Connectors, func(r connector.Row) bool { return r.Config.ServerName == name })
+	}
+	i, j := row(wanted), row(running)
+	return i >= 0 && j >= 0 && reflect.DeepEqual(wanted.Connectors[i], running.Connectors[j]) &&
+		slices.Equal(wanted.toolsOf(name), running.toolsOf(name))
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
@@ -43,6 +44,15 @@ type Config struct {
 	// Serve puts the tools on a local address. The default is a free port of
 	// the loopback interface.
 	Serve func(http.Handler) (url string, stop func() error, err error)
+
+	// Secrets keeps the keys of connectors, by default the login keychain.
+	Secrets connector.Secrets
+	// ConnectorEnv is the environment dsh runs with, which its tool servers
+	// inherit. Trying one uses it too. Nil means that of this process.
+	ConnectorEnv []string
+	// ConnectorHTTP and Chrome are those of connector.Config.
+	ConnectorHTTP http.RoundTripper
+	Chrome        string
 
 	SaveEvery      time.Duration   // how often a reply being written is saved
 	StartTimeout   time.Duration   // for dsh to come up
@@ -74,6 +84,9 @@ type Config struct {
 func (c Config) withDefaults() Config {
 	if c.Clock == nil {
 		c.Clock = RealClock{}
+	}
+	if c.Secrets == nil {
+		c.Secrets = connector.Keychain{Service: "mywhale"}
 	}
 	if c.Location == nil {
 		c.Location = time.Local
@@ -117,10 +130,12 @@ type Engine struct {
 	artifacts *artifact.Store
 	store     store
 
-	skills  *skill.Store
-	placing lock // held while folders of skills are read or written
-	shelfMu sync.Mutex
-	shelves map[int64]*shelf // by whale
+	skills     *skill.Store
+	connectors *connector.Store
+	placing    lock // held while folders of skills are read or written
+	shelfMu    sync.Mutex
+	shelves    map[int64]*shelf // by whale
+	plugs      plugs
 
 	tools     *tools.Server
 	toolsURL  string
@@ -169,7 +184,7 @@ func New(cfg Config) (*Engine, error) {
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
 		settingMu: newLock(), handing: newLock(), starting: newLock(),
-		placing: newLock(), shelves: map[int64]*shelf{},
+		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()
 	now := cfg.Clock.Now
@@ -181,6 +196,9 @@ func New(cfg Config) (*Engine, error) {
 	e.routines = routine.NewStore(cfg.DB, now)
 	e.artifacts = artifact.NewStore(cfg.DB, now)
 	e.skills = skill.NewStore(cfg.DB, now)
+	e.connectors = connector.NewStore(cfg.DB, connector.Config{
+		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
+	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
@@ -234,6 +252,9 @@ func (e *Engine) Start(ctx context.Context) error {
 	}
 	if err := e.reconcile(ctx); err != nil {
 		return err
+	}
+	if err := e.connectors.Sweep(ctx); err != nil {
+		e.log(fmt.Errorf("engine: connectors: %w", err)) // it is tried with every start
 	}
 	if e.cfg.Serve != nil {
 		e.toolsURL, e.stopTools, err = e.cfg.Serve(e.tools)

@@ -8,14 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/tools"
-	"github.com/liustack/mywhale/whale"
 )
 
 type (
@@ -773,29 +771,4 @@ func (e *Engine) replaceDraft(r approval.Request) {
 		}
 		c.publish()
 	})
-}
-
-// sweepFolders removes what whales that are gone left with their skills. That is only possible once
-// the dsh that had them is gone too. The folders whales work in stay.
-func (e *Engine) sweepFolders(s Setup) {
-	for _, kind := range []string{"skills"} {
-		root := filepath.Join(e.cfg.Dir, kind)
-		entries, err := os.ReadDir(root)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			e.log(fmt.Errorf("engine: %w", err))
-		}
-		for _, d := range entries {
-			id, err := strconv.ParseInt(d.Name(), 10, 64)
-			if err != nil || slices.ContainsFunc(s.Presets, func(p Preset) bool { return p.whale == id }) {
-				continue
-			}
-			// One made since the setup was read is there all the same.
-			if _, err := e.whales.Whale(e.ctx, id); !errors.Is(err, whale.ErrWhaleNotFound) {
-				continue
-			}
-			if err := os.RemoveAll(filepath.Join(root, d.Name())); err != nil {
-				e.log(fmt.Errorf("engine: %w", err))
-			}
-		}
-	}
 }

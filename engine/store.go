@@ -10,6 +10,7 @@ import (
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
@@ -23,7 +24,7 @@ import (
 // db.Open.
 var Migrations = slices.Concat(whale.Migrations, memory.Migrations, approval.Migrations,
 	spend.Migrations, task.Migrations, routine.Migrations, artifact.Migrations, own,
-	skill.Migrations)
+	skill.Migrations, connector.Migrations)
 
 // own holds how far the engine has come with a whale, which no business
 // package has a place for: losing it would tell the whale or the user the same
