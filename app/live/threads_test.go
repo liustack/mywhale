@@ -2,6 +2,8 @@ package live_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -147,6 +149,29 @@ func TestAnApprovalInAThreadStaysThere(t *testing.T) {
 			t.Errorf("串是 %q", got)
 		}
 		v.want("你 sent: 写计划", "它: 好了")
+	})
+}
+
+// 串里交的文件，卡片在串里，登记好了知道自己是几号。
+func TestAFileHandedOverInAThread(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.send(id, "写计划")
+		root := r.lastOf(id)
+		s := r.aside(id, root.ID)
+		path := filepath.Join(t.TempDir(), "计划.md")
+		r.must(os.WriteFile(path, []byte("一"), 0o600))
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("present", map[string]any{"paths": []string{path}, "note": "都在这"})
+		})
+		r.must(r.sv.Threads.Send(id, root.ID, chat.Draft{Text: "交给我"}))
+		i := slices.IndexFunc(s.all(), func(e chat.Entry) bool { return e.Kind == chat.File })
+		if i < 0 {
+			t.Fatalf("串是 %q", s.lines())
+		}
+		if f := s.all()[i].Files[0]; f.ID == 0 || f.Name != "计划.md" {
+			t.Errorf("文件是 %+v", f)
+		}
 	})
 }
 
