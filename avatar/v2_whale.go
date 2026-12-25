@@ -165,7 +165,7 @@ func (b *brush) belly(outer []curve, mouth, rear float64) {
 			prev = p
 		}
 	}
-	panic("avatar: 身形 " + string(b.Form) + " 的下沿接不上肚皮")
+	panic("avatar: the lower edge of the form " + string(b.Form) + " does not meet the belly")
 }
 
 func (b *brush) spout(o Point) {

@@ -183,19 +183,19 @@ func New(name string, opts Options) (Portrait, error) {
 
 func (o Options) validate() error {
 	if o.Version != V2 {
-		return fmt.Errorf("avatar: 没有版本 %d", o.Version)
+		return fmt.Errorf("avatar: no version %d", o.Version)
 	}
 	if o.Size < 0 {
-		return fmt.Errorf("avatar: 尺寸不能是负数，收到 %d", o.Size)
+		return fmt.Errorf("avatar: negative size %d", o.Size)
 	}
 	if !slices.Contains(AllStates(), o.State) {
-		return fmt.Errorf("avatar: 没有状态 %q", o.State)
+		return fmt.Errorf("avatar: no state %q", o.State)
 	}
 	if o.Form != "" && !slices.Contains(AllForms(), o.Form) {
-		return fmt.Errorf("avatar: 没有身形 %q", o.Form)
+		return fmt.Errorf("avatar: no form %q", o.Form)
 	}
 	if o.Sea != "" && !slices.Contains(AllSeas(), o.Sea) {
-		return fmt.Errorf("avatar: 没有底色 %q", o.Sea)
+		return fmt.Errorf("avatar: no sea %q", o.Sea)
 	}
 	return nil
 }
