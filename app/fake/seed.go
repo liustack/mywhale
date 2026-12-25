@@ -13,8 +13,6 @@ import (
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/memories"
-	"github.com/liustack/mywhale/app/routines"
-	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 )
 
@@ -34,8 +32,12 @@ const (
 	TaskSurvey  int64 = 501 // 在跑
 	TaskRelease int64 = 502 // 做完，已核对
 	TaskClaimed int64 = 503 // 它说做完了
-	TaskReview  int64 = 504 // 等你验收
+	TaskAsking  int64 = 504 // 做到一半，等你批准
 	TaskFailed  int64 = 505
+	TaskStopped int64 = 506 // 你让它停的
+	TaskSpent   int64 = 507 // 花到上限，中断了
+	TaskLost    int64 = 508 // 应用重开，中断了，不记得做到哪
+	TaskStuck   int64 = 509 // 停不掉，名字也特别长
 )
 
 const answer = "可以，周五前能交。**先说结论**：正文已经够用，剩下的是核对数字和补两张图。\n\n" +
@@ -63,10 +65,12 @@ func (w *World) seed(history int) {
 	}
 
 	w.history(history, ago(20*time.Hour))
+	w.seedFiles(ago)
 	w.seedMain(ago)
 	w.seedOthers(ago)
 	w.seedTasks(ago)
-	w.seedShelves(now, ago)
+	w.seedShelves(ago)
+	w.seedRoutines(now, ago)
 	w.seedAsides(ago)
 	w.seedExtras(ago)
 }
@@ -179,6 +183,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 			{Path: "content/旧版首页.md", Before: "旧内容\n", Removed: true}}}})
 	add(Writer, 4*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 603, Whale: Writer, Title: "运行一个外部工具", Dir: "~/项目/官网", Opaque: true, Verdict: approvals.Pending, At: ago(4 * time.Minute)}})
 
+	add(Scout, 100*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskStuck})
 	add(Scout, 91*time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Scout, What: "找 20 份写得好的更新说明，挑出共同点"}})
 	add(Scout, 90*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
 	add(Scout, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经读完 13 篇，有两篇结论相反。一篇说更新说明越短越有人看，另一篇说列全了投诉更少。我先都留着，读完再下判断。"})
@@ -186,42 +191,23 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Ledger, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
 	add(Ledger, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Verb: "读", Object: "12 月对账单.pdf", Failed: true, Output: "文件加了密码"}}}})
 	add(Ledger, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskFailed})
+	add(Ledger, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskLost})
 	add(Ledger, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的对账单要密码，我打不开。你另存一份不带密码的拖进来，我接着对。"})
 
 	add(Linguist, 3*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "README 译成英文，别翻译腔。"})
 	add(Linguist, 2*time.Hour+time.Minute, chat.Entry{Kind: chat.Task, Task: TaskClaimed})
+	add(Linguist, 2*time.Hour+time.Second, chat.Entry{Kind: chat.File, Text: "译文、术语表和对照稿都在这。", Files: w.files[Linguist]})
 	add(Linguist, 2*time.Hour, chat.Entry{Kind: chat.Whale, Text: "README 的英文版译好了。「鲸鱼」我统一译成 whale，没有意译。"})
 
 	add(Keeper, 28*time.Hour, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "夜里的构建你帮我盯着，挂了再告诉我。"})
 	add(Keeper, 28*time.Hour-time.Minute, chat.Entry{Kind: chat.Whale, Text: "好。每天 23:00 到 7:00 每小时看一次，挂了才叫你。"})
-	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskReview})
+	add(Keeper, 9*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskSpent})
+	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskAsking})
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "电脑睡着时错过了 2 次，已补看 1 次"})
 }
 
-func (w *World) seedTasks(ago func(time.Duration) time.Time) {
-	w.tasks = []tasks.Task{
-		{ID: TaskSurvey, Whale: Scout, Title: "看 20 份更新说明，挑出共同点", Phase: tasks.Running, Doing: "在读第 14 份", Progress: 0.65, Step: 2, Steps: 3, Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},
-		{ID: TaskRelease, Whale: Main, Title: "写 1.4 发布说明", Phase: tasks.Verified, Progress: 1, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "7 个修复逐条列出，数字都来自测试报告",
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "发布说明-1.4.md", Detail: "开工之后写的，5 KB", Verified: true}, {Kind: "command", Title: "make check", Detail: "全部通过，用时 41 秒", Verified: true}}},
-		{ID: TaskClaimed, Whale: Linguist, Title: "把 README 译成英文", Phase: tasks.Claimed, Progress: 1, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "全文译完，保留了原来的小标题",
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Detail: "没找到这个文件", Verified: false}}},
-		{ID: TaskReview, Whale: Keeper, Title: "整理上周失败的构建", Phase: tasks.AwaitingReview, Progress: 1, Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Summary: "4 次失败里 3 次是同一个原因：磁盘满了",
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "构建失败汇总.md", Detail: "开工之后写的，2 KB", Verified: true}}},
-		{ID: TaskFailed, Whale: Ledger, Title: "核对 12 月的账", Phase: tasks.Failed, Progress: 0.2, Spent: 50000, Limit: 1000000, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开"},
-		{ID: 506, Whale: Main, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Progress: 0.4, Spent: 70000, Started: ago(26 * time.Hour), Ended: ago(25 * time.Hour), Summary: "你让它停了。已裁好 12 张，原图都在"},
-	}
-}
-
-func (w *World) seedShelves(now time.Time, ago func(time.Duration) time.Time) {
+func (w *World) seedShelves(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
-	// next 是下一个几点整。
-	next := func(hour int) time.Time {
-		t := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, now.Location())
-		if !t.After(now) {
-			t = t.AddDate(0, 0, 1)
-		}
-		return t
-	}
 	w.memories[Main] = []memories.Memory{
 		{ID: 901, Text: "发布说明里的数字必须来自测试报告，不写估计的", Origin: memories.Said, Source: "对，写清楚。", At: ago(92 * time.Minute), Entry: 0},
 		{ID: 902, Text: "周报用中文写，不超过一屏", Origin: memories.Said, Source: "以后周报用中文，别超过一屏。", At: ago(3 * day)},
@@ -230,16 +216,6 @@ func (w *World) seedShelves(now time.Time, ago func(time.Duration) time.Time) {
 		{ID: 905, Text: "早上九点前不谈工作", Origin: memories.Said, Source: "九点前别跟我说工作的事。", At: ago(20 * day), Shared: true},
 	}
 	w.memories[Writer] = []memories.Memory{{ID: 911, Text: "文案不用感叹号", Origin: memories.Said, Source: "别用感叹号，看着累。", At: ago(4 * day)}}
-	w.routines[Main] = []routines.Routine{
-		{ID: 951, Title: "写日报", When: "每个工作日 17:00", Next: next(17), Last: "昨天写好，已发给你", LastOK: true},
-		{ID: 952, Title: "收拾下载文件夹", When: "每天 22:00", Next: next(22), Last: "昨晚挪了 14 个文件", LastOK: true, Paused: true},
-	}
-	w.routines[Keeper] = []routines.Routine{{ID: 961, Title: "看夜里的构建", When: "每天 23:00 到 7:00，每小时", Next: next(23), Last: "昨晚 6 次都过了", LastOK: true}}
-	w.files[Main] = []artifacts.File{
-		{ID: 801, Name: "发布说明-1.4.md", Path: "~/文稿/发布说明-1.4.md", Size: 5 << 10, At: ago(28 * time.Minute)},
-		{ID: 802, Name: "限流实测.csv", Path: "~/文稿/限流实测.csv", Size: 38 << 10, At: ago(2 * day)},
-		{ID: 803, Name: "催问邮件.md", Path: "~/文稿/催问邮件.md", Size: 2 << 10, At: ago(2 * day)},
-	}
 }
 
 // Stream 让主鲸鱼接着写一条长回复，演示逐字出现。

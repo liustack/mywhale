@@ -46,6 +46,7 @@ type World struct {
 	memories map[int64][]memories.Memory
 	forgot   map[int64]forgotten
 	routines map[int64][]routines.Routine
+	runs     map[int64][]routines.Run // 新的在前
 	files    map[int64][]artifacts.File
 	folders  []folders.Folder
 	limits   spending.Limits
@@ -101,7 +102,7 @@ func Empty(now func() time.Time) *World {
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
-		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
+		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, files: map[int64][]artifacts.File{},
 		asides: asides{whale: map[int64]int64{}, seen: map[int64]int64{}},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
@@ -577,6 +578,9 @@ func (t talks) Search(query string, n int) []chat.Hit {
 	defer t.w.mu.Unlock()
 	var out []chat.Hit
 	for whale, es := range t.w.talks {
+		if whale >= inside {
+			continue
+		}
 		for _, e := range es {
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
 			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
@@ -644,6 +648,7 @@ func (d desk) decide(id int64, v approvals.Verdict) error {
 	if draft := d.draftOn(id); draft != 0 {
 		return d.w.decided(draft, v)
 	}
+	d.w.asked(id)
 	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
 		r := *e.Request
 		r.Verdict = v
@@ -677,6 +682,9 @@ func (d desk) Answer(id int64, picked []int, text string) error {
 		q.Picked, q.Reply = picked, text
 		e.Question = &q
 	})
+	if cmp.Or(err, refused) == nil {
+		d.w.asked(id)
+	}
 	return cmp.Or(err, refused)
 }
 
@@ -694,16 +702,11 @@ func (w *World) pending() []pending.Item {
 				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
 			case e.Question != nil && !e.Question.Answered():
 				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})
-			case e.Task != 0:
-				for _, t := range w.tasks {
-					if t.ID == e.Task && t.Phase == tasks.AwaitingReview {
-						out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Task: &t})
-					}
-				}
 			}
 		}
 	}
 	out = append(out, w.pendingAside()...)
+	out = append(out, w.pendingInside()...)
 	slices.SortFunc(out, func(a, b pending.Item) int { return a.At.Compare(b.At) })
 	return out
 }
@@ -715,58 +718,6 @@ func (t tray) Items() []pending.Item {
 }
 
 func (t tray) Watch(fn func()) func() { return t.w.watch(fn) }
-
-// 长活。
-
-type board struct{ w *World }
-
-func (b board) Tasks(whale int64) []tasks.Task {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	var out []tasks.Task
-	for _, t := range b.w.tasks {
-		if t.Whale == whale {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-func (b board) Task(id int64) (tasks.Task, bool) {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	for _, t := range b.w.tasks {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return tasks.Task{}, false
-}
-
-func (b board) Watch(fn func()) func() { return b.w.watch(fn) }
-
-func (b board) move(id int64, fn func(t *tasks.Task)) error {
-	b.w.mu.Lock()
-	i := slices.IndexFunc(b.w.tasks, func(t tasks.Task) bool { return t.ID == id })
-	if i < 0 {
-		b.w.mu.Unlock()
-		return errNotFound
-	}
-	fn(&b.w.tasks[i])
-	b.w.mu.Unlock()
-	b.w.changed()
-	return nil
-}
-
-func (b board) Stop(id int64) error {
-	return b.move(id, func(t *tasks.Task) { t.Phase, t.Ended, t.Summary = tasks.Stopped, b.w.now(), "你让它停了" })
-}
-func (b board) Accept(id int64) error {
-	return b.move(id, func(t *tasks.Task) { t.Phase, t.Ended = tasks.Verified, b.w.now() })
-}
-func (b board) Return(id int64) error {
-	return b.move(id, func(t *tasks.Task) { t.Phase, t.Doing = tasks.Running, "照你的意见再改" })
-}
 
 // 记忆。
 
@@ -832,40 +783,6 @@ func (b book) Restore(id int64) error {
 		return errNotFound
 	}
 	return nil
-}
-
-// 例行任务。
-
-type routineBook struct{ w *World }
-
-func (b routineBook) Routines(whale int64) []routines.Routine {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	return slices.Clone(b.w.routines[whale])
-}
-
-func (b routineBook) Watch(fn func()) func() { return b.w.watch(fn) }
-
-func (b routineBook) edit(id int64, fn func(r *routines.Routine)) error {
-	b.w.mu.Lock()
-	for _, rs := range b.w.routines {
-		for i := range rs {
-			if rs[i].ID == id {
-				fn(&rs[i])
-			}
-		}
-	}
-	b.w.mu.Unlock()
-	b.w.changed()
-	return nil
-}
-
-func (b routineBook) SetPaused(id int64, on bool) error {
-	return b.edit(id, func(r *routines.Routine) { r.Paused = on })
-}
-
-func (b routineBook) RunNow(id int64) error {
-	return b.edit(id, func(r *routines.Routine) { r.Last, r.LastOK = "刚刚跑过一次", true })
 }
 
 // 产物。

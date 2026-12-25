@@ -1,0 +1,188 @@
+package fake
+
+import (
+	"slices"
+	"time"
+
+	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/routines"
+)
+
+// 例行任务。
+
+type routineBook struct{ w *World }
+
+func (b routineBook) Routines(whale int64) []routines.Routine {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.routines[whale])
+}
+
+func (b routineBook) Watch(fn func()) func() { return b.w.watch(fn) }
+
+func (b routineBook) edit(id int64, fn func(r *routines.Routine)) error {
+	b.w.mu.Lock()
+	found := false
+	for _, rs := range b.w.routines {
+		for i := range rs {
+			if rs[i].ID == id {
+				fn(&rs[i])
+				found = true
+			}
+		}
+	}
+	b.w.mu.Unlock()
+	b.w.changed()
+	if !found {
+		return errNotFound
+	}
+	return nil
+}
+
+func (b routineBook) SetPaused(id int64, on bool) error {
+	return b.edit(id, func(r *routines.Routine) { r.Paused = on; b.w.plan(r) })
+}
+
+// RunNow 记下一次，过一会儿做完。
+func (b routineBook) RunNow(id int64) error {
+	b.w.mu.Lock()
+	run := routines.Run{ID: b.w.id(), Due: b.w.now(), Started: b.w.now(), Status: routines.Running, Cause: routines.Manual, Line: "正在做"}
+	b.w.mu.Unlock()
+	if err := b.edit(id, func(r *routines.Routine) {
+		r.Last, r.LastOK = run.Line, true
+		b.w.runs[id] = append([]routines.Run{run}, b.w.runs[id]...)
+	}); err != nil {
+		return err
+	}
+	b.w.after(60, func() {
+		b.edit(id, func(r *routines.Routine) {
+			rs := slices.Clone(b.w.runs[id])
+			for i := range rs {
+				if rs[i].ID == run.ID {
+					rs[i].Status, rs[i].Ended, rs[i].Spent, rs[i].Line = routines.Done, b.w.now(), 42000, "做完了"
+				}
+			}
+			b.w.runs[id], r.Last = rs, "做完了"
+		})
+	})
+	return nil
+}
+
+func (b routineBook) Create(whale int64, s routines.Spec) (routines.Routine, error) {
+	b.w.mu.Lock()
+	r := routines.Routine{ID: b.w.id(), Whale: whale, Last: "还没做过", LastOK: true, Spec: s}
+	b.w.fill(&r, s)
+	b.w.routines[whale] = append(slices.Clone(b.w.routines[whale]), r)
+	b.w.mu.Unlock()
+	b.w.changed()
+	return r, nil
+}
+
+func (b routineBook) Update(id int64, s routines.Spec) error {
+	return b.edit(id, func(r *routines.Routine) { b.w.fill(r, s) })
+}
+
+func (b routineBook) Delete(id int64) error {
+	b.w.mu.Lock()
+	for whale, rs := range b.w.routines {
+		b.w.routines[whale] = slices.DeleteFunc(slices.Clone(rs), func(r routines.Routine) bool { return r.ID == id })
+	}
+	delete(b.w.runs, id)
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b routineBook) Runs(id int64) ([]routines.Run, error) {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.runs[id]), nil
+}
+
+func (w *World) fill(r *routines.Routine, s routines.Spec) {
+	r.Title, r.Spec, r.When = s.Title, s, routines.PlanOf(s.Trigger, w.now()).Words()
+	w.plan(r)
+}
+
+// plan 算下一次是什么时候。演示里够用就行：今天的这个钟点过了就是明天。
+func (w *World) plan(r *routines.Routine) {
+	r.Next = time.Time{}
+	p, now := routines.PlanOf(r.Spec.Trigger, w.now()), w.now()
+	switch {
+	case r.Paused || p.Rhythm == routines.OnChange || p.Rhythm == routines.Written:
+	case p.Rhythm == routines.Once:
+		if p.At.After(now) {
+			r.Next = p.At
+		}
+	default:
+		on := func(t time.Time) bool {
+			switch day := int(t.Weekday()); p.Rhythm {
+			case routines.Workdays:
+				return day != 0 && day != 6
+			case routines.Weekly:
+				return slices.Contains(p.Days, day)
+			case routines.Monthly:
+				return t.Day() == p.Date
+			}
+			return true
+		}
+		for r.Next = p.At; !r.Next.After(now) || !on(r.Next); {
+			r.Next = r.Next.AddDate(0, 0, 1)
+		}
+	}
+}
+
+// seedRoutines 把做过的几次都摆上：做成的、没做成的、跳过的、错过了补的、花到上限的。
+func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
+	day := 24 * time.Hour
+	add := func(whale, id int64, s routines.Spec, paused bool, last string, ok bool, runs ...routines.Run) {
+		r := routines.Routine{ID: id, Whale: whale, Paused: paused, Last: last, LastOK: ok}
+		w.fill(&r, s)
+		w.routines[whale] = append(w.routines[whale], r)
+		for i := range runs {
+			runs[i].ID = id*100 + int64(i)
+			if !runs[i].Ended.IsZero() || runs[i].Status == routines.Expired || runs[i].Status == routines.Overlapped {
+				runs[i].Due = runs[i].Due.Truncate(time.Hour)
+			}
+		}
+		w.runs[id] = runs
+	}
+	ran := func(d time.Duration, st routines.Status, cause routines.Cause, spent int64, line string) routines.Run {
+		at := ago(d).Truncate(time.Hour)
+		return routines.Run{Due: at, Started: at, Ended: at.Add(3 * time.Minute), Status: st, Cause: cause, Spent: spent, Line: line}
+	}
+	skipped := func(d time.Duration, st routines.Status, missed int, line string) routines.Run {
+		return routines.Run{Due: ago(d), Status: st, Cause: routines.Scheduled, Missed: missed, Line: line}
+	}
+	add(Main, 951, routines.Spec{Title: "写日报", Prompt: "把今天做完的、卡住的、明天要做的各写一句，数字从任务清单里来，不超过一屏。写好发给我。", Trigger: routines.Trigger{Cron: "0 17 * * 1-5"}, Limit: 200000}, false, "昨天写好，已发给你", true,
+		ran(17*time.Hour, routines.Done, routines.Scheduled, 38000, "昨天写好，已发给你"), ran(41*time.Hour, routines.Done, routines.Scheduled, 41000, "写好了，有一处卡住"),
+		skipped(65*time.Hour, routines.Overlapped, 0, "上一次还没做完，这次跳过了"))
+	add(Main, 952, routines.Spec{Title: "收拾下载文件夹", Prompt: "把下载文件夹里超过一周没动过的文件按类型分到文件夹里，别删东西。", Trigger: routines.Trigger{Cron: "0 22 * * *"}}, true, "昨晚挪了 14 个文件", true,
+		ran(12*time.Hour, routines.Done, routines.Scheduled, 22000, "昨晚挪了 14 个文件"))
+	late := ran(4*time.Hour, routines.Done, routines.CatchUp, 61000, "错过了 3 次，只补最后一次。都过了")
+	late.Missed = 2
+	add(Keeper, 961, routines.Spec{Title: "看夜里的构建", Prompt: "看一眼最近一次构建过没过，没过就说清哪一步挂了。", Trigger: routines.Trigger{Cron: "0 23 * * *"}}, false, "昨晚 6 次都过了", true,
+		late, ran(28*time.Hour, routines.Done, routines.Scheduled, 58000, "都过了"), skipped(52*time.Hour, routines.Expired, 4, "错过了 5 次，过了期限，没有补"))
+	add(Keeper, 962, routines.Spec{Title: "Release Notes Digest：把关注的 12 个项目的更新说明收成一页", Prompt: "看一遍这 12 个项目这周的更新说明，挑出和我们有关的，一条一句。", Trigger: routines.Trigger{Cron: "30 8 * * 1"}, Limit: 500000}, false, "花到上限，停了", false,
+		ran(4*day, routines.OverLimit, routines.Scheduled, 500000, "花到上限，停了"), ran(11*day, routines.Failed, routines.Manual, 12000, "没连上网"))
+	add(Ledger, 971, routines.Spec{Title: "新来的发票记一笔", Prompt: "文件夹里来了新发票，就把日期、金额、对方记进流水。", Trigger: routines.Trigger{Folder: "~/文稿/发票", Pattern: "*.pdf"}}, false, "记了 2 张", true,
+		ran(3*day, routines.Done, routines.Changed, 9000, "记了 2 张"))
+}
+
+// seedFiles 摆产物：今天、这周、更早的都有，有一个后来不在了，有一个名字特别长。
+func (w *World) seedFiles(ago func(time.Duration) time.Time) {
+	day := 24 * time.Hour
+	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64, gone bool) {
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: "~/文稿/" + name, Size: kb << 10, At: ago(at), Group: group, Gone: gone})
+	}
+	add(Main, 801, artifacts.Today, 28*time.Minute, "发布说明-1.4.md", 5, false)
+	add(Main, 802, artifacts.ThisWeek, 2*day, "限流实测.csv", 38, false)
+	add(Main, 803, artifacts.ThisWeek, 2*day, "催问邮件.md", 2, false)
+	add(Main, 804, artifacts.ThisWeek, 3*day, "预算对照表 Budget vs Actual 2026 Q4 最终版 v3（含税）.xlsx", 96, false)
+	add(Main, 805, artifacts.Earlier, 9*day, "会议记录-1215.md", 8, false)
+	add(Main, 806, artifacts.Earlier, 16*day, "旧版首页截图.png", 640, true)
+	add(Main, 807, artifacts.Earlier, 30*day, "接口说明-精简版.md", 12, false)
+	add(Linguist, 821, artifacts.Today, 2*time.Hour, "README.en.md", 11, true)
+	add(Linguist, 822, artifacts.Today, 2*time.Hour, "术语表.csv", 3, false)
+	add(Linguist, 823, artifacts.Today, 2*time.Hour, "中英对照.docx", 46, true)
+}

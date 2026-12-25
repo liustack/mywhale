@@ -21,23 +21,25 @@ func Panel(ts *ui.Signal[[]Task], show func(id int64)) {
 					}
 				})
 			}, func() {
-				if t.Phase == Running {
+				icon, ink := Mark(t.Phase)
+				word := Word(t.Phase)
+				if len(t.Left) > 0 {
+					icon, ink, word = "exclamationmark.circle.fill", theme.Bad, "停不掉，还在跑"
+				} else if t.Phase == Running {
 					line := t.Doing
-					if line == "" {
+					if t.Stopping {
+						line = "正在停"
+					} else if line == "" {
 						line = Word(t.Phase)
 					}
 					ui.Text(line).Style(theme.Note, theme.OneLine)
 					return
 				}
-				icon, ink := Mark(t.Phase)
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 					kit.Icon(icon, theme.IconNote, ink)
-					ui.Text(Word(t.Phase)).Style(theme.Note, theme.OneLine)
+					ui.Text(word).Style(theme.Note, theme.OneLine)
 				})
 			})
-			if t.Phase == Running && t.Progress >= 0 { // 说不准就不画，空圈看着像还没动
-				kit.Ring(func() float64 { return t.Progress })
-			}
 		})
 	})
 }

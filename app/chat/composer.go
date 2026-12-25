@@ -14,10 +14,14 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Composer 是输入区。回车发送，Shift 回车换行，组字时回车归输入法。
+// Composer 是输入区，name 是在跟谁说。串里的那个说清是在串里。回车发送，Shift 回车换行，组字时回车归输入法。
 // attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
 func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
+	hint := "跟" + name + "说"
+	if t.Root != 0 {
+		hint = "在这一串里说"
+	}
 	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
@@ -29,7 +33,7 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray() })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
 			kit.Hinted(kit.IconButton("plus", "添加文件", attach), "添加文件", ui.Cmd|ui.Shift, ui.KeyA)
-			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder("跟" + name + "说").
+			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					switch {
@@ -49,10 +53,15 @@ func Composer(t *Thread, name string, attach func(), keys func(ui.TextKey) bool)
 					}
 					return false
 				})
-			field.Label("跟"+name+"说").AutoFocus().FocusRing(false).Style(
+			field.Label(hint).AutoFocus().FocusRing(false).Style(
 				s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
 				theme.Body, theme.Passage, s.Padding(theme.XS, theme.XS, theme.XS, theme.ComposerText), s.PlaceholderColor(theme.Secondary))
 			t.field = field
+			ui.OnCleanup(func() {
+				if t.field == field {
+					t.field = nil
+				}
+			})
 			if n := utf8.RuneCountInString(t.Text.Peek()); n > 0 {
 				field.SetTextSelection(n, n) // 回来接着写，光标在你写到的地方
 			}

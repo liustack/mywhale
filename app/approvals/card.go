@@ -19,47 +19,55 @@ func RequestCard(r Request, desk Desk, fresh bool, still func()) {
 		settled(r, desk, fresh)
 		return
 	}
-	kit.Card(func() {
-		kit.Head(sign(r), theme.Waiting, r.Title, func() { where(r.Dir) })
-		if r.Why != "" {
-			kit.Rule(theme.MD)
-			kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
-		}
-		if r.Opaque {
-			kit.Rule(theme.MD)
-			kit.Entry(theme.RowTall, func() {}, func() {
-				kit.Two(func() { ui.Text("看不到它具体要做什么").Style(theme.Body) },
-					func() { ui.Text("拿不准就拒绝，再问它打算做什么。").Style(theme.Note) })
-			})
-		}
-		for i := range r.Changes {
-			kit.Rule(theme.MD)
-			change(r.Changes[i], i == 0 && small(r.Changes[i]), still)
-		}
-		for _, cmd := range r.Commands {
-			kit.Rule(theme.MD)
-			kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)).AccessHidden(true) },
-				func() { ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
-		}
-		if r.Raw != "" {
-			kit.Rule(theme.MD)
-			kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
-				func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
-		}
+	kit.Card(func() { request(r, desk, still) }).Role(ui.RoleGroup).Label("等你批准：" + r.Title)
+}
+
+// RequestPart 是长活卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
+func RequestPart(r Request, desk Desk, still func()) {
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label("等你批准：" + r.Title).Children(func() { request(r, desk, still) })
+}
+
+// request 是一张还没定的审批里的那些行。
+func request(r Request, desk Desk, still func()) {
+	kit.Head(sign(r), theme.Waiting, r.Title, func() { where(r.Dir) })
+	if r.Why != "" {
 		kit.Rule(theme.MD)
-		kit.Foot(func() {
-			// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
-			yes := kit.Prominent
-			switch {
-			case removes(r):
-				yes = kit.Danger
-			case r.Opaque:
-				yes = kit.Plain
-			}
-			kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
-			kit.Button("批准", yes, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
+	}
+	if r.Opaque {
+		kit.Rule(theme.MD)
+		kit.Entry(theme.RowTall, func() {}, func() {
+			kit.Two(func() { ui.Text("看不到它具体要做什么").Style(theme.Body) },
+				func() { ui.Text("拿不准就拒绝，再问它打算做什么。").Style(theme.Note) })
 		})
-	}).Role(ui.RoleGroup).Label("等你批准：" + r.Title)
+	}
+	for i := range r.Changes {
+		kit.Rule(theme.MD)
+		change(r.Changes[i], i == 0 && small(r.Changes[i]), still)
+	}
+	for _, cmd := range r.Commands {
+		kit.Rule(theme.MD)
+		kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)).AccessHidden(true) },
+			func() { ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
+	}
+	if r.Raw != "" {
+		kit.Rule(theme.MD)
+		kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
+			func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
+	}
+	kit.Rule(theme.MD)
+	kit.Foot(func() {
+		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
+		yes := kit.Prominent
+		switch {
+		case removes(r):
+			yes = kit.Danger
+		case r.Opaque:
+			yes = kit.Plain
+		}
+		kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
+		kit.Button("批准", yes, func() { kit.Tell("没成", desk.Approve(r.ID)) })
+	})
 }
 
 func removes(r Request) bool {
@@ -149,6 +157,9 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 			})
 	})
 }
+
+// ChangePart 是别的卡片里的一处改动，start 是一开始就摊开。
+func ChangePart(c Change, start bool, still func()) { change(c, start, still) }
 
 // change 是一个要改的文件：一行名字和增减，点开看改了什么。红绿底铺满卡片左右。
 func change(c Change, start bool, still func()) {

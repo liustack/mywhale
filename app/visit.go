@@ -19,12 +19,16 @@ func (w *Window) facing() {
 // 说不清是哪一头，或者它已经不在了，就去「等你处理」。
 func (w *Window) Visit(whale, entry, task int64) {
 	if whale == 0 || w.Roster.Peek(whale).ID == 0 {
-		w.show(0, 0)
+		w.show(0, 0, 0)
 		return
 	}
 	if entry == 0 && task != 0 {
 		k, _ := w.sv.Tasks.Task(task) // 不在了就只切到那头鲸鱼
 		entry = k.Card
 	}
-	w.show(whale, entry)
+	thread := int64(0)
+	if e, ok := w.sv.Threads.Root(whale, entry); ok && e.Side != nil && (e.Side.Waiting || e.Side.Unread > 0) {
+		thread = entry // 通知说的是它下面那一串里的事，打开那一串
+	}
+	w.show(whale, thread, entry)
 }

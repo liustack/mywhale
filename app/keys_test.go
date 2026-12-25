@@ -216,14 +216,14 @@ func TestInboxByKeyboard(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd|ui.Shift, ui.KeyI)
 	sv := d.world.Services()
-	first := sv.Pending.Items()[0].Task
-	if first == nil {
-		t.Fatal("等得最久的应当是等你验收的那件")
+	first := sv.Pending.Items()[0]
+	if first.Request == nil || first.In == 0 {
+		t.Fatal("等得最久的应当是长活里的一件审批")
 	}
 	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
 	d.press(ui.Cmd, ui.KeyEnter)
-	if k, _ := sv.Tasks.Task(first.ID); !k.Phase.Over() {
-		t.Errorf("Cmd 回车应当通过它，现在是 %s", k.Phase)
+	if k, _ := sv.Tasks.Task(first.In); slices.ContainsFunc(k.Requests, func(r approvals.Request) bool { return r.ID == first.ID }) {
+		t.Errorf("Cmd 回车应当批准它，那件长活还在等：%+v", k.Requests)
 	}
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)
@@ -697,7 +697,7 @@ func TestCapsuleOpensTheInspector(t *testing.T) {
 		}
 		d.Advance(time.Second)
 	}
-	if got := d.title(t); !strings.HasPrefix(got, "小鲸，") || !strings.HasSuffix(got, "收起详情") {
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸，") || !strings.HasSuffix(got, "收起右栏") {
 		t.Errorf("右栏开着时胶囊念成 %q", got)
 	}
 	// 胶囊的底色：收着、开着、悬停、按下，一档比一档深。
@@ -719,7 +719,7 @@ func TestCapsuleOpensTheInspector(t *testing.T) {
 	}
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	click()
-	if got := d.title(t); shown() || !strings.HasSuffix(got, "显示详情") {
+	if got := d.title(t); shown() || !strings.HasSuffix(got, "展开右栏") {
 		t.Errorf("点一下应当收起右栏，胶囊念成 %q", got)
 	}
 	for _, k := range []ui.Key{ui.KeySpace, ui.KeyEnter} {
@@ -764,7 +764,7 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 		here := func() ui.AccessInfo {
 			t.Helper()
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "详情") {
+				if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {
 					return a
 				}
 			}

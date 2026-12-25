@@ -138,6 +138,8 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-steps"+tag)
 
 		d = at(fake.Main)
+		d.Scroll(ui.Point{X: 1100, Y: 420}, 0, 400)
+		d.Advance(beat)
 		must(d.Click("周报用中文写，不超过一屏"))
 		d.Advance(beat)
 		d.shoot(t, "act-memory"+tag)

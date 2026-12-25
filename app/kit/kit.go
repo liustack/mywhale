@@ -50,7 +50,7 @@ func Button(label string, k Kind, do func()) ui.Element {
 	}
 	b := ui.ButtonBase().Label(label).OnClick(do).Style(
 		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.ButtonInset), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Background(rest), s.Pressed(s.Background(held)))
+		s.Background(rest), s.Pressed(s.Background(held)), s.Disabled(s.Background(theme.Fill))) // 按不了的主按钮和别的一样灰，系统也这样
 	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) })
 	return b
 }
@@ -73,8 +73,8 @@ func textButton(label string, do func()) ui.Element {
 	return b
 }
 
-// SmallButton 是行里的小按钮。
-func SmallButton(label string, do func()) ui.Element {
+// SmallButton 是行里的小按钮。字会变的给一个函数，按钮还是那一个，焦点不丢。
+func SmallButton[V ui.StringValue](label V, do func()) ui.Element {
 	b := ui.ButtonBase().Label(label).OnClick(do).Style(
 		s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Radius(theme.RadiusControl), s.Shrink(0),
 		s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
@@ -159,6 +159,11 @@ func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 
 // Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
 func Edge(solid func() float32, bottom bool) ui.Element {
+	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas })
+}
+
+// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。
+func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))
 	if bottom {
 		e.Style(s.Bottom(0))
@@ -168,12 +173,13 @@ func Edge(solid func() float32, bottom bool) ui.Element {
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		full := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
 		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W, H: r.H - full.H}
-		from, to := theme.Canvas, theme.Canvas.Alpha(0)
+		ground := ui.Untrack(paper)
+		from, to := ground, ground.Alpha(0)
 		if bottom {
 			full.Y, fade.Y = r.Y+r.H-full.H, r.Y
 			from, to = to, from
 		}
-		p.Fill(full, theme.Canvas, 0)
+		p.Fill(full, ground, 0)
 		p.FillGradient(fade, ui.LinearGradient{From: from, To: to, Angle: 180}, 0)
 	})
 }
@@ -419,7 +425,7 @@ func Toasts(place s.Attr) {
 				ui.Text(t.Description).Style(theme.Note, theme.OneLine, s.MinWidth(0))
 			}
 			if t.Action != "" {
-				t.ActionButton().Style(s.Padding(theme.XS), s.Margin(-theme.XS, -theme.XS, -theme.XS, 0), s.Radius(theme.RadiusControl), s.Shrink(0), s.Pressed(s.Opacity(theme.Dimmed))).
+				t.ActionButton().Style(s.Padding(theme.XS), s.Margin(-theme.XS, -theme.SM, -theme.XS, 0), s.Radius(theme.RadiusControl), s.Shrink(0), s.Pressed(s.Opacity(theme.Dimmed))).
 					Children(func() { ui.Text(t.Action).Style(theme.Body, s.TextColor(theme.Link)) })
 			}
 		})
@@ -431,32 +437,6 @@ func Tell(title string, err error) {
 	if err != nil {
 		ui.Current().AddToast(ui.Toast{Title: title, Description: err.Error(), Type: "error"})
 	}
-}
-
-// Toggle 是开关，尺寸照系统分组表单里的那种。change 在你拨动以后叫。
-func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
-	at := ui.AnimateTo(func() float32 {
-		if on.Get() {
-			return 1
-		}
-		return 0
-	}, theme.Flip)
-	el := ui.SwitchBase(on).Label(label).Style(s.Width(theme.ToggleWidth), s.Height(theme.ToggleHeight), s.Radius(theme.RadiusRound), s.Shrink(0))
-	el.OnChange(change)
-	el.Draw(func(p *ui.Painter, r ui.Rect) {
-		v := min(max(at.Peek(), 0), 1)
-		p.Fill(r, theme.Track, r.H/2)
-		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
-		const edge = 1.5
-		h, w := r.H-2*edge, theme.ToggleKnob
-		knob := ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}
-		for _, u := range theme.Under {
-			p.Shadow(knob, h/2, u.X, u.Y, u.Blur, u.Spread, u.Color)
-		}
-		p.Fill(knob, theme.Knob, h/2)
-	})
-	ui.Effect(func() { at.Get(); el.Repaint() })
-	return el
 }
 
 // Segments 是并排挑一个的控件，照系统的样子：几段一样宽，选中的一段是强调色，
@@ -565,8 +545,26 @@ type row[T any] struct {
 // Section 是右栏里的一组：标题，底下一组行。空的就整组不出现，超过 few 行先收着，
 // 点「全部」就地摊开，那一行让给下一条，标题右边出现「收起」。all 是「全部」那一行的说法。
 func Section[T any](title string, items func() []T, key func(T) int64, all func(n int) string, fn func(T)) {
+	SectionWith(title, items, key, all, SectionMore{}, fn)
+}
+
+// SectionMore 是 Section 可有可无的几样。
+type SectionMore struct {
+	// All 是点了「全部」去哪，nil 就地摊开。
+	All func()
+	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。
+	Add     func()
+	AddName string
+}
+
+// SectionWith 同 Section，more 说「全部」去哪、标题右端有没有加号。
+func SectionWith[T any](title string, items func() []T, key func(T) int64, all func(n int) string, more SectionMore, fn func(T)) {
 	n := func() int { return len(items()) }
 	open := ui.NewSignal(false)
+	unfold := more.All
+	if unfold == nil {
+		unfold = func() { open.Set(true) }
+	}
 	shown := ui.NewMemoFunc(func() []row[T] {
 		list := items()
 		if !open.Get() && len(list) > few {
@@ -583,6 +581,9 @@ func Section[T any](title string, items func() []T, key func(T) int64, all func(
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
 				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
 				ui.Show(func() bool { return open.Get() && n() > few }, func() { Button("收起", Quiet, func() { open.Set(false) }) })
+				if more.Add != nil {
+					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.XS, -theme.XS, -theme.XS, 0))
+				}
 			})
 			Panel(func() {
 				ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
@@ -595,7 +596,7 @@ func Section[T any](title string, items func() []T, key func(T) int64, all func(
 				})
 				ui.Show(func() bool { return !open.Get() && n() > few }, func() {
 					Rule(theme.MD)
-					Line(all(ui.Untrack(n)), theme.Row, func() { open.Set(true) }, func() {
+					Line(all(ui.Untrack(n)), theme.Row, unfold, func() {
 						ui.Text(func() string { return all(n()) }).Style(theme.Body, theme.OneLine, s.Grow(1))
 						Icon("chevron.right", theme.IconTick, theme.Tertiary)
 					})
