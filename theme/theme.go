@@ -8,7 +8,6 @@ package theme
 import (
 	"time"
 
-	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -52,17 +51,12 @@ var (
 	Knob      = s.RGB(255, 255, 255)
 )
 
-// 有含义的颜色，只用在图标、圆点、徽标上，字用 Label 或 Secondary。
+// 强调色和跟着它走的几样。在等你、核对过、出了错的颜色在 marks.go。
 var (
 	Accent   = s.Palette.Accent
 	OnAccent = s.Palette.AccentText
 	Chosen   = s.Palette.AccentPressed                                            // 列表里选中的一行，窗口退到后面时变灰
-	Unseen   = pair("#007aff", "#0a84ff")                                         // 有新的那个圆点。窗口退到后面也不变灰，和「信息」一样
 	Link     = pair("#0068da", "#419cff")                                         // 跟在一句话后面的文字按钮
-	Waiting  = pair("#c2410c", "#ff9152")                                         // 在等你
-	Good     = pair("#1c7350", "#62c79c")                                         // 核对过了，差异里的加
-	Bad      = pair("#bf2c2c", "#ff7b72")                                         // 没做成，或会没掉，差异里的减
-	OnMark   = pair("#ffffff", "#1e1e1e")                                         // 写在橙、绿、红上面的字
 	Pushed   = s.Palette.AccentHover                                              // 强调色按钮按着的时候，浅色变深，深色变亮
 	Halo     = s.Palette.Focus                                                    // 键盘在哪，外面那一圈
 	Dropping = s.Palette.Accent.Alpha(0.08)                                       // 拖着文件经过
@@ -208,9 +202,6 @@ const (
 	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
 	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上
 	StopSquare   float32 = 10
-	Badge        float32 = 18 // 带数字的徽标
-	BadgeInset   float32 = 6
-	Dot          float32 = 8  // 一行右端的圆点
 	Ring         float32 = 16 // 进度圈
 	ToggleWidth  float32 = 36
 	ToggleHeight float32 = 16
@@ -318,7 +309,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		pick := func(col s.Color) s.Color { return side(col, t.Dark) }
 		t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = pick(Canvas), pick(Group), pick(Hover), pick(Held)
 		t.Border, t.Text, t.TextMuted = pick(Separator), pick(Label), pick(Secondary)
-		t.Danger, t.Warning, t.Success = pick(Bad), pick(Waiting), pick(Good)
+		t.Danger, t.Warning, t.Success = pick(BadInk), pick(Waiting), pick(GoodInk)
 		t.InactiveAccent = pick(resting)
 		t.DisabledText = pick(disabled)
 		t.Radius = RadiusControl
@@ -404,22 +395,6 @@ func marked(accent s.Color, dark bool) s.Color {
 	}
 	return accent.Mix(under, 0.7)
 }
-
-// Icon 是图标的一档：多大、线多粗。大小按旁边的字定，粗细和旁边的字一致。
-type Icon struct {
-	Size   float32
-	Weight sfsymbols.Weight
-	Fixed  bool // 不跟着字号走
-}
-
-// 图标只有这五档。
-var (
-	IconTool = Icon{17, sfsymbols.Regular, true}  // 工具栏。工具栏的高是定死的，图标也不变
-	IconBar  = Icon{15, sfsymbols.Regular, false} // 行首、卡片标题
-	IconNote = Icon{11, sfsymbols.Regular, false} // 11 号字旁边
-	IconTick = Icon{9, sfsymbols.Semibold, false} // 箭头、叉，只指方向不表意思
-	IconHero = Icon{40, sfsymbols.Regular, false} // 空着的一页
-)
 
 // BadgeShare 是头像小标的直径占头像边长的多少，BadgeMax 是最大画多大。
 const (

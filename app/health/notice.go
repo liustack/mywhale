@@ -37,7 +37,7 @@ func (p Problem) Blocking() bool { return p == Missing }
 // Gate 是挡在前面的一整页：一句话说清，一个按钮，fix 是按下去做的事。
 func Gate(fix func()) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
-		kit.Icon("square.and.arrow.down", theme.IconHero, theme.Secondary)
+		kit.Icon("square.and.arrow.down", theme.IconHero, theme.Tertiary)
 		ui.Text("先装 DeepSeek Harness").Style(theme.Title, s.Margin(theme.MD, 0, 0, 0)).Role(ui.RoleHeading)
 		ui.Text("鲸鱼靠它干活。装一次就行，用你自己的账号。").Style(theme.Body, s.TextColor(theme.Secondary))
 		ui.Row().Style(s.Gap(theme.SM), s.Margin(theme.MD, 0, 0, 0)).Children(func() {
@@ -49,7 +49,7 @@ func Gate(fix func()) {
 // Banner 是不挡路的问题：输入区上面一行小字，照样能翻旧对话、写草稿。
 func Banner(p Problem, fix func()) {
 	w := words[p]
-	icon, ink := "exclamationmark.circle.fill", theme.Bad
+	icon, ink := kit.Fault, theme.Bad
 	switch p {
 	case Offline:
 		icon, ink = "wifi.slash", theme.Secondary

@@ -22,6 +22,8 @@ var (
 		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "sidebar.right", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document", "arrow.clockwise", "minus.circle"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
 		"结果": {"checkmark", "questionmark", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "pin.fill", "clock"},
+		"标记": {kit.Fault, kit.Proved, "questionmark.bubble.fill", "pencil.circle.fill", "apple.terminal.circle.fill", "eye.slash.circle.fill", "book.closed.circle.fill", "list.bullet.circle.fill", "bubble.left.and.bubble.right.fill"},
+		"方块": {"gear", "bell.badge.fill", "chart.bar.fill", "book.closed.fill", "powerplug.fill", "globe", "cursorarrow", "folder.fill"},
 		"整页": {"square.and.arrow.down", "trash"},
 	}
 )
@@ -48,7 +50,7 @@ func TestIconSheet(t *testing.T) {
 	groups := []struct {
 		title string
 		names []string
-	}{{"自己画的", ours}, {"概念", system["概念"]}, {"按钮", system["按钮"]}, {"菜单", system["菜单"]}, {"文件", system["文件"]}, {"结果", system["结果"]}, {"整页", system["整页"]}}
+	}{{"自己画的", ours}, {"概念", system["概念"]}, {"按钮", system["按钮"]}, {"菜单", system["菜单"]}, {"文件", system["文件"]}, {"结果", system["结果"]}, {"整页", system["整页"]}, {"标记", system["标记"]}, {"方块", system["方块"]}}
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {
 			theme.Apply(ui.Current())
@@ -69,7 +71,7 @@ func TestIconSheet(t *testing.T) {
 					})
 				}
 			})
-		}, 1000, 1250, ui.TesterOptions{Dark: dark})
+		}, 1000, 1600, ui.TesterOptions{Dark: dark})
 		tt.SetScale(2)
 		tt.Frame()
 		f, err := os.Create(filepath.Join(dir, map[bool]string{false: "icons-light.png", true: "icons-dark.png"}[dark]))

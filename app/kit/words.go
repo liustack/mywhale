@@ -2,18 +2,10 @@ package kit
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/liustack/mywhale/theme"
 )
-
-func breath(ms int64) float32 {
-	period := theme.Breathe.Milliseconds()
-	return float32(0.5 - 0.5*math.Cos(2*math.Pi*float64(ms%period)/float64(period)))
-}
 
 // Clock 是几点几分。
 func Clock(t time.Time) string { return t.Format("15:04") }
