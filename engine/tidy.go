@@ -173,7 +173,12 @@ func (c *conversation) closeRound(outcome string) {
 		c.aftermath = false
 	case tidyFull:
 		c.full = false
-		if outcome == tidyFailed {
+		switch outcome {
+		case tidySkipped:
+			// Nothing is left to spend today, on the compaction neither. Both
+			// wait for a turn that ends with something left.
+			return
+		case tidyFailed:
 			// Better to try once more after the next turn than to compact
 			// away what was not saved. dsh compacts by itself in the end.
 			if c.tidyFails++; c.tidyFails < 2 {

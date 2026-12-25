@@ -333,6 +333,25 @@ func TestRestartMovesTheStartTime(t *testing.T) {
 	}
 }
 
+// What a task wrote before it was interrupted is its own work.
+func TestWorkFromBeforeARestartIsEvidence(t *testing.T) {
+	s, c := open(t)
+	k := create(t, s, 1)
+	files(s, map[string]time.Time{"/w/made": c.t, "/w/there": c.t.Add(-time.Second)})
+	s.Move(ctx, k.ID, task.Interrupted)
+	c.tick()
+	s.Move(ctx, k.ID, task.Running)
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{
+		{Kind: task.EvidenceFile, Path: "/w/made"}, {Kind: task.EvidenceFile, Path: "/w/there"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := got.Evidence; !e[0].Verified || e[1].Reason != task.ReasonOld {
+		t.Errorf("evidence = %+v, want the first to pass and the second to be too old", e)
+	}
+}
+
 func ids(ts []task.Task) []int64 {
 	out := []int64{}
 	for _, k := range ts {

@@ -19,7 +19,7 @@ import (
 	"github.com/liustack/mywhale/update"
 )
 
-// folder 是放数据的文件夹，里面有什么写在 docs/architecture.md。
+// folder 是放数据的文件夹，或者鲸鱼干活的文件夹，里面有什么写在 docs/architecture.md。
 type folder string
 
 func (f folder) db() string      { return filepath.Join(string(f), "mywhale.db") }
@@ -40,8 +40,10 @@ func (f folder) keychain(home folder) connector.Keychain {
 
 // plan 是搭起一整套要的东西。
 type plan struct {
-	data    folder
-	harness engine.Harness
+	data   folder
+	shared string // 鲸鱼干活的文件夹建在它下面，空的就放在 data 里
+	// harness 做出底下干活的那个，它的东西放在 work 里。
+	harness func(work folder) engine.Harness
 	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
@@ -94,7 +96,11 @@ func (h *house) build() error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
 	}
-	conf := engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	work, err := place(h.ctx, d, h.data, h.shared)
+	if err != nil {
+		return err
+	}
+	conf := engine.Config{DB: d, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
 	var tell *herald
 	if h.show != nil {
 		tell = newHerald(h.show, h.log)

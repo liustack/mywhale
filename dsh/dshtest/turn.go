@@ -677,13 +677,31 @@ func bashArgs(command string, background bool) string {
 	return string(data)
 }
 
-// Bash runs a command that prints output and ends.
-func (t *Turn) Bash(command, output string) {
+// Bash runs a command that prints output and exits with 0.
+func (t *Turn) Bash(command, output string) { t.BashEnds(command, output, "completed", "exit code: 0") }
+
+// BashEnds runs a command that ends in any way, in the words of dsh. Whatever
+// they are, dsh does not call the tool call failed. output is what the model
+// reads, with the line dsh adds about the end.
+func (t *Turn) BashEnds(command, output, status, detail string) {
 	t.do(func() {
 		call := t.startCall("bash", bashArgs(command, false))
-		t.x.settle(t.x.startJob(call, command, true), "completed", "exit code: 0")
+		t.x.settle(t.x.startJob(call, command, true), status, detail)
 		t.endCall(call, output, "", "")
 	})
+}
+
+// BashPromoted runs a command that takes too long, so that dsh moves it to the
+// background and gives the model what it printed until then.
+func (t *Turn) BashPromoted(command, output string) *Job {
+	var out *Job
+	t.do(func() {
+		call := t.startCall("bash", bashArgs(command, false))
+		j := t.x.startJob(call, command, false)
+		t.endCall(call, output+"[still running after 60000ms; moved to background job "+j.id+"]", "", "")
+		out = &Job{ID: j.id, x: t.x, j: j}
+	})
+	return out
 }
 
 // BashForever runs a foreground command that only a stop can end.

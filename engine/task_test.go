@@ -128,13 +128,12 @@ func TestDoneIsOnlyCheckedWhenTheEvidenceHolds(t *testing.T) {
 			}
 			return []evidence{good(t), {"kind": "file", "path": old}}
 		}, engine.TaskClaimed},
-		"a command that ran":    {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
-		"another command":       {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
-		"output it did not say": {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
-		"a command that failed": {func(t *enginetest.Turn) []evidence {
-			t.ReturnFailed(t.Call("bash", `{"command":"go test"}`), "FAIL 1 test")
-			return []evidence{{"kind": "command", "command": "go test", "output": "FAIL 1 test"}}
-		}, engine.TaskClaimed},
+		"a command that ran":                       {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
+		"another command":                          {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
+		"output it did not say":                    {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
+		"a command that exited with an error":      {unproven("ok pkg/a\nFAIL pkg/b\n[exit code: 1]"), engine.TaskClaimed},
+		"a command that was killed":                {unproven("ok pkg/a\n[killed by signal: SIGTERM]"), engine.TaskClaimed},
+		"a command that runs on in the background": {unproven("ok pkg/a\n[still running after 60000ms; moved to background job bash-1]"), engine.TaskClaimed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			enginetest.Run(t, func(w *enginetest.World) {
@@ -154,6 +153,14 @@ func ran(command, output, claimed, excerpt string) func(t *enginetest.Turn) []ev
 	return func(t *enginetest.Turn) []evidence {
 		t.Use("bash", `{"command":"`+command+`"}`, output)
 		return []evidence{{"kind": "command", "command": claimed, "output": excerpt}}
+	}
+}
+
+// unproven is for a command that printed what is claimed and did not succeed.
+func unproven(output string) func(t *enginetest.Turn) []evidence {
+	return func(t *enginetest.Turn) []evidence {
+		t.ReturnUnproven(t.Call("bash", `{"command":"go test"}`), output)
+		return []evidence{{"kind": "command", "command": "go test", "output": "ok pkg/a"}}
 	}
 }
 
@@ -422,6 +429,25 @@ func TestATaskStopsAtTheLimitOfTheDay(t *testing.T) {
 	})
 }
 
+func TestAFileFromBeforeAnInterruptionCounts(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var path string
+		k := w.StartTask(id, "写", func(t *enginetest.Turn) {
+			path = write(t, "a.txt", "x")
+			now := time.Now() // the disk does not go by the clock of the test
+			os.Chtimes(path, now, now)
+			t.Hang()
+		})
+		w.Sleep(time.Hour)
+		w.Restart()
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": path}) })
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskVerified)
+	})
+}
+
 func TestATaskCannotGiveItselfAHigherLimit(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -676,6 +702,28 @@ func TestDeletingAWhaleEndsItsTasks(t *testing.T) {
 			t.Errorf("still waiting: %+v", all)
 		}
 		w.Sleep(time.Hour)
+	})
+}
+
+func TestDeletingAWhaleGivesNothingBackToSpend(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		first := w.NewWhale("小蓝", "")
+		id := w.NewWhale("阿白", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		w.StartTask(id, "干活", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Done("x") })
+		w.Sleep(time.Minute)
+		w.Must(w.DeleteWhale(ctx, id))
+		today, err := w.SpentToday(ctx)
+		w.Must(err)
+		if want := []engine.SpentOn{{What: "删掉的鲸鱼", Tokens: 120}}; today.Used != 120 || !slices.Equal(today.On, want) {
+			t.Errorf("spent today: %+v, want 120 on %+v", today, want)
+		}
+		w.Dsh.Play(first, func(turn *enginetest.Turn) {
+			if _, refused := turn.Ours("task_start", args{"title": "再来", "brief": "x"}); !refused {
+				t.Error("a task was started with nothing left for the day")
+			}
+		})
+		w.Say(first, "再来一件")
 	})
 }
 

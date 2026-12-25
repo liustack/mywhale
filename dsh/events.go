@@ -97,12 +97,16 @@ type (
 		Arguments  string
 	}
 
-	// ToolFinished carries what the model gets to read.
+	// ToolFinished carries what the model gets to read. Failed is what dsh calls
+	// a failure, and a command that exits with an error is none to it.
 	ToolFinished struct {
 		At
 		CallID string
 		Text   string
 		Failed bool
+		// Succeeded says that the call was a command, and that it ran to its end
+		// and exited with 0. It is false whenever dsh did not say so.
+		Succeeded bool
 		// Background means the call returned while its command runs on.
 		Background bool
 	}
@@ -349,6 +353,7 @@ type reader struct {
 	window   int
 	calls    map[string]ToolStarted // tool calls without a result
 	jobs     map[string]*runningJob
+	exited0  map[string]bool   // by call id, a command that ended well and whose result is to come
 	asked    map[string]string // approval id to call id
 	compacts map[string]error  // by command id, manual ones only
 	commands map[string]bool   // finished commands
@@ -373,6 +378,7 @@ func newReader(seq int64) reader {
 		seq:      seq,
 		calls:    map[string]ToolStarted{},
 		jobs:     map[string]*runningJob{},
+		exited0:  map[string]bool{},
 		asked:    map[string]string{},
 		compacts: map[string]error{},
 		commands: map[string]bool{},
@@ -492,6 +498,7 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 			}
 			delete(r.jobs, id)
 		}
+		clear(r.exited0)
 		return out, nil
 	case "turn/start", "turn/end", "user/message", "request/context", "assistant/message",
 		"tool/call", "tool/result", "approval/asked", "approval/decided",
@@ -540,6 +547,10 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 		id := d.Message.ToolCallID
 		delete(r.calls, id)
 		done := ToolFinished{At: at, CallID: id, Text: joinText(d.Message.Content, "text"), Failed: d.Message.IsError}
+		// dsh logs the end of a command before the result of its call. When the
+		// result comes first the command runs on, and how it ends is not known.
+		done.Succeeded = r.exited0[id] && !done.Failed
+		delete(r.exited0, id)
 		out := []Event{done}
 		for _, j := range r.jobs {
 			// dsh has no event for a command that moves to the background. It
@@ -605,6 +616,11 @@ func (r *reader) readJob(kind string, at At, w wireJob) []Event {
 	j := r.jobs[w.ID]
 	delete(r.jobs, w.ID)
 	if j == nil || !j.background {
+		// dsh adds to detail what else there is to say, such as that the sandbox
+		// kept the command from running.
+		if w.Status == "completed" && w.Detail == "exit code: 0" {
+			r.exited0[w.ToolCall.CallID] = true
+		}
 		return nil
 	}
 	return []Event{BackgroundEnded{At: at, Job: j.Job, Status: w.Status, Detail: w.Detail}}

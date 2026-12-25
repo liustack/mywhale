@@ -7,8 +7,8 @@
 //   - dsh leaves messages alone that were still unread when a turn failed. They
 //     are handed over again, so that they get their turn.
 //   - dsh never takes a request id twice, not even of a message that was thrown
-//     away unread. Such a message goes out with "~2" behind its id, and signals
-//     name it without.
+//     away unread or read by a process that is gone. Such a message goes out
+//     with "~" and a number behind its id, and signals name it without.
 //   - dsh needs at least one preset. Without any whale it runs with a spare one,
 //     so that a missing login shows before the first whale is made.
 //   - An upload of session logs ends dsh for good, until the application is
@@ -498,7 +498,7 @@ func (r *run) fault(err error) error {
 	case err == nil:
 		return nil
 	case r.client.Err() != nil:
-		return engine.ErrGone
+		return engine.ErrGoneMidway
 	case errors.As(err, &tools), errors.As(err, &preset):
 		return &engine.WhaleError{Detail: err.Error()}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/liustack/mywhale/connector"
 )
@@ -79,6 +80,9 @@ var (
 	// ErrGone is given by every call when the process is not there. A Gone
 	// signal has been or will be sent.
 	ErrGone = errors.New("engine: dsh is not running")
+	// ErrGoneMidway is an ErrGone for a call that was under way when the
+	// process went. Nobody can tell whether it was done.
+	ErrGoneMidway = fmt.Errorf("%w any more, it ended during the call", ErrGone)
 	// ErrNoSession says that dsh does not have the session.
 	ErrNoSession = errors.New("engine: dsh does not have this session")
 )
@@ -162,6 +166,10 @@ type Prompt struct {
 	Mode        Mode
 	Text        string
 	Attachments []Attachment
+	// Again is for a message the user sends once more. The same RequestID never
+	// runs twice, which is of no use to them when dsh had it in a process that
+	// is gone: with Again it gets its turn all the same.
+	Again bool
 }
 
 // Answer is what the user said to one question: labels of its choices, words of
@@ -208,11 +216,15 @@ type (
 		Tool   string
 		Args   json.RawMessage
 	}
-	// ToolEnded gives what the tool returned to the model.
+	// ToolEnded gives what the tool returned to the model. A command that exits
+	// with an error, is killed or runs on is not Failed to dsh. Succeeded says
+	// that it was a command that ran to its end and exited with 0, and is false
+	// when nobody can tell.
 	ToolEnded struct {
-		CallID string
-		Output string
-		Failed bool
+		CallID    string
+		Output    string
+		Failed    bool
+		Succeeded bool
 	}
 	// TurnEnded closes the turn. Failure is set for EndFailed.
 	TurnEnded struct {

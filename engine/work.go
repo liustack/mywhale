@@ -375,12 +375,10 @@ func (c *conversation) publishWork() {
 	}
 	k.shown = s
 	c.e.workStates.Store(k.id, s)
-	v, err := c.e.Task(c.e.ctx, k.id)
-	if err != nil {
+	if err := c.e.tellTask(k.id); err != nil {
 		c.check(err)
 		return
 	}
-	c.e.events.emit(Event{Kind: TaskChanged, WhaleID: c.whale, TaskID: k.id, Task: &v})
 	if m, err := c.e.whales.Message(c.e.ctx, k.card); err != nil {
 		c.check(err)
 	} else {
@@ -698,11 +696,7 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 			main.check(main.endRun(run, status, line.Body))
 		}
 		id, _ := main.add(line)
-		if v, err := main.e.Task(main.e.ctx, k.ID); err != nil { // Task.Why is known from here on
-			main.check(err)
-		} else {
-			main.e.events.emit(Event{Kind: TaskChanged, WhaleID: k.WhaleID, TaskID: k.ID, Task: &v})
-		}
+		main.check(main.e.tellTask(k.ID)) // Task.Why is known from here on
 		if kind, ok := parting(k, why); ok {
 			main.e.notices.tell(heads{Notification: Notification{
 				Kind: kind, Text: cut(k.Title+"："+oneLine(line.Body), 200), WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
@@ -755,7 +749,7 @@ func outcomeText(k task.Task, why *Notice) string {
 var reasonText = map[task.Reason]string{
 	task.ReasonNoPath: "没说是哪个文件", task.ReasonRelative: "没说在哪", task.ReasonMissing: "文件不在",
 	task.ReasonUnreadable: "文件读不了", task.ReasonNotFile: "不是文件", task.ReasonOld: "开工前就有了，没改过",
-	task.ReasonNoResult: "记录里没有这条命令，或者输出不一样",
+	task.ReasonNoResult: "记录里没有这条命令跑成，或者输出不一样",
 }
 
 // eachTool goes through what the task did with tools, the latest first, until
@@ -796,14 +790,14 @@ func (c *conversation) didAll() []string {
 }
 
 // ranCommand looks a command up in the record of the task: it must have been
-// run in it, have worked, and have printed the excerpt.
+// run in it, have exited with 0, and have printed the excerpt.
 func (c *conversation) ranCommand(command, excerpt string) (result int64, err error) {
 	command, excerpt = oneLine(command), oneLine(excerpt)
 	err = c.eachTool(func(m whale.Message, d toolData) bool {
 		var a struct {
 			Command string `json:"command"`
 		}
-		if d.Failed || strings.HasPrefix(d.Tool, ownTools) || json.Unmarshal([]byte(d.Args), &a) != nil {
+		if !d.Succeeded || json.Unmarshal([]byte(d.Args), &a) != nil {
 			return true
 		}
 		if oneLine(a.Command) == command && strings.Contains(oneLine(d.Output), excerpt) {
