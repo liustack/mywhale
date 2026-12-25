@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -101,7 +103,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	if a.Note != "" {
 		r.Why = strings.TrimSpace(r.Why + "\n" + a.Note)
 	}
-	home := l.dirOf(a.WhaleID)
+	home := l.homeOf(a)
 	var args map[string]json.RawMessage
 	if !a.Unseen && json.Unmarshal(a.Args, &args) != nil {
 		r.Raw = string(a.Args) // 不是一组参数，整个照登
@@ -328,8 +330,20 @@ func (l *Live) dirOf(whaleID int64) string {
 	return ""
 }
 
+// homeOf 是问你的那一步在哪个文件夹里跑，相对的路径从那里算起。长活有自己的一个。
+func (l *Live) homeOf(a engine.Ask) string {
+	home := l.dirOf(a.WhaleID)
+	if a.TaskID != 0 {
+		return filepath.Join(home, "tasks", strconv.FormatInt(a.TaskID, 10))
+	}
+	return home
+}
+
 func (l *Live) place(dir, home string) string {
 	if dir == home {
+		if filepath.Base(filepath.Dir(home)) == "tasks" {
+			return "这件长活的文件夹"
+		}
 		return "它自己的文件夹"
 	}
 	return l.short(dir)
@@ -384,7 +398,12 @@ func (l *Live) readTray() error {
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
 	for _, a := range asks {
-		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, At: a.At}
+		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, At: a.At}
+		if a.TaskID != 0 && a.Tool != engine.AskFolder && a.Tool != engine.AskNewWhale { // 这两样总是问在主对话里
+			if it.Entry, err = l.cardOf(a.TaskID); err != nil {
+				return reading("等你处理的事", err)
+			}
+		}
 		if a.Kind == approval.KindApproval {
 			it.Request = l.request(a)
 		} else {
@@ -393,6 +412,7 @@ func (l *Live) readTray() error {
 		items = append(items, it)
 		waiting[a.ID] = a
 	}
+	maps.DeleteFunc(l.asks, func(id int64, _ *approvals.Request) bool { _, ok := waiting[id]; return !ok })
 	l.mu.Lock()
 	l.waiting = waiting
 	l.mu.Unlock()

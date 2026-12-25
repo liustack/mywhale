@@ -2,6 +2,8 @@
 // 每一种都说清下一步点哪里。
 package health
 
+import "time"
+
 // Problem 是一种问题。
 type Problem string
 
@@ -15,12 +17,31 @@ const (
 	OutOfCredit Problem = "out_of_credit" // 额度用完
 	ModelError  Problem = "model_error"   // 模型出错
 	NoMemory    Problem = "no_memory"     // 记忆暂时不可用
+	RateLimited Problem = "rate_limited"  // 请求太多，要先等等
+	ServerError Problem = "server_error"  // DeepSeek 的服务出错
+	Uploaded    Problem = "uploaded"      // DeepSeek Harness 把会话记录传了出去，重开应用才能接着用
+	WhaleBroken Problem = "whale_broken"  // 一头鲸鱼的工具没接上，别的照常
+	NoSearch    Problem = "no_search"     // 账号没有联网搜索，鲸鱼照样干活
+	NoNotices   Problem = "no_notices"    // 系统不让弹通知
 )
+
+// Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
+func (p Problem) Alone() bool { return p == ModelError || p == WhaleBroken || p == NoMemory }
+
+// Item 是这会儿的一个问题。
+type Item struct {
+	Problem Problem
+	Whale   int64  // 只关一头鲸鱼的事才有
+	Detail  string // 原话，多半是英文
+	Since   time.Time
+}
 
 // Monitor 说此刻有什么问题，最要紧的一个。
 type Monitor interface {
 	Problem() Problem
+	// All 是这会儿的全部问题，最要紧的在前。
+	All() []Item
 	Watch(fn func()) (stop func())
-	// Fix 做这个问题的下一步：打开安装页、重新登录、重试。
+	// Fix 做这个问题的下一步：打开安装页、重新登录、重试、重开应用。
 	Fix(p Problem) error
 }

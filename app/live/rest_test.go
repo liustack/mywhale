@@ -445,7 +445,7 @@ func TestHealth(t *testing.T) {
 		var told atomic.Int32
 		defer r.sv.Health.Watch(func() { told.Add(1) })()
 		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError,
-			engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError} {
+			engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError} {
 			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(p, "") })
 			r.send(id, "做")
 			if got := r.sv.Health.Problem(); got != want {
@@ -462,11 +462,11 @@ func TestHealth(t *testing.T) {
 		}
 		r.Dsh.Sicken(id, "少了工具", false)
 		r.send(id, "做")
-		if got := r.sv.Health.Problem(); got != health.ModelError {
+		if got := r.sv.Health.Problem(); got != health.WhaleBroken {
 			t.Errorf("一头鲸鱼起不来，显示成 %q", got)
 		}
 		r.Dsh.Heal(id)
-		r.must(r.sv.Health.Fix(health.ModelError))
+		r.must(r.sv.Health.Fix(health.WhaleBroken))
 		r.Sleep(5 * time.Second)
 		if got := r.sv.Health.Problem(); got != health.None {
 			t.Errorf("它好了，还显示 %q", got)
