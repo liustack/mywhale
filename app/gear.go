@@ -13,7 +13,7 @@ import (
 )
 
 // 右栏最下面两组：这头鲸鱼会的技能，和它手上的连接器。只列开着的，好好的就只有名字，
-// 没到手、没连上的说为什么。
+// 没到手、断了的说为什么。
 
 // item 是一行：名字，底下一句为什么。busy 是正在弄，bad 是没成。
 type item struct {
@@ -239,9 +239,9 @@ func (w *Window) toolsOf(whale int64) func() []item {
 			case connectors.Waiting:
 				x.why = "鲸鱼都闲下来，再说一句话就换上"
 			case connectors.Partly:
-				x.why, x.bad = "少了 "+kit.Count1(len(u.Missing))+" 个工具", true
+				x.why, x.bad = "少 "+kit.Count1(len(u.Missing))+" 个工具", true
 			case connectors.Lost:
-				x.why, x.bad = "没连上", true
+				x.why, x.bad = "断了", true
 				if u.Why != "" {
 					x.why = u.Why
 				}
