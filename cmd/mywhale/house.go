@@ -12,6 +12,7 @@ import (
 
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/update"
@@ -27,10 +28,20 @@ func (f folder) updates() string { return filepath.Join(string(f), "updates") }
 func (f folder) window() string  { return filepath.Join(string(f), "window.json") }
 func (f folder) log() string     { return filepath.Join(string(f), "mywhale.log") }
 
+// keychain 是这个文件夹的密钥在钥匙串里的名字。密钥按数据库里的行号存，
+// 别处的数据用同一个名字就会盖掉用户真的那几把。
+func (f folder) keychain(home folder) connector.Keychain {
+	if f == home {
+		return connector.Keychain{Service: "mywhale"}
+	}
+	return connector.Keychain{Service: "mywhale " + string(f)}
+}
+
 // plan 是搭起一整套要的东西。
 type plan struct {
 	data    folder
 	harness engine.Harness
+	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
 	again   func() // 关掉再打开
@@ -77,7 +88,7 @@ func (h *house) build() error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
 	}
-	if h.engine, err = engine.New(engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log}); err != nil {
+	if h.engine, err = engine.New(engine.Config{DB: d, Harness: h.harness, Dir: string(h.data), Log: h.log, Secrets: h.secrets}); err != nil {
 		return err
 	}
 

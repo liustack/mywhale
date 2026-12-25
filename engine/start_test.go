@@ -27,7 +27,7 @@ func fresh(t *testing.T, f func(e *engine.Engine), serve func(e *engine.Engine) 
 		var tools http.Handler
 		var e *engine.Engine
 		e, err = engine.New(engine.Config{
-			DB: d, Dir: t.TempDir(), Location: time.UTC,
+			DB: d, Dir: t.TempDir(), Location: time.UTC, Secrets: &enginetest.Keys{},
 			Harness: enginetest.NewHarness(t, enginetest.NewDisk(), func() http.Handler { return tools }),
 			Log:     func(err error) { t.Errorf("the engine logged: %v", err) },
 			Serve: func(h http.Handler) (string, func() error, error) {

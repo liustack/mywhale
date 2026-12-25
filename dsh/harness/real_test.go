@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
@@ -175,7 +176,7 @@ func TestRealEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	e, err := engine.New(engine.Config{DB: d, Harness: h, Dir: root, Log: func(err error) { t.Errorf("engine: %v", err) }})
+	e, err := engine.New(engine.Config{DB: d, Harness: h, Dir: root, Log: func(err error) { t.Errorf("engine: %v", err) }, Secrets: &enginetest.Keys{}})
 	if err != nil {
 		t.Fatal(err)
 	}

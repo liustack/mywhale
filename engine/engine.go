@@ -45,7 +45,9 @@ type Config struct {
 	// the loopback interface.
 	Serve func(http.Handler) (url string, stop func() error, err error)
 
-	// Secrets keeps the keys of connectors, by default the login keychain.
+	// Secrets keeps the keys of connectors, by the numbers of rows in DB: another
+	// database needs another place. There is no default, so that nothing gets
+	// into the keychain of the user by mistake.
 	Secrets connector.Secrets
 	// ConnectorEnv is the environment dsh runs with, which its tool servers
 	// inherit. Trying one uses it too. Nil means that of this process.
@@ -87,9 +89,6 @@ type Config struct {
 func (c Config) withDefaults() Config {
 	if c.Clock == nil {
 		c.Clock = RealClock{}
-	}
-	if c.Secrets == nil {
-		c.Secrets = connector.Keychain{Service: "mywhale"}
 	}
 	if c.MacOS == "" {
 		c.MacOS = systemVersion()
@@ -186,8 +185,8 @@ type Engine struct {
 
 // New makes an engine. Nothing runs before Start.
 func New(cfg Config) (*Engine, error) {
-	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || !filepath.IsAbs(cfg.Dir) {
-		return nil, errors.New("engine: DB, Harness, Log and an absolute Dir are needed")
+	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || cfg.Secrets == nil || !filepath.IsAbs(cfg.Dir) {
+		return nil, errors.New("engine: DB, Harness, Log, Secrets and an absolute Dir are needed")
 	}
 	cfg = cfg.withDefaults()
 	e := &Engine{
