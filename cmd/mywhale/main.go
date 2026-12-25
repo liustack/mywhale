@@ -151,7 +151,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 		log.Println("上次窗口的样子读不出来，从头来：", err)
 	}
 	mygo.Theme.SetSource(look)
-	d.model = app.NewWindow(sv, saved)
+	d.sv, d.model = sv, app.NewWindow(sv, saved)
 	mygo.App.SetLanguages("zh-Hans")
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {
 		if d.win != nil {

@@ -25,8 +25,8 @@ type Window struct {
 	PickFiles func() []string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
-	// Settings 打开设置。
-	Settings func()
+	// Settings 打开设置，停在哪一页，空的是上次那一页。
+	Settings func(Pane)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 

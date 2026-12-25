@@ -1,0 +1,81 @@
+package connectors
+
+import (
+	"slices"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/theme"
+)
+
+const chrome = "https://www.google.com/chrome/"
+
+// BrowserPage 是浏览器那一页：开了会怎样，开给谁，没装 Chrome 怎么办。
+func (k *Sockets) BrowserPage() *kit.Page {
+	id := func() int64 {
+		all := k.all()
+		if i := slices.IndexFunc(all, func(c Connector) bool { return c.Browser }); i >= 0 {
+			return all[i].ID
+		}
+		return 0
+	}
+	// 事实和没装 Chrome 对每头鲸鱼都一样，拿头一头的看。
+	of := func() Browser {
+		k.beat.Heed()
+		if all := k.pod(); len(all) > 0 {
+			return k.rack.Browser(all[0].ID)
+		}
+		return Browser{}
+	}
+	return &kit.Page{Title: func() string { return "浏览器" }, Trouble: func() bool { return k.sick(true) }, Body: func() {
+		kit.Leaf(k.web, "浏览器", func() {
+			ui.Show(func() bool { return of().NoChrome }, func() {
+				c := ui.Current()
+				kit.Group("", "", func() {
+					kit.Fact("exclamationmark.circle", "这台电脑没装 Google Chrome", "鲸鱼的浏览器用的是它。装好以后再试一次。", func() {
+						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
+							kit.Button("再试一次", kit.Plain, func() { k.retry(ui.Untrack(id)) })
+							kit.Button("去下载", kit.Plain, func() { c.OpenURL(chrome) })
+						})
+					})
+				})
+			})
+			kit.Group("开了以后", "", func() { facts(ui.Untrack(of)) })
+			kit.Group("开给哪些鲸鱼", "", func() {
+				whales.Sharing{
+					All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
+					Set:  func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
+					Mark: func(whale int64) kit.Mark { return k.mark(k.use(id(), whale)) },
+				}.View()
+			})
+			ui.DynamicOn(id, func(id int64) {
+				if id == 0 {
+					return
+				}
+				ui.Show(func() bool { return !of().NoChrome }, func() { kit.Group("怎么连", "", func() { k.status(id) }) })
+				k.tools(id, "跑代码和传文件的几个，一开始就关着。")
+			})
+		})
+	}}
+}
+
+// facts 是打开之前要知道的几件事。
+func facts(b Browser) {
+	first := true
+	say := func(on bool, icon, title, detail string) {
+		if !on {
+			return
+		}
+		if !first {
+			kit.Rule(theme.Lead)
+		}
+		first = false
+		kit.Fact(icon, title, detail, nil)
+	}
+	say(b.Unasked, "hand.raised.slash", "点什么、填什么，不会先问你", "包括提交表单、发帖、下单。")
+	say(b.StaysSigned, "person.badge.key", "你在它的窗口里登录过的网站，会一直登着", "它能用你的身份在那些网站上做事。不想给的，别在它的窗口里登。")
+	say(b.OwnProfile, "macwindow.on.rectangle", "用的是它自己的浏览器资料", "看不到你平时那个浏览器里的登录和历史。每头鲸鱼各用各的。")
+	say(b.Downloads, "arrow.down.circle", "头一次要先下载一个小程序", "这台电脑上还要有 Google Chrome 和 Node.js。")
+}

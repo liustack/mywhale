@@ -51,9 +51,12 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，鲸鱼那几项写它的名字。
 func (w *Window) keepMenu() {
 	for _, l := range w.menu {
-		if l.cmd.ID == "settings" {
+		switch l.cmd.ID {
+		case "settings", "skills", "connectors": // 接没接上不会自己变
 			l.item.SetEnabled(w.Settings != nil)
-		} else if l.cmd.Ready != nil {
+			continue
+		}
+		if l.cmd.Ready != nil {
 			ui.Effect(func() { l.item.SetEnabled(l.cmd.Ready()) })
 		}
 		if l.cmd.On != nil {

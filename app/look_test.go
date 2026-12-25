@@ -38,3 +38,19 @@ func TestLook(t *testing.T) {
 		}
 	}
 }
+
+// 设置窗口的两张：一列开关带各种状态，和填表的小窗口。
+func TestLookOfSettings(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("字体和图标只在 macOS 上是这个样子")
+	}
+	for name, steps := range map[string][]string{"settings-connector": {"任务清单"}, "settings-form": {"任务清单", "改怎么连"}} {
+		for tag, dark := range map[string]bool{"light": false, "dark": true} {
+			t.Run(name+"-"+tag, func(t *testing.T) {
+				d := prefs(t, prefsSetup{dark: dark, still: true, pane: app.PaneConnectors})
+				d.do(t, steps...)
+				golden.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+			})
+		}
+	}
+}

@@ -112,7 +112,9 @@ func (w *Window) Commands() []Group {
 	return []Group{
 		{MenuApp, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings() }},
+			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
+			w.library("skills", "技能…", PaneSkills),
+			w.library("connectors", "连接器…", PaneConnectors),
 		}},
 		{MenuFile, []Command{
 			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
@@ -149,6 +151,17 @@ func (w *Window) Commands() []Group {
 		}},
 		{MenuGoing, w.places()},
 	}
+}
+
+// library 是直接打开设置里一页的命令，图标和左边那一列里的一样。
+func (w *Window) library(id, title string, at Pane) Command {
+	icon := ""
+	for _, p := range panes {
+		if p.id == at {
+			icon = p.icon
+		}
+	}
+	return Command{ID: id, Icon: icon, Title: title, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(at) }}
 }
 
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。

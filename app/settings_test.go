@@ -1,0 +1,775 @@
+package app_test
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/spending"
+	"github.com/liustack/mywhale/theme"
+)
+
+// drawer 是一个开着的设置窗口和它背后的假数据。
+type drawer struct {
+	desk
+	v     *app.Settings
+	wires *wires
+}
+
+// wires 记下连接器最后一次存的是什么，密钥也在里面，假数据收下就不再给出来了。
+type wires struct {
+	connectors.Rack
+	last connectors.Definition
+}
+
+func (w *wires) Add(d connectors.Definition, everyone bool) (int64, error) {
+	w.last = d
+	return w.Rack.Add(d, everyone)
+}
+
+func (w *wires) Update(id int64, d connectors.Definition) error {
+	w.last = d
+	return w.Rack.Update(id, d)
+}
+
+type prefsSetup struct {
+	dark  bool
+	still bool
+	pane  app.Pane
+	text  *ui.Signal[float32]
+	world *fake.World
+	h     float32
+	picks []string // 选文件和文件夹时选中的
+}
+
+func prefs(t testing.TB, o prefsSetup) *drawer {
+	t.Helper()
+	if o.world == nil {
+		o.world = fake.New(func() time.Time { return noon }, 0)
+	}
+	if o.text == nil {
+		o.text = ui.NewSignal[float32](theme.SizeBody)
+	}
+	if o.h == 0 {
+		o.h = theme.SettingsHeight
+	}
+	sv := o.world.Services()
+	got := &wires{Rack: sv.Connectors}
+	sv.Connectors = got
+	v := app.NewSettings(sv)
+	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
+	v.SetSummon, v.SetLogin, v.Recording = func(ui.KeyShortcut) error { return nil }, func(bool) error { return nil }, func(bool) {}
+	v.PickFiles = func() []string { return o.picks }
+	v.PickFolders = v.PickFiles
+	v.Go(o.pane)
+	d := &drawer{desk: desk{world: o.world}, v: v, wires: got}
+	d.Tester = ui.NewTesterWith(v.View, theme.SettingsWidth, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
+	d.SetLocale("zh-CN")
+	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
+	d.SetScale(2)
+	d.Advance(time.Second)
+	t.Cleanup(func() {
+		for _, at := range d.DisposedMemos() {
+			if strings.Contains(at, "mywhale") {
+				t.Errorf("读了已经释放的数据：%s", at)
+			}
+		}
+		d.Close()
+	})
+	return d
+}
+
+// TestTourSettings 把设置窗口的每一页、每种状态都拍一张，给人看，不比对。
+func TestTourSettings(t *testing.T) {
+	if os.Getenv("MYWHALE_SHOTS") == "" {
+		t.Skip("要看图才跑")
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	for _, dark := range []bool{false, true} {
+		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
+		beat := 700 * time.Millisecond
+		at := func(p app.Pane, h float32, change func(w *fake.World)) *drawer {
+			w := fake.New(func() time.Time { return noon }, 0)
+			if change != nil {
+				change(w)
+			}
+			return prefs(t, prefsSetup{dark: dark, pane: p, world: w, h: h})
+		}
+		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneFolders} {
+			at(p, 0, nil).shoot(t, string(p)+tag)
+		}
+		at(app.PaneBrowser, 1100, nil).shoot(t, "browser"+tag)
+		at(app.PaneComputer, 900, nil).shoot(t, "computer"+tag)
+		at(app.PaneComputer, 960, (*fake.World).AgeSystem).shoot(t, "computer-old"+tag)
+		at(app.PaneNotices, 0, (*fake.World).SilenceNotices).shoot(t, "notices-blocked"+tag)
+		at(app.PaneBrowser, 1100, (*fake.World).LoseChrome).shoot(t, "browser-nochrome"+tag)
+		for _, p := range []app.Pane{app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneFolders} {
+			at(p, 0, (*fake.World).Bare).shoot(t, string(p)+"-empty"+tag)
+		}
+		d := at(app.PaneSpending, 0, func(w *fake.World) {
+			w.Spend(fake.Scout, "把 2019 到 2026 年关于 long-context retrieval 的论文全部读一遍，按结论分组", 21_300_000, 1_250_000)
+		})
+		must(d.Focus("一件长活，万 token"))
+		d.Key(ui.Cmd, ui.KeyA)
+		d.Type("很多")
+		d.Key(0, ui.KeyEnter)
+		d.Advance(beat)
+		d.shoot(t, "spending-over"+tag)
+
+		d = at(app.PaneSkills, 0, nil)
+		d.Key(ui.Cmd, ui.KeyF)
+		d.Type("报销")
+		d.Advance(beat)
+		d.shoot(t, "skills-none"+tag)
+		d = at(app.PaneSkills, 1000, nil)
+		must(d.Click("发布前检查"))
+		d.Advance(beat)
+		must(d.Click("所有鲸鱼"))
+		d.Advance(beat)
+		d.shoot(t, "skill"+tag)
+		d = at(app.PaneSkills, 0, nil)
+		must(d.Click("周报"))
+		d.Advance(beat)
+		must(d.Click("改这个技能"))
+		d.Advance(beat)
+		d.shoot(t, "skill-edit"+tag)
+		d.Key(ui.Cmd, ui.KeyA)
+		d.Type("周报和月报")
+		must(d.Click("取消"))
+		d.Advance(beat)
+		d.shoot(t, "skill-unsaved"+tag)
+		d = at(app.PaneSkills, 720, nil)
+		must(d.Click("新技能…"))
+		d.Advance(beat)
+		for field, text := range map[string]string{"名字": "每周汇总", "什么时候用": "周五下午", "怎么做": "先列三件最要紧的事。", "短名": "weekly-report"} {
+			d.write(t, field, text)
+		}
+		must(d.Click("创建"))
+		d.Advance(beat)
+		d.shoot(t, "skill-wrong"+tag)
+
+		for name, title := range map[string]string{"works": "任务清单", "broken": "账本", "trying": "笔记"} {
+			d = at(app.PaneConnectors, 1240, nil)
+			must(d.Click(title))
+			d.Advance(beat)
+			if name == "broken" {
+				must(d.Click("看原话"))
+				d.Advance(beat)
+			}
+			d.shoot(t, "connector-"+name+tag)
+		}
+		must(d.Click("删掉连接器…"))
+		d.Advance(beat)
+		d.shoot(t, "connector-delete"+tag)
+		d = at(app.PaneConnectors, 0, nil)
+		must(d.Click("任务清单"))
+		d.Advance(beat)
+		must(d.Click("改怎么连"))
+		d.Advance(beat)
+		d.shoot(t, "connector-edit"+tag)
+		d = at(app.PaneConnectors, 0, nil)
+		must(d.Click("接一个连接器"))
+		d.Advance(beat)
+		d.SetClipboard(`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`)
+		d.Key(ui.Cmd, ui.KeyV)
+		d.Advance(beat)
+		d.shoot(t, "connector-pasted"+tag)
+	}
+}
+
+// do 做几步，哪一步没做成就停。
+func (d *drawer) do(t *testing.T, labels ...string) {
+	t.Helper()
+	for _, l := range labels {
+		if err := d.Click(l); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+	}
+}
+
+// write 把一格里的字换成 text。
+func (d *drawer) write(t *testing.T, label, text string) {
+	t.Helper()
+	a, ok := d.AccessByRole(ui.RoleTextField, label)
+	if !ok {
+		t.Fatalf("没有「%s」那一格", label)
+	}
+	d.ClickAt(center(a.Bounds))
+	d.Key(ui.Cmd, ui.KeyA)
+	if d.Type(text); text == "" {
+		d.Key(0, ui.KeyBackspace)
+	}
+	d.Frame()
+}
+
+// after 让假数据走到结果出来。
+func (d *drawer) after() {
+	d.step(60)
+	d.Advance(settle)
+}
+
+func (d *drawer) connector(t *testing.T, title string) connectors.Connector {
+	t.Helper()
+	all := d.world.Services().Connectors.Connectors()
+	i := slices.IndexFunc(all, func(c connectors.Connector) bool { return c.Title == title })
+	if i < 0 {
+		t.Fatalf("没有连接器「%s」", title)
+	}
+	return all[i]
+}
+
+func (d *drawer) switched(t *testing.T, name string) ui.AccessInfo {
+	t.Helper()
+	a, ok := d.AccessByRole(ui.RoleSwitch, name)
+	if !ok {
+		t.Fatalf("没有「%s」的开关", name)
+	}
+	return a
+}
+
+// 每一页都能用键盘走到，标题跟着换，退回来还在原来那一行。
+func TestSettingsByKeyboard(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true})
+	var titles []string
+	d.v.Title = func(s string) { titles = append(titles, s) }
+	d.do(t, "通用")
+	for range 7 {
+		d.Key(0, ui.KeyDown)
+		d.Advance(settle)
+	}
+	if got := strings.Join(titles, " "); got != "通知 花费 技能 连接器 浏览器 操作电脑 文件夹" {
+		t.Errorf("往下走过的是：%s", got)
+	}
+	d.v.Go(app.PaneSkills)
+	d.Advance(settle)
+	d.do(t, "周报")
+	if d.v.Name() != "技能" || !slices.Contains(titles, "周报") {
+		t.Errorf("进了一个技能，标题是 %v", titles[len(titles)-1])
+	}
+	d.Key(ui.Cmd, ui.KeyBracketLeft)
+	d.Advance(settle)
+	if a, ok := d.focused(); !ok || !strings.HasPrefix(a.Name, "周报") {
+		t.Errorf("退回列表，焦点在「%s」，不在刚才那一行", a.Name)
+	}
+	d.Key(0, ui.KeyEnter)
+	d.Advance(settle)
+	if titles[len(titles)-1] != "周报" {
+		t.Error("在那一行按回车，没进去")
+	}
+	d.Key(0, ui.KeyEscape)
+	d.Advance(settle)
+	if titles[len(titles)-1] != "技能" {
+		t.Error("按 Esc，没退回列表")
+	}
+}
+
+// Tab 走一圈，每一站都有名字。
+func TestTabWalksTheSettings(t *testing.T) {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+		d := prefs(t, prefsSetup{still: true, pane: p})
+		d.UseScreenReader()
+		stops := map[string]bool{}
+		for range 40 {
+			d.Key(0, ui.KeyTab)
+			d.Advance(settle)
+			a, ok := d.focused()
+			if !ok || a.Name == "" {
+				t.Fatalf("%s：有一站没有名字，在 %v", p, a.Bounds)
+			}
+			if a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool {
+				t.Errorf("%s：「%s」走到时藏在工具栏底下", p, a.Name)
+			}
+			stops[a.Name] = true
+		}
+		if len(stops) < 3 {
+			t.Errorf("%s：只走得到 %v", p, stops)
+		}
+	}
+}
+
+// 拨开关，开关自己一个像素也不动：状态的字变长变短，底下多出一行，都不能挪它。
+func TestSwitchesStayPutWhenFlipped(t *testing.T) {
+	for _, c := range []struct {
+		pane app.Pane
+		open string
+		name string
+	}{
+		{app.PaneNotices, "", "长活做完了"}, {app.PaneSkills, "发布前检查", "译员"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
+		{app.PaneConnectors, "任务清单", "写手"}, {app.PaneConnectors, "任务清单", "Coach"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
+	} {
+		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
+		if c.open != "" {
+			d.do(t, c.open)
+		}
+		at := d.switched(t, c.name)
+		d.ClickAt(center(at.Bounds))
+		for i := range 90 {
+			d.step(1)
+			if now := d.switched(t, c.name); !near(center(now.Bounds), center(at.Bounds)) {
+				t.Errorf("%s：拨「%s」第 %d 帧，它从 %v 挪到 %v", c.pane, c.name, i, at.Bounds, now.Bounds)
+				break
+			}
+		}
+	}
+}
+
+// 技能只有真拿到了才说在用：刚打开是等着，没拿到说原因，能再试。
+func TestOnlySkillsInForceSayInUse(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
+	d.do(t, "发布前检查")
+	for _, want := range []string{"没拿到", "文件写好了，DeepSeek Harness 却没认它"} {
+		if !d.HasText(want) {
+			t.Errorf("没说「%s」", want)
+		}
+	}
+	d.do(t, "再试一次")
+	if !d.HasText("等着，下次说话时拿到") || d.HasText("没拿到") {
+		t.Error("再试以后，拿到之前应当是等着")
+	}
+	d.after()
+	if d.HasText("等着，下次说话时拿到") {
+		t.Error("拿到了还说等着")
+	}
+	uses := d.world.Services().Skills.Uses(1002)
+	inForce := 0
+	for _, u := range uses {
+		if u.State == skills.InForce {
+			inForce++
+		}
+	}
+	shown := 0
+	for _, text := range d.Texts() {
+		if text == "在用" {
+			shown++
+		}
+	}
+	if shown != inForce {
+		t.Errorf("真在用的有 %d 头，写着在用的有 %d 头", inForce, shown)
+	}
+}
+
+// 删技能能撤销，开给谁也照原样。
+func TestDeletedSkillComesBackAsItWas(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
+	lib := d.world.Services().Skills
+	on := func(title string) (out []int64) {
+		for _, k := range lib.Skills() {
+			if k.Title == title {
+				for _, u := range lib.Uses(k.ID) {
+					if u.State != skills.Off {
+						out = append(out, u.Whale)
+					}
+				}
+			}
+		}
+		return out
+	}
+	if err := lib.SetForWhale(1001, fake.Scout, false); err != nil { // 开给所有，单独关掉一头
+		t.Fatal(err)
+	}
+	for _, title := range []string{"发布前检查", "周报"} {
+		was := on(title)
+		d.do(t, title, "删掉技能")
+		if len(on(title)) != 0 || !d.HasText("删掉了「"+title+"」") {
+			t.Fatalf("「%s」没删掉", title)
+		}
+		d.do(t, "撤销")
+		if got := on(title); !slices.Equal(got, was) {
+			t.Errorf("「%s」撤销以后开给 %v，原来是 %v", title, got, was)
+		}
+	}
+}
+
+// 窗口拉到最矮，填表的小窗口也装得下：按钮一直看得见，走到哪一格哪一格就滚出来。
+func TestFormsFitTheShortestWindow(t *testing.T) {
+	for _, c := range []struct {
+		pane        app.Pane
+		open, press string
+		last        string
+	}{{app.PaneSkills, "新技能…", "创建", "短名"}, {app.PaneConnectors, "接一个连接器", "存下并试连", "短名"}} {
+		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: theme.SettingsLeast})
+		d.do(t, c.open)
+		whole := func(a ui.AccessInfo) bool {
+			return a.Bounds.H > 0 && abs(a.Bounds.H-a.UnclippedBounds.H) < 0.01 && a.Bounds.Y >= 0 && a.Bounds.Y+a.Bounds.H <= theme.SettingsLeast
+		}
+		if b, ok := d.AccessByRole(ui.RoleButton, c.press); !ok || !whole(b) {
+			t.Errorf("「%s」在 %v，看不全", c.press, b.UnclippedBounds)
+		}
+		for range 20 {
+			if a, ok := d.focused(); ok && a.Name == c.last {
+				break
+			}
+			d.Key(0, ui.KeyTab)
+			d.Advance(settle)
+		}
+		if a, ok := d.focused(); !ok || a.Name != c.last || !whole(a) {
+			t.Errorf("Tab 走到「%s」，它在 %v，看得见的是 %v", a.Name, a.UnclippedBounds, a.Bounds)
+		}
+		d.shoot(t, "form-short-"+string(c.pane))
+	}
+}
+
+// 写到一半走开不拦着，能回来接着写。什么都没改就什么都不说。
+func TestUnsavedSkillCanBePickedUpAgain(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills})
+	d.do(t, "周报", "改这个技能", "取消")
+	if d.HasText("接着写") {
+		t.Error("什么都没改，也说没存")
+	}
+	d.do(t, "改这个技能")
+	d.write(t, "名字", "月报")
+	d.Key(0, ui.KeyEscape)
+	d.Advance(settle)
+	if d.HasText("月报") {
+		t.Error("没存，列表里已经变了")
+	}
+	d.do(t, "接着写")
+	if a, ok := d.AccessByRole(ui.RoleTextField, "名字"); !ok || a.Value != "月报" {
+		t.Errorf("接着写，名字里是「%s」", a.Value)
+	}
+	d.do(t, "存下")
+	if !d.HasText("月报") || d.HasText("接着写") {
+		t.Error("存下以后，应当看得到新名字，不再说没存")
+	}
+}
+
+func TestNewSkillWithFiles(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "核对.sh")
+	if err := os.WriteFile(file, []byte("make check\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 900, picks: []string{file}})
+	d.do(t, "新技能…")
+	if a, _ := d.AccessByRole(ui.RoleButton, "创建"); !a.Disabled {
+		t.Error("什么都没写就能创建")
+	}
+	d.write(t, "名字", "查链接")
+	d.write(t, "什么时候用", "发文章之前")
+	d.write(t, "怎么做", "逐个点开")
+	d.do(t, "添加文件…")
+	for deadline := time.Now().Add(5 * time.Second); !d.HasText("核对.sh") && time.Now().Before(deadline); {
+		d.Frame()
+	}
+	d.do(t, "创建")
+	lib := d.world.Services().Skills
+	hits := lib.Search("查链接")
+	if len(hits) != 1 {
+		t.Fatalf("存下了 %d 个", len(hits))
+	}
+	text, err := lib.Text(hits[0].ID)
+	if err != nil || len(text.Files) != 1 || string(text.Files[0].Content) != "make check\n" {
+		t.Errorf("随带的文件是 %v，%v", text.Files, err)
+	}
+	for _, u := range lib.Uses(hits[0].ID) {
+		if u.State != skills.Off {
+			t.Error("新写的技能自己就开给了鲸鱼")
+		}
+	}
+}
+
+// 存过的密钥界面上看不到，空着存下就是不改。
+func TestStoredSecretsStayStored(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+	d.do(t, "任务清单", "改怎么连")
+	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改" {
+		t.Errorf("密钥那一格是「%s」，提示是「%s」", a.Value, a.Placeholder)
+	}
+	got := d.wires
+	d.write(t, "网址", "https://issues.example.com/v2")
+	d.do(t, "存下并试连")
+	want := connectors.Value{Name: "Authorization", Secret: true}
+	if len(got.last.Values) != 1 || got.last.Values[0] != want || got.last.URL != "https://issues.example.com/v2" {
+		t.Errorf("存下的是 %+v", got.last)
+	}
+}
+
+// 粘一段各家文档里的配置，几格一次填好，占位子的不当成密钥，像密钥的自己勾上。
+func TestPastedConfigFillsTheForm(t *testing.T) {
+	for text, want := range map[string]connectors.Definition{
+		`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`: {
+			Name: "calendar", Title: "calendar", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "calendar-mcp", "--dir", "/Users/you/日历 归档"},
+			Values: []connectors.Value{{Name: "CALENDAR_TOKEN", Secret: true}, {Name: "LANG", Value: "zh"}}},
+		`"docs": {"url": "https://docs.example.com/mcp", "headers": {"Authorization": "Bearer abc"}},`: {
+			Name: "docs", Title: "docs", Transport: connectors.Web, URL: "https://docs.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Value: "Bearer abc", Secret: true}}},
+	} {
+		d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+		got := d.wires
+		d.do(t, "接一个连接器")
+		d.SetClipboard(text)
+		d.Key(ui.Cmd, ui.KeyV)
+		d.Advance(settle)
+		if want.Values[0].Value != "" && slices.Contains(d.Texts(), want.Values[0].Value) {
+			t.Error("粘进来的密钥原样写在界面上")
+		}
+		d.do(t, "存下并试连")
+		if !reflect.DeepEqual(got.last, want) {
+			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
+		}
+	}
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+	d.do(t, "接一个连接器")
+	d.SetClipboard(`{"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}`)
+	d.Key(ui.Cmd, ui.KeyV)
+	d.Advance(settle)
+	if !d.HasText("这段配置里不止一个连接器，一次贴一个") {
+		t.Error("一次贴了两个，没说")
+	}
+}
+
+// 命令照原样来回：引号里的空格、引号、反斜杠都不丢。
+func TestCommandsSurviveTheForm(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+	got := d.wires
+	for line, want := range map[string][]string{
+		`npx -y a`: {"npx", "-y", "a"}, `run "a b" 'c d' e\ f`: {"run", "a b", "c d", "e f"}, `run "" x`: {"run", "", "x"},
+		`run 'it'\''s' "say \"hi\""`: {"run", "it's", `say "hi"`}, `run 'C:\dir'`: {"run", `C:\dir`},
+	} {
+		d.do(t, "接一个连接器", "这台电脑上的程序")
+		d.write(t, "名字", "试")
+		d.write(t, "命令", line)
+		d.do(t, "存下并试连")
+		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
+			t.Errorf("%s 拆成了 %q", line, all)
+		}
+		d.do(t, "改怎么连") // 再打开，拼回来的那一行存下去还是一样
+		d.write(t, "名字", "再试")
+		d.do(t, "存下并试连")
+		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
+			t.Errorf("%s 来回一趟成了 %q", line, all)
+		}
+		d.do(t, "返回")
+	}
+}
+
+// 只有连上了才说能用。连不上给原因和对方的原话，断了有再试一次。
+func TestOnlyReadyConnectorsSayUsable(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
+	count := func() (shown, ready int) {
+		for _, text := range d.Texts() {
+			if text == "能用" {
+				shown++
+			}
+		}
+		for _, w := range d.world.Services().Whales.Whales() {
+			for _, u := range d.world.Services().Connectors.OfWhale(w.ID) {
+				if u.Connector == 1102 && u.State == connectors.Ready {
+					ready++
+				}
+			}
+		}
+		return shown, ready
+	}
+	d.do(t, "任务清单")
+	if shown, ready := count(); shown != ready || ready == 0 {
+		t.Errorf("连上的有 %d 头，写着能用的有 %d 头", ready, shown)
+	}
+	if !d.HasText("断了") || !d.HasText("这会儿没连上，它不会自己重连") || !d.HasText("用不了：list_issues") {
+		t.Error("断了和缺了一部分的没说清")
+	}
+	d.do(t, "再试一次")
+	d.until(t, "正在试", func() bool { return d.connector(t, "任务清单").Trial == connectors.Trying }) // 试连在旁边做
+	d.Advance(settle)
+	if shown, _ := count(); shown != 0 || !d.HasText("正在试") {
+		t.Errorf("正在试的时候，还有 %d 头写着能用", shown)
+	}
+	d.do(t, "返回", "账本")
+	if !d.HasText("对方不认，看看密钥对不对") || d.HasText("Unauthorized") {
+		t.Error("连不上，应当说原因，原话先收着")
+	}
+	d.do(t, "看原话")
+	if !d.HasText("Unauthorized") {
+		t.Error("点开看不到原话")
+	}
+}
+
+// 关工具一次关一组，只关那一组的。
+func TestToolsTurnOffByGroup(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
+	d.do(t, "任务清单", "delete_issue")
+	allowed := func() (out []string) {
+		for _, tool := range d.connector(t, "任务清单").Tools {
+			if tool.Allowed {
+				out = append(out, tool.Name)
+			}
+		}
+		return out
+	}
+	if got := allowed(); len(got) != 3 {
+		t.Fatalf("打开一个以后，开着 %v", got)
+	}
+	d.do(t, "全部关掉") // 头一组是能改东西的
+	if got := allowed(); !slices.Equal(got, []string{"list_issues"}) {
+		t.Errorf("关掉能改东西的一组，还开着 %v", got)
+	}
+}
+
+// 删连接器收不回来，先问，取消就什么都没动。
+func TestDeletingAConnectorAsksFirst(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
+	d.do(t, "账本", "删掉连接器…")
+	if !d.HasText("它的密钥也从钥匙串里删掉，收不回来。") {
+		t.Error("没说密钥也会删掉")
+	}
+	d.do(t, "取消")
+	d.connector(t, "账本")
+	d.do(t, "删掉连接器…", "删掉")
+	if d.HasText("账本") {
+		t.Error("删了还在")
+	}
+}
+
+// 浏览器没装 Chrome 有出口，装好再试。
+func TestBrowserWithoutChromeHasAWayOut(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.LoseChrome()
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneBrowser, world: w})
+	d.do(t, "去下载")
+	if got := d.OpenedURLs(); len(got) != 1 || got[0] != "https://www.google.com/chrome/" {
+		t.Errorf("打开了 %v", got)
+	}
+	d.do(t, "再试一次")
+	d.until(t, "正在试", func() bool { return d.connector(t, "浏览器").Trial == connectors.Trying })
+	d.after()
+	if d.HasText("这台电脑没装 Google Chrome") {
+		t.Error("试成了还说没装")
+	}
+}
+
+// 系统太旧，操作电脑的开关都灰着，并说要多新。够新就写明权限给谁。
+func TestComputerSaysWhoGetsTheRights(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, h: 1000})
+	for _, want := range []string{"给「DSH Computer Use」，不是给 mywhale", "这里查不到你给没给。没给的话它动手会失败，会在对话里告诉你。", "答应了一个应用，里面的每一步都不再问"} {
+		if !d.HasText(want) {
+			t.Errorf("没说「%s」", want)
+		}
+	}
+	d.do(t, "小鲸")
+	if !d.HasText("等鲸鱼都闲下来") {
+		t.Error("还没生效，没说在等")
+	}
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.AgeSystem()
+	old := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, h: 1000, world: w})
+	if !old.HasText("要 macOS 14 或更新的。") || !old.switched(t, "小鲸").Disabled {
+		t.Error("系统太旧，开关应当灰着，并说要多新")
+	}
+}
+
+// 上限按万填。填错不生效，说还按多少算，按 Esc 回到原来的数。
+func TestLimitsTakeOnlyRealNumbers(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900})
+	purse := d.world.Services().Spending
+	limits := func() spending.Limits { l, _ := purse.Limits(); return l }
+	was := limits()
+	const field = "一件长活，万 token"
+	for _, bad := range []string{"很多", "0", "-5", ""} {
+		d.write(t, field, bad)
+		d.Key(0, ui.KeyEnter)
+		d.Advance(settle)
+		if limits() != was || !d.HasText("要填一个大于 0 的数") {
+			t.Errorf("填「%s」，上限成了 %+v", bad, limits())
+		}
+	}
+	d.Key(0, ui.KeyEscape)
+	d.Advance(settle)
+	if d.HasText("要填一个大于 0 的数") {
+		t.Error("按了 Esc，还说填得不对")
+	}
+	d.write(t, field, "1,250.5")
+	d.Key(0, ui.KeyTab) // 离开那一格就生效
+	d.Advance(settle)
+	if want := (spending.Limits{Day: was.Day, Task: 12_505_000, Run: was.Run}); limits() != want {
+		t.Errorf("上限成了 %+v，应当是 %+v", limits(), want)
+	}
+}
+
+func TestSpendingSaysWhatIsGuessed(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
+	if d.HasText("是估的") {
+		t.Error("没有估的也说有")
+	}
+	w.Spend(fake.Scout, "读论文", 21_300_000, 1_250_000)
+	d.Advance(settle)
+	if !d.HasText("其中 125 万 token 是估的") || !d.HasText("花到上限了") {
+		t.Error("估了多少、花到上限了，都要说")
+	}
+}
+
+// 文件夹都经主鲸鱼交出去，它删不掉，不会跟着谁收回。拖进来也一样，收回能撤销。
+func TestFoldersGoThroughTheMainWhale(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneFolders, picks: []string{"/Users/you/甲"}})
+	cab := d.world.Services().Folders
+	whales := func(path string) []int64 {
+		for _, f := range cab.Folders() {
+			if f.Path == path {
+				return f.Whales
+			}
+		}
+		return nil
+	}
+	d.do(t, "交出文件夹…")
+	for deadline := time.Now().Add(5 * time.Second); whales("/Users/you/甲") == nil && time.Now().Before(deadline); {
+		d.Frame()
+	}
+	at := ui.Point{X: 500, Y: 400}
+	d.DragFiles(at)
+	d.Advance(settle)
+	if !d.HasText("放开就交给所有鲸鱼") {
+		t.Error("拖到上面，没说会交给所有鲸鱼")
+	}
+	d.DropFiles(at, "/Users/you/乙")
+	d.Advance(settle)
+	for _, path := range []string{"/Users/you/甲", "/Users/you/乙"} {
+		if got := whales(path); !slices.Equal(got, []int64{fake.Main}) {
+			t.Errorf("%s 经 %v 交出去", path, got)
+		}
+	}
+	const paper = "/Volumes/Archive/论文"
+	was := whales(paper)
+	d.do(t, "收回 论文")
+	if whales(paper) != nil {
+		t.Error("没收回")
+	}
+	d.do(t, "撤销")
+	if got := whales(paper); !slices.Equal(got, was) {
+		t.Errorf("撤销以后经 %v，原来是 %v", got, was)
+	}
+}
+
+// 系统没让弹，左边那一列看得出来，页里有出口。
+func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true})
+	if _, ok := d.AccessNamed("通知，有问题"); ok {
+		t.Error("没被挡也说有问题")
+	}
+	d.world.SilenceNotices()
+	d.Advance(settle)
+	if _, ok := d.AccessNamed("通知，有问题"); !ok {
+		t.Error("系统没让弹，左边那一列看不出来")
+	}
+	d.do(t, "通知")
+	if _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); !ok {
+		t.Error("没有去系统设置的出口")
+	}
+	d.do(t, "例行任务跑完了")
+	if !d.world.Services().Notices.Muted("routine_done") {
+		t.Error("关了一类，没静音")
+	}
+}
