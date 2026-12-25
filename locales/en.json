@@ -636,7 +636,7 @@
       }
     }
   },
-  "windowDropRefusedDetail": "Folders, and files that can’t be read, can’t be added",
+  "windowDropRefusedDetail": "Files that can’t be read, and mywhale’s own files, can’t be added",
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },

@@ -38,6 +38,7 @@ type World struct {
 	now  func() time.Time
 	next int64
 	dir  string // 说到的文件都在这下面
+	own  string // 应用自己的文件夹
 
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
@@ -510,6 +511,13 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w.changed()
 	w.after(15, func() { t.settle(whale, e.ID, !refuse) })
 	return nil
+}
+
+// Keep 说应用自己的东西在 dir 里。
+func (w *World) Keep(dir string) { w.own = dir }
+
+func (t talks) Private(path string) bool {
+	return t.w.own != "" && strings.HasPrefix(path+"/", t.w.own+"/")
 }
 
 // settle 定下一句话送到没有。送到了就开始回。

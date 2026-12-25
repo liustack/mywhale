@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/memory"
@@ -180,6 +181,8 @@ type Note struct {
 	// Changes are memories changed by others, or in a long task of its own,
 	// since the whale last looked.
 	Changes []memory.Change
+	// Pointed are the folders that come with the message by their paths.
+	Pointed []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -247,6 +250,22 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		for _, c := range list {
 			b.WriteString("\n- " + changeText(c, n.WhaleID))
+		}
+		add("%s", b.String())
+	}
+	if len(n.Pointed) > 0 {
+		var b strings.Builder
+		b.WriteString("The user attached these to the message below. They were not uploaded. They are on this computer, so read them where they are:")
+		folder := false
+		for _, a := range n.Pointed {
+			what := "file"
+			if a.MIME == FolderMIME {
+				what, folder = "folder", true
+			}
+			fmt.Fprintf(&b, "\n- %s: %s", what, pathText(a.Path))
+		}
+		if folder {
+			b.WriteString("\nA folder that is attached is there to be read. That does not let you write to it: before you change anything in one that is not open to you yet, call folder_request.")
 		}
 		add("%s", b.String())
 	}
@@ -575,6 +594,14 @@ func ApprovedLateText(tool, args string) string {
 
 func quoted(s string) string {
 	return "> " + strings.ReplaceAll(strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n"), "\n", "\n> ")
+}
+
+// pathText is a path as it is, or in quotes when it would not stay on a line.
+func pathText(path string) string {
+	if strings.ContainsFunc(path, unicode.IsControl) {
+		return strconv.Quote(path)
+	}
+	return path
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

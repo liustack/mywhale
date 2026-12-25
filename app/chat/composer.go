@@ -165,7 +165,7 @@ func (t *Thread) tray(peek *files.Peek) {
 					k := theme.TrayThumb / max(h, 1)
 					thumb(p, pic, min(w*k, theme.Thumb), theme.TrayThumb, theme.RadiusRow, all)
 				} else {
-					fileChip(p, a.Size, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
+					fileChip(p, a, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb))
 				}
 				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
@@ -175,17 +175,19 @@ func (t *Thread) tray(peek *files.Peek) {
 	})
 }
 
-// Attach 把文件接到草稿上。读不了的跳过，返回跳过了几个。
+// Attach 把文件和文件夹接到草稿上，只是放着，发不发由你。读不了的、应用自己的跳过，返回跳过了几个。
 func (t *Thread) Attach(paths ...string) (skipped int) {
 	add := slices.Clone(t.Files.Peek())
 	for _, p := range paths {
 		info, err := os.Stat(p)
-		if err != nil || info.IsDir() {
+		if err != nil || t.src.Private(p) {
 			skipped++
 			continue
 		}
-		a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size()}
-		if FileIcon(p) == "photo" && info.Size() < 20<<20 {
+		a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size(), Folder: info.IsDir()}
+		if a.Folder {
+			a.Size = 0
+		} else if FileIcon(p) == "photo" && info.Size() < 20<<20 {
 			a.Image, _ = os.ReadFile(p) // 读不出来就当普通文件显示
 		}
 		add = append(add, a)

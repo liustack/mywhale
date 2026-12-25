@@ -120,7 +120,7 @@
   "windowDrop": "放开就给{name}",
   "windowDropNew": "放开就加上",
   "windowDropRefused": "{count, plural, other {有 # 个加不进来}}",
-  "windowDropRefusedDetail": "文件夹和读不了的文件不行",
+  "windowDropRefusedDetail": "读不了的文件和应用自己的文件不行",
   "windowDeleting": "正在删掉「{name}」",
   "windowDeletingDetail": "它手上的事停下来就删。",
   "windowDeleteWhaleDetail": "它的对话、记忆和例行任务会一起删掉，收不回来。它做出来的文件都留着。",

@@ -1999,7 +1999,7 @@ func (msgs Messages) WindowDropRefused(count int) string {
 	return Catalog.Format(msgs.locale, "windowDropRefused", map[string]any{"count": count})
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language the app shows.
 //
 // Below that title.
@@ -2007,7 +2007,7 @@ func WindowDropRefusedDetail() string {
 	return Catalog.Say("windowDropRefusedDetail", nil)
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language of msgs.
 //
 // Below that title.

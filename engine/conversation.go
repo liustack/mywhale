@@ -67,7 +67,7 @@ type conversation struct {
 	errors     int // failed turns in a row
 
 	residentLate bool   // dsh could not be given the resident text before this message
-	outsideNews  bool   // so is the news in front of this message
+	outsideNews  bool   // so is what stands in front of this message: news, or folders by their paths
 	toldPersona  string // told in a message, as dsh has an older one
 	ageTimer     func()
 	toolsTimer   func()
@@ -755,12 +755,15 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}
 	n := Note{WhaleID: c.whale}
 	p.Text = o.text
+	c.outsideNews = false
 	if o.message != 0 {
 		m, err := c.e.whales.Message(ctx, o.message)
 		if err != nil {
 			return p, nil, err
 		}
-		p.Text, p.Attachments = m.Body, m.Attachments
+		p.Text = m.Body
+		p.Attachments, n.Pointed = byPath(m.Attachments)
+		c.outsideNews = len(n.Pointed) > 0
 		n.Correction = m.Replaces != 0
 	}
 	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
@@ -778,7 +781,6 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return p, nil, err
 	}
 	var heard int64
-	c.outsideNews = false
 	for _, x := range news {
 		n.News = append(n.News, x.text)
 		c.outsideNews = c.outsideNews || x.outside
@@ -829,6 +831,22 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			c.toldPersona = n.Persona
 		}
 	}, nil
+}
+
+// FolderMIME is the type of an attachment that is a folder. It stays where it
+// is, and the whale is told of it.
+const FolderMIME = "inode/directory"
+
+// byPath tells what is uploaded from what the whale is told the path of.
+func byPath(all []Attachment) (upload, pointed []Attachment) {
+	for _, a := range all {
+		if a.MIME == FolderMIME {
+			pointed = append(pointed, a)
+		} else {
+			upload = append(upload, a)
+		}
+	}
+	return upload, pointed
 }
 
 // openItems reads what a whale has unfinished from the records.

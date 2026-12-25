@@ -36,12 +36,13 @@ const (
 	Unsent  Delivery = "unsent" // 没发出去，可以重试
 )
 
-// Attachment 是随一句话带的图片或文件。
+// Attachment 是随一句话带的图片、文件或文件夹。文件夹不抄一份，也不上传，鲸鱼照着 Path 去看。
 type Attachment struct {
-	Name  string
-	Path  string
-	Size  int64
-	Image []byte // 图片的内容，不是图片就空着
+	Name   string
+	Path   string
+	Size   int64  // 文件夹不算多大，是 0
+	Image  []byte // 图片的内容，不是图片就空着
+	Folder bool
 }
 
 // look 是看它要用的。
@@ -194,6 +195,8 @@ type Conversations interface {
 	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
 	Draft(whale int64) string
 	SaveDraft(whale int64, text string)
+	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
+	Private(path string) bool
 	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
 	Search(query string, n int) []Hit
 }

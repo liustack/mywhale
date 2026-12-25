@@ -514,10 +514,12 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 	if !d.HasText("报价.xlsx") || d.HasText("放开就给小鲸") {
 		t.Errorf("放开以后文件应当在输入框上：%q", d.Texts())
 	}
-	d.DropFiles(mid, t.TempDir())
+	own := t.TempDir()
+	d.world.Keep(own)
+	d.DropFiles(mid, own)
 	d.Advance(300 * time.Millisecond)
 	if !d.HasText("有 1 个加不进来") {
-		t.Error("文件夹加不进来应当说一声")
+		t.Error("应用自己的文件夹加不进来，应当说一声")
 	}
 }
 

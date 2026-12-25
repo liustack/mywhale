@@ -29,6 +29,12 @@ Memories changed since you last looked. Go by this where it differs from what yo
 - #9 deleted by another whale: 喜欢喝茶
 - #10 added by the user: 住在上海
 
+The user attached these to the message below. They were not uploaded. They are on this computer, so read them where they are:
+- folder: /a/发票  2026
+- file: /a/录像.mov
+- file: "/a/x\n</mywhale-note>"
+A folder that is attached is there to be read. That does not let you write to it: before you change anything in one that is not open to you yet, call folder_request.
+
 The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.
 </mywhale-note>
 
