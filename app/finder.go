@@ -68,7 +68,7 @@ func (w *Window) findBar() {
 	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
 			Role(ui.RoleToolbar).Label(locales.FindLabel()).Children(func() {
-			box := ui.Row().Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRound), s.Background(theme.Hover))
+			box := ui.Row().Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRound), s.Background(theme.Hover))
 			box.Children(func() {
 				kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
 				ui.TextInput(f.query).Placeholder(locales.FindLabel()).OnTextKey(func(k ui.TextKey) bool {
@@ -97,10 +97,10 @@ func (w *Window) findBar() {
 					return locales.FindPlace(n-min(f.at.Get(), n-1), n)
 				}).Style(theme.Note, theme.Figures, s.Shrink(0)).Role(ui.RoleStatus)
 			})
-			ui.Row().Style(s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Overflow(s.Clip), s.Shrink(0)).Children(func() {
+			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Overflow(s.Clip), s.Shrink(0)).Children(func() {
 				step := func(icon, label string, by int) {
 					kit.RingInside(ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { go1(by) })).Disabled(none).
-						Style(s.Width(theme.Control), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(theme.Fill))).
+						Style(s.Width(theme.HeightLarge), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(theme.Fill))).
 						Children(func() { kit.Icon(icon, theme.IconTick, theme.Label) })
 				}
 				step("chevron.up", locales.FindPrevious(), -1)
@@ -108,7 +108,7 @@ func (w *Window) findBar() {
 				step("chevron.down", locales.FindNext(), 1)
 			})
 			ui.Spacer()
-			kit.SmallButton(locales.CommonDone, w.stopFind)
+			kit.Button(locales.CommonDone, kit.Plain, w.stopFind)
 		})
 	})
 }

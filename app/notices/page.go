@@ -40,7 +40,7 @@ func Page(b Bell) *kit.Page {
 			ui.Show(blocked, func() {
 				kit.Group("", "", func() {
 					kit.Fact("bell.slash", locales.NoticesBlocked(), locales.NoticesBlockedDetail(), func() {
-						kit.SmallButton(locales.NoticesOpenSystem(), func() { kit.Tell(locales.CommonNotOpened(), b.OpenSystem()) })
+						kit.Button(locales.NoticesOpenSystem(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), b.OpenSystem()) })
 					})
 				})
 			})

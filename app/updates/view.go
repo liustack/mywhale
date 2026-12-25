@@ -255,14 +255,14 @@ func (d *Desk) notes(panel ui.Element) {
 			markdown.View(at.Notes, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 		})
 	}
-	kit.Choices(func() {
-		kit.Button(locales.UpdateSkip(), kit.Quiet, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.UpdateSkip(), kit.Quiet, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
 		ui.Spacer()
-		kit.Button(locales.UpdateLater(), kit.Plain, func() {
+		big.Button(locales.UpdateLater(), kit.Plain, func() {
 			until := d.now().Add(24 * time.Hour)
 			d.do(locales.UpdateNotLater(), func() error { return d.u.Postpone(until) })
 		})
-		kit.Button(locales.UpdateRestart(), kit.Prominent, func() { d.do(locales.UpdateFailed(), func() error { return d.u.Restart(d.ctx) }) }).AutoFocus()
+		big.Button(locales.UpdateRestart(), kit.Prominent, func() { d.do(locales.UpdateFailed(), func() error { return d.u.Restart(d.ctx) }) }).AutoFocus()
 	})
 }
 
@@ -272,11 +272,11 @@ func (d *Desk) under(panel ui.Element) {
 	panel.Label(locales.UpdatePill)
 	ui.Text(func() string { return d.line(k.Get()) }).Style(theme.Headline, theme.Figures).Role(ui.RoleHeading)
 	ui.Show(func() bool { return k.Get() == fetching }, func() { kit.Meter(func() float64 { return share(d.status.Get()) }) })
-	kit.Choices(func() {
+	kit.Choices(func(big kit.Large) {
 		ui.Show(func() bool { return k.Get() == waiting }, func() {
-			kit.Button(locales.UpdateCancelRestart(), kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
+			big.Button(locales.UpdateCancelRestart(), kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
 		})
-		kit.Button(locales.UpdateOK(), kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
+		big.Button(locales.UpdateOK(), kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
 	})
 	ui.Watch(k.Get, func(now, _ what) {
 		if now == nothing || now == ready {
@@ -298,10 +298,10 @@ func (d *Desk) tell(panel ui.Element) {
 		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary)).Selectable()
 		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
 	})
-	kit.Choices(func() {
-		kit.Button(locales.UpdateDetails(), kit.Quiet, func() { more.Set(!more.Peek()) })
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.UpdateDetails(), kit.Quiet, func() { more.Set(!more.Peek()) })
 		ui.Spacer()
-		kit.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
+		big.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})
 }
 

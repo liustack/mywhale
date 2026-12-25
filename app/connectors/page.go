@@ -345,7 +345,7 @@ func (k *Sockets) status(id int64) {
 	kit.Still(theme.Row, func() {
 		ui.Text(locales.ConnectorsTest()).Style(theme.Body, s.Grow(1))
 		kit.Marked(mark)
-		kit.SmallButton(locales.CommonTryAgain(), func() { k.retry(id) }).Disabled(func() bool { return c().Trial == Trying })
+		kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(id) }).Disabled(func() bool { return c().Trial == Trying })
 	})
 	kit.Explained(theme.MD, mark)
 }
@@ -391,9 +391,9 @@ func (k *Sockets) farewell(panel ui.Element) {
 	kit.Aside(func() { kit.Icon("powerplug", theme.IconHero, theme.Secondary) }, title, func() {
 		ui.Text(detail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 	})
-	kit.Choices(func() {
-		kit.Button(locales.CommonCancel(), kit.Plain, func() { k.doomed.Set(false) })
-		kit.Delete(locales.CommonDelete(), c.Title, func() {
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.CommonCancel(), kit.Plain, func() { k.doomed.Set(false) })
+		big.Delete(locales.CommonDelete(), c.Title, func() {
 			k.doomed.Set(false)
 			if err := k.rack.Delete(c.ID); err != nil {
 				kit.Tell(locales.CommonNotDeleted(), err)

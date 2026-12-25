@@ -28,7 +28,7 @@ func Composer(t *Thread, hint func() string, attach func(), keys func(ui.TextKey
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray() })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.Hinted(kit.IconButton("plus", locales.ChatAttach(), attach), locales.ChatAttach, ui.Cmd|ui.Shift, ui.KeyA)
+			kit.Hinted(kit.IconButton("plus", locales.ChatAttach(), attach), locales.ChatAttach, ui.Cmd|ui.Shift, ui.KeyA).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {
@@ -72,7 +72,7 @@ func Composer(t *Thread, hint func() string, attach func(), keys func(ui.TextKey
 // controls 是右端的按钮。停止永远是灰底黑方块，发送永远是强调色。最右的那个闲着是发送，鲸鱼忙着、你又没写字时变成停止。
 // 忙着又写了字，它回到发送，左边多出一个停止：能插话，也能停。
 func (t *Thread) controls(empty *ui.Memo[bool]) {
-	round := s.Of(s.Size(theme.Control), s.Radius(theme.RadiusRound), s.Shrink(0))
+	round := s.Of(s.Size(theme.HeightLarge), s.Radius(theme.RadiusRound), s.Shrink(0))
 	// face 是按钮此刻画的是哪一样，和上面写什么字分开。
 	const send, stop, halting = "send", "stop", "stopping"
 	stopping := func() string {
@@ -107,7 +107,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 	ui.Show(func() bool { return t.Pace.Get() != Resting && !empty.Get() }, func() {
 		b := ui.ButtonBase().Label(said).OnClick(t.Stop).Style(round, kit.Arrive, rest)
 		kit.Hinted(b, said, ui.Cmd, ui.KeyPeriod).Children(func() {
-			kit.Swap(stopping, []string{stop, halting}, theme.Control, draw)
+			kit.Swap(stopping, []string{stop, halting}, theme.HeightLarge, draw)
 		})
 	})
 	halt := func() bool { return t.Pace.Get() != Resting && empty.Get() }
@@ -144,7 +144,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		}
 		return s.Of(s.Background(lit()), s.Pressed(s.Background(theme.Pushed)))
 	}))
-	b.Children(func() { kit.Swap(now, []string{send, stop, halting}, theme.Control, draw) })
+	b.Children(func() { kit.Swap(now, []string{send, stop, halting}, theme.HeightLarge, draw) })
 }
 
 // tray 是输入框上面那一排附件，每个都能去掉。

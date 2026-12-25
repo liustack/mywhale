@@ -125,7 +125,7 @@ func settled(r Request, desk Desk, fresh bool) {
 
 // outcome 是办完一件事剩下的一行。icon 空着就是一个勾。
 func outcome(icon string, fresh bool, word, what string, more func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
 		if icon == "" {
 			kit.Tick(theme.IconBar, theme.Secondary, fresh)
 		} else {

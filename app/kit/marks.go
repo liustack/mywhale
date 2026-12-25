@@ -134,8 +134,12 @@ func Warn(of string) ui.Element {
 // Delete 是收不回的那一下：灰底红字，不做默认，回车和快捷键都按不动它。
 // 只在问你「真的要删吗」和批准了就收不回来的审批里有，有几张就红几颗。通往那一问的按钮是平常的样子。
 func Delete(label, of string, do func()) ui.Element {
-	return button(label, func() s.Color { return theme.Fill }, theme.Held, func() {
-		flagged(ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(theme.BadInk)), of, always(Gone))
+	return regular.delete(label, of, do)
+}
+
+func (t tier) delete(label, of string, do func()) ui.Element {
+	return t.filled(label, func() s.Color { return theme.Fill }, theme.Held, func() {
+		flagged(ui.Text(label).Style(t.words, theme.OneLine, s.TextColor(theme.BadInk)), of, always(Gone))
 	}, do)
 }
 

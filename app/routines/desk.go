@@ -74,9 +74,9 @@ func (d *Desk) Dialogs() {
 		kit.Aside(func() { kit.Icon("clock", theme.IconHero, theme.Secondary) }, title, func() {
 			ui.Text(locales.RoutineDeleteDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
-		kit.Choices(func() {
-			kit.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
-			kit.Delete(locales.CommonDelete(), r.Title, func() { d.asking.Set(false); kit.Tell(locales.CommonNotDeleted(), d.Book.Delete(r.ID)) })
+		kit.Choices(func(big kit.Large) {
+			big.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
+			big.Delete(locales.CommonDelete(), r.Title, func() { d.asking.Set(false); kit.Tell(locales.CommonNotDeleted(), d.Book.Delete(r.ID)) })
 		})
 	})
 }
@@ -201,9 +201,9 @@ func (d *Desk) form(panel ui.Element) {
 		})
 	})
 	kit.Wrong(wrong)
-	kit.Choices(func() {
-		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
-		kit.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
+		big.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save) // 写一段话的框里回车是换行，交表用 Cmd+回车
 }
@@ -295,12 +295,12 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 				ui.Text(filepath.Base(now)).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle().Tooltip(now)
 			}
 		})
-		kit.SmallButton(func() string {
+		kit.Button(func() string {
 			if folder.Get() == "" {
 				return locales.RoutineChooseFolder()
 			}
 			return locales.RoutineOtherFolder()
-		}, func() {
+		}, kit.Plain, func() {
 			go func() {
 				if got := d.PickFolder(); got != "" {
 					c.Post(func() { folder.Set(got) })

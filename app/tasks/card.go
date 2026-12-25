@@ -137,7 +137,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	head(task, h, func() {
 		// 正在停的时候那颗按钮让给转圈，停不掉的能再停一次。
 		ui.Show(stopping, func() {
-			ui.Box().Style(s.Size(theme.Control), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label(locales.TaskStopping).Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
+			ui.Box().Style(s.Size(theme.HeightLarge), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label(locales.TaskStopping).Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
 		}, func() {
 			ui.DynamicOn(stuck, func(again bool) {
 				name := locales.TaskStop()

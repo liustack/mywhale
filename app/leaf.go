@@ -209,7 +209,7 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 			w.show(whale, k.Card)
 		}, func(entry int64) { w.show(whale, entry) })
 		w.lid(w.chores.Name(whale, id), locales.LeafCloseRoutine(), paper, func() {
-			kit.SmallButton(locales.CommonEdit, func() { w.chores.EditOf(whale, id) })
+			kit.Button(locales.CommonEdit, kit.Plain, func() { w.chores.EditOf(whale, id) })
 		})
 	})
 	there := func() bool {

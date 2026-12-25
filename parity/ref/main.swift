@@ -210,9 +210,11 @@ final class Board: NSView {
         case "button":
             let b = NSButton(title: c.text!, target: nil, action: nil)
             b.bezelStyle = .push
-            b.controlSize = .large
+            let size = c.state?.hasPrefix("large") == true ? NSControl.ControlSize.large : c.state == "small" ? .small : .regular
+            b.controlSize = size
+            b.font = .systemFont(ofSize: NSFont.systemFontSize(for: size))
             switch c.state {
-            case "prominent": b.keyEquivalent = "\r"
+            case "prominent", "large-prominent": b.keyEquivalent = "\r"
             case "danger": b.hasDestructiveAction = true
             case "disabled": b.isEnabled = false
             case "prominent-disabled": (b.keyEquivalent, b.isEnabled) = ("\r", false)

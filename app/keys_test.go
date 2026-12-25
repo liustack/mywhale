@@ -742,7 +742,7 @@ func TestSegmentsAreEven(t *testing.T) {
 	for _, a := range sheet.AccessAll() {
 		if a.Role == ui.RoleRadio {
 			wide = append(wide, a.Bounds.W)
-			if a.Bounds.H != theme.ControlSmall || a.Checked != (a.Name == "标准") {
+			if a.Bounds.H != theme.HeightRegular || a.Checked != (a.Name == "标准") {
 				t.Errorf("「%s」高 %v，选中 %v", a.Name, a.Bounds.H, a.Checked)
 			}
 		}

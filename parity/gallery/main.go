@@ -152,12 +152,20 @@ func (b *board) draw(c scene.Cell) {
 	case "dot", "spin", "sign", "layers", "tile", "side", "grade":
 		mark(c)
 	case "button":
-		if c.State == "danger" {
+		switch c.State {
+		case "danger":
 			p.el = kit.Delete(c.Text, c.ID, no)
-			break
+		case "large":
+			p.el = kit.Large{}.Button(c.Text, kit.Plain, no)
+		case "large-prominent":
+			p.el = kit.Large{}.Button(c.Text, kit.Prominent, no)
+		case "small":
+			p.el = kit.SmallButton(c.Text, no)
+		case "prominent", "prominent-disabled":
+			p.el = kit.Button(c.Text, kit.Prominent, no).Disabled(c.State != "prominent")
+		default:
+			p.el = kit.Button(c.Text, kit.Plain, no).Disabled(c.State == "disabled")
 		}
-		kind := map[string]kit.Kind{"prominent": kit.Prominent, "prominent-disabled": kit.Prominent}[c.State]
-		p.el = kit.Button(c.Text, kind, no).Disabled(strings.HasSuffix(c.State, "disabled"))
 	case "tool":
 		p.el = kit.IconButton(c.Text, "展开左栏", no)
 		if b.proposed {
