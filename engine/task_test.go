@@ -691,21 +691,36 @@ func TestATaskThatCannotBegin(t *testing.T) {
 }
 
 func TestAMessageToATaskThatWentWrongIsNotLeftRunning(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
+	start := func(w *enginetest.World, lag func(f *enginetest.Faults)) {
 		id := w.NewWhale("小蓝", "")
 		w.Say(id, "一")
 		w.Dsh.PlayTask(id, long)
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("task_start", args{"title": "查", "brief": "x"})
 		})
-		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLost = []error{nil, os.ErrDeadlineExceeded} })
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLost = []error{nil, os.ErrDeadlineExceeded}; lag(f) })
 		w.Say(id, "查")
 		w.Sleep(time.Minute)
-		k := phase(t, w, 1, engine.TaskInterrupted)
-		if stops, _ := w.Dsh.Counts(); stops != 1 {
-			t.Errorf("dsh may have taken it, and was stopped %d times: %+v", stops, k)
-		}
-		w.Logged()
+	}
+	t.Run("the error comes before the turn", func(t *testing.T) {
+		enginetest.Run(t, func(w *enginetest.World) {
+			start(w, func(f *enginetest.Faults) { f.TurnLags = time.Second })
+			k := phase(t, w, 1, engine.TaskInterrupted)
+			if stops, _ := w.Dsh.Counts(); stops != 1 {
+				t.Errorf("dsh may have taken it, and was stopped %d times: %+v", stops, k)
+			}
+			w.Logged()
+		})
+	})
+	// The whale has read it by then, so it did get through.
+	t.Run("the error comes after the turn has begun", func(t *testing.T) {
+		enginetest.Run(t, func(w *enginetest.World) {
+			start(w, func(f *enginetest.Faults) { f.LostLags = time.Second })
+			phase(t, w, 1, engine.TaskRunning)
+			if stops, _ := w.Dsh.Counts(); stops != 0 {
+				t.Errorf("stopped %d times", stops)
+			}
+		})
 	})
 }
 
