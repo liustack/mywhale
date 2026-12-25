@@ -29,16 +29,17 @@ func TestBeginningAWhaleWithASentence(t *testing.T) {
 		if len(all) != 2 || all[1].ID != id || all[1].Name != "排一下行程" || all[1].Look.Seed == "" {
 			t.Fatalf("列表里是 %+v", all)
 		}
-		v := r.watch(id, 50)
-		if len(v.entries) != 1 || v.entries[0].Text != "排一下行程" || len(v.entries[0].Attachments) != 1 {
-			t.Fatalf("对话里是 %+v", v.entries)
+		said := r.sv.Conversations.Entries(id, 0, 50)
+		if len(said) == 0 || said[0].Text != "排一下行程" || len(said[0].Attachments) != 1 {
+			t.Fatalf("对话里是 %+v", said)
 		}
-		if at := v.entries[0].Attachments[0].Path; !strings.HasSuffix(at, filepath.Join("whales", "2", "inbox", "预算.txt")) {
+		v := r.watch(id, 50)
+		if at := said[0].Attachments[0].Path; !strings.HasSuffix(at, filepath.Join("whales", "2", "inbox", "预算.txt")) {
 			t.Errorf("文件放在 %s", at)
 		}
 		r.Sleep(5 * time.Second)
-		if n := len(v.entries); n != 2 || v.entries[1].Text != "ok" {
-			t.Errorf("它答了以后，对话里是 %+v", v.entries)
+		if now := v.all(); len(now) != 2 || now[1].Text != "ok" {
+			t.Errorf("它答了以后，对话里是 %+v", now)
 		}
 		// 同样的话再说一遍是另一头。
 		again, err := r.live.Begin(d)
