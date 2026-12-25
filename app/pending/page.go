@@ -26,6 +26,8 @@ type Page struct {
 	Visit func(whale, thread, entry int64)
 	// Said 是一条消息说了什么，一行，给串里的事写来源用。
 	Said func(whale, entry int64) string
+	// Draft 画一份技能草稿，和对话里的是同一张卡片。
+	Draft func(r approvals.Request, desk approvals.Desk, still func())
 
 	at    *ui.Signal[int64]
 	cards map[int64]ui.Element
@@ -201,6 +203,8 @@ func (p *Page) errand(key int64) {
 		card.Children(func() {
 			ui.DynamicOn(it.Get, func(e errand) {
 				switch {
+				case e.Request != nil && e.Request.Skill != 0 && p.Draft != nil:
+					p.Draft(*e.Request, p.Desk, func() {})
 				case e.Request != nil:
 					approvals.RequestCard(*e.Request, p.Desk, false, func() {})
 				case e.Question != nil:

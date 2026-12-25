@@ -41,7 +41,7 @@ type Stage struct {
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
-	Draft func(r approvals.Request)
+	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Inset 是内容离两边多远，0 是平常的。Paper 是底色，nil 是对话的那张纸。
 	Inset float32
 	Paper func() s.Color
@@ -244,7 +244,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 					activity(l, *e.Activity, t.still)
 				case Approval:
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
-						v.Draft(*e.Request)
+						v.Draft(*e.Request, v.Desk, t.still)
 						return
 					}
 					approvals.RequestCard(*e.Request, v.Desk, fresh, t.still)

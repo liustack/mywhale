@@ -158,6 +158,9 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	})
 }
 
+// ChangePart 是别的卡片里的一处改动，start 是一开始就摊开。
+func ChangePart(c Change, start bool, still func()) { change(c, start, still) }
+
 // change 是一个要改的文件：一行名字和增减，点开看改了什么。红绿底铺满卡片左右。
 func change(c Change, start bool, still func()) {
 	d := diffOf(c)
