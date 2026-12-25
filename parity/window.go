@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"os"
@@ -176,6 +177,21 @@ func (w *window) shoot() (*measure.Shot, error) {
 		return nil, err
 	}
 	return measure.Load(path)
+}
+
+// cast photographs the window with its shadow, clear where neither is.
+func (w *window) cast() (image.Image, error) {
+	path := w.b.tool("cast.png")
+	if err := command("screencapture", "-x", "-l", w.id, path); err != nil {
+		return nil, err
+	}
+	defer os.Remove(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return png.Decode(f)
 }
 
 // film records the window while act runs, and returns its frames, timed from
