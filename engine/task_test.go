@@ -359,13 +359,6 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 			if !refused || !strings.Contains(answer, "folder_request") {
 				t.Errorf("working in a folder it may not touch: %s", answer)
 			}
-			// Its own folder is open to the chat, but dsh lets a session write
-			// where it runs, and the task runs further down.
-			own := filepath.Join(w.Dir, "whales", "1")
-			answer, refused = turn.Ours("task_start", args{"title": "零", "brief": "x", "folder": own})
-			if !refused || !strings.Contains(answer, "Leave folder out") {
-				t.Errorf("working in the folder of the chat: %s", answer)
-			}
 			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x", "folder": mine}); refused {
 				t.Error(answer)
 			}
@@ -376,8 +369,10 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 		if len(all) != 1 || all[0].Title != "二" || all[0].WorkDir != mine {
 			t.Errorf("tasks: %+v", all)
 		}
-		// dsh only finds what is always in view from below the whale's folder.
-		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1", "tasks", "1") {
+		// dsh lets a session write where it runs and in the folders the user
+		// gave, and the whale's own is not among those: running further down,
+		// a task would have to ask for each file there.
+		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1") {
 			t.Errorf("it runs in %s", dir)
 		}
 		contains(t, "the brief", w.Dsh.TaskChat(id)[0].Text, mine, "absolute paths")

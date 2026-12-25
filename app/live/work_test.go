@@ -101,8 +101,8 @@ func TestTaskFromStartToEnd(t *testing.T) {
 		if got.Phase != tasks.AwaitingApproval || len(got.Requests) != 1 || got.Requests[0].Commands[0] != "make" {
 			t.Fatalf("等你批准时是 %+v", got)
 		}
-		if got.Requests[0].Dir == "它自己的文件夹" {
-			t.Error("长活在自己的文件夹里跑，卡片却说是鲸鱼的文件夹")
+		if got := got.Requests[0].Dir; got != "它自己的文件夹" {
+			t.Errorf("长活也在鲸鱼的文件夹里跑，卡片却说 %q", got)
 		}
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].In != k.ID || items[0].Entry != got.Card || !reflect.DeepEqual(*items[0].Request, got.Requests[0]) {

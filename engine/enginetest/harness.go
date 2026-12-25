@@ -71,12 +71,12 @@ func (d *Disk) remember(session, text string) int64 {
 	return d.seq
 }
 
-// place is what a session was opened with. aside is one that does not work
-// where its whale lives, which makes it a long task.
-type place struct {
-	preset, dir string
-	aside       bool
-}
+// place is what a session was opened with.
+type place struct{ preset, dir string }
+
+// aside says whether a session does a long task, which it is told in front of
+// its first message. mu is held.
+func (d *Disk) aside(session string) bool { return d.tasks[session] != 0 }
 
 func NewDisk() *Disk {
 	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]remark{}}
@@ -310,7 +310,7 @@ func (h *Harness) told(whaleID int64, aside bool) []engine.Prompt {
 	defer h.disk.mu.Unlock()
 	return slices.DeleteFunc(all, func(p engine.Prompt) bool {
 		s := h.disk.sessions[p.Session]
-		return p.Text == engine.TidyText || s.preset != preset(whaleID) || s.aside != aside
+		return p.Text == engine.TidyText || s.preset != preset(whaleID) || h.disk.aside(p.Session) != aside
 	})
 }
 
@@ -607,7 +607,7 @@ func (h *Harness) place(name, dir string) place {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		h.t.Errorf("dsh: %s is to work in %s: %v", name, dir, err)
 	}
-	return place{preset: name, dir: dir, aside: dir != p.Dir}
+	return place{preset: name, dir: dir}
 }
 
 func (h *Harness) CloseSession(_ context.Context, id string) error {
@@ -724,6 +724,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	if s.taken[p.RequestID].IsZero() {
 		s.taken[p.RequestID] = time.Now()
 	}
+	if m := taskNumber.FindStringSubmatch(p.Text); m != nil {
+		h.disk.tasks[s.id], _ = strconv.ParseInt(m[1], 10, 64)
+	}
 	h.disk.mu.Unlock()
 	if known {
 		return lost, nil
@@ -774,13 +777,11 @@ func (h *Harness) advance(s *session) {
 
 // scene picks what the whale does with a message. mu is held.
 func (h *Harness) scene(s *session, p engine.Prompt) Scene {
-	if m := taskNumber.FindStringSubmatch(p.Text); s.aside && m != nil {
-		h.disk.mu.Lock()
-		h.disk.tasks[s.id], _ = strconv.ParseInt(m[1], 10, 64)
-		h.disk.mu.Unlock()
-	}
+	h.disk.mu.Lock()
+	aside := h.disk.aside(s.id)
+	h.disk.mu.Unlock()
 	lined := h.scenes
-	if s.aside {
+	if aside {
 		lined = h.tasks
 	}
 	if p.Text == engine.TidyText {
@@ -793,7 +794,7 @@ func (h *Harness) scene(s *session, p engine.Prompt) Scene {
 		lined[s.preset] = next[1:]
 		return next[0]
 	}
-	if s.aside {
+	if aside {
 		return func(t *Turn) { t.Done("做好了") }
 	}
 	return func(t *Turn) { t.Say("ok") }
@@ -850,7 +851,7 @@ func (h *Harness) begin(s *session, o opening) *Turn {
 }
 
 // taskNumber finds the number a long task is told that it has.
-var taskNumber = regexp.MustCompile(`long task #(\d+)`)
+var taskNumber = regexp.MustCompile(`You are working on long task #(\d+)`)
 
 // Begin has dsh start a turn in a whale's chat by itself, as it does when a
 // command in the background ends.
@@ -863,7 +864,10 @@ func (h *Harness) begins(whaleID int64, aside bool, scene Scene) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, s := range h.open {
-		if s.preset == preset(whaleID) && s.aside == aside && s.turn == nil {
+		h.disk.mu.Lock()
+		same := h.disk.aside(s.id) == aside
+		h.disk.mu.Unlock()
+		if s.preset == preset(whaleID) && same && s.turn == nil {
 			h.begin(s, opening{prompt: engine.Prompt{Session: s.id}, scene: scene})
 			return
 		}

@@ -30,7 +30,7 @@ type work struct {
 	run      int64 // of a routine, 0 for none
 	handoff  int64 // the request of another whale it is done for
 	limit    int64
-	dir      string // its own, where the session runs
+	dir      string // its own, for what it makes
 	folder   string // what it is about when that is elsewhere, or empty
 	title    string
 	brief    string
@@ -253,9 +253,8 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 	return k, nil
 }
 
-// taskDir is where the session of a task runs, whatever folder it is about. It
-// is below the folder of the whale, as dsh only finds what is always in view
-// from there.
+// taskDir is where a task puts what it makes when it is about no folder in
+// particular. The session runs in the folder of the whale around it.
 func (e *Engine) taskDir(k task.Task) string {
 	return filepath.Join(e.whaleDir(k.WhaleID), "tasks", fmt.Sprint(k.ID))
 }
@@ -294,7 +293,7 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 // brief gathers what a session needs to know of the task it works on.
 func (c *conversation) brief() (TaskBrief, error) {
 	ctx, k := c.e.ctx, c.work
-	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Folder: k.folder, Note: k.note, Run: k.why}
+	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder, Note: k.note, Run: k.why}
 	said, err := c.e.whales.Before(ctx, c.whale, k.card, 0, 200)
 	if err != nil {
 		return b, err

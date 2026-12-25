@@ -205,7 +205,7 @@ func workAway(t *testing.T, r *realDSH, c *dsh.Client, fake *fakeDeepSeek) []str
 	if err != nil {
 		t.Fatal(err)
 	}
-	brief := engine.TaskText(engine.TaskBrief{ID: 1, Title: "整理发票", Brief: "把发票归好", Dir: dir}, time.UTC)
+	brief := engine.TaskText(engine.TaskBrief{ID: 1, Title: "整理发票", Brief: "把发票归好", Dir: dir, Home: dir}, time.UTC)
 	id, err := s.Send(realContext(t), dsh.Prompt{Text: brief, Files: []dsh.File{{Name: "bill.txt", Data: []byte("sent-by-the-user")}}})
 	if err != nil {
 		t.Fatal(err)

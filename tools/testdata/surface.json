@@ -1,5 +1,5 @@
 {
-  "fingerprint": "fd282bb64bc90c47e524648d97239ad131585e9ffe09fcfbb558534567bd916b",
+  "fingerprint": "b5cacd389979e4bbf0f4f1925a7e3981330bc96bb48e60ab7d142d49e2dac762",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -615,7 +615,7 @@
             "type": "string"
           },
           "folder": {
-            "description": "Absolute path of the folder to work in. Leave out for a new folder of its own below yours, which is also right for work in your own folder. It can read yours but not write there, so do not ask for that in the brief.",
+            "description": "Absolute path of the folder to work in. Leave out to work in a folder of its own.",
             "maxLength": 1024,
             "type": "string"
           },

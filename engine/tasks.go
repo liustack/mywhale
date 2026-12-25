@@ -340,21 +340,11 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	return toolTask(k, 0), err
 }
 
-// mayWorkIn refuses a folder a long task of the whale may not write to. That
-// goes for the folder the whale has its chat in too: dsh lets a session write
-// where it runs, and a task runs in a folder of its own further down. Every
-// file would have to be approved by itself.
+// mayWorkIn refuses a folder the whale may not write to.
 func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) error {
 	real, err := realFolder(folder)
 	if err != nil {
 		return refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
-	}
-	w, err := e.whales.Whale(ctx, whaleID)
-	if err != nil {
-		return err
-	}
-	if own, err := realFolder(e.whaleDir(whaleID)); err == nil && within(real, own) && w.Permission != whale.PermissionFull {
-		return refuse("A long task cannot write to %s, it gets a folder of its own below yours. Leave folder out, and do not tell it in the brief to write there. It can read what is in yours.", folder)
 	}
 	ok, err := e.canWrite(ctx, whaleID, real)
 	if err != nil || ok {
