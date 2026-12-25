@@ -208,6 +208,8 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Keeper, 9*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskSpent})
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskAsking})
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "电脑睡着时错过了 2 次，已补看 1 次"})
+	add(Keeper, 3*time.Hour, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 604, Whale: Keeper, Title: "删掉一些文件，具体是哪些要看命令", Loses: true, Why: "磁盘只剩 2 GB，今晚的构建放不下。清单里是没人再用的旧版本", Dir: "~/项目/航海图",
+		Commands: []string{"while read -r old; do rm -rf \"releases/$old\"; done < 旧版本.txt"}, Verdict: approvals.Pending, At: ago(3 * time.Hour)}})
 }
 
 func (w *World) seedShelves(ago func(time.Duration) time.Time) {

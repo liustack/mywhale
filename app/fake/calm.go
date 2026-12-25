@@ -100,7 +100,7 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 		}
 	}
 
-	w.talks[Keeper] = slices.DeleteFunc(w.talks[Keeper], func(e chat.Entry) bool { return e.Kind == chat.Task || e.Kind == chat.Notice })
+	w.talks[Keeper] = slices.DeleteFunc(w.talks[Keeper], func(e chat.Entry) bool { return e.Kind != chat.User && e.Kind != chat.Whale })
 	add(Keeper, 4*time.Hour, chat.Entry{Kind: chat.Whale, Text: "昨晚 6 次构建都过了，最慢的一次 12 分钟。"})
 
 	w.tasks = slices.DeleteFunc(w.tasks, func(t tasks.Task) bool { return t.ID != TaskSurvey && t.ID != TaskRelease && t.ID != TaskClaimed })
