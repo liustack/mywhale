@@ -1,5 +1,7 @@
 ---
 summary: '提交前跑什么，测试怎么写，假的 dsh 和真的 dsh 各测什么，界面怎么测，每一期的回归清单'
+audience: dev
+order: 7
 read_when:
   - 写测试之前
   - 提交之前
