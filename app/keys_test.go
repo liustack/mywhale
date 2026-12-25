@@ -563,8 +563,8 @@ func TestTextSizeIsAlsoInSettings(t *testing.T) {
 	if err := sheet.Click("大"); err != nil {
 		t.Fatal(err)
 	}
-	if got := d.win.Text.Peek(); got != 16 {
-		t.Errorf("选了大，正文应当是 16，得到 %v", got)
+	if got := d.win.Text.Peek(); got != 15 {
+		t.Errorf("选了大，正文应当是 15，得到 %v", got)
 	}
 	d.Key(ui.Cmd, ui.Key0)
 	sheet.Advance(settle)

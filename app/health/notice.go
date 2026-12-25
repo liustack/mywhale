@@ -44,7 +44,7 @@ func Banner(p Problem, m Monitor) {
 	row.Children(func() {
 		kit.Icon(w.icon, theme.IconBar, ink)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(w.title).Style(theme.Strong)
+			ui.Text(w.title).Style(theme.Item)
 			ui.Text(w.detail).Style(theme.Small)
 		})
 		fix(m, p, kit.Button(w.next, kit.Plain, nil))

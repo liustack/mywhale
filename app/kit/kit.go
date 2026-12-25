@@ -131,7 +131,7 @@ func Count[V ui.StringValue](n V, waiting bool) ui.Element {
 	if waiting {
 		bg, ink = theme.BuoyFill, theme.OnFill
 	}
-	return ui.Text(n).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Semibold), s.TextColor(ink), s.Background(bg),
+	return ui.Text(n).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Medium), s.TextColor(ink), s.Background(bg),
 		s.Radius(theme.RadiusRound), s.Padding(1.5, 6), s.MinWidth(18), s.TextAlign(s.Center), theme.Figures, s.Shrink(0))
 }
 
@@ -234,7 +234,7 @@ func Toasts(place s.Attr) {
 			})
 			if t.Action != "" {
 				t.ActionButton().Style(s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.MD+theme.Hair), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(theme.Pressed), s.Hover(s.Background(theme.Chosen)), Tactile).
-					Children(func() { ui.Text(t.Action).Style(theme.Label, s.FontWeight(s.Medium)) })
+					Children(func() { ui.Text(t.Action).Style(theme.Item) })
 			}
 		})
 	})
@@ -274,7 +274,7 @@ func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 func Blank(icon, title, detail string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM)).Children(func() {
 		Icon(icon, theme.IconHero, theme.Tertiary)
-		ui.Text(title).Style(theme.Title, s.TextColor(theme.Secondary))
+		ui.Text(title).Style(theme.Label, s.TextColor(theme.Secondary))
 		if detail != "" {
 			ui.Text(detail).Style(theme.Small, s.TextAlign(s.Center))
 		}

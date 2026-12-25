@@ -22,7 +22,7 @@ func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 	kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 			kit.Icon(sign(r), theme.IconBar, theme.Buoy)
-			ui.Text(r.Title).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+			ui.Text(r.Title).Style(theme.Item, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 			where(r.Dir)
 		})
 		if r.Why != "" {
@@ -77,7 +77,7 @@ func opaque() {
 	kit.Inset(func() {
 		ui.Row().Style(s.Gap(theme.MD), s.Padding(theme.MD), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(s.Gap(theme.Hair), s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text("看不到它具体要做什么").Style(theme.Label, s.FontWeight(s.Medium))
+				ui.Text("看不到它具体要做什么").Style(theme.Item)
 				ui.Text("拿不准就拒绝，再问它打算做什么。").Style(theme.Small)
 			})
 		})
@@ -98,7 +98,7 @@ func settled(r Request, fresh bool) {
 		} else {
 			kit.Icon(icon, theme.IconBar, ink)
 		}
-		ui.Text(word).Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
+		ui.Text(word).Style(theme.Small, s.Shrink(0))
 		ui.Text(r.Title).Style(theme.Small, theme.OneLine)
 	})
 }
@@ -168,7 +168,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Control))).Children(func() {
 			kit.Tick(theme.IconBar, theme.Moss, fresh)
 			ui.Text(q.Ask).Style(theme.Small, theme.OneLine, s.Shrink(1))
-			ui.Text(reply).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine)
+			ui.Text(reply).Style(theme.Small, s.TextColor(theme.Text), theme.OneLine)
 		})
 		return
 	}
@@ -176,7 +176,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 	kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 			kit.Icon("questionmark.bubble", theme.IconBar, theme.Buoy)
-			ui.Text(q.Ask).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+			ui.Text(q.Ask).Style(theme.Item, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 		})
 		kit.Inset(func() {
 			for i, o := range q.Options {
@@ -186,7 +186,7 @@ func QuestionCard(q Question, desk Desk, fresh bool) {
 				line.Children(func() {
 					ui.Text(strconv.Itoa(i+1)).Style(theme.Caption, theme.Figures, s.Width(theme.MD), s.TextAlign(s.Center), s.Shrink(0)).AccessHidden(true)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-						ui.Text(o.Title).Style(theme.Label, s.FontWeight(s.Medium))
+						ui.Text(o.Title).Style(theme.Label)
 						ui.Text(o.Detail).Style(theme.Small)
 					})
 				})

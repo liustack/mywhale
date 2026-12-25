@@ -21,7 +21,7 @@ func TestLook(t *testing.T) {
 	}{
 		"main":     {},
 		"approval": {saved: app.Saved{Whale: fake.Writer}},
-		"largest":  {saved: app.Saved{TextSize: 21}},
+		"largest":  {saved: app.Saved{TextSize: 20}},
 		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
 		"tray":     {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
 	}

@@ -266,7 +266,7 @@ func (w *Window) tray() {
 				kit.Icon(icon, theme.IconBar, ink)
 			})
 		})
-		ui.Text("等你处理").Style(theme.Strong, s.Grow(1))
+		ui.Text("等你处理").Style(theme.Item, s.Grow(1))
 		ui.Show(func() bool { return n() > 0 }, func() { kit.Count(func() string { return kit.Count1(n()) }, true) })
 	})
 }
@@ -302,7 +302,7 @@ func (w *Window) center(left, right *panel) {
 				s.Background(theme.AccentWash), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
 				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Composer)), s.Padding(0, theme.XL, 0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Background(theme.Raised)).Children(func() {
 					kit.Icon("paperclip", theme.IconBar, theme.Accent)
-					ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Strong)
+					ui.Text(func() string { return "放开就给" + w.Roster.Find(w.whale.Get()).Name }).Style(theme.Item)
 				})
 			})
 		})
@@ -434,7 +434,7 @@ func (w *Window) title() {
 		if who.ID == 0 {
 			ui.Row().Style(row).Children(func() {
 				kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text)
-				ui.Text("等你处理").Style(theme.Title, theme.OneLine).Role(ui.RoleHeading)
+				ui.Text("等你处理").Style(theme.Strong, theme.OneLine).Role(ui.RoleHeading)
 			})
 			return
 		}

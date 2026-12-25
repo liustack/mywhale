@@ -303,7 +303,7 @@ func fileChip(name, detail string) ui.Element {
 	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Composer)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MaxWidth(theme.Thumb*1.4)).Children(func() {
 		kit.Icon(FileIcon(name), theme.IconBar, theme.Secondary)
 		ui.Column().Style(s.MinWidth(0)).Children(func() {
-			ui.Text(name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), theme.OneLine).TruncateMiddle()
+			ui.Text(name).Style(theme.Small, s.TextColor(theme.Text), theme.OneLine).TruncateMiddle()
 			ui.Text(detail).Style(theme.Caption, theme.Figures, theme.OneLine)
 		})
 	})
@@ -356,7 +356,7 @@ const ran = "运行"
 func step(st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
-			ui.Text(st.Verb).Style(theme.Small, s.FontWeight(s.Medium), s.Shrink(0))
+			ui.Text(st.Verb).Style(theme.Small, s.Shrink(0))
 			as := theme.Name
 			if st.Verb == ran {
 				as = theme.Code
@@ -450,7 +450,7 @@ func (v *Stage) file(t *Thread, f artifacts.File) {
 	card.Children(func() {
 		artifacts.Thumb(FileIcon(f.Name))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(f.Name).Style(theme.Label, s.FontWeight(s.Medium), theme.OneLine)
+			ui.Text(f.Name).Style(theme.Label, theme.OneLine)
 			ui.Text(kit.Bytes(f.Size)+"　"+f.Path).Style(theme.Caption, theme.Figures, theme.OneLine)
 		})
 	})

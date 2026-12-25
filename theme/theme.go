@@ -76,19 +76,19 @@ var (
 	FoundWash    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34))   // 找到的字，和系统一样是黄的
 )
 
-// 字号。对话正文比控件大一号，读得久。
+// 字号，照系统的文字样式：正文和控件一样大，「信息」里的字也是这么大。
 const (
 	SizeCaption float32 = 11
 	SizeSmall   float32 = 12
 	SizeLabel   float32 = 13
-	SizeBody    float32 = 14
+	SizeBody    float32 = 13
 	SizeTitle   float32 = 15
 	SizeHero    float32 = 22
 )
 
 // TextSizes 是对话正文能选的几档字号，中间那档 SizeBody 是标准。
 // 别的字、装字的行、图标按同样的比例跟着变，边距不变。
-var TextSizes = []float32{13, SizeBody, 16, 18, 21}
+var TextSizes = []float32{12, SizeBody, 15, 17, 20}
 
 // Ratio 是这个窗口的字比标准大几倍。
 func Ratio() float32 { return ui.Current().Theme().FontSize / SizeBody }
@@ -99,23 +99,27 @@ func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() }
 // CodeFont 是代码内容的字体，全应用只在这里定。别的字都用系统的无衬线字体。
 const CodeFont = "monospace"
 
-// 文字样式。
+// 文字样式。半粗只给真正的标题。一行里的名字用常规或中等，层级靠颜色和间距，不靠加粗加大：苹方的半粗很重，满屏都是就显得粗笨。
 var (
-	Caption = s.Of(s.FontSize(Pt(SizeCaption)), s.TextColor(Tertiary))
-	Small   = s.Of(s.FontSize(Pt(SizeSmall)), s.TextColor(Secondary))
-	Label   = s.Of(s.FontSize(Pt(SizeLabel)), s.TextColor(Text))
-	Strong  = s.Of(s.FontSize(Pt(SizeLabel)), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Caption = s.Of(s.FontSize(Pt(SizeCaption)), s.LineHeight(LabelLeading), s.TextColor(Tertiary))
+	Small   = s.Of(s.FontSize(Pt(SizeSmall)), s.LineHeight(LabelLeading), s.TextColor(Secondary))
+	Label   = s.Of(s.FontSize(Pt(SizeLabel)), s.LineHeight(LabelLeading), s.TextColor(Text))
+	Item    = s.Of(Label, s.FontWeight(s.Medium)) // 列表里的名字、卡片的题目
+	Strong  = s.Of(s.FontSize(Pt(SizeLabel)), s.LineHeight(LabelLeading), s.FontWeight(s.Semibold), s.TextColor(Text))
 	Body    = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(BodyLeading), s.TextColor(Text))
-	Title   = s.Of(s.FontSize(Pt(SizeTitle)), s.FontWeight(s.Semibold), s.TextColor(Text))
-	Hero    = s.Of(s.FontSize(Pt(SizeHero)), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
-	Name    = s.Of(s.FontSize(Pt(SizeLabel)), s.TextColor(Text), Figures)          // 文件名、路径、增减的数：是标签，不是代码
-	Code    = s.Of(s.Font(CodeFont), s.FontSize(Pt(SizeSmall)), s.TextColor(Text)) // 代码行、命令行、命令吐出来的字
-	Figures = s.FontFeatures("tnum")                                               // 数字等宽，变的时候不跳
+	Title   = s.Of(s.FontSize(Pt(SizeTitle)), s.LineHeight(LabelLeading), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Hero    = s.Of(s.FontSize(Pt(SizeHero)), s.LineHeight(LabelLeading), s.FontWeight(s.Semibold), s.TextColor(Text))
+	Name    = s.Of(s.FontSize(Pt(SizeLabel)), s.LineHeight(LabelLeading), s.TextColor(Text), Figures) // 文件名、路径、增减的数：是标签，不是代码
+	Code    = s.Of(s.Font(CodeFont), s.FontSize(Pt(SizeSmall)), s.TextColor(Text))                    // 代码行、命令行、命令吐出来的字
+	Figures = s.FontFeatures("tnum")                                                                  // 数字等宽，变的时候不跳
 	OneLine = s.SingleLine(true)
 )
 
-// BodyLeading 是正文行高，是字体自身行高的倍数。
-const BodyLeading float32 = 1.32
+// 行高，是字体自身行高的倍数，量的是系统：13 号字的标签一行 16，成段的话用系统的宽松行距，一行 18。
+const (
+	LabelLeading float32 = 1.045
+	BodyLeading  float32 = 1.176
+)
 
 // CodeLeading 是代码和差异的行高，也是倍数。
 const CodeLeading float32 = 1.5
@@ -166,7 +170,7 @@ const (
 
 	BarHeight    float32 = 52  // 工具栏，和红绿灯同一条中线
 	BarTitle     float32 = 44  // 工具栏上的标题
-	Column       float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
+	Column       float32 = 640 // 对话一行最宽，再宽眼睛找不到下一行
 	BubbleShare  float32 = 78  // 你的话最宽占这一栏的百分之几
 	RowHeight    float32 = 56
 	RowInset     float32 = 10
@@ -191,7 +195,7 @@ const (
 	StopSquare   float32 = 10
 	ToggleWidth  float32 = 30
 	ToggleHeight float32 = 18
-	FieldInset   float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
+	FieldInset   float32 = 6 // 输入框文字离上下边，让一行时正好和按钮居中
 	TrayThumb    float32 = 48
 	Latest       float32 = 34
 	Thumb        float32 = 220 // 图片附件最长的一边

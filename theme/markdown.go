@@ -35,11 +35,11 @@ func Markdown() *markdown.Theme {
 	return &markdown.Theme{
 		CodeFont: CodeFont, LineHeight: BodyLeading, CodeLineHeight: 1.36,
 		Text: Text, Muted: Secondary, Link: Accent, Strong: Text, StrongWeight: s.Semibold,
-		Code: Text, CodeBackground: Sheet, CodeSize: 0.88, InlineCodeSize: 0.9, InlineCodePadding: 0.28,
+		Code: Text, CodeBackground: Sheet, CodeSize: 0.92, InlineCodeSize: 0.92, InlineCodePadding: 0.28,
 		BlockSpacing: 0.72, ItemSpacing: 0.3, ListIndent: 1.5,
 		Headings: [6]markdown.HeadingStyle{
-			{Size: 1.36, Weight: s.Semibold, Top: 1.3, Bottom: 0.5}, {Size: 1.2, Weight: s.Semibold, Top: 1.2, Bottom: 0.45},
-			{Size: 1.07, Weight: s.Semibold, Top: 1, Bottom: 0.4}, {Size: 1, Weight: s.Semibold, Top: 0.9, Bottom: 0.35},
+			{Size: 1.31, Weight: s.Semibold, Top: 1.3, Bottom: 0.5}, {Size: 1.15, Weight: s.Semibold, Top: 1.2, Bottom: 0.45},
+			{Size: 1, Weight: s.Semibold, Top: 1, Bottom: 0.4}, {Size: 1, Weight: s.Semibold, Top: 0.9, Bottom: 0.35},
 			{Size: 1, Weight: s.Semibold, Top: 0.9, Bottom: 0.35}, {Size: 1, Weight: s.Medium, Top: 0.9, Bottom: 0.35},
 		},
 		QuoteBar: Line, QuoteText: Secondary, QuoteBarWidth: 2, Rule: Line,

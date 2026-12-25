@@ -92,7 +92,7 @@ func (r *Roster) row(k *ui.Memo[Whale]) {
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
-				ui.Text(func() string { return k.Get().Name }).Style(theme.Strong, theme.OneLine, s.MinWidth(0))
+				ui.Text(func() string { return k.Get().Name }).Style(theme.Item, theme.OneLine, s.MinWidth(0))
 				ui.Show(func() bool { return k.Get().Pinned && !k.Get().Main }, func() { kit.Icon("pin.fill", theme.IconTick, theme.Tertiary) })
 				ui.Spacer()
 				ui.Text(func() string { return kit.When(k.Get().LastAt, r.Now()) }).Style(theme.Caption, theme.Figures, theme.OneLine, s.Shrink(0))

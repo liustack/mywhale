@@ -67,7 +67,7 @@ func Badge(p Phase) {
 		if p == Running || p == Claimed || p == Stopped {
 			word = theme.Secondary
 		}
-		ui.Text(Word(p)).Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.FontWeight(s.Medium), s.TextColor(word), theme.OneLine)
+		ui.Text(Word(p)).Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.TextColor(word), theme.OneLine)
 	})
 }
 
@@ -90,7 +90,7 @@ func Card(task func() Task, board Board, now func() time.Time) {
 	c := kit.Card(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 			kit.Icon(kit.Task, theme.IconBar, theme.Secondary)
-			ui.Text(func() string { return task().Title }).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+			ui.Text(func() string { return task().Title }).Style(theme.Item, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 			ui.DynamicOn(phase.Get, Badge)
 		})
 		ui.DynamicOn(phase.Get, func(p Phase) {
