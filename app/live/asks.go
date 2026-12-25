@@ -98,6 +98,9 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			r.Why = strings.TrimSpace(r.Why + "\n批准以后，这一步不受文件夹限制。")
 		}
 	}
+	if a.Note != "" {
+		r.Why = strings.TrimSpace(r.Why + "\n" + a.Note)
+	}
 	home := l.dirOf(a.WhaleID)
 	var args map[string]json.RawMessage
 	if !a.Unseen && json.Unmarshal(a.Args, &args) != nil {
@@ -180,6 +183,15 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 				}
 			}
 		}
+	case engine.AskFolder:
+		r.Title = "改一个文件夹里的东西"
+		take("path", &path)
+		r.Dir = l.short(path)
+	case engine.AskNewWhale:
+		var name, duty string
+		take("name", &name)
+		take("duty", &duty) // 就是理由那一段
+		r.Title = "新建一头鲸鱼：" + name
 	default:
 		_, name := deedOf(a.Tool, "", nil)
 		r.Title = "用 " + cmp.Or(name, a.Tool)

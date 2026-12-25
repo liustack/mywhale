@@ -19,6 +19,7 @@ import (
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/tools"
 )
 
 const reason = "escalate sandbox to danger-full-access: "
@@ -106,6 +107,48 @@ func TestApprovalShowsTheFiles(t *testing.T) {
 				t.Errorf("%s %s\n得到 %q %+v 原文 %q", c.tool, c.args, q.Title, q.Changes, q.Raw)
 			}
 			r.must(r.sv.Desk.Deny(q.ID))
+		}
+	})
+}
+
+// 要文件夹和要新鲸鱼的卡片，说得清同意了会怎样。
+func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		r.must(err)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票在那里"})
+			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管发票"})
+		})
+		r.send(id, "整理发票")
+		items := r.sv.Pending.Items()
+		if len(items) != 2 {
+			t.Fatalf("等你处理的有 %d 件", len(items))
+		}
+		folder, whale := items[0].Request, items[1].Request
+		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Why != "发票在那里\n同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
+			t.Errorf("要文件夹的卡片是 %+v", folder)
+		}
+		if whale.Title != "新建一头鲸鱼：阿白" || whale.Why != "管发票" || whale.Raw != "" {
+			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
+		}
+	})
+}
+
+// 自家的工具都有说法，不把工具名甩给用户。
+func TestOurToolsHaveWords(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			for _, name := range tools.Names() {
+				t.Use("mcp__mywhale__"+name, "{}", "")
+			}
+		})
+		r.send(id, "都来一遍")
+		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "mcp__") {
+			t.Errorf("对话是\n%s", got)
 		}
 	})
 }

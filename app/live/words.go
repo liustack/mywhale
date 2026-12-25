@@ -26,6 +26,11 @@ var verbs = map[string]string{
 	"job_output": "看后台命令", "job_list": "看后台命令", "job_kill": "停后台命令",
 	ours + "memory_search": "查记忆", ours + "memory_write": "记", ours + "memory_update": "改记忆",
 	ours + "history_search": "翻旧话", ours + "history_read": "翻旧话",
+	ours + "task_start": "开始长活", ours + "task_list": "看手上的长活", ours + "task_progress": "说到哪一步了", ours + "task_finish": "收尾",
+	ours + "routine_create": "定例行任务", ours + "routine_list": "看例行任务", ours + "routine_update": "改例行任务",
+	ours + "routine_run_now": "现在就跑例行任务", ours + "routine_delete": "删例行任务",
+	ours + "whale_list": "看有哪些鲸鱼", ours + "whale_ask": "问别的鲸鱼", ours + "whale_propose": "提议新建鲸鱼",
+	ours + "present": "交出文件", ours + "folder_request": "要一个文件夹",
 }
 
 // deedOf 是一步工具动作的说法。不认识的工具照它的名字说，不猜。
