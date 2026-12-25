@@ -16,13 +16,13 @@ import (
 )
 
 // searchTokenizer is the tokenizer of message_search.
-const searchTokenizer = "chinese1"
+const searchTokenizer = "chinese1 camelcase"
 
 // snippetRunes is about how long the text shown with a result is.
 const snippetRunes = 80
 
-// searchMigration is on its own: the index will be made again when the
-// tokenizer gets new options. What it covers is what the view gives, so that
+// searchMigration is on its own: the index is made again when the tokenizer
+// gets new options. What it covers is what the view gives, so that
 // a rebuild of the index reads the same messages as the triggers write: what
 // the user and the whales said and handed over, once it is finished.
 var searchMigration = db.Migration{ID: "whale/0004-search", Stmts: []string{
@@ -51,6 +51,15 @@ var searchMigration = db.Migration{ID: "whale/0004-search", Stmts: []string{
 		INSERT INTO message_search (rowid, body)
 			SELECT new.id, new.body WHERE new.state <> 'streaming';
 	END`,
+	`INSERT INTO message_search (message_search) VALUES ('rebuild')`,
+}}
+
+// camelCaseMigration makes the index again, so that the parts of a name in
+// camelCase are found too. The triggers stay as they are.
+var camelCaseMigration = db.Migration{ID: "whale/0009-search-camelcase", Stmts: []string{
+	`DROP TABLE message_search`,
+	`CREATE VIRTUAL TABLE message_search USING fts5(body,
+		content='searchable_messages', content_rowid='id', tokenize='chinese1 camelcase')`,
 	`INSERT INTO message_search (message_search) VALUES ('rebuild')`,
 }}
 
