@@ -106,15 +106,12 @@ func (k *Sockets) View() {
 	k.beat.Follow(k.rack.Watch)
 	own := []int64{BrowserID, ComputerID}
 	fresh := func() { k.form.fresh(0) }
-	kit.Shelf{
+	shelf := kit.Shelf{
 		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
 		All: func() []int64 { return append(slices.Clone(own), k.others()...) },
 		Rows: func() []int64 {
 			rows := append([]int64{ownHead}, own...)
-			if others := k.others(); len(others) > 0 {
-				rows = append(append(rows, joinedHead), others...)
-			}
-			return rows
+			return append(append(rows, joinedHead), k.others()...)
 		},
 		Head: func(id int64) bool { return id == ownHead || id == joinedHead },
 		Look: k.look, Menu: k.menu,
@@ -134,15 +131,13 @@ func (k *Sockets) View() {
 				k.open(id)
 			}
 		},
-		Foot: func() {
-			ui.Show(func() bool { return len(k.others()) == 0 }, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Start), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset), s.Shrink(0)).Children(func() {
-					ui.Text(locales.ConnectorsNoneDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
-					kit.Button(locales.ConnectorsNew(), kit.Plain, fresh)
-				})
-			})
-		},
-	}.View()
+		Tailed: func() bool { return len(k.others()) == 0 },
+	}
+	shelf.Tail = func() {
+		shelf.AddLine(locales.ConnectorsNew())
+		ui.Text(locales.ConnectorsNoneDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(theme.XS, theme.SidebarLead-theme.SidebarInset))
+	}
+	shelf.View()
 	k.form.dialog(func(id int64) { k.Show(At{ID: id}) })
 	kit.Dialog(k.doomed, theme.SheetWidth, k.farewell)
 }

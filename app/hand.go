@@ -145,19 +145,25 @@ func (w *Window) handPage(words handWords, create func(), now func() hand, icon 
 			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
 				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Block(locales.HandDrafts(), "", rows(drafts)) })
-				fresh := func() {
-					kit.Line(words.fresh, theme.Row, create, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+				// 两页都在最后留一行新建。有别的行就和它们一样高，没有就是一行占位的。
+				some := func() bool { return len(all()) > 0 }
+				list := func() {
+					rows(all)()
+					ui.DynamicOn(some, func(some bool) {
+						if some {
+							kit.Rule(theme.MD)
+							kit.AddLine(words.fresh, theme.RowTall, theme.MD, create)
+							return
+						}
+						kit.AddLine(words.fresh, theme.Row, theme.MD, create)
+					})
 				}
 				only := func() string { return locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name) }
 				if len(ui.Untrack(own)) > 0 { // 有没有自带的看是哪一页，不会变
 					kit.Block(locales.HandBuiltIn(), "", rows(own))
-					kit.Block(locales.HandConnected(), only(), func() {
-						rows(all)()
-						ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Rule(theme.MD) })
-						fresh()
-					})
+					kit.Block(locales.HandConnected(), only(), list)
 				} else {
-					ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Block("", only(), rows(all)) }, func() { kit.Group("", words.what, fresh) })
+					ui.Show(some, func() { kit.Block("", only(), list) }, func() { kit.Block("", words.what, list) })
 				}
 				ui.Show(func() bool { return len(now().strangers) > 0 }, func() {
 					kit.Block(locales.HandForeign(), locales.HandForeignDetail(), func() {

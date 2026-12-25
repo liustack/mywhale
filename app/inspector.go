@@ -1,8 +1,6 @@
 package app
 
 import (
-	"cmp"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
@@ -60,22 +58,16 @@ func (w *Window) inspector() {
 // goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。什么都接的那头没有这一组。
 func (w *Window) goal(id int64) {
 	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
-		empty := func() bool { return w.Roster.Find(id).Duty == "" }
-		words := func() string { return cmp.Or(w.Roster.Find(id).Duty, locales.InspectorJobEmpty()) }
+		duty := func() string { return w.Roster.Find(id).Duty }
 		kit.Block(locales.InspectorDuty(), "", func() {
-			kit.Line("", theme.Row, func() { w.editing.EditDuty(w.Roster.Peek(id)) }, func() {
-				kit.Renamed(ui.Text(words).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
-					if empty() {
-						return theme.Secondary
-					}
-					return theme.Label
-				})))
-			}).Label(func() string {
-				if empty() {
-					return words()
-				}
-				return locales.InspectorJob(words())
-			}).Tooltip(locales.InspectorJobEdit)
+			edit := func() { w.editing.EditDuty(w.Roster.Peek(id)) }
+			ui.Show(func() bool { return duty() == "" }, func() {
+				kit.AddLine(locales.InspectorJobEmpty(), theme.Row, theme.MD, edit)
+			}, func() {
+				kit.Line("", theme.Row, edit, func() {
+					kit.Renamed(ui.Text(duty).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0)))
+				}).Label(func() string { return locales.InspectorJob(duty()) }).Tooltip(locales.InspectorJobEdit)
+			})
 		})
 	})
 }

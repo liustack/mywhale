@@ -29,7 +29,10 @@ type Shelf struct {
 	Action func(id int64) // 右边那条工具栏的右端
 	Page   func(id int64)
 	Blank  func() // 一个都没有时右边画什么，总有的就是 nil
-	Foot   func() // 左边那一列的底下，没有就是 nil
+
+	// Tail 紧接在左边最后一行底下，Tailed 是这会儿有没有它。没有这回事就都是 nil。
+	Tail   func()
+	Tailed func() bool
 }
 
 // ShelfLook 是左边一行此刻的样子。State 是出了事才写的两三个字。
@@ -84,6 +87,11 @@ func (o Shelf) View() {
 	})
 }
 
+// AddLine 是左边那一列里新建一个的那行，写在 Tail 里：和别的行一样高，加号排在图标那一列。
+func (o Shelf) AddLine(label string) {
+	AddLine(label, o.High, theme.Lead, o.Fresh).Style(s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
+}
+
 // side 是左边那一列。选中的那行，键盘在这一列时是强调色底白字，在别处时是灰的。
 func (o Shelf) side(all func() []int64) {
 	active := ui.Current().WindowActive()
@@ -121,9 +129,14 @@ func (o Shelf) side(all func() []int64) {
 			}
 		}, func(a, b [2]any) bool { return a == b })
 		// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
-		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-		if o.Foot != nil {
-			o.Foot()
+		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
+			if o.Tailed != nil && o.Tailed() { // 列表只占它那几行，底下的才接得上
+				return s.Height(float32(len(rows.Get())) * o.High * theme.Ratio())
+			}
+			return s.Grow(1)
+		}))
+		if o.Tail != nil {
+			ui.Show(o.Tailed, o.Tail)
 		}
 	})
 }

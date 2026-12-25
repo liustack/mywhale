@@ -588,7 +588,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 				})
 			})
 			ui.Show(func() bool { return n() == 0 }, func() {
-				Line(more.Empty, theme.Row, more.Add, func() { ui.Text(more.Empty).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+				AddLine(more.Empty, theme.Row, theme.MD, more.Add)
 			})
 			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
 				Rule(theme.MD)
@@ -614,6 +614,18 @@ func BlockWith(title, under string, aside, fn func()) {
 // Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。鼠标停在上面不变色，按下去才变。
 func Line(label string, height float32, do func(), fn func()) ui.Element {
 	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height), s.Pressed(s.Background(theme.Fill))).Children(fn)
+}
+
+// AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：
+// 前面一个加号，字是正文的颜色，看得出能点。height 和同组别的行一样高。from 是同组的字从哪起，
+// 和 Rule 一样：theme.Lead 是行首有图标的，加号排在图标那一列。theme.MD 是没有图标的，加号贴着字的左边。
+func AddLine(label string, height, from float32, do func()) ui.Element {
+	plus := func() { Icon("plus", theme.IconBar, theme.Secondary) }
+	word := func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)) }
+	if from == theme.Lead {
+		return EntryButton(height, label, do, plus, word)
+	}
+	return Line(label, height, do, func() { plus(); word() })
 }
 
 // Still 是组里点不动的一行。

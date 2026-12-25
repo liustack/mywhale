@@ -96,9 +96,13 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 				})
 			})
 			if pick != nil {
-				ui.Show(some, func() { kit.Rule(theme.MD) })
-				kit.Line(locales.FoldersAdd(), theme.Row, choose, func() {
-					ui.Text(locales.FoldersAdd()).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
+				ui.DynamicOn(some, func(some bool) {
+					if some {
+						kit.Rule(theme.Lead)
+						kit.AddLine(locales.FoldersAdd(), theme.RowTall, theme.Lead, choose)
+						return
+					}
+					kit.AddLine(locales.FoldersAdd(), theme.Row, theme.Lead, choose)
 				})
 			}
 		})

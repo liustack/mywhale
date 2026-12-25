@@ -94,6 +94,8 @@ func controls() []control {
 		}},
 		{name: "EntryRadio", draw: button(func() ui.Element { return kit.EntryRadio(theme.Row, "挑一行", do, words("挑一个")) })},
 		{name: "Line", draw: button(func() ui.Element { return kit.Line("一行", theme.Row, do, words("右栏里的一行")) })},
+		{name: "AddLine", draw: button(func() ui.Element { return kit.AddLine("新建一样…", theme.Row, theme.MD, do) })},
+		{name: "AddLine", draw: button(func() ui.Element { return kit.AddLine("添加一样…", theme.Row, theme.Lead, do) })},
 		{name: "Still", inert: true, draw: button(func() ui.Element { return kit.Still(theme.Row, words("点不动的一行")) })},
 		{name: "Entry", inert: true, draw: button(func() ui.Element { return kit.Entry(theme.Row, do, words("卡片里的字")) })},
 		{name: "Head", inert: true, draw: button(func() ui.Element { return kit.Head("terminal", "标题", nil) })},
@@ -120,9 +122,9 @@ func controls() []control {
 		{name: "Meter", inert: true, draw: button(func() ui.Element { return kit.Meter(func() float64 { return 0.6 }) })},
 		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
+		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
-		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {
 			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.HeightLarge), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
 		})},

@@ -131,7 +131,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 			t.Errorf("一个都没接，没写「%s」：%q", want, d.Texts())
 		}
 	}
-	if d.HasText("接进来的") || d.HasText("它的工具") {
+	if d.HasText("它的工具") {
 		t.Errorf("一个都没接，多出了空的一组：%q", d.Texts())
 	}
 	d.Key(0, ui.KeyDown)
