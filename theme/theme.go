@@ -239,8 +239,7 @@ var (
 	Flip  = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
 	Glow  = spring(280, 0)    // 聚焦的那一圈收进来
 
-	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
-	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
+	Fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 )
 
 // SheetAway 是小窗口收回去要多久。收走时没人等它，匀着走，不像弹簧那样一下就没了大半。
