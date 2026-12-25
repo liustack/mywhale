@@ -1,0 +1,525 @@
+package live_test
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+const reason = "escalate sandbox to danger-full-access: "
+
+func TestApprovalIsShownWholeAndDecided(t *testing.T) {
+	for _, yes := range []bool{true, false} {
+		run(t, func(r *rig) {
+			id := r.NewWhale("小鲸", "")
+			v := r.watch(id, 100)
+			var told atomic.Int32
+			defer r.sv.Pending.Watch(func() { told.Add(1) })()
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				t.Do("bash", `{"description":"发版","command":"git push --tags","timeoutMs":3000,"run_in_background":true}`, reason+"要推标签")
+				t.Say("好。")
+			})
+			r.send(id, "发版")
+			v.want("你 sent: 发版", "在做: 等批准 运行 git push --tags", "审批 pending: 运行一条命令")
+			items := r.sv.Pending.Items()
+			if len(items) != 1 || items[0].Whale != id || items[0].Entry != v.all()[2].ID || told.Load() < 2 {
+				t.Fatalf("等你处理是 %+v，变化说了 %d 次", items, told.Load())
+			}
+			q := *items[0].Request
+			if !reflect.DeepEqual(q, *v.all()[2].Request) {
+				t.Errorf("两处看到的不一样：%+v 和 %+v", q, *v.all()[2].Request)
+			}
+			if !reflect.DeepEqual(q.Commands, []string{"git push --tags"}) || !strings.HasPrefix(q.Why, "要推标签") || q.Opaque || q.Dir != "它自己的文件夹" {
+				t.Errorf("卡片是 %+v", q)
+			}
+			if !strings.Contains(q.Raw, "run_in_background") || strings.Contains(q.Raw, "timeoutMs") {
+				t.Errorf("多出来的参数是 %q", q.Raw)
+			}
+			if all := r.sv.Whales.Whales(); all[0].Waiting != 1 || all[0].State != whales.Waiting {
+				t.Errorf("列表里是 %+v", all[0])
+			}
+			decide, step, card := r.sv.Desk.Approve, "做了: 运行 git push --tags", "审批 approved: 运行一条命令"
+			if !yes {
+				decide, step, card = r.sv.Desk.Deny, "做了: 跳过 运行 git push --tags", "审批 denied: 运行一条命令"
+			}
+			r.must(decide(q.ID))
+			v.want("你 sent: 发版", step, card, "它: 好。")
+			v.same(r, id)
+			if n := len(r.sv.Pending.Items()); n != 0 {
+				t.Errorf("还有 %d 件", n)
+			}
+			if err := decide(q.ID); err == nil || err.Error() != "已经定过了" {
+				t.Errorf("定第二次得到 %v", err)
+			}
+		})
+	}
+}
+
+func TestApprovalShowsTheFiles(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir := t.TempDir()
+		old := filepath.Join(dir, "a.txt")
+		if err := os.WriteFile(old, []byte("一\n二\n三\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		binary := filepath.Join(dir, "b.bin")
+		if err := os.WriteFile(binary, []byte{0, 1, 2}, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			tool, args string
+			title      string
+			changes    []approvals.Change
+			raw        string // 该在原文里的一段，空着就是不该有原文
+		}{
+			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, old), "写 a.txt", []approvals.Change{{Path: old, Before: "一\n二\n三\n", After: "新"}}, ""},
+			{"write", fmt.Sprintf(`{"file_path":"%s/c.txt","content":"新"}`, dir), "写 c.txt", []approvals.Change{{Path: dir + "/c.txt", After: "新", New: true}}, ""},
+			{"write", fmt.Sprintf(`{"file_path":%q,"content":"新"}`, binary), "写 b.bin", []approvals.Change{{Path: binary, After: "新"}}, "读不了它现在的内容"},
+			{"write", `{"file_path":"/x"}`, "写 x", nil, ""},
+			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"二","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "一\n二\n三\n", After: "一\n2\n三\n"}}, ""},
+			{"edit", fmt.Sprintf(`{"file_path":%q,"old_string":"没有","new_string":"2"}`, old), "改 a.txt", []approvals.Change{{Path: old, Before: "没有", After: "2"}}, ""},
+			{"apply_patch", fmt.Sprintf(`{"input":"*** Begin Patch\n*** Update File: %s\n@@\n 一\n-二\n+2\n*** Delete File: %s\n*** Add File: /n\n+好\n*** End Patch\n"}`, old, old), "改 3 个文件", []approvals.Change{
+				{Path: old, Before: "@@\n一\n二\n", After: "@@\n一\n2\n"}, {Path: old, Before: "一\n二\n三\n", Removed: true}, {Path: "/n", After: "好\n", New: true}}, ""},
+			{"apply_patch", `{"input":"看不懂的补丁"}`, "改 0 个文件", nil, "看不懂的补丁"},
+			{"schedule_create", `{"every":"1h"}`, "用 schedule_create", nil, `"every": "1h"`},
+		} {
+			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do(c.tool, c.args, "") })
+			r.send(id, "做")
+			q := r.sv.Pending.Items()[0].Request
+			if q.Title != c.title || !reflect.DeepEqual(q.Changes, c.changes) || !strings.Contains(q.Raw, c.raw) || (c.raw == "") != (q.Raw == "") {
+				t.Errorf("%s %s\n得到 %q %+v 原文 %q", c.tool, c.args, q.Title, q.Changes, q.Raw)
+			}
+			r.must(r.sv.Desk.Deny(q.ID))
+		}
+	})
+}
+
+// 看不到要做什么的，卡片上要说看不到。
+func TestUnseenApprovalSaysSo(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ask("别处的", "bash", "做点事") })
+		r.send(id, "做")
+		if q := r.sv.Pending.Items()[0].Request; !q.Opaque {
+			t.Errorf("得到 %+v", q)
+		}
+	})
+}
+
+func TestLapsedApprovalCanBeApprovedOnceMore(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		do := func(t *enginetest.Turn) { t.Do("bash", `{"command":"make"}`, "编译") }
+		r.Dsh.Play(id, do)
+		r.send(id, "编译")
+		r.Dsh.Crash()
+		r.Sleep(5 * time.Second)
+		card := v.all()[2].Request
+		if card.Verdict != approvals.Lapsed || !card.Again {
+			t.Fatalf("进程没了，卡片是 %+v", card)
+		}
+		r.Dsh.Play(id, do)
+		r.must(r.sv.Desk.Approve(card.ID))
+		r.Sleep(5 * time.Second)
+		if card = v.all()[2].Request; card.Verdict != approvals.Approved || card.Again {
+			t.Errorf("再批准以后卡片是 %+v", card)
+		}
+		got := strings.Join(v.lines(), "\n")
+		if !strings.Contains(got, "你批准过一模一样的动作，直接放行了：运行 make") {
+			t.Errorf("对话是\n%s", got)
+		}
+		v.same(r, id)
+	})
+}
+
+func TestQuestionIsAnsweredOrLapses(t *testing.T) {
+	ask := func(t *enginetest.Turn) {
+		t.Question(engine.Question{ID: "q", Text: "用哪个？", Choices: []engine.Choice{{Label: "甲", Detail: "快"}, {Label: "乙"}}})
+	}
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, ask, ask, ask)
+		r.send(id, "一")
+		v.want("你 sent: 一", `提问 -1 "" 作废=false: 用哪个？`)
+		q := r.sv.Pending.Items()[0].Question
+		if !reflect.DeepEqual(q.Options, []approvals.Option{{Title: "甲", Detail: "快"}, {Title: "乙"}}) {
+			t.Errorf("选项是 %+v", q.Options)
+		}
+		r.must(r.sv.Desk.Answer(q.ID, 1, ""))
+		r.send(id, "二")
+		r.must(r.sv.Desk.Answer(r.sv.Pending.Items()[0].Question.ID, -1, "都不用"))
+		r.send(id, "三")
+		r.must(r.sv.Conversations.Stop(id))
+		r.Sleep(5 * time.Second)
+		v.want("你 sent: 一", `提问 1 "" 作废=false: 用哪个？`, "你 sent: 二", `提问 -1 "都不用" 作废=false: 用哪个？`,
+			"你 sent: 三", `提问 -1 "" 作废=true: 用哪个？`, "提示 stopped: 已停｜停之前还没动手")
+	})
+}
+
+func names(ws []whales.Whale) string {
+	var out []string
+	for _, w := range ws {
+		out = append(out, w.Name)
+	}
+	return strings.Join(out, " ")
+}
+
+func TestPod(t *testing.T) {
+	run(t, func(r *rig) {
+		p := r.sv.Whales
+		var told atomic.Int32
+		stop := p.Watch(func() { told.Add(1) })
+		var ids []int64
+		var looks []whales.Look
+		for _, name := range []string{"小鲸", "译员", "账房"} {
+			look := whales.NewLook(name, looks)
+			w, err := p.Create(name, "", look)
+			r.must(err)
+			if w.Look != look {
+				t.Errorf("长相是 %+v，给的是 %+v", w.Look, look)
+			}
+			ids, looks = append(ids, w.ID), append(looks, look)
+		}
+		if told.Load() < 4 {
+			t.Errorf("建了三头，只说了 %d 次变化", told.Load())
+		}
+		stop()
+		if _, err := p.Create("译员", "", whales.Look{}); err == nil || err.Error() != "已经有一头叫这个名字了" {
+			t.Errorf("重名得到 %v", err)
+		}
+		r.must(p.SetPinned(ids[2], true))
+		if got := names(p.Whales()); got != "小鲸 账房 译员" {
+			t.Errorf("顺序是 %s", got)
+		}
+		r.must(p.SetPinned(ids[2], false))
+		r.must(p.Reorder([]int64{ids[2], ids[1], ids[0]}))
+		if got := names(p.Whales()); got != "小鲸 账房 译员" { // 主鲸鱼总在最上面
+			t.Errorf("排过以后是 %s", got)
+		}
+		r.must(p.Rename(ids[1], "翻译"))
+		r.again(r.Restart)
+		p = r.sv.Whales
+		if got := names(p.Whales()); got != "小鲸 账房 翻译" {
+			t.Errorf("重开以后是 %s", got)
+		}
+		if got := p.Whales()[2].Look; got != looks[1] {
+			t.Errorf("改名以后脸变了：%+v，原来 %+v", got, looks[1])
+		}
+		r.must(p.Delete(ids[1]))
+		if got := names(p.Whales()); got != "小鲸 账房" {
+			t.Errorf("删掉以后是 %s", got)
+		}
+		if err := p.Delete(ids[0]); err == nil || err.Error() != "主鲸鱼不能删" {
+			t.Errorf("删主鲸鱼得到 %v", err)
+		}
+	})
+}
+
+// 引擎里没定过长相的，第一次见到就定下存好，底色互相避开，改名不变。
+func TestWhaleWithoutALookGetsOneForGood(t *testing.T) {
+	run(t, func(r *rig) {
+		a, b := r.NewWhale("小鲸", ""), r.NewWhale("小鲸二号", "")
+		was := r.sv.Whales.Whales()
+		if was[0].Look.Sea == was[1].Look.Sea || was[0].Look.Seed != "小鲸" {
+			t.Errorf("长相是 %+v 和 %+v", was[0].Look, was[1].Look)
+		}
+		r.must(r.sv.Whales.Rename(a, "大鲸"))
+		r.must(r.sv.Whales.Rename(b, "二鲸"))
+		r.again(r.Restart)
+		for i, w := range r.sv.Whales.Whales() {
+			if w.Look != was[i].Look {
+				t.Errorf("%s 的脸变了", w.Name)
+			}
+		}
+	})
+}
+
+func TestSeenClearsTheCount(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("**做好了**，在桌面\n第二行") })
+		r.send(id, "做")
+		w := r.sv.Whales.Whales()[0]
+		if w.Unread != 1 || w.State != whales.Done || !strings.HasPrefix(w.Last, "做好了，在桌面") {
+			t.Errorf("没看过时是 %+v", w)
+		}
+		r.sv.Whales.Seen(id)
+		if w := r.sv.Whales.Whales()[0]; w.Unread != 0 || w.State != whales.Idle {
+			t.Errorf("看过以后是 %+v", w)
+		}
+	})
+}
+
+func TestMemories(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			if out, bad := t.Ours("memory_write", map[string]any{"content": "周五发版", "kind": "fact", "quote": "周五发"}); bad {
+				t.Say(out)
+			}
+		})
+		b := r.sv.Memories
+		if got := b.Memories(id); len(got) != 0 {
+			t.Fatalf("还没记就有 %+v", got)
+		}
+		var told atomic.Int32
+		stop := b.Watch(func() { told.Add(1) })
+		defer stop()
+		r.send(id, "记住，周五发")
+		ms := b.Memories(id)
+		if len(ms) != 1 || ms[0].Text != "周五发版" || ms[0].Origin != memories.Said || ms[0].Source != "周五发" || ms[0].Entry != v.all()[0].ID {
+			t.Fatalf("记住的是 %+v，对话是 %q", ms, v.lines())
+		}
+		if told.Load() < 2 {
+			t.Error("记了一条，没说")
+		}
+		last := v.all()[len(v.all())-1]
+		if !last.Undo || last.Text != "记住了：周五发版" || last.Detail != "「周五发」" {
+			t.Errorf("对话里的那一行是 %+v", last)
+		}
+		m := ms[0].ID
+		now := func() memories.Memory { return b.Memories(id)[0] }
+		r.must(b.Edit(m, "周六发版"))
+		if got := now().Text; got != "周六发版" {
+			t.Errorf("改成了 %q", got)
+		}
+		r.must(b.SetResident(m, false))
+		if now().Resident {
+			t.Error("去掉了还时时记着")
+		}
+		r.must(b.Confirm(m))
+		if got := now(); !got.Resident || !got.Confirmed {
+			t.Errorf("确认以后是 %+v", got)
+		}
+		r.must(b.Forget(m))
+		if got := b.Memories(id); len(got) != 0 {
+			t.Errorf("忘掉以后还有 %+v", got)
+		}
+		r.must(b.Restore(m))
+		if got := b.Memories(id); len(got) != 1 || got[0].Text != "周六发版" || !got[0].Confirmed || !got[0].Resident {
+			t.Errorf("找回来的是 %+v", got)
+		}
+		if err := r.sv.Conversations.Undo(id, last.ID); err == nil || err.Error() != "后来又改过，撤销不了" {
+			t.Errorf("改过以后撤销得到 %v", err)
+		}
+	})
+}
+
+func TestUndoAMemoryFromTheTalk(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", map[string]any{"content": "周五发版", "kind": "fact"})
+		})
+		r.send(id, "记住")
+		last := v.all()[len(v.all())-1]
+		r.must(r.sv.Conversations.Undo(id, last.ID))
+		if got := v.lines()[len(v.all())-1]; got != "提示 info: 已撤销，记住了：周五发版" {
+			t.Errorf("撤销以后那一行是 %q", got)
+		}
+		if got := r.sv.Memories.Memories(id); len(got) != 0 {
+			t.Errorf("撤销以后还记着 %+v", got)
+		}
+	})
+}
+
+func TestHealth(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		var told atomic.Int32
+		defer r.sv.Health.Watch(func() { told.Add(1) })()
+		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError} {
+			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(p, "") })
+			r.send(id, "做")
+			if got := r.sv.Health.Problem(); got != want {
+				t.Errorf("%s 显示成 %q", p, got)
+			}
+			r.must(r.sv.Health.Fix(want))
+			r.Sleep(5 * time.Second)
+			if got := r.sv.Health.Problem(); got != health.None {
+				t.Errorf("%s 办好了，还显示 %q", p, got)
+			}
+		}
+		if told.Load() != 9 {
+			t.Errorf("变了 8 次加上登记时一次，说了 %d 次", told.Load())
+		}
+		if len(r.opened) != 1 || !strings.Contains(r.opened[0], "top_up") {
+			t.Errorf("打开了 %q", r.opened)
+		}
+	})
+}
+
+func TestHoldNamesWhoIsBusy(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Minute) })
+		r.send(id, "做")
+		if release, busy := r.live.Hold(); release != nil || busy != "小鲸正在回话" {
+			t.Errorf("它忙着，得到 %q", busy)
+		}
+		r.Sleep(2 * time.Minute)
+		release, busy := r.live.Hold()
+		if release == nil || busy != "" {
+			t.Fatalf("都闲着，得到 %q", busy)
+		}
+		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "等等"}); err == nil {
+			t.Error("正要重开，却收了话")
+		}
+		release()
+		r.send(id, "等等")
+	})
+}
+
+// 引擎还没起来时窗口已经在了：看得到旧的，说话会说还没准备好，看过的等起来再算。
+func TestBeforeTheEngineIsUp(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.send(id, "你好")
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = true })
+		r.send(id, "没送到")
+		r.live.Close()
+		r.Kill()
+		// 再接一台还没起的，用同一个数据库的另一份。
+		eng, err := engine.New(engine.Config{DB: r.DB, Harness: nothing{}, Dir: r.Dir, Log: func(error) {}})
+		r.must(err)
+		r.Engine, eng = eng, r.Engine
+		r.attach()
+		v := r.watch(id, 10)
+		if n := len(v.all()); n != 3 {
+			t.Errorf("引擎没起，看到 %d 条", n)
+		}
+		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "在吗"}); err == nil || err.Error() != "还没准备好，稍等一下再试" {
+			t.Errorf("得到 %v", err)
+		}
+		r.sv.Whales.Seen(id)
+		r.live.Close()
+		r.must(r.Engine.Close())
+		r.Engine = eng
+		r.attach()
+	})
+}
+
+type nothing struct{ engine.Harness }
+
+// 乱七八糟地来一通，照事件改出来的和重新读一遍的始终一样。事件多到引擎丢了一段也一样。
+func TestEventsAddUpToWhatIsThere(t *testing.T) {
+	for seed := range uint64(6) {
+		run(t, func(r *rig) {
+			rnd := rand.New(rand.NewPCG(seed, 1))
+			id := r.NewWhale("小鲸", "")
+			v := r.watch(id, 3)
+			for range 12 {
+				dice := rnd.Perm(8)
+				r.Dsh.Play(id, func(t *enginetest.Turn) {
+					for _, d := range dice {
+						switch d {
+						case 0:
+							t.Say("一段", "话")
+							t.Settle("一段话。")
+						case 1:
+							t.Say("又一段")
+							t.Drop()
+							t.Say("重来")
+						case 2:
+							t.Use("bash", `{"command":"ls"}`, "a")
+						case 3:
+							for i := range 500 {
+								t.Say(fmt.Sprint(i))
+							}
+						case 4:
+							t.Question(engine.Question{ID: "q", Text: "哪个？", Choices: []engine.Choice{{Label: "甲"}}})
+						case 5:
+							t.Do("bash", `{"command":"make"}`, "")
+						case 6:
+							t.Think("想")
+							t.Pause(time.Second)
+						case 7:
+							if len(dice) > 0 && dice[0] > 5 {
+								t.Fail(engine.ModelError, "500")
+							}
+						}
+					}
+				})
+				if err := r.sv.Conversations.Send(id, chat.Draft{Text: "做"}); err != nil {
+					t.Fatal(err)
+				}
+				for range rnd.IntN(12) {
+					r.Sleep(300 * time.Millisecond)
+					for _, it := range r.sv.Pending.Items() {
+						if it.Question != nil {
+							r.sv.Desk.Answer(it.Question.ID, 0, "")
+						} else if rnd.IntN(2) == 0 {
+							r.sv.Desk.Approve(it.Request.ID)
+						} else {
+							r.sv.Desk.Deny(it.Request.ID)
+						}
+						r.Settle()
+					}
+				}
+				switch rnd.IntN(4) {
+				case 0:
+					r.sv.Conversations.Stop(id)
+				case 1:
+					r.Dsh.Crash()
+				}
+				r.Sleep(3 * time.Second)
+				v.same(r, id)
+			}
+			r.Logged()
+		})
+	}
+}
+
+// 事件流断了一截，重读一遍接上，不重不漏。
+func TestLostEventsAreMadeUpFor(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 10)
+		r.send(id, "先说一句")
+		block := make(chan struct{})
+		first := true
+		_, _, stop := r.sv.Conversations.Watch(id, 1, func(chat.Event) {
+			if first { // 卡住送事件的那条路，让引擎那头攒满
+				first = false
+				<-block
+			}
+		})
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Say("开头")
+			t.Use("bash", `{"command":"ls"}`, "a")
+			for i := range 6000 {
+				t.Say(fmt.Sprint(i, " "))
+			}
+		})
+		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "写长的"}); err != nil {
+			t.Fatal(err)
+		}
+		r.Sleep(time.Second)
+		close(block)
+		r.Settle()
+		stop()
+		v.same(r, id)
+		if n := len(v.all()); n != 6 { // 两问两答，中间一步，前面一段开头
+			t.Errorf("有 %d 条", n)
+		}
+	})
+}
