@@ -1,0 +1,330 @@
+package live_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/notices"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/spending"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+// 第二轮的能力，从窗口走到假的 dsh 再回来。
+
+// hands 让鲸鱼把一件事放到后台做，scenes 是那件长活一回合一回合怎么做。
+func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
+	d.T.Helper()
+	d.Dsh.PlayTask(whale, scenes...)
+	d.Dsh.Play(whale, func(t *enginetest.Turn) {
+		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
+			d.T.Errorf("长活没起来：%s", answer)
+		}
+		t.Say("放后台了")
+	})
+	d.say(title)
+	d.pass(time.Second)
+}
+
+// group 报告有没有一组叫这个名字，读屏听到的就是它。
+func (d *desk) group(name string) bool {
+	_, ok := d.ui.AccessByRole(ui.RoleGroup, name)
+	return ok
+}
+
+func (d *desk) grouped(name string) {
+	d.T.Helper()
+	if !d.group(name) {
+		var all []string
+		for _, a := range d.ui.AccessAll() {
+			if a.Role == ui.RoleGroup && a.Name != "" {
+				all = append(all, a.Name)
+			}
+		}
+		d.T.Fatalf("没有「%s」这一组，有的是 %q", name, all)
+	}
+}
+
+// inbox 去「等你处理」，back 回到第一头鲸鱼。
+func (d *desk) inbox() { d.ui.Key(ui.Cmd|ui.Shift, ui.KeyI); d.pass(time.Second) }
+func (d *desk) back()  { d.ui.Key(ui.Cmd, ui.Key1); d.pass(time.Second) }
+
+func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.hands(id, "整理发票", func(t *enginetest.Turn) {
+			t.Ours("task_progress", map[string]any{"task_id": t.Task(), "note": "在看第 3 张"})
+			t.Spend(9_000, 1_000, 10_000, 100_000)
+			t.Pause(time.Minute)
+			file := filepath.Join(t.Dir(), "汇总.md")
+			if err := os.WriteFile(file, []byte("共 3 张"), 0o600); err != nil {
+				panic(err)
+			}
+			if t.Do("bash", `{"command":"make 汇总"}`, "合成一份") {
+				t.Done("整理好了", map[string]any{"kind": "file", "path": file}, map[string]any{"kind": "link", "url": "https://example.com"})
+			}
+		})
+		d.shows("放后台了")
+		d.grouped("长活：整理发票，在做")
+		d.shows("在看第 3 张")
+		d.pass(time.Minute)
+		d.grouped("长活：整理发票，等你批准")
+		d.shows("等你批准")
+
+		d.inbox()
+		d.shows("make 汇总")
+		d.press("批准")
+		d.pass(time.Second)
+		d.shows("没有要你处理的事")
+
+		d.back()
+		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
+		d.grouped("长活：整理发票，已核对") // 文件核对过了，链接没去核对，下面分开写着
+		d.shows("整理好了")
+		d.grouped("汇总.md，已核对")
+		d.grouped("https://example.com，没核对上：链接没去核对")
+		if k.Spent != 10_000 || k.Guessed != 0 {
+			t.Errorf("花了 %d，估的 %d", k.Spent, k.Guessed)
+		}
+	})
+}
+
+func TestWindowStopsATask(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.hands(id, "整理照片", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"mv a b"}`, "")
+			t.Hang()
+		})
+		d.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
+		d.press("停下这件长活")
+		d.shows("正在停")
+		d.hides("已停")
+		d.pass(5 * time.Second)
+		d.grouped("长活：整理照片，已停")
+		d.shows("运行 mv a b")
+		d.shows("是估的") // 停掉的那次没有账单
+	})
+}
+
+func TestWindowTaskAtItsLimit(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.must(d.sv.Spending.SetLimits(spending.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
+		d.hands(id, "翻译", func(t *enginetest.Turn) {
+			t.Call("bash", `{"command":"sleep 99"}`)
+			t.Spend(2_000, 0, 2_000, 100_000)
+			t.Hang()
+		})
+		d.pass(5 * time.Second)
+		d.grouped("长活：翻译，中断了")
+		d.shows("到上限了")
+	})
+}
+
+// 例行任务：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
+func TestWindowRoutines(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.say("你好") // 一句话没说过的对话不显示右栏
+		made, err := d.sv.Routines.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
+		d.must(err)
+		d.pass(time.Second)
+		d.grouped("例行任务")
+		d.shows("看天气")
+		d.shows("每天 9:00")
+		runs := func(want int) routines.Run {
+			d.T.Helper()
+			rs, err := d.sv.Routines.Runs(made.ID)
+			d.must(err)
+			if len(rs) != want {
+				d.T.Fatalf("做了 %d 次，应当是 %d 次：%+v", len(rs), want, rs)
+			}
+			return rs[0]
+		}
+		fine := func(t *enginetest.Turn) { t.Done("今天晴") }
+
+		d.Dsh.PlayTask(id, fine)
+		d.Sleep(10 * time.Hour) // 从半夜睡到九点以后
+		d.pass(time.Second)
+		runs(1)
+		d.grouped("长活：看天气，它说做完了")
+		d.shows("今天晴")
+
+		flip := func() {
+			d.T.Helper()
+			a, ok := d.ui.AccessByRole(ui.RoleSwitch, "看天气")
+			if !ok {
+				d.T.Fatal("没有开关")
+			}
+			d.ui.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+			d.pass(time.Second)
+		}
+		flip()
+		d.shows("停着")
+		d.Sleep(48 * time.Hour)
+		d.pass(time.Second)
+		runs(1)
+
+		d.Dsh.PlayTask(id, fine)
+		if err := d.ui.RightClick("每天 9:00（UTC）"); err != nil {
+			t.Fatal(err)
+		}
+		d.must(d.ui.ChooseMenuItem("现在做一次"))
+		d.pass(time.Minute)
+		if r := runs(2); r.Cause != routines.Manual {
+			t.Errorf("手动做的那次记成 %+v", r)
+		}
+
+		flip()
+		d.Dsh.PlayTask(id, fine)
+		d.Pretend(3 * 24 * time.Hour)
+		d.Woke()
+		d.pass(time.Minute)
+		if r := runs(3); r.Missed != 2 || r.Cause == routines.Manual {
+			t.Errorf("睡过头补的是 %+v", r)
+		}
+		d.shows("错过了 3 次，只补 ")
+	})
+}
+
+// 交接两边都看得见：问的那边和干活的那边。
+func TestWindowHandover(t *testing.T) {
+	window(t, func(d *desk) {
+		one := d.create("小鲸")
+		d.ui.Key(ui.Cmd, ui.KeyN)
+		d.pass(time.Second)
+		two := d.create("账房")
+		d.back()
+		d.Dsh.Play(one, func(t *enginetest.Turn) {
+			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "对一下 12 月的账"})
+			t.Say("问了账房")
+		})
+		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("对上了") })
+		d.say("对账")
+		d.shows("对一下 12 月的账")
+		d.hides("对上了")
+		d.pass(5 * time.Minute)
+		d.shows("对上了")
+		d.ui.Key(ui.Cmd, ui.Key2)
+		d.pass(time.Second)
+		d.shows("对一下 12 月的账")
+		d.shows("对上了")
+		d.hides("问了账房")
+	})
+}
+
+// 要文件夹和提议新鲸鱼都问你，拒绝了就没有，点头了才有。
+func TestWindowNothingNewWithoutYou(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		d.must(err)
+		folder := func(t *enginetest.Turn) {
+			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
+		}
+		whale := func(t *enginetest.Turn) { t.Ours("whale_propose", map[string]any{"name": "账房", "duty": "管账"}) }
+		for _, c := range []struct {
+			ask             enginetest.Scene
+			press           string
+			folders, whales int
+		}{{folder, "拒绝", 0, 1}, {folder, "批准", 1, 1}, {whale, "拒绝", 1, 1}, {whale, "批准", 1, 2}} {
+			was := [2]int{len(d.sv.Folders.Folders()), len(d.sv.Whales.Whales())}
+			d.Dsh.Play(id, c.ask)
+			d.must(d.ui.Focus("跟小鲸说"))
+			d.say("整理")
+			d.pass(time.Second)
+			if now := [2]int{len(d.sv.Folders.Folders()), len(d.sv.Whales.Whales())}; now != was {
+				t.Fatalf("还没点头，文件夹和鲸鱼就从 %v 变成了 %v", was, now)
+			}
+			d.press(c.press)
+			d.pass(time.Minute)
+			if f, w := len(d.sv.Folders.Folders()), len(d.sv.Whales.Whales()); f != c.folders || w != c.whales {
+				t.Errorf("点了%s，文件夹 %d 个，鲸鱼 %d 头，应当是 %d 和 %d", c.press, f, w, c.folders, c.whales)
+			}
+		}
+		d.shows("账房")
+	})
+}
+
+// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那件长活的卡片。
+func TestWindowAndNotifications(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.back()
+		ask := func() []engine.Notification {
+			d.Notifications()
+			d.hands(id, "整理发票", func(t *enginetest.Turn) { t.Done("好了") })
+			d.pass(5 * time.Minute)
+			return d.Notifications()
+		}
+		d.ui.SetWindowActive(true)
+		d.pass(time.Second)
+		if n := ask(); len(n) != 0 {
+			t.Errorf("正看着它，弹了 %+v", n)
+		}
+		d.ui.SetWindowActive(false)
+		d.pass(time.Second)
+		got := ask()
+		if len(got) != 1 || got[0].WhaleID != id || got[0].Kind != engine.NotifyTaskDone {
+			t.Fatalf("窗口在后面，弹了 %+v", got)
+		}
+		d.ui.SetWindowActive(true)
+		d.inbox()
+		if n := unseen(d, id); len(n) != 1 {
+			t.Errorf("在看「等你处理」，弹了 %+v", n)
+		}
+		d.must(d.sv.Notices.Mute(notices.TaskDone, true))
+		if n := unseen(d, id); len(n) != 0 {
+			t.Errorf("静音了，弹了 %+v", n)
+		}
+
+		d.win.Visit(got[0].WhaleID, got[0].MessageID, got[0].TaskID)
+		d.pass(time.Second)
+		d.shows("放后台了")
+		d.inbox()
+		d.win.Visit(id, 0, got[0].TaskID) // 没说哪一条，就去卡片
+		d.pass(time.Second)
+		d.grouped("长活：整理发票，它说做完了")
+		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
+		d.pass(time.Second)
+		d.shows("没有要你处理的事")
+	})
+}
+
+// unseen 不经过窗口起一件长活，给没在看对话的时候用。
+func unseen(d *desk, whale int64) []engine.Notification {
+	d.T.Helper()
+	d.Notifications()
+	d.StartTask(whale, "整理发票", func(t *enginetest.Turn) { t.Done("好了") })
+	d.pass(5 * time.Minute)
+	return d.Notifications()
+}
+
+// 长活交上来的文件，右栏里有，点得开。
+func TestWindowFiles(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		d.Dsh.Play(id, func(t *enginetest.Turn) {
+			p := filepath.Join(t.Dir(), "发票.md")
+			if err := os.WriteFile(p, []byte("一"), 0o600); err != nil {
+				panic(err)
+			}
+			t.Ours("present", map[string]any{"paths": []string{p}, "note": "都在这"})
+		})
+		d.say("交")
+		d.pass(time.Second)
+		d.shows("都在这")
+		d.grouped("产物")
+		d.must(d.ui.Click("发票.md"))
+		d.pass(time.Second)
+		if len(d.opened) != 1 || !strings.HasSuffix(d.opened[0], "发票.md") {
+			t.Errorf("点了文件，打开的是 %q", d.opened)
+		}
+	})
+}
