@@ -230,7 +230,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				l.fresh = false
 				switch l.kind {
 				case Tool:
-					activity(l, *e.Activity, t.still)
+					v.activity(l, *e.Activity, t.still)
 				case Approval:
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
@@ -439,7 +439,7 @@ func aside(b ui.Element) ui.Element {
 }
 
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
-func activity(l *line, a Activity, still func()) {
+func (v *Stage) activity(l *line, a Activity, still func()) {
 	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }))
 	head.Children(func() {
 		if a.Running { // 做完了的前面什么都没有，没成的由那句话说
@@ -451,13 +451,13 @@ func activity(l *line, a Activity, still func()) {
 	ui.Show(l.open, func() {
 		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.XS), s.Padding(0, 0, 0, theme.MD), s.BorderWidth(0, 0, 0, theme.Line), s.BorderColor(theme.Separator), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
-				step(st)
+				v.step(st)
 			}
 		})
 	})
 }
 
-func step(st Step) {
+func (v *Stage) step(st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
 		verb, object := st.Said()
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
@@ -466,7 +466,11 @@ func step(st Step) {
 			if st.as(DeedRun) { // 命令本身照代码排
 				as = theme.Code
 			}
-			ui.Text(object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
+			if len(st.Files) > 0 {
+				v.papers(st)
+			} else {
+				ui.Text(object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
+			}
 			if st.Failed {
 				kit.Plainly(locales.StepFailedMark()).Style(s.Shrink(0))
 			}
@@ -476,6 +480,30 @@ func step(st Step) {
 		})
 		if out := st.output(); out != "" {
 			ui.Text(out).Style(theme.Code, s.TextColor(theme.Secondary), s.MaxLines(8))
+		}
+	})
+}
+
+// papers 是一步读写的几个文件，只写名字。盘上有的能点，就地看，左右翻的是这一步里的。
+// 没有的只是几个字：没写成，后来删了，都不在这里分辨。
+func (v *Stage) papers(st Step) {
+	var all []files.File
+	for _, path := range st.Files {
+		all = append(all, files.At(path))
+	}
+	ui.Row().Style(s.GapX(theme.SM), s.Wrap(true), s.Align(s.Baseline), s.Grow(1), s.MinWidth(0)).Children(func() {
+		if before := st.before(); before != "" {
+			ui.Text(before).Style(theme.Body, s.Shrink(0))
+		}
+		for _, f := range all {
+			p := v.Peek.Spot(f)
+			ui.Show(func() bool { return p.Now().Here }, func() {
+				p.Handle(ui.ButtonBase(), func() []files.File { return all }).Style(s.MinWidth(0), s.MaxWidth(s.Fill), s.Radius(theme.RadiusControl), s.Pressed(s.Opacity(theme.Dimmed))).Children(func() {
+					ui.Text(f.Name).Style(theme.Body, theme.OneLine, s.MinWidth(0), s.TextColor(theme.Link)).TruncateMiddle()
+				})
+			}, func() {
+				ui.Text(f.Name).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle()
+			})
 		}
 	})
 }

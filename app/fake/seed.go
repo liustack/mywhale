@@ -138,8 +138,8 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(96*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "README 译成英文，别翻译腔，数字照测试报告核一遍。图里是上一版的样子，别再那么干巴。",
 		Attachments: []chat.Attachment{w.gave(papers + "/上一版.png"), w.gave(project + "/README.md"), w.gave(papers + "/测试报告.pdf")}})
 	add(95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{
-		{Do: chat.DeedRead, Object: "README.md", Took: 200 * time.Millisecond, Output: "186 行"},
-		{Do: chat.DeedRead, Object: "测试报告.pdf", Took: 1800 * time.Millisecond, Output: "11 页"},
+		{Do: chat.DeedRead, Object: "README.md", Files: []string{w.at(project + "/README.md")}, Took: 200 * time.Millisecond, Output: "186 行"},
+		{Do: chat.DeedRead, Object: "测试报告.pdf", Files: []string{w.at(papers + "/测试报告.pdf")}, Took: 1800 * time.Millisecond, Output: "11 页"},
 		{Do: chat.DeedSearch, Object: "滚动 帧耗时", Took: 400 * time.Millisecond, Output: "在 3 个文件里找到 9 处"},
 		{Do: chat.DeedRun, Object: "go test ./app -run TestScroll", Took: 6200 * time.Millisecond, Output: "ok  \tapp\t5.914s\np50 1.4ms  p95 4.4ms  max 6.4ms"},
 	}}})
@@ -162,7 +162,7 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 		Commands: []string{"make docs-check"},
 		Changes:  []approvals.Change{{Path: "site.toml", File: w.at(project + "/site.toml"), Before: siteBefore, After: siteAfter}, {Path: "README.md", File: w.at(project + "/README.md"), Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
 	add(time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{
-		{Do: chat.DeedRead, Object: "site.toml", Took: 100 * time.Millisecond, Output: "3 行"},
+		{Do: chat.DeedRead, Object: "site.toml", Files: []string{w.at(project + "/site.toml")}, Took: 100 * time.Millisecond, Output: "3 行"},
 		{Do: chat.DeedCheck, Object: "README.en.md 里的 9 个数字"},
 	}}})
 	w.paces[Main] = chat.Busy
@@ -201,7 +201,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Tokyo, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经看完 13 家，有两家拿不准：住客一半说安静，一半说隔壁说话都听得见。我先都留着，看完再下判断。"})
 
 	add(Accounts, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
-	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "12 月对账单.pdf", Failed: true, Output: "文件加了密码"}}}})
+	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "12 月对账单.pdf", Files: []string{w.at(papers + "/对账/12 月对账单.pdf")}, Failed: true, Output: "文件加了密码"}}}})
 	add(Accounts, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskFailed})
 	add(Accounts, 51*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskLost})
 	add(Accounts, 50*time.Minute, chat.Entry{Kind: chat.Whale, Text: "12 月的对账单要密码，我打不开。你另存一份不带密码的拖进来，我接着对。"})

@@ -28,7 +28,12 @@ func TestLook(t *testing.T) {
 		"handed":   {saved: app.Saved{Whale: fake.Practice}},
 		"largest":  {saved: app.Saved{TextSize: 20}},
 		"behind":   {do: func(d *desk) { d.SetWindowActive(false) }},
-		"tray":     {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
+		"steps": {make: fake.Calm, saved: app.Saved{Whale: fake.Accounts}, do: func(d *desk) {
+			if err := d.Click("读了 2 个文件，写了 1 个文件"); err != nil {
+				t.Error(err)
+			}
+		}},
+		"tray": {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
 	}
 	for name, sc := range scenes {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {

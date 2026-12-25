@@ -366,6 +366,45 @@ func TestWhatYouSentCanBeLookedAt(t *testing.T) {
 	}
 }
 
+// 它读写过的文件，展开了点名字就看，左右翻的只有这一步里的。盘上没有的只是几个字，点不动。
+func TestFilesOfAStepCanBeLookedAt(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"甲.md", "乙.md"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("一"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := func(names ...string) (out []string) {
+		for _, n := range names {
+			out = append(out, filepath.Join(dir, n))
+		}
+		return out
+	}
+	world := fake.New(func() time.Time { return noon }, 0)
+	src := frozen{world.Services().Conversations, []chat.Entry{{ID: 1, Kind: chat.Tool, At: noon, Activity: &chat.Activity{Steps: []chat.Step{
+		{Do: chat.DeedChange, Object: "甲.md, 没了.md, 乙.md", Files: at("甲.md", "没了.md", "乙.md")},
+		{Do: chat.DeedWrite, Object: "/很深/丙.md", Files: at("丙.md"), Held: chat.HeldSkipped},
+	}}}}}
+	k := startOn(t, world, src, fake.Newborn)
+	saw := k.looks()
+	k.press(t, "改了 1 个文件，跳过了 1 次")
+	k.press(t, "快速查看 乙.md")
+	if want := []string{"乙.md： 甲.md 乙.md"}; !slices.Equal(*saw, want) {
+		t.Errorf("看的是 %q", *saw)
+	}
+	for _, name := range []string{"没了.md", "丙.md"} {
+		if !k.HasText(name) {
+			t.Errorf("没写 %s：%q", name, k.Texts())
+		}
+		if _, ok := k.AccessByRole(ui.RoleButton, "快速查看 "+name); ok {
+			t.Errorf("%s 盘上没有，却能点", name)
+		}
+	}
+	if k.HasText("/很深/丙.md") {
+		t.Error("路径露出来了")
+	}
+}
+
 // 还没发出去的只在它们自己之间翻。贴进来的图没有文件，要先落在盘上才看得了。
 func TestWhatWaitsToBeSentCanBeLookedAt(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir()) // 贴进来的图会落在临时文件夹里
