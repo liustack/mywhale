@@ -200,7 +200,7 @@ func (w *Window) bookPage(at int64, paper func() s.Color) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.HandPageMemory()).Children(func() {
 		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, entry) }, func() float32 { return theme.BarHeight })
 		w.lid(locales.HandMemory, locales.LeafCloseMemory(), paper, func() {
-			kit.SmallButton(locales.LeafTidyHistory, func() { w.tidied.Set(true) })
+			kit.Button(locales.LeafTidyHistory, kit.Plain, func() { w.tidied.Set(true) })
 		})
 	})
 }

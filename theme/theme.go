@@ -133,13 +133,14 @@ const (
 	PanelInset float32 = 16
 )
 
-// 圆角，只有五档。
+// 圆角，只有六档。
 const (
+	RadiusSmall   float32 = 5   // 20 高的按钮
 	RadiusControl float32 = 6   // 24 高的按钮、输入框、行内代码
 	RadiusRow     float32 = 8   // 列表里选中的一行
 	RadiusCard    float32 = 12  // 组、卡片、代码块、图片
 	RadiusPanel   float32 = 16  // 气泡、小窗口、搜索面板
-	RadiusRound   float32 = 999 // 28 和 36 高的按钮、胶囊、输入区、徽标
+	RadiusRound   float32 = 999 // 28 和 36 高的按钮、圆按钮、胶囊、输入区、徽标
 )
 
 // EdgeFade 是滚动边缘淡出去的那一段有多长，再往外全实。
@@ -198,14 +199,20 @@ const (
 	RadioDot    float32 = 5  // 单选圆点里头那一点
 	Lead        float32 = MD + LeadBox + SM
 
-	Control      float32 = 28
-	ControlSmall float32 = 24
-	ButtonInset  float32 = 14
+	// 控件的三档，照系统的 large、regular、small 量的。圆角各是 RadiusRound、RadiusControl、RadiusSmall，
+	// 小号的字是 Note，另外两档是 Body。
+	HeightLarge   float32 = 28 // 小窗口底下那一排，搜索框，输入区里的圆按钮
+	HeightRegular float32 = 24 // 平常的按钮，分段，和它们排在一行的东西
+	HeightSmall   float32 = 20 // 一行里顺手的小操作
+	InsetLarge    float32 = 14 // 按钮里的字离左右的边
+	InsetRegular  float32 = 12
+	InsetSmall    float32 = 10
+
 	SegmentInset float32 = 12 // 分段里的字离这一段的边
 	SegmentRule  float32 = 5  // 分段之间的竖线离上下边
 	Composer     float32 = 36
-	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
-	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上
+	ComposerPad  float32 = 4                                         // 输入区里的按钮离边
+	ComposerText float32 = Lead - 1 - ComposerPad - HeightLarge - XS // 光标前面再让多少，字和卡片标题在一条线上
 	StopSquare   float32 = 10
 	Ring         float32 = 16 // 进度圈
 	ToggleWidth  float32 = 36

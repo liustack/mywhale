@@ -464,7 +464,7 @@ func (w *Window) sidebar() {
 // searchBox 看着是搜索框，点开是 Cmd+K 那张面板。
 func (w *Window) searchBox() {
 	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.Control)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
 			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
 	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
 		kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
@@ -867,9 +867,9 @@ func (w *Window) farewell(panel ui.Element) {
 	kit.Aside(func() { whales.Still(k.Look, k.Name, func() whales.State { return whales.Idle }, theme.FaceRow) }, title, func() {
 		ui.Text(locales.WindowDeleteWhaleDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 	})
-	kit.Choices(func() {
-		kit.Button(locales.CommonCancel(), kit.Plain, func() { w.asking.Set(false) })
-		kit.Delete(locales.CommonDelete(), k.Name, func() { w.asking.Set(false); w.drop(k) })
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.CommonCancel(), kit.Plain, func() { w.asking.Set(false) })
+		big.Delete(locales.CommonDelete(), k.Name, func() { w.asking.Set(false); w.drop(k) })
 	})
 }
 

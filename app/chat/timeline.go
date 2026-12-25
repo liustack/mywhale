@@ -421,7 +421,7 @@ func (v *Stage) theirs(t *Thread, l *line) {
 
 // aside 是对话里不装框的一行：左边和正文对齐，悬停才看得到能点的那一块。
 func aside(b ui.Element) ui.Element {
-	return b.Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
+	return b.Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 }
 

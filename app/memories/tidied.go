@@ -26,7 +26,7 @@ func Tidied(panel ui.Element, whale int64, name string, book Book, now func() ti
 	}, func() {
 		ui.Text(locales.CleanupNone).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
 	})
-	kit.Choices(func() { kit.Button(locales.CleanupClose(), kit.Plain, done).AutoFocus() })
+	kit.Choices(func(big kit.Large) { big.Button(locales.CleanupClose(), kit.Plain, done).AutoFocus() })
 }
 
 // tidy 是一次整理。

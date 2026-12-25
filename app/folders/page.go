@@ -89,7 +89,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 										ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
 									})
 								})
-								kit.SmallButton(locales.FoldersRemove(), func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label(locales.FoldersRemoveNamed(filepath.Base(path)))
+								kit.Button(locales.FoldersRemove(), kit.Plain, func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label(locales.FoldersRemoveNamed(filepath.Base(path)))
 							})
 						})
 					})

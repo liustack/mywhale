@@ -58,7 +58,7 @@ func Gate(fix func()) {
 // Banner 是不挡路的问题：输入区上面一行小字，照样能翻旧对话、写草稿。
 func Banner(p Problem, fix func()) {
 	w := words[p]
-	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.ControlSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
 		ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).
 		Children(func() {
 			if p == Uploaded { // 东西已经出去了，只有这一种要喊

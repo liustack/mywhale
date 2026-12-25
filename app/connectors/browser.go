@@ -37,8 +37,8 @@ func (k *Sockets) BrowserPage() *kit.Page {
 				kit.Group("", "", func() {
 					kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
 						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-							kit.SmallButton(locales.CommonTryAgain(), func() { k.retry(ui.Untrack(id)) })
-							kit.SmallButton(locales.BrowserDownload(), func() { c.OpenURL(chrome) })
+							kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(ui.Untrack(id)) })
+							kit.Button(locales.BrowserDownload(), kit.Plain, func() { c.OpenURL(chrome) })
 						})
 					})
 				})
