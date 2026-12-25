@@ -2,7 +2,9 @@ package memory
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"time"
 )
 
 // Core is what a whale is given at the start of a session: the resident
@@ -34,10 +36,11 @@ func (s *Store) Core(ctx context.Context, whaleID int64) (Core, error) {
 // i18n: for the whale to read, so it does not follow the language of the interface
 var kindNames = map[Kind]string{Fact: "事实", Agreement: "约定", Correction: "纠正"}
 
-// RenderCore writes a Core as Markdown, one memory to a line. The same Core
-// always gives the same text: the engine compares it to decide whether to
+// RenderCore writes a Core as Markdown, one memory to a line, with its number to
+// change it by and the day it was last put into words, in the zone loc. The same
+// Core always gives the same text: the engine compares it to decide whether to
 // rewrite its file.
-func RenderCore(c Core) string {
+func RenderCore(c Core, loc *time.Location) string {
 	var b strings.Builder
 	section := func(title string, all []Memory) {
 		if len(all) == 0 {
@@ -46,11 +49,11 @@ func RenderCore(c Core) string {
 		if b.Len() > 0 {
 			b.WriteString("\n")
 		}
-		b.WriteString("## " + title + "\n\n")
+		b.WriteString("## " + title + "（编号是给你改记忆用的，不要念给用户）\n\n") // i18n: for the whale to read
 		for _, m := range all {
 			// Line breaks go, so that content cannot pose as a heading or
 			// as another memory.
-			b.WriteString("- [" + kindNames[m.Kind] + "] " + strings.Join(strings.Fields(m.Content), " ") + "\n")
+			fmt.Fprintf(&b, "- #%d [%s，%s] %s\n", m.ID, kindNames[m.Kind], m.UpdatedAt.In(loc).Format(time.DateOnly), strings.Join(strings.Fields(m.Content), " ")) // i18n: likewise
 		}
 	}
 	section("我的资料", c.Profile) // i18n: these two are for the whale to read

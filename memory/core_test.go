@@ -1,8 +1,10 @@
 package memory_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/memory"
 )
@@ -44,12 +46,23 @@ func TestCore(t *testing.T) {
 		t.Errorf("whale = %v", got)
 	}
 
-	want := "## 我的资料\n\n- [约定] 叫我老张\n\n## 这头鲸鱼的记忆\n\n" +
-		"- [约定] 要紧的 # 不是标题\n- [约定] 先写的\n- [约定] 后写的\n"
-	if got := memory.RenderCore(c); got != want {
-		t.Errorf("RenderCore =\n%q\nwant\n%q", got, want)
+	// The date is the one in the zone given, whatever that of the computer is.
+	east := time.FixedZone("", 14*3600)
+	line := func(id int64, at time.Time, text string) string {
+		return fmt.Sprintf("- #%d [约定，%s] %s\n", id, at.In(east).Format("2006-01-02"), text)
 	}
-	if got := memory.RenderCore(memory.Core{}); got != "" {
+	const forYou = "（编号是给你改记忆用的，不要念给用户）\n\n"
+	early := f.clock.t.Add(-day)
+	want := "## 我的资料" + forYou + line(mine, f.clock.t, "叫我老张") + "\n## 这头鲸鱼的记忆" + forYou +
+		line(vital, early, "要紧的 # 不是标题") + line(first, early, "先写的") + line(second, f.clock.t, "后写的")
+	if got := memory.RenderCore(c, east); got != want {
+		t.Errorf("RenderCore =\n%s\nwant\n%s", got, want)
+	}
+	used, _, err := f.s.Usage(ctx, whale)
+	if err != nil || used != len([]rune("要紧的\n# 不是标题先写的后写的")) {
+		t.Errorf("%d characters of the budget are used, %v: numbers and dates do not count", used, err)
+	}
+	if got := memory.RenderCore(memory.Core{}, east); got != "" {
 		t.Errorf("empty core = %q", got)
 	}
 

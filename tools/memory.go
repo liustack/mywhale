@@ -10,7 +10,7 @@ func (s *Server) addMemoryTools() {
 	add(s, "memory_search",
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
-			"Resident memories are already in your context, no need to search for those. "+
+			"Resident memories are already in your context with their numbers, no need to search for those. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
 			"query": str("Words to look for, in the language they were likely written in. A few keywords work better than a question.", MaxQuery),

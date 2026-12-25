@@ -40,9 +40,9 @@ const mainRules = `You are the main whale: anything new comes to you first. Befo
 
 // ResidentText is what a whale always has in front of it: who it is, and the
 // memories that are resident. It can change at any time.
-func ResidentText(w whale.Whale, core memory.Core) string {
+func ResidentText(w whale.Whale, core memory.Core, loc *time.Location) string {
 	text := YouText(w)
-	if known := memory.RenderCore(core); known != "" {
+	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
 	return text

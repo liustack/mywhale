@@ -1,5 +1,5 @@
 {
-  "fingerprint": "b159c1a0f146e37cdf056b5cd2602fea2c63eafb1c6af32d4e97ea1fbf77efb6",
+  "fingerprint": "db07b17a73c848b623e4028adab01c88684b5397176684aea6cda457c06d667c",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -110,7 +110,7 @@
     },
     {
       "name": "memory_search",
-      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. Resident memories are already in your context, no need to search for those. For the exact words of past conversations use history_search instead.",
+      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. Resident memories are already in your context with their numbers, no need to search for those. For the exact words of past conversations use history_search instead.",
       "input": {
         "additionalProperties": false,
         "properties": {

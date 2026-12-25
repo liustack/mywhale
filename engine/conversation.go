@@ -491,7 +491,7 @@ func (c *conversation) giveResident() bool {
 		c.broken(err)
 		return true
 	}
-	text := ResidentText(w, core)
+	text := ResidentText(w, core, c.e.cfg.Location)
 	if c.residentLate || !c.e.keeper.takeResident(c.whale, text) {
 		return false
 	}
