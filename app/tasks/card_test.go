@@ -91,7 +91,7 @@ func press(t *testing.T, tt *ui.Tester, name string) {
 // 每个阶段说的都是真话，也只给走得通的按钮。
 func TestEveryStateOfATask(t *testing.T) {
 	for id, c := range map[int64]struct{ says, buttons, never []string }{
-		fake.TaskSurvey:  {[]string{"在看第 14 家", "在做 · 1 小时 31 分钟"}, []string{"停下这个后台任务", "看经过"}, []string{"接着做"}},
+		fake.TaskSurvey:  {[]string{"在看第 14 家", "在做 · 1 小时 31 分钟"}, []string{"停下这个后台任务", "看它做到哪了"}, []string{"接着做", "看经过"}},
 		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这个后台任务", "拒绝", "批准"}, []string{"通过", "退回"}},
 		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, []string{"再停一次"}, []string{"接着做", "停下这个后台任务"}},
 		fake.TaskClaimed: {[]string{"它说做完了，错句本.md 没核对上", "1 小时", "没找到这个文件", "41 句，按原因分成 5 类"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
@@ -147,7 +147,7 @@ func TestWhatIsOverTakesOneLine(t *testing.T) {
 		if !tt.HasText(c.says) {
 			t.Errorf("%d：说的是 %q", id, tt.Texts())
 		}
-		for _, b := range []string{"不做了", "接着做", "放宽上限", "看经过", "再做一次", "让它再查一遍"} {
+		for _, b := range []string{"不做了", "接着做", "放宽上限", "看经过", "看它做到哪了", "再做一次", "让它再查一遍"} {
 			if _, ok := tt.AccessNamed(b); ok != slices.Contains(c.buttons, b) {
 				t.Errorf("%d：收着的时候「%s」在不在：%v", id, b, ok)
 			}

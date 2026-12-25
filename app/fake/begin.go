@@ -45,6 +45,7 @@ func (t talks) Begin(d chat.Draft) (int64, error) {
 		name = d.Attachments[0].Name
 	}
 	k := w.enrol(kit.Fold(name, 10), "")
+	k.Unnamed = true
 	k.State, k.Doing, k.Wait = whales.Thinking, locales.OneThingWaitJoining(), locales.OneThingWaitJoining()
 	e := w.add(k.ID, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
 	w.last(k.ID, cmp.Or(d.Text, name))
@@ -135,7 +136,7 @@ func (w *World) TakeOn(id int64, name, duty string) {
 	w.mu.Lock()
 	k := w.whale(id)
 	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != ""}
-	k.Name, k.Duty = cmp.Or(name, k.Name), cmp.Or(duty, k.Duty)
+	k.Name, k.Duty, k.Unnamed = cmp.Or(name, k.Name), cmp.Or(duty, k.Duty), false
 	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
 	e.Text, e.Detail = m.Words()
 	e = w.add(id, e)

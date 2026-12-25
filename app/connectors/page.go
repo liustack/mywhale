@@ -255,7 +255,7 @@ func (k *Sockets) open(id int64) {
 			ui.Show(func() bool { return len(k.in(id, Empty)()) > 0 }, func() {
 				kit.Rule(theme.MD)
 				kit.Still(theme.Row, func() {
-					ui.Text(kit.Because(kit.NotInForce(), locales.ConnectorsToolsOff())).Style(theme.Note, s.MinWidth(0))
+					ui.Text(locales.HandToolsOff()).Style(theme.Note, s.MinWidth(0))
 				})
 			})
 		})
@@ -287,7 +287,7 @@ func (k *Sockets) link(id int64, at func() string) {
 					ui.Text(at).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0)).Selectable().TruncateMiddle().Tooltip(at)
 				})
 				ui.Show(well, func() {
-					ui.Text(func() string { c, _ := k.find(id); return locales.ConnectorsTriedOK(k.tried(c)) }).Style(theme.Note, theme.OneLine, s.Shrink(0))
+					ui.Text(func() string { c, _ := k.find(id); return k.tried(c, locales.ConnectorsTriedOK) }).Style(theme.Note, theme.OneLine, s.Shrink(0))
 					kit.Button(locales.CommonTryAgain(), kit.Quiet, func() { k.retry(id) })
 				})
 			})
@@ -305,9 +305,9 @@ func (k *Sockets) link(id int64, at func() string) {
 				ui.For(sick, func(whale int64) int64 { return whale }, func(whale int64) {
 					ui.Column().Style(s.Width(s.Fill)).Children(func() {
 						kit.Rule(theme.MD)
-						mark := func() kit.Mark { return k.mark(k.use(id, whale)) }
+						mark := func() kit.Mark { return k.mark(k.use(id, whale), whales.Named(whale, k.pod())) }
 						kit.Still(theme.Row, func() {
-							ui.Text(func() string { return kit.Because(mark().Text, whales.Named(whale, k.pod())) }).Style(theme.Body, s.MinWidth(0))
+							ui.Text(func() string { return mark().Text }).Style(theme.Body, s.MinWidth(0))
 						})
 						kit.Explained(theme.MD, mark)
 					})
@@ -317,34 +317,32 @@ func (k *Sockets) link(id int64, at func() string) {
 	})
 }
 
-// mark 是连上过，但在一头鲸鱼那里不好的说法。重试只在「连接」那一行有：按哪一头的，试的都是同一个连接器。
-func (k *Sockets) mark(u Use) kit.Mark {
+// mark 是连接器本身好的，但在 name 那头鲸鱼那里不好的说法，先说是哪一头。重试只在「连接」那一行有：按哪一头的，试的都是同一个连接器。
+func (k *Sockets) mark(u Use, name string) kit.Mark {
 	if u.State == Partly {
-		return kit.Mark{Text: locales.ConnectorsToolsMissing(len(u.Missing)), Raw: u.Detail, Why: locales.ConnectorsToolsMissingWhich(kit.List(u.Missing...))}
+		return kit.Mark{Text: kit.Named(func(name string) string { return locales.ConnectorsWhaleMissing(len(u.Missing), name) }, name), Raw: u.Detail, Why: locales.ConnectorsToolsMissingWhich(kit.List(u.Missing...))}
 	}
-	return kit.Mark{Text: kit.Unreachable(), Raw: u.Detail, Why: cmp.Or(u.Why, locales.ConnectorsNoReconnect())}
+	return kit.Mark{Text: kit.Named(locales.ConnectorsWhaleLost, name), Raw: u.Detail, Why: cmp.Or(u.Why, locales.ConnectorsNoReconnect())}
 }
 
-// tried 是什么时候试的，今天的写钟点。
-func (k *Sockets) tried(c Connector) string {
-	when := kit.When(c.Tried, k.now())
-	if kit.Today(c.Tried, k.now()) {
-		return locales.ConnectorsTriedToday(when)
-	}
-	return locales.ConnectorsTriedOn(when)
+// tried 说什么时候试的、连没连上，今天的写钟点。say 是文案目录里连上了或者没连上的那一整句。
+func (k *Sockets) tried(c Connector, say func(when, day, time string) string) string {
+	return say(kit.DayCase(c.Tried, k.now()), kit.Day(c.Tried, k.now()), kit.Clock(c.Tried))
 }
 
-// status 是上次试连怎么样，和再试一次。
+// status 是上次试连怎么样，和再试一次。只在几头鲸鱼那里断了的不说「连得上」，底下一头一头说。
 func (k *Sockets) status(id int64) {
 	c := func() Connector { c, _ := k.find(id); return c }
 	mark := func() (m kit.Mark) {
 		switch c := c(); c.Trial {
 		case Works:
-			m.Text = locales.ConnectorsTriedOK(k.tried(c))
+			if lost, partly := k.off(id); len(lost)+len(partly) == 0 {
+				m.Text = k.tried(c, locales.ConnectorsTriedOK)
+			}
 		case Trying:
 			m.Text, m.Busy, m.Why = locales.ConnectorsTrying(), true, locales.ConnectorsFirstTime()
 		case Broken:
-			m.Text, m.Why, m.Raw = locales.ConnectorsTriedBad(k.tried(c)), c.Why, c.Detail
+			m.Text, m.Why, m.Raw = k.tried(c, locales.ConnectorsTriedBad), c.Why, c.Detail
 		default:
 			m.Text = locales.ConnectorsNotTried()
 		}

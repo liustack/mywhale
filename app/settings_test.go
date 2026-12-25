@@ -439,7 +439,7 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
-	if !d.HasText("用了上限的 0%") || !d.HasText("0，上限 2000 万 token") || d.HasText("是估的") {
+	if d.HasText("用了上限的 0%") || !d.HasText("今天还没花") || d.HasText("是估的") {
 		t.Errorf("还没花的时候写着 %q", d.Texts())
 	}
 	bar := func() color.RGBA {

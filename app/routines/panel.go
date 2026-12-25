@@ -54,16 +54,21 @@ func find(rs []Routine, id int64) Routine {
 	return Routine{}
 }
 
-// bad 是上一次没做成的原因，和下次什么时候再做。做成了就是空的。
-func bad(r Routine, now time.Time) string {
-	why := r.Last
+// why 是上一次没做成的原因，做成了就是空的。
+func why(r Routine) string {
 	switch {
 	case r.LastOK:
 		return ""
 	case r.Over:
-		why = locales.RoutineOverAgain()
+		return locales.RoutineOverAgain()
 	}
-	if r.Paused || r.Next.IsZero() {
+	return r.Last
+}
+
+// bad 是上一次没做成的原因，和下次什么时候再做，右栏里一行说完。详情里下一次有自己的一行，只写 why。
+func bad(r Routine, now time.Time) string {
+	why := why(r)
+	if why == "" || r.Paused || r.Next.IsZero() {
 		return why
 	}
 	return locales.RoutineBadNext(why, kit.DayTime(r.Next, now))

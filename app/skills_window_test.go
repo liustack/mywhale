@@ -176,7 +176,7 @@ func TestWhoCanUseASkill(t *testing.T) {
 func TestASkillSaysWhoMissedIt(t *testing.T) {
 	d := skillsIn(t, prefsSetup{still: true, h: 900})
 	d.pick(t, "发布前检查")
-	for _, want := range []string{"没生效：夜里的构建", "没装上"} {
+	for _, want := range []string{"在夜里的构建那里没生效", "没装上"} {
 		if !d.HasText(want) {
 			t.Errorf("没写「%s」：%q", want, d.Texts())
 		}
@@ -187,7 +187,7 @@ func TestASkillSaysWhoMissedIt(t *testing.T) {
 	}
 	d.do(t, "再试一次")
 	d.after()
-	if d.HasText("没生效：夜里的构建") || strings.Contains(d.row(t, "发布前检查").Name, "没生效") {
+	if d.HasText("在夜里的构建那里没生效") || strings.Contains(d.row(t, "发布前检查").Name, "没生效") {
 		t.Errorf("拿到了还写着没生效：%q", d.Texts())
 	}
 	d.pick(t, "周报")

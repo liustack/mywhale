@@ -137,12 +137,12 @@ func entry(x slot, shelf Shelf, peek *Peek, now func() time.Time, icon func(stri
 		row := kit.Line(label(f), theme.RowTall, func() { Open(f, shelf) }, func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() { name(f, icon) })
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM)).Children(func() {
 					first := kit.When(f.At, now()) + " · " + kit.Bytes(f.Size)
 					if f.Gone {
 						first = locales.CommonGone()
 					}
-					ui.Text(first).Style(theme.Note, theme.Figures, s.Shrink(0))
+					ui.Text(first+" · ").Style(theme.Note, theme.Figures, s.Shrink(0))
 					ui.Text(filepath.Dir(f.Path)).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
 				})
 			})

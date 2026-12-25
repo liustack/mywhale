@@ -81,7 +81,7 @@ func later(waiting func() []string) {
 	ui.Show(func() bool { return len(waiting()) > 0 }, func() {
 		kit.Rule(theme.MD)
 		kit.Still(theme.Row, func() {
-			ui.Text(func() string { return kit.Because(kit.NextTalk(), kit.List(waiting()...)) }).Style(theme.Note, s.MinWidth(0))
+			ui.Text(func() string { return kit.Named(locales.AccessNextTalk, kit.List(waiting()...)) }).Style(theme.Note, s.MinWidth(0))
 		})
 	})
 }

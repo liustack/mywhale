@@ -126,7 +126,7 @@ func (b *Cupboard) open(id int64) {
 			kit.Group("", "", func() {
 				kit.Rows(func() []int64 { return b.missed(id) }, theme.MD, func(whale int64) {
 					kit.Still(theme.Row, func() {
-						ui.Text(func() string { return kit.Because(kit.NotInForce(), whales.Named(whale, b.pod())) }).Style(theme.Body, s.MinWidth(0))
+						ui.Text(func() string { return kit.Named(locales.SkillsNotFor, whales.Named(whale, b.pod())) }).Style(theme.Body, s.MinWidth(0))
 					})
 					kit.Explained(theme.MD, func() kit.Mark {
 						u := b.use(id, whale)
@@ -156,7 +156,7 @@ func (b *Cupboard) open(id int64) {
 				kit.Group(locales.SkillsHow(), "", func() { kit.Fact("exclamationmark.circle", locales.SkillsUnreadable(), err.Error(), nil) })
 				return
 			}
-			kit.Group(locales.SkillsHow(), locales.SkillsHowDetail(kit.Day(at, b.now()), t.Name), func() {
+			kit.Group(locales.SkillsHow(), locales.SkillsHowDetail(kit.DayCase(at, b.now()), kit.Day(at, b.now()), t.Name), func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD)).Children(func() {
 					markdown.View(t.Body, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 				})

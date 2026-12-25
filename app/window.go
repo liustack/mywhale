@@ -69,6 +69,7 @@ type Window struct {
 	stage   *chat.Stage
 	threads map[int64]*chat.Thread
 	foot    *ui.Signal[float32]
+	low     *ui.Signal[float32] // 对话底下一共要让出多高：输入区，和这会儿浮在它上面的提示条
 	find    finder
 	jump    *jump
 	editing *whales.Editing
@@ -100,7 +101,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
-		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
+		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
 		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
@@ -133,7 +134,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.jump = newJump()
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.foot, Found: w.find.marks,
+		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
@@ -142,14 +143,29 @@ func NewWindow(sv Services, saved Saved) *Window {
 	return w
 }
 
+// oldest 是一头鲸鱼等得最久的那一件。
+func (w *Window) oldest(id int64) (pending.Item, bool) {
+	all := w.items.Get()
+	if i := slices.IndexFunc(all, func(it pending.Item) bool { return it.Whale == id }); i >= 0 {
+		return all[i], true
+	}
+	return pending.Item{}, false
+}
+
 // need 说一头鲸鱼在等你做什么，取等得最久的那一件。
 func (w *Window) need(id int64) string {
-	for _, it := range w.items.Get() {
-		if it.Whale == id {
-			return wants(it)
-		}
+	if it, ok := w.oldest(id); ok {
+		return wants(it)
 	}
 	return ""
+}
+
+// brief 同 wants，只是地方太窄，写不下是哪一件。what 是写得下时说的那一件。
+func brief(it pending.Item) (short, what string) {
+	if it.Request != nil {
+		return locales.TaskNeedsApproval(), it.Request.Title
+	}
+	return locales.TaskNeedsAnswer(), it.Question.Ask
 }
 
 func wants(it pending.Item) string {
@@ -332,9 +348,17 @@ func (w *Window) View() {
 		w.over.Set(false)
 		w.overLeft.Set(false)
 	})
-	kit.Toasts(s.Dynamic(func() s.Attr {
+	// 提示条出来的时候，对话往上让出它那么高，不压住正在做的那一行。
+	shown := kit.Toasts(s.Dynamic(func() s.Attr {
 		return s.Of(s.Left(left.room()), s.Right(right.room()), s.Bottom(w.foot.Get()+theme.MD))
 	}))
+	lift := ui.AnimateTo(func() float32 {
+		if h := shown.Get().Height; h > 0 {
+			return h + theme.SM
+		}
+		return 0
+	}, theme.Slide)
+	ui.Watch(func() float32 { return w.foot.Get() + lift.Get() }, func(h, _ float32) { w.low.Set(h) })
 	w.overlays()
 	w.shortcuts()
 	w.digits()
@@ -561,7 +585,13 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	hint := func() string { return kit.Named(locales.ChatHint, w.Roster.Find(t.Whale).Name) }
+	hint := func() string {
+		k := w.Roster.Find(t.Whale)
+		if k.Unnamed { // 拿来顶替名字的是你那句话的开头，「跟它说」读不通
+			return locales.ChatHintUnnamed()
+		}
+		return kit.Named(locales.ChatHint, k.Name)
+	}
 	empty := w.hello
 	if t.Whale == fresh {
 		hint, empty = locales.OneThingHint, w.ask
@@ -668,8 +698,8 @@ func (w *Window) bar(left, right *panel) {
 		return max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM)
 	}
 	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。按它站的地方算，留在原地时宽窄也不变。
-	most := func() s.Length {
-		return s.Px(w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM))
+	most := func() float32 {
+		return w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM)
 	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
@@ -731,9 +761,9 @@ func (w *Window) folder(left *panel) {
 
 // capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。右栏只从这里开关，开着时胶囊底色深一点。
 // most 是它最宽到哪。「等你处理」没有右栏，胶囊就只是标题，按不动。
-func (w *Window) capsule(most func() s.Length) {
+func (w *Window) capsule(most func() float32) {
 	shape := func(el ui.Element) ui.Element {
-		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.MaxWidth(most))
+		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.MaxWidth(func() s.Length { return s.Px(most()) }))
 	}
 	inside := func(fill func()) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), kit.Recede()).Children(fill)
@@ -757,9 +787,13 @@ func (w *Window) capsule(most func() s.Length) {
 			ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Look: k().Look} }, func(who whales.Whale) {
 				name := func() string { return k().Name }
 				whales.Face(who.Look, name, func() whales.State { return k().State }, theme.FaceSmall)
-				kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.Shrink(0))
+				named := kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.Shrink(0)).Size()
+				// room 是名字后面还剩多宽。
+				room := func() float32 {
+					return min(theme.Pt(theme.CapsuleLine)(), most()-theme.CapsuleIn-theme.FaceSmall-named.Get().Width-2*theme.SM-theme.MD)
+				}
 				ui.Show(func() bool { return w.doing(k()) != "" }, func() {
-					ui.Text(func() string { return w.doing(k()) }).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
+					ui.Text(func() string { return w.fitting(k(), room()) }).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
 				})
 			})
 		})
@@ -808,6 +842,22 @@ func (w *Window) doing(k whales.Whale) string {
 		return ""
 	}
 	return w.Roster.Under(k)
+}
+
+// fitting 是胶囊里真写出来的那句，room 是有多宽。等你的事连是哪件都写不下几个字，就只说在等什么，
+// 不停在冒号后面。
+func (w *Window) fitting(k whales.Whale, room float32) string {
+	full := w.doing(k)
+	it, ok := w.oldest(k.ID)
+	if !ok || full != wants(it) {
+		return full
+	}
+	short, what := brief(it)
+	const some = 4 // 至少露出几个字，才看得出是哪件
+	if need := kit.Ems(full) - max(kit.Ems(what)-some, 0); need*theme.Pt(theme.SizeNote)() > room {
+		return short
+	}
+	return full
 }
 
 func (w *Window) toggleLeft() {

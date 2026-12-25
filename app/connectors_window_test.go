@@ -184,7 +184,7 @@ func TestConnectorsWindowOpensAtTheOne(t *testing.T) {
 func TestAConnectorSaysWhatIsWrong(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	d.pick(t, "待办清单")
-	for _, want := range []string{"issues.example.com", "连不上：1.4 发版", "它不会自己重连，要再试一次", "少 1 个工具：夜里的构建", "用不了：list_issues", "下次说话时生效：练口语"} {
+	for _, want := range []string{"issues.example.com", "1.4 发版连不上", "它不会自己重连，要再试一次", "夜里的构建少 1 个工具", "用不了：list_issues", "下次跟练口语说话时生效"} {
 		if !d.HasText(want) {
 			t.Errorf("没写「%s」：%q", want, d.Texts())
 		}
@@ -201,11 +201,11 @@ func TestAConnectorSaysWhatIsWrong(t *testing.T) {
 	d.do(t, "再试一次")
 	d.until(t, "正在试", func() bool { return d.connector(t, "待办清单").Trial == connectors.Trying }) // 在旁边试
 	d.Advance(settle)
-	if d.row(t, "待办清单").Name != "待办清单，正在试" || d.HasText("连不上：1.4 发版") {
+	if d.row(t, "待办清单").Name != "待办清单，正在试" || d.HasText("1.4 发版连不上") {
 		t.Errorf("正在试的时候写着 %q", d.Texts())
 	}
 	d.after()
-	if d.row(t, "待办清单").Name != "待办清单" || slices.Contains(d.Texts(), "连接") || d.HasText("连不上：1.4 发版") || !d.HasText("issues.example.com") {
+	if d.row(t, "待办清单").Name != "待办清单" || slices.Contains(d.Texts(), "连接") || d.HasText("1.4 发版连不上") || !d.HasText("issues.example.com") {
 		t.Errorf("好好的还写着 %q", d.Texts())
 	}
 
@@ -273,7 +273,7 @@ func TestAGroupOfToolsHasItsRules(t *testing.T) {
 		}
 	}
 	is("一开始", "先问我", connectors.ToolAsk)
-	if !d.HasText("2 个，1 个关着") || !d.HasText("1 个，这是对方自己说的") {
+	if !d.HasText("2 个，1 个关着") || !d.HasText("1 个，对方说只看不改") {
 		t.Errorf("组底下写着 %q", d.Texts())
 	}
 	must(d.gang(t, group, "直接用"))
@@ -387,11 +387,11 @@ func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Advance(settle)
-	if d.HasText("小鲸") == was || !d.HasText("下次说话时生效：小鲸") {
+	if d.HasText("小鲸") == was || !d.HasText("下次跟小鲸说话时生效") {
 		t.Errorf("拨了还没换上，写着 %q", d.Texts())
 	}
 	d.after()
-	if d.HasText("下次说话时生效：小鲸") {
+	if d.HasText("下次跟小鲸说话时生效") {
 		t.Errorf("换上了还写着 %q", d.Texts())
 	}
 	d.tidy(t)

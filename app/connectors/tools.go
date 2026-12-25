@@ -96,17 +96,14 @@ func (k *Sockets) tools(id int64, browser bool) {
 			detail = locales.ToolsBrowserDetail()
 		}
 		kit.Group(locales.ToolsTitle(), detail, func() {
-			ui.Show(some(changes), func() { k.gang(id, locales.ToolsChange(), "", false, changes) })
+			ui.Show(some(changes), func() { k.gang(id, locales.ToolsChange(), false, false, changes) })
 			ui.Show(func() bool { return len(changes()) > 0 && len(reads()) > 0 }, func() { kit.Rule(theme.MD) })
-			claimed := locales.ToolsClaimed()
-			if browser { // 自带的是我们自己核对过的
-				claimed = ""
-			}
-			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), claimed, true, reads) })
+			// 自带的是我们自己核对过的，别家的只看不改是对方说的。
+			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), !browser, true, reads) })
 		})
 		kit.Unfold(ui.NewSignal(false), locales.ToolsEach(), func() {
-			k.each(id, browser, locales.ToolsChange(), changes)
-			k.each(id, browser, locales.ToolsRead(), reads)
+			k.each(id, browser, locales.ToolsChangeHeading(), changes)
+			k.each(id, browser, locales.ToolsReadHeading(), reads)
 		})
 	})
 }
@@ -118,8 +115,8 @@ type gangLook struct {
 	under string
 }
 
-// ganged 算一组工具怎么说。单独关掉的、单独打开的都数出来，不能只写那一个大家都是的。
-func ganged(all []Tool, claimed string) gangLook {
+// ganged 算一组工具怎么说，claimed 是「只看不改」这话是对方自己说的。单独关掉的、单独打开的都数出来，不能只写那一个大家都是的。
+func ganged(all []Tool, claimed bool) gangLook {
 	count := map[Tier]int{}
 	seen := map[Tier]bool{}
 	l := gangLook{tier: ToolOff}
@@ -147,13 +144,13 @@ func ganged(all []Tool, claimed string) gangLook {
 			parts = append(parts, x.say(n))
 		}
 	}
-	if l.tier == ToolOff && !l.back {
-		parts = append(parts, locales.ToolsOneByOne())
-	}
-	if claimed != "" {
-		parts = append(parts, claimed)
-	}
 	l.under = kit.Say(parts...)
+	if l.tier == ToolOff && !l.back {
+		l.under = locales.ToolsOneByOne(len(all), l.under)
+	}
+	if claimed {
+		l.under = locales.ToolsClaimed(len(all), l.under)
+	}
 	return l
 }
 
@@ -171,7 +168,7 @@ func tierWord(t Tier) string {
 }
 
 // gang 是一组工具的那一行。全关着的时候只能先拨回「先问我」。
-func (k *Sockets) gang(id int64, title, claimed string, reads bool, of func() []Tool) {
+func (k *Sockets) gang(id int64, title string, claimed, reads bool, of func() []Tool) {
 	look := func() gangLook { return ganged(of(), claimed) }
 	kit.Still(theme.RowTall, func() {
 		kit.Two(func() { ui.Text(title).Style(theme.Body, theme.OneLine) }, func() {

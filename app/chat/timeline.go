@@ -192,7 +192,7 @@ func (v *Stage) dateline(l *line) {
 		above = theme.XS
 	}
 	ui.Row().Style(s.Justify(s.Center), s.Padding(above, 0, theme.LG, 0)).Children(func() {
-		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Note, theme.Figures).Unselectable()
+		ui.Text(kit.DayTime(at, v.Now())).Style(theme.Note, theme.Figures).Unselectable()
 	})
 }
 

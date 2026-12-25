@@ -94,6 +94,20 @@ func Day(t, now time.Time) string {
 	return date(t, "yMMMd")
 }
 
+// DayCase 是一句话里提到哪一天时挑哪种说法，文案目录里照它分开写整句：today、yesterday、tomorrow 和 other。
+// other 的那一句再用 Day 给的日子。日子的词直接塞进句子中间，英文会冒出一个大写的 Today。
+func DayCase(t, now time.Time) string {
+	switch days(t, now) {
+	case 0:
+		return "today"
+	case 1:
+		return "yesterday"
+	case -1:
+		return "tomorrow"
+	}
+	return "other"
+}
+
 // DayTime 是哪一天的几点。
 func DayTime(t, now time.Time) string { return locales.DayAt(Day(t, now), Clock(t)) }
 
@@ -160,6 +174,18 @@ func Used(spent, limit int64) string {
 		return locales.LimitNear90()
 	}
 	return locales.LimitNear80()
+}
+
+// Ems 估一句话有多宽，以一个汉字为 1，别的字算半个。只用来决定放不放得下，不拿它排版。
+func Ems(text string) (n float32) {
+	for _, r := range text {
+		if r >= 0x2e80 {
+			n++
+		} else {
+			n += 0.5
+		}
+	}
+	return n
 }
 
 // Count1 是一个数。

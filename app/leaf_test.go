@@ -15,7 +15,7 @@ func TestTourLeaves(t *testing.T) {
 	tour(t, func(tag string, at func(whale int64, w float32) *desk) {
 		d := at(fake.Tokyo, 0)
 		d.shoot(t, "task-talk-0-card"+tag)
-		d.ClickAt(d.named(ui.RoleButton, "看经过")[1])
+		d.ClickAt(d.named(ui.RoleButton, "看它做到哪了")[0])
 		d.Advance(time.Second)
 		d.shoot(t, "task-talk-1-open"+tag)
 		d = at(fake.Practice, 0)

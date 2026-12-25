@@ -68,35 +68,22 @@ func (w *Window) findBar() {
 	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
 			Role(ui.RoleToolbar).Label(locales.FindLabel()).Children(func() {
-			box := ui.Row().Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRound), s.Background(theme.Hover))
-			box.Children(func() {
-				kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
-				ui.TextInput(f.query).Placeholder(locales.FindLabel()).OnTextKey(func(k ui.TextKey) bool {
-					switch k.Key {
-					case ui.KeyEnter:
-						if k.Mods == ui.Shift {
-							go1(1)
-						} else {
-							go1(-1)
-						}
-						return true
-					case ui.KeyEscape:
-						w.stopFind()
-						return true
-					}
+			field := kit.SearchField(f.query, locales.FindLabel()).AutoFocus()
+			// 搜索框自己拿 Esc 清空，这里按一次就收起来，得赶在它前面。
+			field.OnKey(func(k ui.KeyEvent) bool {
+				switch {
+				case k.Key == ui.KeyEscape && k.Mods == 0:
+					w.stopFind()
+				case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
+					go1(1)
+				case k.Key == ui.KeyEnter && k.Mods == 0:
+					go1(-1)
+				default:
 					return false
-				}).Label(locales.FindLabel()).AutoFocus().FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), theme.Body, s.PlaceholderColor(theme.Secondary))
-				ui.Text(func() string {
-					n := len(hits.Get())
-					switch {
-					case f.query.Get() == "":
-						return ""
-					case n == 0:
-						return locales.CommonNotFound()
-					}
-					return locales.FindPlace(n-min(f.at.Get(), n-1), n)
-				}).Style(theme.Note, theme.Figures, s.Shrink(0)).Role(ui.RoleStatus)
+				}
+				return true
 			})
+			field.Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0))
 			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Overflow(s.Clip), s.Shrink(0)).Children(func() {
 				step := func(icon, label string, by int) {
 					kit.RingInside(ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { go1(by) })).Disabled(none).
@@ -107,6 +94,17 @@ func (w *Window) findBar() {
 				ui.Box().Style(s.Width(theme.Line), s.Height(s.Fill), s.Background(theme.Separator))
 				step("chevron.down", locales.FindNext(), 1)
 			})
+			// 第几处写在两颗箭头后面，字数变了也不会把箭头从鼠标底下挪走。
+			ui.Text(func() string {
+				n := len(hits.Get())
+				switch {
+				case f.query.Get() == "":
+					return ""
+				case n == 0:
+					return locales.CommonNotFound()
+				}
+				return locales.FindPlace(n-min(f.at.Get(), n-1), n)
+			}).Style(theme.Note, theme.Figures, theme.OneLine, s.MinWidth(0)).Role(ui.RoleStatus)
 			ui.Spacer()
 			kit.Button(locales.CommonDone, kit.Plain, w.stopFind)
 		})

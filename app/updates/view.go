@@ -56,8 +56,11 @@ func (d *Desk) Follow() {
 func (d *Desk) take(now update.Status) {
 	was := d.status.Peek()
 	d.status.Set(now)
-	if now.Phase == update.Waiting && was.Phase != update.Waiting { // 你刚说要重启，说一声在等谁，能反悔
-		d.c.AddToast(ui.Toast{Title: locales.UpdateWaitThen(now.WaitingFor), Action: locales.CommonCancel(), OnAction: func() { go d.u.CancelRestart() }})
+	switch {
+	case now.Phase == update.Waiting && was.Phase != update.Waiting: // 你刚说要重启，说一声在等谁，能反悔
+		d.hold()
+	case now.Phase != update.Waiting && was.Phase == update.Waiting:
+		d.c.CloseToast(holding)
 	}
 	if leaving(was.Phase) && !leaving(now.Phase) && now.Err != nil && now.Err != was.Err {
 		d.fail(locales.UpdateFailed(), now.Err)
@@ -67,6 +70,18 @@ func (d *Desk) take(now update.Status) {
 	}
 	d.answer(now)
 }
+
+// holding 是那条提示条的号，再说一遍是换掉它，不多出一条。
+const holding = "update waiting"
+
+// hold 说要重启了、在等谁。只在提示条里说，不再开小窗口。它自己会收走，点工具栏上那颗再说一遍。
+func (d *Desk) hold() {
+	d.open.Set(false)
+	d.c.AddToast(ui.Toast{ID: holding, Title: locales.UpdateWaitThen(d.status.Peek().WaitingFor), Timeout: long, Action: locales.UpdateCancelRestart(), OnAction: func() { go d.u.CancelRestart() }})
+}
+
+// long 是要你拿主意的那条提示条留多久。
+const long = 10 * time.Second
 
 func leaving(p update.Phase) bool { return p == update.Waiting || p == update.Restarting }
 func looking(p update.Phase) bool { return p == update.Checking || p == update.Downloading }
@@ -164,14 +179,20 @@ func (d *Desk) what() what {
 }
 
 // Pill 是工具栏右边的一颗玻璃胶囊，左栏收没收都看得到。没有要说的就不出现。
-// 点开是改了什么，或者在等谁。roomy 报告放不放得下字，放不下就只剩图标。
+// 点开是改了什么，或者走到哪一步了。在等谁的，提示条再说一遍。roomy 报告放不放得下字，放不下就只剩图标。
 func (d *Desk) Pill(roomy func() bool) {
 	ui.DynamicOn(d.what, func(k what) {
 		if k == nothing {
 			return
 		}
 		say := func() string { return d.line(k) }
-		b := kit.Glass(ui.ButtonBase().Label(say).Tooltip(say).OnClick(func() { d.open.Set(true) }), theme.RadiusRound).
+		b := kit.Glass(ui.ButtonBase().Label(say).Tooltip(say).OnClick(func() {
+			if k == waiting {
+				d.hold()
+				return
+			}
+			d.open.Set(true)
+		}), theme.RadiusRound).
 			Style(s.Height(theme.Tool), s.MinWidth(theme.Tool), s.Justify(s.Center), s.Align(s.Center), s.Shrink(0), kit.Tactile, kit.Arrive, s.Dynamic(func() s.Attr {
 				if roomy() {
 					return s.Padding(0, theme.MD, 0, theme.SM)
@@ -240,7 +261,7 @@ func (d *Desk) Dialogs() {
 	kit.Dialog(d.told, theme.SheetWidth, d.tell)
 }
 
-// notes 是新的一版改了什么，和换不换。还没下载好、已经在等着重启的时候，说到哪一步了。
+// notes 是新的一版改了什么，和换不换。还没下载好、正在重启的时候，说到哪一步了。
 func (d *Desk) notes(panel ui.Element) {
 	at := d.status.Peek()
 	if at.Phase != update.Ready {
@@ -266,20 +287,17 @@ func (d *Desk) notes(panel ui.Element) {
 	})
 }
 
-// under 是更新正走到哪一步。等着重启的能反悔，走完了自己收起来。
+// under 是更新正走到哪一步，走完了自己收起来。收起它不耽误更新。
 func (d *Desk) under(panel ui.Element) {
 	k := ui.NewMemo(d.what)
 	panel.Label(locales.UpdatePill)
 	ui.Text(func() string { return d.line(k.Get()) }).Style(theme.Headline, theme.Figures).Role(ui.RoleHeading)
 	ui.Show(func() bool { return k.Get() == fetching }, func() { kit.Meter(func() float64 { return share(d.status.Get()) }) })
 	kit.Choices(func(big kit.Large) {
-		ui.Show(func() bool { return k.Get() == waiting }, func() {
-			big.Button(locales.UpdateCancelRestart(), kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
-		})
-		big.Button(locales.UpdateOK(), kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
+		big.Button(locales.UpdateHide(), kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
 	})
 	ui.Watch(k.Get, func(now, _ what) {
-		if now == nothing || now == ready {
+		if now == nothing || now == ready || now == waiting {
 			d.open.Set(false)
 		}
 	})

@@ -325,7 +325,7 @@ func (f *form) dialog(done func(id int64)) {
 			})
 			f.cells(web, save)
 			if f.id == 0 {
-				kit.Slot(locales.AccessTitle(), "", func() { f.access().Menu() })
+				kit.Slot(locales.ConnectorFormAccess(), "", func() { f.access().Menu() })
 			}
 			kit.More(f.more, func() {
 				kit.Slot(locales.CommonFieldShortName(), locales.CommonShortNameHint(), func() {

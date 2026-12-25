@@ -66,14 +66,19 @@ func (f *form) choices(button func(label string, k kit.Kind, do func()) ui.Eleme
 	button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
 }
 
-// fields 是那两格，回车都是存。onDuty 是光标先落在目标那一格。
-func (f *form) fields(onDuty bool) {
-	asked := func(what string, fn func()) {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
-			ui.Text(what).Style(theme.Note)
-			fn()
-		})
-	}
+// above 是格名写在格子上面的一格。只有对话里就地改的那张卡片用它：卡片窄，左边排不下一列格名。
+func above(what string, fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
+		ui.Text(what).Style(theme.Note)
+		fn()
+	})
+}
+
+// beside 是小窗口里的一格，和别的填表窗口一样，格名在左边。
+func beside(what string, fn func()) { kit.Slot(what, "", fn) }
+
+// fields 是那两格，回车都是存。asked 说格名摆在哪，onDuty 是光标先落在目标那一格。
+func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
 	asked(locales.CommonFieldName(), func() {
 		in := kit.Field(f.name, "").MaxLength(engine.MaxName).OnSubmit(f.save)
 		in.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
@@ -98,7 +103,6 @@ func (f *form) fields(onDuty bool) {
 			}
 		})
 	}
-	kit.Refused(f.wrong)
 }
 
 // Editing 是「编辑鲸鱼…」那个小窗口。
@@ -123,12 +127,14 @@ func (e *Editing) start(k Whale, onDuty bool) {
 // EditDialog 画这个窗口。
 // 左下角是归档，改了一半的先存好。
 func EditDialog(e *Editing, r *Roster, do Actions) {
-	kit.Dialog(e.Open, theme.SheetWidth, func(panel ui.Element) {
+	kit.Dialog(e.Open, theme.EditorWidth, func(panel ui.Element) {
 		k := r.Peek(e.id)
 		f := newForm(r, e.id, func() { e.Open.Set(false) })
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
-		kit.Aside(func() { Face(k.Look, k.Name, func() State { return Idle }, theme.FaceBig) }, title, func() { f.fields(e.onDuty) })
+		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
+		kit.Fields(panel, title, func() { f.fields(beside, e.onDuty) })
+		kit.Wrong(f.wrong)
 		kit.Choices(func(big kit.Large) {
 			if !k.Main {
 				put, away := do.Archive, locales.MenuArchive()

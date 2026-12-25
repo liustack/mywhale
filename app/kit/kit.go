@@ -401,9 +401,11 @@ func sheet(panel ui.Element, width float32) {
 }
 
 // Toasts 摆窗口里的提示条。place 说它们排在哪一块，提示条贴着那一块的底，居中，
-// 不会盖住正在打字的输入框。
-func Toasts(place s.Attr) {
+// 不会盖住正在打字的输入框。给回它们此刻一共占多大，一条都没有就是 0。
+func Toasts(place s.Attr) ui.Reader[ui.Size] {
+	var size ui.Reader[ui.Size]
 	ui.ToastViewportBase(func(v ui.Element) {
+		size = v.Size()
 		v.PassThrough(true).Style(s.Position(s.Absolute), s.Align(s.Center), s.Gap(theme.SM), place)
 	}, func(t ui.ToastParts) {
 		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.SM), s.MinHeight(theme.Pt(theme.Toast)), s.MaxWidth(s.Fill), s.Padding(theme.SM, theme.PanelInset), Arrive)
@@ -418,6 +420,7 @@ func Toasts(place s.Attr) {
 			}
 		})
 	})
+	return size
 }
 
 // Tell 把没做成的事说给用户，成了就什么都不说。只在事件里叫。

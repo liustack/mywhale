@@ -178,7 +178,14 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 		if back {
 			kit.IconButton("chevron.left", locales.CommonBack(), func() { w.shut() }).Tooltip(locales.CommonBack() + esc)
 		}
-		ui.Text(title).Tooltip(title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+		// 一行写不下就折成两行。字放大以后两行比这一条还高，只好截断。
+		name := ui.Text(title).Style(theme.PageTitle, s.Grow(1), s.MinWidth(0), s.MaxLines(func() int {
+			if 2*theme.PageLine*theme.Ratio() > theme.BarHeight {
+				return 1
+			}
+			return 2
+		})).Role(ui.RoleHeading)
+		name.TooltipTruncated()
 		if act != nil {
 			act()
 		}

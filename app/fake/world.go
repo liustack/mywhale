@@ -417,7 +417,7 @@ func (p pod) Rename(id int64, name string) error {
 	if taken {
 		return errors.New(locales.ErrorWhaleName())
 	}
-	return p.edit(id, func(k *whales.Whale) { k.Name = name })
+	return p.edit(id, func(k *whales.Whale) { k.Name, k.Unnamed = name, false })
 }
 
 func (p pod) SetDuty(id int64, duty string) error {

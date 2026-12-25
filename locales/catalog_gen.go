@@ -3055,22 +3055,22 @@ func (msgs Messages) HandToolCount(count int) string {
 	return Catalog.Format(msgs.locale, "handToolCount", map[string]any{"count": count})
 }
 
-// HandToolsDirect says "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}"
+// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
 // in the language the app shows.
 //
-// Under a connector: how many tools, and how many of them a whale uses
-// without asking. tools is handToolCount.
-func HandToolsDirect(tools string, count int) string {
-	return Catalog.Say("handToolsDirect", map[string]any{"tools": tools, "count": count})
+// Under a connector that works. count is all of its tools, direct those
+// that never ask.
+func HandToolsDirect(count int, direct int) string {
+	return Catalog.Say("handToolsDirect", map[string]any{"count": count, "direct": direct})
 }
 
-// HandToolsDirect says "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}"
+// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
 // in the language of msgs.
 //
-// Under a connector: how many tools, and how many of them a whale uses
-// without asking. tools is handToolCount.
-func (msgs Messages) HandToolsDirect(tools string, count int) string {
-	return Catalog.Format(msgs.locale, "handToolsDirect", map[string]any{"tools": tools, "count": count})
+// Under a connector that works. count is all of its tools, direct those
+// that never ask.
+func (msgs Messages) HandToolsDirect(count int, direct int) string {
+	return Catalog.Format(msgs.locale, "handToolsDirect", map[string]any{"count": count, "direct": direct})
 }
 
 // HandTrying says "Testing"
@@ -3607,6 +3607,24 @@ func AccessHoldersDetail() string {
 // Under the row accessHolders.
 func (msgs Messages) AccessHoldersDetail() string {
 	return Catalog.Format(msgs.locale, "accessHoldersDetail", nil)
+}
+
+// AccessNextTalk says "Starts with the next message to {names}"
+// in the language the app shows.
+//
+// Under who can use something: those it was just turned on or off for.
+// names is one whale or several.
+func AccessNextTalk(names string) string {
+	return Catalog.Say("accessNextTalk", map[string]any{"names": names})
+}
+
+// AccessNextTalk says "Starts with the next message to {names}"
+// in the language of msgs.
+//
+// Under who can use something: those it was just turned on or off for.
+// names is one whale or several.
+func (msgs Messages) AccessNextTalk(names string) string {
+	return Catalog.Format(msgs.locale, "accessNextTalk", map[string]any{"names": names})
 }
 
 // StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it"
@@ -4207,6 +4225,24 @@ func (msgs Messages) SpendingShareOfLimit(share string) string {
 	return Catalog.Format(msgs.locale, "spendingShareOfLimit", map[string]any{"share": share})
 }
 
+// SpendingNothing says "Nothing used yet"
+// in the language the app shows.
+//
+// In place of spendingShareOfLimit and spendingUsedOf when nothing was used
+// today.
+func SpendingNothing() string {
+	return Catalog.Say("spendingNothing", nil)
+}
+
+// SpendingNothing says "Nothing used yet"
+// in the language of msgs.
+//
+// In place of spendingShareOfLimit and spendingUsedOf when nothing was used
+// today.
+func (msgs Messages) SpendingNothing() string {
+	return Catalog.Format(msgs.locale, "spendingNothing", nil)
+}
+
 // SpendingOver says "{tokens} over"
 // in the language the app shows.
 //
@@ -4567,6 +4603,22 @@ func (msgs Messages) SkillsDelete() string {
 	return Catalog.Format(msgs.locale, "skillsDelete", nil)
 }
 
+// SkillsNotFor says "Not working for {name}"
+// in the language the app shows.
+//
+// The skill is on for a whale that didn’t get it.
+func SkillsNotFor(name string) string {
+	return Catalog.Say("skillsNotFor", map[string]any{"name": name})
+}
+
+// SkillsNotFor says "Not working for {name}"
+// in the language of msgs.
+//
+// The skill is on for a whale that didn’t get it.
+func (msgs Messages) SkillsNotFor(name string) string {
+	return Catalog.Format(msgs.locale, "skillsNotFor", map[string]any{"name": name})
+}
+
 // SkillsWhen says "When to Use It"
 // in the language the app shows.
 //
@@ -4615,20 +4667,22 @@ func (msgs Messages) SkillsHow() string {
 	return Catalog.Format(msgs.locale, "skillsHow", nil)
 }
 
-// SkillsHowDetail says "Changed: {day}. Whales call it {name}."
+// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
 // in the language the app shows.
 //
-// Below that heading. day is “Today” or a date, name the short name.
-func SkillsHowDetail(day string, name string) string {
-	return Catalog.Say("skillsHowDetail", map[string]any{"day": day, "name": name})
+// Under the steps of a skill. when picks the case, day is a weekday or a
+// date. name is the short name whales use.
+func SkillsHowDetail(when string, day string, name string) string {
+	return Catalog.Say("skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
 }
 
-// SkillsHowDetail says "Changed: {day}. Whales call it {name}."
+// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
 // in the language of msgs.
 //
-// Below that heading. day is “Today” or a date, name the short name.
-func (msgs Messages) SkillsHowDetail(day string, name string) string {
-	return Catalog.Format(msgs.locale, "skillsHowDetail", map[string]any{"day": day, "name": name})
+// Under the steps of a skill. when picks the case, day is a weekday or a
+// date. name is the short name whales use.
+func (msgs Messages) SkillsHowDetail(when string, day string, name string) string {
+	return Catalog.Format(msgs.locale, "skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
 }
 
 // SkillsUnreadable says "The text can’t be read"
@@ -5033,38 +5087,6 @@ func (msgs Messages) ConnectorsTryFailed() string {
 	return Catalog.Format(msgs.locale, "connectorsTryFailed", nil)
 }
 
-// ConnectorsToolsOff says "All its tools are off"
-// in the language the app shows.
-//
-// Why a connector that is on does nothing.
-func ConnectorsToolsOff() string {
-	return Catalog.Say("connectorsToolsOff", nil)
-}
-
-// ConnectorsToolsOff says "All its tools are off"
-// in the language of msgs.
-//
-// Why a connector that is on does nothing.
-func (msgs Messages) ConnectorsToolsOff() string {
-	return Catalog.Format(msgs.locale, "connectorsToolsOff", nil)
-}
-
-// ConnectorsToolsMissing says "{count, plural, one {# tool missing} other {# tools missing}}"
-// in the language the app shows.
-//
-// Beside a whale.
-func ConnectorsToolsMissing(count int) string {
-	return Catalog.Say("connectorsToolsMissing", map[string]any{"count": count})
-}
-
-// ConnectorsToolsMissing says "{count, plural, one {# tool missing} other {# tools missing}}"
-// in the language of msgs.
-//
-// Beside a whale.
-func (msgs Messages) ConnectorsToolsMissing(count int) string {
-	return Catalog.Format(msgs.locale, "connectorsToolsMissing", map[string]any{"count": count})
-}
-
 // ConnectorsToolsMissingWhich says "Can’t be used: {tools}"
 // in the language the app shows.
 //
@@ -5097,6 +5119,40 @@ func (msgs Messages) ConnectorsNoReconnect() string {
 	return Catalog.Format(msgs.locale, "connectorsNoReconnect", nil)
 }
 
+// ConnectorsWhaleLost says "{name} can’t connect"
+// in the language the app shows.
+//
+// The connector works, but one whale lost it. name is a whale.
+func ConnectorsWhaleLost(name string) string {
+	return Catalog.Say("connectorsWhaleLost", map[string]any{"name": name})
+}
+
+// ConnectorsWhaleLost says "{name} can’t connect"
+// in the language of msgs.
+//
+// The connector works, but one whale lost it. name is a whale.
+func (msgs Messages) ConnectorsWhaleLost(name string) string {
+	return Catalog.Format(msgs.locale, "connectorsWhaleLost", map[string]any{"name": name})
+}
+
+// ConnectorsWhaleMissing says "{count, plural, one {{name} is missing # tool} other {{name} is missing # tools}}"
+// in the language the app shows.
+//
+// The connector works, but one whale didn’t get all of its tools. name is
+// a whale.
+func ConnectorsWhaleMissing(count int, name string) string {
+	return Catalog.Say("connectorsWhaleMissing", map[string]any{"count": count, "name": name})
+}
+
+// ConnectorsWhaleMissing says "{count, plural, one {{name} is missing # tool} other {{name} is missing # tools}}"
+// in the language of msgs.
+//
+// The connector works, but one whale didn’t get all of its tools. name is
+// a whale.
+func (msgs Messages) ConnectorsWhaleMissing(count int, name string) string {
+	return Catalog.Format(msgs.locale, "connectorsWhaleMissing", map[string]any{"count": count, "name": name})
+}
+
 // ConnectorsTest says "Connection"
 // in the language the app shows.
 //
@@ -5113,68 +5169,40 @@ func (msgs Messages) ConnectorsTest() string {
 	return Catalog.Format(msgs.locale, "connectorsTest", nil)
 }
 
-// ConnectorsTriedToday says "tested {time}"
+// ConnectorsTriedOK says "{when, select, today {Connected, tested today at {time}} yesterday {Connected, tested yesterday} other {Connected, te…"
 // in the language the app shows.
 //
-// When the last test was, today. time is a time of day.
-func ConnectorsTriedToday(time_ string) string {
-	return Catalog.Say("connectorsTriedToday", map[string]any{"time": time_})
+// When a connector was last tested, and that it worked. when picks the
+// case; day is a weekday or a date, time a time of day.
+func ConnectorsTriedOK(when string, day string, time_ string) string {
+	return Catalog.Say("connectorsTriedOK", map[string]any{"when": when, "day": day, "time": time_})
 }
 
-// ConnectorsTriedToday says "tested {time}"
+// ConnectorsTriedOK says "{when, select, today {Connected, tested today at {time}} yesterday {Connected, tested yesterday} other {Connected, te…"
 // in the language of msgs.
 //
-// When the last test was, today. time is a time of day.
-func (msgs Messages) ConnectorsTriedToday(time_ string) string {
-	return Catalog.Format(msgs.locale, "connectorsTriedToday", map[string]any{"time": time_})
+// When a connector was last tested, and that it worked. when picks the
+// case; day is a weekday or a date, time a time of day.
+func (msgs Messages) ConnectorsTriedOK(when string, day string, time_ string) string {
+	return Catalog.Format(msgs.locale, "connectorsTriedOK", map[string]any{"when": when, "day": day, "time": time_})
 }
 
-// ConnectorsTriedOn says "last tested: {day}"
+// ConnectorsTriedBad says "{when, select, today {Can’t connect, tested today at {time}} yesterday {Can’t connect, tested yesterday} other {C…"
 // in the language the app shows.
 //
-// When the last test was. day is “Yesterday” or a date.
-func ConnectorsTriedOn(day string) string {
-	return Catalog.Say("connectorsTriedOn", map[string]any{"day": day})
+// When a connector was last tested, and that it didn’t work. when picks
+// the case; day is a weekday or a date, time a time of day.
+func ConnectorsTriedBad(when string, day string, time_ string) string {
+	return Catalog.Say("connectorsTriedBad", map[string]any{"when": when, "day": day, "time": time_})
 }
 
-// ConnectorsTriedOn says "last tested: {day}"
+// ConnectorsTriedBad says "{when, select, today {Can’t connect, tested today at {time}} yesterday {Can’t connect, tested yesterday} other {C…"
 // in the language of msgs.
 //
-// When the last test was. day is “Yesterday” or a date.
-func (msgs Messages) ConnectorsTriedOn(day string) string {
-	return Catalog.Format(msgs.locale, "connectorsTriedOn", map[string]any{"day": day})
-}
-
-// ConnectorsTriedOK says "Connected, {tried}"
-// in the language the app shows.
-//
-// The result of the test. tried is one of the two before.
-func ConnectorsTriedOK(tried string) string {
-	return Catalog.Say("connectorsTriedOK", map[string]any{"tried": tried})
-}
-
-// ConnectorsTriedOK says "Connected, {tried}"
-// in the language of msgs.
-//
-// The result of the test. tried is one of the two before.
-func (msgs Messages) ConnectorsTriedOK(tried string) string {
-	return Catalog.Format(msgs.locale, "connectorsTriedOK", map[string]any{"tried": tried})
-}
-
-// ConnectorsTriedBad says "Can’t connect, {tried}"
-// in the language the app shows.
-//
-// The result of the test. tried is one of the two before.
-func ConnectorsTriedBad(tried string) string {
-	return Catalog.Say("connectorsTriedBad", map[string]any{"tried": tried})
-}
-
-// ConnectorsTriedBad says "Can’t connect, {tried}"
-// in the language of msgs.
-//
-// The result of the test. tried is one of the two before.
-func (msgs Messages) ConnectorsTriedBad(tried string) string {
-	return Catalog.Format(msgs.locale, "connectorsTriedBad", map[string]any{"tried": tried})
+// When a connector was last tested, and that it didn’t work. when picks
+// the case; day is a weekday or a date, time a time of day.
+func (msgs Messages) ConnectorsTriedBad(when string, day string, time_ string) string {
+	return Catalog.Format(msgs.locale, "connectorsTriedBad", map[string]any{"when": when, "day": day, "time": time_})
 }
 
 // ConnectorsFirstTime says "The first time, it downloads a few things. That can take minutes."
@@ -5431,6 +5459,24 @@ func ConnectorFormWhere() string {
 // Label of the choice below.
 func (msgs Messages) ConnectorFormWhere() string {
 	return Catalog.Format(msgs.locale, "connectorFormWhere", nil)
+}
+
+// ConnectorFormAccess says "Used by"
+// in the language the app shows.
+//
+// Label in the narrow column of names of the form, 76 points wide. In front
+// of a menu of whales.
+func ConnectorFormAccess() string {
+	return Catalog.Say("connectorFormAccess", nil)
+}
+
+// ConnectorFormAccess says "Used by"
+// in the language of msgs.
+//
+// Label in the narrow column of names of the form, 76 points wide. In front
+// of a menu of whales.
+func (msgs Messages) ConnectorFormAccess() string {
+	return Catalog.Format(msgs.locale, "connectorFormAccess", nil)
 }
 
 // ConnectorFormWeb says "Web address"
@@ -5737,36 +5783,76 @@ func (msgs Messages) ConnectorFormUnknown() string {
 	return Catalog.Format(msgs.locale, "connectorFormUnknown", nil)
 }
 
-// ToolsChange says "Can Change Things"
+// ToolsChange says "Can make changes"
 // in the language the app shows.
 //
-// Heading over tools.
+// Name of a row that stands for a group of tools. A menu beside it sets all
+// of them.
 func ToolsChange() string {
 	return Catalog.Say("toolsChange", nil)
 }
 
-// ToolsChange says "Can Change Things"
+// ToolsChange says "Can make changes"
 // in the language of msgs.
 //
-// Heading over tools.
+// Name of a row that stands for a group of tools. A menu beside it sets all
+// of them.
 func (msgs Messages) ToolsChange() string {
 	return Catalog.Format(msgs.locale, "toolsChange", nil)
 }
 
-// ToolsRead says "Only Look"
+// ToolsRead says "Read only"
 // in the language the app shows.
 //
-// Heading over tools.
+// Name of a row that stands for a group of tools. A menu beside it sets all
+// of them.
 func ToolsRead() string {
 	return Catalog.Say("toolsRead", nil)
 }
 
-// ToolsRead says "Only Look"
+// ToolsRead says "Read only"
 // in the language of msgs.
 //
-// Heading over tools.
+// Name of a row that stands for a group of tools. A menu beside it sets all
+// of them.
 func (msgs Messages) ToolsRead() string {
 	return Catalog.Format(msgs.locale, "toolsRead", nil)
+}
+
+// ToolsChangeHeading says "Can Make Changes"
+// in the language the app shows.
+//
+// Heading over the single tools, once Set Each Tool is open. toolsChange is
+// the same as the name of a row.
+func ToolsChangeHeading() string {
+	return Catalog.Say("toolsChangeHeading", nil)
+}
+
+// ToolsChangeHeading says "Can Make Changes"
+// in the language of msgs.
+//
+// Heading over the single tools, once Set Each Tool is open. toolsChange is
+// the same as the name of a row.
+func (msgs Messages) ToolsChangeHeading() string {
+	return Catalog.Format(msgs.locale, "toolsChangeHeading", nil)
+}
+
+// ToolsReadHeading says "Read Only"
+// in the language the app shows.
+//
+// Heading over the single tools, once Set Each Tool is open. toolsRead is
+// the same as the name of a row.
+func ToolsReadHeading() string {
+	return Catalog.Say("toolsReadHeading", nil)
+}
+
+// ToolsReadHeading says "Read Only"
+// in the language of msgs.
+//
+// Heading over the single tools, once Set Each Tool is open. toolsRead is
+// the same as the name of a row.
+func (msgs Messages) ToolsReadHeading() string {
+	return Catalog.Format(msgs.locale, "toolsReadHeading", nil)
 }
 
 // ToolsTitle says "Its Tools"
@@ -5805,7 +5891,7 @@ func (msgs Messages) ToolsMixed() string {
 	return Catalog.Format(msgs.locale, "toolsMixed", nil)
 }
 
-// ToolsCount says "{count, plural, one {#} other {#}}"
+// ToolsCount says "{count, plural, one {# tool} other {# tools}}"
 // in the language the app shows.
 //
 // Under toolsChange or toolsRead: how many tools.
@@ -5813,7 +5899,7 @@ func ToolsCount(count int) string {
 	return Catalog.Say("toolsCount", map[string]any{"count": count})
 }
 
-// ToolsCount says "{count, plural, one {#} other {#}}"
+// ToolsCount says "{count, plural, one {# tool} other {# tools}}"
 // in the language of msgs.
 //
 // Under toolsChange or toolsRead: how many tools.
@@ -5869,38 +5955,42 @@ func (msgs Messages) ToolsCountDirect(count int) string {
 	return Catalog.Format(msgs.locale, "toolsCountDirect", map[string]any{"count": count})
 }
 
-// ToolsClaimed says "according to the service itself"
+// ToolsClaimed says "{count, plural, one {{tools}. The service says it’s read-only.} other {{tools}. The service says they’re read-onl…"
 // in the language the app shows.
 //
-// After toolsCount under toolsRead: the service says these tools change
-// nothing, mywhale can’t check.
-func ToolsClaimed() string {
-	return Catalog.Say("toolsClaimed", nil)
+// Under toolsRead when the service itself is what says so. tools is
+// toolsCount and what follows it (“8 tools, 2 off”), count how many.
+func ToolsClaimed(count int, tools string) string {
+	return Catalog.Say("toolsClaimed", map[string]any{"count": count, "tools": tools})
 }
 
-// ToolsClaimed says "according to the service itself"
+// ToolsClaimed says "{count, plural, one {{tools}. The service says it’s read-only.} other {{tools}. The service says they’re read-onl…"
 // in the language of msgs.
 //
-// After toolsCount under toolsRead: the service says these tools change
-// nothing, mywhale can’t check.
-func (msgs Messages) ToolsClaimed() string {
-	return Catalog.Format(msgs.locale, "toolsClaimed", nil)
+// Under toolsRead when the service itself is what says so. tools is
+// toolsCount and what follows it (“8 tools, 2 off”), count how many.
+func (msgs Messages) ToolsClaimed(count int, tools string) string {
+	return Catalog.Format(msgs.locale, "toolsClaimed", map[string]any{"count": count, "tools": tools})
 }
 
-// ToolsOneByOne says "each turned off separately, so turn them on one by one"
+// ToolsOneByOne says "{count, plural, one {{tools}. Turn it back on below.} other {{tools}. Turn them back on one by one below.}}"
 // in the language the app shows.
 //
-// After toolsCount when a group is off and cannot be turned on at once.
-func ToolsOneByOne() string {
-	return Catalog.Say("toolsOneByOne", nil)
+// Under a group of tools that were each turned off on their own, so the
+// menu can’t turn them on together. tools is toolsCount and what follows
+// it, count how many.
+func ToolsOneByOne(count int, tools string) string {
+	return Catalog.Say("toolsOneByOne", map[string]any{"count": count, "tools": tools})
 }
 
-// ToolsOneByOne says "each turned off separately, so turn them on one by one"
+// ToolsOneByOne says "{count, plural, one {{tools}. Turn it back on below.} other {{tools}. Turn them back on one by one below.}}"
 // in the language of msgs.
 //
-// After toolsCount when a group is off and cannot be turned on at once.
-func (msgs Messages) ToolsOneByOne() string {
-	return Catalog.Format(msgs.locale, "toolsOneByOne", nil)
+// Under a group of tools that were each turned off on their own, so the
+// menu can’t turn them on together. tools is toolsCount and what follows
+// it, count how many.
+func (msgs Messages) ToolsOneByOne(count int, tools string) string {
+	return Catalog.Format(msgs.locale, "toolsOneByOne", map[string]any{"count": count, "tools": tools})
 }
 
 // ToolsEach says "Set One by One"
@@ -6015,22 +6105,6 @@ func (msgs Messages) BrowserDetailAsk() string {
 	return Catalog.Format(msgs.locale, "browserDetailAsk", nil)
 }
 
-// BrowserDetailAskMore says "That includes submitting forms, posting and ordering. Once it has been turned on, you can change this on this page."
-// in the language the app shows.
-//
-// Below that line.
-func BrowserDetailAskMore() string {
-	return Catalog.Say("browserDetailAskMore", nil)
-}
-
-// BrowserDetailAskMore says "That includes submitting forms, posting and ordering. Once it has been turned on, you can change this on this page."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) BrowserDetailAskMore() string {
-	return Catalog.Format(msgs.locale, "browserDetailAskMore", nil)
-}
-
 // BrowserUnasked says "{tools} won’t ask first"
 // in the language the app shows.
 //
@@ -6050,7 +6124,7 @@ func (msgs Messages) BrowserUnasked(tools string) string {
 // BrowserUnaskedCount says "{count, plural, one {# tool that can change things} other {# tools that can change things}}"
 // in the language the app shows.
 //
-// Goes into the line before, when there are many.
+// In place of browserUnasked when there are more than three.
 func BrowserUnaskedCount(count int) string {
 	return Catalog.Say("browserUnaskedCount", map[string]any{"count": count})
 }
@@ -6058,7 +6132,7 @@ func BrowserUnaskedCount(count int) string {
 // BrowserUnaskedCount says "{count, plural, one {# tool that can change things} other {# tools that can change things}}"
 // in the language of msgs.
 //
-// Goes into the line before, when there are many.
+// In place of browserUnasked when there are more than three.
 func (msgs Messages) BrowserUnaskedCount(count int) string {
 	return Catalog.Format(msgs.locale, "browserUnaskedCount", map[string]any{"count": count})
 }
@@ -6081,22 +6155,6 @@ func (msgs Messages) BrowserToolsJoin(a string, b string) string {
 	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
 }
 
-// BrowserUnaskedMore says "They can also send forms, post and order. To see it first, set them back to Ask First below."
-// in the language the app shows.
-//
-// Below that line.
-func BrowserUnaskedMore() string {
-	return Catalog.Say("browserUnaskedMore", nil)
-}
-
-// BrowserUnaskedMore says "They can also send forms, post and order. To see it first, set them back to Ask First below."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) BrowserUnaskedMore() string {
-	return Catalog.Format(msgs.locale, "browserUnaskedMore", nil)
-}
-
 // BrowserStays says "Websites you sign in to in its window stay signed in"
 // in the language the app shows.
 //
@@ -6113,22 +6171,6 @@ func (msgs Messages) BrowserStays() string {
 	return Catalog.Format(msgs.locale, "browserStays", nil)
 }
 
-// BrowserStaysMore says "It can act as you on those sites. If you don’t want that, don’t sign in there."
-// in the language the app shows.
-//
-// Below that line.
-func BrowserStaysMore() string {
-	return Catalog.Say("browserStaysMore", nil)
-}
-
-// BrowserStaysMore says "It can act as you on those sites. If you don’t want that, don’t sign in there."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) BrowserStaysMore() string {
-	return Catalog.Format(msgs.locale, "browserStaysMore", nil)
-}
-
 // BrowserOwn says "It uses a browser profile of its own"
 // in the language the app shows.
 //
@@ -6143,22 +6185,6 @@ func BrowserOwn() string {
 // Something to know.
 func (msgs Messages) BrowserOwn() string {
 	return Catalog.Format(msgs.locale, "browserOwn", nil)
-}
-
-// BrowserOwnMore says "It can’t see the sign-ins and history of the browser you use. Every whale has its own."
-// in the language the app shows.
-//
-// Below that line.
-func BrowserOwnMore() string {
-	return Catalog.Say("browserOwnMore", nil)
-}
-
-// BrowserOwnMore says "It can’t see the sign-ins and history of the browser you use. Every whale has its own."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) BrowserOwnMore() string {
-	return Catalog.Format(msgs.locale, "browserOwnMore", nil)
 }
 
 // BrowserNoChrome says "Google Chrome isn’t on this Mac"
@@ -7169,6 +7195,24 @@ func ChatHint(name string) string {
 // Placeholder of the message field. name is the whale.
 func (msgs Messages) ChatHint(name string) string {
 	return Catalog.Format(msgs.locale, "chatHint", map[string]any{"name": name})
+}
+
+// ChatHintUnnamed says "Keep going"
+// in the language the app shows.
+//
+// Hint in the empty message field, in place of chatHint, while a new whale
+// has not named itself yet: its name is still the start of what you wrote.
+func ChatHintUnnamed() string {
+	return Catalog.Say("chatHintUnnamed", nil)
+}
+
+// ChatHintUnnamed says "Keep going"
+// in the language of msgs.
+//
+// Hint in the empty message field, in place of chatHint, while a new whale
+// has not named itself yet: its name is still the start of what you wrote.
+func (msgs Messages) ChatHintUnnamed() string {
+	return Catalog.Format(msgs.locale, "chatHintUnnamed", nil)
 }
 
 // ChatAttach says "Add Files"
@@ -11611,6 +11655,26 @@ func (msgs Messages) TaskSeeInside() string {
 	return Catalog.Format(msgs.locale, "taskSeeInside", nil)
 }
 
+// TaskSeeProgress says "See Progress"
+// in the language the app shows.
+//
+// Row in the card of a background task that isn’t over. Opens what the
+// whale has done so far. taskSeeInside is the same row once the task is
+// over.
+func TaskSeeProgress() string {
+	return Catalog.Say("taskSeeProgress", nil)
+}
+
+// TaskSeeProgress says "See Progress"
+// in the language of msgs.
+//
+// Row in the card of a background task that isn’t over. Opens what the
+// whale has done so far. taskSeeInside is the same row once the task is
+// over.
+func (msgs Messages) TaskSeeProgress() string {
+	return Catalog.Format(msgs.locale, "taskSeeProgress", nil)
+}
+
 // TaskNotResumed says "Couldn’t continue"
 // in the language the app shows.
 //
@@ -14557,20 +14621,22 @@ func (msgs Messages) CleanupUndo() string {
 	return Catalog.Format(msgs.locale, "cleanupUndo", nil)
 }
 
-// CleanupUndoOf says "Undo the cleanup of {when}"
+// CleanupUndoOf says "{when, select, today {Undo today’s cleanup at {time}} yesterday {Undo yesterday’s cleanup at {time}} other {Undo …"
 // in the language the app shows.
 //
-// VoiceOver name of that button. when is a day and a time.
-func CleanupUndoOf(when string) string {
-	return Catalog.Say("cleanupUndoOf", map[string]any{"when": when})
+// What a screen reader says for cleanupUndo. when picks the case; day is a
+// weekday or a date, time a time of day.
+func CleanupUndoOf(when string, day string, time_ string) string {
+	return Catalog.Say("cleanupUndoOf", map[string]any{"when": when, "day": day, "time": time_})
 }
 
-// CleanupUndoOf says "Undo the cleanup of {when}"
+// CleanupUndoOf says "{when, select, today {Undo today’s cleanup at {time}} yesterday {Undo yesterday’s cleanup at {time}} other {Undo …"
 // in the language of msgs.
 //
-// VoiceOver name of that button. when is a day and a time.
-func (msgs Messages) CleanupUndoOf(when string) string {
-	return Catalog.Format(msgs.locale, "cleanupUndoOf", map[string]any{"when": when})
+// What a screen reader says for cleanupUndo. when picks the case; day is a
+// weekday or a date, time a time of day.
+func (msgs Messages) CleanupUndoOf(when string, day string, time_ string) string {
+	return Catalog.Format(msgs.locale, "cleanupUndoOf", map[string]any{"when": when, "day": day, "time": time_})
 }
 
 // CleanupNote says "Its note to itself: {text}"
@@ -15055,20 +15121,20 @@ func (msgs Messages) UpdateCancelRestart() string {
 	return Catalog.Format(msgs.locale, "updateCancelRestart", nil)
 }
 
-// UpdateOK says "OK"
+// UpdateHide says "Hide"
 // in the language the app shows.
 //
-// Button that closes a dialog that only informs.
-func UpdateOK() string {
-	return Catalog.Say("updateOK", nil)
+// Closes the window that shows how far an update is. The update goes on.
+func UpdateHide() string {
+	return Catalog.Say("updateHide", nil)
 }
 
-// UpdateOK says "OK"
+// UpdateHide says "Hide"
 // in the language of msgs.
 //
-// Button that closes a dialog that only informs.
-func (msgs Messages) UpdateOK() string {
-	return Catalog.Format(msgs.locale, "updateOK", nil)
+// Closes the window that shows how far an update is. The update goes on.
+func (msgs Messages) UpdateHide() string {
+	return Catalog.Format(msgs.locale, "updateHide", nil)
 }
 
 // UpdateBroken says "Something went wrong with the update"

@@ -374,7 +374,7 @@ func TestWindowBeginsAWhaleWithASentence(t *testing.T) {
 		d.ui.Key(ui.Cmd, ui.KeyN)
 		d.pass(time.Second)
 		d.say("排一下行程")
-		d.shows("跟排一下行程说")
+		d.shows("接着说")
 		n := 0
 		for _, s := range d.ui.Texts() {
 			if s == "正在安顿它，几秒就好" {

@@ -69,9 +69,17 @@ func today(of func() Today, o Around) {
 	kit.Group(locales.SpendingToday(), "", func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				ui.Text(func() string { return locales.SpendingShareOfLimit(share(of().Spent, of().Limit)) }).Style(theme.Headline, theme.Figures, s.Grow(1))
+				ui.Text(func() string {
+					if of().Spent == 0 {
+						return locales.SpendingNothing()
+					}
+					return locales.SpendingShareOfLimit(share(of().Spent, of().Limit))
+				}).Style(theme.Headline, theme.Figures, s.Grow(1))
 				ui.Text(func() string {
 					t := of()
+					if t.Spent == 0 { // 上限在底下那一组里写着，不用再说
+						return ""
+					}
 					if over := t.Spent - t.Limit; t.Limit > 0 && over > 0 {
 						return locales.SpendingOver(kit.Tokens(over))
 					}

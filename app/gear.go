@@ -211,7 +211,7 @@ func toolCount(all []connectors.Tool) string {
 	if direct == 0 {
 		return locales.HandToolCount(len(all))
 	}
-	return locales.HandToolsDirect(locales.HandToolCount(len(all)), direct)
+	return locales.HandToolsDirect(len(all), direct)
 }
 
 // tell 说一个连接器在这头鲸鱼这里怎么样。好好的就什么都不说。
@@ -227,10 +227,10 @@ func (x *item) tell(c connectors.Connector, u connectors.Use) {
 		case connectors.Trying:
 			x.why, x.short, x.busy = locales.HandTrying(), locales.HandTrying(), true
 		default:
-			x.why = kit.Because(kit.NotInForce(), locales.HandNotTried())
+			x.why = locales.HandNotTried()
 		}
 	case connectors.Empty:
-		x.why = kit.Because(kit.NotInForce(), locales.HandToolsOff())
+		x.why = locales.HandToolsOff()
 	case connectors.Waiting:
 		x.why = kit.NextTalk()
 	case connectors.Partly:

@@ -1,0 +1,279 @@
+package app_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/update"
+)
+
+// says 数看得见的几处写着 s。
+func (d *desk) says(s string) (n int) {
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleText && a.Bounds.H > 0 && strings.Contains(a.Name, s) {
+			n++
+		}
+	}
+	return n
+}
+
+// 连接器本身是好的，只在几头鲸鱼那里断了：不同时说「连得上」和「连不上」，只说坏的那句，鲸鱼的名字在前。
+func TestAConnectorDoesNotSayBothThings(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	d.pick(t, "待办清单")
+	if !d.HasText("1.4 发版连不上") || d.says("连得上") != 0 {
+		t.Errorf("写着 %q", d.Texts())
+	}
+	if len(d.desk.named(ui.RoleButton, "再试一次")) != 1 {
+		t.Error("应当有一颗「再试一次」")
+	}
+}
+
+// 浏览器那一页，能动手的在说明前面，一件事只有一句。装过了就不再说第一次要下载。
+func TestTheBrowserPageGetsToThePoint(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1600})
+	tools, _ := d.AccessByRole(ui.RoleHeading, "它的工具")
+	facts, _ := d.AccessByRole(ui.RoleHeading, "开了以后")
+	if tools.Bounds.H == 0 || facts.Bounds.Y < tools.Bounds.Y {
+		t.Errorf("工具在 %v，说明在 %v", tools.Bounds.Y, facts.Bounds.Y)
+	}
+	if d.says("第一次用") != 0 {
+		t.Error("已经在用了，还说第一次要下载")
+	}
+	facing := 0
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleText && a.Bounds.Y > facts.Bounds.Y+facts.Bounds.H && a.Bounds.X > theme.LibrarySide {
+			facing++
+		}
+	}
+	if facing != 3 {
+		t.Errorf("「开了以后」底下有 %d 句，应当是三件事各一句", facing)
+	}
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	if d = connectorsIn(t, prefsSetup{still: true, h: 1600, world: w}); d.says("第一次用") != 1 || d.says("Node.js") != 1 {
+		t.Errorf("还没用过，应当说要先有什么：%q", d.Texts())
+	}
+}
+
+// 例行任务出过事的那一行只说为什么停了，下一次什么时候在底下那行。标题放得下就写全。
+func TestARoutinePageSaysTheTimeOnce(t *testing.T) {
+	d := open(t, setup{h: 1600, w: theme.WindowWidth, still: true, saved: app.Saved{Whale: fake.Builds}})
+	d.tap(t, "Dependency Digest")
+	next := 0
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleText && a.Bounds.H > 0 && a.Name == "周一 08:30" {
+			next++
+		}
+	}
+	if !d.HasText("上次到上限停了") || next != 1 {
+		t.Errorf("右栏里是 %q", d.Texts())
+	}
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleHeading && strings.HasPrefix(a.Name, "Dependency Digest") && a.Bounds.H < 30 {
+			t.Errorf("标题只有一行，断在中间：%v", a.Bounds)
+		}
+	}
+	d = calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
+	d.tap(t, "写日报")
+	if d.says("错过了") == 0 || d.says("电脑睡着") != 0 {
+		t.Error("看的时候和改的时候，这一格应当叫一个名字")
+	}
+}
+
+// 没做完的后台任务，那个入口说的是「看它做到哪了」，做完了才是「看经过」。
+func TestUnfinishedWorkIsNotOver(t *testing.T) {
+	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
+	if len(d.named(ui.RoleButton, "看它做到哪了")) == 0 {
+		t.Errorf("还在做的那件，按钮是 %q", d.Texts())
+	}
+}
+
+// 在对话里找用的是全应用那一种搜索框，聚焦时外面有一圈。
+func TestTheFindFieldHasTheSameRing(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Main)
+	d.press(ui.Cmd, ui.KeyF)
+	d.Advance(time.Second)
+	f, ok := d.starts("在对话里找")
+	for _, a := range d.AccessAll() {
+		if a.Focused {
+			f, ok = a, true
+		}
+	}
+	if !ok {
+		t.Fatal("没有搜索框")
+	}
+	img := d.Image()
+	if c := img.RGBAAt(int((f.Bounds.X+f.Bounds.W/2)*2), int((f.Bounds.Y-1)*2)); int(c.B) < int(c.R)+20 {
+		t.Errorf("聚焦了，外面没有一圈强调色，是 %v", c)
+	}
+}
+
+// 编辑鲸鱼的窗口和别的表单一个样子：格名在左，要填的在右。
+func TestTheEditWindowIsAForm(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	for _, name := range []string{"名字", "目标"} {
+		field, ok := d.AccessByRole(ui.RoleTextField, name)
+		if !ok {
+			t.Fatalf("没有「%s」这一格", name)
+		}
+		found := false
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleText && a.Name == name && a.Bounds.X+a.Bounds.W < field.Bounds.X && a.Bounds.Y >= field.Bounds.Y && a.Bounds.Y < field.Bounds.Y+theme.FieldHeight {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("「%s」不在那一格的左边", name)
+		}
+	}
+}
+
+// 等着重启时只有提示条在说，按钮写的是具体的动作。提示条收走以后，点工具栏上那颗又出来。
+func TestWaitingToRestartIsSaidOnce(t *testing.T) {
+	u := &updater{}
+	u.set(waits)
+	d := updating(t, u, updates.News{})
+	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
+	d.Advance(time.Second)
+	once := func(when string) {
+		t.Helper()
+		if n := d.says("每月对账正在回话"); n != 1 {
+			t.Errorf("%s，说了 %d 遍", when, n)
+		}
+	}
+	once("刚开始等")
+	pill := "每月对账正在回话，完了就重启"
+	d.ClickAt(d.named(ui.RoleButton, pill)[0])
+	d.Advance(time.Second)
+	once("又点了一次")
+	d.Advance(time.Minute)
+	if d.says("每月对账正在回话") != 0 {
+		t.Error("提示条一直不走")
+	}
+	d.ClickAt(d.named(ui.RoleButton, pill)[0])
+	d.Advance(time.Second)
+	once("收走以后再点")
+	d.click(t, "取消重启")
+	d.until(t, "反悔", func() bool { return u.did("cancel") })
+	u.set(waits)
+	d.Advance(time.Second)
+	if d.says("每月对账正在回话") != 0 {
+		t.Error("不等了，提示条还在")
+	}
+}
+
+// 鲸鱼还没给自己起名字，拿来顶替的是你那句话的开头，写进「跟谁说」里读不通。
+func TestANamelessWhaleIsNotAddressed(t *testing.T) {
+	d := calm(t, setup{}, fake.Main)
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("想学会做天然酵种面包")
+	d.press(0, ui.KeyEnter)
+	if d.holds() != "接着说" {
+		t.Errorf("还没起名，输入框写着 %q", d.holds())
+	}
+	all := d.pod()
+	id := all[len(all)-1].ID
+	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
+	d.Advance(time.Second)
+	if d.holds() != "跟学做面包说" {
+		t.Errorf("起好名了，输入框写着 %q", d.holds())
+	}
+}
+
+// 提示条出来的时候，对话往上让，不压住正在做的那一行。
+func TestAToastDoesNotCoverTheTalk(t *testing.T) {
+	d := open(t, setup{still: true, saved: app.Saved{Whale: fake.Main}})
+	bottom := func() float32 {
+		low := float32(0)
+		for _, a := range d.AccessAll() {
+			if strings.Contains(a.Name, "正在核对") && a.Bounds.X > theme.SidebarWidth && a.Bounds.X < theme.WindowWidth-theme.InspectorWidth && a.Bounds.Y > theme.BarHeight {
+				low = max(low, a.Bounds.Y+a.Bounds.H)
+			}
+		}
+		return low
+	}
+	if bottom() == 0 {
+		t.Fatalf("没有正在做的那一行：%q", d.Texts())
+	}
+	d.tap(t, "记忆")
+	d.click(t, "周报用中文写，不超过一屏")
+	d.click(t, "忘掉")
+	bar := float32(0)
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "撤销" && a.Bounds.X < theme.WindowWidth-theme.InspectorWidth {
+			bar = a.Bounds.Y - theme.SM
+		}
+	}
+	if bar == 0 || bottom() > bar {
+		t.Errorf("那一行的底在 %v，提示条的顶在 %v", bottom(), bar)
+	}
+}
+
+// 窗口最窄、字最大，胶囊里写不下要批准什么，就只说在等批准，不停在冒号后面。写得下几个字的照旧说是哪件。
+func TestTheCapsuleNeverStopsAtTheColon(t *testing.T) {
+	largest := theme.TextSizes[len(theme.TextSizes)-1]
+	for _, c := range []struct {
+		lang string
+		wide float32
+		size float32
+		want string
+	}{
+		{"en", theme.WindowMinWidth, largest, "Needs approval"},
+		{"en", theme.WindowWidth, 0, "Waiting for approval: 删掉 旧版公告.md，改 2 个文件"},
+		{"zh-CN", theme.WindowMinWidth, largest, "等你批准：删掉 旧版公告.md，改 2 个文件"},
+	} {
+		d := open(t, setup{lang: c.lang, w: c.wide, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Release, TextSize: c.size}})
+		all := d.Texts()
+		at := slices.IndexFunc(all, func(s string) bool { return strings.HasSuffix(s, " Inspector") || strings.HasSuffix(s, "展开右栏") })
+		if at < 0 || at+3 >= len(all) || all[at+3] != c.want { // 胶囊、头像、名字，然后是在做什么
+			t.Errorf("%s，窗口 %v 宽，胶囊里是 %q", c.lang, c.wide, all)
+		}
+	}
+}
+
+// 填表的小窗口里，左边那一列的格名每种语言都放得下，不截断。
+func TestFormLabelsFitInEveryLanguage(t *testing.T) {
+	right := (theme.LibraryWidth-theme.EditorWidth)/2 + theme.LG + theme.FormLabel // 格名靠右，都停在这条线上
+	for _, lang := range []string{"en", "zh-CN"} {
+		world := fake.New(func() time.Time { return noon }, 0)
+		v := app.NewConnectorsWindow(world.Services(), ui.NewSignal[float32](theme.SizeBody))
+		v.Show(connectors.At{New: true})
+		d := &drawer{desk: desk{world: world}, plugs: v}
+		d.mount(t, prefsSetup{lang: lang, still: true}, v.View, theme.LibraryWidth, 1200)
+		n := 0
+		for _, a := range d.AccessAll() {
+			if a.Role != ui.RoleText || abs(a.Bounds.X+a.Bounds.W-right) > 1 || a.Bounds.H == 0 {
+				continue
+			}
+			n++
+			if w := bodyWidth(a.Name); w > theme.FormLabel {
+				t.Errorf("%s：「%s」要 %v 宽，那一列只有 %v", lang, a.Name, w, theme.FormLabel)
+			}
+		}
+		if n < 4 {
+			t.Errorf("%s：只量到 %d 个格名", lang, n)
+		}
+	}
+}
+
+// bodyWidth 是一句正文不截断要多宽。
+func bodyWidth(text string) float32 {
+	tt := ui.NewTester(func() {
+		theme.Apply(ui.Current())
+		ui.Row().Children(func() { ui.Text(text).Style(theme.Body, theme.OneLine) })
+	}, 900, 60)
+	defer tt.Close()
+	r, _ := tt.Find(text)
+	return r.W
+}

@@ -179,7 +179,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	if h.Look == nil {
 		kit.Entry(theme.Row, lead, words)
 	} else {
-		kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
+		kit.EntryButton(theme.Row, locales.TaskSeeProgress(), func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
 			words()
 			kit.Arrow()
 		}).Description(doing)
@@ -274,9 +274,13 @@ func past(t Task, h Hands) {
 	if h.Look == nil {
 		return
 	}
+	see := locales.TaskSeeInside
+	if t.Phase == Interrupted { // 断了还没完，等你说接不接着做
+		see = locales.TaskSeeProgress
+	}
 	kit.Rule(theme.Lead)
-	kit.EntryButton(theme.Row, locales.TaskSeeInside(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
-		ui.Text(locales.TaskSeeInside).Style(theme.Body, theme.OneLine, s.Grow(1))
+	kit.EntryButton(theme.Row, see(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
+		ui.Text(see).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
 		kit.Arrow()
 	})

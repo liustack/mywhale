@@ -71,7 +71,7 @@ func screens(tall bool) []screen {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
 	add("右栏：后台任务的经过", fake.Tokyo, func(d *desk, t testing.TB) {
-		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
+		d.ClickAt(d.named(ui.RoleButton, "看它做到哪了")[0])
 		d.Advance(time.Second)
 	})
 	add("右栏：例行任务", fake.Builds, tap("跑一遍构建"))

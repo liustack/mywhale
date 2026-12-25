@@ -31,11 +31,11 @@ func Tidied(panel ui.Element, whale int64, name string, book Book, now func() ti
 
 // tidy 是一次整理。
 func tidy(t Tidy, whale int64, book Book, now time.Time) {
-	when := kit.Day(t.At, now) + " " + kit.Clock(t.At)
+	when := kit.DayTime(t.At, now)
 	var more func()
 	if len(t.Changes) > 0 {
 		more = func() {
-			kit.Button(locales.CleanupUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), book.UndoTidy(whale, t.ID)) }).Label(locales.CleanupUndoOf(when))
+			kit.Button(locales.CleanupUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), book.UndoTidy(whale, t.ID)) }).Label(locales.CleanupUndoOf(kit.DayCase(t.At, now), kit.Day(t.At, now), kit.Clock(t.At)))
 		}
 	}
 	under := ""

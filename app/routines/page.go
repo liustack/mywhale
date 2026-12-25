@@ -51,7 +51,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				ui.Text(func() string { return now().When }).Style(theme.Body, theme.Figures, s.MaxLines(2), s.Grow(1), s.MinWidth(0))
 				d.toggle(now)
 			})
-			ui.DynamicOn(func() string { return bad(now(), d.Now()) }, func(why string) {
+			ui.DynamicOn(func() string { return why(now()) }, func(why string) {
 				if why == "" {
 					return
 				}

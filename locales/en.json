@@ -964,14 +964,14 @@
       }
     }
   },
-  "handToolsDirect": "{tools}, {count, plural, one {# allowed without asking} other {# allowed without asking}}",
+  "handToolsDirect": "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}",
   "@handToolsDirect": {
-    "description": "Under a connector: how many tools, and how many of them a whale uses without asking. tools is handToolCount.",
+    "description": "Under a connector that works. count is all of its tools, direct those that never ask.",
     "placeholders": {
-      "tools": {
-        "type": "String"
-      },
       "count": {
+        "type": "int"
+      },
+      "direct": {
         "type": "int"
       }
     }
@@ -1171,6 +1171,15 @@
   "@accessHoldersDetail": {
     "description": "Under the row accessHolders."
   },
+  "accessNextTalk": "Starts with the next message to {names}",
+  "@accessNextTalk": {
+    "description": "Under who can use something: those it was just turned on or off for. names is one whale or several.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "starterTrip": "We’re going to Tokyo for five days in late March. Help me plan it",
   "@starterTrip": {
     "description": "One of the three examples in the empty chat of a whale that takes care of nothing yet. A click puts it in the message box, the user sends it as is."
@@ -1329,6 +1338,10 @@
       }
     }
   },
+  "spendingNothing": "Nothing used yet",
+  "@spendingNothing": {
+    "description": "In place of spendingShareOfLimit and spendingUsedOf when nothing was used today."
+  },
   "spendingOver": "{tokens} over",
   "@spendingOver": {
     "description": "Beside the headline. tokens is an amount with its unit.",
@@ -1453,6 +1466,15 @@
   "@skillsDelete": {
     "description": "Button and menu item. Can be undone, so it does not ask."
   },
+  "skillsNotFor": "Not working for {name}",
+  "@skillsNotFor": {
+    "description": "The skill is on for a whale that didn’t get it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "skillsWhen": "When to Use It",
   "@skillsWhen": {
     "description": "Heading and field label."
@@ -1465,10 +1487,13 @@
   "@skillsHow": {
     "description": "Heading over the text of the skill."
   },
-  "skillsHowDetail": "Changed: {day}. Whales call it {name}.",
+  "skillsHowDetail": "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} other {Changed {day}. Whales call it {name}.}}",
   "@skillsHowDetail": {
-    "description": "Below that heading. day is “Today” or a date, name the short name.",
+    "description": "Under the steps of a skill. when picks the case, day is a weekday or a date. name is the short name whales use.",
     "placeholders": {
+      "when": {
+        "type": "String"
+      },
       "day": {
         "type": "String"
       },
@@ -1587,19 +1612,6 @@
   "@connectorsTryFailed": {
     "description": "Title of the message shown when testing could not begin."
   },
-  "connectorsToolsOff": "All its tools are off",
-  "@connectorsToolsOff": {
-    "description": "Why a connector that is on does nothing."
-  },
-  "connectorsToolsMissing": "{count, plural, one {# tool missing} other {# tools missing}}",
-  "@connectorsToolsMissing": {
-    "description": "Beside a whale.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "connectorsToolsMissingWhich": "Can’t be used: {tools}",
   "@connectorsToolsMissingWhich": {
     "description": "The same, with the names.",
@@ -1613,42 +1625,57 @@
   "@connectorsNoReconnect": {
     "description": "Why a whale has no connection."
   },
+  "connectorsWhaleLost": "{name} can’t connect",
+  "@connectorsWhaleLost": {
+    "description": "The connector works, but one whale lost it. name is a whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsWhaleMissing": "{count, plural, one {{name} is missing # tool} other {{name} is missing # tools}}",
+  "@connectorsWhaleMissing": {
+    "description": "The connector works, but one whale didn’t get all of its tools. name is a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "connectorsTest": "Connection",
   "@connectorsTest": {
     "description": "Row that says how the last test went."
   },
-  "connectorsTriedToday": "tested {time}",
-  "@connectorsTriedToday": {
-    "description": "When the last test was, today. time is a time of day.",
+  "connectorsTriedOK": "{when, select, today {Connected, tested today at {time}} yesterday {Connected, tested yesterday} other {Connected, tested {day}}}",
+  "@connectorsTriedOK": {
+    "description": "When a connector was last tested, and that it worked. when picks the case; day is a weekday or a date, time a time of day.",
     "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
       "time": {
         "type": "String"
       }
     }
   },
-  "connectorsTriedOn": "last tested: {day}",
-  "@connectorsTriedOn": {
-    "description": "When the last test was. day is “Yesterday” or a date.",
+  "connectorsTriedBad": "{when, select, today {Can’t connect, tested today at {time}} yesterday {Can’t connect, tested yesterday} other {Can’t connect, tested {day}}}",
+  "@connectorsTriedBad": {
+    "description": "When a connector was last tested, and that it didn’t work. when picks the case; day is a weekday or a date, time a time of day.",
     "placeholders": {
+      "when": {
+        "type": "String"
+      },
       "day": {
         "type": "String"
-      }
-    }
-  },
-  "connectorsTriedOK": "Connected, {tried}",
-  "@connectorsTriedOK": {
-    "description": "The result of the test. tried is one of the two before.",
-    "placeholders": {
-      "tried": {
-        "type": "String"
-      }
-    }
-  },
-  "connectorsTriedBad": "Can’t connect, {tried}",
-  "@connectorsTriedBad": {
-    "description": "The result of the test. tried is one of the two before.",
-    "placeholders": {
-      "tried": {
+      },
+      "time": {
         "type": "String"
       }
     }
@@ -1724,6 +1751,10 @@
   "connectorFormWhere": "Where",
   "@connectorFormWhere": {
     "description": "Label of the choice below."
+  },
+  "connectorFormAccess": "Used by",
+  "@connectorFormAccess": {
+    "description": "Label in the narrow column of names of the form, 76 points wide. In front of a menu of whales."
   },
   "connectorFormWeb": "Web address",
   "@connectorFormWeb": {
@@ -1806,13 +1837,21 @@
   "@connectorFormUnknown": {
     "description": "Under the field after pasting."
   },
-  "toolsChange": "Can Change Things",
+  "toolsChange": "Can make changes",
   "@toolsChange": {
-    "description": "Heading over tools."
+    "description": "Name of a row that stands for a group of tools. A menu beside it sets all of them."
   },
-  "toolsRead": "Only Look",
+  "toolsRead": "Read only",
   "@toolsRead": {
-    "description": "Heading over tools."
+    "description": "Name of a row that stands for a group of tools. A menu beside it sets all of them."
+  },
+  "toolsChangeHeading": "Can Make Changes",
+  "@toolsChangeHeading": {
+    "description": "Heading over the single tools, once Set Each Tool is open. toolsChange is the same as the name of a row."
+  },
+  "toolsReadHeading": "Read Only",
+  "@toolsReadHeading": {
+    "description": "Heading over the single tools, once Set Each Tool is open. toolsRead is the same as the name of a row."
   },
   "toolsTitle": "Its Tools",
   "@toolsTitle": {
@@ -1822,7 +1861,7 @@
   "@toolsMixed": {
     "description": "A menu for a group of tools says this when they are not all set to the same."
   },
-  "toolsCount": "{count, plural, one {#} other {#}}",
+  "toolsCount": "{count, plural, one {# tool} other {# tools}}",
   "@toolsCount": {
     "description": "Under toolsChange or toolsRead: how many tools.",
     "placeholders": {
@@ -1858,13 +1897,29 @@
       }
     }
   },
-  "toolsClaimed": "according to the service itself",
+  "toolsClaimed": "{count, plural, one {{tools}. The service says it’s read-only.} other {{tools}. The service says they’re read-only.}}",
   "@toolsClaimed": {
-    "description": "After toolsCount under toolsRead: the service says these tools change nothing, mywhale can’t check."
+    "description": "Under toolsRead when the service itself is what says so. tools is toolsCount and what follows it (“8 tools, 2 off”), count how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "String"
+      }
+    }
   },
-  "toolsOneByOne": "each turned off separately, so turn them on one by one",
+  "toolsOneByOne": "{count, plural, one {{tools}. Turn it back on below.} other {{tools}. Turn them back on one by one below.}}",
   "@toolsOneByOne": {
-    "description": "After toolsCount when a group is off and cannot be turned on at once."
+    "description": "Under a group of tools that were each turned off on their own, so the menu can’t turn them on together. tools is toolsCount and what follows it, count how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "String"
+      }
+    }
   },
   "toolsEach": "Set One by One",
   "@toolsEach": {
@@ -1894,10 +1949,6 @@
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
   },
-  "browserDetailAskMore": "That includes submitting forms, posting and ordering. Once it has been turned on, you can change this on this page.",
-  "@browserDetailAskMore": {
-    "description": "Below that line."
-  },
   "browserUnasked": "{tools} won’t ask first",
   "@browserUnasked": {
     "description": "Something to know. tools are quoted names or the line below.",
@@ -1909,7 +1960,7 @@
   },
   "browserUnaskedCount": "{count, plural, one {# tool that can change things} other {# tools that can change things}}",
   "@browserUnaskedCount": {
-    "description": "Goes into the line before, when there are many.",
+    "description": "In place of browserUnasked when there are more than three.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1928,25 +1979,13 @@
       }
     }
   },
-  "browserUnaskedMore": "They can also send forms, post and order. To see it first, set them back to Ask First below.",
-  "@browserUnaskedMore": {
-    "description": "Below that line."
-  },
   "browserStays": "Websites you sign in to in its window stay signed in",
   "@browserStays": {
     "description": "Something to know."
   },
-  "browserStaysMore": "It can act as you on those sites. If you don’t want that, don’t sign in there.",
-  "@browserStaysMore": {
-    "description": "Below that line."
-  },
   "browserOwn": "It uses a browser profile of its own",
   "@browserOwn": {
     "description": "Something to know."
-  },
-  "browserOwnMore": "It can’t see the sign-ins and history of the browser you use. Every whale has its own.",
-  "@browserOwnMore": {
-    "description": "Below that line."
   },
   "browserNoChrome": "Google Chrome isn’t on this Mac",
   "@browserNoChrome": {
@@ -2244,6 +2283,10 @@
         "type": "String"
       }
     }
+  },
+  "chatHintUnnamed": "Keep going",
+  "@chatHintUnnamed": {
+    "description": "Hint in the empty message field, in place of chatHint, while a new whale has not named itself yet: its name is still the start of what you wrote."
   },
   "chatAttach": "Add Files",
   "@chatAttach": {
@@ -4024,6 +4067,10 @@
   "@taskSeeInside": {
     "description": "Row that opens the page of a task."
   },
+  "taskSeeProgress": "See Progress",
+  "@taskSeeProgress": {
+    "description": "Row in the card of a background task that isn’t over. Opens what the whale has done so far. taskSeeInside is the same row once the task is over."
+  },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {
     "description": "Title of the message shown when continuing failed."
@@ -5170,11 +5217,17 @@
   "@cleanupUndo": {
     "description": "Button beside one cleanup."
   },
-  "cleanupUndoOf": "Undo the cleanup of {when}",
+  "cleanupUndoOf": "{when, select, today {Undo today’s cleanup at {time}} yesterday {Undo yesterday’s cleanup at {time}} other {Undo the cleanup of {day} at {time}}}",
   "@cleanupUndoOf": {
-    "description": "VoiceOver name of that button. when is a day and a time.",
+    "description": "What a screen reader says for cleanupUndo. when picks the case; day is a weekday or a date, time a time of day.",
     "placeholders": {
       "when": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
         "type": "String"
       }
     }
@@ -5337,9 +5390,9 @@
   "@updateCancelRestart": {
     "description": "Button."
   },
-  "updateOK": "OK",
-  "@updateOK": {
-    "description": "Button that closes a dialog that only informs."
+  "updateHide": "Hide",
+  "@updateHide": {
+    "description": "Closes the window that shows how far an update is. The update goes on."
   },
   "updateBroken": "Something went wrong with the update",
   "@updateBroken": {

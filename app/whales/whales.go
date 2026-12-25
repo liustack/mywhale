@@ -22,6 +22,7 @@ const (
 type Whale struct {
 	ID      int64
 	Name    string
+	Unnamed bool   // 还没起名字，Name 是你头一句话的开头
 	Look    Look   // 长相，新建时定的，改名不变
 	Duty    string // 它的目标，一段话
 	Main    bool   // 主鲸鱼

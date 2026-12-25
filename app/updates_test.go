@@ -224,7 +224,7 @@ func TestRestartWaitsForWork(t *testing.T) {
 		t.Fatalf("没说在等谁：%q", d.Texts())
 	}
 	d.shoot(t, "update-waiting")
-	d.click(t, "取消")
+	d.click(t, "取消重启")
 	d.until(t, "反悔", func() bool { return u.did("cancel") })
 }
 
