@@ -47,6 +47,7 @@ func (d *desk) pass(t time.Duration) {
 	d.Sleep(t)
 	d.ui.Advance(t)
 	d.ui.Advance(600 * time.Millisecond) // 动画走完
+	d.Settle()                           // 窗口刚交出去的，引擎收下
 }
 
 // reopen 关掉窗口和引擎，再用同一个数据库开起来。how 是怎么关的。
