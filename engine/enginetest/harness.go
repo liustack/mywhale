@@ -34,6 +34,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // Disk is what dsh keeps between two processes: its sessions by number.
@@ -140,7 +142,8 @@ type Faults struct {
 	LostLags    time.Duration // the errors of SendLost come this late
 	TurnLags    time.Duration // a turn begins this long after its message
 	GoneLags    time.Duration // Gone comes this long after a crash
-	NoTools     bool          // the tools are not connected at start
+	NoTools     bool          // the tools a whale always has are not connected at start
+	NoKit       bool          // nor those it loads
 	NoWebSearch bool          // the account does without
 	Skills      error         // for every look at the skills
 	SkillsLag   time.Duration // a change of the skills is noticed this late
@@ -334,7 +337,7 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	}
 	names := map[string]bool{}
 	for _, p := range s.Presets {
-		if names[p.Name] || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.Dir == "" {
+		if names[p.Name] || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.KitURL == "" || p.Dir == "" {
 			h.t.Errorf("dsh: bad preset %+v", p)
 		}
 		names[p.Name] = true
@@ -361,7 +364,6 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	if h.uploaded {
 		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
 	}
-	noTools := h.Faults.NoTools
 	fallsOver := h.Faults.FallsOver > 0
 	if fallsOver {
 		h.Faults.FallsOver--
@@ -384,9 +386,7 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		}
 	}
 	h.mu.Unlock()
-	if !noTools {
-		h.ConnectTools()
-	}
+	h.ConnectTools()
 	if fallsOver {
 		h.Crash()
 		time.Sleep(time.Millisecond) // the signal is read before Start is back
@@ -403,11 +403,11 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 		h.mu.Unlock()
 		return engine.ErrGone
 	}
-	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.Dir == "" {
+	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.KitURL == "" || p.Dir == "" {
 		h.t.Errorf("dsh: bad preset to add %+v", p)
 	}
 	h.checkExtras(engine.Setup{Presets: []engine.Preset{p}, Folders: h.setup.Folders})
-	err, died, noTools := pop(&h.Faults.AddPreset), h.died, h.Faults.NoTools
+	err, died := pop(&h.Faults.AddPreset), h.died
 	h.mu.Unlock()
 	select {
 	case <-time.After(joins):
@@ -427,15 +427,7 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 		h.dead[p.Name] = why
 	}
 	h.mu.Unlock()
-	if noTools {
-		return nil
-	}
-	if c, err := h.dial(p); err == nil { // it may be deleted already
-		if _, err := c.ListTools(ctx, nil); err != nil {
-			h.t.Errorf("dsh: list the tools of %s: %v", p.Name, err)
-		}
-		c.Close()
-	}
+	h.connect(ctx, p, false) // it may be deleted already
 	return nil
 }
 
@@ -446,18 +438,37 @@ func (h *Harness) Added() []engine.Preset {
 	return slices.Clone(h.added)
 }
 
-// ConnectTools has every preset list its tools.
+// ConnectTools has every preset list its tools, of the servers that are not
+// among the faults.
 func (h *Harness) ConnectTools() {
 	h.mu.Lock()
 	presets := h.setup.Presets
 	h.mu.Unlock()
 	for _, p := range presets {
-		c, err := h.dial(p)
+		h.connect(context.Background(), p, true)
+	}
+}
+
+// connect has a preset list its tools. must says that both servers know it.
+func (h *Harness) connect(ctx context.Context, p engine.Preset, must bool) {
+	h.mu.Lock()
+	var urls []string
+	if !h.Faults.NoTools {
+		urls = append(urls, p.ToolsURL)
+	}
+	if !h.Faults.NoKit {
+		urls = append(urls, p.KitURL)
+	}
+	h.mu.Unlock()
+	for _, url := range urls {
+		c, err := h.dial(url, p.ToolsToken)
 		if err != nil {
-			h.t.Errorf("dsh: connect the tools of %s: %v", p.Name, err)
+			if must {
+				h.t.Errorf("dsh: connect the tools of %s: %v", p.Name, err)
+			}
 			continue
 		}
-		if _, err := c.ListTools(context.Background(), nil); err != nil {
+		if _, err := c.ListTools(ctx, nil); err != nil {
 			h.t.Errorf("dsh: list the tools of %s: %v", p.Name, err)
 		}
 		c.Close()
@@ -492,14 +503,14 @@ func serve(h http.Handler, r *http.Request) *http.Response {
 	return w.Result()
 }
 
-func (h *Harness) dial(p engine.Preset) (*mcp.ClientSession, error) {
+func (h *Harness) dial(url, token string) (*mcp.ClientSession, error) {
 	c := mcp.NewClient(&mcp.Implementation{Name: "dsh", Version: "test"}, nil)
-	over := carrier{token: p.ToolsToken}
+	over := carrier{token: token}
 	if h.tools != nil {
 		over.h = h.tools()
 	}
 	return c.Connect(context.Background(), &mcp.StreamableClientTransport{
-		Endpoint: p.ToolsURL, HTTPClient: &http.Client{Transport: over},
+		Endpoint: url, HTTPClient: &http.Client{Transport: over},
 	}, nil)
 }
 
@@ -1321,13 +1332,22 @@ func (t *Turn) end(call, output string, succeeded bool) {
 // Use is a whole call to a tool of dsh.
 func (t *Turn) Use(tool, args, output string) { t.Return(t.Call(tool, args), output) }
 
+// setOf says which of our servers a tool is on.
+func setOf(tool string) tools.Set {
+	if slices.Contains(tools.Names(tools.OnDemand), tool) {
+		return tools.OnDemand
+	}
+	return tools.Standing
+}
+
 // Ours calls a tool of the application for real and gives what the model reads.
+// One that has to be loaded counts as loaded.
 func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bool) {
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.h.t.Fatal(err)
 	}
-	call := t.Call("mcp__mywhale__"+tool, string(raw))
+	call := t.Call(toolname.In(string(setOf(tool)), tool), string(raw))
 	answer, refused = t.h.CallTool(t.s.preset, tool, args)
 	t.Return(call, answer)
 	return answer, refused
@@ -1357,7 +1377,11 @@ func (h *Harness) CallTool(name, tool string, args map[string]any) (answer strin
 	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
 	p := h.setup.Presets[i]
 	h.mu.Unlock()
-	c, err := h.dial(p)
+	url := p.ToolsURL
+	if setOf(tool) == tools.OnDemand {
+		url = p.KitURL
+	}
+	c, err := h.dial(url, p.ToolsToken)
 	if err != nil {
 		h.t.Errorf("dsh: %s: %v", tool, err)
 		return "", true

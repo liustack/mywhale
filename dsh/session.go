@@ -702,6 +702,11 @@ func (s *Session) check(e logEvent) error {
 				wrong.Missing = append(wrong.Missing, name)
 			}
 		}
+		// Those of the Kit come and go as the model loads them, and only what
+		// loads them has to be there.
+		if s.whale.Kit != nil && !got[loadTool] {
+			wrong.Missing = append(wrong.Missing, loadTool)
+		}
 		if wrong.Missing != nil || wrong.Unexpected != nil {
 			return wrong
 		}

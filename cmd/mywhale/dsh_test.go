@@ -95,15 +95,17 @@ func (h connected) AddPreset(ctx context.Context, p engine.Preset) error {
 
 func (h connected) list(ctx context.Context, all ...engine.Preset) error {
 	for _, p := range all {
-		c, err := mcp.NewClient(&mcp.Implementation{Name: "dsh", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{
-			Endpoint: p.ToolsURL, HTTPClient: &http.Client{Transport: bearer(p.ToolsToken)}, DisableStandaloneSSE: true,
-		}, nil)
-		if err != nil {
-			return err
-		}
-		h.t.Cleanup(func() { c.Close() })
-		if _, err := c.ListTools(ctx, nil); err != nil {
-			return err
+		for _, url := range []string{p.ToolsURL, p.KitURL} {
+			c, err := mcp.NewClient(&mcp.Implementation{Name: "dsh", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{
+				Endpoint: url, HTTPClient: &http.Client{Transport: bearer(p.ToolsToken)}, DisableStandaloneSSE: true,
+			}, nil)
+			if err != nil {
+				return err
+			}
+			h.t.Cleanup(func() { c.Close() })
+			if _, err := c.ListTools(ctx, nil); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

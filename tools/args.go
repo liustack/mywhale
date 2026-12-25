@@ -31,13 +31,16 @@ type inTask struct {
 
 func (t inTask) task() int64 { return t.TaskID }
 
-// add registers one tool. The SDK is given the schema to show, the checking is
-// done here so that the model gets messages it can act on.
-func add[A any](s *Server, name, description string, schema map[string]any,
+// add registers one tool. The first line of the description of an OnDemand one is
+// all the model sees before it loads it, so it says when to think of the tool. The
+// SDK is given the schema to show, the checking is done here so that the model gets
+// messages it can act on.
+func add[A any](s *Server, set Set, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, error)) {
 	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
-	s.defs = append(s.defs, def)
-	s.mcp.AddTool(def,
+	v := s.services[set]
+	v.defs = append(v.defs, def)
+	v.mcp.AddTool(def,
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			whale, ok := s.whale(req.Extra.Header)
 			if !ok {

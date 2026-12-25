@@ -59,6 +59,8 @@
     "job_kill",
     "job_list",
     "job_output",
+    "mcp__mywhale-kit__load_tools",
+    "mcp__mywhale-kit__routine_create",
     "mcp__mywhale__memory_search",
     "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10",
     "mcp__notes__add_note_f8a72da2b63b",
@@ -319,6 +321,8 @@
          "web_fetch",
          "mcp__mywhale__memory_search",
          "skill",
+         "mcp__mywhale-kit__load_tools",
+         "mcp__mywhale-kit__routine_create",
          "mcp__notes__find",
          "mcp__notes__add_note_f8a72da2b63b",
          "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10"
@@ -433,6 +437,21 @@
         "startupTimeoutMs": 10000,
         "transport": "streamable-http",
         "url": "http://127.0.0.1:7000/mcp"
+       }
+      },
+      {
+       "id": "mywhale-kit",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "config": {
+        "failOnStartupError": true,
+        "headers": {
+         "Authorization": "Bearer token-a"
+        },
+        "serverName": "mywhale-kit",
+        "startupTimeoutMs": 10000,
+        "toolLoading": "on-demand",
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7000/kit"
        }
       },
       {

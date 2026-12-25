@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/liustack/mywhale/tools"
 )
 
 // Problem is something that keeps whales from working and that the user can
@@ -18,7 +20,8 @@ const (
 	SignedOut      Problem = "signed_out"      // never signed in, or expired
 	OutOfCredit    Problem = "out_of_credit"
 	Offline        Problem = "offline"
-	NoMemory       Problem = "no_memory" // dsh is not connected to our tools
+	NoMemory       Problem = "no_memory" // dsh is not connected to the tools a whale always has
+	NoKit          Problem = "no_kit"    // nor to those it loads when it needs them
 	ModelError     Problem = "model_error"
 	RateLimited    Problem = "rate_limited" // waiting helps, nothing else does
 	ServerError    Problem = "server_error" // the same
@@ -43,7 +46,16 @@ const (
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
+	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
+}
+
+// without is the problem of a whale that a set of our tools is not connected for.
+// Either one keeps it from being talked to.
+var without = map[tools.Set]Problem{tools.Standing: NoMemory, tools.OnDemand: NoKit}
+
+// toolless says that a whale is not talked to because our tools are missing.
+func (h *health) toolless(whaleID int64) bool {
+	return h.has(NoMemory, whaleID) || h.has(NoKit, whaleID)
 }
 
 // webSearch is the tool that some accounts do not have.

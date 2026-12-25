@@ -51,6 +51,7 @@ type plan struct {
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
 	show   func(ctx context.Context, n mygo.NotificationOptions) error
 	awake  engine.Awake
+	trash  func(path string) (landed string, err error) // 移到系统的废纸篓
 	launch *update.Launch
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
@@ -100,7 +101,7 @@ func (h *house) build(up db.Upgrade) error {
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
 	var tell *herald
 	if h.show != nil {

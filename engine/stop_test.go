@@ -45,6 +45,28 @@ func TestStopEndsTheTurnAndSaysWhatWasDone(t *testing.T) {
 	})
 }
 
+// Loading tools is no step the user has to know of.
+func TestLoadingToolsIsNothingDone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use("read", `{"file_path":"/a.txt"}`, "一")
+			call := t.Call("mcp__mywhale-kit__load_tools", `{"tools":["routine_create"]}`)
+			t.Pause(time.Minute)
+			t.Return(call, "Loaded")
+			t.Hang()
+		})
+		w.Say(id, "每天早上看一眼")
+		state(t, w, id, engine.Thinking)
+		w.Sleep(2 * time.Minute)
+		w.Must(w.Stop(ctx, id))
+		ls := w.Lines(id)
+		if got, want := ls[len(ls)-1], "notice stopped (did read: /a.txt)"; got != want {
+			t.Errorf("the chat says %q, want %q", got, want)
+		}
+	})
+}
+
 // A step that was refused did nothing, so it is not among what was done.
 func TestWhatFailedWasNotDone(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {

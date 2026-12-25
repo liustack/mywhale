@@ -328,7 +328,7 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 		propose := func(name string) enginetest.Scene {
 			return func(turn *enginetest.Turn) {
 				turn.Pause(time.Until(at))
-				turn.Call("mcp__mywhale__whale_propose", `{"duty":"x","message":"x","name":"另外一头"}`)
+				turn.Call("mcp__mywhale-kit__whale_propose", `{"duty":"x","message":"x","name":"另外一头"}`)
 				turn.Pause(time.Second)
 				turn.Ours("whale_propose", args{"name": name, "duty": "x", "message": "x"})
 			}

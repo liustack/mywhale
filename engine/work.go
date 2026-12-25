@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -760,7 +761,8 @@ func (e *Engine) eachTool(whaleID, card int64, f func(m whale.Message, d toolDat
 func (e *Engine) didIn(k task.Task) ([]string, error) {
 	var did []string
 	err := e.eachTool(k.WhaleID, k.CardID, func(_ whale.Message, d toolData) bool {
-		if !d.Failed && !strings.HasPrefix(d.Tool, ownTools) {
+		// Of our own tools only this one changes what is the user's.
+		if name, ours := toolname.Ours(d.Tool); (!ours || name == "trash_put") && !d.Failed {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
 		}
 		return len(did) < maxDid

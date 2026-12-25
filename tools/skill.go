@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) addSkillTools() {
-	add(s, "skill_list",
+	add(s, Standing, "skill_list",
 		"List the skills you have, with their numbers. A skill is a way of doing something that the user keeps, so that it is done the same way next time. "+
 			"To use one, load it with the skill tool. Use this before skill_draft, to improve a skill that is there instead of making a second one.",
 		object(props{}),
@@ -30,9 +30,9 @@ func (s *Server) addSkillTools() {
 			return strings.Join(lines, "\n"), nil
 		})
 
-	add(s, "skill_draft",
-		"Write down a way of working as a skill, for the user to look at. Use it when the user asks to keep how you just did something, "+
-			"or when a note from the app asks you to. Nothing takes effect unless the user agrees on the card. "+
+	add(s, OnDemand, "skill_draft",
+		"Use when the user wants to keep how you just did something, to have it done the same way next time, or when a note from the app asks for a draft.\n"+
+			"It writes a skill for the user to look at. Nothing takes effect unless the user agrees on the card. "+
 			"To change a draft they have not decided on yet, call this again with the same name. Not inside a long task.",
 		object(props{
 			"title":       str("What the user sees it as, in their language.", MaxTitle),

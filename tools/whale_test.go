@@ -34,7 +34,7 @@ func TestWhaleAsk(t *testing.T) {
 
 func TestWhalePropose(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.kit(1)
 	e.ok(s, "whale_propose", args{"name": "Books", "duty": "Keeps the accounts", "message": "Go over March"},
 		"ProposeWhale", tools.Caller{WhaleID: 1}, tools.Proposal{Name: "Books", Duty: "Keeps the accounts", Message: "Go over March"},
 		"The user sees a card. The whale is created only if they agree.")

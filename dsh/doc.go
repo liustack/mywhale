@@ -36,8 +36,12 @@
 // These stop one whale, see Client.WhaleErr. Its commands are ended, the others
 // go on:
 //
-//   - its own tool server cannot be reached at the start
+//   - one of our two tool servers, ToolServer and Kit, cannot be reached at the
+//     start
 //   - the model was shown a tool too many or too few
+//
+// The tools of Whale.Kit are only shown once the model has loaded them, so no one
+// misses them. What loads them has to be there.
 //
 // A connector that is missing stops nobody and arrives as ConnectorsChecked. A
 // tool in Whale.Optional may be missing too, see ToolsChecked.

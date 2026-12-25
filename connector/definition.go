@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // Transport is how a server is reached.
@@ -52,9 +54,6 @@ var (
 	headerPattern = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
 )
 
-// ours is the name of the app's own tool server.
-const ours = "mywhale"
-
 func (d Definition) clean() Definition {
 	d.Name = strings.TrimSpace(d.Name)
 	d.Title = strings.Join(strings.Fields(d.Title), " ")
@@ -70,8 +69,8 @@ func (d Definition) Check() error {
 	bad := func(format string, args ...any) error {
 		return fmt.Errorf("%w: %s", ErrDefinition, fmt.Sprintf(format, args...))
 	}
-	if len(d.Name) > 32 || !namePattern.MatchString(d.Name) || d.Name == ours {
-		return bad("name %q must be lower case letters, digits and single hyphens, at most 32, and not %s", d.Name, ours)
+	if len(d.Name) > 32 || !namePattern.MatchString(d.Name) || toolname.Reserved(d.Name) {
+		return bad("name %q must be lower case letters, digits and single hyphens, at most 32, and not one of ours", d.Name)
 	}
 	if d.Title == "" {
 		return bad("no title")

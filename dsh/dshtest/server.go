@@ -41,6 +41,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/liustack/mywhale/dsh"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 type obj = map[string]any
@@ -320,7 +321,7 @@ func (s *Server) Launch(_ context.Context, _ dsh.Config, patchFile string) (dsh.
 	s.proc = p
 	s.starts++
 	for _, sess := range s.sessions {
-		sess.live, sess.header = false, nil
+		sess.live, sess.header, sess.loaded = false, nil, nil
 	}
 	var out, errOut bytes.Buffer
 	for _, line := range s.stderr {
@@ -368,6 +369,7 @@ type proc struct {
 type preset struct {
 	id         string
 	tools      []string
+	loadable   []string // shown once the model has loaded them
 	connectors []string
 }
 
@@ -451,7 +453,7 @@ func (p *proc) readPatch(data []byte) error {
 		for _, in := range r.Insert {
 			pr := preset{id: in.Config.ID}
 			allowed := allow.Allow
-			var has []string
+			var has, kit []string
 			if computer {
 				has = append(has, "cua_run_code")
 			}
@@ -464,11 +466,16 @@ func (p *proc) readPatch(data []byte) error {
 				}
 				if part.Name == "@deepseek-ai/dsh-mcp-client" {
 					server := on["serverName"].(string)
-					if server != "mywhale" {
+					if !toolname.Reserved(server) {
 						pr.connectors = append(pr.connectors, server)
 					}
+					onDemand := on["toolLoading"] == "on-demand"
 					for _, name := range allow.Allow {
-						if strings.HasPrefix(name, "mcp__"+server+"__") {
+						switch {
+						case !strings.HasPrefix(name, toolname.In(server, "")):
+						case onDemand && name != toolname.In(server, toolname.Load):
+							kit = append(kit, name)
+						default:
 							has = append(has, name)
 						}
 					}
@@ -508,6 +515,11 @@ func (p *proc) readPatch(data []byte) error {
 			for _, name := range has {
 				if slices.Contains(allow.Allow, name) && slices.Contains(allowed, name) {
 					pr.tools = append(pr.tools, name)
+				}
+			}
+			for _, name := range kit {
+				if slices.Contains(allowed, name) {
+					pr.loadable = append(pr.loadable, name)
 				}
 			}
 			slices.Sort(pr.tools)

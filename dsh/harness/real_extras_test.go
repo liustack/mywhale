@@ -112,7 +112,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root),
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash,
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -120,6 +120,16 @@ func (p *pod) open(h *harness.Harness) {
 	if err := p.Start(p.ctx); err != nil {
 		p.t.Fatal(err)
 	}
+}
+
+// trash stands for the Trash of the system. No test puts anything in that of the user.
+func (p *pod) trash(path string) (landed string, err error) {
+	dir, err := os.MkdirTemp(p.root, "trash-")
+	if err != nil {
+		return "", err
+	}
+	landed = filepath.Join(dir, filepath.Base(path))
+	return landed, os.Rename(path, landed)
 }
 
 func (p *pod) must(err error) {

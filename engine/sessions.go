@@ -5,16 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 )
-
-// ownTools is how dsh names the tools of our server.
-const ownTools = "mcp__mywhale__"
 
 // sessions knows every open dsh session: whose it is, and whether it has read
 // anything from outside since the user last spoke. It is kept by the reader of
@@ -163,7 +160,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	case MessageDropped:
 		delete(l.coming, w.RequestID)
 	case ToolStarted:
-		if name, ours := strings.CutPrefix(w.Tool, ownTools); ours {
+		if name, ours := toolname.Ours(w.Tool); ours {
 			l.own[w.CallID] = ownCall{name, plain(w.Args)}
 		} else {
 			l.outside, l.foreign[w.CallID] = true, &foreignCall{ownCall: ownCall{w.Tool, plain(w.Args)}}

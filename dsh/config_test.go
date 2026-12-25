@@ -29,6 +29,10 @@ func whaleA() dsh.Whale {
 			"mcp__mywhale__memory_search",
 		},
 		ToolServer: &dsh.ToolServer{URL: "http://127.0.0.1:7000/mcp", Token: "token-a"},
+		Kit: &dsh.Kit{
+			ToolServer: dsh.ToolServer{URL: "http://127.0.0.1:7000/kit", Token: "token-a"},
+			Tools:      []string{"mcp__mywhale-kit__routine_create"},
+		},
 	}
 }
 
@@ -196,6 +200,12 @@ func TestPatchRejectsBadConfig(t *testing.T) {
 		{"server without own tools", func(c *dsh.Config) { c.Whales[0].Tools = []string{"read"} }, "ToolServer"},
 		{"remote tool server", func(c *dsh.Config) { c.Whales[0].ToolServer.URL = "http://example.com/mcp" }, "loopback"},
 		{"tool server without token", func(c *dsh.Config) { c.Whales[0].ToolServer.Token = "" }, "Token"},
+		{"remote kit", func(c *dsh.Config) { c.Whales[0].Kit.URL = "http://example.com/kit" }, "loopback"},
+		{"kit without token", func(c *dsh.Config) { c.Whales[0].Kit.Token = "" }, "Token"},
+		{"kit without tools", func(c *dsh.Config) { c.Whales[0].Kit.Tools = nil }, "Kit.Tools"},
+		{"kit with a standing tool", func(c *dsh.Config) { c.Whales[0].Kit.Tools = []string{"mcp__mywhale__memory_search"} }, "Kit.Tools"},
+		{"kit that names what loads it", func(c *dsh.Config) { c.Whales[0].Kit.Tools = []string{"mcp__mywhale-kit__load_tools"} }, "Kit.Tools"},
+		{"kit tool among the standing", func(c *dsh.Config) { c.Whales[0].Tools = append(c.Whales[0].Tools, "mcp__mywhale-kit__routine_create") }, "routine_create"},
 		{"home inside a writable dir", func(c *dsh.Config) { c.Whales[0].Home = "/shared/xiaolan" }, "Home"},
 	}
 	for _, tc := range cases {

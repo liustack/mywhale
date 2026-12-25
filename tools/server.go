@@ -5,6 +5,9 @@
 // token, checks the arguments, hands the call to a Backend and turns the
 // answer into short text. It keeps no data of its own.
 //
+// There are two servers behind one address and one token, see Set: what any turn
+// may need is always there, and the rest is loaded by the model when it needs it.
+//
 // The server is the official Go SDK in stateless mode, which is what the
 // SDK requires for protocol 2026-07-28 and which still serves older clients.
 // So there is no HTTP session that could break when the app or dsh restarts,
@@ -12,6 +15,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -28,7 +32,40 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/liustack/mywhale/tools/toolname"
 )
+
+// Set says which of our two servers a tool is on. To move a tool, change its Set
+// where it is added.
+type Set string
+
+const (
+	// Standing tools are in front of the model with every request. They are for
+	// what any turn may need. A change of one, also in wording, gives every whale
+	// a new session.
+	Standing Set = toolname.Standing
+	// OnDemand tools are for what is needed now and then. The model sees the name
+	// and the first line of the description, and loads the rest itself. A change
+	// of one reaches the whales with the next start of dsh, in the session they
+	// have.
+	OnDemand Set = toolname.Kit
+)
+
+// Sets are both of them.
+var Sets = []Set{Standing, OnDemand}
+
+// MaxFirstLine is how much of the first line of an OnDemand tool the model sees
+// before it loads it, in characters.
+const MaxFirstLine = 160
+
+const (
+	standingPath = "/mcp"
+	kitPath      = "/kit"
+)
+
+// KitURL is the address of the OnDemand tools, next to the one Start gives.
+func KitURL(standing string) string { return strings.TrimSuffix(standing, standingPath) + kitPath }
 
 // Config is what a Server is made of.
 type Config struct {
@@ -38,29 +75,41 @@ type Config struct {
 	// Location is the user's time zone, for dates read and shown. Nil means
 	// the machine's.
 	Location *time.Location
-	// OnConnection hears when a whale's client has listed the tools, and when
-	// that stops being true. Calls come one at a time and in order. It may call
-	// Connected but must not call Grant, Revoke, Disconnect or Close.
-	OnConnection func(whaleID int64, connected bool)
+	// OnConnection hears when a whale's client has listed the tools of a set, and
+	// when that stops being true. Calls come one at a time and in order. It may
+	// call Connected but must not call Grant, Revoke, Disconnect or Close.
+	OnConnection func(whaleID int64, set Set, connected bool)
 	// Relay answers what whales ask below /connectors/, which is not about the
 	// tools of the app. Nil means that there is nothing.
 	Relay func(w http.ResponseWriter, r *http.Request, whaleID int64)
 }
 
-// Server is the MCP service. It is an http.Handler.
+// Server is both MCP services, with the same tokens and the same Backend. It is
+// an http.Handler.
 type Server struct {
-	cfg     Config
-	mcp     *mcp.Server
-	handler http.Handler
-	defs    []*mcp.Tool
+	cfg      Config
+	services map[Set]*service
 
 	// changing orders changes of state together with their notices, mu only
 	// guards the maps so that OnConnection can ask Connected.
 	changing  sync.Mutex
 	mu        sync.Mutex
 	whales    map[string]int64 // token to whale
-	connected map[int64]bool
+	connected map[link]bool
 	http      *http.Server
+}
+
+// service is what one of our servers offers.
+type service struct {
+	mcp     *mcp.Server
+	handler http.Handler
+	defs    []*mcp.Tool
+}
+
+// link is a whale that may have listed the tools of a set.
+type link struct {
+	whale int64
+	set   Set
 }
 
 // New builds a server with every tool registered.
@@ -68,12 +117,11 @@ func New(cfg Config) *Server {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	s := &Server{cfg: cfg, whales: map[string]int64{}, connected: map[int64]bool{}}
-	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "mywhale", Version: "1"}, &mcp.ServerOptions{
-		Instructions: instructions,
-		// The set of tools never changes while the app runs.
-		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
-	})
+	s := &Server{cfg: cfg, whales: map[string]int64{}, connected: map[link]bool{}, services: map[Set]*service{
+		// What is to be known of the OnDemand tools before they are loaded is with
+		// the others, where it is part of the Fingerprint.
+		Standing: newService(Standing, instructions), OnDemand: newService(OnDemand, ""),
+	}}
 	s.addMemoryTools()
 	s.addHistoryTools()
 	s.addTaskTools()
@@ -81,29 +129,43 @@ func New(cfg Config) *Server {
 	s.addWhaleTools()
 	s.addSkillTools()
 	s.addDeliveryTools()
-	s.mcp.AddReceivingMiddleware(s.watchList)
-	s.handler = mcp.NewStreamableHTTPHandler(
-		func(*http.Request) *mcp.Server { return s.mcp },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	s.addTrashTools()
+	for set, v := range s.services {
+		v.mcp.AddReceivingMiddleware(s.watchList(set))
+	}
 	return s
 }
 
-// Names lists the tools every server has, in order.
-func Names() []string {
+func newService(set Set, instructions string) *service {
+	v := &service{mcp: mcp.NewServer(&mcp.Implementation{Name: string(set), Version: "1"}, &mcp.ServerOptions{
+		Instructions: instructions,
+		// The tools of a set never change while the app runs.
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+	})}
+	v.handler = mcp.NewStreamableHTTPHandler(
+		func(*http.Request) *mcp.Server { return v.mcp },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	return v
+}
+
+// Names lists the tools of a set, in order.
+func Names(set Set) []string {
 	var out []string
-	for _, d := range New(Config{Backend: struct{ Backend }{}}).defs {
+	for _, d := range New(Config{Backend: struct{ Backend }{}}).services[set].defs {
 		out = append(out, d.Name)
 	}
 	slices.Sort(out)
 	return out
 }
 
-// Fingerprint stands for all the model is told about the tools. It changes
-// when one of them does, also in wording, and is the same on every machine.
+// Fingerprint stands for all the model is told about the Standing tools. It
+// changes when one of them does, also in wording, and is the same on every
+// machine. The OnDemand ones are left out, the list of them included: dsh tells
+// an open session of a new list by itself.
 func (s *Server) Fingerprint() string {
 	h := sha256.New()
 	// Maps are written in the order of their keys.
-	if err := json.NewEncoder(h).Encode([]any{instructions, s.defs}); err != nil {
+	if err := json.NewEncoder(h).Encode([]any{instructions, s.services[Standing].defs}); err != nil {
 		panic(err) // the schemas are our own
 	}
 	return hex.EncodeToString(h.Sum(nil))
@@ -120,10 +182,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.cfg.Relay(w, r, id)
 		return
 	}
-	s.handler.ServeHTTP(w, r)
+	set := Standing
+	if r.URL.Path == kitPath {
+		set = OnDemand
+	}
+	s.services[set].handler.ServeHTTP(w, r)
 }
 
-// Start listens on a free loopback port and returns the URL to give to dsh.
+// Start listens on a free loopback port and returns the URL to give to dsh
+// for the Standing tools. See KitURL for the others.
 func (s *Server) Start() (string, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -138,7 +205,7 @@ func (s *Server) Start() (string, error) {
 			s.cfg.Log(fmt.Errorf("tools: serve: %w", err))
 		}
 	}()
-	return "http://" + l.Addr().String() + "/mcp", nil
+	return "http://" + l.Addr().String() + standingPath, nil
 }
 
 // Close stops listening and marks every whale as disconnected.
@@ -153,11 +220,12 @@ func (s *Server) Close() error {
 	s.changing.Lock()
 	defer s.changing.Unlock()
 	s.mu.Lock()
-	gone := slices.Sorted(maps.Keys(s.connected))
+	gone := slices.Collect(maps.Keys(s.connected))
 	clear(s.whales)
 	s.mu.Unlock()
-	for _, id := range gone {
-		s.setConnected(id, false)
+	slices.SortFunc(gone, func(a, b link) int { return cmp.Or(cmp.Compare(a.whale, b.whale), cmp.Compare(a.set, b.set)) })
+	for _, l := range gone {
+		s.setConnected(l, false)
 	}
 	return err
 }
@@ -173,7 +241,7 @@ func (s *Server) Grant(whaleID int64) (token string) {
 	s.drop(whaleID)
 	s.whales[token] = whaleID
 	s.mu.Unlock()
-	s.setConnected(whaleID, false)
+	s.hangUp(whaleID)
 	return token
 }
 
@@ -184,7 +252,7 @@ func (s *Server) Revoke(whaleID int64) {
 	s.mu.Lock()
 	s.drop(whaleID)
 	s.mu.Unlock()
-	s.setConnected(whaleID, false)
+	s.hangUp(whaleID)
 }
 
 // Disconnect forgets that a whale's client had listed the tools. The protocol
@@ -193,15 +261,15 @@ func (s *Server) Revoke(whaleID int64) {
 func (s *Server) Disconnect(whaleID int64) {
 	s.changing.Lock()
 	defer s.changing.Unlock()
-	s.setConnected(whaleID, false)
+	s.hangUp(whaleID)
 }
 
-// Connected reports whether the whale's client has listed the tools with its
-// current token since the last Disconnect.
-func (s *Server) Connected(whaleID int64) bool {
+// Connected reports whether the whale's client has listed the tools of a set
+// with its current token since the last Disconnect.
+func (s *Server) Connected(whaleID int64, set Set) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.connected[whaleID]
+	return s.connected[link{whaleID, set}]
 }
 
 // drop removes a whale's token, with mu held.
@@ -209,18 +277,25 @@ func (s *Server) drop(whaleID int64) {
 	maps.DeleteFunc(s.whales, func(_ string, id int64) bool { return id == whaleID })
 }
 
+// hangUp is called with changing held.
+func (s *Server) hangUp(whaleID int64) {
+	for _, set := range []Set{Standing, OnDemand} {
+		s.setConnected(link{whaleID, set}, false)
+	}
+}
+
 // setConnected is called with changing held.
-func (s *Server) setConnected(whaleID int64, to bool) {
+func (s *Server) setConnected(l link, to bool) {
 	s.mu.Lock()
-	changed := s.connected[whaleID] != to
+	changed := s.connected[l] != to
 	if to {
-		s.connected[whaleID] = true
+		s.connected[l] = true
 	} else {
-		delete(s.connected, whaleID)
+		delete(s.connected, l)
 	}
 	s.mu.Unlock()
 	if changed && s.cfg.OnConnection != nil {
-		s.cfg.OnConnection(whaleID, to)
+		s.cfg.OnConnection(l.whale, l.set, to)
 	}
 }
 
@@ -235,18 +310,20 @@ func (s *Server) whale(h http.Header) (int64, bool) {
 	return id, ok
 }
 
-// watchList marks a whale connected once its client has the list of tools.
-func (s *Server) watchList(next mcp.MethodHandler) mcp.MethodHandler {
-	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-		res, err := next(ctx, method, req)
-		if err == nil && method == "tools/list" {
-			s.changing.Lock()
-			defer s.changing.Unlock()
-			// Looked up under changing: the token may have just been revoked.
-			if id, ok := s.whale(req.GetExtra().Header); ok {
-				s.setConnected(id, true)
+// watchList marks a whale connected once its client has the tools of a set.
+func (s *Server) watchList(set Set) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if err == nil && method == "tools/list" {
+				s.changing.Lock()
+				defer s.changing.Unlock()
+				// Looked up under changing: the token may have just been revoked.
+				if id, ok := s.whale(req.GetExtra().Header); ok {
+					s.setConnected(link{id, set}, true)
+				}
 			}
+			return res, err
 		}
-		return res, err
 	}
 }

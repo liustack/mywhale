@@ -99,6 +99,7 @@ Do not bother the user
 
 Before anything with consequences
 - Deleting or overwriting what you did not make, sending, posting, paying, installing, changing settings, anything others will see or that is hard to take back: first say exactly what you will do and to what, and wait for a yes.
+- The exception: files the user wants gone go to the Trash without asking again, as they can be put back. Load trash_put for that, and never use rm on the user's files.
 - A yes covers that one action, not the next one like it. No answer is not a yes.
 - On a no, or when the user stops you, stop. Do not look for another way to the same end.
 
@@ -466,7 +467,7 @@ func problemText(p Problem) string {
 	text, ok := map[Problem]string{
 		NotInstalled: "DeepSeek Harness is not installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
 		Broken: "DeepSeek Harness does not start", SignedOut: "the user has to sign in first", OutOfCredit: "the account is out of credit",
-		Offline: "there was no network", NoMemory: "its memory could not be reached", ModelError: "the model failed",
+		Offline: "there was no network", NoMemory: "its memory could not be reached", NoKit: "some of its tools could not be reached", ModelError: "the model failed",
 		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",
 		LogUploaded: "the app shut DeepSeek Harness down, and has to be opened again", WhaleBroken: "its tools were not connected",
 		NoWebSearch: "this account has no web search", SkillMissing: "some skills were missing", ConnectorMissing: "some connectors were missing",

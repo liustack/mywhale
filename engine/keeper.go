@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -545,7 +546,8 @@ func (k *keeper) shut() {
 func presetName(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
 
 // fingerprint is what a session is told apart by: who the whale is, and the
-// tools it was shown when the session began.
+// tools it was shown when the session began. Those it loads do not count, see
+// tools.Server.Fingerprint.
 func (e *Engine) fingerprint(persona string) string {
 	h := sha256.Sum256([]byte(e.tools.Fingerprint() + "\n" + persona))
 	return hex.EncodeToString(h[:])
@@ -580,7 +582,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			return Setup{}, err
 		}
 		p := Preset{
-			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
+			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, KitURL: tools.KitURL(e.toolsURL), ToolsToken: e.token(w.ID),
 			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
 			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
 		}

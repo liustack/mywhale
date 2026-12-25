@@ -22,7 +22,7 @@ import (
 var troubles = map[engine.Problem]func() string{
 	engine.NotInstalled: locales.ProblemNotInstalled, engine.UnknownVersion: locales.ProblemUnknownVersion, engine.Broken: locales.ProblemBroken,
 	engine.SignedOut: locales.ProblemSignedOut, engine.OutOfCredit: locales.ProblemNoCredit, engine.Offline: locales.ProblemOffline,
-	engine.NoMemory: locales.ProblemNoMemory, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
+	engine.NoMemory: locales.ProblemNoMemory, engine.NoKit: locales.ProblemNoKit, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
 	engine.ServerError: locales.ProblemServer, engine.LogUploaded: locales.ProblemUploaded, engine.WhaleBroken: locales.ProblemWhale,
 	engine.NoWebSearch: locales.ProblemNoSearch, engine.SkillMissing: locales.ProblemSkill, engine.ConnectorMissing: locales.ProblemConnector,
 	engine.TooLong: locales.ProblemTooLong,

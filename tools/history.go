@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Server) addHistoryTools() {
-	add(s, "history_search",
+	add(s, Standing, "history_search",
 		"Full text search over your whole conversation with the user, including everything long gone from your context. "+
 			"Use it when the user refers to something said before, or when you need their exact words or the date of something. "+
 			"Each result is the original text with who said it, when, and a message number. "+
@@ -71,7 +71,7 @@ func (s *Server) addHistoryTools() {
 			return strings.Join(passages, "\n\n"), nil
 		})
 
-	add(s, "history_read",
+	add(s, Standing, "history_read",
 		"Read the conversation around one message, to see what was meant and what was answered. "+
 			"Use it with a message number from history_search.",
 		object(props{

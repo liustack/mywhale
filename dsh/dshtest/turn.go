@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/dsh"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // session is one conversation. Server.mu guards it.
@@ -21,6 +22,7 @@ type session struct {
 
 	live     bool     // has an agent in the running dsh
 	header   []string // tools in the last request/header of this dsh, nil without one
+	loaded   []string // tools the model has loaded in this dsh
 	seen     map[string]bool
 	queue    []queuedPrompt // waits for a turn
 	steered  []queuedPrompt // waits for a step
@@ -539,7 +541,7 @@ func (t *Turn) openStep() {
 	}
 	names := []string{}
 	if pr := s.proc.preset(x.preset); pr != nil {
-		for _, name := range slices.Concat(pr.tools, s.extra) {
+		for _, name := range slices.Concat(pr.tools, x.loaded, s.extra) {
 			cut := slices.ContainsFunc(pr.connectors, func(c string) bool {
 				return s.cut[[2]string{x.preset, c}] && strings.HasPrefix(name, "mcp__"+c+"__")
 			})
@@ -702,6 +704,35 @@ func (t *Turn) endCall(call, text, errName, errCode string) {
 // Tool calls a tool that returns at once.
 func (t *Turn) Tool(name, args, result string) {
 	t.do(func() { t.endCall(t.startCall(name, args), result, "", "") })
+}
+
+// Load has the model load tools of the kit, by their plain names. As the real one
+// it says that it did, also of one that is not in the allow list and that the
+// model never gets to see.
+func (t *Turn) Load(names ...string) {
+	args, _ := json.Marshal(obj{"tools": names})
+	t.do(func() {
+		call := t.startCall(toolname.In(toolname.Kit, toolname.Load), string(args))
+		var all []string
+		for _, name := range names {
+			name = toolname.In(toolname.Kit, name)
+			all = append(all, name)
+			if pr := t.x.s.proc.preset(t.x.preset); pr != nil && slices.Contains(pr.loadable, name) && !slices.Contains(t.x.loaded, name) {
+				t.x.loaded = append(t.x.loaded, name)
+			}
+		}
+		t.endCall(call, "Loaded: "+strings.Join(all, ", ")+".", "", "")
+	})
+}
+
+// Shown gives the tools the model has in front of it.
+func (t *Turn) Shown() []string {
+	var out []string
+	t.do(func() {
+		t.openStep()
+		out = slices.Clone(t.x.header)
+	})
+	return out
 }
 
 func bashArgs(command string, background bool) string {

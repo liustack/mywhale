@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"slices"
+
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // stopping is a stop under way.
@@ -151,7 +153,7 @@ func (c *conversation) endStop(s *stopping) {
 	var did []string
 	for _, t := range ended {
 		for _, k := range t.order {
-			if k.done && !k.failed {
+			if k.done && !k.failed && !toolname.Loads(k.tool) {
 				did = append(did, k.String())
 			}
 		}

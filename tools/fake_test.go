@@ -31,6 +31,7 @@ type fake struct {
 	whales   []tools.Whale
 	self     tools.Self
 	skills   []tools.Skill
+	trashed  []tools.Trashed
 }
 
 func (f *fake) record(method string, c tools.Caller, arg any) error {
@@ -123,6 +124,10 @@ func (f *fake) DraftSkill(ctx context.Context, c tools.Caller, d tools.SkillDraf
 
 func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) error {
 	return f.record("Present", c, d)
+}
+
+func (f *fake) Trash(_ context.Context, c tools.Caller, paths []string) ([]tools.Trashed, error) {
+	return f.trashed, f.record("Trash", c, paths)
 }
 
 func (f *fake) RequestFolder(_ context.Context, c tools.Caller, r tools.FolderRequest) error {

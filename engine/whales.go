@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -95,7 +96,7 @@ func (c *conversation) currentStatus() Status {
 	if visible {
 		s.Retry = c.turn.retry
 		for _, k := range c.turn.order {
-			if !k.done {
+			if !k.done && !toolname.Loads(k.tool) {
 				s.Doing = k.String()
 			}
 		}
@@ -107,7 +108,7 @@ func (c *conversation) currentStatus() Status {
 	switch {
 	case len(c.asks) > 0 || asks:
 		s.State, s.Doing, s.Jobs = Waiting, "", nil
-	case toSend && c.turn == nil && c.e.health.has(NoMemory, c.whale), c.cutShort:
+	case toSend && c.turn == nil && c.e.health.toolless(c.whale), c.cutShort:
 		s.State, s.Doing, s.Jobs = Blocked, "", nil
 	case s.Doing != "", len(s.Jobs) > 0:
 		s.State = Working

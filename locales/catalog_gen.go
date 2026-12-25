@@ -9149,6 +9149,70 @@ func (msgs Messages) StepFolderDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFolderDid", map[string]any{"count": count})
 }
 
+// StepTrash says "Move to the Trash"
+// in the language the app shows.
+//
+// Files the user wants gone. The Trash of the Mac.
+func StepTrash() string {
+	return Catalog.Say("stepTrash", nil)
+}
+
+// StepTrash says "Move to the Trash"
+// in the language of msgs.
+//
+// Files the user wants gone. The Trash of the Mac.
+func (msgs Messages) StepTrash() string {
+	return Catalog.Format(msgs.locale, "stepTrash", nil)
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashNow(what string) string {
+	return Catalog.Say("stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepTrashDid(count int) string {
+	return Catalog.Say("stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepTrashDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashFailed(what string) string {
+	return Catalog.Say("stepTrashFailed", map[string]any{"what": what})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashFailed", map[string]any{"what": what})
+}
+
 // StepSkill says "Open skill"
 // in the language the app shows.
 //
@@ -15837,6 +15901,38 @@ func (msgs Messages) HealthNoMemory() string {
 	return Catalog.Format(msgs.locale, "healthNoMemory", nil)
 }
 
+// HealthNoKitShort says "Some tools unavailable"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthNoKitShort() string {
+	return Catalog.Say("healthNoKitShort", nil)
+}
+
+// HealthNoKitShort says "Some tools unavailable"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthNoKitShort() string {
+	return Catalog.Format(msgs.locale, "healthNoKitShort", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language the app shows.
+//
+// Line over the message field.
+func HealthNoKit() string {
+	return Catalog.Say("healthNoKit", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language of msgs.
+//
+// Line over the message field.
+func (msgs Messages) HealthNoKit() string {
+	return Catalog.Format(msgs.locale, "healthNoKit", nil)
+}
+
 // HealthTooManyShort says "Has to wait"
 // in the language the app shows.
 //
@@ -16847,6 +16943,22 @@ func ProblemNoMemory() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemNoMemory() string {
 	return Catalog.Format(msgs.locale, "problemNoMemory", nil)
+}
+
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemNoKit() string {
+	return Catalog.Say("problemNoKit", nil)
+}
+
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemNoKit() string {
+	return Catalog.Format(msgs.locale, "problemNoKit", nil)
 }
 
 // ProblemModel says "the model failed"

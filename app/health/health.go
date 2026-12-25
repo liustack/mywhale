@@ -17,6 +17,7 @@ const (
 	OutOfCredit Problem = "out_of_credit" // 额度用完
 	ModelError  Problem = "model_error"   // 模型出错
 	NoMemory    Problem = "no_memory"     // 记忆暂时不可用
+	NoKit       Problem = "no_kit"        // 用到时才拿的那组工具连不上
 	RateLimited Problem = "rate_limited"  // 请求太多，要先等等
 	ServerError Problem = "server_error"  // DeepSeek 的服务出错
 	Uploaded    Problem = "uploaded"      // DeepSeek Harness 把会话记录传了出去，重开应用才能接着用
@@ -29,7 +30,7 @@ const (
 
 // Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
 func (p Problem) Alone() bool {
-	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoSkill || p == NoConnector
+	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoKit || p == NoSkill || p == NoConnector
 }
 
 // Item 是这会儿的一个问题。

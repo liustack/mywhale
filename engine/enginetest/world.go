@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,6 +30,8 @@ type World struct {
 	Dsh *Harness
 	DB  *sql.DB
 	Dir string
+	// Trash is the folder that stands for the Trash of the system.
+	Trash string
 
 	// Keys stands for the keychain, Servers for the connectors by URL.
 	Keys    *Keys
@@ -87,6 +91,18 @@ func (a awake) Hold(string) (release func()) {
 	}
 }
 
+// trash moves a thing as the system does: a name that is taken gets a number.
+func (w *World) trash(path string) (landed string, err error) {
+	landed = filepath.Join(w.Trash, filepath.Base(path))
+	ext := filepath.Ext(landed)
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(landed); errors.Is(err, os.ErrNotExist) {
+			return landed, os.Rename(path, landed)
+		}
+		landed = fmt.Sprintf("%s %d%s", strings.TrimSuffix(filepath.Join(w.Trash, filepath.Base(path)), ext), n, ext)
+	}
+}
+
 // Notifications gives those shown since the last call.
 func (w *World) Notifications() []engine.Notification {
 	w.mu.Lock()
@@ -109,7 +125,7 @@ func (w *World) Awake() bool {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -138,7 +154,7 @@ func (w *World) boot(file string) {
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
-		Notifier: notifier{w}, Awake: awake{w},
+		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash,
 		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Chrome: filepath.Join(w.Dir, "bin", "chrome"),
 		Log: func(err error) {
 			w.mu.Lock()

@@ -32,6 +32,7 @@ import (
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -62,11 +63,12 @@ var Tools = []string{
 // optional are those of Tools that are up to the account. A whale does without.
 var optional = []string{"web_search"}
 
-// ownTools are what package tools serves, by the names the model sees.
-func ownTools() []string {
-	names := tools.Names()
+// allowed are the tools of a set that package tools serves, by the names the model
+// sees. dsh shows no others, so they are never written down a second time.
+func allowed(set tools.Set) []string {
+	names := tools.Names(set)
 	for i := range names {
-		names[i] = dsh.ToolPrefix + names[i]
+		names[i] = toolname.In(string(set), names[i])
 	}
 	return names
 }
@@ -261,7 +263,8 @@ func (h *Harness) whale(p engine.Preset) (dsh.Whale, error) {
 	}
 	w := dsh.Whale{
 		ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
-		Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+		Tools: slices.Concat(h.cfg.Tools, allowed(tools.Standing)), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+		Kit:        &dsh.Kit{ToolServer: dsh.ToolServer{URL: p.KitURL, Token: p.ToolsToken}, Tools: allowed(tools.OnDemand)},
 		Permission: permissions[p.Permission],
 	}
 	if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {

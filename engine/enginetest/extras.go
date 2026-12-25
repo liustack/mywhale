@@ -133,8 +133,7 @@ func (h *Harness) CallConnector(ctx context.Context, name, connector, tool, args
 		h.t.Errorf("dsh: %s has no connector %s", name, connector)
 		return "", true
 	}
-	p.ToolsURL = p.Connectors[i].Config.URL
-	c, err := h.dial(p)
+	c, err := h.dial(p.Connectors[i].Config.URL, p.ToolsToken)
 	if err != nil {
 		return err.Error(), true
 	}

@@ -47,6 +47,10 @@ type Config struct {
 	// shown outside the window, and the computer sleeps when it likes.
 	Notifier Notifier
 	Awake    Awake
+	// Trash moves a file or folder to the Trash of the system, where the user can
+	// put it back, and gives where it is now. Without it whales are told that
+	// there is none. It must not wait for the engine to close.
+	Trash func(path string) (landed string, err error)
 	// Location is the user's time zone.
 	Location *time.Location
 	// Serve puts the tools on a local address. The default is a free port of
@@ -493,11 +497,11 @@ func (e *Engine) token(whaleID int64) string {
 }
 
 // toolsConnected is told by the tool server and must not hold it up.
-func (e *Engine) toolsConnected(whaleID int64, connected bool) {
+func (e *Engine) toolsConnected(whaleID int64, set tools.Set, connected bool) {
 	if !connected {
 		return
 	}
-	e.health.clear(whaleID, NoMemory)
+	e.health.clear(whaleID, without[set])
 	if c, err := e.conversation(whaleID); err == nil {
 		for _, c := range append(e.workers(whaleID), c) {
 			c.post(c.next)
