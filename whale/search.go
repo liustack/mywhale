@@ -92,7 +92,8 @@ type SearchQuery struct {
 	Best bool
 	// Current leaves out what the user has rewritten since.
 	Current bool
-	Limit   int // above 0
+	Without []int64 // messages to leave out
+	Limit   int     // above 0
 	Offset  int
 	// Excerpt is about how many characters of a message Snippet gives, 0 for as
 	// many as fit a line of a list.
@@ -218,6 +219,12 @@ func (q SearchQuery) filter() (string, []any) {
 	}
 	if !q.Until.IsZero() {
 		where, args = append(where, "created_at < ?"), append(args, q.Until.UnixMilli())
+	}
+	if len(q.Without) > 0 {
+		where = append(where, "id NOT IN (?"+strings.Repeat(", ?", len(q.Without)-1)+")")
+		for _, id := range q.Without {
+			args = append(args, id)
+		}
 	}
 	if q.Current {
 		where = append(where, "id NOT IN (SELECT id FROM messages WHERE replaced_by <> 0)")

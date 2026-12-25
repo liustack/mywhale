@@ -160,8 +160,14 @@ const (
 )
 
 func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Passage, error) {
+	// What the user has just said is in front of the whale. It would come first,
+	// as the whale takes its words from there. A long task has not read it.
+	at, err := b.e.locate(ctx, c, "history_search")
+	if err != nil && err != outOfTurn {
+		return nil, err
+	}
 	hits, err := b.e.whales.Search(ctx, whale.SearchQuery{
-		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
+		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Without: at.heard, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
 	})
 	if err != nil {
 		return nil, err
@@ -177,7 +183,9 @@ func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.Hist
 		}
 		p := tools.Passage{results[h.Message.ID]}
 		if i < searchWithContext {
-			before, after, err := b.around(ctx, h.Message, searchContext, func(m whale.Message) bool { return m.ReplacedBy != 0 })
+			before, after, err := b.around(ctx, h.Message, searchContext, func(m whale.Message) bool {
+				return m.ReplacedBy != 0 || slices.Contains(at.heard, m.ID)
+			})
 			if err != nil {
 				return nil, err
 			}

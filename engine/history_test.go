@@ -148,3 +148,47 @@ func TestWhatTheUserRewroteIsNotFound(t *testing.T) {
 		lacks(t, "the result", got, "红的")
 	})
 }
+
+// What the user has just said is in front of the whale, and says nothing about
+// what was said before.
+func TestASearchLeavesOutWhatTheWhaleWasJustAsked(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		search := func(t *enginetest.Turn) string {
+			got, _ := t.Ours("history_search", args{"query": "灯塔 颜色"})
+			return got
+		}
+		var first, second, third string
+		w.Dsh.Play(id, func(t *enginetest.Turn) { first = search(t) })
+		w.Say(id, "灯塔是什么颜色？")
+		if first != "No message matches." {
+			t.Errorf("nobody said anything of it before, and it finds\n%s", first)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Pause(10 * time.Second) // the user goes on here
+			t.Steered()
+			second = search(t)
+		})
+		w.Say(id, "灯塔的颜色定了吗？")
+		w.Sleep(time.Second)
+		w.Say(id, "我说的是灯塔外墙的颜色")
+		w.Sleep(time.Minute)
+		contains(t, "the second search", second, "灯塔是什么颜色？")
+		lacks(t, "the second search", second, "定了吗", "外墙")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { third = search(t) })
+		w.Say(id, "再查查")
+		contains(t, "a later turn", third, "灯塔是什么颜色？", "定了吗", "外墙")
+	})
+}
+
+func TestATaskFindsWhatTheUserJustSaid(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var got string
+		w.StartTask(id, "灯塔刷漆", func(t *enginetest.Turn) {
+			got, _ = t.Ours("history_search", args{"query": "灯塔 刷漆"})
+			t.Done("好了")
+		})
+		contains(t, "the search of the task", got, "user: 灯塔刷漆，放后台")
+	})
+}

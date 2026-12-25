@@ -34,6 +34,7 @@ import (
 //	newest first        15/15   0/1    0/0    3/6    1/6   21/21   0/0    0/1    0/0    556     3
 //	what is around it   15/15   0/1    5/5    3/6    1/6   21/21   5/6    0/1    0/0   1062     3
 //	best first          15/15   0/3   12/12   2/6    3/4   21/21   3/3    0/0    0/0   1024     9
+//	without the question 15/15  0/4   12/12   4/9    3/4   21/21   3/3    0/0    0/0   1118     6
 //
 // Best first loses pastes that have only some of the words: the longer a
 // message, the less BM25 thinks of a word in it, and the newest first found
@@ -44,7 +45,7 @@ import (
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
-	"same words": {15, 15}, "other words": {0, 3}, "next to it": {12, 12}, changed: {2, 6}, byDate: {3, 4},
+	"same words": {15, 15}, "other words": {0, 4}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
 	"exact": {21, 21}, "buried": {3, 3}, "inflected": {0, 1}, neverSaid: {0, 0},
 }
 
