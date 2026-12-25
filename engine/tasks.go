@@ -56,9 +56,8 @@ type Task struct {
 	// Left is what could not be stopped.
 	Stopping bool
 	Left     []string
-	// Held says that it cannot begin yet: dsh has to be set up anew for it,
-	// which waits for the others to come to rest.
-	Held bool
+	// Wait is what it cannot begin before.
+	Wait Wait
 	// Resumes says that ContinueTask goes on in the same session. Without it an
 	// interrupted task begins again, from its brief and what it said so far.
 	Resumes bool
@@ -121,7 +120,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	}
 	if s, ok := e.workStates.Load(k.ID); ok {
 		s := s.(workState)
-		out.Stopping, out.Held = s.stopping, s.held
+		out.Stopping, out.Wait = s.stopping, s.wait
 		if s.left != "" {
 			out.Left = strings.Split(s.left, "\n")
 		}

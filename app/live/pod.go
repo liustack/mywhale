@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/avatar"
@@ -26,12 +27,19 @@ func (l *Live) readPod() error {
 	if err != nil {
 		return reading("鲸鱼列表", err)
 	}
+	names := make(map[int64]string, len(all))
+	for _, w := range all {
+		names[w.ID] = w.Name
+	}
 	out := make([]whales.Whale, len(all))
 	for i, w := range all {
 		out[i] = whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: deed(w.Status.Doing),
 			Last: bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
+		}
+		if s := waiting(w.ID, w.Status.Wait, names); s != "" {
+			out[i].Doing = s
 		}
 		if w.Status.Stopping {
 			out[i].Doing = "正在停"
@@ -46,6 +54,30 @@ func (l *Live) readPod() error {
 		l.podW.tell()
 	}
 	return nil
+}
+
+// waiting 说你的话还没送到它那里，是在等什么。没在等就空着。
+func waiting(whale int64, w engine.Wait, names map[int64]string) string {
+	switch w.For {
+	case engine.WaitOthers:
+		var others []string
+		for _, id := range w.Whales {
+			if name := names[id]; id != whale && name != "" {
+				others = append(others, name)
+			}
+		}
+		if len(others) == 0 {
+			return "等手上的事做完"
+		}
+		return "在等" + strings.Join(others, "、") + "忙完"
+	case engine.WaitDsh:
+		return "等 DeepSeek Harness 起来"
+	case engine.WaitTidying:
+		return "在整理记忆，马上来"
+	case engine.WaitUpdate:
+		return "等应用重开"
+	}
+	return ""
 }
 
 func rank(w whales.Whale) int {

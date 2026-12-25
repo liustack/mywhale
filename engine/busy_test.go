@@ -115,7 +115,7 @@ func TestAnUpdateInTheMiddleOfTasks(t *testing.T) {
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{dir}}))
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("task_start", args{"title": "归档", "brief": "x", "folder": dir}) })
 		w.Say(id, "再归档")
-		if x := w.TaskNow(2); !x.Held || x.Phase != engine.TaskRunning {
+		if x := w.TaskNow(2); x.Wait.For != engine.WaitOthers || x.Phase != engine.TaskRunning {
 			t.Errorf("the second task is %+v", x)
 		}
 		if _, busy := w.Hold(); !strings.Contains(busy, "整理") {

@@ -655,9 +655,7 @@ func TestATaskDoesNotKeepTheOthersFromTalking(t *testing.T) {
 		w.Must(err)
 		w.Say(made.ID, "你好")
 		contains(t, "the new whale has to wait", chat(w, made.ID), "user sending: 你好")
-		if all, _ := w.Whales(ctx, false); !all[1].Status.Held {
-			t.Error("and that does not show")
-		}
+		waits(t, w, made.ID, engine.Wait{For: engine.WaitOthers, Whales: []int64{a}})
 		w.Say(a, "在吗")
 		contains(t, "the old one does not", chat(w, a), "user sent: 在吗\nwhale done: ok")
 		w.Sleep(2 * time.Hour)

@@ -256,6 +256,32 @@ func TestWhaleWithoutALookGetsOneForGood(t *testing.T) {
 	})
 }
 
+// 第一句还没送出去，列表里那一行说得出在等谁。
+func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
+	run(t, func(r *rig) {
+		a := r.NewWhale("小鲸", "")
+		r.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour) })
+		r.send(a, "干活")
+		k, err := r.sv.Whales.Create("译员", "", whales.Look{})
+		r.must(err)
+		r.send(k.ID, "你好")
+		line := func() string { return r.sv.Whales.Whales()[1].Line() }
+		if got := line(); got != "在等小鲸忙完" {
+			t.Errorf("列表里写着 %q", got)
+		}
+		r.Sleep(2 * time.Hour)
+		if got := line(); got != "ok" {
+			t.Errorf("轮到它以后写着 %q", got)
+		}
+		r.Dsh.Crash()
+		r.send(k.ID, "再来")
+		if got := line(); got != "等 DeepSeek Harness 起来" {
+			t.Errorf("dsh 还没起来，写着 %q", got)
+		}
+		r.Sleep(time.Minute)
+	})
+}
+
 func TestSeenClearsTheCount(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

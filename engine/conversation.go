@@ -29,7 +29,7 @@ type conversation struct {
 	e     *Engine
 	whale int64
 	work  *work // nil for the chat
-	held  bool  // a message waits for others to come to rest
+	kept  bool  // the keeper told it to wait
 
 	pass     pass     // leave of the keeper, zero when at rest
 	down     bool     // dsh went away under a call, wait for it to come up
@@ -185,7 +185,7 @@ func (c *conversation) next() {
 	}
 	resting := c.atRest()
 	if resting {
-		c.held = false
+		c.kept = false
 		var folders []string
 		if i, ok := c.pick(true); ok && c.outbox[i].folder != "" {
 			folders = append(folders, c.outbox[i].folder)
@@ -216,7 +216,7 @@ func (c *conversation) next() {
 			c.withdraw()
 			return
 		case wait:
-			c.held = len(c.outbox) > 0 && c.e.keeper.isOpen()
+			c.kept = true
 			return
 		}
 		c.pass = p

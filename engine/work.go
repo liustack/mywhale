@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -66,7 +67,7 @@ type workState struct {
 	note     string
 	tokens   int64
 	stopping bool
-	held     bool
+	wait     Wait
 	left     string
 }
 
@@ -359,10 +360,13 @@ func (c *conversation) publishWork() {
 	}
 	c.syncPhase()
 	s := workState{
-		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens, held: c.held && k.atWork(),
+		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens,
 		stopping: k.ending != nil && k.ending.to == task.Stopped, left: strings.Join(k.left, "\n"),
 	}
-	if s == k.shown {
+	if k.atWork() {
+		s.wait = c.waitsFor()
+	}
+	if reflect.DeepEqual(s, k.shown) {
 		return
 	}
 	k.shown = s

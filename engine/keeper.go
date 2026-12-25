@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -42,6 +43,8 @@ type keeper struct {
 	// that may take hours.
 	needs  map[int64]bool
 	barred bool // see Hold
+	// kept are those told to wait. They hear when that is for something else.
+	kept map[who]bool
 	// resident is what the running dsh has as resident memories of a whale.
 	resident map[int64]string
 	problem  Problem // why it is not tried any more
@@ -52,7 +55,7 @@ type keeper struct {
 }
 
 func newKeeper(e *Engine) *keeper {
-	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
+	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, kept: map[who]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
 }
 
 // pass is leave to use the running dsh.
@@ -74,11 +77,47 @@ const (
 func (k *keeper) enter(w who, folders ...string) (pass, verdict) {
 	k.mu.Lock()
 	p, v := k.admit(w, folders)
+	if delete(k.kept, w); v == wait {
+		k.kept[w] = true
+	}
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
 	}
+	k.tellKept()
 	return p, v
+}
+
+// tellKept has those that wait look what for.
+func (k *keeper) tellKept() {
+	k.mu.Lock()
+	kept := slices.Collect(maps.Keys(k.kept))
+	k.mu.Unlock()
+	for _, w := range kept {
+		if c := k.e.of(w); c != nil {
+			c.post(c.publish)
+		}
+	}
+}
+
+// waitsFor is what keeps somebody who was told to wait.
+func (k *keeper) waitsFor() Wait {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	switch {
+	case k.problem != "":
+		return Wait{} // it is about to be refused
+	case k.barred:
+		return Wait{For: WaitUpdate}
+	case k.running == nil || k.closed || len(k.active) == 0:
+		return Wait{For: WaitDsh}
+	}
+	var others []int64
+	for w := range k.active {
+		others = append(others, w.whale)
+	}
+	slices.Sort(others)
+	return Wait{For: WaitOthers, Whales: slices.Compact(others)}
 }
 
 func (k *keeper) admit(w who, folders []string) (pass, verdict) {
@@ -110,8 +149,9 @@ func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 // bar keeps everything new from starting, or lets it again.
 func (k *keeper) bar(on bool) {
 	k.mu.Lock()
-	defer k.mu.Unlock()
 	k.barred = on
+	k.mu.Unlock()
+	k.tellKept()
 }
 
 func (k *keeper) isBarred() bool {
@@ -138,8 +178,9 @@ func (s *Setup) reaches(p Preset, folder string) bool {
 // hold marks a session busy without asking: dsh began something by itself.
 func (k *keeper) hold(w who) {
 	k.mu.Lock()
-	defer k.mu.Unlock()
 	k.active[w] = true
+	k.mu.Unlock()
+	k.tellKept()
 }
 
 func (k *keeper) leave(w who) {
@@ -147,6 +188,7 @@ func (k *keeper) leave(w who) {
 	delete(k.active, w)
 	k.mu.Unlock()
 	k.restartIfDue()
+	k.tellKept()
 }
 
 // takeResident says whether dsh has to be given this text for a whale, and
@@ -172,13 +214,6 @@ func (k *keeper) waitsForRest() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.running != nil && !k.closed && k.dirty() && len(k.active) > 0
-}
-
-// isOpen says that dsh runs and is not about to be restarted.
-func (k *keeper) isOpen() bool {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return k.running != nil && !k.closed && !k.barred
 }
 
 // why gives the problem that keeps dsh from being started.

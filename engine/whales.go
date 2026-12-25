@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -36,15 +37,46 @@ type Status struct {
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
 	Stopping bool
-	// Held says that a message waits until the others come to rest, as dsh has
-	// to be set up anew first.
-	Held bool
+	// Wait is what a message has to wait for before the whale gets it.
+	Wait Wait
+}
+
+// WaitFor is what something has to wait for before it can begin.
+type WaitFor string
+
+const (
+	// WaitOthers is for whales that are at something. dsh has to be set up
+	// anew first, as it does for a whale it does not know yet, and that would
+	// cut them off.
+	WaitOthers  WaitFor = "others"
+	WaitDsh     WaitFor = "dsh"     // it is being started
+	WaitTidying WaitFor = "tidying" // the whale puts its memories in order
+	WaitUpdate  WaitFor = "update"  // nothing starts any more, see Engine.Hold
+)
+
+// Wait says why something has not begun. It is empty when nothing is in the
+// way.
+type Wait struct {
+	For    WaitFor
+	Whales []int64 // for WaitOthers, by number. The whale itself can be among them.
+}
+
+func (c *conversation) waitsFor() Wait {
+	switch {
+	case len(c.outbox) == 0:
+		return Wait{}
+	case c.round != nil || c.compacting:
+		return Wait{For: WaitTidying}
+	case c.kept:
+		return c.e.keeper.waitsFor()
+	}
+	return Wait{}
 }
 
 // status decides the state. The first rule that fits counts: what needs the
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
-	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Held: c.held}
+	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor()}
 	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
@@ -115,7 +147,7 @@ func (c *conversation) publish() {
 		}
 	}
 	s := c.currentStatus()
-	if _, known := c.e.statuses.Load(c.whale); known && s == c.status {
+	if _, known := c.e.statuses.Load(c.whale); known && reflect.DeepEqual(s, c.status) {
 		return
 	}
 	c.status = s
