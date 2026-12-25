@@ -17,7 +17,8 @@ func (s *Server) addTaskTools() {
 			"title": str("A short name for the card the user sees, in the user's language.", MaxTitle),
 			"brief": str("Everything needed to do the job without having read the chat: the goal and why, inputs with absolute paths, "+
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
-			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
+			"folder": str("Absolute path of the folder to work in. Leave out for a new folder of its own below yours, which is also right for work in your own folder. "+
+				"It can read yours but not write there, so do not ask for that in the brief.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
 			"memory_id":   memoryArg(),
 			"task_id":     taskArg(),

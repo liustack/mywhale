@@ -359,6 +359,13 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 			if !refused || !strings.Contains(answer, "folder_request") {
 				t.Errorf("working in a folder it may not touch: %s", answer)
 			}
+			// Its own folder is open to the chat, but dsh lets a session write
+			// where it runs, and the task runs further down.
+			own := filepath.Join(w.Dir, "whales", "1")
+			answer, refused = turn.Ours("task_start", args{"title": "零", "brief": "x", "folder": own})
+			if !refused || !strings.Contains(answer, "Leave folder out") {
+				t.Errorf("working in the folder of the chat: %s", answer)
+			}
 			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x", "folder": mine}); refused {
 				t.Error(answer)
 			}
