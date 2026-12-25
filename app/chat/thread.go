@@ -344,17 +344,20 @@ func (t *Thread) fetch(entry int64) bool {
 
 // Waiting 是离底部最近的一张还没决定的审批，Cmd+Return 和 Cmd+Delete 作用在它上面。
 // 没有就是 0。
-func (t *Thread) Waiting() int64 {
+func (t *Thread) Waiting() int64 { return t.Due().ID }
+
+// Due 是那一张审批，都定了就是零值。
+func (t *Thread) Due() approvals.Request {
 	ls := t.lines.Get()
 	for i := len(ls) - 1; i >= 0; i-- {
 		if ls[i].kind != Approval {
 			continue
 		}
 		if r := ls[i].entry.Get().Request; r.Verdict == approvals.Pending {
-			return r.ID
+			return *r
 		}
 	}
-	return 0
+	return approvals.Request{}
 }
 
 // InSight 报告一张审批是不是就在眼前。

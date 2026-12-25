@@ -64,6 +64,13 @@ func (w *Window) Commands() []Group {
 		// 正在哪里打字，Cmd+Delete 就是删到那里的行首，不能顺手替你拒绝一件事。
 		return w.hasTalk() && t().Text.Get() == "" && !w.find.open.Get() && t().Waiting() != 0
 	}
+	// 批准了就收不回来的，快捷键批不动。连着按过来的人还没看清就批掉了，这种后悔不了。
+	approving := func() bool {
+		if inbox() {
+			return deciding() && w.inbox.Approves()
+		}
+		return deciding() && !t().Due().Loses
+	}
 	decide := func(yes bool) func() {
 		return func() {
 			if w.at.Peek() == 0 {
@@ -133,7 +140,7 @@ func (w *Window) Commands() []Group {
 			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
 			{ID: "peek", Icon: "eye", Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
-			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
+			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
 			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
 			{},
 			{ID: "find", Icon: "magnifyingglass", Title: locales.MenuFind, Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},

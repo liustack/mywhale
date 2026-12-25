@@ -251,6 +251,36 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 	}
 }
 
+// 会删东西的，Cmd 回车批不动，菜单里也是灰的，连着按也一样。拒绝照旧。
+func TestApprovalKeyNeverDeletes(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
+	verdict := func() approvals.Verdict {
+		t.Helper()
+		for _, e := range d.world.Services().Conversations.Entries(fake.Writer, 0, 100) {
+			if e.Kind == chat.Approval && e.Request.Loses {
+				return e.Request.Verdict
+			}
+		}
+		t.Fatal("写手那里没有会删东西的审批")
+		return ""
+	}
+	d.press(ui.Cmd, ui.KeyBackspace) // 底下那件先拒掉，轮到会删东西的
+	d.Advance(time.Second)
+	for range 3 {
+		d.press(ui.Cmd, ui.KeyEnter)
+	}
+	if got := verdict(); got != approvals.Pending {
+		t.Fatalf("应当还等着，现在是 %q", got)
+	}
+	if d.command(t, "approve") {
+		t.Error("菜单里的「批准」应当是灰的")
+	}
+	d.press(ui.Cmd, ui.KeyBackspace)
+	if got := verdict(); got != approvals.Denied {
+		t.Errorf("Cmd 删除应当拒绝，现在是 %q", got)
+	}
+}
+
 // 右端永远是让它往下走的那颗，但它不认回车：没有默认按钮，手快的人不会误批。
 func TestApprovalHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
@@ -278,9 +308,23 @@ func TestInboxByKeyboard(t *testing.T) {
 		t.Fatal("等得最久的应当是长活里的一件审批")
 	}
 	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
+	waits := func() bool {
+		k, _ := sv.Tasks.Task(first.In)
+		return slices.ContainsFunc(k.Requests, func(r approvals.Request) bool { return r.ID == first.ID })
+	}
 	d.press(ui.Cmd, ui.KeyEnter)
-	if k, _ := sv.Tasks.Task(first.In); slices.ContainsFunc(k.Requests, func(r approvals.Request) bool { return r.ID == first.ID }) {
-		t.Errorf("Cmd 回车应当批准它，那件长活还在等：%+v", k.Requests)
+	if !waits() {
+		t.Fatal("它会删东西，Cmd 回车不能批准它")
+	}
+	for range 40 { // 键盘照样办得了：走到那颗「批准」上再按空格
+		if d.Focused("批准") {
+			break
+		}
+		d.press(0, ui.KeyTab)
+	}
+	d.press(0, ui.KeySpace)
+	if waits() {
+		t.Error("焦点在「批准」上，空格应当批准它，那件长活还在等")
 	}
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)

@@ -302,6 +302,16 @@ read_when:
 
 **重议。** 实际用下来有人误批。
 
+### ⌘Return 批不了收不回来的事
+
+**定（2026-12-25）。** 批准了就收不回来的审批，⌘Return 不起作用，菜单里的「批准」是灰的。⌘Delete 照样拒绝。要批准就点那颗红字的按钮，或者按 Tab 走到它上面再按空格。
+
+**为什么。** 「等你处理」里办完一件会自动跳到下一件，连着按 ⌘Return 的人，下一张还没看清就批掉了。平常的事批错了还能补救，这种不能。苹果也是这么要求的：「Don’t assign the primary role to a button that performs a destructive action, even if that action is the most likely choice.」，理由是人有时不看字就按最显眼的那颗（[Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)）。想让人先读再按，就一颗默认按钮都不设（[Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)）。苹果没有专门说到 ⌘Return，这一步是我们照它的理由推的。
+
+**代价。** 一批审批里夹着一张会删东西的，手要停一下。
+
+**重议。** 有人天天要批很多次这种命令，嫌停得烦。
+
 ### 被卡住的鲸鱼算进「等你处理」
 
 **定（2026-12-25）。** 总数把被卡住的也算上，排在那一页的最后，点它去它的对话。
