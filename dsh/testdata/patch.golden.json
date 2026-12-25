@@ -455,17 +455,13 @@
       {
        "id": "connector-1",
        "name": "@deepseek-ai/dsh-mcp-client",
-       "inject": [
-        "credentials"
-       ],
        "config": {
         "serverName": "notes",
         "transport": "streamable-http",
         "url": "http://127.0.0.1:7100/mcp",
         "headers": {
-         "Authorization": "${credential:MYWHALE_SECRET_1}"
+         "Authorization": "Bearer t0ken"
         },
-        "expandTemplates": true,
         "startupTimeoutMs": 30000,
         "toolCallTimeoutMs": 120000
        }
@@ -473,14 +469,10 @@
       {
        "id": "connector-2",
        "name": "@deepseek-ai/dsh-mcp-client",
-       "inject": [
-        "credentials"
-       ],
        "config": {
         "serverName": "notes-old",
         "transport": "streamable-http",
         "url": "http://127.0.0.1:7100/mcp",
-        "expandTemplates": true,
         "startupTimeoutMs": 30000,
         "toolCallTimeoutMs": 120000
        }

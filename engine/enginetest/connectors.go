@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"sync"
 
@@ -69,8 +68,9 @@ func (k *Keys) All() []string {
 
 // Servers stands in for tool servers on the network. The zero value has none.
 type Servers struct {
-	mu  sync.Mutex
-	all map[string]http.Handler
+	mu    sync.Mutex
+	all   map[string]http.Handler
+	calls []string
 }
 
 var _ http.RoundTripper = (*Servers)(nil)
@@ -81,8 +81,11 @@ func (s *Servers) Up(name, key string, tools ...string) (url string) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: name, Version: "test"}, nil)
 	for _, t := range tools {
 		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}},
-			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-				return &mcp.CallToolResult{}, nil
+			func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				s.calls = append(s.calls, name+" "+t+" "+string(req.Params.Arguments))
+				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: t + " done"}}}, nil
 			})
 	}
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
@@ -99,6 +102,16 @@ func (s *Servers) Up(name, key string, tools ...string) (url string) {
 		h.ServeHTTP(w, r)
 	})
 	return "https://" + name + ".test/mcp"
+}
+
+// Calls gives what the tools were called with since the last time, such as
+// "ledger write {}".
+func (s *Servers) Calls() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.calls
+	s.calls = nil
+	return out
 }
 
 // Down takes a server away.
@@ -119,7 +132,5 @@ func (s *Servers) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Body == nil {
 		r.Body = http.NoBody
 	}
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-	return w.Result(), nil
+	return serve(h, r), nil
 }

@@ -1065,14 +1065,13 @@ func TestErrorsHideSecrets(t *testing.T) {
 	w.Tools = append(w.Tools, dsh.ToolPrefix+"memory_search")
 	w.ToolServer = &dsh.ToolServer{URL: "http://127.0.0.1:1/mcp", Token: "tool-token"}
 	cfg := srv.Config(w)
-	cfg.Secrets = []string{"KEY=connector-secret", "EMPTY="}
-	srv.Warn("sent Bearer tool-token", "with connector-secret", "open http://127.0.0.1:1234/?token=login-token")
+	srv.Warn("sent Bearer tool-token", "open http://127.0.0.1:1234/?token=login-token")
 	srv.BreakWhale("xiaolan", "refused tool-token")
 	c := startClient(t, cfg)
 	srv.Crash()
 	<-c.Done()
 	text := c.Err().Error() + c.WhaleErr("xiaolan").Error()
-	for _, secret := range []string{"tool-token", "connector-secret", "login-token"} {
+	for _, secret := range []string{"tool-token", "login-token"} {
 		if strings.Contains(text, secret) {
 			t.Errorf("%q holds %s", text, secret)
 		}

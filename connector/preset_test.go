@@ -19,7 +19,7 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 	l := local("local", "ok")
 	l.Args = append(l.Args, "--data={dir}/profile", "$HOME")
 	c := f.check(f.create(l).ID)
-	must(t, f.s.SetAllowed(ctx, c.ID, "send", false))
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Off))
 
 	set := f.forWhale(blue)
 	if len(set.Left) != 0 {
@@ -27,24 +27,17 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 	}
 	b, err := json.Marshal(set.Rows)
 	must(t, err)
-	// The shape dsh took in the probe.
-	command, _ := json.Marshal(l.Command)
-	want := `[{"id":"connector-2","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
-		`"serverName":"local","transport":"stdio","command":` + string(command) + `,"args":["-x","two words","--data=/whales/1/tools/local/profile","$HOME"],` +
-		`"env":{"API_TOKEN":"${credential:MYWHALE_SECRET_3}","PROBE_SERVER":"ok"},` +
-		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}},` +
-		`{"id":"connector-1","name":"@deepseek-ai/dsh-mcp-client","inject":["credentials"],"config":{` +
-		`"serverName":"remote","transport":"streamable-http","url":"` + url + `",` +
-		`"headers":{"Authorization":"${credential:MYWHALE_SECRET_1}","X-Team":"blue"},` +
-		`"expandTemplates":true,"startupTimeoutMs":10000,"toolCallTimeoutMs":120000}}]`
-	if string(b) != want {
+	// The shape dsh takes. All of them lead to the Relay.
+	row := func(id, name string) string {
+		return `{"id":"connector-` + id + `","name":"@deepseek-ai/dsh-mcp-client","config":{` +
+			`"serverName":"` + name + `","transport":"streamable-http","url":"http://127.0.0.1:7100/connectors/` + id + `/1",` +
+			`"headers":{"Authorization":"Bearer t0ken"},"startupTimeoutMs":10000,"toolCallTimeoutMs":2147000000}}`
+	}
+	if want := "[" + row("2", "local") + "," + row("1", "remote") + "]"; string(b) != want {
 		t.Fatalf("rows\n%s\nwant\n%s", b, want)
 	}
 	if strings.Contains(string(b), "s3cret") {
 		t.Fatal("a secret is in the rows")
-	}
-	if want := []string{"MYWHALE_SECRET_1=Bearer s3cret", "MYWHALE_SECRET_3=s3cret"}; !slices.Equal(set.Env, want) {
-		t.Fatalf("env = %v, want %v", set.Env, want)
 	}
 	// The last two as dsh makes them, taken from its own function.
 	if want := []string{
@@ -66,9 +59,9 @@ func TestForWhaleLeavesOutAConnectorWithoutTools(t *testing.T) {
 	f := newFixture(t)
 	c := f.check(f.create(remote("quiet", serve(t, server()).URL)).ID)
 	for _, tool := range c.Tools {
-		must(t, f.s.SetAllowed(ctx, c.ID, tool.Name, false))
+		must(t, f.s.SetTier(ctx, c.ID, tool.Name, connector.Off))
 	}
-	if set := f.forWhale(blue); len(set.Rows) != 0 || len(set.Env) != 0 || len(set.Tools) != 0 || len(set.Left) != 0 {
+	if set := f.forWhale(blue); len(set.Rows) != 0 || len(set.Tools) != 0 || len(set.Left) != 0 {
 		t.Fatalf("set = %+v, want nothing", set)
 	}
 }
@@ -97,6 +90,19 @@ func TestForWhaleFollowsTheSwitches(t *testing.T) {
 	if got, err := f.s.Switches(ctx, private.ID); err != nil || !maps.Equal(got, map[int64]bool{blue: true}) {
 		t.Fatalf("switches = %v, %v", got, err)
 	}
+	// Without its switch the whale goes with everyone.
+	must(t, f.s.ClearWhale(ctx, shared.ID, orange))
+	must(t, f.s.ClearWhale(ctx, shared.ID, orange))
+	if got := of(orange); !slices.Equal(got, []string{"shared"}) {
+		t.Fatalf("back with everyone orange has %v", got)
+	}
+	must(t, f.s.SetEveryone(ctx, shared.ID, false))
+	if got := of(orange); got != nil {
+		t.Fatalf("everyone has it no longer, orange has %v", got)
+	}
+	must(t, f.s.SetEveryone(ctx, shared.ID, true))
+	wantErr(t, f.s.ClearWhale(ctx, 99, orange), connector.ErrNotFound)
+	must(t, f.s.SetWhale(ctx, shared.ID, orange, false))
 	wantErr(t, f.s.SetEveryone(ctx, 99, true), connector.ErrNotFound)
 	wantErr(t, f.s.SetWhale(ctx, 99, blue, true), connector.ErrNotFound)
 	tx, err := f.db.BeginTx(ctx, nil)
@@ -117,7 +123,7 @@ func TestForWhaleNamesWhatItLeavesOut(t *testing.T) {
 	bad.Values[0].Value = "x"
 	f.check(f.create(bad).ID)
 	set := f.forWhale(blue)
-	if len(set.Rows) != 0 || len(set.Env) != 0 || len(set.Tools) != 0 || len(set.Left) != 2 ||
+	if len(set.Rows) != 0 || len(set.Tools) != 0 || len(set.Left) != 2 ||
 		set.Left[0].Name != "a-unchecked" || set.Left[1].Problem == "" {
 		t.Fatalf("set = %+v", set)
 	}

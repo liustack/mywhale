@@ -46,6 +46,15 @@ func real(t *testing.T) (*harness.Harness, string) {
 			t.Errorf("the credentials file changed: %v", err)
 		}
 	})
+	cfg, root := bare(t)
+	cfg.CredentialsFile = credentials
+	return harness.New(cfg), root
+}
+
+// bare is the configuration of the installed dsh without a login. It looks at
+// nothing of the user's.
+func bare(t *testing.T) (harness.Config, string) {
+	t.Helper()
 	root, err := os.MkdirTemp("/Users/Shared", "mywhale-dsh-test-")
 	if err != nil {
 		t.Fatal(err)
@@ -60,10 +69,7 @@ func real(t *testing.T) (*harness.Harness, string) {
 			t.Fatal(err)
 		}
 	}
-	return harness.New(harness.Config{
-		Dir: filepath.Join(root, "dsh"), CredentialsFile: credentials, Model: "deepseek-flash", Command: command,
-		Env: realEnv(root),
-	}), root
+	return harness.Config{Dir: filepath.Join(root, "dsh"), Model: "deepseek-flash", Command: command, Env: realEnv(root)}, root
 }
 
 func within(t *testing.T, limit time.Duration) context.Context {

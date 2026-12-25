@@ -24,6 +24,14 @@ type (
 	// NewConnector is what a connector is made from.
 	NewConnector  = connector.New
 	ConnectorTool = connector.Tool
+	// ToolTier says what whales may do with one.
+	ToolTier = connector.Tier
+)
+
+const (
+	ToolOff    = connector.Off
+	ToolAsk    = connector.Ask // the user is asked before each call
+	ToolDirect = connector.Direct
 )
 
 // Connector is a tool server from outside, for the whales it is switched on
@@ -33,9 +41,6 @@ type Connector struct {
 	// Trying: it is being tried right now. The first time can take minutes, as a
 	// program may have to be downloaded.
 	Trying bool
-	// Unasked says that whales use its tools without asking the user. dsh has no
-	// way to ask, so all there is are the switches of the single tools.
-	Unasked bool
 }
 
 // ConnectorState is how a whale stands to a connector.
@@ -60,6 +65,7 @@ const (
 // WhaleConnector is one connector as one whale has it.
 type WhaleConnector struct {
 	Connector Connector
+	Own       bool // it has a switch of its own, else it goes with everyone
 	State     ConnectorState
 	Reason    string
 	// Tools are the ones the whale has at this moment, as dsh said, by the names
@@ -84,22 +90,13 @@ func (e *Engine) connectorDir(whaleID int64) string {
 }
 
 // plugIn puts the connectors of a whale into the setup.
-func (e *Engine) plugIn(ctx context.Context, s *Setup, p *Preset) error {
-	dir := e.connectorDir(p.whale)
-	set, err := e.connectors.ForWhale(ctx, p.whale, dir)
+func (e *Engine) plugIn(ctx context.Context, p *Preset) error {
+	at := connector.Address{URL: strings.TrimSuffix(p.ToolsURL, "/mcp"), Token: p.ToolsToken}
+	set, err := e.connectors.ForWhale(ctx, p.whale, at)
 	if err != nil {
 		return err
 	}
-	for _, r := range set.Rows {
-		if r.Config.Command == "" {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Join(dir, r.Config.ServerName), 0o700); err != nil {
-			return err
-		}
-	}
 	p.Connectors, p.ConnectorTools = set.Rows, set.Tools
-	s.Secrets = append(s.Secrets, set.Env...)
 	e.plugs.mu.Lock()
 	if e.plugs.left == nil {
 		e.plugs.left = map[int64][]connector.Connector{}
@@ -234,7 +231,7 @@ func (e *Engine) tryConnector(ctx context.Context, id int64) (Connector, error) 
 func (e *Engine) viewConnector(c connector.Connector) Connector {
 	e.plugs.mu.Lock()
 	defer e.plugs.mu.Unlock()
-	return Connector{Connector: c, Trying: e.plugs.trying[c.ID] > 0, Unasked: true}
+	return Connector{Connector: c, Trying: e.plugs.trying[c.ID] > 0}
 }
 
 // tryLater tries one behind, and gives it to the whales when it works.
@@ -385,9 +382,11 @@ func (e *Engine) TryConnector(ctx context.Context, id int64) (Connector, error) 
 	return c, e.pluggedAnew()
 }
 
-// AllowConnectorTool says whether whales may use a single tool of it.
-func (e *Engine) AllowConnectorTool(ctx context.Context, id int64, tool string, on bool) error {
-	return e.changeConnectors(func() error { return e.connectors.SetAllowed(ctx, id, tool, on) })
+// SetConnectorTool says what whales may do with a single tool of it. That
+// counts from the next call on, though a whale may still see a tool that is off
+// until dsh is set up anew.
+func (e *Engine) SetConnectorTool(ctx context.Context, id int64, tool string, to ToolTier) error {
+	return e.changeConnectors(func() error { return e.connectors.SetTier(ctx, id, tool, to) })
 }
 
 // SetConnectorForEveryone switches one for all whales without a switch of their
@@ -402,6 +401,14 @@ func (e *Engine) SetConnectorForWhale(ctx context.Context, id, whaleID int64, on
 		return err
 	}
 	return e.changeConnectors(func() error { return e.connectors.SetWhale(ctx, id, whaleID, on) })
+}
+
+// ConnectorFollowsEveryone takes away the switch a whale has of its own for one.
+func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64) error {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return err
+	}
+	return e.changeConnectors(func() error { return e.connectors.ClearWhale(ctx, id, whaleID) })
 }
 
 const browser = "browser"
@@ -472,7 +479,7 @@ func (e *Engine) WhaleConnectors(ctx context.Context, whaleID int64) ([]WhaleCon
 			return nil, err
 		}
 		on, own := switches[whaleID]
-		x := WhaleConnector{Connector: c, State: ConnectorWaiting}
+		x := WhaleConnector{Connector: c, Own: own, State: ConnectorWaiting}
 		var lost MissingConnector
 		if m := slices.IndexFunc(missing, func(m MissingConnector) bool { return m.Name == c.Name }); m >= 0 {
 			lost = missing[m]
@@ -496,7 +503,7 @@ func (e *Engine) WhaleConnectors(ctx context.Context, whaleID int64) ([]WhaleCon
 			x.State = ConnectorUntried
 		case l >= 0 && left[l].Problem != "":
 			x.State, x.Reason = ConnectorLeftOut, left[l].Problem
-		case c.Ready() && !slices.ContainsFunc(c.Tools, func(t ConnectorTool) bool { return t.Allowed }):
+		case c.Ready() && !slices.ContainsFunc(c.Tools, func(t ConnectorTool) bool { return t.Tier != ToolOff }):
 			x.State = ConnectorEmpty
 		case !heard || !sameConnector(wanted, running, c.Name):
 		case lost.Gone:

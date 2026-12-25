@@ -16,10 +16,10 @@ import (
 // this package cannot take shows up here.
 func connectorRow(id, name string, headers map[string]string) connector.Row {
 	return connector.Row{
-		ID: "connector-" + id, Name: "@deepseek-ai/dsh-mcp-client", Inject: []string{"credentials"},
+		ID: "connector-" + id, Name: "@deepseek-ai/dsh-mcp-client",
 		Config: connector.RowConfig{
 			ServerName: name, Transport: "streamable-http", URL: "http://127.0.0.1:7100/mcp", Headers: headers,
-			ExpandTemplates: true, StartupTimeoutMs: 30_000, ToolCallTimeoutMs: 120_000,
+			StartupTimeoutMs: 30_000, ToolCallTimeoutMs: 120_000,
 		},
 	}
 }
@@ -27,7 +27,7 @@ func connectorRow(id, name string, headers map[string]string) connector.Row {
 func connectors(t *testing.T) []dsh.Connector {
 	t.Helper()
 	cs, err := dsh.Connectors([]connector.Row{
-		connectorRow("1", "notes", map[string]string{"Authorization": "${credential:MYWHALE_SECRET_1}"}),
+		connectorRow("1", "notes", map[string]string{"Authorization": "Bearer t0ken"}),
 		connectorRow("2", "notes-old", nil),
 	}, []string{
 		connector.ToolName("notes", "find"), connector.ToolName("notes", "add note"),
@@ -62,7 +62,6 @@ type presetConfig struct {
 	Plugins []struct {
 		ID     string
 		Name   string
-		Inject []string
 		Config json.RawMessage
 	}
 }
@@ -76,9 +75,6 @@ func plugins(t *testing.T, c dsh.Config, whale string) map[string]json.RawMessag
 	byID := map[string]json.RawMessage{}
 	for _, in := range p.Plugins {
 		byID[in.ID] = in.Config
-		if in.Name == "@deepseek-ai/dsh-mcp-client" && in.ID != "mywhale-tools" && !slices.Equal(in.Inject, []string{"credentials"}) {
-			t.Errorf("row %s lost its inject", in.ID)
-		}
 	}
 	return byID
 }
@@ -89,9 +85,7 @@ func equipped(t *testing.T) dsh.Config {
 	a.Tools = append(a.Tools, "skill")
 	a.SkillDir = "/skills/xiaolan"
 	a.Connectors = connectors(t)
-	c := testConfig(a, b)
-	c.Secrets = []string{"MYWHALE_SECRET_1=hunter2"}
-	return c
+	return testConfig(a, b)
 }
 
 func TestPatchKeepsSkillsAndConnectorsToTheirWhale(t *testing.T) {
@@ -122,13 +116,6 @@ func TestPatchKeepsSkillsAndConnectorsToTheirWhale(t *testing.T) {
 		if !slices.Contains(allow(a["tool-registry-native"]), name) {
 			t.Errorf("the whale may not use its own %s", name)
 		}
-	}
-	data, err := c.Patch()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "hunter2") {
-		t.Error("a secret is in the patch, it belongs in the environment only")
 	}
 }
 
@@ -168,9 +155,6 @@ func TestPatchRejectsBadExtras(t *testing.T) {
 		{"relative skill folder", func(c *dsh.Config) { c.Whales[0].SkillDir = "skills" }, "SkillDir"},
 		{"skill folder the whale can write", func(c *dsh.Config) { c.Whales[0].SkillDir = "/shared/skills" }, "rewrite"},
 		{"skill folder in the work directory", func(c *dsh.Config) { c.Whales[0].SkillDir = "/whales/xiaolan/work/skills" }, "rewrite"},
-		{"secret that is not there", func(c *dsh.Config) { c.Secrets = nil }, "MYWHALE_SECRET_1"},
-		{"secret without a name", func(c *dsh.Config) { c.Secrets = append(c.Secrets, "hunter2") }, "Secrets"},
-		{"secret that changes dsh", func(c *dsh.Config) { c.Secrets = append(c.Secrets, "DSH_HOME=hunter2") }, "DSH_HOME"},
 		{"connector called like our server", func(c *dsh.Config) { c.Whales[0].Connectors[0].Name = "mywhale" }, "mywhale"},
 		{"connector made by hand", func(c *dsh.Config) {
 			c.Whales[0].Connectors = []dsh.Connector{{Name: "x", Row: []byte("{}")}}
@@ -187,9 +171,6 @@ func TestPatchRejectsBadExtras(t *testing.T) {
 			var bad *dsh.ConfigError
 			if !errors.As(err, &bad) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Patch: %v, want a *ConfigError about %s", err, tc.want)
-			}
-			if strings.Contains(err.Error(), "hunter2") {
-				t.Fatalf("error %q leaks a secret", err)
 			}
 		})
 	}

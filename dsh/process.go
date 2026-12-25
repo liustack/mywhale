@@ -156,8 +156,7 @@ func (c Config) command(ctx context.Context, args ...string) (*exec.Cmd, error) 
 			}
 		}
 	}
-	env = append(env[:len(env):len(env)], c.Secrets...)
-	env = append(env, "DSH_HOME="+c.DataDir, "DSH_AGENTS_HOME="+c.RulesDir)
+	env = append(env[:len(env):len(env)], "DSH_HOME="+c.DataDir, "DSH_AGENTS_HOME="+c.RulesDir)
 	argv := c.Command
 	if len(argv) == 0 {
 		argv = []string{"dsh"}

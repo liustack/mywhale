@@ -88,7 +88,8 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 // wider 是 dsh 写在理由前面的那一段：要放宽到哪一档。
 var wider = regexp.MustCompile(`^escalate sandbox to ([a-z-]+): *`)
 
-// harmless 是不影响做什么的参数，不用亮出来：说明、限时、和理由说的同一件事。
+// harmless 是 dsh 自己的工具里不影响做什么的参数，不用亮出来：说明、限时、和理由说的同一件事。
+// 外面的工具参数叫这些名字也可能有后果，不在此列。
 var harmless = []string{"description", "timeoutMs", "justification", "sandbox_permissions"}
 
 // lay 把工具和它的参数排成卡片。认得的排成命令和改动，排不下的原文照登，一样都不藏。
@@ -125,6 +126,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		return filepath.Join(home, path)
 	}
 	var missed error // 要改的文件现在读不了
+	outside := false
 	switch a.Tool {
 	case "bash":
 		r.Title = "运行一条命令"
@@ -199,6 +201,10 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		l.laySkill(&r, a, whole)
 		args = nil
 	default:
+		if strings.HasPrefix(a.Tool, "mcp__") {
+			r.Title, r.Why, outside = a.Text, "", true // 引擎写好了是哪个连接器的哪个工具
+			break
+		}
 		_, name := deedOf(a.Tool, "", nil)
 		r.Title = "用 " + cmp.Or(name, a.Tool)
 	}
@@ -209,8 +215,10 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	if missed != nil {
 		r.Raw = "读不了它现在的内容，下面只有要写进去的：" + missed.Error()
 	}
-	for _, k := range harmless {
-		delete(args, k)
+	if !outside {
+		for _, k := range harmless {
+			delete(args, k)
+		}
 	}
 	if len(args) > 0 {
 		rest, err := json.MarshalIndent(args, "", "  ")

@@ -191,7 +191,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 	c := dsh.Config{
 		DataDir: filepath.Join(h.cfg.Dir, "home"), RulesDir: filepath.Join(h.cfg.Dir, "agents"),
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
-		Command: h.cfg.Command, Env: h.cfg.Env, Secrets: setup.Secrets, Launcher: h.cfg.Launcher,
+		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
 	}
 	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
 	for _, p := range setup.Presets {

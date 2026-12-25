@@ -36,6 +36,7 @@ type realDSH struct {
 
 func realConfig(t *testing.T) *realDSH {
 	t.Helper()
+	r := bareConfig(t)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +52,13 @@ func realConfig(t *testing.T) *realDSH {
 			t.Errorf("the credentials file changed: %v", err)
 		}
 	})
+	r.cfg.CredentialsFile = credentials
+	return r
+}
+
+// bareConfig is realConfig without a login, and looks at nothing of the user's.
+func bareConfig(t *testing.T) *realDSH {
+	t.Helper()
 	root, err := os.MkdirTemp("/Users/Shared", "mywhale-dsh-test-")
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +93,7 @@ func realConfig(t *testing.T) *realDSH {
 	}
 	r.cfg = dsh.Config{
 		DataDir: filepath.Join(root, "dsh"), RulesDir: filepath.Join(root, "rules"),
-		CredentialsFile: credentials, Model: "deepseek-flash", Whales: []dsh.Whale{whale},
+		Model: "deepseek-flash", Whales: []dsh.Whale{whale},
 		Command: []string{node, path},
 		Env:     []string{"HOME=" + filepath.Join(root, "home"), "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"},
 	}

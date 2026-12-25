@@ -13,6 +13,9 @@ type Sharing struct {
 	// Everyone 是开给所有鲸鱼，以后新来的也有。没有这一说的就是 nil。
 	Everyone    func() bool
 	SetEveryone func(on bool) error
+	// Own 报告一头是不是单独开过关过，Follow 让它回去跟着所有鲸鱼。有 Everyone 才有这两样。
+	Own    func(id int64) bool
+	Follow func(id int64) error
 
 	On   func(id int64) bool
 	Set  func(id int64, on bool) error
@@ -53,6 +56,11 @@ func (g Sharing) View() {
 		kit.Entry(theme.Row, func() { Still(k.Look, k.Name, func() State { return Idle }, theme.FaceText) }, func() {
 			ui.Text(func() string { return find(id).Name }).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			kit.Marked(mark)
+			if g.Everyone != nil {
+				ui.Show(func() bool { return g.Own(id) }, func() {
+					kit.Turning(func() string { return "跟着所有鲸鱼" }, func() { kit.Tell("没改成", g.Follow(id)) }).Label(k.Name + "，跟着所有鲸鱼")
+				})
+			}
 			t := kit.Switch(on, k.Name, func(now bool) error { return g.Set(id, now) })
 			if g.Locked != nil {
 				t.Disabled(g.Locked)

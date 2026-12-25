@@ -189,7 +189,13 @@ func (b *Cupboard) mark(u Use) kit.Mark {
 	case InForce:
 		return kit.Mark{Text: "在用"}
 	case Failed:
-		return kit.Mark{Text: "没拿到", Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() { kit.Tell("没成", b.lib.SetForWhale(u.Skill, u.Whale, true)) }}
+		return kit.Mark{Text: "没拿到", Bad: true, Why: u.Why, Raw: u.Detail, Fix: "再试一次", Do: func() {
+			again := b.lib.Follow // 没单独设过的，再试一次也不要变成单独设过
+			if u.Own {
+				again = func(id, whale int64) error { return b.lib.SetForWhale(id, whale, true) }
+			}
+			kit.Tell("没成", again(u.Skill, u.Whale))
+		}}
 	}
 	return kit.Mark{Text: "等着，下次说话时拿到"}
 }
@@ -216,6 +222,7 @@ func (b *Cupboard) open(id int64) {
 				All: b.pod, Everyone: func() bool { return k().Everyone }, SetEveryone: func(on bool) error { return b.lib.SetForEveryone(id, on) },
 				On:  func(whale int64) bool { return use(whale).State != Off },
 				Set: func(whale int64, on bool) error { return b.lib.SetForWhale(id, whale, on) }, Mark: func(whale int64) kit.Mark { return b.mark(use(whale)) },
+				Own: func(whale int64) bool { return use(whale).Own }, Follow: func(whale int64) error { return b.lib.Follow(id, whale) },
 			}.View()
 		})
 		// 全文另外读，改过了再读一遍。
@@ -281,8 +288,8 @@ func (b *Cupboard) drop(id int64) {
 			return
 		}
 		for _, u := range uses {
-			if on := u.State != Off; on != k.Everyone {
-				kit.Tell("没找回来", b.lib.SetForWhale(back, u.Whale, on))
+			if u.Own {
+				kit.Tell("没找回来", b.lib.SetForWhale(back, u.Whale, u.State != Off))
 			}
 		}
 	})

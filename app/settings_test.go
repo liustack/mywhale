@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -28,7 +29,15 @@ type drawer struct {
 // wires 记下连接器最后一次存的是什么，密钥也在里面，假数据收下就不再给出来了。
 type wires struct {
 	connectors.Rack
-	last connectors.Definition
+	last  connectors.Definition
+	stuck bool // 改什么工具都不成
+}
+
+func (w *wires) SetTool(id int64, tool string, tier connectors.Tier) error {
+	if w.stuck {
+		return errors.New("存不进去")
+	}
+	return w.Rack.SetTool(id, tool, tier)
 }
 
 func (w *wires) Add(d connectors.Definition, everyone bool) (int64, error) {
@@ -383,6 +392,65 @@ func TestOnlySkillsInForceSayInUse(t *testing.T) {
 	}
 }
 
+// 单独关过的那头，行里能点回跟着所有鲸鱼。没单独设过的没有这一项。
+func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
+	for _, c := range []struct {
+		pane  app.Pane
+		title string
+		on    func(sv app.Services) (on, own bool)
+	}{
+		{app.PaneConnectors, "任务清单", func(sv app.Services) (bool, bool) {
+			for _, u := range sv.Connectors.OfWhale(fake.Main) {
+				if u.Connector == 1102 {
+					return u.State != connectors.Off, u.Own
+				}
+			}
+			return false, false
+		}},
+		{app.PaneSkills, "周报", func(sv app.Services) (bool, bool) {
+			for _, u := range sv.Skills.OfWhale(fake.Main).Uses {
+				if u.Skill == 1001 {
+					return u.State != skills.Off, u.Own
+				}
+			}
+			return false, false
+		}},
+	} {
+		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
+		is := func(when string, on, own bool) {
+			t.Helper()
+			d.after()
+			if gotOn, gotOwn := c.on(d.world.Services()); gotOn != on || gotOwn != own {
+				t.Errorf("%s，%s：开着 %v，单独设过 %v", c.title, when, gotOn, gotOwn)
+			}
+			if _, ok := d.AccessByRole(ui.RoleButton, "小鲸，跟着所有鲸鱼"); ok != own {
+				t.Errorf("%s，%s：那个按钮在不在是 %v", c.title, when, ok)
+			}
+		}
+		d.do(t, c.title)
+		is("一开始", true, false)
+		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
+		is("单独关掉", false, true)
+		d.do(t, "小鲸，跟着所有鲸鱼")
+		is("点回去", true, false)
+	}
+}
+
+// 没拿到技能的再试一次，不会顺手把它变成单独设过。
+func TestTryingASkillAgainKeepsItWithEveryone(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1400})
+	lib := d.world.Services().Skills
+	if err := errors.Join(lib.SetForEveryone(1002, true), lib.Follow(1002, fake.Linguist)); err != nil {
+		t.Fatal(err)
+	}
+	d.do(t, "发布前检查", "再试一次")
+	for _, u := range lib.Uses(1002) {
+		if u.Whale == fake.Linguist && u.Own {
+			t.Errorf("再试以后是 %+v", u)
+		}
+	}
+}
+
 // 删技能能撤销，开给谁也照原样。
 func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
@@ -409,6 +477,13 @@ func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 			t.Fatalf("「%s」没删掉", title)
 		}
 		d.do(t, "撤销")
+		for _, k := range lib.Skills() {
+			for _, u := range lib.Uses(k.ID) {
+				if k.Title == "周报" && u.Own != (u.Whale == fake.Scout) {
+					t.Errorf("周报在 %d 那里单独设过是 %v", u.Whale, u.Own)
+				}
+			}
+		}
 		if got := on(title); !slices.Equal(got, was) {
 			t.Errorf("「%s」撤销以后开给 %v，原来是 %v", title, got, was)
 		}
@@ -617,24 +692,64 @@ func TestOnlyReadyConnectorsSayUsable(t *testing.T) {
 	}
 }
 
-// 关工具一次关一组，只关那一组的。
-func TestToolsTurnOffByGroup(t *testing.T) {
+// tier 点一个工具的一档。
+func (d *drawer) tier(t *testing.T, tool, tier string) {
+	t.Helper()
+	group, ok := d.AccessByRole(ui.RoleRadioGroup, tool)
+	if !ok {
+		t.Fatalf("没有「%s」那一行", tool)
+	}
+	for _, a := range d.AccessAll() {
+		if at := center(a.Bounds); a.Role == ui.RoleRadio && a.Name == tier && at.X >= group.Bounds.X && at.X <= group.Bounds.X+group.Bounds.W && at.Y >= group.Bounds.Y && at.Y <= group.Bounds.Y+group.Bounds.H {
+			d.ClickAt(at)
+			d.Advance(settle)
+			return
+		}
+	}
+	t.Fatalf("「%s」没有「%s」这一档", tool, tier)
+}
+
+// 每个工具三档，点哪档就是哪档。一组能一次关掉，打开时回到该有的那一档。
+func TestToolsHaveThreeTiers(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
-	d.do(t, "任务清单", "delete_issue")
-	allowed := func() (out []string) {
+	d.do(t, "任务清单")
+	is := func(what, list, create, drop string) {
+		t.Helper()
+		want := map[string]string{"list_issues": list, "create_issue": create, "delete_issue": drop}
 		for _, tool := range d.connector(t, "任务清单").Tools {
-			if tool.Allowed {
-				out = append(out, tool.Name)
+			if string(tool.Tier) != want[tool.Name] {
+				t.Errorf("%s：%s 是 %q，应当是 %q", what, tool.Name, tool.Tier, want[tool.Name])
 			}
 		}
-		return out
 	}
-	if got := allowed(); len(got) != 3 {
-		t.Fatalf("打开一个以后，开着 %v", got)
-	}
+	is("一开始", "direct", "ask", "off")
+	d.tier(t, "delete_issue", "先问我")
+	is("点了先问我", "direct", "ask", "ask")
+	d.tier(t, "create_issue", "直接用")
+	is("点了直接用", "direct", "direct", "ask")
+	d.tier(t, "create_issue", "先问我")
+	is("又点回先问我", "direct", "ask", "ask")
 	d.do(t, "全部关掉") // 头一组是能改东西的
-	if got := allowed(); !slices.Equal(got, []string{"list_issues"}) {
-		t.Errorf("关掉能改东西的一组，还开着 %v", got)
+	is("关掉能改东西的一组", "direct", "off", "off")
+	d.do(t, "全部打开")
+	is("再打开", "direct", "ask", "ask")
+}
+
+// 改不成的时候，那一档要弹回来，不能看着像改成了。
+func TestATierThatFailsGoesBack(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 1400})
+	d.do(t, "任务清单")
+	d.wires.stuck = true
+	d.tier(t, "create_issue", "直接用")
+	if !d.HasText("没改成") {
+		t.Error("没说没改成")
+	}
+	d.wires.stuck = false
+	d.tier(t, "create_issue", "直接用")
+	for _, tool := range d.connector(t, "任务清单").Tools {
+		if tool.Name == "create_issue" && tool.Tier != connectors.ToolDirect {
+			t.Errorf("弹回来以后再点，成了 %q", tool.Tier)
+		}
 	}
 }
 
