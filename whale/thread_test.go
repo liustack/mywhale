@@ -194,6 +194,9 @@ func TestMarkThreadRead(t *testing.T) {
 	root := reply(t, s, w.ID, "root")
 	first := in(t, s, root, whale.KindWhale, whale.StateDone, "1")
 	second := in(t, s, root, whale.KindWhale, whale.StateDone, "2")
+	if n, err := s.UnreadInThreads(ctx); err != nil || n[root.WhaleID] != 2 || len(n) != 1 {
+		t.Errorf("unread in threads: %v, %v", n, err)
+	}
 	must(t, s.MarkThreadRead(ctx, root.ID, first.ID))
 	if got := thread(t, s, root.ID).Unread; got != 1 {
 		t.Fatalf("unread = %d, want 1", got)

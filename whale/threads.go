@@ -167,6 +167,29 @@ func (s *Store) Threads(ctx context.Context, whaleID int64) ([]Thread, error) {
 	return out, err
 }
 
+// UnreadInThreads counts, for every whale with some, what it brought in its
+// threads that the user has not seen.
+func (s *Store) UnreadInThreads(ctx context.Context) (map[int64]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.whale_id, count(*) FROM messages m JOIN messages r ON r.id = m.thread_id
+		LEFT JOIN thread_reads t ON t.root_id = m.thread_id
+		WHERE r.kind IN `+rootKinds+` AND m.kind NOT IN ('user', 'tool', 'system') AND m.state <> 'streaming' AND m.id > coalesce(t.read_id, 0)
+		GROUP BY m.whale_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
 func threadRoots(ctx context.Context, q querier, whaleID int64) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT m.thread_id FROM messages m JOIN messages r ON r.id = m.thread_id
 		WHERE m.whale_id = ? AND r.kind IN `+rootKinds, whaleID)
