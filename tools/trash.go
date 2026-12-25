@@ -54,7 +54,7 @@ func trashed(all []Trashed) (string, error) {
 	var b strings.Builder
 	moved := len(all) - len(slices.DeleteFunc(slices.Clone(all), func(t Trashed) bool { return t.Why == "" }))
 	if moved > 0 {
-		fmt.Fprintf(&b, "In the Trash now, %d of %d:\n", moved, len(all))
+		fmt.Fprintf(&b, "In the Trash now, %d of %d. The app has seen them there, and your commands cannot look into the Trash:\n", moved, len(all))
 		for _, t := range all {
 			if t.Why == "" {
 				fmt.Fprintf(&b, "- %s, called %s there\n", t.Path, t.As)
