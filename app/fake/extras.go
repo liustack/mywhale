@@ -1,0 +1,530 @@
+package fake
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/skills"
+)
+
+// extras 是技能、连接器和操作电脑的开关。
+type extras struct {
+	skills   []skill
+	drafts   []skills.Draft
+	plugs    []connectors.Connector
+	switched map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
+	sockets  map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
+	control  map[int64]computer.Use
+}
+
+type skill struct {
+	skills.Skill
+	text     skills.Text
+	switched map[int64]bool
+	state    map[int64]skills.Use // 开着的在哪头鲸鱼那里还没拿到，没有就是在用
+}
+
+func (k skill) use(whale int64) skills.Use {
+	on, own := k.switched[whale]
+	switch u, odd := k.state[whale]; {
+	case own && !on || !own && !k.Everyone:
+		return skills.Use{Skill: k.ID, Whale: whale, State: skills.Off}
+	case odd:
+		u.Skill, u.Whale = k.ID, whale
+		return u
+	}
+	return skills.Use{Skill: k.ID, Whale: whale, State: skills.InForce}
+}
+
+// 技能。
+
+type library struct{ w *World }
+
+func (b library) Skills() []skills.Skill {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	out := []skills.Skill{}
+	for _, k := range b.w.extras.skills {
+		out = append(out, k.Skill)
+	}
+	slices.SortFunc(out, func(a, b skills.Skill) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+func (b library) Search(query string) []skills.Skill {
+	return slices.DeleteFunc(b.Skills(), func(k skills.Skill) bool {
+		return !strings.Contains(strings.ToLower(k.Title+k.Name+k.When), strings.ToLower(query))
+	})
+}
+
+func (b library) Watch(fn func()) func() { return b.w.watch(fn) }
+
+// edit 改一个技能，f 拿着锁。
+func (b library) edit(id int64, f func(k *skill)) error {
+	b.w.mu.Lock()
+	i := slices.IndexFunc(b.w.extras.skills, func(k skill) bool { return k.ID == id })
+	if i < 0 {
+		b.w.mu.Unlock()
+		return errNotFound
+	}
+	f(&b.w.extras.skills[i])
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b library) Text(id int64) (t skills.Text, err error) {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	for _, k := range b.w.extras.skills {
+		if k.ID == id {
+			return k.text, nil
+		}
+	}
+	return t, errNotFound
+}
+
+func (b library) Create(t skills.Text, everyone bool) (int64, error) {
+	if t.Title == "" || t.When == "" || t.Body == "" {
+		return 0, errors.New("名字、什么时候用、怎么做都要写")
+	}
+	b.w.mu.Lock()
+	if slices.ContainsFunc(b.w.extras.skills, func(k skill) bool { return k.Name == t.Name }) {
+		b.w.mu.Unlock()
+		return 0, errors.New("已经有一个技能用这个短名了")
+	}
+	k := skill{Skill: skills.Skill{ID: b.w.id(), Everyone: everyone}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
+	k.fill(t, b.w.now())
+	b.w.extras.skills = append(b.w.extras.skills, k)
+	b.w.mu.Unlock()
+	b.w.changed()
+	return k.ID, nil
+}
+
+func (k *skill) fill(t skills.Text, now time.Time) {
+	t.Name = cmp.Or(t.Name, fmt.Sprintf("skill-%d", k.ID))
+	k.Name, k.Title, k.When, k.Files, k.Changed, k.text = t.Name, t.Title, t.When, len(t.Files), now, t
+}
+
+func (b library) Update(id int64, t skills.Text) error {
+	return b.edit(id, func(k *skill) { k.fill(t, b.w.now()) })
+}
+
+func (b library) Delete(id int64) error {
+	b.w.mu.Lock()
+	b.w.extras.skills = slices.DeleteFunc(b.w.extras.skills, func(k skill) bool { return k.ID == id })
+	b.w.mu.Unlock()
+	b.w.changed()
+	return nil
+}
+
+func (b library) SetForEveryone(id int64, on bool) error {
+	return b.edit(id, func(k *skill) { k.Everyone = on })
+}
+
+// SetForWhale 刚打开时要等一会儿，dsh 说它拿到了才算在用。
+func (b library) SetForWhale(id, whale int64, on bool) error {
+	if on {
+		b.w.after(50, func() { b.edit(id, func(k *skill) { delete(k.state, whale) }) })
+	}
+	return b.edit(id, func(k *skill) {
+		k.switched[whale] = on
+		k.state[whale] = skills.Use{State: skills.Waiting}
+	})
+}
+
+func (b library) OfWhale(whale int64) skills.Shelf {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	out := skills.Shelf{Dir: fmt.Sprintf("~/Library/Application Support/mywhale/skills/%d", whale)}
+	for _, k := range b.w.extras.skills {
+		out.Uses = append(out.Uses, k.use(whale))
+	}
+	if whale == Scout {
+		out.Strangers = []string{"old-notes"}
+	}
+	return out
+}
+
+func (b library) Uses(id int64) []skills.Use {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	var out []skills.Use
+	for _, k := range b.w.extras.skills {
+		for _, w := range b.w.whales {
+			if k.ID == id {
+				out = append(out, k.use(w.ID))
+			}
+		}
+	}
+	return out
+}
+
+func (b library) Drafts() []skills.Draft {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.extras.drafts)
+}
+
+// Ask 写一会儿就写好，对话里多一张卡片。
+func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
+	w := b.w
+	w.mu.Lock()
+	d := skills.Draft{ID: w.id(), Whale: whale, From: from, To: to, Hint: hint, Improves: improves, Phase: skills.Writing, At: w.now(), Edited: w.now()}
+	w.extras.drafts = slices.Insert(w.extras.drafts, 0, d)
+	w.mu.Unlock()
+	w.changed()
+	w.after(60, func() {
+		text := skills.Text{Name: "from-chat", Title: cmp.Or(hint, "刚才这套做法"), When: "再碰到同样的事时用", Body: "1. 先列要点。\n2. 每一点配一个数字，数字都来自原始资料。\n3. 写完念一遍，念不顺的改短。"}
+		w.mu.Lock()
+		i := slices.IndexFunc(w.extras.drafts, func(x skills.Draft) bool { return x.ID == d.ID })
+		if i < 0 {
+			w.mu.Unlock()
+			return
+		}
+		w.extras.drafts[i].Phase, w.extras.drafts[i].Text = skills.Ready, text
+		e := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{
+			ID: w.id(), Whale: whale, Skill: d.ID, Title: "存成技能：" + text.Title, Why: "什么时候用：" + text.When, Verdict: approvals.Pending, At: w.now(),
+			Changes: []approvals.Change{{Path: "SKILL.md", After: text.Body, New: true}},
+		}})
+		w.mu.Unlock()
+		w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+		w.changed()
+	})
+	return nil
+}
+
+// settle 定下一份草稿的卡片。
+func (b library) settle(draft int64, v approvals.Verdict) {
+	b.w.mu.Lock()
+	b.w.extras.drafts = slices.DeleteFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft })
+	b.w.mu.Unlock()
+	b.w.changed()
+	desk(b).touch(func(e *chat.Entry) bool {
+		return e.Request != nil && e.Request.Skill == draft && e.Request.Verdict == approvals.Pending
+	}, func(e *chat.Entry) {
+		r := *e.Request
+		r.Verdict = v
+		e.Request = &r
+	})
+}
+
+func (b library) Accept(draft int64, t skills.Text, everyone bool) error {
+	b.w.mu.Lock()
+	i := slices.IndexFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft && d.Phase == skills.Ready })
+	var d skills.Draft
+	if i >= 0 {
+		d = b.w.extras.drafts[i]
+	}
+	b.w.mu.Unlock()
+	if i < 0 {
+		return errNotFound
+	}
+	id, err := d.Improves, error(nil)
+	if id != 0 {
+		err = b.Update(id, t)
+	} else {
+		id, err = b.Create(t, everyone)
+	}
+	if err != nil {
+		return err
+	}
+	b.settle(draft, approvals.Approved)
+	return b.SetForWhale(id, d.Whale, true)
+}
+
+func (b library) Drop(draft int64) error {
+	b.settle(draft, approvals.Denied)
+	return nil
+}
+
+// decided 是在卡片上点了头或者没点头。
+func (w *World) decided(draft int64, v approvals.Verdict) error {
+	b := library{w}
+	if v != approvals.Approved {
+		return b.Drop(draft)
+	}
+	for _, d := range b.Drafts() {
+		if d.ID == draft {
+			return b.Accept(draft, d.Text, false)
+		}
+	}
+	return errNotFound
+}
+
+// 连接器。
+
+type rack struct{ w *World }
+
+func (k rack) Connectors() []connectors.Connector {
+	k.w.mu.Lock()
+	defer k.w.mu.Unlock()
+	out := slices.Clone(k.w.extras.plugs)
+	for i := range out {
+		out[i].Tools, out[i].Values = slices.Clone(out[i].Tools), slices.Clone(out[i].Values)
+	}
+	slices.SortFunc(out, func(a, b connectors.Connector) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+func (k rack) Watch(fn func()) func() { return k.w.watch(fn) }
+
+func (k rack) edit(id int64, f func(c *connectors.Connector)) error {
+	k.w.mu.Lock()
+	i := slices.IndexFunc(k.w.extras.plugs, func(c connectors.Connector) bool { return c.ID == id })
+	if i < 0 {
+		k.w.mu.Unlock()
+		return errNotFound
+	}
+	f(&k.w.extras.plugs[i])
+	k.w.mu.Unlock()
+	k.w.changed()
+	return nil
+}
+
+// hide 收下密钥就不再给出来。
+func hide(d connectors.Definition) connectors.Definition {
+	d.Values = slices.Clone(d.Values)
+	for i := range d.Values {
+		if d.Values[i].Secret {
+			d.Values[i].Value = ""
+		}
+	}
+	return d
+}
+
+func (k rack) Add(d connectors.Definition, everyone bool) (int64, error) {
+	if d.Title == "" || d.Command == "" && d.URL == "" {
+		return 0, errors.New("名字和怎么连都要写")
+	}
+	k.w.mu.Lock()
+	c := connectors.Connector{ID: k.w.id(), Definition: hide(d), Everyone: everyone, Unasked: true, Trial: connectors.Untried}
+	c.Name = cmp.Or(c.Name, fmt.Sprintf("tools-%d", c.ID))
+	k.w.extras.plugs = append(k.w.extras.plugs, c)
+	k.w.mu.Unlock()
+	k.w.changed()
+	return c.ID, k.Try(c.ID)
+}
+
+func (k rack) Update(id int64, d connectors.Definition) error {
+	if err := k.edit(id, func(c *connectors.Connector) { c.Definition = hide(d) }); err != nil {
+		return err
+	}
+	return k.Try(id)
+}
+
+func (k rack) Delete(id int64) error {
+	k.w.mu.Lock()
+	k.w.extras.plugs = slices.DeleteFunc(k.w.extras.plugs, func(c connectors.Connector) bool { return c.ID == id })
+	k.w.mu.Unlock()
+	k.w.changed()
+	return nil
+}
+
+// Try 过一会儿就有结果。地址或命令里带 bad 的连不上。
+func (k rack) Try(id int64) error {
+	k.w.after(50, func() {
+		k.edit(id, func(c *connectors.Connector) {
+			c.Tried = k.w.now()
+			if strings.Contains(c.URL+c.Command, "bad") {
+				c.Trial, c.Why, c.Detail = connectors.Broken, "没连上", "dial tcp: connection refused"
+				return
+			}
+			c.Trial, c.Why, c.Detail = connectors.Works, "", ""
+			if len(c.Tools) == 0 {
+				c.Tools = []connectors.Tool{{Name: "search", Detail: "Search", ReadOnly: true, Allowed: true}, {Name: "write", Detail: "Write", Allowed: true}}
+			}
+		})
+	})
+	return k.edit(id, func(c *connectors.Connector) { c.Trial = connectors.Trying })
+}
+
+func (k rack) Allow(id int64, tool string, on bool) error {
+	return k.edit(id, func(c *connectors.Connector) {
+		c.Tools = slices.Clone(c.Tools)
+		for i := range c.Tools {
+			if c.Tools[i].Name == tool {
+				c.Tools[i].Allowed = on
+			}
+		}
+	})
+}
+
+func (k rack) SetForEveryone(id int64, on bool) error {
+	return k.edit(id, func(c *connectors.Connector) { c.Everyone = on })
+}
+
+func (k rack) SetForWhale(id, whale int64, on bool) error {
+	at := [2]int64{id, whale}
+	k.w.after(50, func() {
+		k.w.mu.Lock()
+		delete(k.w.extras.sockets, at)
+		k.w.mu.Unlock()
+		k.w.changed()
+	})
+	k.w.mu.Lock()
+	k.w.extras.switched[at], k.w.extras.sockets[at] = on, connectors.Waiting
+	k.w.mu.Unlock()
+	k.w.changed()
+	return nil
+}
+
+func (k rack) OfWhale(whale int64) []connectors.Use {
+	all := k.Connectors()
+	k.w.mu.Lock()
+	defer k.w.mu.Unlock()
+	out := make([]connectors.Use, len(all))
+	for i, c := range all {
+		u := connectors.Use{Connector: c.ID, Whale: whale, State: connectors.Ready}
+		var allowed []string
+		for _, t := range c.Tools {
+			if t.Allowed {
+				allowed = append(allowed, t.Name)
+			}
+		}
+		at := [2]int64{c.ID, whale}
+		on, own := k.w.extras.switched[at]
+		switch odd, ok := k.w.extras.sockets[at]; {
+		case own && !on || !own && !c.Everyone:
+			u.State = connectors.Off
+		case c.Trial != connectors.Works:
+			u.State, u.Why, u.Detail = connectors.Held, c.Why, c.Detail
+		case len(allowed) == 0:
+			u.State = connectors.Empty
+		case ok && odd == connectors.Partly:
+			u.State, u.Tools, u.Missing = odd, allowed[1:], allowed[:1]
+		case ok && odd == connectors.Lost:
+			u.State, u.Missing = odd, allowed
+		case ok:
+			u.State = odd
+		default:
+			u.Tools = allowed
+		}
+		out[i] = u
+	}
+	return out
+}
+
+func (k rack) Browser(whale int64) connectors.Browser {
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Unasked: true, Downloads: true}
+	for _, c := range k.Connectors() {
+		if !c.Browser {
+			continue
+		}
+		b.Trying, b.Why, b.NoChrome = c.Trial == connectors.Trying, c.Why, c.Why == noChrome
+		for _, t := range c.Tools {
+			if !t.Allowed {
+				b.Blocked = append(b.Blocked, t.Name)
+			}
+		}
+		for _, u := range k.OfWhale(whale) {
+			if u.Connector == c.ID {
+				b.State, b.On = u.State, u.State != connectors.Off
+			}
+		}
+	}
+	return b
+}
+
+func (k rack) SetBrowser(whale int64, on bool) error {
+	for _, c := range k.Connectors() {
+		if c.Browser {
+			return k.SetForWhale(c.ID, whale, on)
+		}
+	}
+	return errNotFound
+}
+
+const noChrome = "这台电脑没装 Google Chrome"
+
+// LoseChrome 演示没装 Google Chrome。
+func (w *World) LoseChrome() {
+	k := rack{w}
+	for _, c := range k.Connectors() {
+		if c.Browser {
+			k.edit(c.ID, func(c *connectors.Connector) { c.Trial, c.Why = connectors.Broken, noChrome })
+		}
+	}
+}
+
+// 操作电脑。
+
+type control struct{ w *World }
+
+func (c control) Computer(whale int64) computer.Use {
+	c.w.mu.Lock()
+	defer c.w.mu.Unlock()
+	u := c.w.extras.control[whale]
+	u.Supported, u.Needs, u.Helper, u.AsksPerApp, u.RunsCode = true, "14", "DSH Computer Use", true, true
+	u.Permissions = []computer.Permission{computer.Accessibility, computer.ScreenRecording}
+	return u
+}
+
+func (c control) Watch(fn func()) func() { return c.w.watch(fn) }
+
+func (c control) put(whale int64, u computer.Use) {
+	c.w.mu.Lock()
+	c.w.extras.control[whale] = u
+	c.w.mu.Unlock()
+	c.w.changed()
+}
+
+func (c control) Set(whale int64, on bool) error {
+	c.put(whale, computer.Use{On: on, Pending: true})
+	c.w.after(50, func() { c.put(whale, computer.Use{On: on}) })
+	return nil
+}
+
+func (c control) OpenSettings(computer.Permission) error { return nil }
+
+// seedExtras 把每种状态都摆一个：在用、在等、没拿到，连得上、正在试、连不上、掉了线。
+func (w *World) seedExtras(ago func(time.Duration) time.Time) {
+	day := 24 * time.Hour
+	add := func(id int64, everyone bool, at time.Duration, t skills.Text, whales ...int64) *skill {
+		k := skill{Skill: skills.Skill{ID: id, Everyone: everyone}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
+		k.fill(t, ago(at))
+		for _, id := range whales {
+			k.switched[id] = true
+		}
+		w.extras.skills = append(w.extras.skills, k)
+		return &w.extras.skills[len(w.extras.skills)-1]
+	}
+	add(1001, true, 9*day, skills.Text{Name: "weekly-report", Title: "周报", When: "写周报或者汇总一周进展时用",
+		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从任务清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}})
+	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
+		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Writer, Linguist)
+	release.state[Linguist] = skills.Use{State: skills.Failed, Why: "文件写好了，DeepSeek Harness 却没认它"}
+	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Ledger).
+		state[Ledger] = skills.Use{State: skills.Waiting}
+	w.extras.drafts = []skills.Draft{
+		{ID: 1051, Whale: Writer, Hint: "写首页的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
+		{ID: 1052, Whale: Keeper, Hint: "怎么看构建日志", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
+	}
+
+	tool := func(name, detail string, reads, allowed bool) connectors.Tool {
+		return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Allowed: allowed}
+	}
+	w.extras.plugs = []connectors.Connector{
+		{ID: 1101, Browser: true, Unasked: true, Trial: connectors.Works, Tried: ago(day),
+			Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
+			Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, true), tool("browser_click", "Perform click on a web page", false, true), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, true),
+				tool("browser_evaluate", "Evaluate JavaScript expression on page or element", false, false), tool("browser_file_upload", "Upload one or multiple files", false, false)}},
+		{ID: 1102, Everyone: true, Unasked: true, Trial: connectors.Works, Tried: ago(2 * day),
+			Definition: connectors.Definition{Name: "issues", Title: "任务清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
+			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, true), tool("create_issue", "Create an issue", false, true), tool("delete_issue", "Delete an issue for good", false, false)}},
+		{ID: 1103, Unasked: true, Trial: connectors.Broken, Why: "对方不认，看看密钥对不对", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
+			Definition: connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: "https://ledger.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}}},
+		{ID: 1104, Unasked: true, Trial: connectors.Trying,
+			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
+	}
+	w.extras.switched = map[[2]int64]bool{{1101, Scout}: true, {1103, Ledger}: true, {1104, Main}: true, {1102, Newborn}: false}
+	w.extras.sockets = map[[2]int64]connectors.State{{1102, Writer}: connectors.Lost, {1102, Linguist}: connectors.Partly, {1102, Keeper}: connectors.Waiting}
+}

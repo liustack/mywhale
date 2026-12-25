@@ -8,8 +8,10 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -44,7 +46,20 @@ func deedOf(tool, summary string, args json.RawMessage) (verb, object string) {
 	if v, ok := verbs[tool]; ok {
 		return v, summary
 	}
-	return "用", strings.TrimSpace(tool + " " + summary)
+	return "用", strings.TrimSpace(plug(tool) + " " + summary)
+}
+
+// plug 把外面的工具在 dsh 里的名字写成谁的哪一个，不是外面的照旧。
+func plug(tool string) string {
+	rest, ok := strings.CutPrefix(tool, "mcp__")
+	server, name, split := strings.Cut(rest, "__")
+	if !ok || !split {
+		return tool
+	}
+	if server == "browser" {
+		server = "浏览器"
+	}
+	return server + " 里的 " + name
 }
 
 // deed 把引擎写成「工具: 摘要」的一句话换成界面的说法。后台命令没有工具名，原样。
@@ -54,7 +69,7 @@ func deed(s string) string {
 		return strings.TrimSpace(v + " " + rest)
 	}
 	if strings.HasPrefix(tool, "mcp__") {
-		return strings.TrimSpace("用 " + tool + " " + rest)
+		return strings.TrimSpace("用 " + plug(tool) + " " + rest)
 	}
 	return s
 }
@@ -113,6 +128,7 @@ var problems = map[engine.Problem]health.Problem{
 	engine.NoMemory: health.NoMemory, engine.ModelError: health.ModelError,
 	engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError, engine.WhaleBroken: health.WhaleBroken,
 	engine.LogUploaded: health.Uploaded, engine.NoWebSearch: health.NoSearch,
+	engine.SkillMissing: health.NoSkill, engine.ConnectorMissing: health.NoConnector,
 }
 
 // told 是说给用户听的错，原来的错还在里面。
@@ -139,6 +155,21 @@ var said = []struct {
 	{engine.ErrTaskGoesOn, "这件事还在做，不用再批准"},
 	{engine.ErrNoThread, "这一条下面不能另开一串"},
 	{engine.ErrRootUnfinished, "等它写完再在下面说"},
+	{engine.ErrOldSystem, "要 macOS 14 或更新，才能让它操作电脑"},
+	{skill.ErrContent, "有一格填得不对，或者内容太长"},
+	{skill.ErrNameTaken, "已经有一个技能用这个短名了"},
+	{skill.ErrSource, "要从同一条对话里挑"},
+	{skill.ErrDraftState, "这份草稿已经定过了，或者还没写好"},
+	{skill.ErrChanged, "那个技能后来又改过，这份草稿对不上了"},
+	{skill.ErrNotFound, "这个技能不在了"},
+	{connector.ErrSecretLeft, "已经做好了，只是旧密钥没能从钥匙串里删掉"},
+	{connector.ErrPlainSecret, "密钥要单独放一格，勾上「密钥」，不能写在命令、网址或普通的格子里"},
+	{connector.ErrInsecure, "密钥只发给 https 的网址，或者这台电脑自己"},
+	{connector.ErrDefinition, "有一格填得不对，检查一下名字、地址和每一格的名称"},
+	{connector.ErrSecretNotFound, "有一格密钥还没填"},
+	{connector.ErrNameTaken, "已经有一个连接器用这个短名了"},
+	{connector.ErrChanged, "试的时候它又改了，再试一次"},
+	{connector.ErrNotFound, "这个连接器或工具不在了"},
 	{whale.ErrNameTaken, "已经有一头叫这个名字了"},
 	{whale.ErrEmptyName, "还没起名字"},
 	{whale.ErrPrimaryWhale, "主鲸鱼不能删"},

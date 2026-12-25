@@ -73,6 +73,7 @@ type Live struct {
 
 	asides                        map[int64]*talk // 界面正看着的消息串，按挂着的那条消息。归拿着 turn 的人
 	sides                         lists[chat.Side]
+	extras                        extras
 	podW, trayW, healthW, memoryW signal
 	faults                        faults
 	drafts                        drafts
@@ -90,6 +91,7 @@ func New(c Config) (*Live, error) {
 		asides: map[int64]*talk{},
 	}
 	l.sides = newLists(l, "消息串", l.readSides)
+	l.extras.init(l)
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	l.drafts.init(l)
 	l.work.none.L = &l.work.mu
@@ -153,7 +155,7 @@ func (l *Live) Services() app.Services {
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: noTasks{}, Routines: noRoutines{}, Artifacts: noFiles{},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
-		Threads: sides{l},
+		Threads: sides{l}, Skills: library{l}, Connectors: rack{l}, Computer: control{l},
 	}
 }
 
@@ -162,6 +164,7 @@ type dirt struct {
 	pod, tray, health bool
 	memories          map[int64]bool
 	sides             map[int64]bool // 哪几头鲸鱼的消息串
+	skills, plugs     bool           // 技能和它们到没到鲸鱼手上，连接器和操作电脑的开关也一样
 }
 
 // batch 是一口气最多处理多少件事，再多也要停下来把列表刷新一次。
@@ -216,9 +219,14 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		}
 	case engine.WhalesChanged:
 		d.pod, d.tray = true, true
+		d.skills, d.plugs = true, true
 	case engine.ThreadChanged:
 		d.sides[ev.WhaleID] = true
 		l.sideChanged(*ev.Thread)
+	case engine.SkillsChanged:
+		d.skills = true
+	case engine.ConnectorsChanged:
+		d.plugs = true
 	case engine.MemoriesChanged:
 		d.memories[ev.WhaleID] = true
 	case engine.HealthChanged:
@@ -257,7 +265,7 @@ func (l *Live) reload() error {
 		err = errors.Join(err, t.reread())
 		t.paced()
 	}
-	err = errors.Join(err, l.sides.refresh(anyone))
+	err = errors.Join(err, l.sides.refresh(anyone), l.extras.refreshSkills(), l.extras.refreshPlugs())
 	l.readHealth()
 	return err
 }
@@ -277,6 +285,12 @@ func (l *Live) refresh(d dirt) {
 	}
 	if len(d.sides) > 0 {
 		l.check("threads", l.sides.refresh(func(id int64) bool { return d.sides[id] }))
+	}
+	if d.skills {
+		l.check("skills", l.extras.refreshSkills())
+	}
+	if d.plugs {
+		l.check("connectors", l.extras.refreshPlugs())
 	}
 	if len(d.memories) > 0 {
 		l.mu.Lock()

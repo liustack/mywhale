@@ -22,6 +22,8 @@ var words = map[Problem]struct{ short, line, next string }{
 	Uploaded:    {"要重开应用", "DeepSeek Harness 把会话记录传了出去，已经停用，重开应用才能接着用", "重开"},
 	WhaleBroken: {"工具没接上", "它的工具没接上，别的鲸鱼不受影响", "再试一次"},
 	NoSearch:    {"", "这个账号没有联网搜索，鲸鱼查不了网上的东西", "知道了"},
+	NoSkill:     {"有技能没拿到", "开着的技能有它没拿到的，这会儿它不会照着做", "再试一次"},
+	NoConnector: {"有连接器没连上", "开着的连接器有没连上的，别的照常", "再试一次"},
 }
 
 // Short 是几个字的说法，列表里用，没有问题就空着。

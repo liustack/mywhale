@@ -20,10 +20,14 @@ const (
 	Uploaded    Problem = "uploaded"      // DeepSeek Harness 把会话记录传了出去，重开应用才能接着用
 	WhaleBroken Problem = "whale_broken"  // 一头鲸鱼的工具没接上，别的照常
 	NoSearch    Problem = "no_search"     // 账号没有联网搜索，鲸鱼照样干活
+	NoSkill     Problem = "no_skill"      // 一头鲸鱼有开着的技能没拿到，别的照常
+	NoConnector Problem = "no_connector"  // 一头鲸鱼有开着的连接器没连上，别的照常
 )
 
 // Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
-func (p Problem) Alone() bool { return p == ModelError || p == WhaleBroken || p == NoMemory }
+func (p Problem) Alone() bool {
+	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoSkill || p == NoConnector
+}
 
 // Monitor 说此刻有什么问题，最要紧的一个。
 type Monitor interface {
