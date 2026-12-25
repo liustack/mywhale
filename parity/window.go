@@ -126,7 +126,7 @@ func (w *window) turn(key bool) error {
 // held films with the keyboard in the window, if the film needs it: another
 // program may take it meanwhile, and what needs it then shows nothing. So it
 // films again until the window had it before and after.
-func (w *window) held(needs bool, film func() ([]measure.Frame, error)) ([]measure.Frame, error) {
+func (w *window) held(needs bool, length time.Duration, line string) ([]measure.Frame, error) {
 	for range 3 {
 		if needs {
 			if key, err := w.ask("look"); err != nil {
@@ -137,11 +137,18 @@ func (w *window) held(needs bool, film func() ([]measure.Frame, error)) ([]measu
 				}
 			}
 		}
-		frames, err := film()
-		if err != nil || !needs {
-			return frames, err
-		}
-		if key, err := w.ask("look"); err != nil || key {
+		kept := true
+		frames, err := w.film(length, func() error {
+			at := time.Now()
+			if err := w.say(line); err != nil || !needs {
+				return err
+			}
+			time.Sleep(length - 300*time.Millisecond - time.Since(at))
+			var err error
+			kept, err = w.ask("look")
+			return err
+		})
+		if err != nil || kept {
 			return frames, err
 		}
 	}
