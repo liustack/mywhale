@@ -439,7 +439,7 @@
   "@menuNewWhale": {
     "description": "Menu item and command."
   },
-  "menuEditWhale": "Name and Job…",
+  "menuEditWhale": "Edit Whale…",
   "@menuEditWhale": {
     "description": "Menu item, opens the dialog that changes a whale."
   },
@@ -775,7 +775,7 @@
   "@inspectorAbout": {
     "description": "VoiceOver name of the panel on the right."
   },
-  "inspectorJob": "Job: {job}",
+  "inspectorJob": "Looks After: {job}",
   "@inspectorJob": {
     "description": "VoiceOver reads this of what the whale takes care of.",
     "placeholders": {
@@ -786,15 +786,15 @@
   },
   "inspectorJobEmpty": "Say what it takes care of…",
   "@inspectorJobEmpty": {
-    "description": "In place of the job of a whale that has none yet."
+    "description": "In place of what a whale takes care of, when it has nothing yet."
   },
   "inspectorJobEdit": "Edit",
   "@inspectorJobEdit": {
-    "description": "Shows on hover beside the job."
+    "description": "Shows on hover beside what the whale takes care of."
   },
   "helloNoJob": "Tell it what to take care of from now on",
   "@helloNoJob": {
-    "description": "In the empty chat of a whale without a job."
+    "description": "In the empty chat of a whale that takes care of nothing yet."
   },
   "helloSuggestions": "Things you could say first",
   "@helloSuggestions": {
@@ -1047,7 +1047,11 @@
   },
   "whaleAskJob": "What does it take care of?",
   "@whaleAskJob": {
-    "description": "Question over the field for the whale’s job."
+    "description": "Question over the field for what a new whale takes care of."
+  },
+  "whaleJob": "Looks After",
+  "@whaleJob": {
+    "description": "Over the field for what a whale takes care of, in the dialog that changes one."
   },
   "whaleAskJobHint": "You can leave this for later",
   "@whaleAskJobHint": {

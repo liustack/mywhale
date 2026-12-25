@@ -128,7 +128,7 @@ func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 	d.Type("每个月对账")
 	d.press(0, ui.KeyEnter)
 	if got := d.title(t); !strings.HasPrefix(got, "对账员") || duty() != "每个月对账" {
-		t.Errorf("在 %q，职责是 %q", got, duty())
+		t.Errorf("在 %q，管的事是 %q", got, duty())
 	}
 }
 
@@ -151,11 +151,11 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	}
 }
 
-// 职责在右栏里点一下就能改，菜单里那一项名字和职责都能改。
+// 它管的事在右栏里点一下就能改，菜单里那一项连名字一起改。
 func TestDutyCanBeChanged(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}})
 	now := func() whales.Whale { return d.win.Roster.Peek(fake.Keeper) }
-	d.tap(t, "职责：盯着夜里的构建")
+	d.tap(t, "它管的事：盯着夜里的构建")
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("盯着构建和备份")
 	d.press(0, ui.KeyEnter)
@@ -164,7 +164,7 @@ func TestDutyCanBeChanged(t *testing.T) {
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if !d.HasText("编辑「守夜人」") {
+	if !d.HasText("编辑「守夜人」") || !slices.Contains(d.Texts(), "它管的事") {
 		t.Errorf("标题不对：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyA)

@@ -1295,7 +1295,7 @@ func (msgs Messages) MenuNewWhale() string {
 	return Catalog.Format(msgs.locale, "menuNewWhale", nil)
 }
 
-// MenuEditWhale says "Name and Job…"
+// MenuEditWhale says "Edit Whale…"
 // in the language the app shows.
 //
 // Menu item, opens the dialog that changes a whale.
@@ -1303,7 +1303,7 @@ func MenuEditWhale() string {
 	return Catalog.Say("menuEditWhale", nil)
 }
 
-// MenuEditWhale says "Name and Job…"
+// MenuEditWhale says "Edit Whale…"
 // in the language of msgs.
 //
 // Menu item, opens the dialog that changes a whale.
@@ -2421,7 +2421,7 @@ func (msgs Messages) InspectorAbout() string {
 	return Catalog.Format(msgs.locale, "inspectorAbout", nil)
 }
 
-// InspectorJob says "Job: {job}"
+// InspectorJob says "Looks After: {job}"
 // in the language the app shows.
 //
 // VoiceOver reads this of what the whale takes care of.
@@ -2429,7 +2429,7 @@ func InspectorJob(job string) string {
 	return Catalog.Say("inspectorJob", map[string]any{"job": job})
 }
 
-// InspectorJob says "Job: {job}"
+// InspectorJob says "Looks After: {job}"
 // in the language of msgs.
 //
 // VoiceOver reads this of what the whale takes care of.
@@ -2440,7 +2440,7 @@ func (msgs Messages) InspectorJob(job string) string {
 // InspectorJobEmpty says "Say what it takes care of…"
 // in the language the app shows.
 //
-// In place of the job of a whale that has none yet.
+// In place of what a whale takes care of, when it has nothing yet.
 func InspectorJobEmpty() string {
 	return Catalog.Say("inspectorJobEmpty", nil)
 }
@@ -2448,7 +2448,7 @@ func InspectorJobEmpty() string {
 // InspectorJobEmpty says "Say what it takes care of…"
 // in the language of msgs.
 //
-// In place of the job of a whale that has none yet.
+// In place of what a whale takes care of, when it has nothing yet.
 func (msgs Messages) InspectorJobEmpty() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEmpty", nil)
 }
@@ -2456,7 +2456,7 @@ func (msgs Messages) InspectorJobEmpty() string {
 // InspectorJobEdit says "Edit"
 // in the language the app shows.
 //
-// Shows on hover beside the job.
+// Shows on hover beside what the whale takes care of.
 func InspectorJobEdit() string {
 	return Catalog.Say("inspectorJobEdit", nil)
 }
@@ -2464,7 +2464,7 @@ func InspectorJobEdit() string {
 // InspectorJobEdit says "Edit"
 // in the language of msgs.
 //
-// Shows on hover beside the job.
+// Shows on hover beside what the whale takes care of.
 func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
@@ -2472,7 +2472,7 @@ func (msgs Messages) InspectorJobEdit() string {
 // HelloNoJob says "Tell it what to take care of from now on"
 // in the language the app shows.
 //
-// In the empty chat of a whale without a job.
+// In the empty chat of a whale that takes care of nothing yet.
 func HelloNoJob() string {
 	return Catalog.Say("helloNoJob", nil)
 }
@@ -2480,7 +2480,7 @@ func HelloNoJob() string {
 // HelloNoJob says "Tell it what to take care of from now on"
 // in the language of msgs.
 //
-// In the empty chat of a whale without a job.
+// In the empty chat of a whale that takes care of nothing yet.
 func (msgs Messages) HelloNoJob() string {
 	return Catalog.Format(msgs.locale, "helloNoJob", nil)
 }
@@ -3248,7 +3248,7 @@ func (msgs Messages) WhaleAskName() string {
 // WhaleAskJob says "What does it take care of?"
 // in the language the app shows.
 //
-// Question over the field for the whale’s job.
+// Question over the field for what a new whale takes care of.
 func WhaleAskJob() string {
 	return Catalog.Say("whaleAskJob", nil)
 }
@@ -3256,9 +3256,27 @@ func WhaleAskJob() string {
 // WhaleAskJob says "What does it take care of?"
 // in the language of msgs.
 //
-// Question over the field for the whale’s job.
+// Question over the field for what a new whale takes care of.
 func (msgs Messages) WhaleAskJob() string {
 	return Catalog.Format(msgs.locale, "whaleAskJob", nil)
+}
+
+// WhaleJob says "Looks After"
+// in the language the app shows.
+//
+// Over the field for what a whale takes care of, in the dialog that changes
+// one.
+func WhaleJob() string {
+	return Catalog.Say("whaleJob", nil)
+}
+
+// WhaleJob says "Looks After"
+// in the language of msgs.
+//
+// Over the field for what a whale takes care of, in the dialog that changes
+// one.
+func (msgs Messages) WhaleJob() string {
+	return Catalog.Format(msgs.locale, "whaleJob", nil)
 }
 
 // WhaleAskJobHint says "You can leave this for later"

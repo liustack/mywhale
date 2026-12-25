@@ -387,7 +387,7 @@ func (w *Window) hasTalk() bool {
 	return w.at.Get() != 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
 }
 
-// hasMore 报告眼前有没有右栏可看。是条对话就有，还没说过话的也能先定职责、加例行任务。
+// hasMore 报告眼前有没有右栏可看。是条对话就有，还没说过话的也能先写它管的事、加例行任务。
 func (w *Window) hasMore() bool { return w.hasTalk() }
 
 // follow 把服务里会变的数据接进来。
