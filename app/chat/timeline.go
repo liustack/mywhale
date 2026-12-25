@@ -248,6 +248,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(l.id) }, l.named, t.still, t.Focus)
 						return
 					}
+					if e.Notice == NoticeReminder {
+						reminded(e)
+						return
+					}
 					notice(t, e)
 				}
 			})
@@ -589,6 +593,14 @@ func notice(t *Thread, e Entry) {
 		if e.Detail != "" {
 			kit.Plainly(e.Detail)
 		}
+	})
+}
+
+// reminded 是到点的一条提醒，和转交一样靠左不装框，前面一个图标：一句话，底下一排小字写它是提醒、是几点的。
+func reminded(e Entry) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
+		kit.Icon(kit.Reminder, theme.IconBar, theme.Secondary)
+		kit.Two(func() { ui.Text(e.Text).Style(theme.Body, theme.Passage).Selectable() }, func() { kit.Plainly(e.Detail) })
 	})
 }
 

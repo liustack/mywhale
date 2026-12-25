@@ -298,6 +298,11 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.tap(t, "Dependency Digest")
 		d.tap(t, locales.RoutineRaise())
 	})
+	routine("reminder-detail", fake.Tokyo, func(t *testing.T, d *desk) { d.tap(t, "看房价") })
+	routine("reminder-edit", fake.Tokyo, func(t *testing.T, d *desk) {
+		d.tap(t, "看房价")
+		d.tap(t, locales.CommonEdit())
+	})
 	for name, rhythm := range map[string]func() string{
 		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
 		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,

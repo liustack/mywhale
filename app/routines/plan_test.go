@@ -35,6 +35,14 @@ func TestAPlanGivesBackTheSameTrigger(t *testing.T) {
 	if p := routines.PlanOf(folder, now); p.Trigger() != folder || p.Words() != "「发票」里有 *.pdf 变了就做" {
 		t.Errorf("盯文件夹的成了 %+v，%s", p, p.Words())
 	}
+	folder.Once = true
+	if p := routines.PlanOf(folder, now); p.Trigger() != folder || p.Words() != "「发票」里有 *.pdf 变了就做，只等一次" {
+		t.Errorf("只等一次的成了 %+v，%s", p, p.Words())
+	}
+	folder.Until = at
+	if p := routines.PlanOf(folder, now); p.Trigger() != folder || p.Words() != "「发票」里有 *.pdf 变了就做，只等一次，最晚等到 2026-12-26 12:24" {
+		t.Errorf("有最晚时间的成了 %+v，%s", p, p.Words())
+	}
 }
 
 // 填没填「只看这样的文件」看的是填了什么，填的恰好是「文件」两个字也算填了。

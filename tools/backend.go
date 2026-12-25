@@ -264,12 +264,16 @@ type Trigger struct {
 	At      time.Time // once
 	Folder  string    // when files in it change
 	Pattern string    // file names in Folder, empty for any
+	Once    bool      // stop with the first files in Folder
+	Until   time.Time // wait no longer than this for files in Folder, zero for no end
 }
 
-// RoutineSpec is what a routine is made of.
+// RoutineSpec is what a routine is made of. Exactly one of Prompt and Remind is
+// set.
 type RoutineSpec struct {
 	Title      string
 	Prompt     string // what the whale is told when it fires
+	Remind     string // what the user is told when it fires, with no model run
 	Trigger    Trigger
 	Timezone   string        // IANA name, empty for the user's
 	TokenLimit int64         // per run, 0 for no limit of its own
@@ -280,8 +284,9 @@ type RoutineSpec struct {
 type Routine struct {
 	ID int64
 	RoutineSpec
-	Paused bool
-	Next   time.Time // zero when nothing is scheduled
+	Paused   bool
+	Finished bool      // paused as it did what it was for
+	Next     time.Time // zero when nothing is scheduled
 }
 
 // RoutineChange changes the fields that are not nil.
@@ -290,6 +295,7 @@ type RoutineChange struct {
 	Paused     *bool
 	Title      *string
 	Prompt     *string
+	Remind     *string
 	Trigger    *Trigger
 	Timezone   *string
 	TokenLimit *int64

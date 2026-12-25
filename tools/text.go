@@ -23,6 +23,7 @@ const (
 	MaxExcerpt  = 2000
 	MaxURL      = 2000
 	MaxPrompt   = 4000
+	MaxRemind   = 500
 	MaxCron     = 100
 	MaxPattern  = 100
 	MaxName     = whale.MaxName

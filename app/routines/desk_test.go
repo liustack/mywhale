@@ -186,6 +186,64 @@ func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
 	}
 }
 
+// 提醒看得出是提醒，不花钱的事一样都不问：没有上限，也没有现在做一次。改完还是提醒。
+func TestAReminderIsNotWork(t *testing.T) {
+	const flat = 992
+	b := &book{}
+	tt, d := stand(t, b, fake.Tokyo, flat, nil)
+	when := "提醒 · 每周一、五 09:00"
+	if a, ok := tt.AccessNamed("看房价，" + when); !ok || a.Role == ui.RoleText {
+		t.Errorf("右栏那一行没说是提醒：%q", tt.Texts())
+	}
+	for _, want := range []string{when, "看一眼浅草那家酒店降价没有。", "提醒过了", "今天 09:00"} {
+		if !tt.HasText(want) {
+			t.Errorf("详情里没有「%s」：%q", want, tt.Texts())
+		}
+	}
+	for _, not := range []string{"一次最多", "现在做一次", "要它做的"} {
+		if tt.HasText(not) {
+			t.Errorf("提醒的详情里有「%s」", not)
+		}
+	}
+	was := one(b, fake.Tokyo, flat).Spec
+	d.EditOf(fake.Tokyo, flat)
+	tt.Advance(time.Second)
+	if tt.HasText("一次最多") || tt.HasText("要它做的") {
+		t.Errorf("编辑提醒问了多余的：%q", tt.Texts())
+	}
+	tap(t, tt, "什么时候")
+	if err := tt.ChooseMenuItem("文件夹里有变化"); err == nil {
+		t.Error("提醒选得了盯文件夹")
+	}
+	if err := tt.ChooseMenuItem("每天"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	tap(t, tt, "存储")
+	was.Trigger = routines.Trigger{Cron: "0 9 * * *"}
+	if len(b.changed) != 1 || b.changed[0] != was {
+		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
+	}
+}
+
+// 只等一次和最晚时间表单里没有格子，改别的不能把它们弄丢。
+func TestEditingKeepsHowLongToWait(t *testing.T) {
+	const bills = 971
+	b := &book{}
+	tt, d := stand(t, b, fake.Accounts, bills, func(sp *routines.Spec) {
+		sp.Trigger.Once, sp.Trigger.Until = true, now.Add(5*time.Hour)
+	})
+	was := one(b, fake.Accounts, bills).Spec
+	d.EditOf(fake.Accounts, bills)
+	tt.Advance(time.Second)
+	choose(t, tt, "一次最多", "50 万 token")
+	tap(t, tt, "存储")
+	was.Limit = 500_000
+	if len(b.changed) != 1 || b.changed[0] != was {
+		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
+	}
+}
+
 // 存不下的，窗口不关，说为什么。
 func TestRefusedRoutineStaysOpen(t *testing.T) {
 	b := &book{refuse: errors.New("这个时间已经过了")}

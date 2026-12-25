@@ -22,6 +22,7 @@ const (
 	NotifyTaskFailed  NotificationKind = "task_failed"  // or did not get there
 	NotifyRoutineDone NotificationKind = "routine_done" // a run of a routine was closed as done
 	NotifyOverLimit   NotificationKind = "over_limit"   // work was stopped at a limit
+	NotifyReminder    NotificationKind = "reminder"     // what the user wanted to be told at a time
 )
 
 // NotificationSwitches are the kinds the user can mute, in the order to show
@@ -30,10 +31,10 @@ var NotificationSwitches = []NotificationKind{NotifyNeedsYou, NotifyTaskDone, No
 
 // under gives the switch a kind goes with. What failed and what stopped at a
 // limit wait for the user as much as a question does: nothing goes on until
-// they look.
+// they look. A reminder is for them to act on, and is none of what a whale did.
 func (k NotificationKind) under() NotificationKind {
 	switch k {
-	case NotifyTaskFailed, NotifyOverLimit:
+	case NotifyTaskFailed, NotifyOverLimit, NotifyReminder:
 		return NotifyNeedsYou
 	}
 	return k
@@ -51,13 +52,14 @@ type Notification struct {
 	TaskID    int64
 }
 
-// About is one thing a notification tells of. Exactly one of Ask, Outcome and
-// Over is set. The interface puts it into words.
+// About is one thing a notification tells of. Exactly one of Ask, Outcome, Over
+// and Told is set. The interface puts it into words.
 type About struct {
 	Whale   string   // its name
 	Ask     *Ask     // it waits for the user
 	Outcome *Outcome // a long task ended
 	Over    *Spending
+	Told    *Run   // a reminder, or that no files came in time
 	Title   string // with Over, the routine that did not begin, empty for the whale itself
 }
 

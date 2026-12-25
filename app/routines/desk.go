@@ -1,6 +1,7 @@
 package routines
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -95,7 +96,8 @@ func (d *Desk) form(panel ui.Element) {
 	}
 	panel.Label(heading)
 	p := PlanOf(was.Spec.Trigger, d.Now())
-	title, prompt, wrong := ui.NewSignal(was.Spec.Title), ui.NewSignal(was.Spec.Prompt), ui.NewSignal("")
+	reminds := was.Spec.Remind != ""
+	title, prompt, wrong := ui.NewSignal(was.Spec.Title), ui.NewSignal(cmp.Or(was.Spec.Remind, was.Spec.Prompt)), ui.NewSignal("")
 	rhythm, at, days := ui.NewSignal(p.Rhythm), ui.NewSignal(p.At), ui.NewSignalFunc(p.Days, nil)
 	date, every, folder, pattern := ui.NewSignal(p.Date), ui.NewSignal(p.Every), ui.NewSignal(p.Folder), ui.NewSignal(p.Pattern)
 	steps := []int64{100_000, 200_000, 500_000, 1_000_000, 3_000_000, 10_000_000}
@@ -110,7 +112,7 @@ func (d *Desk) form(panel ui.Element) {
 	}
 	limit, stale := ui.NewSignal(most), ui.NewSignal(was.Spec.Stale)
 	plan := func() Plan {
-		return Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Cron: p.Cron}
+		return Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Single: p.Single, Until: p.Until, Cron: p.Cron}
 	}
 	ready := func() bool {
 		now := plan()
@@ -123,6 +125,9 @@ func (d *Desk) form(panel ui.Element) {
 		spec := Spec{Title: strings.TrimSpace(title.Peek()), Prompt: strings.TrimSpace(prompt.Peek()), Trigger: ui.Untrack(plan).Trigger(), Timezone: was.Spec.Timezone, Limit: limit.Peek(), Stale: stale.Peek()}
 		if spec.Trigger.Folder != "" {
 			spec.Stale = 0 // 盯文件夹的说不上错过
+		}
+		if reminds {
+			spec.Remind, spec.Prompt = spec.Prompt, ""
 		}
 		made, err := was, error(nil)
 		if fresh {
@@ -144,13 +149,20 @@ func (d *Desk) form(panel ui.Element) {
 		kit.Slot(locales.CommonFieldName(), "", func() {
 			kit.Field(title, locales.RoutineFormNameHint()).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
 		})
-		kit.Slot(locales.RoutineFormWhat(), "", func() {
-			kit.Area(prompt, locales.RoutineFormWhatHint(), theme.AreaMiddle).Label(locales.RoutineFormWhat)
+		words, hint := locales.RoutineFormWhat, locales.RoutineFormWhatHint()
+		if reminds {
+			words, hint = locales.RoutineReminder, ""
+		}
+		kit.Slot(words(), "", func() {
+			kit.Area(prompt, hint, theme.AreaMiddle).Label(words)
 		})
 		kit.Slot(locales.RoutineFormWhen(), "", func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				kit.PopUp(locales.RoutineFormWhen(), func() string { return called(rhythm.Get(), p) }, func(m *ui.Menu) {
 					for _, r := range rhythms {
+						if reminds && r.is == OnChange {
+							continue // 提醒只按时间来
+						}
 						kit.Pick(m, r.name(), rhythm.Peek() == r.is, func() { rhythm.Set(r.is) })
 					}
 					if p.Rhythm == Written {
@@ -168,6 +180,9 @@ func (d *Desk) form(panel ui.Element) {
 				}
 			})
 		})
+		if reminds {
+			return // 不花钱，错过了总会补
+		}
 		kit.Slot(locales.RoutineFormMost(), "", func() {
 			kit.PopUp(locales.RoutineFormMost(), func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
 				all := append([]int64{0}, steps...)

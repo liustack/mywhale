@@ -17,6 +17,7 @@ const (
 	Task     = "checklist"
 	Memory   = "brain"
 	Routine  = "repeat"
+	Reminder = "bell"
 	Artifact = "shippingbox"
 	Skill    = "book.closed"
 	Plug     = "powerplug"

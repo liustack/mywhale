@@ -12813,6 +12813,24 @@ func (msgs Messages) RoutineNever() string {
 	return Catalog.Format(msgs.locale, "routineNever", nil)
 }
 
+// RoutineReminder says "Reminder"
+// in the language the app shows.
+//
+// What a routine is called that only tells the user something: heading over
+// its words, and label of the field.
+func RoutineReminder() string {
+	return Catalog.Say("routineReminder", nil)
+}
+
+// RoutineReminder says "Reminder"
+// in the language of msgs.
+//
+// What a routine is called that only tells the user something: heading over
+// its words, and label of the field.
+func (msgs Messages) RoutineReminder() string {
+	return Catalog.Format(msgs.locale, "routineReminder", nil)
+}
+
 // RoutineMost says "Limit per run"
 // in the language the app shows.
 //
@@ -13773,6 +13791,58 @@ func (msgs Messages) WhenFolderPattern(pattern string, folder string) string {
 	return Catalog.Format(msgs.locale, "whenFolderPattern", map[string]any{"pattern": pattern, "folder": folder})
 }
 
+// WhenFolderOnce says "{when}, just once"
+// in the language the app shows.
+//
+// When a routine runs that ends with the first files. when is “When a
+// file in … changes”.
+func WhenFolderOnce(when string) string {
+	return Catalog.Say("whenFolderOnce", map[string]any{"when": when})
+}
+
+// WhenFolderOnce says "{when}, just once"
+// in the language of msgs.
+//
+// When a routine runs that ends with the first files. when is “When a
+// file in … changes”.
+func (msgs Messages) WhenFolderOnce(when string) string {
+	return Catalog.Format(msgs.locale, "whenFolderOnce", map[string]any{"when": when})
+}
+
+// WhenFolderUntil says "{when}, just once, by {until}"
+// in the language the app shows.
+//
+// The same, with a time after which it isn’t waited for any more. until
+// is a date and a time.
+func WhenFolderUntil(when string, until string) string {
+	return Catalog.Say("whenFolderUntil", map[string]any{"when": when, "until": until})
+}
+
+// WhenFolderUntil says "{when}, just once, by {until}"
+// in the language of msgs.
+//
+// The same, with a time after which it isn’t waited for any more. until
+// is a date and a time.
+func (msgs Messages) WhenFolderUntil(when string, until string) string {
+	return Catalog.Format(msgs.locale, "whenFolderUntil", map[string]any{"when": when, "until": until})
+}
+
+// WhenReminder says "Reminder · {when}"
+// in the language the app shows.
+//
+// When a reminder comes. when is such as “Every day at 9:00 AM”.
+func WhenReminder(when string) string {
+	return Catalog.Say("whenReminder", map[string]any{"when": when})
+}
+
+// WhenReminder says "Reminder · {when}"
+// in the language of msgs.
+//
+// When a reminder comes. when is such as “Every day at 9:00 AM”.
+func (msgs Messages) WhenReminder(when string) string {
+	return Catalog.Format(msgs.locale, "whenReminder", map[string]any{"when": when})
+}
+
 // WhenRaw says "On the schedule “{text}”"
 // in the language the app shows.
 //
@@ -13931,6 +14001,38 @@ func RunOverlapped() string {
 // State of a run.
 func (msgs Messages) RunOverlapped() string {
 	return Catalog.Format(msgs.locale, "runOverlapped", nil)
+}
+
+// RunReminded says "Reminded you"
+// in the language the app shows.
+//
+// State of a run of a reminder.
+func RunReminded() string {
+	return Catalog.Say("runReminded", nil)
+}
+
+// RunReminded says "Reminded you"
+// in the language of msgs.
+//
+// State of a run of a reminder.
+func (msgs Messages) RunReminded() string {
+	return Catalog.Format(msgs.locale, "runReminded", nil)
+}
+
+// RunNothingCame says "No file came in time"
+// in the language the app shows.
+//
+// State of a run, when a routine waited for a file until a time.
+func RunNothingCame() string {
+	return Catalog.Say("runNothingCame", nil)
+}
+
+// RunNothingCame says "No file came in time"
+// in the language of msgs.
+//
+// State of a run, when a routine waited for a file until a time.
+func (msgs Messages) RunNothingCame() string {
+	return Catalog.Format(msgs.locale, "runNothingCame", nil)
 }
 
 // RunExpiredCount says "{count, plural, one {Skipped because it was too late to run} other {Missed # times and skipped because it was too lat…"
@@ -14257,6 +14359,92 @@ func RunCardOverlapped(when string) string {
 // In the chat, behind the name of the routine. when is a day and a time.
 func (msgs Messages) RunCardOverlapped(when string) string {
 	return Catalog.Format(msgs.locale, "runCardOverlapped", map[string]any{"when": when})
+}
+
+// ReminderAt says "Reminder · {when}"
+// in the language the app shows.
+//
+// In the chat, under what the user wanted to be reminded of. when is a day
+// and a time.
+func ReminderAt(when string) string {
+	return Catalog.Say("reminderAt", map[string]any{"when": when})
+}
+
+// ReminderAt says "Reminder · {when}"
+// in the language of msgs.
+//
+// In the chat, under what the user wanted to be reminded of. when is a day
+// and a time.
+func (msgs Messages) ReminderAt(when string) string {
+	return Catalog.Format(msgs.locale, "reminderAt", map[string]any{"when": when})
+}
+
+// ReminderLate says "Late reminder · {when}"
+// in the language the app shows.
+//
+// The same, when mywhale was closed or the Mac asleep at that time.
+func ReminderLate(when string) string {
+	return Catalog.Say("reminderLate", map[string]any{"when": when})
+}
+
+// ReminderLate says "Late reminder · {when}"
+// in the language of msgs.
+//
+// The same, when mywhale was closed or the Mac asleep at that time.
+func (msgs Messages) ReminderLate(when string) string {
+	return Catalog.Format(msgs.locale, "reminderLate", map[string]any{"when": when})
+}
+
+// ReminderCaughtUp says "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once …"
+// in the language the app shows.
+//
+// The same, when a repeated one was missed several times. when is the last
+// of them.
+func ReminderCaughtUp(count int, when string) string {
+	return Catalog.Say("reminderCaughtUp", map[string]any{"count": count, "when": when})
+}
+
+// ReminderCaughtUp says "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once …"
+// in the language of msgs.
+//
+// The same, when a repeated one was missed several times. when is the last
+// of them.
+func (msgs Messages) ReminderCaughtUp(count int, when string) string {
+	return Catalog.Format(msgs.locale, "reminderCaughtUp", map[string]any{"count": count, "when": when})
+}
+
+// NothingCame says "Nothing new came to “{folder}”"
+// in the language the app shows.
+//
+// In the chat and in a notification: a routine waited for a file until a
+// time.
+func NothingCame(folder string) string {
+	return Catalog.Say("nothingCame", map[string]any{"folder": folder})
+}
+
+// NothingCame says "Nothing new came to “{folder}”"
+// in the language of msgs.
+//
+// In the chat and in a notification: a routine waited for a file until a
+// time.
+func (msgs Messages) NothingCame(folder string) string {
+	return Catalog.Format(msgs.locale, "nothingCame", map[string]any{"folder": folder})
+}
+
+// NothingCameBy says "Time is up for {title} · {when}"
+// in the language the app shows.
+//
+// Under that. title is the routine, when a day and a time.
+func NothingCameBy(title string, when string) string {
+	return Catalog.Say("nothingCameBy", map[string]any{"title": title, "when": when})
+}
+
+// NothingCameBy says "Time is up for {title} · {when}"
+// in the language of msgs.
+//
+// Under that. title is the routine, when a day and a time.
+func (msgs Messages) NothingCameBy(title string, when string) string {
+	return Catalog.Format(msgs.locale, "nothingCameBy", map[string]any{"title": title, "when": when})
 }
 
 // FilesHeading says "Artifacts"
@@ -17507,6 +17695,22 @@ func (msgs Messages) NotifyOverLimit(count int) string {
 	return Catalog.Format(msgs.locale, "notifyOverLimit", map[string]any{"count": count})
 }
 
+// NotifyReminder says "{count, plural, one {# reminder} other {# reminders}}"
+// in the language the app shows.
+//
+// Several of several whales.
+func NotifyReminder(count int) string {
+	return Catalog.Say("notifyReminder", map[string]any{"count": count})
+}
+
+// NotifyReminder says "{count, plural, one {# reminder} other {# reminders}}"
+// in the language of msgs.
+//
+// Several of several whales.
+func (msgs Messages) NotifyReminder(count int) string {
+	return Catalog.Format(msgs.locale, "notifyReminder", map[string]any{"count": count})
+}
+
 // ErrorNotReady says "mywhale isn’t ready yet. Try again in a moment."
 // in the language the app shows.
 //
@@ -18001,6 +18205,22 @@ func ErrorTrigger() string {
 // Saving a routine.
 func (msgs Messages) ErrorTrigger() string {
 	return Catalog.Format(msgs.locale, "errorTrigger", nil)
+}
+
+// ErrorReminder says "A reminder goes by time only."
+// in the language the app shows.
+//
+// Saving a reminder.
+func ErrorReminder() string {
+	return Catalog.Say("errorReminder", nil)
+}
+
+// ErrorReminder says "A reminder goes by time only."
+// in the language of msgs.
+//
+// Saving a reminder.
+func (msgs Messages) ErrorReminder() string {
+	return Catalog.Format(msgs.locale, "errorReminder", nil)
 }
 
 // ErrorCron says "This schedule can’t be read."
