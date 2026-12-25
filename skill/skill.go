@@ -98,6 +98,14 @@ var Migrations = []db.Migration{
 				VALUES (new.id, new.title, new.name, new.description, new.body);
 		END`,
 	}},
+	// The index again, so that the parts of a name in camelCase are found
+	// too. The triggers stay as they are.
+	{ID: "skill/0003-search-camelcase", Stmts: []string{
+		`DROP TABLE skills_fts`,
+		`CREATE VIRTUAL TABLE skills_fts USING fts5(title, name, description, body,
+			content='skills', content_rowid='id', tokenize='chinese1 camelcase')`,
+		`INSERT INTO skills_fts(skills_fts) VALUES ('rebuild')`,
+	}},
 }
 
 // Store reads and writes the tables of this package.
