@@ -5166,7 +5166,7 @@
   "@updateFailed": {
     "description": "Title of the message shown when an update the user asked for failed."
   },
-  "updateWaitThen": "{busy}. mywhale restarts after that",
+  "updateWaitThen": "mywhale restarts after this: {busy}",
   "@updateWaitThen": {
     "description": "Message, and tooltip of the pill in the toolbar. busy is one of the busy… sentences.",
     "placeholders": {
@@ -5286,11 +5286,11 @@
       }
     }
   },
-  "updateUndone": "You’re back on the version before",
+  "updateUndone": "You’re back on the earlier version",
   "@updateUndone": {
     "description": "Title of a dialog."
   },
-  "updateUndoneDetail": "mywhale {version} wouldn’t open, so the version before was put back. Your chats and memories are all here.",
+  "updateUndoneDetail": "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here.",
   "@updateUndoneDetail": {
     "description": "Body of that dialog.",
     "placeholders": {
@@ -5355,7 +5355,7 @@
   "@healthSignedOutShort": {
     "description": "Under a whale."
   },
-  "healthSignedOut": "Sign in to DeepSeek Harness, and your whales go on working.",
+  "healthSignedOut": "Sign in to DeepSeek Harness, and your whales will carry on.",
   "@healthSignedOut": {
     "description": "Line over the message field."
   },
@@ -5375,7 +5375,7 @@
   "@healthNoCreditShort": {
     "description": "Under a whale."
   },
-  "healthNoCredit": "Your DeepSeek credit is used up. Top up, and your whales go on working.",
+  "healthNoCredit": "Your DeepSeek credit is used up. Top up, and your whales will carry on.",
   "@healthNoCredit": {
     "description": "Line over the message field."
   },
@@ -5403,7 +5403,7 @@
   "@healthTooManyShort": {
     "description": "Under a whale."
   },
-  "healthTooMany": "Too many requests at once. DeepSeek asks to wait a little, then try again.",
+  "healthTooMany": "Too many requests at once. DeepSeek asks you to wait a little, then try again.",
   "@healthTooMany": {
     "description": "Line over the message field."
   },
@@ -5447,7 +5447,7 @@
   "@healthNoSkillShort": {
     "description": "Under a whale."
   },
-  "healthNoSkill": "A skill that’s on didn’t reach it, so it won’t follow that one for now.",
+  "healthNoSkill": "It didn’t get one of its skills, so it won’t follow that one for now.",
   "@healthNoSkill": {
     "description": "Line over the message field."
   },
@@ -5455,7 +5455,7 @@
   "@healthNoConnectorShort": {
     "description": "Under a whale."
   },
-  "healthNoConnector": "A connector that’s on can’t connect. Everything else works.",
+  "healthNoConnector": "One of its connectors can’t connect. Everything else works.",
   "@healthNoConnector": {
     "description": "Line over the message field."
   },

@@ -348,8 +348,8 @@ func sizes(text *ui.Signal[float32]) {
 	kit.Segments(at, locales.GeneralTextSize(), locales.GeneralSizeSmall(), locales.GeneralSizeStandard(), locales.GeneralSizeLarge(), locales.GeneralSizeLarger(), locales.GeneralSizeLargest()).Style(s.Width(theme.Pt(sizeWidth * float32(len(theme.TextSizes)))))
 }
 
-// sizeWidth 是文字大小那几段一段多宽。
-const sizeWidth float32 = 60
+// sizeWidth 是文字大小那几段一段多宽，放得下英文最长的那个词。
+const sizeWidth float32 = 72
 
 // fit 让窗口跟着字变宽变窄。正看着「通用」，多半是刚点了某一档，那一档要留在鼠标底下：
 // 它离右边多远算得出来，变了多少，右边就让出多少。别的时候左边不动。

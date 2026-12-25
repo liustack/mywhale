@@ -14995,7 +14995,7 @@ func (msgs Messages) UpdateFailed() string {
 	return Catalog.Format(msgs.locale, "updateFailed", nil)
 }
 
-// UpdateWaitThen says "{busy}. mywhale restarts after that"
+// UpdateWaitThen says "mywhale restarts after this: {busy}"
 // in the language the app shows.
 //
 // Message, and tooltip of the pill in the toolbar. busy is one of the
@@ -15004,7 +15004,7 @@ func UpdateWaitThen(busy string) string {
 	return Catalog.Say("updateWaitThen", map[string]any{"busy": busy})
 }
 
-// UpdateWaitThen says "{busy}. mywhale restarts after that"
+// UpdateWaitThen says "mywhale restarts after this: {busy}"
 // in the language of msgs.
 //
 // Message, and tooltip of the pill in the toolbar. busy is one of the
@@ -15365,7 +15365,7 @@ func (msgs Messages) UpdateBrokenDetail(folder string) string {
 	return Catalog.Format(msgs.locale, "updateBrokenDetail", map[string]any{"folder": folder})
 }
 
-// UpdateUndone says "You’re back on the version before"
+// UpdateUndone says "You’re back on the earlier version"
 // in the language the app shows.
 //
 // Title of a dialog.
@@ -15373,7 +15373,7 @@ func UpdateUndone() string {
 	return Catalog.Say("updateUndone", nil)
 }
 
-// UpdateUndone says "You’re back on the version before"
+// UpdateUndone says "You’re back on the earlier version"
 // in the language of msgs.
 //
 // Title of a dialog.
@@ -15381,7 +15381,7 @@ func (msgs Messages) UpdateUndone() string {
 	return Catalog.Format(msgs.locale, "updateUndone", nil)
 }
 
-// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the version before was put back. Your chats and memories are all here."
+// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
 // in the language the app shows.
 //
 // Body of that dialog.
@@ -15389,7 +15389,7 @@ func UpdateUndoneDetail(version string) string {
 	return Catalog.Say("updateUndoneDetail", map[string]any{"version": version})
 }
 
-// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the version before was put back. Your chats and memories are all here."
+// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
 // in the language of msgs.
 //
 // Body of that dialog.
@@ -15621,7 +15621,7 @@ func (msgs Messages) HealthSignedOutShort() string {
 	return Catalog.Format(msgs.locale, "healthSignedOutShort", nil)
 }
 
-// HealthSignedOut says "Sign in to DeepSeek Harness, and your whales go on working."
+// HealthSignedOut says "Sign in to DeepSeek Harness, and your whales will carry on."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -15629,7 +15629,7 @@ func HealthSignedOut() string {
 	return Catalog.Say("healthSignedOut", nil)
 }
 
-// HealthSignedOut says "Sign in to DeepSeek Harness, and your whales go on working."
+// HealthSignedOut says "Sign in to DeepSeek Harness, and your whales will carry on."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -15701,7 +15701,7 @@ func (msgs Messages) HealthNoCreditShort() string {
 	return Catalog.Format(msgs.locale, "healthNoCreditShort", nil)
 }
 
-// HealthNoCredit says "Your DeepSeek credit is used up. Top up, and your whales go on working."
+// HealthNoCredit says "Your DeepSeek credit is used up. Top up, and your whales will carry on."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -15709,7 +15709,7 @@ func HealthNoCredit() string {
 	return Catalog.Say("healthNoCredit", nil)
 }
 
-// HealthNoCredit says "Your DeepSeek credit is used up. Top up, and your whales go on working."
+// HealthNoCredit says "Your DeepSeek credit is used up. Top up, and your whales will carry on."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -15813,7 +15813,7 @@ func (msgs Messages) HealthTooManyShort() string {
 	return Catalog.Format(msgs.locale, "healthTooManyShort", nil)
 }
 
-// HealthTooMany says "Too many requests at once. DeepSeek asks to wait a little, then try again."
+// HealthTooMany says "Too many requests at once. DeepSeek asks you to wait a little, then try again."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -15821,7 +15821,7 @@ func HealthTooMany() string {
 	return Catalog.Say("healthTooMany", nil)
 }
 
-// HealthTooMany says "Too many requests at once. DeepSeek asks to wait a little, then try again."
+// HealthTooMany says "Too many requests at once. DeepSeek asks you to wait a little, then try again."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -15989,7 +15989,7 @@ func (msgs Messages) HealthNoSkillShort() string {
 	return Catalog.Format(msgs.locale, "healthNoSkillShort", nil)
 }
 
-// HealthNoSkill says "A skill that’s on didn’t reach it, so it won’t follow that one for now."
+// HealthNoSkill says "It didn’t get one of its skills, so it won’t follow that one for now."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -15997,7 +15997,7 @@ func HealthNoSkill() string {
 	return Catalog.Say("healthNoSkill", nil)
 }
 
-// HealthNoSkill says "A skill that’s on didn’t reach it, so it won’t follow that one for now."
+// HealthNoSkill says "It didn’t get one of its skills, so it won’t follow that one for now."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -16021,7 +16021,7 @@ func (msgs Messages) HealthNoConnectorShort() string {
 	return Catalog.Format(msgs.locale, "healthNoConnectorShort", nil)
 }
 
-// HealthNoConnector says "A connector that’s on can’t connect. Everything else works."
+// HealthNoConnector says "One of its connectors can’t connect. Everything else works."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -16029,7 +16029,7 @@ func HealthNoConnector() string {
 	return Catalog.Say("healthNoConnector", nil)
 }
 
-// HealthNoConnector says "A connector that’s on can’t connect. Everything else works."
+// HealthNoConnector says "One of its connectors can’t connect. Everything else works."
 // in the language of msgs.
 //
 // Line over the message field.
