@@ -232,7 +232,7 @@ func dot(k Whale) mark {
 	switch {
 	case k.Waiting > 0:
 		return waits
-	case k.Unread > 0 || k.State == Done:
+	case k.Unread+k.Aside.Unread > 0 || k.State == Done:
 		return unread
 	}
 	return none
@@ -246,6 +246,9 @@ func (r *Roster) Describe(k Whale) string {
 	}
 	if k.Unread > 0 {
 		out += "，" + strconv.Itoa(k.Unread) + " 条没看"
+	}
+	if k.Aside.Unread > 0 {
+		out += "，消息串里 " + strconv.Itoa(k.Aside.Unread) + " 条没看"
 	}
 	if line, _ := r.under(k); line != "" && line != StateName(k.State) {
 		out += "。" + line

@@ -90,36 +90,55 @@ func (v *Stage) under(t *Thread, l *line) {
 	})
 }
 
-// Peek 是一串露出来的那一行里的东西，主对话里和右栏里都这么写。
+// Peek 是一串露在主对话里的那一行里的东西。
 func Peek(side func() Side) {
-	mark := func() string {
-		switch sd := side(); {
-		case sd.Waiting:
-			return "等"
-		case sd.Pace == Stopping:
-			return "停"
-		case sd.Pace == Busy:
-			return "忙"
-		}
-		return ""
-	}
 	ui.Box().Style(s.Size(theme.IconBar.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-		ui.DynamicOn(mark, func(m string) {
-			switch m {
-			case "停":
-				kit.Winding(theme.IconNote.Size, theme.Secondary)
-			case "忙":
-				kit.Pulse(theme.IconNote.Size, theme.Accent)
-			case "等":
-				kit.Icon(kit.Thread, theme.IconNote, theme.Waiting)
-			default:
+		ui.DynamicOn(func() string { return sign(side()) }, func(m string) {
+			if m == "" {
 				kit.Icon(kit.Thread, theme.IconNote, theme.Secondary)
+				return
 			}
+			signed(m)
 		})
 	})
 	ui.Text(func() string { return kit.Count1(side().Replies) + " 条回复" }).Style(theme.Body, theme.Figures, theme.OneLine, s.Shrink(0))
 	ui.Text(func() string { return gist(side()) }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
 	ui.Show(func() bool { return side().Unread > 0 }, func() { kit.Dot(func() s.Color { return theme.Unseen }) })
+}
+
+// Peep 是一串列在右栏里的第二行：在忙、在停、等你的先给个记号，再是那一句，没看的带蓝点。
+func Peep(sd Side) {
+	if m := sign(sd); m != "" {
+		signed(m)
+	}
+	ui.Text(gist(sd)).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0))
+	if sd.Unread > 0 {
+		kit.Dot(func() s.Color { return theme.Unseen })
+	}
+}
+
+// sign 是一串此刻要不要先给个记号：等你、在停、在忙，闲着就是空的。
+func sign(sd Side) string {
+	switch {
+	case sd.Waiting:
+		return "等"
+	case sd.Pace == Stopping:
+		return "停"
+	case sd.Pace == Busy:
+		return "忙"
+	}
+	return ""
+}
+
+func signed(m string) {
+	switch m {
+	case "停":
+		kit.Winding(theme.IconNote.Size, theme.Secondary)
+	case "忙":
+		kit.Pulse(theme.IconNote.Size, theme.Accent)
+	case "等":
+		kit.Icon(kit.Thread, theme.IconNote, theme.Waiting)
+	}
 }
 
 // gist 是一串此刻最该知道的一句：等你，在做什么，或者最后说了什么。
