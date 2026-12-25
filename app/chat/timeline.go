@@ -214,7 +214,11 @@ func (v *Stage) unproven(t *Thread, l *line) *ui.Signal[[]artifacts.File] {
 
 func (v *Stage) dateline(l *line) {
 	at := l.entry.Peek().At
-	ui.Row().Style(s.Justify(s.Center), s.Padding(theme.LG, 0, theme.LG, 0)).Children(func() {
+	above := theme.LG
+	if v.from != nil && l.prev.Peek() == nil { // 右栏里的一页，头底下已经淡出去一截了
+		above = theme.XS
+	}
+	ui.Row().Style(s.Justify(s.Center), s.Padding(above, 0, theme.LG, 0)).Children(func() {
 		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Note, theme.Figures).Unselectable()
 	})
 }

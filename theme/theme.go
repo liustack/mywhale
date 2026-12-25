@@ -482,3 +482,6 @@ func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody
 
 // Parked 是列表里选中的一行，键盘在别处的时候。和窗口退到后面时是同一个灰。
 var Parked = resting
+
+// Veil 是窄窗口里一栏盖上来时，底下的对话暗下去多少。比小窗口后面的 Scrim 浅，看得出退到后面了，字还读得了。
+var Veil = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.24))

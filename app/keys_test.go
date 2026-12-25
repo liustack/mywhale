@@ -388,13 +388,21 @@ func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	if d.HasText("译员") {
 		t.Error("再窄就收左栏")
 	}
+	paper := func() uint8 { return d.Image().RGBAAt(8*2, 400*2).R } // 对话边上的空白
+	bright := paper()
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	if !d.HasText("催问邮件.md") {
 		t.Error("窄窗里要看右栏，应当盖上来")
 	}
+	if got := paper(); got >= bright {
+		t.Errorf("右栏盖上来，底下的对话没有暗下去，本来 %d，现在 %d", bright, got)
+	}
 	d.press(0, ui.KeyEscape)
 	if d.HasText("催问邮件.md") {
 		t.Error("Esc 应当把盖上来的右栏收走")
+	}
+	if got := paper(); got != bright {
+		t.Errorf("右栏收走了，对话应当亮回 %d，是 %d", bright, got)
 	}
 	d.Resize(theme.WindowWidth, theme.WindowHeight)
 	d.Advance(time.Second)

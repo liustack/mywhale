@@ -53,6 +53,9 @@ func TestThreadKeepsItsOwnTalk(t *testing.T) {
 	if d.side(t).Unread != 0 {
 		t.Error("打开看着了，还算没看")
 	}
+	if r, ok := d.Find("今天 08:50"); !ok || r.Y < theme.BarHeight+18 || r.Y > theme.BarHeight+22 {
+		t.Errorf("时间应当在头下面 20 的地方，在 %v", r.Y-theme.BarHeight)
+	}
 	d.Type("电池供电的也写上")
 	d.press(0, ui.KeyEnter)
 	es := sv.Threads.Entries(fake.Main, root, 0, 50)

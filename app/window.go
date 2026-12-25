@@ -297,6 +297,7 @@ func (w *Window) View() {
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
+		w.veil(left, right)
 		right.draw(func() {
 			if !w.held.Peek() {
 				w.fold()
@@ -319,6 +320,19 @@ func (w *Window) View() {
 	w.shortcuts()
 	w.digits()
 	w.keepMenu()
+}
+
+// veil 是有一栏盖在对话上时，底下压暗的那一层，跟着栏一起来一起走。胶囊和工具栏在它上面，照样亮着。
+// 点别处收走是栏自己管的，这一层不接鼠标。
+func (w *Window) veil(sides ...*panel) {
+	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Veil), ui.LiveOpacity(func() (on float32) {
+		for _, p := range sides {
+			if !p.fits() {
+				on = max(on, p.at.Get())
+			}
+		}
+		return on
+	}))
 }
 
 // panels 做两边的栏。窗口放不下时先收右栏，再收左栏，再点开就临时盖在对话上。
