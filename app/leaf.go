@@ -104,6 +104,15 @@ func (w *Window) talking() *chat.Thread {
 	return w.threadOf(w.whale.Get())
 }
 
+// typing 是光标在主对话或者开着的那一串的输入框里。这时候按数字打出来的是字，选不了选项。
+func (w *Window) typing() bool {
+	if w.at.Get() == 0 {
+		return false
+	}
+	l := w.leaf.want.Get()
+	return w.threadOf(w.whale.Get()).Typing() || l.kind == asideLeaf && w.asideOf(w.whale.Get(), l.id).Typing()
+}
+
 // asideOf 是一条消息下面的串。写了一半的话在这次开着应用的时候都还在。
 func (w *Window) asideOf(whale, root int64) *chat.Thread {
 	if t := w.leaf.talks[root]; t != nil {

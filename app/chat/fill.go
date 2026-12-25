@@ -25,3 +25,6 @@ func (t *Thread) Fill(text string) {
 	t.field.ReplaceText(0, utf8.RuneCountInString(t.Text.Peek()), text)
 	t.field.Focus()
 }
+
+// Typing 报告光标是不是在这条对话的输入框里。
+func (t *Thread) Typing() bool { return t.typing.Get() }

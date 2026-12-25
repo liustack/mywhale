@@ -120,7 +120,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(at), nil)
 	w.find = newFinder()
 	w.jump = newJump()
-	w.replies.Given = func() { w.home() }
+	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,

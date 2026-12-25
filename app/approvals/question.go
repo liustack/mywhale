@@ -26,6 +26,8 @@ type Replies struct {
 	drafts map[int64]*draft
 	// Given 在你刚答完一个问题时叫，卡片正要收成一行。nil 就不叫。
 	Given func()
+	// Typing 报告光标是不是在旁边的输入框里，在的话选项的数字淡掉。一开始是一直不在。
+	Typing func() bool
 }
 
 type reply struct {
@@ -41,7 +43,7 @@ type draft struct {
 
 // NewReplies 把回答交给 desk，post 把计时到点的事送回界面的协程。
 func NewReplies(desk Desk, post func(func())) *Replies {
-	return &Replies{desk: desk, post: post, held: ui.NewSignalFunc(map[int64]reply{}, nil), stop: map[int64]func() bool{}, drafts: map[int64]*draft{}}
+	return &Replies{desk: desk, post: post, held: ui.NewSignalFunc(map[int64]reply{}, nil), stop: map[int64]func() bool{}, drafts: map[int64]*draft{}, Typing: func() bool { return false }}
 }
 
 func (r *Replies) draft(id int64) *draft {
@@ -216,6 +218,7 @@ func asking(q Question, rs *Replies) {
 			rs.give(q.ID, reply{own: t})
 		}
 	}
+	typing := ui.NewSignal(false)
 	kit.Head("questionmark.bubble", theme.Waiting, q.Ask, nil)
 	kit.Rule(theme.Lead)
 	for i, o := range q.Options {
@@ -224,7 +227,12 @@ func asking(q Question, rs *Replies) {
 			height = theme.Row
 		}
 		number := func() {
-			ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary)).AccessHidden(true)
+			ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
+				if typing.Get() || rs.Typing() { // 光标在字里，按数字打出来的是字
+					return 0
+				}
+				return 1
+			})).AccessHidden(true)
 		}
 		words := func() {
 			kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
@@ -245,7 +253,6 @@ func asking(q Question, rs *Replies) {
 		})
 		kit.Rule(theme.Lead)
 	}
-	typing := ui.NewSignal(false)
 	line := kit.Entry(theme.Row, func() {}, func() {
 		f := ui.TextInput(own).Placeholder("自己写一句").OnSubmit(give).Label("自己写一句").FocusRing(false)
 		f.OnFocus(typing.Set)
