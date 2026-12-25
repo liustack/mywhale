@@ -500,6 +500,32 @@ func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
 	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
+func TestTheLimitDoesNotCutOffAChatThatDshCompacts(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 100, Task: 1000, Run: 100}))
+		w.StartTask(id, "查", func(t *enginetest.Turn) { t.Spend(120, 0, 100, window); t.Done("x") })
+		w.Sleep(time.Minute)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Spend(10, 10, 100, window)
+			t.Say("前半")
+			t.Bill(engine.Used{Input: 50, Output: 5, Compaction: true})
+			t.Pause(time.Second)
+			t.Say("后半")
+		})
+		before, err := w.SpentToday(ctx)
+		w.Must(err)
+		w.Say(id, "聊")
+		w.Sleep(time.Minute)
+		contains(t, "conversation", chat(w, id), "whale done: 后半")
+		after, err := w.SpentToday(ctx)
+		w.Must(err)
+		if n := after.Used - before.Used; n != 55 {
+			t.Errorf("%d more counts as unwatched, want the 55 of the compaction", n)
+		}
+	})
+}
+
 func TestNoNewSessionCanBeHad(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
