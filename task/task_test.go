@@ -442,3 +442,45 @@ func TestDeleteWhale(t *testing.T) {
 		t.Fatalf("evidence rows = %d, want 1", n)
 	}
 }
+
+func TestWhatDoesNotHoldUpTakesTheCheckAway(t *testing.T) {
+	good := task.Evidence{Kind: task.EvidenceCommand, ResultID: 1}
+	for name, bad := range map[string]task.Evidence{
+		"a file that is not there":       {Kind: task.EvidenceFile, Path: "/w/none"},
+		"a file from before":             {Kind: task.EvidenceFile, Path: "/w/old"},
+		"output nobody finds in the log": {Kind: task.EvidenceCommand, Excerpt: "42 passed"},
+	} {
+		s, c := open(t)
+		files(s, map[string]time.Time{"/w/old": c.t.Add(-time.Hour)})
+		k := create(t, s, 1)
+		got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{good, bad})
+		if err != nil || got.Phase != task.Claimed || !got.Evidence[0].Verified || got.Evidence[1].Verified {
+			t.Errorf("%s: %s %+v, %v", name, got.Phase, got.Evidence, err)
+		}
+	}
+}
+
+func TestWhatTheEngineAddsToATask(t *testing.T) {
+	s, _ := open(t)
+	k, err := s.Create(ctx, task.New{WhaleID: 1, Origin: task.Origin{HandoffID: 4}, TokenLimit: 100})
+	if err != nil || k.Origin.HandoffID != 4 {
+		t.Fatalf("got %+v, %v", k, err)
+	}
+	if err := s.Place(ctx, k.ID, 12, "/w/7"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetNote(ctx, k.ID, "half way"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTokenLimit(ctx, k.ID, 500); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Get(ctx, k.ID); err != nil || got.CardID != 12 || got.WorkDir != "/w/7" || got.Note != "half way" || got.TokenLimit != 500 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	for _, err := range []error{s.Place(ctx, 99, 1, "/"), s.SetNote(ctx, 99, ""), s.SetTokenLimit(ctx, 99, 1)} {
+		if !errors.Is(err, task.ErrNotFound) {
+			t.Errorf("a task that is not there: %v", err)
+		}
+	}
+}

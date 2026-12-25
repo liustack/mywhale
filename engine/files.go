@@ -1,0 +1,101 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"mime"
+	"os"
+	"path/filepath"
+
+	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+type (
+	// Artifact is a file a whale handed over.
+	Artifact = artifact.Artifact
+	// ArtifactGroups are the files of a whale by when it handed them over.
+	ArtifactGroups = artifact.Groups
+	FileState      = artifact.FileState
+)
+
+const (
+	FilePresent = artifact.FilePresent
+	FileMissing = artifact.FileMissing
+	FileUnknown = artifact.FileUnknown
+)
+
+// File is one file on a card.
+type File struct {
+	Path   string    `json:"path"`
+	Name   string    `json:"name"`
+	Type   string    `json:"type"` // MIME
+	Size   int64     `json:"size"`
+	TaskID int64     `json:"task_id,omitempty"` // the long task it is from
+	File   FileState `json:"-"`                 // as it is now
+}
+
+// Artifacts lists the files a whale handed over.
+func (e *Engine) Artifacts(ctx context.Context, whaleID int64) (ArtifactGroups, error) {
+	return e.artifacts.List(ctx, whaleID, e.cfg.Location)
+}
+
+// SearchArtifacts finds them by a part of their name, the newest first.
+func (e *Engine) SearchArtifacts(ctx context.Context, whaleID int64, query string) ([]Artifact, error) {
+	return e.artifacts.Search(ctx, whaleID, query)
+}
+
+func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) error {
+	at, err := b.e.locate(ctx, c, "present")
+	if err != nil {
+		return err
+	}
+	files := make([]File, len(d.Paths))
+	for i, path := range d.Paths {
+		info, err := os.Stat(path)
+		if err != nil {
+			return refuse("There is no file %s that can be read. Nothing was shown. Check the paths and call it again.", path)
+		}
+		if !info.Mode().IsRegular() {
+			return refuse("%s is not a file. Nothing was shown. Give the files themselves.", path)
+		}
+		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task}
+	}
+	data, err := json.Marshal(files)
+	if err != nil {
+		return err
+	}
+	main, err := b.e.conversation(c.WhaleID)
+	if err != nil {
+		return err
+	}
+	return main.call(ctx, func() error {
+		id, ok := main.add(whale.NewMessage{Kind: whale.KindFile, Body: d.Note, Data: data})
+		if !ok {
+			return errors.New("engine: the card of the files could not be saved")
+		}
+		main.unseen = true
+		main.publish()
+		for _, f := range files {
+			if _, err := b.e.artifacts.Register(b.e.ctx, artifact.New{
+				WhaleID: c.WhaleID, TaskID: at.task, MessageID: id, Path: f.Path, Name: f.Name, Type: f.Type, Size: f.Size,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func fileState(path string) FileState {
+	switch _, err := os.Stat(path); {
+	case err == nil:
+		return FilePresent
+	case errors.Is(err, os.ErrNotExist):
+		return FileMissing
+	}
+	return FileUnknown
+}

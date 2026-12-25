@@ -10,9 +10,15 @@ import (
 // from many goroutines. Every call honours its context.
 type Harness interface {
 	// Start brings dsh up with this setup, in place of the process that runs,
-	// and returns once it is ready and has passed its own check: all parts
-	// loaded, the tools are the expected ones, the version is known, nothing
-	// is uploaded. A problem the user can act on comes back as a *StartError.
+	// and returns once it is ready: the version is known, all parts are loaded,
+	// the login is there. A problem the user can act on comes back as a
+	// *StartError.
+	//
+	// What the model is shown and whether a session log is uploaded only show
+	// with the first call of the model, so a good Start says nothing of either.
+	// A whale with the wrong tools then fails with WhaleBroken, and an upload is
+	// Gone, after which every Start gives LogUploaded.
+	//
 	// Sessions of the process before must be resumed. Once Start returns, no
 	// signal of an earlier process follows, and replacing one is not Gone.
 	Start(ctx context.Context, s Setup) error
@@ -22,18 +28,27 @@ type Harness interface {
 	// the same channel, and the engine never stops reading it.
 	Signals() <-chan Signal
 
-	// NewSession opens a session with a preset, working in dir.
+	// NewSession opens a session with a preset, working in dir. That is the
+	// Dir of the preset for the chat, and a folder below it for a long task:
+	// elsewhere dsh would not find what the whale always has in view. A preset
+	// has any number of sessions open at a time, and they do not wait for each
+	// other.
 	NewSession(ctx context.Context, preset, dir string) (session string, err error)
-	// ResumeSession opens a session of an earlier process. ErrNoSession says
-	// that it cannot be had back.
+	// ResumeSession opens a session of an earlier process, with the preset and
+	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
-	// Send hands over a message and returns once dsh has taken it. The same
-	// RequestID again is taken without a second message.
+	// CloseSession lets go of an open session at rest. No signal of it follows,
+	// and it can be resumed. ErrNoSession says that it was not open.
+	CloseSession(ctx context.Context, session string) error
+	// Send hands over a message and returns once dsh has taken it. That the
+	// whale got to read it is another matter: MessageRead or MessageDropped
+	// says. The same RequestID again is taken without a second message.
 	Send(ctx context.Context, p Prompt) error
 	// Stop ends the turn under way and every background command of the
-	// session, and sees to it that dsh does not begin a turn over their end.
-	// It returns once they are gone, after the signals saying so, or gives the
-	// names of what it could not end.
+	// session, and throws away the messages the whale has not read. It returns
+	// once all of it is gone, after the signals saying so, or gives the names
+	// of the commands it could not end. dsh may begin a turn over the end of a
+	// command, which Stop ends as well.
 	Stop(ctx context.Context, session string) (left []string, err error)
 	// Compact returns once the session is compacted. Nothing to compact is
 	// not an error.
@@ -59,27 +74,43 @@ var (
 
 // StartError is why dsh cannot be used, in terms the user can act on.
 type StartError struct {
-	Problem Problem // NotInstalled, SignedOut, UnknownVersion or Broken
+	Problem Problem // NotInstalled, SignedOut, UnknownVersion, LogUploaded or Broken
 	Detail  string
 }
+
+// WhaleError is given by every call for a whale that dsh does not run any more
+// or did not from the start, while the others go on. It lasts until dsh is
+// started again. The sessions of the whale are not lost.
+type WhaleError struct{ Detail string }
+
+func (e *WhaleError) Error() string { return "engine: dsh does not run this whale: " + e.Detail }
 
 func (e *StartError) Error() string { return "engine: dsh: " + string(e.Problem) + ": " + e.Detail }
 
 // Setup is all that dsh is configured with.
-type Setup struct{ Presets []Preset }
+type Setup struct {
+	Presets []Preset
+	// Folders are more places whales may write to, by their path without
+	// links. dsh has one list for all of them, whoever a folder was given to.
+	// None of them lies around the folders of the whales, or dsh would not
+	// start.
+	Folders []string
+}
 
 // Preset is one whale in dsh.
 type Preset struct {
 	Name string
 	// Persona is the system prompt, to be taken as written: whatever dsh would
-	// expand in it has to be escaped below this line.
+	// expand in it has to be escaped below this line. A session keeps the one
+	// dsh was started with, so a new one takes a new Start and a new session.
 	Persona    string
 	ToolsURL   string // our MCP server
 	ToolsToken string // this whale's own
 	Permission Permission
-	Dir        string   // where the whale works
-	Folders    []string // more places it may write to
-	Resident   string   // see SetResident
+	Dir        string // where the whale works
+	Resident   string // see SetResident
+
+	whale int64
 }
 
 // Mode is how a message joins what is going on.
@@ -88,8 +119,12 @@ type Mode string
 const (
 	// Queue starts a turn, after the one under way if there is one.
 	Queue Mode = "queue"
-	// Steer is read at the next step of the turn under way. With none, or
-	// when it comes after the last step, it starts one. It is never lost.
+	// Steer is read at the next step of the turn under way. After the last
+	// step the turn goes on for one more, so that it can have two answers. With
+	// no turn under way it starts one.
+	//
+	// A turn that fails leaves behind what it has not read. That is handed over
+	// again and gets a turn of its own.
 	Steer Mode = "steer"
 )
 
@@ -102,11 +137,11 @@ type Prompt struct {
 	Attachments []Attachment
 }
 
-// Answer is what the user said to one question: one of its choices, or words
-// of their own.
+// Answer is what the user said to one question: labels of its choices, words of
+// their own, or both. Only a question with Multi gets more than one.
 type Answer struct {
 	QuestionID string
-	Choice     string
+	Choices    []string
 	Text       string
 }
 
@@ -123,6 +158,13 @@ type (
 	// TurnStarted opens a turn. RequestID is the message it answers, empty
 	// when dsh began it by itself, say because a background command ended.
 	TurnStarted struct{ RequestID string }
+	// MessageRead says that the whale has a message in front of it now. It
+	// comes for each one, right after TurnStarted for those that began the turn
+	// and in the middle of a turn for the others.
+	MessageRead struct{ RequestID string }
+	// MessageDropped says that the whale will not read a message that dsh had
+	// taken: Stop threw it away, or dsh did not get to it.
+	MessageDropped struct{ RequestID, Detail string }
 	// TextGrew is more of the reply.
 	TextGrew struct{ Text string }
 	// TextSettled gives the whole reply of a step once it is written. It
@@ -151,14 +193,18 @@ type (
 		Failure *Failure
 	}
 	// Used is the bill of one model step.
+	//
+	// A call that was stopped or failed has none, and neither has a compaction
+	// that failed.
 	Used struct {
 		Input  int64 // all of it, cached or not
+		Cached int64 // what of it came from the cache, for a small part of the price
 		Output int64
 		// Context is how much of Window the session fills after the step.
 		Context int64
 		Window  int64
 		// Compaction marks the step that wrote the summary of a compaction.
-		// Context and Window do not count then.
+		// Context and Window do not count for it.
 		Compaction bool
 	}
 	// CompactionStarted and CompactionEnded frame a compaction. Ours is one
@@ -184,6 +230,26 @@ type (
 		CallID    string
 		Questions []Question
 	}
+	// AskWithdrawn takes back an approval or the questions of a call: nobody
+	// waits for an answer any more.
+	AskWithdrawn struct{ AskID string }
+	// ApprovalSettled is how an approval ended as far as dsh goes, after Decide
+	// or without it.
+	ApprovalSettled struct {
+		CallID  string
+		Allowed bool
+	}
+	// Retrying says that a step failed and that dsh makes it once more by
+	// itself, for the Attempt-th time of at most Max. There is no bill for the
+	// one that failed.
+	Retrying struct {
+		Problem      Problem // as in Failure
+		Detail       string
+		Attempt, Max int
+	}
+	// ToolsChecked says which tools a whale does without that not every account
+	// has. It comes with the first step of a session, and again after a change.
+	ToolsChecked struct{ Missing []string }
 	// Gone says that the process ended without being asked to. Everything it
 	// had open is over, and nothing more comes from it.
 	Gone struct{ Detail string }
@@ -195,6 +261,7 @@ type Question struct {
 	Header  string
 	Text    string
 	Choices []Choice
+	Multi   bool // takes several of the choices
 }
 
 // Choice is an answer on offer.
@@ -214,11 +281,19 @@ const (
 
 // Failure is why a turn failed.
 type Failure struct {
-	Problem Problem // Offline, OutOfCredit, SignedOut or ModelError
+	// Problem is Offline, OutOfCredit, SignedOut, RateLimited, ServerError,
+	// TooLong, WhaleBroken or ModelError.
+	Problem Problem
 	Detail  string
 }
 
 func (TurnStarted) what()       {}
+func (MessageRead) what()       {}
+func (AskWithdrawn) what()      {}
+func (ApprovalSettled) what()   {}
+func (Retrying) what()          {}
+func (ToolsChecked) what()      {}
+func (MessageDropped) what()    {}
 func (TextGrew) what()          {}
 func (TextSettled) what()       {}
 func (TextDropped) what()       {}

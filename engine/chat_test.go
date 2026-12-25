@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -239,6 +240,41 @@ func TestAMessageTooLateForTheTurnIsAnsweredNext(t *testing.T) {
 	})
 }
 
+func TestAToolTellsHowLongItTook(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			call := t.Call("bash", `{"command":"make"}`)
+			t.Pause(3 * time.Second)
+			t.Return(call, "ok")
+			call = t.Call("bash", rm)
+			t.Pause(time.Second)
+			t.Ask(call, "bash", "清掉旧的产物")
+			t.Pause(2 * time.Second)
+			t.Return(call, "done")
+			t.Call("bash", `{"command":"sleep"}`)
+			t.Hang()
+		})
+		w.Say(id, "编译")
+		w.Sleep(time.Hour)
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		w.Sleep(time.Minute)
+		took := func() (out []time.Duration) {
+			ms, err := w.Messages(ctx, id, 0, 50)
+			w.Must(err)
+			for _, m := range ms {
+				if m.Tool != nil {
+					out = append(out, m.Tool.Took)
+				}
+			}
+			return out
+		}
+		if got := took(); !slices.Equal(got, []time.Duration{3 * time.Second, 2 * time.Second, 0}) {
+			t.Errorf("took %v", got)
+		}
+	})
+}
+
 func TestToolActivityShowsWhileItRuns(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -371,6 +407,11 @@ func TestRewritingTheLastMessage(t *testing.T) {
 		w.Must(err)
 		if fixed.Amends != m.ID {
 			t.Errorf("the new message amends %d, want %d", fixed.Amends, m.ID)
+		}
+		old, err := w.Message(ctx, m.ID)
+		w.Must(err)
+		if old.AmendedBy != fixed.ID {
+			t.Errorf("the old message is amended by %d, want %d", old.AmendedBy, fixed.ID)
 		}
 		got := w.Lines(id)
 		contains(t, "conversation", strings.Join(got, "\n"), "whale stopped: 好的，订周五", "user sent: 订周六的票", "whale done: 改成周六")

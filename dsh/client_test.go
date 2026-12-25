@@ -897,6 +897,28 @@ func TestBrokenWhaleLeavesTheOthersAlone(t *testing.T) {
 	next[dsh.TurnEnded](t, s)
 }
 
+// DeepSeek decides whether an account gets web_search.
+func TestAnOptionalToolMayBeMissing(t *testing.T) {
+	srv := dshtest.New(t)
+	w := plainWhale()
+	w.Tools = append(w.Tools, "web_search")
+	w.Optional = []string{"web_search"}
+	c := startClient(t, srv.Config(w))
+	srv.HideTool("web_search")
+	s := open(t, c, "xiaolan")
+	send(t, s, "在吗")
+	if got, _ := next[dsh.ToolsChecked](t, s); !slices.Equal(got.Missing, []string{"web_search"}) {
+		t.Errorf("checked = %+v", got)
+	}
+	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed || c.WhaleErr("xiaolan") != nil {
+		t.Errorf("end = %+v, %v", end, c.WhaleErr("xiaolan"))
+	}
+	w.Optional = []string{"nothing"}
+	if _, err := srv.Config(w).Patch(); err == nil {
+		t.Error("an optional tool that is not among Tools was taken")
+	}
+}
+
 // Wrong tools only show once a turn runs. The whale then stops for good, its
 // running work included, and the others go on.
 func TestWrongToolsStopTheWhale(t *testing.T) {

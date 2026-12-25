@@ -5,16 +5,27 @@
 // What Harness does follows recordings of dsh 0.3.0-rc.5 through its web entry.
 // A stopped tool call reports a failure before the turn ends, a session has to
 // be resumed after a restart, a message during a turn is read at the next step.
+//
+// Where the two differ it is the stricter one. There is no bill for a call that
+// was stopped or failed, a failed turn leaves messages unread, and Stop throws
+// them away. Folders around those of the whales keep it from starting, and a
+// session has to be in the folder of its whale. TestRealEngine in package
+// dsh/harness has the engine run on the real one.
 package enginetest
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,16 +36,26 @@ import (
 	"github.com/liustack/mywhale/engine"
 )
 
-// Disk is what dsh keeps between two processes: its sessions by number, with
-// the preset each was opened with.
+// Disk is what dsh keeps between two processes: its sessions by number.
 type Disk struct {
 	mu       sync.Mutex
-	sessions map[string]string
-	taken    map[string]bool // requests, by session and number
+	sessions map[string]place
+	taken    map[string]bool  // requests, by session and number
+	tasks    map[string]int64 // session to the long task it is told it does
+	unread   map[string][]engine.Prompt
 	last     int
 }
 
-func NewDisk() *Disk { return &Disk{sessions: map[string]string{}, taken: map[string]bool{}} }
+// place is what a session was opened with. aside is one that does not work
+// where its whale lives, which makes it a long task.
+type place struct {
+	preset, dir string
+	aside       bool
+}
+
+func NewDisk() *Disk {
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}}
+}
 
 // Forget loses a session, so that it cannot be resumed.
 func (d *Disk) Forget(session string) {
@@ -44,8 +65,9 @@ func (d *Disk) Forget(session string) {
 }
 
 // Scene is what the whale does with one message. When it returns the turn is
-// complete. It must only call methods of its Turn, which do not come back once
-// the turn is over.
+// complete, unless a message came in the meantime that it did not read: then
+// the same turn goes on with the next scene. It must only call methods of its
+// Turn, which do not come back once the turn is over.
 type Scene func(t *Turn)
 
 // Harness is a dsh that plays scenes. It fails the test when it is called in a
@@ -58,15 +80,20 @@ type Harness struct {
 
 	mu       sync.Mutex
 	up       bool
+	died     chan struct{} // closed when it goes down
 	starting bool
 	closed   bool
 	setup    engine.Setup
 	resident map[string]string
 	open     map[string]*session
 	scenes   map[string][]Scene // by preset
+	tasks    map[string][]Scene // the same for long tasks
 	tidy     Scene
 	asks     map[string]*asked
 	lastAsk  int
+	sick     map[string]string // presets that will not make it through a turn, and why
+	dead     map[string]string // those dsh does not run any more
+	uploaded bool
 	starts   []engine.Setup
 	prompts  []engine.Prompt
 	stops    int
@@ -78,37 +105,49 @@ type Harness struct {
 
 // Faults makes calls go wrong. The zero value has everything work.
 type Faults struct {
-	Start      []error       // for the next starts, one each
-	Send       []error       // for the next messages, before they are taken
-	SendLost   []error       // for the next messages, after they are taken
-	NewSession []error       // for the next new sessions
-	Decide     error         // for every decision
-	Compact    error         // for every compaction
-	SendHangs  bool          // until the context ends
-	StopHangs  bool          // until the context ends
-	StopLeaves []string      // what Stop cannot end
-	StopLags   time.Duration // Stop comes back this long before its signals
-	LostLags   time.Duration // the errors of SendLost come this late
-	TurnLags   time.Duration // a turn begins this long after its message
-	GoneLags   time.Duration // Gone comes this long after a crash
-	NoTools    bool          // the tools are not connected at start
-	FallsOver  int           // so many starts end again before Start is back
+	Start       []error       // for the next starts, one each
+	Send        []error       // for the next messages, before they are taken
+	SendLost    []error       // for the next messages, after they are taken
+	NewSession  []error       // for the next new sessions
+	Resume      []error       // for the next sessions resumed
+	Decide      error         // for every decision
+	Compact     error         // for every compaction
+	SendHangs   bool          // until the context ends, or dsh
+	SendLags    time.Duration // a message is taken this long before Send is back
+	StopHangs   bool          // until the context ends
+	StopLeaves  []string      // what Stop cannot end
+	StopLags    time.Duration // Stop comes back this long before its signals
+	DropsMute   bool          // nothing is said of messages that are thrown away
+	LostLags    time.Duration // the errors of SendLost come this late
+	TurnLags    time.Duration // a turn begins this long after its message
+	GoneLags    time.Duration // Gone comes this long after a crash
+	NoTools     bool          // the tools are not connected at start
+	NoWebSearch bool          // the account does without
+	FallsOver   int           // so many starts end again before Start is back
 }
 
 type session struct {
-	id, preset string
-	turn       *Turn
-	last       *Turn // over, though its last signals may be on their way
-	queued     []engine.Prompt
-	jobs       map[string]string
-	lastJob    int
+	id string
+	place
+	turn    *Turn
+	last    *Turn // over, though its last signals may be on their way
+	queued  []engine.Prompt
+	redone  map[string]bool // handed over again after a turn that failed
+	over    map[string]bool // labels of commands that ended
+	jobs    map[string]string
+	lastJob int
+
+	unsearched *bool // whether web_search was missing when it was last looked at
 }
 
 type asked struct {
 	turn   *Turn
+	call   string
 	allow  chan bool
 	answer chan []engine.Answer
 	done   bool
+
+	questions []engine.Question
 }
 
 // NewHarness makes a dsh that is not running. tools gives the tool server its
@@ -116,20 +155,67 @@ type asked struct {
 func NewHarness(t testing.TB, disk *Disk, tools func() http.Handler) *Harness {
 	return &Harness{
 		t: t, disk: disk, tools: tools, signals: make(chan engine.Signal), resident: map[string]string{},
-		open: map[string]*session{}, scenes: map[string][]Scene{}, asks: map[string]*asked{},
+		open: map[string]*session{}, scenes: map[string][]Scene{}, tasks: map[string][]Scene{}, asks: map[string]*asked{},
+		sick: map[string]string{}, dead: map[string]string{},
 	}
+}
+
+// Sicken gives a whale the wrong tools. dsh finds out when it first calls the
+// model, or already at the start when their server cannot be reached. Starting
+// dsh again does not help before Heal.
+func (h *Harness) Sicken(whaleID int64, why string, fromStart bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if fromStart {
+		why = atStart + why
+	}
+	h.sick[preset(whaleID)] = why
+}
+
+// atStart marks what shows already at the start.
+const atStart = "at the start: "
+
+func (h *Harness) Heal(whaleID int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.sick, preset(whaleID))
+}
+
+// ill gives the error of every call for a whale that dsh does not run. mu is
+// held.
+func (h *Harness) ill(preset string) error {
+	if why := h.dead[preset]; why != "" {
+		return &engine.WhaleError{Detail: why}
+	}
+	return nil
+}
+
+// Upload has dsh send a session log away, which ends it for good.
+func (h *Harness) Upload() {
+	h.mu.Lock()
+	h.uploaded = true
+	h.mu.Unlock()
+	h.Crash()
 }
 
 var _ engine.Harness = (*Harness)(nil)
 
 func preset(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
 
-// Play lines up scenes for the next turns of a whale. A turn without one says
-// "ok".
+// Play lines up scenes for the next turns of a whale's chat. A turn without
+// one says "ok".
 func (h *Harness) Play(whaleID int64, scenes ...Scene) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.scenes[preset(whaleID)] = append(h.scenes[preset(whaleID)], scenes...)
+}
+
+// PlayTask lines up scenes for the next turns of a whale's long tasks. A turn
+// without one closes the task as done, with no evidence.
+func (h *Harness) PlayTask(whaleID int64, scenes ...Scene) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.tasks[preset(whaleID)] = append(h.tasks[preset(whaleID)], scenes...)
 }
 
 // PlayTidy sets the scene for every round of tidying up. The default writes a
@@ -170,13 +256,19 @@ func (h *Harness) Prompts() []engine.Prompt {
 	return slices.Clone(h.prompts)
 }
 
-// Chat gives the messages of a whale other than those for tidying up.
-func (h *Harness) Chat(whaleID int64) []engine.Prompt {
+// Chat gives the messages of a whale's chat other than those for tidying up.
+func (h *Harness) Chat(whaleID int64) []engine.Prompt { return h.told(whaleID, false) }
+
+// TaskChat gives the messages of a whale's long tasks.
+func (h *Harness) TaskChat(whaleID int64) []engine.Prompt { return h.told(whaleID, true) }
+
+func (h *Harness) told(whaleID int64, aside bool) []engine.Prompt {
 	all := h.Prompts()
 	h.disk.mu.Lock()
 	defer h.disk.mu.Unlock()
 	return slices.DeleteFunc(all, func(p engine.Prompt) bool {
-		return p.Text == engine.TidyText || h.disk.sessions[p.Session] != preset(whaleID)
+		s := h.disk.sessions[p.Session]
+		return p.Text == engine.TidyText || s.preset != preset(whaleID) || s.aside != aside
 	})
 }
 
@@ -223,7 +315,18 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	h.starts = append(h.starts, s)
 	h.up = false
 	clear(h.open)
+	clear(h.dead)
 	err := pop(&h.Faults.Start)
+	for _, f := range s.Folders {
+		if real, statErr := filepath.EvalSymlinks(f); statErr != nil {
+			err = statErr
+		} else if slices.ContainsFunc(s.Presets, func(p engine.Preset) bool { return within(p.Dir, real) || within(real, filepath.Dir(p.Dir)) }) {
+			err = &engine.StartError{Problem: engine.Broken, Detail: "a folder around that of a whale: " + f}
+		}
+	}
+	if h.uploaded {
+		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
+	}
 	noTools := h.Faults.NoTools
 	fallsOver := h.Faults.FallsOver > 0
 	if fallsOver {
@@ -239,9 +342,12 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		return ctx.Err()
 	}
 	h.mu.Lock()
-	h.up, h.setup = true, s
+	h.up, h.setup, h.died = true, s, make(chan struct{})
 	for _, p := range s.Presets {
 		h.resident[p.Name] = p.Resident
+		if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
+			h.dead[p.Name] = why
+		}
 	}
 	h.mu.Unlock()
 	if !noTools {
@@ -323,6 +429,9 @@ func (h *Harness) Close(context.Context) error {
 
 // kill ends the process and gives the turns that were running. mu is held.
 func (h *Harness) kill() []*Turn {
+	if h.up {
+		close(h.died)
+	}
 	h.up = false
 	var turns []*Turn
 	for _, s := range h.open {
@@ -363,29 +472,77 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	if !h.up {
 		return "", engine.ErrGone
 	}
+	if err := h.ill(name); err != nil {
+		return "", err
+	}
 	if err := pop(&h.Faults.NewSession); err != nil {
 		return "", err
 	}
-	h.checkPreset(name, dir)
+	at := h.place(name, dir)
 	h.disk.mu.Lock()
 	defer h.disk.mu.Unlock()
 	h.disk.last++
 	id := fmt.Sprintf("session-%d", h.disk.last)
-	h.disk.sessions[id] = name
-	h.open[id] = &session{id: id, preset: name, jobs: map[string]string{}}
+	h.disk.sessions[id] = at
+	h.open[id] = newSession(id, at)
 	return id, nil
 }
 
-func (h *Harness) checkPreset(name, dir string) {
-	for _, p := range h.setup.Presets {
-		if p.Name == name {
-			if p.Dir != dir {
-				h.t.Errorf("dsh: %s works in %s, asked for %s", name, p.Dir, dir)
-			}
-			return
-		}
+func newSession(id string, at place) *session {
+	return &session{id: id, place: at, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
+}
+
+// Dir gives where a session works.
+func (h *Harness) Dir(session string) string {
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	return h.disk.sessions[session].dir
+}
+
+// place checks where a session is to work: outside the folder of its whale it
+// would not find what is always in view.
+func (h *Harness) place(name, dir string) place {
+	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
+	if i < 0 {
+		h.t.Errorf("dsh: no preset %s", name)
+		return place{}
 	}
-	h.t.Errorf("dsh: no preset %s", name)
+	p := h.setup.Presets[i]
+	if !within(dir, p.Dir) {
+		h.t.Errorf("dsh: %s cannot work in %s, outside of %s", name, dir, p.Dir)
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		h.t.Errorf("dsh: %s is to work in %s: %v", name, dir, err)
+	}
+	return place{preset: name, dir: dir, aside: dir != p.Dir}
+}
+
+func (h *Harness) CloseSession(_ context.Context, id string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ErrGone
+	}
+	s := h.open[id]
+	if s == nil {
+		return engine.ErrNoSession
+	}
+	if s.turn != nil || len(s.jobs) > 0 {
+		h.t.Errorf("dsh: %s was closed while it was at work", id)
+	}
+	delete(h.open, id)
+	return nil
+}
+
+// Open gives the sessions that are open.
+func (h *Harness) Open() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Sorted(maps.Keys(h.open))
+}
+
+func within(path, folder string) bool {
+	return path == folder || strings.HasPrefix(path, strings.TrimSuffix(folder, "/")+"/")
 }
 
 func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
@@ -394,32 +551,47 @@ func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
 	if !h.up {
 		return engine.ErrGone
 	}
-	h.checkPreset(name, dir)
+	at := h.place(name, dir)
 	if h.open[id] != nil {
 		h.t.Errorf("dsh: %s is open already", id)
 	}
 	h.disk.mu.Lock()
 	defer h.disk.mu.Unlock()
-	if h.disk.sessions[id] != name {
+	was, ok := h.disk.sessions[id]
+	if !ok {
 		return engine.ErrNoSession
 	}
-	h.open[id] = &session{id: id, preset: name, jobs: map[string]string{}}
+	if err := h.ill(name); err != nil {
+		return err
+	}
+	if err := pop(&h.Faults.Resume); err != nil {
+		return err
+	}
+	if was != at {
+		h.t.Errorf("dsh: %s was made with %+v, resumed with %+v", id, was, at)
+	}
+	h.open[id] = newSession(id, at)
 	return nil
 }
 
 func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 	h.mu.Lock()
-	hangs := h.Faults.SendHangs
+	hangs, lags, died := h.Faults.SendHangs, h.Faults.SendLags, h.died
 	h.mu.Unlock()
 	if hangs {
-		<-ctx.Done()
-		return ctx.Err()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-died:
+			return engine.ErrGone
+		}
 	}
 	lost, err := h.take(p)
 	if lost != nil {
 		time.Sleep(h.lostLags())
 		return lost
 	}
+	time.Sleep(lags)
 	return err
 }
 
@@ -441,6 +613,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 		h.t.Errorf("dsh: message %s to %s, which is not open", p.RequestID, p.Session)
 		return nil, engine.ErrNoSession
 	}
+	if err := h.ill(s.preset); err != nil {
+		return nil, err
+	}
 	if err := pop(&h.Faults.Send); err != nil {
 		return nil, err
 	}
@@ -454,32 +629,98 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 		return lost, nil
 	}
 	h.prompts = append(h.prompts, p)
-	switch {
-	case s.turn == nil:
-		h.begin(s, p, nil)
-	case p.Mode == engine.Steer:
-		s.turn.steers <- p
-	default:
-		s.queued = append(s.queued, p)
+	if t := s.turn; t != nil && p.Mode == engine.Steer && !t.closing {
+		t.join(p)
+		return lost, nil
+	}
+	s.queued = append(s.queued, p)
+	if s.turn == nil {
+		// What a process before this one left unread comes first.
+		h.disk.mu.Lock()
+		s.queued = append(h.disk.unread[s.id], s.queued...)
+		delete(h.disk.unread, s.id)
+		h.disk.mu.Unlock()
+		h.advance(s)
 	}
 	return lost, nil
 }
 
-// begin starts a turn. mu is held.
-func (h *Harness) begin(s *session, p engine.Prompt, scene Scene) {
-	switch {
-	case scene != nil:
-	case p.Text == engine.TidyText:
-		if scene = h.tidy; scene == nil {
-			scene = func(t *Turn) { t.Say("note to self") }
+// advance starts the next turn of a session at rest, if a message waits for
+// one. What was to be read in a turn that is no more joins it. mu is held.
+func (h *Harness) advance(s *session) {
+	i := slices.IndexFunc(s.queued, func(p engine.Prompt) bool { return p.Mode == engine.Queue })
+	if i < 0 {
+		if len(s.queued) == 0 {
+			return
 		}
-	case len(h.scenes[s.preset]) > 0:
-		scene = h.scenes[s.preset][0]
-		h.scenes[s.preset] = h.scenes[s.preset][1:]
-	default:
-		scene = func(t *Turn) { t.Say("ok") }
+		i = 0
 	}
-	t := &Turn{h: h, s: s, Prompt: p, stop: make(chan struct{}), done: make(chan struct{}), steers: make(chan engine.Prompt, 100), over: engine.EndCompleted}
+	opener := s.queued[i]
+	rest := slices.Delete(slices.Clone(s.queued), i, i+1)
+	s.queued = nil
+	var along []engine.Prompt
+	for _, p := range rest {
+		if p.Mode == engine.Steer {
+			along = append(along, p)
+		} else {
+			s.queued = append(s.queued, p)
+		}
+	}
+	h.begin(s, opening{prompt: opener, along: along})
+}
+
+// scene picks what the whale does with a message. mu is held.
+func (h *Harness) scene(s *session, p engine.Prompt) Scene {
+	if m := taskNumber.FindStringSubmatch(p.Text); s.aside && m != nil {
+		h.disk.mu.Lock()
+		h.disk.tasks[s.id], _ = strconv.ParseInt(m[1], 10, 64)
+		h.disk.mu.Unlock()
+	}
+	lined := h.scenes
+	if s.aside {
+		lined = h.tasks
+	}
+	if p.Text == engine.TidyText {
+		if h.tidy != nil {
+			return h.tidy
+		}
+		return func(t *Turn) { t.Say("note to self") }
+	}
+	if next := lined[s.preset]; len(next) > 0 {
+		lined[s.preset] = next[1:]
+		return next[0]
+	}
+	if s.aside {
+		return func(t *Turn) { t.Done("做好了") }
+	}
+	return func(t *Turn) { t.Say("ok") }
+}
+
+// opening is how a turn begins.
+type opening struct {
+	prompt engine.Prompt
+	along  []engine.Prompt // read together with prompt
+	scene  Scene           // nil for the next one lined up
+	over   string          // the command whose end woke dsh
+}
+
+// begin starts a turn. mu is held.
+func (h *Harness) begin(s *session, o opening) *Turn {
+	scene := o.scene
+	if why := h.sick[s.preset]; why != "" {
+		scene = func(t *Turn) { t.Fail(engine.WhaleBroken, why) }
+	}
+	if scene == nil {
+		scene = h.scene(s, o.prompt)
+	}
+	t := &Turn{
+		h: h, s: s, Prompt: o.prompt, stop: make(chan struct{}), done: make(chan struct{}), begun: make(chan struct{}),
+		steers: make(chan engine.Prompt, 100), over: engine.EndCompleted, unread: slices.Clone(o.along),
+	}
+	if o.prompt.RequestID != "" {
+		t.unread = append(t.unread, o.prompt)
+	}
+	first := slices.Clone(t.unread)
 	s.turn = t
 	lag, last := h.Faults.TurnLags, s.last
 	go func() {
@@ -487,20 +728,40 @@ func (h *Harness) begin(s *session, p engine.Prompt, scene Scene) {
 			<-last.done
 		}
 		defer t.finish()
+		if o.over != "" {
+			t.signal(engine.JobEnded{JobID: o.over})
+		}
 		t.Pause(lag)
-		t.signal(engine.TurnStarted{RequestID: p.RequestID})
-		scene(t)
+		t.signal(engine.TurnStarted{RequestID: o.prompt.RequestID})
+		close(t.begun)
+		for _, p := range first {
+			t.read(p)
+		}
+		for scene != nil {
+			scene(t)
+			t.settle()
+			scene = t.more()
+		}
 	}()
+	return t
 }
 
-// Begin has dsh start a turn by itself, as it does when a command in the
-// background ends.
-func (h *Harness) Begin(whaleID int64, scene Scene) {
+// taskNumber finds the number a long task is told that it has.
+var taskNumber = regexp.MustCompile(`long task #(\d+)`)
+
+// Begin has dsh start a turn in a whale's chat by itself, as it does when a
+// command in the background ends.
+func (h *Harness) Begin(whaleID int64, scene Scene) { h.begins(whaleID, false, scene) }
+
+// BeginTask is Begin for a long task of the whale.
+func (h *Harness) BeginTask(whaleID int64, scene Scene) { h.begins(whaleID, true, scene) }
+
+func (h *Harness) begins(whaleID int64, aside bool, scene Scene) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, s := range h.open {
-		if s.preset == preset(whaleID) && s.turn == nil {
-			h.begin(s, engine.Prompt{Session: s.id}, scene)
+		if s.preset == preset(whaleID) && s.aside == aside && s.turn == nil {
+			h.begin(s, opening{prompt: engine.Prompt{Session: s.id}, scene: scene})
 			return
 		}
 	}
@@ -526,13 +787,11 @@ func (h *Harness) Stop(ctx context.Context, id string) ([]string, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
+	left := slices.DeleteFunc(slices.Clone(f.StopLeaves), func(label string) bool { return s.over[label] })
+	// The commands go first, or their end would have the model go on. With no
+	// turn under way it wakes up all the same, and is put down at once.
 	end := func() {
 		h.mu.Lock()
-		t := s.turn
-		if t != nil && t.over == engine.EndCompleted {
-			t.over = engine.EndStopped
-			close(t.stop)
-		}
 		var jobs []string
 		for job, label := range s.jobs {
 			if !slices.Contains(f.StopLeaves, label) {
@@ -540,15 +799,24 @@ func (h *Harness) Stop(ctx context.Context, id string) ([]string, error) {
 			}
 		}
 		h.mu.Unlock()
+		slices.Sort(jobs)
+		for _, job := range jobs {
+			if woken := h.endJob(s, job, (*Turn).Hang); woken != nil {
+				<-woken.begun
+			}
+		}
+		h.mu.Lock()
+		t := s.turn
+		if t != nil && t.over == engine.EndCompleted {
+			t.over = engine.EndStopped
+			close(t.stop)
+		}
 		if t == nil {
 			t = s.last
 		}
+		h.mu.Unlock()
 		if t != nil {
 			<-t.done
-		}
-		slices.Sort(jobs)
-		for _, job := range jobs {
-			h.endJob(s, job)
 		}
 	}
 	h.mu.Unlock()
@@ -557,10 +825,10 @@ func (h *Harness) Stop(ctx context.Context, id string) ([]string, error) {
 			time.Sleep(f.StopLags)
 			end()
 		}()
-		return f.StopLeaves, nil
+		return left, nil
 	}
 	end()
-	return f.StopLeaves, nil
+	return left, nil
 }
 
 func (h *Harness) Compact(_ context.Context, id string) error {
@@ -575,6 +843,10 @@ func (h *Harness) Compact(_ context.Context, id string) error {
 		h.t.Errorf("dsh: compact %s, which is not open or not at rest", id)
 	}
 	err := h.Faults.Compact
+	if ill := h.ill(s.preset); ill != nil {
+		h.mu.Unlock()
+		return ill
+	}
 	h.mu.Unlock()
 	h.signals <- engine.Signal{Session: id, What: engine.CompactionStarted{Ours: true}}
 	time.Sleep(3 * time.Second) // as measured
@@ -614,6 +886,14 @@ func (h *Harness) Answer(_ context.Context, askID string, answers []engine.Answe
 			h.t.Errorf("dsh: %s is an approval", askID)
 			return
 		}
+		for i, one := range answers {
+			if q := a.questions[i]; one.QuestionID != q.ID || len(one.Choices) > 1 && !q.Multi || len(one.Choices) == 0 && one.Text == "" ||
+				slices.ContainsFunc(one.Choices, func(l string) bool {
+					return !slices.ContainsFunc(q.Choices, func(c engine.Choice) bool { return c.Label == l })
+				}) {
+				h.t.Errorf("dsh: %+v does not answer %+v", one, q)
+			}
+		}
 		a.answer <- answers
 	})
 }
@@ -637,14 +917,23 @@ func (h *Harness) settle(askID string, f func(*asked)) error {
 	return nil
 }
 
-func (h *Harness) endJob(s *session, job string) {
+// endJob ends a command. Unless a turn is under way dsh begins one over it.
+func (h *Harness) endJob(s *session, job string, scene Scene) (woken *Turn) {
 	h.mu.Lock()
-	_, there := s.jobs[job]
+	label, there := s.jobs[job]
 	delete(s.jobs, job)
-	h.mu.Unlock()
-	if there {
-		h.signals <- engine.Signal{Session: s.id, What: engine.JobEnded{JobID: job}}
+	s.over[label] = true
+	if !there || !h.up || h.open[s.id] != s {
+		h.mu.Unlock()
+		return nil
 	}
+	if s.turn == nil {
+		defer h.mu.Unlock()
+		return h.begin(s, opening{prompt: engine.Prompt{Session: s.id}, scene: scene, over: job})
+	}
+	h.mu.Unlock()
+	h.signals <- engine.Signal{Session: s.id, What: engine.JobEnded{JobID: job}}
+	return nil
 }
 
 // Turn is one turn being played.
@@ -654,11 +943,71 @@ type Turn struct {
 	Prompt  engine.Prompt // what set it off
 	stop    chan struct{}
 	done    chan struct{}
+	begun   chan struct{}
 	steers  chan engine.Prompt
-	over    engine.End // guarded by h.mu
 	failure *engine.Failure
 	calls   int
 	open    []string // calls that have not ended
+	text    string   // of the step, not settled
+
+	// Guarded by h.mu.
+	over    engine.End
+	unread  []engine.Prompt
+	closing bool // too late to join
+}
+
+// join has the turn read a message at its next step. mu is held.
+func (t *Turn) join(p engine.Prompt) {
+	t.unread = append(t.unread, p)
+	t.steers <- p
+}
+
+// read puts a message in front of the whale. With the call of the model behind
+// it dsh looks at the tools.
+func (t *Turn) read(p engine.Prompt) {
+	t.settle()
+	t.signal(engine.MessageRead{RequestID: p.RequestID})
+	t.checkTools()
+	t.h.mu.Lock()
+	defer t.h.mu.Unlock()
+	t.unread = slices.DeleteFunc(t.unread, func(u engine.Prompt) bool { return u.RequestID == p.RequestID })
+}
+
+func (t *Turn) checkTools() {
+	t.h.mu.Lock()
+	missing := t.h.Faults.NoWebSearch
+	was := t.s.unsearched
+	t.s.unsearched = &missing
+	t.h.mu.Unlock()
+	switch {
+	case was != nil && *was == missing: // nothing new
+	case missing:
+		t.signal(engine.ToolsChecked{Missing: []string{"web_search"}})
+	default:
+		t.signal(engine.ToolsChecked{})
+	}
+}
+
+// more gives the scene for the messages that came after the last step. dsh
+// adds a step to the turn for them.
+func (t *Turn) more() Scene {
+	h := t.h
+	h.mu.Lock()
+	if len(t.unread) == 0 {
+		t.closing = true
+		h.mu.Unlock()
+		return nil
+	}
+	late := slices.Clone(t.unread)
+	h.mu.Unlock()
+	for _, p := range late {
+		<-t.steers
+		t.read(p)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t.Prompt = late[len(late)-1]
+	return h.scene(t.s, t.Prompt)
 }
 
 func (t *Turn) signal(w engine.What) {
@@ -675,37 +1024,84 @@ func (t *Turn) signal(w engine.What) {
 }
 
 func (t *Turn) finish() {
-	h := t.h
+	h, s := t.h, t.s
 	defer close(t.done)
 	h.mu.Lock()
 	up, end := h.up, t.over
+	if t.failure != nil && end == engine.EndCompleted {
+		end = engine.EndFailed
+	} else {
+		t.failure = nil
+	}
 	// Whoever hears of the end finds the session at rest.
-	t.s.turn, t.s.last = nil, t
-	// What came too late to be read gets a turn of its own.
-	for len(t.steers) > 0 && end == engine.EndCompleted {
-		t.s.queued = append(t.s.queued, <-t.steers)
+	s.turn, s.last = nil, t
+	left := append(t.unread, s.queued...)
+	s.queued = nil
+	var dropped []engine.Prompt
+	switch {
+	case !up:
+		h.disk.mu.Lock()
+		h.disk.unread[s.id] = append(h.disk.unread[s.id], left...)
+		h.disk.mu.Unlock()
+		left = nil
+	case end == engine.EndStopped, h.ill(s.preset) != nil:
+		dropped, left = left, nil
+	case end == engine.EndFailed:
+		// They are handed over once more, and no more than once.
+		dropped = slices.DeleteFunc(slices.Clone(left), func(p engine.Prompt) bool { return !s.redone[p.RequestID] })
+		left = slices.DeleteFunc(left, func(p engine.Prompt) bool { return s.redone[p.RequestID] })
+		for _, p := range left {
+			s.redone[p.RequestID] = true
+		}
 	}
-	if up && len(t.s.queued) > 0 {
-		next := t.s.queued[0]
-		t.s.queued = t.s.queued[1:]
-		h.begin(t.s, next, nil)
+	if s.queued = left; end == engine.EndFailed && len(left) > 0 {
+		s.queued = nil
+		next := h.begin(s, opening{prompt: left[0]})
+		for _, p := range left[1:] {
+			next.join(p)
+		}
+	} else if up {
+		h.advance(s)
 	}
-	for _, a := range h.asks {
+	mute := h.Faults.DropsMute
+	var withdrawn []engine.What
+	for id, a := range h.asks {
+		if a.turn == t && !a.done {
+			withdrawn = append(withdrawn, engine.AskWithdrawn{AskID: id})
+			if a.allow != nil {
+				withdrawn = append(withdrawn, engine.ApprovalSettled{CallID: a.call})
+			}
+		}
 		if a.turn == t {
 			a.done = true
 		}
 	}
 	h.mu.Unlock()
-	if up {
-		for _, id := range t.open {
-			h.signals <- engine.Signal{Session: t.s.id, What: engine.ToolEnded{CallID: id, Output: "Error: tool call aborted", Failed: true}}
+	if !up {
+		return
+	}
+	tell := func(w engine.What) { h.signals <- engine.Signal{Session: s.id, What: w} }
+	for _, w := range withdrawn {
+		tell(w)
+	}
+	for _, id := range t.open {
+		tell(engine.ToolEnded{CallID: id, Output: "Error: tool call aborted", Failed: true})
+	}
+	select {
+	case <-t.begun:
+		if end == engine.EndFailed && t.text != "" {
+			tell(engine.TextDropped{})
 		}
-		if t.failure != nil && end == engine.EndCompleted {
-			end = engine.EndFailed
-		} else {
-			t.failure = nil
+		tell(engine.TurnEnded{End: end, Failure: t.failure})
+	default: // it was stopped before it began
+	}
+	for _, p := range dropped {
+		h.disk.mu.Lock()
+		delete(h.disk.taken, s.id+" "+p.RequestID) // it is taken again when it is sent again
+		h.disk.mu.Unlock()
+		if !mute {
+			tell(engine.MessageDropped{RequestID: p.RequestID, Detail: "not read before the turn ended"})
 		}
-		h.signals <- engine.Signal{Session: t.s.id, What: engine.TurnEnded{End: end, Failure: t.failure}}
 	}
 }
 
@@ -727,20 +1123,35 @@ func (t *Turn) Hang() {
 // Say writes the reply piece by piece.
 func (t *Turn) Say(pieces ...string) {
 	for _, p := range pieces {
+		t.text += p
 		t.signal(engine.TextGrew{Text: p})
 	}
 }
 
-// Settle gives the whole reply of the step.
-func (t *Turn) Settle(text string) { t.signal(engine.TextSettled{Text: text}) }
+// Settle gives the whole reply of the step. Without it dsh does so by itself
+// when the step ends.
+func (t *Turn) Settle(text string) {
+	t.text = ""
+	t.signal(engine.TextSettled{Text: text})
+}
+
+func (t *Turn) settle() {
+	if t.text != "" {
+		t.Settle(t.text)
+	}
+}
 
 // Drop takes the reply of the step back.
-func (t *Turn) Drop() { t.signal(engine.TextDropped{}) }
+func (t *Turn) Drop() {
+	t.text = ""
+	t.signal(engine.TextDropped{})
+}
 
 func (t *Turn) Think(text string) { t.signal(engine.ThinkingGrew{Text: text}) }
 
 // Call starts a tool and gives the number of the call.
 func (t *Turn) Call(tool, args string) string {
+	t.settle()
 	t.calls++
 	id := fmt.Sprintf("%s-call-%d", t.Prompt.RequestID, t.calls)
 	t.open = append(t.open, id)
@@ -752,6 +1163,12 @@ func (t *Turn) Call(tool, args string) string {
 func (t *Turn) Return(call, output string) {
 	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
 	t.signal(engine.ToolEnded{CallID: call, Output: output})
+}
+
+// ReturnFailed ends a call that did not work.
+func (t *Turn) ReturnFailed(call, output string) {
+	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
+	t.signal(engine.ToolEnded{CallID: call, Output: output, Failed: true})
 }
 
 // Use is a whole call to a tool of dsh.
@@ -767,6 +1184,24 @@ func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bo
 	answer, refused = t.h.CallTool(t.s.preset, tool, args)
 	t.Return(call, answer)
 	return answer, refused
+}
+
+// Task gives the number of the long task the turn is in.
+func (t *Turn) Task() int64 {
+	t.h.disk.mu.Lock()
+	defer t.h.disk.mu.Unlock()
+	return t.h.disk.tasks[t.s.id]
+}
+
+// Dir is where the session works.
+func (t *Turn) Dir() string { return t.s.dir }
+
+// Done closes the long task, with evidence as task_finish takes it.
+func (t *Turn) Done(summary string, evidence ...map[string]any) (answer string, refused bool) {
+	if evidence == nil {
+		evidence = []map[string]any{}
+	}
+	return t.Ours("task_finish", map[string]any{"task_id": t.Task(), "summary": summary, "evidence": evidence})
 }
 
 // CallTool calls a tool of the application as a preset, outside any turn.
@@ -806,7 +1241,39 @@ func (t *Turn) ask(a *asked) string {
 
 // Ask holds a call until the user approves or refuses it.
 func (t *Turn) Ask(call, tool, reason string) bool {
-	a := &asked{allow: make(chan bool, 1)}
+	yes := t.askUser(call, tool, reason)
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: yes})
+	return yes
+}
+
+// Defy is an Ask after which dsh does the opposite of what it was told.
+func (t *Turn) Defy(call, tool, reason string) {
+	yes := t.askUser(call, tool, reason)
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: !yes})
+}
+
+// Preempt is an Ask that is settled before the user gets to it.
+func (t *Turn) Preempt(call, tool, reason string, allowed bool) {
+	id := t.ask(&asked{call: call, allow: make(chan bool, 1), done: true})
+	t.signal(engine.ApprovalAsked{AskID: id, Tool: tool, CallID: call, Reason: reason})
+	t.signal(engine.AskWithdrawn{AskID: id})
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: allowed})
+	if !allowed {
+		t.Return(call, "Error: not allowed")
+	}
+}
+
+// Withdraw asks questions and takes them back.
+func (t *Turn) Withdraw(qs ...engine.Question) {
+	call := t.Call("ask_user_question", "{}")
+	id := t.ask(&asked{call: call, answer: make(chan []engine.Answer, 1), questions: qs, done: true})
+	t.signal(engine.QuestionAsked{AskID: id, CallID: call, Questions: qs})
+	t.signal(engine.AskWithdrawn{AskID: id})
+	t.Return(call, "Error: taken back")
+}
+
+func (t *Turn) askUser(call, tool, reason string) bool {
+	a := &asked{call: call, allow: make(chan bool, 1)}
 	t.signal(engine.ApprovalAsked{AskID: t.ask(a), Tool: tool, CallID: call, Reason: reason})
 	select {
 	case yes := <-a.allow:
@@ -832,7 +1299,7 @@ func (t *Turn) Do(tool, args, reason string) bool {
 // Question asks the user and waits. Nil means that they did not want to answer.
 func (t *Turn) Question(qs ...engine.Question) []engine.Answer {
 	call := t.Call("ask_user_question", "{}")
-	a := &asked{answer: make(chan []engine.Answer, 1)}
+	a := &asked{call: call, answer: make(chan []engine.Answer, 1), questions: qs}
 	t.signal(engine.QuestionAsked{AskID: t.ask(a), CallID: call, Questions: qs})
 	select {
 	case answers := <-a.answer:
@@ -848,6 +1315,7 @@ func (t *Turn) Question(qs ...engine.Question) []engine.Answer {
 func (t *Turn) Steered() engine.Prompt {
 	select {
 	case p := <-t.steers:
+		t.read(p)
 		return p
 	case <-t.stop:
 		runtime.Goexit()
@@ -857,22 +1325,31 @@ func (t *Turn) Steered() engine.Prompt {
 
 // Spend reports a step. context is how full the session is, of window.
 func (t *Turn) Spend(input, output, context, window int64) {
-	t.signal(engine.Used{Input: input, Output: output, Context: context, Window: window})
+	t.Bill(engine.Used{Input: input, Output: output, Context: context, Window: window})
+}
+
+// Bill reports a step.
+func (t *Turn) Bill(u engine.Used) {
+	t.settle()
+	t.signal(u)
 }
 
 // Compact has dsh compact by itself.
 func (t *Turn) Compact() {
+	t.settle()
 	t.signal(engine.CompactionStarted{})
 	t.signal(engine.CompactionEnded{})
 }
 
 // FailToCompact has dsh try to compact by itself.
 func (t *Turn) FailToCompact() {
+	t.settle()
 	t.signal(engine.CompactionStarted{})
 	t.signal(engine.CompactionEnded{Failed: true})
 }
 
-// Job leaves a command running. end is for the test to end it.
+// Job leaves a command running. end is for the test to end it, over which dsh
+// begins a turn when none is under way.
 func (t *Turn) Job(label string) (end func()) {
 	h := t.h
 	h.mu.Lock()
@@ -881,11 +1358,26 @@ func (t *Turn) Job(label string) (end func()) {
 	t.s.jobs[id] = label
 	h.mu.Unlock()
 	t.signal(engine.JobStarted{JobID: id, Label: label})
-	return func() { h.endJob(t.s, id) }
+	return func() { h.endJob(t.s, id, nil) }
 }
 
-// Fail ends the turn with an error.
+// Retry has a call of the model fail that dsh makes once more by itself.
+func (t *Turn) Retry(p engine.Problem, detail string, attempt, max int) {
+	if t.text != "" {
+		t.text = ""
+		t.signal(engine.TextDropped{})
+	}
+	t.signal(engine.Retrying{Problem: p, Detail: detail, Attempt: attempt, Max: max})
+}
+
+// Fail ends the turn with an error. With WhaleBroken dsh does not run the whale
+// any more.
 func (t *Turn) Fail(p engine.Problem, detail string) {
+	if p == engine.WhaleBroken {
+		t.h.mu.Lock()
+		t.h.dead[t.s.preset] = detail
+		t.h.mu.Unlock()
+	}
 	t.failure = &engine.Failure{Problem: p, Detail: detail}
 	runtime.Goexit()
 }

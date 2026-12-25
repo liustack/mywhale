@@ -99,7 +99,7 @@ func (d *demo) act(id int64, t *enginetest.Turn) {
 			speak(t, "好，那我先按一屏写。")
 			return
 		}
-		speak(t, "好，就"+got[0].Choice+got[0].Text+"。")
+		speak(t, "好，就"+strings.Join(got[0].Choices, "、")+got[0].Text+"。")
 	case first || has("写"):
 		speak(t, "收到。我先看看这里有什么。")
 		t.Use("bash", `{"command":"ls","description":"看看文件夹里有什么"}`, "")

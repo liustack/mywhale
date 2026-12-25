@@ -117,3 +117,57 @@ func TestDeleteWhaleRemovesSegmentsAndDraft(t *testing.T) {
 		t.Fatalf("%d drafts left, want 1", drafts)
 	}
 }
+
+func TestAHandoffIsKeptBeforeTheSessionEnds(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	text, at, err := s.LastHandoff(ctx, w.ID)
+	must(t, err)
+	if text != "" || !at.IsZero() {
+		t.Fatalf("a new whale has the handoff %q of %s", text, at)
+	}
+	g, err := s.OpenSegment(ctx, w.ID, 0, "one", 0)
+	must(t, err)
+	must(t, s.SaveHandoff(ctx, g.ID, "first"))
+	must(t, s.SaveHandoff(ctx, g.ID, "second"))
+	if text, at, err = s.LastHandoff(ctx, w.ID); err != nil || text != "second" || at.IsZero() {
+		t.Fatalf("handoff %q of %s, %v", text, at, err)
+	}
+	// Ending without a new one keeps it, and a session without one hides nothing.
+	must(t, s.EndSegment(ctx, g.ID, "too old", ""))
+	next, err := s.OpenSegment(ctx, w.ID, 0, "two", 0)
+	must(t, err)
+	k, err := s.OpenSegment(ctx, w.ID, 9, "task", 0)
+	must(t, err)
+	must(t, s.SaveHandoff(ctx, k.ID, "of a long task"))
+	if text, _, err = s.LastHandoff(ctx, w.ID); err != nil || text != "second" {
+		t.Fatalf("handoff %q, %v", text, err)
+	}
+	must(t, s.EndSegment(ctx, next.ID, "too old", "third"))
+	if text, _, err = s.LastHandoff(ctx, w.ID); err != nil || text != "third" {
+		t.Fatalf("handoff %q, %v", text, err)
+	}
+	wantErr(t, s.SaveHandoff(ctx, next.ID, "late"), whale.ErrSegmentEnded)
+}
+
+func TestTheSessionOfALongTaskIsFound(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	_, ok, err := s.TaskSegment(ctx, 9)
+	must(t, err)
+	if ok {
+		t.Fatal("a long task that never began has a session")
+	}
+	first, err := s.OpenSegment(ctx, w.ID, 9, "one", 0)
+	must(t, err)
+	must(t, s.EndSegment(ctx, first.ID, "lost", ""))
+	second, err := s.OpenSegment(ctx, w.ID, 9, "two", 0)
+	must(t, err)
+	if g, ok, err := s.TaskSegment(ctx, 9); err != nil || !ok || g.ID != second.ID {
+		t.Fatalf("got %+v %v %v", g, ok, err)
+	}
+	must(t, s.EndSegment(ctx, second.ID, "over", ""))
+	if _, ok, err := s.TaskSegment(ctx, 9); err != nil || ok {
+		t.Fatalf("an ended session is given: %v", err)
+	}
+}

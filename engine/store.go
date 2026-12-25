@@ -57,25 +57,52 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		ended_at INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX engine_tidy_whale ON engine_tidy (whale_id, id)`,
+}}, {ID: "engine/0002-homes", Stmts: []string{
+	// The handoff is kept with the session it is from, and the changes of a
+	// round are found by its batch.
+	`ALTER TABLE engine_whale DROP COLUMN handoff`,
+	`ALTER TABLE engine_whale DROP COLUMN handoff_at`,
+	`ALTER TABLE engine_tidy DROP COLUMN after_change`,
+}}, {ID: "engine/0003-settings", Stmts: []string{
+	`CREATE TABLE engine_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+}}, {ID: "engine/0004-news", Stmts: []string{
+	// What the whale has to be told with the next message of the user. outside
+	// says that some of the text may come from a page or a file.
+	`CREATE TABLE engine_news (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		text TEXT NOT NULL,
+		outside INTEGER NOT NULL
+	)`,
+	`CREATE INDEX engine_news_whale ON engine_news (whale_id, id)`,
+}}, {ID: "engine/0005-handoffs", Stmts: []string{
+	// Requests of one whale to another. data is the Handoff.
+	`CREATE TABLE engine_handoff (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		from_whale INTEGER NOT NULL,
+		to_whale INTEGER NOT NULL,
+		parent INTEGER NOT NULL,
+		root INTEGER NOT NULL,
+		depth INTEGER NOT NULL,
+		outside INTEGER NOT NULL,
+		status TEXT NOT NULL,
+		data TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX engine_handoff_status ON engine_handoff (status)`,
+	`CREATE INDEX engine_handoff_root ON engine_handoff (root)`,
 }}}
 
 type store struct{ d *sql.DB }
 
 // progress is a row of engine_whale.
-type progress struct {
-	told, shown int64
-	handoff     string
-	handoffAt   time.Time
-}
+type progress struct{ told, shown int64 }
 
 func (s store) progress(ctx context.Context, whaleID int64) (p progress, ok bool, err error) {
-	var at int64
-	err = s.d.QueryRowContext(ctx, `SELECT told, shown, handoff, handoff_at FROM engine_whale WHERE whale_id = ?`, whaleID).
-		Scan(&p.told, &p.shown, &p.handoff, &at)
+	err = s.d.QueryRowContext(ctx, `SELECT told, shown FROM engine_whale WHERE whale_id = ?`, whaleID).Scan(&p.told, &p.shown)
 	if errors.Is(err, sql.ErrNoRows) {
 		return progress{}, false, nil
 	}
-	p.handoffAt = time.UnixMilli(at)
 	return p, err == nil, err
 }
 
@@ -116,6 +143,40 @@ func (s store) setRenewed(ctx context.Context, segmentID int64, renewed bool) er
 	return err
 }
 
+type newsRow struct {
+	id      int64
+	text    string
+	outside bool
+}
+
+func (s store) addNews(ctx context.Context, whaleID int64, text string, outside bool) error {
+	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
+	return err
+}
+
+func (s store) news(ctx context.Context, whaleID int64) ([]newsRow, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT id, text, outside FROM engine_news WHERE whale_id = ? ORDER BY id`, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []newsRow
+	for rows.Next() {
+		var n newsRow
+		if err := rows.Scan(&n.id, &n.text, &n.outside); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// dropNews forgets what the whale has been told, up to a row.
+func (s store) dropNews(ctx context.Context, whaleID, upTo int64) error {
+	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_news WHERE whale_id = ? AND id <= ?`, whaleID, upTo)
+	return err
+}
+
 // Outcomes of a round of tidying up.
 const (
 	tidyRunning = "running"
@@ -125,32 +186,26 @@ const (
 )
 
 type tidyRow struct {
-	id, batch, after int64
-	cause, outcome   string
-	handoff          string
-	startedAt        time.Time
+	id, batch      int64
+	cause, outcome string
+	handoff        string
+	startedAt      time.Time
 }
 
-func (s store) startTidy(ctx context.Context, whaleID int64, cause string, batch, after int64, now time.Time) (int64, error) {
-	res, err := s.d.ExecContext(ctx, `INSERT INTO engine_tidy (whale_id, cause, batch_id, after_change, outcome, started_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, whaleID, cause, batch, after, tidyRunning, now.UnixMilli())
+func (s store) startTidy(ctx context.Context, whaleID int64, cause string, batch int64, now time.Time) (int64, error) {
+	res, err := s.d.ExecContext(ctx, `INSERT INTO engine_tidy (whale_id, cause, batch_id, outcome, started_at)
+		VALUES (?, ?, ?, ?, ?)`, whaleID, cause, batch, tidyRunning, now.UnixMilli())
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
 }
 
-// endTidy records how a round ended, and keeps its handoff for the whale.
-func (s store) endTidy(ctx context.Context, id, whaleID int64, outcome, handoff string, now time.Time) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE engine_tidy SET outcome = ?, handoff = ?, ended_at = ? WHERE id = ?`,
-			outcome, handoff, now.UnixMilli(), id); err != nil || handoff == "" {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, `UPDATE engine_whale SET handoff = ?, handoff_at = ? WHERE whale_id = ?`,
-			handoff, now.UnixMilli(), whaleID)
-		return err
-	})
+// endTidy records how a round ended.
+func (s store) endTidy(ctx context.Context, id int64, outcome, handoff string, now time.Time) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_tidy SET outcome = ?, handoff = ?, ended_at = ? WHERE id = ?`,
+		outcome, handoff, now.UnixMilli(), id)
+	return err
 }
 
 // reconcileTidy ends the rounds that were cut off with the last run.
@@ -161,7 +216,7 @@ func (s store) reconcileTidy(ctx context.Context, now time.Time) error {
 }
 
 func (s store) tidies(ctx context.Context, whaleID int64, limit int) ([]tidyRow, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT id, batch_id, after_change, cause, outcome, handoff, started_at
+	rows, err := s.d.QueryContext(ctx, `SELECT id, batch_id, cause, outcome, handoff, started_at
 		FROM engine_tidy WHERE whale_id = ? ORDER BY id DESC LIMIT ?`, whaleID, limit)
 	if err != nil {
 		return nil, err
@@ -171,7 +226,7 @@ func (s store) tidies(ctx context.Context, whaleID int64, limit int) ([]tidyRow,
 	for rows.Next() {
 		var r tidyRow
 		var at int64
-		if err := rows.Scan(&r.id, &r.batch, &r.after, &r.cause, &r.outcome, &r.handoff, &at); err != nil {
+		if err := rows.Scan(&r.id, &r.batch, &r.cause, &r.outcome, &r.handoff, &at); err != nil {
 			return nil, err
 		}
 		r.startedAt = time.UnixMilli(at)
@@ -180,18 +235,27 @@ func (s store) tidies(ctx context.Context, whaleID int64, limit int) ([]tidyRow,
 	return out, rows.Err()
 }
 
-// isTidyBatch says whether a batch of memory changes came from tidying up.
-func (s store) isTidyBatch(ctx context.Context, whaleID, batch int64) (bool, error) {
-	var n int
-	err := s.d.QueryRowContext(ctx, `SELECT count(*) FROM engine_tidy WHERE whale_id = ? AND batch_id = ?`, whaleID, batch).Scan(&n)
-	return n > 0, err
+// tidyBatch gives the batch of memory changes of a round.
+func (s store) tidyBatch(ctx context.Context, whaleID, id int64) (batch int64, err error) {
+	err = s.d.QueryRowContext(ctx, `SELECT batch_id FROM engine_tidy WHERE whale_id = ? AND id = ?`, whaleID, id).Scan(&batch)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = memory.ErrNotFound
+	}
+	return batch, err
 }
 
 func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy"} {
+	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE whale_id = ?`, whaleID); err != nil {
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}
+	}
+	// What was said goes. That there was a request stays, as others that came
+	// of it may still be open and are counted from it.
+	_, err := tx.ExecContext(ctx, `UPDATE engine_handoff SET data = json_object('id', id, 'status', status,
+		'from', json_object('id', from_whale), 'to', json_object('id', to_whale)) WHERE ? IN (from_whale, to_whale)`, whaleID)
+	if err != nil {
+		return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 	}
 	return nil
 }

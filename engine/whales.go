@@ -5,12 +5,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -34,14 +37,58 @@ type Status struct {
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
 	Stopping bool
+	// Wait is what a message has to wait for before the whale gets it.
+	Wait Wait
+	// Retry is about a try that failed, until one gets through.
+	Retry Retry
+}
+
+// Retry says that the model did not answer and is being asked once more.
+type Retry struct {
+	Problem      Problem // what went wrong, empty when nothing did
+	Attempt, Max int
+}
+
+// WaitFor is what something has to wait for before it can begin.
+type WaitFor string
+
+const (
+	// WaitOthers is for whales that are at something. dsh has to be set up
+	// anew first, as it does for a whale it does not know yet, and that would
+	// cut them off.
+	WaitOthers  WaitFor = "others"
+	WaitDsh     WaitFor = "dsh"     // it is being started
+	WaitTidying WaitFor = "tidying" // the whale puts its memories in order
+	WaitUpdate  WaitFor = "update"  // nothing starts any more, see Engine.Hold
+)
+
+// Wait says why something has not begun. It is empty when nothing is in the
+// way.
+type Wait struct {
+	For    WaitFor
+	Whales []int64 // for WaitOthers, by number. The whale itself can be among them.
+}
+
+func (c *conversation) waitsFor() Wait {
+	switch {
+	case len(c.outbox) == 0:
+		return Wait{}
+	case c.round != nil || c.compacting:
+		return Wait{For: WaitTidying}
+	case c.kept:
+		return c.e.keeper.waitsFor()
+	}
+	return Wait{}
 }
 
 // status decides the state. The first rule that fits counts: what needs the
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
-	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent}
+	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor()}
+	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
+		s.Retry = c.turn.retry
 		for _, k := range c.turn.order {
 			if !k.done {
 				s.Doing = k.String()
@@ -53,7 +100,7 @@ func (c *conversation) currentStatus() Status {
 	}
 	toSend := len(c.outbox) > 0 || c.sending != nil
 	switch {
-	case len(c.asks) > 0:
+	case len(c.asks) > 0 || asks:
 		s.State, s.Doing = Waiting, ""
 	case toSend && c.turn == nil && c.e.health.has(NoMemory, c.whale), c.cutShort:
 		s.State, s.Doing = Blocked, ""
@@ -61,10 +108,30 @@ func (c *conversation) currentStatus() Status {
 		s.State = Working
 	case visible || toSend || c.awaiting != "" && c.round == nil:
 		s.State = Thinking
+	case at != "":
+		s.State, s.Doing = Working, at
 	case c.unseen:
 		s.State = Done
 	}
 	return s
+}
+
+// tasksOf says whether a long task of the whale waits for the user, and gives
+// the title of one that is at work.
+func (e *Engine) tasksOf(whaleID int64) (asks bool, at string) {
+	first := int64(0)
+	e.workStates.Range(func(_, v any) bool {
+		s := v.(workState)
+		switch {
+		case s.whale != whaleID:
+		case s.phase == task.AwaitingApproval, s.phase == task.AwaitingAnswer:
+			asks = true
+		case s.phase == task.Running && (first == 0 || s.task < first):
+			first, at = s.task, s.title
+		}
+		return true
+	})
+	return asks, at
 }
 
 func (h *health) has(p Problem, whaleID int64) bool {
@@ -76,8 +143,20 @@ func (h *health) has(p Problem, whaleID int64) bool {
 
 // publish tells the interface when the state has changed.
 func (c *conversation) publish() {
+	if c.work != nil {
+		c.publishWork()
+		return
+	}
+	if at, had := c.at(), chatAt(""); true {
+		if v, ok := c.e.chatsAt.Swap(c.whale, at); ok {
+			had = v.(chatAt)
+		}
+		if at != had {
+			defer c.e.noteBusy()
+		}
+	}
 	s := c.currentStatus()
-	if _, known := c.e.statuses.Load(c.whale); known && s == c.status {
+	if _, known := c.e.statuses.Load(c.whale); known && reflect.DeepEqual(s, c.status) {
 		return
 	}
 	c.status = s
@@ -90,19 +169,21 @@ type Whale struct {
 	ID         int64
 	Name       string
 	Duty       string
-	Avatar     Avatar
+	Look       Look
 	Primary    bool
 	Pinned     bool
 	Hidden     bool
 	Notify     bool
 	Permission Permission
-	Folders    []string // it may write to, besides its own
-	Dir        string   // its own
-	Status     Status
-	LastText   string
-	LastAt     time.Time
-	Unread     int
-	Waiting    int // things that wait for the user
+	// Folders were opened through this whale. All whales may write to them, see
+	// Engine.Folders. They close again with the whale.
+	Folders  []string
+	Dir      string // its own
+	Status   Status
+	LastText string
+	LastAt   time.Time
+	Unread   int
+	Waiting  int // things that wait for the user
 }
 
 // Whales lists the whales in the order to show them.
@@ -130,7 +211,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 
 func (e *Engine) viewWhale(w whale.Whale) Whale {
 	out := Whale{
-		ID: w.ID, Name: w.Name, Duty: w.Duty, Avatar: w.Avatar, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
+		ID: w.ID, Name: w.Name, Duty: w.Duty, Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
 		Notify: w.Notify, Permission: w.Permission, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
 	}
 	if s, ok := e.statuses.Load(w.ID); ok {
@@ -146,14 +227,78 @@ type (
 	WhaleUpdate = whale.WhaleUpdate
 )
 
-// ErrFolder refuses a folder that cannot be handed to a whale.
-var ErrFolder = errors.New("engine: not a folder with an absolute path")
+var (
+	// ErrFolder refuses a folder that cannot be handed to a whale.
+	ErrFolder = errors.New("engine: not a folder with an absolute path")
+	// ErrOwnFolder refuses the folder of the application, what is in it and
+	// what lies around it, such as the whole home folder. A whale that could
+	// write there could agree to its own requests, and dsh does not start with
+	// one. A narrower folder will do.
+	ErrOwnFolder = errors.New("engine: the folder holds the records of the application")
+)
 
-func checkFolders(folders []string) error {
-	for _, f := range folders {
-		if info, err := os.Lstat(f); !filepath.IsAbs(f) || err != nil || !info.IsDir() {
-			return fmt.Errorf("%w: %s", ErrFolder, f)
+// Folder is one that whales may write to besides their own.
+type Folder struct {
+	Path string
+	// WhaleIDs are the whales it was opened through. It is open to all of them,
+	// and closes when none of these has it any more.
+	WhaleIDs []int64
+}
+
+// Folders lists the folders open to all whales, by path. dsh has one list for
+// all of them. A whale that may only read does not write there either.
+func (e *Engine) Folders(ctx context.Context) ([]Folder, error) {
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	by := map[string][]int64{}
+	for _, w := range all {
+		for _, f := range w.Folders {
+			if real, err := e.usable(f); err == nil {
+				f = real // two ways to write it are one folder
+			}
+			by[f] = append(by[f], w.ID)
 		}
+	}
+	out := make([]Folder, 0, len(by))
+	for _, path := range slices.Sorted(maps.Keys(by)) {
+		out = append(out, Folder{path, by[path]})
+	}
+	return out, nil
+}
+
+// usable gives the path of a folder without links, if whales can be let in.
+func (e *Engine) usable(folder string) (string, error) {
+	real, err := realFolder(folder)
+	if err != nil {
+		return "", fmt.Errorf("%w: %s", ErrFolder, folder)
+	}
+	own, err := filepath.EvalSymlinks(e.cfg.Dir)
+	if err != nil {
+		return "", err
+	}
+	if within(real, own) || within(own, real) {
+		return "", fmt.Errorf("%w: %s", ErrOwnFolder, folder)
+	}
+	return real, nil
+}
+
+func (e *Engine) checkFolders(folders []string) error {
+	for _, f := range folders {
+		if err := checkFolder(f); err != nil {
+			return err
+		}
+		if _, err := e.usable(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkFolder(f string) error {
+	if info, err := os.Lstat(f); !filepath.IsAbs(f) || err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: %s", ErrFolder, f)
 	}
 	return nil
 }
@@ -162,7 +307,7 @@ func checkFolders(folders []string) error {
 // talked to right away. If others are at work, its first message waits for
 // dsh to be restarted once they are done.
 func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
-	if err := checkFolders(n.Folders); err != nil {
+	if err := e.checkFolders(n.Folders); err != nil {
 		return Whale{}, err
 	}
 	if !e.isOpen() {
@@ -186,7 +331,7 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 // dsh, which takes effect with a new session behind the next message.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
-		if err := checkFolders(*u.Folders); err != nil {
+		if err := e.checkFolders(*u.Folders); err != nil {
 			return err
 		}
 	}
@@ -215,6 +360,9 @@ func (e *Engine) ReorderWhales(ctx context.Context, ids []int64) error {
 
 func (e *Engine) whalesChanged(ctx context.Context) error {
 	e.events.emit(Event{Kind: WhalesChanged})
+	if !e.isOpen() {
+		return nil // Start reads them
+	}
 	return e.keeper.changed(ctx)
 }
 
@@ -236,23 +384,24 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		return err
 	}
 	err = c.call(ctx, func() error {
-		c.withdraw()
-		if c.calling != nil {
-			c.calling()
+		// While this runs no long task can be added. One that ends in between
+		// has nothing left to stop.
+		works := e.workers(id)
+		for _, w := range works {
+			if err := w.call(e.ctx, w.silence); err != nil && !errors.Is(err, ErrClosed) {
+				return err
+			}
 		}
-		if c.session != nil && c.attached == c.pass.gen && c.attached != 0 &&
-			(c.turn != nil || c.awaiting != "" || c.sending != nil || len(c.jobs) > 0) {
-			// The one call to dsh this goroutine waits for: nothing else may
-			// happen to the whale any more.
-			ctx, cancel := e.timeout(e.cfg.StopTimeout)
-			left, err := e.cfg.Harness.Stop(ctx, c.session.SessionID)
-			cancel()
-			if len(left) > 0 {
-				return fmt.Errorf("%w: %s", ErrStillRunning, strings.Join(left, ", "))
-			}
-			if err != nil && !errors.Is(err, ErrGone) {
-				return fmt.Errorf("%w: %w", ErrStillRunning, err)
-			}
+		c.withdraw()
+		if err := c.silence(); err != nil {
+			return err
+		}
+		if err := e.dropHandoffs(e.ctx, id); err != nil {
+			return err
+		}
+		for _, w := range works {
+			// From here on the records go, so it writes no more.
+			w.call(e.ctx, func() error { w.work.closed = true; return nil })
 		}
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
@@ -267,6 +416,9 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		}); err != nil {
 			return err
 		}
+		for _, w := range works {
+			w.call(e.ctx, func() error { w.dismissWork(); return nil })
+		}
 		c.dismiss()
 		return nil
 	})
@@ -274,6 +426,37 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		return err
 	}
 	return e.whalesChanged(ctx)
+}
+
+// silence stops the session of a whale that is to be deleted. These are the
+// only calls to dsh its goroutines wait for: nothing else may happen to the
+// whale any more.
+func (c *conversation) silence() error {
+	if c.calling != nil {
+		c.calling()
+	}
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen ||
+		c.turn == nil && c.awaiting == "" && c.sending == nil && len(c.jobs) == 0 {
+		if c.work != nil {
+			c.outbox = nil
+		}
+		return nil
+	}
+	if k := c.work; k != nil && k.atWork() && k.ending == nil {
+		// Should the whale be there still in the end, this one was stopped.
+		k.ending = &ending{to: task.Stopped, why: Notice{Kind: NoticeStopped}}
+		c.outbox = nil
+	}
+	ctx, cancel := c.e.timeout(c.e.cfg.StopTimeout)
+	left, err := c.e.cfg.Harness.Stop(ctx, c.session.SessionID)
+	cancel()
+	if len(left) > 0 {
+		return fmt.Errorf("%w: %s", ErrStillRunning, strings.Join(left, ", "))
+	}
+	if err != nil && !errors.Is(err, ErrGone) {
+		return fmt.Errorf("%w: %w", ErrStillRunning, err)
+	}
+	return nil
 }
 
 // dismiss takes a deleted whale out of everything. Nothing queued behind this
@@ -284,10 +467,12 @@ func (c *conversation) dismiss() {
 	delete(e.byWhale, c.whale)
 	delete(e.tokens, c.whale)
 	e.mu.Unlock()
+	c.closeSession()
 	e.tools.Revoke(c.whale)
 	e.sessions.closeWhale(c.whale)
 	e.batches.Delete(c.whale)
 	e.statuses.Delete(c.whale)
+	e.chatsAt.Delete(c.whale)
 	for id := range c.asks {
 		e.cards.Delete(id)
 	}
@@ -295,7 +480,7 @@ func (c *conversation) dismiss() {
 	c.ageTimer()
 	c.noToolsTimer()
 	c.abandon()
-	e.keeper.leave(c.whale)
+	e.keeper.leave(c.who())
 }
 
 // MarkRead says that the user has seen a conversation up to a message.

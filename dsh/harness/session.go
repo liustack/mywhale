@@ -38,7 +38,6 @@ type session struct {
 	calls  map[string]bool // told of in this turn
 	jobs   map[string]bool // told of and still running
 	early  []dsh.Event     // came before the call they are about
-	lost   []engine.What   // to tell when the turn is over
 }
 
 // message is one the whale has not read, as far as is known.
@@ -71,13 +70,20 @@ func (s *session) send(ctx context.Context, p engine.Prompt) error {
 		return err
 	}
 	defer s.release()
-	s.mu.Lock()
-	dead := s.dead
-	s.mu.Unlock()
-	if dead != nil {
-		return dead
+	if err := s.gone(); err != nil {
+		return err
 	}
 	return s.hand(ctx, &message{prompt: p})
+}
+
+// gone says why nothing can be done in the session any more, if so.
+func (s *session) gone() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dead == nil {
+		return nil
+	}
+	return &engine.WhaleError{Detail: s.dead.Error()}
 }
 
 // hand gives dsh a message, under the first name for it that dsh still takes.
@@ -134,17 +140,32 @@ func (s *session) stop(ctx context.Context) (left []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	s.unread = nil
-	dead := s.dead
-	s.mu.Unlock()
 	for _, j := range report.Running {
 		left = append(left, j.Label)
 	}
-	if dead != nil {
+	if s.gone() != nil {
 		return left, nil // its last signals are out
 	}
-	return left, s.dsh.Sync(ctx)
+	if err := s.dsh.Sync(ctx); err != nil {
+		return left, err
+	}
+	s.mu.Lock()
+	var dropped []string
+	for _, m := range s.unread {
+		dropped = append(dropped, m.prompt.RequestID)
+	}
+	s.unread = nil
+	s.mu.Unlock()
+	for _, wire := range report.Queued {
+		// Those of a process before this one are only known to dsh.
+		if id := ours(wire); !slices.Contains(dropped, id) {
+			dropped = append(dropped, id)
+		}
+	}
+	for _, id := range dropped {
+		s.drop(id, "it was stopped before the whale got to read it")
+	}
+	return left, nil
 }
 
 // handAgain gives dsh the messages once more that a failed turn left unread.
@@ -155,53 +176,49 @@ func (s *session) handAgain() {
 	s.mu.Lock()
 	s.redo = cancel
 	s.mu.Unlock()
-	if s.acquire(ctx) != nil {
-		return
+	err := s.acquire(ctx)
+	if err == nil {
+		defer s.release()
 	}
-	defer s.release()
 	s.mu.Lock()
 	left := slices.Clone(s.unread)
 	s.mu.Unlock()
-	for _, m := range left {
-		err := s.dsh.Withdraw(ctx, m.wire)
-		if errors.Is(err, dsh.ErrNotQueued) {
+	// All of them are taken back first. Any new message sets dsh going, and
+	// those still in its queue would overtake the ones before them.
+	why := make([]error, len(left))
+	for i, m := range left {
+		if why[i] = err; err == nil {
+			why[i] = s.dsh.Withdraw(ctx, m.wire)
+		}
+	}
+	for i, m := range left {
+		err := why[i]
+		switch {
+		case errors.Is(err, dsh.ErrNotQueued):
 			s.hasRead(m.wire) // it was, or dsh never got it
 			continue
-		}
-		if err != nil {
-			return // still in the queue of dsh
-		}
-		if m.redone {
+		case err != nil: // it stays in the queue of dsh
+		case m.redone:
 			err = errors.New("dsh did not let the whale read the message")
-		} else {
+		default:
 			m.redone = true
 			err = s.hand(ctx, m)
 		}
-		if err != nil && !errors.Is(err, context.Canceled) && s.r.client.Err() == nil {
+		if errors.Is(ctx.Err(), context.Canceled) || s.r.client.Err() != nil {
+			return // Stop sees to the rest, or nobody can
+		}
+		if err != nil {
 			s.hasRead(m.wire)
-			s.report(m.prompt.RequestID, err)
+			s.drop(m.prompt.RequestID, err.Error())
 		}
 	}
 }
 
-// report says that a message came to nothing, as a turn that failed: nobody
-// else would tell the user.
-func (s *session) report(requestID string, err error) {
+// drop says that a message came to nothing: nobody else would tell the user.
+func (s *session) drop(requestID, why string) {
 	s.saying.Lock()
 	defer s.saying.Unlock()
-	s.lost = append(s.lost,
-		engine.TurnStarted{RequestID: requestID},
-		engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.ModelError, Detail: err.Error()}})
-	if !s.open {
-		s.tellLost()
-	}
-}
-
-func (s *session) tellLost() {
-	for _, w := range s.lost {
-		s.tell(w)
-	}
-	s.lost = nil
+	s.tell(engine.MessageDropped{RequestID: requestID, Detail: why})
 }
 
 func (s *session) tell(w engine.What) { s.r.tell(s.id, w) }
@@ -224,22 +241,22 @@ func (s *session) read() {
 // ended is for a session that dsh or our own check cut off while the process
 // goes on. The commands are being killed by package dsh.
 func (s *session) ended(err error) {
-	if s.r.client.Err() != nil {
-		return // Gone says it all
+	if s.r.client.Err() != nil || errors.Is(err, dsh.ErrClosed) {
+		return // Gone says it all, or CloseSession was called
 	}
 	s.mu.Lock()
 	s.dead = err
 	waiting := s.unread
 	s.unread = nil
 	s.mu.Unlock()
-	if !s.open && len(waiting) > 0 {
-		s.start(waiting[len(waiting)-1].prompt.RequestID)
-	}
 	if s.open {
-		s.tell(engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.Broken, Detail: err.Error()}})
+		s.tell(engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.WhaleBroken, Detail: err.Error()}})
 	}
 	for id := range s.jobs {
 		s.tell(engine.JobEnded{JobID: id})
+	}
+	for _, m := range waiting {
+		s.tell(engine.MessageDropped{RequestID: m.prompt.RequestID, Detail: err.Error()})
 	}
 }
 
@@ -276,7 +293,7 @@ func (s *session) handle(e dsh.Event) {
 		s.asks(e.ID)
 		q := engine.QuestionAsked{AskID: e.ID, CallID: e.CallID}
 		for _, one := range e.Questions {
-			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text}
+			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text, Multi: one.MultiSelect}
 			for _, o := range one.Options {
 				out.Choices = append(out.Choices, engine.Choice{Label: o.Label, Detail: o.Description})
 			}
@@ -286,6 +303,7 @@ func (s *session) handle(e dsh.Event) {
 		return
 	case dsh.PromptTaken:
 		s.hasRead(e.RequestID)
+		s.tell(engine.MessageRead{RequestID: ours(e.RequestID)})
 		return
 	case dsh.RequestWithdrawn:
 		s.early = slices.DeleteFunc(s.early, func(o dsh.Event) bool {
@@ -293,10 +311,16 @@ func (s *session) handle(e dsh.Event) {
 			q, _ := o.(dsh.QuestionAsked)
 			return a.ID+q.ID == e.ID
 		})
+		if s.open {
+			s.tell(engine.AskWithdrawn{AskID: e.ID})
+		}
+		return
+	case dsh.ToolsChecked:
+		s.tell(engine.ToolsChecked{Missing: e.Missing})
 		return
 	case dsh.UsageReported:
 		s.tell(engine.Used{
-			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Output: int64(e.Output),
+			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Cached: int64(e.CacheRead), Output: int64(e.Output),
 			Context: int64(e.Total), Window: int64(e.Window), Compaction: e.Compaction,
 		})
 		return
@@ -327,6 +351,10 @@ func (s *session) handle(e dsh.Event) {
 		s.tell(engine.ThinkingGrew{Text: e.Text})
 	case dsh.DraftDiscarded:
 		s.tell(engine.TextDropped{})
+	case dsh.Retrying:
+		s.tell(engine.Retrying{Problem: problemOf(e.Cause.Kind), Detail: e.Cause.Error(), Attempt: e.Retry, Max: e.Max})
+	case dsh.ApprovalDecided:
+		s.tell(engine.ApprovalSettled{CallID: e.CallID, Allowed: e.Allowed})
 	case dsh.AssistantMessage:
 		// Cut short it is not settled. The end of the turn closes it.
 		if e.Text != "" && !e.Interrupted {
@@ -341,7 +369,6 @@ func (s *session) handle(e dsh.Event) {
 		s.open = false
 		end := outcome(e)
 		s.tell(end)
-		s.tellLost()
 		if end.End == engine.EndFailed {
 			s.r.readers.Go(s.handAgain)
 		}
@@ -392,17 +419,25 @@ func outcome(e dsh.TurnEnded) engine.TurnEnded {
 	case dsh.Stopped:
 		return engine.TurnEnded{End: engine.EndStopped}
 	case dsh.Truncated:
-		return fail(engine.ModelError, "the answer was cut off at the length limit of the model")
+		return fail(engine.TooLong, "the answer was cut off at the length limit of the model")
 	case dsh.Failed:
-		switch e.Err.Kind {
-		case dsh.NotSignedIn, dsh.LoginExpired:
-			return fail(engine.SignedOut, e.Err.Error())
-		case dsh.QuotaExceeded:
-			return fail(engine.OutOfCredit, e.Err.Error())
-		case dsh.Offline:
-			return fail(engine.Offline, e.Err.Error())
-		}
-		return fail(engine.ModelError, e.Err.Error())
+		return fail(problemOf(e.Err.Kind), e.Err.Error())
 	}
 	return fail(engine.ModelError, "the turn ended as "+string(e.Outcome))
+}
+
+func problemOf(k dsh.ErrorKind) engine.Problem {
+	switch k {
+	case dsh.NotSignedIn, dsh.LoginExpired:
+		return engine.SignedOut
+	case dsh.QuotaExceeded:
+		return engine.OutOfCredit
+	case dsh.Offline:
+		return engine.Offline
+	case dsh.RateLimited:
+		return engine.RateLimited
+	case dsh.ServerFailed:
+		return engine.ServerError
+	}
+	return engine.ModelError
 }

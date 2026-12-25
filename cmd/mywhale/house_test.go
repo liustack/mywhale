@@ -275,3 +275,33 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+// 引擎没起来，也要能关干净：数据库合上，协程都回来。
+func TestAHouseWhoseEngineDidNotStartIsClosed(t *testing.T) {
+	p := planned(t, folder(filepath.Join(t.TempDir(), "data")), newDemo())
+	h, err := open(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`DROP TABLE task`); err != nil {
+		t.Fatal(err)
+	}
+	h.settled()
+	h.work.Wait()
+	done := make(chan error, 1)
+	go func() { done <- h.close() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("关不掉")
+	}
+	if _, err := h.engine.Whales(t.Context(), true); err == nil {
+		t.Error("数据库还开着")
+	}
+	if err := h.engine.Start(t.Context()); !errors.Is(err, engine.ErrClosed) {
+		t.Errorf("引擎没关：%v", err)
+	}
+}

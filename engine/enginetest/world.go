@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -30,11 +31,70 @@ type World struct {
 	config func(*engine.Config)
 	key    int
 	stop   func()
+	clock  clock
 
 	mu       sync.Mutex
+	notes    []engine.Notification
+	awake    int
 	events   []engine.Event
 	logged   []string
 	expected bool
+}
+
+// clock is that of the bubble, which can be put forward without the timers
+// noticing. That is what they see of a computer that slept.
+type clock struct {
+	engine.RealClock
+	ahead *atomic.Int64
+}
+
+func (c clock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
+
+// Pretend puts the clock forward as a computer that slept finds it. No timer
+// goes off for it.
+func (w *World) Pretend(d time.Duration) { w.clock.ahead.Add(int64(d)) }
+
+// notifier and awake stand in for the system.
+type notifier struct{ w *World }
+
+func (n notifier) Notify(_ context.Context, x engine.Notification) error {
+	n.w.mu.Lock()
+	defer n.w.mu.Unlock()
+	n.w.notes = append(n.w.notes, x)
+	return nil
+}
+
+type awake struct{ w *World }
+
+func (a awake) Hold(string) (release func()) {
+	a.w.mu.Lock()
+	defer a.w.mu.Unlock()
+	if a.w.awake++; a.w.awake > 1 {
+		a.w.T.Error("the computer is held awake twice")
+	}
+	return func() {
+		a.w.mu.Lock()
+		defer a.w.mu.Unlock()
+		if a.w.awake--; a.w.awake < 0 {
+			a.w.T.Error("the computer is let go twice")
+		}
+	}
+}
+
+// Notifications gives those shown since the last call.
+func (w *World) Notifications() []engine.Notification {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := w.notes
+	w.notes = nil
+	return out
+}
+
+// Awake says whether the engine keeps the computer from sleeping.
+func (w *World) Awake() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.awake > 0
 }
 
 // Run gives f a world with a running engine. It fails when a goroutine of the
@@ -43,7 +103,7 @@ type World struct {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), disk: NewDisk(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -71,7 +131,8 @@ func (w *World) boot(file string) {
 	w.DB = d
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
-		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC,
+		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
+		Notifier: notifier{w}, Awake: awake{w},
 		Log: func(err error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -128,6 +189,16 @@ func (w *World) Restart() {
 	w.boot("whales.db")
 }
 
+// Reopen starts again after the test has closed the engine itself.
+func (w *World) Reopen() {
+	w.T.Helper()
+	w.stop()
+	if err := w.DB.Close(); err != nil {
+		w.T.Error(err)
+	}
+	w.boot("whales.db")
+}
+
 // Kill is Restart after a power cut: the engine starts from the database as it
 // is at this moment.
 func (w *World) Kill() {
@@ -141,13 +212,18 @@ func (w *World) Kill() {
 	w.boot(file)
 }
 
-// Settle waits until everybody waits for something.
-func (w *World) Settle() { synctest.Wait() }
+// Settle waits until everybody waits for something. A busy database sleeps for
+// moments and would pass for that, so it is given a few.
+func (w *World) Settle() {
+	synctest.Wait()
+	time.Sleep(60 * time.Millisecond)
+	synctest.Wait()
+}
 
 // Sleep lets time pass.
 func (w *World) Sleep(d time.Duration) {
 	time.Sleep(d)
-	synctest.Wait()
+	w.Settle()
 }
 
 // Must fails the test on an error, and settles.
@@ -215,6 +291,49 @@ func (w *World) Lines(whaleID int64) []string {
 	return out
 }
 
+// StartTask has a whale hand out a long task and gives it back once it works.
+func (w *World) StartTask(whaleID int64, title string, scenes ...Scene) engine.Task {
+	w.T.Helper()
+	w.Dsh.PlayTask(whaleID, scenes...)
+	w.Dsh.Play(whaleID, func(t *Turn) {
+		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
+			w.T.Errorf("task_start: %s", answer)
+		}
+		t.Say("放后台了")
+	})
+	w.Say(whaleID, title+"，放后台")
+	all, err := w.Tasks(context.Background(), whaleID)
+	if err != nil || len(all) == 0 {
+		w.T.Fatalf("no long task was started: %v", err)
+	}
+	return all[0]
+}
+
+// TaskNow gives a long task as it is now.
+func (w *World) TaskNow(id int64) engine.Task {
+	w.T.Helper()
+	w.Settle()
+	k, err := w.Task(context.Background(), id)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	return k
+}
+
+// TaskLines gives what a long task did, as Lines does for a conversation.
+func (w *World) TaskLines(id int64) []string {
+	w.T.Helper()
+	ms, err := w.TaskMessages(context.Background(), id, 0, 1000)
+	if err != nil {
+		w.T.Fatal(err)
+	}
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = Line(m)
+	}
+	return out
+}
+
 // Line shows a message on one line.
 func Line(m engine.Message) string {
 	switch {
@@ -226,6 +345,16 @@ func Line(m engine.Message) string {
 		return s
 	case m.Ask != nil:
 		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
+	case m.Task != nil && m.Outcome:
+		return fmt.Sprintf("task outcome %s: %s", m.Task.Phase, m.Text)
+	case len(m.Files) > 0:
+		return fmt.Sprintf("files %d: %s", len(m.Files), m.Text)
+	case m.Handoff != nil:
+		return fmt.Sprintf("handoff %s: %s", m.Handoff.Status, m.Text)
+	case m.Run != nil:
+		return fmt.Sprintf("routine %s: %s", m.Run.Status, m.Text)
+	case m.Task != nil:
+		return fmt.Sprintf("task %s: %s", m.Task.Phase, m.Task.Title)
 	case m.Notice != nil:
 		return fmt.Sprintf("notice %s: %s", m.Notice.Kind, m.Text)
 	}

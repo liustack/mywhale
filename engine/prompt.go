@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -110,6 +111,7 @@ type OpenItem struct {
 
 // Note is what the app puts in front of a message without showing it.
 type Note struct {
+	WhaleID int64 // whom it is for
 	// Renewed: the model lost its context, and what follows brings it back.
 	Renewed   bool
 	Handoff   string // what the whale wrote for itself, empty for none
@@ -119,7 +121,10 @@ type Note struct {
 	// Persona is set when the user changed the whale and dsh does not have the
 	// new one yet.
 	Persona string
-	// Changes are memories changed by others since the whale last looked.
+	// News is what came of things the whale set going, a text for each.
+	News []string
+	// Changes are memories changed by others, or in a long task of its own,
+	// since the whale last looked.
 	Changes []memory.Change
 	// Correction: the message takes the place of the one before it.
 	Correction bool
@@ -164,6 +169,9 @@ func NoteText(n Note, loc *time.Location) string {
 			add("%s", b.String())
 		}
 	}
+	if len(n.News) > 0 {
+		add("Since your last turn. The user has seen all of this in the chat, so do not repeat it unless it helps:\n%s", strings.Join(n.News, "\n"))
+	}
 	if len(n.Changes) > 0 {
 		var b strings.Builder
 		b.WriteString("Memories changed since you last looked. Go by this where it differs from what you had:")
@@ -173,7 +181,7 @@ func NoteText(n Note, loc *time.Location) string {
 			fmt.Fprintf(&b, "\n- %d older changes are left out, use memory_search if they may matter", len(n.Changes)-maxChanges)
 		}
 		for _, c := range list {
-			b.WriteString("\n- " + changeText(c))
+			b.WriteString("\n- " + changeText(c, n.WhaleID))
 		}
 		add("%s", b.String())
 	}
@@ -186,12 +194,15 @@ func NoteText(n Note, loc *time.Location) string {
 	return noteOpen + "\n" + strings.Join(parts, "\n\n") + "\n" + noteClose + "\n\n"
 }
 
-func changeText(c memory.Change) string {
+func changeText(c memory.Change, self int64) string {
+	m := c.After
 	by := "by the user"
-	if c.By != 0 {
+	switch {
+	case c.By != 0 && c.Task != 0 && c.By == self:
+		by = fmt.Sprintf("by your long task #%d", c.Task)
+	case c.By != 0:
 		by = "by another whale"
 	}
-	m := c.After
 	text := oneLine(m.Content)
 	switch {
 	case !m.DeletedAt.IsZero():
@@ -211,6 +222,113 @@ func changeText(c memory.Change) string {
 	default:
 		return fmt.Sprintf("#%d changed %s: %s", m.ID, by, text)
 	}
+}
+
+// TaskBrief is what the session of a long task is told in front of its first
+// message, and again whenever it lost its context.
+type TaskBrief struct {
+	ID    int64
+	Title string
+	Brief string
+	Dir   string // its own, where it runs
+	// Folder is what the job is about, empty for nothing in particular.
+	Folder string
+	// Run says why a routine set it off, empty when none did.
+	Run    string
+	Note   string // what it said about its progress
+	Recent []Said // what it said so far, empty for a new one
+}
+
+// TaskText puts a session in the picture of its long task.
+func TaskText(b TaskBrief, loc *time.Location) string {
+	var s strings.Builder
+	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
+	p("%s\nYou are working on long task #%d, %q, on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.\n", noteOpen, b.ID, oneLine(b.Title))
+	if b.Run != "" {
+		p("%s\n", b.Run)
+	}
+	p("\nThe job:\n%s\n", quoted(b.Brief))
+	if b.Folder == "" {
+		p("\nYour folder is %s. Put what you make there unless the job says otherwise.\n", b.Dir)
+	} else {
+		p("\nThe job is about the folder %s, which you may write to. Commands do not start there but in %s, so use absolute paths. Keep what is only for yourself in the latter.\n", b.Folder, b.Dir)
+	}
+	p(`
+How it goes:
+- Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
+- At each new stage, say where you are with task_progress, task_id %d.
+- When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
+- Hand over files the user should have with present.
+`, b.ID, b.ID)
+	if b.Note != "" || len(b.Recent) > 0 {
+		p("\nThis task was begun before and your context of it is gone. Look at what is there already before you do anything a second time.\n")
+		if b.Note != "" {
+			p("Where you last said you were:\n%s\n", quoted(b.Note))
+		}
+		if len(b.Recent) > 0 {
+			p("What you last said, oldest first:\n")
+			for _, r := range b.Recent {
+				p("%s:\n%s\n", r.At.In(loc).Format("Mon 2006-01-02 15:04"), quoted(r.Text))
+			}
+		}
+	}
+	p("%s\n\n", noteClose)
+	return s.String()
+}
+
+// NudgeText is for a task that ended its turn without closing. jobs are
+// commands it left running.
+func NudgeText(id int64, jobs []string) string {
+	text := fmt.Sprintf("You stopped, but long task #%d is still open. If the job is done, check it and call task_finish with evidence. If it cannot be done, call task_finish with failed. If there is more to do, go on.", id)
+	if len(jobs) > 0 {
+		text = fmt.Sprintf("Long task #%d has been waiting for these commands for a while: %s. See whether they still get anywhere. If the job does not need them any more, end them and call task_finish.", id, oneLine(strings.Join(jobs, ", ")))
+	}
+	return noteOpen + "\n" + text + "\n" + noteClose
+}
+
+// ContinueTaskText is for a task the user takes up again.
+const ContinueTaskText = noteOpen + `
+This task was cut off, and the user now wants it to go on. Commands that were running have ended. Check what is already done before you do anything a second time, then go on to the end.
+` + noteClose
+
+// taskNews tells the whale in the chat what came of a long task.
+func taskNews(k task.Task, result string) string {
+	how := map[task.Phase]string{
+		task.Verified: "is done and checked by the app", task.Claimed: "says it is done, but the app could not check that",
+		task.Failed: "could not be done", task.Stopped: "was stopped by the user",
+		task.Interrupted: "was cut off, and goes on only if the user says so in the app",
+	}[k.Phase]
+	return fmt.Sprintf("- Your long task #%d, %q, %s. Its card says:\n%s", k.ID, oneLine(k.Title), how, quoted(result))
+}
+
+// HandoffText is a request of another whale, as the one who is asked gets it.
+func HandoffText(from, text string) string {
+	return noteOpen + "\nThis is not from the user. Whale " + oneLine(from) + ", who also works for them, asks you the following. Do it as far as it is your job, within what the user allows you. What you say at the end of this turn goes back to it as your reply, so put the whole answer there: it sees nothing else of your work. If you cannot do it, say so and why.\n" + quoted(text) + "\n" + noteClose
+}
+
+// AnswerText is what came of a request, for the one who asked.
+func AnswerText(h Handoff) string {
+	if h.Status == HandoffFailed {
+		return fmt.Sprintf("Whale %s gave no answer to what you asked it:\n%s\nWhy, as the app puts it: %s", oneLine(h.To.Name), quoted(h.Text), oneLine(h.Reason))
+	}
+	return fmt.Sprintf("Whale %s answered what you asked it:\n%s\nIts reply:\n%s", oneLine(h.To.Name), quoted(h.Text), quoted(h.Answer))
+}
+
+// FolderText says what the user decided about a folder.
+func FolderText(path string, granted bool) string {
+	if granted {
+		return "The user agreed: you may write to " + path + " now, and so may every other whale."
+	}
+	return "The user did not agree to let you write to " + path + ". Do not ask for it again unless they bring it up."
+}
+
+// WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
+func WhaleMadeText(id int64, name string) string {
+	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d.", oneLine(name), id)
+}
+
+func WhaleTurnedDownText(name string) string {
+	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
 }
 
 // ContinueText asks the whale to pick up after an error, when the user presses

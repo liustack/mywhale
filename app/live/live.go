@@ -53,7 +53,6 @@ type Live struct {
 	talks  map[int64]*talk
 	status map[int64]engine.Status
 	asks   map[int64]*approvals.Request // 等着定的审批，要改的文件是它来问的那一刻读的
-	redone map[int64]bool               // 作废以后又批准过的审批
 	broken map[string]bool              // 正读不出来的东西，只说一次
 
 	// mu 只护着下面这几份列表，拿着它不做别的事。
@@ -63,6 +62,7 @@ type Live struct {
 	items    []pending.Item
 	waiting  map[int64]engine.Ask
 	problem  health.Problem
+	cause    engine.Problem              // problem 在引擎里是哪一种，几种会显示成同一样
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
 	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
@@ -80,7 +80,7 @@ func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{},
-		redone: map[int64]bool{}, broken: map[string]bool{},
+		broken:  map[string]bool{},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]bool{},
 	}
 	l.ctx, l.cancel = context.WithCancel(context.Background())
@@ -102,7 +102,7 @@ func New(c Config) (*Live, error) {
 // Start 起引擎。引擎起来时会对账，改掉上次没完的那些而不逐条说，所以完了要重读一遍。
 // 返回错就是引擎没起来。这个错和重读时的错，都从 Services 的 Faults 说出来。
 //
-// 起的时候谁也不能碰引擎：它从一开始就算自己起来了，那时送进去的事会和起的过程撞上。
+// 起的时候谁也不碰引擎：它正在改记录，那时读到的是改了一半的，送进去的它也不收。
 func (l *Live) Start(ctx context.Context) error {
 	err := l.work.start(func() error {
 		l.turn.Lock()
@@ -182,6 +182,9 @@ func (l *Live) pump() {
 
 func (l *Live) take(ev engine.Event, d *dirt) {
 	t := l.talks[ev.WhaleID]
+	if ev.TaskID != 0 {
+		t = nil // 长活里的话在它自己那一段对话里
+	}
 	switch ev.Kind {
 	case engine.MessageAdded, engine.MessageChanged:
 		d.pod = true
@@ -209,6 +212,8 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		l.check("reload", l.reload())
 	case engine.ThoughtGrew:
 		// 界面不显示它在想什么。
+	case engine.TaskChanged, engine.RoutinesChanged, engine.BusyChanged:
+		// 长活和例行任务的界面还没接，卡片变样走 MessageChanged。更新器自己定时来问忙不忙。
 	}
 }
 
@@ -284,13 +289,14 @@ func (l *Live) check(what string, err error) {
 }
 
 func (l *Live) readHealth() {
-	p := health.None
+	p, cause := health.None, engine.Problem("")
 	if all := l.eng.Health(); len(all) > 0 {
-		p = problems[all[0].Problem]
+		cause = all[0].Problem
+		p = problems[cause]
 	}
 	l.mu.Lock()
 	same := l.problem == p
-	l.problem = p
+	l.problem, l.cause = p, cause
 	l.mu.Unlock()
 	if !same {
 		l.healthW.tell()
@@ -483,36 +489,43 @@ func (l *Live) using(f func() error) error {
 }
 
 // Hold 给更新器用：能不能现在就重开。有鲸鱼在忙就说出是谁在忙什么，
-// 都闲着就挡住新活，直到 release。
-//
-// 引擎有了自己的 Hold 就换成它的。现在这份往保守里说：在等用户拿主意也算忙，
-// 因为重开会让那张审批作废。它挡不住引擎自己起的活，那要引擎来挡。
+// 都闲着就挡住新活，直到 release。忙不忙由引擎说，这里只多管一样：
+// 界面正送着的话和正定着的事，和挡住以后不再收新的。
 func (l *Live) Hold() (release func(), busy string) {
-	l.work.mu.Lock()
-	defer l.work.mu.Unlock()
-	if l.work.held || l.work.busy > 0 {
-		return nil, "有话正在送出去"
+	if busy := l.work.hold(); busy != "" {
+		return nil, busy
 	}
-	all, err := l.eng.Whales(l.ctx, true)
-	if err != nil {
-		return nil, "看不出有没有鲸鱼在忙"
+	free, busy := l.eng.Hold()
+	if busy != "" {
+		l.work.free()
+		return nil, busy
 	}
-	for _, w := range all {
-		switch {
-		case w.Status.Stopping:
-			return nil, w.Name + "正在停下"
-		case w.Status.State == engine.Waiting:
-			return nil, w.Name + "在等你拿主意"
-		case w.Status.State == engine.Thinking, w.Status.State == engine.Working:
-			return nil, w.Name + "正在回话"
-		}
-	}
-	l.work.held = true
 	return sync.OnceFunc(func() {
-		l.work.mu.Lock()
-		defer l.work.mu.Unlock()
-		l.work.held = false
+		l.work.free()
+		free()
 	}), ""
+}
+
+// hold 挡住新的话。挡不了就说为什么。
+func (w *work) hold() (busy string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case w.starting:
+		return "正在打开"
+	case w.held:
+		return "正要重开"
+	case w.busy > 0:
+		return "有话正在送出去"
+	}
+	w.held = true
+	return ""
+}
+
+func (w *work) free() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.held = false
 }
 
 // read 给读数据库的错加上读的是什么。

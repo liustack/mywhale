@@ -95,6 +95,29 @@ func TestRecordReturnsTheTotals(t *testing.T) {
 	}
 }
 
+func TestWhatIsCachedAndWhatIsEstimated(t *testing.T) {
+	s, c, _ := open(t)
+	record(t, s, spend.New{WhaleID: 1, TaskID: 7, Input: 100, Cached: 90, Output: 5, Kind: spend.KindTurn})
+	got, err := s.Record(ctx, spend.New{WhaleID: 1, TaskID: 7, Input: 50, Output: 1, Estimated: true, Kind: spend.KindTurn}, time.UTC)
+	want := spend.Total{Input: 150, Output: 6, Cached: 90, Estimated: 51}
+	if err != nil || got.Task != want || got.UnattendedDay != want || want.Sum() != 156 {
+		t.Errorf("totals %+v, %v", got, err)
+	}
+	all, err := s.Unattended(ctx, c.t, time.UTC)
+	if err != nil || len(all) != 1 || all[0].Total != want {
+		t.Errorf("shares %+v, %v", all, err)
+	}
+	entries, err := s.TaskEntries(ctx, 7)
+	if err != nil || len(entries) != 2 || entries[0].Cached != 90 || entries[0].Estimated || !entries[1].Estimated {
+		t.Errorf("entries %+v, %v", entries, err)
+	}
+	for _, n := range []spend.New{{WhaleID: 1, Input: 5, Cached: 6, Kind: spend.KindTurn}, {WhaleID: 1, Input: 5, Cached: -1, Kind: spend.KindTurn}} {
+		if _, err := s.Record(ctx, n, time.UTC); err == nil {
+			t.Errorf("recorded %+v", n)
+		}
+	}
+}
+
 func TestADayFollowsTheTimeZone(t *testing.T) {
 	s, c, _ := open(t)
 	shanghai := zone(t, "Asia/Shanghai") // UTC+8: its 25th starts on the 24th at 16:00 UTC
@@ -238,5 +261,25 @@ func TestDeleteWhale(t *testing.T) {
 	kept, _ := s.Task(ctx, 8)
 	if gone.Sum() != 0 || kept.Sum() != 2 {
 		t.Fatalf("gone %+v kept %+v", gone, kept)
+	}
+}
+
+func TestWhoSpentUnattended(t *testing.T) {
+	s, c, _ := open(t)
+	record(t, s, turn(1, 7, 0, 10, 1))
+	record(t, s, turn(1, 7, 0, 10, 1))
+	record(t, s, turn(2, 8, 3, 100, 0))
+	record(t, s, turn(1, 0, 0, 1000, 0)) // the user was there
+	record(t, s, spend.New{WhaleID: 1, Input: 5, Kind: spend.KindCompaction})
+	c.t = c.t.AddDate(0, 0, 1)
+	record(t, s, turn(1, 9, 0, 1, 0))
+	got, err := s.Unattended(ctx, c.t.AddDate(0, 0, -1), time.UTC)
+	want := []spend.Share{
+		{WhaleID: 2, TaskID: 8, RunID: 3, Total: spend.Total{Input: 100}},
+		{WhaleID: 1, TaskID: 7, Total: spend.Total{Input: 20, Output: 2}},
+		{WhaleID: 1, Total: spend.Total{Input: 5}},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/whale"
 )
 
 // keeper owns the dsh process. Whales ask it before they start anything, and
@@ -23,7 +25,7 @@ type keeper struct {
 	*actor
 
 	// building orders the reads of the wanted setup.
-	building sync.Mutex
+	building lock
 
 	mu       sync.Mutex
 	wanted   Setup
@@ -34,19 +36,26 @@ type keeper struct {
 	fell     error  // the process ended while Start was being called
 	shutting bool   // the engine closes, start nothing more
 	force    bool   // restart even for the same setup
-	active   map[int64]bool
-	// needs are whales the running dsh does not know. While there are any the
-	// others start nothing new, or a busy pod would keep them out for good.
-	needs   map[int64]bool
-	problem Problem // why it is not tried any more
-	tries   int     // starts in a row that came to nothing
-	upSince time.Time
-	noRetry func() // keeps the next try from happening
-	giveIn  func() // cancels the Start under way
+	active   map[who]bool
+	// needs are whales that cannot start before dsh has the new setup. While
+	// there are any the others start nothing new, or a busy pod would keep them
+	// out for good. Chats go on all the same while a long task is at work, as
+	// that may take hours.
+	needs  map[int64]bool
+	barred bool // see Hold
+	// kept are those told to wait. They hear when that is for something else.
+	kept map[who]bool
+	// resident is what the running dsh has as resident memories of a whale.
+	resident map[int64]string
+	problem  Problem // why it is not tried any more
+	tries    int     // starts in a row that came to nothing
+	upSince  time.Time
+	noRetry  func() // keeps the next try from happening
+	giveIn   func() // cancels the Start under way
 }
 
 func newKeeper(e *Engine) *keeper {
-	return &keeper{e: e, actor: newActor(), closed: true, active: map[int64]bool{}, needs: map[int64]bool{}, noRetry: func() {}, giveIn: func() {}}
+	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, kept: map[who]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
 }
 
 // pass is leave to use the running dsh.
@@ -63,60 +72,166 @@ const (
 	refused
 )
 
-// enter asks to start something for a whale. After goAhead the whale counts as
-// busy until leave.
-func (k *keeper) enter(whaleID int64) (pass, verdict) {
+// enter asks to start something. After goAhead the session counts as busy
+// until leave. It has to be able to write to the folders.
+func (k *keeper) enter(w who, folders ...string) (pass, verdict) {
 	k.mu.Lock()
-	p, v := k.admit(whaleID)
+	p, v := k.admit(w, folders)
+	if delete(k.kept, w); v == wait {
+		k.kept[w] = true
+	}
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
 	}
+	k.tellKept()
 	return p, v
 }
 
-func (k *keeper) admit(whaleID int64) (pass, verdict) {
+// tellKept has those that wait look what for.
+func (k *keeper) tellKept() {
+	k.mu.Lock()
+	kept := slices.Collect(maps.Keys(k.kept))
+	k.mu.Unlock()
+	for _, w := range kept {
+		if c := k.e.of(w); c != nil {
+			c.post(c.publish)
+		}
+	}
+}
+
+// waitsFor is what keeps somebody who was told to wait.
+func (k *keeper) waitsFor() Wait {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	switch {
+	case k.problem != "":
+		return Wait{} // it is about to be refused
+	case k.barred:
+		return Wait{For: WaitUpdate}
+	case k.running == nil || k.closed || len(k.active) == 0:
+		return Wait{For: WaitDsh}
+	}
+	var others []int64
+	for w := range k.active {
+		others = append(others, w.whale)
+	}
+	slices.Sort(others)
+	return Wait{For: WaitOthers, Whales: slices.Compact(others)}
+}
+
+func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 	switch {
 	case k.problem != "":
 		return pass{}, refused
-	case k.running == nil || k.closed:
+	case k.running == nil || k.closed || k.barred:
 		return pass{}, wait
 	}
-	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(whaleID) })
+	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(w.whale) })
 	if i < 0 {
-		k.needs[whaleID] = true
+		k.needs[w.whale] = true
 		return pass{}, wait
 	}
-	if !k.active[whaleID] && k.dirty() && len(k.needs) > 0 {
-		return pass{}, wait
+	p := k.running.Presets[i]
+	if !k.active[w] && k.dirty() {
+		if slices.ContainsFunc(folders, func(f string) bool { return !k.running.reaches(p, f) }) {
+			k.needs[w.whale] = true
+			return pass{}, wait
+		}
+		if len(k.needs) > 0 && (w.task != 0 || !k.tasksAtWork()) {
+			return pass{}, wait
+		}
 	}
-	k.active[whaleID] = true
-	return pass{k.gen, k.running.Presets[i]}, goAhead
+	k.active[w] = true
+	return pass{k.gen, p}, goAhead
 }
 
-// hold marks a whale busy without asking: dsh began something by itself.
-func (k *keeper) hold(whaleID int64) {
+// bar keeps everything new from starting, or lets it again.
+func (k *keeper) bar(on bool) {
+	k.mu.Lock()
+	k.barred = on
+	k.mu.Unlock()
+	k.tellKept()
+}
+
+func (k *keeper) isBarred() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.active[whaleID] = true
+	return k.barred
 }
 
-func (k *keeper) leave(whaleID int64) {
+func (k *keeper) tasksAtWork() bool {
+	for w := range k.active {
+		if w.task != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// reaches says whether dsh lets a whale write to a folder.
+func (s *Setup) reaches(p Preset, folder string) bool {
+	return p.Permission == whale.PermissionFull || within(folder, p.Dir) ||
+		slices.ContainsFunc(s.Folders, func(f string) bool { return within(folder, f) })
+}
+
+// hold marks a session busy without asking: dsh began something by itself.
+func (k *keeper) hold(w who) {
 	k.mu.Lock()
-	delete(k.active, whaleID)
+	k.active[w] = true
+	k.mu.Unlock()
+	k.tellKept()
+}
+
+func (k *keeper) leave(w who) {
+	k.mu.Lock()
+	delete(k.active, w)
 	k.mu.Unlock()
 	k.restartIfDue()
+	k.tellKept()
+}
+
+// takeResident says whether dsh has to be given this text for a whale, and
+// counts on whoever asks to do so.
+func (k *keeper) takeResident(whaleID int64, text string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if had, ok := k.resident[whaleID]; ok && had == text {
+		return false
+	}
+	k.resident[whaleID] = text
+	return true
+}
+
+func (k *keeper) forgetResident(whaleID int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.resident, whaleID)
+}
+
+// waitsForRest says that dsh is to be set up anew once everybody is at rest.
+func (k *keeper) waitsForRest() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.running != nil && !k.closed && k.dirty() && len(k.active) > 0
+}
+
+// why gives the problem that keeps dsh from being started.
+func (k *keeper) why() Problem {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.problem
 }
 
 // dirty says whether the running dsh has an old setup. What is resident
 // changes without a restart.
 func (k *keeper) dirty() bool {
-	bare := func(s Setup) []Preset {
-		ps := slices.Clone(s.Presets)
-		for i := range ps {
-			ps[i].Resident = ""
+	bare := func(s Setup) Setup {
+		s.Presets = slices.Clone(s.Presets)
+		for i := range s.Presets {
+			s.Presets[i].Resident = ""
 		}
-		return ps
+		return s
 	}
 	return k.force || !reflect.DeepEqual(bare(k.wanted), bare(*k.running))
 }
@@ -181,6 +296,10 @@ func (k *keeper) start() {
 		k.running, k.closed, k.upSince = &setup, false, k.e.now()
 		k.gen++
 		clear(k.needs)
+		clear(k.resident)
+		for _, p := range setup.Presets {
+			k.resident[p.whale] = p.Resident
+		}
 	}
 	k.mu.Unlock()
 	if err != nil && shuttingNow {
@@ -196,8 +315,11 @@ func (k *keeper) start() {
 		return
 	}
 	k.e.health.clear(0, NotInstalled, UnknownVersion, Broken, SignedOut)
+	for _, p := range setup.Presets {
+		k.e.health.clear(p.whale, WhaleBroken)
+	}
 	// Each one that comes to rest sees whether the setup has changed meanwhile.
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)
 	}
 }
@@ -219,7 +341,7 @@ func (k *keeper) gone(detail string) {
 		k.tries = 0
 	}
 	k.mu.Unlock()
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.wentDown)
 	}
 	k.post(func() { k.again(ended) })
@@ -247,7 +369,7 @@ func (k *keeper) giveUp(p Problem, detail string) {
 	k.problem = p
 	k.mu.Unlock()
 	k.e.health.report(p, 0, detail)
-	for _, c := range k.e.pod() {
+	for _, c := range k.e.everyone() {
 		c.post(c.cameUp)
 	}
 }
@@ -296,12 +418,10 @@ func (k *keeper) shut() {
 
 func presetName(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
 
-// sessionShape is part of what a session is told apart by. Raise it when the
-// tools change in a way an old session would trip over.
-const sessionShape = "1"
-
-func fingerprint(persona string) string {
-	h := sha256.Sum256([]byte(sessionShape + "\n" + persona))
+// fingerprint is what a session is told apart by: who the whale is, and the
+// tools it was shown when the session began.
+func (e *Engine) fingerprint(persona string) string {
+	h := sha256.Sum256([]byte(e.tools.Fingerprint() + "\n" + persona))
 	return hex.EncodeToString(h[:])
 }
 
@@ -328,18 +448,22 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core),
+			Permission: w.Permission, Dir: dir, Resident: memory.RenderCore(core), whale: w.ID,
 		}
 		for _, f := range w.Folders {
-			// dsh does not come up at all for a folder that is not there.
-			if info, err := os.Stat(f); err != nil || !info.IsDir() {
-				e.log(fmt.Errorf("engine: folder of whale %d left out: %s", w.ID, f))
+			// dsh does not come up at all for a folder that is not there, or
+			// that lies around ours.
+			real, err := e.usable(f)
+			if err != nil {
+				e.log(fmt.Errorf("engine: folder of whale %d left out: %w", w.ID, err))
 				continue
 			}
-			p.Folders = append(p.Folders, f)
+			s.Folders = append(s.Folders, real)
 		}
 		s.Presets = append(s.Presets, p)
 	}
+	slices.Sort(s.Folders)
+	s.Folders = slices.Compact(s.Folders)
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
 	return s, nil

@@ -31,11 +31,7 @@ func (d desk) Approve(id int64) error {
 		return err
 	}
 	defer done()
-	if err := d.l.eng.Approve(d.l.ctx, id); err != nil {
-		return plain(err)
-	}
-	d.l.approvedAgain(id)
-	return nil
+	return plain(d.l.eng.Approve(d.l.ctx, id))
 }
 
 func (d desk) Deny(id int64) error {
@@ -60,17 +56,6 @@ func (d desk) Answer(id int64, picked int, reply string) error {
 	return plain(d.l.eng.Answer(d.l.ctx, id, reply))
 }
 
-// approvedAgain 记下一张作废的又批准了。引擎不发事件也不留记号，只能自己记着，
-// 重开以后按钮会再出现，再按会说已经批准过了。
-func (l *Live) approvedAgain(id int64) {
-	l.turn.Lock()
-	defer l.turn.Unlock()
-	l.redone[id] = true
-	for _, t := range l.talks {
-		t.change()
-	}
-}
-
 var verdicts = map[engine.AskStatus]approvals.Verdict{
 	approval.Pending: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
 	approval.Cancelled: approvals.Lapsed, approval.Expired: approvals.Lapsed,
@@ -91,7 +76,7 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 	r := l.lay(a, false)
 	r.Verdict = verdicts[a.Status]
 	r.Again = a.Status == approval.Expired && !a.Unseen
-	if l.redone[a.ID] {
+	if a.Reapproved {
 		r.Verdict, r.Again = approvals.Approved, false
 	}
 	return &r
@@ -112,6 +97,9 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if m[1] == "danger-full-access" {
 			r.Why = strings.TrimSpace(r.Why + "\n批准以后，这一步不受文件夹限制。")
 		}
+	}
+	if a.Note != "" {
+		r.Why = strings.TrimSpace(r.Why + "\n" + a.Note)
 	}
 	home := l.dirOf(a.WhaleID)
 	var args map[string]json.RawMessage
@@ -195,6 +183,15 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 				}
 			}
 		}
+	case engine.AskFolder:
+		r.Title = "改一个文件夹里的东西"
+		take("path", &path)
+		r.Dir = l.short(path)
+	case engine.AskNewWhale:
+		var name, duty string
+		take("name", &name)
+		take("duty", &duty) // 就是理由那一段
+		r.Title = "新建一头鲸鱼：" + name
 	default:
 		_, name := deedOf(a.Tool, "", nil)
 		r.Title = "用 " + cmp.Or(name, a.Tool)

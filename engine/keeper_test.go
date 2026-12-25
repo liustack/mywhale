@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -236,7 +237,7 @@ func TestProblemsAtStart(t *testing.T) {
 }
 
 func TestProblemsOnTheWayToTheModel(t *testing.T) {
-	for _, p := range []engine.Problem{engine.Offline, engine.OutOfCredit, engine.SignedOut, engine.ModelError} {
+	for _, p := range []engine.Problem{engine.Offline, engine.OutOfCredit, engine.SignedOut, engine.ModelError, engine.RateLimited, engine.ServerError} {
 		t.Run(string(p), func(t *testing.T) {
 			enginetest.Run(t, func(w *enginetest.World) {
 				id := w.NewWhale("小蓝", "")
@@ -345,14 +346,16 @@ func TestANewWhaleIsNotKeptOutByBusyOnes(t *testing.T) {
 func TestWhatDshIsConfiguredWith(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "管周报")
-		folder := t.TempDir()
+		folder := real(t)
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
 		p := starts[len(starts)-1].Presets[0]
-		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || len(p.Folders) != 1 || p.Folders[0] != folder || p.ToolsToken == "" ||
-			p.Dir != filepath.Join(w.Dir, "whales", "1") {
+		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || p.ToolsToken == "" || p.Dir != filepath.Join(w.Dir, "whales", "1") {
 			t.Errorf("preset: %+v", p)
+		}
+		if got := starts[len(starts)-1].Folders; !slices.Equal(got, []string{folder}) {
+			t.Errorf("folders: %v", got)
 		}
 		if _, err := os.Stat(filepath.Join(p.Dir, "inbox")); err != nil {
 			t.Error(err)
@@ -363,7 +366,7 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 		// One that goes away later must not keep dsh from coming up.
 		w.Must(os.RemoveAll(folder))
 		w.Restart()
-		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Presets[0].Folders != nil {
+		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Folders != nil {
 			t.Errorf("starts: %+v", starts)
 		}
 		w.Logged()
@@ -380,9 +383,12 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 func TestDeletingAWhale(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		first, id := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.StartTask(id, "长活", func(t *enginetest.Turn) { t.Done("好") })
+		makeRoutine(w, id, daily("早报"))
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("memory_write", args{"kind": "fact", "content": "x"})
 			t.Spend(1, 1, 1, window)
+			asks(first, "它的秘密")(t)
 			t.Do("bash", rm, "")
 		})
 		w.Say(id, "干活")
@@ -392,7 +398,9 @@ func TestDeletingAWhale(t *testing.T) {
 		w.Must(w.DeleteWhale(ctx, id))
 		w.Sleep(5 * time.Second)
 		for _, table := range []string{"whales WHERE id", "messages WHERE whale_id", "segments WHERE whale_id", "memories WHERE whale_id", "approval WHERE whale_id",
-			"spend WHERE whale_id", "engine_whale WHERE whale_id", "engine_session WHERE whale_id"} {
+			"spend WHERE whale_id", "task WHERE whale_id", "routines WHERE whale_id", "artifact WHERE whale_id",
+			"engine_whale WHERE whale_id", "engine_session WHERE whale_id", "engine_tidy WHERE whale_id", "engine_news WHERE whale_id",
+			"engine_handoff WHERE data LIKE '%它的秘密%' AND from_whale"} {
 			var n int
 			w.Must(w.DB.QueryRow(`SELECT count(*) FROM `+table+` = ?`, id).Scan(&n))
 			if n != 0 {
@@ -618,8 +626,6 @@ func TestOutstandingChecksOfLaterRounds(t *testing.T) {
 	// docs/testing.md lists what must never go wrong in silence. These have
 	// nothing to stand on in the engine yet.
 	for name, waits := range map[string]string{
-		"a long task without evidence does not show as done": "long tasks in the engine",
-		"a routine runs once for one due time":               "routines in the engine",
 		"the data of DeepSeek Harness itself is not touched": "the dsh package, the engine never goes near it",
 	} {
 		t.Run(name, func(t *testing.T) { t.Skip("waits for " + waits) })

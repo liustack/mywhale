@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/whale"
 )
@@ -73,13 +75,13 @@ func TestCreateWhaleDefaultsAndStoredFields(t *testing.T) {
 	w, err := s.CreateWhale(ctx, whale.NewWhale{
 		Name:    "  阿蓝 ",
 		Duty:    "管周报",
-		Avatar:  whale.Avatar{Shape: "round", Color: "blue"},
+		Look:    whale.Look{Version: 2, Seed: "蓝鲸", Sea: "ice"},
 		Folders: []string{"/a", "/b"},
 	})
 	must(t, err)
 	got, err := s.Whale(ctx, w.ID)
 	must(t, err)
-	if got.Name != "阿蓝" || got.Duty != "管周报" || got.Avatar != (whale.Avatar{Shape: "round", Color: "blue"}) {
+	if got.Name != "阿蓝" || got.Duty != "管周报" || got.Look != (whale.Look{Version: 2, Seed: "蓝鲸", Sea: "ice"}) {
 		t.Fatalf("got %+v", got)
 	}
 	if !got.Notify || got.Pinned || got.Hidden || got.Permission != whale.PermissionWorkspaceWrite {
@@ -155,14 +157,71 @@ func TestUpdateWhaleChangesOnlyWhatIsGiven(t *testing.T) {
 	if got.Notify || !got.Pinned || got.Permission != whale.PermissionFull || got.Duty != "d" || !slices.Equal(got.Folders, []string{"/x"}) {
 		t.Fatalf("got %+v", got)
 	}
-	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Folders: &[]string{}, Avatar: &whale.Avatar{Color: "red"}}))
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Folders: &[]string{}, Look: &whale.Look{Version: 2, Seed: "a", Sea: "clay"}}))
 	got, err = s.Whale(ctx, w.ID)
 	must(t, err)
-	if len(got.Folders) != 0 || got.Avatar.Color != "red" || !got.Pinned {
+	if len(got.Folders) != 0 || got.Look.Sea != "clay" || !got.Pinned {
 		t.Fatalf("got %+v", got)
 	}
 	wantErr(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Permission: ptr(whale.Permission("root"))}), whale.ErrBadPermission)
 	wantErr(t, s.UpdateWhale(ctx, 999, whale.WhaleUpdate{}), whale.ErrWhaleNotFound)
+}
+
+func TestAWhaleGetsALookThatStays(t *testing.T) {
+	s, _ := openStore(t)
+	seas := map[string]bool{}
+	for i := range len(avatar.AllSeas()) {
+		w := newWhale(t, s, fmt.Sprintf("鲸%d", i))
+		if w.Look.Version != int(avatar.Latest) || w.Look.Seed != w.Name || seas[w.Look.Sea] {
+			t.Errorf("look %+v, with %v taken", w.Look, seas)
+		}
+		seas[w.Look.Sea] = true
+	}
+	// With all of them taken, it is the one its name gives.
+	w := newWhale(t, s, "多出来的")
+	if p, err := avatar.New("多出来的", avatar.Options{}); err != nil || w.Look.Sea != string(p.Traits.Sea) {
+		t.Errorf("look %+v, %v", w.Look, err)
+	}
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Name: ptr("改了名")}))
+	got, err := s.Whale(ctx, w.ID)
+	if must(t, err); got.Look != w.Look {
+		t.Errorf("a new name changed the look from %+v to %+v", w.Look, got.Look)
+	}
+	for _, bad := range []whale.Look{{}, {Version: 9, Seed: "a", Sea: "ice"}, {Version: 2, Seed: "a", Sea: "lava"}, {Version: 2, Seed: "a"}} {
+		wantErr(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Look: &bad}), whale.ErrBadLook)
+		if bad != (whale.Look{}) {
+			_, err := s.CreateWhale(ctx, whale.NewWhale{Name: "坏", Look: bad})
+			wantErr(t, err, whale.ErrBadLook)
+		}
+	}
+}
+
+// Looks used to be put into two fields of text, by the interface.
+func TestLooksFromBeforeAreKept(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "w.db")
+	n := slices.IndexFunc(whale.Migrations, func(m db.Migration) bool { return m.ID == "whale/0008-look" })
+	old, err := db.Open(ctx, file, whale.Migrations[:n]...)
+	must(t, err)
+	for _, w := range [][3]string{{"a", "v2:阿蓝", "ice"}, {"b", "", ""}, {"c", "round", "blue"}} {
+		_, err := old.Exec(`INSERT INTO whales (name, name_key, duty, avatar_shape, avatar_color, is_primary, permission, position, created_at)
+			VALUES (?1, ?1, '', ?2, ?3, 0, 'full', 1, 1)`, w[0], w[1], w[2])
+		must(t, err)
+	}
+	must(t, old.Close())
+	d, err := db.Open(ctx, file, whale.Migrations...)
+	must(t, err)
+	defer d.Close()
+	s := whale.NewStore(d, time.Now)
+	_, err = s.Reconcile(ctx)
+	must(t, err)
+	all, err := s.Whales(ctx, true)
+	must(t, err)
+	if all[0].Look != (whale.Look{Version: 2, Seed: "阿蓝", Sea: "ice"}) {
+		t.Errorf("the look that was there became %+v", all[0].Look)
+	}
+	if b, c := all[1].Look, all[2].Look; b.Seed != "b" || c.Seed != "c" || b.Sea == c.Sea || b.Sea == "ice" || c.Sea == "ice" {
+		t.Errorf("without one before: %+v and %+v", b, c)
+	}
 }
 
 func TestListOrderPinnedHiddenReorder(t *testing.T) {

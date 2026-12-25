@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,13 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/dshtest"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
-	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -231,43 +226,6 @@ func (f *fixture) stop(session string) []string {
 	return left
 }
 
-// The names have to be the ones our tool server gives, or no whale would get
-// past its first turn.
-func TestOurToolsAreTheOnesServed(t *testing.T) {
-	server := tools.New(tools.Config{Backend: struct{ tools.Backend }{}})
-	defer server.Close()
-	web := httptest.NewServer(server)
-	defer web.Close()
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	c, err := client.Connect(testContext(t), &mcp.StreamableClientTransport{
-		Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer(server.Grant(1))},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	list, err := c.ListTools(testContext(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var served []string
-	for _, tool := range list.Tools {
-		served = append(served, dsh.ToolPrefix+tool.Name)
-	}
-	slices.Sort(served)
-	if !slices.Equal(served, harness.OwnTools) {
-		t.Errorf("served:\n%s\nexpected:\n%s", strings.Join(served, "\n"), strings.Join(harness.OwnTools, "\n"))
-	}
-}
-
-type bearer string
-
-func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+string(b))
-	return http.DefaultTransport.RoundTrip(r)
-}
-
 func TestTurnAsTheEngineSeesIt(t *testing.T) {
 	srv := dshtest.New(t)
 	srv.OnPrompt(func(turn *dshtest.Turn) {
@@ -304,7 +262,7 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		t.Errorf("results = %+v", results)
 	}
 	// The fake server says 100 in, 10 out, 1000 from the cache for each step.
-	want := engine.Used{Input: 1100, Output: 10, Context: 1110, Window: 1048576}
+	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576}
 	if used := only[engine.Used](all); len(used) != 2 || used[0] != want {
 		t.Errorf("used = %+v, want two of %+v", used, want)
 	}
@@ -480,7 +438,13 @@ func TestSteeredMessageIsReadInTheTurn(t *testing.T) {
 	<-reached
 	f.send(id, "message-2", engine.Steer)
 	close(release)
-	until[engine.TurnEnded](f.ear)
+	_, all := until[engine.TurnEnded](f.ear)
+	if r := only[engine.MessageRead](all); !slices.Equal(r, []engine.MessageRead{{RequestID: "message-1"}, {RequestID: "message-2"}}) {
+		t.Errorf("read = %+v", r)
+	}
+	if _, ok := all[1].(engine.MessageRead); !ok {
+		t.Errorf("signals = %s, want the first message read at once", kinds(all))
+	}
 	f.h.Stop(testContext(t), id) // waits for signals that lag
 	if rest := f.ear.rest(); len(rest) != 0 {
 		t.Errorf("after the turn: %s", kinds(rest))
@@ -534,6 +498,54 @@ func TestMessageUnreadInAFailedTurnGetsItsOwn(t *testing.T) {
 	}
 }
 
+func TestMessageNoTurnGetsToIsDropped(t *testing.T) {
+	srv := dshtest.New(t)
+	reached, release := make(chan struct{}, 2), make(chan struct{})
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		reached <- struct{}{}
+		turn.Hold(release)
+		turn.Fail("INVALID_REQUEST", "no", 400)
+	})
+	f := up(t, srv, "whale-1")
+	id := f.session("whale-1")
+	f.send(id, "message-1", engine.Queue)
+	<-reached
+	f.send(id, "message-2", engine.Queue)
+	f.send(id, "message-3", engine.Queue)
+	release <- struct{}{}
+	<-reached
+	for len(srv.Prompts()) < 5 {
+		time.Sleep(time.Millisecond)
+	}
+	// Both were handed over again. The second one fails as well.
+	release <- struct{}{}
+	d, all := until[engine.MessageDropped](f.ear)
+	if d.RequestID != "message-3" || d.Detail == "" || len(only[engine.TurnEnded](all)) != 2 {
+		t.Errorf("dropped = %+v after %s", d, kinds(all))
+	}
+}
+
+func TestStopDropsWhatACrashLeft(t *testing.T) {
+	srv := dshtest.New(t)
+	reached := make(chan struct{}, 1)
+	srv.OnPrompt(func(turn *dshtest.Turn) { reached <- struct{}{}; turn.Hold(nil) })
+	f := up(t, srv, "whale-1")
+	id := f.session("whale-1")
+	f.send(id, "message-1", engine.Queue)
+	<-reached
+	f.send(id, "message-2", engine.Queue)
+	srv.Crash()
+	until[engine.Gone](f.ear)
+	f.start()
+	if err := f.h.ResumeSession(testContext(t), id, "whale-1", f.dir("whale-1")); err != nil {
+		t.Fatal(err)
+	}
+	f.stop(id)
+	if d, _ := until[engine.MessageDropped](f.ear); d.RequestID != "message-2" {
+		t.Errorf("dropped = %+v, want message-2", d)
+	}
+}
+
 func TestStopEndsEverything(t *testing.T) {
 	srv := dshtest.New(t)
 	busy := make(chan struct{})
@@ -556,14 +568,17 @@ func TestStopEndsEverything(t *testing.T) {
 	if srv.Running(id) {
 		t.Error("something still runs")
 	}
-	// All of it has been told before Stop came back.
-	all := f.ear.rest()
+	// All of it has been told before Stop came back, this last.
+	_, all := until[engine.MessageDropped](f.ear)
 	started, ended := only[engine.JobStarted](all), only[engine.JobEnded](all)
 	if len(started) != 1 || started[0].Label != "npm run dev" || len(ended) != 1 || ended[0].JobID != started[0].JobID {
 		t.Errorf("jobs started %+v, ended %+v", started, ended)
 	}
 	if ends := only[engine.TurnEnded](all); len(ends) == 0 || ends[0].End != engine.EndStopped {
 		t.Errorf("ends = %+v", ends)
+	}
+	if d := only[engine.MessageDropped](all); len(d) != 1 || d[0].RequestID != "message-2" {
+		t.Errorf("dropped = %+v, want message-2", d)
 	}
 	time.Sleep(200 * time.Millisecond)
 	if more := f.ear.rest(); len(more) != 0 {
@@ -685,10 +700,20 @@ func TestDecide(t *testing.T) {
 		if s := only[engine.TextSettled](all); len(s) != 1 || s[0].Text != fmt.Sprint(allow) {
 			t.Errorf("the whale saw %+v, want %v", s, allow)
 		}
+		if s := only[engine.ApprovalSettled](all); len(s) != 1 || s[0] != (engine.ApprovalSettled{CallID: ask.CallID, Allowed: allow}) {
+			t.Errorf("settled as %+v, want %v for %s", s, allow, ask.CallID)
+		}
 	}
 	f.send(id, "message-9", engine.Queue)
 	ask, _ := until[engine.ApprovalAsked](f.ear)
 	f.stop(id)
+	_, all := until[engine.TurnEnded](f.ear)
+	if back := only[engine.AskWithdrawn](all); len(back) != 1 || back[0].AskID != ask.AskID {
+		t.Errorf("taken back: %+v, want %s", back, ask.AskID)
+	}
+	if s := only[engine.ApprovalSettled](all); len(s) != 1 || s[0].Allowed {
+		t.Errorf("settled as %+v", s)
+	}
 	if err := f.h.Decide(testContext(t), ask.AskID, true); err != nil {
 		t.Errorf("a decision after the stop: %v, want nothing to complain about", err)
 	}
@@ -723,7 +748,7 @@ func TestDecisionIsAskedForInPlace(t *testing.T) {
 	f.ear = listen(t, f.h)
 	until[engine.TurnEnded](f.ear)
 	ask, all := until[engine.ApprovalAsked](f.ear)
-	if got := kinds(all); got != "TurnStarted Used ToolStarted ApprovalAsked" {
+	if got := kinds(all); got != "TurnStarted MessageRead Used ToolStarted ApprovalAsked" {
 		t.Errorf("signals = %s", got)
 	}
 	if err := f.h.Decide(testContext(t), ask.AskID, true); err != nil {
@@ -800,24 +825,24 @@ func TestAnswer(t *testing.T) {
 	answers := make(chan []dsh.Answer, 1)
 	srv.OnPrompt(func(turn *dshtest.Turn) {
 		answers <- turn.Ask(
-			dsh.Question{ID: "a", Header: "h", Text: "which", Options: []dsh.Option{{Label: "red", Description: "warm"}, {Label: "blue"}}},
+			dsh.Question{ID: "a", Header: "h", Text: "which", Options: []dsh.Option{{Label: "red", Description: "warm"}, {Label: "blue"}}, MultiSelect: true},
 			dsh.Question{ID: "b", Text: "why"})
 	})
 	f := up(t, srv, "whale-1")
 	id := f.session("whale-1")
 	f.send(id, "message-1", engine.Queue)
 	ask, all := until[engine.QuestionAsked](f.ear)
-	want := []engine.Question{{ID: "a", Header: "h", Text: "which", Choices: []engine.Choice{{Label: "red", Detail: "warm"}, {Label: "blue"}}}, {ID: "b", Text: "why"}}
+	want := []engine.Question{{ID: "a", Header: "h", Text: "which", Choices: []engine.Choice{{Label: "red", Detail: "warm"}, {Label: "blue"}}, Multi: true}, {ID: "b", Text: "why"}}
 	if !reflect.DeepEqual(ask.Questions, want) {
 		t.Errorf("questions = %+v", ask.Questions)
 	}
 	if calls := only[engine.ToolStarted](all); len(calls) != 1 || calls[0].CallID != ask.CallID || calls[0].Tool != "ask_user_question" {
 		t.Errorf("ask = %+v, calls = %+v", ask, calls)
 	}
-	if err := f.h.Answer(testContext(t), ask.AskID, []engine.Answer{{QuestionID: "a", Choice: "red"}, {QuestionID: "b", Text: "so"}}); err != nil {
+	if err := f.h.Answer(testContext(t), ask.AskID, []engine.Answer{{QuestionID: "a", Choices: []string{"red", "blue"}}, {QuestionID: "b", Text: "so"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-answers; len(got) != 2 || !slices.Equal(got[0].Selected, []string{"red"}) || got[1].Custom != "so" || len(got[1].Selected) != 0 {
+	if got := <-answers; len(got) != 2 || !slices.Equal(got[0].Selected, []string{"red", "blue"}) || got[1].Custom != "so" || len(got[1].Selected) != 0 {
 		t.Errorf("the whale got %+v", got)
 	}
 	until[engine.TurnEnded](f.ear)
@@ -834,7 +859,7 @@ func TestAnswer(t *testing.T) {
 func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 	for code, want := range map[string]engine.Problem{
 		"ACCOUNT_QUOTA": engine.OutOfCredit, "ACCOUNT_SIGN_IN_REQUIRED": engine.SignedOut, "TRANSPORT": engine.Offline,
-		"INVALID_REQUEST": engine.ModelError, "SOMETHING_NEW": engine.ModelError,
+		"INVALID_REQUEST": engine.ModelError, "SOMETHING_NEW": engine.ModelError, "RATE_LIMIT": engine.RateLimited, "SERVER": engine.ServerError,
 	} {
 		srv := dshtest.New(t)
 		srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("x"); turn.Fail(code, "message", 400) })
@@ -850,6 +875,51 @@ func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 	}
 }
 
+func TestAStepThatIsTriedAgain(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Say("x")
+		turn.Retry("RATE_LIMIT", "slow down", 429)
+		turn.Say("y")
+	})
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	_, all := until[engine.TurnEnded](f.ear)
+	r := only[engine.Retrying](all)
+	if len(r) != 1 || r[0].Problem != engine.RateLimited || r[0].Attempt != 1 || r[0].Max != 5 || !strings.Contains(r[0].Detail, "slow down") {
+		t.Errorf("tried again: %+v", r)
+	}
+}
+
+// Whether there is a web search is up to the account.
+func TestAWhaleWorksWithoutWebSearch(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.HideTool("web_search")
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	end, all := until[engine.TurnEnded](f.ear)
+	if end.End != engine.EndCompleted {
+		t.Errorf("end = %+v", end)
+	}
+	if c := only[engine.ToolsChecked](all); len(c) != 1 || !slices.Equal(c[0].Missing, []string{"web_search"}) {
+		t.Errorf("checked = %+v", c)
+	}
+}
+
+func TestAnswerAtTheLengthLimit(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("chapter one"); turn.Truncate() })
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	end, all := until[engine.TurnEnded](f.ear)
+	if end.End != engine.EndFailed || end.Failure == nil || end.Failure.Problem != engine.TooLong {
+		t.Errorf("end = %+v", end)
+	}
+	if s := only[engine.TextSettled](all); len(s) != 1 || s[0].Text != "chapter one" {
+		t.Errorf("settled = %+v", s)
+	}
+}
+
 // One whale with the wrong tools must not take the others down, and must not
 // go quiet either.
 func TestOneSickWhale(t *testing.T) {
@@ -860,23 +930,40 @@ func TestOneSickWhale(t *testing.T) {
 	srv.HideTool("bash")
 	f.send(id, "message-1", engine.Queue)
 	end, all := until[engine.TurnEnded](f.ear)
-	if end.Failure == nil || end.Failure.Problem != engine.Broken || !strings.Contains(end.Failure.Detail, "bash") {
+	if end.Failure == nil || end.Failure.Problem != engine.WhaleBroken || !strings.Contains(end.Failure.Detail, "bash") {
 		t.Errorf("end = %+v after %s", end, kinds(all))
 	}
 	if s := only[engine.TurnStarted](all); len(s) != 1 || s[0].RequestID != "message-1" {
 		t.Errorf("started = %+v", s)
 	}
 	ctx := testContext(t)
-	if err := f.h.Send(ctx, engine.Prompt{Session: id, RequestID: "message-2", Text: "x"}); err == nil || errors.Is(err, engine.ErrGone) {
+	var sick *engine.WhaleError
+	if err := f.h.Send(ctx, engine.Prompt{Session: id, RequestID: "message-2", Text: "x"}); !errors.As(err, &sick) || !strings.Contains(sick.Detail, "bash") {
 		t.Errorf("Send to the sick whale: %v", err)
 	}
-	if _, err := f.h.NewSession(ctx, "whale-1", f.dir("whale-1")); err == nil || errors.Is(err, engine.ErrGone) {
+	if err := f.h.Compact(ctx, id); !errors.As(err, &sick) {
+		t.Errorf("Compact of the sick whale: %v", err)
+	}
+	if _, err := f.h.NewSession(ctx, "whale-1", f.dir("whale-1")); !errors.As(err, &sick) {
 		t.Errorf("NewSession of the sick whale: %v", err)
 	}
 	if left := f.stop(id); len(left) != 0 {
 		t.Errorf("left = %v", left)
 	}
 	f.session("whale-2")
+}
+
+// The session of a whale whose tool server is away is there all the same.
+func TestSessionOfAWhaleSickFromTheStart(t *testing.T) {
+	srv := dshtest.New(t)
+	f := up(t, srv, "whale-1", "whale-2")
+	id := f.session("whale-1")
+	srv.BreakWhale("whale-1", "no tools")
+	f.start()
+	var sick *engine.WhaleError
+	if err := f.h.ResumeSession(testContext(t), id, "whale-1", f.dir("whale-1")); !errors.As(err, &sick) || !strings.Contains(sick.Detail, "no tools") {
+		t.Errorf("ResumeSession: %v", err)
+	}
 }
 
 func TestUploadEndsItForGood(t *testing.T) {
@@ -890,7 +977,7 @@ func TestUploadEndsItForGood(t *testing.T) {
 	}
 	for range 2 {
 		var known *engine.StartError
-		if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.Broken {
+		if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.LogUploaded {
 			t.Errorf("Start after an upload: %v", err)
 		}
 	}
@@ -907,8 +994,7 @@ func TestSetupReachesDSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := down(t, dshtest.New(t), "whale-1", "whale-2")
-	f.setup.Presets[0].Folders = []string{link}
-	f.setup.Presets[1].Folders = []string{real}
+	f.setup.Folders = []string{link, real}
 	f.setup.Presets[1].Permission = whale.PermissionReadOnly
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.WorkspaceWrite {
@@ -918,17 +1004,60 @@ func TestSetupReachesDSH(t *testing.T) {
 		t.Errorf("whale-2 has %s", got)
 	}
 	f.setup.Presets[0].Permission = whale.PermissionFull
-	f.setup.Presets[0].Folders = nil
+	f.setup.Folders = nil
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.DangerFullAccess {
 		t.Errorf("whale-1 has %s", got)
 	}
 	// The resident material must be out of reach.
-	f.setup.Presets[0].Folders = []string{filepath.Dir(filepath.Dir(f.dir("whale-1")))}
+	f.setup.Folders = []string{filepath.Dir(filepath.Dir(f.dir("whale-1")))}
 	var known *engine.StartError
 	if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.Broken {
 		t.Errorf("a folder around our own: %v", err)
 	}
+}
+
+// The resident material is only found from below the folder of the whale.
+func TestSessionsStayWithTheirWhale(t *testing.T) {
+	f := up(t, dshtest.New(t), "whale-1", "whale-2")
+	task := filepath.Join(f.dir("whale-1"), "tasks", "1")
+	if err := os.MkdirAll(task, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.h.NewSession(testContext(t), "whale-1", task); err != nil {
+		t.Errorf("below its folder: %v", err)
+	}
+	for _, dir := range []string{t.TempDir(), f.dir("whale-2"), filepath.Dir(f.dir("whale-1"))} {
+		if _, err := f.h.NewSession(testContext(t), "whale-1", dir); err == nil {
+			t.Errorf("a session in %s", dir)
+		}
+	}
+}
+
+func TestCloseSession(t *testing.T) {
+	f := up(t, dshtest.New(t), "whale-1")
+	one, two := f.session("whale-1"), f.session("whale-1")
+	f.send(one, "message-1", engine.Queue)
+	until[engine.TurnEnded](f.ear)
+	if err := f.h.CloseSession(testContext(t), one); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.CloseSession(testContext(t), one); !errors.Is(err, engine.ErrNoSession) {
+		t.Errorf("closed twice: %v", err)
+	}
+	if err := f.h.Send(testContext(t), engine.Prompt{Session: one, RequestID: "x", Text: "x"}); !errors.Is(err, engine.ErrNoSession) {
+		t.Errorf("Send to a closed session: %v", err)
+	}
+	f.send(two, "message-2", engine.Queue)
+	_, all := until[engine.TurnEnded](f.ear)
+	if s := only[engine.TurnStarted](all); len(s) != 1 || s[0].RequestID != "message-2" || len(only[engine.TurnEnded](all)) != 1 {
+		t.Errorf("signals = %+v, want nothing of the closed session", all)
+	}
+	if err := f.h.ResumeSession(testContext(t), one, "whale-1", f.dir("whale-1")); err != nil {
+		t.Fatalf("resume it: %v", err)
+	}
+	f.send(one, "message-3", engine.Queue)
+	until[engine.TurnEnded](f.ear)
 }
 
 func TestAttachments(t *testing.T) {

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -21,6 +23,7 @@ const (
 type ask struct {
 	message int64
 	askID   string // of an approval
+	callID  string // and of the call it is about
 	group   *questions
 	index   int
 }
@@ -40,8 +43,9 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, false) })
 		return
 	}
-	n := approval.New{WhaleID: c.whale, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
-	if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
+	k := t.calls[w.CallID]
+	if k != nil && k.tool == w.Tool {
 		n.Args, n.Detail = k.args, k.args
 	}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
@@ -58,13 +62,17 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		return
 	}
 	if r.PreApproved {
+		if k != nil {
+			k.agreed = true
+		}
 		c.notice(Notice{Kind: NoticePreApproved, Asks: []int64{r.ID}, Detail: (&call{tool: w.Tool, args: n.Args}).String()}, "")
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, true) })
 		return
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
-	c.asks[r.ID] = &ask{message: id, askID: w.AskID}
+	c.asks[r.ID] = &ask{message: id, askID: w.AskID, callID: w.CallID}
 	c.e.cards.Store(r.ID, id)
+	c.needsUser(r, id)
 }
 
 func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
@@ -74,11 +82,11 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 	}
 	g := &questions{askID: w.AskID, left: len(w.Questions)}
 	for i, q := range w.Questions {
-		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices})
+		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi})
 		if err != nil {
 			panic(err) // only strings
 		}
-		n := approval.New{WhaleID: c.whale, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
 		for _, choice := range q.Choices {
 			n.Choices = append(n.Choices, choice.Label)
 		}
@@ -94,6 +102,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		g.answers = append(g.answers, Answer{QuestionID: q.ID})
 		c.asks[r.ID] = &ask{message: id, group: g, index: i}
 		c.e.cards.Store(r.ID, id)
+		c.needsUser(r, id)
 	}
 }
 
@@ -109,9 +118,47 @@ func (c *conversation) reply(call func(context.Context) error) {
 		}
 		c.post(func() {
 			c.e.log(fmt.Errorf("engine: whale %d: decision: %w", c.whale, err))
-			c.notice(Notice{Kind: NoticeUndelivered, Detail: err.Error()}, "")
+			n := Notice{Kind: NoticeUndelivered, Detail: err.Error()}
+			c.notice(n, "")
+			if c.work != nil {
+				c.inChat(func(main *conversation) { main.notice(n, "") })
+			}
 		})
 	})
+}
+
+// askWithdrawn takes back the cards of a request nobody waits for any more.
+func (c *conversation) askWithdrawn(askID string) {
+	for _, id := range c.pendingAsks() {
+		a := c.asks[id]
+		if a == nil || a.askID != askID && (a.group == nil || a.group.askID != askID) {
+			continue
+		}
+		_, err := c.e.approvals.Cancel(c.e.ctx, id)
+		c.check(err)
+		c.settle(id)
+	}
+}
+
+// approvalSettled compares what dsh made of an approval with what the user
+// said to it.
+func (c *conversation) approvalSettled(t *turn, w ApprovalSettled) {
+	k := t.calls[w.CallID]
+	if k == nil || c.stopping != nil || w.Allowed == k.agreed {
+		return
+	}
+	if !w.Allowed {
+		c.notice(Notice{Kind: NoticeOverruled, Detail: k.String()}, "")
+		return
+	}
+	why := Notice{Kind: NoticeUnapproved, Detail: k.String()}
+	if c.work != nil {
+		c.breakOff(task.Interrupted, why, false)
+		return
+	}
+	c.notice(why, "")
+	c.quiet = true
+	c.halt(&stopping{silent: true})
 }
 
 // settle takes a card off the pending ones and shows how it ended.
@@ -145,7 +192,7 @@ func (c *conversation) pendingAsks() []int64 {
 
 // expireAsks is for when dsh is gone and with it whoever waited for an answer.
 func (c *conversation) expireAsks() {
-	expired, err := c.e.approvals.ExpireWhale(c.e.ctx, c.whale)
+	expired, err := c.e.approvals.ExpireTask(c.e.ctx, c.whale, c.who().task)
 	c.check(err)
 	ids := c.pendingAsks()
 	for _, id := range ids {
@@ -173,22 +220,14 @@ func (c *conversation) dropQuestions(g *questions, as AskStatus) {
 	}
 }
 
-var errTaskAsk = errors.New("engine: requests of long tasks cannot be answered yet")
-
-// onAsk runs f on the goroutine of the whale a request belongs to.
+// onAsk runs f on the goroutine of the chat or the long task a request belongs
+// to.
 func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r approval.Request) error) error {
 	r, err := e.approvals.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	if r.TaskID != 0 {
-		return errTaskAsk // long tasks will be answered from here
-	}
-	c, err := e.conversation(r.WhaleID)
-	if err != nil {
-		return err
-	}
-	return c.call(ctx, func() error {
+	decide := func(c *conversation) error {
 		defer c.publish()
 		// Read again: it may have been decided while this waited its turn.
 		r, err := e.approvals.Get(e.ctx, id)
@@ -196,7 +235,15 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 			return err
 		}
 		return f(c, r)
-	})
+	}
+	if r.TaskID != 0 && !r.Standing {
+		return e.onTask(ctx, r.TaskID, decide)
+	}
+	c, err := e.conversation(r.WhaleID)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, func() error { return decide(c) })
 }
 
 // Approve lets the whale do what it asked for, this once. A request that
@@ -204,9 +251,19 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 // again, and passes if it asks for the very same thing.
 func (e *Engine) Approve(ctx context.Context, id int64) error {
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+		if r.Standing {
+			return c.grant(r)
+		}
 		if r.Status == approval.Expired {
+			if c.work != nil && c.work.phase != task.Interrupted {
+				return ErrTaskGoesOn
+			}
 			if err := e.approvals.Reapprove(e.ctx, id); err != nil {
 				return err
+			}
+			c.cardChanged(r)
+			if c.work != nil {
+				return c.goAgain("approved", ApprovedLateText(r.Tool, string(r.Detail)), 0)
 			}
 			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(r.Detail))})
 			c.post(c.next)
@@ -217,15 +274,35 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		}
 		a := c.asks[id]
 		c.settle(id)
+		if k := c.turn.calls[a.callID]; k != nil {
+			k.agreed, k.begun = true, e.now()
+		}
 		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, true) })
 		return nil
 	})
+}
+
+// cardChanged tells of the card of a request that is settled already.
+func (c *conversation) cardChanged(r approval.Request) {
+	var thread int64
+	if c.work != nil {
+		thread = c.work.card
+	}
+	m, err := c.e.whales.Card(c.e.ctx, c.whale, thread, whale.KindApproval, r.ID)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	c.changed(m.ID)
 }
 
 // Deny refuses an approval, or leaves a question unanswered. Questions the
 // whale asked in one go are dismissed together.
 func (e *Engine) Deny(ctx context.Context, id int64) error {
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+		if r.Standing {
+			return c.turnDown(r)
+		}
 		if _, err := e.approvals.Deny(e.ctx, id); err != nil {
 			return err
 		}
@@ -241,21 +318,37 @@ func (e *Engine) Deny(ctx context.Context, id int64) error {
 	})
 }
 
+// ErrOneAnswer refuses several answers to a question that takes one.
+var ErrOneAnswer = errors.New("engine: this question takes one answer")
+
 // Answer answers a question with one of its choices, or with anything else.
-// The whale goes on once all it asked in one go is answered.
-func (e *Engine) Answer(ctx context.Context, id int64, answer string) error {
+// One with Ask.Multi takes several. The whale goes on once all it asked in one
+// go is answered.
+func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error {
+	answers = slices.DeleteFunc(slices.Clone(answers), func(s string) bool { return s == "" })
 	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
-		if _, err := e.approvals.Answer(e.ctx, id, answer); err != nil {
+		if len(answers) > 1 {
+			if view, err := viewAsk(r); err != nil {
+				return err
+			} else if !view.Multi {
+				return ErrOneAnswer
+			}
+		}
+		if _, err := e.approvals.Answer(e.ctx, id, strings.Join(answers, "、")); err != nil {
 			return err
 		}
 		a := c.asks[id]
 		c.settle(id)
 		g := a.group
-		if slices.Contains(r.Choices, answer) {
-			g.answers[a.index].Choice = answer
-		} else {
-			g.answers[a.index].Text = answer
+		var own []string
+		for _, s := range answers {
+			if slices.Contains(r.Choices, s) {
+				g.answers[a.index].Choices = append(g.answers[a.index].Choices, s)
+			} else {
+				own = append(own, s)
+			}
 		}
+		g.answers[a.index].Text = strings.Join(own, "\n")
 		if g.left--; g.left == 0 {
 			c.reply(func(ctx context.Context) error { return e.cfg.Harness.Answer(ctx, g.askID, g.answers) })
 		}

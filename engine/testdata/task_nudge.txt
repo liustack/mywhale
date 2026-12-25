@@ -1,0 +1,6 @@
+<mywhale-note>
+You stopped, but long task #7 is still open. If the job is done, check it and call task_finish with evidence. If it cannot be done, call task_finish with failed. If there is more to do, go on.
+</mywhale-note>
+<mywhale-note>
+Long task #7 has been waiting for these commands for a while: make all. See whether they still get anywhere. If the job does not need them any more, end them and call task_finish.
+</mywhale-note>

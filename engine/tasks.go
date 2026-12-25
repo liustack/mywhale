@@ -1,0 +1,458 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
+)
+
+type (
+	// Phase is where a long task stands.
+	Phase = task.Phase
+	// TaskEvidence is one piece of proof, and whether it held.
+	TaskEvidence = task.Evidence
+)
+
+const (
+	TaskRunning          = task.Running
+	TaskAwaitingApproval = task.AwaitingApproval
+	TaskAwaitingAnswer   = task.AwaitingAnswer
+	TaskVerified         = task.Verified    // done, and the application checked it
+	TaskClaimed          = task.Claimed     // the whale says that it is done
+	TaskFailed           = task.Failed      // the whale says that it could not be done
+	TaskInterrupted      = task.Interrupted // see ContinueTask
+	TaskStopped          = task.Stopped
+)
+
+// Origin is what brought something about that a whale does by itself. The
+// interface can go to each of them.
+type Origin struct {
+	MessageID int64 // what the user, or another whale, said
+	MemoryID  int64
+	RunID     int64 // a run of a routine
+	RoutineID int64 // and the routine
+	HandoffID int64 // a request of another whale
+}
+
+// Task is a long task.
+type Task struct {
+	ID      int64
+	WhaleID int64
+	CardID  int64 // its message in the chat, whose thread is TaskMessages
+	Title   string
+	Brief   string
+	Phase   Phase
+	Origin  Origin
+	// Stopping holds from the press of stop until nothing runs any more, and
+	// Left is what could not be stopped.
+	Stopping bool
+	Left     []string
+	// Wait is what it cannot begin before.
+	Wait  Wait
+	Retry Retry // see Status
+	// Resumes says that ContinueTask goes on in the same session. Without it an
+	// interrupted task begins again, from its brief and what it said so far.
+	Resumes bool
+	Asks    []Ask // what it waits for the user with
+	Note    string
+	Summary string
+	// Evidence is what it was closed with, checked.
+	Evidence   []TaskEvidence
+	WorkDir    string
+	Tokens     int64
+	Guessed    int64 // of the Tokens, see Spending
+	TokenLimit int64
+	CreatedAt  time.Time
+	StartedAt  time.Time // the last time
+	EndedAt    time.Time
+}
+
+// Task gives a long task.
+func (e *Engine) Task(ctx context.Context, id int64) (Task, error) {
+	k, err := e.tasks.Get(ctx, id)
+	if err != nil {
+		return Task{}, err
+	}
+	return e.viewTask(ctx, k)
+}
+
+// Tasks lists the long tasks of a whale, the newest first, or only those in
+// one of the phases.
+func (e *Engine) Tasks(ctx context.Context, whaleID int64, phases ...Phase) ([]Task, error) {
+	all, err := e.tasks.ByWhale(ctx, whaleID, phases...)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Task, len(all))
+	for i, k := range all {
+		if out[i], err = e.viewTask(ctx, k); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
+	out := Task{
+		ID: k.ID, WhaleID: k.WhaleID, CardID: k.CardID, Title: k.Title, Brief: k.Brief, Phase: k.Phase,
+		Origin: Origin{MessageID: k.Origin.MessageID, MemoryID: k.Origin.MemoryID, RunID: k.Origin.RoutineRunID, HandoffID: k.Origin.HandoffID},
+		Note:   k.Note, Summary: k.Summary, Evidence: k.Evidence, WorkDir: k.WorkDir, TokenLimit: k.TokenLimit,
+		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt,
+	}
+	used, err := e.spending.Task(ctx, k.ID)
+	if err != nil {
+		return out, err
+	}
+	out.Tokens, out.Guessed = used.Sum(), used.Estimated
+	if out.Origin.RunID != 0 {
+		run, err := e.routines.Run(ctx, out.Origin.RunID)
+		if err != nil && !errors.Is(err, routine.ErrNotFound) { // it may have been deleted
+			return out, err
+		}
+		out.Origin.RoutineID = run.RoutineID
+	}
+	if s, ok := e.workStates.Load(k.ID); ok {
+		s := s.(workState)
+		out.Stopping, out.Wait, out.Retry = s.stopping, s.wait, s.retry
+		if s.left != "" {
+			out.Left = strings.Split(s.left, "\n")
+		}
+	}
+	switch k.Phase {
+	case task.AwaitingApproval, task.AwaitingAnswer:
+		all, err := e.Waiting(ctx)
+		if err != nil {
+			return out, err
+		}
+		for _, a := range all {
+			if a.TaskID == k.ID {
+				out.Asks = append(out.Asks, a)
+			}
+		}
+	case task.Interrupted:
+		if _, out.Resumes, err = e.whales.TaskSegment(ctx, k.ID); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// TaskMessages gives the limit messages of a long task before one, or the
+// newest for 0, oldest first: what it said and did, and its requests.
+func (e *Engine) TaskMessages(ctx context.Context, id, before int64, limit int) ([]Message, error) {
+	k, err := e.tasks.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return e.page(ctx, func() ([]whale.Message, error) { return e.whales.Before(ctx, k.WhaleID, k.CardID, before, limit) })
+}
+
+// onTask runs f on the goroutine of a long task, one that was interrupted
+// included.
+func (e *Engine) onTask(ctx context.Context, id int64, f func(c *conversation) error) error {
+	k, err := e.tasks.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	main, err := e.conversation(k.WhaleID)
+	if err != nil {
+		return err
+	}
+	var w *conversation
+	if err := main.call(ctx, func() (err error) {
+		w, err = main.worker(id)
+		return err
+	}); err != nil {
+		return err
+	}
+	err = w.call(ctx, func() error { return f(w) })
+	if errors.Is(err, ErrClosed) && e.isOpen() {
+		return ErrTaskOver // it ended in between
+	}
+	return err
+}
+
+// StopTask ends a long task and every command it started. It returns at once.
+// Task.Stopping holds until everything is confirmed to have ended. Only then
+// is it TaskStopped, and a line in the chat says what was done before. One
+// that was interrupted is given up. One that has ended is left as it is.
+func (e *Engine) StopTask(ctx context.Context, id int64) error {
+	err := e.onTask(ctx, id, func(c *conversation) error {
+		if c.work.phase == task.Interrupted {
+			why := Notice{Kind: NoticeStopped, Did: c.didAll()}
+			c.moveTo(task.Stopped)
+			c.parted(why)
+			return nil
+		}
+		c.breakOff(task.Stopped, Notice{Kind: NoticeStopped}, false)
+		return nil
+	})
+	if errors.Is(err, ErrTaskOver) {
+		return nil
+	}
+	return err
+}
+
+// ContinueTask takes up a task that was interrupted: by a restart, an error or
+// a limit. limit is a new one for all the task uses, what it used so far
+// included, or 0 to keep the one it has.
+func (e *Engine) ContinueTask(ctx context.Context, id, limit int64) error {
+	if limit < 0 {
+		return ErrLimits
+	}
+	return e.onTask(ctx, id, func(c *conversation) error { return c.goAgain("continue", ContinueTaskText, limit) })
+}
+
+// reconcileTasks tells of the tasks that the last run was still at.
+func (e *Engine) reconcileTasks(ctx context.Context) error {
+	cut, err := e.tasks.Reconcile(ctx)
+	if err != nil {
+		return err
+	}
+	for _, k := range cut {
+		c := e.byWhale[k.WhaleID]
+		if k.CardID == 0 {
+			if k.CardID, _ = c.add(taskCard(k)); k.WorkDir == "" {
+				k.WorkDir = e.taskDir(k)
+			}
+			if err := e.tasks.Place(ctx, k.ID, k.CardID, k.WorkDir); err != nil {
+				return err
+			}
+		}
+		line := outcomeLine(k, &Notice{Kind: NoticeCutOff})
+		c.add(line)
+		if err := e.store.addNews(ctx, k.WhaleID, taskNews(k, line.Body), true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const (
+	outOfTurn  = tools.Refusal("The app cannot tell which conversation this call comes from. Try it once more, by itself.")
+	inTaskOnly = tools.Refusal("You are not inside a long task. This is for the run that does the task, which closes itself.")
+	chatOnly   = tools.Refusal("You are inside a long task, which cannot start another one. Do this part yourself.")
+	noneLeft   = tools.Refusal("The limit on what may be spent today with nobody watching is used up. Do it here in the chat if it is small, or tell the user that it has to wait until tomorrow or for a higher limit.")
+)
+
+func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask) (tools.Task, error) {
+	at, err := b.e.locate(ctx, c, "task_start")
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if at.task != 0 {
+		return tools.Task{}, chatOnly
+	}
+	limits, err := b.e.limits(ctx)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	switch {
+	case n.TokenLimit > limits.Task:
+		return tools.Task{}, refuse("token_limit can be at most %d, which is what the user allows. Leave it out to use that.", limits.Task)
+	case n.TokenLimit == 0:
+		n.TokenLimit = limits.Task
+	}
+	if left, err := b.e.dayLeft(ctx); err != nil {
+		return tools.Task{}, err
+	} else if !left {
+		return tools.Task{}, noneLeft
+	}
+	if n.Folder != "" {
+		if err := b.e.mayWorkIn(ctx, c.WhaleID, n.Folder); err != nil {
+			return tools.Task{}, err
+		}
+	}
+	origin, err := b.e.origin(ctx, at, n.MemoryID)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	main, err := b.e.conversation(c.WhaleID)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	var k task.Task
+	err = main.call(ctx, func() error {
+		running := 0
+		for _, w := range b.e.workers(c.WhaleID) {
+			if s, ok := b.e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
+				running++
+			}
+		}
+		if running >= maxTasks {
+			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
+		}
+		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, limit: n.TokenLimit, origin: origin, outside: at.outside})
+		return err
+	})
+	return toolTask(k, 0), err
+}
+
+// mayWorkIn refuses a folder the whale may not write to.
+func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) error {
+	real, err := realFolder(folder)
+	if err != nil {
+		return refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
+	}
+	ok, err := e.canWrite(ctx, whaleID, real)
+	if err != nil || ok {
+		return err
+	}
+	return refuse("You may not write to %s. Ask for it with folder_request first, or leave folder out.", folder)
+}
+
+// canWrite says whether a whale may write to a folder, given without links.
+func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool, error) {
+	w, err := e.whales.Whale(ctx, whaleID)
+	if err != nil {
+		return false, err
+	}
+	switch w.Permission {
+	case whale.PermissionFull:
+		return true, nil
+	case whale.PermissionReadOnly:
+		return false, nil
+	}
+	open := []string{e.whaleDir(whaleID)}
+	all, err := e.Folders(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, f := range all {
+		open = append(open, f.Path)
+	}
+	for _, f := range open {
+		if f, err := realFolder(f); err == nil && within(real, f) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// origin puts together what a call of a whale came from. The memory is what
+// the whale says it acts on, so it is only checked to be one it knows.
+func (e *Engine) origin(ctx context.Context, at live, memoryID int64) (task.Origin, error) {
+	o := task.Origin{MessageID: at.message, MemoryID: memoryID, HandoffID: at.handoff}
+	if memoryID == 0 {
+		return o, nil
+	}
+	m, err := e.memories.Get(ctx, memoryID)
+	if errors.Is(err, memory.ErrNotFound) || err == nil && (!m.DeletedAt.IsZero() || m.WhaleID != at.whale && m.WhaleID != memory.Profile) {
+		return o, refuse("You have no memory #%d. Look up the right number with memory_search, or leave memory_id out.", memoryID)
+	}
+	return o, err
+}
+
+func (b backend) ListTasks(ctx context.Context, c tools.Caller) ([]tools.Task, error) {
+	all, err := b.e.tasks.ByWhale(ctx, c.WhaleID)
+	if err != nil {
+		return nil, err
+	}
+	all = all[:min(len(all), tools.MaxResults)]
+	out := make([]tools.Task, len(all))
+	for i, k := range all {
+		used, err := b.e.spending.Task(ctx, k.ID)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = toolTask(k, used.Sum())
+	}
+	return out, nil
+}
+
+func toolTask(k task.Task, used int64) tools.Task {
+	return tools.Task{ID: k.ID, Title: k.Title, Phase: string(k.Phase), Tokens: used, Summary: k.Summary}
+}
+
+// inTask runs f on the goroutine of the long task a call comes from. Which one
+// that is dsh says, and not the model.
+func (b backend) inTask(ctx context.Context, c tools.Caller, tool string, f func(w *conversation) error) error {
+	at, err := b.e.locate(ctx, c, tool)
+	if err != nil {
+		return err
+	}
+	w := b.e.worker(at.task)
+	if w == nil {
+		return inTaskOnly
+	}
+	return w.call(ctx, func() error { return f(w) })
+}
+
+func (b backend) ReportProgress(ctx context.Context, c tools.Caller, note string) error {
+	return b.inTask(ctx, c, "task_progress", func(w *conversation) error {
+		if err := b.e.tasks.SetNote(b.e.ctx, w.work.id, note); err != nil {
+			return err
+		}
+		w.work.note = note
+		w.publish()
+		return nil
+	})
+}
+
+func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFinish) (tools.Task, error) {
+	var out tools.Task
+	err := b.inTask(ctx, c, "task_finish", func(w *conversation) error {
+		w.syncPhase()
+		switch k := w.work; {
+		case k.over():
+			return refuse("This task is closed already. Say nothing more.")
+		case k.ending != nil || w.stopping != nil || k.phase == task.Interrupted:
+			return refuse("This task is being stopped. Do nothing more.")
+		case k.phase != task.Running:
+			return refuse("Something you asked the user is still open. Close the task once they have answered.")
+		}
+		var done task.Task
+		var err error
+		if f.Failed {
+			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
+		} else {
+			done, err = w.closeWith(f)
+		}
+		if err != nil {
+			return err
+		}
+		out = toolTask(done, 0)
+		for i, e := range done.Evidence {
+			if !e.Verified {
+				out.Problems = append(out.Problems, fmt.Sprintf("evidence %d, %s", i+1, strings.ReplaceAll(string(e.Reason), "_", " ")))
+			}
+		}
+		w.finished(done)
+		return nil
+	})
+	return out, err
+}
+
+func (c *conversation) closeWith(f tools.TaskFinish) (task.Task, error) {
+	evidence := make([]task.Evidence, len(f.Evidence))
+	for i, e := range f.Evidence {
+		evidence[i] = task.Evidence{Kind: task.EvidenceKind(e.Kind), Path: e.Path, URL: e.URL}
+		if evidence[i].Kind != task.EvidenceCommand {
+			continue
+		}
+		evidence[i].Excerpt = e.Command + "\n" + e.Output
+		var err error
+		if evidence[i].ResultID, err = c.ranCommand(e.Command, e.Output); err != nil {
+			return task.Task{}, err
+		}
+	}
+	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence)
+}
+
+// realFolder gives a folder without links on the way to it.
+func realFolder(path string) (string, error) {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	return real, checkFolder(real)
+}

@@ -15,20 +15,23 @@
 //     started again. A new try would only upload more.
 //
 // One whale that is shown the wrong tools does not end dsh. Its turn fails with
-// engine.Broken, and from then on its calls return why.
+// engine.WhaleBroken, and from then on its calls return an *engine.WhaleError.
 package harness
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -56,29 +59,16 @@ var Tools = []string{
 	"ask_user_question", "web_search", "web_fetch",
 }
 
-// OwnTools are the names of what package tools serves, kept up to date by a
-// test. They cannot be asked for while running: the engine takes the first
-// listing with a whale's token as the sign that dsh has connected.
-var OwnTools = []string{
-	dsh.ToolPrefix + "folder_request",
-	dsh.ToolPrefix + "history_read",
-	dsh.ToolPrefix + "history_search",
-	dsh.ToolPrefix + "memory_search",
-	dsh.ToolPrefix + "memory_update",
-	dsh.ToolPrefix + "memory_write",
-	dsh.ToolPrefix + "present",
-	dsh.ToolPrefix + "routine_create",
-	dsh.ToolPrefix + "routine_delete",
-	dsh.ToolPrefix + "routine_list",
-	dsh.ToolPrefix + "routine_run_now",
-	dsh.ToolPrefix + "routine_update",
-	dsh.ToolPrefix + "task_finish",
-	dsh.ToolPrefix + "task_list",
-	dsh.ToolPrefix + "task_progress",
-	dsh.ToolPrefix + "task_start",
-	dsh.ToolPrefix + "whale_ask",
-	dsh.ToolPrefix + "whale_list",
-	dsh.ToolPrefix + "whale_propose",
+// optional are those of Tools that are up to the account. A whale does without.
+var optional = []string{"web_search"}
+
+// ownTools are what package tools serves, by the names the model sees.
+func ownTools() []string {
+	names := tools.Names()
+	for i := range names {
+		names[i] = dsh.ToolPrefix + names[i]
+	}
+	return names
 }
 
 // spare is the preset dsh runs with when there is no whale.
@@ -123,7 +113,7 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	}
 	h.end(ctx)
 	if h.uploaded != nil {
-		return broken(h.uploaded)
+		return &engine.StartError{Problem: engine.LogUploaded, Detail: h.uploaded.Error()}
 	}
 	cfg, err := h.config(setup)
 	if err != nil {
@@ -203,6 +193,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
 		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
 	}
+	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
 	for _, p := range setup.Presets {
 		dir, err := filepath.EvalSymlinks(p.Dir)
 		if err != nil {
@@ -210,16 +201,17 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		}
 		c.Whales = append(c.Whales, dsh.Whale{
 			ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
-			Tools: slices.Concat(h.cfg.Tools, OwnTools), ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+			Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
 			Permission: permissions[p.Permission],
 		})
-		for _, f := range p.Folders {
-			// dsh drops the whole sandbox over a symlink.
-			if f, err = filepath.EvalSymlinks(f); err != nil {
-				return c, err
-			}
-			c.WritableDirs = append(c.WritableDirs, f)
+	}
+	for _, f := range setup.Folders {
+		// dsh drops the whole sandbox over a symlink.
+		f, err := filepath.EvalSymlinks(f)
+		if err != nil {
+			return c, err
 		}
+		c.WritableDirs = append(c.WritableDirs, f)
 	}
 	slices.Sort(c.WritableDirs)
 	c.WritableDirs = slices.Compact(c.WritableDirs)
@@ -283,6 +275,17 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return "", err
 	}
+	if p, ok := r.presets[preset]; ok {
+		// dsh itself would let it work next to its folder as well, where the
+		// others live.
+		home, err := filepath.EvalSymlinks(p.Dir)
+		if err != nil {
+			return "", err
+		}
+		if rel, err := filepath.Rel(home, dir); err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+			return "", fmt.Errorf("harness: %s is outside the folder of %s", dir, preset)
+		}
+	}
 	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir})
 	if err != nil {
 		return "", r.fault(err)
@@ -313,6 +316,20 @@ func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error
 	return r.attach(s)
 }
 
+// CloseSession implements engine.Harness.
+func (h *Harness) CloseSession(_ context.Context, id string) error {
+	r, s, err := h.session(id)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	delete(r.sessions, id)
+	maps.DeleteFunc(r.asks, func(_ string, of *session) bool { return of == s })
+	r.mu.Unlock()
+	s.dsh.Close()
+	return nil
+}
+
 // Send implements engine.Harness.
 func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 	r, s, err := h.session(p.Session)
@@ -337,6 +354,9 @@ func (h *Harness) Stop(ctx context.Context, id string) ([]string, error) {
 func (h *Harness) Compact(ctx context.Context, id string) error {
 	r, s, err := h.session(id)
 	if err != nil {
+		return err
+	}
+	if err := s.gone(); err != nil {
 		return err
 	}
 	if err := s.dsh.Compact(ctx); err != nil && !errors.Is(err, dsh.ErrNothingToCompact) {
@@ -371,10 +391,7 @@ func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Ans
 		}
 		out := make([]dsh.Answer, len(answers))
 		for i, a := range answers {
-			out[i] = dsh.Answer{ID: a.QuestionID, Custom: a.Text}
-			if a.Choice != "" {
-				out[i].Selected = []string{a.Choice}
-			}
+			out[i] = dsh.Answer{ID: a.QuestionID, Selected: a.Choices, Custom: a.Text}
 		}
 		return s.Answer(ctx, askID, out)
 	})
@@ -428,10 +445,17 @@ type run struct {
 	asks     map[string]*session // that waits for the answer
 }
 
-// fault is err, or ErrGone when that is behind it.
+// fault is err in the words of the engine when it has any for it.
 func (r *run) fault(err error) error {
-	if err != nil && r.client.Err() != nil {
+	var tools *dsh.ToolsError
+	var preset *dsh.PresetError
+	switch {
+	case err == nil:
+		return nil
+	case r.client.Err() != nil:
 		return engine.ErrGone
+	case errors.As(err, &tools), errors.As(err, &preset):
+		return &engine.WhaleError{Detail: err.Error()}
 	}
 	return err
 }

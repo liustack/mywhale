@@ -14,7 +14,9 @@ package tools
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -47,6 +49,7 @@ type Server struct {
 	cfg     Config
 	mcp     *mcp.Server
 	handler http.Handler
+	defs    []*mcp.Tool
 
 	// changing orders changes of state together with their notices, mu only
 	// guards the maps so that OnConnection can ask Connected.
@@ -79,6 +82,27 @@ func New(cfg Config) *Server {
 		func(*http.Request) *mcp.Server { return s.mcp },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	return s
+}
+
+// Names lists the tools every server has, in order.
+func Names() []string {
+	var out []string
+	for _, d := range New(Config{Backend: struct{ Backend }{}}).defs {
+		out = append(out, d.Name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Fingerprint stands for all the model is told about the tools. It changes
+// when one of them does, also in wording, and is the same on every machine.
+func (s *Server) Fingerprint() string {
+	h := sha256.New()
+	// Maps are written in the order of their keys.
+	if err := json.NewEncoder(h).Encode([]any{instructions, s.defs}); err != nil {
+		panic(err) // the schemas are our own
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // ServeHTTP answers 401 with nothing else to anyone without a live token.

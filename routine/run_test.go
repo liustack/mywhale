@@ -505,3 +505,32 @@ func TestListAndDeleteWhale(t *testing.T) {
 		t.Fatal("Delete left runs behind")
 	}
 }
+
+func TestCheckGivesWhatIsSkippedToo(t *testing.T) {
+	e := newEnv(t)
+	spec := cronSpec("0 9 * * *")
+	spec.StaleAfter = time.Hour
+	stale := e.create(spec)
+	busy := e.create(cronSpec("0 9 * * *"))
+	run := e.manual(busy.ID)
+	e.now = at(3, 12, 0)
+	start, skipped, err := e.s.Check(e.ctx, e.now)
+	if err != nil || len(start) != 0 || len(skipped) != 2 {
+		t.Fatalf("start %+v, skipped %+v, %v", start, skipped, err)
+	}
+	if r := skipped[0]; r.RoutineID != stale.ID || r.Status != routine.StatusSkippedExpired || r.Missed != 2 || !r.DueAt.Equal(at(3, 9, 0)) {
+		t.Errorf("too late: %+v", r)
+	}
+	if r := skipped[1]; r.RoutineID != busy.ID || r.Status != routine.StatusSkippedOverlap || r.Missed != 2 {
+		t.Errorf("overlapping: %+v", r)
+	}
+	if start, skipped, err = e.s.Check(e.ctx, e.now); err != nil || len(start)+len(skipped) != 0 {
+		t.Errorf("again: %+v %+v %v", start, skipped, err)
+	}
+	if got, err := e.s.Run(e.ctx, run.ID); err != nil || got.ID != run.ID || got.Trigger != routine.TriggerManual {
+		t.Errorf("Run = %+v, %v", got, err)
+	}
+	if _, err := e.s.Run(e.ctx, 999); !errors.Is(err, routine.ErrNotFound) {
+		t.Errorf("a run that is not there: %v", err)
+	}
+}

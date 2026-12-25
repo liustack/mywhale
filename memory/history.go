@@ -17,6 +17,7 @@ type Change struct {
 	BatchID int64
 	Op      string
 	By      int64   // the whale that made it, 0 for the user
+	Task    int64   // the long task it was made in, 0 for none
 	Before  *Memory // nil for a new memory
 	After   Memory
 	At      time.Time
@@ -97,6 +98,31 @@ func (s *Store) Batches(ctx context.Context, whaleID int64, limit int) ([]Batch,
 	return all, nil
 }
 
+// Batch returns one batch, also when it has no changes.
+func (s *Store) Batch(ctx context.Context, id int64) (Batch, error) {
+	var b Batch
+	var at int64
+	err := s.db.QueryRowContext(ctx, `SELECT id, whale_id, note, cause, undo_of, created_at FROM memory_batches WHERE id = ?`, id).
+		Scan(&b.ID, &b.WhaleID, &b.Note, &b.Cause, &b.UndoOf, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Batch{}, ErrNotFound
+	}
+	if err != nil {
+		return Batch{}, err
+	}
+	b.At = fromMillis(at)
+	b.Changes, err = changes(ctx, s.db, `WHERE batch_id = ?`, id)
+	return b, err
+}
+
+// Cursor is the place in the changes, of all whales, after which nothing has
+// happened yet. ChangesSince goes on from there.
+func (s *Store) Cursor(ctx context.Context) (int64, error) {
+	var last int64
+	err := s.db.QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM memory_changes`).Scan(&last)
+	return last, err
+}
+
 // ChangesSince returns the changes after cursor to what a whale can see, its
 // own memories and the profile, oldest first, and the cursor to pass next
 // time. A cursor of 0 means from the beginning. ByWhale narrows the list.
@@ -117,7 +143,7 @@ func (s *Store) ChangesSince(ctx context.Context, whaleID, cursor int64, only ..
 }
 
 func changes(ctx context.Context, q querier, where string, args ...any) ([]Change, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale
+	rows, err := q.QueryContext(ctx, `SELECT id, batch_id, op, before, after, created_at, by_whale, by_task
 		FROM memory_changes `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -129,7 +155,7 @@ func changes(ctx context.Context, q querier, where string, args ...any) ([]Chang
 		var before sql.NullString
 		var after string
 		var at int64
-		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By); err != nil {
+		if err := rows.Scan(&c.ID, &c.BatchID, &c.Op, &before, &after, &at, &c.By, &c.Task); err != nil {
 			return nil, err
 		}
 		if before.Valid {
@@ -294,7 +320,7 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 		if err := whaleMay(old, e); err != nil {
 			return err
 		}
-		t.by = e.Speaker
+		t.by, t.task = e.Speaker, e.Task
 		m := old
 		if m.Content != content {
 			m.Content, m.UpdatedAt = content, t.now

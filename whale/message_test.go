@@ -184,7 +184,11 @@ func TestSendState(t *testing.T) {
 	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateSent), whale.ErrBadState)
 	must(t, s.SetSendState(ctx, u.ID, whale.StateSending))
 	must(t, s.SetSendState(ctx, u.ID, whale.StateSent))
-	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateFailed), whale.ErrBadState)
+	wantErr(t, s.SetSendState(ctx, u.ID, whale.StateSending), whale.ErrBadState)
+	// dsh had it and threw it away unread.
+	must(t, s.SetSendState(ctx, u.ID, whale.StateFailed))
+	must(t, s.SetSendState(ctx, u.ID, whale.StateSending))
+	must(t, s.SetSendState(ctx, u.ID, whale.StateSent))
 	if got := get(t, s, u.ID); got.State != whale.StateSent {
 		t.Fatalf("state = %q", got.State)
 	}
@@ -414,5 +418,73 @@ func TestDeleteWhaleRemovesItsMessages(t *testing.T) {
 	must(t, d.QueryRow(`SELECT count(*) FROM message_attachments`).Scan(&n))
 	if n != 1 {
 		t.Fatalf("%d attachments left, want 1", n)
+	}
+}
+
+func TestCardFindsWhatAMessageIsAbout(t *testing.T) {
+	s, _ := openStore(t)
+	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")
+	card := func(whaleID, threadID int64, kind whale.Kind, ref int64) whale.Message {
+		return add(t, s, whale.NewMessage{WhaleID: whaleID, ThreadID: threadID, Kind: kind, Ref: ref})
+	}
+	want := card(w.ID, 0, whale.KindApproval, 7)
+	card(w.ID, 0, whale.KindQuestion, 7)
+	card(w.ID, 0, whale.KindApproval, 8)
+	card(other.ID, 0, whale.KindApproval, 7)
+	task := card(w.ID, 0, whale.KindTask, 1)
+	in := card(w.ID, task.ID, whale.KindApproval, 9)
+	got, err := s.Card(ctx, w.ID, 0, whale.KindApproval, 7)
+	if must(t, err); got.ID != want.ID {
+		t.Errorf("got message %d, want %d", got.ID, want.ID)
+	}
+	got, err = s.Card(ctx, w.ID, task.ID, whale.KindApproval, 9)
+	if must(t, err); got.ID != in.ID {
+		t.Errorf("in the thread got message %d, want %d", got.ID, in.ID)
+	}
+	_, err = s.Card(ctx, w.ID, 0, whale.KindApproval, 9)
+	wantErr(t, err, whale.ErrMessageNotFound)
+}
+
+func TestFinishToolKeepsWhatItGaveBack(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	m := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTool, State: whale.StateStreaming, Data: json.RawMessage(`{"tool":"bash"}`)})
+	wantErr(t, s.FinishTool(ctx, m.ID, json.RawMessage(`nope`), whale.StateDone), whale.ErrBadData)
+	wantErr(t, s.FinishTool(ctx, m.ID, nil, whale.StateStreaming), whale.ErrBadState)
+	must(t, s.FinishTool(ctx, m.ID, json.RawMessage(`{"tool":"bash","output":"ok"}`), whale.StateDone))
+	got := get(t, s, m.ID)
+	if string(got.Data) != `{"tool":"bash","output":"ok"}` || got.State != whale.StateDone || got.Body != "" {
+		t.Fatalf("got %+v", got)
+	}
+	// It ends once, and only a tool line ends this way.
+	wantErr(t, s.FinishTool(ctx, m.ID, nil, whale.StateStopped), whale.ErrBadState)
+	r := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindWhale, State: whale.StateStreaming})
+	wantErr(t, s.FinishTool(ctx, r.ID, nil, whale.StateDone), whale.ErrBadKind)
+}
+
+func TestARewrittenMessagePointsAtTheNewOne(t *testing.T) {
+	s, _ := openStore(t)
+	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")
+	old := say(t, s, w.ID, "red")
+	reply(t, s, w.ID, "red it is")
+	n := whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "blue", Replaces: old.ID, ClientKey: "k"}
+	now := add(t, s, n)
+	if again := add(t, s, n); again.ID != now.ID {
+		t.Fatalf("the same key added %d and %d", now.ID, again.ID)
+	}
+	if a, b := get(t, s, old.ID), get(t, s, now.ID); a.ReplacedBy != now.ID || a.Replaces != 0 || b.Replaces != old.ID || b.ReplacedBy != 0 {
+		t.Fatalf("old %+v\nnew %+v", a, b)
+	}
+	// A new session is not told what the user took back.
+	ms, err := s.RecentVerbatim(ctx, w.ID, 1000)
+	must(t, err)
+	if got := bodies(ms); !slices.Equal(got, []string{"red it is", "blue"}) {
+		t.Errorf("recent = %q", got)
+	}
+	theirs := say(t, s, other.ID, "x")
+	mine := reply(t, s, w.ID, "y")
+	for _, id := range []int64{theirs.ID, mine.ID, old.ID, 999} {
+		_, err := s.Append(ctx, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "z", Replaces: id})
+		wantErr(t, err, whale.ErrBadReplaced)
 	}
 }

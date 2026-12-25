@@ -73,6 +73,8 @@ type Whale struct {
 	// Tools lists every tool of dsh and of ToolServer the model may see, no more
 	// and no less. A whale that is shown anything else stops with a *ToolsError.
 	Tools []string
+	// Optional are those of Tools the whale can do without, see ToolsChecked.
+	Optional []string
 	// ToolServer provides the tools named ToolPrefix + name.
 	ToolServer *ToolServer
 	// Connectors may come and go, ConnectorsChecked tells which are there.
@@ -474,6 +476,11 @@ func (w Whale) validate(writable []string, secrets map[string]bool) error {
 			own = true
 		} else if !slices.Contains(builtins, name) {
 			return bad(field("Tools"), "names a tool mywhale does not support: %q", name)
+		}
+	}
+	for _, name := range w.Optional {
+		if !slices.Contains(w.Tools, name) {
+			return bad(field("Optional"), "names %q, which is not in Tools", name)
 		}
 	}
 	for _, set := range inseparable {

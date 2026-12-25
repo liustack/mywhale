@@ -48,7 +48,6 @@ type house struct {
 	updater *update.Updater // 不更新时是 nil
 
 	once   sync.Once
-	stuck  bool // 引擎起到一半没起来
 	ctx    context.Context
 	cancel context.CancelFunc
 	work   sync.WaitGroup
@@ -107,9 +106,8 @@ func (h *house) settled() {
 			h.log(fmt.Errorf("更新没收好尾：%w", err))
 		}
 		h.work.Go(func() {
-			// 它很快，不随退出取消：起到一半的引擎关不掉。dsh 是它自己另外去起的。
-			if err := h.live.Start(context.WithoutCancel(h.ctx)); err != nil {
-				h.stuck = true
+			// 它很快，dsh 是它自己另外去起的。
+			if err := h.live.Start(h.ctx); err != nil && h.ctx.Err() == nil {
 				h.log(err) // 窗口里由 live 说
 			}
 			if h.updater != nil {
@@ -133,8 +131,7 @@ func (h *house) tear() error {
 	if h.live != nil {
 		h.live.Close()
 	}
-	// 起到一半的引擎，Close 会一直等一个没起来的协程。这时 dsh 还没起，跟着进程一起没了就好。
-	if h.engine != nil && !h.stuck {
+	if h.engine != nil {
 		errs = append(errs, h.engine.Close())
 	}
 	if h.db != nil {

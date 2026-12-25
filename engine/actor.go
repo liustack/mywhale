@@ -6,8 +6,9 @@ import (
 	"sync"
 )
 
-// ErrClosed is returned once the engine, or the whale, is gone.
-var ErrClosed = errors.New("engine: closed")
+// ErrClosed is returned until Start is done, and once the engine or the whale
+// is gone.
+var ErrClosed = errors.New("engine: not running")
 
 // actor runs functions one at a time on its own goroutine. The queue has no
 // bound, so that whoever posts, above all the reader of dsh, never waits.
@@ -99,3 +100,13 @@ func (a *actor) abandon() {
 	a.mu.Unlock()
 	a.close()
 }
+
+// lock is a mutex that may be held while the database is read or written. The
+// database may sleep when it is busy, and the clock of enginetest stands still
+// for whoever waits for a sync.Mutex.
+type lock chan struct{}
+
+func newLock() lock { return make(lock, 1) }
+
+func (l lock) Lock()   { l <- struct{}{} }
+func (l lock) Unlock() { <-l }
