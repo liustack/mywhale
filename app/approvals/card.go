@@ -48,9 +48,12 @@ func RequestCard(r Request, desk Desk, fresh bool, still func()) {
 		}
 		kit.Rule(theme.MD)
 		kit.Foot(func() {
-			// 没有默认按钮，回车什么都不做。看不到内容的、要删东西的，批准也不给醒目样式。
+			// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
 			yes := kit.Prominent
-			if r.Opaque || removes(r) {
+			switch {
+			case removes(r):
+				yes = kit.Danger
+			case r.Opaque:
 				yes = kit.Plain
 			}
 			kit.Button("拒绝", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
