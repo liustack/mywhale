@@ -183,9 +183,14 @@ func (b *bench) tips(r *report, look string) error {
 	}
 	defer ref.close()
 	var wait, id, right, below, wide, high float64
-	said, err := ref.hear("tip tool-rest")
-	if err != nil {
-		return err
+	var said string
+	for range 3 { // the user's own mouse, moved or pressed meanwhile, takes it away
+		if said, err = ref.hear("tip tool-rest"); err != nil {
+			return err
+		}
+		if said != "no tooltip" {
+			break
+		}
 	}
 	if _, err := fmt.Sscan(said, &wait, &id, &right, &below, &wide, &high); err != nil {
 		return fmt.Errorf("the system's tooltip: %q", said)
