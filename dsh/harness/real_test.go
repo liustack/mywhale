@@ -307,12 +307,20 @@ func TestRealEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		var chat string // as last seen, for when no answer comes
 		for {
 			ms, err := e.Messages(ctx, id, 0, 100)
 			if err != nil {
-				t.Fatalf("%v, health: %+v", err, e.Health())
+				t.Fatalf("%q: %v, health: %+v, the chat:%s", text, err, e.Health(), chat)
 			}
 			var answer string
+			chat = ""
+			for _, m := range ms {
+				chat += fmt.Sprintf("\n%s %s: %s", m.Kind, m.State, m.Text)
+				if m.Notice != nil {
+					chat += fmt.Sprintf("%+v", *m.Notice)
+				}
+			}
 			for _, m := range ms {
 				if m.ID > sent.ID && m.Kind == whale.KindWhale && m.State == whale.StateDone {
 					answer += m.Text
@@ -320,7 +328,7 @@ func TestRealEngine(t *testing.T) {
 			}
 			all, err := e.Whales(ctx, false)
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("%q: %v, health: %+v, the chat:%s", text, err, e.Health(), chat)
 			}
 			if st := all[0].Status.State; answer != "" && (st == engine.Idle || st == engine.Done) {
 				return answer

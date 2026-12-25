@@ -21,6 +21,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 - 只支持 DeepSeek Harness，不为别的 agent 留抽象层。
 - 全部用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。
 - 数据库只用 `github.com/liustack/sqlite`。
+- 记忆和搜索永远不用向量检索，不下模型。只用 SQLite 的全文检索、BM25 和对原文的逐字查找。
 - 用 dsh 的官方入口和配置项，尽量不靠 dsh 插件，不调它的内部接口。
 
 **凭据和别人的东西**
@@ -146,7 +147,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 脚本
 
-- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）和 `check-drafts.sh`（`make check-drafts`）。
+- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）和 `logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）。
 - 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
 - 要写复杂一点的就用 Go，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
 

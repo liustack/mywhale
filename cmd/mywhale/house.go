@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -76,32 +75,34 @@ type house struct {
 
 // open 搭到能开窗为止：数据库升级好了，现状读进来了，引擎还没动。
 func open(ctx context.Context, p plan) (*house, error) {
-	if err := os.MkdirAll(string(p.data), 0o700); err != nil {
-		return nil, err
+	u := upgrade(ctx, p.data)
+	<-u.done
+	return furnish(ctx, p, u.got)
+}
+
+// furnish 在打开了的数据库上搭起其余的。没搭成就把数据库也合上。
+func furnish(ctx context.Context, p plan, on opened) (*house, error) {
+	if on.err != nil {
+		return nil, on.err
 	}
-	h := &house{plan: p}
+	h := &house{plan: p, db: on.db}
 	h.ctx, h.cancel = context.WithCancel(ctx)
-	if err := h.build(); err != nil {
+	if err := h.build(on.up); err != nil {
 		h.cancel()
 		return nil, errors.Join(err, h.tear())
 	}
 	return h, nil
 }
 
-func (h *house) build() error {
-	d, up, err := db.OpenUpgrading(h.ctx, h.data.db(), h.data.backups(), engine.Migrations...)
-	if err != nil {
-		return err
-	}
-	h.db = d
+func (h *house) build(up db.Upgrade) error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
 	}
-	work, err := place(h.ctx, d, h.data, h.shared)
+	work, err := place(h.ctx, h.db, h.data, h.shared)
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: d, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
 	var tell *herald
 	if h.show != nil {

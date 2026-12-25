@@ -16,15 +16,16 @@ test:
 	go test -race -timeout 30m ./...
 
 # Runs the installed dsh with your DeepSeek login. Needs network, costs tokens.
+# The output is kept in a file, whose path is printed.
 test-dsh:
 	go vet -tags dsh ./dsh ./dsh/harness
-	go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
+	scripts/logged.sh test-dsh go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
 
 # Whether a whale still knows 20 agreements after three compactions and a new
 # session. Before a release. As test-dsh, and takes a few minutes.
 test-memory:
 	go vet -tags "dsh memory" ./dsh/harness
-	go test -tags "dsh memory" -count=1 -timeout 60m -v -run '^TestMemory' ./dsh/harness
+	scripts/logged.sh test-memory go test -tags "dsh memory" -count=1 -timeout 60m -v -run '^TestMemory' ./dsh/harness
 
 # After any change in locales/*.json: writes locales/catalog_gen.go, the functions
 # the code takes its words from. The tests fail while the two disagree.

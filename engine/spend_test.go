@@ -161,6 +161,83 @@ func TestATaskPaysForTheCallThePowerCut(t *testing.T) {
 	})
 }
 
+// Nobody watches a run of a routine, by whatever end, and its run and its task
+// pay for it. Booked as watched, it would slip past the limit of the day.
+func TestARunPaysForTheCallThePowerCut(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r := makeRoutine(w, id, daily("早报"))
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+			t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+			t.Use("read", `{"file_path":"a"}`, "")
+			t.Say("写")
+			t.Hang()
+		})
+		w.Sleep(9*time.Hour + time.Minute)
+		w.Kill()
+		if all := runs(w, r.ID); len(all) != 1 || all[0].Tokens != 80_201 {
+			t.Errorf("runs: %+v", all)
+		} else if k := w.TaskNow(all[0].TaskID); k.Tokens != 80_201 || k.Guessed != 40_101 {
+			t.Errorf("the task used %d, of which %d are a guess", k.Tokens, k.Guessed)
+		}
+		today, err := w.SpentToday(ctx)
+		w.Must(err)
+		if today.Used != 80_201 || today.Guessed != 40_101 {
+			t.Errorf("with nobody watching: %+v", today)
+		}
+	})
+}
+
+// A turn in the chat that the user did not set off counts as unwatched, the
+// call a power cut took from it as well.
+func TestATurnNobodyAskedForPaysForTheCallThePowerCut(t *testing.T) {
+	cut := func(t *enginetest.Turn) { t.Say("写"); t.Hang() }
+	for name, c := range map[string]struct {
+		begin func(w *enginetest.World, id int64)
+		want  int64
+	}{
+		"another whale asked": {func(w *enginetest.World, id int64) {
+			from := w.NewWhale("阿白", "")
+			w.Dsh.Play(from, asks(id, "上月花了多少"))
+			w.Dsh.Play(id, cut)
+			w.Say(from, "问问小蓝")
+		}, 20_001},
+		"a command ended": {func(w *enginetest.World, id int64) {
+			var end func()
+			w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") }, cut)
+			w.Say(id, "编译")
+			end()
+		}, 20_001},
+		"the user stepped in": {func(w *enginetest.World, id int64) {
+			var end func()
+			w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") },
+				func(t *enginetest.Turn) { t.Steered(); cut(t) })
+			w.Say(id, "编译")
+			end()
+			w.Sleep(time.Second)
+			w.Say(id, "还有")
+		}, 0},
+		"the user asked": {func(w *enginetest.World, id int64) {
+			w.Dsh.Play(id, cut)
+			w.Say(id, "写")
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				c.begin(w, id)
+				w.Sleep(time.Minute)
+				w.Kill()
+				today, err := w.SpentToday(ctx)
+				w.Must(err)
+				if today.Used != c.want {
+					t.Errorf("%d tokens counted as unwatched, want %d: %q", today.Used, c.want, books(t, w, id))
+				}
+			})
+		})
+	}
+}
+
 func TestWhatIsGuessedCountsAndIsSaid(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

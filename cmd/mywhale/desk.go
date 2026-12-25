@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"math"
 	"sync"
@@ -10,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -28,9 +30,118 @@ type desk struct {
 	summoner string // 正注册着的全局快捷键
 	shown    func() // 第一次显示出来时叫一次
 	wanted   *spot  // 窗口还没开好时点了通知，开好了再去
+	saved    app.Saved
+	early    func() bool  // 开窗之前要做的，返回 true 就不开了
+	quit     func() error // 窗口都关了以后叫
+	opening  *app.Opening // 数据更新得久时先开的那个样子
+	holding  bool         // 数据还在更新
+	leaving  bool         // 更新到一半时说了要退出
 }
 
-func (d *desk) open() {
+func newDesk(state string) *desk {
+	saved, err := app.Load(state)
+	if err != nil {
+		log.Println("the window's last state cannot be read, starting afresh:", err)
+	}
+	return &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+}
+
+// move 在打开了的数据库上搭好其余的，交给窗口用。
+func (d *desk) move(ctx context.Context, p plan, on opened) error {
+	h, err := furnish(ctx, p, on)
+	if err != nil {
+		return err
+	}
+	d.sv, d.quit, d.shown = h.live.Services(), h.close, h.settled
+	mygo.Power.OnResume(h.engine.Woke)
+	mygo.App.OnLocaleChanged(func(string) { h.reworded() })
+	if h.updater != nil {
+		d.early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
+	}
+	return nil
+}
+
+// start 是平常的打开：东西都齐了才出窗口。直到退出，返回退出的代码。
+func (d *desk) start() int {
+	d.dress()
+	return show(d, func() {
+		if d.early() {
+			return
+		}
+		d.win = d.frame(d.model.View)
+		d.win.OnShow(sync.OnceFunc(d.begun))
+		d.binds()
+	})
+}
+
+// hold 先开窗说正在更新数据，u 完了叫 then。
+func (d *desk) hold(u *upgrading, then func()) {
+	d.holding = true
+	d.opening = app.NewOpening(d.saved)
+	d.win = d.frame(d.opening.View)
+	go func() {
+		select {
+		case <-u.undoing:
+			d.win.Update(d.opening.Undo)
+			<-u.done
+		case <-u.done:
+		}
+		mygo.App.WhenReady(func() {
+			d.holding = false
+			then()
+		})
+	}()
+}
+
+// take 把正说着更新数据的窗口换成真的。
+func (d *desk) take() {
+	if d.leaving {
+		mygo.App.Quit()
+		return
+	}
+	if d.early() {
+		return
+	}
+	d.dress()
+	d.win.Update(func() { d.opening.Done(d.model, d.begun) })
+	if !d.win.IsVisible() {
+		d.win.Show() // 等的时候关掉了，现在能用了
+	}
+	d.binds()
+}
+
+// begun 是真的窗口头一次出来了。
+func (d *desk) begun() {
+	d.shown()
+	if d.wanted != nil {
+		d.visit(*d.wanted)
+	}
+}
+
+// leave 是要退出了。数据更新到一半不停，做完再退，窗口先收起来。
+func (d *desk) leave(e *mygo.QuitEvent) {
+	if d.holding {
+		if !e.SessionEnding {
+			e.PreventDefault()
+			d.leaving = true
+			d.win.Hide()
+		}
+		return
+	}
+	d.settle()
+	d.keep()
+}
+
+// dress 做好主窗口里的东西和菜单。
+func (d *desk) dress() {
+	d.model = app.NewWindow(d.sv, d.saved)
+	kit.Region = mygo.App.Region
+	mygo.App.SetMenu(d.model.Menu(func(do func()) {
+		if d.win != nil {
+			d.win.Show()
+			d.win.Update(do)
+		}
+	}))
 	d.model.PickFiles = func() []string {
 		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Multiple: true, ButtonLabel: locales.PickAdd()})
 		if err != nil {
@@ -54,26 +165,29 @@ func (d *desk) open() {
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
 	d.model.Connectors = d.openConnectors
-	d.win = mygo.NewWindow(mygo.WindowOptions{
+}
+
+// frame 开主窗口。
+func (d *desk) frame(view func()) *mygo.Window {
+	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
 		StateKey:      "main",
-		Content:       ui.View(d.model.View),
+		Content:       ui.View(view),
 	})
-	d.win.OnClose(func(e *mygo.CloseEvent) {
+	w.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
 			e.PreventDefault()
 			d.keep()
-			d.win.Hide()
+			w.Hide()
 		}
 	})
-	d.win.OnBlur(d.keep)
-	d.win.OnShow(sync.OnceFunc(func() {
-		d.shown()
-		if d.wanted != nil {
-			d.visit(*d.wanted)
-		}
-	}))
+	w.OnBlur(d.keep)
+	return w
+}
+
+// binds 注册全局快捷键。
+func (d *desk) binds() {
 	if k := d.model.Summon(); !k.IsZero() {
 		if err := d.bind(k); err != nil {
 			log.Println("the global shortcut is not registered:", err)
@@ -90,7 +204,7 @@ func (d *desk) summon() {
 
 // visit 唤出窗口，去通知说的那个地方。
 func (d *desk) visit(at spot) {
-	if d.win == nil {
+	if d.model == nil || d.win == nil {
 		d.wanted = &at
 		return
 	}
@@ -100,7 +214,7 @@ func (d *desk) visit(at spot) {
 
 // keep 把窗口此刻的样子存下来。
 func (d *desk) keep() {
-	if d.win == nil {
+	if d.model == nil || d.win == nil {
 		return
 	}
 	d.win.Update(func() {
@@ -112,7 +226,7 @@ func (d *desk) keep() {
 
 // settle 把点了还没交出去的回答交出去，退出之前叫。
 func (d *desk) settle() {
-	if d.win != nil {
+	if d.model != nil && d.win != nil {
 		d.win.Update(d.model.Settle)
 	}
 }

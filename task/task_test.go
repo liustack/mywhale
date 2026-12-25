@@ -497,7 +497,11 @@ func TestWhatTheEngineAddsToATask(t *testing.T) {
 	if got, err := s.Get(ctx, k.ID); err != nil || got.CardID != 12 || got.WorkDir != "/w/7" || got.Note != "half way" || got.TokenLimit != 500 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	for _, err := range []error{s.Place(ctx, 99, 1, "/"), s.SetNote(ctx, 99, ""), s.SetTokenLimit(ctx, 99, 1)} {
+	if got, err := s.OnCard(ctx, 12); err != nil || got.ID != k.ID {
+		t.Errorf("on its card: %+v, %v", got, err)
+	}
+	_, none := s.OnCard(ctx, 13)
+	for _, err := range []error{none, s.Place(ctx, 99, 1, "/"), s.SetNote(ctx, 99, ""), s.SetTokenLimit(ctx, 99, 1)} {
 		if !errors.Is(err, task.ErrNotFound) {
 			t.Errorf("a task that is not there: %v", err)
 		}

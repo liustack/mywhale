@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
@@ -53,6 +52,7 @@ type conversation struct {
 	asks     map[int64]*ask    // pending ones by number
 	stopping *stopping
 	quiet    bool // stopped, and the user has not spoken since
+	alone    bool // the last turn was not set off by the user, as on record
 	cutShort bool // the last turn did not get to its end
 
 	round      *round // tidying up, nobody sees it
@@ -544,6 +544,7 @@ func (c *conversation) deliver() {
 		// From here on the user is in on it.
 		if c.sent.unwatched = false; c.turn != nil {
 			c.turn.attended = true
+			c.noteAlone(c.turn)
 		}
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
@@ -852,22 +853,23 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 		out = append(out, OpenItem{Kind: "a reply from whale " + h.To.Name, Text: h.Text})
 	}
 	for _, r := range all {
-		if r.WhaleID == whaleID {
-			out = append(out, openAsk(r))
+		if r.WhaleID != whaleID {
+			continue
 		}
+		a, err := viewAsk(r)
+		if err != nil {
+			return nil, err
+		}
+		o := OpenItem{Kind: "the user's approval", Text: AskText(a)}
+		if a.Kind == askQuestion {
+			o.Kind = "the user's answer"
+		}
+		if a.TaskID != 0 {
+			o.Kind += fmt.Sprintf(" for your long task #%d", a.TaskID)
+		}
+		out = append(out, o)
 	}
 	return out, nil
-}
-
-func openAsk(r approval.Request) OpenItem {
-	if r.Kind == askQuestion {
-		return OpenItem{Kind: "the user's answer", Text: r.Summary}
-	}
-	what := r.Tool + " " + summary(r.Detail)
-	if !viaConnector(r.Tool) { // for those Summary is the name the user gave the connector
-		what += ". " + r.Summary
-	}
-	return OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(what)}
 }
 
 // withdraw gives up on everything that has not been sent.

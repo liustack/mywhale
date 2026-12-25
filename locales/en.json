@@ -382,6 +382,14 @@
   "@startNoChats": {
     "description": "Title of the dialog shown when the database does not open."
   },
+  "startUpdating": "Updating your data…",
+  "@startUpdating": {
+    "description": "The only text in the main window while a new version converts the chats of an old one, when that takes longer than a second."
+  },
+  "startUndoing": "The update didn’t work. Putting your data back…",
+  "@startUndoing": {
+    "description": "Takes the place of startUpdating when converting the chats failed and the backup is being restored."
+  },
   "startNoLogin": "mywhale can’t find your DeepSeek Harness sign-in: {reason}",
   "@startNoLogin": {
     "description": "Reason in the dialog shown when the app cannot start. reason is an error in English.",

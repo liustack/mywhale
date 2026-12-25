@@ -83,6 +83,7 @@ func TestTaskFromStartToEnd(t *testing.T) {
 				panic(err)
 			}
 			if t.Do("bash", `{"command":"make","workdir":"."}`, "编译") {
+				t.Pause(time.Minute) // 界面只看最新的样子，一闪而过的阶段它可以跳过
 				t.Done("整理好了", map[string]any{"kind": "file", "path": filepath.Join(t.Dir(), "汇总.md")}, map[string]any{"kind": "link", "url": "https://example.com"})
 			}
 		})
@@ -110,7 +111,10 @@ func TestTaskFromStartToEnd(t *testing.T) {
 			t.Errorf("等你处理的是 %+v", items)
 		}
 		r.must(r.sv.Desk.Approve(got.Requests[0].ID))
-		r.Sleep(time.Second)
+		if got := b.one(); got.Phase != tasks.Running || len(got.Requests) != 0 {
+			t.Errorf("批完接着做时是 %+v", got)
+		}
+		r.Sleep(time.Minute)
 
 		got = b.one()
 		if got.Phase != tasks.Verified && got.Phase != tasks.Claimed || got.Summary != "整理好了" || len(got.Requests) != 0 || got.Ended.IsZero() {
@@ -131,6 +135,32 @@ func TestTaskFromStartToEnd(t *testing.T) {
 		}
 		v.same(r, id)
 		b.same()
+	})
+}
+
+// 事件排着队，轮到时说的可能是早先的样子。做完了的不能又退回在做。
+func TestATaskNeverGoesBackToHowItWas(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		b := r.board(id)
+		k := r.StartTask(id, "整理照片", func(t *enginetest.Turn) {
+			t.Pause(time.Minute)
+			t.Done("好了")
+		})
+		_, _, stop := r.sv.Conversations.Inside(k.ID, 10, func(ev chat.Event) {
+			if ev.What == chat.Paced && ev.Pace != chat.Resting {
+				t.Errorf("做完了的那段对话又动起来了：%+v", ev)
+			}
+		})
+		defer stop()
+		was, err := r.Engine.Task(context.Background(), k.ID)
+		r.must(err)
+		r.Sleep(2 * time.Minute)
+		done := b.one()
+		r.live.Hear(engine.Event{Kind: engine.TaskChanged, WhaleID: id, TaskID: k.ID, Task: &was})
+		if got := b.one(); !reflect.DeepEqual(got, done) || !got.Phase.Over() {
+			t.Errorf("听完旧的那件事，它成了 %+v，刚才是 %+v", got, done)
+		}
 	})
 }
 
@@ -202,6 +232,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 		v, b := r.watch(id, 100), r.board(id)
 		r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
 		k := r.StartTask(id, "翻译", func(t *enginetest.Turn) {
+			t.Pause(time.Second) // 等主对话说完「放后台了」，不然它可能排在到上限那句后面
 			t.Call("bash", `{"command":"sleep 99"}`)
 			t.Spend(2_000, 0, 2_000, 100_000)
 			t.Hang()
@@ -213,7 +244,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 		}
 		ls := v.lines()
 		if last := ls[len(ls)-1]; !strings.Contains(last, "到上限了") {
-			t.Errorf("对话里说 %q", last)
+			t.Errorf("对话里说 %q", ls)
 		}
 		if today, err := r.sv.Spending.Today(); err != nil || today.Spent != got.Spent || today.Guessed != got.Guessed || today.Limit != 1_000_000 || len(today.Parts) != 1 || today.Parts[0].What != "翻译" || today.Parts[0].Task != k.ID {
 			t.Errorf("今天花了 %+v，%v", today, err)

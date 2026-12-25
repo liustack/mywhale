@@ -211,7 +211,7 @@ func TestANewSessionIsBroughtUpToDate(t *testing.T) {
 		if s[0] == s[1] {
 			t.Fatal("the session is the old one")
 		}
-		contains(t, "the first message", w.Dsh.Chat(id)[1].Text, "没做完：发票", "> 约定：先问再删", "waiting for the user's approval: bash rm -r build. 清理")
+		contains(t, "the first message", w.Dsh.Chat(id)[1].Text, "没做完：发票", "> 约定：先问再删", "waiting for the user's approval for your long task #7: bash rm -r build. 清理")
 		lines(t, w, id, "user sent: 约定：先问再删", "whale done: ok", "user sent: 接着", "whale done: ok")
 		_, err = approval.NewStore(w.DB, time.Now).Cancel(ctx, r.ID)
 		w.Must(err)
