@@ -19,7 +19,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 **技术**
 
 - 只支持 DeepSeek Harness，不为别的 agent 留抽象层。
-- 全部用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。
+- 主程序（引擎和界面）用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。系统规定必须另做的东西（Finder 扩展这类）用系统要的语言写，里面不放业务，只把事转交给主程序。
 - 数据库只用 `github.com/liustack/sqlite`。
 - 记忆和搜索永远不用向量检索，不下模型。只用 SQLite 的全文检索、BM25 和对原文的逐字查找。
 - 用 dsh 的官方入口和配置项，尽量不靠 dsh 插件，不调它的内部接口。
