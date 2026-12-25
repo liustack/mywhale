@@ -1,0 +1,308 @@
+package kit
+
+import (
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/theme"
+)
+
+// 设置窗口和里面填表的小窗口用的组件。尺寸照系统的分组表单：行 36 和 52，组圆角 12，
+// 组标题 13 半粗，组底下的说明 11。
+
+// Page 是设置窗口里的一页。能往里再走一层的，Back 退回来，Deep 报告这会儿在不在里面。
+type Page struct {
+	Title  func() string
+	Deep   func() bool
+	Back   func()
+	Action func() // 工具栏右端，没有就是 nil
+	Body   func()
+	// Follow 在窗口开着时听着数据的变化，不管看的是不是这一页。没有要听的就是 nil。
+	Follow func()
+	// Trouble 报告这一页里有没有出了事、要你看一眼的。没有就是 nil。
+	Trouble func() bool
+}
+
+// Beat 让直接从接口读的地方跟着数据变：读之前 Heed 一下，数据一变就重读。
+type Beat struct{ n *ui.Signal[int] }
+
+// NewBeat 做一个，Follow 之前不会动。
+func NewBeat() Beat { return Beat{ui.NewSignal(0)} }
+
+// Follow 开始听，视图没了就不再听。
+func (b Beat) Follow(watch func(fn func()) (stop func())) {
+	c := ui.Current()
+	ui.OnCleanup(watch(func() { c.Post(func() { b.n.Set(b.n.Peek() + 1) }) }))
+}
+
+// Heed 让正在算的东西跟着数据变。
+func (b Beat) Heed() { b.n.Get() }
+
+// Leaf 是一页的内容：能滚的一列组。at 记着滚到哪，从里面退回来还在原处。
+func Leaf(at *ui.ScrollState, label string, fn func()) {
+	ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, theme.LG }).Label(label).
+		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Padding(theme.BarHeight+theme.XS, theme.LG, theme.LG, theme.LG)).Children(fn)
+	Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
+}
+
+// Group 是带标题的一组行，title 空着就没有标题。under 是组底下的一句说明，空着就没有。
+func Group(title, under string, fn func()) {
+	GroupWith(title, under, nil, fn)
+}
+
+// GroupWith 同 Group，标题右边还能放一颗文字按钮。
+func GroupWith(title, under string, more, fn func()) {
+	g := ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Shrink(0))
+	if title != "" {
+		g.Role(ui.RoleGroup).Label(title)
+	}
+	g.Children(func() {
+		if title != "" {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+				if more != nil {
+					more()
+				}
+			})
+		}
+		Panel(fn)
+		if under != "" {
+			Caption(under)
+		}
+	})
+}
+
+// Caption 是组底下的一句说明。
+func Caption[V ui.StringValue](text V) ui.Element {
+	return ui.Text(text).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(0, theme.MD))
+}
+
+// Rows 是一组里的行，行间一根从 from 起的线。items 里放编号，行里的内容自己跟着数据变，
+// 数据一变就重画整行的话，拨到一半的开关会跳。
+func Rows[K comparable](items func() []K, from float32, fn func(K)) {
+	type row struct {
+		k     K
+		first bool
+	}
+	ui.For(ui.NewMemoFunc(func() []row {
+		all := items()
+		out := make([]row, len(all))
+		for i, k := range all {
+			out[i] = row{k, i == 0}
+		}
+		return out
+	}, nil), func(r row) K { return r.k }, func(r row) {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			if !r.first {
+				Rule(from)
+			}
+			fn(r.k)
+		})
+	})
+}
+
+// Switch 是拨了就生效的开关。没改成就自己拨回去，把原因说出来。
+func Switch(get func() bool, label string, set func(on bool) error) ui.Element {
+	on := Mirror(get)
+	return Toggle(on, label, func() {
+		if err := set(on.Peek()); err != nil {
+			on.Set(!on.Peek())
+			Tell("没改成", err)
+		}
+	})
+}
+
+// SwitchRow 是一行一个开关。under 是名字底下的一句，空着就没有。
+func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
+	h := theme.Row
+	if under != "" {
+		h = theme.RowTall
+	}
+	Still(h, func() {
+		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
+			if under != "" {
+				ui.Text(under).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+			}
+		})
+		Switch(get, title, set)
+	})
+}
+
+// Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。
+func Fact(icon, title, detail string, right func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
+		ui.Box().Style(s.Width(theme.LeadBox), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+			Icon(icon, theme.IconBar, theme.Label)
+		})
+		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
+			if detail != "" {
+				ui.Text(detail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+			}
+		})
+		if right != nil {
+			ui.Row().Style(s.AlignSelf(s.Center), s.Shrink(0)).Children(right)
+		}
+	})
+}
+
+// Mark 是一样东西此刻的样子，写在一行右端。
+type Mark struct {
+	Text string
+	Bad  bool // 没做成，前面一个红的叹号
+	Busy bool // 正在做，前面一个呼吸的点
+	// Why 是再说清楚一点，写在这一行底下。Raw 是对方或系统给的原话，收着，点开才看得到。
+	Why, Raw string
+	// Fix 是能当场做的下一步，Do 去做。
+	Fix string
+	Do  func()
+}
+
+// Show 画图标和那几个字。
+func (m Mark) Show() {
+	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
+		switch {
+		case m.Bad:
+			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+		case m.Busy:
+			Pulse(theme.IconNote.Size, theme.Accent)
+		}
+		if m.Text != "" {
+			ui.Text(m.Text).Style(theme.Note, theme.OneLine, theme.Figures)
+		}
+	})
+}
+
+// Marked 画会变的那一个。只有看得见的变了才重画。
+func Marked(m func() Mark) {
+	type look struct {
+		text      string
+		bad, busy bool
+	}
+	ui.DynamicOn(func() look { m := m(); return look{m.Text, m.Bad, m.Busy} }, func(l look) { Mark{Text: l.text, Bad: l.bad, Busy: l.busy}.Show() })
+}
+
+// Explained 画会变的那一个的说明，字从 from 起，和它说的那一行的名字对齐。
+func Explained(from float32, m func() Mark) {
+	type look struct{ why, raw, fix string }
+	ui.DynamicOn(func() look { m := m(); return look{m.Why, m.Raw, m.Fix} }, func(l look) {
+		Mark{Why: l.why, Raw: l.raw, Fix: l.fix, Do: func() { ui.Untrack(m).Do() }}.more(from)
+	})
+}
+
+// more 画 Why、Raw 和下一步。都没有就什么都不画。
+func (m Mark) more(from float32) {
+	if m.Why == "" && m.Raw == "" && m.Fix == "" {
+		return
+	}
+	open := ui.NewSignal(false)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, from)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
+			ui.Text(m.Why).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0))
+			if m.Raw != "" {
+				verb := func() string {
+					if open.Get() {
+						return "收起原话"
+					}
+					return "看原话"
+				}
+				Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
+			}
+			if m.Fix != "" {
+				Button(m.Fix, Quiet, m.Do)
+			}
+		})
+		ui.Show(open, func() { ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary)).Selectable() })
+	})
+}
+
+// Turning 是名字会变的文字按钮。
+func Turning(label func() string, do func()) ui.Element {
+	b := textButton("", do).Label(label)
+	b.Children(func() { ui.Text(label).Style(theme.Note, theme.OneLine, s.TextColor(theme.Link)) })
+	return b
+}
+
+// SearchField 是列表上面的搜索框，和主窗口左栏那个一个样子，在这里直接打字。
+func SearchField(value *ui.Signal[string], label string) *ui.TextInputElement {
+	f := ui.SearchField(value).Placeholder(label)
+	f.Label(label)
+	f.Style(s.Height(theme.Pt(theme.Control)), s.MinHeight(0), s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.BorderWidth(theme.Line), s.BorderColor(s.Transparent),
+		theme.Body, s.PlaceholderColor(theme.Secondary), glow())
+	f.FocusRing(false)
+	return f
+}
+
+// Area 是写一段话的框，和 Field 是一家。height 是它多高，再长就在里面滚。
+func Area(value *ui.Signal[string], placeholder string, height float32) *ui.TextAreaElement {
+	a := ui.TextArea(value).Placeholder(placeholder)
+	a.Style(s.Width(s.Fill), s.Height(theme.Pt(height)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
+		s.Padding(theme.BubbleInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
+	a.FocusRing(false)
+	return a
+}
+
+// glow 是聚焦时外面收进来的那一圈。
+func glow() s.Attr {
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true, Shadow: true}), s.Shadow(s.BoxShadow{Color: theme.Halo.Alpha(0)}),
+		s.Focused(s.BorderColor(theme.Halo), s.Shadow(s.BoxShadow{Spread: 2, Color: theme.Halo})))
+}
+
+// Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
+func Fields(panel ui.Element, label string, fn func()) {
+	panel.Style(s.MaxHeight(s.Percent(94)))
+	// 往外让出一圈，聚焦的光晕才不会被切掉。
+	ui.ScrollView().Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Margin(-theme.XS), s.Padding(theme.XS)).Children(fn)
+}
+
+// Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。
+func Slot[V ui.StringValue](name V, under string, fn func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start)).Children(func() {
+		ui.Row().Style(s.Width(theme.FormLabel), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
+			ui.Text(name).Style(theme.Body, theme.OneLine)
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
+			fn()
+			if under != "" {
+				ui.Text(under).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+			}
+		})
+	})
+}
+
+// Wrong 是填表小窗口里没存成的原因，空着就不出现。
+func Wrong(why *ui.Signal[string]) {
+	ui.Show(func() bool { return why.Get() != "" }, func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, 0, 0, theme.FormLabel+theme.MD)).Role(ui.RoleAlert).Children(func() {
+			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0))
+		})
+	})
+}
+
+// Check 是一个小勾选框，右边带字。
+func Check(on *ui.Signal[bool], label string, change func()) ui.Element {
+	return ui.CheckboxBase(on).Label(label).OnChange(change).Style(s.Gap(theme.XS), s.Align(s.Center), s.Height(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusControl), s.Shrink(0)).Children(func() {
+		tickBox(on.Get)
+		ui.Text(label).Style(theme.Body, theme.OneLine)
+	})
+}
+
+// Away 在旁边做一件可能要等的事，没做成就说。只在事件里叫。
+func Away(title string, do func() error) {
+	c := ui.Current()
+	go func() {
+		if err := do(); err != nil {
+			c.Post(func() { Tell(title, err) })
+		}
+	}()
+}
+
+// Fold 把一段话收成最多 n 个字，给提示条和标题用。
+func Fold(text string, n int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if r := []rune(text); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return text
+}

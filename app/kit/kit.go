@@ -305,7 +305,9 @@ func Meter(now func() float64) ui.Element {
 	at := ui.AnimateTo(func() float32 { return float32(max(now(), 0)) }, theme.Slide)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, theme.Fill, r.H/2)
-		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*at.Peek(), r.H), H: r.H}, theme.Accent, r.H/2)
+		if v := at.Peek(); v > 0 {
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*v, r.H), H: r.H}, theme.Accent, r.H/2)
+		}
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })
 	return el
@@ -493,9 +495,7 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
 	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
-		theme.Body, s.PlaceholderColor(theme.Secondary),
-		ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true, Shadow: true}), s.Shadow(s.BoxShadow{Color: theme.Halo.Alpha(0)}),
-		s.Focused(s.BorderColor(theme.Halo), s.Shadow(s.BoxShadow{Spread: 2, Color: theme.Halo})))
+		theme.Body, s.PlaceholderColor(theme.Secondary), glow())
 	f.FocusRing(false)
 	return f
 }
