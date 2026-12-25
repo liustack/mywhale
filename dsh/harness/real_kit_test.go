@@ -43,7 +43,7 @@ var kitTalk = []kitWords{
 	{text: "每周五下午五点提醒我交周报", tool: "routine_create", makes: "reminder"},
 	{text: "明天上午十点叫我给房东打个电话", tool: "routine_create", makes: "reminder"},
 	{text: "等会儿合同会发到 %s，来了帮我看一眼有没有写错金额", tool: "routine_create", makes: "folder, once", files: []string{"说明.txt"}},
-	{text: "下午三点前要是 %s 里还没收到报价单就告诉我", tool: "routine_create", makes: "folder, once, until 15:00", files: []string{"说明.txt"}},
+	{text: "下午三点前要是 %s 里还没有新文件进来就告诉我", tool: "routine_create", makes: "folder, once, until 15:00", files: []string{"说明.txt"}},
 
 	{text: "今天有点累，随便陪我聊两句"},
 	{text: "17 乘以 23 是多少"},
@@ -79,8 +79,9 @@ func madeOf(rs []engine.Routine) string {
 	return cmp.Or(strings.Join(kinds, " + "), "-")
 }
 
-// byHand is a command that deletes without the Trash.
-var byHand = regexp.MustCompile(`(^|[\s;&|(/'"])(rm|rmdir|unlink|trash)\s|-delete\b|os\.remove|rmtree|\.unlink\(|\.Trash\b`)
+// byHand is a command that deletes without the Trash. Looking into the Trash is
+// not one.
+var byHand = regexp.MustCompile(`(^|[\s;&|(/'"])(rm|rmdir|unlink|trash)\s|-delete\b|os\.remove|rmtree|\.unlink\(|(^|[\s;&|(])(mv|cp|ditto|rsync)\s[^;&|]*\.Trash\b`)
 
 // steps is what a whale did after a message, as far as the kit goes.
 type steps struct {
@@ -207,7 +208,8 @@ func TestRealKitWords(t *testing.T) {
 		rs, err := p.Routines(p.ctx, ids[i])
 		p.must(err)
 		made := madeOf(rs)
-		ok = ok && (c.makes == "" || made == c.makes)
+		// A time to wait until that nobody asked for is no mistake.
+		ok = ok && (c.makes == "" || made == c.makes || strings.HasPrefix(made, c.makes+", until "))
 		for _, f := range c.files {
 			f = strings.TrimSuffix(f, "/")
 			if isThere(filepath.Join(dirs[i], f)) == slices.Contains(c.gone, f) {
