@@ -106,17 +106,38 @@ func NewWindow(sv Services, saved Saved) *Window {
 // need 说一头鲸鱼在等你做什么，取等得最久的那一件。
 func (w *Window) need(id int64) string {
 	for _, it := range w.items.Get() {
-		switch {
-		case it.Whale != id:
-		case it.Request != nil:
-			return "等你批准：" + it.Request.Title
-		case it.Question != nil:
-			return "等你回答：" + it.Question.Ask
-		case it.Task != nil:
-			return "等你验收：" + it.Task.Title
+		if it.Whale == id {
+			return wants(it)
 		}
 	}
 	return ""
+}
+
+func wants(it pending.Item) string {
+	switch {
+	case it.Request != nil:
+		return "等你批准：" + it.Request.Title
+	case it.Question != nil:
+		return "等你回答：" + it.Question.Ask
+	}
+	return "等你验收：" + it.Task.Title
+}
+
+// tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
+func (w *Window) tell() {
+	c := ui.Current()
+	heard := map[int64]bool{}
+	for _, it := range w.items.Peek() {
+		heard[it.ID] = true
+	}
+	ui.Effect(func() {
+		for _, it := range w.items.Get() {
+			if !heard[it.ID] {
+				heard[it.ID] = true
+				c.Announce(whales.Say(w.Roster.Peek(it.Whale).Name, wants(it)))
+			}
+		}
+	})
 }
 
 // stuck 说一头鲸鱼被什么卡住。它自己没说清，多半是整个应用的毛病。
@@ -172,6 +193,7 @@ func (w *Window) View() {
 	w.updates.Follow()
 
 	left, right := w.panels()
+	w.tell()
 	c.Root().Style(s.Background(s.Transparent)) // 左栏透出窗口的材质，别处各自铺底
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
 		// 从左到右排，读屏和 Tab 也就从左到右走。谁盖着谁由各自的 ZIndex 定。

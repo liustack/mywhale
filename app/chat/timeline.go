@@ -72,7 +72,8 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		}))
 	})
 	t.restore()
-	ui.OnCleanup(func() { t.list = nil })
+	t.say = ui.Current().Announce
+	ui.OnCleanup(func() { t.list, t.say = nil, nil })
 
 	ui.AfterFrame(func() {
 		first, last := t.list.Visible()

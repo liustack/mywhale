@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"image"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,5 +118,31 @@ func TestSystemSettingsTakeAtOnce(t *testing.T) {
 		if !bytes.Equal(d.Image().Pix, usual) {
 			t.Errorf("关了 %s，没回到原样", name)
 		}
+	}
+}
+
+// 它在写的时候，读屏按整句念，不逐字打断，也不念排版的记号。
+func TestRepliesAreReadBySentence(t *testing.T) {
+	d := open(t, setup{history: 20, saved: app.Saved{Whale: fake.Keeper}, still: true})
+	d.UseScreenReader()
+	d.Frame()
+	d.Announcements()
+	d.Type("今晚看看")
+	d.Key(0, ui.KeyEnter)
+	var heard []string
+	for range 200 {
+		d.step(1)
+		heard = append(heard, d.Announcements()...)
+	}
+	if len(heard) == 0 {
+		t.Fatal("什么都没念")
+	}
+	for _, words := range heard {
+		if len([]rune(words)) < 4 || strings.ContainsAny(words, "`*|") {
+			t.Errorf("念了 %q", words)
+		}
+	}
+	if !strings.HasSuffix(heard[0], "。") {
+		t.Errorf("第一句没念完：%q", heard[0])
 	}
 }

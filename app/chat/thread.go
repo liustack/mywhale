@@ -1,7 +1,9 @@
 package chat
 
 import (
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -29,13 +31,14 @@ type line struct {
 	prev  *ui.Signal[*line]
 	el    ui.Element
 	fresh bool // 刚刚变过，还没画出来
+	heard int  // 正文念到哪了，读屏用
 }
 
 func newLine(e Entry, prev *line) *line {
 	return &line{
 		id: e.ID, kind: e.Kind, entry: ui.NewSignalFunc(e, nil), rev: ui.NewSignal(0),
 		text: ui.NewSignal(e.Text), done: ui.NewSignal(!e.Writing),
-		open: ui.NewSignal(false), prev: ui.NewSignal(prev),
+		open: ui.NewSignal(false), prev: ui.NewSignal(prev), heard: len(e.Text),
 	}
 }
 
@@ -76,6 +79,8 @@ type Thread struct {
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
 	pasted   int
+	// say 让读屏念一句，对话开在眼前时才有。
+	say func(string)
 }
 
 // NewThread 取一头鲸鱼最近的对话，并跟着它变。post 把别的协程来的变化送回界面。
@@ -138,13 +143,17 @@ func (t *Thread) apply(ev Event) {
 			t.News.Update(func(n int) int { return n + 1 })
 		}
 		t.setLines(append(slices.Clone(t.lines.Peek()), l))
+		l.heard = 0
+		t.speak(l)
 	case Changed:
 		if l := t.byID[ev.Entry.ID]; l != nil {
 			l.set(ev.Entry)
+			t.speak(l)
 		}
 	case Grew:
 		if l := t.byID[ev.Entry.ID]; l != nil {
 			l.text.Set(l.text.Peek() + ev.Text)
+			t.speak(l)
 		}
 	case Removed:
 		delete(t.byID, ev.Entry.ID)
@@ -152,6 +161,48 @@ func (t *Thread) apply(ev Event) {
 	case Paced:
 		t.Pace.Set(ev.Pace)
 	}
+}
+
+// speak 让读屏把新来的话念出来。还在写的念到最近一句说完的地方，不逐字打断。
+func (t *Thread) speak(l *line) {
+	text := l.text.Peek()
+	end := len(text)
+	if !l.done.Peek() {
+		end = l.heard + sentences(text[min(l.heard, len(text)):])
+	}
+	if l.heard >= end {
+		return
+	}
+	if words := spoken(text[l.heard:end]); t.say != nil && words != "" && (l.kind == Whale || l.kind == Notice) {
+		t.say(words)
+	}
+	l.heard = end
+}
+
+// sentences 是 text 里说完了的那几句一共多长。
+func sentences(text string) int {
+	end := 0
+	for i, r := range text {
+		after := i + utf8.RuneLen(r)
+		switch r {
+		case '。', '！', '？', '\n':
+			end = after
+		case '.', '!', '?':
+			// 「1. 」是编号，不是一句的末尾。
+			if after < len(text) && text[after] == ' ' && (i == 0 || text[i-1] < '0' || text[i-1] > '9') {
+				end = after
+			}
+		}
+	}
+	return end
+}
+
+// marks 是排版用的记号，念出来是噪音。
+var fence = regexp.MustCompile("(?m)^```.*$")
+var marks = strings.NewReplacer("**", "", "`", "", "|", " ", "### ", "", "## ", "", "# ", "", "---", "")
+
+func spoken(text string) string {
+	return strings.Join(strings.Fields(marks.Replace(fence.ReplaceAllString(text, ""))), " ")
 }
 
 // Send 把草稿发出去，并回到最新。没交出去就说一声，草稿留在原处，返回 false。
