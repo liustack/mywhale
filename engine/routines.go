@@ -339,7 +339,7 @@ func runText(r Run, loc *time.Location) string {
 	case r.Status == routine.StatusSkippedExpired:
 		return fmt.Sprintf("%s：错过了 %d 次，过了期限，没有补", r.Title, r.Missed+1)
 	case r.Status == routine.StatusSkippedOverlap:
-		return fmt.Sprintf("%s：上一次还没跑完，%s 这一次跳过了", r.Title, due)
+		return fmt.Sprintf("%s：上一次还没做完，%s 这一次跳过了", r.Title, due)
 	case r.Status == routine.StatusOverCap && r.TaskID == 0:
 		return r.Title + "：" + r.Note
 	case r.Missed > 0:

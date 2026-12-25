@@ -123,13 +123,13 @@ func TestATimeSkippedForARunThatGoesOnIsTold(t *testing.T) {
 		if all := runs(w, r.ID); len(all) != 3 || all[0].Status != routine.StatusSkippedOverlap {
 			t.Fatalf("runs: %+v", all)
 		}
-		const first = "巡检：上一次还没跑完，01-01 02:00 这一次跳过了"
+		const first = "巡检：上一次还没做完，01-01 02:00 这一次跳过了"
 		contains(t, "conversation", chat(w, id), first)
 		if strings.Contains(chat(w, id), "01-01 03:00") {
 			t.Errorf("one run in the way is told of more than once:\n%s", chat(w, id))
 		}
 		w.Sleep(90 * time.Minute) // the next one starts at 4 and is in the way at 5
-		contains(t, "conversation", chat(w, id), first, "巡检：上一次还没跑完，01-01 05:00 这一次跳过了")
+		contains(t, "conversation", chat(w, id), first, "巡检：上一次还没做完，01-01 05:00 这一次跳过了")
 	})
 }
 
