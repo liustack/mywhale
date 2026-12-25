@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/liustack/mywhale/locales"
@@ -31,6 +32,34 @@ func spaced(s string) string {
 		}
 		out.WriteRune(r)
 		last = r
+	}
+	return out.String()
+}
+
+// slot 在句子里替名字占个位置，谁的名字里都不会有它。
+const slot = '\uE000'
+
+// Named 把名字放进一句话。挨着汉字的那一头是字母或数字，就空一格：「跟 1.4 发版说」。
+// 名字里面不动，那是你起的。
+func Named(say func(name string) string, name string) string {
+	tight := func(han, r rune) bool {
+		return unicode.Is(unicode.Han, han) && r < unicode.MaxLatin1 && (unicode.IsLetter(r) || unicode.IsDigit(r))
+	}
+	first, _ := utf8.DecodeRuneInString(name)
+	last, _ := utf8.DecodeLastRuneInString(name)
+	var out strings.Builder
+	parts := strings.Split(say(string(slot)), string(slot)) // 一句里可能提到两回
+	for i, part := range parts {
+		if i > 0 {
+			out.WriteString(name)
+			if next, _ := utf8.DecodeRuneInString(part); tight(next, last) {
+				out.WriteByte(' ')
+			}
+		}
+		out.WriteString(part)
+		if end, _ := utf8.DecodeLastRuneInString(part); i < len(parts)-1 && tight(end, first) {
+			out.WriteByte(' ')
+		}
 	}
 	return out.String()
 }

@@ -307,6 +307,6 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 		} else {
 			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon("archivebox")).OnClick(func() { do.Archive(k) })
 		}
-		m.Item(locales.WhaleDeleteNamed(k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
+		m.Item(kit.Named(locales.WhaleDeleteNamed, k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

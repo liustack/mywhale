@@ -130,9 +130,9 @@ func through(f Folder, pod []whales.Whale) string {
 	case 0:
 		return ""
 	case 1:
-		return locales.FoldersThroughOne(names[0])
+		return kit.Named(locales.FoldersThroughOne, names[0])
 	}
-	return locales.FoldersThroughSome(kit.List(names...))
+	return kit.Named(locales.FoldersThroughSome, kit.List(names...))
 }
 
 // short 把用户的文件夹写成 ~。

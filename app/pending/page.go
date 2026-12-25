@@ -255,7 +255,7 @@ func (p *Page) errand(key int64) {
 // source 说是谁、什么时候，是哪件长活里的事。点它去那里。
 func (p *Page) source(it Item) {
 	k := p.Roster.Peek(it.Whale)
-	from, to, name := "", locales.InboxGoChat(), locales.InboxToChat(k.Name)
+	from, to, name := "", locales.InboxGoChat(), kit.Named(locales.InboxToChat, k.Name)
 	if it.In != 0 {
 		t, _ := p.Board.Task(it.In)
 		from, to = t.Title, locales.InboxGoTask()

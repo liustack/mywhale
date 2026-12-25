@@ -85,7 +85,7 @@ func waiting(whale int64, w engine.Wait, names map[int64]string) string {
 		if len(others) == 0 {
 			return locales.WaitOwn()
 		}
-		return locales.WaitOthers(kit.List(others...))
+		return kit.Named(locales.WaitOthers, kit.List(others...))
 	case engine.WaitJoining:
 		return locales.OneThingWaitJoining()
 	case engine.WaitDsh:

@@ -514,7 +514,7 @@ func (w *Window) center() {
 		if w.at.Get() == fresh {
 			return locales.WindowDropNew()
 		}
-		return locales.WindowDrop(w.Roster.Find(w.whale.Get()).Name)
+		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 	}
 	w.catches(box, here, give, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
@@ -554,7 +554,7 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	hint := func() string { return locales.ChatHint(w.Roster.Find(t.Whale).Name) }
+	hint := func() string { return kit.Named(locales.ChatHint, w.Roster.Find(t.Whale).Name) }
 	empty := w.hello
 	if t.Whale == fresh {
 		hint, empty = locales.OneThingHint, w.ask

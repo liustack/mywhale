@@ -112,7 +112,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
 		t.Errorf("输入框里是 %q，应当是 %q", got, say)
 	}
-	if d.holds() != "跟Podcast说" {
+	if d.holds() != "跟 Podcast 说" {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 	if n := len(d.world.Services().Conversations.Entries(fake.Newborn, 0, 9)); n != 0 {

@@ -146,7 +146,7 @@ func TestDecidingSendsFocusHome(t *testing.T) {
 	for _, name := range []string{"批准", "拒绝"} {
 		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 		d.tap(t, name)
-		if got := d.holds(); got != "跟1.4 发版说" {
+		if got := d.holds(); got != "跟 1.4 发版说" {
 			t.Errorf("%s以后焦点在 %q", name, got)
 		}
 	}

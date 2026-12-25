@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 )
 
 var now = time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC) // 周五
@@ -102,4 +103,22 @@ func TestJoinedNames(t *testing.T) {
 	says(t, "几样东西", func() string { return kit.List("a.md", "b.md", "c.md") }, "a.md, b.md, c.md", "a.md、b.md、c.md")
 	says(t, "读屏念的一行", func() string { return kit.Say("Blue", "", "3") }, "Blue, 3", "Blue，3")
 	says(t, "什么都没有", func() string { return kit.List() + kit.Say() }, "", "")
+}
+
+// 名字挨着汉字的那一头是字母或数字，就空一格。名字里面照你起的样子，英文的句子本来就空着。
+func TestANameInASentence(t *testing.T) {
+	for _, c := range []struct{ name, en, zh string }{
+		{"小鲸", "Message 小鲸", "跟小鲸说"},
+		{"1.4 发版", "Message 1.4 发版", "跟 1.4 发版说"},
+		{"Podcast", "Message Podcast", "跟 Podcast 说"},
+		{"学Go", "Message 学Go", "跟学Go 说"},
+		{"「账」", "Message 「账」", "跟「账」说"},
+		{"", "Message ", "跟说"},
+	} {
+		says(t, c.name, func() string { return kit.Named(locales.ChatHint, c.name) }, c.en, c.zh)
+	}
+	says(t, "提到两回", func() string { return kit.Named(locales.FoldersThroughOne, "Podcast") },
+		"Added when you gave it to Podcast. Deleting Podcast removes it too.", "是交给 Podcast 时加的，删掉 Podcast 就一起移除")
+	busy := func(name string) string { return locales.BusyTask(name, "x") }
+	says(t, "在句子开头", func() string { return kit.Named(busy, "Podcast") }, "Podcast is working on “x”", "Podcast 正在做「x」")
 }

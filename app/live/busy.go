@@ -18,20 +18,20 @@ func busyWith(all []engine.BusyReason) string {
 func busy(r engine.BusyReason) string {
 	switch r.What {
 	case engine.BusyTask:
-		return locales.BusyTask(r.Whale, r.Title)
+		return kit.Named(func(who string) string { return locales.BusyTask(who, r.Title) }, r.Whale)
 	case engine.BusyRoutine:
 		return locales.BusyRoutine(r.Title)
 	case engine.BusyAsking:
 		if r.TaskID != 0 {
-			return locales.BusyTaskAsking(r.Whale, r.Title)
+			return kit.Named(func(who string) string { return locales.BusyTaskAsking(who, r.Title) }, r.Whale)
 		}
-		return locales.BusyAsking(r.Whale)
+		return kit.Named(locales.BusyAsking, r.Whale)
 	case engine.BusyCommands:
-		return locales.BusyCommands(r.Whale)
+		return kit.Named(locales.BusyCommands, r.Whale)
 	case engine.BusyTidying:
-		return locales.BusyCleanup(r.Whale)
+		return kit.Named(locales.BusyCleanup, r.Whale)
 	case engine.BusyAnswering:
-		return locales.BusyAnswering(r.Whale)
+		return kit.Named(locales.BusyAnswering, r.Whale)
 	}
 	return locales.BusyUnreadable()
 }
