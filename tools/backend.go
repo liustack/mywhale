@@ -234,7 +234,8 @@ type Delivery struct {
 	Note  string
 }
 
-// FolderRequest asks the user to let the whale into a folder.
+// FolderRequest asks the user to open a folder. That is for all whales, as dsh
+// has one list for all of them.
 type FolderRequest struct {
 	Path   string
 	Reason string

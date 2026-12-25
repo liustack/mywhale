@@ -35,6 +35,9 @@ func TestPromptSurface(t *testing.T) {
 		names = append(names, tool.Name)
 		all = append(all, pinned{tool.Name, tool.Description, tool.InputSchema})
 	}
+	if got := tools.Names(); !slices.Equal(got, names) {
+		t.Errorf("Names gives %v, served are %v", got, names)
+	}
 	want := []string{
 		"folder_request", "history_read", "history_search", "memory_search", "memory_update", "memory_write", "present",
 		"routine_create", "routine_delete", "routine_list", "routine_run_now", "routine_update",

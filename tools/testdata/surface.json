@@ -1,5 +1,5 @@
 {
-  "fingerprint": "dadc07f395109b61fe9c12663d220d7cbf50a780955a6c885d15df58866d82cf",
+  "fingerprint": "259346988210c6bd52fc0515b5f11ef0eaa59278910e0190e8b8125d44bb58eb",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -19,7 +19,7 @@
   "tools": [
     {
       "name": "folder_request",
-      "description": "Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. Ask only when the job at hand needs it, for the narrowest folder that will do.",
+      "description": "Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. A yes opens the folder to all whales, not only to you. Ask only when the job at hand needs it, for the narrowest folder that will do.",
       "input": {
         "additionalProperties": false,
         "properties": {

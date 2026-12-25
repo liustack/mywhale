@@ -84,6 +84,16 @@ func New(cfg Config) *Server {
 	return s
 }
 
+// Names lists the tools every server has, in order.
+func Names() []string {
+	var out []string
+	for _, d := range New(Config{Backend: struct{ Backend }{}}).defs {
+		out = append(out, d.Name)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Fingerprint stands for all the model is told about the tools. It changes
 // when one of them does, also in wording, and is the same on every machine.
 func (s *Server) Fingerprint() string {
