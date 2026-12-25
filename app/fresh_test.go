@@ -222,7 +222,7 @@ func TestFirstLaunchLandsInTheChat(t *testing.T) {
 		if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
 			t.Fatalf("应当在小鲸的对话里，在 %q", got)
 		}
-		if !d.HasText("什么事都行") || !d.HasText(whales.Starters("")[0]) {
+		if d.HasText("什么事都行") || !d.HasText(whales.Starters("")[0]) {
 			t.Errorf("小鲸的空对话里是 %q", d.Texts())
 		}
 		d.Type("你好")

@@ -94,12 +94,13 @@ func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() }
 // CodeFont 是代码内容的字体，全应用只在这里定。别的字都用系统的无衬线字体。
 const CodeFont = "monospace"
 
-// 文字只有这五种，加上一页的名字 PageTitle。层级先靠颜色，再靠字重，最后才靠字号。
+// 文字只有这六种，加上一页的名字 PageTitle。层级先靠颜色，再靠字重，最后才靠字号。
 var (
 	Title    = s.Of(s.FontSize(Pt(SizeTitle)), s.LineHeight(leadTitle), s.FontWeight(s.Bold), s.TextColor(Label))      // 整页只说一件事时
 	Headline = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(leadLine), s.FontWeight(s.Semibold), s.TextColor(Label))    // 名字、卡片和组的标题
 	Body     = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(leadLine), s.FontWeight(s.Regular), s.TextColor(Label))     // 其他一切
 	Note     = s.Of(s.FontSize(Pt(SizeNote)), s.LineHeight(leadNote), s.FontWeight(s.Regular), s.TextColor(Secondary)) // 第二行、时间、花费、提示
+	Section  = s.Of(Note, s.FontWeight(s.Semibold))                                                                    // 左栏和右栏里分组的标题，比内容小一号、淡一档
 	Code     = s.Of(s.Font(CodeFont), s.FontSize(Pt(SizeCode)), s.LineHeight(leadCode), s.TextColor(Label))            // 代码、命令、差异
 )
 

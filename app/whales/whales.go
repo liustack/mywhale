@@ -4,8 +4,6 @@ package whales
 import (
 	"slices"
 	"time"
-
-	"github.com/liustack/mywhale/locales"
 )
 
 // State 是一头鲸鱼此刻的样子，头像照着它画。取值和 avatar 包一致。
@@ -25,7 +23,7 @@ type Whale struct {
 	ID      int64
 	Name    string
 	Look    Look   // 长相，新建时定的，改名不变
-	Duty    string // 它管的事，一句话
+	Duty    string // 它的目标，一段话
 	Main    bool   // 主鲸鱼
 	State   State
 	Doing   string // 此刻在做什么，空着就按状态说
@@ -49,13 +47,8 @@ func pick(all []Whale, archived bool) []Whale {
 	return slices.DeleteFunc(slices.Clone(all), func(k Whale) bool { return k.Archived != archived })
 }
 
-// Job 是它负责什么。主鲸鱼没写就是什么事都行，别的没写就是空的。
-func (k Whale) Job() string {
-	if k.Main && k.Duty == "" {
-		return locales.OneThingAnything()
-	}
-	return k.Duty
-}
+// Aims 报告它有没有目标这一栏。主鲸鱼什么都接，没有。以前给它写过的还看得到，清空了就没了。
+func (k Whale) Aims() bool { return !k.Main || k.Duty != "" }
 
 // Pod 是鲸群。Whales 按该显示的顺序给，置顶的在前，归档了的在最后。
 type Pod interface {
@@ -63,7 +56,7 @@ type Pod interface {
 	// Watch 在鲸群有变化时叫一声 fn，可能来自任何协程。
 	Watch(fn func()) (stop func())
 	Rename(id int64, name string) error
-	// SetDuty 改它管的事，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
+	// SetDuty 改它的目标，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
 	SetPinned(id int64, on bool) error
 	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。

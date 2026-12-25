@@ -67,12 +67,12 @@ func screens(tall bool) []screen {
 	out = append(out, screen{name: "等你处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
-	add("右栏：任务的经过", fake.Tokyo, func(d *desk, t testing.TB) {
+	add("右栏：后台任务的经过", fake.Tokyo, func(d *desk, t testing.TB) {
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
 		d.Advance(time.Second)
 	})
-	add("右栏：自动化", fake.Builds, tap("跑一遍构建"))
-	add("右栏：全部文件", fake.Main, tap("全部 7 个"))
+	add("右栏：定时任务", fake.Builds, tap("跑一遍构建"))
+	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))
 	add("右栏：连接器", fake.Accounts, tap("连接器"))

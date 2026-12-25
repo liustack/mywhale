@@ -12,7 +12,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// form 是改一头鲸鱼的两格：名字，负责什么。小窗口里和对话里那一行都用它。
+// form 是改一头鲸鱼的两格：名字，目标。什么都接的那头只有名字。小窗口里和对话里那一行都用它。
 type form struct {
 	r            *Roster
 	was          Whale // 打开时的样子，存好一样换一样
@@ -66,7 +66,7 @@ func (f *form) choices() {
 	kit.Button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
 }
 
-// fields 是那两格，回车都是存。onDuty 是光标先落在负责什么那一格。
+// fields 是那两格，回车都是存。onDuty 是光标先落在目标那一格。
 func (f *form) fields(onDuty bool) {
 	asked := func(what string, fn func()) {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
@@ -81,21 +81,23 @@ func (f *form) fields(onDuty bool) {
 			in.AutoFocus()
 		}
 	})
-	asked(locales.WhaleJob(), func() {
-		in := kit.Area(f.duty, "", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
-			if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
-				f.save()
-				return true
+	if f.was.Aims() {
+		asked(locales.WhaleJob(), func() {
+			in := kit.Area(f.duty, "", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
+				if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
+					f.save()
+					return true
+				}
+				return false
+			})
+			in.Label(locales.WhaleJob())
+			if onDuty {
+				end := utf8.RuneCountInString(f.duty.Peek())
+				in.SetTextSelection(end, end)
+				in.AutoFocus()
 			}
-			return false
 		})
-		in.Label(locales.WhaleJob())
-		if onDuty {
-			end := utf8.RuneCountInString(f.duty.Peek())
-			in.SetTextSelection(end, end)
-			in.AutoFocus()
-		}
-	})
+	}
 	kit.Refused(f.wrong)
 }
 
@@ -109,7 +111,7 @@ type Editing struct {
 // NewEditing 做一个关着的。
 func NewEditing() *Editing { return &Editing{Open: ui.NewSignal(false)} }
 
-// Edit 改一头鲸鱼，EditDuty 光标直接落在它负责什么那一格。
+// Edit 改一头鲸鱼，EditDuty 光标直接落在目标那一格。
 func (e *Editing) Edit(k Whale)     { e.start(k, false) }
 func (e *Editing) EditDuty(k Whale) { e.start(k, true) }
 

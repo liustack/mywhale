@@ -60,13 +60,13 @@ func TestOpeningAPageMovesTheTalkOnlyWithTheInspector(t *testing.T) {
 		}
 		d.command(t, "files")
 		slide("打开", was.X-c.by)
-		if _, ok := d.starts("关上文件列表"); !ok {
+		if _, ok := d.starts("关上产物列表"); !ok {
 			t.Errorf("%s：没打开", c.name)
 		}
 		d.Key(0, ui.KeyEscape)
 		slide("关掉", was.X)
 		d.Advance(time.Second)
-		if _, ok := d.starts("关上文件列表"); ok {
+		if _, ok := d.starts("关上产物列表"); ok {
 			t.Errorf("%s：Esc 没关掉", c.name)
 		}
 		if _, ok := d.starts("写日报"); ok == c.hide && c.w > 1000 {
@@ -112,14 +112,14 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		title string
 		back  bool
 	}{
-		{"任务的经过", func(d *desk) {
+		{"后台任务的经过", func(d *desk) {
 			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
 			d.Advance(time.Second)
 			d.tap(t, "看经过")
 		}, work, false},
-		{"自动化", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
-		{"全部文件", func(d *desk) { d.tap(t, "全部 7 个") }, "文件", true},
-		{"命令打开的文件", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "文件", false},
+		{"定时任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
+		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
+		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
 	} {
 		d := open(t, setup{})
 		c.open(d)
@@ -222,7 +222,7 @@ func TestAllArtifacts(t *testing.T) {
 	if !d.HasText("可能被挪走或删掉了") {
 		t.Error("点了不在的文件，没说为什么打不开")
 	}
-	d.tap(t, "搜索文件")
+	d.tap(t, "搜索产物")
 	d.Type("预算")
 	d.Advance(time.Second)
 	if d.HasText("会议记录-1215.md") || !d.HasText("这周") {

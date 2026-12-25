@@ -35,7 +35,7 @@ func TestArchivingAWhale(t *testing.T) {
 		r.must(p.Archive(id))
 		want("归档", "小鲸", "东京之行", 1)
 		if all := r.sv.Routines.Routines(id); len(all) != 1 || !all[0].Paused {
-			t.Errorf("自动化是 %+v", all)
+			t.Errorf("定时任务是 %+v", all)
 		}
 		if n := len(r.sv.Conversations.Entries(id, 0, 50)); n == 0 {
 			t.Error("归档以后看不到对话了")
@@ -49,7 +49,7 @@ func TestArchivingAWhale(t *testing.T) {
 			t.Error("问过了没有通知")
 		}
 		if all := r.sv.Routines.Routines(id); all[0].Paused {
-			t.Error("自动化没有接着")
+			t.Error("定时任务没有接着")
 		}
 		r.must(p.Archive(id))
 		r.must(p.Unarchive(id))

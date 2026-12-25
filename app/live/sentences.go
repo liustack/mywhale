@@ -92,7 +92,7 @@ func sentence(n engine.Notice) string {
 	return locales.NoticeUnknown(string(n.Kind))
 }
 
-// settled 是鲸鱼给自己写了什么：叫什么，负责什么。没动的空着。
+// settled 是鲸鱼给自己写了什么：叫什么，目标是什么。没动的空着。
 func settled(m engine.Matter) (out whales.Matter) {
 	if m.Name != m.WasName {
 		out.Name, out.Again = m.Name, m.Quote != ""

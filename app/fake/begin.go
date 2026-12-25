@@ -130,7 +130,7 @@ func (d desk) Proposed(id int64) int64 {
 	return 0
 }
 
-// TakeOn 是一头鲸鱼给自己起名字，写下负责什么。空着的那样不动。头一回是它自己起的，后来是你要它改的。
+// TakeOn 是一头鲸鱼给自己起名字，写下目标。空着的那样不动。头一回是它自己起的，后来是你要它改的。
 func (w *World) TakeOn(id int64, name, duty string) {
 	w.mu.Lock()
 	k := w.whale(id)

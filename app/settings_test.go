@@ -152,7 +152,7 @@ func TestTourSettings(t *testing.T) {
 		d := at(app.PaneSpending, 0, func(w *fake.World) {
 			w.Spend(fake.Tokyo, "把 2019 到 2026 年写东京 walking tour 的游记全部读一遍，按区分组", 21_300_000, 1_250_000)
 		})
-		must(d.Focus("一个任务，万 token"))
+		must(d.Focus("一个后台任务，万 token"))
 		d.Key(ui.Cmd, ui.KeyA)
 		d.Type("很多")
 		d.Key(0, ui.KeyEnter)
@@ -474,7 +474,7 @@ func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 		open string
 		name string
 	}{
-		{app.PaneNotices, "", "任务做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
+		{app.PaneNotices, "", "后台任务做完了"}, {app.PaneSkills, "发布前检查", "夜里的构建"}, {app.PaneSkills, "发布前检查", "所有鲸鱼"},
 		{app.PaneConnectors, "待办清单", "1.4 发版"}, {app.PaneConnectors, "待办清单", "Podcast"}, {app.PaneBrowser, "", "小鲸"}, {app.PaneComputer, "", "小鲸"},
 	} {
 		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
@@ -1099,7 +1099,7 @@ func TestLimitsTakeOnlyRealNumbers(t *testing.T) {
 	purse := d.world.Services().Spending
 	limits := func() spending.Limits { l, _ := purse.Limits(); return l }
 	was := limits()
-	const field = "一个任务，万 token"
+	const field = "一个后台任务，万 token"
 	for _, bad := range []string{"很多", "0", "-5", ""} {
 		d.write(t, field, bad)
 		d.Key(0, ui.KeyEnter)
@@ -1178,18 +1178,18 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 // 上限旁边写着够做什么，边填边变，照最近一周真做完的算。一件都没做完过就不写。
 func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900}) // 做完的两件是 42 万和 18 万
-	for _, want := range []string{"照最近一周，大约够做 70 个任务", "最近一周，一个任务平均用到上限的 6%"} {
+	for _, want := range []string{"照最近一周，大约够做 70 个后台任务", "最近一周，一个后台任务平均用到上限的 6%"} {
 		if !d.HasText(want) {
 			t.Errorf("没写「%s」", want)
 		}
 	}
-	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 个任务", "20": "照最近一周，不够做完一个任务"} {
+	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 个后台任务", "20": "照最近一周，不够做完一个后台任务"} {
 		d.write(t, "所有鲸鱼，一天加起来，万 token", text)
 		if !d.HasText(want) {
 			t.Errorf("填了 %s，没写「%s」", text, want)
 		}
 	}
-	d.write(t, "一个任务，万 token", "20")
+	d.write(t, "一个后台任务，万 token", "20")
 	if !d.HasText("照最近一周，多半会半路停下") {
 		t.Error("比平常的一件还少，没说")
 	}
@@ -1198,7 +1198,7 @@ func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
 	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
-			t.Errorf("没做完过任务，写着「%s」", text)
+			t.Errorf("没做完过后台任务，写着「%s」", text)
 		}
 	}
 }
@@ -1259,7 +1259,7 @@ func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
 	if _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); !ok {
 		t.Error("没有去系统设置的出口")
 	}
-	d.do(t, "自动化跑完了")
+	d.do(t, "定时任务跑完了")
 	if !d.world.Services().Notices.Muted("routine_done") {
 		t.Error("关了一类，没静音")
 	}
@@ -1317,8 +1317,8 @@ func TestLimitFieldsFollowTheLanguage(t *testing.T) {
 	purse := d.world.Services().Spending
 	was, _ := purse.Limits()
 	for _, c := range []struct{ tag, field, holds string }{
-		{"en", "One task, in million tokens", "5"},
-		{"zh-CN", "一个任务，万 token", "500"},
+		{"en", "One background task, in million tokens", "5"},
+		{"zh-CN", "一个后台任务，万 token", "500"},
 	} {
 		d.SetLocale(c.tag)
 		d.Advance(settle)

@@ -24,7 +24,7 @@ func TestTheNameOfAllFollowsTheCount(t *testing.T) {
 			}
 			return out
 		}
-		kit.Section("任务", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, func(v int64) {
+		kit.Section("后台任务", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, func(v int64) {
 			ui.Text(fmt.Sprint(v))
 		})
 	}, 400, 600)
@@ -33,5 +33,33 @@ func TestTheNameOfAllFollowsTheCount(t *testing.T) {
 	d.Advance(time.Second)
 	if all := d.AccessAll(); !slices.ContainsFunc(all, func(a ui.AccessInfo) bool { return a.Role == ui.RoleButton && a.Name == "全部 6 个" }) {
 		t.Errorf("读屏听到的是 %+v", all)
+	}
+}
+
+// 左右两栏的分组标题是同一种小字，和第二行的字一样高，比底下的内容矮。
+func TestSectionTitlesAreSmall(t *testing.T) {
+	d := ui.NewTester(func() {
+		theme.Apply(ui.Current())
+		ui.Column().Children(func() {
+			kit.Section("有几行的", func() []int64 { return []int64{1} }, func(v int64) int64 { return v }, nil, func(int64) { ui.Text("内容") })
+			kit.SectionWith("带加号的", func() []int64 { return nil }, func(v int64) int64 { return v }, nil, kit.SectionMore{Add: func() {}, AddName: "加", Empty: "加一个"}, func(int64) {})
+			kit.Block("一段话的", func() { ui.Text("内容") })
+			ui.Text("小字").Style(theme.Note)
+		})
+	}, 400, 600)
+	d.Frame()
+	for _, name := range []string{"有几行的", "带加号的", "一段话的"} {
+		all, _ := d.AccessByRole(ui.RoleGroup, name)
+		title, _ := d.AccessByRole(ui.RoleHeading, name)
+		if title.Bounds.Y != all.Bounds.Y {
+			t.Errorf("「%s」的标题比这一组低了 %v，右端有没有按钮都该一样", name, title.Bounds.Y-all.Bounds.Y)
+		}
+	}
+	small, _ := d.Find("小字")
+	for _, name := range []string{"有几行的", "一段话的"} {
+		a, ok := d.AccessByRole(ui.RoleHeading, name)
+		if !ok || a.Bounds.H != small.H {
+			t.Errorf("「%s」是 %+v，应当 %v 高", name, a.Bounds, small.H)
+		}
 	}
 }

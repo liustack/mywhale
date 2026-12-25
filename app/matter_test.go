@@ -51,7 +51,7 @@ func TestAWhaleNamesItself(t *testing.T) {
 	if d.holds() != "跟学做面包说" || !strings.HasPrefix(d.title(t), "学做面包") {
 		t.Errorf("输入框是 %q，胶囊是 %q", d.holds(), d.title(t))
 	}
-	for _, want := range []string{"已命名为「学做面包」", "负责：教会我做天然酵种面包"} {
+	for _, want := range []string{"已命名为「学做面包」", "目标：教会我做天然酵种面包"} {
 		if !d.HasText(want) {
 			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
 		}
@@ -75,7 +75,7 @@ func TestTheNamingLineIsEditedInPlace(t *testing.T) {
 	if k := d.whale(id); k.Name != "酵种" || k.Duty != "养一缸酵种" {
 		t.Errorf("改成了 %+v", k)
 	}
-	if !d.HasText("已命名为「酵种」") || !d.HasText("负责：养一缸酵种") || d.HasText("已命名为「学做面包」") {
+	if !d.HasText("已命名为「酵种」") || !d.HasText("目标：养一缸酵种") || d.HasText("已命名为「学做面包」") {
 		t.Errorf("那一行写着 %q", d.Texts())
 	}
 	if d.holds() != "跟酵种说" {

@@ -52,7 +52,7 @@ func (b *board) one() tasks.Task {
 	b.r.T.Helper()
 	ts := b.r.sv.Tasks.Tasks(b.whale)
 	if len(ts) != 1 {
-		b.r.T.Fatalf("有 %d 个任务", len(ts))
+		b.r.T.Fatalf("有 %d 个后台任务", len(ts))
 	}
 	return ts[0]
 }
@@ -102,7 +102,7 @@ func TestTaskFromStartToEnd(t *testing.T) {
 			t.Fatalf("等你批准时是 %+v", got)
 		}
 		if got := got.Requests[0].Dir; got != "它自己的文件夹" {
-			t.Errorf("任务也在鲸鱼的文件夹里跑，卡片却说 %q", got)
+			t.Errorf("后台任务也在鲸鱼的文件夹里跑，卡片却说 %q", got)
 		}
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].In != k.ID || items[0].Entry != got.Card || !reflect.DeepEqual(*items[0].Request, got.Requests[0]) {
@@ -298,7 +298,7 @@ func TestTaskCutOffByQuitting(t *testing.T) {
 			t.Errorf("接着做完是 %+v", got)
 		}
 		if _, ok := r.sv.Tasks.Task(k.ID + 99); ok {
-			t.Error("没有的任务也找到了")
+			t.Error("没有的后台任务也找到了")
 		}
 	})
 }
@@ -351,7 +351,7 @@ func TestRoutines(t *testing.T) {
 		}
 		found := false
 		for _, e := range v.all() {
-			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "自动化，错过了 3 次，只补")
+			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "定时任务，错过了 3 次，只补")
 		}
 		if !found {
 			t.Errorf("对话里没说错过了几次：%q", v.lines())

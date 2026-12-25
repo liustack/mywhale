@@ -1,6 +1,8 @@
 package app
 
 import (
+	"cmp"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
@@ -13,11 +15,11 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// inspector 是右侧栏，从上到下：它负责什么，在做什么，做出了什么，以后自己会做什么，最后三行是它记得的和会的。
-// 空的组不出现。
+// inspector 是右侧栏，从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
+// 空的组不出现，第一组紧贴工具栏底下起。
 // 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
-	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时从工具栏底下起，头上不用再让
+	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时那一块从工具栏底下起，只让出自己的边
 	ui.DynamicOn(w.whale.Get, func(id int64) {
 		if id == 0 {
 			return
@@ -29,12 +31,12 @@ func (w *Window) inspector() {
 		able, tools := w.skillsOf(id), w.toolsOf(id)
 		at := ui.NewScrollState()
 		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return lid(), 0 }).Label(locales.InspectorAbout()).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
-			return s.Padding(lid()+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)
+			return s.Padding(max(lid(), theme.MD), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
-			w.duty(id)
+			w.goal(id)
 			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
-			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() { w.into(filesLeaf, 0) })
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
+			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() { w.into(filesLeaf, 0) })
 			w.knows(ms.Get, able, tools)
 		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
@@ -47,28 +49,25 @@ func (w *Window) inspector() {
 	})
 }
 
-// duty 是它负责什么，一段话，点一下就能改。没写的留一行让你写，什么事都接的那头照实说。
-func (w *Window) duty(id int64) {
-	empty := func() bool { return w.Roster.Find(id).Job() == "" }
-	words := func() string {
-		if empty() {
-			return locales.InspectorJobEmpty()
-		}
-		return w.Roster.Find(id).Job()
-	}
-	kit.Group(locales.InspectorDuty(), "", func() {
-		kit.Line("", theme.Row, func() { w.editing.EditDuty(w.Roster.Peek(id)) }, func() {
-			kit.Renamed(ui.Text(words).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
+// goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。什么都接的那头没有这一组。
+func (w *Window) goal(id int64) {
+	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
+		empty := func() bool { return w.Roster.Find(id).Duty == "" }
+		words := func() string { return cmp.Or(w.Roster.Find(id).Duty, locales.InspectorJobEmpty()) }
+		kit.Block(locales.InspectorDuty(), func() {
+			kit.Line("", theme.Row, func() { w.editing.EditDuty(w.Roster.Peek(id)) }, func() {
+				kit.Renamed(ui.Text(words).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
+					if empty() {
+						return theme.Secondary
+					}
+					return theme.Label
+				})))
+			}).Label(func() string {
 				if empty() {
-					return theme.Secondary
+					return words()
 				}
-				return theme.Label
-			})))
-		}).Label(func() string {
-			if empty() {
-				return words()
-			}
-			return locales.InspectorJob(words())
-		}).Tooltip(locales.InspectorJobEdit)
+				return locales.InspectorJob(words())
+			}).Tooltip(locales.InspectorJobEdit)
+		})
 	})
 }

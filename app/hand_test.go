@@ -24,34 +24,49 @@ func (d *desk) groups() []string {
 	return out
 }
 
-// 右栏从上到下：负责什么，在做什么，做出了什么，以后自己会做什么。底下三行自己说得清，不加标题，只告诉读屏。
+// 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
+// 第一组紧贴工具栏底下起。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"负责", "任务", "文件", "自动化"}
-	d := open(t, setup{h: 1600, w: theme.WindowWidth})
+	want := []string{"目标", "后台任务", "定时任务", "产物", "记忆与其他"}
+	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
 	}
-	if _, ok := d.AccessByRole(ui.RoleGroup, "记忆、技能和连接器"); !ok {
-		t.Error("读屏说不出底下三行是什么")
+	first := func(want float32) {
+		t.Helper()
+		if a, ok := d.AccessByRole(ui.RoleHeading, "目标"); !ok || a.Bounds.Y != want {
+			t.Errorf("第一组从 %v 起，应当是 %v", a.Bounds.Y, want)
+		}
 	}
+	first(theme.BarHeight)
+	// 窄窗口里它是盖上来的一块，字不能贴着那块的边。
+	d = calm(t, setup{h: 820, w: 900}, fake.Tokyo)
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	d.Advance(time.Second)
+	first(theme.BarHeight + theme.MD)
 }
 
-// 小鲸什么事都接。刚建的一头还没写负责什么，留一行让你写，空的任务和文件整组不出现。
-func TestWhatAWhaleTakesCareOf(t *testing.T) {
+// 小鲸什么都接，没有目标这一组，编辑它的小窗口里也没有。刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
+func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
-	if _, ok := d.starts("负责：什么事都行"); !ok {
-		t.Errorf("小鲸的右栏是 %q", d.Texts())
+	if got := d.groups(); len(got) == 0 || got[0] != "后台任务" {
+		t.Errorf("小鲸的右栏是 %q", got)
+	}
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if !d.HasText("编辑「小鲸」") || d.HasText("目标") {
+		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
-	if got := d.groups(); !slices.Equal(got, []string{"负责", "自动化"}) {
+	if got := d.groups(); !slices.Equal(got, []string{"目标", "定时任务", "记忆与其他"}) {
 		t.Errorf("刚接了事的右栏是 %q", got)
 	}
 	if err := d.world.Services().Whales.SetDuty(id, ""); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	d.tap(t, "写上它负责什么…")
-	if d.holds() != "负责" {
+	d.tap(t, "写上它的目标…")
+	if d.holds() != "目标" {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 }
@@ -117,8 +132,8 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 // 一件例行任务都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
-	d.tap(t, "新建自动化…")
-	if _, ok := d.starts("新建自动化"); !ok || !d.HasText("要它做的") {
+	d.tap(t, "新建定时任务…")
+	if _, ok := d.starts("新建定时任务"); !ok || !d.HasText("要它做的") {
 		t.Errorf("没打开新建：%q", d.Texts())
 	}
 }
@@ -305,7 +320,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	d := open(t, setup{})
 	at(d)
 	d.tap(t, "以后定时做…")
-	if !d.HasText("新建自动化") || !d.HasText("把 README 译成英文") {
+	if !d.HasText("新建定时任务") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)

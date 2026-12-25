@@ -56,7 +56,7 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 		}
 	})
 	says(t, sv, k.ID, "整理发票，放后台")
-	until(t, "任务交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 2 })
+	until(t, "后台任务交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 2 })
 	r, err := h.engine.CreateRoutine(t.Context(), k.ID, engine.RoutineSpec{Title: "早报", Prompt: "写早报", Trigger: engine.RoutineTrigger{Cron: "0 9 * * *"}})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	if _, err := h.engine.RunRoutine(t.Context(), r.ID); err != nil {
 		t.Fatal(err)
 	}
-	until(t, "自动化也交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 4 })
+	until(t, "定时任务也交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 4 })
 	says(t, sv, k.ID, "怎么样了")
 	until(t, "第二句也发出去", func() bool { return len(dsh.Chat(k.ID)) == 2 })
 

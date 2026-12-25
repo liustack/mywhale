@@ -276,7 +276,7 @@
   },
   "commonDeleteTitle": "Delete “{name}”?",
   "@commonDeleteTitle": {
-    "description": "Question at the top of a dialog that asks before deleting. name is a whale, a connector or an automation.",
+    "description": "Question at the top of a dialog that asks before deleting. name is a whale, a connector or a scheduled task.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -397,7 +397,7 @@
   },
   "pickWatch": "Watch This Folder",
   "@pickWatch": {
-    "description": "Button of the open panel that chooses the folder an automation watches."
+    "description": "Button of the open panel that chooses the folder a scheduled task watches."
   },
   "menuWhale": "Whale",
   "@menuWhale": {
@@ -463,7 +463,7 @@
   "@menuUnarchive": {
     "description": "Menu item and button: puts it back in the sidebar."
   },
-  "menuNewRoutine": "New Automation…",
+  "menuNewRoutine": "New Scheduled Task…",
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
@@ -645,7 +645,7 @@
   "@windowDeletingDetail": {
     "description": "Below that title."
   },
-  "windowDeleteWhaleDetail": "Its chat, memories and automations are deleted with it, and you can’t get them back. The files it made stay.",
+  "windowDeleteWhaleDetail": "Its chat, memories and scheduled tasks are deleted with it, and you can’t get them back. The files it made stay.",
   "@windowDeleteWhaleDetail": {
     "description": "Body of the dialog that asks before deleting a whale."
   },
@@ -694,7 +694,7 @@
   "@jumpGroupWhales": {
     "description": "Heading over results."
   },
-  "jumpGroupWork": "Artifacts and Tasks",
+  "jumpGroupWork": "Artifacts and Background Tasks",
   "@jumpGroupWork": {
     "description": "Heading over results."
   },
@@ -722,7 +722,7 @@
       }
     }
   },
-  "leafTaskChat": "Inside the task: {title}",
+  "leafTaskChat": "Inside the background task: {title}",
   "@leafTaskChat": {
     "description": "VoiceOver name of the page that shows how a task went.",
     "placeholders": {
@@ -735,11 +735,11 @@
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
   },
-  "leafCloseTask": "Close Task",
+  "leafCloseTask": "Close Background Task",
   "@leafCloseTask": {
     "description": "Tooltip of the close button."
   },
-  "leafCloseRoutine": "Close Automation",
+  "leafCloseRoutine": "Close Scheduled Task",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
@@ -771,26 +771,26 @@
   "@inspectorAbout": {
     "description": "VoiceOver name of the panel on the right."
   },
-  "inspectorDuty": "Takes Care Of",
+  "inspectorDuty": "Goal",
   "@inspectorDuty": {
-    "description": "Heading at the top of the panel on the right, over what the whale takes care of."
+    "description": "Heading at the top of the panel on the right, over the goal of the whale."
   },
-  "inspectorJob": "Takes care of: {job}",
+  "inspectorJob": "Goal: {job}",
   "@inspectorJob": {
-    "description": "VoiceOver reads this of what the whale takes care of.",
+    "description": "VoiceOver reads this of the goal of the whale.",
     "placeholders": {
       "job": {
         "type": "String"
       }
     }
   },
-  "inspectorJobEmpty": "Say what it takes care of…",
+  "inspectorJobEmpty": "Set a goal…",
   "@inspectorJobEmpty": {
-    "description": "In place of what a whale takes care of, when it has nothing yet."
+    "description": "In place of the goal of a whale, when it has nothing yet."
   },
   "inspectorJobEdit": "Edit",
   "@inspectorJobEdit": {
-    "description": "Tooltip on what the whale takes care of, in the panel on the right."
+    "description": "Tooltip on the goal of the whale, in the panel on the right."
   },
   "helloSuggestions": "Things you could say first",
   "@helloSuggestions": {
@@ -808,7 +808,7 @@
   "@doubtLink": {
     "description": "A line in Waiting for You about a task whose proof failed."
   },
-  "handTitle": "Memory, Skills and Connectors",
+  "handTitle": "Memory and More",
   "@handTitle": {
     "description": "Heading in the panel on the right."
   },
@@ -1042,7 +1042,7 @@
       }
     }
   },
-  "whaleStopped": "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it",
+  "whaleStopped": "{count, plural, one {# scheduled task was} other {# scheduled tasks were}} turned off when you archived it",
   "@whaleStopped": {
     "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",
     "placeholders": {
@@ -1055,9 +1055,9 @@
   "@whaleStoppedLeave": {
     "description": "Name of the small x at the end of that line."
   },
-  "whaleJob": "Takes care of",
+  "whaleJob": "Goal",
   "@whaleJob": {
-    "description": "Over the field for what a whale takes care of, in the dialog that changes one."
+    "description": "Over the field for the goal of a whale, in the dialog that changes one."
   },
   "whaleNameless": "Whale without a name",
   "@whaleNameless": {
@@ -1203,11 +1203,11 @@
   "@noticesNeedsYouDetail": {
     "description": "Below that switch."
   },
-  "noticesTaskDone": "A task is done",
+  "noticesTaskDone": "A background task is done",
   "@noticesTaskDone": {
     "description": "Switch."
   },
-  "noticesTaskFailed": "A task didn’t work out",
+  "noticesTaskFailed": "A background task didn’t work out",
   "@noticesTaskFailed": {
     "description": "Switch."
   },
@@ -1215,7 +1215,7 @@
   "@noticesTaskFailedDetail": {
     "description": "Below that switch."
   },
-  "noticesRoutineDone": "An automation has run",
+  "noticesRoutineDone": "A scheduled task has run",
   "@noticesRoutineDone": {
     "description": "Switch."
   },
@@ -1356,7 +1356,7 @@
   "@spendingLimits": {
     "description": "Heading over the three limits."
   },
-  "spendingLimitsDetail": "At a limit, a whale finishes the step it’s on and stops. Tasks already under way keep the limit they started with.",
+  "spendingLimitsDetail": "At a limit, a whale finishes the step it’s on and stops. Background tasks already under way keep the limit they started with.",
   "@spendingLimitsDetail": {
     "description": "Below that heading."
   },
@@ -1364,19 +1364,19 @@
   "@spendingLimitDay": {
     "description": "Row with a field for a number."
   },
-  "spendingLimitTask": "One task",
+  "spendingLimitTask": "One background task",
   "@spendingLimitTask": {
     "description": "Row with a field for a number."
   },
-  "spendingLimitRun": "One run of an automation",
+  "spendingLimitRun": "One run of a scheduled task",
   "@spendingLimitRun": {
     "description": "Row with a field for a number."
   },
-  "spendingNotEnough": "Going by the past week, not enough for one task",
+  "spendingNotEnough": "Going by the past week, not enough for one background task",
   "@spendingNotEnough": {
     "description": "Under the daily limit."
   },
-  "spendingEnough": "{count, plural, one {Going by the past week, enough for about # task} other {Going by the past week, enough for about # tasks}}",
+  "spendingEnough": "{count, plural, one {Going by the past week, enough for about # background task} other {Going by the past week, enough for about # background tasks}}",
   "@spendingEnough": {
     "description": "Under the daily limit.",
     "placeholders": {
@@ -1389,7 +1389,7 @@
   "@spendingTooLow": {
     "description": "Under the limit of a task or a run."
   },
-  "spendingUsualTask": "In the past week, a task used {share} of this on average",
+  "spendingUsualTask": "In the past week, a background task used {share} of this on average",
   "@spendingUsualTask": {
     "description": "Under the limit of a task. share is a percentage.",
     "placeholders": {
@@ -2852,11 +2852,11 @@
       }
     }
   },
-  "stepTask": "Start a task",
+  "stepTask": "Start a background task",
   "@stepTask": {
     "description": "A task of its own."
   },
-  "stepTaskNow": "Starting a task {what}",
+  "stepTaskNow": "Starting a background task {what}",
   "@stepTaskNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2865,7 +2865,7 @@
       }
     }
   },
-  "stepTaskDid": "{count, plural, one {Started # task} other {Started # tasks}}",
+  "stepTaskDid": "{count, plural, one {Started # background task} other {Started # background tasks}}",
   "@stepTaskDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2874,11 +2874,11 @@
       }
     }
   },
-  "stepTasks": "Check its tasks",
+  "stepTasks": "Check its background tasks",
   "@stepTasks": {
     "description": "Its tasks."
   },
-  "stepTasksNow": "Checking its tasks {what}",
+  "stepTasksNow": "Checking its background tasks {what}",
   "@stepTasksNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -2887,7 +2887,7 @@
       }
     }
   },
-  "stepTasksDid": "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}",
+  "stepTasksDid": "{count, plural, one {Checked its background tasks once} other {Checked its background tasks # times}}",
   "@stepTasksDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2940,11 +2940,11 @@
       }
     }
   },
-  "stepRoutineNew": "Set up an automation",
+  "stepRoutineNew": "Set up a scheduled task",
   "@stepRoutineNew": {
-    "description": "An automation."
+    "description": "A scheduled task."
   },
-  "stepRoutineNewNow": "Setting up an automation {what}",
+  "stepRoutineNewNow": "Setting up a scheduled task {what}",
   "@stepRoutineNewNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2953,7 +2953,7 @@
       }
     }
   },
-  "stepRoutineNewDid": "{count, plural, one {Set up # automation} other {Set up # automations}}",
+  "stepRoutineNewDid": "{count, plural, one {Set up # scheduled task} other {Set up # scheduled tasks}}",
   "@stepRoutineNewDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2962,11 +2962,11 @@
       }
     }
   },
-  "stepRoutines": "Check its automations",
+  "stepRoutines": "Check its scheduled tasks",
   "@stepRoutines": {
-    "description": "Its automations."
+    "description": "Its scheduled tasks."
   },
-  "stepRoutinesNow": "Checking its automations {what}",
+  "stepRoutinesNow": "Checking its scheduled tasks {what}",
   "@stepRoutinesNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -2975,7 +2975,7 @@
       }
     }
   },
-  "stepRoutinesDid": "{count, plural, one {Checked its automations once} other {Checked its automations # times}}",
+  "stepRoutinesDid": "{count, plural, one {Checked its scheduled tasks once} other {Checked its scheduled tasks # times}}",
   "@stepRoutinesDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2984,11 +2984,11 @@
       }
     }
   },
-  "stepRoutineChange": "Change an automation",
+  "stepRoutineChange": "Change a scheduled task",
   "@stepRoutineChange": {
-    "description": "An automation."
+    "description": "A scheduled task."
   },
-  "stepRoutineChangeNow": "Changing an automation {what}",
+  "stepRoutineChangeNow": "Changing a scheduled task {what}",
   "@stepRoutineChangeNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2997,7 +2997,7 @@
       }
     }
   },
-  "stepRoutineChangeDid": "{count, plural, one {Changed an automation once} other {Changed automations # times}}",
+  "stepRoutineChangeDid": "{count, plural, one {Changed a scheduled task once} other {Changed scheduled tasks # times}}",
   "@stepRoutineChangeDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3006,11 +3006,11 @@
       }
     }
   },
-  "stepRoutineRun": "Run an automation now",
+  "stepRoutineRun": "Run a scheduled task now",
   "@stepRoutineRun": {
-    "description": "An automation."
+    "description": "A scheduled task."
   },
-  "stepRoutineRunNow": "Running an automation {what}",
+  "stepRoutineRunNow": "Running a scheduled task {what}",
   "@stepRoutineRunNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3019,7 +3019,7 @@
       }
     }
   },
-  "stepRoutineRunDid": "{count, plural, one {Ran an automation once} other {Ran automations # times}}",
+  "stepRoutineRunDid": "{count, plural, one {Ran a scheduled task once} other {Ran scheduled tasks # times}}",
   "@stepRoutineRunDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3028,11 +3028,11 @@
       }
     }
   },
-  "stepRoutineDelete": "Delete an automation",
+  "stepRoutineDelete": "Delete a scheduled task",
   "@stepRoutineDelete": {
-    "description": "An automation."
+    "description": "A scheduled task."
   },
-  "stepRoutineDeleteNow": "Deleting an automation {what}",
+  "stepRoutineDeleteNow": "Deleting a scheduled task {what}",
   "@stepRoutineDeleteNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3041,7 +3041,7 @@
       }
     }
   },
-  "stepRoutineDeleteDid": "{count, plural, one {Deleted # automation} other {Deleted # automations}}",
+  "stepRoutineDeleteDid": "{count, plural, one {Deleted # scheduled task} other {Deleted # scheduled tasks}}",
   "@stepRoutineDeleteDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3807,7 +3807,7 @@
   "@approvalOwnFolder": {
     "description": "Where a command runs."
   },
-  "approvalTaskFolder": "The folder of this task",
+  "approvalTaskFolder": "The folder of this background task",
   "@approvalTaskFolder": {
     "description": "Where a command runs."
   },
@@ -4000,20 +4000,20 @@
   "@draftWhyNothing": {
     "description": "Why a draft was not written."
   },
-  "taskHeading": "Tasks",
+  "taskHeading": "Background Tasks",
   "@taskHeading": {
     "description": "Heading in the panel on the right."
   },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
-    "description": "Button that unfolds a list of tasks or automations.",
+    "description": "Button that unfolds a list of tasks or scheduled tasks.",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "taskLabel": "Task: {title}, {state}",
+  "taskLabel": "Background task: {title}, {state}",
   "@taskLabel": {
     "description": "VoiceOver name of a card. state is one of the following.",
     "placeholders": {
@@ -4069,7 +4069,7 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Task",
+  "taskStop": "Stop Background Task",
   "@taskStop": {
     "description": "Tooltip of the stop button."
   },
@@ -4381,7 +4381,7 @@
       }
     }
   },
-  "inboxToTask": "Go to the task: {title}",
+  "inboxToTask": "Go to the background task: {title}",
   "@inboxToTask": {
     "description": "VoiceOver name of the row over a card.",
     "placeholders": {
@@ -4394,7 +4394,7 @@
   "@inboxGoChat": {
     "description": "At the right of a line on the Waiting for You page: where clicking goes."
   },
-  "inboxGoTask": "Open Task",
+  "inboxGoTask": "Open Background Task",
   "@inboxGoTask": {
     "description": "The same, when it is about a task."
   },
@@ -4407,15 +4407,15 @@
       }
     }
   },
-  "routineHeading": "Automations",
+  "routineHeading": "Scheduled Tasks",
   "@routineHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page of one."
   },
-  "routineAdd": "New Automation",
+  "routineAdd": "New Scheduled Task",
   "@routineAdd": {
     "description": "Tooltip of the plus button."
   },
-  "routineEmpty": "New Automation…",
+  "routineEmpty": "New Scheduled Task…",
   "@routineEmpty": {
     "description": "In place of the list when there are none. Opens the dialog."
   },
@@ -4437,17 +4437,17 @@
   },
   "routineTurnOff": "Turn Off",
   "@routineTurnOff": {
-    "description": "Menu item on an automation that is on."
+    "description": "Menu item on a scheduled task that is on."
   },
   "routineTurnOn": "Turn On",
   "@routineTurnOn": {
-    "description": "Menu item on an automation that is off."
+    "description": "Menu item on a scheduled task that is off."
   },
   "routineRaise": "Raise Limit…",
   "@routineRaise": {
-    "description": "Button on an automation that reached its limit."
+    "description": "Button on a scheduled task that reached its limit."
   },
-  "routineDelete": "Delete Automation…",
+  "routineDelete": "Delete Scheduled Task…",
   "@routineDelete": {
     "description": "Button and menu item. Asks first."
   },
@@ -4457,7 +4457,7 @@
   },
   "routineNext": "Next run",
   "@routineNext": {
-    "description": "Row on the page of an automation."
+    "description": "Row on the page of a scheduled task."
   },
   "routinePaused": "Off",
   "@routinePaused": {
@@ -4473,7 +4473,7 @@
   },
   "routineMost": "Limit per run",
   "@routineMost": {
-    "description": "Row on the page of an automation."
+    "description": "Row on the page of a scheduled task."
   },
   "routineAsSet": "From Settings",
   "@routineAsSet": {
@@ -4490,7 +4490,7 @@
   },
   "routineMissed": "If missed",
   "@routineMissed": {
-    "description": "Row on the page of an automation: what happens to a run that was missed."
+    "description": "Row on the page of a scheduled task: what happens to a run that was missed."
   },
   "routineLateWake": "Run once on waking",
   "@routineLateWake": {
@@ -4533,15 +4533,15 @@
   },
   "routinePastNone": "Hasn’t run yet",
   "@routinePastNone": {
-    "description": "In place of the runs, and under an automation in the list."
+    "description": "In place of the runs, and under a scheduled task in the list."
   },
   "routineOverAgain": "Stopped at its limit last time",
   "@routineOverAgain": {
-    "description": "Under an automation."
+    "description": "Under a scheduled task."
   },
   "routineBadNext": "{why}. Next run: {when}",
   "@routineBadNext": {
-    "description": "Under an automation whose last run failed. when is a day and a time.",
+    "description": "Under a scheduled task whose last run failed. when is a day and a time.",
     "placeholders": {
       "why": {
         "type": "String"
@@ -4551,7 +4551,7 @@
       }
     }
   },
-  "routineTooLittle": "Going by the past week, a task takes about {tokens}, so this is likely too little",
+  "routineTooLittle": "Going by the past week, a background task takes about {tokens}, so this is likely too little",
   "@routineTooLittle": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -4560,7 +4560,7 @@
       }
     }
   },
-  "routineEnough": "{count, plural, one {Going by the past week, enough for about # task} other {Going by the past week, enough for about # tasks}}",
+  "routineEnough": "{count, plural, one {Going by the past week, enough for about # background task} other {Going by the past week, enough for about # background tasks}}",
   "@routineEnough": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -4569,7 +4569,7 @@
       }
     }
   },
-  "routineFormNew": "New Automation",
+  "routineFormNew": "New Scheduled Task",
   "@routineFormNew": {
     "description": "Title of the dialog."
   },
@@ -4781,7 +4781,7 @@
   },
   "whenEveryMinutes": "{count, plural, one {Every minute} other {Every # minutes}}",
   "@whenEveryMinutes": {
-    "description": "When an automation runs.",
+    "description": "When a scheduled task runs.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4790,7 +4790,7 @@
   },
   "whenEveryHours": "{count, plural, one {Every hour} other {Every # hours}}",
   "@whenEveryHours": {
-    "description": "When an automation runs.",
+    "description": "When a scheduled task runs.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4799,11 +4799,11 @@
   },
   "whenOnTheHour": "Every hour, on the hour",
   "@whenOnTheHour": {
-    "description": "When an automation runs."
+    "description": "When a scheduled task runs."
   },
   "whenPastTheHour": "Every hour, {minute, plural, one {# minute} other {# minutes}} past",
   "@whenPastTheHour": {
-    "description": "When an automation runs.",
+    "description": "When a scheduled task runs.",
     "placeholders": {
       "minute": {
         "type": "int"
@@ -4836,7 +4836,7 @@
   },
   "whenOnce": "Once, {day} at {time}",
   "@whenOnce": {
-    "description": "When an automation runs.",
+    "description": "When a scheduled task runs.",
     "placeholders": {
       "day": {
         "type": "String"
@@ -4848,7 +4848,7 @@
   },
   "whenFolder": "When a file in “{folder}” changes",
   "@whenFolder": {
-    "description": "When an automation runs.",
+    "description": "When a scheduled task runs.",
     "placeholders": {
       "folder": {
         "type": "String"
@@ -4857,7 +4857,7 @@
   },
   "whenFolderPattern": "When a file like {pattern} in “{folder}” changes",
   "@whenFolderPattern": {
-    "description": "When an automation runs. pattern is such as *.pdf.",
+    "description": "When a scheduled task runs. pattern is such as *.pdf.",
     "placeholders": {
       "pattern": {
         "type": "String"
@@ -4964,11 +4964,11 @@
   },
   "runLineWaiting": "About to run",
   "@runLineWaiting": {
-    "description": "The last run of an automation, in its line. It starts in a moment."
+    "description": "The last run of a scheduled task, in its line. It starts in a moment."
   },
   "runLineCutOff": "Cut off before it was done",
   "@runLineCutOff": {
-    "description": "The last run of an automation, in its line."
+    "description": "The last run of a scheduled task, in its line."
   },
   "runChecked": "Done and checked: {summary}",
   "@runChecked": {
@@ -4997,23 +4997,23 @@
       }
     }
   },
-  "runCardOnTime": "Automation, on schedule",
+  "runCardOnTime": "Scheduled task, on time",
   "@runCardOnTime": {
     "description": "Over the card of a run in the chat: why it runs now."
   },
-  "runCardMissed": "Automation, making up for a missed run",
+  "runCardMissed": "Scheduled task, making up for a missed run",
   "@runCardMissed": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardYou": "Automation, started by you",
+  "runCardYou": "Scheduled task, started by you",
   "@runCardYou": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardChange": "Automation, something changed in the folder",
+  "runCardChange": "Scheduled task, something changed in the folder",
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardCaughtUp": "{count, plural, one {Automation, missed once and run now ({when})} other {Automation, missed # times and run once ({when})}}",
+  "runCardCaughtUp": "{count, plural, one {Scheduled task, missed once and run now ({when})} other {Scheduled task, missed # times and run once ({when})}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -5025,7 +5025,7 @@
       }
     }
   },
-  "runCardLate": "Automation, running late ({when})",
+  "runCardLate": "Scheduled task, running late ({when})",
   "@runCardLate": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -5036,7 +5036,7 @@
   },
   "runCardOverlapped": "Skipped ({when}), as the run before wasn’t done",
   "@runCardOverlapped": {
-    "description": "In the chat, behind the name of the automation. when is a day and a time.",
+    "description": "In the chat, behind the name of the scheduled task. when is a day and a time.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -5756,9 +5756,9 @@
   "@noticeUnapproved": {
     "description": "In the chat. What it was stands below."
   },
-  "noticeWatchLost": "An automation can’t read the folder it watches. It goes on once it can. {title}: {folder}",
+  "noticeWatchLost": "A scheduled task can’t read the folder it watches. It goes on once it can. {title}: {folder}",
   "@noticeWatchLost": {
-    "description": "In the chat. title is the automation.",
+    "description": "In the chat. title is the scheduled task.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -5768,7 +5768,7 @@
       }
     }
   },
-  "noticeWatchLoop": "This automation seems to be setting itself off, so it’s on hold: {title}",
+  "noticeWatchLoop": "This scheduled task seems to be setting itself off, so it’s on hold: {title}",
   "@noticeWatchLoop": {
     "description": "In the chat.",
     "placeholders": {
@@ -5805,7 +5805,7 @@
       }
     }
   },
-  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverTask": "This background task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {
     "description": "As above.",
     "placeholders": {
@@ -5820,7 +5820,7 @@
       }
     }
   },
-  "noticeOverRun": "This run of the automation reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverRun": "This run of the scheduled task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverRun": {
     "description": "As above.",
     "placeholders": {
@@ -6114,9 +6114,9 @@
       }
     }
   },
-  "busyRoutine": "The automation “{title}” is about to run",
+  "busyRoutine": "The scheduled task “{title}” is about to run",
   "@busyRoutine": {
-    "description": "title is the automation.",
+    "description": "title is the scheduled task.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -6160,7 +6160,7 @@
       }
     }
   },
-  "notifyTaskDone": "{count, plural, one {# task is done} other {# tasks are done}}",
+  "notifyTaskDone": "{count, plural, one {# background task is done} other {# background tasks are done}}",
   "@notifyTaskDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6169,7 +6169,7 @@
       }
     }
   },
-  "notifyTaskFailed": "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}",
+  "notifyTaskFailed": "{count, plural, one {# background task didn’t get done} other {# background tasks didn’t get done}}",
   "@notifyTaskFailed": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6178,7 +6178,7 @@
       }
     }
   },
-  "notifyRoutineDone": "{count, plural, one {# automation has run} other {# automations have run}}",
+  "notifyRoutineDone": "{count, plural, one {# scheduled task has run} other {# scheduled tasks have run}}",
   "@notifyRoutineDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6288,7 +6288,7 @@
   "@errorConnectorGone": {
     "description": "Any action on a connector."
   },
-  "errorTaskOver": "This task has already ended.",
+  "errorTaskOver": "This background task has already ended.",
   "@errorTaskOver": {
     "description": "Any action on a task."
   },
@@ -6300,53 +6300,53 @@
   "@errorLimits": {
     "description": "Setting a limit."
   },
-  "errorTaskGone": "This task is gone.",
+  "errorTaskGone": "This background task is gone.",
   "@errorTaskGone": {
     "description": "Any action on a task."
   },
-  "errorRoutineGone": "This automation is gone.",
+  "errorRoutineGone": "This scheduled task is gone.",
   "@errorRoutineGone": {
-    "description": "Any action on an automation."
+    "description": "Any action on a scheduled task."
   },
   "errorRoutineEmpty": "Fill in both the name and what to do.",
   "@errorRoutineEmpty": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorZone": "This time zone isn’t known.",
   "@errorZone": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorTrigger": "Choose when it should run.",
   "@errorTrigger": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorCron": "This time doesn’t make sense.",
   "@errorCron": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorTooOften": "That’s too often. Leave at least 5 minutes in between.",
   "@errorTooOften": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorPast": "This time has already passed.",
   "@errorPast": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorCap": "A limit can’t be below 0.",
   "@errorCap": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorStale": "It takes at least 1 minute to count as late.",
   "@errorStale": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
-  "errorTooMany": "It already has 50 automations. Delete a few first.",
+  "errorTooMany": "It already has 50 scheduled tasks. Delete a few first.",
   "@errorTooMany": {
-    "description": "Saving an automation."
+    "description": "Saving a scheduled task."
   },
   "errorRunActive": "The run before hasn’t finished.",
   "@errorRunActive": {
-    "description": "Running an automation now."
+    "description": "Running a scheduled task now."
   },
   "errorWhaleName": "Another whale already has this name.",
   "@errorWhaleName": {
@@ -6555,7 +6555,7 @@
   "@readChat": {
     "description": "Goes into readFailed."
   },
-  "readTaskChat": "what happened in the task",
+  "readTaskChat": "what happened in the background task",
   "@readTaskChat": {
     "description": "Goes into readFailed."
   },
@@ -6567,11 +6567,11 @@
   "@readSearch": {
     "description": "Goes into readFailed."
   },
-  "readTasks": "the tasks",
+  "readTasks": "the background tasks",
   "@readTasks": {
     "description": "Goes into readFailed."
   },
-  "readRoutines": "the automations",
+  "readRoutines": "the scheduled tasks",
   "@readRoutines": {
     "description": "Goes into readFailed."
   },
@@ -6655,10 +6655,6 @@
   "@oneThingHint": {
     "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
   },
-  "oneThingAnything": "Anything",
-  "@oneThingAnything": {
-    "description": "What the first whale takes care of, under the heading Takes Care Of"
-  },
   "oneThingNameTooLong": "That name is too long",
   "@oneThingNameTooLong": {
     "description": "Shown when a whale cannot be named so."
@@ -6703,7 +6699,7 @@
       }
     }
   },
-  "oneThingLooksAfter": "Takes care of: {text}",
+  "oneThingLooksAfter": "Goal: {text}",
   "@oneThingLooksAfter": {
     "description": "In the chat, when what the whale looks after has changed and its name has not.",
     "placeholders": {

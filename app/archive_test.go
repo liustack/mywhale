@@ -58,7 +58,7 @@ func TestArchivingPutsAWhaleAway(t *testing.T) {
 	d.press(ui.Cmd|ui.Ctrl, ui.KeyA)
 	d.Advance(time.Second)
 	if k := d.whale(fake.Builds); !k.Archived || had == 0 || d.running(fake.Builds) != 0 {
-		t.Fatalf("归档了 %v，自动化原来 %d 个开着，现在 %d 个", k.Archived, had, d.running(fake.Builds))
+		t.Fatalf("归档了 %v，定时任务原来 %d 个开着，现在 %d 个", k.Archived, had, d.running(fake.Builds))
 	}
 	if slices.Contains(d.listed(), "夜里的构建") || !strings.HasPrefix(d.title(t), "小鲸") || d.holds() != "跟小鲸说" {
 		t.Errorf("左栏是 %q，在 %q，焦点在 %q", d.listed(), d.title(t), d.holds())
@@ -119,9 +119,9 @@ func TestArchivingCanBeTakenBack(t *testing.T) {
 			undo(d)
 			d.Advance(time.Second)
 			if !slices.Equal(d.listed(), was) || d.running(fake.Builds) != had || !strings.HasPrefix(d.title(t), "夜里的构建") {
-				t.Errorf("左栏是 %q，%d 个自动化开着，在 %q", d.listed(), d.running(fake.Builds), d.title(t))
+				t.Errorf("左栏是 %q，%d 个定时任务开着，在 %q", d.listed(), d.running(fake.Builds), d.title(t))
 			}
-			if d.HasText("已归档「夜里的构建」") || d.HasText("归档时停用了 1 个自动化") {
+			if d.HasText("已归档「夜里的构建」") || d.HasText("归档时停用了 1 个定时任务") {
 				t.Errorf("都撤销了还留着话：%q", d.Texts())
 			}
 			d.tidy(t)
@@ -144,7 +144,7 @@ func TestUndoTakesBackTheLatestThing(t *testing.T) {
 
 // 说一句话它就回来，停下的自动化问一次要不要接着，答过就不再问。
 func TestSpeakingToAnArchivedWhaleBringsItBack(t *testing.T) {
-	const asks = "归档时停用了 1 个自动化"
+	const asks = "归档时停用了 1 个定时任务"
 	for _, answer := range []struct {
 		press string
 		on    int
@@ -171,7 +171,7 @@ func TestSpeakingToAnArchivedWhaleBringsItBack(t *testing.T) {
 				t.Error("一头都没有了，那一组还在")
 			}
 			if !d.HasText(asks) {
-				t.Fatalf("没问自动化：%q", d.Texts())
+				t.Fatalf("没问定时任务：%q", d.Texts())
 			}
 			d.tap(t, answer.press)
 			d.win.Go(fake.Main)
@@ -220,8 +220,8 @@ func TestWaysToArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if d.whale(fake.Builds).Archived || !d.HasText("归档时停用了 1 个自动化") {
-		t.Error("放回来以后也该问一次自动化")
+	if d.whale(fake.Builds).Archived || !d.HasText("归档时停用了 1 个定时任务") {
+		t.Error("放回来以后也该问一次定时任务")
 	}
 
 	d.command(t, "rename")
@@ -291,6 +291,6 @@ func TestTurningOnAnAutomationBringsItBack(t *testing.T) {
 	}
 	d.Advance(time.Second)
 	if d.whale(fake.Builds).Archived || len(whales.Away(d.pod())) != 0 {
-		t.Error("它的自动化开着，它却还归档着")
+		t.Error("它的定时任务开着，它却还归档着")
 	}
 }

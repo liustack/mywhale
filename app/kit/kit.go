@@ -545,36 +545,46 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 		return out
 	}, nil)
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
-				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
-				ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
-				if more.Add != nil {
-					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.XS, -theme.XS, -theme.XS, 0))
-				}
+		block(title, func() {
+			ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
+			if more.Add != nil {
+				QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+			}
+		}, func() {
+			ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
+				ui.Column().Style(s.Width(s.Fill)).Children(func() {
+					if !r.first {
+						Rule(theme.MD)
+					}
+					fn(r.v)
+				})
 			})
-			Panel(func() {
-				ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
-					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						if !r.first {
-							Rule(theme.MD)
-						}
-						fn(r.v)
-					})
-				})
-				ui.Show(func() bool { return n() == 0 }, func() {
-					Line(more.Empty, theme.Row, more.Add, func() { ui.Text(more.Empty).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
-				})
-				ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
-					Rule(theme.MD)
-					said := func() string { return all(n()) }
-					Line("", theme.Row, unfold, func() {
-						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
-						Icon("chevron.right", theme.IconTick, theme.Tertiary)
-					}).Label(said)
-				})
+			ui.Show(func() bool { return n() == 0 }, func() {
+				Line(more.Empty, theme.Row, more.Add, func() { ui.Text(more.Empty).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+			})
+			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
+				Rule(theme.MD)
+				said := func() string { return all(n()) }
+				Line("", theme.Row, unfold, func() {
+					ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
+					Icon("chevron.right", theme.IconTick, theme.Tertiary)
+				}).Label(said)
 			})
 		})
+	})
+}
+
+// Block 是右栏里固定的一组：标题，底下一张底板。
+func Block(title string, fn func()) { block(title, func() {}, fn) }
+
+// block 是右栏一组的样子，aside 是标题右端的按钮。
+func block(title string, aside, fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
+			ui.Text(title).Style(theme.Section, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
+			aside()
+		})
+		Panel(fn)
 	})
 }
 

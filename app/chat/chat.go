@@ -112,7 +112,7 @@ type Entry struct {
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind
 	Detail   string         // 提示的补充，停下时列已经做了什么
-	Matter   *whales.Matter // 提示说的是鲸鱼给自己起了名字、写下负责什么
+	Matter   *whales.Matter // 提示说的是鲸鱼给自己起了名字、写下目标
 	Undo     bool           // 提示说的那件事能撤销
 	Cut      bool           // 上面那段话写到长度上限被截断了，说一声就接着写
 }

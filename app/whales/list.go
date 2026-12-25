@@ -65,7 +65,7 @@ func find(id int64, in ...[]Whale) Whale {
 	return Whale{}
 }
 
-// Line 是它此刻的近况：在忙就说在忙什么，不忙就是最新一句，还没说过话就是它管的事。
+// Line 是它此刻的近况：在忙就说在忙什么，不忙就是最新一句，还没说过话就是它的目标。
 func (k Whale) Line() string {
 	switch {
 	case k.State.Busy() && k.Doing != "":
@@ -75,7 +75,7 @@ func (k Whale) Line() string {
 	case k.Last != "":
 		return k.Last
 	}
-	return k.Job()
+	return k.Duty
 }
 
 // Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，近况。
@@ -153,7 +153,7 @@ func (r *Roster) shelf(row ui.ListRow) {
 	b := ui.ButtonBase().Label(func() string { return locales.SidebarArchivedCount(len(r.Archived.Get())) }).Expanded(r.Shelf).OnClick(func() { r.Shelf.Set(!r.Shelf.Peek()) }).Group().
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Hover(s.Background(theme.Hover)))
 	b.Children(func() {
-		ui.Text(locales.SidebarArchived).Style(theme.Note, theme.OneLine)
+		ui.Text(locales.SidebarArchived).Style(theme.Section, theme.OneLine)
 		kit.Chevron(r.Shelf.Get)
 	})
 	row.Element().Style(s.Justify(s.End))

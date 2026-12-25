@@ -8,7 +8,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Matter 是一头鲸鱼给自己写下的：叫什么，负责什么。这一回没动的那样空着。
+// Matter 是一头鲸鱼给自己写下的：叫什么，目标是什么。这一回没动的那样空着。
 type Matter struct {
 	Name, Duty string
 	Again      bool // 原来就有名字，是你要它改的
@@ -43,7 +43,7 @@ type Amending struct {
 func NewAmending() *Amending { return &Amending{on: ui.NewSignal(false)} }
 
 // MatterLine 是对话里「已命名为…」那一行。latest 报告它是不是最近的一行：最近的写着这头鲸鱼此刻的
-// 名字和负责什么，点一下就地改，更早的只是历史，写着当时的。
+// 名字和目标，点一下就地改，更早的只是历史，写着当时的。
 // still 在那一行变高变矮之前叫，点的地方不从鼠标底下跑掉。done 是改完了，焦点该回去了。
 func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done func()) {
 	now := func() Matter {
@@ -57,7 +57,7 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 		if m.Duty != "" {
 			m.Duty = k.Duty
 		}
-		if m == (Matter{Again: m.Again}) { // 只写了负责什么，后来又被你清空了
+		if m == (Matter{Again: m.Again}) { // 只写了目标，后来又被你清空了
 			return was
 		}
 		return m

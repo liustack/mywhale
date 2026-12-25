@@ -63,7 +63,7 @@ func controls() []control {
 		{name: "Field", draw: button(func() ui.Element { return kit.Field(ui.NewSignal(""), "名字").Label("名字").Style(s.Width(s.Fill)) })},
 		{name: "SearchField", draw: button(func() ui.Element { return kit.SearchField(ui.NewSignal(""), "搜索").Style() })},
 		{name: "Area", draw: button(func() ui.Element {
-			return kit.Area(ui.NewSignal(""), "可以先空着", theme.FieldHeight).Label("负责")
+			return kit.Area(ui.NewSignal(""), "可以先空着", theme.FieldHeight).Label("目标")
 		})},
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},

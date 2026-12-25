@@ -92,7 +92,7 @@ func TestAWhaleSaysThatItNamedItself(t *testing.T) {
 				got = append(got, e.Text+"/"+e.Detail)
 			}
 		}
-		if want := []string{"已命名为「东京之行」/负责：三月底去东京五天", "已改名为「去玩」/", "负责：去大阪/"}; !slices.Equal(got, want) {
+		if want := []string{"已命名为「东京之行」/目标：三月底去东京五天", "已改名为「去玩」/", "目标：去大阪/"}; !slices.Equal(got, want) {
 			t.Errorf("对话里写着 %q", got)
 		}
 		if w := r.sv.Whales.Whales()[1]; w.Name != "去玩" || w.Duty != "去大阪" {
