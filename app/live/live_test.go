@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/live"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -32,9 +33,11 @@ func run(t *testing.T, f func(r *rig), config ...func(*engine.Config)) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		r := &rig{World: w}
 		r.attach()
-		f(r)
-		r.Settle()
-		r.live.Close()
+		func() {
+			defer func() { r.live.Close() }() // 半路失败也要收干净，不然看不到是哪里失败
+			f(r)
+			r.Settle()
+		}()
 		if len(r.faults) > 0 {
 			t.Errorf("没料到的错：%q", r.faults)
 		}
@@ -43,7 +46,7 @@ func run(t *testing.T, f func(r *rig), config ...func(*engine.Config)) {
 
 func (r *rig) attach() {
 	r.T.Helper()
-	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
+	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
 	if err != nil {
 		r.T.Fatal(err)
 	}

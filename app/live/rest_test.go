@@ -523,3 +523,16 @@ func TestLostEventsAreMadeUpFor(t *testing.T) {
 		}
 	})
 }
+
+// 引擎没起来，窗口里要说。
+func TestStartThatFailsIsTold(t *testing.T) {
+	run(t, func(r *rig) {
+		if err := r.live.Start(t.Context()); err == nil { // 已经起过了，引擎不答应
+			t.Fatal("第二次起也成了")
+		}
+		if len(r.faults) != 1 || !strings.Contains(r.faults[0], "引擎没起来") {
+			t.Errorf("说的是 %q", r.faults)
+		}
+		r.faults = nil
+	})
+}

@@ -31,7 +31,7 @@ import (
 type Config struct {
 	Engine *engine.Engine
 	Now    func() time.Time
-	// Updates 是更新器，News 是它说的这次打开的结果。
+	// Updates 是更新器，不更新的地方给 updates.None()。News 是它说的这次打开的结果，没有就空着。
 	Updates updates.Updater
 	News    updates.News
 	// Open 用系统的浏览器打开一个网址。
@@ -96,7 +96,16 @@ func New(c Config) (*Live, error) {
 }
 
 // Start 起引擎。引擎起来时会对账，改掉上次没完的那些而不逐条说，所以完了要重读一遍。
+// 没起来的话，也从 Services 的 Faults 说出来。
 func (l *Live) Start(ctx context.Context) error {
+	err := l.start(ctx)
+	if err != nil && ctx.Err() == nil {
+		l.faults.tell(plain(fmt.Errorf("引擎没起来：%w", err)))
+	}
+	return err
+}
+
+func (l *Live) start(ctx context.Context) error {
 	if err := l.eng.Start(ctx); err != nil {
 		return err
 	}
