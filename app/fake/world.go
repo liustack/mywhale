@@ -409,6 +409,10 @@ func (p pod) Rename(id int64, name string) error {
 	return p.edit(id, func(k *whales.Whale) { k.Name = name })
 }
 
+func (p pod) SetDuty(id int64, duty string) error {
+	return p.edit(id, func(k *whales.Whale) { k.Duty = strings.TrimSpace(duty) })
+}
+
 func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
 }

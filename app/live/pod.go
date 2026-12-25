@@ -134,6 +134,11 @@ func (p pod) Rename(id int64, name string) error {
 	return p.update(id, engine.WhaleUpdate{Name: &name})
 }
 
+func (p pod) SetDuty(id int64, duty string) error {
+	duty = strings.TrimSpace(duty)
+	return p.update(id, engine.WhaleUpdate{Duty: &duty})
+}
+
 func (p pod) SetPinned(id int64, on bool) error { return p.update(id, engine.WhaleUpdate{Pinned: &on}) }
 
 // Reorder 照 ids 排。引擎要全部鲸鱼，界面没列出来的藏着的那些排在最后，次序不动。

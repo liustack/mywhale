@@ -131,3 +131,13 @@ func TestForgottenMemoryComesBackToItsPlace(t *testing.T) {
 		t.Fatalf("撤销后应当回到原位，得到第二条 %+v", got[1])
 	}
 }
+
+func TestSettingADuty(t *testing.T) {
+	pod := world(t).Services().Whales
+	if err := pod.SetDuty(fake.Main, " 管账本 "); err != nil || pod.Whales()[0].Duty != "管账本" {
+		t.Errorf("职责是 %q，%v", pod.Whales()[0].Duty, err)
+	}
+	if pod.SetDuty(99, "管账本") == nil {
+		t.Error("没有这头鲸鱼也说改好了")
+	}
+}
