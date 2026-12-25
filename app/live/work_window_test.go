@@ -141,7 +141,7 @@ func TestWindowRoutines(t *testing.T) {
 		made, err := d.sv.Routines.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 		d.must(err)
 		d.pass(time.Second)
-		d.grouped("定时任务")
+		d.grouped("例行任务")
 		d.shows("看天气")
 		d.shows("每天 09:00")
 		runs := func(want int) routines.Run {
@@ -210,16 +210,16 @@ func TestWindowArchive(t *testing.T) {
 		d.pass(time.Second)
 		d.shows("已归档")
 		if r := d.sv.Routines.Routines(id)[0]; !r.Paused {
-			t.Errorf("归档了，定时任务还开着：%+v", r)
+			t.Errorf("归档了，例行任务还开着：%+v", r)
 		}
 		d.win.Go(id)
 		d.pass(time.Second)
 		d.say("酒店订好了")
 		d.pass(time.Second)
-		d.shows("归档时停用了 1 个定时任务")
+		d.shows("归档时停用了 1 个例行任务")
 		d.press("启用")
 		d.pass(time.Second)
-		if r := d.sv.Routines.Routines(id)[0]; r.Paused || d.ui.HasText("归档时停用了 1 个定时任务") || d.ui.HasText("已归档") {
+		if r := d.sv.Routines.Routines(id)[0]; r.Paused || d.ui.HasText("归档时停用了 1 个例行任务") || d.ui.HasText("已归档") {
 			t.Errorf("回来以后：%+v，画面上是 %q", r, d.ui.Texts())
 		}
 	})

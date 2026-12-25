@@ -71,7 +71,7 @@ func screens(tall bool) []screen {
 		d.ClickAt(d.named(ui.RoleButton, "看经过")[0])
 		d.Advance(time.Second)
 	})
-	add("右栏：定时任务", fake.Builds, tap("跑一遍构建"))
+	add("右栏：例行任务", fake.Builds, tap("跑一遍构建"))
 	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))

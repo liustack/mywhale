@@ -366,7 +366,7 @@ func TestPanelsFoldAndComeBack(t *testing.T) {
 func TestInspectorTurnsBackMidway(t *testing.T) {
 	d := open(t, setup{})
 	edge := func() float32 {
-		r, ok := d.Find("定时任务")
+		r, ok := d.Find("例行任务")
 		if !ok {
 			t.Fatal("找不到右栏")
 		}

@@ -648,7 +648,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 			return len(all)
 		}
 		if n := runs(); n != 0 {
-			t.Errorf("正要重开，定时任务却跑了 %d 次", n)
+			t.Errorf("正要重开，例行任务却跑了 %d 次", n)
 		}
 		release()
 		r.Sleep(time.Minute)

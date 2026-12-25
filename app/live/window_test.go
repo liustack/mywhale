@@ -436,6 +436,6 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 			}
 		}
 		d.hides("出错了")
-		d.shows("新建定时任务…") // 例行任务一件都没有，留着新建的那一行
+		d.shows("新建例行任务…") // 例行任务一件都没有，留着新建的那一行
 	})
 }
