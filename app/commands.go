@@ -52,12 +52,12 @@ type Group struct {
 func (w *Window) Commands() []Group {
 	current := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
 	t := w.talking
-	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
-	deciding := func() bool {
-		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
+	waiting := func() bool { return w.at.Get() == inbox && !w.sick.Get().Blocking() }
+	undecided := func() bool {
+		if w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
 			return false
 		}
-		if inbox() {
+		if waiting() {
 			return w.inbox.Decides()
 		}
 		// 正在哪里打字，Cmd+Delete 就是删到那里的行首，不能顺手替你拒绝一件事。
@@ -65,14 +65,14 @@ func (w *Window) Commands() []Group {
 	}
 	// 批准了就收不回来的，快捷键批不动。连着按过来的人还没看清就批掉了，这种后悔不了。
 	approving := func() bool {
-		if inbox() {
-			return deciding() && w.inbox.Approves()
+		if waiting() {
+			return undecided() && w.inbox.Approves()
 		}
-		return deciding() && !t().Due().Loses
+		return undecided() && !t().Due().Loses
 	}
 	decide := func(yes bool) func() {
 		return func() {
-			if w.at.Peek() == 0 {
+			if w.at.Peek() == inbox {
 				kit.Tell(locales.CommonFailed(), w.inbox.Decide(yes))
 				return
 			}
@@ -82,9 +82,10 @@ func (w *Window) Commands() []Group {
 				now.Ask(id)
 				return
 			}
-			do := w.drafts.Deny
+			desk := deciding{w.drafts, w}
+			do := desk.Deny
 			if yes {
-				do = w.drafts.Approve
+				do = desk.Approve
 			}
 			kit.Tell(locales.CommonFailed(), do(id))
 		}
@@ -111,9 +112,9 @@ func (w *Window) Commands() []Group {
 			w.library("connectors", locales.MenuConnectors, PaneConnectors),
 		}},
 		{menuWhale, locales.MenuWhale, []Command{
-			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
+			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
 			{},
-			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.naming.Edit(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
 			{ID: "pin", Icon: "pin", Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell(locales.CommonNotChanged(), w.sv.Whales.SetPinned(k.ID, !k.Pinned))
@@ -133,11 +134,11 @@ func (w *Window) Commands() []Group {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
 			}},
-			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
+			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
 			{ID: "peek", Icon: "eye", Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
 			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
-			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
+			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
 			{},
 			{ID: "find", Icon: "magnifyingglass", Title: locales.MenuFind, Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
 			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
@@ -172,7 +173,7 @@ func (w *Window) places() []Command {
 	out := []Command{
 		{ID: "jump", Icon: "magnifyingglass", Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
 		{},
-		{ID: "inbox", Icon: kit.Inbox, Title: locales.MenuInbox, Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(0) }},
+		{ID: "inbox", Icon: kit.Inbox, Title: locales.MenuInbox, Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(inbox) }},
 	}
 	keys := [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range keys {
@@ -223,7 +224,7 @@ func (w *Window) shortcuts() {
 func (w *Window) digits() {
 	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(0, k, func() {
-			if w.at.Peek() == 0 {
+			if w.at.Peek() == inbox {
 				w.inbox.Pick(i + 1)
 			} else if q, ok := asking(w.thread()); ok {
 				w.replies.Pick(q, i+1)
@@ -231,7 +232,7 @@ func (w *Window) digits() {
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != 0 { // 「等你处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox { // 「等你处理」自己管
 			w.replies.Submit(q)
 		}
 	})

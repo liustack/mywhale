@@ -174,6 +174,9 @@ type Conversations interface {
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
 	Retry(whale, entry int64) error
+	// Begin 用第一句话建一头鲸鱼，返回时它和这句话都有了。出错就是两样都没有，
+	// 同一份再给一次是再试一次，不会变成两头。
+	Begin(d Draft) (whale int64, err error)
 	// Amend 改上一句再发一遍。原来带的附件还在，d 里的加在后面。
 	Amend(whale, entry int64, d Draft) error
 	// Undo 撤销一行提示说的那件事，那一行的 Undo 是真的才能叫。

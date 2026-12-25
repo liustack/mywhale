@@ -32,7 +32,7 @@ func window(t *testing.T, f func(d *desk)) {
 		d.open()
 		defer func() { d.shut() }()
 		f(d)
-	})
+	}, func(c *engine.Config) { c.FirstWhale = "小鲸" })
 }
 
 // shut 关掉窗口。它定的语言要还回去，不然后面没有窗口的测试也跟着说它的。
@@ -100,24 +100,27 @@ func (d *desk) hides(what string) {
 	}
 }
 
-// create 走新建鲸鱼的小窗口，返回它的号。
-func (d *desk) create(name string) int64 {
+// main 是小鲸的号，窗口一打开就在它的对话里。
+func (d *desk) main() int64 {
 	d.T.Helper()
-	if !d.has("创建") {
-		d.T.Fatalf("没有问名字：%q", d.ui.Texts())
+	d.shows("跟小鲸说")
+	return d.sv.Whales.Whales()[0].ID
+}
+
+// begin 翻到空白页，用一句话建一头，返回它的号。名字先用这句话的开头。
+func (d *desk) begin(text string) int64 {
+	d.T.Helper()
+	d.ui.Key(ui.Cmd, ui.KeyN)
+	d.pass(time.Second)
+	d.shows("有什么事要交给这头鲸鱼？")
+	was := len(d.sv.Whales.Whales())
+	d.say(text)
+	all := d.sv.Whales.Whales()
+	if len(all) != was+1 {
+		d.T.Fatalf("发出去以后有 %d 头，原来 %d 头：%q", len(all), was, d.ui.Texts())
 	}
-	d.say(name)
-	if d.has("创建") {
-		d.T.Fatalf("起完名字，小窗口还在：%q", d.ui.Texts())
-	}
-	d.pass(2 * time.Second) // dsh 认识它
-	for _, w := range d.sv.Whales.Whales() {
-		if w.Name == name {
-			return w.ID
-		}
-	}
-	d.T.Fatalf("没有建出%s", name)
-	return 0
+	d.pass(5 * time.Second) // dsh 认识它
+	return all[was].ID
 }
 
 func (d *desk) mine(whale int64) (said []string) {
@@ -129,10 +132,10 @@ func (d *desk) mine(whale int64) (said []string) {
 	return said
 }
 
-// 第一次打开：起名字，说一句，看着回复一个字一个字出来。
+// 第一次打开：直接在小鲸的对话里，说一句，看着回复一个字一个字出来。
 func TestWindowFirstWords(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Pause(time.Second)
 			t.Say("早")
@@ -158,7 +161,7 @@ func TestWindowFirstWords(t *testing.T) {
 
 func TestWindowRetriesWithoutSayingTwice(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.Dsh.Do(func(f *enginetest.Faults) { f.Send = []error{errors.New("no")} })
 		d.say("你好")
 		d.shows("没发出去")
@@ -178,7 +181,7 @@ func TestWindowRetriesWithoutSayingTwice(t *testing.T) {
 // 它正忙着，你插一句，它当场就听见。
 func TestWindowSpeaksUpWhileBusy(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Settle("我先整理照片。")
 			t.Settle("好，改成" + t.Steered().Text)
@@ -196,7 +199,7 @@ func TestWindowSpeaksUpWhileBusy(t *testing.T) {
 // 能选好几个的，数字键勾，Return 交，过了能反悔的那一会儿鲸鱼就收到。
 func TestWindowAnswersWithSeveral(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		var got []engine.Answer
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			got = t.Question(engine.Question{ID: "q", Text: "写哪几样？", Choices: []engine.Choice{{Label: "甲"}, {Label: "乙"}, {Label: "丙"}}, Multi: true})
@@ -226,7 +229,7 @@ func TestWindowApprovesAndDenies(t *testing.T) {
 	}{{"批准", "已批准", true}, {"拒绝", "已拒绝", false}} {
 		t.Run(c.after, func(t *testing.T) {
 			window(t, func(d *desk) {
-				id := d.create("小鲸")
+				id := d.main()
 				var done bool
 				d.Dsh.Play(id, func(t *enginetest.Turn) {
 					done = t.Do("bash", `{"command":"git push --tags"}`, "要推标签")
@@ -256,7 +259,7 @@ func TestWindowApprovesAndDenies(t *testing.T) {
 // 停下是真停：先说正在停，都停了才说已停。
 func TestWindowStops(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Say("我说很久")
 			t.Call("bash", `{"command":"sleep 99"}`)
@@ -285,7 +288,7 @@ func (d *desk) has(button string) bool {
 // 关掉重开和断电重开，对话都在，没做完的说得清楚。
 func TestWindowComesBack(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.say("第一句")
 		d.shows("ok")
 		d.reopen(d.Restart)
@@ -332,7 +335,7 @@ func TestWindowComesBack(t *testing.T) {
 // 两头鲸鱼各说各的，切来切去不串。
 func TestWindowKeepsWhalesApart(t *testing.T) {
 	window(t, func(d *desk) {
-		one := d.create("小鲸")
+		one := d.main()
 		d.Dsh.Play(one, func(t *enginetest.Turn) {
 			t.Say("甲在说")
 			t.Pause(time.Minute)
@@ -343,13 +346,14 @@ func TestWindowKeepsWhalesApart(t *testing.T) {
 
 		d.ui.Key(ui.Cmd, ui.KeyN)
 		d.pass(time.Second)
-		two := d.create("账房")
 		d.hides("给甲的话")
 		d.hides("甲的草稿")
+		two := one + 1
 		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Say("乙在说") })
 		d.say("给乙的话")
 		d.hides("给甲的话")
-		d.pass(time.Minute) // dsh 要等甲闲下来才能认识乙
+		d.must(d.sv.Whales.Rename(two, "乙")) // 名字先用第一句顶着，换掉才看得出串没串
+		d.pass(time.Minute)
 		d.shows("乙在说")
 		d.hides("给甲的话")
 
@@ -364,10 +368,41 @@ func TestWindowKeepsWhalesApart(t *testing.T) {
 	})
 }
 
+// 用一句话建一头：等它接上的那几秒写着在等什么，接上就答，第二句接着说。
+func TestWindowBeginsAWhaleWithASentence(t *testing.T) {
+	window(t, func(d *desk) {
+		d.ui.Key(ui.Cmd, ui.KeyN)
+		d.pass(time.Second)
+		d.say("排一下行程")
+		d.shows("跟排一下行程说")
+		n := 0
+		for _, s := range d.ui.Texts() {
+			if s == "正在安顿它，几秒就好" {
+				n++
+			}
+		}
+		if n != 3 { // 左栏、胶囊、那句话底下
+			t.Errorf("在等什么写了 %d 处：%q", n, d.ui.Texts())
+		}
+		d.pass(10 * time.Second)
+		d.hides("正在安顿它，几秒就好")
+		d.shows("ok")
+		d.say("从大阪走")
+		d.pass(time.Second)
+		id := d.sv.Whales.Whales()[1].ID
+		if got := d.mine(id); !slices.Equal(got, []string{"user sent: 排一下行程", "user sent: 从大阪走"}) {
+			t.Errorf("存着 %q", got)
+		}
+		if n := len(d.sv.Whales.Whales()); n != 2 {
+			t.Errorf("有 %d 头", n)
+		}
+	})
+}
+
 // dsh 挂了：说出来，自己起得来就自己起，起不来点一下再试。
 func TestWindowSurvivesDshGoingAway(t *testing.T) {
 	window(t, func(d *desk) {
-		d.create("小鲸")
+		d.main()
 		d.say("你好")
 		d.Dsh.Do(func(f *enginetest.Faults) {
 			for range 10 {
@@ -391,7 +426,7 @@ func TestWindowSurvivesDshGoingAway(t *testing.T) {
 // 还没有的部分是空的，不是报错，也不是假的。
 func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	window(t, func(d *desk) {
-		d.create("小鲸")
+		d.main()
 		d.say("你好")
 		for _, s := range []string{"任务", "文件", "出错了"} {
 			for _, a := range d.ui.AccessAll() {

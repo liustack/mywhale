@@ -101,38 +101,6 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	}
 }
 
-// 新鲸鱼问名字和它替你管什么，后面那样可以空着，回车就建。
-func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
-	d := open(t, setup{})
-	duty := func() string {
-		all := d.world.Services().Whales.Whales()
-		return all[len(all)-1].Duty
-	}
-	d.press(ui.Cmd, ui.KeyN)
-	d.press(0, ui.KeyEnter)
-	if n := len(d.world.Services().Whales.Whales()); n != 7 {
-		t.Fatalf("没起名字就建出来了，现在 %d 头", n)
-	}
-	d.Type("守门员")
-	d.press(0, ui.KeyEnter)
-	if got := d.title(t); !strings.HasPrefix(got, "守门员") {
-		t.Fatalf("建完应当在它的对话里，在 %q", got)
-	}
-	d.Type("你好")
-	d.press(0, ui.KeyEnter)
-	if !d.HasText("你好") {
-		t.Error("建完应当能直接说话")
-	}
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("对账员")
-	d.press(0, ui.KeyTab)
-	d.Type("每个月对账")
-	d.press(0, ui.KeyEnter)
-	if got := d.title(t); !strings.HasPrefix(got, "对账员") || duty() != "每个月对账" {
-		t.Errorf("在 %q，管的事是 %q", got, duty())
-	}
-}
-
 // 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
@@ -245,7 +213,8 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 		"输入框": func(d *desk) {},
 		"查找":  func(d *desk) { d.press(ui.Cmd, ui.KeyF) },
 		"跳转":  func(d *desk) { d.press(ui.Cmd, ui.KeyK) },
-		"起名字": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
+		"空白页": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
+		"编辑":  func(d *desk) { d.command(t, "rename"); d.Advance(time.Second) },
 	} {
 		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
 		begin(d)

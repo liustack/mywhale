@@ -35,6 +35,8 @@ type Stage struct {
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
+	// Held 说你的话还没送到一头鲸鱼那里是在等什么，没在等就空着。绑定里读会跟着变。
+	Held func(id int64) string
 	// Look 打开一件长活里的对话，nil 就没有入口。
 	Look func(task int64)
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
@@ -57,7 +59,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Shelf: v.Shelf, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Draft: v.Draft,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Shelf: v.Shelf, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -284,7 +286,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 					kit.Button(locales.ChatRetry(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
-				ui.Text(locales.ChatSending).Style(theme.Note).Role(ui.RoleStatus)
+				v.sending(t, l)
 			case Sent:
 				// 只有最后一句写「已送达」，旧的不用一直挂着。
 				ui.Show(func() bool { return t.lastYours() == l && v.fresh(l) }, func() {
@@ -292,6 +294,20 @@ func (v *Stage) yours(t *Thread, l *line) {
 				})
 			}
 		})
+	})
+}
+
+// sending 是还没送到的一句底下那行。知道在等什么就说在等什么，前面转着，不像是卡住了。只有最后一句说。
+func (v *Stage) sending(t *Thread, l *line) {
+	why := func() string {
+		if v.Held == nil || t.lastYours() != l {
+			return ""
+		}
+		return v.Held(t.Whale)
+	}
+	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
+		ui.Show(func() bool { return why() != "" }, func() { kit.Busy(theme.SpinSmall) })
+		ui.Text(func() string { return cmp.Or(why(), locales.ChatSending()) }).Style(theme.Note)
 	})
 }
 

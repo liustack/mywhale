@@ -20,7 +20,7 @@ type Look struct {
 	Sea  avatar.Sea // 底色
 }
 
-// NewLook 给一个新名字定长相，和引擎用同一套挑法，所以还没创建时看到的就是创建出来的。
+// NewLook 照一个名字定长相，避开 others 的底色，和引擎用同一套挑法。演示数据用。
 func NewLook(name string, others []Look) Look {
 	taken := make([]string, len(others))
 	for i, l := range others {
@@ -55,7 +55,7 @@ func portrait(l Look, st State, px int) *picture {
 	}
 	seed := l.Seed
 	if seed == "" {
-		// i18n: 还没起名字的那一头的长相从它来，换了语言长相不能变
+		// i18n: 没有种子的长相从它来，换了语言长相不能变
 		seed = "鲸"
 	}
 	drawn, err := avatar.New(seed, avatar.Options{Version: avatar.V2, State: avatar.State(st), Size: px, Sea: l.Sea})

@@ -594,6 +594,10 @@
       }
     }
   },
+  "windowDropNew": "Drop to attach",
+  "@windowDropNew": {
+    "description": "Shown over the empty page where a new whale starts while files are dragged over it"
+  },
   "windowDropRefused": "{count, plural, one {# item can’t be added} other {# items can’t be added}}",
   "@windowDropRefused": {
     "description": "Title of the message shown after dropping what cannot be attached.",
@@ -762,10 +766,6 @@
   "inspectorJobEdit": "Edit",
   "@inspectorJobEdit": {
     "description": "Shows on hover beside what the whale takes care of."
-  },
-  "helloNoJob": "Tell it what to take care of from now on",
-  "@helloNoJob": {
-    "description": "In the empty chat of a whale that takes care of nothing yet."
   },
   "helloSuggestions": "Things you could say first",
   "@helloSuggestions": {
@@ -999,25 +999,9 @@
   "@whaleNotMoved": {
     "description": "Title of the message shown when the order of the whales could not be saved."
   },
-  "whaleNew": "New Whale",
-  "@whaleNew": {
-    "description": "Title of the dialog that makes a whale."
-  },
-  "whaleAskName": "What’s its name?",
-  "@whaleAskName": {
-    "description": "Question over the name field."
-  },
-  "whaleAskJob": "What does it take care of?",
-  "@whaleAskJob": {
-    "description": "Question over the field for what a new whale takes care of."
-  },
   "whaleJob": "Takes care of",
   "@whaleJob": {
     "description": "Over the field for what a whale takes care of, in the dialog that changes one."
-  },
-  "whaleAskJobHint": "You can leave this for later",
-  "@whaleAskJobHint": {
-    "description": "Placeholder of that field."
   },
   "whaleNameless": "Whale without a name",
   "@whaleNameless": {
@@ -3707,7 +3691,7 @@
   "@approvalFolderNote": {
     "description": "On that card."
   },
-  "approvalNewWhale": "Make a new whale: {name}",
+  "approvalNewWhale": "Give this to a new whale: {name}",
   "@approvalNewWhale": {
     "description": "Title of a card.",
     "placeholders": {
@@ -6394,10 +6378,6 @@
   "@errorHarnessFirst": {
     "description": "After clicking Sign In."
   },
-  "errorCreatedUnread": "It was made, but can’t be read.",
-  "@errorCreatedUnread": {
-    "description": "Making a whale."
-  },
   "errorFileGone": "The file is gone. It may have been moved or deleted.",
   "@errorFileGone": {
     "description": "Opening a file."
@@ -6602,6 +6582,18 @@
   "oneThingFirstName": "Little Whale",
   "@oneThingFirstName": {
     "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
+  },
+  "oneThingAsk": "What should this whale take care of?",
+  "@oneThingAsk": {
+    "description": "The large question on the empty page where a new whale starts"
+  },
+  "oneThingHint": "Describe it",
+  "@oneThingHint": {
+    "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
+  },
+  "oneThingAnything": "Anything",
+  "@oneThingAnything": {
+    "description": "What the first whale takes care of, under the heading Takes Care Of"
   },
   "oneThingNameTooLong": "That name is too long",
   "@oneThingNameTooLong": {

@@ -6,7 +6,7 @@ import "github.com/egoist/mygo/ui"
 func (w *Window) facing() {
 	active := w.c.WindowActive()
 	ui.Effect(func() {
-		id := w.at.Get()
+		id := max(w.at.Get(), 0)
 		if !active.Get() {
 			id = 0
 		}

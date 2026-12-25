@@ -18,6 +18,8 @@ type screen struct {
 	prefs bool  // 设置窗口里的
 	// own 是这一屏自己带着一件要你看的事：正在问「真的要删吗」，或者东西被传了出去。
 	own bool
+	// due 是自己另造了一份数据的那几屏，里面有几件要你定的事。
+	due int
 	// odd 是要凑齐的那一份数据才走得到的，平常的一天里没有。
 	odd  bool
 	show func(t testing.TB, world *fake.World) *ui.Tester
@@ -76,6 +78,15 @@ func screens(tall bool) []screen {
 	add("右栏：连接器", fake.Accounts, tap("连接器"))
 	add("搜索面板", fake.Main, func(d *desk, t testing.TB) { d.press(ui.Cmd, ui.KeyK) })
 	add("搜索面板，打了字", fake.Main, func(d *desk, t testing.TB) { d.press(ui.Cmd, ui.KeyK); d.Type("账"); d.Advance(settle) })
+
+	for _, th := range things() {
+		out = append(out, screen{name: th.name, whale: -1, due: th.own, show: func(t testing.TB, _ *fake.World) *ui.Tester {
+			d := th.show(t, setup{w: theme.WindowWidth, h: high, still: true})
+			d.Resize(theme.WindowWidth, h)
+			d.Advance(settle)
+			return d.Tester
+		}})
+	}
 
 	for _, p := range []health.Problem{health.SignedOut, health.Offline, health.OutOfCredit, health.WhaleBroken, health.NoSearch, health.Uploaded, health.Missing} {
 		add("出了事："+string(p), fake.Accounts, func(d *desk, t testing.TB) { d.world.SetProblem(p); d.Advance(settle) })

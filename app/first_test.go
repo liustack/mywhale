@@ -3,7 +3,6 @@ package app_test
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,47 +13,6 @@ import (
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
-
-// 第一次打开，一头鲸鱼都没有：直接问名字，起完就能说话。
-func TestFirstLaunchAsksForAName(t *testing.T) {
-	world := fake.Empty(func() time.Time { return noon })
-	d := open(t, setup{world: world})
-	if !d.HasText("新鲸鱼") {
-		t.Fatalf("没有问名字：%q", d.Texts())
-	}
-	d.Type("小鲸")
-	d.press(0, ui.KeyEnter)
-	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
-		t.Fatalf("建完应当在它的对话里，在 %q", got)
-	}
-	d.Type("你好")
-	d.press(0, ui.KeyEnter)
-	if !d.HasText("你好") {
-		t.Error("建完应当能直接说话")
-	}
-}
-
-// 没装 DeepSeek Harness 是唯一挡在前面的一步，起名字的小窗口不能盖住它。装好了再问名字，写了一半的还在。
-func TestFirstLaunchSaysWhatIsMissingFirst(t *testing.T) {
-	world := fake.Empty(func() time.Time { return noon })
-	d := open(t, setup{world: world})
-	d.Type("小")
-	world.SetProblem(health.Missing)
-	d.Advance(time.Second)
-	if d.HasText("创建") {
-		t.Fatalf("起名字的小窗口盖住了要先装的东西：%q", d.Texts())
-	}
-	if !d.HasText("先装 DeepSeek Harness") {
-		t.Fatalf("没说要先装什么：%q", d.Texts())
-	}
-	world.SetProblem(health.None)
-	d.Advance(time.Second)
-	d.Type("鲸")
-	d.press(0, ui.KeyEnter)
-	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
-		t.Fatalf("装好以后应当接着起名字，在 %q", got)
-	}
-}
 
 // remedy 记下界面要它修什么。
 type remedy struct {

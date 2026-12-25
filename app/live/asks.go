@@ -38,12 +38,10 @@ func (d desk) Approve(id int64) error {
 	return plain(d.l.eng.Approve(d.l.ctx, id))
 }
 
-// Proposed 是同意了一张「新建一头鲸鱼」的卡片以后建出来的那头。Approve 返回时它已经在了，
-// 该对它说的话已经是它的草稿。没有，或者后来删了，就是 0。
-func (l *Live) Proposed(ask int64) (whaleID int64) {
-	id, err := l.eng.ProposedWhale(l.ctx, ask)
+func (d desk) Proposed(ask int64) (whaleID int64) {
+	id, err := d.l.eng.ProposedWhale(d.l.ctx, ask)
 	if err != nil {
-		l.faults.tell(plain(err))
+		d.l.faults.tell(plain(err))
 	}
 	return id
 }
@@ -261,7 +259,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		take("name", &name)
 		take("message", &message) // 建好以后在它的输入框里，发不发由你
 		take("duty", &duty)       // 就是理由那一段
-		r.Title = locales.ApprovalNewWhale(name)
+		r.Title, r.NewWhale = locales.ApprovalNewWhale(name), true
 	case engine.AskSkill:
 		l.laySkill(&r, a, now)
 		args = nil

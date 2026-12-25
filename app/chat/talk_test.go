@@ -56,7 +56,7 @@ func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.LG), s.Right(theme.LG)).Children(func() {
 				chat.Latest(k.thread)
-				chat.Composer(k.thread, "小鲸", func() {}, func(ui.TextKey) bool { return false })
+				chat.Composer(k.thread, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 			})
 		})
 	}, 720, 640, ui.TesterOptions{Now: noon})
@@ -333,7 +333,7 @@ func TestRefusedWordsStayInTheField(t *testing.T) {
 		theme.Apply(c)
 		kit.Toasts(theme.Body)
 		th, _ = chat.NewThread(src, fake.Newborn, c.Post)
-		chat.Composer(th, "小鲸", func() {}, func(ui.TextKey) bool { return false })
+		chat.Composer(th, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 	}, 720, 640, ui.TesterOptions{Now: noon})
 	defer tt.Close()
 	tt.Type("别丢了这句")

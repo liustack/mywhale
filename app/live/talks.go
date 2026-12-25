@@ -118,11 +118,10 @@ func (l *Live) send(whaleID int64, d chat.Draft, give func(engine.Outgoing) erro
 	return nil
 }
 
-// Begin 用第一句话建一头鲸鱼，说的是一张空白页上写的那份。要么鲸鱼和这句话都有了，
-// 要么都没有，出错时那份还在写它的人手上，再按一次发送就是再试一次，不会变成两头。
-//
+// Begin 出错时，那份还在写它的人手上，再按一次发送是同一个号，不会变成两头。
 // 返回时这头鲸鱼已经在 Whales 里，这句话已经在它的对话里。
-func (l *Live) Begin(d chat.Draft) (whaleID int64, err error) {
+func (t talks) Begin(d chat.Draft) (whaleID int64, err error) {
+	l := t.l
 	done, err := l.work.begin()
 	if err != nil {
 		return 0, err

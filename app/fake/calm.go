@@ -21,7 +21,7 @@ func Calm(now func() time.Time, history int) *World {
 	at := now()
 	ago := func(d time.Duration) time.Time { return at.Add(-d) }
 	w.enlist([]whales.Whale{
-		{ID: Main, Name: "小鲸", Duty: "什么事都行", Main: true, Pinned: true, State: whales.Idle, Last: "换好了，42 个链接都打得开", LastAt: ago(20 * time.Minute)},
+		{ID: Main, Name: "小鲸", Main: true, Pinned: true, State: whales.Idle, Last: "换好了，42 个链接都打得开", LastAt: ago(20 * time.Minute)},
 		{ID: Release, Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "写了三版，挑了最短的一版", LastAt: ago(4 * time.Minute)},
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
 		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Idle, Last: "12 月的账对完了，差 3 笔，都列在表里", LastAt: ago(50 * time.Minute)},

@@ -185,7 +185,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.must(err)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票在那里"})
-			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管发票", "message": "管发票"})
+			t.Ours("whale_propose", map[string]any{"name": "发票", "duty": "管发票", "message": "管发票"})
 		})
 		r.send(id, "整理发票")
 		items := r.sv.Pending.Items()
@@ -196,14 +196,14 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Why != "发票在那里\n同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
-		if whale.Title != "新建一头鲸鱼：阿白" || whale.Why != "管发票" || whale.Raw != "" {
+		if whale.Title != "把这件事交给一头新鲸鱼：发票" || whale.Why != "管发票" || whale.Raw != "" {
 			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
 		}
-		if got := r.live.Proposed(whale.ID); got != 0 {
+		if got := r.sv.Desk.Proposed(whale.ID); got != 0 {
 			t.Errorf("还没同意，建出了第 %d 头", got)
 		}
 		r.must(r.sv.Desk.Approve(whale.ID))
-		if made := r.live.Proposed(whale.ID); made == 0 || r.sv.Conversations.Draft(made) != "管发票" {
+		if made := r.sv.Desk.Proposed(whale.ID); made == 0 || r.sv.Conversations.Draft(made) != "管发票" {
 			t.Errorf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
 		}
 	})
@@ -338,43 +338,38 @@ func TestPod(t *testing.T) {
 		var told atomic.Int32
 		stop := p.Watch(func() { told.Add(1) })
 		var ids []int64
-		var looks []whales.Look
-		for _, name := range []string{"小鲸", "译员", "账房"} {
-			look := whales.NewLook(name, looks)
-			w, err := p.Create(name, "", look)
-			r.must(err)
-			if w.Look != look {
-				t.Errorf("长相是 %+v，给的是 %+v", w.Look, look)
-			}
-			ids, looks = append(ids, w.ID), append(looks, look)
+		for _, name := range []string{"小鲸", "练口语", "每月对账"} {
+			ids = append(ids, r.NewWhale(name, ""))
 		}
+		r.Settle()
+		look := p.Whales()[1].Look
 		if told.Load() < 4 {
 			t.Errorf("建了三头，只说了 %d 次变化", told.Load())
 		}
 		stop()
-		if _, err := p.Create("译员", "", whales.Look{}); err == nil || err.Error() != "已经有一头叫这个名字了" {
+		if err := p.Rename(ids[2], "练口语"); err == nil || err.Error() != "已经有一头叫这个名字了" {
 			t.Errorf("重名得到 %v", err)
 		}
 		r.must(p.SetPinned(ids[2], true))
-		if got := names(p.Whales()); got != "小鲸 账房 译员" {
+		if got := names(p.Whales()); got != "小鲸 每月对账 练口语" {
 			t.Errorf("顺序是 %s", got)
 		}
 		r.must(p.SetPinned(ids[2], false))
 		r.must(p.Reorder([]int64{ids[2], ids[1], ids[0]}))
-		if got := names(p.Whales()); got != "小鲸 账房 译员" { // 主鲸鱼总在最上面
+		if got := names(p.Whales()); got != "小鲸 每月对账 练口语" { // 主鲸鱼总在最上面
 			t.Errorf("排过以后是 %s", got)
 		}
-		r.must(p.Rename(ids[1], "翻译"))
+		r.must(p.Rename(ids[1], "学日语"))
 		r.again(r.Restart)
 		p = r.sv.Whales
-		if got := names(p.Whales()); got != "小鲸 账房 翻译" {
+		if got := names(p.Whales()); got != "小鲸 每月对账 学日语" {
 			t.Errorf("重开以后是 %s", got)
 		}
-		if got := p.Whales()[2].Look; got != looks[1] {
-			t.Errorf("改名以后脸变了：%+v，原来 %+v", got, looks[1])
+		if got := p.Whales()[2].Look; got != look {
+			t.Errorf("改名以后脸变了：%+v，原来 %+v", got, look)
 		}
 		r.must(p.Delete(ids[1]))
-		if got := names(p.Whales()); got != "小鲸 账房" {
+		if got := names(p.Whales()); got != "小鲸 每月对账" {
 			t.Errorf("删掉以后是 %s", got)
 		}
 		if err := p.Delete(ids[0]); err == nil || err.Error() != "「小鲸」不能删除" {
@@ -408,9 +403,8 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		a := r.NewWhale("小鲸", "")
 		r.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour) })
 		r.send(a, "干活")
-		k, err := r.sv.Whales.Create("译员", "", whales.Look{})
+		id, err := r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
 		r.must(err)
-		r.send(k.ID, "你好")
 		line := func() string { return r.sv.Whales.Whales()[1].Line() }
 		if got := line(); got != "正在安顿它，几秒就好" {
 			t.Errorf("刚建出来，写着 %q", got)
@@ -420,11 +414,9 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 			t.Errorf("安顿好了写着 %q", got)
 		}
 		on := engine.Permission(whale.PermissionReadOnly) // 这一样要重启 dsh 才换得上
-		r.must(r.UpdateWhale(context.Background(), k.ID, engine.WhaleUpdate{Permission: &on}))
-		if k, err = r.sv.Whales.Create("账房", "", whales.Look{}); err != nil {
-			t.Fatal(err)
-		}
-		r.send(k.ID, "你好")
+		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Permission: &on}))
+		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
+		r.must(err)
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }
 		if got := line(); got != "在等小鲸忙完" {
 			t.Errorf("列表里写着 %q", got)
@@ -434,7 +426,7 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 			t.Errorf("轮到它以后写着 %q", got)
 		}
 		r.Dsh.Crash()
-		r.send(k.ID, "再来")
+		r.send(id, "再来")
 		if got := line(); got != "等 DeepSeek Harness 起来" {
 			t.Errorf("dsh 还没起来，写着 %q", got)
 		}

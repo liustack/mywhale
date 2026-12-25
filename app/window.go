@@ -39,8 +39,9 @@ type Window struct {
 	Text *ui.Signal[float32]
 
 	sv Services
-	// at 是左栏选中的，0 是「等你处理」。whale 是最近看的那头鲸鱼。
+	// at 是左栏选中的那头鲸鱼，或者 inbox、fresh、nobody。whale 是最近看的那头鲸鱼。
 	at         *ui.Signal[int64]
+	came       int64 // 翻到空白页之前在哪
 	whale      *ui.Signal[int64]
 	items      *ui.Signal[[]pending.Item]
 	unsearched *ui.Signal[bool]             // 说过这个账号没有联网搜索了
@@ -62,7 +63,7 @@ type Window struct {
 	foot    *ui.Signal[float32]
 	find    finder
 	jump    *jump
-	naming  *whales.Naming
+	editing *whales.Editing
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
 	tidied  *ui.Signal[bool] // 看着记忆的整理记录
@@ -91,7 +92,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
-		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false),
+		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
@@ -102,30 +103,27 @@ func NewWindow(sv Services, saved Saved) *Window {
 		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
-	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
+	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Draft = w.show, w.drafts.Card
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
 		at = all[0].ID
 	} else if len(all) == 0 {
-		at = 0
-		if !w.sick.Peek().Blocking() {
-			w.naming.New() // 一头都没有，先起个名字
-		}
+		at = nobody
 	}
 	size := saved.TextSize
 	if !slices.Contains(theme.TextSizes, size) {
 		size = theme.SizeBody // 没选过，或者以后换了档
 	}
 	w.Text = ui.NewSignal(size)
-	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(at)
-	w.made = ui.NewSignalFunc(sv.Artifacts.Files(at), nil)
+	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(max(at, 0))
+	w.made = ui.NewSignalFunc(sv.Artifacts.Files(w.whale.Peek()), nil)
 	w.find = newFinder()
 	w.jump = newJump()
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
-	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
+	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.foot, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
@@ -195,8 +193,11 @@ func (w *Window) Settle() { w.replies.Flush() }
 // Go 切到一头鲸鱼的对话，0 是「等你处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
 	if was := w.at.Peek(); was != id {
-		if was != 0 {
+		if was > 0 {
 			w.leaf.kept[was] = w.leaf.want.Peek()
+		}
+		if id == fresh {
+			w.came = was
 		}
 		w.leaf.want.Set(w.leaf.kept[id])
 	}
@@ -215,36 +216,59 @@ func (w *Window) show(whale, entry int64) {
 
 // home 把焦点放回对话的输入框。办完一件事，按的那颗按钮就没了，不能让焦点跟着丢。
 func (w *Window) home() {
-	if ui.Untrack(w.hasTalk) {
+	if ui.Untrack(w.canWrite) {
 		w.thread().Focus()
 	}
 }
 
-// deskThen 是交了决定以后再做一件事的 Desk。
-type deskThen struct {
+// deciding 是窗口里定事情用的 Desk，对话、「等你处理」、快捷键都走它。定完了把人放到接下来该在的地方：
+// 同意了一头新鲸鱼就去它那里，该说的话已经在它的输入框里，别的回到输入框。
+type deciding struct {
 	approvals.Desk
-	then func()
+	w *Window
 }
 
-func (d deskThen) Approve(id int64) error { return d.after(d.Desk.Approve(id)) }
-func (d deskThen) Deny(id int64) error    { return d.after(d.Desk.Deny(id)) }
+func (d deciding) Approve(id int64) error {
+	err := d.Desk.Approve(id)
+	if err != nil {
+		return err
+	}
+	if made := d.Proposed(id); made != 0 {
+		d.w.Roster.Refresh()
+		d.w.Go(made)
+		return nil
+	}
+	d.w.home()
+	return nil
+}
 
-func (d deskThen) after(err error) error {
+func (d deciding) Deny(id int64) error {
+	err := d.Desk.Deny(id)
 	if err == nil {
-		d.then()
+		d.w.home()
 	}
 	return err
 }
 
 // talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
-func (w *Window) talking() *chat.Thread { return w.threadOf(w.whale.Get()) }
-func (w *Window) thread() *chat.Thread  { return w.threadOf(w.whale.Peek()) }
+func (w *Window) talking() *chat.Thread {
+	if w.at.Get() == fresh {
+		return w.threadOf(fresh)
+	}
+	return w.threadOf(w.whale.Get())
+}
+
+func (w *Window) thread() *chat.Thread { return ui.Untrack(w.talking) }
 
 func (w *Window) threadOf(id int64) *chat.Thread {
 	if t := w.threads[id]; t != nil {
 		return t
 	}
-	t, _ := chat.NewThread(w.sv.Conversations, id, w.c.Post) // 对话和窗口一样长命，不用停
+	src := w.sv.Conversations
+	if id == fresh {
+		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun}
+	}
+	t, _ := chat.NewThread(src, id, w.c.Post) // 对话和窗口一样长命，不用停
 	w.threads[id] = t
 	t.Restore(w.saved.Places[id])
 	return t
@@ -288,6 +312,10 @@ func (w *Window) View() {
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if w.shut() {
+			return
+		}
+		if w.at.Peek() == fresh && !w.overLeft.Peek() {
+			w.leave()
 			return
 		}
 		w.over.Set(false)
@@ -355,7 +383,7 @@ func (w *Window) panels() (left, right *panel) {
 
 // hasTalk 报告眼前是不是一条对话：不是「等你处理」，没被整页的毛病挡住，这头鲸鱼也没在删。
 func (w *Window) hasTalk() bool {
-	return w.at.Get() != 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
+	return w.at.Get() > 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
 }
 
 // hasMore 报告眼前有没有右栏可看。是条对话就有，还没说过话的也能先写它管的事、加例行任务。
@@ -364,19 +392,19 @@ func (w *Window) hasMore() bool { return w.hasTalk() }
 // follow 把服务里会变的数据接进来。
 func (w *Window) follow() {
 	c := w.c
-	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.All.Set(w.sv.Whales.Whales()); w.look() }) }))
+	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.Refresh(); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
-	ui.Watch(func() bool { return w.sick.Get().Blocking() }, func(on, _ bool) {
-		if len(w.Roster.All.Peek()) == 0 { // 起第一个名字要让开整页的毛病，好了接着起
-			w.naming.Open.Set(!on)
+	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
+		if hatched { // 头一次打开，引擎刚把小鲸建好
+			w.Go(w.Roster.All.Peek()[0].ID)
 		}
 	})
 	files := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
 	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(files) }))
 	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell(locales.CommonErrorTitle(), err) }) }))
 	ui.Watch(w.at.Get, func(id, _ int64) {
-		if id != 0 {
+		if id > 0 {
 			w.whale.Set(id)
 			files()
 		}
@@ -410,7 +438,7 @@ func (w *Window) fix(p health.Problem) {
 
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
-	if id := w.at.Peek(); id != 0 && !w.gone.Peek()[id] && w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
+	if id := w.at.Peek(); id > 0 && !w.gone.Peek()[id] && w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
 		w.sv.Whales.Seen(id)
 	}
 }
@@ -423,11 +451,11 @@ func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
 			kit.Recede()).Children(func() {
-			kit.Hinted(kit.ToolButton("plus", locales.SidebarNewWhale(), w.naming.New), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			kit.Hinted(kit.ToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
 		w.searchBox()
 		w.tray()
-		whales.List(w.Roster, w.at, whales.Actions{Edit: w.naming.Edit, Delete: w.askDelete})
+		whales.List(w.Roster, w.at, whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete})
 	})
 }
 
@@ -444,7 +472,7 @@ func (w *Window) searchBox() {
 
 // tray 是「等你处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
 func (w *Window) tray() {
-	chosen := func() bool { return w.at.Get() == 0 }
+	chosen := func() bool { return w.at.Get() == inbox }
 	n, on := ui.NewMemo(w.inbox.Count), ui.NewSignal(false)
 	lit := func() bool { return chosen() && on.Get() } // 和鲸鱼那一列一样，键盘在它上面才是强调色
 	ink := func() s.Color {
@@ -453,7 +481,7 @@ func (w *Window) tray() {
 		}
 		return theme.Label
 	}
-	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(0) }).
+	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(inbox) }).
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
 				return s.Background(kit.Picked(chosen, on.Get))
@@ -474,20 +502,30 @@ func (w *Window) tray() {
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	here := func() *chat.Thread {
-		if w.at.Peek() == 0 {
+		if !ui.Untrack(w.canWrite) {
 			return nil
 		}
 		return w.thread()
 	}
-	w.catches(box, here, func() string { return locales.WindowDrop(w.Roster.Find(w.whale.Get()).Name) }, func() {
+	give := func() string {
+		if w.at.Get() == fresh {
+			return locales.WindowDropNew()
+		}
+		return locales.WindowDrop(w.Roster.Find(w.whale.Get()).Name)
+	}
+	w.catches(box, here, give, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(w.lean))
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
 				case p.blocked:
 					health.Gate(func() { w.fix(health.Missing) })
-				case p.at == 0:
-					ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(w.inbox.View)
+				case p.at == inbox, p.at == nobody:
+					ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+						if p.at == inbox {
+							w.inbox.View()
+						}
+					})
 					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.AlignSelf(s.Center), s.PaddingBottom(func() float32 {
 						if w.ailing(0) == health.None {
 							return 0
@@ -513,10 +551,14 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	name := func() string { return w.Roster.Find(t.Whale).Name }
+	hint := func() string { return locales.ChatHint(w.Roster.Find(t.Whale).Name) }
+	empty := w.hello
+	if t.Whale == fresh {
+		hint, empty = locales.OneThingHint, w.ask
+	}
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Show(t.Empty, func() { w.hello(t) }, func() { chat.Timeline(t, w.stage, w.searching) })
+			ui.Show(t.Empty, func() { empty(t) }, func() { chat.Timeline(t, w.stage, w.searching) })
 		})
 		kit.Edge(w.foot.Get, true)
 		foot := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.LG, theme.LG, theme.LG))
@@ -526,7 +568,7 @@ func (w *Window) talk(t *chat.Thread) {
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
 				w.trouble(t.Whale)
-				ui.DynamicOn(name, func(n string) { chat.Composer(t, n, func() { w.attachPicked(t) }, w.takeKey) })
+				chat.Composer(t, hint, func() { w.attachPicked(t) }, w.takeKey)
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
@@ -715,18 +757,21 @@ func (w *Window) capsule(most func() s.Length) {
 		}
 		return locales.MenuShowInspector()
 	}
+	type stand struct {
+		inbox, whale, more bool
+	}
 	still.Children(func() {
-		ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
-			inbox, more := on[0], on[1]
+		ui.DynamicOn(func() stand { return stand{w.at.Get() == inbox, w.at.Get() > 0, w.hasMore()} }, func(at stand) {
 			switch {
-			case inbox:
+			case at.inbox:
 				shape(ui.Row()).Children(func() {
 					inside(func() {
 						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
 						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 					})
 				})
-			case !more:
+			case !at.whale: // 空白页上还没有谁
+			case !at.more:
 				shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
 			default:
 				b := shape(ui.ButtonBase().Label(func() string { return kit.Say(k().Name, w.doing(k()), verb()) }).
@@ -788,12 +833,9 @@ func (w *Window) askDelete(k whales.Whale) {
 	w.asking.Set(true)
 }
 
-// overlays 是浮在窗口上的：起名字、删鲸鱼、搜索和跳转。
+// overlays 是浮在窗口上的：编辑鲸鱼、删鲸鱼、搜索和跳转。
 func (w *Window) overlays() {
-	whales.NameDialog(w.naming, w.Roster, func(id int64) {
-		w.Roster.All.Set(w.sv.Whales.Whales())
-		w.Go(id)
-	})
+	whales.EditDialog(w.editing, w.Roster)
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
 	w.chores.Dialogs()
 	w.drafts.Dialogs()
@@ -838,7 +880,7 @@ func (w *Window) drop(k whales.Whale) {
 				kit.Tell(locales.WindowDeleteFailed(k.Name), err)
 				return
 			}
-			w.Roster.All.Set(w.sv.Whales.Whales())
+			w.Roster.Refresh()
 			if first := w.Roster.All.Peek()[0].ID; w.at.Peek() == k.ID {
 				w.whale.Set(first)
 				w.Go(first)

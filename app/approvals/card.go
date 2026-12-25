@@ -80,9 +80,11 @@ func request(r Request, desk Desk, still func()) {
 // about 是这张审批在数标记时叫什么。
 func about(r Request) string { return "request " + strconv.FormatInt(r.ID, 10) }
 
-// sign 说这张审批主要是要动什么：文件、命令，还是看不到。
+// sign 说这张审批主要是要动什么：一头新鲸鱼、文件、命令，还是看不到。
 func sign(r Request) string {
 	switch {
+	case r.NewWhale:
+		return "plus"
 	case r.Opaque:
 		return "eye.slash"
 	case len(r.Changes) > 0:

@@ -57,7 +57,7 @@ func (d *desk) back()  { d.ui.Key(ui.Cmd, ui.Key1); d.pass(time.Second) }
 
 func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.hands(id, "整理发票", func(t *enginetest.Turn) {
 			t.Ours("task_progress", map[string]any{"task_id": t.Task(), "note": "在看第 3 张"})
 			t.Spend(9_000, 1_000, 10_000, 100_000)
@@ -103,7 +103,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 
 func TestWindowStopsATask(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.hands(id, "整理照片", func(t *enginetest.Turn) {
 			t.Use("bash", `{"command":"mv a b"}`, "")
 			t.Hang()
@@ -120,7 +120,7 @@ func TestWindowStopsATask(t *testing.T) {
 
 func TestWindowTaskAtItsLimit(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.must(d.sv.Spending.SetLimits(spending.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
 		d.hands(id, "翻译", func(t *enginetest.Turn) {
 			t.Call("bash", `{"command":"sleep 99"}`)
@@ -136,7 +136,7 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 // 例行任务：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
 func TestWindowRoutines(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.say("你好") // 一句话没说过的对话不显示右栏
 		made, err := d.sv.Routines.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 		d.must(err)
@@ -204,14 +204,12 @@ func TestWindowRoutines(t *testing.T) {
 // 交接两边都看得见：问的那边和干活的那边。
 func TestWindowHandover(t *testing.T) {
 	window(t, func(d *desk) {
-		one := d.create("小鲸")
-		d.ui.Key(ui.Cmd, ui.KeyN)
-		d.pass(time.Second)
-		two := d.create("账房")
+		one := d.main()
+		two := d.begin("每月对账")
 		d.back()
 		d.Dsh.Play(one, func(t *enginetest.Turn) {
 			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "对一下 12 月的账"})
-			t.Say("问了账房")
+			t.Say("问了每月对账")
 		})
 		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("对上了") })
 		d.say("对账")
@@ -223,21 +221,21 @@ func TestWindowHandover(t *testing.T) {
 		d.pass(time.Second)
 		d.shows("对一下 12 月的账")
 		d.shows("对上了")
-		d.hides("问了账房")
+		d.hides("问了每月对账")
 	})
 }
 
 // 要文件夹和提议新鲸鱼都问你，拒绝了就没有，点头了才有。
 func TestWindowNothingNewWithoutYou(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		dir, err := filepath.EvalSymlinks(t.TempDir())
 		d.must(err)
 		folder := func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
 		}
 		whale := func(t *enginetest.Turn) {
-			t.Ours("whale_propose", map[string]any{"name": "账房", "duty": "管账", "message": "管账"})
+			t.Ours("whale_propose", map[string]any{"name": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
 		}
 		for _, c := range []struct {
 			ask             enginetest.Scene
@@ -258,14 +256,14 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 				t.Errorf("点了%s，文件夹 %d 个，鲸鱼 %d 头，应当是 %d 和 %d", c.press, f, w, c.folders, c.whales)
 			}
 		}
-		d.shows("账房")
+		d.shows("跟每月对账说") // 点头以后人就在它那里
 	})
 }
 
 // 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那件长活的卡片。
 func TestWindowAndNotifications(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.back()
 		ask := func() []engine.Notification {
 			d.Notifications()
@@ -319,7 +317,7 @@ func unseen(d *desk, whale int64) []engine.Notification {
 // 长活交上来的文件，右栏里有，点得开。
 func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
-		id := d.create("小鲸")
+		id := d.main()
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
 			var paths []string
 			for _, name := range []string{"发票.md", "汇总.csv"} {

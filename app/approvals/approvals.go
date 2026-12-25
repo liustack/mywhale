@@ -41,7 +41,9 @@ type Request struct {
 	Again bool
 	// Skill 是一份技能草稿的号，别的审批是 0。要改了字再收下，去 skills.Library 的 Accept。
 	Skill int64
-	At    time.Time
+	// NewWhale 是提议把一件事交给一头新鲸鱼。
+	NewWhale bool
+	At       time.Time
 }
 
 // Option 是提问里的一个选项。
@@ -70,6 +72,9 @@ type Desk interface {
 	// Approve 批准一张，作废了还能再批准的也行。
 	Approve(id int64) error
 	Deny(id int64) error
+	// Proposed 是同意了一张「交给一头新鲸鱼」以后建出来的那头。Approve 返回时它已经在了，
+	// 该对它说的话已经是它的草稿。不是这种卡片，或者它后来删了，就是 0。
+	Proposed(id int64) (whale int64)
 	// Answer 回答一个提问：选了第几个，自己写了什么。只能选一个的给了几个就不收。
 	Answer(id int64, picked []int, reply string) error
 }

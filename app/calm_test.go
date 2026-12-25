@@ -35,7 +35,7 @@ func TestNothingShoutsMoreThanItNeedsTo(t *testing.T) {
 				t.Run(name, func(t *testing.T) {
 					world := make(func() time.Time { return noon }, 0)
 					tt := sc.show(t, world)
-					due := waiting(world, sc)
+					due := waiting(world, sc) + sc.due
 					if sc.own {
 						due++
 					}

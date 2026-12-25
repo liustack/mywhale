@@ -37,7 +37,7 @@ func (l *Live) readPod() error {
 	for _, w := range all {
 		v := whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
-			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names),
+			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
 		if w.Hidden {
@@ -109,32 +109,6 @@ func rank(w whales.Whale) int {
 		return 1
 	}
 	return 0
-}
-
-func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
-	done, err := p.l.work.begin()
-	if err != nil {
-		return whales.Whale{}, err
-	}
-	defer done()
-	n := engine.NewWhale{Name: name, Duty: duty}
-	if look != (whales.Look{}) { // 没给就由引擎定
-		n.Look = engine.Look{Version: int(avatar.V2), Seed: look.Seed, Sea: string(look.Sea)}
-	}
-	made, err := p.l.eng.CreateWhale(p.l.ctx, n)
-	if err != nil && made.ID == 0 {
-		return whales.Whale{}, plain(err)
-	}
-	if err != nil {
-		p.l.faults.tell(plain(err)) // 鲸鱼有了，只是 dsh 那边没换上新配置
-	}
-	p.l.now(dirt{pod: true})
-	for _, w := range p.Whales() {
-		if w.ID == made.ID {
-			return w, nil
-		}
-	}
-	return whales.Whale{}, &saying{locales.ErrorCreatedUnread}
 }
 
 func (p pod) update(id int64, u engine.WhaleUpdate) error {

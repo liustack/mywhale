@@ -83,6 +83,7 @@ var solid = map[string]string{
 	"pencil.line":         "pencil.circle.fill",
 	"terminal":            "apple.terminal.circle.fill",
 	"eye.slash":           "eye.slash.circle.fill",
+	"plus":                "plus.circle.fill",
 	Skill:                 "book.closed.circle.fill",
 	Stuck:                 "hourglass.circle.fill",
 }

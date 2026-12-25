@@ -228,7 +228,6 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.Advance(time.Second)
 		d.Type("周报")
 	})
-	screens["whale-new"] = at(fake.Main, command("new"))
 	screens["whale-edit"] = at(fake.Release, command("rename"))
 	screens["leaf-files"] = at(fake.Main, command("files"))
 	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })

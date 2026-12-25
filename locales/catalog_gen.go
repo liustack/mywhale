@@ -1861,6 +1861,24 @@ func (msgs Messages) WindowDrop(name string) string {
 	return Catalog.Format(msgs.locale, "windowDrop", map[string]any{"name": name})
 }
 
+// WindowDropNew says "Drop to attach"
+// in the language the app shows.
+//
+// Shown over the empty page where a new whale starts while files are
+// dragged over it
+func WindowDropNew() string {
+	return Catalog.Say("windowDropNew", nil)
+}
+
+// WindowDropNew says "Drop to attach"
+// in the language of msgs.
+//
+// Shown over the empty page where a new whale starts while files are
+// dragged over it
+func (msgs Messages) WindowDropNew() string {
+	return Catalog.Format(msgs.locale, "windowDropNew", nil)
+}
+
 // WindowDropRefused says "{count, plural, one {# item can’t be added} other {# items can’t be added}}"
 // in the language the app shows.
 //
@@ -2371,22 +2389,6 @@ func InspectorJobEdit() string {
 // Shows on hover beside what the whale takes care of.
 func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
-}
-
-// HelloNoJob says "Tell it what to take care of from now on"
-// in the language the app shows.
-//
-// In the empty chat of a whale that takes care of nothing yet.
-func HelloNoJob() string {
-	return Catalog.Say("helloNoJob", nil)
-}
-
-// HelloNoJob says "Tell it what to take care of from now on"
-// in the language of msgs.
-//
-// In the empty chat of a whale that takes care of nothing yet.
-func (msgs Messages) HelloNoJob() string {
-	return Catalog.Format(msgs.locale, "helloNoJob", nil)
 }
 
 // HelloSuggestions says "Things you could say first"
@@ -3101,54 +3103,6 @@ func (msgs Messages) WhaleNotMoved() string {
 	return Catalog.Format(msgs.locale, "whaleNotMoved", nil)
 }
 
-// WhaleNew says "New Whale"
-// in the language the app shows.
-//
-// Title of the dialog that makes a whale.
-func WhaleNew() string {
-	return Catalog.Say("whaleNew", nil)
-}
-
-// WhaleNew says "New Whale"
-// in the language of msgs.
-//
-// Title of the dialog that makes a whale.
-func (msgs Messages) WhaleNew() string {
-	return Catalog.Format(msgs.locale, "whaleNew", nil)
-}
-
-// WhaleAskName says "What’s its name?"
-// in the language the app shows.
-//
-// Question over the name field.
-func WhaleAskName() string {
-	return Catalog.Say("whaleAskName", nil)
-}
-
-// WhaleAskName says "What’s its name?"
-// in the language of msgs.
-//
-// Question over the name field.
-func (msgs Messages) WhaleAskName() string {
-	return Catalog.Format(msgs.locale, "whaleAskName", nil)
-}
-
-// WhaleAskJob says "What does it take care of?"
-// in the language the app shows.
-//
-// Question over the field for what a new whale takes care of.
-func WhaleAskJob() string {
-	return Catalog.Say("whaleAskJob", nil)
-}
-
-// WhaleAskJob says "What does it take care of?"
-// in the language of msgs.
-//
-// Question over the field for what a new whale takes care of.
-func (msgs Messages) WhaleAskJob() string {
-	return Catalog.Format(msgs.locale, "whaleAskJob", nil)
-}
-
 // WhaleJob says "Takes care of"
 // in the language the app shows.
 //
@@ -3165,22 +3119,6 @@ func WhaleJob() string {
 // one.
 func (msgs Messages) WhaleJob() string {
 	return Catalog.Format(msgs.locale, "whaleJob", nil)
-}
-
-// WhaleAskJobHint says "You can leave this for later"
-// in the language the app shows.
-//
-// Placeholder of that field.
-func WhaleAskJobHint() string {
-	return Catalog.Say("whaleAskJobHint", nil)
-}
-
-// WhaleAskJobHint says "You can leave this for later"
-// in the language of msgs.
-//
-// Placeholder of that field.
-func (msgs Messages) WhaleAskJobHint() string {
-	return Catalog.Format(msgs.locale, "whaleAskJobHint", nil)
 }
 
 // WhaleNameless says "Whale without a name"
@@ -10767,7 +10705,7 @@ func (msgs Messages) ApprovalFolderNote() string {
 	return Catalog.Format(msgs.locale, "approvalFolderNote", nil)
 }
 
-// ApprovalNewWhale says "Make a new whale: {name}"
+// ApprovalNewWhale says "Give this to a new whale: {name}"
 // in the language the app shows.
 //
 // Title of a card.
@@ -10775,7 +10713,7 @@ func ApprovalNewWhale(name string) string {
 	return Catalog.Say("approvalNewWhale", map[string]any{"name": name})
 }
 
-// ApprovalNewWhale says "Make a new whale: {name}"
+// ApprovalNewWhale says "Give this to a new whale: {name}"
 // in the language of msgs.
 //
 // Title of a card.
@@ -18235,22 +18173,6 @@ func (msgs Messages) ErrorHarnessFirst() string {
 	return Catalog.Format(msgs.locale, "errorHarnessFirst", nil)
 }
 
-// ErrorCreatedUnread says "It was made, but can’t be read."
-// in the language the app shows.
-//
-// Making a whale.
-func ErrorCreatedUnread() string {
-	return Catalog.Say("errorCreatedUnread", nil)
-}
-
-// ErrorCreatedUnread says "It was made, but can’t be read."
-// in the language of msgs.
-//
-// Making a whale.
-func (msgs Messages) ErrorCreatedUnread() string {
-	return Catalog.Format(msgs.locale, "errorCreatedUnread", nil)
-}
-
 // ErrorFileGone says "The file is gone. It may have been moved or deleted."
 // in the language the app shows.
 //
@@ -18987,6 +18909,56 @@ func OneThingFirstName() string {
 // time. It takes on anything.
 func (msgs Messages) OneThingFirstName() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
+}
+
+// OneThingAsk says "What should this whale take care of?"
+// in the language the app shows.
+//
+// The large question on the empty page where a new whale starts
+func OneThingAsk() string {
+	return Catalog.Say("oneThingAsk", nil)
+}
+
+// OneThingAsk says "What should this whale take care of?"
+// in the language of msgs.
+//
+// The large question on the empty page where a new whale starts
+func (msgs Messages) OneThingAsk() string {
+	return Catalog.Format(msgs.locale, "oneThingAsk", nil)
+}
+
+// OneThingHint says "Describe it"
+// in the language the app shows.
+//
+// Placeholder of the message field on the empty page where a new whale
+// starts, below oneThingAsk
+func OneThingHint() string {
+	return Catalog.Say("oneThingHint", nil)
+}
+
+// OneThingHint says "Describe it"
+// in the language of msgs.
+//
+// Placeholder of the message field on the empty page where a new whale
+// starts, below oneThingAsk
+func (msgs Messages) OneThingHint() string {
+	return Catalog.Format(msgs.locale, "oneThingHint", nil)
+}
+
+// OneThingAnything says "Anything"
+// in the language the app shows.
+//
+// What the first whale takes care of, under the heading Takes Care Of
+func OneThingAnything() string {
+	return Catalog.Say("oneThingAnything", nil)
+}
+
+// OneThingAnything says "Anything"
+// in the language of msgs.
+//
+// What the first whale takes care of, under the heading Takes Care Of
+func (msgs Messages) OneThingAnything() string {
+	return Catalog.Format(msgs.locale, "oneThingAnything", nil)
 }
 
 // OneThingNameTooLong says "That name is too long"

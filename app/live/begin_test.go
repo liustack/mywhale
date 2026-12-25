@@ -20,7 +20,7 @@ func TestBeginningAWhaleWithASentence(t *testing.T) {
 			t.Fatal(err)
 		}
 		d := chat.Draft{Text: "排一下行程", Attachments: []chat.Attachment{{Name: "预算.txt", Path: was}}}
-		id, err := r.live.Begin(d)
+		id, err := r.sv.Conversations.Begin(d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +42,7 @@ func TestBeginningAWhaleWithASentence(t *testing.T) {
 			t.Errorf("它答了以后，对话里是 %+v", now)
 		}
 		// 同样的话再说一遍是另一头。
-		again, err := r.live.Begin(d)
+		again, err := r.sv.Conversations.Begin(d)
 		if err != nil || again == id {
 			t.Errorf("再说一遍得到第 %d 头，%v", again, err)
 		}
@@ -53,10 +53,10 @@ func TestASentenceThatCannotBeginAWhale(t *testing.T) {
 	run(t, func(r *rig) {
 		r.NewWhale("小鲸", "")
 		gone := chat.Draft{Text: "看看", Attachments: []chat.Attachment{{Name: "没了.txt", Path: filepath.Join(t.TempDir(), "没了.txt")}}}
-		if _, err := r.live.Begin(gone); err == nil || !strings.Contains(err.Error(), "没了.txt") {
+		if _, err := r.sv.Conversations.Begin(gone); err == nil || !strings.Contains(err.Error(), "没了.txt") {
 			t.Errorf("文件没了，说的是 %v", err)
 		}
-		if _, err := r.live.Begin(chat.Draft{Text: " "}); err == nil {
+		if _, err := r.sv.Conversations.Begin(chat.Draft{Text: " "}); err == nil {
 			t.Error("空的也建了")
 		}
 		if n := len(r.sv.Whales.Whales()); n != 1 {
@@ -71,7 +71,7 @@ func TestASentenceThatCannotBeginAWhale(t *testing.T) {
 func TestAWhaleSaysThatItNamedItself(t *testing.T) {
 	run(t, func(r *rig) {
 		r.NewWhale("小鲸", "")
-		id, err := r.live.Begin(chat.Draft{Text: "排一下三月底去东京的五天行程"})
+		id, err := r.sv.Conversations.Begin(chat.Draft{Text: "排一下三月底去东京的五天行程"})
 		if err != nil {
 			t.Fatal(err)
 		}

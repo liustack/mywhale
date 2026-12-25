@@ -48,7 +48,7 @@ func (w *World) seed(history int) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 
 	w.enlist([]whales.Whale{
-		{ID: Main, Name: "小鲸", Duty: "什么事都行", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
+		{ID: Main, Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
 		{ID: Release, Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
 		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},

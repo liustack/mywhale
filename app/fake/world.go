@@ -45,16 +45,18 @@ type World struct {
 	tasks    []tasks.Task
 	memories map[int64][]memories.Memory
 	forgot   map[int64]forgotten
-	routines map[int64][]routines.Routine
-	runs     map[int64][]routines.Run // 新的在前
-	files    map[int64][]artifacts.File
-	folders  []folders.Folder
-	limits   spending.Limits
-	muted    map[notices.Kind]bool
-	problem  health.Problem
-	step     int
-	later    []timer
-	// refuse 让下一次 Send 发不出去，演示「没发出去」。
+	// proposals 是小鲸提议新开的，按卡片的号。
+	proposals map[int64]*proposal
+	routines  map[int64][]routines.Routine
+	runs      map[int64][]routines.Run // 新的在前
+	files     map[int64][]artifacts.File
+	folders   []folders.Folder
+	limits    spending.Limits
+	muted     map[notices.Kind]bool
+	problem   health.Problem
+	step      int
+	later     []timer
+	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
 	refuse bool
 	opened []int64 // 打开过的产物
 
@@ -96,12 +98,12 @@ func New(now func() time.Time, history int) *World {
 	return w
 }
 
-// Empty 是第一次打开的样子，一头鲸鱼都没有。
-func Empty(now func() time.Time) *World {
+// Nobody 是第一次打开、引擎还没起来的那一会儿，一头鲸鱼都没有。
+func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
-		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
+		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
@@ -392,18 +394,6 @@ func (p pod) Whales() []whales.Whale {
 
 func (p pod) Watch(fn func()) func() { return p.w.watch(fn) }
 
-func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
-	if strings.TrimSpace(name) == "" {
-		return whales.Whale{}, errors.New("fake: empty name")
-	}
-	p.w.mu.Lock()
-	k := whales.Whale{ID: p.w.id(), Name: name, Look: look, Duty: duty, State: whales.Idle, LastAt: p.w.now()}
-	p.w.whales = append(p.w.whales, k)
-	p.w.mu.Unlock()
-	p.w.changed()
-	return k, nil
-}
-
 func (p pod) edit(id int64, fn func(k *whales.Whale)) error {
 	p.w.mu.Lock()
 	k := p.w.whale(id)
@@ -679,8 +669,11 @@ func (d desk) draftOn(id int64) (draft int64) {
 	return draft
 }
 
-func (d desk) Approve(id int64) error { return d.decide(id, approvals.Approved) }
-func (d desk) Deny(id int64) error    { return d.decide(id, approvals.Denied) }
+func (d desk) Approve(id int64) error {
+	d.w.accept(id)
+	return d.decide(id, approvals.Approved)
+}
+func (d desk) Deny(id int64) error { return d.decide(id, approvals.Denied) }
 
 func (d desk) Answer(id int64, picked []int, text string) error {
 	var refused error

@@ -28,6 +28,9 @@ type Roster struct {
 	Leaving *ui.Signal[map[int64]bool]
 }
 
+// Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。
+func (r *Roster) Refresh() { r.All.Set(r.Pod.Whales()) }
+
 // Find 找一头鲸鱼，绑定里读会跟着变。没有就是零值。
 func (r *Roster) Find(id int64) Whale { return find(r.All.Get(), id) }
 
@@ -51,7 +54,7 @@ func (k Whale) Line() string {
 	case k.Last != "":
 		return k.Last
 	}
-	return k.Duty
+	return k.Job()
 }
 
 // Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，近况。
@@ -149,18 +152,9 @@ func (r *Roster) arrange(ids []int64) {
 		ids[i] = k.ID
 	}
 	if err := r.Pod.Reorder(ids); err != nil {
-		r.All.Set(r.Pod.Whales())
+		r.Refresh()
 		kit.Tell(locales.WhaleNotMoved(), err)
 	}
-}
-
-// Looks 是现有鲸鱼的长相，新的一头避开它们的底色。
-func (r *Roster) Looks() []Look {
-	var out []Look
-	for _, k := range r.All.Get() {
-		out = append(out, k.Look)
-	}
-	return out
 }
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
