@@ -948,10 +948,13 @@ func TestBrowserWithoutChromeHasAWayOut(t *testing.T) {
 // 系统太旧，操作电脑的开关都灰着，并说要多新。够新就写明权限给谁。
 func TestComputerSaysWhoGetsTheRights(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneComputer, h: 1000})
-	for _, want := range []string{"给「DSH Computer Use」，不是给 mywhale", "这里查不到你给没给。没给的话它动手会失败，会在对话里告诉你。", "答应了一个应用，里面的每一步都不再问"} {
+	for _, want := range []string{"给「DSH Computer Use」，不是给 mywhale", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
 		if !d.HasText(want) {
 			t.Errorf("没说「%s」", want)
 		}
+	}
+	if first, last := d.text(t, "答应一个应用，就是答应它在里面做任何事"), d.text(t, "它看得到你的屏幕，能点、能打字"); first.Y > last.Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
+		t.Error("后果最重的那条应当排第一")
 	}
 	for _, on := range []string{"打开", "关掉"} { // 关掉也要等，换上之前它还动得了
 		d.do(t, "小鲸")
@@ -1025,15 +1028,15 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 		}
 		return nil
 	}
-	d.do(t, "交出文件夹…")
+	d.do(t, "添加文件夹…")
 	for deadline := time.Now().Add(5 * time.Second); whales("/Users/you/甲") == nil && time.Now().Before(deadline); {
 		d.Frame()
 	}
 	at := ui.Point{X: 500, Y: 400}
 	d.DragFiles(at)
 	d.Advance(settle)
-	if !d.HasText("放开就交给所有鲸鱼") {
-		t.Error("拖到上面，没说会交给所有鲸鱼")
+	if !d.HasText("放开就添加，每头鲸鱼都能改") {
+		t.Error("拖到上面，没说每头鲸鱼都能改")
 	}
 	d.DropFiles(at, "/Users/you/乙")
 	d.Advance(settle)
@@ -1044,9 +1047,9 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 	}
 	const paper = "/Volumes/Archive/论文"
 	was := whales(paper)
-	d.do(t, "收回 论文")
+	d.do(t, "移除 论文")
 	if whales(paper) != nil {
-		t.Error("没收回")
+		t.Error("没移除")
 	}
 	d.do(t, "撤销")
 	if got := whales(paper); !slices.Equal(got, was) {

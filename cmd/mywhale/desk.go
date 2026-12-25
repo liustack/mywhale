@@ -186,7 +186,7 @@ func (d *desk) newPrefs() *app.Settings {
 	}
 	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: "添加"}) }
 	v.PickFolders = func() []string {
-		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "交给鲸鱼"})
+		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "添加"})
 	}
 	v.Fit = d.fit
 	v.Title = func(title string) {
