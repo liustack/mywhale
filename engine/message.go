@@ -285,7 +285,10 @@ func rawArgs(s string) json.RawMessage {
 }
 
 // summary is the part of a call that says most, on one line.
-func summary(args json.RawMessage) string {
+func summary(args json.RawMessage) string { return cut(gist(args), 200) }
+
+// gist is that part in full length.
+func gist(args json.RawMessage) string {
 	var a map[string]any
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -294,7 +297,7 @@ func summary(args json.RawMessage) string {
 		switch v := a[key].(type) {
 		case string:
 			if v != "" {
-				return cut(oneLine(v), 200)
+				return oneLine(v)
 			}
 		case float64:
 			b, _ := json.Marshal(v)

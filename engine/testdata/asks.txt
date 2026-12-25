@@ -1,0 +1,12 @@
+bash rm -r build. 清理
+write 周报.md. 写周报
+edit /a/b.go
+apply_patch Update File: a.go, Delete File: b c.go. 改两处
+bash, with arguments the app could not read. 清理
+whale_propose name: 阿白, duty: 管账, message: 管账
+folder_request /a/发票. 发票在那里
+skill_draft draft_id: 3, improves: 2, title: 周报, name: weekly-report, description: 写周报时用, body: 先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。先列要点。…, files: (a list of 1)
+mcp__ledger__write of "账本", to: 阿白, amount: 5.50, paid: true, note: null, lines: (a list of 2), more: (a group of 1)
+mcp__ledger__write of "账本", with no arguments
+mcp__ledger__write of "账本", a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, and 2 more
+支持到 什么时候？

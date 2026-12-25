@@ -302,7 +302,7 @@ stateDiagram-v2
 
 **换一个新会话**只在这些时候：应用的工具或给所有鲸鱼的规矩变了（更新应用才会），换了主鲸鱼，恢复会话失败，连着 3 个回合出错，用户点「理清思路」，会话用满 14 天而且正闲着。回合进行中和有待审批时不换。换之前同样做整理，整理失败也照样换，用数据库里的原话兜底。
 
-**没做完的事**不靠摘要：在跑的后台任务、例行任务、待审批、待回答，都是数据库里的记录，每次都从库里读出来带给新会话。
+**没做完的事**不靠摘要：在跑的后台任务、例行任务、待审批、待回答，都是数据库里的记录，每次都从库里读出来带给新会话。等你批准的每一张都写明要做什么（`engine/gist.go`）：命令、文件，或者别的工具的参数，一项最多 80 个字，一张最多一千字，最多列 20 件。看着像密码和密钥的不写进去，成列的数据只写有几项。
 
 ## 记忆怎么流转
 
@@ -570,7 +570,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以自己认。命
 | 想找 | 看哪里 |
 | --- | --- |
 | 一头鲸鱼的对话怎么一步步走 | `engine/conversation.go`（排队、发话），`engine/turn.go`（一个回合里的事），`engine/stop.go`（叫停） |
-| 给模型看的每一句话 | `engine/prompt.go`，逐字钉在 `engine/testdata` |
+| 给模型看的每一句话 | `engine/prompt.go`，等你批准的卡片怎么说给它听在 `engine/gist.go`，逐字钉在 `engine/testdata` |
 | 工具的名字、说明、参数 | `tools/*.go`，全文钉在 `tools/testdata/surface.json` |
 | 工具背后做了什么 | `engine` 里挂在 `backend` 上的方法，按业务分在 `matter.go` `handoff.go` `requests.go` `files.go` `tasks.go` `routines.go` `skills.go` 等 |
 | 新建、起名、归档 | `engine/begin.go`，`engine/matter.go` 和 `whale/matter.go`，`engine/wrapup.go` |

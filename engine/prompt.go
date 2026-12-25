@@ -184,6 +184,13 @@ type Note struct {
 	Correction bool
 }
 
+// maxOpen is how many unfinished things are listed, and openText how many
+// characters are given of each.
+const (
+	maxOpen  = 20
+	openText = 1000
+)
+
 // maxChanges is how many changed memories are listed one by one.
 const maxChanges = 20
 
@@ -210,8 +217,11 @@ func NoteText(n Note, loc *time.Location) string {
 		if len(n.Open) > 0 {
 			var b strings.Builder
 			b.WriteString("Still open, from the app's own records:")
-			for _, o := range n.Open {
-				fmt.Fprintf(&b, "\n- waiting for %s: %s", o.Kind, oneLine(o.Text))
+			for _, o := range n.Open[:min(len(n.Open), maxOpen)] {
+				fmt.Fprintf(&b, "\n- waiting for %s: %s", o.Kind, cut(oneLine(o.Text), openText))
+			}
+			if more := len(n.Open) - maxOpen; more > 0 {
+				fmt.Fprintf(&b, "\n- %d more are left out here, and are in the app", more)
 			}
 			add("%s", b.String())
 		}
