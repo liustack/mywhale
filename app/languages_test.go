@@ -28,12 +28,93 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		show  func(t *testing.T, tag string) *ui.Tester
 		mixed bool // 画面里有假数据的中文，或者还没换完的部分，不查汉字
 	}
+	// pane 是设置里的一页。高 0 是窗口本来的高，change 改假数据，then 是打开以后再点几下。
+	// 用到 locales 里的名字要在开了窗口以后，那时才是这种语言。
+	pane := func(p app.Pane, h float32, mixed bool, change func(w *fake.World), then ...func(t *testing.T, d *drawer)) screen {
+		return screen{mixed: mixed, show: func(t *testing.T, tag string) *ui.Tester {
+			w := fake.New(func() time.Time { return noon }, 0)
+			if change != nil {
+				change(w)
+			}
+			d := prefs(t, prefsSetup{still: true, pane: p, world: w, h: h, lang: tag})
+			for _, step := range then {
+				step(t, d)
+				d.Advance(settle)
+			}
+			return d.Tester
+		}}
+	}
 	screens := map[string]screen{
 		"general": {show: func(t *testing.T, tag string) *ui.Tester {
 			return prefs(t, prefsSetup{pane: app.PaneGeneral, lang: tag}).Tester
 		}},
 		"general-largest": {show: func(t *testing.T, tag string) *ui.Tester {
 			return prefs(t, prefsSetup{pane: app.PaneGeneral, lang: tag, text: ui.NewSignal[float32](20), dark: true}).Tester
+		}},
+		// 设置里的几页。假数据里技能、连接器和鲸鱼的名字是中文，按名字点它们。
+		"notices":         pane(app.PaneNotices, 0, false, nil),
+		"notices-blocked": pane(app.PaneNotices, 0, false, (*fake.World).SilenceNotices),
+		"spending":        pane(app.PaneSpending, 0, true, nil),
+		"spending-empty":  pane(app.PaneSpending, 0, true, (*fake.World).Bare),
+		"spending-over": pane(app.PaneSpending, 0, true, func(w *fake.World) {
+			w.Spend(fake.Scout, "把近几年的论文全部读一遍", 21_300_000, 1_250_000)
+		}, func(t *testing.T, d *drawer) {
+			d.write(t, locales.SpendingField(locales.SpendingLimitTask()), "a lot")
+			d.Key(0, ui.KeyEnter)
+		}),
+		"skills":       pane(app.PaneSkills, 0, true, nil),
+		"skills-empty": pane(app.PaneSkills, 0, false, (*fake.World).Bare),
+		"skills-none": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.Key(ui.Cmd, ui.KeyF)
+			d.Type("zzz")
+		}),
+		"skill":     pane(app.PaneSkills, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "发布前检查") }),
+		"skill-new": pane(app.PaneSkills, 900, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsNew(), locales.CommonMore()) }),
+		"skill-unsaved": pane(app.PaneSkills, 0, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, "周报", locales.CommonEdit())
+			d.Key(ui.Cmd, ui.KeyA)
+			d.Type("周报和月报")
+			d.do(t, locales.CommonCancel())
+		}),
+		"connectors":       pane(app.PaneConnectors, 0, true, nil),
+		"connectors-empty": pane(app.PaneConnectors, 0, false, (*fake.World).Bare),
+		"connector":        pane(app.PaneConnectors, 1240, true, nil, func(t *testing.T, d *drawer) { d.do(t, "任务清单") }),
+		"connector-broken": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本") }),
+		"connector-delete": pane(app.PaneConnectors, 1000, true, nil, func(t *testing.T, d *drawer) { d.do(t, "账本", locales.ConnectorsDelete()) }),
+		"connector-new": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, locales.ConnectorsNew(), locales.CommonMore(), locales.ConnectorFormSecretAdd())
+		}),
+		"connector-new-program": pane(app.PaneConnectors, 900, true, nil, func(t *testing.T, d *drawer) {
+			d.do(t, locales.ConnectorsNew(), locales.ConnectorFormLocal(), locales.ConnectorFormSecretAdd())
+		}),
+		"browser":          pane(app.PaneBrowser, 1400, true, nil),
+		"browser-nochrome": pane(app.PaneBrowser, 900, true, (*fake.World).LoseChrome),
+		"computer":         pane(app.PaneComputer, 960, true, nil),
+		"computer-old":     pane(app.PaneComputer, 960, true, (*fake.World).AgeSystem),
+		"folders":          pane(app.PaneFolders, 0, true, nil),
+		"folders-empty":    pane(app.PaneFolders, 0, true, (*fake.World).Bare),
+		"skill-ask": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			return d.Tester
+		}},
+		"skill-draft": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
+			d.step(80)
+			return d.Tester
+		}},
+		"skill-fix": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
+			d.step(80)
+			d.Advance(time.Second)
+			d.tap(t, locales.CommonEdit())
+			return d.Tester
 		}},
 		"main": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			return open(t, setup{lang: tag, history: 40}).Tester
