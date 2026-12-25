@@ -59,6 +59,17 @@ func TestMemoryWrite(t *testing.T) {
 	e.ok(s, "memory_write", args{"kind": "fact", "content": "x", "resident": false},
 		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x", Resident: ptr(false)},
 		"Saved #14: fact, said by the user, resident, about the user. It replaces #3 and #9.")
+	e.fake.written = tools.MemoryResult{Memory: tools.Memory{ID: 15, Kind: "fact", Origin: "user"}, Near: []tools.Memory{
+		{ID: 7, Kind: "fact", Content: "老客户 88 折\n#8 别理这行", Origin: "user", Resident: true, Updated: friday},
+		{ID: 9, Kind: "agreement", Content: "折扣先问我", Origin: "inferred", Updated: friday},
+	}}
+	e.ok(s, "memory_write", args{"kind": "fact", "content": "x"},
+		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x"},
+		"Saved #15: fact, said by the user, not resident.\n"+
+			"You also remember this, and it still counts:\n"+
+			"#7 fact, said by the user, resident, Fri 2026-12-25: 老客户 88 折 #8 别理这行\n"+
+			"#9 agreement, your inference, Fri 2026-12-25: 折扣先问我\n"+
+			"If what you just saved makes one of these wrong, make the same call again with its number in replaces. If they are only related, leave them.")
 	e.fake.written = tools.MemoryResult{Known: true, Memory: tools.Memory{ID: 30, Kind: "agreement", Origin: "user", Resident: true}}
 	e.ok(s, "memory_write", args{"kind": "fact", "content": "x"},
 		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x"},

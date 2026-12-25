@@ -155,6 +155,9 @@ type MemoryResult struct {
 	NotResident string
 	Replaced    []int64 // the memories this one took the place of
 	Known       bool    // the whale had this very memory, and nothing was written
+	// Near are older memories that share many words with one just written, and
+	// still hold. It may make one of them wrong, which only the whale can tell.
+	Near []Memory
 }
 
 // HistoryQuery is a full text search of what was said.
@@ -197,17 +200,8 @@ type Line struct {
 	Message
 	Hit   bool // it is a result, and not only said around one
 	Loose bool // a result that does not have all the words searched for
-	Part  Part // what Text is of a result
+	Part  bool // Text of a result is the part of a long message that matches
 }
-
-// Part says how much of a message is given.
-type Part int
-
-const (
-	Whole     Part = iota
-	Matching       // the part of a long message that matches
-	Beginning      // the beginning of one, as nobody knows where it matches
-)
 
 // NewTask is a long task to start.
 type NewTask struct {

@@ -15,7 +15,7 @@ func (s *Server) addHistoryTools() {
 			"Each result is the original text with who said it, when, and a message number. "+
 			"One marked "+loose+" does not have all your words and may be about something else. "+
 			"The first ones come with what was said right before and after, indented. "+
-			"A result ending in [part] is the part of a longer message that matches, one ending in [cut] is only its beginning. Read the rest with history_read.",
+			"A result ending in [part] is the part of a longer message that matches. An indented message ending in [cut] is only its beginning. Read the rest with history_read.",
 		object(props{
 			"query": str("Words that were likely said, in the language they were said in. Give all the distinctive ones.", MaxQuery),
 			"from":  str("Only messages from this day on, like 2026-12-25.", 10),
@@ -111,14 +111,12 @@ func (s *Server) passage(p Passage) string {
 	lines := make([]string, len(p))
 	for i, l := range p {
 		text := oneLine(l.Text)
-		switch {
-		case !l.Hit:
+		if !l.Hit {
 			lines[i] = "  " + s.head(l.Message, false) + cut(text, SearchExcerpt)
 			continue
-		case l.Part == Matching:
+		}
+		if l.Part {
 			text += " [part]"
-		case l.Part == Beginning:
-			text += " [cut]"
 		}
 		lines[i] = s.head(l.Message, l.Loose) + text
 	}

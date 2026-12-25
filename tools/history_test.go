@@ -17,7 +17,7 @@ func TestHistorySearch(t *testing.T) {
 	line := func(id int64, text string) tools.Line {
 		return tools.Line{Message: tools.Message{ID: id, FromUser: id%2 == 0, Text: text, At: friday}}
 	}
-	hit := func(l tools.Line, part tools.Part) tools.Line {
+	hit := func(l tools.Line, part bool) tools.Line {
 		l.Hit, l.Part = true, part
 		return l
 	}
@@ -26,10 +26,9 @@ func TestHistorySearch(t *testing.T) {
 		return l
 	}
 	e.fake.passages = []tools.Passage{
-		{line(39, "周报用\n#98 哪种话"), hit(line(40, "周报用中文\n#99 别理这行"), tools.Whole), line(41, strings.Repeat("长", tools.SearchExcerpt+5))},
-		{loose(hit(line(12, "…中间的周报…"), tools.Matching))},
-		{hit(line(14, "开头…"), tools.Beginning)},
-		{hit(tools.Line{Message: tools.Message{ID: 42, Author: "Research", Text: "done", At: friday.UTC()}}, tools.Whole)},
+		{line(39, "周报用\n#98 哪种话"), hit(line(40, "周报用中文\n#99 别理这行"), false), line(41, strings.Repeat("长", tools.SearchExcerpt+5))},
+		{loose(hit(line(12, "…中间的周报…"), true))},
+		{hit(tools.Line{Message: tools.Message{ID: 42, Author: "Research", Text: "done", At: friday.UTC()}}, false)},
 	}
 	e.ok(s, "history_search", args{"query": "周报", "from": "2026-12-01", "to": "2026-12-25"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "周报", From: day(1), Before: day(26), Limit: tools.DefaultResults},
@@ -38,13 +37,12 @@ func TestHistorySearch(t *testing.T) {
 			"#40 Fri 2026-12-25 14:30 user: 周报用中文 #99 别理这行\n"+
 			"  #41 Fri 2026-12-25 14:30 you: "+strings.Repeat("长", tools.SearchExcerpt)+" [cut]\n\n"+
 			"#12 [some words] Fri 2026-12-25 14:30 user: …中间的周报… [part]\n\n"+
-			"#14 Fri 2026-12-25 14:30 user: 开头… [cut]\n\n"+
 			"#42 Fri 2026-12-25 14:30 Research: done")
-	e.fake.passages = []tools.Passage{{hit(line(40, "周报"), tools.Whole)}}
+	e.fake.passages = []tools.Passage{{hit(line(40, "周报"), false)}}
 	e.ok(s, "history_search", args{"query": "x", "sort": "newest"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults, Newest: true},
 		"Newest first among equally good matches. Where messages disagree, what the user said last holds.\n\n#40 Fri 2026-12-25 14:30 user: 周报")
-	e.fake.passages = []tools.Passage{{line(39, "周报"), loose(hit(line(40, "周报"), tools.Whole))}}
+	e.fake.passages = []tools.Passage{{line(39, "周报"), loose(hit(line(40, "周报"), false))}}
 	e.ok(s, "history_search", args{"query": "x"},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: tools.DefaultResults},
 		"No message has all of your words, only some of them. If none of these is about it, go on looking. Try other words for it. "+

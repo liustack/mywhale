@@ -87,4 +87,6 @@ var Migrations = []db.Migration{
 	{ID: "memory/0007-no-threads", Stmts: []string{
 		`ALTER TABLE memory_changes DROP COLUMN by_thread`,
 	}},
+	// The index again, so that decide finds decided too.
+	{ID: "memory/0008-search-stem", Stmts: db.Index("memories_fts", "content", "memories")},
 }

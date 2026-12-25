@@ -2,6 +2,7 @@ package memory_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/liustack/sqlite/search"
@@ -124,5 +125,78 @@ func TestSearchPutsTheCloserFitFirst(t *testing.T) {
 
 	if got, want := contents(f.search("staging")), []string{about, mentions}; !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// A memory with the word as it was typed comes before one with another form of
+// it, however much that matters.
+func TestSearchPutsTheWordAsTypedFirst(t *testing.T) {
+	f := newFixture(t)
+	write := func(content string, importance int) {
+		f.write(memory.Draft{WhaleID: whale, Content: content, Importance: importance}, f.evidence())
+	}
+	write("声音的 setting 在第二页，build 给 iOS，别的以后再说", 1)
+	f.clock.t = f.clock.t.AddDate(0, 0, 60)
+	write("io 的声音 settings", 5)
+	for text, want := range map[string]string{"setting": "声音", "setting 声音": "声音", "iOS": "声音", "settings": "io", "io": "io"} {
+		if got := contents(f.search(text)); len(got) != 2 || !strings.HasPrefix(got[0], want) {
+			t.Errorf("Search(%q) = %q", text, got)
+		}
+	}
+}
+
+func TestNearGivesWhatSharesHalfOfTheWords(t *testing.T) {
+	f := newFixture(t)
+	near := func(owner int64, text string) []string {
+		t.Helper()
+		ms, err := f.s.Near(ctx, owner, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range ms {
+			out = append(out, m.Content)
+		}
+		return out
+	}
+	add := func(owner int64, content string) memory.Memory {
+		t.Helper()
+		m, err := f.s.WriteByUser(ctx, memory.UserDraft{WhaleID: owner, Kind: memory.Fact, Content: content})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	add(whale, "老客户的折扣是 88 折")
+	add(whale, "我的猫是黑的")
+	add(whale, "The staging server runs on port 8080")
+	add(memory.Profile, "老客户的折扣是五折")
+	add(other, "老客户的折扣是六折")
+	gone, old := add(whale, "老客户的折扣是七折"), add(whale, "老客户的折扣是九折")
+	if err := f.s.Delete(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.WriteByUser(ctx, memory.UserDraft{WhaleID: whale, Kind: memory.Fact, Content: "不再打折", Replaces: old.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string][]string{
+		"老客户的折扣改成 85 折":      {"老客户的折扣是 88 折"},
+		"王总的车是白的":            nil, // 的 and 是 alone
+		"servers of staging": {"The staging server runs on port 8080"},
+		"？！":                 nil,
+	} {
+		if got := near(whale, text); !slices.Equal(got, want) {
+			t.Errorf("near %q: %q, want %q", text, got, want)
+		}
+	}
+	if got := near(memory.Profile, "老客户的折扣改成 85 折"); !slices.Equal(got, []string{"老客户的折扣是五折"}) {
+		t.Errorf("near in the profile: %q", got)
+	}
+	// Three at most, the closest of them first.
+	for _, content := range []string{"灯塔 码头 仓库", "灯塔 码头 仓库 钥匙", "灯塔 码头", "灯塔 码头 钥匙"} {
+		add(whale, content)
+	}
+	if got := near(whale, "灯塔 码头 仓库 钥匙"); len(got) != 3 || got[0] != "灯塔 码头 仓库 钥匙" || slices.Contains(got, "灯塔 码头") {
+		t.Errorf("near four words: %q", got)
 	}
 }
