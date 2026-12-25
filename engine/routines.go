@@ -125,7 +125,11 @@ func (e *Engine) RoutineRuns(ctx context.Context, id int64) ([]Run, error) {
 
 // CreateRoutine is the user setting up a routine by hand.
 func (e *Engine) CreateRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
-	return e.createRoutine(ctx, whaleID, 0, spec)
+	r, err := e.createRoutine(ctx, whaleID, 0, spec)
+	if err != nil {
+		return r, err
+	}
+	return r, e.back(ctx, whaleID)
 }
 
 func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec) (Routine, error) {
@@ -189,13 +193,15 @@ func (e *Engine) PauseRoutine(ctx context.Context, id int64, on bool) error {
 	}
 	if on {
 		err = e.routines.Pause(ctx, id)
-	} else {
+	} else if err = e.back(ctx, r.WhaleID); err == nil {
 		err = e.routines.Resume(ctx, id)
 	}
-	if err == nil {
-		e.routinesChanged(r.WhaleID)
+	if err != nil {
+		return err
 	}
-	return err
+	e.events.emit(Event{Kind: WhalesChanged}) // for Whale.StoppedRoutines
+	e.routinesChanged(r.WhaleID)
+	return nil
 }
 
 // DeleteRoutine removes a routine and its history. A run under way goes on as
@@ -222,6 +228,9 @@ func (e *Engine) RunRoutine(ctx context.Context, id int64) (Run, error) {
 	err := e.schedule.call(ctx, func() error {
 		def, err := e.routines.Get(e.ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := e.back(e.ctx, def.WhaleID); err != nil {
 			return err
 		}
 		r, err := e.routines.RunNow(e.ctx, id)

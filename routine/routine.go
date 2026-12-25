@@ -96,6 +96,11 @@ var Migrations = []db.Migration{
 		`CREATE UNIQUE INDEX routine_runs_active ON routine_runs (routine_id)
 			WHERE status IN ('waiting', 'running')`,
 	}},
+	// Paused because its whale was wrapped up, and the user has not said yet
+	// whether it goes on.
+	{ID: "routine/0003-stopped", Stmts: []string{
+		`ALTER TABLE routines ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -369,7 +374,7 @@ func (s *Store) List(ctx context.Context, whaleID int64, now time.Time) ([]Summa
 // Pause stops a routine from coming due.
 func (s *Store) Pause(ctx context.Context, id int64) error {
 	return mustChange(s.db.ExecContext(ctx,
-		`UPDATE routines SET paused = 1, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id))
+		`UPDATE routines SET paused = 1, stopped = 0, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id))
 }
 
 // Resume starts it again from now: times that passed while paused are gone.
@@ -377,7 +382,45 @@ func (s *Store) Resume(ctx context.Context, id int64) error {
 	now := s.now().UnixMilli()
 	return mustChange(s.db.ExecContext(ctx, `UPDATE routines SET
 		cursor_ms = CASE WHEN paused = 1 THEN max(cursor_ms, ?) ELSE cursor_ms END,
-		paused = 0, updated_at = ? WHERE id = ?`, now, now, id))
+		paused = 0, stopped = 0, updated_at = ? WHERE id = ?`, now, now, id))
+}
+
+// StopAll pauses the routines of a whale until Settle, in the caller's
+// transaction. Those that are paused already are not touched.
+func (s *Store) StopAll(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE routines SET paused = 1, stopped = 1, updated_at = ? WHERE whale_id = ? AND paused = 0`, s.now().UnixMilli(), whaleID)
+	return err
+}
+
+// Stopped counts by whale the routines that StopAll paused and nobody has
+// decided on since.
+func (s *Store) Stopped(ctx context.Context) (map[int64]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT whale_id, count(*) FROM routines WHERE stopped = 1 GROUP BY whale_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+// Settle decides on the routines that StopAll paused: they go on from now, or
+// stay paused like any other.
+func (s *Store) Settle(ctx context.Context, whaleID int64, goOn bool) error {
+	now := s.now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `UPDATE routines SET
+		cursor_ms = CASE WHEN ? THEN max(cursor_ms, ?) ELSE cursor_ms END,
+		paused = NOT ?, stopped = 0, updated_at = ? WHERE whale_id = ? AND stopped = 1`, goOn, now, goOn, now, whaleID)
+	return err
 }
 
 // Next is when the routine will next come due after now, for showing to the

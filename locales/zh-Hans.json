@@ -1237,5 +1237,7 @@
   "oneThingStepDid": "{count, plural, other {给自己起名 # 次}}",
   "oneThingNamed": "它起名叫「{name}」",
   "oneThingRenamed": "它改名叫「{name}」",
-  "oneThingLooksAfter": "它管的事：{text}"
+  "oneThingLooksAfter": "它管的事：{text}",
+  "oneThingAtWork": "它手上还有事。等它忙完，或者先让它停下，再收工",
+  "oneThingMainStays": "主鲸鱼不能收工"
 }

@@ -19992,3 +19992,37 @@ func OneThingLooksAfter(text string) string {
 func (msgs Messages) OneThingLooksAfter(text string) string {
 	return Catalog.Format(msgs.locale, "oneThingLooksAfter", map[string]any{"text": text})
 }
+
+// OneThingAtWork says "It still has something in hand. Wait until it is done or stop it, then wrap up."
+// in the language the app shows.
+//
+// Wrapping up a whale that is answering, at a long task, or waits for you
+// or for another whale.
+func OneThingAtWork() string {
+	return Catalog.Say("oneThingAtWork", nil)
+}
+
+// OneThingAtWork says "It still has something in hand. Wait until it is done or stop it, then wrap up."
+// in the language of msgs.
+//
+// Wrapping up a whale that is answering, at a long task, or waits for you
+// or for another whale.
+func (msgs Messages) OneThingAtWork() string {
+	return Catalog.Format(msgs.locale, "oneThingAtWork", nil)
+}
+
+// OneThingMainStays says "The main whale can’t be wrapped up."
+// in the language the app shows.
+//
+// Wrapping up the main whale.
+func OneThingMainStays() string {
+	return Catalog.Say("oneThingMainStays", nil)
+}
+
+// OneThingMainStays says "The main whale can’t be wrapped up."
+// in the language of msgs.
+//
+// Wrapping up the main whale.
+func (msgs Messages) OneThingMainStays() string {
+	return Catalog.Format(msgs.locale, "oneThingMainStays", nil)
+}

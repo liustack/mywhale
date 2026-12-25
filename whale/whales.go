@@ -17,6 +17,7 @@ var (
 	ErrEmptyName     = errors.New("whale: the name is empty")
 	ErrNameTaken     = errors.New("whale: another whale has this name")
 	ErrPrimaryWhale  = errors.New("whale: the primary whale cannot be deleted")
+	ErrPrimaryStays  = errors.New("whale: the primary whale cannot be wrapped up")
 	ErrBadPermission = errors.New("whale: unknown permission")
 	ErrBadOrder      = errors.New("whale: the order must list every whale once")
 )
@@ -98,7 +99,6 @@ type WhaleUpdate struct {
 	Duty       *string
 	Look       *Look
 	Pinned     *bool
-	Hidden     *bool
 	Notify     *bool
 	Permission *Permission
 	Folders    *[]string
@@ -334,7 +334,6 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		set(&w.Duty, u.Duty)
 		set(&w.Look, u.Look)
 		set(&w.Pinned, u.Pinned)
-		set(&w.Hidden, u.Hidden)
 		set(&w.Notify, u.Notify)
 		set(&w.Permission, u.Permission)
 		w.Name = strings.TrimSpace(w.Name)
@@ -364,8 +363,8 @@ func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
 	}
 	w.Name = name
 	_, err = tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, name_by_user = ?, duty_by_user = ?, look_version = ?,
-		look_seed = ?, look_sea = ?, pinned = ?, hidden = ?, notify = ?, permission = ? WHERE id = ?`,
-		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Hidden, w.Notify, w.Permission, w.ID)
+		look_seed = ?, look_sea = ?, pinned = ?, notify = ?, permission = ? WHERE id = ?`,
+		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Notify, w.Permission, w.ID)
 	return err
 }
 
@@ -373,6 +372,38 @@ func set[T any](dst, src *T) {
 	if src != nil {
 		*dst = *src
 	}
+}
+
+// WrapUp hides a whale whose matter is over. also writes what others keep of
+// that, in the same transaction.
+func (s *Store) WrapUp(ctx context.Context, id int64, also func(tx *sql.Tx) error) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		w, err := getWhale(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if w.Primary {
+			return ErrPrimaryStays
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE whales SET hidden = 1 WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return also(tx)
+	})
+}
+
+// ComeBack shows a whale again and says whether it was hidden.
+func (s *Store) ComeBack(ctx context.Context, id int64) (was bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE whales SET hidden = 0 WHERE id = ? AND hidden = 1`, id)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		was = n > 0
+		return err
+	})
+	return was && err == nil, err
 }
 
 // SetPrimary makes id the primary whale in place of the one that was.
@@ -386,7 +417,7 @@ func (s *Store) SetPrimary(ctx context.Context, id int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 0, duty_by_user = duty_by_user OR duty = '' WHERE is_primary = 1 AND id <> ?`, id); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1 WHERE id = ?`, id)
+		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1, hidden = 0 WHERE id = ?`, id)
 		return err
 	})
 }

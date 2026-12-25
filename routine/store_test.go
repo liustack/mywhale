@@ -2,6 +2,7 @@ package routine_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -240,4 +241,54 @@ func TestFallBackRunsTheRepeatedTimeOnce(t *testing.T) {
 	wantTime(t, e.next(r.ID), first)
 	e.now = first
 	wantTime(t, e.next(r.ID), time.Date(2027, 11, 8, 6, 30, 0, 0, time.UTC))
+}
+
+func TestStoppingAllUntilTheUserDecides(t *testing.T) {
+	e := newEnv(t)
+	on, off, other := e.create(cronSpec("0 9 * * *")), e.create(cronSpec("0 9 * * *")), e.create(cronSpec("0 9 * * *"))
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(e.s.Pause(e.ctx, off.ID))
+	stopAll := func() {
+		t.Helper()
+		tx, err := e.db.BeginTx(e.ctx, nil)
+		must(err)
+		must(e.s.StopAll(e.ctx, tx, 1))
+		must(tx.Commit())
+	}
+	want := func(stopped int, paused ...bool) {
+		t.Helper()
+		n, err := e.s.Stopped(e.ctx)
+		must(err)
+		var got []bool
+		for _, r := range []routine.Routine{on, off, other} {
+			now, err := e.s.Get(e.ctx, r.ID)
+			must(err)
+			got = append(got, now.Paused)
+		}
+		if n[1] != stopped || !slices.Equal(got, paused) {
+			t.Fatalf("%v stopped and paused %v, want %d and %v", n, got, stopped, paused)
+		}
+	}
+	stopAll()
+	want(2, true, true, true)
+	stopAll() // again changes nothing
+	want(2, true, true, true)
+	must(e.s.Resume(e.ctx, other.ID))
+	want(1, true, true, false)
+	must(e.s.Settle(e.ctx, 1, false))
+	want(0, true, true, false)
+	must(e.s.Resume(e.ctx, on.ID))
+	stopAll()
+	want(2, true, true, true)
+	e.now = e.now.Add(72 * time.Hour)
+	must(e.s.Settle(e.ctx, 1, true)) // not the one the user paused
+	want(0, false, true, false)
+	if due, err := e.s.Due(e.ctx, e.now); err != nil || len(due) != 0 {
+		t.Fatalf("made up for %v, %v", due, err)
+	}
 }

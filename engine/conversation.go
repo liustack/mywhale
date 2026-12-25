@@ -1089,6 +1089,10 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 				c.stop()
 			}
 		}
+		// Before the message, so that none lies with a whale nobody sees.
+		if err := e.back(e.ctx, c.whale); err != nil {
+			return err
+		}
 		// A key that is known gives the message there is. Whether it is new
 		// shows in its number: they only grow.
 		before, err := e.whales.Before(e.ctx, c.whale, c.thread, 0, 1)
@@ -1145,6 +1149,9 @@ func (e *Engine) Retry(ctx context.Context, messageID int64) error {
 		return err
 	}
 	return c.call(ctx, func() error {
+		if err := e.back(e.ctx, c.whale); err != nil {
+			return err
+		}
 		if err := e.whales.SetSendState(e.ctx, messageID, whale.StateSending); err != nil {
 			return err
 		}

@@ -193,7 +193,7 @@ type Whale struct {
 	Look       Look
 	Primary    bool
 	Pinned     bool
-	Hidden     bool
+	Hidden     bool // wrapped up, see Engine.WrapUp
 	Notify     bool
 	Permission Permission
 	// Folders were opened through this whale. All whales may write to them, see
@@ -212,6 +212,9 @@ type Whale struct {
 	// UnreadInThreads counts what came in threads, which Unread leaves out.
 	UnreadInThreads int
 	Waiting         int // things that wait for the user
+	// StoppedRoutines are those that stopped when it was wrapped up. Ask whether
+	// they go on once it is no longer Hidden, see Engine.SettleRoutines.
+	StoppedRoutines int
 }
 
 // Whales lists the whales in the order to show them.
@@ -236,9 +239,14 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
+	stopped, err := e.routines.Stopped(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Whale, len(all))
 	for i, w := range all {
 		out[i] = e.viewWhale(w)
+		out[i].StoppedRoutines = stopped[w.ID]
 		out[i].Computer, out[i].UnreadInThreads = slices.Contains(computers, w.ID), aside[w.ID]
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]

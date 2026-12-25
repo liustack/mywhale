@@ -275,7 +275,12 @@ func (e *Engine) ContinueTask(ctx context.Context, id, limit int64) error {
 	if limit < 0 {
 		return ErrLimits
 	}
-	return e.onTask(ctx, id, func(c *conversation) error { return c.goAgain("continue", ContinueTaskText, limit) })
+	return e.onTask(ctx, id, func(c *conversation) error {
+		if err := e.back(e.ctx, c.whale); err != nil {
+			return err
+		}
+		return c.goAgain("continue", ContinueTaskText, limit)
+	})
 }
 
 // reconcileTasks tells of the tasks that the last run was still at.

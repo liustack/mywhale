@@ -72,6 +72,7 @@ type Live struct {
 	mu       sync.Mutex
 	all      []engine.Whale
 	pod      []whales.Whale
+	wrapped  []whales.Whale // 收工的那些
 	items    []pending.Item
 	waiting  map[int64]engine.Ask
 	problems []health.Item

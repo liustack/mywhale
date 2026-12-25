@@ -1,0 +1,189 @@
+package engine_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
+)
+
+func TestWrappingUpAWhaleUntilItIsSpokenTo(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		id := w.NewWhale("东京之行", "")
+		w.Say(id, "排行程")
+		r := makeRoutine(w, id, daily("机票"))
+		off := makeRoutine(w, id, daily("旧的"))
+		w.Must(w.PauseRoutine(ctx, off.ID, true))
+		if err := w.WrapUp(ctx, main); !errors.Is(err, whale.ErrPrimaryStays) {
+			t.Errorf("the main whale: %v", err)
+		}
+		w.Events()
+		w.Must(w.WrapUp(ctx, id))
+		told := false
+		for _, e := range w.Events() {
+			told = told || e.Kind == engine.WhalesChanged
+		}
+		if got := whaleNow(w, id); !told || !got.Hidden || got.StoppedRoutines != 1 {
+			t.Errorf("wrapped up, told %v: %+v", told, got)
+		}
+		if list, err := w.Whales(ctx, false); err != nil || len(list) != 1 {
+			t.Errorf("the list has %d, %v", len(list), err)
+		}
+		w.Sleep(48 * time.Hour)
+		w.Restart()
+		w.Sleep(time.Hour)
+		if n := len(runs(w, r.ID)); n != 0 {
+			t.Errorf("%d runs while it was put away", n)
+		}
+
+		w.Events()
+		w.Say(id, "再看看酒店")
+		contains(t, "its chat", chat(w, id), "排行程", "再看看酒店")
+		if got := whaleNow(w, id); got.Hidden || got.StoppedRoutines != 1 {
+			t.Errorf("after a message: %+v", got)
+		}
+		w.Sleep(48 * time.Hour)
+		if n := len(runs(w, r.ID)); n != 0 {
+			t.Errorf("%d runs nobody asked for", n)
+		}
+		w.Must(w.SettleRoutines(ctx, id, true))
+		w.Sleep(24 * time.Hour)
+		if got := whaleNow(w, id); got.StoppedRoutines != 0 || len(runs(w, r.ID)) != 1 || len(runs(w, off.ID)) != 0 {
+			t.Errorf("going on: %+v, %d and %d runs", got, len(runs(w, r.ID)), len(runs(w, off.ID)))
+		}
+
+		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.SettleRoutines(ctx, id, false))
+		if got := whaleNow(w, id); got.StoppedRoutines != 0 || !got.Hidden {
+			t.Errorf("left alone: %+v", got)
+		}
+	})
+}
+
+// Whatever the user has it do brings it back, so that no whale works unseen.
+func TestAWrappedUpWhaleNeverWorksUnseen(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id := w.NewWhale("东京之行", "")
+		root := w.Say(id, "排行程")
+		r := makeRoutine(w, id, daily("机票"))
+		w.Must(w.PauseRoutine(ctx, r.ID, true))
+		k := w.StartTask(id, "比价", func(t *enginetest.Turn) { t.Pause(time.Hour) })
+		w.Restart()
+		if got := w.TaskNow(k.ID).Phase; got != engine.TaskInterrupted {
+			t.Fatalf("the task is %s", got)
+		}
+		for name, do := range map[string]func() error{
+			"thread": func() error {
+				_, err := w.SendInThread(ctx, root.ID, engine.Outgoing{Key: "t", Text: "哪天"})
+				return err
+			},
+			"task":    func() error { return w.ContinueTask(ctx, k.ID, 0) },
+			"run":     func() error { _, err := w.RunRoutine(ctx, r.ID); return err },
+			"resume":  func() error { return w.PauseRoutine(ctx, r.ID, false) },
+			"new one": func() error { _, err := w.CreateRoutine(ctx, id, daily("酒店")); return err },
+			"go on":   func() error { return w.SettleRoutines(ctx, id, true) },
+			"rewrite": func() error {
+				_, err := w.Rewrite(ctx, lastSaid(w, id), engine.Outgoing{Key: "r", Text: "排五天"})
+				return err
+			},
+		} {
+			w.Must(w.WrapUp(ctx, id))
+			if err := do(); err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			if whaleNow(w, id).Hidden {
+				t.Errorf("%s: it works unseen", name)
+			}
+			w.Sleep(2 * time.Hour)
+		}
+	})
+}
+
+func lastSaid(w *enginetest.World, id int64) int64 {
+	w.T.Helper()
+	ms, err := w.Messages(ctx, id, 0, 50)
+	w.Must(err)
+	for i := len(ms) - 1; i >= 0; i-- {
+		if ms[i].Kind == whale.KindUser {
+			return ms[i].ID
+		}
+	}
+	w.T.Fatal("nothing said")
+	return 0
+}
+
+func TestAWhaleWithSomethingInHandIsNotWrappedUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id, other := w.NewWhale("东京之行", ""), w.NewWhale("账本", "")
+		refused := func(what string) {
+			t.Helper()
+			if err := w.WrapUp(ctx, id); !errors.Is(err, engine.ErrAtWork) || whaleNow(w, id).Hidden {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+		r := makeRoutine(w, id, daily("机票"))
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("好") })
+		w.Say(id, "排行程")
+		refused("answering")
+		w.Sleep(2 * time.Minute)
+
+		k := w.StartTask(id, "比价", func(t *enginetest.Turn) { t.Pause(time.Minute); t.Done("好了") })
+		w.Sleep(time.Second)
+		refused("a long task")
+		w.Sleep(5 * time.Minute)
+		if got := w.TaskNow(k.ID).Phase; got == engine.TaskRunning {
+			t.Fatalf("the task is %s", got)
+		}
+
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "阿白", "duty": "x", "message": "x"})
+		})
+		w.Say(id, "提一头")
+		w.Sleep(time.Minute)
+		refused("a proposal to look at")
+		w.Must(w.Deny(ctx, w.Waits().ID))
+		w.Sleep(time.Minute)
+
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("三千") })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("whale_ask", args{"whale_id": other, "message": "多少钱"}) })
+		w.Say(id, "问问账本")
+		w.Sleep(10 * time.Second)
+		refused("waiting for another whale")
+		w.Sleep(5 * time.Minute)
+
+		w.Must(w.WrapUp(ctx, id))
+		if s, err := w.RoutineRuns(ctx, r.ID); err != nil || len(s) != 0 {
+			t.Errorf("runs %v, %v", s, err)
+		}
+	})
+}
+
+func TestAWrappedUpWhaleIsLeftOutByTheOthers(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main, id := w.NewWhale("小鲸", ""), w.NewWhale("东京之行", "")
+		w.Must(w.WrapUp(ctx, id))
+		var list, ask, propose string
+		w.Dsh.Play(main, func(turn *enginetest.Turn) {
+			var refused, again bool
+			list, _ = turn.Ours("whale_list", args{})
+			ask, refused = turn.Ours("whale_ask", args{"whale_id": id, "message": "哪天"})
+			propose, again = turn.Ours("whale_propose", args{"name": "东京之行", "duty": "x", "message": "x"})
+			if !refused || !again {
+				t.Errorf("taken: %q, %q", ask, propose)
+			}
+		})
+		w.Say(main, "东京哪天去")
+		lacks(t, "the list", list, "东京之行")
+		contains(t, "asking it", ask, "wrapped up")
+		contains(t, "another by its name", propose, "wrapped up")
+		if n := len(w.Dsh.Chat(id)); n != 0 || !whaleNow(w, id).Hidden {
+			t.Errorf("it heard %d messages", n)
+		}
+	})
+}

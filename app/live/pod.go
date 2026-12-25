@@ -25,7 +25,7 @@ func (p pod) Watch(fn func()) (stop func()) { return p.l.podW.watch(fn) }
 
 // readPod 重读鲸鱼列表。
 func (l *Live) readPod() error {
-	all, err := l.eng.Whales(l.ctx, false)
+	all, err := l.eng.Whales(l.ctx, true)
 	if err != nil {
 		return reading(locales.ReadWhales, err)
 	}
@@ -33,21 +33,28 @@ func (l *Live) readPod() error {
 	for _, w := range all {
 		names[w.ID] = w.Name
 	}
-	out := make([]whales.Whale, len(all))
-	for i, w := range all {
-		out[i] = whales.Whale{
+	var out, wrapped []whales.Whale
+	for _, w := range all {
+		v := whales.Whale{
 			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names),
 			Aside: whales.Aside{Unread: w.UnreadInThreads, State: whales.State(w.Status.Threads)},
 			Last:  l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
+		if w.Hidden {
+			wrapped = append(wrapped, v)
+		} else {
+			out = append(out, v)
+		}
 	}
 	// 主鲸鱼总在最上面，其余照引擎给的顺序，置顶的已经在前。
 	slices.SortStableFunc(out, func(a, b whales.Whale) int { return -cmp.Compare(rank(a), rank(b)) })
 	l.mu.Lock()
+	asked := slices.EqualFunc(l.all, all, func(a, b engine.Whale) bool { return a.ID == b.ID && a.StoppedRoutines == b.StoppedRoutines })
 	l.all = all
 	l.mu.Unlock()
-	if swap(&l.mu, &l.pod, out) {
+	changed := swap(&l.mu, &l.pod, out)
+	if swap(&l.mu, &l.wrapped, wrapped) || changed || !asked {
 		l.podW.tell()
 	}
 	return nil

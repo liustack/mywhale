@@ -6961,5 +6961,13 @@
         "type": "String"
       }
     }
+  },
+  "oneThingAtWork": "It still has something in hand. Wait until it is done or stop it, then wrap up.",
+  "@oneThingAtWork": {
+    "description": "Wrapping up a whale that is answering, at a long task, or waits for you or for another whale."
+  },
+  "oneThingMainStays": "The main whale can’t be wrapped up.",
+  "@oneThingMainStays": {
+    "description": "Wrapping up the main whale."
   }
 }

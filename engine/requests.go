@@ -70,9 +70,13 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		return err
 	}
 	for _, w := range all {
-		if strings.EqualFold(oneLine(w.Name), oneLine(p.Name)) {
-			return refuse("There is a whale called %s already, see whale_list. Ask that one, or propose another name.", p.Name)
+		if !strings.EqualFold(oneLine(w.Name), oneLine(p.Name)) {
+			continue
 		}
+		if w.Hidden {
+			return refuse("There is a whale called %s that the user has wrapped up. It comes back, with all it knows, when they speak to it. Tell them so if this belongs there, or propose another name.", p.Name)
+		}
+		return refuse("There is a whale called %s already, see whale_list. Ask that one, or propose another name.", p.Name)
 	}
 	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{oneLine(p.Name), p.Duty, p.Message}, func(pending []approval.Request) error {
 		for _, r := range pending {

@@ -252,6 +252,11 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 
 // checkHandoff refuses what would go round, and fills in the depth.
 func (e *Engine) checkHandoff(ctx context.Context, h *handoffRow) error {
+	if to, err := e.whales.Whale(ctx, h.To.ID); err != nil {
+		return err
+	} else if to.Hidden {
+		return refuse("The user has wrapped up whale #%d, so it takes nothing on. It comes back when they speak to it. Do this yourself, or tell them.", to.ID)
+	}
 	for up := h.parent; up != 0; {
 		p, err := e.store.handoff(ctx, up)
 		if err != nil {
