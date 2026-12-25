@@ -123,6 +123,31 @@ func TestToolsInARowAreOneActivity(t *testing.T) {
 	})
 }
 
+// 停下的那句话在对话中间，做过的多了只说最后几步，全的在卡片和经过里。
+func TestStopAfterManyStepsIsStillOneLine(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			for _, n := range []string{"一", "二", "三", "四"} {
+				t.Use("write", `{"file_path":"/a/很深/的/文件夹/第`+n+`章.txt","content":"x"}`, "")
+				t.Use("bash", `{"command":"python3 -c 'print(len(open(\"第`+n+`章.txt\").read()), \"个字，够不够八百\")'"}`, "")
+			}
+			t.Hang()
+		})
+		r.send(id, "写")
+		r.must(r.sv.Conversations.Stop(id))
+		r.Sleep(5 * time.Second)
+		ls := v.lines()
+		if got, want := ls[len(ls)-1], `提示 stopped: 已停｜停之前最后几步：运行 python3 -c 'print(len(open("第三章.txt")…、写 第四章.txt、运行 python3 -c 'print(len(open("第四章.txt")…`; got != want {
+			t.Errorf("对话里说\n%s\n该是\n%s", got, want)
+		}
+		if got := r.sv.Whales.Whales()[0].Last; got != "已停" {
+			t.Errorf("左栏里说 %q", got)
+		}
+	})
+}
+
 func TestStopSaysWhatWasDone(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -139,7 +164,7 @@ func TestStopSaysWhatWasDone(t *testing.T) {
 			t.Errorf("还没停干净，却说 %s", pace)
 		}
 		r.Sleep(5 * time.Second)
-		v.want("你 sent: 改", "做了: 改 /a/b.go，运行 sleep 99（没成）", "提示 stopped: 已停｜停之前：改 /a/b.go")
+		v.want("你 sent: 改", "做了: 改 /a/b.go，运行 sleep 99（没成）", "提示 stopped: 已停｜停之前：改 b.go")
 		if got := v.walked(); !reflect.DeepEqual(got, []chat.Pace{chat.Busy, chat.Stopping, chat.Resting}) {
 			t.Errorf("忙不忙走过 %v", got)
 		}

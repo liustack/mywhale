@@ -585,7 +585,7 @@ func TestStoppingATask(t *testing.T) {
 		}
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskStopped)
-		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停。停之前做了：bash: mv a b")
+		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停 (did bash: mv a b)")
 		w.Must(w.StopTask(ctx, k.ID)) // twice does nothing
 		if n := strings.Count(chat(w, id), "outcome"); n != 1 {
 			t.Errorf("%d outcomes", n)

@@ -3,6 +3,7 @@ package live
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/liustack/mywhale/app/chat"
@@ -76,12 +77,30 @@ func deed(s string) string {
 	return s
 }
 
-func deeds(list []string) string {
+// 停下的那句话里最多说几步，每步多长。全的在卡片和经过里。
+const (
+	maxDeeds  = 3
+	deedRunes = 40
+)
+
+// deeds 把做过的几步串成一句，when 是什么时候之前。多了只说最后几步。
+func deeds(when string, list []string) string {
+	if len(list) > maxDeeds {
+		when, list = when+"最后几步", list[len(list)-maxDeeds:]
+	}
 	out := make([]string, len(list))
 	for i, s := range list {
+		tool, rest, _ := strings.Cut(s, ": ")
+		switch tool {
+		case "read", "read_image", "write", "edit":
+			s = tool + ": " + filepath.Base(rest)
+		}
 		out[i] = deed(s)
+		if r := []rune(out[i]); len(r) > deedRunes {
+			out[i] = string(r[:deedRunes]) + "…"
+		}
 	}
-	return strings.Join(out, "、")
+	return when + "：" + strings.Join(out, "、")
 }
 
 // notice 是应用自己说的话。认得的配上界面的样子，不认得的原样说出来。
@@ -92,12 +111,12 @@ func notice(e *chat.Entry, m engine.Message) {
 	case engine.NoticeStopped:
 		e.Notice, e.Text, e.Detail = chat.NoticeStopped, "已停", "停之前还没动手"
 		if len(n.Did) > 0 {
-			e.Detail = "停之前：" + deeds(n.Did)
+			e.Detail = deeds("停之前", n.Did)
 		}
 	case engine.NoticeNotStopped:
 		e.Notice = chat.NoticeError
 		if len(n.Did) > 0 {
-			e.Detail = "已经做了：" + deeds(n.Did)
+			e.Detail = deeds("叫停之前", n.Did)
 		}
 	case engine.NoticeCutOff, engine.NoticeUndelivered, engine.NoticeUnsure:
 		e.Notice = chat.NoticeError
