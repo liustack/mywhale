@@ -132,7 +132,7 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 // Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
-		ui.Box().Style(s.Width(theme.LeadBox), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 			Icon(icon, theme.IconBar, theme.Label)
 		})
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
@@ -203,7 +203,7 @@ func (m Mark) more(from float32) {
 		return
 	}
 	open := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, from)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(start(from))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 			ui.Text(m.Why).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0))
 			if m.Raw != "" {

@@ -393,6 +393,21 @@ func TestLargestTextFitsEveryPane(t *testing.T) {
 	}
 }
 
+// 字放大，行首图标也放大，字和底下的说明一起往右让，不和图标挤在一起。
+func TestLeadGrowsWithTheText(t *testing.T) {
+	for _, size := range []float32{12, theme.SizeBody, 20} {
+		d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, text: ui.NewSignal(size), h: 1600})
+		d.do(t, "发布前检查")
+		edge := d.text(t, "鲸鱼只凭这一句决定要不要翻开它。").X
+		want := edge + theme.MD + theme.LeadBox*size/theme.SizeBody + theme.SM
+		for _, s := range []string{"译员", "没装上"} {
+			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
+				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
+			}
+		}
+	}
+}
+
 // 键盘离开左边那一列，选中的那行变灰，不给整列画框。
 func TestSidebarSaysWhereTheKeysAre(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})

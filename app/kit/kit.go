@@ -276,14 +276,20 @@ func entry(height float32) s.Attr {
 
 func entryIn(lead, fn func()) func() {
 	return func() {
-		ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
+		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
 		fn()
 	}
 }
 
+// start 是一行的字此刻从哪起。from 按标准字号给，行首那一块跟着字长，两边的留白不变。
+func start(from float32) func() float32 {
+	lead := max(0, from-theme.MD-theme.SM)
+	return func() float32 { return from + lead*(theme.Ratio()-1) }
+}
+
 // Rule 是卡片和组里分行的线，从 from 起，右边和内容对齐。
 func Rule(from float32) {
-	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, from), s.Background(theme.Separator), s.Shrink(0))
+	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
 
 // Foot 是卡片的按钮行，靠右。
