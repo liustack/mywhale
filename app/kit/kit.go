@@ -181,7 +181,17 @@ func Entry(height float32, lead, fn func()) ui.Element {
 
 // EntryButton 是点得动的一行。
 func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
-	return ui.ButtonBase().Label(label).OnClick(do).Style(entry(height), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
+}
+
+// RingInside 把焦点环画在按钮里面。铺满卡片和组的一行用它，画在外面会被圆角裁掉。
+func RingInside(b ui.Element) ui.Element {
+	return b.FocusRing(false).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if b.FocusVisible() {
+			const in = theme.XS
+			p.FocusRing(ui.Rect{X: r.X + in, Y: r.Y + in, W: r.W - 2*in, H: r.H - 2*in}, theme.RadiusControl)
+		}
+	})
 }
 
 func entry(height float32) s.Attr {
@@ -467,7 +477,7 @@ func Section[T any](title string, items func() []T, key func(T) int64, all func(
 
 // Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。
 func Line(label string, height float32, do func(), fn func()) ui.Element {
-	return ui.ButtonBase().Label(label).OnClick(do).Group().Style(line(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
 }
 
 // Still 是组里点不动的一行。

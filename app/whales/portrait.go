@@ -3,6 +3,7 @@ package whales
 import (
 	"math"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -119,7 +120,7 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 		if name == "" {
 			return "还没起名字的鲸鱼"
 		}
-		return name + "，" + StateName(st())
+		return Say(name, StateName(st()))
 	})
 	state := ui.NewMemo(st)
 	pose := func() avatar.Pose { return portrait(l, state.Get(), int(size)).Pose }
@@ -151,7 +152,7 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 	return el
 }
 
-// StateName 是状态的说法，给读屏和提示用。
+// StateName 是状态的说法，给读屏和提示用。空闲不值得说，是空的。
 func StateName(st State) string {
 	switch st {
 	case Thinking:
@@ -165,7 +166,12 @@ func StateName(st State) string {
 	case Done:
 		return "忙完了"
 	}
-	return "空闲"
+	return ""
+}
+
+// Say 把几截话连成读屏念的一句，空的跳过。
+func Say(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "，")
 }
 
 func paint(pt *ui.Painter, r ui.Rect, p *picture, at avatar.Pose, sways bool) {

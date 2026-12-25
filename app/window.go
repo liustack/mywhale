@@ -568,9 +568,9 @@ func (w *Window) capsule() {
 				})
 			})
 		case !more:
-			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return k().Name + "，" + doing(k()) }).Children(who)
+			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return whales.Say(k().Name, doing(k())) }).Children(who)
 		default:
-			b := shape(ui.ButtonBase().Label(func() string { return k().Name + "，" + doing(k()) + "，" + verb() }).
+			b := shape(ui.ButtonBase().Label(func() string { return whales.Say(k().Name, doing(k()), verb()) }).
 				Expanded(open).OnClick(w.toggleRight)).Style(kit.Tactile)
 			kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			b.Children(func() {

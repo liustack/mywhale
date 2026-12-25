@@ -65,7 +65,8 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 			l.el = r.Element()
 			v.row(t, l)
 		}).FollowEnd().EstimatedRowHeight(96).Label("对话")
-		t.list.AlwaysBounce() // 话少时也拉得动，和「信息」一样
+		t.list.AlwaysBounce()                                                                                 // 话少时也拉得动，和「信息」一样
+		t.list.ScrollPadding(func() (float32, float32) { return headroom + top(), v.Foot.Peek() + theme.SM }) // 用键盘走到哪，都不藏在栏底下
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
 			return s.Padding(headroom+top(), theme.LG, v.Foot.Get()+theme.LG, theme.LG)
 		}))

@@ -98,7 +98,7 @@ func (w *Window) findBar() {
 			})
 			ui.Row().Style(s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Overflow(s.Clip), s.Shrink(0)).Children(func() {
 				step := func(icon, label string, by int) {
-					ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { go1(by) }).Disabled(none).
+					kit.RingInside(ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { go1(by) })).Disabled(none).
 						Style(s.Width(theme.Control), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(theme.Fill))).
 						Children(func() { kit.Icon(icon, theme.IconTick, theme.Label) })
 				}

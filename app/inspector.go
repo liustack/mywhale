@@ -25,7 +25,7 @@ func (w *Window) inspector() {
 		ms := kit.Follow(w.sv.Memories.Watch, func() []memories.Memory { return w.sv.Memories.Memories(id) })
 		fs := kit.Follow(w.sv.Artifacts.Watch, func() []artifacts.File { return w.sv.Artifacts.Files(id) })
 		at := ui.NewScrollState()
-		ui.ScrollView().TrackScroll(at).Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
+		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return lid(), 0 }).Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 			return s.Padding(lid()+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			duty := func() []string {

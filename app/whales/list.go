@@ -237,7 +237,7 @@ func dot(k Whale) mark {
 
 // Describe 是读屏念的一整行。
 func (r *Roster) Describe(k Whale) string {
-	out := k.Name + "，" + StateName(k.State)
+	out := Say(k.Name, StateName(k.State))
 	if k.Waiting > 0 {
 		out += "，" + strconv.Itoa(k.Waiting) + " 件等你处理"
 	}

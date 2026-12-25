@@ -173,7 +173,7 @@ func (p *Page) View() {
 		return out
 	}, slices.Equal)
 	ui.Show(func() bool { return len(all.Get()) == 0 }, func() { kit.Blank(kit.Inbox, "没有等你处理的事", "", nil) }, func() {
-		ui.ScrollView().AlwaysBounce().Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center)).Children(func() {
+		ui.ScrollView().AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label("等你处理").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(all, func(k int64) int64 { return k }, p.errand)
 			})
