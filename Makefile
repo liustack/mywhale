@@ -10,6 +10,7 @@ test-dsh:
 
 lint:
 	go vet ./...
+	go vet -tags demo ./cmd/...
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 fmt:

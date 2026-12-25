@@ -1,4 +1,6 @@
-package main
+// Package demo 是一个演的 dsh：真引擎、真数据库，只有鲸鱼的话是假的。
+// 它靠测试用的那套 Harness，所以只有带着 demo 标签编出来的程序和测试里才有它。
+package demo
 
 import (
 	"context"
@@ -14,18 +16,19 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// demo 是 -harness fake 用的假 dsh：每句话都会逐字回，第一句还会请你批准一件事。
+// Harness 是 -harness fake 用的假 dsh：每句话都会逐字回，第一句还会请你批准一件事。
 // 话里带这些字就演别的：「写」再请你批准一次，「问」问你一个问题，「慢」说很久好让你叫停，
 // 「断网」和「崩」演出事。它什么都不真做，批准了也不会真写文件。
-type demo struct {
+type Harness struct {
 	*enginetest.Harness
 	mu     sync.Mutex
 	whales map[string]int64 // 会话是哪头鲸鱼的
 	met    map[int64]bool   // 说过话的鲸鱼
 }
 
-func newDemo() *demo {
-	return &demo{Harness: enginetest.NewHarness(complain{}, enginetest.NewDisk(), nil), whales: map[string]int64{}, met: map[int64]bool{}}
+// New 给一个，里面还没有鲸鱼。
+func New() *Harness {
+	return &Harness{Harness: enginetest.NewHarness(complain{}, enginetest.NewDisk(), nil), whales: map[string]int64{}, met: map[int64]bool{}}
 }
 
 // complain 让测试用的 Harness 在测试外面也能用：不合规矩的调用记进日志。
@@ -36,7 +39,7 @@ func (complain) Error(a ...any)            { log.Println(a...) }
 func (complain) Errorf(f string, a ...any) { log.Printf(f, a...) }
 func (complain) Fatal(a ...any)            { log.Panicln(a...) }
 
-func (d *demo) NewSession(ctx context.Context, preset, dir string) (string, error) {
+func (d *Harness) NewSession(ctx context.Context, preset, dir string) (string, error) {
 	id, err := d.Harness.NewSession(ctx, preset, dir)
 	if err == nil {
 		d.opened(id, preset)
@@ -44,7 +47,7 @@ func (d *demo) NewSession(ctx context.Context, preset, dir string) (string, erro
 	return id, err
 }
 
-func (d *demo) ResumeSession(ctx context.Context, id, preset, dir string) error {
+func (d *Harness) ResumeSession(ctx context.Context, id, preset, dir string) error {
 	err := d.Harness.ResumeSession(ctx, id, preset, dir)
 	if err == nil {
 		d.opened(id, preset)
@@ -52,7 +55,7 @@ func (d *demo) ResumeSession(ctx context.Context, id, preset, dir string) error 
 	return err
 }
 
-func (d *demo) opened(session, preset string) {
+func (d *Harness) opened(session, preset string) {
 	var id int64
 	if _, err := fmt.Sscanf(preset, "whale-%d", &id); err != nil {
 		log.Printf("demo: %s: %v", preset, err)
@@ -63,7 +66,7 @@ func (d *demo) opened(session, preset string) {
 	d.whales[session] = id
 }
 
-func (d *demo) Send(ctx context.Context, p engine.Prompt) error {
+func (d *Harness) Send(ctx context.Context, p engine.Prompt) error {
 	if p.Text != engine.TidyText {
 		d.mu.Lock()
 		id := d.whales[p.Session]
@@ -74,7 +77,7 @@ func (d *demo) Send(ctx context.Context, p engine.Prompt) error {
 }
 
 // act 演一回合。
-func (d *demo) act(id int64, t *enginetest.Turn) {
+func (d *Harness) act(id int64, t *enginetest.Turn) {
 	said := t.Prompt.Text
 	if _, after, ok := strings.Cut(said, "</mywhale-note>"); ok { // 前面是引擎附上的
 		said = after
