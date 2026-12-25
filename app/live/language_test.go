@@ -150,11 +150,11 @@ func TestNothingIsLeftInChinese(t *testing.T) {
 				}
 			}
 			for _, x := range r.sv.Routines.Routines(id) {
-				check("定时任务", x.When, x.Last)
+				check("例行任务", x.When, x.Last)
 				runs, err := r.sv.Routines.Runs(x.ID)
 				r.must(err)
 				for _, one := range runs {
-					check("定时任务的记录", one.Line)
+					check("例行任务的记录", one.Line)
 				}
 			}
 		}

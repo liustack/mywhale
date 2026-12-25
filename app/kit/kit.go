@@ -37,8 +37,40 @@ const (
 	Quiet                 // 没有底的链接色文字，只跟在一句话后面
 )
 
-// Button 是一个写着具体动作的按钮。
-func Button(label string, k Kind, do func()) ui.Element {
+// tier 是按钮的一档，和系统的三档一样。同一个地方的几颗用同一档。
+type tier struct {
+	height, inset, corner float32
+	words                 s.Attr
+}
+
+var (
+	small   = tier{theme.HeightSmall, theme.InsetSmall, theme.RadiusSmall, theme.Note}
+	regular = tier{theme.HeightRegular, theme.InsetRegular, theme.RadiusControl, theme.Body}
+	large   = tier{theme.HeightLarge, theme.InsetLarge, theme.RadiusRound, theme.Body}
+)
+
+// Button 是一个写着具体动作的按钮，常规那一档：卡片里、行里、设置里、空着的一页上都用它。
+// 字会变的给一个函数，按钮还是那一个，焦点不丢。
+func Button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
+	return regular.button(label, k, do)
+}
+
+// SmallButton 是小一档的按钮，只给一行里顺手的小操作，要紧的决定用 Button。
+func SmallButton[V ui.StringValue](label V, do func()) ui.Element {
+	return small.button(label, Plain, do)
+}
+
+// Large 画大一档的按钮，只有小窗口底下那一排用，Choices 把它交给你。
+type Large struct{}
+
+func (Large) Button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
+	return large.button(label, k, do)
+}
+
+// Delete 同 kit.Delete。
+func (Large) Delete(label, of string, do func()) ui.Element { return large.delete(label, of, do) }
+
+func (t tier) button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
 	rest, held, ink := func() s.Color { return theme.Fill }, theme.Held, theme.Label
 	switch k {
 	case Prominent:
@@ -46,12 +78,12 @@ func Button(label string, k Kind, do func()) ui.Element {
 	case Quiet:
 		return textButton(label, do)
 	}
-	return button(label, rest, held, func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) }, do)
+	return t.filled(label, rest, held, func() { ui.Text(label).Style(t.words, theme.OneLine, s.TextColor(ink)) }, do)
 }
 
-func button(label string, rest func() s.Color, held s.Color, words, do func()) ui.Element {
+func (t tier) filled[V ui.StringValue](label V, rest func() s.Color, held s.Color, words, do func()) ui.Element {
 	return ui.ButtonBase().Label(label).OnClick(do).Style(
-		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.ButtonInset), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Height(theme.Pt(t.height)), s.Padding(0, t.inset), s.Radius(t.corner), s.Shrink(0),
 		s.Background(rest), s.Pressed(s.Background(held)), s.Disabled(s.Background(theme.Fill))). // 按不了的主按钮和别的一样灰，系统也这样
 		Children(words)
 }
@@ -68,18 +100,9 @@ func Lit() func() s.Color {
 }
 
 // textButton 占的地方不比字大多少，和前面那句话排在一行里。点得到的范围往外多留一圈。
-func textButton(label string, do func()) ui.Element {
+func textButton[V ui.StringValue](label V, do func()) ui.Element {
 	b := ui.ButtonBase().Label(label).OnClick(do).Style(s.Padding(theme.XS), s.Margin(-theme.XS), s.Radius(theme.RadiusControl), s.Shrink(0), s.Pressed(s.Opacity(theme.Dimmed)))
 	b.Children(func() { ui.Text(label).Style(theme.Note, theme.OneLine, s.TextColor(theme.Link)) })
-	return b
-}
-
-// SmallButton 是行里的小按钮。字会变的给一个函数，按钮还是那一个，焦点不丢。
-func SmallButton[V ui.StringValue](label V, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).OnClick(do).Style(
-		s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Radius(theme.RadiusControl), s.Shrink(0),
-		s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
-	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine) })
 	return b
 }
 
@@ -95,9 +118,9 @@ func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.K
 	return b.KeyShortcuts(mods, key)
 }
 
-// IconButton 是只有图标的按钮，label 是它的名字，读屏和悬停提示都用它。
+// IconButton 是只有图标的按钮，和常规的按钮一样高。label 是它的名字，读屏和悬停提示都用它。
 func IconButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Control, theme.IconPush, do)
+	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, do)
 }
 
 // ToolButton 是工具栏上的图标按钮，比别处的大一号。
@@ -353,9 +376,9 @@ func Aside(picture func(), title string, fn func()) {
 	})
 }
 
-// Choices 是小窗口底下的一排按钮，靠右，按字取宽。
-func Choices(fn func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
+// Choices 是小窗口底下的一排按钮，靠右，按字取宽，都用给你的 big 画。卡片底下的那排是 Foot。
+func Choices(fn func(big Large)) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(func() { fn(Large{}) })
 }
 
 // Drop 是从上面落下来的面板，搜索用。后面不压暗，也没有进出场动画：键盘一按就要能打字。
@@ -408,7 +431,7 @@ func Segments(at *ui.Signal[int], label string, names ...string) ui.Element {
 	for i := range each {
 		each[i] = s.Fr(1)
 	}
-	return parts.Group.Label(label).Style(s.Columns(s.Tracks(each...)), s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Shrink(0)).Children(func() {
+	return parts.Group.Label(label).Style(s.Columns(s.Tracks(each...)), s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Shrink(0)).Children(func() {
 		for i, name := range names {
 			chosen := func() bool { return at.Get() == i }
 			b := parts.Segment().Label(name)

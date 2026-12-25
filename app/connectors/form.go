@@ -176,7 +176,7 @@ func (f *form) source() {
 			ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 				kit.Icon("checkmark.circle", theme.IconBar, theme.Secondary)
 				ui.Text(locales.ConnectorFormFilled()).Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
-				kit.SmallButton(locales.ConnectorFormOther(), func() { f.known.Set(false) })
+				kit.Button(locales.ConnectorFormOther(), kit.Plain, func() { f.known.Set(false) })
 			})
 		}, func() {
 			kit.Area(f.config, locales.ConnectorFormPaste(), theme.AreaMiddle).OnPaste(func(text string) bool {
@@ -272,9 +272,9 @@ func (f *form) dialog(done func(id int64)) {
 			})
 		})
 		kit.Wrong(f.failed)
-		kit.Choices(func() {
-			kit.Button(locales.CommonCancel(), kit.Plain, func() { f.open.Set(false) })
-			kit.Button(verb, kit.Prominent, save).Disabled(func() bool {
+		kit.Choices(func(big kit.Large) {
+			big.Button(locales.CommonCancel(), kit.Plain, func() { f.open.Set(false) })
+			big.Button(verb, kit.Prominent, save).Disabled(func() bool {
 				at := f.command.Get()
 				if web() {
 					at = f.url.Get()
@@ -321,7 +321,7 @@ func (f *form) cells(web func() bool, save func()) {
 			})
 		})
 		ui.Row().Children(func() {
-			kit.SmallButton(locales.ConnectorFormSecretAdd(), func() {
+			kit.Button(locales.ConnectorFormSecretAdd(), kit.Plain, func() {
 				v := f.value(Value{}, false)
 				if ui.Untrack(web) && len(f.values.Peek()) == 0 {
 					v = f.value(Value{Name: "Authorization", Secret: true}, false)

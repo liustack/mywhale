@@ -27,7 +27,7 @@ func (d *desk) groups() []string {
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
 // 第一组的标题坐在工具栏那一排的中线上。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"目标", "后台任务", "定时任务", "产物", "记忆与其他"}
+	want := []string{"目标", "后台任务", "例行任务", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
@@ -60,7 +60,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
-	if got := d.groups(); !slices.Equal(got, []string{"目标", "定时任务", "记忆与其他"}) {
+	if got := d.groups(); !slices.Equal(got, []string{"目标", "例行任务", "记忆与其他"}) {
 		t.Errorf("刚接了事的右栏是 %q", got)
 	}
 	if err := d.world.Services().Whales.SetDuty(id, ""); err != nil {
@@ -134,8 +134,8 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 // 一件例行任务都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
-	d.tap(t, "新建定时任务…")
-	if _, ok := d.starts("新建定时任务"); !ok || !d.HasText("要它做的") {
+	d.tap(t, "新建例行任务…")
+	if _, ok := d.starts("新建例行任务"); !ok || !d.HasText("要它做的") {
 		t.Errorf("没打开新建：%q", d.Texts())
 	}
 }
@@ -392,7 +392,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	d := open(t, setup{})
 	at(d)
 	d.tap(t, "以后定时做…")
-	if !d.HasText("新建定时任务") || !d.HasText("把 README 译成英文") {
+	if !d.HasText("新建例行任务") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)

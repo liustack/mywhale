@@ -127,9 +127,9 @@ func (p *pen) dialog(done func(id int64)) {
 			})
 		})
 		kit.Wrong(p.failed)
-		kit.Choices(func() {
-			kit.Button(locales.CommonCancel(), kit.Plain, func() { p.open.Set(false) })
-			kit.Button(verb, kit.Prominent, save).Disabled(func() bool { return blank(p.title.Get()) || blank(p.when.Get()) || blank(p.body.Get()) })
+		kit.Choices(func(big kit.Large) {
+			big.Button(locales.CommonCancel(), kit.Plain, func() { p.open.Set(false) })
+			big.Button(verb, kit.Prominent, save).Disabled(func() bool { return blank(p.title.Get()) || blank(p.when.Get()) || blank(p.body.Get()) })
 		})
 	})
 }
@@ -161,7 +161,7 @@ func (p *pen) enclosed() {
 			return
 		}
 		ui.Row().Children(func() {
-			kit.SmallButton(locales.SkillFormAddFiles(), func() {
+			kit.Button(locales.SkillFormAddFiles(), kit.Plain, func() {
 				go func() {
 					paths := p.pick()
 					c.Post(func() { p.enclose(paths) })

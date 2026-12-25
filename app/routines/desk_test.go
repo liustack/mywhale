@@ -143,7 +143,7 @@ func TestNewRoutineOfEveryRhythm(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			b := &book{}
 			tt, _ := stand(t, b, fake.Main, report, nil)
-			tap(t, tt, "新建定时任务")
+			tap(t, tt, "新建例行任务")
 			if a, ok := tt.AccessNamed("创建"); !ok || !a.Disabled {
 				t.Error("什么都没填，不该创建得了")
 			}
@@ -190,7 +190,7 @@ func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
 func TestRefusedRoutineStaysOpen(t *testing.T) {
 	b := &book{refuse: errors.New("这个时间已经过了")}
 	tt, _ := stand(t, b, fake.Main, report, nil)
-	tap(t, tt, "新建定时任务")
+	tap(t, tt, "新建例行任务")
 	tt.Type("收发票")
 	tap(t, tt, "要它做的")
 	tt.Type("记一笔")
@@ -214,12 +214,12 @@ func TestRoutineDetail(t *testing.T) {
 	if a, _ := tt.AccessNamed("现在做一次"); len(b.run) != 1 || !tt.HasText("正在做") || !a.Disabled {
 		t.Errorf("点了现在做一次，叫了 %v，屏幕上是 %q", b.run, tt.Texts())
 	}
-	tap(t, tt, "删掉定时任务…")
+	tap(t, tt, "删掉例行任务…")
 	tap(t, tt, "取消")
 	if len(b.deleted) != 0 {
 		t.Fatal("取消了还是删了")
 	}
-	tap(t, tt, "删掉定时任务…")
+	tap(t, tt, "删掉例行任务…")
 	tap(t, tt, "删掉")
 	if !slices.Equal(b.deleted, []int64{report}) {
 		t.Errorf("删了 %v", b.deleted)

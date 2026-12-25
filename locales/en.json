@@ -276,7 +276,7 @@
   },
   "commonDeleteTitle": "Delete “{name}”?",
   "@commonDeleteTitle": {
-    "description": "Question at the top of a dialog that asks before deleting. name is a whale, a connector or a scheduled task.",
+    "description": "Question at the top of a dialog that asks before deleting. name is a whale, a connector or a routine.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -397,7 +397,7 @@
   },
   "pickWatch": "Watch This Folder",
   "@pickWatch": {
-    "description": "Button of the open panel that chooses the folder a scheduled task watches."
+    "description": "Button of the open panel that chooses the folder a routine watches."
   },
   "menuWhale": "Whale",
   "@menuWhale": {
@@ -463,7 +463,7 @@
   "@menuUnarchive": {
     "description": "Menu item and button: puts it back in the sidebar."
   },
-  "menuNewRoutine": "New Scheduled Task…",
+  "menuNewRoutine": "New Routine…",
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
@@ -645,7 +645,7 @@
   "@windowDeletingDetail": {
     "description": "Below that title."
   },
-  "windowDeleteWhaleDetail": "Its chat, memories and scheduled tasks are deleted with it, and you can’t get them back. The files it made stay.",
+  "windowDeleteWhaleDetail": "Its chat, memories and routines are deleted with it, and you can’t get them back. The files it made stay.",
   "@windowDeleteWhaleDetail": {
     "description": "Body of the dialog that asks before deleting a whale."
   },
@@ -739,7 +739,7 @@
   "@leafCloseTask": {
     "description": "Tooltip of the close button."
   },
-  "leafCloseRoutine": "Close Scheduled Task",
+  "leafCloseRoutine": "Close Routine",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
@@ -1062,7 +1062,7 @@
       }
     }
   },
-  "whaleStopped": "{count, plural, one {# scheduled task was} other {# scheduled tasks were}} turned off when you archived it",
+  "whaleStopped": "{count, plural, one {# routine was} other {# routines were}} turned off when you archived it",
   "@whaleStopped": {
     "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",
     "placeholders": {
@@ -1291,7 +1291,7 @@
   "@noticesTaskFailedDetail": {
     "description": "Below that switch."
   },
-  "noticesRoutineDone": "A scheduled task has run",
+  "noticesRoutineDone": "A routine has run",
   "@noticesRoutineDone": {
     "description": "Switch."
   },
@@ -1444,7 +1444,7 @@
   "@spendingLimitTask": {
     "description": "Row with a field for a number."
   },
-  "spendingLimitRun": "One run of a scheduled task",
+  "spendingLimitRun": "One run of a routine",
   "@spendingLimitRun": {
     "description": "Row with a field for a number."
   },
@@ -2975,11 +2975,11 @@
       }
     }
   },
-  "stepRoutineNew": "Set up a scheduled task",
+  "stepRoutineNew": "Set up a routine",
   "@stepRoutineNew": {
-    "description": "A scheduled task."
+    "description": "A routine."
   },
-  "stepRoutineNewNow": "Setting up a scheduled task {what}",
+  "stepRoutineNewNow": "Setting up a routine {what}",
   "@stepRoutineNewNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2988,7 +2988,7 @@
       }
     }
   },
-  "stepRoutineNewDid": "{count, plural, one {Set up # scheduled task} other {Set up # scheduled tasks}}",
+  "stepRoutineNewDid": "{count, plural, one {Set up # routine} other {Set up # routines}}",
   "@stepRoutineNewDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2997,11 +2997,11 @@
       }
     }
   },
-  "stepRoutines": "Check its scheduled tasks",
+  "stepRoutines": "Check its routines",
   "@stepRoutines": {
-    "description": "Its scheduled tasks."
+    "description": "Its routines."
   },
-  "stepRoutinesNow": "Checking its scheduled tasks {what}",
+  "stepRoutinesNow": "Checking its routines {what}",
   "@stepRoutinesNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -3010,7 +3010,7 @@
       }
     }
   },
-  "stepRoutinesDid": "{count, plural, one {Checked its scheduled tasks once} other {Checked its scheduled tasks # times}}",
+  "stepRoutinesDid": "{count, plural, one {Checked its routines once} other {Checked its routines # times}}",
   "@stepRoutinesDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3019,11 +3019,11 @@
       }
     }
   },
-  "stepRoutineChange": "Change a scheduled task",
+  "stepRoutineChange": "Change a routine",
   "@stepRoutineChange": {
-    "description": "A scheduled task."
+    "description": "A routine."
   },
-  "stepRoutineChangeNow": "Changing a scheduled task {what}",
+  "stepRoutineChangeNow": "Changing a routine {what}",
   "@stepRoutineChangeNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3032,7 +3032,7 @@
       }
     }
   },
-  "stepRoutineChangeDid": "{count, plural, one {Changed a scheduled task once} other {Changed scheduled tasks # times}}",
+  "stepRoutineChangeDid": "{count, plural, one {Changed a routine once} other {Changed routines # times}}",
   "@stepRoutineChangeDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3041,11 +3041,11 @@
       }
     }
   },
-  "stepRoutineRun": "Run a scheduled task now",
+  "stepRoutineRun": "Run a routine now",
   "@stepRoutineRun": {
-    "description": "A scheduled task."
+    "description": "A routine."
   },
-  "stepRoutineRunNow": "Running a scheduled task {what}",
+  "stepRoutineRunNow": "Running a routine {what}",
   "@stepRoutineRunNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3054,7 +3054,7 @@
       }
     }
   },
-  "stepRoutineRunDid": "{count, plural, one {Ran a scheduled task once} other {Ran scheduled tasks # times}}",
+  "stepRoutineRunDid": "{count, plural, one {Ran a routine once} other {Ran routines # times}}",
   "@stepRoutineRunDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3063,11 +3063,11 @@
       }
     }
   },
-  "stepRoutineDelete": "Delete a scheduled task",
+  "stepRoutineDelete": "Delete a routine",
   "@stepRoutineDelete": {
-    "description": "A scheduled task."
+    "description": "A routine."
   },
-  "stepRoutineDeleteNow": "Deleting a scheduled task {what}",
+  "stepRoutineDeleteNow": "Deleting a routine {what}",
   "@stepRoutineDeleteNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3076,7 +3076,7 @@
       }
     }
   },
-  "stepRoutineDeleteDid": "{count, plural, one {Deleted # scheduled task} other {Deleted # scheduled tasks}}",
+  "stepRoutineDeleteDid": "{count, plural, one {Deleted # routine} other {Deleted # routines}}",
   "@stepRoutineDeleteDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -4041,7 +4041,7 @@
   },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
-    "description": "Button that unfolds a list of tasks or scheduled tasks.",
+    "description": "Button that unfolds a list of tasks or routines.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4442,15 +4442,15 @@
       }
     }
   },
-  "routineHeading": "Scheduled Tasks",
+  "routineHeading": "Routines",
   "@routineHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page of one."
   },
-  "routineAdd": "New Scheduled Task",
+  "routineAdd": "New Routine",
   "@routineAdd": {
     "description": "Tooltip of the plus button."
   },
-  "routineEmpty": "New Scheduled Task…",
+  "routineEmpty": "New Routine…",
   "@routineEmpty": {
     "description": "In place of the list when there are none. Opens the dialog."
   },
@@ -4472,17 +4472,17 @@
   },
   "routineTurnOff": "Turn Off",
   "@routineTurnOff": {
-    "description": "Menu item on a scheduled task that is on."
+    "description": "Menu item on a routine that is on."
   },
   "routineTurnOn": "Turn On",
   "@routineTurnOn": {
-    "description": "Menu item on a scheduled task that is off."
+    "description": "Menu item on a routine that is off."
   },
   "routineRaise": "Raise Limit…",
   "@routineRaise": {
-    "description": "Button on a scheduled task that reached its limit."
+    "description": "Button on a routine that reached its limit."
   },
-  "routineDelete": "Delete Scheduled Task…",
+  "routineDelete": "Delete Routine…",
   "@routineDelete": {
     "description": "Button and menu item. Asks first."
   },
@@ -4492,7 +4492,7 @@
   },
   "routineNext": "Next run",
   "@routineNext": {
-    "description": "Row on the page of a scheduled task."
+    "description": "Row on the page of a routine."
   },
   "routinePaused": "Off",
   "@routinePaused": {
@@ -4508,7 +4508,7 @@
   },
   "routineMost": "Limit per run",
   "@routineMost": {
-    "description": "Row on the page of a scheduled task."
+    "description": "Row on the page of a routine."
   },
   "routineAsSet": "From Settings",
   "@routineAsSet": {
@@ -4525,7 +4525,7 @@
   },
   "routineMissed": "If missed",
   "@routineMissed": {
-    "description": "Row on the page of a scheduled task: what happens to a run that was missed."
+    "description": "Row on the page of a routine: what happens to a run that was missed."
   },
   "routineLateWake": "Run once on waking",
   "@routineLateWake": {
@@ -4568,15 +4568,15 @@
   },
   "routinePastNone": "Hasn’t run yet",
   "@routinePastNone": {
-    "description": "In place of the runs, and under a scheduled task in the list."
+    "description": "In place of the runs, and under a routine in the list."
   },
   "routineOverAgain": "Stopped at its limit last time",
   "@routineOverAgain": {
-    "description": "Under a scheduled task."
+    "description": "Under a routine."
   },
   "routineBadNext": "{why}. Next run: {when}",
   "@routineBadNext": {
-    "description": "Under a scheduled task whose last run failed. when is a day and a time.",
+    "description": "Under a routine whose last run failed. when is a day and a time.",
     "placeholders": {
       "why": {
         "type": "String"
@@ -4604,7 +4604,7 @@
       }
     }
   },
-  "routineFormNew": "New Scheduled Task",
+  "routineFormNew": "New Routine",
   "@routineFormNew": {
     "description": "Title of the dialog."
   },
@@ -4816,7 +4816,7 @@
   },
   "whenEveryMinutes": "{count, plural, one {Every minute} other {Every # minutes}}",
   "@whenEveryMinutes": {
-    "description": "When a scheduled task runs.",
+    "description": "When a routine runs.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4825,7 +4825,7 @@
   },
   "whenEveryHours": "{count, plural, one {Every hour} other {Every # hours}}",
   "@whenEveryHours": {
-    "description": "When a scheduled task runs.",
+    "description": "When a routine runs.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4834,11 +4834,11 @@
   },
   "whenOnTheHour": "Every hour, on the hour",
   "@whenOnTheHour": {
-    "description": "When a scheduled task runs."
+    "description": "When a routine runs."
   },
   "whenPastTheHour": "Every hour, {minute, plural, one {# minute} other {# minutes}} past",
   "@whenPastTheHour": {
-    "description": "When a scheduled task runs.",
+    "description": "When a routine runs.",
     "placeholders": {
       "minute": {
         "type": "int"
@@ -4871,7 +4871,7 @@
   },
   "whenOnce": "Once, {day} at {time}",
   "@whenOnce": {
-    "description": "When a scheduled task runs.",
+    "description": "When a routine runs.",
     "placeholders": {
       "day": {
         "type": "String"
@@ -4883,7 +4883,7 @@
   },
   "whenFolder": "When a file in “{folder}” changes",
   "@whenFolder": {
-    "description": "When a scheduled task runs.",
+    "description": "When a routine runs.",
     "placeholders": {
       "folder": {
         "type": "String"
@@ -4892,7 +4892,7 @@
   },
   "whenFolderPattern": "When a file like {pattern} in “{folder}” changes",
   "@whenFolderPattern": {
-    "description": "When a scheduled task runs. pattern is such as *.pdf.",
+    "description": "When a routine runs. pattern is such as *.pdf.",
     "placeholders": {
       "pattern": {
         "type": "String"
@@ -4999,11 +4999,11 @@
   },
   "runLineWaiting": "About to run",
   "@runLineWaiting": {
-    "description": "The last run of a scheduled task, in its line. It starts in a moment."
+    "description": "The last run of a routine, in its line. It starts in a moment."
   },
   "runLineCutOff": "Cut off before it was done",
   "@runLineCutOff": {
-    "description": "The last run of a scheduled task, in its line."
+    "description": "The last run of a routine, in its line."
   },
   "runChecked": "Done and checked: {summary}",
   "@runChecked": {
@@ -5032,23 +5032,23 @@
       }
     }
   },
-  "runCardOnTime": "Scheduled task, on time",
+  "runCardOnTime": "Routine, on time",
   "@runCardOnTime": {
     "description": "Over the card of a run in the chat: why it runs now."
   },
-  "runCardMissed": "Scheduled task, making up for a missed run",
+  "runCardMissed": "Routine, making up for a missed run",
   "@runCardMissed": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardYou": "Scheduled task, started by you",
+  "runCardYou": "Routine, started by you",
   "@runCardYou": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardChange": "Scheduled task, something changed in the folder",
+  "runCardChange": "Routine, something changed in the folder",
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardCaughtUp": "{count, plural, one {Scheduled task, missed once and run now ({when})} other {Scheduled task, missed # times and run once ({when})}}",
+  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now ({when})} other {Routine, missed # times and run once ({when})}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -5060,7 +5060,7 @@
       }
     }
   },
-  "runCardLate": "Scheduled task, running late ({when})",
+  "runCardLate": "Routine, running late ({when})",
   "@runCardLate": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -5071,7 +5071,7 @@
   },
   "runCardOverlapped": "Skipped ({when}), as the run before wasn’t done",
   "@runCardOverlapped": {
-    "description": "In the chat, behind the name of the scheduled task. when is a day and a time.",
+    "description": "In the chat, behind the name of the routine. when is a day and a time.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -5791,9 +5791,9 @@
   "@noticeUnapproved": {
     "description": "In the chat. What it was stands below."
   },
-  "noticeWatchLost": "A scheduled task can’t read the folder it watches. It goes on once it can. {title}: {folder}",
+  "noticeWatchLost": "A routine can’t read the folder it watches. It goes on once it can. {title}: {folder}",
   "@noticeWatchLost": {
-    "description": "In the chat. title is the scheduled task.",
+    "description": "In the chat. title is the routine.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -5803,7 +5803,7 @@
       }
     }
   },
-  "noticeWatchLoop": "This scheduled task seems to be setting itself off, so it’s on hold: {title}",
+  "noticeWatchLoop": "This routine seems to be setting itself off, so it’s on hold: {title}",
   "@noticeWatchLoop": {
     "description": "In the chat.",
     "placeholders": {
@@ -5855,7 +5855,7 @@
       }
     }
   },
-  "noticeOverRun": "This run of the scheduled task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverRun": {
     "description": "As above.",
     "placeholders": {
@@ -6149,9 +6149,9 @@
       }
     }
   },
-  "busyRoutine": "The scheduled task “{title}” is about to run",
+  "busyRoutine": "The routine “{title}” is about to run",
   "@busyRoutine": {
-    "description": "title is the scheduled task.",
+    "description": "title is the routine.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -6213,7 +6213,7 @@
       }
     }
   },
-  "notifyRoutineDone": "{count, plural, one {# scheduled task has run} other {# scheduled tasks have run}}",
+  "notifyRoutineDone": "{count, plural, one {# routine has run} other {# routines have run}}",
   "@notifyRoutineDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -6339,49 +6339,49 @@
   "@errorTaskGone": {
     "description": "Any action on a task."
   },
-  "errorRoutineGone": "This scheduled task is gone.",
+  "errorRoutineGone": "This routine is gone.",
   "@errorRoutineGone": {
-    "description": "Any action on a scheduled task."
+    "description": "Any action on a routine."
   },
   "errorRoutineEmpty": "Fill in both the name and what to do.",
   "@errorRoutineEmpty": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorZone": "This time zone isn’t known.",
   "@errorZone": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorTrigger": "Choose when it should run.",
   "@errorTrigger": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorCron": "This time doesn’t make sense.",
   "@errorCron": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorTooOften": "That’s too often. Leave at least 5 minutes in between.",
   "@errorTooOften": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorPast": "This time has already passed.",
   "@errorPast": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorCap": "A limit can’t be below 0.",
   "@errorCap": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorStale": "It takes at least 1 minute to count as late.",
   "@errorStale": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
-  "errorTooMany": "It already has 50 scheduled tasks. Delete a few first.",
+  "errorTooMany": "It already has 50 routines. Delete a few first.",
   "@errorTooMany": {
-    "description": "Saving a scheduled task."
+    "description": "Saving a routine."
   },
   "errorRunActive": "The run before hasn’t finished.",
   "@errorRunActive": {
-    "description": "Running a scheduled task now."
+    "description": "Running a routine now."
   },
   "errorWhaleName": "Another whale already has this name.",
   "@errorWhaleName": {
@@ -6606,7 +6606,7 @@
   "@readTasks": {
     "description": "Goes into readFailed."
   },
-  "readRoutines": "the scheduled tasks",
+  "readRoutines": "the routines",
   "@readRoutines": {
     "description": "Goes into readFailed."
   },

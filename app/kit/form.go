@@ -231,7 +231,7 @@ func Turning(label func() string, do func()) ui.Element {
 func SearchField(value *ui.Signal[string], label string) *ui.TextInputElement {
 	f := ui.SearchField(value).Placeholder(label)
 	f.Label(label)
-	f.Style(s.Height(theme.Pt(theme.Control)), s.MinHeight(0), s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.BorderWidth(theme.Line), s.BorderColor(s.Transparent),
+	f.Style(s.Height(theme.Pt(theme.HeightLarge)), s.MinHeight(0), s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.BorderWidth(theme.Line), s.BorderColor(s.Transparent),
 		theme.Body, s.PlaceholderColor(theme.Secondary), glow())
 	f.FocusRing(false)
 	return f

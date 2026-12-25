@@ -104,10 +104,8 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 func (f *form) card() {
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), kit.Arrive).Role(ui.RoleGroup).Label(locales.CommonEditTitle(f.was.Name)).Children(func() {
 		kit.Card(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.MD)).Children(func() {
-				f.fields(false)
-				kit.Choices(f.choices)
-			})
+			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD, theme.MD, 0, theme.MD), s.Gap(theme.MD)).Children(func() { f.fields(false) })
+			kit.Foot(func() { f.choices(kit.Button) })
 		})
 	})
 	ui.Shortcut(0, ui.KeyEscape, f.cancel)

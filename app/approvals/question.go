@@ -257,10 +257,10 @@ func asking(q Question, rs *Replies) {
 	line := kit.Entry(theme.Row, func() {}, func() {
 		f := ui.TextInput(own).Placeholder(locales.QuestionOwn).OnSubmit(give).Label(locales.QuestionOwn).FocusRing(false)
 		f.OnFocus(typing.Set)
-		f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.ControlSmall)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
+		f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
 			theme.Body, s.PlaceholderColor(theme.Secondary))
 		ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
-			kit.SmallButton(locales.QuestionAnswer(), give).Disabled(func() bool { return !wrote() })
+			kit.Button(locales.QuestionAnswer(), kit.Plain, give).Disabled(func() bool { return !wrote() })
 		})
 	})
 	// 焦点圈画在整行上，一看就知道这一行能打字。

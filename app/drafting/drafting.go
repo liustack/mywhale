@@ -128,9 +128,9 @@ func (d *Desk) askForm(panel ui.Element) {
 		}
 	})
 	kit.Wrong(wrong)
-	kit.Choices(func() {
-		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
-		kit.Button(locales.DraftWrite(), kit.Prominent, write)
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.CommonCancel(), kit.Plain, func() { d.asking.Set(false) })
+		big.Button(locales.DraftWrite(), kit.Prominent, write)
 	})
 }
 
@@ -279,9 +279,9 @@ func (d *Desk) fixForm(panel ui.Element) {
 		})
 		kit.Slot(locales.DraftHow(), files(len(was.Files)), func() { kit.Area(body, locales.DraftHowHint(), theme.AreaTall).Label(locales.DraftHow()) })
 	})
-	kit.Choices(func() {
-		kit.Button(locales.CommonCancel(), kit.Plain, func() { d.fixing.Set(false) })
-		kit.Button(locales.CommonSave(), kit.Prominent, save).Disabled(func() bool { return !full() })
+	kit.Choices(func(big kit.Large) {
+		big.Button(locales.CommonCancel(), kit.Plain, func() { d.fixing.Set(false) })
+		big.Button(locales.CommonSave(), kit.Prominent, save).Disabled(func() bool { return !full() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 }

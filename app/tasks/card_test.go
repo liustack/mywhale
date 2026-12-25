@@ -325,3 +325,13 @@ func shoot(t *testing.T, tt *ui.Tester, name string, dark bool) {
 		t.Fatal(err)
 	}
 }
+
+// 点开是菜单的那颗和旁边的按钮一样高。
+func TestRaisingTheLimitIsAsTallAsGivingUp(t *testing.T) {
+	tt, _ := card(t, &hands{}, seeded(fake.TaskSpent), false)
+	for _, name := range []string{"不做了", "放宽上限"} {
+		if a, ok := tt.AccessNamed(name); !ok || a.Bounds.H != theme.HeightRegular {
+			t.Errorf("「%s」高 %v，应当是 %v", name, a.Bounds.H, theme.HeightRegular)
+		}
+	}
+}

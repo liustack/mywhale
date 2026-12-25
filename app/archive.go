@@ -115,7 +115,7 @@ func (w *Window) stopped(whale int64) {
 		if n == 0 {
 			return
 		}
-		ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.ControlSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
 			ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).
 			Role(ui.RoleStatus).Children(func() {
 			ui.Text(locales.WhaleStopped(n)).Style(theme.Note, s.MinWidth(0))

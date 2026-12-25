@@ -102,7 +102,7 @@ func things() []thing {
 			d.Advance(8 * time.Second) // 提示条走了
 			return d
 		}},
-		{name: "回来了，问定时任务", file: "stopped", show: func(t testing.TB, o setup) *desk {
+		{name: "回来了，问例行任务", file: "stopped", show: func(t testing.TB, o setup) *desk {
 			d := archived(t, o)
 			d.win.Go(fake.Builds)
 			d.Advance(8 * time.Second)

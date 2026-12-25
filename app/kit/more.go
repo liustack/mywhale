@@ -21,7 +21,7 @@ func fold(open *ui.Signal[bool], title string, from func() float32, gap float32,
 	ui.Column().Style(s.Width(s.Fill), s.Gap(gap), s.Shrink(0)).Children(func() {
 		ui.Row().Style(s.PaddingLeft(from)).Children(func() {
 			b := ui.ButtonBase().Label(title).OnClick(func() { open.Set(!open.Peek()) }).Expanded(open)
-			b.Style(s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM, 0, theme.XS), s.Margin(0, 0, 0, -theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusControl),
+			b.Style(s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM, 0, theme.XS), s.Margin(0, 0, 0, -theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusControl),
 				s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 			b.Children(func() {
 				Chevron(open.Get)

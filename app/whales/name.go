@@ -60,10 +60,10 @@ func (f *form) keep() bool {
 	return err == nil
 }
 
-// choices 是底下的两颗按钮。
-func (f *form) choices() {
-	kit.Button(locales.CommonCancel(), kit.Plain, f.cancel)
-	kit.Button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
+// choices 是底下的两颗按钮。小窗口里和卡片里大小不一样，用哪一档由 button 定。
+func (f *form) choices(button func(label string, k kit.Kind, do func()) ui.Element) {
+	button(locales.CommonCancel(), kit.Plain, f.cancel)
+	button(locales.CommonSave(), kit.Prominent, f.save).Disabled(func() bool { return !f.ready() })
 }
 
 // fields 是那两格，回车都是存。onDuty 是光标先落在目标那一格。
@@ -129,13 +129,13 @@ func EditDialog(e *Editing, r *Roster, do Actions) {
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		kit.Aside(func() { Face(k.Look, k.Name, func() State { return Idle }, theme.FaceBig) }, title, func() { f.fields(e.onDuty) })
-		kit.Choices(func() {
+		kit.Choices(func(big kit.Large) {
 			if !k.Main {
 				put, away := do.Archive, locales.MenuArchive()
 				if k.Archived {
 					put, away = do.Unarchive, locales.MenuUnarchive()
 				}
-				kit.Button(away, kit.Plain, func() {
+				big.Button(away, kit.Plain, func() {
 					if f.keep() {
 						f.done()
 						put(r.Peek(k.ID))
@@ -143,7 +143,7 @@ func EditDialog(e *Editing, r *Roster, do Actions) {
 				}).Disabled(func() bool { return !f.ready() })
 				ui.Spacer()
 			}
-			f.choices()
+			f.choices(big.Button)
 		})
 	})
 }

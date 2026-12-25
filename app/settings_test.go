@@ -525,7 +525,7 @@ func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
 	if _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); !ok {
 		t.Error("没有去系统设置的出口")
 	}
-	d.do(t, "定时任务跑完了")
+	d.do(t, "例行任务跑完了")
 	if !d.world.Services().Notices.Muted("routine_done") {
 		t.Error("关了一类，没静音")
 	}

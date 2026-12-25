@@ -351,7 +351,7 @@ func TestRoutines(t *testing.T) {
 		}
 		found := false
 		for _, e := range v.all() {
-			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "定时任务，错过了 3 次，只补")
+			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "例行任务，错过了 3 次，只补")
 		}
 		if !found {
 			t.Errorf("对话里没说错过了几次：%q", v.lines())

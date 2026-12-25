@@ -64,7 +64,7 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	if _, err := h.engine.RunRoutine(t.Context(), r.ID); err != nil {
 		t.Fatal(err)
 	}
-	until(t, "定时任务也交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 4 })
+	until(t, "例行任务也交代完，也催过了", func() bool { return len(dsh.TaskChat(k.ID)) == 4 })
 	says(t, sv, k.ID, "怎么样了")
 	until(t, "第二句也发出去", func() bool { return len(dsh.Chat(k.ID)) == 2 })
 

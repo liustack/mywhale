@@ -241,3 +241,28 @@ func TestRefusedAnswerIsTold(t *testing.T) {
 		t.Errorf("勾着的是 %q", got)
 	}
 }
+
+// 「拒绝」「批准」是常规那一档，三种批准都是，按不按键盘走到它都一样圆。
+func TestApprovalButtonsAreTheRegularSize(t *testing.T) {
+	for name, r := range map[string]approvals.Request{
+		"平常的":  {Commands: []string{"make"}},
+		"收不回来": {Commands: []string{"rm -rf build"}, Loses: true},
+		"看不到的": {Opaque: true},
+	} {
+		r.ID, r.Title, r.Verdict = 7, "跑一下", approvals.Pending
+		tt := show(t, func() { approvals.RequestCard(r, &table{}, false, func() {}) })
+		tt.Advance(time.Second)
+		for _, b := range []string{"拒绝", "批准"} {
+			a, ok := tt.AccessByRole(ui.RoleButton, b)
+			if !ok {
+				t.Fatalf("%s：没有「%s」", name, b)
+			}
+			if a.Bounds.H != theme.HeightRegular {
+				t.Errorf("%s：「%s」高 %v，应当是 %v", name, b, a.Bounds.H, theme.HeightRegular)
+			}
+			if got := kittest.Corner(tt, a.Bounds); got < theme.RadiusControl-0.6 || got > theme.RadiusControl+0.6 {
+				t.Errorf("%s：「%s」的圆角是 %.1f，应当是 %v", name, b, got, theme.RadiusControl)
+			}
+		}
+	}
+}

@@ -50,7 +50,10 @@ func controls() []control {
 		{name: "Button", off: true, draw: button(func() ui.Element { return kit.Button("批准", kit.Prominent, do) })},
 		{name: "Button", draw: button(func() ui.Element { return kit.Button("撤销", kit.Quiet, do) })},
 		{name: "Delete", off: true, draw: button(func() ui.Element { return kit.Delete("删掉", "控件", do) })},
-		{name: "SmallButton", off: true, draw: button(func() ui.Element { return kit.SmallButton("再试一次", do) })},
+		{name: "SmallButton", off: true, draw: button(func() ui.Element { return kit.SmallButton("没错", do) })},
+		{name: "Large.Button", off: true, draw: button(func() ui.Element { return kit.Large{}.Button("取消", kit.Plain, do) })},
+		{name: "Large.Button", off: true, draw: button(func() ui.Element { return kit.Large{}.Button("存储", kit.Prominent, do) })},
+		{name: "Large.Delete", off: true, draw: button(func() ui.Element { return kit.Large{}.Delete("删掉", "控件", do) })},
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
 		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("sidebar.left", "左栏", do) })},
@@ -113,14 +116,14 @@ func controls() []control {
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {
-			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Control), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
+			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.HeightLarge), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
 		})},
 	}
 }
 
 // parked 是左栏里的一行，选中了是强调色的底。
 func parked(on *ui.Signal[bool], fn func()) ui.Element {
-	return ui.Row().Style(s.Height(theme.Control), s.Padding(0, theme.SM), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Background(kit.Picked(on.Get, on.Get))).Children(fn)
+	return ui.Row().Style(s.Height(theme.HeightLarge), s.Padding(0, theme.SM), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Background(kit.Picked(on.Get, on.Get))).Children(fn)
 }
 
 // offSheet 是 kit 里给出元素却不进一览的，各有各的理由。
