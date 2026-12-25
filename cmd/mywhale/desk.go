@@ -18,6 +18,7 @@ type desk struct {
 	state    string
 	summoner string // 正注册着的全局快捷键
 	shown    func() // 第一次显示出来时叫一次
+	wanted   *spot  // 窗口还没开好时点了通知，开好了再去
 }
 
 func (d *desk) open() {
@@ -50,7 +51,12 @@ func (d *desk) open() {
 		}
 	})
 	d.win.OnBlur(d.keep)
-	d.win.OnShow(sync.OnceFunc(d.shown))
+	d.win.OnShow(sync.OnceFunc(func() {
+		d.shown()
+		if d.wanted != nil {
+			d.visit(*d.wanted)
+		}
+	}))
 	if k := d.model.Summon(); !k.IsZero() {
 		if err := d.bind(k); err != nil {
 			log.Println("全局快捷键没注册上：", err)
@@ -63,6 +69,16 @@ func (d *desk) summon() {
 		d.win.Show()
 		d.win.Focus()
 	}
+}
+
+// visit 唤出窗口，去通知说的那个地方。
+func (d *desk) visit(at spot) {
+	if d.win == nil {
+		d.wanted = &at
+		return
+	}
+	d.summon()
+	d.win.Update(func() { d.model.Visit(at.whale, at.message, at.task) })
 }
 
 // keep 把窗口此刻的样子存下来。

@@ -698,6 +698,11 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 			main.check(main.endRun(run, status, line.Body))
 		}
 		id, _ := main.add(line)
+		if v, err := main.e.Task(main.e.ctx, k.ID); err != nil { // Task.Why is known from here on
+			main.check(err)
+		} else {
+			main.e.events.emit(Event{Kind: TaskChanged, WhaleID: k.WhaleID, TaskID: k.ID, Task: &v})
+		}
 		if kind, ok := parting(k, why); ok {
 			main.e.notices.tell(heads{Notification: Notification{
 				Kind: kind, Text: cut(k.Title+"："+oneLine(line.Body), 200), WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,

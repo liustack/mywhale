@@ -2,6 +2,7 @@ package chat
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"image"
 	_ "image/jpeg"
@@ -138,7 +139,8 @@ func carded(k Kind) bool { return k == Approval || k == Question || k == Task ||
 func (v *Stage) row(t *Thread, l *line) {
 	shown := func() bool { return true }
 	if l.kind == File {
-		shown = v.unproven(t, l)
+		l.files = v.unproven(t, l)
+		shown = func() bool { return len(l.files.Get()) > 0 || l.entry.Peek().Text != "" }
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
@@ -160,17 +162,19 @@ func (v *Stage) row(t *Thread, l *line) {
 	})
 }
 
-// unproven 报告一个文件要不要单独给一张卡。旁边那件长活的证据里已经列着它，就不再说一遍。
+// unproven 是一条里还要单独给卡的文件。旁边那件长活的证据里已经列着的，就不再说一遍。
 // 核对过的长活收成一行，看不见证据，文件还是要给。
-func (v *Stage) unproven(t *Thread, l *line) func() bool {
-	name := l.entry.Peek().File.Name
-	return kit.Follow(v.Board.Watch, func() bool {
-		return !slices.ContainsFunc(v.Board.Tasks(t.Whale), func(k tasks.Task) bool {
-			return k.Phase != tasks.Verified && slices.ContainsFunc(k.Evidence, func(e tasks.Evidence) bool {
-				return e.Kind == "file" && filepath.Base(e.Title) == name
+func (v *Stage) unproven(t *Thread, l *line) *ui.Signal[[]artifacts.File] {
+	return kit.Follow(v.Board.Watch, func() []artifacts.File {
+		ts := v.Board.Tasks(t.Whale)
+		return slices.DeleteFunc(slices.Clone(l.entry.Peek().Files), func(f artifacts.File) bool {
+			return slices.ContainsFunc(ts, func(k tasks.Task) bool {
+				return k.Phase != tasks.Verified && slices.ContainsFunc(k.Evidence, func(e tasks.Evidence) bool {
+					return e.Kind == "file" && filepath.Base(e.Title) == f.Name
+				})
 			})
 		})
-	}).Get
+	})
 }
 
 func (v *Stage) dateline(l *line) {
@@ -189,7 +193,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
-		tasks.Card(task.Get, v.Board, v.Now, l.open, t.still)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
+			tasks.Card(task.Get, v.Board, v.Now, l.open, t.still)
+		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
 		if l.kind == Approval || l.kind == Question {
@@ -210,7 +217,22 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case File:
-					v.file(t, *e.File)
+					ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+						if e.Text != "" {
+							ui.Text(e.Text).Style(theme.Body, theme.Passage)
+						}
+						ui.DynamicOn(func() string { // 旁边的证据变了，要给的也跟着变
+							var paths []string
+							for _, f := range l.files.Get() {
+								paths = append(paths, f.Path)
+							}
+							return strings.Join(paths, "\n")
+						}, func(string) {
+							for _, f := range l.files.Peek() {
+								v.file(t, f)
+							}
+						})
+					})
 				case Notice:
 					notice(t, e)
 				}
@@ -451,12 +473,19 @@ func summary(a Activity) string {
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
-	icon, before, after, other := kit.HandOut, "交给", "", to
+	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
+	icon, before, after, other, verb := kit.HandOut, "交给", "", to, "交给"
 	if h.To == here {
 		icon, before, after, other = kit.HandIn, "", "交来", from
 	}
+	if h.Back {
+		after, verb = "回话", "回话给"
+	}
+	if h.What == "" || !h.Back && h.Status == HandoverFailed {
+		h.What = strings.TrimSpace(h.What + "（没回成：" + h.Reason + "）")
+	}
 	quiet := s.Of(theme.Body, s.TextColor(theme.Secondary))
-	aside(ui.ButtonBase().Label(from.Name + "交给" + to.Name + "：" + h.What).OnClick(func() { v.Visit(other.ID) })).Children(func() {
+	aside(ui.ButtonBase().Label(from.Name + verb + to.Name + "：" + h.What).OnClick(func() { v.Visit(other.ID) })).Children(func() {
 		kit.Icon(icon, theme.IconNote, theme.Secondary)
 		if before != "" {
 			ui.Text(before).Style(quiet, s.Shrink(0))

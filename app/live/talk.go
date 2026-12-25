@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/whale"
@@ -15,11 +16,12 @@ import (
 // chunk 是一次向引擎要多少条。
 const chunk = 100
 
-// talk 是界面正看着的一条对话：从某一条起到最新的全部消息，和它们在界面上的样子。
+// talk 是界面正看着的一条对话，或者一件长活里的那段：从某一条起到最新的全部消息，和它们在界面上的样子。
 // 样子永远由消息算出来，每次变化都和上一次的样子比，差在哪就说哪。
 type talk struct {
 	l     *Live
 	whale int64
+	task  int64 // 0 是主对话
 	msgs  []engine.Message
 	whole bool // 旧的都取完了
 	shown []chat.Entry
@@ -33,6 +35,21 @@ func (l *Live) newTalk(whaleID int64) *talk {
 	t := &talk{l: l, whale: whaleID, files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 	t.pace = paceOf(l.status[whaleID])
 	return t
+}
+
+// newInside 是一件长活里的那段对话。
+func (l *Live) newInside(k tasks.Task) *talk {
+	return &talk{l: l, whale: k.Whale, task: k.ID, pace: paceInside(k), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
+}
+
+func paceInside(k tasks.Task) chat.Pace {
+	switch {
+	case k.Stopping:
+		return chat.Stopping
+	case k.Phase.Over():
+		return chat.Resting
+	}
+	return chat.Busy
 }
 
 func paceOf(s engine.Status) chat.Pace {
@@ -52,7 +69,16 @@ func (t *talk) tell(ev chat.Event) {
 }
 
 func (t *talk) paced() {
-	if p := paceOf(t.l.status[t.whale]); p != t.pace {
+	p := paceOf(t.l.status[t.whale])
+	if t.task != 0 {
+		k, err := t.l.taskNow(t.task)
+		t.l.check("task", err)
+		if err != nil {
+			return
+		}
+		p = paceInside(k)
+	}
+	if p != t.pace {
 		t.pace = p
 		t.tell(chat.Event{What: chat.Paced, Pace: p})
 	}
@@ -70,13 +96,21 @@ func (t *talk) reach(before int64, n int) error {
 		if len(t.msgs) > 0 {
 			first = t.msgs[0].ID
 		}
-		ms, err := t.l.eng.Messages(t.l.ctx, t.whale, first, chunk)
+		ms, err := t.before(first)
 		if err != nil {
 			return reading("对话", err)
 		}
 		t.whole = len(ms) < chunk
 		t.msgs = append(ms, t.msgs...)
 	}
+}
+
+// before 是 id 之前的一段。
+func (t *talk) before(id int64) ([]engine.Message, error) {
+	if t.task != 0 {
+		return t.l.eng.TaskMessages(t.l.ctx, t.task, id, chunk)
+	}
+	return t.l.eng.Messages(t.l.ctx, t.whale, id, chunk)
 }
 
 // end 是 before 之前有几条。
@@ -103,6 +137,23 @@ func (t *talk) reread() error {
 		after = t.msgs[0].ID - 1
 	}
 	var all []engine.Message
+	for t.task != 0 { // 长活的只能从新往旧取
+		var before int64
+		if len(all) > 0 {
+			before = all[0].ID
+		}
+		ms, err := t.before(before)
+		if err != nil {
+			return reading("长活里的对话", err)
+		}
+		more := len(ms) == chunk && ms[0].ID > after
+		ms = slices.DeleteFunc(ms, func(m engine.Message) bool { return m.ID <= after })
+		if all = append(ms, all...); !more {
+			t.msgs = all
+			t.change()
+			return nil
+		}
+	}
 	for {
 		ms, err := t.l.eng.MessagesAfter(t.l.ctx, t.whale, after, chunk)
 		if err != nil {
@@ -237,8 +288,20 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Question = chat.Question, question(*m.Ask)
 		case whale.KindSystem:
 			notice(&e, m)
+		case whale.KindTask:
+			if m.Outcome {
+				outcome(&e, m)
+				break
+			}
+			e.Kind, e.Task = chat.Task, m.Task.ID
+		case whale.KindRoutine:
+			ranBy(&e, m)
+		case whale.KindHandoff:
+			e.Kind, e.Handover = chat.Handoff, handover(*m.Handoff)
+		case whale.KindFile:
+			e.Kind, e.Text, e.Files = chat.File, m.Text, t.l.delivered(m)
 		default:
-			// 长活、例行任务、交接、产物，引擎第二轮才有。先说有这么一条，不装作没有。
+			// 以后多出来的种类，先说有这么一条，不装作没有。
 			e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, m.Text
 			if e.Text == "" {
 				e.Text = "这里有一条还显示不了的内容"

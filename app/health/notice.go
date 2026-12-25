@@ -22,6 +22,7 @@ var words = map[Problem]struct{ short, line, next string }{
 	Uploaded:    {"要重开应用", "DeepSeek Harness 把会话记录传了出去，已经停用，重开应用才能接着用", "重开"},
 	WhaleBroken: {"工具没接上", "它的工具没接上，别的鲸鱼不受影响", "再试一次"},
 	NoSearch:    {"", "这个账号没有联网搜索，鲸鱼查不了网上的东西", "知道了"},
+	NoNotices:   {"", "系统没让弹通知，窗口不在眼前时有事等你也不会提醒", "去打开"},
 }
 
 // Short 是几个字的说法，列表里用，没有问题就空着。
@@ -50,7 +51,7 @@ func Banner(p Problem, fix func()) {
 	switch p {
 	case Offline:
 		icon, ink = "wifi.slash", theme.Secondary
-	case NoSearch:
+	case NoSearch, NoNotices:
 		icon, ink = "info.circle.fill", theme.Secondary
 	}
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.ControlSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),

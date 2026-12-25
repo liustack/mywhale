@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/kit"
 )
 
@@ -32,6 +33,8 @@ type line struct {
 	el    ui.Element
 	fresh bool // 刚刚变过，还没画出来
 	heard int  // 正文念到哪了，读屏用
+	// files 是交来的文件里还要单独给卡的，画着的时候才有。
+	files *ui.Signal[[]artifacts.File]
 }
 
 func newLine(e Entry, prev *line) *line {
@@ -146,7 +149,15 @@ func (t *Thread) apply(ev Event) {
 		l.heard = 0
 		t.speak(l)
 	case Changed:
-		if l := t.byID[ev.Entry.ID]; l != nil {
+		switch l := t.byID[ev.Entry.ID]; {
+		case l == nil:
+		case l.kind != ev.Entry.Kind: // 例行任务刚到点是一句话，跑起来变成一张卡片
+			ls := slices.Clone(t.lines.Peek())
+			now := newLine(ev.Entry, nil)
+			ls[slices.Index(ls, l)] = now
+			t.byID[now.id] = now
+			t.setLines(ls)
+		default:
 			l.set(ev.Entry)
 			t.speak(l)
 		}

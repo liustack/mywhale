@@ -1,0 +1,12 @@
+package health
+
+import "testing"
+
+// 少一条说法，界面上就是一条空的。没装的那种占满整页，可以另外写。
+func TestEveryProblemHasWords(t *testing.T) {
+	for _, p := range []Problem{Unfamiliar, Broken, SignedOut, Offline, OutOfCredit, ModelError, NoMemory, RateLimited, ServerError, Uploaded, WhaleBroken, NoSearch, NoNotices} {
+		if _, ok := words[p]; !ok {
+			t.Errorf("没有 %q 的说法", p)
+		}
+	}
+}
