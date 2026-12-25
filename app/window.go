@@ -117,6 +117,7 @@ func (w *Window) View() {
 	w.c = c
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
+	w.facing()
 	w.updates.Follow()
 
 	wide := func(least float32) func() bool { return func() bool { return c.Size().Get().Width >= least } }

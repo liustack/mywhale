@@ -46,7 +46,7 @@ func (e *Engine) noteAwake() {
 	}
 	switch {
 	case want && e.awake.release == nil:
-		e.awake.release = e.cfg.Awake.Hold("鲸鱼在干活，或者例行任务快到点了")
+		e.awake.release = e.cfg.Awake.Hold("mywhale: a whale is at work or a routine is nearly due")
 	case !want && e.awake.release != nil:
 		e.awake.release()
 		e.awake.release = nil

@@ -96,7 +96,8 @@ func start(args []string) int {
 			}
 		}
 		p := plan{
-			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
+			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
+			again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
 			launch: &update.Launch{}, now: time.Now,
 		}
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
@@ -115,6 +116,7 @@ func start(args []string) int {
 			return failed(p.launch, err)
 		}
 		sv, quit, d.shown = h.live.Services(), h.close, h.settled
+		mygo.Power.OnResume(h.engine.Woke)
 		if h.updater != nil {
 			early = func() bool { return h.updater.InstallAtLaunch(h.ctx) }
 		}
@@ -157,6 +159,11 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 			d.win.Update(do)
 		}
 	}))
+	mygo.App.OnNotificationClick(func(id string) { // 上次开着时弹的也算
+		if at, ok := parseSpot(id); ok {
+			d.visit(at)
+		}
+	})
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {
