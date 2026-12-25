@@ -10,6 +10,7 @@ import (
 
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -80,6 +81,15 @@ func TestHandoffsArePinned(t *testing.T) {
 func TestDecisionsArePinned(t *testing.T) {
 	pinned(t, "decisions.txt", strings.Join([]string{
 		engine.FolderText("/a/发票", true), engine.FolderText("/a/发票", false), engine.WhaleMadeText(2, "阿白"), engine.WhaleTurnedDownText("阿白"),
+	}, "\n")+"\n")
+}
+
+func TestSkillPromptsArePinned(t *testing.T) {
+	d := engine.SkillDraft{ID: 3, Hint: "写周报的办法", Source: skill.Source{FromID: 4, ToID: 9}}
+	better := engine.SkillDraft{ID: 5, SkillID: 2, Source: skill.Source{FromID: 9, ToID: 9}}
+	pinned(t, "skill.txt", strings.Join([]string{
+		engine.SkillAskText(d), engine.SkillAskText(better),
+		engine.SkillMadeText(engine.Skill{ID: 2, Content: engine.SkillContent{Name: "weekly-report"}}), engine.SkillTurnedDownText("weekly-report"),
 	}, "\n")+"\n")
 }
 
