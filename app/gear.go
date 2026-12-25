@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/locales"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -93,24 +94,24 @@ func (w *Window) draftItem(d skills.Draft) item {
 	drop := func(verb string) func(m *ui.Menu) {
 		return func(m *ui.Menu) {
 			if d.Phase == skills.Unformed && d.From != 0 {
-				m.Item("再写一次").Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() {
+				m.Item(locales.HandDraftRewrite()).Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() {
 					err := lib.Ask(d.Whale, d.From, d.To, d.Hint, d.Improves)
 					if err == nil {
 						err = lib.Drop(d.ID)
 					}
-					kit.Tell("没成", err)
+					kit.Tell(locales.CommonFailed(), err)
 				})
 			}
-			m.Item(verb).Icon(kit.MenuIcon("trash")).OnClick(func() { kit.Tell("没成", lib.Drop(d.ID)) })
+			m.Item(verb).Icon(kit.MenuIcon("trash")).OnClick(func() { kit.Tell(locales.CommonFailed(), lib.Drop(d.ID)) })
 		}
 	}
 	switch d.Phase {
 	case skills.Writing:
-		x.why, x.short, x.busy, x.menu = "正在写", "正在写", true, drop("不写了")
+		x.why, x.short, x.busy, x.menu = locales.HandDraftWriting(), locales.HandDraftWriting(), true, drop(locales.HandDraftStop())
 	case skills.Unformed:
-		x.why, x.short, x.bad, x.menu = kit.Because("没写成", d.Why), "没写成", true, drop("不要了")
+		x.why, x.short, x.bad, x.menu = kit.Because(locales.HandDraftFailed(), d.Why), locales.HandDraftFailed(), true, drop(locales.HandDraftDrop())
 	case skills.Ready:
-		x.why, x.short, x.waits, x.do = "写好了，等你收下", "等你收下", true, func() { w.toDraft(d) }
+		x.why, x.short, x.waits, x.do = locales.HandDraftReadyLong(), locales.HandDraftReady(), true, func() { w.toDraft(d) }
 	}
 	return x
 }
@@ -130,7 +131,7 @@ func draftName(d skills.Draft) string {
 	case d.Hint != "":
 		return d.Hint
 	}
-	return "新技能"
+	return locales.HandDraftNew()
 }
 
 // toDraft 去一份写好的草稿的卡片。
@@ -162,7 +163,7 @@ func (w *Window) toolsOf(whale int64) func() hand {
 				x.set = func(on bool) error { return rack.SetBrowser(whale, on) }
 			}
 			if n := len(c.Tools); n > 0 {
-				x.about = kit.Count1(n) + " 个工具"
+				x.about = locales.HandToolCount(n)
 			}
 			if i := slices.IndexFunc(got.uses, func(u connectors.Use) bool { return u.Connector == c.ID }); i >= 0 {
 				x.tell(c, got.uses[i])
@@ -184,16 +185,16 @@ func (x *item) tell(c connectors.Connector, u connectors.Use) {
 			broken(c.Why)
 			x.raw = c.Detail
 		case connectors.Trying:
-			x.why, x.short, x.busy = "正在试", "正在试", true
+			x.why, x.short, x.busy = locales.HandTrying(), locales.HandTrying(), true
 		default:
-			x.why = kit.Because(kit.NotInForce(), "还没试过连不连得上")
+			x.why = kit.Because(kit.NotInForce(), locales.HandNotTried())
 		}
 	case connectors.Empty:
-		x.why = kit.Because(kit.NotInForce(), "工具都关着")
+		x.why = kit.Because(kit.NotInForce(), locales.HandToolsOff())
 	case connectors.Waiting:
 		x.why = kit.NextTalk()
 	case connectors.Partly:
-		x.why, x.bad = "少 "+kit.Count1(len(u.Missing))+" 个工具", true
+		x.why, x.bad = locales.HandToolsMissing(len(u.Missing)), true
 		x.short = x.why
 	case connectors.Lost:
 		broken(u.Why)

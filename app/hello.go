@@ -6,6 +6,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -22,10 +23,10 @@ func (w *Window) hello(t *chat.Thread) {
 			ui.Text(k.Name).Style(theme.Title, s.Margin(theme.LG, 0, theme.XS, 0)).Role(ui.RoleHeading)
 			duty := k.Duty
 			if duty == "" {
-				duty = "告诉它以后替你管什么"
+				duty = locales.HelloNoJob()
 			}
 			ui.Text(duty).Style(theme.Body, s.TextColor(theme.Secondary), s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.SheetWidth)))
-			ui.Box().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), s.Margin(theme.LG, 0, 0, 0)).Role(ui.RoleGroup).Label("可以先这样说").Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), s.Margin(theme.LG, 0, 0, 0)).Role(ui.RoleGroup).Label(locales.HelloSuggestions()).Children(func() {
 				kit.Panel(func() {
 					for i, say := range whales.Starters(k.Duty) {
 						if i > 0 {

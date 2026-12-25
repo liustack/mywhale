@@ -2485,7 +2485,7 @@ func (msgs Messages) HelloSuggestions() string {
 	return Catalog.Format(msgs.locale, "helloSuggestions", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2493,7 +2493,7 @@ func DoubtFile() string {
 	return Catalog.Say("doubtFile", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2501,7 +2501,7 @@ func (msgs Messages) DoubtFile() string {
 	return Catalog.Format(msgs.locale, "doubtFile", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2509,7 +2509,7 @@ func DoubtCommand() string {
 	return Catalog.Say("doubtCommand", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2517,7 +2517,7 @@ func (msgs Messages) DoubtCommand() string {
 	return Catalog.Format(msgs.locale, "doubtCommand", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2525,7 +2525,7 @@ func DoubtLink() string {
 	return Catalog.Say("doubtLink", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
