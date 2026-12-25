@@ -3,6 +3,7 @@ module github.com/liustack/mywhale
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/egoist/mygo v1.0.0-beta.15
 	github.com/liustack/sqlite v0.16.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1

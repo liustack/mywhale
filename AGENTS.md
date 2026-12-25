@@ -9,7 +9,7 @@
 | 目录 | 管什么 |
 | --- | --- |
 | `cmd/mywhale` | 程序入口 |
-| `dsh` | `dsh sdk` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端 |
+| `dsh` | `dsh web` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端，`dsh/harness` 把它接到引擎要的接口上 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去 |
 | `whale` | 鲸鱼、对话记录、底下的 dsh 会话 |
 | `memory` | 记忆 |

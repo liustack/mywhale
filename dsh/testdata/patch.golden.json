@@ -1,0 +1,577 @@
+[
+ {
+  "id": "credentials",
+  "config": {
+   "path": "/creds/.credentials.yaml"
+  }
+ },
+ {
+  "id": "agent-default-model",
+  "config": {
+   "model": "deepseek-flash",
+   "provider": "deepseek-account"
+  }
+ },
+ {
+  "id": "session-log-deepseek",
+  "config": {
+   "enabled": false
+  }
+ },
+ {
+  "id": "session-telemetry-otel",
+  "config": {
+   "mode": "DISABLED"
+  }
+ },
+ {
+  "id": "sandbox-policy",
+  "config": {
+   "additionalWritableRoots": [
+    "/shared"
+   ],
+   "mode": "read-only"
+  }
+ },
+ {
+  "id": "agent-preset-registry",
+  "config": {
+   "default": "xiaolan"
+  }
+ },
+ {
+  "id": "system-prompt",
+  "config": {
+   "includeHarnessIdentity": false,
+   "personaPrefix": ""
+  }
+ },
+ {
+  "id": "tool-registry-native",
+  "config": {
+   "allow": [
+    "apply_patch",
+    "ask_user_question",
+    "bash",
+    "edit",
+    "glob",
+    "grep",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "mcp__mywhale__memory_search",
+    "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10",
+    "mcp__notes__add_note_f8a72da2b63b",
+    "mcp__notes__find",
+    "read",
+    "read_image",
+    "skill",
+    "web_fetch",
+    "web_search",
+    "write"
+   ]
+  }
+ },
+ {
+  "id": "harness-dev-context",
+  "disabled": true
+ },
+ {
+  "id": "desktop-product-telemetry",
+  "disabled": true
+ },
+ {
+  "id": "product-analytics",
+  "disabled": true
+ },
+ {
+  "id": "session-title-llm",
+  "disabled": true
+ },
+ {
+  "id": "schedule",
+  "disabled": true
+ },
+ {
+  "id": "goal",
+  "disabled": true
+ },
+ {
+  "id": "goal-round-driver",
+  "disabled": true
+ },
+ {
+  "id": "agent-team",
+  "disabled": true
+ },
+ {
+  "id": "tool-agent-team",
+  "disabled": true
+ },
+ {
+  "id": "subagent",
+  "disabled": true
+ },
+ {
+  "id": "subagent-spawn-in-process",
+  "disabled": true
+ },
+ {
+  "id": "subagent-fork-in-process",
+  "disabled": true
+ },
+ {
+  "id": "subagent-model-selection-settings",
+  "disabled": true
+ },
+ {
+  "id": "ptc-runtime",
+  "disabled": true
+ },
+ {
+  "id": "cordis-host-runner",
+  "disabled": true
+ },
+ {
+  "id": "terminal-controller",
+  "disabled": true
+ },
+ {
+  "id": "plugin-manager",
+  "disabled": true
+ },
+ {
+  "id": "config-editor",
+  "disabled": true
+ },
+ {
+  "id": "settings",
+  "disabled": true
+ },
+ {
+  "id": "plugin-inventory",
+  "disabled": true
+ },
+ {
+  "id": "mcp-manager",
+  "disabled": true
+ },
+ {
+  "id": "mcp-account",
+  "disabled": true
+ },
+ {
+  "id": "mcp-resources",
+  "disabled": true
+ },
+ {
+  "id": "upstream-skills",
+  "disabled": true
+ },
+ {
+  "id": "skill-office",
+  "disabled": true
+ },
+ {
+  "id": "office-kit",
+  "disabled": true
+ },
+ {
+  "id": "action-cards",
+  "disabled": true
+ },
+ {
+  "id": "client-ui-action-cards",
+  "disabled": true
+ },
+ {
+  "id": "creation-recommendations",
+  "disabled": true
+ },
+ {
+  "id": "client-ui-creation-recommendations",
+  "disabled": true
+ },
+ {
+  "id": "plugin-recommendations",
+  "disabled": true
+ },
+ {
+  "id": "client-ui-plugin-recommendations",
+  "disabled": true
+ },
+ {
+  "id": "command-feedback",
+  "disabled": true
+ },
+ {
+  "id": "workspace-changes",
+  "disabled": true
+ },
+ {
+  "id": "ui-deliverables",
+  "disabled": true
+ },
+ {
+  "id": "deliverable-file-references",
+  "disabled": true
+ },
+ {
+  "id": "deepseek-chat-import",
+  "disabled": true
+ },
+ {
+  "id": "message-feedback",
+  "disabled": true
+ },
+ {
+  "id": "message-quotes",
+  "disabled": true
+ },
+ {
+  "id": "session-log-download",
+  "disabled": true
+ },
+ {
+  "id": "open-in-app",
+  "disabled": true
+ },
+ {
+  "id": "session-reference",
+  "disabled": true
+ },
+ {
+  "id": "session-turn-outline",
+  "disabled": true
+ },
+ {
+  "id": "session-stats",
+  "disabled": true
+ },
+ {
+  "id": "device-hub",
+  "disabled": true
+ },
+ {
+  "id": "cli-account",
+  "disabled": true
+ },
+ {
+  "id": "llm-pi-ai",
+  "disabled": true
+ },
+ {
+  "id": "preset-standard",
+  "disabled": true
+ },
+ {
+  "id": "preset-chat",
+  "disabled": true
+ },
+ {
+  "id": "preset-ptc",
+  "disabled": true
+ },
+ {
+  "id": "preset-minimal",
+  "disabled": true
+ },
+ {
+  "id": "preset-cordis",
+  "disabled": true
+ },
+ {
+  "id": "ui-cua",
+  "disabled": true
+ },
+ {
+  "id": "cua-runtime",
+  "disabled": true
+ },
+ {
+  "insert": [
+   {
+    "id": "preset-xiaolan",
+    "name": "@deepseek-ai/dsh-agent-preset",
+    "config": {
+     "id": "xiaolan",
+     "name": "小蓝",
+     "order": 0,
+     "plugins": [
+      {
+       "id": "tool-registry-native",
+       "name": "@deepseek-ai/dsh-tool-registry-native",
+       "config": {
+        "allow": [
+         "bash",
+         "job_list",
+         "job_output",
+         "job_kill",
+         "read",
+         "read_image",
+         "write",
+         "edit",
+         "apply_patch",
+         "glob",
+         "grep",
+         "ask_user_question",
+         "web_search",
+         "web_fetch",
+         "mcp__mywhale__memory_search",
+         "skill",
+         "mcp__notes__find",
+         "mcp__notes__add_note_f8a72da2b63b",
+         "mcp__notes-old__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4e25ce30ea10"
+        ]
+       }
+      },
+      {
+       "id": "persona",
+       "name": "@deepseek-ai/dsh-persona",
+       "config": {
+        "prefix": "你是小蓝，一头鲸鱼。"
+       }
+      },
+      {
+       "id": "agent-instructions",
+       "name": "@deepseek-ai/dsh-agent-instructions",
+       "config": {
+        "instructionFileCandidates": [
+         "xiaolan.briefing.md"
+        ],
+        "localInstructionFileCandidates": [],
+        "maxBytes": 65536,
+        "projectRootMarkers": [
+         ".whale-root"
+        ]
+       }
+      },
+      {
+       "id": "tool-bash",
+       "name": "@deepseek-ai/dsh-tool-bash",
+       "config": {
+        "enableRunInBackground": true,
+        "promoteOnTimeout": true
+       }
+      },
+      {
+       "id": "tool-fs",
+       "name": "@deepseek-ai/dsh-tool-fs",
+       "config": {
+        "applyPatch": true,
+        "edit": true,
+        "read": true,
+        "readImage": true,
+        "write": true
+       }
+      },
+      {
+       "id": "tool-fs-search",
+       "name": "@deepseek-ai/dsh-tool-fs-search",
+       "config": {
+        "sampleOverCapGlobResults": false
+       }
+      },
+      {
+       "id": "tool-jobs",
+       "name": "@deepseek-ai/dsh-tool-jobs"
+      },
+      {
+       "id": "tool-ask-user",
+       "name": "@deepseek-ai/dsh-tool-ask-user"
+      },
+      {
+       "id": "tool-web",
+       "name": "@deepseek-ai/dsh-tool-web",
+       "config": {
+        "fetch": true,
+        "search": true,
+        "searchTimeoutMs": 60000
+       }
+      },
+      {
+       "id": "compaction",
+       "name": "cordis:group",
+       "group": true,
+       "isolate": {
+        "compaction": true,
+        "toolResultPruner": true
+       },
+       "config": [
+        {
+         "id": "compaction-basic",
+         "name": "@deepseek-ai/dsh-compaction-basic",
+         "config": {
+          "headroomTokens": 65536,
+          "thresholdRatio": 0.8
+         }
+        },
+        {
+         "id": "command-compact",
+         "name": "@deepseek-ai/dsh-command-compact"
+        },
+        {
+         "id": "tool-result-pruner",
+         "name": "@deepseek-ai/dsh-compaction-tool-result-pruner",
+         "config": {
+          "headChars": 4096,
+          "tailChars": 1024,
+          "thresholdChars": 8192
+         }
+        }
+       ]
+      },
+      {
+       "id": "mywhale-tools",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "config": {
+        "failOnStartupError": true,
+        "headers": {
+         "Authorization": "Bearer token-a"
+        },
+        "serverName": "mywhale",
+        "startupTimeoutMs": 10000,
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7000/mcp"
+       }
+      },
+      {
+       "id": "skill-filesystem",
+       "name": "@deepseek-ai/dsh-skill-filesystem",
+       "config": {
+        "customSkillDirs": [
+         "/skills/xiaolan"
+        ],
+        "includeDefaultRoots": false
+       }
+      },
+      {
+       "id": "tool-skill",
+       "name": "@deepseek-ai/dsh-tool-skill",
+       "config": {
+        "catalogDescriptionMaxLength": 2048
+       }
+      },
+      {
+       "id": "connector-1",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "inject": [
+        "credentials"
+       ],
+       "config": {
+        "serverName": "notes",
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7100/mcp",
+        "headers": {
+         "Authorization": "${credential:MYWHALE_SECRET_1}"
+        },
+        "expandTemplates": true,
+        "startupTimeoutMs": 30000,
+        "toolCallTimeoutMs": 120000
+       }
+      },
+      {
+       "id": "connector-2",
+       "name": "@deepseek-ai/dsh-mcp-client",
+       "inject": [
+        "credentials"
+       ],
+       "config": {
+        "serverName": "notes-old",
+        "transport": "streamable-http",
+        "url": "http://127.0.0.1:7100/mcp",
+        "expandTemplates": true,
+        "startupTimeoutMs": 30000,
+        "toolCallTimeoutMs": 120000
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "preset-xiaobai",
+    "name": "@deepseek-ai/dsh-agent-preset",
+    "config": {
+     "id": "xiaobai",
+     "name": "小白",
+     "order": 1,
+     "plugins": [
+      {
+       "id": "tool-registry-native",
+       "name": "@deepseek-ai/dsh-tool-registry-native",
+       "config": {
+        "allow": [
+         "read"
+        ]
+       }
+      },
+      {
+       "id": "persona",
+       "name": "@deepseek-ai/dsh-persona",
+       "config": {
+        "prefix": "你是小白。"
+       }
+      },
+      {
+       "id": "agent-instructions",
+       "name": "@deepseek-ai/dsh-agent-instructions",
+       "config": {
+        "instructionFileCandidates": [
+         "xiaobai.briefing.md"
+        ],
+        "localInstructionFileCandidates": [],
+        "maxBytes": 65536,
+        "projectRootMarkers": [
+         ".whale-root"
+        ]
+       }
+      },
+      {
+       "id": "tool-fs",
+       "name": "@deepseek-ai/dsh-tool-fs",
+       "config": {
+        "applyPatch": false,
+        "edit": false,
+        "read": true,
+        "readImage": false,
+        "write": false
+       }
+      },
+      {
+       "id": "compaction",
+       "name": "cordis:group",
+       "group": true,
+       "isolate": {
+        "compaction": true,
+        "toolResultPruner": true
+       },
+       "config": [
+        {
+         "id": "compaction-basic",
+         "name": "@deepseek-ai/dsh-compaction-basic",
+         "config": {
+          "headroomTokens": 65536,
+          "thresholdRatio": 0.8
+         }
+        },
+        {
+         "id": "command-compact",
+         "name": "@deepseek-ai/dsh-command-compact"
+        },
+        {
+         "id": "tool-result-pruner",
+         "name": "@deepseek-ai/dsh-compaction-tool-result-pruner",
+         "config": {
+          "headChars": 4096,
+          "tailChars": 1024,
+          "thresholdChars": 8192
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ }
+]
