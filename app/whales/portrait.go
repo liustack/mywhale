@@ -25,14 +25,25 @@ func NewLook(name string, others []Look) Look {
 		return Look{} // 名字还空着
 	}
 	seas := avatar.AllSeas()
-	start := slices.Index(seas, p.Traits.Sea)
-	for i := range seas {
-		sea := seas[(start+i*3)%len(seas)] // 隔着挑，挨着新建的几头颜色差得开
-		if !slices.ContainsFunc(others, func(l Look) bool { return l.Sea == sea }) {
-			return Look{name, sea}
+	for _, i := range spread(slices.Index(seas, p.Traits.Sea), len(seas)) {
+		if !slices.ContainsFunc(others, func(l Look) bool { return l.Sea == seas[i] }) {
+			return Look{name, seas[i]}
 		}
 	}
 	return Look{name, p.Traits.Sea}
+}
+
+// spread 从 start 起隔 3 个走完 0 到 n，每个走到一次。底色按色相排，隔着挑，
+// 挨着新建的几头颜色才差得开。先走遍离 start 差 3 的倍数的，再挪一格走下一轮。
+func spread(start, n int) []int {
+	const step = 3
+	out := make([]int, 0, n)
+	for from := range step {
+		for i := from; i < n; i += step {
+			out = append(out, (start+i)%n)
+		}
+	}
+	return out
 }
 
 // picture 是排好的一张头像，路径已经换成能直接画的。
