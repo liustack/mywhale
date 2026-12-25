@@ -41,18 +41,20 @@ func TestAMessageThrownAwayWithoutAWord(t *testing.T) {
 	})
 }
 
-// A message that was on its way when dsh fell over goes out again by itself, so
-// there is nothing to say about it.
+// Nobody can tell whether dsh has it, so it is left to the user.
 func TestAMessageOnItsWayWhenDshFallsOver(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		w.Say(id, "一")
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = true })
-		w.Say(id, "二")
+		m := w.Say(id, "二")
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = false })
 		w.Dsh.Crash()
 		w.Sleep(time.Minute)
-		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", "whale done: ok")
+		unsure := "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
+		w.Must(w.Retry(ctx, m.ID))
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", unsure, "whale done: ok")
 		w.Logged()
 	})
 }

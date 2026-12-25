@@ -132,6 +132,7 @@ type session struct {
 	turn    *Turn
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
+	taken   map[string]bool // requests, since it was opened
 	redone  map[string]bool // handed over again after a turn that failed
 	over    map[string]bool // labels of commands that ended
 	jobs    map[string]string
@@ -489,7 +490,7 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 }
 
 func newSession(id string, at place) *session {
-	return &session{id: id, place: at, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
+	return &session{id: id, place: at, taken: map[string]bool{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
 }
 
 // Dir gives where a session works.
@@ -583,7 +584,7 @@ func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-died:
-			return engine.ErrGone
+			return engine.ErrGoneMidway
 		}
 	}
 	lost, err := h.take(p)
@@ -624,6 +625,11 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	key := p.Session + " " + p.RequestID
 	known := h.disk.taken[key]
 	h.disk.taken[key] = true
+	if p.Again && !s.taken[p.RequestID] {
+		known = false
+		h.disk.unread[s.id] = slices.DeleteFunc(h.disk.unread[s.id], func(q engine.Prompt) bool { return q.RequestID == p.RequestID })
+	}
+	s.taken[p.RequestID] = true
 	h.disk.mu.Unlock()
 	if known {
 		return lost, nil

@@ -89,6 +89,7 @@ type outgoing struct {
 	// whatever the user has said.
 	alone     bool
 	unwatched bool   // it is not the user who set it off
+	again     bool   // the user sends it once more, see Prompt.Again
 	news      string // what the whale is to be told in any case, if it cannot go out
 	folder    string // dsh has to know of it first
 	cause     cause
@@ -517,7 +518,7 @@ func (c *conversation) deliver() {
 		c.undelivered(o)
 		return
 	}
-	p.Session, p.RequestID, p.Mode = c.session.SessionID, o.request, Steer
+	p.Session, p.RequestID, p.Mode, p.Again = c.session.SessionID, o.request, Steer, o.again
 	u := &unread{outgoing: o, told: told}
 	c.forget(o.request)
 	c.unread = append(c.unread, u)
@@ -550,6 +551,9 @@ func (c *conversation) deliver() {
 				if c.work == nil {
 					c.undelivered(o)
 				}
+			case errors.Is(err, ErrGoneMidway):
+				c.gone()
+				c.lost(o)
 			case errors.Is(err, ErrGone):
 				c.gone()
 				c.outbox = append([]outgoing{o}, c.outbox...)
@@ -582,6 +586,25 @@ func (c *conversation) deliver() {
 		}
 		c.expect()
 	})
+}
+
+// lost is for a message that dsh may or may not have taken before it went. It
+// is not sent again by itself: dsh would say yes to a message it had, do
+// nothing, and the user would wait for ever. If dsh does have it, it comes up
+// with the next message, see messageRead.
+func (c *conversation) lost(o outgoing) {
+	if c.work != nil {
+		c.breakOff(task.Interrupted, Notice{Kind: NoticeCutOff}, false)
+		return
+	}
+	c.undelivered(o)
+	switch {
+	case o.message != 0:
+		c.notice(Notice{Kind: NoticeUnsure}, "")
+	case o.news == "" && o.cause.handoff == 0:
+		c.cutShort = true
+		c.notice(Notice{Kind: NoticeCutOff}, "")
+	}
 }
 
 // opening says that a turn is about to begin, or has begun and the whale has
@@ -1010,7 +1033,9 @@ func (e *Engine) Retry(ctx context.Context, messageID int64) error {
 			return err
 		}
 		c.changed(messageID)
-		c.outbox = append(c.outbox, userMessage(messageID))
+		o := userMessage(messageID)
+		o.again = true
+		c.outbox = append(c.outbox, o)
 		c.post(c.next)
 		return nil
 	})

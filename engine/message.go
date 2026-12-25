@@ -101,6 +101,7 @@ const (
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
+	NoticeUnsure      NoticeKind = "unsure"       // whether the message above got through
 	NoticeOverruled   NoticeKind = "overruled"    // dsh did not do what was approved
 	NoticeUnapproved  NoticeKind = "unapproved"   // dsh did what was not, and was stopped
 	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over

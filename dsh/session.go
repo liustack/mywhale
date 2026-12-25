@@ -918,6 +918,22 @@ func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 	}), nil)
 }
 
+// Queued gives the request ids of the prompts the model has not read, those of
+// an earlier dsh process included.
+func (s *Session) Queued(ctx context.Context) ([]string, error) {
+	st, err := s.state(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, q := range st.Queue {
+		if q.RPCID != "" {
+			ids = append(ids, q.RPCID)
+		}
+	}
+	return ids, nil
+}
+
 // Withdraw takes back a prompt that is still waiting in the queue. It returns
 // ErrNotQueued when the model already has it.
 func (s *Session) Withdraw(ctx context.Context, requestID string) error {
