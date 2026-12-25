@@ -443,9 +443,10 @@ func (w *Window) searchBox() {
 // tray 是「等你处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
 func (w *Window) tray() {
 	chosen := func() bool { return w.at.Get() == 0 }
-	n := ui.NewMemo(w.inbox.Count)
+	n, on := ui.NewMemo(w.inbox.Count), ui.NewSignal(false)
+	lit := func() bool { return chosen() && on.Get() } // 和鲸鱼那一列一样，键盘在它上面才是强调色
 	ink := func() s.Color {
-		if chosen() {
+		if lit() {
 			return theme.OnAccent
 		}
 		return theme.Label
@@ -453,16 +454,17 @@ func (w *Window) tray() {
 	b := ui.ButtonBase().Label(func() string { return "等你处理，" + kit.Count1(n.Get()) + " 件" }).AccessSelected(chosen).OnClick(func() { w.Go(0) }).
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
-				return s.Background(theme.Chosen)
+				return s.Background(kit.Picked(chosen, on.Get))
 			}
 			return s.Hover(s.Background(theme.Hover))
 		}))
+	b.OnFocus(on.Set)
 	b.Children(func() {
 		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.DynamicOn(chosen, func(bool) { kit.Icon(kit.Inbox, theme.IconBar, ui.Untrack(ink)) })
+			ui.DynamicOn(lit, func(bool) { kit.Icon(kit.Inbox, theme.IconBar, ui.Untrack(ink)) })
 		})
 		ui.Text("等你处理").Style(theme.Body, s.Grow(1), s.TextColor(ink))
-		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Badge(func() string { return kit.Count1(n.Get()) }, chosen) })
+		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Badge(func() string { return kit.Count1(n.Get()) }, lit) })
 	})
 }
 

@@ -207,15 +207,7 @@ func (v *Settings) side() {
 				}
 				return theme.Label
 			}
-			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(func() s.Color {
-				switch {
-				case row.Focused():
-					return theme.Chosen
-				case row.Selected():
-					return theme.Parked
-				}
-				return s.Transparent
-			})).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(kit.Picked(row.Selected, row.Focused))).Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 					ui.DynamicOn(row.Focused, func(bool) { kit.Icon(p.icon, theme.IconBar, ui.Untrack(ink)) })
 				})

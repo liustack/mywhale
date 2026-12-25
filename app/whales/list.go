@@ -94,13 +94,14 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		k := ui.NewMemo(func() Whale { return r.Find(id) })
 		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
 		r.row(k, row)
-	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).MoveAnimation(theme.Slide).
+	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
-		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Justify(s.Center))).
+		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label("鲸鱼")
 	list.AlwaysBounce()
-	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
+	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
 }
 
@@ -164,11 +165,12 @@ func (r *Roster) Looks() []Look {
 }
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
-// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行字和圆点都反白。
+// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行，键盘在这一列时是强调色底，
+// 字和圆点都反白，键盘在别处时是灰底，字照旧。
 func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	ink := func(usual s.Color) func() s.Color {
 		return func() s.Color {
-			if at.Selected() {
+			if at.Focused() {
 				return theme.OnAccent
 			}
 			return usual
@@ -176,7 +178,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	}
 	stuck := ui.NewMemo(func() bool { _, bad := r.under(k.Get()); return bad })
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Opacity(func() float32 {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(at.Selected, at.Focused)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
@@ -188,7 +190,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return k.Get().Name }).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
-				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Selected()} }, func(on [2]bool) {
+				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Focused()} }, func(on [2]bool) {
 					if on[0] {
 						kit.Icon("pin.fill", theme.IconTick, ui.Untrack(ink(theme.Tertiary)))
 					}
@@ -199,7 +201,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 			// 没有近况的不留空行，名字居中。
 			ui.Show(func() bool { line, _ := r.under(k.Get()); return line != "" || dot(k.Get()) != none }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Selected()} }, func(on [2]bool) {
+					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Focused()} }, func(on [2]bool) {
 						if on[0] {
 							kit.Icon("exclamationmark.circle.fill", theme.IconNote, ui.Untrack(ink(theme.Bad)))
 						}
