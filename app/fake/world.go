@@ -56,6 +56,7 @@ type World struct {
 	later    []timer
 	// refuse 让下一次 Send 发不出去，演示「没发出去」。
 	refuse bool
+	opened []int64 // 打开过的产物
 
 	asides   asides
 	extras   extras
@@ -800,8 +801,21 @@ func (s shelf) Files(whale int64) []artifacts.File {
 }
 
 func (s shelf) Watch(fn func()) func() { return s.w.watch(fn) }
-func (s shelf) Open(int64) error       { return nil }
-func (s shelf) Reveal(int64) error     { return nil }
+func (s shelf) Open(id int64) error {
+	s.w.mu.Lock()
+	defer s.w.mu.Unlock()
+	s.w.opened = append(s.w.opened, id)
+	return nil
+}
+
+// Opened 是打开过哪几个产物。
+func (w *World) Opened() []int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.opened)
+}
+
+func (s shelf) Reveal(int64) error { return nil }
 
 // 挡在前面的问题。
 

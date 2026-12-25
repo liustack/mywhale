@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,10 @@ type hands struct {
 	limits []int64
 	refuse error
 	looked int64
+
+	said           []string
+	given          string
+	kept, repeated int64
 }
 
 func (h *hands) Stop(int64) error { h.did = append(h.did, "停"); return h.refuse }
@@ -52,7 +57,9 @@ func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Sign
 		now = ui.NewSignalFunc(k, nil)
 		rs := approvals.NewReplies(h, c.Post)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Background(theme.Canvas)).Children(func() {
-			tasks.Card(now.Get, tasks.Hands{Board: h, Desk: h, Replies: rs, Now: func() time.Time { return noon }, Look: func(id int64) { h.looked = id }}, ui.NewSignal(false), func() {})
+			tasks.Card(now.Get, tasks.Hands{Board: h, Desk: h, Replies: rs, Now: func() time.Time { return noon }, Look: func(id int64) { h.looked = id },
+				Say: func(w string) bool { h.said = append(h.said, w); return true }, Give: func(w string) { h.given = w },
+				Keep: func(k tasks.Task) { h.kept = k.ID }, Repeat: func(k tasks.Task) { h.repeated = k.ID }}, ui.NewSignal(false), func() {})
 		})
 		ui.ToastViewportBase(func(ui.Element) {}, func(p ui.ToastParts) { p.Root.Children(func() { ui.Text(p.Title + p.Description) }) })
 	}, 680, 420, ui.TesterOptions{Dark: dark, Now: noon})
@@ -82,13 +89,13 @@ func press(t *testing.T, tt *ui.Tester, name string) {
 // 每个阶段说的都是真话，也只给走得通的按钮。
 func TestEveryStateOfATask(t *testing.T) {
 	for id, c := range map[int64]struct{ says, buttons, never []string }{
-		fake.TaskSurvey:  {[]string{"在读第 14 份", "在做 · 1 小时 31 分 · 86 万 token，上限 300 万 token"}, []string{"停下这件长活", "看它在做什么"}, []string{"接着做"}},
-		fake.TaskAsking:  {[]string{"等你批准 · 6 小时 · 31 万 token，上限 100 万 token", "find .cache/build -mtime +30 -delete"}, []string{"停下这件长活", "拒绝", "批准"}, []string{"通过", "退回"}},
+		fake.TaskSurvey:  {[]string{"在读第 14 份", "在做 · 1 小时 31 分钟"}, []string{"停下这件长活", "看经过"}, []string{"接着做"}},
+		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这件长活", "拒绝", "批准"}, []string{"通过", "退回"}},
 		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://archive.example.com/release-notes/2019-2026/"}, []string{"再停一次"}, []string{"接着做", "停下这件长活"}},
-		fake.TaskClaimed: {[]string{"它说做完了 · 1 小时 · 18 万 token", "没找到这个文件"}, []string{"看经过"}, []string{"已核对"}},
-		fake.TaskFailed:  {[]string{"没做成 · 17 分钟 · 5 万 token", "对账单加了密码，打不开"}, []string{"看经过"}, []string{"接着做"}},
-		fake.TaskStopped: {[]string{"已停 · 1 小时 · 7 万 token（2 万是估的）", "你让它停了", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
-		fake.TaskSpent:   {[]string{"到上限了", "写 归类.csv"}, []string{"不做了", "放宽上限"}, []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
+		fake.TaskClaimed: {[]string{"它说做完了 · 1 小时", "没找到这个文件", "没核对上"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
+		fake.TaskFailed:  {[]string{"没做成 · 17 分钟", "对账单加了密码，打不开"}, []string{"看经过", "给它一份新的…"}, []string{"接着做", "再做一次"}},
+		fake.TaskStopped: {[]string{"已停 · 1 小时", "你让它停了", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
+		fake.TaskSpent:   {[]string{"中断了 · 2 小时", "到上限了", "写 归类.csv"}, []string{"不做了", "放宽上限"}, []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
 		fake.TaskLost:    {[]string{"停之前还没动手", "它不记得做到哪了，接着做会从头看起"}, []string{"不做了", "接着做"}, []string{"放宽上限"}},
 	} {
 		for _, dark := range []bool{false, true} {
@@ -148,7 +155,7 @@ func TestGoingOnPastTheLimit(t *testing.T) {
 	h := &hands{}
 	tt, _ := card(t, h, seeded(fake.TaskSpent), false)
 	press(t, tt, "放宽上限")
-	if err := tt.ChooseMenuItem("放宽到 160 万 token"); err != nil {
+	if err := tt.ChooseMenuItem("放宽到 160 万 token，多一半"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(h.limits, []int64{1_600_000}) {
@@ -167,6 +174,56 @@ func TestGoingOnPastTheLimit(t *testing.T) {
 	}
 }
 
+// 快到上限才说用了几成，平常不拿 token 吓人。
+func TestCostIsOnlyToldNearTheLimit(t *testing.T) {
+	k := seeded(fake.TaskSurvey)
+	for _, c := range []struct {
+		spent, limit int64
+		want         string
+	}{{790, 1000, ""}, {800, 1000, "用了上限的八成"}, {950, 1000, "用了上限的九成"}, {1000, 1000, "到上限了"}, {9_000_000, 0, ""}} {
+		k.Spent, k.Limit = c.spent*1000, c.limit*1000
+		got, _ := strings.CutPrefix(tasks.Meta(k, noon), "1 小时 31 分钟")
+		if strings.TrimPrefix(got, " · ") != c.want {
+			t.Errorf("花了 %d，上限 %d：%q", c.spent, c.limit, got)
+		}
+	}
+}
+
+// 没做成的、没核对上的、做成了的，各有各的下一步，说出去的话讲清是哪件事。
+func TestWhatComesNext(t *testing.T) {
+	h := &hands{}
+	k := seeded(fake.TaskFailed)
+	tt, _ := card(t, h, k, false)
+	press(t, tt, "给它一份新的…")
+	if !strings.Contains(h.given, "核对 12 月的账") || len(h.said) != 0 {
+		t.Errorf("写进输入框的是 %q，发出去的是 %q", h.given, h.said)
+	}
+	k.Summary = "网断了三次"
+	tt, _ = card(t, h, k, false)
+	press(t, tt, "再做一次")
+	if len(h.said) != 1 || !strings.Contains(h.said[0], "核对 12 月的账") {
+		t.Fatalf("说的是 %q", h.said)
+	}
+	if a, _ := tt.AccessNamed("再做一次"); !a.Disabled {
+		t.Error("说过了还能再按")
+	}
+	tt, _ = card(t, h, seeded(fake.TaskClaimed), false)
+	press(t, tt, "让它再查一遍")
+	if len(h.said) != 2 || !strings.Contains(h.said[1], "README.en.md（没找到这个文件）") {
+		t.Errorf("说的是 %q", h.said)
+	}
+	tt, _ = card(t, h, seeded(fake.TaskRelease), false)
+	if _, ok := tt.AccessNamed("存成技能…"); ok {
+		t.Error("收着的时候不该有")
+	}
+	press(t, tt, "写 1.4 发布说明，已核对")
+	press(t, tt, "存成技能…")
+	press(t, tt, "以后定时做…")
+	if h.kept != fake.TaskRelease || h.repeated != fake.TaskRelease {
+		t.Errorf("存的是 %d，定时的是 %d", h.kept, h.repeated)
+	}
+}
+
 // 按了停就看得出正在停，不能再按第二下。
 func TestStoppingShows(t *testing.T) {
 	h := &hands{}
@@ -176,7 +233,7 @@ func TestStoppingShows(t *testing.T) {
 	k.Stopping = true
 	now.Set(k)
 	tt.Advance(time.Second)
-	if _, ok := tt.AccessByRole(ui.RoleButton, "停下这件长活"); ok || !tt.HasText("正在停") {
+	if _, ok := tt.AccessByRole(ui.RoleButton, "停下这件长活"); ok || !tt.HasText("正在停 · 1 小时 31 分钟") {
 		t.Errorf("正在停的时候是 %q", tt.Texts())
 	}
 	shoot(t, tt, "task-stopping", false)

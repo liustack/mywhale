@@ -49,7 +49,7 @@ func (b routineBook) RunNow(id int64) error {
 	run := routines.Run{ID: b.w.id(), Due: b.w.now(), Started: b.w.now(), Status: routines.Running, Cause: routines.Manual, Line: "正在做"}
 	b.w.mu.Unlock()
 	if err := b.edit(id, func(r *routines.Routine) {
-		r.Last, r.LastOK = run.Line, true
+		r.Last, r.LastOK, r.Over = run.Line, true, false
 		b.w.runs[id] = append([]routines.Run{run}, b.w.runs[id]...)
 	}); err != nil {
 		return err
@@ -137,6 +137,7 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
 	add := func(whale, id int64, s routines.Spec, paused bool, last string, ok bool, runs ...routines.Run) {
 		r := routines.Routine{ID: id, Whale: whale, Paused: paused, Last: last, LastOK: ok}
+		r.Over = len(runs) > 0 && runs[0].Status == routines.OverLimit
 		w.fill(&r, s)
 		w.routines[whale] = append(w.routines[whale], r)
 		for i := range runs {

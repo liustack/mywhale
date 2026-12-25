@@ -11,6 +11,7 @@ func TestDescribeSaysEachThingOnce(t *testing.T) {
 		Leaving: ui.NewSignalFunc(map[int64]bool{}, nil),
 		Need:    func(int64) string { return "" },
 		Stuck:   func(Whale) string { return "" },
+		Doubt:   func(Whale) string { return "" },
 	}
 	for _, c := range []struct {
 		k    Whale

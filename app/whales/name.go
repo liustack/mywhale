@@ -2,6 +2,7 @@ package whales
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -9,20 +10,30 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Naming 是新鲸鱼和改名共用的小窗口：只问名字，头像跟着名字变。
+// Naming 是新鲸鱼和编辑共用的小窗口：它叫什么，替你管什么。头像跟着名字变。
 type Naming struct {
-	Open *ui.Signal[bool]
-	Name *ui.Signal[string]
-	id   int64 // 0 是新鲸鱼
-	look Look  // 改名时长相不变
+	Open       *ui.Signal[bool]
+	Name, Duty *ui.Signal[string]
+	was        Whale // 零值是新鲸鱼。改名时长相不变
+	onDuty     bool  // 光标先落在职责那一格
 }
 
 // NewNaming 做一个关着的。
-func NewNaming() *Naming { return &Naming{Open: ui.NewSignal(false), Name: ui.NewSignal("")} }
+func NewNaming() *Naming {
+	return &Naming{Open: ui.NewSignal(false), Name: ui.NewSignal(""), Duty: ui.NewSignal("")}
+}
 
-// New 开始起一头新鲸鱼的名字，Rename 改一头已有的。
-func (n *Naming) New()           { n.id, n.look = 0, Look{}; n.Name.Set(""); n.Open.Set(true) }
-func (n *Naming) Rename(k Whale) { n.id, n.look = k.ID, k.Look; n.Name.Set(k.Name); n.Open.Set(true) }
+// New 开始起一头新鲸鱼的名字，Edit 改一头已有的名字和职责，EditDuty 直接去改职责。
+func (n *Naming) New()             { n.start(Whale{}, false) }
+func (n *Naming) Edit(k Whale)     { n.start(k, false) }
+func (n *Naming) EditDuty(k Whale) { n.start(k, true) }
+
+func (n *Naming) start(k Whale, onDuty bool) {
+	n.was, n.onDuty = k, onDuty
+	n.Name.Set(k.Name)
+	n.Duty.Set(k.Duty)
+	n.Open.Set(true)
+}
 
 // NameDialog 画这个窗口，done 收到定下来的那头。
 func NameDialog(n *Naming, r *Roster, done func(id int64)) {
@@ -30,24 +41,29 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 		name := func() string { return strings.TrimSpace(n.Name.Get()) }
 		failed := ui.NewSignal("")
 		look := func(name string) Look {
-			if n.id != 0 {
-				return n.look
+			if n.was.ID != 0 {
+				return n.was.Look
 			}
 			return NewLook(name, ui.Untrack(r.Looks))
 		}
 		settle := func() {
-			got := strings.TrimSpace(n.Name.Peek())
+			got, duty := strings.TrimSpace(n.Name.Peek()), strings.Join(strings.Fields(n.Duty.Peek()), " ")
 			if got == "" {
 				return
 			}
-			id := n.id
+			id := n.was.ID
 			var err error
 			if id == 0 {
 				var k Whale
-				k, err = r.Pod.Create(got, "", look(got))
+				k, err = r.Pod.Create(got, duty, look(got))
 				id = k.ID
 			} else {
-				err = r.Pod.Rename(id, got)
+				if got != n.was.Name {
+					err = r.Pod.Rename(id, got)
+				}
+				if err == nil && duty != n.was.Duty {
+					err = r.Pod.SetDuty(id, duty)
+				}
 			}
 			if err != nil {
 				failed.Set(err.Error())
@@ -57,8 +73,8 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 			done(id)
 		}
 		title, verb := "新鲸鱼", "创建"
-		if n.id != 0 {
-			title, verb = "改名", "改名"
+		if n.was.ID != 0 {
+			title, verb = "编辑「"+n.was.Name+"」", "存储"
 		}
 		panel.Label(title)
 		kit.Aside(func() {
@@ -66,7 +82,34 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 				Face(look(now), now, func() State { return Idle }, theme.FaceBig)
 			})
 		}, title, func() {
-			kit.Field(n.Name, "它叫什么").MaxLength(20).OnSubmit(settle).Label("名字").AutoFocus().Style(s.Width(s.Fill))
+			asked := func(what string, fn func()) {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
+					ui.Text(what).Style(theme.Note)
+					fn()
+				})
+			}
+			asked("它叫什么", func() {
+				f := kit.Field(n.Name, "").MaxLength(20).OnSubmit(settle)
+				f.Label("名字").Style(s.Width(s.Fill))
+				if !n.onDuty {
+					f.AutoFocus()
+				}
+			})
+			asked("它替你管什么", func() {
+				f := kit.Area(n.Duty, "可以先空着", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
+						settle()
+						return true
+					}
+					return false
+				})
+				f.Label("它替你管什么")
+				if n.onDuty {
+					end := utf8.RuneCountInString(n.Duty.Peek())
+					f.SetTextSelection(end, end)
+					f.AutoFocus()
+				}
+			})
 			ui.Show(func() bool { return failed.Get() != "" }, func() {
 				ui.Text(failed).Style(theme.Note, s.TextColor(theme.Bad)).Role(ui.RoleAlert)
 			})

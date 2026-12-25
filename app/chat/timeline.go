@@ -40,6 +40,9 @@ type Stage struct {
 	Asides *Asides
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
+	// Keep 把一件做成了的长活的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
+	Keep   func(t *Thread, card int64, k tasks.Task)
+	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Inset 是内容离两边多远，0 是平常的。Paper 是底色，nil 是对话的那张纸。
@@ -211,9 +214,22 @@ func (v *Stage) unproven(t *Thread, l *line) *ui.Signal[[]artifacts.File] {
 
 func (v *Stage) dateline(l *line) {
 	at := l.entry.Peek().At
-	ui.Row().Style(s.Justify(s.Center), s.Padding(theme.LG, 0, theme.LG, 0)).Children(func() {
+	above := theme.LG
+	if v.from != nil && l.prev.Peek() == nil { // 右栏里的一页，头底下已经淡出去一截了
+		above = theme.XS
+	}
+	ui.Row().Style(s.Justify(s.Center), s.Padding(above, 0, theme.LG, 0)).Children(func() {
 		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Note, theme.Figures).Unselectable()
 	})
+}
+
+// hands 是一张长活卡片要用到的。
+func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
+	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat}
+	if v.Keep != nil {
+		h.Keep = func(k tasks.Task) { v.Keep(t, l.id, k) }
+	}
+	return h
 }
 
 func (v *Stage) entry(t *Thread, l *line) {
@@ -227,7 +243,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Card(task.Get, tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look}, l.open, t.still)
+			tasks.Card(task.Get, v.hands(t, l), l.open, t.still)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
@@ -397,8 +413,15 @@ func fileChip(name, detail string) ui.Element {
 func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			kit.Pulse(theme.IconNote.Size, theme.Accent)
-			ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
+			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
+				if stopping {
+					kit.Winding(theme.IconNote.Size, theme.Secondary)
+					ui.Text("正在停").Style(theme.Body, s.TextColor(theme.Secondary))
+					return
+				}
+				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
+			})
 		}).Role(ui.RoleStatus)
 	}, func() {
 		ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {

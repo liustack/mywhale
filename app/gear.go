@@ -1,102 +1,58 @@
 package app
 
 import (
-	"fmt"
+	"cmp"
 	"slices"
 
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
-	"github.com/liustack/mywhale/theme"
+
+	"github.com/egoist/mygo/ui"
 )
 
-// 右栏最下面两组：这头鲸鱼会的技能，和它手上的连接器。只列开着的，好好的就只有名字，
-// 没到手、断了的说为什么。
+// 一头鲸鱼手上的东西：它会的技能，和接到它手上的连接器。右栏里收成一行，点开的一页是它的开关，
+// 见 hand.go。
 
-// item 是一行：名字，底下一句为什么。busy 是正在弄，bad 是没成。
+// item 是一个技能、一个连接器，或者一份还没成的草稿。
 type item struct {
-	id        int64
-	name, why string
-	busy, bad bool
-	waits     bool   // 在等你
-	raw       string // 系统给的原话
-	do        func() // 点一下做什么，nil 就出菜单，菜单也没有就点不动
-	menu      func(m *ui.Menu)
+	id    int64
+	name  string
+	about string // 平常底下的一句：什么时候用，有几个工具
+	why   string // 有话要说时换成它：没生效、连不上、正在写
+	short string // 收成一行时怎么说它，接在名字后面
+	raw   string // 系统给的原话
+
+	on, busy, bad bool
+	waits         bool // 在等你
+
+	set  func(on bool) error // 开关，nil 就没有
+	do   func()              // 点一下做什么，nil 就出菜单
+	menu func(m *ui.Menu)
 }
 
-type face struct {
-	id                     int64
-	name, why              string
-	busy, bad, waits, held bool
+func (x item) under() string { return cmp.Or(x.why, x.about) }
+
+// hand 是一头鲸鱼的技能，或者它的连接器。
+type hand struct {
+	drafts []item
+	all    []item // 应用里有的每一个，关着的也在
+	// strangers 是别人放在它文件夹里的，应用不认识也不动，但是鲸鱼读得到。
+	strangers []string
 }
 
-func (w *Window) gear(title string, unit string, items func() []item) {
-	// 行里画得出来的变了才重画，动作随时取最新的。
-	find := func(id int64) item {
-		all := ui.Untrack(items)
-		if i := slices.IndexFunc(all, func(x item) bool { return x.id == id }); i >= 0 {
-			return all[i]
+// held 是开着几个。
+func (h hand) held() (n int) {
+	for _, x := range h.all {
+		if x.on {
+			n++
 		}
-		return item{}
 	}
-	faces := ui.NewMemoFunc(func() []face {
-		var out []face
-		for _, x := range items() {
-			out = append(out, face{x.id, x.name, x.why, x.busy, x.bad, x.waits, x.do == nil && x.menu == nil})
-		}
-		return out
-	}, slices.Equal)
-	kit.Section(title, faces.Get, func(f face) int64 { return f.id }, func(n int) string { return fmt.Sprintf("全部 %d %s", n, unit) }, func(f face) {
-		height, label := theme.Row, f.name
-		if f.why != "" {
-			height, label = theme.RowTall, f.name+"，"+f.why
-		}
-		fill := func() {
-			if f.why == "" {
-				ui.Text(f.name).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
-				return
-			}
-			kit.Two(func() { ui.Text(f.name).Style(theme.Body, theme.OneLine) }, func() {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					switch {
-					case f.busy:
-						kit.Pulse(theme.IconNote.Size, theme.Accent)
-					case f.bad:
-						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
-					case f.waits:
-						kit.Icon(kit.Skill, theme.IconNote, theme.Waiting)
-					}
-					ui.Text(f.why).Style(theme.Note, s.MaxLines(2), s.MinWidth(0))
-				})
-			})
-		}
-		var row ui.Element
-		if f.held {
-			row = ui.Row().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(label).Children(func() { kit.Still(height, fill) })
-		} else {
-			row = kit.Line(label, height, func() {
-				if do := find(f.id).do; do != nil {
-					do()
-				}
-			}, fill)
-		}
-		if raw := find(f.id).raw; raw != "" {
-			row.Tooltip(raw)
-		}
-		if x := find(f.id); x.menu != nil {
-			open := func(m *ui.Menu) { find(f.id).menu(m) }
-			row.ContextMenu(open)
-			if x.do == nil { // 点一下和右键出同一张菜单，不会右键的人也找得到
-				row.Menu(open)
-			}
-		}
-	})
+	return n
 }
 
-// skillsOf 是一头鲸鱼的技能那一组：正在写的草稿在前，再是开着的。
-func (w *Window) skillsOf(whale int64) func() []item {
+// skillsOf 是一头鲸鱼的技能。只能在视图里叫。
+func (w *Window) skillsOf(whale int64) func() hand {
 	type now struct {
 		all    []skills.Skill
 		shelf  skills.Shelf
@@ -104,74 +60,65 @@ func (w *Window) skillsOf(whale int64) func() []item {
 	}
 	lib := w.sv.Skills
 	at := kit.Follow(lib.Watch, func() now { return now{lib.Skills(), lib.OfWhale(whale), lib.Drafts()} })
-	return func() []item {
-		var out []item
+	return func() hand {
 		got := at.Get()
+		out := hand{strangers: got.shelf.Strangers}
 		for _, d := range got.drafts {
-			if d.Whale != whale {
-				continue
+			if d.Whale == whale {
+				out.drafts = append(out.drafts, w.draftItem(d))
 			}
-			x := item{id: -d.ID, name: draftName(d)}
-			drop := func(verb string) func(m *ui.Menu) {
-				return func(m *ui.Menu) {
-					if d.Phase == skills.Unformed && d.From != 0 {
-						m.Item("再写一次").Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() {
-							err := lib.Ask(d.Whale, d.From, d.To, d.Hint, d.Improves)
-							if err == nil {
-								err = lib.Drop(d.ID)
-							}
-							kit.Tell("没成", err)
-						})
-					}
-					m.Item(verb).Icon(kit.MenuIcon("trash")).OnClick(func() { kit.Tell("没成", lib.Drop(d.ID)) })
+		}
+		for _, k := range got.all {
+			x := item{id: k.ID, name: k.Title, about: k.When, do: func() { w.visit(PaneSkills, k.ID) },
+				set: func(on bool) error { return lib.SetForWhale(k.ID, whale, on) }}
+			if i := slices.IndexFunc(got.shelf.Uses, func(u skills.Use) bool { return u.Skill == k.ID }); i >= 0 {
+				u := got.shelf.Uses[i]
+				x.on = u.State != skills.Off
+				switch u.State {
+				case skills.Waiting:
+					x.why = kit.NextTalk
+				case skills.Failed:
+					x.why, x.short, x.raw, x.bad = because(kit.NotInForce, u.Why), kit.NotInForce, u.Detail, true
 				}
 			}
-			switch d.Phase {
-			case skills.Writing:
-				x.why, x.busy, x.menu = "正在写", true, drop("不写了")
-			case skills.Unformed:
-				x.why, x.bad, x.menu = "没写成："+d.Why, true, drop("不要了")
-			case skills.Ready:
-				x.why, x.waits, x.do = "写好了，等你收下", true, func() { w.toDraft(d) }
-			}
-			out = append(out, x)
-		}
-		for _, u := range got.shelf.Uses {
-			i := slices.IndexFunc(got.all, func(k skills.Skill) bool { return k.ID == u.Skill })
-			if u.State == skills.Off || i < 0 {
-				continue
-			}
-			k := got.all[i]
-			x := item{id: k.ID, name: k.Title, raw: u.Detail, menu: func(m *ui.Menu) {
-				w.shelf(m, PaneSkills)
-				m.Item("不给它用").Icon(kit.MenuIcon("minus.circle")).OnClick(func() {
-					if err := lib.SetForWhale(k.ID, whale, false); err != nil {
-						kit.Tell("没改成", err)
-						return
-					}
-					w.c.ToastAction("「"+k.Title+"」不给它用了", "撤销", func() { kit.Tell("没改成", lib.SetForWhale(k.ID, whale, true)) })
-				})
-			}}
-			switch u.State {
-			case skills.Waiting:
-				x.why = "跟它说下一句话就用得上"
-			case skills.Failed:
-				x.why, x.bad = u.Why, true
-			}
-			out = append(out, x)
-		}
-		for i, name := range got.shelf.Strangers {
-			out = append(out, item{id: int64(-1_000_000 - i), name: name, why: "别人放在它文件夹里的，它读得到"})
+			out.all = append(out.all, x)
 		}
 		return out
 	}
 }
 
-// shelf 是菜单里去设置那一页的一项，改内容、重连都在那边。
-func (w *Window) shelf(m *ui.Menu, at Pane) {
+// draftItem 是一份还没成的技能。写好了的点一下去那张卡片，别的点一下出菜单。
+func (w *Window) draftItem(d skills.Draft) item {
+	lib, x := w.sv.Skills, item{id: d.ID, name: draftName(d)}
+	drop := func(verb string) func(m *ui.Menu) {
+		return func(m *ui.Menu) {
+			if d.Phase == skills.Unformed && d.From != 0 {
+				m.Item("再写一次").Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() {
+					err := lib.Ask(d.Whale, d.From, d.To, d.Hint, d.Improves)
+					if err == nil {
+						err = lib.Drop(d.ID)
+					}
+					kit.Tell("没成", err)
+				})
+			}
+			m.Item(verb).Icon(kit.MenuIcon("trash")).OnClick(func() { kit.Tell("没成", lib.Drop(d.ID)) })
+		}
+	}
+	switch d.Phase {
+	case skills.Writing:
+		x.why, x.short, x.busy, x.menu = "正在写", "正在写", true, drop("不写了")
+	case skills.Unformed:
+		x.why, x.short, x.bad, x.menu = "没写成，"+d.Why, "没写成", true, drop("不要了")
+	case skills.Ready:
+		x.why, x.short, x.waits, x.do = "写好了，等你收下", "等你收下", true, func() { w.toDraft(d) }
+	}
+	return x
+}
+
+// visit 去设置里看一项，内容、怎么连、每头鲸鱼的开关都在那边。
+func (w *Window) visit(at Pane, id int64) {
 	if w.Settings != nil {
-		m.Item("在设置里看…").Icon(kit.MenuIcon("gearshape")).OnClick(func() { w.Settings(at) })
-		m.Separator()
+		w.Settings(at, id)
 	}
 }
 
@@ -197,57 +144,66 @@ func (w *Window) toDraft(d skills.Draft) {
 	w.show(d.Whale, 0, 0)
 }
 
-// toolsOf 是一头鲸鱼的连接器那一组。
-func (w *Window) toolsOf(whale int64) func() []item {
+// toolsOf 是一头鲸鱼的连接器。只能在视图里叫。
+func (w *Window) toolsOf(whale int64) func() hand {
 	type now struct {
 		all  []connectors.Connector
 		uses []connectors.Use
 	}
 	rack := w.sv.Connectors
 	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale)} })
-	return func() []item {
-		var out []item
+	return func() hand {
+		var out hand
 		got := at.Get()
-		for _, u := range got.uses {
-			i := slices.IndexFunc(got.all, func(c connectors.Connector) bool { return c.ID == u.Connector })
-			if u.State == connectors.Off || i < 0 {
-				continue
+		for _, c := range got.all {
+			x := item{id: c.ID, name: c.Title, do: func() { w.visit(PaneConnectors, c.ID) },
+				set: func(on bool) error { return rack.SetForWhale(c.ID, whale, on) }}
+			if c.Browser {
+				x.set = func(on bool) error { return rack.SetBrowser(whale, on) }
 			}
-			c := got.all[i]
-			x := item{id: c.ID, name: c.Title, raw: u.Detail, menu: func(m *ui.Menu) {
-				w.shelf(m, PaneConnectors)
-				m.Item("不给它用").Icon(kit.MenuIcon("minus.circle")).OnClick(func() {
-					if err := rack.SetForWhale(c.ID, whale, false); err != nil {
-						kit.Tell("没改成", err)
-						return
-					}
-					w.c.ToastAction("「"+c.Title+"」不给它用了", "撤销", func() { kit.Tell("没改成", rack.SetForWhale(c.ID, whale, true)) })
-				})
-			}}
-			switch u.State {
-			case connectors.Held:
-				switch c.Trial {
-				case connectors.Broken:
-					x.why, x.bad, x.raw = c.Why, true, c.Detail
-				case connectors.Trying:
-					x.why, x.busy = "正在试着连", true
-				default:
-					x.why = "还没试过连不连得上"
-				}
-			case connectors.Empty:
-				x.why = "它的工具都关着"
-			case connectors.Waiting:
-				x.why = "鲸鱼都闲下来，再说一句话就换上"
-			case connectors.Partly:
-				x.why, x.bad = "少 "+kit.Count1(len(u.Missing))+" 个工具", true
-			case connectors.Lost:
-				x.why, x.bad = "断了", true
-				if u.Why != "" {
-					x.why = u.Why
-				}
+			if n := len(c.Tools); n > 0 {
+				x.about = kit.Count1(n) + " 个工具"
 			}
-			out = append(out, x)
+			if i := slices.IndexFunc(got.uses, func(u connectors.Use) bool { return u.Connector == c.ID }); i >= 0 {
+				x.tell(c, got.uses[i])
+			}
+			out.all = append(out.all, x)
 		}
 		return out
+	}
+}
+
+// because 先说是哪一种，再说为什么。
+func because(what, why string) string {
+	if why == "" {
+		return what
+	}
+	return what + "，" + why
+}
+
+// tell 说一个连接器在这头鲸鱼这里怎么样。好好的就什么都不说。
+func (x *item) tell(c connectors.Connector, u connectors.Use) {
+	x.on, x.raw = u.State != connectors.Off, u.Detail
+	broken := func(why string) { x.why, x.short, x.bad = because(kit.Unreachable, why), kit.Unreachable, true }
+	switch u.State {
+	case connectors.Held:
+		switch c.Trial {
+		case connectors.Broken:
+			broken(c.Why)
+			x.raw = c.Detail
+		case connectors.Trying:
+			x.why, x.short, x.busy = "正在试", "正在试", true
+		default:
+			x.why = because(kit.NotInForce, "还没试过连不连得上")
+		}
+	case connectors.Empty:
+		x.why = because(kit.NotInForce, "工具都关着")
+	case connectors.Waiting:
+		x.why = kit.NextTalk
+	case connectors.Partly:
+		x.why, x.bad = "少 "+kit.Count1(len(u.Missing))+" 个工具", true
+		x.short = x.why
+	case connectors.Lost:
+		broken(u.Why)
 	}
 }

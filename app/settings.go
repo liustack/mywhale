@@ -156,7 +156,7 @@ func (v *Settings) bar(p *kit.Page) {
 		ui.Show(deep, func() {
 			kit.Hinted(kit.IconButton("chevron.left", "返回", back), "返回", ui.Cmd, ui.KeyBracketLeft).Style(s.Margin(0, 0, 0, -theme.SM))
 		})
-		ui.Text(p.Title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
+		ui.Text(p.Title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
 			if deep() {
 				return s.PaddingLeft(0)
 			}
@@ -207,15 +207,7 @@ func (v *Settings) side() {
 				}
 				return theme.Label
 			}
-			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(func() s.Color {
-				switch {
-				case row.Focused():
-					return theme.Chosen
-				case row.Selected():
-					return theme.Parked
-				}
-				return s.Transparent
-			})).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(kit.Picked(row.Selected, row.Focused))).Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 					ui.DynamicOn(row.Focused, func(bool) { kit.Icon(p.icon, theme.IconBar, ui.Untrack(ink)) })
 				})

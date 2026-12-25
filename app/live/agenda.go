@@ -57,6 +57,7 @@ func (l *Live) routine(r engine.Routine) routines.Routine {
 		switch r.Last.Status {
 		case routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap, routine.StatusSkippedExpired, routine.StatusSkippedOverlap:
 			out.LastOK = false
+			out.Over = r.Last.Status == routine.StatusOverCap
 		}
 	}
 	return out
@@ -250,7 +251,7 @@ func hours(minute, hour string) (string, bool) {
 	if a, b, ok := strings.Cut(hour, "-"); ok {
 		from, ok1 := number(a)
 		to, ok2 := number(b)
-		return fmt.Sprintf("%d:%02d 到 %d:%02d 每小时", from, m, to, m), ok1 && ok2
+		return fmt.Sprintf("%02d:%02d 到 %02d:%02d 每小时", from, m, to, m), ok1 && ok2
 	}
 	var at []string
 	for h := range strings.SplitSeq(hour, ",") {
@@ -258,7 +259,7 @@ func hours(minute, hour string) (string, bool) {
 		if !ok {
 			return "", false
 		}
-		at = append(at, fmt.Sprintf("%d:%02d", n, m))
+		at = append(at, fmt.Sprintf("%02d:%02d", n, m))
 	}
 	return strings.Join(at, "、"), true
 }

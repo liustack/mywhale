@@ -166,16 +166,20 @@ func TestNewRoutineOfEveryRhythm(t *testing.T) {
 // 编辑只动你动的那几样，认不出的时间原样留着，时区也不丢。
 func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
 	b := &book{}
-	tt, _ := stand(t, b, fake.Main, report, func(sp *routines.Spec) {
+	tt, d := stand(t, b, fake.Main, report, func(sp *routines.Spec) {
 		sp.Trigger, sp.Timezone, sp.Stale = routines.Trigger{Cron: "0 23,0-7 * * *"}, "Asia/Tokyo", 90*time.Minute
 	})
 	was := one(b, fake.Main, report).Spec
-	tap(t, tt, "编辑…")
+	d.EditOf(fake.Main, report)
+	tt.Advance(time.Second)
+	if !tt.HasText("编辑「写日报」") {
+		t.Errorf("标题没说在编辑哪一件：%q", tt.Texts())
+	}
 	if !tt.HasText("照 Asia/Tokyo 的钟点") {
 		t.Error("时区不是这里的，没说")
 	}
 	choose(t, tt, "一次最多", "50 万 token")
-	tap(t, tt, "存好")
+	tap(t, tt, "存储")
 	was.Limit = 500_000
 	if len(b.changed) != 1 || b.changed[0] != was {
 		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
@@ -201,7 +205,7 @@ func TestRefusedRoutineStaysOpen(t *testing.T) {
 func TestRoutineDetail(t *testing.T) {
 	b := &book{}
 	tt, _ := stand(t, b, fake.Main, report, nil)
-	for _, want := range []string{"下一次", "今天 17:00", "20 万 token", "补一次", "上一次还没做完，这次跳过了"} {
+	for _, want := range []string{"下一次", "今天 17:00", "20 万 token", "醒来补一次", "上一次还没做完，这次跳过了"} {
 		if !tt.HasText(want) {
 			t.Errorf("详情里没有「%s」：%q", want, tt.Texts())
 		}
@@ -210,15 +214,56 @@ func TestRoutineDetail(t *testing.T) {
 	if a, _ := tt.AccessNamed("现在做一次"); len(b.run) != 1 || !tt.HasText("正在做") || !a.Disabled {
 		t.Errorf("点了现在做一次，叫了 %v，屏幕上是 %q", b.run, tt.Texts())
 	}
-	tap(t, tt, "删掉…")
+	tap(t, tt, "删掉例行任务…")
 	tap(t, tt, "取消")
 	if len(b.deleted) != 0 {
 		t.Fatal("取消了还是删了")
 	}
-	tap(t, tt, "删掉…")
+	tap(t, tt, "删掉例行任务…")
 	tap(t, tt, "删掉")
 	if !slices.Equal(b.deleted, []int64{report}) {
 		t.Errorf("删了 %v", b.deleted)
+	}
+}
+
+// 花到上限停了的：说清停过，也说清下次什么时候再做，能当场把上限调高一档。
+func TestRoutineStoppedAtItsLimit(t *testing.T) {
+	const digest = 962
+	b := &book{}
+	tt, d := stand(t, b, fake.Keeper, digest, nil)
+	if !tt.HasText("上次到上限停了，周一 08:30 再做") {
+		t.Errorf("没说下次什么时候：%q", tt.Texts())
+	}
+	tap(t, tt, "调高上限…")
+	tap(t, tt, "存储")
+	if got := one(b, fake.Keeper, digest).Spec.Limit; got != 1_000_000 {
+		t.Errorf("上限调到了 %d", got)
+	}
+	if err := d.Book.SetPaused(digest, true); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("上次到上限停了") {
+		t.Errorf("停着就没有下次：%q", tt.Texts())
+	}
+}
+
+// 上限写出数来，不止说照设置里的，表单里还换算成够做几件。
+func TestUsualLimitIsSpelledOut(t *testing.T) {
+	b := &book{}
+	tt, d := stand(t, b, fake.Main, 952, nil)
+	if !tt.HasText("照设置里的") || tt.HasText("万 token") {
+		t.Errorf("不知道设置里是多少的时候：%q", tt.Texts())
+	}
+	d.Usual, d.Typical = func() int64 { return 2_000_000 }, func() int64 { return 400_000 }
+	d.EditOf(fake.Main, 952)
+	tt.Advance(time.Second)
+	if !tt.HasText("照设置里的，200 万 token") || !tt.HasText("照最近一周，大约够做 5 件长活") {
+		t.Errorf("没写出数，也没换算：%q", tt.Texts())
+	}
+	choose(t, tt, "一次最多", "20 万 token")
+	if !tt.HasText("照最近一周，一件长活大约要 40 万 token，这些多半不够") {
+		t.Errorf("不够没说：%q", tt.Texts())
 	}
 }
 
@@ -231,7 +276,7 @@ func TestEveryOutcomeIsToldAsItWas(t *testing.T) {
 		{ID: 6, Due: at, Started: at, Status: routines.OverLimit}, {ID: 7, Due: at, Status: routines.Expired}, {ID: 8, Due: at, Status: routines.Overlapped},
 	}}
 	tt, _ := stand(t, b, fake.Main, report, nil)
-	for _, want := range []string{"在排队", "正在做", "做完了", "今天 07:24 · 2 分钟 · 3 万 token · 补的", "没做成", "中断了", "花到上限，停了", "错过太久，没有补", "上一次还没做完，这次跳过了"} {
+	for _, want := range []string{"在排队", "正在做", "做完了", "今天 07:24 · 2 分钟 · 补的", "没做成", "中断了", "花到上限，停了", "错过太久，没有补", "上一次还没做完，这次跳过了"} {
 		if !tt.HasText(want) {
 			t.Errorf("没有「%s」", want)
 		}

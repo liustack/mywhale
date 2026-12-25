@@ -105,14 +105,14 @@ func (w *Window) Commands() []Group {
 	return []Group{
 		{MenuApp, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
+			{ID: "settings", Icon: "gearshape", Title: "设置…", Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("", 0) }},
 			w.library("skills", "技能…", PaneSkills),
 			w.library("connectors", "连接器…", PaneConnectors),
 		}},
 		{MenuFile, []Command{
 			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
 			{},
-			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: w.hasTalk, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "rename", Icon: "pencil", Title: "名字和职责…", Ready: w.hasTalk, Do: func() { w.naming.Edit(w.Roster.Peek(w.whale.Peek())) }},
 			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell("没改成", w.sv.Whales.SetPinned(k.ID, !k.Pinned))
@@ -129,7 +129,7 @@ func (w *Window) Commands() []Group {
 			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
 			{ID: "aside", Icon: kit.Thread, Title: "在最新一条下面另开一串", Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
-				w.turn(leaf{asideLeaf, ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
+				w.turn(leaf{kind: asideLeaf, id: ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
 			}},
 			{ID: "learn", Icon: kit.Skill, Title: "把最近这段做法存成技能…", Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
@@ -166,7 +166,7 @@ func (w *Window) library(id, title string, at Pane) Command {
 			icon = p.icon
 		}
 	}
-	return Command{ID: id, Icon: icon, Title: title, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(at) }}
+	return Command{ID: id, Icon: icon, Title: title, Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings(at, 0) }}
 }
 
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。

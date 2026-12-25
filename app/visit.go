@@ -32,3 +32,18 @@ func (w *Window) Visit(whale, entry, task int64) {
 	}
 	w.show(whale, thread, entry)
 }
+
+// Show 翻到一页，停在里面的那一项上：一个技能，或者一个连接器。id 是 0 就只翻页。
+func (v *Settings) Show(p Pane, id int64) {
+	v.Go(p)
+	if id == 0 {
+		return
+	}
+	v.build()
+	switch p {
+	case PaneSkills:
+		v.cupboard.Show(id)
+	case PaneConnectors:
+		v.sockets.Show(id)
+	}
+}

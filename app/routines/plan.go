@@ -130,7 +130,7 @@ var Week = []struct {
 
 // Words 把这几格念成一句话。
 func (p Plan) Words() string {
-	at := fmt.Sprintf(" %d:%02d", p.At.Hour(), p.At.Minute())
+	at := fmt.Sprintf(" %02d:%02d", p.At.Hour(), p.At.Minute())
 	switch p.Rhythm {
 	case Daily:
 		return "每天" + at
