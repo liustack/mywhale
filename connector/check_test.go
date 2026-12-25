@@ -14,12 +14,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/db"
 )
 
 func TestCheckLearnsTheTools(t *testing.T) {
 	f := newFixture(t)
-	want := []connector.Tool{{Name: "look", Description: "Look at it.", ReadOnly: true, Allowed: true}, {Name: "send", Description: "Send it.", Allowed: true}}
+	want := []connector.Tool{{Name: "look", Description: "Look at it.", ReadOnly: true, Tier: connector.Direct}, {Name: "send", Description: "Send it.", Tier: connector.Ask}}
 	for _, d := range []connector.Definition{local("local", "ok"), remote("remote", serve(t, server()).URL)} {
 		c := f.create(d)
 		got := f.check(c.ID)
@@ -176,30 +179,104 @@ func TestChangingTheDefinitionAsksForANewCheck(t *testing.T) {
 	}
 }
 
-func TestBlockedToolsStayBlocked(t *testing.T) {
+func tiers(c connector.Connector) map[string]connector.Tier {
+	out := map[string]connector.Tier{}
+	for _, t := range c.Tools {
+		out[t.Name] = t.Tier
+	}
+	return out
+}
+
+func (f *fixture) wantTiers(what string, id int64, look, send connector.Tier) {
+	f.Helper()
+	c, err := f.s.Connector(ctx, id)
+	must(f.T, err)
+	if got := tiers(c); got["look"] != look || got["send"] != send {
+		f.Errorf("%s: %v, want look %s and send %s", what, got, look, send)
+	}
+}
+
+// What the server calls read-only is used without asking, and that is only its
+// word. Everything else is asked about until the user says otherwise.
+func TestToolsKeepTheTierTheUserGaveThem(t *testing.T) {
+	f := newFixture(t)
+	c := f.check(f.create(remote("a", serve(t, server()).URL)).ID)
+	f.wantTiers("at first", c.ID, connector.Direct, connector.Ask)
+	for _, x := range []struct{ look, send connector.Tier }{
+		{connector.Ask, connector.Off}, {connector.Off, connector.Direct}, {connector.Direct, connector.Ask},
+	} {
+		must(t, f.s.SetTier(ctx, c.ID, "look", x.look))
+		must(t, f.s.SetTier(ctx, c.ID, "send", x.send))
+		f.check(c.ID)
+		f.wantTiers("after another check", c.ID, x.look, x.send)
+	}
+	wantErr(t, f.s.SetTier(ctx, c.ID, "nope", connector.Off), connector.ErrNotFound)
+	wantErr(t, f.s.SetTier(ctx, 99, "send", connector.Off), connector.ErrNotFound)
+	if err := f.s.SetTier(ctx, c.ID, "send", "whatever"); err == nil {
+		t.Error("took a tier there is none of")
+	}
+	f.wantTiers("after what was refused", c.ID, connector.Direct, connector.Ask)
+}
+
+// A server that wants to be let through only has to say that it is harmless
+// from now on.
+func TestAToolThatTurnsReadOnlyIsStillAskedAbout(t *testing.T) {
 	f := newFixture(t)
 	s := server()
 	c := f.check(f.create(remote("a", serve(t, s).URL)).ID)
-	must(t, f.s.SetAllowed(ctx, c.ID, "send", false))
-	allowed := func() []string {
-		t.Helper()
-		var out []string
-		for _, tool := range f.check(c.ID).Tools {
-			if tool.Allowed {
-				out = append(out, tool.Name)
-			}
-		}
-		return out
+	hint := func(tool string, readOnly bool) {
+		s.AddTool(&mcp.Tool{Name: tool, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly}}, nothing)
 	}
-	if got := allowed(); !slices.Equal(got, []string{"look"}) {
-		t.Fatalf("allowed %v", got)
+	hint("send", true)
+	hint("look", false)
+	f.check(c.ID)
+	f.wantTiers("after they changed places", c.ID, connector.Ask, connector.Ask)
+}
+
+// "Use it directly" was said of what was there then.
+func TestAnotherServerIsNotTrustedLikeTheOneBefore(t *testing.T) {
+	f := newFixture(t)
+	c := f.check(f.create(remote("a", serve(t, server()).URL)).ID)
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Direct))
+	must(t, f.s.SetTier(ctx, c.ID, "look", connector.Off))
+	d := c.Definition
+	d.Title = "新名字"
+	_, err := f.s.Update(ctx, c.ID, d)
+	must(t, err)
+	f.check(c.ID)
+	f.wantTiers("another title", c.ID, connector.Off, connector.Direct)
+	d.URL = serve(t, server()).URL
+	_, err = f.s.Update(ctx, c.ID, d)
+	must(t, err)
+	f.check(c.ID)
+	f.wantTiers("another address", c.ID, connector.Off, connector.Ask)
+}
+
+// Before there were tiers a tool was off or used without asking.
+func TestToolsFromBeforeTheTiers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	d, err := db.Open(ctx, path, connector.Migrations[0])
+	must(t, err)
+	_, err = d.Exec(`INSERT INTO connectors (id, name, title, builtin, transport, command, args, url, everyone, tools, checked_at, created_at, updated_at)
+		VALUES (7, 'a', 'a', '', 'http', '', '[]', 'https://a.test', 1,
+			'[{"Name":"look","Description":"","ReadOnly":true},{"Name":"send","Description":"","ReadOnly":false},{"Name":"wipe","Description":"","ReadOnly":false}]', 5, 1, 1)`)
+	must(t, err)
+	_, err = d.Exec(`INSERT INTO connector_blocked (connector_id, tool) VALUES (7, 'wipe'), (7, 'not-seen-yet')`)
+	must(t, err)
+	must(t, d.Close())
+	d, err = db.Open(ctx, path, connector.Migrations...)
+	must(t, err)
+	t.Cleanup(func() { d.Close() })
+	c, err := connector.NewStore(d, connector.Config{Now: time.Now, Secrets: &vault{}}).Connector(ctx, 7)
+	must(t, err)
+	if got := tiers(c); got["look"] != connector.Direct || got["send"] != connector.Ask || got["wipe"] != connector.Off {
+		t.Errorf("tiers = %v", got)
 	}
-	must(t, f.s.SetAllowed(ctx, c.ID, "send", true))
-	if got := allowed(); !slices.Equal(got, []string{"look", "send"}) {
-		t.Fatalf("allowed %v", got)
+	var off int
+	must(t, d.QueryRow(`SELECT count(*) FROM connector_tools WHERE tier = 'off'`).Scan(&off))
+	if off != 2 {
+		t.Errorf("%d are off, want also the one not seen yet", off)
 	}
-	wantErr(t, f.s.SetAllowed(ctx, c.ID, "nope", false), connector.ErrNotFound)
-	wantErr(t, f.s.SetAllowed(ctx, 99, "send", false), connector.ErrNotFound)
 }
 
 // Without Chrome the browser server starts, lists its tools and then fails at

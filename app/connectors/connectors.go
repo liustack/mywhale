@@ -32,12 +32,21 @@ type Definition struct {
 	Values    []Value
 }
 
+// Tier 是你让鲸鱼怎么用一个工具。
+type Tier string
+
+const (
+	ToolOff    Tier = "off"    // 不给它
+	ToolAsk    Tier = "ask"    // 每次用之前先问你，问的时候是一张审批卡片
+	ToolDirect Tier = "direct" // 想用就用，不问
+)
+
 // Tool 是它带来的一个工具。
 type Tool struct {
 	Name     string
 	Detail   string // 它自己的说明，多半是英文
 	ReadOnly bool   // 它自己说这个工具什么都不改
-	Allowed  bool   // 你让不让鲸鱼用
+	Tier     Tier   // 试连成功时，说自己只读的从 ToolDirect 起，别的从 ToolAsk 起
 }
 
 // Trial 是试连的结果。没试成的不会交给任何鲸鱼。
@@ -61,9 +70,6 @@ type Connector struct {
 	Detail   string // 对方或系统给的原话，多半是英文，没有就空着
 	Tools    []Tool // 上次试连时它有的
 	Tried    time.Time
-	// Unasked 是它的工具不经你批准：DeepSeek Harness 用外面的工具从来不问。
-	// 不想让鲸鱼用的，只能在这里一个个关掉。
-	Unasked bool
 }
 
 // State 是一个连接器在一头鲸鱼那里的样子。只有 Ready 能显示成「能用」。
@@ -101,10 +107,11 @@ type Browser struct {
 	// 下面是事实，打开之前要说清。
 	OwnProfile  bool // 它有自己的一份资料，看不到你平时浏览器里的登录和历史
 	StaysSigned bool // 你在它的窗口里登录过的网站，它一直登着，也就能用你的身份做事
-	Unasked     bool // 点什么、填什么都不经你批准
 	Downloads   bool // 头一次要从网上下载一个小程序，还要电脑上有 Node.js
-	// Blocked 是默认关掉的几个工具，在连接器里能打开。
+	// Blocked 是关着的几个工具，在连接器里能打开。
 	Blocked []string
+	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是点什么、填什么都先问你。
+	Unasked []string
 }
 
 // Rack 是全部连接器。
@@ -120,7 +127,8 @@ type Rack interface {
 	// Try 现在试连一次，试完才返回，头一次可能要几分钟，不要在界面的协程上叫。
 	// 连不上不算错，看 Trial 和 Why。
 	Try(id int64) error
-	Allow(id int64, tool string, on bool) error
+	// SetTool 定一个工具是哪一档，当场生效。正等着你点头的那一张卡片不受影响，关掉了的点了头也不会做。
+	SetTool(id int64, tool string, tier Tier) error
 	SetForEveryone(id int64, on bool) error
 	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。
 	SetForWhale(id, whale int64, on bool) error

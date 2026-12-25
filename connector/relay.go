@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,19 +18,31 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// RelayConfig is what a Relay works with. Store and Dir must be set.
+// Call is one that a whale wants to make and the user has to agree to.
+type Call struct {
+	WhaleID   int64
+	Connector Connector
+	Tool      string          // the server's name for it
+	Args      json.RawMessage // just as they will be passed on
+}
+
+// RelayConfig is what a Relay works with. All but CallLimit must be set.
 type RelayConfig struct {
 	Store *Store
 	// Dir is the folder the connectors may use for a whale. Each has one of its
 	// own in there.
 	Dir func(whaleID int64) string
+	// Ask asks the user about a call and waits for the answer. The call is only
+	// made when it gives nil. The model reads any error.
+	Ask func(context.Context, Call) error
 	// CallLimit is how long a call may take, 2 minutes when zero.
 	CallLimit time.Duration
 }
 
 // Relay stands between dsh and the connectors: dsh only knows the Relay, which
-// makes the calls. So the keys never get to dsh, and what the user switches off
-// is off with the next call.
+// makes the calls. So the keys never get to dsh, what the user switches off is off
+// with the next call, and a tool that is to be asked about is not called without
+// a yes.
 //
 // A connector is started or reached when it is first needed, once for each
 // whale, and all that the whale does at the same time shares it. When it ends
@@ -175,7 +188,7 @@ func (r *Relay) tools(ctx context.Context, to route) ([]*mcp.Tool, error) {
 		if err != nil {
 			return nil, errors.New(hide(err.Error(), l.secrets))
 		}
-		if have := c.tool(t.Name); have != nil && have.Allowed {
+		if have := c.tool(t.Name); have != nil && have.Tier != Off {
 			out = append(out, t)
 		}
 	}
@@ -187,30 +200,44 @@ func refusal(format string, args ...any) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf(format, args...)}}}
 }
 
-func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
-	c, _, err := r.cfg.Store.follow(ctx, to)
-	if err == nil {
-		if t := c.tool(p.Name); t == nil || !t.Allowed {
-			return refusal("The user has switched this tool off. Go on without it."), nil
+var errOff = errors.New("The user has switched this tool off. Go on without it.")
+
+// admit finds out whether a call may be made, and over which connection. What
+// the user says while it waits, for the connection or for the answer, counts.
+func (r *Relay) admit(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*line, error) {
+	for asked := false; ; asked = true {
+		_, l, err := r.reach(ctx, to)
+		if err != nil {
+			return nil, fmt.Errorf("The tool was not called: %w", err)
+		}
+		c, _, err := r.cfg.Store.follow(ctx, to)
+		if err != nil {
+			return nil, fmt.Errorf("The tool was not called: %w", err)
+		}
+		t := c.tool(p.Name)
+		switch {
+		case t == nil || t.Tier == Off:
+			return nil, errOff
+		case t.Tier == Direct || asked:
+			return l, nil
+		}
+		if err := r.cfg.Ask(ctx, Call{WhaleID: to.whale, Connector: c, Tool: p.Name, Args: arguments(p)}); err != nil {
+			return nil, err
 		}
 	}
-	var l *line
-	if err == nil {
-		_, l, err = r.reach(ctx, to)
-	}
+}
+
+func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
+	l, err := r.admit(ctx, to, p)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	if err != nil {
-		return refusal("The tool was not called: %v", err), nil
+		return refusal("%v", err), nil
 	}
 	limited, cancel := context.WithTimeout(ctx, r.cfg.CallLimit)
 	defer cancel()
-	pass := &mcp.CallToolParams{Name: p.Name}
-	if len(p.Arguments) > 0 {
-		pass.Arguments = p.Arguments
-	}
-	res, err := l.session.CallTool(limited, pass)
+	res, err := l.session.CallTool(limited, &mcp.CallToolParams{Name: p.Name, Arguments: arguments(p)})
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
@@ -229,6 +256,14 @@ func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*
 		}
 	}
 	return res, nil
+}
+
+// arguments gives those of a call, which may leave them out.
+func arguments(p *mcp.CallToolParamsRaw) json.RawMessage {
+	if len(p.Arguments) == 0 {
+		return json.RawMessage("{}")
+	}
+	return p.Arguments
 }
 
 // errNoRoute is for the model too.

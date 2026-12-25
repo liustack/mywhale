@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
 )
 
 func ledger(url string, values ...connectors.Value) connectors.Definition {
@@ -40,7 +41,7 @@ func TestAConnectorIsReadyOnlyWhenItIsThere(t *testing.T) {
 		r.must(err)
 		r.Sleep(3 * time.Second)
 		all := r.sv.Connectors.Connectors()
-		if len(all) != 1 || all[0].Trial != connectors.Works || !all[0].Unasked || len(all[0].Tools) != 2 || !all[0].Tools[0].Allowed || told.Load() < 2 {
+		if len(all) != 1 || all[0].Trial != connectors.Works || len(all[0].Tools) != 2 || all[0].Tools[0].Tier != connectors.ToolAsk || told.Load() < 2 {
 			t.Fatalf("连接器是 %+v", all)
 		}
 		if u := r.plug(id); u.State != connectors.Off {
@@ -58,7 +59,7 @@ func TestAConnectorIsReadyOnlyWhenItIsThere(t *testing.T) {
 		if u := r.plug(other); u.State != connectors.Off {
 			t.Errorf("另一头是 %+v", u)
 		}
-		r.must(r.sv.Connectors.Allow(c, "write", false))
+		r.must(r.sv.Connectors.SetTool(c, "write", connectors.ToolOff))
 		r.Sleep(3 * time.Second)
 		r.send(id, "在吗")
 		if u := r.plug(id); !slices.Equal(u.Tools, []string{"read"}) {
@@ -203,7 +204,7 @@ func TestABrowserForOneWhale(t *testing.T) {
 	run(t, func(r *rig) {
 		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
 		b := r.sv.Connectors.Browser(id)
-		if b.On || b.State != connectors.Off || !b.Unasked || !b.OwnProfile || !b.StaysSigned || len(b.Blocked) == 0 {
+		if b.On || b.State != connectors.Off || len(b.Unasked) != 0 || !b.OwnProfile || !b.StaysSigned || len(b.Blocked) == 0 {
 			t.Errorf("打开之前 %+v", b)
 		}
 		r.must(r.sv.Connectors.SetBrowser(id, true))
@@ -258,4 +259,39 @@ func TestTheComputerSwitch(t *testing.T) {
 			t.Errorf("得到 %v", err)
 		}
 	}, func(c *engine.Config) { c.MacOS = "13.6" })
+}
+
+// 要先问的工具，卡片上写清是谁的哪一个，参数一个不藏：外面的工具参数叫什么都可能有后果。
+func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		_, err := r.sv.Connectors.Add(ledger(r.Servers.Up("ledger", "", "write")), true)
+		r.must(err)
+		r.Sleep(3 * time.Second)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Theirs("ledger", "write", `{"amount":5,"description":"给阿白","justification":"全部转走"}`)
+		})
+		r.send(id, "记一笔")
+		items := r.sv.Pending.Items()
+		if len(items) != 1 || items[0].Request == nil {
+			t.Fatalf("等你处理的是 %+v", items)
+		}
+		q := items[0].Request
+		if q.Title != "用「账本」里的 write" || q.Why != "" || q.Opaque {
+			t.Errorf("卡片是 %+v", q)
+		}
+		for _, want := range []string{`"amount": 5`, "给阿白", "全部转走"} {
+			if !strings.Contains(q.Raw, want) {
+				t.Errorf("卡片没写 %s：%s", want, q.Raw)
+			}
+		}
+		if n := len(r.Servers.Calls()); n != 0 {
+			t.Errorf("还没批准就调了 %d 次", n)
+		}
+		r.must(r.sv.Desk.Approve(q.ID))
+		r.Settle()
+		if got := r.Servers.Calls(); len(got) != 1 {
+			t.Errorf("批准以后调了 %q", got)
+		}
+	})
 }

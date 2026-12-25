@@ -129,8 +129,8 @@ type Preset struct {
 	// write there.
 	SkillDir string
 	// Connectors are its tool servers from outside. One that does not come up is
-	// left out and told of by ConnectorsChecked. Nobody is asked before a tool of
-	// theirs is used.
+	// left out and told of by ConnectorsChecked. dsh asks nobody before it calls a
+	// tool of theirs. The address leads to us, and we do, see connector.Relay.
 	Connectors []connector.Row
 	// ConnectorTools are the names of the tools of Connectors it may use.
 	ConnectorTools []string

@@ -144,6 +144,7 @@ type Engine struct {
 	skills     *skill.Store
 	connectors *connector.Store
 	relay      *connector.Relay
+	gates      gates
 	placing    lock // held while folders of skills are read or written
 	shelfMu    sync.Mutex
 	shelves    map[int64]*shelf // by whale
@@ -224,7 +225,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
-	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir})
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})
@@ -403,14 +404,22 @@ func (e *Engine) read() {
 				e.keeper.gone(g.Detail)
 				continue
 			}
-			w, ok := e.sessions.watch(s)
-			if !ok {
-				continue // a session that was replaced, or of a deleted whale
-			}
-			if c := e.of(w); c != nil {
-				c.post(func() { c.handle(s.Session, s.What) })
-			}
+			e.pass(s)
 		}
+	}
+}
+
+// pass hands on a signal. Whoever finds a call in the sessions meanwhile can
+// count on the conversation to hear of it first.
+func (e *Engine) pass(s Signal) {
+	e.sessions.passing.Lock()
+	defer e.sessions.passing.Unlock()
+	w, ok := e.sessions.watch(s)
+	if !ok {
+		return // a session that was replaced, or of a deleted whale
+	}
+	if c := e.of(w); c != nil {
+		c.post(func() { c.handle(s.Session, s.What) })
 	}
 }
 

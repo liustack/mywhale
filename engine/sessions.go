@@ -21,10 +21,12 @@ const ownTools = "mcp__mywhale__"
 // signals and not by the whale's goroutine, since memory tools ask for it the
 // moment they are called.
 type sessions struct {
+	// passing is held while a signal is taken in here and handed on.
+	passing sync.Mutex
+
 	mu   sync.Mutex
 	byID map[string]*live
-	// called is closed when a session begins to use one of our tools, and
-	// replaced.
+	// called is closed when a session begins to use a tool, and replaced.
 	called chan struct{}
 }
 
@@ -33,23 +35,29 @@ type live struct {
 	running bool
 	byUser  bool // the user set the turn off, or has spoken in it
 	outside bool
-	message int64              // of the chat, that it is answering
-	handoff int64              // the request of another whale it is answering, 0 for none
-	root    int64              // see handoffRow
-	foreign map[string]bool    // calls to other tools that are not over
-	own     map[string]ownCall // calls to ours
-	coming  map[string]coming  // messages not read yet, by request
+	message int64                   // of the chat, that it is answering
+	handoff int64                   // the request of another whale it is answering, 0 for none
+	root    int64                   // see handoffRow
+	foreign map[string]*foreignCall // calls to other tools that are not over
+	own     map[string]ownCall      // calls to ours
+	coming  map[string]coming       // messages not read yet, by request
 }
 
-// ownCall is a call to one of our tools.
+// ownCall is a call to a tool, by default one of ours.
 type ownCall struct {
 	tool string
 	args string // as plain gives them
 }
 
+// foreignCall is a call to a tool that is not ours.
+type foreignCall struct {
+	ownCall
+	taken bool // see take
+}
+
 // open registers a session.
 func (s *sessions) open(id string, l live) {
-	l.foreign, l.own, l.coming = map[string]bool{}, map[string]ownCall{}, map[string]coming{}
+	l.foreign, l.own, l.coming = map[string]*foreignCall{}, map[string]ownCall{}, map[string]coming{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.byID[id] = &l
@@ -155,15 +163,15 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	case ToolStarted:
 		if name, ours := strings.CutPrefix(w.Tool, ownTools); ours {
 			l.own[w.CallID] = ownCall{name, plain(w.Args)}
-			close(s.called)
-			s.called = make(chan struct{})
 		} else {
-			l.outside, l.foreign[w.CallID] = true, true
+			l.outside, l.foreign[w.CallID] = true, &foreignCall{ownCall: ownCall{w.Tool, plain(w.Args)}}
 		}
+		close(s.called)
+		s.called = make(chan struct{})
 	case ToolEnded:
 		delete(l.own, w.CallID)
 		// The user may have spoken while it ran, and the result comes after.
-		if l.foreign[w.CallID] {
+		if l.foreign[w.CallID] != nil {
 			l.outside = true
 			delete(l.foreign, w.CallID)
 		}
@@ -213,6 +221,43 @@ func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, a
 	at = *all[0]
 	at.outside = outside
 	return at, true, s.called
+}
+
+// placed is a call dsh told of.
+type placed struct {
+	who
+	session, call string
+}
+
+// take finds the call of a whale to a connector that has come in, for the user
+// to be asked about it. Nobody else is given the same one. It has to be a call
+// with these arguments, or with loose the only one to the tool: dsh may write
+// them in its own way. A call that could be from two sessions is from none.
+func (s *sessions) take(whaleID int64, tool, args string, loose bool) (at placed, ok bool, again <-chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var all, alike []placed
+	for id, l := range s.byID {
+		for call, k := range l.foreign {
+			if l.whale != whaleID || k.tool != tool || k.taken {
+				continue
+			}
+			p := placed{l.who, id, call}
+			all = append(all, p)
+			if k.args == args {
+				alike = append(alike, p)
+			}
+		}
+	}
+	if len(alike) == 0 && loose && len(all) == 1 {
+		alike = all
+	}
+	if len(alike) == 0 || slices.ContainsFunc(alike, func(p placed) bool { return p.session != alike[0].session }) {
+		return placed{}, false, s.called
+	}
+	at = slices.MinFunc(alike, func(a, b placed) int { return cmp.Compare(a.call, b.call) })
+	s.byID[at.session].foreign[at.call].taken = true
+	return at, true, nil
 }
 
 // plain writes arguments the one way that two copies of them share.

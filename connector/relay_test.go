@@ -34,6 +34,7 @@ func newRelay(t *testing.T, f *fixture, set ...func(*connector.RelayConfig)) *re
 	cfg := connector.RelayConfig{
 		Store: f.s, Dir: func(whale int64) string { return filepath.Join(r.dir, strconv.FormatInt(whale, 10)) },
 	}
+	cfg.Ask = func(_ context.Context, c connector.Call) error { return nil }
 	for _, s := range set {
 		s(&cfg)
 	}
@@ -125,7 +126,7 @@ func TestARelayPassesOnWhatTheUserLetsThrough(t *testing.T) {
 			})
 	}
 	c := f.check(f.create(remote("ledger", serve(t, srv).URL)).ID)
-	must(t, f.s.SetAllowed(ctx, c.ID, "drop", false))
+	must(t, f.s.SetTier(ctx, c.ID, "drop", connector.Off))
 	r := newRelay(t, f)
 	s := r.join(blue)
 	if got := s.InitializeResult().Instructions; got != "Amounts are in yuan." {
@@ -145,7 +146,7 @@ func TestARelayPassesOnWhatTheUserLetsThrough(t *testing.T) {
 		t.Errorf("the server got %q", sent)
 	}
 	// What is off is off at once, whatever dsh still shows.
-	must(t, f.s.SetAllowed(ctx, c.ID, "send", false))
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Off))
 	for _, tool := range []string{"send", "drop", "unheard-of"} {
 		if answer, failed := call(t, s, tool, nil); !failed || answer == "" {
 			t.Errorf("%s: %q, want a refusal", tool, answer)
@@ -349,5 +350,76 @@ func TestARelayEndsACallThatIsCalledOff(t *testing.T) {
 				t.Errorf("answer = %q", answer)
 			}
 		}
+	}
+}
+
+// It must never happen that a tool is called before the user said yes, or after
+// they said no.
+func TestARelayAsksFirst(t *testing.T) {
+	f := newFixture(t)
+	srv := server()
+	var called atomic.Int32
+	srv.AddTool(&mcp.Tool{Name: "send", InputSchema: schema}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		called.Add(1)
+		return says("sent"), nil
+	})
+	c := f.check(f.create(remote("ledger", serve(t, srv).URL)).ID)
+	var asked []connector.Call
+	answer := func(context.Context) error { return nil }
+	r := newRelay(t, f, func(cfg *connector.RelayConfig) {
+		cfg.Ask = func(ctx context.Context, c connector.Call) error {
+			if called.Load() != 0 {
+				t.Error("called before the answer")
+			}
+			asked = append(asked, c)
+			return answer(ctx)
+		}
+	})
+	s := r.join(blue)
+	if got := names(t, s); !slices.Equal(got, []string{"look", "send"}) {
+		t.Fatalf("tools = %v", got)
+	}
+	call(t, s, "look", nil)
+	if len(asked) != 0 {
+		t.Fatal("asked about a tool that is used directly")
+	}
+
+	answer = func(context.Context) error { return errors.New("The user said no.") }
+	if text, failed := call(t, s, "send", map[string]any{"to": "all"}); !failed || text != "The user said no." || called.Load() != 0 {
+		t.Errorf("after a no: %q, called %d times", text, called.Load())
+	}
+	if len(asked) != 1 || asked[0].WhaleID != blue || asked[0].Connector.Name != "ledger" || asked[0].Tool != "send" || string(asked[0].Args) != `{"to":"all"}` {
+		t.Errorf("asked %+v", asked)
+	}
+	// The user switches it off while the question is open, and then says yes.
+	answer = func(ctx context.Context) error { return f.s.SetTier(ctx, c.ID, "send", connector.Off) }
+	if text, failed := call(t, s, "send", nil); !failed || called.Load() != 0 {
+		t.Errorf("after it was switched off: %q, called %d times", text, called.Load())
+	}
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Ask))
+	// Whoever asked is gone by the time the answer comes.
+	off, cancel := context.WithCancel(ctx)
+	gone := make(chan struct{})
+	answer = func(ctx context.Context) error { defer close(gone); cancel(); <-ctx.Done(); return nil }
+	if _, err := s.CallTool(off, &mcp.CallToolParams{Name: "send"}); err == nil {
+		t.Error("a call that was called off came back")
+	}
+	<-gone
+	time.Sleep(100 * time.Millisecond)
+	if called.Load() != 0 {
+		t.Errorf("called %d times for nobody", called.Load())
+	}
+
+	r = newRelay(t, f)
+	s = r.join(blue)
+	if text, failed := call(t, s, "send", nil); failed || text != "sent" || called.Load() != 1 {
+		t.Errorf("after a yes: %q, called %d times", text, called.Load())
+	}
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Direct))
+	r = newRelay(t, f, func(cfg *connector.RelayConfig) {
+		cfg.Ask = func(context.Context, connector.Call) error { t.Error("asked"); return nil }
+	})
+	if text, failed := call(t, r.join(blue), "send", nil); failed || text != "sent" {
+		t.Errorf("directly: %q", text)
 	}
 }

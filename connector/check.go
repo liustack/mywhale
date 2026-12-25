@@ -66,6 +66,16 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 		if err := affectOne(res, err, ErrChanged); err != nil {
 			return err
 		}
+		// Written down, or a server could get around being asked about by
+		// calling the tool read-only next time.
+		for _, t := range tools {
+			if t.ReadOnly {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO connector_tools (connector_id, tool, tier) VALUES (?, ?, ?)`, id, t.Name, Ask); err != nil {
+				return err
+			}
+		}
 		c, err = get(ctx, tx, id)
 		return err
 	})

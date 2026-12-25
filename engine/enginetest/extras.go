@@ -107,12 +107,27 @@ func (t *Turn) reach(connector, tool, args string) (answer string, failed bool) 
 	return answer, failed
 }
 
-// CallConnector calls a tool of a connector as a preset, outside any turn.
+// CallConnector calls a tool of a connector as a preset, outside any turn. It
+// ends with dsh.
 func (h *Harness) CallConnector(ctx context.Context, name, connector, tool, args string) (answer string, failed bool) {
 	h.mu.Lock()
 	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
-	p := h.setup.Presets[i]
+	p, died := h.setup.Presets[i], h.died
 	h.mu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		select {
+		case <-died:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	defer func() {
+		cancel()
+		<-over
+	}()
 	i = slices.IndexFunc(p.Connectors, func(r conn.Row) bool { return r.Config.ServerName == connector })
 	if i < 0 {
 		h.t.Errorf("dsh: %s has no connector %s", name, connector)

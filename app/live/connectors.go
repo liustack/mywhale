@@ -48,14 +48,14 @@ func broken(problem string) (why, detail string) {
 
 func plugOf(c engine.Connector) connectors.Connector {
 	out := connectors.Connector{
-		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt, Unasked: c.Unasked,
+		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt,
 		Definition: connectors.Definition{Name: c.Name, Title: c.Title, Transport: connectors.Transport(c.Transport), Command: c.Command, Args: c.Args, URL: c.URL},
 	}
 	for _, v := range c.Values {
 		out.Values = append(out.Values, connectors.Value{Name: v.Name, Value: v.Value, Secret: v.Secret})
 	}
 	for _, t := range c.Tools {
-		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Allowed: t.Allowed})
+		out.Tools = append(out.Tools, connectors.Tool{Name: t.Name, Detail: t.Description, ReadOnly: t.ReadOnly, Tier: connectors.Tier(t.Tier)})
 	}
 	switch out.Why, out.Detail = broken(c.Problem); {
 	case c.Trying:
@@ -174,8 +174,8 @@ func (k rack) Try(id int64) error {
 	})
 }
 
-func (k rack) Allow(id int64, tool string, on bool) error {
-	return k.change(func() error { return k.l.eng.AllowConnectorTool(k.l.ctx, id, tool, on) })
+func (k rack) SetTool(id int64, tool string, tier connectors.Tier) error {
+	return k.change(func() error { return k.l.eng.SetConnectorTool(k.l.ctx, id, tool, engine.ToolTier(tier)) })
 }
 
 func (k rack) SetForEveryone(id int64, on bool) error {
@@ -194,7 +194,7 @@ func (k rack) SetBrowser(whaleID int64, on bool) error {
 }
 
 func (k rack) Browser(whaleID int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Unasked: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
 	for _, x := range connector.Builtins() {
 		if x.Key == "browser" {
 			b.Blocked = x.New.Blocked
@@ -209,8 +209,11 @@ func (k rack) Browser(whaleID int64) connectors.Browser {
 	b.Trying, b.NoChrome, b.Why = c.Trial == connectors.Trying, strings.Contains(c.Detail, connector.NoChrome), c.Why
 	b.Blocked = nil
 	for _, t := range c.Tools {
-		if !t.Allowed {
+		switch {
+		case t.Tier == connectors.ToolOff:
 			b.Blocked = append(b.Blocked, t.Name)
+		case t.Tier == connectors.ToolDirect && !t.ReadOnly:
+			b.Unasked = append(b.Unasked, t.Name)
 		}
 	}
 	for _, u := range k.OfWhale(whaleID) {

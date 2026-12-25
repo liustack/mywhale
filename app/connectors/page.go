@@ -139,11 +139,11 @@ func (k *Sockets) others() []int64 {
 func (k *Sockets) shelf() {
 	kit.Leaf(k.list, "连接器", func() {
 		ui.Show(func() bool { return len(k.others()) > 0 }, func() {
-			kit.Group("", "连接器把外面的工具接给鲸鱼。用之前不会先问你，不想让它用的点进去关。", func() {
+			kit.Group("", "连接器把外面的工具接给鲸鱼。能改东西的，用之前先问你。点进去能一个个定。", func() {
 				kit.Rows(k.others, theme.Lead, k.row)
 			})
 		}, func() {
-			kit.Blank("powerplug", "还没接外面的工具", "把任务清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。用之前不会先问你，所以只接信得过的。", func() {
+			kit.Blank("powerplug", "还没接外面的工具", "把任务清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。", func() {
 				kit.Button("接一个…", kit.Prominent, k.form.fresh)
 			})
 		})
@@ -277,24 +277,12 @@ func (k *Sockets) open(id int64) {
 				})
 			})
 		})
-		ui.Show(func() bool { return c().Unasked }, func() {
-			kit.Group("", "", func() { ui.DynamicOn(func() bool { return len(c().Tools) > 0 }, unasked) })
-		})
 		kit.Group("开给哪些鲸鱼", "", func() { k.sharing(id, true).View() })
 		k.tools(id, "")
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button("删掉连接器…", kit.Danger, func() { k.doom(id) })
 		})
 	})
-}
-
-// unasked 是用外面的工具最要紧的一件事。
-func unasked(listed bool) {
-	then := "连上以后，信不过的工具能关掉。"
-	if listed {
-		then = "信不过的工具，在下面关掉。"
-	}
-	kit.Fact("hand.raised.slash", "用它的工具，不会先问你", "鲸鱼想用就用，能改、能删、能发出去的也一样。"+then, nil)
 }
 
 // told 是只看不改的一行。
@@ -358,7 +346,7 @@ func (k *Sockets) tools(id int64, under string) {
 			c, _ := k.find(id)
 			return slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
 		}
-		allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Allowed }) }
+		allowed := func() bool { return slices.ContainsFunc(of(), func(t Tool) bool { return t.Tier != ToolOff }) }
 		verb := func() string {
 			if allowed() {
 				return "全部关掉"
@@ -375,10 +363,17 @@ func (k *Sockets) tools(id int64, under string) {
 		ui.Show(func() bool { return len(of()) > 0 }, func() {
 			kit.GroupWith(title, under, func() {
 				kit.Turning(verb, func() {
-					on := !ui.Untrack(allowed)
+					to := ToolOff
+					switch {
+					case ui.Untrack(allowed):
+					case reads:
+						to = ToolDirect
+					default:
+						to = ToolAsk
+					}
 					for _, t := range ui.Untrack(of) {
-						if t.Allowed != on {
-							if err := k.rack.Allow(id, t.Name, on); err != nil {
+						if t.Tier != to {
+							if err := k.rack.SetTool(id, t.Name, to); err != nil {
 								kit.Tell("没改成", err)
 								return
 							}
@@ -401,7 +396,7 @@ func (k *Sockets) tools(id int64, under string) {
 								ui.Text(detail).Style(theme.Note, theme.OneLine).TooltipTruncated()
 							}
 						})
-						kit.Switch(func() bool { return t().Allowed }, name, func(on bool) error { return k.rack.Allow(id, name, on) })
+						tiered(func() Tier { return t().Tier }, name, func(to Tier) error { return k.rack.SetTool(id, name, to) })
 					})
 				})
 			})
@@ -410,6 +405,33 @@ func (k *Sockets) tools(id int64, under string) {
 	group("能改东西的工具", under, false)
 	group("它说自己只看不改的工具", "这是对方自己说的，应用核对不了。", true)
 }
+
+var tiers = []Tier{ToolOff, ToolAsk, ToolDirect}
+
+// tiered 是一个工具的三档。改不成就弹回原来那一档。
+func tiered(get func() Tier, tool string, set func(Tier) error) {
+	want := ui.Untrack(get) // 你最后点的，或者数据说的，哪个晚算哪个
+	at := ui.NewSignal(slices.Index(tiers, want))
+	ui.Watch(get, func(now, _ Tier) {
+		want = now
+		at.Set(slices.Index(tiers, now))
+	})
+	ui.Watch(at.Get, func(now, was int) {
+		if tiers[now] == want {
+			return
+		}
+		want = tiers[now]
+		if err := set(want); err != nil {
+			want = tiers[was]
+			at.Set(was)
+			kit.Tell("没改成", err)
+		}
+	})
+	kit.Segments(at, tool, "关", "先问我", "直接用").Style(s.Width(theme.Pt(tiersWidth)))
+}
+
+// tiersWidth 放得下三段一样宽的「先问我」。
+const tiersWidth = 216
 
 func (k *Sockets) doom(id int64) {
 	k.form.id = id
@@ -428,7 +450,7 @@ func (k *Sockets) farewell(panel ui.Element) {
 		return n
 	})
 	title := "删掉「" + c.Title + "」？"
-	detail := "怎么连、关了哪些工具，都要重新来过。"
+	detail := "怎么连、每个工具是哪一档，都要重新来过。"
 	if slices.ContainsFunc(c.Values, func(v Value) bool { return v.Secret }) {
 		detail = "它的密钥也从钥匙串里删掉，收不回来。"
 	}

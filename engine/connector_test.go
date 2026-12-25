@@ -67,7 +67,7 @@ func TestAConnectorIsReadyOnlyOnceDshHasIt(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		c := connect(w, ledger(w.Servers.Up("ledger", "", "read", "write")), false)
-		if c, err := w.Connector(ctx, c.ID); err != nil || !c.Ready() || len(c.Tools) != 2 || !c.Unasked {
+		if c, err := w.Connector(ctx, c.ID); err != nil || !c.Ready() || len(c.Tools) != 2 {
 			t.Errorf("it was not tried by itself: %+v, %v", c, err)
 		}
 		wantPlug(t, "off", plug(w, id, "ledger"), engine.ConnectorOff)
@@ -88,12 +88,12 @@ func TestAConnectorIsReadyOnlyOnceDshHasIt(t *testing.T) {
 		// A whale at work keeps what it has, and that is what shows.
 		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("好") })
 		w.Say(other, "忙一会")
-		w.Must(w.AllowConnectorTool(ctx, c.ID, "write", false))
+		w.Must(w.SetConnectorTool(ctx, c.ID, "write", engine.ToolOff))
 		wantPlug(t, "a tool switched off, dsh not told yet", plug(w, id, "ledger"), engine.ConnectorWaiting, "read", "write")
 		w.Sleep(2 * time.Minute)
 		w.Say(id, "在吗")
 		wantPlug(t, "without the tool", plug(w, id, "ledger"), engine.ConnectorReady, "read")
-		w.Must(w.AllowConnectorTool(ctx, c.ID, "read", false))
+		w.Must(w.SetConnectorTool(ctx, c.ID, "read", engine.ToolOff))
 		w.Sleep(3 * time.Second)
 		wantPlug(t, "all tools off", plug(w, id, "ledger"), engine.ConnectorEmpty)
 		w.Must(w.DeleteConnector(ctx, c.ID))
@@ -171,6 +171,7 @@ func TestAKeyIsNowhereInPlain(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		url := w.Servers.Up("ledger", key, "read")
 		c := connect(w, ledger(url, engine.ConnectorValue{Name: "Authorization", Value: key, Secret: true}), true)
+		w.Must(w.SetConnectorTool(ctx, c.ID, "read", engine.ToolDirect))
 		w.Say(id, "在吗")
 		wantPlug(t, "with the key", plug(w, id, "ledger"), engine.ConnectorReady, "read")
 		if got := w.Keys.All(); !slices.Equal(got, []string{key}) {

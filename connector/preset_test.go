@@ -19,7 +19,7 @@ func TestForWhaleGivesDshItsRows(t *testing.T) {
 	l := local("local", "ok")
 	l.Args = append(l.Args, "--data={dir}/profile", "$HOME")
 	c := f.check(f.create(l).ID)
-	must(t, f.s.SetAllowed(ctx, c.ID, "send", false))
+	must(t, f.s.SetTier(ctx, c.ID, "send", connector.Off))
 
 	set := f.forWhale(blue)
 	if len(set.Left) != 0 {
@@ -59,7 +59,7 @@ func TestForWhaleLeavesOutAConnectorWithoutTools(t *testing.T) {
 	f := newFixture(t)
 	c := f.check(f.create(remote("quiet", serve(t, server()).URL)).ID)
 	for _, tool := range c.Tools {
-		must(t, f.s.SetAllowed(ctx, c.ID, tool.Name, false))
+		must(t, f.s.SetTier(ctx, c.ID, tool.Name, connector.Off))
 	}
 	if set := f.forWhale(blue); len(set.Rows) != 0 || len(set.Tools) != 0 || len(set.Left) != 0 {
 		t.Fatalf("set = %+v, want nothing", set)

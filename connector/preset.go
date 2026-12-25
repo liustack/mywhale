@@ -50,7 +50,7 @@ type Set struct {
 const noLimit = 2_147_000_000
 
 // ForWhale gives the connectors a whale has switched on, in a steady order.
-// One without an allowed tool has nothing for the whale and is left out.
+// One with every tool off has nothing for the whale and is left out.
 func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, error) {
 	var cs []Connector
 	rows := map[int64][]stored{}
@@ -73,7 +73,7 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, e
 			set.Left = append(set.Left, c)
 			continue
 		}
-		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Allowed }) {
+		if !slices.ContainsFunc(c.Tools, func(t Tool) bool { return t.Tier != Off }) {
 			continue
 		}
 		// Without its keys it would not work, and dsh could not say why.
@@ -90,7 +90,7 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, e
 			},
 		})
 		for _, t := range c.Tools {
-			if t.Allowed {
+			if t.Tier != Off {
 				set.Tools = append(set.Tools, ToolName(c.Name, t.Name))
 			}
 		}
