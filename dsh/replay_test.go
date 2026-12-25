@@ -45,8 +45,8 @@ func TestRecordedTurn(t *testing.T) {
 	if call.Name != "bash" || !strings.Contains(call.Arguments, "ls /nope") {
 		t.Errorf("call = %+v", call)
 	}
-	if !strings.Contains(result.Text, "No such file") || result.Background {
-		t.Errorf("result = %+v", result)
+	if !strings.Contains(result.Text, "[exit code: 1]") || result.Background || result.Failed || result.Succeeded {
+		t.Errorf("result = %+v, want neither failed nor succeeded", result)
 	}
 	if u := only[dsh.UsageReported](events); len(u) != len(messages) || u[0].Total == 0 || u[0].Window != 1048576 {
 		t.Errorf("usage = %+v", u)

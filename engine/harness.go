@@ -181,11 +181,15 @@ type (
 		Tool   string
 		Args   json.RawMessage
 	}
-	// ToolEnded gives what the tool returned to the model.
+	// ToolEnded gives what the tool returned to the model. A command that exits
+	// with an error, is killed or runs on is not Failed to dsh. Succeeded says
+	// that it was a command that ran to its end and exited with 0, and is false
+	// when nobody can tell.
 	ToolEnded struct {
-		CallID string
-		Output string
-		Failed bool
+		CallID    string
+		Output    string
+		Failed    bool
+		Succeeded bool
 	}
 	// TurnEnded closes the turn. Failure is set for EndFailed.
 	TurnEnded struct {

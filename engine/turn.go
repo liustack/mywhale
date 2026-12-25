@@ -356,7 +356,8 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 		keep = recordedOutput
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
-		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, TookMS: c.e.now().Sub(k.begun).Milliseconds(),
+		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, Succeeded: w.Succeeded,
+		TookMS: c.e.now().Sub(k.begun).Milliseconds(),
 	}), state))
 	c.changed(k.message)
 }

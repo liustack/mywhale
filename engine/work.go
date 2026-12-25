@@ -750,7 +750,7 @@ func outcomeText(k task.Task, why *Notice) string {
 var reasonText = map[task.Reason]string{
 	task.ReasonNoPath: "没说是哪个文件", task.ReasonRelative: "没说在哪", task.ReasonMissing: "文件不在",
 	task.ReasonUnreadable: "文件读不了", task.ReasonNotFile: "不是文件", task.ReasonOld: "开工前就有了，没改过",
-	task.ReasonNoResult: "记录里没有这条命令，或者输出不一样",
+	task.ReasonNoResult: "记录里没有这条命令跑成，或者输出不一样",
 }
 
 // eachTool goes through what the task did with tools, the latest first, until
@@ -791,14 +791,14 @@ func (c *conversation) didAll() []string {
 }
 
 // ranCommand looks a command up in the record of the task: it must have been
-// run in it, have worked, and have printed the excerpt.
+// run in it, have exited with 0, and have printed the excerpt.
 func (c *conversation) ranCommand(command, excerpt string) (result int64, err error) {
 	command, excerpt = oneLine(command), oneLine(excerpt)
 	err = c.eachTool(func(m whale.Message, d toolData) bool {
 		var a struct {
 			Command string `json:"command"`
 		}
-		if d.Failed || strings.HasPrefix(d.Tool, ownTools) || json.Unmarshal([]byte(d.Args), &a) != nil {
+		if !d.Succeeded || json.Unmarshal([]byte(d.Args), &a) != nil {
 			return true
 		}
 		if oneLine(a.Command) == command && strings.Contains(oneLine(d.Output), excerpt) {

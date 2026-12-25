@@ -232,6 +232,7 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		turn.Think("hm")
 		turn.Say("one ", "two")
 		turn.Bash("ls", "a.txt")
+		turn.BashEnds("ls b", "[exit code: 1]", "completed", "exit code: 1")
 		turn.Say("done")
 	})
 	f := up(t, srv, "whale-1")
@@ -255,16 +256,17 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		t.Errorf("settled = %+v", s)
 	}
 	calls, results := only[engine.ToolStarted](all), only[engine.ToolEnded](all)
-	if len(calls) != 1 || calls[0].Tool != "bash" || !json.Valid(calls[0].Args) {
+	if len(calls) != 2 || calls[0].Tool != "bash" || !json.Valid(calls[0].Args) {
 		t.Fatalf("calls = %+v", calls)
 	}
-	if len(results) != 1 || results[0].CallID != calls[0].CallID || results[0].Output != "a.txt" || results[0].Failed {
+	if len(results) != 2 || results[0] != (engine.ToolEnded{CallID: calls[0].CallID, Output: "a.txt", Succeeded: true}) ||
+		results[1] != (engine.ToolEnded{CallID: calls[1].CallID, Output: "[exit code: 1]"}) {
 		t.Errorf("results = %+v", results)
 	}
 	// The fake server says 100 in, 10 out, 1000 from the cache for each step.
 	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576}
-	if used := only[engine.Used](all); len(used) != 2 || used[0] != want {
-		t.Errorf("used = %+v, want two of %+v", used, want)
+	if used := only[engine.Used](all); len(used) != 3 || used[0] != want {
+		t.Errorf("used = %+v, want three of %+v", used, want)
 	}
 	for _, s := range f.ear.heard {
 		if s.Session != id {

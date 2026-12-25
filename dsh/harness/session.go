@@ -364,7 +364,7 @@ func (s *session) handle(e dsh.Event) {
 		s.called(e.CallID, e.Name, e.Arguments)
 		s.catchUp()
 	case dsh.ToolFinished:
-		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed})
+		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed, Succeeded: e.Succeeded})
 	case dsh.TurnEnded:
 		s.open = false
 		end := outcome(e)

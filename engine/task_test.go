@@ -128,13 +128,12 @@ func TestDoneIsOnlyCheckedWhenTheEvidenceHolds(t *testing.T) {
 			}
 			return []evidence{good(t), {"kind": "file", "path": old}}
 		}, engine.TaskClaimed},
-		"a command that ran":    {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
-		"another command":       {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
-		"output it did not say": {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
-		"a command that failed": {func(t *enginetest.Turn) []evidence {
-			t.ReturnFailed(t.Call("bash", `{"command":"go test"}`), "FAIL 1 test")
-			return []evidence{{"kind": "command", "command": "go test", "output": "FAIL 1 test"}}
-		}, engine.TaskClaimed},
+		"a command that ran":                       {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
+		"another command":                          {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
+		"output it did not say":                    {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
+		"a command that exited with an error":      {unproven("ok pkg/a\nFAIL pkg/b\n[exit code: 1]"), engine.TaskClaimed},
+		"a command that was killed":                {unproven("ok pkg/a\n[killed by signal: SIGTERM]"), engine.TaskClaimed},
+		"a command that runs on in the background": {unproven("ok pkg/a\n[still running after 60000ms; moved to background job bash-1]"), engine.TaskClaimed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			enginetest.Run(t, func(w *enginetest.World) {
@@ -154,6 +153,14 @@ func ran(command, output, claimed, excerpt string) func(t *enginetest.Turn) []ev
 	return func(t *enginetest.Turn) []evidence {
 		t.Use("bash", `{"command":"`+command+`"}`, output)
 		return []evidence{{"kind": "command", "command": claimed, "output": excerpt}}
+	}
+}
+
+// unproven is for a command that printed what is claimed and did not succeed.
+func unproven(output string) func(t *enginetest.Turn) []evidence {
+	return func(t *enginetest.Turn) []evidence {
+		t.ReturnUnproven(t.Call("bash", `{"command":"go test"}`), output)
+		return []evidence{{"kind": "command", "command": "go test", "output": "ok pkg/a"}}
 	}
 }
 

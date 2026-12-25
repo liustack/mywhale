@@ -715,7 +715,7 @@ func (h *Harness) begin(s *session, o opening) *Turn {
 	}
 	t := &Turn{
 		h: h, s: s, Prompt: o.prompt, stop: make(chan struct{}), done: make(chan struct{}), begun: make(chan struct{}),
-		steers: make(chan engine.Prompt, 100), over: engine.EndCompleted, unread: slices.Clone(o.along),
+		steers: make(chan engine.Prompt, 100), commands: map[string]bool{}, over: engine.EndCompleted, unread: slices.Clone(o.along),
 	}
 	if o.prompt.RequestID != "" {
 		t.unread = append(t.unread, o.prompt)
@@ -938,17 +938,18 @@ func (h *Harness) endJob(s *session, job string, scene Scene) (woken *Turn) {
 
 // Turn is one turn being played.
 type Turn struct {
-	h       *Harness
-	s       *session
-	Prompt  engine.Prompt // what set it off
-	stop    chan struct{}
-	done    chan struct{}
-	begun   chan struct{}
-	steers  chan engine.Prompt
-	failure *engine.Failure
-	calls   int
-	open    []string // calls that have not ended
-	text    string   // of the step, not settled
+	h        *Harness
+	s        *session
+	Prompt   engine.Prompt // what set it off
+	stop     chan struct{}
+	done     chan struct{}
+	begun    chan struct{}
+	steers   chan engine.Prompt
+	failure  *engine.Failure
+	calls    int
+	open     []string        // calls that have not ended
+	commands map[string]bool // calls that are commands
+	text     string          // of the step, not settled
 
 	// Guarded by h.mu.
 	over    engine.End
@@ -1155,20 +1156,22 @@ func (t *Turn) Call(tool, args string) string {
 	t.calls++
 	id := fmt.Sprintf("%s-call-%d", t.Prompt.RequestID, t.calls)
 	t.open = append(t.open, id)
+	t.commands[id] = tool == "bash"
 	t.signal(engine.ToolStarted{CallID: id, Tool: tool, Args: json.RawMessage(args)})
 	return id
 }
 
-// Return ends a call.
-func (t *Turn) Return(call, output string) {
-	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
-	t.signal(engine.ToolEnded{CallID: call, Output: output})
-}
+// Return ends a call. A command exits with 0.
+func (t *Turn) Return(call, output string) { t.end(call, output, t.commands[call]) }
 
-// ReturnFailed ends a call that did not work.
-func (t *Turn) ReturnFailed(call, output string) {
+// ReturnUnproven ends a call of a command that exited with an error, was
+// killed or runs on. dsh does not call that failed: it only shows in output,
+// and in that nothing says that it succeeded.
+func (t *Turn) ReturnUnproven(call, output string) { t.end(call, output, false) }
+
+func (t *Turn) end(call, output string, succeeded bool) {
 	t.open = slices.DeleteFunc(t.open, func(id string) bool { return id == call })
-	t.signal(engine.ToolEnded{CallID: call, Output: output, Failed: true})
+	t.signal(engine.ToolEnded{CallID: call, Output: output, Succeeded: succeeded})
 }
 
 // Use is a whole call to a tool of dsh.
