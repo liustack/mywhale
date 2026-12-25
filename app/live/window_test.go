@@ -186,6 +186,31 @@ func TestWindowSpeaksUpWhileBusy(t *testing.T) {
 	})
 }
 
+// 能选好几个的，数字键勾，Return 交，过了能反悔的那一会儿鲸鱼就收到。
+func TestWindowAnswersWithSeveral(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.create("小鲸")
+		var got []engine.Answer
+		d.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Question(engine.Question{ID: "q", Text: "写哪几样？", Choices: []engine.Choice{{Label: "甲"}, {Label: "乙"}, {Label: "丙"}}, Multi: true})
+		})
+		d.say("写发布说明")
+		d.ui.ClickAt(ui.Point{X: 620, Y: 60}) // 点空白处，不在打字了
+		for _, k := range []ui.Key{ui.Key3, ui.Key1, ui.KeyEnter} {
+			d.ui.Key(0, k)
+			d.pass(50 * time.Millisecond)
+		}
+		d.shows("甲、丙")
+		if got != nil {
+			t.Error("还能反悔就交出去了")
+		}
+		d.pass(6 * time.Second)
+		if len(got) != 1 || !slices.Equal(got[0].Choices, []string{"甲", "丙"}) {
+			t.Errorf("鲸鱼收到 %+v", got)
+		}
+	})
+}
+
 func TestWindowApprovesAndDenies(t *testing.T) {
 	for _, c := range []struct {
 		button, after string

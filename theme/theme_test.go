@@ -24,7 +24,15 @@ func contrast(a, b s.Color) float64 {
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
-// 每种会拿来写字的颜色，在它会出现的底色上都读得清。
+// over 是半透明的 c 铺在 ground 上看到的颜色。
+func over(c, ground s.Color) s.Color {
+	mix := func(a, b uint8) uint8 {
+		return uint8(math.Round(float64(a)*float64(c.A)/255 + float64(b)*(1-float64(c.A)/255)))
+	}
+	return s.RGB(mix(c.R, ground.R), mix(c.G, ground.G), mix(c.B, ground.B))
+}
+
+// 每种会拿来写字的颜色，在它会出现的底色上都读得清。11 号字也要到 4.5。
 func TestTextIsReadable(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -32,22 +40,25 @@ func TestTextIsReadable(t *testing.T) {
 		ground s.Color
 		least  float64
 	}{
-		{"正文在对话底上", theme.Text, theme.Canvas, 7},
+		{"正文在对话底上", theme.Label, theme.Canvas, 7},
+		{"正文在左栏上", theme.Label, theme.Sidebar, 7},
 		{"二级在对话底上", theme.Secondary, theme.Canvas, 4.5},
-		{"三级在对话底上", theme.Tertiary, theme.Canvas, 4.5},
-		{"二级在卡片上", theme.Secondary, theme.Sheet, 4.5},
-		{"三级在卡片上", theme.Tertiary, theme.Sheet, 4.2},
-		{"你的话", theme.OnInk, theme.Ink, 7},
-		{"在等你", theme.Buoy, theme.Canvas, 4.5},
-		{"核对过了", theme.Moss, theme.Canvas, 4.5},
-		{"出错了", theme.Coral, theme.Canvas, 4.5},
+		{"二级在卡片上", theme.Secondary, theme.Group, 4.5},
+		{"二级在左栏上", theme.Secondary, theme.Sidebar, 4.2},
+		{"二级在浮层上", theme.Secondary, theme.Raised, 4.5},
+		{"在等你", theme.Waiting, theme.Group, 4.5},
+		{"徽标上的数", theme.OnMark, theme.Waiting, 4.5},
+		{"核对过了", theme.Good, theme.Group, 4.5},
+		{"没做成", theme.Bad, theme.Group, 4.5},
+		{"没做成在左栏上", theme.Bad, theme.Sidebar, 4.5},
+		{"文字按钮", theme.Link, theme.Canvas, 4.5},
 	} {
 		il, id, _ := c.ink.Pair()
 		gl, gd, _ := c.ground.Pair()
-		if got := contrast(il, gl); got < c.least {
+		if got := contrast(over(il, gl), gl); got < c.least {
 			t.Errorf("浅色，%s：对比度 %.2f，至少要 %.1f", c.name, got, c.least)
 		}
-		if got := contrast(id, gd); got < c.least {
+		if got := contrast(over(id, gd), gd); got < c.least {
 			t.Errorf("深色，%s：对比度 %.2f，至少要 %.1f", c.name, got, c.least)
 		}
 	}

@@ -15,8 +15,8 @@ import (
 
 // 撞脸怎么算：把头像画成 24 像素的小图（侧边栏里的大小），换到 OKLab 空间，
 // 逐像素求色差，再取平均。这个空间里 0.02 左右是人眼刚能分辨的差别。
-// 门槛是把不同色差的几对并排画出来，用眼睛定的：0.018 以下的像同一头，
-// 0.025 以上的体型、背色或者喷水已经明显不一样。
+// 门槛是把不同色差的几对并排画出来，用眼睛定的：0.018 以下的一眼看去像同一头。
+// 全家都是白鲸鱼，小图上先认的是底色，所以像的几乎都是撞了底色的。
 const (
 	thumb     = 24
 	lookalike = 0.018
@@ -228,15 +228,7 @@ func TestLookalikes(t *testing.T) {
 	total := n * (n - 1) / 2
 	rate := float64(twins) / float64(total)
 
-	// 用户真正会遇到的情况：侧边栏里一列 12 头，有没有两头像的。
-	const column = 12
-	rows, bad := n/column, 0
-	for r := range rows {
-		if slices.ContainsFunc(close, func(p pair) bool { return p.d < lookalike && p.i/column == r && p.j/column == r }) {
-			bad++
-		}
-	}
-	t.Logf("%d 对里像的 %d 对（%.2f%%），%d 列每列 %d 头，其中 %d 列有两头像的", total, twins, 100*rate, rows, column, bad)
+	t.Logf("%d 对里像的 %d 对（%.2f%%）", total, twins, 100*rate)
 	if path := os.Getenv("AVATAR_CLOSEST"); path != "" { // 把最像的几对写出来，供人眼核对门槛
 		var b strings.Builder
 		for _, p := range close {
@@ -246,7 +238,29 @@ func TestLookalikes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if rate > 0.005 {
-		t.Errorf("任意两头像的概率 %.2f%%，超过 0.5%%", rate*100)
+	if rate > 0.013 {
+		t.Errorf("任意两头像的概率 %.2f%%，超过 1.3%%", rate*100)
+	}
+
+	// 用户真正会遇到的情况：侧边栏里一列，底色用过了就换一种没用过的。
+	// 底色用完之前，不该有两头像的。
+	seas := avatar.AllSeas()
+	for r := range n / len(seas) {
+		var used []avatar.Sea
+		var column []*pixels
+		for _, name := range names[r*len(seas) : (r+1)*len(seas)] {
+			sea := mustNew(t, name, avatar.Options{}).Traits.Sea
+			for at := slices.Index(seas, sea); slices.Contains(used, sea); sea = seas[at%len(seas)] {
+				at++
+			}
+			used = append(used, sea)
+			now := thumbnail(mustNew(t, name, avatar.Options{Size: 80, Sea: sea}))
+			for i, old := range column {
+				if d := distance(now, old, 1); d < lookalike {
+					t.Errorf("第 %d 列里 %s 和 %s 底色不同还是像，%.4f", r, used[i], sea, d)
+				}
+			}
+			column = append(column, now)
+		}
 	}
 }

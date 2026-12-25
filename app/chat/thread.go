@@ -1,13 +1,16 @@
 package chat
 
 import (
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/kit"
 )
 
@@ -29,13 +32,16 @@ type line struct {
 	prev  *ui.Signal[*line]
 	el    ui.Element
 	fresh bool // 刚刚变过，还没画出来
+	heard int  // 正文念到哪了，读屏用
+	// files 是交来的文件里还要单独给卡的，画着的时候才有。
+	files *ui.Signal[[]artifacts.File]
 }
 
 func newLine(e Entry, prev *line) *line {
 	return &line{
 		id: e.ID, kind: e.Kind, entry: ui.NewSignalFunc(e, nil), rev: ui.NewSignal(0),
 		text: ui.NewSignal(e.Text), done: ui.NewSignal(!e.Writing),
-		open: ui.NewSignal(false), prev: ui.NewSignal(prev),
+		open: ui.NewSignal(false), prev: ui.NewSignal(prev), heard: len(e.Text),
 	}
 }
 
@@ -76,6 +82,8 @@ type Thread struct {
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
 	pasted   int
+	// say 让读屏念一句，对话开在眼前时才有。
+	say func(string)
 }
 
 // NewThread 取一头鲸鱼最近的对话，并跟着它变。post 把别的协程来的变化送回界面。
@@ -138,6 +146,8 @@ func (t *Thread) apply(ev Event) {
 			t.News.Update(func(n int) int { return n + 1 })
 		}
 		t.setLines(append(slices.Clone(t.lines.Peek()), l))
+		l.heard = 0
+		t.speak(l)
 	case Changed:
 		switch l := t.byID[ev.Entry.ID]; {
 		case l == nil:
@@ -149,10 +159,12 @@ func (t *Thread) apply(ev Event) {
 			t.setLines(ls)
 		default:
 			l.set(ev.Entry)
+			t.speak(l)
 		}
 	case Grew:
 		if l := t.byID[ev.Entry.ID]; l != nil {
 			l.text.Set(l.text.Peek() + ev.Text)
+			t.speak(l)
 		}
 	case Removed:
 		delete(t.byID, ev.Entry.ID)
@@ -160,6 +172,48 @@ func (t *Thread) apply(ev Event) {
 	case Paced:
 		t.Pace.Set(ev.Pace)
 	}
+}
+
+// speak 让读屏把新来的话念出来。还在写的念到最近一句说完的地方，不逐字打断。
+func (t *Thread) speak(l *line) {
+	text := l.text.Peek()
+	end := len(text)
+	if !l.done.Peek() {
+		end = l.heard + sentences(text[min(l.heard, len(text)):])
+	}
+	if l.heard >= end {
+		return
+	}
+	if words := spoken(text[l.heard:end]); t.say != nil && words != "" && (l.kind == Whale || l.kind == Notice) {
+		t.say(words)
+	}
+	l.heard = end
+}
+
+// sentences 是 text 里说完了的那几句一共多长。
+func sentences(text string) int {
+	end := 0
+	for i, r := range text {
+		after := i + utf8.RuneLen(r)
+		switch r {
+		case '。', '！', '？', '\n':
+			end = after
+		case '.', '!', '?':
+			// 「1. 」是编号，不是一句的末尾。
+			if after < len(text) && text[after] == ' ' && (i == 0 || text[i-1] < '0' || text[i-1] > '9') {
+				end = after
+			}
+		}
+	}
+	return end
+}
+
+// marks 是排版用的记号，念出来是噪音。
+var fence = regexp.MustCompile("(?m)^```.*$")
+var marks = strings.NewReplacer("**", "", "`", "", "|", " ", "### ", "", "## ", "", "# ", "", "---", "")
+
+func spoken(text string) string {
+	return strings.Join(strings.Fields(marks.Replace(fence.ReplaceAllString(text, ""))), " ")
 }
 
 // Send 把草稿发出去，并回到最新。没交出去就说一声，草稿留在原处，返回 false。
@@ -304,5 +358,25 @@ func (t *Thread) EntryOf(task int64) int64 {
 	return 0
 }
 
+// last 报告一条是不是最后一条。
+func (t *Thread) last(id int64) bool {
+	ls := t.lines.Get()
+	return len(ls) > 0 && ls[len(ls)-1].id == id
+}
+
 // Empty 报告还没说过话。
 func (t *Thread) Empty() bool { return len(t.lines.Get()) == 0 }
+
+// Asking 是离底部最近的一个还没答的提问，数字键选的是它。
+func (t *Thread) Asking() (q approvals.Question, ok bool) {
+	ls := t.lines.Get()
+	for i := len(ls) - 1; i >= 0; i-- {
+		if ls[i].kind != Question {
+			continue
+		}
+		if q := *ls[i].entry.Get().Question; !q.Answered() && !q.Lapsed {
+			return q, true
+		}
+	}
+	return q, false
+}

@@ -517,6 +517,22 @@ func TestNoticesTheSystemBlocks(t *testing.T) {
 	})
 }
 
+// 没有联网搜索是一直在的，窗口说过一次就收起来。它不能把「系统没让弹通知」挡在后面。
+func TestNoSearchDoesNotHideNoNotices(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Do(func(f *enginetest.Faults) { f.NoWebSearch = true })
+		r.send(id, "做")
+		if got := r.sv.Health.Problem(); got != health.NoSearch {
+			t.Fatalf("没有联网搜索，显示成 %q", got)
+		}
+		r.live.NoticesBlocked(true)
+		if got := r.sv.Health.Problem(); got != health.NoNotices {
+			t.Errorf("又不让弹通知，显示成 %q", got)
+		}
+	})
+}
+
 // 交接在两边都看得见，回话回到问的那边。
 func TestHandoverShowsOnBothSides(t *testing.T) {
 	run(t, func(r *rig) {

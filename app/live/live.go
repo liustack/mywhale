@@ -14,7 +14,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/liustack/mywhale/app"
@@ -77,6 +79,8 @@ type Live struct {
 	paths    map[int64]string            // 几号产物在哪
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
+	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
+	leftToLogin atomic.Bool
 
 	routines lists[routines.Routine]
 	files    lists[artifacts.File]
@@ -353,8 +357,12 @@ func (l *Live) readHealth() {
 		now = append(now, health.Item{Problem: problems[i.Problem], Whale: i.WhaleID, Detail: i.Detail, Since: i.Since})
 	}
 	l.mu.Lock()
-	if l.blocked && !l.owned { // 不耽误干活，排在最后
-		now = append(now, health.Item{Problem: health.NoNotices})
+	if l.blocked && !l.owned { // 不耽误干活，排在后面。没有联网搜索是一直在的，窗口说过就收起来，不能让它挡住这一件
+		i := slices.IndexFunc(now, func(i health.Item) bool { return i.Problem == health.NoSearch })
+		if i < 0 {
+			i = len(now)
+		}
+		now = slices.Insert(now, i, health.Item{Problem: health.NoNotices})
 	}
 	l.mu.Unlock()
 	if swap(&l.mu, &l.problems, now) {

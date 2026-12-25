@@ -14,6 +14,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/kit"
@@ -41,10 +43,10 @@ func start(t *testing.T, whale int64, history int) *talk {
 		k.thread, _ = chat.NewThread(sv.Conversations, whale, c.Post)
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				chat.Timeline(k.thread, &chat.Stage{Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
-					Whale: func(int64) whales.Whale { return whales.Whale{Name: "资料员"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60)})
+				chat.Timeline(k.thread, &chat.Stage{Peek: &artifacts.Peek{}, Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+					Whale: func(int64) whales.Whale { return whales.Whale{Name: "资料员"} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
 			})
-			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.XL), s.Right(theme.XL)).Children(func() {
+			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.LG), s.Right(theme.LG)).Children(func() {
 				chat.Latest(k.thread)
 				chat.Composer(k.thread, "小鲸", func() {}, func(ui.TextKey) bool { return false })
 			})
@@ -268,7 +270,7 @@ func TestRefusedWordsStayInTheField(t *testing.T) {
 	tt := ui.NewTesterWith(func() {
 		c := ui.Current()
 		theme.Apply(c)
-		kit.Toasts(theme.Label)
+		kit.Toasts(theme.Body)
 		th, _ = chat.NewThread(src, fake.Newborn, c.Post)
 		chat.Composer(th, "小鲸", func() {}, func(ui.TextKey) bool { return false })
 	}, 720, 640, ui.TesterOptions{Now: noon})

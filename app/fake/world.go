@@ -636,12 +636,18 @@ func (d desk) decide(id int64, v approvals.Verdict) error {
 func (d desk) Approve(id int64) error { return d.decide(id, approvals.Approved) }
 func (d desk) Deny(id int64) error    { return d.decide(id, approvals.Denied) }
 
-func (d desk) Answer(id int64, picked int, text string) error {
-	return d.touch(func(e *chat.Entry) bool { return e.Question != nil && e.Question.ID == id }, func(e *chat.Entry) {
+func (d desk) Answer(id int64, picked []int, text string) error {
+	var refused error
+	err := d.touch(func(e *chat.Entry) bool { return e.Question != nil && e.Question.ID == id }, func(e *chat.Entry) {
 		q := *e.Question
+		if len(picked) > 1 && !q.Multi {
+			refused = errors.New("这个问题只能选一个")
+			return
+		}
 		q.Picked, q.Reply = picked, text
 		e.Question = &q
 	})
+	return cmp.Or(err, refused)
 }
 
 // 等你处理。

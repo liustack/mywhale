@@ -1,12 +1,14 @@
 package whales_test
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -61,17 +63,18 @@ func TestStateChangeSwimsRatherThanJumps(t *testing.T) {
 }
 
 func TestNewWhalesPickWatersNobodyUses(t *testing.T) {
+	seas := avatar.AllSeas()
 	var looks []whales.Look
-	seen := map[any]bool{}
-	for _, name := range []string{"小鲸", "写手", "资料员", "账房", "译员", "守夜人", "Coach", "团子"} {
-		l := whales.NewLook(name, looks)
+	seen := map[avatar.Sea]bool{}
+	for i := range seas {
+		l := whales.NewLook(fmt.Sprintf("第 %d 头", i+1), looks)
 		if seen[l.Sea] {
-			t.Errorf("%s 用了别人的底色 %s", name, l.Sea)
+			t.Errorf("一共 %d 片水，第 %d 头就用了别人的 %s", len(seas), i+1, l.Sea)
 		}
 		seen[l.Sea] = true
 		looks = append(looks, l)
 	}
-	if l := whales.NewLook("第十一头", append(looks, whales.Look{Sea: "x"})); l.Sea == "" {
+	if l := whales.NewLook("多出来的一头", looks); l.Sea == "" {
 		t.Error("用完了也得有底色")
 	}
 }

@@ -3,6 +3,7 @@ package live_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -80,11 +81,17 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		d.shows("make 汇总")
 		d.press("批准")
 		d.pass(time.Second)
-		d.shows("没有要你处理的事")
+		d.shows("没有等你处理的事")
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
-		d.grouped("长活：整理发票，已核对") // 文件核对过了，链接没去核对，下面分开写着
+		d.grouped("长活：整理发票，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
+		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，已核对") // 核对过的收成一行，点开看证据
+		if !ok {
+			t.Fatal("卡片点不开")
+		}
+		d.ui.ClickAt(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
+		d.pass(time.Second)
 		d.shows("整理好了")
 		d.grouped("汇总.md，已核对")
 		d.grouped("https://example.com，没核对上：链接没去核对")
@@ -166,7 +173,9 @@ func TestWindowRoutines(t *testing.T) {
 			d.pass(time.Second)
 		}
 		flip()
-		d.shows("停着")
+		if !d.sv.Routines.Routines(id)[0].Paused {
+			t.Fatal("关了开关，却没停")
+		}
 		d.Sleep(48 * time.Hour)
 		d.pass(time.Second)
 		runs(1)
@@ -293,7 +302,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.grouped("长活：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
-		d.shows("没有要你处理的事")
+		d.shows("没有等你处理的事")
 	})
 }
 
@@ -311,16 +320,25 @@ func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.create("小鲸")
 		d.Dsh.Play(id, func(t *enginetest.Turn) {
-			p := filepath.Join(t.Dir(), "发票.md")
-			if err := os.WriteFile(p, []byte("一"), 0o600); err != nil {
-				panic(err)
+			var paths []string
+			for _, name := range []string{"发票.md", "汇总.csv"} {
+				p := filepath.Join(t.Dir(), name)
+				if err := os.WriteFile(p, []byte("一"), 0o600); err != nil {
+					panic(err)
+				}
+				paths = append(paths, p)
 			}
-			t.Ours("present", map[string]any{"paths": []string{p}, "note": "都在这"})
+			t.Ours("present", map[string]any{"paths": paths, "note": "都在这"})
 		})
 		d.say("交")
 		d.pass(time.Second)
 		d.shows("都在这")
 		d.grouped("产物")
+		for _, name := range []string{"打开 发票.md", "打开 汇总.csv"} { // 对话里一张卡，右栏里一行
+			if n := len(slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleButton || a.Name != name })); n != 2 {
+				t.Errorf("「%s」有 %d 处", name, n)
+			}
+		}
 		d.must(d.ui.Click("发票.md"))
 		d.pass(time.Second)
 		if len(d.opened) != 1 || !strings.HasSuffix(d.opened[0], "发票.md") {

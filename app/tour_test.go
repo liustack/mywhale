@@ -53,8 +53,12 @@ func TestTour(t *testing.T) {
 		d.Type("发布说明")
 		d.Advance(time.Second)
 		d.shoot(t, "find"+tag)
-		for _, p := range []health.Problem{health.Missing, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory} {
+		for _, p := range []health.Problem{health.Missing, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
+			health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoNotices} {
 			d = at(fake.Linguist)
+			if p.Alone() {
+				d = at(fake.Ledger)
+			}
 			d.world.SetProblem(p)
 			d.Advance(time.Second)
 			d.shoot(t, "sick-"+string(p)+tag)
@@ -151,13 +155,13 @@ func TestTourInAction(t *testing.T) {
 
 		d = at(fake.Linguist)
 		must(d.RightClick("README 的英文版译好了"))
-		must(d.ChooseMenuItem("删掉译员"))
+		must(d.ChooseMenuItem("删掉译员…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)
 
 		v := &app.Settings{Summon: ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), Login: ui.NewSignal(true),
 			SetSummon: func(ui.KeyShortcut) error { return nil }, SetLogin: func(bool) error { return nil }, Recording: func(bool) {}, Text: ui.NewSignal[float32](theme.SizeBody)}
-		sd := &desk{Tester: ui.NewTesterWith(v.View, 460, 208, ui.TesterOptions{Dark: dark})}
+		sd := &desk{Tester: ui.NewTesterWith(v.View, theme.SettingsWidth, v.Height(), ui.TesterOptions{Dark: dark})}
 		sd.SetLocale("zh-CN")
 		sd.SetScale(2)
 		sd.Advance(time.Second)

@@ -41,36 +41,57 @@ func (l Look) check() error {
 	return nil
 }
 
-// newLook makes one from a name. The sea is the one the name gives, unless
-// another whale has it and there is one left that nobody has.
-func newLook(ctx context.Context, tx *sql.Tx, name string) (Look, error) {
+// NewLook makes one from a name. The sea is the one the name gives, unless it
+// is among taken, those of the other whales, and there is one left that is not.
+func NewLook(name string, taken []string) (Look, error) {
 	p, err := avatar.New(name, avatar.Options{Version: avatar.Latest})
 	if err != nil {
 		return Look{}, err
 	}
+	l, seas := Look{Version: int(avatar.Latest), Seed: name, Sea: string(p.Traits.Sea)}, avatar.AllSeas()
+	for _, i := range spread(slices.Index(seas, p.Traits.Sea), len(seas)) {
+		if sea := string(seas[i]); !slices.Contains(taken, sea) {
+			l.Sea = sea
+			break
+		}
+	}
+	return l, nil
+}
+
+// spread goes through 0 to n once, from start on and by threes, so that whales
+// made one after the other look different: the seas are in the order of their
+// hues. What the first round leaves out follows in two more, one further each,
+// whatever n is.
+func spread(start, n int) []int {
+	const step = 3
+	out := make([]int, 0, n)
+	for from := range step {
+		for i := from; i < n; i += step {
+			out = append(out, (start+i)%n)
+		}
+	}
+	return out
+}
+
+// newLook makes the look of a new whale, among those there are.
+func newLook(ctx context.Context, tx *sql.Tx, name string) (Look, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT look_sea FROM whales`)
 	if err != nil {
 		return Look{}, err
 	}
 	defer rows.Close()
-	taken := map[avatar.Sea]bool{}
+	var taken []string
 	for rows.Next() {
-		var sea avatar.Sea
+		var sea string
 		if err := rows.Scan(&sea); err != nil {
 			return Look{}, err
 		}
-		taken[sea] = true
+		taken = append(taken, sea)
 	}
-	sea, seas := p.Traits.Sea, avatar.AllSeas()
-	first := slices.Index(seas, sea)
-	for i := range seas {
-		// By threes, so that whales made one after the other look different.
-		if s := seas[(first+3*i)%len(seas)]; !taken[s] {
-			sea = s
-			break
-		}
+	if err := rows.Err(); err != nil {
+		return Look{}, err
 	}
-	return Look{Version: int(avatar.Latest), Seed: name, Sea: string(sea)}, rows.Err()
+	return NewLook(name, taken)
 }
 
 // giveLooks gives one to every whale that has none.
