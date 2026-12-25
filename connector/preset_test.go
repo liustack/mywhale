@@ -90,6 +90,19 @@ func TestForWhaleFollowsTheSwitches(t *testing.T) {
 	if got, err := f.s.Switches(ctx, private.ID); err != nil || !maps.Equal(got, map[int64]bool{blue: true}) {
 		t.Fatalf("switches = %v, %v", got, err)
 	}
+	// Without its switch the whale goes with everyone.
+	must(t, f.s.ClearWhale(ctx, shared.ID, orange))
+	must(t, f.s.ClearWhale(ctx, shared.ID, orange))
+	if got := of(orange); !slices.Equal(got, []string{"shared"}) {
+		t.Fatalf("back with everyone orange has %v", got)
+	}
+	must(t, f.s.SetEveryone(ctx, shared.ID, false))
+	if got := of(orange); got != nil {
+		t.Fatalf("everyone has it no longer, orange has %v", got)
+	}
+	must(t, f.s.SetEveryone(ctx, shared.ID, true))
+	wantErr(t, f.s.ClearWhale(ctx, 99, orange), connector.ErrNotFound)
+	must(t, f.s.SetWhale(ctx, shared.ID, orange, false))
 	wantErr(t, f.s.SetEveryone(ctx, 99, true), connector.ErrNotFound)
 	wantErr(t, f.s.SetWhale(ctx, 99, blue, true), connector.ErrNotFound)
 	tx, err := f.db.BeginTx(ctx, nil)

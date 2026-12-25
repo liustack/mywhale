@@ -392,6 +392,65 @@ func TestOnlySkillsInForceSayInUse(t *testing.T) {
 	}
 }
 
+// 单独关过的那头，行里能点回跟着所有鲸鱼。没单独设过的没有这一项。
+func TestAWhaleGoesBackToEveryonesSetting(t *testing.T) {
+	for _, c := range []struct {
+		pane  app.Pane
+		title string
+		on    func(sv app.Services) (on, own bool)
+	}{
+		{app.PaneConnectors, "任务清单", func(sv app.Services) (bool, bool) {
+			for _, u := range sv.Connectors.OfWhale(fake.Main) {
+				if u.Connector == 1102 {
+					return u.State != connectors.Off, u.Own
+				}
+			}
+			return false, false
+		}},
+		{app.PaneSkills, "周报", func(sv app.Services) (bool, bool) {
+			for _, u := range sv.Skills.OfWhale(fake.Main).Uses {
+				if u.Skill == 1001 {
+					return u.State != skills.Off, u.Own
+				}
+			}
+			return false, false
+		}},
+	} {
+		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
+		is := func(when string, on, own bool) {
+			t.Helper()
+			d.after()
+			if gotOn, gotOwn := c.on(d.world.Services()); gotOn != on || gotOwn != own {
+				t.Errorf("%s，%s：开着 %v，单独设过 %v", c.title, when, gotOn, gotOwn)
+			}
+			if _, ok := d.AccessByRole(ui.RoleButton, "小鲸，跟着所有鲸鱼"); ok != own {
+				t.Errorf("%s，%s：那个按钮在不在是 %v", c.title, when, ok)
+			}
+		}
+		d.do(t, c.title)
+		is("一开始", true, false)
+		d.ClickAt(center(d.switched(t, "小鲸").Bounds))
+		is("单独关掉", false, true)
+		d.do(t, "小鲸，跟着所有鲸鱼")
+		is("点回去", true, false)
+	}
+}
+
+// 没拿到技能的再试一次，不会顺手把它变成单独设过。
+func TestTryingASkillAgainKeepsItWithEveryone(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1400})
+	lib := d.world.Services().Skills
+	if err := errors.Join(lib.SetForEveryone(1002, true), lib.Follow(1002, fake.Linguist)); err != nil {
+		t.Fatal(err)
+	}
+	d.do(t, "发布前检查", "再试一次")
+	for _, u := range lib.Uses(1002) {
+		if u.Whale == fake.Linguist && u.Own {
+			t.Errorf("再试以后是 %+v", u)
+		}
+	}
+}
+
 // 删技能能撤销，开给谁也照原样。
 func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
@@ -418,6 +477,13 @@ func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 			t.Fatalf("「%s」没删掉", title)
 		}
 		d.do(t, "撤销")
+		for _, k := range lib.Skills() {
+			for _, u := range lib.Uses(k.ID) {
+				if k.Title == "周报" && u.Own != (u.Whale == fake.Scout) {
+					t.Errorf("周报在 %d 那里单独设过是 %v", u.Whale, u.Own)
+				}
+			}
+		}
 		if got := on(title); !slices.Equal(got, was) {
 			t.Errorf("「%s」撤销以后开给 %v，原来是 %v", title, got, was)
 		}

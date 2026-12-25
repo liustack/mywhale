@@ -37,12 +37,12 @@ func (k skill) use(whale int64) skills.Use {
 	on, own := k.switched[whale]
 	switch u, odd := k.state[whale]; {
 	case own && !on || !own && !k.Everyone:
-		return skills.Use{Skill: k.ID, Whale: whale, State: skills.Off}
+		return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.Off}
 	case odd:
-		u.Skill, u.Whale = k.ID, whale
+		u.Skill, u.Whale, u.Own = k.ID, whale, own
 		return u
 	}
-	return skills.Use{Skill: k.ID, Whale: whale, State: skills.InForce}
+	return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.InForce}
 }
 
 // 技能。
@@ -140,6 +140,10 @@ func (b library) SetForWhale(id, whale int64, on bool) error {
 		k.switched[whale] = on
 		k.state[whale] = skills.Use{State: skills.Waiting}
 	})
+}
+
+func (b library) Follow(id, whale int64) error {
+	return b.edit(id, func(k *skill) { delete(k.switched, whale) })
 }
 
 func (b library) OfWhale(whale int64) skills.Shelf {
@@ -378,6 +382,14 @@ func (k rack) SetForWhale(id, whale int64, on bool) error {
 	return nil
 }
 
+func (k rack) Follow(id, whale int64) error {
+	k.w.mu.Lock()
+	delete(k.w.extras.switched, [2]int64{id, whale})
+	k.w.mu.Unlock()
+	k.w.changed()
+	return nil
+}
+
 func (k rack) OfWhale(whale int64) []connectors.Use {
 	all := k.Connectors()
 	k.w.mu.Lock()
@@ -393,6 +405,7 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 		}
 		at := [2]int64{c.ID, whale}
 		on, own := k.w.extras.switched[at]
+		u.Own = own
 		switch odd, ok := k.w.extras.sockets[at]; {
 		case own && !on || !own && !c.Everyone:
 			u.State = connectors.Off

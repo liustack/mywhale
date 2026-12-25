@@ -335,6 +335,8 @@ func (k *Sockets) sharing(id int64, everyone bool) whales.Sharing {
 	if everyone {
 		g.Everyone = func() bool { c, _ := k.find(id); return c.Everyone }
 		g.SetEveryone = func(on bool) error { return k.rack.SetForEveryone(id, on) }
+		g.Own = func(whale int64) bool { return k.use(id, whale).Own }
+		g.Follow = func(whale int64) error { return k.rack.Follow(id, whale) }
 	}
 	return g
 }

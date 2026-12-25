@@ -295,3 +295,24 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 		}
 	})
 }
+
+// 单独关过的能回到跟着所有鲸鱼。
+func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		c, err := r.sv.Connectors.Add(ledger(r.Servers.Up("ledger", "", "read")), true)
+		r.must(err)
+		r.Sleep(3 * time.Second)
+		if u := r.plug(id); u.Own || u.State == connectors.Off {
+			t.Errorf("开给所有的是 %+v", u)
+		}
+		r.must(r.sv.Connectors.SetForWhale(c, id, false))
+		if u := r.plug(id); !u.Own || u.State != connectors.Off {
+			t.Errorf("单独关掉的是 %+v", u)
+		}
+		r.must(r.sv.Connectors.Follow(c, id))
+		if u := r.plug(id); u.Own || u.State == connectors.Off {
+			t.Errorf("恢复以后是 %+v", u)
+		}
+	})
+}

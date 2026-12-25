@@ -620,6 +620,18 @@ func (s *Store) SetWhale(ctx context.Context, id, whaleID int64, on bool) error 
 	return affectOne(res, err, ErrNotFound)
 }
 
+// ClearWhale takes a whale's own switch away, so that it goes with everyone. One
+// without is as good.
+func (s *Store) ClearWhale(ctx context.Context, id, whaleID int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := get(ctx, tx, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM connector_switches WHERE connector_id = ? AND whale_id = ?`, id, whaleID)
+		return err
+	})
+}
+
 // Switches gives the whales with a switch of their own for a connector, and how
 // it is set. The others have it when it is for everyone.
 func (s *Store) Switches(ctx context.Context, id int64) (map[int64]bool, error) {

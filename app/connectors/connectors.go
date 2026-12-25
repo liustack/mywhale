@@ -88,6 +88,7 @@ const (
 // Use 是一个连接器在一头鲸鱼那里怎么样。
 type Use struct {
 	Connector, Whale int64
+	Own              bool // 单独开过关过，不跟着所有鲸鱼
 	State            State
 	Why, Detail      string
 	// Tools 是它此刻真的有的，照 dsh 说的算。刚关掉的那个在换上新设置之前还在里面。
@@ -132,6 +133,8 @@ type Rack interface {
 	SetForEveryone(id int64, on bool) error
 	// SetForWhale 只管一头鲸鱼，比 SetForEveryone 说了算。
 	SetForWhale(id, whale int64, on bool) error
+	// Follow 收回一头鲸鱼单独的开关，它从此跟着 SetForEveryone 走。没单独设过的不变。
+	Follow(id, whale int64) error
 	// OfWhale 是一头鲸鱼此刻有哪些外面的工具，关着的连接器也在。
 	OfWhale(whale int64) []Use
 

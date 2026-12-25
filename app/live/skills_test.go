@@ -207,3 +207,22 @@ func TestAskingForASkill(t *testing.T) {
 		}
 	})
 }
+
+// 单独关过的能回到跟着所有鲸鱼。
+func TestASkillFollowsEveryoneAgain(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		k := r.skill(weekly("先列要点"), true)
+		r.must(r.sv.Skills.SetForWhale(k, id, false))
+		if u := r.use(id, k); !u.Own || u.State != skills.Off {
+			t.Errorf("单独关掉的是 %+v", u)
+		}
+		if u := r.sv.Skills.Uses(k); len(u) != 1 || !u[0].Own {
+			t.Errorf("单独关掉的是 %+v", u)
+		}
+		r.must(r.sv.Skills.Follow(k, id))
+		if u := r.use(id, k); u.Own || u.State == skills.Off {
+			t.Errorf("恢复以后是 %+v", u)
+		}
+	})
+}

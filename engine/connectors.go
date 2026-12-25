@@ -65,6 +65,7 @@ const (
 // WhaleConnector is one connector as one whale has it.
 type WhaleConnector struct {
 	Connector Connector
+	Own       bool // it has a switch of its own, else it goes with everyone
 	State     ConnectorState
 	Reason    string
 	// Tools are the ones the whale has at this moment, as dsh said, by the names
@@ -402,6 +403,14 @@ func (e *Engine) SetConnectorForWhale(ctx context.Context, id, whaleID int64, on
 	return e.changeConnectors(func() error { return e.connectors.SetWhale(ctx, id, whaleID, on) })
 }
 
+// ConnectorFollowsEveryone takes away the switch a whale has of its own for one.
+func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64) error {
+	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
+		return err
+	}
+	return e.changeConnectors(func() error { return e.connectors.ClearWhale(ctx, id, whaleID) })
+}
+
 const browser = "browser"
 
 // OpenBrowser lets a whale use a browser of its own, or no longer. It is the
@@ -470,7 +479,7 @@ func (e *Engine) WhaleConnectors(ctx context.Context, whaleID int64) ([]WhaleCon
 			return nil, err
 		}
 		on, own := switches[whaleID]
-		x := WhaleConnector{Connector: c, State: ConnectorWaiting}
+		x := WhaleConnector{Connector: c, Own: own, State: ConnectorWaiting}
 		var lost MissingConnector
 		if m := slices.IndexFunc(missing, func(m MissingConnector) bool { return m.Name == c.Name }); m >= 0 {
 			lost = missing[m]

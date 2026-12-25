@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
 )
 
 func ledger(url string, values ...engine.ConnectorValue) engine.ConnectorDefinition {
@@ -282,6 +285,39 @@ func TestWhatAConnectorKeptGoesWithTheWhale(t *testing.T) {
 			if _, err := os.Stat(p); (err == nil) != want {
 				t.Errorf("%s: %v, want it there: %t", p, err, want)
 			}
+		}
+	})
+}
+
+// A whale that had a switch of its own can go with everyone again, now and
+// whenever that changes.
+func TestAConnectorGoesWithEveryoneAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		c := connect(w, ledger(w.Servers.Up("ledger", "", "read", "write")), true)
+		is := func(when string, state engine.ConnectorState, own bool, rows int) {
+			t.Helper()
+			w.Sleep(3 * time.Second)
+			w.Say(id, "在吗")
+			if x := plug(w, id, "ledger"); x.State != state || x.Own != own {
+				t.Errorf("%s: %s, own %v", when, x.State, x.Own)
+			}
+			if got := rowsOf(w, id); len(got) != rows {
+				t.Errorf("%s: dsh has %q", when, got)
+			}
+		}
+		is("for everyone", engine.ConnectorReady, false, 1)
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, id, false))
+		is("switched off for one", engine.ConnectorOff, true, 0)
+		w.Must(w.ConnectorFollowsEveryone(ctx, c.ID, id))
+		is("with everyone again", engine.ConnectorReady, false, 1)
+		w.Must(w.SetConnectorForEveryone(ctx, c.ID, false))
+		is("nobody has it", engine.ConnectorOff, false, 0)
+		if err := w.ConnectorFollowsEveryone(ctx, 99, id); !errors.Is(err, connector.ErrNotFound) {
+			t.Errorf("no such connector: %v", err)
+		}
+		if err := w.ConnectorFollowsEveryone(ctx, c.ID, 99); !errors.Is(err, whale.ErrWhaleNotFound) {
+			t.Errorf("no such whale: %v", err)
 		}
 	})
 }

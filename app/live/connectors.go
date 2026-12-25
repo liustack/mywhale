@@ -89,7 +89,7 @@ func (l *Live) readSockets(whaleID int64) ([]connectors.Use, error) {
 	}
 	out := make([]connectors.Use, len(all))
 	for i, x := range all {
-		out[i] = connectors.Use{Connector: x.Connector.ID, Whale: whaleID, State: plugStates[x.State], Tools: x.Tools, Missing: x.Missing}
+		out[i] = connectors.Use{Connector: x.Connector.ID, Whale: whaleID, Own: x.Own, State: plugStates[x.State], Tools: x.Tools, Missing: x.Missing}
 		out[i].Why, out[i].Detail = broken(x.Reason)
 	}
 	return out, nil
@@ -184,6 +184,10 @@ func (k rack) SetForEveryone(id int64, on bool) error {
 
 func (k rack) SetForWhale(id, whaleID int64, on bool) error {
 	return k.change(func() error { return k.l.eng.SetConnectorForWhale(k.l.ctx, id, whaleID, on) })
+}
+
+func (k rack) Follow(id, whaleID int64) error {
+	return k.change(func() error { return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID) })
 }
 
 func (k rack) SetBrowser(whaleID int64, on bool) error {
