@@ -146,12 +146,16 @@ func line(_ n: Node, _ origin: CGPoint) -> String {
         + (n.enabled ? "" : " (disabled)") + " @\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))"
 }
 
-/// What is called name, or holds it when nothing is. What lies in another one
-/// that fits, as the text of a button does, does not count again.
+let controls: Set = ["Button", "TextField", "TextArea", "CheckBox", "RadioButton", "PopUpButton", "MenuItem", "Link", "Slider", "Switch", "DisclosureTriangle"]
+
+/// What is called name, or holds it when nothing is, controls before the rest.
+/// What lies in another one that fits, as the text of a row does, does not
+/// count again.
 func named(_ name: String) -> [Node] {
+    let all = nodes()
     func outermost(_ fits: (Node) -> Bool) -> [Node] {
         var out: [Node] = [], within: Int?
-        for n in nodes() {
+        for n in all {
             if let d = within, n.depth > d { continue }
             within = nil
             if n.depth > 0, n.frame.width > 0, fits(n) {
@@ -161,8 +165,13 @@ func named(_ name: String) -> [Node] {
         }
         return out
     }
-    let exact = outermost { $0.name == name || $0.value == name }
-    return exact.isEmpty ? outermost { $0.name.contains(name) || $0.value.contains(name) } : exact
+    let exact = { (n: Node) in n.name == name || n.value == name }
+    let holds = { (n: Node) in n.name.contains(name) || n.value.contains(name) }
+    for fits in [{ controls.contains($0.role) && exact($0) }, exact, { controls.contains($0.role) && holds($0) }, holds] as [(Node) -> Bool] {
+        let found = outermost(fits)
+        if !found.isEmpty { return found }
+    }
+    return []
 }
 
 /// The one called name, or the one -n says of several.
