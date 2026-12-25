@@ -237,3 +237,62 @@ func TestAStoppedWhaleIsNotWokenByAnother(t *testing.T) {
 		contains(t, "the one who asked", chat(w, a), "handoff failed: 帮忙")
 	})
 }
+
+// Stopped before it got the request, the one who is asked has not been cut off
+// in anything: the request never came to it.
+func TestAStopBeforeTheRequestArrives(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a := w.NewWhale("小蓝", "")
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小白"})
+		w.Must(err)
+		w.Dsh.Play(a, asks(made.ID, "还剩几箱"))
+		w.Say(a, "问问小白")
+		waits(t, w, made.ID, engine.Wait{For: engine.WaitJoining})
+		w.Must(w.Stop(ctx, made.ID))
+		w.Sleep(time.Minute)
+		contains(t, "the one who asked", chat(w, a), "handoff failed: no answer, undelivered")
+		if n := len(w.Dsh.Chat(made.ID)); n != 0 {
+			t.Errorf("it got %d messages after it was stopped", n)
+		}
+	})
+}
+
+// A whale dsh takes up only with a restart waits for all others to rest, and
+// the one who asked it waits for its answer. Waiting for an answer is rest, or
+// neither would ever go on.
+func TestAskingAWhaleThatWaitsForARestart(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), int64(0)
+		w.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b, "还剩几箱")(t) }, says("他说三箱"))
+		w.Say(a, "问问小白")
+		b = apart(w, "小白") // the other one is at work, so there is no restart yet
+		w.Dsh.Play(b, says("三箱"))
+		starts := len(w.Dsh.Starts())
+		w.Sleep(2 * time.Minute)
+		contains(t, "the one who asked", chat(w, a), "handoff done: 三箱", "whale done: 他说三箱")
+		if n := len(w.Dsh.Starts()); n != starts+1 {
+			t.Errorf("dsh was started %d times more, want once", n-starts)
+		}
+	})
+}
+
+func TestATaskAsksAWhaleThatWaitsForARestart(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), int64(0)
+		k := w.StartTask(a, "盘点", func(t *enginetest.Turn) { t.Pause(time.Minute); asks(b, "还剩几箱")(t) }, func(t *enginetest.Turn) {
+			if !strings.Contains(t.Prompt.Text, "三箱") {
+				panic(t.Prompt.Text)
+			}
+			t.Done("盘好了")
+		})
+		b = apart(w, "小白")
+		w.Dsh.Play(b, says("三箱"))
+		starts := len(w.Dsh.Starts())
+		w.Sleep(2 * time.Minute)
+		phase(t, w, k.ID, engine.TaskClaimed)
+		contains(t, "the chat", chat(w, a), "handoff done: 三箱")
+		if n := len(w.Dsh.Starts()); n != starts+1 {
+			t.Errorf("dsh was started %d times more, want once", n-starts)
+		}
+	})
+}
