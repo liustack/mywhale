@@ -16,9 +16,6 @@ import (
 	"github.com/liustack/mywhale/db"
 )
 
-// searchTokenizer is the tokenizer of message_search.
-const searchTokenizer = "chinese1 camelcase"
-
 // snippetRunes is about how long the text shown with a result is, unless more
 // is asked for.
 const snippetRunes = 80
@@ -64,6 +61,9 @@ var camelCaseMigration = db.Migration{ID: "whale/0009-search-camelcase", Stmts: 
 		content='searchable_messages', content_rowid='id', tokenize='chinese1 camelcase')`,
 	`INSERT INTO message_search (message_search) VALUES ('rebuild')`,
 }}
+
+// stemMigration makes the index again, so that decide finds decided too.
+var stemMigration = db.Migration{ID: "whale/0015-search-stem", Stmts: db.Index("message_search", "body", "searchable_messages")}
 
 // filterIndexMigration lets the filters of a search be answered from an index
 // alone. The driver runs them once for each statement it asks, and without the
@@ -132,7 +132,7 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			return err
 		}
 		if q.Best {
-			if err := s.weighAge(ctx, tx, hits); err != nil {
+			if err := s.weighAge(ctx, tx, q.Text, hits); err != nil {
 				return err
 			}
 			hits = hits[min(q.Offset, len(hits)):min(q.Offset+q.Limit, len(hits))]
@@ -142,7 +142,7 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			if err != nil {
 				return err
 			}
-			parts, err := search.Snippet(searchTokenizer, m.Body, q.Text, cmp.Or(q.Excerpt, snippetRunes))
+			parts, err := search.Snippet(db.Tokenizer, m.Body, q.Text, cmp.Or(q.Excerpt, snippetRunes))
 			if err != nil {
 				return err
 			}
@@ -165,11 +165,16 @@ const (
 
 // weighAge puts the hits of each level in order by how well they fit and how
 // new they are.
-func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, hits []search.Hit) error {
+func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, text string, hits []search.Hit) error {
+	level, err := db.Levels(ctx, tx, "message_search", text, hits)
+	if err != nil {
+		return err
+	}
 	ids := make([]int64, len(hits))
-	best := map[search.Match]float64{}
+	best := map[int]float64{}
 	for i, h := range hits {
-		ids[i], best[h.Match] = h.RowID, max(best[h.Match], h.Score)
+		l := level[h.RowID]
+		ids[i], best[l] = h.RowID, max(best[l], h.Score)
 	}
 	list, err := json.Marshal(ids)
 	if err != nil {
@@ -194,9 +199,9 @@ func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, hits []search.Hit) err
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	weight := func(h search.Hit) float64 { return h.Score/best[h.Match] + bonus[h.RowID] }
+	weight := func(h search.Hit) float64 { return h.Score/best[level[h.RowID]] + bonus[h.RowID] }
 	slices.SortStableFunc(hits, func(a, b search.Hit) int {
-		return cmp.Or(cmp.Compare(a.Match, b.Match), cmp.Compare(weight(b), weight(a)))
+		return cmp.Or(cmp.Compare(level[a.RowID], level[b.RowID]), cmp.Compare(weight(b), weight(a)))
 	})
 	return nil
 }

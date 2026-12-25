@@ -221,15 +221,39 @@ func TestASearchTellsWhatHasOnlySomeOfTheWords(t *testing.T) {
 	})
 }
 
-// Where a long message has a word only by its stem, the driver does not say
-// where. Its beginning is then given as that, and not as what matches.
-func TestALongMessageFoundNobodyKnowsWhereShowsItsBeginning(t *testing.T) {
+// A message with another form of a word has that word, and not the others.
+func TestASearchByStemsTellsWhatHasOnlySomeOfTheWords(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
-		cutBy(w, "porter chinese1 camelcase")
+		for _, text := range []string{"we decided on lunch", "we decided to repaint the lighthouse"} {
+			chatter(w, id, "user: "+text, "whale: 好", "whale: 好", "whale: 好", "whale: 好")
+			_, err := w.AddMemory(ctx, engine.NewMemory{WhaleID: id, Kind: "fact", Content: text})
+			w.Must(err)
+		}
+		for _, tool := range []string{"history_search", "memory_search"} {
+			got, _ := whaleTool(w, id, nil, tool, args{"query": "decide lighthouses"})
+			lacks(t, tool, got, "all of your words")
+			contains(t, tool, got, "lunch", "repaint")
+			for _, l := range results(got) {
+				if strings.Contains(l, "[some words]") != strings.Contains(l, "lunch") {
+					t.Errorf("%s: %q", tool, l)
+				}
+			}
+			got, _ = whaleTool(w, id, nil, tool, args{"query": "decides ladder"})
+			contains(t, tool, got, "has all of your words, only some of them")
+			if n := strings.Count(got, "[some words] "); n != 2 {
+				t.Errorf("%s marks %d of 2:\n%s", tool, n, got)
+			}
+		}
+	})
+}
+
+func TestASearchShowsWhereALongMessageHasAnotherFormOfAWord(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
 		chatter(w, id, "user: 开头第一句。"+strings.Repeat("前面都是别的事。\n", 200)+"we decided on the lighthouse\n"+strings.Repeat("后面也是别的事。\n", 200))
 		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "decide"})
-		contains(t, "the result", got, "开头第一句", " [cut]")
-		lacks(t, "the result", got, "[part]", "lighthouse")
+		contains(t, "the result", got, "we decided on the lighthouse", " [part]")
+		lacks(t, "the result", got, "[cut]", "开头第一句")
 	})
 }

@@ -114,6 +114,8 @@ var Migrations = []db.Migration{
 		`UPDATE skills SET source_from_id = 0, source_to_id = 0 WHERE source_thread_id <> 0`,
 		`ALTER TABLE skills DROP COLUMN source_thread_id`,
 	}},
+	// The index again, so that decide finds decided too.
+	{ID: "skill/0005-search-stem", Stmts: db.Index("skills_fts", "title, name, description, body", "skills")},
 }
 
 // Store reads and writes the tables of this package.

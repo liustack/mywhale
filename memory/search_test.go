@@ -2,6 +2,7 @@ package memory_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/liustack/sqlite/search"
@@ -124,5 +125,22 @@ func TestSearchPutsTheCloserFitFirst(t *testing.T) {
 
 	if got, want := contents(f.search("staging")), []string{about, mentions}; !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// A memory with the word as it was typed comes before one with another form of
+// it, however much that matters.
+func TestSearchPutsTheWordAsTypedFirst(t *testing.T) {
+	f := newFixture(t)
+	write := func(content string, importance int) {
+		f.write(memory.Draft{WhaleID: whale, Content: content, Importance: importance}, f.evidence())
+	}
+	write("声音的 setting 在第二页，build 给 iOS，别的以后再说", 1)
+	f.clock.t = f.clock.t.AddDate(0, 0, 60)
+	write("io 的声音 settings", 5)
+	for text, want := range map[string]string{"setting": "声音", "setting 声音": "声音", "iOS": "声音", "settings": "io", "io": "io"} {
+		if got := contents(f.search(text)); len(got) != 2 || !strings.HasPrefix(got[0], want) {
+			t.Errorf("Search(%q) = %q", text, got)
+		}
 	}
 }
