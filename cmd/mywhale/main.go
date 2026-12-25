@@ -15,12 +15,13 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/egoist/mygo/netproxy"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -30,7 +31,7 @@ func start(args []string) int {
 	support, err := os.UserConfigDir()
 	user, err2 := os.UserHomeDir()
 	if err := errors.Join(err, err2); err != nil {
-		return stop("找不到放数据的地方", err)
+		return stop(locales.StartNoFolder(), err)
 	}
 	home := folder(filepath.Join(support, "mywhale")) // 用户真的数据，只有它会更新
 
@@ -51,22 +52,22 @@ func start(args []string) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
-		return stop("mywhale 没打开", err)
+		return stop(locales.StartFailed(), err)
 	}
 	build := update.Current()
 	if build.Released() && mygo.IsDev() {
-		return stop("mywhale 没打开", errors.New("这个安装包没打好，请重新下载"))
+		return stop(locales.StartFailed(), errors.New(locales.StartBadPackage()))
 	}
 	if !mygo.App.RequestSingleInstanceLock() {
-		fmt.Fprintln(os.Stderr, "mywhale 已经开着，把它唤到了前面")
+		fmt.Fprintln(os.Stderr, "mywhale is running already and was brought to the front")
 		return 0
 	}
 	if err := os.MkdirAll(string(o.data), 0o700); err != nil {
-		return stop("mywhale 没打开", err)
+		return stop(locales.StartFailed(), err)
 	}
 	mygo.App.SetPath(mygo.PathUserData, string(o.data))
 	if logs, err := keepLog(o.data.log()); err != nil {
-		log.Println("日志没地方写：", err)
+		log.Println("no log file:", err)
 	} else {
 		defer logs.Close()
 	}
@@ -86,15 +87,15 @@ func start(args []string) int {
 		if o.harness == "fake" {
 			pretend, err := pretender()
 			if err != nil {
-				return stop("mywhale 没打开", err)
+				return stop(locales.StartFailed(), err)
 			}
 			worker = func(folder) engine.Harness { return pretend }
 		} else {
 			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
-				return stop("mywhale 没打开", err)
+				return stop(locales.StartFailed(), err)
 			}
 			if worker, err = newDsh(user); err != nil {
-				return stop("mywhale 没打开", err)
+				return stop(locales.StartFailed(), err)
 			}
 		}
 		p := plan{
@@ -106,7 +107,7 @@ func start(args []string) int {
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
 		if build.Released() && o.data == home {
 			if p.launch, err = conf.Begin(); err != nil {
-				return stop("mywhale 没打开", err)
+				return stop(locales.StartFailed(), err)
 			}
 			if p.launch.Exit {
 				return 0 // 小帮手马上要换包
@@ -126,7 +127,7 @@ func start(args []string) int {
 	}
 
 	if err := show(d, sv, o.look, early, quit); err != nil {
-		return stop("mywhale 没打开", err)
+		return stop(locales.StartFailed(), err)
 	}
 	return 0
 }
@@ -142,23 +143,23 @@ func failed(launch *update.Launch, err error) int {
 		}
 	}
 	if old := (*misplaced)(nil); errors.As(err, &old) {
-		return stop("鲸鱼的文件夹要先挪一下", old)
+		return stop(locales.StartMoveFolders(), old)
 	}
 	if errors.Is(err, db.ErrNewer) {
-		return stop("这台电脑上用过更新的 mywhale", errors.New("对话是新版存的，这一版读不了。请重新下载最新版，对话都在"))
+		return stop(locales.StartNewerData(), errors.New(locales.StartNewerDataDetail()))
 	}
-	return stop("对话打不开", err)
+	return stop(locales.StartNoChats(), err)
 }
 
 // show 开窗，直到退出。quit 在窗口都关了以后叫。
 func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, quit func() error) error {
 	saved, err := app.Load(d.state)
 	if err != nil {
-		log.Println("上次窗口的样子读不出来，从头来：", err)
+		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
 	mygo.Theme.SetSource(look)
 	d.sv, d.model = sv, app.NewWindow(sv, saved)
-	mygo.App.SetLanguages("zh-Hans")
+	kit.Region = mygo.App.Region
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {
 		if d.win != nil {
 			d.win.Show()
@@ -180,7 +181,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.settle(); d.keep() })
 	mygo.App.OnQuit(func() {
 		if err := quit(); err != nil {
-			log.Println("没关干净：", err)
+			log.Println("closing:", err)
 		}
 	})
 	mygo.App.WhenReady(func() {
@@ -204,17 +205,17 @@ type options struct {
 
 func parse(args []string, home folder) (options, error) {
 	f := flag.NewFlagSet("mywhale", flag.ContinueOnError)
-	data := f.String("data", "", "数据放在哪个文件夹，不写放在 "+string(home))
-	isFake := f.Bool("fake", false, "只看界面：全是假数据，没有引擎，什么都不存")
-	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data，编的时候要带 -tags demo）")
-	history := f.Int("history", 400, "-fake 的数据里有多少条旧消息")
-	look := f.String("theme", "", "强制 light 或 dark，不写跟随系统")
+	data := f.String("data", "", "the `folder` for the data, by default "+string(home))
+	isFake := f.Bool("fake", false, "only the interface, with made up data: no engine, nothing is kept")
+	harness := f.String("harness", "dsh", "who does the work: dsh, or fake (the real engine and database with a pretended dsh, needs -data and a build with -tags demo)")
+	history := f.Int("history", 400, "how many old messages the data of -fake has")
+	look := f.String("theme", "", "light or dark, by default as the system")
 	o := options{data: home}
 	if err := f.Parse(args); err != nil {
 		return o, err
 	}
 	if f.NArg() > 0 {
-		return o, fmt.Errorf("不认识 %q", f.Arg(0))
+		return o, fmt.Errorf("unknown argument %q", f.Arg(0))
 	}
 	o.fake, o.history = *isFake, *history
 	switch *look {
@@ -225,7 +226,7 @@ func parse(args []string, home folder) (options, error) {
 	case "dark":
 		o.look = mygo.ThemeDark
 	default:
-		return o, errors.New("-theme 只认 light 和 dark")
+		return o, errors.New("-theme takes light or dark")
 	}
 	if *data != "" {
 		dir, err := filepath.Abs(*data)
@@ -246,18 +247,18 @@ func parse(args []string, home folder) (options, error) {
 	switch o.harness = *harness; o.harness {
 	case "fake":
 		if o.data == home {
-			return o, errors.New("-harness fake 的回复是假的，要用 -data 另给一个文件夹，免得混进真的对话")
+			return o, errors.New("-harness fake makes its answers up: give it a folder of its own with -data, so that they stay out of the real chats")
 		}
 	case "dsh":
 	default:
-		return o, errors.New("-harness 只认 dsh 和 fake")
+		return o, errors.New("-harness takes dsh or fake")
 	}
 	return o, nil
 }
 
 // stop 说清为什么开不了，返回退出的代码。从访达打开的看不到命令行，所以再弹一个窗口。
 func stop(title string, err error) int {
-	fmt.Fprintf(os.Stderr, "%s：%v\n", title, err)
+	fmt.Fprintf(os.Stderr, "%s: %v\n", title, err)
 	if mygo.App.IsPackaged() {
 		mygo.App.WhenReady(func() {
 			mygo.Dialog.Error(title, err.Error())

@@ -1005,7 +1005,7 @@ func (msgs Messages) StartMoveFolders() string {
 	return Catalog.Format(msgs.locale, "startMoveFolders", nil)
 }
 
-// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are still h…"
+// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where t…"
 // in the language the app shows.
 //
 // place is a path, folders the paths of the old folders, one to a line.
@@ -1013,7 +1013,7 @@ func StartMoveFoldersDetail(place string, folders string) string {
 	return Catalog.Say("startMoveFoldersDetail", map[string]any{"place": place, "folders": folders})
 }
 
-// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are still h…"
+// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where t…"
 // in the language of msgs.
 //
 // place is a path, folders the paths of the old folders, one to a line.

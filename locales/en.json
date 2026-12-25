@@ -341,7 +341,7 @@
   "@startMoveFolders": {
     "description": "Title of the dialog shown when files of an old version are in the way."
   },
-  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are still here and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open mywhale again. Your chats and memories are safe.",
+  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where they were and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open mywhale again. Your chats and memories are safe.",
   "@startMoveFoldersDetail": {
     "description": "place is a path, folders the paths of the old folders, one to a line.",
     "placeholders": {

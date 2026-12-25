@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // model 是鲸鱼用的模型，DeepSeek 账号就有。
@@ -25,7 +26,7 @@ func newDsh(home string) (func(work folder) engine.Harness, error) {
 	if real, err := filepath.EvalSymlinks(login); err == nil {
 		login = real
 	} else if !os.IsNotExist(err) { // 没有就是没登录，由 dsh 说
-		return nil, fmt.Errorf("看不到 DeepSeek Harness 的登录：%w", err)
+		return nil, errors.New(locales.StartNoLogin(err.Error()))
 	}
 	return func(work folder) engine.Harness {
 		return harness.New(harness.Config{

@@ -6,8 +6,10 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -26,14 +28,14 @@ type desk struct {
 
 func (d *desk) open() {
 	d.model.PickFiles = func() []string {
-		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Multiple: true, ButtonLabel: "添加"})
+		files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Multiple: true, ButtonLabel: locales.PickAdd()})
 		if err != nil {
 			return nil // 取消也走这里
 		}
 		return files
 	}
 	d.model.PickFolder = func() string {
-		at, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Directory: true, ButtonLabel: "就盯它"})
+		at, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Directory: true, ButtonLabel: locales.PickWatch()})
 		if err != nil || len(at) == 0 {
 			return "" // 取消也走这里
 		}
@@ -68,7 +70,7 @@ func (d *desk) open() {
 	}))
 	if k := d.model.Summon(); !k.IsZero() {
 		if err := d.bind(k); err != nil {
-			log.Println("全局快捷键没注册上：", err)
+			log.Println("the global shortcut is not registered:", err)
 		}
 	}
 }
@@ -97,7 +99,7 @@ func (d *desk) keep() {
 	}
 	d.win.Update(func() {
 		if err := d.model.Now().Save(d.state); err != nil {
-			log.Println("窗口的样子没存下来：", err)
+			log.Println("the window's state is not saved:", err)
 		}
 	})
 }
@@ -146,6 +148,7 @@ func (d *desk) openSettings(at app.Pane, id int64) {
 	}
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
+	d.prefs.Language.Set(language())
 	d.prefs.Show(at, id)
 	wide := int(theme.SettingsWide(d.model.Text.Peek()))
 	d.settings = mygo.NewWindow(mygo.WindowOptions{
@@ -169,6 +172,7 @@ func (d *desk) newPrefs() *app.Settings {
 		return nil
 	}
 	v.SetLogin = mygo.App.SetOpenAtLogin
+	v.Language, v.Languages, v.SetLanguage = ui.NewSignal(language()), mygo.App.Languages(), mygo.App.SetLocale
 	v.Recording = func(on bool) {
 		if on {
 			d.bind(ui.KeyShortcut{})
@@ -184,9 +188,9 @@ func (d *desk) newPrefs() *app.Settings {
 		}
 		return paths
 	}
-	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: "添加"}) }
+	v.PickFiles = func() []string { return pick(mygo.OpenDialogOptions{ButtonLabel: locales.PickAdd()}) }
 	v.PickFolders = func() []string {
-		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: "添加"})
+		return pick(mygo.OpenDialogOptions{Directory: true, CreateDirectories: true, ButtonLabel: locales.PickAdd()})
 	}
 	v.Fit = d.fit
 	v.Visit = func(whale, task int64) { d.visit(spot{whale: whale, task: task}) }
@@ -196,6 +200,16 @@ func (d *desk) newPrefs() *app.Settings {
 		}
 	}
 	return v
+}
+
+// language 是选定的语言，没选过是空的。在「系统设置」里选的带着地区，比如 zh-Hans-CN，
+// 对到我们有的那一种。
+func language() string {
+	chosen := mygo.App.ChosenLocale()
+	if chosen == "" {
+		return ""
+	}
+	return i18n.Match([]string{chosen}, mygo.App.Languages())
 }
 
 // fit 改设置窗口的宽，右边挪 right，不出屏幕。先松开挡路的那道限制再改，免得中间闪一下。
