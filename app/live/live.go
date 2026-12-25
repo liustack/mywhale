@@ -182,6 +182,10 @@ type dirt struct {
 	skills, plugs                     bool           // 技能和它们到没到鲸鱼手上，连接器和操作电脑的开关也一样
 }
 
+func clean() dirt {
+	return dirt{memories: map[int64]bool{}, routines: map[int64]bool{}, files: map[int64]bool{}, tasks: map[int64]bool{}}
+}
+
 // batch 是一口气最多处理多少件事，再多也要停下来把列表刷新一次。
 const batch = 256
 
@@ -194,7 +198,7 @@ func (l *Live) pump() {
 			return
 		}
 		l.turn.Lock()
-		d := dirt{memories: map[int64]bool{}, routines: map[int64]bool{}, files: map[int64]bool{}, tasks: map[int64]bool{}}
+		d := clean()
 		for n := 0; ok; n++ {
 			l.take(ev, &d)
 			if n == batch {
@@ -248,12 +252,9 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 	case engine.ThoughtGrew:
 		// 界面不显示它在想什么。
 	case engine.TaskChanged:
+		// 事件里是它那一刻的样子，手上的可能已经更新，照着改就倒退了，所以重读。
 		d.spent = true
-		l.putTask(*ev.Task)
-		delete(d.tasks, ev.TaskID)
-		if t != nil {
-			t.paced()
-		}
+		d.tasks[ev.TaskID] = true
 	case engine.RoutinesChanged:
 		d.routines[ev.WhaleID] = true
 	case engine.ArtifactsChanged:
@@ -320,7 +321,7 @@ func (l *Live) refresh(d dirt) {
 		l.check("connectors", l.extras.refreshPlugs())
 	}
 	for id := range d.tasks {
-		l.check("task", l.readTask(id))
+		l.check("task", l.rereadTask(id))
 	}
 	if len(d.routines) > 0 {
 		l.check("routines", l.routines.refresh(func(id int64) bool { return d.routines[id] }))

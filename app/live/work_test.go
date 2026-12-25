@@ -134,6 +134,32 @@ func TestTaskFromStartToEnd(t *testing.T) {
 	})
 }
 
+// 事件排着队，轮到时说的可能是早先的样子。做完了的不能又退回在做。
+func TestATaskNeverGoesBackToHowItWas(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		b := r.board(id)
+		k := r.StartTask(id, "整理照片", func(t *enginetest.Turn) {
+			t.Pause(time.Minute)
+			t.Done("好了")
+		})
+		_, _, stop := r.sv.Conversations.Inside(k.ID, 10, func(ev chat.Event) {
+			if ev.What == chat.Paced && ev.Pace != chat.Resting {
+				t.Errorf("做完了的那段对话又动起来了：%+v", ev)
+			}
+		})
+		defer stop()
+		was, err := r.Engine.Task(context.Background(), k.ID)
+		r.must(err)
+		r.Sleep(2 * time.Minute)
+		done := b.one()
+		r.live.Hear(engine.Event{Kind: engine.TaskChanged, WhaleID: id, TaskID: k.ID, Task: &was})
+		if got := b.one(); !reflect.DeepEqual(got, done) || !got.Phase.Over() {
+			t.Errorf("听完旧的那件事，它成了 %+v，刚才是 %+v", got, done)
+		}
+	})
+}
+
 // 收了尾还要说一句才算完，那一句也要钱，卡片上的数得跟着走。
 func TestWhatATaskSpendsAfterItsEndIsOnTheCard(t *testing.T) {
 	run(t, func(r *rig) {

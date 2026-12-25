@@ -148,16 +148,24 @@ func (l *Live) readWorks() error {
 		errs = append(errs, l.readTasks(id))
 	}
 	for _, id := range ids {
-		err := l.readTask(id)
-		if errors.Is(err, task.ErrNotFound) { // 鲸鱼删了，它的长活也没了
-			l.mu.Lock()
-			delete(l.works.got, id)
-			l.mu.Unlock()
-			continue
-		}
-		errs = append(errs, err)
+		errs = append(errs, l.rereadTask(id))
 	}
 	return errors.Join(errs...)
+}
+
+// rereadTask 重读一件长活，它里面那段对话的快慢跟着走。鲸鱼删了，它的长活也没了。
+func (l *Live) rereadTask(id int64) error {
+	err := l.readTask(id)
+	if errors.Is(err, task.ErrNotFound) {
+		l.mu.Lock()
+		delete(l.works.got, id)
+		l.mu.Unlock()
+		return nil
+	}
+	if t := l.insides[id]; err == nil && t != nil {
+		t.paced()
+	}
+	return err
 }
 
 // putTask 收下一件长活最新的样子。
