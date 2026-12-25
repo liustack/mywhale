@@ -51,6 +51,13 @@ func fontWeight(_ w: Int) -> NSFont.Weight { w >= 600 ? .semibold : w >= 500 ? .
 
 final class Board: NSView {
     override var isFlipped: Bool { true }
+
+    // The page is painted here and not left to the window: in the dark a
+    // window tints that color with the wallpaper.
+    override func draw(_ dirty: NSRect) {
+        canvas.setFill()
+        dirty.fill()
+    }
 }
 
 @MainActor final class Bench: NSObject {
@@ -86,7 +93,9 @@ final class Board: NSView {
             let l = NSTextField(labelWithString: c.text!)
             l.font = font
             l.textColor = ink
-            return place(l, c, centered: false)
+            let v = place(l, c, centered: false)
+            v.frame.origin.x -= 2 // a label's own margin
+            return v
         case "symbol":
             let img = symbol(c.symbol!, c.size!, c.weight!)
             let v = NSImageView(image: img)
@@ -112,7 +121,7 @@ final class Board: NSView {
             return place(b, c)
         case "toggle":
             let t = NSSwitch()
-            t.controlSize = .small
+            t.controlSize = .mini // what a grouped form has
             t.state = c.state == "on" ? .on : .off
             t.isEnabled = c.state != "disabled"
             return place(t, c)
