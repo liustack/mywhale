@@ -51,6 +51,7 @@ func TestDefinitionRules(t *testing.T) {
 		"name with underscore": {local("a", "ok"), func(d *connector.Definition) { d.Name = "a__b" }, connector.ErrDefinition},
 		"name too long":        {local("a", "ok"), func(d *connector.Definition) { d.Name = strings.Repeat("a", 33) }, connector.ErrDefinition},
 		"our own name":         {local("a", "ok"), func(d *connector.Definition) { d.Name = "mywhale" }, connector.ErrDefinition},
+		"our other name":       {local("a", "ok"), func(d *connector.Definition) { d.Name = "mywhale-kit" }, connector.ErrDefinition},
 		"no title":             {local("a", "ok"), func(d *connector.Definition) { d.Title = " " }, connector.ErrDefinition},
 		"no transport":         {local("a", "ok"), func(d *connector.Definition) { d.Transport = "sse" }, connector.ErrDefinition},
 		"no command":           {local("a", "ok"), func(d *connector.Definition) { d.Command = "" }, connector.ErrDefinition},

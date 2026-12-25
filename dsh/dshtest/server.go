@@ -41,6 +41,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/liustack/mywhale/dsh"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 type obj = map[string]any
@@ -464,7 +465,7 @@ func (p *proc) readPatch(data []byte) error {
 				}
 				if part.Name == "@deepseek-ai/dsh-mcp-client" {
 					server := on["serverName"].(string)
-					if server != "mywhale" {
+					if !toolname.Reserved(server) {
 						pr.connectors = append(pr.connectors, server)
 					}
 					for _, name := range allow.Allow {

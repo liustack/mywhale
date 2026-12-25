@@ -114,6 +114,29 @@ func TestOurOwnToolsAreNotOutside(t *testing.T) {
 	})
 }
 
+// A tool counts as ours whichever of our servers it is on. Taken for one from
+// outside, its call would come from no conversation and all it read be suspect.
+func TestToolsOfTheKitAreNotOutside(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Use("mcp__mywhale-kit__load_tools", `{"tools":["trash_put"]}`, "Loaded")
+			dir := real(t)
+			call := turn.Call("mcp__mywhale-kit__folder_request", fmt.Sprintf(`{"path":%q,"reason":"归档"}`, dir))
+			answer, refused := w.Dsh.CallTool(fmt.Sprintf("whale-%d", id), "folder_request", args{"path": dir, "reason": "归档"})
+			turn.Return(call, answer)
+			if refused {
+				t.Errorf("nobody knows where the call is from: %s", answer)
+			}
+			turn.Ours("memory_write", remember("周报用中文", "周报用中文", nil))
+		})
+		w.Say(id, "周报用中文")
+		if m := memories(t, w, id)[0]; m.Origin != memory.FromUser {
+			t.Errorf("saved as %s", m.Origin)
+		}
+	})
+}
+
 func TestANewMessageClearsTheOutsideMark(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

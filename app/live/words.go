@@ -18,29 +18,41 @@ import (
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
-// askTool 是 dsh 里提问的那个工具，ours 是我们自己的工具在 dsh 里的名字开头。
-const (
-	askTool = "ask_user_question"
-	ours    = "mcp__mywhale__"
-)
+// askTool 是 dsh 里提问的那个工具。
+const askTool = "ask_user_question"
 
-// verbs 是每个工具做的是哪一类事。
+// verbs 是 dsh 自带的每个工具做的是哪一类事。
 var verbs = map[string]chat.Deed{
 	"bash": chat.DeedRun, "read": chat.DeedRead, "read_image": chat.DeedLook, "write": chat.DeedWrite, "edit": chat.DeedChange, "apply_patch": chat.DeedChange,
 	"grep": chat.DeedSearch, "glob": chat.DeedFind, "web_fetch": chat.DeedOpen, "web_search": chat.DeedWeb,
 	"job_output": chat.DeedJobs, "job_list": chat.DeedJobs, "job_kill": chat.DeedKill,
-	ours + "memory_search": chat.DeedRecall, ours + "memory_write": chat.DeedRemember, ours + "memory_update": chat.DeedCorrect,
-	ours + "history_search": chat.DeedHistory, ours + "history_read": chat.DeedHistory,
-	ours + "task_start": chat.DeedTask, ours + "task_list": chat.DeedTasks, ours + "task_progress": chat.DeedProgress, ours + "task_finish": chat.DeedFinish,
-	ours + "routine_create": chat.DeedRoutineNew, ours + "routine_list": chat.DeedRoutines, ours + "routine_update": chat.DeedRoutineChange,
-	ours + "routine_run_now": chat.DeedRoutineRun, ours + "routine_delete": chat.DeedRoutineDelete,
-	ours + "whale_list": chat.DeedWhales, ours + "whale_ask": chat.DeedAskWhale, ours + "whale_propose": chat.DeedPropose,
-	ours + "whale_take_on": chat.DeedTakeOn,
-	ours + "present":       chat.DeedPresent, ours + "folder_request": chat.DeedFolder,
-	"skill": chat.DeedSkill, ours + "skill_list": chat.DeedSkills, ours + "skill_draft": chat.DeedDraft, "cua_run_code": chat.DeedComputer,
+	"skill": chat.DeedSkill, "cua_run_code": chat.DeedComputer,
+}
+
+// ourVerbs 是我们自己的，不管它在哪一个工具服务里。
+var ourVerbs = map[string]chat.Deed{
+	"memory_search": chat.DeedRecall, "memory_write": chat.DeedRemember, "memory_update": chat.DeedCorrect,
+	"history_search": chat.DeedHistory, "history_read": chat.DeedHistory,
+	"task_start": chat.DeedTask, "task_list": chat.DeedTasks, "task_progress": chat.DeedProgress, "task_finish": chat.DeedFinish,
+	"routine_create": chat.DeedRoutineNew, "routine_list": chat.DeedRoutines, "routine_update": chat.DeedRoutineChange,
+	"routine_run_now": chat.DeedRoutineRun, "routine_delete": chat.DeedRoutineDelete,
+	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
+	"present": chat.DeedPresent, "folder_request": chat.DeedFolder,
+	"skill_list": chat.DeedSkills, "skill_draft": chat.DeedDraft,
+}
+
+// verbOf 是一个工具做的是哪一类事，按它在 dsh 里的名字找。
+func verbOf(tool string) (do chat.Deed, ok bool) {
+	if name, ours := toolname.Ours(tool); ours {
+		do, ok = ourVerbs[name]
+	} else {
+		do, ok = verbs[tool]
+	}
+	return do, ok
 }
 
 // deedOf 是一步工具动作是哪一类事、对着什么。不认识的工具照它的名字说，不猜。
@@ -50,7 +62,7 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 			summary = kit.List(files...)
 		}
 	}
-	if v, ok := verbs[tool]; ok {
+	if v, ok := verbOf(tool); ok {
 		return v, summary
 	}
 	return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
@@ -95,7 +107,7 @@ func plug(tool string) string {
 // deed 把引擎写成「工具: 摘要」的一句话换成界面的说法。后台命令没有工具名，原样。
 func deed(s string) string {
 	tool, rest, _ := strings.Cut(s, ": ")
-	if v, ok := verbs[tool]; ok {
+	if v, ok := verbOf(tool); ok {
 		return strings.TrimSpace(v.Word() + " " + rest)
 	}
 	if strings.HasPrefix(tool, "mcp__") {

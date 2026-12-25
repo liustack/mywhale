@@ -173,7 +173,7 @@ func (s *Store) dial(ctx context.Context, d Definition, secrets map[string]strin
 		}}
 	}
 	// Nobody here could answer a server that asks something back.
-	client := mcp.NewClient(&mcp.Implementation{Name: ours, Version: "1"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
+	client := mcp.NewClient(&mcp.Implementation{Name: "mywhale", Version: "1"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
 	var err error
 	if w.ClientSession, err = client.Connect(ctx, transport, nil); err != nil {
 		w.hangUp()

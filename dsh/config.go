@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // Provider is the dsh model channel that uses the DeepSeek account login.
@@ -141,12 +143,9 @@ func Connectors[R any](rows []R, tools []string) ([]Connector, error) {
 }
 
 // ToolPrefix starts the name of every tool that comes from a ToolServer.
-const ToolPrefix = "mcp__" + toolServerName + "__"
+const ToolPrefix = "mcp__" + toolname.Standing + "__"
 
-const (
-	toolServerName = "mywhale"
-	rootMarker     = ".whale-root"
-)
+const rootMarker = ".whale-root"
 
 // ConfigError says which setting is wrong.
 type ConfigError struct {
@@ -351,7 +350,7 @@ func (w Whale) preset(order int) patchRow {
 		parts = append(parts, patchRow{
 			ID: "mywhale-tools", Name: "@deepseek-ai/dsh-mcp-client",
 			Config: obj{
-				"serverName": toolServerName, "transport": "streamable-http", "url": s.URL,
+				"serverName": toolname.Standing, "transport": "streamable-http", "url": s.URL,
 				"headers": obj{"Authorization": "Bearer " + s.Token},
 				// Marks the preset broken when the server is unreachable, which
 				// Start checks. Without it the tools just go missing.
@@ -485,9 +484,9 @@ func (w Whale) validate(writable []string) error {
 	if err := w.validateSkills(field("SkillDir"), writable); err != nil {
 		return err
 	}
-	seen := map[string]bool{toolServerName: true}
+	seen := map[string]bool{}
 	for _, c := range w.Connectors {
-		if c.Name == "" || seen[c.Name] {
+		if c.Name == "" || toolname.Reserved(c.Name) || seen[c.Name] {
 			return bad(field("Connectors"), "use the name %q twice, or a reserved one", c.Name)
 		}
 		seen[c.Name] = true
