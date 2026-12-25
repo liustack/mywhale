@@ -342,7 +342,7 @@ func TestAThreadIsStoppedByItself(t *testing.T) {
 			t.Errorf("both at once: %+v", s)
 		}
 		w.Must(w.StopThread(ctx, root.ID))
-		threadLines(t, w, root.ID, "user sent: 串里问", "tool done: bash ls", "notice stopped: 已停。停之前做了：bash: ls")
+		threadLines(t, w, root.ID, "user sent: 串里问", "tool done: bash ls", "notice stopped: 已停 (did bash: ls)")
 		w.Sleep(2 * time.Minute)
 		if got := w.Lines(id); got[len(got)-1] != "whale done: 主里答完" {
 			t.Errorf("the chat: %q", got)

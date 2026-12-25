@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/tasks"
@@ -272,7 +273,8 @@ func (t *talk) project() []chat.Entry {
 		}
 	}
 	out := make([]chat.Entry, 0, len(t.msgs))
-	run := false // 上一条消息是工具动作，接着的并进去
+	run := false               // 上一条消息是工具动作，接着的并进去
+	var refused engine.Message // 它要是被挡在自己的文件夹里了，就是它
 	for _, m := range t.msgs {
 		e := chat.Entry{ID: m.ID, At: m.At}
 		was := run
@@ -299,6 +301,10 @@ func (t *talk) project() []chat.Entry {
 				out = append(out, e)
 			}
 			a := out[len(out)-1].Activity
+			if was && again(refused, m) {
+				a.Steps = a.Steps[:len(a.Steps)-1]
+			}
+			refused = m
 			a.Steps = append(a.Steps, step(m, asked[m.ID]))
 			a.Running = a.Running || m.State == whale.StateStreaming
 			continue
@@ -337,6 +343,33 @@ func (t *talk) project() []chat.Entry {
 		}
 	}
 	return out
+}
+
+// refusal 是 dsh 把一步挡在鲸鱼自己的文件夹里时，写在结果里的话。鲸鱼照它说的，把同一步拿来问你。
+const refusal = "[sandbox: escalation available"
+
+// again 报告 m 是不是 was 被挡下以后拿来问你的同一步。被挡的那次什么都没做成，不另算一步。
+func again(was, m engine.Message) bool {
+	if was.Tool == nil || was.Tool.Tool != m.Tool.Tool || !strings.Contains(was.Tool.Output, refusal) {
+		return false
+	}
+	return bytes.Equal(essence(was.Tool.Args), essence(m.Tool.Args))
+}
+
+// essence 是一步的参数去掉不影响做什么的那几样，次序固定。
+func essence(raw json.RawMessage) []byte {
+	var args map[string]json.RawMessage
+	if json.Unmarshal(raw, &args) != nil {
+		return raw
+	}
+	for _, k := range harmless {
+		delete(args, k)
+	}
+	data, err := json.Marshal(args)
+	if err != nil {
+		return raw
+	}
+	return data
 }
 
 // toolOf 找第 i 条审批问的是前面哪一步工具动作：同一个工具、同样的参数，离得最近的那次。

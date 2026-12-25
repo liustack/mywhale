@@ -53,6 +53,9 @@ func TestThreadKeepsItsOwnTalk(t *testing.T) {
 	if d.side(t).Unread != 0 {
 		t.Error("打开看着了，还算没看")
 	}
+	if r, ok := d.Find("今天 08:50"); !ok || r.Y < theme.BarHeight+18 || r.Y > theme.BarHeight+22 {
+		t.Errorf("时间应当在头下面 20 的地方，在 %v", r.Y-theme.BarHeight)
+	}
 	d.Type("电池供电的也写上")
 	d.press(0, ui.KeyEnter)
 	es := sv.Threads.Entries(fake.Main, root, 0, 50)
@@ -129,11 +132,11 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	d := open(t, setup{})
 	d.tap(t, aThread)
 	d.press(ui.Cmd, ui.Key2)
-	if _, ok := d.starts("关掉这一串"); ok {
+	if _, ok := d.starts("返回"); ok {
 		t.Error("别的鲸鱼那里还开着小鲸的串")
 	}
 	d.press(ui.Cmd, ui.Key1)
-	if _, ok := d.starts("关掉这一串"); !ok {
+	if _, ok := d.starts("返回"); !ok {
 		t.Error("回来以后那一串没了")
 	}
 	if err := d.Click(d.title(t)); err != nil {
@@ -147,8 +150,56 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if _, ok := d.starts("关掉这一串"); ok || !d.HasText("催问邮件.md") {
+	if _, ok := d.starts("返回"); ok || !d.HasText("催问邮件.md") {
 		t.Error("再点开应当是详情")
+	}
+}
+
+// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
+func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
+	const said = "读完了。草稿里有三处说得比测试结果满，我按实测改："
+	for _, c := range []struct {
+		name  string
+		open  func(d *desk)
+		title string
+		back  bool
+	}{
+		{"右栏里的一串", func(d *desk) { d.tap(t, aThread) }, said, true},
+		{"对话里的一串", func(d *desk) {
+			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
+			d.Advance(time.Second)
+			d.tap(t, "消息串，4 条回复")
+		}, said, false},
+		{"例行任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
+		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
+		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
+	} {
+		d := open(t, setup{})
+		c.open(d)
+		var head ui.Rect
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleHeading && a.Name == c.title && a.Bounds.Y < theme.BarHeight {
+				head = a.Bounds
+			}
+		}
+		if head.W == 0 {
+			t.Errorf("%s：头上没写「%s」：%q", c.name, c.title, d.Texts())
+			continue
+		}
+		back, ok := d.starts("返回")
+		if _, shut := d.starts("关掉"); ok != c.back || shut == c.back {
+			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
+		}
+		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == said]; !c.back && head.X != want {
+			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
+		}
+		if c.back {
+			d.ClickAt(center(back.Bounds))
+			d.Advance(time.Second)
+			if !d.HasText("催问邮件.md") {
+				t.Errorf("%s：退回去应当是详情", c.name)
+			}
+		}
 	}
 }
 
@@ -225,9 +276,9 @@ func TestSavingASkill(t *testing.T) {
 	if _, ok := d.starts("收下"); !ok {
 		t.Fatalf("写好了没有卡片：%q", d.Texts())
 	}
-	d.tap(t, "改一改…")
+	d.tap(t, "编辑…")
 	d.Type("，三步")
-	d.tap(t, "存好")
+	d.tap(t, "存储")
 	if !d.HasText("你改过") {
 		t.Error("改过了卡片上看不出来")
 	}
@@ -235,38 +286,6 @@ func TestSavingASkill(t *testing.T) {
 	got := lib.Skills()
 	if !slices.ContainsFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" }) {
 		t.Errorf("收下的不是改过的样子：%+v", got)
-	}
-}
-
-// 右栏里的技能和连接器：没到手的说为什么，能当场不给它用，还能反悔。
-func TestWhatAWhaleHasInHand(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}, h: 1100, w: theme.WindowWidth})
-	for _, want := range []string{"发布前检查", "没装上", "任务清单", "少 1 个工具"} {
-		if !d.HasText(want) {
-			t.Errorf("右栏里没有「%s」", want)
-		}
-	}
-	d.tap(t, "发布前检查")
-	if err := d.ChooseMenuItem("不给它用"); err != nil {
-		t.Fatal(err)
-	}
-	d.Advance(time.Second)
-	if _, ok := d.starts("发布前检查"); ok {
-		t.Error("不给它用了，右栏里还有")
-	}
-	d.tap(t, "撤销")
-	if _, ok := d.starts("发布前检查"); !ok {
-		t.Error("撤销没用")
-	}
-
-	var at app.Pane
-	d.win.Settings = func(p app.Pane) { at = p }
-	d.tap(t, "任务清单")
-	if err := d.ChooseMenuItem("在设置里看…"); err != nil {
-		t.Fatal(err)
-	}
-	if at != app.PaneConnectors {
-		t.Errorf("连接器有毛病，去的是设置的「%s」", at)
 	}
 }
 

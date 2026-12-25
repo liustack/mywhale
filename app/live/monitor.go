@@ -1,6 +1,7 @@
 package live
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 
@@ -38,16 +39,19 @@ const login = "dsh://"
 
 // Fix 先打开要去的网页，再让引擎重试一次。还没办好的话问题会马上回来，按钮也就还在。
 //
-// 重新登录要出去一趟：头一次叫只打开 DeepSeek Harness，回来以后再叫一次才重试。
+// 登录和下载要出去一趟：头一次叫只打开要去的地方，回来以后再叫一次才重试。
 func (m monitor) Fix(p health.Problem) error {
-	if p == health.SignedOut && !m.l.leftToLogin.Swap(true) {
-		if err := m.l.Open(login); err != nil {
-			m.l.leftToLogin.Store(false)
-			return errors.New("没找到 DeepSeek Harness，先装好它再登录")
+	if trip := p == health.SignedOut || p == health.Missing; trip && !m.l.leftToFix.Swap(true) {
+		err := m.l.Open(cmp.Or(pages[p], login))
+		if err != nil {
+			m.l.leftToFix.Store(false)
+			if p == health.SignedOut {
+				return errors.New("没找到 DeepSeek Harness，先装好它再登录")
+			}
 		}
-		return nil
+		return err
 	}
-	m.l.leftToLogin.Store(false)
+	m.l.leftToFix.Store(false)
 	switch p {
 	case health.Uploaded: // 引擎不会再动了，只有重开
 		m.l.Relaunch()
@@ -56,7 +60,7 @@ func (m monitor) Fix(p health.Problem) error {
 		return bell(m).OpenSystem()
 	}
 	var opened error
-	if url := pages[p]; url != "" {
+	if url := pages[p]; url != "" && p != health.Missing {
 		opened = m.l.Open(url)
 	}
 	var cause engine.Problem

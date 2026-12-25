@@ -351,7 +351,7 @@ func Line(m engine.Message) string {
 	case m.Ask != nil:
 		return fmt.Sprintf("%s %s: %s", m.Ask.Kind, m.Ask.Status, m.Ask.Text)
 	case m.Task != nil && m.Outcome:
-		return fmt.Sprintf("task outcome %s: %s", m.Task.Phase, m.Text)
+		return fmt.Sprintf("task outcome %s: %s%s", m.Task.Phase, m.Text, did(m.Notice))
 	case len(m.Files) > 0:
 		return fmt.Sprintf("files %d: %s", len(m.Files), m.Text)
 	case m.Handoff != nil:
@@ -361,9 +361,16 @@ func Line(m engine.Message) string {
 	case m.Task != nil:
 		return fmt.Sprintf("task %s: %s", m.Task.Phase, m.Task.Title)
 	case m.Notice != nil:
-		return fmt.Sprintf("notice %s: %s", m.Notice.Kind, m.Text)
+		return fmt.Sprintf("notice %s: %s%s", m.Notice.Kind, m.Text, did(m.Notice))
 	}
 	return fmt.Sprintf("%s %s: %s", m.Kind, m.State, m.Text)
+}
+
+func did(n *engine.Notice) string {
+	if n == nil || len(n.Did) == 0 {
+		return ""
+	}
+	return " (did " + strings.Join(n.Did, ", ") + ")"
 }
 
 // State gives what a whale is up to.

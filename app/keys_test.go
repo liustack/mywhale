@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -99,8 +100,13 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	}
 }
 
-func TestNewWhaleOnlyAsksForAName(t *testing.T) {
+// 新鲸鱼问名字和它替你管什么，后面那样可以空着，回车就建。
+func TestNewWhaleAsksWhoAndWhatFor(t *testing.T) {
 	d := open(t, setup{})
+	duty := func() string {
+		all := d.world.Services().Whales.Whales()
+		return all[len(all)-1].Duty
+	}
 	d.press(ui.Cmd, ui.KeyN)
 	d.press(0, ui.KeyEnter)
 	if n := len(d.world.Services().Whales.Whales()); n != 7 {
@@ -115,6 +121,57 @@ func TestNewWhaleOnlyAsksForAName(t *testing.T) {
 	d.press(0, ui.KeyEnter)
 	if !d.HasText("你好") {
 		t.Error("建完应当能直接说话")
+	}
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("对账员")
+	d.press(0, ui.KeyTab)
+	d.Type("每个月对账")
+	d.press(0, ui.KeyEnter)
+	if got := d.title(t); !strings.HasPrefix(got, "对账员") || duty() != "每个月对账" {
+		t.Errorf("在 %q，职责是 %q", got, duty())
+	}
+}
+
+// 空对话里三句能点的话照职责来，点了写进输入框，不替你发。右栏一开始就有。
+func TestNewbornOffersAFirstMove(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
+	if !d.HasText("它知道的和能用的") {
+		t.Error("还没说过话就没有右栏")
+	}
+	say := whales.Starters("陪我练英语口语")[2]
+	d.tap(t, say)
+	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
+		t.Errorf("输入框里是 %q，应当是 %q", got, say)
+	}
+	if d.holds() != "跟Coach说" {
+		t.Errorf("焦点在 %q", d.holds())
+	}
+	if n := len(d.world.Services().Conversations.Entries(fake.Newborn, 0, 9)); n != 0 {
+		t.Error("点一下就发出去了")
+	}
+}
+
+// 职责在右栏里点一下就能改，菜单里那一项名字和职责都能改。
+func TestDutyCanBeChanged(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Keeper}})
+	now := func() whales.Whale { return d.win.Roster.Peek(fake.Keeper) }
+	d.tap(t, "职责：盯着夜里的构建")
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("盯着构建和备份")
+	d.press(0, ui.KeyEnter)
+	if now().Duty != "盯着构建和备份" || now().Name != "守夜人" || !d.HasText("盯着构建和备份") {
+		t.Errorf("改成了 %+v", now())
+	}
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if !d.HasText("编辑「守夜人」") {
+		t.Errorf("标题不对：%q", d.Texts())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("值班员")
+	d.press(0, ui.KeyEnter)
+	if now().Duty != "盯着构建和备份" || now().Name != "值班员" {
+		t.Errorf("改成了 %+v", now())
 	}
 }
 
@@ -331,13 +388,21 @@ func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	if d.HasText("译员") {
 		t.Error("再窄就收左栏")
 	}
+	paper := func() uint8 { return d.Image().RGBAAt(8*2, 400*2).R } // 对话边上的空白
+	bright := paper()
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	if !d.HasText("催问邮件.md") {
 		t.Error("窄窗里要看右栏，应当盖上来")
 	}
+	if got := paper(); got >= bright {
+		t.Errorf("右栏盖上来，底下的对话没有暗下去，本来 %d，现在 %d", bright, got)
+	}
 	d.press(0, ui.KeyEscape)
 	if d.HasText("催问邮件.md") {
 		t.Error("Esc 应当把盖上来的右栏收走")
+	}
+	if got := paper(); got != bright {
+		t.Errorf("右栏收走了，对话应当亮回 %d，是 %d", bright, got)
 	}
 	d.Resize(theme.WindowWidth, theme.WindowHeight)
 	d.Advance(time.Second)
@@ -533,7 +598,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
 	ask := func() {
 		t.Helper()
-		if err := d.RightClick("README 的英文版译好了"); err != nil {
+		if err := d.RightClick("说做完了，文件没核对上"); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.ChooseMenuItem("删掉译员…"); err != nil {
@@ -807,7 +872,8 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 	}
 }
 
-// 胶囊居中在左栏和右栏中间，右栏收着也按它开着算。盖在对话上的右栏不算。旁边的东西都不压着它。
+// 胶囊停在右栏开着时对话的中线上，右栏收着也一样：旁边空得下右栏就是这一段的正中，不够多少往左让多少。
+// 盖在对话上的右栏不算。旁边的东西都不压着它。
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
 		name        string
@@ -825,9 +891,6 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
 			lo, hi := float32(0), c.width
-			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
-				hi -= theme.InspectorWidth
-			}
 			for _, a := range d.AccessAll() {
 				if a.Role == ui.RoleSplitter && a.Name == "左栏的宽" {
 					lo = a.Bounds.X + a.Bounds.W/2
@@ -853,8 +916,13 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 				}
 			}
 			look()
-			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; abs(at-want) > 1 {
-				t.Errorf("胶囊的中线在 %v，这一段的中线在 %v", at, want)
+			away := float32(0)
+			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
+				spare := max((hi-lo-theme.Column-2*theme.LG)/2, 0)
+				away = min(max(theme.InspectorWidth-spare, 0), theme.InspectorWidth/2)
+			}
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2-away; abs(at-want) > 1 {
+				t.Errorf("胶囊的中线在 %v，应当在 %v", at, want)
 			}
 			d.press(ui.Cmd, ui.KeyF)
 			look()

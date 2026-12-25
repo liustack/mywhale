@@ -79,7 +79,9 @@ type Thread struct {
 	byID  map[int64]*line
 	list  *ui.ListElement[*line, int64]
 	field *ui.TextAreaElement
-	whole bool // 旧消息都取完了
+	// typing 是光标在不在输入框里。
+	typing *ui.Signal[bool]
+	whole  bool // 旧消息都取完了
 	// at 是离开时停在哪，nudge 是回来时还要补滚多少。
 	at    Spot
 	nudge float32
@@ -95,7 +97,7 @@ func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, st
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
 		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil),
-		News: ui.NewSignal(0),
+		News: ui.NewSignal(0), typing: ui.NewSignal(false),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
 	t.Pace, t.lines = ui.NewSignal(pace), ui.NewSignalFunc(t.fill(now), nil)

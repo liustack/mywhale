@@ -34,13 +34,39 @@ func TestStopEndsTheTurnAndSaysWhatWasDone(t *testing.T) {
 		w.Events()
 		w.Must(w.Stop(ctx, id))
 		lines(t, w, id, "user sent: 干活", "whale done: 先看看", "tool done: bash ls = a.txt", "whale done: 再",
-			"tool stopped: bash sleep 100 = Error: tool call aborted", "notice stopped: 已停。停之前做了：bash: ls")
+			"tool stopped: bash sleep 100 = Error: tool call aborted", "notice stopped: 已停 (did bash: ls)")
 		if got := stopping(w, id); len(got) != 2 || !got[0] || got[1] {
 			t.Errorf("stopping went %v, want on and then off", got)
 		}
 		state(t, w, id, engine.Idle)
 		if n := len(w.Dsh.Chat(id)); n != 1 {
 			t.Errorf("dsh got %d messages, want nothing new after the stop", n)
+		}
+	})
+}
+
+// A step that was refused did nothing, so it is not among what was done.
+func TestWhatFailedWasNotDone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		play := func(t *enginetest.Turn) {
+			t.Use("read", `{"file_path":"/a.txt"}`, "一")
+			t.Fault(t.Call("write", `{"file_path":"/b.txt","content":"二"}`), "Error: [sandbox: file access denied under workspace-write mode]")
+			t.Hang()
+		}
+		w.Dsh.Play(id, play)
+		w.Say(id, "写")
+		w.Must(w.Stop(ctx, id))
+		ls := w.Lines(id)
+		if got, want := ls[len(ls)-1], "notice stopped: 已停 (did read: /a.txt)"; got != want {
+			t.Errorf("the chat says %q, want %q", got, want)
+		}
+
+		k := w.StartTask(id, "写", play)
+		w.Must(w.StopTask(ctx, k.ID))
+		ls = w.Lines(id)
+		if got, want := ls[len(ls)-1], "task outcome stopped: 已停 (did read: /a.txt)"; got != want {
+			t.Errorf("the chat says %q, want %q", got, want)
 		}
 	})
 }

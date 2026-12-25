@@ -80,8 +80,8 @@ type Live struct {
 	paths    map[int64]string            // 几号产物在哪
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
-	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
-	leftToLogin atomic.Bool
+	// leftToFix 是你出去登录或下载了，回来还没重试。
+	leftToFix atomic.Bool
 
 	asides map[int64]*talk // 界面正看着的消息串，按挂着的那条消息。归拿着 turn 的人
 	sides  lists[chat.Side]

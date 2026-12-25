@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -176,13 +177,22 @@ func spendingText(s Spending) string {
 			parts = append(parts, "别的")
 			break
 		}
-		parts = append(parts, fmt.Sprintf("%s %d", on.What, on.Tokens))
+		parts = append(parts, on.What+" "+inWan(on.Tokens))
 	}
-	text := fmt.Sprintf("%s到上限了，先停下。用了 %d，上限 %d。花在：%s", what, s.Used, s.Cap, strings.Join(parts, "、"))
+	text := fmt.Sprintf("%s到上限了，先停下。用了 %s token，上限 %s token。花在：%s", what, inWan(s.Used), inWan(s.Cap), strings.Join(parts, "、"))
 	if s.Guessed > 0 {
-		text += fmt.Sprintf("。其中 %d 是估的，停掉和出错的那几次查不到用量", s.Guessed)
+		text += "。其中 " + inWan(s.Guessed) + "是估的，停掉和出错的那几次查不到用量"
 	}
 	return text
+}
+
+// inWan writes a number as the interface does, in units of ten thousand from
+// there on.
+func inWan(n int64) string {
+	if n < 10_000 {
+		return strconv.FormatInt(n, 10)
+	}
+	return strings.TrimSuffix(strconv.FormatFloat(float64(n)/10_000, 'f', 1, 64), ".0") + " 万"
 }
 
 func (c Config) withLimits() Config {
@@ -193,6 +203,10 @@ func (c Config) withLimits() Config {
 }
 
 const settingWorkName = "work_name"
+
+// settingBooksDone says that the last run closed in good order: what its calls
+// cost until then is in the books.
+const settingBooksDone = "books_done"
 
 // WorkName gives the name of the folder that Config.Dir is to have in a place
 // it shares with others. It is made up the first time and kept with the

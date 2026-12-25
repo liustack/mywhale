@@ -369,8 +369,10 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 		if len(all) != 1 || all[0].Title != "二" || all[0].WorkDir != mine {
 			t.Errorf("tasks: %+v", all)
 		}
-		// dsh only finds what is always in view from below the whale's folder.
-		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1", "tasks", "1") {
+		// dsh lets a session write where it runs and in the folders the user
+		// gave, and the whale's own is not among those: running further down,
+		// a task would have to ask for each file there.
+		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1") {
 			t.Errorf("it runs in %s", dir)
 		}
 		contains(t, "the brief", w.Dsh.TaskChat(id)[0].Text, mine, "absolute paths")
@@ -578,7 +580,7 @@ func TestStoppingATask(t *testing.T) {
 		}
 		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskStopped)
-		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停。停之前做了：bash: mv a b")
+		contains(t, "conversation", chat(w, id), "task outcome stopped: 已停 (did bash: mv a b)")
 		w.Must(w.StopTask(ctx, k.ID)) // twice does nothing
 		if n := strings.Count(chat(w, id), "outcome"); n != 1 {
 			t.Errorf("%d outcomes", n)
@@ -822,14 +824,25 @@ func TestATaskSaysHowItWasLeft(t *testing.T) {
 			t.Errorf("told of %+v, why %+v", k, k.Why)
 		}
 		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1_000_000, Task: 1_000_000, Run: 10}))
-		quit := w.StartTask(id, "长的", func(t *enginetest.Turn) { t.Hang() })
+		quit := w.StartTask(id, "长的", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
 		w.Restart()
-		if k := w.TaskNow(quit.ID); k.Why == nil || k.Why.Kind != engine.NoticeQuit {
+		if k := w.TaskNow(quit.ID); k.Why == nil || k.Why.Kind != engine.NoticeQuit || len(k.Why.Did) != 1 {
 			t.Errorf("after quitting, why %+v", k.Why)
 		}
 		w.Must(w.ContinueTask(ctx, quit.ID, 0))
 		if k := w.TaskNow(quit.ID); k.Why != nil {
 			t.Errorf("done, and left because of %+v", k.Why)
+		}
+		crash := w.StartTask(id, "又一件", func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
+		w.Kill()
+		if k := w.TaskNow(crash.ID); k.Why == nil || k.Why.Kind != engine.NoticeCutOff || len(k.Why.Did) != 1 {
+			t.Errorf("after the power went, why %+v", k.Why)
 		}
 	})
 }

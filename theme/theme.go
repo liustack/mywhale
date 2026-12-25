@@ -94,7 +94,7 @@ func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() }
 // CodeFont 是代码内容的字体，全应用只在这里定。别的字都用系统的无衬线字体。
 const CodeFont = "monospace"
 
-// 文字只有这五种。层级先靠颜色，再靠字重，最后才靠字号。
+// 文字只有这五种，加上一页的名字 PageTitle。层级先靠颜色，再靠字重，最后才靠字号。
 var (
 	Title    = s.Of(s.FontSize(Pt(SizeTitle)), s.LineHeight(leadTitle), s.FontWeight(s.Bold), s.TextColor(Label))      // 整页只说一件事时
 	Headline = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(leadLine), s.FontWeight(s.Semibold), s.TextColor(Label))    // 名字、卡片和组的标题
@@ -437,8 +437,25 @@ const (
 	TidyHeight     float32 = 420 // 整理记录最高到哪，再长就滚
 )
 
+// Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
+const Shrunk = 360 * time.Millisecond
+
+// PageTitle 是一页的标题：设置里的一页，右栏里推进来的一页。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
+var PageTitle = s.Of(s.FontSize(Pt(SizePage)), s.LineHeight(leadPage), s.FontWeight(s.Semibold), s.TextColor(Label))
+
+const (
+	SizePage float32 = 15
+	leadPage float32 = 1.075
+)
+
+// CapsuleLine 是胶囊里名字后面那句最宽到哪，再长就截断，不让一句话把胶囊撑成一条。
+const CapsuleLine float32 = 220
+
 // SettingsWide 是正文 text 号时设置窗口多宽，一行放得下的字和标准大小时一样多。
 func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody }
 
 // Parked 是列表里选中的一行，键盘在别处的时候。和窗口退到后面时是同一个灰。
 var Parked = resting
+
+// Veil 是窄窗口里一栏盖上来时，底下的对话暗下去多少。比小窗口后面的 Scrim 浅，看得出退到后面了，字还读得了。
+var Veil = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.24))

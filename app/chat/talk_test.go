@@ -35,12 +35,19 @@ type talk struct {
 // start 打开一头鲸鱼的对话，带输入区。
 func start(t *testing.T, whale int64, history int) *talk {
 	t.Helper()
-	k := &talk{world: fake.New(func() time.Time { return noon }, history), whale: whale}
+	world := fake.New(func() time.Time { return noon }, history)
+	return startOn(t, world, world.Services().Conversations, whale)
+}
+
+// startOn 是 start，对话从 src 来。
+func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int64) *talk {
+	t.Helper()
+	k := &talk{world: world, whale: whale}
 	sv := k.world.Services()
 	k.Tester = ui.NewTesterWith(func() {
 		c := ui.Current()
 		theme.Apply(c)
-		k.thread, _ = chat.NewThread(sv.Conversations, whale, c.Post)
+		k.thread, _ = chat.NewThread(src, whale, c.Post)
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				chat.Timeline(k.thread, &chat.Stage{Peek: &artifacts.Peek{}, Desk: sv.Desk, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
@@ -254,6 +261,40 @@ func TestOlderWordsLoadWithoutMovingWhatYouRead(t *testing.T) {
 		k.Advance(100 * time.Millisecond)
 		if now := k.shown(t); now != was {
 			t.Fatalf("取旧消息时画面动了：%v 变成 %v", was, now)
+		}
+	}
+}
+
+// frozen 里只有这几条。
+type frozen struct {
+	chat.Conversations
+	all []chat.Entry
+}
+
+func (f frozen) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
+	return f.all, chat.Resting, func() {}
+}
+
+func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
+
+// 一串动作说成一句话：没成的不能说成做了，同一个文件不算两个。
+func TestActivitySaysWhatWasReallyDone(t *testing.T) {
+	did := func(verb, object string) chat.Step { return chat.Step{Verb: verb, Object: object} }
+	failed := func(verb, object string) chat.Step {
+		return chat.Step{Verb: verb, Object: object, Failed: true}
+	}
+	for want, steps := range map[string][]chat.Step{
+		"读了 2 个文件，运行了 2 条命令，记了 1 次": {did("读", "a"), did("运行", "ls"), did("读", "b"), did("运行", "ls"), did("读", "a"), did("记", "")},
+		"写 b.txt 没成":          {failed("写", "/a/很深的/文件夹/b.txt")},
+		"写了 1 个文件，写 b.txt 没成": {did("写", "a.txt"), failed("写", "b.txt")},
+		"读了 1 个文件，有 2 步没成":    {failed("写", "b.txt"), did("读", "a.txt"), failed("改", "c.txt")},
+		"跳过了 1 次":             {did("跳过", "写 b.txt")},
+		"写了 1 个文件，交出文件 1 次":   {did("写", "a.txt"), did("交出文件", "a.txt")},
+	} {
+		world := fake.New(func() time.Time { return noon }, 0)
+		k := startOn(t, world, frozen{world.Services().Conversations, []chat.Entry{{ID: 1, Kind: chat.Tool, At: noon, Activity: &chat.Activity{Steps: steps}}}}, fake.Newborn)
+		if !k.HasText(want) {
+			t.Errorf("没说 %q：%q", want, k.Texts())
 		}
 	}
 }

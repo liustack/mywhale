@@ -31,6 +31,7 @@ type Desk struct {
 	ask            struct {
 		whale, to int64
 		turns     []Turn
+		hint      string
 	}
 	fix   *draft
 	known map[int64]*draft // 看过的草稿，按卡片的号记。改过的字在这次开着应用时都还在
@@ -58,11 +59,12 @@ func (d *Desk) Approve(id int64) error {
 }
 
 // Learn 问清从哪句开始、有什么要交代的，再让鲸鱼去写。turns 是到 to 为止你说过的话，新的在前。
-func (d *Desk) Learn(whale, to int64, turns []Turn) {
+// hint 是先替你填上的要点。
+func (d *Desk) Learn(whale, to int64, turns []Turn, hint string) {
 	if len(turns) == 0 {
 		turns = []Turn{{Entry: to}}
 	}
-	d.ask.whale, d.ask.to, d.ask.turns = whale, to, turns
+	d.ask.whale, d.ask.to, d.ask.turns, d.ask.hint = whale, to, turns, hint
 	d.asking.Set(true)
 }
 
@@ -79,7 +81,7 @@ func (d *Desk) askForm(panel ui.Element) {
 	const heading = "把这段做法存成技能"
 	panel.Label(heading)
 	a := d.ask
-	from, hint, improves, wrong := ui.NewSignal(a.turns[0].Entry), ui.NewSignal(""), ui.NewSignal[int64](0), ui.NewSignal("")
+	from, hint, improves, wrong := ui.NewSignal(a.turns[0].Entry), ui.NewSignal(a.hint), ui.NewSignal[int64](0), ui.NewSignal("")
 	all := d.lib.Skills()
 	turn := func(id int64) string {
 		i := slices.IndexFunc(a.turns, func(t Turn) bool { return t.Entry == id })
@@ -100,7 +102,6 @@ func (d *Desk) askForm(panel ui.Element) {
 			return
 		}
 		d.asking.Set(false)
-		ui.Current().AddToast(ui.Toast{Title: "它开始写了", Description: "写好了给你看，你收下才算数"})
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
@@ -178,7 +179,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		kit.Head(kit.Skill, theme.Waiting, title, func() {
 			ui.Show(k.edited, func() { ui.Text("你改过").Style(theme.Note, s.Shrink(0)) })
 		})
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text("什么时候用").Style(theme.Note) }, func() {
 				ui.Text(func() string { return k.text.Get().When }).Style(theme.Body, theme.Passage)
@@ -186,7 +187,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		})
 		if k.improves != 0 { // 改进的看改了哪里，新写的看写成什么样
 			for i, c := range r.Changes {
-				kit.Rule(theme.MD)
+				kit.Rule(theme.Lead)
 				ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) {
 					if i == 0 {
 						c.After = body
@@ -196,18 +197,18 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				})
 			}
 		} else {
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
 			for _, c := range r.Changes[min(1, len(r.Changes)):] {
-				kit.Rule(theme.MD)
+				kit.Rule(theme.Lead)
 				approvals.ChangePart(c, false, still)
 			}
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			kit.EntryCheck(theme.Row, "所有鲸鱼都能用", k.everyone, func() {}, func() { ui.Text("所有鲸鱼都能用").Style(theme.Body, s.Grow(1)) })
 		}
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Foot(func() {
-			kit.Button("改一改…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
+			kit.Button("编辑…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
 			ui.Spacer()
 			kit.Button("不要", kit.Plain, func() { kit.Tell("没成", desk.Deny(r.ID)) })
 			kit.Button("收下", kit.Prominent, func() { kit.Tell("没成", desk.Approve(r.ID)) })
@@ -226,7 +227,7 @@ func ended(text string) string {
 // method 是怎么做，照排好的样子给你看。太长的先收着，点一下全展开。
 func method(body string, still func()) {
 	more := ui.NewSignal(utf8.RuneCountInString(body) <= long)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, theme.Lead)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead))).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), s.Dynamic(func() s.Attr {
 			if more.Get() {
 				return s.Of()
@@ -243,10 +244,10 @@ func method(body string, still func()) {
 }
 
 func (d *Desk) fixForm(panel ui.Element) {
-	const heading = "改一改这个技能"
-	panel.Label(heading)
 	k := d.fix
 	was := k.text.Peek()
+	heading := "编辑「" + was.Title + "」"
+	panel.Label(heading)
 	title, when, body := ui.NewSignal(was.Title), ui.NewSignal(was.When), ui.NewSignal(was.Body)
 	full := func() bool {
 		for _, x := range []*ui.Signal[string]{title, when, body} {
@@ -276,7 +277,7 @@ func (d *Desk) fixForm(panel ui.Element) {
 	})
 	kit.Choices(func() {
 		kit.Button("取消", kit.Plain, func() { d.fixing.Set(false) })
-		kit.Button("存好", kit.Prominent, save).Disabled(func() bool { return !full() })
+		kit.Button("存储", kit.Prominent, save).Disabled(func() bool { return !full() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 }

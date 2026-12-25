@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -40,6 +41,9 @@ type Stage struct {
 	Asides *Asides
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
+	// Keep 把一件做成了的长活的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
+	Keep   func(t *Thread, card int64, k tasks.Task)
+	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Inset 是内容离两边多远，0 是平常的。Paper 是底色，nil 是对话的那张纸。
@@ -211,9 +215,22 @@ func (v *Stage) unproven(t *Thread, l *line) *ui.Signal[[]artifacts.File] {
 
 func (v *Stage) dateline(l *line) {
 	at := l.entry.Peek().At
-	ui.Row().Style(s.Justify(s.Center), s.Padding(theme.LG, 0, theme.LG, 0)).Children(func() {
+	above := theme.LG
+	if v.from != nil && l.prev.Peek() == nil { // 右栏里的一页，头底下已经淡出去一截了
+		above = theme.XS
+	}
+	ui.Row().Style(s.Justify(s.Center), s.Padding(above, 0, theme.LG, 0)).Children(func() {
 		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Note, theme.Figures).Unselectable()
 	})
+}
+
+// hands 是一张长活卡片要用到的。
+func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
+	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat}
+	if v.Keep != nil {
+		h.Keep = func(k tasks.Task) { v.Keep(t, l.id, k) }
+	}
+	return h
 }
 
 func (v *Stage) entry(t *Thread, l *line) {
@@ -227,7 +244,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Card(task.Get, tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look}, l.open, t.still)
+			tasks.Card(task.Get, v.hands(t, l), l.open, t.still)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
@@ -397,8 +414,15 @@ func fileChip(name, detail string) ui.Element {
 func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			kit.Pulse(theme.IconNote.Size, theme.Accent)
-			ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
+			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
+				if stopping {
+					kit.Winding(theme.IconNote.Size, theme.Secondary)
+					ui.Text("正在停").Style(theme.Body, s.TextColor(theme.Secondary))
+					return
+				}
+				kit.Pulse(theme.IconNote.Size, theme.Accent)
+				ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
+			})
 		}).Role(ui.RoleStatus)
 	}, func() {
 		ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
@@ -478,33 +502,59 @@ func failed(a Activity) bool {
 	return false
 }
 
+// files 是对着一个文件做的那几样。
+var files = []string{"读", "改", "写"}
+
+// named 是一步动作的说法。一行里放不下整条路径，文件只说名字，展开了有全的。
+func named(st Step) string {
+	if slices.Contains(files, st.Verb) && filepath.IsAbs(st.Object) {
+		st.Object = filepath.Base(st.Object)
+	}
+	return strings.TrimSpace(st.Verb + " " + st.Object)
+}
+
 // summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
 func summary(a Activity) string {
 	if n := len(a.Steps); a.Running && n > 0 {
-		return "正在" + a.Steps[n-1].Verb + " " + a.Steps[n-1].Object
+		return "正在" + named(a.Steps[n-1])
 	}
+	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。
 	var order []string
-	count := map[string]int{}
+	done, missed := map[string][]string{}, []Step{}
 	for _, st := range a.Steps {
-		if count[st.Verb] == 0 {
+		if st.Failed {
+			missed = append(missed, st)
+			continue
+		}
+		if done[st.Verb] == nil {
 			order = append(order, st.Verb)
 		}
-		count[st.Verb]++
+		done[st.Verb] = append(done[st.Verb], st.Object)
 	}
-	unit := map[string]string{"读": "个文件", "改": "个文件", "写": "个文件", "运行": "条命令"}
 	var parts []string
 	for _, v := range order {
-		if u := unit[v]; u != "" {
-			parts = append(parts, fmt.Sprintf("%s了 %d %s", v, count[v], u))
-		} else {
-			parts = append(parts, fmt.Sprintf("%s了 %d 次", v, count[v]))
+		all := done[v]
+		n, unit := len(all), "次"
+		switch {
+		case slices.Contains(files, v):
+			slices.Sort(all)
+			n, unit = len(slices.Compact(all)), "个文件"
+		case v == ran:
+			unit = "条命令"
 		}
+		if utf8.RuneCountInString(v) <= 2 { // 「交出文件」这样带着东西的，后面接不了「了」
+			v += "了"
+		}
+		parts = append(parts, fmt.Sprintf("%s %d %s", v, n, unit))
 	}
-	out := strings.Join(parts, "，")
-	if failed(a) {
-		out += "，有一步没成"
+	switch len(missed) {
+	case 0:
+	case 1:
+		parts = append(parts, named(missed[0])+" 没成")
+	default:
+		parts = append(parts, fmt.Sprintf("有 %d 步没成", len(missed)))
 	}
-	return out
+	return strings.Join(parts, "，")
 }
 
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。

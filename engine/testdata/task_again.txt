@@ -5,7 +5,7 @@ The job:
 > 把发票归好。
 > 每月一个文件夹
 
-The job is about the folder /a/发票, which you may write to. Commands do not start there but in /w/1/tasks/7, so use absolute paths. Keep what is only for yourself in the latter.
+The job is about the folder /a/发票, which you may write to. Commands start in /w/1, so use absolute paths. Keep what is only for yourself in /w/1/tasks/7.
 
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.

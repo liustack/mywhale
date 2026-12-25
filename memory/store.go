@@ -260,7 +260,7 @@ func fromMillis(ms int64) time.Time {
 	if ms == 0 {
 		return time.Time{}
 	}
-	return time.UnixMilli(ms).UTC()
+	return time.UnixMilli(ms) // as everywhere, in the zone of the user's clock
 }
 
 // txn is one write: the memories it saves are logged in one batch, and the

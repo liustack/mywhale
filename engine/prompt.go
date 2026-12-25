@@ -264,7 +264,8 @@ type TaskBrief struct {
 	ID    int64
 	Title string
 	Brief string
-	Dir   string // its own, where it runs
+	Dir   string // its own, for what it makes
+	Home  string // of the whale, where it runs
 	// Folder is what the job is about, empty for nothing in particular.
 	Folder string
 	// Run says why a routine set it off, empty when none did.
@@ -283,9 +284,9 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	}
 	p("\nThe job:\n%s\n", quoted(b.Brief))
 	if b.Folder == "" {
-		p("\nYour folder is %s. Put what you make there unless the job says otherwise.\n", b.Dir)
+		p("\nYour folder is %s. Put what you make there unless the job says otherwise. Commands do not start there but in %s, so use absolute paths. You may write to both.\n", b.Dir, b.Home)
 	} else {
-		p("\nThe job is about the folder %s, which you may write to. Commands do not start there but in %s, so use absolute paths. Keep what is only for yourself in the latter.\n", b.Folder, b.Dir)
+		p("\nThe job is about the folder %s, which you may write to. Commands start in %s, so use absolute paths. Keep what is only for yourself in %s.\n", b.Folder, b.Home, b.Dir)
 	}
 	p(`
 How it goes:

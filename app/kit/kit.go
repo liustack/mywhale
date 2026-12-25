@@ -281,15 +281,15 @@ func entryIn(lead, fn func()) func() {
 	}
 }
 
-// start 是一行的字此刻从哪起。from 按标准字号给，行首那一块跟着字长，两边的留白不变。
-func start(from float32) func() float32 {
+// Start 是一行的字此刻从哪起。from 按标准字号给，行首那一块跟着字长，两边的留白不变。
+func Start(from float32) func() float32 {
 	lead := max(0, from-theme.MD-theme.SM)
 	return func() float32 { return from + lead*(theme.Ratio()-1) }
 }
 
 // Rule 是卡片和组里分行的线，从 from 起，右边和内容对齐。
 func Rule(from float32) {
-	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(start(from)), s.Background(theme.Separator), s.Shrink(0))
+	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
 
 // Foot 是卡片的按钮行，靠右。
@@ -532,20 +532,28 @@ type SectionMore struct {
 	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。
 	Add     func()
 	AddName string
+	// Empty 是一条都没有时留的那一行，点了也是 Add。空着就整组不出现。
+	Empty string
+	// Few 是先亮出几行，nil 就是 few 行。
+	Few func() int
 }
 
 // SectionWith 同 Section，more 说「全部」去哪、标题右端有没有加号。
 func SectionWith[T any](title string, items func() []T, key func(T) int64, all func(n int) string, more SectionMore, fn func(T)) {
 	n := func() int { return len(items()) }
 	open := ui.NewSignal(false)
+	some := more.Few
+	if some == nil {
+		some = func() int { return few }
+	}
 	unfold := more.All
 	if unfold == nil {
 		unfold = func() { open.Set(true) }
 	}
 	shown := ui.NewMemoFunc(func() []row[T] {
 		list := items()
-		if !open.Get() && len(list) > few {
-			list = list[:few]
+		if !open.Get() {
+			list = list[:min(len(list), some())]
 		}
 		out := make([]row[T], len(list))
 		for i, v := range list {
@@ -553,11 +561,11 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 		}
 		return out
 	}, nil)
-	ui.Show(func() bool { return n() > 0 }, func() {
+	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
 				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
-				ui.Show(func() bool { return open.Get() && n() > few }, func() { Button("收起", Quiet, func() { open.Set(false) }) })
+				ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button("收起", Quiet, func() { open.Set(false) }) })
 				if more.Add != nil {
 					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.XS, -theme.XS, -theme.XS, 0))
 				}
@@ -571,12 +579,16 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 						fn(r.v)
 					})
 				})
-				ui.Show(func() bool { return !open.Get() && n() > few }, func() {
+				ui.Show(func() bool { return n() == 0 }, func() {
+					Line(more.Empty, theme.Row, more.Add, func() { ui.Text(more.Empty).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
+				})
+				ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
 					Rule(theme.MD)
-					Line(all(ui.Untrack(n)), theme.Row, unfold, func() {
-						ui.Text(func() string { return all(n()) }).Style(theme.Body, theme.OneLine, s.Grow(1))
+					said := func() string { return all(n()) }
+					Line("", theme.Row, unfold, func() {
+						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
 						Icon("chevron.right", theme.IconTick, theme.Tertiary)
-					})
+					}).Label(said)
 				})
 			})
 		})

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -26,13 +27,19 @@ const (
 	workLeaf           // 一件长活里的对话
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
+	bookLeaf           // 它记住的
+	skillLeaf          // 它的技能
+	toolLeaf           // 它的连接器
 )
 
 // leaf 是推进来的一页是什么。
 type leaf struct {
 	kind leafKind
 	id   int64
+	back bool // 从右栏里点进来的，关掉它是退回去
 }
+
+func (l leaf) is(kind leafKind, id int64) bool { return l.kind == kind && l.id == id }
 
 // sheaf 是右栏里推进来的那一页，和开它关它要记着的。
 type sheaf struct {
@@ -51,6 +58,9 @@ func newSheaf() sheaf {
 	return sheaf{want: ui.NewSignal(leaf{}), drawn: ui.NewSignal(leaf{}), aside: ui.NewSignal(false), kept: map[int64]leaf{}, talks: map[int64]*chat.Thread{}}
 }
 
+// into 从右栏里推进来一页，它左上角是退回去的箭头。
+func (w *Window) into(kind leafKind, id int64) { w.turn(leaf{kind, id, true}) }
+
 // turn 推进来一页。
 func (w *Window) turn(l leaf) {
 	if !ui.Untrack(w.sides[1].fits) {
@@ -60,7 +70,7 @@ func (w *Window) turn(l leaf) {
 		w.over.Set(true)
 	}
 	if w.leaf.want.Peek() == (leaf{}) && ui.Untrack(w.sides[1].away) {
-		w.leaf.aside.Set(!w.right.Peek() && ui.Untrack(w.beside) >= theme.InspectorLeast)
+		w.leaf.aside.Set(!w.right.Peek() && ui.Untrack(w.spare) >= theme.InspectorLeast)
 	}
 	w.leaf.want.Set(l)
 }
@@ -94,6 +104,15 @@ func (w *Window) talking() *chat.Thread {
 	return w.threadOf(w.whale.Get())
 }
 
+// typing 是光标在主对话或者开着的那一串的输入框里。这时候按数字打出来的是字，选不了选项。
+func (w *Window) typing() bool {
+	if w.at.Get() == 0 {
+		return false
+	}
+	l := w.leaf.want.Get()
+	return w.threadOf(w.whale.Get()).Typing() || l.kind == asideLeaf && w.asideOf(w.whale.Get(), l.id).Typing()
+}
+
 // asideOf 是一条消息下面的串。写了一半的话在这次开着应用的时候都还在。
 func (w *Window) asideOf(whale, root int64) *chat.Thread {
 	if t := w.leaf.talks[root]; t != nil {
@@ -105,40 +124,41 @@ func (w *Window) asideOf(whale, root int64) *chat.Thread {
 	return t
 }
 
-// beside 是对话的正文居中以后，两边各空着多少，不算正文自己的留白。
-func (w *Window) beside() float32 {
-	free := w.c.Size().Get().Width
-	if l := w.sides[0]; l.open.Get() && l.fits() {
-		free -= l.width()
-	}
-	if w.right.Get() || !w.leaf.aside.Get() && w.leaf.drawn.Get() != (leaf{}) {
-		free -= w.sides[1].base()
-	}
-	return (free - theme.Column*w.c.Theme().FontSize/theme.SizeBody - 2*theme.LG) / 2
+// spare 是右栏收着、对话居中的时候，它两边各空着多少。正文自己的留白不算空。
+func (w *Window) spare() float32 {
+	return max((w.c.Size().Get().Width-w.sides[0].room()-theme.Column*w.Text.Get()/theme.SizeBody-2*theme.LG)/2, 0)
 }
 
-// pageWidth 是推进来的一页多宽。平常和详情一样宽，对话两边有空就占一点空的，不挤对话。
+// yield 是右栏开到 wide 那么宽时，对话的中线要往左挪多少。旁边空得下就不挪，不够多少才挪多少，
+// 挪到顶了还不够，对话才变窄。
+func (w *Window) yield(wide float32) float32 {
+	return min(max(wide-w.spare(), 0), wide/2)
+}
+
+// pageWidth 是推进来的一页多宽。平常和详情一样宽，对话旁边空得下就占空着的，不挤对话。
 func (w *Window) pageWidth() float32 {
-	base, room := w.sides[1].base(), w.beside()
-	if !w.sides[1].fits() {
-		return base
+	base, room := w.sides[1].base(), float32(math.Floor(float64(w.spare())))
+	switch {
+	case !w.sides[1].fits():
+	case room >= base:
+		return max(base, min(room, theme.PageWidth))
+	case w.leaf.aside.Get() && room >= theme.InspectorLeast:
+		return room
 	}
-	if w.leaf.aside.Get() && room >= theme.InspectorLeast {
-		return float32(math.Floor(float64(min(room, theme.PageWidth))))
-	}
-	return float32(math.Floor(float64(max(base, min(base+max(room, 0), theme.PageWidth)))))
+	return base
 }
 
-// lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在原来的中线上。
+// lean 是右栏占掉的地方里，有多少不该让对话跟着挪：正文左边垫上同样宽，它就停在该在的中线上。
 func (w *Window) lean() float32 {
 	right := w.sides[1]
-	if !right.fits() || w.leaf.drawn.Get() == (leaf{}) {
+	if !right.fits() {
 		return 0
 	}
-	if w.leaf.aside.Get() {
-		return min(right.room(), max(w.beside(), 0))
+	room, wide := right.room(), right.width()
+	if w.leaf.aside.Get() { // 就为了不动对话才开在空处的
+		return room - right.whole(2*w.yield(room))
 	}
-	return max(right.room()-right.base(), 0)
+	return room - right.whole(2*w.yield(wide)*room/wide)
 }
 
 // binds 让画着的那一页跟着该开的走：打开当场换上，关掉的等它滑出去再撤。
@@ -200,19 +220,45 @@ func (w *Window) column() {
 				w.chorePage(l.id, paper)
 			case filesLeaf:
 				w.filesPage(paper)
+			case bookLeaf:
+				w.bookPage(l.id, paper)
+			case skillLeaf:
+				w.skillPage(paper)
+			case toolLeaf:
+				w.toolPage(paper)
 			}
 		})
 	})
 	w.leaf.el = el
 }
 
-// lid 是推进来的一页的头：左边是什么，右端关掉它。和工具栏一样高，一条中线。
-func (w *Window) lid(title func() string, shut string, paper func() s.Color) {
+// lid 是推进来的一页的头：这样东西叫什么，怎么离开这一页，act 是右端能做的事，可以没有。
+// 从右栏里点进来的，左上角一个箭头退回去。从对话里直接打开的，底下没有上一层，右端一个叉关掉它。
+func (w *Window) lid(title func() string, shut string, paper func() s.Color, act func()) {
 	kit.EdgeOn(func() float32 { return theme.BarHeight }, false, paper)
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.SM, 0, theme.PanelInset), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		ui.Text(title).Tooltip(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), kit.Recede()).Role(ui.RoleHeading)
-		b := kit.IconButton("xmark", shut, func() { w.shut() }).Style(kit.Recede())
-		b.Tooltip(shut + " " + ui.ShortcutText(0, ui.KeyEscape))
+	esc, l, lead := " "+ui.ShortcutText(0, ui.KeyEscape), w.leaf.drawn.Peek(), theme.PanelInset+theme.MD
+	back := l.back
+	switch { // 名字和底下的字一条线：底下是组的从组里的字起，是对话的从话起
+	case back:
+		lead = theme.PanelInset - theme.SM
+	case l.kind == asideLeaf, l.kind == workLeaf:
+		lead = theme.PanelInset
+	}
+	end := theme.SM
+	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
+		end = theme.PanelInset
+	}
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, end, 0, lead), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
+		if back {
+			kit.IconButton("chevron.left", "返回", func() { w.shut() }).Tooltip("返回" + esc)
+		}
+		ui.Text(title).Tooltip(title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+		if act != nil {
+			act()
+		}
+		if !back {
+			kit.IconButton("xmark", shut, func() { w.shut() }).Tooltip(shut + esc)
+		}
 	})
 }
 
@@ -223,9 +269,10 @@ func (w *Window) asidePage(root int64, paper func() s.Color) {
 	v := w.stage.Beside(theme.Composer+theme.LG, theme.PanelInset, paper)
 	v.Desk, v.Learn = deskThen{w.drafts, t.Focus}, w.learn
 	w.seeing(whale, root)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串").Children(func() {
+	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串")
+	w.catches(page, func() *chat.Thread { return t }, func() string { return "放开就放进这一串" }, func() {
 		w.talkIn(t, v, func() float32 { return 0 }, nil)
-		w.lid(func() string { return "消息串" }, "关掉这一串", paper)
+		w.lid(func() string { return cmp.Or(w.said1(whale, root), "消息串") }, "关掉这一串", paper, nil)
 	})
 }
 
@@ -253,7 +300,7 @@ func (w *Window) workPage(task int64, paper func() s.Color) {
 	v := w.stage.Beside(0, theme.PanelInset, paper)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("长活里的对话：" + k.Title).Children(func() {
 		ui.Show(t.Empty, func() { kit.Blank(kit.Task, "它还没动手", "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
-		w.lid(func() string { return k.Title }, "关掉这段对话", paper)
+		w.lid(func() string { return k.Title }, "关掉这段对话", paper, nil)
 	})
 }
 
@@ -265,14 +312,16 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 			k, _ := w.sv.Tasks.Task(task)
 			w.show(whale, 0, k.Card)
 		}, func(entry int64) { w.show(whale, w.where(whale, entry), entry) })
-		w.lid(func() string { return "例行任务" }, "关掉这件例行任务", paper)
+		w.lid(w.chores.Name(whale, id), "关掉这件例行任务", paper, func() {
+			kit.SmallButton("编辑…", func() { w.chores.EditOf(whale, id) })
+		})
 	})
 	there := func() bool {
 		return slices.ContainsFunc(w.sv.Routines.Routines(whale), func(r routines.Routine) bool { return r.ID == id })
 	}
 	ui.OnCleanup(w.sv.Routines.Watch(func() { // 删掉了就关上
 		w.c.Post(func() {
-			if w.leaf.want.Peek() == (leaf{choreLeaf, id}) && !there() {
+			if w.leaf.want.Peek().is(choreLeaf, id) && !there() {
 				w.shut()
 			}
 		})
@@ -283,7 +332,7 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 func (w *Window) filesPage(paper func() s.Color) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("全部产物").Children(func() {
 		artifacts.Page(w.whale.Peek(), w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() float32 { return theme.BarHeight })
-		w.lid(func() string { return "产物" }, "关掉产物", paper)
+		w.lid(func() string { return "产物" }, "关掉产物", paper, nil)
 	})
 }
 
@@ -301,10 +350,13 @@ func (w *Window) where(whale, entry int64) int64 {
 }
 
 // learn 从一条往回找你说过的话，问清楚再让鲸鱼写成技能。
-func (w *Window) learn(t *chat.Thread, entry int64) {
+func (w *Window) learn(t *chat.Thread, entry int64) { w.learnAs(t, entry, "") }
+
+// learnAs 同 learn，hint 是先替你填上的要点。
+func (w *Window) learnAs(t *chat.Thread, entry int64, hint string) {
 	var turns []drafting.Turn
 	for _, e := range t.Turns(entry, 8) {
 		turns = append(turns, drafting.Turn{Entry: e.ID, Text: e.Text})
 	}
-	w.drafts.Learn(t.Whale, entry, turns)
+	w.drafts.Learn(t.Whale, entry, turns, hint)
 }

@@ -31,31 +31,31 @@ func RequestPart(r Request, desk Desk, still func()) {
 func request(r Request, desk Desk, still func()) {
 	kit.Head(sign(r), theme.Waiting, r.Title, func() { where(r.Dir) })
 	if r.Why != "" {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
 	}
 	if r.Opaque {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text("看不到它具体要做什么").Style(theme.Body) },
 				func() { ui.Text("拿不准就拒绝，再问它打算做什么。").Style(theme.Note) })
 		})
 	}
 	for i := range r.Changes {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		change(r.Changes[i], i == 0 && small(r.Changes[i]), still)
 	}
 	for _, cmd := range r.Commands {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)).AccessHidden(true) },
 			func() { ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
 	}
 	if r.Raw != "" {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
 			func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
 	}
-	kit.Rule(theme.MD)
+	kit.Rule(theme.Lead)
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。要删东西的写成红字。
 		yes := kit.Prominent
@@ -152,7 +152,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
 		kit.RingInside(ui.ButtonBase().Label("展开"+what).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).
 			Children(func() {
-				ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
 				ui.Text(what).Style(theme.Note, theme.Figures)
 			})
 	})

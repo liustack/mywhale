@@ -1,0 +1,88 @@
+package app
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/tasks"
+)
+
+// 搜索里除了鲸鱼、说过的话和命令，还找得到的东西。每一样最多列几条，多了就该再多打几个字。
+const jumpEach = 4
+
+// things 是文件、长活和例行任务里提到 q 的。文件点了就打开，另外两样去看它。
+func (w *Window) things(q string) []spot {
+	now := w.sv.Now()
+	var files, works, chores []spot
+	add := func(to *[]spot, sp spot, at time.Time) {
+		if len(*to) < jumpEach {
+			if when := kit.When(at, now); when != "" {
+				sp.detail += " · " + when
+			}
+			sp.said = true
+			*to = append(*to, sp)
+		}
+	}
+	for _, k := range w.Roster.All.Get() {
+		for _, f := range w.sv.Artifacts.Search(k.ID, q) {
+			add(&files, spot{id: "file-" + kit.Count1(int(f.ID)), icon: chat.FileIcon(f.Name), title: f.Name, detail: k.Name,
+				do: func() { artifacts.Open(f, w.sv.Artifacts) }}, f.At)
+		}
+		for _, t := range w.sv.Tasks.Tasks(k.ID) {
+			if hit(q, t.Title) {
+				add(&works, spot{id: "task-" + kit.Count1(int(t.ID)), icon: kit.Task, title: t.Title, detail: k.Name + " · " + t.Word(), do: func() { w.toTask(t) }}, time.Time{})
+			}
+		}
+		for _, r := range w.sv.Routines.Routines(k.ID) {
+			if hit(q, r.Title, r.Spec.Prompt) {
+				add(&chores, spot{id: "chore-" + kit.Count1(int(r.ID)), icon: kit.Routine, title: r.Title, detail: k.Name + " · " + r.When, do: func() {
+					w.Go(k.ID)
+					w.turn(leaf{kind: choreLeaf, id: r.ID})
+				}}, time.Time{})
+			}
+		}
+	}
+	return slices.Concat(files, works, chores)
+}
+
+// known 是技能和记忆里提到 q 的。技能去设置里看，记忆去记着它的那头鲸鱼那里。
+func (w *Window) known(q string) []spot {
+	var out, facts []spot
+	if w.Settings != nil {
+		for _, k := range w.sv.Skills.Search(q) {
+			if len(out) == jumpEach {
+				break
+			}
+			out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Title, detail: k.When, do: func() { w.visit(PaneSkills, k.ID) }})
+		}
+	}
+	seen := map[int64]bool{} // 我的资料每头鲸鱼都有一份，只列一次
+	for _, k := range w.Roster.All.Get() {
+		for _, m := range w.sv.Memories.Memories(k.ID) {
+			if len(facts) == jumpEach || seen[m.ID] || !hit(q, m.Text, m.Source) {
+				continue
+			}
+			seen[m.ID] = true
+			facts = append(facts, spot{id: "memory-" + kit.Count1(int(m.ID)), icon: kit.Memory, title: around(m.Text, q), detail: k.Name, said: true, do: func() {
+				w.Go(k.ID)
+				w.turn(leaf{kind: bookLeaf, id: m.ID})
+			}})
+		}
+	}
+	return append(out, facts...)
+}
+
+// hit 报告几段字里有没有提到 q，不分大小写。
+func hit(q string, in ...string) bool {
+	return strings.Contains(strings.ToLower(strings.Join(in, "\n")), strings.ToLower(q))
+}
+
+// toTask 去一件长活在对话里的那张卡片。
+func (w *Window) toTask(t tasks.Task) {
+	w.show(t.Whale, 0, cmp.Or(t.Card, w.threadOf(t.Whale).EntryOf(t.ID)))
+}

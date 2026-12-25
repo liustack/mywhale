@@ -20,6 +20,8 @@ type Roster struct {
 	// Need 说一头鲸鱼在等你做什么，空着就是没在等。Stuck 说挡住它的是什么。
 	Need  func(id int64) string
 	Stuck func(Whale) string
+	// Doubt 说它最新那句「做完了」里有什么没核对上，空着就是没有。
+	Doubt func(Whale) string
 	// Leaving 是正在删的那几头，删完才从列表里走。
 	Leaving *ui.Signal[map[int64]bool]
 }
@@ -60,16 +62,21 @@ func (r *Roster) under(k Whale) (line string, stuck bool) {
 		return r.Need(k.ID), false
 	case k.State == Blocked:
 		return r.Stuck(k), true
+	case !k.State.Busy() && r.Doubt(k) != "":
+		return r.Doubt(k), false
 	}
 	return k.Line(), false
 }
+
+// Under 是一头鲸鱼此刻的一句话。左栏、胶囊、搜索说的都是它。
+func (r *Roster) Under(k Whale) string { line, _ := r.under(k); return line }
 
 // Busy 报告它是不是正在想或正在干活。
 func (st State) Busy() bool { return st == Thinking || st == Working }
 
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
-	Rename func(Whale)
+	Edit   func(Whale)
 	Delete func(Whale)
 }
 
@@ -87,13 +94,14 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		k := ui.NewMemo(func() Whale { return r.Find(id) })
 		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
 		r.row(k, row)
-	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).MoveAnimation(theme.Slide).
+	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
-		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Justify(s.Center))).
+		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label("鲸鱼")
 	list.AlwaysBounce()
-	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
+	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
 }
 
@@ -157,11 +165,12 @@ func (r *Roster) Looks() []Look {
 }
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
-// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行字和圆点都反白。
+// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行，键盘在这一列时是强调色底，
+// 字和圆点都反白，键盘在别处时是灰底，字照旧。
 func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	ink := func(usual s.Color) func() s.Color {
 		return func() s.Color {
-			if at.Selected() {
+			if at.Focused() {
 				return theme.OnAccent
 			}
 			return usual
@@ -169,7 +178,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 	}
 	stuck := ui.NewMemo(func() bool { _, bad := r.under(k.Get()); return bad })
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Opacity(func() float32 {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(at.Selected, at.Focused)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
@@ -181,7 +190,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return k.Get().Name }).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
-				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Selected()} }, func(on [2]bool) {
+				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, at.Focused()} }, func(on [2]bool) {
 					if on[0] {
 						kit.Icon("pin.fill", theme.IconTick, ui.Untrack(ink(theme.Tertiary)))
 					}
@@ -192,7 +201,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow) {
 			// 没有近况的不留空行，名字居中。
 			ui.Show(func() bool { line, _ := r.under(k.Get()); return line != "" || dot(k.Get()) != none }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Selected()} }, func(on [2]bool) {
+					ui.DynamicOn(func() [2]bool { return [2]bool{stuck.Get(), at.Focused()} }, func(on [2]bool) {
 						if on[0] {
 							kit.Icon("exclamationmark.circle.fill", theme.IconNote, ui.Untrack(ink(theme.Bad)))
 						}
@@ -274,7 +283,7 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if can(1) {
 		m.Item("往下挪").Icon(kit.MenuIcon("arrow.down")).OnClick(func() { r.Move(k.ID, 1) })
 	}
-	m.Item("改名…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Rename(k) })
+	m.Item("名字和职责…").Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
 		m.Item("删掉" + k.Name + "…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })

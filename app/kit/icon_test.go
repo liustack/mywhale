@@ -21,7 +21,7 @@ var (
 		"概念": {kit.Inbox, kit.Task, kit.Memory, kit.HandOut, kit.HandIn, kit.Routine, kit.Artifact, kit.Thread, kit.Skill, kit.Plug, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "curlybraces", "ellipsis"},
 		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "sidebar.right", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document", "arrow.clockwise", "minus.circle"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
-		"结果": {"checkmark", "questionmark", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "pin.fill", "clock"},
+		"结果": {"checkmark", "exclamationmark.circle", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "pin.fill", "clock"},
 		"标记": {kit.Fault, kit.Proved, "questionmark.bubble.fill", "pencil.circle.fill", "apple.terminal.circle.fill", "eye.slash.circle.fill", "book.closed.circle.fill", "list.bullet.circle.fill", "bubble.left.and.bubble.right.fill"},
 		"方块": {"gear", "bell.badge.fill", "chart.bar.fill", "book.closed.fill", "powerplug.fill", "globe", "cursorarrow", "folder.fill"},
 		"整页": {"square.and.arrow.down", "trash"},

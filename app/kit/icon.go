@@ -19,7 +19,7 @@ const (
 	Routine  = "repeat"
 	Artifact = "shippingbox"
 	Thread   = "bubble.left.and.bubble.right"
-	Skill    = "wand.and.stars"
+	Skill    = "book.closed"
 	Plug     = "powerplug"
 	HandOut  = "arrowshape.turn.up.right"
 	HandIn   = "arrowshape.turn.up.left"

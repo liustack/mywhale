@@ -3,7 +3,6 @@ package tasks
 import (
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -55,20 +54,25 @@ func Mark(p Phase) (icon string, ink s.Color) {
 	return kit.Task, theme.Secondary
 }
 
-// Meta 是停在哪一步、花了多久、花了多少。估的那部分单说，不混在账里。
+// Word 是这件长活走到哪了，正在停的先说正在停。
+func (t Task) Word() string {
+	if t.Stopping {
+		return "正在停"
+	}
+	return Word(t.Phase)
+}
+
+// Meta 是花了多久。还在花的，快到上限了也说一声。
 func Meta(t Task, now time.Time) string {
 	end := t.Ended
 	if end.IsZero() {
 		end = now
 	}
-	cost := kit.Tokens(t.Spent)
-	if t.Guessed > 0 {
-		cost += "（" + strings.TrimSuffix(kit.Tokens(t.Guessed), " token") + "是估的）"
+	out := kit.Span(end.Sub(t.Started))
+	if used := kit.Used(t.Spent, t.Limit); used != "" && !t.Phase.Over() {
+		out += " · " + used
 	}
-	if t.Limit > 0 && !t.Phase.Over() {
-		cost += "，上限 " + kit.Tokens(t.Limit)
-	}
-	return kit.Span(end.Sub(t.Started)) + " · " + cost
+	return out
 }
 
 // Hands 是卡片要用到的：看哪、交给谁。
@@ -79,6 +83,11 @@ type Hands struct {
 	Now     func() time.Time
 	// Look 打开长活里的那段对话，nil 就没有这个入口。
 	Look func(id int64)
+	// Say 替你跟它说一句，没说出去返回 false。Give 把一句话写进输入框，等你加上东西再发。
+	// Keep 把它的做法存成技能，Repeat 把它做成例行任务。nil 就没有要它们的那几颗按钮。
+	Say          func(words string) bool
+	Give         func(words string)
+	Keep, Repeat func(t Task)
 }
 
 // shape 是卡片的三种样子：还没完的，核对过收成一行的，别的完了的。
@@ -117,7 +126,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 					ui.Text(Meta(t, h.Now())).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
 					kit.Chevron(open.Get)
 				}).Expanded(open)
-				ui.Show(open, func() { proofs(t); past(t, h) })
+				ui.Show(open, func() { proofs(t); past(t, h); keep(t, h) })
 			case over:
 				ui.DynamicOn(func() Phase { return now.Get().Phase }, func(Phase) { ended(ui.Untrack(now.Get), h) })
 			}
@@ -126,7 +135,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 	c.Role(ui.RoleGroup).Label(func() string { return "长活：" + now.Get().Title + "，" + Word(now.Get().Phase) })
 }
 
-// head 是卡片头上的两行：名字，停在哪一步、花了多少。
+// head 是卡片头上的两行：名字，停在哪一步、花了多久。
 func head(task func() Task, h Hands, right func()) {
 	mark := func() string { icon, _ := Mark(task().Phase); return icon }
 	kit.Entry(theme.RowTall, func() {
@@ -141,7 +150,7 @@ func head(task func() Task, h Hands, right func()) {
 		kit.Two(func() {
 			ui.Text(func() string { return task().Title }).Style(theme.Headline, s.MaxLines(3)).Role(ui.RoleHeading)
 		}, func() {
-			ui.Text(func() string { t := task(); return Word(t.Phase) + " · " + Meta(t, h.Now()) }).Style(theme.Note, theme.Figures, s.MaxLines(2))
+			ui.Text(func() string { t := task(); return t.Word() + " · " + Meta(t, h.Now()) }).Style(theme.Note, theme.Figures, s.MaxLines(2))
 		})
 		right()
 	})
@@ -162,11 +171,11 @@ func ongoing(task func() Task, h Hands, still func()) {
 				if again {
 					name = "再停一次"
 				}
-				kit.IconButton("stop.fill", name, stop)
+				kit.StopButton(name, stop)
 			})
 		})
 	})
-	kit.Rule(theme.MD)
+	kit.Rule(theme.Lead)
 	doing := func() string {
 		switch t := task(); {
 		case len(t.Left) > 0:
@@ -174,7 +183,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 		case t.Stopping:
 			return "正在停"
 		case t.Phase != Running: // 头上写着在等你，这里不再说一遍
-			return "看它做到哪了"
+			return look
 		case t.Doing != "":
 			return t.Doing
 		default:
@@ -188,16 +197,18 @@ func ongoing(task func() Task, h Hands, still func()) {
 				kit.Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
 			case on[1]:
 				kit.Pulse(theme.IconNote.Size, theme.Accent)
+			case !ui.Untrack(stopping):
+				kit.Icon("text.bubble", theme.IconBar, theme.Secondary)
 			}
 		})
 	}
 	words := func() {
-		ui.Text(doing).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+		ui.Text(doing).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 	}
 	if h.Look == nil {
 		kit.Entry(theme.Row, lead, words)
 	} else {
-		kit.EntryButton(theme.Row, "看它在做什么", func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
+		kit.EntryButton(theme.Row, look, func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
 			words()
 			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 		}).Description(doing)
@@ -212,7 +223,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	// 定完的那一件收起来，下面的顶上来。
 	part := func(fn func()) {
 		ui.Column().Style(s.Width(s.Fill), s.Overflow(s.Clip), ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true))).Children(func() {
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			fn()
 		})
 	}
@@ -232,9 +243,14 @@ func ended(t Task, h Hands) {
 	proofs(t)
 	done(t)
 	past(t, h)
-	if t.Phase == Interrupted {
-		kit.Rule(theme.MD)
+	switch t.Phase {
+	case Interrupted:
+		kit.Rule(theme.Lead)
 		resume(t, h)
+	case Failed:
+		again(t, h)
+	case Claimed:
+		recheck(t, h)
 	}
 }
 
@@ -243,7 +259,7 @@ func done(t Task) {
 	if t.Phase != Stopped && t.Phase != Interrupted {
 		return
 	}
-	kit.Rule(theme.MD)
+	kit.Rule(theme.Lead)
 	kit.Entry(theme.Row, func() {}, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
 			if len(t.Did) == 0 {
@@ -258,14 +274,17 @@ func done(t Task) {
 	})
 }
 
-// past 是看它怎么一步步做的入口。
+// look 是看它怎么一步步做的入口叫什么，做着的、做完的都叫这个。
+const look = "看经过"
+
+// past 是那个入口。
 func past(t Task, h Hands) {
 	if h.Look == nil {
 		return
 	}
-	kit.Rule(theme.MD)
-	kit.EntryButton(theme.Row, "看经过", func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
-		ui.Text("看经过").Style(theme.Body, theme.OneLine, s.Grow(1))
+	kit.Rule(theme.Lead)
+	kit.EntryButton(theme.Row, look, func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
+		ui.Text(look).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 	})
 }
@@ -284,7 +303,7 @@ func resume(t Task, h Hands) {
 		kit.Entry(theme.Row, func() { kit.Icon("info.circle.fill", theme.IconBar, theme.Secondary) }, func() {
 			ui.Text("它不记得做到哪了，接着做会从头看起").Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
 		})
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 	}
 	kit.Foot(func() {
 		kit.Button("不做了", kit.Plain, func() { kit.Tell("没成", h.Board.Stop(t.ID)) })
@@ -294,8 +313,13 @@ func resume(t Task, h Hands) {
 				return
 			}
 			kit.MenuButton("放宽上限", kit.Prominent, func(m *ui.Menu) {
-				for _, limit := range Wider(t) {
-					m.Item("放宽到 " + kit.Tokens(limit)).OnClick(func() { go1(limit) })
+				var last int64
+				for i, limit := range Wider(t) {
+					if limit == last { // 花得很少的时候，几档凑成同一个整数
+						continue
+					}
+					last = limit
+					m.Item("放宽到 " + kit.Tokens(limit) + "，" + times[i]).OnClick(func() { go1(limit) })
 				}
 			})
 		})
@@ -311,27 +335,27 @@ func Wider(t Task) []int64 {
 	}
 	var out []int64
 	for _, by := range []int64{15, 20, 30, 50} {
-		v := (base*by/10 + unit - 1) / unit * unit
-		if len(out) == 0 || v > out[len(out)-1] {
-			out = append(out, v)
-		}
+		out = append(out, (base*by/10+unit-1)/unit*unit)
 	}
 	return out
 }
 
+// times 是 Wider 的几档，各是已经花掉的几倍。
+var times = [...]string{"多一半", "多一倍", "多两倍", "多四倍"}
+
 // proofs 是它交的话和证据。
 func proofs(t Task) {
 	if t.Summary != "" {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(t.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 	}
 	for _, e := range t.Evidence {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		proof(e)
 	}
 }
 
-// proof 是一条证据。核对过的打勾，没核对上的明说。
+// proof 是一条证据。核对过的打勾，没核对上的写出来。
 func proof(e Evidence) {
 	icon := map[string]string{"command": "terminal", "link": "link"}[e.Kind]
 	if icon == "" {
@@ -351,7 +375,10 @@ func proof(e Evidence) {
 		if e.Verified {
 			kit.Icon("checkmark", theme.IconBar, theme.Good)
 		} else {
-			kit.Icon("questionmark", theme.IconBar, theme.Secondary)
+			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
+				kit.Icon("exclamationmark.circle", theme.IconNote, theme.Secondary)
+				ui.Text("没核对上").Style(theme.Note, theme.OneLine)
+			})
 		}
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {

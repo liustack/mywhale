@@ -20,20 +20,41 @@ type Desk struct {
 	PickFolder func() string
 	// Made 在新建了一件以后叫。
 	Made func(r Routine)
+	// Usual 是没单独定过的一次最多花多少，Typical 是最近一周一件长活大约花多少，0 都是不知道。
+	Usual, Typical func() int64
 
 	open, asking *ui.Signal[bool]
 	whale        int64
 	now          Routine // 正在编辑或者要删的，零值是新建
+	raise        bool    // 打开编辑时先把上限往上调一档
 }
 
 // NewDesk 做一个。
 func NewDesk(book Book, now func() time.Time) *Desk {
-	return &Desk{Book: book, Now: now, Made: func(Routine) {}, open: ui.NewSignal(false), asking: ui.NewSignal(false)}
+	none := func() int64 { return 0 }
+	return &Desk{Book: book, Now: now, Made: func(Routine) {}, Usual: none, Typical: none, open: ui.NewSignal(false), asking: ui.NewSignal(false)}
 }
 
-// New 新建一件，Edit 改一件，Remove 先问一句再删。
-func (d *Desk) New(whale int64) { d.whale, d.now = whale, Routine{}; d.open.Set(true) }
-func (d *Desk) Edit(r Routine)  { d.whale, d.now = r.Whale, r; d.open.Set(true) }
+// New 新建一件，Edit 改一件，Raise 改一件，上限已经往上调了一档，Remove 先问一句再删。
+func (d *Desk) New(whale int64) { d.start(Routine{Whale: whale}, false) }
+func (d *Desk) Edit(r Routine)  { d.start(r, false) }
+func (d *Desk) Raise(r Routine) { d.start(r, true) }
+
+// Like 新建一件，先照 s 填好，你改过再建。
+func (d *Desk) Like(whale int64, s Spec) { d.start(Routine{Whale: whale, Spec: s}, false) }
+
+// EditOf 同 Edit，只知道是哪一件的时候用。已经不在了就什么都不做。
+func (d *Desk) EditOf(whale, id int64) {
+	if r := find(d.Book.Routines(whale), id); r.ID != 0 {
+		d.Edit(r)
+	}
+}
+
+func (d *Desk) start(r Routine, raise bool) {
+	d.whale, d.now, d.raise = r.Whale, r, raise
+	d.open.Set(true)
+}
+
 func (d *Desk) Remove(r Routine) {
 	d.now = r
 	d.asking.Set(true)
@@ -49,8 +70,7 @@ func (d *Desk) Dialogs() {
 		r := d.now
 		title := "删掉「" + r.Title + "」？"
 		panel.Role(ui.RoleAlertDialog).Label(title)
-		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
-			ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
+		kit.Aside(func() { kit.Icon("clock", theme.IconHero, theme.Secondary) }, title, func() {
 			ui.Text("每次的记录会一起删掉，收不回来。正在做的那次接着做完。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
 		kit.Choices(func() {
@@ -70,14 +90,23 @@ func (d *Desk) form(panel ui.Element) {
 	was, fresh := d.now, d.now.ID == 0
 	heading, verb := "新例行任务", "创建"
 	if !fresh {
-		heading, verb = "编辑例行任务", "存好"
+		heading, verb = "编辑「"+was.Title+"」", "存储"
 	}
 	panel.Label(heading)
 	p := PlanOf(was.Spec.Trigger, d.Now())
 	title, prompt, wrong := ui.NewSignal(was.Spec.Title), ui.NewSignal(was.Spec.Prompt), ui.NewSignal("")
 	rhythm, at, days := ui.NewSignal(p.Rhythm), ui.NewSignal(p.At), ui.NewSignalFunc(p.Days, nil)
 	date, every, folder, pattern := ui.NewSignal(p.Date), ui.NewSignal(p.Every), ui.NewSignal(p.Folder), ui.NewSignal(p.Pattern)
+	steps := []int64{100_000, 200_000, 500_000, 1_000_000, 3_000_000, 10_000_000}
 	limit, stale := ui.NewSignal(was.Spec.Limit), ui.NewSignal(was.Spec.Stale)
+	if d.raise {
+		for _, v := range steps {
+			if v > d.limit(was.Spec.Limit) {
+				limit.Set(v)
+				break
+			}
+		}
+	}
 	plan := func() Plan {
 		return Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Cron: p.Cron}
 	}
@@ -108,7 +137,7 @@ func (d *Desk) form(panel ui.Element) {
 			d.Made(made)
 		}
 	}
-	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
+	ui.Text(heading).Style(theme.Headline, s.MaxLines(2)).Role(ui.RoleHeading)
 	kit.Fields(panel, heading, func() {
 		kit.Slot("名字", "", func() { kit.Field(title, "每天的日报").Label("名字").AutoFocus().Style(s.Width(s.Fill)) })
 		kit.Slot("要它做的", "", func() {
@@ -136,14 +165,19 @@ func (d *Desk) form(panel ui.Element) {
 			})
 		})
 		kit.Slot("一次最多", "", func() {
-			kit.PopUp("一次最多", func() string { return Cap(limit.Get()) }, func(m *ui.Menu) {
-				steps := []int64{0, 100_000, 200_000, 500_000, 1_000_000, 3_000_000}
-				if !slices.Contains(steps, limit.Peek()) {
-					steps = append(steps, limit.Peek())
-					slices.Sort(steps)
+			kit.PopUp("一次最多", func() string { return d.Cap(limit.Get()) }, func(m *ui.Menu) {
+				all := append([]int64{0}, steps...)
+				if !slices.Contains(all, limit.Peek()) {
+					all = append(all, limit.Peek())
+					slices.Sort(all)
 				}
-				for _, v := range steps {
-					kit.Pick(m, Cap(v), limit.Peek() == v, func() { limit.Set(v) })
+				for _, v := range all {
+					kit.Pick(m, d.Cap(v), limit.Peek() == v, func() { limit.Set(v) })
+				}
+			})
+			ui.DynamicOn(func() string { return worth(d.limit(limit.Get()), d.Typical()) }, func(text string) {
+				if text != "" {
+					ui.Text(text).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 				}
 			})
 		})
