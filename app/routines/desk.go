@@ -39,6 +39,9 @@ func (d *Desk) Remove(r Routine) {
 	d.asking.Set(true)
 }
 
+// Asking 说是不是正有一个开着。
+func (d *Desk) Asking() bool { return d.open.Get() || d.asking.Get() }
+
 // Dialogs 是这几个小窗口，挂在主窗口上。
 func (d *Desk) Dialogs() {
 	kit.Dialog(d.open, theme.EditorWidth, d.form)

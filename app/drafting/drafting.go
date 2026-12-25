@@ -66,6 +66,9 @@ func (d *Desk) Learn(whale, to int64, turns []Turn) {
 	d.asking.Set(true)
 }
 
+// Asking 说是不是正有一个开着。
+func (d *Desk) Asking() bool { return d.asking.Get() || d.fixing.Get() }
+
 // Dialogs 是这两个小窗口，挂在主窗口上。
 func (d *Desk) Dialogs() {
 	kit.Dialog(d.asking, theme.EditorWidth, d.askForm)

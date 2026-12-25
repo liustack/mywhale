@@ -60,7 +60,7 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
 	deciding := func() bool {
-		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() || w.tidied.Get() {
+		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
 			return false
 		}
 		if inbox() {
