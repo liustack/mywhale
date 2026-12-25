@@ -236,3 +236,42 @@ func TestSettingsOpenAtTheItem(t *testing.T) {
 		t.Errorf("没开过的窗口停在「%s」", v.Name())
 	}
 }
+
+// 做成了的长活，点一下就把下次照做的表填好。没做成的，说一句就去做。
+func TestFinishedWorkFillsTheNextForm(t *testing.T) {
+	at := func(d *desk) {
+		t.Helper()
+		for range 12 { // 卡片在上面，滚到看得见
+			if _, ok := d.starts("存成技能…"); ok {
+				return
+			}
+			for _, a := range d.AccessAll() {
+				if a.Role == ui.RoleButton && a.Name == "写 1.4 发布说明，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
+					d.ClickAt(center(a.Bounds))
+					d.Advance(time.Second)
+				}
+			}
+			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -100)
+			d.Advance(time.Second)
+		}
+		t.Fatal("找不到那张卡片")
+	}
+	d := open(t, setup{})
+	at(d)
+	d.tap(t, "以后定时做…")
+	if !d.HasText("新例行任务") || !d.HasText("写 1.4 发布说明") {
+		t.Errorf("没打开填好的表：%q", d.Texts())
+	}
+	d.press(0, ui.KeyEscape)
+	d.tap(t, "存成技能…")
+	d.tap(t, "让它写")
+	if got := d.world.Services().Skills.Drafts()[0].Hint; got != "写 1.4 发布说明" {
+		t.Errorf("要点填的是 %q", got)
+	}
+
+	d = open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d.tap(t, "给它一份新的…")
+	if d.holds() != "跟账房说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Ledger) == "" {
+		t.Errorf("焦点在 %q", d.holds())
+	}
+}

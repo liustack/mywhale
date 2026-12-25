@@ -340,10 +340,13 @@ func (w *Window) where(whale, entry int64) int64 {
 }
 
 // learn 从一条往回找你说过的话，问清楚再让鲸鱼写成技能。
-func (w *Window) learn(t *chat.Thread, entry int64) {
+func (w *Window) learn(t *chat.Thread, entry int64) { w.learnAs(t, entry, "") }
+
+// learnAs 同 learn，hint 是先替你填上的要点。
+func (w *Window) learnAs(t *chat.Thread, entry int64, hint string) {
 	var turns []drafting.Turn
 	for _, e := range t.Turns(entry, 8) {
 		turns = append(turns, drafting.Turn{Entry: e.ID, Text: e.Text})
 	}
-	w.drafts.Learn(t.Whale, entry, turns)
+	w.drafts.Learn(t.Whale, entry, turns, hint)
 }

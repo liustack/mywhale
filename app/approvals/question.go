@@ -217,7 +217,7 @@ func asking(q Question, rs *Replies) {
 		}
 	}
 	kit.Head("questionmark.bubble", theme.Waiting, q.Ask, nil)
-	kit.Rule(theme.MD)
+	kit.Rule(theme.Lead)
 	for i, o := range q.Options {
 		height := theme.RowTall
 		if o.Detail == "" {
@@ -263,7 +263,7 @@ func asking(q Question, rs *Replies) {
 	})
 	ui.Watch(typing.Get, func(bool, bool) { line.Repaint() })
 	if q.Multi {
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button("回答", kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
 		})

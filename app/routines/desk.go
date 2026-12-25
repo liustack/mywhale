@@ -40,6 +40,9 @@ func (d *Desk) New(whale int64) { d.start(Routine{Whale: whale}, false) }
 func (d *Desk) Edit(r Routine)  { d.start(r, false) }
 func (d *Desk) Raise(r Routine) { d.start(r, true) }
 
+// Like 新建一件，先照 s 填好，你改过再建。
+func (d *Desk) Like(whale int64, s Spec) { d.start(Routine{Whale: whale, Spec: s}, false) }
+
 // EditOf 同 Edit，只知道是哪一件的时候用。已经不在了就什么都不做。
 func (d *Desk) EditOf(whale, id int64) {
 	if r := find(d.Book.Routines(whale), id); r.ID != 0 {

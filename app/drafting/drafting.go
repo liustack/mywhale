@@ -31,6 +31,7 @@ type Desk struct {
 	ask            struct {
 		whale, to int64
 		turns     []Turn
+		hint      string
 	}
 	fix   *draft
 	known map[int64]*draft // 看过的草稿，按卡片的号记。改过的字在这次开着应用时都还在
@@ -58,11 +59,12 @@ func (d *Desk) Approve(id int64) error {
 }
 
 // Learn 问清从哪句开始、有什么要交代的，再让鲸鱼去写。turns 是到 to 为止你说过的话，新的在前。
-func (d *Desk) Learn(whale, to int64, turns []Turn) {
+// hint 是先替你填上的要点。
+func (d *Desk) Learn(whale, to int64, turns []Turn, hint string) {
 	if len(turns) == 0 {
 		turns = []Turn{{Entry: to}}
 	}
-	d.ask.whale, d.ask.to, d.ask.turns = whale, to, turns
+	d.ask.whale, d.ask.to, d.ask.turns, d.ask.hint = whale, to, turns, hint
 	d.asking.Set(true)
 }
 
@@ -79,7 +81,7 @@ func (d *Desk) askForm(panel ui.Element) {
 	const heading = "把这段做法存成技能"
 	panel.Label(heading)
 	a := d.ask
-	from, hint, improves, wrong := ui.NewSignal(a.turns[0].Entry), ui.NewSignal(""), ui.NewSignal[int64](0), ui.NewSignal("")
+	from, hint, improves, wrong := ui.NewSignal(a.turns[0].Entry), ui.NewSignal(a.hint), ui.NewSignal[int64](0), ui.NewSignal("")
 	all := d.lib.Skills()
 	turn := func(id int64) string {
 		i := slices.IndexFunc(a.turns, func(t Turn) bool { return t.Entry == id })
@@ -177,7 +179,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		kit.Head(kit.Skill, theme.Waiting, title, func() {
 			ui.Show(k.edited, func() { ui.Text("你改过").Style(theme.Note, s.Shrink(0)) })
 		})
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text("什么时候用").Style(theme.Note) }, func() {
 				ui.Text(func() string { return k.text.Get().When }).Style(theme.Body, theme.Passage)
@@ -185,7 +187,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		})
 		if k.improves != 0 { // 改进的看改了哪里，新写的看写成什么样
 			for i, c := range r.Changes {
-				kit.Rule(theme.MD)
+				kit.Rule(theme.Lead)
 				ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) {
 					if i == 0 {
 						c.After = body
@@ -195,16 +197,16 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				})
 			}
 		} else {
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
 			for _, c := range r.Changes[min(1, len(r.Changes)):] {
-				kit.Rule(theme.MD)
+				kit.Rule(theme.Lead)
 				approvals.ChangePart(c, false, still)
 			}
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			kit.EntryCheck(theme.Row, "所有鲸鱼都能用", k.everyone, func() {}, func() { ui.Text("所有鲸鱼都能用").Style(theme.Body, s.Grow(1)) })
 		}
-		kit.Rule(theme.MD)
+		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button("编辑…", kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
 			ui.Spacer()

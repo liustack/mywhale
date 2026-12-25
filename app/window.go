@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -122,6 +123,10 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
 		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
+		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
+		Repeat: func(k tasks.Task) {
+			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
+		},
 		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{kind: asideLeaf, id: root}) }, Shown: func() int64 {
 			if l := w.leaf.want.Get(); l.kind == asideLeaf {
 				return l.id

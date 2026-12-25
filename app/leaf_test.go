@@ -49,7 +49,7 @@ func TestTourLeaves(t *testing.T) {
 		d.shoot(t, "thread-6-narrow"+tag)
 		d = at(fake.Scout, 0)
 		d.shoot(t, "task-talk-0-card"+tag)
-		d.ClickAt(d.named(ui.RoleButton, "看它在做什么")[1])
+		d.ClickAt(d.named(ui.RoleButton, "看经过")[1])
 		d.Advance(time.Second)
 		d.shoot(t, "task-talk-1-open"+tag)
 		d = at(fake.Linguist, 0)

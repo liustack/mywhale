@@ -297,7 +297,7 @@ func (p *Page) stuck(whale int64) {
 	kit.Card(func() {
 		kit.Head("exclamationmark.circle.fill", theme.Bad, p.Roster.Stuck(k), nil)
 		if k.Last != "" {
-			kit.Rule(theme.MD)
+			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
 	}).Role(ui.RoleGroup).Label("被卡住：" + p.Roster.Stuck(k))

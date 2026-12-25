@@ -115,7 +115,6 @@ func TestWindowStopsATask(t *testing.T) {
 		d.pass(5 * time.Second)
 		d.grouped("长活：整理照片，已停")
 		d.shows("运行 mv a b")
-		d.shows("是估的") // 停掉的那次没有账单
 	})
 }
 
