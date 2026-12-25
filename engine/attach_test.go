@@ -38,6 +38,26 @@ func TestAFolderGoesAlongByItsPath(t *testing.T) {
 	})
 }
 
+func TestALargeFileGoesAlongByItsPath(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		_, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "看看", Attachments: []engine.Attachment{
+			{Path: "/a/刚好.mov", Name: "刚好.mov", Size: engine.UploadLimit}, {Path: "/a/多一点.mov", Name: "多一点.mov", Size: engine.UploadLimit + 1},
+		}})
+		w.Must(err)
+		p := w.Dsh.Chat(id)[0]
+		if len(p.Attachments) != 1 || p.Attachments[0].Name != "刚好.mov" {
+			t.Errorf("dsh was to upload %+v", p.Attachments)
+		}
+		contains(t, "what the whale is told", p.Text, "\n- file: /a/多一点.mov\n")
+		lacks(t, "what the whale is told", p.Text, "刚好.mov", "folder_request")
+
+		// The next message has nothing with it.
+		w.Say(id, "好了吗")
+		lacks(t, "the next message", w.Dsh.Chat(id)[1].Text, "多一点.mov")
+	})
+}
+
 func TestAWhaleBeginsWithAFolder(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.NewWhale("小鲸", "")

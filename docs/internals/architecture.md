@@ -144,7 +144,7 @@ flowchart TB
 
 用 `-data <文件夹>` 打开时，两处都在那个文件夹里，不去 `/Users/Shared`。`whales`、`dsh`、`skills`、`connectors` 还在用户的数据目录里时，应用不开，说清是哪几个、该怎么办，不自动搬。这两处，以及包着它们的文件夹，都不能交给鲸鱼，里面的东西也当不了附件（`Engine.Private`）。鲸鱼工作目录里的除外，那是它做出来的，常要转给另一头。
 
-随话带的文件，抄一份进这头鲸鱼的 `inbox/`，再交给 dsh 上传。文件夹不抄也不上传，只在话前面写明它在哪，让鲸鱼自己去读（`engine/conversation.go` 的 `byPath`）。带上不等于交出去：鲸鱼要在里面写，还是得用 `folder_request` 问你。
+随话带的文件，抄一份进这头鲸鱼的 `inbox/`，再交给 dsh 上传。上传要把整个文件读进内存，所以超过 20 MB 的（`engine.UploadLimit`）不上传，只在话前面写明抄好的那份在哪，让鲸鱼自己去读。文件夹也是这样，而且不抄，说的就是原来那个（`engine/conversation.go` 的 `byPath`）。带上不等于交出去：鲸鱼要在里面写，还是得用 `folder_request` 问你。
 
 登录用的是 DeepSeek Harness 桌面版登好的那份凭据：配置里把凭据路径直接指到它的真实文件。不用软链接，不复制，不读内容。
 

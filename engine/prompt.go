@@ -181,7 +181,8 @@ type Note struct {
 	// Changes are memories changed by others, or in a long task of its own,
 	// since the whale last looked.
 	Changes []memory.Change
-	// Pointed are the folders that come with the message by their paths.
+	// Pointed are the folders and large files that come with the message by
+	// their paths.
 	Pointed []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool

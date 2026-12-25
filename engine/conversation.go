@@ -67,7 +67,7 @@ type conversation struct {
 	errors     int // failed turns in a row
 
 	residentLate bool   // dsh could not be given the resident text before this message
-	outsideNews  bool   // so is what stands in front of this message: news, or folders by their paths
+	outsideNews  bool   // so is what stands in front of this message: news, or files by their paths
 	toldPersona  string // told in a message, as dsh has an older one
 	ageTimer     func()
 	toolsTimer   func()
@@ -833,6 +833,10 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}, nil
 }
 
+// UploadLimit is how large a file may be, in bytes, to be read and handed to
+// dsh. The whale is told where a larger one is.
+const UploadLimit = 20 << 20
+
 // FolderMIME is the type of an attachment that is a folder. It stays where it
 // is, and the whale is told of it.
 const FolderMIME = "inode/directory"
@@ -840,7 +844,7 @@ const FolderMIME = "inode/directory"
 // byPath tells what is uploaded from what the whale is told the path of.
 func byPath(all []Attachment) (upload, pointed []Attachment) {
 	for _, a := range all {
-		if a.MIME == FolderMIME {
+		if a.MIME == FolderMIME || a.Size > UploadLimit {
 			pointed = append(pointed, a)
 		} else {
 			upload = append(upload, a)
