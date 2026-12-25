@@ -92,13 +92,13 @@ func (k *Sockets) Page() *kit.Page {
 		Deep:   inside, Back: func() { k.Show(0) }, Trouble: func() bool { return k.sick(false) },
 		Action: func() {
 			ui.Show(inside, func() {
-				kit.Button("改…", kit.Plain, func() {
+				kit.Button("编辑…", kit.Plain, func() {
 					if c, ok := k.peek(k.at.Peek()); ok {
 						k.form.edit(c)
 					}
-				}).Label("改怎么连")
+				})
 			}, func() {
-				ui.Show(func() bool { return len(k.others()) > 0 }, func() { kit.Button("接一个…", kit.Plain, k.form.fresh).Label("接一个连接器") })
+				ui.Show(func() bool { return len(k.others()) > 0 }, func() { kit.Button("新连接器…", kit.Plain, k.form.fresh) })
 			})
 		},
 		Body: func() {
@@ -144,7 +144,7 @@ func (k *Sockets) shelf() {
 			})
 		}, func() {
 			kit.Blank("powerplug", "还没接外面的工具", "把任务清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。", func() {
-				kit.Button("接一个…", kit.Prominent, k.form.fresh)
+				kit.Button("新连接器…", kit.Prominent, k.form.fresh)
 			})
 		})
 	})
@@ -203,12 +203,12 @@ func (k *Sockets) row(id int64) {
 	}
 	l.ContextMenu(func(m *ui.Menu) {
 		m.Item("再试一次").Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { k.retry(id) })
-		m.Item("改…").Icon(kit.MenuIcon("pencil")).OnClick(func() {
+		m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() {
 			if c, ok := k.peek(id); ok {
 				k.form.edit(c)
 			}
 		})
-		m.Item("删掉…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.last = id; k.doom(id) })
+		m.Item("删掉连接器…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.last = id; k.doom(id) })
 	})
 }
 

@@ -163,7 +163,7 @@ func TestTourSettings(t *testing.T) {
 		d = at(app.PaneSkills, 0, nil)
 		must(d.Click("周报"))
 		d.Advance(beat)
-		must(d.Click("改这个技能"))
+		must(d.Click("编辑…"))
 		d.Advance(beat)
 		d.shoot(t, "skill-edit"+tag)
 		d.Key(ui.Cmd, ui.KeyA)
@@ -197,11 +197,11 @@ func TestTourSettings(t *testing.T) {
 		d = at(app.PaneConnectors, 0, nil)
 		must(d.Click("任务清单"))
 		d.Advance(beat)
-		must(d.Click("改怎么连"))
+		must(d.Click("编辑…"))
 		d.Advance(beat)
 		d.shoot(t, "connector-edit"+tag)
 		d = at(app.PaneConnectors, 0, nil)
-		must(d.Click("接一个连接器"))
+		must(d.Click("新连接器…"))
 		d.Advance(beat)
 		d.SetClipboard(`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`)
 		d.Key(ui.Cmd, ui.KeyV)
@@ -550,6 +550,35 @@ func TestTryingASkillAgainKeepsItWithEveryone(t *testing.T) {
 	}
 }
 
+// 同一个动作只有一种叫法，按钮和小窗口的标题都是。
+func TestSettingsCallTheSameThingTheSame(t *testing.T) {
+	for _, c := range []struct {
+		pane              app.Pane
+		title, fresh      string
+		create, keep, bin string
+	}{
+		{app.PaneSkills, "周报", "新技能…", "创建", "存储", "删掉技能"},
+		{app.PaneConnectors, "任务清单", "新连接器…", "创建并试连", "存储并试连", "删掉连接器…"},
+	} {
+		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: 1400})
+		has := func(name string) {
+			t.Helper()
+			if _, ok := d.AccessByRole(ui.RoleButton, name); !ok {
+				t.Errorf("%s：没有「%s」", c.pane, name)
+			}
+		}
+		d.do(t, c.fresh)
+		has(c.create)
+		d.do(t, "取消", c.title)
+		has(c.bin)
+		d.do(t, "编辑…")
+		has(c.keep)
+		if !d.HasText("编辑「" + c.title + "」") {
+			t.Errorf("%s：小窗口的标题没写编辑的是哪一个", c.pane)
+		}
+	}
+}
+
 // 删技能能撤销，开给谁也照原样。
 func TestDeletedSkillComesBackAsItWas(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 1200})
@@ -595,7 +624,7 @@ func TestFormsFitTheShortestWindow(t *testing.T) {
 		pane        app.Pane
 		open, press string
 		last        string
-	}{{app.PaneSkills, "新技能…", "创建", "短名"}, {app.PaneConnectors, "接一个连接器", "存下并试连", "短名"}} {
+	}{{app.PaneSkills, "新技能…", "创建", "短名"}, {app.PaneConnectors, "新连接器…", "创建并试连", "短名"}} {
 		d := prefs(t, prefsSetup{still: true, pane: c.pane, h: theme.SettingsLeast})
 		d.do(t, c.open)
 		whole := func(a ui.AccessInfo) bool {
@@ -621,11 +650,11 @@ func TestFormsFitTheShortestWindow(t *testing.T) {
 // 写到一半走开不拦着，能回来接着写。什么都没改就什么都不说。
 func TestUnsavedSkillCanBePickedUpAgain(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills})
-	d.do(t, "周报", "改这个技能", "取消")
+	d.do(t, "周报", "编辑…", "取消")
 	if d.HasText("接着写") {
 		t.Error("什么都没改，也说没存")
 	}
-	d.do(t, "改这个技能")
+	d.do(t, "编辑…")
 	d.write(t, "名字", "月报")
 	d.Key(0, ui.KeyEscape)
 	d.Advance(settle)
@@ -636,7 +665,7 @@ func TestUnsavedSkillCanBePickedUpAgain(t *testing.T) {
 	if a, ok := d.AccessByRole(ui.RoleTextField, "名字"); !ok || a.Value != "月报" {
 		t.Errorf("接着写，名字里是「%s」", a.Value)
 	}
-	d.do(t, "存下")
+	d.do(t, "存储")
 	if !d.HasText("月报") || d.HasText("接着写") {
 		t.Error("存下以后，应当看得到新名字，不再说没存")
 	}
@@ -679,13 +708,13 @@ func TestNewSkillWithFiles(t *testing.T) {
 // 存过的密钥界面上看不到，空着存下就是不改。
 func TestStoredSecretsStayStored(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "任务清单", "改怎么连")
+	d.do(t, "任务清单", "编辑…")
 	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改" {
 		t.Errorf("密钥那一格是「%s」，提示是「%s」", a.Value, a.Placeholder)
 	}
 	got := d.wires
 	d.write(t, "网址", "https://issues.example.com/v2")
-	d.do(t, "存下并试连")
+	d.do(t, "存储并试连")
 	want := connectors.Value{Name: "Authorization", Secret: true}
 	if len(got.last.Values) != 1 || got.last.Values[0] != want || got.last.URL != "https://issues.example.com/v2" {
 		t.Errorf("存下的是 %+v", got.last)
@@ -703,20 +732,20 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 	} {
 		d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
 		got := d.wires
-		d.do(t, "接一个连接器")
+		d.do(t, "新连接器…")
 		d.SetClipboard(text)
 		d.Key(ui.Cmd, ui.KeyV)
 		d.Advance(settle)
 		if want.Values[0].Value != "" && slices.Contains(d.Texts(), want.Values[0].Value) {
 			t.Error("粘进来的密钥原样写在界面上")
 		}
-		d.do(t, "存下并试连")
+		d.do(t, "创建并试连")
 		if !reflect.DeepEqual(got.last, want) {
 			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
 		}
 	}
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
-	d.do(t, "接一个连接器")
+	d.do(t, "新连接器…")
 	d.SetClipboard(`{"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}`)
 	d.Key(ui.Cmd, ui.KeyV)
 	d.Advance(settle)
@@ -733,16 +762,16 @@ func TestCommandsSurviveTheForm(t *testing.T) {
 		`npx -y a`: {"npx", "-y", "a"}, `run "a b" 'c d' e\ f`: {"run", "a b", "c d", "e f"}, `run "" x`: {"run", "", "x"},
 		`run 'it'\''s' "say \"hi\""`: {"run", "it's", `say "hi"`}, `run 'C:\dir'`: {"run", `C:\dir`},
 	} {
-		d.do(t, "接一个连接器", "这台电脑上的程序")
+		d.do(t, "新连接器…", "这台电脑上的程序")
 		d.write(t, "名字", "试")
 		d.write(t, "命令", line)
-		d.do(t, "存下并试连")
+		d.do(t, "创建并试连")
 		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
 			t.Errorf("%s 拆成了 %q", line, all)
 		}
-		d.do(t, "改怎么连") // 再打开，拼回来的那一行存下去还是一样
+		d.do(t, "编辑…") // 再打开，拼回来的那一行存下去还是一样
 		d.write(t, "名字", "再试")
-		d.do(t, "存下并试连")
+		d.do(t, "存储并试连")
 		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
 			t.Errorf("%s 来回一趟成了 %q", line, all)
 		}

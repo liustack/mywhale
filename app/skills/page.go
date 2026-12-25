@@ -64,7 +64,7 @@ func (b *Cupboard) Page() *kit.Page {
 		},
 		Action: func() {
 			ui.Show(inside, func() {
-				kit.Button("改…", kit.Plain, func() { b.pen.edit(b.at.Peek()) }).Label("改这个技能")
+				kit.Button("编辑…", kit.Plain, func() { b.pen.edit(b.at.Peek()) })
 			}, func() {
 				ui.Show(func() bool { return len(b.all()) > 0 }, func() { kit.Button("新技能…", kit.Plain, b.pen.fresh) })
 			})
@@ -178,8 +178,8 @@ func (b *Cupboard) row(id int64) {
 		l.AutoFocus()
 	}
 	l.ContextMenu(func(m *ui.Menu) {
-		m.Item("改…").Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
-		m.Item("删掉").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
+		m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
+		m.Item("删掉技能").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
 	})
 }
 

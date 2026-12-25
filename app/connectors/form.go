@@ -149,9 +149,9 @@ func (f *form) dialog(done func(id int64)) {
 		c.ToastAction("刚才填的没存", "接着填", func() { f.start(id, was, now) })
 	})
 	kit.Dialog(f.open, theme.EditorWidth, func(panel ui.Element) {
-		title := "接一个连接器"
+		title, verb := "新连接器", "创建并试连"
 		if f.id != 0 {
-			title = "改「" + kit.Fold(f.was.Title, 20) + "」"
+			title, verb = "编辑「"+kit.Fold(f.was.Title, 20)+"」", "存储并试连"
 		}
 		save := func() {
 			id, err := f.id, error(nil)
@@ -195,7 +195,7 @@ func (f *form) dialog(done func(id int64)) {
 		kit.Wrong(f.failed)
 		kit.Choices(func() {
 			kit.Button("取消", kit.Plain, func() { f.open.Set(false) })
-			kit.Button("存下并试连", kit.Prominent, save).Disabled(func() bool {
+			kit.Button(verb, kit.Prominent, save).Disabled(func() bool {
 				at := f.command.Get()
 				if web() {
 					at = f.url.Get()

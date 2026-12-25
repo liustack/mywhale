@@ -84,7 +84,7 @@ func (p *pen) dialog(done func(id int64)) {
 	kit.Dialog(p.open, theme.EditorWidth, func(panel ui.Element) {
 		title, verb := "新技能", "创建"
 		if p.id != 0 {
-			title, verb = "改「"+kit.Fold(p.was.Title, 20)+"」", "存下"
+			title, verb = "编辑「"+kit.Fold(p.was.Title, 20)+"」", "存储"
 		}
 		save := func() {
 			id, err := p.id, error(nil)
