@@ -4709,6 +4709,24 @@ func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
 }
 
+// NoticesNotShowing says "Off in macOS"
+// in the language the app shows.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func NoticesNotShowing() string {
+	return Catalog.Say("noticesNotShowing", nil)
+}
+
+// NoticesNotShowing says "Off in macOS"
+// in the language of msgs.
+//
+// A few words beside Notifications in the sidebar of Settings, when macOS
+// does not let mywhale notify.
+func (msgs Messages) NoticesNotShowing() string {
+	return Catalog.Format(msgs.locale, "noticesNotShowing", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //

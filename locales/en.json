@@ -1413,6 +1413,10 @@
   "@noticesOpenSystem": {
     "description": "Button."
   },
+  "noticesNotShowing": "Off in macOS",
+  "@noticesNotShowing": {
+    "description": "A few words beside Notifications in the sidebar of Settings, when macOS does not let mywhale notify."
+  },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."

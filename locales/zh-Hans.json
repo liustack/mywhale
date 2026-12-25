@@ -289,6 +289,7 @@
   "noticesBlocked": "系统没让 mywhale 弹通知",
   "noticesBlockedDetail": "窗口不在眼前时，有事等你也不会提醒。去系统设置里允许它，弹成一次这条就收走。",
   "noticesOpenSystem": "打开系统设置",
+  "noticesNotShowing": "弹不出",
   "spendingUnreadable": "花费读不出来",
   "spendingUnderOne": "不到 1%",
   "spendingPercent": "{percent}",

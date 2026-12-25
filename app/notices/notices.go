@@ -1,6 +1,8 @@
 // Package notices 是系统通知：哪几类要弹，系统让不让弹。
 package notices
 
+import "github.com/liustack/mywhale/locales"
+
 // Kind 是一类通知。取值和 engine 包一致。
 type Kind string
 
@@ -16,9 +18,9 @@ const (
 var Kinds = []Kind{NeedsYou, TaskDone, TaskFailed, RoutineDone, OverLimit}
 
 // Words 是一类通知的说法。
-var Words = map[Kind]string{
-	NeedsYou: "有事等你拿主意", TaskDone: "长活做完了", TaskFailed: "长活没做成",
-	RoutineDone: "例行任务跑完了", OverLimit: "花到上限停了",
+var Words = map[Kind]func() string{
+	NeedsYou: locales.NoticesNeedsYou, TaskDone: locales.NoticesTaskDone, TaskFailed: locales.NoticesTaskFailed,
+	RoutineDone: locales.NoticesRoutineDone, OverLimit: locales.NoticesOverLimit,
 }
 
 // Bell 是通知的开关。
