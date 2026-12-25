@@ -50,7 +50,7 @@ func (w *World) seed(history int) {
 		{ID: Main, Name: "小鲸", Duty: "新的事先找它", Main: true, Pinned: true, State: whales.Working, Doing: "在核对发布说明", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
 		{ID: Writer, Name: "写手", Duty: "写稿、改稿", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
 		{ID: Scout, Name: "资料员", Duty: "查资料，给出处", State: whales.Working, Doing: "在读第 14 篇论文", Last: "已经读完 13 篇，有两篇结论相反", LastAt: ago(12 * time.Minute)},
-		{ID: Ledger, Name: "账房", Duty: "记账、对账", State: whales.Blocked, Doing: "对账单打不开", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
+		{ID: Ledger, Name: "账房", Duty: "记账、对账", State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
 		{ID: Linguist, Name: "译员", Duty: "中英互译", State: whales.Done, Last: "README 的英文版译好了", LastAt: ago(2 * time.Hour), Unread: 2},
 		{ID: Keeper, Name: "守夜人", Duty: "盯着夜里的构建", State: whales.Idle, Last: "昨晚 6 次构建都过了", LastAt: ago(4 * time.Hour)},
 		{ID: Newborn, Name: "Coach", Duty: "陪我练英语口语", State: whales.Idle, LastAt: ago(26 * time.Hour)},

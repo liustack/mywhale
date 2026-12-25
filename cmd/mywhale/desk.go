@@ -77,6 +77,13 @@ func (d *desk) keep() {
 	})
 }
 
+// settle 把点了还没交出去的回答交出去，退出之前叫。
+func (d *desk) settle() {
+	if d.win != nil {
+		d.win.Update(d.model.Settle)
+	}
+}
+
 // bind 换掉全局快捷键。零值是不要了。
 func (d *desk) bind(k ui.KeyShortcut) error {
 	if d.summoner != "" {
@@ -108,7 +115,7 @@ func (d *desk) openSettings() {
 		return
 	}
 	v := &app.Settings{
-		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text,
+		Summon: ui.NewSignal(d.model.Summon()), Login: ui.NewSignal(mygo.App.OpenAtLogin()), Text: d.model.Text, Updates: d.model.Updates(),
 		SetSummon: func(k ui.KeyShortcut) error {
 			if err := d.bind(k); err != nil {
 				return err
@@ -125,6 +132,6 @@ func (d *desk) openSettings() {
 			d.bind(d.model.Summon())
 		}
 	}
-	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: 460, Height: 236, DisableResize: true, Content: ui.View(v.View)})
+	d.settings = mygo.NewWindow(mygo.WindowOptions{Title: "设置", Width: int(theme.SettingsWidth), Height: int(v.Height()), DisableResize: true, Content: ui.View(v.View)})
 	d.settings.OnClosed(func() { d.settings = nil })
 }

@@ -38,7 +38,7 @@ func TestPressingNeverMovesWhatYouPressed(t *testing.T) {
 		}
 		list := func(d *desk) (out []ui.AccessInfo) {
 			for _, a := range d.AccessAll() {
-				if (a.Role == ui.RoleButton || a.Role == ui.RoleSwitch) && abs(a.Bounds.W-a.UnclippedBounds.W)+abs(a.Bounds.H-a.UnclippedBounds.H) < 0.01 && a.Bounds.W > 0 {
+				if (a.Role == ui.RoleButton || a.Role == ui.RoleSwitch) && abs(a.Bounds.W-a.UnclippedBounds.W)+abs(a.Bounds.H-a.UnclippedBounds.H) < 0.01 && a.Bounds.W > 0 && !under(a) {
 					out = append(out, a)
 				}
 			}
@@ -88,3 +88,6 @@ func center(r ui.Rect) ui.Point { return ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2
 func near(a, b ui.Point) bool { return abs(a.X-b.X) < 0.01 && abs(a.Y-b.Y) < 0.01 }
 
 func abs(v float32) float32 { return max(v, -v) }
+
+// under 报告一样东西滚到了工具栏底下，点它点到的是工具栏。
+func under(a ui.AccessInfo) bool { return a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool }

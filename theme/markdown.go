@@ -10,40 +10,43 @@ import (
 // tokens 是代码的颜色，只给四类字上色，其余都是正文色。
 var tokens = map[syntax.TokenKind]s.Color{
 	syntax.TokenKeyword: pair("#1f6a8c", "#7cc4e0"),
-	syntax.TokenString:  Moss,
+	syntax.TokenString:  Good,
 	syntax.TokenNumber:  pair("#9a5b13", "#e0b074"),
-	syntax.TokenComment: Tertiary,
+	syntax.TokenComment: Secondary,
 }
 
-// Diff 是差异视图的颜色：增是苔绿，减是红，和数字的颜色同一套。
+// Diff 是差异视图的颜色，铺在卡片上：增是绿，减是红，和增减的数同一套。
 func Diff() *editor.Theme {
-	t := &editor.Theme{Background: Canvas, Text: Text, LineNumber: Tertiary, Added: Moss, Deleted: Coral, Modified: Secondary,
+	t := &editor.Theme{Background: Group, Text: Label, LineNumber: Secondary, Added: Good, Deleted: Bad, Modified: Secondary, LineTint: 0.08, WordTint: 0.14,
 		MatchingBracket: s.RGBA(0, 0, 0, 0.004)} // 只读的，不用框出光标旁的括号。全透明会被当成没写
 	for k := range t.Tokens {
-		t.Tokens[k].Color = Text
+		t.Tokens[k].Color = Label
 	}
-	t.Tokens[syntax.TokenComment].Color = Tertiary // 别的不上色，红绿只留给增和减
+	t.Tokens[syntax.TokenComment].Color = Secondary // 别的不上色，红绿只留给增和减
 	return t
 }
 
-// Markdown 是鲸鱼的话的排法。字号不写，跟着窗口的正文字号走。代码只用三种颜色，不抢正文。
+// em 是标准字号时的 v，换算成正文的几倍。框架按倍数排，字大了跟着放大。
+func em(v float32) float32 { return v / SizeBody }
+
+// Markdown 是鲸鱼的话的排法。字号不写，跟着窗口的正文字号走。标题和正文一样大，靠粗细和空白分开。
 func Markdown() *markdown.Theme {
-	code := &markdown.CodeColors{Text: Text}
+	code := &markdown.CodeColors{Text: Label}
 	for k, c := range tokens {
 		code.Tokens[k].Color = c
 	}
-	return &markdown.Theme{
-		CodeFont: CodeFont, LineHeight: BodyLeading, CodeLineHeight: 1.36,
-		Text: Text, Muted: Secondary, Link: Accent, Strong: Text, StrongWeight: s.Semibold,
-		Code: Text, CodeBackground: Sheet, CodeSize: 0.92, InlineCodeSize: 0.92, InlineCodePadding: 0.28,
-		BlockSpacing: 0.72, ItemSpacing: 0.3, ListIndent: 1.5,
-		Headings: [6]markdown.HeadingStyle{
-			{Size: 1.31, Weight: s.Semibold, Top: 1.3, Bottom: 0.5}, {Size: 1.15, Weight: s.Semibold, Top: 1.2, Bottom: 0.45},
-			{Size: 1, Weight: s.Semibold, Top: 1, Bottom: 0.4}, {Size: 1, Weight: s.Semibold, Top: 0.9, Bottom: 0.35},
-			{Size: 1, Weight: s.Semibold, Top: 0.9, Bottom: 0.35}, {Size: 1, Weight: s.Medium, Top: 0.9, Bottom: 0.35},
-		},
-		QuoteBar: Line, QuoteText: Secondary, QuoteBarWidth: 2, Rule: Line,
-		CodeBlockBackground: Sheet, CodeBlockBorder: s.Transparent, CodeBlockRadius: RadiusCard, CodeBlockPadding: 1, CodeColors: code,
-		TableBorder: Line, TableHeader: Sheet, TableCellPadding: [2]float32{0.8, 0.45}, Checkbox: Accent,
+	t := &markdown.Theme{
+		CodeFont: CodeFont, LineHeight: LeadPassage, CodeLineHeight: leadCode,
+		Text: Label, Muted: Secondary, Link: Link, Strong: Label, StrongWeight: s.Semibold,
+		Code: Label, CodeBackground: Hover, CodeSize: em(SizeCode), InlineCodeSize: em(SizeCode), InlineCodePadding: em(Hair), InlineCodeMargin: em(Hair), InlineCodeTight: true,
+		BlockSpacing: em(MD), ItemSpacing: em(XS), ListIndent: em(LG),
+		QuoteBar: Separator, QuoteText: Secondary, QuoteBarWidth: Hair, Rule: Separator,
+		CodeBlockBackground: Group, CodeBlockBorder: s.Transparent, CodeBlockRadius: RadiusCard, CodeBlockPadding: em(MD), CodeColors: code,
+		TableRowsOnly: true, TableHeaderSize: em(SizeNote), TableHeaderText: Secondary, TableHeader: s.Transparent,
+		TableBorder: Separator, TableCellPadding: [2]float32{em(MD), em(SM)}, Checkbox: Accent,
 	}
+	for i := range t.Headings {
+		t.Headings[i] = markdown.HeadingStyle{Size: 1, Weight: s.Semibold, Color: Label, Top: em(LG), Bottom: em(XS)}
+	}
+	return t
 }

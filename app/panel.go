@@ -86,11 +86,11 @@ func (p *panel) rehearse(of func() int64) {
 	})
 }
 
-// draw 画这一栏。左栏的底是窗口的侧栏材质，右栏和对话同一张纸。
-// 盖在对话上的时候要不透明，点别处就 dismiss。
+// draw 画这一栏。左栏的底是窗口的侧栏材质，不加色。右栏和对话同一张纸。
+// 盖在对话上的时候换成浮层的底，不透明，带影子，点别处就 dismiss。
 func (p *panel) draw(dismiss, fn func()) {
 	vibrant := ui.Current().Vibrancy()
-	el := ui.Column().Style(s.Position(s.Absolute), s.Top(p.top), s.Bottom(0), s.Width(p.width))
+	el := ui.Column().Style(s.Position(s.Absolute), s.ZIndex(3), s.Top(p.top), s.Bottom(0), s.Width(p.width))
 	at := func() s.Length { return s.Offset(p.shift()) }
 	if p.left {
 		el.Style(s.Left(at))
@@ -106,13 +106,15 @@ func (p *panel) draw(dismiss, fn func()) {
 	}), s.Dynamic(func() s.Attr {
 		paper := theme.Canvas
 		if p.left {
-			paper = theme.Panel
+			paper = theme.Sidebar
 		}
 		switch {
-		case !p.fits():
+		case !p.fits() && p.left:
 			return s.Of(s.Background(paper), s.Shadow(theme.Lift))
+		case !p.fits():
+			return s.Of(s.Background(theme.Raised), s.Shadow(theme.Lift))
 		case p.left && vibrant.Get():
-			return s.Background(theme.SidebarTint)
+			return s.Background(s.Transparent)
 		}
 		return s.Background(paper)
 	}))
@@ -147,15 +149,15 @@ func (p *panel) divider() {
 		line.Style(s.Left(0), s.X(-theme.Grip/2))
 	}
 	line.Draw(func(g *ui.Painter, r ui.Rect) {
-		ink := theme.Seam
+		ink := theme.Separator
 		if line.Focused() {
 			ink = theme.Accent
 		}
 		x := r.X + r.W/2
 		if p.left {
-			x -= theme.Thread
+			x -= theme.Line
 		}
-		g.Fill(ui.Rect{X: x, Y: r.Y, W: theme.Thread, H: r.H}, ink, 0)
+		g.Fill(ui.Rect{X: x, Y: r.Y, W: theme.Line, H: r.H}, ink, 0)
 	})
 	line.OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {

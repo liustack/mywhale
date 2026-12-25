@@ -298,3 +298,17 @@ func (t *Thread) EntryOf(task int64) int64 {
 
 // Empty 报告还没说过话。
 func (t *Thread) Empty() bool { return len(t.lines.Get()) == 0 }
+
+// Asking 是离底部最近的一个还没答的提问，数字键选的是它。
+func (t *Thread) Asking() (q approvals.Question, ok bool) {
+	ls := t.lines.Get()
+	for i := len(ls) - 1; i >= 0; i-- {
+		if ls[i].kind != Question {
+			continue
+		}
+		if q := *ls[i].entry.Get().Question; !q.Answered() && !q.Lapsed {
+			return q, true
+		}
+	}
+	return q, false
+}

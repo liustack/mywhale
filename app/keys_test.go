@@ -21,7 +21,7 @@ import (
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Bounds.H == theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
 			return a.Name
 		}
 	}
@@ -138,19 +138,19 @@ func TestFindInTheConversation(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyF)
 	d.Type("书面答复")
 	d.Advance(time.Second)
-	if !d.HasText("1 / 10") {
+	if !d.HasText("第 1 处，共 10 处") {
 		t.Fatalf("应当数出 10 处并停在最近一处：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEnter)
-	if !d.HasText("2 / 10") {
+	if !d.HasText("第 2 处，共 10 处") {
 		t.Error("回车应当到更早的一处")
 	}
 	d.press(ui.Shift, ui.KeyEnter)
-	if !d.HasText("1 / 10") {
+	if !d.HasText("第 1 处，共 10 处") {
 		t.Error("Shift 回车应当回到更近的一处")
 	}
 	d.press(0, ui.KeyEscape)
-	if d.HasText("1 / 10") {
+	if d.HasText("第 1 处，共 10 处") {
 		t.Error("Esc 应当收起查找")
 	}
 	d.Type("接着写")
@@ -193,16 +193,49 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 	}
 }
 
-// 焦点落在审批卡片上时，回车按下的是拒绝：手快的人不会误批。
-func TestApprovalDefaultsToNo(t *testing.T) {
+// 右端永远是让它往下走的那颗，但它不认回车：没有默认按钮，手快的人不会误批。
+func TestApprovalHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
 	no, ok := d.AccessNamed("拒绝")
 	yes, ok2 := d.AccessNamed("批准")
 	if !ok || !ok2 {
 		t.Fatalf("卡片上应当有批准和拒绝：%q", d.Texts())
 	}
-	if no.Bounds.X <= yes.Bounds.X {
-		t.Error("默认的按钮在最右，那里应当是拒绝")
+	if no.Bounds.X >= yes.Bounds.X {
+		t.Error("批准应当在右端")
+	}
+	d.press(0, ui.KeyEnter)
+	if got := d.request(t).Verdict; got != approvals.Pending {
+		t.Errorf("回车定了一张审批：%q", got)
+	}
+}
+
+// 「等你处理」整页能用键盘办完：上下换，批准拒绝落在带焦点圈的那件上，办完到下一件。
+func TestInboxByKeyboard(t *testing.T) {
+	d := open(t, setup{})
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	sv := d.world.Services()
+	first := sv.Pending.Items()[0].Task
+	if first == nil {
+		t.Fatal("等得最久的应当是等你验收的那件")
+	}
+	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
+	d.press(ui.Cmd, ui.KeyEnter)
+	if k, _ := sv.Tasks.Task(first.ID); !k.Phase.Over() {
+		t.Errorf("Cmd 回车应当通过它，现在是 %s", k.Phase)
+	}
+	for range len(sv.Pending.Items()) {
+		d.press(0, ui.Key1)
+		d.press(ui.Cmd, ui.KeyBackspace)
+	}
+	d.win.Settle()
+	d.Advance(time.Second)
+	if left := sv.Pending.Items(); len(left) != 0 {
+		t.Errorf("还剩 %d 件没办完：%+v", len(left), left)
+	}
+	d.press(0, ui.KeyEnter) // 剩下的是被卡住的账房，回车去它那里
+	if got := d.title(t); !strings.HasPrefix(got, "账房") {
+		t.Errorf("回车应当去被卡住的那头，在 %q", got)
 	}
 }
 
@@ -404,7 +437,7 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 // 出毛病时先说是什么，再给一个能按的下一步。
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
-		health.Missing: "去下载", health.SignedOut: "登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "修复",
+		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试",
 		health.Unfamiliar: "再试", health.Broken: "再试",
 	} {
 		d := open(t, setup{})
@@ -454,7 +487,7 @@ func TestMenuListsEveryCommandOnce(t *testing.T) {
 	}
 }
 
-func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
+func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
 	ask := func() {
 		t.Helper()
@@ -471,14 +504,15 @@ func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
 	if n := len(d.world.Services().Whales.Whales()); n != 7 {
 		t.Fatalf("回车就删掉了，还剩 %d 头", n)
 	}
+	d.press(0, ui.KeyEscape)
+	if d.HasText("取消") {
+		t.Fatal("Esc 应当是取消")
+	}
 	ask()
 	if err := d.Click("删掉"); err != nil {
 		t.Fatal(err)
 	}
-	d.Advance(time.Second)
-	if d.HasText("译员") {
-		t.Error("删掉以后列表里还有它")
-	}
+	d.until(t, "从列表里走掉", func() bool { return !d.HasText("译员") })
 	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
 		t.Errorf("正看着的那头删掉以后应当回到主鲸鱼，在 %q", got)
 	}
@@ -523,11 +557,11 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 		return r.H
 	}
 	const said = "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
-	theirs, card, row := tall(said), tall("make release-check"), tall("想改 3 个文件，等你看一眼")
+	theirs, card, row := tall(said), tall("make release-check"), tall("等你批准：替换首页第一段")
 	d.Key(ui.Cmd, ui.KeyEqual)
 	d.Key(ui.Cmd|ui.Shift, ui.KeyEqual)
 	d.Advance(settle)
-	for what, was := range map[string]float32{said: theirs, "make release-check": card, "想改 3 个文件，等你看一眼": row} {
+	for what, was := range map[string]float32{said: theirs, "make release-check": card, "等你批准：替换首页第一段": row} {
 		if now := tall(what); now < was*1.2 {
 			t.Errorf("放大两档以后「%s」高 %v，原来 %v", what, now, was)
 		}
@@ -607,7 +641,7 @@ func TestCapsuleOpensTheInspector(t *testing.T) {
 	mid := ui.Point{X: (theme.SidebarWidth + theme.WindowWidth - theme.InspectorWidth) / 2, Y: theme.BarHeight / 2}
 	ink := func() uint32 {
 		d.Advance(time.Second)
-		r, _, _, _ := d.Image().At(int(2*mid.X)+100, 20).RGBA() // 字上面的空处
+		r, _, _, _ := d.Image().At(int(2*mid.X)+100, 22).RGBA() // 字上面的空处
 		return r
 	}
 	lit := ink()
@@ -740,10 +774,10 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 			look := func() {
 				var rest []ui.AccessInfo
 				for _, a := range d.AccessAll() {
-					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.H > theme.BarHeight {
+					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.H > theme.BarHeight || under(a) {
 						continue
 					}
-					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule {
+					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule {
 						capsule = a.Bounds
 					} else if a.Role == ui.RoleButton || a.Role == ui.RoleToolbar {
 						rest = append(rest, a)

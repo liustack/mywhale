@@ -1,4 +1,4 @@
-// Package updates 是更新的界面：有新版时左栏底下的一行，点开看改了什么，
+// Package updates 是更新的界面：有新版时工具栏右边的一颗胶囊，点开看改了什么，
 // 要不要现在换，还有打开时要说一次的更新结果。查、下载、核对和换包都归 update。
 package updates
 
@@ -20,6 +20,8 @@ type Updater interface {
 	CancelRestart()
 	Postpone(until time.Time) error
 	Skip() error
+	// SetAutomatic 让它自己在后台查和下载，或者只在你点了检查时才查。
+	SetAutomatic(on bool) error
 }
 
 // News 是这次打开要说一次的，都空着就什么都不说。
@@ -47,6 +49,7 @@ func (none) Restart(context.Context) error { return update.ErrDevBuild }
 func (none) CancelRestart()                {}
 func (none) Postpone(time.Time) error      { return update.ErrDevBuild }
 func (none) Skip() error                   { return update.ErrDevBuild }
+func (none) SetAutomatic(bool) error       { return update.ErrDevBuild }
 
 // said 是给用户的说法。原来的错留在里面，记日志时看得到。
 type said struct {
@@ -58,6 +61,9 @@ func (e said) Error() string { return e.words }
 func (e said) Unwrap() error { return e.err }
 
 func plain(err error) error {
+	if err == nil {
+		return nil
+	}
 	for _, k := range []struct {
 		is    error
 		words string

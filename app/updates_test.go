@@ -78,6 +78,13 @@ func (u *updater) Check(context.Context) error {
 func (u *updater) Restart(context.Context) error { return u.called("restart") }
 func (u *updater) CancelRestart()                { u.called("cancel") }
 func (u *updater) Skip() error                   { return u.called("skip") }
+func (u *updater) SetAutomatic(on bool) error {
+	if err := u.called("automatic"); err != nil {
+		return err
+	}
+	u.set(func(s *update.Status) { s.Automatic = on })
+	return nil
+}
 func (u *updater) Postpone(until time.Time) error {
 	u.mu.Lock()
 	u.until = until

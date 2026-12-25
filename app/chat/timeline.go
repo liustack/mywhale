@@ -24,11 +24,12 @@ import (
 
 // Stage 是画对话要用到的别处的东西。
 type Stage struct {
-	Desk  approvals.Desk
-	Board tasks.Board
-	Shelf artifacts.Shelf
-	Peek  *artifacts.Peek
-	Now   func() time.Time
+	Desk    approvals.Desk
+	Replies *approvals.Replies
+	Board   tasks.Board
+	Shelf   artifacts.Shelf
+	Peek    *artifacts.Peek
+	Now     func() time.Time
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
@@ -48,11 +49,11 @@ func (v *Stage) options() *markdown.Options {
 	return &v.md
 }
 
-// headroom 是对话顶上给工具栏让出的地方。
-const headroom = theme.BarHeight + theme.MD
+// headroom 是对话顶上给工具栏让出的地方，加上内容淡出去的那一截。
+const headroom = theme.BarHeight + theme.EdgeFade
 
-// Timeline 画一条对话。
-func Timeline(t *Thread, v *Stage) {
+// Timeline 画一条对话。top 是工具栏底下还占着多高，查找条开着的时候才有。
+func Timeline(t *Thread, v *Stage, top func() float32) {
 	var box ui.Element
 	box = ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Selectable().CopyData(markdown.CopyData)
 	box.ContextMenu(func(m *ui.Menu) { m.EditItems() })
@@ -66,7 +67,7 @@ func Timeline(t *Thread, v *Stage) {
 		}).FollowEnd().EstimatedRowHeight(96).Label("对话")
 		t.list.AlwaysBounce() // 话少时也拉得动，和「信息」一样
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
-			return s.Padding(headroom, theme.XL, v.Foot.Get()+theme.XL, theme.XL)
+			return s.Padding(headroom+top(), theme.LG, v.Foot.Get()+theme.LG, theme.LG)
 		}))
 	})
 	t.restore()
@@ -91,7 +92,7 @@ func Timeline(t *Thread, v *Stage) {
 		}
 		t.at = Spot{}
 		if ls := t.lines.Peek(); !end && first < len(ls) {
-			t.at = Spot{ls[first].id, t.list.Bounds().Y + headroom - ls[first].el.Bounds().Y}
+			t.at = Spot{ls[first].id, t.list.Bounds().Y + headroom + ui.Untrack(top) - ls[first].el.Bounds().Y}
 		}
 	})
 }
@@ -127,30 +128,53 @@ func side(k Kind) int {
 	return 0
 }
 
-// row 是一行：上面留多少白由和前一条的关系定。同一边的贴近，换人说话拉开。
+// carded 是画成一张卡片的那几种。
+func carded(k Kind) bool { return k == Approval || k == Question || k == Task || k == File }
+
+// row 是一行：上面留多少白由和前一条的关系定。一句话和它带出来的卡片贴得最近，
+// 同一边的近一点，换人说话拉开。
 func (v *Stage) row(t *Thread, l *line) {
+	shown := func() bool { return true }
+	if l.kind == File {
+		shown = v.unproven(t, l)
+	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 		ui.Column().Group().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Dynamic(func() s.Attr {
 			prev := l.prev.Get()
-			gap := theme.XL
+			gap := theme.LG
 			switch {
-			case prev == nil || apart(prev, l):
+			case prev == nil || !shown() || apart(prev, l):
 				gap = 0
+			case prev.kind == Whale && carded(l.kind):
+				gap = theme.SM
 			case side(prev.kind) == side(l.kind):
 				gap = theme.MD
 			}
 			return s.PaddingTop(gap)
 		})).Children(func() {
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
-			v.entry(t, l)
+			ui.Show(shown, func() { v.entry(t, l) })
 		})
 	})
 }
 
+// unproven 报告一个文件要不要单独给一张卡。旁边那件长活的证据里已经列着它，就不再说一遍。
+// 核对过的长活收成一行，看不见证据，文件还是要给。
+func (v *Stage) unproven(t *Thread, l *line) func() bool {
+	name := l.entry.Peek().File.Name
+	return kit.Follow(v.Board.Watch, func() bool {
+		return !slices.ContainsFunc(v.Board.Tasks(t.Whale), func(k tasks.Task) bool {
+			return k.Phase != tasks.Verified && slices.ContainsFunc(k.Evidence, func(e tasks.Evidence) bool {
+				return e.Kind == "file" && filepath.Base(e.Title) == name
+			})
+		})
+	}).Get
+}
+
 func (v *Stage) dateline(l *line) {
 	at := l.entry.Peek().At
-	ui.Row().Style(s.Justify(s.Center), s.Padding(theme.XL, 0, theme.LG, 0)).Children(func() {
-		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Caption, theme.Figures).Unselectable()
+	ui.Row().Style(s.Justify(s.Center), s.Padding(theme.LG, 0, theme.LG, 0)).Children(func() {
+		ui.Text(kit.Day(at, v.Now())+" "+kit.Clock(at)).Style(theme.Note, theme.Figures).Unselectable()
 	})
 }
 
@@ -163,7 +187,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
-		tasks.Card(task.Get, v.Board, v.Now)
+		tasks.Card(task.Get, v.Board, v.Now, l.open, t.still)
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
 		if l.kind == Approval || l.kind == Question {
@@ -178,9 +202,9 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Tool:
 					activity(l, *e.Activity, t.still)
 				case Approval:
-					approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID }, t.still)
+					approvals.RequestCard(*e.Request, v.Desk, fresh, t.still)
 				case Question:
-					approvals.QuestionCard(*e.Question, v.Desk, fresh)
+					approvals.QuestionCard(*e.Question, v.Replies, fresh)
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case File:
@@ -193,7 +217,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 	}
 }
 
-// yours 是你的话：附件在上，话在一个墨色的泡里，靠右。
+// yours 是你的话：附件在上，话在一个浅灰的泡里，靠右。
 func (v *Stage) yours(t *Thread, l *line) {
 	e := l.entry.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(theme.SM)).Children(func() {
@@ -201,15 +225,8 @@ func (v *Stage) yours(t *Thread, l *line) {
 			attached(e.Attachments)
 		}
 		if e.Text != "" {
-			b := ui.Text(l.text).Style(theme.Body, s.TextColor(theme.OnInk), s.Background(theme.Ink), s.Radius(theme.RadiusBubble),
-				s.Padding(theme.SM+1, theme.MD+theme.Hair), s.MaxWidth(s.Percent(theme.BubbleShare)), s.SelectionColor(theme.InkSelection),
-				ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}),
-				s.Dynamic(func() s.Attr {
-					if l.entry.Get().Delivery == Sending {
-						return s.Opacity(0.62)
-					}
-					return s.Opacity(1)
-				}))
+			b := ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
+				s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
 			b.ContextMenu(func(m *ui.Menu) {
 				m.EditItems()
 				m.Item("拷贝这一条").Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(l.text.Peek()) })
@@ -218,17 +235,19 @@ func (v *Stage) yours(t *Thread, l *line) {
 		ui.DynamicOn(func() Delivery { return l.entry.Get().Delivery }, func(d Delivery) {
 			switch d {
 			case Unsent:
-				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-					kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Coral)
-					ui.Text("没发出去").Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.TextColor(theme.Coral))
-					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) }).Style(s.Height(22), s.Padding(0, theme.SM))
+				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+					ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+						kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+						ui.Text("没发出去").Style(theme.Note)
+					})
+					kit.Button("重试", kit.Quiet, func() { kit.Tell("没发出去", t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
-				ui.Text("发送中").Style(theme.Caption).Role(ui.RoleStatus)
+				ui.Text("发送中").Style(theme.Note).Role(ui.RoleStatus)
 			case Sent:
 				// 只有最后一句写「已送达」，旧的不用一直挂着。
 				ui.Show(func() bool { return t.lastYours() == l && v.fresh(l) }, func() {
-					ui.Text("已送达").Style(theme.Caption)
+					ui.Text("已送达").Style(theme.Note)
 				})
 			}
 		})
@@ -271,7 +290,7 @@ func attached(as []Attachment) {
 	row(len(pics), func(i int) {
 		w, h := ui.ImageSize(pics[i])
 		k := min(theme.Thumb/max(w, h), 1)
-		ui.Image(pics[i]).Label(named[i].Name).Style(s.Width(w*k), s.Height(h*k), s.Radius(theme.RadiusCard), s.BorderWidth(0.5), s.BorderColor(theme.Line))
+		ui.Image(pics[i]).Label(named[i].Name).Style(s.Width(w*k), s.Height(h*k), s.Radius(theme.RadiusCard), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator))
 	})
 	row(len(files), func(i int) { fileChip(files[i].Name, kit.Bytes(files[i].Size)) })
 }
@@ -306,12 +325,12 @@ func FileIcon(name string) string {
 	return "doc"
 }
 
+// fileChip 是随话带的一个文件：图标、名字、多大。
 func fileChip(name, detail string) ui.Element {
-	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.Composer)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MaxWidth(theme.Thumb*1.4)).Children(func() {
+	return ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
 		kit.Icon(FileIcon(name), theme.IconBar, theme.Secondary)
-		ui.Column().Style(s.MinWidth(0)).Children(func() {
-			ui.Text(name).Style(theme.Small, s.TextColor(theme.Text), theme.OneLine).TruncateMiddle()
-			ui.Text(detail).Style(theme.Caption, theme.Figures, theme.OneLine)
+		kit.Two(func() { ui.Text(name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
+			ui.Text(detail).Style(theme.Note, theme.Figures, theme.OneLine)
 		})
 	})
 }
@@ -321,35 +340,39 @@ func (v *Stage) theirs(l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
 			kit.Pulse(theme.IconNote.Size, theme.Accent)
-			ui.Text("在想").Style(theme.Small)
+			ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
 		}).Role(ui.RoleStatus)
 	}, func() {
 		md := markdown.Stream(l.text, l.done, v.options())
-		md.Style(s.Width(s.Fill))
+		md.Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
 	})
+}
+
+// aside 是对话里不装框的一行：左边和正文对齐，悬停才看得到能点的那一块。
+func aside(b ui.Element) ui.Element {
+	return b.Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 }
 
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
 func activity(l *line, a Activity, still func()) {
-	head := ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }).
-		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
-			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
+	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }))
 	head.Children(func() {
 		ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
 			switch {
 			case a.Running:
 				kit.Pulse(theme.IconNote.Size, theme.Accent)
 			case failed(a):
-				kit.Icon("exclamationmark.triangle.fill", theme.IconNote, theme.Coral)
+				kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
 			default:
 				kit.Icon("checkmark", theme.IconNote, theme.Tertiary)
 			}
 		})
-		ui.Text(summary(a)).Style(theme.Small, theme.OneLine)
+		ui.Text(summary(a)).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
 		kit.Chevron(l.open.Get)
 	})
 	ui.Show(l.open, func() {
-		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.IconNote.Size/2-0.5), s.Padding(0, 0, 0, theme.LG), s.BorderWidth(0, 0, 0, 1), s.BorderColor(theme.Line), s.Gap(theme.SM)).Children(func() {
+		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.XS), s.Padding(0, 0, 0, theme.MD), s.BorderWidth(0, 0, 0, theme.Line), s.BorderColor(theme.Separator), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
 				step(st)
 			}
@@ -363,22 +386,22 @@ const ran = "运行"
 func step(st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
-			ui.Text(st.Verb).Style(theme.Small, s.Shrink(0))
-			as := theme.Name
+			ui.Text(st.Verb).Style(theme.Body, s.TextColor(theme.Secondary), s.Shrink(0))
+			as := theme.Body
 			if st.Verb == ran {
 				as = theme.Code
 			}
 			ui.Text(st.Object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			if st.Took > 0 {
-				ui.Text(took(st.Took)).Style(theme.Caption, theme.Figures, s.Shrink(0))
+				ui.Text(took(st.Took)).Style(theme.Note, theme.Figures, s.Shrink(0))
 			}
 		})
 		if st.Output != "" {
-			ink := theme.Tertiary
+			ink := theme.Secondary
 			if st.Failed {
-				ink = theme.Coral
+				ink = theme.Bad
 			}
-			ui.Text(st.Output).Style(theme.Code, s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.MaxLines(8), s.LineHeight(1.3))
+			ui.Text(st.Output).Style(theme.Code, s.TextColor(ink), s.MaxLines(8))
 		}
 	})
 }
@@ -430,60 +453,62 @@ func (v *Stage) handoff(here int64, h Handover) {
 	if h.To == here {
 		icon, before, after, other = kit.HandIn, "", "交来", from
 	}
-	ui.ButtonBase().Label(from.Name+"交给"+to.Name+"："+h.What).OnClick(func() { v.Visit(other.ID) }).
-		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
-			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed))).
-		Children(func() {
-			kit.Icon(icon, theme.IconNote, theme.Tertiary)
-			if before != "" {
-				ui.Text(before).Style(theme.Small, s.Shrink(0))
-			}
-			whales.Face(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceInline)
-			ui.Text(other.Name).Style(theme.Small, s.FontWeight(s.Medium), s.TextColor(theme.Text), s.Shrink(0))
-			if after != "" {
-				ui.Text(after).Style(theme.Small, s.Shrink(0))
-			}
-			ui.Text(h.What).Style(theme.Small, theme.OneLine)
-			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
-		})
+	quiet := s.Of(theme.Body, s.TextColor(theme.Secondary))
+	aside(ui.ButtonBase().Label(from.Name + "交给" + to.Name + "：" + h.What).OnClick(func() { v.Visit(other.ID) })).Children(func() {
+		kit.Icon(icon, theme.IconNote, theme.Secondary)
+		if before != "" {
+			ui.Text(before).Style(quiet, s.Shrink(0))
+		}
+		whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
+		ui.Text(other.Name).Style(quiet, s.Shrink(0))
+		if after != "" {
+			ui.Text(after).Style(quiet, s.Shrink(0))
+		}
+		ui.Text(h.What).Style(quiet, theme.OneLine)
+		kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
+	})
 }
 
-// file 是鲸鱼交的一个文件。点开，按空格快速查看，或者拖走。
+// file 是鲸鱼交的一个文件，和别的卡片一个骨架。点开，按空格快速查看，或者拖走。
 func (v *Stage) file(t *Thread, f artifacts.File) {
-	card := ui.ButtonBase().Label("打开 "+f.Name).OnClick(func() { kit.Tell("没打开", v.Shelf.Open(f.ID)) }).
-		Style(s.Gap(theme.MD), s.Align(s.Center), s.AlignSelf(s.Start), s.Padding(theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Sheet), s.MinWidth(theme.Thumb*1.5), kit.Tactile,
-			s.Hover(s.Background(theme.Well)))
-	artifacts.Handle(card, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
-	card.Children(func() {
-		artifacts.Thumb(FileIcon(f.Name))
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(f.Name).Style(theme.Label, theme.OneLine)
-			ui.Text(kit.Bytes(f.Size)+"　"+f.Path).Style(theme.Caption, theme.Figures, theme.OneLine)
+	kit.Card(func() {
+		row := kit.EntryButton(theme.RowTall, "打开 "+f.Name, func() { kit.Tell("没打开", v.Shelf.Open(f.ID)) }, func() {
+			kit.Icon(FileIcon(f.Name), theme.IconBar, theme.Secondary)
+		}, func() {
+			kit.Two(func() { ui.Text(f.Name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+					ui.Text(kit.Bytes(f.Size)).Style(theme.Note, theme.Figures, s.Shrink(0))
+					ui.Text(f.Path).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
+				})
+			})
 		})
+		artifacts.Handle(row, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
 	})
 }
 
 // notice 是应用自己说的话，居中，不和对话混在一起。
 func notice(t *Thread, e Entry) {
-	icon, ink := "info.circle.fill", theme.Tertiary
+	icon, ink := "info.circle.fill", theme.Secondary
 	switch e.Notice {
 	case NoticeStopped:
 		icon = "stop.circle.fill"
 	case NoticeOffline:
-		icon, ink = "wifi.slash", theme.Secondary
+		icon = "wifi.slash"
 	case NoticeError:
-		icon, ink = "exclamationmark.triangle.fill", theme.Coral
+		icon, ink = "exclamationmark.circle.fill", theme.Bad
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Role(ui.RoleStatus).Children(func() {
-		ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center)).Children(func() {
-			kit.Icon(icon, theme.IconNote, ink)
-			ui.Text(e.Text).Style(theme.Small)
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+				kit.Icon(icon, theme.IconNote, ink)
+				ui.Text(e.Text).Style(theme.Note)
+			})
 			if e.Undo {
 				kit.Button("撤销", kit.Quiet, func() { kit.Tell("没撤销", t.src.Undo(t.Whale, e.ID)) })
 			}
 		})
 		if e.Detail != "" {
-			ui.Text(e.Detail).Style(theme.Caption)
+			ui.Text(e.Detail).Style(theme.Note)
 		}
 	})
 }

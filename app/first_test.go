@@ -33,7 +33,7 @@ func TestFirstLaunchAsksForAName(t *testing.T) {
 	}
 }
 
-// 看着它做完的，绿勾也要收走，不能只看未读数。
+// 看着它做完的，「有新的」也要收走，不能只看未读数。
 func TestLookingClearsDone(t *testing.T) {
 	d := open(t, setup{})
 	d.world.Finish(fake.Main)

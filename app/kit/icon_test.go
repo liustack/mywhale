@@ -15,13 +15,14 @@ import (
 
 // ours 是自己画的，system 是用到的系统符号，按用处分组。
 var (
-	ours   = []string{kit.Whale, kit.Whale + ".fill", kit.Task, kit.Memory, kit.Inbox, kit.Inbox + ".fill", kit.HandOut, kit.HandIn}
+	ours   = []string{kit.Whale}
 	system = map[string][]string{
-		"按钮": {"plus", "sidebar.left", "magnifyingglass", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "xmark"},
-		"概念": {kit.Routine, kit.Artifact, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "pencil", "pin", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line"},
+		"按钮": {"plus", "sidebar.left", "magnifyingglass", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "xmark", "arrow.down.circle.fill"},
+		"概念": {kit.Inbox, kit.Task, kit.Memory, kit.HandOut, kit.HandIn, kit.Routine, kit.Artifact, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "curlybraces", "ellipsis"},
+		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "sidebar.right", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
-		"结果": {"checkmark", "checkmark.circle.fill", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.triangle.fill", "exclamationmark.circle.fill", "eye.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "creditcard.fill", "pin.fill"},
-		"整页": {"square.and.arrow.down", "questionmark.circle", "person.crop.circle.badge.exclamationmark"},
+		"结果": {"checkmark", "questionmark", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "pin.fill"},
+		"整页": {"square.and.arrow.down", "trash"},
 	}
 )
 
@@ -47,18 +48,18 @@ func TestIconSheet(t *testing.T) {
 	groups := []struct {
 		title string
 		names []string
-	}{{"自己画的", ours}, {"概念", system["概念"]}, {"按钮", system["按钮"]}, {"文件", system["文件"]}, {"结果", system["结果"]}, {"整页", system["整页"]}}
+	}{{"自己画的", ours}, {"概念", system["概念"]}, {"按钮", system["按钮"]}, {"菜单", system["菜单"]}, {"文件", system["文件"]}, {"结果", system["结果"]}, {"整页", system["整页"]}}
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {
 			theme.Apply(ui.Current())
-			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.XXL), s.Gap(theme.XL)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.XL), s.Gap(theme.LG)).Children(func() {
 				for _, g := range groups {
 					ui.Column().Style(s.Gap(theme.SM)).Children(func() {
-						kit.Heading(g.title)
+						ui.Text(g.title).Style(theme.Headline)
 						for _, row := range []struct {
 							grade theme.Icon
 							ink   s.Color
-						}{{theme.IconHero, theme.Secondary}, {theme.IconBar, theme.Text}, {theme.IconBar, theme.Buoy}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
+						}{{theme.IconHero, theme.Secondary}, {theme.IconBar, theme.Label}, {theme.IconBar, theme.Waiting}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
 							ui.Row().Style(s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 								for _, n := range g.names {
 									ui.Box().Style(s.Width(theme.Composer), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(n, row.grade, row.ink) })
@@ -68,7 +69,7 @@ func TestIconSheet(t *testing.T) {
 					})
 				}
 			})
-		}, 1000, 1090, ui.TesterOptions{Dark: dark})
+		}, 1000, 1250, ui.TesterOptions{Dark: dark})
 		tt.SetScale(2)
 		tt.Frame()
 		f, err := os.Create(filepath.Join(dir, map[bool]string{false: "icons-light.png", true: "icons-dark.png"}[dark]))

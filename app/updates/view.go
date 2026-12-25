@@ -56,6 +56,9 @@ func (d *Desk) Follow() {
 func (d *Desk) take(now update.Status) {
 	was := d.status.Peek()
 	d.status.Set(now)
+	if now.Phase == update.Waiting && was.Phase != update.Waiting { // 你刚说要重启，说一声在等谁，能反悔
+		d.c.AddToast(ui.Toast{Title: now.WaitingFor + "，完了就重启", Action: "取消", OnAction: func() { go d.u.CancelRestart() }})
+	}
 	if leaving(was.Phase) && !leaving(now.Phase) && now.Err != nil && now.Err != was.Err {
 		d.fail("没更新成", now.Err)
 	}
@@ -126,7 +129,7 @@ func (d *Desk) do(title string, fn func() error) {
 	}()
 }
 
-// what 是左栏底下那一行此刻要说的一类，零值就不出现。
+// what 是工具栏上那一颗此刻要说的一类，零值就不出现。
 type what uint8
 
 const (
@@ -160,32 +163,51 @@ func (d *Desk) what() what {
 	return nothing
 }
 
-// Row 是左栏底下的一行，没有要说的就不出现。
-func (d *Desk) Row() {
+// Pill 是工具栏右边的一颗玻璃胶囊，左栏收没收都看得到。没有要说的就不出现。
+// 点开是改了什么，或者在等谁。roomy 报告放不放得下字，放不下就只剩图标。
+func (d *Desk) Pill(roomy func() bool) {
 	ui.DynamicOn(d.what, func(k what) {
 		if k == nothing {
 			return
 		}
-		if k == ready {
-			kit.Line("重启更新", func() { d.open.Set(true) }, func() {
-				kit.Icon("arrow.down.circle.fill", theme.IconBar, theme.Accent)
-				ui.Text("重启更新").Style(theme.Label, s.Grow(1), theme.OneLine)
-				ui.Text(d.status.Peek().Version).Style(theme.Caption, theme.Figures)
-			}).Style(s.Shrink(0), s.MinHeight(theme.Pt(theme.TrayRow)))
-			return
-		}
-		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Gap(theme.XS), s.Padding(theme.XS, theme.RowInset)).Role(ui.RoleStatus).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.MinHeight(theme.Pt(theme.Control))).Children(func() {
-				ui.Text(func() string { return d.line(k) }).Style(theme.Small, theme.Figures, s.Grow(1), s.MinWidth(0))
-				if k == waiting {
-					kit.Button("取消", kit.Plain, func() { go d.u.CancelRestart() })
+		say := func() string { return d.line(k) }
+		b := kit.Glass(ui.ButtonBase().Label(say).Tooltip(say).OnClick(func() { d.open.Set(true) }), theme.RadiusRound).
+			Style(s.Height(theme.Tool), s.MinWidth(theme.Tool), s.Justify(s.Center), s.Align(s.Center), s.Gap(theme.XS), s.Shrink(0), kit.Tactile, kit.Arrive, s.Dynamic(func() s.Attr {
+				if roomy() {
+					return s.Padding(0, theme.MD, 0, theme.SM)
 				}
-			})
-			if k == fetching {
-				kit.Meter(func() float64 { return share(d.status.Get()) })
+				return s.Padding(0)
+			}))
+		b.Children(func() {
+			kit.Sheen(b, ui.NewSignal(false), func() bool { return false })
+			switch k {
+			case ready:
+				kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Accent)
+			case fetching:
+				kit.Ring(func() float64 { return share(d.status.Get()) })
+			default:
+				kit.Winding(theme.Ring, theme.Secondary)
 			}
+			ui.Show(roomy, func() {
+				ui.Text(func() string { return d.short(k) }).Style(theme.Body, theme.Figures, theme.OneLine)
+			})
 		})
 	})
+}
+
+// short 是胶囊里的两三个字，line 是一整句，悬停和读屏用。
+func (d *Desk) short(k what) string {
+	switch k {
+	case waiting:
+		return "等着重启"
+	case restarting:
+		return "正在重启"
+	case searching:
+		return "在查"
+	case fetching:
+		return strconv.Itoa(int(share(d.status.Get())*100)) + "%"
+	}
+	return "更新"
 }
 
 func (d *Desk) line(k what) string {
@@ -197,8 +219,10 @@ func (d *Desk) line(k what) string {
 		return "正在重启"
 	case searching:
 		return "正在检查更新"
+	case fetching:
+		return "正在下载 " + at.Version + "，" + d.short(k)
 	}
-	return "正在下载 " + at.Version + "，" + strconv.Itoa(int(share(at)*100)) + "%"
+	return "重启更新"
 }
 
 func share(at update.Status) float64 {
@@ -210,22 +234,27 @@ func share(at update.Status) float64 {
 
 // Dialogs 是点开看的那一张，和打开时要你知道的那一张。
 func (d *Desk) Dialogs() {
-	kit.Dialog(d.open, theme.SheetSmall, d.notes)
-	kit.Dialog(d.told, theme.SheetSmall, d.tell)
+	kit.Dialog(d.open, theme.SheetWidth, d.notes)
+	kit.Dialog(d.told, theme.SheetWidth, d.tell)
 }
 
-// notes 是新的一版改了什么，和换不换。
+// notes 是新的一版改了什么，和换不换。还没下载好、已经在等着重启的时候，说到哪一步了。
 func (d *Desk) notes(panel ui.Element) {
 	at := d.status.Peek()
-	panel.Label("mywhale " + at.Version).Style(s.Gap(theme.LG))
-	ui.Text("mywhale " + at.Version).Style(theme.Title).Role(ui.RoleHeading)
+	if at.Phase != update.Ready {
+		d.under(panel)
+		return
+	}
+	title := "mywhale " + at.Version
+	panel.Label(title)
+	ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 	if at.Notes != "" {
-		ui.ScrollView().Label("改了什么").Style(s.Width(s.Fill), s.MaxHeight(theme.JumpHeight/2), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Label("改了什么").Style(s.Width(s.Fill), s.MaxHeight(theme.NotesHeight), s.Shrink(1)).Children(func() {
 			markdown.View(at.Notes, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 		})
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		kit.Button("跳过这一版", kit.Quiet, func() { d.do("没跳过", d.u.Skip) }).Style(s.Margin(0, 0, 0, -theme.MD))
+	kit.Choices(func() {
+		kit.Button("跳过这一版", kit.Quiet, func() { d.do("没跳过", d.u.Skip) })
 		ui.Spacer()
 		kit.Button("稍后", kit.Plain, func() {
 			until := d.now().Add(24 * time.Hour)
@@ -235,22 +264,49 @@ func (d *Desk) notes(panel ui.Element) {
 	})
 }
 
+// under 是更新正走到哪一步。等着重启的能反悔，走完了自己收起来。
+func (d *Desk) under(panel ui.Element) {
+	k := ui.NewMemo(d.what)
+	panel.Label("更新")
+	ui.Text(func() string { return d.line(k.Get()) }).Style(theme.Headline, theme.Figures).Role(ui.RoleHeading)
+	ui.Show(func() bool { return k.Get() == fetching }, func() { kit.Meter(func() float64 { return share(d.status.Get()) }) })
+	kit.Choices(func() {
+		ui.Show(func() bool { return k.Get() == waiting }, func() {
+			kit.Button("取消重启", kit.Plain, func() { d.open.Set(false); go d.u.CancelRestart() })
+		})
+		kit.Button("好", kit.Prominent, func() { d.open.Set(false) }).AutoFocus()
+	})
+	ui.Watch(k.Get, func(now, _ what) {
+		if now == nothing || now == ready {
+			d.open.Set(false)
+		}
+	})
+}
+
 // tell 说这次更新没成，以及数据在不在。
 func (d *Desk) tell(panel ui.Element) {
 	title, detail, reason := "更新出了问题", "旧的一版没能放回来，现在用的是新的。对话要是不对，备份在 "+d.news.Backups, d.news.Problem
 	if u := d.news.Undone; u != nil {
 		title, detail, reason = "已经换回来了", "mywhale "+u.Version+" 打不开，所以换回来用这一版。对话和记忆都在。", u.Reason
 	}
-	panel.Role(ui.RoleAlertDialog).Label(title).Style(s.Gap(theme.MD))
-	ui.Text(title).Style(theme.Title).Role(ui.RoleHeading)
-	ui.Text(detail).Style(theme.Small, s.LineHeight(theme.BodyLeading)).Selectable()
+	panel.Role(ui.RoleAlertDialog).Label(title)
 	more := ui.NewSignal(false)
-	ui.Show(more, func() {
-		kit.Inset(func() { ui.Text(reason).Style(theme.Small, s.Padding(theme.MD)).Selectable() })
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
+		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary)).Selectable()
+		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
 	})
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		kit.Button("详情", kit.Quiet, func() { more.Set(!more.Peek()) }).Style(s.Margin(0, 0, 0, -theme.MD))
+	kit.Choices(func() {
+		kit.Button("详情", kit.Quiet, func() { more.Set(!more.Peek()) })
 		ui.Spacer()
 		kit.Button("知道了", kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})
 }
+
+// Works 报告这里更新得了。
+func (d *Desk) Works() bool { return d.status.Get().Phase != update.Off }
+
+// Automatic 报告会不会自己在后台查新版、下载好等着，SetAutomatic 改它。
+func (d *Desk) Automatic() bool { return d.status.Get().Automatic }
+
+func (d *Desk) SetAutomatic(on bool) error { return plain(d.u.SetAutomatic(on)) }

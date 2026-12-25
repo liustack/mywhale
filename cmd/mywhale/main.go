@@ -162,7 +162,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {}) // 窗口关了，鲸鱼还在干活
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.keep() })
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.settle(); d.keep() })
 	mygo.App.OnQuit(func() {
 		if err := quit(); err != nil {
 			log.Println("没关干净：", err)

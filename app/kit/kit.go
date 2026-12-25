@@ -3,8 +3,6 @@
 package kit
 
 import (
-	"strconv"
-
 	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -23,7 +21,7 @@ func Follow[T any](watch func(fn func()) (stop func()), get func() T) *ui.Signal
 var (
 	pressing = &ui.Transition{Animation: theme.Press, Pose: true, Colors: true, Opacity: true}
 	arriving = &ui.Transition{Animation: theme.Quick, Pose: true, Opacity: true, Colors: true}
-	// Tactile 是按得动的东西共用的手感：按下那一帧就缩一点。
+	// Tactile 是玻璃胶囊的手感：按下那一帧就缩一点。别的按钮只变深，不缩。
 	Tactile = s.Of(ui.Animate(pressing), s.Pressed(s.Scale(theme.PressScale)))
 	// Arrive 是小东西出现和离开：淡入，同时轻轻上来一点。
 	Arrive = s.Of(ui.Animate(arriving), s.Enter(s.Opacity(0), s.Y(theme.XS)), s.Exit(s.Opacity(0)))
@@ -34,45 +32,55 @@ type Kind uint8
 
 const (
 	Plain     Kind = iota // 灰底
-	Prominent             // 实底，一屏里最多一个，是默认的那个
-	Quiet                 // 没有底，悬停才有
-	Danger                // 收不回的
+	Prominent             // 强调色底。一张卡片、一个窗口最多一颗，只在右端，永远是「让它往下走」
+	Danger                // 收不回的，灰底红字，不做默认
+	Quiet                 // 没有底的链接色文字，只跟在一句话后面
 )
-
-func buttonLook(k Kind) (rest, over s.Color, ink s.Color) {
-	switch k {
-	case Prominent:
-		return theme.Text, theme.Text.Alpha(0.88), theme.Canvas
-	case Quiet:
-		return s.Transparent, theme.Hover, theme.Secondary
-	case Danger:
-		return theme.CoralWash, theme.CoralWash, theme.Coral
-	}
-	return theme.Pressed, theme.Chosen, theme.Text
-}
 
 // Button 是一个写着具体动作的按钮。
 func Button(label string, k Kind, do func()) ui.Element {
-	return KeyButton(label, "", func() bool { return false }, k, do)
+	rest, held, ink := theme.Fill, theme.Held, theme.Label
+	switch k {
+	case Prominent:
+		rest, held, ink = theme.Accent, theme.Chosen, theme.OnAccent
+	case Danger:
+		ink = theme.Bad
+	case Quiet:
+		return textButton(label, do)
+	}
+	b := ui.ButtonBase().Label(label).OnClick(do).Style(
+		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.ButtonInset), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Background(rest), s.Pressed(s.Background(held)))
+	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.TextColor(ink)) })
+	return b
 }
 
-// KeyButton 还写着它的快捷键 keys，armed 为真时才写。
-func KeyButton(label, keys string, armed func() bool, k Kind, do func()) ui.Element {
-	rest, over, ink := buttonLook(k)
-	b := ui.ButtonBase().Label(label).OnClick(do).Style(
-		s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.MD+theme.Hair), s.Gap(theme.SM), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Background(rest), s.Hover(s.Background(over)), Tactile)
-	b.Children(func() {
-		w := s.Medium
-		if k == Quiet {
-			w = s.Regular
-		}
-		ui.Text(label).Style(s.FontSize(theme.Pt(theme.SizeLabel)), s.FontWeight(w), s.TextColor(ink), theme.OneLine)
-		ui.Show(armed, func() {
-			ui.Text(keys).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.TextColor(ink), s.Opacity(0.6)).AccessHidden(true)
-		})
-	})
+// textButton 占的地方不比字大多少，和前面那句话排在一行里。点得到的范围往外多留一圈。
+func textButton(label string, do func()) ui.Element {
+	b := ui.ButtonBase().Label(label).OnClick(do).Style(s.Padding(theme.XS), s.Margin(-theme.XS), s.Radius(theme.RadiusControl), s.Shrink(0), s.Pressed(s.Opacity(theme.Dimmed)))
+	b.Children(func() { ui.Text(label).Style(theme.Note, theme.OneLine, s.TextColor(theme.Link)) })
 	return b
+}
+
+// SmallButton 是行里的小按钮。
+func SmallButton(label string, do func()) ui.Element {
+	b := ui.ButtonBase().Label(label).OnClick(do).Style(
+		s.Height(theme.Pt(theme.ControlSmall)), s.Padding(0, theme.SM), s.Radius(theme.RadiusControl), s.Shrink(0),
+		s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
+	b.Children(func() { ui.Text(label).Style(theme.Body, theme.OneLine) })
+	return b
+}
+
+// Hinted 给按钮的悬停提示带上快捷键。名字里不带，读屏另外报。
+func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.Key) ui.Element {
+	hint := ui.ShortcutText(mods, key)
+	switch l := any(label).(type) {
+	case string:
+		b.Tooltip(l + " " + hint)
+	case func() string:
+		b.Tooltip(func() string { return l() + " " + hint })
+	}
+	return b.KeyShortcuts(mods, key)
 }
 
 // IconButton 是只有图标的按钮，label 是它的名字，读屏和悬停提示都用它。
@@ -88,15 +96,25 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
 	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
 		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)), Tactile)
-	b.Children(func() { Icon(symbol, grade, theme.Text) })
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
+	b.Children(func() { Icon(symbol, grade, theme.Label) })
 	return b
 }
 
-// Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：提示、回到最新、拖文件时的那句话。
+// GlassButton 是浮在内容上的工具栏按钮，圆的玻璃底板，和胶囊一样高。
+func GlassButton(symbol, label string, do func()) ui.Element {
+	b := Glass(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), theme.RadiusRound).Style(s.Size(theme.Tool), s.Shrink(0), Tactile)
+	b.Children(func() {
+		Sheen(b, ui.NewSignal(false), func() bool { return false })
+		Icon(symbol, theme.IconTool, theme.Label)
+	})
+	return b
+}
+
+// Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：胶囊、提示、回到最新、拖文件时的那句话。
 // 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。
 func Glass(el ui.Element, radius float32) ui.Element {
-	return el.Style(s.Radius(radius), s.BorderWidth(theme.Thread), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{Tint: theme.GlassInk})
+	return el.Style(s.Radius(radius), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(theme.Float)).Material(glass.Glass{})
 }
 
 // Sheen 是玻璃按钮的底色：悬停、按下、on 为真时各深一档。玻璃会盖掉按钮自己的底，所以垫一层在里面。
@@ -104,12 +122,12 @@ func Glass(el ui.Element, radius float32) ui.Element {
 func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 	over := ui.NewSignal(false)
 	b.OnHover(over.Set).OnPress(held.Set)
-	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound), ui.Animate(pressing), s.Background(func() s.Color {
+	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound), s.Background(func() s.Color {
 		switch lit := on(); {
 		case held.Get():
-			return theme.Pressed
+			return theme.Held
 		case lit && over.Get():
-			return theme.Chosen
+			return theme.Fill
 		case lit || over.Get():
 			return theme.Hover
 		}
@@ -138,28 +156,69 @@ func Edge(solid func() float32, bottom bool) ui.Element {
 	})
 }
 
-// Card 是对话里一件能动手的东西。鲸鱼的话不装框，所以有框就说明这里能点。
+// Card 是对话里一件能动手的东西：要你定的，长活。鲸鱼的话不装框，所以有框就说明这里能点。
+// 只有一层底，里面用 Rule 分行，不再套带底带圆角的块。
 func Card(fn func()) ui.Element {
-	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Sheet), s.Radius(theme.RadiusCard), s.Padding(theme.MD+theme.Hair), s.Gap(theme.MD))
+	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))
 	c.Children(fn)
 	return c
 }
 
-// Inset 是卡片里陷下去的一块，放文件、命令、证据这些要核对的内容。
-func Inset(fn func()) ui.Element {
-	b := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Canvas), s.Radius(theme.RadiusControl), s.Overflow(s.Clip))
-	b.Children(fn)
-	return b
+// Head 是卡片的标题行：图标、标题，右端可以有一点信息。
+func Head[V ui.StringValue](icon string, ink s.Color, title V, right func()) ui.Element {
+	return Entry(theme.RowHead, func() { Icon(icon, theme.IconBar, ink) }, func() {
+		ui.Text(title).Style(theme.Headline, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+		if right != nil {
+			right()
+		}
+	})
 }
 
-// Count 是一个数，浮标橙的只用来数「等你处理」。
-func Count[V ui.StringValue](n V, waiting bool) ui.Element {
-	bg, ink := s.Color(theme.Accent), s.Color(s.Palette.AccentText)
-	if waiting {
-		bg, ink = theme.BuoyFill, theme.OnFill
+// Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。
+func Entry(height float32, lead, fn func()) ui.Element {
+	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
+}
+
+// EntryButton 是点得动的一行。
+func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
+	return ui.ButtonBase().Label(label).OnClick(do).Style(entry(height), s.Justify(s.Start), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
+}
+
+func entry(height float32) s.Attr {
+	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center))
+}
+
+func entryIn(lead, fn func()) func() {
+	return func() {
+		ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
+		fn()
 	}
-	return ui.Text(n).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Medium), s.TextColor(ink), s.Background(bg),
-		s.Radius(theme.RadiusRound), s.Padding(1.5, 6), s.MinWidth(18), s.TextAlign(s.Center), theme.Figures, s.Shrink(0))
+}
+
+// Rule 是卡片和组里分行的线，从 from 起，右边和内容对齐。
+func Rule(from float32) {
+	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, from), s.Background(theme.Separator), s.Shrink(0))
+}
+
+// Foot 是卡片的按钮行，靠右。
+func Foot(fn func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowTall)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
+}
+
+// Badge 是带数字的胶囊，全应用只有「等你处理」的总数用它。on 报告它在不在选中的一行上，在就反过来。
+func Badge[V ui.StringValue](n V, on func() bool) ui.Element {
+	return ui.Text(n).Style(theme.Note, s.FontWeight(s.Semibold), theme.Figures, s.MinWidth(theme.Badge), s.Padding(theme.Hair, theme.BadgeInset),
+		s.Radius(theme.RadiusRound), s.TextAlign(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
+			if on() {
+				return s.Of(s.Background(theme.OnAccent), s.TextColor(theme.Chosen))
+			}
+			return s.Of(s.Background(theme.Waiting), s.TextColor(theme.OnMark))
+		}))
+}
+
+// Dot 是一行右端的圆点。
+func Dot(ink func() s.Color) ui.Element {
+	return ui.Box().Style(s.Size(theme.Dot), s.Radius(theme.RadiusRound), s.Background(ink), s.Shrink(0)).AccessHidden(true)
 }
 
 // Meter 是一条细进度。小于 0 是说不准，画一段来回走的。
@@ -167,10 +226,26 @@ func Meter(now func() float64) ui.Element {
 	el := ui.Box().Style(s.Width(s.Fill), s.Height(theme.XS)).Role(ui.RoleProgress)
 	at := ui.AnimateTo(func() float32 { return float32(max(now(), 0)) }, theme.Slide)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, theme.Pressed, r.H/2)
+		p.Fill(r, theme.Fill, r.H/2)
 		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*at.Peek(), r.H), H: r.H}, theme.Accent, r.H/2)
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })
+	return el
+}
+
+// Ring 是一行右端的进度圈。
+func Ring(now func() float64) ui.Element {
+	at := ui.Untrack(now)
+	el := ui.Box().Style(s.Size(theme.Ring), s.Shrink(0)).Role(ui.RoleProgress).Draw(func(p *ui.Painter, r ui.Rect) {
+		const line = 2.5
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		path := func() *ui.Path { return (&ui.Path{}).Circle(cx, cy, (r.W-line)/2) }
+		p.StrokePath(path(), line, theme.Fill)
+		if share := float32(min(max(at, 0), 1)); share > 0 {
+			p.Transform(ui.Rotation(-90).Around(cx, cy), func() { p.StrokePath(path().Trim(0, share), line, theme.Accent) })
+		}
+	})
+	ui.Effect(func() { at = now(); el.Repaint() })
 	return el
 }
 
@@ -213,19 +288,30 @@ func Chevron(open func() bool) ui.Element {
 		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
-// Heading 是一组东西的小标题。
-func Heading[V ui.StringValue](text V) ui.Element {
-	return ui.Text(text).Style(s.FontSize(theme.Pt(theme.SizeCaption)), s.FontWeight(s.Semibold), s.TextColor(theme.Tertiary), theme.OneLine).Role(ui.RoleHeading)
-}
-
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
-		panel.Style(s.Padding(theme.XL), ui.Animate(&ui.Transition{Animation: theme.Quick, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Scale(theme.PressScale)), s.Exit(s.Opacity(0)))
+		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Quick, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Scale(theme.PressScale)), s.Exit(s.Opacity(0)))
 		fn(panel)
 	})
+}
+
+// Aside 是小窗口的上半截：图在左，标题和要说的、要填的在右。
+func Aside(picture func(), title string, fn func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.LG)).Children(func() {
+		picture()
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.SM)).Children(func() {
+			ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
+			fn()
+		})
+	})
+}
+
+// Choices 是小窗口底下的一排按钮，靠右，按字取宽。
+func Choices(fn func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
 }
 
 // Drop 是从上面落下来的面板，搜索用。后面不压暗，也没有进出场动画：键盘一按就要能打字。
@@ -239,7 +325,7 @@ func Drop(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 }
 
 func sheet(panel ui.Element, width float32) {
-	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(0.5), s.BorderColor(theme.GlassLine), s.Shadow(theme.Lift))
+	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(theme.Lift))
 }
 
 // Toasts 摆窗口里的提示条。place 说它们排在哪一块，提示条贴着那一块的底，居中，
@@ -248,20 +334,18 @@ func Toasts(place s.Attr) {
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.PassThrough(true).Style(s.Position(s.Absolute), s.Align(s.Center), s.Gap(theme.SM), place)
 	}, func(t ui.ToastParts) {
-		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.MD), s.MinHeight(theme.ToastHeight), s.MaxWidth(s.Fill), s.Padding(theme.XS+1, theme.XS+1, theme.XS+1, theme.LG), s.Background(theme.Raised), Arrive)
+		Glass(t.Root, theme.RadiusRound).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(theme.SM), s.MinHeight(theme.Pt(theme.Toast)), s.MaxWidth(s.Fill), s.Padding(theme.SM, theme.PanelInset), Arrive)
 		t.Root.Children(func() {
-			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), s.PaddingRight(theme.MD)).Children(func() {
-				if t.Type == "error" {
-					Icon("exclamationmark.circle.fill", theme.IconBar, theme.Coral)
-				}
-				ui.Text(t.Title).Style(theme.Label, theme.OneLine, s.MinWidth(0))
-				if t.Description != "" {
-					ui.Text(t.Description).Style(theme.Small, theme.OneLine, s.MinWidth(0))
-				}
-			})
+			if t.Type == "error" {
+				Icon("exclamationmark.circle.fill", theme.IconBar, theme.Bad)
+			}
+			ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.MinWidth(0))
+			if t.Description != "" {
+				ui.Text(t.Description).Style(theme.Note, theme.OneLine, s.MinWidth(0))
+			}
 			if t.Action != "" {
-				t.ActionButton().Style(s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.MD+theme.Hair), s.Radius(theme.RadiusRound), s.Shrink(0), s.Background(theme.Pressed), s.Hover(s.Background(theme.Chosen)), Tactile).
-					Children(func() { ui.Text(t.Action).Style(theme.Item) })
+				t.ActionButton().Style(s.Padding(theme.XS), s.Margin(-theme.XS, -theme.XS, -theme.XS, 0), s.Radius(theme.RadiusControl), s.Shrink(0), s.Pressed(s.Opacity(theme.Dimmed))).
+					Children(func() { ui.Text(t.Action).Style(theme.Body, s.TextColor(theme.Link)) })
 			}
 		})
 	})
@@ -274,7 +358,7 @@ func Tell(title string, err error) {
 	}
 }
 
-// Toggle 是开关，跟着旁边的字做得小巧。change 在你拨动以后叫。
+// Toggle 是开关，尺寸照系统分组表单里的那种。change 在你拨动以后叫。
 func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 	at := ui.AnimateTo(func() float32 {
 		if on.Get() {
@@ -286,53 +370,117 @@ func Toggle(on *ui.Signal[bool], label string, change func()) ui.Element {
 	el.OnChange(change)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		v := min(max(at.Peek(), 0), 1)
-		p.Fill(r, theme.Track, r.H/2)
+		p.Fill(r, theme.Held, r.H/2)
 		p.Fill(r, theme.Accent.Alpha(v), r.H/2)
-		d := r.H - 2*theme.Hair
-		knob := ui.Rect{X: r.X + theme.Hair + at.Peek()*(r.W-r.H), Y: r.Y + theme.Hair, W: d, H: d}
-		p.Fill(knob, theme.Knob, d/2)
+		const edge = 1.5
+		h, w := r.H-2*edge, theme.ToggleKnob
+		p.Fill(ui.Rect{X: r.X + edge + at.Peek()*(r.W-w-2*edge), Y: r.Y + edge, W: w, H: h}, theme.Knob, h/2)
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })
 	return el
 }
 
-// Field 是一行的输入框。
+// Mirror 是跟着 get 走的开关值。开关自己先拨过去，数据随后跟上，两边是同一个就不会跳。
+func Mirror(get func() bool) *ui.Signal[bool] {
+	on := ui.NewSignal(ui.Untrack(get))
+	ui.Watch(get, func(now, _ bool) { on.Set(now) })
+	return on
+}
+
+// Field 是一行的输入框，照系统的样子：白底、细边，聚焦时一圈强调色。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.Pt(theme.LineRow)), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.Padding(0, theme.MD),
-		s.FontSize(theme.Pt(theme.SizeBody)), s.PlaceholderColor(theme.Tertiary))
+	f.Style(s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
+		theme.Body, s.PlaceholderColor(theme.Secondary))
 	return f
 }
 
-// Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句。
-func Blank(icon, title, detail string) {
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM)).Children(func() {
-		Icon(icon, theme.IconHero, theme.Tertiary)
-		ui.Text(title).Style(theme.Label, s.TextColor(theme.Secondary))
+// Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。
+func Blank(icon, title, detail string, more func()) ui.Element {
+	return ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
+		Icon(icon, theme.IconHero, theme.Secondary)
+		ui.Text(title).Style(theme.Headline, s.TextAlign(s.Center), s.Margin(theme.XS, 0, 0, 0)).Role(ui.RoleHeading)
 		if detail != "" {
-			ui.Text(detail).Style(theme.Small, s.TextAlign(s.Center))
+			ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.SheetWidth)))
+		}
+		if more != nil {
+			ui.Row().Style(s.Gap(theme.SM), s.Margin(theme.MD, 0, 0, 0)).Children(more)
 		}
 	})
 }
 
-// Section 是右侧栏里的一组：图标、小标题带个数，底下是一行行的东西。空的就整组不出现。
-func Section(icon, title string, n func() int, fn func()) {
+// Panel 是一组行，右栏、设置都用它。只有一层底，行间一根线。
+func Panel(fn func()) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip)).Children(fn)
+}
+
+// few 是右栏一组先亮出几行，再多就收着。
+const few = 3
+
+type row[T any] struct {
+	v     T
+	first bool
+}
+
+// Section 是右栏里的一组：标题，底下一组行。空的就整组不出现，超过 few 行先收着，
+// 点「全部」就地摊开，那一行让给下一条，标题右边出现「收起」。all 是「全部」那一行的说法。
+func Section[T any](title string, items func() []T, key func(T) int64, all func(n int) string, fn func(T)) {
+	n := func() int { return len(items()) }
+	open := ui.NewSignal(false)
+	shown := ui.NewMemoFunc(func() []row[T] {
+		list := items()
+		if !open.Get() && len(list) > few {
+			list = list[:few]
+		}
+		out := make([]row[T], len(list))
+		for i, v := range list {
+			out[i] = row[T]{v, i == 0}
+		}
+		return out
+	}, nil)
 	ui.Show(func() bool { return n() > 0 }, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Role(ui.RoleGroup).Label(title).Children(func() {
-			ui.Row().Style(s.Gap(theme.XS+1), s.Align(s.Center), s.Padding(0, theme.RowInset)).Children(func() {
-				Icon(icon, theme.IconNote, theme.Tertiary)
-				Heading(title)
-				ui.Text(func() string { return strconv.Itoa(n()) }).Style(theme.Caption, theme.Figures)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
+				ui.Show(func() bool { return open.Get() && n() > few }, func() { Button("收起", Quiet, func() { open.Set(false) }) })
 			})
-			fn()
+			Panel(func() {
+				ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
+					ui.Column().Style(s.Width(s.Fill)).Children(func() {
+						if !r.first {
+							Rule(theme.MD)
+						}
+						fn(r.v)
+					})
+				})
+				ui.Show(func() bool { return !open.Get() && n() > few }, func() {
+					Rule(theme.MD)
+					Line(all(ui.Untrack(n)), theme.Row, func() { open.Set(true) }, func() {
+						ui.Text(func() string { return all(n()) }).Style(theme.Body, theme.OneLine, s.Grow(1))
+						Icon("chevron.right", theme.IconTick, theme.Tertiary)
+					})
+				})
+			})
 		})
 	})
 }
 
-// Line 是右侧栏里的一行，点得动。
-func Line(label string, do func(), fn func()) ui.Element {
-	b := ui.ButtonBase().Label(label).OnClick(do).Group().Style(s.Width(s.Fill), s.Gap(theme.RowInset), s.Align(s.Center), s.Padding(theme.XS+2, theme.RowInset), s.Radius(theme.RadiusRow),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
-	b.Children(fn)
-	return b
+// Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。
+func Line(label string, height float32, do func(), fn func()) ui.Element {
+	return ui.ButtonBase().Label(label).OnClick(do).Group().Style(line(height), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Fill))).Children(fn)
+}
+
+// Still 是组里点不动的一行。
+func Still(height float32, fn func()) ui.Element { return ui.Row().Style(line(height)).Children(fn) }
+
+func line(height float32) s.Attr {
+	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
+}
+
+// Two 是一行里上下两排字：上面一排正文，下面一排小字。
+func Two(top, under func()) {
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
+		top()
+		under()
+	})
 }

@@ -142,7 +142,7 @@ func TestDshWithoutOurTools(t *testing.T) {
 	sv, win := stand(t, dshtest.New(t), false)
 	win.create(sv, "小鲸")
 	win.say("在吗")
-	win.shows("记忆暂时用不了")
+	win.shows("记忆连不上，你说的话先存着，连上就发")
 }
 
 type missing struct{ dsh.Launcher }
