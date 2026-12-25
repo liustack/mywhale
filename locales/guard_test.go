@@ -25,7 +25,6 @@ var pending = []string{
 	"app/chat/fill.go",
 	"app/chat/thread.go",
 	"app/chat/timeline.go",
-	"app/computer/page.go",
 	"app/connectors/browser.go",
 	"app/connectors/form.go",
 	"app/connectors/page.go",
