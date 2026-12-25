@@ -276,7 +276,7 @@ func TestATaskWaitsForAFolder(t *testing.T) {
 			t.Ours("folder_request", args{"path": dir, "reason": "x"})
 			t.Say("等你点头")
 		}, func(t *enginetest.Turn) {
-			w.Must(os.WriteFile(filepath.Join(dir, "a"), nil, 0o644))
+			w.Must(os.WriteFile(filepath.Join(dir, "a"), []byte("x"), 0o644))
 			t.Done("好了", evidence{"kind": "file", "path": filepath.Join(dir, "a")})
 		})
 		w.Sleep(2 * time.Hour)

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
@@ -61,6 +62,14 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 		}
 		if !info.Mode().IsRegular() {
 			return refuse("%s is not a file. Nothing was shown. Give the files themselves.", path)
+		}
+		switch task.Hollow(path, info.Size()) {
+		case task.ReasonEmpty:
+			return refuse("%s is empty. Nothing was shown. Make the file again and look at it before you call this.", path)
+		case task.ReasonMismatch:
+			return refuse("%s is not a real %s file, going by what is in it. Nothing was shown. Make the file again, or give it the extension it should have.", path, filepath.Ext(path))
+		case task.ReasonUnreadable:
+			return refuse("%s cannot be read. Nothing was shown. Check the file and call it again.", path)
 		}
 		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task}
 	}

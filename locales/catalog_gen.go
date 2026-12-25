@@ -12179,6 +12179,38 @@ func (msgs Messages) TaskWhyOld() string {
 	return Catalog.Format(msgs.locale, "taskWhyOld", nil)
 }
 
+// TaskWhyEmpty says "The file is empty"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out.
+func TaskWhyEmpty() string {
+	return Catalog.Say("taskWhyEmpty", nil)
+}
+
+// TaskWhyEmpty says "The file is empty"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out.
+func (msgs Messages) TaskWhyEmpty() string {
+	return Catalog.Format(msgs.locale, "taskWhyEmpty", nil)
+}
+
+// TaskWhyMismatch says "Its contents don’t match its file type"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: a .png that holds text, for one.
+func TaskWhyMismatch() string {
+	return Catalog.Say("taskWhyMismatch", nil)
+}
+
+// TaskWhyMismatch says "Its contents don’t match its file type"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: a .png that holds text, for one.
+func (msgs Messages) TaskWhyMismatch() string {
+	return Catalog.Format(msgs.locale, "taskWhyMismatch", nil)
+}
+
 // TaskWhyNoResult says "No record of this command, or its output was different"
 // in the language the app shows.
 //

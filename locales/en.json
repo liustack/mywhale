@@ -4254,6 +4254,14 @@
   "@taskWhyOld": {
     "description": "Why a piece of proof did not check out."
   },
+  "taskWhyEmpty": "The file is empty",
+  "@taskWhyEmpty": {
+    "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyMismatch": "Its contents don’t match its file type",
+  "@taskWhyMismatch": {
+    "description": "Why a piece of proof did not check out: a .png that holds text, for one."
+  },
   "taskWhyNoResult": "No record of this command, or its output was different",
   "@taskWhyNoResult": {
     "description": "Why a piece of proof did not check out."

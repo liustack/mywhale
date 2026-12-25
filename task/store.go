@@ -239,7 +239,7 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 	case info.ModTime().Before(k.CreatedAt):
 		return ReasonOld, nil
 	}
-	return "", nil
+	return Hollow(path, info.Size()), nil
 }
 
 // change reads a task, lets edit alter it, and writes it back in one

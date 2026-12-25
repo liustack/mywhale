@@ -748,6 +748,8 @@
   "taskWhyUnreadable": "文件读不了",
   "taskWhyNotFile": "不是文件",
   "taskWhyOld": "开工前就有了，没改过",
+  "taskWhyEmpty": "文件是空的",
+  "taskWhyMismatch": "内容和后缀对不上",
   "taskWhyNoResult": "记录里没有这条命令，或者输出不一样",
   "taskWhyLink": "链接没去核对",
   "taskNoResult": "没有说结果",

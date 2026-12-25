@@ -43,7 +43,7 @@ func TestARoutineRunsAtItsTime(t *testing.T) {
 		}
 		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
 			t.Spend(10, 0, 10, window)
-			t.Done("写好了", evidence{"kind": "file", "path": write(t, "a", "")})
+			t.Done("写好了", evidence{"kind": "file", "path": write(t, "a", "x")})
 		})
 		w.Sleep(8 * time.Hour)
 		if n := len(runs(w, r.ID)); n != 0 {
