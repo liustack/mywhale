@@ -29,13 +29,14 @@ import (
 //	                    same   other  next   changed by     exact  buried inflec never  long
 //	                    words  words  to it         date                  ted    said
 //	newest first        15/15   0/1    0/0    3/6    1/6   21/21   0/0    0/1    0/0    556
+//	what is around it   15/15   0/1    5/5    3/6    1/6   21/21   5/6    0/1    0/0   1062
 
 // recallFloor is what each kind of question got when it was last looked at. It
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
-	"same words": {15, 15}, "other words": {0, 1}, "next to it": {0, 0}, changed: {3, 6}, byDate: {1, 6},
-	"exact": {21, 21}, "buried": {0, 0}, "inflected": {0, 1}, neverSaid: {0, 0},
+	"same words": {15, 15}, "other words": {0, 1}, "next to it": {5, 5}, changed: {3, 6}, byDate: {1, 6},
+	"exact": {21, 21}, "buried": {5, 6}, "inflected": {0, 1}, neverSaid: {0, 0},
 }
 
 type recallQuestion struct {

@@ -118,7 +118,7 @@ func (r refusing) UpdateMemory(context.Context, tools.Caller, tools.MemoryChange
 	return tools.MemoryResult{}, r.no("UpdateMemory")
 }
 
-func (r refusing) SearchHistory(context.Context, tools.Caller, tools.HistoryQuery) ([]tools.Message, error) {
+func (r refusing) SearchHistory(context.Context, tools.Caller, tools.HistoryQuery) ([]tools.Passage, error) {
 	return nil, r.no("SearchHistory")
 }
 

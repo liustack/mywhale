@@ -12,7 +12,8 @@ func (s *Server) addHistoryTools() {
 		"Full text search over your whole conversation with the user, including everything long gone from your context. "+
 			"Use it when the user refers to something said before, or when you need their exact words or the date of something. "+
 			"Each result is the original text with who said it, when, and a message number. "+
-			"A result ending in [cut] is longer, read it with history_read.",
+			"The first ones come with what was said right before and after, indented. "+
+			"A result ending in [part] is the part of a longer message that matches, one ending in [cut] is only its beginning. Read the rest with history_read.",
 		object(props{
 			"query": str("Words that were likely said, in the language they were said in. A few keywords work better than a question.", MaxQuery),
 			"from":  str("Only messages from this day on, like 2026-12-25.", 10),
@@ -47,11 +48,11 @@ func (s *Server) addHistoryTools() {
 			if len(found) == 0 {
 				return "No message matches.", nil
 			}
-			lines := make([]string, len(found))
-			for i, m := range found {
-				lines[i] = s.head(m) + cut(oneLine(m.Text), SearchExcerpt)
+			passages := make([]string, len(found))
+			for i, p := range found {
+				passages[i] = s.passage(p)
 			}
-			return strings.Join(lines, "\n"), nil
+			return strings.Join(passages, "\n\n"), nil
 		})
 
 	add(s, "history_read",
@@ -86,6 +87,26 @@ func (s *Server) addHistoryTools() {
 			}
 			return strings.Join(lines, "\n"), nil
 		})
+}
+
+// passage writes a message to a line, so that none can pass for another. What
+// was only said around a result is indented.
+func (s *Server) passage(p Passage) string {
+	lines := make([]string, len(p))
+	for i, l := range p {
+		text := oneLine(l.Text)
+		switch {
+		case !l.Hit:
+			lines[i] = "  " + s.head(l.Message) + cut(text, SearchExcerpt)
+			continue
+		case l.Part == Matching:
+			text += " [part]"
+		case l.Part == Beginning:
+			text += " [cut]"
+		}
+		lines[i] = s.head(l.Message) + text
+	}
+	return strings.Join(lines, "\n")
 }
 
 // day reads an optional date in the user's zone.

@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -28,8 +29,8 @@ type Backend interface {
 	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
 
 	// SearchHistory and ReadHistory look in the whale's conversation with the
-	// user.
-	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Message, error)
+	// user. The passage with the best result comes first.
+	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Passage, error)
 	// ReadHistory returns the messages around one, oldest first.
 	ReadHistory(ctx context.Context, c Caller, w HistoryWindow) ([]Message, error)
 
@@ -171,6 +172,31 @@ type Message struct {
 	Text     string
 	At       time.Time
 }
+
+// Passage is a stretch of a conversation with a result of a search in it, or
+// several that are close to each other, oldest first.
+type Passage []Line
+
+// Has says whether a message is in it.
+func (p Passage) Has(id int64) bool {
+	return slices.ContainsFunc(p, func(l Line) bool { return l.ID == id })
+}
+
+// Line is a message of a Passage.
+type Line struct {
+	Message
+	Hit  bool // it is a result, and not only said around one
+	Part Part // what Text is of a result
+}
+
+// Part says how much of a message is given.
+type Part int
+
+const (
+	Whole     Part = iota
+	Matching       // the part of a long message that matches
+	Beginning      // the beginning of one, as nobody knows where it matches
+)
 
 // NewTask is a long task to start.
 type NewTask struct {

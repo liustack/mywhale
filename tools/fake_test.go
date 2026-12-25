@@ -22,6 +22,7 @@ type fake struct {
 
 	memories []tools.Memory
 	written  tools.MemoryResult
+	passages []tools.Passage
 	messages []tools.Message
 	task     tools.Task
 	tasks    []tools.Task
@@ -51,8 +52,8 @@ func (f *fake) UpdateMemory(_ context.Context, c tools.Caller, u tools.MemoryCha
 	return f.written, f.record("UpdateMemory", c, u)
 }
 
-func (f *fake) SearchHistory(_ context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Message, error) {
-	return f.messages, f.record("SearchHistory", c, q)
+func (f *fake) SearchHistory(_ context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Passage, error) {
+	return f.passages, f.record("SearchHistory", c, q)
 }
 
 func (f *fake) ReadHistory(_ context.Context, c tools.Caller, w tools.HistoryWindow) ([]tools.Message, error) {

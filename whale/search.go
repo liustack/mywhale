@@ -1,6 +1,7 @@
 package whale
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"strings"
@@ -15,7 +16,8 @@ import (
 // searchTokenizer is the tokenizer of message_search.
 const searchTokenizer = "chinese1 camelcase"
 
-// snippetRunes is about how long the text shown with a result is.
+// snippetRunes is about how long the text shown with a result is, unless more
+// is asked for.
 const snippetRunes = 80
 
 // searchMigration is on its own: the index is made again when the tokenizer
@@ -78,12 +80,17 @@ type SearchQuery struct {
 	Until   time.Time // not included
 	Limit   int       // above 0
 	Offset  int
+	// Excerpt is about how many characters of a message Snippet gives, 0 for as
+	// many as fit a line of a list.
+	Excerpt int
 }
 
 // SearchResult is a message found.
 type SearchResult struct {
 	Message Message
 	Match   search.Match // how close it is
+	// Snippet is the part of it that fits best, or all of a message no longer
+	// than that.
 	Snippet []search.Part
 }
 
@@ -110,7 +117,7 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			if err != nil {
 				return err
 			}
-			parts, err := search.Snippet(searchTokenizer, m.Body, q.Text, snippetRunes)
+			parts, err := search.Snippet(searchTokenizer, m.Body, q.Text, cmp.Or(q.Excerpt, snippetRunes))
 			if err != nil {
 				return err
 			}

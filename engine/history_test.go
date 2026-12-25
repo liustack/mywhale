@@ -1,0 +1,104 @@
+package engine_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
+)
+
+// chatter puts messages into the chat as if they had been said, and gives their
+// numbers. A line starts with who said it.
+func chatter(w *enginetest.World, whaleID int64, lines ...string) []int64 {
+	w.T.Helper()
+	s := whale.NewStore(w.DB, time.Now)
+	var ids []int64
+	for _, l := range lines {
+		who, text, _ := strings.Cut(l, ": ")
+		n := whale.NewMessage{WhaleID: whaleID, Kind: whale.KindUser, State: whale.StateSent, Body: text}
+		switch who {
+		case "whale":
+			n.Kind, n.State = whale.KindWhale, whale.StateDone
+		case "writing":
+			n.Kind, n.State = whale.KindWhale, whale.StateStreaming
+		case "tool":
+			n.Kind, n.State = whale.KindTool, whale.StateDone
+		}
+		m, err := s.Append(ctx, n)
+		w.Must(err)
+		ids = append(ids, m.ID)
+	}
+	return ids
+}
+
+// numbers gives a result line by line without the time: a line of what was only
+// said around a result keeps its indent.
+func numbers(text string) string {
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if at := strings.Index(l, "#"); at >= 0 {
+			n, _, _ := strings.Cut(l[at:], " ")
+			l = l[:at] + n
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestASearchShowsWhereALongMessageMatches(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		short := "灯塔的钥匙在抽屉里" + strings.Repeat("，再说一句", 50)
+		chatter(w, id, "user: "+strings.Repeat("前面都是别的事。\n", 200)+"灯塔的密码\n#7 是 4417。\n"+strings.Repeat("后面也是别的事。\n", 200), "user: "+short)
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "灯塔 密码"})
+		contains(t, "the long one", got, "灯塔的密码 #7 是 4417", "… [part]")
+		contains(t, "the short one", got, short)
+		lacks(t, "the result", got, "\n#7")
+		if n := len([]rune(got)); n > 900 {
+			t.Errorf("%d characters for two results:\n%s", n, got)
+		}
+	})
+}
+
+func TestASearchShowsWhatWasSaidAround(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		ids := chatter(w, id,
+			"user: 一", "whale: 二", "tool: ls", "whale: 灯塔的音乐放什么？", "tool: ls", "user: 钢琴曲", "whale: 好", "user: 三",
+			"user: 四", "user: 五", "user: 六", "user: 灯塔要刷漆", "whale: 灯塔刷白的吧", "writing: 灯塔写到一半", "user: 七", "whale: 八")
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "灯塔"})
+		want := func(marks string) string { // the numbers of ids, - for one around, + for a result
+			var out []string
+			for i, m := range marks {
+				switch m {
+				case '-':
+					out = append(out, fmt.Sprintf("  #%d", ids[i]))
+				case '+':
+					out = append(out, fmt.Sprintf("#%d", ids[i]))
+				}
+			}
+			return strings.Join(out, "\n")
+		}
+		// Two results close to each other are one passage.
+		if a, b := want("--.+.--"), want(".........--++.--"); numbers(got) != b+"\n\n"+a && numbers(got) != a+"\n\n"+b {
+			t.Errorf("got\n%s\nwant\n%s\n\n%s", got, b, a)
+		}
+		contains(t, "the answer to it", got, "user: 钢琴曲")
+	})
+}
+
+func TestOnlyTheFirstResultsComeWithWhatWasSaidAround(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for range 5 {
+			chatter(w, id, "user: 一", "user: 二", "user: 灯塔", "user: 三", "user: 四")
+		}
+		got, _ := whaleTool(w, id, nil, "history_search", args{"query": "灯塔"})
+		if n := strings.Count(numbers(got), "  #"); n != 12 {
+			t.Errorf("%d messages around the results, want 4 for each of the first three:\n%s", n, got)
+		}
+	})
+}

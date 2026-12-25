@@ -1,10 +1,13 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"unicode/utf8"
 
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/tools"
@@ -149,18 +152,83 @@ func refuse(format string, a ...any) error { return tools.Refusal(fmt.Sprintf(fo
 // spoken are the kinds of message that hold what somebody said.
 var spoken = []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}
 
-func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Message, error) {
+// Around the first few results of a search a whale is shown what was said: the
+// answer is often in the message next to the one that matches.
+const (
+	searchWithContext = 3
+	searchContext     = 2
+)
+
+func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Passage, error) {
 	hits, err := b.e.whales.Search(ctx, whale.SearchQuery{
-		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Limit: q.Limit,
+		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]tools.Message, len(hits))
+	results := map[int64]tools.Line{}
+	for _, h := range hits {
+		results[h.Message.ID] = hitLine(h)
+	}
+	var out []tools.Passage
 	for i, h := range hits {
-		out[i] = toolMessage(h.Message)
+		if i >= searchWithContext && slices.ContainsFunc(out, func(p tools.Passage) bool { return p.Has(h.Message.ID) }) {
+			continue
+		}
+		p := tools.Passage{results[h.Message.ID]}
+		if i < searchWithContext {
+			before, after, err := b.around(ctx, h.Message, searchContext)
+			if err != nil {
+				return nil, err
+			}
+			p = nil
+			for _, m := range slices.Concat(before, []whale.Message{h.Message}, after) {
+				l, ok := results[m.ID]
+				if !ok {
+					l = tools.Line{Message: toolMessage(m)}
+				}
+				p = append(p, l)
+			}
+		}
+		out = join(out, p)
 	}
 	return out, nil
+}
+
+// join adds a passage, or makes it one with those it overlaps.
+func join(all []tools.Passage, p tools.Passage) []tools.Passage {
+	first := len(all)
+	var out []tools.Passage
+	for _, old := range all {
+		if !slices.ContainsFunc(old, func(l tools.Line) bool { return p.Has(l.ID) }) {
+			out = append(out, old)
+			continue
+		}
+		first = min(first, len(out))
+		for _, l := range old {
+			if !p.Has(l.ID) {
+				p = append(p, l)
+			}
+		}
+	}
+	slices.SortFunc(p, func(a, b tools.Line) int { return cmp.Compare(a.ID, b.ID) })
+	return slices.Insert(out, min(first, len(out)), p)
+}
+
+// hitLine is a result of a search, with the part that matches of a long one.
+func hitLine(h whale.SearchResult) tools.Line {
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true}
+	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
+		return l
+	}
+	l.Text, l.Part = "", tools.Beginning
+	for _, p := range h.Snippet {
+		l.Text += p.Text
+		if p.Hit {
+			l.Part = tools.Matching
+		}
+	}
+	return l
 }
 
 func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.HistoryWindow) ([]tools.Message, error) {
@@ -171,55 +239,46 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 	if err != nil {
 		return nil, err
 	}
-	// Only what was said counts, or a few tool calls would push it all out.
-	collect := func(page func(from int64) ([]whale.Message, error), last func([]whale.Message) int64) ([]whale.Message, error) {
-		var out []whale.Message
-		from := m.ID
-		for len(out) < w.Around {
-			ms, err := page(from)
-			if err != nil || len(ms) == 0 {
-				return out, err
-			}
-			from = last(ms)
-			for _, m := range ms {
-				if said(m) {
-					out = append(out, m)
-				}
-			}
-		}
-		return out, nil
-	}
-	const pageSize = 50
-	var before []whale.Message
-	_, err = collect(func(from int64) ([]whale.Message, error) {
-		ms, err := b.e.whales.Before(ctx, c.WhaleID, m.CardID, from, pageSize)
-		var kept []whale.Message
-		for _, m := range ms {
-			if said(m) {
-				kept = append(kept, m)
-			}
-		}
-		before = append(kept, before...)
-		return ms, err
-	}, func(ms []whale.Message) int64 { return ms[0].ID })
-	if err != nil {
-		return nil, err
-	}
-	after, err := collect(func(from int64) ([]whale.Message, error) {
-		return b.e.whales.After(ctx, c.WhaleID, m.CardID, from, pageSize)
-	}, func(ms []whale.Message) int64 { return ms[len(ms)-1].ID })
+	before, after, err := b.around(ctx, m, w.Around)
 	if err != nil {
 		return nil, err
 	}
 	var out []tools.Message
-	for _, m := range before[max(0, len(before)-w.Around):] {
-		out = append(out, toolMessage(m))
-	}
-	out = append(out, toolMessage(m))
-	for _, m := range after[:min(len(after), w.Around)] {
+	for _, m := range slices.Concat(before, []whale.Message{m}, after) {
 		out = append(out, toolMessage(m))
 	}
 	return out, nil
+}
+
+// around gives the n messages on each side of one, oldest first, from where it
+// was said: the chat, or the log of the same card. Only what was said counts,
+// or a few tool calls would push it all out, and no reply in progress.
+func (b backend) around(ctx context.Context, m whale.Message, n int) (before, after []whale.Message, err error) {
+	const pageSize = 50
+	other := func(m whale.Message) bool { return !said(m) || m.State == whale.StateStreaming }
+	for from := m.ID; len(before) < n; {
+		page, err := b.e.whales.Before(ctx, m.WhaleID, m.CardID, from, pageSize)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(page) == 0 {
+			break
+		}
+		from = page[0].ID
+		before = append(slices.DeleteFunc(page, other), before...)
+	}
+	for from := m.ID; len(after) < n; {
+		page, err := b.e.whales.After(ctx, m.WhaleID, m.CardID, from, pageSize)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(page) == 0 {
+			break
+		}
+		from = page[len(page)-1].ID
+		after = append(after, slices.DeleteFunc(page, other)...)
+	}
+	return before[max(0, len(before)-n):], after[:min(len(after), n)], nil
 }
 
 func said(m whale.Message) bool {

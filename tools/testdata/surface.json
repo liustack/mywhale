@@ -1,5 +1,5 @@
 {
-  "fingerprint": "8003a4eb33cbedb658c4c00f844cc30aaa1f430e2b16d353da59a0ecbb136c10",
+  "fingerprint": "26dc3cd383212d600a40deafd94ee825df24e13624f15c9bb04acf2ab031b206",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -71,7 +71,7 @@
     },
     {
       "name": "history_search",
-      "description": "Full text search over your whole conversation with the user, including everything long gone from your context. Use it when the user refers to something said before, or when you need their exact words or the date of something. Each result is the original text with who said it, when, and a message number. A result ending in [cut] is longer, read it with history_read.",
+      "description": "Full text search over your whole conversation with the user, including everything long gone from your context. Use it when the user refers to something said before, or when you need their exact words or the date of something. Each result is the original text with who said it, when, and a message number. The first ones come with what was said right before and after, indented. A result ending in [part] is the part of a longer message that matches, one ending in [cut] is only its beginning. Read the rest with history_read.",
       "input": {
         "additionalProperties": false,
         "properties": {
