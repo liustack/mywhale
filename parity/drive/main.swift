@@ -1,6 +1,6 @@
 // Drives one program's window from outside, as a user would, and
-// photographs it. Everything goes to that process alone, never to whatever is
-// in front, and the user's pointer stays where it is.
+// photographs it. Everything but the wheel goes to that process alone, never to
+// whatever is in front, and the user's pointer stays where it is.
 //
 // What works while the window is behind others, and disturbs nobody:
 //
@@ -351,15 +351,20 @@ case "drag":
 case "scroll":
     guard args.count == 3 else { fail("scroll <x> <y> <by>") }
     let at = place(Array(args[0..<2])), steps = max(1, Int(option("-steps", 1)))
-    guard let over = windows().first(where: { $0.frame.contains(at) }) else { fail("no window there") }
+    raise()
+    // A wheel turned for one program alone never gets to its windows. So the
+    // pointer goes there for a moment, and the wheel is the Mac's own.
+    let was = CGEvent(source: nil)!.location
+    CGWarpMouseCursorPosition(at)
+    wait(0.05)
     for _ in 0..<steps {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { CGWarpMouseCursorPosition(was); fail("something else came in front") }
         guard let ev = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(number(args[2]) / Double(steps)), wheel2: 0, wheel3: 0) else { fail("no event") }
         ev.location = at
-        ev.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(over.id))
-        ev.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(over.id))
-        ev.postToPid(pid)
-        wait(0.016)
+        ev.post(tap: .cghidEventTap)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.016))
     }
+    CGWarpMouseCursorPosition(was)
 case "key":
     raise()
     for k in args { key(k) }
