@@ -1,0 +1,114 @@
+package enginetest
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sync"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/liustack/mywhale/connector"
+)
+
+// Keys stands in for the keychain. The zero value is empty.
+type Keys struct {
+	mu   sync.Mutex
+	keys map[string]string
+}
+
+func (k *Keys) Set(account, secret string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.keys == nil {
+		k.keys = map[string]string{}
+	}
+	k.keys[account] = secret
+	return nil
+}
+
+func (k *Keys) Get(account string) (string, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if s, ok := k.keys[account]; ok {
+		return s, nil
+	}
+	return "", connector.ErrSecretNotFound
+}
+
+func (k *Keys) Delete(account string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if _, ok := k.keys[account]; !ok {
+		return connector.ErrSecretNotFound
+	}
+	delete(k.keys, account)
+	return nil
+}
+
+// All gives the secrets kept.
+func (k *Keys) All() []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return slices.Sorted(maps.Values(k.keys))
+}
+
+// Servers stands in for tool servers on the network. The zero value has none.
+type Servers struct {
+	mu  sync.Mutex
+	all map[string]http.Handler
+}
+
+var _ http.RoundTripper = (*Servers)(nil)
+
+// Up starts a server with these tools at https://<name>.test/mcp, in place of
+// one that is there. With a key it wants that as Authorization.
+func (s *Servers) Up(name, key string, tools ...string) (url string) {
+	srv := mcp.NewServer(&mcp.Implementation{Name: name, Version: "test"}, nil)
+	for _, t := range tools {
+		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}},
+			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				return &mcp.CallToolResult{}, nil
+			})
+	}
+	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.all == nil {
+		s.all = map[string]http.Handler{}
+	}
+	s.all[name+".test"] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if key != "" && r.Header.Get("Authorization") != key {
+			http.Error(w, "wrong key "+r.Header.Get("Authorization"), http.StatusUnauthorized)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+	return "https://" + name + ".test/mcp"
+}
+
+// Down takes a server away.
+func (s *Servers) Down(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.all, name+".test")
+}
+
+func (s *Servers) RoundTrip(r *http.Request) (*http.Response, error) {
+	s.mu.Lock()
+	h := s.all[r.URL.Host]
+	s.mu.Unlock()
+	if h == nil {
+		return nil, errors.New("no server at " + r.URL.Host)
+	}
+	r = r.Clone(r.Context())
+	if r.Body == nil {
+		r.Body = http.NoBody
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w.Result(), nil
+}

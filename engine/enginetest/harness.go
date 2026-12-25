@@ -9,7 +9,9 @@
 // Where the two differ it is the stricter one. There is no bill for a call that
 // was stopped or failed, a failed turn leaves messages unread, and Stop throws
 // them away. Folders around those of the whales keep it from starting, and a
-// session has to be in the folder of its whale. TestRealEngine in package
+// session has to be in the folder of its whale. Nothing of a secret may be in
+// what a whale is configured with, and a session is forked only where a turn of
+// it ended. TestRealEngine in package
 // dsh/harness has the engine run on the real one.
 package enginetest
 
@@ -44,6 +46,22 @@ type Disk struct {
 	tasks    map[string]int64 // session to the long task it is told it does
 	unread   map[string][]engine.Prompt
 	last     int
+	seq      int64               // of the entries in all logs
+	logs     map[string][]remark // by session
+}
+
+// remark is something a session has in its context, or with an empty text the
+// end of a turn.
+type remark struct {
+	seq  int64
+	text string
+}
+
+// remember adds to what a session knows. mu is held.
+func (d *Disk) remember(session, text string) int64 {
+	d.seq++
+	d.logs[session] = append(d.logs[session], remark{d.seq, text})
+	return d.seq
 }
 
 // place is what a session was opened with. aside is one that does not work
@@ -54,7 +72,7 @@ type place struct {
 }
 
 func NewDisk() *Disk {
-	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}}
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]remark{}}
 }
 
 // Forget loses a session, so that it cannot be resumed.
@@ -94,6 +112,8 @@ type Harness struct {
 	sick     map[string]string // presets that will not make it through a turn, and why
 	dead     map[string]string // those dsh does not run any more
 	uploaded bool
+	cut      map[string][]string  // connectors that do not come up, and the tools that are gone, nil for all
+	listed   map[string]*skillset // by preset, what dsh last found
 	starts   []engine.Setup
 	prompts  []engine.Prompt
 	stops    int
@@ -123,6 +143,10 @@ type Faults struct {
 	GoneLags    time.Duration // Gone comes this long after a crash
 	NoTools     bool          // the tools are not connected at start
 	NoWebSearch bool          // the account does without
+	Fork        []error       // for the next forks
+	Skills      error         // for every look at the skills
+	SkillsLag   time.Duration // a change of the skills is noticed this late
+	SkillsDrop  []string      // skills dsh does not take, without a word
 	FallsOver   int           // so many starts end again before Start is back
 }
 
@@ -138,6 +162,15 @@ type session struct {
 	lastJob int
 
 	unsearched *bool // whether web_search was missing when it was last looked at
+	without    []engine.MissingConnector
+	looked     bool // for the connectors
+}
+
+// skillset is what dsh found in a folder of skills, and what it is about to
+// find since.
+type skillset struct {
+	names, next []string
+	since       time.Time
 }
 
 type asked struct {
@@ -156,7 +189,7 @@ func NewHarness(t testing.TB, disk *Disk, tools func() http.Handler) *Harness {
 	return &Harness{
 		t: t, disk: disk, tools: tools, signals: make(chan engine.Signal), resident: map[string]string{},
 		open: map[string]*session{}, scenes: map[string][]Scene{}, tasks: map[string][]Scene{}, asks: map[string]*asked{},
-		sick: map[string]string{}, dead: map[string]string{},
+		sick: map[string]string{}, dead: map[string]string{}, cut: map[string][]string{}, listed: map[string]*skillset{},
 	}
 }
 
@@ -313,7 +346,9 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		}
 	}
 	h.starts = append(h.starts, s)
+	h.checkExtras(s)
 	h.up = false
+	clear(h.listed)
 	clear(h.open)
 	clear(h.dead)
 	err := pop(&h.Faults.Start)
@@ -486,6 +521,53 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	h.disk.sessions[id] = at
 	h.open[id] = newSession(id, at)
 	return id, nil
+}
+
+// Fork implements engine.Harness.
+func (h *Harness) Fork(_ context.Context, id string, mark int64, name, dir string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return "", engine.ErrGone
+	}
+	if err := h.ill(name); err != nil {
+		return "", err
+	}
+	if err := pop(&h.Faults.Fork); err != nil {
+		return "", err
+	}
+	at := h.place(name, dir)
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	if was, ok := h.disk.sessions[id]; !ok || was != at {
+		return "", engine.ErrNoSession
+	}
+	log := h.disk.logs[id]
+	i := slices.IndexFunc(log, func(r remark) bool { return r.seq == mark && r.text == "" })
+	if i < 0 {
+		h.t.Errorf("dsh: %s is to be forked at %d, where no turn of it ended", id, mark)
+		return "", engine.ErrNoSession
+	}
+	h.disk.last++
+	fork := fmt.Sprintf("session-%d", h.disk.last)
+	h.disk.sessions[fork] = at
+	h.disk.logs[fork] = slices.Clone(log[:i+1])
+	h.open[fork] = newSession(fork, at)
+	return fork, nil
+}
+
+// Knows gives what a session was told and said, forked from another one or not,
+// a line each.
+func (h *Harness) Knows(session string) string {
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	var b strings.Builder
+	for _, r := range h.disk.logs[session] {
+		if r.text != "" {
+			b.WriteString(r.text + "\n")
+		}
+	}
+	return b.String()
 }
 
 func newSession(id string, at place) *session {
@@ -966,6 +1048,7 @@ func (t *Turn) join(p engine.Prompt) {
 // it dsh looks at the tools.
 func (t *Turn) read(p engine.Prompt) {
 	t.settle()
+	t.knows("user: " + p.Text)
 	t.signal(engine.MessageRead{RequestID: p.RequestID})
 	t.checkTools()
 	t.h.mu.Lock()
@@ -986,6 +1069,13 @@ func (t *Turn) checkTools() {
 	default:
 		t.signal(engine.ToolsChecked{})
 	}
+	t.checkConnectors()
+}
+
+func (t *Turn) knows(text string) int64 {
+	t.h.disk.mu.Lock()
+	defer t.h.disk.mu.Unlock()
+	return t.h.disk.remember(t.s.id, text)
 }
 
 // more gives the scene for the messages that came after the last step. dsh
@@ -1092,7 +1182,7 @@ func (t *Turn) finish() {
 		if end == engine.EndFailed && t.text != "" {
 			tell(engine.TextDropped{})
 		}
-		tell(engine.TurnEnded{End: end, Failure: t.failure})
+		tell(engine.TurnEnded{End: end, Failure: t.failure, Mark: t.knows("")})
 	default: // it was stopped before it began
 	}
 	for _, p := range dropped {
@@ -1132,6 +1222,7 @@ func (t *Turn) Say(pieces ...string) {
 // when the step ends.
 func (t *Turn) Settle(text string) {
 	t.text = ""
+	t.knows("whale: " + text)
 	t.signal(engine.TextSettled{Text: text})
 }
 
