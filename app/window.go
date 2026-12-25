@@ -911,7 +911,14 @@ func (w *Window) fold() {
 }
 
 func (w *Window) actions() whales.Actions {
-	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive}
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+}
+
+// give 切到一头鲸鱼那里，把文件放进它的输入区，等你说话。
+func (w *Window) give(id int64, files []string) {
+	w.Go(id)
+	w.attach(w.threadOf(id), files)
+	w.home()
 }
 
 func (w *Window) askDelete(k whales.Whale) {

@@ -1,6 +1,9 @@
 package app_test
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -34,6 +37,15 @@ func TestLook(t *testing.T) {
 			}
 		}},
 		"tray": {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
+		"bring": {make: fake.Calm, do: func(d *desk) { // 输入区里有一个文件和一个文件夹，手上还拖着，停在左栏一头鲸鱼上
+			dir := filepath.Join(t.TempDir(), "三月发票")
+			sheet := filepath.Join(filepath.Dir(dir), "报价.xlsx")
+			if err := errors.Join(os.Mkdir(dir, 0o700), os.WriteFile(sheet, make([]byte, 24_000), 0o600)); err != nil {
+				t.Fatal(err)
+			}
+			d.DropFiles(ui.Point{X: 620, Y: 400}, sheet, dir)
+			d.DragFiles(rowOf(t, d, fake.Accounts))
+		}},
 	}
 	for name, sc := range scenes {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
