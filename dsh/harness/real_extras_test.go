@@ -4,6 +4,7 @@ package harness_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -57,6 +58,7 @@ type pod struct {
 	t    *testing.T
 	ctx  context.Context
 	root string
+	db   *sql.DB
 	*engine.Engine
 	key int
 }
@@ -89,6 +91,7 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.db = d
 	t.Cleanup(func() { d.Close() })
 	p.Engine, err = engine.New(engine.Config{
 		DB: d, Harness: h, Dir: root, Log: func(err error) { t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(root),

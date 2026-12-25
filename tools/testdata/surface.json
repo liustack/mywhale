@@ -1,5 +1,5 @@
 {
-  "fingerprint": "58882c21af74989d476ce26f65d6c95f48bc7f8b9a88847bf1076bfa0083d518",
+  "fingerprint": "8003a4eb33cbedb658c4c00f844cc30aaa1f430e2b16d353da59a0ecbb136c10",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -723,7 +723,7 @@
     },
     {
       "name": "whale_take_on",
-      "description": "Write down what you are called and what you look after. The user sees both in the app. Call it once by yourself, with both, as soon as you know what this is about. After that only when the user asks for another name or for something else to look after: then give what is to change and their words in quote.",
+      "description": "Write down what you are called and what you look after. The user sees both in the app. Call it once by yourself, with both, as soon as you know what this is about. The main whale does not. After that only when the user asks for another name or for something else to look after: then give what is to change and their words in quote.",
       "input": {
         "additionalProperties": false,
         "properties": {

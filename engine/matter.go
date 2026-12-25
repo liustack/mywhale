@@ -76,7 +76,7 @@ func notTaken(err error, was whale.Whale) error {
 	case errors.Is(err, whale.ErrByUser):
 		return refuse("The user has settled what you look after themselves, so it stays. Only when they ask you for a change in the chat can you make it, with their words in quote.")
 	case errors.Is(err, whale.ErrSettled) && was.Primary:
-		return refuse("You are the main whale and take on anything, so there is nothing to write down. Only when the user asks you for another name can you change it, with their words in quote.")
+		return refuse("You are the main whale and take on anything, so there is nothing to write down. If the user will come back to this and go on talking about it, propose a whale for it with whale_propose. Only when the user asks you for another name can you change it, with their words in quote.")
 	case errors.Is(err, whale.ErrSettled):
 		return refuse("You have written that down before. Only when the user asks you for a change can you make it, with their words in quote.")
 	case errors.Is(err, whale.ErrNameTaken):

@@ -44,13 +44,14 @@ func at(hour, min int) time.Time { return time.Date(2026, 12, 25, hour, min, 0, 
 
 func TestPersonaIsPinned(t *testing.T) {
 	pinned(t, "persona.txt", engine.PersonaText(false))
-	main, one := strings.Split(engine.PersonaText(true), "\n"), strings.Split(engine.PersonaText(false), "\n")
-	if len(main) != len(one) || !strings.HasPrefix(main[1], "You are the main whale") || one[1] == main[1] {
-		t.Fatalf("the main whale is told %q, another one %q", main[1], one[1])
-	}
-	if main[1] = one[1]; strings.Join(main, "\n") != strings.Join(one, "\n") {
+	// The main whale is told something else in place of the second line.
+	one := strings.SplitAfter(engine.PersonaText(false), "\n")
+	main, ok := strings.CutPrefix(engine.PersonaText(true), one[0])
+	main, same := strings.CutSuffix(main, strings.Join(one[2:], ""))
+	if !ok || !same {
 		t.Error("they differ by more than that line")
 	}
+	pinned(t, "persona_main.txt", main)
 }
 
 // What the user said and what a whale made of it must not look the same.

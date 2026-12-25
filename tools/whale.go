@@ -91,7 +91,7 @@ func (s *Server) addWhaleTools() {
 
 	add(s, "whale_take_on",
 		"Write down what you are called and what you look after. The user sees both in the app. "+
-			"Call it once by yourself, with both, as soon as you know what this is about. "+
+			"Call it once by yourself, with both, as soon as you know what this is about. The main whale does not. "+
 			"After that only when the user asks for another name or for something else to look after: "+
 			"then give what is to change and their words in quote.",
 		object(props{

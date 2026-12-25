@@ -328,8 +328,7 @@ func TestRealEngine(t *testing.T) {
 	if a := ask(made.ID, "1", "不用工具。记住暗号 MANGO-77，只回好。"); a == "" {
 		t.Error("no answer")
 	}
-	// A second whale changes the setup, so dsh starts again and the session has
-	// to come back.
+	// A second whale joins the dsh that runs, and the session goes on.
 	if _, err := e.CreateWhale(ctx, engine.NewWhale{Name: "小白", Duty: "回答要短"}); err != nil {
 		t.Fatal(err)
 	}
