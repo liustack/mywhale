@@ -3,12 +3,15 @@ package whales
 import (
 	"math"
 	"slices"
+	"strings"
 	"sync"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/whale"
 )
 
 // Look 是一头鲸鱼的长相，新建时定下来，以后改名也不变。
@@ -17,21 +20,17 @@ type Look struct {
 	Sea  avatar.Sea // 底色
 }
 
-// NewLook 给一个新名字定长相。底色先用名字自己的，别的鲸鱼用过了就换一片没人用的水。
+// NewLook 给一个新名字定长相，和引擎用同一套挑法，所以还没创建时看到的就是创建出来的。
 func NewLook(name string, others []Look) Look {
-	p, err := avatar.New(name, avatar.Options{})
+	taken := make([]string, len(others))
+	for i, l := range others {
+		taken[i] = string(l.Sea)
+	}
+	l, err := whale.NewLook(name, taken)
 	if err != nil {
-		return Look{} // 名字还空着
+		panic(err) // 什么名字都有长相，错了就是代码错了
 	}
-	seas := avatar.AllSeas()
-	start := slices.Index(seas, p.Traits.Sea)
-	for i := range seas {
-		sea := seas[(start+i*3)%len(seas)] // 隔着挑，挨着新建的几头颜色差得开
-		if !slices.ContainsFunc(others, func(l Look) bool { return l.Sea == sea }) {
-			return Look{name, sea}
-		}
-	}
-	return Look{name, p.Traits.Sea}
+	return Look{Seed: l.Seed, Sea: avatar.Sea(l.Sea)}
 }
 
 // picture 是排好的一张头像，路径已经换成能直接画的。
@@ -70,13 +69,44 @@ func portrait(l Look, st State, px int) *picture {
 	return p
 }
 
-// Face 画一头鲸鱼的头像，size 见方。状态变了，它从现在的姿势游到新的姿势。
+var menuFaces sync.Map // Look 到 *mygo.MenuIcon
+
+// MenuFace 是菜单里的头像，只有长相，不带状态。没有这头鲸鱼就没有。
+func MenuFace(l Look) *mygo.MenuIcon {
+	if l == (Look{}) {
+		return nil
+	}
+	if ic, ok := menuFaces.Load(l); ok {
+		return ic.(*mygo.MenuIcon)
+	}
+	p := portrait(l, Idle, menuFace)
+	ic, err := mygo.NewMenuIconSVG(ui.MustParseSVG([]byte(p.SVG(avatar.SVGOptions{}))), false)
+	if err != nil {
+		panic(err) // 图是自己画的，画不出来就是代码错了
+	}
+	menuFaces.Store(l, ic)
+	return ic
+}
+
+// menuFace 是菜单里头像的边长，按 2 倍屏算的像素。
+const menuFace = 32
+
+// Face 画一头鲸鱼的头像，size 见方。状态变了，它从现在的姿势游到新的姿势，在忙就轻轻晃。
 func Face(l Look, name string, st func() State, size float32) ui.Element {
+	return face(l, name, st, size, true)
+}
+
+// Still 同 Face，只是不晃，给一排里好几头的地方用。
+func Still(l Look, name string, st func() State, size float32) ui.Element {
+	return face(l, name, st, size, false)
+}
+
+func face(l Look, name string, st func() State, size float32, sways bool) ui.Element {
 	el := ui.Box().Style(s.Size(size), s.Shrink(0)).Role(ui.RoleImage).Label(func() string {
 		if name == "" {
 			return "还没起名字的鲸鱼"
 		}
-		return name + "，" + StateName(st())
+		return Say(name, StateName(st()))
 	})
 	state := ui.NewMemo(st)
 	pose := func() avatar.Pose { return portrait(l, state.Get(), int(size)).Pose }
@@ -84,19 +114,21 @@ func Face(l Look, name string, st func() State, size float32) ui.Element {
 	y := ui.AnimateTo(func() float32 { return float32(pose().Y) }, theme.Slide)
 	turn := ui.AnimateTo(func() float32 { return float32(pose().Turn) }, theme.Slide)
 	pin := ui.AnimateTo(func() float32 {
-		if badges[state.Get()].glyph != "" && size >= theme.FaceSmall {
+		if badges[state.Get()].glyph != "" && size >= theme.FaceBig {
 			return 1
 		}
 		return 0
 	}, theme.Quick)
+	// 画的时候只用 now：小窗口淡出去的那几帧，state 已经跟着它的视图释放了，头像还要接着画。
+	now := ui.Untrack(state.Get)
 	el.Draw(func(pt *ui.Painter, r ui.Rect) {
-		p := portrait(l, state.Peek(), int(math.Round(float64(r.W*pt.Scale()))))
+		p := portrait(l, now, int(math.Round(float64(r.W*pt.Scale()))))
 		at := avatar.Pose{X: float64(x.Peek()), Y: float64(y.Peek()), Turn: float64(turn.Peek())}
-		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at) })
-		badge(pt, r, state.Peek(), pin.Peek())
+		notched(pt, r, pin.Peek(), func() { paint(pt, r, p, at, sways) })
+		badge(pt, r, now, pin.Peek())
 	})
 	ui.Effect(func() {
-		state.Get()
+		now = state.Get()
 		x.Get()
 		y.Get()
 		turn.Get()
@@ -106,7 +138,7 @@ func Face(l Look, name string, st func() State, size float32) ui.Element {
 	return el
 }
 
-// StateName 是状态的说法，给读屏和提示用。
+// StateName 是状态的说法，给读屏和提示用。空闲不值得说，是空的。
 func StateName(st State) string {
 	switch st {
 	case Thinking:
@@ -118,13 +150,18 @@ func StateName(st State) string {
 	case Blocked:
 		return "被卡住"
 	case Done:
-		return "做完了"
+		return "忙完了"
 	}
-	return "空闲"
+	return ""
 }
 
-func paint(pt *ui.Painter, r ui.Rect, p *picture, at avatar.Pose) {
-	if p.Sway != nil && !pt.ReduceMotion() {
+// Say 把几截话连成读屏念的一句，空的跳过。
+func Say(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "，")
+}
+
+func paint(pt *ui.Painter, r ui.Rect, p *picture, at avatar.Pose, sways bool) {
+	if sways && p.Sway != nil && !pt.ReduceMotion() {
 		v := math.Sin(2 * math.Pi * (float64(pt.Now().UnixMilli())/float64(p.Sway.Period.Milliseconds()) + p.Sway.Phase))
 		at.Y -= p.Sway.Rise * v
 		at.Turn += p.Sway.Turn * v
@@ -153,14 +190,14 @@ func ink(c avatar.Color) s.Color {
 	return s.RGB(c.R, c.G, c.B).Alpha(float32(c.A))
 }
 
-// badges 是头像右上角的小标：在等你、被卡住、做完了。别的状态靠姿势和晃动。
+// badges 是头像右上角的小标：在等你、被卡住。只画在最大的头像上，小头像旁边都有字说清楚。
+// 忙完了没有小标，绿勾只给核对过的事。
 var badges = map[State]struct {
 	glyph string
 	fill  s.Color
 }{
-	Waiting: {"M12 6.6V13M12 17.2V17.3", theme.BuoyFill},
-	Blocked: {"M7.6 12H16.4", theme.Coral},
-	Done:    {"M7.4 12.4L10.7 15.7L16.8 8.9", theme.Moss},
+	Waiting: {"M12 6.6V13M12 17.2V17.3", theme.Waiting},
+	Blocked: {"M7.6 12H16.4", theme.Bad},
 }
 
 var glyphs = func() map[State]*ui.Path {
@@ -199,6 +236,6 @@ func badge(pt *ui.Painter, r ui.Rect, st State, open float32) {
 	pt.Fill(ui.Rect{X: x - radius, Y: y - radius, W: 2 * radius, H: 2 * radius}, b.fill, radius)
 	k := radius / 12 // 小标的字画在 24 见方里
 	pt.Transform(ui.Matrix{A: k, D: k, X: x - radius, Y: y - radius}, func() {
-		pt.StrokePath(glyphs[st], 3.2, theme.OnFill)
+		pt.StrokePath(glyphs[st], 3.2, theme.OnMark)
 	})
 }

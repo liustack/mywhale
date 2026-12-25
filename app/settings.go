@@ -7,6 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -15,6 +16,8 @@ type Settings struct {
 	Summon *ui.Signal[ui.KeyShortcut] // 随时唤出窗口的快捷键
 	Login  *ui.Signal[bool]           // 开机时打开
 	Text   *ui.Signal[float32]        // 对话正文的字号，和主窗口是同一个
+	// Updates 是主窗口的更新，管自动更新的开关。
+	Updates *updates.Desk
 	// SetSummon 和 SetLogin 让改动生效，系统不答应就返回错误。
 	SetSummon func(ui.KeyShortcut) error
 	SetLogin  func(bool) error
@@ -26,38 +29,60 @@ type Settings struct {
 func (v *Settings) View() {
 	c := ui.Current()
 	theme.Apply(c)
-	tell := func(err error) {
-		if err != nil {
-			c.AddToast(ui.Toast{Title: "没改成", Description: err.Error(), Type: "error"})
-		}
-	}
+	first := true
 	row := func(title string, fn func()) {
-		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow+theme.SM)), s.Padding(0, theme.LG), s.Align(s.Center), s.Gap(theme.MD)).Children(func() {
-			ui.Text(title).Style(theme.Label, s.Grow(1))
+		if !first {
+			kit.Rule(theme.MD)
+		}
+		first = false
+		kit.Still(theme.Row, func() {
+			ui.Text(title).Style(theme.Body, s.Grow(1))
 			fn()
 		})
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.XL)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Background(theme.Sheet), s.Radius(theme.RadiusCard)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.LG)).Children(func() {
+		kit.Panel(func() {
 			row("文字大小", func() { sizes(v.Text) })
-			ui.Box().Style(s.Height(0.5), s.Margin(0, theme.LG), s.Background(theme.Line))
 			row("唤出 mywhale", func() {
 				rec := ui.ShortcutRecorder(v.Summon)
 				rec.OnRecording(v.Recording)
-				rec.OnChange(func() { tell(v.SetSummon(v.Summon.Peek())) })
-				rec.Label("唤出 mywhale").Style(s.Width(theme.FindWidth), s.FontSize(theme.Pt(theme.SizeLabel)))
+				rec.OnChange(func() { kit.Tell("没改成", v.SetSummon(v.Summon.Peek())) })
+				rec.Label("唤出 mywhale").Style(s.Width(theme.FieldWidth), s.Height(theme.Pt(theme.ControlSmall)), s.Radius(theme.RadiusControl), s.Background(theme.Canvas), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.FontSize(theme.Pt(theme.SizeBody)))
 			})
-			ui.Box().Style(s.Height(0.5), s.Margin(0, theme.LG), s.Background(theme.Line))
 			row("开机时打开", func() {
 				kit.Toggle(v.Login, "开机时打开", func() {
 					if err := v.SetLogin(v.Login.Peek()); err != nil {
 						v.Login.Set(!v.Login.Peek())
-						tell(err)
+						kit.Tell("没改成", err)
 					}
 				})
 			})
+			if v.updating() {
+				row("自动更新", func() {
+					on := kit.Mirror(v.Updates.Automatic)
+					kit.Toggle(on, "自动更新", func() {
+						if err := v.Updates.SetAutomatic(on.Peek()); err != nil {
+							on.Set(!on.Peek())
+							kit.Tell("没改成", err)
+						}
+					})
+				})
+			}
 		})
 	})
+	kit.Toasts(s.Of(s.Left(0), s.Right(0), s.Bottom(theme.MD)))
+}
+
+// updating 报告这里能不能更新，不能就没有那个开关。
+func (v *Settings) updating() bool { return v.Updates != nil && ui.Untrack(v.Updates.Works) }
+
+// Height 是设置窗口里头该有多高，正好装下这几行。
+func (v *Settings) Height() float32 {
+	rows := float32(3)
+	if v.updating() {
+		rows++
+	}
+	return 2*theme.LG + rows*(theme.Row+theme.Line) - theme.Line
 }
 
 // sizes 是文字大小的几档。主窗口的字当场跟着变，不用另给样子看。
@@ -65,5 +90,5 @@ func sizes(text *ui.Signal[float32]) {
 	at := ui.NewSignal(slices.Index(theme.TextSizes, text.Peek()))
 	ui.Watch(text.Get, func(now, _ float32) { at.Set(slices.Index(theme.TextSizes, now)) })
 	ui.Watch(at.Get, func(now, _ int) { text.Set(theme.TextSizes[now]) })
-	ui.Segmented(at, "小", "标准", "大", "较大", "最大").Label("文字大小").Style(s.FontSize(theme.Pt(theme.SizeLabel)))
+	ui.Segmented(at, "小", "标准", "大", "特大", "最大").Label("文字大小").Style(s.Height(theme.Pt(theme.ControlSmall)), s.FontSize(theme.Pt(theme.SizeBody)))
 }

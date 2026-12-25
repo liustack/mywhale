@@ -7,11 +7,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -235,6 +237,52 @@ func TestFailureNamesTheProblem(t *testing.T) {
 		r.send(id, "写")
 		v.want("你 sent: 写", "提示 offline: 没做完：网络断了")
 	})
+}
+
+func TestAnswerCutOffAtTheLimitCanGoOn(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("第一章"); t.Settle("第一章"); t.Fail(engine.TooLong, "") })
+		r.send(id, "写长点")
+		v.want("你 sent: 写长点", "它: 第一章", "提示 info: 写到长度上限，停在这里了")
+		if es := v.all(); !es[len(es)-1].Cut {
+			t.Error("应当能接着写")
+		}
+		if got := r.sv.Health.Problem(); got != health.None {
+			t.Errorf("这不算出毛病，显示成 %q", got)
+		}
+		v.same(r, id)
+	})
+}
+
+// dsh 没照你说的做，照实说出来是哪一件。
+func TestDshGoingAgainstADecisionIsTold(t *testing.T) {
+	for yes, want := range map[bool]string{
+		true:  "提示 error: 你批准了，DeepSeek Harness 却没让它做｜运行 rm -r build",
+		false: "提示 error: 没经你同意就动手了，已经叫停｜运行 rm -r build",
+	} {
+		run(t, func(r *rig) {
+			id := r.NewWhale("小鲸", "")
+			v := r.watch(id, 100)
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				t.Defy(t.Call("bash", `{"command":"rm -r build"}`), "bash", "清")
+				t.Pause(time.Second)
+				t.Say("好")
+			})
+			r.send(id, "清理")
+			decide := r.sv.Desk.Approve
+			if !yes {
+				decide = r.sv.Desk.Deny
+			}
+			r.must(decide(r.sv.Pending.Items()[0].ID))
+			r.Sleep(time.Minute)
+			if got := v.lines(); !slices.Contains(got, want) {
+				t.Errorf("同意=%v，对话是 %q", yes, got)
+			}
+			v.same(r, id)
+		})
+	}
 }
 
 func TestDraftsSurvive(t *testing.T) {

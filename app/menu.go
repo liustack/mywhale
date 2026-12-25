@@ -3,6 +3,8 @@ package app
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/whales"
 )
 
 type menuLine struct {
@@ -21,6 +23,9 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 				continue
 			}
 			it := &mygo.MenuItem{ID: k.ID, Label: k.Title, Disabled: k.Ready != nil, Click: func(*mygo.MenuItem, *mygo.Window) { run(k.Do) }}
+			if k.Face == nil {
+				it.Icon = kit.MenuIcon(k.Icon)
+			}
 			if !k.Key.IsZero() {
 				it.Accelerator = k.Key.Accelerator()
 			}
@@ -56,6 +61,10 @@ func (w *Window) keepMenu() {
 		}
 		if l.cmd.Name != nil {
 			ui.Effect(func() { l.item.SetLabel(l.cmd.Name()) })
+		}
+		if l.cmd.Face != nil {
+			ui.Effect(func() { l.item.SetIcon(whales.MenuFace(l.cmd.Face())) })
+			ui.Effect(func() { l.item.SetVisible(l.cmd.Face() != whales.Look{}) }) // 没有第八头，就不留一个空位
 		}
 	}
 }

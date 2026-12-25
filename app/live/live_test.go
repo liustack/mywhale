@@ -46,7 +46,7 @@ func run(t *testing.T, f func(r *rig), config ...func(*engine.Config)) {
 
 func (r *rig) attach() {
 	r.T.Helper()
-	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
+	l, err := live.New(live.Config{Engine: r.Engine, Now: time.Now, Updates: updates.None(), Relaunch: func() { r.opened = append(r.opened, "relaunch") }, Open: func(url string) error { r.opened = append(r.opened, url); return nil }})
 	if err != nil {
 		r.T.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func line(e chat.Entry) string {
 	case chat.Approval:
 		return fmt.Sprintf("审批 %s: %s", e.Request.Verdict, e.Request.Title)
 	case chat.Question:
-		return fmt.Sprintf("提问 %d %q 作废=%v: %s", e.Question.Picked, e.Question.Reply, e.Question.Lapsed, e.Question.Ask)
+		return fmt.Sprintf("提问 %v %q 作废=%v: %s", e.Question.Picked, e.Question.Reply, e.Question.Lapsed, e.Question.Ask)
 	case chat.Notice:
 		s := fmt.Sprintf("提示 %s: %s", e.Notice, e.Text)
 		if e.Detail != "" {

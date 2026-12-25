@@ -1,0 +1,93 @@
+package app_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/theme"
+)
+
+// 按下去引起的布局变化，不能把按的那个东西从鼠标底下挪走。每个画面上看得见的按钮都点一遍，
+// 动画的每一帧都看：点完还在的，一个像素也不许动。
+func TestPressingNeverMovesWhatYouPressed(t *testing.T) {
+	bare := strings.NewReplacer("收起", "", "展开", "", "显示", "")
+	for _, c := range []struct {
+		name  string
+		saved app.Saved
+		w     float32
+		inbox bool
+	}{
+		{name: "小鲸", saved: app.Saved{Whale: fake.Main}, w: theme.WindowWidth},
+		{name: "写手", saved: app.Saved{Whale: fake.Writer}, w: theme.WindowWidth},
+		{name: "资料员", saved: app.Saved{Whale: fake.Scout}, w: theme.WindowWidth},
+		{name: "账房", saved: app.Saved{Whale: fake.Ledger}, w: theme.WindowWidth},
+		{name: "两边收着", saved: app.Saved{Whale: fake.Main, HideSidebar: true, HideInspector: true}, w: theme.WindowWidth},
+		{name: "中等窗口", saved: app.Saved{Whale: fake.Main}, w: 900},
+		{name: "最窄", saved: app.Saved{Whale: fake.Main}, w: theme.WindowMinWidth},
+		{name: "等你处理", saved: app.Saved{Whale: fake.Main}, w: theme.WindowWidth, inbox: true},
+	} {
+		start := func() *desk {
+			d := open(t, setup{saved: c.saved, w: c.w, h: theme.WindowHeight})
+			if c.inbox {
+				d.press(ui.Cmd|ui.Shift, ui.KeyI)
+			}
+			return d
+		}
+		list := func(d *desk) (out []ui.AccessInfo) {
+			for _, a := range d.AccessAll() {
+				if (a.Role == ui.RoleButton || a.Role == ui.RoleSwitch) && abs(a.Bounds.W-a.UnclippedBounds.W)+abs(a.Bounds.H-a.UnclippedBounds.H) < 0.01 && a.Bounds.W > 0 && !under(a) {
+					out = append(out, a)
+				}
+			}
+			return out
+		}
+		for i, a := range list(start()) {
+			d := start()
+			at := center(a.Bounds)
+			count := func(d *desk) (n int) {
+				for _, b := range d.AccessAll() {
+					if b.Role == a.Role && bare.Replace(b.Name) == bare.Replace(a.Name) {
+						n++
+					}
+				}
+				return n
+			}
+			all := count(d)
+			d.PressButton(at, 0, 1)
+			d.ReleaseButton(at, 0)
+			for range 60 {
+				d.Frame()
+				var it *ui.AccessInfo
+				for _, b := range d.AccessAll() {
+					if b.Role != a.Role || bare.Replace(b.Name) != bare.Replace(a.Name) {
+						continue
+					}
+					if it == nil || abs(b.UnclippedBounds.Y-a.Bounds.Y)+abs(b.UnclippedBounds.X-a.Bounds.X) < abs(it.UnclippedBounds.Y-a.Bounds.Y)+abs(it.UnclippedBounds.X-a.Bounds.X) {
+						it = &b
+					}
+				}
+				if it == nil || count(d) < all {
+					break // 按完就没了，比如批准以后那张卡片收成一行
+				}
+				// 按下时自己会缩一点，中点不动。往下展开的，左上角不动。
+				if to := center(it.UnclippedBounds); !near(to, at) && abs(it.UnclippedBounds.X-a.Bounds.X)+abs(it.UnclippedBounds.Y-a.Bounds.Y) > 0.01 {
+					t.Errorf("%s：点第 %d 个「%s」，它从 %v 挪到了 %v", c.name, i, a.Name, a.Bounds, it.UnclippedBounds)
+					break
+				}
+			}
+			d.Close()
+		}
+	}
+}
+
+func center(r ui.Rect) ui.Point { return ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2} }
+
+func near(a, b ui.Point) bool { return abs(a.X-b.X) < 0.01 && abs(a.Y-b.Y) < 0.01 }
+
+func abs(v float32) float32 { return max(v, -v) }
+
+// under 报告一样东西滚到了工具栏底下，点它点到的是工具栏。
+func under(a ui.AccessInfo) bool { return a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool }

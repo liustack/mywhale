@@ -124,9 +124,14 @@ func TestDshTalksAndAsks(t *testing.T) {
 	})
 	sv, win := stand(t, srv, true)
 	win.create(sv, "小鲸")
+	win.UseScreenReader()
+	win.Frame()
 	win.say("发版")
 	win.shows("我来看看。")
 	win.shows("git push --tags")
+	if heard := strings.Join(win.Announcements(), "\n"); !strings.Contains(heard, "小鲸，等你批准：") || !strings.Contains(heard, "我来看看。") {
+		t.Errorf("读屏只听到 %q", heard)
+	}
 	r := sv.Pending.Items()[0].Request
 	if len(r.Commands) != 1 || r.Commands[0] != "git push --tags" {
 		t.Fatalf("要批准的命令是 %q", r.Commands)
@@ -142,7 +147,7 @@ func TestDshWithoutOurTools(t *testing.T) {
 	sv, win := stand(t, dshtest.New(t), false)
 	win.create(sv, "小鲸")
 	win.say("在吗")
-	win.shows("记忆暂时用不了")
+	win.shows("记忆连不上，你说的话先存着，连上就发")
 }
 
 type missing struct{ dsh.Launcher }

@@ -92,6 +92,7 @@ type Entry struct {
 	Notice   NoticeKind
 	Detail   string // 提示的补充，停下时列已经做了什么
 	Undo     bool   // 提示说的那件事能撤销
+	Cut      bool   // 上面那段话写到长度上限被截断了，说一声就接着写
 }
 
 // Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。

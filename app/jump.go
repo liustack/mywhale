@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -18,45 +19,83 @@ type jump struct {
 
 func newJump() *jump { return &jump{open: ui.NewSignal(false), query: ui.NewSignal("")} }
 
-// spot 是一个能去的地方。whale 不为 0 时画头像。
+// spot 是一个能去的地方，或者一组的标题。whale 不为 0 时画头像。
 type spot struct {
 	id, title, detail, icon string
 	whale                   int64
 	key                     string
+	head, said              bool
 	do                      func()
 }
 
-const jumpHits = 8
+// 说过的话最多列几条，为了合掉重复的先多找一些。
+const (
+	jumpHits  = 8
+	jumpReach = 60
+)
 
+// spots 是搜到的，分三组：鲸鱼、说过的话、命令。空的组不出现。
 func (w *Window) spots(q string) []spot {
 	q = strings.ToLower(strings.TrimSpace(q))
 	has := func(ss ...string) bool { return q == "" || strings.Contains(strings.ToLower(strings.Join(ss, " ")), q) }
 	var out []spot
-	if has("等你处理") {
-		out = append(out, spot{id: "inbox", title: "等你处理", detail: kit.Count1(len(w.items.Get())) + " 件", icon: kit.Inbox, do: func() { w.Go(0) }})
-	}
-	for _, k := range w.Roster.All.Get() {
-		if has(k.Name, k.Duty) {
-			out = append(out, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: k.Line(), whale: k.ID, do: func() { w.Go(k.ID) }})
+	group := func(title string, in []spot) {
+		if len(in) > 0 {
+			out = append(append(out, spot{id: "head-" + title, title: title, head: true}), in...)
 		}
 	}
+	var pod []spot
+	for _, k := range w.Roster.All.Get() {
+		if has(k.Name, k.Duty) {
+			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: k.Line(), whale: k.ID, do: func() { w.Go(k.ID) }})
+		}
+	}
+	group("鲸鱼", pod)
+	if q != "" {
+		group("说过的话", w.said(q))
+	}
+	var cmds []spot
 	for _, g := range w.Commands() {
 		for _, k := range g.Commands {
-			if k.ID == "" || k.ID == "jump" || k.ID == "inbox" || strings.HasPrefix(k.ID, "whale-") || !has(k.Title) || k.Ready != nil && !k.Ready() {
+			if k.ID == "" || k.ID == "jump" || strings.HasPrefix(k.ID, "whale-") || !has(k.label()) || k.Ready != nil && !k.Ready() {
 				continue
 			}
-			sp := spot{id: k.ID, title: strings.TrimSuffix(k.Title, "…"), icon: k.Icon, do: k.Do}
+			sp := spot{id: k.ID, title: strings.TrimSuffix(k.label(), "…"), icon: k.Icon, do: k.Do}
 			if !k.Key.IsZero() {
 				sp.key = k.Key.String()
 			}
-			out = append(out, sp)
+			cmds = append(cmds, sp)
 		}
 	}
-	if q != "" {
-		for _, h := range w.sv.Conversations.Search(q, jumpHits) {
-			out = append(out, spot{id: "said-" + kit.Count1(int(h.Entry)) + "-" + kit.Count1(int(h.Whale)), title: around(h.Text, q), whale: h.Whale,
-				detail: w.Roster.Find(h.Whale).Name + "　" + kit.When(h.At, w.sv.Now()), do: func() { w.show(h.Whale, h.Entry) }})
+	group("命令", cmds)
+	return out
+}
+
+// said 是说过的话里提到 q 的。同一头鲸鱼说过好几遍一样的，只列最近的一条，写上另有几处。
+func (w *Window) said(q string) []spot {
+	type once struct {
+		whale int64
+		text  string
+	}
+	at, more := map[once]int{}, map[int]int{}
+	var hits []chat.Hit
+	for _, h := range w.sv.Conversations.Search(q, jumpReach) {
+		k := once{h.Whale, h.Text}
+		if i, ok := at[k]; ok {
+			more[i]++
+			continue
 		}
+		at[k] = len(hits)
+		hits = append(hits, h)
+	}
+	var out []spot
+	for i, h := range hits[:min(len(hits), jumpHits)] {
+		detail := w.Roster.Find(h.Whale).Name + " · " + kit.When(h.At, w.sv.Now())
+		if n := more[i]; n > 0 {
+			detail += " · 另有 " + kit.Count1(n) + " 处"
+		}
+		out = append(out, spot{id: "said-" + kit.Count1(int(h.Entry)) + "-" + kit.Count1(int(h.Whale)), title: around(h.Text, q), whale: h.Whale, said: true,
+			detail: detail, do: func() { w.show(h.Whale, h.Entry) }})
 	}
 	return out
 }
@@ -65,7 +104,7 @@ func (w *Window) spots(q string) []spot {
 func around(text, q string) string {
 	const lead = 10
 	at := strings.Index(strings.ToLower(text), q)
-	if at < 0 {
+	if at < 0 || at > len(text) {
 		return text
 	}
 	before := []rune(text[:at])
@@ -73,6 +112,24 @@ func around(text, q string) string {
 		return text
 	}
 	return "…" + string(before[len(before)-lead:]) + text[at:]
+}
+
+// marked 把命中的字写成半粗。
+func marked(text, q string) []ui.Span {
+	low, q := strings.ToLower(text), strings.ToLower(strings.TrimSpace(q))
+	if q == "" || len(low) != len(text) {
+		return []ui.Span{{Text: text}}
+	}
+	var out []ui.Span
+	from := 0
+	for {
+		i := strings.Index(low[from:], q)
+		if i < 0 {
+			return append(out, ui.Span{Text: text[from:]})
+		}
+		out = append(out, ui.Span{Text: text[from : from+i]}, ui.Span{Text: text[from+i : from+i+len(q)], Style: s.FontWeight(s.Semibold)})
+		from += i + len(q)
+	}
 }
 
 func (w *Window) jumpDialog() {
@@ -88,7 +145,7 @@ func (w *Window) jumpDialog() {
 		pick := ui.NewSignal("")
 		first := func() string {
 			if f := found.Peek(); len(f) > 0 {
-				return f[0].id
+				return f[1].id // 头一个是组的标题
 			}
 			return ""
 		}
@@ -112,11 +169,18 @@ func (w *Window) jumpDialog() {
 			if len(f) == 0 {
 				return
 			}
-			i := min(max(at()+step, 0), len(f)-1)
+			i := at() + step
+			for i > 0 && i < len(f) && f[i].head {
+				i += step
+			}
+			if i <= 0 || i >= len(f) {
+				list.ScrollTo(min(max(i, 0), len(f)-1), 0) // 到头了，让最上面那组的标题也露出来
+				return
+			}
 			pick.Set(f[i].id)
 			list.ScrollTo(i, 0)
 		}
-		ui.Row().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Padding(0, theme.LG), s.Gap(theme.MD), s.Align(s.Center), s.Shrink(0)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
 			kit.Icon("magnifyingglass", theme.IconBar, theme.Secondary)
 			ui.TextInput(j.query).Placeholder("找鲸鱼、命令、说过的话").OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
@@ -132,40 +196,58 @@ func (w *Window) jumpDialog() {
 					return false
 				}
 				return true
-			}).Label("搜索和跳转").AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), s.FontSize(theme.Pt(theme.SizeTitle+1)), s.PlaceholderColor(theme.Tertiary))
+			}).Label("搜索和跳转").AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), theme.Body, s.PlaceholderColor(theme.Secondary))
 		})
-		ui.Box().Style(s.Width(s.Fill), s.Height(0.5), s.Background(theme.Line), s.Shrink(0))
+		ui.Box().Style(s.Width(s.Fill), s.Height(theme.Line), s.Background(theme.Separator), s.Shrink(0))
 		ui.Show(func() bool { return len(found.Get()) > 0 }, func() {
 			list = ui.List(found, func(sp spot) string { return sp.id }, func(sp spot, row ui.ListRow) {
-				w.spot(sp)
+				if sp.head {
+					ui.Text(sp.title).Style(theme.Note, s.Padding(0, theme.SM)).Role(ui.RoleHeading)
+					row.Element().Style(s.Justify(s.End), s.PaddingBottom(theme.XS))
+					return
+				}
+				w.spot(sp, j.query.Peek(), row)
 				row.Element().OnClick(func() { run(sp) })
-			}).Select(pick).KeepFocus().SelectionColor(theme.Chosen).EstimatedRowHeight(theme.TrayRow).
-				RowLabel(func(sp spot) string { return sp.title + "，" + sp.detail })
-			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label("结果").Style(s.Width(s.Fill), s.MaxHeight(theme.JumpHeight), s.Padding(theme.SM))
+			}).Header(func(sp spot) bool { return sp.head }).Select(pick).KeepFocus().SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).RowHeight(theme.JumpRow).
+				RowLabel(func(sp spot) string { return strings.TrimSuffix(sp.title+"，"+sp.detail, "，") })
+			// 高度总是整行，底边不会切在一行中间。
+			rows := func() float32 { return float32(min(len(found.Get()), theme.JumpRows)) }
+			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label("结果").Style(s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.SM) }))
+			ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 		}, func() {
-			ui.Text("没找到").Style(theme.Label, s.TextColor(theme.Secondary), s.Padding(theme.XXL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+			ui.Text("没找到").Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
 		})
 	})
 }
 
-func (w *Window) spot(sp spot) {
-	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.RowInset), s.Gap(theme.RowInset), s.Align(s.Center)).Children(func() {
+func (w *Window) spot(sp spot, q string, row ui.ListRow) {
+	ink := func(usual s.Color) func() s.Color {
+		return func() s.Color {
+			if row.Selected() {
+				return theme.OnAccent
+			}
+			return usual
+		}
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.SM), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		if sp.whale != 0 {
 			k := w.Roster.Peek(sp.whale)
-			whales.Face(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
+			whales.Still(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
 		} else {
-			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(sp.icon, theme.IconBar, theme.Secondary) })
+			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.DynamicOn(row.Selected, func(bool) { kit.Icon(sp.icon, theme.IconBar, ui.Untrack(ink(theme.Secondary))) })
+			})
 		}
 		// 说过的话让正文缩，鲸鱼让近况缩：要紧的那段总是完整的。
 		give, keep := s.Of(s.Grow(1), s.MinWidth(0)), s.Shrink(0)
 		title, detail := keep, give
-		if strings.HasPrefix(sp.id, "said-") {
+		if sp.said {
 			title, detail = give, keep
 		}
-		ui.Text(sp.title).Style(theme.Label, theme.OneLine, title)
-		ui.Text(sp.detail).Style(theme.Small, theme.OneLine, s.TextColor(theme.Tertiary), detail)
+		ui.Spans(marked(sp.title, q)).Style(theme.Body, theme.OneLine, title, s.TextColor(ink(theme.Label)))
+		ui.Text(sp.detail).Style(theme.Note, theme.Figures, theme.OneLine, detail, s.TextColor(ink(theme.Secondary)))
 		if sp.key != "" {
-			ui.Text(sp.key).Style(theme.Small, s.TextColor(theme.Tertiary), s.Shrink(0))
+			ui.Text(sp.key).Style(theme.Note, s.Shrink(0), s.TextColor(ink(theme.Secondary)))
 		}
 	})
 }

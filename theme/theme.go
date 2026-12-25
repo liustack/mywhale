@@ -1,91 +1,83 @@
 // Package theme 是全应用唯一定义颜色、字号、圆角、间距和动效参数的地方。
 //
-// 颜色分两层：中性色是带一点蓝的墨色，深色模式像深水。有含义的颜色只有四个，
-// 一个颜色只说一件事：墨（你的话）、浮标橙（在等你）、苔绿（核对过了）、红（出错了）。
-// 强调色跟系统走，只用在选中、焦点、链接和进度上。
+// 底色、线、文字都是系统的中性色，不带自己的色调，和菜单、文件选择窗、侧栏材质摆在一起是一家。
+// 有含义的颜色只有四个，一个颜色只说一件事：强调色（你可以动，或你选中了）、橙（在等你）、
+// 绿（核对过了）、红（没做成，或会没掉）。鲸鱼头像是界面里唯一的彩色画面。
 package theme
 
 import (
-	"github.com/egoist/mygo/plugins/sfsymbols"
 	"time"
 
+	"github.com/egoist/mygo/plugins/sfsymbols"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func pair(light, dark string) s.Color { return s.LightDark(s.Hex(light), s.Hex(dark)) }
 
-// 底色，从最里面到最外面。
+// ink 是半透明的黑或白，铺在什么底上都压得住：浅色里黑占几成，深色里白占几成。
+func ink(light, dark float32) s.Color {
+	return s.LightDark(s.RGBA(0, 0, 0, light), s.RGBA(255, 255, 255, dark))
+}
+
+// 底色，最多叠两层：纸面，纸面上的一组。
 var (
-	Canvas = pair("#ffffff", "#10161b") // 对话的底
-	Sheet  = pair("#f3f6f8", "#182027") // 卡片、代码块
-	Well   = pair("#e9eef1", "#0b1014") // 卡片里再陷下去的一块
-	Panel  = pair("#f5f7f9", "#151c22") // 右侧栏，和拿不到玻璃材质时的左栏
-	Raised = pair("#ffffff", "#212b33") // 浮层
+	Canvas  = pair("#ffffff", "#1e1e1e") // 对话的底，textBackgroundColor
+	Sidebar = pair("#f0f0f0", "#2a2a2a") // 左栏，拿不到系统材质，或者盖在对话上的时候
+	Group   = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
+	Raised  = pair("#ffffff", "#2a2a2a") // 浮层
 )
 
-// 文字，三级。三级都过得了 4.5 比 1。
+// 文字三档。Tertiary 不写字，只给箭头和不能点的图标。系统设了增强对比度，淡的换成深一档的。
 var (
-	Text      = pair("#13202b", "#e7edf1")
-	Secondary = pair("#52606c", "#a3b0ba")
-	Tertiary  = pair("#697682", "#85939e")
-	OnFill    = pair("#ffffff", "#0c1216")
+	Label     = ink(0.85, 0.85)
+	Secondary = s.HighContrast(ink(0.56, 0.55), ink(0.70, 0.70)) // 系统浅色是 50%，在白底上过不了 4.5
+	Tertiary  = s.HighContrast(ink(0.26, 0.25), ink(0.50, 0.50))
 )
 
-// 线和悬停。
+// 控件的底和线。
 var (
-	Line    = s.LightDark(s.RGBA(19, 32, 43, 0.09), s.RGBA(214, 230, 242, 0.10))
-	Hover   = s.LightDark(s.RGBA(19, 32, 43, 0.05), s.RGBA(214, 230, 242, 0.07))
-	Pressed = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.12))
-	Track   = s.LightDark(s.RGBA(19, 32, 43, 0.20), s.RGBA(214, 230, 242, 0.24)) // 开关关着的时候
-	Knob    = s.RGB(255, 255, 255)
-	Chosen  = s.LightDark(s.RGBA(19, 32, 43, 0.085), s.RGBA(214, 230, 242, 0.12))
+	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16)) // 按钮，你的话
+	Held      = s.HighContrast(ink(0.14, 0.15), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
+	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
+	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
+	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50)) // 输入区的边
+	Knob      = s.RGB(255, 255, 255)
 )
 
-// GlassTint 给系统玻璃上一层我们的墨色。系统自己的深色玻璃偏亮偏灰，小字看不清。
-var GlassTint = s.LightDark(s.RGBA(245, 248, 250, 0.45), s.RGBA(16, 24, 31, 0.80))
-
-// GlassInk 给浮着的控件上的玻璃一点墨色，不然深色下是发闷的中灰。
-var GlassInk = s.LightDark(s.RGBA(255, 255, 255, 0), s.RGBA(24, 38, 50, 0.62))
-
-// 玻璃的边和影子。浅色底上玻璃自己不显，靠这两样浮起来。
+// 有含义的颜色，只用在图标、圆点、徽标上，字用 Label 或 Secondary。
 var (
-	GlassLine = s.LightDark(s.RGBA(19, 32, 43, 0.10), s.RGBA(214, 230, 242, 0.06))
-	Float     = s.BoxShadow{Y: 6, Blur: 20, Spread: -4, Color: s.LightDark(s.RGBA(19, 32, 43, 0.14), s.RGBA(0, 0, 0, 0.45))}
-	Scrim     = s.LightDark(s.RGBA(19, 32, 43, 0.18), s.RGBA(0, 0, 0, 0.45)) // 办事的小窗口后面压暗
-	Lift      = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(19, 32, 43, 0.26), s.RGBA(0, 0, 0, 0.6))}
+	Accent   = s.Palette.Accent
+	OnAccent = s.Palette.AccentText
+	Chosen   = s.Palette.AccentPressed                                            // 列表里选中的一行，窗口退到后面时变灰
+	Unseen   = pair("#007aff", "#0a84ff")                                         // 有新的那个圆点。窗口退到后面也不变灰，和「信息」一样
+	Link     = pair("#0068da", "#419cff")                                         // 跟在一句话后面的文字按钮
+	Waiting  = pair("#c2410c", "#ff9152")                                         // 在等你
+	Good     = pair("#1c7350", "#62c79c")                                         // 核对过了，差异里的加
+	Bad      = pair("#bf2c2c", "#ff7b72")                                         // 没做成，或会没掉，差异里的减
+	OnMark   = pair("#ffffff", "#1e1e1e")                                         // 写在橙、绿、红上面的字
+	Dropping = s.Palette.Accent.Alpha(0.08)                                       // 拖着文件经过
+	Found    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34)) // 找到的字，和系统一样是黄的
 )
 
-// 有含义的颜色。Wash 是同一个意思的淡底。
+// 浮起来的东西的影子，和小窗口后面压暗的那一层。
 var (
-	Ink          = pair("#1c3a50", "#2a4a61") // 你的话
-	InkSelection = s.RGBA(255, 255, 255, 0.28)
-	OnInk        = pair("#ffffff", "#f3f7fa")
-	Buoy         = pair("#c2410c", "#ff9152") // 在等你
-	BuoyFill     = pair("#e8590c", "#ff8a47")
-	BuoyWash     = s.LightDark(s.RGBA(232, 89, 12, 0.10), s.RGBA(255, 138, 71, 0.14))
-	Moss         = pair("#1c7350", "#62c79c") // 核对过了
-	MossWash     = s.LightDark(s.RGBA(28, 115, 80, 0.10), s.RGBA(98, 199, 156, 0.14))
-	Coral        = pair("#bf2c2c", "#ff7b72") // 出错了
-	CoralWash    = s.LightDark(s.RGBA(191, 44, 44, 0.09), s.RGBA(255, 123, 114, 0.14))
-	Accent       = s.Palette.Accent
-	AccentWash   = s.LightDark(s.RGBA(40, 110, 200, 0.08), s.RGBA(110, 170, 240, 0.12)) // 拖着文件经过
-	FoundWash    = s.LightDark(s.RGBA(255, 204, 0, 0.40), s.RGBA(255, 214, 10, 0.34))   // 找到的字，和系统一样是黄的
+	Float = s.BoxShadow{Y: 3, Blur: 12, Color: s.LightDark(s.RGBA(0, 0, 0, 0.12), s.RGBA(0, 0, 0, 0.40))}
+	Lift  = s.BoxShadow{Y: 16, Blur: 48, Spread: -8, Color: s.LightDark(s.RGBA(0, 0, 0, 0.26), s.RGBA(0, 0, 0, 0.6))}
+	Scrim = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(0, 0, 0, 0.42))
 )
 
-// 字号。对话正文比控件大一号，读得久。
+// 字号，照系统的文字样式。
 const (
-	SizeCaption float32 = 11
-	SizeSmall   float32 = 12
-	SizeLabel   float32 = 13
-	SizeBody    float32 = 14
-	SizeTitle   float32 = 15
-	SizeHero    float32 = 22
+	SizeNote  float32 = 11
+	SizeCode  float32 = 12
+	SizeBody  float32 = 13
+	SizeTitle float32 = 22
 )
 
-// TextSizes 是对话正文能选的几档字号，中间那档 SizeBody 是标准。
+// TextSizes 是能选的几档字号，中间那档 SizeBody 是标准。
 // 别的字、装字的行、图标按同样的比例跟着变，边距不变。
-var TextSizes = []float32{13, SizeBody, 16, 18, 21}
+var TextSizes = []float32{12, SizeBody, 15, 17, 20}
 
 // Ratio 是这个窗口的字比标准大几倍。
 func Ratio() float32 { return ui.Current().Theme().FontSize / SizeBody }
@@ -93,50 +85,58 @@ func Ratio() float32 { return ui.Current().Theme().FontSize / SizeBody }
 // Pt 是跟着字号走的一个长度：字号本身，或者装着字的一行有多高。
 func Pt(v float32) func() float32 { return func() float32 { return v * Ratio() } }
 
-// 文字样式。
+// CodeFont 是代码内容的字体，全应用只在这里定。别的字都用系统的无衬线字体。
+const CodeFont = "monospace"
+
+// 文字只有这五种。层级先靠颜色，再靠字重，最后才靠字号。
 var (
-	Caption = s.Of(s.FontSize(Pt(SizeCaption)), s.TextColor(Tertiary))
-	Small   = s.Of(s.FontSize(Pt(SizeSmall)), s.TextColor(Secondary))
-	Label   = s.Of(s.FontSize(Pt(SizeLabel)), s.TextColor(Text))
-	Strong  = s.Of(s.FontSize(Pt(SizeLabel)), s.FontWeight(s.Semibold), s.TextColor(Text))
-	Body    = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(BodyLeading), s.TextColor(Text))
-	Title   = s.Of(s.FontSize(Pt(SizeTitle)), s.FontWeight(s.Semibold), s.TextColor(Text))
-	Hero    = s.Of(s.FontSize(Pt(SizeHero)), s.FontWeight(s.Semibold), s.LetterSpacing(-0.2), s.TextColor(Text))
-	Mono    = s.Of(s.Font("monospace"), s.FontSize(Pt(SizeSmall)), s.TextColor(Text))
-	Figures = s.FontFeatures("tnum") // 数字等宽，变的时候不跳
+	Title    = s.Of(s.FontSize(Pt(SizeTitle)), s.LineHeight(leadTitle), s.FontWeight(s.Bold), s.TextColor(Label))      // 整页只说一件事时
+	Headline = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(leadLine), s.FontWeight(s.Semibold), s.TextColor(Label))    // 名字、卡片和组的标题
+	Body     = s.Of(s.FontSize(Pt(SizeBody)), s.LineHeight(leadLine), s.FontWeight(s.Regular), s.TextColor(Label))     // 其他一切
+	Note     = s.Of(s.FontSize(Pt(SizeNote)), s.LineHeight(leadNote), s.FontWeight(s.Regular), s.TextColor(Secondary)) // 第二行、时间、花费、提示
+	Code     = s.Of(s.Font(CodeFont), s.FontSize(Pt(SizeCode)), s.LineHeight(leadCode), s.TextColor(Label))            // 代码、命令、差异
+)
+
+// 叠在文字样式上的几样。
+var (
+	Passage = s.LineHeight(LeadPassage) // 成段的话，行距放宽
+	Figures = s.FontFeatures("tnum")    // 数字等宽，会变的和上下对齐的地方才用
 	OneLine = s.SingleLine(true)
 )
 
-// BodyLeading 是正文行高，是字体自身行高的倍数。
-const BodyLeading float32 = 1.32
-
-// CodeLeading 是代码和差异的行高，也是倍数。
-const CodeLeading float32 = 1.5
-
-// 间距，四的倍数，加一个 2 用来贴近。
+// 行高，是字体自身行高的倍数。量的是系统：11 号 14，13 号 16，22 号 26。
+// 成段的话 13 号一行 20，代码 12 号一行 18。
 const (
-	Hair float32 = 2
-	XS   float32 = 4
-	SM   float32 = 8
-	MD   float32 = 12
-	LG   float32 = 16
-	XL   float32 = 24
-	XXL  float32 = 32
+	leadNote    float32 = 1.08
+	leadLine    float32 = 1.045
+	leadTitle   float32 = 1.003
+	leadCode    float32 = 1.274
+	LeadPassage float32 = 1.306
+	LeadDiff    float32 = 1.5 // 差异视图按字号的倍数算，也是一行 18
 )
 
-// 圆角。外圈等于内圈加边距，套着的两层才同心。
+// 间距，只有六档。PanelInset 是右栏的组离边，唯一的例外。
 const (
-	RadiusChip    float32 = 5
-	RadiusControl float32 = 8
-	RadiusRow     float32 = 10
-	RadiusCard    float32 = 14
-	RadiusBubble  float32 = 18
-	RadiusPanel   float32 = 18
-	RadiusRound   float32 = 999
+	Hair       float32 = 2  // 一行里上下两排字之间
+	XS         float32 = 4  // 图标贴着字，输入区的按钮离边
+	SM         float32 = 8  // 并排的控件，标题到它的组，一句话到它带出来的卡片
+	MD         float32 = 12 // 组和卡片的内边距，同一边的两条消息
+	LG         float32 = 20 // 组和组，换人说话，正文栏离两边
+	XL         float32 = 32 // 页面级的空
+	PanelInset float32 = 16
+)
+
+// 圆角，只有五档。
+const (
+	RadiusControl float32 = 6   // 24 高的按钮、输入框、行内代码
+	RadiusRow     float32 = 8   // 列表里选中的一行
+	RadiusCard    float32 = 12  // 组、卡片、代码块、图片
+	RadiusPanel   float32 = 16  // 气泡、小窗口、搜索面板
+	RadiusRound   float32 = 999 // 28 和 36 高的按钮、胶囊、输入区、徽标
 )
 
 // EdgeFade 是滚动边缘淡出去的那一段有多长，再往外全实。
-const EdgeFade float32 = 36
+const EdgeFade float32 = 16
 
 // 尺寸。
 const (
@@ -144,45 +144,77 @@ const (
 	WindowHeight    float32 = 820
 	WindowMinWidth  float32 = 560
 	WindowMinHeight float32 = 420
+	SettingsWidth   float32 = 460
 
+	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收右栏，再收左栏。
 	SidebarWidth   float32 = 264
+	SidebarLeast   float32 = 220
+	SidebarMost    float32 = 400
 	InspectorWidth float32 = 296
-	PanelInset     float32 = 8  // 玻璃面板离窗口边
-	PanelHead      float32 = 36 // 左栏顶上一行，和红绿灯同一条中线
-	BarHeight      float32 = 52
-	Column         float32 = 680 // 对话一行最宽，再宽眼睛找不到下一行
-	BubbleShare    float32 = 78  // 你的话最宽占这一栏的百分之几
-	RowHeight      float32 = 56
-	RowInset       float32 = 10
-	TrayRow        float32 = 38
-	Capsule        float32 = 38 // 顶上正中的胶囊和查找条
-	ComposerOut    float32 = 0  // 输入区比正文栏每边宽出多少
-	FindWidth      float32 = 180
-	LineSmall      float32 = 18 // 小字一行，也是计数的高度
-	SheetSmall     float32 = 320
-	JumpWidth      float32 = 560
-	JumpHeight     float32 = 380
-	Control        float32 = 28
-	LineRow        float32 = 34 // 卡片里一行文件、一个输入框
-	Composer       float32 = 44
-	FaceRow        float32 = 36
-	FaceBar        float32 = 28
-	FaceSmall      float32 = 24
-	FaceInline     float32 = 18
-	FacePanel      float32 = 64
-	FaceHero       float32 = 88
-	SendButton     float32 = 30
-	StopSquare     float32 = 10
-	ToggleWidth    float32 = 30
-	ToggleHeight   float32 = 18
-	FieldInset     float32 = 5 // 输入框文字离上下边，让一行时正好和按钮居中
-	TrayThumb      float32 = 48
-	Latest         float32 = 34
-	Thumb          float32 = 220 // 图片附件最长的一边
+	InspectorLeast float32 = 270
+	InspectorMost  float32 = 440
+	TalkLeast      float32 = 480
+	Grip           float32 = 8  // 栏边上能抓住的一条有多宽
+	Nudge          float32 = 10 // 箭头键一次挪多少
 
-	// 窗口窄到这里，先收右栏，再收左栏。
-	FoldInspector float32 = 1040
-	FoldSidebar   float32 = 760
+	Line     float32 = 1   // 栏和栏、行和行之间的线
+	Hairline float32 = 0.5 // 图片、浮层、玻璃的边
+
+	BarHeight   float32 = 52  // 工具栏，和红绿灯同一条中线
+	Capsule     float32 = 36  // 工具栏正中的胶囊
+	CapsuleIn   float32 = 6   // 胶囊里的头像四周留多少，方角才和圆弧同心
+	Tool        float32 = 36  // 工具栏上的按钮
+	FindBar     float32 = 38  // 工具栏底下的查找条
+	Column      float32 = 640 // 卡片和输入区最宽
+	Prose       float32 = 560 // 字最宽，再宽眼睛找不到下一行
+	BubbleShare float32 = 78  // 你的话最宽占这一栏的百分之几
+	BubbleInset float32 = 6   // 气泡里上下留多少，一行时正好 32 高
+	ChipWidth   float32 = 300 // 随话带的文件最宽
+
+	// 左栏：选中框离边 SidebarInset，里头再让 SidebarInset - Hair*2。
+	SidebarInset float32 = 10
+	SidebarLead  float32 = 16 // 头像从哪起
+	WhaleRow     float32 = 52
+	TrayRow      float32 = 32
+
+	// 卡片和组里的行。图标占 LeadBox 居中，字从 Lead 起。
+	RowHead  float32 = 44
+	Row      float32 = 36
+	RowTall  float32 = 52
+	LeadBox  float32 = 22
+	CheckBox float32 = 16 // 框架画的勾选框，边长
+	Lead     float32 = MD + LeadBox + SM
+
+	Control      float32 = 28
+	ControlSmall float32 = 24
+	ButtonInset  float32 = 18
+	Composer     float32 = 36
+	ComposerPad  float32 = 4                                     // 输入区里的按钮离边
+	ComposerText float32 = Lead - 1 - ComposerPad - Control - XS // 光标前面再让多少，字和卡片标题在一条线上
+	StopSquare   float32 = 10
+	Badge        float32 = 18 // 带数字的徽标
+	BadgeInset   float32 = 6
+	Dot          float32 = 8  // 一行右端的圆点
+	Ring         float32 = 16 // 进度圈
+	ToggleWidth  float32 = 36
+	ToggleHeight float32 = 16
+	ToggleKnob   float32 = 20 // 开关上那颗药丸有多宽
+	Toast        float32 = 36
+
+	FaceRow   float32 = 36
+	FaceSmall float32 = 24 // 胶囊、来源行、搜索
+	FaceText  float32 = 18 // 句子里
+	FaceBig   float32 = 64 // 新建和空页
+
+	SheetWidth  float32 = 360
+	JumpWidth   float32 = 560
+	JumpRow     float32 = 36
+	JumpRows            = 10  // 搜索面板最多露出几行
+	FindWidth   float32 = 432 // 查找条里的搜索框最宽
+	FieldWidth  float32 = 180
+	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
+	TrayThumb   float32 = 48
+	Thumb       float32 = 220 // 图片附件最长的一边
 )
 
 func spring(ms int, bounce float64) ui.Animation {
@@ -191,70 +223,111 @@ func spring(ms int, bounce float64) ui.Animation {
 
 // 动效。都不回弹。
 var (
-	Slide = spring(360, 0) // 栏和面板进出
-	Quick = spring(220, 0) // 小东西出现、展开
-	Press = spring(140, 0) // 按下
+	Slide = spring(360, 0) // 栏和面板进出，列表换位置，卡片收成一行
+	Quick = spring(220, 0) // 小东西出现、展开、互换
+	Press = spring(140, 0) // 按下玻璃胶囊
 
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
 
-// Dimmed 是窗口在后面时，左栏淡到几成。
+// Settle 是东西展开、收起要多久才算停下，比 Slide 宽一点。
+const Settle = 600 * time.Millisecond
+
+// SlideStep 是栏滑动时一步几个屏幕像素。对话居中，栏让出两个，它正好挪一个。
+const SlideStep float32 = 2
+
+// 收着的栏趁闲着先在暗处画一遍：停下多久算闲，画多久，淡到看不见是几成。
+const (
+	Idle          = 600 * time.Millisecond
+	Beat          = 40 * time.Millisecond
+	Faint float32 = 0.001
+)
+
+// Dimmed 是窗口在后面时，工具栏淡到几成。
 const Dimmed float32 = 0.55
 
-// PressScale 是按下时缩到多少。
+// PressScale 是按下玻璃胶囊时缩到多少，也是小窗口出现时从多大长起。
 const PressScale float32 = 0.97
 
 // Apply 让窗口用这套主题，字号是标准的那档。
 func Apply(c *ui.Context) { ApplyAt(c, func() float32 { return SizeBody }) }
 
+// resting 是窗口退到后面时，强调色换成的灰。系统的选中行就是这个灰。
+var resting = pair("#dcdcdc", "#464646")
+
 // ApplyAt 让窗口用这套主题，并跟着系统的强调色、对比度走。body 是对话正文的字号，会变。
 func ApplyAt(c *ui.Context, body func() float32) {
 	light, dark := *ui.LightTheme(), *ui.DarkTheme()
 	for _, t := range []*ui.Theme{&light, &dark} {
-		pick := func(col s.Color) s.Color {
-			l, d, ok := col.Pair()
-			switch {
-			case !ok:
-				return col
-			case t.Dark:
-				return d
-			}
-			return l
-		}
-		t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = pick(Canvas), pick(Sheet), pick(Hover), pick(Pressed)
-		t.Border, t.Text, t.TextMuted = pick(Line), pick(Text), pick(Secondary)
-		t.Danger, t.Warning, t.Success = pick(Coral), pick(Buoy), pick(Moss)
+		pick := func(col s.Color) s.Color { return side(col, t.Dark) }
+		t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = pick(Canvas), pick(Group), pick(Hover), pick(Held)
+		t.Border, t.Text, t.TextMuted = pick(Separator), pick(Label), pick(Secondary)
+		t.Danger, t.Warning, t.Success = pick(Bad), pick(Waiting), pick(Good)
+		t.InactiveAccent = pick(resting)
 		t.Radius = RadiusControl
 		t.FocusRingWidth, t.FocusRingOffset = 3, 0
 	}
+	active := c.WindowActive()
 	ui.Effect(func() {
 		p := c.Preferences()
 		light.FontSize, dark.FontSize = body(), body()
 		l, d := light.WithPreferences(p), dark.WithPreferences(p)
-		if p.Accent.IsSet() {
-			l, d = l.WithAccent(p.Accent), d.WithAccent(p.Accent)
+		for _, t := range []*ui.Theme{l, d} {
+			if p.Accent.IsSet() {
+				*t = *t.WithAccent(p.Accent)
+			}
+			t.AccentPressed = selected(t.Accent, t.Dark)
+			if !active.Get() { // 底变灰了，写在上面的字跟着换回来
+				t.AccentText = t.Text
+			}
 		}
 		c.SetThemes(l, d)
 	})
 }
 
-// Icon 是图标的一档：多大、线多粗。大小按旁边的字定，字越小线越粗，看起来才一样重。
+func side(col s.Color, dark bool) s.Color {
+	l, d, ok := col.Pair()
+	switch {
+	case !ok:
+		return col
+	case dark:
+		return d
+	}
+	return l
+}
+
+// selected 是强调色做选中行的底，比强调色深一档，白字才清楚。系统默认的蓝有现成的数，
+// 量的是 selectedContentBackgroundColor，别的强调色按同样的比例加深。
+func selected(accent s.Color, dark bool) s.Color {
+	black, by := s.RGB(0, 0, 0), float32(0.12)
+	if dark {
+		by = 0.18
+	}
+	if accent == s.Hex("#007aff") {
+		return side(pair("#0064e1", "#0059d1"), dark)
+	}
+	return accent.Mix(black, by)
+}
+
+// Icon 是图标的一档：多大、线多粗。大小按旁边的字定，粗细和旁边的字一致。
 type Icon struct {
 	Size   float32
 	Weight sfsymbols.Weight
+	Fixed  bool // 不跟着字号走
 }
 
-// 图标只有这四档。同一档里不混着用粗细。
+// 图标只有这五档。
 var (
-	IconBar  = Icon{15, sfsymbols.Medium}  // 工具栏、卡片标题、一行开头，配 13 到 14 号字
-	IconNote = Icon{12, sfsymbols.Medium}  // 说明文字旁边，配 11 到 12 号字
-	IconTick = Icon{9, sfsymbols.Semibold} // 箭头、叉，只指方向不表意思
-	IconHero = Icon{40, sfsymbols.Light}   // 空着的一页
+	IconTool = Icon{17, sfsymbols.Regular, true}  // 工具栏。工具栏的高是定死的，图标也不变
+	IconBar  = Icon{15, sfsymbols.Regular, false} // 行首、卡片标题
+	IconNote = Icon{11, sfsymbols.Regular, false} // 11 号字旁边
+	IconTick = Icon{9, sfsymbols.Semibold, false} // 箭头、叉，只指方向不表意思
+	IconHero = Icon{40, sfsymbols.Regular, false} // 空着的一页
 )
 
-// BadgeShare 是头像小标的直径占头像边长的多少。
-const BadgeShare float32 = 0.33
-
-// BadgeMax 是小标最大画多大，大头像上不跟着变大。
-const BadgeMax float32 = 18
+// BadgeShare 是头像小标的直径占头像边长的多少，BadgeMax 是最大画多大。
+const (
+	BadgeShare float32 = 0.33
+	BadgeMax   float32 = 18
+)

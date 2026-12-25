@@ -94,7 +94,7 @@ func start(args []string) int {
 			}
 		}
 		p := plan{
-			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
+			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, again: func() { mygo.App.Relaunch(args...) },
 			launch: &update.Launch{}, now: time.Now,
 		}
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
@@ -162,7 +162,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {}) // 窗口关了，鲸鱼还在干活
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.keep() })
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.settle(); d.keep() })
 	mygo.App.OnQuit(func() {
 		if err := quit(); err != nil {
 			log.Println("没关干净：", err)
