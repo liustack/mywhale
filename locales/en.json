@@ -4479,9 +4479,30 @@
       }
     }
   },
+  "inboxGoChat": "Open Chat",
+  "@inboxGoChat": {
+    "description": "At the right of a line on the Waiting for You page: where clicking goes."
+  },
+  "inboxGoTask": "Open Task",
+  "@inboxGoTask": {
+    "description": "The same, when it is about a task."
+  },
+  "inboxGoThread": "Open Thread",
+  "@inboxGoThread": {
+    "description": "The same, when it is about a thread."
+  },
   "inboxStuck": "Stuck: {line}",
   "@inboxStuck": {
     "description": "VoiceOver name of a card about a whale that can’t go on.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxWaiting": "Waiting for you: {line}",
+  "@inboxWaiting": {
+    "description": "VoiceOver name of the card of a whale that needs something from the user. line says what.",
     "placeholders": {
       "line": {
         "type": "String"

@@ -50,7 +50,6 @@ var pending = []string{
 	"app/notices/notices.go",
 	"app/notices/page.go",
 	"app/panel.go",
-	"app/pending/page.go",
 	"app/routines/desk.go",
 	"app/routines/page.go",
 	"app/routines/panel.go",

@@ -13047,6 +13047,54 @@ func (msgs Messages) InboxToThread(title string) string {
 	return Catalog.Format(msgs.locale, "inboxToThread", map[string]any{"title": title})
 }
 
+// InboxGoChat says "Open Chat"
+// in the language the app shows.
+//
+// At the right of a line on the Waiting for You page: where clicking goes.
+func InboxGoChat() string {
+	return Catalog.Say("inboxGoChat", nil)
+}
+
+// InboxGoChat says "Open Chat"
+// in the language of msgs.
+//
+// At the right of a line on the Waiting for You page: where clicking goes.
+func (msgs Messages) InboxGoChat() string {
+	return Catalog.Format(msgs.locale, "inboxGoChat", nil)
+}
+
+// InboxGoTask says "Open Task"
+// in the language the app shows.
+//
+// The same, when it is about a task.
+func InboxGoTask() string {
+	return Catalog.Say("inboxGoTask", nil)
+}
+
+// InboxGoTask says "Open Task"
+// in the language of msgs.
+//
+// The same, when it is about a task.
+func (msgs Messages) InboxGoTask() string {
+	return Catalog.Format(msgs.locale, "inboxGoTask", nil)
+}
+
+// InboxGoThread says "Open Thread"
+// in the language the app shows.
+//
+// The same, when it is about a thread.
+func InboxGoThread() string {
+	return Catalog.Say("inboxGoThread", nil)
+}
+
+// InboxGoThread says "Open Thread"
+// in the language of msgs.
+//
+// The same, when it is about a thread.
+func (msgs Messages) InboxGoThread() string {
+	return Catalog.Format(msgs.locale, "inboxGoThread", nil)
+}
+
 // InboxStuck says "Stuck: {line}"
 // in the language the app shows.
 //
@@ -13061,6 +13109,24 @@ func InboxStuck(line string) string {
 // VoiceOver name of a card about a whale that can’t go on.
 func (msgs Messages) InboxStuck(line string) string {
 	return Catalog.Format(msgs.locale, "inboxStuck", map[string]any{"line": line})
+}
+
+// InboxWaiting says "Waiting for you: {line}"
+// in the language the app shows.
+//
+// VoiceOver name of the card of a whale that needs something from the user.
+// line says what.
+func InboxWaiting(line string) string {
+	return Catalog.Say("inboxWaiting", map[string]any{"line": line})
+}
+
+// InboxWaiting says "Waiting for you: {line}"
+// in the language of msgs.
+//
+// VoiceOver name of the card of a whale that needs something from the user.
+// line says what.
+func (msgs Messages) InboxWaiting(line string) string {
+	return Catalog.Format(msgs.locale, "inboxWaiting", map[string]any{"line": line})
 }
 
 // RoutineHeading says "Routines"
