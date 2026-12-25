@@ -3,6 +3,7 @@ package engine_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,6 +231,97 @@ func TestARoutineOfTheWhaleItself(t *testing.T) {
 		if len(list) != 1 || list[0].Title != "周报" || list[0].MessageID <= said.ID {
 			t.Errorf("routines: %+v", list)
 		}
+	})
+}
+
+// A routine runs and spends with nobody watching. So it takes a turn that the
+// user set off, and not one that dsh began or another whale.
+func TestOnlyATurnOfTheUserChangesRoutines(t *testing.T) {
+	try := func(got *[]bool) enginetest.Scene {
+		return func(t *enginetest.Turn) {
+			for _, c := range []struct {
+				tool string
+				with args
+			}{
+				{"routine_create", args{"title": "x", "prompt": "y", "cron": "0 9 * * *"}}, {"routine_update", args{"id": 1, "title": "z"}},
+				{"routine_run_now", args{"id": 1}}, {"routine_delete", args{"id": 1}},
+			} {
+				_, refused := t.Ours(c.tool, c.with)
+				*got = append(*got, refused)
+			}
+		}
+	}
+	refused := func(t *testing.T, w *enginetest.World, id int64, got []bool) {
+		t.Helper()
+		if !slices.Equal(got, []bool{true, true, true, true}) {
+			t.Errorf("refused: %v, want all four", got)
+		}
+		all, err := w.Routines(ctx, id)
+		w.Must(err)
+		if len(all) != 1 || all[0].Title != "早报" || len(runs(w, all[0].ID)) != 0 {
+			t.Errorf("routines: %+v", all)
+		}
+	}
+	for name, set := range map[string]func(w *enginetest.World, id int64, scene enginetest.Scene){
+		"a command ended": func(w *enginetest.World, id int64, scene enginetest.Scene) {
+			var end func()
+			w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("sleep 9") }, scene)
+			w.Say(id, "跑着")
+			end()
+		},
+		"dsh began it": func(w *enginetest.World, id int64, scene enginetest.Scene) {
+			w.Say(id, "你好")
+			w.Dsh.Begin(id, scene)
+		},
+		"another whale answered": func(w *enginetest.World, id int64, scene enginetest.Scene) {
+			w.Dsh.Play(id, asks(w.NewWhale("阿白", ""), "上月花了多少"), scene)
+			w.Say(id, "问问阿白")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				makeRoutine(w, id, daily("早报"))
+				var got []bool
+				set(w, id, try(&got))
+				w.Sleep(time.Minute)
+				refused(t, w, id, got)
+			})
+		})
+	}
+	t.Run("the user speaks up in it", func(t *testing.T) {
+		enginetest.Run(t, func(w *enginetest.World) {
+			id := w.NewWhale("小蓝", "")
+			w.Say(id, "你好")
+			w.Dsh.Begin(id, func(turn *enginetest.Turn) {
+				turn.Steered()
+				if answer, refused := turn.Ours("routine_create", args{"title": "x", "prompt": "y", "cron": "0 9 * * *"}); refused {
+					t.Errorf("refused: %s", answer)
+				}
+			})
+			w.Say(id, "每天九点写早报")
+			w.Sleep(time.Minute)
+		})
+	})
+	t.Run("the user agreed to a folder for it", func(t *testing.T) {
+		enginetest.Run(t, func(w *enginetest.World) {
+			id := w.NewWhale("小蓝", "")
+			dir := t.TempDir()
+			made := false
+			w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("folder_request", args{"path": dir, "reason": "看着它"}) },
+				func(turn *enginetest.Turn) {
+					answer, refused := turn.Ours("routine_create", args{"title": "x", "prompt": "y", "cron": "0 9 * * *"})
+					if made = !refused; refused {
+						t.Errorf("refused: %s", answer)
+					}
+				})
+			w.Say(id, "看着那个文件夹")
+			w.Must(w.Approve(ctx, w.Waits().ID))
+			w.Sleep(time.Minute)
+			if !made {
+				t.Error("it did not go on")
+			}
+		})
 	})
 }
 

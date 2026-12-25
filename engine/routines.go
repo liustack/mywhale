@@ -367,10 +367,12 @@ func (e *Engine) reconcileRoutines(ctx context.Context) error {
 const notHere = tools.Refusal("Routines are only made and changed when the user asks for it in the chat. Say in your result what you would set up.")
 
 // asksForRoutine places a call that changes what happens later. It has to come
-// from the chat, and from a turn the user set off.
+// from the chat, and from a turn the user set off, by a message or by pressing a
+// button. A turn dsh began over the end of a command is none, and neither is
+// one about what another whale asked or answered.
 func (b backend) asksForRoutine(ctx context.Context, c tools.Caller, tool string) (live, error) {
 	at, err := b.e.locate(ctx, c, tool)
-	if err == nil && (at.task != 0 || at.handoff != 0) {
+	if err == nil && (at.task != 0 || at.handoff != 0 || !at.byUser) {
 		err = notHere
 	}
 	return at, err

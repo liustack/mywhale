@@ -28,6 +28,7 @@ type sessions struct {
 type live struct {
 	who
 	running bool
+	byUser  bool // the user set the turn off, or has spoken in it
 	outside bool
 	message int64             // of the chat, that it is answering
 	handoff int64             // the request of another whale it is answering, 0 for none
@@ -73,8 +74,9 @@ type coming struct {
 	message int64 // of the user, or 0 for one of the application
 	// outside says that something with it was not written by the user, such as a
 	// file.
-	outside bool
-	cause   cause // of one of the application
+	outside   bool
+	cause     cause // of one of the application
+	unwatched bool  // see outgoing
 }
 
 // send notes a message before it goes out.
@@ -90,6 +92,7 @@ func (s *sessions) send(id, request string, m coming) {
 func (l *live) read(request string) {
 	m, ok := l.coming[request]
 	delete(l.coming, request)
+	l.byUser = l.byUser || messageOf(request) != 0 || ok && !m.unwatched
 	switch {
 	case !ok: // of an earlier process, or a round of tidying up
 	case m.message != 0:
@@ -114,7 +117,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	}
 	switch w := sig.What.(type) {
 	case TurnStarted:
-		l.running = true
+		l.running, l.byUser = true, false // see read, dsh begins turns by itself as well
 	case TurnEnded:
 		l.running = false
 		clear(l.foreign)
