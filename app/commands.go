@@ -81,9 +81,9 @@ func (w *Window) Commands() []Group {
 				now.Ask(id)
 				return
 			}
-			do := w.sv.Desk.Deny
+			do := w.drafts.Deny
 			if yes {
-				do = w.sv.Desk.Approve
+				do = w.drafts.Approve
 			}
 			kit.Tell("没成", do(id))
 		}
@@ -118,6 +118,9 @@ func (w *Window) Commands() []Group {
 			up,
 			down,
 			{},
+			{ID: "routine", Icon: kit.Routine, Title: "新例行任务…", Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
+			{ID: "files", Icon: kit.Artifact, Title: "全部产物", Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
+			{},
 			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{MenuTalk, []Command{
@@ -125,6 +128,10 @@ func (w *Window) Commands() []Group {
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
 			{ID: "aside", Icon: kit.Thread, Title: "在最新一条下面另开一串", Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
 				w.turn(leaf{asideLeaf, ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
+			}},
+			{ID: "learn", Icon: kit.Skill, Title: "把最近这段做法存成技能…", Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
+				now := ui.Untrack(t)
+				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
 			}},
 			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
 			{ID: "peek", Icon: "eye", Title: "快速查看产物", Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
@@ -216,6 +223,9 @@ func (w *Window) digits() {
 		}
 	})
 }
+
+// told 是说完了的一句话，能从它那里存技能。
+func told(e chat.Entry) bool { return (e.Kind == chat.User || e.Kind == chat.Whale) && !e.Writing }
 
 func asking(t *chat.Thread) (q approvals.Question, ok bool) {
 	return q, ui.Untrack(func() bool { q, ok = t.Asking(); return ok })

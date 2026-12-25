@@ -2,11 +2,15 @@ package app
 
 import (
 	"math"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/theme"
 )
@@ -110,7 +114,7 @@ func (w *Window) beside() float32 {
 	if w.right.Get() || !w.leaf.aside.Get() && w.leaf.drawn.Get() != (leaf{}) {
 		free -= w.sides[1].base()
 	}
-	return (free - theme.Column*theme.Ratio() - 2*theme.LG) / 2
+	return (free - theme.Column*w.c.Theme().FontSize/theme.SizeBody - 2*theme.LG) / 2
 }
 
 // pageWidth 是推进来的一页多宽。平常和详情一样宽，对话两边有空就占一点空的，不挤对话。
@@ -206,7 +210,7 @@ func (w *Window) column() {
 func (w *Window) lid(title func() string, shut string, paper func() s.Color) {
 	kit.EdgeOn(func() float32 { return theme.BarHeight }, false, paper)
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, theme.SM, 0, theme.PanelInset), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), kit.Recede()).Role(ui.RoleHeading)
+		ui.Text(title).Tooltip(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0), kit.Recede()).Role(ui.RoleHeading)
 		b := kit.IconButton("xmark", shut, func() { w.shut() }).Style(kit.Recede())
 		b.Tooltip(shut + " " + ui.ShortcutText(0, ui.KeyEscape))
 	})
@@ -217,7 +221,7 @@ func (w *Window) asidePage(root int64, paper func() s.Color) {
 	whale := w.whale.Peek()
 	t := w.asideOf(whale, root)
 	v := w.stage.Beside(theme.Composer+theme.LG, theme.PanelInset, paper)
-	v.Desk = deskThen{w.sv.Desk, t.Focus}
+	v.Desk, v.Learn = deskThen{w.drafts, t.Focus}, w.learn
 	w.seeing(whale, root)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串").Children(func() {
 		w.talkIn(t, v, func() float32 { return 0 }, nil)
@@ -253,5 +257,54 @@ func (w *Window) workPage(task int64, paper func() s.Color) {
 	})
 }
 
-func (w *Window) chorePage(int64, func() s.Color) {}
-func (w *Window) filesPage(func() s.Color)        {}
+// chorePage 是一件例行任务的详情。
+func (w *Window) chorePage(id int64, paper func() s.Color) {
+	whale := w.whale.Peek()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
+		w.chores.Page(whale, id, func() float32 { return theme.BarHeight }, func(task int64) {
+			k, _ := w.sv.Tasks.Task(task)
+			w.show(whale, 0, k.Card)
+		}, func(entry int64) { w.show(whale, w.where(whale, entry), entry) })
+		w.lid(func() string { return "例行任务" }, "关掉这件例行任务", paper)
+	})
+	there := func() bool {
+		return slices.ContainsFunc(w.sv.Routines.Routines(whale), func(r routines.Routine) bool { return r.ID == id })
+	}
+	ui.OnCleanup(w.sv.Routines.Watch(func() { // 删掉了就关上
+		w.c.Post(func() {
+			if w.leaf.want.Peek() == (leaf{choreLeaf, id}) && !there() {
+				w.shut()
+			}
+		})
+	}))
+}
+
+// filesPage 是全部产物。
+func (w *Window) filesPage(paper func() s.Color) {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("全部产物").Children(func() {
+		artifacts.Page(w.whale.Peek(), w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() float32 { return theme.BarHeight })
+		w.lid(func() string { return "产物" }, "关掉产物", paper)
+	})
+}
+
+// where 是一条在哪条消息下面的串里，在主对话里就是 0。
+func (w *Window) where(whale, entry int64) int64 {
+	if _, ok := w.sv.Threads.Root(whale, entry); ok {
+		return 0
+	}
+	for _, sd := range w.sv.Threads.Threads(whale) {
+		if w.asideOf(whale, sd.Root).Has(entry) {
+			return sd.Root
+		}
+	}
+	return 0
+}
+
+// learn 从一条往回找你说过的话，问清楚再让鲸鱼写成技能。
+func (w *Window) learn(t *chat.Thread, entry int64) {
+	var turns []drafting.Turn
+	for _, e := range t.Turns(entry, 8) {
+		turns = append(turns, drafting.Turn{Entry: e.ID, Text: e.Text})
+	}
+	w.drafts.Learn(t.Whale, entry, turns)
+}

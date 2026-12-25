@@ -5,14 +5,15 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
-// Panel 是右侧栏里的例行任务：做什么，多久一次，开关就在旁边。
-func Panel(rs *ui.Signal[[]Routine], book Book) {
-	// 开关和下一次是什么时候都会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
+// Panel 是右侧栏里的例行任务：做什么，多久一次，开关就在旁边。点一行看它的详情。
+func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64)) {
+	// 开关和上次怎么样都会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
 	lines := func() []Routine {
 		out := slices.Clone(rs.Get())
 		for i := range out {
@@ -20,21 +21,61 @@ func Panel(rs *ui.Signal[[]Routine], book Book) {
 		}
 		return out
 	}
-	paused := func(id int64) bool {
-		return slices.ContainsFunc(rs.Get(), func(r Routine) bool { return r.ID == id && r.Paused })
-	}
-	kit.Section("例行任务", lines, func(r Routine) int64 { return r.ID }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) }, func(r Routine) {
-		kit.Still(theme.RowTall, func() {
-			kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() { ui.Text(r.When).Style(theme.Note, theme.OneLine) })
-			on := kit.Mirror(func() bool { return !paused(r.ID) })
-			kit.Toggle(on, r.Title, func() {
-				if err := book.SetPaused(r.ID, !on.Peek()); err != nil {
-					on.Set(!on.Peek())
-					kit.Tell("没改成", err)
-				}
+	kit.SectionWith("例行任务", lines, func(r Routine) int64 { return r.ID }, func(n int) string { return fmt.Sprintf("全部 %d 件", n) },
+		kit.SectionMore{Add: func() { d.New(whale) }, AddName: "新例行任务"}, func(r Routine) {
+			now := func() Routine { return find(rs.Get(), r.ID) }
+			ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
+				kit.Line(r.Title+"，"+r.When, theme.RowTall, func() { show(r.ID) }, func() {
+					kit.Two(func() { ui.Text(r.Title).Style(theme.Body, theme.OneLine) }, func() {
+						ui.DynamicOn(func() string { return bad(now()) }, func(why string) {
+							if why == "" {
+								ui.Text(r.When).Style(theme.Note, theme.OneLine)
+								return
+							}
+							ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+								kit.Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
+								ui.Text(why).Style(theme.Note, theme.OneLine, s.MinWidth(0))
+							})
+						})
+					})
+				}).Style(s.Padding(theme.SM, theme.ToggleWidth+2*theme.MD, theme.SM, theme.MD)).Description(func() string { return bad(now()) }).ContextMenu(func(m *ui.Menu) { d.menu(m, r) })
+				ui.Row().Style(s.Position(s.Absolute), s.Right(theme.MD), s.Top(0), s.Bottom(0), s.Align(s.Center)).Children(func() { d.toggle(now) })
 			})
-		}).ContextMenu(func(m *ui.Menu) {
-			m.Item("现在做一次").Icon(kit.MenuIcon("play")).OnClick(func() { kit.Tell("没成", book.RunNow(r.ID)) })
 		})
+}
+
+func find(rs []Routine, id int64) Routine {
+	if i := slices.IndexFunc(rs, func(r Routine) bool { return r.ID == id }); i >= 0 {
+		return rs[i]
+	}
+	return Routine{}
+}
+
+// bad 是上一次没做成的原因，做成了就是空的。
+func bad(r Routine) string {
+	if r.LastOK {
+		return ""
+	}
+	return r.Last
+}
+
+// toggle 是一件例行任务的开关，拨了就生效。
+func (d *Desk) toggle(now func() Routine) {
+	r := ui.Untrack(now)
+	on := kit.Mirror(func() bool { return !now().Paused })
+	kit.Toggle(on, r.Title, func() {
+		if err := d.Book.SetPaused(r.ID, !on.Peek()); err != nil {
+			on.Set(!on.Peek())
+			kit.Tell("没改成", err)
+		}
 	})
 }
+
+func (d *Desk) menu(m *ui.Menu, r Routine) {
+	m.Item("现在做一次").Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+	m.Item("编辑…").Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
+	m.Separator()
+	m.Item("删掉…").Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
+}
+
+func (d *Desk) run(id int64) { kit.Tell("没成", d.Book.RunNow(id)) }

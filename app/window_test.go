@@ -44,6 +44,7 @@ func open(t testing.TB, o setup) *desk {
 		world = fake.New(func() time.Time { return noon }, o.history)
 	}
 	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
+	d.win.PickFolder = func() string { return "/Users/me/文稿/发票" }
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})

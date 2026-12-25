@@ -91,6 +91,9 @@ func (w *Window) said(q string) []spot {
 	var out []spot
 	for i, h := range hits[:min(len(hits), jumpHits)] {
 		detail := w.Roster.Find(h.Whale).Name + " · " + kit.When(h.At, w.sv.Now())
+		if h.Thread != 0 {
+			detail += " · 消息串里"
+		}
 		if n := more[i]; n > 0 {
 			detail += " · 另有 " + kit.Count1(n) + " 处"
 		}

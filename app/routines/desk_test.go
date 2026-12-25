@@ -1,0 +1,243 @@
+package routines_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	_ "github.com/egoist/mygo/locales/zh-Hans"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/theme"
+)
+
+// book 记下界面叫了什么。refuse 不是空的就什么都不收。
+type book struct {
+	routines.Book
+	made, changed []routines.Spec
+	deleted, run  []int64
+	refuse        error
+	runs          []routines.Run
+}
+
+func (b *book) Create(whale int64, sp routines.Spec) (routines.Routine, error) {
+	if b.refuse != nil {
+		return routines.Routine{}, b.refuse
+	}
+	b.made = append(b.made, sp)
+	return b.Book.Create(whale, sp)
+}
+func (b *book) Update(id int64, sp routines.Spec) error {
+	b.changed = append(b.changed, sp)
+	return b.Book.Update(id, sp)
+}
+func (b *book) Delete(id int64) error { b.deleted = append(b.deleted, id); return b.Book.Delete(id) }
+func (b *book) RunNow(id int64) error { b.run = append(b.run, id); return b.Book.RunNow(id) }
+func (b *book) Runs(id int64) ([]routines.Run, error) {
+	if b.runs != nil {
+		return b.runs, nil
+	}
+	return b.Book.Runs(id)
+}
+
+// stand 把右栏那一组和一件的详情并排摆开，小窗口也挂上。
+func stand(t *testing.T, b *book, whale, id int64, zoned func(sp *routines.Spec)) (*ui.Tester, *routines.Desk) {
+	t.Helper()
+	b.Book = fake.New(func() time.Time { return now }, 0).Services().Routines
+	if zoned != nil {
+		r := one(b, whale, id)
+		zoned(&r.Spec)
+		if err := b.Book.Update(id, r.Spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := routines.NewDesk(b, func() time.Time { return now })
+	d.PickFolder = func() string { return "/Users/me/文稿/发票" }
+	tt := ui.NewTesterWith(func() {
+		theme.Apply(ui.Current())
+		rs := kit.Follow(b.Watch, func() []routines.Routine { return b.Routines(whale) })
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas)).Children(func() {
+			ui.Column().Style(s.Width(296), s.Padding(theme.LG)).Children(func() { d.Panel(rs, whale, func(int64) {}) })
+			ui.Column().Style(s.Width(400), s.Height(s.Fill)).Children(func() {
+				d.Page(whale, id, func() float32 { return 0 }, func(int64) {}, func(int64) {})
+			})
+		})
+		d.Dialogs()
+	}, 760, 900, ui.TesterOptions{Now: now})
+	tt.SetLocale("zh-CN")
+	tt.Advance(time.Second)
+	t.Cleanup(tt.Close)
+	return tt, d
+}
+
+func one(b *book, whale, id int64) routines.Routine {
+	rs := b.Routines(whale)
+	i := slices.IndexFunc(rs, func(r routines.Routine) bool { return r.ID == id })
+	if i < 0 {
+		return routines.Routine{}
+	}
+	return rs[i]
+}
+
+// tap 点名字以 name 开头的最后一颗，盖在上面的小窗口排在后面。
+func tap(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	var at *ui.AccessInfo
+	for _, a := range tt.AccessAll() {
+		if strings.HasPrefix(a.Name, name) && a.Bounds.W > 0 && a.Role != ui.RoleText && a.Role != ui.RoleGroup && a.Role != ui.RoleHeading {
+			at = &a
+		}
+	}
+	if at == nil {
+		t.Fatalf("没有「%s」：%q", name, tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: at.Bounds.X + at.Bounds.W/2, Y: at.Bounds.Y + at.Bounds.H/2})
+	tt.Advance(time.Second)
+}
+
+func choose(t *testing.T, tt *ui.Tester, cell, item string) {
+	t.Helper()
+	tap(t, tt, cell)
+	if err := tt.ChooseMenuItem(item); err != nil {
+		t.Fatalf("「%s」里选不了「%s」：%v", cell, item, err)
+	}
+	tt.Advance(time.Second)
+}
+
+const report = 951 // 写日报
+
+// 每一种「什么时候」填出来的条件都对，该填没填的时候按不了。
+func TestNewRoutineOfEveryRhythm(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		fill func(tt *ui.Tester)
+		want routines.Trigger
+	}{
+		{"每天", func(tt *ui.Tester) {}, routines.Trigger{Cron: "0 9 * * *"}},
+		{"每个工作日", func(tt *ui.Tester) { choose(t, tt, "什么时候", "每个工作日") }, routines.Trigger{Cron: "0 9 * * 1-5"}},
+		{"每周", func(tt *ui.Tester) { choose(t, tt, "什么时候", "每周"); tap(t, tt, "周一") }, routines.Trigger{Cron: "0 9 * * 1,5"}},
+		{"每月", func(tt *ui.Tester) { choose(t, tt, "什么时候", "每月"); choose(t, tt, "几号", "31 号") }, routines.Trigger{Cron: "0 9 31 * *"}},
+		{"隔几个小时", func(tt *ui.Tester) {
+			choose(t, tt, "什么时候", "隔几个小时")
+			choose(t, tt, "隔几个小时", "每 4 小时")
+		}, routines.Trigger{Cron: "0 */4 * * *"}},
+		{"文件夹", func(tt *ui.Tester) {
+			choose(t, tt, "什么时候", "文件夹里有变化")
+			if a, _ := tt.AccessNamed("创建"); !a.Disabled {
+				t.Error("还没选文件夹，不该创建得了")
+			}
+			tap(t, tt, "选文件夹…")
+			for range 200 { // 系统窗口在别的协程里
+				time.Sleep(time.Millisecond)
+				tt.Frame()
+			}
+			tap(t, tt, "只看这样的文件")
+			tt.Type("*.pdf")
+		}, routines.Trigger{Folder: "/Users/me/文稿/发票", Pattern: "*.pdf"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := &book{}
+			tt, _ := stand(t, b, fake.Main, report, nil)
+			tap(t, tt, "新例行任务")
+			if a, ok := tt.AccessNamed("创建"); !ok || !a.Disabled {
+				t.Error("什么都没填，不该创建得了")
+			}
+			tt.Type("收发票")
+			tap(t, tt, "要它做的")
+			tt.Type("记一笔")
+			c.fill(tt)
+			tt.Advance(time.Second)
+			tap(t, tt, "创建")
+			if len(b.made) != 1 {
+				t.Fatalf("没建成：%q", tt.Texts())
+			}
+			if got := b.made[0]; got.Trigger != c.want || got.Title != "收发票" || got.Prompt != "记一笔" {
+				t.Errorf("建的是 %+v，应当是 %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// 编辑只动你动的那几样，认不出的时间原样留着，时区也不丢。
+func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Main, report, func(sp *routines.Spec) {
+		sp.Trigger, sp.Timezone, sp.Stale = routines.Trigger{Cron: "0 23,0-7 * * *"}, "Asia/Tokyo", 90*time.Minute
+	})
+	was := one(b, fake.Main, report).Spec
+	tap(t, tt, "编辑…")
+	if !tt.HasText("照 Asia/Tokyo 的钟点") {
+		t.Error("时区不是这里的，没说")
+	}
+	choose(t, tt, "一次最多", "50 万 token")
+	tap(t, tt, "存好")
+	was.Limit = 500_000
+	if len(b.changed) != 1 || b.changed[0] != was {
+		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
+	}
+}
+
+// 存不下的，窗口不关，说为什么。
+func TestRefusedRoutineStaysOpen(t *testing.T) {
+	b := &book{refuse: errors.New("这个时间已经过了")}
+	tt, _ := stand(t, b, fake.Main, report, nil)
+	tap(t, tt, "新例行任务")
+	tt.Type("收发票")
+	tap(t, tt, "要它做的")
+	tt.Type("记一笔")
+	tt.Key(ui.Cmd, ui.KeyEnter)
+	tt.Advance(time.Second)
+	if !tt.HasText("这个时间已经过了") {
+		t.Errorf("没说为什么：%q", tt.Texts())
+	}
+}
+
+// 详情页上：现在做一次看得到在做，每一种结果都照实说，删掉先问。
+func TestRoutineDetail(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Main, report, nil)
+	for _, want := range []string{"下一次", "今天 17:00", "20 万 token", "补一次", "上一次还没做完，这次跳过了"} {
+		if !tt.HasText(want) {
+			t.Errorf("详情里没有「%s」：%q", want, tt.Texts())
+		}
+	}
+	tap(t, tt, "现在做一次")
+	if a, _ := tt.AccessNamed("现在做一次"); len(b.run) != 1 || !tt.HasText("正在做") || !a.Disabled {
+		t.Errorf("点了现在做一次，叫了 %v，屏幕上是 %q", b.run, tt.Texts())
+	}
+	tap(t, tt, "删掉…")
+	tap(t, tt, "取消")
+	if len(b.deleted) != 0 {
+		t.Fatal("取消了还是删了")
+	}
+	tap(t, tt, "删掉…")
+	tap(t, tt, "删掉")
+	if !slices.Equal(b.deleted, []int64{report}) {
+		t.Errorf("删了 %v", b.deleted)
+	}
+}
+
+func TestEveryOutcomeIsToldAsItWas(t *testing.T) {
+	at := now.Add(-3 * time.Hour)
+	b := &book{runs: []routines.Run{
+		{ID: 1, Due: at, Status: routines.Waiting}, {ID: 2, Due: at, Started: at, Status: routines.Running},
+		{ID: 3, Due: at, Started: at, Ended: at.Add(2 * time.Minute), Status: routines.Done, Cause: routines.CatchUp, Spent: 30_000},
+		{ID: 4, Due: at, Started: at, Status: routines.Failed}, {ID: 5, Due: at, Started: at, Status: routines.Interrupted},
+		{ID: 6, Due: at, Started: at, Status: routines.OverLimit}, {ID: 7, Due: at, Status: routines.Expired}, {ID: 8, Due: at, Status: routines.Overlapped},
+	}}
+	tt, _ := stand(t, b, fake.Main, report, nil)
+	for _, want := range []string{"在排队", "正在做", "做完了", "今天 07:24 · 2 分钟 · 3 万 token · 补的", "没做成", "中断了", "花到上限，停了", "错过太久，没有补", "上一次还没做完，这次跳过了"} {
+		if !tt.HasText(want) {
+			t.Errorf("没有「%s」", want)
+		}
+	}
+	b = &book{runs: []routines.Run{}}
+	if tt, _ = stand(t, b, fake.Main, report, nil); !tt.HasText("还没做过") {
+		t.Error("一次都没做过，没说")
+	}
+}

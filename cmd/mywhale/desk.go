@@ -29,6 +29,13 @@ func (d *desk) open() {
 		}
 		return files
 	}
+	d.model.PickFolder = func() string {
+		at, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Directory: true, ButtonLabel: "就盯它"})
+		if err != nil || len(at) == 0 {
+			return "" // 取消也走这里
+		}
+		return at[0]
+	}
 	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
 		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {
 			r, ok := from(i)

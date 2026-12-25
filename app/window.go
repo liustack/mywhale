@@ -12,9 +12,11 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/pending"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -26,6 +28,8 @@ type Window struct {
 	Roster *whales.Roster
 	// PickFiles 打开系统的选文件窗口，不是在真窗口里就是 nil。
 	PickFiles func() []string
+	// PickFolder 打开系统的选文件夹窗口，没选就是空的。不是在真窗口里就是 nil。
+	PickFolder func() string
 	// Peek 是产物的快速查看，真窗口里要接上它的 Show。
 	Peek *artifacts.Peek
 	// Settings 打开设置。
@@ -61,6 +65,8 @@ type Window struct {
 	updates *updates.Desk
 	replies *approvals.Replies
 	inbox   *pending.Page
+	chores  *routines.Desk
+	drafts  *drafting.Desk
 	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	signing bool                       // 去 DeepSeek Harness 登录了，回来替你试一次
 
@@ -86,8 +92,10 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.Roster = &whales.Roster{Pod: sv.Whales, Now: sv.Now, All: ui.NewSignalFunc(sv.Whales.Whales(), nil), Leaving: w.gone, Need: w.need, Stuck: w.stuck}
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
-	w.inbox = pending.NewPage(w.items, sv.Desk, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Said = w.show, w.said1
+	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
+	w.chores.Made = func(r routines.Routine) { w.turn(leaf{choreLeaf, r.ID}) }
+	w.inbox = pending.NewPage(w.items, w.drafts, w.replies, sv.Tasks, w.Roster)
+	w.inbox.Visit, w.inbox.Said, w.inbox.Draft = w.show, w.said1, w.drafts.Card
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -106,9 +114,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.find = newFinder()
 	w.jump = newJump()
 	w.replies.Given = func() { w.home() }
-	w.stage = &chat.Stage{Desk: deskThen{sv.Desk, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
+	w.stage = &chat.Stage{Desk: deskThen{w.drafts, w.home}, Replies: w.replies, Board: sv.Tasks, Shelf: sv.Artifacts, Now: sv.Now,
 		Peek: w.Peek, Whale: w.Roster.Peek, Visit: w.Go, Foot: w.foot, Found: w.find.marks,
-		Look: func(task int64) { w.turn(leaf{workLeaf, task}) },
+		Look: func(task int64) { w.turn(leaf{workLeaf, task}) }, Learn: w.learn, Draft: w.drafts.Card,
 		Asides: &chat.Asides{Can: threads.Can, Open: func(root int64) { w.turn(leaf{asideLeaf, root}) }, Shown: func() int64 {
 			if l := w.leaf.want.Get(); l.kind == asideLeaf {
 				return l.id
@@ -255,6 +263,8 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
+	w.chores.PickFolder = w.PickFolder
+	w.Peek.Visit = func(entry int64) { w.show(w.whale.Peek(), w.where(w.whale.Peek(), entry), entry) }
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
@@ -751,6 +761,8 @@ func (w *Window) overlays() {
 		w.Go(id)
 	})
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
+	w.chores.Dialogs()
+	w.drafts.Dialogs()
 	w.jumpDialog()
 	w.updates.Dialogs()
 }
