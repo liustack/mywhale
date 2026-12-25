@@ -381,6 +381,7 @@ func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
+		panel.Style(s.Width(theme.Pt(width))) // 字大了，一行还放得下一样多
 		// 小窗口在压暗的那层里，收走时跟着它一起淡，自己只管往上走。
 		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Sheet, ExitDuration: theme.SheetAway, ExitEase: ui.EaseInOut, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-theme.LG)), s.Exit(s.Y(-theme.LG)))
 		fn(panel)
@@ -515,7 +516,7 @@ func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording fun
 		t := *c.Theme()
 		t.Surface, t.Radius = theme.Well, theme.RadiusRow
 		return &t
-	}).Style(s.Background(s.Transparent), s.Width(theme.FieldWidth), s.Shrink(0)).Children(func() {
+	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Shrink(0)).Children(func() {
 		rec := ui.ShortcutRecorder(value)
 		rec.OnRecording(recording)
 		rec.OnChange(change)

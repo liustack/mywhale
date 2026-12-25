@@ -157,7 +157,7 @@ func limit(title string, get func() int64, set func(int64) error) {
 			wrong.Set("")
 			return true
 		})
-		f.Label(title+"，万 token").Style(s.Width(theme.NumberWidth), s.TextAlign(s.End), theme.Figures, s.Shrink(0))
+		f.Label(title+"，万 token").Style(s.Width(theme.Pt(theme.NumberWidth)), s.TextAlign(s.End), theme.Figures, s.Shrink(0))
 		f.OnFocus(func(in bool) {
 			if !in {
 				settle()

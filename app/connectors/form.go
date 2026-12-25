@@ -220,7 +220,7 @@ func (f *form) cells(web func() bool, save func()) {
 					if !v.decided {
 						v.secret.Set(secretive(v.name.Peek()))
 					}
-				}).OnSubmit(save).Label("名称").Style(s.Width(theme.SecretName), s.Shrink(0))
+				}).OnSubmit(save).Label("名称").Style(s.Width(theme.Pt(theme.SecretName)), s.Shrink(0))
 				kit.Field(v.value, "").Password(v.secret.Get).Placeholder(func() string {
 					if v.secret.Get() && f.stored[strings.TrimSpace(v.name.Get())] {
 						return "已经存着，空着就不改"

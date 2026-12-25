@@ -258,7 +258,7 @@ func Fields(panel ui.Element, label string, fn func()) {
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。
 func Slot[V ui.StringValue](name V, under string, fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start)).Children(func() {
-		ui.Row().Style(s.Width(theme.FormLabel), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
+		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			ui.Text(name).Style(theme.Body, theme.OneLine)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
@@ -273,7 +273,7 @@ func Slot[V ui.StringValue](name V, under string, fn func()) {
 // Wrong 是填表小窗口里没存成的原因，空着就不出现。
 func Wrong(why *ui.Signal[string]) {
 	ui.Show(func() bool { return why.Get() != "" }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, 0, 0, theme.FormLabel+theme.MD)).Role(ui.RoleAlert).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center), s.PaddingLeft(func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD })).Role(ui.RoleAlert).Children(func() {
 			Icon("exclamationmark.circle.fill", theme.IconNote, theme.Bad)
 			ui.Text(why).Style(theme.Note, s.TextColor(theme.Label), s.LineHeight(theme.LeadPassage), s.MinWidth(0))
 		})

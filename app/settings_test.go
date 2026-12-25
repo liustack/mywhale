@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,6 +25,14 @@ type drawer struct {
 	desk
 	v     *app.Settings
 	wires *wires
+	// 窗口这会儿多宽，左边在哪。字号一变两样都跟着变。
+	wide, left float32
+}
+
+// fitted 把窗口拉到它要的宽，真窗口是 cmd/mywhale 在拉。
+func (d *drawer) fitted(h float32) {
+	d.Resize(d.wide, h)
+	d.Advance(settle)
 }
 
 // wires 记下连接器最后一次存的是什么，密钥也在里面，假数据收下就不再给出来了。
@@ -80,8 +89,9 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	v.PickFiles = func() []string { return o.picks }
 	v.PickFolders = v.PickFiles
 	v.Go(o.pane)
-	d := &drawer{desk: desk{world: o.world}, v: v, wires: got}
-	d.Tester = ui.NewTesterWith(v.View, theme.SettingsWidth, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
+	d := &drawer{desk: desk{world: o.world}, v: v, wires: got, wide: theme.SettingsWide(o.text.Peek())}
+	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
+	d.Tester = ui.NewTesterWith(v.View, d.wide, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale("zh-CN")
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
 	d.SetScale(2)
@@ -231,6 +241,16 @@ func (d *drawer) do(t *testing.T, labels ...string) {
 	}
 }
 
+// text 是写着 s 的那几个字在哪。
+func (d *drawer) text(t *testing.T, s string) ui.Rect {
+	t.Helper()
+	a, ok := d.AccessByRole(ui.RoleText, s)
+	if !ok {
+		t.Fatalf("没写「%s」", s)
+	}
+	return a.Bounds
+}
+
 // write 把一格里的字换成 text。
 func (d *drawer) write(t *testing.T, label, text string) {
 	t.Helper()
@@ -304,6 +324,85 @@ func TestSettingsByKeyboard(t *testing.T) {
 	d.Advance(settle)
 	if titles[len(titles)-1] != "技能" {
 		t.Error("按 Esc，没退回列表")
+	}
+}
+
+// 换文字大小，设置窗口自己的字也变，窗口跟着变宽，一行放得下的一样多。
+// 点的那一档留在鼠标底下，再点一下点的还是它。
+func TestSettingsFollowTheTextSize(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true})
+	high := func() float32 { return d.text(t, "文字大小").H }
+	was := high()
+	size := map[string]float32{"最大": 20, "小": 12, "特大": 17, "大": 15, "标准": 13}
+	for _, name := range []string{"最大", "小", "特大", "大", "标准"} {
+		a, ok := d.AccessByRole(ui.RoleRadio, name)
+		if !ok {
+			t.Fatalf("没有「%s」这一档", name)
+		}
+		at := d.left + center(a.Bounds).X
+		d.do(t, name)
+		d.fitted(theme.SettingsHeight)
+		if want := theme.SettingsWidth * size[name] / 13; abs(d.wide-want) > 0.01 {
+			t.Errorf("%s：窗口宽 %v，应当是 %v", name, d.wide, want)
+		}
+		if got := high() / was; abs(got-size[name]/13) > 0.05 {
+			t.Errorf("%s：字高是原来的 %v 倍", name, got)
+		}
+		a, _ = d.AccessByRole(ui.RoleRadio, name)
+		if now := d.left + center(a.Bounds).X; abs(now-at) > 1 {
+			t.Errorf("%s：点完它从 %v 挪到了 %v", name, at, now)
+		}
+	}
+	d.v.Go(app.PaneNotices)
+	d.Advance(settle)
+	left := d.left
+	d.v.Text.Set(20)
+	d.Advance(settle)
+	if abs(d.left-left) > 0.01 {
+		t.Errorf("在主窗口里换了字号，设置窗口的左边挪了 %v", d.left-left)
+	}
+}
+
+// 字最大时每一页都没有字被挤没。
+func TestLargestTextFitsEveryPane(t *testing.T) {
+	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneSkills, app.PaneConnectors, app.PaneBrowser, app.PaneComputer, app.PaneFolders} {
+		d := prefs(t, prefsSetup{still: true, pane: p, text: ui.NewSignal[float32](20), h: 2400})
+		d.shoot(t, string(p)+"-largest")
+		for _, a := range d.AccessAll() {
+			if a.Role != ui.RoleText && a.Bounds.W > 0 && a.Bounds.X+a.UnclippedBounds.W > d.wide+0.5 {
+				t.Errorf("%s：「%s」出了窗口右边，在 %v", p, a.Name, a.UnclippedBounds)
+			}
+		}
+	}
+}
+
+// 键盘离开左边那一列，选中的那行变灰，不给整列画框。
+func TestSidebarSaysWhereTheKeysAre(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true})
+	at := func(x, y float32) color.RGBA { return d.Image().RGBAAt(int(x*2), int(y*2)) }
+	row := d.text(t, "通用")
+	chosen := func() color.RGBA { return at(theme.SettingsSide-theme.SidebarInset-4, row.Y+row.H/2) }
+	gray := func(c color.RGBA) bool { return c.R == c.G && c.G == c.B }
+	if gray(chosen()) {
+		t.Errorf("键盘在这一列，选中的那行是灰的：%v", chosen())
+	}
+	d.Key(0, ui.KeyTab)
+	d.Advance(settle)
+	if side := at(4, 500); !gray(chosen()) || chosen() == side {
+		t.Errorf("键盘走开了，选中的那行是 %v，左栏是 %v", chosen(), side)
+	}
+	d.Key(ui.Shift, ui.KeyTab)
+	d.Advance(settle)
+	side := at(4, 300)
+	for y := float32(60); y < theme.SettingsHeight-4; y += 2 {
+		for _, x := range []float32{2, theme.SidebarInset - 2, theme.SettingsSide - 3} {
+			if got := at(x, y); got != side {
+				t.Fatalf("键盘在左边那一列，(%v, %v) 画了 %v", x, y, got)
+			}
+		}
+	}
+	if gray(chosen()) {
+		t.Error("Tab 回来，选中的那行还是灰的")
 	}
 }
 
