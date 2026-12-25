@@ -101,6 +101,8 @@ const (
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
+	NoticeOverruled   NoticeKind = "overruled"    // dsh did not do what was approved
+	NoticeUnapproved  NoticeKind = "unapproved"   // dsh did what was not, and was stopped
 	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over
 	NoticeMemory      NoticeKind = "memory"       // see Memory
 	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read

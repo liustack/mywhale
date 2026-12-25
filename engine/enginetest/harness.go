@@ -98,22 +98,23 @@ type Harness struct {
 
 // Faults makes calls go wrong. The zero value has everything work.
 type Faults struct {
-	Start      []error       // for the next starts, one each
-	Send       []error       // for the next messages, before they are taken
-	SendLost   []error       // for the next messages, after they are taken
-	NewSession []error       // for the next new sessions
-	Resume     []error       // for the next sessions resumed
-	Decide     error         // for every decision
-	Compact    error         // for every compaction
-	SendHangs  bool          // until the context ends
-	StopHangs  bool          // until the context ends
-	StopLeaves []string      // what Stop cannot end
-	StopLags   time.Duration // Stop comes back this long before its signals
-	LostLags   time.Duration // the errors of SendLost come this late
-	TurnLags   time.Duration // a turn begins this long after its message
-	GoneLags   time.Duration // Gone comes this long after a crash
-	NoTools    bool          // the tools are not connected at start
-	FallsOver  int           // so many starts end again before Start is back
+	Start       []error       // for the next starts, one each
+	Send        []error       // for the next messages, before they are taken
+	SendLost    []error       // for the next messages, after they are taken
+	NewSession  []error       // for the next new sessions
+	Resume      []error       // for the next sessions resumed
+	Decide      error         // for every decision
+	Compact     error         // for every compaction
+	SendHangs   bool          // until the context ends
+	StopHangs   bool          // until the context ends
+	StopLeaves  []string      // what Stop cannot end
+	StopLags    time.Duration // Stop comes back this long before its signals
+	LostLags    time.Duration // the errors of SendLost come this late
+	TurnLags    time.Duration // a turn begins this long after its message
+	GoneLags    time.Duration // Gone comes this long after a crash
+	NoTools     bool          // the tools are not connected at start
+	NoWebSearch bool          // the account does without
+	FallsOver   int           // so many starts end again before Start is back
 }
 
 type session struct {
@@ -126,10 +127,13 @@ type session struct {
 	over    map[string]bool // labels of commands that ended
 	jobs    map[string]string
 	lastJob int
+
+	unsearched *bool // whether web_search was missing when it was last looked at
 }
 
 type asked struct {
 	turn   *Turn
+	call   string
 	allow  chan bool
 	answer chan []engine.Answer
 	done   bool
@@ -941,13 +945,30 @@ func (t *Turn) join(p engine.Prompt) {
 	t.steers <- p
 }
 
-// read puts a message in front of the whale.
+// read puts a message in front of the whale. With the call of the model behind
+// it dsh looks at the tools.
 func (t *Turn) read(p engine.Prompt) {
 	t.settle()
 	t.signal(engine.MessageRead{RequestID: p.RequestID})
+	t.checkTools()
 	t.h.mu.Lock()
 	defer t.h.mu.Unlock()
 	t.unread = slices.DeleteFunc(t.unread, func(u engine.Prompt) bool { return u.RequestID == p.RequestID })
+}
+
+func (t *Turn) checkTools() {
+	t.h.mu.Lock()
+	missing := t.h.Faults.NoWebSearch
+	was := t.s.unsearched
+	t.s.unsearched = &missing
+	t.h.mu.Unlock()
+	switch {
+	case was != nil && *was == missing: // nothing new
+	case missing:
+		t.signal(engine.ToolsChecked{Missing: []string{"web_search"}})
+	default:
+		t.signal(engine.ToolsChecked{})
+	}
 }
 
 // more gives the scene for the messages that came after the last step. dsh
@@ -1025,7 +1046,14 @@ func (t *Turn) finish() {
 	} else if up {
 		h.advance(s)
 	}
-	for _, a := range h.asks {
+	var withdrawn []engine.What
+	for id, a := range h.asks {
+		if a.turn == t && !a.done {
+			withdrawn = append(withdrawn, engine.AskWithdrawn{AskID: id})
+			if a.allow != nil {
+				withdrawn = append(withdrawn, engine.ApprovalSettled{CallID: a.call})
+			}
+		}
 		if a.turn == t {
 			a.done = true
 		}
@@ -1035,6 +1063,9 @@ func (t *Turn) finish() {
 		return
 	}
 	tell := func(w engine.What) { h.signals <- engine.Signal{Session: s.id, What: w} }
+	for _, w := range withdrawn {
+		tell(w)
+	}
 	for _, id := range t.open {
 		tell(engine.ToolEnded{CallID: id, Output: "Error: tool call aborted", Failed: true})
 	}
@@ -1190,7 +1221,39 @@ func (t *Turn) ask(a *asked) string {
 
 // Ask holds a call until the user approves or refuses it.
 func (t *Turn) Ask(call, tool, reason string) bool {
-	a := &asked{allow: make(chan bool, 1)}
+	yes := t.askUser(call, tool, reason)
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: yes})
+	return yes
+}
+
+// Defy is an Ask after which dsh does the opposite of what it was told.
+func (t *Turn) Defy(call, tool, reason string) {
+	yes := t.askUser(call, tool, reason)
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: !yes})
+}
+
+// Preempt is an Ask that is settled before the user gets to it.
+func (t *Turn) Preempt(call, tool, reason string, allowed bool) {
+	id := t.ask(&asked{call: call, allow: make(chan bool, 1), done: true})
+	t.signal(engine.ApprovalAsked{AskID: id, Tool: tool, CallID: call, Reason: reason})
+	t.signal(engine.AskWithdrawn{AskID: id})
+	t.signal(engine.ApprovalSettled{CallID: call, Allowed: allowed})
+	if !allowed {
+		t.Return(call, "Error: not allowed")
+	}
+}
+
+// Withdraw asks questions and takes them back.
+func (t *Turn) Withdraw(qs ...engine.Question) {
+	call := t.Call("ask_user_question", "{}")
+	id := t.ask(&asked{call: call, answer: make(chan []engine.Answer, 1), questions: qs, done: true})
+	t.signal(engine.QuestionAsked{AskID: id, CallID: call, Questions: qs})
+	t.signal(engine.AskWithdrawn{AskID: id})
+	t.Return(call, "Error: taken back")
+}
+
+func (t *Turn) askUser(call, tool, reason string) bool {
+	a := &asked{call: call, allow: make(chan bool, 1)}
 	t.signal(engine.ApprovalAsked{AskID: t.ask(a), Tool: tool, CallID: call, Reason: reason})
 	select {
 	case yes := <-a.allow:
@@ -1216,7 +1279,7 @@ func (t *Turn) Do(tool, args, reason string) bool {
 // Question asks the user and waits. Nil means that they did not want to answer.
 func (t *Turn) Question(qs ...engine.Question) []engine.Answer {
 	call := t.Call("ask_user_question", "{}")
-	a := &asked{answer: make(chan []engine.Answer, 1), questions: qs}
+	a := &asked{call: call, answer: make(chan []engine.Answer, 1), questions: qs}
 	t.signal(engine.QuestionAsked{AskID: t.ask(a), CallID: call, Questions: qs})
 	select {
 	case answers := <-a.answer:
@@ -1276,6 +1339,15 @@ func (t *Turn) Job(label string) (end func()) {
 	h.mu.Unlock()
 	t.signal(engine.JobStarted{JobID: id, Label: label})
 	return func() { h.endJob(t.s, id, nil) }
+}
+
+// Retry has a call of the model fail that dsh makes once more by itself.
+func (t *Turn) Retry(p engine.Problem, detail string, attempt, max int) {
+	if t.text != "" {
+		t.text = ""
+		t.signal(engine.TextDropped{})
+	}
+	t.signal(engine.Retrying{Problem: p, Detail: detail, Attempt: attempt, Max: max})
 }
 
 // Fail ends the turn with an error. With WhaleBroken dsh does not run the whale

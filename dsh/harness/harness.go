@@ -31,6 +31,7 @@ import (
 
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -58,29 +59,16 @@ var Tools = []string{
 	"ask_user_question", "web_search", "web_fetch",
 }
 
-// OwnTools are the names of what package tools serves, kept up to date by a
-// test. They cannot be asked for while running: the engine takes the first
-// listing with a whale's token as the sign that dsh has connected.
-var OwnTools = []string{
-	dsh.ToolPrefix + "folder_request",
-	dsh.ToolPrefix + "history_read",
-	dsh.ToolPrefix + "history_search",
-	dsh.ToolPrefix + "memory_search",
-	dsh.ToolPrefix + "memory_update",
-	dsh.ToolPrefix + "memory_write",
-	dsh.ToolPrefix + "present",
-	dsh.ToolPrefix + "routine_create",
-	dsh.ToolPrefix + "routine_delete",
-	dsh.ToolPrefix + "routine_list",
-	dsh.ToolPrefix + "routine_run_now",
-	dsh.ToolPrefix + "routine_update",
-	dsh.ToolPrefix + "task_finish",
-	dsh.ToolPrefix + "task_list",
-	dsh.ToolPrefix + "task_progress",
-	dsh.ToolPrefix + "task_start",
-	dsh.ToolPrefix + "whale_ask",
-	dsh.ToolPrefix + "whale_list",
-	dsh.ToolPrefix + "whale_propose",
+// optional are those of Tools that are up to the account. A whale does without.
+var optional = []string{"web_search"}
+
+// ownTools are what package tools serves, by the names the model sees.
+func ownTools() []string {
+	names := tools.Names()
+	for i := range names {
+		names[i] = dsh.ToolPrefix + names[i]
+	}
+	return names
 }
 
 // spare is the preset dsh runs with when there is no whale.
@@ -205,6 +193,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
 		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
 	}
+	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
 	for _, p := range setup.Presets {
 		dir, err := filepath.EvalSymlinks(p.Dir)
 		if err != nil {
@@ -212,7 +201,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		}
 		c.Whales = append(c.Whales, dsh.Whale{
 			ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
-			Tools: slices.Concat(h.cfg.Tools, OwnTools), ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+			Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
 			Permission: permissions[p.Permission],
 		})
 	}

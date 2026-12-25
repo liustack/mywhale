@@ -1029,7 +1029,7 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory {
+	if !c.cutShort || p == NoMemory || p == NoWebSearch {
 		return
 	}
 	c.cutShort = false

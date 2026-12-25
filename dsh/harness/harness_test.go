@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,13 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/dshtest"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
-	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -229,43 +224,6 @@ func (f *fixture) stop(session string) []string {
 		f.t.Fatalf("Stop: %v", err)
 	}
 	return left
-}
-
-// The names have to be the ones our tool server gives, or no whale would get
-// past its first turn.
-func TestOurToolsAreTheOnesServed(t *testing.T) {
-	server := tools.New(tools.Config{Backend: struct{ tools.Backend }{}})
-	defer server.Close()
-	web := httptest.NewServer(server)
-	defer web.Close()
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	c, err := client.Connect(testContext(t), &mcp.StreamableClientTransport{
-		Endpoint: web.URL, HTTPClient: &http.Client{Transport: bearer(server.Grant(1))},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	list, err := c.ListTools(testContext(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var served []string
-	for _, tool := range list.Tools {
-		served = append(served, dsh.ToolPrefix+tool.Name)
-	}
-	slices.Sort(served)
-	if !slices.Equal(served, harness.OwnTools) {
-		t.Errorf("served:\n%s\nexpected:\n%s", strings.Join(served, "\n"), strings.Join(harness.OwnTools, "\n"))
-	}
-}
-
-type bearer string
-
-func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+string(b))
-	return http.DefaultTransport.RoundTrip(r)
 }
 
 func TestTurnAsTheEngineSeesIt(t *testing.T) {
@@ -742,10 +700,20 @@ func TestDecide(t *testing.T) {
 		if s := only[engine.TextSettled](all); len(s) != 1 || s[0].Text != fmt.Sprint(allow) {
 			t.Errorf("the whale saw %+v, want %v", s, allow)
 		}
+		if s := only[engine.ApprovalSettled](all); len(s) != 1 || s[0] != (engine.ApprovalSettled{CallID: ask.CallID, Allowed: allow}) {
+			t.Errorf("settled as %+v, want %v for %s", s, allow, ask.CallID)
+		}
 	}
 	f.send(id, "message-9", engine.Queue)
 	ask, _ := until[engine.ApprovalAsked](f.ear)
 	f.stop(id)
+	_, all := until[engine.TurnEnded](f.ear)
+	if back := only[engine.AskWithdrawn](all); len(back) != 1 || back[0].AskID != ask.AskID {
+		t.Errorf("taken back: %+v, want %s", back, ask.AskID)
+	}
+	if s := only[engine.ApprovalSettled](all); len(s) != 1 || s[0].Allowed {
+		t.Errorf("settled as %+v", s)
+	}
 	if err := f.h.Decide(testContext(t), ask.AskID, true); err != nil {
 		t.Errorf("a decision after the stop: %v, want nothing to complain about", err)
 	}
@@ -904,6 +872,37 @@ func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 		if len(only[engine.TextDropped](all)) != 1 {
 			t.Errorf("%s: signals = %s, want the text dropped", code, kinds(all))
 		}
+	}
+}
+
+func TestAStepThatIsTriedAgain(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Say("x")
+		turn.Retry("RATE_LIMIT", "slow down", 429)
+		turn.Say("y")
+	})
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	_, all := until[engine.TurnEnded](f.ear)
+	r := only[engine.Retrying](all)
+	if len(r) != 1 || r[0].Problem != engine.RateLimited || r[0].Attempt != 1 || r[0].Max != 5 || !strings.Contains(r[0].Detail, "slow down") {
+		t.Errorf("tried again: %+v", r)
+	}
+}
+
+// Whether there is a web search is up to the account.
+func TestAWhaleWorksWithoutWebSearch(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.HideTool("web_search")
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	end, all := until[engine.TurnEnded](f.ear)
+	if end.End != engine.EndCompleted {
+		t.Errorf("end = %+v", end)
+	}
+	if c := only[engine.ToolsChecked](all); len(c) != 1 || !slices.Equal(c[0].Missing, []string{"web_search"}) {
+		t.Errorf("checked = %+v", c)
 	}
 }
 

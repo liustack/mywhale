@@ -20,6 +20,7 @@ var problemText = map[Problem]string{
 	ServerError:    "DeepSeek 的服务出错了",
 	LogUploaded:    "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
 	WhaleBroken:    "它的工具没接上",
+	NoWebSearch:    "这个账号没有联网搜索",
 	TooLong:        "话太长，写到上限被截断了",
 }
 
@@ -56,6 +57,10 @@ func noticeText(n Notice) string {
 		return "你批准过一模一样的动作，直接放行了：" + n.Detail
 	case NoticeUndelivered:
 		return "你的决定没送到，它还停在那一步。按停止再让它重来"
+	case NoticeOverruled:
+		return "你批准了，DeepSeek Harness 却没让它做：" + n.Detail
+	case NoticeUnapproved:
+		return "没得到你同意就动手了，已经叫停：" + n.Detail
 	case NoticeOverLimit:
 		return spendingText(*n.Over)
 	case NoticeWatchLost:

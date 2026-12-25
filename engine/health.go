@@ -28,6 +28,9 @@ const (
 	// WhaleBroken is for one whale that dsh does not run, mostly over its
 	// tools, while the others go on. TryAgain starts dsh again.
 	WhaleBroken Problem = "whale_broken"
+	// NoWebSearch says that the account has no web search. Whales work all the
+	// same.
+	NoWebSearch Problem = "no_web_search"
 	// TooLong is an answer cut off at the length limit. It is told in the
 	// conversation and is no matter of Health.
 	TooLong Problem = "too_long"
@@ -35,8 +38,11 @@ const (
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError,
+	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, NoWebSearch,
 }
+
+// webSearch is the tool that some accounts do not have.
+const webSearch = "web_search"
 
 // HealthItem is a problem there is now.
 type HealthItem struct {
@@ -111,7 +117,7 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 		}
 	}
 	switch p {
-	case Offline, OutOfCredit, ModelError, RateLimited, ServerError:
+	case Offline, OutOfCredit, ModelError, RateLimited, ServerError, NoWebSearch:
 	default:
 		e.keeper.retry()
 	}

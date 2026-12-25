@@ -44,7 +44,8 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		return
 	}
 	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID}
-	if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
+	k := t.calls[w.CallID]
+	if k != nil && k.tool == w.Tool {
 		n.Args, n.Detail = k.args, k.args
 	}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
@@ -61,6 +62,9 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked) {
 		return
 	}
 	if r.PreApproved {
+		if k != nil {
+			k.agreed = true
+		}
 		c.notice(Notice{Kind: NoticePreApproved, Asks: []int64{r.ID}, Detail: (&call{tool: w.Tool, args: n.Args}).String()}, "")
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, w.AskID, true) })
 		return
@@ -121,6 +125,40 @@ func (c *conversation) reply(call func(context.Context) error) {
 			}
 		})
 	})
+}
+
+// askWithdrawn takes back the cards of a request nobody waits for any more.
+func (c *conversation) askWithdrawn(askID string) {
+	for _, id := range c.pendingAsks() {
+		a := c.asks[id]
+		if a == nil || a.askID != askID && (a.group == nil || a.group.askID != askID) {
+			continue
+		}
+		_, err := c.e.approvals.Cancel(c.e.ctx, id)
+		c.check(err)
+		c.settle(id)
+	}
+}
+
+// approvalSettled compares what dsh made of an approval with what the user
+// said to it.
+func (c *conversation) approvalSettled(t *turn, w ApprovalSettled) {
+	k := t.calls[w.CallID]
+	if k == nil || c.stopping != nil || w.Allowed == k.agreed {
+		return
+	}
+	if !w.Allowed {
+		c.notice(Notice{Kind: NoticeOverruled, Detail: k.String()}, "")
+		return
+	}
+	why := Notice{Kind: NoticeUnapproved, Detail: k.String()}
+	if c.work != nil {
+		c.breakOff(task.Interrupted, why, false)
+		return
+	}
+	c.notice(why, "")
+	c.quiet = true
+	c.halt(&stopping{silent: true})
 }
 
 // settle takes a card off the pending ones and shows how it ended.
@@ -237,7 +275,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		a := c.asks[id]
 		c.settle(id)
 		if k := c.turn.calls[a.callID]; k != nil {
-			k.begun = e.now()
+			k.agreed, k.begun = true, e.now()
 		}
 		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Decide(ctx, a.askID, true) })
 		return nil

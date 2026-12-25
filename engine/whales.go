@@ -39,6 +39,14 @@ type Status struct {
 	Stopping bool
 	// Wait is what a message has to wait for before the whale gets it.
 	Wait Wait
+	// Retry is about a try that failed, until one gets through.
+	Retry Retry
+}
+
+// Retry says that the model did not answer and is being asked once more.
+type Retry struct {
+	Problem      Problem // what went wrong, empty when nothing did
+	Attempt, Max int
 }
 
 // WaitFor is what something has to wait for before it can begin.
@@ -80,6 +88,7 @@ func (c *conversation) currentStatus() Status {
 	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
+		s.Retry = c.turn.retry
 		for _, k := range c.turn.order {
 			if !k.done {
 				s.Doing = k.String()

@@ -311,6 +311,12 @@ func (s *session) handle(e dsh.Event) {
 			q, _ := o.(dsh.QuestionAsked)
 			return a.ID+q.ID == e.ID
 		})
+		if s.open {
+			s.tell(engine.AskWithdrawn{AskID: e.ID})
+		}
+		return
+	case dsh.ToolsChecked:
+		s.tell(engine.ToolsChecked{Missing: e.Missing})
 		return
 	case dsh.UsageReported:
 		s.tell(engine.Used{
@@ -345,6 +351,10 @@ func (s *session) handle(e dsh.Event) {
 		s.tell(engine.ThinkingGrew{Text: e.Text})
 	case dsh.DraftDiscarded:
 		s.tell(engine.TextDropped{})
+	case dsh.Retrying:
+		s.tell(engine.Retrying{Problem: problemOf(e.Cause.Kind), Detail: e.Cause.Error(), Attempt: e.Retry, Max: e.Max})
+	case dsh.ApprovalDecided:
+		s.tell(engine.ApprovalSettled{CallID: e.CallID, Allowed: e.Allowed})
 	case dsh.AssistantMessage:
 		// Cut short it is not settled. The end of the turn closes it.
 		if e.Text != "" && !e.Interrupted {
@@ -411,19 +421,23 @@ func outcome(e dsh.TurnEnded) engine.TurnEnded {
 	case dsh.Truncated:
 		return fail(engine.TooLong, "the answer was cut off at the length limit of the model")
 	case dsh.Failed:
-		switch e.Err.Kind {
-		case dsh.NotSignedIn, dsh.LoginExpired:
-			return fail(engine.SignedOut, e.Err.Error())
-		case dsh.QuotaExceeded:
-			return fail(engine.OutOfCredit, e.Err.Error())
-		case dsh.Offline:
-			return fail(engine.Offline, e.Err.Error())
-		case dsh.RateLimited:
-			return fail(engine.RateLimited, e.Err.Error())
-		case dsh.ServerFailed:
-			return fail(engine.ServerError, e.Err.Error())
-		}
-		return fail(engine.ModelError, e.Err.Error())
+		return fail(problemOf(e.Err.Kind), e.Err.Error())
 	}
 	return fail(engine.ModelError, "the turn ended as "+string(e.Outcome))
+}
+
+func problemOf(k dsh.ErrorKind) engine.Problem {
+	switch k {
+	case dsh.NotSignedIn, dsh.LoginExpired:
+		return engine.SignedOut
+	case dsh.QuotaExceeded:
+		return engine.OutOfCredit
+	case dsh.Offline:
+		return engine.Offline
+	case dsh.RateLimited:
+		return engine.RateLimited
+	case dsh.ServerFailed:
+		return engine.ServerError
+	}
+	return engine.ModelError
 }

@@ -68,6 +68,7 @@ type workState struct {
 	tokens   int64
 	stopping bool
 	wait     Wait
+	retry    Retry
 	left     string
 }
 
@@ -365,6 +366,9 @@ func (c *conversation) publishWork() {
 	}
 	if k.atWork() {
 		s.wait = c.waitsFor()
+	}
+	if c.turn != nil {
+		s.retry = c.turn.retry
 	}
 	if reflect.DeepEqual(s, k.shown) {
 		return

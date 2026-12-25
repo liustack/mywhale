@@ -229,6 +229,26 @@ type (
 		CallID    string
 		Questions []Question
 	}
+	// AskWithdrawn takes back an approval or the questions of a call: nobody
+	// waits for an answer any more.
+	AskWithdrawn struct{ AskID string }
+	// ApprovalSettled is how an approval ended as far as dsh goes, after Decide
+	// or without it.
+	ApprovalSettled struct {
+		CallID  string
+		Allowed bool
+	}
+	// Retrying says that a step failed and that dsh makes it once more by
+	// itself, for the Attempt-th time of at most Max. There is no bill for the
+	// one that failed.
+	Retrying struct {
+		Problem      Problem // as in Failure
+		Detail       string
+		Attempt, Max int
+	}
+	// ToolsChecked says which tools a whale does without that not every account
+	// has. It comes with the first step of a session, and again after a change.
+	ToolsChecked struct{ Missing []string }
 	// Gone says that the process ended without being asked to. Everything it
 	// had open is over, and nothing more comes from it.
 	Gone struct{ Detail string }
@@ -268,6 +288,10 @@ type Failure struct {
 
 func (TurnStarted) what()       {}
 func (MessageRead) what()       {}
+func (AskWithdrawn) what()      {}
+func (ApprovalSettled) what()   {}
+func (Retrying) what()          {}
+func (ToolsChecked) what()      {}
 func (MessageDropped) what()    {}
 func (TextGrew) what()          {}
 func (TextSettled) what()       {}

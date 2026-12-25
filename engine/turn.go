@@ -33,10 +33,11 @@ type turn struct {
 	order    []*call
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
+	retry    Retry
 }
 
 func (t *turn) hears(text string) {
-	t.calling = true
+	t.calling, t.retry = true, Retry{}
 	t.heard += int64(utf8.RuneCountInString(text))
 }
 
@@ -54,6 +55,7 @@ type call struct {
 	args    json.RawMessage // raw, or nil when that is not JSON
 	message int64
 	begun   time.Time // when it began, or was approved
+	agreed  bool      // it was approved
 	done    bool
 }
 
@@ -108,6 +110,13 @@ func (c *conversation) handle(session string, what What) {
 		return
 	case Used:
 		c.used(w)
+		return
+	case ToolsChecked:
+		if slices.Contains(w.Missing, webSearch) {
+			c.e.health.report(NoWebSearch, 0, "")
+		} else {
+			c.e.health.clear(0, NoWebSearch)
+		}
 		return
 	case CompactionStarted:
 		c.summed = false
@@ -172,6 +181,14 @@ func (c *conversation) handle(session string, what What) {
 		c.approvalAsked(t, w)
 	case QuestionAsked:
 		c.questionAsked(t, w)
+	case AskWithdrawn:
+		c.askWithdrawn(w.AskID)
+	case ApprovalSettled:
+		c.approvalSettled(t, w)
+	case Retrying:
+		c.cutOff(t, w.Problem)
+		t.calling, t.retry = true, Retry{Problem: w.Problem, Attempt: w.Attempt, Max: w.Max}
+		c.within(t.attended && !t.hidden, nil)
 	case TurnEnded:
 		c.turnEnded(t, w)
 	}
@@ -299,6 +316,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args)), begun: c.e.now()}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
+	t.retry = Retry{}
 	defer func() { t.final = false }()
 	if t.hidden {
 		// What it says before it is done with its tools is not the note.
@@ -468,21 +486,21 @@ func (c *conversation) fail(f Failure) {
 // used enters a step into the books, and puts an end to things when that is
 // more than may be spent.
 func (c *conversation) used(w Used) {
-	n, totals, err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
+	attended, err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
 	if w.Compaction {
 		c.summed = true
 	} else {
-		if c.turn != nil {
-			c.turn.calling, c.turn.heard = false, 0
+		if t := c.turn; t != nil {
+			t.calling, t.heard, t.retry = false, 0, Retry{}
 		}
 		c.session.UsedTokens = w.Context
 		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
 		c.filled(w.Context, w.Window)
 	}
-	c.within(n, totals, err)
+	c.within(attended, err)
 }
 
-func (c *conversation) book(n spend.New, compaction bool) (spend.New, spend.Totals, error) {
+func (c *conversation) book(n spend.New, compaction bool) (attended bool, err error) {
 	t := c.turn
 	n.WhaleID, n.Kind = c.whale, spend.KindTurn
 	if compaction || t != nil && t.hidden {
@@ -493,9 +511,9 @@ func (c *conversation) book(n spend.New, compaction bool) (spend.New, spend.Tota
 	if k := c.work; k != nil {
 		n.TaskID, n.RunID = k.id, k.run
 	}
-	totals, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
+	_, err = c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
 	c.check(err)
-	return n, totals, err
+	return n.Attended, err
 }
 
 // leastCall is what goes into a model call at least: who the whale is, and the
@@ -504,8 +522,8 @@ const leastCall = 20_000
 
 // guess enters a call of the model that dsh has no bill for. It counts for all
 // there was in view, and what was heard of the answer, a token a character.
-func (c *conversation) guess(heard int64, compaction bool) (spend.New, spend.Totals, error) {
-	return c.book(spend.New{Input: max(c.session.UsedTokens, leastCall), Output: heard, Estimated: true}, compaction)
+func (c *conversation) guess(heard int64, compaction bool) {
+	c.book(spend.New{Input: max(c.session.UsedTokens, leastCall), Output: heard, Estimated: true}, compaction)
 }
 
 // cutOff is for the end of a call before its bill, if one was under way. p is
@@ -523,8 +541,8 @@ func (c *conversation) cutOff(t *turn, p Problem) {
 }
 
 // within puts an end to what goes on after a step that used up a limit, or
-// that is not in the books.
-func (c *conversation) within(n spend.New, totals spend.Totals, err error) {
+// that is not in the books, for which err is the reason.
+func (c *conversation) within(attended bool, err error) {
 	t := c.turn
 	if k := c.work; k != nil {
 		// Without books there is no telling what it costs, so it stops too.
@@ -536,16 +554,16 @@ func (c *conversation) within(n spend.New, totals spend.Totals, err error) {
 		}
 		return
 	}
-	if n.Attended || t == nil || c.stopping != nil {
+	if attended || t == nil || c.stopping != nil {
 		return
 	}
-	limits, limitErr := c.e.limits(c.e.ctx)
+	left, limitErr := c.e.dayLeft(c.e.ctx)
 	c.check(limitErr)
 	if err != nil || limitErr != nil {
 		c.halt(&stopping{silent: true})
 		return
 	}
-	if ok, _ := spend.Check(spend.Limits{UnattendedDay: limits.Day}, totals); !ok {
+	if !left {
 		t.why = "今天没人看着时的花费到上限了"
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
