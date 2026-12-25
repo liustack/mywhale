@@ -133,7 +133,7 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-unsent"+tag)
 
 		d = at(fake.Ledger)
-		must(d.Click("读了 1 个文件，有一步没成"))
+		must(d.Click("读 12 月对账单.pdf 没成"))
 		d.Advance(beat)
 		d.shoot(t, "act-steps"+tag)
 

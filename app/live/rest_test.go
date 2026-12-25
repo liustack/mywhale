@@ -72,6 +72,37 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 	}
 }
 
+// 写到自己文件夹外面，dsh 先挡一次，再拿同一件事来问。你看到的是一件事，不是写了两回、有一回没成。
+func TestApprovalOfARefusedStepIsOneStep(t *testing.T) {
+	for _, tool := range []struct{ name, args, does string }{
+		{"write", `{"file_path":"/x/b.txt","content":"二"}`, "写 /x/b.txt"},
+		{"bash", `{"command":"touch /x/b.txt","description":"建"}`, "运行 touch /x/b.txt"},
+	} {
+		for _, yes := range []bool{true, false} {
+			run(t, func(r *rig) {
+				id := r.NewWhale("小鲸", "")
+				v := r.watch(id, 100)
+				r.Dsh.Play(id, func(t *enginetest.Turn) {
+					t.Use("read", `{"file_path":"/x/a.txt"}`, "一")
+					t.Outside(tool.name, tool.args, "要写到外面")
+					t.Say("好。")
+				})
+				r.send(id, "写")
+				v.want("你 sent: 写", "在做: 读 /x/a.txt，等批准 "+tool.does, "审批 pending: "+v.all()[2].Request.Title)
+				ask := r.sv.Pending.Items()[0].Request
+				if yes {
+					r.must(r.sv.Desk.Approve(ask.ID))
+					v.want("你 sent: 写", "做了: 读 /x/a.txt，"+tool.does, "审批 approved: "+ask.Title, "它: 好。")
+				} else {
+					r.must(r.sv.Desk.Deny(ask.ID))
+					v.want("你 sent: 写", "做了: 读 /x/a.txt，跳过 "+tool.does, "审批 denied: "+ask.Title, "它: 好。")
+				}
+				v.same(r, id)
+			})
+		}
+	}
+}
+
 func TestApprovalShowsTheFiles(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
