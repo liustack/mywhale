@@ -209,7 +209,7 @@ func TestCapsuleGoesHomeWhenThingsChangeAroundIt(t *testing.T) {
 		do   func(*desk)
 		same setup // 这么开一个新的窗口，胶囊该在哪就在哪
 	}{
-		{"换鲸鱼", func(d *desk) { d.win.Go(fake.Writer) }, setup{w: roomy, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Writer}}},
+		{"换鲸鱼", func(d *desk) { d.win.Go(fake.Release) }, setup{w: roomy, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Release}}},
 		{"窗口变宽", func(d *desk) { d.Resize(roomy+40, theme.WindowHeight) }, setup{w: roomy + 40, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main}}},
 		{"窗口变矮", func(d *desk) { d.Resize(roomy, theme.WindowHeight-40) }, setup{w: roomy, h: theme.WindowHeight - 40, saved: app.Saved{Whale: fake.Main}}},
 		{"收左栏", func(d *desk) { d.Key(ui.Cmd|ui.Alt, ui.KeyS) }, setup{w: roomy, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main, HideSidebar: true}}},
