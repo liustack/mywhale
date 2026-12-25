@@ -17,7 +17,7 @@ var tokens = map[syntax.TokenKind]s.Color{
 
 // Diff 是差异视图的颜色，铺在卡片上：增是绿，减是红，和增减的数同一套。
 func Diff() *editor.Theme {
-	t := &editor.Theme{Background: Group, Text: Label, LineNumber: Secondary, Added: Good, Deleted: Bad, Modified: Secondary, LineTint: 0.08, WordTint: 0.14,
+	t := &editor.Theme{Background: Group, Text: Label, LineNumber: Secondary, Added: Good, Deleted: Bad, Modified: Secondary, LineTint: 0.12, WordTint: 0.24,
 		MatchingBracket: s.RGBA(0, 0, 0, 0.004)} // 只读的，不用框出光标旁的括号。全透明会被当成没写
 	for k := range t.Tokens {
 		t.Tokens[k].Color = Label
