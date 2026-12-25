@@ -21,6 +21,7 @@ import (
 type folder string
 
 func (f folder) db() string      { return filepath.Join(string(f), "mywhale.db") }
+func (f folder) dsh() string     { return filepath.Join(string(f), "dsh") }
 func (f folder) backups() string { return filepath.Join(string(f), "backups") }
 func (f folder) updates() string { return filepath.Join(string(f), "updates") }
 func (f folder) window() string  { return filepath.Join(string(f), "window.json") }

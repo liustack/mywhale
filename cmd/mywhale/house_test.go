@@ -254,8 +254,8 @@ func TestParse(t *testing.T) {
 		data folder
 		says string // 不答应时说的话里有它
 	}{
-		{"", "", "还没接上"},
-		{"-harness dsh -data /tmp/a", "", "还没接上"},
+		{"", home, ""},
+		{"-harness dsh -data /tmp/a", "/tmp/a", ""},
 		{"-harness fake", "", "-data"},
 		{"-harness fake -data /tmp/a", "/tmp/a", ""},
 		{"-harness other", "", "只认"},

@@ -28,7 +28,8 @@ func main() { os.Exit(start(os.Args[1:])) }
 
 func start(args []string) int {
 	support, err := os.UserConfigDir()
-	if err != nil {
+	user, err2 := os.UserHomeDir()
+	if err := errors.Join(err, err2); err != nil {
 		return stop("找不到放数据的地方", err)
 	}
 	home := folder(filepath.Join(support, "mywhale")) // 用户真的数据，只有它会更新
@@ -81,8 +82,19 @@ func start(args []string) int {
 		sv = world.Services()
 		d.shown = func() { go world.Run(ctx) }
 	} else {
+		var worker engine.Harness
+		if o.harness == "fake" {
+			worker = newDemo()
+		} else {
+			if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
+				return stop("mywhale 没打开", err)
+			}
+			if worker, err = newDsh(o.data, user); err != nil {
+				return stop("mywhale 没打开", err)
+			}
+		}
 		p := plan{
-			data: o.data, harness: o.harness, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
+			data: o.data, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 			launch: &update.Launch{}, now: time.Now,
 		}
 		// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
@@ -169,7 +181,7 @@ func show(d *desk, sv app.Services, look mygo.ThemeSource, early func() bool, qu
 type options struct {
 	data    folder
 	fake    bool
-	harness engine.Harness
+	harness string // dsh 或 fake
 	history int
 	look    mygo.ThemeSource
 }
@@ -178,7 +190,7 @@ func parse(args []string, home folder) (options, error) {
 	f := flag.NewFlagSet("mywhale", flag.ContinueOnError)
 	data := f.String("data", "", "数据放在哪个文件夹，不写放在 "+string(home))
 	isFake := f.Bool("fake", false, "只看界面：全是假数据，没有引擎，什么都不存")
-	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，假的 dsh，要配 -data）")
+	harness := f.String("harness", "dsh", "谁来干活：dsh，或者 fake（真引擎真数据库，演的 dsh，要配 -data）")
 	history := f.Int("history", 400, "-fake 的数据里有多少条旧消息")
 	look := f.String("theme", "", "强制 light 或 dark，不写跟随系统")
 	o := options{data: home}
@@ -212,15 +224,12 @@ func parse(args []string, home folder) (options, error) {
 		}
 		return o, nil
 	}
-	switch *harness {
+	switch o.harness = *harness; o.harness {
 	case "fake":
 		if o.data == home {
 			return o, errors.New("-harness fake 的回复是假的，要用 -data 另给一个文件夹，免得混进真的对话")
 		}
-		o.harness = newDemo()
 	case "dsh":
-		// 真的 dsh 接在这里。
-		return o, errors.New("DeepSeek Harness 还没接上。看界面用 -fake，试引擎用 -harness fake -data <文件夹>")
 	default:
 		return o, errors.New("-harness 只认 dsh 和 fake")
 	}
