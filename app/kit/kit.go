@@ -319,9 +319,10 @@ func Chevron(open func() bool) ui.Element {
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
-		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
+		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
-		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Quick, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Scale(theme.PressScale)), s.Exit(s.Opacity(0)))
+		// 小窗口在压暗的那层里，收走时跟着它一起淡，自己只管往上走。
+		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Sheet, ExitDuration: theme.SheetAway, ExitEase: ui.EaseInOut, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-theme.LG)), s.Exit(s.Y(-theme.LG)))
 		fn(panel)
 	})
 }

@@ -238,12 +238,16 @@ var (
 	Quick = spring(220, 0) // 小东西出现、展开、互换
 	Press = spring(140, 0) // 按下玻璃胶囊
 
-	Flip = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
-	Glow = spring(280, 0)    // 聚焦的那一圈收进来
+	Sheet = spring(220, 0)    // 小窗口落下来
+	Flip  = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
+	Glow  = spring(280, 0)    // 聚焦的那一圈收进来
 
 	Fade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
+
+// SheetAway 是小窗口收回去要多久。收走时没人等它，匀着走，不像弹簧那样一下就没了大半。
+const SheetAway = 260 * time.Millisecond
 
 // Settle 是东西展开、收起要多久才算停下，比 Slide 宽一点。
 const Settle = 600 * time.Millisecond
