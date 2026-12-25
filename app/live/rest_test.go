@@ -325,6 +325,29 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 	})
 }
 
+// 模型没回应、dsh 自己在重试时，列表里说得出来，不是一直「在想」。
+func TestAWhaleSaysThatItTriesAgain(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Retry(engine.RateLimited, "429", 2, 5)
+			t.Pause(time.Minute)
+			t.Say("好了")
+			t.Pause(time.Second)
+		})
+		r.send(id, "做")
+		line := func() string { return r.sv.Whales.Whales()[0].Line() }
+		if got := line(); got != "请求太多，在重试（2/5）" {
+			t.Errorf("列表里写着 %q", got)
+		}
+		r.Sleep(time.Minute)
+		if got := line(); got != "在想" {
+			t.Errorf("通了以后写着 %q", got)
+		}
+		r.Sleep(time.Minute)
+	})
+}
+
 func TestSeenClearsTheCount(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

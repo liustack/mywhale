@@ -3,6 +3,7 @@ package live
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -38,6 +39,9 @@ func (l *Live) readPod() error {
 			State: whales.State(w.Status.State), Doing: deed(w.Status.Doing),
 			Last: bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 		}
+		if r := w.Status.Retry; r.Problem != "" {
+			out[i].Doing = fmt.Sprintf("%s，在重试（%d/%d）", cmp.Or(retried[r.Problem], "模型出错了"), r.Attempt, r.Max)
+		}
 		if s := waiting(w.ID, w.Status.Wait, names); s != "" {
 			out[i].Doing = s
 		}
@@ -54,6 +58,11 @@ func (l *Live) readPod() error {
 		l.podW.tell()
 	}
 	return nil
+}
+
+// retried 是 dsh 自己在重试时说的原因。
+var retried = map[engine.Problem]string{
+	engine.RateLimited: "请求太多", engine.ServerError: "DeepSeek 的服务出错了", engine.Offline: "网络断了",
 }
 
 // waiting 说你的话还没送到它那里，是在等什么。没在等就空着。
