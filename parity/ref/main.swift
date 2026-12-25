@@ -32,7 +32,6 @@
 // stays where it is.
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct Cell: Decodable {
     var id: String, kind: String
@@ -178,13 +177,6 @@ final class Board: NSView {
             v.contentTintColor = color
             v.imageScaling = .scaleNone
             v.frame = c.frame
-            return v
-        case "tile":
-            // The icon leaves a margin around its square.
-            let side = c.size! * 1024 / 824
-            let v = NSImageView(image: NSWorkspace.shared.icon(for: UTType(c.text!)!))
-            v.imageScaling = .scaleProportionallyUpOrDown
-            v.frame = NSRect(x: c.x + (c.w - side) / 2, y: c.y + (c.h - side) / 2, width: side, height: side)
             return v
         case "grade":
             // As SwiftUI and AppKit draw them there, measured from controls.

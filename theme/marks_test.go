@@ -33,20 +33,3 @@ func TestMarksAreTheSystemsColors(t *testing.T) {
 		}
 	}
 }
-
-// 方块的颜色不和有含义的三种撞：橙是在等你，绿是核对过，红是出了错。
-func TestTilesMeanNothing(t *testing.T) {
-	for name, c := range map[string]s.Color{"灰": theme.TileGray, "蓝": theme.TileBlue, "靛": theme.TileIndigo, "紫": theme.TilePurple, "青": theme.TileCyan} {
-		for _, m := range []s.Color{theme.Waiting, theme.Bad, theme.Good} {
-			a := c
-			b, _, ok := m.Pair()
-			if !ok || !a.IsSet() {
-				t.Fatalf("%s：颜色取不出来", name)
-			}
-			far := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
-			if far(a.R, b.R)+far(a.G, b.G)+far(a.B, b.B) < 150 {
-				t.Errorf("%s 的方块 %v 和标记 %v 太像", name, a, b)
-			}
-		}
-	}
-}

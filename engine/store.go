@@ -131,6 +131,17 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	`UPDATE memories SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
 	`UPDATE routines SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
 	`UPDATE artifact SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
+}}, {ID: "engine/0009-fewer-settings", Stmts: []string{
+	// Three switches for notifications where there were five. The one for what
+	// waits for the user takes in two others, and is off only if all three were:
+	// better one too many than one that goes silent.
+	`UPDATE engine_setting SET value = (SELECT json_group_array(value) FROM json_each(engine_setting.value)
+		WHERE value IN ('task_done', 'routine_done') OR value = 'needs_you' AND 3 = (SELECT count(DISTINCT value)
+			FROM json_each(engine_setting.value) WHERE value IN ('needs_you', 'task_failed', 'over_limit')))
+		WHERE key = 'muted'`,
+	// The limits of a long task and of a run can no longer be seen or set, so
+	// they are the defaults again.
+	`UPDATE engine_setting SET value = json_object('day', value ->> '$.day') WHERE key = 'limits'`,
 }}}
 
 type store struct{ d *sql.DB }

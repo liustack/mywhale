@@ -64,6 +64,21 @@ func TestLookOfConnectors(t *testing.T) {
 	}
 }
 
+// 设置的三页，窗口都是里面的东西要的那么大。
+func TestLookOfSettings(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("字体和图标只在 macOS 上是这个样子")
+	}
+	for _, p := range panes {
+		for tag, dark := range map[string]bool{"light": false, "dark": true} {
+			t.Run(string(p)+"-"+tag, func(t *testing.T) {
+				d := prefs(t, prefsSetup{dark: dark, still: true, pane: p, updates: true})
+				golden.Match(t, d.Tester, "testdata/settings-"+string(p)+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+			})
+		}
+	}
+}
+
 // 技能的窗口：左边一列，右边选中的那一个没生效。
 func TestLookOfSkills(t *testing.T) {
 	if runtime.GOOS != "darwin" {

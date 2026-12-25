@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -135,6 +136,54 @@ func TestASortThatIsMutedStaysMuted(t *testing.T) {
 		w.Must(w.Mute(ctx, engine.NotifyTaskDone, false))
 		w.StartTask(id, "四", func(t *enginetest.Turn) { t.Done("好") })
 		wantTold(t, w, "task_done: 小蓝: 四")
+	})
+}
+
+// Muting what waits for the user mutes what failed and what stopped at a limit
+// with it, as there is one switch for them. No other switch does.
+func TestWhatOneSwitchMutes(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for _, k := range []engine.NotificationKind{engine.NotifyTaskFailed, engine.NotifyOverLimit} {
+			if err := w.Mute(ctx, k, true); !errors.Is(err, engine.ErrNotificationKind) {
+				t.Errorf("%s has a switch of its own: %v", k, err)
+			}
+		}
+		fail := func(title string) {
+			w.StartTask(id, title, func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		}
+		over := func(title string) {
+			w.StartTask(id, title, func(t *enginetest.Turn) { t.Spend(6_000_000, 0, 1, window); t.Pause(time.Hour) })
+		}
+		w.Must(w.Mute(ctx, engine.NotifyTaskDone, true))
+		w.Must(w.Mute(ctx, engine.NotifyRoutineDone, true))
+		fail("一")
+		wantTold(t, w, "task_failed: 小蓝: 一")
+		over("二")
+		wantTold(t, w, "over_limit: 小蓝: ")
+		w.Sleep(time.Hour)
+		w.Must(w.Mute(ctx, engine.NotifyNeedsYou, true))
+		fail("三")
+		over("四")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪个"}) })
+		w.Say(id, "选")
+		wantTold(t, w)
+	})
+}
+
+// A run of a routine that failed is told as what failed is, whatever the
+// switch for the runs that went well says.
+func TestARunThatFailsIsNotMutedWithTheOthers(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.Mute(ctx, engine.NotifyRoutineDone, true))
+		makeRoutine(w, id, daily("早报"))
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了") })
+		w.Sleep(24 * time.Hour)
+		wantTold(t, w)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		w.Sleep(24 * time.Hour)
+		wantTold(t, w, "task_failed: 小蓝: 早报")
 	})
 }
 

@@ -2,8 +2,10 @@ package app_test
 
 import (
 	"cmp"
+	"fmt"
 	"image/color"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,7 +15,8 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/spending"
+	"github.com/liustack/mywhale/app/notices"
+	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -25,16 +28,17 @@ type drawer struct {
 	plugs  *app.ConnectorsWindow
 	wires  *wires
 	visits []visit // 从设置里去了哪几处
-	// 窗口这会儿多宽，左边在哪。字号一变两样都跟着变。
-	wide, left float32
+	// 里面的东西要窗口多宽多高，要过几次。
+	wide, high float32
+	fits       int
 }
 
 // visit 是去一头鲸鱼那里，停在哪件长活跟前。
 type visit struct{ whale, task int64 }
 
-// fitted 把窗口拉到它要的宽，真窗口是 cmd/mywhale 在拉。
-func (d *drawer) fitted(h float32) {
-	d.Resize(d.wide, h)
+// fitted 把窗口拉到它要的大小，真窗口是 cmd/mywhale 在拉。
+func (d *drawer) fitted() {
+	d.Resize(d.wide, d.high)
 	d.Advance(settle)
 }
 
@@ -44,9 +48,12 @@ type prefsSetup struct {
 	pane  app.Pane
 	text  *ui.Signal[float32]
 	world *fake.World
-	h     float32
-	picks []string // 选文件和文件夹时选中的
-	lang  string   // 空的是中文
+	// updates 是能自动更新的那种装法。
+	updates bool
+	h       float32
+	picks   []string             // 选文件和文件夹时选中的
+	at      *ui.Signal[app.Pane] // 停在哪一页记在哪，空的就只看 pane
+	lang    string               // 空的是中文
 }
 
 // filled 补上没写的。
@@ -64,17 +71,25 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	t.Helper()
 	o = o.filled()
 	sv := o.world.Services()
-	v := app.NewSettings(sv)
+	if o.at == nil {
+		o.at = ui.NewSignal(o.pane)
+	}
+	v := app.NewSettings(sv, o.at)
 	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
 	v.Language, v.Languages = ui.NewSignal(""), apptest.Languages
+	if o.updates {
+		v.Updates = updates.New(&updater{}, updates.News{}, sv.Now)
+	}
 	v.SetSummon, v.SetLogin, v.Recording = func(ui.KeyShortcut) error { return nil }, func(bool) error { return nil }, func(bool) {}
 	v.PickFolders = func() []string { return o.picks }
-	v.Go(o.pane)
 	d := &drawer{desk: desk{world: o.world}, v: v, wide: theme.SettingsWide(o.text.Peek())}
 	v.Visit = func(whale, task int64) { d.visits = append(d.visits, visit{whale, task}) }
-	v.Fit = func(width, right float32) { d.left, d.wide = d.left+right-(width-d.wide), width }
-	d.mount(t, o, v.View, d.wide, cmp.Or(o.h, theme.SettingsHeight))
+	v.Fit = func(width, height float32) { d.wide, d.high, d.fits = width, height, d.fits+1 }
+	d.mount(t, o, v.View, d.wide, cmp.Or(o.h, 400))
 	v.SetLanguage = func(tag string) { d.SetLocale(cmp.Or(tag, "zh-CN")) }
+	if o.h == 0 {
+		d.fitted()
+	}
 	return d
 }
 
@@ -101,38 +116,44 @@ func TestTourSettings(t *testing.T) {
 	if os.Getenv("MYWHALE_SHOTS") == "" {
 		t.Skip("要看图才跑")
 	}
-	must := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Error(err)
-		}
-	}
 	for _, dark := range []bool{false, true} {
 		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
-		beat := 700 * time.Millisecond
-		at := func(p app.Pane, h float32, change func(w *fake.World)) *drawer {
-			w := fake.New(func() time.Time { return noon }, 0)
+		at := func(o prefsSetup, change func(w *fake.World)) *drawer {
+			o.dark, o.world = dark, fake.New(func() time.Time { return noon }, 0)
 			if change != nil {
-				change(w)
+				change(o.world)
 			}
-			return prefs(t, prefsSetup{dark: dark, pane: p, world: w, h: h})
+			return prefs(t, o)
 		}
-		for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
-			at(p, 0, nil).shoot(t, string(p)+tag)
+		for _, p := range panes {
+			at(prefsSetup{pane: p, updates: true}, nil).shoot(t, "settings-"+string(p)+tag)
+			at(prefsSetup{pane: p, updates: true, lang: "en"}, nil).shoot(t, "settings-"+string(p)+"-en"+tag)
+			at(prefsSetup{pane: p, updates: true, text: ui.NewSignal[float32](20)}, nil).shoot(t, "settings-"+string(p)+"-largest"+tag)
 		}
-		at(app.PaneNotices, 0, (*fake.World).SilenceNotices).shoot(t, "notices-blocked"+tag)
+		at(prefsSetup{pane: app.PaneGeneral}, (*fake.World).SilenceNotices).shoot(t, "settings-general-blocked"+tag)
 		for _, p := range []app.Pane{app.PaneSpending, app.PaneFolders} {
-			at(p, 0, (*fake.World).Bare).shoot(t, string(p)+"-empty"+tag)
+			at(prefsSetup{pane: p}, (*fake.World).Bare).shoot(t, "settings-"+string(p)+"-empty"+tag)
 		}
-		d := at(app.PaneSpending, 0, func(w *fake.World) {
+		at(prefsSetup{pane: app.PaneFolders}, crowd).shoot(t, "settings-folders-many"+tag)
+		at(prefsSetup{pane: app.PaneSpending}, func(w *fake.World) {
 			w.Spend(fake.Tokyo, "把 2019 到 2026 年写东京 walking tour 的游记全部读一遍，按区分组", 21_300_000, 1_250_000)
-		})
-		must(d.Focus("一个后台任务，万 token"))
-		d.Key(ui.Cmd, ui.KeyA)
-		d.Type("很多")
-		d.Key(0, ui.KeyEnter)
-		d.Advance(beat)
-		d.shoot(t, "spending-over"+tag)
+		}).shoot(t, "settings-spending-over"+tag)
+		d := at(prefsSetup{pane: app.PaneSpending}, nil)
+		d.SetSystemMenus(false)
+		d.do(t, "一天最多花，2000 万 token")
+		d.shoot(t, "settings-spending-menu"+tag)
+	}
+}
+
+// panes 是设置里的几页，照标签的顺序。
+var panes = []app.Pane{app.PaneGeneral, app.PaneFolders, app.PaneSpending}
+
+// crowd 让鲸鱼能改的文件夹多到一页放不下。
+func crowd(w *fake.World) {
+	for i := range 12 {
+		if err := w.Services().Folders.Add(fake.Main, fmt.Sprintf("/Users/you/Projects/%c", 'A'+i)); err != nil {
+			panic(err)
+		}
 	}
 }
 
@@ -165,6 +186,16 @@ func (d *drawer) do(t *testing.T, labels ...string) {
 		}
 		d.Advance(settle)
 	}
+}
+
+// choose 打开一个菜单，挑里面的一项。
+func (d *drawer) choose(t *testing.T, menu, item string) {
+	t.Helper()
+	d.do(t, menu)
+	if err := d.ChooseMenuItem(item); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(settle)
 }
 
 func (d *drawer) named(whale int64) string {
@@ -222,56 +253,121 @@ func TestSettingsByKeyboard(t *testing.T) {
 	var titles []string
 	d.v.Title = func(s string) { titles = append(titles, s) }
 	d.do(t, "通用")
-	for range 3 {
-		d.Key(0, ui.KeyDown)
+	for range 2 {
+		d.Key(0, ui.KeyRight)
 		d.Advance(settle)
 	}
-	if got := strings.Join(titles, " "); got != "通知 花费 文件夹" {
-		t.Errorf("往下走过的是：%s", got)
+	d.Key(0, ui.KeyLeft)
+	d.Advance(settle)
+	if got := strings.Join(titles, " "); got != "文件夹 花费 文件夹" {
+		t.Errorf("走过的是：%s", got)
+	}
+}
+
+// 一页有多高窗口就多高，换一次页只变一次，变完了不用再变。换完每一行都看得见，不用滚。
+func TestTheWindowIsAsTallAsThePage(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true})
+	names := map[app.Pane]string{app.PaneGeneral: "通用", app.PaneFolders: "文件夹", app.PaneSpending: "花费"}
+	tall := map[app.Pane]float32{}
+	for _, p := range []app.Pane{app.PaneFolders, app.PaneSpending, app.PaneGeneral, app.PaneSpending, app.PaneFolders} {
+		was := d.fits
+		d.do(t, names[p])
+		if d.fits != was+1 {
+			t.Errorf("翻到%s，窗口变了 %d 次", names[p], d.fits-was)
+		}
+		want := d.high
+		if d.fitted(); d.high != want || d.fits != was+1 {
+			t.Errorf("%s：窗口照着变成 %v 高，它又要 %v", names[p], want, d.high)
+		}
+		if old := tall[p]; old != 0 && old != want {
+			t.Errorf("%s：上次 %v 高，这次 %v", names[p], old, want)
+		}
+		tall[p] = want
+		for _, a := range d.AccessAll() {
+			if u := a.UnclippedBounds; abs(a.Bounds.W-u.W) > 0.5 || abs(a.Bounds.H-u.H) > 0.5 || a.Bounds.Y+a.Bounds.H > d.high+0.5 {
+				t.Errorf("%s：「%s」没露全，在 %v", names[p], a.Name, a.UnclippedBounds)
+			}
+		}
+	}
+	if tall[app.PaneGeneral] == tall[app.PaneSpending] {
+		t.Error("几页一样高，不是照着里面的东西定的")
+	}
+}
+
+// 屏幕比那一页还矮，标签留在上面，底下能滚到头。
+func TestAShortScreenScrollsThePage(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, text: ui.NewSignal[float32](20)})
+	const least = 420
+	if d.high <= least {
+		t.Fatalf("字最大的通用只要 %v 高，这条测试没用了", d.high)
+	}
+	d.Resize(d.wide, least)
+	d.Scroll(ui.Point{X: d.wide / 2, Y: 300}, 0, 4000)
+	d.Advance(settle)
+	last := d.text(t, "你正看着那头鲸鱼的时候不弹。")
+	tab, _ := d.AccessByRole(ui.RoleTab, "通用")
+	if last.Y+last.H > least || last.H == 0 || tab.Bounds.Y < 0 || tab.Bounds.H == 0 {
+		t.Errorf("滚到头，最后一行在 %v，标签在 %v", last, tab.Bounds)
+	}
+}
+
+// 关了设置，关了应用，再开还是上次那一页。存的那一页没有了就停在头一页。
+func TestSettingsRememberThePage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	saved, err := app.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world := fake.New(func() time.Time { return noon }, 0)
+	win := app.NewWindow(world.Services(), saved)
+	v := app.NewSettings(world.Services(), win.Pane)
+	v.Go("")
+	if v.Name() != "通用" && v.Name() != "General" {
+		t.Errorf("头一次打开停在「%s」", v.Name())
+	}
+	d := prefs(t, prefsSetup{still: true, at: win.Pane})
+	d.do(t, "花费")
+	if err := win.Now().Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if saved, err = app.Load(path); err != nil || saved.Pane != app.PaneSpending {
+		t.Fatalf("存下的是 %q，%v", saved.Pane, err)
+	}
+	again := app.NewWindow(world.Services(), saved)
+	if d := prefs(t, prefsSetup{still: true, at: again.Pane}); !d.HasText("一天最多花") {
+		t.Errorf("再开停在：%q", d.Texts())
+	}
+	if d := prefs(t, prefsSetup{still: true, at: ui.NewSignal(app.Pane("whales"))}); !d.HasText("开机时打开") {
+		t.Errorf("存的那一页没有了，停在：%q", d.Texts())
 	}
 }
 
 // 换文字大小，设置窗口自己的字也变，窗口跟着变宽，一行放得下的一样多。
-// 点的那一档留在鼠标底下，再点一下点的还是它。
 func TestSettingsFollowTheTextSize(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
 	high := func() float32 { return d.text(t, "文字大小").H }
-	was := high()
+	was, now, short := high(), "标准", d.high
 	size := map[string]float32{"最大": 20, "小": 12, "特大": 17, "大": 15, "标准": 13}
 	for _, name := range []string{"最大", "小", "特大", "大", "标准"} {
-		a, ok := d.AccessByRole(ui.RoleRadio, name)
-		if !ok {
-			t.Fatalf("没有「%s」这一档", name)
-		}
-		at := d.left + center(a.Bounds).X
-		d.do(t, name)
-		d.fitted(theme.SettingsHeight)
+		d.choose(t, "文字大小，"+now, name)
+		d.fitted()
 		if want := theme.SettingsWidth * size[name] / 13; abs(d.wide-want) > 0.01 {
 			t.Errorf("%s：窗口宽 %v，应当是 %v", name, d.wide, want)
 		}
 		if got := high() / was; abs(got-size[name]/13) > 0.05 {
 			t.Errorf("%s：字高是原来的 %v 倍", name, got)
 		}
-		a, _ = d.AccessByRole(ui.RoleRadio, name)
-		if now := d.left + center(a.Bounds).X; abs(now-at) > 1 {
-			t.Errorf("%s：点完它从 %v 挪到了 %v", name, at, now)
-		}
+		now = name
 	}
-	d.v.Go(app.PaneNotices)
-	d.Advance(settle)
-	left := d.left
-	d.v.Text.Set(20)
-	d.Advance(settle)
-	if abs(d.left-left) > 0.01 {
-		t.Errorf("在主窗口里换了字号，设置窗口的左边挪了 %v", d.left-left)
+	if abs(d.high-short) > 0.01 {
+		t.Errorf("换回标准，窗口要 %v 高，原来是 %v", d.high, short)
 	}
 }
 
 // 字最大时每一页都没有字被挤没。
 func TestLargestTextFitsEveryPane(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
-		d := prefs(t, prefsSetup{still: true, pane: p, text: ui.NewSignal[float32](20), h: 2400})
-		d.shoot(t, string(p)+"-largest")
+	for _, p := range panes {
+		d := prefs(t, prefsSetup{still: true, pane: p, text: ui.NewSignal[float32](20)})
 		for _, a := range d.AccessAll() {
 			if a.Role != ui.RoleText && a.Bounds.W > 0 && a.Bounds.X+a.UnclippedBounds.W > d.wide+0.5 {
 				t.Errorf("%s：「%s」出了窗口右边，在 %v", p, a.Name, a.UnclippedBounds)
@@ -280,39 +376,9 @@ func TestLargestTextFitsEveryPane(t *testing.T) {
 	}
 }
 
-// 键盘离开左边那一列，选中的那行变灰，不给整列画框。
-func TestSidebarSaysWhereTheKeysAre(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true})
-	at := func(x, y float32) color.RGBA { return d.Image().RGBAAt(int(x*2), int(y*2)) }
-	row := d.text(t, "通用")
-	chosen := func() color.RGBA { return at(theme.SettingsSide-theme.SidebarInset-4, row.Y+row.H/2) }
-	gray := func(c color.RGBA) bool { return c.R == c.G && c.G == c.B }
-	if gray(chosen()) {
-		t.Errorf("键盘在这一列，选中的那行是灰的：%v", chosen())
-	}
-	d.Key(0, ui.KeyTab)
-	d.Advance(settle)
-	if side := at(4, 500); !gray(chosen()) || chosen() == side {
-		t.Errorf("键盘走开了，选中的那行是 %v，左栏是 %v", chosen(), side)
-	}
-	d.Key(ui.Shift, ui.KeyTab)
-	d.Advance(settle)
-	side := at(4, 300)
-	for y := float32(60); y < theme.SettingsHeight-4; y += 2 {
-		for _, x := range []float32{2, theme.SidebarInset - 2, theme.SettingsSide - 3} {
-			if got := at(x, y); got != side {
-				t.Fatalf("键盘在左边那一列，(%v, %v) 画了 %v", x, y, got)
-			}
-		}
-	}
-	if gray(chosen()) {
-		t.Error("Tab 回来，选中的那行还是灰的")
-	}
-}
-
 // Tab 走一圈，每一站都有名字。
 func TestTabWalksTheSettings(t *testing.T) {
-	for _, p := range []app.Pane{app.PaneGeneral, app.PaneNotices, app.PaneSpending, app.PaneFolders} {
+	for _, p := range panes {
 		d := prefs(t, prefsSetup{still: true, pane: p})
 		d.UseScreenReader()
 		stops := map[string]bool{}
@@ -323,71 +389,52 @@ func TestTabWalksTheSettings(t *testing.T) {
 			if !ok || a.Name == "" {
 				t.Fatalf("%s：有一站没有名字，在 %v", p, a.Bounds)
 			}
-			if a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool {
+			if a.Role != ui.RoleTab && a.Bounds.Y < theme.TabTop {
 				t.Errorf("%s：「%s」走到时藏在工具栏底下", p, a.Name)
 			}
 			stops[a.Name] = true
 		}
-		if len(stops) < 3 {
+		if len(stops) < 2 {
 			t.Errorf("%s：只走得到 %v", p, stops)
 		}
 	}
 }
 
-// 拨开关，开关自己一个像素也不动：状态的字变长变短，底下多出一行，都不能挪它。
+// 拨开关，开关自己一个像素也不动：底下的字变长变短都不能挪它。
 func TestSwitchesStayPutWhenFlipped(t *testing.T) {
-	for _, c := range []struct {
-		pane app.Pane
-		open string
-		name string
-	}{
-		{app.PaneNotices, "", "后台任务做完了"},
-	} {
-		d := prefs(t, prefsSetup{pane: c.pane, h: 1200})
-		if c.open != "" {
-			d.do(t, c.open)
-		}
-		at := d.switched(t, c.name)
-		d.ClickAt(center(at.Bounds))
-		for i := range 90 {
-			d.step(1)
-			if now := d.switched(t, c.name); !near(center(now.Bounds), center(at.Bounds)) {
-				t.Errorf("%s：拨「%s」第 %d 帧，它从 %v 挪到 %v", c.pane, c.name, i, at.Bounds, now.Bounds)
-				break
-			}
+	d := prefs(t, prefsSetup{})
+	const name = "后台任务做完了"
+	at := d.switched(t, name)
+	d.ClickAt(center(at.Bounds))
+	for i := range 90 {
+		d.step(1)
+		if now := d.switched(t, name); !near(center(now.Bounds), center(at.Bounds)) {
+			t.Fatalf("第 %d 帧，它从 %v 挪到 %v", i, at.Bounds, now.Bounds)
 		}
 	}
 }
 
-// 上限按万填。填错不生效，说还按多少算，按 Esc 回到原来的数。
-func TestLimitsTakeOnlyRealNumbers(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900})
+// 一天的上限从几档里挑，当场生效。存着的不是那几档，也列进去打着勾，不显示成别的数。
+func TestTheDailyLimitIsPickedFromAMenu(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending})
 	purse := d.world.Services().Spending
-	limits := func() spending.Limits { l, _ := purse.Limits(); return l }
-	was := limits()
-	const field = "一个后台任务，万 token"
-	for _, bad := range []string{"很多", "0", "-5", ""} {
-		d.write(t, field, bad)
-		d.Key(0, ui.KeyEnter)
-		d.Advance(settle)
-		if limits() != was || !d.HasText("要填一个大于 0 的数") {
-			t.Errorf("填「%s」，上限成了 %+v", bad, limits())
-		}
+	day := func() int64 { l, _ := purse.Limits(); return l.Day }
+	d.choose(t, "一天最多花，2000 万 token", "5000 万 token")
+	if day() != 50_000_000 {
+		t.Errorf("上限成了 %d", day())
 	}
-	d.Key(0, ui.KeyEscape)
-	d.Advance(settle)
-	if d.HasText("要填一个大于 0 的数") {
-		t.Error("按了 Esc，还说填得不对")
+	if err := purse.SetDay(33_000_000); err != nil {
+		t.Fatal(err)
 	}
-	d.write(t, field, "1,250.5")
-	d.Key(0, ui.KeyTab) // 离开那一格就生效
 	d.Advance(settle)
-	if want := (spending.Limits{Day: was.Day, Task: 12_505_000, Run: was.Run}); limits() != want {
-		t.Errorf("上限成了 %+v，应当是 %+v", limits(), want)
+	d.do(t, "一天最多花，3300 万 token")
+	rows := d.Menu()
+	if want := []string{"1000 万 token", "2000 万 token", "3300 万 token", "5000 万 token", "1 亿 token"}; !slices.Equal(rows, want) {
+		t.Errorf("能挑的是 %q", rows)
 	}
 }
 
-// 花费先说占上限的几成。花过了头进度条变红，写超了多少，估的说一声，旁边能去调高。
+// 花费先说占上限的几成。花过了头进度条变红，写超了多少，估的说一声。
 func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
@@ -413,10 +460,6 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	if !d.HasText("用了上限的 107%") || !d.HasText("超了 130 万 token") || !d.HasText("有几次没做完，花了多少是估的，往多里算。") || bar().B < bar().R {
 		t.Errorf("花过了头，写着 %q，进度条是 %v", d.Texts(), bar())
 	}
-	d.do(t, "调高上限")
-	if a, ok := d.focused(); !ok || a.Name != "所有鲸鱼，一天加起来，万 token" {
-		t.Errorf("按了调高上限，光标在「%s」", a.Name)
-	}
 }
 
 // 每一处写着是谁花的，点了去那件长活跟前。鲸鱼不在了的点不动。
@@ -436,36 +479,73 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 	if want := (visit{fake.Tokyo, fake.TaskSurvey}); !slices.Equal(d.visits, []visit{want}) {
 		t.Errorf("去了 %v，应当是 %v", d.visits, want)
 	}
-	if _, ok := d.starts("走了的那头做的"); ok {
-		t.Error("鲸鱼不在了，还能点")
+	if _, ok := d.starts("走了的那头做的"); ok || !d.HasText("走了的那头做的") {
+		t.Error("鲸鱼不在了，还能点，或者没列出来")
+	}
+	n := 0
+	for _, text := range d.Texts() {
+		if strings.HasSuffix(text, "%") && !strings.Contains(text, "上限") {
+			n++
+		}
+	}
+	if n != 3 {
+		t.Errorf("列了 %d 处，只该列花得最多的 3 处：%q", n, d.Texts())
 	}
 }
 
-// 上限旁边写着够做什么，边填边变，照最近一周真做完的算。一件都没做完过就不写。
-func TestLimitsSayWhatTheyAreGoodFor(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900}) // 做完的两件是 42 万和 18 万
-	for _, want := range []string{"照最近一周，大约够做 70 个后台任务", "最近一周，一个后台任务平均用到上限的 6%"} {
-		if !d.HasText(want) {
-			t.Errorf("没写「%s」", want)
-		}
+// 上限旁边写着够做什么，换一档跟着变，照最近一周真做完的算。一件都没做完过就不写。
+func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending}) // 做完的两件是 42 万和 18 万
+	if !d.HasText("照最近一周，大约够做 70 个后台任务") {
+		t.Errorf("没换算：%q", d.Texts())
 	}
-	for text, want := range map[string]string{"300": "照最近一周，大约够做 10 个后台任务", "20": "照最近一周，不够做完一个后台任务"} {
-		d.write(t, "所有鲸鱼，一天加起来，万 token", text)
-		if !d.HasText(want) {
-			t.Errorf("填了 %s，没写「%s」", text, want)
+	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 个后台任务", 200_000: "照最近一周，不够做完一个后台任务"} {
+		if err := d.world.Services().Spending.SetDay(n); err != nil {
+			t.Fatal(err)
 		}
-	}
-	d.write(t, "一个后台任务，万 token", "20")
-	if !d.HasText("照最近一周，多半会半路停下") {
-		t.Error("比平常的一件还少，没说")
+		d.Advance(settle)
+		if !d.HasText(want) {
+			t.Errorf("上限是 %d，没写「%s」", n, want)
+		}
 	}
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
-	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900, world: w})
+	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
 			t.Errorf("没做完过后台任务，写着「%s」", text)
 		}
+	}
+}
+
+// 文件夹多了，那一组自己滚，窗口不再长高，滚到底最后一个也看得全。
+func TestManyFoldersScrollInPlace(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneFolders})
+	cab := d.world.Services().Folders
+	add := func(n int) {
+		t.Helper()
+		for len(cab.Folders()) < n {
+			if err := cab.Add(fake.Main, fmt.Sprintf("/Users/you/Projects/%02d", len(cab.Folders()))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d.Advance(settle)
+		d.fitted()
+	}
+	add(8)
+	eight := d.high
+	add(9)
+	nine := d.high
+	add(20)
+	if nine > eight+theme.RowTall || d.high != nine {
+		t.Errorf("8 个时窗口高 %v，9 个 %v，20 个 %v", eight, nine, d.high)
+	}
+	first := d.text(t, filepath.Base(cab.Folders()[0].Path))
+	d.Scroll(center(first), 0, 4000)
+	d.Advance(settle)
+	last := d.text(t, "19")
+	if button, ok := d.AccessByRole(ui.RoleButton, "添加文件夹…"); !ok || last.H == 0 || last.Y+last.H > button.Bounds.Y {
+		t.Errorf("滚到底，最后一个在 %v，添加在 %v", last, button.Bounds)
 	}
 }
 
@@ -485,7 +565,8 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); whales("/Users/you/甲") == nil && time.Now().Before(deadline); {
 		d.Frame()
 	}
-	at := ui.Point{X: 500, Y: 400}
+	d.fitted()
+	at := ui.Point{X: d.wide / 2, Y: d.high / 2}
 	d.DragFiles(at)
 	d.Advance(settle)
 	if !d.HasText("放开就添加，每头鲸鱼都能改") {
@@ -510,24 +591,25 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 	}
 }
 
-// 系统没让弹，左边那一列看得出来，页里有出口。
-func TestBlockedNoticesShowInTheSidebar(t *testing.T) {
+// 系统没让弹，那一组最上面说一声，有出口。三类各管各的，拨一个别的不动。
+func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
-	if _, ok := d.AccessNamed("通知，弹不出"); ok {
+	open := func() bool { _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); return ok }
+	if open() {
 		t.Error("没被挡也说有问题")
 	}
 	d.world.SilenceNotices()
 	d.Advance(settle)
-	if _, ok := d.AccessNamed("通知，弹不出"); !ok {
-		t.Error("系统没让弹，左边那一列看不出来")
-	}
-	d.do(t, "通知")
-	if _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); !ok {
+	if !open() {
 		t.Error("没有去系统设置的出口")
 	}
+	d.fitted()
 	d.do(t, "例行任务跑完了")
-	if !d.world.Services().Notices.Muted("routine_done") {
-		t.Error("关了一类，没静音")
+	bell := d.world.Services().Notices
+	for _, k := range notices.Kinds {
+		if bell.Muted(k) != (k == notices.RoutineDone) {
+			t.Errorf("关了「例行任务跑完了」，%s 静音是 %v", k, bell.Muted(k))
+		}
 	}
 }
 
@@ -560,45 +642,14 @@ func TestLanguageChangesAtOnce(t *testing.T) {
 	d.v.Title = func(s string) { title = s }
 	pick := func(at, name string) {
 		t.Helper()
-		d.do(t, at)
-		if err := d.ChooseMenuItem(name); err != nil {
-			t.Fatal(err)
-		}
-		d.Advance(settle)
+		d.choose(t, at, name)
 	}
 	pick("语言，跟随系统", "English")
-	if !d.HasText("Open at login") || !d.HasText("What Whales Can Use") || d.HasText("开机时打开") || title != "General" {
+	if !d.HasText("Open at login") || !d.HasText("Folders") || d.HasText("开机时打开") || title != "General" {
 		t.Fatalf("没换成英文，标题 %q：%q", title, d.Texts())
 	}
 	pick("Language, English", "简体中文")
 	if !d.HasText("开机时打开") || title != "通用" {
 		t.Errorf("没换回中文，标题 %q：%q", title, d.Texts())
-	}
-}
-
-// 上限那一格中文按万填，英文按百万填。页面开着换了语言，格子里的数要跟着换，
-// 不然离开那一格时旧的数会按新单位存下去，上限一下大了一百倍。
-func TestLimitFieldsFollowTheLanguage(t *testing.T) {
-	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending, h: 900})
-	purse := d.world.Services().Spending
-	was, _ := purse.Limits()
-	for _, c := range []struct{ tag, field, holds string }{
-		{"en", "One background task, in million tokens", "5"},
-		{"zh-CN", "一个后台任务，万 token", "500"},
-	} {
-		d.SetLocale(c.tag)
-		d.Advance(settle)
-		a, ok := d.AccessByRole(ui.RoleTextField, c.field)
-		if !ok || a.Value != c.holds {
-			t.Fatalf("%s 的格子里是「%s」，应当是「%s」", c.tag, a.Value, c.holds)
-		}
-		if err := d.Focus(c.field); err != nil {
-			t.Fatal(err)
-		}
-		d.Key(0, ui.KeyEnter)
-		d.Advance(settle)
-		if now, _ := purse.Limits(); now != was {
-			t.Fatalf("%s 按了回车，上限成了 %+v，原来是 %+v", c.tag, now, was)
-		}
 	}
 }

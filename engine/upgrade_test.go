@@ -134,3 +134,57 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 		}
 	})
 }
+
+// There were five switches for notifications and three limits. There are three
+// and one now. What is in force after the upgrade is what the settings say, and
+// nothing goes silent that was not.
+func TestSettingsFromBeforeAreMadeOne(t *testing.T) {
+	needs, done, routine := engine.NotifyNeedsYou, engine.NotifyTaskDone, engine.NotifyRoutineDone
+	for name, c := range map[string]struct {
+		muted string
+		want  []engine.NotificationKind
+	}{
+		"never touched":     {"", nil},
+		"let again":         {`[]`, nil},
+		"null":              {`null`, nil},
+		"some of a switch":  {`["task_failed","over_limit"]`, nil},
+		"another one":       {`["needs_you","task_done"]`, []engine.NotificationKind{done}},
+		"all of a switch":   {`["over_limit","routine_done","needs_you","task_failed"]`, []engine.NotificationKind{needs, routine}},
+		"all there were":    {`["needs_you","task_done","task_failed","routine_done","over_limit"]`, []engine.NotificationKind{needs, done, routine}},
+		"the two that stay": {`["routine_done","task_done"]`, []engine.NotificationKind{done, routine}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				exec := func(s string, a ...any) {
+					t.Helper()
+					if _, err := w.DB.Exec(s, a...); err != nil {
+						t.Fatalf("%s: %v", s, err)
+					}
+				}
+				if c.muted != "" {
+					exec(`INSERT INTO engine_setting (key, value) VALUES ('muted', ?)`, c.muted)
+				}
+				exec(`INSERT INTO engine_setting (key, value) VALUES ('limits', '{"day":30000000,"task":7000000,"run":9}')`)
+				exec(`DELETE FROM schema_migrations WHERE id = 'engine/0009-fewer-settings'`)
+				w.Restart()
+				got := settings(t, w)
+				slices.Sort(got.Muted)
+				want := slices.Clone(c.want)
+				slices.Sort(want)
+				if !slices.Equal(got.Muted, want) {
+					t.Errorf("muted: %v, want %v", got.Muted, want)
+				}
+				if l := (engine.Limits{Day: 30_000_000, Task: 5_000_000, Run: 2_000_000}); got.Limits != l {
+					t.Errorf("limits: %+v, want %+v", got.Limits, l)
+				}
+				id := w.NewWhale("小蓝", "")
+				w.StartTask(id, "下载", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+				tells := []string{"task_failed: 小蓝: 下载"}
+				if slices.Contains(want, needs) {
+					tells = nil
+				}
+				wantTold(t, w, tells...)
+			})
+		})
+	}
+}

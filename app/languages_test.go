@@ -57,15 +57,11 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			return prefs(t, prefsSetup{pane: app.PaneGeneral, lang: tag, text: ui.NewSignal[float32](20), dark: true}).Tester
 		}},
 		// 设置里的几页。假数据里技能、连接器和鲸鱼的名字是中文，按名字点它们。
-		"notices":         pane(app.PaneNotices, 0, false, nil),
-		"notices-blocked": pane(app.PaneNotices, 0, false, (*fake.World).SilenceNotices),
+		"general-blocked": pane(app.PaneGeneral, 0, false, (*fake.World).SilenceNotices),
 		"spending":        pane(app.PaneSpending, 0, true, nil),
 		"spending-empty":  pane(app.PaneSpending, 0, true, (*fake.World).Bare),
 		"spending-over": pane(app.PaneSpending, 0, true, func(w *fake.World) {
 			w.Spend(fake.Tokyo, "把近几年的东京游记全部读一遍", 21_300_000, 1_250_000)
-		}, func(t *testing.T, d *drawer) {
-			d.write(t, locales.SpendingField(locales.SpendingLimitTask()), "a lot")
-			d.Key(0, ui.KeyEnter)
 		}),
 		"skills":       in(skillsIn, 0, true, nil),
 		"skills-empty": in(skillsIn, 0, false, (*fake.World).Bare),

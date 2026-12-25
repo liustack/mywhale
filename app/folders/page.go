@@ -14,10 +14,14 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Page 是设置里的文件夹：鲸鱼能改的有哪几个，再添加一个，或者移除。
+// most 是一次最多露出几个，再多那一组自己滚。
+const most = 8
+
+// Page 是设置里的文件夹：鲸鱼能改的有哪几个，移除一个，或者再添加。文件夹拖进来也算添加。
 // pick 打开系统的选文件夹窗口，取消就是空的，不是在真窗口里就是 nil。
-func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Page {
-	at, over := ui.NewScrollState(), ui.NewSignal(false)
+func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
+	c, over := ui.Current(), ui.NewSignal(false)
+	have := kit.Follow(cab.Watch, cab.Folders)
 	add := func(paths []string) {
 		// 交给一头就是交给全部，所以都经主鲸鱼：它删不掉，文件夹就不会跟着谁收回去。
 		all := ui.Untrack(pod)
@@ -30,88 +34,89 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) *kit.Pag
 		}
 	}
 	choose := func() {
-		c := ui.Current()
 		go func() {
 			paths := pick()
 			c.Post(func() { add(paths) })
 		}()
 	}
-	button := func(k kit.Kind) { kit.Button(locales.FoldersAdd(), k, choose) }
-	page := &kit.Page{Title: locales.SettingsFolders}
-	if pick != nil {
-		some := kit.NewBeat()
-		page.Follow = func() { some.Follow(cab.Watch) }
-		page.Action = func() {
-			ui.Show(func() bool { some.Heed(); return len(cab.Folders()) > 0 }, func() { button(kit.Plain) })
+	take := func(f Folder) {
+		if err := cab.Remove(f.Path); err != nil {
+			kit.Tell(locales.FoldersNotRemoved(), err)
+			return
 		}
+		c.ToastAction(locales.FoldersRemoved(filepath.Base(f.Path)), locales.CommonUndo(), func() {
+			for _, id := range f.Whales {
+				kit.Tell(locales.FoldersNotReturned(), cab.Add(id, f.Path))
+			}
+		})
 	}
-	page.Body = func() {
-		c := ui.Current()
-		have := kit.Follow(cab.Watch, cab.Folders)
-		take := func(f Folder) {
-			if err := cab.Remove(f.Path); err != nil {
-				kit.Tell(locales.FoldersNotRemoved(), err)
-				return
-			}
-			c.ToastAction(locales.FoldersRemoved(filepath.Base(f.Path)), locales.CommonUndo(), func() {
-				for _, id := range f.Whales {
-					kit.Tell(locales.FoldersNotReturned(), cab.Add(id, f.Path))
-				}
-			})
+	find := func(path string) Folder {
+		all := have.Get()
+		if i := slices.IndexFunc(all, func(f Folder) bool { return f.Path == path }); i >= 0 {
+			return all[i]
 		}
-		find := func(path string) Folder {
-			all := have.Get()
-			if i := slices.IndexFunc(all, func(f Folder) bool { return f.Path == path }); i >= 0 {
-				return all[i]
-			}
-			return Folder{}
+		return Folder{}
+	}
+	paths := func() []string {
+		var out []string
+		for _, f := range have.Get() {
+			out = append(out, f.Path)
 		}
-		box := ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Direction(s.Vertical), s.Position(s.Relative))
-		box.OnFileDrop(add).OnFileDragOver(over.Set)
-		box.Children(func() {
-			kit.Leaf(at, locales.SettingsFolders(), func() {
-				kit.Group("", "", func() {
-					kit.Fact("folder.badge.person.crop", locales.FoldersAll(), locales.FoldersAllMore(), nil)
-				})
-				ui.Show(func() bool { return len(have.Get()) > 0 }, func() {
-					kit.Group(locales.FoldersList(), "", func() {
-						kit.Rows(func() []string {
-							var out []string
-							for _, f := range have.Get() {
-								out = append(out, f.Path)
-							}
-							return out
-						}, theme.Lead, func(path string) {
-							kit.Entry(theme.RowTall, func() { kit.Icon("folder", theme.IconBar, theme.Label) }, func() {
-								kit.Two(func() { ui.Text(filepath.Base(path)).Style(theme.Body, theme.OneLine).TruncateMiddle().Tooltip(path) }, func() {
-									ui.Text(short(path)).Style(theme.Note, theme.OneLine).TruncateStart()
-									ui.Show(func() bool { return through(find(path), pod()) != "" }, func() {
-										ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
-									})
-								})
-								kit.Button(locales.FoldersRemove(), kit.Plain, func() { take(ui.Untrack(func() Folder { return find(path) })) }).Label(locales.FoldersRemoveNamed(filepath.Base(path)))
-							})
-						})
-					})
-				}, func() {
-					kit.Blank("folder", locales.FoldersNone(), locales.FoldersNoneDetail(), func() {
-						if pick != nil {
-							button(kit.Prominent)
-						}
+		return out
+	}
+	some := func() bool { return len(have.Get()) > 0 }
+	rows := func() {
+		kit.Rows(paths, theme.Lead, func(path string) {
+			kit.Entry(theme.RowTall, func() { kit.Icon("folder", theme.IconBar, theme.Label) }, func() {
+				kit.Two(func() { ui.Text(filepath.Base(path)).Style(theme.Body, theme.OneLine).TruncateMiddle().Tooltip(path) }, func() {
+					ui.Text(short(path)).Style(theme.Note, theme.OneLine).TruncateStart()
+					ui.Show(func() bool { return through(find(path), pod()) != "" }, func() {
+						ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
 					})
 				})
-			})
-			ui.Show(over, func() {
-				ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-					kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-						kit.Icon("folder", theme.IconBar, theme.Accent)
-						ui.Text(locales.FoldersDrop()).Style(theme.Headline)
-					})
-				})
+				kit.IconButton("minus.circle", locales.FoldersRemoveNamed(filepath.Base(path)), func() { take(ui.Untrack(func() Folder { return find(path) })) })
 			})
 		})
 	}
-	return page
+	box := ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Gap(theme.SM))
+	box.OnFileDrop(add).OnFileDragOver(over.Set)
+	box.Children(func() {
+		kit.Group(locales.FoldersList(), "", func() {
+			ui.DynamicOn(func() bool { return len(have.Get()) > most }, func(many bool) {
+				if !many {
+					rows()
+					return
+				}
+				// 底边淡出去，看得出底下还有。
+				seen := ui.NewScrollState()
+				ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative), s.Direction(s.Vertical)).Children(func() {
+					ui.ScrollView().TrackScroll(seen).Label(locales.FoldersList()).Style(s.Width(s.Fill), s.MaxHeight(func() float32 { return most * theme.RowTall * theme.Ratio() })).Children(rows)
+					kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }).
+						Style(ui.LiveOpacity(func() float32 { return min(max((seen.MaxY()-seen.Y())/theme.EdgeFade, 0), 1) }))
+				})
+			})
+			if pick != nil {
+				ui.Show(some, func() { kit.Rule(theme.MD) })
+				kit.Line(locales.FoldersAdd(), theme.Row, choose, func() {
+					ui.Text(locales.FoldersAdd()).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
+				})
+			}
+		})
+		kit.Caption(func() string {
+			if some() {
+				return locales.FoldersDetail()
+			}
+			return locales.FoldersNoneDetail()
+		})
+		ui.Show(over, func() {
+			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(-theme.LG), s.Bottom(-theme.LG), s.Left(-theme.LG), s.Right(-theme.LG), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
+				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+					kit.Icon("folder", theme.IconBar, theme.Accent)
+					ui.Text(locales.FoldersDrop()).Style(theme.Headline)
+				})
+			})
+		})
+	})
 }
 
 // through 说一个文件夹会不会跟着谁收回去。经主鲸鱼交出去的不会，不用说。

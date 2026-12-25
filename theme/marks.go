@@ -29,15 +29,6 @@ var (
 	BadInk  = pair("#e9152d", "#ff6165")
 )
 
-// 设置左栏方块的底，系统的语义色。深色里也用浅色那档，系统的方块就是这样。橙、绿、红有含义，不拿来做底。
-var (
-	TileGray   = s.Hex("#8e8e93")
-	TileBlue   = s.Hex("#0088ff")
-	TileIndigo = s.Hex("#6155f5")
-	TilePurple = s.Hex("#cb30e0")
-	TileCyan   = s.Hex("#00c0e8")
-)
-
 // Icon 是图标的一档，按它在哪定。大小写的是旁边的字号，粗细也跟那行字。
 type Icon struct {
 	Size   float32
@@ -79,22 +70,3 @@ const (
 
 // SpinInk 是转圈的颜色，深浅由上面两个数定。
 var SpinInk = pair("#000000", "#ffffff")
-
-// 方块图标：边长，圆角和符号各占边长多少。
-const (
-	Tile       float32 = 20
-	TileCorner float32 = 0.26
-	TileSign   float32 = 0.60
-)
-
-// TileSigns 是符号和别的不一样大的几个，也照系统的。
-var TileSigns = map[string]float32{"gear": 0.67, "folder.fill": 0.53}
-
-// TileWeight 是方块里符号的粗细。
-const TileWeight = sfsymbols.Medium
-
-// 方块上边的一道亮边，和底下很淡的影子。
-var (
-	TileRim   = s.BoxShadow{Y: 0.5, Blur: 0.5, Color: s.RGBA(255, 255, 255, 0.25)}
-	TileShade = s.BoxShadow{Y: 0.25, Blur: 1.5, Color: s.RGBA(0, 0, 0, 0.18)}
-)

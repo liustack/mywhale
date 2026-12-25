@@ -1191,17 +1191,9 @@
   "@settingsGeneral": {
     "description": "Page of Settings and its title."
   },
-  "settingsNotices": "Notifications",
-  "@settingsNotices": {
-    "description": "Page of Settings and its title."
-  },
   "settingsSpending": "Usage",
   "@settingsSpending": {
     "description": "Page of Settings and its title: how much of the model was used, and the limits."
-  },
-  "settingsWhalesHeading": "What Whales Can Use",
-  "@settingsWhalesHeading": {
-    "description": "Heading over the pages below it in Settings."
   },
   "settingsSkills": "Skills",
   "@settingsSkills": {
@@ -1279,21 +1271,13 @@
   "@noticesNeedsYou": {
     "description": "Switch."
   },
-  "noticesNeedsYouDetail": "To approve, answer or check something. With this off, it just keeps waiting",
+  "noticesNeedsYouDetail": "It needs your approval or an answer, didn’t get done, or stopped at the limit",
   "@noticesNeedsYouDetail": {
-    "description": "Below that switch."
+    "description": "Below that switch. It covers all of these."
   },
   "noticesTaskDone": "A background task is done",
   "@noticesTaskDone": {
     "description": "Switch."
-  },
-  "noticesTaskFailed": "A background task didn’t work out",
-  "@noticesTaskFailed": {
-    "description": "Switch."
-  },
-  "noticesTaskFailedDetail": "It stopped halfway or something went wrong",
-  "@noticesTaskFailedDetail": {
-    "description": "Below that switch."
   },
   "noticesRoutineDone": "A routine has run",
   "@noticesRoutineDone": {
@@ -1303,29 +1287,17 @@
   "@noticesRoutineDoneDetail": {
     "description": "Below that switch."
   },
-  "noticesOverLimit": "Work stopped at a limit",
-  "@noticesOverLimit": {
-    "description": "Switch."
-  },
-  "noticesOverLimitDetail": "Whales working on their own used up what you allow, so the work is on hold",
-  "@noticesOverLimitDetail": {
-    "description": "Below that switch."
-  },
   "noticesBlocked": "macOS isn’t letting mywhale notify you",
   "@noticesBlocked": {
     "description": "Shown when notifications are denied in System Settings."
   },
-  "noticesBlockedDetail": "You won’t hear about anything while the window is out of sight. Allow it in System Settings, and this goes away after the first notification.",
+  "noticesBlockedDetail": "Allow it in System Settings. This goes away after the first notification.",
   "@noticesBlockedDetail": {
     "description": "Below that line."
   },
   "noticesOpenSystem": "Open System Settings",
   "@noticesOpenSystem": {
     "description": "Button."
-  },
-  "noticesNotShowing": "Off in macOS",
-  "@noticesNotShowing": {
-    "description": "A few words beside Notifications in the sidebar of Settings, when macOS does not let mywhale notify."
   },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
@@ -1347,10 +1319,6 @@
   "spendingToday": "Working on Their Own Today",
   "@spendingToday": {
     "description": "Heading over what whales used today while nobody was talking to them."
-  },
-  "spendingTodayDetail": "Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek Harness.",
-  "@spendingTodayDetail": {
-    "description": "Below that heading."
   },
   "spendingShareOfLimit": "{share} of the limit used",
   "@spendingShareOfLimit": {
@@ -1394,19 +1362,6 @@
   "@spendingAtLimit": {
     "description": "Below the meter; the button “Raise Limit” follows on the same line."
   },
-  "spendingRaise": "Raise Limit",
-  "@spendingRaise": {
-    "description": "Button after that line. Moves the cursor to the field of the daily limit."
-  },
-  "spendingAll": "{count, plural, one {Show All #} other {Show All #}}",
-  "@spendingAll": {
-    "description": "Row that unfolds the list of what the usage went to.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "spendingInChat": "In its chat",
   "@spendingInChat": {
     "description": "Under a whale whose usage was not for a task."
@@ -1432,25 +1387,13 @@
       }
     }
   },
-  "spendingLimits": "Limits for Working on Their Own",
-  "@spendingLimits": {
-    "description": "Heading over the three limits."
-  },
-  "spendingLimitsDetail": "At a limit, a whale finishes the step it’s on and stops. Background tasks already under way keep the limit they started with.",
+  "spendingLimitsDetail": "At the limit, whales finish the step they’re on and stop. Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek Harness.",
   "@spendingLimitsDetail": {
-    "description": "Below that heading."
+    "description": "Below that row."
   },
-  "spendingLimitDay": "All whales together, per day",
+  "spendingLimitDay": "Most per day",
   "@spendingLimitDay": {
-    "description": "Row with a field for a number."
-  },
-  "spendingLimitTask": "One background task",
-  "@spendingLimitTask": {
-    "description": "Row with a field for a number."
-  },
-  "spendingLimitRun": "One run of a routine",
-  "@spendingLimitRun": {
-    "description": "Row with a field for a number."
+    "description": "A row with a menu: the most all whales together spend in a day while nobody watches."
   },
   "spendingNotEnough": "Going by the past week, not enough for one background task",
   "@spendingNotEnough": {
@@ -1464,54 +1407,6 @@
         "type": "int"
       }
     }
-  },
-  "spendingTooLow": "Going by the past week, it would often stop halfway",
-  "@spendingTooLow": {
-    "description": "Under the limit of a task or a run."
-  },
-  "spendingUsualTask": "In the past week, a background task used {share} of this on average",
-  "@spendingUsualTask": {
-    "description": "Under the limit of a task. share is a percentage.",
-    "placeholders": {
-      "share": {
-        "type": "String"
-      }
-    }
-  },
-  "spendingUsualRun": "In the past week, a run used {share} of this on average",
-  "@spendingUsualRun": {
-    "description": "Under the limit of a run. share is a percentage.",
-    "placeholders": {
-      "share": {
-        "type": "String"
-      }
-    }
-  },
-  "spendingWrong": "Enter a number above 0. Until then the limit stays at {tokens}.",
-  "@spendingWrong": {
-    "description": "Under a field with something else in it.",
-    "placeholders": {
-      "tokens": {
-        "type": "String"
-      }
-    }
-  },
-  "spendingField": "{title}, in million tokens",
-  "@spendingField": {
-    "description": "VoiceOver name of the field. The unit differs: Chinese counts in tens of thousands, English in millions.",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "spendingUnit": "million tokens",
-  "@spendingUnit": {
-    "description": "After the field. The number typed counts tens of thousands in Chinese and millions in English, see spendingUnitSize."
-  },
-  "spendingUnitSize": "1000000",
-  "@spendingUnitSize": {
-    "description": "Never shown: how many tokens a 1 in the field stands for, in digits. Must match spendingUnit."
   },
   "spendingPlaceTask": "The work itself",
   "@spendingPlaceTask": {
@@ -2268,6 +2163,10 @@
   "@foldersAdd": {
     "description": "Button."
   },
+  "foldersDetail": "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first.",
+  "@foldersDetail": {
+    "description": "Below the list of folders."
+  },
   "foldersNotAdded": "Couldn’t add “{name}”",
   "@foldersNotAdded": {
     "description": "Title of the message shown when a folder could not be added.",
@@ -2294,21 +2193,9 @@
   "@foldersNotReturned": {
     "description": "Title of the message shown when undoing failed."
   },
-  "foldersAll": "Every whale can change the folders you add",
-  "@foldersAll": {
-    "description": "Something to know, at the top of the page."
-  },
-  "foldersAllMore": "They can create, change and delete files there without asking each time. For anything else, they ask first.",
-  "@foldersAllMore": {
-    "description": "Below that line."
-  },
-  "foldersList": "Folders They Can Change",
+  "foldersList": "Folders Whales Can Change",
   "@foldersList": {
     "description": "Heading over the folders."
-  },
-  "foldersRemove": "Remove",
-  "@foldersRemove": {
-    "description": "Button beside a folder. The folder itself stays where it is."
   },
   "foldersRemoveNamed": "Remove {name}",
   "@foldersRemoveNamed": {
@@ -2319,10 +2206,6 @@
       }
     }
   },
-  "foldersNone": "No folders yet",
-  "@foldersNone": {
-    "description": "On the empty page."
-  },
   "foldersNoneDetail": "For now, whales can only change their own. You can also drop a folder here.",
   "@foldersNoneDetail": {
     "description": "Below that title."
@@ -2331,7 +2214,7 @@
   "@foldersDrop": {
     "description": "Shown while a folder is dragged over the page."
   },
-  "foldersThroughOne": "Added when you gave it to {name}. Deleting {name} removes it too.",
+  "foldersThroughOne": "Added for {name}. Goes when {name} is deleted.",
   "@foldersThroughOne": {
     "description": "Under a folder.",
     "placeholders": {
@@ -4510,11 +4393,11 @@
   "@routineMost": {
     "description": "Row on the page of a routine."
   },
-  "routineAsSet": "From Settings",
+  "routineAsSet": "Usual limit",
   "@routineAsSet": {
-    "description": "Beside that row: the limit is the general one."
+    "description": "Beside that row: the routine has no limit of its own."
   },
-  "routineAsSetWith": "From Settings, {tokens}",
+  "routineAsSetWith": "Usual limit, {tokens}",
   "@routineAsSetWith": {
     "description": "Choice in a menu of limits.",
     "placeholders": {
@@ -6204,7 +6087,7 @@
       }
     }
   },
-  "notifyTaskFailed": "{count, plural, one {# background task didn’t get done} other {# background tasks didn’t get done}}",
+  "notifyTaskFailed": "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}",
   "@notifyTaskFailed": {
     "description": "Several of several whales.",
     "placeholders": {

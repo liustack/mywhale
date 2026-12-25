@@ -43,6 +43,8 @@ type Window struct {
 	Connectors func(at connectors.At)
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
+	// Pane 是设置停在哪一页，关了应用再开还是它。
+	Pane *ui.Signal[Pane]
 
 	sv Services
 	// at 是左栏选中的那头鲸鱼，或者 inbox、fresh、nobody。whale 是最近看的那头鲸鱼。
@@ -124,7 +126,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	if !slices.Contains(theme.TextSizes, size) {
 		size = theme.SizeBody // 没选过，或者以后换了档
 	}
-	w.Text = ui.NewSignal(size)
+	w.Text, w.Pane = ui.NewSignal(size), ui.NewSignal(saved.Pane)
 	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(max(at, 0))
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(w.whale.Peek()), nil)
 	w.find = newFinder()

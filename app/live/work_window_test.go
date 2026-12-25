@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/routines"
-	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -121,7 +121,7 @@ func TestWindowStopsATask(t *testing.T) {
 func TestWindowTaskAtItsLimit(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
-		d.must(d.sv.Spending.SetLimits(spending.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
+		d.must(d.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
 		d.hands(id, "翻译", func(t *enginetest.Turn) {
 			t.Call("bash", `{"command":"sleep 99"}`)
 			t.Spend(2_000, 0, 2_000, 100_000)

@@ -2,7 +2,8 @@
 // 你在旁边的对话不限。
 package spending
 
-// Limits 是三道上限，到了就做完手上这一步停下。都要大于 0。
+// Limits 是三道上限，到了就做完手上这一步停下。设置里只定一天的，另外两道是应用定的，
+// 一件后台任务在它的卡片上放宽，例行任务在它自己的表单里改。
 type Limits struct {
 	Day  int64 // 全部鲸鱼一天加起来
 	Task int64 // 一件长活
@@ -28,7 +29,8 @@ type Today struct {
 // Purse 管着花费。
 type Purse interface {
 	Limits() (Limits, error)
-	SetLimits(l Limits) error
+	// SetDay 定一天最多花多少，要大于 0。
+	SetDay(n int64) error
 	Today() (Today, error)
 	Watch(fn func()) (stop func())
 }

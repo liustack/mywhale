@@ -242,22 +242,3 @@ func Busy(size float32) ui.Element {
 }
 
 const spokes = 8
-
-// Tile 是设置左栏的方块图标，照「系统设置」的：带颜色的圆角方块，里面一个白的实心符号。
-func Tile(symbol string, ground s.Color) ui.Element {
-	return ui.Box().Style(s.Size(theme.Pt(theme.Tile)), s.Shrink(0), s.Align(s.Center), s.Justify(s.Center)).AccessHidden(true).
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			corner := r.W * theme.TileCorner
-			shade, rim := theme.TileShade, theme.TileRim
-			p.Shadow(r, corner, shade.X, shade.Y, shade.Blur, shade.Spread, shade.Color)
-			p.FillGradient(r, ui.LinearGradient{From: ground.Mix(theme.OnMark, 0.08), To: ground.Mix(s.RGB(0, 0, 0), 0.02), Angle: 180}, corner)
-			p.InsetShadow(r, corner, rim.X, rim.Y, rim.Blur, rim.Spread, rim.Color)
-		}).
-		Children(func() {
-			sign, ok := theme.TileSigns[symbol]
-			if !ok {
-				sign = theme.TileSign
-			}
-			Icon(symbol, theme.Icon{Size: theme.Tile * sign, Weight: theme.TileWeight}, theme.OnMark)
-		})
-}

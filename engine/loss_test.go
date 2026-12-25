@@ -57,7 +57,6 @@ func TestAskingToDeleteSaysSoEverywhere(t *testing.T) {
 		check("a long task", lost("build"))
 		w.Must(w.Mute(ctx, engine.NotifyRoutineDone, true))
 		w.Must(w.Mute(ctx, engine.NotifyTaskDone, true))
-		w.Must(w.Mute(ctx, engine.NotifyTaskFailed, true))
 		makeRoutine(w, id, daily("清缓存"))
 		w.Dsh.PlayTask(id, does("bash", rm))
 		w.Sleep(24 * time.Hour)

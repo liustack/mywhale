@@ -13,11 +13,6 @@ import (
 // inks are mywhale's colors for the system's.
 var inks = map[string]s.Color{"red": theme.Bad, "orange": theme.Waiting, "green": theme.Good, "blue": theme.Unseen, "gray": theme.Secondary, "label": theme.Label}
 
-// tiles are the grounds of the tiles. Red and green are no tile's in mywhale,
-// and stand here to compare the drawing.
-var tiles = map[string]s.Color{"gray": theme.TileGray, "blue": theme.TileBlue, "indigo": theme.TileIndigo, "cyan": theme.TileCyan,
-	"red": s.Hex("#ff383c"), "green": s.Hex("#34c759")}
-
 // grades are the icons' sizes, by where they stand.
 var grades = map[string]theme.Icon{"row": theme.IconBar, "head": theme.IconHead, "push": theme.IconPush, "chevron": theme.IconTick, "hero": theme.IconHero}
 
@@ -29,8 +24,6 @@ func mark(c scene.Cell) {
 		kit.Dot(c.ID, func() kit.Tone { return tone }, func() bool { return false })
 	case "spin":
 		kit.Busy(c.Size)
-	case "tile":
-		kit.Tile(c.Symbol, tiles[c.Ink])
 	case "grade":
 		ink := theme.Label
 		if c.State == "chevron" || c.State == "hero" {

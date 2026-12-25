@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,7 +13,6 @@ import (
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/routines"
-	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/locales"
@@ -53,7 +53,7 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 	r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
 	_, err := r.sv.Routines.Create(blue, routines.Spec{Title: "Morning", Prompt: "Look", Timezone: "UTC", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 	r.must(err)
-	r.must(r.sv.Spending.SetLimits(spending.Limits{Day: 1_000_000, Task: 100, Run: 100}))
+	r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 100, Run: 100}))
 	r.StartTask(blue, "Dig", func(t *enginetest.Turn) {
 		t.Spend(200, 0, 1, 100_000)
 		t.Pause(time.Second)

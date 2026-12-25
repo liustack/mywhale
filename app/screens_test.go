@@ -12,10 +12,13 @@ import (
 )
 
 // screen 是应用里的一屏，怎么走到那里。数注意力和出图都走这一份清单，多了一屏就加在这里。
+// none 是没有左边那一列的窗口。
+const none float32 = -1
+
 type screen struct {
 	name  string
 	whale int64   // 是哪头鲸鱼的，0 是不只一头
-	side  float32 // 左边那一列多宽，不是主窗口的才写
+	side  float32 // 左边那一列多宽，不是主窗口的才写，没有那一列是 none
 	// own 是这一屏自己带着一件要你看的事：正在问「真的要删吗」，或者东西被传了出去。
 	own bool
 	// due 是自己另造了一份数据的那几屏，里面有几件要你定的事。
@@ -94,7 +97,7 @@ func screens(tall bool) []screen {
 	}
 
 	page := func(name string, at app.Pane, own bool, steps ...string) {
-		out = append(out, screen{name: "设置：" + name, side: theme.SettingsSide, own: own, show: func(t testing.TB, w *fake.World) *ui.Tester {
+		out = append(out, screen{name: "设置：" + name, side: none, own: own, show: func(t testing.TB, w *fake.World) *ui.Tester {
 			d := prefs(t, prefsSetup{still: true, pane: at, world: w, h: high})
 			for _, s := range steps {
 				if err := d.Click(s); err != nil {
@@ -103,13 +106,12 @@ func screens(tall bool) []screen {
 				d.Advance(settle)
 			}
 			if !tall {
-				d.fitted(theme.SettingsHeight)
+				d.fitted()
 			}
 			return d.Tester
 		}})
 	}
 	page("通用", app.PaneGeneral, false)
-	page("通知", app.PaneNotices, false)
 	page("花费", app.PaneSpending, false)
 	library := func(name string, open func(t testing.TB, o prefsSetup) *drawer, own bool, pick string, steps ...string) {
 		out = append(out, screen{name: name, side: theme.LibrarySide, own: own, odd: pick == "账本", show: func(t testing.TB, w *fake.World) *ui.Tester {

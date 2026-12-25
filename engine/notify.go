@@ -13,19 +13,31 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
-// NotificationKind is a sort of notification, which the user can mute.
+// NotificationKind is a sort of notification.
 type NotificationKind string
 
 const (
 	NotifyNeedsYou    NotificationKind = "needs_you"    // something waits for the user
 	NotifyTaskDone    NotificationKind = "task_done"    // a long task was closed as done
 	NotifyTaskFailed  NotificationKind = "task_failed"  // or did not get there
-	NotifyRoutineDone NotificationKind = "routine_done" // a run of a routine has ended
+	NotifyRoutineDone NotificationKind = "routine_done" // a run of a routine was closed as done
 	NotifyOverLimit   NotificationKind = "over_limit"   // work was stopped at a limit
 )
 
-// NotificationKinds are all there are, in the order to show them.
-var NotificationKinds = []NotificationKind{NotifyNeedsYou, NotifyTaskDone, NotifyTaskFailed, NotifyRoutineDone, NotifyOverLimit}
+// NotificationSwitches are the kinds the user can mute, in the order to show
+// them. The others go with one of them.
+var NotificationSwitches = []NotificationKind{NotifyNeedsYou, NotifyTaskDone, NotifyRoutineDone}
+
+// under gives the switch a kind goes with. What failed and what stopped at a
+// limit wait for the user as much as a question does: nothing goes on until
+// they look.
+func (k NotificationKind) under() NotificationKind {
+	switch k {
+	case NotifyTaskFailed, NotifyOverLimit:
+		return NotifyNeedsYou
+	}
+	return k
+}
 
 // Notification is what the system shows outside the window.
 type Notification struct {
@@ -62,14 +74,15 @@ const (
 	notifyPause = time.Minute
 )
 
-// ErrNotificationKind refuses a sort there is not.
-var ErrNotificationKind = errors.New("engine: unknown kind of notification")
+// ErrNotificationKind refuses a kind that has no switch.
+var ErrNotificationKind = errors.New("engine: no switch for this kind of notification")
 
 const settingMuted = "muted"
 
-// Mute keeps notifications of a sort from being shown, or lets them again.
+// Mute keeps the notifications under one of the NotificationSwitches from
+// being shown, or lets them again.
 func (e *Engine) Mute(ctx context.Context, kind NotificationKind, on bool) error {
-	if !slices.Contains(NotificationKinds, kind) {
+	if !slices.Contains(NotificationSwitches, kind) {
 		return ErrNotificationKind
 	}
 	e.settingMu.Lock()
@@ -160,7 +173,7 @@ func (n *notifications) show(kind NotificationKind) {
 		fail(err)
 		return
 	}
-	if slices.Contains(muted, kind) {
+	if slices.Contains(muted, kind.under()) {
 		return
 	}
 	whales := map[int64]bool{}
@@ -236,16 +249,16 @@ func (c *conversation) needsUser(r approval.Request, message int64) {
 // parting tells how a long task ended, unless the user ended it, or closed
 // the application on it.
 func parting(k task.Task, why *Notice) (NotificationKind, bool) {
-	run := k.Origin.RoutineRunID != 0
+	done := k.Phase == task.Verified || k.Phase == task.Claimed
 	switch {
 	case why != nil && why.Kind == NoticeOverLimit:
 		return NotifyOverLimit, true
 	case k.Phase == task.Stopped, why != nil && why.Kind == NoticeQuit:
 		return "", false
-	case run:
+	case !done:
+		return NotifyTaskFailed, true
+	case k.Origin.RoutineRunID != 0:
 		return NotifyRoutineDone, true
-	case k.Phase == task.Verified, k.Phase == task.Claimed:
-		return NotifyTaskDone, true
 	}
-	return NotifyTaskFailed, true
+	return NotifyTaskDone, true
 }

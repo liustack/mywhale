@@ -76,6 +76,14 @@ func controls() []control {
 			name := func(w string) func() string { return func() string { return w } }
 			return kit.Tabs(ui.NewSignal(0), "设置", name("通用"), []kit.TabItem{{Icon: "gearshape", Name: name("通用")}, {Icon: "folder", Name: name("文件夹")}})
 		})},
+		{name: "Setting", draw: button(func() ui.Element {
+			return boxed(func() {
+				kit.Setting("多久", func() string { return "" }, func() { kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {}) })
+			})
+		})},
+		{name: "Unfold", draw: button(func() ui.Element {
+			return boxed(func() { kit.Unfold(ui.NewSignal(false), "逐个设置", do) })
+		})},
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
 		{name: "EntryButton", draw: button(func() ui.Element {
@@ -112,7 +120,6 @@ func controls() []control {
 		{name: "Meter", inert: true, draw: button(func() ui.Element { return kit.Meter(func() float64 { return 0.6 }) })},
 		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
-		{name: "Tile", inert: true, draw: button(func() ui.Element { return kit.Tile("gear", theme.TileGray) })},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {

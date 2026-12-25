@@ -248,17 +248,17 @@ func TestRoutineStoppedAtItsLimit(t *testing.T) {
 	}
 }
 
-// 上限写出数来，不止说照设置里的，表单里还换算成够做几件。
+// 上限写出数来，不止说平常的上限，表单里还换算成够做几件。
 func TestUsualLimitIsSpelledOut(t *testing.T) {
 	b := &book{}
 	tt, d := stand(t, b, fake.Main, 952, nil)
-	if !tt.HasText("照设置里的") || tt.HasText("万 token") {
+	if !tt.HasText("平常的上限") || tt.HasText("万 token") {
 		t.Errorf("不知道设置里是多少的时候：%q", tt.Texts())
 	}
 	d.Usual, d.Typical = func() int64 { return 2_000_000 }, func() int64 { return 400_000 }
 	d.EditOf(fake.Main, 952)
 	tt.Advance(time.Second)
-	if !tt.HasText("照设置里的，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个后台任务") {
+	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个后台任务") {
 		t.Errorf("没写出数，也没换算：%q", tt.Texts())
 	}
 	choose(t, tt, "一次最多", "20 万 token")

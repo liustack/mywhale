@@ -9,21 +9,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 设置窗口和里面填表的小窗口用的组件。尺寸照系统的分组表单：行 36 和 52，组圆角 12，
+// 设置、技能、连接器几个窗口，和填表的小窗口用的组件。尺寸照系统的分组表单：行 36 和 52，组圆角 12，
 // 组标题 13 半粗，组底下的说明 11。
-
-// Page 是设置窗口里的一页。能往里再走一层的，Back 退回来，Deep 报告这会儿在不在里面。
-type Page struct {
-	Title  func() string
-	Deep   func() bool
-	Back   func()
-	Action func() // 工具栏右端，没有就是 nil
-	Body   func()
-	// Follow 在窗口开着时听着数据的变化，不管看的是不是这一页。没有要听的就是 nil。
-	Follow func()
-	// Trouble 用两三个字说这一页里有什么没好，好好的就是空的。没有这一说的就是 nil。
-	Trouble func() string
-}
 
 // Beat 让直接从接口读的地方跟着数据变：读之前 Heed 一下，数据一变就重读。
 type Beat struct{ n *ui.Signal[int] }
@@ -114,20 +101,21 @@ func Switch(get func() bool, label string, set func(on bool) error) ui.Element {
 	})
 }
 
-// SwitchRow 是一行一个开关。under 是名字底下的一句，空着就没有。
-func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
-	h := theme.Row
-	if under != "" {
-		h = theme.RowTall
-	}
-	Still(h, func() {
+// Setting 是设置里的一行：左边名字，底下一句小字，右边一个控件。under 是空的就没有那一句。
+func Setting(title string, under func() string, right func()) {
+	Still(theme.Row, func() {
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
-			if under != "" {
-				ui.Text(under).Style(theme.Note, s.LineHeight(theme.LeadPassage))
-			}
+			ui.Show(func() bool { return under() != "" }, func() {
+				ui.Text(under).Style(theme.Note, theme.Figures, s.LineHeight(theme.LeadPassage))
+			})
 		})
-		Switch(get, title, set)
+		ui.Row().Style(s.AlignSelf(s.Center), s.Shrink(0)).Children(right)
 	})
+}
+
+// SwitchRow 是右边放一个开关的 Setting。
+func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
+	Setting(title, func() string { return under }, func() { Switch(get, title, set) })
 }
 
 // Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。

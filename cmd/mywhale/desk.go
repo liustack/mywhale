@@ -141,7 +141,8 @@ func (d *desk) bind(k ui.KeyShortcut) error {
 	return nil
 }
 
-// openSettings 打开设置，翻到 at 那一页，空的是上次那一页。只能拉高，不能拉宽。
+// openSettings 打开设置，翻到 at 那一页，空的是上次那一页。大小由里面的东西定，拉不动。
+// 先不显示，头一帧量好了多高再出来，不当着人的面变大小。
 func (d *desk) openSettings(at app.Pane) {
 	if d.prefs == nil {
 		d.prefs = d.newPrefs()
@@ -156,19 +157,20 @@ func (d *desk) openSettings(at app.Pane) {
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
 	d.prefs.Language.Set(language())
 	d.prefs.Go(at)
-	wide := int(theme.SettingsWide(d.model.Text.Peek()))
-	d.settings = mygo.NewWindow(mygo.WindowOptions{
-		Title: d.prefs.Name(), Width: wide, Height: int(theme.SettingsHeight),
-		MinWidth: wide, MaxWidth: wide, MinHeight: int(theme.SettingsLeast),
-		TitleBarStyle: mygo.TitleBarHiddenInset, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title: d.prefs.Name(), Width: int(theme.SettingsWide(d.model.Text.Peek())), Height: int(theme.SettingsWidth), Hidden: true,
+		TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: theme.TabLightsX, Y: theme.TabLightsY},
+		DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 		Content: ui.View(d.prefs.View),
 	})
-	d.settings.OnClosed(func() { d.settings = nil })
+	d.settings = w
+	w.OnReadyToShow(func() { w.Center(); w.Show() })
+	w.OnClosed(func() { d.settings = nil; d.keep() }) // 停在哪一页也记下来
 }
 
 // newPrefs 做设置窗口里的东西。它一直留着，窗口关了再开，写到一半的还在。
 func (d *desk) newPrefs() *app.Settings {
-	v := app.NewSettings(d.sv)
+	v := app.NewSettings(d.sv, d.model.Pane)
 	v.Summon, v.Login, v.Text, v.Updates = ui.NewSignal(d.model.Summon()), ui.NewSignal(mygo.App.OpenAtLogin()), d.model.Text, d.model.Updates()
 	v.SetSummon = func(k ui.KeyShortcut) error {
 		if err := d.bind(k); err != nil {
@@ -262,23 +264,18 @@ func language() string {
 	return i18n.Match([]string{chosen}, mygo.App.Languages())
 }
 
-// fit 改设置窗口的宽，右边挪 right，不出屏幕。先松开挡路的那道限制再改，免得中间闪一下。
-func (d *desk) fit(width, right float32) {
-	w := d.settings
-	if w == nil {
-		return
+// fit 让设置窗口跟着里面的东西变大小。
+func (d *desk) fit(width, height float32) {
+	if w := d.settings; w != nil {
+		was := w.Bounds()
+		w.SetBounds(placed(was, width, height, mygo.Screen.DisplayMatching(was).WorkArea))
 	}
-	b := w.Bounds()
-	area := mygo.Screen.DisplayMatching(b).WorkArea
-	edge, was := b.X+b.Width+int(math.Round(float64(right))), b.Width
-	b.Width = min(int(width), area.Width)
-	b.X = max(min(edge, area.X+area.Width)-b.Width, area.X)
-	least, most := func() { w.SetMinimumSize(b.Width, int(theme.SettingsLeast)) }, func() { w.SetMaximumSize(b.Width, 0) }
-	first, last := least, most
-	if b.Width > was {
-		first, last = most, least
-	}
-	first()
-	w.SetBounds(b)
-	last()
+}
+
+// placed 是窗口换了大小以后摆在哪：左上角不动，底下或右边放不下就往里挪，再大也不出 area。
+func placed(was mygo.Rectangle, width, height float32, area mygo.Rectangle) mygo.Rectangle {
+	b := mygo.Rectangle{Width: min(int(math.Ceil(float64(width))), area.Width), Height: min(int(math.Ceil(float64(height))), area.Height)}
+	b.X = max(min(was.X, area.X+area.Width-b.Width), area.X)
+	b.Y = max(min(was.Y, area.Y+area.Height-b.Height), area.Y)
+	return b
 }

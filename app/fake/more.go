@@ -67,9 +67,9 @@ func (p purse) Limits() (spending.Limits, error) {
 	return p.w.limits, nil
 }
 
-func (p purse) SetLimits(l spending.Limits) error {
+func (p purse) SetDay(n int64) error {
 	p.w.mu.Lock()
-	p.w.limits = l
+	p.w.limits.Day = n
 	p.w.mu.Unlock()
 	p.w.changed()
 	return nil

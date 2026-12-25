@@ -26,15 +26,15 @@ const (
 // Limits are caps in tokens, input and output together. Reaching one stops the
 // work after the step under way. A chat the user is in has none.
 type Limits struct {
-	Day  int64 `json:"day"`  // of all whales in a day, with nobody watching
-	Task int64 `json:"task"` // of a long task that has no lower one of its own
-	Run  int64 `json:"run"`  // of one run of a routine, likewise
+	Day  int64 `json:"day"`            // of all whales in a day, with nobody watching
+	Task int64 `json:"task,omitempty"` // of a long task that has no lower one of its own
+	Run  int64 `json:"run,omitempty"`  // of one run of a routine, likewise
 }
 
 // Settings are what the user has set for all whales.
 type Settings struct {
 	Limits Limits
-	Muted  []NotificationKind // see Mute
+	Muted  []NotificationKind // some of the NotificationSwitches, see Mute
 }
 
 // ErrLimits refuses to have whales work unwatched without a limit.
@@ -80,9 +80,10 @@ func (e *Engine) Settings(ctx context.Context) (s Settings, err error) {
 }
 
 // SetLimits changes the limits. They count from the next step on, also for
-// what is under way, except that a long task keeps the one it began with.
+// what is under way, except that a long task keeps the one it began with. Task
+// and Run at 0 are the defaults, whatever was set before.
 func (e *Engine) SetLimits(ctx context.Context, l Limits) error {
-	if l.Day <= 0 || l.Task <= 0 || l.Run <= 0 {
+	if l.Day <= 0 || l.Task < 0 || l.Run < 0 {
 		return ErrLimits
 	}
 	return e.store.set(ctx, settingLimits, l)

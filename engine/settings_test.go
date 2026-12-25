@@ -31,9 +31,21 @@ func TestLimitsHaveDefaultsAndOutliveARestart(t *testing.T) {
 	})
 }
 
+// The user sets one for the day. The others stay what they begin with, also
+// when a later version begins with others.
+func TestALimitThatIsNotSetStaysTheDefault(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1000, Task: 500, Run: 300}))
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 7000}))
+		if got, want := settings(t, w).Limits, (engine.Limits{Day: 7000, Task: 5_000_000, Run: 2_000_000}); got != want {
+			t.Errorf("limits are %+v, want %+v", got, want)
+		}
+	})
+}
+
 func TestThereIsNoRunningWithoutALimit(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		for _, l := range []engine.Limits{{Day: 0, Task: 1, Run: 1}, {Day: 1, Task: -1, Run: 1}, {Day: 1, Task: 1}} {
+		for _, l := range []engine.Limits{{Task: 1, Run: 1}, {Day: -1}, {Day: 1, Task: -1}, {Day: 1, Run: -1}} {
 			if err := w.SetLimits(ctx, l); !errors.Is(err, engine.ErrLimits) {
 				t.Errorf("SetLimits(%+v): %v", l, err)
 			}

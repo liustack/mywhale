@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -199,7 +200,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
 		v, b := r.watch(id, 100), r.board(id)
-		r.must(r.sv.Spending.SetLimits(spending.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
+		r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 1_000, Run: 1_000}))
 		k := r.StartTask(id, "翻译", func(t *enginetest.Turn) {
 			t.Call("bash", `{"command":"sleep 99"}`)
 			t.Spend(2_000, 0, 2_000, 100_000)
@@ -469,8 +470,12 @@ func TestLimitsAndNotices(t *testing.T) {
 		if l != (spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}) {
 			t.Errorf("默认上限是 %+v", l)
 		}
-		if err := r.sv.Spending.SetLimits(spending.Limits{Day: 1}); err == nil || err.Error() != "上限要大于 0" {
+		if err := r.sv.Spending.SetDay(0); err == nil || err.Error() != "上限要大于 0" {
 			t.Errorf("0 也行：%v", err)
+		}
+		r.must(r.sv.Spending.SetDay(50_000_000))
+		if l, err := r.sv.Spending.Limits(); err != nil || l != (spending.Limits{Day: 50_000_000, Task: 5_000_000, Run: 2_000_000}) {
+			t.Errorf("一天的改了，别的两道成了 %+v，%v", l, err)
 		}
 		// 你正看着它，不弹。看别处就弹。静音了也不弹。
 		ask := func() int {
@@ -498,9 +503,12 @@ func TestLimitsAndNotices(t *testing.T) {
 		if r.sv.Notices.Muted(notices.TaskDone) {
 			t.Error("放开了还静音")
 		}
+		if len(notices.Kinds) != len(engine.NotificationSwitches) {
+			t.Fatalf("界面有 %d 个开关，引擎有 %d 个", len(notices.Kinds), len(engine.NotificationSwitches))
+		}
 		for i, k := range notices.Kinds { // 两边各写一份，要对得上
-			if engine.NotificationKinds[i] != engine.NotificationKind(k) || notices.Words[k] == nil {
-				t.Errorf("第 %d 类是 %q，引擎说 %q", i, k, engine.NotificationKinds[i])
+			if engine.NotificationSwitches[i] != engine.NotificationKind(k) || notices.Words[k] == nil {
+				t.Errorf("第 %d 类是 %q，引擎说 %q", i, k, engine.NotificationSwitches[i])
 			}
 		}
 	})

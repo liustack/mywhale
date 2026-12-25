@@ -3691,22 +3691,6 @@ func (msgs Messages) SettingsGeneral() string {
 	return Catalog.Format(msgs.locale, "settingsGeneral", nil)
 }
 
-// SettingsNotices says "Notifications"
-// in the language the app shows.
-//
-// Page of Settings and its title.
-func SettingsNotices() string {
-	return Catalog.Say("settingsNotices", nil)
-}
-
-// SettingsNotices says "Notifications"
-// in the language of msgs.
-//
-// Page of Settings and its title.
-func (msgs Messages) SettingsNotices() string {
-	return Catalog.Format(msgs.locale, "settingsNotices", nil)
-}
-
 // SettingsSpending says "Usage"
 // in the language the app shows.
 //
@@ -3723,22 +3707,6 @@ func SettingsSpending() string {
 // limits.
 func (msgs Messages) SettingsSpending() string {
 	return Catalog.Format(msgs.locale, "settingsSpending", nil)
-}
-
-// SettingsWhalesHeading says "What Whales Can Use"
-// in the language the app shows.
-//
-// Heading over the pages below it in Settings.
-func SettingsWhalesHeading() string {
-	return Catalog.Say("settingsWhalesHeading", nil)
-}
-
-// SettingsWhalesHeading says "What Whales Can Use"
-// in the language of msgs.
-//
-// Heading over the pages below it in Settings.
-func (msgs Messages) SettingsWhalesHeading() string {
-	return Catalog.Format(msgs.locale, "settingsWhalesHeading", nil)
 }
 
 // SettingsSkills says "Skills"
@@ -4047,18 +4015,18 @@ func (msgs Messages) NoticesNeedsYou() string {
 	return Catalog.Format(msgs.locale, "noticesNeedsYou", nil)
 }
 
-// NoticesNeedsYouDetail says "To approve, answer or check something. With this off, it just keeps waiting"
+// NoticesNeedsYouDetail says "It needs your approval or an answer, didn’t get done, or stopped at the limit"
 // in the language the app shows.
 //
-// Below that switch.
+// Below that switch. It covers all of these.
 func NoticesNeedsYouDetail() string {
 	return Catalog.Say("noticesNeedsYouDetail", nil)
 }
 
-// NoticesNeedsYouDetail says "To approve, answer or check something. With this off, it just keeps waiting"
+// NoticesNeedsYouDetail says "It needs your approval or an answer, didn’t get done, or stopped at the limit"
 // in the language of msgs.
 //
-// Below that switch.
+// Below that switch. It covers all of these.
 func (msgs Messages) NoticesNeedsYouDetail() string {
 	return Catalog.Format(msgs.locale, "noticesNeedsYouDetail", nil)
 }
@@ -4077,38 +4045,6 @@ func NoticesTaskDone() string {
 // Switch.
 func (msgs Messages) NoticesTaskDone() string {
 	return Catalog.Format(msgs.locale, "noticesTaskDone", nil)
-}
-
-// NoticesTaskFailed says "A background task didn’t work out"
-// in the language the app shows.
-//
-// Switch.
-func NoticesTaskFailed() string {
-	return Catalog.Say("noticesTaskFailed", nil)
-}
-
-// NoticesTaskFailed says "A background task didn’t work out"
-// in the language of msgs.
-//
-// Switch.
-func (msgs Messages) NoticesTaskFailed() string {
-	return Catalog.Format(msgs.locale, "noticesTaskFailed", nil)
-}
-
-// NoticesTaskFailedDetail says "It stopped halfway or something went wrong"
-// in the language the app shows.
-//
-// Below that switch.
-func NoticesTaskFailedDetail() string {
-	return Catalog.Say("noticesTaskFailedDetail", nil)
-}
-
-// NoticesTaskFailedDetail says "It stopped halfway or something went wrong"
-// in the language of msgs.
-//
-// Below that switch.
-func (msgs Messages) NoticesTaskFailedDetail() string {
-	return Catalog.Format(msgs.locale, "noticesTaskFailedDetail", nil)
 }
 
 // NoticesRoutineDone says "A routine has run"
@@ -4143,38 +4079,6 @@ func (msgs Messages) NoticesRoutineDoneDetail() string {
 	return Catalog.Format(msgs.locale, "noticesRoutineDoneDetail", nil)
 }
 
-// NoticesOverLimit says "Work stopped at a limit"
-// in the language the app shows.
-//
-// Switch.
-func NoticesOverLimit() string {
-	return Catalog.Say("noticesOverLimit", nil)
-}
-
-// NoticesOverLimit says "Work stopped at a limit"
-// in the language of msgs.
-//
-// Switch.
-func (msgs Messages) NoticesOverLimit() string {
-	return Catalog.Format(msgs.locale, "noticesOverLimit", nil)
-}
-
-// NoticesOverLimitDetail says "Whales working on their own used up what you allow, so the work is on hold"
-// in the language the app shows.
-//
-// Below that switch.
-func NoticesOverLimitDetail() string {
-	return Catalog.Say("noticesOverLimitDetail", nil)
-}
-
-// NoticesOverLimitDetail says "Whales working on their own used up what you allow, so the work is on hold"
-// in the language of msgs.
-//
-// Below that switch.
-func (msgs Messages) NoticesOverLimitDetail() string {
-	return Catalog.Format(msgs.locale, "noticesOverLimitDetail", nil)
-}
-
 // NoticesBlocked says "macOS isn’t letting mywhale notify you"
 // in the language the app shows.
 //
@@ -4191,7 +4095,7 @@ func (msgs Messages) NoticesBlocked() string {
 	return Catalog.Format(msgs.locale, "noticesBlocked", nil)
 }
 
-// NoticesBlockedDetail says "You won’t hear about anything while the window is out of sight. Allow it in System Settings, and this goes away aft…"
+// NoticesBlockedDetail says "Allow it in System Settings. This goes away after the first notification."
 // in the language the app shows.
 //
 // Below that line.
@@ -4199,7 +4103,7 @@ func NoticesBlockedDetail() string {
 	return Catalog.Say("noticesBlockedDetail", nil)
 }
 
-// NoticesBlockedDetail says "You won’t hear about anything while the window is out of sight. Allow it in System Settings, and this goes away aft…"
+// NoticesBlockedDetail says "Allow it in System Settings. This goes away after the first notification."
 // in the language of msgs.
 //
 // Below that line.
@@ -4221,24 +4125,6 @@ func NoticesOpenSystem() string {
 // Button.
 func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
-}
-
-// NoticesNotShowing says "Off in macOS"
-// in the language the app shows.
-//
-// A few words beside Notifications in the sidebar of Settings, when macOS
-// does not let mywhale notify.
-func NoticesNotShowing() string {
-	return Catalog.Say("noticesNotShowing", nil)
-}
-
-// NoticesNotShowing says "Off in macOS"
-// in the language of msgs.
-//
-// A few words beside Notifications in the sidebar of Settings, when macOS
-// does not let mywhale notify.
-func (msgs Messages) NoticesNotShowing() string {
-	return Catalog.Format(msgs.locale, "noticesNotShowing", nil)
 }
 
 // SpendingUnreadable says "Usage can’t be read"
@@ -4303,22 +4189,6 @@ func SpendingToday() string {
 // Heading over what whales used today while nobody was talking to them.
 func (msgs Messages) SpendingToday() string {
 	return Catalog.Format(msgs.locale, "spendingToday", nil)
-}
-
-// SpendingTodayDetail says "Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek H…"
-// in the language the app shows.
-//
-// Below that heading.
-func SpendingTodayDetail() string {
-	return Catalog.Say("spendingTodayDetail", nil)
-}
-
-// SpendingTodayDetail says "Chatting with them yourself doesn’t count and has no limit. It all comes out of the account signed in to DeepSeek H…"
-// in the language of msgs.
-//
-// Below that heading.
-func (msgs Messages) SpendingTodayDetail() string {
-	return Catalog.Format(msgs.locale, "spendingTodayDetail", nil)
 }
 
 // SpendingShareOfLimit says "{share} of the limit used"
@@ -4419,38 +4289,6 @@ func (msgs Messages) SpendingAtLimit() string {
 	return Catalog.Format(msgs.locale, "spendingAtLimit", nil)
 }
 
-// SpendingRaise says "Raise Limit"
-// in the language the app shows.
-//
-// Button after that line. Moves the cursor to the field of the daily limit.
-func SpendingRaise() string {
-	return Catalog.Say("spendingRaise", nil)
-}
-
-// SpendingRaise says "Raise Limit"
-// in the language of msgs.
-//
-// Button after that line. Moves the cursor to the field of the daily limit.
-func (msgs Messages) SpendingRaise() string {
-	return Catalog.Format(msgs.locale, "spendingRaise", nil)
-}
-
-// SpendingAll says "{count, plural, one {Show All #} other {Show All #}}"
-// in the language the app shows.
-//
-// Row that unfolds the list of what the usage went to.
-func SpendingAll(count int) string {
-	return Catalog.Say("spendingAll", map[string]any{"count": count})
-}
-
-// SpendingAll says "{count, plural, one {Show All #} other {Show All #}}"
-// in the language of msgs.
-//
-// Row that unfolds the list of what the usage went to.
-func (msgs Messages) SpendingAll(count int) string {
-	return Catalog.Format(msgs.locale, "spendingAll", map[string]any{"count": count})
-}
-
 // SpendingInChat says "In its chat"
 // in the language the app shows.
 //
@@ -4501,84 +4339,38 @@ func (msgs Messages) SpendingPartShare(share string) string {
 	return Catalog.Format(msgs.locale, "spendingPartShare", map[string]any{"share": share})
 }
 
-// SpendingLimits says "Limits for Working on Their Own"
+// SpendingLimitsDetail says "At the limit, whales finish the step they’re on and stop. Chatting with them yourself doesn’t count and has no li…"
 // in the language the app shows.
 //
-// Heading over the three limits.
-func SpendingLimits() string {
-	return Catalog.Say("spendingLimits", nil)
-}
-
-// SpendingLimits says "Limits for Working on Their Own"
-// in the language of msgs.
-//
-// Heading over the three limits.
-func (msgs Messages) SpendingLimits() string {
-	return Catalog.Format(msgs.locale, "spendingLimits", nil)
-}
-
-// SpendingLimitsDetail says "At a limit, a whale finishes the step it’s on and stops. Background tasks already under way keep the limit they sta…"
-// in the language the app shows.
-//
-// Below that heading.
+// Below that row.
 func SpendingLimitsDetail() string {
 	return Catalog.Say("spendingLimitsDetail", nil)
 }
 
-// SpendingLimitsDetail says "At a limit, a whale finishes the step it’s on and stops. Background tasks already under way keep the limit they sta…"
+// SpendingLimitsDetail says "At the limit, whales finish the step they’re on and stop. Chatting with them yourself doesn’t count and has no li…"
 // in the language of msgs.
 //
-// Below that heading.
+// Below that row.
 func (msgs Messages) SpendingLimitsDetail() string {
 	return Catalog.Format(msgs.locale, "spendingLimitsDetail", nil)
 }
 
-// SpendingLimitDay says "All whales together, per day"
+// SpendingLimitDay says "Most per day"
 // in the language the app shows.
 //
-// Row with a field for a number.
+// A row with a menu: the most all whales together spend in a day while
+// nobody watches.
 func SpendingLimitDay() string {
 	return Catalog.Say("spendingLimitDay", nil)
 }
 
-// SpendingLimitDay says "All whales together, per day"
+// SpendingLimitDay says "Most per day"
 // in the language of msgs.
 //
-// Row with a field for a number.
+// A row with a menu: the most all whales together spend in a day while
+// nobody watches.
 func (msgs Messages) SpendingLimitDay() string {
 	return Catalog.Format(msgs.locale, "spendingLimitDay", nil)
-}
-
-// SpendingLimitTask says "One background task"
-// in the language the app shows.
-//
-// Row with a field for a number.
-func SpendingLimitTask() string {
-	return Catalog.Say("spendingLimitTask", nil)
-}
-
-// SpendingLimitTask says "One background task"
-// in the language of msgs.
-//
-// Row with a field for a number.
-func (msgs Messages) SpendingLimitTask() string {
-	return Catalog.Format(msgs.locale, "spendingLimitTask", nil)
-}
-
-// SpendingLimitRun says "One run of a routine"
-// in the language the app shows.
-//
-// Row with a field for a number.
-func SpendingLimitRun() string {
-	return Catalog.Say("spendingLimitRun", nil)
-}
-
-// SpendingLimitRun says "One run of a routine"
-// in the language of msgs.
-//
-// Row with a field for a number.
-func (msgs Messages) SpendingLimitRun() string {
-	return Catalog.Format(msgs.locale, "spendingLimitRun", nil)
 }
 
 // SpendingNotEnough says "Going by the past week, not enough for one background task"
@@ -4611,124 +4403,6 @@ func SpendingEnough(count int) string {
 // Under the daily limit.
 func (msgs Messages) SpendingEnough(count int) string {
 	return Catalog.Format(msgs.locale, "spendingEnough", map[string]any{"count": count})
-}
-
-// SpendingTooLow says "Going by the past week, it would often stop halfway"
-// in the language the app shows.
-//
-// Under the limit of a task or a run.
-func SpendingTooLow() string {
-	return Catalog.Say("spendingTooLow", nil)
-}
-
-// SpendingTooLow says "Going by the past week, it would often stop halfway"
-// in the language of msgs.
-//
-// Under the limit of a task or a run.
-func (msgs Messages) SpendingTooLow() string {
-	return Catalog.Format(msgs.locale, "spendingTooLow", nil)
-}
-
-// SpendingUsualTask says "In the past week, a background task used {share} of this on average"
-// in the language the app shows.
-//
-// Under the limit of a task. share is a percentage.
-func SpendingUsualTask(share string) string {
-	return Catalog.Say("spendingUsualTask", map[string]any{"share": share})
-}
-
-// SpendingUsualTask says "In the past week, a background task used {share} of this on average"
-// in the language of msgs.
-//
-// Under the limit of a task. share is a percentage.
-func (msgs Messages) SpendingUsualTask(share string) string {
-	return Catalog.Format(msgs.locale, "spendingUsualTask", map[string]any{"share": share})
-}
-
-// SpendingUsualRun says "In the past week, a run used {share} of this on average"
-// in the language the app shows.
-//
-// Under the limit of a run. share is a percentage.
-func SpendingUsualRun(share string) string {
-	return Catalog.Say("spendingUsualRun", map[string]any{"share": share})
-}
-
-// SpendingUsualRun says "In the past week, a run used {share} of this on average"
-// in the language of msgs.
-//
-// Under the limit of a run. share is a percentage.
-func (msgs Messages) SpendingUsualRun(share string) string {
-	return Catalog.Format(msgs.locale, "spendingUsualRun", map[string]any{"share": share})
-}
-
-// SpendingWrong says "Enter a number above 0. Until then the limit stays at {tokens}."
-// in the language the app shows.
-//
-// Under a field with something else in it.
-func SpendingWrong(tokens string) string {
-	return Catalog.Say("spendingWrong", map[string]any{"tokens": tokens})
-}
-
-// SpendingWrong says "Enter a number above 0. Until then the limit stays at {tokens}."
-// in the language of msgs.
-//
-// Under a field with something else in it.
-func (msgs Messages) SpendingWrong(tokens string) string {
-	return Catalog.Format(msgs.locale, "spendingWrong", map[string]any{"tokens": tokens})
-}
-
-// SpendingField says "{title}, in million tokens"
-// in the language the app shows.
-//
-// VoiceOver name of the field. The unit differs: Chinese counts in tens of
-// thousands, English in millions.
-func SpendingField(title string) string {
-	return Catalog.Say("spendingField", map[string]any{"title": title})
-}
-
-// SpendingField says "{title}, in million tokens"
-// in the language of msgs.
-//
-// VoiceOver name of the field. The unit differs: Chinese counts in tens of
-// thousands, English in millions.
-func (msgs Messages) SpendingField(title string) string {
-	return Catalog.Format(msgs.locale, "spendingField", map[string]any{"title": title})
-}
-
-// SpendingUnit says "million tokens"
-// in the language the app shows.
-//
-// After the field. The number typed counts tens of thousands in Chinese and
-// millions in English, see spendingUnitSize.
-func SpendingUnit() string {
-	return Catalog.Say("spendingUnit", nil)
-}
-
-// SpendingUnit says "million tokens"
-// in the language of msgs.
-//
-// After the field. The number typed counts tens of thousands in Chinese and
-// millions in English, see spendingUnitSize.
-func (msgs Messages) SpendingUnit() string {
-	return Catalog.Format(msgs.locale, "spendingUnit", nil)
-}
-
-// SpendingUnitSize says "1000000"
-// in the language the app shows.
-//
-// Never shown: how many tokens a 1 in the field stands for, in digits. Must
-// match spendingUnit.
-func SpendingUnitSize() string {
-	return Catalog.Say("spendingUnitSize", nil)
-}
-
-// SpendingUnitSize says "1000000"
-// in the language of msgs.
-//
-// Never shown: how many tokens a 1 in the field stands for, in digits. Must
-// match spendingUnit.
-func (msgs Messages) SpendingUnitSize() string {
-	return Catalog.Format(msgs.locale, "spendingUnitSize", nil)
 }
 
 // SpendingPlaceTask says "The work itself"
@@ -7289,6 +6963,22 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
+// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// in the language the app shows.
+//
+// Below the list of folders.
+func FoldersDetail() string {
+	return Catalog.Say("foldersDetail", nil)
+}
+
+// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// in the language of msgs.
+//
+// Below the list of folders.
+func (msgs Messages) FoldersDetail() string {
+	return Catalog.Format(msgs.locale, "foldersDetail", nil)
+}
+
 // FoldersNotAdded says "Couldn’t add “{name}”"
 // in the language the app shows.
 //
@@ -7353,39 +7043,7 @@ func (msgs Messages) FoldersNotReturned() string {
 	return Catalog.Format(msgs.locale, "foldersNotReturned", nil)
 }
 
-// FoldersAll says "Every whale can change the folders you add"
-// in the language the app shows.
-//
-// Something to know, at the top of the page.
-func FoldersAll() string {
-	return Catalog.Say("foldersAll", nil)
-}
-
-// FoldersAll says "Every whale can change the folders you add"
-// in the language of msgs.
-//
-// Something to know, at the top of the page.
-func (msgs Messages) FoldersAll() string {
-	return Catalog.Format(msgs.locale, "foldersAll", nil)
-}
-
-// FoldersAllMore says "They can create, change and delete files there without asking each time. For anything else, they ask first."
-// in the language the app shows.
-//
-// Below that line.
-func FoldersAllMore() string {
-	return Catalog.Say("foldersAllMore", nil)
-}
-
-// FoldersAllMore says "They can create, change and delete files there without asking each time. For anything else, they ask first."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) FoldersAllMore() string {
-	return Catalog.Format(msgs.locale, "foldersAllMore", nil)
-}
-
-// FoldersList says "Folders They Can Change"
+// FoldersList says "Folders Whales Can Change"
 // in the language the app shows.
 //
 // Heading over the folders.
@@ -7393,28 +7051,12 @@ func FoldersList() string {
 	return Catalog.Say("foldersList", nil)
 }
 
-// FoldersList says "Folders They Can Change"
+// FoldersList says "Folders Whales Can Change"
 // in the language of msgs.
 //
 // Heading over the folders.
 func (msgs Messages) FoldersList() string {
 	return Catalog.Format(msgs.locale, "foldersList", nil)
-}
-
-// FoldersRemove says "Remove"
-// in the language the app shows.
-//
-// Button beside a folder. The folder itself stays where it is.
-func FoldersRemove() string {
-	return Catalog.Say("foldersRemove", nil)
-}
-
-// FoldersRemove says "Remove"
-// in the language of msgs.
-//
-// Button beside a folder. The folder itself stays where it is.
-func (msgs Messages) FoldersRemove() string {
-	return Catalog.Format(msgs.locale, "foldersRemove", nil)
 }
 
 // FoldersRemoveNamed says "Remove {name}"
@@ -7431,22 +7073,6 @@ func FoldersRemoveNamed(name string) string {
 // VoiceOver name of that button.
 func (msgs Messages) FoldersRemoveNamed(name string) string {
 	return Catalog.Format(msgs.locale, "foldersRemoveNamed", map[string]any{"name": name})
-}
-
-// FoldersNone says "No folders yet"
-// in the language the app shows.
-//
-// On the empty page.
-func FoldersNone() string {
-	return Catalog.Say("foldersNone", nil)
-}
-
-// FoldersNone says "No folders yet"
-// in the language of msgs.
-//
-// On the empty page.
-func (msgs Messages) FoldersNone() string {
-	return Catalog.Format(msgs.locale, "foldersNone", nil)
 }
 
 // FoldersNoneDetail says "For now, whales can only change their own. You can also drop a folder here."
@@ -7481,7 +7107,7 @@ func (msgs Messages) FoldersDrop() string {
 	return Catalog.Format(msgs.locale, "foldersDrop", nil)
 }
 
-// FoldersThroughOne says "Added when you gave it to {name}. Deleting {name} removes it too."
+// FoldersThroughOne says "Added for {name}. Goes when {name} is deleted."
 // in the language the app shows.
 //
 // Under a folder.
@@ -7489,7 +7115,7 @@ func FoldersThroughOne(name string) string {
 	return Catalog.Say("foldersThroughOne", map[string]any{"name": name})
 }
 
-// FoldersThroughOne says "Added when you gave it to {name}. Deleting {name} removes it too."
+// FoldersThroughOne says "Added for {name}. Goes when {name} is deleted."
 // in the language of msgs.
 //
 // Under a folder.
@@ -12953,23 +12579,23 @@ func (msgs Messages) RoutineMost() string {
 	return Catalog.Format(msgs.locale, "routineMost", nil)
 }
 
-// RoutineAsSet says "From Settings"
+// RoutineAsSet says "Usual limit"
 // in the language the app shows.
 //
-// Beside that row: the limit is the general one.
+// Beside that row: the routine has no limit of its own.
 func RoutineAsSet() string {
 	return Catalog.Say("routineAsSet", nil)
 }
 
-// RoutineAsSet says "From Settings"
+// RoutineAsSet says "Usual limit"
 // in the language of msgs.
 //
-// Beside that row: the limit is the general one.
+// Beside that row: the routine has no limit of its own.
 func (msgs Messages) RoutineAsSet() string {
 	return Catalog.Format(msgs.locale, "routineAsSet", nil)
 }
 
-// RoutineAsSetWith says "From Settings, {tokens}"
+// RoutineAsSetWith says "Usual limit, {tokens}"
 // in the language the app shows.
 //
 // Choice in a menu of limits.
@@ -12977,7 +12603,7 @@ func RoutineAsSetWith(tokens string) string {
 	return Catalog.Say("routineAsSetWith", map[string]any{"tokens": tokens})
 }
 
-// RoutineAsSetWith says "From Settings, {tokens}"
+// RoutineAsSetWith says "Usual limit, {tokens}"
 // in the language of msgs.
 //
 // Choice in a menu of limits.
@@ -17419,7 +17045,7 @@ func (msgs Messages) NotifyTaskDone(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# background task didn’t get done} other {# background tasks didn’t get done}}"
+// NotifyTaskFailed says "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -17427,7 +17053,7 @@ func NotifyTaskFailed(count int) string {
 	return Catalog.Say("notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# background task didn’t get done} other {# background tasks didn’t get done}}"
+// NotifyTaskFailed says "{count, plural, one {# task didn’t get done} other {# tasks didn’t get done}}"
 // in the language of msgs.
 //
 // Several of several whales.

@@ -201,8 +201,7 @@ func moving() Scene {
 }
 
 // marks are the signs of state and the icons: dots, the count in a sidebar,
-// symbols in each way of coloring them, the tiles of System Settings'
-// sidebar, and the spinner.
+// symbols in each way of coloring them, and the spinner.
 func marks() Scene {
 	s := Scene{Name: "marks", W: 640, H: 420, Quiet: true}
 	add := func(c Cell) { s.Cells = append(s.Cells, c) }
@@ -227,9 +226,6 @@ func marks() Scene {
 				X: 24 + float32(col)*40, Y: 88 + float32(row)*36, W: 32, H: 28})
 		}
 	}
-	for i, t := range Tiles {
-		add(Cell{ID: "tile-" + t.Pane, Kind: "tile", Text: t.System, Symbol: t.Symbol, Ink: t.Ink, X: 24 + float32(i)*40, Y: 168, W: 28, H: 28, Size: 20})
-	}
 	// A sidebar's rows, as wide as its list, 32 apart: the reference has one
 	// list, which stands where the rows are.
 	for i, r := range []struct{ id, state, text string }{{"plain", "", ""}, {"count", "count", "6"}, {"chosen", "chosen", "6"}} {
@@ -250,14 +246,3 @@ const (
 	SpinMini  float32 = 10
 	SpinSmall float32 = 16
 )
-
-// Tiles are tiles of System Settings, by the type of file whose icon each
-// is, with the symbol and the color mywhale would draw it with.
-var Tiles = []struct{ Pane, System, Symbol, Ink string }{
-	{"general", "com.apple.graphic-icon.gear", "gear", "gray"},
-	{"notifications", "com.apple.graphic-icon.notifications", "bell.badge.fill", "red"},
-	{"files", "com.apple.graphic-icon.file-sharing", "folder.fill", "cyan"},
-	{"focus", "com.apple.graphic-icon.focus", "moon.fill", "indigo"},
-	{"privacy", "com.apple.graphic-icon.privacy", "hand.raised.fill", "blue"},
-	{"energy", "com.apple.graphic-icon.energy", "bolt.fill", "green"},
-}

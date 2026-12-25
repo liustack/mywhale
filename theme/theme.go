@@ -152,7 +152,7 @@ const (
 	WindowHeight    float32 = 820
 	WindowMinWidth  float32 = 560
 	WindowMinHeight float32 = 420
-	SettingsWidth   float32 = 720
+	SettingsWidth   float32 = 480 // 高跟着那一页走
 
 	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收右栏，再收左栏。
 	SidebarWidth   float32 = 264
@@ -433,19 +433,14 @@ const (
 	AreaMiddle float32 = 92  // 四行字，写例行任务和技能的说明用
 )
 
-// 设置窗口。左边选哪一页，右边是那一页，里面的组宽 SettingsWidth - SettingsSide - 2*LG。
-// 宽只跟着文字大小走（SettingsWide），用户只能拉高，和「系统设置」一样。
+// 填表的小窗口和里面的格子。
 const (
-	SettingsHeight float32 = 620
-	SettingsLeast  float32 = 440
-	SettingsSide   float32 = 220
-	EditorWidth    float32 = 560 // 写技能、填连接器的小窗口
-	FormLabel      float32 = 76  // 小窗口里每一格前面的名字
-	AreaShort      float32 = 52  // 两行字
-	AreaTall       float32 = 200
-	NumberWidth    float32 = 80
-	SecretName     float32 = 148 // 密钥那几格里，名称占多宽
-	TidyHeight     float32 = 420 // 整理记录最高到哪，再长就滚
+	EditorWidth float32 = 560 // 写技能、填连接器的小窗口
+	FormLabel   float32 = 76  // 小窗口里每一格前面的名字
+	AreaShort   float32 = 52  // 两行字
+	AreaTall    float32 = 200
+	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
+	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
 )
 
 // 技能和连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。
@@ -460,7 +455,7 @@ const (
 // Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
 const Shrunk = 360 * time.Millisecond
 
-// PageTitle 是一页的标题：设置里的一页，右栏里推进来的一页。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
+// PageTitle 是一页的标题：技能和连接器窗口里的一个，右栏里推进来的一页。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
 var PageTitle = s.Of(s.FontSize(Pt(SizePage)), s.LineHeight(leadPage), s.FontWeight(s.Semibold), s.TextColor(Label))
 
 const (
@@ -471,7 +466,7 @@ const (
 // CapsuleLine 是胶囊里名字后面那句最宽到哪，再长就截断，不让一句话把胶囊撑成一条。
 const CapsuleLine float32 = 220
 
-// SettingsWide 是正文 text 号时设置窗口多宽，一行放得下的字和标准大小时一样多。
+// SettingsWide 是正文 text 号时设置窗口多宽，一行放得下的字和标准大小时一样多。用户拉不动它。
 func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody }
 
 // Parked 是列表里选中的一行，键盘在别处的时候。和窗口退到后面时是同一个灰。
@@ -490,6 +485,9 @@ const (
 	TabGap   float32 = 3
 	tabHigh  float32 = 48
 	tabUnder float32 = 8.5 // 标签底下离那根线
+
+	TabLightsX = 9 // 红绿灯左上角离窗口左上角
+	TabLightsY = 8
 )
 
 // TabHigh 是一颗标签多高。字大了只多出字长高的那一点，图标不变，和工具栏一样。

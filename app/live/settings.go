@@ -81,9 +81,9 @@ func (p purse) Limits() (spending.Limits, error) {
 	return spending.Limits(s.Limits), plain(reading(locales.ReadLimits, err))
 }
 
-func (p purse) SetLimits(l spending.Limits) error {
+func (p purse) SetDay(n int64) error {
 	defer p.l.purseW.tell()
-	return p.l.using(func() error { return p.l.eng.SetLimits(p.l.ctx, engine.Limits(l)) })
+	return p.l.using(func() error { return p.l.eng.SetLimits(p.l.ctx, engine.Limits{Day: n}) })
 }
 
 func (p purse) Today() (spending.Today, error) {

@@ -721,9 +721,7 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 func TestTextSizeIsAlsoInSettings(t *testing.T) {
 	d := open(t, setup{history: 40})
 	sheet := prefs(t, prefsSetup{text: d.win.Text})
-	if err := sheet.Click("大"); err != nil {
-		t.Fatal(err)
-	}
+	sheet.choose(t, "文字大小，标准", "大")
 	if got := d.win.Text.Peek(); got != 15 {
 		t.Errorf("选了大，正文应当是 15，得到 %v", got)
 	}
@@ -736,24 +734,25 @@ func TestTextSizeIsAlsoInSettings(t *testing.T) {
 
 // 分段照系统的样子：高 24，几段一样宽，方向键能换。
 func TestSegmentsAreEven(t *testing.T) {
-	text := ui.NewSignal[float32](theme.SizeBody)
-	sheet := prefs(t, prefsSetup{text: text})
+	sheet := connectorsIn(t, prefsSetup{})
+	sheet.do(t, "新建连接器…")
 	var wide []float32
 	for _, a := range sheet.AccessAll() {
 		if a.Role == ui.RoleRadio {
 			wide = append(wide, a.Bounds.W)
-			if a.Bounds.H != theme.HeightRegular || a.Checked != (a.Name == "标准") {
+			if a.Bounds.H != theme.HeightRegular || a.Checked != (a.Name == "一个网址") {
 				t.Errorf("「%s」高 %v，选中 %v", a.Name, a.Bounds.H, a.Checked)
 			}
 		}
 	}
-	if len(wide) != len(theme.TextSizes) || slices.Max(wide)-slices.Min(wide) > 0.01 {
+	if len(wide) != 2 || slices.Max(wide)-slices.Min(wide) > 0.01 {
 		t.Errorf("几段的宽是 %v", wide)
 	}
-	sheet.Click("标准")
+	sheet.do(t, "一个网址")
 	sheet.Key(0, ui.KeyRight)
-	if text.Peek() != 15 {
-		t.Errorf("按了右键，字号是 %v", text.Peek())
+	sheet.Advance(settle)
+	if a, ok := sheet.AccessByRole(ui.RoleRadio, "这台电脑上的程序"); !ok || !a.Checked {
+		t.Errorf("按了右键，没换到下一段：%+v", a)
 	}
 }
 

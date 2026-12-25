@@ -127,7 +127,7 @@ func (b *board) view() {
 				align = s.Start
 			}
 			justify := s.Start
-			if slices.Contains([]string{"symbol", "dot", "spin", "sign", "layers", "tile", "grade"}, c.Kind) {
+			if slices.Contains([]string{"symbol", "dot", "spin", "sign", "layers", "grade"}, c.Kind) {
 				justify = s.Center
 			}
 			if c.Kind == "corner" {
@@ -149,7 +149,7 @@ func (b *board) draw(c scene.Cell) {
 		p.el = ui.Text(c.Text).Style(s.FontSize(c.Size), s.FontWeight(s.Weight(c.Weight)), s.TextColor(s.Palette.Text), s.SingleLine(true))
 	case "symbol":
 		b.symbol(c)
-	case "dot", "spin", "sign", "layers", "tile", "side", "grade":
+	case "dot", "spin", "sign", "layers", "side", "grade":
 		mark(c)
 	case "button":
 		switch c.State {

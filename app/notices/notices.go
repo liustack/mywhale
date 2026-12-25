@@ -3,24 +3,21 @@ package notices
 
 import "github.com/liustack/mywhale/locales"
 
-// Kind 是一类通知。取值和 engine 包一致。
+// Kind 是一类通知，一类一个开关。取值和 engine 包一致。
 type Kind string
 
 const (
-	NeedsYou    Kind = "needs_you"
+	NeedsYou    Kind = "needs_you" // 没做成的、花到上限停了的也归它
 	TaskDone    Kind = "task_done"
-	TaskFailed  Kind = "task_failed"
 	RoutineDone Kind = "routine_done"
-	OverLimit   Kind = "over_limit"
 )
 
 // Kinds 是全部几类，照该显示的顺序。
-var Kinds = []Kind{NeedsYou, TaskDone, TaskFailed, RoutineDone, OverLimit}
+var Kinds = []Kind{NeedsYou, TaskDone, RoutineDone}
 
 // Words 是一类通知的说法。
 var Words = map[Kind]func() string{
-	NeedsYou: locales.NoticesNeedsYou, TaskDone: locales.NoticesTaskDone, TaskFailed: locales.NoticesTaskFailed,
-	RoutineDone: locales.NoticesRoutineDone, OverLimit: locales.NoticesOverLimit,
+	NeedsYou: locales.NoticesNeedsYou, TaskDone: locales.NoticesTaskDone, RoutineDone: locales.NoticesRoutineDone,
 }
 
 // Bell 是通知的开关。
