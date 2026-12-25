@@ -22,6 +22,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
 )
 
 const reason = "escalate sandbox to danger-full-access: "
@@ -402,6 +403,20 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		r.must(err)
 		r.send(k.ID, "你好")
 		line := func() string { return r.sv.Whales.Whales()[1].Line() }
+		if got := line(); got != "正在安顿它，几秒就好" {
+			t.Errorf("刚建出来，写着 %q", got)
+		}
+		r.Sleep(5 * time.Second)
+		if got := line(); got != "ok" {
+			t.Errorf("安顿好了写着 %q", got)
+		}
+		on := engine.Permission(whale.PermissionReadOnly) // 这一样要重启 dsh 才换得上
+		r.must(r.UpdateWhale(context.Background(), k.ID, engine.WhaleUpdate{Permission: &on}))
+		if k, err = r.sv.Whales.Create("账房", "", whales.Look{}); err != nil {
+			t.Fatal(err)
+		}
+		r.send(k.ID, "你好")
+		line = func() string { return r.sv.Whales.Whales()[2].Line() }
 		if got := line(); got != "在等小鲸忙完" {
 			t.Errorf("列表里写着 %q", got)
 		}

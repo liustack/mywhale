@@ -454,16 +454,85 @@ func TestANewWhaleIsNotKeptOutByBusyOnes(t *testing.T) {
 		w.Dsh.Play(a, work)
 		w.Dsh.Play(b, work)
 		w.Say(a, "干活")
-		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小黑"})
-		w.Must(err)
-		w.Say(made.ID, "你好")
-		lines(t, w, made.ID, "user sending: 你好")
+		made := apart(w, "小黑")
+		w.Say(made, "你好")
+		lines(t, w, made, "user sending: 你好")
 		w.Sleep(time.Minute)
 		w.Say(b, "你也干") // starts nothing new now, or it would never end
 		lines(t, w, b, "user sending: 你也干")
 		w.Sleep(time.Hour + time.Second)
-		lines(t, w, made.ID, "user sent: 你好", "whale done: ok")
+		lines(t, w, made, "user sent: 你好", "whale done: ok")
 		lines(t, w, b, "user sent: 你也干")
+	})
+}
+
+// apart makes a whale that the running dsh does not take up, so that it takes a
+// restart.
+func apart(w *enginetest.World, name string) int64 {
+	w.T.Helper()
+	w.Dsh.Do(func(f *enginetest.Faults) { f.AddPreset = []error{engine.ErrNeedsStart} })
+	made, err := w.CreateWhale(ctx, engine.NewWhale{Name: name})
+	w.Must(err)
+	w.Sleep(2 * time.Second)
+	w.Logged()
+	return made.ID
+}
+
+func TestANewWhaleJoinsWhileTheOthersWork(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a := w.NewWhale("小蓝", "")
+		w.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("完了") })
+		w.Say(a, "干活")
+		starts := len(w.Dsh.Starts())
+		one, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小黑"})
+		w.Must(err)
+		two, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小白"})
+		w.Must(err)
+		w.Say(one.ID, "一")
+		w.Say(two.ID, "二")
+		waits(t, w, one.ID, engine.Wait{For: engine.WaitJoining})
+		waits(t, w, two.ID, engine.Wait{For: engine.WaitJoining})
+		w.Sleep(5 * time.Second)
+		waits(t, w, one.ID, engine.Wait{})
+		lines(t, w, one.ID, "user sent: 一", "whale done: ok")
+		lines(t, w, two.ID, "user sent: 二", "whale done: ok")
+		w.Say(one.ID, "三")
+		if s := sessions(w, one.ID); len(s) != 2 || s[0] != s[1] || len(tidies(t, w, one.ID)) != 0 {
+			t.Errorf("sessions %v, %d rounds, want one session and no round", s, len(tidies(t, w, one.ID)))
+		}
+		w.Sleep(time.Hour)
+		lines(t, w, a, "user sent: 干活", "whale done: 完了")
+		if n := len(w.Dsh.Starts()); n != starts {
+			t.Errorf("dsh was started %d times more", n-starts)
+		}
+	})
+}
+
+func TestDshThatEndsWhileAWhaleJoins(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小黑"})
+		w.Must(err)
+		w.Say(made.ID, "你好")
+		w.Dsh.Crash()
+		w.Sleep(time.Minute)
+		lines(t, w, made.ID, "user sent: 你好", "whale done: ok")
+		w.Logged()
+	})
+}
+
+func TestAWhaleThatIsDeletedWhileItJoins(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a := w.NewWhale("小蓝", "")
+		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "小黑"})
+		w.Must(err)
+		w.Must(w.DeleteWhale(ctx, made.ID))
+		w.Sleep(5 * time.Second)
+		if s := w.Dsh.Starts(); len(s[len(s)-1].Presets) != 1 {
+			t.Errorf("dsh has %+v", s[len(s)-1].Presets)
+		}
+		w.Say(a, "还好吗")
+		lines(t, w, a, "user sent: 还好吗", "whale done: ok")
 	})
 }
 

@@ -25,6 +25,11 @@ type Harness interface {
 	// Sessions of the process before must be resumed. Once Start returns, no
 	// signal of an earlier process follows, and replacing one is not Gone.
 	Start(ctx context.Context, s Setup) error
+	// AddPreset gives the dsh that runs one more whale, and returns once a
+	// session can be opened with it. The other whales notice nothing.
+	// ErrNeedsStart says that this one takes a Start, and that all is as it was.
+	// One whose tools cannot be reached is added like that: its calls say so.
+	AddPreset(ctx context.Context, p Preset) error
 	// Close ends dsh and every command it started, then closes Signals.
 	Close(ctx context.Context) error
 	// Signals gives what dsh reports, in order within a session. It is always
@@ -82,6 +87,8 @@ var (
 	// ErrGoneMidway is an ErrGone for a call that was under way when the
 	// process went. Nobody can tell whether it was done.
 	ErrGoneMidway = fmt.Errorf("%w any more, it ended during the call", ErrGone)
+	// ErrNeedsStart refuses a preset that cannot be added while dsh runs.
+	ErrNeedsStart = errors.New("engine: dsh has to be started again for this whale")
 	// ErrNoSession says that dsh does not have the session.
 	ErrNoSession = errors.New("engine: dsh does not have this session")
 )

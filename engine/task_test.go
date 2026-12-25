@@ -678,16 +678,15 @@ func TestATaskDoesNotKeepTheOthersFromTalking(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		a := w.NewWhale("小蓝", "")
 		k := w.StartTask(a, "一小时", func(t *enginetest.Turn) { t.Pause(time.Hour); t.Done("好了") })
-		made, err := w.CreateWhale(ctx, engine.NewWhale{Name: "阿白"})
-		w.Must(err)
-		w.Say(made.ID, "你好")
-		contains(t, "the new whale has to wait", chat(w, made.ID), "user sending: 你好")
-		waits(t, w, made.ID, engine.Wait{For: engine.WaitOthers, Whales: []int64{a}})
+		made := apart(w, "阿白")
+		w.Say(made, "你好")
+		contains(t, "the new whale has to wait", chat(w, made), "user sending: 你好")
+		waits(t, w, made, engine.Wait{For: engine.WaitOthers, Whales: []int64{a}})
 		w.Say(a, "在吗")
 		contains(t, "the old one does not", chat(w, a), "user sent: 在吗\nwhale done: ok")
 		w.Sleep(2 * time.Hour)
 		phase(t, w, k.ID, engine.TaskClaimed)
-		contains(t, "the new whale", chat(w, made.ID), "whale done: ok")
+		contains(t, "the new whale", chat(w, made), "whale done: ok")
 	})
 }
 

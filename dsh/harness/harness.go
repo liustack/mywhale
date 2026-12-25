@@ -81,6 +81,9 @@ type Harness struct {
 
 	// changing is held while dsh is started or closed.
 	changing sync.Mutex
+	// adding is held while the configuration of the dsh that runs is changed, so
+	// that nothing is left of it when the next one is given its own.
+	adding   sync.Mutex
 	closed   bool
 	uploaded error
 
@@ -112,6 +115,8 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 		return errors.New("harness: closed")
 	}
 	h.end(ctx)
+	h.adding.Lock()
+	defer h.adding.Unlock()
 	if h.uploaded != nil {
 		return &engine.StartError{Problem: engine.LogUploaded, Detail: h.uploaded.Error()}
 	}
@@ -143,6 +148,37 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	h.run = r
 	h.mu.Unlock()
 	go r.watch()
+	return nil
+}
+
+// AddPreset implements engine.Harness.
+func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
+	h.adding.Lock()
+	defer h.adding.Unlock()
+	r, err := h.current()
+	if err != nil {
+		return err
+	}
+	w, err := h.whale(p)
+	if err != nil {
+		return err
+	}
+	if err := dsh.WriteBriefing(filepath.Dir(p.Dir), p.Name, p.Resident); err != nil {
+		return err
+	}
+	// Known before dsh has it: nobody asks for it until this is back.
+	r.mu.Lock()
+	r.presets[p.Name] = p
+	r.mu.Unlock()
+	if err := r.client.AddWhale(ctx, w); err != nil {
+		r.mu.Lock()
+		delete(r.presets, p.Name)
+		r.mu.Unlock()
+		if errors.Is(err, dsh.ErrNeedsRestart) {
+			return fmt.Errorf("%w: %w", engine.ErrNeedsStart, err)
+		}
+		return r.fault(err)
+	}
 	return nil
 }
 
@@ -193,28 +229,10 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
 		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
 	}
-	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
 	for _, p := range setup.Presets {
-		dir, err := filepath.EvalSymlinks(p.Dir)
+		w, err := h.whale(p)
 		if err != nil {
 			return c, err
-		}
-		w := dsh.Whale{
-			ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
-			Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
-			Permission: permissions[p.Permission],
-		}
-		if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {
-			return c, err
-		}
-		if p.SkillDir != "" {
-			if w.SkillDir, err = filepath.EvalSymlinks(p.SkillDir); err != nil {
-				return c, err
-			}
-			w.Tools = append(w.Tools, "skill")
-		}
-		if p.Computer {
-			w.Tools = append(w.Tools, "cua_run_code")
 		}
 		c.Whales = append(c.Whales, w)
 	}
@@ -232,6 +250,33 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		c.Whales = []dsh.Whale{{ID: spare, Persona: "Say nothing.", Permission: dsh.ReadOnly}}
 	}
 	return c, nil
+}
+
+// whale is a preset in the words of dsh.
+func (h *Harness) whale(p engine.Preset) (dsh.Whale, error) {
+	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
+	dir, err := filepath.EvalSymlinks(p.Dir)
+	if err != nil {
+		return dsh.Whale{}, err
+	}
+	w := dsh.Whale{
+		ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
+		Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+		Permission: permissions[p.Permission],
+	}
+	if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {
+		return w, err
+	}
+	if p.SkillDir != "" {
+		if w.SkillDir, err = filepath.EvalSymlinks(p.SkillDir); err != nil {
+			return w, err
+		}
+		w.Tools = append(w.Tools, "skill")
+	}
+	if p.Computer {
+		w.Tools = append(w.Tools, "cua_run_code")
+	}
+	return w, nil
 }
 
 var permissions = map[engine.Permission]dsh.Permission{
@@ -288,7 +333,7 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return "", err
 	}
-	if p, ok := r.presets[preset]; ok {
+	if p, ok := r.preset(preset); ok {
 		// dsh itself would let it work next to its folder as well, where the
 		// others live.
 		home, err := filepath.EvalSymlinks(p.Dir)
@@ -416,7 +461,7 @@ func (h *Harness) SetResident(_ context.Context, preset, text string) error {
 	if err != nil {
 		return err
 	}
-	p, ok := r.presets[preset]
+	p, ok := r.preset(preset)
 	if !ok {
 		return fmt.Errorf("harness: no preset %q", preset)
 	}
@@ -479,15 +524,22 @@ func (h *Harness) session(id string) (*run, *session, error) {
 type run struct {
 	h       *Harness
 	client  *dsh.Client
-	presets map[string]engine.Preset
 	quit    chan struct{} // closed when nobody wants to hear from it any more
 	watched chan struct{} // closed when nothing more comes from it
 	readers sync.WaitGroup
 
 	mu       sync.Mutex
 	over     bool
+	presets  map[string]engine.Preset
 	sessions map[string]*session
 	asks     map[string]*session // that waits for the answer
+}
+
+func (r *run) preset(name string) (engine.Preset, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.presets[name]
+	return p, ok
 }
 
 // fault is err in the words of the engine when it has any for it.

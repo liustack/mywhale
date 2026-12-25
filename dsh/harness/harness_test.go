@@ -785,6 +785,36 @@ func TestCompactionOfDSHItself(t *testing.T) {
 	}
 }
 
+func TestAPresetIsAddedWhileDshRuns(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("好") })
+	f := up(t, srv, "whale-1")
+	all := f.setup
+	other := setupFor(t, "whale-2")
+	all.Presets = append(all.Presets, other.Presets...)
+	f.setup = all
+	if err := f.h.AddPreset(testContext(t), other.Presets[0]); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(f.dir("whale-2")), "whale-2.briefing.md"))
+	if err != nil || string(data) != "resident of whale-2" {
+		t.Errorf("resident material: %q, %v", data, err)
+	}
+	f.send(f.session("whale-2"), "message-1", engine.Queue)
+	until[engine.TurnEnded](f.ear)
+	if err := f.h.SetResident(testContext(t), "whale-2", "new"); err != nil {
+		t.Error(err)
+	}
+	odd := setupFor(t, "whale-3").Presets[0]
+	odd.Computer = true
+	if err := f.h.AddPreset(testContext(t), odd); !errors.Is(err, engine.ErrNeedsStart) {
+		t.Errorf("one with a tool the others do not have: %v", err)
+	}
+	if err := f.h.SetResident(testContext(t), "whale-3", "x"); err == nil {
+		t.Error("the one that was refused is known")
+	}
+}
+
 func TestResidentMaterial(t *testing.T) {
 	f := up(t, dshtest.New(t), "whale-1", "whale-2")
 	read := func(name string) string {

@@ -122,6 +122,7 @@ type Harness struct {
 	cut      map[string][]string  // connectors that do not come up, and the tools that are gone, nil for all
 	listed   map[string]*skillset // by preset, what dsh last found
 	starts   []engine.Setup
+	added    []engine.Preset
 	prompts  []engine.Prompt
 	stops    int
 	compacts int
@@ -133,6 +134,7 @@ type Harness struct {
 // Faults makes calls go wrong. The zero value has everything work.
 type Faults struct {
 	Start       []error       // for the next starts, one each
+	AddPreset   []error       // for the next whales that join
 	Send        []error       // for the next messages, before they are taken
 	SendLost    []error       // for the next messages, after they are taken
 	NewSession  []error       // for the next new sessions
@@ -401,6 +403,58 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		time.Sleep(time.Millisecond) // the signal is read before Start is back
 	}
 	return nil
+}
+
+// joins is about how long the real one takes to notice a new preset.
+const joins = 1500 * time.Millisecond
+
+func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
+	h.mu.Lock()
+	if !h.up {
+		h.mu.Unlock()
+		return engine.ErrGone
+	}
+	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.Dir == "" {
+		h.t.Errorf("dsh: bad preset to add %+v", p)
+	}
+	h.checkExtras(engine.Setup{Presets: []engine.Preset{p}, Folders: h.setup.Folders})
+	err, died, noTools := pop(&h.Faults.AddPreset), h.died, h.Faults.NoTools
+	h.mu.Unlock()
+	select {
+	case <-time.After(joins):
+	case <-died:
+		return engine.ErrGoneMidway
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	h.setup.Presets = append(slices.Clone(h.setup.Presets), p)
+	h.added = append(h.added, p)
+	h.resident[p.Name] = p.Resident
+	if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
+		h.dead[p.Name] = why
+	}
+	h.mu.Unlock()
+	if noTools {
+		return nil
+	}
+	if c, err := h.dial(p); err == nil { // it may be deleted already
+		if _, err := c.ListTools(ctx, nil); err != nil {
+			h.t.Errorf("dsh: list the tools of %s: %v", p.Name, err)
+		}
+		c.Close()
+	}
+	return nil
+}
+
+// Added gives the whales that joined while dsh ran, of all its processes.
+func (h *Harness) Added() []engine.Preset {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.added)
 }
 
 // ConnectTools has every preset list its tools.

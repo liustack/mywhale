@@ -19842,3 +19842,19 @@ func ReadNotices() string {
 func (msgs Messages) ReadNotices() string {
 	return Catalog.Format(msgs.locale, "readNotices", nil)
 }
+
+// OneThingWaitJoining says "Settling in, just a few seconds"
+// in the language the app shows.
+//
+// Under a new whale in the sidebar, while DeepSeek Harness takes it up.
+func OneThingWaitJoining() string {
+	return Catalog.Say("oneThingWaitJoining", nil)
+}
+
+// OneThingWaitJoining says "Settling in, just a few seconds"
+// in the language of msgs.
+//
+// Under a new whale in the sidebar, while DeepSeek Harness takes it up.
+func (msgs Messages) OneThingWaitJoining() string {
+	return Catalog.Format(msgs.locale, "oneThingWaitJoining", nil)
+}

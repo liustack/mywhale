@@ -60,6 +60,7 @@ type Server struct {
 	prompts   []Prompt
 	signedOut bool
 	silent    bool
+	unmoved   bool
 	broken    map[string]string
 	missing   []string
 	extra     []string
@@ -260,6 +261,36 @@ func (s *Server) Version(context.Context, dsh.Config) (string, error) {
 	defer s.mu.Unlock()
 	return s.version, nil
 }
+
+// noticeAfter is how long it takes to see a new patch file. The real dsh takes
+// 2 to 4 seconds.
+const noticeAfter = 50 * time.Millisecond
+
+// Configure implements dsh.Launcher. The dsh that runs takes up the whales that
+// are new, leaves the others alone, and does not say a word about a patch it
+// cannot read.
+func (s *Server) Configure(patchFile string, patch []byte) error {
+	if err := os.WriteFile(patchFile, patch, 0o600); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.proc
+	if p == nil || s.unmoved {
+		return nil
+	}
+	time.AfterFunc(noticeAfter, func() {
+		now := &proc{}
+		if now.readPatch(patch) != nil {
+			return
+		}
+		s.with(func() { p.presets = now.presets })
+	})
+	return nil
+}
+
+// StayUnmoved has dsh overlook every change of its patch file while it runs.
+func (s *Server) StayUnmoved() { s.with(func() { s.unmoved = true }) }
 
 // Launch implements dsh.Launcher. Like dsh it takes what it does from the
 // patch file.

@@ -931,6 +931,99 @@ func TestBrokenWhaleLeavesTheOthersAlone(t *testing.T) {
 	next[dsh.TurnEnded](t, s)
 }
 
+// named gives a plain whale by another name, with all it takes to be added.
+func named(srv *dshtest.Server, id string) dsh.Whale {
+	w := plainWhale()
+	w.ID = id
+	return srv.Config(w).Whales[0]
+}
+
+func TestAWhaleIsAddedWhileAnotherIsAtWork(t *testing.T) {
+	srv := dshtest.New(t)
+	release := make(chan struct{})
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		if turn.Prompt == "干活" {
+			<-release
+		}
+		turn.Say("好")
+	})
+	c, s := start(t, srv)
+	send(t, s, "干活")
+	fresh := named(srv, "xiaobai")
+	if _, err := c.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaobai"}); err == nil {
+		t.Error("a whale nobody added has a session")
+	}
+	if err := c.AddWhale(testContext(t), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.WhaleErr("xiaobai"); err != nil {
+		t.Error(err)
+	}
+	other := open(t, c, "xiaobai")
+	send(t, other, "在吗")
+	if end, _ := next[dsh.TurnEnded](t, other); end.Outcome != dsh.Completed {
+		t.Errorf("the new one: %+v", end)
+	}
+	close(release)
+	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed {
+		t.Errorf("the one at work: %+v", end)
+	}
+	if err := c.AddWhale(testContext(t), fresh); err == nil {
+		t.Error("the same whale was added twice")
+	}
+}
+
+// A whale that dsh does not take up must not leave a trace, or the next start
+// of the others would be with a file nobody checked.
+func TestAWhaleThatCannotBeAddedLeavesAllAsItWas(t *testing.T) {
+	srv := dshtest.New(t)
+	cfg := srv.Config(plainWhale())
+	c := startClient(t, cfg)
+	patch := func() string {
+		data, err := os.ReadFile(filepath.Join(cfg.DataDir, "mywhale.patch.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	was := patch()
+	odd := named(srv, "xiaobai")
+	odd.Tools = append(slices.Clone(odd.Tools), "web_search")
+	if err := c.AddWhale(testContext(t), odd); !errors.Is(err, dsh.ErrNeedsRestart) {
+		t.Errorf("one with a tool the others do not have: %v", err)
+	}
+	srv.StayUnmoved()
+	plain := named(srv, "xiaobai")
+	short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if err := c.AddWhale(short, plain); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("one that dsh does not take up: %v", err)
+	}
+	if patch() != was {
+		t.Error("the configuration was not put back")
+	}
+	if _, err := c.NewSession(testContext(t), dsh.SessionOptions{Whale: "xiaobai"}); err == nil {
+		t.Error("it has a session")
+	}
+}
+
+func TestABrokenWhaleIsAddedAsBroken(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.BreakWhale("xiaobai", "initial connection failed")
+	c := startClient(t, srv.Config(plainWhale()))
+	fresh := named(srv, "xiaobai")
+	if err := c.AddWhale(testContext(t), fresh); err != nil {
+		t.Fatal(err)
+	}
+	var p *dsh.PresetError
+	if err := c.WhaleErr("xiaobai"); !errors.As(err, &p) || p.Reason != "initial connection failed" {
+		t.Errorf("WhaleErr = %v", err)
+	}
+	if err := c.WhaleErr("xiaolan"); err != nil {
+		t.Errorf("the other one: %v", err)
+	}
+}
+
 // DeepSeek decides whether an account gets web_search.
 func TestAnOptionalToolMayBeMissing(t *testing.T) {
 	srv := dshtest.New(t)

@@ -1228,5 +1228,6 @@
   "readFolders": "交出去的文件夹",
   "readLimits": "花费上限",
   "readUsage": "今天的花费",
-  "readNotices": "通知的开关"
+  "readNotices": "通知的开关",
+  "oneThingWaitJoining": "正在安顿它，几秒就好"
 }

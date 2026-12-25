@@ -22,6 +22,9 @@ var ErrNotInstalled = errors.New("dsh is not installed")
 // Launcher starts dsh. Exec is the real one.
 type Launcher interface {
 	Version(ctx context.Context, c Config) (string, error)
+	// Configure writes the patch file for the next Launch, or for the dsh that
+	// runs, which reads it again by itself.
+	Configure(patchFile string, patch []byte) error
 	Launch(ctx context.Context, c Config, patchFile string) (Process, error)
 }
 
@@ -104,6 +107,10 @@ func (Exec) Version(ctx context.Context, c Config) (string, error) {
 	}
 	return strings.TrimSpace(string(out)), nil
 }
+
+// Configure replaces the file in one step: dsh would drop half a patch without
+// a word and go on with what it had.
+func (Exec) Configure(patchFile string, patch []byte) error { return writeFile(patchFile, patch) }
 
 func (Exec) Launch(ctx context.Context, c Config, patchFile string) (Process, error) {
 	// The patch option has to come first. Behind --no-open dsh rejects it.

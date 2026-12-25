@@ -6900,5 +6900,9 @@
   "readNotices": "the switches for notifications",
   "@readNotices": {
     "description": "Goes into readFailed."
+  },
+  "oneThingWaitJoining": "Settling in, just a few seconds",
+  "@oneThingWaitJoining": {
+    "description": "Under a new whale in the sidebar, while DeepSeek Harness takes it up."
   }
 }

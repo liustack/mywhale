@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -30,11 +30,14 @@ const (
 
 // Client drives one dsh process.
 type Client struct {
-	cfg     Config
-	proc    Process
-	address *url.URL
-	stderr  *stderrLog
-	started time.Time
+	cfg      Config // Whales grows with AddWhale, under mu
+	launcher Launcher
+	proc     Process
+	address  *url.URL
+	stderr   *stderrLog
+	started  time.Time
+
+	adding sync.Mutex // held while the configuration of the running dsh is changed
 
 	mu       sync.Mutex
 	changed  chan struct{} // closed and replaced on every change below
@@ -80,11 +83,11 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	if !slices.Contains(supportedVersions, version) {
 		return nil, &VersionError{Got: version, Supported: supportedVersions}
 	}
-	patchFile := filepath.Join(cfg.DataDir, "mywhale.patch.json")
+	patchFile := cfg.patchFile()
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := writeFile(patchFile, patch); err != nil {
+	if err := launcher.Configure(patchFile, patch); err != nil {
 		return nil, err
 	}
 	proc, err := launcher.Launch(ctx, cfg, patchFile)
@@ -92,7 +95,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{
-		cfg: cfg, proc: proc, started: time.Now(),
+		cfg: cfg, launcher: launcher, proc: proc, started: time.Now(),
 		stderr:   newStderrLog(proc, cfg.secrets()),
 		changed:  make(chan struct{}),
 		sessions: map[string]*Session{},
@@ -171,16 +174,19 @@ func (c *Client) comeUp(ctx context.Context) error {
 	}
 }
 
+// presetList is what dsh says of the presets it has.
+type presetList struct {
+	Presets []struct {
+		ID     string `json:"id"`
+		Broken string `json:"broken"`
+	} `json:"presets"`
+}
+
 // checkWhales notes the whales that are broken. A missing whale, or a preset we
 // meant to turn off, is an error for all: dsh did not take our configuration,
 // and then nothing in it can be relied on.
 func (c *Client) checkWhales(ctx context.Context, l *link) error {
-	var list struct {
-		Presets []struct {
-			ID     string `json:"id"`
-			Broken string `json:"broken"`
-		} `json:"presets"`
-	}
+	var list presetList
 	if err := l.call(ctx, "agentPresets/list", obj{}, &list); err != nil {
 		return err
 	}
@@ -191,7 +197,7 @@ func (c *Client) checkWhales(ctx context.Context, l *link) error {
 		}
 		if p.Broken != "" {
 			c.mu.Lock()
-			c.broken[p.ID] = &PresetError{Whale: p.ID, Reason: c.stderr.hide.Replace(p.Broken)}
+			c.broken[p.ID] = &PresetError{Whale: p.ID, Reason: c.stderr.hidden(p.Broken)}
 			c.mu.Unlock()
 		}
 		found[p.ID] = true
@@ -223,7 +229,96 @@ func (c *Client) checkLogin(ctx context.Context, l *link) error {
 	return nil
 }
 
+// ErrNeedsRestart says that dsh cannot be told of a whale while it runs.
+var ErrNeedsRestart = errors.New("dsh: the new whale takes a restart")
+
+const (
+	// addLimit is how long dsh may take to notice a new whale. It took between 2
+	// and 4 seconds when measured. Its connectors come on top.
+	addLimit = 10 * time.Second
+	addPoll  = 100 * time.Millisecond
+)
+
+// AddWhale gives the running dsh one more whale. Open sessions go on
+// undisturbed: dsh watches its configuration file and only loads what is new.
+// WhaleErr says whether the tool server of the new one answered.
+//
+// ErrNeedsRestart comes back when the whale would change what the others run
+// with, or when dsh does not take it up. The client is then as it was before.
+func (c *Client) AddWhale(ctx context.Context, w Whale) error {
+	c.adding.Lock()
+	defer c.adding.Unlock()
+	c.mu.Lock()
+	old := c.cfg
+	c.mu.Unlock()
+	if slices.ContainsFunc(old.Whales, func(o Whale) bool { return o.ID == w.ID }) {
+		return bad("Whale.ID", "%q is there already", w.ID)
+	}
+	cfg := old
+	cfg.Whales = append(slices.Clone(old.Whales), w)
+	patch, err := cfg.Patch()
+	if err != nil {
+		return err
+	}
+	// The one list of tools for the whole process is read by every session.
+	if !slices.Equal(old.allTools(), cfg.allTools()) {
+		return fmt.Errorf("%w: it has tools no other whale has", ErrNeedsRestart)
+	}
+	c.stderr.conceal(cfg.secrets())
+	if err := c.launcher.Configure(cfg.patchFile(), patch); err != nil {
+		return err
+	}
+	broken, err := c.awaitWhale(ctx, w.ID, addLimit+Config{Whales: []Whale{w}}.slowestConnector())
+	if err != nil {
+		was, bad := old.Patch()
+		if bad == nil {
+			bad = c.launcher.Configure(old.patchFile(), was)
+		}
+		return errors.Join(err, bad)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.cfg = cfg
+	if broken != "" {
+		c.broken[w.ID] = &PresetError{Whale: w.ID, Reason: c.stderr.hidden(broken)}
+	}
+	return nil
+}
+
+// awaitWhale waits until dsh lists a whale, and gives what it has against it.
+func (c *Client) awaitWhale(ctx context.Context, id string, limit time.Duration) (broken string, err error) {
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	for {
+		var list presetList
+		err := c.callSafe(limited, "agentPresets/list", obj{}, &list)
+		if err == nil {
+			for _, p := range list.Presets {
+				if p.ID == id {
+					return p.Broken, nil
+				}
+			}
+			select {
+			case <-time.After(addPoll):
+				continue
+			case <-limited.Done():
+			}
+		}
+		switch {
+		case c.Err() != nil:
+			return "", c.Err()
+		case ctx.Err() != nil:
+			return "", ctx.Err()
+		case limited.Err() != nil:
+			return "", fmt.Errorf("%w: dsh did not take it up within %v", ErrNeedsRestart, limit)
+		}
+		return "", err
+	}
+}
+
 func (c *Client) whale(id string) (Whale, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	i := slices.IndexFunc(c.cfg.Whales, func(w Whale) bool { return w.ID == id })
 	if i < 0 {
 		return Whale{}, false
@@ -578,19 +673,33 @@ type stderrLog struct {
 	warnings []string
 	parts    chan struct{}
 	ended    chan struct{}
-	hide     *strings.Replacer
+	hide     *strings.Replacer // of secrets
 }
 
 const keepLines = 40
 
 func newStderrLog(p Process, secrets []string) *stderrLog {
+	s := &stderrLog{parts: make(chan struct{}), ended: make(chan struct{})}
+	s.conceal(secrets)
+	go s.read(p)
+	return s
+}
+
+// conceal sets the secrets that must not show up.
+func (s *stderrLog) conceal(secrets []string) {
 	var pairs []string
 	for _, secret := range secrets {
 		pairs = append(pairs, secret, "[hidden]")
 	}
-	s := &stderrLog{parts: make(chan struct{}), ended: make(chan struct{}), hide: strings.NewReplacer(pairs...)}
-	go s.read(p)
-	return s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hide = strings.NewReplacer(pairs...)
+}
+
+func (s *stderrLog) hidden(text string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hide.Replace(text)
 }
 
 func (s *stderrLog) read(p Process) {

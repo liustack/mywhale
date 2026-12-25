@@ -21,7 +21,8 @@ import (
 )
 
 // keeper owns the dsh process. Whales ask it before they start anything, and
-// say when they are at rest, so that a restart never cuts one off.
+// say when they are at rest, so that a restart never cuts one off. A whale that
+// is new joins the running process and takes no restart.
 type keeper struct {
 	e *Engine
 	*actor
@@ -38,6 +39,8 @@ type keeper struct {
 	fell     error  // the process ended while Start was being called
 	shutting bool   // the engine closes, start nothing more
 	force    bool   // restart even for the same setup
+	joining  bool   // AddPreset is being called, see join
+	apart    bool   // the running dsh takes no more whales, only a restart helps
 	active   map[who]bool
 	// needs are whales that cannot start before dsh has the new setup. While
 	// there are any the others start nothing new, or a busy pod would keep them
@@ -103,7 +106,7 @@ func (k *keeper) tellKept() {
 }
 
 // waitsFor is what keeps somebody who was told to wait.
-func (k *keeper) waitsFor() Wait {
+func (k *keeper) waitsFor(whaleID int64) Wait {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	switch {
@@ -111,7 +114,11 @@ func (k *keeper) waitsFor() Wait {
 		return Wait{} // it is about to be refused
 	case k.barred:
 		return Wait{For: WaitUpdate}
-	case k.running == nil || k.closed || len(k.active) == 0:
+	case k.running == nil || k.closed:
+		return Wait{For: WaitDsh}
+	case k.comes(whaleID):
+		return Wait{For: WaitJoining}
+	case len(k.active) == 0:
 		return Wait{For: WaitDsh}
 	}
 	var others []int64
@@ -131,7 +138,9 @@ func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 	}
 	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(w.whale) })
 	if i < 0 {
-		k.needs[w.whale] = true
+		if !k.comes(w.whale) {
+			k.needs[w.whale] = true
+		}
 		return pass{}, wait
 	}
 	p := k.running.Presets[i]
@@ -215,7 +224,7 @@ func (k *keeper) forgetResident(whaleID int64) {
 func (k *keeper) waitsForRest() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.running != nil && !k.closed && k.dirty() && len(k.active) > 0
+	return k.running != nil && !k.closed && k.dirty() && k.newcomers() == nil && len(k.active) > 0
 }
 
 // why gives the problem that keeps dsh from being started.
@@ -228,14 +237,97 @@ func (k *keeper) why() Problem {
 // dirty says whether the running dsh has an old setup. What is resident
 // changes without a restart.
 func (k *keeper) dirty() bool {
-	bare := func(s Setup) Setup {
-		s.Presets = slices.Clone(s.Presets)
-		for i := range s.Presets {
-			s.Presets[i].Resident = ""
-		}
-		return s
-	}
 	return k.force || !reflect.DeepEqual(bare(k.wanted), bare(*k.running))
+}
+
+// bare is a setup without what is resident.
+func bare(s Setup) Setup {
+	s.Presets = slices.Clone(s.Presets)
+	for i := range s.Presets {
+		s.Presets[i].Resident = ""
+	}
+	return s
+}
+
+// newcomers gives the whales the running dsh does not have, when they are all
+// that is new. Those it takes up while the others go on.
+func (k *keeper) newcomers() []Preset {
+	if k.running == nil || k.force || k.apart {
+		return nil
+	}
+	// dsh with no whale runs with a stand-in, which only a start takes away.
+	if len(k.running.Presets) == 0 {
+		return nil
+	}
+	sort := func(ps, there []Preset) (in, out []Preset) {
+		for _, p := range ps {
+			if slices.ContainsFunc(there, func(o Preset) bool { return o.Name == p.Name }) {
+				in = append(in, p)
+			} else {
+				out = append(out, p)
+			}
+		}
+		return in, out
+	}
+	old, have := k.wanted, *k.running
+	var fresh []Preset
+	old.Presets, fresh = sort(k.wanted.Presets, k.running.Presets)
+	// One that was deleted may stay in dsh until the next restart.
+	have.Presets, _ = sort(k.running.Presets, k.wanted.Presets)
+	if !reflect.DeepEqual(bare(old), bare(have)) {
+		return nil
+	}
+	return fresh
+}
+
+// comes says that a whale is about to join the running dsh.
+func (k *keeper) comes(whaleID int64) bool {
+	return slices.ContainsFunc(k.newcomers(), func(p Preset) bool { return p.whale == whaleID })
+}
+
+// join gives the running dsh the whales it does not have yet, on the keeper's
+// goroutine.
+func (k *keeper) join() {
+	for {
+		k.mu.Lock()
+		fresh := k.newcomers()
+		if len(fresh) == 0 || k.closed || k.shutting {
+			k.joining = false
+			k.mu.Unlock()
+			k.restartIfDue()
+			k.tellKept()
+			return
+		}
+		p, gen := fresh[0], k.gen
+		ctx, cancel := k.e.timeout(k.e.cfg.StartTimeout)
+		k.giveIn = cancel
+		k.mu.Unlock()
+		err := k.e.cfg.Harness.AddPreset(ctx, p)
+		cancel()
+		k.mu.Lock()
+		still := k.running != nil && k.gen == gen
+		switch {
+		case !still || k.shutting:
+			// The next one starts with it.
+		case err == nil:
+			now := *k.running
+			now.Presets = append(slices.Clone(now.Presets), p)
+			slices.SortFunc(now.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
+			k.running, k.resident[p.whale] = &now, p.Resident
+		default:
+			k.apart = true
+			if !errors.Is(err, ErrGone) {
+				k.e.log(fmt.Errorf("engine: whale %d takes a restart of dsh: %w", p.whale, err))
+			}
+		}
+		k.mu.Unlock()
+		// It asks again, and is let in or counts as one that needs the restart.
+		for _, c := range k.e.everyone() {
+			if c.whale == p.whale {
+				c.post(c.cameUp)
+			}
+		}
+	}
 }
 
 // changed reads the whales again and restarts dsh if that takes a new setup,
@@ -254,10 +346,20 @@ func (k *keeper) changed(ctx context.Context) error {
 	return nil
 }
 
+// restartIfDue sees to it that dsh gets the wanted setup: at once for a whale
+// that is new, and for anything else when all are at rest.
 func (k *keeper) restartIfDue() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.running == nil || k.closed || !k.dirty() || len(k.active) > 0 {
+	if k.running == nil || k.closed || k.joining || !k.dirty() {
+		return
+	}
+	if len(k.newcomers()) > 0 {
+		k.joining = true
+		k.post(k.join)
+		return
+	}
+	if len(k.active) > 0 {
 		return
 	}
 	k.closed = true
@@ -296,7 +398,7 @@ func (k *keeper) start() {
 		err = k.fell
 	}
 	if err == nil {
-		k.running, k.closed, k.upSince = &setup, false, k.e.now()
+		k.running, k.closed, k.apart, k.upSince = &setup, false, false, k.e.now()
 		k.gen++
 		clear(k.needs)
 		clear(k.resident)

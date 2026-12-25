@@ -60,9 +60,11 @@ type WaitFor string
 
 const (
 	// WaitOthers is for whales that are at something. dsh has to be set up
-	// anew first, as it does for a whale it does not know yet, and that would
-	// cut them off.
-	WaitOthers  WaitFor = "others"
+	// anew first, and that would cut them off.
+	WaitOthers WaitFor = "others"
+	// WaitJoining is for dsh to take up a whale that is new, which takes a few
+	// seconds and nobody else's time.
+	WaitJoining WaitFor = "joining"
 	WaitDsh     WaitFor = "dsh"     // it is being started
 	WaitTidying WaitFor = "tidying" // the whale puts its memories in order
 	WaitUpdate  WaitFor = "update"  // nothing starts any more, see Engine.Hold
@@ -82,7 +84,7 @@ func (c *conversation) waitsFor() Wait {
 	case c.round != nil || c.compacting:
 		return Wait{For: WaitTidying}
 	case c.kept:
-		return c.e.keeper.waitsFor()
+		return c.e.keeper.waitsFor(c.whale)
 	}
 	return Wait{}
 }

@@ -259,6 +259,8 @@ func (c Config) Patch() ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
+func (c Config) patchFile() string { return filepath.Join(c.DataDir, "mywhale.patch.json") }
+
 // secrets must not show up in errors, which end up on screen and in logs.
 func (c Config) secrets() []string {
 	var all []string

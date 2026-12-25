@@ -3,7 +3,6 @@
 package dshtest
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -130,14 +129,10 @@ type redirected struct {
 	drop string
 }
 
-func (l redirected) Launch(ctx context.Context, c dsh.Config, patchFile string) (dsh.Process, error) {
-	data, err := os.ReadFile(patchFile)
-	if err != nil {
-		return nil, err
-	}
+func (l redirected) Configure(patchFile string, patch []byte) error {
 	var rows []map[string]any
-	if err := json.Unmarshal(data, &rows); err != nil {
-		return nil, err
+	if err := json.Unmarshal(patch, &rows); err != nil {
+		return err
 	}
 	out := []map[string]any{
 		{"id": "deepseek-account", "config": map[string]any{
@@ -150,11 +145,9 @@ func (l redirected) Launch(ctx context.Context, c dsh.Config, patchFile string) 
 			out = append(out, r)
 		}
 	}
-	if data, err = json.Marshal(out); err != nil {
-		return nil, err
+	data, err := json.Marshal(out)
+	if err != nil {
+		return err
 	}
-	if err := os.WriteFile(patchFile, data, 0o600); err != nil {
-		return nil, err
-	}
-	return l.Exec.Launch(ctx, c, patchFile)
+	return l.Exec.Configure(patchFile, data)
 }

@@ -96,7 +96,18 @@ func (h connected) Start(ctx context.Context, s engine.Setup) error {
 	if err := h.Harness.Start(ctx, s); err != nil {
 		return err
 	}
-	for _, p := range s.Presets {
+	return h.list(ctx, s.Presets...)
+}
+
+func (h connected) AddPreset(ctx context.Context, p engine.Preset) error {
+	if err := h.Harness.AddPreset(ctx, p); err != nil {
+		return err
+	}
+	return h.list(ctx, p)
+}
+
+func (h connected) list(ctx context.Context, all ...engine.Preset) error {
+	for _, p := range all {
 		c, err := mcp.NewClient(&mcp.Implementation{Name: "dsh", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{
 			Endpoint: p.ToolsURL, HTTPClient: &http.Client{Transport: bearer(p.ToolsToken)}, DisableStandaloneSSE: true,
 		}, nil)
