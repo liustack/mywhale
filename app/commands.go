@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
@@ -23,6 +24,16 @@ type Command struct {
 	Do func()
 	// Name 是会变的名字，nil 就一直用 Title。
 	Name func() string
+	// Face 是它在菜单里的头像，nil 就用 Icon。
+	Face func() whales.Look
+}
+
+// label 是它此刻的名字。
+func (k Command) label() string {
+	if k.Name != nil {
+		return k.Name()
+	}
+	return k.Title
 }
 
 func key(m ui.Modifiers, k ui.Key) ui.KeyShortcut { return ui.KeyShortcut{Mods: m, Key: k} }
@@ -44,26 +55,60 @@ type Group struct {
 
 // Commands 是主窗口的全部命令，按菜单分好。
 func (w *Window) Commands() []Group {
-	talking := func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }
 	current := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
 	t := func() *chat.Thread { return w.threadOf(w.whale.Get()) }
+	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
 	deciding := func() bool {
-		// 正在哪里打字，Cmd+Delete 就是删到那里的行首，不能顺手替你拒绝一件事。
-		if !talking() || t().Text.Get() != "" || w.find.open.Get() || w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() {
+		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() {
 			return false
 		}
-		return t().Waiting() != 0
+		if inbox() {
+			return w.inbox.Decides()
+		}
+		// 正在哪里打字，Cmd+Delete 就是删到那里的行首，不能顺手替你拒绝一件事。
+		return w.hasTalk() && t().Text.Get() == "" && !w.find.open.Get() && t().Waiting() != 0
 	}
-	decide := func(do func(int64) error) func() {
+	decide := func(yes bool) func() {
 		return func() {
+			if w.at.Peek() == 0 {
+				kit.Tell("没成", w.inbox.Decide(yes))
+				return
+			}
 			id := ui.Untrack(w.thread().Waiting)
 			if !w.thread().InSight(id) { // 看不见的事不能凭一个快捷键定，先带你过去
 				w.thread().Ask(id)
 				return
 			}
+			do := w.sv.Desk.Deny
+			if yes {
+				do = w.sv.Desk.Approve
+			}
 			kit.Tell("没成", do(id))
 		}
 	}
+	// 等你验收的那种，说的是通过和退回。
+	verdict := func(ask, review string) func() string {
+		return func() string {
+			if inbox() && w.inbox.Reviews() {
+				return review
+			}
+			return ask
+		}
+	}
+	side := func(i int, name string) func() string {
+		return func() string {
+			if w.sides[i] != nil && w.sides[i].open.Get() {
+				return "收起" + name
+			}
+			return "展开" + name
+		}
+	}
+	move := func(step int) Command {
+		return Command{Ready: func() bool { return w.hasTalk() && w.Roster.CanMove(w.whale.Get(), step) }, Do: func() { w.Roster.Move(w.whale.Peek(), step) }}
+	}
+	up, down := move(-1), move(1)
+	up.ID, up.Icon, up.Title, up.Key = "up", "arrow.up", "往上挪", key(ui.Cmd|ui.Alt, ui.KeyUp)
+	down.ID, down.Icon, down.Title, down.Key = "down", "arrow.down", "往下挪", key(ui.Cmd|ui.Alt, ui.KeyDown)
 	return []Group{
 		{MenuApp, []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: "检查更新…", Ready: w.updates.CanCheck, Do: w.updates.Check},
@@ -72,27 +117,31 @@ func (w *Window) Commands() []Group {
 		{MenuFile, []Command{
 			{ID: "new", Icon: "plus", Title: "新鲸鱼…", Key: key(ui.Cmd, ui.KeyN), Do: w.naming.New},
 			{},
-			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: talking, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
-			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return talking() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
+			{ID: "rename", Icon: "pencil", Title: "改名…", Ready: w.hasTalk, Do: func() { w.naming.Rename(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "pin", Icon: "pin", Title: "置顶", Ready: func() bool { return w.hasTalk() && !current().Main }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell("没改成", w.sv.Whales.SetPinned(k.ID, !k.Pinned))
 			}},
-			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return talking() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
+			up,
+			down,
+			{},
+			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{MenuTalk, []Command{
-			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return talking() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
-			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return talking() && !t().Empty() }, Do: func() { w.thread().Amend() }},
-			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return talking() && w.PickFiles != nil }, Do: w.attachPicked},
+			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
+			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.thread().Amend() }},
+			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: w.attachPicked},
+			{ID: "peek", Icon: "eye", Title: "快速查看产物", Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
-			{ID: "approve", Icon: "checkmark", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(w.sv.Desk.Approve)},
-			{ID: "deny", Icon: "xmark", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(w.sv.Desk.Deny)},
+			{ID: "approve", Icon: "checkmark", Title: "批准", Name: verdict("批准", "通过"), Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
+			{ID: "deny", Icon: "xmark", Title: "拒绝", Name: verdict("拒绝", "退回"), Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: talking, Do: w.startFind},
-			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: talking, Do: func() { w.thread().ToLatest() }},
+			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
+			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.thread().ToLatest() }},
 		}},
 		{MenuView, []Command{
-			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
-			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: func() bool { return talking() && !t().Empty() }, On: w.right.Get, Do: w.toggleRight},
+			{ID: "left", Icon: "sidebar.left", Title: "收起左栏", Name: side(0, "左栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
+			{ID: "right", Icon: "sidebar.right", Title: "收起右栏", Name: side(1, "右栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
 			{ID: "bigger", Icon: "textformat.size.larger", Title: "放大字", Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
 			{ID: "smaller", Icon: "textformat.size.smaller", Title: "缩小字", Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
@@ -118,6 +167,12 @@ func (w *Window) places() []Command {
 					return all[i].Name
 				}
 				return "第 " + kit.Count1(i+1) + " 头鲸鱼"
+			},
+			Face: func() whales.Look {
+				if all := w.Roster.All.Get(); i < len(all) {
+					return all[i].Look
+				}
+				return whales.Look{}
 			},
 			Do: func() {
 				if all := w.Roster.All.Peek(); i < len(all) {
@@ -146,6 +201,28 @@ func (w *Window) shortcuts() {
 			}
 		}
 	}
+}
+
+// digits 让数字键选提问里的第几个，Return 交出勾好的，没在打字时才轮得到它们。
+func (w *Window) digits() {
+	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
+		ui.Shortcut(0, k, func() {
+			if w.at.Peek() == 0 {
+				w.inbox.Pick(i + 1)
+			} else if q, ok := asking(w.thread()); ok {
+				w.replies.Pick(q, i+1)
+			}
+		})
+	}
+	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != 0 { // 「等你处理」自己管
+			w.replies.Submit(q)
+		}
+	})
+}
+
+func asking(t *chat.Thread) (q approvals.Question, ok bool) {
+	return q, ui.Untrack(func() bool { q, ok = t.Asking(); return ok })
 }
 
 // takeKey 让审批的两个快捷键越过空着的输入框：里面没字，删到行首没有意义。

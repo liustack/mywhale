@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/liustack/mywhale/app"
@@ -36,6 +37,8 @@ type Config struct {
 	News    updates.News
 	// Open 用系统的浏览器打开一个网址。
 	Open func(url string) error
+	// Relaunch 关掉应用再打开。
+	Relaunch func()
 }
 
 // Live 是接在引擎上的一组界面服务。
@@ -64,6 +67,8 @@ type Live struct {
 	cause    engine.Problem              // problem 在引擎里是哪一种，几种会显示成同一样
 	memories map[int64][]memories.Memory // 界面看过的那几头
 	unseen   map[int64]bool              // 引擎还没起来时看过的
+	// leftToLogin 是你去 DeepSeek Harness 登录了，回来还没重试。
+	leftToLogin atomic.Bool
 
 	podW, trayW, healthW, memoryW signal
 	faults                        faults

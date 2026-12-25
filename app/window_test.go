@@ -48,7 +48,14 @@ func open(t testing.TB, o setup) *desk {
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
 	d.SetScale(2)
 	d.Advance(time.Second)
-	t.Cleanup(d.Close)
+	t.Cleanup(func() {
+		for _, at := range d.DisposedMemos() {
+			if strings.Contains(at, "mywhale") {
+				t.Errorf("读了已经释放的数据：%s", at)
+			}
+		}
+		d.Close()
+	})
 	return d
 }
 

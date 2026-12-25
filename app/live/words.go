@@ -85,9 +85,16 @@ func notice(e *chat.Entry, m engine.Message) {
 		e.Notice = chat.NoticeError
 	case engine.NoticeFailed:
 		e.Notice = chat.NoticeError
-		if n.Problem == engine.Offline {
+		switch n.Problem {
+		case engine.Offline:
 			e.Notice = chat.NoticeOffline
+		case engine.TooLong:
+			e.Notice, e.Text, e.Cut = chat.NoticeInfo, "写到长度上限，停在这里了", true
 		}
+	case engine.NoticeOverruled:
+		e.Notice, e.Text, e.Detail = chat.NoticeError, "你批准了，DeepSeek Harness 却没让它做", deed(n.Detail)
+	case engine.NoticeUnapproved:
+		e.Notice, e.Text, e.Detail = chat.NoticeError, "没经你同意就动手了，已经叫停", deed(n.Detail)
 	case engine.NoticePreApproved:
 		e.Text = "你批准过一模一样的动作，直接放行了：" + deed(n.Detail)
 	case engine.NoticeMemory:
@@ -103,9 +110,8 @@ var problems = map[engine.Problem]health.Problem{
 	engine.NotInstalled: health.Missing, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
 	engine.SignedOut: health.SignedOut, engine.OutOfCredit: health.OutOfCredit, engine.Offline: health.Offline,
 	engine.NoMemory: health.NoMemory, engine.ModelError: health.ModelError,
-	// 下面几种界面还没有自己的说法，用下一步最接近的那一种。
-	engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError, engine.WhaleBroken: health.ModelError,
-	engine.LogUploaded: health.Broken,
+	engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError, engine.WhaleBroken: health.WhaleBroken,
+	engine.LogUploaded: health.Uploaded, engine.NoWebSearch: health.NoSearch,
 }
 
 // told 是说给用户听的错，原来的错还在里面。

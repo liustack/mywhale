@@ -48,8 +48,9 @@ type Question struct {
 	Whale   int64
 	Ask     string
 	Options []Option
-	// Picked 是你选的第几个，没选是 -1。Reply 是你自己写的回答。
-	Picked int
+	Multi   bool // 能选好几个
+	// Picked 是你选的第几个，从小到大，没选是空的。Reply 是你自己写的回答。能选好几个的，两样可以都有。
+	Picked []int
 	Reply  string
 	// Lapsed 是没答就作废了，不用答了。
 	Lapsed bool
@@ -57,12 +58,13 @@ type Question struct {
 }
 
 // Answered 报告答过没有。
-func (q Question) Answered() bool { return q.Picked >= 0 || q.Reply != "" }
+func (q Question) Answered() bool { return len(q.Picked) > 0 || q.Reply != "" }
 
 // Desk 收你的决定。
 type Desk interface {
 	// Approve 批准一张，作废了还能再批准的也行。
 	Approve(id int64) error
 	Deny(id int64) error
-	Answer(id int64, picked int, reply string) error
+	// Answer 回答一个提问：选了第几个，自己写了什么。只能选一个的给了几个就不收。
+	Answer(id int64, picked []int, reply string) error
 }

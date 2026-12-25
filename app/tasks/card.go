@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -20,7 +21,7 @@ func Word(p Phase) string {
 	case AwaitingAnswer:
 		return "等你回答"
 	case AwaitingReview:
-		return "等你看一眼"
+		return "等你验收"
 	case Verified:
 		return "已核对"
 	case Claimed:
@@ -35,40 +36,21 @@ func Word(p Phase) string {
 	return string(p)
 }
 
-// Mark 是阶段的图标和颜色。
+// Mark 是阶段的图标和颜色。绿色只给核对过的。
 func Mark(p Phase) (icon string, ink s.Color) {
 	switch p {
 	case AwaitingApproval, AwaitingAnswer, AwaitingReview:
-		return "eye.fill", theme.Buoy
+		return kit.Task, theme.Waiting
 	case Verified:
-		return "checkmark.seal.fill", theme.Moss
+		return "checkmark.seal.fill", theme.Good
 	case Claimed:
 		return "checkmark.circle.dotted", theme.Secondary
-	case Failed:
-		return "exclamationmark.triangle.fill", theme.Coral
-	case Interrupted:
-		return "exclamationmark.circle.fill", theme.Coral
+	case Failed, Interrupted:
+		return "exclamationmark.circle.fill", theme.Bad
 	case Stopped:
-		return "stop.circle.fill", theme.Tertiary
+		return "stop.circle.fill", theme.Secondary
 	}
-	return "", theme.Accent
-}
-
-// Badge 是阶段标签。
-func Badge(p Phase) {
-	icon, ink := Mark(p)
-	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-		if icon == "" {
-			kit.Pulse(theme.IconNote.Size, theme.Accent)
-		} else {
-			kit.Icon(icon, theme.IconNote, ink)
-		}
-		word := ink
-		if p == Running || p == Claimed || p == Stopped {
-			word = theme.Secondary
-		}
-		ui.Text(Word(p)).Style(s.FontSize(theme.Pt(theme.SizeSmall)), s.FontWeight(s.Medium), s.TextColor(word), theme.OneLine)
-	})
+	return kit.Task, theme.Secondary
 }
 
 // Meta 是花了多久、花了多少。
@@ -81,71 +63,90 @@ func Meta(t Task, now time.Time) string {
 	if t.Limit > 0 && !t.Phase.Over() {
 		cost += "，上限 " + kit.Money(t.Limit)
 	}
-	return kit.Span(end.Sub(t.Started)) + "　" + cost
+	return kit.Span(end.Sub(t.Started)) + " · " + cost
 }
 
-// Card 画一件长活。task 每次都给最新的样子。
-func Card(task func() Task, board Board, now func() time.Time) {
+// Card 画一件长活。task 每次都给最新的样子，还没有就什么都不画。
+// open 是核对过的那种展开了没有。展开、收起之前先叫 still，外面的滚动停在原处。
+func Card(task func() Task, board Board, now func() time.Time, open *ui.Signal[bool], still func()) {
 	phase := ui.NewMemo(func() Phase { return task().Phase })
-	c := kit.Card(func() {
-		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-			kit.Icon(kit.Task, theme.IconBar, theme.Secondary)
-			ui.Text(func() string { return task().Title }).Style(theme.Strong, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
-			ui.DynamicOn(phase.Get, Badge)
-		})
-		ui.DynamicOn(phase.Get, func(p Phase) {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD)).Children(func() {
-				if p == Running {
-					running(task, board)
-				} else {
-					over(ui.Untrack(task))
-				}
-				// 花了多久、花了多少在左下，要你按的按钮在右下，同一行。
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.SM)).Children(func() {
-					ui.Text(func() string { return Meta(task(), now()) }).Style(theme.Caption, theme.Figures, theme.OneLine, s.Grow(1), s.MinWidth(0))
-					if p == AwaitingReview {
-						id := ui.Untrack(task).ID
-						kit.Button("退回去改", kit.Plain, func() { kit.Tell("没成", board.Return(id)) })
-						kit.Button("算做完", kit.Prominent, func() { kit.Tell("没成", board.Accept(id)) })
-					}
-				})
-			})
-		})
-	})
-	c.Role(ui.RoleGroup).Label(func() string { return "长活：" + task().Title + "，" + Word(phase.Get()) })
-}
-
-func running(task func() Task, board Board) {
-	ui.Row().Style(s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.SM)).Children(func() {
-			ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-				ui.Text(func() string { return task().Doing }).Style(theme.Small, theme.OneLine, s.Grow(1))
-				ui.Text(func() string {
-					if t := task(); t.Steps > 0 {
-						return fmt.Sprintf("第 %d 步，共 %d 步", t.Step, t.Steps)
-					}
-					return ""
-				}).Style(theme.Caption, theme.Figures, s.Shrink(0))
-			})
-			kit.Meter(func() float64 { return task().Progress })
-		})
-		kit.IconButton("stop.fill", "停下这件长活", func() { kit.Tell("没停下", board.Stop(task().ID)) }).Style(s.Background(theme.Pressed))
-	})
-}
-
-func over(t Task) {
-	if t.Summary != "" {
-		ui.Text(t.Summary).Style(theme.Small, s.TextColor(theme.Text))
+	title := func() string { return task().Title }
+	meta := func() {
+		ui.Text(func() string { return Meta(task(), now()) }).Style(theme.Note, theme.Figures, theme.OneLine, s.Shrink(0))
 	}
-	if len(t.Evidence) > 0 {
-		kit.Inset(func() {
-			for i, e := range t.Evidence {
-				if i > 0 {
-					ui.Box().Style(s.Height(0.5), s.Margin(0, 0, 0, theme.XXL+theme.XS), s.Background(theme.Line))
+	c := kit.Card(func() {
+		ui.DynamicOn(phase.Get, func(p Phase) {
+			icon, ink := Mark(p)
+			t := ui.Untrack(task)
+			switch p {
+			case Running:
+				running(task, title, board, now)
+			case Verified: // 办完了的不占地方，一行说清，点开看证据
+				kit.EntryButton(theme.RowHead, t.Title+"，"+Word(p), func() { still(); open.Set(!open.Peek()) }, func() { kit.Icon(icon, theme.IconBar, ink) }, func() {
+					ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0))
+					meta()
+					kit.Chevron(open.Get)
+				}).Expanded(open)
+				ui.Show(open, func() { proofs(t) })
+			default:
+				kit.Head(icon, ink, title, func() {
+					if p != AwaitingReview { // 等你验收的有按钮，看得出来。别的说清停在哪一步
+						ui.Text(Word(p)).Style(theme.Note, theme.OneLine, s.Shrink(0))
+					}
+					meta()
+				})
+				proofs(t)
+				if p == AwaitingReview {
+					kit.Rule(theme.MD)
+					kit.Foot(func() {
+						kit.Button("退回", kit.Plain, func() { kit.Tell("没成", board.Return(t.ID)) })
+						kit.Button("通过", kit.Prominent, func() { kit.Tell("没成", board.Accept(t.ID)) })
+					})
 				}
-				proof(e)
 			}
 		})
+	})
+	c.Role(ui.RoleGroup).Label(func() string { return "长活：" + title() + "，" + Word(phase.Get()) })
+}
+
+// running 是正在做的：名字和停止，做到哪，进度，花了多少，四行一条左边线。
+func running(task func() Task, title func() string, board Board, now func() time.Time) {
+	kit.Head(kit.Task, theme.Secondary, title, func() {
+		kit.IconButton("stop.fill", "停下这件长活", func() { kit.Tell("没停下", board.Stop(ui.Untrack(task).ID)) })
+	})
+	kit.Rule(theme.MD)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, theme.Lead)).Children(func() {
+		note := func(text func() string) { ui.Text(text).Style(theme.Note, theme.Figures, theme.OneLine) }
+		note(func() string { return Doing(task()) })
+		kit.Meter(func() float64 { return task().Progress })
+		note(func() string { return Meta(task(), now()) })
+	})
+}
+
+// Doing 是做到哪了。
+func Doing(t Task) string {
+	parts := []string{}
+	if t.Doing != "" {
+		parts = append(parts, t.Doing)
+	}
+	if t.Steps > 0 {
+		parts = append(parts, fmt.Sprintf("第 %d 步，共 %d 步", t.Step, t.Steps))
+	}
+	if len(parts) == 0 {
+		return Word(t.Phase)
+	}
+	return strings.Join(parts, "，")
+}
+
+// proofs 是它交的话和证据。
+func proofs(t Task) {
+	if t.Summary != "" {
+		kit.Rule(theme.MD)
+		kit.Entry(theme.Row, func() {}, func() { ui.Text(t.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+	}
+	for _, e := range t.Evidence {
+		kit.Rule(theme.MD)
+		proof(e)
 	}
 }
 
@@ -155,20 +156,21 @@ func proof(e Evidence) {
 	if icon == "" {
 		icon = "doc.text"
 	}
-	ui.Row().Style(s.Gap(theme.MD), s.Padding(theme.SM, theme.MD), s.Align(s.Center)).Children(func() {
-		kit.Icon(icon, theme.IconBar, theme.Secondary)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			st := theme.Label
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconBar, theme.Secondary) }, func() {
+		kit.Two(func() {
+			st := theme.Body
 			if e.Kind == "command" {
-				st = theme.Mono
+				st = theme.Code
 			}
-			ui.Text(e.Title).Style(st, theme.OneLine)
-			ui.Text(e.Detail).Style(theme.Caption, theme.OneLine)
-		})
+			name := ui.Text(e.Title).Style(st, theme.OneLine)
+			if e.Kind == "file" {
+				name.TruncateMiddle()
+			}
+		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
 		if e.Verified {
-			kit.Icon("checkmark", theme.IconNote, theme.Moss)
+			kit.Icon("checkmark", theme.IconBar, theme.Good)
 		} else {
-			kit.Icon("questionmark", theme.IconNote, theme.Secondary)
+			kit.Icon("questionmark", theme.IconBar, theme.Secondary)
 		}
 	}).Role(ui.RoleGroup).Label(func() string {
 		if e.Verified {

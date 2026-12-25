@@ -2,47 +2,43 @@ package avatar
 
 import "math"
 
-// 家规。每头鲸鱼都守，放在一列里才是一家人：
+// 家规。头像是图标，不是插画：一块干净的底色，上面一个近白色的大形状，扫一眼就认得。
 //
-//   - 朝右，平平地浮在水面上，肚皮底都在同一条线上，左右留一样的边。
-//   - 身体和尾巴是一条闭合的圆润曲线，没有折角。尾巴从左后方翘起来，两瓣，中间一个缺口。
-//   - 肚皮是身体下沿加一道弧，弧的前端就是嘴。
-//   - 眼睛是一颗深色圆点，带一点高光，落在头部靠前、嘴的上方。
-//   - 白鲸鱼配水色肚皮，或者反过来。颜色全部从底色算出来，只有角是米色。
-const (
-	keel   = 104.0 // 肚皮底的高度
-	margin = 10.0  // 鲸鱼离画框左右至少多远
-)
+//   - 只有一头鲸鱼、一只眼、一道肚皮、一点喷水。没有场景，没有花纹。
+//   - 身体和尾巴是一条连续的曲线，处处曲率连续，没有拼接，姿势怎么转都没有缝。
+//   - 尾巴全家共用一套比例（见 fluke），变的只是张开多少、往哪边歪。
+//   - 每种身形都一样敦实，差别在比例和重心，没有细长的，没有尖的。
+//   - 鲸鱼是白的，不染底色。底色只出现在眼睛和肚皮那一点阴影里。
+//   - 朝右，朝着名字，和别家朝左的鲸鱼标志分开。
 
-// form 是一种体型。body 从背上接着尾巴，顺时针一路回到肚子后面。
+// form 是一种身形。body 从尾柄右边接着后背，顺时针回到尾柄左边。
 type form struct {
-	body           []Point
-	eye, blow, fin Point
-	mouth          float64
+	body      []Point
+	eye, blow Point
+	mouth     float64 // 肚皮那道弧的前端有多高
 }
 
 var formsV2 = map[Form]form{
-	Round: {points(`42,64 52,49 68,39 86,38 103,46 114,61 115,79 105,94 85,103 60,103 42,98 29,91`),
-		Point{97, 68}, Point{80, 38}, Point{74, 90}, 80},
-	Long: {points(`43,71 58,64 78,57 98,56 114,63 122,76 118,89 101,98 76,102 52,100 36,95 27,89`),
-		Point{101, 73}, Point{86, 56}, Point{78, 91}, 83},
-	Square: {points(`42,67 53,58 67,48 86,42 107,40 117,45 119,58 118,74 113,86 101,92 91,99 74,103 54,102 39,97 28,90`),
-		Point{94, 74}, Point{100, 41}, Point{72, 91}, 85},
-	Horned: {points(`42,64 51,50 66,41 83,40 99,48 109,62 110,79 101,94 82,103 59,103 42,98 29,91`),
-		Point{92, 69}, Point{68, 41}, Point{70, 90}, 80},
-	Finned: {points(`43,70 53,66 61,58 62,46 63,35 70,30 78,38 85,50 97,54 111,61 121,74 118,88 101,97 76,102 52,100 36,95 27,89`),
-		Point{101, 72}, Point{96, 54}, Point{79, 91}, 82},
-	Winged: {points(`42,67 54,57 71,48 90,47 107,54 118,67 118,82 106,94 86,102 60,103 42,98 29,91`),
-		Point{99, 71}, Point{84, 47}, Point{80, 86}, 81},
+	Loaf:  {points(`43,57 53,47.5 66,41 84,39 103,45 117,59 120,77 110,93 90,102 66,103 42,99 25,87 15,74`), Point{97, 67}, Point{80, 40}, 80},
+	Ball:  {points(`41,53 50,41 64,32 84,30 103,38 115,54 117,76 107,95 88,105 65,106 41,101 24,87 15,74`), Point{95, 63}, Point{76, 31}, 78},
+	Block: {points(`43,57 53,48.5 66,42 86,36 106,36 118,45 121,62 119,82 109,97 89,104 65,104 41,99 25,87 15,74`), Point{100, 65}, Point{88, 36}, 81},
+	Drop:  {points(`43,59 54,51 68,42 86,35 105,37 118,50 121,72 112,91 93,102 70,104 45,99 26,87 15,74`), Point{100, 65}, Point{85, 35}, 80},
+	Arch:  {points(`40,52 49,40 62,32 80,34 97,44 112,58 119,76 110,93 90,103 66,105 41,100 24,86 15,74`), Point{97, 70}, Point{66, 32}, 83},
 }
 
-var tailsV2 = [3][]Point{
-	points(`20,81 15,69 13,60 3,57 -4,46 -1,37 8,38 16,46 21,37 31,30 39,34 36,46 28,55 31,64`),
-	points(`20,81 15,69 14,60 2,59 -7,51 -6,42 5,41 17,48 24,38 37,33 45,37 40,48 29,56 31,64`),
-	points(`20,81 15,69 13,59 5,53 1,41 5,31 12,35 17,46 24,36 34,31 40,38 36,49 28,56 31,64`),
-}
+// fluke 是尾巴的模板，原点在尾柄中间，朝上长，单位是画布单位。
+// 只写右半边，从尾柄往外到尖，再回到中间的凹口，左半边是镜像。
+// 尾柄根部左右不一样：左边顺着肚子往下，右边铺开，和后背接成一道宽弧。
+// 尖上两个点挨得近，收成一个小圆角。凹口深度约是尾叶高度的三分之一。
+var fluke = points(`7.6,.4 12,-6.8 21,-11 28,-17.5 28.5,-24.5 22.5,-27 12,-24 4,-18`)
 
-var hornV2 = points(`100,57 106,44 116,32 123,26 127,28 125,34 117,45 108,57`)
+var rootLeft, rootRight = Point{-8.6, 9}, Point{14.5, 7.4}
+
+const (
+	notch  = -13.0 // 凹口
+	margin = 9.0   // 鲸鱼离画框左右多远
+	middle = 72.0  // 身体的上下中线
+)
 
 type brush struct {
 	Traits
@@ -53,94 +49,88 @@ type brush struct {
 }
 
 func (b *brush) add(id LayerID, p Path, top, bottom Color) {
-	b.layers = append(b.layers, Layer{ID: id, Path: p, Top: top, Bottom: bottom, Swims: id != LayerWater})
+	b.layers = append(b.layers, Layer{ID: id, Path: p, Top: top, Bottom: bottom, Swims: true})
 }
-
-// tint 是和底色同一个色相的颜色。c 是相对饱和度，1 就是很明显的水色。
-func (b *brush) tint(l, c float64) Color { return lch{l, c * b.sea.C, b.sea.H}.color() }
 
 func (b *brush) paint() []Layer {
 	f := formsV2[b.Form]
 	outline := append(b.tail(), f.body...)
 	place := b.placer(outline)
-	each := func(ps []Point) []Point {
-		out := make([]Point, len(ps))
-		for i, p := range ps {
-			out[i] = place(p)
+	for i, p := range outline {
+		outline[i] = place(p)
+	}
+	cs := round(outline)
+	body := closed(cs)
+	if !b.tiny { // 一点落影，让白形状立在底上
+		dark := lch{b.sea.L * .45, b.sea.C * .7, b.sea.H}.color()
+		for _, y := range []float64{4.6, 2.2} {
+			b.add(LayerShadow, body.mapped(func(p Point) Point { return p.add(Point{0, y}) }), dark.Alpha(.07), dark.Alpha(.13))
 		}
-		return out
-	}
-	outer := round(each(outline))
-
-	white := [2]Color{b.tint(.985, .08), b.tint(.93, .24)} // 上到下
-	back, belly := white, [2]Color{b.tint(.86, .52), b.tint(.785, .66)}
-	mark := b.tint(.86, .46)
-	if b.Dusky {
-		back, belly = [2]Color{b.tint(.905, .42), b.tint(.845, .56)}, white
-		mark = b.tint(.76, .75)
-	}
-
-	if !b.tiny {
 		b.spout(place(f.blow))
 	}
-	if b.Form == Horned {
-		b.horn(each)
-	}
-	b.add(LayerBody, closed(outer), back[0], back[1])
-	line := b.belly(outer, place(Point{0, f.mouth + b.mouth*2.5}).Y, place(Point{36, 0}).X, belly)
-	if !b.small {
-		b.pattern(line, place(f.eye), mark)
-	}
-	if !b.tiny {
-		b.fin(place(f.fin), back)
-	}
-	b.eye(place(f.eye.add(Point{b.gaze * 2, b.gaze})))
-	b.water()
+	b.add(LayerBody, body, Color{255, 255, 255, 1}, lch{.965, .008, b.sea.H}.color())
+	b.belly(cs, place(Point{0, f.mouth}).Y, place(Point{40, 0}).X)
+	b.eye(place(f.eye))
 	return b.layers
 }
 
+// tail 从尾柄左边绕过两片尾叶到尾柄右边。
 func (b *brush) tail() []Point {
-	grow, root := 1+b.fluke*.08, Point{24, 70}
+	open, size, dip := 1.0, .80, notch
+	lean := -7 + b.swing*4
+	switch b.Tail {
+	case 1: // 张得开一点
+		open = 1.14
+	case 2: // 收拢，更直
+		open, lean = .9, lean+9
+	}
 	if b.tiny {
-		grow += .14
+		size *= 1.2
+		dip += 6                    // 凹口挖深
+		open = math.Max(open, 1.06) // 再收就糊成一片了
 	}
-	out := make([]Point, len(tailsV2[b.Tail]))
-	for i, p := range tailsV2[b.Tail] {
-		// 越靠近根部动得越少，接到身上才平滑
-		k := math.Min(math.Max((66-p.Y)/18, 0), 1)
-		out[i] = p.sub(root).mul(1 + (grow-1)*k).rotate(b.swing * 7 * k).add(root)
+	at := func(p Point) Point { return p.mul(size).rotate(lean).add(Point{20, 54}) }
+	n := len(fluke)
+	out := make([]Point, 2*n+1)
+	for i, p := range fluke {
+		if p.Y < 0 {
+			p.X = lerp(p.X, p.X*open, math.Min(-p.Y/12, 1))
+		}
+		out[2*n-i] = at(p)
+		out[i] = at(Point{-p.X, p.Y})
 	}
-	return out
+	out[n] = at(Point{0, dip})
+	return append(append([]Point{at(rootLeft)}, out...), at(rootRight))
 }
 
-// placer 按名字拉长压扁一点，再缩放到左右留边一样、肚皮底落在同一条线上。
+// placer 按名字拉长压扁一点，歪一点点，再放到画框正中。
 func (b *brush) placer(outline []Point) func(Point) Point {
-	wide, tall := 1+b.length*.035, 1+b.girth*.06
-	lo, hi := soft(outline).Bounds()
-	if b.Form == Horned {
-		_, tip := soft(hornV2).Bounds()
-		hi.X = math.Max(hi.X, tip.X)
+	pose := func(p Point) Point {
+		p = Point{p.X * (1 + b.length*.03), p.Y * (1 + b.girth*.05)}
+		return p.rotate(b.lean * 4)
 	}
+	turned := make([]Point, len(outline))
+	for i, p := range outline {
+		turned[i] = pose(p)
+	}
+	lo, hi := soft(turned).Bounds()
 	edge := margin
-	if b.tiny { // 小尺寸占满一点
-		edge -= 3
+	if b.tiny {
+		edge -= 2
 	}
-	k := (Canvas - 2*edge) / ((hi.X - lo.X) * wide)
-	k = math.Min(k, 1)
-	mid := (lo.X + hi.X) / 2
-	return func(p Point) Point {
-		return Point{Canvas/2 + (p.X-mid)*wide*k, keel + (p.Y-hi.Y)*tall*k}
-	}
+	k := (Canvas - 2*edge) / (hi.X - lo.X)
+	mid := Point{(lo.X + hi.X) / 2, pose(Point{75, 72}).Y}
+	return func(p Point) Point { return pose(p).sub(mid).mul(k).add(Point{Canvas / 2, middle}) }
 }
 
-// belly 画肚皮：身体下沿从嘴到后面的一段，加一道弧。返回那道弧，从后往前。
-func (b *brush) belly(outer []curve, mouth, rear float64, c [2]Color) curve {
+// belly 画肚皮：身体下沿从嘴到后面的一段，加一道弧。
+func (b *brush) belly(outer []curve, mouth, rear float64) {
 	const steps = 12
 	type spot struct {
 		seg int
 		t   float64
 	}
-	var front, end spot
+	var front spot
 	found := false
 	prev := outer[0].at(0)
 	for i, s := range outer {
@@ -151,165 +141,72 @@ func (b *brush) belly(outer []curve, mouth, rear float64, c [2]Color) curve {
 				front, found = spot{i, t}, true
 			}
 			if found && p.X < rear && p.Y > Canvas/2 {
-				end = spot{i, t}
 				edge := []curve{outer[front.seg].from(front.t)}
-				edge = append(edge, outer[front.seg+1:end.seg]...)
-				edge = append(edge, outer[end.seg].to(end.t))
-				a, z := edge[0][0], p
-				line := curve{z, z.add(Point{18, -2}), Point{a.X - 34, a.Y + 11 + b.mouth*2}, a}
-				b.add(LayerBelly, closed(append(edge, line)), c[0], c[1])
-				return line
+				edge = append(edge, outer[front.seg+1:i]...)
+				edge = append(edge, s.to(t))
+				a := edge[0][0]
+				edge = append(edge, curve{p, p.add(Point{20, 0}), Point{a.X - 34, a.Y + 10}, a})
+				top := lch{.87, math.Min(b.sea.C*.36, .05), b.sea.H}
+				b.add(LayerBelly, closed(edge), top.color(), lch{top.L - .05, top.C * 1.2, top.H}.color())
+				return
 			}
 			prev = p
 		}
 	}
-	panic("avatar: 体型 " + string(b.Form) + " 的下沿接不上肚皮")
+	panic("avatar: 身形 " + string(b.Form) + " 的下沿接不上肚皮")
 }
 
 func (b *brush) spout(o Point) {
-	top, bottom := Color{255, 255, 255, .85}, Color{255, 255, 255, .6}
-	o.Y = math.Max(o.Y-3, 32) // 别顶到画框
+	top, bottom := Color{255, 255, 255, .92}, Color{255, 255, 255, .72}
+	o.Y -= 4
+	var p Path
 	switch b.Spout {
-	case SpoutFountain:
-		half := points(`2.6,0 3.4,-7 8,-14 15,-15 19,-10 22,-11 20,-19 11,-22 3,-18`)
-		pts := make([]Point, 0, 2*len(half)+1)
-		for _, p := range half {
-			pts = append(pts, o.add(p))
-		}
-		pts = append(pts, o.add(Point{0, -13}))
-		for i := len(half) - 1; i >= 0; i-- {
-			pts = append(pts, o.add(Point{-half[i].X, half[i].Y}))
-		}
-		b.add(LayerSpout, soft(pts), top, bottom)
-	case SpoutDrops:
-		p := circle(o.add(Point{0, -5}), 3)
-		p = append(p, circle(o.add(Point{-8, -13}), 3.6)...)
-		p = append(p, circle(o.add(Point{7, -15}), 4.2)...)
-		b.add(LayerSpout, p, top, bottom)
-	}
-}
-
-func (b *brush) horn(each func([]Point) []Point) {
-	b.add(LayerHorn, soft(each(hornV2)), lch{.97, .03, 85}.color(), lch{.86, .06, 80}.color())
-	if b.small {
+	case SpoutNone:
 		return
-	}
-	// 三道斜纹，越往尖上越短
-	ring := lch{.74, .07, 75}.color().Alpha(.6)
-	for _, t := range []float64{.36, .54, .71} {
-		m, r := mix(Point{104, 55}, Point{125.5, 28.5}, t), 4.3*(1-t*.62)
-		q := each([]Point{m.add(Point{-r, -r * .5}), m.add(Point{r, r * .75}), m.add(Point{r * .85, r*.75 + 1.4}), m.add(Point{-r, 1.4 - r*.5})})
-		p := Path{}
-		p.move(q[0])
-		p.line(q[1])
-		p.line(q[2])
-		p.line(q[3])
-		p.close()
-		b.add(LayerHorn, p, ring, ring)
-	}
-}
-
-func (b *brush) pattern(line curve, eye Point, mark Color) {
-	kind := b.Pattern
-	if b.Form == Winged { // 座头鲸总有喉褶
-		kind = PatternGroove
-	}
-	switch kind {
-	case PatternGroove:
-		c := b.tint(.62, .75).Alpha(.42)
-		for i := range 3 {
-			y := float64(i+1) * 4.2
-			a, z := line.at(.92-float64(i)*.05), line.at(.45+float64(i)*.04)
-			a, z = a.add(Point{0, y}), z.add(Point{0, y})
-			m := Point{(a.X + z.X) / 2, math.Max(a.Y, z.Y) + 1.5}
-			p := Path{}
-			p.move(a)
-			p.cubic(mix(a, m, 2.0/3), mix(z, m, 2.0/3), z)
-			m.Y += 1.8
-			p.cubic(mix(z, m, 2.0/3), mix(a, m, 2.0/3), a)
-			p.close()
-			b.add(LayerMark, p, c, c)
+	case SpoutFan: // 中间一股往上，两边各一股弯出去再落下
+		p = append(p, soft(scaled(points(`-1.6,1 -2.4,-6 -5.4,-13 -2.8,-16.8 0,-13.6 2.8,-16.8 5.4,-13 2.4,-6 1.6,1`), .9, o))...)
+		arm := points(`7.6,-14 10,-18.8 16,-19.6 21,-15 22,-8 18.8,-6.4 16.8,-11 13,-13.6`)
+		p = append(p, soft(scaled(arm, .9, o))...)
+		for i := range arm {
+			arm[i].X = -arm[i].X
 		}
-	case PatternSpot:
-		o := eye.add(Point{-34, -5})
-		p := ellipse(o, 4.2, 3.6, 0)
-		p = append(p, ellipse(o.add(Point{-10, 6}), 3, 2.6, 0)...)
-		p = append(p, ellipse(o.add(Point{9, -7}), 2.6, 2.3, 0)...)
-		b.add(LayerMark, p, mark, mark)
-	case PatternFreckle:
-		o := eye.add(Point{-13, 3})
-		p := circle(o, 1.5)
-		p = append(p, circle(o.add(Point{-5, -2.6}), 1.5)...)
-		p = append(p, circle(o.add(Point{-5.4, 3}), 1.5)...)
-		b.add(LayerMark, p, mark, mark)
+		p = append(p, soft(scaled(arm, .9, o))...)
+	case SpoutDrops: // 三颗水珠
+		p = append(p, circle(o.add(Point{0, -3}), 3.2)...)
+		p = append(p, circle(o.add(Point{-7.5, -11}), 3.8)...)
+		p = append(p, circle(o.add(Point{6.5, -13}), 4.6)...)
 	}
-}
-
-func (b *brush) fin(o Point, skin [2]Color) {
-	size, turn := .9, b.swing*8
-	if b.Form == Winged {
-		size, turn = 1.35, turn+14
-	}
-	pts := points(`-7,-5 4,-6 8,1 4,10 -4,18 -13,22 -16,18 -13,8`)
-	under := make([]Point, len(pts))
-	for i, p := range pts {
-		pts[i] = p.mul(size).rotate(turn).add(o)
-		under[i] = pts[i].add(Point{.6, 2.2})
-	}
-	shade := b.tint(.45, .9).Alpha(.28)
-	b.add(LayerFin, soft(under), shade, shade)
-	b.add(LayerFin, soft(pts), skin[0], skin[1])
+	b.add(LayerSpout, p, top, bottom)
 }
 
 func (b *brush) eye(o Point) {
-	ink, k := lch{.29, .07, b.sea.H}.color(), 1.0
+	ink, k := lch{math.Min(b.sea.L*.62, .36), b.sea.C * .8, b.sea.H}.color(), 1.0
 	switch {
 	case b.tiny:
-		k = 1.7
+		k = 1.55
 	case b.small:
-		k = 1.25
+		k = 1.2
 	}
-	if b.state == Done { // 一道往上拱的弧，闭着
-		arc := points(`-7,3 -5.4,-2.4 0,-5.4 5.4,-2.4 7,3 4.2,3.6 0,-1 -4.2,3.6`)
-		for i, p := range arc {
-			arc[i] = p.mul(k).add(o)
-		}
-		b.add(LayerEye, soft(arc), ink, ink)
-		return
+	kind := b.Eye
+	if b.state == Done {
+		kind = EyeSmile
 	}
-	rx, ry := 4.3*k, 4.3*k
-	switch b.Eye {
-	case EyeTall:
-		ry *= 1.26
-	case EyeSmall:
-		rx, ry = rx*.84, ry*.84
+	var p Path
+	switch kind {
+	case EyeOpen:
+		p = circle(o, 4.7*k)
+	case EyeSquint: // 往下弯，闭着养神
+		p = soft(scaled(points(`-7.4,-2.2 -5.8,3 0,5.8 5.8,3 7.4,-2.2 4.4,-2.6 0,1.2 -4.4,-2.6`), k, o))
+	case EyeSmile: // 往上拱的弧
+		p = soft(scaled(points(`-7.4,3.4 -5.8,-2.4 0,-5.6 5.8,-2.4 7.4,3.4 4.4,3.8 0,-.8 -4.4,3.8`), k, o))
 	}
-	b.add(LayerEye, ellipse(o, rx, ry, 0), ink, ink)
-	if !b.tiny {
-		white := Color{255, 255, 255, 1}
-		b.add(LayerEye, circle(o.add(Point{rx * .34, -ry * .36}), rx*.3), white, white)
-	}
+	b.add(LayerEye, p, ink, ink)
 }
 
-// water 是前面的水：一道浅色的水线，下面半透明。鲸鱼沉下去时还隐约看得见。
-func (b *brush) water() {
-	wave := func(y float64) Path {
-		a := 2.4
-		if b.wave < 0 {
-			a = -a
-		}
-		p := Path{}
-		p.move(Point{-4, y})
-		p.cubic(Point{18, y - a}, Point{42, y - a}, Point{64, y})
-		p.cubic(Point{86, y + a}, Point{110, y + a}, Point{Canvas + 4, y})
-		p.line(Point{Canvas + 4, Canvas + 4})
-		p.line(Point{-4, Canvas + 4})
-		p.close()
-		return p
+func scaled(ps []Point, k float64, o Point) []Point {
+	out := make([]Point, len(ps))
+	for i, p := range ps {
+		out[i] = p.mul(k).add(o)
 	}
-	y := 101 + math.Abs(b.wave)*2
-	if !b.tiny {
-		b.add(LayerWater, wave(y-2.2), b.tint(b.sea.L+.16, 1).Alpha(.55), b.tint(b.sea.L, 1).Alpha(0))
-	}
-	b.add(LayerWater, wave(y), b.tint(b.sea.L-.055, 1).Alpha(.8), b.tint(b.sea.L-.16, 1).Alpha(.96))
+	return out
 }

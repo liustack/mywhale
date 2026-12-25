@@ -17,15 +17,15 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// title 是顶上那个胶囊念出来的话，说明你正看着谁。
+// title 是工具栏上的标题念出来的话，说明你正看着谁。
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleButton && a.Bounds.Y < theme.BarHeight && a.Bounds.H == theme.Capsule {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
 			return a.Name
 		}
 	}
-	t.Fatal("顶上没有胶囊")
+	t.Fatal("工具栏上没有标题")
 	return ""
 }
 
@@ -138,19 +138,19 @@ func TestFindInTheConversation(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyF)
 	d.Type("书面答复")
 	d.Advance(time.Second)
-	if !d.HasText("1 / 10") {
+	if !d.HasText("第 1 处，共 10 处") {
 		t.Fatalf("应当数出 10 处并停在最近一处：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEnter)
-	if !d.HasText("2 / 10") {
+	if !d.HasText("第 2 处，共 10 处") {
 		t.Error("回车应当到更早的一处")
 	}
 	d.press(ui.Shift, ui.KeyEnter)
-	if !d.HasText("1 / 10") {
+	if !d.HasText("第 1 处，共 10 处") {
 		t.Error("Shift 回车应当回到更近的一处")
 	}
 	d.press(0, ui.KeyEscape)
-	if d.HasText("1 / 10") {
+	if d.HasText("第 1 处，共 10 处") {
 		t.Error("Esc 应当收起查找")
 	}
 	d.Type("接着写")
@@ -193,16 +193,49 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 	}
 }
 
-// 焦点落在审批卡片上时，回车按下的是拒绝：手快的人不会误批。
-func TestApprovalDefaultsToNo(t *testing.T) {
+// 右端永远是让它往下走的那颗，但它不认回车：没有默认按钮，手快的人不会误批。
+func TestApprovalHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Writer}})
 	no, ok := d.AccessNamed("拒绝")
 	yes, ok2 := d.AccessNamed("批准")
 	if !ok || !ok2 {
 		t.Fatalf("卡片上应当有批准和拒绝：%q", d.Texts())
 	}
-	if no.Bounds.X <= yes.Bounds.X {
-		t.Error("默认的按钮在最右，那里应当是拒绝")
+	if no.Bounds.X >= yes.Bounds.X {
+		t.Error("批准应当在右端")
+	}
+	d.press(0, ui.KeyEnter)
+	if got := d.request(t).Verdict; got != approvals.Pending {
+		t.Errorf("回车定了一张审批：%q", got)
+	}
+}
+
+// 「等你处理」整页能用键盘办完：上下换，批准拒绝落在带焦点圈的那件上，办完到下一件。
+func TestInboxByKeyboard(t *testing.T) {
+	d := open(t, setup{})
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	sv := d.world.Services()
+	first := sv.Pending.Items()[0].Task
+	if first == nil {
+		t.Fatal("等得最久的应当是等你验收的那件")
+	}
+	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
+	d.press(ui.Cmd, ui.KeyEnter)
+	if k, _ := sv.Tasks.Task(first.ID); !k.Phase.Over() {
+		t.Errorf("Cmd 回车应当通过它，现在是 %s", k.Phase)
+	}
+	for range len(sv.Pending.Items()) {
+		d.press(0, ui.Key1)
+		d.press(ui.Cmd, ui.KeyBackspace)
+	}
+	d.win.Settle()
+	d.Advance(time.Second)
+	if left := sv.Pending.Items(); len(left) != 0 {
+		t.Errorf("还剩 %d 件没办完：%+v", len(left), left)
+	}
+	d.press(0, ui.KeyEnter) // 剩下的是被卡住的账房，回车去它那里
+	if got := d.title(t); !strings.HasPrefix(got, "账房") {
+		t.Errorf("回车应当去被卡住的那头，在 %q", got)
 	}
 }
 
@@ -287,12 +320,12 @@ func TestInspectorTurnsBackMidway(t *testing.T) {
 
 func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
 	d := open(t, setup{})
-	d.Resize(theme.FoldInspector-1, 700)
+	d.Resize(theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
 	if d.HasText("催问邮件.md") || !d.HasText("译员") {
 		t.Error("窄了先收右栏，左栏还在")
 	}
-	d.Resize(theme.FoldSidebar-1, 700)
+	d.Resize(theme.SidebarWidth+theme.TalkLeast-1, 700)
 	d.Advance(time.Second)
 	if d.HasText("译员") {
 		t.Error("再窄就收左栏")
@@ -404,10 +437,15 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 // 出毛病时先说是什么，再给一个能按的下一步。
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
-		health.Missing: "去下载", health.SignedOut: "登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "修复",
-		health.Unfamiliar: "再试", health.Broken: "再试",
+		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试",
+		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
+		health.Uploaded: "重开", health.NoSearch: "知道了",
 	} {
-		d := open(t, setup{})
+		at := fake.Main
+		if p.Alone() { // 只关一头鲸鱼的，在它那里说
+			at = fake.Ledger
+		}
+		d := open(t, setup{saved: app.Saved{Whale: at}})
 		d.world.SetProblem(p)
 		d.Advance(time.Second)
 		found := false
@@ -417,6 +455,42 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 		if !found {
 			t.Errorf("%s 时没有写着%s的按钮：%q", p, want, d.Texts())
 		}
+	}
+}
+
+// 一头鲸鱼自己的问题不打扰别的对话，也不出现在「等你处理」。
+func TestOneWhalesProblemStaysWithIt(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Ledger}})
+	d.world.SetProblem(health.WhaleBroken)
+	d.Advance(time.Second)
+	const said = "它的工具没接上，别的鲸鱼不受影响"
+	if !d.HasText(said) {
+		t.Fatalf("被卡住的那头应当说出来：%q", d.Texts())
+	}
+	d.click(t, "等你处理")
+	if d.HasText(said) {
+		t.Error("「等你处理」底下不该说")
+	}
+	d.click(t, "小鲸")
+	if d.HasText(said) {
+		t.Error("别的鲸鱼那里不该说")
+	}
+}
+
+// 这个账号没有联网搜索，说一次就够，重开也不再说。
+func TestNoSearchIsSaidOnce(t *testing.T) {
+	d := open(t, setup{})
+	d.world.SetProblem(health.NoSearch)
+	d.Advance(time.Second)
+	d.click(t, "知道了")
+	if d.HasText("知道了") || !d.win.Now().NoSearch {
+		t.Error("知道了以后应当收走，并且记住")
+	}
+	d = open(t, setup{saved: d.win.Now()})
+	d.world.SetProblem(health.NoSearch)
+	d.Advance(time.Second)
+	if d.HasText("知道了") {
+		t.Error("说过一次就不再说")
 	}
 }
 
@@ -454,14 +528,14 @@ func TestMenuListsEveryCommandOnce(t *testing.T) {
 	}
 }
 
-func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
+func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Linguist}})
 	ask := func() {
 		t.Helper()
 		if err := d.RightClick("README 的英文版译好了"); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.ChooseMenuItem("删掉译员"); err != nil {
+		if err := d.ChooseMenuItem("删掉译员…"); err != nil {
 			t.Fatal(err)
 		}
 		d.Advance(time.Second)
@@ -471,14 +545,15 @@ func TestDeletingAWhaleAsksAndDefaultsToKeeping(t *testing.T) {
 	if n := len(d.world.Services().Whales.Whales()); n != 7 {
 		t.Fatalf("回车就删掉了，还剩 %d 头", n)
 	}
+	d.press(0, ui.KeyEscape)
+	if d.HasText("取消") {
+		t.Fatal("Esc 应当是取消")
+	}
 	ask()
 	if err := d.Click("删掉"); err != nil {
 		t.Fatal(err)
 	}
-	d.Advance(time.Second)
-	if d.HasText("译员") {
-		t.Error("删掉以后列表里还有它")
-	}
+	d.until(t, "从列表里走掉", func() bool { return !d.HasText("译员") })
 	if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
 		t.Errorf("正看着的那头删掉以后应当回到主鲸鱼，在 %q", got)
 	}
@@ -523,11 +598,11 @@ func TestTextSizeKeysChangeTheWordsAndStay(t *testing.T) {
 		return r.H
 	}
 	const said = "是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。"
-	theirs, card, row := tall(said), tall("make release-check"), tall("想改 3 个文件，等你看一眼")
+	theirs, card, row := tall(said), tall("make release-check"), tall("等你批准：替换首页第一段")
 	d.Key(ui.Cmd, ui.KeyEqual)
 	d.Key(ui.Cmd|ui.Shift, ui.KeyEqual)
 	d.Advance(settle)
-	for what, was := range map[string]float32{said: theirs, "make release-check": card, "想改 3 个文件，等你看一眼": row} {
+	for what, was := range map[string]float32{said: theirs, "make release-check": card, "等你批准：替换首页第一段": row} {
 		if now := tall(what); now < was*1.2 {
 			t.Errorf("放大两档以后「%s」高 %v，原来 %v", what, now, was)
 		}
@@ -564,8 +639,8 @@ func TestTextSizeIsAlsoInSettings(t *testing.T) {
 	if err := sheet.Click("大"); err != nil {
 		t.Fatal(err)
 	}
-	if got := d.win.Text.Peek(); got != 16 {
-		t.Errorf("选了大，正文应当是 16，得到 %v", got)
+	if got := d.win.Text.Peek(); got != 15 {
+		t.Errorf("选了大，正文应当是 15，得到 %v", got)
 	}
 	d.Key(ui.Cmd, ui.Key0)
 	sheet.Advance(settle)
@@ -585,5 +660,237 @@ func TestTextSizeKeepsYourPlace(t *testing.T) {
 	d.Advance(settle)
 	if now := d.win.Now().Places[fake.Main].Entry; now != was {
 		t.Errorf("放大以后，画面顶上从第 %d 条变成第 %d 条", was, now)
+	}
+}
+
+// 栏边上的线能拖，双击回到原来的宽，窗口再开还是你拖成的样子。对话始终留得下。
+// 右栏只从胶囊开关：点它、聚焦以后按空格和回车都行，念得出它此刻会做什么。
+func TestCapsuleOpensTheInspector(t *testing.T) {
+	d := open(t, setup{})
+	shown := func() bool { return d.HasText("催问邮件.md") }
+	click := func() {
+		t.Helper()
+		if err := d.Click(d.title(t)); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(time.Second)
+	}
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸，") || !strings.HasSuffix(got, "收起详情") {
+		t.Errorf("右栏开着时胶囊念成 %q", got)
+	}
+	// 胶囊的底色：收着、开着、悬停、按下，一档比一档深。
+	mid := ui.Point{X: (theme.SidebarWidth + theme.WindowWidth - theme.InspectorWidth) / 2, Y: theme.BarHeight / 2}
+	ink := func() uint32 {
+		d.Advance(time.Second)
+		r, _, _, _ := d.Image().At(int(2*mid.X)+100, 22).RGBA() // 字上面的空处
+		return r
+	}
+	lit := ink()
+	d.MoveTo(mid)
+	over := ink()
+	d.PressButton(mid, 0, 1)
+	down := ink()
+	d.ReleaseButton(mid, 0)
+	d.MoveTo(ui.Point{X: mid.X, Y: 600})
+	if off := ink(); off <= lit || lit <= over || over <= down {
+		t.Errorf("底色应当一档比一档深：收着 %d，开着 %d，悬停 %d，按下 %d", off>>8, lit>>8, over>>8, down>>8)
+	}
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	click()
+	if got := d.title(t); shown() || !strings.HasSuffix(got, "显示详情") {
+		t.Errorf("点一下应当收起右栏，胶囊念成 %q", got)
+	}
+	for _, k := range []ui.Key{ui.KeySpace, ui.KeyEnter} {
+		was := shown()
+		d.press(0, k)
+		if shown() == was {
+			t.Errorf("聚焦在胶囊上按 %v 没有开关右栏", k)
+		}
+	}
+	for _, a := range d.AccessAll() {
+		if a.Name == "右栏" {
+			t.Errorf("还有别的开关：%v %q", a.Role, a.Name)
+		}
+	}
+
+	d = open(t, setup{w: theme.WindowMinWidth, h: 700})
+	click()
+	if !shown() {
+		t.Fatal("窄窗口里点胶囊，右栏应当盖上来")
+	}
+	at := ui.Point{X: 200, Y: theme.BarHeight / 2} // 胶囊露在外面的那一头
+	d.PressButton(at, 0, 1)
+	d.ReleaseButton(at, 0)
+	d.Advance(time.Second)
+	if shown() {
+		t.Error("再点胶囊应当收起，不是收起又点开")
+	}
+	click()
+	d.PressButton(ui.Point{X: 60, Y: 350}, 0, 1)
+	d.ReleaseButton(ui.Point{X: 60, Y: 350}, 0)
+	d.Advance(time.Second)
+	if shown() {
+		t.Error("点对话应当收起盖着的右栏")
+	}
+}
+
+// 点胶囊开关右栏，胶囊一个像素都不动：开合之前、动到一半、动到一半反悔、动完，各种窗口宽度都一样。
+// 点完鼠标还在它上面，焦点也还在它身上。
+func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
+	for w := theme.WindowMinWidth; w <= 1720; w += 20 {
+		d := open(t, setup{w: w, h: 700})
+		here := func() ui.AccessInfo {
+			t.Helper()
+			for _, a := range d.AccessAll() {
+				if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "详情") {
+					return a
+				}
+			}
+			t.Fatalf("宽 %v 时胶囊不见了", w)
+			return ui.AccessInfo{}
+		}
+		was := here().Bounds
+		at := center(was)
+		d.MoveTo(at)
+		stay := func(when string) {
+			t.Helper()
+			for i := range 40 {
+				d.Frame()
+				got := here()
+				if !near(center(got.UnclippedBounds), at) || abs(got.Bounds.W-got.UnclippedBounds.W) > 0.01 {
+					t.Fatalf("宽 %v，%s第 %d 帧胶囊到了 %v，露出来的是 %v，原来在 %v", w, when, i, got.UnclippedBounds, got.Bounds, was)
+				}
+			}
+		}
+		click := func() { d.PressButton(at, 0, 1); d.ReleaseButton(at, 0) }
+		name := here().Name
+		click()
+		stay("点一下以后")
+		if here().Name == name {
+			t.Errorf("宽 %v，点了胶囊右栏没动", w)
+		}
+		if !here().Focused {
+			t.Errorf("宽 %v，点完焦点不在胶囊上", w)
+		}
+		click()
+		for range 5 {
+			d.Frame()
+		}
+		click()
+		stay("动到一半又点一下以后")
+		if here().Bounds != was {
+			t.Errorf("宽 %v，停下以后胶囊在 %v，原来在 %v", w, here().Bounds, was)
+		}
+		d.Close()
+	}
+}
+
+// 胶囊居中在左栏和右栏中间，右栏收着也按它开着算。盖在对话上的右栏不算。旁边的东西都不压着它。
+func TestCapsuleSitsInTheMiddle(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		width, text float32
+		left, right bool // 收起来的栏
+	}{
+		{name: "平常", width: theme.WindowWidth, text: theme.SizeBody},
+		{name: "右栏收着", width: theme.WindowWidth, text: theme.SizeBody, right: true},
+		{name: "两边都收着", width: theme.WindowWidth, text: theme.SizeBody, left: true, right: true},
+		{name: "窄到右栏刚放得下", width: theme.SidebarWidth + theme.InspectorWidth + theme.TalkLeast, text: theme.SizeBody},
+		{name: "最窄", width: theme.WindowMinWidth, text: theme.SizeBody},
+		{name: "最大的字", width: theme.WindowWidth, text: 20},
+		{name: "最窄加最大的字", width: theme.WindowMinWidth, text: 20},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
+			lo, hi := float32(0), c.width
+			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
+				hi -= theme.InspectorWidth
+			}
+			for _, a := range d.AccessAll() {
+				if a.Role == ui.RoleSplitter && a.Name == "左栏的宽" {
+					lo = a.Bounds.X + a.Bounds.W/2
+				}
+			}
+			var capsule ui.Rect
+			look := func() {
+				var rest []ui.AccessInfo
+				for _, a := range d.AccessAll() {
+					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.H > theme.BarHeight || under(a) {
+						continue
+					}
+					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule {
+						capsule = a.Bounds
+					} else if a.Role == ui.RoleButton || a.Role == ui.RoleToolbar {
+						rest = append(rest, a)
+					}
+				}
+				for _, a := range rest {
+					if a.Bounds.X < capsule.X+capsule.W && a.Bounds.X+a.Bounds.W > capsule.X {
+						t.Errorf("「%s」%v 压着胶囊 %v", a.Name, a.Bounds, capsule)
+					}
+				}
+			}
+			look()
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; abs(at-want) > 1 {
+				t.Errorf("胶囊的中线在 %v，这一段的中线在 %v", at, want)
+			}
+			d.press(ui.Cmd, ui.KeyF)
+			look()
+			if capsule.W < theme.Capsule {
+				t.Errorf("查找时胶囊只剩 %v 宽", capsule.W)
+			}
+		})
+	}
+}
+
+func TestColumnsDragAndStay(t *testing.T) {
+	d := open(t, setup{history: 40})
+	seam := func(name string) ui.AccessInfo {
+		t.Helper()
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleSplitter && a.Name == name {
+				return a
+			}
+		}
+		t.Fatalf("找不到%s", name)
+		return ui.AccessInfo{}
+	}
+	mid := func(name string) ui.Point {
+		b := seam(name).Bounds
+		return ui.Point{X: b.X + b.W/2, Y: 300}
+	}
+	drag := func(name string, by float32) float32 {
+		at := mid(name)
+		d.Drag(at, ui.Point{X: at.X + by, Y: at.Y})
+		d.Advance(time.Second)
+		return mid(name).X
+	}
+	if x := mid("左栏的宽").X; x != theme.SidebarWidth {
+		t.Fatalf("左栏的边在 %v，期望 %v", x, theme.SidebarWidth)
+	}
+	if x := drag("左栏的宽", 60); x != theme.SidebarWidth+60 {
+		t.Errorf("往右拖 60，左栏的边在 %v", x)
+	}
+	if x := drag("左栏的宽", -500); x != theme.SidebarLeast {
+		t.Errorf("拖到底，左栏的边在 %v，期望停在 %v", x, theme.SidebarLeast)
+	}
+	if x := drag("右栏的宽", -900); x != theme.WindowWidth-theme.InspectorMost {
+		t.Errorf("往左拖到底，右栏的边在 %v，期望停在 %v", x, theme.WindowWidth-theme.InspectorMost)
+	}
+	drag("左栏的宽", 900)
+	left, right := mid("左栏的宽").X, mid("右栏的宽").X
+	if right-left < theme.TalkLeast {
+		t.Errorf("对话只剩 %v 宽", right-left)
+	}
+	again := open(t, setup{history: 40, saved: d.win.Now()})
+	d = again
+	if x := mid("左栏的宽").X; x != left {
+		t.Errorf("再开以后左栏的边在 %v，关之前是 %v", x, left)
+	}
+	d.PressButton(mid("左栏的宽"), 0, 2)
+	d.ReleaseButton(mid("左栏的宽"), 0)
+	d.Advance(time.Second)
+	if x := mid("左栏的宽").X; x != theme.SidebarWidth {
+		t.Errorf("双击以后左栏的边在 %v，期望回到 %v", x, theme.SidebarWidth)
 	}
 }

@@ -29,7 +29,7 @@ func (s *sheet) put(x, y, size float64, name string, o avatar.Options) {
 
 func main() {
 	var s sheet
-	const half, h = 760, 1210
+	const half, h = 760, 1130
 	fmt.Fprintf(&s, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">`, 2*half, h, 2*half, h)
 	for side, bg := range []string{"#ffffff", "#0f2a3a"} {
 		left := float64(side) * half
@@ -40,7 +40,7 @@ func main() {
 			s.put(left+float64(i%12)*58, 510+float64(i/12)*54, 40, n, avatar.Options{Size: 80})
 			s.put(left+float64(i)*29, 626, 20, n, avatar.Options{Size: 40})
 		}
-		// 六种状态各一列，每行一种体型
+		// 六种状态各一列，每行一种身形
 		for i, f := range avatar.AllForms() {
 			for j, st := range avatar.AllStates() {
 				s.put(left+float64(j)*117, 672+float64(i)*87, 78, names[i+side*6], avatar.Options{Form: f, State: st})

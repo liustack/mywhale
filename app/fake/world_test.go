@@ -88,7 +88,7 @@ func TestDecidingEmptiesTheTray(t *testing.T) {
 	if err := s.Desk.Deny(601); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Desk.Answer(701, 0, ""); err != nil {
+	if err := s.Desk.Answer(701, []int{0}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Tasks.Accept(fake.TaskReview); err != nil {
