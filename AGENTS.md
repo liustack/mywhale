@@ -1,59 +1,160 @@
-# mywhale
+# mywhale（给 AI agent 的项目说明）
 
-装在自己电脑上的桌面应用。主鲸鱼什么都接，其余每头鲸鱼管一件事，底下干活的是 DeepSeek Harness（`dsh`）。只支持 dsh，界面用 egoist/mygo 的原生界面，全部是 Go，不用 cgo。
+## 目标
 
-## 目录
+mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼是一件事的专人，比如 1.4 发版、三月底去东京。它记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
 
-按业务分目录，一个业务的引擎代码、界面、测试都在自己的目录里。
+它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/philosophy.md](docs/philosophy.md)。
+
+实验项目，MIT 开源，还没发过版。
+
+## 优先级
+
+两个目标冲突时按这个顺序：不悄悄出错 > 不失忆 > 不碰别人的东西 > 手感和做工 > 简单 > 包体小。排在后面的买不动排在前面的。详见 [docs/principles.md](docs/principles.md)。
+
+## 硬约束
+
+每条的理由和重议条件见 [docs/decisions.md](docs/decisions.md)。
+
+**技术**
+
+- 只支持 DeepSeek Harness，不为别的 agent 留抽象层。
+- 全部用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。
+- 数据库只用 `github.com/liustack/sqlite`。
+- 用 dsh 的官方入口和配置项，尽量不靠 dsh 插件，不调它的内部接口。
+
+**凭据和别人的东西**
+
+- 不读、不存、不转发 dsh 的凭据。不动用户 `~/.dsh` 里的会话和配置，dsh 用我们自己的数据目录。
+- 连接器的密钥只进钥匙串。不进数据库、日志、事件，也不交给 dsh。
+- 应用自己不上传任何东西。dsh 的会话记录上传和遥测一律关掉。
+
+**代码怎么分**
+
+- 界面只调 `engine`，不直接碰数据库和 dsh。业务包之间互不引用，串起来的只有 `engine`。
+- 丢了用户会察觉的状态，都存在我们自己的数据库里，不存在 dsh 的会话里。
+- 给用户看的字只在 `locales/`，中英文都要有，代码里不写死，也不拿半句拼。引擎不产出句子，只给代号和数据。
+- 颜色、字号、圆角、间距、动效参数只从 `theme` 取，界面代码里不写死数值。
+- 内部模块之间不做防御式兜底，靠类型和测试。只在真实边界（用户输入、dsh 进程、文件系统、网络）处理错误。没见过的状况停下来说，不悄悄继续。
+
+**产品**
+
+- 不做群聊，不做消息串。鲸鱼之间只有一来一回的转交。
+- 没批准的动作不执行，没有证据的后台任务不显示成做完，花费到上限就停。守着这些的测试不许删，清单在 [docs/testing.md](docs/testing.md)。
+- 界面上只用 [docs/design.md](docs/design.md)「叫法」里的词。代码里的包名和类型名不跟着改：后台任务是 `task`，定时任务是 `routine`，目标是 `Duty`，归档是 `WrapUp`，转交是 `handoff`。
+
+## 仓库现状
+
+一个业务一个目录，它的引擎代码和测试在根目录下的同名包里，画面在 `app/<业务>`。做到哪一期、还差什么见 [docs/roadmap.md](docs/roadmap.md)，系统怎么搭、要加东西动哪几处见 [docs/architecture.md](docs/architecture.md)。
+
+**业务包**（引擎这一边，都做好了）
 
 | 目录 | 管什么 |
 | --- | --- |
-| `cmd/mywhale` | 程序入口。`-fake` 只看界面，演的是平常的一天，`-fake=busy` 是各种状态都凑齐的那一份，`go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` 是真引擎真数据库加演的 dsh，正式程序里没有演的这份 |
-| `dsh` | `dsh web` 的协议和进程管理。`dsh/dshtest` 是测试用的假服务端，`dsh/harness` 把它接到引擎要的接口上 |
-| `db` | 打开数据库、跑迁移，升级前备份，失败了放回去 |
-| `whale` | 鲸鱼、对话记录、底下的 dsh 会话 |
-| `memory` | 记忆 |
-| `task` | 长活 |
-| `routine` | 例行任务 |
-| `approval` | 审批和提问 |
+| `whale` | 鲸鱼、对话记录、草稿、底下的 dsh 会话 |
+| `memory` | 记忆，来由怎么判，每一次改动 |
+| `task` | 后台任务，阶段和证据 |
+| `routine` | 定时任务，哪一刻该跑 |
+| `approval` | 审批和提问，一条命令会没掉什么 |
+| `spend` | 花费流水和上限 |
+| `artifact` | 产物，鲸鱼做出来或改过的文件 |
 | `skill` | 技能库，和技能落到鲸鱼文件夹里的样子 |
-| `connector` | 接给鲸鱼的外部工具，密钥放钥匙串 |
-| `engine` | 把上面串起来，界面唯一能调用的入口 |
-| `tools` | 挂给 dsh 的工具（MCP 服务） |
-| `avatar` | 按名字生成鲸鱼头像 |
-| `theme` | 颜色、字号、圆角、间距、动效参数，全应用只定义这一份 |
-| `app` | 窗口和界面。`app/live` 让界面用上引擎，`app/fake` 是只看界面用的假数据 |
-| `locales` | 界面上的每一句话，英文和简体中文各一份 JSON。`catalog_gen.go` 是生成的，改完 JSON 跑 `make generate` |
-| `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
-| `release` | 打包、签名、公证、上传的脚本和模板 |
+| `connector` | 接给鲸鱼的外部工具，每次调用的中转，密钥放钥匙串 |
 
-界面只调用 `engine`，不直接碰数据库和 dsh。
+**把它们串起来的**
+
+| 目录 | 管什么 |
+| --- | --- |
+| `engine` | 界面唯一能调用的入口。每头鲸鱼一个协程，另外管 dsh 进程、定时、通知 |
+| `tools` | 给鲸鱼用的 22 个工具（本机 HTTP 上的 MCP 服务） |
+| `dsh` | `dsh web` 的协议和进程管理。`dsh/harness` 把它接到引擎要的接口上，`dsh/dshtest` 是测试用的假服务端 |
+| `db` | 打开数据库、跑迁移，升级前备份，失败了放回去 |
+
+**界面**
+
+| 目录 | 管什么 |
+| --- | --- |
+| `app` | 窗口和画面，共用控件在 `app/kit`。`app/live` 让界面用上引擎，`app/fake` 是只看界面用的假数据。新建只说一句话、归档、右栏五组正在接 |
+| `theme` | 颜色、字号、圆角、间距、动效参数，全应用只定义这一份 |
+| `avatar` | 画鲸鱼头像，同一个种子永远是同一头 |
+| `locales` | 界面上的每一句话，英文和简体中文各一份 JSON。`catalog_gen.go` 是生成的，改完 JSON 跑 `make generate` |
+| `parity` | 原生对照台：同一组控件用系统的和我们的各画一遍，量出差多少。用法在 [parity/README.md](parity/README.md) |
+
+**程序和发布**
+
+| 目录 | 管什么 |
+| --- | --- |
+| `cmd/mywhale` | 程序入口，见下面「怎么跑」 |
+| `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
+| `release` | 打包、签名、公证、上传的脚本和模板。还没真的发过 |
+| `brand` | 应用图标的源文件和出图脚本 |
+| `docs` | 入库文档，见下 |
+| `scripts` | 管整个仓的脚本，见下 |
+
+### 怎么跑
+
+要在隔壁有一份打过补丁的 mygo（`go.mod` 指着 `../mygo`）。
+
+| 命令 | 得到什么 |
+| --- | --- |
+| `go run ./cmd/mywhale` | 真的应用，要装好并登录 DeepSeek Harness，会花额度，用的是你真的数据 |
+| `go run ./cmd/mywhale -data <文件夹>` | 同上，数据放在别处 |
+| `go run ./cmd/mywhale -fake` | 只看界面，平常的一天。`-fake=busy` 是各种状态都凑齐的一份 |
+| `go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` | 真引擎、真数据库，加演的 dsh。正式程序里没有演的这份 |
 
 ## 文档（`docs/`）
 
-动手之前先读对应的那份。
+1. 动手前跑 `make docs`，按每篇的 read_when 挑要读的。每篇开头要有 `summary` 和 `read_when`，缺了 `make check` 就失败。新建之前先看有没有重叠的。
+2. 各篇管什么：
+   - [philosophy.md](docs/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名下定义之前必读。
+   - [principles.md](docs/principles.md)：承诺什么，冲突时的顺序，出错和打扰人的规矩，不做什么，改动怎么判断。
+   - [architecture.md](docs/architecture.md)：进程、模块、数据流、入口、代码位置、扩展路径。改引擎之前必读。
+   - [design.md](docs/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
+   - [decisions.md](docs/decisions.md)：已定的事、理由、重议条件。
+   - [roadmap.md](docs/roadmap.md)：要做什么、顺序、每一期做到哪、对照谁。
+   - [testing.md](docs/testing.md)：提交前跑什么，测试怎么写，哪些测试不许删。
+   - [release.md](docs/release.md)：怎么发一个版本，更新装到用户电脑上时发生什么。改打包、更新、数据库迁移之前必读。
+   - [commit.md](docs/commit.md)：提交规则。
+3. 文档写结论和做法，不写推理过程和工作记录。过时的删掉，git 历史留着。改了代码让哪篇文档不对了，同一次改掉。
+4. 用中文写，不用分号，不用破折号作标点，用日常的词，不造词。
+5. 架构图、流程图用 Mermaid 画，不用字符画。目录树照旧用文本。
 
-| 文档 | 写什么 | 什么时候读 |
-| --- | --- | --- |
-| [philosophy.md](docs/philosophy.md) | 鲸鱼是什么，用户要懂的概念和叫法 | 起名、下定义、写文案之前 |
-| [principles.md](docs/principles.md) | 承诺什么，冲突时的顺序，不做什么 | 判断一个改动该不该做 |
-| [decisions.md](docs/decisions.md) | 已定的事、理由、重议条件 | 提议或质疑任何做法之前 |
-| [architecture.md](docs/architecture.md) | 系统怎么搭，数据怎么存，怎么接 dsh | 改引擎之前 |
-| [design.md](docs/design.md) | 界面设计标准和验收办法 | 改任何界面之前 |
-| [roadmap.md](docs/roadmap.md) | 要做什么、顺序、状态、对照谁 | 开始新的一期，或提议新功能之前 |
-| [testing.md](docs/testing.md) | 提交前跑什么，测试怎么写 | 写测试和提交之前 |
-| [release.md](docs/release.md) | 怎么发一个版本，更新装到用户电脑上时发生什么 | 发版本，或改打包、更新、迁移之前 |
-| [commit.md](docs/commit.md) | 提交规则 | 提交之前 |
+## 已定决策
 
-已定的事除非它的重议条件发生了或用户提出，不再拿出来讨论。用户拍板当天写进 `docs/decisions.md`，决定不能只留在草稿目录里。
+[docs/decisions.md](docs/decisions.md) 按领域记着已定的事。提议、质疑或列出待讨论的事之前，先读对应的一节。已定的事除非它的重议条件发生了或用户提出，不再拿出来讨论。用户拍板当天写进去，有对应改动就放进同一个提交。决策不能只留在草稿目录里。
 
-## 规矩
+## 草稿目录
 
-- 草稿目录是 `.issues/`，不入库。入库的文件不引用里面的内容。定下来要长期留的结论整理后写进 `docs/`。手上具体的待办和交接写在草稿目录的 `next.md`。
+计划、设计稿、调研笔记、原始数据放 `.issues/<YYYY-MM-DD-主题>/`，同一件事放一个目录。具体待办和交接写 `.issues/next.md`，新会话先读它。分期的规划是入库的 [docs/roadmap.md](docs/roadmap.md)，不在草稿目录另写一份。
+
+草稿目录不入库（已写入 `.git/info/exclude`）。入库的代码、文档、脚本不引用它，文档里要指就说「草稿目录」（`make check` 守着）。定下来、要长期留的结论整理后写进 `docs/`。
+
+## 写代码和提交
+
 - 新行为和修 bug 先写会失败的测试，看它失败，再写实现。测试只测公开接口。
-- 颜色、字号、圆角、间距、动效参数只从 `theme` 取，界面代码里不写死数值。
-- 给用户看的字放进 `locales/` 的目录，代码里不写死，也不拿半句拼。引擎不产出句子，只给代号和数据。
-- 数据库只用 `github.com/liustack/sqlite`。
-- 内部模块之间不做防御式兜底，靠类型和测试。只在真实边界（用户输入、dsh 进程、文件系统、网络）处理错误。
-- 提交前跑 `make check`。提交信息用 `<type>[scope]: <摘要>`。
+- 出了问题先找到根因再改，不用兜底值盖住。
+- 提交前跑 `make check`。改了界面还要照 [docs/design.md](docs/design.md) 看过图，改了给鲸鱼的话或 dsh 的接法还要跑 `make test-dsh`（花额度）。
+- 提交信息用 `<type>[scope]: <摘要>`，英文祈使句，72 个字符以内，末尾不加句号。一个提交只做一件事，按文件名添加，不用 `git add -A`。细则在 [docs/commit.md](docs/commit.md)。
 - 文档和提交信息用大白话，不用分号和破折号。
+
+## 品牌名
+
+- 一律写 `mywhale`，全小写，一个词，句首也不大写，哪种语言都不翻。窗口、菜单、README、应用包、命令、目录都是这个写法。不写 MyWhale、My Whale。
+- 应用标识是 `com.liustack.mywhale`。首发以后不能再改。
+- 里面的 agent 中文叫「鲸鱼」，英文叫 whale。第一头默认叫「小鲸」。「主鲸鱼」只在文档和代码里用，界面上不出现。
+- 底下的程序对用户写全名 DeepSeek Harness，文档和代码里可以写 `dsh`。
+
+## 脚本
+
+- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）和 `check-drafts.sh`（`make check-drafts`）。
+- 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
+- 要写复杂一点的就用 Go，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
+
+| 命令 | 做什么 |
+| --- | --- |
+| `make check` | 提交前跑：文档检查、草稿引用检查、lint、带竞态检查的全部测试，要十来分钟以上 |
+| `make generate` | 改了 `locales/*.json` 之后跑 |
+| `make fmt` | 排版 |
+| `make test-dsh` `make test-memory` | 用真的 dsh 跑，要登录，花额度 |
+| `make test-update` | 用真证书跑更新测试，发版前必过 |
+| `make app` `make release` | 打包，发版 |
