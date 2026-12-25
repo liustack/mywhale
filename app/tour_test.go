@@ -9,6 +9,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -138,7 +139,7 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-steps"+tag)
 
 		d = at(fake.Main)
-		d.Scroll(ui.Point{X: 1100, Y: 420}, 0, 400)
+		must(d.Click(locales.HandMemory()))
 		d.Advance(beat)
 		must(d.Click("周报用中文写，不超过一屏"))
 		d.Advance(beat)
@@ -156,7 +157,7 @@ func TestTourInAction(t *testing.T) {
 		d.shoot(t, "act-drop"+tag)
 
 		d = at(fake.Linguist)
-		must(d.RightClick("README 的英文版译好了"))
+		must(d.RightClick("译员。说做完了，文件没核对上"))
 		must(d.ChooseMenuItem("删掉译员…"))
 		d.Advance(beat)
 		d.shoot(t, "act-delete"+tag)
