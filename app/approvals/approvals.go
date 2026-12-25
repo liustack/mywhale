@@ -1,0 +1,61 @@
+// Package approvals 是审批和提问：鲸鱼要做有后果的事先问你，或者让你选一个。
+package approvals
+
+import "time"
+
+// Verdict 是一张审批的结果。
+type Verdict string
+
+const (
+	Pending  Verdict = "pending"
+	Approved Verdict = "approved"
+	Denied   Verdict = "denied"
+	Lapsed   Verdict = "lapsed" // 发起它的进程没了，要鲸鱼重新发起
+)
+
+// Change 是要改的一个文件。
+type Change struct {
+	Path          string
+	Before, After string
+	New, Removed  bool
+}
+
+// Request 是一张审批。
+type Request struct {
+	ID       int64
+	Whale    int64
+	Title    string // 要做什么
+	Why      string // 为什么要做
+	Dir      string // 在哪个目录
+	Commands []string
+	Changes  []Change
+	// Opaque 是拿不到具体内容。这时卡片明说看不到，不装作没事。
+	Opaque  bool
+	Verdict Verdict
+	At      time.Time
+}
+
+// Option 是提问里的一个选项。
+type Option struct{ Title, Detail string }
+
+// Question 是鲸鱼问你的一个选择题。
+type Question struct {
+	ID      int64
+	Whale   int64
+	Ask     string
+	Options []Option
+	// Picked 是你选的第几个，没选是 -1。Reply 是你自己写的回答。
+	Picked int
+	Reply  string
+	At     time.Time
+}
+
+// Answered 报告答过没有。
+func (q Question) Answered() bool { return q.Picked >= 0 || q.Reply != "" }
+
+// Desk 收你的决定。
+type Desk interface {
+	Approve(id int64) error
+	Deny(id int64) error
+	Answer(id int64, picked int, reply string) error
+}

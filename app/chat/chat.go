@@ -1,0 +1,156 @@
+// Package chat 是对话：每头鲸鱼一条，永远接着聊。这里有界面需要的数据和动作，
+// 对话里每一种条目的画法，以及输入区。
+package chat
+
+import (
+	"time"
+
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/artifacts"
+)
+
+// Kind 是对话里一条的种类。
+type Kind string
+
+const (
+	User     Kind = "user"
+	Whale    Kind = "whale"
+	Tool     Kind = "tool"
+	Approval Kind = "approval"
+	Question Kind = "question"
+	Task     Kind = "task"
+	Handoff  Kind = "handoff"
+	File     Kind = "file"
+	Notice   Kind = "notice"
+)
+
+// Delivery 是你的一句话送到哪了。
+type Delivery string
+
+const (
+	Sending Delivery = "sending"
+	Sent    Delivery = "sent"
+	Unsent  Delivery = "unsent" // 没发出去，可以重试
+)
+
+// Attachment 是随一句话带的图片或文件。
+type Attachment struct {
+	Name  string
+	Path  string
+	Size  int64
+	Image []byte // 图片的内容，不是图片就空着
+}
+
+// Step 是鲸鱼用工具做的一步。
+type Step struct {
+	Verb   string // 读、改、运行、搜索
+	Object string // 文件、命令、要搜的词
+	Output string // 展开看的内容
+	Failed bool
+	Took   time.Duration
+}
+
+// Activity 是连着的一串工具动作，默认折成一行。
+type Activity struct {
+	Running bool
+	Steps   []Step
+}
+
+// Handover 是鲸鱼之间的一次交接。
+type Handover struct {
+	From, To int64
+	What     string
+}
+
+// NoticeKind 是系统提示的种类。
+type NoticeKind string
+
+const (
+	NoticeStopped NoticeKind = "stopped" // 你让它停了
+	NoticeOffline NoticeKind = "offline"
+	NoticeError   NoticeKind = "error"
+	NoticeInfo    NoticeKind = "info"
+)
+
+// Entry 是对话里的一条。按 Kind 只用其中一部分字段。
+type Entry struct {
+	ID   int64
+	Kind Kind
+	At   time.Time
+
+	Text        string // 用户的话、鲸鱼的话、提示的正文
+	Writing     bool   // 鲸鱼的话还在往外写
+	Delivery    Delivery
+	Attachments []Attachment
+
+	Activity *Activity
+	Request  *approvals.Request
+	Question *approvals.Question
+	Task     int64
+	Handover *Handover
+	File     *artifacts.File
+	Notice   NoticeKind
+	Detail   string // 提示的补充，停下时列已经做了什么
+}
+
+// Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。
+type Pace string
+
+const (
+	Resting  Pace = "resting"
+	Busy     Pace = "busy"
+	Stopping Pace = "stopping" // 正在停
+)
+
+// Event 是对话里的一个变化。
+type Event struct {
+	// Added、Changed 给整条，Grew 给 ID 和新增的文字，Paced 给 Pace。
+	What  EventKind
+	Entry Entry
+	Text  string
+	Pace  Pace
+}
+
+// EventKind 是变化的种类。
+type EventKind uint8
+
+const (
+	Added EventKind = iota + 1
+	Changed
+	Grew
+	Removed
+	Paced
+)
+
+// Draft 是要发的一句话。
+type Draft struct {
+	Text        string
+	Attachments []Attachment
+}
+
+// Empty 报告有没有东西可发。
+func (d Draft) Empty() bool { return d.Text == "" && len(d.Attachments) == 0 }
+
+// Hit 是搜到的一条。
+type Hit struct {
+	Whale, Entry int64
+	Text         string // 提到它的那一段，一行
+	At           time.Time
+}
+
+// Conversations 是每头鲸鱼的那条对话。
+type Conversations interface {
+	// Entries 给 before 之前最近的 n 条，旧的在前。before 是 0 就从最新的算起。
+	Entries(whale, before int64, n int) []Entry
+	Pace(whale int64) Pace
+	// Watch 按发生的顺序把变化交给 fn，可能来自任何协程。
+	Watch(whale int64, fn func(Event)) (stop func())
+	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
+	Send(whale int64, d Draft) error
+	Retry(whale, entry int64) error
+	// Amend 改上一句再发一遍。
+	Amend(whale, entry int64, text string) error
+	Stop(whale int64) error
+	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
+	Search(query string, n int) []Hit
+}
