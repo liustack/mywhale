@@ -1,11 +1,15 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
+	"time"
+	"unicode/utf8"
 
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/whale"
@@ -19,22 +23,39 @@ type turn struct {
 	request  string
 	attended bool // the user set it off
 	hidden   bool // a round of tidying up
+	cause    cause
+	said     string // the last reply in it
+	final    bool   // nothing was done after that reply
+	answer   string // the last reply before another message was read, if final
+	why      string // it was put an end to, for whoever waits for an answer
 	reply    *reply
 	calls    map[string]*call
 	order    []*call
+	calling  bool  // the model is being asked, and there is no bill for it yet
+	heard    int64 // characters of its answer
+	retry    Retry
+}
+
+func (t *turn) hears(text string) {
+	t.calling, t.retry = true, Retry{}
+	t.heard += int64(utf8.RuneCountInString(text))
 }
 
 // reply is a message being written.
 type reply struct {
 	id     int64
 	text   string
-	saving bool // a save is due
+	taken  string // back by dsh, to be written over by the next try
+	saving bool   // a save is due
 }
 
 type call struct {
 	tool    string
-	args    json.RawMessage // nil when dsh gave something that is not JSON
+	raw     string
+	args    json.RawMessage // raw, or nil when that is not JSON
 	message int64
+	begun   time.Time // when it began, or was approved
+	agreed  bool      // it was approved
 	done    bool
 }
 
@@ -74,31 +95,61 @@ func (l *liveText) drop(id int64) {
 // handle takes in one signal of dsh about the main session.
 func (c *conversation) handle(session string, what What) {
 	defer c.publish()
-	if c.session == nil || c.session.SessionID != session {
+	if c.session == nil || c.session.SessionID != session || c.work != nil && c.work.closed {
 		return // the last words of a session that was replaced
 	}
 	switch w := what.(type) {
 	case TurnStarted:
 		c.turnStarted(w)
 		return
+	case MessageRead:
+		c.messageRead(w.RequestID)
+		return
+	case MessageDropped:
+		c.messageDropped(w)
+		return
 	case Used:
 		c.used(w)
 		return
+	case ToolsChecked:
+		if slices.Contains(w.Missing, webSearch) {
+			c.e.health.report(NoWebSearch, 0, "")
+		} else {
+			c.e.health.clear(0, NoWebSearch)
+		}
+		return
 	case CompactionStarted:
+		c.summed = false
 		return
 	case CompactionEnded:
+		if w.Failed && !c.summed {
+			c.guess(0, true)
+		}
 		if !w.Ours && !w.Failed {
 			c.renewed()
+			if c.work != nil {
+				// It would go on without knowing what for.
+				c.tell("brief", "")
+				c.next()
+				return
+			}
 			c.aftermath = c.round == nil
 		}
 		return
 	case JobStarted:
 		c.jobs[w.JobID] = w.Label
-		c.e.keeper.hold(c.whale)
+		c.e.keeper.hold(c.who())
 		return
 	case JobEnded:
 		delete(c.jobs, w.JobID)
+		if c.turn == nil && c.stopping == nil {
+			c.wake()
+		}
 		c.settleStop()
+		if c.work != nil {
+			c.workRested()
+			return
+		}
 		if c.atRest() {
 			c.next()
 		}
@@ -111,14 +162,16 @@ func (c *conversation) handle(session string, what What) {
 	}
 	switch w := what.(type) {
 	case TextGrew:
+		t.hears(w.Text)
 		c.textGrew(t, w.Text)
 	case TextSettled:
 		c.textSettled(t, w.Text)
 	case TextDropped:
 		c.textDropped(t)
 	case ThinkingGrew:
+		t.hears(w.Text)
 		if !t.hidden {
-			c.e.events.emit(Event{Kind: ThoughtGrew, WhaleID: c.whale, Text: w.Text})
+			c.e.events.emit(Event{Kind: ThoughtGrew, WhaleID: c.whale, TaskID: c.who().task, Text: w.Text})
 		}
 	case ToolStarted:
 		c.toolStarted(t, w)
@@ -128,35 +181,45 @@ func (c *conversation) handle(session string, what What) {
 		c.approvalAsked(t, w)
 	case QuestionAsked:
 		c.questionAsked(t, w)
+	case AskWithdrawn:
+		c.askWithdrawn(w.AskID)
+	case ApprovalSettled:
+		c.approvalSettled(t, w)
+	case Retrying:
+		c.cutOff(t, w.Problem)
+		t.calling, t.retry = true, Retry{Problem: w.Problem, Attempt: w.Attempt, Max: w.Max}
+		c.within(t.attended && !t.hidden, nil)
 	case TurnEnded:
 		c.turnEnded(t, w)
 	}
 }
 
 func (c *conversation) turnStarted(w TurnStarted) {
-	t := &turn{request: w.RequestID, attended: w.RequestID != "", calls: map[string]*call{}}
+	t := &turn{request: w.RequestID, attended: w.RequestID != "", calls: map[string]*call{}, calling: true}
 	if c.round != nil && w.RequestID == c.round.request {
 		t.hidden = true
 	}
 	c.turn = t
-	c.e.keeper.hold(c.whale)
+	c.wokeUp()
+	c.e.keeper.hold(c.who())
 	if w.RequestID != "" {
-		c.lastTurn = w.RequestID
+		c.cutShort = c.cutShort && t.hidden
+		if w.RequestID == c.sent.request {
+			t.cause = c.sent.cause
+			t.attended = !c.sent.unwatched
+		}
 		if c.awaiting == w.RequestID {
 			c.awaiting = ""
-		}
-		if o := c.unsure; o.request == w.RequestID && o.message != 0 {
-			// It got through after all. Retried or not, it is not lost.
-			c.unsure = outgoing{}
-			if m, err := c.e.whales.Message(c.e.ctx, o.message); err == nil && m.State == whale.StateFailed {
-				c.check(c.e.whales.SetSendState(c.e.ctx, o.message, whale.StateSending))
-				c.sendState(o.message, whale.StateSent)
-			}
 		}
 	}
 	// After a stop only the user sets the whale going again. dsh may still
 	// have had something to say, such as that a command ended.
-	if c.quiet && c.stopping == nil {
+	quiet := c.quiet
+	if c.work != nil {
+		c.work.idle()
+		quiet = c.work.ending != nil || !c.work.atWork()
+	}
+	if quiet && c.stopping == nil {
 		c.halt(&stopping{silent: true})
 	}
 }
@@ -182,7 +245,7 @@ func (c *conversation) textGrew(t *turn, text string) {
 	from := len(r.text)
 	r.text += text
 	c.e.live.set(r.id, r.text)
-	c.e.events.emit(Event{Kind: ReplyGrew, WhaleID: c.whale, MessageID: r.id, Text: text, From: from})
+	c.e.events.emit(Event{Kind: ReplyGrew, WhaleID: c.whale, TaskID: c.who().task, MessageID: r.id, Text: text, From: from})
 	c.saveLater(r)
 }
 
@@ -207,7 +270,7 @@ func (c *conversation) textDropped(t *turn) {
 	}
 	if r := t.reply; r != nil {
 		// The line stays and is written over by the next try.
-		r.text = ""
+		r.taken, r.text = cmp.Or(r.text, r.taken), ""
 		c.e.live.set(r.id, "")
 		c.changed(r.id)
 	}
@@ -235,26 +298,33 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 		return
 	}
 	t.reply = nil
+	if state == whale.StateStopped {
+		r.text = cmp.Or(r.text, r.taken) // no other try came, and the user has seen it
+	}
+	if r.text != "" {
+		t.said, t.final = r.text, state == whale.StateDone
+		if c.work != nil {
+			c.work.last = r.text
+		}
+	}
 	c.check(c.e.whales.FinishReply(c.e.ctx, r.id, r.text, state))
 	c.e.live.drop(r.id)
 	c.changed(r.id)
 }
 
 func (c *conversation) toolStarted(t *turn, w ToolStarted) {
-	k := &call{tool: w.Tool, args: rawArgs(string(w.Args))}
+	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args)), begun: c.e.now()}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
+	t.retry = Retry{}
+	defer func() { t.final = false }()
 	if t.hidden {
 		// What it says before it is done with its tools is not the note.
 		c.round.text = ""
 		return
 	}
 	c.endReply(t, whale.StateDone)
-	data, err := json.Marshal(toolData{Tool: w.Tool, Args: string(w.Args)})
-	if err != nil {
-		panic(err) // only strings
-	}
-	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: data})
+	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: toolLine(toolData{Tool: k.tool, Args: k.raw})})
 }
 
 func (c *conversation) toolEnded(t *turn, w ToolEnded) {
@@ -262,29 +332,41 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 	if k == nil || k.done {
 		return
 	}
-	r := toolResult{Output: cut(w.Output, maxOutput), Failed: w.Failed}
 	if c.stopping != nil && w.Failed {
 		// Cut off by the stop, which dsh reports as a failure of the tool.
 		// The line is closed, but it is not among what was done.
-		c.endTool(k, r, whale.StateStopped)
+		c.endTool(k, w, whale.StateStopped)
 		delete(t.calls, w.CallID)
 		t.order = slices.DeleteFunc(t.order, func(o *call) bool { return o == k })
 		return
 	}
 	k.done = true
-	c.endTool(k, r, whale.StateDone)
+	c.endTool(k, w, whale.StateDone)
+	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
+		t.calling = true // with what the tools gave back
+	}
 }
 
-func (c *conversation) endTool(k *call, r toolResult, state whale.State) {
+func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 	if k.message == 0 {
 		return
 	}
-	body, err := json.Marshal(r)
-	if err != nil {
-		panic(err)
+	keep := maxOutput
+	if c.work != nil {
+		keep = recordedOutput
 	}
-	c.check(c.e.whales.FinishReply(c.e.ctx, k.message, string(body), state))
+	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
+		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, TookMS: c.e.now().Sub(k.begun).Milliseconds(),
+	}), state))
 	c.changed(k.message)
+}
+
+func toolLine(d toolData) json.RawMessage {
+	data, err := json.Marshal(d)
+	if err != nil {
+		panic(err) // only strings
+	}
+	return data
 }
 
 // closeTurn ends every line of the turn that is still open.
@@ -292,7 +374,7 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 	c.endReply(t, state)
 	for _, k := range t.order {
 		if !k.done {
-			c.endTool(k, toolResult{}, whale.StateStopped)
+			c.endTool(k, ToolEnded{}, whale.StateStopped)
 		}
 	}
 	c.cancelAsks()
@@ -300,6 +382,12 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 }
 
 func (c *conversation) turnEnded(t *turn, w TurnEnded) {
+	switch w.End {
+	case EndStopped:
+		c.cutOff(t, "")
+	case EndFailed:
+		c.cutOff(t, w.Failure.Problem)
+	}
 	state := whale.StateDone
 	if w.End != EndCompleted {
 		state = whale.StateStopped
@@ -309,12 +397,26 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	case EndCompleted:
 		c.errors = 0
 		c.e.keeper.proven()
-		c.e.health.clear(0, Offline, OutOfCredit, SignedOut)
-		c.e.health.clear(c.whale, ModelError)
+		c.e.health.clear(0, Offline, OutOfCredit, SignedOut, RateLimited, ServerError)
+		c.e.health.clear(c.whale, ModelError, WhaleBroken, Broken)
 		if !t.hidden {
 			c.unseen = true
 		}
-	case EndFailed:
+	}
+	c.showMemories()
+	if s := c.stopping; s != nil {
+		s.ended = append(s.ended, t)
+	}
+	c.expect()
+	if c.work != nil {
+		if c.stopping != nil {
+			c.settleStop()
+		} else {
+			c.workTurnEnded(w)
+		}
+		return
+	}
+	if w.End == EndFailed {
 		if w.Failure.Problem == ModelError {
 			// Only these may lie in the session. A new one would not bring
 			// back the network or the credit.
@@ -323,16 +425,28 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 				c.renew = renewErrors
 			}
 		}
-		if t.hidden {
+		switch {
+		case t.hidden:
 			c.report(*w.Failure)
-		} else {
+		case w.Failure.Problem == TooLong:
+			// It is all there up to the cut, and the user says how to go on.
+			c.errors, c.unseen = 0, true
+			c.fail(*w.Failure)
+		default:
 			c.cutShort = true
 			c.fail(*w.Failure)
 		}
 	}
-	c.showMemories()
-	if s := c.stopping; s != nil {
-		s.ended = append(s.ended, t)
+	if id := t.cause.handoff; id != 0 {
+		switch w.End {
+		case EndFailed:
+			t.why = cmp.Or(t.why, problemText[w.Failure.Problem])
+		case EndStopped:
+			t.why = cmp.Or(t.why, "它被叫停了")
+		}
+		c.served(id, cmp.Or(t.answer, t.said), t.why)
+	}
+	if c.stopping != nil {
 		c.settleStop()
 		return
 	}
@@ -344,10 +458,22 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 
 func (c *conversation) report(f Failure) {
 	id := int64(0) // the account and the network are the same for all
-	if f.Problem == ModelError || f.Problem == Broken {
+	switch f.Problem {
+	case TooLong:
+		return
+	case ModelError, Broken, WhaleBroken:
 		id = c.whale
 	}
 	c.e.health.report(f.Problem, id, f.Detail)
+}
+
+// failureOf puts an error of a call to dsh in the user's terms.
+func failureOf(err error) Failure {
+	var sick *WhaleError
+	if errors.As(err, &sick) {
+		return Failure{Problem: WhaleBroken, Detail: sick.Detail}
+	}
+	return Failure{Problem: Broken, Detail: err.Error()}
 }
 
 // fail says in the conversation and in the health report that work was cut off
@@ -357,28 +483,95 @@ func (c *conversation) fail(f Failure) {
 	c.notice(Notice{Kind: NoticeFailed, Problem: f.Problem, Detail: f.Detail}, "")
 }
 
-// used enters a step into the books.
+// used enters a step into the books, and puts an end to things when that is
+// more than may be spent.
 func (c *conversation) used(w Used) {
-	t := c.turn
-	n := spend.New{WhaleID: c.whale, Input: w.Input, Output: w.Output, Kind: spend.KindTurn}
-	if w.Compaction || t != nil && t.hidden {
-		n.Kind = spend.KindCompaction
+	attended, err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
+	if w.Compaction {
+		c.summed = true
 	} else {
-		n.Attended = t != nil && t.attended
-	}
-	totals, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
-	c.check(err)
-	if !w.Compaction {
+		if t := c.turn; t != nil {
+			t.calling, t.heard, t.retry = false, 0, Retry{}
+		}
+		c.session.UsedTokens = w.Context
 		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
 		c.filled(w.Context, w.Window)
 	}
-	if err != nil || n.Attended || t == nil || c.stopping != nil {
+	c.within(attended, err)
+}
+
+func (c *conversation) book(n spend.New, compaction bool) (attended bool, err error) {
+	t := c.turn
+	n.WhaleID, n.Kind = c.whale, spend.KindTurn
+	if compaction || t != nil && t.hidden {
+		n.Kind = spend.KindCompaction
+	} else {
+		n.Attended = t != nil && t.attended && c.work == nil
+	}
+	if k := c.work; k != nil {
+		n.TaskID, n.RunID = k.id, k.run
+	}
+	_, err = c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
+	c.check(err)
+	return n.Attended, err
+}
+
+// leastCall is what goes into a model call at least: who the whale is, and the
+// description of its tools.
+const leastCall = 20_000
+
+// guess enters a call of the model that dsh has no bill for. It counts for all
+// there was in view, and what was heard of the answer, a token a character.
+func (c *conversation) guess(heard int64, compaction bool) {
+	c.book(spend.New{Input: max(c.session.UsedTokens, leastCall), Output: heard, Estimated: true}, compaction)
+}
+
+// cutOff is for the end of a call before its bill, if one was under way. p is
+// why it failed, if it did.
+func (c *conversation) cutOff(t *turn, p Problem) {
+	calling, heard := t.calling, t.heard
+	t.calling, t.heard = false, 0
+	switch {
+	case !calling:
+	case p == SignedOut, p == OutOfCredit, p == RateLimited, p == Offline && heard == 0:
+		// It was turned away, or never got there.
+	default:
+		c.guess(heard, false)
+	}
+}
+
+// within puts an end to what goes on after a step that used up a limit, or
+// that is not in the books, for which err is the reason.
+func (c *conversation) within(attended bool, err error) {
+	t := c.turn
+	if k := c.work; k != nil {
+		// Without books there is no telling what it costs, so it stops too.
+		switch {
+		case err != nil:
+			c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, false)
+		case !k.over():
+			c.keepWithin()
+		}
 		return
 	}
-	if ok, _ := spend.Check(spend.Limits{UnattendedDay: c.e.cfg.UnwatchedPerDay}, totals); !ok {
+	if attended || t == nil || c.stopping != nil {
+		return
+	}
+	left, limitErr := c.e.dayLeft(c.e.ctx)
+	c.check(limitErr)
+	if err != nil || limitErr != nil {
+		c.halt(&stopping{silent: true})
+		return
+	}
+	if !left {
+		t.why = "今天没人看着时的花费到上限了"
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
-			c.notice(Notice{Kind: NoticeOverLimit}, "")
+			today, err := c.e.SpentToday(c.e.ctx)
+			c.check(err)
+			n := Notice{Kind: NoticeOverLimit, Over: &today}
+			c.notice(n, "")
+			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, Text: noticeText(n), WhaleID: c.whale}})
 		}
 	}
 }
@@ -388,15 +581,40 @@ func (c *conversation) wentDown() {
 	defer c.publish()
 	c.down = false
 	t, awaited := c.turn, c.awaiting != ""
+	if c.work == nil {
+		if t == nil && c.sending != nil {
+			awaited = false // how the call comes back says what became of it
+		}
+		at := cause{}
+		if t != nil {
+			at = t.cause
+		} else if awaited && c.awaiting == c.sent.request {
+			at = c.sent.cause
+		}
+		if at.handoff != 0 {
+			defer c.served(at.handoff, "", "它那边断了")
+		}
+	}
 	c.expireAsks()
+	if c.compacting {
+		c.guess(0, true)
+	}
 	if t != nil {
+		c.cutOff(t, "")
 		c.closeTurn(t, whale.StateStopped)
 	}
 	c.awaiting = ""
+	c.wokeUp()
+	c.letDrift()
 	c.showMemories()
 	hidden := c.round != nil
 	left := c.jobNames()
 	clear(c.jobs)
+	if c.work != nil {
+		c.stopping = nil
+		c.workDown(t != nil || awaited, left)
+		return
+	}
 	if s := c.stopping; s != nil {
 		// Whether its commands died with it nobody can tell.
 		if t != nil {
@@ -444,7 +662,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		stopped[m.WhaleID] = id
+		if m.ThreadID == 0 {
+			stopped[m.WhaleID] = id
+		}
 	}
 	asks := map[int64][]int64{}
 	for _, r := range lapsed {
@@ -473,5 +693,14 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		}
 		c.showMemories()
 	}
-	return nil
+	if err := e.reconcileTasks(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileHandoffs(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileRequests(ctx); err != nil {
+		return err
+	}
+	return e.reconcileRoutines(ctx)
 }

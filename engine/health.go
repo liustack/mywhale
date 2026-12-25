@@ -20,10 +20,29 @@ const (
 	Offline        Problem = "offline"
 	NoMemory       Problem = "no_memory" // dsh is not connected to our tools
 	ModelError     Problem = "model_error"
+	RateLimited    Problem = "rate_limited" // waiting helps, nothing else does
+	ServerError    Problem = "server_error" // the same
+	// LogUploaded says that dsh sent a session log away, although that is
+	// turned off. Only closing the application and opening it again goes on.
+	LogUploaded Problem = "log_uploaded"
+	// WhaleBroken is for one whale that dsh does not run, mostly over its
+	// tools, while the others go on. TryAgain starts dsh again.
+	WhaleBroken Problem = "whale_broken"
+	// NoWebSearch says that the account has no web search. Whales work all the
+	// same.
+	NoWebSearch Problem = "no_web_search"
+	// TooLong is an answer cut off at the length limit. It is told in the
+	// conversation and is no matter of Health.
+	TooLong Problem = "too_long"
 )
 
 // urgency orders problems, the one to solve first at the front.
-var urgency = []Problem{NotInstalled, UnknownVersion, Broken, SignedOut, OutOfCredit, Offline, NoMemory, ModelError}
+var urgency = []Problem{
+	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, ModelError, NoWebSearch,
+}
+
+// webSearch is the tool that some accounts do not have.
+const webSearch = "web_search"
 
 // HealthItem is a problem there is now.
 type HealthItem struct {
@@ -98,7 +117,7 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 		}
 	}
 	switch p {
-	case Offline, OutOfCredit, ModelError:
+	case Offline, OutOfCredit, ModelError, RateLimited, ServerError, NoWebSearch:
 	default:
 		e.keeper.retry()
 	}

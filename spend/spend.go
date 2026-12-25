@@ -21,6 +21,7 @@ const (
 var (
 	ErrKind     = errors.New("spend: unknown kind")
 	ErrNegative = errors.New("spend: negative token count")
+	ErrCached   = errors.New("spend: more from the cache than there was input")
 	ErrAttended = errors.New("spend: nobody watches a long task or a routine run")
 	ErrNoID     = errors.New("spend: id 0 names no task or run")
 )
@@ -31,9 +32,12 @@ type New struct {
 	TaskID   int64 // 0 when not part of a long task
 	RunID    int64 // routine run, 0 when not part of one
 	Input    int64
+	Cached   int64 // the part of Input that came from the cache, which is cheap
 	Output   int64
 	Kind     Kind
 	Attended bool // the user was talking to the whale
+	// Estimated marks a step nobody told the bill of.
+	Estimated bool
 }
 
 // Entry is a recorded step.
@@ -45,8 +49,10 @@ type Entry struct {
 
 // Total is a sum of tokens.
 type Total struct {
-	Input  int64
-	Output int64
+	Input     int64
+	Output    int64
+	Cached    int64 // part of Input
+	Estimated int64 // part of both, see New
 }
 
 // Sum is input and output together, which is what limits count.

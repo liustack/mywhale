@@ -39,7 +39,8 @@
 //   - its own tool server cannot be reached at the start
 //   - the model was shown a tool too many or too few
 //
-// A connector that is missing stops nobody and arrives as ConnectorsChecked.
+// A connector that is missing stops nobody and arrives as ConnectorsChecked. A
+// tool in Whale.Optional may be missing too, see ToolsChecked.
 //
 // The tools, the connectors and the uploads can only be checked once the model
 // is called, so a good Start says nothing about them yet.
@@ -72,7 +73,7 @@
 //   - One connector that takes the call and stays silent holds up the start of
 //     all whales, up to its startupTimeoutMs.
 //   - DeepSeek decides whether an account gets web_search. A whale that lists it
-//     and does not get it stops with a *ToolsError.
+//     and does not get it stops with a *ToolsError, unless it is in Optional.
 //   - An approval lifts the sandbox for one call. Approving a write to a whale's
 //     Home lets it change its own briefing. The temporary directory is always
 //     writable.

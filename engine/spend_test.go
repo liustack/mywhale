@@ -1,0 +1,159 @@
+package engine_test
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+// books gives the steps on record of a whale, the estimated ones marked.
+func books(t *testing.T, w *enginetest.World, whale int64) (out []string) {
+	t.Helper()
+	rows, err := w.DB.Query(`SELECT kind, input, cached, output, estimated FROM spend WHERE whale_id = ? ORDER BY id`, whale)
+	w.Must(err)
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		var in, cached, got int64
+		var guess bool
+		w.Must(rows.Scan(&kind, &in, &cached, &got, &guess))
+		s := fmt.Sprintf("%s %d/%d %d", kind, in, cached, got)
+		if guess {
+			s += " guessed"
+		}
+		out = append(out, s)
+	}
+	w.Must(rows.Err())
+	return out
+}
+
+func booked(t *testing.T, w *enginetest.World, whale int64, want ...string) {
+	t.Helper()
+	if got := books(t, w, whale); !slices.Equal(got, want) {
+		t.Errorf("on record\n%q, want\n%q", got, want)
+	}
+}
+
+// dsh gives no bill for a call that was cut off. What it may have cost is in
+// the books all the same, or a limit would be passed without anybody noticing.
+func TestACallThatWasCutOffIsGuessed(t *testing.T) {
+	step := func(t *enginetest.Turn) {
+		t.Say("先看")
+		t.Bill(engine.Used{Input: 40_000, Cached: 30_000, Output: 100, Context: 40_100, Window: window})
+		t.Use("read", `{"file_path":"a"}`, "")
+	}
+	const first = "turn 40000/30000 100"
+	for name, c := range map[string]struct {
+		play enginetest.Scene
+		end  func(w *enginetest.World, id int64)
+		want []string
+	}{
+		"stopped while it wrote": {
+			func(t *enginetest.Turn) { step(t); t.Say("写到一半"); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Must(w.Stop(ctx, id)) },
+			[]string{first, "turn 40100/0 4 guessed"},
+		},
+		"stopped before anything of it": {
+			func(t *enginetest.Turn) { step(t); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Must(w.Stop(ctx, id)) },
+			[]string{first, "turn 40100/0 0 guessed"},
+		},
+		"stopped in the first one": {
+			func(t *enginetest.Turn) { t.Think("想想"); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Must(w.Stop(ctx, id)) },
+			[]string{"turn 20000/0 2 guessed"},
+		},
+		"stopped while a tool ran": {
+			func(t *enginetest.Turn) {
+				t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+				t.Call("bash", `{"command":"make"}`)
+				t.Hang()
+			},
+			func(w *enginetest.World, id int64) { w.Must(w.Stop(ctx, id)) },
+			[]string{"turn 40000/0 100"},
+		},
+		"stopped once it was told more": {
+			func(t *enginetest.Turn) {
+				t.Say("先看")
+				t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+				t.Steered()
+				t.Hang()
+			},
+			func(w *enginetest.World, id int64) { w.Say(id, "还有"); w.Must(w.Stop(ctx, id)) },
+			[]string{"turn 40000/0 100", "turn 40100/0 0 guessed"},
+		},
+		"failed": {
+			func(t *enginetest.Turn) { step(t); t.Say("写"); t.Fail(engine.ServerError, "") }, nil,
+			[]string{first, "turn 40100/0 1 guessed"},
+		},
+		"the network went in the middle": {
+			func(t *enginetest.Turn) { step(t); t.Say("写"); t.Fail(engine.Offline, "") }, nil,
+			[]string{first, "turn 40100/0 1 guessed"},
+		},
+		"the network was gone": {func(t *enginetest.Turn) { step(t); t.Fail(engine.Offline, "") }, nil, []string{first}},
+		"turned away":          {func(t *enginetest.Turn) { step(t); t.Fail(engine.RateLimited, "") }, nil, []string{first}},
+		"not paid for":         {func(t *enginetest.Turn) { step(t); t.Fail(engine.OutOfCredit, "") }, nil, []string{first}},
+		"not signed in":        {func(t *enginetest.Turn) { step(t); t.Fail(engine.SignedOut, "") }, nil, []string{first}},
+		"it ended well":        {step, nil, []string{first}},
+		"dsh fell over": {
+			func(t *enginetest.Turn) { step(t); t.Say("写"); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Dsh.Crash(); w.Sleep(time.Minute) },
+			[]string{first, "turn 40100/0 1 guessed"},
+		},
+		"the application was closed": {
+			func(t *enginetest.Turn) { step(t); t.Say("写"); t.Hang() },
+			func(w *enginetest.World, id int64) { w.Restart() },
+			[]string{first, "turn 40100/0 1 guessed"},
+		},
+		"a compaction failed": {
+			func(t *enginetest.Turn) { step(t); t.FailToCompact() }, nil,
+			[]string{first, "compaction 40100/0 0 guessed"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Dsh.Play(id, c.play)
+				w.Say(id, "看看")
+				if c.end != nil {
+					c.end(w, id)
+				}
+				booked(t, w, id, c.want...)
+				w.Logged()
+			})
+		})
+	}
+}
+
+func TestWhatIsGuessedCountsAndIsSaid(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1_000_000, Task: 50_000, Run: 50_000}))
+		k := w.StartTask(id, "查资料", func(t *enginetest.Turn) {
+			t.Bill(engine.Used{Input: 20_000, Output: 1000, Context: 21_000, Window: window})
+			t.Use("read", `{"file_path":"a"}`, "")
+			t.Fail(engine.ServerError, "")
+		})
+		k = phase(t, w, k.ID, engine.TaskInterrupted)
+		if k.Tokens != 42_000 || k.Guessed != 21_000 {
+			t.Errorf("used %d, of which %d are a guess", k.Tokens, k.Guessed)
+		}
+		today, err := w.SpentToday(ctx)
+		w.Must(err)
+		if today.Used != 42_000 || today.Guessed != 21_000 {
+			t.Errorf("today: %+v", today)
+		}
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+			t.Say("再来")
+			t.Bill(engine.Used{Input: 8_000, Context: 8_000, Window: window})
+			t.Hang()
+		})
+		w.Must(w.ContinueTask(ctx, k.ID, 0))
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		contains(t, "conversation", chat(w, id), "用了 50000，上限 50000", "其中 21000 是估的，停掉和出错的那几次查不到用量")
+	})
+}

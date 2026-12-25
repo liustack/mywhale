@@ -16,6 +16,12 @@ var problemText = map[Problem]string{
 	Offline:        "网络断了",
 	NoMemory:       "记忆暂时不可用",
 	ModelError:     "模型出错了",
+	RateLimited:    "请求太多，DeepSeek 让先等等",
+	ServerError:    "DeepSeek 的服务出错了",
+	LogUploaded:    "DeepSeek Harness 把会话记录传了出去，已经停用。退出应用再打开才能接着用",
+	WhaleBroken:    "它的工具没接上",
+	NoWebSearch:    "这个账号没有联网搜索",
+	TooLong:        "话太长，写到上限被截断了",
 }
 
 // noticeText is the sentence for a notice. It is what is shown when the
@@ -38,6 +44,11 @@ func noticeText(n Notice) string {
 			return "刚才断了，这几个命令停没停不清楚：" + left
 		}
 		return "刚才断了，没做完。说一声就接着来"
+	case NoticeQuit:
+		if left != "" {
+			return "应用关了，没做完，跑着的命令一起停了：" + left
+		}
+		return "应用关了，没做完。点「接着做」就接着来"
 	case NoticeLapsed:
 		return "刚才断了，之前问你的事作废了。还要做的话再批准一次"
 	case NoticeFailed:
@@ -46,8 +57,18 @@ func noticeText(n Notice) string {
 		return "你批准过一模一样的动作，直接放行了：" + n.Detail
 	case NoticeUndelivered:
 		return "你的决定没送到，它还停在那一步。按停止再让它重来"
+	case NoticeOverruled:
+		return "你批准了，DeepSeek Harness 却没让它做：" + n.Detail
+	case NoticeUnapproved:
+		return "没得到你同意就动手了，已经叫停：" + n.Detail
 	case NoticeOverLimit:
-		return "今天没人看着时的花费到上限了，先停下"
+		return spendingText(*n.Over)
+	case NoticeWatchLost:
+		return "例行任务盯的文件夹读不到了，读得到了再接着盯。" + n.Detail
+	case NoticeWatchLoop:
+		return "这件例行任务像是在自己触发自己，先不接着跑了：" + n.Detail
+	case NoticeFolderLater:
+		return "批准了。等大家手上的事做完，这个文件夹才会打开给所有鲸鱼：" + n.Detail
 	case NoticeMemory:
 		return memoryText(*n.Memory)
 	}

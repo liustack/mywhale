@@ -21,6 +21,9 @@ func TestWhaleAsk(t *testing.T) {
 	e.ok(s, "whale_ask", args{"whale_id": 2, "message": "Find the paper"},
 		"AskWhale", tools.Caller{WhaleID: 1}, tools.Ask{WhaleID: 2, Message: "Find the paper"},
 		"Sent to whale #2. Its reply will come to you later, do not wait or send it again.")
+	e.ok(s, "whale_ask", args{"whale_id": 2, "message": "Find the paper", "memory_id": 12},
+		"AskWhale", tools.Caller{WhaleID: 1}, tools.Ask{WhaleID: 2, Message: "Find the paper", MemoryID: 12},
+		"Sent to whale #2. Its reply will come to you later, do not wait or send it again.")
 	e.rejects(s,
 		bad{"whale_ask", args{"message": "m"}, "whale_id is required"},
 		bad{"whale_ask", args{"whale_id": 1, "message": "m"}, "that is you"},

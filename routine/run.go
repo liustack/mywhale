@@ -70,8 +70,13 @@ type Run struct {
 // It is safe to call at any moment, again and concurrently. It is all or
 // nothing, so no run is recorded without being returned.
 func (s *Store) Due(ctx context.Context, now time.Time) ([]Run, error) {
-	var out []Run
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	start, _, err := s.Check(ctx, now)
+	return start, err
+}
+
+// Check is Due, and gives what was recorded without being run as well.
+func (s *Store) Check(ctx context.Context, now time.Time) (start, skipped []Run, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
 		all, err := selectRoutines(ctx, tx, `WHERE paused = 0`)
 		if err != nil {
 			return err
@@ -98,7 +103,9 @@ func (s *Store) Due(ctx context.Context, now time.Time) ([]Run, error) {
 			case err != nil:
 				return err
 			case run.Status == StatusWaiting:
-				out = append(out, run)
+				start = append(start, run)
+			default:
+				skipped = append(skipped, run)
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE routines SET cursor_ms = ? WHERE id = ?`, latest.UnixMilli(), r.ID); err != nil {
 				return err
@@ -107,9 +114,9 @@ func (s *Store) Due(ctx context.Context, now time.Time) ([]Run, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return start, skipped, nil
 }
 
 // dueBy counts the scheduled times after the cursor and up to now, and returns
@@ -281,6 +288,18 @@ func (s *Store) Reconcile(ctx context.Context) ([]Run, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Run returns one record.
+func (s *Store) Run(ctx context.Context, id int64) (Run, error) {
+	runs, err := selectRuns(ctx, s.db, `WHERE id = ?`, id)
+	if err != nil {
+		return Run{}, err
+	}
+	if len(runs) == 0 {
+		return Run{}, ErrNotFound
+	}
+	return runs[0], nil
 }
 
 // Runs returns a routine's history, newest first.

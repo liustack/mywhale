@@ -278,8 +278,11 @@ func TestPreApprovalPassesTheSameActionOnce(t *testing.T) {
 	if r := get(t, s, got.ID); !r.PreApproved || r.Status != approval.Allowed {
 		t.Fatalf("stored %+v", r)
 	}
-	if r := get(t, s, old.ID); r.Status != approval.Expired {
-		t.Fatalf("old request became %s", r.Status)
+	if r := get(t, s, old.ID); r.Status != approval.Expired || !r.Reapproved {
+		t.Fatalf("old request became %+v", r)
+	}
+	if got.Reapproved {
+		t.Fatal("the new request says it was approved again")
 	}
 	if again := ask(t, s, 1, 5, `{"cmd":"a","n":1}`); again.Status != approval.Pending || again.PreApproved {
 		t.Fatalf("second time: %+v, want pending", again)
@@ -399,5 +402,30 @@ func TestDeleteWhale(t *testing.T) {
 	}
 	if r := ask(t, s, 2, 0, `{}`); !r.PreApproved {
 		t.Fatalf("pre-approval of the other whale is gone")
+	}
+}
+
+// Some requests are carried out by the application. No process waits for them.
+func TestAStandingRequestOutlivesTheProcess(t *testing.T) {
+	s, _, _ := open(t)
+	r, err := s.Open(ctx, approval.New{WhaleID: 1, TaskID: 5, Kind: approval.KindApproval, Tool: "folder_request", Args: json.RawMessage(`{}`), Standing: true})
+	if err != nil || !r.Standing {
+		t.Fatalf("got %+v, %v", r, err)
+	}
+	ask(t, s, 1, 5, `{}`)
+	for name, lose := range map[string]func() ([]approval.Request, error){
+		"task":      func() ([]approval.Request, error) { return s.ExpireTask(ctx, 1, 5) },
+		"whale":     func() ([]approval.Request, error) { return s.ExpireWhale(ctx, 1) },
+		"reconcile": func() ([]approval.Request, error) { return s.Reconcile(ctx) },
+	} {
+		if gone, err := lose(); err != nil || slices.Contains(ids(gone), r.ID) {
+			t.Errorf("%s: %v, %v", name, ids(gone), err)
+		}
+	}
+	if got := get(t, s, r.ID); got.Status != approval.Pending || !got.Standing {
+		t.Fatalf("got %+v", got)
+	}
+	if got, err := s.Allow(ctx, r.ID); err != nil || got.Status != approval.Allowed {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }

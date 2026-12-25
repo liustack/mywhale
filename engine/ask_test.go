@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -116,8 +117,44 @@ func TestAQuestionWaitsForItsAnswers(t *testing.T) {
 		}
 		state(t, w, id, engine.Waiting)
 		w.Must(w.Answer(ctx, asks[0].ID, "蓝"))
-		if len(got) != 2 || got[0] != (engine.Answer{QuestionID: "color", Choice: "蓝"}) || got[1] != (engine.Answer{QuestionID: "name", Text: "小明"}) {
+		if want := []engine.Answer{{QuestionID: "color", Choices: []string{"蓝"}}, {QuestionID: "name", Text: "小明"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("dsh got %+v", got)
+		}
+	})
+}
+
+func TestAQuestionWithSeveralAnswers(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var got []engine.Answer
+		choices := []engine.Choice{{Label: "红"}, {Label: "蓝"}, {Label: "绿"}}
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Question(
+				engine.Question{ID: "colors", Text: "要哪几种", Choices: choices, Multi: true},
+				engine.Question{ID: "one", Text: "哪种打底", Choices: choices})
+			t.Say("好")
+		})
+		w.Say(id, "刷墙")
+		asks, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(asks) != 2 || !asks[0].Multi || asks[1].Multi {
+			t.Fatalf("asks: %+v", asks)
+		}
+		if err := w.Answer(ctx, asks[1].ID, "红", "蓝"); !errors.Is(err, engine.ErrOneAnswer) {
+			t.Errorf("two answers to a question that takes one: %v", err)
+		}
+		if err := w.Answer(ctx, asks[0].ID); !errors.Is(err, approval.ErrNoAnswer) {
+			t.Errorf("no answer: %v", err)
+		}
+		w.Must(w.Answer(ctx, asks[1].ID, "红"))
+		w.Must(w.Answer(ctx, asks[0].ID, "红", "绿", "还有金色"))
+		if want := []engine.Answer{{QuestionID: "colors", Choices: []string{"红", "绿"}, Text: "还有金色"}, {QuestionID: "one", Choices: []string{"红"}}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the whale got %+v, want %+v", got, want)
+		}
+		m, err := w.Message(ctx, asks[0].MessageID)
+		w.Must(err)
+		if m.Ask.Answer != "红、绿、还有金色" {
+			t.Errorf("the card says %q", m.Ask.Answer)
 		}
 	})
 }
@@ -156,6 +193,7 @@ func TestAnApprovalAfterACrashPassesTheSameActionOnce(t *testing.T) {
 
 		w.Dsh.Play(id, asker(&ran), asker(&ran))
 		w.Must(w.Approve(ctx, a.ID))
+		approvedAgain(t, w, a.ID)
 		contains(t, "what the whale is told", w.Dsh.Chat(id)[1].Text, "approved it", rm)
 		if ran != 1 {
 			t.Errorf("ran %d times, want the same action to pass once", ran)
@@ -167,6 +205,21 @@ func TestAnApprovalAfterACrashPassesTheSameActionOnce(t *testing.T) {
 			t.Errorf("ran %d times, want the second time to be asked about", ran)
 		}
 	})
+}
+
+// approvedAgain checks that the card of a lapsed approval says so, where it is
+// read and to whoever follows the events.
+func approvedAgain(t *testing.T, w *enginetest.World, id int64) {
+	t.Helper()
+	var told *engine.Ask
+	for _, e := range w.Events() {
+		if e.Kind == engine.MessageChanged && e.Message.Ask != nil && e.Message.Ask.ID == id {
+			told = e.Message.Ask
+		}
+	}
+	if told == nil || !told.Reapproved || told.Status != approval.Expired {
+		t.Errorf("the events tell of the card %+v, want approved again", told)
+	}
 }
 
 func TestAfterACrashAnythingElseIsAskedAbout(t *testing.T) {
@@ -206,20 +259,6 @@ func TestARequestForAnotherToolThanItsCallIsNotShownAsThatCall(t *testing.T) {
 		w.Say(id, "看看")
 		if a := w.Waits(); !a.Unseen || len(a.Args) != 0 {
 			t.Errorf("the card shows %+v", a)
-		}
-	})
-}
-
-func TestRequestsOfLongTasksAreLeftAlone(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		r, err := approval.NewStore(w.DB, time.Now).Open(ctx, approval.New{WhaleID: id, TaskID: 7, Kind: approval.KindApproval, Tool: "bash", Args: []byte(rm), Detail: []byte(rm)})
-		w.Must(err)
-		if err := w.Approve(ctx, r.ID); err == nil {
-			t.Error("approved although nothing can carry it on yet")
-		}
-		if a := w.Waits(); a.Status != approval.Pending {
-			t.Errorf("the request is %s, want it to wait", a.Status)
 		}
 	})
 }

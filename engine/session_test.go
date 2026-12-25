@@ -281,6 +281,29 @@ func TestANewPersonaTakesANewSession(t *testing.T) {
 	})
 }
 
+// dsh gives a session a new persona only once it is started again. Until the
+// others let it, the whale is told in a message.
+func TestANewPersonaIsToldWhileOthersAreBusy(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Say(id, "你好")
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Hour) })
+		w.Say(other, "干活")
+		duty := "管发票"
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
+		w.Say(id, "你管什么")
+		w.Say(id, "还有呢")
+		p := w.Dsh.Chat(id)
+		contains(t, "the first message after it", p[1].Text, "管发票")
+		lacks(t, "the one after that", p[2].Text, "管发票")
+		w.Sleep(2 * time.Hour)
+		w.Say(id, "现在呢")
+		if s := sessions(w, id); s[0] != s[2] || s[2] == s[3] {
+			t.Errorf("sessions: %v, want a new one once dsh has the persona", s)
+		}
+	})
+}
+
 func TestErrorsInARowTakeANewSession(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -457,7 +480,7 @@ func TestUnwatchedSpendingStopsAtItsLimit(t *testing.T) {
 		}
 		w.Say(id, "三")
 		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "user sent: 三\nwhale done: ok")
-	}, func(c *engine.Config) { c.UnwatchedPerDay = 100 })
+	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
 func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
@@ -474,7 +497,7 @@ func TestATurnNobodyAskedForStopsAtTheLimitToo(t *testing.T) {
 		got := strings.Join(w.Lines(id), "\n")
 		contains(t, "conversation", got, "命令跑完了", "notice over_limit")
 		lacks(t, "conversation", got, "bash")
-	}, func(c *engine.Config) { c.UnwatchedPerDay = 100 })
+	}, func(c *engine.Config) { c.DayTokens = 100 })
 }
 
 func TestNoNewSessionCanBeHad(t *testing.T) {

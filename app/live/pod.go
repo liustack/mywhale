@@ -3,6 +3,7 @@ package live
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -21,47 +22,28 @@ func (p pod) Whales() []whales.Whale {
 
 func (p pod) Watch(fn func()) (stop func()) { return p.l.podW.watch(fn) }
 
-// looks 是长相在引擎里的存法。引擎只给了形状和颜色两格文字，形状那格放长相从哪个
-// 名字来，前面写上是第几版画法，颜色那格放底色。
-const looks = "v2:"
-
-func avatarOf(l whales.Look) engine.Avatar {
-	return engine.Avatar{Shape: looks + l.Seed, Color: string(l.Sea)}
-}
-
-func lookOf(a engine.Avatar) (l whales.Look, ok bool) {
-	seed, ok := strings.CutPrefix(a.Shape, looks)
-	sea := avatar.Sea(a.Color)
-	return whales.Look{Seed: seed, Sea: sea}, ok && seed != "" && slices.Contains(avatar.AllSeas(), sea)
-}
-
-// readPod 重读鲸鱼列表。还没定过长相的当场定下并存好，以后改名也不变脸。
+// readPod 重读鲸鱼列表。
 func (l *Live) readPod() error {
 	all, err := l.eng.Whales(l.ctx, false)
 	if err != nil {
 		return reading("鲸鱼列表", err)
 	}
-	var taken []whales.Look
+	names := make(map[int64]string, len(all))
 	for _, w := range all {
-		if look, ok := lookOf(w.Avatar); ok {
-			taken = append(taken, look)
-		}
+		names[w.ID] = w.Name
 	}
 	out := make([]whales.Whale, len(all))
 	for i, w := range all {
-		look, ok := lookOf(w.Avatar)
-		if !ok {
-			look = whales.NewLook(w.Name, taken)
-			taken = append(taken, look)
-			a := avatarOf(look)
-			if err := l.eng.UpdateWhale(l.ctx, w.ID, engine.WhaleUpdate{Avatar: &a}); err != nil {
-				l.faults.tell(plain(err))
-			}
-		}
 		out[i] = whales.Whale{
-			ID: w.ID, Name: w.Name, Look: look, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
+			ID: w.ID, Name: w.Name, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: deed(w.Status.Doing),
 			Last: bare(w.LastText), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
+		}
+		if r := w.Status.Retry; r.Problem != "" {
+			out[i].Doing = fmt.Sprintf("%s，在重试（%d/%d）", cmp.Or(retried[r.Problem], "模型出错了"), r.Attempt, r.Max)
+		}
+		if s := waiting(w.ID, w.Status.Wait, names); s != "" {
+			out[i].Doing = s
 		}
 		if w.Status.Stopping {
 			out[i].Doing = "正在停"
@@ -78,6 +60,35 @@ func (l *Live) readPod() error {
 	return nil
 }
 
+// retried 是 dsh 自己在重试时说的原因。
+var retried = map[engine.Problem]string{
+	engine.RateLimited: "请求太多", engine.ServerError: "DeepSeek 的服务出错了", engine.Offline: "网络断了",
+}
+
+// waiting 说你的话还没送到它那里，是在等什么。没在等就空着。
+func waiting(whale int64, w engine.Wait, names map[int64]string) string {
+	switch w.For {
+	case engine.WaitOthers:
+		var others []string
+		for _, id := range w.Whales {
+			if name := names[id]; id != whale && name != "" {
+				others = append(others, name)
+			}
+		}
+		if len(others) == 0 {
+			return "等手上的事做完"
+		}
+		return "在等" + strings.Join(others, "、") + "忙完"
+	case engine.WaitDsh:
+		return "等 DeepSeek Harness 起来"
+	case engine.WaitTidying:
+		return "在整理记忆，马上来"
+	case engine.WaitUpdate:
+		return "等应用重开"
+	}
+	return ""
+}
+
 func rank(w whales.Whale) int {
 	if w.Main {
 		return 1
@@ -91,7 +102,11 @@ func (p pod) Create(name, duty string, look whales.Look) (whales.Whale, error) {
 		return whales.Whale{}, err
 	}
 	defer done()
-	made, err := p.l.eng.CreateWhale(p.l.ctx, engine.NewWhale{Name: name, Duty: duty, Avatar: avatarOf(look)})
+	n := engine.NewWhale{Name: name, Duty: duty}
+	if look != (whales.Look{}) { // 没给就由引擎定
+		n.Look = engine.Look{Version: int(avatar.V2), Seed: look.Seed, Sea: string(look.Sea)}
+	}
+	made, err := p.l.eng.CreateWhale(p.l.ctx, n)
 	if err != nil && made.ID == 0 {
 		return whales.Whale{}, plain(err)
 	}

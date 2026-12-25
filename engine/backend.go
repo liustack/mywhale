@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -12,10 +13,7 @@ import (
 
 // backend does what the whales ask for through tools. It is called on the
 // goroutines of the tool server.
-type backend struct {
-	notYet
-	e *Engine
-}
+type backend struct{ e *Engine }
 
 var _ tools.Backend = backend{}
 
@@ -32,7 +30,7 @@ func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.Memor
 }
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
-	ev, err := b.e.evidence(ctx, c)
+	ev, err := b.e.evidence(ctx, c, "memory_write")
 	if err != nil {
 		return tools.MemoryResult{}, err
 	}
@@ -40,7 +38,7 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 	if d.AboutUser {
 		owner = memory.Profile
 	}
-	res, err := b.store(c).Write(ctx, memory.Draft{
+	res, err := b.store(ev).Write(ctx, memory.Draft{
 		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Quote: d.Quote,
 		Resident: d.Resident, Importance: d.Importance, Replaces: d.Replaces,
 	}, ev)
@@ -52,11 +50,11 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 }
 
 func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.MemoryChange) (tools.MemoryResult, error) {
-	ev, err := b.e.evidence(ctx, c)
+	ev, err := b.e.evidence(ctx, c, "memory_update")
 	if err != nil {
 		return tools.MemoryResult{}, err
 	}
-	s := b.store(c)
+	s := b.store(ev)
 	var demoted memory.Demotion
 	switch u.Action {
 	case "edit":
@@ -85,11 +83,11 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 
 // store is the batch of a round of tidying up while one is under way. A long
 // task that works meanwhile is no part of it.
-func (b backend) store(c tools.Caller) *memory.Store {
-	if c.TaskID != 0 {
+func (b backend) store(ev memory.Evidence) *memory.Store {
+	if ev.Task != 0 {
 		return b.e.memories
 	}
-	return b.e.memoryStore(c.WhaleID)
+	return b.e.memoryStore(ev.Speaker)
 }
 
 // memoryStore is where a whale writes: the batch of a round under way, or else
@@ -229,5 +227,15 @@ func said(m whale.Message) bool {
 }
 
 func toolMessage(m whale.Message) tools.Message {
-	return tools.Message{ID: m.ID, FromUser: m.Kind == whale.KindUser, Text: m.Body, At: m.CreatedAt}
+	out := tools.Message{ID: m.ID, FromUser: m.Kind == whale.KindUser, Text: m.Body, At: m.CreatedAt}
+	var h Handoff
+	if m.Kind == whale.KindHandoff && json.Unmarshal(m.Data, &h) == nil {
+		switch {
+		case h.IsAnswer:
+			out.Author = h.To.Name
+		case h.From.ID != m.WhaleID:
+			out.Author = h.From.Name
+		}
+	}
+	return out
 }

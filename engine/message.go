@@ -17,7 +17,7 @@ type (
 	State      = whale.State
 	Attachment = whale.Attachment
 	Permission = whale.Permission
-	Avatar     = whale.Avatar
+	Look       = whale.Look
 	Memory     = memory.Memory
 	AskKind    = approval.Kind
 	AskStatus  = approval.Status
@@ -27,17 +27,28 @@ type (
 type Message struct {
 	ID      int64
 	WhaleID int64
-	Kind    Kind
-	State   State
+	// ThreadID is the card of the long task the message belongs to, 0 for one
+	// of the chat.
+	ThreadID int64
+	Kind     Kind
+	State    State
 	// Text is what was said, or a sentence for a notice.
 	Text        string
 	Attachments []Attachment
 	Amends      int64 // the message this one takes the place of, 0 for none
+	AmendedBy   int64 // the message that took the place of this one, 0 for none
 	At          time.Time
 
-	Tool   *ToolUse // for whale.KindTool
-	Ask    *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice *Notice  // for whale.KindSystem
+	Tool    *ToolUse // for whale.KindTool
+	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
+	Notice  *Notice  // for whale.KindSystem, and an Outcome that has a reason
+	Run     *Run     // for whale.KindRoutine
+	Handoff *Handoff // for whale.KindHandoff
+	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
+	Files   []File   // for whale.KindFile
+	// Outcome marks the line at the end of a long task, next to the card it
+	// began with.
+	Outcome bool
 }
 
 // ToolUse is one thing the whale did with a tool.
@@ -47,23 +58,33 @@ type ToolUse struct {
 	Summary string // the command, file or query, on one line
 	Output  string // cut when long
 	Failed  bool
+	// Took is how long it ran, from the approval on if it needed one. 0 until it
+	// has ended, and when nobody saw the end.
+	Took time.Duration
 }
 
 // Ask is a request for approval or a question.
 type Ask struct {
 	ID        int64
 	WhaleID   int64
+	TaskID    int64 // the long task that asks, 0 for the chat
 	MessageID int64 // its card, 0 when not known
 	Kind      AskKind
 	Status    AskStatus
-	Tool      string
+	// Reapproved says of an expired approval that the user approved it since.
+	// It cannot be approved once more.
+	Reapproved bool
+	Tool       string
 	// Text is the whale's reason, or the question.
 	Text string
+	// Note is what agreeing means beyond that, for the card to say.
+	Note string
 	// Args is what the tool would be called with. Unseen says that it could
 	// not be found out: the card must say so.
 	Args    json.RawMessage
 	Unseen  bool
 	Choices []Choice
+	Multi   bool // takes several answers
 	Answer  string
 	At      time.Time
 }
@@ -75,12 +96,18 @@ const (
 	NoticeStopped     NoticeKind = "stopped"      // everything has ended
 	NoticeNotStopped  NoticeKind = "not_stopped"  // Left goes on
 	NoticeCutOff      NoticeKind = "cut_off"      // dsh or the app went away in the middle
+	NoticeQuit        NoticeKind = "quit"         // a long task was left as the app closed
 	NoticeLapsed      NoticeKind = "lapsed"       // requests nobody can answer any more
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
-	NoticeOverLimit   NoticeKind = "over_limit"   // the day's unwatched spending is used up
+	NoticeOverruled   NoticeKind = "overruled"    // dsh did not do what was approved
+	NoticeUnapproved  NoticeKind = "unapproved"   // dsh did what was not, and was stopped
+	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over
 	NoticeMemory      NoticeKind = "memory"       // see Memory
+	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read
+	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
+	NoticeFolderLater NoticeKind = "folder_later" // a folder is granted once the others are done
 )
 
 // Notice is what the application itself put into the conversation.
@@ -92,6 +119,7 @@ type Notice struct {
 	Problem Problem       `json:"problem,omitempty"`
 	Detail  string        `json:"detail,omitempty"`
 	Memory  *MemoryChange `json:"memory,omitempty"`
+	Over    *Spending     `json:"over,omitempty"`
 }
 
 // MemoryChange is one memory the whale wrote or changed.
@@ -108,34 +136,20 @@ type MemoryChange struct {
 	Undone   bool          `json:"undone,omitempty"`
 }
 
-// toolData and toolResult are how tool activity is stored. The result goes
-// into the body, since whale keeps the data of a tool line as it was.
+// toolData is how tool activity is stored. Output and Failed come with its end.
 type toolData struct {
-	Tool string `json:"tool"`
-	Args string `json:"args"`
-}
-
-type toolResult struct {
-	Output string `json:"output"`
-	Failed bool   `json:"failed"`
-}
-
-type userData struct {
-	Amends int64 `json:"amends"`
+	Tool   string `json:"tool"`
+	Args   string `json:"args"`
+	Output string `json:"output,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
+	TookMS int64  `json:"took_ms,omitempty"`
 }
 
 // view turns a stored message into what the interface shows.
 func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
-	out := Message{ID: m.ID, WhaleID: m.WhaleID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments, At: m.CreatedAt}
+	out := Message{ID: m.ID, WhaleID: m.WhaleID, ThreadID: m.ThreadID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments,
+		Amends: m.Replaces, AmendedBy: m.ReplacedBy, At: m.CreatedAt}
 	switch m.Kind {
-	case whale.KindUser:
-		if len(m.Data) > 0 {
-			var d userData
-			if err := json.Unmarshal(m.Data, &d); err != nil {
-				return out, err
-			}
-			out.Amends = d.Amends
-		}
 	case whale.KindWhale:
 		if m.State == whale.StateStreaming {
 			if text, ok := e.live.get(m.ID); ok {
@@ -147,15 +161,8 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &d); err != nil {
 			return out, err
 		}
-		out.Text = ""
-		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args))}
-		if m.Body != "" {
-			var r toolResult
-			if err := json.Unmarshal([]byte(m.Body), &r); err != nil {
-				return out, err
-			}
-			out.Tool.Output, out.Tool.Failed = r.Output, r.Failed
-		}
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed,
+			Took: time.Duration(d.TookMS) * time.Millisecond}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
 		if err != nil {
@@ -171,6 +178,41 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &out.Notice); err != nil {
 			return out, err
 		}
+	case whale.KindTask:
+		if len(m.Data) > 0 {
+			var d outcomeData
+			if err := json.Unmarshal(m.Data, &d); err != nil {
+				return out, err
+			}
+			out.Outcome, out.Notice = d.Outcome, d.Notice
+		}
+		k, err := e.Task(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
+		out.Task = &k
+	case whale.KindFile:
+		if err := json.Unmarshal(m.Data, &out.Files); err != nil {
+			return out, err
+		}
+		for i := range out.Files {
+			out.Files[i].File = fileState(out.Files[i].Path)
+		}
+	case whale.KindHandoff:
+		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
+			return out, err
+		}
+	case whale.KindRoutine:
+		if err := json.Unmarshal(m.Data, &out.Run); err != nil {
+			return out, err
+		}
+		if out.Run.TaskID != 0 {
+			k, err := e.Task(ctx, out.Run.TaskID)
+			if err != nil {
+				return out, err
+			}
+			out.Task = &k
+		}
 	}
 	return out, nil
 }
@@ -180,19 +222,24 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 type askDetail struct {
 	Header  string   `json:"header,omitempty"`
 	Choices []Choice `json:"choices,omitempty"`
+	Multi   bool     `json:"multi,omitempty"`
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Answer: r.Answer, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
+		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen = r.Detail, len(r.Detail) == 0
+		if r.Standing && r.Tool == AskFolder {
+			a.Note = "同意以后，所有鲸鱼都能改这个文件夹里的东西"
+		}
 		return a, nil
 	}
 	var d askDetail
 	if err := json.Unmarshal(r.Detail, &d); err != nil {
 		return a, err
 	}
-	a.Choices = d.Choices
+	a.Choices, a.Multi = d.Choices, d.Multi
 	return a, nil
 }
 

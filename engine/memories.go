@@ -35,12 +35,12 @@ func (c *conversation) showMemories() {
 		if ch.Op == "supersede" {
 			continue // told with the memory that took its place
 		}
-		tidy, err := c.e.store.isTidyBatch(ctx, c.whale, ch.BatchID)
+		batch, err := c.e.memories.Batch(ctx, ch.BatchID)
 		if err != nil {
 			c.check(err)
 			return
 		}
-		if tidy {
+		if batch.Note == tidyBatch {
 			continue
 		}
 		line := changeOf(ch)

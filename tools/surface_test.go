@@ -35,6 +35,9 @@ func TestPromptSurface(t *testing.T) {
 		names = append(names, tool.Name)
 		all = append(all, pinned{tool.Name, tool.Description, tool.InputSchema})
 	}
+	if got := tools.Names(); !slices.Equal(got, names) {
+		t.Errorf("Names gives %v, served are %v", got, names)
+	}
 	want := []string{
 		"folder_request", "history_read", "history_search", "memory_search", "memory_update", "memory_write", "present",
 		"routine_create", "routine_delete", "routine_list", "routine_run_now", "routine_update",
@@ -52,7 +55,12 @@ func TestPromptSurface(t *testing.T) {
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(map[string]any{"instructions": strings.Split(instructions, "\n"), "tools": all}); err != nil {
+	// The fingerprint is pinned with what it stands for: whoever changes the
+	// tools gives every whale a new session.
+	if again := newEnv(t).srv.Fingerprint(); again != e.srv.Fingerprint() {
+		t.Error("two servers with the same tools have different fingerprints")
+	}
+	if err := enc.Encode(map[string]any{"fingerprint": e.srv.Fingerprint(), "instructions": strings.Split(instructions, "\n"), "tools": all}); err != nil {
 		t.Fatal(err)
 	}
 	const file = "testdata/surface.json"

@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/tools"
 )
 
 const reason = "escalate sandbox to danger-full-access: "
@@ -109,6 +111,48 @@ func TestApprovalShowsTheFiles(t *testing.T) {
 	})
 }
 
+// 要文件夹和要新鲸鱼的卡片，说得清同意了会怎样。
+func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		r.must(err)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票在那里"})
+			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管发票"})
+		})
+		r.send(id, "整理发票")
+		items := r.sv.Pending.Items()
+		if len(items) != 2 {
+			t.Fatalf("等你处理的有 %d 件", len(items))
+		}
+		folder, whale := items[0].Request, items[1].Request
+		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Why != "发票在那里\n同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
+			t.Errorf("要文件夹的卡片是 %+v", folder)
+		}
+		if whale.Title != "新建一头鲸鱼：阿白" || whale.Why != "管发票" || whale.Raw != "" {
+			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
+		}
+	})
+}
+
+// 自家的工具都有说法，不把工具名甩给用户。
+func TestOurToolsHaveWords(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			for _, name := range tools.Names() {
+				t.Use("mcp__mywhale__"+name, "{}", "")
+			}
+		})
+		r.send(id, "都来一遍")
+		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "mcp__") {
+			t.Errorf("对话是\n%s", got)
+		}
+	})
+}
+
 // 看不到要做什么的，卡片上要说看不到。
 func TestUnseenApprovalSaysSo(t *testing.T) {
 	run(t, func(r *rig) {
@@ -145,6 +189,10 @@ func TestLapsedApprovalCanBeApprovedOnceMore(t *testing.T) {
 			t.Errorf("对话是\n%s", got)
 		}
 		v.same(r, id)
+		r.again(r.Restart)
+		if card = r.watch(id, 100).all()[2].Request; card.Verdict != approvals.Approved || card.Again {
+			t.Errorf("重开以后卡片是 %+v", card)
+		}
 	})
 }
 
@@ -232,7 +280,7 @@ func TestPod(t *testing.T) {
 	})
 }
 
-// 引擎里没定过长相的，第一次见到就定下存好，底色互相避开，改名不变。
+// 不是在界面上建的，长相由引擎定，底色互相避开，改名不变。
 func TestWhaleWithoutALookGetsOneForGood(t *testing.T) {
 	run(t, func(r *rig) {
 		a, b := r.NewWhale("小鲸", ""), r.NewWhale("小鲸二号", "")
@@ -248,6 +296,55 @@ func TestWhaleWithoutALookGetsOneForGood(t *testing.T) {
 				t.Errorf("%s 的脸变了", w.Name)
 			}
 		}
+	})
+}
+
+// 第一句还没送出去，列表里那一行说得出在等谁。
+func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
+	run(t, func(r *rig) {
+		a := r.NewWhale("小鲸", "")
+		r.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour) })
+		r.send(a, "干活")
+		k, err := r.sv.Whales.Create("译员", "", whales.Look{})
+		r.must(err)
+		r.send(k.ID, "你好")
+		line := func() string { return r.sv.Whales.Whales()[1].Line() }
+		if got := line(); got != "在等小鲸忙完" {
+			t.Errorf("列表里写着 %q", got)
+		}
+		r.Sleep(2 * time.Hour)
+		if got := line(); got != "ok" {
+			t.Errorf("轮到它以后写着 %q", got)
+		}
+		r.Dsh.Crash()
+		r.send(k.ID, "再来")
+		if got := line(); got != "等 DeepSeek Harness 起来" {
+			t.Errorf("dsh 还没起来，写着 %q", got)
+		}
+		r.Sleep(time.Minute)
+	})
+}
+
+// 模型没回应、dsh 自己在重试时，列表里说得出来，不是一直「在想」。
+func TestAWhaleSaysThatItTriesAgain(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Retry(engine.RateLimited, "429", 2, 5)
+			t.Pause(time.Minute)
+			t.Say("好了")
+			t.Pause(time.Second)
+		})
+		r.send(id, "做")
+		line := func() string { return r.sv.Whales.Whales()[0].Line() }
+		if got := line(); got != "请求太多，在重试（2/5）" {
+			t.Errorf("列表里写着 %q", got)
+		}
+		r.Sleep(time.Minute)
+		if got := line(); got != "在想" {
+			t.Errorf("通了以后写着 %q", got)
+		}
+		r.Sleep(time.Minute)
 	})
 }
 
@@ -347,7 +444,8 @@ func TestHealth(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		var told atomic.Int32
 		defer r.sv.Health.Watch(func() { told.Add(1) })()
-		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError} {
+		for p, want := range map[engine.Problem]health.Problem{engine.Offline: health.Offline, engine.OutOfCredit: health.OutOfCredit, engine.SignedOut: health.SignedOut, engine.ModelError: health.ModelError,
+			engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError} {
 			r.Dsh.Play(id, func(t *enginetest.Turn) { t.Fail(p, "") })
 			r.send(id, "做")
 			if got := r.sv.Health.Problem(); got != want {
@@ -359,8 +457,19 @@ func TestHealth(t *testing.T) {
 				t.Errorf("%s 办好了，还显示 %q", p, got)
 			}
 		}
-		if told.Load() != 9 {
-			t.Errorf("变了 8 次加上登记时一次，说了 %d 次", told.Load())
+		if told.Load() != 13 {
+			t.Errorf("变了 12 次加上登记时一次，说了 %d 次", told.Load())
+		}
+		r.Dsh.Sicken(id, "少了工具", false)
+		r.send(id, "做")
+		if got := r.sv.Health.Problem(); got != health.ModelError {
+			t.Errorf("一头鲸鱼起不来，显示成 %q", got)
+		}
+		r.Dsh.Heal(id)
+		r.must(r.sv.Health.Fix(health.ModelError))
+		r.Sleep(5 * time.Second)
+		if got := r.sv.Health.Problem(); got != health.None {
+			t.Errorf("它好了，还显示 %q", got)
 		}
 		if len(r.opened) != 1 || !strings.Contains(r.opened[0], "top_up") {
 			t.Errorf("打开了 %q", r.opened)
@@ -386,6 +495,70 @@ func TestHoldNamesWhoIsBusy(t *testing.T) {
 		}
 		release()
 		r.send(id, "等等")
+	})
+}
+
+// 长活是引擎自己起的，也要等它。挡住以后，引擎自己也不起新的。
+func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.StartTask(id, "整理发票", func(t *enginetest.Turn) { t.Pause(time.Minute) })
+		if release, busy := r.live.Hold(); release != nil || busy != "小鲸正在做「整理发票」" {
+			t.Errorf("长活在跑，得到 %q", busy)
+		}
+		r.Sleep(10 * time.Minute)
+		r.StopTask(context.Background(), 1)
+		r.Sleep(time.Minute)
+		at := time.Now().Add(10 * time.Minute)
+		_, err := r.CreateRoutine(context.Background(), id, engine.RoutineSpec{Title: "看天气", Prompt: "看天气", Trigger: engine.RoutineTrigger{At: at}})
+		r.must(err)
+		release, busy := r.live.Hold()
+		if release == nil {
+			t.Fatalf("都闲着，得到 %q", busy)
+		}
+		r.Sleep(time.Hour)
+		runs := func() int {
+			all, err := r.RoutineRuns(context.Background(), 1)
+			r.must(err)
+			return len(all)
+		}
+		if n := runs(); n != 0 {
+			t.Errorf("正要重开，例行任务却跑了 %d 次", n)
+		}
+		release()
+		r.Sleep(time.Minute)
+		if n := runs(); n != 1 {
+			t.Errorf("不重开了，错过的跑了 %d 次", n)
+		}
+	})
+}
+
+// 长活有自己的一段对话，不混进主对话里。它要批准的事照样进「等你处理」。
+func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		k := r.StartTask(id, "整理发票", func(t *enginetest.Turn) {
+			t.Say("长活里的话")
+			t.Do("bash", `{"command":"make"}`, "编译")
+			t.Say("还在做")
+			t.Pause(time.Minute)
+			t.Done("好了")
+		})
+		if n := len(r.sv.Pending.Items()); n != 1 {
+			t.Errorf("等你处理的有 %d 件", n)
+		}
+		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
+		r.Sleep(time.Second)
+		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "长活里的话") || strings.Contains(got, "还在做") || strings.Contains(got, "make") {
+			t.Errorf("对话是\n%s", got)
+		}
+		v.same(r, id)
+		r.Sleep(time.Hour)
+		v.same(r, id)
+		if k = r.TaskNow(k.ID); k.Phase != engine.TaskClaimed {
+			t.Errorf("长活是 %s", k.Phase)
+		}
 	})
 }
 

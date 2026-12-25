@@ -60,6 +60,29 @@ func TestApprovedLateIsPinned(t *testing.T) {
 	pinned(t, "approved_late.txt", engine.ApprovedLateText("bash", `{"command":"rm -r build"}`))
 }
 
+func TestTaskPromptsArePinned(t *testing.T) {
+	b := engine.TaskBrief{ID: 7, Title: "整理发票", Brief: "把发票归好。\n每月一个文件夹", Dir: "/w/1/tasks/7"}
+	pinned(t, "task.txt", engine.TaskText(b, zone))
+	b.Folder, b.Note = "/a/发票", "在归三月的"
+	b.Recent = []engine.Said{{MessageID: 9, At: at(9, 30), Text: "一月二月好了"}}
+	pinned(t, "task_again.txt", engine.TaskText(b, zone))
+	pinned(t, "task_nudge.txt", engine.NudgeText(7, nil)+"\n"+engine.NudgeText(7, []string{"make all"}))
+	pinned(t, "task_continue.txt", engine.ContinueTaskText)
+}
+
+func TestHandoffsArePinned(t *testing.T) {
+	h := engine.Handoff{To: engine.HandoffSide{ID: 2, Name: "阿白"}, Text: "上月花了多少", Status: engine.HandoffDone, Answer: "三百"}
+	got := engine.HandoffText("小蓝", h.Text) + "\n" + engine.AnswerText(h)
+	h.Status, h.Answer, h.Reason = engine.HandoffFailed, "", "它被叫停了"
+	pinned(t, "handoff.txt", got+"\n"+engine.AnswerText(h)+"\n")
+}
+
+func TestDecisionsArePinned(t *testing.T) {
+	pinned(t, "decisions.txt", strings.Join([]string{
+		engine.FolderText("/a/发票", true), engine.FolderText("/a/发票", false), engine.WhaleMadeText(2, "阿白"), engine.WhaleTurnedDownText("阿白"),
+	}, "\n")+"\n")
+}
+
 func TestNoteIsPinned(t *testing.T) {
 	was := memory.Memory{ID: 4, Content: "周报用英文", Resident: true}
 	now := was

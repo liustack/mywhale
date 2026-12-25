@@ -28,10 +28,15 @@ func (m monitor) Fix(p health.Problem) error {
 	if url := pages[p]; url != "" {
 		opened = m.l.Open(url)
 	}
-	for engineSays, shown := range problems {
-		if shown == p {
-			return errors.Join(opened, m.l.using(func() error { return m.l.eng.TryAgain(m.l.ctx, engineSays) }))
+	m.l.mu.Lock()
+	shown, cause := m.l.problem, m.l.cause
+	m.l.mu.Unlock()
+	if p != shown { // 点的时候刚好换了问题，照样重试一次
+		for engineSays, as := range problems {
+			if as == p {
+				cause = engineSays
+			}
 		}
 	}
-	return opened
+	return errors.Join(opened, m.l.using(func() error { return m.l.eng.TryAgain(m.l.ctx, cause) }))
 }

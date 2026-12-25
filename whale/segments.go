@@ -39,6 +39,10 @@ var segmentsMigration = db.Migration{ID: "whale/0003-segments-drafts", Stmts: []
 	)`,
 }}
 
+var handoffMigration = db.Migration{ID: "whale/0007-handoff-time", Stmts: []string{
+	`ALTER TABLE segments ADD COLUMN handoff_at INTEGER NOT NULL DEFAULT 0`,
+}}
+
 // Segment is one dsh session under a whale.
 type Segment struct {
 	ID      int64
@@ -150,12 +154,47 @@ func (s *Store) changeOpen(ctx context.Context, id int64, update string, args ..
 	})
 }
 
-// EndSegment ends a session, with what the next one should be told.
+// SaveHandoff keeps what the whale should be told once the session has lost
+// its context, in place of what was kept before. The session goes on.
+func (s *Store) SaveHandoff(ctx context.Context, id int64, text string) error {
+	return s.changeOpen(ctx, id, `handoff = ?, handoff_at = ?`, text, s.now().UnixMilli())
+}
+
+// LastHandoff gives the newest handoff of the main conversation and when it
+// was written, empty when there is none.
+func (s *Store) LastHandoff(ctx context.Context, whaleID int64) (text string, at time.Time, err error) {
+	var ms int64
+	err = s.db.QueryRowContext(ctx, `SELECT handoff, handoff_at FROM segments
+		WHERE whale_id = ? AND task_id = 0 AND thread_id = 0 AND handoff <> '' ORDER BY id DESC LIMIT 1`, whaleID).Scan(&text, &ms)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", time.Time{}, nil
+	}
+	return text, time.UnixMilli(ms), err
+}
+
+// TaskSegment gives the open session of a long task, if any.
+func (s *Store) TaskSegment(ctx context.Context, taskID int64) (g Segment, ok bool, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		g, err = getSegment(ctx, tx, `task_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1`, taskID)
+		return err
+	})
+	if errors.Is(err, ErrSegmentNotFound) {
+		return Segment{}, false, nil
+	}
+	return g, err == nil, err
+}
+
+// EndSegment ends a session, with what the next one should be told. An empty
+// handoff leaves the one that was saved.
 func (s *Store) EndSegment(ctx context.Context, id int64, reason, handoff string) error {
 	if reason == "" {
 		return ErrEmptyReason
 	}
-	return s.changeOpen(ctx, id, `ended_at = ?, end_reason = ?, handoff = ?`, s.now().UnixMilli(), reason, handoff)
+	now := s.now().UnixMilli()
+	if handoff == "" {
+		return s.changeOpen(ctx, id, `ended_at = ?, end_reason = ?`, now, reason)
+	}
+	return s.changeOpen(ctx, id, `ended_at = ?, end_reason = ?, handoff = ?, handoff_at = ?`, now, reason, handoff, now)
 }
 
 // SetUsage records the tokens used and the size of the window of a session.

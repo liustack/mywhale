@@ -18,6 +18,13 @@ const (
 	ThoughtGrew EventKind = "thought_grew"
 	// StatusChanged carries Status.
 	StatusChanged EventKind = "status_changed"
+	// TaskChanged carries the whole Task.
+	TaskChanged EventKind = "task_changed"
+	// RoutinesChanged says that the routines of WhaleID, or their runs, are to
+	// be read again.
+	RoutinesChanged EventKind = "routines_changed"
+	// BusyChanged carries Busy. An updater that waits goes on when it is over.
+	BusyChanged EventKind = "busy_changed"
 	// WhalesChanged says that the list of whales is to be read again.
 	WhalesChanged EventKind = "whales_changed"
 	// MemoriesChanged says that memories of WhaleID, or the profile for 0,
@@ -35,7 +42,11 @@ const (
 type Event struct {
 	Kind    EventKind
 	WhaleID int64 // 0 when it is not about one whale
+	// TaskID is the long task whose thread it is about, 0 for the chat.
+	TaskID int64
 
+	Busy      *BusyReport
+	Task      *Task
 	Message   *Message
 	MessageID int64
 	Text      string

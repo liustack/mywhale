@@ -26,6 +26,11 @@ var verbs = map[string]string{
 	"job_output": "看后台命令", "job_list": "看后台命令", "job_kill": "停后台命令",
 	ours + "memory_search": "查记忆", ours + "memory_write": "记", ours + "memory_update": "改记忆",
 	ours + "history_search": "翻旧话", ours + "history_read": "翻旧话",
+	ours + "task_start": "开始长活", ours + "task_list": "看手上的长活", ours + "task_progress": "说到哪一步了", ours + "task_finish": "收尾",
+	ours + "routine_create": "定例行任务", ours + "routine_list": "看例行任务", ours + "routine_update": "改例行任务",
+	ours + "routine_run_now": "现在就跑例行任务", ours + "routine_delete": "删例行任务",
+	ours + "whale_list": "看有哪些鲸鱼", ours + "whale_ask": "问别的鲸鱼", ours + "whale_propose": "提议新建鲸鱼",
+	ours + "present": "交出文件", ours + "folder_request": "要一个文件夹",
 }
 
 // deedOf 是一步工具动作的说法。不认识的工具照它的名字说，不猜。
@@ -98,6 +103,9 @@ var problems = map[engine.Problem]health.Problem{
 	engine.NotInstalled: health.Missing, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
 	engine.SignedOut: health.SignedOut, engine.OutOfCredit: health.OutOfCredit, engine.Offline: health.Offline,
 	engine.NoMemory: health.NoMemory, engine.ModelError: health.ModelError,
+	// 下面几种界面还没有自己的说法，用下一步最接近的那一种。
+	engine.RateLimited: health.ModelError, engine.ServerError: health.ModelError, engine.WhaleBroken: health.ModelError,
+	engine.LogUploaded: health.Broken,
 }
 
 // told 是说给用户听的错，原来的错还在里面。
@@ -118,6 +126,10 @@ var said = []struct {
 	{engine.ErrNotLast, "只有最后一句能改"},
 	{engine.ErrEmpty, "还没写字"},
 	{engine.ErrStillRunning, "它起的命令停不掉，先别删"},
+	{engine.ErrOwnFolder, "这个文件夹里有应用自己的记录，换个小一点的"},
+	{engine.ErrFolder, "找不到这个文件夹"},
+	{engine.ErrOneAnswer, "这个问题只能选一个"},
+	{engine.ErrTaskGoesOn, "这件事还在做，不用再批准"},
 	{whale.ErrNameTaken, "已经有一头叫这个名字了"},
 	{whale.ErrEmptyName, "还没起名字"},
 	{whale.ErrPrimaryWhale, "主鲸鱼不能删"},

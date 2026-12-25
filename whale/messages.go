@@ -21,6 +21,7 @@ var (
 	ErrBadData         = errors.New("whale: the data is not JSON")
 	ErrBadThread       = errors.New("whale: a thread starts at a message of the whale's main conversation")
 	ErrBadLimit        = errors.New("whale: the limit must be above 0")
+	ErrBadReplaced     = errors.New("whale: only a message of the user can be rewritten, once, by another one")
 )
 
 var messagesMigration = db.Migration{ID: "whale/0002-messages", Stmts: []string{
@@ -53,6 +54,11 @@ var messagesMigration = db.Migration{ID: "whale/0002-messages", Stmts: []string{
 	`CREATE INDEX message_attachments_message ON message_attachments (message_id)`,
 	// The newest message of the main conversation the user has seen.
 	`ALTER TABLE whales ADD COLUMN read_id INTEGER NOT NULL DEFAULT 0`,
+}}
+
+var replacedMigration = db.Migration{ID: "whale/0006-replaced", Stmts: []string{
+	`ALTER TABLE messages ADD COLUMN replaces INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE messages ADD COLUMN replaced_by INTEGER NOT NULL DEFAULT 0`,
 }}
 
 // Kind says what a line of the conversation is.
@@ -124,7 +130,11 @@ type Message struct {
 	SegmentID int64
 	// ThreadID is 0 in the main conversation, else the message the thread
 	// starts at.
-	ThreadID    int64
+	ThreadID int64
+	// Replaces is the message the user rewrote as this one, and ReplacedBy the
+	// other way round. 0 for none.
+	Replaces    int64
+	ReplacedBy  int64
 	ClientKey   string
 	Attachments []Attachment
 	CreatedAt   time.Time
@@ -141,6 +151,8 @@ type NewMessage struct {
 	Data      json.RawMessage
 	SegmentID int64
 	ThreadID  int64
+	// Replaces is a message of the user that this one is another wording of.
+	Replaces int64
 	// ClientKey, when not empty, makes a retry safe: the whale keeps one
 	// message of a key.
 	ClientKey   string
@@ -192,10 +204,10 @@ func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
 		}
 		now := s.now().UnixMilli()
 		res, err := tx.ExecContext(ctx, `INSERT INTO messages
-			(whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, client_key, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (whale_id, client_key) WHERE client_key <> '' DO NOTHING`,
-			n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.ThreadID, n.ClientKey, now, now)
+			n.WhaleID, n.Kind, n.Body, n.Ref, string(n.Data), n.State, n.SegmentID, n.ThreadID, n.Replaces, n.ClientKey, now, now)
 		if err != nil {
 			return err
 		}
@@ -219,6 +231,11 @@ func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
 					return err
 				}
 			}
+			if n.Replaces != 0 {
+				if err := replace(ctx, tx, n, id); err != nil {
+					return err
+				}
+			}
 		}
 		m, err = getMessage(ctx, tx, id)
 		return err
@@ -226,14 +243,30 @@ func (s *Store) Append(ctx context.Context, n NewMessage) (Message, error) {
 	return m, err
 }
 
-const messageColumns = `id, whale_id, kind, body, ref, data, state, segment_id, thread_id, client_key, created_at, updated_at`
+// replace marks the message that n, now stored as id, was written for.
+func replace(ctx context.Context, tx *sql.Tx, n NewMessage, id int64) error {
+	old, err := getMessage(ctx, tx, n.Replaces)
+	if errors.Is(err, ErrMessageNotFound) {
+		return ErrBadReplaced
+	}
+	if err != nil {
+		return err
+	}
+	if n.Kind != KindUser || old.Kind != KindUser || old.WhaleID != n.WhaleID || old.ReplacedBy != 0 {
+		return ErrBadReplaced
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE messages SET replaced_by = ? WHERE id = ?`, id, old.ID)
+	return err
+}
+
+const messageColumns = `id, whale_id, kind, body, ref, data, state, segment_id, thread_id, replaces, replaced_by, client_key, created_at, updated_at`
 
 func scanMessage(rows *sql.Rows) (Message, error) {
 	var m Message
 	var data string
 	var created, updated int64
 	err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Body, &m.Ref, &data, &m.State,
-		&m.SegmentID, &m.ThreadID, &m.ClientKey, &created, &updated)
+		&m.SegmentID, &m.ThreadID, &m.Replaces, &m.ReplacedBy, &m.ClientKey, &created, &updated)
 	if data != "" {
 		m.Data = json.RawMessage(data)
 	}
@@ -309,6 +342,23 @@ func (s *Store) Message(ctx context.Context, id int64) (m Message, err error) {
 	return m, err
 }
 
+// Card gives the newest message of a kind in a thread that is about ref.
+func (s *Store) Card(ctx context.Context, whaleID, threadID int64, kind Kind, ref int64) (m Message, err error) {
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		ms, err := scanMessages(ctx, tx, every, `WHERE whale_id = ? AND thread_id = ? AND kind = ? AND ref = ? ORDER BY id DESC LIMIT 1`,
+			whaleID, threadID, kind, ref)
+		if err != nil {
+			return err
+		}
+		if len(ms) == 0 {
+			return ErrMessageNotFound
+		}
+		m = ms[0]
+		return attach(ctx, tx, ms)
+	})
+	return m, err
+}
+
 // change reads a message, lets f judge and alter it, and writes back what
 // may change after a message is appended.
 func (s *Store) change(ctx context.Context, id int64, f func(m *Message) error) error {
@@ -363,12 +413,35 @@ func (s *Store) FinishReply(ctx context.Context, id int64, body string, state St
 	})
 }
 
+// FinishTool ends a line of tool activity as StateDone or StateStopped, with
+// all that is known of the call now.
+func (s *Store) FinishTool(ctx context.Context, id int64, data json.RawMessage, state State) error {
+	if state != StateDone && state != StateStopped {
+		return ErrBadState
+	}
+	if err := checkData(data); err != nil {
+		return err
+	}
+	return s.change(ctx, id, func(m *Message) error {
+		if m.Kind != KindTool {
+			return ErrBadKind
+		}
+		if m.State != StateStreaming {
+			return ErrBadState
+		}
+		m.Data, m.State = data, state
+		return nil
+	})
+}
+
 // SetSendState moves a message of the user from sending to sent or failed,
-// and from failed back to sending for another try.
+// from failed back to sending for another try, and from sent to failed when it
+// turns out that the whale never read it.
 func (s *Store) SetSendState(ctx context.Context, id int64, state State) error {
 	return s.change(ctx, id, func(m *Message) error {
 		ok := m.Kind == KindUser &&
 			(m.State == StateSending && (state == StateSent || state == StateFailed) ||
+				m.State == StateSent && state == StateFailed ||
 				m.State == StateFailed && state == StateSending)
 		if !ok {
 			return ErrBadState
@@ -492,8 +565,9 @@ type Reconciled struct {
 	Failed  []int64 // were sending
 }
 
-// Reconcile ends what was under way when the application last quit. Call it
-// at start, before anything is sent.
+// Reconcile ends what was under way when the application last quit, and gives
+// a look to whales of older versions that have none. Call it at start, before
+// anything is sent.
 func (s *Store) Reconcile(ctx context.Context) (Reconciled, error) {
 	var r Reconciled
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -522,8 +596,10 @@ func (s *Store) Reconcile(ctx context.Context) (Reconciled, error) {
 		if r.Stopped, err = end(StateStreaming, StateStopped); err != nil {
 			return err
 		}
-		r.Failed, err = end(StateSending, StateFailed)
-		return err
+		if r.Failed, err = end(StateSending, StateFailed); err != nil {
+			return err
+		}
+		return giveLooks(ctx, tx)
 	})
 	return r, err
 }
@@ -553,7 +629,7 @@ func (s *Store) FindUserQuote(ctx context.Context, whaleID int64, quote string) 
 
 // RecentVerbatim gives the newest of what was said in the main conversation,
 // at most budget characters in all, oldest first. It is what a new session is
-// told. The user's words take the budget first, the whale's what is left.
+// told, without what the user rewrote. The user's words take the budget first, the whale's what is left.
 // Each side stops at the first message that does not fit, so that no hole is
 // left, but passes over one larger than the whole budget: one long paste must
 // not hide everything before it.
@@ -569,7 +645,7 @@ func (s *Store) RecentVerbatim(ctx context.Context, whaleID int64, budget int) (
 			left -= n
 			return true, true
 		}
-		for _, who := range []string{`kind = 'user' AND state = 'sent'`, `kind = 'whale' AND state <> 'streaming'`} {
+		for _, who := range []string{`kind = 'user' AND state = 'sent' AND replaced_by = 0`, `kind = 'whale' AND state <> 'streaming'`} {
 			ms, err := scanMessages(ctx, tx, fit,
 				`WHERE whale_id = ? AND thread_id = 0 AND body <> '' AND `+who+` ORDER BY id DESC`, whaleID)
 			if err != nil {

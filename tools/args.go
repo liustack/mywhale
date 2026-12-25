@@ -35,7 +35,9 @@ func (t inTask) task() int64 { return t.TaskID }
 // done here so that the model gets messages it can act on.
 func add[A any](s *Server, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, error)) {
-	s.mcp.AddTool(&mcp.Tool{Name: name, Description: description, InputSchema: schema},
+	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
+	s.defs = append(s.defs, def)
+	s.mcp.AddTool(def,
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			whale, ok := s.whale(req.Extra.Header)
 			if !ok {
@@ -185,6 +187,11 @@ func boolean(description string) map[string]any {
 
 func list(description string, items map[string]any, max int) map[string]any {
 	return map[string]any{"type": "array", "description": description, "items": items, "maxItems": max}
+}
+
+func memoryArg() map[string]any {
+	return number("Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. " +
+		"The user is shown it as the reason.")
 }
 
 func taskArg() map[string]any {

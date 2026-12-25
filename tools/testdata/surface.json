@@ -1,4 +1,5 @@
 {
+  "fingerprint": "259346988210c6bd52fc0515b5f11ef0eaa59278910e0190e8b8125d44bb58eb",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -18,7 +19,7 @@
   "tools": [
     {
       "name": "folder_request",
-      "description": "Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. Ask only when the job at hand needs it, for the narrowest folder that will do.",
+      "description": "Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. A yes opens the folder to all whales, not only to you. Ask only when the job at hand needs it, for the narrowest folder that will do.",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -540,6 +541,10 @@
             "maxLength": 1024,
             "type": "string"
           },
+          "memory_id": {
+            "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
+            "type": "integer"
+          },
           "task_id": {
             "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
             "type": "integer"
@@ -567,6 +572,10 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "memory_id": {
+            "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
+            "type": "integer"
+          },
           "message": {
             "description": "What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.",
             "maxLength": 4000,

@@ -1,0 +1,11 @@
+<mywhale-note>
+This is not from the user. Whale 小蓝, who also works for them, asks you the following. Do it as far as it is your job, within what the user allows you. What you say at the end of this turn goes back to it as your reply, so put the whole answer there: it sees nothing else of your work. If you cannot do it, say so and why.
+> 上月花了多少
+</mywhale-note>
+Whale 阿白 answered what you asked it:
+> 上月花了多少
+Its reply:
+> 三百
+Whale 阿白 gave no answer to what you asked it:
+> 上月花了多少
+Why, as the app puts it: 它被叫停了

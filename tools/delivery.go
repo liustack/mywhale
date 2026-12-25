@@ -41,6 +41,7 @@ func (s *Server) addDeliveryTools() {
 
 	add(s, "folder_request",
 		"Ask the user to let you into a folder you cannot reach. They decide on a card, and this returns at once. "+
+			"A yes opens the folder to all whales, not only to you. "+
 			"Ask only when the job at hand needs it, for the narrowest folder that will do.",
 		object(props{
 			"path":    str("Absolute path of the folder.", MaxPath),
