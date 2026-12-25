@@ -37,15 +37,11 @@ func option(_ name: String) -> String? {
     return a[i + 1]
 }
 
-func hex(_ v: UInt32) -> NSColor {
-    NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
-}
-
 let dark = option("theme") == "dark"
 let swiftUI = option("via") == "swiftui"
-// The same colors as mywhale's theme, so that only the drawing differs.
-let canvas = hex(dark ? 0x10161b : 0xffffff)
-let ink = hex(dark ? 0xe7edf1 : 0x13202b)
+// The system's colors for a page of text.
+let canvas = NSColor.textBackgroundColor
+let ink = NSColor.labelColor
 
 // What a pull past the top is: how far each step goes, and its phase (began,
 // changed, ended). The gallery has the same.
@@ -144,12 +140,6 @@ final class Board: NSView {
             p.maxValue = 1
             p.doubleValue = 0.5
             return p
-        case "badge":
-            let v = NSHostingView(rootView: Text(c.text!).font(.system(size: 11, weight: .medium)).monospacedDigit()
-                .padding(.horizontal, 6).padding(.vertical, 1.5).frame(minWidth: 18)
-                .foregroundStyle(.white).background(Capsule().fill(c.state == "unread" ? Color.accentColor : Color(nsColor: hex(0xe8590c)))).fixedSize())
-            v.frame = NSRect(origin: c.frame.origin, size: v.fittingSize)
-            return place(v, c)
         case "field":
             let f = NSTextField(string: c.state == "empty" ? "" : c.text!)
             f.placeholderString = c.text

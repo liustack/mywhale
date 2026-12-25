@@ -130,7 +130,7 @@ func (b *board) draw(c scene.Cell) {
 	no := func() {}
 	switch c.Kind {
 	case "text":
-		p.el = ui.Text(c.Text).Style(s.FontSize(c.Size), s.FontWeight(s.Weight(c.Weight)), s.TextColor(theme.Text), s.SingleLine(true))
+		p.el = ui.Text(c.Text).Style(s.FontSize(c.Size), s.FontWeight(s.Weight(c.Weight)), s.TextColor(s.Palette.Text), s.SingleLine(true))
 	case "symbol":
 		b.symbol(c)
 	case "button":
@@ -152,8 +152,6 @@ func (b *board) draw(c scene.Cell) {
 		p.el = ui.Slider(ui.NewSignal(0.5), 0, 1).Style(s.Width(140))
 	case "progress":
 		ui.Box().Style(s.Width(140)).Children(func() { kit.Meter(func() float64 { return 0.5 }) })
-	case "badge":
-		kit.Count(c.Text, c.State == "waiting")
 	case "field":
 		text := c.Text
 		if c.State == "empty" {
@@ -176,7 +174,7 @@ func (b *board) draw(c scene.Cell) {
 		}
 		f := ui.TextArea(ui.NewSignal(text)).Lines(1, 9).Placeholder(c.Text)
 		p.text, p.end = func(from, to int) { f.SetTextSelection(from, to) }, len(text)
-		p.el = f.Style(s.Width(s.Fill), s.Height(s.Fill), s.BorderWidth(0), s.Background(s.Transparent), s.FontSize(theme.SizeBody), s.PlaceholderColor(theme.Tertiary))
+		p.el = f.Style(s.Width(s.Fill), s.Height(s.Fill), s.BorderWidth(0), s.Background(s.Transparent), s.FontSize(theme.SizeBody), s.PlaceholderColor(theme.Secondary))
 	case "avatar":
 		p.el = whales.Face(whales.NewLook(c.Text, nil), c.Text, func() whales.State { return whales.Idle }, c.Size)
 	case "popover":
@@ -189,12 +187,12 @@ func (b *board) draw(c scene.Cell) {
 	case "sheet":
 		p.open = ui.NewSignal(false)
 		p.el = kit.Button("打开", kit.Plain, no)
-		kit.Dialog(p.open, theme.SheetSmall, func(ui.Element) { words(c) })
+		kit.Dialog(p.open, 320, func(ui.Element) { words(c) })
 	case "scroll":
 		list := ui.ScrollView()
 		list.Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			for i := range 40 {
-				ui.Row().Style(s.Height(30), s.Padding(0, 8), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(fmt.Sprintf("第 %d 行", i+1)).Style(theme.Label) })
+				ui.Row().Style(s.Height(30), s.Padding(0, 8), s.Align(s.Center), s.Shrink(0)).Children(func() { ui.Text(fmt.Sprintf("第 %d 行", i+1)).Style(s.FontSize(theme.SizeBody)) })
 			}
 		})
 	}
@@ -212,8 +210,8 @@ func (b *board) embed(c scene.Cell, p *part, text string) {
 
 func words(c scene.Cell) {
 	ui.Column().Style(s.Gap(theme.SM)).Children(func() {
-		ui.Text(c.Text).Style(theme.Strong)
-		ui.Text("它的对话和记忆都会删掉，收不回来。").Style(theme.Body)
+		ui.Text(c.Text).Style(s.FontSize(theme.SizeBody), s.FontWeight(s.Semibold))
+		ui.Text("它的对话和记忆都会删掉，收不回来。").Style(s.FontSize(theme.SizeBody))
 	})
 }
 

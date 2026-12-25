@@ -20,7 +20,7 @@ func (b *board) propose() {
 // ring gives a field the system's focus ring: 3 points of the accent, half
 // through, around a field that turns white.
 func ring(field ui.Element) {
-	field.Style(s.Background(theme.Canvas), s.BorderWidth(0.5), s.BorderColor(theme.Line),
+	field.Style(s.Background(theme.Canvas), s.BorderWidth(0.5), s.BorderColor(s.Palette.Border),
 		ui.Animate(&ui.Transition{Animation: theme.Quick, Colors: true, Shadow: true}),
 		s.Shadow(s.BoxShadow{Spread: 0, Color: theme.Accent.Alpha(0)}),
 		s.Focused(s.Shadow(s.BoxShadow{Spread: 3, Color: theme.Accent.Alpha(0.46)})))

@@ -8,7 +8,6 @@
   "popup": {"size": 1, "radius": 1, "color": 12},
   "slider": {"size": 1, "color": 12},
   "progress": {"size": 1, "color": 12},
-  "badge": {"size": 1, "radius": 1, "color": 12},
   "field": {"size": 1, "radius": 1, "color": 12},
   "area": {"size": 1, "color": 12},
   "motion": {"wait": 17, "took": 34, "over": 0.02, "far": 2, "back": 50}

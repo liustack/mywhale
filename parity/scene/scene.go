@@ -129,8 +129,6 @@ func controls() Scene {
 	add("popup", "rest", "跟随系统|浅色|深色")
 	add("slider", "half", "")
 	add("progress", "half", "")
-	add("badge", "waiting", "5")
-	add("badge", "unread", "2")
 	return s
 }
 
