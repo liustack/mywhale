@@ -101,6 +101,16 @@ func (e *BudgetError) Error() string {
 // Is makes errors.Is(err, ErrOverBudget) true.
 func (e *BudgetError) Is(target error) bool { return target == ErrOverBudget }
 
+// ReplaceError is a rule against taking the place of one memory.
+type ReplaceError struct {
+	MemoryID int64
+	Err      error
+}
+
+func (e *ReplaceError) Error() string { return fmt.Sprintf("%v: replacing %d", e.Err, e.MemoryID) }
+
+func (e *ReplaceError) Unwrap() error { return e.Err }
+
 // Memory is one remembered fact.
 type Memory struct {
 	ID         int64
@@ -139,13 +149,17 @@ type Evidence struct {
 
 // Draft is a memory a whale asks to write.
 type Draft struct {
-	WhaleID    int64 // Evidence.Speaker or Profile
-	Kind       Kind
-	Content    string
-	Quote      string // what the whale claims the user said, may be empty
-	Resident   bool
-	Importance int   // 0 for DefaultImportance
-	Replaces   int64 // a memory this one takes the place of, 0 for none
+	WhaleID  int64 // Evidence.Speaker or Profile
+	Kind     Kind
+	Content  string
+	Quote    string // what the whale claims the user said, may be empty
+	Resident bool
+	// NotResident asks for it to stay out of view. With neither, it is resident
+	// if what it replaces was: an agreement does not leave the context of a
+	// whale unless somebody says so.
+	NotResident bool
+	Importance  int   // 0 for DefaultImportance
+	Replaces    int64 // a memory this one takes the place of, 0 for none
 }
 
 // UserDraft is a memory the user writes by hand in the interface.
@@ -162,4 +176,7 @@ type UserDraft struct {
 type Result struct {
 	Memory  Memory
 	Demoted Demotion // empty when the memory is as asked
+	// Known says that the whale had this very memory, and nothing was written.
+	Known    bool
+	Replaced []int64 // the memories this one took the place of
 }

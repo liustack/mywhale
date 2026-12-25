@@ -1,8 +1,12 @@
 package whale
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
+	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,7 +19,8 @@ import (
 // searchTokenizer is the tokenizer of message_search.
 const searchTokenizer = "chinese1 camelcase"
 
-// snippetRunes is about how long the text shown with a result is.
+// snippetRunes is about how long the text shown with a result is, unless more
+// is asked for.
 const snippetRunes = 80
 
 // searchMigration is on its own: the index is made again when the tokenizer
@@ -69,6 +74,12 @@ var filterIndexMigration = db.Migration{ID: "whale/0010-search-filter", Stmts: [
 	`CREATE INDEX messages_search ON messages (created_at, kind, whale_id, thread_id)`,
 }}
 
+// rewrittenIndexMigration is for leaving out what the user rewrote, which is a
+// few messages of all there are.
+var rewrittenIndexMigration = db.Migration{ID: "whale/0014-rewritten", Stmts: []string{
+	`CREATE INDEX messages_rewritten ON messages (replaced_by) WHERE replaced_by <> 0`,
+}}
+
 // SearchQuery says what to look for. The filters left zero allow everything.
 type SearchQuery struct {
 	Text    string // as the user typed it
@@ -76,19 +87,30 @@ type SearchQuery struct {
 	Kinds   []Kind
 	Since   time.Time // included
 	Until   time.Time // not included
-	Limit   int       // above 0
+	// Best puts the message that fits best first inside a level of match, and
+	// not the newest. Of two that fit about as well the newer one comes first.
+	Best bool
+	// Current leaves out what the user has rewritten since.
+	Current bool
+	Without []int64 // messages to leave out
+	Limit   int     // above 0
 	Offset  int
+	// Excerpt is about how many characters of a message Snippet gives, 0 for as
+	// many as fit a line of a list.
+	Excerpt int
 }
 
 // SearchResult is a message found.
 type SearchResult struct {
 	Message Message
 	Match   search.Match // how close it is
+	// Snippet is the part of it that fits best, or all of a message no longer
+	// than that.
 	Snippet []search.Part
 }
 
 // Search gives the messages that fit the text: the closest level of match
-// first, the newest first inside a level.
+// first, and inside a level the newest, or the best with SearchQuery.Best.
 func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, error) {
 	if q.Limit <= 0 || q.Offset < 0 {
 		return nil, ErrBadLimit
@@ -98,19 +120,29 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 		in, args := q.filter()
 		// The number of a message grows with time, so the newest of a level
 		// is the one with the largest.
+		order, limit, offset := search.Newest, q.Limit, q.Offset
+		if q.Best {
+			order, limit, offset = search.Best, max(pool, q.Offset+q.Limit), 0
+		}
 		hits, err := search.Find(ctx, tx, search.Query{
 			Table: "message_search", Text: q.Text, In: in, Args: args,
-			Order: search.Newest, Limit: q.Limit, Offset: q.Offset,
+			Order: order, Limit: limit, Offset: offset,
 		})
 		if err != nil {
 			return err
+		}
+		if q.Best {
+			if err := s.weighAge(ctx, tx, hits); err != nil {
+				return err
+			}
+			hits = hits[min(q.Offset, len(hits)):min(q.Offset+q.Limit, len(hits))]
 		}
 		for _, h := range hits {
 			m, err := getMessage(ctx, tx, h.RowID)
 			if err != nil {
 				return err
 			}
-			parts, err := search.Snippet(searchTokenizer, m.Body, q.Text, snippetRunes)
+			parts, err := search.Snippet(searchTokenizer, m.Body, q.Text, cmp.Or(q.Excerpt, snippetRunes))
 			if err != nil {
 				return err
 			}
@@ -119,6 +151,54 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 		return nil
 	})
 	return out, err
+}
+
+const (
+	// pool is how many of the best messages are put in order with their age.
+	pool = 200
+	// A new message counts this share of the best score of its level more than
+	// an old one, and half of that at the half-life. It is little, as the user
+	// asks for old things as well. memory.Score weighs the two the same.
+	recency  = 0.25
+	halfLife = 30 * 24 * time.Hour
+)
+
+// weighAge puts the hits of each level in order by how well they fit and how
+// new they are.
+func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, hits []search.Hit) error {
+	ids := make([]int64, len(hits))
+	best := map[search.Match]float64{}
+	for i, h := range hits {
+		ids[i], best[h.Match] = h.RowID, max(best[h.Match], h.Score)
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id, created_at FROM messages WHERE id IN (SELECT value FROM json_each(?))`, string(list))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	bonus := make(map[int64]float64, len(hits))
+	now := s.now()
+	for rows.Next() {
+		var id, at int64
+		if err := rows.Scan(&id, &at); err != nil {
+			return err
+		}
+		// The wall clock can be set back.
+		age := max(0, now.Sub(time.UnixMilli(at)))
+		bonus[id] = recency * math.Pow(0.5, float64(age)/float64(halfLife))
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	weight := func(h search.Hit) float64 { return h.Score/best[h.Match] + bonus[h.RowID] }
+	slices.SortStableFunc(hits, func(a, b search.Hit) int {
+		return cmp.Or(cmp.Compare(a.Match, b.Match), cmp.Compare(weight(b), weight(a)))
+	})
+	return nil
 }
 
 // filter gives the SELECT of the messages allowed, and its arguments.
@@ -139,6 +219,15 @@ func (q SearchQuery) filter() (string, []any) {
 	}
 	if !q.Until.IsZero() {
 		where, args = append(where, "created_at < ?"), append(args, q.Until.UnixMilli())
+	}
+	if len(q.Without) > 0 {
+		where = append(where, "id NOT IN (?"+strings.Repeat(", ?", len(q.Without)-1)+")")
+		for _, id := range q.Without {
+			args = append(args, id)
+		}
+	}
+	if q.Current {
+		where = append(where, "id NOT IN (SELECT id FROM messages WHERE replaced_by <> 0)")
 	}
 	if len(where) == 0 {
 		return "", nil

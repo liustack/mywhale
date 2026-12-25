@@ -36,6 +36,7 @@ type live struct {
 	byUser  bool // the user set the turn off, or has spoken in it
 	outside bool
 	message int64                   // of the chat, that it is answering
+	heard   []int64                 // messages of the user it has read in this turn
 	handoff int64                   // the request of another whale it is answering, 0 for none
 	root    int64                   // see handoffRow
 	foreign map[string]*foreignCall // calls to other tools that are not over
@@ -131,6 +132,7 @@ func (l *live) read(request string) {
 	case !ok: // of an earlier process, or a round of tidying up
 	case m.message != 0:
 		l.message, l.handoff, l.root, l.outside = m.message, 0, 0, m.outside
+		l.heard = append(l.heard, m.message)
 	default:
 		// What was read stays read, whoever speaks but the user. A message with
 		// no cause goes on with what there was.
@@ -151,7 +153,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	}
 	switch w := sig.What.(type) {
 	case TurnStarted:
-		l.running, l.byUser = true, false // see read, dsh begins turns by itself as well
+		l.running, l.byUser, l.heard = true, false, nil // see read, dsh begins turns by itself as well
 	case TurnEnded:
 		l.running = false
 		clear(l.foreign)

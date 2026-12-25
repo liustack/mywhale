@@ -48,7 +48,7 @@ func TestSearchScope(t *testing.T) {
 	f.said("周报 mine")
 	gone := f.said("周报 deleted")
 	old := f.said("周报 old")
-	f.write(memory.Draft{WhaleID: whale, Content: "周报 new", Replaces: old.ID}, f.evidence())
+	f.write(memory.Draft{WhaleID: whale, Content: "周报 new", Quote: "周报用中文", Replaces: old.ID}, f.evidence())
 	for _, d := range []memory.UserDraft{
 		{Kind: memory.Fact, Content: "周报 profile"},
 		{WhaleID: other, Kind: memory.Fact, Content: "周报 theirs"},

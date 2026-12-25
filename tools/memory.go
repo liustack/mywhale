@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -10,7 +11,8 @@ func (s *Server) addMemoryTools() {
 	add(s, "memory_search",
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
-			"Resident memories are already in your context, no need to search for those. "+
+			"A result marked "+loose+" does not have all your words and may be about something else. "+
+			"Resident memories are already in your context with their numbers, no need to search for those. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
 			"query": str("Words to look for, in the language they were likely written in. A few keywords work better than a question.", MaxQuery),
@@ -30,12 +32,17 @@ func (s *Server) addMemoryTools() {
 			if err != nil {
 				return "", err
 			}
+			const next = "Try other words for it, or search what was said with history_search. " +
+				"If that finds nothing either, tell the user you do not have it. Do not guess."
 			if len(found) == 0 {
-				return "No memory matches.", nil
+				return "No memory matches. " + next, nil
 			}
-			lines := make([]string, len(found))
-			for i, m := range found {
-				lines[i] = fmt.Sprintf("#%d %s, %s: %s", m.ID, m.traits(), s.date(m.Updated), oneLine(m.Content))
+			var lines []string
+			if !slices.ContainsFunc(found, func(m FoundMemory) bool { return !m.Loose }) {
+				lines = append(lines, "No memory has all of your words, only some of them. If none of these is about it, go on looking. "+next)
+			}
+			for _, m := range found {
+				lines = append(lines, fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, m.Loose), m.traits(), s.date(m.Updated), oneLine(m.Content)))
 			}
 			return strings.Join(lines, "\n"), nil
 		})
@@ -55,7 +62,8 @@ func (s *Server) addMemoryTools() {
 				"Leave it out if the user did not say it.", MaxQuote),
 			"about_user": boolean("true if it is about the user themselves (who they are, preferences that hold everywhere). It goes into the profile all whales share."),
 			"resident": boolean("true to have it in your context in every session. Only for what you need all the time: space is limited, " +
-				"and only what the user said or confirmed can be resident."),
+				"and only what the user said or confirmed can be resident. " +
+				"Left out, it is as the one it replaces."),
 			"importance": number("1 to 5, default 3. 5 means getting it wrong would really hurt."),
 			"replaces":   number("Number of an older memory that this one takes the place of."),
 			"task_id":    taskArg(),
@@ -65,7 +73,7 @@ func (s *Server) addMemoryTools() {
 			Content    string `json:"content"`
 			Quote      string `json:"quote"`
 			AboutUser  bool   `json:"about_user"`
-			Resident   bool   `json:"resident"`
+			Resident   *bool  `json:"resident"`
 			Importance int    `json:"importance"`
 			Replaces   int64  `json:"replaces"`
 			inTask
@@ -87,6 +95,9 @@ func (s *Server) addMemoryTools() {
 			})
 			if err != nil {
 				return "", err
+			}
+			if r.Known {
+				return fmt.Sprintf("You have this one already: #%d, %s. Nothing was added.", r.Memory.ID, r.standing()), nil
 			}
 			return saved("Saved", r), nil
 		})
@@ -142,19 +153,28 @@ func (m Memory) traits() string {
 	return t
 }
 
-// saved says how a memory ended up.
-func saved(done string, r MemoryResult) string {
-	m := r.Memory
-	t := m.traits()
+// standing is what a memory counts as, and why it is not resident.
+func (r MemoryResult) standing() string {
+	t := r.Memory.traits()
 	switch {
+	case r.Memory.Resident:
 	case r.NotResident != "":
 		t += ", not resident because " + strings.TrimSuffix(r.NotResident, ".")
-	case !m.Resident:
+	default:
 		t += ", not resident"
 	}
-	out := fmt.Sprintf("%s #%d: %s.", done, m.ID, t)
-	if r.Replaced != 0 {
-		out += fmt.Sprintf(" It replaces #%d.", r.Replaced)
+	return t
+}
+
+// saved says how a memory ended up.
+func saved(done string, r MemoryResult) string {
+	out := fmt.Sprintf("%s #%d: %s.", done, r.Memory.ID, r.standing())
+	if len(r.Replaced) > 0 {
+		ids := make([]string, len(r.Replaced))
+		for i, id := range r.Replaced {
+			ids[i] = fmt.Sprintf("#%d", id)
+		}
+		out += " It replaces " + strings.Join(ids, " and ") + "."
 	}
 	return out
 }

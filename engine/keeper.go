@@ -581,7 +581,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core), whale: w.ID,
+			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
 			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {

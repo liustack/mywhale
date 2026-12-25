@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -23,13 +24,13 @@ type Caller struct {
 // user or another whale is only started here.
 type Backend interface {
 	// SearchMemory looks in the whale's own memories and the profile.
-	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]Memory, error)
+	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]FoundMemory, error)
 	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)
 	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
 
 	// SearchHistory and ReadHistory look in the whale's conversation with the
-	// user.
-	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Message, error)
+	// user. The passage with the best result comes first.
+	SearchHistory(ctx context.Context, c Caller, q HistoryQuery) ([]Passage, error)
 	// ReadHistory returns the messages around one, oldest first.
 	ReadHistory(ctx context.Context, c Caller, w HistoryWindow) ([]Message, error)
 
@@ -116,6 +117,12 @@ type Memory struct {
 	Updated  time.Time
 }
 
+// FoundMemory is a result of a search.
+type FoundMemory struct {
+	Memory
+	Loose bool // it does not have all the words searched for
+}
+
 // Kinds of memory.
 var Kinds = []string{"fact", "agreement", "correction"}
 
@@ -125,7 +132,7 @@ type MemoryDraft struct {
 	Content    string
 	Quote      string // what the model claims the user said, may be empty
 	AboutUser  bool
-	Resident   bool
+	Resident   *bool // nil to be as the one it replaces
 	Importance int   // 1 to 5, 0 for the default
 	Replaces   int64 // 0 for none
 }
@@ -146,7 +153,8 @@ type MemoryResult struct {
 	// NotResident says why a memory asked to be resident is not, empty
 	// otherwise.
 	NotResident string
-	Replaced    int64 // the memory this one took the place of, 0 for none
+	Replaced    []int64 // the memories this one took the place of
+	Known       bool    // the whale had this very memory, and nothing was written
 }
 
 // HistoryQuery is a full text search of what was said.
@@ -155,6 +163,9 @@ type HistoryQuery struct {
 	From   time.Time // start of the first day, zero for no bound
 	Before time.Time // start of the day after the last one, zero for no bound
 	Limit  int
+	// Newest puts the newest first among those that match equally well, in place
+	// of the best.
+	Newest bool
 }
 
 // HistoryWindow asks for a message with Around messages on each side.
@@ -171,6 +182,32 @@ type Message struct {
 	Text     string
 	At       time.Time
 }
+
+// Passage is a stretch of a conversation with a result of a search in it, or
+// several that are close to each other, oldest first.
+type Passage []Line
+
+// Has says whether a message is in it.
+func (p Passage) Has(id int64) bool {
+	return slices.ContainsFunc(p, func(l Line) bool { return l.ID == id })
+}
+
+// Line is a message of a Passage.
+type Line struct {
+	Message
+	Hit   bool // it is a result, and not only said around one
+	Loose bool // a result that does not have all the words searched for
+	Part  Part // what Text is of a result
+}
+
+// Part says how much of a message is given.
+type Part int
+
+const (
+	Whole     Part = iota
+	Matching       // the part of a long message that matches
+	Beginning      // the beginning of one, as nobody knows where it matches
+)
 
 // NewTask is a long task to start.
 type NewTask struct {

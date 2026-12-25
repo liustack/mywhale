@@ -27,7 +27,8 @@ func (c *conversation) showMemories() {
 	}
 	was := map[int64]string{} // new memory to the text it replaced
 	for _, ch := range all {
-		if ch.Op == "supersede" {
+		// The one that was named comes first, any with the same words after it.
+		if _, ok := was[ch.After.SupersededBy]; ch.Op == "supersede" && !ok {
 			was[ch.After.SupersededBy] = ch.After.Content
 		}
 	}
@@ -44,7 +45,9 @@ func (c *conversation) showMemories() {
 			continue
 		}
 		line := changeOf(ch)
-		line.Was = was[ch.After.ID]
+		if old := was[ch.After.ID]; old != ch.After.Content {
+			line.Was = old
+		}
 		if ch.Before != nil && ch.Before.Content != ch.After.Content {
 			line.Was = ch.Before.Content
 		}

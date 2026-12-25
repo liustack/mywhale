@@ -478,3 +478,78 @@ func TestACallWithNoTurnUnderWayIsTrustedWithNothing(t *testing.T) {
 		}
 	})
 }
+
+func TestSavingTheSameTwice(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", args{"kind": "agreement", "content": "周报用中文"})
+			t.Say("记下了")
+		})
+		w.Say(id, "以后周报都用中文")
+		write := func(a args) string {
+			t.Helper()
+			got, refused := whaleTool(w, id, nil, "memory_write", a)
+			if refused {
+				t.Errorf("refused: %s", got)
+			}
+			return got
+		}
+		guess := memories(t, w, id)[0]
+		before := len(w.Lines(id))
+		if got, want := write(args{"kind": "agreement", "content": "周报用中文"}),
+			fmt.Sprintf("You have this one already: #%d, agreement, your inference, not resident. Nothing was added.", guess.ID); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+		if ms := memories(t, w, id); len(ms) != 1 {
+			t.Errorf("%d memories", len(ms))
+		}
+		for _, l := range w.Lines(id)[before:] {
+			if strings.HasPrefix(l, "notice memory") {
+				t.Errorf("the chat says %q", l)
+			}
+		}
+
+		// Once the user has said it, it takes the place of the guess, and one
+		// press in the chat takes that back.
+		contains(t, "the stronger one", write(remember("周报用中文", "以后周报都用中文", nil)),
+			"said by the user, resident. It replaces #"+fmt.Sprint(guess.ID))
+		ms, err := w.Messages(ctx, id, 0, 1)
+		w.Must(err)
+		if n := ms[0].Notice; n == nil || n.Memory == nil || n.Memory.Was != "" {
+			t.Fatalf("the last line is %s", enginetest.Line(ms[0]))
+		}
+		w.Must(w.UndoMemory(ctx, ms[0].ID))
+		if now := memories(t, w, id); len(now) != 1 || now[0] != guess {
+			t.Errorf("after undoing: %+v", now)
+		}
+	})
+}
+
+func TestAnAgreementInViewIsNotSwappedInSilence(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("memory_write", remember("周报用英文", "周报用英文", nil))
+			t.Say("记下了")
+		})
+		w.Say(id, "周报用英文")
+		old := memories(t, w, id)[0]
+		change := args{"kind": "agreement", "content": "周报用中文", "replaces": old.ID}
+		got, refused := whaleTool(w, id, nil, "memory_write", change)
+		if want := fmt.Sprintf("Memory #%d is resident, and your inference alone cannot take its place. Ask the user, and save it with their exact words in quote.", old.ID); !refused || got != want {
+			t.Errorf("refused %v: %q, want %q", refused, got, want)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			change["quote"] = "周报改用中文"
+			t.Ours("memory_write", change)
+			t.Say("改了")
+		})
+		w.Say(id, "周报改用中文吧")
+		if now := memories(t, w, id); !now[0].Resident || now[0].Content != "周报用中文" {
+			t.Errorf("saved as %+v", now[0])
+		}
+		w.Say(id, "好")
+		contains(t, "resident memories", w.Dsh.Resident(id), "周报用中文")
+	})
+}

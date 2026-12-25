@@ -23,6 +23,7 @@ var Migrations = []db.Migration{
 	matterMigration,
 	noThreadsMigration,
 	cardMigration,
+	rewrittenIndexMigration,
 }
 
 // Store reads and writes the tables of this package.
