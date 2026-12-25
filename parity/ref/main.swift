@@ -1,0 +1,386 @@
+// The reference side of the parity bench: the scenes of parity/scene, drawn
+// with the system's own controls. It reads a scene as JSON, opens one window
+// without taking the keyboard, prints its number, and obeys the lines of its
+// standard input until that closes, saying after each whether the window has
+// the keyboard:
+//
+//	activate          take the keyboard
+//	rest              give it up
+//	focus <cell>      put the caret in a text field
+//	select <cell>     select all its text
+//	mark <cell>       compose 拼音 in it, as an input method does
+//	hover <cell>      bring the mouse over it
+//	press <cell>      and hold its button down there
+//	leave             let go of it, away from everything
+//	flip|open|close <cell>
+//	pull <cell>       drag a list past its top by touchpad, hold, let go
+//
+// The mouse is events made here, for this window alone: the user's pointer
+// stays where it is.
+import AppKit
+import SwiftUI
+
+struct Cell: Decodable {
+    var id: String, kind: String
+    var x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat
+    var text: String?, size: CGFloat?, weight: Int?, symbol: String?, state: String?
+    var frame: NSRect { NSRect(x: x, y: y, width: w, height: h) }
+}
+
+struct Scene: Decodable {
+    var name: String, w: CGFloat, h: CGFloat, cells: [Cell]
+}
+
+func option(_ name: String) -> String? {
+    let a = CommandLine.arguments
+    guard let i = a.firstIndex(of: "-" + name), i + 1 < a.count else { return nil }
+    return a[i + 1]
+}
+
+func hex(_ v: UInt32) -> NSColor {
+    NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+let dark = option("theme") == "dark"
+let swiftUI = option("via") == "swiftui"
+// The same colors as mywhale's theme, so that only the drawing differs.
+let canvas = hex(dark ? 0x10161b : 0xffffff)
+let ink = hex(dark ? 0xe7edf1 : 0x13202b)
+
+// What a pull past the top is: how far each step goes, and its phase (began,
+// changed, ended). The gallery has the same.
+let pull: [(Double, Int64)] = [(0, 1)] + Array(repeating: (12, 2), count: 20) + Array(repeating: (0, 2), count: 6) + [(0, 4)]
+
+func fontWeight(_ w: Int) -> NSFont.Weight { w >= 600 ? .semibold : w >= 500 ? .medium : .regular }
+
+final class Board: NSView {
+    override var isFlipped: Bool { true }
+}
+
+@MainActor final class Bench: NSObject {
+    var views: [String: NSView] = [:]
+    var over: NSView?
+    var down = false
+    var popover: NSPopover?
+    var sheet: NSWindow?
+
+    // place sets v at its own size in the top left of the cell, or in the
+    // middle of its height.
+    func place(_ v: NSView, _ c: Cell, centered: Bool = true) -> NSView {
+        if let k = v as? NSControl { k.sizeToFit() }
+        let s = v.frame.size
+        v.setFrameOrigin(NSPoint(x: c.x, y: centered ? c.y + ((c.h - s.height) / 2).rounded() : c.y))
+        return v
+    }
+
+    func symbol(_ name: String, _ size: CGFloat, _ weight: Int) -> NSImage {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)!
+            .withSymbolConfiguration(.init(pointSize: size, weight: fontWeight(weight)))!
+    }
+
+    func build(_ c: Cell) -> NSView? {
+        switch c.kind {
+        case "text":
+            let font = NSFont.systemFont(ofSize: c.size!, weight: fontWeight(c.weight!))
+            if swiftUI {
+                let v = NSHostingView(rootView: Text(c.text!).font(Font(font)).foregroundStyle(Color(nsColor: ink)).fixedSize())
+                v.frame = NSRect(origin: c.frame.origin, size: v.fittingSize)
+                return v
+            }
+            let l = NSTextField(labelWithString: c.text!)
+            l.font = font
+            l.textColor = ink
+            return place(l, c, centered: false)
+        case "symbol":
+            let img = symbol(c.symbol!, c.size!, c.weight!)
+            let v = NSImageView(image: img)
+            v.contentTintColor = ink
+            v.imageScaling = .scaleNone
+            v.frame = c.frame
+            return v
+        case "button":
+            let b = NSButton(title: c.text!, target: nil, action: nil)
+            b.bezelStyle = .push
+            b.controlSize = .large
+            switch c.state {
+            case "prominent": b.keyEquivalent = "\r"
+            case "danger": b.hasDestructiveAction = true
+            case "disabled": b.isEnabled = false
+            default: break
+            }
+            return place(b, c)
+        case "tool":
+            let b = NSButton(image: symbol(c.text!, 17, 400), target: nil, action: nil)
+            b.bezelStyle = .toolbar
+            b.showsBorderOnlyWhileMouseInside = true
+            return place(b, c)
+        case "toggle":
+            let t = NSSwitch()
+            t.controlSize = .small
+            t.state = c.state == "on" ? .on : .off
+            t.isEnabled = c.state != "disabled"
+            return place(t, c)
+        case "checkbox":
+            let b = NSButton(checkboxWithTitle: c.text!, target: nil, action: nil)
+            b.state = c.state == "off" ? .off : .on
+            b.isEnabled = c.state != "disabled"
+            return place(b, c)
+        case "segmented":
+            let s = NSSegmentedControl(labels: c.text!.components(separatedBy: "|"), trackingMode: .selectOne, target: nil, action: nil)
+            s.selectedSegment = 0
+            return place(s, c)
+        case "popup":
+            let p = NSPopUpButton()
+            p.addItems(withTitles: c.text!.components(separatedBy: "|"))
+            return place(p, c)
+        case "slider":
+            let s = NSSlider(value: 0.5, minValue: 0, maxValue: 1, target: nil, action: nil)
+            s.setFrameSize(NSSize(width: 140, height: s.fittingSize.height))
+            s.setFrameOrigin(NSPoint(x: c.x, y: c.y + ((c.h - s.frame.height) / 2).rounded()))
+            return s
+        case "progress":
+            let p = NSProgressIndicator(frame: NSRect(x: c.x, y: c.y + 10, width: 140, height: 20))
+            p.isIndeterminate = false
+            p.maxValue = 1
+            p.doubleValue = 0.5
+            return p
+        case "badge":
+            let v = NSHostingView(rootView: Text(c.text!).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                .padding(.horizontal, 6).padding(.vertical, 1.5).frame(minWidth: 18)
+                .foregroundStyle(.white).background(Capsule().fill(c.state == "unread" ? Color.accentColor : Color(nsColor: hex(0xe8590c)))).fixedSize())
+            v.frame = NSRect(origin: c.frame.origin, size: v.fittingSize)
+            return place(v, c)
+        case "field":
+            let f = NSTextField(string: c.state == "empty" ? "" : c.text!)
+            f.placeholderString = c.text
+            f.controlSize = .large
+            f.frame = NSRect(x: c.x, y: c.y + ((c.h - f.fittingSize.height) / 2).rounded(), width: c.w, height: f.fittingSize.height)
+            return f
+        case "area":
+            let s = NSTextView.scrollableTextView()
+            s.frame = c.frame
+            let t = s.documentView as! NSTextView
+            t.font = .systemFont(ofSize: 13)
+            t.string = c.state == "empty" ? "" : c.text!
+            t.allowsUndo = true
+            return s
+        case "avatar":
+            let v = NSImageView(image: NSWorkspace.shared.icon(forFile: "/System/Applications/\(c.symbol!).app"))
+            v.imageScaling = .scaleProportionallyUpOrDown
+            v.frame = c.frame
+            return v
+        case "popover", "sheet":
+            let b = NSButton(title: "打开", target: nil, action: nil)
+            b.bezelStyle = .push
+            return place(b, c)
+        case "scroll":
+            let s = NSScrollView(frame: c.frame)
+            s.hasVerticalScroller = true
+            s.drawsBackground = false
+            let d = Board(frame: NSRect(x: 0, y: 0, width: c.w, height: 1200))
+            for i in 0..<40 {
+                let l = NSTextField(labelWithString: "第 \(i + 1) 行")
+                l.textColor = ink
+                l.setFrameOrigin(NSPoint(x: 8, y: CGFloat(i) * 30 + 7))
+                l.sizeToFit()
+                d.addSubview(l)
+            }
+            s.documentView = d
+            return s
+        default:
+            return nil
+        }
+    }
+
+    // editor returns the text view that edits the field or the area v.
+    func editor(_ v: NSView?) -> NSTextView? {
+        if let s = v as? NSScrollView { return s.documentView as? NSTextView }
+        return (v as? NSTextField)?.currentEditor() as? NSTextView
+    }
+
+    // mouse queues an event of the mouse: a control that follows a press asks
+    // the queue for what comes next.
+    func mouse(_ type: NSEvent.EventType, _ at: NSPoint, _ window: NSWindow) {
+        NSApp.postEvent(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!, atStart: false)
+    }
+
+    // cross tells v and what is in it that the mouse came in, or left, as the
+    // window server does of the real one.
+    func cross(_ v: NSView, _ type: NSEvent.EventType, _ at: NSPoint, _ window: NSWindow) {
+        for area in v.trackingAreas {
+            guard let owner = area.owner as? NSResponder, let e = NSEvent.enterExitEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil) else { continue }
+            type == .mouseEntered ? owner.mouseEntered(with: e) : owner.mouseExited(with: e)
+        }
+        for sub in v.subviews { cross(sub, type, at, window) }
+    }
+
+    func obey(_ line: String, _ window: NSWindow, _ cells: [Cell]) {
+        let words = line.split(separator: " ").map(String.init)
+        guard let verb = words.first else { return }
+        let id = words.count > 1 ? words[1] : "", v = views[id]
+        func focus() {
+            window.makeFirstResponder((v as? NSScrollView)?.documentView ?? v)
+            if let e = editor(v) { e.setSelectedRange(NSRange(location: e.string.utf16.count, length: 0)) }
+        }
+        switch verb {
+        case "activate":
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        case "rest": NSApp.deactivate()
+        case "focus": focus()
+        case "select":
+            focus()
+            editor(v)?.selectAll(nil)
+        case "mark":
+            focus()
+            editor(v)?.setMarkedText("ni hao", selectedRange: NSRange(location: 6, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        case "hover", "press":
+            guard let v, let c = cells.first(where: { $0.id == id }) else { return }
+            let at = NSPoint(x: c.x + 16, y: window.frame.height - c.y - c.h / 2)
+            cross(v, .mouseEntered, at, window)
+            over = v
+            mouse(.mouseMoved, at, window)
+            if verb == "press" {
+                down = true
+                mouse(.leftMouseDown, at, window)
+            }
+        case "pull":
+            guard let list = v as? NSScrollView else { return }
+            // The steps are made ahead, each at its time, as they come from the
+            // touchpad.
+            for (i, (by, phase)) in pull.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16 * i)) {
+                    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(by), wheel2: 0, wheel3: 0)!
+                    e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                    e.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                    e.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: by)
+                    MainActor.assumeIsolated { list.scrollWheel(with: NSEvent(cgEvent: e)!) }
+                }
+            }
+        case "leave":
+            let away = NSPoint(x: 4, y: window.frame.height - 44)
+            if down {
+                mouse(.leftMouseDragged, away, window)
+                mouse(.leftMouseUp, away, window)
+                down = false
+            }
+            if let over { cross(over, .mouseExited, away, window) }
+            over = nil
+        case "flip":
+            // As a click does it, animation and all.
+            (v as? NSSwitch)?.performClick(nil)
+        case "open":
+            guard let v, let c = cells.first(where: { $0.id == id }) else { return }
+            let words = VStack(alignment: .leading, spacing: 8) {
+                Text(c.text!).font(.system(size: 13, weight: .semibold))
+                Text("它的对话和记忆都会删掉，收不回来。").font(.system(size: 13))
+            }
+            if c.kind == "popover" {
+                let p = NSPopover()
+                let inside = NSHostingController(rootView: words.padding(16).frame(width: 240))
+                p.contentViewController = inside
+                p.contentSize = inside.view.fittingSize // or it opens as tall as it guesses, away from the button
+                p.animates = true
+                p.show(relativeTo: v.bounds, of: v, preferredEdge: .maxY)
+                popover = p
+            } else {
+                let s = NSWindow(contentViewController: NSHostingController(rootView: words.padding(24).frame(width: 320)))
+                window.beginSheet(s)
+                sheet = s
+            }
+        case "close":
+            popover?.performClose(nil)
+            if let sheet { window.endSheet(sheet) }
+            sheet = nil
+        default: break
+        }
+        print(window.isKeyWindow && NSApp.isActive ? "key" : "not key")
+        fflush(stdout)
+    }
+}
+
+// Whole is a window as the system lays one out: a sidebar of rows, a toolbar,
+// a page of text and a field, with what mywhale's window holds.
+struct Whole: View {
+    @State var chosen: String? = "写手"
+    @State var draft = ""
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $chosen) {
+                Section("鲸鱼") {
+                    ForEach(["小鲸", "写手", "资料员", "译员", "守夜人"], id: \.self) { name in
+                        Label(name, systemImage: "person.crop.circle").badge(name == "小鲸" ? 2 : 0)
+                    }
+                }
+                Section("例行任务") {
+                    ForEach(["每天早上看一遍新闻", "周五写周报"], id: \.self) { Label($0, systemImage: "repeat") }
+                }
+            }
+            .navigationSplitViewColumnWidth(264)
+        } detail: {
+            VStack(alignment: .leading) {
+                Text("是，要改两个文件，再跑一次发布检查。改动在下面，你看过我再动。")
+                Spacer()
+                TextField("跟写手说", text: $draft).textFieldStyle(.roundedBorder).controlSize(.large)
+            }
+            .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .navigationTitle("写手")
+            .toolbar {
+                Button("找", systemImage: "magnifyingglass") {}
+                Button("文件", systemImage: "folder") {}
+                Button("详情", systemImage: "sidebar.right") {}
+            }
+        }
+    }
+}
+
+@MainActor func run() throws {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    let scene = try JSONDecoder().decode(Scene.self, from: Data(contentsOf: URL(fileURLWithPath: option("scene")!)))
+    let at = (option("at") ?? "80,80").split(separator: ",").map { CGFloat(Double($0)!) }
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: scene.w, height: scene.h),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    window.backgroundColor = canvas
+    window.isReleasedWhenClosed = false
+    let board = Board(frame: NSRect(x: 0, y: 0, width: scene.w, height: scene.h))
+    window.contentView = board
+    if scene.name == "window" {
+        let host = NSHostingController(rootView: Whole())
+        host.sceneBridgingOptions = [.toolbars, .title]
+        window.titlebarAppearsTransparent = false
+        window.titleVisibility = .visible
+        window.backgroundColor = .windowBackgroundColor
+        window.toolbarStyle = .unified
+        window.contentViewController = host
+        window.setContentSize(NSSize(width: scene.w, height: scene.h))
+    }
+    let bench = Bench()
+    for c in scene.cells {
+        if let v = bench.build(c) {
+            board.addSubview(v)
+            bench.views[c.id] = v
+        }
+    }
+    window.makeFirstResponder(nil)
+    // Positions are from the top left of the main screen, as Core Graphics has them.
+    let top = NSScreen.screens[0].frame.maxY
+    window.setFrameTopLeftPoint(NSPoint(x: at[0], y: top - at[1]))
+    window.orderFrontRegardless()
+    print("window \(window.windowNumber)")
+    fflush(stdout)
+    DispatchQueue.global().async {
+        while let line = readLine() {
+            DispatchQueue.main.async { MainActor.assumeIsolated { bench.obey(line, window, scene.cells) } }
+        }
+        exit(0)
+    }
+    app.run()
+}
+
+try MainActor.assumeIsolated { try run() }
