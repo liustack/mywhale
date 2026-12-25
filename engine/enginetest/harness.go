@@ -80,6 +80,7 @@ type Harness struct {
 
 	mu       sync.Mutex
 	up       bool
+	died     chan struct{} // closed when it goes down
 	starting bool
 	closed   bool
 	setup    engine.Setup
@@ -111,7 +112,8 @@ type Faults struct {
 	Resume      []error       // for the next sessions resumed
 	Decide      error         // for every decision
 	Compact     error         // for every compaction
-	SendHangs   bool          // until the context ends
+	SendHangs   bool          // until the context ends, or dsh
+	SendLags    time.Duration // a message is taken this long before Send is back
 	StopHangs   bool          // until the context ends
 	StopLeaves  []string      // what Stop cannot end
 	StopLags    time.Duration // Stop comes back this long before its signals
@@ -340,7 +342,7 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		return ctx.Err()
 	}
 	h.mu.Lock()
-	h.up, h.setup = true, s
+	h.up, h.setup, h.died = true, s, make(chan struct{})
 	for _, p := range s.Presets {
 		h.resident[p.Name] = p.Resident
 		if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
@@ -427,6 +429,9 @@ func (h *Harness) Close(context.Context) error {
 
 // kill ends the process and gives the turns that were running. mu is held.
 func (h *Harness) kill() []*Turn {
+	if h.up {
+		close(h.died)
+	}
 	h.up = false
 	var turns []*Turn
 	for _, s := range h.open {
@@ -571,17 +576,22 @@ func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
 
 func (h *Harness) Send(ctx context.Context, p engine.Prompt) error {
 	h.mu.Lock()
-	hangs := h.Faults.SendHangs
+	hangs, lags, died := h.Faults.SendHangs, h.Faults.SendLags, h.died
 	h.mu.Unlock()
 	if hangs {
-		<-ctx.Done()
-		return ctx.Err()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-died:
+			return engine.ErrGone
+		}
 	}
 	lost, err := h.take(p)
 	if lost != nil {
 		time.Sleep(h.lostLags())
 		return lost
 	}
+	time.Sleep(lags)
 	return err
 }
 

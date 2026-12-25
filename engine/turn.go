@@ -582,10 +582,13 @@ func (c *conversation) wentDown() {
 	c.down = false
 	t, awaited := c.turn, c.awaiting != ""
 	if c.work == nil {
+		if t == nil && c.sending != nil {
+			awaited = false // how the call comes back says what became of it
+		}
 		at := cause{}
 		if t != nil {
 			at = t.cause
-		} else if c.awaiting == c.sent.request {
+		} else if awaited && c.awaiting == c.sent.request {
 			at = c.sent.cause
 		}
 		if at.handoff != 0 {

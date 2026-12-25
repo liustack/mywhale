@@ -41,6 +41,36 @@ func TestAMessageThrownAwayWithoutAWord(t *testing.T) {
 	})
 }
 
+// A message that was on its way when dsh fell over goes out again by itself, so
+// there is nothing to say about it.
+func TestAMessageOnItsWayWhenDshFallsOver(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "一")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = true })
+		w.Say(id, "二")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendHangs = false })
+		w.Dsh.Crash()
+		w.Sleep(time.Minute)
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", "whale done: ok")
+		w.Logged()
+	})
+}
+
+func TestAMessageTakenRightBeforeDshFallsOver(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "一")
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLags, f.TurnLags = 2*time.Second, time.Minute })
+		w.Say(id, "二")
+		w.Dsh.Crash()
+		w.Sleep(time.Minute)
+		lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", "notice cut_off: 刚才断了，没做完。说一声就接着来")
+		state(t, w, id, engine.Blocked)
+		w.Logged()
+	})
+}
+
 func TestAMessageLeftUnreadByAFailureGetsItsTurn(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

@@ -575,6 +575,14 @@ func (c *conversation) deliver() {
 		if o.message != 0 {
 			c.sendState(o.message, whale.StateSent)
 		}
+		if u.adrift && c.work == nil {
+			// dsh took it and then fell over, see wentDown.
+			c.cutShort = true
+			c.notice(Notice{Kind: NoticeCutOff}, "")
+			if o.cause.handoff != 0 {
+				c.served(o.cause.handoff, "", "它那边断了")
+			}
+		}
 		c.expect()
 	})
 }
