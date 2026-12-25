@@ -73,7 +73,6 @@ var pending = []string{
 	"app/tasks/next.go",
 	"app/tasks/panel.go",
 	"app/threads/panel.go",
-	"app/whales/starters.go",
 	"connector/builtin.go",
 	"engine/ask.go",
 	"engine/conversation.go",
