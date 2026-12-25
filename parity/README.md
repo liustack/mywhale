@@ -51,6 +51,25 @@ go run ./parity -app ../另一份检出                      # 量别处的界�
 
 `gallery` 只用 `app/kit` 和 `theme` 里不常改名的几样，这样同一份对照台能量新旧两版界面。
 
+## 从外面操作一个窗口
+
+`drive` 不开对照的场景，它操作一个已经开着的程序，拿来把整个应用真的走一遍：
+
+```bash
+swiftc -swift-version 5 -O -o /tmp/drive parity/drive/main.swift
+/tmp/drive tree $pid                          # 窗口里有什么，叫什么，在哪
+/tmp/drive set $pid 跟小鲸说 "写一篇短文"         # 往输入框里放字
+/tmp/drive press $pid 发送                     # 按一颗按钮
+/tmp/drive menu $pid 对话 停下                  # 点菜单
+/tmp/drive click $pid 小鲸                     # 真的鼠标点击，也可以给坐标
+/tmp/drive key $pid cmd+return                # 真的按键
+/tmp/drive shot $pid /tmp/a.png               # 只截它的窗口
+```
+
+`press`、`set`、`menu` 走读屏软件的那条路，窗口在后面也行，不碰键盘鼠标。只有要验鼠标和按键本身时才用 `click`、`key`、`paste` 和 `scroll`：它们要把窗口带到前面，所以会先等用户的手离开电脑。全部用法在 `drive/main.swift` 开头。
+
+造的点击为什么会点不动：直接发给一个进程的鼠标事件不带窗口号，系统不替你填，AppKit 收到就扔了。`drive` 自己把号填上，所以点得动，也不会点到别的程序上。
+
 ## 文件
 
 | 文件 | 管什么 |
@@ -61,4 +80,5 @@ go run ./parity -app ../另一份检出                      # 量别处的界�
 | `gallery` | 我们这边 |
 | `textview` | 把系统文本视图嵌进 mygo 窗口的最小样例 |
 | `shoot` | 录窗口、把窗口带到前面 |
+| `drive` | 从外面操作一个程序的窗口，见上面 |
 | `measure` | 从图和录像里量数 |
