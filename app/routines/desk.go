@@ -99,15 +99,16 @@ func (d *Desk) form(panel ui.Element) {
 	rhythm, at, days := ui.NewSignal(p.Rhythm), ui.NewSignal(p.At), ui.NewSignalFunc(p.Days, nil)
 	date, every, folder, pattern := ui.NewSignal(p.Date), ui.NewSignal(p.Every), ui.NewSignal(p.Folder), ui.NewSignal(p.Pattern)
 	steps := []int64{100_000, 200_000, 500_000, 1_000_000, 3_000_000, 10_000_000}
-	limit, stale := ui.NewSignal(was.Spec.Limit), ui.NewSignal(was.Spec.Stale)
+	most := was.Spec.Limit
 	if d.raise {
 		for _, v := range steps {
 			if v > d.limit(was.Spec.Limit) {
-				limit.Set(v)
+				most = v
 				break
 			}
 		}
 	}
+	limit, stale := ui.NewSignal(most), ui.NewSignal(was.Spec.Stale)
 	plan := func() Plan {
 		return Plan{Rhythm: rhythm.Get(), At: at.Get(), Days: days.Get(), Date: date.Get(), Every: every.Get(), Folder: folder.Get(), Pattern: pattern.Get(), Cron: p.Cron}
 	}

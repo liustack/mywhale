@@ -155,7 +155,6 @@ func (w *Window) jumpDialog() {
 			}
 			return ""
 		}
-		pick.Set(first())
 		ui.Watch(j.query.Get, func(string, string) { pick.Set(first()) })
 		at := func() int {
 			for i, sp := range found.Peek() {

@@ -108,11 +108,13 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				type row struct {
 					Run
 					first bool
+					limit int64
 				}
 				ui.For(ui.NewMemoFunc(func() []row {
 					var out []row
+					limit := d.limit(now().Spec.Limit)
 					for i, r := range past.Get().runs {
-						out = append(out, row{r, i == 0})
+						out = append(out, row{r, i == 0, limit})
 					}
 					return out
 				}, nil), func(r row) int64 { return r.ID }, func(r row) {
@@ -120,7 +122,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 						if !r.first {
 							kit.Rule(theme.MD)
 						}
-						once(r.Run, d.Now(), d.limit(now().Spec.Limit), look)
+						once(r.Run, d.Now(), r.limit, look)
 					})
 				})
 			})

@@ -333,6 +333,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				d := &desk{Tester: sc.show(t, tag)}
 				d.Advance(time.Second)
 				d.shoot(t, name+"-"+tag)
+				d.tidy(t)
 				if tag != "en" || sc.mixed {
 					return
 				}

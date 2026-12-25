@@ -88,6 +88,18 @@ func (d *desk) shoot(t testing.TB, name string) {
 	}
 }
 
+// tidy 查这一刻的画面有没有不守规矩的读写：在画的时候写值、不该订阅的地方读了值。
+func (d *desk) tidy(t testing.TB) {
+	t.Helper()
+	for what, got := range map[string][]string{"untracked": d.Untracked(), "owned writes": d.OwnedWrites(), "static effects": d.StaticEffects(), "disposed memos": d.DisposedMemos()} {
+		for _, at := range got {
+			if strings.Contains(at, "mywhale") { // 框架自己插件里的读法改不了
+				t.Errorf("%s: %s", what, at)
+			}
+		}
+	}
+}
+
 func TestMainWindowShowsWithoutStrayReads(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		d := open(t, setup{dark: dark, history: 40})
@@ -96,13 +108,7 @@ func TestMainWindowShowsWithoutStrayReads(t *testing.T) {
 		} else {
 			d.shoot(t, "main-light")
 		}
-		for what, got := range map[string][]string{"untracked": d.Untracked(), "owned writes": d.OwnedWrites(), "static effects": d.StaticEffects(), "disposed memos": d.DisposedMemos()} {
-			for _, at := range got {
-				if strings.Contains(at, "mywhale") { // 框架自己插件里的读法改不了
-					t.Errorf("%s: %s", what, at)
-				}
-			}
-		}
+		d.tidy(t)
 	}
 }
 

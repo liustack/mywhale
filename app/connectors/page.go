@@ -265,14 +265,16 @@ func (k *Sockets) open(id int64) {
 	kit.Leaf(k.one, locales.SettingsConnectors(), func() {
 		kit.Group(locales.ConnectorsHow(), "", func() {
 			k.status(id)
-			ui.DynamicOn(func() string { return where(c().Definition) + "\n" + c().URL }, func(string) {
+			// 画什么全在这一对字里，它变了才重画。
+			ui.DynamicOn(func() [2]string {
 				d := c().Definition
-				name, value := locales.ConnectorsProgram(), line(d.Command, d.Args)
 				if d.Transport == Web {
-					name, value = locales.ConnectorsAddress(), d.URL
+					return [2]string{locales.ConnectorsAddress(), d.URL}
 				}
+				return [2]string{locales.ConnectorsProgram(), line(d.Command, d.Args)}
+			}, func(shown [2]string) {
 				kit.Rule(theme.MD)
-				fixed(name, value)
+				fixed(shown[0], shown[1])
 			})
 			kept := func() []string {
 				var out []string
