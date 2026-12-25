@@ -2485,7 +2485,7 @@ func (msgs Messages) HelloSuggestions() string {
 	return Catalog.Format(msgs.locale, "helloSuggestions", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2493,7 +2493,7 @@ func DoubtFile() string {
 	return Catalog.Say("doubtFile", nil)
 }
 
-// DoubtFile says "Says it’s done, but the file didn’t check out"
+// DoubtFile says "Says done, file not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2501,7 +2501,7 @@ func (msgs Messages) DoubtFile() string {
 	return Catalog.Format(msgs.locale, "doubtFile", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2509,7 +2509,7 @@ func DoubtCommand() string {
 	return Catalog.Say("doubtCommand", nil)
 }
 
-// DoubtCommand says "Says it’s done, but the command didn’t check out"
+// DoubtCommand says "Says done, command not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2517,7 +2517,7 @@ func (msgs Messages) DoubtCommand() string {
 	return Catalog.Format(msgs.locale, "doubtCommand", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language the app shows.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -2525,7 +2525,7 @@ func DoubtLink() string {
 	return Catalog.Say("doubtLink", nil)
 }
 
-// DoubtLink says "Says it’s done, but the link wasn’t checked"
+// DoubtLink says "Says done, link not confirmed"
 // in the language of msgs.
 //
 // A line in Waiting for You about a task whose proof failed.
@@ -3161,6 +3161,24 @@ func (msgs Messages) WhaleUnreadThreads(count int) string {
 	return Catalog.Format(msgs.locale, "whaleUnreadThreads", map[string]any{"count": count})
 }
 
+// WhaleDescribed says "{summary}. {line}"
+// in the language the app shows.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func WhaleDescribed(summary string, line string) string {
+	return Catalog.Say("whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
+// WhaleDescribed says "{summary}. {line}"
+// in the language of msgs.
+//
+// What VoiceOver reads of a whale in the sidebar. summary is its name and
+// counts, line is its latest news.
+func (msgs Messages) WhaleDescribed(summary string, line string) string {
+	return Catalog.Format(msgs.locale, "whaleDescribed", map[string]any{"summary": summary, "line": line})
+}
+
 // WhaleDeleteNamed says "Delete {name}…"
 // in the language the app shows.
 //
@@ -3487,22 +3505,6 @@ func (msgs Messages) StarterJob3(job string) string {
 	return Catalog.Format(msgs.locale, "starterJob3", map[string]any{"job": job})
 }
 
-// StarterTranslateWords says "translat,locali"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterTranslateWords() string {
-	return Catalog.Say("starterTranslateWords", nil)
-}
-
-// StarterTranslateWords says "translat,locali"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterTranslateWords() string {
-	return Catalog.Format(msgs.locale, "starterTranslateWords", nil)
-}
-
 // StarterTranslate1 says "Translate the file I drop in, and make it read like it was written that way"
 // in the language the app shows.
 //
@@ -3549,22 +3551,6 @@ func StarterTranslate3() string {
 // Suggestion.
 func (msgs Messages) StarterTranslate3() string {
 	return Catalog.Format(msgs.locale, "starterTranslate3", nil)
-}
-
-// StarterLanguageWords says "language,spanish,french,speaking,vocabulary"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterLanguageWords() string {
-	return Catalog.Say("starterLanguageWords", nil)
-}
-
-// StarterLanguageWords says "language,spanish,french,speaking,vocabulary"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterLanguageWords() string {
-	return Catalog.Format(msgs.locale, "starterLanguageWords", nil)
 }
 
 // StarterLanguage1 says "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer"
@@ -3615,22 +3601,6 @@ func (msgs Messages) StarterLanguage3() string {
 	return Catalog.Format(msgs.locale, "starterLanguage3", nil)
 }
 
-// StarterMoneyWords says "bookkeep,account,invoice,receipt,expense,finance,tax,budget"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterMoneyWords() string {
-	return Catalog.Say("starterMoneyWords", nil)
-}
-
-// StarterMoneyWords says "bookkeep,account,invoice,receipt,expense,finance,tax,budget"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterMoneyWords() string {
-	return Catalog.Format(msgs.locale, "starterMoneyWords", nil)
-}
-
 // StarterMoney1 says "Check this month’s bills against the bank statement and list what doesn’t match"
 // in the language the app shows.
 //
@@ -3677,22 +3647,6 @@ func StarterMoney3() string {
 // Suggestion.
 func (msgs Messages) StarterMoney3() string {
 	return Catalog.Format(msgs.locale, "starterMoney3", nil)
-}
-
-// StarterWatchWords says "build,monitor,watch,on call,test,ops"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterWatchWords() string {
-	return Catalog.Say("starterWatchWords", nil)
-}
-
-// StarterWatchWords says "build,monitor,watch,on call,test,ops"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterWatchWords() string {
-	return Catalog.Format(msgs.locale, "starterWatchWords", nil)
 }
 
 // StarterWatch1 says "See if the last run passed. If it didn’t, tell me which step failed"
@@ -3743,22 +3697,6 @@ func (msgs Messages) StarterWatch3() string {
 	return Catalog.Format(msgs.locale, "starterWatch3", nil)
 }
 
-// StarterCodeWords says "code,coding,develop,program,bug,refactor"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterCodeWords() string {
-	return Catalog.Say("starterCodeWords", nil)
-}
-
-// StarterCodeWords says "code,coding,develop,program,bug,refactor"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterCodeWords() string {
-	return Catalog.Format(msgs.locale, "starterCodeWords", nil)
-}
-
 // StarterCode1 says "Read this project and explain how it’s put together in ten sentences"
 // in the language the app shows.
 //
@@ -3805,22 +3743,6 @@ func StarterCode3() string {
 // Suggestion.
 func (msgs Messages) StarterCode3() string {
 	return Catalog.Format(msgs.locale, "starterCode3", nil)
-}
-
-// StarterMailWords says "email,mail,support,inbox"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterMailWords() string {
-	return Catalog.Say("starterMailWords", nil)
-}
-
-// StarterMailWords says "email,mail,support,inbox"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterMailWords() string {
-	return Catalog.Format(msgs.locale, "starterMailWords", nil)
 }
 
 // StarterMail1 says "Write a polite reply to the email I drop in, and show me first"
@@ -3871,22 +3793,6 @@ func (msgs Messages) StarterMail3() string {
 	return Catalog.Format(msgs.locale, "starterMail3", nil)
 }
 
-// StarterResearchWords says "research,paper,news,study,studies"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterResearchWords() string {
-	return Catalog.Say("starterResearchWords", nil)
-}
-
-// StarterResearchWords says "research,paper,news,study,studies"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterResearchWords() string {
-	return Catalog.Format(msgs.locale, "starterResearchWords", nil)
-}
-
 // StarterResearch1 says "Look into what I tell you, and give me the three sources you trust most"
 // in the language the app shows.
 //
@@ -3933,22 +3839,6 @@ func StarterResearch3() string {
 // Suggestion.
 func (msgs Messages) StarterResearch3() string {
 	return Catalog.Format(msgs.locale, "starterResearch3", nil)
-}
-
-// StarterWritingWords says "writ,edit,copy,blog,article,newsletter"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterWritingWords() string {
-	return Catalog.Say("starterWritingWords", nil)
-}
-
-// StarterWritingWords says "writ,edit,copy,blog,article,newsletter"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterWritingWords() string {
-	return Catalog.Format(msgs.locale, "starterWritingWords", nil)
 }
 
 // StarterWriting1 says "Cut the piece I drop in to half its length without losing the meaning"
@@ -3999,22 +3889,6 @@ func (msgs Messages) StarterWriting3() string {
 	return Catalog.Format(msgs.locale, "starterWriting3", nil)
 }
 
-// StarterReportWords says "report,meeting,calendar,schedule,remind"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterReportWords() string {
-	return Catalog.Say("starterReportWords", nil)
-}
-
-// StarterReportWords says "report,meeting,calendar,schedule,remind"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterReportWords() string {
-	return Catalog.Format(msgs.locale, "starterReportWords", nil)
-}
-
 // StarterReport1 says "Turn the meeting notes I drop in into a to-do list with names on it"
 // in the language the app shows.
 //
@@ -4061,22 +3935,6 @@ func StarterReport3() string {
 // Suggestion.
 func (msgs Messages) StarterReport3() string {
 	return Catalog.Format(msgs.locale, "starterReport3", nil)
-}
-
-// StarterFilesWords says "file,folder,sort,organiz,tidy,download,photo"
-// in the language the app shows.
-//
-// Words in a job that call for the next three suggestions.
-func StarterFilesWords() string {
-	return Catalog.Say("starterFilesWords", nil)
-}
-
-// StarterFilesWords says "file,folder,sort,organiz,tidy,download,photo"
-// in the language of msgs.
-//
-// Words in a job that call for the next three suggestions.
-func (msgs Messages) StarterFilesWords() string {
-	return Catalog.Format(msgs.locale, "starterFilesWords", nil)
 }
 
 // StarterFiles1 says "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet"

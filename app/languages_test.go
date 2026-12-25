@@ -206,6 +206,41 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.command(t, "tidies")
 		return d.Tester
 	}}
+	// 主窗口里走得到的每一页：打开一头鲸鱼，做一两步。
+	at := func(whale int64, steps func(t *testing.T, d *desk)) screen {
+		return screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag, history: 40, saved: app.Saved{Whale: whale}})
+			steps(t, d)
+			return d.Tester
+		}}
+	}
+	command := func(id string) func(t *testing.T, d *desk) {
+		return func(t *testing.T, d *desk) {
+			if !d.command(t, id) {
+				t.Fatalf("%s 现在做不了", id)
+			}
+		}
+	}
+	screens["hello"] = at(fake.Newborn, func(*testing.T, *desk) {})
+	screens["jump"] = at(fake.Main, command("jump"))
+	screens["jump-found"] = at(fake.Main, func(t *testing.T, d *desk) {
+		command("jump")(t, d)
+		d.Advance(time.Second)
+		d.Type("周报")
+	})
+	screens["find"] = at(fake.Main, func(t *testing.T, d *desk) {
+		command("find")(t, d)
+		d.Advance(time.Second)
+		d.Type("周报")
+	})
+	screens["whale-new"] = at(fake.Main, command("new"))
+	screens["whale-edit"] = at(fake.Writer, command("rename"))
+	screens["leaf-thread"] = at(fake.Writer, command("aside"))
+	screens["leaf-files"] = at(fake.Main, command("files"))
+	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })
+	screens["leaf-skills"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
+	screens["leaf-connectors"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
+	screens["leaf-memory"] = at(fake.Writer, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
 	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {

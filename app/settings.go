@@ -229,7 +229,7 @@ func (v *Settings) side() {
 			})
 		}).Header(func(i int) bool { return panes[i].id == "" }).Select(at).SelectionColor(s.Transparent).
 			RowLabel(func(i int) string {
-				return whales.Say(panes[i].title(), trouble(i))
+				return kit.Say(panes[i].title(), trouble(i))
 			}).
 			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 			RowHeight(theme.TrayRow)

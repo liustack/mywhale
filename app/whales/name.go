@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -72,9 +73,9 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 			n.Open.Set(false)
 			done(id)
 		}
-		title, verb := "新鲸鱼", "创建"
+		title, verb := locales.WhaleNew(), locales.CommonCreate()
 		if n.was.ID != 0 {
-			title, verb = "编辑「"+n.was.Name+"」", "存储"
+			title, verb = locales.CommonEditTitle(n.was.Name), locales.CommonSave()
 		}
 		panel.Label(title)
 		kit.Aside(func() {
@@ -88,22 +89,22 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 					fn()
 				})
 			}
-			asked("它叫什么", func() {
+			asked(locales.WhaleAskName(), func() {
 				f := kit.Field(n.Name, "").MaxLength(20).OnSubmit(settle)
-				f.Label("名字").Style(s.Width(s.Fill))
+				f.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
 				if !n.onDuty {
 					f.AutoFocus()
 				}
 			})
-			asked("它替你管什么", func() {
-				f := kit.Area(n.Duty, "可以先空着", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
+			asked(locales.WhaleAskJob(), func() {
+				f := kit.Area(n.Duty, locales.WhaleAskJobHint(), theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
 					if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
 						settle()
 						return true
 					}
 					return false
 				})
-				f.Label("它替你管什么")
+				f.Label(locales.WhaleAskJob())
 				if n.onDuty {
 					end := utf8.RuneCountInString(n.Duty.Peek())
 					f.SetTextSelection(end, end)
@@ -113,7 +114,7 @@ func NameDialog(n *Naming, r *Roster, done func(id int64)) {
 			kit.Refused(failed)
 		})
 		kit.Choices(func() {
-			kit.Button("取消", kit.Plain, func() { n.Open.Set(false) })
+			kit.Button(locales.CommonCancel(), kit.Plain, func() { n.Open.Set(false) })
 			kit.Button(verb, kit.Prominent, settle).Disabled(func() bool { return name() == "" })
 		})
 	})

@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/threads"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -31,7 +32,7 @@ func (w *Window) inspector() {
 		able, tools := w.skillsOf(id), w.toolsOf(id)
 		first := w.fresh(ds)
 		at := ui.NewScrollState()
-		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return lid(), 0 }).Label("关于这头鲸鱼").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
+		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return lid(), 0 }).Label(locales.InspectorAbout()).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 			return s.Padding(lid()+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.duty(id)
@@ -58,16 +59,16 @@ func (w *Window) inspector() {
 // duty 是它替你管什么，一段字，点一下就能改。
 func (w *Window) duty(id int64) {
 	ui.DynamicOn(func() string { return w.Roster.Find(id).Duty }, func(duty string) {
-		words, ink, label := duty, theme.Label, "职责："+duty
+		words, ink, label := duty, theme.Label, locales.InspectorJob(duty)
 		if duty == "" {
-			words, ink, label = "写上它替你管什么…", theme.Secondary, "写上它替你管什么…"
+			words, ink, label = locales.InspectorJobEmpty(), theme.Secondary, locales.InspectorJobEmpty()
 		}
 		b := kit.RingInside(ui.ButtonBase().Label(label).OnClick(func() { w.naming.EditDuty(w.Roster.Peek(id)) })).Group().
 			Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD), s.Gap(theme.SM), s.Align(s.Start), s.Justify(s.Start), s.Radius(theme.RadiusRow), s.Pressed(s.Opacity(theme.Dimmed)))
 		b.Children(func() {
 			ui.Text(words).Style(theme.Body, theme.Passage, s.TextColor(ink), s.Grow(1), s.MinWidth(0))
 			if duty != "" {
-				ui.Text("编辑").Style(theme.Note, theme.Passage, theme.OneLine, s.TextColor(theme.Link), s.Shrink(0), s.Opacity(0),
+				ui.Text(locales.InspectorJobEdit()).Style(theme.Note, theme.Passage, theme.OneLine, s.TextColor(theme.Link), s.Shrink(0), s.Opacity(0),
 					s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 			}
 		})

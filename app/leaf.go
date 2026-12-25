@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/threads"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -250,7 +251,7 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	}
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, end, 0, lead), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 		if back {
-			kit.IconButton("chevron.left", "返回", func() { w.shut() }).Tooltip("返回" + esc)
+			kit.IconButton("chevron.left", locales.CommonBack(), func() { w.shut() }).Tooltip(locales.CommonBack() + esc)
 		}
 		ui.Text(title).Tooltip(title).Style(theme.PageTitle, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 		if act != nil {
@@ -269,10 +270,10 @@ func (w *Window) asidePage(root int64, paper func() s.Color) {
 	v := w.stage.Beside(theme.Composer+theme.LG, theme.PanelInset, paper)
 	v.Desk, v.Learn = deskThen{w.drafts, t.Focus}, w.learn
 	w.seeing(whale, root)
-	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("消息串")
-	w.catches(page, func() *chat.Thread { return t }, func() string { return "放开就放进这一串" }, func() {
+	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafThread())
+	w.catches(page, func() *chat.Thread { return t }, func() string { return locales.WindowDropThread() }, func() {
 		w.talkIn(t, v, func() float32 { return 0 }, nil)
-		w.lid(func() string { return cmp.Or(w.said1(whale, root), "消息串") }, "关掉这一串", paper, nil)
+		w.lid(func() string { return cmp.Or(w.said1(whale, root), locales.LeafThread()) }, locales.LeafCloseThread(), paper, nil)
 	})
 }
 
@@ -298,9 +299,9 @@ func (w *Window) workPage(task int64, paper func() s.Color) {
 	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)
 	ui.OnCleanup(stop)
 	v := w.stage.Beside(0, theme.PanelInset, paper)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("长活里的对话：" + k.Title).Children(func() {
-		ui.Show(t.Empty, func() { kit.Blank(kit.Task, "它还没动手", "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
-		w.lid(func() string { return k.Title }, "关掉这段对话", paper, nil)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafTaskChat(k.Title)).Children(func() {
+		ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
+		w.lid(func() string { return k.Title }, locales.LeafCloseTask(), paper, nil)
 	})
 }
 
@@ -312,8 +313,8 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 			k, _ := w.sv.Tasks.Task(task)
 			w.show(whale, 0, k.Card)
 		}, func(entry int64) { w.show(whale, w.where(whale, entry), entry) })
-		w.lid(w.chores.Name(whale, id), "关掉这件例行任务", paper, func() {
-			kit.SmallButton("编辑…", func() { w.chores.EditOf(whale, id) })
+		w.lid(w.chores.Name(whale, id), locales.LeafCloseRoutine(), paper, func() {
+			kit.SmallButton(locales.CommonEdit, func() { w.chores.EditOf(whale, id) })
 		})
 	})
 	there := func() bool {
@@ -330,9 +331,9 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 
 // filesPage 是全部产物。
 func (w *Window) filesPage(paper func() s.Color) {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("全部产物").Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.MenuAllFiles()).Children(func() {
 		artifacts.Page(w.whale.Peek(), w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon, func() float32 { return theme.BarHeight })
-		w.lid(func() string { return "产物" }, "关掉产物", paper, nil)
+		w.lid(locales.LeafFiles, locales.LeafCloseFiles(), paper, nil)
 	})
 }
 

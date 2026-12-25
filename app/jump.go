@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -50,11 +51,11 @@ func (w *Window) spots(q string) []spot {
 			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: w.Roster.Under(k), whale: k.ID, do: func() { w.Go(k.ID) }})
 		}
 	}
-	group("鲸鱼", pod)
+	group(locales.JumpGroupWhales(), pod)
 	if q != "" {
-		group("文件和长活", w.things(q))
-		group("说过的话", w.said(q))
-		group("技能和记忆", w.known(q))
+		group(locales.JumpGroupWork(), w.things(q))
+		group(locales.JumpGroupSaid(), w.said(q))
+		group(locales.JumpGroupKnown(), w.known(q))
 	}
 	var cmds []spot
 	for _, g := range w.Commands() {
@@ -69,7 +70,7 @@ func (w *Window) spots(q string) []spot {
 			cmds = append(cmds, sp)
 		}
 	}
-	group("命令", cmds)
+	group(locales.JumpGroupCommands(), cmds)
 	return out
 }
 
@@ -94,10 +95,10 @@ func (w *Window) said(q string) []spot {
 	for i, h := range hits[:min(len(hits), jumpHits)] {
 		detail := w.Roster.Find(h.Whale).Name + " · " + kit.When(h.At, w.sv.Now())
 		if h.Thread != 0 {
-			detail += " · 消息串里"
+			detail = locales.JumpInThread(detail)
 		}
 		if n := more[i]; n > 0 {
-			detail += " · 另有 " + kit.Count1(n) + " 处"
+			detail = locales.JumpMorePlaces(detail, n)
 		}
 		out = append(out, spot{id: "said-" + kit.Count1(int(h.Entry)) + "-" + kit.Count1(int(h.Whale)), title: around(h.Text, q), whale: h.Whale, said: true,
 			detail: detail, do: func() { w.show(h.Whale, h.Thread, h.Entry) }})
@@ -145,7 +146,7 @@ func (w *Window) jumpDialog() {
 		}
 	})
 	kit.Drop(j.open, theme.JumpWidth, func(panel ui.Element) {
-		panel.Label("搜索和跳转")
+		panel.Label(locales.JumpLabel())
 		found := ui.NewMemoFunc(func() []spot { return w.spots(j.query.Get()) }, nil)
 		pick := ui.NewSignal("")
 		first := func() string {
@@ -187,7 +188,7 @@ func (w *Window) jumpDialog() {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
 			kit.Icon("magnifyingglass", theme.IconBar, theme.Secondary)
-			ui.TextInput(j.query).Placeholder("搜索").OnTextKey(func(k ui.TextKey) bool {
+			ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
 					move(1)
@@ -201,7 +202,7 @@ func (w *Window) jumpDialog() {
 					return false
 				}
 				return true
-			}).Label("搜索和跳转").AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), theme.Body, s.PlaceholderColor(theme.Secondary))
+			}).Label(locales.JumpLabel()).AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), theme.Body, s.PlaceholderColor(theme.Secondary))
 		})
 		ui.Box().Style(s.Width(s.Fill), s.Height(theme.Line), s.Background(theme.Separator), s.Shrink(0))
 		ui.Show(func() bool { return len(found.Get()) > 0 }, func() {
@@ -214,13 +215,13 @@ func (w *Window) jumpDialog() {
 				w.spot(sp, j.query.Peek(), row)
 				row.Element().OnClick(func() { run(sp) })
 			}).Header(func(sp spot) bool { return sp.head }).Select(pick).KeepFocus().SelectionColor(theme.Chosen).SelectionTextColor(theme.OnAccent).RowHeight(theme.JumpRow).
-				RowLabel(func(sp spot) string { return strings.TrimSuffix(sp.title+"，"+sp.detail, "，") })
+				RowLabel(func(sp spot) string { return kit.Say(sp.title, sp.detail) })
 			// 高度总是整行，底边不会切在一行中间。
 			rows := func() float32 { return float32(min(len(found.Get()), theme.JumpRows)) }
-			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label("结果").Style(s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.SM) }))
+			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label(locales.JumpResults()).Style(s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.SM) }))
 			ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 		}, func() {
-			ui.Text("没找到").Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+			ui.Text(locales.CommonNotFound()).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
 		})
 	})
 }

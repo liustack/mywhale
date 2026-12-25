@@ -2,8 +2,6 @@ package whales
 
 import (
 	"math"
-	"slices"
-	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -11,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/avatar"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/whale"
 )
@@ -56,7 +55,8 @@ func portrait(l Look, st State, px int) *picture {
 	}
 	seed := l.Seed
 	if seed == "" {
-		seed = "鲸" // 还没起名字的那一头
+		// i18n: 还没起名字的那一头的长相从它来，换了语言长相不能变
+		seed = "鲸"
 	}
 	drawn, err := avatar.New(seed, avatar.Options{Version: avatar.V2, State: avatar.State(st), Size: px, Sea: l.Sea})
 	if err != nil {
@@ -105,9 +105,9 @@ func Still(l Look, name string, st func() State, size float32) ui.Element {
 func face(l Look, name string, st func() State, size float32, sways bool) ui.Element {
 	el := ui.Box().Style(s.Size(size), s.Shrink(0)).Role(ui.RoleImage).Label(func() string {
 		if name == "" {
-			return "还没起名字的鲸鱼"
+			return locales.WhaleNameless()
 		}
-		return Say(name, StateName(st()))
+		return kit.Say(name, StateName(st()))
 	})
 	state := ui.NewMemo(st)
 	pose := func() avatar.Pose { return portrait(l, state.Get(), int(size)).Pose }
@@ -143,23 +143,21 @@ func face(l Look, name string, st func() State, size float32, sways bool) ui.Ele
 func StateName(st State) string {
 	switch st {
 	case Thinking:
-		return "在想"
+		return locales.WhaleStateThinking()
 	case Working:
-		return "在干活"
+		return locales.WhaleStateWorking()
 	case Waiting:
-		return "在等你"
+		return locales.WhaleStateWaiting()
 	case Blocked:
-		return "被卡住"
+		return locales.WhaleStateBlocked()
 	case Done:
-		return "忙完了"
+		return locales.WhaleStateDone()
 	}
 	return ""
 }
 
-// Say 把几截话连成读屏念的一句，空的跳过。
-func Say(parts ...string) string {
-	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "，")
-}
+// Say 同 kit.Say。
+func Say(parts ...string) string { return kit.Say(parts...) }
 
 func paint(pt *ui.Painter, r ui.Rect, p *picture, at avatar.Pose, sways bool) {
 	if sways && p.Sway != nil && !pt.ReduceMotion() {

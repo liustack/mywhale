@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -25,10 +26,10 @@ type Sharing struct {
 func (g Sharing) View() {
 	if g.Everyone != nil {
 		kit.Entry(theme.RowTall, func() { kit.Icon(kit.Whale, theme.IconBar, theme.Label) }, func() {
-			kit.Two(func() { ui.Text("所有鲸鱼").Style(theme.Body) }, func() {
-				ui.Text("以后新来的也有。单独关掉的除外").Style(theme.Note, theme.OneLine)
+			kit.Two(func() { ui.Text(locales.WhaleEveryone()).Style(theme.Body) }, func() {
+				ui.Text(locales.WhaleEveryoneDetail()).Style(theme.Note, theme.OneLine)
 			})
-			kit.Switch(g.Everyone, "所有鲸鱼", g.SetEveryone)
+			kit.Switch(g.Everyone, locales.WhaleEveryone(), g.SetEveryone)
 		})
 		kit.Rule(theme.Lead)
 	}

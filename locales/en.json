@@ -788,15 +788,15 @@
   "@helloSuggestions": {
     "description": "VoiceOver name of the three suggestions in an empty chat."
   },
-  "doubtFile": "Says it’s done, but the file didn’t check out",
+  "doubtFile": "Says done, file not confirmed",
   "@doubtFile": {
     "description": "A line in Waiting for You about a task whose proof failed."
   },
-  "doubtCommand": "Says it’s done, but the command didn’t check out",
+  "doubtCommand": "Says done, command not confirmed",
   "@doubtCommand": {
     "description": "A line in Waiting for You about a task whose proof failed."
   },
-  "doubtLink": "Says it’s done, but the link wasn’t checked",
+  "doubtLink": "Says done, link not confirmed",
   "@doubtLink": {
     "description": "A line in Waiting for You about a task whose proof failed."
   },
@@ -1009,6 +1009,18 @@
       }
     }
   },
+  "whaleDescribed": "{summary}. {line}",
+  "@whaleDescribed": {
+    "description": "What VoiceOver reads of a whale in the sidebar. summary is its name and counts, line is its latest news.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "whaleDeleteNamed": "Delete {name}…",
   "@whaleDeleteNamed": {
     "description": "Item of the shortcut menu of a whale.",
@@ -1109,10 +1121,6 @@
       }
     }
   },
-  "starterTranslateWords": "translat,locali",
-  "@starterTranslateWords": {
-    "description": "Words in a job that call for the next three suggestions."
-  },
   "starterTranslate1": "Translate the file I drop in, and make it read like it was written that way",
   "@starterTranslate1": {
     "description": "Suggestion."
@@ -1124,10 +1132,6 @@
   "starterTranslate3": "Check this translation against the original and list what’s missing or wrong",
   "@starterTranslate3": {
     "description": "Suggestion."
-  },
-  "starterLanguageWords": "language,spanish,french,speaking,vocabulary",
-  "@starterLanguageWords": {
-    "description": "Words in a job that call for the next three suggestions."
   },
   "starterLanguage1": "Let’s practice now: ask me how my day was in the language I’m learning, and I’ll answer",
   "@starterLanguage1": {
@@ -1141,10 +1145,6 @@
   "@starterLanguage3": {
     "description": "Suggestion."
   },
-  "starterMoneyWords": "bookkeep,account,invoice,receipt,expense,finance,tax,budget",
-  "@starterMoneyWords": {
-    "description": "Words in a job that call for the next three suggestions."
-  },
   "starterMoney1": "Check this month’s bills against the bank statement and list what doesn’t match",
   "@starterMoney1": {
     "description": "Suggestion."
@@ -1156,10 +1156,6 @@
   "starterMoney3": "Add up this month’s spending by category and mark what went up",
   "@starterMoney3": {
     "description": "Suggestion."
-  },
-  "starterWatchWords": "build,monitor,watch,on call,test,ops",
-  "@starterWatchWords": {
-    "description": "Words in a job that call for the next three suggestions."
   },
   "starterWatch1": "See if the last run passed. If it didn’t, tell me which step failed",
   "@starterWatch1": {
@@ -1173,10 +1169,6 @@
   "@starterWatch3": {
     "description": "Suggestion."
   },
-  "starterCodeWords": "code,coding,develop,program,bug,refactor",
-  "@starterCodeWords": {
-    "description": "Words in a job that call for the next three suggestions."
-  },
   "starterCode1": "Read this project and explain how it’s put together in ten sentences",
   "@starterCode1": {
     "description": "Suggestion."
@@ -1188,10 +1180,6 @@
   "starterCode3": "Run the tests. If any fail, explain why before you change anything",
   "@starterCode3": {
     "description": "Suggestion."
-  },
-  "starterMailWords": "email,mail,support,inbox",
-  "@starterMailWords": {
-    "description": "Words in a job that call for the next three suggestions."
   },
   "starterMail1": "Write a polite reply to the email I drop in, and show me first",
   "@starterMail1": {
@@ -1205,10 +1193,6 @@
   "@starterMail3": {
     "description": "Suggestion."
   },
-  "starterResearchWords": "research,paper,news,study,studies",
-  "@starterResearchWords": {
-    "description": "Words in a job that call for the next three suggestions."
-  },
   "starterResearch1": "Look into what I tell you, and give me the three sources you trust most",
   "@starterResearch1": {
     "description": "Suggestion."
@@ -1220,10 +1204,6 @@
   "starterResearch3": "Read the documents I drop in and list where they disagree",
   "@starterResearch3": {
     "description": "Suggestion."
-  },
-  "starterWritingWords": "writ,edit,copy,blog,article,newsletter",
-  "@starterWritingWords": {
-    "description": "Words in a job that call for the next three suggestions."
   },
   "starterWriting1": "Cut the piece I drop in to half its length without losing the meaning",
   "@starterWriting1": {
@@ -1237,10 +1217,6 @@
   "@starterWriting3": {
     "description": "Suggestion."
   },
-  "starterReportWords": "report,meeting,calendar,schedule,remind",
-  "@starterReportWords": {
-    "description": "Words in a job that call for the next three suggestions."
-  },
   "starterReport1": "Turn the meeting notes I drop in into a to-do list with names on it",
   "@starterReport1": {
     "description": "Suggestion."
@@ -1252,10 +1228,6 @@
   "starterReport3": "Draft a weekly report from what we talked about this week",
   "@starterReport3": {
     "description": "Suggestion."
-  },
-  "starterFilesWords": "file,folder,sort,organiz,tidy,download,photo",
-  "@starterFilesWords": {
-    "description": "Words in a job that call for the next three suggestions."
   },
   "starterFiles1": "Look at my Downloads folder and tell me how you’d sort it, but don’t touch anything yet",
   "@starterFiles1": {
