@@ -463,7 +463,7 @@
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
-  "menuAllFiles": "All Files",
+  "menuAllFiles": "All Artifacts",
   "@menuAllFiles": {
     "description": "Menu item that shows every file this whale made."
   },
@@ -491,7 +491,7 @@
   "@menuAttach": {
     "description": "Menu item that adds files to the message being written."
   },
-  "menuPeek": "Quick Look Latest File",
+  "menuPeek": "Quick Look Latest Artifact",
   "@menuPeek": {
     "description": "Menu item that previews the newest file the whale made."
   },
@@ -747,11 +747,11 @@
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
-  "leafFiles": "Files",
+  "leafFiles": "Artifacts",
   "@leafFiles": {
     "description": "Title of the page with every file a whale made."
   },
-  "leafCloseFiles": "Close Files",
+  "leafCloseFiles": "Close Artifacts",
   "@leafCloseFiles": {
     "description": "Tooltip of the close button."
   },
@@ -5258,7 +5258,7 @@
       }
     }
   },
-  "filesHeading": "Files",
+  "filesHeading": "Artifacts",
   "@filesHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page."
   },
@@ -5283,7 +5283,7 @@
   "@filesEarlier": {
     "description": "Heading over files."
   },
-  "filesSearch": "Search Files",
+  "filesSearch": "Search Artifacts",
   "@filesSearch": {
     "description": "Placeholder."
   },
@@ -6841,7 +6841,7 @@
   "@readRuns": {
     "description": "Goes into readFailed."
   },
-  "readFiles": "the files",
+  "readFiles": "the artifacts",
   "@readFiles": {
     "description": "Goes into readFailed."
   },

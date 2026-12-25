@@ -1391,7 +1391,7 @@ func (msgs Messages) MenuNewRoutine() string {
 	return Catalog.Format(msgs.locale, "menuNewRoutine", nil)
 }
 
-// MenuAllFiles says "All Files"
+// MenuAllFiles says "All Artifacts"
 // in the language the app shows.
 //
 // Menu item that shows every file this whale made.
@@ -1399,7 +1399,7 @@ func MenuAllFiles() string {
 	return Catalog.Say("menuAllFiles", nil)
 }
 
-// MenuAllFiles says "All Files"
+// MenuAllFiles says "All Artifacts"
 // in the language of msgs.
 //
 // Menu item that shows every file this whale made.
@@ -1503,7 +1503,7 @@ func (msgs Messages) MenuAttach() string {
 	return Catalog.Format(msgs.locale, "menuAttach", nil)
 }
 
-// MenuPeek says "Quick Look Latest File"
+// MenuPeek says "Quick Look Latest Artifact"
 // in the language the app shows.
 //
 // Menu item that previews the newest file the whale made.
@@ -1511,7 +1511,7 @@ func MenuPeek() string {
 	return Catalog.Say("menuPeek", nil)
 }
 
-// MenuPeek says "Quick Look Latest File"
+// MenuPeek says "Quick Look Latest Artifact"
 // in the language of msgs.
 //
 // Menu item that previews the newest file the whale made.
@@ -2309,7 +2309,7 @@ func (msgs Messages) LeafCloseRoutine() string {
 	return Catalog.Format(msgs.locale, "leafCloseRoutine", nil)
 }
 
-// LeafFiles says "Files"
+// LeafFiles says "Artifacts"
 // in the language the app shows.
 //
 // Title of the page with every file a whale made.
@@ -2317,7 +2317,7 @@ func LeafFiles() string {
 	return Catalog.Say("leafFiles", nil)
 }
 
-// LeafFiles says "Files"
+// LeafFiles says "Artifacts"
 // in the language of msgs.
 //
 // Title of the page with every file a whale made.
@@ -2325,7 +2325,7 @@ func (msgs Messages) LeafFiles() string {
 	return Catalog.Format(msgs.locale, "leafFiles", nil)
 }
 
-// LeafCloseFiles says "Close Files"
+// LeafCloseFiles says "Close Artifacts"
 // in the language the app shows.
 //
 // Tooltip of the close button.
@@ -2333,7 +2333,7 @@ func LeafCloseFiles() string {
 	return Catalog.Say("leafCloseFiles", nil)
 }
 
-// LeafCloseFiles says "Close Files"
+// LeafCloseFiles says "Close Artifacts"
 // in the language of msgs.
 //
 // Tooltip of the close button.
@@ -14951,7 +14951,7 @@ func (msgs Messages) RunCardOverlapped(when string) string {
 	return Catalog.Format(msgs.locale, "runCardOverlapped", map[string]any{"when": when})
 }
 
-// FilesHeading says "Files"
+// FilesHeading says "Artifacts"
 // in the language the app shows.
 //
 // Heading in the panel on the right, and VoiceOver name of the page.
@@ -14959,7 +14959,7 @@ func FilesHeading() string {
 	return Catalog.Say("filesHeading", nil)
 }
 
-// FilesHeading says "Files"
+// FilesHeading says "Artifacts"
 // in the language of msgs.
 //
 // Heading in the panel on the right, and VoiceOver name of the page.
@@ -15031,7 +15031,7 @@ func (msgs Messages) FilesEarlier() string {
 	return Catalog.Format(msgs.locale, "filesEarlier", nil)
 }
 
-// FilesSearch says "Search Files"
+// FilesSearch says "Search Artifacts"
 // in the language the app shows.
 //
 // Placeholder.
@@ -15039,7 +15039,7 @@ func FilesSearch() string {
 	return Catalog.Say("filesSearch", nil)
 }
 
-// FilesSearch says "Search Files"
+// FilesSearch says "Search Artifacts"
 // in the language of msgs.
 //
 // Placeholder.
@@ -19603,7 +19603,7 @@ func (msgs Messages) ReadRuns() string {
 	return Catalog.Format(msgs.locale, "readRuns", nil)
 }
 
-// ReadFiles says "the files"
+// ReadFiles says "the artifacts"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -19611,7 +19611,7 @@ func ReadFiles() string {
 	return Catalog.Say("readFiles", nil)
 }
 
-// ReadFiles says "the files"
+// ReadFiles says "the artifacts"
 // in the language of msgs.
 //
 // Goes into readFailed.
