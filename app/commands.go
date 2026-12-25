@@ -95,8 +95,8 @@ func (w *Window) Commands() []Group {
 			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: talking, Do: func() { w.thread().ToLatest() }},
 		}},
 		{MenuView, []Command{
-			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: w.left.Get, Do: w.toggleLeft},
-			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: func() bool { return talking() && !t().Empty() }, On: w.right.Get, Do: w.toggleRight},
+			{ID: "left", Icon: "sidebar.left", Title: "左栏", Key: key(ui.Cmd|ui.Alt, ui.KeyS), On: func() bool { return w.sides[0].open.Get() }, Do: w.toggleLeft},
+			{ID: "right", Icon: "sidebar.right", Title: "右栏", Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, On: func() bool { return w.sides[1].open.Get() }, Do: w.toggleRight},
 			{},
 			{ID: "bigger", Icon: "textformat.size.larger", Title: "放大字", Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
 			{ID: "smaller", Icon: "textformat.size.smaller", Title: "缩小字", Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},

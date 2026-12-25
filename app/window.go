@@ -39,6 +39,7 @@ type Window struct {
 	sides       [2]*panel        // 左栏、右栏
 	drags       [2]*ui.Signal[float32]
 	over        *ui.Signal[bool] // 窗口窄的时候，右栏临时盖在对话上
+	held        *ui.Signal[bool] // 胶囊正被按着
 	overLeft    *ui.Signal[bool]
 
 	stage   *chat.Stage
@@ -64,7 +65,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		items:  ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:   ui.NewSignal(sv.Health.Problem()),
 		left:   ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
-		over: ui.NewSignal(false), overLeft: ui.NewSignal(false),
+		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG),
 		naming: whales.NewNaming(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false),
 		drags: [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
@@ -131,8 +132,11 @@ func (w *Window) View() {
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(func() { w.center(left, right) })
-		w.corner()
-		right.draw(func() { w.over.Set(false) }, w.inspector)
+		right.draw(func() {
+			if !w.held.Peek() { // 按在胶囊上的交给胶囊，不然收起来又被它点开
+				w.over.Set(false)
+			}
+		}, w.inspector)
 		left.draw(func() { w.overLeft.Set(false) }, w.sidebar)
 	})
 	right.rehearse(w.whale.Get)
@@ -404,15 +408,7 @@ func (w *Window) bar(left, right *panel) {
 		})
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.capsule)
 		side(s.End, func() s.Attr {
-			// 右栏一收，右上角的按钮就在这一排上，一样给它让开。
-			out := theme.MD + theme.Tool + theme.Hair
-			switch {
-			case !w.hasMore():
-				out = theme.MD
-			case right.fits():
-				out = theme.MD + right.whole((1-max(right.at.Get(), 0))*(theme.Tool+theme.Hair))
-			}
-			return s.PaddingRight(out)
+			return s.PaddingRight(theme.MD)
 		}, func() {
 			ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
 				ui.Show(w.find.open, w.findBar, func() {
@@ -425,16 +421,8 @@ func (w *Window) bar(left, right *panel) {
 	})
 }
 
-// corner 是窗口右上角开关右栏的按钮。它钉在窗口上，栏滑进滑出它都不动，连点两下点的是同一处。
-func (w *Window) corner() {
-	ui.Show(w.hasMore, func() {
-		ui.Row().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Right(theme.MD), s.Height(theme.BarHeight), s.Align(s.Center), w.recede()).Children(func() {
-			kit.ToolButton("sidebar.right", "右栏", w.toggleRight)
-		})
-	})
-}
-
-// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。点它开关右栏。
+// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。右栏只从这里开关，开着时胶囊底色深一点。
+// 「等你处理」和还没说过话的鲸鱼没有右栏，胶囊就只是标题，按不动。
 func (w *Window) capsule() {
 	shape := func(el ui.Element) ui.Element {
 		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.LG, 0, theme.XS+1), s.Align(s.Center), s.Shrink(1), s.MinWidth(0))
@@ -442,32 +430,51 @@ func (w *Window) capsule() {
 	inside := func(fill func()) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), w.recede()).Children(fill)
 	}
-	ui.Show(func() bool { return w.at.Get() == 0 }, func() {
-		shape(ui.Row()).Children(func() {
-			inside(func() {
-				ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
-				ui.Text("等你处理").Style(theme.Strong, theme.OneLine).Role(ui.RoleHeading)
-			})
-		})
-	}, func() {
-		k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
-		b := shape(ui.ButtonBase().Label(func() string { return whales.Describe(k()) }).OnClick(w.toggleRight)).Style(kit.Tactile)
-		b.Children(func() {
-			inside(func() {
-				ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look} }, func(who whales.Whale) {
-					whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
-					ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
-					ui.Show(func() bool { return k().State != whales.Idle }, func() {
-						ui.Text(func() string { return doing(k()) }).Style(theme.Small, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
-							if k().State == whales.Waiting {
-								return s.TextColor(theme.Buoy)
-							}
-							return s.TextColor(theme.Secondary)
-						}))
-					})
+	open := w.sides[1].open
+	k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
+	who := func() {
+		inside(func() {
+			ui.DynamicOn(func() whales.Whale { return whales.Whale{ID: k().ID, Name: k().Name, Look: k().Look} }, func(who whales.Whale) {
+				whales.Face(who.Look, who.Name, func() whales.State { return k().State }, theme.FaceBar)
+				ui.Text(who.Name).Style(theme.Strong, theme.OneLine, s.Shrink(0))
+				ui.Show(func() bool { return k().State != whales.Idle }, func() {
+					ui.Text(func() string { return doing(k()) }).Style(theme.Small, theme.OneLine, s.MinWidth(0), s.Dynamic(func() s.Attr {
+						if k().State == whales.Waiting {
+							return s.TextColor(theme.Buoy)
+						}
+						return s.TextColor(theme.Secondary)
+					}))
 				})
 			})
 		})
+	}
+	verb := func() string {
+		if open.Get() {
+			return "收起详情"
+		}
+		return "显示详情"
+	}
+	ui.DynamicOn(func() [2]bool { return [2]bool{w.at.Get() == 0, w.hasMore()} }, func(on [2]bool) {
+		inbox, more := on[0], on[1]
+		switch {
+		case inbox:
+			shape(ui.Row()).Children(func() {
+				inside(func() {
+					ui.Box().Style(s.Size(theme.FaceBar), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox+".fill", theme.IconBar, theme.Text) })
+					ui.Text("等你处理").Style(theme.Strong, theme.OneLine).Role(ui.RoleHeading)
+				})
+			})
+		case !more:
+			shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return k().Name + "，" + doing(k()) }).Children(who)
+		default:
+			b := shape(ui.ButtonBase().Label(func() string { return k().Name + "，" + doing(k()) + "，" + verb() }).
+				Tooltip(func() string { return verb() + " " + ui.ShortcutText(ui.Cmd|ui.Alt, ui.KeyI) }).Expanded(open).
+				OnClick(w.toggleRight)).Style(kit.Tactile)
+			b.Children(func() {
+				kit.Sheen(b, w.held, open.Get)
+				who()
+			})
+		}
 	})
 }
 

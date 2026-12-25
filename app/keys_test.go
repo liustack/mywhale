@@ -21,7 +21,7 @@ import (
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule) {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Bounds.H == theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
 			return a.Name
 		}
 	}
@@ -588,6 +588,76 @@ func TestTextSizeKeepsYourPlace(t *testing.T) {
 }
 
 // 栏边上的线能拖，双击回到原来的宽，窗口再开还是你拖成的样子。对话始终留得下。
+// 右栏只从胶囊开关：点它、聚焦以后按空格和回车都行，念得出它此刻会做什么。
+func TestCapsuleOpensTheInspector(t *testing.T) {
+	d := open(t, setup{})
+	shown := func() bool { return d.HasText("催问邮件.md") }
+	click := func() {
+		t.Helper()
+		if err := d.Click(d.title(t)); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(time.Second)
+	}
+	if got := d.title(t); !strings.HasPrefix(got, "小鲸，") || !strings.HasSuffix(got, "收起详情") {
+		t.Errorf("右栏开着时胶囊念成 %q", got)
+	}
+	// 胶囊的底色：收着、开着、悬停、按下，一档比一档深。
+	mid := ui.Point{X: (theme.SidebarWidth + theme.WindowWidth - theme.InspectorWidth) / 2, Y: theme.BarHeight / 2}
+	ink := func() uint32 {
+		d.Advance(time.Second)
+		r, _, _, _ := d.Image().At(int(2*mid.X)+100, 20).RGBA() // 字上面的空处
+		return r
+	}
+	lit := ink()
+	d.MoveTo(mid)
+	over := ink()
+	d.PressButton(mid, 0, 1)
+	down := ink()
+	d.ReleaseButton(mid, 0)
+	d.MoveTo(ui.Point{X: mid.X, Y: 600})
+	if off := ink(); off <= lit || lit <= over || over <= down {
+		t.Errorf("底色应当一档比一档深：收着 %d，开着 %d，悬停 %d，按下 %d", off>>8, lit>>8, over>>8, down>>8)
+	}
+	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	click()
+	if got := d.title(t); shown() || !strings.HasSuffix(got, "显示详情") {
+		t.Errorf("点一下应当收起右栏，胶囊念成 %q", got)
+	}
+	for _, k := range []ui.Key{ui.KeySpace, ui.KeyEnter} {
+		was := shown()
+		d.press(0, k)
+		if shown() == was {
+			t.Errorf("聚焦在胶囊上按 %v 没有开关右栏", k)
+		}
+	}
+	for _, a := range d.AccessAll() {
+		if a.Name == "右栏" {
+			t.Errorf("还有别的开关：%v %q", a.Role, a.Name)
+		}
+	}
+
+	d = open(t, setup{w: theme.WindowMinWidth, h: 700})
+	click()
+	if !shown() {
+		t.Fatal("窄窗口里点胶囊，右栏应当盖上来")
+	}
+	at := ui.Point{X: 200, Y: theme.BarHeight / 2} // 胶囊露在外面的那一头
+	d.PressButton(at, 0, 1)
+	d.ReleaseButton(at, 0)
+	d.Advance(time.Second)
+	if shown() {
+		t.Error("再点胶囊应当收起，不是收起又点开")
+	}
+	click()
+	d.PressButton(ui.Point{X: 60, Y: 350}, 0, 1)
+	d.ReleaseButton(ui.Point{X: 60, Y: 350}, 0)
+	d.Advance(time.Second)
+	if shown() {
+		t.Error("点对话应当收起盖着的右栏")
+	}
+}
+
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
 		name        string

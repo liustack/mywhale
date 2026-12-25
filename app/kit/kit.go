@@ -99,6 +99,24 @@ func Glass(el ui.Element, radius float32) ui.Element {
 	return el.Style(s.Radius(radius), s.BorderWidth(theme.Thread), s.BorderColor(theme.GlassLine), s.Shadow(theme.Float)).Material(glass.Glass{Tint: theme.GlassInk})
 }
 
+// Sheen 是玻璃按钮的底色：悬停、按下、on 为真时各深一档。玻璃会盖掉按钮自己的底，所以垫一层在里面。
+// 放在按钮的 Children 里头一个，held 跟着按钮是不是正被按着。
+func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
+	over := ui.NewSignal(false)
+	b.OnHover(over.Set).OnPress(held.Set)
+	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound), ui.Animate(pressing), s.Background(func() s.Color {
+		switch lit := on(); {
+		case held.Get():
+			return theme.Pressed
+		case lit && over.Get():
+			return theme.Chosen
+		case lit || over.Get():
+			return theme.Hover
+		}
+		return s.Transparent
+	}))
+}
+
 // Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
 func Edge(solid func() float32, bottom bool) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))

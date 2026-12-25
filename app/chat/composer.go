@@ -198,6 +198,7 @@ func Latest(t *Thread) {
 		}).OnClick(t.ToLatest)
 		kit.Glass(b, theme.RadiusRound).Style(s.Height(theme.Pt(theme.Latest)), s.MinWidth(theme.Latest), s.Padding(0, theme.SM), s.Gap(theme.XS+1), kit.Tactile, kit.Arrive)
 		b.Children(func() {
+			kit.Sheen(b, ui.NewSignal(false), func() bool { return false })
 			ui.Show(func() bool { return t.News.Get() > 0 }, func() {
 				ui.Text(func() string { return strconv.Itoa(t.News.Get()) + " 条新的" }).Style(theme.Small, s.TextColor(theme.Text), theme.Figures)
 			})

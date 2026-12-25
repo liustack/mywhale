@@ -17,7 +17,7 @@ import (
 var (
 	ours   = []string{kit.Whale, kit.Whale + ".fill", kit.Task, kit.Memory, kit.Inbox, kit.Inbox + ".fill", kit.HandOut, kit.HandIn}
 	system = map[string][]string{
-		"按钮": {"plus", "sidebar.left", "sidebar.right", "magnifyingglass", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "xmark"},
+		"按钮": {"plus", "sidebar.left", "magnifyingglass", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "xmark"},
 		"概念": {kit.Routine, kit.Artifact, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "pencil", "pin", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
 		"结果": {"checkmark", "checkmark.circle.fill", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.triangle.fill", "exclamationmark.circle.fill", "eye.fill", "clock.badge.xmark.fill", "info.circle.fill", "wifi.slash", "creditcard.fill", "pin.fill"},
