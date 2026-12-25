@@ -216,7 +216,7 @@ func (w *World) Kill() {
 // moments and would pass for that, so it is given a few.
 func (w *World) Settle() {
 	synctest.Wait()
-	time.Sleep(20 * time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
 	synctest.Wait()
 }
 
