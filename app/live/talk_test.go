@@ -361,7 +361,7 @@ func TestPastedPictureIsKept(t *testing.T) {
 
 func TestSearchFindsWhatIsShown(t *testing.T) {
 	run(t, func(r *rig) {
-		a, b := r.NewWhale("小鲸", ""), r.NewWhale("译员", "")
+		a, b := r.NewWhale("小鲸", ""), r.NewWhale("练口语", "")
 		r.send(a, "周报发给谁")
 		r.Sleep(time.Second)
 		r.send(b, "周报翻成英文")

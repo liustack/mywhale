@@ -555,22 +555,22 @@ func TestNoSearchDoesNotHideNoNotices(t *testing.T) {
 // 交接在两边都看得见，回话回到问的那边。
 func TestHandoverShowsOnBothSides(t *testing.T) {
 	run(t, func(r *rig) {
-		one, two := r.NewWhale("小鲸", ""), r.NewWhale("账房", "")
+		one, two := r.NewWhale("小鲸", ""), r.NewWhale("每月对账", "")
 		a, b := r.watch(one, 100), r.watch(two, 100)
 		r.Dsh.Play(one, func(t *enginetest.Turn) {
 			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "对一下 12 月的账"})
-			t.Say("问了账房")
+			t.Say("问了每月对账")
 		})
 		r.Dsh.Play(two, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("对上了") })
 		r.send(one, "对账")
-		if got := a.lines(); !slices.Contains(got, "交接 小鲸→账房 open: 对一下 12 月的账") {
+		if got := a.lines(); !slices.Contains(got, "交接 小鲸→每月对账 open: 对一下 12 月的账") {
 			t.Errorf("问的那边是 %q", got)
 		}
 		r.Sleep(5 * time.Minute)
-		if got := a.lines(); !slices.Contains(got, "交接 小鲸→账房 done: 对一下 12 月的账") || !slices.Contains(got, "回话 账房→小鲸 done: 对上了") {
+		if got := a.lines(); !slices.Contains(got, "交接 小鲸→每月对账 done: 对一下 12 月的账") || !slices.Contains(got, "回话 每月对账→小鲸 done: 对上了") {
 			t.Errorf("回了以后，问的那边是 %q", got)
 		}
-		if got := b.lines(); !slices.Contains(got, "交接 小鲸→账房 done: 对一下 12 月的账") || !slices.Contains(got, "它: 对上了") {
+		if got := b.lines(); !slices.Contains(got, "交接 小鲸→每月对账 done: 对一下 12 月的账") || !slices.Contains(got, "它: 对上了") {
 			t.Errorf("干活的那边是 %q", got)
 		}
 		a.same(r, one)
@@ -586,7 +586,7 @@ func TestNothingNewWithoutYou(t *testing.T) {
 		r.must(err)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
-			t.Ours("whale_propose", map[string]any{"name": "账房", "duty": "管账", "message": "管账"})
+			t.Ours("whale_propose", map[string]any{"name": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
 		})
 		r.send(id, "整理")
 		items := r.sv.Pending.Items()
