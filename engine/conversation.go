@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,10 +40,10 @@ type conversation struct {
 	calling  func()    // cancels the call under way, nil for none
 	sending  *outgoing // the message in that call, if it is one
 	sent     outgoing  // the last one that was to begin a turn
-	awaiting string    // taken by dsh, but its turn has not begun
-	lastTurn string    // request of the latest turn that began
-	unsure   outgoing  // went wrong on its way, but dsh may have it
+	unread   []*unread // on their way or with dsh, and not read by the whale
+	awaiting string    // one of them whose turn is about to begin
 	turn     *turn
+	waking   func()    // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number
 	stopping *stopping
@@ -89,6 +90,15 @@ type outgoing struct {
 	news      string // what the whale is to be told in any case, if it cannot go out
 	folder    string // dsh has to know of it first
 	cause     cause
+}
+
+// unread is a message the whale has not read yet, as far as is known.
+type unread struct {
+	outgoing
+	told func() // records what it was told along the way
+	// adrift is for one that nobody is about to read. dsh may still have it and
+	// take it up with the next message.
+	adrift bool
 }
 
 // cause is what a turn goes back to, when that is not the user's last message.
@@ -169,6 +179,9 @@ func (c *conversation) next() {
 	if c.calling != nil || c.stopping != nil || c.round != nil || c.compacting || c.down {
 		return
 	}
+	if c.opening() {
+		return
+	}
 	resting := c.atRest()
 	if resting {
 		c.held = false
@@ -215,7 +228,7 @@ func (c *conversation) next() {
 		return
 	}
 	cause := ""
-	if resting && c.work == nil {
+	if resting && c.work == nil && c.waking == nil {
 		cause = c.roundDue()
 	}
 	if len(c.outbox) == 0 && cause == "" {
@@ -238,14 +251,49 @@ func (c *conversation) next() {
 
 // rest tells the keeper that dsh may be restarted as far as this whale goes.
 func (c *conversation) rest() {
-	if len(c.jobs) == 0 {
+	if len(c.jobs) == 0 && c.waking == nil {
 		c.e.keeper.leave(c.who())
+	}
+}
+
+// wakes is how long dsh may take to begin a turn over the end of a command.
+const wakes = 2 * time.Second
+
+// wake waits for the turn that dsh begins by itself when a command has ended,
+// so that nothing gets in between.
+func (c *conversation) wake() {
+	c.wokeUp()
+	c.waking = c.e.cfg.Clock.AfterFunc(wakes, func() {
+		c.post(func() {
+			if c.waking == nil {
+				return
+			}
+			c.waking = nil
+			if c.work != nil {
+				c.workRested()
+			}
+			c.next()
+		})
+	})
+}
+
+// wokeUp ends that wait.
+func (c *conversation) wokeUp() {
+	if c.waking != nil {
+		c.waking()
+		c.waking = nil
 	}
 }
 
 // cameUp follows every start of dsh, and the end of trying to.
 func (c *conversation) cameUp() {
 	c.down = false
+	if k := c.work; k != nil && k.over() && c.attached != 0 && !c.e.keeper.isUp(c.attached) {
+		// What was left of it went with the dsh before.
+		clear(c.jobs)
+		c.closeWork()
+		return
+	}
 	c.next()
 }
 
@@ -442,6 +490,9 @@ func (c *conversation) deliver() {
 		return
 	}
 	p.Session, p.RequestID, p.Mode = c.session.SessionID, o.request, Steer
+	u := &unread{outgoing: o, told: told}
+	c.forget(o.request)
+	c.unread = append(c.unread, u)
 	if c.atRest() {
 		p.Mode, c.awaiting, c.sent = Queue, o.request, o
 	} else if o.message != 0 {
@@ -461,15 +512,16 @@ func (c *conversation) deliver() {
 		return c.e.cfg.Harness.Send(ctx, p)
 	}, func(err error) {
 		c.sending = nil
-		// Its turn may have begun before the call came back, or although the
-		// call failed: then it was taken.
-		if err != nil && c.lastTurn != o.request {
+		if !slices.Contains(c.unread, u) {
+			return // it was read or dropped before the call came back
+		}
+		if err != nil {
+			c.forget(o.request)
 			if c.awaiting == o.request {
 				c.awaiting = ""
 			}
 			switch {
 			case c.stopping != nil:
-				c.unsure = o
 				if c.work == nil {
 					c.undelivered(o)
 				}
@@ -483,17 +535,114 @@ func (c *conversation) deliver() {
 				c.e.log(fmt.Errorf("engine: task %d: send: %w", c.work.id, err))
 				c.breakOffFor(Failure{Problem: Broken, Detail: err.Error()}, true)
 			default:
+				// Should dsh have it all the same, messageRead will say so.
 				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
-				c.unsure = o
 				c.undelivered(o)
 			}
 			return
 		}
-		told()
 		if o.message != 0 {
 			c.sendState(o.message, whale.StateSent)
 		}
+		c.expect()
 	})
+}
+
+// opening says that a turn is about to begin, or has begun and the whale has
+// not read what it is about. What is told in front of a message has to be on
+// record before the next one is written.
+func (c *conversation) opening() bool {
+	return c.awaiting != "" || slices.ContainsFunc(c.unread, func(u *unread) bool { return !u.adrift && u.request == c.sent.request })
+}
+
+// expect counts on dsh to begin a turn for a message that is left when none is
+// under way: one that a failed turn did not get to, or that came too late.
+func (c *conversation) expect() {
+	if c.turn != nil || c.awaiting != "" || c.stopping != nil {
+		return
+	}
+	if i := slices.IndexFunc(c.unread, func(u *unread) bool { return !u.adrift && (c.sending == nil || u.request != c.sending.request) }); i >= 0 {
+		c.awaiting, c.sent = c.unread[i].request, c.unread[i].outgoing
+	}
+}
+
+// forget takes a message off the unread ones and gives it, or nil.
+func (c *conversation) forget(request string) *unread {
+	i := slices.IndexFunc(c.unread, func(u *unread) bool { return u.request == request })
+	if i < 0 {
+		return nil
+	}
+	u := c.unread[i]
+	c.unread = slices.Delete(slices.Clone(c.unread), i, i+1)
+	return u
+}
+
+// messageRead notes that the whale has a message in front of it.
+func (c *conversation) messageRead(request string) {
+	if t := c.turn; t != nil && t.final && request != t.request {
+		// What it says from here on is about this message.
+		t.answer = cmp.Or(t.answer, t.said)
+	}
+	if u := c.forget(request); u != nil {
+		u.told()
+	}
+	if id := messageOf(request); id != 0 {
+		// It got through, whatever was thought of it before.
+		c.outbox = slices.DeleteFunc(c.outbox, func(o outgoing) bool { return o.message == id })
+		m, err := c.e.whales.Message(c.e.ctx, id)
+		if err != nil {
+			c.check(err)
+			return
+		}
+		if m.State == whale.StateFailed {
+			c.check(c.e.whales.SetSendState(c.e.ctx, id, whale.StateSending))
+		}
+		if m.State != whale.StateSent {
+			c.sendState(id, whale.StateSent)
+		}
+	}
+	c.next()
+}
+
+// messageDropped gives back what the whale will not read. The user can send it
+// again.
+func (c *conversation) messageDropped(w MessageDropped) {
+	if c.awaiting == w.RequestID {
+		c.awaiting = ""
+	}
+	u := c.forget(w.RequestID)
+	switch {
+	case u != nil:
+		c.undelivered(u.outgoing)
+	case messageOf(w.RequestID) != 0:
+		c.undelivered(userMessage(messageOf(w.RequestID))) // of an earlier process
+	}
+	if c.stopping != nil {
+		c.settleStop()
+		return
+	}
+	if c.round != nil && c.round.request == w.RequestID {
+		c.endRound(false)
+	} else if u != nil {
+		c.e.log(fmt.Errorf("engine: whale %d: %s was not read: %s", c.whale, w.RequestID, w.Detail))
+		if c.work != nil {
+			c.breakOffFor(Failure{Problem: Broken, Detail: w.Detail}, false)
+		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 {
+			c.cutShort = true
+			c.notice(Notice{Kind: NoticeCutOff}, "")
+		}
+	}
+	c.expect()
+	c.next()
+}
+
+// messageOf is the message of the user behind a request, or 0.
+func messageOf(request string) int64 {
+	var id int64
+	if _, err := fmt.Sscanf(request, "message-%d", &id); err != nil {
+		return 0
+	}
+	return id
 }
 
 // compose writes what goes to dsh for a message. told records what it was told
@@ -639,6 +788,9 @@ func (c *conversation) undelivered(o outgoing) {
 }
 
 func (c *conversation) sendState(id int64, s whale.State) {
+	if m, err := c.e.whales.Message(c.e.ctx, id); err == nil && m.State == s {
+		return
+	}
 	c.check(c.e.whales.SetSendState(c.e.ctx, id, s))
 	c.changed(id)
 }

@@ -30,13 +30,15 @@ type Harness interface {
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
-	// Send hands over a message and returns once dsh has taken it. The same
-	// RequestID again is taken without a second message.
+	// Send hands over a message and returns once dsh has taken it. That the
+	// whale got to read it is another matter: MessageRead or MessageDropped
+	// says. The same RequestID again is taken without a second message.
 	Send(ctx context.Context, p Prompt) error
 	// Stop ends the turn under way and every background command of the
-	// session, and sees to it that dsh does not begin a turn over their end.
-	// It returns once they are gone, after the signals saying so, or gives the
-	// names of what it could not end.
+	// session, and throws away the messages the whale has not read. It returns
+	// once all of it is gone, after the signals saying so, or gives the names
+	// of the commands it could not end. dsh may begin a turn over the end of a
+	// command, which Stop ends as well.
 	Stop(ctx context.Context, session string) (left []string, err error)
 	// Compact returns once the session is compacted. Nothing to compact is
 	// not an error.
@@ -93,8 +95,12 @@ type Mode string
 const (
 	// Queue starts a turn, after the one under way if there is one.
 	Queue Mode = "queue"
-	// Steer is read at the next step of the turn under way. With none, or
-	// when it comes after the last step, it starts one. It is never lost.
+	// Steer is read at the next step of the turn under way. After the last
+	// step the turn goes on for one more, so that it can have two answers. With
+	// no turn under way it starts one.
+	//
+	// A turn that fails leaves behind what it has not read. That is handed over
+	// again and gets a turn of its own.
 	Steer Mode = "steer"
 )
 
@@ -128,6 +134,13 @@ type (
 	// TurnStarted opens a turn. RequestID is the message it answers, empty
 	// when dsh began it by itself, say because a background command ended.
 	TurnStarted struct{ RequestID string }
+	// MessageRead says that the whale has a message in front of it now. It
+	// comes for each one, right after TurnStarted for those that began the turn
+	// and in the middle of a turn for the others.
+	MessageRead struct{ RequestID string }
+	// MessageDropped says that the whale will not read a message that dsh had
+	// taken: Stop threw it away, or dsh did not get to it.
+	MessageDropped struct{ RequestID, Detail string }
 	// TextGrew is more of the reply.
 	TextGrew struct{ Text string }
 	// TextSettled gives the whole reply of a step once it is written. It
@@ -227,6 +240,8 @@ type Failure struct {
 }
 
 func (TurnStarted) what()       {}
+func (MessageRead) what()       {}
+func (MessageDropped) what()    {}
 func (TextGrew) what()          {}
 func (TextSettled) what()       {}
 func (TextDropped) what()       {}

@@ -38,7 +38,6 @@ type session struct {
 	calls  map[string]bool // told of in this turn
 	jobs   map[string]bool // told of and still running
 	early  []dsh.Event     // came before the call they are about
-	lost   []engine.What   // to tell when the turn is over
 }
 
 // message is one the whale has not read, as far as is known.
@@ -134,17 +133,35 @@ func (s *session) stop(ctx context.Context) (left []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	s.unread = nil
-	dead := s.dead
-	s.mu.Unlock()
 	for _, j := range report.Running {
 		left = append(left, j.Label)
 	}
+	s.mu.Lock()
+	dead := s.dead
+	s.mu.Unlock()
 	if dead != nil {
 		return left, nil // its last signals are out
 	}
-	return left, s.dsh.Sync(ctx)
+	if err := s.dsh.Sync(ctx); err != nil {
+		return left, err
+	}
+	s.mu.Lock()
+	var dropped []string
+	for _, m := range s.unread {
+		dropped = append(dropped, m.prompt.RequestID)
+	}
+	s.unread = nil
+	s.mu.Unlock()
+	for _, wire := range report.Queued {
+		// Those of a process before this one are only known to dsh.
+		if id := ours(wire); !slices.Contains(dropped, id) {
+			dropped = append(dropped, id)
+		}
+	}
+	for _, id := range dropped {
+		s.drop(id, "it was stopped before the whale got to read it")
+	}
+	return left, nil
 }
 
 // handAgain gives dsh the messages once more that a failed turn left unread.
@@ -155,53 +172,49 @@ func (s *session) handAgain() {
 	s.mu.Lock()
 	s.redo = cancel
 	s.mu.Unlock()
-	if s.acquire(ctx) != nil {
-		return
+	err := s.acquire(ctx)
+	if err == nil {
+		defer s.release()
 	}
-	defer s.release()
 	s.mu.Lock()
 	left := slices.Clone(s.unread)
 	s.mu.Unlock()
-	for _, m := range left {
-		err := s.dsh.Withdraw(ctx, m.wire)
-		if errors.Is(err, dsh.ErrNotQueued) {
+	// All of them are taken back first. Any new message sets dsh going, and
+	// those still in its queue would overtake the ones before them.
+	why := make([]error, len(left))
+	for i, m := range left {
+		if why[i] = err; err == nil {
+			why[i] = s.dsh.Withdraw(ctx, m.wire)
+		}
+	}
+	for i, m := range left {
+		err := why[i]
+		switch {
+		case errors.Is(err, dsh.ErrNotQueued):
 			s.hasRead(m.wire) // it was, or dsh never got it
 			continue
-		}
-		if err != nil {
-			return // still in the queue of dsh
-		}
-		if m.redone {
+		case err != nil: // it stays in the queue of dsh
+		case m.redone:
 			err = errors.New("dsh did not let the whale read the message")
-		} else {
+		default:
 			m.redone = true
 			err = s.hand(ctx, m)
 		}
-		if err != nil && !errors.Is(err, context.Canceled) && s.r.client.Err() == nil {
+		if errors.Is(ctx.Err(), context.Canceled) || s.r.client.Err() != nil {
+			return // Stop sees to the rest, or nobody can
+		}
+		if err != nil {
 			s.hasRead(m.wire)
-			s.report(m.prompt.RequestID, err)
+			s.drop(m.prompt.RequestID, err.Error())
 		}
 	}
 }
 
-// report says that a message came to nothing, as a turn that failed: nobody
-// else would tell the user.
-func (s *session) report(requestID string, err error) {
+// drop says that a message came to nothing: nobody else would tell the user.
+func (s *session) drop(requestID, why string) {
 	s.saying.Lock()
 	defer s.saying.Unlock()
-	s.lost = append(s.lost,
-		engine.TurnStarted{RequestID: requestID},
-		engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.ModelError, Detail: err.Error()}})
-	if !s.open {
-		s.tellLost()
-	}
-}
-
-func (s *session) tellLost() {
-	for _, w := range s.lost {
-		s.tell(w)
-	}
-	s.lost = nil
+	s.tell(engine.MessageDropped{RequestID: requestID, Detail: why})
 }
 
 func (s *session) tell(w engine.What) { s.r.tell(s.id, w) }
@@ -232,14 +245,14 @@ func (s *session) ended(err error) {
 	waiting := s.unread
 	s.unread = nil
 	s.mu.Unlock()
-	if !s.open && len(waiting) > 0 {
-		s.start(waiting[len(waiting)-1].prompt.RequestID)
-	}
 	if s.open {
 		s.tell(engine.TurnEnded{End: engine.EndFailed, Failure: &engine.Failure{Problem: engine.Broken, Detail: err.Error()}})
 	}
 	for id := range s.jobs {
 		s.tell(engine.JobEnded{JobID: id})
+	}
+	for _, m := range waiting {
+		s.tell(engine.MessageDropped{RequestID: m.prompt.RequestID, Detail: err.Error()})
 	}
 }
 
@@ -286,6 +299,7 @@ func (s *session) handle(e dsh.Event) {
 		return
 	case dsh.PromptTaken:
 		s.hasRead(e.RequestID)
+		s.tell(engine.MessageRead{RequestID: ours(e.RequestID)})
 		return
 	case dsh.RequestWithdrawn:
 		s.early = slices.DeleteFunc(s.early, func(o dsh.Event) bool {
@@ -341,7 +355,6 @@ func (s *session) handle(e dsh.Event) {
 		s.open = false
 		end := outcome(e)
 		s.tell(end)
-		s.tellLost()
 		if end.End == engine.EndFailed {
 			s.r.readers.Go(s.handAgain)
 		}

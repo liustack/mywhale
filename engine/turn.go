@@ -22,6 +22,8 @@ type turn struct {
 	hidden   bool // a round of tidying up
 	cause    cause
 	said     string // the last reply in it
+	final    bool   // nothing was done after that reply
+	answer   string // the last reply before another message was read, if final
 	why      string // it was put an end to, for whoever waits for an answer
 	reply    *reply
 	calls    map[string]*call
@@ -32,7 +34,8 @@ type turn struct {
 type reply struct {
 	id     int64
 	text   string
-	saving bool // a save is due
+	taken  string // back by dsh, to be written over by the next try
+	saving bool   // a save is due
 }
 
 type call struct {
@@ -86,6 +89,12 @@ func (c *conversation) handle(session string, what What) {
 	case TurnStarted:
 		c.turnStarted(w)
 		return
+	case MessageRead:
+		c.messageRead(w.RequestID)
+		return
+	case MessageDropped:
+		c.messageDropped(w)
+		return
 	case Used:
 		c.used(w)
 		return
@@ -109,6 +118,9 @@ func (c *conversation) handle(session string, what What) {
 		return
 	case JobEnded:
 		delete(c.jobs, w.JobID)
+		if c.turn == nil && c.stopping == nil {
+			c.wake()
+		}
 		c.settleStop()
 		if c.work != nil {
 			c.workRested()
@@ -154,23 +166,15 @@ func (c *conversation) turnStarted(w TurnStarted) {
 		t.hidden = true
 	}
 	c.turn = t
+	c.wokeUp()
 	c.e.keeper.hold(c.who())
 	if w.RequestID != "" {
 		if w.RequestID == c.sent.request {
 			t.cause = c.sent.cause
 			t.attended = !c.sent.unwatched
 		}
-		c.lastTurn = w.RequestID
 		if c.awaiting == w.RequestID {
 			c.awaiting = ""
-		}
-		if o := c.unsure; o.request == w.RequestID && o.message != 0 {
-			// It got through after all. Retried or not, it is not lost.
-			c.unsure = outgoing{}
-			if m, err := c.e.whales.Message(c.e.ctx, o.message); err == nil && m.State == whale.StateFailed {
-				c.check(c.e.whales.SetSendState(c.e.ctx, o.message, whale.StateSending))
-				c.sendState(o.message, whale.StateSent)
-			}
 		}
 	}
 	// After a stop only the user sets the whale going again. dsh may still
@@ -231,7 +235,7 @@ func (c *conversation) textDropped(t *turn) {
 	}
 	if r := t.reply; r != nil {
 		// The line stays and is written over by the next try.
-		r.text = ""
+		r.taken, r.text = cmp.Or(r.text, r.taken), ""
 		c.e.live.set(r.id, "")
 		c.changed(r.id)
 	}
@@ -259,8 +263,11 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 		return
 	}
 	t.reply = nil
+	if state == whale.StateStopped {
+		r.text = cmp.Or(r.text, r.taken) // no other try came, and the user has seen it
+	}
 	if r.text != "" {
-		t.said = r.text
+		t.said, t.final = r.text, state == whale.StateDone
 		if c.work != nil {
 			c.work.last = r.text
 		}
@@ -274,6 +281,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args))}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
+	defer func() { t.final = false }()
 	if t.hidden {
 		// What it says before it is done with its tools is not the note.
 		c.round.text = ""
@@ -354,6 +362,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	if s := c.stopping; s != nil {
 		s.ended = append(s.ended, t)
 	}
+	c.expect()
 	if c.work != nil {
 		if c.stopping != nil {
 			c.settleStop()
@@ -385,7 +394,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		case EndStopped:
 			t.why = cmp.Or(t.why, "它被叫停了")
 		}
-		c.served(id, t.said, t.why)
+		c.served(id, cmp.Or(t.answer, t.said), t.why)
 	}
 	if c.stopping != nil {
 		c.settleStop()
@@ -487,6 +496,8 @@ func (c *conversation) wentDown() {
 		c.closeTurn(t, whale.StateStopped)
 	}
 	c.awaiting = ""
+	c.wokeUp()
+	c.letDrift()
 	c.showMemories()
 	hidden := c.round != nil
 	left := c.jobNames()

@@ -147,7 +147,7 @@ func (c *conversation) at() chatAt {
 		return atAsking
 	case c.round != nil || c.compacting:
 		return atTidying
-	case !c.atRest() || c.sending != nil || len(c.outbox) > 0 && !c.e.health.has(NoMemory, c.whale):
+	case !c.atRest() || c.waking != nil || c.sending != nil || len(c.outbox) > 0 && !c.e.health.has(NoMemory, c.whale):
 		return atAnswering
 	case len(c.jobs) > 0:
 		return atCommands

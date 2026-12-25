@@ -36,7 +36,7 @@ func (e *Engine) Stop(ctx context.Context, whaleID int64) error {
 func (c *conversation) stop() {
 	c.withdraw()
 	c.quiet = true
-	if c.atRest() && c.sending == nil && len(c.jobs) == 0 {
+	if c.atRest() && c.waking == nil && c.sending == nil && len(c.jobs) == 0 {
 		return
 	}
 	if c.stopping == nil {
@@ -85,7 +85,7 @@ func (c *conversation) settleStop() {
 	if s == nil || !s.returned {
 		return
 	}
-	if s.err == nil && len(s.left) == 0 && !s.waited && (c.turn != nil || len(c.jobs) > 0) {
+	if s.err == nil && len(s.left) == 0 && !s.waited && (c.turn != nil || len(c.jobs) > 0 || c.unreadLeft()) {
 		if !s.waiting {
 			s.waiting = true
 			c.e.cfg.Clock.AfterFunc(c.e.cfg.StopGrace, func() {
@@ -102,10 +102,37 @@ func (c *conversation) settleStop() {
 	c.endStop(s)
 }
 
+func (c *conversation) unreadLeft() bool {
+	return slices.ContainsFunc(c.unread, func(u *unread) bool { return !u.adrift })
+}
+
+// giveBack ends the wait for the whale to read what dsh has.
+func (c *conversation) giveBack() {
+	all := c.unread
+	c.unread = nil
+	for _, u := range all {
+		c.undelivered(u.outgoing)
+	}
+}
+
+// letDrift stops counting on dsh for the messages it has.
+func (c *conversation) letDrift() {
+	for _, u := range c.unread {
+		u.adrift = true
+	}
+}
+
 func (c *conversation) endStop(s *stopping) {
 	defer c.publish()
 	c.stopping = nil
 	c.awaiting = ""
+	c.wokeUp()
+	if s.err == nil {
+		// Stop throws them away. Had dsh not said so, this errs on the safe
+		// side: the user can send them again.
+		c.giveBack()
+	}
+	c.letDrift()
 	left := slices.Concat(s.left, c.jobNames())
 	slices.Sort(left)
 	left = slices.Compact(left)

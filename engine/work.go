@@ -79,7 +79,11 @@ func (k *work) over() bool {
 }
 
 // atWork says whether anything may still go on for the task.
-func (k *work) atWork() bool { return !k.over() && k.phase != task.Interrupted }
+func (k *work) atWork() bool { return atWork(k.phase) }
+
+func atWork(p task.Phase) bool {
+	return p == task.Running || p == task.AwaitingApproval || p == task.AwaitingAnswer
+}
 
 const (
 	// jobPatience is how long a task may wait for a command it left running
@@ -511,7 +515,7 @@ func (c *conversation) dismissWork() {
 
 // still says that nothing of the session runs or is about to.
 func (c *conversation) still() bool {
-	return c.atRest() && c.calling == nil && len(c.jobs) == 0 && !c.work.stray
+	return c.atRest() && c.waking == nil && c.calling == nil && len(c.jobs) == 0 && !c.work.stray
 }
 
 // breakOff ends a task early. It counts as ended once dsh and its signals
@@ -561,8 +565,10 @@ func (c *conversation) workStopped(s *stopping, left []string) {
 	c.inChat(func(main *conversation) { main.notice(n, "") })
 	k.left, k.stray = left, len(left) > len(c.jobNames())
 	if k.over() {
-		// The result stands. That something is left of it has been told.
-		c.closeWork()
+		// The result stands, and that something is left of it has been told.
+		// This stays to put down the turn that dsh begins when that ends, but
+		// keeps nobody from restarting dsh.
+		c.e.keeper.leave(c.who())
 	}
 }
 

@@ -480,7 +480,13 @@ func TestSteeredMessageIsReadInTheTurn(t *testing.T) {
 	<-reached
 	f.send(id, "message-2", engine.Steer)
 	close(release)
-	until[engine.TurnEnded](f.ear)
+	_, all := until[engine.TurnEnded](f.ear)
+	if r := only[engine.MessageRead](all); !slices.Equal(r, []engine.MessageRead{{RequestID: "message-1"}, {RequestID: "message-2"}}) {
+		t.Errorf("read = %+v", r)
+	}
+	if _, ok := all[1].(engine.MessageRead); !ok {
+		t.Errorf("signals = %s, want the first message read at once", kinds(all))
+	}
 	f.h.Stop(testContext(t), id) // waits for signals that lag
 	if rest := f.ear.rest(); len(rest) != 0 {
 		t.Errorf("after the turn: %s", kinds(rest))
@@ -534,6 +540,54 @@ func TestMessageUnreadInAFailedTurnGetsItsOwn(t *testing.T) {
 	}
 }
 
+func TestMessageNoTurnGetsToIsDropped(t *testing.T) {
+	srv := dshtest.New(t)
+	reached, release := make(chan struct{}, 2), make(chan struct{})
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		reached <- struct{}{}
+		turn.Hold(release)
+		turn.Fail("INVALID_REQUEST", "no", 400)
+	})
+	f := up(t, srv, "whale-1")
+	id := f.session("whale-1")
+	f.send(id, "message-1", engine.Queue)
+	<-reached
+	f.send(id, "message-2", engine.Queue)
+	f.send(id, "message-3", engine.Queue)
+	release <- struct{}{}
+	<-reached
+	for len(srv.Prompts()) < 5 {
+		time.Sleep(time.Millisecond)
+	}
+	// Both were handed over again. The second one fails as well.
+	release <- struct{}{}
+	d, all := until[engine.MessageDropped](f.ear)
+	if d.RequestID != "message-3" || d.Detail == "" || len(only[engine.TurnEnded](all)) != 2 {
+		t.Errorf("dropped = %+v after %s", d, kinds(all))
+	}
+}
+
+func TestStopDropsWhatACrashLeft(t *testing.T) {
+	srv := dshtest.New(t)
+	reached := make(chan struct{}, 1)
+	srv.OnPrompt(func(turn *dshtest.Turn) { reached <- struct{}{}; turn.Hold(nil) })
+	f := up(t, srv, "whale-1")
+	id := f.session("whale-1")
+	f.send(id, "message-1", engine.Queue)
+	<-reached
+	f.send(id, "message-2", engine.Queue)
+	srv.Crash()
+	until[engine.Gone](f.ear)
+	f.start()
+	if err := f.h.ResumeSession(testContext(t), id, "whale-1", f.dir("whale-1")); err != nil {
+		t.Fatal(err)
+	}
+	f.stop(id)
+	if d, _ := until[engine.MessageDropped](f.ear); d.RequestID != "message-2" {
+		t.Errorf("dropped = %+v, want message-2", d)
+	}
+}
+
 func TestStopEndsEverything(t *testing.T) {
 	srv := dshtest.New(t)
 	busy := make(chan struct{})
@@ -556,14 +610,17 @@ func TestStopEndsEverything(t *testing.T) {
 	if srv.Running(id) {
 		t.Error("something still runs")
 	}
-	// All of it has been told before Stop came back.
-	all := f.ear.rest()
+	// All of it has been told before Stop came back, this last.
+	_, all := until[engine.MessageDropped](f.ear)
 	started, ended := only[engine.JobStarted](all), only[engine.JobEnded](all)
 	if len(started) != 1 || started[0].Label != "npm run dev" || len(ended) != 1 || ended[0].JobID != started[0].JobID {
 		t.Errorf("jobs started %+v, ended %+v", started, ended)
 	}
 	if ends := only[engine.TurnEnded](all); len(ends) == 0 || ends[0].End != engine.EndStopped {
 		t.Errorf("ends = %+v", ends)
+	}
+	if d := only[engine.MessageDropped](all); len(d) != 1 || d[0].RequestID != "message-2" {
+		t.Errorf("dropped = %+v, want message-2", d)
 	}
 	time.Sleep(200 * time.Millisecond)
 	if more := f.ear.rest(); len(more) != 0 {
@@ -723,7 +780,7 @@ func TestDecisionIsAskedForInPlace(t *testing.T) {
 	f.ear = listen(t, f.h)
 	until[engine.TurnEnded](f.ear)
 	ask, all := until[engine.ApprovalAsked](f.ear)
-	if got := kinds(all); got != "TurnStarted Used ToolStarted ApprovalAsked" {
+	if got := kinds(all); got != "TurnStarted MessageRead Used ToolStarted ApprovalAsked" {
 		t.Errorf("signals = %s", got)
 	}
 	if err := f.h.Decide(testContext(t), ask.AskID, true); err != nil {

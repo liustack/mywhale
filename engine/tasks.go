@@ -283,7 +283,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	err = main.call(ctx, func() error {
 		running := 0
 		for _, w := range b.e.workers(c.WhaleID) {
-			if s, ok := b.e.workStates.Load(w.work.id); !ok || s.(workState).phase != task.Interrupted {
+			if s, ok := b.e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
 				running++
 			}
 		}

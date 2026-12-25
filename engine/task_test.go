@@ -199,8 +199,8 @@ func TestATaskWaitsForACommandItLeftRunning(t *testing.T) {
 		k := w.StartTask(id, "编译", func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("等它编完") })
 		w.Sleep(10 * time.Minute)
 		phase(t, w, k.ID, engine.TaskRunning)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("编好了") })
 		end()
-		w.Dsh.BeginTask(id, func(t *enginetest.Turn) { t.Done("编好了") })
 		w.Settle()
 		phase(t, w, k.ID, engine.TaskClaimed)
 	})
@@ -555,6 +555,46 @@ func TestStoppingATask(t *testing.T) {
 	})
 }
 
+// dsh sets the model going again when a command ends, also long after the task
+// that began it.
+func TestACommandThatOutlivesItsTaskDoesNotSetItGoingAgain(t *testing.T) {
+	for name, stop := range map[string]bool{"stopped": true, "finished": false} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"serve"} })
+				var end func()
+				k := w.StartTask(id, "预览", func(t *enginetest.Turn) {
+					end = t.Job("serve")
+					if stop {
+						t.Hang()
+					}
+					t.Done("好了")
+				})
+				if stop {
+					w.Must(w.StopTask(ctx, k.ID))
+				}
+				w.Sleep(time.Minute)
+				w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves, f.TurnLags = nil, time.Second })
+				went := false
+				w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Pause(time.Second); t.Use("bash", `{"command":"rm x"}`, ""); went = true })
+				end()
+				w.Settle()
+				if stop {
+					phase(t, w, k.ID, engine.TaskRunning) // not before that is over
+				}
+				w.Sleep(time.Minute)
+				if went {
+					t.Error("it went on")
+				}
+				if stop {
+					phase(t, w, k.ID, engine.TaskStopped)
+				}
+			})
+		})
+	}
+}
+
 // It must never happen that something runs on and shows as stopped.
 func TestATaskThatDoesNotStopIsNotCalledStopped(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
@@ -571,7 +611,7 @@ func TestATaskThatDoesNotStopIsNotCalledStopped(t *testing.T) {
 		contains(t, "conversation", chat(w, id), "没停干净，还在跑：rsync")
 		lacks(t, "conversation", chat(w, id), "已停")
 		end()
-		w.Settle()
+		w.Sleep(time.Minute)
 		phase(t, w, k.ID, engine.TaskStopped)
 	})
 }

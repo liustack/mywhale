@@ -123,6 +123,7 @@ func (c *conversation) startRound(cause string) {
 			}
 		})
 	})
+	c.sent = outgoing{request: r.request}
 	prompt := Prompt{Session: c.session.SessionID, RequestID: r.request, Mode: Queue, Text: TidyText}
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, prompt)
@@ -218,6 +219,8 @@ func (c *conversation) renewed() {
 func (c *conversation) endSession(reason string) {
 	c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, reason, ""))
 	c.e.sessions.close(c.session.SessionID)
+	c.awaiting = ""
+	c.giveBack()
 	c.session, c.attached = nil, 0
 	c.renew, c.full, c.fullAt, c.compacted, c.aftermath = "", false, 0, false, false
 	c.errors, c.tidyFails, c.toldPersona = 0, 0, ""
