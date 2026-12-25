@@ -44,6 +44,10 @@ func (s *Store) budget(owner int64) int {
 
 // Write saves what a whale asks to remember. The origin, and with it whether
 // the memory may be resident, is decided from the evidence.
+//
+// The same words are kept once. A draft that says more than the memory there
+// is, as the user now said it, or it is to be resident, or it replaces another
+// one, takes its place. Any other writes nothing.
 func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) {
 	if d.WhaleID != Profile && d.WhaleID != e.Speaker {
 		return Result{}, ErrNotYours
@@ -75,29 +79,51 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 		}
 	}
 	err := s.change(ctx, e.Speaker, func(t *txn) error {
+		same, err := t.same(m)
+		if err != nil {
+			return err
+		}
+		var old []Memory
 		if d.Replaces != 0 {
-			old, err := t.live(d.Replaces)
+			named, err := t.live(d.Replaces)
 			if err != nil {
 				return err
 			}
-			switch {
-			case old.WhaleID != m.WhaleID:
+			if named.WhaleID != m.WhaleID {
 				return ErrOtherOwner
-			case e.ExternalSeen && trusted(old):
-				return ErrExternalSeen
-			case old.Resident && res.Demoted == DemotedUnconfirmed:
-				return ErrUnconfirmed
 			}
+			old = append(old, named)
+			same = slices.DeleteFunc(same, func(s Memory) bool { return s.ID == named.ID })
+		} else if i := slices.IndexFunc(same, func(s Memory) bool { return !stronger(m, s) }); i >= 0 {
+			res.Memory, res.Known = same[i], true
+			return nil
+		}
+		for _, o := range append(old, same...) {
+			if e.ExternalSeen && trusted(o) {
+				return &ReplaceError{o.ID, ErrExternalSeen}
+			}
+			if o.Resident && !d.NotResident {
+				if m.Origin != FromUser {
+					return &ReplaceError{o.ID, ErrUnconfirmed}
+				}
+				m.Resident = true
+			}
+			res.Replaced = append(res.Replaced, o.ID)
 		}
 		t.by, t.task = e.Speaker, e.Task
-		var err error
-		res.Memory, err = t.add(m, d.Replaces)
+		res.Memory, err = t.add(m, res.Replaced...)
 		return err
 	})
 	if err != nil {
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// stronger says whether m says more than old, which has the same words. A guess
+// is no better than what a page said: it may well come from there.
+func stronger(m, old Memory) bool {
+	return m.Origin == FromUser && !trusted(old) || m.Resident && !old.Resident
 }
 
 // WriteByUser saves what the user typed into the interface. It is the user's
@@ -117,8 +143,12 @@ func (s *Store) WriteByUser(ctx context.Context, d UserDraft) (Memory, error) {
 				return ErrOtherOwner
 			}
 		}
+		var replaces []int64
+		if d.Replaces != 0 {
+			replaces = []int64{d.Replaces}
+		}
 		var err error
-		m, err = t.add(m, d.Replaces)
+		m, err = t.add(m, replaces...)
 		return err
 	})
 	if err != nil {
@@ -327,6 +357,16 @@ func (t *txn) live(id int64) (Memory, error) {
 	return m, nil
 }
 
+// same returns the memories of the owner of m that say the very same, whatever
+// the spaces between the words.
+func (t *txn) same(m Memory) ([]Memory, error) {
+	all, err := list(t.ctx, t.tx, `WHERE whale_id = ? AND `+active+` ORDER BY id`, m.WhaleID)
+	words := strings.Fields(m.Content)
+	return slices.DeleteFunc(all, func(o Memory) bool {
+		return !slices.Equal(strings.Fields(o.Content), words)
+	}), err
+}
+
 // touch notes what an owner used before this write changes it.
 func (t *txn) touch(owner int64) error {
 	if _, ok := t.used[owner]; ok {
@@ -337,8 +377,8 @@ func (t *txn) touch(owner int64) error {
 	return err
 }
 
-// add inserts m and, when replaces is not 0, retires that memory.
-func (t *txn) add(m Memory, replaces int64) (Memory, error) {
+// add inserts m and retires the memories it replaces.
+func (t *txn) add(m Memory, replaces ...int64) (Memory, error) {
 	if strings.TrimSpace(m.Content) == "" {
 		return m, ErrEmptyContent
 	}
@@ -367,16 +407,18 @@ func (t *txn) add(m Memory, replaces int64) (Memory, error) {
 	if err := t.log("add", nil, m); err != nil {
 		return m, err
 	}
-	if replaces == 0 {
-		return m, nil
+	for _, id := range replaces {
+		old, err := get(t.ctx, t.tx, id)
+		if err != nil {
+			return m, err
+		}
+		next := old
+		next.SupersededBy = m.ID
+		if err := t.save("supersede", old, next); err != nil {
+			return m, err
+		}
 	}
-	old, err := get(t.ctx, t.tx, replaces)
-	if err != nil {
-		return m, err
-	}
-	next := old
-	next.SupersededBy = m.ID
-	return m, t.save("supersede", old, next)
+	return m, nil
 }
 
 // save writes what may change of a memory and logs it. Saving a memory as it

@@ -36,18 +36,30 @@ func TestMemoryWrite(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(1)
 	e.fake.written = tools.MemoryResult{Memory: tools.Memory{ID: 13, Kind: "correction", Origin: "external"},
-		NotResident: "this turn read outside content", Replaced: 5}
+		NotResident: "this turn read outside content", Replaced: []int64{5}}
 	e.ok(s, "memory_write", args{
 		"kind": "correction", "content": "Use metric units", "quote": "用公制", "about_user": true,
 		"resident": true, "importance": 5, "replaces": 5, "task_id": 4,
 	}, "WriteMemory", tools.Caller{WhaleID: 1, TaskID: 4}, tools.MemoryDraft{
 		Kind: "correction", Content: "Use metric units", Quote: "用公制", AboutUser: true,
-		Resident: true, Importance: 5, Replaces: 5,
+		Resident: ptr(true), Importance: 5, Replaces: 5,
 	}, "Saved #13: correction, from outside content, not resident because this turn read outside content. It replaces #5.")
 	e.fake.written = tools.MemoryResult{Memory: tools.Memory{ID: 14, Kind: "fact", Origin: "user", Resident: true, Profile: true}}
 	e.ok(s, "memory_write", args{"kind": "fact", "content": "x"},
 		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x"},
 		"Saved #14: fact, said by the user, resident, about the user.")
+	e.fake.written.Replaced = []int64{3, 9}
+	e.ok(s, "memory_write", args{"kind": "fact", "content": "x", "resident": false},
+		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x", Resident: ptr(false)},
+		"Saved #14: fact, said by the user, resident, about the user. It replaces #3 and #9.")
+	e.fake.written = tools.MemoryResult{Known: true, Memory: tools.Memory{ID: 30, Kind: "agreement", Origin: "user", Resident: true}}
+	e.ok(s, "memory_write", args{"kind": "fact", "content": "x"},
+		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x"},
+		"You have this one already: #30, agreement, said by the user, resident. Nothing was added.")
+	e.fake.written = tools.MemoryResult{Known: true, NotResident: "it is a guess", Memory: tools.Memory{ID: 31, Kind: "fact", Origin: "inferred"}}
+	e.ok(s, "memory_write", args{"kind": "fact", "content": "x", "resident": true},
+		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x", Resident: ptr(true)},
+		"You have this one already: #31, fact, your inference, not resident because it is a guess. Nothing was added.")
 	long := strings.Repeat("a", tools.MaxMemory+1)
 	e.rejects(s,
 		bad{"memory_write", args{"content": "x"}, "kind is required"},

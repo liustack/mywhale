@@ -1,5 +1,5 @@
 {
-  "fingerprint": "db07b17a73c848b623e4028adab01c88684b5397176684aea6cda457c06d667c",
+  "fingerprint": "8425b8946e18736ce3bcb2f4f5e523100541cf7e05f661bcfa1c84badc3cb754",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -206,7 +206,7 @@
             "type": "integer"
           },
           "resident": {
-            "description": "true to have it in your context in every session. Only for what you need all the time: space is limited, and only what the user said or confirmed can be resident.",
+            "description": "true to have it in your context in every session. Only for what you need all the time: space is limited, and only what the user said or confirmed can be resident. Left out, it is as the one it replaces.",
             "type": "boolean"
           },
           "task_id": {

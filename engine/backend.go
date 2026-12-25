@@ -43,13 +43,20 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 	}
 	res, err := b.store(ev).Write(ctx, memory.Draft{
 		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Quote: d.Quote,
-		Resident: d.Resident, Importance: d.Importance, Replaces: d.Replaces,
+		Resident:    d.Resident != nil && *d.Resident,
+		NotResident: d.Resident != nil && !*d.Resident,
+		Importance:  d.Importance, Replaces: d.Replaces,
 	}, ev)
 	if err != nil {
 		return tools.MemoryResult{}, b.refusal(ctx, err, d.Replaces)
 	}
-	b.e.memoriesChanged(d.AboutUser, c.WhaleID)
-	return tools.MemoryResult{Memory: toolMemory(res.Memory), NotResident: string(res.Demoted), Replaced: d.Replaces}, nil
+	if !res.Known {
+		b.e.memoriesChanged(d.AboutUser, c.WhaleID)
+	}
+	return tools.MemoryResult{
+		Memory: toolMemory(res.Memory), NotResident: string(res.Demoted),
+		Replaced: res.Replaced, Known: res.Known,
+	}, nil
 }
 
 func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.MemoryChange) (tools.MemoryResult, error) {
@@ -113,13 +120,17 @@ func toolMemory(m memory.Memory) tools.Memory {
 // other error is ours and stays with us. id is the memory it named.
 func (b backend) refusal(ctx context.Context, err error, id int64) error {
 	var over *memory.BudgetError
+	var replace *memory.ReplaceError
+	if errors.As(err, &replace) {
+		id = replace.MemoryID
+	}
 	switch {
 	case errors.As(err, &over):
 		whose := "Your resident memories"
 		if over.WhaleID == memory.Profile {
 			whose = "The resident memories about the user"
 		}
-		return refuse("%s are full: %d of %d characters are used and this needs %d. Merge or unpin some with memory_update first, or save this one without resident.",
+		return refuse("%s are full: %d of %d characters are used and this needs %d. Merge or unpin some with memory_update first, or save this one with resident false.",
 			whose, over.Used, over.Budget, over.Need)
 	case errors.Is(err, memory.ErrExternalSeen):
 		return refuse("You have read outside content since the user last spoke, so memory #%d, which the user said or confirmed, stays as it is. Tell the user what you would change. Once they answer you can do it.", id)
@@ -135,6 +146,8 @@ func (b backend) refusal(ctx context.Context, err error, id int64) error {
 		return refuse("Memory #%d is deleted. Bring it back with memory_update and action restore first, or write a new one.", id)
 	case errors.Is(err, memory.ErrNotDeleted):
 		return refuse("Memory #%d is not deleted, there is nothing to restore.", id)
+	case errors.Is(err, memory.ErrUnconfirmed) && replace != nil:
+		return refuse("Memory #%d is resident, and your inference alone cannot take its place. Ask the user, and save it with their exact words in quote.", id)
 	case errors.Is(err, memory.ErrUnconfirmed):
 		return refuse("Memory #%d would become resident on your inference alone. Ask the user, and save it with their exact words in quote.", id)
 	case errors.Is(err, memory.ErrExternal):

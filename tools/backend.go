@@ -126,7 +126,7 @@ type MemoryDraft struct {
 	Content    string
 	Quote      string // what the model claims the user said, may be empty
 	AboutUser  bool
-	Resident   bool
+	Resident   *bool // nil to be as the one it replaces
 	Importance int   // 1 to 5, 0 for the default
 	Replaces   int64 // 0 for none
 }
@@ -147,7 +147,8 @@ type MemoryResult struct {
 	// NotResident says why a memory asked to be resident is not, empty
 	// otherwise.
 	NotResident string
-	Replaced    int64 // the memory this one took the place of, 0 for none
+	Replaced    []int64 // the memories this one took the place of
+	Known       bool    // the whale had this very memory, and nothing was written
 }
 
 // HistoryQuery is a full text search of what was said.
