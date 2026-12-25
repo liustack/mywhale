@@ -5,9 +5,9 @@
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#where-it-stands">Where it stands</a> ·
-  <a href="docs/philosophy.md">What a whale is</a> ·
-  <a href="docs/principles.md">Principles</a> ·
-  <a href="docs/roadmap.md">Roadmap</a>
+  <a href="docs/internals/philosophy.md">What a whale is</a> ·
+  <a href="docs/internals/principles.md">Principles</a> ·
+  <a href="docs/internals/roadmap.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ This is an experiment, and it is not affiliated with DeepSeek.
 
 The groundwork is written and tested: memory, chat history, background tasks, routines, approvals and keeping track of spending. The interface and the part that ties everything together are still being built, so the source doesn't produce a usable app yet.
 
-To hear when it does, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when there is a version. The [roadmap](docs/roadmap.md) lists each stage and how far it has got.
+To hear when it does, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when there is a version. The [roadmap](docs/internals/roadmap.md) lists each stage and how far it has got.
 
 ## Read more
 
@@ -56,11 +56,11 @@ These documents are in Chinese.
 
 | Document | What it covers |
 | :-- | :-- |
-| [What a whale is](docs/philosophy.md) | Why there is no "new chat" |
-| [Principles](docs/principles.md) | What comes first when two goals clash, and what it will never do |
-| [Decisions](docs/decisions.md) | Everything settled so far, why, and what would change it |
-| [Architecture](docs/architecture.md) | How it is built and where the data lives |
-| [Design standard](docs/design.md) | What the interface has to live up to |
+| [What a whale is](docs/internals/philosophy.md) | Why there is no "new chat" |
+| [Principles](docs/internals/principles.md) | What comes first when two goals clash, and what it will never do |
+| [Decisions](docs/internals/decisions.md) | Everything settled so far, why, and what would change it |
+| [Architecture](docs/internals/architecture.md) | How it is built and where the data lives |
+| [Design standard](docs/internals/design.md) | What the interface has to live up to |
 
 ## License
 

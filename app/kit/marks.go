@@ -9,7 +9,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 状态标记。该不该标、标几处，规矩在 docs/design.md 的「状态标记和图标」。
+// 状态标记。该不该标、标几处，规矩在 docs/internals/design.md 的「状态标记和图标」。
 //
 // 平常的一屏里一处颜色都没有。带颜色的只有下面这几种，页面只能从这里要，自己画不了：
 //

@@ -13,7 +13,7 @@ import (
 // the forms that are certain. A command on it counts also when its target is in
 // a variable, then what it hits is not known but that it does is. What is not on
 // the list or cannot be parsed is not known, and the approval of it looks like
-// any other. The list and the reasons are in docs/architecture.md.
+// any other. The list and the reasons are in docs/internals/architecture.md.
 
 // word is one argument with its quotes gone. The parts that are not written in
 // the command are one of the marks below, so that what is written around them

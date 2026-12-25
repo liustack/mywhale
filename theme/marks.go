@@ -7,7 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 )
 
-// 状态标记和图标。一种意思只有一种长相，规矩在 docs/design.md 的「状态标记和图标」。
+// 状态标记和图标。一种意思只有一种长相，规矩在 docs/internals/design.md 的「状态标记和图标」。
 
 // semantic 是系统的一种语义色：浅色、深色，和系统开了增强对比度时的两个。
 func semantic(light, dark, strongLight, strongDark string) s.Color {

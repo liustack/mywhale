@@ -8,7 +8,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 check=0
 [ "${1:-}" = "--check" ] && check=1
 fail=0
-for f in "$root"/docs/*.md; do
+for f in "$root"/docs/internals/*.md; do
   rel=${f#"$root"/}
   front=$(awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1 {print}' "$f")
   summary=$(printf '%s\n' "$front" | sed -n "s/^summary: *'\(.*\)' *$/\1/p")

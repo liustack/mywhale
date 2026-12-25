@@ -5,9 +5,9 @@
 <p align="center">
   <a href="./README.md">English</a> ·
   <a href="#进展">进展</a> ·
-  <a href="docs/philosophy.md">鲸鱼是什么</a> ·
-  <a href="docs/principles.md">原则</a> ·
-  <a href="docs/roadmap.md">规划</a>
+  <a href="docs/internals/philosophy.md">鲸鱼是什么</a> ·
+  <a href="docs/internals/principles.md">原则</a> ·
+  <a href="docs/internals/roadmap.md">规划</a>
 </p>
 
 <p align="center">
@@ -48,17 +48,17 @@ AI 说的话不能全信，介绍 AI 的 README 也一样。下面几条规则�
 
 记忆、聊天记录、后台任务、例行任务、审批和花费记账，这些底层部分已经写好并有测试。界面和负责把它们串起来的部分还在做，所以源码现在还跑不出一个能用的应用。
 
-想等能用了再来，在这个仓库点 Watch，选 Custom，再勾上 Releases，有版本时 GitHub 会通知你。每一期做什么、做到哪了，看[规划](docs/roadmap.md)。
+想等能用了再来，在这个仓库点 Watch，选 Custom，再勾上 Releases，有版本时 GitHub 会通知你。每一期做什么、做到哪了，看[规划](docs/internals/roadmap.md)。
 
 ## 想看细一点
 
 | 文档 | 写什么 |
 | :-- | :-- |
-| [鲸鱼是什么](docs/philosophy.md) | 为什么没有「新建对话」 |
-| [原则](docs/principles.md) | 两件事冲突时先顾哪个，哪些事再划算也不做 |
-| [决策](docs/decisions.md) | 定下的每件事，为什么，什么情况下会改主意 |
-| [架构](docs/architecture.md) | 系统怎么搭，数据存在哪 |
-| [界面设计标准](docs/design.md) | 界面做到什么样才算过关 |
+| [鲸鱼是什么](docs/internals/philosophy.md) | 为什么没有「新建对话」 |
+| [原则](docs/internals/principles.md) | 两件事冲突时先顾哪个，哪些事再划算也不做 |
+| [决策](docs/internals/decisions.md) | 定下的每件事，为什么，什么情况下会改主意 |
+| [架构](docs/internals/architecture.md) | 系统怎么搭，数据存在哪 |
+| [界面设计标准](docs/internals/design.md) | 界面做到什么样才算过关 |
 
 ## 许可
 

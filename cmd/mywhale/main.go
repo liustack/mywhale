@@ -1,5 +1,5 @@
 // mywhale 的程序入口：一个主窗口，关掉窗口还在，随时按快捷键唤回来。
-// 启动的顺序和为什么写在 docs/architecture.md 的「启动顺序」。
+// 启动的顺序和为什么写在 docs/internals/architecture.md 的「启动顺序」。
 package main
 
 import (
