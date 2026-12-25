@@ -123,6 +123,31 @@ func (w *window) turn(key bool) error {
 	return fmt.Errorf("%s: the window does not obey %q", w.name, line)
 }
 
+// held films with the keyboard in the window, if the film needs it: another
+// program may take it meanwhile, and what needs it then shows nothing. So it
+// films again until the window had it before and after.
+func (w *window) held(needs bool, film func() ([]measure.Frame, error)) ([]measure.Frame, error) {
+	for range 3 {
+		if needs {
+			if key, err := w.ask("look"); err != nil {
+				return nil, err
+			} else if !key {
+				if err := w.turn(true); err != nil {
+					return nil, err
+				}
+			}
+		}
+		frames, err := film()
+		if err != nil || !needs {
+			return frames, err
+		}
+		if key, err := w.ask("look"); err != nil || key {
+			return frames, err
+		}
+	}
+	return nil, fmt.Errorf("%s: another program keeps taking the keyboard", w.name)
+}
+
 const srgb = "/System/Library/ColorSync/Profiles/sRGB Profile.icc"
 
 // shoot photographs the window alone, in sRGB.

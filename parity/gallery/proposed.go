@@ -12,8 +12,8 @@ import (
 func (b *board) propose() {
 	c := ui.Current()
 	light := *ui.Untrack(c.Theme)
+	light.Caret, light.SelectionFillsLines = ui.MacCaret(), true
 	dark := light
-	light.Caret, dark.Caret = ui.MacCaret(), ui.MacCaret()
 	c.SetThemes(&light, &dark)
 }
 
@@ -23,5 +23,5 @@ func ring(field ui.Element) {
 	field.Style(s.Background(theme.Canvas), s.BorderWidth(0.5), s.BorderColor(theme.Line),
 		ui.Animate(&ui.Transition{Animation: theme.Quick, Colors: true, Shadow: true}),
 		s.Shadow(s.BoxShadow{Spread: 0, Color: theme.Accent.Alpha(0)}),
-		s.Focused(s.Shadow(s.BoxShadow{Spread: 3, Color: theme.Accent.Alpha(0.5)})))
+		s.Focused(s.Shadow(s.BoxShadow{Spread: 3, Color: theme.Accent.Alpha(0.46)})))
 }

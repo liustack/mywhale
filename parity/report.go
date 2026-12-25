@@ -225,7 +225,9 @@ func (b *bench) collect(side string, sc scene.Scene, look string) (out shots, er
 			if m.id == "caret" {
 				length = 3 * time.Second // a few blinks
 			}
-			frames, err := w.film(length, func() error { return w.say(m.line) })
+			frames, err := w.held(strings.HasPrefix(m.line, "focus"), func() ([]measure.Frame, error) {
+				return w.film(length, func() error { return w.say(m.line) })
+			})
 			if err != nil {
 				return out, err
 			}
