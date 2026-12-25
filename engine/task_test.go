@@ -468,7 +468,7 @@ func TestAnErrorInterruptsATaskAndItCanGoOn(t *testing.T) {
 		k := w.StartTask(id, "查", func(t *enginetest.Turn) { t.Say("一半"); t.Fail(engine.Offline, "no route") })
 		phase(t, w, k.ID, engine.TaskInterrupted)
 		contains(t, "conversation", chat(w, id), "task outcome interrupted: failed: offline")
-		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": write(t, "b", "")}) })
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了", evidence{"kind": "file", "path": write(t, "b", "x")}) })
 		w.Must(w.ContinueTask(ctx, k.ID, 0))
 		phase(t, w, k.ID, engine.TaskVerified)
 		p := w.Dsh.TaskChat(id)

@@ -12179,6 +12179,38 @@ func (msgs Messages) TaskWhyOld() string {
 	return Catalog.Format(msgs.locale, "taskWhyOld", nil)
 }
 
+// TaskWhyEmpty says "The file is empty"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out.
+func TaskWhyEmpty() string {
+	return Catalog.Say("taskWhyEmpty", nil)
+}
+
+// TaskWhyEmpty says "The file is empty"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out.
+func (msgs Messages) TaskWhyEmpty() string {
+	return Catalog.Format(msgs.locale, "taskWhyEmpty", nil)
+}
+
+// TaskWhyMismatch says "Its contents don’t match its file type"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: a .png that holds text, for one.
+func TaskWhyMismatch() string {
+	return Catalog.Say("taskWhyMismatch", nil)
+}
+
+// TaskWhyMismatch says "Its contents don’t match its file type"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: a .png that holds text, for one.
+func (msgs Messages) TaskWhyMismatch() string {
+	return Catalog.Format(msgs.locale, "taskWhyMismatch", nil)
+}
+
 // TaskWhyNoResult says "No record of this command, or its output was different"
 // in the language the app shows.
 //
@@ -13207,20 +13239,20 @@ func (msgs Messages) RoutineShortMonths(day int) string {
 	return Catalog.Format(msgs.locale, "routineShortMonths", map[string]any{"day": day})
 }
 
-// RoutineOnlyOpen says "Works only while mywhale is open. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language the app shows.
 //
 // Below the choice of the folder.
-func RoutineOnlyOpen() string {
-	return Catalog.Say("routineOnlyOpen", nil)
+func RoutineWhileClosed() string {
+	return Catalog.Say("routineWhileClosed", nil)
 }
 
-// RoutineOnlyOpen says "Works only while mywhale is open. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language of msgs.
 //
 // Below the choice of the folder.
-func (msgs Messages) RoutineOnlyOpen() string {
-	return Catalog.Format(msgs.locale, "routineOnlyOpen", nil)
+func (msgs Messages) RoutineWhileClosed() string {
+	return Catalog.Format(msgs.locale, "routineWhileClosed", nil)
 }
 
 // RoutineZone says "Times are in {zone}"

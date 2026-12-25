@@ -212,6 +212,7 @@ func doubts(o engine.Outcome) string {
 var unproven = map[task.Reason]func() string{
 	task.ReasonNoPath: locales.TaskWhyNoPath, task.ReasonRelative: locales.TaskWhyRelative, task.ReasonMissing: locales.TaskWhyMissing,
 	task.ReasonUnreadable: locales.TaskWhyUnreadable, task.ReasonNotFile: locales.TaskWhyNotFile, task.ReasonOld: locales.TaskWhyOld,
+	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
 	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink,
 }
 

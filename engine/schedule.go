@@ -40,15 +40,16 @@ type schedule struct {
 	inTheWay map[int64]bool
 }
 
-// folderWatch is what is known of the folder of one routine.
+// folderWatch is what is known of the folder of one routine. The files that are
+// dealt with are in the records, so that those that come while the application
+// is closed are found when it opens.
 type folderWatch struct {
 	routine.Watch
 	whale int64
 	title string
-	known map[string]string // files and their stamps when it was last dealt with, nil for not yet
-	last  map[string]string // at the last look
-	lost  bool              // it could not be read, which has been told
-	runs  bool              // a run of the routine is under way
+	last  routine.Files // at the last look
+	lost  bool          // it could not be read, which has been told
+	runs  bool          // a run of the routine is under way
 	// after says that a run ended since, so that what is new may be its own
 	// doing. again says that one more run was given to that.
 	after, again bool
@@ -187,7 +188,8 @@ func (s *schedule) watchFolders() {
 			}
 			seen[r.ID] = true
 			if had := s.watches[r.ID]; had == nil || had.Watch != r.Trigger.Watch {
-				s.watches[r.ID] = &folderWatch{Watch: r.Trigger.Watch}
+				runs := r.Last != nil && (r.Last.Status == routine.StatusWaiting || r.Last.Status == routine.StatusRunning)
+				s.watches[r.ID] = &folderWatch{Watch: r.Trigger.Watch, runs: runs}
 				s.see(r.ID, s.watches[r.ID])
 			}
 			s.watches[r.ID].whale, s.watches[r.ID].title = r.WhaleID, r.Title
@@ -232,12 +234,12 @@ func (s *schedule) see(id int64, w *folderWatch) {
 }
 
 // filesIn gives a stamp for each file a watch is about.
-func filesIn(w routine.Watch) (map[string]string, error) {
+func filesIn(w routine.Watch) (routine.Files, error) {
 	entries, err := os.ReadDir(w.Path)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
+	out := routine.Files{}
 	for _, f := range entries {
 		if f.IsDir() || strings.HasPrefix(f.Name(), ".") {
 			continue
@@ -259,7 +261,21 @@ func filesIn(w routine.Watch) (map[string]string, error) {
 	return out, nil
 }
 
-func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err error) {
+// filesNow are the files a routine is to take for old from now on. They are nil
+// when the folder cannot be read. Then the schedule tells so, and the first look
+// that can read it takes them.
+func filesNow(w routine.Watch) routine.Files {
+	if w.Path == "" {
+		return nil
+	}
+	files, err := filesIn(w)
+	if err != nil {
+		return nil
+	}
+	return files
+}
+
+func (s *schedule) saw(id int64, w *folderWatch, files routine.Files, err error) {
 	if err != nil {
 		if !w.lost {
 			w.lost = true
@@ -270,42 +286,44 @@ func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err er
 	w.lost = false
 	settled := maps.Equal(files, w.last)
 	w.last = files
+	known, err := s.e.routines.Seen(s.e.ctx, id, w.Watch)
 	switch {
-	case w.known == nil:
-		w.known = files
+	case err != nil:
+		s.unseen(id, err)
 		return
-	case w.runs || !settled:
+	case known == nil: // made before this was kept, or the folder could not be read then
+		s.unseen(id, s.e.routines.See(s.e.ctx, id, w.Watch, files))
+		return
+	case w.runs || !settled || maps.Equal(files, known) && !w.after && !w.again:
 		return
 	}
 	var changed []string
 	for name, stamp := range files {
-		if w.known[name] != stamp {
+		if known[name] != stamp {
 			changed = append(changed, name)
 		}
 	}
 	slices.Sort(changed)
-	after := w.after
-	w.known, w.after = files, false
-	switch {
-	case len(changed) == 0:
-		w.again = false
+	// The run before was for what came during the one before that, and
+	// something came again. Most likely the routine feeds itself.
+	loop := w.after && w.again && len(changed) > 0
+	if len(changed) == 0 || loop {
+		if err := s.e.routines.See(s.e.ctx, id, w.Watch, files); err != nil {
+			s.unseen(id, err)
+			return
+		}
+		w.after, w.again = false, false
+		if loop {
+			s.tell(w, Notice{Kind: NoticeWatchLoop, Title: w.title})
+		}
 		return
-	case !after:
-		w.again = false
-	case w.again:
-		// The run before was for what came during the one before that, and
-		// something came again. Most likely the routine feeds itself.
-		w.again = false
-		s.tell(w, Notice{Kind: NoticeWatchLoop, Title: w.title})
-		return
-	default:
-		w.again = true
 	}
-	r, err := s.e.routines.RecordEvent(s.e.ctx, id, s.e.now())
+	r, err := s.e.routines.RecordEvent(s.e.ctx, id, w.Watch, files, s.e.now())
 	if err != nil {
-		s.e.log(fmt.Errorf("engine: routine %d: %w", id, err))
+		s.unseen(id, err)
 		return
 	}
+	w.after, w.again = false, w.after
 	if r.Status != routine.StatusWaiting {
 		return
 	}
@@ -315,6 +333,15 @@ func (s *schedule) saw(id int64, w *folderWatch, files map[string]string, err er
 		why += fmt.Sprintf(" And %d more.", more)
 	}
 	s.begin(r, why)
+}
+
+// unseen notes why the files of a look could not be dealt with. They are still
+// new to the next look. A routine that was changed or paused at this moment is
+// none of that: its watch goes with the look that follows.
+func (s *schedule) unseen(id int64, err error) {
+	if err != nil && !errors.Is(err, routine.ErrOtherWatch) && !errors.Is(err, routine.ErrPaused) {
+		s.e.log(fmt.Errorf("engine: routine %d: %w", id, err))
+	}
 }
 
 func (s *schedule) tell(w *folderWatch, n Notice) {

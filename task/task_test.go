@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -39,7 +40,7 @@ func files(s *task.Store, m map[string]time.Time) {
 		if !ok {
 			return nil, fs.ErrNotExist
 		}
-		return fstest.MapFS{"f": {ModTime: at}}.Stat("f")
+		return fstest.MapFS{"f": {Data: []byte("x"), ModTime: at}}.Stat("f")
 	}
 }
 
@@ -299,6 +300,52 @@ func TestRealFileSystemByDefault(t *testing.T) {
 	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: dir}})
 	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonNotFile {
 		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+// heads are the beginnings of real files of each kind that is looked into.
+var heads = map[string]string{
+	"a.pdf": "%PDF-1.7\n", "junk before.pdf": "\ufeff\n%PDF-1.4\n", "a.PNG": "\x89PNG\r\n\x1a\n\x00", "a.jpg": "\xff\xd8\xff\xe0\x00", "a.jpeg": "\xff\xd8\xff\xe1\x00",
+	"a.gif": "GIF89a\x01", "old.gif": "GIF87a\x01", "a.docx": "PK\x03\x04\x14", "a.xlsx": "PK\x03\x04\x14", "a.pptx": "PK\x03\x04\x14",
+	// With a password.
+	"locked.docx": "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\x00", "locked.xlsx": "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\x00",
+}
+
+// An empty file proves nothing, and neither does one that is not what its name
+// says. What other files hold is not judged.
+func TestAFileHasToHoldSomething(t *testing.T) {
+	want := map[string]task.Reason{
+		"empty.pdf": task.ReasonEmpty, "empty.txt": task.ReasonEmpty, "empty": task.ReasonEmpty,
+		"text.pdf": task.ReasonMismatch, "text.png": task.ReasonMismatch, "text.JPG": task.ReasonMismatch, "text.jpeg": task.ReasonMismatch,
+		"text.gif": task.ReasonMismatch, "text.docx": task.ReasonMismatch, "text.xlsx": task.ReasonMismatch, "text.pptx": task.ReasonMismatch,
+		"text.md": "", "text.webp": "", "text.zip": "", "text": "",
+	}
+	for name := range heads {
+		want[name] = ""
+	}
+	dir := t.TempDir()
+	for name, reason := range want {
+		text := heads[name]
+		if text == "" && reason != task.ReasonEmpty {
+			text = "x"
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s, c := open(t)
+		c.t = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+		got, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: path}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		phase := task.Claimed
+		if reason == "" {
+			phase = task.Verified
+		}
+		if e := got.Evidence[0]; got.Phase != phase || e.Reason != reason {
+			t.Errorf("%s: %s, reason %q, want %s, %q", name, got.Phase, e.Reason, phase, reason)
+		}
 	}
 }
 

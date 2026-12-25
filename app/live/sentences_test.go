@@ -165,6 +165,8 @@ func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 		{engine.Outcome{Phase: task.Verified, Summary: "ok\nmore"}, chat.NoticeInfo, "「T」做完了，已核对：ok｜more", "“T” is done and checked: ok｜more"},
 		{engine.Outcome{Phase: task.Claimed, Summary: "没做成 b"}, chat.NoticeInfo, "「T」它说做完了：没做成 b｜", "Says “T” is done: 没做成 b｜"},
 		{engine.Outcome{Phase: task.Claimed, Summary: "ok", Unproven: bad}, chat.NoticeInfo, "「T」它说做完了：ok｜没核对上的：a.md（没找到这个文件）", "Says “T” is done: ok｜Not confirmed: a.md (The file isn’t there)"},
+		{engine.Outcome{Phase: task.Claimed, Summary: "ok", Unproven: []engine.TaskEvidence{{Path: "a.pdf", Reason: task.ReasonEmpty}, {Path: "b.png", Reason: task.ReasonMismatch}}}, chat.NoticeInfo,
+			"「T」它说做完了：ok｜没核对上的：a.pdf（文件是空的）、b.png（内容和后缀对不上）", "Says “T” is done: ok｜Not confirmed: a.pdf (The file is empty), b.png (Its contents don’t match its file type)"},
 		{engine.Outcome{Phase: task.Failed, Summary: "no"}, chat.NoticeError, "「T」没做成：no｜", "“T” didn’t work out: no｜"},
 		{engine.Outcome{Phase: task.Failed}, chat.NoticeError, "「T」没做成：没有说结果｜", "“T” didn’t work out: It didn’t say how it went｜"},
 		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It was stopped before it started"},

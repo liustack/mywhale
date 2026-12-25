@@ -32,6 +32,7 @@ package routine
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -101,6 +102,10 @@ var Migrations = []db.Migration{
 	{ID: "routine/0003-stopped", Stmts: []string{
 		`ALTER TABLE routines ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0`,
 	}},
+	// The Files that are dealt with, empty for none on record.
+	{ID: "routine/0004-seen", Stmts: []string{
+		`ALTER TABLE routines ADD COLUMN seen TEXT NOT NULL DEFAULT ''`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -108,6 +113,19 @@ var Migrations = []db.Migration{
 type Watch struct {
 	Path    string
 	Pattern string // file name pattern as in path/filepath.Match, empty for any
+}
+
+// Files are the files a watch is about: a stamp by name, which is another one
+// when the file has changed. Nil means that nobody has looked yet, which is not
+// the same as an empty folder.
+type Files map[string]string
+
+func (f Files) encode() (string, error) {
+	if f == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(f)
+	return string(b), err
 }
 
 // Trigger says what starts a routine. Exactly one field is set.
@@ -245,13 +263,18 @@ func (s *Store) validate(spec Spec, newTrigger bool) error {
 	return nil
 }
 
-// Create adds a routine. Times before now are not made up.
-func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec) (Routine, error) {
+// Create adds a routine. Times before now are not made up, and neither are the
+// files that are in its folder, if it has one.
+func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
 	if err := s.validate(spec, true); err != nil {
 		return Routine{}, err
 	}
+	seen, err := there.encode()
+	if err != nil {
+		return Routine{}, err
+	}
 	var out Routine
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err = s.write(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routines WHERE whale_id = ?`, whaleID).Scan(&n); err != nil {
 			return err
@@ -261,11 +284,11 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec)
 		}
 		now := s.now().UnixMilli()
 		res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
-			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
 			whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
 			spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now)
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen)
 		if err != nil {
 			return err
 		}
@@ -281,10 +304,15 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec)
 }
 
 // Update replaces the editable part of a routine. A new schedule or zone
-// starts from now.
-func (s *Store) Update(ctx context.Context, id int64, spec Spec) (Routine, error) {
+// starts from now, and another folder from the files that are there. They are
+// ignored when the folder stays.
+func (s *Store) Update(ctx context.Context, id int64, spec Spec, there Files) (Routine, error) {
+	seen, err := there.encode()
+	if err != nil {
+		return Routine{}, err
+	}
 	var out Routine
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err = s.write(ctx, func(tx *sql.Tx) error {
 		old, err := getRoutine(ctx, tx, id)
 		if err != nil {
 			return err
@@ -301,9 +329,9 @@ func (s *Store) Update(ctx context.Context, id int64, spec Spec) (Routine, error
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE routines SET title = ?, prompt = ?, timezone = ?, cron = ?,
 			at_ms = ?, watch_path = ?, watch_pattern = ?, token_cap = ?, stale_after_ms = ?, cursor_ms = ?,
-			updated_at = ? WHERE id = ?`,
+			updated_at = ?, seen = CASE WHEN ? THEN ? ELSE seen END WHERE id = ?`,
 			spec.Title, spec.Prompt, spec.Timezone, b.Cron, millis(b.At), b.Watch.Path, b.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), cursor.UnixMilli(), now.UnixMilli(), id); err != nil {
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), cursor.UnixMilli(), now.UnixMilli(), a.Watch != b.Watch, seen, id); err != nil {
 			return err
 		}
 		r, err := getRoutine(ctx, tx, id)

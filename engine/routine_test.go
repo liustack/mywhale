@@ -1,6 +1,8 @@
 package engine_test
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,7 +43,7 @@ func TestARoutineRunsAtItsTime(t *testing.T) {
 		}
 		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
 			t.Spend(10, 0, 10, window)
-			t.Done("写好了", evidence{"kind": "file", "path": write(t, "a", "")})
+			t.Done("写好了", evidence{"kind": "file", "path": write(t, "a", "x")})
 		})
 		w.Sleep(8 * time.Hour)
 		if n := len(runs(w, r.ID)); n != 0 {
@@ -384,6 +386,159 @@ func TestAFolderSetsARoutineOff(t *testing.T) {
 		if n := len(runs(w, r.ID)); n != 1 {
 			t.Errorf("%d runs for one file", n)
 		}
+	})
+}
+
+func watching(dir string) engine.RoutineSpec {
+	return engine.RoutineSpec{Title: "归档", Prompt: "归档", Trigger: engine.RoutineTrigger{Watch: engine.Watch{Path: dir}}}
+}
+
+// put writes a file into a watched folder.
+func put(w *enginetest.World, dir string, names ...string) {
+	w.T.Helper()
+	for _, name := range names {
+		w.Must(os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644))
+	}
+}
+
+func wantRuns(w *enginetest.World, id int64, when string, want int) {
+	w.T.Helper()
+	w.Sleep(time.Minute)
+	if got := runs(w, id); len(got) != want {
+		w.T.Fatalf("%s: %d runs, want %d: %+v", when, len(got), want, got)
+	}
+}
+
+// What is in the folder when the routine is made was there before, and all
+// that comes later is new, also while the application is closed.
+func TestFilesThatCameWhileClosedAreDealtWithOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		for i := range 100 {
+			put(w, dir, fmt.Sprintf("before-%d.pdf", i))
+		}
+		r := makeRoutine(w, id, watching(dir))
+		wantRuns(w, r.ID, "only old files", 0)
+
+		w.Must(w.Close())
+		put(w, dir, "a.pdf", "b.pdf", "copied.pdf")
+		// A copy keeps the time of the file it is of.
+		long := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+		w.Must(os.Chtimes(filepath.Join(dir, "copied.pdf"), long, long))
+		w.Reopen()
+		wantRuns(w, r.ID, "three came while it was closed", 1)
+		told := w.Dsh.TaskChat(id)[0].Text
+		contains(t, "what it is told", told, "a.pdf, b.pdf, copied.pdf.")
+		lacks(t, "what it is told", told, "before-")
+
+		w.Restart()
+		wantRuns(w, r.ID, "after another restart", 1)
+		w.Restart()
+		put(w, dir, "c.pdf")
+		wantRuns(w, r.ID, "one more file", 2)
+	})
+}
+
+func TestAFileWithAnOldTimeIsNew(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		r := makeRoutine(w, id, watching(dir))
+		wantRuns(w, r.ID, "an empty folder", 0)
+		put(w, dir, "copied.pdf")
+		long := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+		w.Must(os.Chtimes(filepath.Join(dir, "copied.pdf"), long, long))
+		wantRuns(w, r.ID, "a copy", 1)
+	})
+}
+
+// What was there is settled as the routine is made, not at the first look.
+func TestClosingRightAfterMakingARoutineLosesNothing(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		put(w, dir, "before.pdf")
+		r, err := w.CreateRoutine(ctx, id, watching(dir))
+		if err := errors.Join(err, w.Close()); err != nil {
+			t.Fatal(err)
+		}
+		put(w, dir, "after.pdf")
+		w.Reopen()
+		wantRuns(w, r.ID, "a file came while it was closed", 1)
+		lacks(t, "what it is told", w.Dsh.TaskChat(id)[0].Text, "before.pdf")
+	})
+}
+
+// Files count as dealt with only together with the record of a run.
+func TestFilesAreNotLostWhenTheRunCannotBeRecorded(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		r := makeRoutine(w, id, watching(dir))
+		wantRuns(w, r.ID, "an empty folder", 0)
+		_, err := w.DB.Exec(`CREATE TRIGGER full BEFORE INSERT ON routine_runs BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+		w.Must(err)
+		put(w, dir, "a.pdf")
+		wantRuns(w, r.ID, "nothing can be recorded", 0)
+		contains(t, "log", strings.Join(w.Logged(), "\n"), "disk full")
+		_, err = w.DB.Exec(`DROP TRIGGER full`)
+		w.Must(err)
+		wantRuns(w, r.ID, "it can again", 1)
+		contains(t, "what it is told", w.Dsh.TaskChat(id)[0].Text, "a.pdf")
+	})
+}
+
+// Another folder, and going on after a pause, start over from what is there.
+func TestAWatchStartsOver(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "") // the first one cannot be wrapped up
+		id, dir, other := w.NewWhale("小灰", ""), t.TempDir(), t.TempDir()
+		put(w, other, "before.pdf")
+		r := makeRoutine(w, id, watching(dir))
+		_, err := w.UpdateRoutine(ctx, r.ID, watching(other))
+		w.Must(errors.Join(err, w.Close()))
+		put(w, dir, "old folder.pdf")
+		w.Reopen()
+		wantRuns(w, r.ID, "another folder", 0)
+
+		w.Must(w.PauseRoutine(ctx, r.ID, true))
+		put(w, other, "while paused.pdf")
+		w.Must(errors.Join(w.PauseRoutine(ctx, r.ID, false), w.Close()))
+		w.Reopen()
+		wantRuns(w, r.ID, "after a pause", 0)
+
+		w.Must(w.WrapUp(ctx, id))
+		put(w, other, "while away.pdf")
+		w.Must(errors.Join(w.SettleRoutines(ctx, id, true), w.Close()))
+		put(w, other, "new.pdf")
+		w.Reopen()
+		wantRuns(w, r.ID, "a file after all that", 1)
+		told := w.Dsh.TaskChat(id)[0].Text
+		contains(t, "what it is told", told, "changed: new.pdf.")
+
+		// Letting one go on that is not paused passes nothing over.
+		w.Must(w.Close())
+		put(w, other, "newer.pdf")
+		w.Reopen()
+		w.Must(w.PauseRoutine(ctx, r.ID, false))
+		wantRuns(w, r.ID, "not paused", 2)
+	})
+}
+
+// A routine that was paused for a moment while it ran still waits for the end
+// of the run before it takes up what is new.
+func TestAFileThatComesDuringARunIsNotPassedOver(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := w.NewWhale("小蓝", ""), t.TempDir()
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Pause(10 * time.Minute); t.Done("好了") })
+		r := makeRoutine(w, id, watching(dir))
+		put(w, dir, "a.pdf")
+		wantRuns(w, r.ID, "the first file", 1)
+		w.Must(w.PauseRoutine(ctx, r.ID, true))
+		w.Must(w.PauseRoutine(ctx, r.ID, false))
+		put(w, dir, "b.pdf")
+		wantRuns(w, r.ID, "during the run", 1)
+		w.Sleep(10 * time.Minute)
+		wantRuns(w, r.ID, "after the run", 2)
+		chats := w.Dsh.TaskChat(id)
+		contains(t, "what it is told", chats[len(chats)-1].Text, "b.pdf")
 	})
 }
 

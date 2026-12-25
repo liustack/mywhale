@@ -11,6 +11,44 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
+// What nobody can open is neither shown to the user nor proof of anything, and
+// the whale hears why.
+func TestAFileThatHoldsNothingIsNotTaken(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for name, c := range map[string]struct{ text, present, finish string }{
+			"empty.pdf": {"", "empty.pdf is empty", "evidence 1, file empty"},
+			"text.png":  {"not a picture", "text.png is not a real .png file", "evidence 1, content does not match extension"},
+			"any.md":    {"x", "", ""},
+			"any.webp":  {"x", "", ""},
+		} {
+			before, err := w.Artifacts(ctx, id)
+			w.Must(err)
+			k := w.StartTask(id, name, func(turn *enginetest.Turn) {
+				path := write(turn, name, c.text)
+				if answer, refused := turn.Ours("present", args{"paths": []string{path}, "note": "x"}); refused != (c.present != "") || !strings.Contains(answer, c.present) {
+					t.Errorf("present %s: refused %v, %s", name, refused, answer)
+				}
+				if answer, _ := turn.Done("好了", evidence{"kind": "file", "path": path}); !strings.Contains(answer, c.finish) {
+					t.Errorf("finish with %s: %s", name, answer)
+				}
+			})
+			phase, more := engine.TaskVerified, 1
+			if c.present != "" {
+				phase, more = engine.TaskClaimed, 0
+			}
+			if got := w.TaskNow(k.ID).Phase; got != phase {
+				t.Errorf("%s: the task is %s, want %s", name, got, phase)
+			}
+			after, err := w.Artifacts(ctx, id)
+			w.Must(err)
+			if got := len(after.Today) - len(before.Today); got != more {
+				t.Errorf("%s: %d artifacts more, want %d", name, got, more)
+			}
+		}
+	})
+}
+
 func TestFilesAreHandedOver(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

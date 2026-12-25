@@ -108,6 +108,8 @@ const (
 	ReasonUnreadable Reason = "file_unreadable"
 	ReasonNotFile    Reason = "not_a_file"
 	ReasonOld        Reason = "older_than_start"
+	ReasonEmpty      Reason = "file_empty"
+	ReasonMismatch   Reason = "content_does_not_match_extension"
 	ReasonNoResult   Reason = "no_tool_result"
 	ReasonLink       Reason = "links_not_checked"
 )
