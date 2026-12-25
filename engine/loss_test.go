@@ -45,7 +45,7 @@ func TestAskingToDeleteSaysSoEverywhere(t *testing.T) {
 			return func(t *enginetest.Turn) { t.Do(tool, args, "") }
 		}
 		w.Dsh.Play(id, does("bash", rm))
-		root := w.Say(id, "清理一下")
+		w.Say(id, "清理一下")
 		check("a command", lost("build"))
 		w.Dsh.Play(id, does("apply_patch", patch))
 		w.Say(id, "删掉旧的")
@@ -53,9 +53,6 @@ func TestAskingToDeleteSaysSoEverywhere(t *testing.T) {
 		w.Dsh.Play(id, does("bash", `{"command":"make"}`))
 		w.Say(id, "编译")
 		check("a command that is not on the list", engine.Loss{})
-		w.Dsh.Play(id, does("bash", rm))
-		aside(w, root.ID, "这里也清一下")
-		check("a thread", lost("build"))
 		w.StartTask(id, "整理", does("bash", rm))
 		check("a long task", lost("build"))
 		w.Must(w.Mute(ctx, engine.NotifyRoutineDone, true))

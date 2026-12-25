@@ -278,3 +278,53 @@ func TestApprovingAFolderThatIsGone(t *testing.T) {
 		}
 	})
 }
+
+// Two calls at the same moment are told apart by what they say, and when they
+// say the same nothing is done rather than in the wrong place.
+func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var at time.Time
+		propose := func(name string) enginetest.Scene {
+			return func(turn *enginetest.Turn) {
+				turn.Pause(time.Until(at))
+				turn.Call("mcp__mywhale__whale_propose", `{"duty":"x","name":"另外一头"}`)
+				turn.Pause(time.Second)
+				turn.Ours("whale_propose", args{"name": name, "duty": "x"})
+			}
+		}
+		at = time.Now().Add(time.Minute)
+		k := w.StartTask(id, "归发票", propose("长活里提的"))
+		w.Dsh.Play(id, propose("对话里提的"))
+		w.Say(id, "提一头")
+		w.Sleep(2 * time.Minute)
+		all, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(all) != 2 {
+			t.Fatalf("%d cards", len(all))
+		}
+		for _, a := range all {
+			if want := strings.Contains(string(a.Args), "长活里提的"); want != (a.TaskID == k.ID) {
+				t.Errorf("%s is of task %d", a.Args, a.TaskID)
+			}
+		}
+
+		answers := make(chan string, 2)
+		same := func(turn *enginetest.Turn) {
+			turn.Pause(time.Until(at))
+			call := turn.Call("mcp__mywhale__folder_request", `{"path":"/tmp","reason":"x"}`)
+			turn.Pause(5 * time.Second)
+			answer, _ := turn.Ours("folder_request", args{"path": "/tmp", "reason": "x"})
+			turn.Pause(5 * time.Second)
+			turn.Return(call, "")
+			answers <- answer
+		}
+		at = time.Now().Add(time.Minute)
+		w.StartTask(id, "对账", same)
+		w.StartTask(id, "备份", same)
+		w.Sleep(2 * time.Minute)
+		for range 2 {
+			contains(t, "an answer that cannot be placed", <-answers, "cannot tell which conversation")
+		}
+	})
+}

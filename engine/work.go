@@ -686,7 +686,7 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	}
 	o := outcomeOf(k, why)
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
-	c.check(c.e.store.addNews(c.e.ctx, who{whale: c.whale}, taskNews(o), outside))
+	c.check(c.e.store.addNews(c.e.ctx, c.whale, taskNews(o), outside))
 	run, status := c.work.run, routine.StatusInterrupted
 	if run != 0 {
 		status = runStatus(k.Phase, why)

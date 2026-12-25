@@ -125,21 +125,11 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 
 type store struct{ d *sql.DB }
 
-// progress is a row of engine_whale or engine_thread.
+// progress is a row of engine_whale.
 type progress struct{ told, shown int64 }
 
-// cursor gives the row that keeps the progress of a conversation. A long task
-// shares that of the chat.
-func (w who) cursor() (table, where string, id int64) {
-	if w.thread != 0 {
-		return "engine_thread", "WHERE root_id = ?", w.thread
-	}
-	return "engine_whale", "WHERE whale_id = ?", w.whale
-}
-
-func (s store) progress(ctx context.Context, w who) (p progress, ok bool, err error) {
-	table, where, id := w.cursor()
-	err = s.d.QueryRowContext(ctx, `SELECT told, shown FROM `+table+` `+where, id).Scan(&p.told, &p.shown)
+func (s store) progress(ctx context.Context, whaleID int64) (p progress, ok bool, err error) {
+	err = s.d.QueryRowContext(ctx, `SELECT told, shown FROM engine_whale WHERE whale_id = ?`, whaleID).Scan(&p.told, &p.shown)
 	if errors.Is(err, sql.ErrNoRows) {
 		return progress{}, false, nil
 	}
@@ -151,51 +141,13 @@ func (s store) addWhale(ctx context.Context, whaleID, change int64) error {
 	return err
 }
 
-func (s store) addThread(ctx context.Context, whaleID, root, change int64) error {
-	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_thread (root_id, whale_id, told, shown) VALUES (?, ?, ?, ?)`, root, whaleID, change, change)
+func (s store) setTold(ctx context.Context, whaleID, change int64) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_whale SET told = ? WHERE whale_id = ?`, change, whaleID)
 	return err
 }
 
-func (s store) setTold(ctx context.Context, w who, change int64) error {
-	table, where, id := w.cursor()
-	_, err := s.d.ExecContext(ctx, `UPDATE `+table+` SET told = ? `+where, change, id)
-	return err
-}
-
-func (s store) setShown(ctx context.Context, w who, change int64) error {
-	table, where, id := w.cursor()
-	_, err := s.d.ExecContext(ctx, `UPDATE `+table+` SET shown = ? `+where, change, id)
-	return err
-}
-
-// turnMark is a place in a session where a turn ended.
-type turnMark struct {
-	mark int64 // of dsh
-	upto int64 // the newest message of the chat
-	told int64 // the last memory change it was told
-}
-
-func (s store) addMark(ctx context.Context, whaleID, segmentID int64, m turnMark) error {
-	_, err := s.d.ExecContext(ctx, `INSERT OR IGNORE INTO engine_mark (segment_id, mark, whale_id, upto, told) VALUES (?, ?, ?, ?, ?)`,
-		segmentID, m.mark, whaleID, m.upto, m.told)
-	return err
-}
-
-// markFor gives the last place at which nothing was said after a message. Of
-// those with the same message the first one counts, as a turn without a word
-// may have come after it.
-func (s store) markFor(ctx context.Context, segmentID, message int64) (m turnMark, ok bool, err error) {
-	err = s.d.QueryRowContext(ctx, `SELECT mark, upto, told FROM engine_mark WHERE segment_id = ? AND upto <= ?
-		ORDER BY upto DESC, mark LIMIT 1`, segmentID, message).Scan(&m.mark, &m.upto, &m.told)
-	if errors.Is(err, sql.ErrNoRows) {
-		return m, false, nil
-	}
-	return m, err == nil, err
-}
-
-// dropMarks is for a session that has ended.
-func (s store) dropMarks(ctx context.Context, segmentID int64) error {
-	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_mark WHERE segment_id = ?`, segmentID)
+func (s store) setShown(ctx context.Context, whaleID, change int64) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_whale SET shown = ? WHERE whale_id = ?`, change, whaleID)
 	return err
 }
 
@@ -227,13 +179,13 @@ type newsRow struct {
 	outside bool
 }
 
-func (s store) addNews(ctx context.Context, w who, text string, outside bool) error {
-	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, thread_id, text, outside) VALUES (?, ?, ?, ?)`, w.whale, w.thread, text, outside)
+func (s store) addNews(ctx context.Context, whaleID int64, text string, outside bool) error {
+	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
 	return err
 }
 
-func (s store) news(ctx context.Context, w who) ([]newsRow, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT id, text, outside FROM engine_news WHERE whale_id = ? AND thread_id = ? ORDER BY id`, w.whale, w.thread)
+func (s store) news(ctx context.Context, whaleID int64) ([]newsRow, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT id, text, outside FROM engine_news WHERE whale_id = ? ORDER BY id`, whaleID)
 	if err != nil {
 		return nil, err
 	}
@@ -250,8 +202,8 @@ func (s store) news(ctx context.Context, w who) ([]newsRow, error) {
 }
 
 // dropNews forgets what the whale has been told, up to a row.
-func (s store) dropNews(ctx context.Context, w who, upTo int64) error {
-	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_news WHERE whale_id = ? AND thread_id = ? AND id <= ?`, w.whale, w.thread, upTo)
+func (s store) dropNews(ctx context.Context, whaleID, upTo int64) error {
+	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_news WHERE whale_id = ? AND id <= ?`, whaleID, upTo)
 	return err
 }
 

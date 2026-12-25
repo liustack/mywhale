@@ -82,9 +82,9 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 }
 
 // store is the batch of a round of tidying up while one is under way. A long
-// task or a thread that works meanwhile is no part of it.
+// task that works meanwhile is no part of it.
 func (b backend) store(ev memory.Evidence) *memory.Store {
-	if ev.Task != 0 || ev.Thread != 0 {
+	if ev.Task != 0 {
 		return b.e.memories
 	}
 	return b.e.memoryStore(ev.Speaker)
@@ -150,12 +150,8 @@ func refuse(format string, a ...any) error { return tools.Refusal(fmt.Sprintf(fo
 var spoken = []whale.Kind{whale.KindUser, whale.KindWhale, whale.KindHandoff}
 
 func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.HistoryQuery) ([]tools.Message, error) {
-	view, err := b.e.lookout(ctx, c, "history_search")
-	if err != nil {
-		return nil, err
-	}
 	hits, err := b.e.whales.Search(ctx, whale.SearchQuery{
-		Text: q.Query, WhaleID: c.WhaleID, View: &view, Kinds: spoken, Since: q.From, Until: q.Before, Limit: q.Limit,
+		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Limit: q.Limit,
 	})
 	if err != nil {
 		return nil, err
@@ -168,24 +164,12 @@ func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.Hist
 }
 
 func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.HistoryWindow) ([]tools.Message, error) {
-	view, err := b.e.lookout(ctx, c, "history_read")
-	if err != nil {
-		return nil, err
-	}
 	m, err := b.e.whales.Message(ctx, w.ID)
-	sees := err == nil && m.WhaleID == c.WhaleID && said(m)
-	if sees {
-		sees, err = b.e.whales.Sees(ctx, view, m)
-	}
-	if errors.Is(err, whale.ErrMessageNotFound) || err == nil && !sees {
+	if errors.Is(err, whale.ErrMessageNotFound) || err == nil && (m.WhaleID != c.WhaleID || !said(m)) {
 		return nil, refuse("There is no message #%d in your conversation. Take the number from history_search.", w.ID)
 	}
 	if err != nil {
 		return nil, err
-	}
-	// What the chat went on to say after the message a thread is under.
-	later := func(x whale.Message) bool {
-		return view.ThreadID != 0 && x.ThreadID != view.ThreadID && x.ID > view.ThreadID
 	}
 	// Only what was said counts, or a few tool calls would push it all out.
 	collect := func(page func(from int64) ([]whale.Message, error), last func([]whale.Message) int64) ([]whale.Message, error) {
@@ -198,9 +182,6 @@ func (b backend) ReadHistory(ctx context.Context, c tools.Caller, w tools.Histor
 			}
 			from = last(ms)
 			for _, m := range ms {
-				if later(m) {
-					return out, nil
-				}
 				if said(m) {
 					out = append(out, m)
 				}

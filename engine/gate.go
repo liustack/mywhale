@@ -137,7 +137,7 @@ func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conver
 func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call) {
 	defer c.publish()
 	t := c.turn
-	if c.session == nil || c.session.SessionID != session || c.over || t == nil || c.stopping != nil {
+	if c.session == nil || c.session.SessionID != session || t == nil || c.stopping != nil {
 		c.decide(w.AskID, false)
 		return
 	}

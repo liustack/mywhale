@@ -39,11 +39,6 @@ type Harness interface {
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
-	// Fork opens a session that knows what another one of the preset did up to
-	// the end of a turn, given by its TurnEnded.Mark, and nothing after it. What
-	// is said later on either side stays there. The other session may be at work
-	// or not open at all. ErrNoSession says that it cannot be had back.
-	Fork(ctx context.Context, session string, mark int64, preset, dir string) (fork string, err error)
 	// Skills gives the names of the skills that the whale of an open session is
 	// offered. dsh reads the folder again by itself, moments after a change, and
 	// says nothing of a file it cannot read.
@@ -225,7 +220,6 @@ type (
 	TurnEnded struct {
 		End     End
 		Failure *Failure
-		Mark    int64 // for Fork, 0 when the turn cannot be forked at
 	}
 	// Used is the bill of one model step.
 	//

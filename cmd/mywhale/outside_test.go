@@ -55,13 +55,6 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		if at, ok := parseSpot(shown[0].ID); !ok || at != (spot{whale: 3, task: 5}) {
 			t.Errorf("点了去 %+v", at)
 		}
-		h.Notify(ctx, engine.Notification{Kind: engine.NotifyNeedsYou, About: a.About, WhaleID: 3, MessageID: 41, ThreadID: 12})
-		synctest.Wait()
-		answer <- nil
-		synctest.Wait()
-		if at, ok := parseSpot(shown[2].ID); !ok || at != (spot{whale: 3, message: 12}) {
-			t.Errorf("串里的事，点了去 %+v", at)
-		}
 		h.Notify(ctx, a) // 还没答就退出
 		synctest.Wait()
 		cancel()

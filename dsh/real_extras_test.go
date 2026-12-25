@@ -20,7 +20,7 @@ import (
 
 // One whale is broken, the other has a connector that works, one that is not
 // there and one that never answers.
-func TestRealConnectorsSkillsAndFork(t *testing.T) {
+func TestRealConnectorsAndSkills(t *testing.T) {
 	r := realConfig(t)
 	good := httptest.NewServer(http.HandlerFunc(r.serveTools))
 	t.Cleanup(good.Close)
@@ -67,7 +67,7 @@ func TestRealConnectorsSkillsAndFork(t *testing.T) {
 	if got, err := s.Skills(realContext(t)); err != nil || !slices.Equal(got, []string{"password"}) {
 		t.Errorf("Skills = %v, %v, want the one that is not spoiled", got, err)
 	}
-	answer, first, events := say(t, s, "先用 skill 工具加载 password，说出口令。再调 mcp__notes__memory_search 查备用钥匙，说出在哪。")
+	answer, _, events := say(t, s, "先用 skill 工具加载 password，说出口令。再调 mcp__notes__memory_search 查备用钥匙，说出在哪。")
 	if !strings.Contains(answer, "PERSIMMON-31") || !strings.Contains(answer, "花盆") {
 		t.Errorf("answer = %q", answer)
 	}
@@ -81,19 +81,6 @@ func TestRealConnectorsSkillsAndFork(t *testing.T) {
 	}
 	if !slices.Equal(missing, []string{"dead", "silent"}) {
 		t.Errorf("missing = %v", missing)
-	}
-
-	say(t, s, "不用工具，记住暗号 KIWI-5，只回好。")
-	f, err := c.Fork(realContext(t), s.ID(), first.Seq)
-	if err != nil {
-		t.Fatalf("Fork: %v", err)
-	}
-	answer, _, events = say(t, f, "不用工具。口令是什么？你知道 KIWI 开头的暗号吗，不知道就说不知道。")
-	if !strings.Contains(answer, "PERSIMMON-31") || strings.Contains(answer, "KIWI-5") {
-		t.Errorf("the fork says %q", answer)
-	}
-	if got := only[dsh.ConnectorsChecked](events); len(got) != 1 || len(got[0].Missing) != 2 {
-		t.Errorf("checks in the fork = %+v", got)
 	}
 }
 

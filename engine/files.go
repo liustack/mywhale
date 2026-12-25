@@ -68,7 +68,7 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 	if err != nil {
 		return err
 	}
-	main, err := b.e.talk(ctx, c.WhaleID, at.thread)
+	main, err := b.e.conversation(c.WhaleID)
 	if err != nil {
 		return err
 	}

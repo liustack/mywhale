@@ -29,8 +29,8 @@ type (
 type Message struct {
 	ID      int64
 	WhaleID int64
-	// ThreadID is the message whose thread this one is in, or the card of the
-	// long task it belongs to. 0 for one of the chat.
+	// ThreadID is the card of the long task whose log this one is in, 0 for one
+	// of the chat.
 	ThreadID int64
 	Kind     Kind
 	State    State
@@ -71,7 +71,6 @@ type Ask struct {
 	ID        int64
 	WhaleID   int64
 	TaskID    int64 // the long task that asks, 0 for the chat
-	ThreadID  int64 // the message whose thread it is asked in, 0 for the chat
 	MessageID int64 // its card, 0 when not known
 	Kind      AskKind
 	Status    AskStatus
@@ -248,7 +247,7 @@ type askDetail struct {
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss

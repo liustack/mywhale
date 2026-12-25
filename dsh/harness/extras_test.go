@@ -62,35 +62,3 @@ func TestSkillsConnectorsAndTheComputerReachDSH(t *testing.T) {
 		t.Errorf("the whale without any: %+v, %+v", end, all)
 	}
 }
-
-func TestForkGoesOnFromAMark(t *testing.T) {
-	f := up(t, dshtest.New(t), "whale-1", "whale-2")
-	one := f.session("whale-1")
-	f.send(one, "message-1", engine.Queue)
-	first, _ := until[engine.TurnEnded](f.ear)
-	f.send(one, "message-2", engine.Queue)
-	second, _ := until[engine.TurnEnded](f.ear)
-	if first.Mark == 0 || second.Mark <= first.Mark {
-		t.Fatalf("marks = %d, %d", first.Mark, second.Mark)
-	}
-	fork, err := f.h.Fork(testContext(t), one, first.Mark, "whale-1", f.dir("whale-1"))
-	if err != nil || fork == one {
-		t.Fatalf("Fork = %s, %v", fork, err)
-	}
-	f.send(fork, "message-3", engine.Queue)
-	_, all := until[engine.TurnEnded](f.ear)
-	if got := only[engine.TurnStarted](all); len(got) != 1 || got[0].RequestID != "message-3" {
-		t.Errorf("turns = %+v, want only the one of the fork", got)
-	}
-	for name, try := range map[string]struct {
-		session, preset string
-		mark            int64
-	}{
-		"no such session": {"session-of-nobody", "whale-1", first.Mark},
-		"another whale":   {one, "whale-2", first.Mark},
-	} {
-		if _, err := f.h.Fork(testContext(t), try.session, try.mark, try.preset, f.dir(try.preset)); !errors.Is(err, engine.ErrNoSession) {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}

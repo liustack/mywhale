@@ -444,7 +444,6 @@ func (s *session) handle(e dsh.Event) {
 	case dsh.TurnEnded:
 		s.open = false
 		end := outcome(e)
-		end.Mark = e.Seq
 		s.tell(end)
 		if end.End == engine.EndFailed {
 			s.r.readers.Go(s.handAgain)

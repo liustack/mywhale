@@ -37,7 +37,6 @@ type Notification struct {
 	WhaleID   int64
 	MessageID int64
 	TaskID    int64
-	ThreadID  int64 // the message whose thread it is in, 0 for the chat
 }
 
 // About is one thing a notification tells of. Exactly one of Ask, Outcome and
@@ -198,7 +197,7 @@ func (n *notifications) show(kind NotificationKind) {
 		out.About = append(out.About, about)
 	}
 	if len(left) > 1 {
-		out.MessageID, out.TaskID, out.ThreadID = 0, 0, 0
+		out.MessageID, out.TaskID = 0, 0
 	}
 	if len(whales) > 1 {
 		out.WhaleID, out.Whale = 0, ""
@@ -230,7 +229,7 @@ func (c *conversation) needsUser(r approval.Request, message int64) {
 	}
 	a.MessageID = message
 	c.e.notices.tell(heads{ask: r.ID, Notification: Notification{
-		Kind: NotifyNeedsYou, About: []About{{Ask: &a}}, WhaleID: r.WhaleID, TaskID: r.TaskID, ThreadID: r.ThreadID, MessageID: message,
+		Kind: NotifyNeedsYou, About: []About{{Ask: &a}}, WhaleID: r.WhaleID, TaskID: r.TaskID, MessageID: message,
 	}})
 }
 

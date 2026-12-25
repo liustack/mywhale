@@ -43,7 +43,6 @@ type BusyReason struct {
 	WhaleID   int64
 	TaskID    int64 // 0 unless it is a long task
 	RoutineID int64 // 0 unless it is a routine about to run
-	ThreadID  int64 // 0 unless it is in the thread under a message
 	// ForUser says that it waits for the user, and may do so for long.
 	ForUser bool
 	Whale   string // its name
@@ -83,15 +82,6 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 			out.Reasons = append(out.Reasons, BusyReason{WhaleID: w.ID, ForUser: at == BusyAsking, What: at.(BusyWith), Whale: w.Name})
 		}
 	}
-	var aside []BusyReason
-	e.chatsAt.Range(func(k, v any) bool {
-		if w, at := k.(who), v.(BusyWith); w.thread != 0 && at != atRest {
-			aside = append(aside, BusyReason{WhaleID: w.whale, ThreadID: w.thread, ForUser: at == BusyAsking, What: at, Whale: names[w.whale]})
-		}
-		return true
-	})
-	slices.SortFunc(aside, func(a, b BusyReason) int { return cmp.Compare(a.ThreadID, b.ThreadID) })
-	out.Reasons = append(out.Reasons, aside...)
 	now := e.now()
 	if near, err := e.routines.UpcomingWithin(ctx, now, soon); err != nil {
 		return out, err

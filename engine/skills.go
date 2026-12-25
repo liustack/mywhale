@@ -445,7 +445,7 @@ type SkillAsk struct {
 	Improves int64  // a skill to be made better by it, 0 for a new one
 }
 
-// AskForSkill has the whale write a skill from a stretch of its conversation.
+// AskForSkill has the whale write a skill from a stretch of its chat.
 // The draft comes as a card, and is in effect only once the user agrees. It
 // can be watched in SkillDrafts, also when it comes to nothing.
 func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (SkillDraft, error) {
@@ -460,10 +460,10 @@ func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (Sk
 	if err != nil {
 		return SkillDraft{}, err
 	}
-	if first.WhaleID != whaleID || last.WhaleID != whaleID || first.ThreadID != last.ThreadID {
+	if first.WhaleID != whaleID || last.WhaleID != whaleID || first.ThreadID != 0 || last.ThreadID != 0 {
 		return SkillDraft{}, skill.ErrSource
 	}
-	c, err := e.talk(ctx, whaleID, first.ThreadID)
+	c, err := e.conversation(whaleID)
 	if err != nil {
 		return SkillDraft{}, err
 	}
@@ -471,7 +471,7 @@ func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (Sk
 	err = c.call(ctx, func() error {
 		var err error
 		d, err = e.skills.StartDraft(e.ctx, skill.NewDraft{
-			Source: skill.Source{WhaleID: whaleID, ThreadID: first.ThreadID, FromID: a.From, ToID: a.To}, Hint: a.Hint, SkillID: a.Improves,
+			Source: skill.Source{WhaleID: whaleID, FromID: a.From, ToID: a.To}, Hint: a.Hint, SkillID: a.Improves,
 		})
 		if err != nil {
 			return err
@@ -544,10 +544,10 @@ func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
 	})
 }
 
-// onDraft runs f in the conversation a draft is from, with the card that asks
+// onDraft runs f in the chat a draft is from, with the card that asks
 // about it, nil for none.
 func (e *Engine) onDraft(ctx context.Context, d SkillDraft, f func(*conversation, *approval.Request) error) error {
-	c, err := e.talk(ctx, d.Source.WhaleID, d.Source.ThreadID)
+	c, err := e.conversation(d.Source.WhaleID)
 	if err != nil {
 		return err
 	}
@@ -708,7 +708,7 @@ func (b backend) DraftSkill(ctx context.Context, c tools.Caller, t tools.SkillDr
 func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c SkillContent) (d SkillDraft, mine bool, err error) {
 	if t.DraftID != 0 {
 		d, err = e.skills.Draft(ctx, t.DraftID)
-		if errors.Is(err, skill.ErrNotFound) || err == nil && (d.Source.WhaleID != at.whale || d.Source.ThreadID != at.thread) {
+		if errors.Is(err, skill.ErrNotFound) || err == nil && d.Source.WhaleID != at.whale {
 			return d, false, refuse("Nobody asked you for draft #%d. Leave draft_id out.", t.DraftID)
 		}
 		if err == nil && d.State != skill.DraftWriting {
@@ -723,7 +723,7 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 			}
 		}
 		from := at.message
-		last, err := e.whales.Before(ctx, at.whale, at.thread, 0, 1)
+		last, err := e.whales.Before(ctx, at.whale, 0, 0, 1)
 		if err != nil {
 			return d, false, err
 		}
@@ -734,7 +734,7 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 			from = last[0].ID
 		}
 		d, err = e.skills.StartDraft(ctx, skill.NewDraft{
-			Source: skill.Source{WhaleID: at.whale, ThreadID: at.thread, FromID: from, ToID: last[0].ID}, SkillID: t.Improves,
+			Source: skill.Source{WhaleID: at.whale, FromID: from, ToID: last[0].ID}, SkillID: t.Improves,
 		})
 		mine = true
 		if err != nil {
@@ -769,7 +769,7 @@ func (e *Engine) draftGone(id int64) {
 // replaceDraft takes back a card that a newer draft of the same skill stands in
 // for.
 func (e *Engine) replaceDraft(r approval.Request) {
-	c := e.of(who{whale: r.WhaleID, thread: r.ThreadID})
+	c := e.of(who{whale: r.WhaleID})
 	if c == nil {
 		return
 	}
