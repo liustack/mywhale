@@ -76,4 +76,12 @@ var Migrations = []db.Migration{
 	{ID: "memory/0005-change-thread", Stmts: []string{
 		`ALTER TABLE memory_changes ADD COLUMN by_thread INTEGER NOT NULL DEFAULT 0`,
 	}},
+	// The index again, so that the parts of a name in camelCase are found
+	// too. The triggers stay as they are.
+	{ID: "memory/0006-search-camelcase", Stmts: []string{
+		`DROP TABLE memories_fts`,
+		`CREATE VIRTUAL TABLE memories_fts USING fts5(content,
+			content='memories', content_rowid='id', tokenize='chinese1 camelcase')`,
+		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
+	}},
 }
