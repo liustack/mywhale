@@ -24,12 +24,13 @@ type pen struct {
 	name              *ui.Signal[string]
 	files             *ui.Signal[[]File]
 	failed            *ui.Signal[string]
+	more              *ui.Signal[bool]
 	kept              bool // 存下了，或者说好不要了
 }
 
 func newPen(lib Library, pick func() []string) *pen {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &pen{lib: lib, pick: pick, open: ui.NewSignal(false), title: text(), when: text(), body: text(), name: text(), failed: text(), files: ui.NewSignalFunc([]File(nil), nil)}
+	return &pen{lib: lib, pick: pick, open: ui.NewSignal(false), more: ui.NewSignal(false), title: text(), when: text(), body: text(), name: text(), failed: text(), files: ui.NewSignalFunc([]File(nil), nil)}
 }
 
 func (p *pen) fresh() { p.start(0, Text{}, Text{}) }
@@ -54,6 +55,7 @@ func (p *pen) start(id int64, was, now Text) {
 	p.body.Set(now.Body)
 	p.name.Set(now.Name)
 	p.files.Set(slices.Clone(now.Files))
+	p.more.Set(false)
 	p.failed.Set("")
 	p.open.Set(true)
 }
@@ -95,6 +97,9 @@ func (p *pen) dialog(done func(id int64)) {
 			}
 			if err != nil {
 				p.failed.Set(err.Error())
+				if p.name.Peek() != "" { // 可能就是短名不行，得看得见才改得了
+					p.more.Set(true)
+				}
 				return
 			}
 			p.kept = true
@@ -114,8 +119,10 @@ func (p *pen) dialog(done func(id int64)) {
 				kit.Area(p.body, "一步一步写。能用 Markdown", theme.AreaTall).OnSubmit(save).Label("怎么做")
 			})
 			p.enclosed()
-			kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
-				kit.Field(p.name, "比如 weekly-report").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+			kit.More(p.more, func() {
+				kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
+					kit.Field(p.name, "比如 weekly-report").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+				})
 			})
 		})
 		kit.Wrong(p.failed)

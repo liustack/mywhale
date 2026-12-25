@@ -179,6 +179,8 @@ func TestTourSettings(t *testing.T) {
 		d = at(app.PaneSkills, 720, nil)
 		must(d.Click("新技能…"))
 		d.Advance(beat)
+		must(d.Click("更多"))
+		d.Advance(beat)
 		for field, text := range map[string]string{"名字": "每周汇总", "什么时候用": "周五下午", "怎么做": "先列三件最要紧的事。", "短名": "weekly-report"} {
 			d.write(t, field, text)
 		}
@@ -208,6 +210,7 @@ func TestTourSettings(t *testing.T) {
 		d = at(app.PaneConnectors, 0, nil)
 		must(d.Click("新连接器…"))
 		d.Advance(beat)
+		d.shoot(t, "connector-new"+tag)
 		d.SetClipboard(`{"mcpServers":{"calendar":{"command":"npx","args":["-y","calendar-mcp","--dir","/Users/you/日历 归档"],"env":{"CALENDAR_TOKEN":"<your token>","LANG":"zh"}}}}`)
 		d.Key(ui.Cmd, ui.KeyV)
 		d.Advance(beat)
@@ -655,17 +658,42 @@ func TestFormsFitTheShortestWindow(t *testing.T) {
 		if b, ok := d.AccessByRole(ui.RoleButton, c.press); !ok || !whole(b) {
 			t.Errorf("「%s」在 %v，看不全", c.press, b.UnclippedBounds)
 		}
-		for range 20 {
-			if a, ok := d.focused(); ok && a.Name == c.last {
-				break
+		to := func(name string) {
+			for range 20 {
+				if a, ok := d.focused(); ok && a.Name == name {
+					break
+				}
+				d.Key(0, ui.KeyTab)
+				d.Advance(settle)
 			}
-			d.Key(0, ui.KeyTab)
-			d.Advance(settle)
 		}
+		to("更多")
+		d.Key(0, ui.KeySpace)
+		d.Advance(settle)
+		to(c.last)
 		if a, ok := d.focused(); !ok || a.Name != c.last || !whole(a) {
 			t.Errorf("Tab 走到「%s」，它在 %v，看得见的是 %v", a.Name, a.UnclippedBounds, a.Bounds)
 		}
 		d.shoot(t, "form-short-"+string(c.pane))
+	}
+}
+
+// 短名收在「更多」里。因为它没存成的时候自己打开，看得见才改得了。
+func TestAWrongShortNameShowsItself(t *testing.T) {
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneSkills, h: 900})
+	d.do(t, "新技能…")
+	d.write(t, "名字", "又一份周报")
+	d.write(t, "什么时候用", "周五")
+	d.write(t, "怎么做", "照旧")
+	d.do(t, "更多")
+	d.write(t, "短名", "weekly-report")
+	d.do(t, "更多")
+	if _, ok := d.AccessByRole(ui.RoleTextField, "短名"); ok {
+		t.Error("收起来了还看得见短名")
+	}
+	d.do(t, "创建")
+	if _, ok := d.AccessByRole(ui.RoleTextField, "短名"); !ok || !d.HasText("已经有一个技能用这个短名了") {
+		t.Error("短名重了，没说，或者看不到那一格")
 	}
 }
 
@@ -766,13 +794,52 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
 		}
 	}
+	// 占位子前面照抄的字替你写上，光标就在要填的那一格。
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+	d.do(t, "新连接器…")
+	d.SetClipboard("```json\n{“mcpServers”: {\"tracker\": {\"url\": \"https://tracker.example.com/mcp\", \"headers\": {\"Authorization\": \"Bearer YOUR_API_KEY\"},}}}\n```")
+	d.Key(ui.Cmd, ui.KeyV)
+	d.Advance(settle)
+	if a, ok := d.focused(); !ok || a.Name != "Authorization 的内容" || !d.HasText("照配置填好了，看看下面对不对") {
+		t.Errorf("粘完光标在「%s」", a.Name)
+	}
+	d.Type("tr-123")
+	d.do(t, "创建并试连")
+	if want := []connectors.Value{{Name: "Authorization", Value: "Bearer tr-123", Secret: true}}; !slices.Equal(d.wires.last.Values, want) {
+		t.Errorf("存下的密钥是 %+v", d.wires.last.Values)
+	}
+	// 只给一个网址，或者一行命令，也认。认不出的说一声，字留着。
+	for text, want := range map[string]connectors.Definition{
+		"https://mcp.notion.com/mcp": {Title: "notion", Transport: connectors.Web, URL: "https://mcp.notion.com/mcp"},
+		"npx -y @acme/notes-mcp@1.2": {Title: "notes-mcp", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@acme/notes-mcp@1.2"}},
+	} {
+		d := prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+		d.do(t, "新连接器…")
+		d.SetClipboard(text)
+		d.Key(ui.Cmd, ui.KeyV)
+		d.Advance(settle)
+		d.do(t, "创建并试连")
+		if !reflect.DeepEqual(d.wires.last, want) {
+			t.Errorf("粘了 %s，存下的是 %+v", text, d.wires.last)
+		}
+	}
+	d = prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
+	d.do(t, "新连接器…")
+	d.SetClipboard("先去官网注册")
+	d.Key(ui.Cmd, ui.KeyV)
+	d.Advance(settle)
+	if a, _ := d.AccessByRole(ui.RoleTextField, "配置"); a.Value != "先去官网注册" || !d.HasText("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令") {
+		t.Errorf("粘了不认得的，大框里是「%s」", a.Value)
+	}
+	d.do(t, "取消")
+
+	d = prefs(t, prefsSetup{still: true, pane: app.PaneConnectors, h: 900})
 	d.do(t, "新连接器…")
 	d.SetClipboard(`{"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}`)
 	d.Key(ui.Cmd, ui.KeyV)
 	d.Advance(settle)
-	if !d.HasText("这段配置里不止一个连接器，一次贴一个") {
-		t.Error("一次贴了两个，没说")
+	if !d.HasText("这段配置里不止一个连接器，一次粘一个") {
+		t.Error("一次粘了两个，没说")
 	}
 }
 

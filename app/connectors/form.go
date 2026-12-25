@@ -19,9 +19,13 @@ type form struct {
 	id                  int64      // 0 是新的
 	was                 Definition // 打开时的样子
 	way                 *ui.Signal[int]
+	config              *ui.Signal[string] // 粘配置的大框
+	known               *ui.Signal[bool]   // 照配置填好了，大框收成一行
+	more                *ui.Signal[bool]
 	title, url, command *ui.Signal[string]
 	name, failed        *ui.Signal[string]
 	values              *ui.Signal[[]*value]
+	raise               func() // 把光标放进名字那一格，窗口画出来才有
 	next                int64
 	kept                bool
 	stored              map[string]bool // 钥匙串里已经有的，按名称
@@ -33,7 +37,19 @@ type value struct {
 	name    *ui.Signal[string]
 	value   *ui.Signal[string]
 	secret  *ui.Signal[bool]
-	decided bool // 你自己勾过或去掉过，不再替你猜
+	decided bool   // 你自己勾过或去掉过，不再替你猜
+	held    bool   // 配置里这一格是占位子的，等你填
+	before  string // 你填的前面要替你写上的，比如 Bearer
+	next    bool   // 画出来就把光标放进去
+}
+
+// filled 是填着的内容，占位子前面照抄的字补上。自己写了的不重复。
+func (v *value) filled() string {
+	now := v.value.Peek()
+	if now == "" || len(now) >= len(v.before) && strings.EqualFold(now[:len(v.before)], v.before) {
+		return now
+	}
+	return v.before + now
 }
 
 const (
@@ -43,7 +59,7 @@ const (
 
 func newForm(rack Rack) *form {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &form{rack: rack, open: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
+	return &form{rack: rack, open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
 }
 
 func (f *form) fresh() { f.start(0, Definition{Transport: Web}, Definition{Transport: Web}) }
@@ -62,6 +78,9 @@ func (f *form) start(id int64, was, now Definition) {
 		}
 	}
 	f.fill(now)
+	f.config.Set("")
+	f.known.Set(false)
+	f.more.Set(false)
 	f.failed.Set("")
 	f.open.Set(true)
 }
@@ -103,7 +122,7 @@ func (f *form) definition() Definition {
 		if name == "" && v.value.Peek() == "" {
 			continue
 		}
-		d.Values = append(d.Values, Value{Name: name, Value: v.value.Peek(), Secret: v.secret.Peek()})
+		d.Values = append(d.Values, Value{Name: name, Value: v.filled(), Secret: v.secret.Peek()})
 	}
 	return d
 }
@@ -116,9 +135,9 @@ func (f *form) changed() bool {
 	return !reflect.DeepEqual(now, was)
 }
 
-// paste 接住各家文档里给的那段配置，一次把几格都填好。
+// paste 接住对方给的那一段，一次把几格都填好，光标放到还缺的那一格。
 func (f *form) paste(text string) bool {
-	d, ok, err := pasted(text)
+	d, before, ok, err := read(text)
 	if !ok {
 		return false
 	}
@@ -134,8 +153,52 @@ func (f *form) paste(text string) bool {
 	}
 	f.failed.Set("")
 	f.fill(d)
+	short := false
+	for _, v := range f.values.Peek() {
+		if lead, held := before[v.name.Peek()]; held {
+			v.held, v.before, v.next = true, lead, !short
+			short = true
+		}
+	}
+	f.config.Set("")
+	f.known.Set(true)
+	if !short {
+		f.raise()
+	}
 	return true
 }
+
+// source 是新接时的第一格：对方给的配置粘在这里，底下几格就自己填好。
+func (f *form) source() {
+	kit.Slot("配置", "", func() {
+		ui.Show(f.known, func() {
+			ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+				kit.Icon("checkmark.circle", theme.IconBar, theme.Secondary)
+				ui.Text("照配置填好了，看看下面对不对").Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
+				kit.SmallButton("换一段", func() { f.known.Set(false) })
+			})
+		}, func() {
+			kit.Area(f.config, "把对方给的配置粘在这里", theme.AreaMiddle).OnPaste(func(text string) bool {
+				if f.paste(text) {
+					return true
+				}
+				if !blank(text) {
+					f.failed.Set(errUnknown.Error())
+				}
+				return false
+			}).Label("配置").AutoFocus()
+			ui.Text("对方的安装说明里带花括号的那一段，整段粘进来。没有就自己填下面几格。").Style(theme.Note, s.LineHeight(theme.LeadPassage))
+		})
+	})
+	// 拖进来的、一个字一个字打的，凑成一段能认的也算。
+	ui.Watch(f.config.Get, func(now, _ string) {
+		if _, _, ok, err := pasted(now); ok && err == nil {
+			f.paste(now)
+		}
+	})
+}
+
+func blank(text string) bool { return strings.TrimSpace(text) == "" }
 
 // dialog 画这个窗口，done 收到存下的那个。
 func (f *form) dialog(done func(id int64)) {
@@ -162,6 +225,9 @@ func (f *form) dialog(done func(id int64)) {
 			}
 			if err != nil {
 				f.failed.Set(err.Error())
+				if f.name.Peek() != "" { // 可能就是短名不行，得看得见才改得了
+					f.more.Set(true)
+				}
 				return
 			}
 			f.kept = true
@@ -172,24 +238,34 @@ func (f *form) dialog(done func(id int64)) {
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 		kit.Fields(panel, title, func() {
+			if f.id == 0 {
+				f.source()
+			}
 			kit.Slot("名字", "", func() {
-				kit.Field(f.title, "比如 任务清单").OnPaste(f.paste).OnSubmit(save).Label("名字").AutoFocus().Style(s.Width(s.Fill))
+				field := kit.Field(f.title, "比如 任务清单").OnPaste(f.paste).OnSubmit(save)
+				field.Label("名字").Style(s.Width(s.Fill))
+				if f.id != 0 {
+					field.AutoFocus()
+				}
+				f.raise = func() { field.Focus() }
 			})
 			kit.Slot("在哪", "", func() {
 				ui.Row().Children(func() { kit.Segments(f.way, "在哪", "一个网址", "这台电脑上的程序") })
 			})
 			ui.Show(web, func() {
-				kit.Slot("网址", "对方给的配置（JSON）能整段粘。", func() {
+				kit.Slot("网址", "", func() {
 					kit.Field(f.url, "https://").OnPaste(f.paste).OnSubmit(save).Label("网址").Style(s.Width(s.Fill))
 				})
 			}, func() {
-				kit.Slot("命令", "整行照抄，用你的身份在这台电脑上跑。对方给的配置（JSON）能整段粘。", func() {
+				kit.Slot("命令", "整行照抄。它用你的身份在这台电脑上跑。", func() {
 					kit.Field(f.command, "npx -y …").OnPaste(f.paste).OnSubmit(save).Label("命令").Style(s.Width(s.Fill))
 				})
 			})
 			f.cells(web, save)
-			kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
-				kit.Field(f.name, "比如 issues").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+			kit.More(f.more, func() {
+				kit.Slot("短名", "鲸鱼叫它的名字，小写英文、数字和短横线。空着就自动起一个。", func() {
+					kit.Field(f.name, "比如 issues").OnSubmit(save).Label("短名").Style(s.Width(s.Fill))
+				})
 			})
 		})
 		kit.Wrong(f.failed)
@@ -208,26 +284,34 @@ func (f *form) dialog(done func(id int64)) {
 
 // cells 是密钥和别的几格。密钥读不回来，存过的写明存着，空着就是不改。
 func (f *form) cells(web func() bool, save func()) {
-	kit.Slot(func() string {
-		if web() {
-			return "请求头"
-		}
-		return "环境变量"
-	}, "勾上「密钥」的存进这台 Mac 的钥匙串，存好以后这里也看不到。", func() {
+	kit.Slot("密钥", "对方要的才填。勾上「保密」的存进这台 Mac 的钥匙串，存好以后这里也看不到。", func() {
 		ui.For(f.values, func(v *value) int64 { return v.key }, func(v *value) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				kit.Field(v.name, "名称").OnChange(func() {
+				name := kit.Field(v.name, "名称").OnChange(func() {
 					if !v.decided {
 						v.secret.Set(secretive(v.name.Peek()))
 					}
-				}).OnSubmit(save).Label("名称").Style(s.Width(theme.Pt(theme.SecretName)), s.Shrink(0))
-				kit.Field(v.value, "").Password(v.secret.Get).Placeholder(func() string {
-					if v.secret.Get() && f.stored[strings.TrimSpace(v.name.Get())] {
+				}).OnSubmit(save)
+				name.Label("名称").Style(s.Width(theme.Pt(theme.SecretName)), s.Shrink(0))
+				content := kit.Field(v.value, "").Password(v.secret.Get).Placeholder(func() string {
+					switch {
+					case v.secret.Get() && f.stored[strings.TrimSpace(v.name.Get())]:
 						return "已经存着，空着就不改"
+					case v.held:
+						return "换成你自己的，填在这里"
 					}
 					return "内容"
-				}).OnSubmit(save).Label(func() string { return v.name.Get() + " 的内容" }).Style(s.Grow(1), s.MinWidth(0))
-				kit.Check(v.secret, "密钥", func() { v.decided = true })
+				}).OnSubmit(save)
+				content.Label(func() string { return v.name.Get() + " 的内容" }).Style(s.Grow(1), s.MinWidth(0))
+				if v.next {
+					v.next = false
+					if blank(v.name.Peek()) {
+						name.AutoFocus()
+					} else {
+						content.AutoFocus()
+					}
+				}
+				kit.Check(v.secret, "保密", func() { v.decided = true })
 				kit.IconButton("minus.circle", "去掉这一格", func() {
 					f.values.Set(slices.DeleteFunc(slices.Clone(f.values.Peek()), func(o *value) bool { return o == v }))
 				})
@@ -235,17 +319,13 @@ func (f *form) cells(web func() bool, save func()) {
 		})
 		ui.Row().Children(func() {
 			kit.SmallButton("加一个", func() {
-				v := Value{}
+				v := f.value(Value{}, false)
 				if ui.Untrack(web) && len(f.values.Peek()) == 0 {
-					v = Value{Name: "Authorization", Secret: true}
+					v = f.value(Value{Name: "Authorization", Secret: true}, false)
 				}
-				f.values.Set(append(slices.Clone(f.values.Peek()), f.value(v, false)))
-			}).Label(func() string {
-				if web() {
-					return "加一个请求头"
-				}
-				return "加一个环境变量"
-			})
+				v.next = true
+				f.values.Set(append(slices.Clone(f.values.Peek()), v))
+			}).Label("加一个密钥")
 		})
 	})
 }

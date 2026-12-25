@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -67,7 +69,66 @@ func secretive(name string) bool { return secretWords.MatchString(name) }
 
 var shortName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-var errSeveral = errors.New("这段配置里不止一个连接器，一次贴一个")
+var (
+	errSeveral = errors.New("这段配置里不止一个连接器，一次粘一个")
+	errUnknown = errors.New("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令")
+)
+
+// holder 是文档里占位子的那一截，要用户换成自己的。
+var holder = regexp.MustCompile(`(?i)\$\{[^}]*\}|<[^>]*>|\{\{?\w+\}?\}|\S*your\S*|\S*你的.*|\S*_here\b|\S*x{4,}\S*|\S*(\.{3}|…)$`)
+
+// emptied 去掉占位子的那一截。占在最后的，前面照抄的几个字留给 before，
+// 比如「Bearer <你的密钥>」：用户只会填密钥，Bearer 得替他写上。
+func emptied(v string) (value, before string, held bool) {
+	at := holder.FindStringIndex(v)
+	switch {
+	case at == nil:
+		return v, "", false
+	case at[1] == len(v):
+		return "", v[:at[0]], true
+	}
+	return "", "", true
+}
+
+// runners 是文档里那种命令开头的程序。
+var runners = []string{"npx", "bunx", "uvx", "uv", "pipx", "docker", "node", "python", "python3", "deno"}
+
+// read 认粘进来的一段：一段配置，一个网址，或者一行命令。before 是各格里占位子前面照抄的字。
+// 都不是就 ok 为假。
+func read(text string) (d Definition, before map[string]string, ok bool, err error) {
+	text = strings.TrimSpace(text)
+	if rest, fenced := strings.CutPrefix(text, "```"); fenced { // 连着代码块的记号一起抄来的
+		_, rest, _ = strings.Cut(rest, "\n")
+		text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "```"))
+	}
+	if d, before, ok, err = pasted(text); ok {
+		return d, before, ok, err
+	}
+	w := words(text)
+	if strings.Contains(text, "\n") || len(w) == 0 {
+		return d, nil, false, nil
+	}
+	if u, err := url.Parse(text); err == nil && len(w) == 1 && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		parts := slices.DeleteFunc(strings.Split(u.Hostname(), "."), func(p string) bool { return p == "www" || p == "mcp" || p == "api" })
+		return Definition{Title: strings.Join(parts[:min(1, len(parts))], ""), Transport: Web, URL: text}, nil, true, nil
+	}
+	if len(w) > 1 && slices.Contains(runners, w[0]) {
+		title := ""
+		if i := slices.IndexFunc(w[1:], func(a string) bool { return !strings.HasPrefix(a, "-") && a != "run" }); i >= 0 {
+			title, _, _ = strings.Cut(path.Base(w[i+1]), "@")
+		}
+		return Definition{Title: title, Transport: Program, Command: w[0], Args: w[1:]}, nil, true, nil
+	}
+	return d, nil, false, nil
+}
+
+// lenient 把文档里常见的写法改成规矩的 JSON：弯引号，最后一项后面多出来的逗号。
+func lenient(text string) string {
+	text = strings.NewReplacer("“", `"`, "”", `"`).Replace(text)
+	return extraComma.ReplaceAllString(text, "$1")
+}
+
+var extraComma = regexp.MustCompile(`,(\s*[}\]])`)
 
 // server 是各家文档里给的那种配置里的一个。
 type server struct {
@@ -79,24 +140,32 @@ type server struct {
 	Headers   map[string]string `json:"headers"`
 }
 
-// pasted 认各家文档里给的 JSON 配置。不是配置就 ok 为假，照普通的字贴进去。
-func pasted(text string) (d Definition, ok bool, err error) {
+// pasted 认各家文档里给的 JSON 配置。不是配置就 ok 为假，照普通的字粘进去。
+// 照原样认不出，再当它是写得不规矩的认一遍。
+func pasted(text string) (d Definition, before map[string]string, ok bool, err error) {
+	if d, before, ok, err = strict(text); ok {
+		return d, before, ok, err
+	}
+	return strict(lenient(text))
+}
+
+func strict(text string) (d Definition, before map[string]string, ok bool, err error) {
 	text = strings.TrimSpace(text)
 	if !strings.HasPrefix(text, "{") {
 		if !strings.HasPrefix(text, `"`) {
-			return d, false, nil
+			return d, nil, false, nil
 		}
 		text = "{" + strings.TrimSuffix(text, ",") + "}" // 只抄了中间那一段
 	}
 	var whole map[string]json.RawMessage
 	if json.Unmarshal([]byte(text), &whole) != nil {
-		return d, false, nil
+		return d, nil, false, nil
 	}
 	for _, k := range []string{"mcpServers", "servers"} {
 		if in, has := whole[k]; has {
 			whole = nil
 			if json.Unmarshal(in, &whole) != nil {
-				return d, false, nil
+				return d, nil, false, nil
 			}
 		}
 	}
@@ -104,12 +173,12 @@ func pasted(text string) (d Definition, ok bool, err error) {
 	name := ""
 	if json.Unmarshal([]byte(text), &one) != nil || one.Command == "" && one.URL == "" && one.ServerURL == "" {
 		if len(whole) > 1 {
-			return d, true, errSeveral
+			return d, nil, true, errSeveral
 		}
 		for k, v := range whole {
 			one = server{}
 			if name = k; json.Unmarshal(v, &one) != nil {
-				return d, false, nil
+				return d, nil, false, nil
 			}
 		}
 	}
@@ -122,17 +191,18 @@ func pasted(text string) (d Definition, ok bool, err error) {
 	case one.Command != "":
 		d.Transport, d.URL, d.Command, d.Args, given = Program, "", one.Command, one.Args, one.Env
 	case one.URL == "":
-		return d, false, nil
+		return d, nil, false, nil
 	}
 	if shortName.MatchString(name) {
 		d.Name = name
 	}
+	before = map[string]string{}
 	for _, k := range slices.Sorted(maps.Keys(given)) {
-		v := given[k]
-		if strings.Contains(v, "${") || strings.ContainsAny(v, "<>") || strings.Contains(strings.ToUpper(v), "YOUR") {
-			v = "" // 文档里占位子的，要你自己填
+		v, lead, held := emptied(given[k])
+		if held {
+			before[k] = lead
 		}
 		d.Values = append(d.Values, Value{Name: k, Value: v, Secret: secretive(k)})
 	}
-	return d, true, nil
+	return d, before, true, nil
 }
