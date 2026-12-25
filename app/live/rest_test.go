@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
@@ -557,8 +558,11 @@ func TestHoldNamesWhoIsBusy(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Minute) })
 		r.send(id, "做")
-		if release, busy := r.live.Hold(); release != nil || busy != "小鲸正在回话" {
-			t.Errorf("它忙着，得到 %q", busy)
+		for tag, want := range map[string]string{"zh-Hans": "小鲸正在回话", "en": "小鲸 is answering"} {
+			apptest.In(t, tag)
+			if release, busy := r.live.Hold(); release != nil || busy != want {
+				t.Errorf("它忙着，得到 %q，应当是 %q", busy, want)
+			}
 		}
 		r.Sleep(2 * time.Minute)
 		release, busy := r.live.Hold()

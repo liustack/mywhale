@@ -169,7 +169,7 @@ type Engine struct {
 	workStates sync.Map
 	// threadStates is the message a thread is under to threadState, likewise.
 	threadStates sync.Map
-	chatsAt      sync.Map // who to chatAt
+	chatsAt      sync.Map // who to BusyWith
 	busy         busyNote
 
 	settingMu lock // held while a setting is read, changed and written

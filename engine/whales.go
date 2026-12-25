@@ -156,9 +156,9 @@ func (c *conversation) publish() {
 		c.publishWork()
 		return
 	}
-	if at, had := c.at(), chatAt(""); true {
+	if at, had := c.at(), atRest; true {
 		if v, ok := c.e.chatsAt.Swap(c.who(), at); ok {
-			had = v.(chatAt)
+			had = v.(BusyWith)
 		}
 		if at != had {
 			defer c.e.noteBusy()
