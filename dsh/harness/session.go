@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"sync"
@@ -29,6 +30,7 @@ type session struct {
 
 	mu     sync.Mutex
 	unread []*message
+	seen   map[string]bool    // request ids of messages this dsh had the whale read
 	redo   context.CancelFunc // calls off redo, never nil
 	dead   error
 
@@ -49,7 +51,7 @@ type message struct {
 
 func newSession(r *run, d *dsh.Session) *session {
 	return &session{
-		r: r, id: d.ID(), dsh: d, lock: make(chan struct{}, 1), redo: func() {},
+		r: r, id: d.ID(), dsh: d, lock: make(chan struct{}, 1), redo: func() {}, seen: map[string]bool{},
 		calls: map[string]bool{}, jobs: map[string]bool{},
 	}
 }
@@ -73,7 +75,69 @@ func (s *session) send(ctx context.Context, p engine.Prompt) error {
 	if err := s.gone(); err != nil {
 		return err
 	}
-	return s.hand(ctx, &message{prompt: p})
+	m := &message{prompt: p, wire: p.RequestID}
+	seen, underway := s.known(m)
+	if p.Again && !seen && !underway {
+		var err error
+		if seen, err = s.recall(ctx, m); err != nil {
+			return err
+		}
+	}
+	if seen {
+		return nil
+	}
+	return s.hand(ctx, m)
+}
+
+// known says what became of a message in this dsh: it was read, or it is on its
+// way, as far as anybody can tell. Then m takes over the name dsh has for it.
+func (s *session) known(m *message) (seen, underway bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.unread {
+		if u.prompt.RequestID == m.prompt.RequestID {
+			m.wire, underway = u.wire, true
+		}
+	}
+	return s.seen[m.prompt.RequestID], underway
+}
+
+// recall sees to it that a message the user sends once more gets its turn, when
+// this dsh knows nothing of it. dsh says yes to a request id it has ever had
+// and does nothing, so the message goes out under a new one.
+//
+// Can the whale get it twice then? dsh cannot be asked for one id, but it tells
+// what waits in its queue, and what this process has had the whale read is in
+// our signals. That leaves:
+//
+//   - It never arrived: the new one is the only one.
+//   - It waits in the queue, left by a process that is gone: it is taken back
+//     first. If a turn picks it up at that very moment it is not in the queue
+//     any more, and once we are in step with dsh it shows as read. Then there is
+//     nothing left to do.
+//   - It was read in a turn that went down with an earlier process: the whale
+//     does see it twice, once without an answer. That is what the user asked
+//     for, and the same as if they had typed it again.
+func (s *session) recall(ctx context.Context, m *message) (seen bool, err error) {
+	id := m.prompt.RequestID
+	queued, err := s.dsh.Queued(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, wire := range queued {
+		if ours(wire) != id {
+			continue
+		}
+		if err := s.dsh.Withdraw(ctx, wire); err != nil && !errors.Is(err, dsh.ErrNotQueued) {
+			return false, err
+		}
+	}
+	if err := s.dsh.Sync(ctx); err != nil {
+		return false, err
+	}
+	m.wire = renamed(id)
+	seen, _ = s.known(m)
+	return seen, nil
 }
 
 // gone says why nothing can be done in the session any more, if so.
@@ -86,7 +150,7 @@ func (s *session) gone() error {
 	return &engine.WhaleError{Detail: s.dead.Error()}
 }
 
-// hand gives dsh a message, under the first name for it that dsh still takes.
+// hand gives dsh a message, under a new name if dsh does not take the one it has.
 func (s *session) hand(ctx context.Context, m *message) error {
 	p := dsh.Prompt{Text: m.prompt.Text, Steer: m.prompt.Mode == engine.Steer}
 	for _, a := range m.prompt.Attachments {
@@ -98,19 +162,20 @@ func (s *session) hand(ctx context.Context, m *message) error {
 	s.forget(m.prompt.RequestID)
 	s.unread = append(s.unread, m)
 	s.mu.Unlock()
-	for n := 1; ; n++ {
-		p.RequestID = m.prompt.RequestID
-		if n > 1 {
-			p.RequestID = fmt.Sprintf("%s~%d", p.RequestID, n)
-		}
+	p.RequestID = m.wire
+	_, err := s.dsh.Send(ctx, p)
+	if errors.Is(err, dsh.ErrPromptWithdrawn) {
+		p.RequestID = renamed(m.prompt.RequestID)
 		s.mu.Lock()
 		m.wire = p.RequestID
 		s.mu.Unlock()
-		if _, err := s.dsh.Send(ctx, p); !errors.Is(err, dsh.ErrPromptWithdrawn) {
-			return err
-		}
+		_, err = s.dsh.Send(ctx, p)
 	}
+	return err
 }
+
+// renamed is a request id that dsh has never seen, for a message it has had.
+func renamed(id string) string { return fmt.Sprintf("%s~%d", id, rand.Uint64()) }
 
 var suffix = regexp.MustCompile(`~\d+$`)
 
@@ -303,6 +368,9 @@ func (s *session) handle(e dsh.Event) {
 		return
 	case dsh.PromptTaken:
 		s.hasRead(e.RequestID)
+		s.mu.Lock()
+		s.seen[ours(e.RequestID)] = true
+		s.mu.Unlock()
 		s.tell(engine.MessageRead{RequestID: ours(e.RequestID)})
 		return
 	case dsh.RequestWithdrawn:
@@ -371,7 +439,7 @@ func (s *session) handle(e dsh.Event) {
 		s.called(e.CallID, e.Name, e.Arguments)
 		s.catchUp()
 	case dsh.ToolFinished:
-		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed})
+		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed, Succeeded: e.Succeeded})
 	case dsh.TurnEnded:
 		s.open = false
 		end := outcome(e)

@@ -134,6 +134,69 @@ func TestAMessageIntoAProcessThatJustEndedWaits(t *testing.T) {
 	})
 }
 
+// dsh keeps a message it took, and says yes to the same one again without doing
+// anything. So one that may have got through is not sent again by itself.
+func TestACrashWhileAMessageIsOnItsWay(t *testing.T) {
+	const unsure = "notice unsure: 刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
+	for name, late := range map[string]func(*enginetest.Faults){
+		"the call comes back first": func(f *enginetest.Faults) { f.GoneLags = time.Second },
+		"the end is told first":     func(f *enginetest.Faults) { f.LostLags = time.Second },
+	} {
+		crash := func(w *enginetest.World) (id int64, m engine.Message) {
+			id = w.NewWhale("小蓝", "")
+			w.Say(id, "一")
+			w.Dsh.Do(func(f *enginetest.Faults) {
+				f.SendLost, f.LostLags, f.TurnLags = []error{engine.ErrGoneMidway}, 100*time.Millisecond, time.Minute
+				late(f)
+			})
+			go func() { time.Sleep(50 * time.Millisecond); w.Dsh.Crash() }()
+			m = w.Say(id, "二")
+			w.Sleep(time.Minute)
+			w.Dsh.Do(func(f *enginetest.Faults) { *f = enginetest.Faults{} })
+			lines(t, w, id, "user sent: 一", "whale done: ok", "user failed: 二", unsure)
+			return id, m
+		}
+		t.Run(name+", and the user sends it again", func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id, m := crash(w)
+				w.Must(w.Retry(ctx, m.ID))
+				w.Sleep(time.Minute)
+				lines(t, w, id, "user sent: 一", "whale done: ok", "user sent: 二", unsure, "whale done: ok")
+				state(t, w, id, engine.Done)
+			})
+		})
+		t.Run(name+", and the user says something else", func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id, _ := crash(w)
+				w.Say(id, "三")
+				w.Sleep(time.Minute)
+				if got := strings.Join(w.Lines(id), "\n"); !strings.Contains(got, "user sent: 二") || !strings.Contains(got, "user sent: 三") {
+					t.Errorf("dsh had the message and the next one brought it up:\n%s", got)
+				}
+				state(t, w, id, engine.Done)
+			})
+		})
+		t.Run(name+", in a long task", func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Say(id, "一")
+				w.Dsh.Play(id, func(t *enginetest.Turn) {
+					w.Dsh.Do(func(f *enginetest.Faults) {
+						f.SendLost, f.LostLags, f.TurnLags = []error{engine.ErrGoneMidway}, 100*time.Millisecond, time.Minute
+						late(f)
+					})
+					t.Ours("task_start", args{"title": "查", "brief": "x"})
+				})
+				w.Say(id, "查")
+				time.Sleep(50 * time.Millisecond)
+				w.Dsh.Crash()
+				w.Sleep(time.Minute)
+				phase(t, w, 1, engine.TaskInterrupted)
+			})
+		})
+	}
+}
+
 func TestCrashesWithWorkDoneInBetweenAreNotCountedTogether(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

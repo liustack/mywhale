@@ -31,12 +31,14 @@ type sessions struct {
 type live struct {
 	who
 	running bool
+	byUser  bool // the user set the turn off, or has spoken in it
 	outside bool
 	message int64              // of the chat, that it is answering
 	handoff int64              // the request of another whale it is answering, 0 for none
 	root    int64              // see handoffRow
 	foreign map[string]bool    // calls to other tools that are not over
 	own     map[string]ownCall // calls to ours
+	coming  map[string]coming  // messages not read yet, by request
 }
 
 // ownCall is a call to one of our tools.
@@ -47,7 +49,7 @@ type ownCall struct {
 
 // open registers a session.
 func (s *sessions) open(id string, l live) {
-	l.foreign, l.own = map[string]bool{}, map[string]ownCall{}
+	l.foreign, l.own, l.coming = map[string]bool{}, map[string]ownCall{}, map[string]coming{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.byID[id] = &l
@@ -92,28 +94,42 @@ func (s *sessions) closeWhale(whaleID int64) {
 	}
 }
 
-// said notes a new message of the user. What comes with it as a file is
-// outside content: the user did not write it.
-func (s *sessions) said(id string, message int64, files bool) {
+// coming is a message on its way to a session. It only counts once the whale
+// has read it: until then it still goes by what it had in front of it.
+type coming struct {
+	message int64 // of the user, or 0 for one of the application
+	// outside says that something with it was not written by the user, such as a
+	// file.
+	outside   bool
+	cause     cause // of one of the application
+	unwatched bool  // see outgoing
+}
+
+// send notes a message before it goes out.
+func (s *sessions) send(id, request string, m coming) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l := s.byID[id]; l != nil {
-		l.message, l.handoff, l.root, l.outside = message, 0, 0, files
+		l.coming[request] = m
 	}
 }
 
-// given notes a message of the application. One with no cause goes on with
-// what there was. What was read stays read, whoever speaks but the user.
-func (s *sessions) given(id string, why cause) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	l := s.byID[id]
-	if l == nil {
-		return
-	}
-	l.outside = l.outside || why.outside
-	if why.root != 0 {
-		l.message, l.handoff, l.root = why.message, why.handoff, why.root
+// read is for a message the whale has in front of it now.
+func (l *live) read(request string) {
+	m, ok := l.coming[request]
+	delete(l.coming, request)
+	l.byUser = l.byUser || messageOf(request) != 0 || ok && !m.unwatched
+	switch {
+	case !ok: // of an earlier process, or a round of tidying up
+	case m.message != 0:
+		l.message, l.handoff, l.root, l.outside = m.message, 0, 0, m.outside
+	default:
+		// What was read stays read, whoever speaks but the user. A message with
+		// no cause goes on with what there was.
+		l.outside = l.outside || m.outside
+		if m.cause.root != 0 {
+			l.message, l.handoff, l.root = m.cause.message, m.cause.handoff, m.cause.root
+		}
 	}
 }
 
@@ -127,11 +143,15 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	}
 	switch w := sig.What.(type) {
 	case TurnStarted:
-		l.running = true
+		l.running, l.byUser = true, false // see read, dsh begins turns by itself as well
 	case TurnEnded:
 		l.running = false
 		clear(l.foreign)
 		clear(l.own)
+	case MessageRead:
+		l.read(w.RequestID)
+	case MessageDropped:
+		delete(l.coming, w.RequestID)
 	case ToolStarted:
 		if name, ours := strings.CutPrefix(w.Tool, ownTools); ours {
 			l.own[w.CallID] = ownCall{name, plain(w.Args)}

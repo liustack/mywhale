@@ -192,7 +192,7 @@ func (c *conversation) handle(session string, what What) {
 	case Retrying:
 		c.cutOff(t, w.Problem)
 		t.calling, t.retry = true, Retry{Problem: w.Problem, Attempt: w.Attempt, Max: w.Max}
-		c.within(t.attended && !t.hidden, nil)
+		c.within(nil)
 	case TurnEnded:
 		c.turnEnded(t, w)
 	}
@@ -365,7 +365,8 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 		keep = recordedOutput
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
-		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, TookMS: c.e.now().Sub(k.begun).Milliseconds(),
+		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, Succeeded: w.Succeeded,
+		TookMS: c.e.now().Sub(k.begun).Milliseconds(),
 	}), state))
 	c.changed(k.message)
 }
@@ -501,7 +502,7 @@ func (c *conversation) fail(f Failure) {
 // used enters a step into the books, and puts an end to things when that is
 // more than may be spent.
 func (c *conversation) used(w Used) {
-	attended, err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
+	err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
 	if w.Compaction {
 		c.summed = true
 	} else {
@@ -512,10 +513,10 @@ func (c *conversation) used(w Used) {
 		c.check(c.e.whales.SetUsage(c.e.ctx, c.session.ID, w.Context, w.Window))
 		c.filled(w.Context, w.Window)
 	}
-	c.within(attended, err)
+	c.within(err)
 }
 
-func (c *conversation) book(n spend.New, compaction bool) (attended bool, err error) {
+func (c *conversation) book(n spend.New, compaction bool) error {
 	t := c.turn
 	n.WhaleID, n.Kind = c.whale, spend.KindTurn
 	if compaction || t != nil && t.hidden {
@@ -526,9 +527,9 @@ func (c *conversation) book(n spend.New, compaction bool) (attended bool, err er
 	if k := c.work; k != nil {
 		n.TaskID, n.RunID = k.id, k.run
 	}
-	_, err = c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
+	_, err := c.e.spending.Record(c.e.ctx, n, c.e.cfg.Location)
 	c.check(err)
-	return n.Attended, err
+	return err
 }
 
 // leastCall is what goes into a model call at least: who the whale is, and the
@@ -556,8 +557,10 @@ func (c *conversation) cutOff(t *turn, p Problem) {
 }
 
 // within puts an end to what goes on after a step that used up a limit, or
-// that is not in the books, for which err is the reason.
-func (c *conversation) within(attended bool, err error) {
+// that is not in the books, for which err is the reason. A turn the user is
+// waiting for goes on. That dsh compacts in the middle of it counts as
+// unwatched, but does not make the turn so.
+func (c *conversation) within(err error) {
 	t := c.turn
 	if k := c.work; k != nil {
 		// Without books there is no telling what it costs, so it stops too.
@@ -569,7 +572,7 @@ func (c *conversation) within(attended bool, err error) {
 		}
 		return
 	}
-	if attended || t == nil || c.stopping != nil {
+	if t == nil || t.attended && !t.hidden || c.stopping != nil {
 		return
 	}
 	left, limitErr := c.e.dayLeft(c.e.ctx)

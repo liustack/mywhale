@@ -421,6 +421,39 @@ func TestStopWithoutConfirmationIsAnError(t *testing.T) {
 	}
 }
 
+// dsh calls none of these tool calls failed.
+func TestOnlyACommandThatExitsWithZeroSucceeded(t *testing.T) {
+	srv := dshtest.New(t)
+	want := []bool{true, false, false, false, false, false, false, false, false}
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		if turn.Notice != "" {
+			return
+		}
+		turn.Bash("go test ./a", "ok")
+		turn.BashEnds("go test ./b", "FAIL\n[exit code: 1]", "completed", "exit code: 1")
+		turn.BashEnds("sleep 9", "[stopped: cancelled by the user]\n[killed by signal: SIGTERM]", "killed", "signal: SIGTERM; cancelled by the user")
+		turn.BashEnds("sleep 9", "[timed out after 60000ms]", "killed", "killed before exit; timed out during preparation")
+		turn.BashEnds("ls", "[sandbox: the command did not run]", "completed", "exit code: 0; [sandbox: the sandbox runner itself failed under read-only mode]")
+		turn.BashEnds("ls", "spawn failed", "failed", "exit code: 0")
+		// Of these dsh tells the end after the result, if at all.
+		turn.BashPromoted("go test ./c", "ok\n").Finish("completed", "exit code: 0")
+		turn.Background("go test ./d").Finish("completed", "exit code: 0")
+		turn.Tool("read", "{}", "exit code: 0")
+	})
+	_, s := start(t, srv)
+	send(t, s, "跑")
+	_, events := next[dsh.TurnEnded](t, s)
+	results := only[dsh.ToolFinished](events)
+	if len(results) != len(want) {
+		t.Fatalf("results = %+v", results)
+	}
+	for i, r := range results {
+		if r.Succeeded != want[i] || r.Failed {
+			t.Errorf("%d: %+v, want succeeded %v and not failed", i, r, want[i])
+		}
+	}
+}
+
 func approvalScript(asked *[]bool) func(*dshtest.Turn) {
 	return func(turn *dshtest.Turn) {
 		*asked = append(*asked, turn.Approval("write", `{"file_path":"/x"}`, "needs full access"))

@@ -189,7 +189,9 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 	})
 }
 
-// check returns why the evidence does not pass, or "" when it does.
+// check returns why the evidence does not pass, or "" when it does. A file counts
+// from the first start on: what was made before an interruption is of this task
+// too.
 func (s *Store) check(e Evidence, k Task) (Reason, error) {
 	switch e.Kind {
 	case EvidenceCommand:
@@ -221,7 +223,7 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 		return ReasonUnreadable, nil
 	case !info.Mode().IsRegular():
 		return ReasonNotFile, nil
-	case info.ModTime().Before(k.StartedAt):
+	case info.ModTime().Before(k.CreatedAt):
 		return ReasonOld, nil
 	}
 	return "", nil

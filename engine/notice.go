@@ -62,6 +62,8 @@ func noticeText(n Notice) string {
 		return "你批准过一模一样的动作，直接放行了：" + n.Detail
 	case NoticeUndelivered:
 		return "你的决定没送到，它还停在那一步。按停止再让它重来"
+	case NoticeUnsure:
+		return "刚才断了，不清楚上面那句送到没有。点「重试」再发一次"
 	case NoticeOverruled:
 		return "你批准了，DeepSeek Harness 却没让它做：" + n.Detail
 	case NoticeUnapproved:

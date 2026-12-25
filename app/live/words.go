@@ -99,7 +99,7 @@ func notice(e *chat.Entry, m engine.Message) {
 		if len(n.Did) > 0 {
 			e.Detail = "已经做了：" + deeds(n.Did)
 		}
-	case engine.NoticeCutOff, engine.NoticeUndelivered:
+	case engine.NoticeCutOff, engine.NoticeUndelivered, engine.NoticeUnsure:
 		e.Notice = chat.NoticeError
 	case engine.NoticeFailed:
 		e.Notice = chat.NoticeError

@@ -102,6 +102,7 @@ const (
 	NoticeFailed      NoticeKind = "failed"       // an error, see Problem
 	NoticePreApproved NoticeKind = "pre_approved" // passed without asking
 	NoticeUndelivered NoticeKind = "undelivered"  // a decision did not reach the whale
+	NoticeUnsure      NoticeKind = "unsure"       // whether the message above got through
 	NoticeOverruled   NoticeKind = "overruled"    // dsh did not do what was approved
 	NoticeUnapproved  NoticeKind = "unapproved"   // dsh did what was not, and was stopped
 	NoticeOverLimit   NoticeKind = "over_limit"   // stopped at a limit, see Over
@@ -137,13 +138,15 @@ type MemoryChange struct {
 	Undone   bool          `json:"undone,omitempty"`
 }
 
-// toolData is how tool activity is stored. Output and Failed come with its end.
+// toolData is how tool activity is stored. What follows Args comes with its
+// end, see ToolEnded.
 type toolData struct {
-	Tool   string `json:"tool"`
-	Args   string `json:"args"`
-	Output string `json:"output,omitempty"`
-	Failed bool   `json:"failed,omitempty"`
-	TookMS int64  `json:"took_ms,omitempty"`
+	Tool      string `json:"tool"`
+	Args      string `json:"args"`
+	Output    string `json:"output,omitempty"`
+	Failed    bool   `json:"failed,omitempty"`
+	Succeeded bool   `json:"succeeded,omitempty"`
+	TookMS    int64  `json:"took_ms,omitempty"`
 }
 
 // view turns a stored message into what the interface shows.

@@ -98,6 +98,42 @@ func TestRealFailureLeavesTheQueue(t *testing.T) {
 	}
 }
 
+// What nobody got to read outlives dsh. The next process says so, lets go of
+// it, and only takes it under a new name.
+func TestRealQueueOutlivesACrash(t *testing.T) {
+	r, fake := fakeModel(t, "")
+	calls := playByHand(fake)
+	c := realStart(t, r.cfg)
+	s := realSession(t, c)
+	sendReal(t, s, "a", false)
+	first := <-calls
+	sendReal(t, s, "b", false)
+	killDSH(t, r.cfg.DataDir)
+	<-c.Done()
+	close(first.done)
+
+	s, err := realStart(t, r.cfg).OpenSession(realContext(t), s.ID(), dsh.FromNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if queued, err := s.Queued(realContext(t)); err != nil || !slices.Equal(queued, []string{"b"}) {
+		t.Fatalf("queued = %q, %v, want b", queued, err)
+	}
+	if err := s.Withdraw(realContext(t), "b"); err != nil {
+		t.Fatal(err)
+	}
+	sendReal(t, s, "a", false) // was read, so nothing comes of it
+	sendReal(t, s, "b~123", false)
+	last := <-calls
+	if n := strings.Count(last.request, "message b"); n != 1 {
+		t.Errorf("the model got to read it %d times", n)
+	}
+	last.finish("done")
+	if _, end, _ := until(t, s, "b~123"); end.Outcome != dsh.Completed || !slices.Equal(end.RequestIDs, []string{"b~123"}) {
+		t.Errorf("end = %+v", end)
+	}
+}
+
 // Stopping kills the background commands, and dsh wants to tell the model about
 // each one. None of that may be left over.
 func TestRealStopLeavesNothing(t *testing.T) {
