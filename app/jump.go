@@ -208,7 +208,7 @@ func (w *Window) jumpDialog() {
 		ui.Show(func() bool { return len(found.Get()) > 0 }, func() {
 			list = ui.List(found, func(sp spot) string { return sp.id }, func(sp spot, row ui.ListRow) {
 				if sp.head {
-					ui.Text(sp.title).Style(theme.Note, s.Padding(0, theme.SM)).Role(ui.RoleHeading)
+					ui.Text(sp.title).Style(theme.Section, s.Padding(0, theme.SM)).Role(ui.RoleHeading)
 					row.Element().Style(s.Justify(s.End), s.PaddingBottom(theme.XS))
 					return
 				}

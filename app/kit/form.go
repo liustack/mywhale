@@ -34,21 +34,26 @@ func Leaf(at *ui.ScrollState, label string, fn func()) {
 	Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
 }
 
-// Group 是带标题的一组行，title 空着就没有标题。under 是组底下的一句说明，空着就没有。
+// Group 是表单和详情页里带标题的一组行，标题是黑粗的 Headline。右栏里的用 Block。title 空着就没有标题。under 是组底下的一句说明，空着就没有。
 func Group(title, under string, fn func()) {
 	GroupWith(title, under, nil, fn)
 }
 
 // GroupWith 同 Group，标题右边还能放一颗文字按钮。
 func GroupWith(title, under string, more, fn func()) {
+	grouped(title, under, theme.Headline, s.Gap(theme.SM), more, fn)
+}
+
+// grouped 是一组的骨架，face 是标题的字样，head 是标题那一行另外的样式。
+func grouped(title, under string, face, head s.Attr, more, fn func()) {
 	g := ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Shrink(0))
 	if title != "" {
 		g.Role(ui.RoleGroup).Label(title)
 	}
 	g.Children(func() {
 		if title != "" {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				ui.Text(title).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Align(s.Center), head).Children(func() {
+				ui.Text(title).Style(face, theme.OneLine, s.Grow(1), s.MinWidth(0)).Role(ui.RoleHeading)
 				if more != nil {
 					more()
 				}

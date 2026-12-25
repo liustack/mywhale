@@ -62,7 +62,7 @@ func (w *Window) goal(id int64) {
 	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
 		empty := func() bool { return w.Roster.Find(id).Duty == "" }
 		words := func() string { return cmp.Or(w.Roster.Find(id).Duty, locales.InspectorJobEmpty()) }
-		kit.Block(locales.InspectorDuty(), func() {
+		kit.Block(locales.InspectorDuty(), "", func() {
 			kit.Line("", theme.Row, func() { w.editing.EditDuty(w.Roster.Peek(id)) }, func() {
 				kit.Renamed(ui.Text(words).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color {
 					if empty() {

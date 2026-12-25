@@ -43,7 +43,7 @@ func TestSectionTitlesAreSmall(t *testing.T) {
 		ui.Column().Children(func() {
 			kit.Section("有几行的", func() []int64 { return []int64{1} }, func(v int64) int64 { return v }, nil, func(int64) { ui.Text("内容") })
 			kit.SectionWith("带加号的", func() []int64 { return nil }, func(v int64) int64 { return v }, nil, kit.SectionMore{Add: func() {}, AddName: "加", Empty: "加一个"}, func(int64) {})
-			kit.Block("一段话的", func() { ui.Text("内容") })
+			kit.Block("一段话的", "", func() { ui.Text("内容") })
 			ui.Text("小字").Style(theme.Note)
 		})
 	}, 400, 600)

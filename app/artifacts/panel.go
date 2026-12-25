@@ -102,7 +102,7 @@ func Page(whale int64, shelf Shelf, peek *Peek, now func() time.Time, icon func(
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 			list := ui.List(rows, slot.key, func(x slot, r ui.ListRow) {
 				if x.head != "" {
-					ui.Text(x.head).Style(theme.Headline, s.Padding(theme.MD, theme.MD, theme.SM, theme.MD)).Role(ui.RoleHeading)
+					ui.Text(x.head).Style(theme.Section, s.Padding(theme.MD, theme.MD, theme.SM, theme.MD)).Role(ui.RoleHeading)
 					return
 				}
 				entry(x, shelf, peek, now, icon, func() []File { return found.Peek() })

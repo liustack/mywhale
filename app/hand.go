@@ -29,7 +29,7 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 		{kit.Skill, locales.HandSkills, locales.HandCount, func() int { return able().held() }, func() item { return able().loudest() }, skillLeaf},
 		{kit.Plug, locales.HandConnectors, locales.HandCount, func() int { return tools().held() }, func() item { return tools().loudest() }, toolLeaf},
 	}
-	kit.Block(locales.HandTitle(), func() {
+	kit.Block(locales.HandTitle(), "", func() {
 		for i, r := range rows {
 			if i > 0 {
 				kit.Rule(theme.Lead)
@@ -144,23 +144,23 @@ func (w *Window) handPage(words handWords, create func(), now func() hand, icon 
 		}, func() {
 			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
-				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Group(locales.HandDrafts(), "", rows(drafts)) })
+				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Block(locales.HandDrafts(), "", rows(drafts)) })
 				fresh := func() {
 					kit.Line(words.fresh, theme.Row, create, func() { ui.Text(words.fresh).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary)) })
 				}
 				only := func() string { return locales.HandOnlyThisWhale(w.Roster.Peek(w.whale.Peek()).Name) }
 				if len(ui.Untrack(own)) > 0 { // 有没有自带的看是哪一页，不会变
-					kit.Group(locales.HandBuiltIn(), "", rows(own))
-					kit.Group(locales.HandConnected(), only(), func() {
+					kit.Block(locales.HandBuiltIn(), "", rows(own))
+					kit.Block(locales.HandConnected(), only(), func() {
 						rows(all)()
 						ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Rule(theme.MD) })
 						fresh()
 					})
 				} else {
-					ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Group("", only(), rows(all)) }, func() { kit.Group("", words.what, fresh) })
+					ui.Show(func() bool { return len(all()) > 0 }, func() { kit.Block("", only(), rows(all)) }, func() { kit.Group("", words.what, fresh) })
 				}
 				ui.Show(func() bool { return len(now().strangers) > 0 }, func() {
-					kit.Group(locales.HandForeign(), locales.HandForeignDetail(), func() {
+					kit.Block(locales.HandForeign(), locales.HandForeignDetail(), func() {
 						kit.Rows(func() []string { return now().strangers }, theme.MD, func(name string) {
 							kit.Still(theme.Row, func() { ui.Text(name).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle() })
 						})

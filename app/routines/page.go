@@ -81,7 +81,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				})
 			})
 		})
-		kit.GroupWith(locales.RoutinePrompt(), "", nil, func() {
+		kit.BlockWith(locales.RoutinePrompt(), "", nil, func() {
 			ui.Text(func() string { return now().Spec.Prompt }).Style(theme.Body, theme.Passage, s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Selectable()
 			ui.Show(func() bool { return now().Entry != 0 }, func() {
 				kit.Rule(theme.MD)
@@ -91,7 +91,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				})
 			})
 		})
-		kit.GroupWith(locales.RoutinePast(), "", nil, func() {
+		kit.BlockWith(locales.RoutinePast(), "", nil, func() {
 			ui.DynamicOn(func() string { // 一次都没有，或者读不出来
 				switch h := past.Get(); {
 				case h.err != nil:

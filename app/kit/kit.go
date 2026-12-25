@@ -573,7 +573,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 		return out
 	}, nil)
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
-		block(title, func() {
+		BlockWith(title, "", func() {
 			ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
 			if more.Add != nil {
 				QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
@@ -602,18 +602,13 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	})
 }
 
-// Block 是右栏里固定的一组：标题，底下一张底板。
-func Block(title string, fn func()) { block(title, func() {}, fn) }
+// Block 是右栏里的一组，首页和推进去的页都用它：标题，底下一张底板。title 和 under 同 Group。
+// 右栏窄，内容是主角，标题是灰的小字 Section。黑粗的 Headline 是表单里的分组，用 Group。
+func Block(title, under string, fn func()) { BlockWith(title, under, nil, fn) }
 
-// block 是右栏一组的样子，aside 是标题右端的按钮。
-func block(title string, aside, fn func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Role(ui.RoleGroup).Label(title).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() {
-			ui.Text(title).Style(theme.Section, theme.OneLine, s.Grow(1)).Role(ui.RoleHeading)
-			aside()
-		})
-		Panel(fn)
-	})
+// BlockWith 同 Block，标题右端还能放按钮。
+func BlockWith(title, under string, aside, fn func()) {
+	grouped(title, under, theme.Section, s.Height(theme.Pt(theme.SectionRow)), aside, fn)
 }
 
 // Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。鼠标停在上面不变色，按下去才变。
