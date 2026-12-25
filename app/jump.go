@@ -11,7 +11,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// jump 是 Cmd+K：一个框里找鲸鱼、命令、说过的话。键盘触发的，天天用，所以不做进出场动画。
+// jump 是 Cmd+K：一个框里找鲸鱼、文件、长活、说过的话和命令。键盘触发的，天天用，所以不做进出场动画。
 type jump struct {
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
@@ -34,7 +34,7 @@ const (
 	jumpReach = 60
 )
 
-// spots 是搜到的，分三组：鲸鱼、说过的话、命令。空的组不出现。
+// spots 是搜到的，分几组：鲸鱼，文件和长活，说过的话，技能和记忆，命令。空的组不出现。
 func (w *Window) spots(q string) []spot {
 	q = strings.ToLower(strings.TrimSpace(q))
 	has := func(ss ...string) bool { return q == "" || strings.Contains(strings.ToLower(strings.Join(ss, " ")), q) }
@@ -47,12 +47,14 @@ func (w *Window) spots(q string) []spot {
 	var pod []spot
 	for _, k := range w.Roster.All.Get() {
 		if has(k.Name, k.Duty) {
-			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: k.Line(), whale: k.ID, do: func() { w.Go(k.ID) }})
+			pod = append(pod, spot{id: "whale-" + kit.Count1(int(k.ID)), title: k.Name, detail: w.Roster.Under(k), whale: k.ID, do: func() { w.Go(k.ID) }})
 		}
 	}
 	group("鲸鱼", pod)
 	if q != "" {
+		group("文件和长活", w.things(q))
 		group("说过的话", w.said(q))
+		group("技能和记忆", w.known(q))
 	}
 	var cmds []spot
 	for _, g := range w.Commands() {
@@ -185,7 +187,7 @@ func (w *Window) jumpDialog() {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
 			kit.Icon("magnifyingglass", theme.IconBar, theme.Secondary)
-			ui.TextInput(j.query).Placeholder("找鲸鱼、命令、说过的话").OnTextKey(func(k ui.TextKey) bool {
+			ui.TextInput(j.query).Placeholder("搜索").OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
 					move(1)

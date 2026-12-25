@@ -212,7 +212,7 @@ func (w *Window) column() {
 			case filesLeaf:
 				w.filesPage(paper)
 			case bookLeaf:
-				w.bookPage(paper)
+				w.bookPage(l.id, paper)
 			case skillLeaf:
 				w.skillPage(paper)
 			case toolLeaf:

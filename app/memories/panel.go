@@ -19,13 +19,13 @@ type row struct {
 }
 
 // Page 是一头鲸鱼记住的全部，上面能搜。点开一条看是你哪句话让它记的，记对了说一声没错，
-// 记错了当场改掉或忘掉，忘掉的能撤销。show 去那句话，top 是上面被盖住多高。
-func Page(whale int64, book Book, now func() time.Time, show func(entry int64), top func() float32) {
+// 记错了当场改掉或忘掉，忘掉的能撤销。at 是先点开哪一条，show 去那句话，top 是上面被盖住多高。
+func Page(whale, at int64, book Book, now func() time.Time, show func(entry int64), top func() float32) {
 	c := ui.Current()
 	ms := kit.Follow(book.Watch, func() []Memory { return book.Memories(whale) })
 	query := ui.NewSignal("")
 	// 各开各的。点开一条就收起上面那条，这一条会从鼠标底下跑掉。
-	open := ui.NewSignalFunc(map[int64]bool{}, nil)
+	open := ui.NewSignalFunc(map[int64]bool{at: true}, nil)
 	forget := func(m Memory) {
 		if err := book.Forget(m.ID); err != nil {
 			kit.Tell("没忘掉", err)
@@ -58,10 +58,14 @@ func Page(whale int64, book Book, now func() time.Time, show func(entry int64), 
 			})
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
-			ui.List(rows, func(r row) int64 { return r.ID }, func(r row, _ ui.ListRow) {
+			list := ui.List(rows, func(r row) int64 { return r.ID }, func(r row, _ ui.ListRow) {
 				line(r, open, book, func() bool { return resident(r.ID) }, now, show, func() { forget(r.Memory) })
-			}).EstimatedRowHeight(theme.Row).Label("记忆").AlwaysBounce().
-				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
+			}).EstimatedRowHeight(theme.Row).Label("记忆")
+			list.AlwaysBounce()
+			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
+			if i := slices.IndexFunc(rows.Peek(), func(r row) bool { return r.ID == at }); i > 0 {
+				list.ScrollTo(i, 0)
+			}
 		}, func() {
 			ui.DynamicOn(func() bool { return len(ms.Get()) == 0 }, func(none bool) {
 				if none {

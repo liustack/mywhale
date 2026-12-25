@@ -193,11 +193,11 @@ func (w *Window) handRow(now func() item) {
 	})
 }
 
-// bookPage 是它记住的全部。
-func (w *Window) bookPage(paper func() s.Color) {
+// bookPage 是它记住的全部，at 是先点开哪一条，0 是都收着。
+func (w *Window) bookPage(at int64, paper func() s.Color) {
 	id := w.whale.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label("它的记忆").Children(func() {
-		memories.Page(id, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, w.where(id, entry), entry) }, func() float32 { return theme.BarHeight })
+		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, w.where(id, entry), entry) }, func() float32 { return theme.BarHeight })
 		w.lid(func() string { return "记忆" }, "关掉记忆", paper, func() {
 			kit.SmallButton("整理记录…", func() { w.tidied.Set(true) })
 		})
