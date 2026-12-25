@@ -37,10 +37,10 @@ func (w *Window) inspector() {
 			kit.Section("职责", duty, func(string) int64 { return 0 }, func(int) string { return "" }, func(d string) {
 				kit.Still(theme.Row, func() { ui.Text(d).Style(theme.Body, s.MaxLines(2), s.Grow(1), s.MinWidth(0)) })
 			})
-			tasks.Panel(ts, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
+			tasks.Panel(ts, func(id int64) { w.show(w.whale.Peek(), 0, w.thread().EntryOf(id)) })
 			routines.Panel(rs, w.sv.Routines)
 			artifacts.Panel(fs, w.sv.Artifacts, w.Peek, w.sv.Now, chat.FileIcon)
-			memories.Panel(ms, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(w.whale.Peek(), entry) })
+			memories.Panel(ms, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(w.whale.Peek(), 0, entry) })
 		})
 		empty := func() bool {
 			return w.Roster.Find(id).Duty == "" && len(ts.Get())+len(rs.Get())+len(fs.Get())+len(ms.Get()) == 0

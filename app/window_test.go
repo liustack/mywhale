@@ -124,3 +124,15 @@ func TestSidebarHasItsOwnGround(t *testing.T) {
 		}
 	}
 }
+
+func shots() string { return os.Getenv("MYWHALE_SHOTS") }
+
+// starts 找名字以 name 开头、看得见的一颗按钮、开关或输入框。
+func (d *desk) starts(name string) (ui.AccessInfo, bool) {
+	for _, a := range d.AccessAll() {
+		if strings.HasPrefix(a.Name, name) && a.Bounds.W > 0 && a.Bounds.H > 0 && a.Role != ui.RoleText && a.Role != ui.RoleGroup && a.Role != ui.RoleHeading {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}

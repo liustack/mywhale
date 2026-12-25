@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"reflect"
 	"slices"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -23,19 +22,21 @@ type Page struct {
 	Replies *approvals.Replies
 	Board   tasks.Board
 	Roster  *whales.Roster
-	// Visit 去那头鲸鱼的对话，停在这一条。
-	Visit func(whale, entry int64)
+	// Visit 去那头鲸鱼的对话，停在这一条。thread 不是 0 就打开那条消息下面的串。
+	Visit func(whale, thread, entry int64)
+	// Said 是一条消息说了什么，一行，给串里的事写来源用。
+	Said func(whale, entry int64) string
 
 	at    *ui.Signal[int64]
 	cards map[int64]ui.Element
 }
 
 // NewPage 做一页，办到哪一件跟着窗口记着。
-func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster, visit func(whale, entry int64)) *Page {
-	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, Visit: visit, at: ui.NewSignal[int64](0), cards: map[int64]ui.Element{}}
+func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster) *Page {
+	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), cards: map[int64]ui.Element{}}
 }
 
-// errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时三样都是 nil。
+// errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时两样都是 nil。
 type errand struct {
 	key int64 // 被卡住的用鲸鱼的编号取负，和要你定的不会撞
 	Item
@@ -84,29 +85,19 @@ func (p *Page) current() errand {
 	return errand{}
 }
 
-// Decides 报告当前那件是不是一句行不行：审批，或者等你验收。
-func (p *Page) Decides() bool {
-	e := p.current()
-	return e.Request != nil || e.Task != nil
-}
-
-// Reviews 报告当前那件是不是等你验收。
-func (p *Page) Reviews() bool { return p.current().Task != nil }
+// Decides 报告当前那件是不是一句行不行。
+func (p *Page) Decides() bool { return p.current().Request != nil }
 
 // Decide 替当前那件说行或不行。
 func (p *Page) Decide(yes bool) error {
-	e := ui.Untrack(p.current)
+	r := ui.Untrack(p.current).Request
 	switch {
-	case e.Request != nil && yes:
-		return p.Desk.Approve(e.Request.ID)
-	case e.Request != nil:
-		return p.Desk.Deny(e.Request.ID)
-	case e.Task != nil && yes:
-		return p.Board.Accept(e.Task.ID)
-	case e.Task != nil:
-		return p.Board.Return(e.Task.ID)
+	case r == nil:
+		return nil
+	case yes:
+		return p.Desk.Approve(r.ID)
 	}
-	return nil
+	return p.Desk.Deny(r.ID)
 }
 
 // Pick 是按数字键选当前这个问题的第 n 个。
@@ -163,7 +154,7 @@ func (p *Page) View() {
 	ui.Shortcut(0, ui.KeyEnter, func() { // 行不行的不认回车。被卡住的是去它那里，勾好了的是交
 		switch e := ui.Untrack(p.current); {
 		case e.stuck():
-			p.Visit(e.Whale, e.Entry)
+			p.Visit(e.Whale, e.Thread, e.Entry)
 		case e.Question != nil:
 			p.Replies.Submit(*e.Question)
 		}
@@ -198,7 +189,7 @@ func (p *Page) errand(key int64) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.PaddingBottom(theme.XL),
 		ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true))).Children(func() {
 		from := ui.Untrack(it.Get)
-		p.source(from.Whale, from.Entry, from.At)
+		p.source(from.Item)
 		card := ui.Column().Style(s.Width(s.Fill), s.Radius(theme.RadiusCard))
 		p.cards[key] = card
 		ui.OnCleanup(func() { delete(p.cards, key) })
@@ -214,8 +205,6 @@ func (p *Page) errand(key int64) {
 					approvals.RequestCard(*e.Request, p.Desk, false, func() {})
 				case e.Question != nil:
 					approvals.QuestionCard(*e.Question, p.Replies, false)
-				case e.Task != nil:
-					tasks.Card(func() tasks.Task { return *e.Task }, p.Board, p.Roster.Now, ui.NewSignal(true), func() {})
 				default:
 					p.stuck(e.Whale)
 				}
@@ -233,18 +222,40 @@ func (p *Page) errand(key int64) {
 	})
 }
 
-// source 说是谁、什么时候，右端去它的对话。
-func (p *Page) source(whale, entry int64, at time.Time) {
-	k := p.Roster.Peek(whale)
-	who := ui.ButtonBase().Label("去"+k.Name+"的对话").OnClick(func() { p.Visit(whale, entry) }).Group().
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
+// source 说是谁、什么时候，是哪件长活或者哪一串里的事。点它去那里。
+func (p *Page) source(it Item) {
+	k := p.Roster.Peek(it.Whale)
+	icon, from, to := "", "", "去对话"
+	switch {
+	case it.In != 0:
+		t, _ := p.Board.Task(it.In)
+		icon, from, to = kit.Task, t.Title, "去长活"
+	case it.Thread != 0:
+		icon, from, to = kit.Thread, p.Said(it.Whale, it.Thread), "去那一串"
+	}
+	name := "去" + k.Name + "的对话"
+	if from != "" {
+		name = to + "：" + from
+	}
+	who := ui.ButtonBase().Label(name).OnClick(func() { p.Visit(it.Whale, it.Thread, it.Entry) }).
+		Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
 	who.Children(func() {
-		whales.Still(k.Look, k.Name, func() whales.State { return p.Roster.Find(whale).State }, theme.FaceSmall)
-		ui.Text(k.Name).Style(theme.Headline, theme.OneLine, s.MinWidth(0))
-		ui.Text(kit.When(at, p.Roster.Now())).Style(theme.Note, theme.Figures, s.Shrink(0))
-		ui.Spacer()
+		whales.Still(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceSmall)
+		kit.Two(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+				ui.Text(k.Name).Style(theme.Headline, theme.OneLine, s.MinWidth(0))
+				ui.Text(kit.When(it.At, p.Roster.Now())).Style(theme.Note, theme.Figures, s.Shrink(0))
+			})
+		}, func() {
+			if from != "" {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+					kit.Icon(icon, theme.IconNote, theme.Secondary)
+					ui.Text(from).Style(theme.Note, theme.OneLine, s.MinWidth(0))
+				})
+			}
+		})
 		ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			ui.Text("去对话").Style(theme.Note)
+			ui.Text(to).Style(theme.Note)
 			kit.Icon("chevron.right", theme.IconTick, theme.Tertiary)
 		})
 	})

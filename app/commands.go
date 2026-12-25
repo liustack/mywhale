@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/threads"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -56,7 +57,7 @@ type Group struct {
 // Commands 是主窗口的全部命令，按菜单分好。
 func (w *Window) Commands() []Group {
 	current := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
-	t := func() *chat.Thread { return w.threadOf(w.whale.Get()) }
+	t := w.talking
 	inbox := func() bool { return w.at.Get() == 0 && !w.sick.Get().Blocking() }
 	deciding := func() bool {
 		if w.jump.open.Get() || w.naming.Open.Get() || w.asking.Get() {
@@ -74,9 +75,10 @@ func (w *Window) Commands() []Group {
 				kit.Tell("没成", w.inbox.Decide(yes))
 				return
 			}
-			id := ui.Untrack(w.thread().Waiting)
-			if !w.thread().InSight(id) { // 看不见的事不能凭一个快捷键定，先带你过去
-				w.thread().Ask(id)
+			now := ui.Untrack(t)
+			id := ui.Untrack(now.Waiting)
+			if !now.InSight(id) { // 看不见的事不能凭一个快捷键定，先带你过去
+				now.Ask(id)
 				return
 			}
 			do := w.sv.Desk.Deny
@@ -84,15 +86,6 @@ func (w *Window) Commands() []Group {
 				do = w.sv.Desk.Approve
 			}
 			kit.Tell("没成", do(id))
-		}
-	}
-	// 等你验收的那种，说的是通过和退回。
-	verdict := func(ask, review string) func() string {
-		return func() string {
-			if inbox() && w.inbox.Reviews() {
-				return review
-			}
-			return ask
 		}
 	}
 	side := func(i int, name string) func() string {
@@ -128,16 +121,19 @@ func (w *Window) Commands() []Group {
 			{ID: "delete", Icon: "trash", Title: "删掉…", Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{MenuTalk, []Command{
-			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { w.thread().Stop() }},
-			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.thread().Amend() }},
-			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: w.attachPicked},
+			{ID: "stop", Icon: "stop", Title: "停下", Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
+			{ID: "amend", Icon: "arrow.uturn.backward", Title: "改上一句", Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
+			{ID: "aside", Icon: kit.Thread, Title: "在最新一条下面另开一串", Key: key(ui.Cmd, ui.KeyR), Ready: func() bool { return w.hasTalk() && w.threadOf(w.whale.Get()).Newest(threads.Can) != 0 }, Do: func() {
+				w.turn(leaf{asideLeaf, ui.Untrack(func() int64 { return w.thread().Newest(threads.Can) })})
+			}},
+			{ID: "attach", Icon: "paperclip", Title: "添加文件…", Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.hasTalk() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
 			{ID: "peek", Icon: "eye", Title: "快速查看产物", Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(w.made.Peek()) }},
 			{},
-			{ID: "approve", Icon: "checkmark", Title: "批准", Name: verdict("批准", "通过"), Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
-			{ID: "deny", Icon: "xmark", Title: "拒绝", Name: verdict("拒绝", "退回"), Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
+			{ID: "approve", Icon: "checkmark", Title: "批准", Key: key(ui.Cmd, ui.KeyEnter), Ready: deciding, Do: decide(true)},
+			{ID: "deny", Icon: "xmark", Title: "拒绝", Key: key(ui.Cmd, ui.KeyBackspace), Ready: deciding, Do: decide(false)},
 			{},
 			{ID: "find", Icon: "magnifyingglass", Title: "在对话里找…", Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
-			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.thread().ToLatest() }},
+			{ID: "latest", Icon: "arrow.down.to.line", Title: "回到最新", Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
 		}},
 		{MenuView, []Command{
 			{ID: "left", Icon: "sidebar.left", Title: "收起左栏", Name: side(0, "左栏"), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
@@ -209,13 +205,13 @@ func (w *Window) digits() {
 		ui.Shortcut(0, k, func() {
 			if w.at.Peek() == 0 {
 				w.inbox.Pick(i + 1)
-			} else if q, ok := asking(w.thread()); ok {
+			} else if q, ok := asking(ui.Untrack(w.talking)); ok {
 				w.replies.Pick(q, i+1)
 			}
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != 0 { // 「等你处理」自己管
+		if q, ok := asking(ui.Untrack(w.talking)); ok && w.at.Peek() != 0 { // 「等你处理」自己管
 			w.replies.Submit(q)
 		}
 	})

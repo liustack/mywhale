@@ -34,16 +34,37 @@ type Stage struct {
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
+	// Look 打开一件长活里的对话，nil 就没有入口。
+	Look func(task int64)
+	// Asides 是消息下面的串，串自己里面没有。
+	Asides *Asides
+	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
+	Learn func(t *Thread, entry int64)
+	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
+	Draft func(r approvals.Request)
+	// Inset 是内容离两边多远，0 是平常的。Paper 是底色，nil 是对话的那张纸。
+	Inset float32
+	Paper func() s.Color
 	// Foot 是输入区有多高，对话给它让出地方。
 	Foot *ui.Signal[float32]
 	// Found 标出找到的字，没在找就是空的。
 	Found *ui.TextHighlight
 
-	md markdown.Options
+	md   markdown.Options
+	from *Stage
+}
+
+// Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。不能再开串，也不进查找。
+func (v *Stage) Beside(foot, inset float32, paper func() s.Color) *Stage {
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Shelf: v.Shelf, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Draft: v.Draft,
+		Foot: ui.NewSignal(foot), Inset: inset, Paper: paper, from: v}
 }
 
 // Options 是鲸鱼的话怎么排，全部对话共用一份。
 func (v *Stage) options() *markdown.Options {
+	if v.from != nil {
+		return v.from.options()
+	}
 	if v.md.Theme == nil {
 		v.md = markdown.Options{PreserveLineBreaks: true, ShareSelection: true, Theme: theme.Markdown()}
 	}
@@ -69,7 +90,7 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		t.list.AlwaysBounce()                                                                                 // 话少时也拉得动，和「信息」一样
 		t.list.ScrollPadding(func() (float32, float32) { return headroom + top(), v.Foot.Peek() + theme.SM }) // 用键盘走到哪，都不藏在栏底下
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
-			return s.Padding(headroom+top(), theme.LG, v.Foot.Get()+theme.LG, theme.LG)
+			return s.Padding(headroom+top(), v.inset(), v.Foot.Get()+theme.LG, v.inset())
 		}))
 	})
 	t.restore()
@@ -99,6 +120,8 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		}
 	})
 }
+
+func (v *Stage) inset() float32 { return cmp.Or(v.Inset, theme.LG) }
 
 // still 让对话停在原处：接下来有东西展开或收起，点的那一行留在鼠标底下，不跟着底部走。
 func (t *Thread) still() {
@@ -157,7 +180,16 @@ func (v *Stage) row(t *Thread, l *line) {
 			return s.PaddingTop(gap)
 		})).Children(func() {
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
-			ui.Show(shown, func() { v.entry(t, l) })
+			if t.Root == l.id {
+				v.root(t, l)
+				return
+			}
+			ui.Show(shown, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+					v.entry(t, l)
+					v.under(t, l)
+				})
+			})
 		})
 	})
 }
@@ -189,13 +221,13 @@ func (v *Stage) entry(t *Thread, l *line) {
 	case User:
 		v.yours(t, l)
 	case Whale:
-		v.theirs(l)
+		v.theirs(t, l)
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Card(task.Get, v.Board, v.Now, l.open, t.still)
+			tasks.Card(task.Get, tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look}, l.open, t.still)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
@@ -211,6 +243,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Tool:
 					activity(l, *e.Activity, t.still)
 				case Approval:
+					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
+						v.Draft(*e.Request)
+						return
+					}
 					approvals.RequestCard(*e.Request, v.Desk, fresh, t.still)
 				case Question:
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
@@ -228,9 +264,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 							}
 							return strings.Join(paths, "\n")
 						}, func(string) {
-							for _, f := range l.files.Peek() {
-								v.file(t, f)
-							}
+							v.files(t, l.files.Peek())
 						})
 					})
 				case Notice:
@@ -249,11 +283,11 @@ func (v *Stage) yours(t *Thread, l *line) {
 			attached(e.Attachments)
 		}
 		if e.Text != "" {
-			b := ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
-				s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
-			b.ContextMenu(func(m *ui.Menu) {
-				m.EditItems()
-				m.Item("拷贝这一条").Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(l.text.Peek()) })
+			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+				v.branch(l)
+				b := ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
+					s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
+				b.ContextMenu(v.menu(t, l))
 			})
 		}
 		ui.DynamicOn(func() Delivery { return l.entry.Get().Delivery }, func(d Delivery) {
@@ -360,15 +394,18 @@ func fileChip(name, detail string) ui.Element {
 }
 
 // theirs 是鲸鱼的话。不装框，直接写在底上，读着像文章。还没写出字时是「在想」。
-func (v *Stage) theirs(l *line) {
+func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
 			kit.Pulse(theme.IconNote.Size, theme.Accent)
 			ui.Text("在想").Style(theme.Body, s.TextColor(theme.Secondary))
 		}).Role(ui.RoleStatus)
 	}, func() {
-		md := markdown.Stream(l.text, l.done, v.options())
-		md.Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
+		ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
+			md := markdown.Stream(l.text, l.done, v.options())
+			md.Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Right(0)).Children(func() { v.branch(l) })
+		}).ContextMenu(v.menu(t, l))
 	})
 }
 
@@ -500,20 +537,41 @@ func (v *Stage) handoff(here int64, h Handover) {
 	})
 }
 
-// file 是鲸鱼交的一个文件，和别的卡片一个骨架。点开，按空格快速查看，或者拖走。
-func (v *Stage) file(t *Thread, f artifacts.File) {
+// files 是鲸鱼一次交的几个文件，一张卡里一个一行。点开，按空格快速查看，或者拖走。不在了的变淡，说明白。
+func (v *Stage) files(t *Thread, fs []artifacts.File) {
+	if len(fs) == 0 {
+		return
+	}
 	kit.Card(func() {
-		row := kit.EntryButton(theme.RowTall, "打开 "+f.Name, func() { kit.Tell("没打开", v.Shelf.Open(f.ID)) }, func() {
-			kit.Icon(FileIcon(f.Name), theme.IconBar, theme.Secondary)
-		}, func() {
-			kit.Two(func() { ui.Text(f.Name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
-					ui.Text(kit.Bytes(f.Size)).Style(theme.Note, theme.Figures, s.Shrink(0))
-					ui.Text(f.Path).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
+		for i, f := range fs {
+			if i > 0 {
+				kit.Rule(theme.Lead)
+			}
+			ink, name := theme.Secondary, "打开 "+f.Name
+			if f.Gone {
+				ink, name = theme.Tertiary, f.Name+"，不在了"
+			}
+			row := kit.EntryButton(theme.RowTall, name, func() { artifacts.Open(f, v.Shelf) }, func() {
+				kit.Icon(FileIcon(f.Name), theme.IconBar, ink)
+			}, func() {
+				kit.Two(func() {
+					n := ui.Text(f.Name).Style(theme.Body, theme.OneLine).TruncateMiddle()
+					if f.Gone {
+						n.Style(s.TextColor(theme.Secondary))
+					}
+				}, func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+						if f.Gone {
+							ui.Text("不在了").Style(theme.Note, s.Shrink(0))
+						} else {
+							ui.Text(kit.Bytes(f.Size)).Style(theme.Note, theme.Figures, s.Shrink(0))
+						}
+						ui.Text(f.Path).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
+					})
 				})
 			})
-		})
-		artifacts.Handle(row, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
+			artifacts.Handle(row, f, v.Shelf, v.Peek, func() []artifacts.File { return v.Shelf.Files(t.Whale) })
+		}
 	})
 }
 
