@@ -51,6 +51,11 @@ type Config struct {
 	// put it back, and gives where it is now. Without it whales are told that
 	// there is none. It must not wait for the engine to close.
 	Trash func(path string) (landed string, err error)
+	// Survey opens a file a whale hands over and says how large the picture or
+	// the page in it is, 0 when that could not be told in time. shows is false
+	// when there is nothing to see of it but its name. Without it nothing is
+	// known of any file.
+	Survey func(ctx context.Context, path string) (width, height int, shows bool)
 	// Location is the user's time zone.
 	Location *time.Location
 	// Serve puts the tools on a local address. The default is a free port of
