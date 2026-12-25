@@ -136,8 +136,8 @@ type Engine struct {
 	chatsAt    sync.Map // whale to chatAt
 	busy       busyNote
 
-	settingMu sync.Mutex // held while a setting is read, changed and written
-	handing   sync.Mutex // held while a request to another whale is checked and recorded
+	settingMu lock // held while a setting is read, changed and written
+	handing   lock // held while a request to another whale is checked and recorded
 
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
@@ -159,7 +159,9 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+		settingMu: newLock(), handing: newLock(),
 	}
+	e.busy.mu, e.awake.mu = newLock(), newLock()
 	now := cfg.Clock.Now
 	e.whales = whale.NewStore(cfg.DB, now)
 	e.memories = memory.NewStore(cfg.DB, now, memory.Config{ProfileBudget: cfg.ProfileChars, WhaleBudget: cfg.WhaleChars})

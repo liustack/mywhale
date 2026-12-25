@@ -157,7 +157,7 @@ func (c *conversation) at() chatAt {
 
 // busyNote remembers the last report that was sent out.
 type busyNote struct {
-	mu   sync.Mutex
+	mu   lock
 	last BusyReport
 }
 

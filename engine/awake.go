@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"sync"
 	"time"
 
 	"github.com/liustack/mywhale/task"
@@ -18,7 +17,7 @@ type Awake interface {
 }
 
 type awakeState struct {
-	mu      sync.Mutex
+	mu      lock
 	release func() // nil while it is not held
 	shut    bool
 }

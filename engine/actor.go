@@ -99,3 +99,13 @@ func (a *actor) abandon() {
 	a.mu.Unlock()
 	a.close()
 }
+
+// lock is a mutex that may be held while the database is read or written. The
+// database may sleep when it is busy, and the clock of enginetest stands still
+// for whoever waits for a sync.Mutex.
+type lock chan struct{}
+
+func newLock() lock { return make(lock, 1) }
+
+func (l lock) Lock()   { l <- struct{}{} }
+func (l lock) Unlock() { <-l }

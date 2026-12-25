@@ -24,7 +24,7 @@ type keeper struct {
 	*actor
 
 	// building orders the reads of the wanted setup.
-	building sync.Mutex
+	building lock
 
 	mu       sync.Mutex
 	wanted   Setup
@@ -52,7 +52,7 @@ type keeper struct {
 }
 
 func newKeeper(e *Engine) *keeper {
-	return &keeper{e: e, actor: newActor(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
+	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
 }
 
 // pass is leave to use the running dsh.
