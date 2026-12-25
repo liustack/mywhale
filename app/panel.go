@@ -57,6 +57,14 @@ func (p *panel) whole(v float32) float32 {
 	return float32(math.Round(float64(v/step))) * step
 }
 
+// top 是栏从哪开始。右栏盖在对话上时从工具栏底下起，胶囊露在外面，还点得着。
+func (p *panel) top() float32 {
+	if p.left || p.fits() {
+		return 0
+	}
+	return theme.BarHeight
+}
+
 // away 报告栏是不是整个收着。
 func (p *panel) away() bool { return !p.open.Get() && p.at.Get() < 0.002 }
 
@@ -82,7 +90,7 @@ func (p *panel) rehearse(of func() int64) {
 // 盖在对话上的时候要不透明，点别处就 dismiss。
 func (p *panel) draw(dismiss, fn func()) {
 	vibrant := ui.Current().Vibrancy()
-	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Width(p.width))
+	el := ui.Column().Style(s.Position(s.Absolute), s.Top(p.top), s.Bottom(0), s.Width(p.width))
 	at := func() s.Length { return s.Offset(p.shift()) }
 	if p.left {
 		el.Style(s.Left(at))

@@ -216,6 +216,9 @@ var (
 	Breathe = 2400 * time.Millisecond // 正在进行的标记，一呼一吸
 )
 
+// Settle 是东西展开、收起要多久才算停下，比 Slide 宽一点。
+const Settle = 600 * time.Millisecond
+
 // SlideStep 是栏滑动时一步几个屏幕像素。对话居中，栏让出两个，它正好挪一个。
 const SlideStep float32 = 2
 

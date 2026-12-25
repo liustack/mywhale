@@ -14,7 +14,8 @@ import (
 // RequestCard 画一张审批。没决定时亮出全部要做的事，决定以后收成一行。
 // fresh 是你刚刚决定的，勾当着你的面画出来。armed 说快捷键这会儿管不管这一张，
 // 管才把键写在按钮上：两张摆在一起时，不能让人猜按下去定的是哪张。
-func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
+// 点开、收起一个文件之前先叫 still，外面的滚动停在原处，点的那一行不从鼠标底下跑掉。
+func RequestCard(r Request, desk Desk, fresh bool, armed func() bool, still func()) {
 	if r.Verdict != Pending {
 		settled(r, fresh)
 		return
@@ -32,7 +33,7 @@ func RequestCard(r Request, desk Desk, fresh bool, armed func() bool) {
 			opaque()
 		}
 		for i := range r.Changes {
-			change(r.Changes[i], i == 0 && small(r.Changes[i]))
+			change(r.Changes[i], i == 0 && small(r.Changes[i]), still)
 		}
 		if len(r.Commands) > 0 {
 			kit.Inset(func() {
@@ -120,13 +121,13 @@ func diffOf(c Change) *editor.DiffState {
 }
 
 // change 是一个要改的文件：一行名字和增减，点开看改了什么。
-func change(c Change, start bool) {
+func change(c Change, start bool, still func()) {
 	d := diffOf(c)
 	added, gone := d.Stats()
 	open := ui.NewSignal(start)
 	kit.Inset(func() {
 		dir, name := path.Split(c.Path)
-		row := ui.ButtonBase().Label(c.Path).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).
+		row := ui.ButtonBase().Label(c.Path).Expanded(open).OnClick(func() { still(); open.Set(!open.Peek()) }).
 			Style(s.Width(s.Fill), s.Height(theme.Pt(theme.LineRow)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 		row.Children(func() {
 			kit.Chevron(open.Get)

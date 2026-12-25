@@ -1,6 +1,7 @@
 package memories
 
 import (
+	"maps"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -12,7 +13,8 @@ import (
 // Panel 是右侧栏里的记忆：记住了什么，点开看是你哪句话让它记的，记错了当场忘掉，能撤销。
 func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(entry int64)) {
 	c := ui.Current()
-	open := ui.NewSignal[int64](0)
+	// 各开各的。点开一条就收起上面那条，这一条会从鼠标底下跑掉。
+	open := ui.NewSignalFunc(map[int64]bool{}, nil)
 	forget := func(m Memory) {
 		if err := book.Forget(m.ID); err != nil {
 			c.AddToast(ui.Toast{Title: "没忘掉", Description: err.Error(), Type: "error"})
@@ -22,13 +24,11 @@ func Panel(ms *ui.Signal[[]Memory], book Book, now func() time.Time, show func(e
 	}
 	kit.Section(kit.Memory, "记忆", func() int { return len(ms.Get()) }, func() {
 		ui.For(ms, func(m Memory) int64 { return m.ID }, func(m Memory) {
-			opened := func() bool { return open.Get() == m.ID }
+			opened := func() bool { return open.Get()[m.ID] }
 			row := kit.Line(m.Text, func() {
-				if open.Peek() == m.ID {
-					open.Set(0)
-					return
-				}
-				open.Set(m.ID)
+				now := maps.Clone(open.Peek())
+				now[m.ID] = !now[m.ID]
+				open.Set(now)
 			}, func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.SM)).Children(func() {
 					ui.Text(m.Text).Style(theme.Label, s.LineHeight(theme.BodyLeading))

@@ -50,7 +50,7 @@ func (p *Page) item(it Item) {
 		})
 		switch {
 		case it.Request != nil:
-			approvals.RequestCard(*it.Request, p.Desk, false, func() bool { return false })
+			approvals.RequestCard(*it.Request, p.Desk, false, func() bool { return false }, func() {})
 		case it.Question != nil:
 			approvals.QuestionCard(*it.Question, p.Desk, false)
 		default:

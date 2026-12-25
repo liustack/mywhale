@@ -658,36 +658,88 @@ func TestCapsuleOpensTheInspector(t *testing.T) {
 	}
 }
 
+// 点胶囊开关右栏，胶囊一个像素都不动：开合之前、动到一半、动到一半反悔、动完，各种窗口宽度都一样。
+// 点完鼠标还在它上面，焦点也还在它身上。
+func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
+	for w := theme.WindowMinWidth; w <= 1720; w += 20 {
+		d := open(t, setup{w: w, h: 700})
+		here := func() ui.AccessInfo {
+			t.Helper()
+			for _, a := range d.AccessAll() {
+				if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "详情") {
+					return a
+				}
+			}
+			t.Fatalf("宽 %v 时胶囊不见了", w)
+			return ui.AccessInfo{}
+		}
+		was := here().Bounds
+		at := center(was)
+		d.MoveTo(at)
+		stay := func(when string) {
+			t.Helper()
+			for i := range 40 {
+				d.Frame()
+				got := here()
+				if !near(center(got.UnclippedBounds), at) || abs(got.Bounds.W-got.UnclippedBounds.W) > 0.01 {
+					t.Fatalf("宽 %v，%s第 %d 帧胶囊到了 %v，露出来的是 %v，原来在 %v", w, when, i, got.UnclippedBounds, got.Bounds, was)
+				}
+			}
+		}
+		click := func() { d.PressButton(at, 0, 1); d.ReleaseButton(at, 0) }
+		name := here().Name
+		click()
+		stay("点一下以后")
+		if here().Name == name {
+			t.Errorf("宽 %v，点了胶囊右栏没动", w)
+		}
+		if !here().Focused {
+			t.Errorf("宽 %v，点完焦点不在胶囊上", w)
+		}
+		click()
+		for range 5 {
+			d.Frame()
+		}
+		click()
+		stay("动到一半又点一下以后")
+		if here().Bounds != was {
+			t.Errorf("宽 %v，停下以后胶囊在 %v，原来在 %v", w, here().Bounds, was)
+		}
+		d.Close()
+	}
+}
+
+// 胶囊居中在左栏和右栏中间，右栏收着也按它开着算。盖在对话上的右栏不算。旁边的东西都不压着它。
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
 		name        string
 		width, text float32
 		left, right bool // 收起来的栏
 	}{
-		{"平常", theme.WindowWidth, theme.SizeBody, false, false},
-		{"右栏收着", theme.WindowWidth, theme.SizeBody, false, true},
-		{"两边都收着", theme.WindowWidth, theme.SizeBody, true, true},
-		{"最窄", theme.WindowMinWidth, theme.SizeBody, false, false},
-		{"最大的字", theme.WindowWidth, 20, false, false},
-		{"最窄加最大的字", theme.WindowMinWidth, 20, false, false},
+		{name: "平常", width: theme.WindowWidth, text: theme.SizeBody},
+		{name: "右栏收着", width: theme.WindowWidth, text: theme.SizeBody, right: true},
+		{name: "两边都收着", width: theme.WindowWidth, text: theme.SizeBody, left: true, right: true},
+		{name: "窄到右栏刚放得下", width: theme.SidebarWidth + theme.InspectorWidth + theme.TalkLeast, text: theme.SizeBody},
+		{name: "最窄", width: theme.WindowMinWidth, text: theme.SizeBody},
+		{name: "最大的字", width: theme.WindowWidth, text: 20},
+		{name: "最窄加最大的字", width: theme.WindowMinWidth, text: 20},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
 			lo, hi := float32(0), c.width
-			var capsule ui.Rect
-			var rest []ui.AccessInfo
+			if hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
+				hi -= theme.InspectorWidth
+			}
 			for _, a := range d.AccessAll() {
-				switch {
-				case a.Role == ui.RoleSplitter && a.Bounds.X < c.width/2:
+				if a.Role == ui.RoleSplitter && a.Name == "左栏的宽" {
 					lo = a.Bounds.X + a.Bounds.W/2
-				case a.Role == ui.RoleSplitter:
-					hi = a.Bounds.X + a.Bounds.W/2
 				}
 			}
+			var capsule ui.Rect
 			look := func() {
-				rest = nil
+				var rest []ui.AccessInfo
 				for _, a := range d.AccessAll() {
-					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.X+a.Bounds.W > hi+1 || a.Bounds.H > theme.BarHeight {
+					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.H > theme.BarHeight {
 						continue
 					}
 					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule {
@@ -703,8 +755,8 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 				}
 			}
 			look()
-			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; at < want-1 || at > want+1 {
-				t.Errorf("胶囊的中线在 %v，这一栏的中线在 %v", at, want)
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; abs(at-want) > 1 {
+				t.Errorf("胶囊的中线在 %v，这一段的中线在 %v", at, want)
 			}
 			d.press(ui.Cmd, ui.KeyF)
 			look()

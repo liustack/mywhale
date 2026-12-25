@@ -96,6 +96,13 @@ func Timeline(t *Thread, v *Stage) {
 	})
 }
 
+// still 让对话停在原处：接下来有东西展开或收起，点的那一行留在鼠标底下，不跟着底部走。
+func (t *Thread) still() {
+	if t.list != nil {
+		t.list.HoldStill(theme.Settle)
+	}
+}
+
 // Place 是这会儿停在哪，在底部就是零值。
 func (t *Thread) Place() Spot { return t.at }
 
@@ -169,9 +176,9 @@ func (v *Stage) entry(t *Thread, l *line) {
 				l.fresh = false
 				switch l.kind {
 				case Tool:
-					activity(l, *e.Activity)
+					activity(l, *e.Activity, t.still)
 				case Approval:
-					approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID })
+					approvals.RequestCard(*e.Request, v.Desk, fresh, func() bool { return t.Waiting() == e.Request.ID }, t.still)
 				case Question:
 					approvals.QuestionCard(*e.Question, v.Desk, fresh)
 				case Handoff:
@@ -323,8 +330,8 @@ func (v *Stage) theirs(l *line) {
 }
 
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
-func activity(l *line, a Activity) {
-	head := ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { l.open.Set(!l.open.Peek()) }).
+func activity(l *line, a Activity, still func()) {
+	head := ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }).
 		Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.Control)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
 			s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Pressed)))
 	head.Children(func() {

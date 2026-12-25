@@ -39,7 +39,7 @@ type Window struct {
 	sides       [2]*panel        // 左栏、右栏
 	drags       [2]*ui.Signal[float32]
 	over        *ui.Signal[bool] // 窗口窄的时候，右栏临时盖在对话上
-	held        *ui.Signal[bool] // 胶囊正被按着
+	held        *ui.Signal[bool] // 开关栏的按钮正被按着
 	overLeft    *ui.Signal[bool]
 
 	stage   *chat.Stage
@@ -131,13 +131,19 @@ func (w *Window) View() {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
-			Children(func() { w.center(left, right) })
+			Children(w.center)
+		w.bar(left, right)
 		right.draw(func() {
-			if !w.held.Peek() { // 按在胶囊上的交给胶囊，不然收起来又被它点开
+			if !w.held.Peek() { // 按在开关上的交给开关，不然收起来又被它点开
 				w.over.Set(false)
 			}
 		}, w.inspector)
-		left.draw(func() { w.overLeft.Set(false) }, w.sidebar)
+		left.draw(func() {
+			if !w.held.Peek() {
+				w.overLeft.Set(false)
+			}
+		}, w.sidebar)
+		w.folder(left)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
@@ -238,7 +244,6 @@ func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), w.recede()).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			kit.ToolButton("plus", "新鲸鱼 "+ui.ShortcutText(ui.Cmd, ui.KeyN), w.naming.New)
-			kit.ToolButton("sidebar.left", "收起左栏", w.toggleLeft)
 		})
 		w.tray()
 		whales.List(w.Roster, w.at, whales.Actions{Rename: w.naming.Rename, Delete: w.askDelete})
@@ -275,8 +280,8 @@ func (w *Window) tray() {
 	})
 }
 
-// center 是对话或「等你处理」，顶上是工具栏。
-func (w *Window) center(left, right *panel) {
+// center 是对话或「等你处理」。顶上淡出去一截，工具栏盖在那里。
+func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	box.OnFileDrop(func(files []string) {
 		if w.at.Peek() != 0 {
@@ -300,7 +305,6 @@ func (w *Window) center(left, right *panel) {
 			})
 		})
 		kit.Edge(func() float32 { return theme.BarHeight - theme.SM }, false)
-		w.bar(left, right)
 		ui.Show(dropping, func() {
 			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
 				s.Background(theme.AccentWash), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
@@ -382,10 +386,18 @@ func (w *Window) attach(files []string) {
 	}
 }
 
-// bar 是对话顶上的工具栏，和窗口标题栏是同一条：正中是你在跟谁说话的胶囊，右边是查找。
-// 左栏收起时，最左边多出展开的按钮。
+// bar 是对话顶上的工具栏，和窗口标题栏是同一条：中间是你在跟谁说话的胶囊，右边是查找。
+//
+// 点胶囊开关右栏，胶囊自己不能动，不然鼠标底下的东西就跑了。所以有右栏可看的时候，
+// 不管它这会儿开没开，都按它开着留地方，胶囊居中在剩下的那一段里。只有查找跟着栏边走。
 func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
+	kept := func() float32 {
+		if w.hasMore() && right.fits() {
+			return right.width()
+		}
+		return 0
+	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
 	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
 		// 让位的留白放在里面一层：留白不参与平分，不然两边留得不一样多，胶囊就偏了。
@@ -393,31 +405,41 @@ func (w *Window) bar(left, right *panel) {
 			ui.Row().Style(s.Grow(1), s.Align(s.Center), s.Justify(at), s.Dynamic(inset)).Children(fill)
 		})
 	}
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center)).Children(func() {
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Dynamic(func() s.Attr {
+		return s.Of(s.Left(left.room()), s.PaddingRight(kept()))
+	})).Children(func() {
 		side(s.Start, func() s.Attr {
-			// 左栏一收，红绿灯就落在这一排上，给它让开。
-			in := theme.SM + bar.Get().Left
-			if left.fits() {
-				in = theme.MD + left.whole((1-max(left.at.Get(), 0))*max(bar.Get().Left-theme.XS, 0))
-			}
-			return s.PaddingLeft(in)
-		}, func() {
-			ui.Show(func() bool { return !left.open.Get() }, func() {
-				kit.ToolButton("sidebar.left", "展开左栏", w.toggleLeft).Style(kit.Arrive)
-			})
-		})
+			// 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开。
+			return s.PaddingLeft(max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.MD))
+		}, func() {})
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, w.capsule)
-		side(s.End, func() s.Attr {
-			return s.PaddingRight(theme.MD)
-		}, func() {
-			ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
-				ui.Show(w.find.open, w.findBar, func() {
-					ui.Row().Style(w.recede()).Children(func() {
-						kit.ToolButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+		side(s.End, func() s.Attr { return s.Padding(0, theme.MD, 0, theme.SM) }, func() {
+			ui.Row().Style(s.X(func() float32 { return kept() - right.room() })).Children(func() {
+				ui.Show(func() bool { return w.at.Get() != 0 && !w.sick.Get().Blocking() }, func() {
+					ui.Show(w.find.open, w.findBar, func() {
+						ui.Row().Style(w.recede()).Children(func() {
+							kit.ToolButton("magnifyingglass", "在对话里找 "+ui.ShortcutText(ui.Cmd, ui.KeyF), w.startFind)
+						})
 					})
 				})
 			})
 		})
+	})
+}
+
+// folder 是开关左栏的按钮，钉在红绿灯旁边。栏滑进滑出它都不动，连点两下点的是同一处。
+func (w *Window) folder(left *panel) {
+	bar := w.c.TitleBar()
+	verb := func() string {
+		if left.open.Get() {
+			return "收起左栏"
+		}
+		return "展开左栏"
+	}
+	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(2), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), w.recede(), s.Dynamic(func() s.Attr {
+		return s.Left(theme.SM + bar.Get().Left)
+	})).Children(func() {
+		kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Tooltip(func() string { return verb() + " " + ui.ShortcutText(ui.Cmd|ui.Alt, ui.KeyS) }).Expanded(left.open).OnPress(w.held.Set)
 	})
 }
 
