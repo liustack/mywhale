@@ -17,8 +17,10 @@ import (
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
@@ -48,6 +50,19 @@ type Config struct {
 	// the loopback interface.
 	Serve func(http.Handler) (url string, stop func() error, err error)
 
+	// Secrets keeps the keys of connectors, by the numbers of rows in DB: another
+	// database needs another place. There is no default, so that nothing gets
+	// into the keychain of the user by mistake.
+	Secrets connector.Secrets
+	// ConnectorEnv is the environment dsh runs with, which its tool servers
+	// inherit. Trying one uses it too. Nil means that of this process.
+	ConnectorEnv []string
+	// ConnectorHTTP and Chrome are those of connector.Config.
+	ConnectorHTTP http.RoundTripper
+	Chrome        string
+	// MacOS is the version of the system, by default the one there is.
+	MacOS string
+
 	SaveEvery      time.Duration   // how often a reply being written is saved
 	StartTimeout   time.Duration   // for dsh to come up
 	SendTimeout    time.Duration   // for dsh to take a message or a decision
@@ -67,7 +82,8 @@ type Config struct {
 	// is this old.
 	ErrorsBeforeNew int
 	SessionAge      time.Duration
-	RecentChars     int // of the last messages, told to a new session
+	ThreadIdle      time.Duration // before the session of a thread is closed until it is needed
+	RecentChars     int           // of the last messages, told to a new session
 
 	ProfileChars int // of memories always in view, about the user
 	WhaleChars   int // and of each whale
@@ -78,6 +94,9 @@ type Config struct {
 func (c Config) withDefaults() Config {
 	if c.Clock == nil {
 		c.Clock = RealClock{}
+	}
+	if c.MacOS == "" {
+		c.MacOS = systemVersion()
 	}
 	if c.Location == nil {
 		c.Location = time.Local
@@ -98,6 +117,7 @@ func (c Config) withDefaults() Config {
 	c.ContextTokens = cmp.Or(c.ContextTokens, 200_000)
 	c.ErrorsBeforeNew = cmp.Or(c.ErrorsBeforeNew, 3)
 	c.SessionAge = cmp.Or(c.SessionAge, 14*24*time.Hour)
+	c.ThreadIdle = cmp.Or(c.ThreadIdle, 30*time.Minute)
 	c.RecentChars = cmp.Or(c.RecentChars, 8000)
 	c.ProfileChars = cmp.Or(c.ProfileChars, 1500)
 	c.WhaleChars = cmp.Or(c.WhaleChars, 6000)
@@ -121,6 +141,13 @@ type Engine struct {
 	artifacts *artifact.Store
 	store     store
 
+	skills     *skill.Store
+	connectors *connector.Store
+	placing    lock // held while folders of skills are read or written
+	shelfMu    sync.Mutex
+	shelves    map[int64]*shelf // by whale
+	plugs      plugs
+
 	tools     *tools.Server
 	toolsURL  string
 	stopTools func() error
@@ -138,8 +165,10 @@ type Engine struct {
 	statuses sync.Map // whale to Status
 	// workStates is long task to workState, for as long as it is in memory.
 	workStates sync.Map
-	chatsAt    sync.Map // whale to chatAt
-	busy       busyNote
+	// threadStates is the message a thread is under to threadState, likewise.
+	threadStates sync.Map
+	chatsAt      sync.Map // who to chatAt
+	busy         busyNote
 
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
@@ -151,6 +180,7 @@ type Engine struct {
 	mu      sync.Mutex
 	byWhale map[int64]*conversation
 	works   map[int64]*conversation // by number of the long task
+	threads map[int64]*conversation // by the message they are under
 	tokens  map[int64]string
 	begun   bool // Start was called
 	started bool // and all is running
@@ -162,14 +192,15 @@ type Engine struct {
 
 // New makes an engine. Nothing runs before Start.
 func New(cfg Config) (*Engine, error) {
-	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || !filepath.IsAbs(cfg.Dir) || cfg.Records != "" && !filepath.IsAbs(cfg.Records) {
-		return nil, errors.New("engine: DB, Harness, Log and an absolute Dir are needed, and Records has to be absolute")
+	if cfg.DB == nil || cfg.Harness == nil || cfg.Log == nil || cfg.Secrets == nil || !filepath.IsAbs(cfg.Dir) || cfg.Records != "" && !filepath.IsAbs(cfg.Records) {
+		return nil, errors.New("engine: DB, Harness, Log, Secrets and an absolute Dir are needed, and Records has to be absolute")
 	}
 	cfg = cfg.withDefaults()
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
-		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, threads: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
 		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(),
+		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()
 	now := cfg.Clock.Now
@@ -180,6 +211,10 @@ func New(cfg Config) (*Engine, error) {
 	e.tasks = task.NewStore(cfg.DB, now)
 	e.routines = routine.NewStore(cfg.DB, now)
 	e.artifacts = artifact.NewStore(cfg.DB, now)
+	e.skills = skill.NewStore(cfg.DB, now)
+	e.connectors = connector.NewStore(cfg.DB, connector.Config{
+		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
+	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
@@ -234,6 +269,9 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.reconcile(ctx); err != nil {
 		return err
 	}
+	if err := e.connectors.Sweep(ctx); err != nil {
+		e.log(fmt.Errorf("engine: connectors: %w", err)) // it is tried with every start
+	}
 	if e.cfg.Serve != nil {
 		e.toolsURL, e.stopTools, err = e.cfg.Serve(e.tools)
 	} else {
@@ -262,8 +300,10 @@ func (e *Engine) setGoing() error {
 		return ErrClosed
 	}
 	e.started = true
-	for _, c := range e.byWhale {
-		e.running.Go(c.run)
+	for _, all := range []map[int64]*conversation{e.byWhale, e.threads} {
+		for _, c := range all {
+			e.running.Go(c.run)
+		}
 	}
 	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run} {
 		e.running.Go(f)
@@ -299,7 +339,7 @@ func (e *Engine) Close() error {
 			c.close()
 			<-c.done
 		}
-		for _, c := range e.pod() {
+		for _, c := range append(e.chats(0), e.pod()...) {
 			c.post(c.keepReply)
 			c.close()
 		}
@@ -313,7 +353,7 @@ func (e *Engine) Close() error {
 	}
 	e.letSleep()
 	errs = append(errs, e.tools.Close())
-	for _, c := range e.pod() {
+	for _, c := range append(e.chats(0), e.pod()...) {
 		if started {
 			<-c.done
 		}
@@ -388,14 +428,19 @@ func (e *Engine) conversation(whaleID int64) (*conversation, error) {
 func (e *Engine) of(w who) *conversation {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if w.task != 0 {
+	switch {
+	case w.task != 0:
 		return e.works[w.task]
+	case w.thread != 0:
+		return e.threads[w.thread]
 	}
 	return e.byWhale[w.whale]
 }
 
-// everyone gives the chats, and the long tasks after them.
-func (e *Engine) everyone() []*conversation { return append(e.pod(), e.workers(0)...) }
+// everyone gives the chats, their threads after them, and then the long tasks.
+func (e *Engine) everyone() []*conversation {
+	return slices.Concat(e.pod(), e.chats(0), e.workers(0))
+}
 
 func (e *Engine) isOpen() bool {
 	e.mu.Lock()
@@ -403,7 +448,7 @@ func (e *Engine) isOpen() bool {
 	return e.started && !e.closed
 }
 
-// pod gives the conversations in the order of their whales.
+// pod gives the chats in the order of their whales.
 func (e *Engine) pod() []*conversation {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -443,7 +488,7 @@ func (e *Engine) toolsConnected(whaleID int64, connected bool) {
 	}
 	e.health.clear(whaleID, NoMemory)
 	if c, err := e.conversation(whaleID); err == nil {
-		for _, c := range append(e.workers(whaleID), c) {
+		for _, c := range slices.Concat(e.workers(whaleID), e.chats(whaleID), []*conversation{c}) {
 			c.post(c.next)
 		}
 	}

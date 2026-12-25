@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -199,4 +200,23 @@ func TestBlockedToolsStayBlocked(t *testing.T) {
 	}
 	wantErr(t, f.s.SetAllowed(ctx, c.ID, "nope", false), connector.ErrNotFound)
 	wantErr(t, f.s.SetAllowed(ctx, 99, "send", false), connector.ErrNotFound)
+}
+
+// Without Chrome the browser server starts, lists its tools and then fails at
+// the first page.
+func TestTheBrowserNeedsChrome(t *testing.T) {
+	bin := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(bin, "npx"), []byte("#!/bin/sh\nPROBE_SERVER=env exec '"+os.Args[0]+"'\n"), 0o755))
+	chrome := filepath.Join(t.TempDir(), "chrome")
+	f := newFixture(t)
+	f.s = connector.NewStore(f.db, connector.Config{Now: time.Now, Secrets: f.keys, Env: []string{"PATH=" + bin}, Chrome: chrome})
+	c, err := f.s.AddBuiltin(ctx, "browser", false)
+	must(t, err)
+	if c = f.check(c.ID); c.Ready() || c.Problem != connector.NoChrome {
+		t.Fatalf("without Chrome: problem = %q", c.Problem)
+	}
+	must(t, os.WriteFile(chrome, nil, 0o755))
+	if c = f.check(c.ID); !c.Ready() {
+		t.Fatalf("with Chrome: problem = %q", c.Problem)
+	}
 }

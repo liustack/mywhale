@@ -36,6 +36,8 @@ type Request struct {
 	Verdict Verdict
 	// Again 是作废了还能再批准：它会照原样重做，做的事变了就再问你。
 	Again bool
+	// Skill 是一份技能草稿的号，别的审批是 0。要改了字再收下，去 skills.Library 的 Accept。
+	Skill int64
 	At    time.Time
 }
 

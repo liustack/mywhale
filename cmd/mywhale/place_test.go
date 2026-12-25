@@ -71,7 +71,7 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	told := map[string]string{"dsh 的数据文件夹": work.dsh()} // 用户发来的文件存在里面
 	starts := dsh.Starts()
 	for _, p := range starts[len(starts)-1].Presets {
-		told["人设"], told["常驻资料"], told["工作文件夹"] = p.Persona, p.Resident, p.Dir
+		told["人设"], told["常驻资料"], told["工作文件夹"], told["技能文件夹"] = p.Persona, p.Resident, p.Dir, p.SkillDir
 	}
 	for _, p := range dsh.Prompts() {
 		told["第 "+p.RequestID+" 句"], told[p.RequestID+" 的工作文件夹"] = p.Text, dsh.Dir(p.Session)
@@ -85,7 +85,7 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 			places++
 		}
 	}
-	if places < 5 {
+	if places < 6 {
 		t.Errorf("只有 %d 处写着鲸鱼在哪干活，这个测试没看对地方：%v", places, told)
 	}
 }
@@ -176,7 +176,7 @@ func TestAPlaceThatIsNotOursIsRefused(t *testing.T) {
 
 func TestOldWhaleFoldersAreNotMoved(t *testing.T) {
 	l := livesIn(t)
-	old := []string{filepath.Join(string(l.data), "whales"), filepath.Join(string(l.data), "dsh")}
+	old := []string{filepath.Join(string(l.data), "whales"), filepath.Join(string(l.data), "dsh"), filepath.Join(string(l.data), "skills"), filepath.Join(string(l.data), "connectors")}
 	for _, dir := range old {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)

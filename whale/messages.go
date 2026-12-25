@@ -635,26 +635,32 @@ func (s *Store) FindUserQuote(ctx context.Context, whaleID int64, quote string) 
 // not hide everything before it.
 func (s *Store) RecentVerbatim(ctx context.Context, whaleID int64, budget int) ([]Message, error) {
 	var out []Message
-	err := s.read(ctx, func(tx *sql.Tx) error {
-		left := budget
-		fit := func(m Message) (bool, bool) {
-			n := utf8.RuneCountInString(m.Body)
-			if n > left {
-				return false, n > budget
-			}
-			left -= n
-			return true, true
-		}
-		for _, who := range []string{`kind = 'user' AND state = 'sent' AND replaced_by = 0`, `kind = 'whale' AND state <> 'streaming'`} {
-			ms, err := scanMessages(ctx, tx, fit,
-				`WHERE whale_id = ? AND thread_id = 0 AND body <> '' AND `+who+` ORDER BY id DESC`, whaleID)
-			if err != nil {
-				return err
-			}
-			out = append(out, ms...)
-		}
-		slices.SortFunc(out, func(a, b Message) int { return cmp.Compare(a.ID, b.ID) })
-		return attach(ctx, tx, out)
+	err := s.read(ctx, func(tx *sql.Tx) (err error) {
+		out, err = verbatim(ctx, tx, budget, `whale_id = ? AND thread_id = 0 AND replaced_by = 0`, whaleID)
+		return err
 	})
 	return out, err
+}
+
+// verbatim is the rule of RecentVerbatim on the messages where allows.
+func verbatim(ctx context.Context, tx *sql.Tx, budget int, where string, args ...any) ([]Message, error) {
+	var out []Message
+	left := budget
+	fit := func(m Message) (bool, bool) {
+		n := utf8.RuneCountInString(m.Body)
+		if n > left {
+			return false, n > budget
+		}
+		left -= n
+		return true, true
+	}
+	for _, who := range []string{`kind = 'user' AND state = 'sent'`, `kind = 'whale' AND state <> 'streaming'`} {
+		ms, err := scanMessages(ctx, tx, fit, `WHERE body <> '' AND `+who+` AND `+where+` ORDER BY id DESC`, args...)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ms...)
+	}
+	slices.SortFunc(out, func(a, b Message) int { return cmp.Compare(a.ID, b.ID) })
+	return out, attach(ctx, tx, out)
 }

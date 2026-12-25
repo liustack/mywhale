@@ -391,7 +391,7 @@ func (c *conversation) publishWork() {
 
 // inChat runs f on the goroutine of the chat, which a task never waits for.
 func (c *conversation) inChat(f func(main *conversation)) {
-	if main := c.e.of(who{c.whale, 0}); main != nil {
+	if main := c.e.of(who{whale: c.whale}); main != nil {
 		main.post(func() { f(main) })
 	}
 }
@@ -684,7 +684,7 @@ func (c *conversation) shelve() {
 func (c *conversation) outcome(k task.Task, why *Notice) {
 	line := outcomeLine(k, why)
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
-	c.check(c.e.store.addNews(c.e.ctx, c.whale, taskNews(k, line.Body), outside))
+	c.check(c.e.store.addNews(c.e.ctx, who{whale: c.whale}, taskNews(k, line.Body), outside))
 	run, status := c.work.run, routine.StatusInterrupted
 	if run != 0 {
 		status = runStatus(k.Phase, why)

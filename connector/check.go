@@ -40,6 +40,9 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 
 	secrets, err := s.secretsOf(vs)
 	var tools []Tool
+	if err == nil && c.Builtin == browserKey {
+		err = s.hasChrome()
+	}
 	if err == nil {
 		tools, err = s.try(ctx, c.Definition, secrets)
 	}
@@ -109,7 +112,7 @@ func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string
 		transport = &mcp.CommandTransport{Command: cmd, TerminateDuration: time.Second}
 	} else {
 		transport = &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
-			Transport: withHeaders(d.Values),
+			Transport: withHeaders{d.Values, s.cfg.HTTP},
 			// The headers would go along to wherever it points.
 			CheckRedirect: func(r *http.Request, _ []*http.Request) error {
 				return fmt.Errorf("the address moved to %s: use that one", r.URL)
@@ -200,14 +203,17 @@ func inDir(args []string, dir string) []string {
 	return out
 }
 
-type withHeaders []Value
+type withHeaders struct {
+	values []Value
+	next   http.RoundTripper
+}
 
 func (h withHeaders) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	for _, v := range h {
+	for _, v := range h.values {
 		r.Header.Set(v.Name, v.Value)
 	}
-	return http.DefaultTransport.RoundTrip(r)
+	return h.next.RoundTrip(r)
 }
 
 // tail keeps the end of what a program writes to its standard error.

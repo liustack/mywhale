@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/liustack/mywhale/connector"
 )
 
 // Harness is the one dsh process under the application. The engine calls it
@@ -38,6 +40,15 @@ type Harness interface {
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
 	ResumeSession(ctx context.Context, session, preset, dir string) error
+	// Fork opens a session that knows what another one of the preset did up to
+	// the end of a turn, given by its TurnEnded.Mark, and nothing after it. What
+	// is said later on either side stays there. The other session may be at work
+	// or not open at all. ErrNoSession says that it cannot be had back.
+	Fork(ctx context.Context, session string, mark int64, preset, dir string) (fork string, err error)
+	// Skills gives the names of the skills that the whale of an open session is
+	// offered. dsh reads the folder again by itself, moments after a change, and
+	// says nothing of a file it cannot read.
+	Skills(ctx context.Context, session string) ([]string, error)
 	// CloseSession lets go of an open session at rest. No signal of it follows,
 	// and it can be resumed. ErrNoSession says that it was not open.
 	CloseSession(ctx context.Context, session string) error
@@ -99,6 +110,10 @@ type Setup struct {
 	// None of them lies around the folders of the whales, or dsh would not
 	// start.
 	Folders []string
+	// Secrets are NAME=value for the environment of dsh, which connectors refer
+	// to by ${credential:NAME}. They are nowhere else in a Setup, and must not
+	// be put in a log, a file or an error.
+	Secrets []string
 }
 
 // Preset is one whale in dsh.
@@ -113,6 +128,18 @@ type Preset struct {
 	Permission Permission
 	Dir        string // where the whale works
 	Resident   string // see SetResident
+
+	// SkillDir holds the skills of the whale, a folder each. The whale cannot
+	// write there.
+	SkillDir string
+	// Connectors are its tool servers from outside. One that does not come up is
+	// left out and told of by ConnectorsChecked. Nobody is asked before a tool of
+	// theirs is used.
+	Connectors []connector.Row
+	// ConnectorTools are the names of the tools of Connectors it may use.
+	ConnectorTools []string
+	// Computer lets it control the user's computer.
+	Computer bool
 
 	whale int64
 }
@@ -203,6 +230,7 @@ type (
 	TurnEnded struct {
 		End     End
 		Failure *Failure
+		Mark    int64 // for Fork, 0 when the turn cannot be forked at
 	}
 	// Used is the bill of one model step.
 	//
@@ -262,10 +290,22 @@ type (
 	// ToolsChecked says which tools a whale does without that not every account
 	// has. It comes with the first step of a session, and again after a change.
 	ToolsChecked struct{ Missing []string }
+	// ConnectorsChecked says which connectors a whale does without, all of them
+	// each time. It comes to a whale that has any, with the first step of a
+	// session and again after a change. Until then nobody knows.
+	ConnectorsChecked struct{ Missing []MissingConnector }
 	// Gone says that the process ended without being asked to. Everything it
 	// had open is over, and nothing more comes from it.
 	Gone struct{ Detail string }
 )
+
+// MissingConnector is a connector that a whale cannot use, or not all of. dsh
+// does not say why.
+type MissingConnector struct {
+	Name  string
+	Tools []string // those that are not there, as the model knows them
+	Gone  bool     // none of its tools is
+}
 
 // Question is one thing the whale asks the user.
 type Question struct {
@@ -305,6 +345,7 @@ func (AskWithdrawn) what()      {}
 func (ApprovalSettled) what()   {}
 func (Retrying) what()          {}
 func (ToolsChecked) what()      {}
+func (ConnectorsChecked) what() {}
 func (MessageDropped) what()    {}
 func (TextGrew) what()          {}
 func (TextSettled) what()       {}

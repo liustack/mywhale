@@ -386,6 +386,13 @@ func (s *session) handle(e dsh.Event) {
 	case dsh.ToolsChecked:
 		s.tell(engine.ToolsChecked{Missing: e.Missing})
 		return
+	case dsh.ConnectorsChecked:
+		out := engine.ConnectorsChecked{}
+		for _, m := range e.Missing {
+			out.Missing = append(out.Missing, engine.MissingConnector{Name: m.Name, Tools: m.Tools, Gone: m.Gone})
+		}
+		s.tell(out)
+		return
 	case dsh.UsageReported:
 		s.tell(engine.Used{
 			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Cached: int64(e.CacheRead), Output: int64(e.Output),
@@ -436,6 +443,7 @@ func (s *session) handle(e dsh.Event) {
 	case dsh.TurnEnded:
 		s.open = false
 		end := outcome(e)
+		end.Mark = e.Seq
 		s.tell(end)
 		if end.End == engine.EndFailed {
 			s.r.readers.Go(s.handAgain)

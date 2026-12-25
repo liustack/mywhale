@@ -191,7 +191,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 	c := dsh.Config{
 		DataDir: filepath.Join(h.cfg.Dir, "home"), RulesDir: filepath.Join(h.cfg.Dir, "agents"),
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
-		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
+		Command: h.cfg.Command, Env: h.cfg.Env, Secrets: setup.Secrets, Launcher: h.cfg.Launcher,
 	}
 	may := slices.DeleteFunc(slices.Clone(optional), func(name string) bool { return !slices.Contains(h.cfg.Tools, name) })
 	for _, p := range setup.Presets {
@@ -199,11 +199,24 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		if err != nil {
 			return c, err
 		}
-		c.Whales = append(c.Whales, dsh.Whale{
+		w := dsh.Whale{
 			ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
 			Tools: slices.Concat(h.cfg.Tools, ownTools()), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
 			Permission: permissions[p.Permission],
-		})
+		}
+		if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {
+			return c, err
+		}
+		if p.SkillDir != "" {
+			if w.SkillDir, err = filepath.EvalSymlinks(p.SkillDir); err != nil {
+				return c, err
+			}
+			w.Tools = append(w.Tools, "skill")
+		}
+		if p.Computer {
+			w.Tools = append(w.Tools, "cua_run_code")
+		}
+		c.Whales = append(c.Whales, w)
 	}
 	for _, f := range setup.Folders {
 		// dsh drops the whole sandbox over a symlink.
@@ -293,6 +306,29 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	return s.ID(), r.attach(s)
 }
 
+// Fork implements engine.Harness. The fork works where the other session does.
+func (h *Harness) Fork(ctx context.Context, id string, mark int64, preset, _ string) (string, error) {
+	r, err := h.current()
+	if err != nil {
+		return "", err
+	}
+	s, err := r.client.Fork(ctx, id, mark)
+	if err := r.opened(s, err, preset); err != nil {
+		return "", err
+	}
+	return s.ID(), r.attach(s)
+}
+
+// Skills implements engine.Harness.
+func (h *Harness) Skills(ctx context.Context, id string) ([]string, error) {
+	r, s, err := h.session(id)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.dsh.Skills(ctx)
+	return names, r.fault(err)
+}
+
 // ResumeSession implements engine.Harness. The session goes on in the directory
 // it was made with.
 func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error {
@@ -301,10 +337,19 @@ func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error
 		return err
 	}
 	s, err := r.client.OpenSession(ctx, id, dsh.FromNow)
+	if err := r.opened(s, err, preset); err != nil {
+		return err
+	}
+	return r.attach(s)
+}
+
+// opened looks at what came of opening a session from before: it has to be there
+// and to be one of the preset.
+func (r *run) opened(s *dsh.Session, err error, preset string) error {
 	var refused *dsh.RemoteError
 	var other *dsh.PresetError
 	switch {
-	case errors.As(err, &refused) && refused.Code == "session/not-found",
+	case errors.As(err, &refused) && (refused.Code == "session/not-found" || refused.Code == "session/fork-unavailable"),
 		errors.As(err, &other) && other.Whale != preset:
 		return engine.ErrNoSession
 	case err != nil:
@@ -313,7 +358,7 @@ func (h *Harness) ResumeSession(ctx context.Context, id, preset, _ string) error
 		s.Close()
 		return engine.ErrNoSession
 	}
-	return r.attach(s)
+	return nil
 }
 
 // CloseSession implements engine.Harness.

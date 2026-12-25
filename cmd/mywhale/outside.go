@@ -52,6 +52,9 @@ func (h *herald) run(ctx context.Context, blocked func(bool)) {
 			if n.Kind == engine.NotifyNeedsYou && n.TaskID != 0 {
 				at.message = 0 // 那一条在长活自己的对话里，主对话里找不到，去它的卡片
 			}
+			if n.ThreadID != 0 {
+				at.message = n.ThreadID // 串里的事，去串挂着的那条消息
+			}
 			err := h.show(ctx, mygo.NotificationOptions{
 				ID: at.id(n.Kind), Title: n.Title, Body: n.Text,
 				Group: string(n.Kind), // 同一类的在通知中心叠成一摞

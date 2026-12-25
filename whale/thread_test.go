@@ -81,12 +81,122 @@ func TestThreadsListsNewestActivityFirst(t *testing.T) {
 	wantErr(t, err, whale.ErrWhaleNotFound)
 }
 
+// The log of a long task and of a run of a routine hangs under its card. It is
+// no thread, and the user cannot start one there.
+func TestAWorkLogIsNoThread(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	for _, kind := range []whale.Kind{whale.KindTask, whale.KindRoutine, whale.KindApproval, whale.KindSystem} {
+		card := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: kind, State: whale.StateNone})
+		in(t, s, card, whale.KindWhale, whale.StateDone, "found it")
+		_, err := s.Thread(ctx, card.ID)
+		wantErr(t, err, whale.ErrBadThread)
+		_, err = s.OpenThreadSegment(ctx, card.ID, "side", 100)
+		wantErr(t, err, whale.ErrBadThread)
+	}
+	if ths, err := s.Threads(ctx, w.ID); err != nil || len(ths) != 0 {
+		t.Fatalf("threads = %+v, %v", ths, err)
+	}
+}
+
+// What a thread is told when it starts: the main conversation as it was at its
+// root and the thread itself, nothing that came later.
+func TestThreadVerbatim(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	one := say(t, s, w.ID, "one")
+	reply(t, s, w.ID, "two")
+	root := reply(t, s, w.ID, "root")
+	other := reply(t, s, w.ID, "later")
+	add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "one, rewritten later", Replaces: one.ID})
+	first := in(t, s, root, whale.KindUser, whale.StateSent, "aside")
+	in(t, s, other, whale.KindUser, whale.StateSent, "another aside")
+	in(t, s, root, whale.KindWhale, whale.StateDone, "answer")
+	add(t, s, whale.NewMessage{WhaleID: w.ID, ThreadID: root.ID, Kind: whale.KindUser, State: whale.StateSent, Body: "aside, rewritten", Replaces: first.ID})
+
+	for _, tc := range []struct {
+		after  int64
+		budget int
+		want   []string
+	}{
+		{0, 1000, []string{"one", "two", "root", "answer", "aside, rewritten"}},
+		{one.ID, 1000, []string{"two", "root", "answer", "aside, rewritten"}},
+		{root.ID, 1000, []string{"answer", "aside, rewritten"}},
+		{0, 19, []string{"one", "aside, rewritten"}},
+	} {
+		ms, err := s.ThreadVerbatim(ctx, root.ID, tc.after, tc.budget)
+		must(t, err)
+		if got := bodies(ms); !slices.Equal(got, tc.want) {
+			t.Errorf("after %d, budget %d: %q, want %q", tc.after, tc.budget, got, tc.want)
+		}
+	}
+	_, err := s.ThreadVerbatim(ctx, first.ID, 0, 10)
+	wantErr(t, err, whale.ErrBadThread)
+}
+
+// What a whale can look up in the one conversation must not hold what was said
+// in the other.
+func TestViewKeepsThreadsAndTheMainConversationApart(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	card := func(body string) {
+		c := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTask, State: whale.StateNone})
+		in(t, s, c, whale.KindWhale, whale.StateDone, body)
+	}
+	say(t, s, w.ID, "tide main before")
+	card("tide log before")
+	root := reply(t, s, w.ID, "tide root")
+	other := reply(t, s, w.ID, "tide main after")
+	card("tide log after")
+	in(t, s, root, whale.KindUser, whale.StateSent, "tide in the thread")
+	in(t, s, other, whale.KindUser, whale.StateSent, "tide in another thread")
+
+	main := []string{"tide main before", "tide log before", "tide root", "tide main after", "tide log after"}
+	inside := []string{"tide main before", "tide log before", "tide root", "tide in the thread"}
+	for name, tc := range map[string]struct {
+		view *whale.View
+		want []string
+	}{
+		"the user":      {nil, append(slices.Clone(main), "tide in the thread", "tide in another thread")},
+		"the main chat": {&whale.View{}, main},
+		"the thread":    {&whale.View{ThreadID: root.ID}, inside},
+	} {
+		hits := find(t, s, whale.SearchQuery{Text: "tide", WhaleID: w.ID, View: tc.view, Limit: 100})
+		var got []string
+		for _, h := range hits {
+			got = append(got, h.Message.Body)
+			if tc.view == nil {
+				continue
+			}
+			if ok, err := s.Sees(ctx, *tc.view, h.Message); err != nil || !ok {
+				t.Errorf("%s: Sees(%q) = %v, %v, search found it", name, h.Message.Body, ok, err)
+			}
+		}
+		slices.Sort(got)
+		want := slices.Sorted(slices.Values(tc.want))
+		if !slices.Equal(got, want) {
+			t.Errorf("%s finds %q, want %q", name, got, want)
+		}
+		if tc.view == nil {
+			continue
+		}
+		for _, h := range find(t, s, whale.SearchQuery{Text: "tide", WhaleID: w.ID, Limit: 100}) {
+			if ok, err := s.Sees(ctx, *tc.view, h.Message); err != nil || ok != slices.Contains(want, h.Message.Body) {
+				t.Errorf("%s: Sees(%q) = %v, %v", name, h.Message.Body, ok, err)
+			}
+		}
+	}
+}
+
 func TestMarkThreadRead(t *testing.T) {
 	s, _ := openStore(t)
 	w := newWhale(t, s, "a")
 	root := reply(t, s, w.ID, "root")
 	first := in(t, s, root, whale.KindWhale, whale.StateDone, "1")
 	second := in(t, s, root, whale.KindWhale, whale.StateDone, "2")
+	if n, err := s.UnreadInThreads(ctx); err != nil || n[root.WhaleID] != 2 || len(n) != 1 {
+		t.Errorf("unread in threads: %v, %v", n, err)
+	}
 	must(t, s.MarkThreadRead(ctx, root.ID, first.ID))
 	if got := thread(t, s, root.ID).Unread; got != 1 {
 		t.Fatalf("unread = %d, want 1", got)

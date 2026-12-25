@@ -15,6 +15,8 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
@@ -54,6 +56,8 @@ type World struct {
 	// refuse 让下一次 Send 发不出去，演示「没发出去」。
 	refuse bool
 
+	asides   asides
+	extras   extras
 	watchers map[int]func()
 	listen   map[int]listener
 	watchID  int
@@ -98,6 +102,8 @@ func Empty(now func() time.Time) *World {
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{},
 		routines: map[int64][]routines.Routine{}, files: map[int64][]artifacts.File{},
+		asides: asides{whale: map[int64]int64{}, seen: map[int64]int64{}},
+		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
 	}
@@ -109,7 +115,8 @@ func (w *World) Services() app.Services {
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
-		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
+		Faults:  func(func(error)) func() { return func() {} }, // 假数据不会读不出来
+		Threads: sides{w}, Skills: library{w}, Connectors: rack{w}, Computer: control{w},
 	}
 }
 
@@ -261,6 +268,9 @@ func (w *World) emit(whale int64, ev chat.Event) {
 	for _, fn := range fns {
 		fn(ev)
 	}
+	if whale < 0 && ev.What != chat.Grew {
+		w.sideChanged(-whale)
+	}
 }
 
 func (w *World) watch(fn func()) func() {
@@ -349,6 +359,7 @@ func (p pod) Whales() []whales.Whale {
 	out := slices.Clone(p.w.whales)
 	items := p.w.pending()
 	for i := range out {
+		out[i].Aside = p.w.asideOf(out[i].ID)
 		for _, it := range items {
 			if it.Whale == out[i].ID {
 				out[i].Waiting++
@@ -569,7 +580,11 @@ func (t talks) Search(query string, n int) []chat.Hit {
 		for _, e := range es {
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
 			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
-				out = append(out, chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At})
+				h := chat.Hit{Whale: whale, Entry: e.ID, Text: text, At: e.At}
+				if whale < 0 {
+					h.Whale, h.Thread = t.w.asides.whale[-whale], -whale
+				}
+				out = append(out, h)
 			}
 		}
 	}
@@ -626,11 +641,26 @@ func (d desk) touch(match func(e *chat.Entry) bool, change func(e *chat.Entry)) 
 }
 
 func (d desk) decide(id int64, v approvals.Verdict) error {
+	if draft := d.draftOn(id); draft != 0 {
+		return d.w.decided(draft, v)
+	}
 	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
 		r := *e.Request
 		r.Verdict = v
 		e.Request = &r
 	})
+}
+
+// draftOn 是一张卡片问的哪份技能草稿，不是就是 0。
+func (d desk) draftOn(id int64) (draft int64) {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	for _, it := range d.w.pending() {
+		if it.Request != nil && it.Request.ID == id {
+			draft = it.Request.Skill
+		}
+	}
+	return draft
 }
 
 func (d desk) Approve(id int64) error { return d.decide(id, approvals.Approved) }
@@ -673,6 +703,7 @@ func (w *World) pending() []pending.Item {
 			}
 		}
 	}
+	out = append(out, w.pendingAside()...)
 	slices.SortFunc(out, func(a, b pending.Item) int { return a.At.Compare(b.At) })
 	return out
 }

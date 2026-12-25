@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
@@ -22,6 +23,11 @@ import (
 // These run the installed dsh with the login of DeepSeek Harness desktop and the
 // cheapest model, by "make test-dsh". Everything lives below /Users/Shared: the
 // model gets to see the work directory, and no path there holds the user's name.
+
+// realEnv is what dsh runs with. Programs of ours it may start go in bin.
+func realEnv(root string) []string {
+	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"}
+}
 
 func real(t *testing.T) (*harness.Harness, string) {
 	t.Helper()
@@ -56,7 +62,7 @@ func real(t *testing.T) (*harness.Harness, string) {
 	}
 	return harness.New(harness.Config{
 		Dir: filepath.Join(root, "dsh"), CredentialsFile: credentials, Model: "deepseek-flash", Command: command,
-		Env: []string{"HOME=" + filepath.Join(root, "home"), "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"},
+		Env: realEnv(root),
 	}), root
 }
 
@@ -175,7 +181,7 @@ func TestRealEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	e, err := engine.New(engine.Config{DB: d, Harness: h, Dir: root, Log: func(err error) { t.Errorf("engine: %v", err) }})
+	e, err := engine.New(engine.Config{DB: d, Harness: h, Dir: root, Log: func(err error) { t.Errorf("engine: %v", err) }, Secrets: &enginetest.Keys{}})
 	if err != nil {
 		t.Fatal(err)
 	}

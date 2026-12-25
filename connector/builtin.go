@@ -2,7 +2,10 @@ package connector
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 )
 
@@ -12,8 +15,23 @@ type Builtin struct {
 	New New
 }
 
+const browserKey = "browser"
+
 // Builtins gives them all.
-func Builtins() []Builtin { return []Builtin{{Key: "browser", New: browser()}} }
+func Builtins() []Builtin { return []Builtin{{Key: browserKey, New: browser()}} }
+
+// NoChrome is the Problem of the browser on a computer without Google Chrome.
+const NoChrome = "Google Chrome is not installed"
+
+// hasChrome looks for the program: the server lists its tools all the same
+// without it, and fails with the first page.
+func (s *Store) hasChrome() error {
+	_, err := os.Stat(s.cfg.Chrome)
+	if errors.Is(err, fs.ErrNotExist) {
+		return errors.New(NoChrome)
+	}
+	return err
+}
 
 // browser lets a whale use a browser of its own: the Chrome on this computer,
 // in a window the user sees, with a profile kept between uses. The user signs

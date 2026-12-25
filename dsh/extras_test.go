@@ -144,6 +144,15 @@ func TestComputerControlIsOffUnlessAWhaleHasIt(t *testing.T) {
 			t.Errorf("row %s is on without a whale that needs it", id)
 		}
 	}
+	// Whether an app may be used is for the user to say, however long it takes.
+	// By itself dsh takes half a minute of silence for a no.
+	var cua struct {
+		Limit json.RawMessage `json:"approvalTimeoutMs"`
+		For   string          `json:"agentPreset"`
+	}
+	if err := json.Unmarshal(rows["cua-macos"].Config, &cua); err != nil || string(cua.Limit) != "false" || cua.For != "ptc" {
+		t.Errorf("cua-macos = %s, %v", rows["cua-macos"].Config, err)
+	}
 	if got := string(plugins(t, testConfig(whaleA(), w), "xiaolan")["tool-registry-native"]); strings.Contains(got, "cua_run_code") {
 		t.Errorf("the other whale may use the computer as well: %s", got)
 	}

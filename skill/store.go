@@ -298,6 +298,26 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64) (out []Skill, err e
 	return out, err
 }
 
+// Switches gives the whales with a switch of their own for a skill, and how
+// it is set. The others have it when it is for everyone.
+func (s *Store) Switches(ctx context.Context, id int64) (map[int64]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT whale_id, enabled FROM skill_switches WHERE skill_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var whaleID int64
+		var on bool
+		if err := rows.Scan(&whaleID, &on); err != nil {
+			return nil, err
+		}
+		out[whaleID] = on
+	}
+	return out, rows.Err()
+}
+
 // DeleteWhale forgets a whale's switches and drafts, inside the transaction
 // that removes the whale. Skills made from its conversation stay.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {

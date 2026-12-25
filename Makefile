@@ -1,7 +1,8 @@
 .PHONY: test test-dsh test-memory lint fmt check app release update-key test-update
 
+# The window tests alone take ten minutes, as long as go test gives a package.
 test:
-	go test -race ./...
+	go test -race -timeout 30m ./...
 
 # Runs the installed dsh with your DeepSeek login. Needs network, costs tokens.
 test-dsh:

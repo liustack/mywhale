@@ -10,6 +10,7 @@ import (
 
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -83,6 +84,15 @@ func TestDecisionsArePinned(t *testing.T) {
 	}, "\n")+"\n")
 }
 
+func TestSkillPromptsArePinned(t *testing.T) {
+	d := engine.SkillDraft{ID: 3, Hint: "写周报的办法", Source: skill.Source{FromID: 4, ToID: 9}}
+	better := engine.SkillDraft{ID: 5, SkillID: 2, Source: skill.Source{FromID: 9, ToID: 9}}
+	pinned(t, "skill.txt", strings.Join([]string{
+		engine.SkillAskText(d), engine.SkillAskText(better),
+		engine.SkillMadeText(engine.Skill{ID: 2, Content: engine.SkillContent{Name: "weekly-report"}}), engine.SkillTurnedDownText("weekly-report"),
+	}, "\n")+"\n")
+}
+
 func TestNoteIsPinned(t *testing.T) {
 	was := memory.Memory{ID: 4, Content: "周报用英文", Resident: true}
 	now := was
@@ -105,6 +115,16 @@ func TestNoteIsPinned(t *testing.T) {
 		},
 		Correction: true,
 	}, zone))
+}
+
+func TestThreadNoteIsPinned(t *testing.T) {
+	root := engine.Said{MessageID: 12, At: at(9, 1), Text: "周报用三段式"}
+	begun := engine.NoteText(engine.Note{Renewed: true, Thread: &engine.ThreadNote{Root: root, Forked: true}, Recent: []engine.Said{root}}, zone)
+	again := engine.NoteText(engine.Note{Renewed: true, Thread: &engine.ThreadNote{Root: root}, Recent: []engine.Said{
+		{MessageID: 11, FromUser: true, At: at(9, 0), Text: "周报怎么写"}, root,
+		{MessageID: 15, FromUser: true, At: at(9, 30), Text: "为什么是三段", Aside: true},
+	}}, zone)
+	pinned(t, "thread.txt", begun+again)
 }
 
 func TestNoteWithNothingToSayIsEmpty(t *testing.T) {

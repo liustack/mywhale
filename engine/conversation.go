@@ -10,26 +10,36 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
-// who tells the sessions of a whale apart: its chat, or one of its long tasks.
-type who struct{ whale, task int64 } // task is 0 for the chat
+// who tells the sessions of a whale apart: its chat, a thread under a message of
+// it, or one of its long tasks.
+type who struct {
+	whale  int64
+	task   int64 // 0 for the chat
+	thread int64 // the message of the chat a thread is under, 0 for none
+}
 
-// conversation does everything to one whale's chat, or to one long task, on
-// one goroutine. All fields below the actor belong to that goroutine.
+// conversation does everything to one whale's chat, to one thread of it, or to
+// one long task, on one goroutine. All fields below the actor belong to that goroutine.
 //
 // Nothing in it waits for dsh. A call runs beside it and its result is posted
 // back, and every function that may have freed the way ends in next, which
 // starts whatever comes next.
 type conversation struct {
 	*actor
-	e     *Engine
-	whale int64
-	work  *work // nil for the chat
-	kept  bool  // the keeper told it to wait
+	e      *Engine
+	whale  int64
+	work   *work  // nil for the chat and a thread
+	thread int64  // the message a thread is under, 0 for the chat and a task
+	from   int64  // the session of a thread knows the chat up to this message, 0 for not at all
+	idle   func() // stops the wait to let the session of a thread go, nil for none
+	kept   bool   // the keeper told it to wait
+	over   bool   // its whale is being deleted, for a thread
 
 	pass     pass     // leave of the keeper, zero when at rest
 	down     bool     // dsh went away under a call, wait for it to come up
@@ -92,6 +102,7 @@ type outgoing struct {
 	again     bool   // the user sends it once more, see Prompt.Again
 	news      string // what the whale is to be told in any case, if it cannot go out
 	folder    string // dsh has to know of it first
+	draft     int64  // the skill it asks for, 0 for none
 	cause     cause
 }
 
@@ -125,14 +136,25 @@ func newConversation(e *Engine, whaleID int64) *conversation {
 
 func (c *conversation) who() who {
 	if c.work != nil {
-		return who{c.whale, c.work.id}
+		return who{whale: c.whale, task: c.work.id}
 	}
-	return who{c.whale, 0}
+	return who{whale: c.whale, thread: c.thread}
+}
+
+// event begins one about this conversation.
+func (c *conversation) event(kind EventKind) Event {
+	w := c.who()
+	return Event{Kind: kind, WhaleID: w.whale, TaskID: w.task, ThreadID: w.thread}
 }
 
 // load takes up what the last run left, before the goroutine starts.
 func (c *conversation) load(ctx context.Context) error {
-	seg, ok, err := c.e.whales.CurrentSegment(ctx, c.whale)
+	find := c.e.whales.CurrentSegment
+	id := c.whale
+	if c.thread != 0 {
+		find, id = c.e.whales.CurrentThreadSegment, c.thread
+	}
+	seg, ok, err := find(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -143,7 +165,16 @@ func (c *conversation) load(ctx context.Context) error {
 		}
 		c.session = s
 	}
-	if _, ok, err := c.e.store.progress(ctx, c.whale); err != nil {
+	if c.thread != 0 {
+		t, err := c.e.whales.Thread(ctx, c.thread)
+		if err != nil {
+			return err
+		}
+		c.unseen = t.Unread > 0
+		c.publish()
+		return nil
+	}
+	if _, ok, err := c.e.store.progress(ctx, c.who()); err != nil {
 		return err
 	} else if !ok {
 		if err := c.e.addProgress(ctx, c.whale); err != nil {
@@ -176,7 +207,7 @@ func (c *conversation) atRest() bool { return c.turn == nil && c.awaiting == "" 
 // there is nothing.
 func (c *conversation) next() {
 	defer c.publish()
-	if c.work != nil && c.work.closed {
+	if c.over || c.work != nil && c.work.closed {
 		return
 	}
 	if c.calling != nil || c.stopping != nil || c.round != nil || c.compacting || c.down {
@@ -188,6 +219,10 @@ func (c *conversation) next() {
 	resting := c.atRest()
 	if resting {
 		c.kept = false
+		if c.thread != 0 && len(c.outbox) == 0 && !(c.full && c.attached != 0 && c.attached == c.pass.gen) {
+			c.rest() // its session is taken up when there is something to say
+			return
+		}
 		var folders []string
 		if i, ok := c.pick(true); ok && c.outbox[i].folder != "" {
 			folders = append(folders, c.outbox[i].folder)
@@ -225,6 +260,11 @@ func (c *conversation) next() {
 		if c.work == nil {
 			c.checkSession()
 		}
+		if c.thread != 0 && c.renew != "" && len(c.jobs) == 0 {
+			// Nothing is tidied up in a thread. The next session is told what was
+			// said in it.
+			c.endSession(c.renew)
+		}
 	} else if _, ok := c.pick(false); !ok {
 		return
 	}
@@ -236,8 +276,18 @@ func (c *conversation) next() {
 		c.open()
 		return
 	}
+	if c.thread != 0 && resting && len(c.outbox) == 0 {
+		c.full = false
+		if left, err := c.e.dayLeft(c.e.ctx); err == nil && left {
+			c.compact()
+		} else {
+			c.check(err)
+			c.rest()
+		}
+		return
+	}
 	cause := ""
-	if resting && c.work == nil && c.waking == nil {
+	if resting && c.work == nil && c.thread == 0 && c.waking == nil {
 		cause = c.roundDue()
 	}
 	if len(c.outbox) == 0 && cause == "" {
@@ -261,6 +311,7 @@ func (c *conversation) next() {
 // rest tells the keeper that dsh may be restarted as far as this whale goes.
 func (c *conversation) rest() {
 	if len(c.jobs) == 0 && c.waking == nil {
+		c.letGo()
 		c.e.keeper.leave(c.who())
 	}
 }
@@ -356,6 +407,10 @@ func (c *conversation) open() {
 		})
 		return
 	}
+	if c.thread != 0 {
+		c.openThreadSession(p, dir)
+		return
+	}
 	var id string
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) (err error) {
 		id, err = h.NewSession(ctx, p.preset.Name, dir)
@@ -425,6 +480,7 @@ func (c *conversation) register(id string, resumed bool) {
 		c.watchAge()
 	}
 	c.e.sessions.open(id, l)
+	c.e.confirmSkills(c.whale)
 }
 
 // broken is for when our own database fails: what waits is given back to the
@@ -512,6 +568,7 @@ func (c *conversation) deliver() {
 	}
 	o := c.outbox[i]
 	c.outbox = slices.Delete(slices.Clone(c.outbox), i, i+1)
+	c.notIdle()
 	p, told, err := c.compose(o)
 	if err != nil {
 		c.broken(err)
@@ -647,6 +704,13 @@ func (c *conversation) messageRead(request string) {
 	}
 	if u := c.forget(request); u != nil {
 		u.told()
+		if u.draft != 0 {
+			if c.turn != nil {
+				c.turn.drafts = append(c.turn.drafts, u.draft)
+			} else {
+				c.e.draftOver(u.draft, DraftNotWritten)
+			}
+		}
 	}
 	if id := messageOf(request); id != 0 {
 		// It got through, whatever was thought of it before.
@@ -689,7 +753,7 @@ func (c *conversation) messageDropped(w MessageDropped) {
 		c.e.log(fmt.Errorf("engine: whale %d: %s was not read: %s", c.whale, w.RequestID, w.Detail))
 		if c.work != nil {
 			c.breakOffFor(Failure{Problem: Broken, Detail: w.Detail}, false)
-		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 {
+		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 && u.draft == 0 {
 			c.cutShort = true
 			c.notice(Notice{Kind: NoticeCutOff}, "")
 		}
@@ -714,7 +778,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return c.composeWork(o)
 	}
 	ctx := c.e.ctx
-	before, _, err := c.e.store.progress(ctx, c.whale)
+	before, _, err := c.e.store.progress(ctx, c.who())
 	if err != nil {
 		return p, nil, err
 	}
@@ -733,12 +797,12 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return p, nil, err
 	}
 	for _, ch := range all {
-		// What it changed itself in this chat it knows.
-		if ch.By != c.whale || ch.Task != 0 {
+		// What it changed itself in this conversation it knows.
+		if ch.By != c.whale || ch.Task != 0 || ch.Thread != c.thread {
 			n.Changes = append(n.Changes, ch)
 		}
 	}
-	news, err := c.e.store.news(ctx, c.whale)
+	news, err := c.e.store.news(ctx, c.who())
 	if err != nil {
 		return p, nil, err
 	}
@@ -750,11 +814,13 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		heard = x.id
 	}
 	s := c.session
-	if n.Renewed = s.renewed; n.Renewed {
-		if n.Handoff, n.HandoffAt, err = c.e.whales.LastHandoff(ctx, c.whale); err != nil {
+	n.Renewed = s.renewed
+	if n.Renewed && c.thread != 0 {
+		if err := c.threadNote(ctx, &n); err != nil {
 			return p, nil, err
 		}
-		if n.Open, err = c.e.openItems(ctx, c.whale); err != nil {
+	} else if n.Renewed {
+		if n.Handoff, n.HandoffAt, err = c.e.whales.LastHandoff(ctx, c.whale); err != nil {
 			return p, nil, err
 		}
 		recent, err := c.e.whales.RecentVerbatim(ctx, c.whale, c.e.cfg.RecentChars)
@@ -762,7 +828,12 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		for _, m := range recent {
-			n.Recent = append(n.Recent, Said{MessageID: m.ID, FromUser: m.Kind == whale.KindUser, At: m.CreatedAt, Text: m.Body})
+			n.Recent = append(n.Recent, saidOf(m))
+		}
+	}
+	if n.Renewed {
+		if n.Open, err = c.e.openItems(ctx, c.who()); err != nil {
+			return p, nil, err
 		}
 	}
 	w, err := c.e.whales.Whale(ctx, c.whale)
@@ -777,10 +848,10 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {
 		if heard != 0 {
-			c.check(c.e.store.dropNews(c.e.ctx, c.whale, heard))
+			c.check(c.e.store.dropNews(c.e.ctx, c.who(), heard))
 		}
 		if last != before.told {
-			c.check(c.e.store.setTold(c.e.ctx, c.whale, last))
+			c.check(c.e.store.setTold(c.e.ctx, c.who(), last))
 		}
 		if n.Renewed && c.session == s {
 			s.renewed = false
@@ -792,13 +863,23 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	}, nil
 }
 
-// openItems reads what is unfinished from the records.
-func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, error) {
+// openItems reads what is unfinished in a conversation from the records. What a
+// thread waits for is no matter of the chat, nor the other way round.
+func (e *Engine) openItems(ctx context.Context, at who) ([]OpenItem, error) {
+	whaleID := at.whale
 	all, err := e.approvals.Pending(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []OpenItem
+	if at.thread != 0 {
+		for _, r := range all {
+			if r.ThreadID == at.thread {
+				out = append(out, openAsk(r))
+			}
+		}
+		return out, nil
+	}
 	tasks, err := e.tasks.ByWhale(ctx, whaleID, task.Running, task.AwaitingApproval, task.AwaitingAnswer)
 	if err != nil {
 		return nil, err
@@ -814,16 +895,18 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 		out = append(out, OpenItem{Kind: "a reply from whale " + h.To.Name, Text: h.Text})
 	}
 	for _, r := range all {
-		if r.WhaleID != whaleID {
-			continue
+		if r.WhaleID == whaleID && r.ThreadID == 0 {
+			out = append(out, openAsk(r))
 		}
-		o := OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(r.Tool + " " + summary(r.Detail) + ". " + r.Summary)}
-		if r.Kind == askQuestion {
-			o = OpenItem{Kind: "the user's answer", Text: r.Summary}
-		}
-		out = append(out, o)
 	}
 	return out, nil
+}
+
+func openAsk(r approval.Request) OpenItem {
+	if r.Kind == askQuestion {
+		return OpenItem{Kind: "the user's answer", Text: r.Summary}
+	}
+	return OpenItem{Kind: "the user's approval", Text: strings.TrimSpace(r.Tool + " " + summary(r.Detail) + ". " + r.Summary)}
 }
 
 // withdraw gives up on everything that has not been sent.
@@ -839,8 +922,10 @@ func (c *conversation) undelivered(o outgoing) {
 	switch {
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
+	case o.draft != 0:
+		c.e.draftOver(o.draft, DraftNotSent)
 	case o.news != "":
-		c.check(c.e.store.addNews(c.e.ctx, c.whale, o.news, true))
+		c.check(c.e.store.addNews(c.e.ctx, c.who(), o.news, true))
 		if o.cause.handoff != 0 {
 			c.settleRequest(o.cause.handoff)
 		}
@@ -867,7 +952,7 @@ func (c *conversation) check(err error) {
 
 // add puts a line into the conversation and tells the interface.
 func (c *conversation) add(n whale.NewMessage) (int64, bool) {
-	n.WhaleID = c.whale
+	n.WhaleID, n.ThreadID = c.whale, c.thread
 	if c.session != nil {
 		n.SegmentID = c.session.ID
 	}
@@ -878,6 +963,10 @@ func (c *conversation) add(n whale.NewMessage) (int64, bool) {
 	if err != nil {
 		c.check(err)
 		return 0, false
+	}
+	if n.Kind == whale.KindApproval || n.Kind == whale.KindQuestion {
+		// Before it is told of: whoever hears it asks Waiting where the card is.
+		c.e.cards.Store(n.Ref, m.ID)
 	}
 	c.emitMessage(MessageAdded, m)
 	return m.ID, true
@@ -898,11 +987,15 @@ func (c *conversation) emitMessage(kind EventKind, m whale.Message) {
 		c.check(err)
 		return
 	}
-	out := Event{Kind: kind, WhaleID: c.whale, MessageID: v.ID, Message: &v}
-	if m.ThreadID != 0 {
-		out.TaskID = c.who().task // else it is the card, which is in the chat
+	out := c.event(kind)
+	out.MessageID, out.Message = v.ID, &v
+	if m.ThreadID == 0 {
+		out.TaskID = 0 // it is the card of the task, which is in the chat
 	}
 	c.e.events.emit(out)
+	if c.thread != 0 {
+		c.threadChanged()
+	}
 }
 
 // notice puts a line of the application into the conversation. key, when not
@@ -946,20 +1039,21 @@ func (o Outgoing) check() error {
 // and shows in its state. While the whale is at work the message joins what it
 // is doing.
 func (e *Engine) Send(ctx context.Context, whaleID int64, o Outgoing) (Message, error) {
-	return e.send(ctx, whaleID, o, 0)
-}
-
-func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int64) (Message, error) {
-	if err := o.check(); err != nil {
-		return Message{}, err
-	}
 	c, err := e.conversation(whaleID)
 	if err != nil {
 		return Message{}, err
 	}
+	return c.send(ctx, o, 0)
+}
+
+func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Message, error) {
+	if err := o.check(); err != nil {
+		return Message{}, err
+	}
+	e := c.e
 	var out Message
-	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: whaleID, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments}
+	err := c.call(ctx, func() error {
+		n := whale.NewMessage{WhaleID: c.whale, ThreadID: c.thread, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -975,7 +1069,7 @@ func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int
 		}
 		// A key that is known gives the message there is. Whether it is new
 		// shows in its number: they only grow.
-		before, err := e.whales.Before(e.ctx, whaleID, 0, 0, 1)
+		before, err := e.whales.Before(e.ctx, c.whale, c.thread, 0, 1)
 		if err != nil {
 			return err
 		}
@@ -1002,7 +1096,7 @@ func (e *Engine) send(ctx context.Context, whaleID int64, o Outgoing, amends int
 func (c *conversation) lastUserMessage(state whale.State) (whale.Message, error) {
 	before := int64(0)
 	for {
-		ms, err := c.e.whales.Before(c.e.ctx, c.whale, 0, before, 50)
+		ms, err := c.e.whales.Before(c.e.ctx, c.whale, c.thread, before, 50)
 		if err != nil {
 			return whale.Message{}, err
 		}
@@ -1024,7 +1118,7 @@ func (e *Engine) Retry(ctx context.Context, messageID int64) error {
 	if err != nil {
 		return err
 	}
-	c, err := e.conversation(m.WhaleID)
+	c, err := e.speaks(ctx, m)
 	if err != nil {
 		return err
 	}
@@ -1053,13 +1147,17 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 	if m.Kind != whale.KindUser {
 		return Message{}, ErrNotLast
 	}
-	return e.send(ctx, m.WhaleID, o, messageID)
+	c, err := e.speaks(ctx, m)
+	if err != nil {
+		return Message{}, err
+	}
+	return c.send(ctx, o, messageID)
 }
 
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory || p == NoWebSearch {
+	if !c.cutShort || p == NoMemory || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
 		return
 	}
 	c.cutShort = false

@@ -76,6 +76,7 @@ func New(cfg Config) *Server {
 	s.addTaskTools()
 	s.addRoutineTools()
 	s.addWhaleTools()
+	s.addSkillTools()
 	s.addDeliveryTools()
 	s.mcp.AddReceivingMiddleware(s.watchList)
 	s.handler = mcp.NewStreamableHTTPHandler(

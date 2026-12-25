@@ -376,6 +376,8 @@ func (b backend) asksForRoutine(ctx context.Context, c tools.Caller, tool string
 	at, err := b.e.locate(ctx, c, tool)
 	if err == nil && (at.task != 0 || at.handoff != 0 || !at.byUser) {
 		err = notHere
+	} else if err == nil {
+		err = at.aside("Routines are changed")
 	}
 	return at, err
 }

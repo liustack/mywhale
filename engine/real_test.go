@@ -23,7 +23,7 @@ func TestWithARealClockAndNetwork(t *testing.T) {
 	}
 	defer d.Close()
 	dsh := enginetest.NewHarness(t, enginetest.NewDisk(), nil)
-	e, err := engine.New(engine.Config{DB: d, Harness: dsh, Dir: dir, Log: func(err error) { t.Error(err) }})
+	e, err := engine.New(engine.Config{DB: d, Harness: dsh, Dir: dir, Log: func(err error) { t.Error(err) }, Secrets: &enginetest.Keys{}})
 	if err != nil {
 		t.Fatal(err)
 	}

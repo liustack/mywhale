@@ -112,10 +112,10 @@ func TestToolsInARowAreOneActivity(t *testing.T) {
 			t.Say("好了。")
 		})
 		r.send(id, "看看")
-		v.want("你 sent: 看看", "它: 我看看。", "在做: 读 /a/测试报告.md，运行 go test ./...，用 mcp__other__zap")
+		v.want("你 sent: 看看", "它: 我看看。", "在做: 读 /a/测试报告.md，运行 go test ./...，用 other 里的 zap")
 		v.same(r, id)
 		r.Sleep(2 * time.Second)
-		v.want("你 sent: 看看", "它: 我看看。", "做了: 读 /a/测试报告.md，运行 go test ./...，用 mcp__other__zap", "它: 好了。")
+		v.want("你 sent: 看看", "它: 我看看。", "做了: 读 /a/测试报告.md，运行 go test ./...，用 other 里的 zap", "它: 好了。")
 		if steps := v.all()[2].Activity.Steps; steps[0].Took != 0 || steps[2].Took != time.Second {
 			t.Errorf("用时不对：%+v", steps)
 		}

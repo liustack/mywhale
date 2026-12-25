@@ -98,7 +98,8 @@ func start(args []string) int {
 			}
 		}
 		p := plan{
-			data: o.data, shared: o.shared, harness: worker, log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
+			data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
+			log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal, openFile: mygo.Shell.OpenPath, reveal: mygo.Shell.RevealItem,
 			again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
 			launch: &update.Launch{}, now: time.Now,
 		}

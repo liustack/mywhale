@@ -54,7 +54,7 @@ func until(t *testing.T, what string, ok func() bool) {
 
 func planned(t *testing.T, data folder, dsh engine.Harness) plan {
 	return plan{
-		data: data, harness: func(folder) engine.Harness { return dsh }, launch: &update.Launch{}, now: time.Now,
+		data: data, harness: func(folder) engine.Harness { return dsh }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log:  func(err error) { t.Logf("引擎说：%v", err) },
 		open: func(url string) error { t.Errorf("打开了 %s", url); return nil },
 	}
@@ -290,6 +290,18 @@ func TestParse(t *testing.T) {
 }
 
 // 引擎没起来，也要能关干净：数据库合上，协程都回来。
+// 密钥按数据库里的行号存。别处的数据用了同一个名字，就会盖掉用户真的那几把。
+func TestOnlyTheRealDataHasTheRealKeys(t *testing.T) {
+	home := folder("/Users/x/Library/Application Support/mywhale")
+	if got := home.keychain(home).Service; got != "mywhale" {
+		t.Errorf("真数据的密钥在 %q", got)
+	}
+	a, b := folder("/tmp/a").keychain(home).Service, folder("/tmp/b").keychain(home).Service
+	if a == "mywhale" || a == b {
+		t.Errorf("别处的在 %q 和 %q", a, b)
+	}
+}
+
 func TestAHouseWhoseEngineDidNotStartIsClosed(t *testing.T) {
 	p := planned(t, folder(filepath.Join(t.TempDir(), "data")), demo.New())
 	h, err := open(t.Context(), p)

@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/update"
@@ -28,12 +29,22 @@ func (f folder) updates() string { return filepath.Join(string(f), "updates") }
 func (f folder) window() string  { return filepath.Join(string(f), "window.json") }
 func (f folder) log() string     { return filepath.Join(string(f), "mywhale.log") }
 
+// keychain 是这个文件夹的密钥在钥匙串里的名字。密钥按数据库里的行号存，
+// 别处的数据用同一个名字就会盖掉用户真的那几把。
+func (f folder) keychain(home folder) connector.Keychain {
+	if f == home {
+		return connector.Keychain{Service: "mywhale"}
+	}
+	return connector.Keychain{Service: "mywhale " + string(f)}
+}
+
 // plan 是搭起一整套要的东西。
 type plan struct {
 	data   folder
 	shared string // 鲸鱼干活的文件夹建在它下面，空的就放在 data 里
 	// harness 做出底下干活的那个，它的东西放在 work 里。
 	harness func(work folder) engine.Harness
+	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
 	// openFile 打开一个文件，reveal 在访达里显示它，again 关掉应用再打开。
@@ -89,7 +100,7 @@ func (h *house) build() error {
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: d, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake}
+	conf := engine.Config{DB: d, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
 	var tell *herald
 	if h.show != nil {
 		tell = newHerald(h.show, h.log)
