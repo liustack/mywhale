@@ -34,3 +34,13 @@ func TestAPlanGivesBackTheSameTrigger(t *testing.T) {
 		t.Errorf("盯文件夹的成了 %+v，%s", p, p.Words())
 	}
 }
+
+// 填没填「只看这样的文件」看的是填了什么，填的恰好是「文件」两个字也算填了。
+func TestAPatternIsGivenOrNot(t *testing.T) {
+	for pattern, want := range map[string]string{"": "「发票」里有文件变了就做", "  ": "「发票」里有文件变了就做", "文件": "「发票」里有 文件 变了就做"} {
+		p := routines.PlanOf(routines.Trigger{Folder: "/Users/me/发票", Pattern: pattern}, now)
+		if got := p.Words(); got != want {
+			t.Errorf("%q 说成「%s」，应当是「%s」", pattern, got, want)
+		}
+	}
+}

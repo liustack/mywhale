@@ -1,7 +1,6 @@
 package routines
 
 import (
-	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -151,9 +150,9 @@ func (p Plan) Words() string {
 	case Once:
 		return p.At.Format("2006-01-02 15:04") + "，只做一次"
 	case OnChange:
-		what := cmp.Or(strings.TrimSpace(p.Pattern), "文件")
-		if what != "文件" {
-			what = " " + what + " "
+		what := "文件"
+		if pattern := strings.TrimSpace(p.Pattern); pattern != "" {
+			what = " " + pattern + " "
 		}
 		return "「" + filepath.Base(p.Folder) + "」里有" + what + "变了就做"
 	}
