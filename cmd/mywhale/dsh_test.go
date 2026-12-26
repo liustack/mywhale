@@ -245,7 +245,11 @@ func TestFindDsh(t *testing.T) {
 	}
 	want(filepath.Join(bin, "dsh"))
 
-	if got := widerPath("/usr/bin:/usr/local/bin"); got != "/usr/bin:/usr/local/bin:/opt/homebrew/bin" {
+	if got := widerPath("/usr/bin:/usr/local/bin", ""); got != "/usr/bin:/usr/local/bin:/opt/homebrew/bin" {
+		t.Errorf("PATH 成了 %s", got)
+	}
+	// 原来有的在前，登录 shell 的接着，重复的和空的不要。
+	if got := widerPath("/usr/bin:/bin", "/a:/usr/bin::/usr/local/bin:/a"); got != "/usr/bin:/bin:/a:/usr/local/bin:/opt/homebrew/bin" {
 		t.Errorf("PATH 成了 %s", got)
 	}
 }
