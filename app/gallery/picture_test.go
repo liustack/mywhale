@@ -293,3 +293,38 @@ func TestTheStageWaitsForThePicture(t *testing.T) {
 		t.Errorf("with the still there, the stage heads for %v", got)
 	}
 }
+
+// Two fingers going up and down over a picture that fits zoom it around
+// the pointer, as a mouse's wheel does, a notch for every 40 points, both
+// ways while they stay down. They turn no file.
+func TestTwoFingersUpAndDownZoomAPicture(t *testing.T) {
+	r := enter(t, Trial{})
+	sit := r.show(written(t, "甲.png", "照片.jpg", "乙.png"), 1, nil)
+	l := sit.pages[1]
+	z := l.z
+	off := sit.middle(l)
+	off.X += 100
+	r.MoveTo(off)
+	r.SendScroll(off, ui.ScrollEvent{Precise: true, Phase: ui.ScrollBegan})
+	for range 3 {
+		r.Advance(16 * time.Millisecond)
+		r.SendScroll(off, ui.ScrollEvent{Precise: true, Phase: ui.ScrollMoved, DY: -wheelLine})
+	}
+	want := theme.ZoomWheel * theme.ZoomWheel * theme.ZoomWheel
+	if got := z.k.Peek(); !near(got, want) {
+		t.Errorf("three notches' way up zoomed %v, want %v", got, want)
+	}
+	if x := z.x.Peek(); !near(x, -100*(want-1)) {
+		t.Errorf("zoomed around a point 100 off the middle, it moved %v, want %v", x, -100*(want-1))
+	}
+	r.SendScroll(off, ui.ScrollEvent{Precise: true, Phase: ui.ScrollMoved, DY: wheelLine})
+	if got := z.k.Peek(); !near(got, want/theme.ZoomWheel) {
+		t.Errorf("one back down zoomed %v, want %v", got, want/theme.ZoomWheel)
+	}
+	r.SendScroll(off, ui.ScrollEvent{Precise: true, Phase: ui.ScrollEnded})
+	r.SendScroll(off, ui.ScrollEvent{Precise: true, Momentum: true, DY: -wheelLine})
+	r.Advance(time.Second)
+	if got := z.k.Peek(); !near(got, want/theme.ZoomWheel) || r.at() != 1 {
+		t.Errorf("lifted, it went to %v at file %d, want to stay at %v", got, r.at(), want/theme.ZoomWheel)
+	}
+}

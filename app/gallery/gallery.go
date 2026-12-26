@@ -329,7 +329,7 @@ type gesture struct {
 	on     bool
 	from   float32 // pos as they touched
 	moved  float32 // in points
-	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in
+	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in, 4 zooming a picture that fits
 	flings bool    // the momentum after they left, which the stage takes
 	wheel  time.Time
 	// pan is the picture zoomed in as they touched, and its edge that
@@ -816,12 +816,17 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 			g.lock = 3
 		case sideways:
 			g.lock = 1
+		case sit.wheelZooms(ev) && sit.zoomer() != nil:
+			g.lock = 4 // a picture has nothing to scroll: up and down zooms it, as a wheel does
 		default:
 			g.lock = 2
 		}
 	}
 	if g.lock == 3 {
 		return sit.pan(ev)
+	}
+	if g.lock == 4 {
+		return sit.fingersZoom(ev)
 	}
 	if g.lock == 2 {
 		if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
@@ -876,7 +881,7 @@ func (sit *sitting) settle(from float32) {
 // pointer, or, as the trial may say, turns a file a notch, once a while, and
 // zooms with Command.
 func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
-	if !sit.v.o.Trial.WheelTurns || ev.Mods&ui.Cmd != 0 {
+	if sit.wheelZooms(ev) {
 		if l := sit.zoomer(); l != nil && ev.DY != 0 {
 			k := l.z.k.Target() * float32(math.Pow(float64(theme.ZoomWheel), float64(-ev.DY/wheelLine)))
 			sit.zoomTo(l, k, sit.pointer, true)
@@ -901,6 +906,12 @@ func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
 	}
 	sit.g.wheel = now
 	return true
+}
+
+// wheelZooms reports whether a scroll up and down zooms, rather than turns:
+// always, but as the trial may say, with Command only.
+func (sit *sitting) wheelZooms(ev ui.ScrollEvent) bool {
+	return !sit.v.o.Trial.WheelTurns || ev.Mods&ui.Cmd != 0
 }
 
 func abs(x float32) float32 { return float32(math.Abs(float64(x))) }
