@@ -644,6 +644,27 @@
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
+  "linkRefused": "Nothing was added",
+  "@linkRefused": {
+    "description": "Title of the message shown when files sent from Finder’s menu, or by a mywhale:// link, are not put into the message box. One of the linkRefused… lines is below it."
+  },
+  "linkRefusedMany": "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder.",
+  "@linkRefusedMany": {
+    "description": "Below “Nothing was added”.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkRefusedGone": "Some of the items are no longer there.",
+  "@linkRefusedGone": {
+    "description": "Below “Nothing was added”."
+  },
+  "linkRefusedStrange": "A link opened mywhale, but it doesn’t only hold files and folders.",
+  "@linkRefusedStrange": {
+    "description": "Below “Nothing was added”. Some other app or a web page made the link."
+  },
   "windowDeleting": "Deleting “{name}”",
   "@windowDeleting": {
     "description": "In place of the chat while a whale is being deleted.",

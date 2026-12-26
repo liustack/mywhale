@@ -11,11 +11,17 @@ type inbox struct {
 	*arrivals
 	later []func()
 	got   [][]string
+	// refused 是说了哪几条链接没收。
+	refused []error
 }
 
 func newInbox() *inbox {
 	b := &inbox{}
-	b.arrivals = newArrivals(func(files []string) { b.got = append(b.got, files) })
+	b.arrivals = newArrivals(func(files []string, refused error) {
+		if b.got = append(b.got, files); refused != nil {
+			b.refused = append(b.refused, refused)
+		}
+	})
 	b.after = func(_ time.Duration, do func()) { b.later = append(b.later, do) }
 	return b
 }

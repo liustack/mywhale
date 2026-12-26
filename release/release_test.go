@@ -303,6 +303,15 @@ func TestTheAppOpensWhatPeopleHandIt(t *testing.T) {
 	}
 }
 
+// Finder's menu hands things over with a link, which starts the app when it is
+// not open. The system knows whose the link is from here alone.
+func TestTheAppIsWhoItsLinksAreFor(t *testing.T) {
+	out, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleURLTypes.0.CFBundleURLSchemes", "json", "-o", "-", "Info.plist").Output()
+	if err != nil || strings.TrimSpace(string(out)) != `["mywhale"]` {
+		t.Errorf("the links of the app are %s, %v", out, err)
+	}
+}
+
 // The linker says nothing when there is no variable to put the version in.
 // Such an app would never find an update.
 func TestAProgramThatDoesNotKnowItsVersionIsNotReleased(t *testing.T) {

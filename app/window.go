@@ -720,7 +720,7 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	}
 	w.Pages.Leave() // 放进输入区的，让你看得见
 	if n := t.Attach(files...); n > 0 {
-		w.c.AddToast(ui.Toast{Title: locales.WindowDropRefused(n), Description: locales.WindowDropRefusedDetail(), Timeout: 5 * time.Second})
+		w.Tell(locales.WindowDropRefused(n), locales.WindowDropRefusedDetail())
 	}
 }
 
@@ -958,7 +958,12 @@ func (w *Window) actions() whales.Actions {
 	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
 }
 
-// Take 收下从 Dock 和「打开方式」送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
+// Tell 在窗口里说一句，几秒后自己收走。
+func (w *Window) Tell(title, detail string) {
+	w.c.AddToast(ui.Toast{Title: title, Description: detail, Timeout: 5 * time.Second})
+}
+
+// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
 func (w *Window) Take(files []string) {
 	if len(files) == 0 {
 		return

@@ -34,7 +34,7 @@ type desk struct {
 	summoner string    // 正注册着的全局快捷键
 	shown    func()    // 第一次显示出来时叫一次
 	wanted   *spot     // 窗口还没开好时点了通知，开好了再去
-	brought  *arrivals // 从 Dock 和「打开方式」送来的文件
+	brought  *arrivals // 从 Dock、「打开方式」和访达右键菜单送来的文件
 	saved    app.Saved
 	early    func() bool  // 开窗之前要做的，返回 true 就不开了
 	quit     func() error // 窗口都关了以后叫
@@ -49,9 +49,14 @@ func newDesk(state string) *desk {
 		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
 	d := &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
-	d.brought = newArrivals(func(files []string) {
+	d.brought = newArrivals(func(files []string, refused error) {
 		d.summon()
-		d.win.Update(func() { d.model.Take(files) })
+		d.win.Update(func() {
+			d.model.Take(files)
+			if refused != nil {
+				d.model.Tell(refusal(refused))
+			}
+		})
 	})
 	return d
 }

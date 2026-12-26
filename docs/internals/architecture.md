@@ -74,9 +74,11 @@ flowchart TB
 - 花费记不记进「每天没人看着」的上限。到了上限，用户正等着的那一回合照常做完，别的停下。
 - 鲸鱼能不能在这一回合里建、改例行任务。
 
-程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行，也没有网址能叫鲸鱼做事。给鲸鱼跑的那个小程序（见「给鲸鱼的命令」）只替它干活，不找应用。
+程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行。`mywhale://` 链接只能往输入区里放东西，不能让鲸鱼开干。给鲸鱼跑的那个小程序（见「给鲸鱼的命令」）只替它干活，不找应用。
 
 拖到 Dock 图标上的、从「打开方式」送来的文件和文件夹，只放进输入区，不发出去，所以不算上面的入口。能送来哪些写在 `release/Info.plist` 的 `CFBundleDocumentTypes`，一律是备选，不抢默认的打开方式。系统一次只给一个，还可能比窗口来得早：`cmd/mywhale/arrivals.go` 先收着，窗口出来以后，连着来的攒成一批交给 `app.Window` 的 `Take`。
+
+`mywhale://add?path=<完整路径>&path=<完整路径>` 走的也是这条路，访达右键菜单用它。这种链接谁都写得出来，网页也行，所以只认路径，不认别的参数，也不查是谁发的（`cmd/mywhale/link.go`）。每条路径要完整、真的在，一条链接最多 100 样。有一处不对就整条不收，在窗口里说一声，不会只放一半。
 
 ## 界面和引擎怎么接上
 
@@ -706,7 +708,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变成界面的句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，每一块的画法在 `app/<业务>/` |
-| 从外面拖进来、送进来的文件 | 拖到窗口里在 `app/drop.go`，拖到左栏在 `app/whales/list.go`，Dock 和「打开方式」在 `cmd/mywhale/arrivals.go`，都到 `chat.Thread` 的 `Attach` |
+| 从外面拖进来、送进来的文件 | 拖到窗口里在 `app/drop.go`，拖到左栏在 `app/whales/list.go`，Dock 和「打开方式」在 `cmd/mywhale/arrivals.go`，链接在 `cmd/mywhale/link.go`，都到 `chat.Thread` 的 `Attach` |
 | 数据更新得久时先开的窗口 | `app/opening.go`，等多久、什么时候换成真的在 `cmd/mywhale/upgrade.go` `cmd/mywhale/desk.go` |
 | 设置窗口 | `app/settings.go`，开窗和随内容变大小在 `cmd/mywhale/desk.go` |
 | 技能窗口、连接器窗口 | `app/library.go`，左右两栏的骨架是 `kit.Shelf`，画法在 `app/skills` `app/connectors` `app/computer` |

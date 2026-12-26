@@ -2033,6 +2033,76 @@ func (msgs Messages) WindowDropRefusedDetail() string {
 	return Catalog.Format(msgs.locale, "windowDropRefusedDetail", nil)
 }
 
+// LinkRefused says "Nothing was added"
+// in the language the app shows.
+//
+// Title of the message shown when files sent from Finder’s menu, or by a
+// mywhale:// link, are not put into the message box. One of the
+// linkRefused… lines is below it.
+func LinkRefused() string {
+	return Catalog.Say("linkRefused", nil)
+}
+
+// LinkRefused says "Nothing was added"
+// in the language of msgs.
+//
+// Title of the message shown when files sent from Finder’s menu, or by a
+// mywhale:// link, are not put into the message box. One of the
+// linkRefused… lines is below it.
+func (msgs Messages) LinkRefused() string {
+	return Catalog.Format(msgs.locale, "linkRefused", nil)
+}
+
+// LinkRefusedMany says "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder."
+// in the language the app shows.
+//
+// Below “Nothing was added”.
+func LinkRefusedMany(count int) string {
+	return Catalog.Say("linkRefusedMany", map[string]any{"count": count})
+}
+
+// LinkRefusedMany says "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder."
+// in the language of msgs.
+//
+// Below “Nothing was added”.
+func (msgs Messages) LinkRefusedMany(count int) string {
+	return Catalog.Format(msgs.locale, "linkRefusedMany", map[string]any{"count": count})
+}
+
+// LinkRefusedGone says "Some of the items are no longer there."
+// in the language the app shows.
+//
+// Below “Nothing was added”.
+func LinkRefusedGone() string {
+	return Catalog.Say("linkRefusedGone", nil)
+}
+
+// LinkRefusedGone says "Some of the items are no longer there."
+// in the language of msgs.
+//
+// Below “Nothing was added”.
+func (msgs Messages) LinkRefusedGone() string {
+	return Catalog.Format(msgs.locale, "linkRefusedGone", nil)
+}
+
+// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// in the language the app shows.
+//
+// Below “Nothing was added”. Some other app or a web page made the
+// link.
+func LinkRefusedStrange() string {
+	return Catalog.Say("linkRefusedStrange", nil)
+}
+
+// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// in the language of msgs.
+//
+// Below “Nothing was added”. Some other app or a web page made the
+// link.
+func (msgs Messages) LinkRefusedStrange() string {
+	return Catalog.Format(msgs.locale, "linkRefusedStrange", nil)
+}
+
 // WindowDeleting says "Deleting “{name}”"
 // in the language the app shows.
 //
