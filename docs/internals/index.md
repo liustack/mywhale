@@ -6,4 +6,4 @@ audience: dev
 
 # 开发文档
 
-mywhale 是 goal driven personal agent，一头鲸鱼守一个目标。这一组写它怎么设计、开发、测试和发版，给改这个项目的人看。产品怎么想的，先读 [philosophy.md](philosophy.md)。
+改 MyWhale 要看的东西：它怎么设计、搭建、测试和发版。动手前先读 [设计理念](../start/philosophy.zh-CN.md)。
