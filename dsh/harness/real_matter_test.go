@@ -65,7 +65,7 @@ var beginnings = []firstWords{
 }
 
 const (
-	mostTokens = 30_000 // for one beginning, input and output together: by then it is at work
+	mostTokens = 30_000 // for one beginning, input and output together: by then it is at work, unless it is handing over
 	shortReply = 160    // characters
 	mostCopied = 24     // characters in a row taken over from the user, more is reciting
 )
@@ -92,7 +92,12 @@ func (p *pod) opening(id int64, long bool) (o opening) {
 		o.Whale = all[slices.IndexFunc(all, func(w engine.Whale) bool { return w.ID == id })]
 		ms, err := p.Messages(p.ctx, id, 0, 100)
 		p.must(err)
+		handing := false // a task_start that has not come back yet
 		for _, m := range ms {
+			if m.Tool != nil {
+				name, _ := toolname.Ours(m.Tool.Tool)
+				handing = name == "task_start" && m.Tool.Output == "" && !m.Tool.Failed
+			}
 			switch {
 			case m.Kind == whale.KindWhale:
 				o.text += m.Text + "\n"
@@ -112,7 +117,7 @@ func (p *pod) opening(id int64, long bool) (o opening) {
 		p.must(err)
 		p.must(p.d.QueryRowContext(p.ctx, `SELECT COALESCE(SUM(input + output), 0) FROM spend WHERE whale_id = ?`, id).Scan(&o.tokens))
 		done := o.Status.State == engine.Done || o.Status.State == engine.Idle || o.Status.State == engine.Waiting || o.Status.State == engine.Blocked
-		if done && strings.TrimSpace(o.text) != "" || done && len(o.asked)+len(o.cards) > 0 || len(o.tasks) > 0 || long && o.atWork() || time.Now().After(end) || o.tokens > mostTokens {
+		if done && strings.TrimSpace(o.text) != "" || done && len(o.asked)+len(o.cards) > 0 || len(o.tasks) > 0 || long && o.atWork() || time.Now().After(end) || o.tokens > mostTokens && !handing {
 			break
 		}
 	}
