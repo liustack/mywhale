@@ -43,6 +43,7 @@ const (
 	menuView
 	menuGo
 	menuWindow
+	menuHelp
 )
 
 // Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。
@@ -171,6 +172,9 @@ func (w *Window) Commands() []Group {
 		{menuWindow, nil, []Command{ // 菜单的名字和别的几项是系统的
 			{ID: "skills", Icon: kit.Skill, Title: locales.MenuSkills, Ready: func() bool { return w.Skills != nil }, Do: func() { w.Skills(skills.At{}) }},
 			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Connectors != nil }, Do: func() { w.Connectors(connectors.At{}) }},
+		}},
+		{menuHelp, nil, []Command{
+			{ID: "credits", Icon: "doc.text", Title: locales.MenuAcknowledgements, Ready: func() bool { return w.Credits != nil }, Do: func() { kit.Tell(locales.CommonNotOpened(), w.Credits()) }},
 		}},
 	}
 }

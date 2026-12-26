@@ -67,6 +67,11 @@ type Harness interface {
 	// SetResident replaces what the whale of a preset always has in view. Open
 	// sessions see it from their next turn.
 	SetResident(ctx context.Context, preset, text string) error
+	// SetPermission changes what an open session at rest may do. Until then it has
+	// the Permission its Preset came with, also when it was open before with
+	// another. It is in force once this is back, and touches nothing the session
+	// has asked before.
+	SetPermission(ctx context.Context, session string, p Permission) error
 
 	// Decide answers an ApprovalAsked, once.
 	Decide(ctx context.Context, askID string, allow bool) error

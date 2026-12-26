@@ -45,6 +45,8 @@ type Window struct {
 	Skills func(at skills.At)
 	// Connectors 打开连接器的窗口，停在哪一个。浏览器和操作电脑也在里面。
 	Connectors func(at connectors.At)
+	// Credits 打开致谢，用到的别人的东西和它们的许可证。没打包的应用里没有这份文件，就是 nil。
+	Credits func() error
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 	// Pane 是设置停在哪一页，关了应用再开还是它。

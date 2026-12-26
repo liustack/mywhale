@@ -39,7 +39,8 @@ type Whale struct {
 	Archived bool
 	Stopped  int
 	// Dir 是它的文件夹，话里相对的路径从那里算起。
-	Dir string
+	Dir        string
+	Permission Permission // 能改哪里的文件
 }
 
 // Here 是左栏里的那些，Away 是归档了的。
@@ -62,6 +63,8 @@ type Pod interface {
 	// SetDuty 改它的目标，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
 	SetPinned(id int64, on bool) error
+	// SetPermission 换它能改哪里的文件。手上那一轮照旧的做完，已经在等你的卡片还等你定。
+	SetPermission(id int64, p Permission) error
 	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。
 	Reorder(ids []int64) error
 	// Seen 说用户看过这头鲸鱼的对话了，未读清零，做完了的不再打勾。

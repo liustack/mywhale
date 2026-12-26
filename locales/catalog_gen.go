@@ -1299,6 +1299,24 @@ func (msgs Messages) MenuConnectors() string {
 	return Catalog.Format(msgs.locale, "menuConnectors", nil)
 }
 
+// MenuAcknowledgements says "Acknowledgements"
+// in the language the app shows.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func MenuAcknowledgements() string {
+	return Catalog.Say("menuAcknowledgements", nil)
+}
+
+// MenuAcknowledgements says "Acknowledgements"
+// in the language of msgs.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func (msgs Messages) MenuAcknowledgements() string {
+	return Catalog.Format(msgs.locale, "menuAcknowledgements", nil)
+}
+
 // MenuNewWhale says "New Whale"
 // in the language the app shows.
 //
@@ -2653,6 +2671,122 @@ func HandNone() string {
 // Beside a row that has nothing in it.
 func (msgs Messages) HandNone() string {
 	return Catalog.Format(msgs.locale, "handNone", nil)
+}
+
+// PermissionTitle says "Changing files"
+// in the language the app shows.
+//
+// Row in the panel on the right, with a menu that says which files the
+// whale may change.
+func PermissionTitle() string {
+	return Catalog.Say("permissionTitle", nil)
+}
+
+// PermissionTitle says "Changing files"
+// in the language of msgs.
+//
+// Row in the panel on the right, with a menu that says which files the
+// whale may change.
+func (msgs Messages) PermissionTitle() string {
+	return Catalog.Format(msgs.locale, "permissionTitle", nil)
+}
+
+// PermissionRead says "Read only"
+// in the language the app shows.
+//
+// Choice of Changing files.
+func PermissionRead() string {
+	return Catalog.Say("permissionRead", nil)
+}
+
+// PermissionRead says "Read only"
+// in the language of msgs.
+//
+// Choice of Changing files.
+func (msgs Messages) PermissionRead() string {
+	return Catalog.Format(msgs.locale, "permissionRead", nil)
+}
+
+// PermissionReadDetail says "Asks you before it changes any file"
+// in the language the app shows.
+//
+// Under Read only, in the menu.
+func PermissionReadDetail() string {
+	return Catalog.Say("permissionReadDetail", nil)
+}
+
+// PermissionReadDetail says "Asks you before it changes any file"
+// in the language of msgs.
+//
+// Under Read only, in the menu.
+func (msgs Messages) PermissionReadDetail() string {
+	return Catalog.Format(msgs.locale, "permissionReadDetail", nil)
+}
+
+// PermissionOwn says "Own folders"
+// in the language the app shows.
+//
+// Choice of Changing files, and what a new whale has.
+func PermissionOwn() string {
+	return Catalog.Say("permissionOwn", nil)
+}
+
+// PermissionOwn says "Own folders"
+// in the language of msgs.
+//
+// Choice of Changing files, and what a new whale has.
+func (msgs Messages) PermissionOwn() string {
+	return Catalog.Format(msgs.locale, "permissionOwn", nil)
+}
+
+// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// in the language the app shows.
+//
+// Under Own folders, in the menu. The ones you added are those in Settings,
+// Folders.
+func PermissionOwnDetail() string {
+	return Catalog.Say("permissionOwnDetail", nil)
+}
+
+// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// in the language of msgs.
+//
+// Under Own folders, in the menu. The ones you added are those in Settings,
+// Folders.
+func (msgs Messages) PermissionOwnDetail() string {
+	return Catalog.Format(msgs.locale, "permissionOwnDetail", nil)
+}
+
+// PermissionAnywhere says "Anywhere"
+// in the language the app shows.
+//
+// Choice of Changing files.
+func PermissionAnywhere() string {
+	return Catalog.Say("permissionAnywhere", nil)
+}
+
+// PermissionAnywhere says "Anywhere"
+// in the language of msgs.
+//
+// Choice of Changing files.
+func (msgs Messages) PermissionAnywhere() string {
+	return Catalog.Format(msgs.locale, "permissionAnywhere", nil)
+}
+
+// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// in the language the app shows.
+//
+// Under Anywhere, in the menu.
+func PermissionAnywhereDetail() string {
+	return Catalog.Say("permissionAnywhereDetail", nil)
+}
+
+// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// in the language of msgs.
+//
+// Under Anywhere, in the menu.
+func (msgs Messages) PermissionAnywhereDetail() string {
+	return Catalog.Format(msgs.locale, "permissionAnywhereDetail", nil)
 }
 
 // HandCountMemories says "{count, plural, one {#} other {#}}"
@@ -7025,7 +7159,7 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
-// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
 // in the language the app shows.
 //
 // Below the list of folders.
@@ -7033,7 +7167,7 @@ func FoldersDetail() string {
 	return Catalog.Say("foldersDetail", nil)
 }
 
-// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
 // in the language of msgs.
 //
 // Below the list of folders.

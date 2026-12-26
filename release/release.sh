@@ -162,6 +162,10 @@ build_app() {
 	if [ -n "$stamp" ] && [ "$(go env GOHOSTARCH)" = "$ARCH" ]; then
 		[ "$("$helper" --version)" = "mywhale $version" ] || die "the version did not get into the commands for whales."
 	fi
+	# What is in the two programs is read from them, so nothing can be left out.
+	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib \
+		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
+		die "the licenses of what is in the app are not all there, see above."
 	cp "$here/Info.plist" "$app/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"

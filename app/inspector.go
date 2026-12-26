@@ -42,7 +42,7 @@ func (w *Window) inspector() {
 			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })
-			w.knows(ms.Get, able, tools)
+			w.knows(id, ms.Get, able, tools)
 		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
 		ui.Show(w.sides[1].fits, func() {

@@ -439,6 +439,10 @@
   "@menuConnectors": {
     "description": "Item of the Window menu. Opens the window of that name."
   },
+  "menuAcknowledgements": "Acknowledgements",
+  "@menuAcknowledgements": {
+    "description": "Item of the Help menu. Opens the list of the software by others that is in the app, with their licenses. The word Apple uses."
+  },
   "menuNewWhale": "New Whale",
   "@menuNewWhale": {
     "description": "Menu item and command."
@@ -835,6 +839,34 @@
   "handNone": "None",
   "@handNone": {
     "description": "Beside a row that has nothing in it."
+  },
+  "permissionTitle": "Changing files",
+  "@permissionTitle": {
+    "description": "Row in the panel on the right, with a menu that says which files the whale may change."
+  },
+  "permissionRead": "Read only",
+  "@permissionRead": {
+    "description": "Choice of Changing files."
+  },
+  "permissionReadDetail": "Asks you before it changes any file",
+  "@permissionReadDetail": {
+    "description": "Under Read only, in the menu."
+  },
+  "permissionOwn": "Own folders",
+  "@permissionOwn": {
+    "description": "Choice of Changing files, and what a new whale has."
+  },
+  "permissionOwnDetail": "Changes its own folder and the ones you added. Asks you first anywhere else.",
+  "@permissionOwnDetail": {
+    "description": "Under Own folders, in the menu. The ones you added are those in Settings, Folders."
+  },
+  "permissionAnywhere": "Anywhere",
+  "@permissionAnywhere": {
+    "description": "Choice of Changing files."
+  },
+  "permissionAnywhereDetail": "Changes files anywhere without asking",
+  "@permissionAnywhereDetail": {
+    "description": "Under Anywhere, in the menu."
   },
   "handCountMemories": "{count, plural, one {#} other {#}}",
   "@handCountMemories": {
@@ -2210,7 +2242,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first.",
+  "foldersDetail": "Whales can create, change and delete files in them without asking each time. Those set to read only still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },

@@ -434,6 +434,10 @@ func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
 }
 
+func (p pod) SetPermission(id int64, to whales.Permission) error {
+	return p.edit(id, func(k *whales.Whale) { k.Permission = to })
+}
+
 func (p pod) Reorder(ids []int64) error {
 	p.w.mu.Lock()
 	slices.SortStableFunc(p.w.whales, func(a, b whales.Whale) int { return slices.Index(ids, a.ID) - slices.Index(ids, b.ID) })

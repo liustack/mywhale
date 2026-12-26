@@ -36,6 +36,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/tools/toolname"
+	"github.com/liustack/mywhale/whale"
 )
 
 // Disk is what dsh keeps between two processes: its sessions by number.
@@ -130,6 +131,7 @@ type Faults struct {
 	SendLost    []error       // for the next messages, after they are taken
 	NewSession  []error       // for the next new sessions
 	SetResident []error       // for the next times that what is resident changes
+	SetLevel    []error       // for the next times that a session is given another permission
 	Resume      []error       // for the next sessions resumed
 	Decide      error         // for every decision
 	Compact     error         // for every compaction
@@ -154,6 +156,7 @@ type Faults struct {
 type session struct {
 	id string
 	place
+	level   engine.Permission
 	turn    *Turn
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
@@ -590,7 +593,7 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	h.disk.last++
 	id := fmt.Sprintf("session-%d", h.disk.last)
 	h.disk.sessions[id] = at
-	h.open[id] = newSession(id, at)
+	h.open[id] = h.newSession(id, at)
 	return id, nil
 }
 
@@ -605,8 +608,10 @@ func (h *Harness) Knows(session string) string {
 	return b.String()
 }
 
-func newSession(id string, at place) *session {
-	return &session{id: id, place: at, taken: map[string]time.Time{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
+// newSession has the permission its whale had when dsh was given it. mu is held.
+func (h *Harness) newSession(id string, at place) *session {
+	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == at.preset })
+	return &session{id: id, place: at, level: h.setup.Presets[i].Permission, taken: map[string]time.Time{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
 }
 
 // Dir gives where a session works.
@@ -687,7 +692,7 @@ func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
 	if was != at {
 		h.t.Errorf("dsh: %s was made with %+v, resumed with %+v", id, was, at)
 	}
-	h.open[id] = newSession(id, at)
+	h.open[id] = h.newSession(id, at)
 	return nil
 }
 
@@ -1002,6 +1007,53 @@ func (h *Harness) SetResident(_ context.Context, name, text string) error {
 	}
 	h.resident[name] = text
 	return nil
+}
+
+func (h *Harness) SetPermission(_ context.Context, id string, p engine.Permission) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ErrGone
+	}
+	s := h.open[id]
+	if s == nil {
+		h.t.Errorf("dsh: a permission for %s, which is not open", id)
+		return engine.ErrNoSession
+	}
+	if err := h.ill(s.preset); err != nil {
+		return err
+	}
+	if err := pop(&h.Faults.SetLevel); err != nil {
+		return err
+	}
+	if s.turn != nil {
+		h.t.Errorf("dsh: the permission of %s was changed in the middle of a turn", id)
+	}
+	if s.level == p {
+		h.t.Errorf("dsh: %s was given the permission it has", id)
+	}
+	s.level = p
+	return nil
+}
+
+// Permissions gives what the open sessions of a whale may do now, by session.
+func (h *Harness) Permissions(whaleID int64) map[string]engine.Permission {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := map[string]engine.Permission{}
+	for id, s := range h.open {
+		if s.preset == preset(whaleID) {
+			out[id] = s.level
+		}
+	}
+	return out
+}
+
+// Permission is what the session may do in this turn.
+func (t *Turn) Permission() engine.Permission {
+	t.h.mu.Lock()
+	defer t.h.mu.Unlock()
+	return t.s.level
 }
 
 func (h *Harness) Decide(_ context.Context, askID string, allow bool) error {
@@ -1473,8 +1525,13 @@ func (t *Turn) Do(tool, args, reason string) bool {
 
 // Outside is a call that the sandbox of dsh refuses at first. As the refusal
 // tells it to, the model makes the same call again, asking for more. args are
-// those of the first one.
+// those of the first one. A whale that may do everything is not refused, and asks
+// for nothing.
 func (t *Turn) Outside(tool, args, why string) bool {
+	if t.Permission() == whale.PermissionFull {
+		t.Use(tool, args, "done")
+		return true
+	}
 	hint := "[sandbox: file access denied under workspace-write mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
 	first := t.Call(tool, args)
 	if tool == "bash" {

@@ -186,6 +186,9 @@ func (d *desk) dress() {
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
 	d.model.Connectors = d.openConnectors
+	if at := credits(); at != "" {
+		d.model.Credits = func() error { return mygo.Shell.OpenPath(at) }
+	}
 }
 
 // frame 开主窗口。

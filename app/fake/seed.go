@@ -69,6 +69,7 @@ func (w *World) enlist(pod []whales.Whale) {
 	for i := range pod {
 		look := whales.NewLook(pod[i].Name, looks)
 		pod[i].Look, looks = look, append(looks, look)
+		pod[i].Permission = whales.OwnFolders
 	}
 	w.whales = pod
 }

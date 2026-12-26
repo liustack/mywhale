@@ -458,6 +458,19 @@ func (h *Harness) SetResident(_ context.Context, preset, text string) error {
 	return dsh.WriteBriefing(filepath.Dir(p.Dir), p.Name, text)
 }
 
+// SetPermission implements engine.Harness.
+func (h *Harness) SetPermission(ctx context.Context, id string, p engine.Permission) error {
+	r, s, err := h.session(id)
+	if err != nil {
+		return err
+	}
+	level, ok := permissions[p]
+	if !ok {
+		return fmt.Errorf("harness: no permission %q", p)
+	}
+	return r.fault(s.dsh.SetPermission(ctx, level))
+}
+
 // Decide implements engine.Harness.
 func (h *Harness) Decide(ctx context.Context, askID string, allow bool) error {
 	return h.settle(askID, func(s *dsh.Session) error { return s.Approve(ctx, askID, allow) })
