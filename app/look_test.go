@@ -14,11 +14,21 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 )
 
-// 基准截图，浅色深色各一套。改了外观就用 MYGO_UPDATE_GOLDEN=1 重出，看过再提交。
-func TestLook(t *testing.T) {
+// onTheDevMac 跳过基准截图，除非在开发用的 Mac 上跑。截图是在那台 Mac 上出的，
+// 换一个 macOS 版本，字和图标的笔画就不一样。GitHub 上的机器设了 CI。
+func onTheDevMac(t *testing.T) {
+	t.Helper()
 	if runtime.GOOS != "darwin" {
 		t.Skip("字体和图标只在 macOS 上是这个样子")
 	}
+	if os.Getenv("CI") != "" {
+		t.Skip("基准截图只在开发用的 Mac 上比")
+	}
+}
+
+// 基准截图，浅色深色各一套。改了外观就用 MYGO_UPDATE_GOLDEN=1 重出，看过再提交。
+func TestLook(t *testing.T) {
+	onTheDevMac(t)
 	scenes := map[string]struct {
 		saved app.Saved
 		do    func(d *desk)
@@ -71,9 +81,7 @@ func TestLook(t *testing.T) {
 
 // 连接器窗口的两张：有鲸鱼用不了的那一个，和填表的小窗口。
 func TestLookOfConnectors(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("字体和图标只在 macOS 上是这个样子")
-	}
+	onTheDevMac(t)
 	for name, steps := range map[string][]string{"connectors": nil, "connector-form": {"编辑…"}} {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(name+"-"+tag, func(t *testing.T) {
@@ -88,9 +96,7 @@ func TestLookOfConnectors(t *testing.T) {
 
 // 设置的三页，窗口都是里面的东西要的那么大。
 func TestLookOfSettings(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("字体和图标只在 macOS 上是这个样子")
-	}
+	onTheDevMac(t)
 	for _, p := range panes {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(string(p)+"-"+tag, func(t *testing.T) {
@@ -103,9 +109,7 @@ func TestLookOfSettings(t *testing.T) {
 
 // 技能的窗口：左边一列，右边选中的那一个没生效。
 func TestLookOfSkills(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("字体和图标只在 macOS 上是这个样子")
-	}
+	onTheDevMac(t)
 	for tag, dark := range map[string]bool{"light": false, "dark": true} {
 		t.Run(tag, func(t *testing.T) {
 			d := skillsIn(t, prefsSetup{dark: dark, still: true})

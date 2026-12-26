@@ -23,6 +23,8 @@ read_when:
 | 发版前 | `make test-update`，和下面「要用签过名的包在真机上验」 |
 | 改了界面 | 照 [design.md](design.md) 第 13 节看图 |
 
+GitHub 上的 check（`.github/workflows/check.yml`）也跑 `make check`，但跳过基准截图：截图是在开发用的 Mac 上出的，换一个 macOS 版本字的笔画就不一样。截图只在本机比。
+
 `make test-dsh`、`make test-memory`、`make test-page` 不在 `make check` 里。前两个要联网和账号，花额度。这三个的输出全文都留在系统的临时文件夹里，开头和失败时打印路径。
 
 ## 怎么写
@@ -31,6 +33,7 @@ read_when:
 - 只测公开接口。重构时测试不用跟着改，才说明测的是行为。
 - 事后补的测试第一次就过了，把实现临时改坏，看它变红，再改回来。
 - 时间用注入的时钟，不调 `time.Now()`。随机用注入的种子。
+- 不靠跑测试的电脑在哪个时区。GitHub 上的机器在 UTC。要这台电脑和引擎不在一个时区，就在测试里定 `time.Local`。
 - 一个场景一个测试。失败信息说清期望什么、得到什么。
 
 ## 六层
