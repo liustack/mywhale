@@ -18,20 +18,23 @@ func (s *Server) addHistoryTools() {
 			"A result ending in [part] is the part of a longer message that matches. An indented message ending in [cut] is only its beginning. Read the rest with history_read.",
 		object(props{
 			"query": str("Words that were likely said, in the language they were said in. Give all the distinctive ones.", MaxQuery),
+			"also":  alsoArg(),
 			"from":  str("Only messages from this day on, like 2026-12-25.", 10),
 			"to":    str("Only messages up to and including this day, like 2026-12-25.", 10),
 			"sort":  choice("newest: among messages that match equally well, the newest first. Leave it out to have the best match first.", []string{"newest"}),
 			"limit": number(fmt.Sprintf("Most results to return, 1 to %d, default %d.", MaxResults, DefaultResults)),
 		}, "query"),
 		func(ctx context.Context, c Caller, a struct {
-			Query string `json:"query"`
-			From  string `json:"from"`
-			To    string `json:"to"`
-			Sort  string `json:"sort"`
-			Limit int    `json:"limit"`
+			Query string   `json:"query"`
+			Also  []string `json:"also"`
+			From  string   `json:"from"`
+			To    string   `json:"to"`
+			Sort  string   `json:"sort"`
+			Limit int      `json:"limit"`
 		}) (string, error) {
 			var v check
 			v.text("query", &a.Query, MaxQuery, true)
+			a.Also = v.phrasings("also", a.Also, MaxAlso, MaxQuery)
 			from := s.day(&v, "from", a.From)
 			to := s.day(&v, "to", a.To)
 			if !from.IsZero() && !to.IsZero() && from.After(to) {
@@ -44,7 +47,7 @@ func (s *Server) addHistoryTools() {
 			if v.err != nil {
 				return "", v.err
 			}
-			q := HistoryQuery{Query: a.Query, From: from, Limit: a.Limit, Newest: a.Sort != ""}
+			q := HistoryQuery{Query: a.Query, Also: a.Also, From: from, Limit: a.Limit, Newest: a.Sort != ""}
 			if !to.IsZero() {
 				q.Before = to.AddDate(0, 0, 1)
 			}
@@ -151,12 +154,17 @@ func (s *Server) head(m Message, f Fit) string {
 const (
 	otherForm = "[other word form]"
 	someWords = "[some words]"
+	// A memory found by one of the other ways of saying it the whale saved,
+	// not by the memory's own words.
+	byOtherName = "[other name]"
 )
 
 func resultNumber(id int64, f Fit) string {
 	switch f {
 	case OtherForm:
 		return fmt.Sprintf("#%d %s", id, otherForm)
+	case ByAlias:
+		return fmt.Sprintf("#%d %s", id, byOtherName)
 	case SomeWords:
 		return fmt.Sprintf("#%d %s", id, someWords)
 	}

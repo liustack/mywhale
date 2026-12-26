@@ -109,6 +109,8 @@ type SkillFile struct {
 // MemoryQuery is a search of memories.
 type MemoryQuery struct {
 	Query string
+	// Also are other ways of saying it, each searched as well.
+	Also  []string
 	Limit int
 }
 
@@ -135,6 +137,7 @@ type Fit int
 const (
 	AsTyped   Fit = iota // it has all of them
 	OtherForm            // it has all, but one or more only in another form
+	ByAlias              // it has all of them, but only in its other names
 	SomeWords            // it does not have all of them
 )
 
@@ -143,8 +146,11 @@ var Kinds = []string{"fact", "agreement", "correction"}
 
 // MemoryDraft is a memory a whale asks to write.
 type MemoryDraft struct {
-	Kind       string
-	Content    string
+	Kind    string
+	Content string
+	// Aliases are other ways the user may refer to what the memory is about,
+	// so that a later search in different words still finds it.
+	Aliases    []string
 	Quote      string // what the model claims the user said, may be empty
 	AboutUser  bool
 	Resident   *bool // nil to be as the one it replaces
@@ -178,6 +184,7 @@ type MemoryResult struct {
 // HistoryQuery is a full text search of what was said.
 type HistoryQuery struct {
 	Query  string
+	Also   []string  // other ways of saying it, each searched as well
 	From   time.Time // start of the first day, zero for no bound
 	Before time.Time // start of the day after the last one, zero for no bound
 	Limit  int

@@ -14,6 +14,12 @@ const (
 	MaxQuote  = 500
 	MaxPath   = 1024
 
+	// Other ways to refer to a memory, given when it is written.
+	MaxAliases = 5
+	MaxAlias   = 100
+	// Other ways of saying what a search is for.
+	MaxAlso = 3
+
 	MaxTitle    = 80
 	MaxBrief    = 8000
 	MaxProgress = 200

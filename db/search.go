@@ -42,6 +42,45 @@ func Level(m search.Match, stem bool) int {
 	return 2 * int(m)
 }
 
+// AliasOnly tells which of the rows that search.Find put at Phrase or All do
+// not have all the words of text in column col, their own text, so they were
+// found by another column, the aliases. The index is asked for the words
+// themselves or their stems in col alone: a row whose own text has them, even
+// in another form, is not alias-only.
+func AliasOnly(ctx context.Context, q search.Querier, table, col, text string, hits []search.Hit) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	var ids []int64
+	for _, h := range hits {
+		if h.Match == search.Phrase || h.Match == search.All {
+			out[h.RowID], ids = true, append(ids, h.RowID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	expr, err := search.Expr(Tokenizer, text)
+	if err != nil {
+		return nil, err
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid FROM %[1]s WHERE %[1]s MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`, table), col+" : ("+expr+")", string(list))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		delete(out, id)
+	}
+	return out, rows.Err()
+}
+
 // OtherForms tells which of the rows that search.Find found in a table for text
 // have a word of it only in another form. Hit.Stem is of the row as a whole:
 // for book flight it says so of "book flights, a flight" too, where both words

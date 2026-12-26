@@ -669,7 +669,7 @@ func TestSavingTellsOfTheMemoriesCloseToIt(t *testing.T) {
 func TestAMemoryIsSavedWhenTheCloseOnesCannotBeFound(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
-		for _, s := range []string{`DROP TABLE memories_fts`, `CREATE TABLE memories_fts (memories_fts, content)`} {
+		for _, s := range []string{`DROP TABLE memories_fts`, `CREATE TABLE memories_fts (memories_fts, content, aliases)`} {
 			_, err := w.DB.Exec(s)
 			w.Must(err)
 		}

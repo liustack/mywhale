@@ -12,23 +12,27 @@ func (s *Server) addMemoryTools() {
 		"Search your own long term memory and the user's profile (facts about the user that every whale shares). "+
 			"Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. "+
 			"A result marked "+someWords+" does not have all your words and may be about something else, one marked "+otherForm+" has one of them only in another form: decided for decide, but also io for iOS. "+
+			"One marked "+byOtherName+" was found by one of the other ways of saying it you saved when you wrote the memory, not by the memory's own words. "+
 			"Resident memories are already in your context with their numbers, no need to search for those. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
 			"query": str("Words to look for, in the language they were likely written in. A few keywords work better than a question.", MaxQuery),
+			"also":  alsoArg(),
 			"limit": number(fmt.Sprintf("Most results to return, 1 to %d, default %d.", MaxResults, DefaultResults)),
 		}, "query"),
 		func(ctx context.Context, c Caller, a struct {
-			Query string `json:"query"`
-			Limit int    `json:"limit"`
+			Query string   `json:"query"`
+			Also  []string `json:"also"`
+			Limit int      `json:"limit"`
 		}) (string, error) {
 			var v check
 			v.text("query", &a.Query, MaxQuery, true)
+			a.Also = v.phrasings("also", a.Also, MaxAlso, MaxQuery)
 			v.count("limit", &a.Limit, DefaultResults, MaxResults)
 			if v.err != nil {
 				return "", v.err
 			}
-			found, err := s.cfg.Backend.SearchMemory(ctx, c, MemoryQuery{Query: a.Query, Limit: a.Limit})
+			found, err := s.cfg.Backend.SearchMemory(ctx, c, MemoryQuery{Query: a.Query, Also: a.Also, Limit: a.Limit})
 			if err != nil {
 				return "", err
 			}
@@ -57,6 +61,10 @@ func (s *Server) addMemoryTools() {
 		object(props{
 			"kind":    choice("fact: something true. agreement: how you and the user decided to do things. correction: something you got wrong and must not repeat.", Kinds),
 			"content": str("The statement, in the user's language.", MaxMemory),
+			"aliases": list("Other ways the user may refer to what this is about when they ask again later, each a few keywords, in the user's language. "+
+				"Give them when the user used one wording but is likely to ask in different words another time: a nickname or name for someone or a project, a synonym, a topic said more than one way. "+
+				"They are only used to find the memory, never shown. Leave it out when the statement already has the words the user would search by. Up to "+fmt.Sprint(MaxAliases)+".",
+				map[string]any{"type": "string", "maxLength": MaxAlias}, MaxAliases),
 			"quote": str("The user's own words this rests on, copied character for character from their message. "+
 				"No paraphrase, translation, fixed typos or added punctuation. The app looks the quote up in the chat and only then counts the memory as said by the user. "+
 				"Leave it out if the user did not say it.", MaxQuote),
@@ -69,18 +77,20 @@ func (s *Server) addMemoryTools() {
 			"task_id":    taskArg(),
 		}, "kind", "content"),
 		func(ctx context.Context, c Caller, a struct {
-			Kind       string `json:"kind"`
-			Content    string `json:"content"`
-			Quote      string `json:"quote"`
-			AboutUser  bool   `json:"about_user"`
-			Resident   *bool  `json:"resident"`
-			Importance int    `json:"importance"`
-			Replaces   int64  `json:"replaces"`
+			Kind       string   `json:"kind"`
+			Content    string   `json:"content"`
+			Aliases    []string `json:"aliases"`
+			Quote      string   `json:"quote"`
+			AboutUser  bool     `json:"about_user"`
+			Resident   *bool    `json:"resident"`
+			Importance int      `json:"importance"`
+			Replaces   int64    `json:"replaces"`
 			inTask
 		}) (string, error) {
 			var v check
 			v.oneOf("kind", a.Kind, Kinds)
 			v.text("content", &a.Content, MaxMemory, true)
+			v.strings("aliases", a.Aliases, MaxAliases, MaxAlias)
 			v.text("quote", &a.Quote, MaxQuote, false)
 			if a.Importance < 0 || a.Importance > 5 {
 				v.fail("importance must be between 1 and 5.")
@@ -90,7 +100,7 @@ func (s *Server) addMemoryTools() {
 				return "", v.err
 			}
 			r, err := s.cfg.Backend.WriteMemory(ctx, c, MemoryDraft{
-				Kind: a.Kind, Content: a.Content, Quote: a.Quote, AboutUser: a.AboutUser,
+				Kind: a.Kind, Content: a.Content, Aliases: a.Aliases, Quote: a.Quote, AboutUser: a.AboutUser,
 				Resident: a.Resident, Importance: a.Importance, Replaces: a.Replaces,
 			})
 			if err != nil {
