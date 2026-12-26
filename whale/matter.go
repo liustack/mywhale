@@ -134,7 +134,11 @@ type Matter struct {
 // TakeOn has a whale write what it is called and what it looks after, and gives
 // it as it was and as it is. What the user has settled stays, unless they ask:
 // ErrByUser when nothing is left to write, or else the name alone stays.
-func (s *Store) TakeOn(ctx context.Context, id int64, t Matter) (was, now Whale, err error) {
+//
+// line is asked for the message in the chat that says so, which is appended in
+// the same transaction, so that no change is kept without it. It gives false
+// when there is nothing to say, and m is then the zero Message.
+func (s *Store) TakeOn(ctx context.Context, id int64, t Matter, line func(was, now Whale) (NewMessage, bool)) (was, now Whale, m Message, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		if was, err = getWhale(ctx, tx, `id = ?`, id); err != nil {
 			return err
@@ -156,9 +160,18 @@ func (s *Store) TakeOn(ctx context.Context, id int64, t Matter) (was, now Whale,
 		if t.Name != "" {
 			now.Name, now.NameByUser = t.Name, t.Asked
 		}
-		return updateWhale(ctx, tx, was, &now)
+		if err := updateWhale(ctx, tx, was, &now); err != nil {
+			return err
+		}
+		n, ok := line(was, now)
+		if !ok {
+			return nil
+		}
+		n.WhaleID = id
+		m, err = s.append(ctx, tx, n)
+		return err
 	})
-	return was, now, err
+	return was, now, m, err
 }
 
 // nameWidth is how wide a name made from a message may be, in columns: a Latin

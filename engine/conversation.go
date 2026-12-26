@@ -999,6 +999,18 @@ func (c *conversation) check(err error) {
 
 // add puts a line into the conversation and tells the interface.
 func (c *conversation) add(n whale.NewMessage) (int64, bool) {
+	m, err := c.e.whales.Append(c.e.ctx, c.here(n))
+	if err != nil {
+		c.check(err)
+		return 0, false
+	}
+	c.added(m)
+	return m.ID, true
+}
+
+// here places a line where the conversation is: its whale, its segment, and the
+// card of the work it is doing.
+func (c *conversation) here(n whale.NewMessage) whale.NewMessage {
 	n.WhaleID = c.whale
 	if c.session != nil {
 		n.SegmentID = c.session.ID
@@ -1006,17 +1018,16 @@ func (c *conversation) add(n whale.NewMessage) (int64, bool) {
 	if c.work != nil {
 		n.CardID = c.work.card
 	}
-	m, err := c.e.whales.Append(c.e.ctx, n)
-	if err != nil {
-		c.check(err)
-		return 0, false
-	}
-	if n.Kind == whale.KindApproval || n.Kind == whale.KindQuestion {
+	return n
+}
+
+// added tells the interface of a line that was put into the conversation.
+func (c *conversation) added(m whale.Message) {
+	if m.Kind == whale.KindApproval || m.Kind == whale.KindQuestion {
 		// Before it is told of: whoever hears it asks Waiting where the card is.
-		c.e.cards.Store(n.Ref, m.ID)
+		c.e.cards.Store(m.Ref, m.ID)
 	}
 	c.emitMessage(MessageAdded, m)
-	return m.ID, true
 }
 
 func (c *conversation) changed(id int64) {
@@ -1045,11 +1056,16 @@ func (c *conversation) emitMessage(kind EventKind, m whale.Message) {
 // notice puts a line of the application into the conversation. key, when not
 // empty, keeps it to one.
 func (c *conversation) notice(n Notice, key string) {
+	c.add(noticeLine(n, key))
+}
+
+// noticeLine is the message of a line of the application.
+func noticeLine(n Notice, key string) whale.NewMessage {
 	data, err := json.Marshal(n)
 	if err != nil {
 		panic(err) // only strings and numbers
 	}
-	c.add(whale.NewMessage{Kind: whale.KindSystem, Body: string(n.Kind), Data: data, ClientKey: key})
+	return whale.NewMessage{Kind: whale.KindSystem, Body: string(n.Kind), Data: data, ClientKey: key}
 }
 
 // Outgoing is what the user sends.

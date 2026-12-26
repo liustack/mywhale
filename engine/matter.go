@@ -53,15 +53,22 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 		if talk.round != nil {
 			return refuse("This turn is for tidying up. Leave what you are called and look after as it is.")
 		}
-		was, now, err := e.whales.TakeOn(e.ctx, c.WhaleID, whale.Matter{Name: oneLine(m.Name), Duty: m.Duty, Asked: m.Quote != ""})
+		// The line is written with the change, so that none is kept unseen.
+		line := func(was, now whale.Whale) (whale.NewMessage, bool) {
+			if was.Name == now.Name && was.Duty == now.Duty {
+				return whale.NewMessage{}, false
+			}
+			return talk.here(noticeLine(Notice{Kind: NoticeMatter, Matter: &Matter{Name: now.Name, WasName: was.Name, Duty: now.Duty, WasDuty: was.Duty, Quote: m.Quote}}, "")), true
+		}
+		was, now, said, err := e.whales.TakeOn(e.ctx, c.WhaleID, whale.Matter{Name: oneLine(m.Name), Duty: m.Duty, Asked: m.Quote != ""}, line)
 		if err != nil {
 			return notTaken(err, was)
 		}
 		out = tools.Self{Name: now.Name, NameKept: m.Name != "" && m.Quote == "" && was.NameByUser}
-		if was.Name == now.Name && was.Duty == now.Duty {
+		if said.ID == 0 {
 			return nil
 		}
-		talk.notice(Notice{Kind: NoticeMatter, Matter: &Matter{Name: now.Name, WasName: was.Name, Duty: now.Duty, WasDuty: was.Duty, Quote: m.Quote}}, "")
+		talk.added(said)
 		if err := e.whalesChanged(e.ctx); err != nil {
 			e.log(fmt.Errorf("engine: whale %d: %w", c.WhaleID, err))
 		}

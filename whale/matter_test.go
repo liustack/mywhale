@@ -18,6 +18,39 @@ import (
 
 func nothing(*sql.Tx) error { return nil }
 
+func noLine(was, now whale.Whale) (whale.NewMessage, bool) { return whale.NewMessage{}, false }
+
+// TestAChangeAndItsLineAreOne: what a whale writes about itself and the line in
+// the chat that says so are kept together or not at all. Before, a change could
+// stay while its line was lost, and the user never saw it.
+func TestAChangeAndItsLineAreOne(t *testing.T) {
+	s, d := openStore(t)
+	newWhale(t, s, "小鲸")
+	w := begin(t, s, "k", "排一下行程")
+	line := func(was, now whale.Whale) (whale.NewMessage, bool) {
+		return whale.NewMessage{Kind: whale.KindSystem, Body: "matter", Data: []byte(`{"was":"` + was.Duty + `","now":"` + now.Duty + `"}`)}, true
+	}
+	_, now, m, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "东京之行", Duty: "三月底去东京五天"}, line)
+	must(t, err)
+	if m.ID == 0 || m.WhaleID != w.ID || m.Kind != whale.KindSystem || string(m.Data) != `{"was":"","now":"三月底去东京五天"}` || now.Duty != "三月底去东京五天" {
+		t.Errorf("the line %+v of %+v", m, now)
+	}
+	if _, err := d.ExecContext(ctx, `CREATE TRIGGER lost BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'the disk is full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Duty: "改去大阪", Asked: true}, line); err == nil {
+		t.Fatal("the line was lost and the change was taken")
+	}
+	if got, err := s.Whale(ctx, w.ID); err != nil || got.Duty != "三月底去东京五天" {
+		t.Errorf("without its line the goal is %q, %v", got.Duty, err)
+	}
+	// Nothing to say, nothing written.
+	_, _, m, err = s.TakeOn(ctx, w.ID, whale.Matter{Duty: "改去大阪", Asked: true}, noLine)
+	if must(t, err); m.ID != 0 {
+		t.Errorf("a line nobody asked for: %+v", m)
+	}
+}
+
 func begin(t *testing.T, s *whale.Store, key, text string, files ...string) whale.Whale {
 	t.Helper()
 	id, err := s.ReserveID(ctx)
@@ -132,14 +165,14 @@ func TestTheNameAWhaleBeginsWithIsItsOwn(t *testing.T) {
 func TestAWhaleTakesSomethingOnOnce(t *testing.T) {
 	s, _ := openStore(t)
 	main := newWhale(t, s, "小鲸")
-	_, _, err := s.TakeOn(ctx, main.ID, whale.Matter{Name: "x", Duty: "y"})
+	_, _, _, err := s.TakeOn(ctx, main.ID, whale.Matter{Name: "x", Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrSettled)
 	w := begin(t, s, "k", "排一下行程")
-	_, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "小鲸", Duty: "y"})
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "小鲸", Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrNameTaken)
-	_, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: strings.Repeat("长", whale.MaxName+1), Duty: "y"})
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: strings.Repeat("长", whale.MaxName+1), Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrNameTooLong)
-	was, now, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "东京之行", Duty: "三月底去东京五天"})
+	was, now, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "东京之行", Duty: "三月底去东京五天"}, noLine)
 	must(t, err)
 	if was.Name != "排一下行程" || now.Name != "东京之行" || now.Duty != "三月底去东京五天" || now.NameByUser || now.DutyByUser || now.Unsettled() || now.Look != w.Look {
 		t.Errorf("from %+v to %+v", was, now)
@@ -147,17 +180,17 @@ func TestAWhaleTakesSomethingOnOnce(t *testing.T) {
 	if got, err := s.Whale(ctx, w.ID); err != nil || got.Name != now.Name || got.Duty != now.Duty {
 		t.Errorf("stored %+v, %v", got, err)
 	}
-	_, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "大阪之行", Duty: "x"})
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "大阪之行", Duty: "x"}, noLine)
 	wantErr(t, err, whale.ErrSettled)
 	if errors.Is(err, whale.ErrByUser) {
 		t.Error("the user is said to have settled it")
 	}
 	// The user can ask for it at any time.
-	_, now, err = s.TakeOn(ctx, w.ID, whale.Matter{Duty: "改去大阪", Asked: true})
+	_, now, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Duty: "改去大阪", Asked: true}, noLine)
 	if must(t, err); now.Name != "东京之行" || now.Duty != "改去大阪" || now.NameByUser || now.DutyByUser {
 		t.Errorf("asked for another duty: %+v", now)
 	}
-	_, now, err = s.TakeOn(ctx, main.ID, whale.Matter{Name: "阿蓝", Asked: true})
+	_, now, _, err = s.TakeOn(ctx, main.ID, whale.Matter{Name: "阿蓝", Asked: true}, noLine)
 	if must(t, err); now.Name != "阿蓝" || !now.NameByUser {
 		t.Errorf("asked for another name: %+v", now)
 	}
@@ -172,12 +205,12 @@ func TestWhatTheUserChangedIsTheirs(t *testing.T) {
 		t.Errorf("the same name counts as a change: %+v", got)
 	}
 	must(t, s.UpdateWhale(ctx, a.ID, whale.WhaleUpdate{Name: ptr("去玩")}))
-	_, now, err := s.TakeOn(ctx, a.ID, whale.Matter{Name: "东京之行", Duty: "排行程"})
+	_, now, _, err := s.TakeOn(ctx, a.ID, whale.Matter{Name: "东京之行", Duty: "排行程"}, noLine)
 	if must(t, err); now.Name != "去玩" || !now.NameByUser || now.Duty != "排行程" || now.DutyByUser {
 		t.Errorf("with a name of the user: %+v", now)
 	}
 	must(t, s.UpdateWhale(ctx, b.ID, whale.WhaleUpdate{Duty: ptr("每月对账")}))
-	_, _, err = s.TakeOn(ctx, b.ID, whale.Matter{Name: "x", Duty: "y"})
+	_, _, _, err = s.TakeOn(ctx, b.ID, whale.Matter{Name: "x", Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrByUser)
 	must(t, s.UpdateWhale(ctx, b.ID, whale.WhaleUpdate{Duty: ptr("")}))
 	if got, _ := s.Whale(ctx, b.ID); got.Unsettled() {
