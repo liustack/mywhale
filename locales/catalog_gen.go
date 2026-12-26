@@ -20177,7 +20177,7 @@ func (msgs Messages) OneThingFirstName() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
 }
 
-// OneThingAsk says "What should this whale take care of?"
+// OneThingAsk says "What’s on your mind?"
 // in the language the app shows.
 //
 // The large question on the empty page where a new whale starts
@@ -20185,7 +20185,7 @@ func OneThingAsk() string {
 	return Catalog.Say("oneThingAsk", nil)
 }
 
-// OneThingAsk says "What should this whale take care of?"
+// OneThingAsk says "What’s on your mind?"
 // in the language of msgs.
 //
 // The large question on the empty page where a new whale starts

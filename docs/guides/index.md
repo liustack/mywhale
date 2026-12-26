@@ -6,4 +6,4 @@ audience: user
 
 # Guides
 
-How to get one thing done with mywhale, step by step.
+How to see one thing through with mywhale, step by step.
