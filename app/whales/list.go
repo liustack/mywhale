@@ -227,8 +227,8 @@ func (r *Roster) arrange(ids []int64) {
 }
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
-// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行一直是灰底，字照旧，点了也不变蓝，
-// 访达的边栏就是这样。键盘从 Tab 走进这一列时（keys），选中的那行里画一圈焦点环，用鼠标点的不画。
+// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行照边栏的做法（kit.Picked、kit.KeyRing），
+// keys 是键盘从 Tab 走进了这一列。
 // 只有拖着文件停在一行上，那行才是强调色底，字和圆点反白，松手就给它。近况那行不管轻重都是次要色，轻重看圆点。
 func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
 	lit := over
@@ -248,16 +248,8 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
 		}
 		return 1
 	}))
-	active := ui.Current().WindowActive()
 	body.Children(func() {
-		// 焦点在列表上，不在这一行，系统的焦点环画不到这里，照它的宽和颜色自己画，贴着行的边画在里面。
-		ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRow),
-			s.BorderWidth(theme.FocusWidth), s.BorderColor(func() s.Color {
-				if at.Focused() && keys() && !over() && active.Get() {
-					return theme.Halo
-				}
-				return s.Transparent
-			}))
+		kit.KeyRing(at, keys, lit)
 		name := func() string { return k.Get().Name }
 		Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {

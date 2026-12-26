@@ -92,8 +92,9 @@ func (o Shelf) AddLine(label string) {
 	AddLine(label, o.High, theme.Lead, o.Fresh).Style(s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
 }
 
-// side 是左边那一列。选中的那行，键盘在这一列时是强调色底白字，在别处时是灰的。
+// side 是左边那一列。选中的那行照边栏的做法（Picked、KeyRing），和主窗口的左栏一样。
 func (o Shelf) side(all func() []int64) {
+	var keys func() bool // 键盘是从 Tab 和方向键走进这一列的，不是点进来的。列表建好才接上
 	active := ui.Current().WindowActive()
 	ground := func() s.Color {
 		if active.Get() {
@@ -116,7 +117,7 @@ func (o Shelf) side(all func() []int64) {
 			})
 		}
 		rows := ui.NewMemoFunc(o.Rows, slices.Equal)
-		list := ui.List(rows, func(id int64) int64 { return id }, o.row).Select(o.At).SelectionColor(s.Transparent).
+		list := ui.List(rows, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) { o.row(id, row, func() bool { return keys() }) }).Select(o.At).SelectionColor(s.Transparent).
 			RowLabel(func(id int64) string { l := o.Look(id); return Say(l.Title, l.Under, l.State) }).
 			RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).RowHeight(o.High)
 		if o.Head != nil {
@@ -128,20 +129,21 @@ func (o Shelf) side(all func() []int64) {
 				list.ScrollTo(i, 0)
 			}
 		}, func(a, b [2]any) bool { return a == b })
-		// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
+		// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
 		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
 			if o.Tailed != nil && o.Tailed() { // 列表只占它那几行，底下的才接得上
 				return s.Height(float32(len(rows.Get())) * o.High * theme.Ratio())
 			}
 			return s.Grow(1)
 		}))
+		keys = list.FocusVisible
 		if o.Tail != nil {
 			ui.Show(o.Tailed, o.Tail)
 		}
 	})
 }
 
-func (o Shelf) row(id int64, row ui.ListRow) {
+func (o Shelf) row(id int64, row ui.ListRow, keys func() bool) {
 	look := func() ShelfLook { return o.Look(id) }
 	lead := s.Padding(0, theme.SidebarLead-theme.SidebarInset)
 	if o.Head != nil && o.Head(id) {
@@ -149,32 +151,26 @@ func (o Shelf) row(id int64, row ui.ListRow) {
 		row.Element().Style(s.Justify(s.End), s.Align(s.Start))
 		return
 	}
-	ink := func(rest s.Color) func() s.Color {
-		return func() s.Color {
-			if row.Focused() {
-				return theme.OnAccent
-			}
-			return rest
-		}
-	}
+	plain := func() bool { return false } // 选中了也只是灰底，字、图标和右端的字照旧
 	if o.Menu != nil {
 		row.Element().ContextMenu(func(m *ui.Menu) { o.Menu(id, m) })
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(Picked(row.Selected, row.Focused))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), lead, s.Gap(theme.SM), s.Align(s.Center), s.Background(Picked(row.Selected, plain))).Children(func() {
+		KeyRing(row, keys, plain)
 		ui.DynamicOn(func() string { return look().Icon }, func(icon string) {
 			if icon != "" { // 图标有宽有窄，放进一样宽的格子里，名字才对得齐
-				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { SideIcon(icon, row.Focused) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { SideIcon(icon, plain) })
 			}
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
-			ui.Text(func() string { return look().Title }).Style(theme.Body, theme.OneLine, s.TextColor(ink(theme.Label)))
+			ui.Text(func() string { return look().Title }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Label))
 			ui.Show(func() bool { return look().Under != "" }, func() {
-				ui.Text(func() string { return look().Under }).Style(theme.Note, theme.OneLine, s.TextColor(ink(theme.Secondary)))
+				ui.Text(func() string { return look().Under }).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary))
 			})
 		})
 		ui.Show(func() bool { return look().Busy }, func() { Busy(theme.SpinSmall) })
 		ui.Show(func() bool { return look().State != "" }, func() {
-			Tally(func() string { return look().State }, row.Focused).Style(s.FontSize(theme.Pt(theme.SizeNote)))
+			Tally(func() string { return look().State }, plain).Style(s.FontSize(theme.Pt(theme.SizeNote)))
 		})
 	})
 }
