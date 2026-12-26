@@ -12377,6 +12377,26 @@ func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
 }
 
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func TaskWhyOwnCommand() string {
+	return Catalog.Say("taskWhyOwnCommand", nil)
+}
+
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func (msgs Messages) TaskWhyOwnCommand() string {
+	return Catalog.Format(msgs.locale, "taskWhyOwnCommand", nil)
+}
+
 // TaskNoResult says "It didn’t say how it went"
 // in the language the app shows.
 //

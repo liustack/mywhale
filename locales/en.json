@@ -4322,6 +4322,10 @@
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
   },
+  "taskWhyOwnCommand": "A command of the app’s own proves nothing",
+  "@taskWhyOwnCommand": {
+    "description": "Why a piece of proof did not count: it is one of the small ready-made commands the app gives whales. That it ran does not say the result is good."
+  },
   "taskNoResult": "It didn’t say how it went",
   "@taskNoResult": {
     "description": "In place of the result of a task."

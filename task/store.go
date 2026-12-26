@@ -207,6 +207,9 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 		if e.ResultID == 0 {
 			return ReasonNoResult, nil
 		}
+		if e.Own {
+			return ReasonOwnCommand, nil
+		}
 		return "", nil
 	case EvidenceLink:
 		return ReasonLink, nil
@@ -304,7 +307,7 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 func outcome(evidence []Evidence) Phase {
 	var passed bool
 	for _, e := range evidence {
-		if !e.Verified && e.Reason != ReasonLink {
+		if !e.Verified && e.Reason.Counts() {
 			return Claimed
 		}
 		passed = passed || e.Verified

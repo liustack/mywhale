@@ -760,6 +760,7 @@
   "taskWhyLink": "链接没去核对",
   "taskWhyPageErrors": "这个网页打开有毛病",
   "taskWhyPageNotSeen": "这个网页没能打开看一眼",
+  "taskWhyOwnCommand": "应用自己的命令不能当证据",
   "taskNoResult": "没有说结果",
   "taskClaimedUnchecked": "它说做完了，{name} 没核对上",
   "outcomeChecked": "「{title}」做完了，已核对：{summary}",

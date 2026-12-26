@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -770,6 +771,13 @@ func (e *Engine) didIn(k task.Task) ([]string, error) {
 	slices.Reverse(did)
 	return did, err
 }
+
+// ownCommand finds the commands of cmd/whalekit in what a whale ran, wherever they
+// are in it. That one of them succeeded proves nothing: behind a pipe it always
+// does, whatever it says. What it made is the proof. A folder of that name with
+// something below it is not the command. One without is taken for it, which costs a
+// piece of evidence and shows nothing as done that is not.
+var ownCommand = regexp.MustCompile(`(^|[^\w.-])mywhale($|[^\w./-])`)
 
 // ranCommand looks a command up in the record of the task: it must have been
 // run in it, have exited with 0, and have printed the excerpt.

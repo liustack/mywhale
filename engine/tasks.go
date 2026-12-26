@@ -99,7 +99,7 @@ type Outcome struct {
 func outcomeOf(k task.Task, why *Notice) Outcome {
 	o := Outcome{TaskID: k.ID, Title: k.Title, Phase: k.Phase, Summary: k.Summary, Why: why}
 	for _, e := range k.Evidence {
-		if !e.Verified && e.Reason != task.ReasonLink {
+		if !e.Verified && e.Reason.Counts() {
 			o.Unproven = append(o.Unproven, e)
 		}
 	}
@@ -554,6 +554,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Ta
 			continue
 		}
 		evidence[i].Excerpt = e.Command + "\n" + e.Output
+		evidence[i].Own = ownCommand.MatchString(e.Command)
 		var err error
 		if evidence[i].ResultID, err = c.ranCommand(e.Command, e.Output); err != nil {
 			return task.Task{}, err
