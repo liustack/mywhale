@@ -68,6 +68,16 @@ type Whale struct {
 	Duty       string
 	NameByUser bool // or else by a whale or the application, see TakeOn
 	DutyByUser bool // or else in the words of a whale, and nobody's when empty
+	// DutyKind and DoneWhen are how the goal counts, empty when nobody said.
+	DutyKind DutyKind
+	DoneWhen string
+	// CountsByUser says that the user set the kind and DoneWhen.
+	CountsByUser bool
+	// ReachedAt is when the user agreed that the goal is done, zero while it is
+	// not. ReachedBy is the request they agreed to, 0 when they chose it while
+	// archiving.
+	ReachedAt  time.Time
+	ReachedBy  int64
 	Look       Look
 	Primary    bool
 	Pinned     bool
@@ -97,6 +107,8 @@ type NewWhale struct {
 type WhaleUpdate struct {
 	Name       *string
 	Duty       *string
+	DutyKind   *DutyKind
+	DoneWhen   *string
 	Look       *Look
 	Pinned     *bool
 	Notify     *bool
@@ -204,7 +216,8 @@ func setFolders(ctx context.Context, tx *sql.Tx, whaleID int64, folders []string
 	return nil
 }
 
-const whaleColumns = `id, name, duty, name_by_user, duty_by_user, look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, position, created_at`
+const whaleColumns = `id, name, duty, name_by_user, duty_by_user, duty_kind, done_when, counts_by_user, reached_at, reached_by,
+	look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, position, created_at`
 
 func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Whale, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+whaleColumns+` FROM whales `+tail, args...)
@@ -215,12 +228,15 @@ func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Wha
 	var ws []Whale
 	for rows.Next() {
 		var w Whale
-		var created int64
-		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.NameByUser, &w.DutyByUser, &w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary,
-			&w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Position, &created); err != nil {
+		var created, reached int64
+		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.NameByUser, &w.DutyByUser, &w.DutyKind, &w.DoneWhen, &w.CountsByUser, &reached, &w.ReachedBy,
+			&w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary, &w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Position, &created); err != nil {
 			return nil, err
 		}
 		w.CreatedAt = time.UnixMilli(created)
+		if reached != 0 {
+			w.ReachedAt = time.UnixMilli(reached)
+		}
 		ws = append(ws, w)
 	}
 	if err := rows.Err(); err != nil {
@@ -332,6 +348,8 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		w := was
 		set(&w.Name, u.Name)
 		set(&w.Duty, u.Duty)
+		set(&w.DutyKind, u.DutyKind)
+		set(&w.DoneWhen, u.DoneWhen)
 		set(&w.Look, u.Look)
 		set(&w.Pinned, u.Pinned)
 		set(&w.Notify, u.Notify)
@@ -339,6 +357,7 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		w.Name = strings.TrimSpace(w.Name)
 		w.NameByUser = w.NameByUser || w.Name != was.Name
 		w.DutyByUser = w.DutyByUser || w.Duty != was.Duty
+		w.CountsByUser = w.CountsByUser || w.DutyKind != was.DutyKind || w.DoneWhen != was.DoneWhen
 		if err := updateWhale(ctx, tx, was, &w); err != nil {
 			return err
 		}
@@ -349,8 +368,16 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 	})
 }
 
-// updateWhale writes a whale that was read before, all but its folders.
+// updateWhale writes a whale that was read before, all but its folders and
+// when it was reached, which only goes once it is another goal.
 func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
+	if !w.DutyKind.valid() {
+		return ErrBadDutyKind
+	}
+	if w.DoneWhen != was.DoneWhen && utf8.RuneCountInString(w.DoneWhen) > MaxDoneWhen {
+		return ErrDoneWhenTooLong
+	}
+	startsAgain(was, w)
 	name, key, err := foldName(w.Name)
 	if err != nil {
 		return err
@@ -362,9 +389,15 @@ func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
 		return err
 	}
 	w.Name = name
-	_, err = tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, name_by_user = ?, duty_by_user = ?, look_version = ?,
+	reached := int64(0)
+	if w.Reached() {
+		reached = w.ReachedAt.UnixMilli()
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, name_by_user = ?, duty_by_user = ?,
+		duty_kind = ?, done_when = ?, counts_by_user = ?, reached_at = ?, reached_by = ?, look_version = ?,
 		look_seed = ?, look_sea = ?, pinned = ?, notify = ?, permission = ? WHERE id = ?`,
-		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Notify, w.Permission, w.ID)
+		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.DutyKind, w.DoneWhen, w.CountsByUser, reached, w.ReachedBy,
+		w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Notify, w.Permission, w.ID)
 	return err
 }
 
