@@ -14,7 +14,8 @@ import (
 // open, a monitor of the app's events sees them first: the gallery's keys go
 // to it, whatever has the keyboard, and two fingers going sideways over such
 // a view go to the stage, as a swipe beside it does. Up and down stays the
-// view's own.
+// view's own. A swipe that starts beside such a view stays the stage's,
+// should the view slide in under the fingers.
 
 // The NSEvent types and phases the monitor tells apart.
 const (
@@ -167,6 +168,12 @@ func (w *watcher) scroll(ev id) id {
 		return 0
 	}
 	if !w.over {
+		// It started beside the views, and is the stage's to its end: as
+		// the pages follow the fingers, a view slides in under them, which
+		// AppKit would hand the rest to.
+		if w.system(content.Send(sel("hitTest:"), at)) && w.forward(uintptr(ev)) {
+			return 0
+		}
 		return ev
 	}
 	dx, dy := objc.Send[float64](ev, sel("scrollingDeltaX")), objc.Send[float64](ev, sel("scrollingDeltaY"))
