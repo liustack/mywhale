@@ -57,6 +57,9 @@ type plan struct {
 	// pages 做出打开网页看一眼的那个，quit 一结束它就放手。没有就是 nil，网页都算没看成。
 	pages  func(quit context.Context, log func(error)) (*view.Viewer, error)
 	launch *update.Launch
+	// finder 是访达右键菜单里那一项，没打包的应用没有，就是 nil。offer 是头一次打开时替用户打开它。
+	finder *finderMenu
+	offer  bool
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
 	now     func() time.Time
@@ -159,6 +162,13 @@ func (h *house) settled() {
 	h.once.Do(func() {
 		if err := h.launch.Confirm(); err != nil {
 			h.log(fmt.Errorf("finishing the update: %w", err))
+		}
+		if h.finder != nil && h.offer {
+			h.work.Go(func() {
+				if err := h.finder.offer(h.ctx, h.engine.FirstTime); err != nil {
+					h.log(fmt.Errorf("the item in Finder's menu: %w", err))
+				}
+			})
 		}
 		h.work.Go(func() {
 			// 它很快，dsh 是它自己另外去起的。

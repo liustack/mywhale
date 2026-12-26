@@ -1329,6 +1329,22 @@
   "@generalAutoUpdate": {
     "description": "Switch on the General page."
   },
+  "finderTitle": "Finder’s shortcut menu",
+  "@finderTitle": {
+    "description": "Switch on the General page, for the item “Give to a Whale…” that the app adds to the menu Finder shows on a right-click."
+  },
+  "finderDetail": "Right-click files and choose “Give to a Whale…”",
+  "@finderDetail": {
+    "description": "Below that switch. The name of the item is the one in cmd/finder/en.lproj/Localizable.strings."
+  },
+  "finderOff": "It’s off. Turn on mywhale in System Settings.",
+  "@finderOff": {
+    "description": "Below “Finder’s shortcut menu” when macOS didn’t let the app turn it on. A button that opens System Settings is beside it."
+  },
+  "finderStillOn": "It’s still on. Turn off mywhale in System Settings.",
+  "@finderStillOn": {
+    "description": "As finderOff, when macOS didn’t let the app turn it off."
+  },
   "noticesHeading": "Notify Me When",
   "@noticesHeading": {
     "description": "Heading over the switches, each of which goes on with the sentence."

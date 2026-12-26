@@ -4225,6 +4225,76 @@ func (msgs Messages) GeneralAutoUpdate() string {
 	return Catalog.Format(msgs.locale, "generalAutoUpdate", nil)
 }
 
+// FinderTitle says "Finder’s shortcut menu"
+// in the language the app shows.
+//
+// Switch on the General page, for the item “Give to a Whale…” that
+// the app adds to the menu Finder shows on a right-click.
+func FinderTitle() string {
+	return Catalog.Say("finderTitle", nil)
+}
+
+// FinderTitle says "Finder’s shortcut menu"
+// in the language of msgs.
+//
+// Switch on the General page, for the item “Give to a Whale…” that
+// the app adds to the menu Finder shows on a right-click.
+func (msgs Messages) FinderTitle() string {
+	return Catalog.Format(msgs.locale, "finderTitle", nil)
+}
+
+// FinderDetail says "Right-click files and choose “Give to a Whale…”"
+// in the language the app shows.
+//
+// Below that switch. The name of the item is the one in
+// cmd/finder/en.lproj/Localizable.strings.
+func FinderDetail() string {
+	return Catalog.Say("finderDetail", nil)
+}
+
+// FinderDetail says "Right-click files and choose “Give to a Whale…”"
+// in the language of msgs.
+//
+// Below that switch. The name of the item is the one in
+// cmd/finder/en.lproj/Localizable.strings.
+func (msgs Messages) FinderDetail() string {
+	return Catalog.Format(msgs.locale, "finderDetail", nil)
+}
+
+// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// in the language the app shows.
+//
+// Below “Finder’s shortcut menu” when macOS didn’t let the app turn
+// it on. A button that opens System Settings is beside it.
+func FinderOff() string {
+	return Catalog.Say("finderOff", nil)
+}
+
+// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// in the language of msgs.
+//
+// Below “Finder’s shortcut menu” when macOS didn’t let the app turn
+// it on. A button that opens System Settings is beside it.
+func (msgs Messages) FinderOff() string {
+	return Catalog.Format(msgs.locale, "finderOff", nil)
+}
+
+// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// in the language the app shows.
+//
+// As finderOff, when macOS didn’t let the app turn it off.
+func FinderStillOn() string {
+	return Catalog.Say("finderStillOn", nil)
+}
+
+// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// in the language of msgs.
+//
+// As finderOff, when macOS didn’t let the app turn it off.
+func (msgs Messages) FinderStillOn() string {
+	return Catalog.Format(msgs.locale, "finderStillOn", nil)
+}
+
 // NoticesHeading says "Notify Me When"
 // in the language the app shows.
 //

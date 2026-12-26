@@ -54,6 +54,9 @@ type prefsSetup struct {
 	picks   []string             // 选文件和文件夹时选中的
 	at      *ui.Signal[app.Pane] // 停在哪一页记在哪，空的就只看 pane
 	lang    string               // 空的是中文
+	// finder 是访达右键菜单里那一项开着没有，没有那一项就是 nil。refuses 是系统不让拨。
+	finder  *app.FinderMenu
+	refuses bool
 }
 
 // filled 补上没写的。
@@ -77,6 +80,15 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 	v := app.NewSettings(sv, o.at)
 	v.Summon, v.Login, v.Text = ui.NewSignal(ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}), ui.NewSignal(true), o.text
 	v.Language, v.Languages = ui.NewSignal(""), apptest.Languages
+	if o.finder != nil {
+		v.Finder = ui.NewSignal(*o.finder)
+		v.SetFinder = func(on bool) app.FinderMenu {
+			if o.refuses {
+				return app.FinderMenu{On: !on, Stuck: true}
+			}
+			return app.FinderMenu{On: on}
+		}
+	}
 	if o.updates {
 		v.Updates = updates.New(&updater{}, updates.News{}, sv.Now)
 	}
@@ -131,6 +143,10 @@ func TestTourSettings(t *testing.T) {
 			at(prefsSetup{pane: p, updates: true, text: ui.NewSignal[float32](20)}, nil).shoot(t, "settings-"+string(p)+"-largest"+tag)
 		}
 		at(prefsSetup{pane: app.PaneGeneral}, (*fake.World).SilenceNotices).shoot(t, "settings-general-blocked"+tag)
+		for _, lang := range []string{"zh-Hans", "en"} {
+			at(prefsSetup{pane: app.PaneGeneral, updates: true, lang: lang, finder: &app.FinderMenu{On: true}}, nil).shoot(t, "settings-general-finder-"+lang+tag)
+			at(prefsSetup{pane: app.PaneGeneral, updates: true, lang: lang, finder: &app.FinderMenu{Stuck: true}}, nil).shoot(t, "settings-general-finder-off-"+lang+tag)
+		}
 		for _, p := range []app.Pane{app.PaneSpending, app.PaneFolders} {
 			at(prefsSetup{pane: p}, (*fake.World).Bare).shoot(t, "settings-"+string(p)+"-empty"+tag)
 		}
@@ -142,6 +158,42 @@ func TestTourSettings(t *testing.T) {
 		d.SetSystemMenus(false)
 		d.do(t, "一天最多花，2000 万 token")
 		d.shoot(t, "settings-spending-menu"+tag)
+	}
+}
+
+// 访达右键菜单的开关说的是系统的话。系统没让拨，就不留一颗拨过去了的开关，写现在是什么样，给一颗去系统设置的按钮。
+func TestTheFinderSwitchNeverClaimsWhatIsNotSo(t *testing.T) {
+	const row, page = "访达右键菜单", "打开系统设置"
+	if d := prefs(t, prefsSetup{still: true}); d.HasText(row) {
+		t.Error("没打包的应用没有这一项，不该有这一行")
+	}
+
+	d := prefs(t, prefsSetup{still: true, finder: &app.FinderMenu{}})
+	if a := d.switched(t, row); a.Checked {
+		t.Error("没开着，开关却开着")
+	}
+	d.do(t, row)
+	if a := d.switched(t, row); !a.Checked || !d.HasText("选中文件点右键，就有「交给鲸鱼…」") {
+		t.Errorf("打开以后，开关是 %v：%q", a.Checked, d.Texts())
+	}
+
+	for _, was := range []bool{false, true} {
+		d := prefs(t, prefsSetup{still: true, refuses: true, finder: &app.FinderMenu{On: was}})
+		opened := 0
+		d.v.OpenFinder = func() error { opened++; return nil }
+		d.do(t, row)
+		says := map[bool]string{false: "没开。去系统设置里把 mywhale 打开。", true: "还开着。去系统设置里把 mywhale 关掉。"}[was]
+		if _, ok := d.AccessByRole(ui.RoleSwitch, row); ok || !d.HasText(says) {
+			t.Errorf("没拨成，应当写「%s」，没有开关（%v）：%q", says, ok, d.Texts())
+		}
+		if d.do(t, page); opened != 1 {
+			t.Errorf("「%s」叫了 %d 次", page, opened)
+		}
+		d.v.Finder.Set(app.FinderMenu{On: !was}) // 在系统设置里拨好，回来了
+		d.Advance(settle)
+		if a := d.switched(t, row); a.Checked == was || d.HasText(says) {
+			t.Errorf("拨好回来以后，开关是 %v：%q", a.Checked, d.Texts())
+		}
 	}
 }
 

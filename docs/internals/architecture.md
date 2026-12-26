@@ -526,6 +526,8 @@ stateDiagram-v2
 - **它只转交。** 它在沙盒里，不读文件，不做判断。点了菜单，就把选中的路径拼成一条 `mywhale://add` 链接（`Link.swift`），交给系统打开。后面的事都在主程序，见「入口」。应用没开着，系统会用这条链接把它叫起来。
 - **哪里都在。** 监视的目录是根目录。访达只对监视的目录问扩展要菜单，没有别的办法。代价是访达每打开一个窗口都会通知扩展，所以它一个角标都不画，不实现 `requestBadgeIdentifier` 和 `beginObservingDirectory`，访达来问时没有事可做。监视的目录只在起来时设一次，改一次访达就重来一遍。系统的打开、存储窗口会另起一份扩展，所以它不能存东西，也不能慢。
 - **怎么编。** `release/release.sh` 直接调 `swiftc`，没有 Xcode 工程。没签过名、不在应用包里的扩展系统不加载，所以 `go run` 时没有这一项。
+- **开没开由系统记着。** 访达的扩展默认是关的。应用头一次打开时替用户打开它（`cmd/mywhale/finder.go`，调系统的 `pluginkit`），以后不再自动打开。「自动开过了」记在数据库里（`Engine.FirstTime`），先记下再打开。用户自己定过的，是开是关都不动。只有发布的版本、用真数据时才替用户打开。
+- **设置里那颗开关不另存一份。** 每次都去问系统，拨完再问一遍。没拨成就不留开关，写现在是什么样，给一颗去系统设置的按钮，从系统设置回来时重问。
 - **它的字**在自己的 `en.lproj` `zh-Hans.lproj`，跟系统的语言走，因为它是另一个包，读不到 `locales/`。
 
 ## 什么算收不回来
@@ -712,7 +714,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 打开网页看一眼 | `page/view` 开窗和隔离，`page` 判结论和存，`engine/pages.go` 查范围、接到三处 |
 | 网页的查看页 | `app/pages` 画，网页在 `page/view/live.go` 里跑，谁先谁后在 `page/view/turns.go`。卡片上的画面和从哪儿点开的在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit` 接线和总说明，合网页在 `page/build`，许写哪里在 `whale/workdir`，应用怎么找到它在 `cmd/mywhale/helpers.go` |
-| 访达右键菜单 | `cmd/finder` 出菜单、拼链接，拆链接在 `cmd/mywhale/link.go`，编和签在 `release/release.sh` |
+| 访达右键菜单 | `cmd/finder` 出菜单、拼链接，开和关在 `cmd/mywhale/finder.go`，拆链接在 `cmd/mywhale/link.go`，编和签在 `release/release.sh` |
 | 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |

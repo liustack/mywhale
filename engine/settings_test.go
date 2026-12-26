@@ -84,3 +84,23 @@ func TestTheDayLimitSaysWhereTheTokensWent(t *testing.T) {
 		}
 	})
 }
+
+// What the application does once by itself is not done again after a restart: the
+// user may have undone it since.
+func TestTheFirstTimeIsOnlyOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		first := func(what string) bool {
+			t.Helper()
+			yes, err := w.FirstTime(ctx, what)
+			w.Must(err)
+			return yes
+		}
+		if !first("a") || first("a") {
+			t.Error("the first time is not the first one only")
+		}
+		w.Restart()
+		if first("a") || !first("b") {
+			t.Error("after a restart it is not known what was done")
+		}
+	})
+}

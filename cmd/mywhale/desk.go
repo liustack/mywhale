@@ -30,6 +30,7 @@ type desk struct {
 	plugs    shelf[*app.ConnectorsWindow]
 	sv       app.Services
 	viewer   *view.Viewer // 打开网页的那个
+	finder   *finderMenu  // 访达右键菜单里那一项，没有就是 nil
 	state    string
 	summoner string    // 正注册着的全局快捷键
 	shown    func()    // 第一次显示出来时叫一次
@@ -67,7 +68,7 @@ func (d *desk) move(ctx context.Context, p plan, on opened) error {
 	if err != nil {
 		return err
 	}
-	d.sv, d.quit, d.shown, d.viewer = h.live.Services(), h.close, h.settled, h.viewer
+	d.sv, d.quit, d.shown, d.viewer, d.finder = h.live.Services(), h.close, h.settled, h.viewer, h.plan.finder
 	mygo.Power.OnResume(h.engine.Woke)
 	mygo.App.OnLocaleChanged(func(string) { h.reworded() })
 	if h.updater != nil {
@@ -306,6 +307,7 @@ func (d *desk) openSettings(at app.Pane) {
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
 	d.prefs.Language.Set(language())
+	d.askFinder()
 	d.prefs.Go(at)
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: d.prefs.Name(), Width: int(theme.SettingsWide(d.model.Text.Peek())), Height: int(theme.SettingsWidth), Hidden: true,
@@ -315,7 +317,29 @@ func (d *desk) openSettings(at app.Pane) {
 	})
 	d.settings = w
 	w.OnReadyToShow(func() { w.Center(); w.Show() })
+	w.OnFocus(d.askFinder)                            // 可能刚从系统设置回来
 	w.OnClosed(func() { d.settings = nil; d.keep() }) // 停在哪一页也记下来
+}
+
+// askFinder 重问一次访达右键菜单开没开，系统设置里也拨得动它。
+func (d *desk) askFinder() {
+	if d.finder == nil || d.prefs == nil {
+		return
+	}
+	now := d.finderNow() // 几毫秒的事
+	if d.settings == nil {
+		d.prefs.Finder.Set(now)
+		return
+	}
+	d.settings.Update(func() { d.prefs.Finder.Set(now) })
+}
+
+func (d *desk) finderNow() app.FinderMenu {
+	now, err := d.finder.now(context.Background())
+	if err != nil {
+		log.Println("the item in Finder's menu:", err)
+	}
+	return now
 }
 
 // newPrefs 做设置窗口里的东西。它一直留着，窗口关了再开，写到一半的还在。
@@ -330,6 +354,15 @@ func (d *desk) newPrefs() *app.Settings {
 		return nil
 	}
 	v.SetLogin = mygo.App.SetOpenAtLogin
+	if d.finder != nil {
+		v.Finder, v.OpenFinder = ui.NewSignal(app.FinderMenu{}), manageFinder
+		v.SetFinder = func(on bool) app.FinderMenu {
+			if err := d.finder.set(context.Background(), on); err != nil {
+				log.Println("the item in Finder's menu:", err)
+			}
+			return d.finderNow()
+		}
+	}
 	v.Language, v.Languages, v.SetLanguage = ui.NewSignal(language()), mygo.App.Languages(), mygo.App.SetLocale
 	v.Recording = func(on bool) {
 		if on {
