@@ -22,6 +22,9 @@
 #   UPDATE_KEYS      file with the public update keys
 #   ICON, OUT        icon file and output folder
 set -euo pipefail
+# A release is built from go.mod as it is committed, never from a go.work that
+# points at folders on this Mac.
+export GOWORK=off
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 here=$root/release
