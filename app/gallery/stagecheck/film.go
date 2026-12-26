@@ -9,6 +9,8 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"log"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,8 +20,9 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// films are how many times each file is opened, turned and closed on film.
-const films = 20
+// films are how many times each file is opened, turned and closed on film
+// (-times).
+var films = 20
 
 // filmKinds films the gallery opening, turning and closing files of a set
 // again and again, and judges every frame (judge.go): pictures, or the
@@ -33,8 +36,11 @@ func (ck *check) filmKinds(recorder, set string) {
 	}
 	defer os.RemoveAll(dir)
 	write := pictures
-	if set == "ours" {
+	switch set {
+	case "ours":
 		write = ours
+	case "papers":
+		write = func(dir string) ([]string, error) { return papers(dir, ck.paths) }
 	}
 	paths, err := write(dir)
 	if err != nil {
@@ -86,6 +92,12 @@ func (ck *check) filmKinds(recorder, set string) {
 			}
 			if step.what == "open" && n < len(paths) {
 				keepLast(at, filepath.Join(ck.out, "look-"+name+".png"))
+			}
+			if step.what == "open" && filepath.Ext(name) == ".pdf" {
+				off := ck.pageOff()
+				k := "first page off its still, " + name
+				was, _ := ck.report[k].(float64)
+				ck.report[k] = max(was, off)
 			}
 			clean(at)
 			time.Sleep(200 * time.Millisecond)
@@ -244,4 +256,97 @@ func ours(dir string) ([]string, error) {
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+// papers writes the documents the system's views show: a PDF of one page
+// lying on its side, the demo's PDF of eight, and a Word document.
+func papers(dir string, exhibit []string) ([]string, error) {
+	one := filepath.Join(dir, "poster.pdf")
+	if err := os.WriteFile(one, onePage("Quarterly numbers", 792, 612), 0o644); err != nil {
+		return nil, err
+	}
+	out := []string{one}
+	for _, p := range exhibit {
+		if filepath.Ext(p) == ".pdf" {
+			out = append(out, p)
+			break
+		}
+	}
+	text := filepath.Join(dir, "letter.html")
+	if err := os.WriteFile(text, []byte("<h1>Letter</h1><p>The gallery lays a Word document on white paper.</p><p>Second paragraph.</p>"), 0o644); err != nil {
+		return nil, err
+	}
+	doc := filepath.Join(dir, "letter.docx")
+	if err := exec.Command("textutil", "-convert", "docx", "-output", doc, text).Run(); err != nil {
+		return nil, err
+	}
+	return append(out, doc), nil
+}
+
+// onePage is a PDF of one page, w by h points, with a title on it.
+func onePage(title string, w, h int) []byte {
+	content := fmt.Sprintf("BT /F1 36 Tf 72 %d Td (%s) Tj ET\n0.2 0.4 0.8 rg 72 72 %d %d re f\n", h-108, title, w-144, h-252)
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", w, h),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(content), content),
+	}
+	var b []byte
+	b = append(b, "%PDF-1.4\n"...)
+	starts := make([]int, len(objects))
+	for i, o := range objects {
+		starts[i] = len(b)
+		b = fmt.Appendf(b, "%d 0 obj\n%s\nendobj\n", i+1, o)
+	}
+	table := len(b)
+	b = fmt.Appendf(b, "xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
+	for _, at := range starts {
+		b = fmt.Appendf(b, "%010d 00000 n \n", at)
+	}
+	return fmt.Appendf(b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, table)
+}
+
+// pageOff is how far, in points, PDFKit drew the first page of the PDF that
+// shows from where its still lay: at the top of the view, as wide as it.
+// The most of its four sides.
+func (ck *check) pageOff() float64 {
+	off := -1.0
+	onMain(func() {
+		var pdf id
+		var walk func(v id)
+		walk = func(v id) {
+			if pdf != 0 {
+				return
+			}
+			if objc.Send[bool](v, sel("isKindOfClass:"), class("PDFView")) && v.Send(sel("window")) != 0 && !objc.Send[bool](v, sel("isHiddenOrHasHiddenAncestor")) && v.Send(sel("document")) != 0 {
+				// the one in sight: the next one waits beside the window
+				f := objc.Send[rect](v, sel("convertRect:toView:"), objc.Send[rect](v, sel("bounds")), id(0))
+				if f.X >= 0 && f.X < width {
+					pdf = v
+					return
+				}
+			}
+			subs := v.Send(sel("subviews"))
+			for i := range objc.Send[uint](subs, sel("count")) {
+				walk(subs.Send(sel("objectAtIndex:"), i))
+			}
+		}
+		walk(ck.nswin().Send(sel("contentView")))
+		if pdf == 0 {
+			return
+		}
+		page := pdf.Send(sel("document")).Send(sel("pageAtIndex:"), 0)
+		in := objc.Send[rect](pdf, sel("convertRect:fromPage:"), objc.Send[rect](page, sel("boundsForBox:"), 1), page)
+		b := objc.Send[rect](pdf, sel("bounds"))
+		w, h := objc.Send[rect](page, sel("boundsForBox:"), 1).W, objc.Send[rect](page, sel("boundsForBox:"), 1).H
+		if r := objc.Send[int](page, sel("rotation")); r%180 != 0 {
+			w, h = h, w
+		}
+		want := rect{X: 0, Y: b.H - b.W*h/w, W: b.W, H: b.W * h / w}
+		off = max(math.Abs(in.X-want.X), math.Abs(in.Y+in.H-(want.Y+want.H)), math.Abs(in.W-want.W), math.Abs(in.H-want.H))
+		log.Printf("stagecheck: the PDF's view is %+v, its scale %v, its first page %+v", b, objc.Send[float64](pdf, sel("scaleFactor")), in)
+	})
+	return off
 }

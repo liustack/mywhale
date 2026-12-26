@@ -51,6 +51,7 @@ type id = objc.ID
 
 type (
 	point struct{ X, Y float64 }
+	rect  struct{ X, Y, W, H float64 }
 )
 
 func sel(name string) objc.SEL { return objc.RegisterName(name) }
@@ -101,7 +102,8 @@ func main() {
 	dark := flag.Bool("dark", false, "in the dark appearance")
 	night := flag.Bool("night", false, "on the stage that is always dark")
 	film := flag.String("film", "", "the recorder (stagecheck/film): film files opening, turning and closing, and judge every frame")
-	set := flag.String("set", "pictures", "what -film films: pictures, or ours (Markdown, text, a table, an archive, a file of no kind, a video and a sound)")
+	set := flag.String("set", "pictures", "what -film films: pictures, ours (Markdown, text, a table, an archive, a file of no kind, a video and a sound), or papers (PDFs and a Word document)")
+	flag.IntVar(&films, "times", films, "how many times -film opens, turns and closes")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("stagecheck: -out is needed")
