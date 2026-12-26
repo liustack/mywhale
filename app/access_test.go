@@ -75,10 +75,10 @@ func TestTabWalksTheWindow(t *testing.T) {
 				switch {
 				case a.Bounds.X < theme.SidebarWidth:
 					place = 0
+				case a.Bounds.Y < theme.BarHeight/2 && a.Bounds.H <= theme.Capsule: // 工具栏，连同钉在右上角、盖在右栏上面的开关
+					place = 1
 				case a.Bounds.X > theme.WindowWidth-theme.InspectorWidth-theme.Grip:
 					place = 3
-				case a.Bounds.Y < theme.BarHeight/2 && a.Bounds.H <= theme.Capsule:
-					place = 1
 				case a.Bounds.Y < theme.BarHeight:
 					t.Errorf("「%s」走到时在 %v，藏在工具栏底下", a.Name, a.Bounds.Y)
 				}

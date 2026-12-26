@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/theme"
 )
 
 // found 是搜索面板里从上到下的一行行，组的标题也在。
@@ -118,7 +119,9 @@ func TestOneLineEverywhere(t *testing.T) {
 		if got := d.title(t); !strings.HasPrefix(got, c.name+"，"+c.line) {
 			t.Errorf("胶囊写的是 %q，应当有「%s」", got, c.line)
 		}
-		if _, ok := d.starts(c.name + "，"); !ok || !d.HasText(c.line) {
+		if !slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool {
+			return a.Bounds.X < theme.SidebarWidth && strings.HasPrefix(a.Name, c.name) && strings.HasSuffix(a.Name, c.line)
+		}) {
 			t.Errorf("左栏没写「%s」", c.line)
 		}
 		if rows := d.found(t, c.name); !slices.ContainsFunc(rows, func(s string) bool { return strings.Contains(s, c.line) }) {

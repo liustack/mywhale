@@ -156,16 +156,6 @@ func Recede() s.Attr {
 	}))
 }
 
-// GlassButton 是浮在内容上的工具栏按钮，圆的玻璃底板，和胶囊一样高。
-func GlassButton(symbol, label string, do func()) ui.Element {
-	b := Glass(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), theme.RadiusRound).Style(s.Size(theme.Tool), s.Shrink(0), Tactile)
-	b.Children(func() {
-		Sheen(b, ui.NewSignal(false), func() bool { return false })
-		Icon(symbol, theme.IconTool, theme.Label).Style(Recede())
-	})
-	return b
-}
-
 // Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：胶囊、提示、回到最新、拖文件时的那句话。
 // 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。窗口退到后面，影子就没了，和系统的工具栏一样是平的。
 func Glass(el ui.Element, radius float32) ui.Element {

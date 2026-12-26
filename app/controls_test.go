@@ -56,7 +56,6 @@ func controls() []control {
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
 		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("sidebar.left", "左栏", do) })},
-		{name: "GlassButton", draw: button(func() ui.Element { return kit.GlassButton("magnifyingglass", "找", do) })},
 		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},

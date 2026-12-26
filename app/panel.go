@@ -61,7 +61,7 @@ func (p *panel) whole(v float32) float32 {
 	return float32(math.Round(float64(v/step))) * step
 }
 
-// top 是栏从哪开始。右栏盖在对话上时从工具栏底下起，胶囊露在外面，还点得着。
+// top 是栏从哪开始。右栏盖在对话上时从工具栏底下起，工具栏整条露在外面。
 func (p *panel) top() float32 {
 	if p.left || p.fits() {
 		return 0

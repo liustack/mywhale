@@ -87,6 +87,9 @@ func TestHeadingsLookTheSameEverywhere(t *testing.T) {
 			if len([]rune(a.Name)) > 24 { // 长得要折行或者截断的是一件事的名字，不是分组标题
 				continue
 			}
+			if a.Bounds.Y < theme.BarHeight && a.Bounds.H == theme.Capsule { // 工具栏上的胶囊：头像、名字和一句话，不是一种字样
+				continue
+			}
 			column, want := "", []string{"Headline", "PageTitle", "Title"}
 			switch {
 			case c.side == 0 && strings.HasPrefix(c.name, "搜索面板") && a.Bounds.X > theme.SidebarWidth && a.Bounds.X < wide-theme.InspectorWidth:

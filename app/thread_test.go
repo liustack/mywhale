@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -75,7 +74,7 @@ func TestOpeningAPageMovesTheTalkOnlyWithTheInspector(t *testing.T) {
 	}
 }
 
-// 开着的一页跟着那头鲸鱼：切走再回来还在。点胶囊收起整栏，再点是详情。
+// 开着的一页跟着那头鲸鱼：切走再回来还在。点右上角的按钮收起整栏，再点是详情。
 func TestPageStaysWithItsWhale(t *testing.T) {
 	d := open(t, setup{})
 	d.tap(t, "写日报")
@@ -87,14 +86,14 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	if _, ok := d.starts("返回"); !ok {
 		t.Error("回来以后那一页没了")
 	}
-	if err := d.Click(d.title(t)); err != nil {
+	if err := d.Click("收起右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if strings.HasSuffix(d.title(t), "收起右栏") {
-		t.Error("点胶囊应当收起右栏")
+	if d.inspectorButton(t).Name != "展开右栏" {
+		t.Error("点那颗按钮应当收起右栏")
 	}
-	if err := d.Click(d.title(t)); err != nil {
+	if err := d.Click("展开右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
