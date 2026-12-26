@@ -229,6 +229,10 @@ func judgeTurn(dir string) (v verdict, err error) {
 			widths[c[1]-c[0]] = true
 		}
 	}
+	widest := 0
+	for w := range widths {
+		widest = max(widest, w)
+	}
 	darkest := max(a.dark(), b.dark())
 	top, bottom := a.room()
 	allowed := 0.005 * float64(a.w*(bottom-top))
@@ -242,9 +246,16 @@ func judgeTurn(dir string) (v verdict, err error) {
 		if d := f.dark(); float64(d-darkest) > allowed {
 			v.fail(f, path, "%s: %d black pixels, the ends have %d", name, d, darkest)
 		}
+		gap := f.gap()
 		for _, c := range f.clusters() {
 			if c[0] <= edge || c[1] >= f.w-edge {
 				continue // cut by the window's edge
+			}
+			if (c[0] < gap || c[1] > f.w-gap) && c[1]-c[0] < widest {
+				// A file without a sheet, cut by the edge, can show a
+				// pale strip at the edge that reads as ground, so the
+				// piece left over stops short of it.
+				continue
 			}
 			if w := c[1] - c[0]; !widths[w] && !widths[w-1] && !widths[w+1] && !widths[w-2] && !widths[w+2] {
 				v.fail(f, path, "%s: a file %d pixels wide sliding, at rest %v", name, w, keys(widths))
@@ -272,8 +283,7 @@ func keys(m map[int]bool) []int {
 // by more stage than a file has inside it.
 func (f *shot) clusters() [][2]int {
 	top, bottom := f.room()
-	y, g := (top+bottom)/2, f.ground()
-	gap := int(float64(theme.StageMargin) * f.scale())
+	y, g, gap := (top+bottom)/2, f.ground(), f.gap()
 	var out [][2]int
 	start, end := -1, -1
 	for x := 0; x < f.w; x++ {
@@ -294,6 +304,9 @@ func (f *shot) clusters() [][2]int {
 	}
 	return out
 }
+
+// gap is the stretch of ground that parts one file from the next.
+func (f *shot) gap() int { return int(float64(theme.StageMargin) * f.scale()) }
 
 func (f *shot) dark() int {
 	top, bottom := f.room()
