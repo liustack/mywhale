@@ -60,7 +60,7 @@ func (p PageLook) beside() string {
 	if !p.Beside {
 		return ""
 	}
-	return " It uses files that lie next to it, so it may be empty for the user when he sends it on alone or opens it with a double click, as browsers do not import scripts from the disk. If he may do either, write everything into the one file: scripts and styles inline, pictures and fonts as data: URLs."
+	return " It uses files that lie next to it, so it may be empty for the user when he sends it on alone or opens it with a double click, as browsers do not import scripts from the disk. If he may do either, put everything into one file with the terminal command mywhale page build."
 }
 
 // checked says what came of page_check.
