@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
@@ -37,6 +38,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
+	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
+	Gallery *gallery.Viewer
 	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
 	Pages *pages.Viewer
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
@@ -98,6 +101,23 @@ type Window struct {
 	saved Saved
 	menu  []menuLine
 }
+
+// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。画廊翻得到网页，
+// 点它卡片上的「查看网页」进这里的网页查看页。
+func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
+	o.Web = w.Peek.OpenPage
+	g := gallery.NewViewer(o)
+	w.Gallery = g
+	w.Peek.ShowsPages = true
+	w.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
+		g.Show(paths, at, from)
+		return nil
+	}
+	return g
+}
+
+// galleryOpen 报告画廊开着没有，读它的跟着变。
+func (w *Window) galleryOpen() bool { return w.Gallery != nil && w.Gallery.Showing() }
 
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
@@ -240,11 +260,15 @@ func (w *Window) Settle() {
 	w.Pages.Drop()
 }
 
-// Shut 是窗口要收起来了，返回要不要留着它。按 Cmd+W（keys）先只关开着的网页，再按才收
-// 窗口。点红灯两样一起，网页当场关，收起来的窗口里没有动画可等。
+// Shut 是窗口要收起来了，返回要不要留着它。按 Cmd+W（keys）先只关画廊或开着的网页，再按才收
+// 窗口。点红灯几样一起，网页当场关，收起来的窗口里没有动画可等。
 func (w *Window) Shut(keys bool) bool {
+	gallery := ui.Untrack(w.galleryOpen)
+	if gallery {
+		w.Gallery.Hide()
+	}
 	if keys {
-		return w.Pages.Leave()
+		return gallery || w.Pages.Leave()
 	}
 	w.Pages.Close()
 	return false
@@ -383,6 +407,9 @@ func (w *Window) View() {
 				w.fold()
 			}
 		}, w.column)
+		if w.Gallery != nil {
+			w.Gallery.View() // 最后排，盖住三栏和工具栏
+		}
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)

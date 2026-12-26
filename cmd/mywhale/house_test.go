@@ -279,6 +279,8 @@ func TestParse(t *testing.T) {
 		{"-fake=loud", "", "busy"},
 		{"-fake -theme pink", "", "-theme"},
 		{"-fake what", "", "what"},
+		{"-fake -gallery", home + "-fake", ""},
+		{"-gallery", "", "-fake"},
 	} {
 		o, err := parse(words(c.args), home)
 		switch {

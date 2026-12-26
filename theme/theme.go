@@ -509,3 +509,130 @@ var (
 	TabRim    = s.LightDark(s.Transparent, s.RGBA(255, 255, 255, 0.075))
 	TabEdge   = s.HighContrast(ink(0.10, 0), ink(0.50, 0.50))
 )
+
+// 画廊：盖满窗口，一张一张看文件。
+//
+// 舞台的底先做两版让人挑：Stage 跟着外观走，浅色模式是浅底；StageNight 永远深色。
+// PDF 和 Office 一律是白纸放在舞台上，深色模式也是，纸边和影子由我们画。
+var (
+	Stage      = pair("#ececec", "#161616")
+	StageNight = pair("#161616", "#161616")
+	Paper      = pair("#ffffff", "#ffffff")
+	PaperEdge  = pair("#d4d4d4", "#000000")
+	PaperLift  = s.BoxShadow{Y: 2, Blur: 10, Color: s.RGBA(0, 0, 0, 0.18)}
+)
+
+// 浮在舞台上的字、图标和按钮的底：跟着外观走的舞台用平常的，永远深色的舞台用白的。
+var (
+	NightInk   = s.RGBA(255, 255, 255, 0.85)
+	NightSoft  = s.RGBA(255, 255, 255, 0.55)
+	NightHover = s.RGBA(255, 255, 255, 0.10)
+	NightHeld  = s.RGBA(255, 255, 255, 0.24)
+)
+
+// 画廊的地方。
+const (
+	StageMargin float32 = 24  // 内容四周至少留多少
+	StageGap    float32 = 10  // 页和页之间隔视口宽的百分之几
+	StripCell   float32 = 44  // 缩略条一格，方的
+	StripGrow   float32 = 1.1 // 当前那格放大到多少
+	StripRing   float32 = 2   // 当前那格外面那一圈
+	ArrowReach  float32 = 120 // 鼠标离左右边多近，箭头才出来
+	PictureEdge float32 = 2   // 图片的圆角
+)
+
+// 画廊的手势：竖向不超过横向的这么多算横滑（照 mygo 的 swipe.go），松手时按系统滚动的减速率投射落点。
+const (
+	SwipeSlope float32 = 0.5
+	Throw      float64 = 0.998
+)
+
+// 画廊的控件自己藏：鼠标停多久开始淡、淡出多久、动一下再出来多快。初值照 Telegram，要试了再定。
+const (
+	ControlsRest = 1100 * time.Millisecond
+	ControlsOut  = 600 * time.Millisecond
+	ControlsIn   = 200 * time.Millisecond
+)
+
+// 有透明像素的图片下面铺的棋盘格：一格多大，浅的一套是白和 #ccc，菜单里能换成深的一套。
+var (
+	Checker            = s.Hex("#ffffff")
+	CheckerSquare      = s.Hex("#cccccc")
+	CheckerNight       = s.Hex("#3a3a3a")
+	CheckerNightSquare = s.Hex("#2c2c2c")
+)
+
+const CheckerCell float32 = 4
+
+// 画廊里缩放图片：最大到适配的几倍，⌘+ ⌘- 一下几倍，双击放到几倍，鼠标滚轮一格几倍，
+// 捏过头时还肯跟手的比例（之后弹回来）。
+const (
+	ZoomMost   float32 = 8
+	ZoomStep   float32 = 1.5
+	ZoomDouble float32 = 2
+	ZoomWheel  float32 = 1.25
+	ZoomGive   float32 = 0.5
+)
+
+// LargestPicture 是一张图单边最多解多少像素就整张上屏（Metal 纹理的上限），再大就缩到这么大。
+const LargestPicture = 16384
+
+// 画廊的加载：舞台最多等第一张静图多久再淡入（等到了就一起进来，图不会后蹦出来），
+// 真内容到位后静图再留多久才淡掉，多久还没出东西才转圈。
+const (
+	OpenWait    = 250 * time.Millisecond
+	StillHold   = 300 * time.Millisecond
+	SpinnerWait = 400 * time.Millisecond
+)
+
+// 画廊里我们自己画的文件（Markdown、文字和代码、表格、压缩包）铺在一张纸上，纸跟着外观走。
+var (
+	Leaf     = pair("#ffffff", "#1e1e1e")
+	LeafEdge = pair("#d4d4d4", "#000000")
+)
+
+// 画廊里读文件的排法：正文栏宽多少个字（汉字多的按汉字，否则按字母，单位是正文字号），
+// 纸里四周留多少，表格一格最窄最宽、行号那一列多宽。
+const (
+	ReadCJK    float32 = 66
+	ReadLatin  float32 = 40 // 80 个字母大约 40 个字号宽
+	SheetPad   float32 = 32
+	CellLeast  float32 = 64
+	CellMost   float32 = 320
+	RowNumbers float32 = 56
+	CharWidth  float32 = 8   // 量列宽时一个字母大约多宽
+	FileIcon   float32 = 96  // 认不出的文件，卡片上的系统图标
+	SoundCard  float32 = 420 // 声音那张卡最宽多少
+)
+
+// PDF 的排法：宽度铺满画框，最多放到原大的几倍。多页时页和页之间隔多少，
+// 在文件里找字的那条框多宽。
+const (
+	PDFMost  float32 = 1.25
+	PageGap  float32 = 9
+	FindWide float32 = 320
+)
+
+// 别的程序还在写的文件：改过不到 WriteFresh 又读不出来的算正在写，隔 WriteLook 再看一次。
+const (
+	WriteFresh = 2 * time.Second
+	WriteLook  = 500 * time.Millisecond
+)
+
+// 缩略图总览一格多宽，简介那块多宽、左边那一列字多宽。
+const (
+	GridCell  float32 = 120
+	InfoWide  float32 = 280
+	InfoLabel float32 = 64
+)
+
+// PlayLook 是放着的视频和声音多久看一次放到哪了。
+const PlayLook = 250 * time.Millisecond
+
+// 画廊最多读一个文件的多少：再大就只读前面，并写明。
+const (
+	MarkdownMost = 512 << 10
+	TextMost     = 8 << 20
+	TableMost    = 100000 // 行
+	ArchiveMost  = 50000  // 项
+)

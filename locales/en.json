@@ -419,6 +419,10 @@
   "@menuView": {
     "description": "Menu title. The standard View menu."
   },
+  "menuGallery": "Preview",
+  "@menuGallery": {
+    "description": "Menu of the file viewer, in the menu bar only while it is open."
+  },
   "menuGo": "Go",
   "@menuGo": {
     "description": "Menu title. The standard Go menu, as in Finder."
@@ -5690,6 +5694,190 @@
       }
     }
   },
+  "galleryPrevious": "Previous",
+  "@galleryPrevious": {
+    "description": "Button at the left edge of the file viewer that goes to the file before."
+  },
+  "galleryNext": "Next",
+  "@galleryNext": {
+    "description": "Button at the right edge of the file viewer that goes to the file after."
+  },
+  "galleryClose": "Close",
+  "@galleryClose": {
+    "description": "Button in the bar of the file viewer that closes it."
+  },
+  "galleryCount": "{at} of {count}",
+  "@galleryCount": {
+    "description": "Which file of how many the viewer shows, beside its thumbnails.",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryAbout": "{size} · {time}",
+  "@galleryAbout": {
+    "description": "Under the name of the file in the viewer: how large it is, and when it last changed.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryTurned": "{name}, {at} of {count}",
+  "@galleryTurned": {
+    "description": "VoiceOver says it as the viewer turns to a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryCantOpenDetail": "Try its default app, or find it in Finder",
+  "@galleryCantOpenDetail": {
+    "description": "Under “can’t be opened” in the viewer, above the two ways out."
+  },
+  "menuGalleryPrevious": "Previous File",
+  "@menuGalleryPrevious": {
+    "description": "Menu item of the file viewer."
+  },
+  "menuGalleryNext": "Next File",
+  "@menuGalleryNext": {
+    "description": "Menu item of the file viewer."
+  },
+  "menuGalleryClose": "Close Preview",
+  "@menuGalleryClose": {
+    "description": "Menu item that closes the file viewer."
+  },
+  "menuShowStrip": "Show Thumbnails",
+  "@menuShowStrip": {
+    "description": "Menu item of the file viewer: the row of thumbnails at the bottom."
+  },
+  "menuHideStrip": "Hide Thumbnails",
+  "@menuHideStrip": {
+    "description": "Menu item of the file viewer: the row of thumbnails at the bottom."
+  },
+  "menuZoomIn": "Zoom In",
+  "@menuZoomIn": {
+    "description": "Menu item of the file viewer, Command-Plus: makes the picture larger."
+  },
+  "menuZoomOut": "Zoom Out",
+  "@menuZoomOut": {
+    "description": "Menu item of the file viewer, Command-Minus: makes the picture smaller."
+  },
+  "menuZoomFit": "Zoom to Fit",
+  "@menuZoomFit": {
+    "description": "Menu item of the file viewer, Command-0: fits the whole picture in the window again."
+  },
+  "menuActualSize": "Actual Size",
+  "@menuActualSize": {
+    "description": "Menu item of the file viewer, Z: shows the picture at 100%, or back at the size before."
+  },
+  "menuDarkChecker": "Dark Checkerboard",
+  "@menuDarkChecker": {
+    "description": "Menu item of the file viewer, checked while the squares under the see-through parts of a picture are dark."
+  },
+  "galleryLoading": "Loading",
+  "@galleryLoading": {
+    "description": "What a screen reader says of the spinner while a file is still coming in the file viewer."
+  },
+  "gallerySoundAbout": "{length} · {kind}",
+  "@gallerySoundAbout": {
+    "description": "Line under the name of a sound in the file viewer: how long it plays, and its format, as MP3.",
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryPlay": "Play",
+  "@galleryPlay": {
+    "description": "Button of the file viewer that plays a video or a sound."
+  },
+  "galleryPause": "Pause",
+  "@galleryPause": {
+    "description": "Button of the file viewer that pauses a video or a sound."
+  },
+  "galleryPlace": "Playback Position",
+  "@galleryPlace": {
+    "description": "Name of the bar a video or a sound plays along in the file viewer, for screen readers."
+  },
+  "menuPlayPause": "Play or Pause",
+  "@menuPlayPause": {
+    "description": "Menu item of the file viewer, Option-Space: plays the video or the sound that shows, or pauses it."
+  },
+  "galleryCut": "The file is long: this shows its first {size}",
+  "@galleryCut": {
+    "description": "Note above a long file in the file viewer, which shows only its start; size is like 512 KB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryFilterRows": "Filter Rows",
+  "@galleryFilterRows": {
+    "description": "Placeholder of the field that keeps only the rows of a table containing what is typed, in the file viewer."
+  },
+  "galleryFilterFiles": "Filter Files",
+  "@galleryFilterFiles": {
+    "description": "Placeholder of the field that keeps only the files of an archive whose names contain what is typed, in the file viewer."
+  },
+  "galleryName": "Name",
+  "@galleryName": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "gallerySize": "Size",
+  "@gallerySize": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "galleryModified": "Date Modified",
+  "@galleryModified": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "galleryKindAbout": "{kind} · {about}",
+  "@galleryKindAbout": {
+    "description": "Line under the name of a file the viewer cannot show: kind is what the system calls it (PDF Document), about its size and time.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "about": {
+        "type": "String"
+      }
+    }
+  },
+  "menuShowSource": "Show Source",
+  "@menuShowSource": {
+    "description": "Menu item of the file viewer, Command-/: shows the text a Markdown file is written in."
+  },
+  "menuShowRendered": "Show Formatted",
+  "@menuShowRendered": {
+    "description": "Menu item of the file viewer, Command-/: shows a Markdown file formatted again, after its source."
+  },
+  "menuWrapLines": "Wrap Lines",
+  "@menuWrapLines": {
+    "description": "Menu item of the file viewer, checked while long lines of a text file wrap."
+  },
+  "menuFindInFile": "Find in File…",
+  "@menuFindInFile": {
+    "description": "Menu item of the file viewer, Command-F: finds within the file that shows, or filters a table's rows."
+  },
   "memorySearch": "Search Memory",
   "@memorySearch": {
     "description": "Placeholder."
@@ -7432,5 +7620,62 @@
         "type": "String"
       }
     }
+  },
+  "galleryPage": "Page {at} of {count}",
+  "@galleryPage": {
+    "description": "Which page of how many shows, above the thumbnails, as a PDF scrolls in the viewer.",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryFindInFile": "Find in File",
+  "@galleryFindInFile": {
+    "description": "Placeholder of the field that finds text in the PDF the viewer shows."
+  },
+  "galleryNotFound": "Not Found",
+  "@galleryNotFound": {
+    "description": "Beside the field that finds text in a PDF, when nothing matched."
+  },
+  "galleryAboutWriting": "{size} · Being Written",
+  "@galleryAboutWriting": {
+    "description": "Line under the file's name in the viewer while another program still writes the file: size is how large it is now.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryInfoKind": "Kind",
+  "@galleryInfoKind": {
+    "description": "In the viewer's info about a file: what kind of file it is."
+  },
+  "galleryInfoPixels": "Dimensions",
+  "@galleryInfoPixels": {
+    "description": "In the viewer's info about a picture: its width by height in pixels."
+  },
+  "galleryInfoPages": "Pages",
+  "@galleryInfoPages": {
+    "description": "In the viewer's info about a PDF: how many pages it has."
+  },
+  "galleryInfoLength": "Duration",
+  "@galleryInfoLength": {
+    "description": "In the viewer's info about a video: how long it plays."
+  },
+  "galleryViewPage": "View Page",
+  "@galleryViewPage": {
+    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  },
+  "menuOverview": "Contact Sheet",
+  "@menuOverview": {
+    "description": "View menu item while the file viewer is open: shows all its files as a grid of thumbnails, as Preview's Contact Sheet."
+  },
+  "menuGalleryInfo": "Get Info",
+  "@menuGalleryInfo": {
+    "description": "Menu item while the file viewer is open: shows the info of the file it shows."
   }
 }

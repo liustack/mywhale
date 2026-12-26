@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"fmt"
 	"strings"
 	"time"
 	"unicode"
@@ -137,6 +138,15 @@ func Span(d time.Duration) string {
 		return locales.SpanHours(h)
 	}
 	return locales.SpanHoursMinutes(h, m)
+}
+
+// Clip 是放到哪、一共多长，照播放器的写法：1:05，过了一小时 1:02:03。
+func Clip(d time.Duration) string {
+	t := int(max(d, 0) / time.Second)
+	if t >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", t/3600, t/60%60, t%60)
+	}
+	return fmt.Sprintf("%d:%02d", t/60, t%60)
 }
 
 // Bytes 是文件有多大。
