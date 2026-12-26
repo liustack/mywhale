@@ -131,3 +131,15 @@ func TestTheHelpMenuOpensTheCredits(t *testing.T) {
 		}
 	}
 }
+
+// 没有画廊的窗口，菜单栏上没有「预览」，也不留一个藏着的。
+func TestMenuHasNoGalleryWithoutAGallery(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	win := app.NewWindow(world.Services(), app.Saved{})
+	menu := win.Menu(func(do func()) { do() })
+	for _, it := range menu.Items() {
+		if it.Label == "预览" || it.Label == "Preview" {
+			t.Fatalf("没有画廊，菜单栏上却有「%s」（hidden=%v）", it.Label, it.Hidden)
+		}
+	}
+}
