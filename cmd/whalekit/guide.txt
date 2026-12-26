@@ -1,0 +1,15 @@
+mywhale: commands for you, the whale, ready to use and tested, so there is no script to write for this. They run on this computer, use no network, ask nobody, and write only into your working folder.
+
+mywhale page guide
+    Read this before you make a web page with 3D, pictures, fonts, data or more than one file: which libraries come along, examples that work, what goes wrong most.
+mywhale page build <page.html> <finished.html>
+    Puts a page and everything it uses into one .html file for the user: libraries, pictures, fonts, styles, scripts.
+    mywhale page build globe.html out/globe.html
+
+A page that uses no library and no other file needs no build. Write it as one .html file, look at it with page_check, hand it over.
+
+Good to know
+  - <command> --help says how one is used, mywhale --version which version this is.
+  - It ends with 0 when it is done. 10 means it is not done or something is wrong, and what is printed says where and what to do. 2 means it was not called right.
+  - Run a command by itself when it matters whether it worked: a pipe hides how it ended.
+  - A mywhale command is no evidence for a long task. Give the file it made.
