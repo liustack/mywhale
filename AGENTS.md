@@ -98,7 +98,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ### 怎么跑
 
-隔壁目录要有一份打过补丁的 mygo（`go.mod` 指着 `../mygo`）。
+界面框架用我们自己打过补丁的 mygo：`go.mod` 把 `github.com/egoist/mygo` 换成 `github.com/liustack/mygo` 的 `mywhale-patches` 分支上的一个提交，克隆下来就能编。要改 mygo：在隔壁 `../mygo` 的 `mywhale-patches` 上提交，本地 `go work init . ../mygo` 先用着（`go.work` 不入库），推到 `liustack/mygo` 后用 `go mod edit -replace github.com/egoist/mygo=github.com/liustack/mygo@<提交>` 加 `go mod tidy` 换版本。
 
 | 命令 | 得到什么 |
 | --- | --- |
