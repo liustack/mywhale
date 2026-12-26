@@ -74,11 +74,8 @@ func (r Request) Answers() bool { return r.Stuck == nil }
 
 // Label 是一张没定的审批在卡片外面的说法：左栏、胶囊、读屏。
 func (r Request) Label() string {
-	if r.Reached != nil {
-		return locales.ReachedLabel(r.Title)
-	}
-	if r.Stopped != nil || r.Stuck != nil {
-		return r.Title // 没有谁在等你批准，停用了就是停用了
+	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil {
+		return r.Title // 标题已经说清是什么事，没有谁在等你批准
 	}
 	return locales.ApprovalLabel(r.Title)
 }

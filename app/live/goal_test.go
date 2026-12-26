@@ -63,7 +63,7 @@ func TestWhatBecomesOfAGoalIsACard(t *testing.T) {
 		if was == nil || was.Verdict != approvals.Lapsed {
 			t.Errorf("回了一句，卡住的卡片是 %+v", was)
 		}
-		if reached == nil || reached.Title != "它说做成了：把 1.4 发出去" || reached.Label() != "等你定：它说做成了：把 1.4 发出去" || reached.Reached.Outside {
+		if reached == nil || reached.Title != "它说做成了：把 1.4 发出去" || reached.Label() != "它说做成了：把 1.4 发出去" || reached.Reached.Outside {
 			t.Errorf("说做成了的卡片是 %+v", reached)
 		}
 	})

@@ -3743,15 +3743,6 @@
       }
     }
   },
-  "reachedLabel": "Waiting for you: {what}",
-  "@reachedLabel": {
-    "description": "VoiceOver name of the card where a whale says its goal is done, and its line in the list of whales. what is reachedTitle.",
-    "placeholders": {
-      "what": {
-        "type": "String"
-      }
-    }
-  },
   "reachedNothingToCheck": "Nothing the app could check",
   "@reachedNothingToCheck": {
     "description": "On the card where a whale says its goal is done, when it gave no proof."

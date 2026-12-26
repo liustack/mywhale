@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -36,5 +37,22 @@ func TestANarrowCapsuleSaysWhatKindOfThingWaits(t *testing.T) {
 				t.Errorf("胶囊里应当写「%s」：%q", c.want, d.Texts())
 			}
 		})
+	}
+}
+
+// 说做成了的那件，左栏、胶囊和读屏都只说一遍它是什么，前面不再叠一句「等你定」。
+func TestASaidDoneIsNamedOnce(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Tokyo)
+	d.world.ClaimDone(fake.Tokyo, "都订好了", false)
+	d.Advance(time.Second)
+	for _, a := range d.AccessAll() {
+		if strings.Contains(a.Name, "等你定") {
+			t.Errorf("叠了两句：%q", a.Name)
+		}
+	}
+	for _, s := range d.Texts() {
+		if strings.Contains(s, "等你定") {
+			t.Errorf("叠了两句：%q", s)
+		}
 	}
 }

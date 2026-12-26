@@ -10749,24 +10749,6 @@ func (msgs Messages) ReachedTitle(goal string) string {
 	return Catalog.Format(msgs.locale, "reachedTitle", map[string]any{"goal": goal})
 }
 
-// ReachedLabel says "Waiting for you: {what}"
-// in the language the app shows.
-//
-// VoiceOver name of the card where a whale says its goal is done, and its
-// line in the list of whales. what is reachedTitle.
-func ReachedLabel(what string) string {
-	return Catalog.Say("reachedLabel", map[string]any{"what": what})
-}
-
-// ReachedLabel says "Waiting for you: {what}"
-// in the language of msgs.
-//
-// VoiceOver name of the card where a whale says its goal is done, and its
-// line in the list of whales. what is reachedTitle.
-func (msgs Messages) ReachedLabel(what string) string {
-	return Catalog.Format(msgs.locale, "reachedLabel", map[string]any{"what": what})
-}
-
 // ReachedNothingToCheck says "Nothing the app could check"
 // in the language the app shows.
 //
