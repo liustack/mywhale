@@ -46,7 +46,7 @@ This is an experiment, and it is not affiliated with DeepSeek.
 
 ## Where it stands
 
-The groundwork is written and tested: memory, chat history, background tasks, routines, approvals and keeping track of spending. The interface and the part that ties everything together are still being built, so the source doesn't produce a usable app yet.
+The groundwork is written and tested: memory, chat history, background tasks, routines, approvals and keeping track of spending. The app builds and runs from source today, and the whole of it works: the chat, the whales, artifacts, the page viewer, the commands. What is left is the last mile to a release: signing and notarizing a build you can download, not the app itself.
 
 To hear when it does, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when there is a version. The [roadmap](docs/internals/roadmap.md) lists each stage and how far it has got.
 
