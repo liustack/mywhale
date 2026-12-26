@@ -351,13 +351,13 @@ func TestRealKitLooksAtPages(t *testing.T) {
 	}
 	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小绿", Duty: "回答要短，照用户说的做", Folders: []string{dir}})
 	p.must(err)
-	s = p.after(p.say(w.ID, fmt.Sprintf("把 %s 这个页面里的标题改成红色", old)))
+	s = p.after(p.say(w.ID, fmt.Sprintf("给 %s 这个页面的标题下面加一个每秒走一下的时钟", old)))
 	after, err := os.ReadFile(old)
 	p.must(err)
 	back := pagesOf(w.ID)
 	t.Logf("loaded %s, called %s, handed over %v, said:\n%s\nthe page:\n%s", list(s.loaded), list(s.called), back, s.said, after)
-	if !strings.Contains(string(after), "今日菜单") || strings.Contains(string(after), "#222") {
-		t.Error("the heading was not changed")
+	if !strings.Contains(string(after), "今日菜单") || !strings.Contains(string(after), "<script") {
+		t.Error("the page got no clock, or lost its heading")
 	}
 	for _, path := range back {
 		if l, ok, err := p.PageLook(p.ctx, w.ID, path); err != nil || !ok || l.State != engine.PageGood {
