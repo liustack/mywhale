@@ -16,11 +16,36 @@ type Matter struct {
 	Back bool
 	// Backed 是你已经把这一回改回去了，那一行只是历史。
 	Backed bool
+	// Kind 和 DoneWhen 是这一回写下的目标怎么算数，没写的空着。Keep 是目标一直守着，
+	// 「怎么算成」那句换个说法。
+	Kind     Kind
+	DoneWhen string
+	Keep     bool
 }
 
-// Words 是对话里那一行的两排字，底下一排可以没有。
+// Counts 是那一行底下写怎么算数的几句，这一回没写的没有。
+func (m Matter) Counts() (out []string) {
+	if m.Kind != Unknown {
+		out = append(out, locales.OneThingCounts(m.Kind.Name()))
+	}
+	if m.DoneWhen != "" {
+		k := m.Kind
+		if m.Keep {
+			k = Kept
+		}
+		out = append(out, doneWhen(k, m.DoneWhen))
+	}
+	return out
+}
+
+// Words 是对话里那一行的两排字，底下一排可以没有。只写了怎么算数的，上面一排是那一句。
 func (m Matter) Words() (top, under string) {
 	switch {
+	case m.Name == "" && m.Duty == "":
+		if counts := m.Counts(); len(counts) > 0 {
+			return counts[0], ""
+		}
+		return "", ""
 	case m.Name == "":
 		return locales.OneThingLooksAfter(m.Duty), ""
 	case m.Again:
@@ -72,6 +97,13 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 	under := func() string { _, u := now().Words(); return u }
 	said := func() {
 		ui.Show(func() bool { return under() != "" }, func() { kit.Plainly(under) })
+		counts := was.Counts()
+		if was.Name == "" && was.Duty == "" && len(counts) > 0 {
+			counts = counts[1:] // 第一句在上面一排
+		}
+		for _, c := range counts {
+			kit.Plainly(c)
+		}
 	}
 	column := s.Of(s.Align(s.Center), s.Gap(theme.Hair), s.MaxWidth(s.Percent(theme.BubbleShare)))
 	box := ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}))

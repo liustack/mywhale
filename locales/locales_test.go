@@ -155,3 +155,16 @@ func TestGeneratedCodeIsCurrent(t *testing.T) {
 		t.Errorf("跑 make generate：%v\n%s", err, out)
 	}
 }
+
+// 目标不是考核：界面上哪一种语言都不出现打分、打卡、完成率一类的字眼。
+func TestNoWordsOfScoring(t *testing.T) {
+	words := regexp.MustCompile(`(?i)\b(KPI|OKR|completion rate|streak|check-in|score)\b|完成率|打卡|考核|进度条|绩效`)
+	for _, tag := range append(others(t), source) {
+		says, _ := catalog(t, tag)
+		for _, key := range slices.Sorted(maps.Keys(says)) {
+			if w := words.FindString(says[key]); w != "" {
+				t.Errorf("%s 的 %s 说「%s」：%q", tag, key, w, says[key])
+			}
+		}
+	}
+}

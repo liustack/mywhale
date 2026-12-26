@@ -147,6 +147,23 @@ func (w *World) TakeOn(id int64, name, duty string) {
 	w.changed()
 }
 
+// Counts 是鲸鱼自己补上目标怎么算数，对话里一行。
+func (w *World) Counts(id int64, kind whales.Kind, doneWhen string) {
+	w.mu.Lock()
+	k := w.whale(id)
+	m := whales.Matter{Back: true, Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
+	if kind == k.Kind {
+		m.Kind = whales.Unknown
+	}
+	k.Kind, k.DoneWhen = kind, doneWhen
+	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
+	e.Text, e.Detail = m.Words()
+	e = w.add(id, e)
+	w.mu.Unlock()
+	w.emit(id, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
+}
+
 // change 是鲸鱼给自己改的一回：改之前和改成的名字、目标。
 type change struct{ wasName, wasDuty, name, duty string }
 

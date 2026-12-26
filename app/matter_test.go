@@ -242,3 +242,36 @@ func TestAChangeCanBeTakenBackFromItsLine(t *testing.T) {
 	}
 	d.tidy(t)
 }
+
+// 鲸鱼补上了目标怎么算数，对话里一行写它补了什么。右栏目标底下收着「怎么算数」，点开是哪一种、怎么算成，
+// 没有数字和进度条。没人说过的，那一段不出现。
+func TestHowAGoalCountsIsShownQuietly(t *testing.T) {
+	d, id := taken(t, setup{})
+	if _, ok := d.starts("怎么算数"); ok {
+		t.Error("没人说过怎么算数，右栏也有那一段")
+	}
+	d.world.Counts(id, whales.Proven, "烤出一个切开有大孔的面包")
+	d.Advance(time.Second)
+	for _, want := range []string{"怎么算数：有证据就算成", "怎么算成：烤出一个切开有大孔的面包"} {
+		if !d.HasText(want) {
+			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
+		}
+	}
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么算数" && a.Role == ui.RoleButton {
+			d.ClickAt(center(a.Bounds))
+		}
+	}
+	d.Advance(time.Second)
+	for _, want := range []string{"有证据就算成", "怎么算成：烤出一个切开有大孔的面包"} {
+		if !d.HasText(want) {
+			t.Errorf("右栏没有「%s」", want)
+		}
+	}
+	for _, no := range []string{"%", "进度"} {
+		if d.HasText(no) {
+			t.Errorf("右栏写着「%s」", no)
+		}
+	}
+	d.tidy(t)
+}

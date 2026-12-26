@@ -334,10 +334,15 @@ type Proposal struct {
 	Message string
 }
 
+// DutyKinds are the kinds of goal there are, see whale.DutyKind.
+var DutyKinds = []string{"evidence", "user_says", "keep"}
+
 // Matter is what a whale writes about itself. Empty fields stay as they are.
 type Matter struct {
 	Name, Duty string
-	Quote      string // of the user asking for it, empty when it is its own idea
+	// Kind is one of DutyKinds, DoneWhen what shows that the goal is done.
+	Kind, DoneWhen string
+	Quote          string // of the user asking for it, empty when it is its own idea
 }
 
 // Self is what came of a Matter.

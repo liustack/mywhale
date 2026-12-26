@@ -124,3 +124,65 @@ func TestChangingAReachedGoalStartsItAgain(t *testing.T) {
 		t.Error("what was chosen while archiving stays after it was undone")
 	}
 }
+
+// How a goal counts is written with it the first time, or after, as long as it
+// is not the user's. The name and the goal stay as they were without the user.
+func TestAWhaleWritesHowItsGoalCounts(t *testing.T) {
+	s, _ := openStore(t)
+	main := newWhale(t, s, "小鲸")
+	w := begin(t, s, "k", "这周五发 1.4")
+	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4"}, noLine)
+	wantErr(t, err, whale.ErrHalf)
+	_, now, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", Kind: whale.DutyEvidence}, noLine)
+	if must(t, err); now.DutyKind != whale.DutyEvidence || now.DoneWhen != "" || now.CountsByUser {
+		t.Errorf("the first time: %+v", now)
+	}
+	// Later, by itself: how it counts, and the same name and goal again.
+	_, now, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", DoneWhen: "tag 打好，安装包在 Releases 上"}, noLine)
+	if must(t, err); now.DutyKind != whale.DutyEvidence || now.DoneWhen != "tag 打好，安装包在 Releases 上" || now.CountsByUser {
+		t.Errorf("filled in later: %+v", now)
+	}
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Duty: "把 1.5 发出去", Kind: whale.DutyUserSays}, noLine)
+	wantErr(t, err, whale.ErrSettled)
+	if got, _ := s.Whale(ctx, w.ID); got.Duty != "把 1.4 发出去" || got.DutyKind != whale.DutyEvidence {
+		t.Errorf("a goal of its own the second time took: %+v", got)
+	}
+	// Once the user set how it counts, only they change it.
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{DutyKind: ptr(whale.DutyUserSays)}))
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Kind: whale.DutyEvidence}, noLine)
+	wantErr(t, err, whale.ErrCountsByUser)
+	_, now, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Kind: whale.DutyEvidence, Asked: true}, noLine)
+	if must(t, err); now.DutyKind != whale.DutyEvidence || now.CountsByUser {
+		t.Errorf("asked by the user: %+v", now)
+	}
+	// No goal, no kind of goal.
+	_, _, _, err = s.TakeOn(ctx, main.ID, whale.Matter{Kind: whale.DutyKeep, Asked: true}, noLine)
+	wantErr(t, err, whale.ErrNoGoal)
+	empty := begin(t, s, "e", "随便聊聊")
+	must(t, s.UpdateWhale(ctx, empty.ID, whale.WhaleUpdate{Duty: ptr("x")}))
+	must(t, s.UpdateWhale(ctx, empty.ID, whale.WhaleUpdate{Duty: ptr("")}))
+	_, _, _, err = s.TakeOn(ctx, empty.ID, whale.Matter{Kind: whale.DutyUserSays}, noLine)
+	wantErr(t, err, whale.ErrNoGoal)
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Kind: "kpi", Asked: true}, noLine)
+	wantErr(t, err, whale.ErrBadDutyKind)
+}
+
+// How it counts goes back as one, and is the user's then.
+func TestHowItCountsIsTakenBack(t *testing.T) {
+	s, _ := openStore(t)
+	newWhale(t, s, "小鲸")
+	w := begin(t, s, "k", "这周五发 1.4")
+	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", Kind: whale.DutyUserSays}, noLine)
+	must(t, err)
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Kind: whale.DutyEvidence, DoneWhen: "tag 打好"}, noLine)
+	must(t, err)
+	line, err := s.Append(ctx, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindSystem, Body: "matter"})
+	must(t, err)
+	c := whale.Change{Duty: "把 1.4 发出去", WasDuty: "把 1.4 发出去", Kind: whale.DutyEvidence, WasKind: whale.DutyUserSays, DoneWhen: "tag 打好"}
+	now, err := s.Revert(ctx, w.ID, line.ID, c, nil)
+	if must(t, err); now.DutyKind != whale.DutyUserSays || now.DoneWhen != "" || !now.CountsByUser || now.DutyByUser {
+		t.Errorf("taken back to %+v", now)
+	}
+	_, err = s.Revert(ctx, w.ID, line.ID, c, nil)
+	wantErr(t, err, whale.ErrMovedOn)
+}

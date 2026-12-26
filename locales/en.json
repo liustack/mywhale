@@ -825,6 +825,26 @@
   "@inspectorJobEdit": {
     "description": "Tooltip on the goal of the whale, in the panel on the right."
   },
+  "goalCounts": "How It Counts",
+  "@goalCounts": {
+    "description": "Folded part of the Goal group in the inspector: what kind of goal it is and what shows it is done."
+  },
+  "goalKindEvidence": "Done when there’s proof",
+  "@goalKindEvidence": {
+    "description": "Kind of goal: it ends once there is proof the app can check."
+  },
+  "goalKindUserSays": "Done when you say so",
+  "@goalKindUserSays": {
+    "description": "Kind of goal: it ends once the user says it is done."
+  },
+  "goalKindKeep": "Ongoing",
+  "@goalKindKeep": {
+    "description": "Kind of goal: it has no end, something is to stay true."
+  },
+  "goalKindNone": "Not set",
+  "@goalKindNone": {
+    "description": "Kind of goal nobody has said."
+  },
   "helloSuggestions": "Suggestions",
   "@helloSuggestions": {
     "description": "VoiceOver name of the three suggestions in an empty chat."
@@ -7132,6 +7152,33 @@
   "oneThingLooksAfter": "Goal: {text}",
   "@oneThingLooksAfter": {
     "description": "In the chat, when what the whale looks after has changed and its name has not.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingCounts": "How it counts: {kind}",
+  "@oneThingCounts": {
+    "description": "In the chat, below the line where a whale wrote down its goal: the kind of goal. kind is one of goalKind….",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingDoneWhen": "Done when: {text}",
+  "@oneThingDoneWhen": {
+    "description": "What shows that the goal is done, in the words of the whale or the user.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingKeptWhen": "Kept when: {text}",
+  "@oneThingKeptWhen": {
+    "description": "What shows that a goal with no end holds.",
     "placeholders": {
       "text": {
         "type": "String"

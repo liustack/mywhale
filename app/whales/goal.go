@@ -1,0 +1,48 @@
+package whales
+
+import "github.com/liustack/mywhale/locales"
+
+// Kind 是目标是哪一种。空的是没人说过。
+type Kind string
+
+const (
+	Proven  Kind = "evidence"  // 有证据就算成
+	YouSay  Kind = "user_says" // 你说成了才算
+	Kept    Kind = "keep"      // 一直守着，没有终点
+	Unknown Kind = ""
+)
+
+// Kinds 是编辑时能挑的，「没定」在最后。
+var Kinds = []Kind{Proven, YouSay, Kept, Unknown}
+
+// Name 是这一种叫什么。
+func (k Kind) Name() string {
+	switch k {
+	case Proven:
+		return locales.GoalKindEvidence()
+	case YouSay:
+		return locales.GoalKindUserSays()
+	case Kept:
+		return locales.GoalKindKeep()
+	}
+	return locales.GoalKindNone()
+}
+
+// doneWhen 是「怎么算成」那一句，一直守着的叫「怎么算守住」。
+func doneWhen(k Kind, text string) string {
+	if k == Kept {
+		return locales.OneThingKeptWhen(text)
+	}
+	return locales.OneThingDoneWhen(text)
+}
+
+// Counts 是右栏「怎么算数」里的几行：哪一种，怎么算成。都没人说过就没有。
+func (k Whale) Counts() (out []string) {
+	if k.Kind != Unknown {
+		out = append(out, k.Kind.Name())
+	}
+	if k.DoneWhen != "" {
+		out = append(out, doneWhen(k.Kind, k.DoneWhen))
+	}
+	return out
+}

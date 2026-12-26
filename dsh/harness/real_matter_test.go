@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -146,10 +147,13 @@ func (o opening) questions() int {
 		if fenced || strings.HasPrefix(line, ">") || strings.HasPrefix(line, "|") {
 			continue
 		}
+		line = links.ReplaceAllString(line, "") // a ? in a link asks nothing
 		n += strings.Count(line, "?") + strings.Count(line, "？")
 	}
 	return n
 }
+
+var links = regexp.MustCompile(`https?://[^\s)\]>]+`)
 
 // copied is the longest run of characters that two texts have in common.
 func copied(a, b string) int {

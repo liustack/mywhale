@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/whale"
 )
 
 // 引擎只给代号、数据和别人的原话，句子都在这里写。
@@ -100,6 +101,16 @@ func settled(m engine.Matter) (out whales.Matter) {
 	}
 	if m.Duty != m.WasDuty {
 		out.Duty = oneLine(m.Duty)
+	}
+	// 头一次写下目标时只说名字和目标，那一回合读过外面的内容才把怎么算数也写出来。
+	if !m.First() || m.Outside {
+		if m.Kind != m.WasKind {
+			out.Kind = whales.Kind(m.Kind)
+		}
+		if m.DoneWhen != m.WasDoneWhen {
+			out.DoneWhen = oneLine(m.DoneWhen)
+		}
+		out.Keep = m.Kind == whale.DutyKeep
 	}
 	return out
 }
