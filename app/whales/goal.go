@@ -55,7 +55,7 @@ func (k Whale) Counts(now time.Time) (out []string) {
 		out = append(out, doneWhen(k.Kind, k.DoneWhen))
 	}
 	if !k.Reached.IsZero() {
-		out = append(out, locales.GoalReachedOn(kit.Day(k.Reached, now)))
+		out = append(out, locales.GoalReachedOn(kit.DayCase(k.Reached, now), kit.Day(k.Reached, now)))
 	}
 	return out
 }

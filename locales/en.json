@@ -833,11 +833,14 @@
   "@inspectorJobEdit": {
     "description": "Tooltip on the goal of the whale, in the panel on the right."
   },
-  "goalReachedOn": "Done on {date}",
+  "goalReachedOn": "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}",
   "@goalReachedOn": {
-    "description": "In the inspector, under How You’ll Know, once the user agreed that the goal is done. date is a day.",
+    "description": "In the inspector, under How You’ll Know, once the user agreed that the goal is done. when picks the case, day is a weekday or a date.",
     "placeholders": {
-      "date": {
+      "when": {
+        "type": "String"
+      },
+      "day": {
         "type": "String"
       }
     }

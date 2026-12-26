@@ -2633,22 +2633,22 @@ func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
 
-// GoalReachedOn says "Done on {date}"
+// GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
 // in the language the app shows.
 //
 // In the inspector, under How You’ll Know, once the user agreed that the
-// goal is done. date is a day.
-func GoalReachedOn(date string) string {
-	return Catalog.Say("goalReachedOn", map[string]any{"date": date})
+// goal is done. when picks the case, day is a weekday or a date.
+func GoalReachedOn(when string, day string) string {
+	return Catalog.Say("goalReachedOn", map[string]any{"when": when, "day": day})
 }
 
-// GoalReachedOn says "Done on {date}"
+// GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
 // in the language of msgs.
 //
 // In the inspector, under How You’ll Know, once the user agreed that the
-// goal is done. date is a day.
-func (msgs Messages) GoalReachedOn(date string) string {
-	return Catalog.Format(msgs.locale, "goalReachedOn", map[string]any{"date": date})
+// goal is done. when picks the case, day is a weekday or a date.
+func (msgs Messages) GoalReachedOn(when string, day string) string {
+	return Catalog.Format(msgs.locale, "goalReachedOn", map[string]any{"when": when, "day": day})
 }
 
 // GoalCounts says "How You’ll Know"
