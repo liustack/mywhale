@@ -24,8 +24,10 @@ var (
 	Canvas  = pair("#ffffff", "#1e1e1e") // 对话的底，textBackgroundColor
 	Sidebar = pair("#ededed", "#282828") // 左栏。系统的侧栏垫的是窗口自己的底，不透桌面，量出来就是这两个数
 	Well    = pair("#ffffff", "#171717") // 打字的地方，深色里比纸面陷下去一点
-	Group   = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
-	Raised  = pair("#ffffff", "#2a2a2a") // 浮层
+	// ComposerFill 是对话底下输入区那条药丸的底。它没有边，浅色里不能和纸面一样白，深色和 Well 一样陷下去一点。
+	ComposerFill = s.HighContrast(pair("#f0f0f0", "#171717"), pair("#dcdcdc", "#000000"))
+	Group        = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
+	Raised       = pair("#ffffff", "#2a2a2a") // 浮层
 )
 
 // SidebarBehind 是窗口退到后面时左栏的底。
@@ -44,7 +46,6 @@ var (
 	Held      = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
 	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
-	Rim       = s.HighContrast(ink(0.16, 0.18), ink(0.50, 0.50))   // 输入区的边
 	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26))   // 关着的开关
 	Rested    = ink(0.12, 0.12)                                    // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
 	Flat      = s.LightDark(s.RGBA(0, 0, 0, 0.055), s.Transparent) // 窗口退到后面时，垫在玻璃按钮里。深色的玻璃本来就是那个灰
@@ -208,11 +209,11 @@ const (
 	InsetRegular  float32 = 12
 	InsetSmall    float32 = 10
 
-	SegmentInset float32 = 12 // 分段里的字离这一段的边
-	SegmentRule  float32 = 5  // 分段之间的竖线离上下边
-	Composer     float32 = 36
-	ComposerPad  float32 = 4                                         // 输入区里的按钮离边
-	ComposerText float32 = Lead - 1 - ComposerPad - HeightLarge - XS // 光标前面再让多少，字和卡片标题在一条线上
+	SegmentInset float32 = 12                                    // 分段里的字离这一段的边
+	SegmentRule  float32 = 5                                     // 分段之间的竖线离上下边
+	Composer     float32 = 44                                    // 输入区一行字时的高，和卡片标题行一样
+	ComposerPad  float32 = SM                                    // 输入区里的按钮离边
+	ComposerText float32 = Lead - ComposerPad - HeightLarge - XS // 光标前面再让多少，字和卡片标题在一条线上
 	StopSquare   float32 = 10
 	Ring         float32 = 16 // 进度圈
 	ToggleWidth  float32 = 36
