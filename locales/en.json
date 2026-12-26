@@ -7491,7 +7491,7 @@
       }
     }
   },
-  "goalReachedStepDid": "{count, plural, one {Said it’s done # time} other {Said it’s done # times}}",
+  "goalReachedStepDid": "{count, plural, one {Said it’s done} other {Said it’s done # times}}",
   "@goalReachedStepDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -7513,7 +7513,7 @@
       }
     }
   },
-  "goalStuckStepDid": "{count, plural, one {Said where it’s stuck # time} other {Said where it’s stuck # times}}",
+  "goalStuckStepDid": "{count, plural, one {Said where it’s stuck} other {Said where it’s stuck # times}}",
   "@goalStuckStepDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -7535,7 +7535,7 @@
       }
     }
   },
-  "goalMissedStepDid": "{count, plural, one {Said what slipped # time} other {Said what slipped # times}}",
+  "goalMissedStepDid": "{count, plural, one {Said what slipped} other {Said what slipped # times}}",
   "@goalMissedStepDid": {
     "description": "Sums up.",
     "placeholders": {

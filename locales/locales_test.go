@@ -178,3 +178,13 @@ func TestOneWordForABackgroundTask(t *testing.T) {
 		}
 	}
 }
+
+// 只做过一次的一步不写「1 time」：英文的单数那一支不带数。
+func TestOneStepIsNotCounted(t *testing.T) {
+	says, _ := catalog(t, source)
+	for _, key := range slices.Sorted(maps.Keys(says)) {
+		if strings.HasSuffix(key, "StepDid") && strings.Contains(says[key], "# time}") {
+			t.Errorf("%s 一次也带数：%q", key, says[key])
+		}
+	}
+}

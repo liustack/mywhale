@@ -21483,7 +21483,7 @@ func (msgs Messages) GoalReachedStepNow(what string) string {
 	return Catalog.Format(msgs.locale, "goalReachedStepNow", map[string]any{"what": what})
 }
 
-// GoalReachedStepDid says "{count, plural, one {Said it’s done # time} other {Said it’s done # times}}"
+// GoalReachedStepDid says "{count, plural, one {Said it’s done} other {Said it’s done # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -21491,7 +21491,7 @@ func GoalReachedStepDid(count int) string {
 	return Catalog.Say("goalReachedStepDid", map[string]any{"count": count})
 }
 
-// GoalReachedStepDid says "{count, plural, one {Said it’s done # time} other {Said it’s done # times}}"
+// GoalReachedStepDid says "{count, plural, one {Said it’s done} other {Said it’s done # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -21533,7 +21533,7 @@ func (msgs Messages) GoalStuckStepNow(what string) string {
 	return Catalog.Format(msgs.locale, "goalStuckStepNow", map[string]any{"what": what})
 }
 
-// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck # time} other {Said where it’s stuck # times}}"
+// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck} other {Said where it’s stuck # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -21541,7 +21541,7 @@ func GoalStuckStepDid(count int) string {
 	return Catalog.Say("goalStuckStepDid", map[string]any{"count": count})
 }
 
-// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck # time} other {Said where it’s stuck # times}}"
+// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck} other {Said where it’s stuck # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -21583,7 +21583,7 @@ func (msgs Messages) GoalMissedStepNow(what string) string {
 	return Catalog.Format(msgs.locale, "goalMissedStepNow", map[string]any{"what": what})
 }
 
-// GoalMissedStepDid says "{count, plural, one {Said what slipped # time} other {Said what slipped # times}}"
+// GoalMissedStepDid says "{count, plural, one {Said what slipped} other {Said what slipped # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -21591,7 +21591,7 @@ func GoalMissedStepDid(count int) string {
 	return Catalog.Say("goalMissedStepDid", map[string]any{"count": count})
 }
 
-// GoalMissedStepDid says "{count, plural, one {Said what slipped # time} other {Said what slipped # times}}"
+// GoalMissedStepDid says "{count, plural, one {Said what slipped} other {Said what slipped # times}}"
 // in the language of msgs.
 //
 // Sums up.
