@@ -40,6 +40,7 @@ import (
 //	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
 //	other forms marked  15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1350     6
 //	aliases             15/15   3/7   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1335     6
+//	also said other ways 15/15 15/17  13/13   7/12   5/11  21/21  12/12  14/14  15/15  1346     3
 //
 // A memory has the aliases a whale would give it when it saves it, written from
 // the memory alone, and a third of the others have some too, of what other
@@ -50,6 +51,14 @@ import (
 // put first, that one falls out of the first 3. A word in an alias counting as
 // much as one in the text (Weights 1, 1) got 4.6/7.4 on average of 8 seeds
 // against 3.5/6.9, and the same for everything else.
+//
+// Each question also has up to 3 other ways of saying what it searches for
+// (also), written from the question alone. Those reach what was said too: 15/17
+// of other words, and of the 8 seeds 15.4/16.4 against 3.5/6.9 without them,
+// with what the user changed their mind about 4.5/11.5 against 2.2/9.2 and by
+// date 4.0/11.1 against 2.4/4.9. A row found by more than one counts once and
+// its scores add up (merge.go): counted once for each, or by its best only,
+// other words get 13 within 3.
 //
 // Other forms of a word come after the word as it was typed (db.Level).
 // Without that settings.json comes before what has the word setting itself, and
@@ -71,12 +80,15 @@ import (
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
-	"same words": {15, 15}, "other words": {3, 7}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
-	"exact": {21, 21}, "buried": {10, 10}, "inflected": {14, 14}, neverSaid: {15, 15},
+	"same words": {15, 15}, "other words": {15, 17}, "next to it": {13, 13}, changed: {7, 12}, byDate: {5, 11},
+	"exact": {21, 21}, "buried": {12, 12}, "inflected": {14, 14}, neverSaid: {15, 15},
 }
 
 type recallQuestion struct {
 	ID, Kind, Tool, Ask, Search, From, To string
+	// Also are other ways a whale would say what it searches for, written from
+	// the question alone.
+	Also []string
 	// Rival has the same stem as what is searched, and is something else.
 	Rival string
 }
@@ -429,6 +441,9 @@ func recall(t *testing.T, seed uint64) recallScore {
 			w.Dsh.Play(id, func(turn *enginetest.Turn) {
 				for i, limit := range []int{3, 0} {
 					a := args{"query": q.Search}
+					if len(q.Also) > 0 {
+						a["also"] = q.Also
+					}
 					if limit != 0 {
 						a["limit"] = limit
 					}
