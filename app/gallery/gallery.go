@@ -26,7 +26,10 @@ type Options struct {
 	Forward func(event uintptr) bool
 	// Open opens a file in its default app, Reveal shows it in Finder.
 	Open, Reveal func(path string) error
-	Trial        Trial
+	// Web opens a web page in the app's viewer of it, as the gallery
+	// closes; nil where the app has none.
+	Web   func(path string)
+	Trial Trial
 }
 
 // Viewer lays the gallery over a window, and takes it away again.
@@ -34,6 +37,7 @@ type Viewer struct {
 	o    Options
 	now  *ui.Signal[*sitting]
 	dark *ui.Signal[bool] // the squares under a see-through picture are dark, from one time to the next
+	kept map[string]any   // where one was in each file, as long as the app runs (Keeper)
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -41,7 +45,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Kinds == nil {
 		o.Kinds = System
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false)}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.
@@ -269,10 +273,15 @@ type sitting struct {
 	pageAt    *ui.Signal[[2]int]
 	pageShown *ui.Animated
 	pageRest  func()
-	over      *ui.Signal[int]
-	near      *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
-	pointer   ui.Point        // where it was last
-	way       int             // the way it turned last: 1 on, -1 back
+	// grid tells the overview of all the files shows, info the info of the
+	// one that shows; names are what the system calls their kinds.
+	grid, info *ui.Signal[bool]
+	names      map[int]*ui.Signal[string]
+	focus      int // the controls that have the keyboard: they stay
+	over       *ui.Signal[int]
+	near       *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
+	pointer    ui.Point        // where it was last
+	way        int             // the way it turned last: 1 on, -1 back
 
 	g     gesture
 	pages map[int]*leaf
@@ -298,9 +307,10 @@ type leaf struct {
 	failed *ui.Signal[error]
 	live   *ui.Signal[Live]
 	drawn  *ui.Signal[Page] // what a kind of ours read
-	// finding tells the bar that finds in a view of the system's is out.
-	finding *ui.Signal[bool]
-	z       *zoom // a picture's, made as its page is laid out
+	// finding tells the bar that finds in a view of the system's is out,
+	// writing that another program writes the file still.
+	finding, writing *ui.Signal[bool]
+	z                *zoom // a picture's, made as its page is laid out
 	// cover is how much the still shows over the view of the system's that
 	// came under it, made as its page is laid out.
 	cover *ui.Animated
@@ -336,6 +346,7 @@ func (sit *sitting) begin() {
 	sit.near = ui.NewSignal(0)
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
+	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
 	sit.way = 1
 	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[*ui.Bitmap]{}, map[string]*views{}
 	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
@@ -451,7 +462,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 	if l := sit.pages[i]; l != nil {
 		return l
 	}
-	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil), finding: ui.NewSignal(false)}
+	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil), finding: ui.NewSignal(false), writing: ui.NewSignal(false)}
 	sit.pages[i] = l
 	return l
 }
@@ -511,9 +522,14 @@ func (sit *sitting) read(l *leaf, page Page, err error) {
 	if sit.gone || sit.pages[l.i] != l {
 		return
 	}
-	if err != nil {
+	switch {
+	case err != nil && writing(err, sit.paths[l.i]):
+		sit.unwritten(l) // what showed of it stays
+	case err != nil:
 		l.failed.Set(err)
-	} else {
+	default:
+		l.writing.Set(false)
+		sit.back(l, page)
 		l.drawn.Set(page)
 	}
 	sit.trace("read %d", l.i)
@@ -535,6 +551,13 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 	if sit.gone || sit.pages[l.i] != l {
 		return
 	}
+	if err != nil && writing(err, sit.paths[l.i]) {
+		sit.unwritten(l) // what showed of it stays
+		if l.i == sit.start {
+			sit.lightUp()
+		}
+		return
+	}
 	if err != nil {
 		l.failed.Set(err)
 		if l.i == sit.start {
@@ -542,6 +565,7 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 		}
 		return
 	}
+	l.writing.Set(false)
 	l.size.Set(m)
 	sit.trace("measured %d %gx%g", l.i, m.W, m.H)
 	if l.i == sit.start && l.kind.Still == nil {
@@ -608,9 +632,14 @@ func (sit *sitting) wake(l *leaf) {
 	}
 	if err := view.Show(sit.paths[l.i]); err != nil {
 		p.give(view)
+		if writing(err, sit.paths[l.i]) {
+			sit.unwritten(l)
+			return
+		}
 		l.failed.Set(err)
 		return
 	}
+	sit.back(l, view)
 	l.live.Set(view)
 	sit.trace("wake %d (%s)", l.i, l.kind.Name)
 }
@@ -618,12 +647,14 @@ func (sit *sitting) wake(l *leaf) {
 // sleep gives the view of a file that is no longer near back.
 func (sit *sitting) sleep(l *leaf) {
 	if view := l.live.Peek(); view != nil {
+		sit.keepDown(l)
 		l.live.Set(nil)
 		sit.pools[l.kind.Name].give(view)
 	}
 }
 
 func (sit *sitting) drop(l *leaf) {
+	sit.keepDown(l)
 	sit.sleep(l)
 	l.still.Set(nil)
 	l.drawn.Set(nil)
@@ -701,6 +732,12 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		return true
 	case k.Mods == ui.Cmd && k.Key == ui.KeyF:
 		return sit.v.Search()
+	case k.Mods == ui.Alt|ui.Cmd && k.Key == ui.Key6:
+		sit.grid.Set(!sit.grid.Peek())
+		return true
+	case k.Mods == ui.Cmd && k.Key == ui.KeyI:
+		sit.info.Set(!sit.info.Peek())
+		return true
 	case k.Mods == ui.Cmd && (k.Key == ui.KeyEqual || k.Key == ui.KeyMinus || k.Key == ui.Key0):
 		by := map[ui.Key]int{ui.KeyEqual: 1, ui.KeyMinus: -1, ui.Key0: 0}[k.Key]
 		return sit.zoomBy(by)
@@ -708,8 +745,13 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		return false
 	}
 	switch k.Key {
-	case ui.KeyEscape, ui.KeySpace:
-		if !k.Repeat { // the Space that opened it may still be down
+	case ui.KeyEscape, ui.KeySpace, ui.KeyEnter:
+		switch {
+		case sit.grid.Peek(): // the overview goes first, back to the file that shows
+			sit.grid.Set(false)
+		case k.Key == ui.KeyEnter:
+			return false
+		case !k.Repeat: // the Space that opened it may still be down
 			sit.leave()
 		}
 	case ui.KeyLeft:

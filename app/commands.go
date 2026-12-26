@@ -220,6 +220,8 @@ func (w *Window) galleryMenu() Group {
 		}, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
 		{ID: "gallery-wrap", Icon: "text.word.spacing", Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
 		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
+		{ID: "gallery-overview", Icon: "square.grid.3x3", Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
+		{ID: "gallery-info", Icon: "info.circle", Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo},
 		{},
 		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
 		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},

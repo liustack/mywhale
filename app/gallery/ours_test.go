@@ -17,7 +17,7 @@ func TestTheKindOfAFile(t *testing.T) {
 	for name, want := range map[string]string{
 		"a.png": "picture", "a.HEIC": "picture", "a.pdf": "pdf", "a.md": "markdown", "a.csv": "table", "a.tsv": "table",
 		"a.zip": "archive", "a.go": "text", "a.txt": "text", "a.json": "text", "Makefile": "text", "a.mov": "film", "a.mp4": "film",
-		"a.mp3": "sound", "a.m4a": "sound", "a.docx": "document", "a.numbers": "document", "a.xyz": "unknown", "a": "unknown",
+		"a.mp3": "sound", "a.m4a": "sound", "a.docx": "document", "a.numbers": "document", "a.xyz": "unknown", "a": "unknown", "a.html": "unknown",
 	} {
 		if got := System(name).Name; got != want {
 			t.Errorf("%s is shown as a %s, want a %s", name, got, want)
@@ -54,7 +54,14 @@ func TestReadingFilesOfOurs(t *testing.T) {
 	if got := reading("This is English, all of it."); got != theme.ReadLatin {
 		t.Errorf("English reads %v wide", got)
 	}
-	tp, err := readTable(file(t, "表.csv", "名字,数量,备注\n苹果,3,\"甜, 脆\"\n梨,12,\n桃,\"1,200\",软\n半行"))
+	csv := file(t, "表.csv", "名字,数量,备注\n苹果,3,\"甜, 脆\"\n梨,12,\n桃,\"1,200\",软\n半行")
+	if _, err := readTable(csv); err != errWriting {
+		t.Errorf("a table that just changed, its last row short, read as whole: %v", err)
+	}
+	if err := os.Chtimes(csv, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	tp, err := readTable(csv) // as it was left
 	if err != nil {
 		t.Fatal(err)
 	}

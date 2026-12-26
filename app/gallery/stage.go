@@ -86,6 +86,8 @@ func (sit *sitting) stage() {
 		})
 		sit.controls(look)
 		sit.pageNote()
+		sit.overview(look)
+		sit.infoPanel()
 	})
 	sit.watchDisk()
 	ui.AfterFrame(sit.soon)
@@ -244,7 +246,15 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.card(i, false)
 		case w.drawn != nil:
 			sit.sheet(l, func() {
-				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }})
+				h := Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }}
+				if web := sit.v.o.Web; web != nil {
+					h.Web = func() {
+						path := sit.paths[i]
+						sit.leave()
+						web(path)
+					}
+				}
+				w.drawn.View(h)
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {
@@ -442,18 +452,34 @@ const lookEvery = time.Second
 func (sit *sitting) watchDisk() {
 	c, over := sit.c, false
 	again := func() {}
+	type seen struct {
+		at   int
+		size int64
+		when time.Time
+	}
+	var was seen
 	var look func()
 	look = func() {
 		again()
 		at := sit.at.Peek()
 		path := sit.paths[at]
 		go func() {
-			_, err := os.Stat(path)
+			info, err := os.Stat(path)
 			c.Post(func() {
 				if over || at != sit.at.Peek() {
 					return
 				}
 				sit.missing.Set(errors.Is(err, fs.ErrNotExist))
+				if err == nil {
+					// The file that shows changed: it shows again, what
+					// showed of it staying until the new one is whole.
+					now := seen{at, info.Size(), info.ModTime()}
+					if l := sit.pages[at]; was.at == at && now != was && l != nil && !l.writing.Peek() {
+						sit.trace("changed %d", at)
+						sit.again(l)
+					}
+					was = now
+				}
 				again()
 				again = c.After(lookEvery, look)
 			})

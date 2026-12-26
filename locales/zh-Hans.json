@@ -1218,5 +1218,13 @@
   "oneThingMainStays": "「{name}」不能归档",
   "galleryPage": "第 {at} / {count} 页",
   "galleryFindInFile": "在文件中查找",
-  "galleryNotFound": "没有找到"
+  "galleryNotFound": "没有找到",
+  "galleryAboutWriting": "{size} · 正在写入",
+  "galleryInfoKind": "类型",
+  "galleryInfoPixels": "尺寸",
+  "galleryInfoPages": "页数",
+  "galleryInfoLength": "时长",
+  "galleryViewPage": "查看网页",
+  "menuOverview": "缩略图总览",
+  "menuGalleryInfo": "显示简介"
 }

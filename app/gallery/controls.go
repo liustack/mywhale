@@ -29,7 +29,7 @@ func (sit *sitting) controls(look looks) {
 // held reports whether the controls stay, though the pointer rests: it is on
 // them, a menu of theirs is open, or the fingers are on the touchpad.
 func (sit *sitting) held() bool {
-	return sit.over.Peek() > 0 || sit.c.PopoverMenuOpen() || sit.g.on
+	return sit.over.Peek() > 0 || sit.focus > 0 || sit.c.PopoverMenuOpen() || sit.g.on || sit.grid.Peek() || sit.info.Peek()
 }
 
 // hovered counts the pointer in and out of a control.
@@ -107,9 +107,13 @@ func (sit *sitting) bar(look looks) {
 
 // about is how large the file that shows is, and when it last changed.
 func (sit *sitting) about() string {
-	info, err := os.Stat(sit.paths[sit.at.Get()])
+	at := sit.at.Get()
+	info, err := os.Stat(sit.paths[at])
 	if err != nil {
 		return locales.CommonGone()
+	}
+	if l := sit.pages[at]; l != nil && l.writing.Get() {
+		return locales.GalleryAboutWriting(kit.Bytes(info.Size()))
 	}
 	return locales.GalleryAbout(kit.Bytes(info.Size()), kit.DayTime(info.ModTime(), sit.c.Now()))
 }
@@ -126,6 +130,13 @@ func (sit *sitting) tool(look looks, symbol, label string, do func()) ui.Element
 	if do != nil {
 		b.OnClick(do)
 	}
+	b.OnFocus(func(in bool) { // a control with the keyboard stays, as for one who reads by the screen reader
+		if in {
+			sit.focus++
+		} else {
+			sit.focus = max(sit.focus-1, 0)
+		}
+	})
 	b.Children(func() { kit.Icon(symbol, theme.IconTool, look.ink) })
 	return b
 }
@@ -209,9 +220,11 @@ func (sit *sitting) thumbOf(i int) *ui.Signal[*ui.Bitmap] {
 	if k.Still == nil {
 		return t
 	}
-	path, px, c := sit.paths[i], int(theme.StripCell*theme.StripGrow*sit.c.Scale().Peek()), sit.c
+	path, px, c := sit.paths[i], int(theme.GridCell*sit.c.Scale().Peek()), sit.c // as large as the overview's
 	go func() {
+		thumbs <- struct{}{}
 		img, err := k.Still(path, px)
+		<-thumbs
 		c.Post(func() {
 			if err == nil && img != nil && !sit.gone {
 				t.Set(ui.NewBitmap(img))
@@ -220,3 +233,6 @@ func (sit *sitting) thumbOf(i int) *ui.Signal[*ui.Bitmap] {
 	}()
 	return t
 }
+
+// thumbs are the thumbnails made at once, at most: the overview asks for all.
+var thumbs = make(chan struct{}, 4)

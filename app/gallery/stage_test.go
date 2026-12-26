@@ -33,6 +33,8 @@ type room struct {
 	mu     sync.Mutex
 	tapes  []*tape       // the videos' views made
 	books  []*book       // the PDFs' views made
+	webbed []string      // the web pages the app was asked to open
+	whole  bool          // the file being written is whole
 	asked  []int         // the pixels the photos' stills were asked for
 	wait   chan struct{} // closed as the photos' stills may come
 }
@@ -85,6 +87,9 @@ func (b *book) ZoomBy(way int)      { b.zooms = append(b.zooms, way) }
 func (b *book) ActualSize()         { b.actual++ }
 func (b *book) Slides(float64) bool { return b.slides }
 func (b *book) Close()              { delete(b.r.views, &b.standIn) }
+func (b *book) Keep() any           { return b.at }
+func (b *book) Restore(v any)       { b.at = v.(int) }
+func (b *book) Clear()              { b.shows, b.at = "", 1 }
 
 const width, height = 800, 600
 
@@ -161,7 +166,16 @@ func (r *room) kind(path string) Kind {
 			r.made++
 			return f
 		}}
-	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3":
+	case ".part":
+		return Kind{Name: "picture", Measure: func(string) (Measure, error) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if !r.whole {
+				return Measure{}, errWriting
+			}
+			return Measure{W: 300, H: 200, Pixels: 600}, nil
+		}, Still: picture}
+	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3", ".html":
 		return System(path)
 	case ".bad":
 		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
@@ -177,7 +191,8 @@ func (r *room) kind(path string) Kind {
 func enter(t *testing.T, trial Trial) *room {
 	t.Helper()
 	r := &room{t: t, views: map[*standIn]bool{}}
-	r.v = NewViewer(Options{Kinds: r.kind, Trial: trial, Open: func(p string) error { r.opened = append(r.opened, p); return nil }})
+	r.v = NewViewer(Options{Kinds: r.kind, Trial: trial, Open: func(p string) error { r.opened = append(r.opened, p); return nil },
+		Web: func(p string) { r.webbed = append(r.webbed, p) }})
 	r.Tester = ui.NewTesterWith(func() {
 		r.c = ui.Current()
 		theme.Apply(r.c)

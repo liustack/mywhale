@@ -6932,5 +6932,42 @@
   "galleryNotFound": "Not Found",
   "@galleryNotFound": {
     "description": "Beside the field that finds text in a PDF, when nothing matched."
+  },
+  "galleryAboutWriting": "{size} · Being Written",
+  "@galleryAboutWriting": {
+    "description": "Line under the file's name in the viewer while another program still writes the file: size is how large it is now.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryInfoKind": "Kind",
+  "@galleryInfoKind": {
+    "description": "In the viewer's info about a file: what kind of file it is."
+  },
+  "galleryInfoPixels": "Dimensions",
+  "@galleryInfoPixels": {
+    "description": "In the viewer's info about a picture: its width by height in pixels."
+  },
+  "galleryInfoPages": "Pages",
+  "@galleryInfoPages": {
+    "description": "In the viewer's info about a PDF: how many pages it has."
+  },
+  "galleryInfoLength": "Duration",
+  "@galleryInfoLength": {
+    "description": "In the viewer's info about a video: how long it plays."
+  },
+  "galleryViewPage": "View Page",
+  "@galleryViewPage": {
+    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  },
+  "menuOverview": "Contact Sheet",
+  "@menuOverview": {
+    "description": "View menu item while the file viewer is open: shows all its files as a grid of thumbnails, as Preview's Contact Sheet."
+  },
+  "menuGalleryInfo": "Get Info",
+  "@menuGalleryInfo": {
+    "description": "Menu item while the file viewer is open: shows the info of the file it shows."
   }
 }

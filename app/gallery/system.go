@@ -30,6 +30,8 @@ func System(path string) Kind {
 		return pdfs
 	case slices.Contains([]string{".md", ".markdown", ".mdown", ".mkd"}, ext):
 		return markdowns
+	case isWeb(path):
+		return unknown // a card, which opens it in the app: the gallery runs no web page
 	case ext == ".csv" || ext == ".tsv":
 		return tables
 	case ext == ".zip":
@@ -62,6 +64,10 @@ var (
 // measured reads how large a picture is from what its file says of it,
 // without decoding it.
 func measured(path string) (m Measure, err error) {
+	if !ended(path) {
+		return m, errWriting
+	}
+	load()
 	pool(func() {
 		src := imageFrom(fileURL(path), 0)
 		if src == 0 {
@@ -220,12 +226,8 @@ func (l *lookView) Close() {
 // described is what the system calls a file's kind, in the user's language,
 // and its icon, px pixels on a side.
 func described(path string, px int) (kind string, icon image.Image) {
-	load()
+	kind = kindOf(path)
 	pool(func() {
-		var v id
-		if objc.Send[bool](fileURL(path), sel("getResourceValue:forKey:error:"), unsafe.Pointer(&v), str("NSURLLocalizedTypeDescriptionKey"), uintptr(0)) && v != 0 {
-			kind = objc.Send[string](v, sel("UTF8String"))
-		}
 		img := class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("iconForFile:"), str(path))
 		if img == 0 {
 			return
@@ -237,4 +239,16 @@ func described(path string, px int) (kind string, icon image.Image) {
 		}
 	})
 	return kind, icon
+}
+
+// kindOf is what the system calls a file's kind, in the user's language.
+func kindOf(path string) (kind string) {
+	load()
+	pool(func() {
+		var v id
+		if objc.Send[bool](fileURL(path), sel("getResourceValue:forKey:error:"), unsafe.Pointer(&v), str("NSURLLocalizedTypeDescriptionKey"), uintptr(0)) && v != 0 {
+			kind = objc.Send[string](v, sel("UTF8String"))
+		}
+	})
+	return kind
 }

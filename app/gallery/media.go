@@ -336,3 +336,20 @@ func (sit *sitting) filmBar(p Player) {
 		playbar(p, Here{Back: func() { sit.root.Focus() }}, theme.Label, theme.Secondary)
 	})
 }
+
+// playKept is how far a video played.
+type playKept time.Duration
+
+func (f *filmView) Keep() any {
+	at, _ := f.At()
+	if at <= 0 {
+		return nil
+	}
+	return playKept(at)
+}
+
+func (f *filmView) Restore(v any) {
+	if at, ok := v.(playKept); ok {
+		f.Seek(time.Duration(at))
+	}
+}

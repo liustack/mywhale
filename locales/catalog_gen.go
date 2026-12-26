@@ -19784,3 +19784,139 @@ func GalleryNotFound() string {
 func (msgs Messages) GalleryNotFound() string {
 	return Catalog.Format(msgs.locale, "galleryNotFound", nil)
 }
+
+// GalleryAboutWriting says "{size} · Being Written"
+// in the language the app shows.
+//
+// Line under the file's name in the viewer while another program still
+// writes the file: size is how large it is now.
+func GalleryAboutWriting(size string) string {
+	return Catalog.Say("galleryAboutWriting", map[string]any{"size": size})
+}
+
+// GalleryAboutWriting says "{size} · Being Written"
+// in the language of msgs.
+//
+// Line under the file's name in the viewer while another program still
+// writes the file: size is how large it is now.
+func (msgs Messages) GalleryAboutWriting(size string) string {
+	return Catalog.Format(msgs.locale, "galleryAboutWriting", map[string]any{"size": size})
+}
+
+// GalleryInfoKind says "Kind"
+// in the language the app shows.
+//
+// In the viewer's info about a file: what kind of file it is.
+func GalleryInfoKind() string {
+	return Catalog.Say("galleryInfoKind", nil)
+}
+
+// GalleryInfoKind says "Kind"
+// in the language of msgs.
+//
+// In the viewer's info about a file: what kind of file it is.
+func (msgs Messages) GalleryInfoKind() string {
+	return Catalog.Format(msgs.locale, "galleryInfoKind", nil)
+}
+
+// GalleryInfoPixels says "Dimensions"
+// in the language the app shows.
+//
+// In the viewer's info about a picture: its width by height in pixels.
+func GalleryInfoPixels() string {
+	return Catalog.Say("galleryInfoPixels", nil)
+}
+
+// GalleryInfoPixels says "Dimensions"
+// in the language of msgs.
+//
+// In the viewer's info about a picture: its width by height in pixels.
+func (msgs Messages) GalleryInfoPixels() string {
+	return Catalog.Format(msgs.locale, "galleryInfoPixels", nil)
+}
+
+// GalleryInfoPages says "Pages"
+// in the language the app shows.
+//
+// In the viewer's info about a PDF: how many pages it has.
+func GalleryInfoPages() string {
+	return Catalog.Say("galleryInfoPages", nil)
+}
+
+// GalleryInfoPages says "Pages"
+// in the language of msgs.
+//
+// In the viewer's info about a PDF: how many pages it has.
+func (msgs Messages) GalleryInfoPages() string {
+	return Catalog.Format(msgs.locale, "galleryInfoPages", nil)
+}
+
+// GalleryInfoLength says "Duration"
+// in the language the app shows.
+//
+// In the viewer's info about a video: how long it plays.
+func GalleryInfoLength() string {
+	return Catalog.Say("galleryInfoLength", nil)
+}
+
+// GalleryInfoLength says "Duration"
+// in the language of msgs.
+//
+// In the viewer's info about a video: how long it plays.
+func (msgs Messages) GalleryInfoLength() string {
+	return Catalog.Format(msgs.locale, "galleryInfoLength", nil)
+}
+
+// GalleryViewPage says "View Page"
+// in the language the app shows.
+//
+// Button on the viewer's card of a web page: opens it in the app's own page
+// viewer.
+func GalleryViewPage() string {
+	return Catalog.Say("galleryViewPage", nil)
+}
+
+// GalleryViewPage says "View Page"
+// in the language of msgs.
+//
+// Button on the viewer's card of a web page: opens it in the app's own page
+// viewer.
+func (msgs Messages) GalleryViewPage() string {
+	return Catalog.Format(msgs.locale, "galleryViewPage", nil)
+}
+
+// MenuOverview says "Contact Sheet"
+// in the language the app shows.
+//
+// View menu item while the file viewer is open: shows all its files as a
+// grid of thumbnails, as Preview's Contact Sheet.
+func MenuOverview() string {
+	return Catalog.Say("menuOverview", nil)
+}
+
+// MenuOverview says "Contact Sheet"
+// in the language of msgs.
+//
+// View menu item while the file viewer is open: shows all its files as a
+// grid of thumbnails, as Preview's Contact Sheet.
+func (msgs Messages) MenuOverview() string {
+	return Catalog.Format(msgs.locale, "menuOverview", nil)
+}
+
+// MenuGalleryInfo says "Get Info"
+// in the language the app shows.
+//
+// Menu item while the file viewer is open: shows the info of the file it
+// shows.
+func MenuGalleryInfo() string {
+	return Catalog.Say("menuGalleryInfo", nil)
+}
+
+// MenuGalleryInfo says "Get Info"
+// in the language of msgs.
+//
+// Menu item while the file viewer is open: shows the info of the file it
+// shows.
+func (msgs Messages) MenuGalleryInfo() string {
+	return Catalog.Format(msgs.locale, "menuGalleryInfo", nil)
+}

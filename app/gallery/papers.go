@@ -368,3 +368,23 @@ func (sit *sitting) pageNote() {
 			Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusRound), s.Background(theme.Raised), s.Shadow(theme.Float))
 	})
 }
+
+// pageKept is where one was in a PDF: the page.
+type pageKept int
+
+func (p *paperView) Keep() any {
+	at, _ := p.Paging()
+	if at == 0 {
+		return nil
+	}
+	return pageKept(at - 1)
+}
+
+func (p *paperView) Restore(v any) {
+	i, ok := v.(pageKept)
+	doc := p.view.Send(sel("document"))
+	if !ok || doc == 0 || int(i) >= objc.Send[int](doc, sel("pageCount")) || i == 0 {
+		return
+	}
+	p.view.Send(sel("goToPage:"), doc.Send(sel("pageAtIndex:"), int(i)))
+}

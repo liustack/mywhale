@@ -614,6 +614,19 @@ const (
 	FindWide float32 = 320
 )
 
+// 别的程序还在写的文件：改过不到 WriteFresh 又读不出来的算正在写，隔 WriteLook 再看一次。
+const (
+	WriteFresh = 2 * time.Second
+	WriteLook  = 500 * time.Millisecond
+)
+
+// 缩略图总览一格多宽，简介那块多宽、左边那一列字多宽。
+const (
+	GridCell  float32 = 120
+	InfoWide  float32 = 280
+	InfoLabel float32 = 64
+)
+
 // PlayLook 是放着的视频和声音多久看一次放到哪了。
 const PlayLook = 250 * time.Millisecond
 

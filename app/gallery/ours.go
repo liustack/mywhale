@@ -37,6 +37,9 @@ type Page interface {
 // Here is what the stage does for a page of ours.
 type Here struct {
 	Open, Reveal func()
+	// Web opens a web page in the app's own viewer of it, nil where there
+	// is none: the gallery runs no web page.
+	Web func()
 	// Back gives the keyboard back to the stage, as a field the page
 	// opened closes.
 	Back func()
@@ -121,6 +124,7 @@ type markdownPage struct {
 	path, text string
 	cut        bool
 	showing    *ui.Signal[bool] // the source, not what it renders to
+	source1    bool             // the source shows at first: it did as the file last showed
 	source     *textPage
 }
 
@@ -145,7 +149,7 @@ func reading(t string) float32 {
 
 func (m *markdownPage) View(h Here) {
 	if m.showing == nil {
-		m.showing = ui.NewSignal(false)
+		m.showing = ui.NewSignal(m.source1)
 	}
 	ui.DynamicOn(m.showing.Get, func(source bool) {
 		if source {
@@ -167,6 +171,17 @@ func (m *markdownPage) View(h Here) {
 }
 
 func (m *markdownPage) ShowsSource() bool { return m.showing != nil && m.showing.Get() }
+
+func (m *markdownPage) Keep() any { return m.ShowsSource() }
+
+func (m *markdownPage) Restore(v any) {
+	if b, ok := v.(bool); ok {
+		m.source1 = b
+		if m.showing != nil {
+			m.showing.Set(b)
+		}
+	}
+}
 
 func (m *markdownPage) ToggleSource() {
 	if m.showing != nil {
@@ -280,6 +295,13 @@ func readTable(p string) (Page, error) {
 	}
 	if len(rows) > theme.TableMost {
 		rows, cut = rows[:theme.TableMost+1], true
+	}
+	// A last row short of the first's columns, with no line's end after
+	// it, in a file that just changed, is one another program is writing.
+	if last := rows[len(rows)-1]; !cut && len(rows) > 1 && len(last) < len(rows[0]) && !bytes.HasSuffix(b, []byte("\n")) {
+		if info, err := os.Stat(p); err == nil && time.Since(info.ModTime()) < theme.WriteFresh {
+			return nil, errWriting
+		}
 	}
 	return &tablePage{head: rows[0], rows: rows[1:], cut: cut}, nil
 }
@@ -494,7 +516,7 @@ func readUnknown(p string) (Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir()}
+	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir(), web: isWeb(p)}
 	u.kind, u.icon = described(p, iconPixels)
 	return u, nil
 }
@@ -509,6 +531,7 @@ type unknownPage struct {
 	at         time.Time
 	folder     bool
 	icon       image.Image
+	web        bool // a web page, which opens in the app's viewer of it
 }
 
 func (u *unknownPage) View(h Here) {
@@ -529,7 +552,16 @@ func (u *unknownPage) View(h Here) {
 			ui.Row().Style(s.Gap(theme.SM), s.Padding(theme.SM, 0, 0)).Children(func() {
 				kit.Button(locales.FilesOpen(), kit.Plain, h.Open)
 				kit.Button(locales.FilesReveal(), kit.Plain, h.Reveal)
+				if u.web && h.Web != nil {
+					kit.Button(locales.GalleryViewPage(), kit.Prominent, h.Web)
+				}
 			})
 		})
 	})
+}
+
+// isWeb reports whether a file is a web page.
+func isWeb(p string) bool {
+	ext := strings.ToLower(filepath.Ext(p))
+	return ext == ".html" || ext == ".htm"
 }

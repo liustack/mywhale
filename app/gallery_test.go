@@ -94,7 +94,7 @@ func TestTheGalleryHasItsMenu(t *testing.T) {
 		}
 		return out
 	}
-	want := []string{"gallery-previous", "gallery-next", "gallery-strip", "gallery-actual", "gallery-squares", "gallery-open", "gallery-reveal", "gallery-copy", "gallery-close"}
+	want := []string{"gallery-previous", "gallery-next", "gallery-strip", "gallery-actual", "gallery-squares", "gallery-overview", "gallery-info", "gallery-open", "gallery-reveal", "gallery-copy", "gallery-close"}
 	for _, id := range want {
 		if on, ok := shown()[id]; !ok || on {
 			t.Errorf("画廊关着，菜单里的 %s：有 %v，出现 %v", id, ok, on)
