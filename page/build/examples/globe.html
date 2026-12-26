@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Globe</title>
+<style>
+  :root { color-scheme: light dark; --paper: #f4f1ea; --ink: #223; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #10151f; --ink: #dde4f0; } }
+  body { margin: 0; overflow: hidden; background: var(--paper); color: var(--ink); font: 14px system-ui; }
+  canvas { display: block; cursor: grab; }
+  p { position: fixed; bottom: 16px; width: 100%; margin: 0; text-align: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<p>Drag to turn, scroll to come closer</p>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // the page shows through
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+camera.position.set(0, 1, 4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = controls.autoRotate = true;
+controls.minDistance = 1.5;
+controls.maxDistance = 8;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(3, 2, 4);
+scene.add(sun);
+
+// A picture is drawn here, as there is none to load.
+const paper = document.createElement("canvas");
+[paper.width, paper.height] = [2048, 1024];
+const pen = paper.getContext("2d");
+pen.fillStyle = "#2b6cb0";
+pen.fillRect(0, 0, 2048, 1024);
+pen.strokeStyle = "#ffffff66";
+pen.lineWidth = 2;
+for (let x = 0; x <= 2048; x += 2048 / 24) { pen.moveTo(x, 0); pen.lineTo(x, 1024); }
+for (let y = 0; y <= 1024; y += 1024 / 12) { pen.moveTo(0, y); pen.lineTo(2048, y); }
+pen.stroke();
+const map = new THREE.CanvasTexture(paper);
+map.colorSpace = THREE.SRGBColorSpace;
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ map, roughness: 0.8 })));
+
+const at = (lat, lon, r = 1) => { // a place on this sphere
+  const [a, b] = [THREE.MathUtils.degToRad(90 - lat), THREE.MathUtils.degToRad(lon + 180)];
+  return new THREE.Vector3(-r * Math.sin(a) * Math.cos(b), r * Math.cos(a), r * Math.sin(a) * Math.sin(b));
+};
+for (const [lat, lon] of [[39.9, 116.4], [48.9, 2.3], [-33.9, 151.2], [40.7, -74]]) {
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.03), new THREE.MeshBasicMaterial({ color: "#ffb020" }));
+  pin.position.copy(at(lat, lon));
+  scene.add(pin);
+}
+
+const fit = () => {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+};
+addEventListener("resize", fit);
+fit();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

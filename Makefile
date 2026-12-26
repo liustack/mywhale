@@ -1,4 +1,4 @@
-.PHONY: docs check-docs check-drafts test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts helpers test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
 
 # Lists the docs with what each is for and when to read it.
 docs:
@@ -10,6 +10,11 @@ check-docs:
 # Checked-in files must not point at the draft folder, which is not checked in.
 check-drafts:
 	@scripts/check-drafts.sh
+
+# The commands whales run (cmd/whalekit), where the application looks for them when
+# it is not packed. Run it again after a change of them.
+helpers:
+	CGO_ENABLED=0 go build -trimpath -o build/helpers/mywhale ./cmd/whalekit
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:

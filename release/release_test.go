@@ -155,6 +155,13 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(said)) != "dev" {
 		t.Errorf("the program says %q, %v, want dev", said, err)
 	}
+	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
+	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale dev\n" {
+		t.Errorf("the commands for whales say %q, %v, want mywhale dev", said, err)
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", helper).CombinedOutput(); err != nil {
+		t.Errorf("signature of the commands for whales: %s", out)
+	}
 	version, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output()
 	if err != nil || strings.TrimSpace(string(version)) != "1.2.3" {
 		t.Errorf("Info.plist says version %q, %v", version, err)
@@ -183,6 +190,57 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	}
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
+	}
+}
+
+// The commands for whales are a program of their own in the app, so they are signed
+// by themselves, before the signature of the app is made over them. Nothing is
+// signed here: a stand-in writes down what would be.
+func TestTheCommandsForWhalesAreSignedToo(t *testing.T) {
+	r := prepared(t, app)
+	r.env["TRIAL"] = "1"
+	log := filepath.Join(r.dir, "signed")
+	write(t, filepath.Join(r.dir, "bin", "codesign"), `#!/bin/bash
+echo "$*" >>'`+log+`'
+case "$*" in
+"-d --verbose"*) echo 'Authority=Developer ID Application: Test
+CodeDirectory flags=0x10000(runtime)
+Timestamp=now' >&2 ;;
+esac
+`, 0o755)
+	write(t, filepath.Join(r.dir, "bin", "hdiutil"), "#!/bin/bash\necho enough\nexit 1\n", 0o755)
+	out, err := r.run()
+	if err == nil || !strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+		t.Fatalf("err %v, the signatures were not looked at:\n%s", err, out)
+	}
+	lines, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
+	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
+	at := func(end string, with ...string) int {
+	next:
+		for i, l := range strings.Split(string(lines), "\n") {
+			if !strings.HasSuffix(l, " "+end) {
+				continue
+			}
+			for _, w := range with {
+				if !strings.Contains(l, w) {
+					continue next
+				}
+			}
+			return i
+		}
+		t.Fatalf("%q of %s is not in\n%s", with, end, lines)
+		return 0
+	}
+	if in, over := at(helper, "--sign", "--timestamp", "--options runtime"), at(bundle, "--sign", "--timestamp", "--options runtime"); in > over {
+		t.Errorf("the app is signed before what is in it:\n%s", lines)
+	}
+	at(helper, "-d --verbose")
+	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale 1.2.3\n" {
+		t.Errorf("the commands for whales say %q, %v", said, err)
 	}
 }
 

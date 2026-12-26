@@ -3177,6 +3177,81 @@
       }
     }
   },
+  "stepReady": "See what’s ready to use",
+  "@stepReady": {
+    "description": "The whale reads which small ready-made commands the app gives it. The user need not know of them."
+  },
+  "stepReadyNow": "Seeing what’s ready to use {what}",
+  "@stepReadyNow": {
+    "description": "what is usually empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepReadyDid": "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}",
+  "@stepReadyDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageGuide": "Read how to make a page",
+  "@stepPageGuide": {
+    "description": "The whale reads the app’s guide to making web pages."
+  },
+  "stepPageGuideNow": "Reading how to make a page {what}",
+  "@stepPageGuideNow": {
+    "description": "what is usually empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageGuideDid": "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}",
+  "@stepPageGuideDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageBuild": "Put a page into one file",
+  "@stepPageBuild": {
+    "description": "A web page and everything it uses, such as pictures, are written into a single file."
+  },
+  "stepPageBuildNow": "Putting {what} into one file",
+  "@stepPageBuildNow": {
+    "description": "what is the name of the web page.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageBuildDid": "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}",
+  "@stepPageBuildDid": {
+    "description": "Sums up. Each time it is a single page.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageBuildFailed": "Couldn’t put {what} into one file",
+  "@stepPageBuildFailed": {
+    "description": "what is the name of the web page.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "stepSkill": "Open skill",
   "@stepSkill": {
     "description": "A skill."
@@ -4321,6 +4396,10 @@
   "taskWhyPageNotSeen": "The app couldn’t open the page to check it",
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
+  },
+  "taskWhyOwnCommand": "A command of the app’s own proves nothing",
+  "@taskWhyOwnCommand": {
+    "description": "Why a piece of proof did not count: it is one of the small ready-made commands the app gives whales. That it ran does not say the result is good."
   },
   "taskNoResult": "It didn’t say how it went",
   "@taskNoResult": {

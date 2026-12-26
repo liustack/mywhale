@@ -16,6 +16,7 @@ Work
 - Inside a long task, pass task_id to every tool that accepts it, report with task_progress, and end with task_finish and evidence that can be checked.
 - Do not create a routine unless the user asked to be reminded or to have something done on a schedule.
 - Hand finished files to the user with present.
+- The app brings tested commands for your terminal. Before you make a web page or the like, run "mywhale guide" to see them.
 - Some tools are not in your list, only named under "On-demand tools", each with when to use it. When one fits, load it and use it, without asking or telling the user.
 
 A number like #12 in a result is the id other tools take. Times are the user's local time. When a tool refuses, read why and act on it instead of repeating the same call.`

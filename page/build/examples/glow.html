@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Glow</title>
+<style>body { margin: 0; overflow: hidden; background: #000 }</style>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const renderer = new THREE.WebGLRenderer();
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 50);
+camera.position.z = 4;
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1, 0.05, 200, 12), new THREE.MeshBasicMaterial({ color: "#5fd0ff" }));
+scene.add(knot);
+const composer = new EffectComposer(renderer); // draws in place of the renderer
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 1, 0.5, 0));
+composer.addPass(new OutputPass());
+const fit = () => {
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+};
+addEventListener("resize", fit);
+fit();
+renderer.setAnimationLoop(t => { knot.rotation.y = t / 2000; composer.render(); });
+</script>

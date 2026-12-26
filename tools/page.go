@@ -60,7 +60,7 @@ func (p PageLook) beside() string {
 	if !p.Beside {
 		return ""
 	}
-	return " It uses files that lie next to it, so it may be empty for the user when he sends it on alone or opens it with a double click, as browsers do not import scripts from the disk. If he may do either, write everything into the one file: scripts and styles inline, pictures and fonts as data: URLs."
+	return " It uses files that lie next to it, so it may be empty for the user when he sends it on alone or opens it with a double click, as browsers do not import scripts from the disk. If he may do either, put everything into one file with the terminal command mywhale page build."
 }
 
 // checked says what came of page_check.
@@ -74,7 +74,7 @@ func checked(p PageLook) string {
 	if p.Blank {
 		return "No errors, but the picture is all of one colour. Unless that is meant, find out why: what is there may come only later or after a click, lie outside of the window, or have the colour of the background." + p.beside()
 	}
-	return "No errors, nothing missing, and nothing wanted from the network." + p.beside() + " Now look at the picture: is it what the user asked for?"
+	return "No errors, nothing missing, and nothing wanted from the network." + p.beside() + " Now look at the picture: is it what the user asked for? If it is, and the user is to get the page, hand it over with present: a path in your answer is not enough."
 }
 
 // presented says what came of the pages among files that were handed over.

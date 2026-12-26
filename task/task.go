@@ -112,10 +112,15 @@ const (
 	ReasonMismatch   Reason = "content_does_not_match_extension"
 	ReasonNoResult   Reason = "no_tool_result"
 	ReasonLink       Reason = "links_not_checked"
+	ReasonOwnCommand Reason = "own_commands_prove_nothing"
 	// Of a web page, see Seen.
 	ReasonPageErrors  Reason = "page_has_errors"
 	ReasonPageNotSeen Reason = "page_not_seen"
 )
+
+// Counts says whether evidence that did not pass for this reason is held against
+// the task. A link and a command of ours are no proof, and no sign of a mistake.
+func (r Reason) Counts() bool { return r != ReasonLink && r != ReasonOwnCommand }
 
 // Seen is what came of opening a web page. It is of one version of the file, and
 // says nothing of any other.
@@ -135,7 +140,10 @@ type Evidence struct {
 	// wrote: this package can only tell that it is there.
 	ResultID int64
 	Excerpt  string // command
-	URL      string // link
+	// Own says that the command has one of the application's own in it. It is not
+	// kept.
+	Own bool   `json:"-"`
+	URL string // link
 	// Seen is for a file that is a web page, which does not pass without it. It is
 	// not kept.
 	Seen     *Seen `json:"-"`

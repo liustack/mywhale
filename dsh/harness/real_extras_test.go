@@ -107,6 +107,10 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 			t.Fatal(err)
 		}
 	}
+	// The commands for whales, where the application has them: first on the PATH.
+	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "mywhale"), "github.com/liustack/mywhale/cmd/whalekit").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
 	p := &pod{t: t, ctx: within(t, limit), root: root, clock: fastClock{ahead: &atomic.Int64{}}}
 	d, err := db.Open(p.ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
 	if err != nil {

@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -121,6 +122,38 @@ func TestToolsInARowAreOneActivity(t *testing.T) {
 			t.Errorf("用时不对：%+v", steps)
 		}
 		v.same(r, id)
+	})
+}
+
+// 我们自己的命令画成和工具一样的一步。带着别的命令的照实写成终端命令，说没成的不能写成做了。
+func TestOurOwnCommandsAreSteps(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		plain := []string{
+			"mywhale page build a.html b.html | tail -3", "cd work && mywhale guide", "for f in a b; do mywhale page build $f.html out/$f.html; done",
+			"mywhale page build a.html $OUT", "mywhale guide > guide.txt", "mywhale page build --help", "(mywhale guide)", "X=1 mywhale guide", "echo mywhale guide",
+		}
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			bash := func(command string) string {
+				args, _ := json.Marshal(map[string]string{"command": command})
+				return t.Call("bash", string(args))
+			}
+			t.Return(bash("mywhale guide"), "…")
+			t.Return(bash("mywhale page guide 2>&1"), "…")
+			t.Return(bash("mywhale page build 'my globe.html' /w/out/地球仪.html"), "Built")
+			t.ReturnUnproven(bash("mywhale page build a.html b.html"), "Not built\n[exit code: 10]")
+			for _, c := range plain {
+				t.Return(bash(c), "")
+			}
+			t.Say("好了。")
+		})
+		r.send(id, "做个网页")
+		want := "做了: 看有什么现成的能用 ，看网页怎么做 ，把网页写进一个文件 地球仪.html，把网页写进一个文件 b.html（没成）"
+		for _, c := range plain {
+			want += "，运行 " + c
+		}
+		v.want("你 sent: 做个网页", want, "它: 好了。")
 	})
 }
 

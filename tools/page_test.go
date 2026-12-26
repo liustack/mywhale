@@ -28,7 +28,7 @@ func TestPageCheck(t *testing.T) {
 	}{
 		"good":     {tools.PageLook{Picture: picture}, []string{"No errors", "look at the picture"}},
 		"blank":    {tools.PageLook{Picture: picture, Blank: true}, []string{"No errors, but the picture is all of one colour"}},
-		"beside":   {tools.PageLook{Picture: picture, Beside: true}, []string{"No errors", "It uses files that lie next to it", "into the one file", "look at the picture"}},
+		"beside":   {tools.PageLook{Picture: picture, Beside: true}, []string{"No errors", "It uses files that lie next to it", "into one file with the terminal command mywhale page build", "look at the picture"}},
 		"not seen": {tools.PageLook{Unseen: "it did not answer in time."}, []string{"not seen this time: it did not answer in time.", "neither that it works nor that it does not"}},
 		"broken": {broken, []string{"has problems", "\n- cube.html, line 12: ReferenceError: Can't find variable: THREE. Nothing caught this.", "\n- somewhere in the page: nope. Nothing",
 			"\n- It wants https://cdn.test/three.js from the network", "\n- It asks for the file wood.png"}},

@@ -9263,6 +9263,170 @@ func (msgs Messages) StepPageDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepPageDid", map[string]any{"count": count})
 }
 
+// StepReady says "See what’s ready to use"
+// in the language the app shows.
+//
+// The whale reads which small ready-made commands the app gives it. The
+// user need not know of them.
+func StepReady() string {
+	return Catalog.Say("stepReady", nil)
+}
+
+// StepReady says "See what’s ready to use"
+// in the language of msgs.
+//
+// The whale reads which small ready-made commands the app gives it. The
+// user need not know of them.
+func (msgs Messages) StepReady() string {
+	return Catalog.Format(msgs.locale, "stepReady", nil)
+}
+
+// StepReadyNow says "Seeing what’s ready to use {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepReadyNow(what string) string {
+	return Catalog.Say("stepReadyNow", map[string]any{"what": what})
+}
+
+// StepReadyNow says "Seeing what’s ready to use {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepReadyNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepReadyNow", map[string]any{"what": what})
+}
+
+// StepReadyDid says "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepReadyDid(count int) string {
+	return Catalog.Say("stepReadyDid", map[string]any{"count": count})
+}
+
+// StepReadyDid says "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepReadyDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepReadyDid", map[string]any{"count": count})
+}
+
+// StepPageGuide says "Read how to make a page"
+// in the language the app shows.
+//
+// The whale reads the app’s guide to making web pages.
+func StepPageGuide() string {
+	return Catalog.Say("stepPageGuide", nil)
+}
+
+// StepPageGuide says "Read how to make a page"
+// in the language of msgs.
+//
+// The whale reads the app’s guide to making web pages.
+func (msgs Messages) StepPageGuide() string {
+	return Catalog.Format(msgs.locale, "stepPageGuide", nil)
+}
+
+// StepPageGuideNow says "Reading how to make a page {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepPageGuideNow(what string) string {
+	return Catalog.Say("stepPageGuideNow", map[string]any{"what": what})
+}
+
+// StepPageGuideNow says "Reading how to make a page {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepPageGuideNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageGuideNow", map[string]any{"what": what})
+}
+
+// StepPageGuideDid says "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepPageGuideDid(count int) string {
+	return Catalog.Say("stepPageGuideDid", map[string]any{"count": count})
+}
+
+// StepPageGuideDid says "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepPageGuideDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageGuideDid", map[string]any{"count": count})
+}
+
+// StepPageBuild says "Put a page into one file"
+// in the language the app shows.
+//
+// A web page and everything it uses, such as pictures, are written into a
+// single file.
+func StepPageBuild() string {
+	return Catalog.Say("stepPageBuild", nil)
+}
+
+// StepPageBuild says "Put a page into one file"
+// in the language of msgs.
+//
+// A web page and everything it uses, such as pictures, are written into a
+// single file.
+func (msgs Messages) StepPageBuild() string {
+	return Catalog.Format(msgs.locale, "stepPageBuild", nil)
+}
+
+// StepPageBuildNow says "Putting {what} into one file"
+// in the language the app shows.
+//
+// what is the name of the web page.
+func StepPageBuildNow(what string) string {
+	return Catalog.Say("stepPageBuildNow", map[string]any{"what": what})
+}
+
+// StepPageBuildNow says "Putting {what} into one file"
+// in the language of msgs.
+//
+// what is the name of the web page.
+func (msgs Messages) StepPageBuildNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildNow", map[string]any{"what": what})
+}
+
+// StepPageBuildDid says "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}"
+// in the language the app shows.
+//
+// Sums up. Each time it is a single page.
+func StepPageBuildDid(count int) string {
+	return Catalog.Say("stepPageBuildDid", map[string]any{"count": count})
+}
+
+// StepPageBuildDid says "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}"
+// in the language of msgs.
+//
+// Sums up. Each time it is a single page.
+func (msgs Messages) StepPageBuildDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildDid", map[string]any{"count": count})
+}
+
+// StepPageBuildFailed says "Couldn’t put {what} into one file"
+// in the language the app shows.
+//
+// what is the name of the web page.
+func StepPageBuildFailed(what string) string {
+	return Catalog.Say("stepPageBuildFailed", map[string]any{"what": what})
+}
+
+// StepPageBuildFailed says "Couldn’t put {what} into one file"
+// in the language of msgs.
+//
+// what is the name of the web page.
+func (msgs Messages) StepPageBuildFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildFailed", map[string]any{"what": what})
+}
+
 // StepSkill says "Open skill"
 // in the language the app shows.
 //
@@ -12375,6 +12539,26 @@ func TaskWhyPageNotSeen() string {
 // page works. It may.
 func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func TaskWhyOwnCommand() string {
+	return Catalog.Say("taskWhyOwnCommand", nil)
+}
+
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func (msgs Messages) TaskWhyOwnCommand() string {
+	return Catalog.Format(msgs.locale, "taskWhyOwnCommand", nil)
 }
 
 // TaskNoResult says "It didn’t say how it went"

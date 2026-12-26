@@ -378,6 +378,9 @@ var deliveries = map[engine.State]chat.Delivery{
 func (t *talk) step(m engine.Message, asked engine.AskStatus) chat.Step {
 	do, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
 	s := chat.Step{Do: do, Object: object, Files: touched(m.Tool.Tool, m.Tool.Args, t.l.dirOf(t.whale)), Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
+	if m.State == whale.StateDone && !m.Tool.Succeeded && slices.Contains([]chat.Deed{chat.DeedReady, chat.DeedPageGuide, chat.DeedPageBuild}, do) {
+		s.Failed = true // 我们自己的命令说没成，就不能写成做了
+	}
 	switch {
 	case asked == approval.Pending:
 		s.Held = chat.HeldWaiting
