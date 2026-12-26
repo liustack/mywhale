@@ -3750,9 +3750,9 @@
   "@reachedNothingToCheck": {
     "description": "On the card where a whale says its goal is done, when it gave no proof."
   },
-  "reachedTask": "Long task #{id}",
+  "reachedTask": "Background task #{id}",
   "@reachedTask": {
-    "description": "Proof on the card where a whale says its goal is done: one of its long tasks, whose title is not known.",
+    "description": "Proof on the card where a whale says its goal is done: one of its background tasks, whose title is not known.",
     "placeholders": {
       "id": {
         "type": "String"
@@ -3827,11 +3827,11 @@
   "@reachedWhyAnswering": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyTask": "a long task is at work",
+  "reachedWhyTask": "a background task is running",
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyAsking": "something waits for you",
+  "reachedWhyAsking": "something is waiting for you",
   "@reachedWhyAsking": {
     "description": "Why a whale was not archived."
   },
@@ -4330,15 +4330,15 @@
   },
   "taskGroupNeedsYou": "Needs You",
   "@taskGroupNeedsYou": {
-    "description": "Group of long tasks in the right column that wait for the user: an approval, an answer, or whether to go on after a stop."
+    "description": "Group of background tasks in the right column that wait for the user: an approval, an answer, or whether to go on after a stop."
   },
   "taskGroupWorking": "Working",
   "@taskGroupWorking": {
-    "description": "Group of long tasks in the right column that are under way."
+    "description": "Group of background tasks in the right column that are under way."
   },
   "taskGroupOver": "Ended",
   "@taskGroupOver": {
-    "description": "Group of long tasks in the right column that ended: done, failed or stopped. Only the latest shows at first."
+    "description": "Group of background tasks in the right column that ended: done, failed or stopped. Only the latest shows at first."
   },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
@@ -4645,9 +4645,9 @@
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
   },
-  "taskWhyTaskUnverified": "The app hasn’t checked that long task",
+  "taskWhyTaskUnverified": "That background task wasn’t checked",
   "@taskWhyTaskUnverified": {
-    "description": "Why a long task given as proof that a goal is done does not count."
+    "description": "Why a background task given as proof that a goal is done does not count."
   },
   "taskWhyOwnCommand": "A command of the app’s own proves nothing",
   "@taskWhyOwnCommand": {
@@ -7616,7 +7616,7 @@
   },
   "oneThingAtWork": "It’s still busy. Wait until it’s done or stop it, then archive it.",
   "@oneThingAtWork": {
-    "description": "Archiving a whale that is answering, at a long task, or waits for you or for another whale."
+    "description": "Archiving a whale that is answering, at a background task, or waits for you or for another whale."
   },
   "oneThingMainStays": "“{name}” can’t be archived.",
   "@oneThingMainStays": {

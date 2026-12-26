@@ -10765,20 +10765,20 @@ func (msgs Messages) ReachedNothingToCheck() string {
 	return Catalog.Format(msgs.locale, "reachedNothingToCheck", nil)
 }
 
-// ReachedTask says "Long task #{id}"
+// ReachedTask says "Background task #{id}"
 // in the language the app shows.
 //
-// Proof on the card where a whale says its goal is done: one of its long
-// tasks, whose title is not known.
+// Proof on the card where a whale says its goal is done: one of its
+// background tasks, whose title is not known.
 func ReachedTask(id string) string {
 	return Catalog.Say("reachedTask", map[string]any{"id": id})
 }
 
-// ReachedTask says "Long task #{id}"
+// ReachedTask says "Background task #{id}"
 // in the language of msgs.
 //
-// Proof on the card where a whale says its goal is done: one of its long
-// tasks, whose title is not known.
+// Proof on the card where a whale says its goal is done: one of its
+// background tasks, whose title is not known.
 func (msgs Messages) ReachedTask(id string) string {
 	return Catalog.Format(msgs.locale, "reachedTask", map[string]any{"id": id})
 }
@@ -10991,7 +10991,7 @@ func (msgs Messages) ReachedWhyAnswering() string {
 	return Catalog.Format(msgs.locale, "reachedWhyAnswering", nil)
 }
 
-// ReachedWhyTask says "a long task is at work"
+// ReachedWhyTask says "a background task is running"
 // in the language the app shows.
 //
 // Why a whale was not archived.
@@ -10999,7 +10999,7 @@ func ReachedWhyTask() string {
 	return Catalog.Say("reachedWhyTask", nil)
 }
 
-// ReachedWhyTask says "a long task is at work"
+// ReachedWhyTask says "a background task is running"
 // in the language of msgs.
 //
 // Why a whale was not archived.
@@ -11007,7 +11007,7 @@ func (msgs Messages) ReachedWhyTask() string {
 	return Catalog.Format(msgs.locale, "reachedWhyTask", nil)
 }
 
-// ReachedWhyAsking says "something waits for you"
+// ReachedWhyAsking says "something is waiting for you"
 // in the language the app shows.
 //
 // Why a whale was not archived.
@@ -11015,7 +11015,7 @@ func ReachedWhyAsking() string {
 	return Catalog.Say("reachedWhyAsking", nil)
 }
 
-// ReachedWhyAsking says "something waits for you"
+// ReachedWhyAsking says "something is waiting for you"
 // in the language of msgs.
 //
 // Why a whale was not archived.
@@ -12422,7 +12422,7 @@ func (msgs Messages) TaskHeading() string {
 // TaskGroupNeedsYou says "Needs You"
 // in the language the app shows.
 //
-// Group of long tasks in the right column that wait for the user: an
+// Group of background tasks in the right column that wait for the user: an
 // approval, an answer, or whether to go on after a stop.
 func TaskGroupNeedsYou() string {
 	return Catalog.Say("taskGroupNeedsYou", nil)
@@ -12431,7 +12431,7 @@ func TaskGroupNeedsYou() string {
 // TaskGroupNeedsYou says "Needs You"
 // in the language of msgs.
 //
-// Group of long tasks in the right column that wait for the user: an
+// Group of background tasks in the right column that wait for the user: an
 // approval, an answer, or whether to go on after a stop.
 func (msgs Messages) TaskGroupNeedsYou() string {
 	return Catalog.Format(msgs.locale, "taskGroupNeedsYou", nil)
@@ -12440,7 +12440,7 @@ func (msgs Messages) TaskGroupNeedsYou() string {
 // TaskGroupWorking says "Working"
 // in the language the app shows.
 //
-// Group of long tasks in the right column that are under way.
+// Group of background tasks in the right column that are under way.
 func TaskGroupWorking() string {
 	return Catalog.Say("taskGroupWorking", nil)
 }
@@ -12448,7 +12448,7 @@ func TaskGroupWorking() string {
 // TaskGroupWorking says "Working"
 // in the language of msgs.
 //
-// Group of long tasks in the right column that are under way.
+// Group of background tasks in the right column that are under way.
 func (msgs Messages) TaskGroupWorking() string {
 	return Catalog.Format(msgs.locale, "taskGroupWorking", nil)
 }
@@ -12456,7 +12456,7 @@ func (msgs Messages) TaskGroupWorking() string {
 // TaskGroupOver says "Ended"
 // in the language the app shows.
 //
-// Group of long tasks in the right column that ended: done, failed or
+// Group of background tasks in the right column that ended: done, failed or
 // stopped. Only the latest shows at first.
 func TaskGroupOver() string {
 	return Catalog.Say("taskGroupOver", nil)
@@ -12465,7 +12465,7 @@ func TaskGroupOver() string {
 // TaskGroupOver says "Ended"
 // in the language of msgs.
 //
-// Group of long tasks in the right column that ended: done, failed or
+// Group of background tasks in the right column that ended: done, failed or
 // stopped. Only the latest shows at first.
 func (msgs Messages) TaskGroupOver() string {
 	return Catalog.Format(msgs.locale, "taskGroupOver", nil)
@@ -13397,18 +13397,18 @@ func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
 }
 
-// TaskWhyTaskUnverified says "The app hasn’t checked that long task"
+// TaskWhyTaskUnverified says "That background task wasn’t checked"
 // in the language the app shows.
 //
-// Why a long task given as proof that a goal is done does not count.
+// Why a background task given as proof that a goal is done does not count.
 func TaskWhyTaskUnverified() string {
 	return Catalog.Say("taskWhyTaskUnverified", nil)
 }
 
-// TaskWhyTaskUnverified says "The app hasn’t checked that long task"
+// TaskWhyTaskUnverified says "That background task wasn’t checked"
 // in the language of msgs.
 //
-// Why a long task given as proof that a goal is done does not count.
+// Why a background task given as proof that a goal is done does not count.
 func (msgs Messages) TaskWhyTaskUnverified() string {
 	return Catalog.Format(msgs.locale, "taskWhyTaskUnverified", nil)
 }
@@ -21768,8 +21768,8 @@ func (msgs Messages) OneThingMovedOn() string {
 // OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
 // in the language the app shows.
 //
-// Archiving a whale that is answering, at a long task, or waits for you or
-// for another whale.
+// Archiving a whale that is answering, at a background task, or waits for
+// you or for another whale.
 func OneThingAtWork() string {
 	return Catalog.Say("oneThingAtWork", nil)
 }
@@ -21777,8 +21777,8 @@ func OneThingAtWork() string {
 // OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
 // in the language of msgs.
 //
-// Archiving a whale that is answering, at a long task, or waits for you or
-// for another whale.
+// Archiving a whale that is answering, at a background task, or waits for
+// you or for another whale.
 func (msgs Messages) OneThingAtWork() string {
 	return Catalog.Format(msgs.locale, "oneThingAtWork", nil)
 }
