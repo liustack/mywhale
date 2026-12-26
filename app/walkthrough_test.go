@@ -239,7 +239,7 @@ func TestTheCapsuleNeverStopsAtTheColon(t *testing.T) {
 	} {
 		d := open(t, setup{lang: c.lang, w: c.wide, h: theme.WindowMinHeight, still: true, saved: app.Saved{Whale: fake.Release, TextSize: c.size}})
 		all := d.Texts()
-		at := slices.Index(all, "slider.horizontal.3")               // 右上角开关右栏的那颗排在胶囊前面
+		at := slices.Index(all, "slider.horizontal.2.square")  // 右上角开关右栏的那颗排在胶囊前面
 		if at < 0 || at+4 >= len(all) || all[at+4] != c.want { // 胶囊、头像、名字，然后是在做什么
 			t.Errorf("%s，窗口 %v 宽，胶囊里是 %q", c.lang, c.wide, all)
 		}

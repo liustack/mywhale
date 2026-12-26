@@ -40,6 +40,7 @@ type Icon struct {
 // 图标的几档，大小照系统量的。
 var (
 	IconTool = Icon{Size: 17, Fixed: true}                                                 // 工具栏。工具栏的高是定死的，图标也不变
+	IconFull = Icon{Size: 15, Fixed: true}                                                 // 工具栏上笔画撑满的符号（栏、加号），和带框的 IconTool 看着一样大
 	IconSide = Icon{Size: SizeBody, Weight: sfsymbols.Medium, Scale: sfsymbols.LargeScale} // 左栏的行首，比字大一档
 	IconHead = Icon{Size: SizeBody, Weight: sfsymbols.Semibold}                            // 卡片标题前面，和标题一样粗
 	IconBar  = Icon{Size: SizeBody}                                                        // 别的行首

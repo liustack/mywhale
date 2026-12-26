@@ -577,7 +577,7 @@ func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
 			kit.Recede()).Children(func() {
-			kit.Hinted(kit.ToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			kit.Hinted(kit.FullToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
 		w.searchBox()
 		w.tray()
@@ -793,7 +793,7 @@ func (w *Window) folder(left *panel) {
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
-		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open).OnPress(w.held.Set)
+		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open).OnPress(w.held.Set)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }
@@ -818,7 +818,7 @@ func (w *Window) corner(left, right *panel) {
 		})
 		ui.Show(w.hasMore, func() {
 			ui.Row().Style(kit.Recede()).Children(func() {
-				b := kit.ToolButton("slider.horizontal.3", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
+				b := kit.ToolButton("slider.horizontal.2.square", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
 				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			})
 		})
