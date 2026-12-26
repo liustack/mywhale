@@ -1,6 +1,8 @@
 <h1 align="center">mywhale</h1>
 
-<p align="center"><b>Come back tomorrow and skip the recap.</b></p>
+<p align="center"><b>A goal driven personal agent.</b><br>
+Tell a whale what's on your mind.<br>
+It keeps the goal, quietly, and sees it through.</p>
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> ·
@@ -16,9 +18,9 @@
   <img src="https://img.shields.io/badge/Not%20backed%20by-Y%20Combinator-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="Not backed by Y Combinator">
 </p>
 
-For people who already use AI for real work. A proposal on its fifth draft or a report due every week doesn't fit in one chat. Yet every new chat starts with you explaining it all again: what was decided, what not to touch, where things stand. The AI does the work, and you do the remembering.
+Something is on your mind: a state you want to make true, or one you want to keep. Ship 1.4. Go to Tokyo at the end of March. Get the books to balance every month. A chat box answers your question, and you are still the one carrying the thing.
 
-mywhale is a Mac app with a few "whales" in it, AI characters that stay with you for the long run. There is no "new chat" here. You go back to the same whale you talked to yesterday. It keeps your agreements and the unfinished work, and you carry on from there.
+In mywhale, each whale keeps one goal. You just talk. It writes the goal down and remembers the whole story. It does what it can on its own, and comes to you only when there is something to ask.
 
 > **Still in development, with nothing to download yet.** This page describes what it is meant to be. [Where it stands](#where-it-stands) says how far along it is.
 

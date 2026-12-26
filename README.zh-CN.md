@@ -1,6 +1,8 @@
 <h1 align="center">mywhale</h1>
 
-<p align="center"><b>明天接着说，不用从头讲。</b></p>
+<p align="center"><b>A goal driven personal agent.</b><br>
+把心里的事跟一头鲸鱼说。<br>
+它把目标记在心上，不声不响地办到底。</p>
 
 <p align="center">
   <a href="./README.md">English</a> ·
@@ -16,9 +18,9 @@
   <img src="https://img.shields.io/badge/Not%20backed%20by-Y%20Combinator-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="没有 Y Combinator 投资">
 </p>
 
-给已经拿 AI 干正事的人。一份改了五稿的方案，一份每周都要交的报告，这种事一次聊不完。可每开一个新对话，你都得先讲一遍来龙去脉：上次定了什么，哪里别动，做到哪了。干活的是它，替它记事的是你。
+心里挂着一件事：想让某个状态成真，或者想守住它。发 1.4，三月底去东京，每个月账对得上。聊天框帮你答一个问题，这件事还是你自己挂着。
 
-mywhale 是一个 Mac 应用，里面有几头「鲸鱼」，也就是长期跟着你的 AI 角色。这里没有「新建对话」。你找的还是昨天那头，它记着你们的约定和没做完的事，你接着往下说就行。
+mywhale 里每头鲸鱼守一个目标。你只是说话，它记下目标、记住来龙去脉，该做的自己做，该问的才来问你。
 
 > **还在开发中，没有可以下载的版本。** 这里写的是它要做成的样子，做到哪一步了见[进展](#进展)。
 
