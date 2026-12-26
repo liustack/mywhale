@@ -244,27 +244,27 @@ func TestAChangeCanBeTakenBackFromItsLine(t *testing.T) {
 	d.tidy(t)
 }
 
-// 鲸鱼补上了目标怎么算数，对话里一行写它补了什么。右栏目标底下收着「怎么算数」，点开是哪一种、怎么算成，
+// 鲸鱼补上了目标怎么才算，对话里一行写它补了什么。右栏目标底下收着「怎么才算」，点开是哪一种、怎么算成，
 // 没有数字和进度条。没人说过的，那一段不出现。
 func TestHowAGoalCountsIsShownQuietly(t *testing.T) {
 	d, id := taken(t, setup{})
-	if _, ok := d.starts("怎么算数"); ok {
-		t.Error("没人说过怎么算数，右栏也有那一段")
+	if _, ok := d.starts("怎么才算"); ok {
+		t.Error("没人说过怎么才算，右栏也有那一段")
 	}
 	d.world.Counts(id, whales.Proven, "烤出一个切开有大孔的面包")
 	d.Advance(time.Second)
-	for _, want := range []string{"怎么算数：有证据就算成", "怎么算成：烤出一个切开有大孔的面包"} {
+	for _, want := range []string{"怎么才算：有证据才算", "怎么算成：烤出一个切开有大孔的面包"} {
 		if !d.HasText(want) {
 			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
 		}
 	}
 	for _, a := range d.AccessAll() {
-		if a.Name == "怎么算数" && a.Role == ui.RoleButton {
+		if a.Name == "怎么才算" && a.Role == ui.RoleButton {
 			d.ClickAt(center(a.Bounds))
 		}
 	}
 	d.Advance(time.Second)
-	for _, want := range []string{"有证据就算成", "怎么算成：烤出一个切开有大孔的面包"} {
+	for _, want := range []string{"有证据才算", "怎么算成：烤出一个切开有大孔的面包"} {
 		if !d.HasText(want) {
 			t.Errorf("右栏没有「%s」", want)
 		}
@@ -283,7 +283,7 @@ func TestShortcutsCannotSayItIsDone(t *testing.T) {
 	d := calm(t, setup{}, fake.Tokyo)
 	d.world.ClaimDone(fake.Tokyo, "机票和酒店都订好了", true, approvals.Proof{What: "行程.md", Passed: true}, approvals.Proof{What: "https://example.com", Why: "链接只能看，核对不了"})
 	d.Advance(time.Second)
-	for _, want := range []string{"它说做成了：三月底去东京五天", "机票和酒店都订好了", "行程.md", "这一回合它读过网页或文件。"} {
+	for _, want := range []string{"它说做成了：三月底去东京五天", "机票和酒店都订好了", "行程.md", "说这话之前，它读过网页或文件。"} {
 		if !d.HasText(want) {
 			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
 		}
@@ -305,7 +305,7 @@ func TestAStuckCardWaitsForYourWords(t *testing.T) {
 	d := calm(t, setup{}, fake.Tokyo)
 	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, true)
 	d.Advance(time.Second)
-	for _, want := range []string{"卡住了：订酒店", "要你给：你的护照号", "回一句或把文件拖进来，它就接着做。", "这一回合它读过网页或文件。"} {
+	for _, want := range []string{"卡住了：订酒店", "要你给：你的护照号", "回一句或把文件拖进来，它就接着做。", "说这话之前，它读过网页或文件。"} {
 		if !d.HasText(want) {
 			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
 		}
@@ -326,13 +326,13 @@ func TestAStuckCardWaitsForYourWords(t *testing.T) {
 	d.tidy(t)
 }
 
-// 编辑窗口的「更多」里改目标怎么算数：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
+// 编辑窗口的「更多」里改目标怎么才算：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
 func TestHowAGoalCountsIsEdited(t *testing.T) {
 	d := calm(t, setup{}, fake.Release)
 	d.command(t, "rename")
 	d.Advance(time.Second)
 	if _, ok := d.starts("哪一种"); ok {
-		t.Fatal("没人说过怎么算数，「更多」也开着")
+		t.Fatal("没人说过怎么才算，「更多」也开着")
 	}
 	d.tap(t, "更多")
 	d.Advance(time.Second)

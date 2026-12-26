@@ -85,7 +85,7 @@ type Window struct {
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
 	tidied  *ui.Signal[bool] // 看着记忆的整理记录
-	counts  *ui.Signal[bool] // 右栏的「怎么算数」点开了
+	counts  *ui.Signal[bool] // 右栏的「怎么才算」点开了
 	updates *updates.Desk
 	replies *approvals.Replies
 	inbox   *pending.Page

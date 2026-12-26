@@ -295,7 +295,7 @@ func TestTurningOnARoutineBringsItBack(t *testing.T) {
 	}
 }
 
-// 「做成了，归档」记下做成了，撤销连这一下一起撤。一直守着的没有这一项，放下的不记。
+// 「做成并归档」记下做成了，撤销连这一下一起撤。一直守着的没有这一项，放下的不记。
 func TestArchivingAsDone(t *testing.T) {
 	menu := func(d *desk, name, item string) error {
 		t.Helper()
@@ -305,14 +305,14 @@ func TestArchivingAsDone(t *testing.T) {
 		return d.ChooseMenuItem(item)
 	}
 	d := calm(t, setup{}, fake.Builds)
-	if err := menu(d, "夜里的构建", "做成了，归档"); err != nil {
+	if err := menu(d, "夜里的构建", "做成并归档"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
 	if k := d.whale(fake.Builds); !k.Archived || k.Reached.IsZero() {
-		t.Fatalf("做成了，归档以后：%+v", k)
+		t.Fatalf("做成并归档以后：%+v", k)
 	}
-	if !d.HasText("已归档「夜里的构建」，记为做成了") {
+	if !d.HasText("「夜里的构建」做成了，已归档") {
 		t.Errorf("没有提示：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyZ)
@@ -323,7 +323,7 @@ func TestArchivingAsDone(t *testing.T) {
 	d.tidy(t)
 	d.world.Counts(fake.Accounts, whales.Kept, "")
 	d.Advance(time.Second)
-	if menu(d, "每月对账", "做成了，归档") == nil {
+	if menu(d, "每月对账", "做成并归档") == nil {
 		t.Error("一直守着的也能做成了")
 	}
 	d.press(0, ui.KeyEscape)

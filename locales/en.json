@@ -835,14 +835,14 @@
   },
   "goalReachedOn": "Done on {date}",
   "@goalReachedOn": {
-    "description": "In the inspector, under How It Counts, once the user agreed that the goal is done. date is a day.",
+    "description": "In the inspector, under How You’ll Know, once the user agreed that the goal is done. date is a day.",
     "placeholders": {
       "date": {
         "type": "String"
       }
     }
   },
-  "goalCounts": "How It Counts",
+  "goalCounts": "How You’ll Know",
   "@goalCounts": {
     "description": "Folded part of the Goal group in the inspector: what kind of goal it is and what shows it is done."
   },
@@ -858,11 +858,11 @@
   "@goalKeptWhen": {
     "description": "Label of the same field for a goal that is kept: what shows it holds."
   },
-  "goalKindEvidence": "Done when there’s proof",
+  "goalKindEvidence": "When there’s proof",
   "@goalKindEvidence": {
     "description": "Kind of goal: it ends once there is proof the app can check."
   },
-  "goalKindUserSays": "Done when you say so",
+  "goalKindUserSays": "When you say so",
   "@goalKindUserSays": {
     "description": "Kind of goal: it ends once the user says it is done."
   },
@@ -1163,7 +1163,7 @@
       }
     }
   },
-  "whaleArchivedDone": "Archived “{name}” as done",
+  "whaleArchivedDone": "“{name}” done and archived",
   "@whaleArchivedDone": {
     "description": "Toast after archiving a whale as done. name is the whale.",
     "placeholders": {
@@ -3730,7 +3730,7 @@
       }
     }
   },
-  "reachedTitle": "It says it’s done: {goal}",
+  "reachedTitle": "Says it’s done: {goal}",
   "@reachedTitle": {
     "description": "Title of the card where a whale says its goal has come true. goal is the goal.",
     "placeholders": {
@@ -3765,11 +3765,11 @@
   "@reachedNotYet": {
     "description": "Button on the card where a whale says its goal is done: it is not. Also what the card says once this was chosen."
   },
-  "reachedDone": "It’s Done",
+  "reachedDone": "Mark Done",
   "@reachedDone": {
     "description": "Button on the card where a whale says its goal is done: agree. The whale is archived then. Also what the card says once this was chosen."
   },
-  "goalReadOutside": "It read web pages or files this turn.",
+  "goalReadOutside": "It read web pages or files before saying this.",
   "@goalReadOutside": {
     "description": "Small line on a card about a goal, when what the whale says may come from what it read."
   },
@@ -3782,7 +3782,7 @@
       }
     }
   },
-  "missedTitle": "Didn’t hold: {what}",
+  "missedTitle": "Slipped: {what}",
   "@missedTitle": {
     "description": "Title of the card where a whale says that what it keeps did not hold. what is what slipped.",
     "placeholders": {
@@ -3800,15 +3800,15 @@
       }
     }
   },
-  "stuckHow": "Reply, or drop a file here, and it goes on.",
+  "stuckHow": "Reply or drop a file here, and it’ll keep going.",
   "@stuckHow": {
     "description": "Line on the card where a whale is stuck or something slipped: the card has no buttons, the user's next message is the answer."
   },
-  "stuckOver": "Went on",
+  "stuckOver": "Kept going",
   "@stuckOver": {
     "description": "What the card where a whale was stuck says once the user answered in the chat."
   },
-  "reachedKept": "Done. It still has something in hand, so it isn’t archived: {why}",
+  "reachedKept": "Marked done. Not archived yet: {why}",
   "@reachedKept": {
     "description": "In the chat, when the user agreed that the goal is done and the whale could not be archived. why is one of reachedWhy….",
     "placeholders": {
@@ -4330,7 +4330,7 @@
   "@taskGroupWorking": {
     "description": "Group of long tasks in the right column that are under way."
   },
-  "taskGroupOver": "Done",
+  "taskGroupOver": "Ended",
   "@taskGroupOver": {
     "description": "Group of long tasks in the right column that ended: done, failed or stopped. Only the latest shows at first."
   },
@@ -7442,7 +7442,7 @@
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
   },
-  "oneThingHint": "Describe it",
+  "oneThingHint": "Say what it’s about",
   "@oneThingHint": {
     "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
   },
@@ -7450,11 +7450,11 @@
   "@oneThingNameTooLong": {
     "description": "Shown when a whale cannot be named so."
   },
-  "oneThingStep": "Choose a name",
+  "oneThingStep": "Update its goal",
   "@oneThingStep": {
     "description": "What a whale did in the chat: it wrote down its own name and what it looks after."
   },
-  "oneThingStepNow": "Choosing a name {what}",
+  "oneThingStepNow": "Updating its goal {what}",
   "@oneThingStepNow": {
     "description": "what is empty as a rule.",
     "placeholders": {
@@ -7463,7 +7463,7 @@
       }
     }
   },
-  "oneThingStepDid": "{count, plural, one {Chose a name # time} other {Chose a name # times}}",
+  "oneThingStepDid": "{count, plural, one {Updated its goal} other {Updated its goal # times}}",
   "@oneThingStepDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -7565,7 +7565,7 @@
       }
     }
   },
-  "oneThingCounts": "How it counts: {kind}",
+  "oneThingCounts": "How you’ll know: {kind}",
   "@oneThingCounts": {
     "description": "In the chat, below the line where a whale wrote down its goal: the kind of goal. kind is one of goalKind….",
     "placeholders": {
@@ -7608,7 +7608,7 @@
   "@oneThingMovedOn": {
     "description": "Why a change of a whale’s name or goal could not be changed back."
   },
-  "oneThingAtWork": "It still has something in hand. Wait until it’s done or stop it, then archive it.",
+  "oneThingAtWork": "It’s still busy. Wait until it’s done or stop it, then archive it.",
   "@oneThingAtWork": {
     "description": "Archiving a whale that is answering, at a long task, or waits for you or for another whale."
   },

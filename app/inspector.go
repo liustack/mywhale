@@ -63,7 +63,7 @@ func (w *Window) shelf(whale int64) artifacts.List {
 }
 
 // goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。什么都接的那头没有这一组。
-// 有人说过怎么算数，底下收着「怎么算数」，点开是几行灰字。
+// 有人说过怎么才算，底下收着「怎么才算」，点开是几行灰字。
 func (w *Window) goal(id int64) {
 	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
 		duty := func() string { return w.Roster.Find(id).Duty }

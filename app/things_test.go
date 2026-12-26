@@ -95,7 +95,7 @@ func things() []thing {
 			d.command(t, "rename")
 			return d
 		}},
-		{name: "编辑鲸鱼：怎么算数", file: "edit-counts", own: 1, show: func(t testing.TB, o setup) *desk {
+		{name: "编辑鲸鱼：怎么才算", file: "edit-counts", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Release)
 			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
 			d.Advance(time.Second)
@@ -119,7 +119,7 @@ func things() []thing {
 			d.world.Stuck(fake.Accounts, "12 月 5 号前没对上账", "一份不带密码的对账单", true, false)
 			return d
 		}},
-		{name: "右栏里的怎么算数", file: "inspector-counts", own: 1, show: func(t testing.TB, o setup) *desk {
+		{name: "右栏里的怎么才算", file: "inspector-counts", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Release)
 			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
 			d.Advance(time.Second)
@@ -130,7 +130,7 @@ func things() []thing {
 			}
 			return d
 		}},
-		{name: "做成了，归档", file: "archived-done", show: func(t testing.TB, o setup) *desk {
+		{name: "做成并归档", file: "archived-done", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Builds)
 			d.command(t, "archive-done")
 			return d

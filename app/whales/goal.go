@@ -11,7 +11,7 @@ import (
 type Kind string
 
 const (
-	Proven  Kind = "evidence"  // 有证据就算成
+	Proven  Kind = "evidence"  // 有证据才算
 	YouSay  Kind = "user_says" // 你说成了才算
 	Kept    Kind = "keep"      // 一直守着，没有终点
 	Unknown Kind = ""
@@ -41,12 +41,12 @@ func doneWhen(k Kind, text string) string {
 	return locales.OneThingDoneWhen(text)
 }
 
-// Doable 报告它能「做成了，归档」：不是主鲸鱼，没归档，接了一件有终点的事，还没做成。
+// Doable 报告它能「做成并归档」：不是主鲸鱼，没归档，接了一件有终点的事，还没做成。
 func (k Whale) Doable() bool {
 	return !k.Main && !k.Archived && k.Duty != "" && k.Kind != Kept && k.Reached.IsZero()
 }
 
-// Counts 是右栏「怎么算数」里的几行：哪一种，怎么算成，哪天做成的。都没有就没有。
+// Counts 是右栏「怎么才算」里的几行：哪一种，怎么算成，哪天做成的。都没有就没有。
 func (k Whale) Counts(now time.Time) (out []string) {
 	if k.Kind != Unknown {
 		out = append(out, k.Kind.Name())

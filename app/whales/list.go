@@ -103,7 +103,7 @@ func (st State) Busy() bool { return st == Thinking || st == Working }
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
 	Edit, Delete, Archive, Unarchive func(Whale)
-	// ArchiveDone 是「做成了，归档」，Archive 是放下。
+	// ArchiveDone 是「做成并归档」，Archive 是放下。
 	ArchiveDone func(Whale)
 	// Give 收到从别的应用拖到一头鲸鱼那一行上的文件和文件夹。
 	Give func(id int64, files []string)
