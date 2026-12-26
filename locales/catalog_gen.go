@@ -1333,7 +1333,7 @@ func (msgs Messages) MenuAcknowledgements() string {
 	return Catalog.Format(msgs.locale, "menuAcknowledgements", nil)
 }
 
-// MenuNewWhale says "New Whale"
+// MenuNewWhale says "New Goal"
 // in the language the app shows.
 //
 // Menu item and command.
@@ -1341,7 +1341,7 @@ func MenuNewWhale() string {
 	return Catalog.Say("menuNewWhale", nil)
 }
 
-// MenuNewWhale says "New Whale"
+// MenuNewWhale says "New Goal"
 // in the language of msgs.
 //
 // Menu item and command.
@@ -1883,7 +1883,7 @@ func (msgs Messages) SidebarArchivedCount(count int) string {
 	return Catalog.Format(msgs.locale, "sidebarArchivedCount", map[string]any{"count": count})
 }
 
-// SidebarNewWhale says "New Whale"
+// SidebarNewWhale says "New Goal"
 // in the language the app shows.
 //
 // Tooltip of the plus button in the sidebar.
@@ -1891,7 +1891,7 @@ func SidebarNewWhale() string {
 	return Catalog.Say("sidebarNewWhale", nil)
 }
 
-// SidebarNewWhale says "New Whale"
+// SidebarNewWhale says "New Goal"
 // in the language of msgs.
 //
 // Tooltip of the plus button in the sidebar.
