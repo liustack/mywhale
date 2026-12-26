@@ -68,11 +68,11 @@ func shown(ts []Task) int {
 }
 
 // Panel 是右侧栏里的后台任务：正在做的写做到哪，停下来的写结果。点一下到对话里那张卡片。
-// 按要你做什么分组，空的组不出现：等你的，在做的，做完的先只露最近一件。
+// 按要你做什么分组，空的组不出现：等你的，在做的，做完的先只露最近一件。不止一组时每组上面一行组名。
 func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 	order := func() []Task { return ordered(ts.Get()) }
 	few := func() int { return shown(ts.Get()) }
-	// heads 是每一组打头的那一件，它上面写组名。
+	// heads 是每一组打头的那一件，它上面写组名。只有一组时不写，一看就知道。
 	heads := func() map[int64]Group {
 		out := map[int64]Group{}
 		last := Group(-1)
@@ -80,6 +80,9 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 			if g := t.Group(); g != last {
 				out[t.ID], last = g, g
 			}
+		}
+		if len(out) < 2 {
+			return nil
 		}
 		return out
 	}
@@ -91,7 +94,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 			return ""
 		}, func(name string) {
 			if name != "" {
-				ui.Text(name).Style(theme.Note, s.TextColor(theme.Secondary), s.Padding(theme.SM, theme.MD, 0, theme.MD)).Role(ui.RoleHeading)
+				ui.Text(name).Style(theme.Note, s.TextColor(theme.Secondary), s.Padding(theme.SM, theme.MD, 0, theme.MD))
 			}
 		})
 		kit.Line(kit.Say(t.Title, t.Word()), theme.RowTall, func() { show(t.ID) }, func() {
