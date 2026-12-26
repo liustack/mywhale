@@ -67,6 +67,7 @@ DOWNLOAD_BASE=${DOWNLOAD_BASE:-$repo/download/v$version}
 name=mywhale-$version-$ARCH
 out=${OUT:-$root/dist}/$version
 app=$out/mywhale.app
+helper=$app/Contents/Helpers/mywhale
 zip=$out/$name.zip
 dmg=$out/$name.dmg
 feed=$out/update-$target.json
@@ -153,6 +154,14 @@ build_app() {
 	if [ -n "$stamp" ]; then
 		LC_ALL=C grep -qF "$stamp" "$app/Contents/MacOS/mywhale" || die "the version did not get into the program. Does $MAIN use the package update?"
 	fi
+	# The commands whales run. They have the name of the main program, so they are
+	# in a folder of their own.
+	mkdir -p "$app/Contents/Helpers"
+	CGO_ENABLED=0 GOOS=darwin GOARCH=$ARCH go -C "$root" build -trimpath \
+		-ldflags "-s -w${stamp:+ -X main.version=$version}" -o "$helper" ./cmd/whalekit
+	if [ -n "$stamp" ] && [ "$(go env GOHOSTARCH)" = "$ARCH" ]; then
+		[ "$("$helper" --version)" = "mywhale $version" ] || die "the version did not get into the commands for whales."
+	fi
 	cp "$here/Info.plist" "$app/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
@@ -174,6 +183,7 @@ build_app() {
 
 if [ "$mode" = app ]; then
 	build_app
+	codesign --force --sign - "$helper"
 	codesign --force --sign - --entitlements "$here/entitlements.plist" "$app"
 	echo "$app"
 	exit 0
@@ -188,9 +198,10 @@ check_signature() {
 	# its own signature, made before the app's.
 	local found f d
 	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | sort -u)
-	[ "$found" = "$app/Contents/MacOS/mywhale" ] || die "the app holds other code than this script signs:
+	[ "$found" = "$helper
+$app/Contents/MacOS/mywhale" ] || die "the app holds other code than this script signs:
 $found"
-	for f in "$app" "$app/Contents/MacOS/mywhale"; do
+	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper"; do
 		d=$(codesign -d --verbose=4 "$f" 2>&1)
 		grep -q 'Authority=Developer ID Application' <<<"$d" || die "${f#"$out"/} is not signed with Developer ID."
 		grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$d" || die "${f#"$out"/} does not use the hardened runtime."
@@ -305,6 +316,9 @@ sign() {
 }
 
 step "Sign"
+# What is inside first, the signature of the app covers it. It needs none of the
+# entitlements of the app.
+sign --options runtime --identifier "$(plist CFBundleIdentifier).whalekit" "$helper"
 sign --options runtime --entitlements "$here/entitlements.plist" "$app"
 check_signature
 
