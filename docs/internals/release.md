@@ -55,7 +55,7 @@ read_when:
 
 下面任何一条不满足就停下，不上传：
 
-- 包从一个提交打出来，没有没提交的改动，提交已经在 GitHub 上。`go.mod` 从隔壁目录取的模块（现在是 `../mygo`）也不能有没提交的改动，用的哪个提交记在 `dist/<版本>/modules.txt`。
+- 包从一个提交打出来，没有没提交的改动，提交已经在 GitHub 上。脚本关掉 `go.work`，只按入库的 `go.mod` 编。`go.mod` 要是从隔壁目录取模块，那个目录也不能有没提交的改动，用的哪个提交记在 `dist/<版本>/modules.txt`。mygo 现在取的是 GitHub 上 `liustack/mygo` 的一个提交，不走这条。
 - 版本号在 GitHub 上还没有（草稿也算），并且高于已发布的最新版。
 - 应用里只有三个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳。应用和访达右键菜单不能被别的程序调试。
 - 后两个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
