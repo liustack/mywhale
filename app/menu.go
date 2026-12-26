@@ -62,7 +62,7 @@ func (w *Window) keepMenu() {
 	for _, l := range w.menu {
 		ui.Effect(func() { l.item.SetLabel(l.cmd.Title()) })
 		switch l.cmd.ID {
-		case "settings", "skills", "connectors": // 接没接上不会自己变
+		case "settings", "skills", "connectors", "gallery-open", "gallery-reveal": // 接没接上不会自己变
 			l.item.SetEnabled(l.cmd.Ready())
 			continue
 		}
