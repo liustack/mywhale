@@ -36,7 +36,7 @@ func (l *Live) readFiles(whaleID int64) ([]artifacts.File, error) {
 func (l *Live) file(a engine.Artifact, group artifacts.Group) artifacts.File {
 	return artifacts.File{
 		ID: a.ID, Name: a.Name, Path: a.Path, Size: a.Size, At: a.RegisteredAt, Entry: a.MessageID, Task: a.TaskID,
-		Group: group, Gone: a.File == engine.FileMissing,
+		Group: group, Gone: a.File == engine.FileMissing, Whale: a.WhaleID,
 	}
 }
 
@@ -77,11 +77,15 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 	}
 	out := make([]artifacts.File, len(m.Files))
 	for i, f := range m.Files {
+		plain := f.Plain
+		if files.IsPage(f.Path) {
+			plain = l.page(m.WhaleID, f.Path).Picture == nil // it is looked at again and again
+		}
 		shape := files.Shape{W: float32(f.Width), H: float32(f.Height)}
 		if shape == (files.Shape{}) && !f.Plain { // a card of before this was kept
 			shape = files.Measure(f.Path)
 		}
-		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified, Shape: shape, Plain: f.Plain}
+		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified, Shape: shape, Plain: plain, Whale: m.WhaleID}
 	}
 	return out
 }

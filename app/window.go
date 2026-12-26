@@ -17,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
@@ -36,6 +37,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
+	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
+	Pages *pages.Viewer
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
 	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
@@ -108,6 +111,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
+	w.Pages = pages.New(w.Peek, sv.Pages)
+	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
@@ -227,7 +232,20 @@ func (w *Window) wants(k whales.Whale) bool {
 func (w *Window) Updates() *updates.Desk { return w.updates }
 
 // Settle 把还留着能反悔的回答都交出去，退出之前叫。
-func (w *Window) Settle() { w.replies.Flush() }
+func (w *Window) Settle() {
+	w.replies.Flush()
+	w.Pages.Drop()
+}
+
+// Shut 是窗口要收起来了，返回要不要留着它。按 Cmd+W（keys）先只关开着的网页，再按才收
+// 窗口。点红灯两样一起，网页当场关，收起来的窗口里没有动画可等。
+func (w *Window) Shut(keys bool) bool {
+	if keys {
+		return w.Pages.Leave()
+	}
+	w.Pages.Close()
+	return false
+}
 
 // Go 切到一头鲸鱼的对话，0 是「等你处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
@@ -247,6 +265,7 @@ func (w *Window) Go(id int64) {
 // show 切过去并停在某一条，entry 是 0 就只切过去。
 func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
+	w.Pages.Leave()
 	w.over.Set(false)
 	if entry != 0 {
 		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
@@ -365,7 +384,7 @@ func (w *Window) View() {
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if w.shut() {
+		if w.Pages.Leave() || w.shut() {
 			return
 		}
 		if w.at.Peek() == fresh && !w.overLeft.Peek() {
@@ -473,7 +492,13 @@ func (w *Window) follow() {
 			made()
 		}
 		w.find.open.Set(false)
+		w.Pages.Leave()
 		w.look()
+	})
+	ui.Watch(w.Pages.Showing, func(on, _ bool) {
+		if on { // 它盖在对话上，对话里的查找也跟着收起来
+			w.find.open.Set(false)
+		}
 	})
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
 		if on {
@@ -579,7 +604,7 @@ func (w *Window) center() {
 		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 	}
 	w.catches(box, here, give, func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -606,6 +631,7 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
+		w.Pages.View()
 	})
 }
 
@@ -690,6 +716,7 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
+	w.Pages.Leave() // 放进输入区的，让你看得见
 	if n := t.Attach(files...); n > 0 {
 		w.c.AddToast(ui.Toast{Title: locales.WindowDropRefused(n), Description: locales.WindowDropRefusedDetail(), Timeout: 5 * time.Second})
 	}

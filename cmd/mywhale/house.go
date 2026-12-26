@@ -68,6 +68,7 @@ type house struct {
 	db      *sql.DB
 	engine  *engine.Engine
 	live    *live.Live
+	viewer  *view.Viewer    // 没有 plan.pages 时是 nil
 	updater *update.Updater // 不更新时是 nil
 
 	once   sync.Once
@@ -118,7 +119,7 @@ func (h *house) build(up db.Upgrade) error {
 		if err != nil {
 			return err
 		}
-		conf.Look = v.Look
+		conf.Look, h.viewer = v.Look, v
 	}
 	var tell *herald
 	if h.show != nil {

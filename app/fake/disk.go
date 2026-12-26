@@ -100,6 +100,17 @@ func (w *World) shape(name string) files.Shape {
 //go:embed testdata/clip.mp4
 var clip []byte
 
+// lanternPage is a page of WebGL written by hand, lanternPicture what the app saw of
+// it: PAGE_LOOK in package page/view makes it.
+//
+//go:embed testdata/lantern.html
+var lanternPage []byte
+
+//go:embed testdata/lantern.jpg
+var lanternPicture []byte
+
+const lantern = "浅草的灯笼.html"
+
 // contents 是全部文件的内容，按从根上算起的名字。
 var contents = sync.OnceValue(func() map[string][]byte {
 	out := map[string][]byte{}
@@ -140,6 +151,7 @@ var contents = sync.OnceValue(func() map[string][]byte {
 	out[papers+"/对比图-浅色.png"] = bars(false)
 	out[papers+"/对比图-深色.png"] = bars(true)
 	out[papers+"/断网重发.mp4"] = clip
+	out[papers+"/"+lantern] = lanternPage
 	return out
 })
 
