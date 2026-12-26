@@ -37,10 +37,8 @@ func TestAPictureKeepsItsBox(t *testing.T) {
 		}
 	}
 	close(r.wait)
+	r.until("the still", func() bool { return l.still.Peek() != nil })
 	r.settle()
-	if l.still.Peek() == nil {
-		t.Fatal("the still never came")
-	}
 	if got := ui.Untrack(func() ui.Rect { return sit.box(l) }); got != box {
 		t.Errorf("as the still came, the box went from %+v to %+v", box, got)
 	}
@@ -290,16 +288,7 @@ func TestTheStageWaitsForThePicture(t *testing.T) {
 	r.wait = nil
 	r.post(func() { r.v.Show(paths, 0, nil) })
 	sit = r.v.now.Peek()
-	for range 20 {
-		if sit.pages[0].still.Peek() != nil {
-			break
-		}
-		time.Sleep(2 * time.Millisecond)
-		r.Advance(time.Millisecond)
-	}
-	if sit.pages[0].still.Peek() == nil {
-		t.Fatal("the still did not come")
-	}
+	r.until("the still", func() bool { return sit.pages[0].still.Peek() != nil })
 	if got := sit.light.Target(); got != 1 {
 		t.Errorf("with the still there, the stage heads for %v", got)
 	}

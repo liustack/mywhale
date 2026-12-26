@@ -73,7 +73,7 @@ func TestAPictureThatChangesShowsAnew(t *testing.T) {
 	l := sit.pages[0]
 	r.MoveTo(ui.Point{X: width / 2, Y: height / 2})
 	r.Key(0, ui.KeyZ)
-	r.settle()
+	r.until("the whole still", func() bool { return l.px == 3200 })
 	before := l.still.Peek()
 	if before == nil || l.px != 3200 {
 		t.Fatalf("zoomed in to its own size: still %v, of %d pixels, want all 3200", before != nil, l.px)
@@ -88,7 +88,7 @@ func TestAPictureThatChangesShowsAnew(t *testing.T) {
 		time.Sleep(5 * time.Millisecond) // the disk is looked at beside the window
 		r.Advance(lookEvery)
 	}
-	r.settle()
+	r.until("the whole still again", func() bool { return l.px == 3200 })
 	r.mu.Lock()
 	asked := append([]int(nil), r.asked...)
 	r.mu.Unlock()

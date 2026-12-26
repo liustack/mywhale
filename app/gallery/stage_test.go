@@ -227,6 +227,19 @@ func (r *room) settle() {
 	}
 }
 
+// until lets what is made beside the window come until ok, a few seconds at
+// most: the race detector makes it slow. The window's clock stands still.
+func (r *room) until(what string, ok func() bool) {
+	r.t.Helper()
+	for end := time.Now().Add(10 * time.Second); !ok(); {
+		if time.Now().After(end) {
+			r.t.Fatalf("waited in vain for %s", what)
+		}
+		time.Sleep(2 * time.Millisecond)
+		r.Frame()
+	}
+}
+
 func (r *room) do(fn func()) {
 	r.c.Post(fn)
 	r.Advance(time.Second)
