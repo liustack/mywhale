@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
@@ -29,6 +30,9 @@ type Command struct {
 	Do func()
 	// Face 是它在菜单里的头像，nil 就用 Icon。
 	Face func() whales.Look
+	// Shown 报告它这会儿在不在菜单里，nil 是一直在。藏着的菜单项不认快捷键，这一张表也不替它绑：
+	// 画廊的键由画廊自己接。
+	Shown func() bool
 }
 
 func key(m ui.Modifiers, k ui.Key) ui.KeyShortcut { return ui.KeyShortcut{Mods: m, Key: k} }
@@ -41,16 +45,18 @@ const (
 	menuWhale
 	menuChat
 	menuView
+	menuGallery
 	menuGo
 	menuWindow
 	menuHelp
 )
 
-// Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。
+// Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。Shown 不是 nil 时，整个菜单只在这时候出现。
 type Group struct {
 	id       menuID
 	Title    func() string
 	Commands []Command
+	Shown    func() bool
 }
 
 // Commands 是主窗口的全部命令，按菜单分好。
@@ -59,7 +65,7 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	waiting := func() bool { return w.at.Get() == inbox && !w.sick.Get().Blocking() }
 	undecided := func() bool {
-		if w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() || w.Pages.Showing() {
+		if w.galleryOpen() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() || w.Pages.Showing() {
 			return false
 		}
 		if waiting() {
@@ -109,12 +115,12 @@ func (w *Window) Commands() []Group {
 	up, down := move(-1), move(1)
 	up.ID, up.Icon, up.Title, up.Key = "up", "arrow.up", locales.MenuMoveUp, key(ui.Cmd|ui.Alt, ui.KeyUp)
 	down.ID, down.Icon, down.Title, down.Key = "down", "arrow.down", locales.MenuMoveDown, key(ui.Cmd|ui.Alt, ui.KeyDown)
-	return []Group{
-		{menuApp, func() string { return "mywhale" }, []Command{
+	return w.modal([]Group{
+		{id: menuApp, Title: func() string { return "mywhale" }, Commands: []Command{
 			{ID: "update", Icon: "arrow.down.circle", Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
 			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
 		}},
-		{menuWhale, locales.MenuWhale, []Command{
+		{id: menuWhale, Title: locales.MenuWhale, Commands: []Command{
 			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
 			{},
 			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
@@ -142,7 +148,7 @@ func (w *Window) Commands() []Group {
 			}},
 			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
-		{menuChat, locales.MenuChat, []Command{
+		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
 			{ID: "stop", Icon: "stop", Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
 			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
@@ -155,28 +161,137 @@ func (w *Window) Commands() []Group {
 			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
 			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: locales.MenuFind, Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
+			{ID: "find", Icon: "magnifyingglass", Title: w.zooms(locales.MenuFindInFile, locales.MenuFind), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
+				if ui.Untrack(w.galleryOpen) {
+					w.Gallery.Search()
+					return
+				}
+				w.startFind()
+			}},
 			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.Pages.Leave(); ui.Untrack(t).ToLatest() }},
 			{},
 			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
-		{menuView, locales.MenuView, []Command{
+		{id: menuView, Title: locales.MenuView, Commands: []Command{
 			{ID: "left", Icon: "sidebar.left", Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
 			{ID: "right", Icon: "sidebar.right", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
-			{ID: "bigger", Icon: "textformat.size.larger", Title: locales.MenuBigger, Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
-			{ID: "smaller", Icon: "textformat.size.smaller", Title: locales.MenuSmaller, Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
-			{ID: "standard", Icon: "textformat.size", Title: locales.MenuStandardSize, Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
+			{ID: "bigger", Icon: "textformat.size.larger", Title: w.zooms(locales.MenuZoomIn, locales.MenuBigger), Key: key(ui.Cmd, ui.KeyEqual), Ready: w.zoomReady(func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }), Do: w.zoom(1, func() { w.resize(1) })},
+			{ID: "smaller", Icon: "textformat.size.smaller", Title: w.zooms(locales.MenuZoomOut, locales.MenuSmaller), Key: key(ui.Cmd, ui.KeyMinus), Ready: w.zoomReady(func() bool { return w.Text.Get() > theme.TextSizes[0] }), Do: w.zoom(-1, func() { w.resize(-1) })},
+			{ID: "standard", Icon: "textformat.size", Title: w.zooms(locales.MenuZoomFit, locales.MenuStandardSize), Key: key(ui.Cmd, ui.Key0), Ready: w.zoomReady(func() bool { return w.Text.Get() != theme.SizeBody }), Do: w.zoom(0, func() { w.Text.Set(theme.SizeBody) })},
 		}},
-		{menuGo, locales.MenuGo, w.places()},
-		{menuWindow, nil, []Command{ // 菜单的名字和别的几项是系统的
+		w.galleryMenu(),
+		{id: menuGo, Title: locales.MenuGo, Commands: w.places()},
+		{id: menuWindow, Commands: []Command{ // 菜单的名字和别的几项是系统的
 			{ID: "skills", Icon: kit.Skill, Title: locales.MenuSkills, Ready: func() bool { return w.Skills != nil }, Do: func() { w.Skills(skills.At{}) }},
 			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Connectors != nil }, Do: func() { w.Connectors(connectors.At{}) }},
 		}},
-		{menuHelp, nil, []Command{
+		{id: menuHelp, Commands: []Command{
 			{ID: "credits", Icon: "doc.text", Title: locales.MenuAcknowledgements, Ready: func() bool { return w.Credits != nil }, Do: func() { kit.Tell(locales.CommonNotOpened(), w.Credits()) }},
 		}},
+	})
+}
+
+// galleryMenu 是画廊开着时才出现的那个菜单：画廊的每个键和只在悬停时出现的动作都在这里。
+func (w *Window) galleryMenu() Group {
+	g := w.Gallery
+	if g == nil {
+		return Group{id: menuGallery, Title: locales.MenuGallery, Shown: func() bool { return false }}
 	}
+	path := func() string { return ui.Untrack(g.Path) }
+	open := func(do func(string) error) func() {
+		return func() { kit.Tell(locales.CommonNotOpened(), do(path())) }
+	}
+	strip := func() string {
+		if g.Strip() {
+			return locales.MenuHideStrip()
+		}
+		return locales.MenuShowStrip()
+	}
+	shown := w.galleryOpen
+	return Group{id: menuGallery, Title: locales.MenuGallery, Shown: shown, Commands: []Command{
+		{ID: "gallery-previous", Icon: "chevron.left", Title: locales.MenuGalleryPrevious, Key: key(0, ui.KeyLeft), Shown: shown, Ready: func() bool { return g.CanTurn(-1) }, Do: func() { g.Turn(-1) }},
+		{ID: "gallery-next", Icon: "chevron.right", Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
+		{},
+		{ID: "gallery-strip", Icon: "rectangle.bottomthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
+		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
+		{ID: "gallery-play", Icon: "playpause", Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
+		{ID: "gallery-source", Icon: "chevron.left.forwardslash.chevron.right", Title: func() string {
+			if g.Source() {
+				return locales.MenuShowRendered()
+			}
+			return locales.MenuShowSource()
+		}, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
+		{ID: "gallery-wrap", Icon: "text.word.spacing", Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
+		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
+		{ID: "gallery-overview", Icon: "square.grid.3x3", Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
+		{ID: "gallery-info", Icon: "info.circle", Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo},
+		{},
+		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
+		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
+		{ID: "gallery-copy", Icon: "doc.on.doc", Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
+		{},
+		{ID: "gallery-close", Icon: "xmark", Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: g.Hide},
+	}}
+}
+
+// 画廊开着时，⌘+ ⌘- ⌘0 缩放画廊里的图片，菜单项的名字跟着换：zooms 给名字，zoomReady 给能不能做，zoom 去做。
+func (w *Window) zooms(picture, text func() string) func() string {
+	return func() string {
+		if w.galleryOpen() {
+			return picture()
+		}
+		return text()
+	}
+}
+
+func (w *Window) zoomReady(text func() bool) func() bool {
+	return func() bool {
+		if w.galleryOpen() {
+			return w.Gallery.Zoomable()
+		}
+		return text()
+	}
+}
+
+func (w *Window) zoom(way int, text func()) func() {
+	return func() {
+		if ui.Untrack(w.galleryOpen) {
+			w.Gallery.Zoom(way)
+			return
+		}
+		text()
+	}
+}
+
+// findReady 是 ⌘F 能不能做：画廊开着时看翻到的文件能不能在里面找，关着时看有没有对话。
+func (w *Window) findReady() bool {
+	if w.galleryOpen() {
+		return w.Gallery.CanSearch()
+	}
+	return w.hasTalk()
+}
+
+// modal 让画廊开着时像一层模态：会换掉底下对话的命令先关画廊再做。批准、拒绝在 undecided 里就不让做。
+func (w *Window) modal(groups []Group) []Group {
+	g := w.Gallery
+	if g == nil {
+		return groups
+	}
+	under := map[string]bool{"new": true, "rename": true, "routine": true, "files": true, "archive": true, "delete": true,
+		"amend": true, "learn": true, "attach": true, "latest": true, "tidies": true, "jump": true, "inbox": true}
+	for i := range groups {
+		for j := range groups[i].Commands {
+			c := &groups[i].Commands[j]
+			if do := c.Do; under[c.ID] || strings.HasPrefix(c.ID, "whale-") {
+				c.Do = func() {
+					g.Hide()
+					do()
+				}
+			}
+		}
+	}
+	return groups
 }
 
 // places 是能去的地方：搜索、等你处理、前九头鲸鱼。
@@ -215,7 +330,7 @@ func (w *Window) places() []Command {
 func (w *Window) shortcuts() {
 	for _, g := range w.Commands() {
 		for _, k := range g.Commands {
-			if k.Key.IsZero() {
+			if k.Key.IsZero() || k.Shown != nil {
 				continue
 			}
 			do := func() {

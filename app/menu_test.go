@@ -3,6 +3,7 @@ package app_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/theme"
 )
@@ -82,6 +84,22 @@ func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
 	}
 	if want := []string{"技能", "连接器"}; !slices.Equal(names, want) || !slices.Equal(opened, want) {
 		t.Errorf("「窗口」菜单里是 %q，打开的是 %q", names, opened)
+	}
+}
+
+// 菜单的每一项都跟着会变的值走：读不到会变的值的，一次定死，不留一个永远不再跑的跟随。
+func TestMenuFollowsOnlyWhatChanges(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	win := app.NewWindow(world.Services(), app.Saved{})
+	win.UseGallery(gallery.Options{Kinds: blankKind})
+	win.Menu(func(do func()) { do() })
+	d := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+	defer d.Close()
+	d.Advance(time.Second)
+	for _, at := range d.StaticEffects() {
+		if strings.Contains(at, "mywhale") {
+			t.Errorf("菜单里有一项跟着不会变的值：%s", at)
+		}
 	}
 }
 

@@ -1219,6 +1219,22 @@ func (msgs Messages) MenuView() string {
 	return Catalog.Format(msgs.locale, "menuView", nil)
 }
 
+// MenuGallery says "Preview"
+// in the language the app shows.
+//
+// Menu of the file viewer, in the menu bar only while it is open.
+func MenuGallery() string {
+	return Catalog.Say("menuGallery", nil)
+}
+
+// MenuGallery says "Preview"
+// in the language of msgs.
+//
+// Menu of the file viewer, in the menu bar only while it is open.
+func (msgs Messages) MenuGallery() string {
+	return Catalog.Format(msgs.locale, "menuGallery", nil)
+}
+
 // MenuGo says "Go"
 // in the language the app shows.
 //
@@ -15537,6 +15553,582 @@ func (msgs Messages) FilesRevealNamed(name string) string {
 	return Catalog.Format(msgs.locale, "filesRevealNamed", map[string]any{"name": name})
 }
 
+// GalleryPrevious says "Previous"
+// in the language the app shows.
+//
+// Button at the left edge of the file viewer that goes to the file before.
+func GalleryPrevious() string {
+	return Catalog.Say("galleryPrevious", nil)
+}
+
+// GalleryPrevious says "Previous"
+// in the language of msgs.
+//
+// Button at the left edge of the file viewer that goes to the file before.
+func (msgs Messages) GalleryPrevious() string {
+	return Catalog.Format(msgs.locale, "galleryPrevious", nil)
+}
+
+// GalleryNext says "Next"
+// in the language the app shows.
+//
+// Button at the right edge of the file viewer that goes to the file after.
+func GalleryNext() string {
+	return Catalog.Say("galleryNext", nil)
+}
+
+// GalleryNext says "Next"
+// in the language of msgs.
+//
+// Button at the right edge of the file viewer that goes to the file after.
+func (msgs Messages) GalleryNext() string {
+	return Catalog.Format(msgs.locale, "galleryNext", nil)
+}
+
+// GalleryClose says "Close"
+// in the language the app shows.
+//
+// Button in the bar of the file viewer that closes it.
+func GalleryClose() string {
+	return Catalog.Say("galleryClose", nil)
+}
+
+// GalleryClose says "Close"
+// in the language of msgs.
+//
+// Button in the bar of the file viewer that closes it.
+func (msgs Messages) GalleryClose() string {
+	return Catalog.Format(msgs.locale, "galleryClose", nil)
+}
+
+// GalleryCount says "{at} of {count}"
+// in the language the app shows.
+//
+// Which file of how many the viewer shows, beside its thumbnails.
+func GalleryCount(at int, count int) string {
+	return Catalog.Say("galleryCount", map[string]any{"at": at, "count": count})
+}
+
+// GalleryCount says "{at} of {count}"
+// in the language of msgs.
+//
+// Which file of how many the viewer shows, beside its thumbnails.
+func (msgs Messages) GalleryCount(at int, count int) string {
+	return Catalog.Format(msgs.locale, "galleryCount", map[string]any{"at": at, "count": count})
+}
+
+// GalleryAbout says "{size} · {time}"
+// in the language the app shows.
+//
+// Under the name of the file in the viewer: how large it is, and when it
+// last changed.
+func GalleryAbout(size string, time_ string) string {
+	return Catalog.Say("galleryAbout", map[string]any{"size": size, "time": time_})
+}
+
+// GalleryAbout says "{size} · {time}"
+// in the language of msgs.
+//
+// Under the name of the file in the viewer: how large it is, and when it
+// last changed.
+func (msgs Messages) GalleryAbout(size string, time_ string) string {
+	return Catalog.Format(msgs.locale, "galleryAbout", map[string]any{"size": size, "time": time_})
+}
+
+// GalleryTurned says "{name}, {at} of {count}"
+// in the language the app shows.
+//
+// VoiceOver says it as the viewer turns to a file.
+func GalleryTurned(name string, at int, count int) string {
+	return Catalog.Say("galleryTurned", map[string]any{"name": name, "at": at, "count": count})
+}
+
+// GalleryTurned says "{name}, {at} of {count}"
+// in the language of msgs.
+//
+// VoiceOver says it as the viewer turns to a file.
+func (msgs Messages) GalleryTurned(name string, at int, count int) string {
+	return Catalog.Format(msgs.locale, "galleryTurned", map[string]any{"name": name, "at": at, "count": count})
+}
+
+// GalleryCantOpenDetail says "Try its default app, or find it in Finder"
+// in the language the app shows.
+//
+// Under “can’t be opened” in the viewer, above the two ways out.
+func GalleryCantOpenDetail() string {
+	return Catalog.Say("galleryCantOpenDetail", nil)
+}
+
+// GalleryCantOpenDetail says "Try its default app, or find it in Finder"
+// in the language of msgs.
+//
+// Under “can’t be opened” in the viewer, above the two ways out.
+func (msgs Messages) GalleryCantOpenDetail() string {
+	return Catalog.Format(msgs.locale, "galleryCantOpenDetail", nil)
+}
+
+// MenuGalleryPrevious says "Previous File"
+// in the language the app shows.
+//
+// Menu item of the file viewer.
+func MenuGalleryPrevious() string {
+	return Catalog.Say("menuGalleryPrevious", nil)
+}
+
+// MenuGalleryPrevious says "Previous File"
+// in the language of msgs.
+//
+// Menu item of the file viewer.
+func (msgs Messages) MenuGalleryPrevious() string {
+	return Catalog.Format(msgs.locale, "menuGalleryPrevious", nil)
+}
+
+// MenuGalleryNext says "Next File"
+// in the language the app shows.
+//
+// Menu item of the file viewer.
+func MenuGalleryNext() string {
+	return Catalog.Say("menuGalleryNext", nil)
+}
+
+// MenuGalleryNext says "Next File"
+// in the language of msgs.
+//
+// Menu item of the file viewer.
+func (msgs Messages) MenuGalleryNext() string {
+	return Catalog.Format(msgs.locale, "menuGalleryNext", nil)
+}
+
+// MenuGalleryClose says "Close Preview"
+// in the language the app shows.
+//
+// Menu item that closes the file viewer.
+func MenuGalleryClose() string {
+	return Catalog.Say("menuGalleryClose", nil)
+}
+
+// MenuGalleryClose says "Close Preview"
+// in the language of msgs.
+//
+// Menu item that closes the file viewer.
+func (msgs Messages) MenuGalleryClose() string {
+	return Catalog.Format(msgs.locale, "menuGalleryClose", nil)
+}
+
+// MenuShowStrip says "Show Thumbnails"
+// in the language the app shows.
+//
+// Menu item of the file viewer: the row of thumbnails at the bottom.
+func MenuShowStrip() string {
+	return Catalog.Say("menuShowStrip", nil)
+}
+
+// MenuShowStrip says "Show Thumbnails"
+// in the language of msgs.
+//
+// Menu item of the file viewer: the row of thumbnails at the bottom.
+func (msgs Messages) MenuShowStrip() string {
+	return Catalog.Format(msgs.locale, "menuShowStrip", nil)
+}
+
+// MenuHideStrip says "Hide Thumbnails"
+// in the language the app shows.
+//
+// Menu item of the file viewer: the row of thumbnails at the bottom.
+func MenuHideStrip() string {
+	return Catalog.Say("menuHideStrip", nil)
+}
+
+// MenuHideStrip says "Hide Thumbnails"
+// in the language of msgs.
+//
+// Menu item of the file viewer: the row of thumbnails at the bottom.
+func (msgs Messages) MenuHideStrip() string {
+	return Catalog.Format(msgs.locale, "menuHideStrip", nil)
+}
+
+// MenuZoomIn says "Zoom In"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-Plus: makes the picture larger.
+func MenuZoomIn() string {
+	return Catalog.Say("menuZoomIn", nil)
+}
+
+// MenuZoomIn says "Zoom In"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-Plus: makes the picture larger.
+func (msgs Messages) MenuZoomIn() string {
+	return Catalog.Format(msgs.locale, "menuZoomIn", nil)
+}
+
+// MenuZoomOut says "Zoom Out"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-Minus: makes the picture smaller.
+func MenuZoomOut() string {
+	return Catalog.Say("menuZoomOut", nil)
+}
+
+// MenuZoomOut says "Zoom Out"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-Minus: makes the picture smaller.
+func (msgs Messages) MenuZoomOut() string {
+	return Catalog.Format(msgs.locale, "menuZoomOut", nil)
+}
+
+// MenuZoomFit says "Zoom to Fit"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-0: fits the whole picture in the
+// window again.
+func MenuZoomFit() string {
+	return Catalog.Say("menuZoomFit", nil)
+}
+
+// MenuZoomFit says "Zoom to Fit"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-0: fits the whole picture in the
+// window again.
+func (msgs Messages) MenuZoomFit() string {
+	return Catalog.Format(msgs.locale, "menuZoomFit", nil)
+}
+
+// MenuActualSize says "Actual Size"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Z: shows the picture at 100%, or back at
+// the size before.
+func MenuActualSize() string {
+	return Catalog.Say("menuActualSize", nil)
+}
+
+// MenuActualSize says "Actual Size"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Z: shows the picture at 100%, or back at
+// the size before.
+func (msgs Messages) MenuActualSize() string {
+	return Catalog.Format(msgs.locale, "menuActualSize", nil)
+}
+
+// MenuDarkChecker says "Dark Checkerboard"
+// in the language the app shows.
+//
+// Menu item of the file viewer, checked while the squares under the
+// see-through parts of a picture are dark.
+func MenuDarkChecker() string {
+	return Catalog.Say("menuDarkChecker", nil)
+}
+
+// MenuDarkChecker says "Dark Checkerboard"
+// in the language of msgs.
+//
+// Menu item of the file viewer, checked while the squares under the
+// see-through parts of a picture are dark.
+func (msgs Messages) MenuDarkChecker() string {
+	return Catalog.Format(msgs.locale, "menuDarkChecker", nil)
+}
+
+// GalleryLoading says "Loading"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner while a file is still coming in
+// the file viewer.
+func GalleryLoading() string {
+	return Catalog.Say("galleryLoading", nil)
+}
+
+// GalleryLoading says "Loading"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner while a file is still coming in
+// the file viewer.
+func (msgs Messages) GalleryLoading() string {
+	return Catalog.Format(msgs.locale, "galleryLoading", nil)
+}
+
+// GallerySoundAbout says "{length} · {kind}"
+// in the language the app shows.
+//
+// Line under the name of a sound in the file viewer: how long it plays, and
+// its format, as MP3.
+func GallerySoundAbout(length string, kind string) string {
+	return Catalog.Say("gallerySoundAbout", map[string]any{"length": length, "kind": kind})
+}
+
+// GallerySoundAbout says "{length} · {kind}"
+// in the language of msgs.
+//
+// Line under the name of a sound in the file viewer: how long it plays, and
+// its format, as MP3.
+func (msgs Messages) GallerySoundAbout(length string, kind string) string {
+	return Catalog.Format(msgs.locale, "gallerySoundAbout", map[string]any{"length": length, "kind": kind})
+}
+
+// GalleryPlay says "Play"
+// in the language the app shows.
+//
+// Button of the file viewer that plays a video or a sound.
+func GalleryPlay() string {
+	return Catalog.Say("galleryPlay", nil)
+}
+
+// GalleryPlay says "Play"
+// in the language of msgs.
+//
+// Button of the file viewer that plays a video or a sound.
+func (msgs Messages) GalleryPlay() string {
+	return Catalog.Format(msgs.locale, "galleryPlay", nil)
+}
+
+// GalleryPause says "Pause"
+// in the language the app shows.
+//
+// Button of the file viewer that pauses a video or a sound.
+func GalleryPause() string {
+	return Catalog.Say("galleryPause", nil)
+}
+
+// GalleryPause says "Pause"
+// in the language of msgs.
+//
+// Button of the file viewer that pauses a video or a sound.
+func (msgs Messages) GalleryPause() string {
+	return Catalog.Format(msgs.locale, "galleryPause", nil)
+}
+
+// GalleryPlace says "Playback Position"
+// in the language the app shows.
+//
+// Name of the bar a video or a sound plays along in the file viewer, for
+// screen readers.
+func GalleryPlace() string {
+	return Catalog.Say("galleryPlace", nil)
+}
+
+// GalleryPlace says "Playback Position"
+// in the language of msgs.
+//
+// Name of the bar a video or a sound plays along in the file viewer, for
+// screen readers.
+func (msgs Messages) GalleryPlace() string {
+	return Catalog.Format(msgs.locale, "galleryPlace", nil)
+}
+
+// MenuPlayPause says "Play or Pause"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Option-Space: plays the video or the sound
+// that shows, or pauses it.
+func MenuPlayPause() string {
+	return Catalog.Say("menuPlayPause", nil)
+}
+
+// MenuPlayPause says "Play or Pause"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Option-Space: plays the video or the sound
+// that shows, or pauses it.
+func (msgs Messages) MenuPlayPause() string {
+	return Catalog.Format(msgs.locale, "menuPlayPause", nil)
+}
+
+// GalleryCut says "The file is long: this shows its first {size}"
+// in the language the app shows.
+//
+// Note above a long file in the file viewer, which shows only its start;
+// size is like 512 KB.
+func GalleryCut(size string) string {
+	return Catalog.Say("galleryCut", map[string]any{"size": size})
+}
+
+// GalleryCut says "The file is long: this shows its first {size}"
+// in the language of msgs.
+//
+// Note above a long file in the file viewer, which shows only its start;
+// size is like 512 KB.
+func (msgs Messages) GalleryCut(size string) string {
+	return Catalog.Format(msgs.locale, "galleryCut", map[string]any{"size": size})
+}
+
+// GalleryFilterRows says "Filter Rows"
+// in the language the app shows.
+//
+// Placeholder of the field that keeps only the rows of a table containing
+// what is typed, in the file viewer.
+func GalleryFilterRows() string {
+	return Catalog.Say("galleryFilterRows", nil)
+}
+
+// GalleryFilterRows says "Filter Rows"
+// in the language of msgs.
+//
+// Placeholder of the field that keeps only the rows of a table containing
+// what is typed, in the file viewer.
+func (msgs Messages) GalleryFilterRows() string {
+	return Catalog.Format(msgs.locale, "galleryFilterRows", nil)
+}
+
+// GalleryFilterFiles says "Filter Files"
+// in the language the app shows.
+//
+// Placeholder of the field that keeps only the files of an archive whose
+// names contain what is typed, in the file viewer.
+func GalleryFilterFiles() string {
+	return Catalog.Say("galleryFilterFiles", nil)
+}
+
+// GalleryFilterFiles says "Filter Files"
+// in the language of msgs.
+//
+// Placeholder of the field that keeps only the files of an archive whose
+// names contain what is typed, in the file viewer.
+func (msgs Messages) GalleryFilterFiles() string {
+	return Catalog.Format(msgs.locale, "galleryFilterFiles", nil)
+}
+
+// GalleryName says "Name"
+// in the language the app shows.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func GalleryName() string {
+	return Catalog.Say("galleryName", nil)
+}
+
+// GalleryName says "Name"
+// in the language of msgs.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func (msgs Messages) GalleryName() string {
+	return Catalog.Format(msgs.locale, "galleryName", nil)
+}
+
+// GallerySize says "Size"
+// in the language the app shows.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func GallerySize() string {
+	return Catalog.Say("gallerySize", nil)
+}
+
+// GallerySize says "Size"
+// in the language of msgs.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func (msgs Messages) GallerySize() string {
+	return Catalog.Format(msgs.locale, "gallerySize", nil)
+}
+
+// GalleryModified says "Date Modified"
+// in the language the app shows.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func GalleryModified() string {
+	return Catalog.Say("galleryModified", nil)
+}
+
+// GalleryModified says "Date Modified"
+// in the language of msgs.
+//
+// Column header in the list of what an archive holds, in the file viewer.
+func (msgs Messages) GalleryModified() string {
+	return Catalog.Format(msgs.locale, "galleryModified", nil)
+}
+
+// GalleryKindAbout says "{kind} · {about}"
+// in the language the app shows.
+//
+// Line under the name of a file the viewer cannot show: kind is what the
+// system calls it (PDF Document), about its size and time.
+func GalleryKindAbout(kind string, about string) string {
+	return Catalog.Say("galleryKindAbout", map[string]any{"kind": kind, "about": about})
+}
+
+// GalleryKindAbout says "{kind} · {about}"
+// in the language of msgs.
+//
+// Line under the name of a file the viewer cannot show: kind is what the
+// system calls it (PDF Document), about its size and time.
+func (msgs Messages) GalleryKindAbout(kind string, about string) string {
+	return Catalog.Format(msgs.locale, "galleryKindAbout", map[string]any{"kind": kind, "about": about})
+}
+
+// MenuShowSource says "Show Source"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-/: shows the text a Markdown file
+// is written in.
+func MenuShowSource() string {
+	return Catalog.Say("menuShowSource", nil)
+}
+
+// MenuShowSource says "Show Source"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-/: shows the text a Markdown file
+// is written in.
+func (msgs Messages) MenuShowSource() string {
+	return Catalog.Format(msgs.locale, "menuShowSource", nil)
+}
+
+// MenuShowRendered says "Show Formatted"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-/: shows a Markdown file formatted
+// again, after its source.
+func MenuShowRendered() string {
+	return Catalog.Say("menuShowRendered", nil)
+}
+
+// MenuShowRendered says "Show Formatted"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-/: shows a Markdown file formatted
+// again, after its source.
+func (msgs Messages) MenuShowRendered() string {
+	return Catalog.Format(msgs.locale, "menuShowRendered", nil)
+}
+
+// MenuWrapLines says "Wrap Lines"
+// in the language the app shows.
+//
+// Menu item of the file viewer, checked while long lines of a text file
+// wrap.
+func MenuWrapLines() string {
+	return Catalog.Say("menuWrapLines", nil)
+}
+
+// MenuWrapLines says "Wrap Lines"
+// in the language of msgs.
+//
+// Menu item of the file viewer, checked while long lines of a text file
+// wrap.
+func (msgs Messages) MenuWrapLines() string {
+	return Catalog.Format(msgs.locale, "menuWrapLines", nil)
+}
+
+// MenuFindInFile says "Find in File…"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-F: finds within the file that
+// shows, or filters a table's rows.
+func MenuFindInFile() string {
+	return Catalog.Say("menuFindInFile", nil)
+}
+
+// MenuFindInFile says "Find in File…"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-F: finds within the file that
+// shows, or filters a table's rows.
+func (msgs Messages) MenuFindInFile() string {
+	return Catalog.Format(msgs.locale, "menuFindInFile", nil)
+}
+
 // MemorySearch says "Search Memory"
 // in the language the app shows.
 //
@@ -20359,4 +20951,190 @@ func OneThingMainStays(name string) string {
 // Archiving the whale that takes anything. name is that whale.
 func (msgs Messages) OneThingMainStays(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingMainStays", map[string]any{"name": name})
+}
+
+// GalleryPage says "Page {at} of {count}"
+// in the language the app shows.
+//
+// Which page of how many shows, above the thumbnails, as a PDF scrolls in
+// the viewer.
+func GalleryPage(at int, count int) string {
+	return Catalog.Say("galleryPage", map[string]any{"at": at, "count": count})
+}
+
+// GalleryPage says "Page {at} of {count}"
+// in the language of msgs.
+//
+// Which page of how many shows, above the thumbnails, as a PDF scrolls in
+// the viewer.
+func (msgs Messages) GalleryPage(at int, count int) string {
+	return Catalog.Format(msgs.locale, "galleryPage", map[string]any{"at": at, "count": count})
+}
+
+// GalleryFindInFile says "Find in File"
+// in the language the app shows.
+//
+// Placeholder of the field that finds text in the PDF the viewer shows.
+func GalleryFindInFile() string {
+	return Catalog.Say("galleryFindInFile", nil)
+}
+
+// GalleryFindInFile says "Find in File"
+// in the language of msgs.
+//
+// Placeholder of the field that finds text in the PDF the viewer shows.
+func (msgs Messages) GalleryFindInFile() string {
+	return Catalog.Format(msgs.locale, "galleryFindInFile", nil)
+}
+
+// GalleryNotFound says "Not Found"
+// in the language the app shows.
+//
+// Beside the field that finds text in a PDF, when nothing matched.
+func GalleryNotFound() string {
+	return Catalog.Say("galleryNotFound", nil)
+}
+
+// GalleryNotFound says "Not Found"
+// in the language of msgs.
+//
+// Beside the field that finds text in a PDF, when nothing matched.
+func (msgs Messages) GalleryNotFound() string {
+	return Catalog.Format(msgs.locale, "galleryNotFound", nil)
+}
+
+// GalleryAboutWriting says "{size} · Being Written"
+// in the language the app shows.
+//
+// Line under the file's name in the viewer while another program still
+// writes the file: size is how large it is now.
+func GalleryAboutWriting(size string) string {
+	return Catalog.Say("galleryAboutWriting", map[string]any{"size": size})
+}
+
+// GalleryAboutWriting says "{size} · Being Written"
+// in the language of msgs.
+//
+// Line under the file's name in the viewer while another program still
+// writes the file: size is how large it is now.
+func (msgs Messages) GalleryAboutWriting(size string) string {
+	return Catalog.Format(msgs.locale, "galleryAboutWriting", map[string]any{"size": size})
+}
+
+// GalleryInfoKind says "Kind"
+// in the language the app shows.
+//
+// In the viewer's info about a file: what kind of file it is.
+func GalleryInfoKind() string {
+	return Catalog.Say("galleryInfoKind", nil)
+}
+
+// GalleryInfoKind says "Kind"
+// in the language of msgs.
+//
+// In the viewer's info about a file: what kind of file it is.
+func (msgs Messages) GalleryInfoKind() string {
+	return Catalog.Format(msgs.locale, "galleryInfoKind", nil)
+}
+
+// GalleryInfoPixels says "Dimensions"
+// in the language the app shows.
+//
+// In the viewer's info about a picture: its width by height in pixels.
+func GalleryInfoPixels() string {
+	return Catalog.Say("galleryInfoPixels", nil)
+}
+
+// GalleryInfoPixels says "Dimensions"
+// in the language of msgs.
+//
+// In the viewer's info about a picture: its width by height in pixels.
+func (msgs Messages) GalleryInfoPixels() string {
+	return Catalog.Format(msgs.locale, "galleryInfoPixels", nil)
+}
+
+// GalleryInfoPages says "Pages"
+// in the language the app shows.
+//
+// In the viewer's info about a PDF: how many pages it has.
+func GalleryInfoPages() string {
+	return Catalog.Say("galleryInfoPages", nil)
+}
+
+// GalleryInfoPages says "Pages"
+// in the language of msgs.
+//
+// In the viewer's info about a PDF: how many pages it has.
+func (msgs Messages) GalleryInfoPages() string {
+	return Catalog.Format(msgs.locale, "galleryInfoPages", nil)
+}
+
+// GalleryInfoLength says "Duration"
+// in the language the app shows.
+//
+// In the viewer's info about a video: how long it plays.
+func GalleryInfoLength() string {
+	return Catalog.Say("galleryInfoLength", nil)
+}
+
+// GalleryInfoLength says "Duration"
+// in the language of msgs.
+//
+// In the viewer's info about a video: how long it plays.
+func (msgs Messages) GalleryInfoLength() string {
+	return Catalog.Format(msgs.locale, "galleryInfoLength", nil)
+}
+
+// GalleryViewPage says "View Page"
+// in the language the app shows.
+//
+// Button on the viewer's card of a web page: opens it in the app's own page
+// viewer.
+func GalleryViewPage() string {
+	return Catalog.Say("galleryViewPage", nil)
+}
+
+// GalleryViewPage says "View Page"
+// in the language of msgs.
+//
+// Button on the viewer's card of a web page: opens it in the app's own page
+// viewer.
+func (msgs Messages) GalleryViewPage() string {
+	return Catalog.Format(msgs.locale, "galleryViewPage", nil)
+}
+
+// MenuOverview says "Contact Sheet"
+// in the language the app shows.
+//
+// View menu item while the file viewer is open: shows all its files as a
+// grid of thumbnails, as Preview's Contact Sheet.
+func MenuOverview() string {
+	return Catalog.Say("menuOverview", nil)
+}
+
+// MenuOverview says "Contact Sheet"
+// in the language of msgs.
+//
+// View menu item while the file viewer is open: shows all its files as a
+// grid of thumbnails, as Preview's Contact Sheet.
+func (msgs Messages) MenuOverview() string {
+	return Catalog.Format(msgs.locale, "menuOverview", nil)
+}
+
+// MenuGalleryInfo says "Get Info"
+// in the language the app shows.
+//
+// Menu item while the file viewer is open: shows the info of the file it
+// shows.
+func MenuGalleryInfo() string {
+	return Catalog.Say("menuGalleryInfo", nil)
+}
+
+// MenuGalleryInfo says "Get Info"
+// in the language of msgs.
+//
+// Menu item while the file viewer is open: shows the info of the file it
+// shows.
+func (msgs Messages) MenuGalleryInfo() string {
+	return Catalog.Format(msgs.locale, "menuGalleryInfo", nil)
 }

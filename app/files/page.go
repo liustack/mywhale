@@ -120,6 +120,16 @@ func (k *Peek) look(f File, from ui.Element) {
 	})
 }
 
+// OpenPage opens a web page Show turned to in its viewer here, as the whale that
+// handed it over handed it.
+func (k *Peek) OpenPage(path string) {
+	f, ok := k.shown[path]
+	if !ok {
+		panic("files: OpenPage of a page Show was not given: " + path)
+	}
+	k.look(f, ui.Element{})
+}
+
 // face is where a picture of the file is drawn, first of all the one pressed.
 func (k *Peek) face(path string, pressed ui.Element) (ui.Rect, bool) {
 	els := k.faces[path]
