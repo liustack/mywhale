@@ -140,7 +140,9 @@ func (b *builder) find(a api.OnResolveArgs) (api.OnResolveResult, error) {
 		file, known := library(name)
 		switch {
 		case file != "":
+			b.mu.Lock() // esbuild asks from many goroutines at once
 			b.libs[three] = true
+			b.mu.Unlock()
 			return api.OnResolveResult{Path: file, Namespace: three, SideEffects: api.SideEffectsFalse}, nil
 		case known:
 			return wrong("%s does not come along. Of three.js there are: three, %s", name, addonNames())

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"golang.org/x/net/html"
 )
@@ -55,6 +56,7 @@ type builder struct {
 	late      []byte
 	charset   bool
 
+	mu              sync.Mutex // for libs, while esbuild runs
 	libs            map[string]bool
 	problems, notes []Problem
 }
