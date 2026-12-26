@@ -194,6 +194,8 @@ type Conversations interface {
 	Amend(whale, entry int64, d Draft) error
 	// Undo 撤销一行提示说的那件事，那一行的 Undo 是真的才能叫。
 	Undo(whale, entry int64) error
+	// ChangeBack 把鲸鱼给自己改的名字、目标改回去，那一行的 Matter.Back 是真的才能叫。
+	ChangeBack(whale, entry int64) error
 	Stop(whale int64) error
 	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
 	Draft(whale int64) string

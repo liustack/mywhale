@@ -211,3 +211,34 @@ func TestTheEditWindow(t *testing.T) {
 		t.Errorf("名字有 %d 个字", n)
 	}
 }
+
+// 鲸鱼后来改的，那一行底下有「改回」，点了回到原来的，那一行写「已改回」。头一次写下的没有「改回」，
+// 要改点那一行就地改。后来又改过的改不回，照实说为什么。
+func TestAChangeCanBeTakenBackFromItsLine(t *testing.T) {
+	d, id := taken(t, setup{})
+	if _, ok := d.starts("改回"); ok {
+		t.Error("头一次写下的也有「改回」")
+	}
+	d.world.TakeOn(id, "", "做出一个能拉丝的面包")
+	d.Advance(time.Second)
+	d.tap(t, "改回")
+	if k := d.whale(id); k.Duty != "教会我做天然酵种面包" {
+		t.Errorf("改回以后目标是 %q", k.Duty)
+	}
+	if _, ok := d.starts("改回"); ok || !d.HasText("已改回") {
+		t.Errorf("改回以后那一行写着 %q", d.Texts())
+	}
+
+	d.world.TakeOn(id, "", "一周烤两次")
+	d.Advance(time.Second)
+	d.tap(t, "目标：一周烤两次")
+	d.press(0, ui.KeyTab)
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("一周烤三次")
+	d.press(0, ui.KeyEnter)
+	d.tap(t, "改回")
+	if k := d.whale(id); k.Duty != "一周烤三次" || !d.HasText("后来又改过") {
+		t.Errorf("后来又改过的改成了 %q，说的是 %q", k.Duty, d.Texts())
+	}
+	d.tidy(t)
+}

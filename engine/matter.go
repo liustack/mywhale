@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -24,6 +25,59 @@ type Matter struct {
 	WasDuty string `json:"was_duty"`
 	// Quote is the user asking for it, empty when it was the whale's own idea.
 	Quote string `json:"quote,omitempty"`
+	// Undone says that the user took it back.
+	Undone bool `json:"undone,omitempty"`
+}
+
+// Revertible says whether the user can take the change back. The first time a
+// whale writes what it looks after has no way back, as that would leave it with
+// nothing: it is changed in the editor.
+func (m Matter) Revertible() bool { return m.WasDuty != "" || m.Duty == "" }
+
+var (
+	// ErrNotMatter says that a message is not a change a whale made about
+	// itself that can be taken back.
+	ErrNotMatter = errors.New("engine: this message is not a change a whale made about itself")
+	// ErrMovedOn says that what a change was about was changed again since.
+	ErrMovedOn = whale.ErrMovedOn
+)
+
+// RevertMatter takes back the change a NoticeMatter is about. What it puts back
+// is the user's from then on. ErrMovedOn when it was changed again since, and
+// whale.ErrNameTaken when another whale has the name it had.
+func (e *Engine) RevertMatter(ctx context.Context, messageID int64) error {
+	m, err := e.whales.Message(ctx, messageID)
+	if err != nil {
+		return err
+	}
+	c, err := e.conversation(m.WhaleID)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, func() error {
+		m, err := e.whales.Message(e.ctx, messageID)
+		if err != nil {
+			return err
+		}
+		var n Notice
+		if m.Kind != whale.KindSystem || json.Unmarshal(m.Data, &n) != nil || n.Matter == nil || !n.Matter.Revertible() {
+			return ErrNotMatter
+		}
+		if n.Matter.Undone {
+			return nil
+		}
+		t := *n.Matter
+		n.Matter.Undone = true
+		data, err := json.Marshal(n)
+		if err != nil {
+			return err
+		}
+		if _, err := e.whales.Revert(e.ctx, m.WhaleID, messageID, whale.Change{Name: t.Name, WasName: t.WasName, Duty: t.Duty, WasDuty: t.WasDuty}, data); err != nil {
+			return err
+		}
+		c.changed(messageID)
+		return e.whalesChanged(e.ctx)
+	})
 }
 
 func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (tools.Self, error) {

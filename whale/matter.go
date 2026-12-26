@@ -3,6 +3,7 @@ package whale
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -172,6 +173,58 @@ func (s *Store) TakeOn(ctx context.Context, id int64, t Matter, line func(was, n
 		return err
 	})
 	return was, now, m, err
+}
+
+// ErrMovedOn refuses to take back a change that is not the last one any more:
+// what it changed was changed again since.
+var ErrMovedOn = errors.New("whale: it was changed again since")
+
+// Change is what a whale changed about itself, each part as it was and as it
+// became. A part that is the same in both was not changed.
+type Change struct {
+	Name, WasName string
+	Duty, WasDuty string
+}
+
+// Revert takes back a change a whale made about itself and gives the whale as
+// it is then. The parts it changed must be as it left them, or else it is
+// ErrMovedOn and nothing is written. What is put back is the user's. line is the
+// message in the chat that told of the change, whose data becomes data in the
+// same transaction.
+func (s *Store) Revert(ctx context.Context, id, line int64, c Change, data json.RawMessage) (now Whale, err error) {
+	if err := checkData(data); err != nil {
+		return Whale{}, err
+	}
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		was, err := getWhale(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return err
+		}
+		now = was
+		if c.Name != c.WasName {
+			if was.Name != c.Name {
+				return ErrMovedOn
+			}
+			now.Name, now.NameByUser = c.WasName, true
+		}
+		if c.Duty != c.WasDuty {
+			if was.Duty != c.Duty {
+				return ErrMovedOn
+			}
+			now.Duty, now.DutyByUser = c.WasDuty, true
+		}
+		if err := updateWhale(ctx, tx, was, &now); err != nil {
+			return err
+		}
+		return s.changeIn(ctx, tx, line, func(m *Message) error {
+			if m.WhaleID != id || m.Kind != KindSystem {
+				return ErrMessageNotFound
+			}
+			m.Data = data
+			return nil
+		})
+	})
+	return now, err
 }
 
 // nameWidth is how wide a name made from a message may be, in columns: a Latin

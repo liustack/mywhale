@@ -1251,6 +1251,10 @@
   "oneThingNamed": "已命名为「{name}」",
   "oneThingRenamed": "已改名为「{name}」",
   "oneThingLooksAfter": "目标：{text}",
+  "oneThingChangeBack": "改回",
+  "oneThingChangedBack": "已改回",
+  "oneThingNotChangedBack": "没改回",
+  "oneThingMovedOn": "后来又改过，这一步改不回了。",
   "oneThingAtWork": "它手上还有事。等它忙完，或者先让它停下，再归档",
   "oneThingMainStays": "「{name}」不能归档"
 }

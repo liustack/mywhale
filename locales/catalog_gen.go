@@ -20329,6 +20329,72 @@ func (msgs Messages) OneThingLooksAfter(text string) string {
 	return Catalog.Format(msgs.locale, "oneThingLooksAfter", map[string]any{"text": text})
 }
 
+// OneThingChangeBack says "Change Back"
+// in the language the app shows.
+//
+// Button below the line in the chat where a whale changed its name or goal:
+// puts back what was there before.
+func OneThingChangeBack() string {
+	return Catalog.Say("oneThingChangeBack", nil)
+}
+
+// OneThingChangeBack says "Change Back"
+// in the language of msgs.
+//
+// Button below the line in the chat where a whale changed its name or goal:
+// puts back what was there before.
+func (msgs Messages) OneThingChangeBack() string {
+	return Catalog.Format(msgs.locale, "oneThingChangeBack", nil)
+}
+
+// OneThingChangedBack says "Changed back"
+// in the language the app shows.
+//
+// Below the line in the chat once the user changed it back.
+func OneThingChangedBack() string {
+	return Catalog.Say("oneThingChangedBack", nil)
+}
+
+// OneThingChangedBack says "Changed back"
+// in the language of msgs.
+//
+// Below the line in the chat once the user changed it back.
+func (msgs Messages) OneThingChangedBack() string {
+	return Catalog.Format(msgs.locale, "oneThingChangedBack", nil)
+}
+
+// OneThingNotChangedBack says "Couldn’t change it back"
+// in the language the app shows.
+//
+// Title of the message shown when changing back failed.
+func OneThingNotChangedBack() string {
+	return Catalog.Say("oneThingNotChangedBack", nil)
+}
+
+// OneThingNotChangedBack says "Couldn’t change it back"
+// in the language of msgs.
+//
+// Title of the message shown when changing back failed.
+func (msgs Messages) OneThingNotChangedBack() string {
+	return Catalog.Format(msgs.locale, "oneThingNotChangedBack", nil)
+}
+
+// OneThingMovedOn says "It was changed again since, so this can’t be changed back."
+// in the language the app shows.
+//
+// Why a change of a whale’s name or goal could not be changed back.
+func OneThingMovedOn() string {
+	return Catalog.Say("oneThingMovedOn", nil)
+}
+
+// OneThingMovedOn says "It was changed again since, so this can’t be changed back."
+// in the language of msgs.
+//
+// Why a change of a whale’s name or goal could not be changed back.
+func (msgs Messages) OneThingMovedOn() string {
+	return Catalog.Format(msgs.locale, "oneThingMovedOn", nil)
+}
+
 // OneThingAtWork says "It still has something in hand. Wait until it’s done or stop it, then archive it."
 // in the language the app shows.
 //

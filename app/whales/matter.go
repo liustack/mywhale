@@ -12,6 +12,10 @@ import (
 type Matter struct {
 	Name, Duty string
 	Again      bool // 原来就有名字，是你要它改的
+	// Back 是这一回能改回去。头一次写下目标的那一回没有，改回去它就什么都没守着了。
+	Back bool
+	// Backed 是你已经把这一回改回去了，那一行只是历史。
+	Backed bool
 }
 
 // Words 是对话里那一行的两排字，底下一排可以没有。
@@ -43,11 +47,13 @@ type Amending struct {
 func NewAmending() *Amending { return &Amending{on: ui.NewSignal(false)} }
 
 // MatterLine 是对话里「已命名为…」那一行。latest 报告它是不是最近的一行：最近的写着这头鲸鱼此刻的
-// 名字和目标，点一下就地改，更早的只是历史，写着当时的。
+// 名字和目标，点一下就地改，更早的只是历史，写着当时的。改回了的也只是历史。
 // still 在那一行变高变矮之前叫，点的地方不从鼠标底下跑掉。done 是改完了，焦点该回去了。
-func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done func()) {
+// back 把这一回改回去，was.Back 是真的才有那个按钮。
+func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done, back func()) {
+	current := func() bool { return latest() && !was.Backed }
 	now := func() Matter {
-		if !latest() {
+		if !current() {
 			return was
 		}
 		k, m := r.Find(id), was
@@ -57,7 +63,7 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 		if m.Duty != "" {
 			m.Duty = k.Duty
 		}
-		if m == (Matter{Again: m.Again}) { // 只写了目标，后来又被你清空了
+		if m.Name == "" && m.Duty == "" { // 只写了目标，后来又被你清空了
 			return was
 		}
 		return m
@@ -70,7 +76,7 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 	column := s.Of(s.Align(s.Center), s.Gap(theme.Hair), s.MaxWidth(s.Percent(theme.BubbleShare)))
 	box := ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}))
 	box.Children(func() {
-		ui.DynamicOn(func() [2]bool { return [2]bool{latest(), a.on.Get()} }, func(at [2]bool) {
+		ui.DynamicOn(func() [2]bool { return [2]bool{current(), a.on.Get()} }, func(at [2]bool) {
 			switch {
 			case !at[0]:
 				ui.Column().Style(column).Role(ui.RoleStatus).Children(func() { kit.Plainly(top); said() })
@@ -97,6 +103,12 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 				})
 			}
 		})
+		switch {
+		case was.Backed:
+			kit.Plainly(locales.OneThingChangedBack)
+		case was.Back:
+			ui.Show(func() bool { return !a.on.Get() }, func() { kit.Button(locales.OneThingChangeBack(), kit.Quiet, back) })
+		}
 	})
 }
 

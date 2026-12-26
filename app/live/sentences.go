@@ -94,6 +94,7 @@ func sentence(n engine.Notice) string {
 
 // settled 是鲸鱼给自己写了什么：叫什么，目标是什么。没动的空着。
 func settled(m engine.Matter) (out whales.Matter) {
+	out.Back, out.Backed = m.Revertible() && !m.Undone, m.Undone
 	if m.Name != m.WasName {
 		out.Name, out.Again = m.Name, m.Quote != ""
 	}

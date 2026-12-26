@@ -48,6 +48,7 @@ type World struct {
 	tasks    []tasks.Task
 	memories map[int64][]memories.Memory
 	forgot   map[int64]forgotten
+	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	// proposals 是小鲸提议新开的，按卡片的号。
 	proposals map[int64]*proposal
 	routines  map[int64][]routines.Routine
@@ -111,7 +112,7 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
-		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, proposals: map[int64]*proposal{},
+		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},

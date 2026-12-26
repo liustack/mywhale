@@ -327,6 +327,7 @@ var said = []struct {
 	{whale.ErrEmptyName, locales.ErrorWhaleNameless},
 	{whale.ErrNameTooLong, locales.OneThingNameTooLong},
 	{engine.ErrAtWork, locales.OneThingAtWork},
+	{engine.ErrMovedOn, locales.OneThingMovedOn},
 	{whale.ErrWhaleNotFound, locales.ErrorWhaleGone},
 	{whale.ErrMessageNotFound, locales.ErrorMessageGone},
 	{whale.ErrBadState, locales.ErrorNoResend},

@@ -263,3 +263,49 @@ func TestWhalesFromBeforeAreSettled(t *testing.T) {
 		t.Errorf("the next whale has the number %d", w.ID)
 	}
 }
+
+// TestAChangeIsTakenBack: what a whale changed about itself goes back to what it
+// was, as long as nobody has changed that since. What is put back is the user's.
+func TestAChangeIsTakenBack(t *testing.T) {
+	s, _ := openStore(t)
+	newWhale(t, s, "小鲸")
+	w := begin(t, s, "k", "排一下行程")
+	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "东京之行", Duty: "三月底去东京五天"}, noLine)
+	must(t, err)
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Duty: "改去大阪", Asked: true}, noLine)
+	must(t, err)
+	undone := []byte(`{"undone":true}`)
+	line, err := s.Append(ctx, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindSystem, Body: "matter", Data: []byte(`{}`)})
+	must(t, err)
+
+	// The name it did not change is not looked at: the user renamed it since.
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Name: ptr("去玩")}))
+	now, err := s.Revert(ctx, w.ID, line.ID, whale.Change{Name: "东京之行", WasName: "东京之行", Duty: "改去大阪", WasDuty: "三月底去东京五天"}, undone)
+	if must(t, err); now.Name != "去玩" || now.Duty != "三月底去东京五天" || !now.DutyByUser {
+		t.Errorf("taken back to %+v", now)
+	}
+	if m, err := s.Message(ctx, line.ID); err != nil || string(m.Data) != string(undone) {
+		t.Errorf("the line says %s, %v", m.Data, err)
+	}
+
+	// The goal was changed again since: it cannot go back, and nothing changes.
+	_, err = s.Revert(ctx, w.ID, line.ID, whale.Change{Duty: "改去大阪", WasDuty: "东京"}, []byte(`{"again":true}`))
+	wantErr(t, err, whale.ErrMovedOn)
+	if m, _ := s.Message(ctx, line.ID); string(m.Data) != string(undone) {
+		t.Errorf("a change that was not made wrote %s", m.Data)
+	}
+
+	// The name it had went to another whale.
+	b := begin(t, s, "b", "对账")
+	_, _, _, err = s.TakeOn(ctx, b.ID, whale.Matter{Name: "每月对账", Duty: "账对上"}, noLine)
+	must(t, err)
+	_, _, _, err = s.TakeOn(ctx, b.ID, whale.Matter{Name: "对账", Asked: true}, noLine)
+	must(t, err)
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Name: ptr("每月对账")}))
+	_, err = s.Revert(ctx, b.ID, line.ID, whale.Change{Name: "对账", WasName: "每月对账"}, undone)
+	wantErr(t, err, whale.ErrNameTaken)
+
+	// A line of another whale is not this one's to take back.
+	_, err = s.Revert(ctx, b.ID, line.ID, whale.Change{Duty: "账对上", WasDuty: "x"}, undone)
+	wantErr(t, err, whale.ErrMessageNotFound)
+}

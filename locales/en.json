@@ -7138,6 +7138,22 @@
       }
     }
   },
+  "oneThingChangeBack": "Change Back",
+  "@oneThingChangeBack": {
+    "description": "Button below the line in the chat where a whale changed its name or goal: puts back what was there before."
+  },
+  "oneThingChangedBack": "Changed back",
+  "@oneThingChangedBack": {
+    "description": "Below the line in the chat once the user changed it back."
+  },
+  "oneThingNotChangedBack": "Couldn’t change it back",
+  "@oneThingNotChangedBack": {
+    "description": "Title of the message shown when changing back failed."
+  },
+  "oneThingMovedOn": "It was changed again since, so this can’t be changed back.",
+  "@oneThingMovedOn": {
+    "description": "Why a change of a whale’s name or goal could not be changed back."
+  },
   "oneThingAtWork": "It still has something in hand. Wait until it’s done or stop it, then archive it.",
   "@oneThingAtWork": {
     "description": "Archiving a whale that is answering, at a long task, or waits for you or for another whale."

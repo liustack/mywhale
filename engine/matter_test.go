@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +174,69 @@ func TestOnlyTheUserSettlesWhatAWhaleLooksAfter(t *testing.T) {
 		w.Sleep(time.Minute)
 		if !refused || !strings.Contains(answer, "long task") || whaleNow(w, id).Name != "你好" {
 			t.Errorf("in a long task: refused %v, %q", refused, answer)
+		}
+	})
+}
+
+// matters gives the lines in a whale's chat that tell of what it wrote about
+// itself.
+func matters(w *enginetest.World, id int64) (out []engine.Message) {
+	w.T.Helper()
+	ms, err := w.Messages(ctx, id, 0, 50)
+	w.Must(err)
+	for _, m := range ms {
+		if m.Notice != nil && m.Notice.Matter != nil {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// The user takes back from its line what a whale changed about itself. Its first
+// draft has no way back: that would leave it with nothing to look after.
+func TestAChangeIsTakenBackFromItsLine(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		var answer string
+		var refused bool
+		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "排一下三月底去东京的五天行程"})
+		w.Must(err)
+		id := made.ID
+		w.Dsh.Play(id, takes(args{"name": "东京之行", "duty": "三月底去东京五天"}, &answer, &refused))
+		w.Sleep(5 * time.Second)
+		w.Dsh.Play(id, takes(args{"duty": "三月底去大阪五天", "quote": "改去大阪"}, &answer, &refused))
+		w.Say(id, "改去大阪吧")
+		lines := matters(w, id)
+		if len(lines) != 2 || lines[0].Notice.Matter.Revertible() || !lines[1].Notice.Matter.Revertible() {
+			t.Fatalf("lines %+v", lines)
+		}
+		if err := w.RevertMatter(ctx, lines[0].ID); !errors.Is(err, engine.ErrNotMatter) {
+			t.Errorf("the first draft taken back: %v", err)
+		}
+		w.Must(w.RevertMatter(ctx, lines[1].ID))
+		w.Must(w.RevertMatter(ctx, lines[1].ID)) // a second press does nothing
+		if got := whaleNow(w, id); got.Duty != "三月底去东京五天" || !got.DutyByUser || got.Name != "东京之行" {
+			t.Errorf("taken back to %+v", got)
+		}
+		if m := matters(w, id)[1].Notice.Matter; !m.Undone {
+			t.Errorf("the line says %+v", m)
+		}
+		contains(t, "briefing", w.Dsh.Resident(id), "> 三月底去东京五天")
+
+		// What was changed since stays.
+		w.Dsh.Play(id, takes(args{"duty": "三月底去京都五天", "quote": "改去京都"}, &answer, &refused))
+		w.Say(id, "还是改去京都")
+		duty := "四月去京都"
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
+		last := matters(w, id)[2]
+		if err := w.RevertMatter(ctx, last.ID); !errors.Is(err, engine.ErrMovedOn) {
+			t.Errorf("a change that was changed again: %v", err)
+		}
+		if got := whaleNow(w, id); got.Duty != duty || matters(w, id)[2].Notice.Matter.Undone {
+			t.Errorf("after it could not go back: %+v", got)
+		}
+		if err := w.RevertMatter(ctx, 1); !errors.Is(err, engine.ErrNotMatter) {
+			t.Errorf("a message of another kind: %v", err)
 		}
 	})
 }
