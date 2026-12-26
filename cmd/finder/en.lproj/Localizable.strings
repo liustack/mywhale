@@ -1,0 +1,3 @@
+/* The item in Finder's shortcut menu, for the files that are selected. The
+   Settings of the app name it too: finderDetail in locales/en.json. */
+"give" = "Give to a Whale…";

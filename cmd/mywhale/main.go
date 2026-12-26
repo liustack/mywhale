@@ -107,9 +107,9 @@ func start(args []string) int {
 		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
-		launch: &update.Launch{}, now: time.Now,
+		launch: &update.Launch{}, now: time.Now, finder: installedFinder(),
 	}
-	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
+	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录，也不替用户打开访达右键菜单。
 	if build.Released() && o.data == home {
 		if p.launch, err = conf.Begin(); err != nil {
 			return stop(locales.StartFailed(), err)
@@ -119,6 +119,7 @@ func start(args []string) int {
 		}
 		p.updates = &update.Options{Config: conf, Client: &http.Client{Transport: netproxy.Transport()}, Now: time.Now, Quit: mygo.App.Quit}
 		p.updates.Build = build
+		p.offer = true
 	}
 	return run(d, p, patience)
 }
@@ -178,6 +179,7 @@ func show(d *desk, begin func()) int {
 		}
 	})
 	mygo.App.OnOpenFile(d.brought.come)
+	mygo.App.OnOpenURL(d.brought.link)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {

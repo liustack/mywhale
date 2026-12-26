@@ -78,6 +78,10 @@ func onStage(mode string) int {
 		data: data, harness: func(folder) engine.Harness { return demo.New() }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log: func(err error) { fmt.Println("log:", err) }, open: func(string) error { return nil },
 	}
+	if mode == "link" {
+		onLink(d)
+		return run(d, p, time.Minute)
+	}
 	mygo.App.WhenReady(func() {
 		go func() {
 			for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {

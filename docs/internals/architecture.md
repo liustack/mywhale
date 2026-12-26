@@ -74,9 +74,11 @@ flowchart TB
 - 花费记不记进「每天没人看着」的上限。到了上限，用户正等着的那一回合照常做完，别的停下。
 - 鲸鱼能不能在这一回合里建、改例行任务。
 
-程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行，也没有网址能叫鲸鱼做事。给鲸鱼跑的那个小程序（见「给鲸鱼的命令」）只替它干活，不找应用。
+程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行。`mywhale://` 链接只能往输入区里放东西，不能让鲸鱼开干。给鲸鱼跑的那个小程序（见「给鲸鱼的命令」）只替它干活，不找应用。
 
 拖到 Dock 图标上的、从「打开方式」送来的文件和文件夹，只放进输入区，不发出去，所以不算上面的入口。能送来哪些写在 `release/Info.plist` 的 `CFBundleDocumentTypes`，一律是备选，不抢默认的打开方式。系统一次只给一个，还可能比窗口来得早：`cmd/mywhale/arrivals.go` 先收着，窗口出来以后，连着来的攒成一批交给 `app.Window` 的 `Take`。
+
+`mywhale://add?path=<完整路径>&path=<完整路径>` 走的也是这条路，访达右键菜单用它。这种链接谁都写得出来，网页也行，所以只认路径，不认别的参数，也不查是谁发的（`cmd/mywhale/link.go`）。每条路径要完整、真的在，一条链接最多 100 样。有一处不对就整条不收，在窗口里说一声，不会只放一半。
 
 ## 界面和引擎怎么接上
 
@@ -517,6 +519,17 @@ stateDiagram-v2
 
 **在对话里。** 整条命令就是它一个的，画成和工具一样的一步（`app/live/words.go` 的 `helped`）。拼在管道、循环里的，照实显示成终端命令。它说没成，那一步就写没成。
 
+## 访达右键菜单
+
+访达里选中文件或文件夹，右键第一层有一项「交给鲸鱼…」。它是应用包里一个单独的小程序，`Contents/PlugIns/FinderMenu.appex`，源码在 `cmd/finder`，用 Swift 写，因为系统规定这一层菜单只能由访达同步扩展（`FIFinderSync`）来出。
+
+- **它只转交。** 它在沙盒里，不读文件，不做判断。点了菜单，就把选中的路径拼成一条 `mywhale://add` 链接（`Link.swift`），交给系统打开。后面的事都在主程序，见「入口」。应用没开着，系统会用这条链接把它叫起来。
+- **哪里都在。** 监视的目录是根目录。访达只对监视的目录问扩展要菜单，没有别的办法。代价是访达每打开一个窗口都会通知扩展，所以它一个角标都不画，不实现 `requestBadgeIdentifier` 和 `beginObservingDirectory`，访达来问时没有事可做。监视的目录只在起来时设一次，改一次访达就重来一遍。系统的打开、存储窗口会另起一份扩展，所以它不能存东西，也不能慢。
+- **怎么编。** `release/release.sh` 直接调 `swiftc`，没有 Xcode 工程。没签过名、不在应用包里的扩展系统不加载，所以 `go run` 时没有这一项。
+- **开没开由系统记着。** 访达的扩展默认是关的。应用头一次打开时替用户打开它（`cmd/mywhale/finder.go`，调系统的 `pluginkit`），以后不再自动打开。「自动开过了」记在数据库里（`Engine.FirstTime`），先记下再打开。用户自己定过的，是开是关都不动。只有发布的版本、用真数据时才替用户打开。
+- **设置里那颗开关不另存一份。** 每次都去问系统，拨完再问一遍。没拨成就不留开关，写现在是什么样，给一颗去系统设置的按钮，从系统设置回来时重问。
+- **它的字**在自己的 `en.lproj` `zh-Hans.lproj`，跟系统的语言走，因为它是另一个包，读不到 `locales/`。
+
 ## 什么算收不回来
 
 一条命令批准了会删掉或盖掉什么，`approval` 在记下这个审批的时候就算好，和它存在一起。算出来的是代号和目标，句子由界面写。用 `apply_patch` 删文件走的是同一个字段。对话、后台任务、例行任务里的审批都经过这里，没人看着的时候也一样。
@@ -701,12 +714,13 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 打开网页看一眼 | `page/view` 开窗和隔离，`page` 判结论和存，`engine/pages.go` 查范围、接到三处 |
 | 网页的查看页 | `app/pages` 画，网页在 `page/view/live.go` 里跑，谁先谁后在 `page/view/turns.go`。卡片上的画面和从哪儿点开的在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit` 接线和总说明，合网页在 `page/build`，许写哪里在 `whale/workdir`，应用怎么找到它在 `cmd/mywhale/helpers.go` |
+| 访达右键菜单 | `cmd/finder` 出菜单、拼链接，开和关在 `cmd/mywhale/finder.go`，拆链接在 `cmd/mywhale/link.go`，编和签在 `release/release.sh` |
 | 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变成界面的句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，每一块的画法在 `app/<业务>/` |
-| 从外面拖进来、送进来的文件 | 拖到窗口里在 `app/drop.go`，拖到左栏在 `app/whales/list.go`，Dock 和「打开方式」在 `cmd/mywhale/arrivals.go`，都到 `chat.Thread` 的 `Attach` |
+| 从外面拖进来、送进来的文件 | 拖到窗口里在 `app/drop.go`，拖到左栏在 `app/whales/list.go`，Dock 和「打开方式」在 `cmd/mywhale/arrivals.go`，链接在 `cmd/mywhale/link.go`，都到 `chat.Thread` 的 `Attach` |
 | 数据更新得久时先开的窗口 | `app/opening.go`，等多久、什么时候换成真的在 `cmd/mywhale/upgrade.go` `cmd/mywhale/desk.go` |
 | 设置窗口 | `app/settings.go`，开窗和随内容变大小在 `cmd/mywhale/desk.go` |
 | 技能窗口、连接器窗口 | `app/library.go`，左右两栏的骨架是 `kit.Shelf`，画法在 `app/skills` `app/connectors` `app/computer` |
@@ -753,7 +767,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 
 1. `locales/` 放一个新的 JSON，每条都要有，参数和英文的一样。
 2. `make generate`。
-3. 加进 `release/Info.plist` 的 `CFBundleLocalizations`，再加进 `app/apptest` 的 `Languages`，画面测试才会用它走一遍。别的代码不用动。
+3. `cmd/finder` 里加一个同名的 `.lproj`，访达右键菜单用它。加进 `release/Info.plist` 的 `CFBundleLocalizations`，再加进 `app/apptest` 的 `Languages`，画面测试才会用它走一遍。别的代码不用动。
 
 **加一个业务包**
 

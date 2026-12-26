@@ -644,6 +644,27 @@
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
+  "linkRefused": "Nothing was added",
+  "@linkRefused": {
+    "description": "Title of the message shown when files sent from Finder’s menu, or by a mywhale:// link, are not put into the message box. One of the linkRefused… lines is below it."
+  },
+  "linkRefusedMany": "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder.",
+  "@linkRefusedMany": {
+    "description": "Below “Nothing was added”.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkRefusedGone": "Some of the items are no longer there.",
+  "@linkRefusedGone": {
+    "description": "Below “Nothing was added”."
+  },
+  "linkRefusedStrange": "A link opened mywhale, but it doesn’t only hold files and folders.",
+  "@linkRefusedStrange": {
+    "description": "Below “Nothing was added”. Some other app or a web page made the link."
+  },
   "windowDeleting": "Deleting “{name}”",
   "@windowDeleting": {
     "description": "In place of the chat while a whale is being deleted.",
@@ -1307,6 +1328,22 @@
   "generalAutoUpdate": "Update automatically",
   "@generalAutoUpdate": {
     "description": "Switch on the General page."
+  },
+  "finderTitle": "Finder’s shortcut menu",
+  "@finderTitle": {
+    "description": "Switch on the General page, for the item “Give to a Whale…” that the app adds to the menu Finder shows on a right-click."
+  },
+  "finderDetail": "Right-click files and choose “Give to a Whale…”",
+  "@finderDetail": {
+    "description": "Below that switch. The name of the item is the one in cmd/finder/en.lproj/Localizable.strings."
+  },
+  "finderOff": "It’s off. Turn on mywhale in System Settings.",
+  "@finderOff": {
+    "description": "Below “Finder’s shortcut menu” when macOS didn’t let the app turn it on. A button that opens System Settings is beside it."
+  },
+  "finderStillOn": "It’s still on. Turn off mywhale in System Settings.",
+  "@finderStillOn": {
+    "description": "As finderOff, when macOS didn’t let the app turn it off."
   },
   "noticesHeading": "Notify Me When",
   "@noticesHeading": {
