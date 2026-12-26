@@ -109,6 +109,11 @@ func (w *watcher) key(ev id) id {
 	if !ok || objc.Send[uint](ev, sel("modifierFlags"))&keyModifiers != 0 {
 		return ev
 	}
+	// With mygo's own content holding the keyboard, as a field to type in
+	// on a page does, the keys go there first, and on to the stage.
+	if !w.system(w.win.Send(sel("firstResponder"))) {
+		return ev
+	}
 	again := objc.Send[bool](ev, sel("isARepeat"))
 	sit := w.sit
 	sit.c.Post(func() {

@@ -30,6 +30,7 @@ type room struct {
 	made   int
 	opened []string
 	mu     sync.Mutex
+	tapes  []*tape       // the videos' views made
 	asked  []int         // the pixels the photos' stills were asked for
 	wait   chan struct{} // closed as the photos' stills may come
 }
@@ -43,6 +44,20 @@ func (f *standIn) NativeView() uintptr    { return 0 }
 func (f *standIn) Show(path string) error { f.shows = path; return nil }
 func (f *standIn) Clear()                 { f.shows = "" }
 func (f *standIn) Close()                 { delete(f.r.views, f) }
+
+// tape is a video's view that plays nothing, and tells what it was asked.
+type tape struct {
+	standIn
+	on bool
+	at time.Duration
+}
+
+func (t *tape) Playing() bool                      { return t.on }
+func (t *tape) Play()                              { t.on = true }
+func (t *tape) Pause()                             { t.on = false }
+func (t *tape) At() (time.Duration, time.Duration) { return t.at, time.Minute }
+func (t *tape) Seek(at time.Duration)              { t.at = at }
+func (t *tape) Close()                             { delete(t.r.views, &t.standIn) }
 
 const width, height = 800, 600
 
@@ -86,6 +101,16 @@ func (r *room) kind(path string) Kind {
 			}
 			return img, nil
 		}}
+	case ".mov":
+		return Kind{Name: "film", Measure: func(string) (Measure, error) { return Measure{W: 640, H: 360, Pixels: 640}, nil }, Still: picture, Live: func(s.Color) Live {
+			f := &tape{standIn: standIn{r: r}}
+			r.views[&f.standIn] = true
+			r.made++
+			r.tapes = append(r.tapes, f)
+			return f
+		}}
+	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3":
+		return System(path)
 	case ".bad":
 		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
 	}

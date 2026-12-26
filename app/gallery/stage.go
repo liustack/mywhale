@@ -69,6 +69,7 @@ func (sit *sitting) stage() {
 				sit.poke(true)
 			}
 		})
+	sit.root = root
 	root.Children(func() {
 		// The stage, which a click beside the file falls through to.
 		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light)).OnClick(sit.blank)
@@ -115,13 +116,13 @@ const stripRoom = theme.StripCell*theme.StripGrow + 2*theme.MD
 // before anything of it comes, and stays as its still comes and sharpens.
 func (sit *sitting) box(l *leaf) ui.Rect {
 	f := sit.frame()
-	if l.kind.Live != nil {
+	if l.kind.Read != nil || l.kind.Live != nil && l.kind.Measure == nil {
 		return f
 	}
 	m := l.size.Get()
 	if m.W <= 0 || m.H <= 0 {
 		still := l.still.Get()
-		if still == nil {
+		if still == nil || l.kind.Live != nil {
 			return f
 		}
 		// A kind that does not measure: its still is as large as it is.
@@ -129,7 +130,10 @@ func (sit *sitting) box(l *leaf) ui.Rect {
 		scale := sit.c.Scale().Get()
 		m.W, m.H = w/scale, h/scale
 	}
-	k := min(f.W/m.W, f.H/m.H, 1) // a small picture is not blown up
+	k := min(f.W/m.W, f.H/m.H)
+	if l.kind.Live == nil {
+		k = min(k, 1) // a small picture is not blown up; a small video is
+	}
 	w, h := m.W*k, m.H*k
 	return ui.Rect{X: f.X + (f.W-w)/2, Y: f.Y + (f.H-h)/2, W: w, H: h}
 }
@@ -140,6 +144,7 @@ type what struct {
 	missing bool
 	live    Live
 	still   *ui.Bitmap
+	drawn   Page
 	late    bool
 }
 
@@ -159,7 +164,22 @@ func (sit *sitting) page(i int) {
 			l.cover.Jump(1)
 			return
 		}
-		hold = sit.c.After(theme.StillHold, func() { l.cover.Animate(0, theme.Fade) })
+		fade := func() { hold = sit.c.After(theme.StillHold, func() { l.cover.Animate(0, theme.Fade) }) }
+		r, ok := v.(Readier)
+		if !ok {
+			fade()
+			return
+		}
+		// A view that tells when it drew: the hold starts then.
+		var wait func()
+		wait = func() {
+			if r.Ready() {
+				fade()
+				return
+			}
+			hold = sit.c.After(readyLook, wait)
+		}
+		wait()
 	})
 	ui.OnCleanup(func() {
 		if hold != nil {
@@ -202,8 +222,8 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 		radius = 0
 	}
 	ui.DynamicOn(func() what {
-		w := what{failed: l.failed.Get() != nil, missing: i == sit.at.Get() && sit.missing.Get(), live: l.live.Get(), still: l.still.Get()}
-		w.late = w.live == nil && w.still == nil && late.Get() // the spinner comes after, should nothing else
+		w := what{failed: l.failed.Get() != nil, missing: i == sit.at.Get() && sit.missing.Get(), live: l.live.Get(), still: l.still.Get(), drawn: l.drawn.Get()}
+		w.late = w.live == nil && w.still == nil && w.drawn == nil && late.Get() // the spinner comes after, should nothing else
 		return w
 	}, func(w what) {
 		switch {
@@ -211,11 +231,18 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.card(i, true)
 		case w.failed:
 			sit.card(i, false)
+		case w.drawn != nil:
+			sit.sheet(l.kind, func() {
+				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }})
+			})
 		case w.live != nil:
 			sit.sheet(l.kind, func() {
 				ui.NativeView(w.live).Style(fill).FocusRing(false)
 				if w.still != nil {
 					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius), ui.LiveOpacity(l.cover)).PassThrough(true)
+				}
+				if p, ok := w.live.(Player); ok {
+					sit.filmBar(p)
 				}
 			})
 		case w.still != nil:
@@ -234,7 +261,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 					ui.Spinner().Label(locales.GalleryLoading()).Style(s.TextColor(sit.looks().soft))
 				})
 			})
-		case l.kind.Paper:
+		case l.kind.Paper || l.kind.Sheet:
 			sit.sheet(l.kind, func() {})
 		}
 	})
@@ -243,11 +270,15 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 // sheet lays what shows a file on its white sheet, edged and lifted, when
 // the kind has one.
 func (sit *sitting) sheet(k Kind, fn func()) {
-	if !k.Paper {
+	paper, edge := theme.Paper, theme.PaperEdge
+	switch {
+	case k.Sheet:
+		paper, edge = theme.Leaf, theme.LeafEdge
+	case !k.Paper:
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(fn)
 		return
 	}
-	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Shadow(theme.PaperLift)).
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.BorderWidth(theme.Hairline), s.BorderColor(edge), s.Shadow(theme.PaperLift), s.Overflow(s.Clip)).
 		Children(fn)
 }
 

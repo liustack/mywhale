@@ -28,8 +28,12 @@ type Kind struct {
 	// for a kind the still shows whole. ground is the stage's color, for a
 	// view that paints its own around the file. It runs on the main thread.
 	Live func(ground s.Color) Live
-	// Paper lays the file on a white sheet, which the stage edges and lifts.
-	Paper bool
+	// Read reads a file of a kind of ours, which draws itself (Page), away
+	// from the UI thread: such a kind has no still and no Live.
+	Read func(path string) (Page, error)
+	// Paper lays the file on a white sheet, which the stage edges and lifts,
+	// and Sheet on one of the appearance's.
+	Paper, Sheet bool
 }
 
 // Live is a view of the system's that shows one file after another.

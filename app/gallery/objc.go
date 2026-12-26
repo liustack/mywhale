@@ -83,7 +83,7 @@ var (
 )
 
 var frameworks = []string{
-	"AppKit.framework/AppKit", "PDFKit.framework/PDFKit", "Quartz.framework/Quartz", "QuickLookThumbnailing.framework/QuickLookThumbnailing",
+	"AppKit.framework/AppKit", "PDFKit.framework/PDFKit", "Quartz.framework/Quartz", "QuickLookThumbnailing.framework/QuickLookThumbnailing", "AVFoundation.framework/AVFoundation",
 }
 
 // load opens what the gallery is put together from, the first time one opens:

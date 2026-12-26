@@ -50,3 +50,24 @@ func Markdown() *markdown.Theme {
 	}
 	return t
 }
+
+// Document 是画廊里一篇 Markdown 的排法：和鲸鱼的话一套颜色，标题比正文大，分出层次。
+func Document() *markdown.Theme {
+	t := Markdown()
+	for i, size := range []float32{1.6, 1.35, 1.15, 1, 1, 1} {
+		t.Headings[i] = markdown.HeadingStyle{Size: size, Weight: s.Semibold, Color: Label, Top: em(LG), Bottom: em(SM)}
+	}
+	return t
+}
+
+// Source 是画廊里文字和代码的颜色，铺在纸上，四类字上色。
+func Source() *editor.Theme {
+	t := &editor.Theme{Background: Leaf, Text: Label, LineNumber: Secondary, MatchingBracket: s.RGBA(0, 0, 0, 0.004)}
+	for k := range t.Tokens {
+		t.Tokens[k].Color = Label
+	}
+	for k, c := range tokens {
+		t.Tokens[k].Color = c
+	}
+	return t
+}

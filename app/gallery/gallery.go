@@ -158,6 +158,62 @@ func (v *Viewer) DarkSquares() bool { return v.dark.Get() }
 
 func (v *Viewer) ToggleSquares() { v.dark.Set(!v.dark.Peek()) }
 
+// ours is the page a kind of ours drew of the file that shows, nil for
+// another file, as what reads it follows.
+func (v *Viewer) ours() Page {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil || sit.leaving.Get() {
+		return nil
+	}
+	l := sit.pages[sit.at.Get()]
+	if l == nil {
+		return nil
+	}
+	return l.drawn.Get()
+}
+
+// CanSource reports whether the file that shows shows its source too, and
+// Source whether it does now; ToggleSource turns between them (Command-/).
+func (v *Viewer) CanSource() bool { _, ok := v.ours().(Sourced); return ok }
+
+func (v *Viewer) Source() bool {
+	p, ok := v.ours().(Sourced)
+	return ok && p.ShowsSource()
+}
+
+func (v *Viewer) ToggleSource() {
+	if p, ok := ui.Untrack(v.ours).(Sourced); ok {
+		p.ToggleSource()
+	}
+}
+
+// CanSearch reports whether the file that shows finds within itself, and
+// Search has it start to (Command-F).
+func (v *Viewer) CanSearch() bool { _, ok := v.ours().(Searched); return ok }
+
+func (v *Viewer) Search() bool {
+	p, ok := ui.Untrack(v.ours).(Searched)
+	if ok {
+		p.Search()
+	}
+	return ok
+}
+
+// CanWrap reports whether the file that shows has lines that wrap, Wraps
+// whether they do now; ToggleWrap turns them.
+func (v *Viewer) CanWrap() bool { _, ok := v.ours().(Wrapped); return ok }
+
+func (v *Viewer) Wraps() bool {
+	p, ok := v.ours().(Wrapped)
+	return ok && p.Wraps()
+}
+
+func (v *Viewer) ToggleWrap() {
+	if p, ok := ui.Untrack(v.ours).(Wrapped); ok {
+		p.ToggleWrap()
+	}
+}
+
 // sitting is one time the gallery is open, from the click on a file to the
 // key that closes it.
 type sitting struct {
@@ -197,6 +253,7 @@ type sitting struct {
 	dark  *ui.Signal[bool]    // the squares under a picture are dark
 	tiles map[bool]*ui.Bitmap // a tile of them, light and dark
 	stop  func()              // takes the event monitor off
+	root  ui.Element          // the stage, which has the keyboard
 	gone  bool
 }
 
@@ -211,7 +268,8 @@ type leaf struct {
 	px     int // the pixels of the still's longer side
 	failed *ui.Signal[error]
 	live   *ui.Signal[Live]
-	z      *zoom // a picture's, made as its page is laid out
+	drawn  *ui.Signal[Page] // what a kind of ours read
+	z      *zoom            // a picture's, made as its page is laid out
 	// cover is how much the still shows over the view of the system's that
 	// came under it, made as its page is laid out.
 	cover *ui.Animated
@@ -266,7 +324,7 @@ func (sit *sitting) animate() {
 	// The stage waits for the still of the file that opened it a while, to
 	// come in with it.
 	ui.OnCleanup(sit.c.After(theme.OpenWait, sit.lightUp))
-	if k := sit.kinds[sit.start]; k.Live != nil || k.Still == nil {
+	if k := sit.kinds[sit.start]; k.Live != nil || k.Still == nil && k.Read == nil && k.Measure == nil {
 		sit.c.Post(sit.lightUp)
 	}
 	sit.grown = ui.NewAnimated(0, theme.Slide)
@@ -291,6 +349,9 @@ func (sit *sitting) turn(by int) {
 // go_ heads the pages for the file to.
 func (sit *sitting) go_(to int) {
 	if was := sit.at.Peek(); to != was {
+		if p := sit.player(was); p != nil {
+			p.Pause() // what plays stops as it turns away
+		}
 		sit.way = 1
 		if to < was {
 			sit.way = -1
@@ -355,7 +416,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 	if l := sit.pages[i]; l != nil {
 		return l
 	}
-	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil)}
+	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil)}
 	sit.pages[i] = l
 	return l
 }
@@ -371,10 +432,17 @@ func (sit *sitting) pixels() int {
 // picture's as large as it shows in the frame, on this screen.
 func (sit *sitting) ask(l *leaf) {
 	k := l.kind
+	path, px, c := sit.paths[l.i], sit.pixels(), sit.c
+	if k.Read != nil {
+		go func() {
+			page, err := k.Read(path)
+			c.Post(func() { sit.read(l, page, err) })
+		}()
+		return
+	}
 	if k.Still == nil && k.Measure == nil {
 		return
 	}
-	path, px, c := sit.paths[l.i], sit.pixels(), sit.c
 	f, scale := ui.Untrack(sit.frame), c.Scale().Peek()
 	go func() {
 		if k.Measure != nil {
@@ -398,6 +466,21 @@ func (sit *sitting) ask(l *leaf) {
 func fitted(m Measure, f ui.Rect, scale float32) int {
 	k := min(f.W/m.W, f.H/m.H, 1)
 	return max(min(int(math.Ceil(float64(max(m.W, m.H)*k*scale))), m.Pixels), 1)
+}
+
+func (sit *sitting) read(l *leaf, page Page, err error) {
+	if sit.gone || sit.pages[l.i] != l {
+		return
+	}
+	if err != nil {
+		l.failed.Set(err)
+	} else {
+		l.drawn.Set(page)
+	}
+	sit.trace("read %d", l.i)
+	if l.i == sit.start {
+		sit.lightUp()
+	}
 }
 
 // lightUp has the stage come in, once.
@@ -501,6 +584,7 @@ func (sit *sitting) sleep(l *leaf) {
 func (sit *sitting) drop(l *leaf) {
 	sit.sleep(l)
 	l.still.Set(nil)
+	l.drawn.Set(nil)
 }
 
 // end lets go of everything the sitting holds: no view of the system's
@@ -565,6 +649,16 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 	case k.Mods == ui.Cmd && k.Key == ui.KeyW:
 		sit.leave()
 		return true
+	case k.Mods == ui.Alt && k.Key == ui.KeySpace:
+		return sit.playPause()
+	case k.Mods == ui.Cmd && k.Key == ui.KeySlash:
+		if !ui.Untrack(sit.v.CanSource) {
+			return false
+		}
+		sit.v.ToggleSource()
+		return true
+	case k.Mods == ui.Cmd && k.Key == ui.KeyF:
+		return sit.v.Search()
 	case k.Mods == ui.Cmd && (k.Key == ui.KeyEqual || k.Key == ui.KeyMinus || k.Key == ui.Key0):
 		by := map[ui.Key]int{ui.KeyEqual: 1, ui.KeyMinus: -1, ui.Key0: 0}[k.Key]
 		return sit.zoomBy(by)

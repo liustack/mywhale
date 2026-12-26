@@ -585,3 +585,34 @@ const (
 	StillHold   = 300 * time.Millisecond
 	SpinnerWait = 400 * time.Millisecond
 )
+
+// 画廊里我们自己画的文件（Markdown、文字和代码、表格、压缩包）铺在一张纸上，纸跟着外观走。
+var (
+	Leaf     = pair("#ffffff", "#1e1e1e")
+	LeafEdge = pair("#d4d4d4", "#000000")
+)
+
+// 画廊里读文件的排法：正文栏宽多少个字（汉字多的按汉字，否则按字母，单位是正文字号），
+// 纸里四周留多少，表格一格最窄最宽、行号那一列多宽。
+const (
+	ReadCJK    float32 = 66
+	ReadLatin  float32 = 40 // 80 个字母大约 40 个字号宽
+	SheetPad   float32 = 32
+	CellLeast  float32 = 64
+	CellMost   float32 = 320
+	RowNumbers float32 = 56
+	CharWidth  float32 = 8   // 量列宽时一个字母大约多宽
+	FileIcon   float32 = 96  // 认不出的文件，卡片上的系统图标
+	SoundCard  float32 = 420 // 声音那张卡最宽多少
+)
+
+// PlayLook 是放着的视频和声音多久看一次放到哪了。
+const PlayLook = 250 * time.Millisecond
+
+// 画廊最多读一个文件的多少：再大就只读前面，并写明。
+const (
+	MarkdownMost = 512 << 10
+	TextMost     = 8 << 20
+	TableMost    = 100000 // 行
+	ArchiveMost  = 50000  // 项
+)

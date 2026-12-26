@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // ImageIO tells how large a picture is, and whether one sees through it,
@@ -54,5 +55,32 @@ func TestMeasuringAPicture(t *testing.T) {
 	}
 	if _, err := measured(filepath.Join(dir, "没有.png")); err == nil {
 		t.Error("a file that is not there measured")
+	}
+}
+
+// AVFoundation tells how large a video is and how long a sound plays,
+// without playing either.
+func TestMeasuringWhatPlays(t *testing.T) {
+	load()
+	const film = "/System/Library/CoreServices/NotificationCenter.app/Contents/Resources/mac_widgets-edu_full.mov"
+	if _, err := os.Stat(film); err != nil {
+		t.Skip("no video of the system's here")
+	}
+	m, err := measureFilm(film)
+	if err != nil || m.W <= 0 || m.H <= 0 {
+		t.Errorf("the video measured %+v, %v", m, err)
+	}
+	if _, err := measureFilm("/System/Library/Sounds/Glass.aiff"); err == nil {
+		t.Error("a sound measured as a video")
+	}
+	p, err := readSound("/System/Library/Sounds/Glass.aiff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := p.(*soundPage).length; n <= 0 || n > 10*time.Second {
+		t.Errorf("Glass plays %v", n)
+	}
+	if _, err := readSound(film + ".missing"); err == nil {
+		t.Error("a sound that is not there read")
 	}
 }

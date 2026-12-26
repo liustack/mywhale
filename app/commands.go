@@ -160,7 +160,13 @@ func (w *Window) Commands() []Group {
 			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
 			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: locales.MenuFind, Key: key(ui.Cmd, ui.KeyF), Ready: w.hasTalk, Do: w.startFind},
+			{ID: "find", Icon: "magnifyingglass", Title: w.zooms(locales.MenuFindInFile, locales.MenuFind), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
+				if ui.Untrack(w.galleryOpen) {
+					w.Gallery.Search()
+					return
+				}
+				w.startFind()
+			}},
 			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
 			{},
 			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
@@ -205,6 +211,14 @@ func (w *Window) galleryMenu() Group {
 		{},
 		{ID: "gallery-strip", Icon: "rectangle.bottomthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
 		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
+		{ID: "gallery-play", Icon: "playpause", Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
+		{ID: "gallery-source", Icon: "chevron.left.forwardslash.chevron.right", Title: func() string {
+			if g.Source() {
+				return locales.MenuShowRendered()
+			}
+			return locales.MenuShowSource()
+		}, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
+		{ID: "gallery-wrap", Icon: "text.word.spacing", Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
 		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
 		{},
 		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
@@ -244,6 +258,14 @@ func (w *Window) zoom(way int, text func()) func() {
 	}
 }
 
+// findReady 是 ⌘F 能不能做：画廊开着时看翻到的文件能不能在里面找，关着时看有没有对话。
+func (w *Window) findReady() bool {
+	if w.galleryOpen() {
+		return w.Gallery.CanSearch()
+	}
+	return w.hasTalk()
+}
+
 // modal 让画廊开着时像一层模态：会换掉底下对话的命令先关画廊再做。批准、拒绝在 undecided 里就不让做。
 func (w *Window) modal(groups []Group) []Group {
 	g := w.Gallery
@@ -251,7 +273,7 @@ func (w *Window) modal(groups []Group) []Group {
 		return groups
 	}
 	under := map[string]bool{"new": true, "rename": true, "routine": true, "files": true, "archive": true, "delete": true,
-		"amend": true, "learn": true, "attach": true, "find": true, "latest": true, "tidies": true, "jump": true, "inbox": true}
+		"amend": true, "learn": true, "attach": true, "latest": true, "tidies": true, "jump": true, "inbox": true}
 	for i := range groups {
 		for j := range groups[i].Commands {
 			c := &groups[i].Commands[j]

@@ -7,33 +7,57 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui/editor"
 	"github.com/liustack/mywhale/theme"
 )
 
-// System is how the system shows a file: a picture drawn as large as the
-// screen needs it, a PDF in PDFKit's view, and everything else in Quick
-// Look's. The documents lie on white paper, in the dark too.
+// System is how a file shows: a picture drawn as large as the screen needs
+// it, a PDF in PDFKit's view, Markdown, text, code, tables and archives as
+// we draw them, what plays and the documents of Office and iWork in Quick
+// Look's view, and what is none of these on a card of what the system knows
+// of it. The documents lie on white paper, in the dark too; ours on a sheet
+// of the appearance's.
 func System(path string) Kind {
 	load()
+	name := filepath.Base(path)
 	switch ext := strings.ToLower(filepath.Ext(path)); {
-	case slices.Contains([]string{".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".tif", ".bmp"}, ext):
+	case slices.Contains([]string{".png", ".jpg", ".jpeg", ".heic", ".heif", ".gif", ".webp", ".tiff", ".tif", ".bmp"}, ext):
 		return pictures
 	case ext == ".pdf":
 		return pdfs
-	case slices.Contains([]string{".mov", ".mp4", ".m4v", ".mp3", ".m4a", ".wav", ".aac"}, ext):
-		return media
+	case slices.Contains([]string{".md", ".markdown", ".mdown", ".mkd"}, ext):
+		return markdowns
+	case ext == ".csv" || ext == ".tsv":
+		return tables
+	case ext == ".zip":
+		return archives
+	case slices.Contains([]string{".mov", ".mp4", ".m4v"}, ext):
+		return films
+	case slices.Contains([]string{".mp3", ".m4a", ".wav", ".aac", ".aiff", ".aif", ".caf"}, ext):
+		return sounds
+	case slices.Contains([]string{".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".key", ".pages", ".numbers", ".rtf", ".rtfd"}, ext):
+		return documents
+	case slices.Contains([]string{".txt", ".text", ".log", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".env", ".xml", ".sql"}, ext) || editor.LanguageFor(name) != nil:
+		return texts
 	}
-	return documents
+	return unknown
 }
 
 var (
 	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1}
 	pdfs      = Kind{Name: "pdf", Still: thumbnail, Live: newPDF}
 	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true}
-	media     = Kind{Name: "media", Still: thumbnail, Live: quickLook(false)}
+	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm}
+	sounds    = Kind{Name: "sound", Read: readSound}
+	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true}
+	texts     = Kind{Name: "text", Read: readText, Sheet: true}
+	tables    = Kind{Name: "table", Read: readTable, Sheet: true}
+	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true}
+	unknown   = Kind{Name: "unknown", Read: readUnknown}
 )
 
 // measured reads how large a picture is from what its file says of it,
@@ -231,4 +255,26 @@ func (l *lookView) Close() {
 	l.view.Send(sel("close"))
 	l.view.Send(sel("release"))
 	l.view = 0
+}
+
+// described is what the system calls a file's kind, in the user's language,
+// and its icon, px pixels on a side.
+func described(path string, px int) (kind string, icon image.Image) {
+	load()
+	pool(func() {
+		var v id
+		if objc.Send[bool](fileURL(path), sel("getResourceValue:forKey:error:"), unsafe.Pointer(&v), str("NSURLLocalizedTypeDescriptionKey"), uintptr(0)) && v != 0 {
+			kind = objc.Send[string](v, sel("UTF8String"))
+		}
+		img := class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("iconForFile:"), str(path))
+		if img == 0 {
+			return
+		}
+		r := rect{size: size{float64(px), float64(px)}}
+		img.Send(sel("setSize:"), r.size)
+		if cg := uintptr(img.Send(sel("CGImageForProposedRect:context:hints:"), unsafe.Pointer(&r), uintptr(0), uintptr(0))); cg != 0 {
+			icon = pixels(cg)
+		}
+	})
+	return kind, icon
 }

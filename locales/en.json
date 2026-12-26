@@ -5219,6 +5219,91 @@
   "@galleryLoading": {
     "description": "What a screen reader says of the spinner while a file is still coming in the file viewer."
   },
+  "gallerySoundAbout": "{length} · {kind}",
+  "@gallerySoundAbout": {
+    "description": "Line under the name of a sound in the file viewer: how long it plays, and its format, as MP3.",
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryPlay": "Play",
+  "@galleryPlay": {
+    "description": "Button of the file viewer that plays a video or a sound."
+  },
+  "galleryPause": "Pause",
+  "@galleryPause": {
+    "description": "Button of the file viewer that pauses a video or a sound."
+  },
+  "galleryPlace": "Playback Position",
+  "@galleryPlace": {
+    "description": "Name of the bar a video or a sound plays along in the file viewer, for screen readers."
+  },
+  "menuPlayPause": "Play or Pause",
+  "@menuPlayPause": {
+    "description": "Menu item of the file viewer, Option-Space: plays the video or the sound that shows, or pauses it."
+  },
+  "galleryCut": "The file is long: this shows its first {size}",
+  "@galleryCut": {
+    "description": "Note above a long file in the file viewer, which shows only its start; size is like 512 KB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryFilterRows": "Filter Rows",
+  "@galleryFilterRows": {
+    "description": "Placeholder of the field that keeps only the rows of a table containing what is typed, in the file viewer."
+  },
+  "galleryFilterFiles": "Filter Files",
+  "@galleryFilterFiles": {
+    "description": "Placeholder of the field that keeps only the files of an archive whose names contain what is typed, in the file viewer."
+  },
+  "galleryName": "Name",
+  "@galleryName": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "gallerySize": "Size",
+  "@gallerySize": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "galleryModified": "Date Modified",
+  "@galleryModified": {
+    "description": "Column header in the list of what an archive holds, in the file viewer."
+  },
+  "galleryKindAbout": "{kind} · {about}",
+  "@galleryKindAbout": {
+    "description": "Line under the name of a file the viewer cannot show: kind is what the system calls it (PDF Document), about its size and time.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "about": {
+        "type": "String"
+      }
+    }
+  },
+  "menuShowSource": "Show Source",
+  "@menuShowSource": {
+    "description": "Menu item of the file viewer, Command-/: shows the text a Markdown file is written in."
+  },
+  "menuShowRendered": "Show Formatted",
+  "@menuShowRendered": {
+    "description": "Menu item of the file viewer, Command-/: shows a Markdown file formatted again, after its source."
+  },
+  "menuWrapLines": "Wrap Lines",
+  "@menuWrapLines": {
+    "description": "Menu item of the file viewer, checked while long lines of a text file wrap."
+  },
+  "menuFindInFile": "Find in File…",
+  "@menuFindInFile": {
+    "description": "Menu item of the file viewer, Command-F: finds within the file that shows, or filters a table's rows."
+  },
   "memorySearch": "Search Memory",
   "@memorySearch": {
     "description": "Placeholder."
