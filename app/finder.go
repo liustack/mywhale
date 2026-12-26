@@ -48,7 +48,7 @@ func (w *Window) searching() float32 {
 	return theme.Pt(theme.FindBar)()
 }
 
-// findBar 是工具栏底下单开的一条，和正文一样宽。工具栏上的东西都不用给它让。
+// findBar 是工具栏底下单开的一条，和正文一样宽，底下一根线。工具栏上的东西都不用给它让。
 func (w *Window) findBar() {
 	f := w.find
 	hits := ui.NewMemoFunc(func() []int64 { return w.threadOf(w.whale.Get()).Find(f.query.Get()) }, nil)
@@ -67,7 +67,7 @@ func (w *Window) findBar() {
 	})
 	none := func() bool { return len(hits.Get()) == 0 }
 	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
+		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(0, 0, theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
 			Role(ui.RoleToolbar).Label(locales.FindLabel()).Children(func() {
 			field := kit.SearchField(f.query, locales.FindLabel()).AutoFocus()
 			// 搜索框自己拿 Esc 清空，这里按一次就收起来，得赶在它前面。
