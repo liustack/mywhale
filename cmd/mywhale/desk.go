@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"math"
+	"os"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -170,6 +171,10 @@ func (d *desk) dress() {
 		d.model.Peek.Show = func(paths []string, at int, _ func(int) (ui.Rect, bool)) error {
 			v.Show(paths, at)
 			return nil
+		}
+		if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
+			shown := d.shown
+			d.shown = func() { shown(); go probe(d.win, v, dir) }
 		}
 	}
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem

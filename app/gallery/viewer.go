@@ -80,6 +80,14 @@ func (v *Viewer) View() {
 	})
 }
 
+// Hide fades the gallery out, as a click away from it would. Call it on the UI
+// thread.
+func (v *Viewer) Hide() {
+	if sit := v.now.Peek(); sit != nil {
+		v.leave(sit)
+	}
+}
+
 // leave fades the gallery out, then lets go of it.
 func (v *Viewer) leave(sit *sitting) {
 	if sit.leaving {
