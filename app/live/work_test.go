@@ -722,3 +722,16 @@ func TestLongTaskIsReadInPages(t *testing.T) {
 		}
 	})
 }
+
+// 左栏里在干活的后台任务说它的标题。标题是人话，长得像工具调用也照原样。
+func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		k := r.StartTask(id, "read: 那本书", func(t *enginetest.Turn) { t.Hang() })
+		if got := r.sv.Whales.Whales()[0].Doing; got != "read: 那本书" {
+			t.Errorf("左栏里说 %q", got)
+		}
+		r.must(r.sv.Tasks.Stop(k.ID))
+		r.Sleep(5 * time.Second)
+	})
+}

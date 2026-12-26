@@ -34,7 +34,7 @@ var verbs = map[string]chat.Deed{
 	"bash": chat.DeedRun, "read": chat.DeedRead, "read_image": chat.DeedLook, "write": chat.DeedWrite, "edit": chat.DeedChange, "apply_patch": chat.DeedChange,
 	"grep": chat.DeedSearch, "glob": chat.DeedFind, "web_fetch": chat.DeedOpen, "web_search": chat.DeedWeb,
 	"job_output": chat.DeedJobs, "job_list": chat.DeedJobs, "job_kill": chat.DeedKill,
-	"skill": chat.DeedSkill, "cua_run_code": chat.DeedComputer,
+	"skill": chat.DeedSkill, "cua_run_code": chat.DeedComputer, askTool: chat.DeedAsk,
 }
 
 // ourVerbs 是我们自己的，不管它在哪一个工具服务里。
@@ -60,7 +60,8 @@ func verbOf(tool string) (do chat.Deed, ok bool) {
 	return do, ok
 }
 
-// deedOf 是一步工具动作是哪一类事、对着什么。不认识的工具照它的名字说，不猜。
+// deedOf 是一步工具动作是哪一类事、对着什么。外面接来的工具说是谁的哪一个，别的认不出的
+// 不说名字：它在 dsh 里的原名不是给人看的。
 func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object string) {
 	if tool == "apply_patch" {
 		if files := patched(args); len(files) > 0 {
@@ -78,7 +79,10 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 	if v, ok := verbOf(tool); ok {
 		return v, summary
 	}
-	return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
+	if strings.HasPrefix(tool, "mcp__") {
+		return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
+	}
+	return chat.DeedOther, summary
 }
 
 // helped 认出整条命令就是我们自己的一个（cmd/whalekit），画成和工具一样的一步。拼在管道、循环
@@ -166,21 +170,18 @@ func plug(tool string) string {
 	return locales.StepToolOf(name, server)
 }
 
-// deed 把引擎写成「工具: 摘要」的一句话换成界面的说法。后台命令没有工具名，原样。
-func deed(s string) string {
-	tool, rest, _ := strings.Cut(s, ": ")
-	if tool == "bash" {
-		if do, object, ok := helped(rest); ok {
-			return strings.TrimSpace(do.Word() + " " + object)
-		}
+// deed 把引擎写成「工具: 摘要」的一次调用换成界面的说法，认工具和步骤行走同一个办法。
+func deed(call string) string {
+	if call == "" {
+		return ""
 	}
-	if v, ok := verbOf(tool); ok {
-		return strings.TrimSpace(v.Word() + " " + rest)
+	tool, rest, _ := strings.Cut(call, ": ")
+	var args json.RawMessage
+	if tool == "bash" { // 摘要就是那条命令
+		args, _ = json.Marshal(map[string]string{"command": rest})
 	}
-	if strings.HasPrefix(tool, "mcp__") {
-		return strings.TrimSpace(chat.DeedUse.Word() + " " + plug(tool) + " " + rest)
-	}
-	return s
+	do, object := deedOf(tool, rest, args)
+	return strings.TrimSpace(do.Word() + " " + object)
 }
 
 // 停下的那句话里最多说几步，每步多长。全的在卡片和经过里。

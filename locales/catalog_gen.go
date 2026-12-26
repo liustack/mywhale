@@ -10097,6 +10097,102 @@ func (msgs Messages) StepComputerDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepComputerDid", map[string]any{"count": count})
 }
 
+// StepAsk says "Ask you"
+// in the language the app shows.
+//
+// A question to the user.
+func StepAsk() string {
+	return Catalog.Say("stepAsk", nil)
+}
+
+// StepAsk says "Ask you"
+// in the language of msgs.
+//
+// A question to the user.
+func (msgs Messages) StepAsk() string {
+	return Catalog.Format(msgs.locale, "stepAsk", nil)
+}
+
+// StepAskNow says "Asking you {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepAskNow(what string) string {
+	return Catalog.Say("stepAskNow", map[string]any{"what": what})
+}
+
+// StepAskNow says "Asking you {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepAskNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepAskNow", map[string]any{"what": what})
+}
+
+// StepAskDid says "{count, plural, one {Asked you once} other {Asked you # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepAskDid(count int) string {
+	return Catalog.Say("stepAskDid", map[string]any{"count": count})
+}
+
+// StepAskDid says "{count, plural, one {Asked you once} other {Asked you # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepAskDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepAskDid", map[string]any{"count": count})
+}
+
+// StepOther says "Use another tool"
+// in the language the app shows.
+//
+// A tool the app has no words for. Its name is not shown.
+func StepOther() string {
+	return Catalog.Say("stepOther", nil)
+}
+
+// StepOther says "Use another tool"
+// in the language of msgs.
+//
+// A tool the app has no words for. Its name is not shown.
+func (msgs Messages) StepOther() string {
+	return Catalog.Format(msgs.locale, "stepOther", nil)
+}
+
+// StepOtherNow says "Using another tool {what}"
+// in the language the app shows.
+//
+// what is what the tool works on, often empty.
+func StepOtherNow(what string) string {
+	return Catalog.Say("stepOtherNow", map[string]any{"what": what})
+}
+
+// StepOtherNow says "Using another tool {what}"
+// in the language of msgs.
+//
+// what is what the tool works on, often empty.
+func (msgs Messages) StepOtherNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepOtherNow", map[string]any{"what": what})
+}
+
+// StepOtherDid says "{count, plural, one {Used another tool} other {Used other tools # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepOtherDid(count int) string {
+	return Catalog.Say("stepOtherDid", map[string]any{"count": count})
+}
+
+// StepOtherDid says "{count, plural, one {Used another tool} other {Used other tools # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepOtherDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepOtherDid", map[string]any{"count": count})
+}
+
 // StepUse says "Use"
 // in the language the app shows.
 //

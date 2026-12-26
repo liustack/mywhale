@@ -3470,6 +3470,50 @@
       }
     }
   },
+  "stepAsk": "Ask you",
+  "@stepAsk": {
+    "description": "A question to the user."
+  },
+  "stepAskNow": "Asking you {what}",
+  "@stepAskNow": {
+    "description": "what is usually empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepAskDid": "{count, plural, one {Asked you once} other {Asked you # times}}",
+  "@stepAskDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepOther": "Use another tool",
+  "@stepOther": {
+    "description": "A tool the app has no words for. Its name is not shown."
+  },
+  "stepOtherNow": "Using another tool {what}",
+  "@stepOtherNow": {
+    "description": "what is what the tool works on, often empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepOtherDid": "{count, plural, one {Used another tool} other {Used other tools # times}}",
+  "@stepOtherDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepUse": "Use",
   "@stepUse": {
     "description": "Any other tool."
