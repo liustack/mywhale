@@ -439,6 +439,10 @@
   "@menuConnectors": {
     "description": "Item of the Window menu. Opens the window of that name."
   },
+  "menuAcknowledgements": "Acknowledgements",
+  "@menuAcknowledgements": {
+    "description": "Item of the Help menu. Opens the list of the software by others that is in the app, with their licenses. The word Apple uses."
+  },
   "menuNewWhale": "New Whale",
   "@menuNewWhale": {
     "description": "Menu item and command."

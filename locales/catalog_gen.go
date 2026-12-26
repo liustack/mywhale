@@ -1299,6 +1299,24 @@ func (msgs Messages) MenuConnectors() string {
 	return Catalog.Format(msgs.locale, "menuConnectors", nil)
 }
 
+// MenuAcknowledgements says "Acknowledgements"
+// in the language the app shows.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func MenuAcknowledgements() string {
+	return Catalog.Say("menuAcknowledgements", nil)
+}
+
+// MenuAcknowledgements says "Acknowledgements"
+// in the language of msgs.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func (msgs Messages) MenuAcknowledgements() string {
+	return Catalog.Format(msgs.locale, "menuAcknowledgements", nil)
+}
+
 // MenuNewWhale says "New Whale"
 // in the language the app shows.
 //

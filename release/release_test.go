@@ -2,6 +2,7 @@ package release_test
 
 import (
 	"crypto/ed25519"
+	"debug/buildinfo"
 	"encoding/base64"
 	"encoding/json"
 	"os"
@@ -162,6 +163,29 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", helper).CombinedOutput(); err != nil {
 		t.Errorf("signature of the commands for whales: %s", out)
 	}
+	credits, err := os.ReadFile(filepath.Join(bundle, "Contents", "Resources", "Acknowledgements.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Join(bundle, "Contents", "MacOS", "mywhale"), helper} {
+		info, err := buildinfo.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range info.Deps {
+			if !strings.Contains(string(credits), "\n"+m.Path+" ") {
+				t.Errorf("%s is in the app, its license is not", m.Path)
+			}
+		}
+	}
+	for _, want := range []string{"github.com/evanw/esbuild ", "three.js authors", "\nGo 1."} {
+		if !strings.Contains(string(credits), want) {
+			t.Errorf("the licenses don't mention %q", want)
+		}
+	}
+	if strings.Contains(string(credits), r.root) || strings.Contains(string(credits), os.Getenv("HOME")) {
+		t.Error("the licenses tell where the app was built")
+	}
 	version, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output()
 	if err != nil || strings.TrimSpace(string(version)) != "1.2.3" {
 		t.Errorf("Info.plist says version %q, %v", version, err)
@@ -287,6 +311,30 @@ func TestAProgramThatDoesNotKnowItsVersionIsNotReleased(t *testing.T) {
 	if out, err := r.run(); err == nil || !strings.Contains(out, "the version did not get into the program") {
 		t.Fatalf("err %v, want the build to stop:\n%s", err, out)
 	}
+}
+
+// Nobody would notice a license left out, so the build stops at the module that has
+// none.
+func TestAModuleWithoutALicenseStopsTheBuild(t *testing.T) {
+	r := prepared(t, "package main\n\nimport _ \"example.test/next\"\n\nfunc main() {}\n")
+	next := filepath.Join(r.dir, "next")
+	write(t, filepath.Join(next, "go.mod"), "module example.test/next\n", 0o644)
+	write(t, filepath.Join(next, "next.go"), "package next\n", 0o644)
+	mod := filepath.Join(r.env["MAIN"], "go.mod")
+	b, err := os.ReadFile(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, mod, string(b)+"require example.test/next v0.0.0\nreplace example.test/next => "+next+"\n", 0o644)
+	stops := func(want string) {
+		t.Helper()
+		if out, err := r.run("app"); err == nil || !strings.Contains(out, want) {
+			t.Errorf("err %v, want %q:\n%s", err, want, out)
+		}
+	}
+	stops("example.test/next v0.0.0 has no license file")
+	write(t, filepath.Join(next, "LICENSE"), "GNU GENERAL PUBLIC LICENSE\nVersion 3", 0o644)
+	stops("example.test/next v0.0.0 is under the GNU GENERAL PUBLIC LICENSE")
 }
 
 func TestAnUnfitBuildIsNotUploaded(t *testing.T) {

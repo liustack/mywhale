@@ -17,10 +17,10 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	groups := map[menuID]*mygo.MenuItem{}
 	for _, g := range w.Commands() {
 		m := &mygo.MenuItem{}
-		if g.id != menuWindow {
+		if g.Title != nil {
 			m.Label = g.Title()
 		}
-		if g.id != menuApp && g.id != menuWindow { // 应用的名字哪种语言都一样，「窗口」由系统起
+		if g.Title != nil && g.id != menuApp { // 应用的名字哪种语言都一样，「窗口」和「帮助」由系统起
 			w.menu = append(w.menu, menuLine{m, Command{Title: g.Title}})
 		}
 		for _, k := range g.Commands {
@@ -54,7 +54,9 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	window := groups[menuWindow]
 	window.Role = mygo.RoleWindowMenu
 	window.Submenu = append([]*mygo.MenuItem{{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator()}, append(window.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleFront})...)
-	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGo], window, {Role: mygo.RoleHelp}})
+	help := groups[menuHelp]
+	help.Role = mygo.RoleHelp
+	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGo], window, help})
 }
 
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。
@@ -62,7 +64,7 @@ func (w *Window) keepMenu() {
 	for _, l := range w.menu {
 		ui.Effect(func() { l.item.SetLabel(l.cmd.Title()) })
 		switch l.cmd.ID {
-		case "settings", "skills", "connectors": // 接没接上不会自己变
+		case "settings", "skills", "connectors", "credits": // 接没接上不会自己变
 			l.item.SetEnabled(l.cmd.Ready())
 			continue
 		}
