@@ -40,7 +40,7 @@ fi
 NOTARY_PROFILE=${NOTARY_PROFILE:-swanslides-notary}
 UPDATE_KEY_ITEM=mywhale-update-key
 UPDATE_KEYS=${UPDATE_KEYS:-$here/update-keys.pub}
-ICON=${ICON:-$here/icon/AppIcon.icns}
+ICON=${ICON:-$root/brand/mywhale.icns}
 ARCH=${ARCH:-arm64}
 MAIN=${MAIN:-$root/cmd/mywhale}
 UPLOADER=${UPLOADER:-$here/upload-github.sh}
@@ -112,7 +112,7 @@ all | build | trial)
 esac
 case "$mode" in
 all | build)
-	[ -f "$ICON" ] || missing+=("The icon, $ICON (release/icon/README.md).")
+	[ -f "$ICON" ] || missing+=("The icon, $ICON (brand/build.sh makes it).")
 	if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
 		missing+=("The notarytool keychain profile '$NOTARY_PROFILE' (save one with xcrun notarytool store-credentials, or name another with NOTARY_PROFILE=).")
 	fi

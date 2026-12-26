@@ -21,7 +21,7 @@ read_when:
 | Developer ID Application 证书 | 在苹果开发者网站申请，装进钥匙串。有好几个时用 `SIGN_IDENTITY=<SHA-1>` 指定 |
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
-| 应用图标 | `release/icon/AppIcon.icns` |
+| 应用图标 | `brand/mywhale.icns`，`brand/build.sh` 出图 |
 | Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单用，`make app` 也要 |
 | GitHub 登录 | `gh auth login` |
 
