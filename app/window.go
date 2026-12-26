@@ -818,7 +818,7 @@ func (w *Window) corner(left, right *panel) {
 		})
 		ui.Show(w.hasMore, func() {
 			ui.Row().Style(kit.Recede()).Children(func() {
-				b := kit.ToolButton("info.circle", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
+				b := kit.ToolButton("slider.horizontal.3", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
 				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			})
 		})
