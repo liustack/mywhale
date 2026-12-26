@@ -216,3 +216,21 @@ func TestAVideoPlaysWhenAsked(t *testing.T) {
 		t.Errorf("the video's box is %+v, not of its shape", b)
 	}
 }
+
+// A video's box is its own shape only once it is measured: the stage waits
+// for that, as for a picture, or its bar would jump up the frame.
+func TestTheStageWaitsForTheVideo(t *testing.T) {
+	r := enter(t, Trial{})
+	r.wait = make(chan struct{})
+	r.post(func() { r.v.Show(written(t, "片.mov"), 0, nil) })
+	r.Advance(theme.OpenWait / 2)
+	sit := r.v.now.Peek()
+	if got := sit.light.Target(); got != 0 {
+		t.Errorf("before the video's still, the stage heads for %v", got)
+	}
+	close(r.wait)
+	r.settle()
+	if got := sit.light.Target(); got != 1 {
+		t.Errorf("with the still there, the stage heads for %v", got)
+	}
+}

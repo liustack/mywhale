@@ -322,9 +322,10 @@ func (sit *sitting) animate() {
 	sit.pos = ui.NewAnimated(float32(sit.at.Peek()), theme.Slide)
 	sit.light = ui.NewAnimated(0, theme.Fade)
 	// The stage waits for the still of the file that opened it a while, to
-	// come in with it.
+	// come in with it. A live kind that does not measure fills the frame
+	// and has nothing to wait for; one that measures waits for its shape.
 	ui.OnCleanup(sit.c.After(theme.OpenWait, sit.lightUp))
-	if k := sit.kinds[sit.start]; k.Live != nil || k.Still == nil && k.Read == nil && k.Measure == nil {
+	if k := sit.kinds[sit.start]; k.Measure == nil && (k.Live != nil || k.Still == nil && k.Read == nil) {
 		sit.c.Post(sit.lightUp)
 	}
 	sit.grown = ui.NewAnimated(0, theme.Slide)
@@ -505,6 +506,9 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 	}
 	l.size.Set(m)
 	sit.trace("measured %d %gx%g", l.i, m.W, m.H)
+	if l.i == sit.start && l.kind.Still == nil {
+		sit.lightUp() // its shape was all it waited for
+	}
 }
 
 func (sit *sitting) got(l *leaf, img image.Image, err error) {

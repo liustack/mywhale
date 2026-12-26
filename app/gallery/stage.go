@@ -145,6 +145,7 @@ type what struct {
 	live    Live
 	still   *ui.Bitmap
 	drawn   Page
+	sized   bool // the box has the file's own shape, if it has one
 	late    bool
 }
 
@@ -223,6 +224,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 	}
 	ui.DynamicOn(func() what {
 		w := what{failed: l.failed.Get() != nil, missing: i == sit.at.Get() && sit.missing.Get(), live: l.live.Get(), still: l.still.Get(), drawn: l.drawn.Get()}
+		w.sized = l.kind.Measure == nil || l.size.Get().W > 0
 		w.late = w.live == nil && w.still == nil && w.drawn == nil && late.Get() // the spinner comes after, should nothing else
 		return w
 	}, func(w what) {
@@ -241,7 +243,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 				if w.still != nil {
 					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius), ui.LiveOpacity(l.cover)).PassThrough(true)
 				}
-				if p, ok := w.live.(Player); ok {
+				if p, ok := w.live.(Player); ok && w.sized {
 					sit.filmBar(p)
 				}
 			})

@@ -102,7 +102,16 @@ func (r *room) kind(path string) Kind {
 			return img, nil
 		}}
 	case ".mov":
-		return Kind{Name: "film", Measure: func(string) (Measure, error) { return Measure{W: 640, H: 360, Pixels: 640}, nil }, Still: picture, Live: func(s.Color) Live {
+		still := func(path string, px int) (image.Image, error) {
+			r.mu.Lock()
+			wait := r.wait
+			r.mu.Unlock()
+			if wait != nil {
+				<-wait
+			}
+			return picture(path, px)
+		}
+		return Kind{Name: "film", Measure: func(string) (Measure, error) { return Measure{W: 640, H: 360, Pixels: 640}, nil }, Still: still, Live: func(s.Color) Live {
 			f := &tape{standIn: standIn{r: r}}
 			r.views[&f.standIn] = true
 			r.made++
