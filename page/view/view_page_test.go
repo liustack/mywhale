@@ -149,7 +149,7 @@ func TestEndlessLoop(t *testing.T) {
 			t.Errorf("%s: %+v in %v", name, l.Verdict, time.Since(began))
 		}
 	}
-	gone(t, pids(), 2)
+	gone(t, pids(), 2, 700*time.Millisecond) // left to itself, WebKit takes a second to end one
 	// What was found before it hung is told.
 	if l := look(t, write(t, `<h1>hello</h1><script>nope()</script><script>for(;;);</script>`)); l.State != page.Faulty || len(l.Errors) != 1 {
 		t.Errorf("an error and then a loop: %+v", l.Verdict)
@@ -242,7 +242,7 @@ func TestNoProcessIsLeft(t *testing.T) {
 			t.Fatalf("%+v", l.Verdict)
 		}
 	}
-	gone(t, pids(), 1)
+	gone(t, pids(), 1, 10*time.Second)
 }
 
 // watchProcesses notes which processes run the pages from now on.
@@ -266,13 +266,14 @@ func watchProcesses(t *testing.T) func() map[int]bool {
 	}
 }
 
-func gone(t *testing.T, pids map[int]bool, atLeast int) {
+// gone waits until none of the processes is there any more.
+func gone(t *testing.T, pids map[int]bool, atLeast int, within time.Duration) {
 	t.Helper()
 	if len(pids) < atLeast || pids[0] {
 		t.Fatalf("the pages ran in %v", pids)
 	}
 	var left []int
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+	for began := time.Now(); time.Since(began) < within; time.Sleep(200 * time.Millisecond) {
 		left = nil
 		for pid := range pids {
 			out, _ := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid)).Output()
@@ -281,7 +282,7 @@ func gone(t *testing.T, pids map[int]bool, atLeast int) {
 			}
 		}
 		if left == nil {
-			t.Logf("none of %d processes is left", len(pids))
+			t.Logf("none of %d processes is left after %v", len(pids), time.Since(began).Round(time.Millisecond))
 			return
 		}
 	}
