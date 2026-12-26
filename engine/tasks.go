@@ -382,6 +382,13 @@ func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) er
 	if err != nil || ok {
 		return err
 	}
+	w, err := e.whales.Whale(ctx, whaleID)
+	if err != nil {
+		return err
+	}
+	if w.Permission == whale.PermissionReadOnly {
+		return refuse("The user has set you to read only, so you may not write to %s. Leave folder out, and tell them what you would need to change.", folder)
+	}
 	return refuse("You may not write to %s. Ask for it with folder_request first, or leave folder out.", folder)
 }
 

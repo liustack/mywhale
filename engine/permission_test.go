@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,5 +226,27 @@ func TestNothingGoesOutWithAnOldPermission(t *testing.T) {
 		}
 		inForce(t, w, id, whale.PermissionReadOnly)
 		w.Logged()
+	})
+}
+
+// folder_request turns such a whale away, so it must not be sent there.
+func TestAWhaleThatOnlyReadsIsNotSentToAskForAFolder(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		folder := real(t)
+		start := func() (answer string, refused bool) {
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				answer, refused = t.Ours("task_start", args{"title": "整理", "brief": "整理好", "folder": folder})
+			})
+			w.Say(id, "整理一下")
+			return answer, refused
+		}
+		if answer, refused := start(); !refused || !strings.Contains(answer, "folder_request") {
+			t.Errorf("one that may ask: refused %v: %s", refused, answer)
+		}
+		permit(w, id, whale.PermissionReadOnly)
+		if answer, refused := start(); !refused || strings.Contains(answer, "folder_request") || !strings.Contains(answer, "read only") {
+			t.Errorf("one that only reads: refused %v: %s", refused, answer)
+		}
 	})
 }
