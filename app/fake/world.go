@@ -126,7 +126,7 @@ func (w *World) Services() app.Services {
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
-		Skills: library{w}, Connectors: rack{w}, Computer: control{w},
+		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Pages: looks{w},
 	}
 }
 

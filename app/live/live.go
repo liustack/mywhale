@@ -167,7 +167,7 @@ func (l *Live) Services() app.Services {
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
-		Skills: library{l}, Connectors: rack{l}, Computer: control{l},
+		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Pages: looks{l},
 	}
 }
 
@@ -325,6 +325,7 @@ func (l *Live) refresh(d dirt) {
 	}
 	if len(d.files) > 0 {
 		l.check("artifacts", l.files.refresh(func(id int64) bool { return d.files[id] }))
+		l.files.tell() // a page looked at again has another picture, and the list is the same
 	}
 	if d.folders {
 		l.folderW.tell()

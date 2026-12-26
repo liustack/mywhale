@@ -13,8 +13,10 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -27,6 +29,7 @@ type desk struct {
 	skills   shelf[*app.SkillsWindow]
 	plugs    shelf[*app.ConnectorsWindow]
 	sv       app.Services
+	viewer   *view.Viewer // 打开网页的那个
 	state    string
 	summoner string    // 正注册着的全局快捷键
 	shown    func()    // 第一次显示出来时叫一次
@@ -59,7 +62,7 @@ func (d *desk) move(ctx context.Context, p plan, on opened) error {
 	if err != nil {
 		return err
 	}
-	d.sv, d.quit, d.shown = h.live.Services(), h.close, h.settled
+	d.sv, d.quit, d.shown, d.viewer = h.live.Services(), h.close, h.settled, h.viewer
 	mygo.Power.OnResume(h.engine.Woke)
 	mygo.App.OnLocaleChanged(func(string) { h.reworded() })
 	if h.updater != nil {
@@ -172,6 +175,14 @@ func (d *desk) dress() {
 	}
 	d.model.Peek.Draw = files.Draw
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem
+	d.model.Peek.Browse, d.model.Pages.Web = browse, mygo.Shell.OpenExternal
+	if d.viewer != nil {
+		d.model.Pages.Run = func(path string, h pages.Hear) pages.Running {
+			return d.viewer.Run(d.win, path, view.Hear{
+				View: func(v *mygo.WebView) { h.View(v) }, Drawn: h.Drawn, Failed: h.Failed, Stuck: h.Stuck, Leads: h.Leads, Sounds: h.Sounds,
+			})
+		}
+	}
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
 	d.model.Connectors = d.openConnectors
@@ -186,11 +197,18 @@ func (d *desk) frame(view func()) *mygo.Window {
 		Content:       ui.View(view),
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
-		if !e.Quitting {
-			e.PreventDefault()
+		if e.Quitting {
+			return
+		}
+		e.PreventDefault()
+		keys := commanded()
+		w.Update(func() { // 不等它做完就回来，所以收不收窗口也在里面定
+			if d.model != nil && d.model.Shut(keys) {
+				return
+			}
 			d.keep()
 			w.Hide()
-		}
+		})
 	})
 	w.OnBlur(d.keep)
 	return w

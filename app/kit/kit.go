@@ -128,8 +128,17 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
 }
 
+// IconMenu 是点开一张菜单的 IconButton。
+func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
+	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)
+}
+
 func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
+	b := ui.ButtonBase().Label(label).Tooltip(label)
+	if do != nil {
+		b.OnClick(do)
+	}
+	b.Style(
 		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() { Icon(symbol, grade, theme.Label) })

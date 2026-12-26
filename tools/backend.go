@@ -355,6 +355,7 @@ type PageLook struct {
 	Network []string // addresses it wanted and did not get
 	Missing []string // files it asked for and did not get
 	Blank   bool     // the picture is of one colour
+	Beside  bool     // it uses files that lie next to it
 	Picture []byte
 }
 

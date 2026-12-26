@@ -5,6 +5,7 @@ package view
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg"
@@ -78,14 +79,15 @@ func TestGood(t *testing.T) {
 	}
 }
 
-// PAGE_LOOK=/a/page.html looks at a page of yours and keeps its picture next to
+// PAGE_LOOK=/a/page.html looks at a page of yours and keeps its pictures next to
 // it.
 func TestLookAtOne(t *testing.T) {
 	path := os.Getenv("PAGE_LOOK")
 	if path == "" {
 		t.Skip("PAGE_LOOK is not set")
 	}
-	if err := os.WriteFile(path+".jpg", look(t, path).Picture, 0o644); err != nil {
+	l := look(t, path)
+	if err := errors.Join(os.WriteFile(path+".jpg", l.Picture, 0o644), os.WriteFile(path+".small.jpg", l.Thumb, 0o644)); err != nil {
 		t.Fatal(err)
 	}
 }

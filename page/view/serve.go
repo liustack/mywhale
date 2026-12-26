@@ -1,6 +1,7 @@
 package view
 
 import (
+	_ "embed"
 	"mime"
 	"net/http"
 	"net/url"
@@ -33,18 +34,18 @@ const rules = `[{"trigger":{"url-filter":".*"},"action":{"type":"block"}},` +
 	`{"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}},` +
 	`{"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}}]`
 
-// preload counts the frames that the system lets the page draw, whether it has an
-// animation or not, and keeps it from speaking aloud, which muting does not.
-const preload = `(() => {
-  const next = requestAnimationFrame.bind(window);
-  let n = 0;
-  const frame = () => { n++; next(frame); };
-  next(frame);
-  Object.defineProperty(window, Symbol.for("mywhale.frames"), { get: () => n });
-  if (window.SpeechSynthesis) SpeechSynthesis.prototype.speak = function () {};
-})();`
+// preload runs before the scripts of the page, in its iframes too. It keeps
+// nothing in, the page could undo it.
+//
+//go:embed preload.js
+var preload string
 
-const frames = `window[Symbol.for("mywhale.frames")]`
+const (
+	// frames counts what the system let the page draw, whether it has an
+	// animation or not.
+	frames = `window[Symbol.for("mywhale.frames")]`
+	wanted = `window[Symbol.for("mywhale.wanted")]`
+)
 
 // shown are the pages being shown, by the host of their address, which nobody
 // else can know.
@@ -150,9 +151,19 @@ func (s *visit) missing(name string) {
 
 // listen hears what goes wrong in the page. All of it comes on the main thread.
 func (s *visit) listen() {
-	p := s.win.Page()
+	p := s.in.Page()
+	p.OnDidNavigate(func(string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.pid = p.ProcessID()
+	})
 	p.OnDidFinishLoad(sync.OnceFunc(func() { close(s.loaded) }))
-	p.OnRenderProcessGone(func(string) { s.over() })
+	p.OnRenderProcessGone(func(string) {
+		s.mu.Lock()
+		s.pid = 0
+		s.mu.Unlock()
+		s.over()
+	})
 	p.OnConsoleMessage(func(m mygo.ConsoleMessage) {
 		if !m.Uncaught {
 			return
@@ -170,8 +181,30 @@ func (s *visit) listen() {
 	p.OnWillNavigate(func(e *mygo.NavigateEvent) {
 		if to, _, _ := strings.Cut(e.URL, "#"); to != s.url() {
 			e.PreventDefault()
+			if e.UserInitiated {
+				s.lead(e.URL)
+			}
 		}
 	})
+	// The menu of the page itself only holds what loads something: another page, a
+	// file to keep. Text can be copied.
+	p.OnContextMenu(func(e *mygo.ContextMenuEvent) {
+		if e.SelectionText == "" && !e.Editable {
+			e.PreventDefault()
+		}
+	})
+	p.SetWindowOpenHandler(func(r mygo.WindowOpenRequest) *mygo.WindowOptions {
+		if r.UserInitiated {
+			s.lead(r.URL)
+		}
+		return nil
+	})
+}
+
+func (s *visit) lead(address string) {
+	if s.leads != nil {
+		s.leads(address)
+	}
 }
 
 // failed sorts what the page did not get into what is not there and what it

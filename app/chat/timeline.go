@@ -340,6 +340,8 @@ func FileIcon(name string) string {
 		return "film"
 	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml":
 		return "chevron.left.forwardslash.chevron.right"
+	case ".html", ".htm":
+		return "globe"
 	case ".zip", ".gz", ".dmg":
 		return "archivebox"
 	}

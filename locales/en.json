@@ -5326,6 +5326,40 @@
       }
     }
   },
+  "filesBrowse": "Open in Browser",
+  "@filesBrowse": {
+    "description": "Menu item and button: opens a web page a whale made in the default browser"
+  },
+  "filesReload": "Reload",
+  "@filesReload": {
+    "description": "Menu item and button: loads the web page that is open once more"
+  },
+  "filesLeads": "This page wants to open {place}",
+  "@filesLeads": {
+    "description": "Shown for a few seconds when the user pressed a link that leads out of a page. A button to open it in the browser follows",
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "filesPageFailed": "This page can’t be opened",
+  "@filesPageFailed": {
+    "description": "Shown over an open web page that crashed or never showed. A Reload button follows"
+  },
+  "filesPageStuck": "This page isn’t responding",
+  "@filesPageStuck": {
+    "description": "Shown over an open web page that hangs. A Reload button follows"
+  },
+  "filesSound": "Turn Sound On",
+  "@filesSound": {
+    "description": "Button shown while an open web page plays a sound nobody hears yet"
+  },
+  "filesMute": "Mute",
+  "@filesMute": {
+    "description": "Button shown while an open web page can be heard"
+  },
   "filesRevealNamed": "Show {name} in Finder",
   "@filesRevealNamed": {
     "description": "VoiceOver name of an app or a script. Clicking it only shows it in Finder.",

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<title>浅草的灯笼</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14121a; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  p { position: fixed; left: 0; right: 0; bottom: 5vh; margin: 0; text-align: center; color: #e9d9c4; opacity: .75;
+      font: 15px/1.5 "Hiragino Mincho ProN", "Songti SC", serif; letter-spacing: .3em; pointer-events: none; }
+</style>
+<canvas></canvas>
+<p>东京五日　三月二十六日出发</p>
+<script>
+const canvas = document.querySelector("canvas"), gl = canvas.getContext("webgl", { antialias: true });
+const vertex = "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }";
+const fragment = `
+precision highp float;
+uniform vec2 size; uniform vec2 turn; uniform float time; uniform sampler2D words;
+const vec3 body = vec3(1., 1.28, 1.);
+mat3 spin(vec2 t) {
+  float a = cos(t.x), b = sin(t.x), c = cos(t.y), d = sin(t.y);
+  return mat3(a, 0., -b, 0., 1., 0., b, 0., a) * mat3(1., 0., 0., 0., c, d, 0., -d, c);
+}
+vec2 hit(vec3 o, vec3 d, vec3 r) {
+  o /= r; d /= r;
+  float a = dot(d, d), b = dot(o, d), k = b * b - a * (dot(o, o) - 1.);
+  return k < 0. ? vec2(-1.) : (-b + vec2(-1., 1.) * sqrt(k)) / a;
+}
+// A lantern is an egg cut off at both ends, with a black ring on each.
+vec4 lantern(vec3 o, vec3 d) {
+  vec2 t = hit(o, d, body);
+  float ring = 1e3; vec3 rn;
+  for (int i = 0; i < 2; i++) {
+    float y = i == 0 ? 1.1 : -1.1;
+    float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), k = b * b - a * (dot(o.xz, o.xz) - .3);
+    if (k > 0.) {
+      float s = (-b - sqrt(k)) / a; vec3 p = o + d * s;
+      if (abs(p.y - y) < .13 && s > 0. && s < ring) { ring = s; rn = normalize(vec3(p.x, 0., p.z)); }
+    }
+    float s = (y + sign(o.y - y) * .13 - o.y) / d.y; vec3 p = o + d * s;
+    if (s > 0. && s < ring && dot(p.xz, p.xz) < .3) { ring = s; rn = vec3(0., sign(o.y - y), 0.); }
+  }
+  vec3 p = o + d * t.x;
+  bool paper = t.x > 0. && abs(p.y) < 1.1 && t.x < ring;
+  vec3 light = normalize(vec3(-.5, .8, .9));
+  if (paper) {
+    vec3 n = normalize(p / (body * body));
+    float rib = .5 + .5 * cos(p.y * 62.);
+    n = normalize(n + vec3(0., .22 * sin(p.y * 62.), 0.));
+    float glow = .72 + .1 * sin(time * 1.7) * sin(time * 2.9);
+    vec3 red = mix(vec3(.62, .05, .035), vec3(.93, .17, .07), glow * (1. - .42 * abs(p.y)));
+    vec2 uv = vec2(atan(p.x, p.z) / 1.35 + .5, p.y / 2. + .5);
+    float ink = uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1. ? texture2D(words, uv).a : 0.;
+    vec3 c = mix(red, vec3(.05, .03, .03), ink * .94) * (.74 + .26 * rib);
+    return vec4(c * (.62 + .5 * max(dot(n, light), 0.)) + .05 * pow(max(dot(reflect(d, n), light), 0.), 20.), 1.);
+  }
+  if (ring < 1e3) return vec4(vec3(.035, .03, .035) + .2 * pow(max(dot(reflect(d, rn), light), 0.), 8.) + .05 * max(dot(rn, light), 0.), 1.);
+  return vec4(0.);
+}
+void main() {
+  vec3 sum = vec3(0.);
+  for (int j = 0; j < 4; j++) {
+    vec2 px = gl_FragCoord.xy + vec2(mod(float(j), 2.), floor(float(j) / 2.)) * .5 - .25;
+    vec2 q = (px - size * vec2(.5, .53)) / min(size.x * .9, size.y) * 3.7;
+    mat3 m = spin(turn);
+    vec4 c = lantern(vec3(0., 0., 6.) * m + vec3(0.), normalize(vec3(q / 6., -1.)) * m);
+    vec3 night = mix(vec3(.075, .065, .1), vec3(.3, .09, .06), .8 * exp(-1.1 * dot(q, q) * .5));
+    sum += mix(night, c.rgb, c.a);
+  }
+  gl_FragColor = vec4(pow(sum / 4., vec3(.88)), 1.);
+}`;
+
+const program = gl.createProgram();
+for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+  const shader = gl.createShader(kind);
+  gl.shaderSource(shader, text);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program, shader);
+}
+gl.linkProgram(program);
+gl.useProgram(program);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+const sign = document.createElement("canvas");
+sign.width = 512; sign.height = 1024;
+const pen = sign.getContext("2d");
+pen.font = '700 330px "Hiragino Mincho ProN", "Songti SC", serif';
+pen.textAlign = "center"; pen.textBaseline = "middle";
+pen.fillText("浅", 256, 340);
+pen.fillText("草", 256, 690);
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sign);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+const at = (name) => gl.getUniformLocation(program, name);
+const uniforms = { size: at("size"), turn: at("turn"), time: at("time") };
+let yaw = -0.75, pitch = 0.1, speed = 0.45, held = null;
+canvas.addEventListener("pointerdown", (e) => { held = [e.clientX, e.clientY]; speed = 0; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", (e) => {
+  if (!held) return;
+  const x = e.clientX - held[0], y = e.clientY - held[1];
+  yaw += x * 0.008; speed = x * 0.4;
+  pitch = Math.min(0.8, Math.max(-0.8, pitch + y * 0.006));
+  held = [e.clientX, e.clientY];
+});
+for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, () => { held = null; });
+
+let last = performance.now();
+requestAnimationFrame(function draw(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (!held) { yaw += speed * dt; speed += (0.45 - speed) * dt * 1.2; }
+  const k = Math.min(devicePixelRatio, 2), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  gl.uniform2f(uniforms.size, w, h);
+  gl.uniform2f(uniforms.turn, -yaw, pitch);
+  gl.uniform1f(uniforms.time, now / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(draw);
+});
+</script>
+</html>

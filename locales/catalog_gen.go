@@ -14943,6 +14943,124 @@ func (msgs Messages) FilesPeekNamed(name string) string {
 	return Catalog.Format(msgs.locale, "filesPeekNamed", map[string]any{"name": name})
 }
 
+// FilesBrowse says "Open in Browser"
+// in the language the app shows.
+//
+// Menu item and button: opens a web page a whale made in the default
+// browser
+func FilesBrowse() string {
+	return Catalog.Say("filesBrowse", nil)
+}
+
+// FilesBrowse says "Open in Browser"
+// in the language of msgs.
+//
+// Menu item and button: opens a web page a whale made in the default
+// browser
+func (msgs Messages) FilesBrowse() string {
+	return Catalog.Format(msgs.locale, "filesBrowse", nil)
+}
+
+// FilesReload says "Reload"
+// in the language the app shows.
+//
+// Menu item and button: loads the web page that is open once more
+func FilesReload() string {
+	return Catalog.Say("filesReload", nil)
+}
+
+// FilesReload says "Reload"
+// in the language of msgs.
+//
+// Menu item and button: loads the web page that is open once more
+func (msgs Messages) FilesReload() string {
+	return Catalog.Format(msgs.locale, "filesReload", nil)
+}
+
+// FilesLeads says "This page wants to open {place}"
+// in the language the app shows.
+//
+// Shown for a few seconds when the user pressed a link that leads out of a
+// page. A button to open it in the browser follows
+func FilesLeads(place string) string {
+	return Catalog.Say("filesLeads", map[string]any{"place": place})
+}
+
+// FilesLeads says "This page wants to open {place}"
+// in the language of msgs.
+//
+// Shown for a few seconds when the user pressed a link that leads out of a
+// page. A button to open it in the browser follows
+func (msgs Messages) FilesLeads(place string) string {
+	return Catalog.Format(msgs.locale, "filesLeads", map[string]any{"place": place})
+}
+
+// FilesPageFailed says "This page can’t be opened"
+// in the language the app shows.
+//
+// Shown over an open web page that crashed or never showed. A Reload button
+// follows
+func FilesPageFailed() string {
+	return Catalog.Say("filesPageFailed", nil)
+}
+
+// FilesPageFailed says "This page can’t be opened"
+// in the language of msgs.
+//
+// Shown over an open web page that crashed or never showed. A Reload button
+// follows
+func (msgs Messages) FilesPageFailed() string {
+	return Catalog.Format(msgs.locale, "filesPageFailed", nil)
+}
+
+// FilesPageStuck says "This page isn’t responding"
+// in the language the app shows.
+//
+// Shown over an open web page that hangs. A Reload button follows
+func FilesPageStuck() string {
+	return Catalog.Say("filesPageStuck", nil)
+}
+
+// FilesPageStuck says "This page isn’t responding"
+// in the language of msgs.
+//
+// Shown over an open web page that hangs. A Reload button follows
+func (msgs Messages) FilesPageStuck() string {
+	return Catalog.Format(msgs.locale, "filesPageStuck", nil)
+}
+
+// FilesSound says "Turn Sound On"
+// in the language the app shows.
+//
+// Button shown while an open web page plays a sound nobody hears yet
+func FilesSound() string {
+	return Catalog.Say("filesSound", nil)
+}
+
+// FilesSound says "Turn Sound On"
+// in the language of msgs.
+//
+// Button shown while an open web page plays a sound nobody hears yet
+func (msgs Messages) FilesSound() string {
+	return Catalog.Format(msgs.locale, "filesSound", nil)
+}
+
+// FilesMute says "Mute"
+// in the language the app shows.
+//
+// Button shown while an open web page can be heard
+func FilesMute() string {
+	return Catalog.Say("filesMute", nil)
+}
+
+// FilesMute says "Mute"
+// in the language of msgs.
+//
+// Button shown while an open web page can be heard
+func (msgs Messages) FilesMute() string {
+	return Catalog.Format(msgs.locale, "filesMute", nil)
+}
+
 // FilesRevealNamed says "Show {name} in Finder"
 // in the language the app shows.
 //

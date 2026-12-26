@@ -171,15 +171,17 @@ func (g *target) letOut(t *testing.T, body string) string {
 			break
 		}
 	}
+	// The request comes a moment after its connection, and is not one of the next
+	// page.
+	time.Sleep(100 * time.Millisecond)
 	return g.hits()
 }
 
 // Nothing gets out of a page: no request, no connection, no packet. Most of these
-// do get out of a page that is not kept in. The Verdict tells of most: what a
-// worker, a ping, a preconnect or an <object> wanted is stopped and not heard of.
+// do get out of a page that is not kept in, and the Verdict tells of each of those.
 func TestNothingGetsOut(t *testing.T) {
 	g := aim(t)
-	out, told := 0, 0
+	out := 0
 	for _, c := range tries {
 		body := g.fill.Replace(c.body)
 		l := viewer.Look(t.Context(), write(t, "<h1>hello</h1>"+body))
@@ -196,23 +198,14 @@ func TestNothingGetsOut(t *testing.T) {
 		free := g.letOut(t, body)
 		if free != "" {
 			out++
-		}
-		if len(l.Network) > 0 {
-			told++
+			if len(l.Network) == 0 {
+				t.Errorf("%s was not told of", c.name)
+			}
 		}
 		t.Logf("%-32s kept in: %-10q let out: %-50q told %v %v", c.name, got, free, l.Network, l.Errors)
 	}
-	t.Logf("%d of %d ways are open in a page that is not kept in, %d were told of", out, len(tries), told)
-	if out < 35 || told < 30 {
-		t.Errorf("%d ways are any without the walls, and %d were told of", out, told)
-	}
-	for _, c := range tries {
-		// The ones people write.
-		if !slices.Contains([]string{"fetch", "img", "script src", "link stylesheet", "WebSocket", "WebRTC", "font"}, c.name) {
-			continue
-		}
-		if l := viewer.Look(t.Context(), write(t, "<h1>hello</h1>"+g.fill.Replace(c.body))); l.State != page.Faulty || len(l.Network) == 0 {
-			t.Errorf("%s was not told of: %+v", c.name, l.Verdict)
-		}
+	t.Logf("%d of %d ways are open in a page that is not kept in", out, len(tries))
+	if out < 35 {
+		t.Errorf("only %d ways are any without the walls", out)
 	}
 }

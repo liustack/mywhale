@@ -81,6 +81,9 @@ func start(args []string) int {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		d.sv, d.shown = world.Services(), func() { go world.Run(ctx) }
+		if d.viewer, err = view.New(ctx, func(err error) { log.Println(err) }); err != nil {
+			return stop(locales.StartFailed(), err)
+		}
 		return d.start()
 	}
 	var worker func(work folder) engine.Harness

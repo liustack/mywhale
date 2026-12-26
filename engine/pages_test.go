@@ -339,6 +339,51 @@ func TestLookAgain(t *testing.T) {
 	}
 }
 
+// While the user has a page open the others wait. Those that waited in vain get
+// their turn once he closed it, and what hung on them is settled.
+func TestPagesThatMissedTheirTurn(t *testing.T) {
+	open := true
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var paths []string
+		k := w.StartTask(id, "页面", func(turn *enginetest.Turn) {
+			for i := range 3 {
+				path := write(turn, fmt.Sprintf("%d.html", i), "fine")
+				if err := os.Chtimes(path, time.Now(), time.Now()); err != nil {
+					panic(err)
+				}
+				paths = append(paths, path)
+			}
+			turn.Ours("present", args{"paths": paths[1:], "note": "x"})
+			turn.Done("做好了", evidence{"kind": "file", "path": paths[0]})
+		})
+		w.Sleep(3 * looksTime)
+		if got := w.TaskNow(k.ID).Phase; got != engine.TaskClaimed {
+			t.Fatalf("a page nobody saw makes it %s", got)
+		}
+		w.Must(w.LookAtMissed(ctx)) // he closed one and has another open at once
+		open = false
+		w.Must(w.LookAtMissed(ctx))
+		for _, path := range paths {
+			if l, ok, err := w.PageLook(ctx, id, path); err != nil || !ok || l.State != engine.PageGood {
+				t.Errorf("%s is %+v, %v, %v", filepath.Base(path), l.Verdict, ok, err)
+			}
+		}
+		if got := w.TaskNow(k.ID).Phase; got != engine.TaskVerified {
+			t.Errorf("the task is %s", got)
+		}
+	}, func(c *engine.Config) {
+		look := c.Look
+		c.Look = func(ctx context.Context, path string) page.Look {
+			if open {
+				<-ctx.Done()
+				return page.Not(page.WhyLate)
+			}
+			return look(ctx, path)
+		}
+	})
+}
+
 // Quitting does not wait for a page that never answers.
 func TestQuittingGivesUpOnAPage(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {

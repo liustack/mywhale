@@ -2,8 +2,11 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/liustack/mywhale/page"
@@ -49,7 +52,6 @@ func (e *Engine) LookAgain(ctx context.Context, whaleID int64, path string) (Pag
 	if err != nil || l.State == page.Unseen {
 		return l, err
 	}
-	e.events.emit(Event{Kind: ArtifactsChanged, WhaleID: whaleID})
 	real, _, err := pageAt(path)
 	if err != nil {
 		return l, nil
@@ -80,6 +82,50 @@ func (e *Engine) LookAgain(ctx context.Context, whaleID int64, path string) (Pag
 	return l, nil
 }
 
+// missed is a page that did not get its turn. While the user has a page open none
+// does, and he may leave one open for as long as he likes.
+type missed struct {
+	whale int64
+	path  string
+}
+
+type misses struct {
+	mu  sync.Mutex
+	all map[missed]bool
+}
+
+func (m *misses) note(p missed, late bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !late {
+		delete(m.all, p)
+		return
+	}
+	if m.all == nil {
+		m.all = map[missed]bool{}
+	}
+	m.all[p] = true
+}
+
+func (m *misses) take() []missed {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := slices.Collect(maps.Keys(m.all))
+	m.all = nil
+	return out
+}
+
+// LookAtMissed looks again at the pages that did not get their turn, now that
+// there is time for them.
+func (e *Engine) LookAtMissed(ctx context.Context) error {
+	for _, p := range e.missed.take() {
+		if _, err := e.LookAgain(ctx, p.whale, p.path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // see opens a web page for a whale and keeps what came of it. That the page was
 // not seen is no error. It is back as soon as the engine closes.
 func (e *Engine) see(ctx context.Context, whaleID int64, path string) (page.Look, error) {
@@ -96,6 +142,7 @@ func (e *Engine) see(ctx context.Context, whaleID int64, path string) (page.Look
 		return page.Not(page.WhyNoViewer), nil
 	}
 	if ctx.Err() != nil {
+		e.missed.note(missed{whaleID, real}, true)
 		return page.Not(page.WhyLate), nil
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -105,11 +152,18 @@ func (e *Engine) see(ctx context.Context, whaleID int64, path string) (page.Look
 	if e.closing.Err() != nil {
 		return page.Not(page.WhyClosing), nil // our records are about to close
 	}
+	e.missed.note(missed{whaleID, real}, l.Why == page.WhyLate)
 	l.Picture = page.Fit(l.Picture)
 	if l.Modified.IsZero() {
 		return l, nil // of no version of the file
 	}
-	return l, e.pages.Keep(e.ctx, whaleID, real, l)
+	if err := e.pages.Keep(e.ctx, whaleID, real, l); err != nil {
+		return l, err
+	}
+	if l.State != page.Unseen { // the card of it has another picture now
+		e.events.emit(Event{Kind: ArtifactsChanged, WhaleID: whaleID})
+	}
+	return l, nil
 }
 
 // pageAt gives a file without links on the way to it.
@@ -214,7 +268,7 @@ var whyUnseen = map[page.Why]string{
 }
 
 func pageForWhale(path string, l page.Look) tools.PageLook {
-	out := tools.PageLook{Path: path, Network: l.Network, Missing: l.Missing, Blank: l.Blank, Picture: l.Picture}
+	out := tools.PageLook{Path: path, Network: l.Network, Missing: l.Missing, Blank: l.Blank, Beside: l.Beside, Picture: l.Picture}
 	if l.State == page.Unseen {
 		out.Unseen = whyUnseen[l.Why]
 	}

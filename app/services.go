@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/notices"
+	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
@@ -46,4 +47,5 @@ type Services struct {
 	Skills     skills.Library
 	Connectors connectors.Rack
 	Computer   computer.Switch
+	Pages      pages.Looks
 }

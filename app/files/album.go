@@ -30,9 +30,10 @@ type frame struct {
 type version struct {
 	size     int64
 	modified int64
+	seen     uint64 // of a web page, which may be looked at again as it is
 }
 
-func (s Sight) version() version { return version{s.Size, s.Modified.UnixNano()} }
+func (s Sight) version() version { return version{s.Size, s.Modified.UnixNano(), s.seen} }
 
 // shot is a picture made of a file as it was at of. It has none when the
 // system could not.
@@ -172,7 +173,16 @@ type Frame struct {
 // CanLook reports whether a file is one to show as a picture, going by its
 // name and what was found when it was handed over.
 func (k *Peek) CanLook(f File) bool {
-	return k.Draw != nil && !f.Gone && !f.Plain && kindOf(f.Path) != 0
+	if f.Gone || f.Plain {
+		return false
+	}
+	switch kindOf(f.Path) {
+	case 0:
+		return false
+	case web:
+		return k.Page != nil && f.Whale != 0
+	}
+	return k.Draw != nil
 }
 
 // Frame keeps room for a picture of the file inside w by h, and sets out to
@@ -211,6 +221,9 @@ func (p *Spot) Frame(w, h float32) *Frame {
 		}
 		o := order{name, now.version()}
 		k.ask(o, func() bool { return k.spots[p] }, func(ctx context.Context) (*image.RGBA, error) {
+			if f.kind == web {
+				return k.pictured(p.File, o.of)
+			}
 			img, err := k.Draw(ctx, name.path, askW, askH, at)
 			if err != nil {
 				return nil, err
