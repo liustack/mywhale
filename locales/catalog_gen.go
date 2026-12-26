@@ -12371,6 +12371,58 @@ func (msgs Messages) TaskHeading() string {
 	return Catalog.Format(msgs.locale, "taskHeading", nil)
 }
 
+// TaskGroupNeedsYou says "Needs You"
+// in the language the app shows.
+//
+// Group of long tasks in the right column that wait for the user: an
+// approval, an answer, or whether to go on after a stop.
+func TaskGroupNeedsYou() string {
+	return Catalog.Say("taskGroupNeedsYou", nil)
+}
+
+// TaskGroupNeedsYou says "Needs You"
+// in the language of msgs.
+//
+// Group of long tasks in the right column that wait for the user: an
+// approval, an answer, or whether to go on after a stop.
+func (msgs Messages) TaskGroupNeedsYou() string {
+	return Catalog.Format(msgs.locale, "taskGroupNeedsYou", nil)
+}
+
+// TaskGroupWorking says "Working"
+// in the language the app shows.
+//
+// Group of long tasks in the right column that are under way.
+func TaskGroupWorking() string {
+	return Catalog.Say("taskGroupWorking", nil)
+}
+
+// TaskGroupWorking says "Working"
+// in the language of msgs.
+//
+// Group of long tasks in the right column that are under way.
+func (msgs Messages) TaskGroupWorking() string {
+	return Catalog.Format(msgs.locale, "taskGroupWorking", nil)
+}
+
+// TaskGroupOver says "Done"
+// in the language the app shows.
+//
+// Group of long tasks in the right column that ended: done, failed or
+// stopped. Only the latest shows at first.
+func TaskGroupOver() string {
+	return Catalog.Say("taskGroupOver", nil)
+}
+
+// TaskGroupOver says "Done"
+// in the language of msgs.
+//
+// Group of long tasks in the right column that ended: done, failed or
+// stopped. Only the latest shows at first.
+func (msgs Messages) TaskGroupOver() string {
+	return Catalog.Format(msgs.locale, "taskGroupOver", nil)
+}
+
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language the app shows.
 //

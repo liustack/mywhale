@@ -4318,6 +4318,18 @@
   "@taskHeading": {
     "description": "Heading in the panel on the right."
   },
+  "taskGroupNeedsYou": "Needs You",
+  "@taskGroupNeedsYou": {
+    "description": "Group of long tasks in the right column that wait for the user: an approval, an answer, or whether to go on after a stop."
+  },
+  "taskGroupWorking": "Working",
+  "@taskGroupWorking": {
+    "description": "Group of long tasks in the right column that are under way."
+  },
+  "taskGroupOver": "Done",
+  "@taskGroupOver": {
+    "description": "Group of long tasks in the right column that ended: done, failed or stopped. Only the latest shows at first."
+  },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
     "description": "Button that unfolds a list of tasks or routines.",

@@ -11,33 +11,89 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
+// Group 是一件后台任务要你做什么：等你、在做、做完了。右栏按这个分组，等你的在最上。
+type Group int
+
+const (
+	NeedsYou Group = iota // 等你批准、等你回答，或者中断了等你说接不接着做
+	Working
+	Over // 做完、没做成、停了
+)
+
+// Group 是这一件在哪一组。
+func (t Task) Group() Group {
+	switch t.Phase {
+	case AwaitingApproval, AwaitingAnswer, Interrupted:
+		return NeedsYou
+	}
+	if t.Phase.Over() {
+		return Over
+	}
+	return Working
+}
+
+// Name 是这一组叫什么。
+func (g Group) Name() string {
+	switch g {
+	case NeedsYou:
+		return locales.TaskGroupNeedsYou()
+	case Working:
+		return locales.TaskGroupWorking()
+	}
+	return locales.TaskGroupOver()
+}
+
+// ordered 是右栏里的次序：一组一组排，组里原样，做完的最近的在前。
+func ordered(ts []Task) []Task {
+	out := slices.Clone(ts)
+	slices.SortStableFunc(out, func(a, b Task) int {
+		switch {
+		case a.Group() != b.Group():
+			return int(a.Group()) - int(b.Group())
+		case a.Group() == Over:
+			return b.Ended.Compare(a.Ended)
+		}
+		return 0
+	})
+	return out
+}
+
+// shown 是先亮出几件：没做完的全亮，做完的只露最近一件。
+func shown(ts []Task) int {
+	o := ordered(ts)
+	if i := slices.IndexFunc(o, func(t Task) bool { return t.Group() == Over }); i >= 0 {
+		return i + 1
+	}
+	return len(o)
+}
+
 // Panel 是右侧栏里的后台任务：正在做的写做到哪，停下来的写结果。点一下到对话里那张卡片。
-// 没完的全列出来，中断了等你说接不接着做的也算，完了的先只露最近一件。
+// 按要你做什么分组，空的组不出现：等你的，在做的，做完的先只露最近一件。
 func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
-	closed := func(t Task) bool { return t.Phase.Over() && t.Phase != Interrupted }
-	order := func() []Task {
-		out := slices.Clone(ts.Get())
-		slices.SortStableFunc(out, func(a, b Task) int {
-			switch {
-			case closed(a) != closed(b):
-				if closed(a) {
-					return 1
-				}
-				return -1
-			case closed(a):
-				return b.Ended.Compare(a.Ended)
+	order := func() []Task { return ordered(ts.Get()) }
+	few := func() int { return shown(ts.Get()) }
+	// heads 是每一组打头的那一件，它上面写组名。
+	heads := func() map[int64]Group {
+		out := map[int64]Group{}
+		last := Group(-1)
+		for _, t := range order() {
+			if g := t.Group(); g != last {
+				out[t.ID], last = g, g
 			}
-			return 0
-		})
+		}
 		return out
 	}
-	few := func() int {
-		if i := slices.IndexFunc(order(), closed); i >= 0 {
-			return i + 1
-		}
-		return len(ts.Get())
-	}
 	kit.SectionWith(locales.TaskHeading(), order, func(t Task) int64 { return t.ID }, func(n int) string { return locales.TaskAll(n) }, kit.SectionMore{Few: few}, func(t Task) {
+		ui.DynamicOn(func() string {
+			if g, ok := heads()[t.ID]; ok {
+				return g.Name()
+			}
+			return ""
+		}, func(name string) {
+			if name != "" {
+				ui.Text(name).Style(theme.Note, s.TextColor(theme.Secondary), s.Padding(theme.SM, theme.MD, 0, theme.MD)).Role(ui.RoleHeading)
+			}
+		})
 		kit.Line(kit.Say(t.Title, t.Word()), theme.RowTall, func() { show(t.ID) }, func() {
 			kit.Two(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
