@@ -115,6 +115,7 @@ const shelf int64 = math.MinInt64
 // List 画鲸鱼列表。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
 // 归档了的跟在最后，一行标题，点了才列出来。标题在上，展开的在它底下，点的那一行不挪窝。
 func List(r *Roster, at *ui.Signal[int64], do Actions) {
+	var keys func() bool // 键盘是从 Tab 和方向键走进这一列的，不是点进来的。列表建好才接上
 	ids := ui.NewMemoFunc(func() []int64 {
 		var out []int64
 		add := func(ks []Whale) {
@@ -145,7 +146,7 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 				do.Give(id, files)
 			}
 		})
-		r.row(k, row, over.Get)
+		r.row(k, row, over.Get, func() bool { return keys() })
 	}).Header(func(id int64) bool { return id == shelf }).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string {
 			if id == shelf {
@@ -157,8 +158,9 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label(locales.SidebarWhales())
 	list.AlwaysBounce()
-	// 选中那行是强调色还是灰的，已经说了键盘在不在这里，不再给整列画框。
+	// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
 	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	keys = list.FocusVisible
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
 }
 
@@ -225,11 +227,11 @@ func (r *Roster) arrange(ids []int64) {
 }
 
 // row 是一行：头像，名字和时间，底下一行近况。右端最多一个圆点，橙是在等你，蓝是有新的。
-// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行，键盘在这一列时是强调色底，
-// 字和圆点都反白，键盘在别处时是灰底，字照旧。拖着文件停在一行上，那行也是强调色底，松手就给它，
-// 访达的边栏就是这样。近况那行不管轻重都是次要色，轻重看圆点。
-func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over func() bool) {
-	lit := func() bool { return over() || at.Focused() }
+// 头像不带小标也不晃，一栏里有几头在忙也是安静的。选中的那行照边栏的做法（kit.Picked、kit.KeyRing），
+// keys 是键盘从 Tab 走进了这一列。
+// 只有拖着文件停在一行上，那行才是强调色底，字和圆点反白，松手就给它。近况那行不管轻重都是次要色，轻重看圆点。
+func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
+	lit := over
 	chosen := func() bool { return over() || at.Selected() }
 	ink := func(usual s.Color) func() s.Color {
 		return func() s.Color {
@@ -240,12 +242,14 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over func() bool) {
 		}
 	}
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
+	body := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
 		return 1
-	})).Children(func() {
+	}))
+	body.Children(func() {
+		kit.KeyRing(at, keys, lit)
 		name := func() string { return k.Get().Name }
 		Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {

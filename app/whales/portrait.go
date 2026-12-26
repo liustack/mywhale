@@ -202,10 +202,13 @@ func ink(c avatar.Color) s.Color {
 // 只画在最大的头像上，小头像旁边都有字说清楚。忙完了没有小标，绿的只给核对过的事。
 func asking(st State) bool { return st == Waiting || st == Blocked }
 
-// corner 是小标的位置：圆心和半径。放右上，右下是鲸鱼的脸。
+// corner 是小标的位置：圆心和半径。放右上，右下是鲸鱼的脸。圆心落在画框右上那段圆弧的正中，
+// 画框是圆的就在圆周上 45 度的地方，跟着 avatar.Corner 走。
 func corner(r ui.Rect) (x, y, radius float32) {
 	radius = min(r.W*theme.BadgeShare, theme.BadgeMax) / 2
-	return r.X + r.W - radius*0.72, r.Y + radius*0.72, radius
+	c := r.W * avatar.Corner
+	off := c * (1 - math.Sqrt2/2) // 圆弧正中离方框右上角各差多少
+	return r.X + r.W - off, r.Y + off, radius
 }
 
 // notched 在头像右上角给小标挖一个缺口，底下是什么颜色都不露边。

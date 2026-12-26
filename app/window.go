@@ -71,8 +71,7 @@ type Window struct {
 	over        *ui.Signal[bool] // 窗口窄的时候，右栏临时盖在对话上
 	held        *ui.Signal[bool] // 开关栏的按钮正被按着
 	overLeft    *ui.Signal[bool]
-	seat        *ui.Animated     // 胶囊按右栏开到几成来站，平常和右栏一起走
-	parked      *ui.Signal[bool] // 点了胶囊，鼠标还在它上面，它先不走
+	nook        func() float32 // 窗口右上角钉着的那一排连同它离边的空，有多宽
 
 	leaf    sheaf
 	stage   *chat.Stage
@@ -403,6 +402,7 @@ func (w *Window) View() {
 			}
 		}, w.sidebar)
 		w.folder(left)
+		w.corner(left, right) // 先排，工具栏要知道它占多宽
 		w.bar(left, right)
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
@@ -599,28 +599,21 @@ func (w *Window) searchBox() {
 // tray 是「等你处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
 func (w *Window) tray() {
 	chosen := func() bool { return w.at.Get() == inbox }
-	n, on := ui.NewMemo(w.inbox.Count), ui.NewSignal(false)
-	lit := func() bool { return chosen() && on.Get() } // 和鲸鱼那一列一样，键盘在它上面才是强调色
-	ink := func() s.Color {
-		if lit() {
-			return theme.OnAccent
-		}
-		return theme.Label
-	}
+	n := ui.NewMemo(w.inbox.Count)
+	plain := func() bool { return false } // 和鲸鱼那几行一样，选中了也只是灰底，字和图标照旧
 	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(inbox) }).
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
-				return s.Background(kit.Picked(chosen, on.Get))
+				return s.Background(theme.Parked)
 			}
 			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
-	b.OnFocus(on.Set)
 	b.Children(func() {
 		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			kit.SideIcon(kit.Inbox, lit)
+			kit.SideIcon(kit.Inbox, plain)
 		})
-		ui.Text(locales.SidebarInbox).Style(theme.Body, s.Grow(1), s.TextColor(ink))
-		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, lit) })
+		ui.Text(locales.SidebarInbox).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
+		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, plain) })
 	})
 }
 
@@ -758,82 +751,34 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	}
 }
 
-// bar 是对话顶上的工具栏，和窗口标题栏是同一条：中间是你在跟谁说话的胶囊，右边是更新和查找。
-//
-// 胶囊停在对话此刻的中线上，和右栏一起走。只有点它开关右栏的时候，它先留在鼠标底下，
-// 再点一下点的还是它，等鼠标离开了才滑过去。浏览器关标签页也是这样。右端的按钮一直跟着栏边走。
+// bar 是对话顶上的工具栏，和窗口标题栏是同一条。中间是你在跟谁说话的胶囊，它只是标题，
+// 停在对话此刻的中线上，和右栏一起走。右端的按钮钉在窗口右上角，见 corner。
 func (w *Window) bar(left, right *panel) {
 	bar := w.c.TitleBar()
-	w.seat, w.parked = ui.NewAnimated(right.at.Peek(), theme.Slide), ui.NewSignal(false)
-	type stand struct{ open, parked bool }
-	ui.Watch(func() stand { return stand{right.open.Get(), w.parked.Get()} }, func(now, _ stand) {
-		switch {
-		case now.parked:
-			w.seat.Stop()
-		case now.open:
-			w.seat.Set(1)
-		default:
-			w.seat.Set(0)
-		}
-	})
-	type around struct {
-		at         int64
-		size       ui.Size
-		left, more bool
-	}
-	ui.Watch(func() around { return around{w.at.Get(), w.c.Size().Get(), left.open.Get(), w.hasMore()} }, func(_, _ around) {
-		w.parked.Set(false) // 周围变了，不等鼠标离开
-	})
-	// moved 是胶囊给右栏让出多宽，和对话让的是同一个算法，只是它有自己的弹簧。
-	moved := func() float32 { return right.roomAt(w.seat.Get()) }
-	// over 是右栏的边比胶囊那一份让位还往里多少。胶囊留在原地的时候两边对不上，正的往左挤，负的按钮自己往右走。
-	over := func() float32 { return right.room() - moved() }
 	lead := func() float32 { // 左栏一收，红绿灯和它旁边的按钮就落在这一排上，给它们让开
 		return max(theme.SM+bar.Get().Left+theme.Tool+theme.SM-left.room(), theme.SM)
 	}
-	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。按它站的地方算，留在原地时宽窄也不变。
+	tail := func() float32 { // 右栏一收，角上那一排就落在这一排上，给它们让开
+		return max(w.nook()+theme.SM-right.room(), theme.SM)
+	}
+	// 胶囊最宽到哪：两边留得一样多，它才在正中，里面的话写不下就截断。
 	most := func() float32 {
-		return w.c.Size().Get().Width - left.room() - moved() - 2*max(lead(), theme.SM+theme.Tool+theme.SM)
+		return w.c.Size().Get().Width - left.room() - right.room() - 2*max(lead(), tail())
 	}
 	// 两边分到一样宽，胶囊就落在正中。哪边放不下了，才把胶囊往另一边挤。
-	side := func(at s.Alignment, inset func() s.Attr, fill func()) {
+	side := func(inset func() s.Attr) {
 		// 让位的留白放在里面一层：留白不参与平分，不然两边留得不一样多，胶囊就偏了。
 		ui.Row().Style(s.Grow(1), s.Basis(0)).Children(func() {
-			ui.Row().Style(s.Grow(1), s.Align(s.Center), s.Justify(at), s.Dynamic(inset)).Children(fill)
+			ui.Row().Style(s.Grow(1), s.Dynamic(inset))
 		})
 	}
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.ZIndex(1), s.Top(0), s.Right(0), s.Height(theme.BarHeight), s.Align(s.Center), s.Dynamic(func() s.Attr {
-		return s.Of(s.Left(left.room()), s.PaddingRight(moved()))
+		return s.Of(s.Left(left.room()), s.PaddingRight(right.room()))
 	})).Children(func() {
-		side(s.Start, func() s.Attr { return s.PaddingLeft(lead()) }, func() {})
+		side(func() s.Attr { return s.PaddingLeft(lead()) })
 		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule(most) })
-		side(s.End, func() s.Attr { return s.Padding(0, theme.SM+max(over(), 0), 0, theme.SM) }, func() {
-			ui.Row().Style(s.Gap(theme.SM), s.X(func() float32 { return max(-over(), 0) })).Children(func() {
-				w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
-					kept := float32(0)
-					if w.hasMore() && right.fits() {
-						kept = right.width()
-					}
-					return w.c.Size().Get().Width-left.room()-kept >= theme.Column
-				})
-				ui.Show(w.hasTalk, func() {
-					kit.Hinted(kit.GlassButton("magnifyingglass", locales.FindLabel(), w.startFind), locales.FindLabel, ui.Cmd, ui.KeyF)
-				})
-			})
-		})
+		side(func() s.Attr { return s.PaddingRight(tail()) })
 	})
-}
-
-// unpark 是鼠标离开了胶囊。它被右栏往左挤过的话，从挤到的地方接着走，不先停一下。
-func (w *Window) unpark(capsule ui.Rect) {
-	if !w.parked.Peek() {
-		return
-	}
-	if far := ui.Untrack(func() float32 { return w.sides[1].roomAt(1) }); far > 0 {
-		pulled := w.c.Size().Peek().Width + ui.Untrack(w.sides[0].room) - 2*capsule.Center().X
-		w.seat.Jump(max(w.seat.Peek(), min(pulled/far, 1)))
-	}
-	w.parked.Set(false)
 }
 
 // folder 是开关左栏的按钮，钉在红绿灯旁边。栏滑进滑出它都不动，连点两下点的是同一处。
@@ -853,27 +798,48 @@ func (w *Window) folder(left *panel) {
 	})
 }
 
-// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。右栏只从这里开关，开着时胶囊底色深一点。
-// most 是它最宽到哪。「等你处理」没有右栏，胶囊就只是标题，按不动。
+// corner 是钉在窗口右上角的一排：有新版时的「更新」，和开关右栏的按钮，跟左边的 folder 对称。
+// 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（等你处理、空白页）只剩「更新」。
+func (w *Window) corner(left, right *panel) {
+	verb := func() string {
+		if right.open.Get() {
+			return locales.MenuHideInspector()
+		}
+		return locales.MenuShowInspector()
+	}
+	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center))
+	row.Children(func() {
+		w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
+			kept := float32(0)
+			if w.hasMore() && right.fits() {
+				kept = right.width()
+			}
+			return w.c.Size().Get().Width-left.room()-kept >= theme.Column
+		})
+		ui.Show(w.hasMore, func() {
+			ui.Row().Style(kit.Recede()).Children(func() {
+				b := kit.ToolButton("sidebar.right", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
+				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
+			})
+		})
+	})
+	size := row.Size()
+	w.nook = func() float32 {
+		if v := size.Get().Width; v > 0 {
+			return v + theme.SM
+		}
+		return 0
+	}
+}
+
+// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。它只是标题，点它什么都不做。
+// most 是它最宽到哪。
 func (w *Window) capsule(most func() float32) {
-	shape := func(el ui.Element) ui.Element {
-		return kit.Glass(el, theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.MaxWidth(func() s.Length { return s.Px(most()) }))
+	shape := func() ui.Element {
+		return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Capsule), s.Padding(0, theme.MD, 0, theme.CapsuleIn), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.MaxWidth(func() s.Length { return s.Px(most()) }))
 	}
 	inside := func(fill func()) {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0), kit.Recede()).Children(fill)
-	}
-	open := w.sides[1].open
-	hovered := false
-	// 胶囊按下去会缩一点，悬停看的是外面不缩的这一层，不然点在边上就当鼠标走了。
-	still := ui.Row().Style(s.Shrink(1), s.MinWidth(0))
-	still.OnHover(func(in bool) {
-		if hovered = in; !in {
-			w.unpark(still.Bounds())
-		}
-	})
-	toggle := func() {
-		w.parked.Set(hovered)
-		w.toggleRight()
 	}
 	k := func() whales.Whale { return w.Roster.Find(w.whale.Get()) }
 	who := func() {
@@ -892,37 +858,20 @@ func (w *Window) capsule(most func() float32) {
 			})
 		})
 	}
-	verb := func() string {
-		if open.Get() {
-			return locales.MenuHideInspector()
-		}
-		return locales.MenuShowInspector()
-	}
-	type stand struct {
-		inbox, whale, more bool
-	}
-	still.Children(func() {
-		ui.DynamicOn(func() stand { return stand{w.at.Get() == inbox, w.at.Get() > 0, w.hasMore()} }, func(at stand) {
+	type stand struct{ inbox, whale bool }
+	ui.Row().Style(s.Shrink(1), s.MinWidth(0)).Children(func() {
+		ui.DynamicOn(func() stand { return stand{w.at.Get() == inbox, w.at.Get() > 0} }, func(at stand) {
 			switch {
 			case at.inbox:
-				shape(ui.Row()).Children(func() {
+				shape().Children(func() {
 					inside(func() {
 						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
 						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 					})
 				})
-			case !at.whale: // 空白页上还没有谁
-			case !at.more:
-				shape(ui.Row()).Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
-			default:
-				b := shape(ui.ButtonBase().Label(func() string { return kit.Say(k().Name, w.doing(k()), verb()) }).
-					Expanded(open).OnClick(toggle)).Style(kit.Tactile)
-				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
-				b.Children(func() {
-					kit.Sheen(b, w.held, open.Get)
-					who()
-				})
-			}
+			case at.whale:
+				shape().Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
+			} // 空白页上还没有谁
 		})
 	})
 }

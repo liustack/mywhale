@@ -773,66 +773,59 @@ func TestTextSizeKeepsYourPlace(t *testing.T) {
 }
 
 // 栏边上的线能拖，双击回到原来的宽，窗口再开还是你拖成的样子。对话始终留得下。
-// 右栏只从胶囊开关：点它、聚焦以后按空格和回车都行，念得出它此刻会做什么。
-func TestCapsuleOpensTheInspector(t *testing.T) {
+// 右栏从窗口右上角那颗按钮开关：点它、聚焦以后按空格和回车都行，念得出它此刻会做什么。
+// 没有右栏的地方没有这颗按钮。
+func TestInspectorButtonOpensTheInspector(t *testing.T) {
 	d := open(t, setup{})
 	shown := func() bool { return d.HasText("催问邮件.md") }
 	click := func() {
 		t.Helper()
-		if err := d.Click(d.title(t)); err != nil {
-			t.Fatal(err)
-		}
+		d.poke(center(d.inspectorButton(t).Bounds))
 		d.Advance(time.Second)
 	}
-	if got := d.title(t); !strings.HasPrefix(got, "小鲸，") || !strings.HasSuffix(got, "收起右栏") {
-		t.Errorf("右栏开着时胶囊念成 %q", got)
+	if got := d.inspectorButton(t); got.Name != "收起右栏" || got.Bounds.X+got.Bounds.W != theme.WindowWidth-theme.SM {
+		t.Errorf("右栏开着时那颗按钮念成 %q，在 %v，应当贴着窗口右边", got.Name, got.Bounds)
 	}
-	// 胶囊的底色：收着、开着、悬停、按下，一档比一档深。
-	mid := ui.Point{X: (theme.SidebarWidth + theme.WindowWidth - theme.InspectorWidth) / 2, Y: theme.BarHeight / 2}
-	ink := func() uint32 {
-		d.Advance(time.Second)
-		r, _, _, _ := d.Image().At(int(2*mid.X)+100, 22).RGBA() // 字上面的空处
-		return r
-	}
-	lit := ink()
-	d.MoveTo(mid)
-	over := ink()
-	d.PressButton(mid, 0, 1)
-	down := ink()
-	d.ReleaseButton(mid, 0)
-	d.MoveTo(ui.Point{X: mid.X, Y: 600})
-	if off := ink(); off <= lit || lit <= over || over <= down {
-		t.Errorf("底色应当一档比一档深：收着 %d，开着 %d，悬停 %d，按下 %d", off>>8, lit>>8, over>>8, down>>8)
-	}
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	click()
-	if got := d.title(t); shown() || !strings.HasSuffix(got, "展开右栏") {
-		t.Errorf("点一下应当收起右栏，胶囊念成 %q", got)
+	if got := d.inspectorButton(t).Name; shown() || got != "展开右栏" {
+		t.Errorf("点一下应当收起右栏，按钮念成 %q", got)
+	}
+	if !d.inspectorButton(t).Focused {
+		t.Fatal("点完焦点不在按钮上")
 	}
 	for _, k := range []ui.Key{ui.KeySpace, ui.KeyEnter} {
 		was := shown()
 		d.press(0, k)
 		if shown() == was {
-			t.Errorf("聚焦在胶囊上按 %v 没有开关右栏", k)
+			t.Errorf("聚焦在按钮上按 %v 没有开关右栏", k)
 		}
 	}
 	for _, a := range d.AccessAll() {
-		if a.Name == "右栏" {
-			t.Errorf("还有别的开关：%v %q", a.Role, a.Name)
+		if a.Name == "右栏" || a.Role == ui.RoleButton && strings.HasPrefix(a.Name, "在对话里找") {
+			t.Errorf("还有别的按钮：%v %q", a.Role, a.Name)
+		}
+	}
+	for _, k := range []struct {
+		where string
+		mods  ui.Modifiers
+		key   ui.Key
+	}{{"等你处理", ui.Cmd | ui.Shift, ui.KeyI}, {"空白页", ui.Cmd, ui.KeyN}} {
+		d.press(k.mods, k.key)
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {
+				t.Errorf("%s还有 %q", k.where, a.Name)
+			}
 		}
 	}
 
 	d = open(t, setup{w: theme.WindowMinWidth, h: 700})
 	click()
 	if !shown() {
-		t.Fatal("窄窗口里点胶囊，右栏应当盖上来")
+		t.Fatal("窄窗口里点那颗按钮，右栏应当盖上来")
 	}
-	at := ui.Point{X: 200, Y: theme.BarHeight / 2} // 胶囊露在外面的那一头
-	d.PressButton(at, 0, 1)
-	d.ReleaseButton(at, 0)
-	d.Advance(time.Second)
+	click()
 	if shown() {
-		t.Error("再点胶囊应当收起，不是收起又点开")
+		t.Error("再点应当收起，不是收起又点开")
 	}
 	click()
 	d.PressButton(ui.Point{X: 60, Y: 350}, 0, 1)
@@ -843,20 +836,14 @@ func TestCapsuleOpensTheInspector(t *testing.T) {
 	}
 }
 
-// 点胶囊开关右栏，胶囊一个像素都不动：开合之前、动到一半、动到一半反悔、动完，各种窗口宽度都一样。
+// 点按钮开关右栏，按钮一个像素都不动：开合之前、动到一半、动到一半反悔、动完，各种窗口宽度都一样。
 // 点完鼠标还在它上面，焦点也还在它身上。
-func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
+func TestInspectorButtonHoldsStill(t *testing.T) {
 	for w := theme.WindowMinWidth; w <= 1720; w += 20 {
 		d := open(t, setup{w: w, h: 700})
 		here := func() ui.AccessInfo {
 			t.Helper()
-			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {
-					return a
-				}
-			}
-			t.Fatalf("宽 %v 时胶囊不见了", w)
-			return ui.AccessInfo{}
+			return d.inspectorButton(t)
 		}
 		was := here().Bounds
 		at := center(was)
@@ -867,7 +854,7 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 				d.Frame()
 				got := here()
 				if !near(center(got.UnclippedBounds), at) || abs(got.Bounds.W-got.UnclippedBounds.W) > 0.01 {
-					t.Fatalf("宽 %v，%s第 %d 帧胶囊到了 %v，露出来的是 %v，原来在 %v", w, when, i, got.UnclippedBounds, got.Bounds, was)
+					t.Fatalf("宽 %v，%s第 %d 帧按钮到了 %v，露出来的是 %v，原来在 %v", w, when, i, got.UnclippedBounds, got.Bounds, was)
 				}
 			}
 		}
@@ -876,10 +863,10 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 		click()
 		stay("点一下以后")
 		if here().Name == name {
-			t.Errorf("宽 %v，点了胶囊右栏没动", w)
+			t.Errorf("宽 %v，点了按钮右栏没动", w)
 		}
 		if !here().Focused {
-			t.Errorf("宽 %v，点完焦点不在胶囊上", w)
+			t.Errorf("宽 %v，点完焦点不在按钮上", w)
 		}
 		click()
 		for range 5 {
@@ -888,7 +875,7 @@ func TestCapsuleHoldsStillAsTheInspectorSlides(t *testing.T) {
 		click()
 		stay("动到一半又点一下以后")
 		if here().Bounds != was {
-			t.Errorf("宽 %v，停下以后胶囊在 %v，原来在 %v", w, here().Bounds, was)
+			t.Errorf("宽 %v，停下以后按钮在 %v，原来在 %v", w, here().Bounds, was)
 		}
 		d.Close()
 	}
@@ -926,7 +913,7 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 					if a.Bounds.Y <= 0 || a.Bounds.Y >= theme.BarHeight || a.Bounds.X < lo || a.Bounds.H > theme.BarHeight || under(a) {
 						continue
 					}
-					if a.Role == ui.RoleButton && a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule {
+					if a.Role == ui.RoleHeading && a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule {
 						capsule = a.Bounds
 					} else if a.Role == ui.RoleButton || a.Role == ui.RoleToolbar {
 						rest = append(rest, a)

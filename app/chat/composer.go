@@ -24,7 +24,7 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, attach func(), ke
 	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
 
 	box := ui.Column().Style(s.Width(s.Fill))
-	box.Style(s.Radius(theme.Composer/2), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Rim))
+	box.Style(s.Radius(theme.Composer/2), s.Background(theme.ComposerFill)) // 一整条药丸，没有边
 	box.OnClick(func() { field.Focus() }).Focusable().TabStop(false).FocusRing(false)
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
@@ -97,7 +97,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		default:
 			ui.DynamicOn(empty.Get, func(none bool) {
 				ink := theme.OnAccent
-				if none { // 没东西可发，只剩一个浅箭头
+				if none { // 没东西可发，灰底上一个浅箭头
 					ink = theme.Tertiary
 				}
 				kit.Icon("arrow.up", theme.IconPush, ink)
@@ -140,8 +140,8 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		switch {
 		case halt():
 			return rest
-		case empty.Get():
-			return s.Background(s.Transparent)
+		case empty.Get(): // 按不了的主按钮和别的一样灰
+			return s.Background(theme.Fill)
 		}
 		return s.Of(s.Background(lit()), s.Pressed(s.Background(theme.Pushed)))
 	}))

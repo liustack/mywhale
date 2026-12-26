@@ -16,17 +16,11 @@ import (
 )
 
 // inspector 是右侧栏，从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
-// 空的组不出现。工具栏那一排在右栏上面是空的，第一组的标题就坐在这一排的中线上，和胶囊、查找一条线。
-// 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
+// 空的组不出现。工具栏那一排在右栏上面只有窗口右上角那颗开关，第一组从工具栏底下起，
+// 贴着窗口和盖在对话上时都落在同一处。它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
 	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时那一块从工具栏底下起，只让出自己的边
-	// head 是第一组标题上面留多少：平常让标题落在工具栏的中线上，盖在对话上时离那一块的上边 MD。
-	head := func() float32 {
-		if lid() > 0 {
-			return (theme.BarHeight - theme.SectionRow*theme.Ratio()) / 2
-		}
-		return theme.MD
-	}
+	head := func() float32 { return lid() + theme.MD }                  // 第一组标题上面留多少
 	ui.DynamicOn(w.whale.Get, func(id int64) {
 		if id == 0 {
 			return
@@ -52,7 +46,7 @@ func (w *Window) inspector() {
 		})
 	})
 	ui.Show(w.sides[1].fits, func() {
-		// 拖窗口的那一条只到第一组标题上面，不盖住标题右端的按钮和底下的行。
+		// 拖窗口的那一条只到第一组标题上面，不盖住标题右端的按钮和底下的行。角上的开关排得比它高。
 		ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(head))
 	})
 }

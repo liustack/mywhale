@@ -99,7 +99,7 @@ func (b *brush) tail(t tail) []Point {
 	}
 	if b.tiny {
 		size *= 1.12
-		dip += 1.5 // 缺口挖深，下面再撑宽
+		dip += 2   // 缺口挖深，下面再撑宽。整头按 Fit 缩进圆框以后缺口跟着变小，挖得比方框时深
 		lean *= .7 // 歪着的缺口落在像素格子上容易糊
 	}
 	at := func(p Point) Point { return p.mul(size).rotate(lean).add(t.neck) }
@@ -107,7 +107,7 @@ func (b *brush) tail(t tail) []Point {
 	out := make([]Point, 2*n+1)
 	for i, p := range fluke {
 		if b.tiny && i >= n-2 {
-			p.X += 1.6
+			p.X += 2.4 // 缺口两边撑宽，和上面挖深一起，缩进圆框以后 20 像素还看得出两片叶
 		}
 		if p.Y < 0 {
 			p.X = lerp(p.X, p.X*open, math.Min(-p.Y/12, 1))

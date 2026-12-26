@@ -14,7 +14,8 @@ import (
 )
 
 // 撞脸怎么算：把头像画成 24 像素的小图（侧边栏里的大小），换到 OKLab 空间，
-// 逐像素求色差，再取平均。这个空间里 0.02 左右是人眼刚能分辨的差别。
+// 逐像素求色差，再在画框里取平均。画框外面是界面的底，两头都一样，不算进去，
+// 不然圆框裁掉的四个角会把每一对都拉得更像。这个空间里 0.02 左右是人眼刚能分辨的差别。
 // 门槛是把不同色差的几对并排画出来，用眼睛定的：0.018 以下的一眼看去像同一头。
 // 全家都是白鲸鱼，小图上先认的是底色，所以像的几乎都是撞了底色的。
 const (
@@ -159,17 +160,35 @@ func thumbnail(p avatar.Portrait) *pixels {
 	return out
 }
 
-// distance 是两张小图的平均色差。超过 limit 就提前停下。
+// inFrame 是小图每个像素有几成落在画框里：画框是圆角为边长乘 Corner 的方框，每个像素取 8 乘 8 个点。
+// framed 是它们加起来。
+var inFrame, framed = func() (w [thumb * thumb]float64, sum float64) {
+	const ss = 8
+	r := float64(avatar.Corner) * thumb
+	for i := range w {
+		for k := range ss * ss {
+			x := float64(i%thumb) + (float64(k%ss)+.5)/ss
+			y := float64(i/thumb) + (float64(k/ss)+.5)/ss
+			if dx, dy := max(r-x, x-(thumb-r), 0), max(r-y, y-(thumb-r), 0); math.Hypot(dx, dy) <= r {
+				w[i] += 1. / (ss * ss)
+			}
+		}
+		sum += w[i]
+	}
+	return
+}()
+
+// distance 是两张小图在画框里的平均色差。超过 limit 就提前停下。
 func distance(a, b *pixels, limit float64) float64 {
-	sum, stop := 0.0, limit*float64(len(a))
+	sum, stop := 0.0, limit*framed
 	for i := range a {
 		x, y, z := a[i][0]-b[i][0], a[i][1]-b[i][1], a[i][2]-b[i][2]
-		sum += math.Sqrt(float64(x*x + y*y + z*z))
+		sum += inFrame[i] * math.Sqrt(float64(x*x+y*y+z*z))
 		if i%thumb == 0 && sum > stop {
 			break
 		}
 	}
-	return sum / float64(len(a))
+	return sum / framed
 }
 
 func manyNames(n int) []string {
