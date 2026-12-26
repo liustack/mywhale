@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,5 +82,21 @@ func TestTheDemoReminderIsSaidInTheReadersLanguage(t *testing.T) {
 				t.Errorf("英文界面的记录里写着 %q", run.Line)
 			}
 		}
+	}
+}
+
+// 菜单栏和左栏右键里两项归档一个顺序：先「做成并归档」，再「归档」。
+func TestMarkDoneAndArchiveComesFirstInTheMenuBar(t *testing.T) {
+	d := calm(t, setup{}, fake.Builds)
+	var ids []string
+	for _, g := range d.win.Commands() {
+		for _, c := range g.Commands {
+			if c.ID == "archive" || c.ID == "archive-done" {
+				ids = append(ids, c.ID)
+			}
+		}
+	}
+	if !slices.Equal(ids, []string{"archive-done", "archive"}) {
+		t.Errorf("菜单栏里是 %v", ids)
 	}
 }

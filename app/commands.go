@@ -134,6 +134,9 @@ func (w *Window) Commands() []Group {
 			{ID: "routine", Icon: kit.Routine, Title: locales.MenuNewRoutine, Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
 			{ID: "files", Icon: kit.Artifact, Title: locales.MenuAllFiles, Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
 			{},
+			{ID: "archive-done", Icon: "checkmark.circle", Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
+				w.archive(w.Roster.Peek(w.whale.Peek()), true)
+			}},
 			{ID: "archive", Icon: "archivebox", Title: func() string {
 				if current().Archived {
 					return locales.MenuUnarchive()
@@ -145,9 +148,6 @@ func (w *Window) Commands() []Group {
 				} else {
 					w.archive(k, false)
 				}
-			}},
-			{ID: "archive-done", Icon: "checkmark.circle", Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
-				w.archive(w.Roster.Peek(w.whale.Peek()), true)
 			}},
 			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
