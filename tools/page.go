@@ -74,7 +74,7 @@ func checked(p PageLook) string {
 	if p.Blank {
 		return "No errors, but the picture is all of one colour. Unless that is meant, find out why: what is there may come only later or after a click, lie outside of the window, or have the colour of the background." + p.beside()
 	}
-	return "No errors, nothing missing, and nothing wanted from the network." + p.beside() + " Now look at the picture: is it what the user asked for?"
+	return "No errors, nothing missing, and nothing wanted from the network." + p.beside() + " Now look at the picture: is it what the user asked for? If it is, and the user is to get the page, hand it over with present: a path in your answer is not enough."
 }
 
 // presented says what came of the pages among files that were handed over.

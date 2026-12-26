@@ -3,7 +3,7 @@ mywhale: commands for you, the whale, ready to use and tested, so there is no sc
 mywhale page guide
     Read this before you make a web page with 3D, pictures, fonts, data or more than one file: which libraries come along, examples that work, what goes wrong most.
 mywhale page build <page.html> <finished.html>
-    Puts a page and everything it uses into one .html file for the user: libraries, pictures, fonts, styles, scripts.
+    Puts a page and everything it uses into one .html file: libraries, pictures, fonts, styles, scripts. The user does not get it from this: hand the finished file over with present.
     mywhale page build globe.html out/globe.html
 
 A page that uses no library and no other file needs no build. Write it as one .html file, look at it with page_check, hand it over.

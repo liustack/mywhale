@@ -80,7 +80,7 @@ func File(source, product string, own workdir.Dir) (said string, ok bool) {
 		}
 		fmt.Fprintf(&b, "Note: %s\n", p)
 	}
-	b.WriteString("Now look at it with page_check, then hand it over with present.\n")
+	b.WriteString("The user has not got it yet. Look at it with page_check, then hand it over with present.\n")
 	return b.String(), true
 }
 
