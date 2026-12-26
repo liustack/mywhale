@@ -17,6 +17,16 @@ func Unfold(open *ui.Signal[bool], title string, fn func()) {
 	fold(open, title, func() float32 { return theme.MD }, theme.LG, fn)
 }
 
+// Tuck 是一组底板里收着的几行字，点开才有。和 Unfold 一样的标题，字紧跟着它，
+// 左右和底下照组里的行让开底板的边。
+func Tuck(open *ui.Signal[bool], title string, fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, theme.SM, 0), s.Shrink(0)).Children(func() {
+		fold(open, title, func() float32 { return theme.MD }, theme.XS, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Padding(0, theme.MD)).Children(fn)
+		})
+	})
+}
+
 func fold(open *ui.Signal[bool], title string, from func() float32, gap float32, fn func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(gap), s.Shrink(0)).Children(func() {
 		ui.Row().Style(s.PaddingLeft(from)).Children(func() {

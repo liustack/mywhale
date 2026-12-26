@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/whale"
 )
 
 // 引擎只给代号、数据和别人的原话，句子都在这里写。
@@ -84,6 +85,8 @@ func sentence(n engine.Notice) string {
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()
 		}
+	case engine.NoticeReachedKept:
+		return locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMemory:
 		if n.Memory != nil {
 			return remembered(*n.Memory)
@@ -94,11 +97,22 @@ func sentence(n engine.Notice) string {
 
 // settled 是鲸鱼给自己写了什么：叫什么，目标是什么。没动的空着。
 func settled(m engine.Matter) (out whales.Matter) {
+	out.Back, out.Backed = m.Revertible() && !m.Undone, m.Undone
 	if m.Name != m.WasName {
 		out.Name, out.Again = m.Name, m.Quote != ""
 	}
 	if m.Duty != m.WasDuty {
 		out.Duty = oneLine(m.Duty)
+	}
+	// 头一次写下目标时只说名字和目标，那一回合读过外面的内容才把怎么算数也写出来。
+	if !m.First() || m.Outside {
+		if m.Kind != m.WasKind {
+			out.Kind = whales.Kind(m.Kind)
+		}
+		if m.DoneWhen != m.WasDoneWhen {
+			out.DoneWhen = oneLine(m.DoneWhen)
+		}
+		out.Keep = m.Kind == whale.DutyKeep
 	}
 	return out
 }
@@ -215,6 +229,7 @@ var unproven = map[task.Reason]func() string{
 	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
 	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink, task.ReasonOwnCommand: locales.TaskWhyOwnCommand,
 	task.ReasonPageErrors: locales.TaskWhyPageErrors, task.ReasonPageNotSeen: locales.TaskWhyPageNotSeen,
+	task.ReasonTaskUnverified: locales.TaskWhyTaskUnverified,
 }
 
 // silent 是别的鲸鱼为什么没有回话。
@@ -343,6 +358,9 @@ func losing(loss engine.Loss, name func(string) string) string {
 // asking 是它在问什么，一行：它自己说的理由或者问题，没说就写要做的那一步。
 // 批准了就收不回来的，理由前面先说会没掉什么：通知和左栏那一行里只看得到开头。
 func (l *Live) asking(a engine.Ask) string {
+	if a.Reached != nil || a.Stuck != nil { // 它说的话单拿出来看不出是哪一件事
+		return l.lay(a, false).Title
+	}
 	if !a.Loss.None() && a.Text != "" {
 		return locales.JoinColon(l.lay(a, false).Title, a.Text)
 	}

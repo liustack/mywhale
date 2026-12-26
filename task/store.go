@@ -193,7 +193,7 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 				return err
 			}
 		}
-		k.Phase, k.Summary = outcome(checked), summary
+		k.Phase, k.Summary = Outcome(checked), summary
 		return nil
 	})
 }
@@ -202,6 +202,13 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 // from the first start on: what was made before an interruption is of this task
 // too.
 func (s *Store) check(e Evidence, k Task) (Reason, error) {
+	return Check(e, k.CreatedAt, k.WorkDir, s.Stat)
+}
+
+// Check returns why a piece of evidence does not pass, or "" when it does. A file
+// passes when it was changed at since or later. A relative path is taken in dir,
+// and does not pass when dir is "". stat reads the file system.
+func Check(e Evidence, since time.Time, dir string, stat func(string) (fs.FileInfo, error)) (Reason, error) {
 	switch e.Kind {
 	case EvidenceCommand:
 		if e.ResultID == 0 {
@@ -222,12 +229,12 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 		return ReasonNoPath, nil
 	}
 	if !filepath.IsAbs(path) {
-		if k.WorkDir == "" {
+		if dir == "" {
 			return ReasonRelative, nil
 		}
-		path = filepath.Join(k.WorkDir, path)
+		path = filepath.Join(dir, path)
 	}
-	info, err := s.Stat(path)
+	info, err := stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return ReasonMissing, nil
@@ -235,7 +242,7 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 		return ReasonUnreadable, nil
 	case !info.Mode().IsRegular():
 		return ReasonNotFile, nil
-	case info.ModTime().Before(k.CreatedAt):
+	case info.ModTime().Before(since):
 		return ReasonOld, nil
 	}
 	if reason := Hollow(path, info.Size()); reason != "" || !isPage(path) {
@@ -293,7 +300,7 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 	if !changed {
 		return k, false, nil
 	}
-	k.Phase = outcome(k.Evidence)
+	k.Phase = Outcome(k.Evidence)
 	if _, err := tx.ExecContext(ctx, `UPDATE task SET phase = ?, updated_at = ? WHERE id = ?`, k.Phase, s.now().UnixMilli(), id); err != nil {
 		return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
 	}
@@ -303,8 +310,9 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 	return k, true, nil
 }
 
-// outcome is what checked evidence makes of a task that is said to be done.
-func outcome(evidence []Evidence) Phase {
+// Outcome is what checked evidence makes of a task that is said to be done:
+// Verified when at least one piece passed and none that counts failed.
+func Outcome(evidence []Evidence) Phase {
 	var passed bool
 	for _, e := range evidence {
 		if !e.Verified && e.Reason.Counts() {

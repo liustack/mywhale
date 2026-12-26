@@ -85,6 +85,7 @@ type Window struct {
 	leaving *ui.Signal[whales.Whale]
 	asking  *ui.Signal[bool]
 	tidied  *ui.Signal[bool] // 看着记忆的整理记录
+	counts  *ui.Signal[bool] // 右栏的「怎么才算」点开了
 	updates *updates.Desk
 	replies *approvals.Replies
 	inbox   *pending.Page
@@ -129,7 +130,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
 		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
-		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false),
+		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false), counts: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
@@ -194,6 +195,12 @@ func brief(it pending.Item) (short, what string) {
 	switch {
 	case it.Request != nil && it.Request.Stopped != nil:
 		return it.Request.Title, it.Request.Title
+	case it.Request != nil && it.Request.Reached != nil:
+		return locales.ReachedBrief(), it.Request.Reached.Goal
+	case it.Request != nil && it.Request.Stuck != nil && it.Request.Stuck.Missed:
+		return locales.MissedBrief(), it.Request.Stuck.What
+	case it.Request != nil && it.Request.Stuck != nil:
+		return locales.StuckBrief(), it.Request.Stuck.What
 	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}
@@ -982,7 +989,7 @@ func (w *Window) fold() {
 }
 
 func (w *Window) actions() whales.Actions {
-	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: func(k whales.Whale) { w.archive(k, false) }, ArchiveDone: func(k whales.Whale) { w.archive(k, true) }, Unarchive: w.unarchive, Give: w.give}
 }
 
 // Tell 在窗口里说一句，几秒后自己收走。

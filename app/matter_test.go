@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -210,4 +211,155 @@ func TestTheEditWindow(t *testing.T) {
 	if n := len([]rune(d.whale(fake.Tokyo).Name)); n != 20 {
 		t.Errorf("名字有 %d 个字", n)
 	}
+}
+
+// 鲸鱼后来改的，那一行底下有「改回」，点了回到原来的，那一行写「已改回」。头一次写下的没有「改回」，
+// 要改点那一行就地改。后来又改过的改不回，照实说为什么。
+func TestAChangeCanBeTakenBackFromItsLine(t *testing.T) {
+	d, id := taken(t, setup{})
+	if _, ok := d.starts("改回"); ok {
+		t.Error("头一次写下的也有「改回」")
+	}
+	d.world.TakeOn(id, "", "做出一个能拉丝的面包")
+	d.Advance(time.Second)
+	d.tap(t, "改回")
+	if k := d.whale(id); k.Duty != "教会我做天然酵种面包" {
+		t.Errorf("改回以后目标是 %q", k.Duty)
+	}
+	if _, ok := d.starts("改回"); ok || !d.HasText("已改回") {
+		t.Errorf("改回以后那一行写着 %q", d.Texts())
+	}
+
+	d.world.TakeOn(id, "", "一周烤两次")
+	d.Advance(time.Second)
+	d.tap(t, "目标：一周烤两次")
+	d.press(0, ui.KeyTab)
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("一周烤三次")
+	d.press(0, ui.KeyEnter)
+	d.tap(t, "改回")
+	if k := d.whale(id); k.Duty != "一周烤三次" || !d.HasText("后来又改过") {
+		t.Errorf("后来又改过的改成了 %q，说的是 %q", k.Duty, d.Texts())
+	}
+	d.tidy(t)
+}
+
+// 鲸鱼补上了目标怎么才算，对话里一行写它补了什么。右栏目标底下收着「怎么才算」，点开是哪一种、怎么算成，
+// 没有数字和进度条。没人说过的，那一段不出现。
+func TestHowAGoalCountsIsShownQuietly(t *testing.T) {
+	d, id := taken(t, setup{})
+	if _, ok := d.starts("怎么才算"); ok {
+		t.Error("没人说过怎么才算，右栏也有那一段")
+	}
+	d.world.Counts(id, whales.Proven, "烤出一个切开有大孔的面包")
+	d.Advance(time.Second)
+	for _, want := range []string{"怎么才算：有证据才算", "怎么算成：烤出一个切开有大孔的面包"} {
+		if !d.HasText(want) {
+			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
+		}
+	}
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么才算" && a.Role == ui.RoleButton {
+			d.ClickAt(center(a.Bounds))
+		}
+	}
+	d.Advance(time.Second)
+	for _, want := range []string{"有证据才算", "怎么算成：烤出一个切开有大孔的面包"} {
+		if !d.HasText(want) {
+			t.Errorf("右栏没有「%s」", want)
+		}
+	}
+	for _, no := range []string{"%", "进度"} {
+		if d.HasText(no) {
+			t.Errorf("右栏写着「%s」", no)
+		}
+	}
+	d.tidy(t)
+}
+
+// 鲸鱼说做成了，卡片上是它说的、证据、核对的结果。点了「做成了」才记下，接着归档。快捷键批不了这张，
+// 拒绝的快捷键照常。
+func TestShortcutsCannotSayItIsDone(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.world.ClaimDone(fake.Tokyo, "机票和酒店都订好了", true, approvals.Proof{What: "行程.md", Passed: true}, approvals.Proof{What: "https://example.com", Why: "链接只能看，核对不了"})
+	d.Advance(time.Second)
+	for _, want := range []string{"它说做成了：三月底去东京五天", "机票和酒店都订好了", "行程.md", "说这话之前，它读过网页或文件。"} {
+		if !d.HasText(want) {
+			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
+		}
+	}
+	d.press(ui.Cmd, ui.KeyEnter)
+	d.Advance(time.Second)
+	if k := d.whale(fake.Tokyo); !k.Reached.IsZero() || k.Archived {
+		t.Fatalf("⌘Return 说了做成了：%+v", k)
+	}
+	d.tap(t, "做成了")
+	if k := d.whale(fake.Tokyo); k.Reached.IsZero() || !k.Archived {
+		t.Errorf("点了「做成了」：%+v", k)
+	}
+	d.tidy(t)
+}
+
+// 卡住的卡片没有按钮，快捷键碰不到。你回一句它就收成「接着做了」。
+func TestAStuckCardWaitsForYourWords(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, true)
+	d.Advance(time.Second)
+	for _, want := range []string{"卡住了：订酒店", "要你给：你的护照号", "回一句或把文件拖进来，它就接着做。", "说这话之前，它读过网页或文件。"} {
+		if !d.HasText(want) {
+			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
+		}
+	}
+	for _, k := range []ui.Key{ui.KeyEnter, ui.KeyBackspace} {
+		d.press(ui.Cmd, k)
+		d.Advance(time.Second)
+	}
+	if !d.HasText("卡住了：订酒店") || d.HasText("接着做了") {
+		t.Fatalf("快捷键碰了卡住的卡片：%q", d.Texts())
+	}
+	d.Type("护照号是 E12345678")
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	if !d.HasText("接着做了") || d.HasText("回一句或把文件拖进来，它就接着做。") {
+		t.Errorf("回了一句，卡片还开着：%q", d.Texts())
+	}
+	d.tidy(t)
+}
+
+// 编辑窗口的「更多」里改目标怎么才算：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
+func TestHowAGoalCountsIsEdited(t *testing.T) {
+	d := calm(t, setup{}, fake.Release)
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if _, ok := d.starts("哪一种"); ok {
+		t.Fatal("没人说过怎么才算，「更多」也开着")
+	}
+	d.tap(t, "更多")
+	d.Advance(time.Second)
+	if _, ok := d.starts("哪一种，没定"); !ok {
+		t.Fatalf("「更多」里没有哪一种：%q", d.Texts())
+	}
+	d.tap(t, "哪一种")
+	if err := d.ChooseMenuItem("你说成了才算"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	var area ui.AccessInfo
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么算成" {
+			area = a
+		}
+	}
+	if area.Name == "" {
+		t.Fatalf("没有「怎么算成」那一格")
+	}
+	d.ClickAt(center(area.Bounds))
+	d.Key(ui.Cmd, ui.KeyA)
+	d.Type("安装包传上去，你看过发版页")
+	d.tap(t, "存储")
+	d.Advance(time.Second)
+	if k := d.whale(fake.Release); k.Kind != whales.YouSay || k.DoneWhen != "安装包传上去，你看过发版页" {
+		t.Errorf("存好以后：%+v", k)
+	}
+	d.tidy(t)
 }

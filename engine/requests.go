@@ -246,6 +246,12 @@ func (c *conversation) grant(r approval.Request) error {
 		}
 		c.next()
 		return nil
+	case AskReached:
+		if err := c.reach(r); err != nil {
+			return err
+		}
+	case AskStuck, AskMissed:
+		return ErrTellsOnly
 	case AskRoutine:
 		s, _ := stoppedRoutine(r)
 		def, err := e.routines.Get(e.ctx, s.ID)
@@ -268,32 +274,42 @@ func (c *conversation) grant(r approval.Request) error {
 }
 
 func (c *conversation) turnDown(r approval.Request) error {
+	switch {
+	case tellsOnly(r.Tool):
+		return ErrTellsOnly
+	case !slices.Contains([]string{AskRoutine, AskReached, AskSkill, AskNewWhale, AskFolder}, r.Tool):
+		return fmt.Errorf("engine: no way to turn down a request of %s", r.Tool)
+	}
 	if _, err := c.e.approvals.Deny(c.e.ctx, r.ID); err != nil {
 		return err
 	}
 	c.closeRequest(r.ID)
-	if r.Tool == AskRoutine {
+	switch r.Tool {
+	case AskRoutine:
 		return nil // no whale asked
-	}
-	if p, ok := proposedSkill(r); ok {
+	case AskReached:
+		c.tellAsker(r, ReachedText(false), "", false)
+	case AskSkill:
+		p, ok := proposedSkill(r)
+		if !ok {
+			return fmt.Errorf("engine: request %d holds no skill", r.ID)
+		}
 		c.e.draftGone(p.DraftID)
 		c.e.events.emit(Event{Kind: SkillsChanged})
 		c.tellAsker(r, SkillTurnedDownText(p.Name), "", false)
-		return nil
+	case AskNewWhale:
+		var p proposal
+		if err := json.Unmarshal(r.Detail, &p); err != nil {
+			return err
+		}
+		c.tellAsker(r, WhaleTurnedDownText(p.Name), "", false)
+	case AskFolder:
+		var f folderWish
+		if err := json.Unmarshal(r.Detail, &f); err != nil {
+			return err
+		}
+		c.tellAsker(r, FolderText(f.Path, false), "", false)
 	}
-	var p proposal
-	var f folderWish
-	if err := json.Unmarshal(r.Detail, &p); err != nil {
-		return err
-	}
-	if err := json.Unmarshal(r.Detail, &f); err != nil {
-		return err
-	}
-	text := FolderText(f.Path, false)
-	if r.Tool == AskNewWhale {
-		text = WhaleTurnedDownText(p.Name)
-	}
-	c.tellAsker(r, text, "", false)
 	return nil
 }
 

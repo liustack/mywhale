@@ -95,6 +95,9 @@ func Day(t, now time.Time) string {
 	return date(t, "yMMMd")
 }
 
+// Date 是带年份的日期，写一个定下来、可能隔很久的日子用。
+func Date(t time.Time) string { return date(t, "yMMMd") }
+
 // DayCase 是一句话里提到哪一天时挑哪种说法，文案目录里照它分开写整句：today、yesterday、tomorrow 和 other。
 // other 的那一句再用 Day 给的日子。日子的词直接塞进句子中间，英文会冒出一个大写的 Today。
 func DayCase(t, now time.Time) string {

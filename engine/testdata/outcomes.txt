@@ -43,6 +43,7 @@ watch_lost: It was not finished. The app gives no more than this as the reason: 
 watch_loop: It was not finished. The app gives no more than this as the reason: watch_loop
 folder_later: It was not finished. The app gives no more than this as the reason: folder_later
 matter: It was not finished. The app gives no more than this as the reason: matter
+reached_kept: It was not finished. The app gives no more than this as the reason: reached_kept
 from_a_later_version: It was not finished. The app gives no more than this as the reason: from_a_later_version
 no answer, no_whale: Whale Bai gave no answer to what you asked it:
 > How much?

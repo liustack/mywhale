@@ -383,29 +383,34 @@ func (s *Store) Card(ctx context.Context, whaleID, cardID int64, kind Kind, ref 
 // may change after a message is appended.
 func (s *Store) change(ctx context.Context, id int64, f func(m *Message) error) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
-		m, err := getMessage(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		before := m
-		if err := f(&m); err != nil {
-			return err
-		}
-		// Only the columns that changed are named, so that the search
-		// index is not rewritten for nothing.
-		sets, args := []string{"updated_at = ?"}, []any{s.now().UnixMilli()}
-		if m.Body != before.Body {
-			sets, args = append(sets, "body = ?"), append(args, m.Body)
-		}
-		if m.State != before.State {
-			sets, args = append(sets, "state = ?"), append(args, m.State)
-		}
-		if string(m.Data) != string(before.Data) {
-			sets, args = append(sets, "data = ?"), append(args, string(m.Data))
-		}
-		_, err = tx.ExecContext(ctx, `UPDATE messages SET `+strings.Join(sets, ", ")+` WHERE id = ?`, append(args, id)...)
-		return err
+		return s.changeIn(ctx, tx, id, f)
 	})
+}
+
+// changeIn is change in a transaction of the caller.
+func (s *Store) changeIn(ctx context.Context, tx *sql.Tx, id int64, f func(m *Message) error) error {
+	m, err := getMessage(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	before := m
+	if err := f(&m); err != nil {
+		return err
+	}
+	// Only the columns that changed are named, so that the search
+	// index is not rewritten for nothing.
+	sets, args := []string{"updated_at = ?"}, []any{s.now().UnixMilli()}
+	if m.Body != before.Body {
+		sets, args = append(sets, "body = ?"), append(args, m.Body)
+	}
+	if m.State != before.State {
+		sets, args = append(sets, "state = ?"), append(args, m.State)
+	}
+	if string(m.Data) != string(before.Data) {
+		sets, args = append(sets, "data = ?"), append(args, string(m.Data))
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE messages SET `+strings.Join(sets, ", ")+` WHERE id = ?`, append(args, id)...)
+	return err
 }
 
 // SaveStreaming stores what a reply in progress says so far.

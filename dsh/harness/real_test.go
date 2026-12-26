@@ -175,6 +175,14 @@ func (r refusing) ProposeWhale(context.Context, tools.Caller, tools.Proposal) er
 	return r.no("ProposeWhale")
 }
 
+func (r refusing) ProposeReached(context.Context, tools.Caller, tools.Reached) error {
+	return r.no("ProposeReached")
+}
+
+func (r refusing) SayStuck(context.Context, tools.Caller, tools.Stuck) error {
+	return r.no("SayStuck")
+}
+
 func (r refusing) ListSkills(context.Context, tools.Caller) ([]tools.Skill, error) {
 	return nil, r.no("ListSkills")
 }

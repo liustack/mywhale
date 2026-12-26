@@ -7,8 +7,10 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 每头鲸鱼管一件事，演示一种状态。
@@ -45,9 +47,10 @@ func (w *World) seed(history int) {
 
 	w.enlist([]whales.Whale{
 		{ID: Main, Dir: w.at(project), Name: "小鲸", Main: true, Pinned: true, State: whales.Working, Doing: "在核对英文版 README", Last: "数字都对上了，还差两张图", LastAt: ago(time.Minute)},
-		{ID: Release, Dir: w.at(site), Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
+		{ID: Release, Dir: w.at(site), Name: "1.4 发版", Duty: "把 1.4 发出去，说明、检查、公告",
+			Kind: whales.Proven, DoneWhen: "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上", State: whales.Waiting, Last: "想改 3 个文件，等你看一眼", LastAt: ago(4 * time.Minute)},
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
-		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
+		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", Kind: whales.Kept, State: whales.Blocked, Doing: "对账单打不开，要一份不带密码的", Last: "12 月的对账单要密码，我打不开", LastAt: ago(50 * time.Minute)},
 		{ID: Practice, Name: "练口语", Duty: "每天陪我练二十分钟英语", State: whales.Done, Last: "错句本整理好了", LastAt: ago(2 * time.Hour), Unread: 2},
 		{ID: Builds, Name: "夜里的构建", Duty: "每晚跑一遍构建，坏了第二天早上告诉我", State: whales.Idle, Last: "上周 4 次没过，3 次是磁盘满了", LastAt: ago(4 * time.Hour)},
 		{ID: Newborn, Name: "Podcast", State: whales.Idle, LastAt: ago(26 * time.Hour)},
@@ -196,7 +199,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Tokyo, 100*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskStuck})
 	add(Tokyo, 91*time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: "酒店要能洗衣服，离地铁站走路 8 分钟以内"}})
 	add(Tokyo, 90*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
-	add(Tokyo, 84*time.Minute, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeReminder, Text: "看一眼浅草那家酒店降价没有。", Detail: "提醒 · 今天 09:00"})
+	add(Tokyo, 84*time.Minute, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeReminder, Text: "看一眼浅草那家酒店降价没有。", Detail: locales.ReminderAt(kit.DayTime(ago(84*time.Minute), w.now()))})
 	add(Tokyo, 20*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "行程的封面，做个能转的灯笼。"})
 	add(Tokyo, 14*time.Minute, chat.Entry{Kind: chat.File, Text: "拖一下就能转。", Files: w.files[Tokyo][:1]})
 	add(Tokyo, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经看完 13 家，有两家拿不准：住客一半说安静，一半说隔壁说话都听得见。我先都留着，看完再下判断。"})

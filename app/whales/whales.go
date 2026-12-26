@@ -25,7 +25,12 @@ type Whale struct {
 	Unnamed bool   // 还没起名字，Name 是你头一句话的开头
 	Look    Look   // 长相，新建时定的，改名不变
 	Duty    string // 它的目标，一段话
-	Main    bool   // 主鲸鱼
+	// Kind 和 DoneWhen 是目标怎么算数，没人说过就空着。
+	Kind     Kind
+	DoneWhen string
+	// Reached 是你点头说做成了的时候，还没有就是零值。
+	Reached time.Time
+	Main    bool // 主鲸鱼
 	State   State
 	Doing   string // 此刻在做什么，空着就按状态说
 	Wait    string // 你的话还没送到它那里，是在等什么。没在等就空着
@@ -62,6 +67,8 @@ type Pod interface {
 	Rename(id int64, name string) error
 	// SetDuty 改它的目标，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
+	// SetCounts 改目标怎么算数：哪一种，怎么算成。改了就算你定的，鲸鱼不再自己改。
+	SetCounts(id int64, kind Kind, doneWhen string) error
 	SetPinned(id int64, on bool) error
 	// SetPermission 换它能改哪里的文件。手上那一轮照旧的做完，已经在等你的卡片还等你定。
 	SetPermission(id int64, p Permission) error
@@ -71,8 +78,10 @@ type Pod interface {
 	Seen(id int64)
 	// Facing 说用户正看着哪头鲸鱼的对话，窗口要在最前面。0 是没在看。它的事就不弹通知。
 	Facing(id int64)
-	// Archive 收起一头，手上还有事的不收。Unarchive 放它回来。
-	Archive(id int64) error
+	// Archive 收起一头，手上还有事的不收。done 是它的目标做成了，记下做成了，不然是放下。
+	// Unarchive 放它回来。Unreach 撤销归档时记下的做成了，你在卡片上点过的不动。
+	Archive(id int64, done bool) error
+	Unreach(id int64) error
 	Unarchive(id int64) error
 	// Settle 说归档时停下的例行任务接不接着。接着的话，还归档着的也一起回来，所以它也是撤销。
 	Settle(id int64, goOn bool) error

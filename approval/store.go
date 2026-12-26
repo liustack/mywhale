@@ -171,25 +171,46 @@ func (s *Store) Cancel(ctx context.Context, id int64) (Request, error) {
 // decide settles a pending request. An empty kind accepts either.
 func (s *Store) decide(ctx context.Context, id int64, kind Kind, status Status, answer string) (Request, error) {
 	var out Request
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		r, err := get(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if kind != "" && r.Kind != kind {
-			return ErrKind
-		}
-		if r.Status != Pending {
-			return ErrDecided
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ? WHERE id = ?`,
-			status, answer, s.now().UnixMilli(), id); err != nil {
-			return err
-		}
-		out, err = get(ctx, tx, id)
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		out, err = s.decideIn(ctx, tx, id, kind, status, answer)
 		return err
 	})
 	return out, err
+}
+
+// DecideIn settles a pending request of the application itself, see
+// New.Standing, in a transaction of the caller: what it was for is written in
+// the same one. status is Allowed, Denied or Cancelled.
+func (s *Store) DecideIn(ctx context.Context, tx *sql.Tx, id int64, status Status) (Request, error) {
+	if status != Allowed && status != Denied && status != Cancelled {
+		return Request{}, fmt.Errorf("approval: %q is no decision", status)
+	}
+	r, err := get(ctx, tx, id)
+	if err != nil {
+		return Request{}, err
+	}
+	if !r.Standing {
+		return Request{}, ErrKind
+	}
+	return s.decideIn(ctx, tx, id, KindApproval, status, "")
+}
+
+func (s *Store) decideIn(ctx context.Context, tx *sql.Tx, id int64, kind Kind, status Status, answer string) (Request, error) {
+	r, err := get(ctx, tx, id)
+	if err != nil {
+		return Request{}, err
+	}
+	if kind != "" && r.Kind != kind {
+		return Request{}, ErrKind
+	}
+	if r.Status != Pending {
+		return Request{}, ErrDecided
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ? WHERE id = ?`,
+		status, answer, s.now().UnixMilli(), id); err != nil {
+		return Request{}, err
+	}
+	return get(ctx, tx, id)
 }
 
 // Reapprove records that the user approves an expired request again. The next

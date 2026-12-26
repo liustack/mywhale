@@ -71,13 +71,45 @@ func YouText(w whale.Whale) string {
 	default:
 		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
+	if w.HasGoal() && !w.Unsettled() {
+		b.WriteString(countsText(w))
+		if w.Reached() {
+			b.WriteString("The user agreed that this is done.\n")
+		}
+	}
+	return b.String()
+}
+
+// countsText says how a goal counts, nothing when nobody said.
+func countsText(w whale.Whale) string {
+	var b strings.Builder
+	whose := "as a whale wrote it down"
+	if w.CountsByUser {
+		whose = "in the user's words"
+	}
+	switch w.DutyKind {
+	case whale.DutyEvidence:
+		b.WriteString("It ends once there is proof the app can check.\n")
+	case whale.DutyUserSays:
+		b.WriteString("It ends once the user says it is done.\n")
+	case whale.DutyKeep:
+		b.WriteString("It has no end: it is to stay true.\n")
+	}
+	if done := strings.TrimSpace(w.DoneWhen); done != "" {
+		what := "What shows it is done"
+		if w.DutyKind == whale.DutyKeep {
+			what = "What shows it holds"
+		}
+		fmt.Fprintf(&b, "%s, %s:\n%s\n", what, whose, quoted(done))
+	}
 	return b.String()
 }
 
 // unsettledRules are for a whale that has yet to find out what it looks after.
 const unsettledRules = `
 You have not taken anything on yet. Until you have, this comes on top of how you work:
-- When it is clear what the user wants to get done, start on it now. Before anything else, and before the first word of your answer, call whale_take_on with a name you choose and one sentence on what you look after: once, without asking and without mentioning it. Then do the work in the same turn. This also goes for a small job, and when they paste a text of somebody else.
+- When it is clear what the user wants to get done, start on it now. Before anything else, before you look at any file, and before the first word of your answer, call whale_take_on with a name you choose and one sentence on what you look after: once, without asking and without mentioning it. Then do the work in the same turn. This also goes for a small job, and when they paste a text of somebody else.
+- In that sentence write how things are to be once it is done, or what is to stay true, never a job. In the same call give the kind of goal, and what shows it is done only if you can name something concrete. Never ask about either.
 - Let the first few words of your answer show what you take it to be, as part of getting going. Do not repeat back what they asked for.
 - What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply: one sentence with one question mark, and no guesses at the answer after it.
 - Offer to keep an eye on something only when it plainly has to be looked at again and again. Set nothing up before they say yes.

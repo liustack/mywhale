@@ -34,6 +34,8 @@ const (
 	MaxPattern  = 100
 	MaxName     = whale.MaxName
 	MaxDuty     = 500
+	MaxDoneWhen = whale.MaxDoneWhen
+	MaxStuck    = 200
 	MaxAsk      = 4000
 	MaxFiles    = 20
 	MaxNote     = 200

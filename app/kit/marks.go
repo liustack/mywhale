@@ -76,6 +76,9 @@ const (
 // Stuck 是被卡住、要你给它一样东西。
 const Stuck = "hourglass"
 
+// Goal 是目标那一类事：说做成了、卡住了、没守住。
+const Goal = "flag.checkered"
+
 // solid 是在等你的卡片上，线条图标换成的实心样子：橙底，里面的记号是白的。
 // 亮橙的细线在浅底上看不清，系统在小尺寸上也用带底的那种。
 var solid = map[string]string{
@@ -87,6 +90,7 @@ var solid = map[string]string{
 	Skill:                 "book.closed.circle.fill",
 	Stuck:                 "hourglass.circle.fill",
 	Routine:               "repeat.circle.fill",
+	Goal:                  "flag.checkered.circle.fill",
 }
 
 // inlaid 是带底的符号：里面的记号单独一层，涂成白的。别的实心符号整个就是一层，不能这么涂。

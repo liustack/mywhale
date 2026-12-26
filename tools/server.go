@@ -127,6 +127,7 @@ func New(cfg Config) *Server {
 	s.addTaskTools()
 	s.addRoutineTools()
 	s.addWhaleTools()
+	s.addGoalTools()
 	s.addSkillTools()
 	s.addDeliveryTools()
 	s.addTrashTools()

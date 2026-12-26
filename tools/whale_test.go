@@ -98,10 +98,17 @@ func TestWhaleTakeOn(t *testing.T) {
 	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March"},
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
 		"What you look after is written down. You are still called Blue, as the user chose that name themselves."+seen)
+	e.fake.self = tools.Self{Name: "Tokyo Trip"}
+	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March", "kind": "user_says"},
+		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March", Kind: "user_says"},
+		"You are called Tokyo Trip now, and what you look after is written down."+seen)
+	e.ok(s, "whale_take_on", args{"kind": "evidence", "done_when": "  v1.4.0 is on the Releases page "},
+		"TakeOn", c, tools.Matter{Kind: "evidence", DoneWhen: "v1.4.0 is on the Releases page"}, "How it counts is written down."+seen)
 	e.rejects(s,
-		bad{"whale_take_on", args{"name": "n"}, "duty is required"},
-		bad{"whale_take_on", args{"duty": "d"}, "name is required"},
-		bad{"whale_take_on", args{"quote": "q"}, "give the name or the duty"},
+		bad{"whale_take_on", args{"quote": "q"}, "give what is to change"},
+		bad{"whale_take_on", args{}, "give what is to change"},
 		bad{"whale_take_on", args{"name": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "name is too long"},
+		bad{"whale_take_on", args{"kind": "kpi"}, "kind must be one of evidence, user_says, keep"},
+		bad{"whale_take_on", args{"done_when": strings.Repeat("a", tools.MaxDoneWhen+1)}, "done_when is too long"},
 	)
 }

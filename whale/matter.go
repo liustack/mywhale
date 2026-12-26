@@ -3,6 +3,7 @@ package whale
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -28,6 +29,12 @@ var (
 	ErrByUser = fmt.Errorf("%w by the user", ErrSettled)
 	// ErrBegun refuses to begin a whale with a message that began one before.
 	ErrBegun = errors.New("whale: this message has begun a whale already")
+	// ErrHalf refuses a whale that writes down for the first time what it is
+	// called or what it looks after, and not both.
+	ErrHalf = errors.New("whale: the first time it writes both its name and its goal")
+	// ErrCountsByUser refuses a whale that changes how its goal counts, which
+	// the user has set.
+	ErrCountsByUser = errors.New("whale: the user has set how the goal counts")
 )
 
 var matterMigration = db.Migration{ID: "whale/0011-matter", Stmts: []string{
@@ -123,30 +130,57 @@ func (s *Store) Begun(ctx context.Context, key string) (w Whale, m Message, err 
 	return w, m, err
 }
 
-// Matter is what a whale writes about itself.
+// Matter is what a whale writes about itself. Empty fields stay as they are.
 type Matter struct {
-	Name, Duty string // empty for what stays as it is
+	Name, Duty string
+	// Kind and DoneWhen are how the goal counts.
+	Kind     DutyKind
+	DoneWhen string
 	// Asked says that the user wants it so. Else it is the whale's own idea,
-	// which it may have once.
+	// which it may have once for the name and the goal, and for how that counts
+	// as long as the user has not set it.
 	Asked bool
 }
 
 // TakeOn has a whale write what it is called and what it looks after, and gives
 // it as it was and as it is. What the user has settled stays, unless they ask:
-// ErrByUser when nothing is left to write, or else the name alone stays.
-func (s *Store) TakeOn(ctx context.Context, id int64, t Matter) (was, now Whale, err error) {
+// ErrByUser when nothing is left to write, or else the name alone stays. The
+// first time both a name and a goal are needed, ErrHalf. How the goal counts
+// needs a goal, ErrNoGoal, and stays when the user set it, ErrCountsByUser.
+// A name or a goal the same as before is no change.
+//
+// line is asked for the message in the chat that says so, which is appended in
+// the same transaction, so that no change is kept without it. It gives false
+// when there is nothing to say, and m is then the zero Message.
+func (s *Store) TakeOn(ctx context.Context, id int64, t Matter, line func(was, now Whale) (NewMessage, bool)) (was, now Whale, m Message, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		if was, err = getWhale(ctx, tx, `id = ?`, id); err != nil {
 			return err
 		}
+		if t.Name == was.Name {
+			t.Name = ""
+		}
+		if t.Duty == was.Duty {
+			t.Duty = ""
+		}
+		counts := t.Kind != "" || t.DoneWhen != ""
+		first := was.Unsettled()
 		if !t.Asked {
 			switch {
+			case first && (t.Name == "" && !was.NameByUser || t.Duty == ""):
+				return ErrHalf
+			case first:
+			case t.Name == "" && t.Duty == "":
 			case was.DutyByUser:
 				return ErrByUser
-			case !was.Unsettled():
+			default:
 				return ErrSettled
-			case was.NameByUser:
+			}
+			if first && was.NameByUser {
 				t.Name = ""
+			}
+			if counts && !first && was.CountsByUser {
+				return ErrCountsByUser
 			}
 		}
 		now = was
@@ -156,9 +190,87 @@ func (s *Store) TakeOn(ctx context.Context, id int64, t Matter) (was, now Whale,
 		if t.Name != "" {
 			now.Name, now.NameByUser = t.Name, t.Asked
 		}
-		return updateWhale(ctx, tx, was, &now)
+		if counts && !now.HasGoal() {
+			return ErrNoGoal
+		}
+		if t.Kind != "" {
+			now.DutyKind, now.CountsByUser = t.Kind, false
+		}
+		if t.DoneWhen != "" {
+			now.DoneWhen, now.CountsByUser = t.DoneWhen, false
+		}
+		if err := updateWhale(ctx, tx, was, &now); err != nil {
+			return err
+		}
+		n, ok := line(was, now)
+		if !ok {
+			return nil
+		}
+		n.WhaleID = id
+		m, err = s.append(ctx, tx, n)
+		return err
 	})
-	return was, now, err
+	return was, now, m, err
+}
+
+// ErrMovedOn refuses to take back a change that is not the last one any more:
+// what it changed was changed again since.
+var ErrMovedOn = errors.New("whale: it was changed again since")
+
+// Change is what a whale changed about itself, each part as it was and as it
+// became. A part that is the same in both was not changed.
+type Change struct {
+	Name, WasName         string
+	Duty, WasDuty         string
+	Kind, WasKind         DutyKind
+	DoneWhen, WasDoneWhen string
+}
+
+// Revert takes back a change a whale made about itself and gives the whale as
+// it is then. The parts it changed must be as it left them, or else it is
+// ErrMovedOn and nothing is written. What is put back is the user's. line is the
+// message in the chat that told of the change, whose data becomes data in the
+// same transaction.
+func (s *Store) Revert(ctx context.Context, id, line int64, c Change, data json.RawMessage) (now Whale, err error) {
+	if err := checkData(data); err != nil {
+		return Whale{}, err
+	}
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		was, err := getWhale(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return err
+		}
+		now = was
+		if c.Name != c.WasName {
+			if was.Name != c.Name {
+				return ErrMovedOn
+			}
+			now.Name, now.NameByUser = c.WasName, true
+		}
+		if c.Duty != c.WasDuty {
+			if was.Duty != c.Duty {
+				return ErrMovedOn
+			}
+			now.Duty, now.DutyByUser = c.WasDuty, true
+		}
+		if c.Kind != c.WasKind || c.DoneWhen != c.WasDoneWhen {
+			if was.DutyKind != c.Kind || was.DoneWhen != c.DoneWhen {
+				return ErrMovedOn
+			}
+			now.DutyKind, now.DoneWhen, now.CountsByUser = c.WasKind, c.WasDoneWhen, true
+		}
+		if err := updateWhale(ctx, tx, was, &now); err != nil {
+			return err
+		}
+		return s.changeIn(ctx, tx, line, func(m *Message) error {
+			if m.WhaleID != id || m.Kind != KindSystem {
+				return ErrMessageNotFound
+			}
+			m.Data = data
+			return nil
+		})
+	})
+	return now, err
 }
 
 // nameWidth is how wide a name made from a message may be, in columns: a Latin

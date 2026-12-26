@@ -38,6 +38,7 @@ func (l *Live) readPod() error {
 	for _, w := range all {
 		out = append(out, whales.Whale{
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
+			Kind: whales.Kind(w.DutyKind), DoneWhen: w.DoneWhen, Reached: w.ReachedAt,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
@@ -122,6 +123,11 @@ func (p pod) Rename(id int64, name string) error {
 func (p pod) SetDuty(id int64, duty string) error {
 	duty = strings.TrimSpace(duty)
 	return p.update(id, engine.WhaleUpdate{Duty: &duty})
+}
+
+func (p pod) SetCounts(id int64, kind whales.Kind, doneWhen string) error {
+	k, done := whale.DutyKind(kind), strings.TrimSpace(doneWhen)
+	return p.update(id, engine.WhaleUpdate{DutyKind: &k, DoneWhen: &done})
 }
 
 func (p pod) SetPinned(id int64, on bool) error { return p.update(id, engine.WhaleUpdate{Pinned: &on}) }

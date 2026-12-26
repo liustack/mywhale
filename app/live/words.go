@@ -47,6 +47,7 @@ var ourVerbs = map[string]chat.Deed{
 	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
 	"present": chat.DeedPresent, "folder_request": chat.DeedFolder, "trash_put": chat.DeedTrash, "page_check": chat.DeedPage,
 	"skill_list": chat.DeedSkills, "skill_draft": chat.DeedDraft,
+	"goal_reached": chat.DeedReached, "goal_stuck": chat.DeedStuck, "goal_missed": chat.DeedMissed,
 }
 
 // verbOf 是一个工具做的是哪一类事，按它在 dsh 里的名字找。
@@ -236,6 +237,8 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
 		e.Notice = chat.NoticeError
+	case engine.NoticeReachedKept:
+		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			m := settled(*n.Matter)
@@ -327,6 +330,7 @@ var said = []struct {
 	{whale.ErrEmptyName, locales.ErrorWhaleNameless},
 	{whale.ErrNameTooLong, locales.OneThingNameTooLong},
 	{engine.ErrAtWork, locales.OneThingAtWork},
+	{engine.ErrMovedOn, locales.OneThingMovedOn},
 	{whale.ErrWhaleNotFound, locales.ErrorWhaleGone},
 	{whale.ErrMessageNotFound, locales.ErrorMessageGone},
 	{whale.ErrBadState, locales.ErrorNoResend},
@@ -376,4 +380,10 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 func bare(s string) string {
 	s = strings.TrimLeft(strings.NewReplacer("**", "", "`", "").Replace(s), "#> ")
 	return oneLine(s)
+}
+
+// heldBy 是做成了却没归档，是被什么留下的。
+var heldBy = map[engine.BusyWith]func() string{
+	engine.BusyAnswering: locales.ReachedWhyAnswering, engine.BusyTask: locales.ReachedWhyTask,
+	engine.BusyAsking: locales.ReachedWhyAsking, engine.BusyHandoff: locales.ReachedWhyHandoff,
 }
