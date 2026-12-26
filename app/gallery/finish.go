@@ -168,14 +168,7 @@ func (sit *sitting) sheetCell(look looks, i int) {
 		})).Children(func() {
 		ui.Column().PassThrough(true).Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			ui.Box().PassThrough(true).Style(s.Width(s.Fill), s.AspectRatio(1), s.Radius(theme.RadiusSmall), s.Overflow(s.Clip), s.Background(look.hover),
-				s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				pic := sit.thumbOf(i)
-				ui.Show(func() bool { return pic.Get() != nil }, func() {
-					ui.Image(pic.Peek()).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
-				}, func() {
-					kit.Icon("doc", theme.IconBar, look.soft)
-				})
-			})
+				s.Align(s.Center), s.Justify(s.Center)).Children(func() { sit.square(i, ui.Contain) })
 			ui.Text(name).TruncateMiddle().AccessHidden(true).Style(theme.Note, theme.OneLine, s.TextColor(look.ink))
 		})
 	})

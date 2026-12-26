@@ -49,17 +49,25 @@ func System(path string) Kind {
 }
 
 var (
-	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1}
-	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true}
-	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true}
-	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm}
-	sounds    = Kind{Name: "sound", Read: readSound}
-	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true}
-	texts     = Kind{Name: "text", Read: readText, Sheet: true}
-	tables    = Kind{Name: "table", Read: readTable, Sheet: true}
-	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true}
-	unknown   = Kind{Name: "unknown", Read: readUnknown}
+	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Icon: iconOf}
+	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Icon: iconOf}
+	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true, Icon: iconOf}
+	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm, Icon: iconOf}
+	sounds    = Kind{Name: "sound", Read: readSound, Icon: iconOf}
+	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true, Icon: iconOf}
+	texts     = Kind{Name: "text", Read: readText, Sheet: true, Icon: iconOf}
+	tables    = Kind{Name: "table", Read: readTable, Sheet: true, Icon: iconOf}
+	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true, Icon: iconOf}
+	unknown   = Kind{Name: "unknown", Read: readUnknown, Icon: iconOf}
 )
+
+// iconOf is the system's icon of a file, as Finder shows it.
+func iconOf(path string, px int) (image.Image, error) {
+	if _, icon := described(path, px); icon != nil {
+		return icon, nil
+	}
+	return nil, errUnread
+}
 
 // measured reads how large a picture is from what its file says of it,
 // without decoding it.

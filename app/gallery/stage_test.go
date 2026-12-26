@@ -102,6 +102,15 @@ func picture(string, int) (image.Image, error) {
 	return img, nil
 }
 
+// icon is a file's icon as the system would give it: grey.
+func icon(_ string, px int) (image.Image, error) {
+	img := image.NewRGBA(image.Rect(0, 0, px, px))
+	for i := range img.Pix {
+		img.Pix[i] = 0x80
+	}
+	return img, nil
+}
+
 // measure is the picture's: 600 by 400 pixels at 144 dots an inch.
 func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
 
@@ -178,7 +187,7 @@ func (r *room) kind(path string) Kind {
 	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3", ".html":
 		return System(path)
 	case ".bad":
-		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
+		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }, Icon: icon}
 	}
 	return Kind{Name: "document", Still: picture, Paper: true, Live: func(s.Color) Live {
 		f := &standIn{r: r}
@@ -667,6 +676,28 @@ func TestTheTrials(t *testing.T) {
 		r.Advance(time.Second)
 		if want := map[bool]int{false: 0, true: 1}[turns]; r.at() != want {
 			t.Errorf("with the wheel turning %v, a notch went to %d", turns, r.at())
+		}
+	}
+}
+
+// Every square of the strip shows something of its file: a picture of it
+// where there is one, and the system's icon of it where there is none, as
+// for Markdown, or where none could be made.
+func TestTheStripShowsEveryFile(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "甲.png", "笔记.md", "坏.bad")
+	sit := r.show(paths, 0, nil)
+	r.until("a square for each", func() bool {
+		for i := range paths {
+			if sit.thumbOf(i).Peek().pic == nil {
+				return false
+			}
+		}
+		return true
+	})
+	for i, want := range []bool{false, true, true} {
+		if got := sit.thumbOf(i).Peek().icon; got != want {
+			t.Errorf("%s: the square shows an icon %v, want %v", filepath.Base(paths[i]), got, want)
 		}
 	}
 }

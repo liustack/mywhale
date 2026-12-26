@@ -41,6 +41,10 @@ type Kind struct {
 	// Plain has the view come in over its bare paper: what it draws there
 	// is not where its still is. The still is the strip's alone.
 	Plain bool
+	// Icon is the system's icon of the file, px pixels on a side, away
+	// from the UI thread: the strip and the overview show it for a file
+	// with no still, or whose still could not be made. Nil for none.
+	Icon func(path string, px int) (image.Image, error)
 }
 
 // Live is a view of the system's that shows one file after another.

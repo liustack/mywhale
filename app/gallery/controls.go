@@ -198,36 +198,72 @@ func (sit *sitting) cell(look looks, i int) {
 			}
 			return 0
 		}), s.BorderColor(theme.Accent))
-	b.Children(func() {
-		pic := sit.thumbOf(i)
-		ui.Show(func() bool { return pic.Get() != nil }, func() {
-			ui.Image(pic.Peek()).Fit(ui.Cover).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
-		}, func() {
-			kit.Icon("doc", theme.IconBar, look.soft)
-		})
+	b.Children(func() { sit.square(i, ui.Cover) })
+}
+
+// square is what the strip and the overview show of the file i: a picture
+// of it, fitted so, or the system's icon of it, in the middle. Nothing shows
+// until one comes.
+func (sit *sitting) square(i int, fit ui.Fit) {
+	pic := sit.thumbOf(i)
+	ui.DynamicOn(pic.Get, func(p squared) {
+		switch {
+		case p.pic == nil:
+		case p.icon:
+			ui.Image(p.pic).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.XS))
+		default:
+			ui.Image(p.pic).Fit(fit).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
+		}
 	})
 }
 
-// thumbOf is the thumbnail of a file in the strip, made the first time it is
-// in it.
-func (sit *sitting) thumbOf(i int) *ui.Signal[*ui.Bitmap] {
+// squared is what a square of the strip shows of its file, nil until it
+// comes: a picture of it, or its icon.
+type squared struct {
+	pic  *ui.Bitmap
+	icon bool
+}
+
+// thumbOf is what the strip shows of a file, made the first time it is in
+// it: its still, as large as the overview's, or the system's icon of it
+// where it has no still, or its still could not be made.
+func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 	if t := sit.thumb[i]; t != nil {
 		return t
 	}
-	t := ui.NewSignal[*ui.Bitmap](nil)
+	t := ui.NewSignal(squared{})
 	sit.thumb[i] = t
 	k := sit.kinds[i]
-	if k.Still == nil {
+	if k.Still == nil && k.Icon == nil {
 		return t
 	}
-	path, px, c := sit.paths[i], int(theme.GridCell*sit.c.Scale().Peek()), sit.c // as large as the overview's
+	path, px, c := sit.paths[i], int(theme.GridCell*sit.c.Scale().Peek()), sit.c
 	go func() {
 		thumbs <- struct{}{}
-		img, err := k.Still(path, px)
-		<-thumbs
+		defer func() { <-thumbs }()
+		if k.Still != nil {
+			img, err := k.Still(path, px)
+			if err == nil && img != nil {
+				c.Post(func() {
+					if !sit.gone {
+						t.Set(squared{pic: ui.NewBitmap(img)})
+					}
+				})
+				return
+			}
+			c.Post(func() { sit.trace("no still for the strip of %d: %v", i, err) })
+		}
+		if k.Icon == nil {
+			return
+		}
+		img, err := k.Icon(path, px)
 		c.Post(func() {
-			if err == nil && img != nil && !sit.gone {
-				t.Set(ui.NewBitmap(img))
+			if err != nil {
+				sit.trace("no icon for the strip of %d: %v", i, err)
+				return
+			}
+			if !sit.gone {
+				t.Set(squared{pic: ui.NewBitmap(img), icon: true})
 			}
 		})
 	}()
