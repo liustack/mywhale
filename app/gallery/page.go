@@ -128,6 +128,7 @@ func (p *page) prepare(i int) {
 	p.live.Send(sel("setHidden:"), p.kind == film || p.kind == other)
 	p.layout()
 	p.cover()
+	p.g.trace("prepare %d (%s), still %v, page %.0fx%.0f", i, p.kind, it.still != 0, bounds(p.view).W, bounds(p.view).H)
 }
 
 // layout puts the views where the page's size wants them.
@@ -261,6 +262,7 @@ func (p *page) wake() {
 		return
 	}
 	p.awake = true
+	p.g.trace("wake %d (%s)", p.at, p.kind)
 	switch p.kind {
 	case paper:
 		p.after(paperDraws, p.lift)
@@ -298,6 +300,7 @@ func (p *page) lift() {
 	if !p.veiled {
 		return
 	}
+	p.g.trace("lift %d (%s), page %.0fx%.0f", p.at, p.kind, bounds(p.view).W, bounds(p.view).H)
 	context := class("NSAnimationContext")
 	context.Send(sel("beginGrouping"))
 	context.Send(sel("currentContext")).Send(sel("setDuration:"), lifting.Seconds())

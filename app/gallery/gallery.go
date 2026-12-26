@@ -37,8 +37,9 @@ type Gallery struct {
 	size     size
 	begun    bool
 	closed   bool
-	turning  int // turns that have not ended
-	wanted   int // which way to turn once they have, 0 for none
+	turning  int       // turns that have not ended
+	wanted   int       // which way to turn once they have, 0 for none
+	opened   time.Time // for trace
 }
 
 // What the callbacks of Objective-C find theirs by. Main thread only.
@@ -53,7 +54,7 @@ const firsts = 300 * time.Millisecond
 // Open makes a gallery of files, at showing first. It shows with ui.NativeView.
 func Open(paths []string, at int, host Host) *Gallery {
 	load()
-	g := &Gallery{host: host, at: at}
+	g := &Gallery{host: host, at: at, opened: time.Now()}
 	for _, p := range paths {
 		g.items = append(g.items, &item{path: p, kind: kindOf(p)})
 	}
@@ -71,6 +72,7 @@ func Open(paths []string, at int, host Host) *Gallery {
 	})
 	galleries[g.stage], galleries[g.delegate] = g, g
 	watchKeys()
+	g.trace("open, %d files, at %d", len(g.items), at)
 	return g
 }
 
@@ -82,12 +84,14 @@ func (g *Gallery) NativeView() uintptr { return uintptr(g.stage) }
 func (g *Gallery) sized() {
 	was := g.size
 	g.size = bounds(g.stage).size
+	g.trace("sized %.0fx%.0f (was %.0fx%.0f)", g.size.W, g.size.H, was.W, was.H)
 	if was.W > 0 && was.H > 0 || g.size.W <= 0 || g.size.H <= 0 {
 		return
 	}
 	ready := func() {
 		if !g.begun && !g.closed {
 			g.begun = true
+			g.trace("begin at %.0fx%.0f", g.size.W, g.size.H)
 			pool(g.begin)
 		}
 	}
@@ -148,6 +152,7 @@ func (g *Gallery) near(beside func()) {
 
 // came gives the still of the file i to the pages that show it without.
 func (g *Gallery) came(i int) {
+	g.trace("still of %d came", i)
 	for _, p := range g.pages {
 		switch {
 		case p.at != i:
