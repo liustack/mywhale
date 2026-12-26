@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/whale"
 )
 
 type pod struct{ l *Live }
@@ -39,7 +40,7 @@ func (l *Live) readPod() error {
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
-			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir,
+			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
 		})
 	}
 	// 主鲸鱼总在最上面，归档了的在最后，其余照引擎给的顺序，置顶的已经在前。
@@ -124,6 +125,20 @@ func (p pod) SetDuty(id int64, duty string) error {
 }
 
 func (p pod) SetPinned(id int64, on bool) error { return p.update(id, engine.WhaleUpdate{Pinned: &on}) }
+
+// permissions 是引擎的三档在界面上叫什么。
+var permissions = map[engine.Permission]whales.Permission{
+	whale.PermissionReadOnly: whales.ReadOnly, whale.PermissionWorkspaceWrite: whales.OwnFolders, whale.PermissionFull: whales.Anywhere,
+}
+
+func (p pod) SetPermission(id int64, to whales.Permission) error {
+	for level, name := range permissions {
+		if name == to {
+			return p.update(id, engine.WhaleUpdate{Permission: &level})
+		}
+	}
+	return plain(whale.ErrBadPermission)
+}
 
 // Reorder 照 ids 排。引擎要全部鲸鱼，界面没列出来的藏着的那些排在最后，次序不动。
 func (p pod) Reorder(ids []int64) error {

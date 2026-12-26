@@ -13,9 +13,9 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// knows 是右栏最下面一组：记忆、技能、连接器各一行。
-// 平常只有几个，出了事才多一句，点开的一页里是全部。
-func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
+// knows 是右栏最下面一组：记忆、技能、连接器各一行，再加它能改哪里的文件。
+// 前三行平常只有几个，出了事才多一句，点开的一页里是全部。
+func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func() hand) {
 	type row struct {
 		icon  string
 		name  func() string
@@ -60,6 +60,8 @@ func (w *Window) knows(ms func() []memories.Memory, able, tools func() hand) {
 				return count()
 			})
 		}
+		kit.Rule(theme.Lead)
+		w.Roster.PermissionRow(id)
 	})
 }
 

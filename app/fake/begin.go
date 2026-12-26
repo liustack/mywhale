@@ -87,7 +87,7 @@ func (w *World) enrol(name, duty string) *whales.Whale {
 	for _, k := range w.whales {
 		looks = append(looks, k.Look)
 	}
-	w.whales = append(w.whales, whales.Whale{ID: w.id(), Name: name, Duty: duty, Look: whales.NewLook(name, looks), State: whales.Idle, LastAt: w.now()})
+	w.whales = append(w.whales, whales.Whale{ID: w.id(), Name: name, Duty: duty, Look: whales.NewLook(name, looks), State: whales.Idle, LastAt: w.now(), Permission: whales.OwnFolders})
 	return &w.whales[len(w.whales)-1]
 }
 
