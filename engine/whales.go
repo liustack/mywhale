@@ -481,7 +481,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
 				e.memories.DeleteWhale, e.approvals.DeleteWhale, e.spending.DeleteWhale, e.tasks.DeleteWhale,
-				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
+				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.pages.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
 			} {
 				if err := remove(e.ctx, tx, id); err != nil {
 					return err

@@ -3155,6 +3155,28 @@
       }
     }
   },
+  "stepPage": "Check a page",
+  "@stepPage": {
+    "description": "A web page the whale made is opened behind the scenes to see whether it works."
+  },
+  "stepPageNow": "Checking {what}",
+  "@stepPageNow": {
+    "description": "what is the name of a web page the whale made.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageDid": "{count, plural, one {Checked a page} other {Checked pages # times}}",
+  "@stepPageDid": {
+    "description": "Sums up. Web pages the whale made.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepSkill": "Open skill",
   "@stepSkill": {
     "description": "A skill."
@@ -4291,6 +4313,14 @@
   "taskWhyLink": "Links aren’t checked",
   "@taskWhyLink": {
     "description": "Why a piece of proof did not check out."
+  },
+  "taskWhyPageErrors": "The page has problems when it’s opened",
+  "@taskWhyPageErrors": {
+    "description": "Why a piece of proof did not check out: a web page the whale made that has errors, or needs things it can’t get."
+  },
+  "taskWhyPageNotSeen": "The app couldn’t open the page to check it",
+  "@taskWhyPageNotSeen": {
+    "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
   },
   "taskNoResult": "It didn’t say how it went",
   "@taskNoResult": {

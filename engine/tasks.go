@@ -397,6 +397,26 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
+	return e.letIn(ctx, whaleID, real)
+}
+
+// mayRead says whether a whale may have a file opened that is given without links:
+// what is its own, and what lies in the folders whales were let into. One that may
+// do everything may open everything but what is the application's.
+func (e *Engine) mayRead(ctx context.Context, whaleID int64, real string) (bool, error) {
+	if !inside(real, e.whaleDir(whaleID)) && (inside(real, e.cfg.Dir) || e.cfg.Records != "" && inside(real, e.cfg.Records)) {
+		return false, nil
+	}
+	w, err := e.whales.Whale(ctx, whaleID)
+	if err != nil || w.Permission == whale.PermissionFull {
+		return err == nil, err
+	}
+	return e.letIn(ctx, whaleID, real)
+}
+
+// letIn says whether a path is in the folder of a whale or in one that whales were
+// let into.
+func (e *Engine) letIn(ctx context.Context, whaleID int64, real string) (bool, error) {
 	open := []string{e.whaleDir(whaleID)}
 	all, err := e.Folders(ctx)
 	if err != nil {
@@ -475,7 +495,25 @@ func (b backend) ReportProgress(ctx context.Context, c tools.Caller, note string
 
 func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFinish) (tools.Task, error) {
 	var out tools.Task
-	err := b.inTask(ctx, c, "task_finish", func(w *conversation) error {
+	at, err := b.e.locate(ctx, c, "task_finish")
+	if err != nil {
+		return out, err
+	}
+	w := b.e.worker(at.task)
+	if w == nil {
+		return out, inTaskOnly
+	}
+	k, err := b.e.tasks.Get(ctx, at.task)
+	if err != nil {
+		return out, err
+	}
+	// The pages are looked at before the task is held up: that takes seconds, and
+	// the task can still be stopped meanwhile.
+	seen, err := b.e.seeEvidence(ctx, c.WhaleID, k.WorkDir, f.Evidence)
+	if err != nil {
+		return out, err
+	}
+	err = w.call(ctx, func() error {
 		w.syncPhase()
 		switch k := w.work; {
 		case k.over():
@@ -490,7 +528,7 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		if f.Failed {
 			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
 		} else {
-			done, err = w.closeWith(f)
+			done, err = w.closeWith(f, seen)
 		}
 		if err != nil {
 			return err
@@ -507,10 +545,11 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 	return out, err
 }
 
-func (c *conversation) closeWith(f tools.TaskFinish) (task.Task, error) {
+// closeWith ends a task with its evidence, and with what was seen of each piece.
+func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Task, error) {
 	evidence := make([]task.Evidence, len(f.Evidence))
 	for i, e := range f.Evidence {
-		evidence[i] = task.Evidence{Kind: task.EvidenceKind(e.Kind), Path: e.Path, URL: e.URL}
+		evidence[i] = task.Evidence{Kind: task.EvidenceKind(e.Kind), Path: e.Path, URL: e.URL, Seen: seen[i]}
 		if evidence[i].Kind != task.EvidenceCommand {
 			continue
 		}

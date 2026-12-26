@@ -9213,6 +9213,56 @@ func (msgs Messages) StepTrashFailed(what string) string {
 	return Catalog.Format(msgs.locale, "stepTrashFailed", map[string]any{"what": what})
 }
 
+// StepPage says "Check a page"
+// in the language the app shows.
+//
+// A web page the whale made is opened behind the scenes to see whether it
+// works.
+func StepPage() string {
+	return Catalog.Say("stepPage", nil)
+}
+
+// StepPage says "Check a page"
+// in the language of msgs.
+//
+// A web page the whale made is opened behind the scenes to see whether it
+// works.
+func (msgs Messages) StepPage() string {
+	return Catalog.Format(msgs.locale, "stepPage", nil)
+}
+
+// StepPageNow says "Checking {what}"
+// in the language the app shows.
+//
+// what is the name of a web page the whale made.
+func StepPageNow(what string) string {
+	return Catalog.Say("stepPageNow", map[string]any{"what": what})
+}
+
+// StepPageNow says "Checking {what}"
+// in the language of msgs.
+//
+// what is the name of a web page the whale made.
+func (msgs Messages) StepPageNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageNow", map[string]any{"what": what})
+}
+
+// StepPageDid says "{count, plural, one {Checked a page} other {Checked pages # times}}"
+// in the language the app shows.
+//
+// Sums up. Web pages the whale made.
+func StepPageDid(count int) string {
+	return Catalog.Say("stepPageDid", map[string]any{"count": count})
+}
+
+// StepPageDid says "{count, plural, one {Checked a page} other {Checked pages # times}}"
+// in the language of msgs.
+//
+// Sums up. Web pages the whale made.
+func (msgs Messages) StepPageDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageDid", map[string]any{"count": count})
+}
+
 // StepSkill says "Open skill"
 // in the language the app shows.
 //
@@ -12289,6 +12339,42 @@ func TaskWhyLink() string {
 // Why a piece of proof did not check out.
 func (msgs Messages) TaskWhyLink() string {
 	return Catalog.Format(msgs.locale, "taskWhyLink", nil)
+}
+
+// TaskWhyPageErrors says "The page has problems when it’s opened"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: a web page the whale made that
+// has errors, or needs things it can’t get.
+func TaskWhyPageErrors() string {
+	return Catalog.Say("taskWhyPageErrors", nil)
+}
+
+// TaskWhyPageErrors says "The page has problems when it’s opened"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: a web page the whale made that
+// has errors, or needs things it can’t get.
+func (msgs Messages) TaskWhyPageErrors() string {
+	return Catalog.Format(msgs.locale, "taskWhyPageErrors", nil)
+}
+
+// TaskWhyPageNotSeen says "The app couldn’t open the page to check it"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: nobody knows whether this web
+// page works. It may.
+func TaskWhyPageNotSeen() string {
+	return Catalog.Say("taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyPageNotSeen says "The app couldn’t open the page to check it"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: nobody knows whether this web
+// page works. It may.
+func (msgs Messages) TaskWhyPageNotSeen() string {
+	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
 }
 
 // TaskNoResult says "It didn’t say how it went"

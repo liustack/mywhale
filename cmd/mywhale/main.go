@@ -20,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -100,7 +101,7 @@ func start(args []string) int {
 	p := plan{
 		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
-		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult,
+		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
 		launch: &update.Launch{}, now: time.Now,
 	}
 	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。

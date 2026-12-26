@@ -33,10 +33,11 @@ func (s *Server) addDeliveryTools() {
 			if v.err != nil {
 				return "", v.err
 			}
-			if err := s.cfg.Backend.Present(ctx, c, Delivery{Paths: a.Paths, Note: a.Note}); err != nil {
+			pages, err := s.cfg.Backend.Present(ctx, c, Delivery{Paths: a.Paths, Note: a.Note})
+			if err != nil {
 				return "", err
 			}
-			return "Shown to the user as file cards.", nil
+			return "Shown to the user as file cards." + presented(pages), nil
 		})
 
 	add(s, Standing, "folder_request",

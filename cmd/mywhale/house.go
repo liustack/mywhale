@@ -17,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -50,9 +51,11 @@ type plan struct {
 	open    func(url string) error
 	again   func() // 关掉应用再打开
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
-	show   func(ctx context.Context, n mygo.NotificationOptions) error
-	awake  engine.Awake
-	trash  func(path string) (landed string, err error) // 移到系统的废纸篓
+	show  func(ctx context.Context, n mygo.NotificationOptions) error
+	awake engine.Awake
+	trash func(path string) (landed string, err error) // 移到系统的废纸篓
+	// pages 做出打开网页看一眼的那个，quit 一结束它就放手。没有就是 nil，网页都算没看成。
+	pages  func(quit context.Context, log func(error)) (*view.Viewer, error)
 	launch *update.Launch
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
@@ -110,6 +113,13 @@ func (h *house) build(up db.Upgrade) error {
 	}
 	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
+	if h.pages != nil {
+		v, err := h.pages(h.ctx, h.log)
+		if err != nil {
+			return err
+		}
+		conf.Look = v.Look
+	}
 	var tell *herald
 	if h.show != nil {
 		tell = newHerald(h.show, h.log)

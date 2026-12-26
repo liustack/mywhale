@@ -182,9 +182,14 @@ func (r refusing) DraftSkill(context.Context, tools.Caller, tools.SkillDraft) er
 	return r.no("DraftSkill")
 }
 
-func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) error {
-	return r.no("Present")
+func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) ([]tools.PageLook, error) {
+	return nil, r.no("Present")
 }
+
+func (r refusing) CheckPage(context.Context, tools.Caller, string) (tools.PageLook, error) {
+	return tools.PageLook{}, r.no("CheckPage")
+}
+
 func (r refusing) Trash(context.Context, tools.Caller, []string) ([]tools.Trashed, error) {
 	return nil, r.no("Trash")
 }

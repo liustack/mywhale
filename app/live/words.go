@@ -41,7 +41,7 @@ var ourVerbs = map[string]chat.Deed{
 	"routine_create": chat.DeedRoutineNew, "routine_list": chat.DeedRoutines, "routine_update": chat.DeedRoutineChange,
 	"routine_run_now": chat.DeedRoutineRun, "routine_delete": chat.DeedRoutineDelete,
 	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
-	"present": chat.DeedPresent, "folder_request": chat.DeedFolder, "trash_put": chat.DeedTrash,
+	"present": chat.DeedPresent, "folder_request": chat.DeedFolder, "trash_put": chat.DeedTrash, "page_check": chat.DeedPage,
 	"skill_list": chat.DeedSkills, "skill_draft": chat.DeedDraft,
 }
 

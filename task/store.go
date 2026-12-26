@@ -180,24 +180,20 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 		if !CanMove(k.Phase, Claimed) {
 			return fmt.Errorf("%w: %s cannot be finished", ErrTransition, k.Phase)
 		}
-		var passed, wrong bool
-		for _, e := range evidence {
+		checked := slices.Clone(evidence)
+		for i, e := range evidence {
 			reason, err := s.check(e, *k)
 			if err != nil {
 				return err
 			}
-			passed = passed || reason == ""
-			wrong = wrong || reason != "" && reason != ReasonLink
+			checked[i].Verified, checked[i].Reason = reason == "", reason
 			if _, err := tx.ExecContext(ctx, `INSERT INTO task_evidence
 				(task_id, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 				k.ID, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
 				return err
 			}
 		}
-		k.Phase, k.Summary = Claimed, summary
-		if passed && !wrong {
-			k.Phase = Verified
-		}
+		k.Phase, k.Summary = outcome(checked), summary
 		return nil
 	})
 }
@@ -239,7 +235,84 @@ func (s *Store) check(e Evidence, k Task) (Reason, error) {
 	case info.ModTime().Before(k.CreatedAt):
 		return ReasonOld, nil
 	}
-	return Hollow(path, info.Size()), nil
+	if reason := Hollow(path, info.Size()); reason != "" || !isPage(path) {
+		return reason, nil
+	}
+	switch seen := e.Seen; {
+	case seen == nil || seen.Size != info.Size() || !seen.Modified.Equal(info.ModTime()):
+		return ReasonPageNotSeen, nil
+	case !seen.Sound:
+		return ReasonPageErrors, nil
+	}
+	return "", nil
+}
+
+// SeeAgain takes in what came of opening a web page that was evidence of a task
+// and could not be seen when that was finished. The task may become Verified with
+// it. A page that was changed after the end is not what was handed in. changed is
+// false when nothing came of it.
+func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) (k Task, changed bool, err error) {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return Task{}, false, fmt.Errorf("task: %w", err)
+	}
+	defer tx.Rollback()
+	got, err := query(ctx, tx, `WHERE id = ?`, id)
+	if err != nil {
+		return Task{}, false, err
+	}
+	if len(got) == 0 {
+		return Task{}, false, ErrNotFound
+	}
+	k = got[0]
+	if k.Phase != Claimed || seen.Modified.After(k.EndedAt) {
+		return k, false, nil
+	}
+	for i, e := range k.Evidence {
+		if e.Kind != EvidenceFile || e.Path != path || e.Reason != ReasonPageNotSeen {
+			continue
+		}
+		e.Seen = &seen
+		reason, err := s.check(e, k)
+		if err != nil {
+			return Task{}, false, err
+		}
+		if reason == ReasonPageNotSeen {
+			continue
+		}
+		k.Evidence[i].Verified, k.Evidence[i].Reason, changed = reason == "", reason, true
+		if _, err := tx.ExecContext(ctx, `UPDATE task_evidence SET verified = ?, reason = ?
+			WHERE task_id = ? AND kind = ? AND path = ? AND reason = ?`,
+			reason == "", reason, id, EvidenceFile, path, ReasonPageNotSeen); err != nil {
+			return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
+		}
+	}
+	if !changed {
+		return k, false, nil
+	}
+	k.Phase = outcome(k.Evidence)
+	if _, err := tx.ExecContext(ctx, `UPDATE task SET phase = ?, updated_at = ? WHERE id = ?`, k.Phase, s.now().UnixMilli(), id); err != nil {
+		return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
+	}
+	return k, true, nil
+}
+
+// outcome is what checked evidence makes of a task that is said to be done.
+func outcome(evidence []Evidence) Phase {
+	var passed bool
+	for _, e := range evidence {
+		if !e.Verified && e.Reason != ReasonLink {
+			return Claimed
+		}
+		passed = passed || e.Verified
+	}
+	if passed {
+		return Verified
+	}
+	return Claimed
 }
 
 // change reads a task, lets edit alter it, and writes it back in one

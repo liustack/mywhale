@@ -45,6 +45,7 @@ const (
 	DeedPresent       Deed = "present"
 	DeedFolder        Deed = "folder"
 	DeedTrash         Deed = "trash"
+	DeedPage          Deed = "page"
 	DeedSkill         Deed = "skill"
 	DeedSkills        Deed = "skills"
 	DeedDraft         Deed = "draft"
@@ -102,6 +103,7 @@ var deeds = map[Deed]phrases{
 	DeedPresent:       {locales.StepPresent, locales.StepPresentNow, locales.StepPresentDid, nil},
 	DeedFolder:        {locales.StepFolder, locales.StepFolderNow, locales.StepFolderDid, nil},
 	DeedTrash:         {locales.StepTrash, locales.StepTrashNow, locales.StepTrashDid, locales.StepTrashFailed},
+	DeedPage:          {locales.StepPage, locales.StepPageNow, locales.StepPageDid, nil},
 	DeedSkill:         {locales.StepSkill, locales.StepSkillNow, locales.StepSkillDid, nil},
 	DeedSkills:        {locales.StepSkills, locales.StepSkillsNow, locales.StepSkillsDid, nil},
 	DeedDraft:         {locales.StepDraft, locales.StepDraftNow, locales.StepDraftDid, nil},

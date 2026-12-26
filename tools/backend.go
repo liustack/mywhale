@@ -60,7 +60,10 @@ type Backend interface {
 	// and not before.
 	DraftSkill(ctx context.Context, c Caller, d SkillDraft) error
 
-	Present(ctx context.Context, c Caller, d Delivery) error
+	// Present gives what the app saw of the web pages among the files.
+	Present(ctx context.Context, c Caller, d Delivery) ([]PageLook, error)
+	// CheckPage opens a web page and says what came of it.
+	CheckPage(ctx context.Context, c Caller, path string) (PageLook, error)
 	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
 	// Trash moves files and folders to the Trash, and says of each whether it was,
 	// in the order they came.
@@ -340,6 +343,26 @@ type Self struct {
 type Delivery struct {
 	Paths []string
 	Note  string
+}
+
+// PageLook is what the app saw of a web page.
+type PageLook struct {
+	Path string
+	// Unseen is why it was not seen, a sentence for the whale. The rest is empty
+	// then, and nothing is known of the page.
+	Unseen  string
+	Errors  []PageError
+	Network []string // addresses it wanted and did not get
+	Missing []string // files it asked for and did not get
+	Blank   bool     // the picture is of one colour
+	Picture []byte
+}
+
+// PageError is an error that a page did not catch.
+type PageError struct {
+	File string // relative to the folder of the page, may be empty
+	Line int    // 0 is not known
+	Text string
 }
 
 // FolderRequest asks the user to open a folder. That is for all whales, as dsh

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,6 +38,15 @@ func (t inTask) task() int64 { return t.TaskID }
 // messages it can act on.
 func add[A any](s *Server, set Set, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, error)) {
+	addSeen(s, set, name, description, schema, func(ctx context.Context, c Caller, a A) (string, []byte, error) {
+		text, err := run(ctx, c, a)
+		return text, nil, err
+	})
+}
+
+// addSeen is add for a tool that also gives a picture, nil when there is none.
+func addSeen[A any](s *Server, set Set, name, description string, schema map[string]any,
+	run func(context.Context, Caller, A) (string, []byte, error)) {
 	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
 	v := s.services[set]
 	v.defs = append(v.defs, def)
@@ -46,15 +56,15 @@ func add[A any](s *Server, set Set, name, description string, schema map[string]
 			if !ok {
 				return reply("This token was revoked.", true), nil
 			}
-			text, err := func() (string, error) {
+			text, picture, err := func() (string, []byte, error) {
 				var a A
 				if err := decode(req.Params.Arguments, &a); err != nil {
-					return "", err
+					return "", nil, err
 				}
 				c := Caller{WhaleID: whale}
 				if t, ok := any(a).(interface{ task() int64 }); ok {
 					if t.task() < 0 {
-						return "", refuse("task_id must be the number you were given for this long task.")
+						return "", nil, refuse("task_id must be the number you were given for this long task.")
 					}
 					c.TaskID = t.task()
 				}
@@ -63,7 +73,11 @@ func add[A any](s *Server, set Set, name, description string, schema map[string]
 			var refusal Refusal
 			switch {
 			case err == nil:
-				return reply(text, false), nil
+				answer := reply(text, false)
+				if len(picture) > 0 {
+					answer.Content = append(answer.Content, &mcp.ImageContent{Data: picture, MIMEType: http.DetectContentType(picture)})
+				}
+				return answer, nil
 			case errors.As(err, &refusal):
 				return reply(string(refusal), true), nil
 			}

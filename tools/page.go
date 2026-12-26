@@ -1,0 +1,88 @@
+package tools
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strings"
+)
+
+func (s *Server) addPageTools() {
+	addSeen(s, OnDemand, "page_check",
+		"Use after you made or changed a web page, an animation, 3D or anything to play with in HTML, before you hand it over: it opens the page and shows you a picture.\n"+
+			"You are told what goes wrong in it: errors nobody caught, with file and line, what it wanted from the network, and files it asked for and did not get. "+
+			"The page has no network here, and none where the user looks at it in the app, so whatever it needs has to be in the file or next to it, in its folder. "+
+			"The picture is of the first second, 1280 by 800. Look at it yourself: that there are no errors does not say that it looks right.",
+		object(props{
+			"path":    str("Absolute path of the .html file.", MaxPath),
+			"task_id": taskArg(),
+		}, "path"),
+		func(ctx context.Context, c Caller, a struct {
+			Path string `json:"path"`
+			inTask
+		}) (string, []byte, error) {
+			var v check
+			v.path("path", &a.Path, true)
+			if v.err != nil {
+				return "", nil, v.err
+			}
+			p, err := s.cfg.Backend.CheckPage(ctx, c, a.Path)
+			if err != nil {
+				return "", nil, err
+			}
+			return checked(p), p.Picture, nil
+		})
+}
+
+func (p PageLook) problems() string {
+	var b strings.Builder
+	for _, e := range p.Errors {
+		at := cmp.Or(e.File, "somewhere in the page")
+		if e.Line > 0 {
+			at += fmt.Sprintf(", line %d", e.Line)
+		}
+		fmt.Fprintf(&b, "\n- %s: %s. Nothing caught this. Fix it there.", at, strings.TrimSuffix(e.Text, "."))
+	}
+	for _, n := range p.Network {
+		fmt.Fprintf(&b, "\n- It wants %s from the network, which it does not get. Put what it needs into the file, or save it in the folder of the page and point to it there.", n)
+	}
+	for _, m := range p.Missing {
+		fmt.Fprintf(&b, "\n- It asks for the file %s and does not get it. Save it in the folder of the page under that very name, or put what is in it into the page. fetch cannot read files, write such data into a script.", m)
+	}
+	return b.String()
+}
+
+const unseen = "That says neither that it works nor that it does not, so do not say that it was checked."
+
+// checked says what came of page_check.
+func checked(p PageLook) string {
+	if p.Unseen != "" {
+		return "The page was not seen this time: " + p.Unseen + " " + unseen
+	}
+	if bad := p.problems(); bad != "" {
+		return "The page has problems. Fix them and check it again:" + bad
+	}
+	if p.Blank {
+		return "No errors, but the picture is all of one colour. Unless that is meant, find out why: what is there may come only later or after a click, lie outside of the window, or have the colour of the background."
+	}
+	return "No errors, nothing missing, and nothing wanted from the network. Now look at the picture: is it what the user asked for?"
+}
+
+// presented says what came of the pages among files that were handed over.
+func presented(pages []PageLook) string {
+	var b strings.Builder
+	for _, p := range pages {
+		bad := p.problems()
+		switch {
+		case p.Unseen != "":
+			fmt.Fprintf(&b, "\nThe app did not get to see %s: %s %s", p.Path, p.Unseen, unseen)
+		case bad != "":
+			fmt.Fprintf(&b, "\nThe app opened %s, and it has problems. Fix them and hand it over again:%s", p.Path, bad)
+		case p.Blank:
+			fmt.Fprintf(&b, "\nThe app opened %s: no errors, but all of it is one colour. Unless that is meant, look into it with page_check.", p.Path)
+		default:
+			fmt.Fprintf(&b, "\nThe app opened %s: no errors.", p.Path)
+		}
+	}
+	return b.String()
+}

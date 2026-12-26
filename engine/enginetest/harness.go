@@ -1394,6 +1394,10 @@ func (h *Harness) CallTool(name, tool string, args map[string]any) (answer strin
 	}
 	var b strings.Builder
 	for _, part := range res.Content {
+		if im, ok := part.(*mcp.ImageContent); ok {
+			fmt.Fprintf(&b, "\n[%s, %d bytes]", im.MIMEType, len(im.Data))
+			continue
+		}
 		b.WriteString(part.(*mcp.TextContent).Text)
 	}
 	return b.String(), res.IsError
