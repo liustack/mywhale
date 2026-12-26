@@ -1,6 +1,11 @@
 package whales
 
-import "github.com/liustack/mywhale/locales"
+import (
+	"time"
+
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
+)
 
 // Kind 是目标是哪一种。空的是没人说过。
 type Kind string
@@ -36,13 +41,16 @@ func doneWhen(k Kind, text string) string {
 	return locales.OneThingDoneWhen(text)
 }
 
-// Counts 是右栏「怎么算数」里的几行：哪一种，怎么算成。都没人说过就没有。
-func (k Whale) Counts() (out []string) {
+// Counts 是右栏「怎么算数」里的几行：哪一种，怎么算成，哪天做成的。都没有就没有。
+func (k Whale) Counts(now time.Time) (out []string) {
 	if k.Kind != Unknown {
 		out = append(out, k.Kind.Name())
 	}
 	if k.DoneWhen != "" {
 		out = append(out, doneWhen(k.Kind, k.DoneWhen))
+	}
+	if !k.Reached.IsZero() {
+		out = append(out, locales.GoalReachedOn(kit.Day(k.Reached, now)))
 	}
 	return out
 }

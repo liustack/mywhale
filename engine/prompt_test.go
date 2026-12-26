@@ -69,6 +69,7 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		{"with proof, in a whale's words", whale.Whale{Name: "发 1.4", Duty: "把 1.4 发出去", DutyKind: whale.DutyEvidence, DoneWhen: "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上"}},
 		{"done when the user says, nothing to show", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays}},
 		{"kept, in the user's words", whale.Whale{Name: "对账", Duty: "每月账对上", DutyByUser: true, DutyKind: whale.DutyKeep, DoneWhen: "差额是零", CountsByUser: true}},
+		{"reached", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays, ReachedAt: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)}},
 		{"the main whale says nothing of a kind", whale.Whale{Name: "小鲸", Primary: true, DutyKind: whale.DutyKeep}},
 	} {
 		b.WriteString("### " + w.what + "\n" + engine.YouText(w.Whale) + "\n")

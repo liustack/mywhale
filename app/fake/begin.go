@@ -194,3 +194,29 @@ func (t talks) ChangeBack(whale, entry int64) error {
 	w.changed()
 	return nil
 }
+
+// ClaimDone 演示鲸鱼说它的目标做成了：一张卡片，你点了「做成了」才算，接着归档。
+func (w *World) ClaimDone(whale int64, summary string, outside bool, proofs ...approvals.Proof) int64 {
+	w.mu.Lock()
+	k := w.whale(whale)
+	g := &approvals.Reached{Goal: k.Duty, Summary: summary, Proofs: proofs, Outside: outside}
+	r := approvals.Request{ID: w.id(), Whale: whale, Title: locales.ReachedTitle(k.Duty), Reached: g, Verdict: approvals.Pending, At: w.now()}
+	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+	return r.ID
+}
+
+// reached 记下做成了，归档。
+func (w *World) reached(id int64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, it := range w.pending() {
+		if it.Request != nil && it.Request.ID == id && it.Request.Reached != nil {
+			k := w.whale(it.Whale)
+			k.Reached, k.Archived, k.Waiting, k.State = w.now(), true, max(k.Waiting-1, 0), whales.Idle
+		}
+	}
+}

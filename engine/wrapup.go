@@ -14,6 +14,12 @@ import (
 // another whale or one waits for it.
 var ErrAtWork = errors.New("engine: the whale still has something in hand")
 
+// heldBack is an ErrAtWork that says what is in hand.
+type heldBack struct{ why BusyWith }
+
+func (a *heldBack) Error() string        { return ErrAtWork.Error() + ": " + string(a.why) }
+func (a *heldBack) Is(target error) bool { return target == ErrAtWork }
+
 // WrapUp puts a whale away when what it looked after is over. It is Hidden from
 // then on, other whales cannot ask it, and its routines stop. Its chat, memory
 // and files stay, and it can be looked at. It comes back with the next thing
@@ -42,10 +48,10 @@ func (e *Engine) WrapUp(ctx context.Context, id int64) error {
 		return c.call(e.ctx, func() error {
 			e.handing.Lock()
 			defer e.handing.Unlock()
-			if busy, err := c.inHand(); err != nil {
+			if why, err := c.inHand(); err != nil {
 				return err
-			} else if busy {
-				return ErrAtWork
+			} else if why != "" {
+				return &heldBack{why}
 			}
 			return e.whales.WrapUp(e.ctx, id, func(tx *sql.Tx) error { return e.routines.StopAll(e.ctx, tx, id) })
 		})
@@ -58,12 +64,12 @@ func (e *Engine) WrapUp(ctx context.Context, id int64) error {
 	return nil
 }
 
-// inHand says whether anything is left for the whale to do. Tidying up its
+// inHand says what is left for the whale to do, "" for nothing. Tidying up its
 // memory does not count, that can go on.
-func (c *conversation) inHand() (bool, error) {
+func (c *conversation) inHand() (BusyWith, error) {
 	e := c.e
 	if at := c.at(); at != atRest && at != BusyTidying {
-		return true, nil
+		return BusyAnswering, nil
 	}
 	busy := false
 	e.workStates.Range(func(_, v any) bool {
@@ -72,14 +78,20 @@ func (c *conversation) inHand() (bool, error) {
 		return !busy
 	})
 	if busy {
-		return true, nil
+		return BusyTask, nil
 	}
 	waiting, err := e.approvals.PendingCounts(e.ctx)
 	if err != nil {
-		return false, err
+		return "", err
+	}
+	if waiting[c.whale] > 0 {
+		return BusyAsking, nil
 	}
 	open, err := e.store.handoffs(e.ctx, `WHERE (from_whale = ? OR to_whale = ?) AND status = ?`, c.whale, c.whale, HandoffOpen)
-	return waiting[c.whale] > 0 || len(open) > 0, err
+	if err != nil || len(open) == 0 {
+		return "", err
+	}
+	return BusyHandoff, nil
 }
 
 // back brings a whale back that was wrapped up, before it does something for

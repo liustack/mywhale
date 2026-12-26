@@ -73,7 +73,7 @@ func (w *Window) Commands() []Group {
 		if waiting() {
 			return undecided() && w.inbox.Approves()
 		}
-		return undecided() && !t().Due().Loses
+		return undecided() && !t().Due().Final()
 	}
 	decide := func(yes bool) func() {
 		return func() {

@@ -2599,6 +2599,24 @@ func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
 
+// GoalReachedOn says "Done on {date}"
+// in the language the app shows.
+//
+// In the inspector, under How It Counts, once the user agreed that the goal
+// is done. date is a day.
+func GoalReachedOn(date string) string {
+	return Catalog.Say("goalReachedOn", map[string]any{"date": date})
+}
+
+// GoalReachedOn says "Done on {date}"
+// in the language of msgs.
+//
+// In the inspector, under How It Counts, once the user agreed that the goal
+// is done. date is a day.
+func (msgs Messages) GoalReachedOn(date string) string {
+	return Catalog.Format(msgs.locale, "goalReachedOn", map[string]any{"date": date})
+}
+
 // GoalCounts says "How It Counts"
 // in the language the app shows.
 //
@@ -10593,6 +10611,212 @@ func (msgs Messages) ApprovalLabel(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLabel", map[string]any{"what": what})
 }
 
+// ReachedTitle says "It says it’s done: {goal}"
+// in the language the app shows.
+//
+// Title of the card where a whale says its goal has come true. goal is the
+// goal.
+func ReachedTitle(goal string) string {
+	return Catalog.Say("reachedTitle", map[string]any{"goal": goal})
+}
+
+// ReachedTitle says "It says it’s done: {goal}"
+// in the language of msgs.
+//
+// Title of the card where a whale says its goal has come true. goal is the
+// goal.
+func (msgs Messages) ReachedTitle(goal string) string {
+	return Catalog.Format(msgs.locale, "reachedTitle", map[string]any{"goal": goal})
+}
+
+// ReachedLabel says "Waiting for you: {what}"
+// in the language the app shows.
+//
+// VoiceOver name of the card where a whale says its goal is done, and its
+// line in the list of whales. what is reachedTitle.
+func ReachedLabel(what string) string {
+	return Catalog.Say("reachedLabel", map[string]any{"what": what})
+}
+
+// ReachedLabel says "Waiting for you: {what}"
+// in the language of msgs.
+//
+// VoiceOver name of the card where a whale says its goal is done, and its
+// line in the list of whales. what is reachedTitle.
+func (msgs Messages) ReachedLabel(what string) string {
+	return Catalog.Format(msgs.locale, "reachedLabel", map[string]any{"what": what})
+}
+
+// ReachedNothingToCheck says "Nothing the app could check"
+// in the language the app shows.
+//
+// On the card where a whale says its goal is done, when it gave no proof.
+func ReachedNothingToCheck() string {
+	return Catalog.Say("reachedNothingToCheck", nil)
+}
+
+// ReachedNothingToCheck says "Nothing the app could check"
+// in the language of msgs.
+//
+// On the card where a whale says its goal is done, when it gave no proof.
+func (msgs Messages) ReachedNothingToCheck() string {
+	return Catalog.Format(msgs.locale, "reachedNothingToCheck", nil)
+}
+
+// ReachedTask says "Long task #{id}"
+// in the language the app shows.
+//
+// Proof on the card where a whale says its goal is done: one of its long
+// tasks, whose title is not known.
+func ReachedTask(id string) string {
+	return Catalog.Say("reachedTask", map[string]any{"id": id})
+}
+
+// ReachedTask says "Long task #{id}"
+// in the language of msgs.
+//
+// Proof on the card where a whale says its goal is done: one of its long
+// tasks, whose title is not known.
+func (msgs Messages) ReachedTask(id string) string {
+	return Catalog.Format(msgs.locale, "reachedTask", map[string]any{"id": id})
+}
+
+// ReachedNotYet says "Not Yet"
+// in the language the app shows.
+//
+// Button on the card where a whale says its goal is done: it is not. Also
+// what the card says once this was chosen.
+func ReachedNotYet() string {
+	return Catalog.Say("reachedNotYet", nil)
+}
+
+// ReachedNotYet says "Not Yet"
+// in the language of msgs.
+//
+// Button on the card where a whale says its goal is done: it is not. Also
+// what the card says once this was chosen.
+func (msgs Messages) ReachedNotYet() string {
+	return Catalog.Format(msgs.locale, "reachedNotYet", nil)
+}
+
+// ReachedDone says "It’s Done"
+// in the language the app shows.
+//
+// Button on the card where a whale says its goal is done: agree. The whale
+// is archived then. Also what the card says once this was chosen.
+func ReachedDone() string {
+	return Catalog.Say("reachedDone", nil)
+}
+
+// ReachedDone says "It’s Done"
+// in the language of msgs.
+//
+// Button on the card where a whale says its goal is done: agree. The whale
+// is archived then. Also what the card says once this was chosen.
+func (msgs Messages) ReachedDone() string {
+	return Catalog.Format(msgs.locale, "reachedDone", nil)
+}
+
+// GoalReadOutside says "It read web pages or files this turn."
+// in the language the app shows.
+//
+// Small line on a card about a goal, when what the whale says may come from
+// what it read.
+func GoalReadOutside() string {
+	return Catalog.Say("goalReadOutside", nil)
+}
+
+// GoalReadOutside says "It read web pages or files this turn."
+// in the language of msgs.
+//
+// Small line on a card about a goal, when what the whale says may come from
+// what it read.
+func (msgs Messages) GoalReadOutside() string {
+	return Catalog.Format(msgs.locale, "goalReadOutside", nil)
+}
+
+// ReachedKept says "Done. It still has something in hand, so it isn’t archived: {why}"
+// in the language the app shows.
+//
+// In the chat, when the user agreed that the goal is done and the whale
+// could not be archived. why is one of reachedWhy….
+func ReachedKept(why string) string {
+	return Catalog.Say("reachedKept", map[string]any{"why": why})
+}
+
+// ReachedKept says "Done. It still has something in hand, so it isn’t archived: {why}"
+// in the language of msgs.
+//
+// In the chat, when the user agreed that the goal is done and the whale
+// could not be archived. why is one of reachedWhy….
+func (msgs Messages) ReachedKept(why string) string {
+	return Catalog.Format(msgs.locale, "reachedKept", map[string]any{"why": why})
+}
+
+// ReachedWhyAnswering says "it’s answering"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyAnswering() string {
+	return Catalog.Say("reachedWhyAnswering", nil)
+}
+
+// ReachedWhyAnswering says "it’s answering"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyAnswering() string {
+	return Catalog.Format(msgs.locale, "reachedWhyAnswering", nil)
+}
+
+// ReachedWhyTask says "a long task is at work"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyTask() string {
+	return Catalog.Say("reachedWhyTask", nil)
+}
+
+// ReachedWhyTask says "a long task is at work"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyTask() string {
+	return Catalog.Format(msgs.locale, "reachedWhyTask", nil)
+}
+
+// ReachedWhyAsking says "something waits for you"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyAsking() string {
+	return Catalog.Say("reachedWhyAsking", nil)
+}
+
+// ReachedWhyAsking says "something waits for you"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyAsking() string {
+	return Catalog.Format(msgs.locale, "reachedWhyAsking", nil)
+}
+
+// ReachedWhyHandoff says "it’s waiting on another whale"
+// in the language the app shows.
+//
+// Why a whale was not archived, also when another whale waits for it.
+func ReachedWhyHandoff() string {
+	return Catalog.Say("reachedWhyHandoff", nil)
+}
+
+// ReachedWhyHandoff says "it’s waiting on another whale"
+// in the language of msgs.
+//
+// Why a whale was not archived, also when another whale waits for it.
+func (msgs Messages) ReachedWhyHandoff() string {
+	return Catalog.Format(msgs.locale, "reachedWhyHandoff", nil)
+}
+
 // ApprovalOpaque says "It doesn’t say exactly what it will do"
 // in the language the app shows.
 //
@@ -12897,6 +13121,22 @@ func TaskWhyPageNotSeen() string {
 // page works. It may.
 func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyTaskUnverified says "The app hasn’t checked that long task"
+// in the language the app shows.
+//
+// Why a long task given as proof that a goal is done does not count.
+func TaskWhyTaskUnverified() string {
+	return Catalog.Say("taskWhyTaskUnverified", nil)
+}
+
+// TaskWhyTaskUnverified says "The app hasn’t checked that long task"
+// in the language of msgs.
+//
+// Why a long task given as proof that a goal is done does not count.
+func (msgs Messages) TaskWhyTaskUnverified() string {
+	return Catalog.Format(msgs.locale, "taskWhyTaskUnverified", nil)
 }
 
 // TaskWhyOwnCommand says "A command of the app’s own proves nothing"

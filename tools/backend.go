@@ -53,6 +53,9 @@ type Backend interface {
 	ProposeWhale(ctx context.Context, c Caller, p Proposal) error
 	// TakeOn changes what the calling whale is called and what it looks after.
 	TakeOn(ctx context.Context, c Caller, m Matter) (Self, error)
+	// ProposeReached shows the user that the calling whale's goal has come
+	// true. Only their yes makes it so.
+	ProposeReached(ctx context.Context, c Caller, r Reached) error
 
 	// ListSkills returns the skills a whale has switched on.
 	ListSkills(ctx context.Context, c Caller) ([]Skill, error)
@@ -265,6 +268,7 @@ type Evidence struct {
 	Command string `json:"command"`
 	Output  string `json:"output"` // an excerpt of what Command printed
 	URL     string `json:"url"`
+	Task    int64  `json:"task"` // a long task, as proof that a goal is reached
 }
 
 // Trigger says what starts a routine. Exactly one of Cron, At and Folder is
@@ -343,6 +347,12 @@ type Matter struct {
 	// Kind is one of DutyKinds, DoneWhen what shows that the goal is done.
 	Kind, DoneWhen string
 	Quote          string // of the user asking for it, empty when it is its own idea
+}
+
+// Reached is what a whale says when its goal has come true.
+type Reached struct {
+	Summary  string
+	Evidence []Evidence
 }
 
 // Self is what came of a Matter.

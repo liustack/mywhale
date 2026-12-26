@@ -563,7 +563,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Ta
 		evidence[i].Excerpt = e.Command + "\n" + e.Output
 		evidence[i].Own = ownCommand.MatchString(e.Command)
 		var err error
-		if evidence[i].ResultID, err = c.ranCommand(e.Command, e.Output); err != nil {
+		if evidence[i].ResultID, err = c.e.ranCommand(c.whale, c.work.card, e.Command, e.Output); err != nil {
 			return task.Task{}, err
 		}
 	}

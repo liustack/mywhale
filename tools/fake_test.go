@@ -111,6 +111,10 @@ func (f *fake) TakeOn(_ context.Context, c tools.Caller, m tools.Matter) (tools.
 	return f.self, f.record("TakeOn", c, m)
 }
 
+func (f *fake) ProposeReached(_ context.Context, c tools.Caller, r tools.Reached) error {
+	return f.record("ProposeReached", c, r)
+}
+
 func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal) error {
 	return f.record("ProposeWhale", c, p)
 }

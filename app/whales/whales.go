@@ -28,15 +28,17 @@ type Whale struct {
 	// Kind 和 DoneWhen 是目标怎么算数，没人说过就空着。
 	Kind     Kind
 	DoneWhen string
-	Main     bool // 主鲸鱼
-	State    State
-	Doing    string // 此刻在做什么，空着就按状态说
-	Wait     string // 你的话还没送到它那里，是在等什么。没在等就空着
-	Last     string // 最新一句
-	LastAt   time.Time
-	Unread   int
-	Waiting  int // 等你处理的有几件
-	Pinned   bool
+	// Reached 是你点头说做成了的时候，还没有就是零值。
+	Reached time.Time
+	Main    bool // 主鲸鱼
+	State   State
+	Doing   string // 此刻在做什么，空着就按状态说
+	Wait    string // 你的话还没送到它那里，是在等什么。没在等就空着
+	Last    string // 最新一句
+	LastAt  time.Time
+	Unread  int
+	Waiting int // 等你处理的有几件
+	Pinned  bool
 	// Archived 是收起来了：对话、记忆、文件都在，例行任务停着，对它说一句话就回来。
 	// Stopped 是那时停下的例行任务里，还有几个没问过你要不要接着。
 	Archived bool

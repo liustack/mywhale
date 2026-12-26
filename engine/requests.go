@@ -246,6 +246,10 @@ func (c *conversation) grant(r approval.Request) error {
 		}
 		c.next()
 		return nil
+	case AskReached:
+		if err := c.reach(r); err != nil {
+			return err
+		}
 	case AskRoutine:
 		s, _ := stoppedRoutine(r)
 		def, err := e.routines.Get(e.ctx, s.ID)
@@ -272,8 +276,12 @@ func (c *conversation) turnDown(r approval.Request) error {
 		return err
 	}
 	c.closeRequest(r.ID)
-	if r.Tool == AskRoutine {
+	switch r.Tool {
+	case AskRoutine:
 		return nil // no whale asked
+	case AskReached:
+		c.tellAsker(r, ReachedText(false), "", false)
+		return nil
 	}
 	if p, ok := proposedSkill(r); ok {
 		c.e.draftGone(p.DraftID)

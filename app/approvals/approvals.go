@@ -50,6 +50,8 @@ type Request struct {
 	NewWhale bool
 	// Stopped 是一件连着没做成、被停用了的例行任务，别的审批是 nil。批准是启用，拒绝是就让它停着。
 	Stopped *Stopped
+	// Reached 是鲸鱼说它的目标做成了，别的审批是 nil。批准是记下做成了，接着归档。
+	Reached *Reached
 	At      time.Time
 }
 
@@ -62,8 +64,14 @@ type Stopped struct {
 	Why     string    // 最后一次怎么没做成
 }
 
+// Final 报告批准了就收不回来：会删会盖的，和说做成了的（批准就归档）。快捷键批不动这些。
+func (r Request) Final() bool { return r.Loses || r.Reached != nil }
+
 // Label 是一张没定的审批在卡片外面的说法：左栏、胶囊、读屏。
 func (r Request) Label() string {
+	if r.Reached != nil {
+		return locales.ReachedLabel(r.Title)
+	}
 	if r.Stopped != nil {
 		return r.Title // 没有谁在等你批准，停用了就是停用了
 	}

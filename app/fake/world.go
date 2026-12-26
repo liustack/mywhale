@@ -709,6 +709,7 @@ func (d desk) draftOn(id int64) (draft int64) {
 
 func (d desk) Approve(id int64) error {
 	d.w.accept(id)
+	d.w.reached(id)
 	d.w.mu.Lock()
 	var on int64
 	for _, it := range d.w.pending() {

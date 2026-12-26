@@ -255,8 +255,12 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 // lapsed because dsh went away can be approved too: the whale is told to ask
 // again, and passes if it asks for the very same thing.
 func (e *Engine) Approve(ctx context.Context, id int64) error {
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	var reached int64
+	err := e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
 		if r.Standing {
+			if r.Tool == AskReached {
+				reached = r.WhaleID
+			}
 			return c.grant(r)
 		}
 		if r.Status == approval.Expired {
@@ -285,6 +289,12 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		c.decide(a.askID, true)
 		return nil
 	})
+	if err != nil || reached == 0 {
+		return err
+	}
+	// Out of the whale's turn: archiving waits for the schedule, which may wait
+	// for the whale.
+	return e.archiveReached(ctx, reached)
 }
 
 // cardChanged tells of the card of a request that is settled already.

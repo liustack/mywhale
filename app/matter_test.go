@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
@@ -272,6 +273,29 @@ func TestHowAGoalCountsIsShownQuietly(t *testing.T) {
 		if d.HasText(no) {
 			t.Errorf("右栏写着「%s」", no)
 		}
+	}
+	d.tidy(t)
+}
+
+// 鲸鱼说做成了，卡片上是它说的、证据、核对的结果。点了「做成了」才记下，接着归档。快捷键批不了这张，
+// 拒绝的快捷键照常。
+func TestShortcutsCannotSayItIsDone(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.world.ClaimDone(fake.Tokyo, "机票和酒店都订好了", true, approvals.Proof{What: "行程.md", Passed: true}, approvals.Proof{What: "https://example.com", Why: "链接只能看，核对不了"})
+	d.Advance(time.Second)
+	for _, want := range []string{"它说做成了：三月底去东京五天", "机票和酒店都订好了", "行程.md", "这一回合它读过网页或文件。"} {
+		if !d.HasText(want) {
+			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
+		}
+	}
+	d.press(ui.Cmd, ui.KeyEnter)
+	d.Advance(time.Second)
+	if k := d.whale(fake.Tokyo); !k.Reached.IsZero() || k.Archived {
+		t.Fatalf("⌘Return 说了做成了：%+v", k)
+	}
+	d.tap(t, "做成了")
+	if k := d.whale(fake.Tokyo); k.Reached.IsZero() || !k.Archived {
+		t.Errorf("点了「做成了」：%+v", k)
 	}
 	d.tidy(t)
 }

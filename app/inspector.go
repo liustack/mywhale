@@ -67,7 +67,7 @@ func (w *Window) shelf(whale int64) artifacts.List {
 func (w *Window) goal(id int64) {
 	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
 		duty := func() string { return w.Roster.Find(id).Duty }
-		counts := func() []string { return w.Roster.Find(id).Counts() }
+		counts := func() []string { return w.Roster.Find(id).Counts(w.sv.Now()) }
 		kit.Block(locales.InspectorDuty(), "", func() {
 			edit := func() { w.editing.EditDuty(w.Roster.Peek(id)) }
 			ui.Show(func() bool { return duty() == "" }, func() {

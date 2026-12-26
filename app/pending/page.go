@@ -100,7 +100,7 @@ func (p *Page) current() errand {
 func (p *Page) Decides() bool { return p.current().Request != nil }
 
 // Approves 报告快捷键能不能批准当前那件。批准了就收不回来的不行，要去点那颗红字的按钮。
-func (p *Page) Approves() bool { return p.Decides() && !p.current().Request.Loses }
+func (p *Page) Approves() bool { return p.Decides() && !p.current().Request.Final() }
 
 // Decide 替当前那件说行或不行。
 func (p *Page) Decide(yes bool) error {

@@ -236,6 +236,8 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
 		e.Notice = chat.NoticeError
+	case engine.NoticeReachedKept:
+		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			m := settled(*n.Matter)
@@ -377,4 +379,10 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 func bare(s string) string {
 	s = strings.TrimLeft(strings.NewReplacer("**", "", "`", "").Replace(s), "#> ")
 	return oneLine(s)
+}
+
+// heldBy 是做成了却没归档，是被什么留下的。
+var heldBy = map[engine.BusyWith]func() string{
+	engine.BusyAnswering: locales.ReachedWhyAnswering, engine.BusyTask: locales.ReachedWhyTask,
+	engine.BusyAsking: locales.ReachedWhyAsking, engine.BusyHandoff: locales.ReachedWhyHandoff,
 }

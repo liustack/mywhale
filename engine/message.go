@@ -103,6 +103,8 @@ type Ask struct {
 	Made int64
 	// Routine is what a card of AskRoutine is about, nil for any other.
 	Routine *StoppedRoutine
+	// Reached is what a card of AskReached is about, nil for any other.
+	Reached *Reaching
 	At      time.Time
 }
 
@@ -127,6 +129,7 @@ const (
 	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
 	NoticeFolderLater NoticeKind = "folder_later" // a folder is granted once the others are done
 	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
+	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
 )
 
 // Notice is what the application itself put into the conversation.
@@ -274,6 +277,13 @@ func viewAsk(r approval.Request) (Ask, error) {
 		}
 		if s, ok := stoppedRoutine(r); ok {
 			a.Routine = &s
+		}
+		if r.Tool == AskReached {
+			var g Reaching
+			if err := json.Unmarshal(r.Detail, &g); err != nil {
+				return a, err
+			}
+			a.Reached = &g
 		}
 		return a, nil
 	}

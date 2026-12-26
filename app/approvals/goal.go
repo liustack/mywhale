@@ -1,0 +1,61 @@
+package approvals
+
+import (
+	"strconv"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
+)
+
+// Reached 是鲸鱼说它守着的目标做成了：它说的话，它给的证据，应用核对的结果。你点了「做成了」才算。
+type Reached struct {
+	Goal    string // 提的时候的目标
+	Summary string
+	Proofs  []Proof
+	// Outside 是提的那一回合它读过网页或外来的文件。
+	Outside bool
+}
+
+// Proof 是一样证据：是什么，核对过没有，没过是为什么。
+type Proof struct {
+	What, Why string
+	Passed    bool
+}
+
+// ReachedCard 画鲸鱼说做成了的那张卡片。底下是「还没有」和「做成了」，都没有默认按钮。
+func ReachedCard(r Request, desk Desk) {
+	g := r.Reached
+	kit.Card(func() {
+		kit.Ask(kit.Goal, about(r), r.Title, nil)
+		line := func(lead, fn func()) {
+			kit.Rule(theme.Lead)
+			kit.Entry(theme.Row, lead, fn)
+		}
+		if g.Summary != "" {
+			line(func() {}, func() { ui.Text(g.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+		}
+		if len(g.Proofs) == 0 {
+			line(func() {}, func() { kit.Plainly(locales.ReachedNothingToCheck) })
+		}
+		for i, p := range g.Proofs {
+			lead := func() {}
+			if p.Passed {
+				lead = func() { kit.Seal(about(r)+" proof "+strconv.Itoa(i), func() bool { return false }) }
+			}
+			line(lead, func() {
+				ui.Text(kit.Because(p.What, p.Why)).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0), s.MaxLines(2))
+			})
+		}
+		if g.Outside {
+			line(func() {}, func() { kit.Plainly(locales.GoalReadOutside) })
+		}
+		kit.Rule(theme.Lead)
+		kit.Foot(func() {
+			kit.Button(locales.ReachedNotYet(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
+			kit.Button(locales.ReachedDone(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
+		})
+	}).Role(ui.RoleGroup).Label(r.Label())
+}

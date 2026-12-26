@@ -123,3 +123,145 @@ func TestKindsOfGoalAgree(t *testing.T) {
 		t.Errorf("whale has %q, the tools offer %q", kinds, tools.DutyKinds)
 	}
 }
+
+// reached plays a call of goal_reached and keeps the answer.
+func reached(a args, answer *string, refused *bool) enginetest.Scene {
+	return func(t *enginetest.Turn) {
+		*answer, *refused = t.Ours("goal_reached", a)
+		t.Say("好")
+	}
+}
+
+// release is a whale whose goal ends with proof.
+func release(w *enginetest.World, name string) int64 {
+	w.T.Helper()
+	id := w.NewWhale(name, "把 1.4 发出去")
+	kind := whale.DutyEvidence
+	w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{DutyKind: &kind}))
+	return id
+}
+
+// It must never happen that a goal counts as reached without the user's yes:
+// not with proof that passed, not without any, not twice.
+func TestAGoalIsReachedOnlyWhenTheUserSaysSo(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		id := release(w, "发 1.4")
+		var answer string
+		var refused bool
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			notes := write(t, "发版说明.md", "# 1.4\n\n修好了三处。\n")
+			t.Use("bash", `{"command":"gh release view v1.4.0"}`, "v1.4.0 published, 2 assets")
+			answer, refused = t.Ours("goal_reached", args{"summary": "1.4 发出去了", "evidence": []args{
+				{"kind": "file", "path": notes},
+				{"kind": "command", "command": "gh release view v1.4.0", "output": "v1.4.0 published"},
+			}})
+			if _, again := t.Ours("goal_reached", args{"summary": "又一次"}); !again {
+				w.T.Error("a second card at once")
+			}
+			t.Say("等你看一眼")
+		})
+		w.Say(id, "发完了吗")
+		a := w.Waits()
+		if refused || a.Tool != engine.AskReached || a.Reached == nil || !a.Reached.Proven || len(a.Reached.Proofs) != 2 || !a.Reached.Outside || a.Reached.Goal != "把 1.4 发出去" {
+			t.Fatalf("refused %v, %q, the card %+v %+v", refused, answer, a, a.Reached)
+		}
+		if whaleNow(w, id).ReachedAt.IsZero() == false {
+			t.Fatal("reached before the user said so")
+		}
+		contains(t, "the whale is told", answer, "only once they agree")
+
+		// The card outlives a restart, and only the user's yes counts, once.
+		w.Restart()
+		if b := w.Waits(); b.ID != a.ID {
+			t.Fatalf("after a restart %+v", b)
+		}
+		w.Must(w.Deny(ctx, a.ID))
+		if !whaleNow(w, id).ReachedAt.IsZero() {
+			t.Error("reached with a no")
+		}
+		w.Dsh.Play(id, reached(args{"summary": "真的发了"}, &answer, &refused))
+		w.Say(id, "还差公告")
+		said := w.Dsh.Chat(id)
+		contains(t, "told of the no", said[len(said)-1].Text, "not done yet")
+		b := w.Waits()
+		if refused || b.Reached.Proven || len(b.Reached.Proofs) != 0 {
+			t.Errorf("without proof: %+v", b.Reached)
+		}
+		w.Must(w.Approve(ctx, b.ID))
+		got := whaleNow(w, id)
+		if got.ReachedAt.IsZero() || !got.Hidden {
+			t.Errorf("agreed: %+v", got)
+		}
+		if err := w.Approve(ctx, b.ID); err == nil {
+			t.Error("agreed twice")
+		}
+		contains(t, "briefing", engine.YouText(whale.Whale{Name: got.Name, Duty: got.Duty, DutyKind: got.DutyKind, ReachedAt: got.ReachedAt}), "agreed that this is done")
+
+		// Nobody else reaches it, and not the main whale.
+		w.Dsh.Play(main, reached(args{"summary": "都好了"}, &answer, &refused))
+		w.Say(main, "好了")
+		if !refused || !strings.Contains(answer, "main whale") {
+			t.Errorf("the main whale: refused %v, %q", refused, answer)
+		}
+		kept := w.NewWhale("对账", "每月账对上")
+		keep := whale.DutyKeep
+		w.Must(w.UpdateWhale(ctx, kept, engine.WhaleUpdate{DutyKind: &keep}))
+		w.Dsh.Play(kept, reached(args{"summary": "对上了"}, &answer, &refused))
+		w.Say(kept, "这个月对上了")
+		if !refused || !strings.Contains(answer, "goal_missed") {
+			t.Errorf("a goal that is kept: refused %v, %q", refused, answer)
+		}
+		empty := w.NewWhale("空的", "")
+		w.Dsh.Play(empty, reached(args{"summary": "好了"}, &answer, &refused))
+		w.Say(empty, "好了")
+		if !refused {
+			t.Errorf("without a goal: %q", answer)
+		}
+		other := release(w, "发 1.4 第二回")
+		k := w.StartTask(other, "传安装包", func(turn *enginetest.Turn) {
+			answer, refused = turn.Ours("goal_reached", args{"summary": "传好了"})
+			turn.Done("传好了")
+		})
+		w.Sleep(10 * time.Second)
+		if !refused || !strings.Contains(answer, "long task") {
+			t.Errorf("from long task %d: refused %v, %q", k.ID, refused, answer)
+		}
+		// A long task proves it when the app checked it, and only one of its own.
+		w.Dsh.Play(other, reached(args{"summary": "好了", "evidence": []args{{"kind": "task", "task": k.ID}}}, &answer, &refused))
+		w.Say(other, "传完了吗")
+		if c := w.Waits(); refused || c.Reached.Proven || c.Reached.Proofs[0].Reason != "task_not_verified" {
+			t.Errorf("an unchecked task: refused %v, %q, %+v", refused, answer, c.Reached)
+		}
+	})
+}
+
+// Agreeing that it is done puts the whale away, unless it still has something in
+// hand: then it is done, stays, and the chat says why.
+func TestAgreeingItIsDoneArchives(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id := release(w, "发 1.4")
+		var answer string
+		var refused bool
+		w.StartTask(id, "写公告", long)
+		w.Dsh.Play(id, reached(args{"summary": "发了"}, &answer, &refused))
+		w.Say(id, "发了吗")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		got := whaleNow(w, id)
+		if got.ReachedAt.IsZero() || got.Hidden {
+			t.Errorf("with a task at work: %+v", got)
+		}
+		var kept *engine.Notice
+		ms, err := w.Messages(ctx, id, 0, 100)
+		w.Must(err)
+		for _, m := range ms {
+			if m.Notice != nil && m.Notice.Kind == engine.NoticeReachedKept {
+				kept = m.Notice
+			}
+		}
+		if kept == nil || kept.Detail != string(engine.BusyTask) {
+			t.Errorf("the chat says %+v:\n%s", kept, chat(w, id))
+		}
+	})
+}

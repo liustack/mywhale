@@ -113,6 +113,9 @@ const (
 	ReasonNoResult   Reason = "no_tool_result"
 	ReasonLink       Reason = "links_not_checked"
 	ReasonOwnCommand Reason = "own_commands_prove_nothing"
+	// Of a long task given as proof that a goal is reached: it is not one of
+	// the whale's, or the app did not check it.
+	ReasonTaskUnverified Reason = "task_not_verified"
 	// Of a web page, see Seen.
 	ReasonPageErrors  Reason = "page_has_errors"
 	ReasonPageNotSeen Reason = "page_not_seen"

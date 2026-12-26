@@ -73,6 +73,9 @@ func YouText(w whale.Whale) string {
 	}
 	if w.HasGoal() && !w.Unsettled() {
 		b.WriteString(countsText(w))
+		if w.Reached() {
+			b.WriteString("The user agreed that this is done.\n")
+		}
 	}
 	return b.String()
 }

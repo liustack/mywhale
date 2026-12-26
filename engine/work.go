@@ -779,11 +779,12 @@ func (e *Engine) didIn(k task.Task) ([]string, error) {
 // piece of evidence and shows nothing as done that is not.
 var ownCommand = regexp.MustCompile(`(^|[^\w.-])mywhale($|[^\w./-])`)
 
-// ranCommand looks a command up in the record of the task: it must have been
-// run in it, have exited with 0, and have printed the excerpt.
-func (c *conversation) ranCommand(command, excerpt string) (result int64, err error) {
+// ranCommand looks a command up in the record of a whale under card, 0 for its
+// chat: it must have been run there, have exited with 0, and have printed the
+// excerpt.
+func (e *Engine) ranCommand(whaleID, card int64, command, excerpt string) (result int64, err error) {
 	command, excerpt = oneLine(command), oneLine(excerpt)
-	err = c.e.eachTool(c.whale, c.work.card, func(m whale.Message, d toolData) bool {
+	err = e.eachTool(whaleID, card, func(m whale.Message, d toolData) bool {
 		var a struct {
 			Command string `json:"command"`
 		}

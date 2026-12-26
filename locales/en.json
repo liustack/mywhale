@@ -825,6 +825,15 @@
   "@inspectorJobEdit": {
     "description": "Tooltip on the goal of the whale, in the panel on the right."
   },
+  "goalReachedOn": "Done on {date}",
+  "@goalReachedOn": {
+    "description": "In the inspector, under How It Counts, once the user agreed that the goal is done. date is a day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "goalCounts": "How It Counts",
   "@goalCounts": {
     "description": "Folded part of the Goal group in the inspector: what kind of goal it is and what shows it is done."
@@ -3692,6 +3701,74 @@
       }
     }
   },
+  "reachedTitle": "It says it’s done: {goal}",
+  "@reachedTitle": {
+    "description": "Title of the card where a whale says its goal has come true. goal is the goal.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "reachedLabel": "Waiting for you: {what}",
+  "@reachedLabel": {
+    "description": "VoiceOver name of the card where a whale says its goal is done, and its line in the list of whales. what is reachedTitle.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "reachedNothingToCheck": "Nothing the app could check",
+  "@reachedNothingToCheck": {
+    "description": "On the card where a whale says its goal is done, when it gave no proof."
+  },
+  "reachedTask": "Long task #{id}",
+  "@reachedTask": {
+    "description": "Proof on the card where a whale says its goal is done: one of its long tasks, whose title is not known.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "reachedNotYet": "Not Yet",
+  "@reachedNotYet": {
+    "description": "Button on the card where a whale says its goal is done: it is not. Also what the card says once this was chosen."
+  },
+  "reachedDone": "It’s Done",
+  "@reachedDone": {
+    "description": "Button on the card where a whale says its goal is done: agree. The whale is archived then. Also what the card says once this was chosen."
+  },
+  "goalReadOutside": "It read web pages or files this turn.",
+  "@goalReadOutside": {
+    "description": "Small line on a card about a goal, when what the whale says may come from what it read."
+  },
+  "reachedKept": "Done. It still has something in hand, so it isn’t archived: {why}",
+  "@reachedKept": {
+    "description": "In the chat, when the user agreed that the goal is done and the whale could not be archived. why is one of reachedWhy….",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "reachedWhyAnswering": "it’s answering",
+  "@reachedWhyAnswering": {
+    "description": "Why a whale was not archived."
+  },
+  "reachedWhyTask": "a long task is at work",
+  "@reachedWhyTask": {
+    "description": "Why a whale was not archived."
+  },
+  "reachedWhyAsking": "something waits for you",
+  "@reachedWhyAsking": {
+    "description": "Why a whale was not archived."
+  },
+  "reachedWhyHandoff": "it’s waiting on another whale",
+  "@reachedWhyHandoff": {
+    "description": "Why a whale was not archived, also when another whale waits for it."
+  },
   "approvalOpaque": "It doesn’t say exactly what it will do",
   "@approvalOpaque": {
     "description": "On a card without details."
@@ -4485,6 +4562,10 @@
   "taskWhyPageNotSeen": "The app couldn’t open the page to check it",
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
+  },
+  "taskWhyTaskUnverified": "The app hasn’t checked that long task",
+  "@taskWhyTaskUnverified": {
+    "description": "Why a long task given as proof that a goal is done does not count."
   },
   "taskWhyOwnCommand": "A command of the app’s own proves nothing",
   "@taskWhyOwnCommand": {

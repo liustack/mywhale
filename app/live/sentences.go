@@ -85,6 +85,8 @@ func sentence(n engine.Notice) string {
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()
 		}
+	case engine.NoticeReachedKept:
+		return locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMemory:
 		if n.Memory != nil {
 			return remembered(*n.Memory)
@@ -227,6 +229,7 @@ var unproven = map[task.Reason]func() string{
 	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
 	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink, task.ReasonOwnCommand: locales.TaskWhyOwnCommand,
 	task.ReasonPageErrors: locales.TaskWhyPageErrors, task.ReasonPageNotSeen: locales.TaskWhyPageNotSeen,
+	task.ReasonTaskUnverified: locales.TaskWhyTaskUnverified,
 }
 
 // silent 是别的鲸鱼为什么没有回话。
