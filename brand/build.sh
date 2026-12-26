@@ -1,26 +1,24 @@
 #!/bin/sh
-# Draws every size of the icon from its sources: brand/mywhale.icon, and
-# brand/mywhale-icon-16.svg for the two smallest, where the layers blur.
-# Needs Xcode 26 or later, librsvg and imagemagick.
+# Draws every size of the icon from its sources: brand/mywhale-icon.svg, the
+# felt tile, and brand/mywhale-icon-16.svg for the two smallest, where the
+# spout and the grain blur. Needs librsvg and imagemagick.
 set -eu
 cd "$(dirname "$0")"
-xcode=$(dirname "$(dirname "$(xcode-select -p)")")
-ictool="$xcode/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 set=$tmp/mywhale.iconset
 mkdir "$set"
 
-# large N FILE draws the layered icon on Apple's grid: the tile takes 824 of
-# 1024, over a soft shadow.
+# large N FILE draws the tile on Apple's grid: it takes 824 of 1024, over a
+# soft shadow. From 256 up it gets the grain of felt, which is noise below.
 large() {
 	tile=$(( ($1 * 824 + 512) / 1024 ))
 	blur=$(( ($1 * 10 + 512) / 1024 ))
 	drop=$(( ($1 * 12 + 512) / 1024 ))
-	"$ictool" mywhale.icon --export-image --output-file "$tmp/tile.png" --platform macOS --rendition Default \
-		--width "$tile" --height "$tile" --scale 1 >/dev/null
-	# It comes in Display P3, and leaves in sRGB.
-	sips -m "/System/Library/ColorSync/Profiles/sRGB Profile.icc" "$tmp/tile.png" >/dev/null
+	rsvg-convert -w "$tile" -h "$tile" mywhale-icon.svg -o "$tmp/tile.png"
+	if [ "$1" -ge 256 ]; then
+		magick "$tmp/tile.png" -channel RGB -seed 7 -attenuate 0.22 +noise Gaussian +channel "$tmp/tile.png"
+	fi
 	magick -size "$1x$1" xc:none \
 		\( "$tmp/tile.png" -background black -shadow "30x$blur+0+0" +repage \) -gravity center -geometry "+0+$drop" -composite \
 		"$tmp/tile.png" -gravity center -geometry +0+0 -composite "$2"
@@ -37,7 +35,3 @@ for n in 128 256 512; do
 done
 iconutil -c icns "$set" -o mywhale.icns
 cp "$set/icon_512x512@2x.png" mywhale-icon.png
-
-# The one color picture beside the item in Finder's shortcut menu.
-rsvg-convert -w 16 -h 16 mywhale-menu.svg -o ../cmd/finder/MenuTemplate.png
-rsvg-convert -w 32 -h 32 mywhale-menu.svg -o ../cmd/finder/MenuTemplate@2x.png
