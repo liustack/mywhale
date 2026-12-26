@@ -3765,7 +3765,11 @@
   },
   "reachedDone": "Mark Done",
   "@reachedDone": {
-    "description": "Button on the card where a whale says its goal is done: agree. The whale is archived then. Also what the card says once this was chosen."
+    "description": "Button on the card where a whale says its goal is done: agree. The whale is archived then."
+  },
+  "reachedMarkedDone": "Marked done",
+  "@reachedMarkedDone": {
+    "description": "What the card where a whale says its goal is done reads once you agreed."
   },
   "goalReadOutside": "It read web pages or files before saying this.",
   "@goalReadOutside": {

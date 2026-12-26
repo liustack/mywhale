@@ -146,7 +146,7 @@ func settled(r Request, desk Desk, fresh bool) {
 		what = r.Reached.Goal
 		switch r.Verdict {
 		case Approved:
-			word = locales.ReachedDone()
+			word = locales.ReachedMarkedDone()
 		case Denied:
 			word = locales.ReachedNotYet()
 		}

@@ -662,6 +662,7 @@
   "reachedTask": "后台任务 #{id}",
   "reachedNotYet": "还没有",
   "reachedDone": "做成了",
+  "reachedMarkedDone": "做成了",
   "goalReadOutside": "说这话之前，它读过网页或文件。",
   "stuckBrief": "卡住了",
   "stuckTitle": "卡住了：{where}",

@@ -10805,7 +10805,7 @@ func (msgs Messages) ReachedNotYet() string {
 // in the language the app shows.
 //
 // Button on the card where a whale says its goal is done: agree. The whale
-// is archived then. Also what the card says once this was chosen.
+// is archived then.
 func ReachedDone() string {
 	return Catalog.Say("reachedDone", nil)
 }
@@ -10814,9 +10814,25 @@ func ReachedDone() string {
 // in the language of msgs.
 //
 // Button on the card where a whale says its goal is done: agree. The whale
-// is archived then. Also what the card says once this was chosen.
+// is archived then.
 func (msgs Messages) ReachedDone() string {
 	return Catalog.Format(msgs.locale, "reachedDone", nil)
+}
+
+// ReachedMarkedDone says "Marked done"
+// in the language the app shows.
+//
+// What the card where a whale says its goal is done reads once you agreed.
+func ReachedMarkedDone() string {
+	return Catalog.Say("reachedMarkedDone", nil)
+}
+
+// ReachedMarkedDone says "Marked done"
+// in the language of msgs.
+//
+// What the card where a whale says its goal is done reads once you agreed.
+func (msgs Messages) ReachedMarkedDone() string {
+	return Catalog.Format(msgs.locale, "reachedMarkedDone", nil)
 }
 
 // GoalReadOutside says "It read web pages or files before saying this."
