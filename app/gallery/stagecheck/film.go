@@ -222,6 +222,7 @@ func ours(dir string) ([]string, error) {
 		{"runs.csv", "run,seconds,passed\n1,12.5,yes\n2,13.1,yes\n3,11.9,no\n"},
 		{"main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"},
 		{"thing.xyz", "?"},
+		{"page.html", "<!doctype html><title>Page</title><h1>Hello</h1>"},
 	} {
 		p := filepath.Join(dir, f.name)
 		if err := os.WriteFile(p, []byte(f.body), 0o644); err != nil {
