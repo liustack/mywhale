@@ -66,9 +66,12 @@ func readPID(t *testing.T, r *bufio.Reader) int {
 
 func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
+// waitGone waits up to 20 seconds. A dsh deaf to TERM is killed after 80
+// rounds of the watchdog's 0.1 second sleep, which take longer than 8
+// seconds on a busy machine.
 func waitGone(t *testing.T, pid int, what string) {
 	t.Helper()
-	for range 200 {
+	for range 400 {
 		if !alive(pid) {
 			return
 		}
