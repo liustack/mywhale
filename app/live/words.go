@@ -4,7 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"mvdan.cc/sh/v3/expand"
+	"mvdan.cc/sh/v3/syntax"
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/connectors"
@@ -62,10 +66,67 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 			summary = kit.List(files...)
 		}
 	}
+	if tool == "bash" {
+		var a struct{ Command string }
+		if json.Unmarshal(args, &a) == nil {
+			if do, object, ok := helped(a.Command); ok {
+				return do, object
+			}
+		}
+	}
 	if v, ok := verbOf(tool); ok {
 		return v, summary
 	}
 	return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
+}
+
+// helped 认出整条命令就是我们自己的一个（cmd/whalekit），画成和工具一样的一步。拼在管道、循环
+// 里的，或者还带着别的命令的，就是一条终端命令，照实说。
+func helped(command string) (do chat.Deed, object string, ok bool) {
+	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(command), "")
+	if err != nil || len(file.Stmts) != 1 {
+		return "", "", false
+	}
+	st := file.Stmts[0]
+	call, plain := st.Cmd.(*syntax.CallExpr)
+	if !plain || st.Negated || st.Background || st.Coprocess || len(call.Assigns) > 0 ||
+		slices.ContainsFunc(st.Redirs, func(r *syntax.Redirect) bool { return r.Op != syntax.DplOut }) { // 2>&1 不算带着别的
+		return "", "", false
+	}
+	var words []string
+	for _, w := range call.Args {
+		if slices.ContainsFunc(w.Parts, func(p syntax.WordPart) bool { return !literal(p) }) {
+			return "", "", false
+		}
+		text, err := expand.Literal(nil, w)
+		if err != nil {
+			return "", "", false
+		}
+		words = append(words, text)
+	}
+	if len(words) == 0 || filepath.Base(words[0]) != "mywhale" {
+		return "", "", false
+	}
+	switch words = words[1:]; {
+	case slices.Equal(words, []string{"guide"}):
+		return chat.DeedReady, "", true
+	case slices.Equal(words, []string{"page", "guide"}):
+		return chat.DeedPageGuide, "", true
+	case len(words) == 4 && words[0] == "page" && words[1] == "build" && !strings.HasPrefix(words[2], "-") && !strings.HasPrefix(words[3], "-"):
+		return chat.DeedPageBuild, filepath.Base(words[3]), true
+	}
+	return "", "", false
+}
+
+// literal 说一个词里的这一截是不是照写的，没有变量和别的命令。
+func literal(p syntax.WordPart) bool {
+	switch p := p.(type) {
+	case *syntax.Lit, *syntax.SglQuoted:
+		return true
+	case *syntax.DblQuoted:
+		return !slices.ContainsFunc(p.Parts, func(p syntax.WordPart) bool { return !literal(p) })
+	}
+	return false
 }
 
 // touched 是一步读写的文件，完整路径，相对的从 dir 算起。不是对着文件做的就没有。
@@ -107,6 +168,11 @@ func plug(tool string) string {
 // deed 把引擎写成「工具: 摘要」的一句话换成界面的说法。后台命令没有工具名，原样。
 func deed(s string) string {
 	tool, rest, _ := strings.Cut(s, ": ")
+	if tool == "bash" {
+		if do, object, ok := helped(rest); ok {
+			return strings.TrimSpace(do.Word() + " " + object)
+		}
+	}
 	if v, ok := verbOf(tool); ok {
 		return strings.TrimSpace(v.Word() + " " + rest)
 	}
