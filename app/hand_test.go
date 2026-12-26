@@ -56,7 +56,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if !d.HasText("编辑「小鲸」") || d.HasText("目标") {
+	if !d.HasText("编辑「小鲸」") || slices.Contains(d.Texts(), "目标") {
 		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
