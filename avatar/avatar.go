@@ -18,21 +18,9 @@ const Latest = V2
 const (
 	// Canvas 是画布边长，画框就是整张画布。
 	Canvas = 128
-	// Corner 是画框圆角占边长的多少。0.5 就是正圆。头像的形状只在这里定。
-	Corner = 0.5
-	// Fit 是整头鲸鱼缩到多大。圆框比方框裁掉的多，缩这么多尾巴和背才碰不到圆。
-	// 跟着 Corner 改：圆角是 0.29 的方框时是 1。
-	Fit = 0.915
+	// Corner 是画框圆角占边长的多少。
+	Corner = 0.29
 )
-
-// fitAround 是鲸鱼各种姿势合起来的正中，缩的时候把它挪到画布中心，四面离圆一样远。
-var fitAround = Point{62, 63.5}
-
-// fitted 把画布上的一点按 Fit 收进圆框。
-func fitted(q Point) Point {
-	const c = Canvas / 2
-	return Point{c + (q.X-fitAround.X)*Fit, c + (q.Y-fitAround.Y)*Fit}
-}
 
 // Form 是身形。都一样敦实，差别在比例和重心。
 type Form string
@@ -132,8 +120,8 @@ const (
 // 绕 Pivot 转，转完再挪。
 type Pose struct{ X, Y, Turn float64 }
 
-// Pivot 是鲸鱼转动绕着的点，和鲸鱼一起按 Fit 收过。
-var Pivot = fitted(Point{Canvas / 2, Canvas * 0.6})
+// Pivot 是鲸鱼转动绕着的点。
+var Pivot = Point{Canvas / 2, Canvas * 0.6}
 
 // Sway 是正在做事时的轻轻晃动，叠在 Pose 上：
 // 高度减 Rise 乘 v，角度加 Turn 乘 v，v 是 sin(2π(时间/Period + Phase))。
@@ -163,7 +151,7 @@ type Layer struct {
 	Swims       bool
 }
 
-// Portrait 是一张头像：圆框里从下往上的一叠图层。
+// Portrait 是一张头像：圆角方框里从下往上的一叠图层。
 // 换状态时图层的形状基本不变，变的是 Pose，界面可以让鲸鱼从旧姿势游到新姿势。
 type Portrait struct {
 	Name    string

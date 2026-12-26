@@ -118,13 +118,5 @@ func drawV2(name string, o Options) (Portrait, error) {
 		b.lean, b.swing = b.lean*.25, b.swing*.25
 	}
 	p.Layers = b.paint()
-	// 整头鲸鱼连同姿势和晃动按 Fit 收，绕收过的 Pivot 转，转完和先画大的再整张缩是一样的。
-	for i := range p.Layers {
-		p.Layers[i].Path = p.Layers[i].Path.mapped(fitted)
-	}
-	p.Pose.X, p.Pose.Y = p.Pose.X*Fit, p.Pose.Y*Fit
-	if p.Sway != nil {
-		p.Sway.Rise *= Fit
-	}
 	return p, nil
 }
