@@ -9,7 +9,8 @@ import (
 )
 
 // A search can be given more than one way of saying what is looked for. Each is
-// searched on its own, for its best perPhrasing, and the rows put together.
+// searched on its own, for its best perPhrasing, for what has all of its words,
+// and all their words together once more, for what has only some (together).
 const (
 	perPhrasing = 50
 	// maxSome is the most rows with only some of the words, of all the ways
@@ -41,27 +42,63 @@ func phrasings(query string, also []string) []string {
 	return out
 }
 
+// together is all the words of the ways of saying it as one search, or "" for
+// one way. What has only some of the words is best found so: the driver counts
+// each word once, by how rare it is. Put together from a search of each, a row
+// with one word that the query and another way both have, 运费 of 运费 and of
+// 免运费, counts twice and goes before one with two words of the query: the new
+// statement of a change of mind with both its words falls behind old ones with
+// one.
+func together(phrasings []string) string {
+	if len(phrasings) < 2 {
+		return ""
+	}
+	return strings.Join(phrasings, " ")
+}
+
+// searchAll searches each way of saying it for its best perPhrasing, and when
+// there is more than one, all their words together for the best maxSome.
+func searchAll[T any](query string, also []string, find func(text string, limit int) ([]T, error)) (lists [][]T, joint []T, err error) {
+	ps := phrasings(query, also)
+	for _, text := range ps {
+		found, err := find(text, perPhrasing)
+		if err != nil {
+			return nil, nil, err
+		}
+		lists = append(lists, found)
+	}
+	if text := together(ps); text != "" {
+		if joint, err = find(text, maxSome); err != nil {
+			return nil, nil, err
+		}
+	}
+	return lists, joint, nil
+}
+
 // The groups of merged rows, closest first.
 const (
 	allOfQuery   = iota // all of the words that were searched for
 	alias               // all of them, only in the aliases
 	allOfAnother        // all of the words of another way of saying it, not of the query
-	some                // some of the words of any of them
+	some                // some of the words
+	none                // counts for nothing
 )
 
 // class is where a row that one way of saying it found stands among all.
 // phrasing 0 is the query itself. Having all of the words of another way says
 // less than having those of the query. And it lifts only a row the query found
 // too: a way of saying it made of words like 的 and 了 has all of them in rows
-// about anything, which it would put before what the query found.
-func class(phrasing int, f tools.Fit, byQuery bool) int {
+// about anything, which it would put before what the query found. What has
+// only some of the words of one, or all of another but nothing of the query,
+// counts by the joint search of all their words, when there is one.
+func class(phrasing int, f tools.Fit, byQuery, joint bool) int {
 	switch {
+	case f == tools.SomeWords && phrasing > 0 && joint, phrasing > 0 && !byQuery:
+		return none
 	case f == tools.SomeWords:
 		return some
-	case phrasing > 0 && byQuery:
-		return allOfAnother
 	case phrasing > 0:
-		return some
+		return allOfAnother
 	case f == tools.ByAlias:
 		return alias
 	}
@@ -75,17 +112,20 @@ type found[T any] struct {
 }
 
 // merged puts together what each way of saying it found, lists[0] being what
-// the query itself found, each in its order. The groups of class come one after
-// the other, and within one a row counts 1/(rrfK+rank) for every list it is in,
-// the scores added: reciprocal rank fusion. With newest the larger id comes
-// first instead. A row is there once, at the closest group it has in any list,
-// and as that list has it. One that has all the words of another way only is
+// the query itself found, each in its order, and joint, what the words of all
+// of them found as one search when there is more than one, each row of it of the group
+// some. The groups of class come one after the other, and within one a row
+// counts 1/(rrfK+rank) for every list it counts in, the scores added:
+// reciprocal rank fusion. With newest the larger id comes first instead. A row
+// is there once, at the closest group it has in any list, and as that list has
+// it. One that has all the words of another way only is
 // given as having some of those of the query, which it does: it may be about
 // something else.
-func merged[T any](lists [][]T, limit int, newest bool, id func(T) int64, fit func(T) tools.Fit) []found[T] {
+func merged[T any](lists [][]T, joint []T, limit int, newest bool, id func(T) int64, fit func(T) tools.Fit) []found[T] {
 	type row struct {
 		found[T]
 		group int
+		best  [none]float64 // the best of each group
 		score float64
 		first int // the order it was first found in, for equal scores
 	}
@@ -94,27 +134,37 @@ func merged[T any](lists [][]T, limit int, newest bool, id func(T) int64, fit fu
 		byQuery[id(t)] = true
 	}
 	var order []int64
+	add := func(t T, rank, g int) {
+		k, f := id(t), fit(t)
+		if g == none {
+			return
+		}
+		r, ok := rows[k]
+		switch {
+		case !ok:
+			r = &row{found: found[T]{t, f}, group: g, first: len(order)}
+			rows[k] = r
+			order = append(order, k)
+		case g < r.group || g == r.group && f < r.Fit:
+			r.found, r.group = found[T]{t, f}, g
+		}
+		r.best[g] = max(r.best[g], 1/float64(rrfK+rank+1))
+	}
 	for p, list := range lists {
 		for rank, t := range list {
-			k, f := id(t), fit(t)
-			g := class(p, f, byQuery[k])
-			r, ok := rows[k]
-			switch {
-			case !ok:
-				r = &row{found: found[T]{t, f}, group: g, first: len(order)}
-				rows[k] = r
-				order = append(order, k)
-			case g < r.group || g == r.group && f < r.Fit:
-				r.found, r.group = found[T]{t, f}, g
-			}
-			r.score += 1 / float64(rrfK+rank+1)
+			add(t, rank, class(p, fit(t), byQuery[id(t)], len(lists) > 1))
 		}
 	}
-	all := make([]*row, 0, len(order))
-	for _, k := range order {
-		all = append(all, rows[k])
+	for rank, t := range joint {
+		add(t, rank, some)
 	}
-	slices.SortStableFunc(all, func(a, b *row) int {
+	sorted := make([]*row, 0, len(order))
+	for _, k := range order {
+		r := rows[k]
+		r.score = r.best[r.group]
+		sorted = append(sorted, r)
+	}
+	slices.SortStableFunc(sorted, func(a, b *row) int {
 		if c := cmp.Compare(a.group, b.group); c != 0 {
 			return c
 		}
@@ -125,7 +175,7 @@ func merged[T any](lists [][]T, limit int, newest bool, id func(T) int64, fit fu
 	})
 	var out []found[T]
 	n := 0
-	for _, r := range all {
+	for _, r := range sorted {
 		if len(out) == limit {
 			break
 		}

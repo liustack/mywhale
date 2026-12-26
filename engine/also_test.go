@@ -33,8 +33,29 @@ func TestSearchingInOtherWords(t *testing.T) {
 			}
 		}
 
+		// A word of another way of saying it that the query has too, 运费 of 免运费,
+		// is no reason to put what has only that word before the last word on it.
+		for _, text := range []string{"满 99 包邮", "运费的事先放一放", "今天聊到运费，后面再细说", "运费这块先这样吧", "快递费又涨了，包邮的门槛提到 139"} {
+			w.Say(id, text)
+		}
+		got, _ = whaleTool(w, id, nil, "history_search", args{"query": "包邮 门槛 运费", "also": []string{"免运费 满额"}, "limit": 1})
+		if hit := firstHit(got); !strings.HasSuffix(hit, "user: 快递费又涨了，包邮的门槛提到 139") {
+			t.Errorf("a change of mind: found %q", hit)
+		}
+
 		w.Say(id, "灯塔的钥匙在抽屉里")
 		got, _ = whaleTool(w, id, nil, "history_search", args{"query": "门禁卡 放哪", "also": []string{"灯塔 钥匙"}})
 		contains(t, "what was said", got, "No message has all of your words", "[some words]", "user: 灯塔的钥匙在抽屉里")
 	})
+}
+
+// firstHit is the first line of what a search found that is a result, not one
+// said next to it.
+func firstHit(got string) string {
+	for _, l := range strings.Split(got, "\n") {
+		if strings.HasPrefix(l, "#") {
+			return l
+		}
+	}
+	return ""
 }

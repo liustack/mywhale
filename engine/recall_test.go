@@ -40,7 +40,7 @@ import (
 //	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
 //	other forms marked  15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1350     6
 //	aliases             15/15   5/8   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1330     6
-//	also said other ways 15/15 12/14  11/11   2/7    5/9   21/21   9/10  14/14  15/15  1351     6
+//	also said other ways 15/15 12/15  13/14   6/9    7/9   21/21  10/10  14/14  15/15  1330     6
 //
 // A memory has the aliases a whale would give it when it saves it, and each
 // question up to 3 other ways of saying what it searches for (also). Both were
@@ -50,11 +50,22 @@ import (
 // reach memories only: of the 19 other words, 11 are asked of what was said,
 // and the memory about the project called 灯塔 says neither that nor has it in
 // an alias. Of 8 seeds other words get 0.5/4.1 with neither, 5.2/7.4 with the
-// aliases, 10.4/11.9 with also, and 12.9/13.6 with both. But also loses
-// changed, 2.2/5.0 against 2.2/9.2, finds only what no longer holds 8.2 times
-// against 5.8, and buried, exact and next to it lose some. A word in an alias
-// counting as much as one in the text (Weights 1, 1) got 6.1/8.4 with the
-// aliases alone. What an alias finds comes after what has the words itself.
+// aliases, 11.1/13.5 with also, and 12.0/14.0 with both. Both lift next to it
+// from 12.6/12.6 to 13.4/14.2, changed from 2.2/9.2 to 3.8/10.5, by date from
+// 2.4/4.9 to 6.0/9.6, and find only what no longer holds 4.5 times against
+// 5.8, the rest as it was. A word in an alias counting as much as one in the
+// text (Weights 1, 1) got 6.1/8.4 with the aliases alone, and the same with
+// both. What an alias finds comes after what has the words itself.
+//
+// What has only some of the words comes as the query and one search of all
+// the words together put it, each row at the better of its two places
+// (merge.go). Adding up its places in a search of each way of saying it, a
+// word that the query and another way both have counts twice, 运费 of 免运费,
+// and messages with only that word go before the last word on it: changed got
+// 2.2/5.0 so, found only what no longer holds 8.2 times, and buried, exact and
+// next to it each lost some. Adding up the query and the joint search loses
+// the long message that the query lifts (lone), buried 3/3: both count the
+// words of the query.
 //
 // Other forms of a word come after the word as it was typed (db.Level).
 // Without that settings.json comes before what has the word setting itself, and
@@ -76,8 +87,8 @@ import (
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
-	"same words": {15, 15}, "other words": {12, 14}, "next to it": {11, 11}, changed: {2, 7}, byDate: {5, 9},
-	"exact": {21, 21}, "buried": {9, 10}, "inflected": {14, 14}, neverSaid: {15, 15},
+	"same words": {15, 15}, "other words": {12, 15}, "next to it": {13, 14}, changed: {6, 9}, byDate: {7, 9},
+	"exact": {21, 21}, "buried": {10, 10}, "inflected": {14, 14}, neverSaid: {15, 15},
 }
 
 type recallQuestion struct {

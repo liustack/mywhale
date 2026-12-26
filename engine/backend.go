@@ -23,20 +23,20 @@ type backend struct{ e *Engine }
 var _ tools.Backend = backend{}
 
 func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.FoundMemory, error) {
-	var lists [][]tools.FoundMemory
-	for _, text := range phrasings(q.Query, q.Also) {
-		hits, err := b.e.memories.Search(ctx, c.WhaleID, text, perPhrasing)
-		if err != nil {
-			return nil, err
-		}
+	find := func(text string, limit int) ([]tools.FoundMemory, error) {
+		hits, err := b.e.memories.Search(ctx, c.WhaleID, text, limit)
 		out := make([]tools.FoundMemory, len(hits))
 		for i, h := range hits {
 			out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.OtherForm, h.ByAlias)}
 		}
-		lists = append(lists, out)
+		return out, err
+	}
+	lists, joint, err := searchAll(q.Query, q.Also, find)
+	if err != nil {
+		return nil, err
 	}
 	var out []tools.FoundMemory
-	for _, f := range merged(lists, q.Limit, false,
+	for _, f := range merged(lists, joint, q.Limit, false,
 		func(m tools.FoundMemory) int64 { return m.ID }, func(m tools.FoundMemory) tools.Fit { return m.Fit }) {
 		f.Item.Fit = f.Fit
 		out = append(out, f.Item)
@@ -215,17 +215,15 @@ func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.Hist
 	if err != nil && err != outOfTurn {
 		return nil, err
 	}
-	var lists [][]whale.SearchResult
-	for _, text := range phrasings(q.Query, q.Also) {
-		found, err := b.e.whales.Search(ctx, whale.SearchQuery{
-			Text: text, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Without: at.heard, Limit: perPhrasing, Excerpt: tools.SearchExcerpt,
+	lists, joint, err := searchAll(q.Query, q.Also, func(text string, limit int) ([]whale.SearchResult, error) {
+		return b.e.whales.Search(ctx, whale.SearchQuery{
+			Text: text, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Without: at.heard, Limit: limit, Excerpt: tools.SearchExcerpt,
 		})
-		if err != nil {
-			return nil, err
-		}
-		lists = append(lists, found)
+	})
+	if err != nil {
+		return nil, err
 	}
-	hits := merged(lists, q.Limit, q.Newest,
+	hits := merged(lists, joint, q.Limit, q.Newest,
 		func(h whale.SearchResult) int64 { return h.Message.ID }, func(h whale.SearchResult) tools.Fit { return fit(h.Match, h.OtherForm, false) })
 	results := map[int64]tools.Line{}
 	for _, h := range hits {
