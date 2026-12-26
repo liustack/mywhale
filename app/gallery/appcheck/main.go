@@ -16,6 +16,8 @@
 //	wheel:<x>,<y>,<dy>  a notch of a mouse's wheel, up for a positive dy
 //	pinch:<x>,<y>,<by>  two fingers pinching over a point, growing it by times by
 //	rawswipe:…, rawpinch:…   the same, handed to the window past the app's monitors
+//	hold:<x>,<y>,<dx>,<dy>   two fingers going dx, dy over a point, and staying down
+//	lift:<x>,<y>        the fingers held down leaving the touchpad there, with no throw
 //	dblat:<x>,<y>       a double click at a point
 //	move:<x>,<y>        the pointer moving to a point
 //	pdf                 how far the PDF that shows is scrolled and zoomed, into the results
@@ -23,6 +25,7 @@
 //	shot:<name>         a picture of the window alone, <name>.png
 //	state               what the gallery shows, into the results
 //	views               the views of the system's in the window, into the results
+//	paint               the pages inside the system's views paint, though the window is covered
 //	ax:<name>           what the window says it shows, <name>.txt
 //
 // Only for developing the gallery. The window starts clear and goes under the
@@ -247,6 +250,12 @@ func (ck *check) run(steps []string) {
 		case "swipe":
 			n := nums()
 			ck.say("swipe over %s", ck.swipe(n[0], n[1], n[2], n[3]))
+		case "hold":
+			n := nums()
+			ck.say("hold over %s", ck.hold(n[0], n[1], n[2], n[3]))
+		case "lift":
+			n := nums()
+			ck.say("lift over %s", ck.lift(n[0], n[1]))
 		case "rawswipe":
 			n := nums()
 			ck.raw = true
@@ -269,6 +278,8 @@ func (ck *check) run(steps []string) {
 			ck.state()
 		case "views":
 			ck.views()
+		case "paint":
+			ck.paint()
 		case "ax":
 			ck.dumpAX(arg)
 		default:
@@ -565,6 +576,28 @@ func (ck *check) swipe(x, y, dx, dy float64) string {
 	return over
 }
 
+// hold is the start of a swipe: the fingers touch and go dx, dy, and stay.
+func (ck *check) hold(x, y, dx, dy float64) string {
+	const steps = 12
+	var over string
+	do := func(phase int64, ddx, ddy float64) {
+		onMain(func() { over = ck.send(ck.scrollEvent(x, y, ddx, ddy, phase, 0, true), x, y) })
+	}
+	do(1, 0, 0)
+	for range steps {
+		time.Sleep(8 * time.Millisecond)
+		do(4, dx/steps, dy/steps)
+	}
+	return over
+}
+
+// lift is the end of a swipe held down: the fingers leave, still.
+func (ck *check) lift(x, y float64) string {
+	var over string
+	onMain(func() { over = ck.send(ck.scrollEvent(x, y, 0, 0, 8, 0, true), x, y) })
+	return over
+}
+
 func (ck *check) wheel(x, y, dy float64) string {
 	var over string
 	onMain(func() { over = ck.send(ck.scrollEvent(x, y, 0, dy, 0, 0, false), x, y) })
@@ -652,3 +685,35 @@ func (ck *check) shoot(name string) {
 }
 
 func abs(x float64) float64 { return max(x, -x) }
+
+// paint has the web views inside the system's views paint, as Quick Look's
+// of a Word or an Excel file: WebKit stops painting a page whose window it
+// finds covered, as this one is, under the desktop. It says whether each
+// page takes itself to show.
+func (ck *check) paint() {
+	onMain(func() {
+		var walk func(v id)
+		walk = func(v id) {
+			if objc.Send[bool](v, sel("isKindOfClass:"), class("WKWebView")) && objc.Send[bool](v, sel("respondsToSelector:"), sel("_setWindowOcclusionDetectionEnabled:")) {
+				v.Send(sel("_setWindowOcclusionDetectionEnabled:"), false)
+				// It looks again as it is hidden and shown.
+				v.Send(sel("setHidden:"), true)
+				v.Send(sel("setHidden:"), false)
+				name := text(v.Send(sel("className")))
+				done := objc.NewBlock(func(_ objc.Block, res, err id) {
+					if err != 0 {
+						ck.say("page of %s: %s", name, text(err.Send(sel("localizedDescription"))))
+						return
+					}
+					ck.say("page of %s is %s", name, text(res))
+				})
+				v.Send(sel("evaluateJavaScript:completionHandler:"), str("document.visibilityState"), done)
+			}
+			subs := v.Send(sel("subviews"))
+			for i := range objc.Send[uint](subs, sel("count")) {
+				walk(subs.Send(sel("objectAtIndex:"), i))
+			}
+		}
+		walk(ck.nswin().Send(sel("contentView")))
+	})
+}
