@@ -28,7 +28,7 @@ func TestAPlanGivesBackTheSameTrigger(t *testing.T) {
 		}
 	}
 	at := now.Add(26 * time.Hour)
-	if p := routines.PlanOf(routines.Trigger{At: at}, now); p.Rhythm != routines.Once || !p.Trigger().At.Equal(at) || p.Words() != "2026-12-26 12:24，只做一次" {
+	if p := routines.PlanOf(routines.Trigger{At: at}, now); p.Rhythm != routines.Once || !p.Trigger().At.Equal(at) || p.Words() != "2026 年 12 月 26 日 12:24，只做一次" {
 		t.Errorf("只做一次的成了 %+v，%s", p, p.Words())
 	}
 	folder := routines.Trigger{Folder: "/Users/me/发票", Pattern: "*.pdf"}
@@ -40,7 +40,7 @@ func TestAPlanGivesBackTheSameTrigger(t *testing.T) {
 		t.Errorf("只等一次的成了 %+v，%s", p, p.Words())
 	}
 	folder.Until = at
-	if p := routines.PlanOf(folder, now); p.Trigger() != folder || p.Words() != "「发票」里有 *.pdf 变了就做，只等一次，最晚等到 2026-12-26 12:24" {
+	if p := routines.PlanOf(folder, now); p.Trigger() != folder || p.Words() != "「发票」里有 *.pdf 变了就做，只等一次，最晚等到 2026 年 12 月 26 日 12:24" {
 		t.Errorf("有最晚时间的成了 %+v，%s", p, p.Words())
 	}
 }
@@ -74,7 +74,7 @@ func TestAPlanIsSaidInEnglish(t *testing.T) {
 			t.Errorf("%q 说成「%s」，应当是「%s」", pattern, got, want)
 		}
 	}
-	if got, want := plain(routines.PlanOf(routines.Trigger{At: now.Add(26 * time.Hour)}, now).Words()), "Once, 2026-12-26 at 12:24 PM"; got != want {
+	if got, want := plain(routines.PlanOf(routines.Trigger{At: now.Add(26 * time.Hour)}, now).Words()), "Once, Dec 26, 2026 at 12:24 PM"; got != want {
 		t.Errorf("只做一次的说成「%s」，应当是「%s」", got, want)
 	}
 }

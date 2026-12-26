@@ -153,7 +153,7 @@ func (p Plan) Words() string {
 	case Hourly:
 		return locales.WhenEveryHours(p.Every)
 	case Once:
-		return locales.WhenOnce(p.At.Format(time.DateOnly), at)
+		return locales.WhenOnce(kit.Date(p.At), at)
 	case OnChange:
 		when := locales.WhenFolder(filepath.Base(p.Folder))
 		if pattern := strings.TrimSpace(p.Pattern); pattern != "" {
@@ -162,7 +162,7 @@ func (p Plan) Words() string {
 		switch {
 		case !p.Until.IsZero():
 			until := p.Until.In(p.At.Location())
-			return locales.WhenFolderUntil(when, locales.DayAt(until.Format(time.DateOnly), kit.Clock(until)))
+			return locales.WhenFolderUntil(when, locales.DayAt(kit.Date(until), kit.Clock(until)))
 		case p.Single:
 			return locales.WhenFolderOnce(when)
 		}
