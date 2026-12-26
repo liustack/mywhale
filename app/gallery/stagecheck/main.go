@@ -92,6 +92,7 @@ type check struct {
 	report  map[string]any
 	closing int
 	done    bool
+	set     string // what -film films
 }
 
 func main() {
@@ -99,7 +100,8 @@ func main() {
 	shots := flag.Bool("shots", false, "take pictures of the window")
 	dark := flag.Bool("dark", false, "in the dark appearance")
 	night := flag.Bool("night", false, "on the stage that is always dark")
-	film := flag.String("film", "", "the recorder (stagecheck/film): film pictures opening, turning and closing, and judge every frame")
+	film := flag.String("film", "", "the recorder (stagecheck/film): film files opening, turning and closing, and judge every frame")
+	set := flag.String("set", "pictures", "what -film films: pictures, or ours (Markdown, text, a table, an archive, a file of no kind, a video and a sound)")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("stagecheck: -out is needed")
@@ -117,7 +119,7 @@ func main() {
 	before := len(w.Services().Artifacts.Files(fake.Main))
 	w.Exhibit()
 	fs := w.Services().Artifacts.Files(fake.Main)
-	ck := &check{out: *out, shots: *shots, report: map[string]any{}}
+	ck := &check{out: *out, shots: *shots, set: *set, report: map[string]any{}}
 	for _, f := range fs[:len(fs)-before] {
 		ck.paths = append(ck.paths, f.Path)
 	}
@@ -176,7 +178,7 @@ func (ck *check) runFilm(recorder string) {
 	defer ck.finish()
 	ck.under()
 	time.Sleep(time.Second)
-	ck.filmPictures(recorder)
+	ck.filmKinds(recorder, ck.set)
 }
 
 func (ck *check) finish() {
@@ -346,6 +348,14 @@ func (ck *check) press(code uint16, chars string) {
 		win := objc.Send[int](ck.nswin(), sel("windowNumber"))
 		ev := keyEvent(class("NSEvent"), sel("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
 			10, point{}, 0, 0, win, 0, str(chars), str(chars), false, code)
+		// The app hands a key to its key window, and this one never is:
+		// with mygo's own view holding the keyboard, the window takes it.
+		// A view of the system's holding it, the app's monitor takes it
+		// first, as it would.
+		if r := ck.nswin().Send(sel("firstResponder")); r == 0 || objc.Send[string](r.Send(sel("className")), sel("UTF8String")) == "MyGoSurfaceView" || r == ck.nswin() {
+			ck.nswin().Send(sel("sendEvent:"), ev)
+			return
+		}
 		class("NSApplication").Send(sel("sharedApplication")).Send(sel("sendEvent:"), ev)
 	})
 }

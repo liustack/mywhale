@@ -3,6 +3,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bufio"
 	"fmt"
 	"image"
@@ -20,17 +21,22 @@ import (
 // films are how many times each file is opened, turned and closed on film.
 const films = 20
 
-// filmPictures films the gallery opening, turning and closing pictures again
-// and again, and judges every frame (judge.go). Only the frames of what
-// failed stay, as pictures.
-func (ck *check) filmPictures(recorder string) {
-	dir, err := os.MkdirTemp("", "stagecheck-pictures")
+// filmKinds films the gallery opening, turning and closing files of a set
+// again and again, and judges every frame (judge.go): pictures, or the
+// files we draw and what plays. Only the frames of what failed stay, as
+// pictures.
+func (ck *check) filmKinds(recorder, set string) {
+	dir, err := os.MkdirTemp("", "stagecheck-"+set)
 	if err != nil {
 		ck.report["error"] = err.Error()
 		return
 	}
 	defer os.RemoveAll(dir)
-	paths, err := pictures(dir)
+	write := pictures
+	if set == "ours" {
+		write = ours
+	}
+	paths, err := write(dir)
 	if err != nil {
 		ck.report["error"] = err.Error()
 		return
@@ -78,6 +84,9 @@ func (ck *check) filmPictures(recorder string) {
 			if len(v.Failures) > 0 {
 				failed[key]++
 			}
+			if step.what == "open" && n < len(paths) {
+				keepLast(at, filepath.Join(ck.out, "look-"+name+".png"))
+			}
 			clean(at)
 			time.Sleep(200 * time.Millisecond)
 		}
@@ -95,7 +104,7 @@ func (ck *check) filmPictures(recorder string) {
 		}
 		sum[k] = map[string]any{"times": len(vs), "failed": failed[k], "frames": frames, "frames the file came after the stage": late, "first failures": why}
 	}
-	ck.report["film of pictures"] = sum
+	ck.report["film of "+set] = sum
 }
 
 // record films the window while act runs, for as long as wait after it.
@@ -188,6 +197,51 @@ func pictures(dir string) ([]string, error) {
 			return nil, err
 		}
 		out = append(out, path)
+	}
+	return out, nil
+}
+
+// ours writes the files we draw, and links to a video and a sound of the
+// system's.
+func ours(dir string) ([]string, error) {
+	var out []string
+	for _, f := range []struct{ name, body string }{
+		{"notes.md", "# Release notes\n\nThe gallery shows **Markdown** as a chat does.\n\n| Kind | Drawn by |\n|---|---|\n| Markdown | mygo |\n| Tables | mygo |\n\n```go\nfunc main() {}\n```\n"},
+		{"runs.csv", "run,seconds,passed\n1,12.5,yes\n2,13.1,yes\n3,11.9,no\n"},
+		{"main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hello\")\n}\n"},
+		{"thing.xyz", "?"},
+	} {
+		p := filepath.Join(dir, f.name)
+		if err := os.WriteFile(p, []byte(f.body), 0o644); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	zp := filepath.Join(dir, "bundle.zip")
+	zf, err := os.Create(zp)
+	if err != nil {
+		return nil, err
+	}
+	z := zip.NewWriter(zf)
+	for _, name := range []string{"docs/report.md", "docs/img/one.png", "readme.txt"} {
+		w, err := z.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		w.Write([]byte("hello"))
+	}
+	z.Close()
+	zf.Close()
+	out = append(out, zp)
+	for name, to := range map[string]string{
+		"film.mov":   "/System/Library/CoreServices/NotificationCenter.app/Contents/Resources/mac_widgets-edu_full.mov",
+		"glass.aiff": "/System/Library/Sounds/Glass.aiff",
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.Symlink(to, p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
 	return out, nil
 }

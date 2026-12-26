@@ -53,12 +53,14 @@ Task.detached {
         c.showsCursor = false
         let frames = Frames(URL(fileURLWithPath: args[2]))
         let stream = SCStream(filter: filter, configuration: c, delegate: nil)
-        try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "film"))
+        let queue = DispatchQueue(label: "film")
+        try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
         print("rolling")
         fflush(stdout)
         try await Task.sleep(for: .seconds(seconds))
         try await stream.stopCapture()
+        queue.sync {} // the last frame written whole
         print("frames \(frames.count)")
     } catch {
         fail("\(error)")

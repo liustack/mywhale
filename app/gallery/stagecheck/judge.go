@@ -317,6 +317,24 @@ func (v *verdict) fail(f *shot, path, format string, args ...any) {
 	if len(v.Failures) > 1 {
 		return
 	}
+	f.save(strings.TrimSuffix(path, ".raw") + ".png")
+}
+
+// keepLast keeps the last frame of a step as a picture, to look at.
+func keepLast(dir, to string) {
+	files, err := shots(dir)
+	if err != nil || len(files) == 0 {
+		return
+	}
+	f, err := readShot(files[len(files)-1])
+	if err != nil {
+		return
+	}
+	f.save(to)
+}
+
+// save writes the frame as a PNG.
+func (f *shot) save(to string) {
 	img := image.NewRGBA(image.Rect(0, 0, f.w, f.h))
 	for y := range f.h {
 		for x := range f.w {
@@ -325,7 +343,7 @@ func (v *verdict) fail(f *shot, path, format string, args ...any) {
 			img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = uint8(c[0]), uint8(c[1]), uint8(c[2]), 255
 		}
 	}
-	out, err := os.Create(strings.TrimSuffix(path, ".raw") + ".png")
+	out, err := os.Create(to)
 	if err != nil {
 		return
 	}
