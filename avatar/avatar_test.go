@@ -252,6 +252,9 @@ func area(p avatar.Path) float64 {
 	return math.Abs(sum) / 2
 }
 
+// frameArea 是画框的面积：方框减去四个角上圆角裁掉的那点。
+const frameArea = avatar.Canvas*avatar.Canvas - (4-math.Pi)*(avatar.Canvas*avatar.Corner)*(avatar.Canvas*avatar.Corner)
+
 // 家规：每头都一样敦实，占画框差不多大，任何姿势都不碰画框，也没有不动的杂物。
 func TestFamilyRules(t *testing.T) {
 	for i := range 80 { // 一列十几头同时晃，路径数有上限
@@ -264,7 +267,7 @@ func TestFamilyRules(t *testing.T) {
 			for _, st := range avatar.AllStates() {
 				p := mustNew(t, fmt.Sprintf("rule-%d", i), avatar.Options{Form: f, State: st})
 				body := layer(p, avatar.LayerBody).Path
-				if share := area(body) / (avatar.Canvas * avatar.Canvas); share < .20 || share > .40 {
+				if share := area(body) / frameArea; share < .20 || share > .40 {
 					t.Errorf("%s %s: 身体占画面 %.0f%%", p.Name, f, share*100)
 				}
 				for _, l := range p.Layers {

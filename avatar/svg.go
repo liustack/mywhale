@@ -137,27 +137,21 @@ func (s Sway) css() string {
 		"px;animation:@@k " + num(period/2) + "ms ease-in-out " + num(-past*period) + "ms infinite alternate}}"
 }
 
-// frame 是画框：苹果那种连续曲率的圆角，直边慢慢弯过去，没有接痕。
-// 系数是 iOS 系统圆角的公开近似值，单位是圆角半径。界面用 mygo 自己的，不用它。
+// frame 是画框：圆角半径是边长乘 Corner 的方框，Corner 是 0.5 时直边没了，就是正圆。
+// 圆弧用四段三次曲线近似，kappa 是常用的那个系数。
 var frame = func() Path {
 	const r, w = Corner * Canvas, Canvas
+	const k = 0.5522847498 * r
 	var p Path
-	// 四个角是同一个角转四次，这里写右上角
-	corner := [7]Point{{w - 1.08849*r, 0}, {w - .86841*r, 0}, {w - .63149*r, .07491 * r},
-		{w - .37282*r, .16906 * r}, {w - .16906*r, .37282 * r}, {w - .07491*r, .63149 * r}, {w, .86841 * r}}
-	p.move(Point{1.52866 * r, 0})
-	for i := range 4 {
-		at := func(q Point) Point {
-			for range i {
-				q = Point{w - q.Y, q.X}
-			}
-			return q
-		}
-		p.line(at(Point{w - 1.52866*r, 0}))
-		p.cubic(at(corner[0]), at(corner[1]), at(corner[2]))
-		p.cubic(at(corner[3]), at(corner[4]), at(corner[5]))
-		p.cubic(at(corner[6]), at(Point{w, 1.08849 * r}), at(Point{w, 1.52866 * r}))
-	}
+	p.move(Point{r, 0})
+	p.line(Point{w - r, 0})
+	p.cubic(Point{w - r + k, 0}, Point{w, r - k}, Point{w, r})
+	p.line(Point{w, w - r})
+	p.cubic(Point{w, w - r + k}, Point{w - r + k, w}, Point{w - r, w})
+	p.line(Point{r, w})
+	p.cubic(Point{r - k, w}, Point{0, w - r + k}, Point{0, w - r})
+	p.line(Point{0, r})
+	p.cubic(Point{0, r - k}, Point{r - k, 0}, Point{r, 0})
 	p.close()
 	return p
 }()
