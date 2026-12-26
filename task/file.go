@@ -27,6 +27,13 @@ var magic = map[string][]string{
 	".pptx": office,
 }
 
+// isPage says whether a file is a web page, which has to be opened to know
+// whether it works.
+func isPage(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	return ext == ".html" || ext == ".htm"
+}
+
 // Hollow says why a file of this size holds nothing to show for: ReasonEmpty,
 // ReasonMismatch when it is not what its extension says, or ReasonUnreadable.
 // It is "" for all others, also for those of a kind it does not know.
