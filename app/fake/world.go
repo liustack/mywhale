@@ -433,6 +433,10 @@ func (p pod) SetDuty(id int64, duty string) error {
 	return p.edit(id, func(k *whales.Whale) { k.Duty = strings.TrimSpace(duty) })
 }
 
+func (p pod) SetCounts(id int64, kind whales.Kind, doneWhen string) error {
+	return p.edit(id, func(k *whales.Whale) { k.Kind, k.DoneWhen = kind, strings.TrimSpace(doneWhen) })
+}
+
 func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
 }

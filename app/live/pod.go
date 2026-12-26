@@ -125,6 +125,11 @@ func (p pod) SetDuty(id int64, duty string) error {
 	return p.update(id, engine.WhaleUpdate{Duty: &duty})
 }
 
+func (p pod) SetCounts(id int64, kind whales.Kind, doneWhen string) error {
+	k, done := whale.DutyKind(kind), strings.TrimSpace(doneWhen)
+	return p.update(id, engine.WhaleUpdate{DutyKind: &k, DoneWhen: &done})
+}
+
 func (p pod) SetPinned(id int64, on bool) error { return p.update(id, engine.WhaleUpdate{Pinned: &on}) }
 
 // permissions 是引擎的三档在界面上叫什么。

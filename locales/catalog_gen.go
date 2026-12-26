@@ -2653,6 +2653,58 @@ func (msgs Messages) GoalCounts() string {
 	return Catalog.Format(msgs.locale, "goalCounts", nil)
 }
 
+// GoalKind says "Kind"
+// in the language the app shows.
+//
+// Label of the pop-up in the whale editor, under More: what kind of goal it
+// is.
+func GoalKind() string {
+	return Catalog.Say("goalKind", nil)
+}
+
+// GoalKind says "Kind"
+// in the language of msgs.
+//
+// Label of the pop-up in the whale editor, under More: what kind of goal it
+// is.
+func (msgs Messages) GoalKind() string {
+	return Catalog.Format(msgs.locale, "goalKind", nil)
+}
+
+// GoalDoneWhen says "Done when"
+// in the language the app shows.
+//
+// Label of the field in the whale editor, under More: what shows the goal
+// is done.
+func GoalDoneWhen() string {
+	return Catalog.Say("goalDoneWhen", nil)
+}
+
+// GoalDoneWhen says "Done when"
+// in the language of msgs.
+//
+// Label of the field in the whale editor, under More: what shows the goal
+// is done.
+func (msgs Messages) GoalDoneWhen() string {
+	return Catalog.Format(msgs.locale, "goalDoneWhen", nil)
+}
+
+// GoalKeptWhen says "Kept when"
+// in the language the app shows.
+//
+// Label of the same field for a goal that is kept: what shows it holds.
+func GoalKeptWhen() string {
+	return Catalog.Say("goalKeptWhen", nil)
+}
+
+// GoalKeptWhen says "Kept when"
+// in the language of msgs.
+//
+// Label of the same field for a goal that is kept: what shows it holds.
+func (msgs Messages) GoalKeptWhen() string {
+	return Catalog.Format(msgs.locale, "goalKeptWhen", nil)
+}
+
 // GoalKindEvidence says "Done when there’s proof"
 // in the language the app shows.
 //

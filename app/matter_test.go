@@ -325,3 +325,41 @@ func TestAStuckCardWaitsForYourWords(t *testing.T) {
 	}
 	d.tidy(t)
 }
+
+// 编辑窗口的「更多」里改目标怎么算数：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
+func TestHowAGoalCountsIsEdited(t *testing.T) {
+	d := calm(t, setup{}, fake.Release)
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if _, ok := d.starts("哪一种"); ok {
+		t.Fatal("没人说过怎么算数，「更多」也开着")
+	}
+	d.tap(t, "更多")
+	d.Advance(time.Second)
+	if _, ok := d.starts("哪一种，没定"); !ok {
+		t.Fatalf("「更多」里没有哪一种：%q", d.Texts())
+	}
+	d.tap(t, "哪一种")
+	if err := d.ChooseMenuItem("你说成了才算"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	var area ui.AccessInfo
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么算成" {
+			area = a
+		}
+	}
+	if area.Name == "" {
+		t.Fatalf("没有「怎么算成」那一格")
+	}
+	d.ClickAt(center(area.Bounds))
+	d.Key(ui.Cmd, ui.KeyA)
+	d.Type("安装包传上去，你看过发版页")
+	d.tap(t, "存储")
+	d.Advance(time.Second)
+	if k := d.whale(fake.Release); k.Kind != whales.YouSay || k.DoneWhen != "安装包传上去，你看过发版页" {
+		t.Errorf("存好以后：%+v", k)
+	}
+	d.tidy(t)
+}

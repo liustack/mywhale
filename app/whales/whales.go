@@ -67,6 +67,8 @@ type Pod interface {
 	Rename(id int64, name string) error
 	// SetDuty 改它的目标，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
+	// SetCounts 改目标怎么算数：哪一种，怎么算成。改了就算你定的，鲸鱼不再自己改。
+	SetCounts(id int64, kind Kind, doneWhen string) error
 	SetPinned(id int64, on bool) error
 	// SetPermission 换它能改哪里的文件。手上那一轮照旧的做完，已经在等你的卡片还等你定。
 	SetPermission(id int64, p Permission) error

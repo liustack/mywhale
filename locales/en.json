@@ -842,6 +842,18 @@
   "@goalCounts": {
     "description": "Folded part of the Goal group in the inspector: what kind of goal it is and what shows it is done."
   },
+  "goalKind": "Kind",
+  "@goalKind": {
+    "description": "Label of the pop-up in the whale editor, under More: what kind of goal it is."
+  },
+  "goalDoneWhen": "Done when",
+  "@goalDoneWhen": {
+    "description": "Label of the field in the whale editor, under More: what shows the goal is done."
+  },
+  "goalKeptWhen": "Kept when",
+  "@goalKeptWhen": {
+    "description": "Label of the same field for a goal that is kept: what shows it holds."
+  },
   "goalKindEvidence": "Done when there’s proof",
   "@goalKindEvidence": {
     "description": "Kind of goal: it ends once there is proof the app can check."
