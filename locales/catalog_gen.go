@@ -10487,6 +10487,24 @@ func (msgs Messages) HandoffBack() string {
 	return Catalog.Format(msgs.locale, "handoffBack", nil)
 }
 
+// HandoffLead says "{lead}:"
+// in the language the app shows.
+//
+// The last words before what was passed on, a whale's name or the word
+// after it, so the name does not run into the text.
+func HandoffLead(lead string) string {
+	return Catalog.Say("handoffLead", map[string]any{"lead": lead})
+}
+
+// HandoffLead says "{lead}:"
+// in the language of msgs.
+//
+// The last words before what was passed on, a whale's name or the word
+// after it, so the name does not run into the text.
+func (msgs Messages) HandoffLead(lead string) string {
+	return Catalog.Format(msgs.locale, "handoffLead", map[string]any{"lead": lead})
+}
+
 // HandoffLabel says "{from} to {to}: {text}"
 // in the language the app shows.
 //

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "4ded816ad5408fe1415c854a609db35a4d072317a1f4abc5999e4d246c5ef2c7",
+  "fingerprint": "067dc47a36b44eee41ab0b95e3e29ceaa22daf339fe0b19063ab18cb0af31095",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -521,7 +521,7 @@
     },
     {
       "name": "whale_list",
-      "description": "List all whales and what each one looks after. Use it before whale_ask to find the right one, and before whale_propose to make sure no whale already covers that work.",
+      "description": "List all whales and the goal of each. Use it before whale_ask to find the right one, and before whale_propose to make sure no whale already covers that work.",
       "input": {
         "additionalProperties": false,
         "properties": {},
@@ -966,7 +966,7 @@
         "additionalProperties": false,
         "properties": {
           "duty": {
-            "description": "One sentence on what it looks after, in the user's language.",
+            "description": "One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job.",
             "maxLength": 500,
             "type": "string"
           },

@@ -199,7 +199,7 @@ func (w *Window) Commands() []Group {
 func (w *Window) galleryMenu() Group {
 	g := w.Gallery
 	if g == nil {
-		return Group{id: menuGallery, Title: locales.MenuGallery, Shown: func() bool { return false }}
+		return Group{id: menuGallery} // 不在菜单栏上，见 Menu
 	}
 	path := func() string { return ui.Untrack(g.Path) }
 	open := func(do func(string) error) func() {
