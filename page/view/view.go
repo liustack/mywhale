@@ -247,6 +247,7 @@ func (s *visit) see(ctx context.Context) (picture, thumb []byte, blank bool, why
 	if thumb, why = s.shot(ctx, mygo.CaptureOptions{Width: page.ThumbWidth, Quality: 80}); why != "" {
 		return nil, nil, false, why
 	}
+	s.asked(ctx)
 	return picture, thumb, blank, ""
 }
 
@@ -303,6 +304,20 @@ func (s *visit) ask(ctx context.Context, code string, limit time.Duration) (any,
 		return nil, page.WhyGone
 	}
 	return v, ""
+}
+
+// asked notes what the page wanted from outside that WebKit does not tell of. One
+// that does not answer any more has told all it will.
+func (s *visit) asked(ctx context.Context) {
+	all, _ := s.ask(ctx, wanted, answerTime)
+	list, _ := all.([]any)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range list {
+		if a, ok := a.(string); ok {
+			s.found.Network(a)
+		}
+	}
 }
 
 // shot takes a picture. mygo is back from it when the window is gone at the

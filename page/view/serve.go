@@ -40,9 +40,12 @@ const rules = `[{"trigger":{"url-filter":".*"},"action":{"type":"block"}},` +
 //go:embed preload.js
 var preload string
 
-// frames counts what the system let the page draw, whether it has an animation or
-// not.
-const frames = `window[Symbol.for("mywhale.frames")]`
+const (
+	// frames counts what the system let the page draw, whether it has an
+	// animation or not.
+	frames = `window[Symbol.for("mywhale.frames")]`
+	wanted = `window[Symbol.for("mywhale.wanted")]`
+)
 
 // shown are the pages being shown, by the host of their address, which nobody
 // else can know.
