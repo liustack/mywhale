@@ -315,7 +315,9 @@ func (ck *check) tree() []node {
 		content := objc.Send[rect](win.Send(sel("contentView")), sel("frame"))
 		var walk func(obj id, depth int)
 		walk = func(obj id, depth int) {
-			if depth > 40 {
+			// What Quick Look's view holds of its own process is told
+			// through a stand-in that answers none of this: it is left out.
+			if depth > 40 || !objc.Send[bool](obj, sel("respondsToSelector:"), sel("accessibilityChildren")) {
 				return
 			}
 			kids := obj.Send(sel("accessibilityChildren"))
