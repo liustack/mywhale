@@ -214,7 +214,7 @@ var whyUnseen = map[page.Why]string{
 }
 
 func pageForWhale(path string, l page.Look) tools.PageLook {
-	out := tools.PageLook{Path: path, Network: l.Network, Missing: l.Missing, Blank: l.Blank, Picture: l.Picture}
+	out := tools.PageLook{Path: path, Network: l.Network, Missing: l.Missing, Blank: l.Blank, Beside: l.Beside, Picture: l.Picture}
 	if l.State == page.Unseen {
 		out.Unseen = whyUnseen[l.Why]
 	}

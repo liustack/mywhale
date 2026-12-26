@@ -28,6 +28,7 @@ func TestPageCheck(t *testing.T) {
 	}{
 		"good":     {tools.PageLook{Picture: picture}, []string{"No errors", "look at the picture"}},
 		"blank":    {tools.PageLook{Picture: picture, Blank: true}, []string{"No errors, but the picture is all of one colour"}},
+		"beside":   {tools.PageLook{Picture: picture, Beside: true}, []string{"No errors", "It uses files that lie next to it", "into the one file", "look at the picture"}},
 		"not seen": {tools.PageLook{Unseen: "it did not answer in time."}, []string{"not seen this time: it did not answer in time.", "neither that it works nor that it does not"}},
 		"broken": {broken, []string{"has problems", "\n- cube.html, line 12: ReferenceError: Can't find variable: THREE. Nothing caught this.", "\n- somewhere in the page: nope. Nothing",
 			"\n- It wants https://cdn.test/three.js from the network", "\n- It asks for the file wood.png"}},
@@ -67,11 +68,12 @@ func TestPageCheck(t *testing.T) {
 func TestPresentTellsOfPages(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(1)
-	e.fake.pages = []tools.PageLook{{Path: "/a/good.html"}, {Path: "/a/blank.html", Blank: true}, {Path: "/a/slow.html", Unseen: "there was no time left for it."}, broken}
+	e.fake.pages = []tools.PageLook{{Path: "/a/good.html"}, {Path: "/a/blank.html", Blank: true}, {Path: "/a/two.html", Beside: true}, {Path: "/a/slow.html", Unseen: "there was no time left for it."}, broken}
 	answer, refused := invoke(t, s, "present", args{"paths": []string{"/a/good.html"}, "note": "n"})
 	for _, want := range []string{
 		"Shown to the user as file cards.\nThe app opened /a/good.html: no errors.\n",
 		"/a/blank.html: no errors, but all of it is one colour",
+		"opened /a/two.html: no errors. It uses files that lie next to it",
 		"did not get to see /a/slow.html: there was no time left for it. That says neither",
 		"opened /a/cube.html, and it has problems. Fix them and hand it over again:\n- cube.html, line 12",
 	} {

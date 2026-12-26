@@ -54,18 +54,27 @@ func (p PageLook) problems() string {
 
 const unseen = "That says neither that it works nor that it does not, so do not say that it was checked."
 
+// beside reminds of what the files next to a page mean for the user. That is no
+// fault: here the page works.
+func (p PageLook) beside() string {
+	if !p.Beside {
+		return ""
+	}
+	return " It uses files that lie next to it, so it may be empty for the user when he sends it on alone or opens it with a double click, as browsers do not import scripts from the disk. If he may do either, write everything into the one file: scripts and styles inline, pictures and fonts as data: URLs."
+}
+
 // checked says what came of page_check.
 func checked(p PageLook) string {
 	if p.Unseen != "" {
 		return "The page was not seen this time: " + p.Unseen + " " + unseen
 	}
 	if bad := p.problems(); bad != "" {
-		return "The page has problems. Fix them and check it again:" + bad
+		return "The page has problems. Fix them and check it again:" + bad + strings.Replace(p.beside(), " ", "\n", 1)
 	}
 	if p.Blank {
-		return "No errors, but the picture is all of one colour. Unless that is meant, find out why: what is there may come only later or after a click, lie outside of the window, or have the colour of the background."
+		return "No errors, but the picture is all of one colour. Unless that is meant, find out why: what is there may come only later or after a click, lie outside of the window, or have the colour of the background." + p.beside()
 	}
-	return "No errors, nothing missing, and nothing wanted from the network. Now look at the picture: is it what the user asked for?"
+	return "No errors, nothing missing, and nothing wanted from the network." + p.beside() + " Now look at the picture: is it what the user asked for?"
 }
 
 // presented says what came of the pages among files that were handed over.
@@ -79,9 +88,9 @@ func presented(pages []PageLook) string {
 		case bad != "":
 			fmt.Fprintf(&b, "\nThe app opened %s, and it has problems. Fix them and hand it over again:%s", p.Path, bad)
 		case p.Blank:
-			fmt.Fprintf(&b, "\nThe app opened %s: no errors, but all of it is one colour. Unless that is meant, look into it with page_check.", p.Path)
+			fmt.Fprintf(&b, "\nThe app opened %s: no errors, but all of it is one colour. Unless that is meant, look into it with page_check.%s", p.Path, p.beside())
 		default:
-			fmt.Fprintf(&b, "\nThe app opened %s: no errors.", p.Path)
+			fmt.Fprintf(&b, "\nThe app opened %s: no errors.%s", p.Path, p.beside())
 		}
 	}
 	return b.String()
