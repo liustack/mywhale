@@ -25,6 +25,9 @@ type File struct {
 	// not known. Plain says there is nothing to see of it.
 	Shape Shape
 	Plain bool
+	// Whale made it, 0 is not known. Of a web page there is something to see
+	// only with it.
+	Whale int64
 	// Visit 去对话里交它的那一条，nil 就没有这个动作。
 	Visit func()
 }
@@ -52,7 +55,8 @@ type Sight struct {
 	Runs     bool // 打开了会跑起来，见 runs
 	Size     int64
 	Modified time.Time
-	err      error // 不在或者看不了是为什么
+	seen     uint64 // tells the picture there is of a web page as it is now, 0 for none
+	err      error  // 不在或者看不了是为什么
 }
 
 // sight 去盘上查一个文件。可能要等，在后台叫。
@@ -83,13 +87,23 @@ type Peek struct {
 	// never gives the icon of its kind. Nil shows every file by its name.
 	Draw func(ctx context.Context, path string, w, h, scale float32) (*image.RGBA, error)
 
+	// Page is what was last seen of a web page of a whale. It asks the disk.
+	Page func(whale int64, path string) Page
+	// Run opens a web page here, shut off from everything. Browse opens one in
+	// the browser.
+	Run    func(o Opening)
+	Browse func(path string) error
+
 	album  album
 	drawn  map[string][]ui.Element // 这会儿画着的，翻到哪个就缩回哪个
+	faces  map[string][]ui.Element // those of them that are pictures
 	spots  map[*Spot]bool          // 画着的，和它们查到的样子
 	on     func()                  // 看键盘停着的那一个，没停在文件上就是 nil
 	onSpot *Spot
-	again  *ui.Signal[int]
-	turn   int // 点过几次，慢的那次回来时已经点了别的就不管它
+	// pressed is the button of the file being opened, to give the keyboard back to.
+	pressed ui.Element
+	again   *ui.Signal[int]
+	turn    int // 点过几次，慢的那次回来时已经点了别的就不管它
 }
 
 // Beside 把一件要等的事放到旁边做，做完了用 Context.Post 送回来。
@@ -115,7 +129,12 @@ func (k *Peek) Latest(all []File) {
 
 // Look 就地看 f，左右键翻 all 里别的：不在了的、会跑起来的跳过，同一个文件出现几次只算头一次。
 // f 自己会跑起来就只在访达里亮出来。from 是点的那一块，零值就找画着它的地方。
+// 网页在自己的查看页里打开，不进系统的快速查看，翻的时候也跳过。
 func (k *Peek) Look(f File, all []File, from ui.Element) {
+	if IsPage(f.Path) && k.Run != nil {
+		k.look(f, from)
+		return
+	}
 	k.check(f, func() func(Sight) {
 		var paths []string
 		me, at, seen := f.Local(), 0, map[string]bool{}
@@ -127,7 +146,7 @@ func (k *Peek) Look(f File, all []File, from ui.Element) {
 			seen[p] = true
 			if p == me {
 				at, paths = len(paths), append(paths, p)
-			} else if s := sight(p); s.Here && !s.Runs {
+			} else if s := sight(p); s.Here && !s.Runs && !IsPage(p) {
 				paths = append(paths, p)
 			}
 		}
@@ -153,7 +172,7 @@ func (k *Peek) check(f File, more func() (then func(Sight))) {
 	k.turn++
 	turn := k.turn
 	k.Beside(func() {
-		s := sight(f.Local())
+		s := k.sight(f)
 		var then func(Sight)
 		if s.Here {
 			then = more()
@@ -227,14 +246,14 @@ func (k *Peek) Again() {
 		return
 	}
 	c := ui.Current()
-	paths := map[*Spot]string{}
+	all := map[*Spot]File{}
 	for p := range k.spots {
-		paths[p] = p.Local()
+		all[p] = p.File
 	}
 	k.Beside(func() {
 		got := map[*Spot]Sight{}
-		for p, path := range paths {
-			got[p] = sight(path)
+		for p, f := range all {
+			got[p] = k.sight(f)
 		}
 		c.Post(func() {
 			for p, s := range got {

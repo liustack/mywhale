@@ -21,16 +21,20 @@ const (
 	paper                 // the first page
 	slide                 // the first slide
 	film                  // a frame
+	web                   // a web page, as the app saw it when it looked
 )
 
 // looks are the files that show in the conversation as a picture of what is
 // in them. Words and tables are not among them: small, they are grey lines
-// that say less than the name. Nothing that runs may be here either.
+// that say less than the name. Nothing that runs may be here either, but for web
+// pages, which the system is never asked to draw: their picture is one that the
+// app keeps, see Peek.Page.
 var looks = map[string]kind{
 	".png": still, ".jpg": still, ".jpeg": still, ".gif": still, ".heic": still, ".webp": still, ".tiff": still, ".svg": still,
 	".pdf": paper,
 	".key": slide, ".ppt": slide, ".pptx": slide,
 	".mp4": film, ".mov": film,
+	".html": web, ".htm": web,
 }
 
 func kindOf(path string) kind { return looks[strings.ToLower(filepath.Ext(path))] }
@@ -52,6 +56,8 @@ func (k kind) usual() Shape {
 		return Shape{595, 842} // A4
 	case slide, film:
 		return Shape{1280, 720}
+	case web:
+		return Shape{1280, 800} // page.Width and page.Height
 	}
 	return Shape{1280, 960}
 }
@@ -106,7 +112,7 @@ const (
 // while for a film or slides. shows is false when there is nothing to see of
 // it. A zero shape that shows is one that could not be told in time.
 func Survey(ctx context.Context, path string) (shape Shape, shows bool) {
-	if kindOf(path) == 0 || sight(path).Runs {
+	if k := kindOf(path); k == 0 || k == web || sight(path).Runs {
 		return Shape{}, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, patience)
@@ -132,7 +138,7 @@ func Draw(ctx context.Context, path string, w, h, scale float32) (*image.RGBA, e
 func (k *Peek) Learn(f File, then func(Shape)) {
 	c, path := ui.Current(), f.Local()
 	k.Beside(func() {
-		if sight(path).Runs {
+		if IsPage(path) || sight(path).Runs {
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), patience)

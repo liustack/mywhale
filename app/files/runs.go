@@ -22,7 +22,7 @@ var runs = []string{
 // papers 是常见的文稿、图和影音。别的文件带着可执行权限就当会跑起来，它们不算：
 // 从 U 盘拷来的文件全都带着这个权限。
 var papers = []string{
-	".txt", ".md", ".rtf", ".pdf", ".csv", ".json", ".xml", ".html", ".log",
+	".txt", ".md", ".rtf", ".pdf", ".csv", ".json", ".xml", ".html", ".htm", ".log",
 	".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pages", ".numbers", ".key",
 	".png", ".jpg", ".jpeg", ".gif", ".heic", ".webp", ".tiff", ".svg",
 	".mp3", ".m4a", ".wav", ".mp4", ".mov", ".zip",
