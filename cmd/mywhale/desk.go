@@ -156,19 +156,7 @@ func (d *desk) leave(e *mygo.QuitEvent) {
 func (d *desk) dress() {
 	d.model = app.NewWindow(d.sv, d.saved)
 	kit.Region = mygo.App.Region
-	if d.gallery { // 菜单要先知道有画廊
-		v := gallery.NewViewer(gallery.Options{
-			Window:  func() uintptr { return d.win.NativeHandle() },
-			Forward: func(ev uintptr) bool { return d.win.ForwardEvent(ev) },
-			Open:    mygo.Shell.OpenPath, Reveal: mygo.Shell.RevealItem,
-			Trial: gallery.TrialFromEnv(),
-		})
-		d.model.UseGallery(v)
-		if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
-			shown := d.shown
-			d.shown = func() { shown(); go probe(d.win, v, dir) }
-		}
-	}
+	d.looks() // 菜单要先知道有画廊
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {
 		if d.win != nil {
 			d.win.Show()
@@ -189,12 +177,6 @@ func (d *desk) dress() {
 		}
 		return at[0]
 	}
-	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
-		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {
-			r, ok := from(i)
-			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
-		}})
-	}
 	d.model.Peek.Draw = files.Draw
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem
 	d.model.Peek.Browse, d.model.Pages.Web = browse, mygo.Shell.OpenExternal
@@ -210,6 +192,30 @@ func (d *desk) dress() {
 	d.model.Connectors = d.openConnectors
 	if at := credits(); at != "" {
 		d.model.Credits = func() error { return mygo.Shell.OpenPath(at) }
+	}
+}
+
+// looks 接上看文件：系统的快速查看，带 -gallery 时换成画廊。
+func (d *desk) looks() {
+	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
+		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {
+			r, ok := from(i)
+			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
+		}})
+	}
+	if !d.gallery {
+		return
+	}
+	v := gallery.NewViewer(gallery.Options{
+		Window:  func() uintptr { return d.win.NativeHandle() },
+		Forward: func(ev uintptr) bool { return d.win.ForwardEvent(ev) },
+		Open:    mygo.Shell.OpenPath, Reveal: mygo.Shell.RevealItem,
+		Trial: gallery.TrialFromEnv(),
+	})
+	d.model.UseGallery(v)
+	if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
+		shown := d.shown
+		d.shown = func() { shown(); go probe(d.win, v, dir) }
 	}
 }
 
