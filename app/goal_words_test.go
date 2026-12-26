@@ -56,3 +56,30 @@ func TestASaidDoneIsNamedOnce(t *testing.T) {
 		}
 	}
 }
+
+// 假数据里应用自己写的提醒那几个字也从目录里取，英文界面上不冒中文。
+func TestTheDemoReminderIsSaidInTheReadersLanguage(t *testing.T) {
+	apptest.In(t, "en")
+	ui.NewTester(func() {}, 1, 1).Close() // 上一张界面定过的语言还记着，假数据造的时候要读，先清掉
+	d := calm(t, setup{still: true, lang: "en"}, fake.Tokyo)
+	for _, s := range d.Texts() {
+		if strings.Contains(s, "提醒 ·") {
+			t.Errorf("英文界面上写着 %q", s)
+		}
+	}
+	if !d.HasText("Reminder · Today") {
+		t.Errorf("提醒底下没写是什么时候的：%q", d.Texts())
+	}
+	runs := d.world.Services().Routines
+	for _, r := range runs.Routines(fake.Tokyo) {
+		all, err := runs.Runs(r.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, run := range all {
+			if run.Line == "提醒过了" {
+				t.Errorf("英文界面的记录里写着 %q", run.Line)
+			}
+		}
+	}
+}

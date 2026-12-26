@@ -195,9 +195,9 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 	add(Accounts, 972, routines.Spec{Title: "月底对账", Prompt: "把这个月的对账单和流水对一遍，对不上的逐笔列出来，不猜原因。", Trigger: routines.Trigger{Cron: "0 9 28 * *"}}, false, "11 月的对完了，差 1 笔", true,
 		ran(27*day, routines.Done, routines.Scheduled, 52000, "11 月的对完了，差 1 笔"))
 	add(Tokyo, 991, routines.Spec{Title: "带上护照", Remind: "护照和两张打印的机票放进随身的包。", Trigger: routines.Trigger{At: time.Date(now.Year()+1, 3, 25, 20, 0, 0, 0, now.Location())}}, false, "还没做过", true)
-	booked := ran(time.Hour, routines.Done, routines.Scheduled, 0, "提醒过了")
+	booked := ran(time.Hour, routines.Done, routines.Scheduled, 0, locales.RunReminded())
 	booked.Ended = booked.Started
-	add(Tokyo, 992, routines.Spec{Title: "看房价", Remind: "看一眼浅草那家酒店降价没有。", Trigger: routines.Trigger{Cron: "0 9 * * 1,5"}}, false, "提醒过了", true, booked)
+	add(Tokyo, 992, routines.Spec{Title: "看房价", Remind: "看一眼浅草那家酒店降价没有。", Trigger: routines.Trigger{Cron: "0 9 * * 1,5"}}, false, locales.RunReminded(), true, booked)
 	add(Practice, 981, routines.Spec{Title: "练二十分钟英语", Prompt: "用英语问我，一次问一句，我答完再问下一句。二十分钟收，说错的地方最后一起讲。", Trigger: routines.Trigger{Cron: "0 20 * * *"}}, false, "昨晚练了，改了 3 处", true,
 		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }
