@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -13,13 +14,19 @@ func TestTheUserGoesFirst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var line turns
 		var had []string
+		var mu sync.Mutex // the race detector does not know that a bubble takes turns
+		note := func(name string) {
+			mu.Lock()
+			defer mu.Unlock()
+			had = append(had, name)
+		}
 		look := func(name string) {
 			for {
 				turn, way := context.WithCancel(t.Context())
 				if !line.take(t.Context(), way) {
 					return
 				}
-				had = append(had, name)
+				note(name)
 				var gone bool
 				select {
 				case <-time.After(time.Minute):
@@ -41,13 +48,17 @@ func TestTheUserGoesFirst(t *testing.T) {
 		if !line.take(t.Context(), nil) || time.Since(began) != 0 {
 			t.Fatalf("the user waited %v", time.Since(began))
 		}
-		had = append(had, "user")
+		note("user")
 		time.Sleep(time.Hour) // nothing else has a turn meanwhile
 		line.give()
 		time.Sleep(time.Hour)
+		mu.Lock()
+		defer mu.Unlock()
 		if want := []string{"a", "user", "b", "a"}; len(had) != 4 || had[1] != want[1] || had[2] != want[2] || had[3] != want[3] {
 			t.Errorf("the turns went to %v, want %v", had, want)
 		}
+		line.mu.Lock()
+		defer line.mu.Unlock()
 		if line.taken {
 			t.Error("a turn was not given back")
 		}
