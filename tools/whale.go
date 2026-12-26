@@ -8,7 +8,7 @@ import (
 
 func (s *Server) addWhaleTools() {
 	add(s, Standing, "whale_list",
-		"List all whales and what each one looks after. Use it before whale_ask to find the right one, "+
+		"List all whales and the goal of each. Use it before whale_ask to find the right one, "+
 			"and before whale_propose to make sure no whale already covers that work.",
 		object(props{}),
 		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
@@ -66,7 +66,7 @@ func (s *Server) addWhaleTools() {
 			"Nothing is created unless the user agrees on the card.",
 		object(props{
 			"name":    str("What it is about, not a job title, in the user's language.", MaxName),
-			"duty":    str("One sentence on what it looks after, in the user's language.", MaxDuty),
+			"duty":    str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job.", MaxDuty),
 			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
 			"task_id": taskArg(),
 		}, "name", "duty", "message"),
@@ -90,39 +90,54 @@ func (s *Server) addWhaleTools() {
 		})
 
 	add(s, Standing, "whale_take_on",
-		"Write down what you are called and what you look after. The user sees both in the app. "+
-			"Call it once by yourself, with both, as soon as you know what this is about. The main whale does not. "+
-			"After that only when the user asks for another name or for something else to look after: "+
+		"Write down what you are called and what you look after, and how that counts. The user sees it in the app. "+
+			"Call it once by yourself, with a name and a goal, as soon as you know what this is about. The main whale does not. "+
+			"After that, by yourself only how it counts, and the rest only when the user asks for another name or another goal: "+
 			"then give what is to change and their words in quote.",
 		object(props{
 			"name": str("What this is about in a few words, not a job title, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.", MaxName),
-			"duty": str("One sentence on what you look after as you understand it, in the language the user writes in.", MaxDuty),
-			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages.",
-				MaxQuote),
+			"duty": str("One sentence on what is to come true or to stay true, as you understand it, in the language the user writes in. "+
+				"How things are to be, never a job.", MaxDuty),
+			"kind": choice("What kind of goal it is. evidence: it ends, and there will be proof the app can check, such as a file, a command that ran, a page. "+
+				"user_says: it ends when the user says it is done, such as a trip that is planned. "+
+				"keep: it has no end, something is to stay true, such as accounts that add up every month.", DutyKinds),
+			"done_when": str("Only if you can name something concrete: what shows it is done, or for keep that it holds. "+
+				"Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. "+
+				"If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.", MaxDoneWhen),
+			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. "+
+				"The first time, when you choose the name yourself, leave it out.", MaxQuote),
 			"task_id": taskArg(),
 		}),
 		func(ctx context.Context, c Caller, a struct {
-			Name  string `json:"name"`
-			Duty  string `json:"duty"`
-			Quote string `json:"quote"`
+			Name     string `json:"name"`
+			Duty     string `json:"duty"`
+			Kind     string `json:"kind"`
+			DoneWhen string `json:"done_when"`
+			Quote    string `json:"quote"`
 			inTask
 		}) (string, error) {
 			var v check
 			v.text("quote", &a.Quote, MaxQuote, false)
-			v.text("name", &a.Name, MaxName, a.Quote == "")
-			v.text("duty", &a.Duty, MaxDuty, a.Quote == "")
-			if a.Name == "" && a.Duty == "" {
-				v.fail("give the name or the duty that is to change.")
+			v.text("name", &a.Name, MaxName, false)
+			v.text("duty", &a.Duty, MaxDuty, false)
+			v.text("done_when", &a.DoneWhen, MaxDoneWhen, false)
+			if a.Kind != "" {
+				v.oneOf("kind", a.Kind, DutyKinds)
+			}
+			if a.Name == "" && a.Duty == "" && a.Kind == "" && a.DoneWhen == "" {
+				v.fail("give what is to change: the name, the goal, or how it counts.")
 			}
 			if v.err != nil {
 				return "", v.err
 			}
-			now, err := s.cfg.Backend.TakeOn(ctx, c, Matter{Name: a.Name, Duty: a.Duty, Quote: a.Quote})
+			now, err := s.cfg.Backend.TakeOn(ctx, c, Matter{Name: a.Name, Duty: a.Duty, Kind: a.Kind, DoneWhen: a.DoneWhen, Quote: a.Quote})
 			if err != nil {
 				return "", err
 			}
 			seen := "The user sees that in the chat, so go on without mentioning it."
 			switch {
+			case a.Name == "" && a.Duty == "":
+				return "How it counts is written down. " + seen, nil
 			case now.NameKept:
 				return fmt.Sprintf("What you look after is written down. You are still called %s, as the user chose that name themselves. %s", oneLine(now.Name), seen), nil
 			case a.Duty == "":

@@ -1333,7 +1333,7 @@ func (msgs Messages) MenuAcknowledgements() string {
 	return Catalog.Format(msgs.locale, "menuAcknowledgements", nil)
 }
 
-// MenuNewWhale says "New Whale"
+// MenuNewWhale says "New Goal"
 // in the language the app shows.
 //
 // Menu item and command.
@@ -1341,7 +1341,7 @@ func MenuNewWhale() string {
 	return Catalog.Say("menuNewWhale", nil)
 }
 
-// MenuNewWhale says "New Whale"
+// MenuNewWhale says "New Goal"
 // in the language of msgs.
 //
 // Menu item and command.
@@ -1445,6 +1445,24 @@ func MenuArchive() string {
 // it has stays.
 func (msgs Messages) MenuArchive() string {
 	return Catalog.Format(msgs.locale, "menuArchive", nil)
+}
+
+// MenuArchiveDone says "Mark Done and Archive"
+// in the language the app shows.
+//
+// Menu item: the whale's goal came true, put it away and keep that it is
+// done. Plain Archive lets it go.
+func MenuArchiveDone() string {
+	return Catalog.Say("menuArchiveDone", nil)
+}
+
+// MenuArchiveDone says "Mark Done and Archive"
+// in the language of msgs.
+//
+// Menu item: the whale's goal came true, put it away and keep that it is
+// done. Plain Archive lets it go.
+func (msgs Messages) MenuArchiveDone() string {
+	return Catalog.Format(msgs.locale, "menuArchiveDone", nil)
 }
 
 // MenuUnarchive says "Unarchive"
@@ -1883,7 +1901,7 @@ func (msgs Messages) SidebarArchivedCount(count int) string {
 	return Catalog.Format(msgs.locale, "sidebarArchivedCount", map[string]any{"count": count})
 }
 
-// SidebarNewWhale says "New Whale"
+// SidebarNewWhale says "New Goal"
 // in the language the app shows.
 //
 // Tooltip of the plus button in the sidebar.
@@ -1891,7 +1909,7 @@ func SidebarNewWhale() string {
 	return Catalog.Say("sidebarNewWhale", nil)
 }
 
-// SidebarNewWhale says "New Whale"
+// SidebarNewWhale says "New Goal"
 // in the language of msgs.
 //
 // Tooltip of the plus button in the sidebar.
@@ -2613,6 +2631,158 @@ func InspectorJobEdit() string {
 // Tooltip on the goal of the whale, in the panel on the right.
 func (msgs Messages) InspectorJobEdit() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
+}
+
+// GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
+// in the language the app shows.
+//
+// In the inspector, under How You’ll Know, once the user agreed that the
+// goal is done. when picks the case, day is a weekday or a date.
+func GoalReachedOn(when string, day string) string {
+	return Catalog.Say("goalReachedOn", map[string]any{"when": when, "day": day})
+}
+
+// GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
+// in the language of msgs.
+//
+// In the inspector, under How You’ll Know, once the user agreed that the
+// goal is done. when picks the case, day is a weekday or a date.
+func (msgs Messages) GoalReachedOn(when string, day string) string {
+	return Catalog.Format(msgs.locale, "goalReachedOn", map[string]any{"when": when, "day": day})
+}
+
+// GoalCounts says "How You’ll Know"
+// in the language the app shows.
+//
+// Folded part of the Goal group in the inspector: what kind of goal it is
+// and what shows it is done.
+func GoalCounts() string {
+	return Catalog.Say("goalCounts", nil)
+}
+
+// GoalCounts says "How You’ll Know"
+// in the language of msgs.
+//
+// Folded part of the Goal group in the inspector: what kind of goal it is
+// and what shows it is done.
+func (msgs Messages) GoalCounts() string {
+	return Catalog.Format(msgs.locale, "goalCounts", nil)
+}
+
+// GoalKind says "Kind"
+// in the language the app shows.
+//
+// Label of the pop-up in the whale editor, under More: what kind of goal it
+// is.
+func GoalKind() string {
+	return Catalog.Say("goalKind", nil)
+}
+
+// GoalKind says "Kind"
+// in the language of msgs.
+//
+// Label of the pop-up in the whale editor, under More: what kind of goal it
+// is.
+func (msgs Messages) GoalKind() string {
+	return Catalog.Format(msgs.locale, "goalKind", nil)
+}
+
+// GoalDoneWhen says "Done when"
+// in the language the app shows.
+//
+// Label of the field in the whale editor, under More: what shows the goal
+// is done.
+func GoalDoneWhen() string {
+	return Catalog.Say("goalDoneWhen", nil)
+}
+
+// GoalDoneWhen says "Done when"
+// in the language of msgs.
+//
+// Label of the field in the whale editor, under More: what shows the goal
+// is done.
+func (msgs Messages) GoalDoneWhen() string {
+	return Catalog.Format(msgs.locale, "goalDoneWhen", nil)
+}
+
+// GoalKeptWhen says "Kept when"
+// in the language the app shows.
+//
+// Label of the same field for a goal that is kept: what shows it holds.
+func GoalKeptWhen() string {
+	return Catalog.Say("goalKeptWhen", nil)
+}
+
+// GoalKeptWhen says "Kept when"
+// in the language of msgs.
+//
+// Label of the same field for a goal that is kept: what shows it holds.
+func (msgs Messages) GoalKeptWhen() string {
+	return Catalog.Format(msgs.locale, "goalKeptWhen", nil)
+}
+
+// GoalKindEvidence says "When there’s proof"
+// in the language the app shows.
+//
+// Kind of goal: it ends once there is proof the app can check.
+func GoalKindEvidence() string {
+	return Catalog.Say("goalKindEvidence", nil)
+}
+
+// GoalKindEvidence says "When there’s proof"
+// in the language of msgs.
+//
+// Kind of goal: it ends once there is proof the app can check.
+func (msgs Messages) GoalKindEvidence() string {
+	return Catalog.Format(msgs.locale, "goalKindEvidence", nil)
+}
+
+// GoalKindUserSays says "When you say so"
+// in the language the app shows.
+//
+// Kind of goal: it ends once the user says it is done.
+func GoalKindUserSays() string {
+	return Catalog.Say("goalKindUserSays", nil)
+}
+
+// GoalKindUserSays says "When you say so"
+// in the language of msgs.
+//
+// Kind of goal: it ends once the user says it is done.
+func (msgs Messages) GoalKindUserSays() string {
+	return Catalog.Format(msgs.locale, "goalKindUserSays", nil)
+}
+
+// GoalKindKeep says "Ongoing"
+// in the language the app shows.
+//
+// Kind of goal: it has no end, something is to stay true.
+func GoalKindKeep() string {
+	return Catalog.Say("goalKindKeep", nil)
+}
+
+// GoalKindKeep says "Ongoing"
+// in the language of msgs.
+//
+// Kind of goal: it has no end, something is to stay true.
+func (msgs Messages) GoalKindKeep() string {
+	return Catalog.Format(msgs.locale, "goalKindKeep", nil)
+}
+
+// GoalKindNone says "Not set"
+// in the language the app shows.
+//
+// Kind of goal nobody has said.
+func GoalKindNone() string {
+	return Catalog.Say("goalKindNone", nil)
+}
+
+// GoalKindNone says "Not set"
+// in the language of msgs.
+//
+// Kind of goal nobody has said.
+func (msgs Messages) GoalKindNone() string {
+	return Catalog.Format(msgs.locale, "goalKindNone", nil)
 }
 
 // HelloSuggestions says "Suggestions"
@@ -3509,6 +3679,22 @@ func (msgs Messages) WhaleArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleArchived", map[string]any{"name": name})
 }
 
+// WhaleArchivedDone says "“{name}” done and archived"
+// in the language the app shows.
+//
+// Toast after archiving a whale as done. name is the whale.
+func WhaleArchivedDone(name string) string {
+	return Catalog.Say("whaleArchivedDone", map[string]any{"name": name})
+}
+
+// WhaleArchivedDone says "“{name}” done and archived"
+// in the language of msgs.
+//
+// Toast after archiving a whale as done. name is the whale.
+func (msgs Messages) WhaleArchivedDone(name string) string {
+	return Catalog.Format(msgs.locale, "whaleArchivedDone", map[string]any{"name": name})
+}
+
 // WhaleNotArchived says "Couldn’t archive “{name}”"
 // in the language the app shows.
 //
@@ -3639,18 +3825,20 @@ func (msgs Messages) WhaleStateWaiting() string {
 	return Catalog.Format(msgs.locale, "whaleStateWaiting", nil)
 }
 
-// WhaleStateBlocked says "Stuck"
+// WhaleStateBlocked says "Halted"
 // in the language the app shows.
 //
-// What a whale is at: a problem keeps it from going on.
+// What a whale is at: a problem keeps it from going on. Not the same as a
+// goal that is stuck, which the whale says itself.
 func WhaleStateBlocked() string {
 	return Catalog.Say("whaleStateBlocked", nil)
 }
 
-// WhaleStateBlocked says "Stuck"
+// WhaleStateBlocked says "Halted"
 // in the language of msgs.
 //
-// What a whale is at: a problem keeps it from going on.
+// What a whale is at: a problem keeps it from going on. Not the same as a
+// goal that is stuck, which the whale says itself.
 func (msgs Messages) WhaleStateBlocked() string {
 	return Catalog.Format(msgs.locale, "whaleStateBlocked", nil)
 }
@@ -10299,6 +10487,24 @@ func (msgs Messages) HandoffBack() string {
 	return Catalog.Format(msgs.locale, "handoffBack", nil)
 }
 
+// HandoffLead says "{lead}:"
+// in the language the app shows.
+//
+// The last words before what was passed on, a whale's name or the word
+// after it, so the name does not run into the text.
+func HandoffLead(lead string) string {
+	return Catalog.Say("handoffLead", map[string]any{"lead": lead})
+}
+
+// HandoffLead says "{lead}:"
+// in the language of msgs.
+//
+// The last words before what was passed on, a whale's name or the word
+// after it, so the name does not run into the text.
+func (msgs Messages) HandoffLead(lead string) string {
+	return Catalog.Format(msgs.locale, "handoffLead", map[string]any{"lead": lead})
+}
+
 // HandoffLabel says "{from} to {to}: {text}"
 // in the language the app shows.
 //
@@ -10523,6 +10729,348 @@ func ApprovalLabel(what string) string {
 // VoiceOver name of a card, and a line in the list of whales.
 func (msgs Messages) ApprovalLabel(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLabel", map[string]any{"what": what})
+}
+
+// ReachedBrief says "Says it’s done"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for which goal a whale says is
+// done.
+func ReachedBrief() string {
+	return Catalog.Say("reachedBrief", nil)
+}
+
+// ReachedBrief says "Says it’s done"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for which goal a whale says is
+// done.
+func (msgs Messages) ReachedBrief() string {
+	return Catalog.Format(msgs.locale, "reachedBrief", nil)
+}
+
+// ReachedTitle says "Says it’s done: {goal}"
+// in the language the app shows.
+//
+// Title of the card where a whale says its goal has come true. goal is the
+// goal.
+func ReachedTitle(goal string) string {
+	return Catalog.Say("reachedTitle", map[string]any{"goal": goal})
+}
+
+// ReachedTitle says "Says it’s done: {goal}"
+// in the language of msgs.
+//
+// Title of the card where a whale says its goal has come true. goal is the
+// goal.
+func (msgs Messages) ReachedTitle(goal string) string {
+	return Catalog.Format(msgs.locale, "reachedTitle", map[string]any{"goal": goal})
+}
+
+// ReachedNothingToCheck says "Nothing the app could check"
+// in the language the app shows.
+//
+// On the card where a whale says its goal is done, when it gave no proof.
+func ReachedNothingToCheck() string {
+	return Catalog.Say("reachedNothingToCheck", nil)
+}
+
+// ReachedNothingToCheck says "Nothing the app could check"
+// in the language of msgs.
+//
+// On the card where a whale says its goal is done, when it gave no proof.
+func (msgs Messages) ReachedNothingToCheck() string {
+	return Catalog.Format(msgs.locale, "reachedNothingToCheck", nil)
+}
+
+// ReachedTask says "Background task #{id}"
+// in the language the app shows.
+//
+// Proof on the card where a whale says its goal is done: one of its
+// background tasks, whose title is not known.
+func ReachedTask(id string) string {
+	return Catalog.Say("reachedTask", map[string]any{"id": id})
+}
+
+// ReachedTask says "Background task #{id}"
+// in the language of msgs.
+//
+// Proof on the card where a whale says its goal is done: one of its
+// background tasks, whose title is not known.
+func (msgs Messages) ReachedTask(id string) string {
+	return Catalog.Format(msgs.locale, "reachedTask", map[string]any{"id": id})
+}
+
+// ReachedNotYet says "Not Yet"
+// in the language the app shows.
+//
+// Button on the card where a whale says its goal is done: it is not. Also
+// what the card says once this was chosen.
+func ReachedNotYet() string {
+	return Catalog.Say("reachedNotYet", nil)
+}
+
+// ReachedNotYet says "Not Yet"
+// in the language of msgs.
+//
+// Button on the card where a whale says its goal is done: it is not. Also
+// what the card says once this was chosen.
+func (msgs Messages) ReachedNotYet() string {
+	return Catalog.Format(msgs.locale, "reachedNotYet", nil)
+}
+
+// ReachedDone says "Mark Done"
+// in the language the app shows.
+//
+// Button on the card where a whale says its goal is done: agree. The whale
+// is archived then.
+func ReachedDone() string {
+	return Catalog.Say("reachedDone", nil)
+}
+
+// ReachedDone says "Mark Done"
+// in the language of msgs.
+//
+// Button on the card where a whale says its goal is done: agree. The whale
+// is archived then.
+func (msgs Messages) ReachedDone() string {
+	return Catalog.Format(msgs.locale, "reachedDone", nil)
+}
+
+// ReachedMarkedDone says "Marked done"
+// in the language the app shows.
+//
+// What the card where a whale says its goal is done reads once you agreed.
+func ReachedMarkedDone() string {
+	return Catalog.Say("reachedMarkedDone", nil)
+}
+
+// ReachedMarkedDone says "Marked done"
+// in the language of msgs.
+//
+// What the card where a whale says its goal is done reads once you agreed.
+func (msgs Messages) ReachedMarkedDone() string {
+	return Catalog.Format(msgs.locale, "reachedMarkedDone", nil)
+}
+
+// GoalReadOutside says "It read web pages or files before saying this."
+// in the language the app shows.
+//
+// Small line on a card about a goal, when what the whale says may come from
+// what it read.
+func GoalReadOutside() string {
+	return Catalog.Say("goalReadOutside", nil)
+}
+
+// GoalReadOutside says "It read web pages or files before saying this."
+// in the language of msgs.
+//
+// Small line on a card about a goal, when what the whale says may come from
+// what it read.
+func (msgs Messages) GoalReadOutside() string {
+	return Catalog.Format(msgs.locale, "goalReadOutside", nil)
+}
+
+// StuckBrief says "Stuck"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for where a whale is stuck.
+func StuckBrief() string {
+	return Catalog.Say("stuckBrief", nil)
+}
+
+// StuckBrief says "Stuck"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for where a whale is stuck.
+func (msgs Messages) StuckBrief() string {
+	return Catalog.Format(msgs.locale, "stuckBrief", nil)
+}
+
+// StuckTitle says "Stuck: {where}"
+// in the language the app shows.
+//
+// Title of the card where a whale says it cannot go on with its goal
+// without the user. where is where it is stuck.
+func StuckTitle(where string) string {
+	return Catalog.Say("stuckTitle", map[string]any{"where": where})
+}
+
+// StuckTitle says "Stuck: {where}"
+// in the language of msgs.
+//
+// Title of the card where a whale says it cannot go on with its goal
+// without the user. where is where it is stuck.
+func (msgs Messages) StuckTitle(where string) string {
+	return Catalog.Format(msgs.locale, "stuckTitle", map[string]any{"where": where})
+}
+
+// MissedBrief says "Slipped"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for what a whale says slipped.
+func MissedBrief() string {
+	return Catalog.Say("missedBrief", nil)
+}
+
+// MissedBrief says "Slipped"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for what a whale says slipped.
+func (msgs Messages) MissedBrief() string {
+	return Catalog.Format(msgs.locale, "missedBrief", nil)
+}
+
+// MissedTitle says "Slipped: {what}"
+// in the language the app shows.
+//
+// Title of the card where a whale says that what it keeps did not hold.
+// what is what slipped.
+func MissedTitle(what string) string {
+	return Catalog.Say("missedTitle", map[string]any{"what": what})
+}
+
+// MissedTitle says "Slipped: {what}"
+// in the language of msgs.
+//
+// Title of the card where a whale says that what it keeps did not hold.
+// what is what slipped.
+func (msgs Messages) MissedTitle(what string) string {
+	return Catalog.Format(msgs.locale, "missedTitle", map[string]any{"what": what})
+}
+
+// StuckNeeds says "Needs from you: {need}"
+// in the language the app shows.
+//
+// Line on the card where a whale is stuck: what only the user can give.
+func StuckNeeds(need string) string {
+	return Catalog.Say("stuckNeeds", map[string]any{"need": need})
+}
+
+// StuckNeeds says "Needs from you: {need}"
+// in the language of msgs.
+//
+// Line on the card where a whale is stuck: what only the user can give.
+func (msgs Messages) StuckNeeds(need string) string {
+	return Catalog.Format(msgs.locale, "stuckNeeds", map[string]any{"need": need})
+}
+
+// StuckHow says "Reply or drop a file here, and it’ll keep going."
+// in the language the app shows.
+//
+// Line on the card where a whale is stuck or something slipped: the card
+// has no buttons, the user's next message is the answer.
+func StuckHow() string {
+	return Catalog.Say("stuckHow", nil)
+}
+
+// StuckHow says "Reply or drop a file here, and it’ll keep going."
+// in the language of msgs.
+//
+// Line on the card where a whale is stuck or something slipped: the card
+// has no buttons, the user's next message is the answer.
+func (msgs Messages) StuckHow() string {
+	return Catalog.Format(msgs.locale, "stuckHow", nil)
+}
+
+// StuckOver says "Kept going"
+// in the language the app shows.
+//
+// What the card where a whale was stuck says once the user answered in the
+// chat.
+func StuckOver() string {
+	return Catalog.Say("stuckOver", nil)
+}
+
+// StuckOver says "Kept going"
+// in the language of msgs.
+//
+// What the card where a whale was stuck says once the user answered in the
+// chat.
+func (msgs Messages) StuckOver() string {
+	return Catalog.Format(msgs.locale, "stuckOver", nil)
+}
+
+// ReachedKept says "Marked done. Not archived yet: {why}"
+// in the language the app shows.
+//
+// In the chat, when the user agreed that the goal is done and the whale
+// could not be archived. why is one of reachedWhy….
+func ReachedKept(why string) string {
+	return Catalog.Say("reachedKept", map[string]any{"why": why})
+}
+
+// ReachedKept says "Marked done. Not archived yet: {why}"
+// in the language of msgs.
+//
+// In the chat, when the user agreed that the goal is done and the whale
+// could not be archived. why is one of reachedWhy….
+func (msgs Messages) ReachedKept(why string) string {
+	return Catalog.Format(msgs.locale, "reachedKept", map[string]any{"why": why})
+}
+
+// ReachedWhyAnswering says "it’s answering"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyAnswering() string {
+	return Catalog.Say("reachedWhyAnswering", nil)
+}
+
+// ReachedWhyAnswering says "it’s answering"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyAnswering() string {
+	return Catalog.Format(msgs.locale, "reachedWhyAnswering", nil)
+}
+
+// ReachedWhyTask says "a background task is running"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyTask() string {
+	return Catalog.Say("reachedWhyTask", nil)
+}
+
+// ReachedWhyTask says "a background task is running"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyTask() string {
+	return Catalog.Format(msgs.locale, "reachedWhyTask", nil)
+}
+
+// ReachedWhyAsking says "something is waiting for you"
+// in the language the app shows.
+//
+// Why a whale was not archived.
+func ReachedWhyAsking() string {
+	return Catalog.Say("reachedWhyAsking", nil)
+}
+
+// ReachedWhyAsking says "something is waiting for you"
+// in the language of msgs.
+//
+// Why a whale was not archived.
+func (msgs Messages) ReachedWhyAsking() string {
+	return Catalog.Format(msgs.locale, "reachedWhyAsking", nil)
+}
+
+// ReachedWhyHandoff says "it’s waiting on another whale"
+// in the language the app shows.
+//
+// Why a whale was not archived, also when another whale waits for it.
+func ReachedWhyHandoff() string {
+	return Catalog.Say("reachedWhyHandoff", nil)
+}
+
+// ReachedWhyHandoff says "it’s waiting on another whale"
+// in the language of msgs.
+//
+// Why a whale was not archived, also when another whale waits for it.
+func (msgs Messages) ReachedWhyHandoff() string {
+	return Catalog.Format(msgs.locale, "reachedWhyHandoff", nil)
 }
 
 // ApprovalOpaque says "It doesn’t say exactly what it will do"
@@ -11905,6 +12453,58 @@ func (msgs Messages) TaskHeading() string {
 	return Catalog.Format(msgs.locale, "taskHeading", nil)
 }
 
+// TaskGroupNeedsYou says "Needs You"
+// in the language the app shows.
+//
+// Group of background tasks in the right column that wait for the user: an
+// approval, an answer, or whether to go on after a stop.
+func TaskGroupNeedsYou() string {
+	return Catalog.Say("taskGroupNeedsYou", nil)
+}
+
+// TaskGroupNeedsYou says "Needs You"
+// in the language of msgs.
+//
+// Group of background tasks in the right column that wait for the user: an
+// approval, an answer, or whether to go on after a stop.
+func (msgs Messages) TaskGroupNeedsYou() string {
+	return Catalog.Format(msgs.locale, "taskGroupNeedsYou", nil)
+}
+
+// TaskGroupWorking says "Working"
+// in the language the app shows.
+//
+// Group of background tasks in the right column that are under way.
+func TaskGroupWorking() string {
+	return Catalog.Say("taskGroupWorking", nil)
+}
+
+// TaskGroupWorking says "Working"
+// in the language of msgs.
+//
+// Group of background tasks in the right column that are under way.
+func (msgs Messages) TaskGroupWorking() string {
+	return Catalog.Format(msgs.locale, "taskGroupWorking", nil)
+}
+
+// TaskGroupOver says "Ended"
+// in the language the app shows.
+//
+// Group of background tasks in the right column that ended: done, failed or
+// stopped. Only the latest shows at first.
+func TaskGroupOver() string {
+	return Catalog.Say("taskGroupOver", nil)
+}
+
+// TaskGroupOver says "Ended"
+// in the language of msgs.
+//
+// Group of background tasks in the right column that ended: done, failed or
+// stopped. Only the latest shows at first.
+func (msgs Messages) TaskGroupOver() string {
+	return Catalog.Format(msgs.locale, "taskGroupOver", nil)
+}
+
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language the app shows.
 //
@@ -12829,6 +13429,22 @@ func TaskWhyPageNotSeen() string {
 // page works. It may.
 func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyTaskUnverified says "That background task wasn’t checked"
+// in the language the app shows.
+//
+// Why a background task given as proof that a goal is done does not count.
+func TaskWhyTaskUnverified() string {
+	return Catalog.Say("taskWhyTaskUnverified", nil)
+}
+
+// TaskWhyTaskUnverified says "That background task wasn’t checked"
+// in the language of msgs.
+//
+// Why a background task given as proof that a goal is done does not count.
+func (msgs Messages) TaskWhyTaskUnverified() string {
+	return Catalog.Format(msgs.locale, "taskWhyTaskUnverified", nil)
 }
 
 // TaskWhyOwnCommand says "A command of the app’s own proves nothing"
@@ -20785,7 +21401,7 @@ func (msgs Messages) OneThingAsk() string {
 	return Catalog.Format(msgs.locale, "oneThingAsk", nil)
 }
 
-// OneThingHint says "Describe it"
+// OneThingHint says "Say what it’s about"
 // in the language the app shows.
 //
 // Placeholder of the message field on the empty page where a new whale
@@ -20794,7 +21410,7 @@ func OneThingHint() string {
 	return Catalog.Say("oneThingHint", nil)
 }
 
-// OneThingHint says "Describe it"
+// OneThingHint says "Say what it’s about"
 // in the language of msgs.
 //
 // Placeholder of the message field on the empty page where a new whale
@@ -20819,7 +21435,7 @@ func (msgs Messages) OneThingNameTooLong() string {
 	return Catalog.Format(msgs.locale, "oneThingNameTooLong", nil)
 }
 
-// OneThingStep says "Choose a name"
+// OneThingStep says "Update its goal"
 // in the language the app shows.
 //
 // What a whale did in the chat: it wrote down its own name and what it
@@ -20828,7 +21444,7 @@ func OneThingStep() string {
 	return Catalog.Say("oneThingStep", nil)
 }
 
-// OneThingStep says "Choose a name"
+// OneThingStep says "Update its goal"
 // in the language of msgs.
 //
 // What a whale did in the chat: it wrote down its own name and what it
@@ -20837,7 +21453,7 @@ func (msgs Messages) OneThingStep() string {
 	return Catalog.Format(msgs.locale, "oneThingStep", nil)
 }
 
-// OneThingStepNow says "Choosing a name {what}"
+// OneThingStepNow says "Updating its goal {what}"
 // in the language the app shows.
 //
 // what is empty as a rule.
@@ -20845,7 +21461,7 @@ func OneThingStepNow(what string) string {
 	return Catalog.Say("oneThingStepNow", map[string]any{"what": what})
 }
 
-// OneThingStepNow says "Choosing a name {what}"
+// OneThingStepNow says "Updating its goal {what}"
 // in the language of msgs.
 //
 // what is empty as a rule.
@@ -20853,7 +21469,7 @@ func (msgs Messages) OneThingStepNow(what string) string {
 	return Catalog.Format(msgs.locale, "oneThingStepNow", map[string]any{"what": what})
 }
 
-// OneThingStepDid says "{count, plural, one {Chose a name # time} other {Chose a name # times}}"
+// OneThingStepDid says "{count, plural, one {Updated its goal} other {Updated its goal # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -20861,12 +21477,160 @@ func OneThingStepDid(count int) string {
 	return Catalog.Say("oneThingStepDid", map[string]any{"count": count})
 }
 
-// OneThingStepDid says "{count, plural, one {Chose a name # time} other {Chose a name # times}}"
+// OneThingStepDid says "{count, plural, one {Updated its goal} other {Updated its goal # times}}"
 // in the language of msgs.
 //
 // Sums up.
 func (msgs Messages) OneThingStepDid(count int) string {
 	return Catalog.Format(msgs.locale, "oneThingStepDid", map[string]any{"count": count})
+}
+
+// GoalReachedStep says "Say it’s done"
+// in the language the app shows.
+//
+// What a whale did in the chat: it told the user its goal has come true.
+func GoalReachedStep() string {
+	return Catalog.Say("goalReachedStep", nil)
+}
+
+// GoalReachedStep says "Say it’s done"
+// in the language of msgs.
+//
+// What a whale did in the chat: it told the user its goal has come true.
+func (msgs Messages) GoalReachedStep() string {
+	return Catalog.Format(msgs.locale, "goalReachedStep", nil)
+}
+
+// GoalReachedStepNow says "Saying it’s done {what}"
+// in the language the app shows.
+//
+// what is empty as a rule.
+func GoalReachedStepNow(what string) string {
+	return Catalog.Say("goalReachedStepNow", map[string]any{"what": what})
+}
+
+// GoalReachedStepNow says "Saying it’s done {what}"
+// in the language of msgs.
+//
+// what is empty as a rule.
+func (msgs Messages) GoalReachedStepNow(what string) string {
+	return Catalog.Format(msgs.locale, "goalReachedStepNow", map[string]any{"what": what})
+}
+
+// GoalReachedStepDid says "{count, plural, one {Said it’s done} other {Said it’s done # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func GoalReachedStepDid(count int) string {
+	return Catalog.Say("goalReachedStepDid", map[string]any{"count": count})
+}
+
+// GoalReachedStepDid says "{count, plural, one {Said it’s done} other {Said it’s done # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) GoalReachedStepDid(count int) string {
+	return Catalog.Format(msgs.locale, "goalReachedStepDid", map[string]any{"count": count})
+}
+
+// GoalStuckStep says "Say where it’s stuck"
+// in the language the app shows.
+//
+// What a whale did in the chat: it told the user where it is stuck on its
+// goal.
+func GoalStuckStep() string {
+	return Catalog.Say("goalStuckStep", nil)
+}
+
+// GoalStuckStep says "Say where it’s stuck"
+// in the language of msgs.
+//
+// What a whale did in the chat: it told the user where it is stuck on its
+// goal.
+func (msgs Messages) GoalStuckStep() string {
+	return Catalog.Format(msgs.locale, "goalStuckStep", nil)
+}
+
+// GoalStuckStepNow says "Saying where it’s stuck {what}"
+// in the language the app shows.
+//
+// what is empty as a rule.
+func GoalStuckStepNow(what string) string {
+	return Catalog.Say("goalStuckStepNow", map[string]any{"what": what})
+}
+
+// GoalStuckStepNow says "Saying where it’s stuck {what}"
+// in the language of msgs.
+//
+// what is empty as a rule.
+func (msgs Messages) GoalStuckStepNow(what string) string {
+	return Catalog.Format(msgs.locale, "goalStuckStepNow", map[string]any{"what": what})
+}
+
+// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck} other {Said where it’s stuck # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func GoalStuckStepDid(count int) string {
+	return Catalog.Say("goalStuckStepDid", map[string]any{"count": count})
+}
+
+// GoalStuckStepDid says "{count, plural, one {Said where it’s stuck} other {Said where it’s stuck # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) GoalStuckStepDid(count int) string {
+	return Catalog.Format(msgs.locale, "goalStuckStepDid", map[string]any{"count": count})
+}
+
+// GoalMissedStep says "Say what slipped"
+// in the language the app shows.
+//
+// What a whale did in the chat: it told the user what it keeps did not
+// hold.
+func GoalMissedStep() string {
+	return Catalog.Say("goalMissedStep", nil)
+}
+
+// GoalMissedStep says "Say what slipped"
+// in the language of msgs.
+//
+// What a whale did in the chat: it told the user what it keeps did not
+// hold.
+func (msgs Messages) GoalMissedStep() string {
+	return Catalog.Format(msgs.locale, "goalMissedStep", nil)
+}
+
+// GoalMissedStepNow says "Saying what slipped {what}"
+// in the language the app shows.
+//
+// what is empty as a rule.
+func GoalMissedStepNow(what string) string {
+	return Catalog.Say("goalMissedStepNow", map[string]any{"what": what})
+}
+
+// GoalMissedStepNow says "Saying what slipped {what}"
+// in the language of msgs.
+//
+// what is empty as a rule.
+func (msgs Messages) GoalMissedStepNow(what string) string {
+	return Catalog.Format(msgs.locale, "goalMissedStepNow", map[string]any{"what": what})
+}
+
+// GoalMissedStepDid says "{count, plural, one {Said what slipped} other {Said what slipped # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func GoalMissedStepDid(count int) string {
+	return Catalog.Say("goalMissedStepDid", map[string]any{"count": count})
+}
+
+// GoalMissedStepDid says "{count, plural, one {Said what slipped} other {Said what slipped # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) GoalMissedStepDid(count int) string {
+	return Catalog.Format(msgs.locale, "goalMissedStepDid", map[string]any{"count": count})
 }
 
 // OneThingNamed says "Named “{name}”"
@@ -20919,20 +21683,136 @@ func (msgs Messages) OneThingLooksAfter(text string) string {
 	return Catalog.Format(msgs.locale, "oneThingLooksAfter", map[string]any{"text": text})
 }
 
-// OneThingAtWork says "It still has something in hand. Wait until it’s done or stop it, then archive it."
+// OneThingCounts says "How you’ll know: {kind}"
 // in the language the app shows.
 //
-// Archiving a whale that is answering, at a long task, or waits for you or
-// for another whale.
+// In the chat, below the line where a whale wrote down its goal: the kind
+// of goal. kind is one of goalKind….
+func OneThingCounts(kind string) string {
+	return Catalog.Say("oneThingCounts", map[string]any{"kind": kind})
+}
+
+// OneThingCounts says "How you’ll know: {kind}"
+// in the language of msgs.
+//
+// In the chat, below the line where a whale wrote down its goal: the kind
+// of goal. kind is one of goalKind….
+func (msgs Messages) OneThingCounts(kind string) string {
+	return Catalog.Format(msgs.locale, "oneThingCounts", map[string]any{"kind": kind})
+}
+
+// OneThingDoneWhen says "Done when: {text}"
+// in the language the app shows.
+//
+// What shows that the goal is done, in the words of the whale or the user.
+func OneThingDoneWhen(text string) string {
+	return Catalog.Say("oneThingDoneWhen", map[string]any{"text": text})
+}
+
+// OneThingDoneWhen says "Done when: {text}"
+// in the language of msgs.
+//
+// What shows that the goal is done, in the words of the whale or the user.
+func (msgs Messages) OneThingDoneWhen(text string) string {
+	return Catalog.Format(msgs.locale, "oneThingDoneWhen", map[string]any{"text": text})
+}
+
+// OneThingKeptWhen says "Kept when: {text}"
+// in the language the app shows.
+//
+// What shows that a goal with no end holds.
+func OneThingKeptWhen(text string) string {
+	return Catalog.Say("oneThingKeptWhen", map[string]any{"text": text})
+}
+
+// OneThingKeptWhen says "Kept when: {text}"
+// in the language of msgs.
+//
+// What shows that a goal with no end holds.
+func (msgs Messages) OneThingKeptWhen(text string) string {
+	return Catalog.Format(msgs.locale, "oneThingKeptWhen", map[string]any{"text": text})
+}
+
+// OneThingChangeBack says "Change Back"
+// in the language the app shows.
+//
+// Button below the line in the chat where a whale changed its name or goal:
+// puts back what was there before.
+func OneThingChangeBack() string {
+	return Catalog.Say("oneThingChangeBack", nil)
+}
+
+// OneThingChangeBack says "Change Back"
+// in the language of msgs.
+//
+// Button below the line in the chat where a whale changed its name or goal:
+// puts back what was there before.
+func (msgs Messages) OneThingChangeBack() string {
+	return Catalog.Format(msgs.locale, "oneThingChangeBack", nil)
+}
+
+// OneThingChangedBack says "Changed back"
+// in the language the app shows.
+//
+// Below the line in the chat once the user changed it back.
+func OneThingChangedBack() string {
+	return Catalog.Say("oneThingChangedBack", nil)
+}
+
+// OneThingChangedBack says "Changed back"
+// in the language of msgs.
+//
+// Below the line in the chat once the user changed it back.
+func (msgs Messages) OneThingChangedBack() string {
+	return Catalog.Format(msgs.locale, "oneThingChangedBack", nil)
+}
+
+// OneThingNotChangedBack says "Couldn’t change it back"
+// in the language the app shows.
+//
+// Title of the message shown when changing back failed.
+func OneThingNotChangedBack() string {
+	return Catalog.Say("oneThingNotChangedBack", nil)
+}
+
+// OneThingNotChangedBack says "Couldn’t change it back"
+// in the language of msgs.
+//
+// Title of the message shown when changing back failed.
+func (msgs Messages) OneThingNotChangedBack() string {
+	return Catalog.Format(msgs.locale, "oneThingNotChangedBack", nil)
+}
+
+// OneThingMovedOn says "It was changed again since, so this can’t be changed back."
+// in the language the app shows.
+//
+// Why a change of a whale’s name or goal could not be changed back.
+func OneThingMovedOn() string {
+	return Catalog.Say("oneThingMovedOn", nil)
+}
+
+// OneThingMovedOn says "It was changed again since, so this can’t be changed back."
+// in the language of msgs.
+//
+// Why a change of a whale’s name or goal could not be changed back.
+func (msgs Messages) OneThingMovedOn() string {
+	return Catalog.Format(msgs.locale, "oneThingMovedOn", nil)
+}
+
+// OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
+// in the language the app shows.
+//
+// Archiving a whale that is answering, at a background task, or waits for
+// you or for another whale.
 func OneThingAtWork() string {
 	return Catalog.Say("oneThingAtWork", nil)
 }
 
-// OneThingAtWork says "It still has something in hand. Wait until it’s done or stop it, then archive it."
+// OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
 // in the language of msgs.
 //
-// Archiving a whale that is answering, at a long task, or waits for you or
-// for another whale.
+// Archiving a whale that is answering, at a background task, or waits for
+// you or for another whale.
 func (msgs Messages) OneThingAtWork() string {
 	return Catalog.Format(msgs.locale, "oneThingAtWork", nil)
 }

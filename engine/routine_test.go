@@ -504,7 +504,7 @@ func TestAWatchStartsOver(t *testing.T) {
 		w.Reopen()
 		wantRuns(w, r.ID, "after a pause", 0)
 
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		put(w, other, "while away.pdf")
 		w.Must(errors.Join(w.SettleRoutines(ctx, id, true), w.Close()))
 		put(w, other, "new.pdf")

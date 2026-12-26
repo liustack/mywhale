@@ -240,7 +240,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 					})
 				case Notice:
 					if e.Matter != nil && v.Roster != nil {
-						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(l.id) }, l.named, t.still, t.Focus)
+						id := l.id
+						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(id) }, l.named, t.still, t.Focus, func() {
+							kit.Tell(locales.OneThingNotChangedBack(), t.src.ChangeBack(t.Whale, id))
+						})
 						return
 					}
 					if e.Notice == NoticeReminder {
@@ -487,9 +490,11 @@ func (v *Stage) handoff(here int64, h Handover) {
 			ui.Text(before).Style(quiet, s.Shrink(0))
 		}
 		whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
-		ui.Text(other.Name).Style(quiet, s.Shrink(0))
-		if after != "" {
-			ui.Text(after).Style(quiet, s.Shrink(0))
+		if after == "" {
+			ui.Text(locales.HandoffLead(other.Name)).Style(quiet, s.Shrink(0))
+		} else {
+			ui.Text(other.Name).Style(quiet, s.Shrink(0))
+			ui.Text(locales.HandoffLead(after)).Style(quiet, s.Shrink(0))
 		}
 		ui.Text(h.What).Style(quiet, theme.OneLine)
 		kit.Arrow()

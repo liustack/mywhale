@@ -179,6 +179,12 @@ type Whale struct {
 	Duty       string
 	NameByUser bool // or else by a whale, or made from what the user said first
 	DutyByUser bool // or else in the words of a whale, or nobody's when empty
+	// DutyKind and DoneWhen are how the goal counts, see whale.Whale.
+	DutyKind     whale.DutyKind
+	DoneWhen     string
+	CountsByUser bool
+	// ReachedAt is when the user agreed that the goal is done, zero while not.
+	ReachedAt  time.Time
 	Look       Look
 	Primary    bool
 	Pinned     bool
@@ -260,7 +266,9 @@ func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, err
 
 func (e *Engine) viewWhale(w whale.Whale) Whale {
 	out := Whale{
-		ID: w.ID, Name: w.Name, Duty: w.Duty, NameByUser: w.NameByUser, DutyByUser: w.DutyByUser, Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
+		ID: w.ID, Name: w.Name, Duty: w.Duty, NameByUser: w.NameByUser, DutyByUser: w.DutyByUser,
+		DutyKind: w.DutyKind, DoneWhen: w.DoneWhen, CountsByUser: w.CountsByUser, ReachedAt: w.ReachedAt,
+		Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
 		Notify: w.Notify, Permission: w.Permission, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
 	}
 	if s, ok := e.statuses.Load(w.ID); ok {

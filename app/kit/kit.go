@@ -156,16 +156,6 @@ func Recede() s.Attr {
 	}))
 }
 
-// GlassButton 是浮在内容上的工具栏按钮，圆的玻璃底板，和胶囊一样高。
-func GlassButton(symbol, label string, do func()) ui.Element {
-	b := Glass(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), theme.RadiusRound).Style(s.Size(theme.Tool), s.Shrink(0), Tactile)
-	b.Children(func() {
-		Sheen(b, ui.NewSignal(false), func() bool { return false })
-		Icon(symbol, theme.IconTool, theme.Label).Style(Recede())
-	})
-	return b
-}
-
 // Glass 让一个元素变成浮在内容上的玻璃，只给真的浮着的东西用：胶囊、提示、回到最新、拖文件时的那句话。
 // 浅色底上玻璃自己几乎看不见，补一条细线和一点影子。窗口退到后面，影子就没了，和系统的工具栏一样是平的。
 func Glass(el ui.Element, radius float32) ui.Element {
@@ -244,14 +234,14 @@ func Entry(height float32, lead, fn func()) ui.Element {
 	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
 }
 
-// EntryButton 是点得动的一行。鼠标停在上面不变色，按下去才变，和系统的分组列表一样。
+// EntryButton 是点得动的一行。鼠标停在上面、按下去都不变色，和系统设置里的分组列表一样，底色不会挤到分隔线上。
 func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start), s.Pressed(s.Background(theme.Fill))).Children(entryIn(lead, fn))
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start)).Children(entryIn(lead, fn))
 }
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height), s.Pressed(s.Background(theme.Fill))).
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height)).
 		Children(entryIn(func() { tickBox(on.Get) }, fn))
 }
 
@@ -629,9 +619,9 @@ func BlockWith(title, under string, aside, fn func()) {
 	grouped(title, under, theme.Section, s.Height(theme.Pt(theme.SectionRow)), aside, fn)
 }
 
-// Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。鼠标停在上面不变色，按下去才变。
+// Line 是组里点得动的一行，height 是 theme.Row 或 theme.RowTall。鼠标停在上面、按下去都不变色，和系统设置一样。
 func Line(label string, height float32, do func(), fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height), s.Pressed(s.Background(theme.Fill))).Children(fn)
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height)).Children(fn)
 }
 
 // AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：

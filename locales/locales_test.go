@@ -155,3 +155,36 @@ func TestGeneratedCodeIsCurrent(t *testing.T) {
 		t.Errorf("跑 make generate：%v\n%s", err, out)
 	}
 }
+
+// 目标不是考核：界面上哪一种语言都不出现打分、打卡、完成率一类的字眼。
+func TestNoWordsOfScoring(t *testing.T) {
+	words := regexp.MustCompile(`(?i)\b(KPI|OKR|completion rate|streak|check-in|score)\b|完成率|打卡|考核|进度条|绩效`)
+	for _, tag := range append(others(t), source) {
+		says, _ := catalog(t, tag)
+		for _, key := range slices.Sorted(maps.Keys(says)) {
+			if w := words.FindString(says[key]); w != "" {
+				t.Errorf("%s 的 %s 说「%s」：%q", tag, key, w, says[key])
+			}
+		}
+	}
+}
+
+// 交出去等结果的一件事只有一个叫法：Background Task，后台任务。早先的「long task」不上界面。
+func TestOneWordForABackgroundTask(t *testing.T) {
+	says, _ := catalog(t, source)
+	for _, key := range slices.Sorted(maps.Keys(says)) {
+		if strings.Contains(strings.ToLower(says[key]), "long task") {
+			t.Errorf("%s 说 long task：%q", key, says[key])
+		}
+	}
+}
+
+// 只做过一次的一步不写「1 time」：英文的单数那一支不带数。
+func TestOneStepIsNotCounted(t *testing.T) {
+	says, _ := catalog(t, source)
+	for _, key := range slices.Sorted(maps.Keys(says)) {
+		if strings.HasSuffix(key, "StepDid") && strings.Contains(says[key], "# time}") {
+			t.Errorf("%s 一次也带数：%q", key, says[key])
+		}
+	}
+}

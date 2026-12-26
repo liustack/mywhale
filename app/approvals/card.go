@@ -22,6 +22,14 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		settled(r, desk, fresh)
 		return
 	}
+	if r.Stuck != nil {
+		StuckCard(r)
+		return
+	}
+	if r.Reached != nil {
+		ReachedCard(r, desk)
+		return
+	}
 	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -134,6 +142,18 @@ func settled(r Request, desk Desk, fresh bool) {
 		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
 	}
 	what := r.Title
+	if r.Reached != nil {
+		what = r.Reached.Goal
+		switch r.Verdict {
+		case Approved:
+			word = locales.ReachedMarkedDone()
+		case Denied:
+			word = locales.ReachedNotYet()
+		}
+	}
+	if r.Stuck != nil {
+		what, icon, word = r.Stuck.What, "arrow.forward.circle.fill", locales.StuckOver()
+	}
 	if r.Stopped != nil {
 		what = r.Stopped.Name
 		switch r.Verdict {
@@ -187,7 +207,7 @@ func diffOf(c Change) *editor.DiffState {
 // unchanged 是没改的几行收成的一行，和卡片里别的行一样平，点一下全展开。
 func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
-		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Background(theme.Fill))).
+		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
 			Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
 				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)

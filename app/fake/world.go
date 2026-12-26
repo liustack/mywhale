@@ -48,18 +48,21 @@ type World struct {
 	tasks    []tasks.Task
 	memories map[int64][]memories.Memory
 	forgot   map[int64]forgotten
+	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	// proposals 是小鲸提议新开的，按卡片的号。
 	proposals map[int64]*proposal
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
 	stopped   map[int64]bool           // 归档时停下、还没问过你的例行任务
-	files     map[int64][]artifacts.File
-	folders   []folders.Folder
-	limits    spending.Limits
-	muted     map[notices.Kind]bool
-	problem   health.Problem
-	step      int
-	later     []timer
+	// reachedHere 是归档时选了做成了才记下的，撤销时清掉。
+	reachedHere map[int64]bool
+	files       map[int64][]artifacts.File
+	folders     []folders.Folder
+	limits      spending.Limits
+	muted       map[notices.Kind]bool
+	problem     health.Problem
+	step        int
+	later       []timer
 	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
 	refuse bool
 
@@ -111,8 +114,8 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
-		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, proposals: map[int64]*proposal{},
-		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, files: map[int64][]artifacts.File{},
+		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
+		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},
@@ -430,6 +433,10 @@ func (p pod) SetDuty(id int64, duty string) error {
 	return p.edit(id, func(k *whales.Whale) { k.Duty = strings.TrimSpace(duty) })
 }
 
+func (p pod) SetCounts(id int64, kind whales.Kind, doneWhen string) error {
+	return p.edit(id, func(k *whales.Whale) { k.Kind, k.DoneWhen = kind, strings.TrimSpace(doneWhen) })
+}
+
 func (p pod) SetPinned(id int64, on bool) error {
 	return p.edit(id, func(k *whales.Whale) { k.Pinned = on })
 }
@@ -510,7 +517,11 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
 	w.refuse = false
+	closed := w.spoke(whale)
 	w.mu.Unlock()
+	for _, c := range closed {
+		w.emit(whale, chat.Event{What: chat.Changed, Entry: c})
+	}
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 	w.changed()
 	w.after(15, func() { t.settle(whale, e.ID, !refuse) })
@@ -708,6 +719,7 @@ func (d desk) draftOn(id int64) (draft int64) {
 
 func (d desk) Approve(id int64) error {
 	d.w.accept(id)
+	d.w.reached(id)
 	d.w.mu.Lock()
 	var on int64
 	for _, it := range d.w.pending() {

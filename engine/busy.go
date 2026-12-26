@@ -35,6 +35,7 @@ const (
 	BusyTask       BusyWith = "task"       // a long task is at work
 	BusyRoutine    BusyWith = "routine"    // a routine is about to run
 	BusyUnreadable BusyWith = "unreadable" // the records cannot be read, so nobody knows. Only from Hold
+	BusyHandoff    BusyWith = "handoff"    // waits for another whale, or one waits for it. Only from WrapUp
 )
 
 // BusyReason is one thing to wait for. The interface puts it into words.

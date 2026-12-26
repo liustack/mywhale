@@ -248,8 +248,9 @@ func glow() s.Attr {
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
 func Fields(panel ui.Element, label string, fn func()) {
 	panel.Style(s.MaxHeight(s.Percent(94)))
-	// 往外让出一圈，聚焦的光晕才不会被切掉。
-	ui.ScrollView().Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Margin(-theme.XS), s.Padding(theme.XS)).Children(fn)
+	// 往外让出一圈，聚焦的光晕才不会被切掉。装不下时滚动条一直在，看得出底下还有格子。
+	// 右边让得多一点，滚动条落在那儿，不压着格子。
+	ui.ScrollView().Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Margin(-theme.XS, -theme.MD, -theme.XS, -theme.XS), s.Padding(theme.XS, theme.MD, theme.XS, theme.XS)).KeepScrollbars(true).Children(fn)
 }
 
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。

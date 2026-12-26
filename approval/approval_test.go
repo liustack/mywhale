@@ -475,3 +475,38 @@ func TestOldRequestsHaveNoLoss(t *testing.T) {
 		t.Errorf("it takes away %+v", r.Loss)
 	}
 }
+
+// A request of the application is settled with what it was for: when the rest
+// of the transaction does not hold, it is still pending.
+func TestDecideInTheCallersTransaction(t *testing.T) {
+	s, _, d := open(t)
+	r, err := s.Open(ctx, approval.New{WhaleID: 1, Kind: approval.KindApproval, Tool: "goal_reached", Summary: "done", Standing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.DecideIn(ctx, tx, r.ID, approval.Allowed); err != nil || got.Status != approval.Allowed {
+		t.Fatalf("decided %+v, %v", got, err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, s, r.ID); got.Status != approval.Pending {
+		t.Errorf("rolled back, and it is %s", got.Status)
+	}
+	theirs := ask(t, s, 1, 0, `{}`)
+	tx, err = d.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := s.DecideIn(ctx, tx, theirs.ID, approval.Allowed); !errors.Is(err, approval.ErrKind) {
+		t.Errorf("an approval of dsh: %v", err)
+	}
+	if _, err := s.DecideIn(ctx, tx, r.ID, approval.Expired); err == nil {
+		t.Error("expired by hand")
+	}
+}

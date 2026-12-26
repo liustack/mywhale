@@ -1,4 +1,4 @@
-<h1 align="center">MyWhale</h1>
+<h1 align="center"><img src="brand/mywhale-banner.png" alt="MyWhale"></h1>
 
 <p align="center"><b>A goal driven personal agent.</b><br>
 Tell a whale what's on your mind.<br>
@@ -7,7 +7,7 @@ It keeps the goal, quietly, and sees it through.</p>
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> ·
   <a href="#where-it-stands">Where it stands</a> ·
-  <a href="docs/internals/philosophy.md">What a whale is</a> ·
+  <a href="docs/start/philosophy.md">What a whale is</a> ·
   <a href="docs/internals/principles.md">Principles</a> ·
   <a href="docs/internals/roadmap.md">Roadmap</a>
 </p>
@@ -59,7 +59,7 @@ These documents are in Chinese.
 
 | Document | What it covers |
 | :-- | :-- |
-| [What a whale is](docs/internals/philosophy.md) | Why each whale keeps one goal, and why there is no "new chat" |
+| [What a whale is](docs/start/philosophy.md) | Why each whale keeps one goal, and why there is no "new chat" |
 | [Principles](docs/internals/principles.md) | What comes first when two goals clash, and what it will never do |
 | [Decisions](docs/internals/decisions.md) | Everything settled so far, why, and what would change it |
 | [Architecture](docs/internals/architecture.md) | How it is built and where the data lives |

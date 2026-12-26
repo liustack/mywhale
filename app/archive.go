@@ -20,9 +20,9 @@ type put struct {
 	past  bool // 之后你又写了字，Cmd+Z 该撤的是字
 }
 
-// archive 收起一头鲸鱼。人正在它那里就回到最上面那头，不停在旁边那头上，免得替你把它的新消息看过了。
-func (w *Window) archive(k whales.Whale) {
-	if err := w.sv.Whales.Archive(k.ID); err != nil {
+// archive 收起一头鲸鱼，done 是它的目标做成了。人正在它那里就回到最上面那头，不停在旁边那头上，免得替你把它的新消息看过了。
+func (w *Window) archive(k whales.Whale, done bool) {
+	if err := w.sv.Whales.Archive(k.ID, done); err != nil {
 		kit.Tell(locales.WhaleNotArchived(k.Name), err)
 		return
 	}
@@ -33,10 +33,18 @@ func (w *Window) archive(k whales.Whale) {
 	w.Roster.Refresh()
 	w.home()
 	said := locales.WhaleArchived(k.Name)
+	if done {
+		said = locales.WhaleArchivedDone(k.Name)
+	}
 	undo := func() {
 		if err := w.sv.Whales.Settle(k.ID, true); err != nil {
 			kit.Tell(locales.CommonNotRestored(), err)
 			return
+		}
+		if done {
+			if err := w.sv.Whales.Unreach(k.ID); err != nil {
+				kit.Tell(locales.CommonNotRestored(), err)
+			}
 		}
 		w.Roster.Refresh()
 		if here {

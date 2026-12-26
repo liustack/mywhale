@@ -16,6 +16,9 @@ import (
 // MaxName is how many characters the name of a whale may have.
 const MaxName = whale.MaxName
 
+// MaxDoneWhen is the most characters of what shows a goal is done.
+const MaxDoneWhen = whale.MaxDoneWhen
+
 // Beginning is the first thing the user says to a whale that is not there yet.
 type Beginning struct {
 	// Key is made by the interface, see Outgoing.Key. The same one again gives

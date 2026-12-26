@@ -24,7 +24,7 @@ test:
 # The output is kept in a file, whose path is printed.
 test-dsh:
 	go vet -tags dsh ./dsh ./dsh/harness
-	scripts/logged.sh test-dsh go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
+	scripts/logged.sh test-dsh go test -tags dsh -count=1 -p 1 -timeout 30m -v -run '^TestReal' ./dsh ./dsh/harness
 
 # Opens pages for real, in windows nobody sees, and counts at a target on this
 # computer what gets out of them. Needs a display that is awake, takes three

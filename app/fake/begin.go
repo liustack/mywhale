@@ -135,12 +135,122 @@ func (d desk) Proposed(id int64) int64 {
 func (w *World) TakeOn(id int64, name, duty string) {
 	w.mu.Lock()
 	k := w.whale(id)
-	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != ""}
-	k.Name, k.Duty, k.Unnamed = cmp.Or(name, k.Name), cmp.Or(duty, k.Duty), false
+	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != "", Back: k.Duty != ""}
+	was := change{wasName: k.Name, wasDuty: k.Duty, name: cmp.Or(name, k.Name), duty: cmp.Or(duty, k.Duty)}
+	k.Name, k.Duty, k.Unnamed = was.name, was.duty, false
+	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
+	e.Text, e.Detail = m.Words()
+	e = w.add(id, e)
+	w.changes[e.ID] = was
+	w.mu.Unlock()
+	w.emit(id, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
+}
+
+// Counts 是鲸鱼自己补上目标怎么算数，对话里一行。
+func (w *World) Counts(id int64, kind whales.Kind, doneWhen string) {
+	w.mu.Lock()
+	k := w.whale(id)
+	m := whales.Matter{Back: true, Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
+	if kind == k.Kind {
+		m.Kind = whales.Unknown
+	}
+	k.Kind, k.DoneWhen = kind, doneWhen
 	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
 	e.Text, e.Detail = m.Words()
 	e = w.add(id, e)
 	w.mu.Unlock()
 	w.emit(id, chat.Event{What: chat.Added, Entry: e})
 	w.changed()
+}
+
+// change 是鲸鱼给自己改的一回：改之前和改成的名字、目标。
+type change struct{ wasName, wasDuty, name, duty string }
+
+// ChangeBack 照引擎的规矩改回去：改过的那几样还是改成的样子才行。
+func (t talks) ChangeBack(whale, entry int64) error {
+	w := t.w
+	w.mu.Lock()
+	e, c, ok := w.entry(whale, entry), w.changes[entry], false
+	if e != nil && e.Matter != nil && e.Matter.Back {
+		ok = true
+	}
+	if !ok {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	k := w.whale(whale)
+	if k.Name != c.name || k.Duty != c.duty {
+		w.mu.Unlock()
+		return errors.New(locales.OneThingMovedOn())
+	}
+	k.Name, k.Duty = c.wasName, c.wasDuty
+	m := *e.Matter
+	m.Back, m.Backed = false, true
+	e.Matter = &m
+	ch := *e
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	w.changed()
+	return nil
+}
+
+// ClaimDone 演示鲸鱼说它的目标做成了：一张卡片，你点了「做成了」才算，接着归档。
+func (w *World) ClaimDone(whale int64, summary string, outside bool, proofs ...approvals.Proof) int64 {
+	w.mu.Lock()
+	k := w.whale(whale)
+	g := &approvals.Reached{Goal: k.Duty, Summary: summary, Proofs: proofs, Outside: outside}
+	r := approvals.Request{ID: w.id(), Whale: whale, Title: locales.ReachedTitle(k.Duty), Reached: g, Verdict: approvals.Pending, At: w.now()}
+	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+	return r.ID
+}
+
+// Stuck 演示鲸鱼说它卡住了，missed 是守着的没守住：一张没有按钮的卡片，你回一句它就收掉。
+func (w *World) Stuck(whale int64, what, need string, missed, outside bool) int64 {
+	w.mu.Lock()
+	k := w.whale(whale)
+	g := &approvals.Stuck{Goal: k.Duty, Missed: missed, What: what, Need: need, Outside: outside}
+	title := locales.StuckTitle(what)
+	if missed {
+		title = locales.MissedTitle(what)
+	}
+	r := approvals.Request{ID: w.id(), Whale: whale, Title: title, Stuck: g, Verdict: approvals.Pending, At: w.now()}
+	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+	return r.ID
+}
+
+// spoke 收掉一头鲸鱼卡住、没守住的卡片：你回了一句。调用时拿着锁。
+func (w *World) spoke(whale int64) (closed []chat.Entry) {
+	for i := range w.talks[whale] {
+		e := &w.talks[whale][i]
+		if r := e.Request; r != nil && r.Stuck != nil && r.Verdict == approvals.Pending {
+			c := *r
+			c.Verdict = approvals.Lapsed
+			e.Request = &c
+			k := w.whale(whale)
+			k.Waiting = max(k.Waiting-1, 0)
+			closed = append(closed, *e)
+		}
+	}
+	return closed
+}
+
+// reached 记下做成了，归档。
+func (w *World) reached(id int64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, it := range w.pending() {
+		if it.Request != nil && it.Request.ID == id && it.Request.Reached != nil {
+			k := w.whale(it.Whale)
+			k.Reached, k.Archived, k.Waiting, k.State = w.now(), true, max(k.Waiting-1, 0), whales.Idle
+		}
+	}
 }

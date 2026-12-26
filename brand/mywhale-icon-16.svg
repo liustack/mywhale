@@ -1,16 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
-  <title>mywhale, for 16 and 32 pixels</title>
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4a96c6"/>
-      <stop offset="1" stop-color="#1f5072"/>
-    </linearGradient>
-    <clipPath id="box"><rect x="1.5" y="1.5" width="13" height="13" rx="3.1"/></clipPath>
-  </defs>
-  <g clip-path="url(#box)">
-    <rect x="1" y="1" width="14" height="14" fill="url(#sky)"/>
-    <path fill="#ffffff" d="M8 6.1C8.3 4.9 9.2 4.2 10.3 4.1C11.2 4 12 4.1 12.6 3.8C13.1 3.7 13.4 4.1 13.2 4.6C12.7 5.9 11.6 6.7 10.4 7.2C9.4 7.6 9 8.4 9 9.5V11H7V9.5C7 8.4 6.6 7.6 5.6 7.2C4.4 6.7 3.3 5.9 2.8 4.6C2.6 4.1 2.9 3.7 3.4 3.8C4 4.1 4.8 4 5.7 4.1C6.8 4.2 7.7 4.9 8 6.1Z"/>
-    <rect x="1" y="11" width="14" height="4" fill="#1a4663"/>
-    <rect x="1" y="11" width="14" height="1" fill="#8fc0dc" fill-opacity="0.75"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="16" height="16">
+  <title>MyWhale, for 16 and 32 pixels: no spout, no grain</title>
+  <defs><clipPath id="tile"><rect width="1000" height="1000" rx="225"/></clipPath></defs>
+  <g transform="translate(94 94) scale(.8125)">
+  <g clip-path="url(#tile)">
+    <rect width="1000" height="1000" fill="#EFEDE9"/>
+    <rect y="604" width="1000" height="396" fill="#2B8CDC"/>
+    <path fill="#CFE3F3" d="M141 604H833C824 702 700 769 490 769C280 769 152 724 141 604Z"/>
+    <path fill="#141414" d="M141 604V440C141 350 210 300 345 300C470 300 530 340 580 400S680 551 728 551C762 551 788 522 794 472C765 466 725 444 707 404C700 388 696 370 702 362C745 360 798 376 826 412C848 382 895 362 938 357C951 356 954 366 950 376C936 422 896 448 852 456C842 500 836 560 833 604Z"/>
+    <circle cx="284" cy="546" r="18" fill="#EFEDE9"/>
+  </g>
   </g>
 </svg>

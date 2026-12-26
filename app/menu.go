@@ -56,7 +56,11 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	window.Submenu = append([]*mygo.MenuItem{{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator()}, append(window.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleFront})...)
 	help := groups[menuHelp]
 	help.Role = mygo.RoleHelp
-	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGallery], groups[menuGo], window, help})
+	bar := []*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view}
+	if w.Gallery != nil { // 没有画廊，就没有它的菜单
+		bar = append(bar, groups[menuGallery])
+	}
+	return mygo.NewMenu(append(bar, groups[menuGo], window, help))
 }
 
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。

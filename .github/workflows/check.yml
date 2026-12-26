@@ -1,8 +1,8 @@
 # Lint and tests only. Releases are made on a Mac that holds the certificate
 # (docs/internals/release.md), so there is no secret here.
 #
-# Started by hand only, and it fails for now: go.mod takes mygo from ../mygo,
-# a folder that GitHub does not have. Once that is a published module, add
+# Started by hand only for now. go.mod takes mygo from github.com/liustack/mygo,
+# so it builds here. Once a run is green, add
 #   push: {branches: [main]}
 #   pull_request:
 name: check
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

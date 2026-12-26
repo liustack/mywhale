@@ -260,6 +260,32 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	case engine.AskSkill:
 		l.laySkill(&r, a, now)
 		args = nil
+	case engine.AskReached:
+		args = nil
+		if g := a.Reached; g != nil {
+			r.Title, r.Why = locales.ReachedTitle(oneLine(g.Goal)), ""
+			r.Reached = &approvals.Reached{Goal: oneLine(g.Goal), Summary: g.Summary, Outside: g.Outside}
+			for _, p := range g.Proofs {
+				what := p.What
+				if p.Kind == "task" && what == "" {
+					what = locales.ReachedTask(strconv.FormatInt(p.Task, 10))
+				}
+				why := ""
+				if !p.Verified {
+					why = say(unproven, p.Reason, locales.ProblemUnknown)
+				}
+				r.Reached.Proofs = append(r.Reached.Proofs, approvals.Proof{What: oneLine(what), Why: why, Passed: p.Verified})
+			}
+		}
+	case engine.AskStuck, engine.AskMissed:
+		args = nil
+		if g := a.Stuck; g != nil {
+			r.Title, r.Why = locales.StuckTitle(oneLine(g.What)), ""
+			if g.Missed {
+				r.Title = locales.MissedTitle(oneLine(g.What))
+			}
+			r.Stuck = &approvals.Stuck{Goal: oneLine(g.Goal), Missed: g.Missed, What: oneLine(g.What), Need: oneLine(g.Need), Outside: g.Outside}
+		}
 	case engine.AskRoutine:
 		args = nil
 		if s := a.Routine; s != nil {

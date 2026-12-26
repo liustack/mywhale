@@ -189,9 +189,7 @@ func TestAWebPageOpensInTheApp(t *testing.T) {
 	r := enter(t, Trial{})
 	paths := written(t, "页.html", "图.png")
 	r.show(paths, 0, nil)
-	if !r.HasText("查看网页") {
-		t.Fatal("the web page's card has no way to view it")
-	}
+	r.until("the web page's card with a way to view it", func() bool { return r.HasText("查看网页") })
 	if err := r.Click("查看网页"); err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/whale"
@@ -18,11 +19,11 @@ func TestWrappingUpAWhaleUntilItIsSpokenTo(t *testing.T) {
 		r := makeRoutine(w, id, daily("机票"))
 		off := makeRoutine(w, id, daily("旧的"))
 		w.Must(w.PauseRoutine(ctx, off.ID, true))
-		if err := w.WrapUp(ctx, main); !errors.Is(err, whale.ErrPrimaryStays) {
+		if err := w.WrapUp(ctx, main, false); !errors.Is(err, whale.ErrPrimaryStays) {
 			t.Errorf("the main whale: %v", err)
 		}
 		w.Events()
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		told := false
 		for _, e := range w.Events() {
 			told = told || e.Kind == engine.WhalesChanged
@@ -56,7 +57,7 @@ func TestWrappingUpAWhaleUntilItIsSpokenTo(t *testing.T) {
 			t.Errorf("going on: %+v, %d and %d runs", got, len(runs(w, r.ID)), len(runs(w, off.ID)))
 		}
 
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		w.Must(w.SettleRoutines(ctx, id, false))
 		if got := whaleNow(w, id); got.StoppedRoutines != 0 || !got.Hidden {
 			t.Errorf("left alone: %+v", got)
@@ -71,7 +72,7 @@ func TestTakingAWhaleOutAgain(t *testing.T) {
 		w.NewWhale("小鲸", "")
 		id := w.NewWhale("东京之行", "")
 		makeRoutine(w, id, daily("机票"))
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		w.Events()
 		w.Must(w.ComeBack(ctx, id))
 		told := 0
@@ -114,7 +115,7 @@ func TestAWrappedUpWhaleNeverWorksUnseen(t *testing.T) {
 				return err
 			},
 		} {
-			w.Must(w.WrapUp(ctx, id))
+			w.Must(w.WrapUp(ctx, id, false))
 			if err := do(); err != nil {
 				t.Errorf("%s: %v", name, err)
 			}
@@ -145,7 +146,7 @@ func TestAWhaleWithSomethingInHandIsNotWrappedUp(t *testing.T) {
 		id, other := w.NewWhale("东京之行", ""), w.NewWhale("账本", "")
 		refused := func(what string) {
 			t.Helper()
-			if err := w.WrapUp(ctx, id); !errors.Is(err, engine.ErrAtWork) || whaleNow(w, id).Hidden {
+			if err := w.WrapUp(ctx, id, false); !errors.Is(err, engine.ErrAtWork) || whaleNow(w, id).Hidden {
 				t.Errorf("%s: %v", what, err)
 			}
 		}
@@ -179,7 +180,7 @@ func TestAWhaleWithSomethingInHandIsNotWrappedUp(t *testing.T) {
 		refused("waiting for another whale")
 		w.Sleep(5 * time.Minute)
 
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		if s, err := w.RoutineRuns(ctx, r.ID); err != nil || len(s) != 0 {
 			t.Errorf("runs %v, %v", s, err)
 		}
@@ -189,7 +190,7 @@ func TestAWhaleWithSomethingInHandIsNotWrappedUp(t *testing.T) {
 func TestAWrappedUpWhaleIsLeftOutByTheOthers(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		main, id := w.NewWhale("小鲸", ""), w.NewWhale("东京之行", "")
-		w.Must(w.WrapUp(ctx, id))
+		w.Must(w.WrapUp(ctx, id, false))
 		var list, ask, propose string
 		w.Dsh.Play(main, func(turn *enginetest.Turn) {
 			var refused, again bool
@@ -208,4 +209,80 @@ func TestAWrappedUpWhaleIsLeftOutByTheOthers(t *testing.T) {
 			t.Errorf("it heard %d messages", n)
 		}
 	})
+}
+
+// Archiving a whale says whether its goal was reached or let go. Done counts as
+// reached, also with a card about it open; let go does not. Undoing done takes
+// back only what archiving wrote, and the cards of a goal do not stop it.
+func TestArchivingSaysDoneOrLetGo(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		one := release(w, "发 1.4")
+		var answer string
+		var refused bool
+		w.Dsh.Play(one, stuck("goal_stuck", args{"where": "签名", "need": "证书"}, &answer, &refused))
+		w.Say(one, "签名呢")
+		w.Must(w.WrapUp(ctx, one, true))
+		got := whaleNow(w, one)
+		if !got.Hidden || got.ReachedAt.IsZero() {
+			t.Fatalf("archived as done: %+v", got)
+		}
+		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 {
+			t.Errorf("still waiting %+v, %v", all, err)
+		}
+		w.Must(w.Unreach(ctx, one))
+		w.Must(w.ComeBack(ctx, one))
+		if got := whaleNow(w, one); !got.ReachedAt.IsZero() || got.Hidden {
+			t.Errorf("undone: %+v", got)
+		}
+
+		// A card that says it is done is agreed with done, turned down with let go.
+		two := release(w, "发 1.5")
+		w.Dsh.Play(two, reached(args{"summary": "发了"}, &answer, &refused))
+		w.Say(two, "发了吗")
+		card := w.Waits()
+		w.Must(w.WrapUp(ctx, two, false))
+		if got := whaleNow(w, two); !got.ReachedAt.IsZero() || !got.Hidden {
+			t.Errorf("let go: %+v", got)
+		}
+		if a := askNow(w, two, card.ID); a.Status != approval.Denied {
+			t.Errorf("the card after letting go: %+v", a)
+		}
+		three := release(w, "发 1.6")
+		w.Dsh.Play(three, reached(args{"summary": "发了"}, &answer, &refused))
+		w.Say(three, "发了吗")
+		card = w.Waits()
+		w.Must(w.WrapUp(ctx, three, true))
+		if a := askNow(w, three, card.ID); a.Status != approval.Allowed {
+			t.Errorf("the card after done: %+v", a)
+		}
+		// What the user agreed to on a card stays when archiving is undone, and
+		// over coming back.
+		w.Must(w.Unreach(ctx, three))
+		w.Say(three, "回来")
+		if got := whaleNow(w, three); got.ReachedAt.IsZero() || got.Hidden {
+			t.Errorf("agreed on the card, then undone: %+v", got)
+		}
+
+		kept := w.NewWhale("对账", "每月账对上")
+		keep := whale.DutyKeep
+		w.Must(w.UpdateWhale(ctx, kept, engine.WhaleUpdate{DutyKind: &keep}))
+		if err := w.WrapUp(ctx, kept, true); !errors.Is(err, whale.ErrKept) || whaleNow(w, kept).Hidden {
+			t.Errorf("a goal that is kept, done: %v", err)
+		}
+	})
+}
+
+// askNow is how a card of a whale stands now.
+func askNow(w *enginetest.World, whaleID, id int64) engine.Ask {
+	w.T.Helper()
+	ms, err := w.Messages(ctx, whaleID, 0, 200)
+	w.Must(err)
+	for _, m := range ms {
+		if m.Ask != nil && m.Ask.ID == id {
+			return *m.Ask
+		}
+	}
+	w.T.Fatalf("no card %d", id)
+	return engine.Ask{}
 }

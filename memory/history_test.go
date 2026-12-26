@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/memory"
 )
@@ -188,6 +189,30 @@ func TestUndo(t *testing.T) {
 	}
 	_, err = f.s.Undo(ctx, 999)
 	wantErr(t, err, memory.ErrNotFound)
+}
+
+// A clock set to UTC reads the times back from the log in another
+// time.Location than from the table, the same instants all the same.
+func TestUndoWithAClockOnUTC(t *testing.T) {
+	was := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = was })
+
+	f := newFixture(t)
+	a := f.said("甲")
+	s, id := f.batch("整理")
+	if err := s.Delete(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Edit(ctx, f.said("乙").ID, "乙改了"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Undo(ctx, id); err != nil {
+		t.Fatalf("Undo: %v", err)
+	}
+	if !f.get(a.ID).DeletedAt.IsZero() {
+		t.Error("want the deletion undone")
+	}
 }
 
 func TestUndoConflictChangesNothing(t *testing.T) {

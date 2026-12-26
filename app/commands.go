@@ -79,7 +79,7 @@ func (w *Window) Commands() []Group {
 		if waiting() {
 			return undecided() && w.inbox.Approves()
 		}
-		return undecided() && !t().Due().Loses
+		return undecided() && !t().Due().Final()
 	}
 	decide := func(yes bool) func() {
 		return func() {
@@ -134,6 +134,9 @@ func (w *Window) Commands() []Group {
 			{ID: "routine", Icon: kit.Routine, Title: locales.MenuNewRoutine, Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
 			{ID: "files", Icon: kit.Artifact, Title: locales.MenuAllFiles, Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
 			{},
+			{ID: "archive-done", Icon: "checkmark.circle", Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
+				w.archive(w.Roster.Peek(w.whale.Peek()), true)
+			}},
 			{ID: "archive", Icon: "archivebox", Title: func() string {
 				if current().Archived {
 					return locales.MenuUnarchive()
@@ -143,7 +146,7 @@ func (w *Window) Commands() []Group {
 				if k := w.Roster.Peek(w.whale.Peek()); k.Archived {
 					w.unarchive(k)
 				} else {
-					w.archive(k)
+					w.archive(k, false)
 				}
 			}},
 			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
@@ -174,7 +177,7 @@ func (w *Window) Commands() []Group {
 		}},
 		{id: menuView, Title: locales.MenuView, Commands: []Command{
 			{ID: "left", Icon: "sidebar.left", Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
-			{ID: "right", Icon: "sidebar.right", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
+			{ID: "right", Icon: "slider.horizontal.3", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
 			{ID: "bigger", Icon: "textformat.size.larger", Title: w.zooms(locales.MenuZoomIn, locales.MenuBigger), Key: key(ui.Cmd, ui.KeyEqual), Ready: w.zoomReady(func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }), Do: w.zoom(1, func() { w.resize(1) })},
 			{ID: "smaller", Icon: "textformat.size.smaller", Title: w.zooms(locales.MenuZoomOut, locales.MenuSmaller), Key: key(ui.Cmd, ui.KeyMinus), Ready: w.zoomReady(func() bool { return w.Text.Get() > theme.TextSizes[0] }), Do: w.zoom(-1, func() { w.resize(-1) })},
@@ -196,7 +199,7 @@ func (w *Window) Commands() []Group {
 func (w *Window) galleryMenu() Group {
 	g := w.Gallery
 	if g == nil {
-		return Group{id: menuGallery, Title: locales.MenuGallery, Shown: func() bool { return false }}
+		return Group{id: menuGallery} // 不在菜单栏上，见 Menu
 	}
 	path := func() string { return ui.Untrack(g.Path) }
 	open := func(do func(string) error) func() {

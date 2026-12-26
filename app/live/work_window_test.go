@@ -137,7 +137,11 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 }
 
 // 例行任务：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
+// 引擎的钟在 UTC，这台电脑的钟定在东八区，例行任务后面才写着（UTC），不看跑测试的电脑在哪。
 func TestWindowRoutines(t *testing.T) {
+	was := time.Local
+	time.Local = time.FixedZone("CST", 8*60*60)
+	t.Cleanup(func() { time.Local = was })
 	window(t, func(d *desk) {
 		id := d.main()
 		d.say("你好") // 一句话没说过的对话不显示右栏

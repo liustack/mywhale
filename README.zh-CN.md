@@ -1,4 +1,4 @@
-<h1 align="center">MyWhale</h1>
+<h1 align="center"><img src="brand/mywhale-banner.png" alt="MyWhale"></h1>
 
 <p align="center"><b>A goal driven personal agent.</b><br>
 把心里的事跟一头鲸鱼说。<br>
@@ -7,7 +7,7 @@
 <p align="center">
   <a href="./README.md">English</a> ·
   <a href="#进展">进展</a> ·
-  <a href="docs/internals/philosophy.md">鲸鱼是什么</a> ·
+  <a href="docs/start/philosophy.zh-CN.md">鲸鱼是什么</a> ·
   <a href="docs/internals/principles.md">原则</a> ·
   <a href="docs/internals/roadmap.md">规划</a>
 </p>
@@ -57,7 +57,7 @@ AI 说的话不能全信，介绍 AI 的 README 也一样。下面几条规则�
 
 | 文档 | 写什么 |
 | :-- | :-- |
-| [鲸鱼是什么](docs/internals/philosophy.md) | 为什么一头鲸鱼守一个目标，为什么没有「新建对话」 |
+| [鲸鱼是什么](docs/start/philosophy.zh-CN.md) | 为什么一头鲸鱼守一个目标，为什么没有「新建对话」 |
 | [原则](docs/internals/principles.md) | 两件事冲突时先顾哪个，哪些事再划算也不做 |
 | [决策](docs/internals/decisions.md) | 定下的每件事，为什么，什么情况下会改主意 |
 | [架构](docs/internals/architecture.md) | 系统怎么搭，数据存在哪 |

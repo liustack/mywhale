@@ -174,7 +174,14 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
 		end = theme.PanelInset
 	}
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Padding(0, end, 0, lead), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
+	// 右栏贴着窗口时这一条就在工具栏上，窗口右上角钉着开关右栏的按钮，给它让开。
+	room := func() s.Attr {
+		if w.sides[1].fits() {
+			return s.Padding(0, max(end, w.nook()+theme.XS), 0, lead)
+		}
+		return s.Padding(0, end, 0, lead)
+	}
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Dynamic(room), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 		if back {
 			kit.IconButton("chevron.left", locales.CommonBack(), func() { w.shut() }).Tooltip(locales.CommonBack() + esc)
 		}

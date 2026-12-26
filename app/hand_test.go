@@ -25,7 +25,7 @@ func (d *desk) groups() []string {
 }
 
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
-// 第一组的标题坐在工具栏那一排的中线上。
+// 第一组的标题从工具栏底下起。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	want := []string{"目标", "后台任务", "例行任务", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
@@ -39,9 +39,9 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 			t.Errorf("第一组的标题在 %v 到 %v，中线应当在 %v", a.Bounds.Y, a.Bounds.Y+a.Bounds.H, want)
 		}
 	}
-	// 工具栏那一排在右栏上面是空的，第一组的标题就坐在这一排的中线上，和胶囊、查找一条线。
-	middle(theme.BarHeight / 2)
-	// 窄窗口里它是盖上来的一块，字不能贴着那块的边。
+	// 工具栏那一排在右栏上面只有窗口右上角的开关，第一组从工具栏底下起，留出 MD。
+	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
+	// 窄窗口里它是盖上来的一块，从工具栏底下起，落在同一处。
 	d = calm(t, setup{h: 820, w: 900}, fake.Tokyo)
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	d.Advance(time.Second)
@@ -56,7 +56,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if !d.HasText("编辑「小鲸」") || d.HasText("目标") {
+	if !d.HasText("编辑「小鲸」") || slices.Contains(d.Texts(), "目标") {
 		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})

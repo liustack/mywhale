@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/draw"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -57,7 +56,6 @@ func controls() []control {
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
 		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("sidebar.left", "左栏", do) })},
-		{name: "GlassButton", draw: button(func() ui.Element { return kit.GlassButton("magnifyingglass", "找", do) })},
 		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
@@ -199,9 +197,7 @@ func cell(c control, state string, dark bool) image.Image {
 
 // 控件一览：kit 里每个控件的每种样子排成一张，改了哪个控件一眼看得出。
 func TestLookOfControls(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("字体和图标只在 macOS 上是这个样子")
-	}
+	onTheDevMac(t)
 	all := controls()
 	for tag, dark := range map[string]bool{"light": false, "dark": true} {
 		t.Run(tag, func(t *testing.T) {

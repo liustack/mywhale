@@ -94,7 +94,8 @@ func start(args []string) int {
 	if kit == "" { // 鲸鱼照常干活，只是没有这些命令
 		log.Println("the commands for whales are not here, make helpers builds them")
 	}
-	if err := os.Setenv("PATH", first(kit, widerPath(os.Getenv("PATH")))); err != nil {
+	pathReady, err := widenPath(kit, os.Getenv("SHELL"), loginWait)
+	if err != nil {
 		return stop(locales.StartFailed(), err)
 	}
 	var worker func(work folder) engine.Harness
@@ -104,7 +105,7 @@ func start(args []string) int {
 			return stop(locales.StartFailed(), err)
 		}
 		worker = func(folder) engine.Harness { return pretend }
-	} else if worker, err = newDsh(user); err != nil {
+	} else if worker, err = newDsh(user, pathReady); err != nil {
 		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
