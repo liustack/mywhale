@@ -329,7 +329,7 @@ func ApplyAt(c *ui.Context, body func() float32) {
 		t.InactiveAccent = pick(resting)
 		t.DisabledText = pick(disabled)
 		t.Radius = RadiusControl
-		t.FocusRingWidth, t.FocusRingOffset = 3, 0
+		t.FocusRingWidth, t.FocusRingOffset = FocusWidth, 0
 		t.Caret, t.SelectionFillsLines = ui.MacCaret(), true
 		t.ScrollbarStyle = ui.MacScrollbar(t.Dark)
 		t.TooltipDelay, t.TooltipWarm = TipWait, TipWarm
@@ -475,7 +475,10 @@ const CapsuleLine float32 = 220
 // SettingsWide 是正文 text 号时设置窗口多宽，一行放得下的字和标准大小时一样多。用户拉不动它。
 func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody }
 
-// Parked 是列表里选中的一行，键盘在别处的时候。和窗口退到后面时是同一个灰。
+// FocusWidth 是焦点环有多宽。
+const FocusWidth float32 = 3
+
+// Parked 是列表里选中的一行的灰底：左栏一直用它，技能和连接器窗口的左列在键盘在别处时用它。和窗口退到后面时是同一个灰。
 var Parked = resting
 
 // Veil 是窄窗口里一栏盖上来时，底下的对话暗下去多少。比小窗口后面的 Scrim 浅，看得出退到后面了，字还读得了。
