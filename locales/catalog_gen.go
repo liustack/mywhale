@@ -19734,3 +19734,53 @@ func OneThingMainStays(name string) string {
 func (msgs Messages) OneThingMainStays(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingMainStays", map[string]any{"name": name})
 }
+
+// GalleryPage says "Page {at} of {count}"
+// in the language the app shows.
+//
+// Which page of how many shows, above the thumbnails, as a PDF scrolls in
+// the viewer.
+func GalleryPage(at int, count int) string {
+	return Catalog.Say("galleryPage", map[string]any{"at": at, "count": count})
+}
+
+// GalleryPage says "Page {at} of {count}"
+// in the language of msgs.
+//
+// Which page of how many shows, above the thumbnails, as a PDF scrolls in
+// the viewer.
+func (msgs Messages) GalleryPage(at int, count int) string {
+	return Catalog.Format(msgs.locale, "galleryPage", map[string]any{"at": at, "count": count})
+}
+
+// GalleryFindInFile says "Find in File"
+// in the language the app shows.
+//
+// Placeholder of the field that finds text in the PDF the viewer shows.
+func GalleryFindInFile() string {
+	return Catalog.Say("galleryFindInFile", nil)
+}
+
+// GalleryFindInFile says "Find in File"
+// in the language of msgs.
+//
+// Placeholder of the field that finds text in the PDF the viewer shows.
+func (msgs Messages) GalleryFindInFile() string {
+	return Catalog.Format(msgs.locale, "galleryFindInFile", nil)
+}
+
+// GalleryNotFound says "Not Found"
+// in the language the app shows.
+//
+// Beside the field that finds text in a PDF, when nothing matched.
+func GalleryNotFound() string {
+	return Catalog.Say("galleryNotFound", nil)
+}
+
+// GalleryNotFound says "Not Found"
+// in the language of msgs.
+//
+// Beside the field that finds text in a PDF, when nothing matched.
+func (msgs Messages) GalleryNotFound() string {
+	return Catalog.Format(msgs.locale, "galleryNotFound", nil)
+}

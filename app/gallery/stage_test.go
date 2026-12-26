@@ -2,6 +2,7 @@ package gallery
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"os"
@@ -31,6 +32,7 @@ type room struct {
 	opened []string
 	mu     sync.Mutex
 	tapes  []*tape       // the videos' views made
+	books  []*book       // the PDFs' views made
 	asked  []int         // the pixels the photos' stills were asked for
 	wait   chan struct{} // closed as the photos' stills may come
 }
@@ -58,6 +60,31 @@ func (t *tape) Pause()                             { t.on = false }
 func (t *tape) At() (time.Duration, time.Duration) { return t.at, time.Minute }
 func (t *tape) Seek(at time.Duration)              { t.at = at }
 func (t *tape) Close()                             { delete(t.r.views, &t.standIn) }
+
+// book is a PDF's view: it says which page shows, and tells what it was
+// asked to find and how to zoom.
+type book struct {
+	standIn
+	at, of       int
+	finds        []string
+	ends, actual int
+	zooms        []int
+	slides       bool
+}
+
+func (b *book) Paging() (int, int) { return b.at, b.of }
+func (b *book) Find(text string, way int) (int, int) {
+	b.finds = append(b.finds, fmt.Sprint(text, " ", way))
+	if text == "" {
+		return 0, 0
+	}
+	return 1, 3
+}
+func (b *book) EndFind()            { b.ends++ }
+func (b *book) ZoomBy(way int)      { b.zooms = append(b.zooms, way) }
+func (b *book) ActualSize()         { b.actual++ }
+func (b *book) Slides(float64) bool { return b.slides }
+func (b *book) Close()              { delete(b.r.views, &b.standIn) }
 
 const width, height = 800, 600
 
@@ -116,6 +143,22 @@ func (r *room) kind(path string) Kind {
 			r.views[&f.standIn] = true
 			r.made++
 			r.tapes = append(r.tapes, f)
+			return f
+		}}
+	case ".pdf":
+		return Kind{Name: "pdf", Measure: func(string) (Measure, error) { return Measure{W: 612, H: 792, Pages: 3, Tall: 3 * 792}, nil },
+			Place: column, Still: picture, Paper: true, Live: func(s.Color) Live {
+				b := &book{standIn: standIn{r: r}, at: 2, of: 3}
+				r.views[&b.standIn] = true
+				r.made++
+				r.books = append(r.books, b)
+				return b
+			}}
+	case ".docx":
+		return Kind{Name: "office", Still: picture, Paper: true, Plain: true, Live: func(s.Color) Live {
+			f := &standIn{r: r}
+			r.views[f] = true
+			r.made++
 			return f
 		}}
 	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3":

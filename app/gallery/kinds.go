@@ -31,9 +31,16 @@ type Kind struct {
 	// Read reads a file of a kind of ours, which draws itself (Page), away
 	// from the UI thread: such a kind has no still and no Live.
 	Read func(path string) (Page, error)
+	// Place is where a measured file lies in the stage's frame f. Nil for
+	// one that fits whole: a picture no larger than its own size, what
+	// plays as large as it fits.
+	Place func(m Measure, f ui.Rect) ui.Rect
 	// Paper lays the file on a white sheet, which the stage edges and lifts,
 	// and Sheet on one of the appearance's.
 	Paper, Sheet bool
+	// Plain has the view come in over its bare paper: what it draws there
+	// is not where its still is. The still is the strip's alone.
+	Plain bool
 }
 
 // Live is a view of the system's that shows one file after another.
@@ -56,6 +63,10 @@ type Measure struct {
 	Pixels int
 	// Clear tells it has pixels one sees through, which lie on squares.
 	Clear bool
+	// Pages are a document's, and Tall how tall they are one under
+	// another, in points, the gaps aside. W and H are of the first.
+	Pages int
+	Tall  float32
 }
 
 // errUnread is the still of a file that could not be read.

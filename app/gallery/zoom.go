@@ -48,6 +48,20 @@ func (sit *sitting) zoomer() *leaf {
 	return l
 }
 
+// liveZoomer is the view of the system's that shows, if it zooms itself, as
+// what reads it follows.
+func (sit *sitting) liveZoomer() Zoomer {
+	if sit.leaving.Get() {
+		return nil
+	}
+	l := sit.pages[sit.at.Get()]
+	if l == nil {
+		return nil
+	}
+	z, _ := l.live.Get().(Zoomer)
+	return z
+}
+
 // zoomedIn reports whether the file i shows zoomed in.
 func (sit *sitting) zoomedIn(i int) bool {
 	l := sit.pages[i]
@@ -115,6 +129,10 @@ func (sit *sitting) zoomTo(l *leaf, k float32, p ui.Point, quick bool) {
 func (sit *sitting) zoomBy(way int) bool {
 	l := sit.zoomer()
 	if l == nil {
+		if z := sit.liveZoomer(); z != nil {
+			z.ZoomBy(way)
+			return true
+		}
 		return false
 	}
 	k := float32(1)
@@ -137,6 +155,10 @@ func (sit *sitting) zoomBy(way int) bool {
 func (sit *sitting) actualSize() bool {
 	l := sit.zoomer()
 	if l == nil {
+		if z := sit.liveZoomer(); z != nil {
+			z.ActualSize()
+			return true
+		}
 		return false
 	}
 	z, own := l.z, sit.actual(l)

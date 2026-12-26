@@ -243,7 +243,7 @@ func TestSquaresUnderAClearPicture(t *testing.T) {
 // and fades away.
 func TestTheStillFadesOffTheView(t *testing.T) {
 	r := enter(t, Trial{})
-	paths := written(t, "文稿.docx")
+	paths := written(t, "文稿.key")
 	r.post(func() { r.v.Show(paths, 0, nil) })
 	r.Advance(theme.StillHold / 2)
 	sit := r.v.now.Peek()

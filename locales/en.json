@@ -6912,5 +6912,25 @@
         "type": "String"
       }
     }
+  },
+  "galleryPage": "Page {at} of {count}",
+  "@galleryPage": {
+    "description": "Which page of how many shows, above the thumbnails, as a PDF scrolls in the viewer.",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryFindInFile": "Find in File",
+  "@galleryFindInFile": {
+    "description": "Placeholder of the field that finds text in the PDF the viewer shows."
+  },
+  "galleryNotFound": "Not Found",
+  "@galleryNotFound": {
+    "description": "Beside the field that finds text in a PDF, when nothing matched."
   }
 }

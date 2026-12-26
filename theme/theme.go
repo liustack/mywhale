@@ -606,6 +606,14 @@ const (
 	SoundCard  float32 = 420 // 声音那张卡最宽多少
 )
 
+// PDF 的排法：宽度铺满画框，最多放到原大的几倍。多页时页和页之间隔多少，
+// 在文件里找字的那条框多宽。
+const (
+	PDFMost  float32 = 1.25
+	PageGap  float32 = 9
+	FindWide float32 = 320
+)
+
 // PlayLook 是放着的视频和声音多久看一次放到哪了。
 const PlayLook = 250 * time.Millisecond
 

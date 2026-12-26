@@ -146,8 +146,12 @@ func (w *watcher) scroll(ev id) id {
 	phase, momentum := objc.Send[int](ev, sel("phase")), objc.Send[int](ev, sel("momentumPhase"))
 	if phase == 0 && momentum == 0 {
 		// A mouse's wheel: the stage's, when it turns the files.
-		if w.sit.v.o.Trial.WheelTurns && w.system(content.Send(sel("hitTest:"), at)) && w.forward(uintptr(ev)) {
+		over := w.system(content.Send(sel("hitTest:"), at))
+		if w.sit.v.o.Trial.WheelTurns && over && w.forward(uintptr(ev)) {
 			return 0
+		}
+		if over {
+			w.paged()
 		}
 		return ev
 	}
@@ -168,7 +172,7 @@ func (w *watcher) scroll(ev id) id {
 	dx, dy := objc.Send[float64](ev, sel("scrollingDeltaX")), objc.Send[float64](ev, sel("scrollingDeltaY"))
 	if w.lock == 0 && (dx != 0 || dy != 0) {
 		w.lock = 2
-		if math.Abs(dy) <= float64(theme.SwipeSlope)*math.Abs(dx) {
+		if math.Abs(dy) <= float64(theme.SwipeSlope)*math.Abs(dx) && !w.slides(dx) {
 			w.lock = 1
 		}
 		if held := w.held; held != 0 {
@@ -186,5 +190,30 @@ func (w *watcher) scroll(ev id) id {
 	if w.lock == 1 && w.forward(uintptr(ev)) {
 		return 0
 	}
+	if w.lock == 2 {
+		w.paged()
+	}
 	return ev
+}
+
+// slides reports whether the view that shows scrolls sideways itself, the
+// way fingers going dx move it: it is zoomed in, and not at that edge yet.
+// The gesture is the view's then, as it is from the edge on.
+func (w *watcher) slides(dx float64) bool {
+	l := w.sit.pages[w.sit.at.Peek()]
+	if l == nil {
+		return false
+	}
+	v, ok := l.live.Peek().(Sideways)
+	return ok && v.Slides(dx)
+}
+
+// paged tells the stage the pages of the view that shows scroll.
+func (w *watcher) paged() {
+	sit := w.sit
+	sit.c.Post(func() {
+		if !sit.gone {
+			sit.paged()
+		}
+	})
 }

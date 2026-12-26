@@ -1,7 +1,6 @@
 package gallery
 
 import (
-	"errors"
 	"image"
 	"path/filepath"
 	"slices"
@@ -49,8 +48,8 @@ func System(path string) Kind {
 
 var (
 	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1}
-	pdfs      = Kind{Name: "pdf", Still: thumbnail, Live: newPDF}
-	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true}
+	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true}
+	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true}
 	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm}
 	sounds    = Kind{Name: "sound", Read: readSound}
 	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true}
@@ -179,45 +178,6 @@ func nscolor(c s.Color) id {
 // document is a white sheet, in the dark too.
 func light(v id) {
 	v.Send(sel("setAppearance:"), class("NSAppearance").Send(sel("appearanceNamed:"), str("NSAppearanceNameAqua")))
-}
-
-// errNoPDF is a PDF PDFKit cannot read.
-var errNoPDF = errors.New("gallery: PDFKit cannot read the file")
-
-// paperView is PDFKit's view of a PDF: its pages one under the other, as
-// wide as the view.
-type paperView struct{ view id }
-
-func newPDF(ground s.Color) Live {
-	v := framed("PDFView", rect{size: size{400, 300}})
-	v.Send(sel("setDisplayMode:"), 1) // kPDFDisplaySinglePageContinuous
-	v.Send(sel("setAutoScales:"), true)
-	v.Send(sel("setBackgroundColor:"), nscolor(ground))
-	light(v)
-	return &paperView{v}
-}
-
-func (p *paperView) NativeView() uintptr { return uintptr(p.view) }
-
-func (p *paperView) Show(path string) error {
-	doc := class("PDFDocument").Send(sel("alloc")).Send(sel("initWithURL:"), fileURL(path))
-	if doc == 0 {
-		return errNoPDF
-	}
-	p.view.Send(sel("setDocument:"), doc)
-	doc.Send(sel("release"))
-	// Fitting its width, PDFView grows the page around the middle, and
-	// opens it with the top cut off.
-	p.view.Send(sel("documentView")).Send(sel("scrollPoint:"), point{})
-	return nil
-}
-
-func (p *paperView) Clear() { p.view.Send(sel("setDocument:"), id(0)) }
-
-func (p *paperView) Close() {
-	p.Clear()
-	p.view.Send(sel("release"))
-	p.view = 0
 }
 
 // lookView is Quick Look's view, of the documents and of what plays.

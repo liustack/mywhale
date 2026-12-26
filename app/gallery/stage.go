@@ -85,6 +85,7 @@ func (sit *sitting) stage() {
 			ui.For(sit.around, func(i int) int { return i }, func(i int) { sit.page(i) })
 		})
 		sit.controls(look)
+		sit.pageNote()
 	})
 	sit.watchDisk()
 	ui.AfterFrame(sit.soon)
@@ -130,11 +131,19 @@ func (sit *sitting) box(l *leaf) ui.Rect {
 		scale := sit.c.Scale().Get()
 		m.W, m.H = w/scale, h/scale
 	}
-	k := min(f.W/m.W, f.H/m.H)
-	if l.kind.Live == nil {
-		k = min(k, 1) // a small picture is not blown up; a small video is
+	return placed(l.kind, m, f)
+}
+
+// placed is where a measured file of a kind lies in the frame f.
+func placed(k Kind, m Measure, f ui.Rect) ui.Rect {
+	if k.Place != nil {
+		return k.Place(m, f)
 	}
-	w, h := m.W*k, m.H*k
+	by := min(f.W/m.W, f.H/m.H)
+	if k.Live == nil {
+		by = min(by, 1) // a small picture is not blown up; a small video is
+	}
+	w, h := m.W*by, m.H*by
 	return ui.Rect{X: f.X + (f.W-w)/2, Y: f.Y + (f.H-h)/2, W: w, H: h}
 }
 
@@ -234,54 +243,91 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 		case w.failed:
 			sit.card(i, false)
 		case w.drawn != nil:
-			sit.sheet(l.kind, func() {
+			sit.sheet(l, func() {
 				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }})
 			})
 		case w.live != nil:
-			sit.sheet(l.kind, func() {
+			sit.sheet(l, func() {
 				ui.NativeView(w.live).Style(fill).FocusRing(false)
-				if w.still != nil {
-					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius), ui.LiveOpacity(l.cover)).PassThrough(true)
+				switch {
+				case l.kind.Plain:
+					paper, _, _ := sit.papers(l)
+					ui.Box().AccessHidden(true).PassThrough(true).Style(over, s.Background(paper), ui.LiveOpacity(l.cover))
+				case w.still != nil:
+					sit.stillOf(l, w.still, s.Radius(radius), ui.LiveOpacity(l.cover))
 				}
 				if p, ok := w.live.(Player); ok && w.sized {
 					sit.filmBar(p)
+				}
+				if f, ok := w.live.(Finder); ok {
+					sit.findBar(l, f)
 				}
 			})
 		case w.still != nil:
 			// A picture zooms and moves on its own layer, over its squares.
 			ui.Box().Style(fill, ui.LivePose(l.z.pose)).Children(func() {
-				sit.sheet(l.kind, func() {
+				sit.sheet(l, func() {
 					if l.size.Peek().Clear {
 						sit.checkers()
 					}
-					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius))
+					sit.stillOf(l, w.still, s.Radius(radius))
 				})
 			})
 		case w.late:
-			sit.sheet(l.kind, func() {
+			sit.sheet(l, func() {
 				ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner().Label(locales.GalleryLoading()).Style(s.TextColor(sit.looks().soft))
 				})
 			})
 		case l.kind.Paper || l.kind.Sheet:
-			sit.sheet(l.kind, func() {})
+			sit.sheet(l, func() {})
 		}
 	})
 }
 
 // sheet lays what shows a file on its white sheet, edged and lifted, when
 // the kind has one.
-func (sit *sitting) sheet(k Kind, fn func()) {
-	paper, edge := theme.Paper, theme.PaperEdge
-	switch {
-	case k.Sheet:
-		paper, edge = theme.Leaf, theme.LeafEdge
-	case !k.Paper:
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(fn)
+func (sit *sitting) sheet(l *leaf, fn func()) {
+	paper, edge, ok := sit.papers(l)
+	if !ok {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(fn)
 		return
 	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.BorderWidth(theme.Hairline), s.BorderColor(edge), s.Shadow(theme.PaperLift), s.Overflow(s.Clip)).
 		Children(fn)
+}
+
+// papers is the sheet a file lies on and its edge, nil for one on the
+// stage itself (not ok): a picture, what plays, a document of pages, which
+// lie on the stage apart.
+func (sit *sitting) papers(l *leaf) (paper, edge s.Color, ok bool) {
+	switch {
+	case l.kind.Sheet:
+		return theme.Leaf, theme.LeafEdge, true
+	case l.kind.Paper && l.size.Peek().Pages <= 1: // shows lays it out again as it is measured
+		return theme.Paper, theme.PaperEdge, true
+	}
+	return paper, edge, false
+}
+
+// stillOf is the still of a file in its box: all of it, or for a file that
+// lies in a place of its own, as wide as the box, from the top, as the view
+// draws its first page.
+func (sit *sitting) stillOf(l *leaf, still *ui.Bitmap, look ...s.Attr) {
+	place := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
+	fit := ui.Contain
+	if l.kind.Place != nil {
+		w, h := ui.ImageSize(still)
+		tall := func() s.Length {
+			wide := sit.box(l).W
+			if _, _, ok := sit.papers(l); ok {
+				wide -= theme.Hairline + theme.Hairline // within the paper's edge, as the view is
+			}
+			return s.Px(wide * h / w)
+		}
+		place, fit = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(tall)), ui.FillBox
+	}
+	ui.Image(still).Fit(fit).AccessHidden(true).PassThrough(true).Style(append([]s.Attr{place}, look...)...)
 }
 
 // card says a file cannot show, and gives the ways out.

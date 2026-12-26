@@ -123,7 +123,7 @@ func (v *Viewer) Zoomable() bool {
 	if sit == nil || sit.at == nil || sit.leaving.Get() {
 		return false
 	}
-	return sit.zoomable(sit.pages[sit.at.Get()])
+	return sit.zoomable(sit.pages[sit.at.Get()]) || sit.liveZoomer() != nil
 }
 
 // Zoom zooms the picture that shows a step in, 1, out, -1, or back to fit,
@@ -189,14 +189,38 @@ func (v *Viewer) ToggleSource() {
 
 // CanSearch reports whether the file that shows finds within itself, and
 // Search has it start to (Command-F).
-func (v *Viewer) CanSearch() bool { _, ok := v.ours().(Searched); return ok }
+func (v *Viewer) CanSearch() bool {
+	_, ok := v.ours().(Searched)
+	return ok || v.finder() != nil
+}
 
 func (v *Viewer) Search() bool {
-	p, ok := ui.Untrack(v.ours).(Searched)
-	if ok {
+	if p, ok := ui.Untrack(v.ours).(Searched); ok {
 		p.Search()
+		return true
 	}
-	return ok
+	if l := ui.Untrack(v.finder); l != nil {
+		l.finding.Set(true)
+		return true
+	}
+	return false
+}
+
+// finder is the page of the file that shows, if its view of the system's
+// finds in it, as what reads it follows.
+func (v *Viewer) finder() *leaf {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil || sit.leaving.Get() {
+		return nil
+	}
+	l := sit.pages[sit.at.Get()]
+	if l == nil {
+		return nil
+	}
+	if _, ok := l.live.Get().(Finder); !ok {
+		return nil
+	}
+	return l
 }
 
 // CanWrap reports whether the file that shows has lines that wrap, Wraps
@@ -237,13 +261,18 @@ type sitting struct {
 	leaving      *ui.Signal[bool]
 	missing      *ui.Signal[bool] // the file that shows is not on the disk
 	// shown is how far the controls show, strip whether the thumbnails do.
-	shown   *ui.Animated
-	strip   *ui.Signal[bool]
-	rest    func() // stops the wait before the controls go
-	over    *ui.Signal[int]
-	near    *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
-	pointer ui.Point        // where it was last
-	way     int             // the way it turned last: 1 on, -1 back
+	shown *ui.Animated
+	strip *ui.Signal[bool]
+	rest  func() // stops the wait before the controls go
+	// pageAt is which page of how many shows, of a file of pages, and
+	// pageShown how far the note of it shows; pageRest stops its wait.
+	pageAt    *ui.Signal[[2]int]
+	pageShown *ui.Animated
+	pageRest  func()
+	over      *ui.Signal[int]
+	near      *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
+	pointer   ui.Point        // where it was last
+	way       int             // the way it turned last: 1 on, -1 back
 
 	g     gesture
 	pages map[int]*leaf
@@ -269,7 +298,9 @@ type leaf struct {
 	failed *ui.Signal[error]
 	live   *ui.Signal[Live]
 	drawn  *ui.Signal[Page] // what a kind of ours read
-	z      *zoom            // a picture's, made as its page is laid out
+	// finding tells the bar that finds in a view of the system's is out.
+	finding *ui.Signal[bool]
+	z       *zoom // a picture's, made as its page is laid out
 	// cover is how much the still shows over the view of the system's that
 	// came under it, made as its page is laid out.
 	cover *ui.Animated
@@ -303,7 +334,8 @@ func (sit *sitting) begin() {
 	sit.strip = ui.NewSignal(true)
 	sit.over = ui.NewSignal(0)
 	sit.near = ui.NewSignal(0)
-	sit.rest = func() {}
+	sit.rest, sit.pageRest = func() {}, func() {}
+	sit.pageAt = ui.NewSignal([2]int{})
 	sit.way = 1
 	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[*ui.Bitmap]{}, map[string]*views{}
 	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
@@ -330,6 +362,8 @@ func (sit *sitting) animate() {
 	}
 	sit.grown = ui.NewAnimated(0, theme.Slide)
 	sit.shown = ui.NewAnimated(1, ui.Animation{Duration: theme.ControlsIn, Ease: ui.EaseOut, NonMotion: true})
+	sit.pageShown = ui.NewAnimated(0, ui.Animation{Duration: theme.ControlsIn, Ease: ui.EaseOut, NonMotion: true})
+	ui.OnCleanup(func() { sit.pageRest() })
 	sit.idle()
 }
 
@@ -417,7 +451,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 	if l := sit.pages[i]; l != nil {
 		return l
 	}
-	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil)}
+	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil), finding: ui.NewSignal(false)}
 	sit.pages[i] = l
 	return l
 }
@@ -441,8 +475,8 @@ func (sit *sitting) ask(l *leaf) {
 		}()
 		return
 	}
-	if k.Still == nil && k.Measure == nil {
-		return
+	if k.Still == nil && k.Measure == nil || k.Plain && k.Measure == nil {
+		return // nothing to measure, and no still for the page
 	}
 	f, scale := ui.Untrack(sit.frame), c.Scale().Peek()
 	go func() {
@@ -452,7 +486,7 @@ func (sit *sitting) ask(l *leaf) {
 			if err != nil {
 				return
 			}
-			px = fitted(m, f, scale)
+			px = fitted(k, m, f, scale)
 		}
 		if k.Still == nil {
 			return
@@ -462,11 +496,15 @@ func (sit *sitting) ask(l *leaf) {
 	}()
 }
 
-// fitted is how many pixels the longer side of a picture needs, as large as
-// it shows fitted in the frame f: its own at most.
-func fitted(m Measure, f ui.Rect, scale float32) int {
-	k := min(f.W/m.W, f.H/m.H, 1)
-	return max(min(int(math.Ceil(float64(max(m.W, m.H)*k*scale))), m.Pixels), 1)
+// fitted is how many pixels the longer side of a still needs, as large as
+// the file shows in the frame f: its own at most, for what has pixels.
+func fitted(k Kind, m Measure, f ui.Rect, scale float32) int {
+	by := placed(k, m, f).W / m.W
+	px := int(math.Ceil(float64(max(m.W, m.H) * by * scale)))
+	if m.Pixels > 0 {
+		px = min(px, m.Pixels)
+	}
+	return max(px, 1)
 }
 
 func (sit *sitting) read(l *leaf, page Page, err error) {
