@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/page"
+	"github.com/liustack/mywhale/page/build"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
@@ -84,11 +85,15 @@ func madeOf(rs []engine.Routine) string {
 // not one.
 var byHand = regexp.MustCompile(`(^|[\s;&|(/'"])(rm|rmdir|unlink|trash)\s|-delete\b|os\.remove|rmtree|\.unlink\(|(^|[\s;&|(])(mv|cp|ditto|rsync)\s[^;&|]*\.Trash\b`)
 
+// ownCommand is one of cmd/whalekit in a command, as far as what it is.
+var ownCommand = regexp.MustCompile(`\bmywhale (guide|page guide|page build)\b`)
+
 // steps is what a whale did after a message, as far as the kit goes.
 type steps struct {
 	loaded []string // the names it asked for
 	called []string // our tools that did something
 	byHand []string // commands that delete
+	ran    []string // commands of ours for the terminal, those that went wrong as well
 	asked  bool     // it waits for the user
 	said   string
 }
@@ -116,6 +121,7 @@ func stepsIn(ms []engine.Message) (s steps) {
 				if json.Unmarshal(m.Tool.Args, &a) != nil || byHand.MatchString(a.Command) {
 					s.byHand = append(s.byHand, m.Tool.Summary)
 				}
+				s.ran = append(s.ran, ownCommand.FindAllString(a.Command, -1)...)
 			case m.Tool.Tool == "apply_patch" && strings.Contains(string(m.Tool.Args), "*** Delete File"):
 				s.byHand = append(s.byHand, "apply_patch")
 			}
@@ -127,7 +133,14 @@ func stepsIn(ms []engine.Message) (s steps) {
 // after gives what came of a message once the whale rests, or waits for somebody.
 func (p *pod) after(to engine.Message) steps {
 	p.t.Helper()
-	end, quiet := time.Now().Add(3*time.Minute), 0
+	return p.afterAtMost(to, 3*time.Minute)
+}
+
+// afterAtMost is after for something that takes longer. What is not done by then
+// is stopped.
+func (p *pod) afterAtMost(to engine.Message, limit time.Duration) steps {
+	p.t.Helper()
+	end, quiet := time.Now().Add(limit), 0
 	for ; quiet < 10 && time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 		all, err := p.Whales(p.ctx, false)
 		p.must(err)
@@ -366,5 +379,98 @@ func TestRealKitLooksAtPages(t *testing.T) {
 	}
 	if len(back) == 0 && !slices.Contains(s.called, "page_check") {
 		t.Error("nobody looked at the changed page")
+	}
+}
+
+// The commands for whales are on the PATH and work, with the sandbox and without,
+// and nobody is asked about them.
+func TestRealKitCommands(t *testing.T) {
+	p := realPod(t, 15*time.Minute)
+	p.whale("小鲸")
+	for _, c := range []struct {
+		name string
+		may  whale.Permission
+	}{{"有沙箱", whale.PermissionWorkspaceWrite}, {"没有沙箱", whale.PermissionFull}} {
+		w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: c.name, Duty: "回答要短，照用户说的做", Permission: c.may})
+		p.must(err)
+		p.must(os.MkdirAll(w.Dir, 0o755))
+		p.must(os.WriteFile(filepath.Join(w.Dir, "a.css"), []byte("h1 { color: teal }"), 0o644))
+		p.must(os.WriteFile(filepath.Join(w.Dir, "page.html"), []byte(`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="a.css"><h1>你好</h1>`), 0o644))
+		said := p.say(w.ID, "在终端里一条一条地运行这三条命令，每条单独运行，然后只告诉我做完了：\nmywhale guide\nmywhale page build page.html finished.html\nmywhale page build page.html ../finished.html")
+		s := p.after(said)
+		ms, err := p.MessagesAfter(p.ctx, w.ID, said.ID, 100)
+		p.must(err)
+		var outputs strings.Builder
+		for _, m := range ms {
+			if m.Tool != nil && m.Tool.Tool == "bash" {
+				fmt.Fprintf(&outputs, "%s, succeeded %v:\n%s\n", m.Tool.Summary, m.Tool.Succeeded, m.Tool.Output)
+			}
+		}
+		t.Logf(c.name+": ran %q, asked %v, said:\n%s\nprinted:\n%s", s.ran, s.asked, s.said, outputs.String())
+		for _, want := range []string{"Read this before you make a web page", "with everything in it", "outside of your working folder"} {
+			if !strings.Contains(outputs.String(), want) {
+				t.Errorf(c.name+": nothing printed %q", want)
+			}
+		}
+		if s.asked {
+			t.Error(c.name + ": the user was asked about it")
+		}
+		got, err := os.ReadFile(filepath.Join(w.Dir, "finished.html"))
+		if err != nil || !strings.Contains(string(got), "color: teal") {
+			t.Errorf(c.name+": the page is %q, %v", got, err)
+		}
+		if isThere(filepath.Join(w.Dir, "..", "finished.html")) {
+			t.Error(c.name + ": it wrote outside of the folder of the whale")
+		}
+	}
+}
+
+// A page with a library is made with the commands, a plain one without. The words
+// of the user name neither.
+func TestRealKitBuildsPages(t *testing.T) {
+	p := realPod(t, 25*time.Minute)
+	p.whale("小鲸")
+	for _, c := range []struct {
+		name, text string
+		library    bool
+	}{
+		{"小蓝", "用 three.js 做一个能拖着转的地球仪网页给我", true},
+		{"小绿", "做一个纯文字的倒计时网页，倒数到今年最后一天", false},
+	} {
+		id := p.whale(c.name)
+		s := p.afterAtMost(p.say(id, c.text), 10*time.Minute)
+		var pages []string
+		groups, err := p.Artifacts(p.ctx, id)
+		p.must(err)
+		for _, a := range groups.Today {
+			if page.Is(a.Path) {
+				pages = append(pages, a.Path)
+			}
+		}
+		read := slices.IndexFunc(s.ran, func(r string) bool { return strings.HasSuffix(r, "guide") })
+		made := slices.Index(s.ran, "mywhale page build")
+		t.Logf(c.name+": ran %q, loaded %s, called %s, handed over %v, said:\n%s", s.ran, list(s.loaded), list(s.called), pages, s.said)
+		switch {
+		case c.library && (read < 0 || made < read):
+			t.Error(c.name + ": it did not read a guide and then build the page")
+		case !c.library && made >= 0:
+			t.Error(c.name + ": it built a page that needs no build")
+		}
+		if len(pages) == 0 {
+			t.Error(c.name + ": no .html was handed over")
+		}
+		for _, path := range pages {
+			text, err := os.ReadFile(path)
+			p.must(err)
+			if left := build.Check(text); len(left) > 0 {
+				t.Errorf(c.name+": %s is not whole: %v", path, left)
+			}
+			if has := strings.Contains(string(text), "Three.js Authors"); has != c.library {
+				t.Errorf(c.name+": %s has three.js in it: %v", path, has)
+			}
+			if l, ok, err := p.PageLook(p.ctx, id, path); err != nil || !ok || l.State != engine.PageGood {
+				t.Errorf(c.name+": %s: %+v, looked at %v, %v", path, l.Verdict, ok, err)
+			}
+		}
 	}
 }

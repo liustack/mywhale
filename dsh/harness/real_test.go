@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
+	"github.com/liustack/mywhale/whale/workdir"
 )
 
 // These run the installed dsh with the login of DeepSeek Harness desktop and the
@@ -26,7 +27,7 @@ import (
 
 // realEnv is what dsh runs with. Programs of ours it may start go in bin.
 func realEnv(root string) []string {
-	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"}
+	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8", workdir.Env + "=" + filepath.Join(root, "whales")}
 }
 
 func real(t *testing.T) (*harness.Harness, string) {
