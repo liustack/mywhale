@@ -5195,6 +5195,30 @@
   "@menuHideStrip": {
     "description": "Menu item of the file viewer: the row of thumbnails at the bottom."
   },
+  "menuZoomIn": "Zoom In",
+  "@menuZoomIn": {
+    "description": "Menu item of the file viewer, Command-Plus: makes the picture larger."
+  },
+  "menuZoomOut": "Zoom Out",
+  "@menuZoomOut": {
+    "description": "Menu item of the file viewer, Command-Minus: makes the picture smaller."
+  },
+  "menuZoomFit": "Zoom to Fit",
+  "@menuZoomFit": {
+    "description": "Menu item of the file viewer, Command-0: fits the whole picture in the window again."
+  },
+  "menuActualSize": "Actual Size",
+  "@menuActualSize": {
+    "description": "Menu item of the file viewer, Z: shows the picture at 100%, or back at the size before."
+  },
+  "menuDarkChecker": "Dark Checkerboard",
+  "@menuDarkChecker": {
+    "description": "Menu item of the file viewer, checked while the squares under the see-through parts of a picture are dark."
+  },
+  "galleryLoading": "Loading",
+  "@galleryLoading": {
+    "description": "What a screen reader says of the spinner while a file is still coming in the file viewer."
+  },
   "memorySearch": "Search Memory",
   "@memorySearch": {
     "description": "Placeholder."

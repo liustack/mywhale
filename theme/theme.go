@@ -554,3 +554,34 @@ const (
 	ControlsOut  = 600 * time.Millisecond
 	ControlsIn   = 200 * time.Millisecond
 )
+
+// 有透明像素的图片下面铺的棋盘格：一格多大，浅的一套是白和 #ccc，菜单里能换成深的一套。
+var (
+	Checker            = s.Hex("#ffffff")
+	CheckerSquare      = s.Hex("#cccccc")
+	CheckerNight       = s.Hex("#3a3a3a")
+	CheckerNightSquare = s.Hex("#2c2c2c")
+)
+
+const CheckerCell float32 = 4
+
+// 画廊里缩放图片：最大到适配的几倍，⌘+ ⌘- 一下几倍，双击放到几倍，鼠标滚轮一格几倍，
+// 捏过头时还肯跟手的比例（之后弹回来）。
+const (
+	ZoomMost   float32 = 8
+	ZoomStep   float32 = 1.5
+	ZoomDouble float32 = 2
+	ZoomWheel  float32 = 1.25
+	ZoomGive   float32 = 0.5
+)
+
+// LargestPicture 是一张图单边最多解多少像素就整张上屏（Metal 纹理的上限），再大就缩到这么大。
+const LargestPicture = 16384
+
+// 画廊的加载：舞台最多等第一张静图多久再淡入（等到了就一起进来，图不会后蹦出来），
+// 真内容到位后静图再留多久才淡掉，多久还没出东西才转圈。
+const (
+	OpenWait    = 250 * time.Millisecond
+	StillHold   = 300 * time.Millisecond
+	SpinnerWait = 400 * time.Millisecond
+)

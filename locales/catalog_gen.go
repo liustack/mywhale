@@ -14609,6 +14609,110 @@ func (msgs Messages) MenuHideStrip() string {
 	return Catalog.Format(msgs.locale, "menuHideStrip", nil)
 }
 
+// MenuZoomIn says "Zoom In"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-Plus: makes the picture larger.
+func MenuZoomIn() string {
+	return Catalog.Say("menuZoomIn", nil)
+}
+
+// MenuZoomIn says "Zoom In"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-Plus: makes the picture larger.
+func (msgs Messages) MenuZoomIn() string {
+	return Catalog.Format(msgs.locale, "menuZoomIn", nil)
+}
+
+// MenuZoomOut says "Zoom Out"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-Minus: makes the picture smaller.
+func MenuZoomOut() string {
+	return Catalog.Say("menuZoomOut", nil)
+}
+
+// MenuZoomOut says "Zoom Out"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-Minus: makes the picture smaller.
+func (msgs Messages) MenuZoomOut() string {
+	return Catalog.Format(msgs.locale, "menuZoomOut", nil)
+}
+
+// MenuZoomFit says "Zoom to Fit"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Command-0: fits the whole picture in the
+// window again.
+func MenuZoomFit() string {
+	return Catalog.Say("menuZoomFit", nil)
+}
+
+// MenuZoomFit says "Zoom to Fit"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Command-0: fits the whole picture in the
+// window again.
+func (msgs Messages) MenuZoomFit() string {
+	return Catalog.Format(msgs.locale, "menuZoomFit", nil)
+}
+
+// MenuActualSize says "Actual Size"
+// in the language the app shows.
+//
+// Menu item of the file viewer, Z: shows the picture at 100%, or back at
+// the size before.
+func MenuActualSize() string {
+	return Catalog.Say("menuActualSize", nil)
+}
+
+// MenuActualSize says "Actual Size"
+// in the language of msgs.
+//
+// Menu item of the file viewer, Z: shows the picture at 100%, or back at
+// the size before.
+func (msgs Messages) MenuActualSize() string {
+	return Catalog.Format(msgs.locale, "menuActualSize", nil)
+}
+
+// MenuDarkChecker says "Dark Checkerboard"
+// in the language the app shows.
+//
+// Menu item of the file viewer, checked while the squares under the
+// see-through parts of a picture are dark.
+func MenuDarkChecker() string {
+	return Catalog.Say("menuDarkChecker", nil)
+}
+
+// MenuDarkChecker says "Dark Checkerboard"
+// in the language of msgs.
+//
+// Menu item of the file viewer, checked while the squares under the
+// see-through parts of a picture are dark.
+func (msgs Messages) MenuDarkChecker() string {
+	return Catalog.Format(msgs.locale, "menuDarkChecker", nil)
+}
+
+// GalleryLoading says "Loading"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner while a file is still coming in
+// the file viewer.
+func GalleryLoading() string {
+	return Catalog.Say("galleryLoading", nil)
+}
+
+// GalleryLoading says "Loading"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner while a file is still coming in
+// the file viewer.
+func (msgs Messages) GalleryLoading() string {
+	return Catalog.Format(msgs.locale, "galleryLoading", nil)
+}
+
 // MemorySearch says "Search Memory"
 // in the language the app shows.
 //

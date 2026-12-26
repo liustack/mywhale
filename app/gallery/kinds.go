@@ -15,6 +15,11 @@ type Kind struct {
 	// Name tells the kinds apart: the system's views of one name are kept
 	// and used again.
 	Name string
+	// Measure tells how large the file is, read from it without drawing
+	// it, away from the UI thread: the stage lays out the box it shows in
+	// before anything of it comes, and the still and the file itself come
+	// into that box. Nil for a kind that fills the stage's frame.
+	Measure func(path string) (Measure, error)
 	// Still is a picture of the file, at most px pixels on its longer side.
 	// It runs away from the UI thread. For a picture it is the file itself,
 	// drawn as large as the screen needs it: such a kind has no Live.
@@ -36,6 +41,17 @@ type Live interface {
 	Clear()
 	// Close lets go of the view for good.
 	Close()
+}
+
+// Measure is how large a file shows at its own size.
+type Measure struct {
+	// W and H are its own size, upright, in points: a picture's pixels at
+	// the density it was made for (72 dots an inch unless it says).
+	W, H float32
+	// Pixels is how many pixels its longer side has.
+	Pixels int
+	// Clear tells it has pixels one sees through, which lie on squares.
+	Clear bool
 }
 
 // errUnread is the still of a file that could not be read.

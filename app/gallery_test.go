@@ -3,6 +3,7 @@ package app_test
 import (
 	"image"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
@@ -13,7 +14,9 @@ import (
 
 // blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。
 func blankKind(string) gallery.Kind {
-	return gallery.Kind{Name: "blank", Still: func(string, int) (image.Image, error) {
+	return gallery.Kind{Name: "blank", Measure: func(string) (gallery.Measure, error) {
+		return gallery.Measure{W: 300, H: 200, Pixels: 300}, nil
+	}, Still: func(string, int) (image.Image, error) {
 		return image.NewRGBA(image.Rect(0, 0, 300, 200)), nil
 	}}
 }
@@ -91,7 +94,7 @@ func TestTheGalleryHasItsMenu(t *testing.T) {
 		}
 		return out
 	}
-	want := []string{"gallery-previous", "gallery-next", "gallery-strip", "gallery-open", "gallery-reveal", "gallery-copy", "gallery-close"}
+	want := []string{"gallery-previous", "gallery-next", "gallery-strip", "gallery-actual", "gallery-squares", "gallery-open", "gallery-reveal", "gallery-copy", "gallery-close"}
 	for _, id := range want {
 		if on, ok := shown()[id]; !ok || on {
 			t.Errorf("画廊关着，菜单里的 %s：有 %v，出现 %v", id, ok, on)
@@ -119,5 +122,52 @@ func TestTheGalleryHasItsMenu(t *testing.T) {
 	d.Advance(settle)
 	if d.inGallery() {
 		t.Error("菜单里的关闭预览没有关画廊")
+	}
+}
+
+// 画廊开着时 ⌘+ ⌘- ⌘0 缩放图片，不动对话的字号，菜单项的名字跟着换。关了画廊又是字号。
+func TestTheGalleryZoomsWithTheTextKeys(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	title := func(id string) string {
+		for _, g := range d.win.Commands() {
+			for _, c := range g.Commands {
+				if c.ID == id {
+					return ui.Untrack(c.Title)
+				}
+			}
+		}
+		t.Fatalf("没有 %s", id)
+		return ""
+	}
+	text := ui.Untrack(d.win.Text.Get)
+	before := map[string]string{}
+	for _, id := range []string{"bigger", "smaller", "standard"} {
+		before[id] = title(id)
+	}
+	d.press(ui.Cmd, ui.KeyY)
+	d.Advance(time.Second)
+	for id, was := range before {
+		if title(id) == was {
+			t.Errorf("画廊开着，%s 还叫 %q", id, was)
+		}
+	}
+	if !d.command(t, "bigger") || ui.Untrack(d.win.Text.Get) != text {
+		t.Errorf("画廊开着，放大改了字号：%v 变成 %v", text, ui.Untrack(d.win.Text.Get))
+	}
+	d.press(ui.Cmd, ui.KeyEqual)
+	if ui.Untrack(d.win.Text.Get) != text {
+		t.Errorf("画廊开着，Cmd+= 改了字号")
+	}
+	d.press(0, ui.KeyEscape)
+	d.Advance(settle)
+	for id, was := range before {
+		if title(id) != was {
+			t.Errorf("画廊关了，%s 叫 %q，应当回到 %q", id, title(id), was)
+		}
+	}
+	d.press(ui.Cmd, ui.KeyEqual)
+	if ui.Untrack(d.win.Text.Get) == text {
+		t.Error("画廊关了，Cmd+= 没有放大字")
 	}
 }

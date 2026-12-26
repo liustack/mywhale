@@ -30,11 +30,55 @@ func System(path string) Kind {
 }
 
 var (
-	pictures  = Kind{Name: "picture", Still: decoded1}
+	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1}
 	pdfs      = Kind{Name: "pdf", Still: thumbnail, Live: newPDF}
 	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true}
 	media     = Kind{Name: "media", Still: thumbnail, Live: quickLook(false)}
 )
+
+// measured reads how large a picture is from what its file says of it,
+// without decoding it.
+func measured(path string) (m Measure, err error) {
+	pool(func() {
+		src := imageFrom(fileURL(path), 0)
+		if src == 0 {
+			err = errUnread
+			return
+		}
+		defer letGo(src)
+		p := propsAt(src, 0, 0)
+		if p == 0 {
+			err = errUnread
+			return
+		}
+		defer letGo(p)
+		props := id(p)
+		of := func(key string) float64 {
+			n := props.Send(sel("objectForKey:"), str(key))
+			if n == 0 {
+				return 0
+			}
+			return objc.Send[float64](n, sel("doubleValue"))
+		}
+		w, h := of("PixelWidth"), of("PixelHeight")
+		if w <= 0 || h <= 0 {
+			err = errUnread
+			return
+		}
+		across, down := of("DPIWidth"), of("DPIHeight")
+		if across <= 0 {
+			across = 72
+		}
+		if down <= 0 {
+			down = across
+		}
+		if of("Orientation") >= 5 { // EXIF's 5 to 8 turn it a quarter
+			w, h, across, down = h, w, down, across
+		}
+		m = Measure{W: float32(w * 72 / across), H: float32(h * 72 / down), Pixels: int(max(w, h)), Clear: of("HasAlpha") != 0}
+	})
+	return m, err
+}
 
 // decoded1 is a picture as large as px on its longer side at most, decoded
 // here and not as it first draws, the right way up.

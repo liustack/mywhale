@@ -31,8 +31,9 @@ type Options struct {
 
 // Viewer lays the gallery over a window, and takes it away again.
 type Viewer struct {
-	o   Options
-	now *ui.Signal[*sitting]
+	o    Options
+	now  *ui.Signal[*sitting]
+	dark *ui.Signal[bool] // the squares under a see-through picture are dark, from one time to the next
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -40,7 +41,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Kinds == nil {
 		o.Kinds = System
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil)}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false)}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.
@@ -115,6 +116,48 @@ func (v *Viewer) Path() string {
 	return sit.paths[sit.at.Get()]
 }
 
+// Zoomable reports whether the file that shows is a picture that zooms, as
+// what reads it follows.
+func (v *Viewer) Zoomable() bool {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil || sit.leaving.Get() {
+		return false
+	}
+	return sit.zoomable(sit.pages[sit.at.Get()])
+}
+
+// Zoom zooms the picture that shows a step in, 1, out, -1, or back to fit,
+// 0: Command-Plus, -Minus and -0.
+func (v *Viewer) Zoom(way int) {
+	if sit := v.now.Peek(); sit != nil {
+		sit.zoomBy(way)
+	}
+}
+
+// ActualSize shows the picture at its own size, or back as it was (Z).
+func (v *Viewer) ActualSize() {
+	if sit := v.now.Peek(); sit != nil {
+		sit.actualSize()
+	}
+}
+
+// Clear reports whether the picture that shows has pixels one sees through,
+// which lie on squares, as what reads it follows.
+func (v *Viewer) Clear() bool {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil {
+		return false
+	}
+	l := sit.pages[sit.at.Get()]
+	return sit.zoomable(l) && l.size.Get().Clear
+}
+
+// DarkSquares reports whether the squares are dark, ToggleSquares turns
+// them light or dark.
+func (v *Viewer) DarkSquares() bool { return v.dark.Get() }
+
+func (v *Viewer) ToggleSquares() { v.dark.Set(!v.dark.Peek()) }
+
 // sitting is one time the gallery is open, from the click on a file to the
 // key that closes it.
 type sitting struct {
@@ -132,6 +175,7 @@ type sitting struct {
 	// light is how far the stage came in, 1 open; grown how far the file
 	// that opened it grew out of the place it was, 1 at its own.
 	light, grown *ui.Animated
+	lit          bool             // the stage set out to come in
 	growing      *ui.Signal[bool] // a file grows out of its place, or goes back into it
 	grower       int              // which
 	leaving      *ui.Signal[bool]
@@ -150,20 +194,31 @@ type sitting struct {
 	later []*leaf // what waits to wake (soon)
 	thumb map[int]*ui.Signal[*ui.Bitmap]
 	pools map[string]*views
-	stop  func() // takes the event monitor off
+	dark  *ui.Signal[bool]    // the squares under a picture are dark
+	tiles map[bool]*ui.Bitmap // a tile of them, light and dark
+	stop  func()              // takes the event monitor off
 	gone  bool
 }
 
-// leaf is a file near the one that shows: its still, its view of the
-// system's while it is the one that shows or the next, and why it cannot
-// show, if it cannot.
+// leaf is a file near the one that shows: how large it is, its still, its
+// view of the system's while it is the one that shows or the next, and why
+// it cannot show, if it cannot.
 type leaf struct {
 	i      int
 	kind   Kind
+	size   *ui.Signal[Measure] // none until measured
 	still  *ui.Signal[*ui.Bitmap]
+	px     int // the pixels of the still's longer side
 	failed *ui.Signal[error]
 	live   *ui.Signal[Live]
-	asked  bool
+	z      *zoom // a picture's, made as its page is laid out
+	// cover is how much the still shows over the view of the system's that
+	// came under it, made as its page is laid out.
+	cover *ui.Animated
+	// asked tells its still was asked for, sharp that one as large as the
+	// picture was, as it zoomed in, and kept that the still drew and gave
+	// back its pixels.
+	asked, sharp, kept bool
 }
 
 // gesture is two fingers on the touchpad: how far they moved the pages, and
@@ -172,9 +227,15 @@ type gesture struct {
 	on     bool
 	from   float32 // pos as they touched
 	moved  float32 // in points
-	lock   int     // 0 not known, 1 sideways, 2 up and down
+	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in
 	flings bool    // the momentum after they left, which the stage takes
 	wheel  time.Time
+	// pan is the picture zoomed in as they touched, and its edge that
+	// showed, by which they turn instead: -1 the left, 1 the right, 2 both.
+	// x, y is where they would have moved it, past its ends.
+	pan  *leaf
+	edge int
+	x, y float32
 }
 
 func (sit *sitting) begin() {
@@ -187,6 +248,7 @@ func (sit *sitting) begin() {
 	sit.rest = func() {}
 	sit.way = 1
 	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[*ui.Bitmap]{}, map[string]*views{}
+	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
 	sit.kinds = make([]Kind, len(sit.paths))
 	for i, p := range sit.paths {
 		sit.kinds[i] = sit.v.o.Kinds(p)
@@ -200,7 +262,13 @@ func (sit *sitting) begin() {
 // last as long as it does.
 func (sit *sitting) animate() {
 	sit.pos = ui.NewAnimated(float32(sit.at.Peek()), theme.Slide)
-	sit.light = ui.Keyframes([]ui.Keyframe{{Value: 0}, {At: theme.Fade.Duration, Value: 1, Ease: theme.Fade.Ease}}, ui.KeyframeOptions{NonMotion: true})
+	sit.light = ui.NewAnimated(0, theme.Fade)
+	// The stage waits for the still of the file that opened it a while, to
+	// come in with it.
+	ui.OnCleanup(sit.c.After(theme.OpenWait, sit.lightUp))
+	if k := sit.kinds[sit.start]; k.Live != nil || k.Still == nil {
+		sit.c.Post(sit.lightUp)
+	}
 	sit.grown = ui.NewAnimated(0, theme.Slide)
 	sit.shown = ui.NewAnimated(1, ui.Animation{Duration: theme.ControlsIn, Ease: ui.EaseOut, NonMotion: true})
 	sit.idle()
@@ -269,8 +337,10 @@ func (sit *sitting) near1() {
 	}
 }
 
-// soon wakes a file waiting for its view of the system's, once a frame.
+// soon wakes a file waiting for its view of the system's, once a frame, and
+// lets go of the pixels of the still that drew.
 func (sit *sitting) soon() {
+	sit.keep()
 	for len(sit.later) > 0 {
 		l := sit.later[0]
 		sit.later = sit.later[1:]
@@ -285,7 +355,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 	if l := sit.pages[i]; l != nil {
 		return l
 	}
-	l := &leaf{i: i, kind: sit.kinds[i], still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil)}
+	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil)}
 	sit.pages[i] = l
 	return l
 }
@@ -297,16 +367,61 @@ func (sit *sitting) pixels() int {
 	return int(math.Ceil(float64(max(size.Width, size.Height) * sit.c.Scale().Peek())))
 }
 
-// ask has the still of a file made away from the UI thread.
+// ask has a file measured and its still made away from the UI thread: a
+// picture's as large as it shows in the frame, on this screen.
 func (sit *sitting) ask(l *leaf) {
-	if l.kind.Still == nil {
+	k := l.kind
+	if k.Still == nil && k.Measure == nil {
 		return
 	}
 	path, px, c := sit.paths[l.i], sit.pixels(), sit.c
+	f, scale := ui.Untrack(sit.frame), c.Scale().Peek()
 	go func() {
-		img, err := l.kind.Still(path, px)
+		if k.Measure != nil {
+			m, err := k.Measure(path)
+			c.Post(func() { sit.measured(l, m, err) })
+			if err != nil {
+				return
+			}
+			px = fitted(m, f, scale)
+		}
+		if k.Still == nil {
+			return
+		}
+		img, err := k.Still(path, px)
 		c.Post(func() { sit.got(l, img, err) })
 	}()
+}
+
+// fitted is how many pixels the longer side of a picture needs, as large as
+// it shows fitted in the frame f: its own at most.
+func fitted(m Measure, f ui.Rect, scale float32) int {
+	k := min(f.W/m.W, f.H/m.H, 1)
+	return max(min(int(math.Ceil(float64(max(m.W, m.H)*k*scale))), m.Pixels), 1)
+}
+
+// lightUp has the stage come in, once.
+func (sit *sitting) lightUp() {
+	if sit.lit || sit.gone {
+		return
+	}
+	sit.lit = true
+	sit.light.Animate(1, theme.Fade)
+}
+
+func (sit *sitting) measured(l *leaf, m Measure, err error) {
+	if sit.gone || sit.pages[l.i] != l {
+		return
+	}
+	if err != nil {
+		l.failed.Set(err)
+		if l.i == sit.start {
+			sit.lightUp() // to say so
+		}
+		return
+	}
+	l.size.Set(m)
+	sit.trace("measured %d %gx%g", l.i, m.W, m.H)
 }
 
 func (sit *sitting) got(l *leaf, img image.Image, err error) {
@@ -316,11 +431,39 @@ func (sit *sitting) got(l *leaf, img image.Image, err error) {
 	switch {
 	case err != nil && l.kind.Live == nil:
 		l.failed.Set(err) // nothing else would show it
+		if l.i == sit.start {
+			sit.lightUp()
+		}
 	case err == nil && img != nil:
+		px := max(img.Bounds().Dx(), img.Bounds().Dy())
+		if px < l.px {
+			return // the one made as it zoomed in came first
+		}
+		l.px, l.kept = px, false
 		l.still.Set(ui.NewBitmap(img))
 		sit.trace("still %d %dx%d", l.i, img.Bounds().Dx(), img.Bounds().Dy())
 		sit.opening(l)
+		if l.i == sit.start {
+			sit.lightUp()
+		}
 	}
+}
+
+// keep has the still of the file that shows give back its pixels, once it
+// drew and the pages stopped on it: the GPU keeps what it drew. It decodes
+// again from the file, should the pixels be needed.
+func (sit *sitting) keep() {
+	l := sit.pages[sit.at.Peek()]
+	if l == nil || l.kept || l.kind.Measure == nil || abs(sit.pos.Peek()-float32(l.i)) > 0.5 {
+		return
+	}
+	bm := l.still.Peek()
+	if bm == nil {
+		return
+	}
+	l.kept = true
+	path, px, still := sit.paths[l.i], l.px, l.kind.Still
+	bm.ReleasePixelsWith(func() (image.Image, error) { return still(path, px) })
 }
 
 // wake gives a file its view of the system's, while one of its kind is free.
@@ -388,10 +531,11 @@ func (sit *sitting) leave() {
 		return
 	}
 	sit.leaving.Set(true)
+	sit.lit = true
 	sit.rest()
 	at := sit.at.Peek()
 	wait := theme.Fade.Duration
-	if sit.fits(at) && !sit.c.Preferences().ReduceMotion {
+	if sit.fits(at) && !sit.c.Preferences().ReduceMotion && !sit.zoomedIn(at) {
 		if !sit.growing.Peek() || sit.grower != at {
 			sit.grown.Jump(1)
 		}
@@ -421,6 +565,9 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 	case k.Mods == ui.Cmd && k.Key == ui.KeyW:
 		sit.leave()
 		return true
+	case k.Mods == ui.Cmd && (k.Key == ui.KeyEqual || k.Key == ui.KeyMinus || k.Key == ui.Key0):
+		by := map[ui.Key]int{ui.KeyEqual: 1, ui.KeyMinus: -1, ui.Key0: 0}[k.Key]
+		return sit.zoomBy(by)
 	case k.Mods != 0:
 		return false
 	}
@@ -433,6 +580,8 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		sit.turn(-1)
 	case ui.KeyRight:
 		sit.turn(1)
+	case ui.KeyZ:
+		return sit.actualSize()
 	default:
 		return false
 	}
@@ -455,17 +604,32 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 		*g = gesture{on: true, from: sit.pos.Peek()}
 		sit.pos.Stop()
 		g.from = sit.pos.Peek()
+		sit.grab()
 		return true
 	case ev.Momentum || ev.Phase == ui.ScrollNoPhase:
+		if g.flings && g.lock == 3 {
+			sit.coast(ev)
+		}
 		return g.flings // what the stage took, it takes on to the end
 	case !g.on:
 		return false
 	}
 	if g.lock == 0 && (ev.DX != 0 || ev.DY != 0) {
-		g.lock = 2
-		if abs(ev.DY) <= theme.SwipeSlope*abs(ev.DX) {
+		sideways := abs(ev.DY) <= theme.SwipeSlope*abs(ev.DX)
+		// A picture zoomed in moves, but for a push sideways past the
+		// edge it showed as they touched: that turns.
+		out := g.edge == 2 || g.edge == -1 && ev.DX < 0 || g.edge == 1 && ev.DX > 0
+		switch {
+		case g.pan != nil && !(sideways && out):
+			g.lock = 3
+		case sideways:
 			g.lock = 1
+		default:
+			g.lock = 2
 		}
+	}
+	if g.lock == 3 {
+		return sit.pan(ev)
 	}
 	if g.lock == 2 {
 		if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
@@ -516,11 +680,16 @@ func (sit *sitting) settle(from float32) {
 	sit.go_(to)
 }
 
-// wheel turns a file a notch of a mouse's wheel, once a while, when the trial
-// says so.
+// wheel zooms a picture by the notches of a mouse's wheel, around the
+// pointer, or, as the trial may say, turns a file a notch, once a while, and
+// zooms with Command.
 func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
-	if !sit.v.o.Trial.WheelTurns {
-		return true // zooming comes with the pictures
+	if !sit.v.o.Trial.WheelTurns || ev.Mods&ui.Cmd != 0 {
+		if l := sit.zoomer(); l != nil && ev.DY != 0 {
+			k := l.z.k.Target() * float32(math.Pow(float64(theme.ZoomWheel), float64(-ev.DY/wheelLine)))
+			sit.zoomTo(l, k, sit.pointer, true)
+		}
+		return true
 	}
 	now := time.Now()
 	if now.Sub(sit.g.wheel) < theme.ControlsIn {

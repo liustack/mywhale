@@ -169,9 +169,9 @@ func (w *Window) Commands() []Group {
 			{ID: "left", Icon: "sidebar.left", Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
 			{ID: "right", Icon: "sidebar.right", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
-			{ID: "bigger", Icon: "textformat.size.larger", Title: locales.MenuBigger, Key: key(ui.Cmd, ui.KeyEqual), Ready: func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }, Do: func() { w.resize(1) }},
-			{ID: "smaller", Icon: "textformat.size.smaller", Title: locales.MenuSmaller, Key: key(ui.Cmd, ui.KeyMinus), Ready: func() bool { return w.Text.Get() > theme.TextSizes[0] }, Do: func() { w.resize(-1) }},
-			{ID: "standard", Icon: "textformat.size", Title: locales.MenuStandardSize, Key: key(ui.Cmd, ui.Key0), Ready: func() bool { return w.Text.Get() != theme.SizeBody }, Do: func() { w.Text.Set(theme.SizeBody) }},
+			{ID: "bigger", Icon: "textformat.size.larger", Title: w.zooms(locales.MenuZoomIn, locales.MenuBigger), Key: key(ui.Cmd, ui.KeyEqual), Ready: w.zoomReady(func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }), Do: w.zoom(1, func() { w.resize(1) })},
+			{ID: "smaller", Icon: "textformat.size.smaller", Title: w.zooms(locales.MenuZoomOut, locales.MenuSmaller), Key: key(ui.Cmd, ui.KeyMinus), Ready: w.zoomReady(func() bool { return w.Text.Get() > theme.TextSizes[0] }), Do: w.zoom(-1, func() { w.resize(-1) })},
+			{ID: "standard", Icon: "textformat.size", Title: w.zooms(locales.MenuZoomFit, locales.MenuStandardSize), Key: key(ui.Cmd, ui.Key0), Ready: w.zoomReady(func() bool { return w.Text.Get() != theme.SizeBody }), Do: w.zoom(0, func() { w.Text.Set(theme.SizeBody) })},
 		}},
 		w.galleryMenu(),
 		{id: menuGo, Title: locales.MenuGo, Commands: w.places()},
@@ -204,6 +204,8 @@ func (w *Window) galleryMenu() Group {
 		{ID: "gallery-next", Icon: "chevron.right", Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
 		{},
 		{ID: "gallery-strip", Icon: "rectangle.bottomthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
+		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
+		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
 		{},
 		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
 		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
@@ -211,6 +213,35 @@ func (w *Window) galleryMenu() Group {
 		{},
 		{ID: "gallery-close", Icon: "xmark", Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: g.Hide},
 	}}
+}
+
+// 画廊开着时，⌘+ ⌘- ⌘0 缩放画廊里的图片，菜单项的名字跟着换：zooms 给名字，zoomReady 给能不能做，zoom 去做。
+func (w *Window) zooms(picture, text func() string) func() string {
+	return func() string {
+		if w.galleryOpen() {
+			return picture()
+		}
+		return text()
+	}
+}
+
+func (w *Window) zoomReady(text func() bool) func() bool {
+	return func() bool {
+		if w.galleryOpen() {
+			return w.Gallery.Zoomable()
+		}
+		return text()
+	}
+}
+
+func (w *Window) zoom(way int, text func()) func() {
+	return func() {
+		if ui.Untrack(w.galleryOpen) {
+			w.Gallery.Zoom(way)
+			return
+		}
+		text()
+	}
 }
 
 // modal 让画廊开着时像一层模态：会换掉底下对话的命令先关画廊再做。批准、拒绝在 undecided 里就不让做。

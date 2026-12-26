@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,6 +29,9 @@ type room struct {
 	views  map[*standIn]bool // the views of the system's alive
 	made   int
 	opened []string
+	mu     sync.Mutex
+	asked  []int         // the pixels the photos' stills were asked for
+	wait   chan struct{} // closed as the photos' stills may come
 }
 
 type standIn struct {
@@ -51,12 +55,37 @@ func picture(string, int) (image.Image, error) {
 	return img, nil
 }
 
+// measure is the picture's: 600 by 400 pixels at 144 dots an inch.
+func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
+
 var errBroken = errors.New("broken")
 
 func (r *room) kind(path string) Kind {
 	switch filepath.Ext(path) {
 	case ".png":
-		return Kind{Name: "picture", Still: picture}
+		return Kind{Name: "picture", Measure: measure, Still: picture}
+	case ".jpg", ".gif":
+		// A photo of 3200 by 2400 pixels at 144 dots an inch, which says
+		// what it was asked for; the gif has pixels one sees through.
+		clear := filepath.Ext(path) == ".gif"
+		return Kind{Name: "picture", Measure: func(string) (Measure, error) {
+			return Measure{W: 1600, H: 1200, Pixels: 3200, Clear: clear}, nil
+		}, Still: func(_ string, px int) (image.Image, error) {
+			r.mu.Lock()
+			r.asked = append(r.asked, px)
+			wait := r.wait
+			r.mu.Unlock()
+			if wait != nil {
+				<-wait
+			}
+			img := image.NewRGBA(image.Rect(0, 0, px, px*3/4))
+			if !clear {
+				for i := range img.Pix {
+					img.Pix[i] = 0xff
+				}
+			}
+			return img, nil
+		}}
 	case ".bad":
 		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
 	}

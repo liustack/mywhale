@@ -61,7 +61,7 @@ func (sit *sitting) stage() {
 	look := sit.looks()
 	root := ui.Box().Style(fill, s.ZIndex(above), s.Overflow(s.Clip)).Focusable().FocusRing(false).AutoFocus().
 		Label(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).
-		OnKey(sit.key).OnScroll(sit.scroll).
+		OnKey(sit.key).OnScroll(sit.scroll).OnPinch(sit.pinch).
 		OnPointerMove(func(x, y float32) {
 			sit.near.Set(sit.edge(x))
 			if p := (ui.Point{X: x, Y: y}); p != sit.pointer { // the window tells it again as what is under it changes
@@ -110,22 +110,27 @@ func (sit *sitting) frame() ui.Rect {
 const stripRoom = theme.StripCell*theme.StripGrow + 2*theme.MD
 
 // box is where the file i shows in its page: as large as the frame, for a
-// file on a sheet or in a view of the system's, and its own size at most,
-// for a picture, fitted in the frame either way.
+// file in a view of the system's, and as large as it is at most, for a
+// picture, fitted in the frame. A picture's is known as it is measured,
+// before anything of it comes, and stays as its still comes and sharpens.
 func (sit *sitting) box(l *leaf) ui.Rect {
 	f := sit.frame()
-	still := l.still.Get()
-	if l.kind.Live != nil && l.live.Get() != nil || still == nil {
+	if l.kind.Live != nil {
 		return f
 	}
-	w, h := ui.ImageSize(still)
-	scale := sit.c.Scale().Get()
-	w, h = w/scale, h/scale
-	k := min(f.W/w, f.H/h)
-	if l.kind.Live == nil {
-		k = min(k, 1) // a small picture is not blown up
+	m := l.size.Get()
+	if m.W <= 0 || m.H <= 0 {
+		still := l.still.Get()
+		if still == nil {
+			return f
+		}
+		// A kind that does not measure: its still is as large as it is.
+		w, h := ui.ImageSize(still)
+		scale := sit.c.Scale().Get()
+		m.W, m.H = w/scale, h/scale
 	}
-	w, h = w*k, h*k
+	k := min(f.W/m.W, f.H/m.H, 1) // a small picture is not blown up
+	w, h := m.W*k, m.H*k
 	return ui.Rect{X: f.X + (f.W-w)/2, Y: f.Y + (f.H-h)/2, W: w, H: h}
 }
 
@@ -135,45 +140,103 @@ type what struct {
 	missing bool
 	live    Live
 	still   *ui.Bitmap
+	late    bool
 }
 
 func (sit *sitting) page(i int) {
 	l := sit.leafOf(i)
-	at := func() ui.Rect { return sit.box(l) }
-	content := ui.Box().Style(s.Position(s.Absolute),
-		s.Left(func() s.Length { return s.Px(float32(i)*sit.stride() + at().X) }), s.Top(func() s.Length { return s.Px(at().Y) }),
-		s.Width(func() s.Length { return s.Px(at().W) }), s.Height(func() s.Length { return s.Px(at().H) }))
-	content.Style(ui.LivePose(func() s.Transform { return sit.grow(i, at()) }))
-	content.OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind == ui.PointerRelease && ev.Clicks == 2 && sit.v.o.Trial.DoubleCloses {
-			sit.leave()
+	l.z = newZoom()
+	// late tells the file kept the stage waiting.
+	l.cover = ui.NewAnimated(1, theme.Fade)
+	late := ui.NewSignal(false)
+	ui.OnCleanup(sit.c.After(theme.SpinnerWait, func() { late.Set(true) }))
+	var hold func()
+	ui.Watch(l.live.Get, func(v, _ Live) {
+		if hold != nil {
+			hold()
 		}
-	}).OnClick(func() {}) // a click on the file is not one beside it
-	content.Children(func() {
-		ui.DynamicOn(func() what {
-			return what{l.failed.Get() != nil, i == sit.at.Get() && sit.missing.Get(), l.live.Get(), l.still.Get()}
-		}, func(w what) {
-			switch {
-			case w.missing:
-				sit.card(i, true)
-			case w.failed:
-				sit.card(i, false)
-			case w.live != nil:
-				sit.sheet(l.kind, func() {
-					ui.NativeView(w.live).Style(s.Width(s.Fill), s.Height(s.Fill)).FocusRing(false)
-				})
-			case w.still != nil:
-				sit.sheet(l.kind, func() {
-					radius := theme.PictureEdge
-					if l.kind.Paper {
-						radius = 0
-					}
-					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radius))
-				})
-			case l.kind.Paper:
-				sit.sheet(l.kind, func() {})
+		if v == nil {
+			l.cover.Jump(1)
+			return
+		}
+		hold = sit.c.After(theme.StillHold, func() { l.cover.Animate(0, theme.Fade) })
+	})
+	ui.OnCleanup(func() {
+		if hold != nil {
+			hold()
+		}
+	})
+	at := func() ui.Rect { return sit.box(l) }
+	// The page's cell, which a picture zoomed in stays within as it turns.
+	cell := ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Overflow(s.Clip),
+		s.Left(func() s.Length { return s.Px(float32(i) * sit.stride()) }),
+		s.Width(func() s.Length { return s.Px(sit.c.Size().Get().Width) }), s.Height(func() s.Length { return s.Px(sit.c.Size().Get().Height) }))
+	cell.Children(func() {
+		content := ui.Box().Style(s.Position(s.Absolute),
+			s.Left(func() s.Length { return s.Px(at().X) }), s.Top(func() s.Length { return s.Px(at().Y) }),
+			s.Width(func() s.Length { return s.Px(at().W) }), s.Height(func() s.Length { return s.Px(at().H) }))
+		content.Style(ui.LivePose(func() s.Transform { return sit.grow(i, at()) }))
+		content.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind != ui.PointerRelease || ev.Clicks != 2 {
+				return
 			}
-		})
+			if sit.v.o.Trial.DoubleCloses {
+				sit.leave()
+				return
+			}
+			sit.double(i)
+		}).OnClick(func() {}) // a click on the file is not one beside it
+		content.Children(func() { sit.shows(l, late) })
+	})
+}
+
+// shows is what a page shows of its file: why it cannot, the view of the
+// system's with the still over it a while, the still, or a spinner once it
+// kept the stage waiting.
+func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
+	i := l.i
+	fill := s.Of(s.Width(s.Fill), s.Height(s.Fill))
+	over := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
+	radius := theme.PictureEdge
+	if l.kind.Paper {
+		radius = 0
+	}
+	ui.DynamicOn(func() what {
+		w := what{failed: l.failed.Get() != nil, missing: i == sit.at.Get() && sit.missing.Get(), live: l.live.Get(), still: l.still.Get()}
+		w.late = w.live == nil && w.still == nil && late.Get() // the spinner comes after, should nothing else
+		return w
+	}, func(w what) {
+		switch {
+		case w.missing:
+			sit.card(i, true)
+		case w.failed:
+			sit.card(i, false)
+		case w.live != nil:
+			sit.sheet(l.kind, func() {
+				ui.NativeView(w.live).Style(fill).FocusRing(false)
+				if w.still != nil {
+					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius), ui.LiveOpacity(l.cover)).PassThrough(true)
+				}
+			})
+		case w.still != nil:
+			// A picture zooms and moves on its own layer, over its squares.
+			ui.Box().Style(fill, ui.LivePose(l.z.pose)).Children(func() {
+				sit.sheet(l.kind, func() {
+					if l.size.Peek().Clear {
+						sit.checkers()
+					}
+					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(over, s.Radius(radius))
+				})
+			})
+		case w.late:
+			sit.sheet(l.kind, func() {
+				ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Spinner().Label(locales.GalleryLoading()).Style(s.TextColor(sit.looks().soft))
+				})
+			})
+		case l.kind.Paper:
+			sit.sheet(l.kind, func() {})
+		}
 	})
 }
 
@@ -231,7 +294,7 @@ const shape = 0.02
 // opening decides, as the still of the file that opened the gallery comes,
 // whether it grows out of its place, of the same shape, or fades in.
 func (sit *sitting) opening(l *leaf) {
-	if l.i != sit.start || sit.grown.Peek() != 0 || sit.leaving.Peek() || sit.c.Preferences().ReduceMotion || time.Since(sit.opened) > theme.Fade.Duration || !sit.fits(l.i) {
+	if l.i != sit.start || sit.lit || sit.grown.Peek() != 0 || sit.leaving.Peek() || sit.c.Preferences().ReduceMotion || !sit.fits(l.i) {
 		return
 	}
 	sit.growing.Set(true)

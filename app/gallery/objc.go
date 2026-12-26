@@ -77,6 +77,7 @@ func pool(fn func()) {
 var (
 	imageAt    func(src uintptr, i uint, options id) uintptr
 	imageFrom  func(url, options id) uintptr
+	propsAt    func(src uintptr, i uint, options id) uintptr
 	letGo      func(ref uintptr)
 	wide, tall func(image uintptr) uint
 )
@@ -104,6 +105,7 @@ var load = sync.OnceFunc(func() {
 	purego.RegisterLibFunc(&tall, cg, "CGImageGetHeight")
 	purego.RegisterLibFunc(&imageFrom, io, "CGImageSourceCreateWithURL")
 	purego.RegisterLibFunc(&imageAt, io, "CGImageSourceCreateThumbnailAtIndex")
+	purego.RegisterLibFunc(&propsAt, io, "CGImageSourceCopyPropertiesAtIndex")
 	for name, s := range map[string]*id{
 		"kCGImageSourceCreateThumbnailFromImageAlways": &always, "kCGImageSourceCreateThumbnailWithTransform": &upright,
 		"kCGImageSourceShouldCacheImmediately": &decoded, "kCGImageSourceThumbnailMaxPixelSize": &largest,
