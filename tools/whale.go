@@ -8,7 +8,7 @@ import (
 
 func (s *Server) addWhaleTools() {
 	add(s, Standing, "whale_list",
-		"List all whales and what each one looks after. Use it before whale_ask to find the right one, "+
+		"List all whales and the goal of each. Use it before whale_ask to find the right one, "+
 			"and before whale_propose to make sure no whale already covers that work.",
 		object(props{}),
 		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
@@ -66,7 +66,7 @@ func (s *Server) addWhaleTools() {
 			"Nothing is created unless the user agrees on the card.",
 		object(props{
 			"name":    str("What it is about, not a job title, in the user's language.", MaxName),
-			"duty":    str("One sentence on what it looks after, in the user's language.", MaxDuty),
+			"duty":    str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job.", MaxDuty),
 			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
 			"task_id": taskArg(),
 		}, "name", "duty", "message"),
