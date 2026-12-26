@@ -514,7 +514,7 @@ read_when:
 
 露出水面的一条尾巴。圆润的轮廓、白身子、那道水线，和头像是同一种画法。没有眼睛，也不用头像库里的底色，所以一眼看得出它是应用，不是某一头鲸鱼。橙色不进图标，它只表示在等你。
 
-源文件在 `brand/`：`mywhale.icon` 是分层的图标，圆角、高光和影子由系统加，深色、单色、透明几种外观都从它来。`mywhale-icon-16.svg` 只管 16 和 32 像素，那么小的时候分层图标会糊，所以单独画。改了源文件就跑 `brand/build.sh`，重出 `mywhale.icns` 和 `mywhale-icon.png`。README 头图是 `mywhale-banner.png`，仓库的分享卡是 `mywhale-og.png`（1200×630，要在 GitHub 仓库设置里手动传）。上面的字是 Fredoka（名字）和 Nunito（一句话），都是 OFL 授权，不用 SF，它只许用来画界面样稿。
+源文件在 `brand/`：`mywhale.icon` 是分层的图标，圆角、高光和影子由系统加，深色、单色、透明几种外观都从它来。`mywhale-icon-16.svg` 只管 16 和 32 像素，那么小的时候分层图标会糊，所以单独画。改了源文件就跑 `brand/build.sh`，重出 `mywhale.icns` 和 `mywhale-icon.png`。README 头图是 `mywhale-banner.png`，仓库的分享卡是 `mywhale-og.jpg`（1200×630，GitHub 限 1 MB，所以存成 JPEG，要在 GitHub 仓库设置里手动传）。上面的字是 Fredoka（名字）和 Nunito（一句话），都是 OFL 授权，不用 SF，它只许用来画界面样稿。
 
 ### 对话里的每一种东西
 
