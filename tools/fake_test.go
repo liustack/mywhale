@@ -32,6 +32,8 @@ type fake struct {
 	self     tools.Self
 	skills   []tools.Skill
 	trashed  []tools.Trashed
+	pages    []tools.PageLook
+	page     tools.PageLook
 }
 
 func (f *fake) record(method string, c tools.Caller, arg any) error {
@@ -122,8 +124,12 @@ func (f *fake) DraftSkill(ctx context.Context, c tools.Caller, d tools.SkillDraf
 	return f.record("DraftSkill", c, d)
 }
 
-func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) error {
-	return f.record("Present", c, d)
+func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) ([]tools.PageLook, error) {
+	return f.pages, f.record("Present", c, d)
+}
+
+func (f *fake) CheckPage(_ context.Context, c tools.Caller, path string) (tools.PageLook, error) {
+	return f.page, f.record("CheckPage", c, path)
 }
 
 func (f *fake) Trash(_ context.Context, c tools.Caller, paths []string) ([]tools.Trashed, error) {

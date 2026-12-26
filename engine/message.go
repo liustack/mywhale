@@ -214,6 +214,9 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			}
 			then := k
 			then.Phase = cmp.Or(d.Phase, k.Phase) // the task may have gone on since
+			if then.Phase == TaskClaimed && k.Phase == TaskVerified {
+				then.Phase = TaskVerified // see LookAgain
+			}
 			o := outcomeOf(then, d.Notice)
 			out.Text, out.Outcome = "", &o
 		}

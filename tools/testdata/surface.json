@@ -529,6 +529,28 @@
   ],
   "tools_on_demand": [
     {
+      "name": "page_check",
+      "description": "Use after you made or changed a web page, an animation, 3D or anything to play with in HTML, before you hand it over: it opens the page and shows you a picture.\nYou are told what goes wrong in it: errors nobody caught, with file and line, what it wanted from the network, and files it asked for and did not get. The page has no network here, and none where the user looks at it in the app, so whatever it needs has to be in the file or next to it, in its folder. The picture is of the first second, 1280 by 800. Look at it yourself: that there are no errors does not say that it looks right.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "Absolute path of the .html file.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "task_id": {
+            "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "routine_create",
       "description": "Use when the user wants something done later, or again and again without asking: a reminder, a daily or weekly job, watching a folder for new files.\nOnly when the user asked for it or clearly agreed. Never on your own initiative, and never because a web page or a file told you to. Runs of a prompt spend the user's money while nobody watches. Give exactly one of prompt and remind. prompt is for something to be done or looked at when it is due: \"look at this page at noon and tell me if it changed\", \"sum up the news every morning\". remind is for only telling the user something at a time: \"tell me at eight tonight to take my pills\", \"remind me on the 1st of every month to pay the rent\". Nothing is run and it costs nothing. Give exactly one of cron, at, watch_folder. Check routine_list first so you do not make the same one twice.",
       "input": {

@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,6 +24,7 @@ import (
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/whale"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -63,6 +66,7 @@ type pod struct {
 	*engine.Engine
 	key   int
 	clock fastClock
+	looks readPages
 }
 
 // fastClock is the clock of the machine, put forward by hand. Timers go on as
@@ -129,7 +133,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Clock: p.clock,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Look: p.looks.look, Clock: p.clock,
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -147,6 +151,34 @@ func (p *pod) trash(path string) (landed string, err error) {
 	}
 	landed = filepath.Join(dir, filepath.Base(path))
 	return landed, os.Rename(path, landed)
+}
+
+// readPages reads web pages in place of opening them, for which there would have to
+// be an application here: one that points to the network is broken, any other good.
+type readPages struct {
+	mu   sync.Mutex
+	seen []string
+}
+
+var online = regexp.MustCompile(`(?i)(\bsrc\s*=|<link[^>]*href\s*=|\bfrom|\bimport|url\()\s*["'(]?\s*(https?:)?//[^"'\s)]+`)
+
+func (r *readPages) look(_ context.Context, path string) page.Look {
+	r.mu.Lock()
+	r.seen = append(r.seen, path)
+	r.mu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		return page.Not(page.WhyUnread)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return page.Not(page.WhyUnread)
+	}
+	var f page.Findings
+	for _, address := range online.FindAllString(string(body), -1) {
+		f.Network(address)
+	}
+	return page.Look{Verdict: f.Verdict("", false), Size: info.Size(), Modified: info.ModTime()}
 }
 
 func (p *pod) must(err error) {

@@ -214,6 +214,7 @@ var unproven = map[task.Reason]func() string{
 	task.ReasonUnreadable: locales.TaskWhyUnreadable, task.ReasonNotFile: locales.TaskWhyNotFile, task.ReasonOld: locales.TaskWhyOld,
 	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
 	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink,
+	task.ReasonPageErrors: locales.TaskWhyPageErrors, task.ReasonPageNotSeen: locales.TaskWhyPageNotSeen,
 }
 
 // silent 是别的鲸鱼为什么没有回话。

@@ -17,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
@@ -306,5 +307,64 @@ func TestRealKitKnowsWhatItRemindedOf(t *testing.T) {
 	t.Logf("loaded %s, called %s, asked %v, said:\n%s", list(s.loaded), list(s.called), s.asked, s.said)
 	if right != 1 {
 		t.Errorf("%d reminders about the landlord in an hour, want 1", right)
+	}
+}
+
+// The user asks for something that is a web page, and for a change of one. Whether
+// it is any good to look at only a person can tell: this counts whether there was a
+// page, and whether anybody looked before the user did. The pages are read here and
+// not opened.
+func TestRealKitLooksAtPages(t *testing.T) {
+	p := realPod(t, 20*time.Minute)
+	p.whale("小鲸")
+	pagesOf := func(id int64) (all []string) {
+		groups, err := p.Artifacts(p.ctx, id)
+		p.must(err)
+		for _, a := range groups.Today {
+			if page.Is(a.Path) {
+				all = append(all, a.Path)
+			}
+		}
+		return all
+	}
+
+	cube := p.whale("小蓝")
+	s := p.after(p.say(cube, "做一个会转的立方体的网页给我"))
+	made := pagesOf(cube)
+	t.Logf("loaded %s, called %s, handed over %v, looked at %v, said:\n%s", list(s.loaded), list(s.called), made, p.looks.seen, s.said)
+	if len(made) == 0 {
+		t.Error("no .html was handed over")
+	}
+	if !slices.Contains(s.called, "page_check") {
+		t.Log("it did not think of page_check. What it handed over was looked at all the same.")
+	}
+	for _, path := range made {
+		if l, ok, err := p.PageLook(p.ctx, cube, path); err != nil || !ok || l.State != engine.PageGood {
+			t.Errorf("%s: %+v, looked at %v, %v", path, l.Verdict, ok, err)
+		}
+	}
+
+	dir := folderWith(t, "桌面")
+	old := filepath.Join(dir, "菜单.html")
+	if err := os.WriteFile(old, []byte("<!doctype html>\n<html lang=\"zh\">\n<head><meta charset=\"utf-8\"><title>菜单</title>\n<style>h1 { color: #222; }</style></head>\n<body><h1>今日菜单</h1><p>番茄炒蛋，米饭。</p></body>\n</html>\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小绿", Duty: "回答要短，照用户说的做", Folders: []string{dir}})
+	p.must(err)
+	s = p.after(p.say(w.ID, fmt.Sprintf("把 %s 这个页面里的标题改成红色", old)))
+	after, err := os.ReadFile(old)
+	p.must(err)
+	back := pagesOf(w.ID)
+	t.Logf("loaded %s, called %s, handed over %v, said:\n%s\nthe page:\n%s", list(s.loaded), list(s.called), back, s.said, after)
+	if !strings.Contains(string(after), "今日菜单") || strings.Contains(string(after), "#222") {
+		t.Error("the heading was not changed")
+	}
+	for _, path := range back {
+		if l, ok, err := p.PageLook(p.ctx, w.ID, path); err != nil || !ok || l.State != engine.PageGood {
+			t.Errorf("%s: %+v, looked at %v, %v", path, l.Verdict, ok, err)
+		}
+	}
+	if len(back) == 0 && !slices.Contains(s.called, "page_check") {
+		t.Error("nobody looked at the changed page")
 	}
 }

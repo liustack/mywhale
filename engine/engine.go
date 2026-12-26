@@ -19,6 +19,7 @@ import (
 	"github.com/liustack/mywhale/artifact"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
@@ -51,6 +52,11 @@ type Config struct {
 	// put it back, and gives where it is now. Without it whales are told that
 	// there is none. It must not wait for the engine to close.
 	Trash func(path string) (landed string, err error)
+	// Look opens a web page a whale made, cut off from everything, and says what came
+	// of it. It shows one at a time, and is back as soon as ctx is done, or once it
+	// has taken the time that is right for one page. Without it no page is seen, and
+	// none is evidence.
+	Look func(ctx context.Context, path string) page.Look
 	// Survey opens a file a whale hands over and says how large the picture or
 	// the page in it is, 0 when that could not be told in time. shows is false
 	// when there is nothing to see of it but its name. Without it nothing is
@@ -141,6 +147,9 @@ type Engine struct {
 	// when whoever asked for it has given up.
 	ctx    context.Context
 	cancel context.CancelFunc
+	// closing ends as soon as Close is called. What only waits gives up then.
+	closing context.Context
+	giveUp  context.CancelFunc
 
 	whales    *whale.Store
 	memories  *memory.Store
@@ -149,6 +158,7 @@ type Engine struct {
 	tasks     *task.Store
 	routines  *routine.Store
 	artifacts *artifact.Store
+	pages     *page.Store
 	store     store
 
 	skills     *skill.Store
@@ -223,11 +233,13 @@ func New(cfg Config) (*Engine, error) {
 	e.tasks = task.NewStore(cfg.DB, now)
 	e.routines = routine.NewStore(cfg.DB, now)
 	e.artifacts = artifact.NewStore(cfg.DB, now)
+	e.pages = page.NewStore(cfg.DB, now)
 	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
 		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
 	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
+	e.closing, e.giveUp = context.WithCancel(context.Background())
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
 	e.notices = newNotifications(e)
@@ -332,6 +344,7 @@ func (e *Engine) Close() error {
 	}
 	e.closed = true
 	e.mu.Unlock()
+	e.giveUp()
 	e.starting.Lock()
 	defer e.starting.Unlock()
 	e.mu.Lock()
