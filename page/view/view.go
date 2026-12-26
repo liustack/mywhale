@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -39,7 +40,7 @@ const (
 type Viewer struct {
 	quit  context.Context
 	log   func(error)
-	turn  chan struct{}
+	turns *turns
 	rules func() (*mygo.ContentRules, error)
 	shown *shown
 
@@ -50,15 +51,15 @@ type Viewer struct {
 // New makes a Viewer, whose looks are given up as quit ends. The application has
 // to run its loop on the main thread.
 func New(quit context.Context, log func(error)) (*Viewer, error) {
-	v := &Viewer{quit: quit, log: log, turn: make(chan struct{}, 1), shown: &shown{}, open: mygo.NewWindow}
+	v := &Viewer{quit: quit, log: log, turns: &turns{}, shown: &shown{}, open: mygo.NewWindow}
 	v.rules = sync.OnceValues(func() (*mygo.ContentRules, error) { return mygo.CompileContentRules(scheme, rules) })
 	return v, protocol.HandleFunc(scheme, v.shown.serve)
 }
 
-// Look opens a page and says what came of it. It waits for its turn and is back
-// as soon as ctx or the application ends, whatever the main thread and the page
-// are doing. What is left to clear away then is done behind, before the next page
-// has its turn.
+// Look opens a page and says what came of it. It waits for its turn, begins again
+// when the user opens a page meanwhile, and is back as soon as ctx or the
+// application ends, whatever the main thread and the page are doing. What is left
+// to clear away then is done behind, before the next page has its turn.
 func (v *Viewer) Look(ctx context.Context, path string) page.Look {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -69,26 +70,31 @@ func (v *Viewer) Look(ctx context.Context, path string) page.Look {
 		}
 		return page.Not(page.WhyLate)
 	}
-	select {
-	case v.turn <- struct{}{}:
-	case <-ctx.Done():
-		return late()
-	}
-	out := make(chan page.Look, 1)
-	go func() {
-		defer func() { <-v.turn }()
-		if ctx.Err() == nil {
-			out <- v.look(ctx, path)
-		}
-	}()
-	select {
-	case l := <-out:
-		if l.Why == page.WhyLate {
+	for {
+		turn, end := context.WithCancel(ctx)
+		var gave atomic.Bool // way to the user
+		if !v.turns.take(ctx, func() { gave.Store(true); end() }) {
+			end()
 			return late()
 		}
-		return l
-	case <-ctx.Done():
-		return late()
+		out := make(chan page.Look, 1)
+		go func() {
+			defer v.turns.give()
+			defer end()
+			out <- v.look(turn, path)
+		}()
+		select {
+		case l := <-out:
+			switch {
+			case gave.Load() && l.Thumb == nil: // it was cut short, whatever it had found by then
+			case l.Why == page.WhyLate:
+				return late()
+			default:
+				return l
+			}
+		case <-ctx.Done():
+			return late()
+		}
 	}
 }
 
@@ -115,70 +121,103 @@ func (v *Viewer) look(ctx context.Context, path string) page.Look {
 	return l
 }
 
-// visit is a page while it is shown.
+// frame is what a page runs in: a window nobody sees, or a view in the window of
+// the user.
+type frame interface {
+	Page() *mygo.Page
+	CapturePageAs(mygo.CaptureOptions) ([]byte, error)
+	Destroy()
+}
+
+// visit is a page while it runs.
 type visit struct {
 	host string
 	path string // of the page
 	body []byte
 	root *os.Root
+	from *shown
 
 	mu    sync.Mutex
 	found page.Findings
+	pid   int // of its process, 0 while there is none
 
-	win    *mygo.Window
+	in     frame
 	loaded chan struct{}
 	gone   chan struct{} // its process ended
 	over   func()        // closes gone
+	// leads hears where a press of the user would have led out of the page to,
+	// nil when nobody presses anything. It is called on the main thread.
+	leads func(address string)
+}
+
+// enter is the only way in which a page gets to run, for a look and for the user
+// alike: open makes what it runs in, with the options given here and no others.
+// The page has not loaded yet. leave ends it.
+func (v *Viewer) enter(path string, body []byte, open func(mygo.PageOptions) (frame, error)) (*visit, error) {
+	rules, err := v.rules()
+	if err != nil {
+		return nil, err
+	}
+	s := &visit{host: strings.ToLower(rand.Text()), path: path, body: body, from: v.shown, loaded: make(chan struct{}), gone: make(chan struct{})}
+	s.over = sync.OnceFunc(func() { close(s.gone) })
+	if s.root, err = os.OpenRoot(s.dir()); err != nil {
+		return nil, err
+	}
+	if s.in, err = open(mygo.PageOptions{
+		Untrusted: true, Session: mygo.NewEphemeralSession(), ContentRules: []*mygo.ContentRules{rules},
+		PreloadScript: preload, PreloadAllFrames: true, DevTools: mygo.DevToolsDisabled,
+	}); err != nil {
+		s.root.Close()
+		return nil, err
+	}
+	s.listen()
+	s.in.Page().SetAudioMuted(true)
+	v.shown.add(s)
+	return s, nil
+}
+
+// leave closes a page and what it was let have. now ends its process at once
+// too, which WebKit would do in a second or so, and in an endless loop not at all.
+func (s *visit) leave(now bool) {
+	if now {
+		s.kill()
+	}
+	s.in.Destroy()
+	s.from.drop(s)
+	s.root.Close()
+}
+
+// kill does not wait for the main thread. As long as the page is there, the
+// process is its own.
+func (s *visit) kill() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pid > 1 {
+		syscall.Kill(s.pid, syscall.SIGKILL)
+		s.pid = 0
+	}
 }
 
 func (v *Viewer) show(ctx context.Context, path string, body []byte) (page.Look, error) {
-	rules, err := v.rules()
+	s, err := v.enter(path, body, func(o mygo.PageOptions) (frame, error) {
+		return v.open(mygo.WindowOptions{Title: "page", Unseen: true, Width: page.Width, Height: page.Height, Page: o}), nil
+	})
 	if err != nil {
 		return page.Look{}, err
 	}
-	s := &visit{host: strings.ToLower(rand.Text()), path: path, body: body, loaded: make(chan struct{}), gone: make(chan struct{})}
-	s.over = sync.OnceFunc(func() { close(s.gone) })
-	if s.root, err = os.OpenRoot(s.dir()); err != nil {
-		return page.Look{}, err
-	}
-	defer s.root.Close()
-	v.shown.add(s)
-	defer v.shown.drop(s)
-
 	ctx, cancel := context.WithTimeout(ctx, lookTime)
 	defer cancel()
-	s.win = v.open(mygo.WindowOptions{
-		Title: "page", Unseen: true, Width: page.Width, Height: page.Height,
-		Page: mygo.PageOptions{
-			Untrusted: true, Session: mygo.NewEphemeralSession(), ContentRules: []*mygo.ContentRules{rules},
-			PreloadScript: preload, PreloadAllFrames: true,
-		},
-	})
-	s.listen()
 	picture, thumb, blank, why := s.see(ctx)
-	if why != "" {
-		s.kill()
-	}
-	s.win.Destroy()
+	s.leave(why != "")
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return page.Look{Verdict: s.found.Verdict(why, blank), Picture: picture, Thumb: thumb}, nil
 }
 
-// kill ends the process of a page, which in an endless loop would go on after
-// its window. The window is still there, so the process is this page's.
-func (s *visit) kill() {
-	if pid := s.win.Page().ProcessID(); pid > 1 {
-		syscall.Kill(pid, syscall.SIGKILL)
-	}
-}
-
 // see waits for the page and takes its pictures. why says what kept it from that.
 func (s *visit) see(ctx context.Context) (picture, thumb []byte, blank bool, why page.Why) {
-	p := s.win.Page()
-	p.SetAudioMuted(true)
-	if err := p.LoadURL(s.url()); err != nil {
+	if err := s.in.Page().LoadURL(s.url()); err != nil {
 		return nil, nil, false, page.WhyNoViewer
 	}
 	if why := s.wait(ctx, s.loaded, loadTime); why != "" {
@@ -234,16 +273,9 @@ func (s *visit) wait(ctx context.Context, ready <-chan struct{}, limit time.Dura
 // comes from the system, which draws nothing while the display is asleep.
 func (s *visit) draws(ctx context.Context) page.Why {
 	for end := time.Now().Add(frameTime); ; {
-		ask, cancel := context.WithTimeout(ctx, answerTime)
-		n, err := s.win.Page().EvalContext(ask, frames)
-		cancel()
-		switch {
-		case ctx.Err() != nil:
-			return page.WhyLate
-		case ask.Err() == context.DeadlineExceeded:
-			return page.WhyStuck
-		case err != nil:
-			return page.WhyGone
+		n, why := s.ask(ctx, frames, answerTime)
+		if why != "" {
+			return why
 		}
 		if n, ok := n.(float64); ok && n > 0 {
 			return ""
@@ -257,6 +289,22 @@ func (s *visit) draws(ctx context.Context) page.Why {
 	}
 }
 
+// ask has the page work something out.
+func (s *visit) ask(ctx context.Context, code string, limit time.Duration) (any, page.Why) {
+	in, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	v, err := s.in.Page().EvalContext(in, code)
+	switch {
+	case ctx.Err() != nil:
+		return nil, page.WhyLate
+	case in.Err() == context.DeadlineExceeded:
+		return nil, page.WhyStuck
+	case err != nil:
+		return nil, page.WhyGone
+	}
+	return v, ""
+}
+
 // shot takes a picture. mygo is back from it when the window is gone at the
 // latest.
 func (s *visit) shot(ctx context.Context, o mygo.CaptureOptions) ([]byte, page.Why) {
@@ -265,7 +313,7 @@ func (s *visit) shot(ctx context.Context, o mygo.CaptureOptions) ([]byte, page.W
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		data, err = s.win.CapturePageAs(o)
+		data, err = s.in.CapturePageAs(o)
 	}()
 	if why := s.wait(ctx, done, shotTime); why != "" {
 		return nil, why
