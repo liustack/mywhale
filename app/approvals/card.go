@@ -22,6 +22,10 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		settled(r, desk, fresh)
 		return
 	}
+	if r.Stuck != nil {
+		StuckCard(r)
+		return
+	}
 	if r.Reached != nil {
 		ReachedCard(r, desk)
 		return
@@ -146,6 +150,9 @@ func settled(r Request, desk Desk, fresh bool) {
 		case Denied:
 			word = locales.ReachedNotYet()
 		}
+	}
+	if r.Stuck != nil {
+		what, icon, word = r.Stuck.What, "arrow.forward.circle.fill", locales.StuckOver()
 	}
 	if r.Stopped != nil {
 		what = r.Stopped.Name

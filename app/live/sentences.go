@@ -358,6 +358,9 @@ func losing(loss engine.Loss, name func(string) string) string {
 // asking 是它在问什么，一行：它自己说的理由或者问题，没说就写要做的那一步。
 // 批准了就收不回来的，理由前面先说会没掉什么：通知和左栏那一行里只看得到开头。
 func (l *Live) asking(a engine.Ask) string {
+	if a.Reached != nil || a.Stuck != nil { // 它说的话单拿出来看不出是哪一件事
+		return l.lay(a, false).Title
+	}
 	if !a.Loss.None() && a.Text != "" {
 		return locales.JoinColon(l.lay(a, false).Title, a.Text)
 	}

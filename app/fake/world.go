@@ -511,7 +511,11 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
 	w.refuse = false
+	closed := w.spoke(whale)
 	w.mu.Unlock()
+	for _, c := range closed {
+		w.emit(whale, chat.Event{What: chat.Changed, Entry: c})
+	}
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 	w.changed()
 	w.after(15, func() { t.settle(whale, e.ID, !refuse) })

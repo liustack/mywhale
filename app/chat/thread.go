@@ -325,7 +325,7 @@ func (t *Thread) fetch(entry int64) bool {
 }
 
 // Waiting 是离底部最近的一张还没决定的审批，Cmd+Return 和 Cmd+Delete 作用在它上面。
-// 没有就是 0。
+// 没有就是 0。卡住、没守住的不算，它们等的是你回一句话。
 func (t *Thread) Waiting() int64 { return t.Due().ID }
 
 // Due 是那一张审批，都定了就是零值。
@@ -335,7 +335,7 @@ func (t *Thread) Due() approvals.Request {
 		if ls[i].kind != Approval {
 			continue
 		}
-		if r := ls[i].entry.Get().Request; r.Verdict == approvals.Pending {
+		if r := ls[i].entry.Get().Request; r.Verdict == approvals.Pending && r.Answers() {
 			return *r
 		}
 	}

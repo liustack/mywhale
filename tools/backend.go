@@ -56,6 +56,9 @@ type Backend interface {
 	// ProposeReached shows the user that the calling whale's goal has come
 	// true. Only their yes makes it so.
 	ProposeReached(ctx context.Context, c Caller, r Reached) error
+	// SayStuck shows the user where the calling whale is stuck on its goal, or
+	// what of a goal it keeps did not hold.
+	SayStuck(ctx context.Context, c Caller, s Stuck) error
 
 	// ListSkills returns the skills a whale has switched on.
 	ListSkills(ctx context.Context, c Caller) ([]Skill, error)
@@ -353,6 +356,13 @@ type Matter struct {
 type Reached struct {
 	Summary  string
 	Evidence []Evidence
+}
+
+// Stuck is where a whale is stuck on its goal, and what it needs. With Missed
+// it is what did not hold of a goal it keeps.
+type Stuck struct {
+	Missed     bool
+	What, Need string
 }
 
 // Self is what came of a Matter.

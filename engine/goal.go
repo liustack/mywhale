@@ -16,6 +16,31 @@ import (
 // yes makes it so. Ask.Args holds a Reaching.
 const AskReached = "goal_reached"
 
+// AskStuck is a whale saying where it is stuck on its goal, and AskMissed one
+// saying what did not hold of a goal it keeps. Ask.Args holds a Stuck. Neither
+// has an answer: the card closes once the user speaks to the whale.
+const (
+	AskStuck  = "goal_stuck"
+	AskMissed = "goal_missed"
+)
+
+// ErrTellsOnly is for a card that is not approved or turned down: it closes
+// once the user speaks to the whale.
+var ErrTellsOnly = errors.New("engine: this card closes once the user answers in the chat")
+
+// Stuck is where a whale is stuck on its goal and what it needs, or with Missed
+// what did not hold of a goal it keeps.
+type Stuck struct {
+	Goal    string `json:"goal"` // as it was then
+	Missed  bool   `json:"missed,omitempty"`
+	What    string `json:"what"`
+	Need    string `json:"need,omitempty"`
+	Outside bool   `json:"outside,omitempty"`
+}
+
+// tellsOnly reports the tools of the cards that close once the user speaks.
+func tellsOnly(tool string) bool { return tool == AskStuck || tool == AskMissed }
+
 // Reaching is what a whale says when its goal has come true, with what the app
 // found of the proof.
 type Reaching struct {
@@ -119,6 +144,62 @@ func (b backend) ProposeReached(ctx context.Context, c tools.Caller, r tools.Rea
 		}
 		return nil
 	})
+}
+
+func (b backend) SayStuck(ctx context.Context, c tools.Caller, s tools.Stuck) error {
+	e := b.e
+	tool := AskStuck
+	if s.Missed {
+		tool = AskMissed
+	}
+	at, err := e.locate(ctx, c, tool)
+	if err != nil {
+		return err
+	}
+	if err := onlyInChat(at); err != nil {
+		return err
+	}
+	w, err := e.goalOf(ctx, c.WhaleID)
+	if err != nil {
+		return err
+	}
+	if s.Missed && w.DutyKind != whale.DutyKeep {
+		return refuse("goal_missed is only for a goal that is kept. If you cannot go on, say where you are stuck with goal_stuck.")
+	}
+	main, err := e.conversation(at.whale)
+	if err != nil {
+		return err
+	}
+	g := Stuck{Goal: w.Duty, Missed: s.Missed, What: s.What, Need: s.Need, Outside: at.outside}
+	return e.request(ctx, at, tool, s.What, g, func(all []approval.Request) error {
+		if main.round != nil {
+			return refuse("This turn is for tidying up. Say it with the next message.")
+		}
+		if len(pendingOf(at.whale, all)) > 0 {
+			return refuse("The user has that card in front of them already. Wait for what they say.")
+		}
+		return nil
+	})
+}
+
+// userSpoke closes the cards of where the whale is stuck or what slipped: the user
+// spoke to it.
+func (c *conversation) userSpoke() error {
+	e := c.e
+	all, err := e.approvals.Pending(e.ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range all {
+		if r.WhaleID != c.whale || !r.Standing || !tellsOnly(r.Tool) {
+			continue
+		}
+		if _, err := e.approvals.Cancel(e.ctx, r.ID); err != nil {
+			return err
+		}
+		c.closeRequest(r.ID)
+	}
+	return nil
 }
 
 // prove checks what a whale gives to show that its goal is reached: a file of

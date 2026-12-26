@@ -42,6 +42,9 @@ const (
 	DeedAskWhale      Deed = "ask-whale"
 	DeedPropose       Deed = "propose"
 	DeedTakeOn        Deed = "take-on"
+	DeedReached       Deed = "reached"
+	DeedStuck         Deed = "stuck"
+	DeedMissed        Deed = "missed"
 	DeedPresent       Deed = "present"
 	DeedFolder        Deed = "folder"
 	DeedTrash         Deed = "trash"
@@ -103,6 +106,9 @@ var deeds = map[Deed]phrases{
 	DeedAskWhale:      {locales.StepAskWhale, locales.StepAskWhaleNow, locales.StepAskWhaleDid, nil},
 	DeedPropose:       {locales.StepPropose, locales.StepProposeNow, locales.StepProposeDid, nil},
 	DeedTakeOn:        {locales.OneThingStep, locales.OneThingStepNow, locales.OneThingStepDid, nil},
+	DeedReached:       {locales.GoalReachedStep, locales.GoalReachedStepNow, locales.GoalReachedStepDid, nil},
+	DeedStuck:         {locales.GoalStuckStep, locales.GoalStuckStepNow, locales.GoalStuckStepDid, nil},
+	DeedMissed:        {locales.GoalMissedStep, locales.GoalMissedStepNow, locales.GoalMissedStepDid, nil},
 	DeedPresent:       {locales.StepPresent, locales.StepPresentNow, locales.StepPresentDid, nil},
 	DeedFolder:        {locales.StepFolder, locales.StepFolderNow, locales.StepFolderDid, nil},
 	DeedTrash:         {locales.StepTrash, locales.StepTrashNow, locales.StepTrashDid, locales.StepTrashFailed},

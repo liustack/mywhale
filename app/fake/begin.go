@@ -209,6 +209,40 @@ func (w *World) ClaimDone(whale int64, summary string, outside bool, proofs ...a
 	return r.ID
 }
 
+// Stuck 演示鲸鱼说它卡住了，missed 是守着的没守住：一张没有按钮的卡片，你回一句它就收掉。
+func (w *World) Stuck(whale int64, what, need string, missed, outside bool) int64 {
+	w.mu.Lock()
+	k := w.whale(whale)
+	g := &approvals.Stuck{Goal: k.Duty, Missed: missed, What: what, Need: need, Outside: outside}
+	title := locales.StuckTitle(what)
+	if missed {
+		title = locales.MissedTitle(what)
+	}
+	r := approvals.Request{ID: w.id(), Whale: whale, Title: title, Stuck: g, Verdict: approvals.Pending, At: w.now()}
+	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+	return r.ID
+}
+
+// spoke 收掉一头鲸鱼卡住、没守住的卡片：你回了一句。调用时拿着锁。
+func (w *World) spoke(whale int64) (closed []chat.Entry) {
+	for i := range w.talks[whale] {
+		e := &w.talks[whale][i]
+		if r := e.Request; r != nil && r.Stuck != nil && r.Verdict == approvals.Pending {
+			c := *r
+			c.Verdict = approvals.Lapsed
+			e.Request = &c
+			k := w.whale(whale)
+			k.Waiting = max(k.Waiting-1, 0)
+			closed = append(closed, *e)
+		}
+	}
+	return closed
+}
+
 // reached 记下做成了，归档。
 func (w *World) reached(id int64) {
 	w.mu.Lock()

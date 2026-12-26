@@ -299,3 +299,29 @@ func TestShortcutsCannotSayItIsDone(t *testing.T) {
 	}
 	d.tidy(t)
 }
+
+// 卡住的卡片没有按钮，快捷键碰不到。你回一句它就收成「接着做了」。
+func TestAStuckCardWaitsForYourWords(t *testing.T) {
+	d := calm(t, setup{}, fake.Tokyo)
+	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, true)
+	d.Advance(time.Second)
+	for _, want := range []string{"卡住了：订酒店", "要你给：你的护照号", "回一句或把文件拖进来，它就接着做。", "这一回合它读过网页或文件。"} {
+		if !d.HasText(want) {
+			t.Errorf("卡片上没有「%s」：%q", want, d.Texts())
+		}
+	}
+	for _, k := range []ui.Key{ui.KeyEnter, ui.KeyBackspace} {
+		d.press(ui.Cmd, k)
+		d.Advance(time.Second)
+	}
+	if !d.HasText("卡住了：订酒店") || d.HasText("接着做了") {
+		t.Fatalf("快捷键碰了卡住的卡片：%q", d.Texts())
+	}
+	d.Type("护照号是 E12345678")
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	if !d.HasText("接着做了") || d.HasText("回一句或把文件拖进来，它就接着做。") {
+		t.Errorf("回了一句，卡片还开着：%q", d.Texts())
+	}
+	d.tidy(t)
+}

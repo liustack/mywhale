@@ -277,6 +277,15 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 				r.Reached.Proofs = append(r.Reached.Proofs, approvals.Proof{What: oneLine(what), Why: why, Passed: p.Verified})
 			}
 		}
+	case engine.AskStuck, engine.AskMissed:
+		args = nil
+		if g := a.Stuck; g != nil {
+			r.Title, r.Why = locales.StuckTitle(oneLine(g.What)), ""
+			if g.Missed {
+				r.Title = locales.MissedTitle(oneLine(g.What))
+			}
+			r.Stuck = &approvals.Stuck{Goal: oneLine(g.Goal), Missed: g.Missed, What: oneLine(g.What), Need: oneLine(g.Need), Outside: g.Outside}
+		}
 	case engine.AskRoutine:
 		args = nil
 		if s := a.Routine; s != nil {

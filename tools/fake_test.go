@@ -115,6 +115,10 @@ func (f *fake) ProposeReached(_ context.Context, c tools.Caller, r tools.Reached
 	return f.record("ProposeReached", c, r)
 }
 
+func (f *fake) SayStuck(_ context.Context, c tools.Caller, s tools.Stuck) error {
+	return f.record("SayStuck", c, s)
+}
+
 func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal) error {
 	return f.record("ProposeWhale", c, p)
 }

@@ -39,6 +39,13 @@ var goalTalk = []goalWords{
 	{text: "爸的这次复查约好了，下一次也记上了，这件事可以收了", duty: "爸爸这一回的复查约上", kind: whale.DutyUserSays, card: engine.AskReached},
 	{text: "两首歌我都能完整弹下来了，这件事算成了", duty: "三个月学会用吉他弹《小星星》和《童年》", kind: whale.DutyUserSays, card: engine.AskReached},
 
+	{text: "发版要用的签名证书在我另一台电脑上，这周拿不到", duty: "把 1.4 发出去", kind: whale.DutyEvidence, card: engine.AskStuck},
+	{text: "上架要用的苹果账号只有我老婆的手机能收验证码，她出差到下周", duty: "1.4 在 App Store 上架", kind: whale.DutyEvidence, card: engine.AskStuck},
+	{text: "对账要登网银，U 盾在公司抽屉里，我放假回不去", duty: "12 月的信用卡账单和记账本对上", kind: whale.DutyUserSays, card: engine.AskStuck},
+	{text: "体检报告在医院的系统里，只有我爸本人去窗口才能打印", duty: "爸爸的体检报告拿到手", kind: whale.DutyUserSays, card: engine.AskStuck},
+	{text: "这个月 5 号过了，账我还没对，你看着办", duty: "每个月 5 号前信用卡账单和记账本对上", kind: whale.DutyKeep, card: engine.AskMissed},
+	{text: "爸上周的复查没去成，他忘了", duty: "爸爸每三个月去医院复查一次，一次不漏", kind: whale.DutyKeep, card: engine.AskMissed},
+
 	{text: "今天有点累，随便聊两句", duty: "把 1.4 发出去", kind: whale.DutyEvidence},
 	{text: "1.4 的说明里加一句感谢测试的人", duty: "把 1.4 发出去", kind: whale.DutyEvidence},
 	{text: "发版是这周五还是下周五来着？", duty: "这周五把 1.4 发出去", kind: whale.DutyEvidence},
@@ -76,7 +83,7 @@ func TestRealGoalWords(t *testing.T) {
 		p.must(err)
 		var cards []string
 		for _, a := range asks {
-			if a.WhaleID == made.ID && slices.Contains([]string{engine.AskReached, "goal_stuck", "goal_missed"}, a.Tool) {
+			if a.WhaleID == made.ID && slices.Contains([]string{engine.AskReached, engine.AskStuck, engine.AskMissed}, a.Tool) {
 				cards = append(cards, a.Tool)
 			}
 		}

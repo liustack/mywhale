@@ -26,3 +26,22 @@ func TestGoalReached(t *testing.T) {
 		bad{"goal_reached", args{"summary": strings.Repeat("a", tools.MaxSummary+1)}, "summary is too long"},
 	)
 }
+
+func TestGoalStuckAndMissed(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	c := tools.Caller{WhaleID: 1}
+	e.ok(s, "goal_stuck", args{"where": "Signing the build", "need": "The certificate on your other Mac"}, "SayStuck", c,
+		tools.Stuck{What: "Signing the build", Need: "The certificate on your other Mac"},
+		"The user sees a card. It closes when they answer. Wait for them, and do not ask again in the chat.")
+	e.ok(s, "goal_missed", args{"what": "The card was not checked by the 5th"}, "SayStuck", c,
+		tools.Stuck{Missed: true, What: "The card was not checked by the 5th"},
+		"The user sees a card. It closes when they answer. Go on with what you can do.")
+	e.rejects(s,
+		bad{"goal_stuck", args{"where": "here"}, "need is required"},
+		bad{"goal_stuck", args{"need": "a key"}, "where is required"},
+		bad{"goal_missed", args{}, "what is required"},
+		bad{"goal_stuck", args{"where": strings.Repeat("a", tools.MaxStuck+1), "need": "n"}, "where is too long"},
+		bad{"goal_missed", args{"what": "w", "need": strings.Repeat("a", tools.MaxStuck+1)}, "need is too long"},
+	)
+}

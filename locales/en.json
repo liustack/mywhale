@@ -3744,6 +3744,41 @@
   "@goalReadOutside": {
     "description": "Small line on a card about a goal, when what the whale says may come from what it read."
   },
+  "stuckTitle": "Stuck: {where}",
+  "@stuckTitle": {
+    "description": "Title of the card where a whale says it cannot go on with its goal without the user. where is where it is stuck.",
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "missedTitle": "Didn’t hold: {what}",
+  "@missedTitle": {
+    "description": "Title of the card where a whale says that what it keeps did not hold. what is what slipped.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stuckNeeds": "Needs from you: {need}",
+  "@stuckNeeds": {
+    "description": "Line on the card where a whale is stuck: what only the user can give.",
+    "placeholders": {
+      "need": {
+        "type": "String"
+      }
+    }
+  },
+  "stuckHow": "Reply, or drop a file here, and it goes on.",
+  "@stuckHow": {
+    "description": "Line on the card where a whale is stuck or something slipped: the card has no buttons, the user's next message is the answer."
+  },
+  "stuckOver": "Went on",
+  "@stuckOver": {
+    "description": "What the card where a whale was stuck says once the user answered in the chat."
+  },
   "reachedKept": "Done. It still has something in hand, so it isn’t archived: {why}",
   "@reachedKept": {
     "description": "In the chat, when the user agreed that the goal is done and the whale could not be archived. why is one of reachedWhy….",
@@ -7205,6 +7240,72 @@
   },
   "oneThingStepDid": "{count, plural, one {Chose a name # time} other {Chose a name # times}}",
   "@oneThingStepDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goalReachedStep": "Say it’s done",
+  "@goalReachedStep": {
+    "description": "What a whale did in the chat: it told the user its goal has come true."
+  },
+  "goalReachedStepNow": "Saying it’s done {what}",
+  "@goalReachedStepNow": {
+    "description": "what is empty as a rule.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "goalReachedStepDid": "{count, plural, one {Said it’s done # time} other {Said it’s done # times}}",
+  "@goalReachedStepDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goalStuckStep": "Say where it’s stuck",
+  "@goalStuckStep": {
+    "description": "What a whale did in the chat: it told the user where it is stuck on its goal."
+  },
+  "goalStuckStepNow": "Saying where it’s stuck {what}",
+  "@goalStuckStepNow": {
+    "description": "what is empty as a rule.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "goalStuckStepDid": "{count, plural, one {Said where it’s stuck # time} other {Said where it’s stuck # times}}",
+  "@goalStuckStepDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goalMissedStep": "Say what slipped",
+  "@goalMissedStep": {
+    "description": "What a whale did in the chat: it told the user what it keeps did not hold."
+  },
+  "goalMissedStepNow": "Saying what slipped {what}",
+  "@goalMissedStepNow": {
+    "description": "what is empty as a rule.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "goalMissedStepDid": "{count, plural, one {Said what slipped # time} other {Said what slipped # times}}",
+  "@goalMissedStepDid": {
     "description": "Sums up.",
     "placeholders": {
       "count": {

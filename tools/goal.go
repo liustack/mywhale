@@ -53,4 +53,50 @@ func (s *Server) addGoalTools() {
 			}
 			return "The user sees a card. It counts as done only once they agree. Until then, do not say it is done.", nil
 		})
+	add(s, OnDemand, "goal_stuck",
+		"Use when you have done all you can on what you look after, and what is left only the user can give, not by a quick answer.\n"+
+			"Such as a certificate on another computer, or a login only they have. Say where you are stuck and the one thing you need. "+
+			"The user sees a card that closes when they answer. "+
+			"A missing file or a choice you can ask about in the chat is no reason: ask there.",
+		object(props{
+			"where": str("Where you are stuck, in the user's language.", MaxStuck),
+			"need":  str("The one thing you need from the user.", MaxStuck),
+		}, "where", "need"),
+		func(ctx context.Context, c Caller, a struct {
+			Where string `json:"where"`
+			Need  string `json:"need"`
+		}) (string, error) {
+			var v check
+			v.text("where", &a.Where, MaxStuck, true)
+			v.text("need", &a.Need, MaxStuck, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.SayStuck(ctx, c, Stuck{What: a.Where, Need: a.Need}); err != nil {
+				return "", err
+			}
+			return "The user sees a card. It closes when they answer. Wait for them, and do not ask again in the chat.", nil
+		})
+	add(s, OnDemand, "goal_missed",
+		"Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\n"+
+			"Say what did not hold, and what you need from them if anything. Then go on with what you can do.",
+		object(props{
+			"what": str("What did not hold, in the user's language.", MaxStuck),
+			"need": str("What you need from the user, if anything.", MaxStuck),
+		}, "what"),
+		func(ctx context.Context, c Caller, a struct {
+			What string `json:"what"`
+			Need string `json:"need"`
+		}) (string, error) {
+			var v check
+			v.text("what", &a.What, MaxStuck, true)
+			v.text("need", &a.Need, MaxStuck, false)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.SayStuck(ctx, c, Stuck{Missed: true, What: a.What, Need: a.Need}); err != nil {
+				return "", err
+			}
+			return "The user sees a card. It closes when they answer. Go on with what you can do.", nil
+		})
 }

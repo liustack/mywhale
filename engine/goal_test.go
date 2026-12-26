@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
@@ -263,5 +264,141 @@ func TestAgreeingItIsDoneArchives(t *testing.T) {
 		if kept == nil || kept.Detail != string(engine.BusyTask) {
 			t.Errorf("the chat says %+v:\n%s", kept, chat(w, id))
 		}
+	})
+}
+
+// stuck plays a call of goal_stuck, or of goal_missed, and keeps the answer.
+func stuck(tool string, a args, answer *string, refused *bool) enginetest.Scene {
+	return func(t *enginetest.Turn) {
+		*answer, *refused = t.Ours(tool, a)
+		t.Say("等你")
+	}
+}
+
+// A card that says where a whale is stuck closes once the user speaks to that
+// whale, and only that one. Shortcuts and long tasks cannot touch it.
+func TestAStuckGoalGoesOnOnceYouSpeak(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		one := release(w, "发 1.4")
+		two := w.NewWhale("对账", "每月账对上")
+		keep := whale.DutyKeep
+		w.Must(w.UpdateWhale(ctx, two, engine.WhaleUpdate{DutyKind: &keep}))
+		var answer string
+		var refused bool
+		w.Dsh.Play(one, func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"cat 说明.md"}`, "签名")
+			answer, refused = t.Ours("goal_stuck", args{"where": "签名", "need": "另一台电脑上的证书"})
+			if _, again := t.Ours("goal_stuck", args{"where": "又一次", "need": "证书"}); !again {
+				w.T.Error("a second card at once")
+			}
+			if _, kept := t.Ours("goal_missed", args{"what": "没发"}); !kept {
+				w.T.Error("goal_missed for a goal that ends")
+			}
+			t.Say("等你")
+		})
+		w.Say(one, "签名呢")
+		if refused {
+			t.Fatalf("refused: %q", answer)
+		}
+		contains(t, "the whale is told", answer, "closes when they answer")
+		w.Dsh.Play(two, stuck("goal_missed", args{"what": "5 号没对账", "need": "网银的 U 盾"}, &answer, &refused))
+		w.Say(two, "这个月呢")
+		if refused {
+			t.Fatalf("refused: %q", answer)
+		}
+		all, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(all) != 2 {
+			t.Fatalf("waiting %+v", all)
+		}
+		for _, a := range all {
+			switch {
+			case a.Stuck == nil:
+				t.Errorf("no stuck in %+v", a)
+			case a.WhaleID == one && (a.Tool != engine.AskStuck || a.Stuck.What != "签名" || a.Stuck.Need != "另一台电脑上的证书" || !a.Stuck.Outside || a.Stuck.Goal != "把 1.4 发出去"):
+				t.Errorf("stuck %+v %+v", a, a.Stuck)
+			case a.WhaleID == two && (a.Tool != engine.AskMissed || !a.Stuck.Missed || a.Stuck.Need != "网银的 U 盾" || a.Stuck.Outside):
+				t.Errorf("missed %+v %+v", a, a.Stuck)
+			}
+		}
+		if err := w.Approve(ctx, all[0].ID); err == nil {
+			t.Error("a card without buttons was approved")
+		}
+
+		// Speaking to one closes its card, the other stays, also over a restart.
+		w.Restart()
+		w.Dsh.Play(one, func(t *enginetest.Turn) { t.Say("好，接着签") })
+		w.Say(one, "证书在这")
+		a := w.Waits()
+		if a.WhaleID != two {
+			t.Errorf("still waiting %+v", a)
+		}
+		ms, err := w.Messages(ctx, one, 0, 100)
+		w.Must(err)
+		closed := false
+		for _, m := range ms {
+			if m.Ask != nil && m.Ask.Tool == engine.AskStuck {
+				closed = m.Ask.Status == approval.Cancelled
+			}
+		}
+		if !closed {
+			t.Errorf("the card is open still:\n%s", chat(w, one))
+		}
+
+		// Nobody else says it: a goal that ends has no goal_missed, nor the main
+		// whale, nor a long task.
+		k := w.StartTask(one, "传安装包", func(turn *enginetest.Turn) {
+			answer, refused = turn.Ours("goal_stuck", args{"where": "传", "need": "账号"})
+			turn.Done("传好了")
+		})
+		w.Sleep(10 * time.Second)
+		if !refused || !strings.Contains(answer, "long task") {
+			t.Errorf("from long task %d: refused %v, %q", k.ID, refused, answer)
+		}
+		w.Dsh.Play(one, stuck("goal_missed", args{"what": "没发"}, &answer, &refused))
+		w.Say(one, "怎样")
+		if !refused || !strings.Contains(answer, "goal_stuck") {
+			t.Errorf("goal_missed for a goal that ends: refused %v, %q", refused, answer)
+		}
+	})
+}
+
+// Of all that becomes of a goal only a card tells the user: reached, stuck,
+// missed. Writing it down, agreeing, a card closing do not.
+func TestAGoalOnlyNotifiesWhenItNeedsYou(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id := w.NewWhale("发 1.4", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("whale_take_on", args{"name": "发 1.4", "duty": "1.4 发出去了", "kind": "evidence", "done_when": "tag 打好"})
+			t.Say("好")
+		})
+		w.Say(id, "帮我把 1.4 发出去")
+		if got := whaleNow(w, id); got.Duty != "1.4 发出去了" {
+			t.Fatalf("not taken on: %+v\n%s", got, chat(w, id))
+		}
+		wantTold(t, w)
+		var answer string
+		var refused bool
+		w.Dsh.Play(id, stuck("goal_stuck", args{"where": "签名", "need": "证书"}, &answer, &refused))
+		w.Say(id, "签名呢")
+		wantTold(t, w, "needs_you: 发 1.4: 签名")
+		w.Sleep(time.Hour)
+		w.Dsh.Play(id, reached(args{"summary": "发了"}, &answer, &refused))
+		w.Say(id, "证书给你了")
+		wantTold(t, w, "needs_you: 发 1.4: 发了")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		wantTold(t, w)
+
+		w.Sleep(time.Hour)
+		kept := w.NewWhale("对账", "每月账对上")
+		keep := whale.DutyKeep
+		w.Must(w.UpdateWhale(ctx, kept, engine.WhaleUpdate{DutyKind: &keep}))
+		w.Dsh.Play(kept, stuck("goal_missed", args{"what": "5 号没对"}, &answer, &refused))
+		w.Say(kept, "这个月呢")
+		wantTold(t, w, "needs_you: 对账: 5 号没对")
+		w.Say(kept, "我来对")
+		wantTold(t, w)
 	})
 }

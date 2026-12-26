@@ -105,7 +105,9 @@ type Ask struct {
 	Routine *StoppedRoutine
 	// Reached is what a card of AskReached is about, nil for any other.
 	Reached *Reaching
-	At      time.Time
+	// Stuck is what a card of AskStuck or AskMissed is about, nil for any other.
+	Stuck *Stuck
+	At    time.Time
 }
 
 // NoticeKind says what the application reports in a conversation.
@@ -284,6 +286,13 @@ func viewAsk(r approval.Request) (Ask, error) {
 				return a, err
 			}
 			a.Reached = &g
+		}
+		if tellsOnly(r.Tool) {
+			var g Stuck
+			if err := json.Unmarshal(r.Detail, &g); err != nil {
+				return a, err
+			}
+			a.Stuck = &g
 		}
 		return a, nil
 	}

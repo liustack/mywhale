@@ -25,6 +25,35 @@ type Proof struct {
 	Passed    bool
 }
 
+// Stuck 是鲸鱼说它在目标上卡住了要你给什么，或者守着的没守住。
+type Stuck struct {
+	Goal   string // 说的时候的目标
+	Missed bool
+	What   string // 卡在哪，或者哪里没守住
+	Need   string // 要你给的，可以空着
+	// Outside 是说的那一回合它读过网页或外来的文件。
+	Outside bool
+}
+
+// StuckCard 画卡住、没守住的那张卡片。没有按钮：你回一句话或拖进文件，它就接着做。
+func StuckCard(r Request) {
+	g := r.Stuck
+	kit.Card(func() {
+		kit.Ask(kit.Goal, about(r), r.Title, nil)
+		line := func(fn func()) {
+			kit.Rule(theme.Lead)
+			kit.Entry(theme.Row, func() {}, fn)
+		}
+		if g.Need != "" {
+			line(func() { ui.Text(locales.StuckNeeds(g.Need)).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+		}
+		line(func() { kit.Plainly(locales.StuckHow) })
+		if g.Outside {
+			line(func() { kit.Plainly(locales.GoalReadOutside) })
+		}
+	}).Role(ui.RoleGroup).Label(r.Label())
+}
+
 // ReachedCard 画鲸鱼说做成了的那张卡片。底下是「还没有」和「做成了」，都没有默认按钮。
 func ReachedCard(r Request, desk Desk) {
 	g := r.Reached

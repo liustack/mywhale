@@ -1149,6 +1149,10 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		}
 		c.unseen = false
 		c.emitMessage(MessageAdded, m)
+		// The user answered: the cards of where it is stuck have done their part.
+		if err := c.userSpoke(); err != nil {
+			return err
+		}
 		c.outbox = append(c.outbox, userMessage(m.ID))
 		c.post(c.next)
 		return nil

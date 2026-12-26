@@ -97,7 +97,8 @@ func (p *Page) current() errand {
 }
 
 // Decides 报告当前那件是不是一句行不行。
-func (p *Page) Decides() bool { return p.current().Request != nil }
+// 卡住、没守住的不是，它们等你去对话里回一句。
+func (p *Page) Decides() bool { r := p.current().Request; return r != nil && r.Answers() }
 
 // Approves 报告快捷键能不能批准当前那件。批准了就收不回来的不行，要去点那颗红字的按钮。
 func (p *Page) Approves() bool { return p.Decides() && !p.current().Request.Final() }
@@ -106,7 +107,7 @@ func (p *Page) Approves() bool { return p.Decides() && !p.current().Request.Fina
 func (p *Page) Decide(yes bool) error {
 	r := ui.Untrack(p.current).Request
 	switch {
-	case r == nil:
+	case r == nil || !r.Answers():
 		return nil
 	case yes:
 		return p.Desk.Approve(r.ID)
