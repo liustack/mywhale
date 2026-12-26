@@ -80,12 +80,10 @@ func (w *Window) goal(id int64) {
 			ui.DynamicOn(func() string { return strings.Join(counts(), "\n") }, func(joined string) {
 				if joined != "" {
 					lines := strings.Split(joined, "\n")
-					kit.Unfold(w.counts, locales.GoalCounts(), func() {
-						ui.Column().Style(s.Gap(theme.XS), s.PaddingLeft(theme.MD), s.Width(s.Fill)).Children(func() {
-							for _, l := range lines {
-								ui.Text(l).Style(theme.Note, theme.Passage, s.TextColor(theme.Secondary))
-							}
-						})
+					kit.Tuck(w.counts, locales.GoalCounts(), func() {
+						for _, l := range lines {
+							ui.Text(l).Style(theme.Note, theme.Passage, s.TextColor(theme.Secondary))
+						}
 					})
 				}
 			})

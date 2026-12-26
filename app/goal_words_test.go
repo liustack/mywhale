@@ -6,9 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -98,5 +101,36 @@ func TestMarkDoneAndArchiveComesFirstInTheMenuBar(t *testing.T) {
 	}
 	if !slices.Equal(ids, []string{"archive-done", "archive"}) {
 		t.Errorf("菜单栏里是 %v", ids)
+	}
+}
+
+// 右栏的「怎么才算」点开以后，几行字右边和左边一样让开底板的边，紧跟着它的标题。
+func TestHowYoullKnowSitsInsideItsPlate(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Release)
+	long := "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上，发布说明和公告都放上官网"
+	d.world.Counts(fake.Release, whales.Proven, long)
+	d.Advance(time.Second)
+	var button, line ui.Rect
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么才算" && a.Role == ui.RoleButton {
+			button = a.Bounds
+			d.ClickAt(center(a.Bounds))
+		}
+	}
+	d.Advance(time.Second)
+	for _, a := range d.AccessAll() {
+		if a.Name == "怎么算成："+long && a.Bounds.X > button.X-theme.MD {
+			line = a.Bounds
+		}
+	}
+	if button.W == 0 || line.W == 0 {
+		t.Fatalf("没找到那一段：%v %v", button, line)
+	}
+	// 底板右边离窗口边 PanelInset，字离底板再让 MD。
+	if right, most := line.X+line.W, theme.WindowWidth-theme.PanelInset-theme.MD; right > most+0.5 {
+		t.Errorf("字的右边到了 %v，最多到 %v", right, most)
+	}
+	if gap := line.Y - (button.Y + button.H); gap > theme.MD+theme.Lead {
+		t.Errorf("标题和字之间空了 %v", gap)
 	}
 }
