@@ -7077,7 +7077,7 @@
   "@oneThingFirstName": {
     "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
   },
-  "oneThingAsk": "What should this whale take care of?",
+  "oneThingAsk": "What’s on your mind?",
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
   },
