@@ -327,10 +327,10 @@ func (sit *sitting) sharpen(l *leaf, k float32) {
 		return
 	}
 	l.sharp = true
-	path, px, c, still := sit.paths[l.i], min(m.Pixels, theme.LargestPicture), sit.c, l.kind.Still
+	path, px, c, still, gen := sit.paths[l.i], min(m.Pixels, theme.LargestPicture), sit.c, l.kind.Still, l.gen
 	go func() {
 		img, err := still(path, px)
-		c.Post(func() { sit.got(l, img, err) })
+		c.Post(func() { sit.got(l, gen, img, err) })
 	}()
 	sit.trace("sharpen %d to %d", l.i, px)
 }

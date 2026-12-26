@@ -76,6 +76,10 @@ func (sit *sitting) again(l *leaf) {
 		sit.wake(l)
 	}
 	if l.kind.Read != nil || l.kind.Measure != nil || l.kind.Still != nil && !l.kind.Plain {
+		// What comes is of the file as it is now: a still of it smaller
+		// than the one of before, or not as sharp, is the one to show.
+		l.gen++
+		l.px, l.sharp = 0, false
 		sit.ask(l)
 	}
 }

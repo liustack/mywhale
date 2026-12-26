@@ -318,6 +318,9 @@ type leaf struct {
 	// picture was, as it zoomed in, and kept that the still drew and gave
 	// back its pixels.
 	asked, sharp, kept bool
+	// gen is which reading of the file what comes of it is of: it counts up
+	// as the file changes, and what comes of an older reading is let go.
+	gen int
 }
 
 // gesture is two fingers on the touchpad: how far they moved the pages, and
@@ -478,11 +481,15 @@ func (sit *sitting) pixels() int {
 // picture's as large as it shows in the frame, on this screen.
 func (sit *sitting) ask(l *leaf) {
 	k := l.kind
-	path, px, c := sit.paths[l.i], sit.pixels(), sit.c
+	path, px, c, gen := sit.paths[l.i], sit.pixels(), sit.c, l.gen
 	if k.Read != nil {
 		go func() {
 			page, err := k.Read(path)
-			c.Post(func() { sit.read(l, page, err) })
+			c.Post(func() {
+				if gen == l.gen {
+					sit.read(l, page, err)
+				}
+			})
 		}()
 		return
 	}
@@ -493,7 +500,11 @@ func (sit *sitting) ask(l *leaf) {
 	go func() {
 		if k.Measure != nil {
 			m, err := k.Measure(path)
-			c.Post(func() { sit.measured(l, m, err) })
+			c.Post(func() {
+				if gen == l.gen {
+					sit.measured(l, m, err)
+				}
+			})
 			if err != nil {
 				return
 			}
@@ -503,7 +514,7 @@ func (sit *sitting) ask(l *leaf) {
 			return
 		}
 		img, err := k.Still(path, px)
-		c.Post(func() { sit.got(l, img, err) })
+		c.Post(func() { sit.got(l, gen, img, err) })
 	}()
 }
 
@@ -573,8 +584,8 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 	}
 }
 
-func (sit *sitting) got(l *leaf, img image.Image, err error) {
-	if sit.gone || sit.pages[l.i] != l {
+func (sit *sitting) got(l *leaf, gen int, img image.Image, err error) {
+	if sit.gone || sit.pages[l.i] != l || gen != l.gen {
 		return
 	}
 	switch {
@@ -591,6 +602,9 @@ func (sit *sitting) got(l *leaf, img image.Image, err error) {
 		l.px, l.kept = px, false
 		l.still.Set(ui.NewBitmap(img))
 		sit.trace("still %d %dx%d", l.i, img.Bounds().Dx(), img.Bounds().Dy())
+		if l.z != nil && l.z.in() {
+			sit.sharpen(l, l.z.k.Target()) // it changed as it showed zoomed in
+		}
 		sit.opening(l)
 		if l.i == sit.start {
 			sit.lightUp()

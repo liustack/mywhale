@@ -64,6 +64,39 @@ func TestAFileBeingWritten(t *testing.T) {
 	}
 }
 
+// A picture that changes as it shows, zoomed in to its own size, shows as
+// it is now, as sharp as it was: what was drawn of it before does not stay.
+func TestAPictureThatChangesShowsAnew(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "照片.jpg")
+	sit := r.show(paths, 0, nil)
+	l := sit.pages[0]
+	r.MoveTo(ui.Point{X: width / 2, Y: height / 2})
+	r.Key(0, ui.KeyZ)
+	r.settle()
+	before := l.still.Peek()
+	if before == nil || l.px != 3200 {
+		t.Fatalf("zoomed in to its own size: still %v, of %d pixels, want all 3200", before != nil, l.px)
+	}
+	if err := os.WriteFile(paths[0], []byte("22"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(5 * time.Second); l.still.Peek() == before; {
+		if time.Now().After(end) {
+			t.Fatal("the picture changed, and the gallery shows it as it was")
+		}
+		time.Sleep(5 * time.Millisecond) // the disk is looked at beside the window
+		r.Advance(lookEvery)
+	}
+	r.settle()
+	r.mu.Lock()
+	asked := append([]int(nil), r.asked...)
+	r.mu.Unlock()
+	if last := asked[len(asked)-1]; last != 3200 || l.px != 3200 {
+		t.Errorf("changed while zoomed in, the still was asked for %v pixels and has %d, want all 3200", asked, l.px)
+	}
+}
+
 // Where one was in a file stays as it turns away and back: the page of a
 // PDF, the source of Markdown.
 func TestTheGalleryKeepsWhereOneWas(t *testing.T) {
