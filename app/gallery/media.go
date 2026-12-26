@@ -291,6 +291,17 @@ func (sit *sitting) player(i int) Player {
 	return nil
 }
 
+// film is the video of the file i, in its view of the system's, nil for a
+// file that is no video.
+func (sit *sitting) film(i int) Player {
+	l := sit.pages[i]
+	if l == nil {
+		return nil
+	}
+	p, _ := l.live.Peek().(Player)
+	return p
+}
+
 // CanPlay reports whether the file that shows plays, as what reads it
 // follows; PlayPause plays it or pauses it.
 func (v *Viewer) CanPlay() bool {

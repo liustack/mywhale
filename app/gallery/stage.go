@@ -258,7 +258,9 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {
-				ui.NativeView(w.live).Style(fill).FocusRing(false)
+				// A click on it is its element's alone: the element takes
+				// the press, and what is around it hears nothing of it.
+				ui.NativeView(w.live).Style(fill).FocusRing(false).OnClick(func() { sit.clicked(i) })
 				switch {
 				case l.kind.Plain:
 					paper, _, _ := sit.papers(l)
@@ -293,6 +295,21 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.sheet(l, func() {})
 		}
 	})
+}
+
+// clicked is a click on a file in a view of the system's: a video plays or
+// pauses, as in a player.
+func (sit *sitting) clicked(i int) {
+	p := sit.film(i)
+	if p == nil {
+		return
+	}
+	if p.Playing() {
+		p.Pause()
+	} else {
+		p.Play()
+	}
+	sit.poke(true)
 }
 
 // sheet lays what shows a file on its white sheet, edged and lifted, when

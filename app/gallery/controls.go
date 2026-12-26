@@ -27,9 +27,16 @@ func (sit *sitting) controls(look looks) {
 }
 
 // held reports whether the controls stay, though the pointer rests: it is on
-// them, a menu of theirs is open, or the fingers are on the touchpad.
+// them, a menu of theirs is open, the fingers are on the touchpad, or a
+// video waits paused, its bar the way to play it.
 func (sit *sitting) held() bool {
-	return sit.over.Peek() > 0 || sit.focus > 0 || sit.c.PopoverMenuOpen() || sit.g.on || sit.grid.Peek() || sit.info.Peek()
+	return sit.over.Peek() > 0 || sit.focus > 0 || sit.c.PopoverMenuOpen() || sit.g.on || sit.grid.Peek() || sit.info.Peek() || sit.paused()
+}
+
+// paused reports whether the file that shows is a video that does not play.
+func (sit *sitting) paused() bool {
+	p := sit.film(sit.at.Peek())
+	return p != nil && !p.Playing()
 }
 
 // hovered counts the pointer in and out of a control.
