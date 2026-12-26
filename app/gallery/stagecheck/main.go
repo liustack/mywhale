@@ -9,6 +9,13 @@
 //
 //	MYGO_FRAME_STATS=all go run ./app/gallery/stagecheck -out <folder> 2> frames.log
 //
+// With -film and the recorder in ./film (swiftc -O -o <recorder>
+// film/main.swift), it films instead every frame of pictures opening,
+// turning and closing, twenty times, and judges each frame (judge.go): the
+// results say what failed, and the frames that failed stay as pictures.
+//
+//	go run ./app/gallery/stagecheck -out <folder> -film <recorder>
+//
 // Only for developing the gallery. The window starts clear and goes under
 // the desktop's picture before it turns opaque: nobody sees it, the app never
 // comes to the front, and its events go to its own queue, not to the system.
@@ -92,6 +99,7 @@ func main() {
 	shots := flag.Bool("shots", false, "take pictures of the window")
 	dark := flag.Bool("dark", false, "in the dark appearance")
 	night := flag.Bool("night", false, "on the stage that is always dark")
+	film := flag.String("film", "", "the recorder (stagecheck/film): film pictures opening, turning and closing, and judge every frame")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("stagecheck: -out is needed")
@@ -136,6 +144,10 @@ func main() {
 				ck.closing++
 			}
 		})
+		if *film != "" {
+			go ck.runFilm(*film)
+			return
+		}
 		go ck.run()
 	})
 	if err := mygo.App.Run(); err != nil {
@@ -158,6 +170,35 @@ func (ck *check) ui(fn func()) {
 }
 
 func (ck *check) nswin() id { return id(ck.win.NativeHandle()) }
+
+// runFilm films the pictures (film.go), in the window nobody sees.
+func (ck *check) runFilm(recorder string) {
+	defer ck.finish()
+	ck.under()
+	time.Sleep(time.Second)
+	ck.filmPictures(recorder)
+}
+
+func (ck *check) finish() {
+	b, _ := json.MarshalIndent(ck.report, "", "  ")
+	if err := os.WriteFile(filepath.Join(ck.out, "results.json"), b, 0o644); err != nil {
+		log.Println(err)
+	}
+	fmt.Println(string(b))
+	ck.done = true
+	ck.win.Destroy()
+	mygo.App.Quit()
+}
+
+// under puts the window under the desktop's picture, and only then makes it
+// opaque: nobody sees it.
+func (ck *check) under() {
+	onMain(func() {
+		w := ck.nswin()
+		w.Send(sel("setLevel:"), int(windowLevel(2))-1) // kCGDesktopWindowLevelKey
+		w.Send(sel("setAlphaValue:"), 1.0)
+	})
+}
 
 func (ck *check) run() {
 	defer func() {
