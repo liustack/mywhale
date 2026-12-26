@@ -155,7 +155,7 @@ func setupFor(t *testing.T, names ...string) engine.Setup {
 			t.Fatal(err)
 		}
 		s.Presets = append(s.Presets, engine.Preset{
-			Name: name, Persona: "You are " + name, ToolsURL: "http://127.0.0.1:1/mcp", ToolsToken: "token-" + name,
+			Name: name, Persona: "You are " + name, ToolsURL: "http://127.0.0.1:1/mcp", KitURL: "http://127.0.0.1:1/kit", ToolsToken: "token-" + name,
 			Permission: whale.PermissionWorkspaceWrite, Dir: dir, Resident: "resident of " + name,
 		})
 	}
@@ -1266,5 +1266,31 @@ func TestCloseClosesSignals(t *testing.T) {
 	}
 	if err := f.h.Start(testContext(t), f.setup); err == nil {
 		t.Error("started again after Close")
+	}
+}
+
+// Every open session is asked for by itself: one may be in a turn while another of
+// the same whale is at rest.
+func TestAnOpenSessionGetsAnotherPermission(t *testing.T) {
+	f := up(t, dshtest.New(t), "whale-1")
+	one, other := f.session("whale-1"), f.session("whale-1")
+	for p, want := range map[engine.Permission]dsh.Permission{
+		whale.PermissionFull: dsh.DangerFullAccess, whale.PermissionReadOnly: dsh.ReadOnly, whale.PermissionWorkspaceWrite: dsh.WorkspaceWrite,
+	} {
+		if err := f.h.SetPermission(testContext(t), one, p); err != nil {
+			t.Fatalf("SetPermission: %v", err)
+		}
+		if got := f.srv.Permission(one); got != want {
+			t.Errorf("after %s it has %s", p, got)
+		}
+	}
+	if got := f.srv.Permission(other); got != dsh.WorkspaceWrite {
+		t.Errorf("the other session has %s", got)
+	}
+	if err := f.h.SetPermission(testContext(t), "session-none", whale.PermissionFull); !errors.Is(err, engine.ErrNoSession) {
+		t.Errorf("a session that is not open: %v", err)
+	}
+	if err := f.h.SetPermission(testContext(t), one, "root"); err == nil {
+		t.Error("a permission nobody knows was taken")
 	}
 }

@@ -86,6 +86,7 @@ var solid = map[string]string{
 	"plus":                "plus.circle.fill",
 	Skill:                 "book.closed.circle.fill",
 	Stuck:                 "hourglass.circle.fill",
+	Routine:               "repeat.circle.fill",
 }
 
 // inlaid 是带底的符号：里面的记号单独一层，涂成白的。别的实心符号整个就是一层，不能这么涂。
@@ -242,3 +243,16 @@ func Busy(size float32) ui.Element {
 }
 
 const spokes = 8
+
+// PlayMark says that a picture is a frame of a film: pressing it plays. It is
+// smaller on a small one. It has no color of its own, so it is not one of the
+// marks above.
+func PlayMark(room float32) {
+	size, grade := theme.PlayMark, theme.IconPlay
+	if room < theme.LookRow {
+		size, grade = theme.PlaySmall, theme.IconPlaySmall
+	}
+	ui.Box().Style(s.Size(size), s.Radius(theme.RadiusRound), s.Background(theme.PlayGround), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		Icon("play.fill", grade, theme.PlayInk)
+	})
+}

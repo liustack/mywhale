@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -120,6 +122,38 @@ func TestToolsInARowAreOneActivity(t *testing.T) {
 			t.Errorf("用时不对：%+v", steps)
 		}
 		v.same(r, id)
+	})
+}
+
+// 我们自己的命令画成和工具一样的一步。带着别的命令的照实写成终端命令，说没成的不能写成做了。
+func TestOurOwnCommandsAreSteps(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		plain := []string{
+			"mywhale page build a.html b.html | tail -3", "cd work && mywhale guide", "for f in a b; do mywhale page build $f.html out/$f.html; done",
+			"mywhale page build a.html $OUT", "mywhale guide > guide.txt", "mywhale page build --help", "(mywhale guide)", "X=1 mywhale guide", "echo mywhale guide",
+		}
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			bash := func(command string) string {
+				args, _ := json.Marshal(map[string]string{"command": command})
+				return t.Call("bash", string(args))
+			}
+			t.Return(bash("mywhale guide"), "…")
+			t.Return(bash("mywhale page guide 2>&1"), "…")
+			t.Return(bash("mywhale page build 'my globe.html' /w/out/地球仪.html"), "Built")
+			t.ReturnUnproven(bash("mywhale page build a.html b.html"), "Not built\n[exit code: 10]")
+			for _, c := range plain {
+				t.Return(bash(c), "")
+			}
+			t.Say("好了。")
+		})
+		r.send(id, "做个网页")
+		want := "做了: 看有什么现成的能用 ，看网页怎么做 ，把网页写进一个文件 地球仪.html，把网页写进一个文件 b.html（没成）"
+		for _, c := range plain {
+			want += "，运行 " + c
+		}
+		v.want("你 sent: 做个网页", want, "它: 好了。")
 	})
 }
 
@@ -337,14 +371,15 @@ func TestPastedPictureIsKept(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		v := r.watch(id, 100)
 		png := []byte("\x89PNG\r\n\x1a\nxxxx")
-		pic := chat.Attachment{Name: "粘贴的图片 1.png", Image: png, Size: int64(len(png))}
+		pic := chat.Attachment{Name: "粘贴的图片 1.png", Path: filepath.Join(t.TempDir(), "粘贴的图片 1.png"), Size: int64(len(png)), Shape: files.Shape{W: 640, H: 400}}
+		r.must(os.WriteFile(pic.Path, png, 0o600))
 		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看", Attachments: []chat.Attachment{pic}}))
 		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "再看", Attachments: []chat.Attachment{pic}}))
 		var paths []string
 		for _, e := range v.all() {
 			for _, a := range e.Attachments {
 				got, err := os.ReadFile(a.Path)
-				if err != nil || string(got) != string(png) || string(a.Image) != string(png) {
+				if err != nil || string(got) != string(png) || a.Shape != pic.Shape {
 					t.Errorf("附件 %+v 不是原来那张：%v", a.Path, err)
 				}
 				paths = append(paths, a.Path)
@@ -355,6 +390,54 @@ func TestPastedPictureIsKept(t *testing.T) {
 		}
 		if at := r.Dsh.Chat(id)[0].Attachments; len(at) != 1 || at[0].Path != paths[0] || at[0].MIME != "image/png" {
 			t.Errorf("交给 dsh 的是 %+v", at)
+		}
+	})
+}
+
+// 文件夹不抄，说的是原来那一个，重开以后还是文件夹。
+func TestAFolderStaysWhereItIs(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir := filepath.Join(t.TempDir(), "发票")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "归一下", Attachments: []chat.Attachment{{Name: "发票", Path: dir, Folder: true}}}))
+		p := r.Dsh.Chat(id)[0]
+		if len(p.Attachments) != 0 || !strings.Contains(p.Text, dir) {
+			t.Errorf("交给 dsh 的是 %+v", p)
+		}
+		if es, _ := os.ReadDir(filepath.Join(r.Dir, "whales", fmt.Sprint(id), "inbox")); len(es) != 0 {
+			t.Errorf("抄了 %d 份", len(es))
+		}
+		if all := r.sv.Folders.Folders(); len(all) != 0 {
+			t.Errorf("交出去的文件夹多了 %+v", all)
+		}
+		r.again(r.Restart)
+		if got := r.watch(id, 100).all()[0].Attachments; len(got) != 1 || !got[0].Folder || got[0].Path != dir {
+			t.Errorf("重开以后是 %+v", got)
+		}
+	})
+}
+
+// 太大的也收一份，只是不上传，话里说的是收好的那份在哪。
+func TestALargeFileIsNotUploaded(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		for name, size := range map[string]int64{"刚好.mov": engine.UploadLimit, "大一点.mov": engine.UploadLimit + 1} {
+			path := filepath.Join(t.TempDir(), name)
+			if err := errors.Join(os.WriteFile(path, nil, 0o600), os.Truncate(path, size)); err != nil {
+				t.Fatal(err)
+			}
+			r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看看", Attachments: []chat.Attachment{{Name: name, Path: path, Size: size}}}))
+			all := r.Dsh.Chat(id)
+			p, kept := all[len(all)-1], filepath.Join(r.Dir, "whales", fmt.Sprint(id), "inbox", name)
+			if up := len(p.Attachments) == 1; up != (size <= engine.UploadLimit) || strings.Contains(p.Text, "- file: "+kept+"\n") == up {
+				t.Errorf("%s 上传了没有：%v，话是 %q", name, up, p.Text)
+			}
+			if strings.Contains(p.Text, path) {
+				t.Errorf("话里带着你电脑上的路径：%q", p.Text)
+			}
 		}
 	})
 }

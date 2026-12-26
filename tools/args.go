@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -31,27 +32,39 @@ type inTask struct {
 
 func (t inTask) task() int64 { return t.TaskID }
 
-// add registers one tool. The SDK is given the schema to show, the checking is
-// done here so that the model gets messages it can act on.
-func add[A any](s *Server, name, description string, schema map[string]any,
+// add registers one tool. The first line of the description of an OnDemand one is
+// all the model sees before it loads it, so it says when to think of the tool. The
+// SDK is given the schema to show, the checking is done here so that the model gets
+// messages it can act on.
+func add[A any](s *Server, set Set, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, error)) {
+	addSeen(s, set, name, description, schema, func(ctx context.Context, c Caller, a A) (string, []byte, error) {
+		text, err := run(ctx, c, a)
+		return text, nil, err
+	})
+}
+
+// addSeen is add for a tool that also gives a picture, nil when there is none.
+func addSeen[A any](s *Server, set Set, name, description string, schema map[string]any,
+	run func(context.Context, Caller, A) (string, []byte, error)) {
 	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
-	s.defs = append(s.defs, def)
-	s.mcp.AddTool(def,
+	v := s.services[set]
+	v.defs = append(v.defs, def)
+	v.mcp.AddTool(def,
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			whale, ok := s.whale(req.Extra.Header)
 			if !ok {
 				return reply("This token was revoked.", true), nil
 			}
-			text, err := func() (string, error) {
+			text, picture, err := func() (string, []byte, error) {
 				var a A
 				if err := decode(req.Params.Arguments, &a); err != nil {
-					return "", err
+					return "", nil, err
 				}
 				c := Caller{WhaleID: whale}
 				if t, ok := any(a).(interface{ task() int64 }); ok {
 					if t.task() < 0 {
-						return "", refuse("task_id must be the number you were given for this long task.")
+						return "", nil, refuse("task_id must be the number you were given for this long task.")
 					}
 					c.TaskID = t.task()
 				}
@@ -60,7 +73,11 @@ func add[A any](s *Server, name, description string, schema map[string]any,
 			var refusal Refusal
 			switch {
 			case err == nil:
-				return reply(text, false), nil
+				answer := reply(text, false)
+				if len(picture) > 0 {
+					answer.Content = append(answer.Content, &mcp.ImageContent{Data: picture, MIMEType: http.DetectContentType(picture)})
+				}
+				return answer, nil
 			case errors.As(err, &refusal):
 				return reply(string(refusal), true), nil
 			}
@@ -112,6 +129,34 @@ func (c *check) text(name string, v *string, max int, required bool) {
 	case n > max:
 		c.fail("%s is too long: %d characters, the limit is %d.", name, n, max)
 	}
+}
+
+// strings checks a list of short texts: how many there are, and the length of
+// each in characters. Blanks are dropped downstream, so they do not fail here.
+func (c *check) strings(name string, v []string, max, maxEach int) {
+	if len(v) > max {
+		c.fail("%s has %d items, the most is %d.", name, len(v), max)
+		return
+	}
+	for _, s := range v {
+		if n := utf8.RuneCountInString(strings.TrimSpace(s)); n > maxEach {
+			c.fail("each of %s is too long: %d characters, the limit is %d.", name, n, maxEach)
+			return
+		}
+	}
+}
+
+// phrasings checks other ways of saying what is searched for, and gives them
+// trimmed, without blanks.
+func (c *check) phrasings(name string, v []string, max, maxEach int) []string {
+	c.strings(name, v, max, maxEach)
+	var out []string
+	for _, s := range v {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func (c *check) oneOf(name, v string, allowed []string) {
@@ -187,6 +232,17 @@ func boolean(description string) map[string]any {
 
 func list(description string, items map[string]any, max int) map[string]any {
 	return map[string]any{"type": "array", "description": description, "items": items, "maxItems": max}
+}
+
+// alsoArg is the other ways of saying what a search is for.
+func alsoArg() map[string]any {
+	return list("Up to "+fmt.Sprint(MaxAlso)+" other ways of saying it, each a few keywords, searched as well. "+
+		"Use it when you cannot tell which words were used: a synonym, the everyday word for a term, the other language. "+
+		"Each needs a word that query does not have: one that only repeats words of query adds nothing. "+
+		// i18n: told to the model, not shown: 的 and 了 are the Chinese words that find nearly everything.
+		"Only words that tell something: a word like 的, 了, the or of finds nearly everything. "+
+		"A result with all the words of one of these but not of query is marked "+someWords+".",
+		map[string]any{"type": "string", "maxLength": MaxQuery}, MaxAlso)
 }
 
 func memoryArg() map[string]any {

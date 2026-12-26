@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -128,9 +129,29 @@ func TestDoneIsOnlyCheckedWhenTheEvidenceHolds(t *testing.T) {
 			}
 			return []evidence{good(t), {"kind": "file", "path": old}}
 		}, engine.TaskClaimed},
-		"a command that ran":                       {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
-		"another command":                          {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
-		"output it did not say":                    {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
+		"a command that ran":    {ran(`go test`, "ok 12 tests", "go   test", "12 tests"), engine.TaskVerified},
+		"another command":       {ran(`go vet`, "ok 12 tests", "go test", "12 tests"), engine.TaskClaimed},
+		"output it did not say": {ran(`go test`, "FAIL", "go test", "ok"), engine.TaskClaimed},
+		// Of our own commands the page or file is the proof, not that they ran: behind a
+		// pipe they have always succeeded.
+		"our own command":                {ours(`mywhale page build a.html b.html`), engine.TaskClaimed},
+		"our own, behind a pipe":         {ours(`mywhale page build a.html b.html | tail -3`), engine.TaskClaimed},
+		"our own, before another":        {ours(`mywhale page build a.html b.html; true`), engine.TaskClaimed},
+		"our own, after another":         {ours(`cd work && mywhale page build a.html b.html || true`), engine.TaskClaimed},
+		"our own, in a shell of its own": {ours(`(mywhale guide)`), engine.TaskClaimed},
+		"our own, in a string":           {ours(`bash -c 'mywhale page build a.html b.html | cat'`), engine.TaskClaimed},
+		"our own, in another command":    {ours(`echo $(mywhale --version)`), engine.TaskClaimed},
+		"our own, by its path":           {ours(`/Applications/mywhale.app/Contents/Helpers/mywhale guide`), engine.TaskClaimed},
+		"our own, in a variable":         {ours(`M=mywhale; $M guide`), engine.TaskClaimed},
+		"our own, over several lines":    {ours("set -e\nmywhale guide\necho ok"), engine.TaskClaimed},
+		"a command in our folder":        {ours(`python3 /Users/Shared/mywhale/ab12/whales/1/check.py mywhale.db`), engine.TaskVerified},
+		"our own, with a file that is good": {func(t *enginetest.Turn) []evidence {
+			return append(ours(`mywhale page build a.html b.html`)(t), good(t))
+		}, engine.TaskVerified},
+		"our own that went wrong, with a file that is good": {func(t *enginetest.Turn) []evidence {
+			t.ReturnUnproven(t.Call("bash", `{"command":"mywhale page build a.html b.html"}`), "Not built\n[exit code: 10]")
+			return []evidence{{"kind": "command", "command": "mywhale page build a.html b.html", "output": "Not built"}, good(t)}
+		}, engine.TaskClaimed},
 		"a command that exited with an error":      {unproven("ok pkg/a\nFAIL pkg/b\n[exit code: 1]"), engine.TaskClaimed},
 		"a command that was killed":                {unproven("ok pkg/a\n[killed by signal: SIGTERM]"), engine.TaskClaimed},
 		"a command that runs on in the background": {unproven("ok pkg/a\n[still running after 60000ms; moved to background job bash-1]"), engine.TaskClaimed},
@@ -153,6 +174,18 @@ func ran(command, output, claimed, excerpt string) func(t *enginetest.Turn) []ev
 	return func(t *enginetest.Turn) []evidence {
 		t.Use("bash", `{"command":"`+command+`"}`, output)
 		return []evidence{{"kind": "command", "command": claimed, "output": excerpt}}
+	}
+}
+
+// ours is for a command that ran, succeeded and printed what is claimed.
+func ours(command string) func(t *enginetest.Turn) []evidence {
+	return func(t *enginetest.Turn) []evidence {
+		args, err := json.Marshal(evidence{"command": command})
+		if err != nil {
+			panic(err)
+		}
+		t.Use("bash", string(args), "Built b.html")
+		return []evidence{{"kind": "command", "command": command, "output": "Built b.html"}}
 	}
 }
 

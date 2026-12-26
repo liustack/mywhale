@@ -2,7 +2,9 @@ package release_test
 
 import (
 	"crypto/ed25519"
+	"debug/buildinfo"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -154,6 +156,36 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(said)) != "dev" {
 		t.Errorf("the program says %q, %v, want dev", said, err)
 	}
+	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
+	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale dev\n" {
+		t.Errorf("the commands for whales say %q, %v, want mywhale dev", said, err)
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", helper).CombinedOutput(); err != nil {
+		t.Errorf("signature of the commands for whales: %s", out)
+	}
+	credits, err := os.ReadFile(filepath.Join(bundle, "Contents", "Resources", "Acknowledgements.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Join(bundle, "Contents", "MacOS", "mywhale"), helper} {
+		info, err := buildinfo.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range info.Deps {
+			if !strings.Contains(string(credits), "\n"+m.Path+" ") {
+				t.Errorf("%s is in the app, its license is not", m.Path)
+			}
+		}
+	}
+	for _, want := range []string{"github.com/evanw/esbuild ", "three.js authors", "\nGo 1."} {
+		if !strings.Contains(string(credits), want) {
+			t.Errorf("the licenses don't mention %q", want)
+		}
+	}
+	if strings.Contains(string(credits), r.root) || strings.Contains(string(credits), os.Getenv("HOME")) {
+		t.Error("the licenses tell where the app was built")
+	}
 	version, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output()
 	if err != nil || strings.TrimSpace(string(version)) != "1.2.3" {
 		t.Errorf("Info.plist says version %q, %v", version, err)
@@ -180,8 +212,191 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if own, _ := exec.Command("/usr/bin/plutil", "-extract", "CFBundleDevelopmentRegion", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output(); strings.TrimSpace(string(own)) != "en" {
 		t.Errorf("the app's own language is %s", own)
 	}
-	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
+	}
+
+	// The item in Finder's menu. Everything the system finds it by, and its words in
+	// every language of the app.
+	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex", "Contents")
+	for key, want := range map[string]string{
+		"CFBundlePackageType": "XPC!", "CFBundleIdentifier": "com.liustack.mywhale.finder", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "1.2.3",
+		"NSExtension.NSExtensionPointIdentifier": "com.apple.FinderSync", "NSExtension.NSExtensionPrincipalClass": "FinderMenu.Menu",
+	} {
+		said, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", filepath.Join(menu, "Info.plist")).Output()
+		if err != nil || strings.TrimSpace(string(said)) != want {
+			t.Errorf("%s of the item in Finder's menu is %s, %v, want %s", key, said, err, want)
+		}
+	}
+	program, err := os.ReadFile(filepath.Join(menu, "MacOS", "FinderMenu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(program), "_TtC10FinderMenu4Menu") { // FinderMenu.Menu, as the system looks it up
+		t.Error("the class Info.plist names is not in the program")
+	}
+	if strings.Contains(string(program), r.root) {
+		t.Error("the program tells where it was built")
+	}
+	for _, c := range catalogs {
+		tag := strings.TrimSuffix(filepath.Base(c), ".json")
+		said, err := exec.Command("/usr/bin/plutil", "-extract", "give", "raw", "-o", "-", filepath.Join(menu, "Resources", tag+".lproj", "Localizable.strings")).Output()
+		if err != nil || !strings.HasSuffix(strings.TrimSpace(string(said)), "…") {
+			t.Errorf("%s: the item in Finder's menu says %q, %v", tag, said, err)
+		}
+	}
+	for _, picture := range []string{"MenuTemplate.png", "MenuTemplate@2x.png"} {
+		if _, err := os.Stat(filepath.Join(menu, "Resources", picture)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// signs has codesign sign for this Mac only, and say what a Developer ID would
+// have it say. What was asked for is written down in the file that is returned.
+// change is Bash that runs first: it finds in "$last" what is signed or looked at.
+func (r *release) signs(change string) (log string) {
+	r.t.Helper()
+	r.env["TRIAL"] = "1"
+	log = filepath.Join(r.dir, "signed")
+	write(r.t, filepath.Join(r.dir, "bin", "codesign"), `#!/bin/bash
+echo "$*" >>'`+log+`'
+real=/usr/bin/codesign last=${!#}
+`+change+`
+args=()
+for a; do
+	case "$a" in
+	--timestamp) ;;
+	0000000000000000000000000000000000000000) args+=(-) ;;
+	*) args+=("$a") ;;
+	esac
+done
+$real "${args[@]}" || exit
+case "$*" in
+"-d --verbose"*) echo 'Authority=Developer ID Application: Test
+Timestamp=now' >&2 ;;
+esac
+`, 0o755)
+	write(r.t, filepath.Join(r.dir, "bin", "hdiutil"), "#!/bin/bash\necho enough\nexit 1\n", 0o755)
+	return log
+}
+
+// The commands for whales and the item in Finder's menu are programs of their own
+// in the app, so they are signed by themselves, before the signature of the app is
+// made over them.
+func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
+	r := prepared(t, app)
+	log := r.signs("")
+	out, err := r.run()
+	if err == nil || !strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+		t.Fatalf("err %v, the signatures were not looked at:\n%s", err, out)
+	}
+	lines, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
+	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
+	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex")
+	at := func(end string, with ...string) int {
+	next:
+		for i, l := range strings.Split(string(lines), "\n") {
+			if !strings.HasSuffix(l, " "+end) {
+				continue
+			}
+			for _, w := range with {
+				if !strings.Contains(l, w) {
+					continue next
+				}
+			}
+			return i
+		}
+		t.Fatalf("%q of %s is not in\n%s", with, end, lines)
+		return 0
+	}
+	over := at(bundle, "--sign", "--timestamp", "--options runtime")
+	for _, in := range []string{helper, menu} {
+		if at(in, "--sign", "--timestamp", "--options runtime") > over {
+			t.Errorf("the app is signed before what is in it:\n%s", lines)
+		}
+		at(in, "-d --verbose")
+	}
+	at(menu, "--sign", "--entitlements "+filepath.Join(r.root, "cmd", "finder", "entitlements.plist"))
+	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale 1.2.3\n" {
+		t.Errorf("the commands for whales say %q, %v", said, err)
+	}
+}
+
+// Finder says nothing about an item in its menu that it doesn't load. So what is
+// wrong with it has to stop the release.
+func TestAnUnfitItemInFindersMenuStopsTheRelease(t *testing.T) {
+	const menu = `[[ "$last" == *.appex && "$*" == *--sign* ]] && `
+	for name, c := range map[string]struct{ sign, strip, want string }{
+		"not signed": {sign: menu + "exit 0", want: "the signature of the app does not hold"},
+		"signed after the app": {sign: menu + `exit 0
+if [[ "$last" == *.app && "$*" == *--sign* ]]; then
+	$real --force --sign - --options runtime "$last"
+	exec $real --force --sign - --options runtime --entitlements 'ENTITLEMENTS' "$last/Contents/PlugIns/FinderMenu.appex"
+fi`, want: "the signature of the app does not hold"},
+		"not in the sandbox": {sign: menu + `exec $real --force --sign - --options runtime "$last"`, want: "not signed for the sandbox"},
+		"another version":    {strip: "plutil -replace CFBundleVersion -string 9.9.9", want: "menu is version 9.9.9, this release is 1.2.3"},
+		"not of this app":    {strip: "plutil -replace CFBundleIdentifier -string com.example.finder", want: "has to begin with the one of the app"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := prepared(t, app)
+			r.signs(strings.ReplaceAll(c.sign, "ENTITLEMENTS", filepath.Join(r.root, "cmd", "finder", "entitlements.plist")))
+			if c.strip != "" { // the last program to touch it before it is signed
+				write(t, filepath.Join(r.dir, "bin", "strip"), "#!/bin/bash\n"+c.strip+` "$(dirname "$2")/../Info.plist"`+"\n", 0o755)
+			}
+			out, err := r.run()
+			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+				t.Errorf("err %v, want %q:\n%s", err, c.want, out)
+			}
+		})
+	}
+}
+
+// What the Dock and Open With offer the app. It takes what people hand to a
+// whale, never everything, and takes over from no other app.
+func TestTheAppOpensWhatPeopleHandIt(t *testing.T) {
+	out, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleDocumentTypes", "json", "-o", "-", "Info.plist").Output()
+	if err != nil {
+		t.Fatalf("no types are declared: %s", out)
+	}
+	var kinds []struct {
+		CFBundleTypeName, CFBundleTypeRole, LSHandlerRank string
+		LSItemContentTypes                                []string
+	}
+	if err := json.Unmarshal(out, &kinds); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, k := range kinds {
+		if k.CFBundleTypeRole != "Viewer" || k.LSHandlerRank != "Alternate" || len(k.LSItemContentTypes) == 0 {
+			t.Errorf("%s: role %q, rank %q, types %q", k.CFBundleTypeName, k.CFBundleTypeRole, k.LSHandlerRank, k.LSItemContentTypes)
+		}
+		for _, id := range k.LSItemContentTypes {
+			listed[id] = true
+		}
+	}
+	for _, id := range []string{"public.image", "com.adobe.pdf", "public.text", "org.openxmlformats.wordprocessingml.document", "public.spreadsheet", "public.presentation", "public.audiovisual-content", "public.archive", "public.folder"} {
+		if !listed[id] {
+			t.Errorf("%s is not declared", id)
+		}
+	}
+	for _, id := range []string{"public.item", "public.data", "public.content", "public.composite-content", "public.directory", "com.apple.package", "public.executable"} {
+		if listed[id] {
+			t.Errorf("%s takes in nearly everything", id)
+		}
+	}
+}
+
+// Finder's menu hands things over with a link, which starts the app when it is
+// not open. The system knows whose the link is from here alone.
+func TestTheAppIsWhoItsLinksAreFor(t *testing.T) {
+	out, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleURLTypes.0.CFBundleURLSchemes", "json", "-o", "-", "Info.plist").Output()
+	if err != nil || strings.TrimSpace(string(out)) != `["mywhale"]` {
+		t.Errorf("the links of the app are %s, %v", out, err)
 	}
 }
 
@@ -193,6 +408,30 @@ func TestAProgramThatDoesNotKnowItsVersionIsNotReleased(t *testing.T) {
 	if out, err := r.run(); err == nil || !strings.Contains(out, "the version did not get into the program") {
 		t.Fatalf("err %v, want the build to stop:\n%s", err, out)
 	}
+}
+
+// Nobody would notice a license left out, so the build stops at the module that has
+// none.
+func TestAModuleWithoutALicenseStopsTheBuild(t *testing.T) {
+	r := prepared(t, "package main\n\nimport _ \"example.test/next\"\n\nfunc main() {}\n")
+	next := filepath.Join(r.dir, "next")
+	write(t, filepath.Join(next, "go.mod"), "module example.test/next\n", 0o644)
+	write(t, filepath.Join(next, "next.go"), "package next\n", 0o644)
+	mod := filepath.Join(r.env["MAIN"], "go.mod")
+	b, err := os.ReadFile(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, mod, string(b)+"require example.test/next v0.0.0\nreplace example.test/next => "+next+"\n", 0o644)
+	stops := func(want string) {
+		t.Helper()
+		if out, err := r.run("app"); err == nil || !strings.Contains(out, want) {
+			t.Errorf("err %v, want %q:\n%s", err, want, out)
+		}
+	}
+	stops("example.test/next v0.0.0 has no license file")
+	write(t, filepath.Join(next, "LICENSE"), "GNU GENERAL PUBLIC LICENSE\nVersion 3", 0o644)
+	stops("example.test/next v0.0.0 is under the GNU GENERAL PUBLIC LICENSE")
 }
 
 func TestAnUnfitBuildIsNotUploaded(t *testing.T) {

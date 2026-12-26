@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -95,7 +96,7 @@ func (c *conversation) currentStatus() Status {
 	if visible {
 		s.Retry = c.turn.retry
 		for _, k := range c.turn.order {
-			if !k.done {
+			if !k.done && !toolname.Loads(k.tool) {
 				s.Doing = k.String()
 			}
 		}
@@ -107,7 +108,7 @@ func (c *conversation) currentStatus() Status {
 	switch {
 	case len(c.asks) > 0 || asks:
 		s.State, s.Doing, s.Jobs = Waiting, "", nil
-	case toSend && c.turn == nil && c.e.health.has(NoMemory, c.whale), c.cutShort:
+	case toSend && c.turn == nil && c.e.health.toolless(c.whale), c.cutShort:
 		s.State, s.Doing, s.Jobs = Blocked, "", nil
 	case s.Doing != "", len(s.Jobs) > 0:
 		s.State = Working
@@ -334,6 +335,25 @@ func (e *Engine) usable(folder string) (string, error) {
 	return real, nil
 }
 
+// Private reports whether a path is one of the application's own, or in one of
+// them. What whales have in their folders is not: it is their work, and goes
+// from one to another.
+func (e *Engine) Private(path string) bool {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false // there is nothing
+	}
+	for _, dir := range []string{e.cfg.Dir, cmp.Or(e.cfg.Records, e.cfg.Dir)} {
+		own, err := filepath.EvalSymlinks(dir)
+		if err != nil || !within(real, own) {
+			continue
+		}
+		rel, err := filepath.Rel(filepath.Join(own, "whales"), real)
+		return err != nil || strings.HasPrefix(rel, "..") || !strings.Contains(rel, "/")
+	}
+	return false
+}
+
 func (e *Engine) checkFolders(folders []string) error {
 	for _, f := range folders {
 		if err := checkFolder(f); err != nil {
@@ -382,7 +402,9 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 }
 
 // UpdateWhale changes a whale for the user. It hears of a new name or duty with
-// the next message, in the session it has.
+// the next message, in the session it has. A new permission is in force at once
+// for a whale at rest, and otherwise when its turn is over. What it has asked the
+// user before then stays with them.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
 		if err := e.checkFolders(*u.Folders); err != nil {
@@ -392,7 +414,15 @@ func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error
 	if err := e.whales.UpdateWhale(ctx, id, u); err != nil {
 		return err
 	}
-	return e.whalesChanged(ctx)
+	err := e.whalesChanged(ctx)
+	if u.Permission != nil {
+		for _, c := range e.everyone() {
+			if c.whale == id {
+				c.post(c.next)
+			}
+		}
+	}
+	return err
 }
 
 // SetPrimary makes another whale the primary one.
@@ -461,7 +491,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
 				e.memories.DeleteWhale, e.approvals.DeleteWhale, e.spending.DeleteWhale, e.tasks.DeleteWhale,
-				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
+				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.pages.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
 			} {
 				if err := remove(e.ctx, tx, id); err != nil {
 					return err

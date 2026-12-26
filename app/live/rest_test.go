@@ -22,7 +22,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
-	"github.com/liustack/mywhale/whale"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 const reason = "escalate sandbox to danger-full-access: "
@@ -215,13 +215,48 @@ func TestOurToolsHaveWords(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		v := r.watch(id, 100)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
-			for _, name := range tools.Names() {
-				t.Use("mcp__mywhale__"+name, "{}", "")
+			for _, set := range tools.Sets {
+				for _, name := range tools.Names(set) {
+					t.Use(toolname.In(string(set), name), "{}", "")
+				}
 			}
 		})
 		r.send(id, "都来一遍")
 		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "mcp__") {
 			t.Errorf("对话是\n%s", got)
+		}
+	})
+}
+
+// 载入工具不是用户关心的事：不算一步，也不把前后的动作断成两条。只有它的时候什么都不显示。
+func TestLoadingToolsIsNotShown(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		load := func(t *enginetest.Turn) {
+			t.Use("mcp__mywhale-kit__load_tools", `{"tools":["routine_create"]}`, "Loaded")
+		}
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use("bash", `{"command":"ls"}`, "")
+			load(t)
+			t.Use("bash", `{"command":"pwd"}`, "")
+			t.Say("好了")
+		}, func(t *enginetest.Turn) {
+			load(t)
+			t.Say("都好")
+		})
+		r.send(id, "看看")
+		r.send(id, "再看看")
+		var kinds []chat.Kind
+		steps := 0
+		for _, e := range v.all() {
+			kinds = append(kinds, e.Kind)
+			if e.Activity != nil {
+				steps += len(e.Activity.Steps)
+			}
+		}
+		if want := []chat.Kind{chat.User, chat.Tool, chat.Whale, chat.User, chat.Whale}; !slices.Equal(kinds, want) || steps != 2 {
+			t.Errorf("有 %d 步，对话是\n%s", steps, strings.Join(v.lines(), "\n"))
 		}
 	})
 }
@@ -413,8 +448,9 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		if got := line(); got != "ok" {
 			t.Errorf("安顿好了写着 %q", got)
 		}
-		on := engine.Permission(whale.PermissionReadOnly) // 这一样要重启 dsh 才换得上
-		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Permission: &on}))
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		r.must(err)
+		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Folders: &[]string{dir}})) // 这一样要重启 dsh 才换得上
 		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
 		r.must(err)
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }

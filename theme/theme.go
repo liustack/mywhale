@@ -234,7 +234,6 @@ const (
 	FieldHeight float32 = 26  // 一行的输入框
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
-	Thumb       float32 = 220 // 图片附件最长的一边
 )
 
 func spring(ms int, bounce float64) ui.Animation {

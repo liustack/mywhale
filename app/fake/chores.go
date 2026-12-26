@@ -4,8 +4,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 例行任务。
@@ -46,6 +49,21 @@ func (b routineBook) SetPaused(id int64, on bool) error {
 		if k := b.w.whale(r.Whale); !on && k != nil {
 			k.Archived = false
 		}
+	})
+}
+
+// GiveUp 演示夜里跑构建那一件连着三次没做成，被停用了。
+func (w *World) GiveUp() {
+	const why, nightly = "没做成：代码仓库要重新登录", 961
+	w.mu.Lock()
+	r := approvals.Request{ID: w.id(), Whale: Builds, Title: locales.RoutineStopped("跑一遍构建"), Verdict: approvals.Pending, At: w.now(),
+		Stopped: &approvals.Stopped{Routine: nightly, Name: "跑一遍构建", Since: w.now().Add(-59 * time.Hour).Truncate(time.Hour), Times: 3, Why: why}}
+	card := w.add(Builds, chat.Entry{Kind: chat.Approval, Request: &r})
+	w.mu.Unlock()
+	w.emit(Builds, chat.Event{What: chat.Added, Entry: card})
+	routineBook{w}.edit(nightly, func(r *routines.Routine) {
+		r.Paused, r.Last, r.LastOK = true, why, false
+		w.plan(r)
 	})
 }
 
@@ -106,7 +124,7 @@ func (b routineBook) Runs(id int64) ([]routines.Run, error) {
 }
 
 func (w *World) fill(r *routines.Routine, s routines.Spec) {
-	r.Title, r.Spec, r.When = s.Title, s, routines.PlanOf(s.Trigger, w.now()).Words()
+	r.Title, r.Spec, r.When = s.Title, s, routines.Called(s, routines.PlanOf(s.Trigger, w.now()).Words())
 	w.plan(r)
 }
 
@@ -176,6 +194,10 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		ran(3*day, routines.Done, routines.Changed, 9000, "记了 2 张"))
 	add(Accounts, 972, routines.Spec{Title: "月底对账", Prompt: "把这个月的对账单和流水对一遍，对不上的逐笔列出来，不猜原因。", Trigger: routines.Trigger{Cron: "0 9 28 * *"}}, false, "11 月的对完了，差 1 笔", true,
 		ran(27*day, routines.Done, routines.Scheduled, 52000, "11 月的对完了，差 1 笔"))
+	add(Tokyo, 991, routines.Spec{Title: "带上护照", Remind: "护照和两张打印的机票放进随身的包。", Trigger: routines.Trigger{At: time.Date(now.Year()+1, 3, 25, 20, 0, 0, 0, now.Location())}}, false, "还没做过", true)
+	booked := ran(time.Hour, routines.Done, routines.Scheduled, 0, "提醒过了")
+	booked.Ended = booked.Started
+	add(Tokyo, 992, routines.Spec{Title: "看房价", Remind: "看一眼浅草那家酒店降价没有。", Trigger: routines.Trigger{Cron: "0 9 * * 1,5"}}, false, "提醒过了", true, booked)
 	add(Practice, 981, routines.Spec{Title: "练二十分钟英语", Prompt: "用英语问我，一次问一句，我答完再问下一句。二十分钟收，说错的地方最后一起讲。", Trigger: routines.Trigger{Cron: "0 20 * * *"}}, false, "昨晚练了，改了 3 处", true,
 		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }
@@ -184,7 +206,7 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
 	add := func(whale, id int64, group artifacts.Group, at time.Duration, name string) {
-		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name)})
+		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(papers + "/" + name), Size: w.size(papers + "/" + name), At: ago(at), Group: group, Modified: w.made(papers + "/" + name), Shape: w.shape(papers + "/" + name), Whale: whale})
 	}
 	gone := func(whale, id int64, group artifacts.Group, at time.Duration, name string, kb int64) {
 		w.files[whale] = append(w.files[whale], artifacts.File{ID: id, Name: name, Path: w.at(moved + "/" + name), Size: kb << 10, At: ago(at), Group: group, Gone: true})
@@ -199,6 +221,8 @@ func (w *World) seedFiles(ago func(time.Duration) time.Time) {
 	add(Release, 811, artifacts.ThisWeek, 25*time.Hour, "发布说明-1.4.md")
 	add(Release, 812, artifacts.ThisWeek, 25*time.Hour, "对比图-浅色.png")
 	add(Release, 813, artifacts.ThisWeek, 25*time.Hour, "对比图-深色.png")
+	add(Release, 814, artifacts.ThisWeek, 25*time.Hour, "断网重发.mp4")
+	add(Tokyo, 842, artifacts.Today, 14*time.Minute, lantern)
 	add(Tokyo, 841, artifacts.ThisWeek, 5*day, "五天行程.md")
 	gone(Practice, 821, artifacts.Today, 2*time.Hour, "错句本.md", 11)
 	add(Practice, 822, artifacts.Today, 2*time.Hour, "生词表.csv")

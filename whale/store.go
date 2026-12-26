@@ -25,6 +25,7 @@ var Migrations = []db.Migration{
 	cardMigration,
 	rewrittenIndexMigration,
 	stemMigration,
+	shapeMigration,
 }
 
 // Store reads and writes the tables of this package.

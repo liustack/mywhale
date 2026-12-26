@@ -54,7 +54,14 @@ func startOn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 // startIn 是 startOn，鲸鱼的文件夹是 dir。
 func startIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64, dir string) *talk {
 	t.Helper()
+	return openIn(t, world, src, whale, dir, 720, 640, ui.TesterOptions{Now: noon}, func(*talk) {})
+}
+
+// openIn is startIn in a window of a size, after ready has had its say.
+func openIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64, dir string, w, h float32, o ui.TesterOptions, ready func(k *talk)) *talk {
+	t.Helper()
 	k := &talk{world: world, whale: whale, peek: &files.Peek{Aside: func(f func()) { f() }}}
+	ready(k)
 	sv := k.world.Services()
 	k.Tester = ui.NewTesterWith(func() {
 		c := ui.Current()
@@ -71,7 +78,7 @@ func startIn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 				chat.Composer(k.thread, k.peek, func() string { return "跟小鲸说" }, func() {}, func(ui.TextKey) bool { return false })
 			})
 		})
-	}, 720, 640, ui.TesterOptions{Now: noon})
+	}, w, h, o)
 	k.Advance(time.Second)
 	t.Cleanup(k.Close)
 	return k
@@ -211,15 +218,41 @@ func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
 	if err := k.Click("去掉 对账单.csv"); err != nil {
 		t.Fatal(err)
 	}
-	if got := k.thread.Files.Peek(); len(got) != 1 || len(got[0].Image) == 0 {
+	if got := k.thread.Files.Peek(); len(got) != 1 || got[0].Shape != (files.Shape{W: 40, H: 30}) {
 		t.Fatalf("应当只剩图片，有 %d 个", len(got))
 	}
 	k.Key(0, ui.KeyEnter)
 	if e := k.last(); len(e.Attachments) != 1 {
 		t.Errorf("只有附件没有字也该能发，最后一条 %+v", e.Kind)
 	}
-	if n := k.thread.Attach(t.TempDir()); n != 1 {
-		t.Error("文件夹应当加不进来")
+}
+
+// 文件夹放得上输入区，一眼看得出不是文件。应用自己的东西放不上。
+func TestAFolderIsAttachedAndOurOwnThingsAreNot(t *testing.T) {
+	k := start(t, fake.Builds, 0)
+	own, dir := t.TempDir(), filepath.Join(t.TempDir(), "报销.pages")
+	k.world.Keep(own)
+	mine := filepath.Join(own, "mywhale.db")
+	if err := errors.Join(os.Mkdir(dir, 0o700), os.WriteFile(mine, []byte("x"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	said := k.last()
+	if n := k.thread.Attach(own, dir, mine); n != 2 {
+		t.Errorf("跳过了 %d 个，期望应用自己的那两个", n)
+	}
+	k.Advance(time.Second)
+	if got := k.thread.Files.Peek(); len(got) != 1 || got[0].Path != dir || !got[0].Folder {
+		t.Fatalf("输入区上是 %+v", got)
+	}
+	if !k.HasText("报销.pages") || k.HasText(kit.Bytes(0)) {
+		t.Errorf("文件夹应当只有名字：%q", k.Texts())
+	}
+	if k.last().ID != said.ID {
+		t.Error("还没按发送就发出去了")
+	}
+	k.Key(0, ui.KeyEnter)
+	if e := k.last(); len(e.Attachments) != 1 || !e.Attachments[0].Folder {
+		t.Errorf("发出去的是 %+v", e)
 	}
 }
 
@@ -318,6 +351,7 @@ func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 		{"看手上的后台任务 没成", "Didn’t work: Check its background tasks", []chat.Step{failed(chat.DeedTasks, "")}},
 		{"跳过了 1 次", "Skipped 1 step", []chat.Step{skipped}},
 		{"写了 1 个文件，交出文件 1 次", "Wrote 1 file · Handed over files once", []chat.Step{did(chat.DeedWrite, "a.txt"), did(chat.DeedPresent, "a.txt")}},
+		{"移到废纸篓 1 次，没能移到废纸篓 b.png", "Moved files to the Trash once · Couldn’t move b.png to the Trash", []chat.Step{did(chat.DeedTrash, "a.png"), failed(chat.DeedTrash, "b.png")}},
 	} {
 		for tag, want := range map[string]string{"zh-CN": c.zh, "en": c.en} {
 			apptest.In(t, tag)

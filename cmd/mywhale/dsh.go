@@ -29,6 +29,7 @@ func newDsh(home string) (func(work folder) engine.Harness, error) {
 		return nil, errors.New(locales.StartNoLogin(err.Error()))
 	}
 	return func(work folder) engine.Harness {
+		tellWork(work)
 		return harness.New(harness.Config{
 			Dir: work.dsh(), CredentialsFile: login, Model: model,
 			Launcher: finding{dsh.Exec{}, func() []string { return findDsh(appFolders(home)) }},

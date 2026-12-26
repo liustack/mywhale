@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/approval"
@@ -61,6 +63,9 @@ type ToolUse struct {
 	Summary string // the command, file or query, on one line
 	Output  string // cut when long
 	Failed  bool
+	// Succeeded says that it was a command that ran to its end and exited with 0. One
+	// that did not is not Failed.
+	Succeeded bool
 	// Took is how long it ran, from the approval on if it needed one. 0 until it
 	// has ended, and when nobody saw the end.
 	Took time.Duration
@@ -96,7 +101,9 @@ type Ask struct {
 	// Made is the whale that came of a proposal the user agreed to, 0 for none
 	// or one that was deleted since.
 	Made int64
-	At   time.Time
+	// Routine is what a card of AskRoutine is about, nil for any other.
+	Routine *StoppedRoutine
+	At      time.Time
 }
 
 // NoticeKind says what the application reports in a conversation.
@@ -177,7 +184,7 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		if err := json.Unmarshal(m.Data, &d); err != nil {
 			return out, err
 		}
-		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed,
+		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed, Succeeded: d.Succeeded,
 			Took: time.Duration(d.TookMS) * time.Millisecond}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
@@ -210,6 +217,9 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			}
 			then := k
 			then.Phase = cmp.Or(d.Phase, k.Phase) // the task may have gone on since
+			if then.Phase == TaskClaimed && k.Phase == TaskVerified {
+				then.Phase = TaskVerified // see LookAgain
+			}
 			o := outcomeOf(then, d.Notice)
 			out.Text, out.Outcome = "", &o
 		}
@@ -262,6 +272,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
 		}
+		if s, ok := stoppedRoutine(r); ok {
+			a.Routine = &s
+		}
 		return a, nil
 	}
 	var d askDetail
@@ -303,6 +316,15 @@ func gist(args json.RawMessage) string {
 			b, _ := json.Marshal(v)
 			return "#" + string(b)
 		}
+	}
+	if paths, ok := a["paths"].([]any); ok {
+		var names []string
+		for _, p := range paths {
+			if p, ok := p.(string); ok {
+				names = append(names, filepath.Base(p))
+			}
+		}
+		return oneLine(strings.Join(names, ", "))
 	}
 	return ""
 }

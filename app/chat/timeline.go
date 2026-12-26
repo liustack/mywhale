@@ -1,11 +1,7 @@
 package chat
 
 import (
-	"bytes"
 	"cmp"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
@@ -48,6 +43,8 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
+	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
+	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -60,7 +57,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -225,6 +222,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Draft(*e.Request, v.Desk, t.still)
 						return
 					}
+					if v.Stopped != nil && e.Request.Stopped != nil && e.Request.Verdict == approvals.Pending {
+						v.Stopped(*e.Request, v.Desk)
+						return
+					}
 					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)
 				case Question:
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
@@ -240,6 +241,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Notice:
 					if e.Matter != nil && v.Roster != nil {
 						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(l.id) }, l.named, t.still, t.Focus)
+						return
+					}
+					if e.Notice == NoticeReminder {
+						reminded(e)
 						return
 					}
 					notice(t, e)
@@ -318,47 +323,6 @@ func (t *Thread) lastYours() *line {
 	return nil
 }
 
-// attached 是随话带的东西：图片一排，文件一排，都靠右。
-func (v *Stage) attached(t *Thread, as []Attachment) {
-	var pics []*ui.Bitmap
-	var named, rest []Attachment
-	for _, a := range as {
-		if pic := picture(a.Image); pic != nil {
-			pics, named = append(pics, pic), append(named, a)
-		} else {
-			rest = append(rest, a)
-		}
-	}
-	row := func(n int, one func(i int)) {
-		if n == 0 {
-			return
-		}
-		ui.Row().Style(s.Gap(theme.SM), s.Wrap(true), s.Justify(s.End), s.MaxWidth(s.Percent(theme.BubbleShare))).Children(func() {
-			for i := range n {
-				one(i)
-			}
-		})
-	}
-	all := func() []files.File { return v.around(t) }
-	row(len(pics), func(i int) {
-		w, h := ui.ImageSize(pics[i])
-		k := min(theme.Thumb/max(w, h), 1)
-		thumb(v.Peek.Spot(named[i].look()), pics[i], w*k, h*k, theme.RadiusCard, all)
-	})
-	row(len(rest), func(i int) { fileChip(v.Peek.Spot(rest[i].look()), rest[i].Size, all) })
-}
-
-func picture(data []byte) *ui.Bitmap {
-	if len(data) == 0 {
-		return nil
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil
-	}
-	return ui.NewBitmap(img)
-}
-
 // FileIcon 是文件的图标，按扩展名。
 func FileIcon(name string) string {
 	switch strings.ToLower(filepath.Ext(name)) {
@@ -368,34 +332,39 @@ func FileIcon(name string) string {
 		return "doc.richtext"
 	case ".csv", ".xlsx", ".numbers":
 		return "tablecells"
-	case ".png", ".jpg", ".jpeg", ".heic", ".gif":
+	case ".key", ".ppt", ".pptx":
+		return "rectangle.on.rectangle"
+	case ".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".svg":
 		return "photo"
+	case ".mp4", ".mov":
+		return "film"
 	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml":
 		return "chevron.left.forwardslash.chevron.right"
+	case ".html", ".htm":
+		return "globe"
 	case ".zip", ".gz", ".dmg":
 		return "archivebox"
 	}
 	return "doc"
 }
 
-// thumb 是一张小图，点一下看大的。
-func thumb(p *files.Spot, pic *ui.Bitmap, wide, high, radius float32, all func() []files.File) {
-	p.Handle(ui.ButtonBase(), all).Style(s.Radius(radius), s.Pressed(s.Opacity(theme.Dimmed))).Children(func() {
-		ui.Image(pic).AccessHidden(true).Style(s.Width(wide), s.Height(high), s.Radius(radius), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator))
-	})
-}
-
-// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。
-func fileChip(p *files.Spot, size int64, all func() []files.File) ui.Element {
+// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
+func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
+	icon := FileIcon(p.Name)
+	if a.Folder {
+		icon = "folder"
+	}
 	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
-		p.Icon(FileIcon(p.Name))
+		p.Icon(icon)
 		kit.Two(func() { p.Title() }, func() {
-			ui.Text(func() string {
-				if p.Missing() {
-					return locales.CommonGone()
-				}
-				return kit.Bytes(size)
-			}).Style(theme.Note, theme.Figures, theme.OneLine)
+			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {
+				ui.Text(func() string {
+					if p.Missing() {
+						return locales.CommonGone()
+					}
+					return kit.Bytes(a.Size)
+				}).Style(theme.Note, theme.Figures, theme.OneLine)
+			})
 		})
 	})
 }
@@ -527,33 +496,6 @@ func (v *Stage) handoff(here int64, h Handover) {
 	})
 }
 
-// handed 是鲸鱼一次交的几个文件，一张卡里一个一行。点一下就地看，或者拖走。不在了的变淡，说明白，后来又改过的也说。
-func (v *Stage) handed(t *Thread, fs []artifacts.File) {
-	if len(fs) == 0 {
-		return
-	}
-	kit.Card(func() {
-		for i, f := range fs {
-			if i > 0 {
-				kit.Rule(theme.Lead)
-			}
-			p := v.Peek.Spot(f.Look(nil))
-			under := func() string {
-				switch {
-				case p.Missing():
-					return locales.CommonGone()
-				case f.Changed(p.Now()):
-					return locales.FilesChanged()
-				}
-				return kit.Bytes(f.Size)
-			}
-			p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(FileIcon(f.Name)) }, func() {
-				kit.Two(func() { p.Title() }, func() { ui.Text(under).Style(theme.Note, theme.Figures, theme.OneLine) })
-			}), func() []files.File { return v.around(t) }).Description(under)
-		}
-	})
-}
-
 // notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。
 // 只有批准了却没做、没同意就做了的那一句前面是红的，等你接着说过话，它就退成和别的一样。
 func notice(t *Thread, e Entry) {
@@ -577,6 +519,14 @@ func notice(t *Thread, e Entry) {
 		if e.Detail != "" {
 			kit.Plainly(e.Detail)
 		}
+	})
+}
+
+// reminded 是到点的一条提醒，和转交一样靠左不装框，前面一个图标：一句话，底下一排小字写它是提醒、是几点的。
+func reminded(e Entry) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
+		kit.Icon(kit.Reminder, theme.IconBar, theme.Secondary)
+		kit.Two(func() { ui.Text(e.Text).Style(theme.Body, theme.Passage).Selectable() }, func() { kit.Plainly(e.Detail) })
 	})
 }
 

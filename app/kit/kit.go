@@ -128,8 +128,17 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
 }
 
+// IconMenu 是点开一张菜单的 IconButton。
+func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
+	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)
+}
+
 func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
+	b := ui.ButtonBase().Label(label).Tooltip(label)
+	if do != nil {
+		b.OnClick(do)
+	}
+	b.Style(
 		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() { Icon(symbol, grade, theme.Label) })
@@ -222,6 +231,12 @@ func Card(fn func()) ui.Element {
 	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))
 	c.Children(fn)
 	return c
+}
+
+// Tile is a card that is one button, all of it.
+func Tile(fn func()) ui.Element {
+	return ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip),
+		s.Pressed(s.Background(theme.Held))).Children(fn)
 }
 
 // Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。

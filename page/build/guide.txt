@@ -1,0 +1,41 @@
+How to make a web page for the user
+
+What the user gets is one .html file with everything in it. The app opens it without any network, and so may anybody he sends it to. An address on the web, be it of a library, a font, a picture or data, loads nothing.
+
+1. Write the page as an .html file in your working folder.
+2. Does it use a library from below, or files next to it? Then put it all into one file:
+     mywhale page build globe.html out/globe.html
+   A page with neither is finished as it is. Do not build it.
+3. Look at the finished file with page_check, mend what it tells you, and hand it over with present.
+   A line it names is one of the finished file. Read there, then change the page you wrote and build again.
+
+LIBRARIES that come along. Import them by name in a <script type="module">, and build puts them in. No import map, no address, no copy.
+  three.js {{three}}, for 3D:
+    import * as THREE from "three";
+{{addons}}
+  There is no other library. Charts, 2D and motion go well with SVG, <canvas> and CSS.
+
+YOUR OWN FILES. build puts in what the page points to: <img src="cat.png">, srcset, <video>, <audio>, <link rel="stylesheet" href="look.css">, <script src="app.js">, url(font.woff2) in CSS, and what modules import, also from each other.
+  A name inside a script is not seen by a browser as a file, so import the file at the top:
+    import cat from "./cat.png";     cat is its address: image.src = cat, or new THREE.TextureLoader().load(cat)
+    import rows from "./rows.json";  rows is the data, no fetch
+    import text from "./poem.txt";   text is a string
+  build tells you of names it finds in scripts all the same.
+
+NOT POSSIBLE: iframes and other pages, workers from a file, import() of a computed name, TypeScript, JSX, npm packages.
+
+WHAT GOES WRONG MOST
+  - The page has one size only. Set the size from innerWidth and innerHeight, and again on resize. A phone is narrow.
+  - It is made for one look. Mind prefers-color-scheme, or give the page a background and text colour of its own.
+  - alert, confirm and prompt show nothing. Write into the page.
+  - localStorage keeps nothing in the app, and may throw.
+  - Sound plays only after a click.
+  - The first second is empty, as something waits for a click or for time to pass. The user sees that second as the picture of the page.
+  - <meta charset="utf-8"> is missing.
+
+A GLOBE TO TURN, small and whole. Take from it what you need:
+
+{{globe}}
+GLOW is drawn by a composer in place of the renderer:
+
+{{glow}}

@@ -171,3 +171,21 @@ func TestTheGalleryZoomsWithTheTextKeys(t *testing.T) {
 		t.Error("画廊关了，Cmd+= 没有放大字")
 	}
 }
+
+// ⌘W 只关画廊，窗口留着。点红灯收起窗口，画廊一起关。
+func TestTheWindowShutsTheGallery(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	var kept bool
+	for _, keys := range []bool{true, false} {
+		d.press(ui.Cmd, ui.KeyY)
+		if !d.inGallery() {
+			t.Fatal("Cmd+Y 没有打开画廊")
+		}
+		kept = d.win.Shut(keys)
+		d.Advance(settle)
+		if d.inGallery() || kept != keys {
+			t.Errorf("按键收窗口 %v：画廊还开着 %v，窗口留着 %v", keys, d.inGallery(), kept)
+		}
+	}
+}

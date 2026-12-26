@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // gates are the calls to connectors that wait for the user. dsh does not ask
@@ -63,7 +64,8 @@ var (
 
 // viaConnector says whether a tool, by its name in dsh, is one of a connector.
 func viaConnector(tool string) bool {
-	return strings.HasPrefix(tool, "mcp__") && !strings.HasPrefix(tool, ownTools)
+	_, ours := toolname.Ours(tool)
+	return strings.HasPrefix(tool, "mcp__") && !ours
 }
 
 // askFirst asks the user about a call to a connector and waits for as long as

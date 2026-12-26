@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -49,9 +51,15 @@ type plan struct {
 	open    func(url string) error
 	again   func() // 关掉应用再打开
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
-	show   func(ctx context.Context, n mygo.NotificationOptions) error
-	awake  engine.Awake
+	show  func(ctx context.Context, n mygo.NotificationOptions) error
+	awake engine.Awake
+	trash func(path string) (landed string, err error) // 移到系统的废纸篓
+	// pages 做出打开网页看一眼的那个，quit 一结束它就放手。没有就是 nil，网页都算没看成。
+	pages  func(quit context.Context, log func(error)) (*view.Viewer, error)
 	launch *update.Launch
+	// finder 是访达右键菜单里那一项，没打包的应用没有，就是 nil。offer 是头一次打开时替用户打开它。
+	finder *finderMenu
+	offer  bool
 	// updates 是更新器要的，Hold 由这里填。不更新的时候是 nil。
 	updates *update.Options
 	now     func() time.Time
@@ -63,6 +71,7 @@ type house struct {
 	db      *sql.DB
 	engine  *engine.Engine
 	live    *live.Live
+	viewer  *view.Viewer    // 没有 plan.pages 时是 nil
 	updater *update.Updater // 不更新时是 nil
 
 	once   sync.Once
@@ -92,6 +101,12 @@ func furnish(ctx context.Context, p plan, on opened) (*house, error) {
 	return h, nil
 }
 
+// survey is files.Survey in the numbers the engine keeps.
+func survey(ctx context.Context, path string) (width, height int, shows bool) {
+	shape, shows := files.Survey(ctx, path)
+	return int(shape.W), int(shape.H), shows
+}
+
 func (h *house) build(up db.Upgrade) error {
 	if err := h.launch.KeepBackup(up.Backup); err != nil {
 		return err
@@ -100,8 +115,15 @@ func (h *house) build(up db.Upgrade) error {
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Secrets: h.secrets}
+	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
+	if h.pages != nil {
+		v, err := h.pages(h.ctx, h.log)
+		if err != nil {
+			return err
+		}
+		conf.Look, h.viewer = v.Look, v
+	}
 	var tell *herald
 	if h.show != nil {
 		tell = newHerald(h.show, h.log)
@@ -140,6 +162,13 @@ func (h *house) settled() {
 	h.once.Do(func() {
 		if err := h.launch.Confirm(); err != nil {
 			h.log(fmt.Errorf("finishing the update: %w", err))
+		}
+		if h.finder != nil && h.offer {
+			h.work.Go(func() {
+				if err := h.finder.offer(h.ctx, h.engine.FirstTime); err != nil {
+					h.log(fmt.Errorf("the item in Finder's menu: %w", err))
+				}
+			})
 		}
 		h.work.Go(func() {
 			// 它很快，dsh 是它自己另外去起的。

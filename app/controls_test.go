@@ -124,6 +124,12 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Tile", high: 2 * cellH, draw: button(func() ui.Element {
+			return kit.Tile(func() {
+				ui.Row().Style(s.Padding(theme.SM, 0, 0, 0), s.Justify(s.Center)).Children(func() { kit.PlayMark(theme.LookRow) })
+				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconBar, theme.Secondary) }, words("一段视频"))
+			}).Label("一段视频").Style(s.Width(s.Fill))
+		})},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
 		{name: "Glass", inert: true, draw: button(func() ui.Element {
 			return kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.HeightLarge), s.Padding(0, theme.MD), s.Align(s.Center)).Children(func() { ui.Text("浮着的").Style(theme.Body) })
@@ -142,6 +148,7 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
+	"IconMenu": "就是 IconButton，按下去弹出系统菜单",
 }
 
 // states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。

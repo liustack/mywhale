@@ -248,6 +248,35 @@ func TestRunNow(t *testing.T) {
 	}
 }
 
+func TestGivingUpAndMakingUp(t *testing.T) {
+	e := newEnv(t)
+	r := e.create(cronSpec("0 9 * * *"))
+	run := e.due(at(1, 9, 0))[0]
+	if err := e.s.Start(e.ctx, run.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if was, err := e.s.GiveUp(e.ctx, run.ID, routine.StatusFailed, ""); err != nil || !was {
+		t.Fatalf("GiveUp = %v, %v", was, err)
+	}
+	if got := e.runs(r.ID); len(got) != 1 || got[0].Status != routine.StatusFailed {
+		t.Fatalf("got %+v", got)
+	}
+	if got := e.due(at(3, 9, 0)); len(got) != 0 {
+		t.Fatalf("ran while turned off: %+v", got)
+	}
+	made, ok, err := e.s.MakeUp(e.ctx, r.ID)
+	if err != nil || !ok || made.Trigger != routine.TriggerResumed || made.Status != routine.StatusWaiting {
+		t.Fatalf("MakeUp = %+v, %v, %v", made, ok, err)
+	}
+	if again, ok, err := e.s.MakeUp(e.ctx, r.ID); err != nil || ok {
+		t.Fatalf("second MakeUp = %+v, %v, %v", again, ok, err)
+	}
+	if got := e.runs(r.ID); len(got) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	wantTime(t, e.next(r.ID), at(4, 9, 0))
+}
+
 var inbox = routine.Watch{Path: "/inbox"}
 
 func watchSpec() routine.Spec {
@@ -411,7 +440,7 @@ func TestStatusTransitions(t *testing.T) {
 	all := []routine.Status{waiting, running, routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted,
 		routine.StatusOverCap, routine.StatusSkippedExpired, routine.StatusSkippedOverlap}
 	allowed := map[routine.Status][]routine.Status{
-		waiting: {running, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
+		waiting: {running, routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
 		running: {routine.StatusDone, routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap},
 	}
 	for _, from := range all {
@@ -469,11 +498,11 @@ func TestReconcileInterruptsAndDoesNotRerun(t *testing.T) {
 	}
 	e.finish(runs[2].ID)
 	e.now = at(1, 9, 30)
-	changed, err := e.s.Reconcile(e.ctx)
+	changed, untold, err := e.s.Reconcile(e.ctx)
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
-	if len(changed) != 2 || changed[0].RoutineID != a.ID || changed[1].RoutineID != b.ID {
+	if len(untold) != 0 || len(changed) != 2 || changed[0].RoutineID != a.ID || changed[1].RoutineID != b.ID {
 		t.Fatalf("changed %+v", changed)
 	}
 	for _, r := range changed {

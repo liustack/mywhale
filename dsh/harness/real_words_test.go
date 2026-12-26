@@ -382,7 +382,8 @@ func TestRealCardsOutliveTheSession(t *testing.T) {
 	p.say(id, "有什么在等我点头？")
 	open := func(request string) bool {
 		_, note, ok := strings.Cut(request, "Still open, from the app's own records:")
-		return ok && strings.Count(note, "waiting for the user's approval: mcp__book__write") == 2
+		return ok && strings.Count(note, "waiting for the user's approval for your long task #1: mcp__book__write of")+
+			strings.Count(note, "waiting for the user's approval for your long task #2: mcp__book__write of") == 2
 	}
 	p.until("the new session is told of the cards", func() bool { return slices.ContainsFunc(model.Sent(), open) })
 	if n := p.sessions(id); n != 2 {

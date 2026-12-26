@@ -150,7 +150,7 @@ func (c *conversation) at() BusyWith {
 		return BusyAsking
 	case c.round != nil || c.compacting:
 		return BusyTidying
-	case !c.atRest() || c.waking != nil || c.sending != nil || len(c.outbox) > 0 && !c.e.health.has(NoMemory, c.whale):
+	case !c.atRest() || c.waking != nil || c.sending != nil || len(c.outbox) > 0 && !c.e.health.toolless(c.whale):
 		return BusyAnswering
 	case len(c.jobs) > 0:
 		return BusyCommands

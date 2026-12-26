@@ -14,11 +14,11 @@ import (
 // stem, so that decide finds decided, after what has the word itself. An index
 // made by other rules is made again: when this changes, each needs a new
 // Migration with the statements of Index.
-const (
-	Tokenizer = wordsAsTyped + " stem"
-	// wordsAsTyped asks an index of Tokenizer for the words themselves.
-	wordsAsTyped = "chinese1 camelcase"
-)
+const Tokenizer = asTyped + " stem"
+
+// asTyped cuts as Tokenizer does, and knows no stems: what is asked by it finds
+// only the words themselves.
+const asTyped = "chinese1 camelcase"
 
 // Index gives the statements that make a search index again by Tokenizer.
 // columns are those it covers of the table or view content, which holds the
@@ -31,44 +31,91 @@ func Index(table, columns, content string) []string {
 	}
 }
 
-// Levels gives the level of each row that search.Find found for text in an
-// index, by its number. A lower one is closer: a closer Match, and within one
-// every word as it was typed before another form of one. Find puts the rows in
-// this order and its scores do not show it, so whoever sorts them again does
-// that within a level, or settings.json comes before setting.
-func Levels(ctx context.Context, q search.Querier, table, text string, rows []search.Hit) (map[int64]int, error) {
-	forms, err := search.Expr(Tokenizer, text)
+// Level is where a row that search.Find found stands, the lower the closer: a
+// closer Match, and within one every word as it was typed before another form of
+// one. The scores compare only within a level, so whoever sorts the rows again
+// does that inside it, or settings.json comes before setting.
+func Level(m search.Match, stem bool) int {
+	if stem {
+		return 2*int(m) + 1
+	}
+	return 2 * int(m)
+}
+
+// AliasOnly tells which of the rows that search.Find put at Phrase or All do
+// not have all the words of text in column col, their own text, so they were
+// found by another column, the aliases. The index is asked for the words
+// themselves or their stems in col alone: a row whose own text has them, even
+// in another form, is not alias-only.
+func AliasOnly(ctx context.Context, q search.Querier, table, col, text string, hits []search.Hit) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	var ids []int64
+	for _, h := range hits {
+		if h.Match == search.Phrase || h.Match == search.All {
+			out[h.RowID], ids = true, append(ids, h.RowID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	expr, err := search.Expr(Tokenizer, text)
 	if err != nil {
 		return nil, err
 	}
-	typed, err := search.Expr(wordsAsTyped, text)
+	list, err := json.Marshal(ids)
 	if err != nil {
 		return nil, err
 	}
-	levels := make(map[int64]int, len(rows))
-	ids := make([]int64, len(rows))
-	for i, r := range rows {
-		ids[i], levels[r.RowID] = r.RowID, 2*int(r.Match)
+	rows, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid FROM %[1]s WHERE %[1]s MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`, table), col+" : ("+expr+")", string(list))
+	if err != nil {
+		return nil, err
 	}
-	if typed == forms || len(rows) == 0 {
-		return levels, nil // no word of it has other forms
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		delete(out, id)
+	}
+	return out, rows.Err()
+}
+
+// OtherForms tells which of the rows that search.Find found in a table for text
+// have a word of it only in another form. Hit.Stem is of the row as a whole:
+// for book flight it says so of "book flights, a flight" too, where both words
+// stand, only not side by side. So the index is asked for the words themselves.
+func OtherForms(ctx context.Context, q search.Querier, table, text string, hits []search.Hit) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	var ids []int64
+	for _, h := range hits {
+		if h.Stem {
+			out[h.RowID], ids = true, append(ids, h.RowID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	expr, err := search.Expr(asTyped, text)
+	if err != nil {
+		return nil, err
 	}
 	list, err := json.Marshal(ids)
 	if err != nil {
 		return nil, err
 	}
 	// With the + the index is read once, and not once for each row.
-	found, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid FROM %[1]s WHERE %[1]s MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`, table), typed, string(list))
+	rows, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid FROM %[1]s WHERE %[1]s MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`, table), expr, string(list))
 	if err != nil {
 		return nil, err
 	}
-	defer found.Close()
-	for found.Next() {
+	defer rows.Close()
+	for rows.Next() {
 		var id int64
-		if err := found.Scan(&id); err != nil {
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		levels[id]--
+		delete(out, id)
 	}
-	return levels, found.Err()
+	return out, rows.Err()
 }

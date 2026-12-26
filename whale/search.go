@@ -104,6 +104,8 @@ type SearchQuery struct {
 type SearchResult struct {
 	Message Message
 	Match   search.Match // how close it is
+	// OtherForm says it has all the words, but one or more only in another form.
+	OtherForm bool
 	// Snippet is the part of it that fits best, or all of a message no longer
 	// than that.
 	Snippet []search.Part
@@ -132,10 +134,14 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			return err
 		}
 		if q.Best {
-			if err := s.weighAge(ctx, tx, q.Text, hits); err != nil {
+			if err := s.weighAge(ctx, tx, hits); err != nil {
 				return err
 			}
 			hits = hits[min(q.Offset, len(hits)):min(q.Offset+q.Limit, len(hits))]
+		}
+		other, err := db.OtherForms(ctx, tx, "message_search", q.Text, hits)
+		if err != nil {
+			return err
 		}
 		for _, h := range hits {
 			m, err := getMessage(ctx, tx, h.RowID)
@@ -146,7 +152,7 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) ([]SearchResult, erro
 			if err != nil {
 				return err
 			}
-			out = append(out, SearchResult{Message: m, Match: h.Match, Snippet: parts})
+			out = append(out, SearchResult{Message: m, Match: h.Match, OtherForm: other[h.RowID], Snippet: parts})
 		}
 		return nil
 	})
@@ -167,15 +173,11 @@ const (
 
 // weighAge puts the hits of each level in order by how well they fit and how
 // new they are.
-func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, text string, hits []search.Hit) error {
-	level, err := db.Levels(ctx, tx, "message_search", text, hits)
-	if err != nil {
-		return err
-	}
+func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, hits []search.Hit) error {
 	ids := make([]int64, len(hits))
 	best := map[int]float64{}
 	for i, h := range hits {
-		l := level[h.RowID]
+		l := db.Level(h.Match, h.Stem)
 		ids[i], best[l] = h.RowID, max(best[l], h.Score)
 	}
 	list, err := json.Marshal(ids)
@@ -209,10 +211,10 @@ func (s *Store) weighAge(ctx context.Context, tx *sql.Tx, text string, hits []se
 		if h.RowID == one {
 			return 1 + recency // as the best and newest of its level
 		}
-		return h.Score/best[level[h.RowID]] + bonus[h.RowID]
+		return h.Score/best[db.Level(h.Match, h.Stem)] + bonus[h.RowID]
 	}
 	slices.SortStableFunc(hits, func(a, b search.Hit) int {
-		return cmp.Or(cmp.Compare(level[a.RowID], level[b.RowID]), cmp.Compare(weight(b), weight(a)))
+		return cmp.Or(cmp.Compare(db.Level(a.Match, a.Stem), db.Level(b.Match, b.Stem)), cmp.Compare(weight(b), weight(a)))
 	})
 	return nil
 }

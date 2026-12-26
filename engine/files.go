@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
@@ -40,7 +41,13 @@ type File struct {
 	// Modified is when it was last changed before it was handed over, zero on
 	// the cards of before this was kept.
 	Modified time.Time `json:"modified,omitzero"`
-	File     FileState `json:"-"` // as it is now
+	// Width and Height are the size of what is in it as it was handed over, so
+	// that the card keeps room for its picture. 0 is not known. Plain says that
+	// it was opened and there is nothing to see of it.
+	Width  int       `json:"width,omitempty"`
+	Height int       `json:"height,omitempty"`
+	Plain  bool      `json:"plain,omitempty"`
+	File   FileState `json:"-"` // as it is now
 }
 
 // Artifacts lists the files a whale handed over.
@@ -53,39 +60,71 @@ func (e *Engine) SearchArtifacts(ctx context.Context, whaleID int64, query strin
 	return e.artifacts.Search(ctx, whaleID, query)
 }
 
-func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) error {
+// surveyTime is how long the whale waits for the files of one card to be
+// measured. What takes longer goes on the card without a size.
+const surveyTime = 5 * time.Second
+
+// Present shows files on a card. The web pages among them are opened first, all
+// within pagesTime, and whatever comes of that the card is there.
+func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) ([]tools.PageLook, error) {
+	limited, cancel := context.WithTimeout(ctx, pagesTime)
+	defer cancel()
 	at, err := b.e.locate(ctx, c, "present")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files := make([]File, len(d.Paths))
 	for i, path := range d.Paths {
 		info, err := os.Stat(path)
 		if err != nil {
-			return refuse("There is no file %s that can be read. Nothing was shown. Check the paths and call it again.", path)
+			return nil, refuse("There is no file %s that can be read. Nothing was shown. Check the paths and call it again.", path)
 		}
 		if !info.Mode().IsRegular() {
-			return refuse("%s is not a file. Nothing was shown. Give the files themselves.", path)
+			return nil, refuse("%s is not a file. Nothing was shown. Give the files themselves.", path)
 		}
 		switch task.Hollow(path, info.Size()) {
 		case task.ReasonEmpty:
-			return refuse("%s is empty. Nothing was shown. Make the file again and look at it before you call this.", path)
+			return nil, refuse("%s is empty. Nothing was shown. Make the file again and look at it before you call this.", path)
 		case task.ReasonMismatch:
-			return refuse("%s is not a real %s file, going by what is in it. Nothing was shown. Make the file again, or give it the extension it should have.", path, filepath.Ext(path))
+			return nil, refuse("%s is not a real %s file, going by what is in it. Nothing was shown. Make the file again, or give it the extension it should have.", path, filepath.Ext(path))
 		case task.ReasonUnreadable:
-			return refuse("%s cannot be read. Nothing was shown. Check the file and call it again.", path)
+			return nil, refuse("%s cannot be read. Nothing was shown. Check the file and call it again.", path)
 		}
 		files[i] = File{Path: path, Name: filepath.Base(path), Type: cmp.Or(mime.TypeByExtension(filepath.Ext(path)), "application/octet-stream"), Size: info.Size(), TaskID: at.task, Modified: info.ModTime()}
 	}
+	if survey := b.e.cfg.Survey; survey != nil {
+		ctx, cancel := context.WithTimeout(limited, surveyTime)
+		defer cancel()
+		for i := range files {
+			f := &files[i]
+			var shows bool
+			f.Width, f.Height, shows = survey(ctx, f.Path)
+			f.Plain = !shows
+		}
+	}
+	var pages []tools.PageLook
+	for _, f := range files {
+		if !page.Is(f.Path) {
+			continue
+		}
+		l, err := b.e.see(limited, c.WhaleID, f.Path)
+		if err != nil {
+			return nil, err
+		}
+		pages = append(pages, pageForWhale(f.Path, l))
+	}
+	if err := b.e.stillOpen(); err != nil {
+		return nil, err
+	}
 	data, err := json.Marshal(files)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	main, err := b.e.conversation(c.WhaleID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return main.call(ctx, func() error {
+	return pages, main.call(ctx, func() error {
 		id, ok := main.add(whale.NewMessage{Kind: whale.KindFile, Body: d.Note, Data: data})
 		if !ok {
 			return errors.New("engine: the card of the files could not be saved")

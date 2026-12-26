@@ -6,9 +6,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
@@ -98,6 +100,7 @@ Do not bother the user
 
 Before anything with consequences
 - Deleting or overwriting what you did not make, sending, posting, paying, installing, changing settings, anything others will see or that is hard to take back: first say exactly what you will do and to what, and wait for a yes.
+- The exception: files the user wants gone go to the Trash without asking again, as they can be put back. Load trash_put for that, and never use rm on the user's files.
 - A yes covers that one action, not the next one like it. No answer is not a yes.
 - On a no, or when the user stops you, stop. Do not look for another way to the same end.
 
@@ -177,9 +180,15 @@ type Note struct {
 	You string
 	// News is what came of things the whale set going, a text for each.
 	News []string
+	// Now is the time of the message. It goes with the news, which the user may
+	// answer with "in half an hour".
+	Now time.Time
 	// Changes are memories changed by others, or in a long task of its own,
 	// since the whale last looked.
 	Changes []memory.Change
+	// Pointed are the folders and large files that come with the message by
+	// their paths.
+	Pointed []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -235,7 +244,7 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 	}
 	if len(n.News) > 0 {
-		add("Since your last turn. The user has seen all of this in the chat, so do not repeat it unless it helps:\n%s", strings.Join(n.News, "\n"))
+		add("Since your last turn. It is %s now. The user has seen all of this in the chat, so do not repeat it unless it helps:\n%s", when(n.Now), strings.Join(n.News, "\n"))
 	}
 	if len(n.Changes) > 0 {
 		var b strings.Builder
@@ -247,6 +256,22 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		for _, c := range list {
 			b.WriteString("\n- " + changeText(c, n.WhaleID))
+		}
+		add("%s", b.String())
+	}
+	if len(n.Pointed) > 0 {
+		var b strings.Builder
+		b.WriteString("The user attached these to the message below. They were not uploaded. They are on this computer, so read them where they are:")
+		folder := false
+		for _, a := range n.Pointed {
+			what := "file"
+			if a.MIME == FolderMIME {
+				what, folder = "folder", true
+			}
+			fmt.Fprintf(&b, "\n- %s: %s", what, pathText(a.Path))
+		}
+		if folder {
+			b.WriteString("\nA folder that is attached is there to be read. That does not let you write to it: before you change anything in one that is not open to you yet, call folder_request.")
 		}
 		add("%s", b.String())
 	}
@@ -380,6 +405,29 @@ func taskNews(o Outcome) string {
 	return fmt.Sprintf("- Your long task #%d, %q, %s. What came of it:\n%s", o.TaskID, oneLine(o.Title), how, quoted(OutcomeText(o)))
 }
 
+// remindedText tells the whale what a routine told the user itself: a reminder,
+// or that no files came in time.
+func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string {
+	at := r.DueAt.In(loc).Format("Mon 2006-01-02 15:04")
+	from := fmt.Sprintf("routine #%d, %q", def.ID, oneLine(def.Title))
+	if r.Trigger == routine.TriggerNothing {
+		return fmt.Sprintf("- %s: the app told the user that no new file had come to %s by then. That was %s, and it is over. It was to do this once a file came:\n%s",
+			at, pathText(def.Trigger.Watch.Path), from, quoted(cut(def.Prompt, openText)))
+	}
+	late := ""
+	if r.Trigger == routine.TriggerCatchUp {
+		late = " That came late, once the app was open and the computer awake again."
+		if r.Missed > 0 {
+			late += fmt.Sprintf(" Times before it that were missed as well: %d.", r.Missed)
+		}
+	}
+	often := "It was for one time and is over."
+	if def.Trigger.At.IsZero() {
+		often = "It repeats, and only its last time is told here."
+	}
+	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
+}
+
 // OutcomeText says how a long task ended.
 func OutcomeText(o Outcome) string {
 	said := cmp.Or(o.Summary, "it did not say what came of it.")
@@ -446,7 +494,7 @@ func problemText(p Problem) string {
 	text, ok := map[Problem]string{
 		NotInstalled: "DeepSeek Harness is not installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
 		Broken: "DeepSeek Harness does not start", SignedOut: "the user has to sign in first", OutOfCredit: "the account is out of credit",
-		Offline: "there was no network", NoMemory: "its memory could not be reached", ModelError: "the model failed",
+		Offline: "there was no network", NoMemory: "its memory could not be reached", NoKit: "some of its tools could not be reached", ModelError: "the model failed",
 		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",
 		LogUploaded: "the app shut DeepSeek Harness down, and has to be opened again", WhaleBroken: "its tools were not connected",
 		NoWebSearch: "this account has no web search", SkillMissing: "some skills were missing", ConnectorMissing: "some connectors were missing",
@@ -493,7 +541,7 @@ func noAnswerText(h Handoff) string {
 	case HandoffNoWhale:
 		return "it was not there any more"
 	case HandoffTurnedAway:
-		return "the user stopped it, and it takes nothing on until they speak to it"
+		return "the user had stopped that whale, and a stopped whale takes nothing on until the user speaks to it"
 	case HandoffNothingSaid:
 		return "it finished without saying anything"
 	case HandoffDeleted:
@@ -575,6 +623,14 @@ func ApprovedLateText(tool, args string) string {
 
 func quoted(s string) string {
 	return "> " + strings.ReplaceAll(strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n"), "\n", "\n> ")
+}
+
+// pathText is a path as it is, or in quotes when it would not stay on a line.
+func pathText(path string) string {
+	if strings.ContainsFunc(path, unicode.IsControl) {
+		return strconv.Quote(path)
+	}
+	return path
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

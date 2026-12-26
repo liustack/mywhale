@@ -60,8 +60,14 @@ type Backend interface {
 	// and not before.
 	DraftSkill(ctx context.Context, c Caller, d SkillDraft) error
 
-	Present(ctx context.Context, c Caller, d Delivery) error
+	// Present gives what the app saw of the web pages among the files.
+	Present(ctx context.Context, c Caller, d Delivery) ([]PageLook, error)
+	// CheckPage opens a web page and says what came of it.
+	CheckPage(ctx context.Context, c Caller, path string) (PageLook, error)
 	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
+	// Trash moves files and folders to the Trash, and says of each whether it was,
+	// in the order they came.
+	Trash(ctx context.Context, c Caller, paths []string) ([]Trashed, error)
 }
 
 // Arguments gives the arguments of the call a Backend is serving, as they came.
@@ -103,6 +109,8 @@ type SkillFile struct {
 // MemoryQuery is a search of memories.
 type MemoryQuery struct {
 	Query string
+	// Also are other ways of saying it, each searched as well.
+	Also  []string
 	Limit int
 }
 
@@ -120,16 +128,29 @@ type Memory struct {
 // FoundMemory is a result of a search.
 type FoundMemory struct {
 	Memory
-	Loose bool // it does not have all the words searched for
+	Fit Fit
 }
+
+// Fit is how a result fits the words searched for.
+type Fit int
+
+const (
+	AsTyped   Fit = iota // it has all of them
+	OtherForm            // it has all, but one or more only in another form
+	ByAlias              // it has all of them, but only in its other names
+	SomeWords            // it does not have all of them
+)
 
 // Kinds of memory.
 var Kinds = []string{"fact", "agreement", "correction"}
 
 // MemoryDraft is a memory a whale asks to write.
 type MemoryDraft struct {
-	Kind       string
-	Content    string
+	Kind    string
+	Content string
+	// Aliases are other ways the user may refer to what the memory is about,
+	// so that a later search in different words still finds it.
+	Aliases    []string
 	Quote      string // what the model claims the user said, may be empty
 	AboutUser  bool
 	Resident   *bool // nil to be as the one it replaces
@@ -163,6 +184,7 @@ type MemoryResult struct {
 // HistoryQuery is a full text search of what was said.
 type HistoryQuery struct {
 	Query  string
+	Also   []string  // other ways of saying it, each searched as well
 	From   time.Time // start of the first day, zero for no bound
 	Before time.Time // start of the day after the last one, zero for no bound
 	Limit  int
@@ -198,9 +220,9 @@ func (p Passage) Has(id int64) bool {
 // Line is a message of a Passage.
 type Line struct {
 	Message
-	Hit   bool // it is a result, and not only said around one
-	Loose bool // a result that does not have all the words searched for
-	Part  bool // Text of a result is the part of a long message that matches
+	Hit  bool // it is a result, and not only said around one
+	Fit  Fit  // of a result
+	Part bool // Text of a result is the part of a long message that matches
 }
 
 // NewTask is a long task to start.
@@ -252,12 +274,16 @@ type Trigger struct {
 	At      time.Time // once
 	Folder  string    // when files in it change
 	Pattern string    // file names in Folder, empty for any
+	Once    bool      // stop with the first files in Folder
+	Until   time.Time // wait no longer than this for files in Folder, zero for no end
 }
 
-// RoutineSpec is what a routine is made of.
+// RoutineSpec is what a routine is made of. Exactly one of Prompt and Remind is
+// set.
 type RoutineSpec struct {
 	Title      string
 	Prompt     string // what the whale is told when it fires
+	Remind     string // what the user is told when it fires, with no model run
 	Trigger    Trigger
 	Timezone   string        // IANA name, empty for the user's
 	TokenLimit int64         // per run, 0 for no limit of its own
@@ -268,8 +294,9 @@ type RoutineSpec struct {
 type Routine struct {
 	ID int64
 	RoutineSpec
-	Paused bool
-	Next   time.Time // zero when nothing is scheduled
+	Paused   bool
+	Finished bool      // paused as it did what it was for
+	Next     time.Time // zero when nothing is scheduled
 }
 
 // RoutineChange changes the fields that are not nil.
@@ -278,6 +305,7 @@ type RoutineChange struct {
 	Paused     *bool
 	Title      *string
 	Prompt     *string
+	Remind     *string
 	Trigger    *Trigger
 	Timezone   *string
 	TokenLimit *int64
@@ -322,6 +350,27 @@ type Self struct {
 type Delivery struct {
 	Paths []string
 	Note  string
+}
+
+// PageLook is what the app saw of a web page.
+type PageLook struct {
+	Path string
+	// Unseen is why it was not seen, a sentence for the whale. The rest is empty
+	// then, and nothing is known of the page.
+	Unseen  string
+	Errors  []PageError
+	Network []string // addresses it wanted and did not get
+	Missing []string // files it asked for and did not get
+	Blank   bool     // the picture is of one colour
+	Beside  bool     // it uses files that lie next to it
+	Picture []byte
+}
+
+// PageError is an error that a page did not catch.
+type PageError struct {
+	File string // relative to the folder of the page, may be empty
+	Line int    // 0 is not known
+	Text string
 }
 
 // FolderRequest asks the user to open a folder. That is for all whales, as dsh

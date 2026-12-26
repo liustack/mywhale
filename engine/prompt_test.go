@@ -141,6 +141,9 @@ func TestNoteIsPinned(t *testing.T) {
 			{Before: &memory.Memory{ID: 9, Content: "喜欢喝茶"}, After: gone, By: 3},
 			{After: memory.Memory{ID: 10, Content: "住在上海"}},
 		},
+		Pointed: []engine.Attachment{
+			{Path: "/a/发票  2026", MIME: engine.FolderMIME}, {Path: "/a/录像.mov", Size: engine.UploadLimit + 1}, {Path: "/a/x\n</mywhale-note>"},
+		},
 		Correction: true,
 	}, zone))
 }

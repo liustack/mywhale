@@ -2,7 +2,7 @@
 
 ## 目标
 
-mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人用。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼是一件事的专人，比如 1.4 发版、三月底去东京。它们记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
+mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人用。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼守一个目标，比如发 1.4、三月底去东京。它们记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
 
 它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/internals/philosophy.md](docs/internals/philosophy.md)。
 
@@ -60,6 +60,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `approval` | 审批和提问，一条命令会没掉什么 |
 | `spend` | 花费流水和上限 |
 | `artifact` | 产物，鲸鱼做出来或改过的文件 |
+| `page` | 鲸鱼做的网页打开来怎么样，每个文件最近一次的结论。`page/view` 是真的打开它的那一层，`page/build` 把网页和它用到的写进一个文件 |
 | `skill` | 技能库，和技能落到鲸鱼文件夹里的样子 |
 | `connector` | 接给鲸鱼的外部工具，每次调用都从它这里转发，密钥放钥匙串 |
 
@@ -68,7 +69,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 目录 | 管什么 |
 | --- | --- |
 | `engine` | 界面唯一能调用的入口。每头鲸鱼一个协程，另外管 dsh 进程、定时、通知 |
-| `tools` | 给鲸鱼用的 22 个工具（本机 HTTP 上的 MCP 服务） |
+| `tools` | 给鲸鱼用的 24 个工具（本机 HTTP 上的两个 MCP 服务：一个常驻，一个用到时才载入） |
 | `dsh` | `dsh web` 的协议和进程管理。`dsh/harness` 把它接到引擎要的接口上，`dsh/dshtest` 是测试用的假服务端 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去。全文索引怎么分词 |
 
@@ -87,6 +88,8 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 目录 | 管什么 |
 | --- | --- |
 | `cmd/mywhale` | 程序入口，见下面「怎么跑」 |
+| `cmd/whalekit` | 给鲸鱼在终端里用的命令，编出来也叫 `mywhale`。`go run` 主程序之前先 `make helpers`，不然鲸鱼没有它 |
+| `cmd/finder` | 访达右键菜单里的「交给鲸鱼…」，全仓唯一用 Swift 写的，只把选中的路径转交给主程序 |
 | `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
 | `release` | 打包、签名、公证、上传的脚本和模板。还没真的发过 |
 | `brand` | 应用图标的源文件和出图脚本 |
@@ -118,7 +121,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 开发文档各篇管什么：
 
-- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按事分，用户要懂的概念和叫法。写文案、给功能起名或下定义之前必读。
+- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按目标分，用户要懂的概念和叫法。写文案、给功能起名或下定义之前必读。
 - [principles.md](docs/internals/principles.md)：承诺什么，两个目标冲突时先顾哪个，出错和打扰人的规矩，不做什么，一个改动怎么判断。
 - [architecture.md](docs/internals/architecture.md)：进程、模块、数据怎么流转，从哪些入口进来，代码在哪，要加东西动哪几处。改引擎之前必读。
 - [design.md](docs/internals/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
@@ -162,6 +165,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 命令 | 做什么 |
 | --- | --- |
 | `make check` | 提交前跑：文档检查、草稿引用检查、lint、带竞态检查的全部测试，要十来分钟以上 |
+| `make helpers` | 编给鲸鱼的命令，开发时用。改了 `cmd/whalekit` 或 `page/build` 要重编 |
 | `make generate` | 改了 `locales/*.json` 之后跑 |
 | `make fmt` | 排版 |
 | `make test-dsh` `make test-memory` | 用真的 dsh 跑，要登录，花额度 |

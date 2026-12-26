@@ -78,6 +78,10 @@ func onStage(mode string) int {
 		data: data, harness: func(folder) engine.Harness { return demo.New() }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log: func(err error) { fmt.Println("log:", err) }, open: func(string) error { return nil },
 	}
+	if mode == "link" {
+		onLink(d)
+		return run(d, p, time.Minute)
+	}
 	mygo.App.WhenReady(func() {
 		go func() {
 			for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
@@ -100,7 +104,7 @@ func onStage(mode string) int {
 // 老数据更新得久：窗口先出来说一声，更新好了还是这个窗口。更新到一半说退出，做完再退。
 // 没更新成就退出，数据还是原来的，这时窗口里不能还说在更新。
 func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
-	const last = "engine/0010-alone"
+	const last = "engine/0011-trash"
 	old := slices.DeleteFunc(slices.Clone(engine.Migrations), func(m db.Migration) bool { return m.ID == last })
 	all := len(engine.Migrations)
 	for mode, want := range map[string]struct {
@@ -118,8 +122,8 @@ func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mode == "broken" { // last 要加的列已经有了
-				if _, err := d.Exec(`ALTER TABLE engine_whale ADD COLUMN alone INTEGER`); err != nil {
+			if mode == "broken" { // last 要建的表已经有了
+				if _, err := d.Exec(`CREATE TABLE engine_trash (id INTEGER)`); err != nil {
 					t.Fatal(err)
 				}
 			}

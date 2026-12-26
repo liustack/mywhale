@@ -6,10 +6,12 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v1.0.0-beta.15
-	github.com/liustack/sqlite v0.19.0
+	github.com/evanw/esbuild v0.28.2
+	github.com/liustack/sqlite v0.20.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/zalando/go-keyring v0.2.9
+	golang.org/x/net v0.59.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.43.0
 	mvdan.cc/sh/v3 v3.15.0

@@ -1315,6 +1315,24 @@ func (msgs Messages) MenuConnectors() string {
 	return Catalog.Format(msgs.locale, "menuConnectors", nil)
 }
 
+// MenuAcknowledgements says "Acknowledgements"
+// in the language the app shows.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func MenuAcknowledgements() string {
+	return Catalog.Say("menuAcknowledgements", nil)
+}
+
+// MenuAcknowledgements says "Acknowledgements"
+// in the language of msgs.
+//
+// Item of the Help menu. Opens the list of the software by others that is
+// in the app, with their licenses. The word Apple uses.
+func (msgs Messages) MenuAcknowledgements() string {
+	return Catalog.Format(msgs.locale, "menuAcknowledgements", nil)
+}
+
 // MenuNewWhale says "New Whale"
 // in the language the app shows.
 //
@@ -2015,7 +2033,7 @@ func (msgs Messages) WindowDropRefused(count int) string {
 	return Catalog.Format(msgs.locale, "windowDropRefused", map[string]any{"count": count})
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language the app shows.
 //
 // Below that title.
@@ -2023,12 +2041,82 @@ func WindowDropRefusedDetail() string {
 	return Catalog.Say("windowDropRefusedDetail", nil)
 }
 
-// WindowDropRefusedDetail says "Folders, and files that can’t be read, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
 // in the language of msgs.
 //
 // Below that title.
 func (msgs Messages) WindowDropRefusedDetail() string {
 	return Catalog.Format(msgs.locale, "windowDropRefusedDetail", nil)
+}
+
+// LinkRefused says "Nothing was added"
+// in the language the app shows.
+//
+// Title of the message shown when files sent from Finder’s menu, or by a
+// mywhale:// link, are not put into the message box. One of the
+// linkRefused… lines is below it.
+func LinkRefused() string {
+	return Catalog.Say("linkRefused", nil)
+}
+
+// LinkRefused says "Nothing was added"
+// in the language of msgs.
+//
+// Title of the message shown when files sent from Finder’s menu, or by a
+// mywhale:// link, are not put into the message box. One of the
+// linkRefused… lines is below it.
+func (msgs Messages) LinkRefused() string {
+	return Catalog.Format(msgs.locale, "linkRefused", nil)
+}
+
+// LinkRefusedMany says "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder."
+// in the language the app shows.
+//
+// Below “Nothing was added”.
+func LinkRefusedMany(count int) string {
+	return Catalog.Say("linkRefusedMany", map[string]any{"count": count})
+}
+
+// LinkRefusedMany says "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder."
+// in the language of msgs.
+//
+// Below “Nothing was added”.
+func (msgs Messages) LinkRefusedMany(count int) string {
+	return Catalog.Format(msgs.locale, "linkRefusedMany", map[string]any{"count": count})
+}
+
+// LinkRefusedGone says "Some of the items are no longer there."
+// in the language the app shows.
+//
+// Below “Nothing was added”.
+func LinkRefusedGone() string {
+	return Catalog.Say("linkRefusedGone", nil)
+}
+
+// LinkRefusedGone says "Some of the items are no longer there."
+// in the language of msgs.
+//
+// Below “Nothing was added”.
+func (msgs Messages) LinkRefusedGone() string {
+	return Catalog.Format(msgs.locale, "linkRefusedGone", nil)
+}
+
+// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// in the language the app shows.
+//
+// Below “Nothing was added”. Some other app or a web page made the
+// link.
+func LinkRefusedStrange() string {
+	return Catalog.Say("linkRefusedStrange", nil)
+}
+
+// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// in the language of msgs.
+//
+// Below “Nothing was added”. Some other app or a web page made the
+// link.
+func (msgs Messages) LinkRefusedStrange() string {
+	return Catalog.Format(msgs.locale, "linkRefusedStrange", nil)
 }
 
 // WindowDeleting says "Deleting “{name}”"
@@ -2669,6 +2757,122 @@ func HandNone() string {
 // Beside a row that has nothing in it.
 func (msgs Messages) HandNone() string {
 	return Catalog.Format(msgs.locale, "handNone", nil)
+}
+
+// PermissionTitle says "Changing files"
+// in the language the app shows.
+//
+// Row in the panel on the right, with a menu that says which files the
+// whale may change.
+func PermissionTitle() string {
+	return Catalog.Say("permissionTitle", nil)
+}
+
+// PermissionTitle says "Changing files"
+// in the language of msgs.
+//
+// Row in the panel on the right, with a menu that says which files the
+// whale may change.
+func (msgs Messages) PermissionTitle() string {
+	return Catalog.Format(msgs.locale, "permissionTitle", nil)
+}
+
+// PermissionRead says "Read only"
+// in the language the app shows.
+//
+// Choice of Changing files.
+func PermissionRead() string {
+	return Catalog.Say("permissionRead", nil)
+}
+
+// PermissionRead says "Read only"
+// in the language of msgs.
+//
+// Choice of Changing files.
+func (msgs Messages) PermissionRead() string {
+	return Catalog.Format(msgs.locale, "permissionRead", nil)
+}
+
+// PermissionReadDetail says "Asks you before it changes any file"
+// in the language the app shows.
+//
+// Under Read only, in the menu.
+func PermissionReadDetail() string {
+	return Catalog.Say("permissionReadDetail", nil)
+}
+
+// PermissionReadDetail says "Asks you before it changes any file"
+// in the language of msgs.
+//
+// Under Read only, in the menu.
+func (msgs Messages) PermissionReadDetail() string {
+	return Catalog.Format(msgs.locale, "permissionReadDetail", nil)
+}
+
+// PermissionOwn says "Own folders"
+// in the language the app shows.
+//
+// Choice of Changing files, and what a new whale has.
+func PermissionOwn() string {
+	return Catalog.Say("permissionOwn", nil)
+}
+
+// PermissionOwn says "Own folders"
+// in the language of msgs.
+//
+// Choice of Changing files, and what a new whale has.
+func (msgs Messages) PermissionOwn() string {
+	return Catalog.Format(msgs.locale, "permissionOwn", nil)
+}
+
+// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// in the language the app shows.
+//
+// Under Own folders, in the menu. The ones you added are those in Settings,
+// Folders.
+func PermissionOwnDetail() string {
+	return Catalog.Say("permissionOwnDetail", nil)
+}
+
+// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// in the language of msgs.
+//
+// Under Own folders, in the menu. The ones you added are those in Settings,
+// Folders.
+func (msgs Messages) PermissionOwnDetail() string {
+	return Catalog.Format(msgs.locale, "permissionOwnDetail", nil)
+}
+
+// PermissionAnywhere says "Anywhere"
+// in the language the app shows.
+//
+// Choice of Changing files.
+func PermissionAnywhere() string {
+	return Catalog.Say("permissionAnywhere", nil)
+}
+
+// PermissionAnywhere says "Anywhere"
+// in the language of msgs.
+//
+// Choice of Changing files.
+func (msgs Messages) PermissionAnywhere() string {
+	return Catalog.Format(msgs.locale, "permissionAnywhere", nil)
+}
+
+// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// in the language the app shows.
+//
+// Under Anywhere, in the menu.
+func PermissionAnywhereDetail() string {
+	return Catalog.Say("permissionAnywhereDetail", nil)
+}
+
+// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// in the language of msgs.
+//
+// Under Anywhere, in the menu.
+func (msgs Messages) PermissionAnywhereDetail() string {
+	return Catalog.Format(msgs.locale, "permissionAnywhereDetail", nil)
 }
 
 // HandCountMemories says "{count, plural, one {#} other {#}}"
@@ -4035,6 +4239,76 @@ func GeneralAutoUpdate() string {
 // Switch on the General page.
 func (msgs Messages) GeneralAutoUpdate() string {
 	return Catalog.Format(msgs.locale, "generalAutoUpdate", nil)
+}
+
+// FinderTitle says "Finder’s shortcut menu"
+// in the language the app shows.
+//
+// Switch on the General page, for the item “Give to a Whale…” that
+// the app adds to the menu Finder shows on a right-click.
+func FinderTitle() string {
+	return Catalog.Say("finderTitle", nil)
+}
+
+// FinderTitle says "Finder’s shortcut menu"
+// in the language of msgs.
+//
+// Switch on the General page, for the item “Give to a Whale…” that
+// the app adds to the menu Finder shows on a right-click.
+func (msgs Messages) FinderTitle() string {
+	return Catalog.Format(msgs.locale, "finderTitle", nil)
+}
+
+// FinderDetail says "Right-click files and choose “Give to a Whale…”"
+// in the language the app shows.
+//
+// Below that switch. The name of the item is the one in
+// cmd/finder/en.lproj/Localizable.strings.
+func FinderDetail() string {
+	return Catalog.Say("finderDetail", nil)
+}
+
+// FinderDetail says "Right-click files and choose “Give to a Whale…”"
+// in the language of msgs.
+//
+// Below that switch. The name of the item is the one in
+// cmd/finder/en.lproj/Localizable.strings.
+func (msgs Messages) FinderDetail() string {
+	return Catalog.Format(msgs.locale, "finderDetail", nil)
+}
+
+// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// in the language the app shows.
+//
+// Below “Finder’s shortcut menu” when macOS didn’t let the app turn
+// it on. A button that opens System Settings is beside it.
+func FinderOff() string {
+	return Catalog.Say("finderOff", nil)
+}
+
+// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// in the language of msgs.
+//
+// Below “Finder’s shortcut menu” when macOS didn’t let the app turn
+// it on. A button that opens System Settings is beside it.
+func (msgs Messages) FinderOff() string {
+	return Catalog.Format(msgs.locale, "finderOff", nil)
+}
+
+// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// in the language the app shows.
+//
+// As finderOff, when macOS didn’t let the app turn it off.
+func FinderStillOn() string {
+	return Catalog.Say("finderStillOn", nil)
+}
+
+// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// in the language of msgs.
+//
+// As finderOff, when macOS didn’t let the app turn it off.
+func (msgs Messages) FinderStillOn() string {
+	return Catalog.Format(msgs.locale, "finderStillOn", nil)
 }
 
 // NoticesHeading says "Notify Me When"
@@ -7041,7 +7315,7 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
-// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
 // in the language the app shows.
 //
 // Below the list of folders.
@@ -7049,7 +7323,7 @@ func FoldersDetail() string {
 	return Catalog.Say("foldersDetail", nil)
 }
 
-// FoldersDetail says "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first."
+// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
 // in the language of msgs.
 //
 // Below the list of folders.
@@ -9163,6 +9437,284 @@ func StepFolderDid(count int) string {
 // Sums up.
 func (msgs Messages) StepFolderDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFolderDid", map[string]any{"count": count})
+}
+
+// StepTrash says "Move to the Trash"
+// in the language the app shows.
+//
+// Files the user wants gone. The Trash of the Mac.
+func StepTrash() string {
+	return Catalog.Say("stepTrash", nil)
+}
+
+// StepTrash says "Move to the Trash"
+// in the language of msgs.
+//
+// Files the user wants gone. The Trash of the Mac.
+func (msgs Messages) StepTrash() string {
+	return Catalog.Format(msgs.locale, "stepTrash", nil)
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashNow(what string) string {
+	return Catalog.Say("stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashNow says "Moving {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashNow", map[string]any{"what": what})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepTrashDid(count int) string {
+	return Catalog.Say("stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashDid says "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepTrashDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepTrashDid", map[string]any{"count": count})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language the app shows.
+//
+// what is names of files.
+func StepTrashFailed(what string) string {
+	return Catalog.Say("stepTrashFailed", map[string]any{"what": what})
+}
+
+// StepTrashFailed says "Couldn’t move {what} to the Trash"
+// in the language of msgs.
+//
+// what is names of files.
+func (msgs Messages) StepTrashFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepTrashFailed", map[string]any{"what": what})
+}
+
+// StepPage says "Check a page"
+// in the language the app shows.
+//
+// A web page the whale made is opened behind the scenes to see whether it
+// works.
+func StepPage() string {
+	return Catalog.Say("stepPage", nil)
+}
+
+// StepPage says "Check a page"
+// in the language of msgs.
+//
+// A web page the whale made is opened behind the scenes to see whether it
+// works.
+func (msgs Messages) StepPage() string {
+	return Catalog.Format(msgs.locale, "stepPage", nil)
+}
+
+// StepPageNow says "Checking {what}"
+// in the language the app shows.
+//
+// what is the name of a web page the whale made.
+func StepPageNow(what string) string {
+	return Catalog.Say("stepPageNow", map[string]any{"what": what})
+}
+
+// StepPageNow says "Checking {what}"
+// in the language of msgs.
+//
+// what is the name of a web page the whale made.
+func (msgs Messages) StepPageNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageNow", map[string]any{"what": what})
+}
+
+// StepPageDid says "{count, plural, one {Checked a page} other {Checked pages # times}}"
+// in the language the app shows.
+//
+// Sums up. Web pages the whale made.
+func StepPageDid(count int) string {
+	return Catalog.Say("stepPageDid", map[string]any{"count": count})
+}
+
+// StepPageDid says "{count, plural, one {Checked a page} other {Checked pages # times}}"
+// in the language of msgs.
+//
+// Sums up. Web pages the whale made.
+func (msgs Messages) StepPageDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageDid", map[string]any{"count": count})
+}
+
+// StepReady says "See what’s ready to use"
+// in the language the app shows.
+//
+// The whale reads which small ready-made commands the app gives it. The
+// user need not know of them.
+func StepReady() string {
+	return Catalog.Say("stepReady", nil)
+}
+
+// StepReady says "See what’s ready to use"
+// in the language of msgs.
+//
+// The whale reads which small ready-made commands the app gives it. The
+// user need not know of them.
+func (msgs Messages) StepReady() string {
+	return Catalog.Format(msgs.locale, "stepReady", nil)
+}
+
+// StepReadyNow says "Seeing what’s ready to use {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepReadyNow(what string) string {
+	return Catalog.Say("stepReadyNow", map[string]any{"what": what})
+}
+
+// StepReadyNow says "Seeing what’s ready to use {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepReadyNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepReadyNow", map[string]any{"what": what})
+}
+
+// StepReadyDid says "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepReadyDid(count int) string {
+	return Catalog.Say("stepReadyDid", map[string]any{"count": count})
+}
+
+// StepReadyDid says "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepReadyDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepReadyDid", map[string]any{"count": count})
+}
+
+// StepPageGuide says "Read how to make a page"
+// in the language the app shows.
+//
+// The whale reads the app’s guide to making web pages.
+func StepPageGuide() string {
+	return Catalog.Say("stepPageGuide", nil)
+}
+
+// StepPageGuide says "Read how to make a page"
+// in the language of msgs.
+//
+// The whale reads the app’s guide to making web pages.
+func (msgs Messages) StepPageGuide() string {
+	return Catalog.Format(msgs.locale, "stepPageGuide", nil)
+}
+
+// StepPageGuideNow says "Reading how to make a page {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepPageGuideNow(what string) string {
+	return Catalog.Say("stepPageGuideNow", map[string]any{"what": what})
+}
+
+// StepPageGuideNow says "Reading how to make a page {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepPageGuideNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageGuideNow", map[string]any{"what": what})
+}
+
+// StepPageGuideDid says "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepPageGuideDid(count int) string {
+	return Catalog.Say("stepPageGuideDid", map[string]any{"count": count})
+}
+
+// StepPageGuideDid says "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepPageGuideDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageGuideDid", map[string]any{"count": count})
+}
+
+// StepPageBuild says "Put a page into one file"
+// in the language the app shows.
+//
+// A web page and everything it uses, such as pictures, are written into a
+// single file.
+func StepPageBuild() string {
+	return Catalog.Say("stepPageBuild", nil)
+}
+
+// StepPageBuild says "Put a page into one file"
+// in the language of msgs.
+//
+// A web page and everything it uses, such as pictures, are written into a
+// single file.
+func (msgs Messages) StepPageBuild() string {
+	return Catalog.Format(msgs.locale, "stepPageBuild", nil)
+}
+
+// StepPageBuildNow says "Putting {what} into one file"
+// in the language the app shows.
+//
+// what is the name of the web page.
+func StepPageBuildNow(what string) string {
+	return Catalog.Say("stepPageBuildNow", map[string]any{"what": what})
+}
+
+// StepPageBuildNow says "Putting {what} into one file"
+// in the language of msgs.
+//
+// what is the name of the web page.
+func (msgs Messages) StepPageBuildNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildNow", map[string]any{"what": what})
+}
+
+// StepPageBuildDid says "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}"
+// in the language the app shows.
+//
+// Sums up. Each time it is a single page.
+func StepPageBuildDid(count int) string {
+	return Catalog.Say("stepPageBuildDid", map[string]any{"count": count})
+}
+
+// StepPageBuildDid says "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}"
+// in the language of msgs.
+//
+// Sums up. Each time it is a single page.
+func (msgs Messages) StepPageBuildDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildDid", map[string]any{"count": count})
+}
+
+// StepPageBuildFailed says "Couldn’t put {what} into one file"
+// in the language the app shows.
+//
+// what is the name of the web page.
+func StepPageBuildFailed(what string) string {
+	return Catalog.Say("stepPageBuildFailed", map[string]any{"what": what})
+}
+
+// StepPageBuildFailed says "Couldn’t put {what} into one file"
+// in the language of msgs.
+//
+// what is the name of the web page.
+func (msgs Messages) StepPageBuildFailed(what string) string {
+	return Catalog.Format(msgs.locale, "stepPageBuildFailed", map[string]any{"what": what})
 }
 
 // StepSkill says "Open skill"
@@ -12243,6 +12795,62 @@ func (msgs Messages) TaskWhyLink() string {
 	return Catalog.Format(msgs.locale, "taskWhyLink", nil)
 }
 
+// TaskWhyPageErrors says "The page has problems when it’s opened"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: a web page the whale made that
+// has errors, or needs things it can’t get.
+func TaskWhyPageErrors() string {
+	return Catalog.Say("taskWhyPageErrors", nil)
+}
+
+// TaskWhyPageErrors says "The page has problems when it’s opened"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: a web page the whale made that
+// has errors, or needs things it can’t get.
+func (msgs Messages) TaskWhyPageErrors() string {
+	return Catalog.Format(msgs.locale, "taskWhyPageErrors", nil)
+}
+
+// TaskWhyPageNotSeen says "The app couldn’t open the page to check it"
+// in the language the app shows.
+//
+// Why a piece of proof did not check out: nobody knows whether this web
+// page works. It may.
+func TaskWhyPageNotSeen() string {
+	return Catalog.Say("taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyPageNotSeen says "The app couldn’t open the page to check it"
+// in the language of msgs.
+//
+// Why a piece of proof did not check out: nobody knows whether this web
+// page works. It may.
+func (msgs Messages) TaskWhyPageNotSeen() string {
+	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
+}
+
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func TaskWhyOwnCommand() string {
+	return Catalog.Say("taskWhyOwnCommand", nil)
+}
+
+// TaskWhyOwnCommand says "A command of the app’s own proves nothing"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: it is one of the small ready-made
+// commands the app gives whales. That it ran does not say the result is
+// good.
+func (msgs Messages) TaskWhyOwnCommand() string {
+	return Catalog.Format(msgs.locale, "taskWhyOwnCommand", nil)
+}
+
 // TaskNoResult says "It didn’t say how it went"
 // in the language the app shows.
 //
@@ -12663,6 +13271,76 @@ func (msgs Messages) RoutinePaused() string {
 	return Catalog.Format(msgs.locale, "routinePaused", nil)
 }
 
+// RoutineTurnedOn says "Turned on"
+// in the language the app shows.
+//
+// On the card of a routine that was turned off by itself, once the user
+// turned it on again. Its name follows.
+func RoutineTurnedOn() string {
+	return Catalog.Say("routineTurnedOn", nil)
+}
+
+// RoutineTurnedOn says "Turned on"
+// in the language of msgs.
+//
+// On the card of a routine that was turned off by itself, once the user
+// turned it on again. Its name follows.
+func (msgs Messages) RoutineTurnedOn() string {
+	return Catalog.Format(msgs.locale, "routineTurnedOn", nil)
+}
+
+// RoutineStopped says "“{title}” was turned off"
+// in the language the app shows.
+//
+// Title of the card of a routine that was turned off by itself because it
+// kept failing. Also a notification.
+func RoutineStopped(title string) string {
+	return Catalog.Say("routineStopped", map[string]any{"title": title})
+}
+
+// RoutineStopped says "“{title}” was turned off"
+// in the language of msgs.
+//
+// Title of the card of a routine that was turned off by itself because it
+// kept failing. Also a notification.
+func (msgs Messages) RoutineStopped(title string) string {
+	return Catalog.Format(msgs.locale, "routineStopped", map[string]any{"title": title})
+}
+
+// RoutineFailedSince says "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}"
+// in the language the app shows.
+//
+// On that card, below what went wrong the last time. when is a day and a
+// time.
+func RoutineFailedSince(count int, when string) string {
+	return Catalog.Say("routineFailedSince", map[string]any{"count": count, "when": when})
+}
+
+// RoutineFailedSince says "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}"
+// in the language of msgs.
+//
+// On that card, below what went wrong the last time. when is a day and a
+// time.
+func (msgs Messages) RoutineFailedSince(count int, when string) string {
+	return Catalog.Format(msgs.locale, "routineFailedSince", map[string]any{"count": count, "when": when})
+}
+
+// RoutineVisit says "Show Routine"
+// in the language the app shows.
+//
+// Button on that card. Opens the page of the routine.
+func RoutineVisit() string {
+	return Catalog.Say("routineVisit", nil)
+}
+
+// RoutineVisit says "Show Routine"
+// in the language of msgs.
+//
+// Button on that card. Opens the page of the routine.
+func (msgs Messages) RoutineVisit() string {
+	return Catalog.Format(msgs.locale, "routineVisit", nil)
+}
+
 // RoutineOnChange says "When a file changes"
 // in the language the app shows.
 //
@@ -12693,6 +13371,24 @@ func RoutineNever() string {
 // Value of that row, when it won’t run again.
 func (msgs Messages) RoutineNever() string {
 	return Catalog.Format(msgs.locale, "routineNever", nil)
+}
+
+// RoutineReminder says "Reminder"
+// in the language the app shows.
+//
+// What a routine is called that only tells the user something: heading over
+// its words, and label of the field.
+func RoutineReminder() string {
+	return Catalog.Say("routineReminder", nil)
+}
+
+// RoutineReminder says "Reminder"
+// in the language of msgs.
+//
+// What a routine is called that only tells the user something: heading over
+// its words, and label of the field.
+func (msgs Messages) RoutineReminder() string {
+	return Catalog.Format(msgs.locale, "routineReminder", nil)
 }
 
 // RoutineMost says "Limit per run"
@@ -12997,6 +13693,128 @@ func RoutineFormWhatHint() string {
 // Placeholder.
 func (msgs Messages) RoutineFormWhatHint() string {
 	return Catalog.Format(msgs.locale, "routineFormWhatHint", nil)
+}
+
+// RoutineFormKind says "Type"
+// in the language the app shows.
+//
+// Label of a field in the window for a routine: whether the whale does
+// something, or the user is only reminded.
+func RoutineFormKind() string {
+	return Catalog.Say("routineFormKind", nil)
+}
+
+// RoutineFormKind says "Type"
+// in the language of msgs.
+//
+// Label of a field in the window for a routine: whether the whale does
+// something, or the user is only reminded.
+func (msgs Messages) RoutineFormKind() string {
+	return Catalog.Format(msgs.locale, "routineFormKind", nil)
+}
+
+// RoutineFormWork says "Work"
+// in the language the app shows.
+//
+// One of the two types: the whale does something. The other is
+// routineReminder.
+func RoutineFormWork() string {
+	return Catalog.Say("routineFormWork", nil)
+}
+
+// RoutineFormWork says "Work"
+// in the language of msgs.
+//
+// One of the two types: the whale does something. The other is
+// routineReminder.
+func (msgs Messages) RoutineFormWork() string {
+	return Catalog.Format(msgs.locale, "routineFormWork", nil)
+}
+
+// RoutineFormRemind says "Remind of"
+// in the language the app shows.
+//
+// Label of the field for what a reminder says to the user.
+func RoutineFormRemind() string {
+	return Catalog.Say("routineFormRemind", nil)
+}
+
+// RoutineFormRemind says "Remind of"
+// in the language of msgs.
+//
+// Label of the field for what a reminder says to the user.
+func (msgs Messages) RoutineFormRemind() string {
+	return Catalog.Format(msgs.locale, "routineFormRemind", nil)
+}
+
+// RoutineFormSingle says "Just once"
+// in the language the app shows.
+//
+// Label of a switch, for a routine that watches a folder: it ends with the
+// first files.
+func RoutineFormSingle() string {
+	return Catalog.Say("routineFormSingle", nil)
+}
+
+// RoutineFormSingle says "Just once"
+// in the language of msgs.
+//
+// Label of a switch, for a routine that watches a folder: it ends with the
+// first files.
+func (msgs Messages) RoutineFormSingle() string {
+	return Catalog.Format(msgs.locale, "routineFormSingle", nil)
+}
+
+// RoutineFormLatest says "Wait"
+// in the language the app shows.
+//
+// Label of a field that comes with “Just once”. Its choices are
+// routineNoEnd and routineUntilThen.
+func RoutineFormLatest() string {
+	return Catalog.Say("routineFormLatest", nil)
+}
+
+// RoutineFormLatest says "Wait"
+// in the language of msgs.
+//
+// Label of a field that comes with “Just once”. Its choices are
+// routineNoEnd and routineUntilThen.
+func (msgs Messages) RoutineFormLatest() string {
+	return Catalog.Format(msgs.locale, "routineFormLatest", nil)
+}
+
+// RoutineNoEnd says "As long as it takes"
+// in the language the app shows.
+//
+// How long to wait for files: without an end.
+func RoutineNoEnd() string {
+	return Catalog.Say("routineNoEnd", nil)
+}
+
+// RoutineNoEnd says "As long as it takes"
+// in the language of msgs.
+//
+// How long to wait for files: without an end.
+func (msgs Messages) RoutineNoEnd() string {
+	return Catalog.Format(msgs.locale, "routineNoEnd", nil)
+}
+
+// RoutineUntilThen says "Until"
+// in the language the app shows.
+//
+// How long to wait for files: a day and a time follow in fields of their
+// own.
+func RoutineUntilThen() string {
+	return Catalog.Say("routineUntilThen", nil)
+}
+
+// RoutineUntilThen says "Until"
+// in the language of msgs.
+//
+// How long to wait for files: a day and a time follow in fields of their
+// own.
+func (msgs Messages) RoutineUntilThen() string {
+	return Catalog.Format(msgs.locale, "routineUntilThen", nil)
 }
 
 // RoutineFormWhen says "When"
@@ -13655,6 +14473,58 @@ func (msgs Messages) WhenFolderPattern(pattern string, folder string) string {
 	return Catalog.Format(msgs.locale, "whenFolderPattern", map[string]any{"pattern": pattern, "folder": folder})
 }
 
+// WhenFolderOnce says "{when}, just once"
+// in the language the app shows.
+//
+// When a routine runs that ends with the first files. when is “When a
+// file in … changes”.
+func WhenFolderOnce(when string) string {
+	return Catalog.Say("whenFolderOnce", map[string]any{"when": when})
+}
+
+// WhenFolderOnce says "{when}, just once"
+// in the language of msgs.
+//
+// When a routine runs that ends with the first files. when is “When a
+// file in … changes”.
+func (msgs Messages) WhenFolderOnce(when string) string {
+	return Catalog.Format(msgs.locale, "whenFolderOnce", map[string]any{"when": when})
+}
+
+// WhenFolderUntil says "{when}, just once, by {until}"
+// in the language the app shows.
+//
+// The same, with a time after which it isn’t waited for any more. until
+// is a date and a time.
+func WhenFolderUntil(when string, until string) string {
+	return Catalog.Say("whenFolderUntil", map[string]any{"when": when, "until": until})
+}
+
+// WhenFolderUntil says "{when}, just once, by {until}"
+// in the language of msgs.
+//
+// The same, with a time after which it isn’t waited for any more. until
+// is a date and a time.
+func (msgs Messages) WhenFolderUntil(when string, until string) string {
+	return Catalog.Format(msgs.locale, "whenFolderUntil", map[string]any{"when": when, "until": until})
+}
+
+// WhenReminder says "Reminder · {when}"
+// in the language the app shows.
+//
+// When a reminder comes. when is such as “Every day at 9:00 AM”.
+func WhenReminder(when string) string {
+	return Catalog.Say("whenReminder", map[string]any{"when": when})
+}
+
+// WhenReminder says "Reminder · {when}"
+// in the language of msgs.
+//
+// When a reminder comes. when is such as “Every day at 9:00 AM”.
+func (msgs Messages) WhenReminder(when string) string {
+	return Catalog.Format(msgs.locale, "whenReminder", map[string]any{"when": when})
+}
+
 // WhenRaw says "On the schedule “{text}”"
 // in the language the app shows.
 //
@@ -13815,6 +14685,38 @@ func (msgs Messages) RunOverlapped() string {
 	return Catalog.Format(msgs.locale, "runOverlapped", nil)
 }
 
+// RunReminded says "Reminded you"
+// in the language the app shows.
+//
+// State of a run of a reminder.
+func RunReminded() string {
+	return Catalog.Say("runReminded", nil)
+}
+
+// RunReminded says "Reminded you"
+// in the language of msgs.
+//
+// State of a run of a reminder.
+func (msgs Messages) RunReminded() string {
+	return Catalog.Format(msgs.locale, "runReminded", nil)
+}
+
+// RunNothingCame says "No file came in time"
+// in the language the app shows.
+//
+// State of a run, when a routine waited for a file until a time.
+func RunNothingCame() string {
+	return Catalog.Say("runNothingCame", nil)
+}
+
+// RunNothingCame says "No file came in time"
+// in the language of msgs.
+//
+// State of a run, when a routine waited for a file until a time.
+func (msgs Messages) RunNothingCame() string {
+	return Catalog.Format(msgs.locale, "runNothingCame", nil)
+}
+
 // RunExpiredCount says "{count, plural, one {Skipped because it was too late to run} other {Missed # times and skipped because it was too lat…"
 // in the language the app shows.
 //
@@ -13909,6 +14811,22 @@ func RunWhyChange() string {
 // Beside a run.
 func (msgs Messages) RunWhyChange() string {
 	return Catalog.Format(msgs.locale, "runWhyChange", nil)
+}
+
+// RunWhyResumed says "after it was turned on"
+// in the language the app shows.
+//
+// Beside a run that makes up for the failed ones.
+func RunWhyResumed() string {
+	return Catalog.Say("runWhyResumed", nil)
+}
+
+// RunWhyResumed says "after it was turned on"
+// in the language of msgs.
+//
+// Beside a run that makes up for the failed ones.
+func (msgs Messages) RunWhyResumed() string {
+	return Catalog.Format(msgs.locale, "runWhyResumed", nil)
 }
 
 // RunLineWaiting says "About to run"
@@ -14061,6 +14979,22 @@ func (msgs Messages) RunCardChange() string {
 	return Catalog.Format(msgs.locale, "runCardChange", nil)
 }
 
+// RunCardResumed says "Routine, run again after it was turned on"
+// in the language the app shows.
+//
+// Over the card of a run in the chat.
+func RunCardResumed() string {
+	return Catalog.Say("runCardResumed", nil)
+}
+
+// RunCardResumed says "Routine, run again after it was turned on"
+// in the language of msgs.
+//
+// Over the card of a run in the chat.
+func (msgs Messages) RunCardResumed() string {
+	return Catalog.Format(msgs.locale, "runCardResumed", nil)
+}
+
 // RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}"
 // in the language the app shows.
 //
@@ -14107,6 +15041,92 @@ func RunCardOverlapped(when string) string {
 // In the chat, behind the name of the routine. when is a day and a time.
 func (msgs Messages) RunCardOverlapped(when string) string {
 	return Catalog.Format(msgs.locale, "runCardOverlapped", map[string]any{"when": when})
+}
+
+// ReminderAt says "Reminder · {when}"
+// in the language the app shows.
+//
+// In the chat, under what the user wanted to be reminded of. when is a day
+// and a time.
+func ReminderAt(when string) string {
+	return Catalog.Say("reminderAt", map[string]any{"when": when})
+}
+
+// ReminderAt says "Reminder · {when}"
+// in the language of msgs.
+//
+// In the chat, under what the user wanted to be reminded of. when is a day
+// and a time.
+func (msgs Messages) ReminderAt(when string) string {
+	return Catalog.Format(msgs.locale, "reminderAt", map[string]any{"when": when})
+}
+
+// ReminderLate says "Late reminder · {when}"
+// in the language the app shows.
+//
+// The same, when mywhale was closed or the Mac asleep at that time.
+func ReminderLate(when string) string {
+	return Catalog.Say("reminderLate", map[string]any{"when": when})
+}
+
+// ReminderLate says "Late reminder · {when}"
+// in the language of msgs.
+//
+// The same, when mywhale was closed or the Mac asleep at that time.
+func (msgs Messages) ReminderLate(when string) string {
+	return Catalog.Format(msgs.locale, "reminderLate", map[string]any{"when": when})
+}
+
+// ReminderCaughtUp says "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once …"
+// in the language the app shows.
+//
+// The same, when a repeated one was missed several times. when is the last
+// of them.
+func ReminderCaughtUp(count int, when string) string {
+	return Catalog.Say("reminderCaughtUp", map[string]any{"count": count, "when": when})
+}
+
+// ReminderCaughtUp says "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once …"
+// in the language of msgs.
+//
+// The same, when a repeated one was missed several times. when is the last
+// of them.
+func (msgs Messages) ReminderCaughtUp(count int, when string) string {
+	return Catalog.Format(msgs.locale, "reminderCaughtUp", map[string]any{"count": count, "when": when})
+}
+
+// NothingCame says "Nothing new came to “{folder}”"
+// in the language the app shows.
+//
+// In the chat and in a notification: a routine waited for a file until a
+// time.
+func NothingCame(folder string) string {
+	return Catalog.Say("nothingCame", map[string]any{"folder": folder})
+}
+
+// NothingCame says "Nothing new came to “{folder}”"
+// in the language of msgs.
+//
+// In the chat and in a notification: a routine waited for a file until a
+// time.
+func (msgs Messages) NothingCame(folder string) string {
+	return Catalog.Format(msgs.locale, "nothingCame", map[string]any{"folder": folder})
+}
+
+// NothingCameBy says "Time is up for {title} · {when}"
+// in the language the app shows.
+//
+// Under that. title is the routine, when a day and a time.
+func NothingCameBy(title string, when string) string {
+	return Catalog.Say("nothingCameBy", map[string]any{"title": title, "when": when})
+}
+
+// NothingCameBy says "Time is up for {title} · {when}"
+// in the language of msgs.
+//
+// Under that. title is the routine, when a day and a time.
+func (msgs Messages) NothingCameBy(title string, when string) string {
+	return Catalog.Format(msgs.locale, "nothingCameBy", map[string]any{"title": title, "when": when})
 }
 
 // FilesHeading says "Artifacts"
@@ -14395,6 +15415,124 @@ func FilesPeekNamed(name string) string {
 // VoiceOver name of a file. Clicking it opens Quick Look.
 func (msgs Messages) FilesPeekNamed(name string) string {
 	return Catalog.Format(msgs.locale, "filesPeekNamed", map[string]any{"name": name})
+}
+
+// FilesBrowse says "Open in Browser"
+// in the language the app shows.
+//
+// Menu item and button: opens a web page a whale made in the default
+// browser
+func FilesBrowse() string {
+	return Catalog.Say("filesBrowse", nil)
+}
+
+// FilesBrowse says "Open in Browser"
+// in the language of msgs.
+//
+// Menu item and button: opens a web page a whale made in the default
+// browser
+func (msgs Messages) FilesBrowse() string {
+	return Catalog.Format(msgs.locale, "filesBrowse", nil)
+}
+
+// FilesReload says "Reload"
+// in the language the app shows.
+//
+// Menu item and button: loads the web page that is open once more
+func FilesReload() string {
+	return Catalog.Say("filesReload", nil)
+}
+
+// FilesReload says "Reload"
+// in the language of msgs.
+//
+// Menu item and button: loads the web page that is open once more
+func (msgs Messages) FilesReload() string {
+	return Catalog.Format(msgs.locale, "filesReload", nil)
+}
+
+// FilesLeads says "This page wants to open {place}"
+// in the language the app shows.
+//
+// Shown for a few seconds when the user pressed a link that leads out of a
+// page. A button to open it in the browser follows
+func FilesLeads(place string) string {
+	return Catalog.Say("filesLeads", map[string]any{"place": place})
+}
+
+// FilesLeads says "This page wants to open {place}"
+// in the language of msgs.
+//
+// Shown for a few seconds when the user pressed a link that leads out of a
+// page. A button to open it in the browser follows
+func (msgs Messages) FilesLeads(place string) string {
+	return Catalog.Format(msgs.locale, "filesLeads", map[string]any{"place": place})
+}
+
+// FilesPageFailed says "This page can’t be opened"
+// in the language the app shows.
+//
+// Shown over an open web page that crashed or never showed. A Reload button
+// follows
+func FilesPageFailed() string {
+	return Catalog.Say("filesPageFailed", nil)
+}
+
+// FilesPageFailed says "This page can’t be opened"
+// in the language of msgs.
+//
+// Shown over an open web page that crashed or never showed. A Reload button
+// follows
+func (msgs Messages) FilesPageFailed() string {
+	return Catalog.Format(msgs.locale, "filesPageFailed", nil)
+}
+
+// FilesPageStuck says "This page isn’t responding"
+// in the language the app shows.
+//
+// Shown over an open web page that hangs. A Reload button follows
+func FilesPageStuck() string {
+	return Catalog.Say("filesPageStuck", nil)
+}
+
+// FilesPageStuck says "This page isn’t responding"
+// in the language of msgs.
+//
+// Shown over an open web page that hangs. A Reload button follows
+func (msgs Messages) FilesPageStuck() string {
+	return Catalog.Format(msgs.locale, "filesPageStuck", nil)
+}
+
+// FilesSound says "Turn Sound On"
+// in the language the app shows.
+//
+// Button shown while an open web page plays a sound nobody hears yet
+func FilesSound() string {
+	return Catalog.Say("filesSound", nil)
+}
+
+// FilesSound says "Turn Sound On"
+// in the language of msgs.
+//
+// Button shown while an open web page plays a sound nobody hears yet
+func (msgs Messages) FilesSound() string {
+	return Catalog.Format(msgs.locale, "filesSound", nil)
+}
+
+// FilesMute says "Mute"
+// in the language the app shows.
+//
+// Button shown while an open web page can be heard
+func FilesMute() string {
+	return Catalog.Say("filesMute", nil)
+}
+
+// FilesMute says "Mute"
+// in the language of msgs.
+//
+// Button shown while an open web page can be heard
+func (msgs Messages) FilesMute() string {
+	return Catalog.Format(msgs.locale, "filesMute", nil)
 }
 
 // FilesRevealNamed says "Show {name} in Finder"
@@ -16327,6 +17465,38 @@ func (msgs Messages) HealthNoMemory() string {
 	return Catalog.Format(msgs.locale, "healthNoMemory", nil)
 }
 
+// HealthNoKitShort says "Some tools unavailable"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthNoKitShort() string {
+	return Catalog.Say("healthNoKitShort", nil)
+}
+
+// HealthNoKitShort says "Some tools unavailable"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthNoKitShort() string {
+	return Catalog.Format(msgs.locale, "healthNoKitShort", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language the app shows.
+//
+// Line over the message field.
+func HealthNoKit() string {
+	return Catalog.Say("healthNoKit", nil)
+}
+
+// HealthNoKit says "Some of its tools can’t be reached. What you write is kept and sent once they can."
+// in the language of msgs.
+//
+// Line over the message field.
+func (msgs Messages) HealthNoKit() string {
+	return Catalog.Format(msgs.locale, "healthNoKit", nil)
+}
+
 // HealthTooManyShort says "Has to wait"
 // in the language the app shows.
 //
@@ -17339,6 +18509,22 @@ func (msgs Messages) ProblemNoMemory() string {
 	return Catalog.Format(msgs.locale, "problemNoMemory", nil)
 }
 
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemNoKit() string {
+	return Catalog.Say("problemNoKit", nil)
+}
+
+// ProblemNoKit says "some of its tools can’t be reached"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemNoKit() string {
+	return Catalog.Format(msgs.locale, "problemNoKit", nil)
+}
+
 // ProblemModel says "the model failed"
 // in the language the app shows.
 //
@@ -17885,6 +19071,22 @@ func (msgs Messages) NotifyOverLimit(count int) string {
 	return Catalog.Format(msgs.locale, "notifyOverLimit", map[string]any{"count": count})
 }
 
+// NotifyReminder says "{count, plural, one {# reminder} other {# reminders}}"
+// in the language the app shows.
+//
+// Several of several whales.
+func NotifyReminder(count int) string {
+	return Catalog.Say("notifyReminder", map[string]any{"count": count})
+}
+
+// NotifyReminder says "{count, plural, one {# reminder} other {# reminders}}"
+// in the language of msgs.
+//
+// Several of several whales.
+func (msgs Messages) NotifyReminder(count int) string {
+	return Catalog.Format(msgs.locale, "notifyReminder", map[string]any{"count": count})
+}
+
 // ErrorNotReady says "mywhale isn’t ready yet. Try again in a moment."
 // in the language the app shows.
 //
@@ -18379,6 +19581,22 @@ func ErrorTrigger() string {
 // Saving a routine.
 func (msgs Messages) ErrorTrigger() string {
 	return Catalog.Format(msgs.locale, "errorTrigger", nil)
+}
+
+// ErrorReminder says "A reminder goes by time only."
+// in the language the app shows.
+//
+// Saving a reminder.
+func ErrorReminder() string {
+	return Catalog.Say("errorReminder", nil)
+}
+
+// ErrorReminder says "A reminder goes by time only."
+// in the language of msgs.
+//
+// Saving a reminder.
+func (msgs Messages) ErrorReminder() string {
+	return Catalog.Format(msgs.locale, "errorReminder", nil)
 }
 
 // ErrorCron says "This schedule can’t be read."
@@ -19551,7 +20769,7 @@ func (msgs Messages) OneThingFirstName() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
 }
 
-// OneThingAsk says "What should this whale take care of?"
+// OneThingAsk says "What’s on your mind?"
 // in the language the app shows.
 //
 // The large question on the empty page where a new whale starts
@@ -19559,7 +20777,7 @@ func OneThingAsk() string {
 	return Catalog.Say("oneThingAsk", nil)
 }
 
-// OneThingAsk says "What should this whale take care of?"
+// OneThingAsk says "What’s on your mind?"
 // in the language of msgs.
 //
 // The large question on the empty page where a new whale starts

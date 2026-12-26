@@ -1,4 +1,4 @@
-.PHONY: docs check-docs check-drafts test test-dsh test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts helpers test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
 
 # Lists the docs with what each is for and when to read it.
 docs:
@@ -11,6 +11,11 @@ check-docs:
 check-drafts:
 	@scripts/check-drafts.sh
 
+# The commands whales run (cmd/whalekit), where the application looks for them when
+# it is not packed. Run it again after a change of them.
+helpers:
+	CGO_ENABLED=0 go build -trimpath -o build/helpers/mywhale ./cmd/whalekit
+
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:
 	go test -race -timeout 30m ./...
@@ -20,6 +25,13 @@ test:
 test-dsh:
 	go vet -tags dsh ./dsh ./dsh/harness
 	scripts/logged.sh test-dsh go test -tags dsh -count=1 -p 1 -v -run '^TestReal' ./dsh ./dsh/harness
+
+# Opens pages for real, in windows nobody sees, and counts at a target on this
+# computer what gets out of them. Needs a display that is awake, takes three
+# minutes, and does not come to the front: it ends itself if it ever does.
+test-page:
+	go vet -tags page ./page/view
+	scripts/logged.sh test-page go test -tags page -count=1 -timeout 10m -v ./page/view
 
 # Whether a whale still knows 20 agreements after three compactions and a new
 # session. Before a release. As test-dsh, and takes a few minutes.
@@ -35,6 +47,7 @@ generate:
 lint:
 	go vet ./...
 	go vet -tags demo ./cmd/...
+	go vet -tags page ./page/...
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 fmt:

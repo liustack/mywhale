@@ -57,6 +57,11 @@ type Settings struct {
 	SetLanguage func(tag string)
 	// Updates 是主窗口的更新，管自动更新的开关。
 	Updates *updates.Desk
+	// Finder 是访达右键菜单里那一项此刻的样子，nil 就没有这一行。SetFinder 拨它，返回拨完是什么样。
+	// OpenFinder 带去系统设置里管它的那一页。
+	Finder     *ui.Signal[FinderMenu]
+	SetFinder  func(on bool) FinderMenu
+	OpenFinder func() error
 	// SetSummon 和 SetLogin 让改动生效，系统不答应就返回错误。
 	SetSummon func(ui.KeyShortcut) error
 	SetLogin  func(bool) error
@@ -76,6 +81,9 @@ type Settings struct {
 	pod  *ui.Signal[[]whales.Whale]
 	keep func(i int)
 }
+
+// FinderMenu 是访达右键菜单里的「交给鲸鱼…」：开着没有，是不是刚才想拨却没拨成。
+type FinderMenu struct{ On, Stuck bool }
 
 // NewSettings 做一个设置窗口，要接的在返回以后再填。pane 是停在哪一页，换了页也写回去，和主窗口记的是同一个。
 func NewSettings(sv Services, pane *ui.Signal[Pane]) *Settings {
@@ -158,12 +166,38 @@ func (v *Settings) general() {
 			v.Login.Set(on)
 			return nil
 		})
+		if v.Finder != nil {
+			kit.Rule(theme.MD)
+			v.finder()
+		}
 		if v.updating() {
 			kit.Rule(theme.MD)
 			kit.SwitchRow(locales.GeneralAutoUpdate(), "", v.Updates.Automatic, v.Updates.SetAutomatic)
 		}
 	})
 	notices.Group(v.sv.Notices)
+}
+
+// finder 是访达右键菜单那一行。系统没让拨的时候不放开关，写现在是什么样，给一颗去系统设置的按钮。
+func (v *Settings) finder() {
+	kit.Setting(locales.FinderTitle(), func() string {
+		switch now := v.Finder.Get(); {
+		case now.Stuck && now.On:
+			return locales.FinderStillOn()
+		case now.Stuck:
+			return locales.FinderOff()
+		}
+		return locales.FinderDetail()
+	}, func() {
+		ui.Show(func() bool { return v.Finder.Get().Stuck }, func() {
+			kit.Button(locales.NoticesOpenSystem(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), v.OpenFinder()) })
+		}, func() {
+			kit.Switch(func() bool { return v.Finder.Get().On }, locales.FinderTitle(), func(on bool) error {
+				v.Finder.Set(v.SetFinder(on))
+				return nil
+			})
+		})
+	})
 }
 
 // here 是左栏里的那些。文件夹经谁交出去，看的是它们，花过的钱连归档了的一起算。

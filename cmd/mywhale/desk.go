@@ -12,10 +12,13 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -28,10 +31,13 @@ type desk struct {
 	skills   shelf[*app.SkillsWindow]
 	plugs    shelf[*app.ConnectorsWindow]
 	sv       app.Services
+	viewer   *view.Viewer // 打开网页的那个
+	finder   *finderMenu  // 访达右键菜单里那一项，没有就是 nil
 	state    string
-	summoner string // 正注册着的全局快捷键
-	shown    func() // 第一次显示出来时叫一次
-	wanted   *spot  // 窗口还没开好时点了通知，开好了再去
+	summoner string    // 正注册着的全局快捷键
+	shown    func()    // 第一次显示出来时叫一次
+	wanted   *spot     // 窗口还没开好时点了通知，开好了再去
+	brought  *arrivals // 从 Dock、「打开方式」和访达右键菜单送来的文件
 	saved    app.Saved
 	early    func() bool  // 开窗之前要做的，返回 true 就不开了
 	quit     func() error // 窗口都关了以后叫
@@ -46,7 +52,17 @@ func newDesk(state string) *desk {
 	if err != nil {
 		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
-	return &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+	d := &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+	d.brought = newArrivals(func(files []string, refused error) {
+		d.summon()
+		d.win.Update(func() {
+			d.model.Take(files)
+			if refused != nil {
+				d.model.Tell(refusal(refused))
+			}
+		})
+	})
+	return d
 }
 
 // move 在打开了的数据库上搭好其余的，交给窗口用。
@@ -55,7 +71,7 @@ func (d *desk) move(ctx context.Context, p plan, on opened) error {
 	if err != nil {
 		return err
 	}
-	d.sv, d.quit, d.shown = h.live.Services(), h.close, h.settled
+	d.sv, d.quit, d.shown, d.viewer, d.finder = h.live.Services(), h.close, h.settled, h.viewer, h.plan.finder
 	mygo.Power.OnResume(h.engine.Woke)
 	mygo.App.OnLocaleChanged(func(string) { h.reworded() })
 	if h.updater != nil {
@@ -119,6 +135,7 @@ func (d *desk) begun() {
 	if d.wanted != nil {
 		d.visit(*d.wanted)
 	}
+	d.brought.open()
 }
 
 // leave 是要退出了。数据更新到一半不停，做完再退，窗口先收起来。
@@ -178,10 +195,22 @@ func (d *desk) dress() {
 			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
 		}})
 	}
+	d.model.Peek.Draw = files.Draw
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem
+	d.model.Peek.Browse, d.model.Pages.Web = browse, mygo.Shell.OpenExternal
+	if d.viewer != nil {
+		d.model.Pages.Run = func(path string, h pages.Hear) pages.Running {
+			return d.viewer.Run(d.win, path, view.Hear{
+				View: func(v *mygo.WebView) { h.View(v) }, Drawn: h.Drawn, Failed: h.Failed, Stuck: h.Stuck, Leads: h.Leads, Sounds: h.Sounds,
+			})
+		}
+	}
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
 	d.model.Connectors = d.openConnectors
+	if at := credits(); at != "" {
+		d.model.Credits = func() error { return mygo.Shell.OpenPath(at) }
+	}
 }
 
 // frame 开主窗口。
@@ -197,12 +226,14 @@ func (d *desk) frame(view func()) *mygo.Window {
 			return
 		}
 		e.PreventDefault()
-		if g := d.model.Gallery; g != nil && ui.Untrack(g.Showing) { // ⌘W 只关画廊
-			w.Update(g.Hide)
-			return
-		}
-		d.keep()
-		w.Hide()
+		keys := commanded()
+		w.Update(func() { // 不等它做完就回来，所以收不收窗口也在里面定
+			if d.model != nil && d.model.Shut(keys) {
+				return
+			}
+			d.keep()
+			w.Hide()
+		})
 	})
 	w.OnBlur(d.keep)
 	return w
@@ -292,6 +323,7 @@ func (d *desk) openSettings(at app.Pane) {
 	d.prefs.Summon.Set(d.model.Summon())
 	d.prefs.Login.Set(mygo.App.OpenAtLogin())
 	d.prefs.Language.Set(language())
+	d.askFinder()
 	d.prefs.Go(at)
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: d.prefs.Name(), Width: int(theme.SettingsWide(d.model.Text.Peek())), Height: int(theme.SettingsWidth), Hidden: true,
@@ -301,7 +333,29 @@ func (d *desk) openSettings(at app.Pane) {
 	})
 	d.settings = w
 	w.OnReadyToShow(func() { w.Center(); w.Show() })
+	w.OnFocus(d.askFinder)                            // 可能刚从系统设置回来
 	w.OnClosed(func() { d.settings = nil; d.keep() }) // 停在哪一页也记下来
+}
+
+// askFinder 重问一次访达右键菜单开没开，系统设置里也拨得动它。
+func (d *desk) askFinder() {
+	if d.finder == nil || d.prefs == nil {
+		return
+	}
+	now := d.finderNow() // 几毫秒的事
+	if d.settings == nil {
+		d.prefs.Finder.Set(now)
+		return
+	}
+	d.settings.Update(func() { d.prefs.Finder.Set(now) })
+}
+
+func (d *desk) finderNow() app.FinderMenu {
+	now, err := d.finder.now(context.Background())
+	if err != nil {
+		log.Println("the item in Finder's menu:", err)
+	}
+	return now
 }
 
 // newPrefs 做设置窗口里的东西。它一直留着，窗口关了再开，写到一半的还在。
@@ -316,6 +370,15 @@ func (d *desk) newPrefs() *app.Settings {
 		return nil
 	}
 	v.SetLogin = mygo.App.SetOpenAtLogin
+	if d.finder != nil {
+		v.Finder, v.OpenFinder = ui.NewSignal(app.FinderMenu{}), manageFinder
+		v.SetFinder = func(on bool) app.FinderMenu {
+			if err := d.finder.set(context.Background(), on); err != nil {
+				log.Println("the item in Finder's menu:", err)
+			}
+			return d.finderNow()
+		}
+	}
 	v.Language, v.Languages, v.SetLanguage = ui.NewSignal(language()), mygo.App.Languages(), mygo.App.SetLocale
 	v.Recording = func(on bool) {
 		if on {

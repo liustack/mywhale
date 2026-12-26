@@ -37,3 +37,7 @@ for n in 128 256 512; do
 done
 iconutil -c icns "$set" -o mywhale.icns
 cp "$set/icon_512x512@2x.png" mywhale-icon.png
+
+# The one color picture beside the item in Finder's shortcut menu.
+rsvg-convert -w 16 -h 16 mywhale-menu.svg -o ../cmd/finder/MenuTemplate.png
+rsvg-convert -w 32 -h 32 mywhale-menu.svg -o ../cmd/finder/MenuTemplate@2x.png

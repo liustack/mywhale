@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -98,6 +99,35 @@ func TestMenuFollowsOnlyWhatChanges(t *testing.T) {
 	for _, at := range d.StaticEffects() {
 		if strings.Contains(at, "mywhale") {
 			t.Errorf("菜单里有一项跟着不会变的值：%s", at)
+		}
+	}
+}
+
+// 致谢在「帮助」菜单里，苹果自己的应用也放在这。没打包的应用里没有那份文件，这一项是灰的。
+func TestTheHelpMenuOpensTheCredits(t *testing.T) {
+	for _, packed := range []bool{false, true} {
+		win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
+		opened := 0
+		if packed {
+			win.Credits = func() error { opened++; return errors.New("没有能打开它的应用") }
+		}
+		var in *ui.Context
+		menu := win.Menu(func(do func()) { in.Post(do) })
+		d := ui.NewTesterWith(func() { in = ui.Current(); win.View() }, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+		defer d.Close()
+		d.SetLocale("zh-CN")
+		d.Advance(time.Second)
+		bar := menu.Items()
+		help := bar[len(bar)-1]
+		if help.Role != mygo.RoleHelp || len(help.Submenu) != 1 || help.Submenu[0].Label != "致谢" || help.Submenu[0].Disabled == packed {
+			t.Fatalf("打包了 %v，「帮助」菜单是 %+v", packed, help.Submenu)
+		}
+		if packed {
+			help.Submenu[0].Click(help.Submenu[0], nil)
+			d.Advance(time.Second)
+			if opened != 1 || !d.HasText("没有能打开它的应用") {
+				t.Errorf("打开了 %d 次，没打开时说的是 %q", opened, d.Texts())
+			}
 		}
 	}
 }

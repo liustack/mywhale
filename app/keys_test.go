@@ -514,17 +514,19 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 	if !d.HasText("报价.xlsx") || d.HasText("放开就给小鲸") {
 		t.Errorf("放开以后文件应当在输入框上：%q", d.Texts())
 	}
-	d.DropFiles(mid, t.TempDir())
+	own := t.TempDir()
+	d.world.Keep(own)
+	d.DropFiles(mid, own)
 	d.Advance(300 * time.Millisecond)
 	if !d.HasText("有 1 个加不进来") {
-		t.Error("文件夹加不进来应当说一声")
+		t.Error("应用自己的文件夹加不进来，应当说一声")
 	}
 }
 
 // 出毛病时先说是什么，再给一个能按的下一步。
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
-		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试",
+		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
 		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
 		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "去打开",
 	} {

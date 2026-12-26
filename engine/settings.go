@@ -64,6 +64,18 @@ func (s store) set(ctx context.Context, key string, value any) error {
 	return err
 }
 
+// FirstTime reports whether it is asked about what for the first time ever, and
+// keeps that it was. For what the application does once by itself and leaves to
+// the user from then on. With an error nothing is kept, so do nothing.
+func (e *Engine) FirstTime(ctx context.Context, what string) (bool, error) {
+	done, err := e.store.d.ExecContext(ctx, `INSERT INTO engine_setting (key, value) VALUES (?, 'true') ON CONFLICT (key) DO NOTHING`, "once/"+what)
+	if err != nil {
+		return false, err
+	}
+	n, err := done.RowsAffected()
+	return n == 1, err
+}
+
 func (e *Engine) limits(ctx context.Context) (Limits, error) {
 	l := Limits{Day: e.cfg.DayTokens, Task: e.cfg.TaskTokens, Run: e.cfg.RunTokens}
 	err := e.store.setting(ctx, settingLimits, &l)

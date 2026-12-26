@@ -43,7 +43,7 @@ import (
 
 var (
 	ErrNotFound   = errors.New("routine: not found")
-	ErrEmpty      = errors.New("routine: title and prompt are required")
+	ErrEmpty      = errors.New("routine: a title is required, and a prompt or a reminder")
 	ErrTimezone   = errors.New("routine: unknown time zone")
 	ErrTrigger    = errors.New("routine: give exactly one valid trigger")
 	ErrCron       = errors.New("routine: bad cron expression")
@@ -52,6 +52,8 @@ var (
 	ErrTokenCap   = errors.New("routine: token cap is negative")
 	ErrStaleAfter = errors.New("routine: stale limit must be zero or at least a minute")
 	ErrTooMany    = errors.New("routine: this whale already has 50 routines")
+	ErrReminder   = errors.New("routine: a reminder goes by time, and has no prompt, token cap or stale limit")
+	ErrWatchOnly  = errors.New("routine: once and until are about a folder, and until goes with once")
 )
 
 const maxPerWhale = 50
@@ -106,6 +108,14 @@ var Migrations = []db.Migration{
 	{ID: "routine/0004-seen", Stmts: []string{
 		`ALTER TABLE routines ADD COLUMN seen TEXT NOT NULL DEFAULT ''`,
 	}},
+	// Reminders, and watches with an end. finished says that a routine was
+	// paused because it did what it was for.
+	{ID: "routine/0005-reminders", Stmts: []string{
+		`ALTER TABLE routines ADD COLUMN remind TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE routines ADD COLUMN once INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE routines ADD COLUMN until_ms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE routines ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -128,17 +138,27 @@ func (f Files) encode() (string, error) {
 	return string(b), err
 }
 
-// Trigger says what starts a routine. Exactly one field is set.
+// Trigger says what starts a routine. Exactly one of Cron, At and Watch is set.
 type Trigger struct {
 	Cron  string    // five fields, in the routine's zone
 	At    time.Time // once
 	Watch Watch
+	// Once ends a watch with the first files. Until is how long they are waited
+	// for, zero for no end. When none came by then, that is told, and the watch
+	// is over too. It goes with Once.
+	Once  bool
+	Until time.Time
 }
 
-// Spec is the part of a routine that can be edited.
+// Spec is the part of a routine that can be edited. It is either work, with a
+// Prompt, or a reminder, with Remind.
 type Spec struct {
-	Title      string
-	Prompt     string // what the whale is told when the routine fires
+	Title  string
+	Prompt string // what the whale is told when the routine fires
+	// Remind is what the user is told when it comes due. Nobody does anything
+	// then. It goes by time, is always made up when it was missed, and costs
+	// nothing.
+	Remind     string
 	Trigger    Trigger
 	Timezone   string        // IANA name
 	TokenCap   int64         // 0: none
@@ -151,7 +171,11 @@ type Routine struct {
 	WhaleID   int64
 	MessageID int64 // the message that created it, 0 if none
 	Spec
-	Paused    bool
+	Paused bool
+	// Finished says that it is paused as it did what it was for: a reminder for
+	// one time was given, or a watch with Once is over. A new Trigger sets it
+	// going again.
+	Finished  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -213,9 +237,14 @@ func (r *stored) after(t time.Time) (time.Time, error) {
 	return time.Time{}, nil
 }
 
-func (s *Store) validate(spec Spec, newTrigger bool) error {
-	if spec.Title == "" || spec.Prompt == "" {
+// validate checks a definition. Times that are not those of old have to be in
+// the future.
+func (s *Store) validate(spec Spec, old Trigger) error {
+	if spec.Title == "" || spec.Prompt == "" && spec.Remind == "" {
 		return ErrEmpty
+	}
+	if spec.Remind != "" && (spec.Prompt != "" || spec.TokenCap != 0 || spec.StaleAfter != 0 || spec.Trigger.Watch != Watch{}) {
+		return ErrReminder
 	}
 	// LoadLocation takes "" for UTC and "Local" for whatever the machine says.
 	if spec.Timezone == "" || spec.Timezone == "Local" {
@@ -241,6 +270,15 @@ func (s *Store) validate(spec Spec, newTrigger bool) error {
 	if kinds != 1 {
 		return ErrTrigger
 	}
+	if (t.Once || !t.Until.IsZero()) && t.Watch == (Watch{}) || !t.Until.IsZero() && !t.Once {
+		return ErrWatchOnly
+	}
+	past := func(at, was time.Time) bool {
+		return !at.IsZero() && at.UnixMilli() != millis(was) && at.UnixMilli() <= s.now().UnixMilli()
+	}
+	if past(t.At, old.At) || past(t.Until, old.Until) {
+		return ErrPast
+	}
 	switch {
 	case t.Cron != "":
 		x, err := parseExpr(t.Cron)
@@ -248,11 +286,7 @@ func (s *Store) validate(spec Spec, newTrigger bool) error {
 			return err
 		}
 		return x.check()
-	case !t.At.IsZero():
-		if newTrigger && t.At.UnixMilli() <= s.now().UnixMilli() {
-			return ErrPast
-		}
-	default:
+	case t.At.IsZero():
 		if t.Watch.Path == "" {
 			return ErrTrigger
 		}
@@ -266,7 +300,7 @@ func (s *Store) validate(spec Spec, newTrigger bool) error {
 // Create adds a routine. Times before now are not made up, and neither are the
 // files that are in its folder, if it has one.
 func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
-	if err := s.validate(spec, true); err != nil {
+	if err := s.validate(spec, Trigger{}); err != nil {
 		return Routine{}, err
 	}
 	seen, err := there.encode()
@@ -284,11 +318,13 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec,
 		}
 		now := s.now().UnixMilli()
 		res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
-			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen,
+			remind, once, until_ms)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
 			whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
 			spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen)
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen,
+			spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
 		if err != nil {
 			return err
 		}
@@ -305,7 +341,8 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec,
 
 // Update replaces the editable part of a routine. A new schedule or zone
 // starts from now, and another folder from the files that are there. They are
-// ignored when the folder stays.
+// ignored when the folder stays. A new schedule sets one that is Finished going
+// again, as nobody would change it otherwise.
 func (s *Store) Update(ctx context.Context, id int64, spec Spec, there Files) (Routine, error) {
 	seen, err := there.encode()
 	if err != nil {
@@ -318,8 +355,8 @@ func (s *Store) Update(ctx context.Context, id int64, spec Spec, there Files) (R
 			return err
 		}
 		a, b := old.Trigger, spec.Trigger
-		newTrigger := a.Cron != b.Cron || millis(a.At) != millis(b.At) || a.Watch != b.Watch
-		if err := s.validate(spec, newTrigger); err != nil {
+		newTrigger := a.Cron != b.Cron || millis(a.At) != millis(b.At) || a.Watch != b.Watch || a.Once != b.Once || millis(a.Until) != millis(b.Until)
+		if err := s.validate(spec, a); err != nil {
 			return err
 		}
 		now := s.now()
@@ -327,11 +364,13 @@ func (s *Store) Update(ctx context.Context, id int64, spec Spec, there Files) (R
 		if (newTrigger || old.Timezone != spec.Timezone) && now.After(cursor) {
 			cursor = now
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE routines SET title = ?, prompt = ?, timezone = ?, cron = ?,
-			at_ms = ?, watch_path = ?, watch_pattern = ?, token_cap = ?, stale_after_ms = ?, cursor_ms = ?,
-			updated_at = ?, seen = CASE WHEN ? THEN ? ELSE seen END WHERE id = ?`,
-			spec.Title, spec.Prompt, spec.Timezone, b.Cron, millis(b.At), b.Watch.Path, b.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), cursor.UnixMilli(), now.UnixMilli(), a.Watch != b.Watch, seen, id); err != nil {
+		again := old.Finished && newTrigger
+		if _, err := tx.ExecContext(ctx, `UPDATE routines SET title = ?, prompt = ?, remind = ?, timezone = ?, cron = ?,
+			at_ms = ?, watch_path = ?, watch_pattern = ?, once = ?, until_ms = ?, token_cap = ?, stale_after_ms = ?, cursor_ms = ?,
+			paused = ?, finished = ?, updated_at = ?, seen = CASE WHEN ? THEN ? ELSE seen END WHERE id = ?`,
+			spec.Title, spec.Prompt, spec.Remind, spec.Timezone, b.Cron, millis(b.At), b.Watch.Path, b.Watch.Pattern, b.Once, millis(b.Until),
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), cursor.UnixMilli(), old.Paused && !again, old.Finished && !again, now.UnixMilli(),
+			a.Watch != b.Watch || again, seen, id); err != nil {
 			return err
 		}
 		r, err := getRoutine(ctx, tx, id)
@@ -373,6 +412,9 @@ type Summary struct {
 	Routine
 	Last *Run      // latest record, nil if it never ran
 	Next time.Time // zero if it will not come due by the clock
+	// Waits is until when a watch waits for files, zero for no end, and once
+	// that was dealt with.
+	Waits time.Time
 }
 
 // List returns a whale's routines, oldest first.
@@ -387,6 +429,7 @@ func (s *Store) List(ctx context.Context, whaleID int64, now time.Time) ([]Summa
 		if sum.Next, err = r.nextShown(now); err != nil {
 			return nil, err
 		}
+		sum.Waits = r.waits()
 		last, err := selectRuns(ctx, s.db, `WHERE routine_id = ? ORDER BY id DESC LIMIT 1`, r.ID)
 		if err != nil {
 			return nil, err
@@ -402,15 +445,17 @@ func (s *Store) List(ctx context.Context, whaleID int64, now time.Time) ([]Summa
 // Pause stops a routine from coming due.
 func (s *Store) Pause(ctx context.Context, id int64) error {
 	return mustChange(s.db.ExecContext(ctx,
-		`UPDATE routines SET paused = 1, stopped = 0, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id))
+		`UPDATE routines SET paused = 1, stopped = 0, finished = 0, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id))
 }
 
 // Resume starts it again from now: times that passed while paused are gone.
-func (s *Store) Resume(ctx context.Context, id int64) error {
+func (s *Store) Resume(ctx context.Context, id int64) error { return s.resume(ctx, s.db, id) }
+
+func (s *Store) resume(ctx context.Context, x execer, id int64) error {
 	now := s.now().UnixMilli()
-	return mustChange(s.db.ExecContext(ctx, `UPDATE routines SET
+	return mustChange(x.ExecContext(ctx, `UPDATE routines SET
 		cursor_ms = CASE WHEN paused = 1 THEN max(cursor_ms, ?) ELSE cursor_ms END,
-		paused = 0, stopped = 0, updated_at = ? WHERE id = ?`, now, now, id))
+		paused = 0, stopped = 0, finished = 0, updated_at = ? WHERE id = ?`, now, now, id))
 }
 
 // StopAll pauses the routines of a whale until Settle, in the caller's
@@ -471,8 +516,18 @@ func (r *stored) nextShown(now time.Time) (time.Time, error) {
 	return r.after(now)
 }
 
-// NextAt is the earliest time any routine comes due, for the engine's alarm.
-// A time at or before now means Due has work already. Zero means none.
+// waits is until when a watch waits for files, zero when nothing is to be told
+// of that any more.
+func (r *stored) waits() time.Time {
+	if r.Paused || !r.Trigger.Until.After(r.cursor) {
+		return time.Time{}
+	}
+	return r.Trigger.Until
+}
+
+// NextAt is the earliest time any routine comes due, for the engine's alarm,
+// or a watch has waited long enough. A time at or before now means Due has work
+// already. Zero means none.
 func (s *Store) NextAt(ctx context.Context, now time.Time) (time.Time, error) {
 	all, err := selectRoutines(ctx, s.db, `WHERE paused = 0`)
 	if err != nil {
@@ -483,6 +538,10 @@ func (s *Store) NextAt(ctx context.Context, now time.Time) (time.Time, error) {
 		at, err := r.after(r.cursor)
 		if err != nil {
 			return time.Time{}, err
+		}
+		// One that has passed is up to who looks at the folder, not to Due.
+		if until := r.waits(); until.After(now) {
+			at = until
 		}
 		if !at.IsZero() && (first.IsZero() || at.Before(first)) {
 			first = at
@@ -504,7 +563,8 @@ type querier interface {
 
 func selectRoutines(ctx context.Context, q querier, where string, args ...any) ([]stored, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, whale_id, message_id, title, prompt, timezone, cron, at_ms,
-		watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at
+		watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at,
+		remind, once, until_ms, finished
 		FROM routines `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -513,12 +573,13 @@ func selectRoutines(ctx context.Context, q querier, where string, args ...any) (
 	var out []stored
 	for rows.Next() {
 		var r stored
-		var at, stale, cursor, created, updated int64
+		var at, stale, cursor, created, updated, until int64
 		if err := rows.Scan(&r.ID, &r.WhaleID, &r.MessageID, &r.Title, &r.Prompt, &r.Timezone, &r.Trigger.Cron, &at,
-			&r.Trigger.Watch.Path, &r.Trigger.Watch.Pattern, &r.TokenCap, &stale, &r.Paused, &cursor, &created, &updated); err != nil {
+			&r.Trigger.Watch.Path, &r.Trigger.Watch.Pattern, &r.TokenCap, &stale, &r.Paused, &cursor, &created, &updated,
+			&r.Remind, &r.Trigger.Once, &until, &r.Finished); err != nil {
 			return nil, err
 		}
-		r.Trigger.At = fromMillis(at)
+		r.Trigger.At, r.Trigger.Until = fromMillis(at), fromMillis(until)
 		r.StaleAfter = time.Duration(stale) * time.Millisecond
 		r.cursor, r.CreatedAt, r.UpdatedAt = fromMillis(cursor), fromMillis(created), fromMillis(updated)
 		out = append(out, r)

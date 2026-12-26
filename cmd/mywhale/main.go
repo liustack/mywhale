@@ -20,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/page/view"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -84,7 +85,17 @@ func start(args []string) int {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		d.sv, d.shown = world.Services(), func() { go world.Run(ctx) }
+		if d.viewer, err = view.New(ctx, func(err error) { log.Println(err) }); err != nil {
+			return stop(locales.StartFailed(), err)
+		}
 		return d.start()
+	}
+	kit := helpers()
+	if kit == "" { // 鲸鱼照常干活，只是没有这些命令
+		log.Println("the commands for whales are not here, make helpers builds them")
+	}
+	if err := os.Setenv("PATH", first(kit, widerPath(os.Getenv("PATH")))); err != nil {
+		return stop(locales.StartFailed(), err)
 	}
 	var worker func(work folder) engine.Harness
 	if o.harness == "fake" {
@@ -93,21 +104,16 @@ func start(args []string) int {
 			return stop(locales.StartFailed(), err)
 		}
 		worker = func(folder) engine.Harness { return pretend }
-	} else {
-		if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
-			return stop(locales.StartFailed(), err)
-		}
-		if worker, err = newDsh(user); err != nil {
-			return stop(locales.StartFailed(), err)
-		}
+	} else if worker, err = newDsh(user); err != nil {
+		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
 		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
-		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery},
-		launch: &update.Launch{}, now: time.Now,
+		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
+		launch: &update.Launch{}, now: time.Now, finder: installedFinder(),
 	}
-	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录。
+	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录，也不替用户打开访达右键菜单。
 	if build.Released() && o.data == home {
 		if p.launch, err = conf.Begin(); err != nil {
 			return stop(locales.StartFailed(), err)
@@ -117,6 +123,7 @@ func start(args []string) int {
 		}
 		p.updates = &update.Options{Config: conf, Client: &http.Client{Transport: netproxy.Transport()}, Now: time.Now, Quit: mygo.App.Quit}
 		p.updates.Build = build
+		p.offer = true
 	}
 	return run(d, p, patience)
 }
@@ -175,6 +182,8 @@ func show(d *desk, begin func()) int {
 			d.visit(at)
 		}
 	})
+	mygo.App.OnOpenFile(d.brought.come)
+	mygo.App.OnOpenURL(d.brought.link)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {

@@ -29,6 +29,8 @@ func about(n engine.Notification) string {
 		switch {
 		case a.Ask != nil:
 			all = append(all, a.Ask.Text)
+		case a.Told != nil:
+			all = append(all, a.Told.Title+" "+a.Told.Remind)
 		case a.Title != "":
 			all = append(all, a.Title)
 		case a.Outcome != nil:
@@ -181,7 +183,7 @@ func TestARunThatFailsIsNotMutedWithTheOthers(t *testing.T) {
 		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了") })
 		w.Sleep(24 * time.Hour)
 		wantTold(t, w)
-		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		w.Dsh.PlayTask(id, bad)
 		w.Sleep(24 * time.Hour)
 		wantTold(t, w, "task_failed: 小蓝: 早报")
 	})

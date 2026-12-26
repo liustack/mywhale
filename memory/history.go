@@ -298,7 +298,8 @@ func (s *Store) Edit(ctx context.Context, id int64, content string) error {
 	now := fromMillis(s.now().UnixMilli())
 	return s.update(ctx, id, "edit", func(m *Memory) error {
 		if m.Content != content {
-			m.Content, m.UpdatedAt = content, now
+			// Other wordings for the old text may be wrong for the new one.
+			m.Content, m.Aliases, m.UpdatedAt = content, "", now
 		}
 		return nil
 	})
@@ -323,7 +324,8 @@ func (s *Store) Revise(ctx context.Context, id int64, content string, e Evidence
 		t.by, t.task = e.Speaker, e.Task
 		m := old
 		if m.Content != content {
-			m.Content, m.UpdatedAt = content, t.now
+			// Other wordings for the old text may be wrong for the new one.
+			m.Content, m.Aliases, m.UpdatedAt = content, "", t.now
 			if m.Origin == Inferred && m.Confirmed {
 				m.Confirmed, m.Resident = false, false
 				res.Demoted = DemotedUnconfirmed

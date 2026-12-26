@@ -14,6 +14,12 @@ const (
 	MaxQuote  = 500
 	MaxPath   = 1024
 
+	// Other ways to refer to a memory, given when it is written.
+	MaxAliases = 5
+	MaxAlias   = 100
+	// Other ways of saying what a search is for.
+	MaxAlso = 3
+
 	MaxTitle    = 80
 	MaxBrief    = 8000
 	MaxProgress = 200
@@ -23,6 +29,7 @@ const (
 	MaxExcerpt  = 2000
 	MaxURL      = 2000
 	MaxPrompt   = 4000
+	MaxRemind   = 500
 	MaxCron     = 100
 	MaxPattern  = 100
 	MaxName     = whale.MaxName

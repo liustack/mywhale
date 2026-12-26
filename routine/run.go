@@ -35,7 +35,8 @@ const (
 
 // transitions lists where a status may go. Anything absent is final.
 var transitions = map[Status][]Status{
-	StatusWaiting: {StatusRunning, StatusFailed, StatusInterrupted, StatusOverCap},
+	// A reminder is done when it was given, nobody runs it.
+	StatusWaiting: {StatusRunning, StatusDone, StatusFailed, StatusInterrupted, StatusOverCap},
 	StatusRunning: {StatusDone, StatusFailed, StatusInterrupted, StatusOverCap},
 }
 
@@ -47,6 +48,10 @@ const (
 	TriggerCatchUp   Cause = "catch_up"
 	TriggerManual    Cause = "manual"
 	TriggerEvent     Cause = "event"
+	TriggerResumed   Cause = "resumed" // the user let it go on after GiveUp
+	// TriggerNothing: no files came by Trigger.Until. There is nothing to do
+	// but tell the user, as with a reminder.
+	TriggerNothing Cause = "nothing_came"
 )
 
 // lateAfter is how late an alarm may ring and still count as on time.
@@ -112,6 +117,11 @@ func (s *Store) Check(ctx context.Context, now time.Time) (start, skipped []Run,
 			if _, err := tx.ExecContext(ctx, `UPDATE routines SET cursor_ms = ? WHERE id = ?`, latest.UnixMilli(), r.ID); err != nil {
 				return err
 			}
+			if r.Remind != "" && r.Trigger.Cron == "" {
+				if err := s.over(ctx, tx, r.ID); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
@@ -119,6 +129,12 @@ func (s *Store) Check(ctx context.Context, now time.Time) (start, skipped []Run,
 		return nil, nil, err
 	}
 	return start, skipped, nil
+}
+
+// over pauses a routine that did what it was for.
+func (s *Store) over(ctx context.Context, tx *sql.Tx, id int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE routines SET paused = 1, finished = 1, updated_at = ? WHERE id = ?`, s.now().UnixMilli(), id)
+	return err
 }
 
 // dueBy counts the scheduled times after the cursor and up to now, and returns
@@ -191,12 +207,16 @@ func hasActive(ctx context.Context, tx *sql.Tx, routineID int64) (bool, error) {
 }
 
 // RunNow records a run the user asked for. The schedule is not affected, and a
-// paused routine can be run too.
+// paused routine can be run too, and a reminder cannot.
 func (s *Store) RunNow(ctx context.Context, routineID int64) (Run, error) {
 	var out Run
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := getRoutine(ctx, tx, routineID); err != nil {
+		r, err := getRoutine(ctx, tx, routineID)
+		if err != nil {
 			return err
+		}
+		if r.Remind != "" {
+			return ErrReminder
 		}
 		active, err := hasActive(ctx, tx, routineID)
 		if err != nil {
@@ -235,9 +255,12 @@ func (s *Store) See(ctx context.Context, routineID int64, w Watch, files Files) 
 	return see(ctx, s.db, routineID, w, files)
 }
 
-func see(ctx context.Context, x interface {
+// execer is the database, or a transaction in it.
+type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}, routineID int64, w Watch, files Files) error {
+}
+
+func see(ctx context.Context, x execer, routineID int64, w Watch, files Files) error {
 	seen, err := files.encode()
 	if err != nil {
 		return err
@@ -252,7 +275,8 @@ func see(ctx context.Context, x interface {
 
 // RecordEvent records that a routine's folder changed at the given time, and
 // counts the files as dealt with. It does both or neither, so that no file is
-// passed over without a record. Start the run only if its status is waiting.
+// passed over without a record. Start the run only if its status is waiting. A
+// watch with Once is over then.
 func (s *Store) RecordEvent(ctx context.Context, routineID int64, w Watch, files Files, at time.Time) (Run, error) {
 	var out Run
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -269,10 +293,43 @@ func (s *Store) RecordEvent(ctx context.Context, routineID int64, w Watch, files
 			return err
 		}
 		out, err = s.record(ctx, tx, Run{RoutineID: routineID, DueAt: at, Trigger: TriggerEvent, Status: StatusWaiting})
-		return err
+		if err != nil || !r.Trigger.Once || out.Status != StatusWaiting {
+			return err
+		}
+		return s.over(ctx, tx, routineID)
 	})
 	return out, err
 }
+
+// NothingCame records that no files came to a watch by its Trigger.Until, which
+// ends it. The record is there to be told, see Tells. ok is false when that was
+// dealt with, or the watch is another one by now. Call it only once a look at the
+// folder after until found nothing new.
+func (s *Store) NothingCame(ctx context.Context, routineID int64, w Watch, until time.Time) (run Run, ok bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		r, err := getRoutine(ctx, tx, routineID)
+		if err != nil || r.Trigger.Watch != w || until.IsZero() || !r.waits().Equal(until) {
+			return err
+		}
+		active, err := hasActive(ctx, tx, routineID)
+		if err != nil {
+			return err
+		}
+		if active {
+			return ErrRunActive
+		}
+		if run, err = s.record(ctx, tx, Run{RoutineID: routineID, DueAt: until, Trigger: TriggerNothing, Status: StatusWaiting}); err != nil {
+			return err
+		}
+		ok = true
+		return s.over(ctx, tx, routineID)
+	})
+	return run, ok && err == nil, err
+}
+
+// Tells says whether a run is only something to tell the user. Finish it with
+// StatusDone once that is where they will see it.
+func (r Routine) Tells(run Run) bool { return r.Remind != "" || run.Trigger == TriggerNothing }
 
 // Start marks a waiting run as running, done by the given long task (0: none).
 func (s *Store) Start(ctx context.Context, runID, taskID int64) error {
@@ -286,35 +343,85 @@ func (s *Store) Finish(ctx context.Context, runID int64, status Status, note str
 	if status == StatusRunning {
 		return fmt.Errorf("%w: use Start", ErrTransition)
 	}
-	return s.move(ctx, runID, status,
+	return s.write(ctx, func(tx *sql.Tx) error { return s.finish(ctx, tx, runID, status, note) })
+}
+
+func (s *Store) finish(ctx context.Context, tx *sql.Tx, runID int64, status Status, note string) error {
+	return moveRun(ctx, tx, runID, status,
 		`UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?`,
 		status, note, s.now().UnixMilli(), runID)
 }
 
-func (s *Store) move(ctx context.Context, runID int64, to Status, update string, args ...any) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		var from Status
-		err := tx.QueryRowContext(ctx, `SELECT status FROM routine_runs WHERE id = ?`, runID).Scan(&from)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
+// GiveUp is Finish, and pauses the routine with it, so that no other run gets
+// in between. It reports whether the routine was on until then.
+func (s *Store) GiveUp(ctx context.Context, runID int64, status Status, note string) (was bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		if err := s.finish(ctx, tx, runID, status, note); err != nil {
+			return err
 		}
+		res, err := tx.ExecContext(ctx, `UPDATE routines SET paused = 1, stopped = 0, updated_at = ?
+			WHERE id = (SELECT routine_id FROM routine_runs WHERE id = ?) AND paused = 0`, s.now().UnixMilli(), runID)
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(transitions[from], to) {
-			return fmt.Errorf("%w: %s to %s", ErrTransition, from, to)
-		}
-		_, err = tx.ExecContext(ctx, update, args...)
+		n, err := res.RowsAffected()
+		was = n > 0
 		return err
 	})
+	return was, err
+}
+
+// MakeUp lets a paused routine go on from now, and records one run for what it
+// missed. It does nothing to one that is not paused, and gives false. Start the
+// run only if its status is waiting.
+func (s *Store) MakeUp(ctx context.Context, routineID int64) (run Run, ok bool, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		r, err := getRoutine(ctx, tx, routineID)
+		if err != nil || !r.Paused {
+			return err
+		}
+		if err := s.resume(ctx, tx, routineID); err != nil {
+			return err
+		}
+		ok = true
+		run, err = s.record(ctx, tx, Run{RoutineID: routineID, DueAt: s.now(), Trigger: TriggerResumed, Status: StatusWaiting})
+		return err
+	})
+	return run, ok && err == nil, err
+}
+
+func (s *Store) move(ctx context.Context, runID int64, to Status, update string, args ...any) error {
+	return s.write(ctx, func(tx *sql.Tx) error { return moveRun(ctx, tx, runID, to, update, args...) })
+}
+
+func moveRun(ctx context.Context, tx *sql.Tx, runID int64, to Status, update string, args ...any) error {
+	var from Status
+	err := tx.QueryRowContext(ctx, `SELECT status FROM routine_runs WHERE id = ?`, runID).Scan(&from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(transitions[from], to) {
+		return fmt.Errorf("%w: %s to %s", ErrTransition, from, to)
+	}
+	_, err = tx.ExecContext(ctx, update, args...)
+	return err
 }
 
 // Reconcile is for startup: runs left unfinished by the last exit become
-// interrupted and are returned. They are not run again.
-func (s *Store) Reconcile(ctx context.Context) ([]Run, error) {
-	var out []Run
-	err := s.write(ctx, func(tx *sql.Tx) error {
-		runs, err := selectRuns(ctx, tx, `WHERE status IN ('waiting', 'running') ORDER BY id`)
+// interrupted and are returned as cut. They are not run again. Those that are
+// only to be told stay as they are and are returned as untold, for nobody knows
+// whether the user has heard of them.
+func (s *Store) Reconcile(ctx context.Context) (cut, untold []Run, err error) {
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		const toTell = `(cause = 'nothing_came' OR routine_id IN (SELECT id FROM routines WHERE remind <> ''))`
+		var err error
+		if untold, err = selectRuns(ctx, tx, `WHERE status = 'waiting' AND `+toTell+` ORDER BY id`); err != nil {
+			return err
+		}
+		runs, err := selectRuns(ctx, tx, `WHERE status = 'running' OR status = 'waiting' AND NOT `+toTell+` ORDER BY id`)
 		if err != nil {
 			return err
 		}
@@ -326,13 +433,13 @@ func (s *Store) Reconcile(ctx context.Context) ([]Run, error) {
 				return err
 			}
 		}
-		out = runs
+		cut = runs
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return cut, untold, nil
 }
 
 // Run returns one record.

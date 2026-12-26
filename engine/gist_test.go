@@ -61,6 +61,7 @@ func TestWhatIsSaidOfACardIsPinned(t *testing.T) {
 		ledger(`{"to":"阿白","amount":5.50,"paid":true,"note":null,"lines":[{"a":1},{"b":2}],"more":{"x":1}}`),
 		ledger(`{}`),
 		ledger(`{"a":"1","b":"2","c":"3","d":"4","e":"5","f":"6","g":"7","h":"8","i":"9","j":"10","k":"11","l":"12"}`),
+		{Kind: approval.KindApproval, Tool: engine.AskRoutine, Routine: &engine.StoppedRoutine{ID: 4, Title: "比价", Times: 3}},
 		{Kind: approval.KindQuestion, Tool: "ask_user_question", Text: "支持到\n什么时候？"},
 	} {
 		b.WriteString(engine.AskText(a) + "\n")

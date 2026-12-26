@@ -443,6 +443,10 @@
   "@menuConnectors": {
     "description": "Item of the Window menu. Opens the window of that name."
   },
+  "menuAcknowledgements": "Acknowledgements",
+  "@menuAcknowledgements": {
+    "description": "Item of the Help menu. Opens the list of the software by others that is in the app, with their licenses. The word Apple uses."
+  },
   "menuNewWhale": "New Whale",
   "@menuNewWhale": {
     "description": "Menu item and command."
@@ -640,9 +644,30 @@
       }
     }
   },
-  "windowDropRefusedDetail": "Folders, and files that can’t be read, can’t be added",
+  "windowDropRefusedDetail": "Files that can’t be read, and mywhale’s own files, can’t be added",
   "@windowDropRefusedDetail": {
     "description": "Below that title."
+  },
+  "linkRefused": "Nothing was added",
+  "@linkRefused": {
+    "description": "Title of the message shown when files sent from Finder’s menu, or by a mywhale:// link, are not put into the message box. One of the linkRefused… lines is below it."
+  },
+  "linkRefusedMany": "You can add up to {count} items at a time. To give a whale more, put them in a folder and add the folder.",
+  "@linkRefusedMany": {
+    "description": "Below “Nothing was added”.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkRefusedGone": "Some of the items are no longer there.",
+  "@linkRefusedGone": {
+    "description": "Below “Nothing was added”."
+  },
+  "linkRefusedStrange": "A link opened mywhale, but it doesn’t only hold files and folders.",
+  "@linkRefusedStrange": {
+    "description": "Below “Nothing was added”. Some other app or a web page made the link."
   },
   "windowDeleting": "Deleting “{name}”",
   "@windowDeleting": {
@@ -839,6 +864,34 @@
   "handNone": "None",
   "@handNone": {
     "description": "Beside a row that has nothing in it."
+  },
+  "permissionTitle": "Changing files",
+  "@permissionTitle": {
+    "description": "Row in the panel on the right, with a menu that says which files the whale may change."
+  },
+  "permissionRead": "Read only",
+  "@permissionRead": {
+    "description": "Choice of Changing files."
+  },
+  "permissionReadDetail": "Asks you before it changes any file",
+  "@permissionReadDetail": {
+    "description": "Under Read only, in the menu."
+  },
+  "permissionOwn": "Own folders",
+  "@permissionOwn": {
+    "description": "Choice of Changing files, and what a new whale has."
+  },
+  "permissionOwnDetail": "Changes its own folder and the ones you added. Asks you first anywhere else.",
+  "@permissionOwnDetail": {
+    "description": "Under Own folders, in the menu. The ones you added are those in Settings, Folders."
+  },
+  "permissionAnywhere": "Anywhere",
+  "@permissionAnywhere": {
+    "description": "Choice of Changing files."
+  },
+  "permissionAnywhereDetail": "Changes files anywhere without asking",
+  "@permissionAnywhereDetail": {
+    "description": "Under Anywhere, in the menu."
   },
   "handCountMemories": "{count, plural, one {#} other {#}}",
   "@handCountMemories": {
@@ -1279,6 +1332,22 @@
   "generalAutoUpdate": "Update automatically",
   "@generalAutoUpdate": {
     "description": "Switch on the General page."
+  },
+  "finderTitle": "Finder’s shortcut menu",
+  "@finderTitle": {
+    "description": "Switch on the General page, for the item “Give to a Whale…” that the app adds to the menu Finder shows on a right-click."
+  },
+  "finderDetail": "Right-click files and choose “Give to a Whale…”",
+  "@finderDetail": {
+    "description": "Below that switch. The name of the item is the one in cmd/finder/en.lproj/Localizable.strings."
+  },
+  "finderOff": "It’s off. Turn on mywhale in System Settings.",
+  "@finderOff": {
+    "description": "Below “Finder’s shortcut menu” when macOS didn’t let the app turn it on. A button that opens System Settings is beside it."
+  },
+  "finderStillOn": "It’s still on. Turn off mywhale in System Settings.",
+  "@finderStillOn": {
+    "description": "As finderOff, when macOS didn’t let the app turn it off."
   },
   "noticesHeading": "Notify Me When",
   "@noticesHeading": {
@@ -2214,7 +2283,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Every whale can create, change and delete files in them without asking each time. Anywhere else, they ask first.",
+  "foldersDetail": "Whales can create, change and delete files in them without asking each time. Those set to read only still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },
@@ -3125,6 +3194,134 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "stepTrash": "Move to the Trash",
+  "@stepTrash": {
+    "description": "Files the user wants gone. The Trash of the Mac."
+  },
+  "stepTrashNow": "Moving {what} to the Trash",
+  "@stepTrashNow": {
+    "description": "what is names of files.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepTrashDid": "{count, plural, one {Moved files to the Trash once} other {Moved files to the Trash # times}}",
+  "@stepTrashDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepTrashFailed": "Couldn’t move {what} to the Trash",
+  "@stepTrashFailed": {
+    "description": "what is names of files.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPage": "Check a page",
+  "@stepPage": {
+    "description": "A web page the whale made is opened behind the scenes to see whether it works."
+  },
+  "stepPageNow": "Checking {what}",
+  "@stepPageNow": {
+    "description": "what is the name of a web page the whale made.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageDid": "{count, plural, one {Checked a page} other {Checked pages # times}}",
+  "@stepPageDid": {
+    "description": "Sums up. Web pages the whale made.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepReady": "See what’s ready to use",
+  "@stepReady": {
+    "description": "The whale reads which small ready-made commands the app gives it. The user need not know of them."
+  },
+  "stepReadyNow": "Seeing what’s ready to use {what}",
+  "@stepReadyNow": {
+    "description": "what is usually empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepReadyDid": "{count, plural, one {Saw what’s ready to use} other {Saw what’s ready to use # times}}",
+  "@stepReadyDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageGuide": "Read how to make a page",
+  "@stepPageGuide": {
+    "description": "The whale reads the app’s guide to making web pages."
+  },
+  "stepPageGuideNow": "Reading how to make a page {what}",
+  "@stepPageGuideNow": {
+    "description": "what is usually empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageGuideDid": "{count, plural, one {Read how to make a page} other {Read how to make a page # times}}",
+  "@stepPageGuideDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageBuild": "Put a page into one file",
+  "@stepPageBuild": {
+    "description": "A web page and everything it uses, such as pictures, are written into a single file."
+  },
+  "stepPageBuildNow": "Putting {what} into one file",
+  "@stepPageBuildNow": {
+    "description": "what is the name of the web page.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepPageBuildDid": "{count, plural, one {Put a page into one file} other {Put pages into one file # times}}",
+  "@stepPageBuildDid": {
+    "description": "Sums up. Each time it is a single page.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepPageBuildFailed": "Couldn’t put {what} into one file",
+  "@stepPageBuildFailed": {
+    "description": "what is the name of the web page.",
+    "placeholders": {
+      "what": {
+        "type": "String"
       }
     }
   },
@@ -4265,6 +4462,18 @@
   "@taskWhyLink": {
     "description": "Why a piece of proof did not check out."
   },
+  "taskWhyPageErrors": "The page has problems when it’s opened",
+  "@taskWhyPageErrors": {
+    "description": "Why a piece of proof did not check out: a web page the whale made that has errors, or needs things it can’t get."
+  },
+  "taskWhyPageNotSeen": "The app couldn’t open the page to check it",
+  "@taskWhyPageNotSeen": {
+    "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
+  },
+  "taskWhyOwnCommand": "A command of the app’s own proves nothing",
+  "@taskWhyOwnCommand": {
+    "description": "Why a piece of proof did not count: it is one of the small ready-made commands the app gives whales. That it ran does not say the result is good."
+  },
   "taskNoResult": "It didn’t say how it went",
   "@taskNoResult": {
     "description": "In place of the result of a task."
@@ -4439,6 +4648,35 @@
   "@routinePaused": {
     "description": "Value of that row."
   },
+  "routineTurnedOn": "Turned on",
+  "@routineTurnedOn": {
+    "description": "On the card of a routine that was turned off by itself, once the user turned it on again. Its name follows."
+  },
+  "routineStopped": "“{title}” was turned off",
+  "@routineStopped": {
+    "description": "Title of the card of a routine that was turned off by itself because it kept failing. Also a notification.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "routineFailedSince": "{count, plural, one {Failed once since {when}} other {Failed # times in a row since {when}}}",
+  "@routineFailedSince": {
+    "description": "On that card, below what went wrong the last time. when is a day and a time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "routineVisit": "Show Routine",
+  "@routineVisit": {
+    "description": "Button on that card. Opens the page of the routine."
+  },
   "routineOnChange": "When a file changes",
   "@routineOnChange": {
     "description": "Value of that row."
@@ -4446,6 +4684,10 @@
   "routineNever": "None",
   "@routineNever": {
     "description": "Value of that row, when it won’t run again."
+  },
+  "routineReminder": "Reminder",
+  "@routineReminder": {
+    "description": "What a routine is called that only tells the user something: heading over its words, and label of the field."
   },
   "routineMost": "Limit per run",
   "@routineMost": {
@@ -4560,6 +4802,34 @@
   "routineFormWhatHint": "What you’d tell it when the time comes, in your own words",
   "@routineFormWhatHint": {
     "description": "Placeholder."
+  },
+  "routineFormKind": "Type",
+  "@routineFormKind": {
+    "description": "Label of a field in the window for a routine: whether the whale does something, or the user is only reminded."
+  },
+  "routineFormWork": "Work",
+  "@routineFormWork": {
+    "description": "One of the two types: the whale does something. The other is routineReminder."
+  },
+  "routineFormRemind": "Remind of",
+  "@routineFormRemind": {
+    "description": "Label of the field for what a reminder says to the user."
+  },
+  "routineFormSingle": "Just once",
+  "@routineFormSingle": {
+    "description": "Label of a switch, for a routine that watches a folder: it ends with the first files."
+  },
+  "routineFormLatest": "Wait",
+  "@routineFormLatest": {
+    "description": "Label of a field that comes with “Just once”. Its choices are routineNoEnd and routineUntilThen."
+  },
+  "routineNoEnd": "As long as it takes",
+  "@routineNoEnd": {
+    "description": "How long to wait for files: without an end."
+  },
+  "routineUntilThen": "Until",
+  "@routineUntilThen": {
+    "description": "How long to wait for files: a day and a time follow in fields of their own."
   },
   "routineFormWhen": "When",
   "@routineFormWhen": {
@@ -4843,6 +5113,36 @@
       }
     }
   },
+  "whenFolderOnce": "{when}, just once",
+  "@whenFolderOnce": {
+    "description": "When a routine runs that ends with the first files. when is “When a file in … changes”.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "whenFolderUntil": "{when}, just once, by {until}",
+  "@whenFolderUntil": {
+    "description": "The same, with a time after which it isn’t waited for any more. until is a date and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "whenReminder": "Reminder · {when}",
+  "@whenReminder": {
+    "description": "When a reminder comes. when is such as “Every day at 9:00 AM”.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "whenRaw": "On the schedule “{text}”",
   "@whenRaw": {
     "description": "A schedule the app can’t put into words.",
@@ -4896,6 +5196,14 @@
   "@runOverlapped": {
     "description": "State of a run."
   },
+  "runReminded": "Reminded you",
+  "@runReminded": {
+    "description": "State of a run of a reminder."
+  },
+  "runNothingCame": "No file came in time",
+  "@runNothingCame": {
+    "description": "State of a run, when a routine waited for a file until a time."
+  },
   "runExpiredCount": "{count, plural, one {Skipped because it was too late to run} other {Missed # times and skipped because it was too late to run}}",
   "@runExpiredCount": {
     "description": "State of a run.",
@@ -4937,6 +5245,10 @@
   "runWhyChange": "a file changed",
   "@runWhyChange": {
     "description": "Beside a run."
+  },
+  "runWhyResumed": "after it was turned on",
+  "@runWhyResumed": {
+    "description": "Beside a run that makes up for the failed ones."
   },
   "runLineWaiting": "About to run",
   "@runLineWaiting": {
@@ -4989,6 +5301,10 @@
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
+  "runCardResumed": "Routine, run again after it was turned on",
+  "@runCardResumed": {
+    "description": "Over the card of a run in the chat."
+  },
   "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
@@ -5014,6 +5330,57 @@
   "@runCardOverlapped": {
     "description": "In the chat, behind the name of the routine. when is a day and a time.",
     "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAt": "Reminder · {when}",
+  "@reminderAt": {
+    "description": "In the chat, under what the user wanted to be reminded of. when is a day and a time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderLate": "Late reminder · {when}",
+  "@reminderLate": {
+    "description": "The same, when mywhale was closed or the Mac asleep at that time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderCaughtUp": "{count, plural, one {Reminder, missed once and shown now · {when}} other {Reminder, missed # times and shown once · {when}}}",
+  "@reminderCaughtUp": {
+    "description": "The same, when a repeated one was missed several times. when is the last of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingCame": "Nothing new came to “{folder}”",
+  "@nothingCame": {
+    "description": "In the chat and in a notification: a routine waited for a file until a time.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingCameBy": "Time is up for {title} · {when}",
+  "@nothingCameBy": {
+    "description": "Under that. title is the routine, when a day and a time.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
       "when": {
         "type": "String"
       }
@@ -5110,6 +5477,40 @@
         "type": "String"
       }
     }
+  },
+  "filesBrowse": "Open in Browser",
+  "@filesBrowse": {
+    "description": "Menu item and button: opens a web page a whale made in the default browser"
+  },
+  "filesReload": "Reload",
+  "@filesReload": {
+    "description": "Menu item and button: loads the web page that is open once more"
+  },
+  "filesLeads": "This page wants to open {place}",
+  "@filesLeads": {
+    "description": "Shown for a few seconds when the user pressed a link that leads out of a page. A button to open it in the browser follows",
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "filesPageFailed": "This page can’t be opened",
+  "@filesPageFailed": {
+    "description": "Shown over an open web page that crashed or never showed. A Reload button follows"
+  },
+  "filesPageStuck": "This page isn’t responding",
+  "@filesPageStuck": {
+    "description": "Shown over an open web page that hangs. A Reload button follows"
+  },
+  "filesSound": "Turn Sound On",
+  "@filesSound": {
+    "description": "Button shown while an open web page plays a sound nobody hears yet"
+  },
+  "filesMute": "Mute",
+  "@filesMute": {
+    "description": "Button shown while an open web page can be heard"
   },
   "filesRevealNamed": "Show {name} in Finder",
   "@filesRevealNamed": {
@@ -5745,6 +6146,14 @@
   "@healthNoMemory": {
     "description": "Line over the message field."
   },
+  "healthNoKitShort": "Some tools unavailable",
+  "@healthNoKitShort": {
+    "description": "Under a whale."
+  },
+  "healthNoKit": "Some of its tools can’t be reached. What you write is kept and sent once they can.",
+  "@healthNoKit": {
+    "description": "Line over the message field."
+  },
   "healthTooManyShort": "Has to wait",
   "@healthTooManyShort": {
     "description": "Under a whale."
@@ -6161,6 +6570,10 @@
   "@problemNoMemory": {
     "description": "Goes into noticeFailed."
   },
+  "problemNoKit": "some of its tools can’t be reached",
+  "@problemNoKit": {
+    "description": "Goes into noticeFailed."
+  },
   "problemModel": "the model failed",
   "@problemModel": {
     "description": "Goes into noticeFailed and retrying."
@@ -6392,6 +6805,15 @@
       }
     }
   },
+  "notifyReminder": "{count, plural, one {# reminder} other {# reminders}}",
+  "@notifyReminder": {
+    "description": "Several of several whales.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "errorNotReady": "mywhale isn’t ready yet. Try again in a moment.",
   "@errorNotReady": {
     "description": "The engine is still starting."
@@ -6515,6 +6937,10 @@
   "errorTrigger": "Choose when it should run.",
   "@errorTrigger": {
     "description": "Saving a routine."
+  },
+  "errorReminder": "A reminder goes by time only.",
+  "@errorReminder": {
+    "description": "Saving a reminder."
   },
   "errorCron": "This schedule can’t be read.",
   "@errorCron": {
@@ -6839,7 +7265,7 @@
   "@oneThingFirstName": {
     "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
   },
-  "oneThingAsk": "What should this whale take care of?",
+  "oneThingAsk": "What’s on your mind?",
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
   },

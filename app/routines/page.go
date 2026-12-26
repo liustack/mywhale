@@ -40,6 +40,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 		err  error
 	}
 	past := kit.Follow(d.Book.Watch, func() history { r, err := d.Book.Runs(id); return history{r, err} })
+	work := func() bool { return now().Spec.Remind == "" } // 不是提醒
 	busy := func() bool {
 		return slices.ContainsFunc(past.Get().runs, func(r Run) bool { return r.Status == Running || r.Status == Waiting })
 	}
@@ -62,27 +63,31 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 			})
 			kit.Rule(theme.MD)
 			kit.Still(theme.Row, func() { fact(locales.RoutineNext, func() string { return next(now(), d.Now()) }) })
-			kit.Rule(theme.MD)
-			kit.Still(theme.Row, func() {
-				fact(locales.RoutineMost, func() string { limit, _ := d.most(now().Spec.Limit); return limit })
-				ui.Show(func() bool { _, usual := d.most(now().Spec.Limit); return usual }, func() {
-					ui.Text(locales.RoutineAsSet).Style(theme.Note, theme.OneLine, s.Shrink(0))
+			ui.Show(work, func() {
+				kit.Rule(theme.MD)
+				kit.Still(theme.Row, func() {
+					fact(locales.RoutineMost, func() string { limit, _ := d.most(now().Spec.Limit); return limit })
+					ui.Show(func() bool { _, usual := d.most(now().Spec.Limit); return usual }, func() {
+						ui.Text(locales.RoutineAsSet).Style(theme.Note, theme.OneLine, s.Shrink(0))
+					})
 				})
 			})
 			ui.Show(func() bool { return now().Spec.Trigger.Folder == "" }, func() {
 				kit.Rule(theme.MD)
 				kit.Still(theme.Row, func() { fact(locales.RoutineMissed, func() string { return Late(now().Spec.Stale) }) })
 			})
-			kit.Rule(theme.MD)
-			kit.Foot(func() {
-				kit.Button(locales.RoutineRunNow(), kit.Plain, func() { d.run(id) }).Disabled(busy)
-				ui.Show(func() bool { return now().Over }, func() { // 不放宽，下次多半还停在这里
-					kit.Button(locales.RoutineRaise(), kit.Prominent, func() { d.Raise(ui.Untrack(now)) })
+			ui.Show(work, func() {
+				kit.Rule(theme.MD)
+				kit.Foot(func() {
+					kit.Button(locales.RoutineRunNow(), kit.Plain, func() { d.run(id) }).Disabled(busy)
+					ui.Show(func() bool { return now().Over }, func() { // 不放宽，下次多半还停在这里
+						kit.Button(locales.RoutineRaise(), kit.Prominent, func() { d.Raise(ui.Untrack(now)) })
+					})
 				})
 			})
 		})
-		kit.BlockWith(locales.RoutinePrompt(), "", nil, func() {
-			ui.Text(func() string { return now().Spec.Prompt }).Style(theme.Body, theme.Passage, s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Selectable()
+		kit.BlockWith(what(ui.Untrack(now).Spec), "", nil, func() {
+			ui.Text(func() string { return cmp.Or(now().Spec.Remind, now().Spec.Prompt) }).Style(theme.Body, theme.Passage, s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Selectable()
 			ui.Show(func() bool { return now().Entry != 0 }, func() {
 				kit.Rule(theme.MD)
 				kit.Line(locales.CommonSeeOriginal(), theme.Row, func() { said(ui.Untrack(now).Entry) }, func() {
@@ -131,6 +136,14 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 			kit.Button(locales.RoutineDelete(), kit.Plain, func() { d.Remove(ui.Untrack(now)) })
 		})
 	})
+}
+
+// what 是那段话上面的标题：要它做的，或者提醒。
+func what(sp Spec) string {
+	if sp.Remind != "" {
+		return locales.RoutineReminder()
+	}
+	return locales.RoutinePrompt()
 }
 
 func fact(name, now func() string) {
@@ -235,7 +248,7 @@ func word(st Status) string {
 }
 
 // causes 是这一次为什么不是照常到点做的。
-var causes = map[Cause]func() string{CatchUp: locales.RunWhyMissed, Manual: locales.RunWhyYou, Changed: locales.RunWhyChange}
+var causes = map[Cause]func() string{CatchUp: locales.RunWhyMissed, Manual: locales.RunWhyYou, Changed: locales.RunWhyChange, Resumed: locales.RunWhyResumed}
 
 func brief(r Run, now time.Time, limit int64) string {
 	at := r.Started
@@ -243,8 +256,8 @@ func brief(r Run, now time.Time, limit int64) string {
 		at = r.Due
 	}
 	parts := []string{kit.DayTime(at, now)}
-	if !r.Started.IsZero() && !r.Ended.IsZero() {
-		parts = append(parts, kit.Span(r.Ended.Sub(r.Started)))
+	if took := r.Ended.Sub(r.Started); !r.Started.IsZero() && took >= time.Second { // 提醒一下就说完了
+		parts = append(parts, kit.Span(took))
 	}
 	if used := kit.Used(r.Spent, limit); used != "" && r.Status != OverLimit {
 		parts = append(parts, used)

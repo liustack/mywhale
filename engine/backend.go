@@ -23,19 +23,38 @@ type backend struct{ e *Engine }
 var _ tools.Backend = backend{}
 
 func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.MemoryQuery) ([]tools.FoundMemory, error) {
-	hits, err := b.e.memories.Search(ctx, c.WhaleID, q.Query, q.Limit)
+	find := func(text string, limit int) ([]tools.FoundMemory, error) {
+		hits, err := b.e.memories.Search(ctx, c.WhaleID, text, limit)
+		out := make([]tools.FoundMemory, len(hits))
+		for i, h := range hits {
+			out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.OtherForm, h.ByAlias)}
+		}
+		return out, err
+	}
+	lists, joint, err := searchAll(q.Query, q.Also, find)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]tools.FoundMemory, len(hits))
-	for i, h := range hits {
-		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Loose: loose(h.Match)}
+	var out []tools.FoundMemory
+	for _, f := range merged(lists, joint, q.Limit, false,
+		func(m tools.FoundMemory) int64 { return m.ID }, func(m tools.FoundMemory) tools.Fit { return m.Fit }) {
+		f.Item.Fit = f.Fit
+		out = append(out, f.Item)
 	}
 	return out, nil
 }
 
-// loose says that a result does not have all the words searched for.
-func loose(m search.Match) bool { return m != search.Phrase && m != search.All }
+func fit(m search.Match, otherForm, byAlias bool) tools.Fit {
+	switch {
+	case m != search.Phrase && m != search.All:
+		return tools.SomeWords
+	case byAlias:
+		return tools.ByAlias
+	case otherForm:
+		return tools.OtherForm
+	}
+	return tools.AsTyped
+}
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
 	ev, err := b.e.evidence(ctx, c, "memory_write")
@@ -53,7 +72,7 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 		b.e.log(fmt.Errorf("engine: whale %d: memories close to a new one: %w", c.WhaleID, err))
 	}
 	res, err := b.store(ev).Write(ctx, memory.Draft{
-		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Quote: d.Quote,
+		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Aliases: d.Aliases, Quote: d.Quote,
 		Resident:    d.Resident != nil && *d.Resident,
 		NotResident: d.Resident != nil && !*d.Resident,
 		Importance:  d.Importance, Replaces: d.Replaces,
@@ -196,18 +215,23 @@ func (b backend) SearchHistory(ctx context.Context, c tools.Caller, q tools.Hist
 	if err != nil && err != outOfTurn {
 		return nil, err
 	}
-	hits, err := b.e.whales.Search(ctx, whale.SearchQuery{
-		Text: q.Query, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Without: at.heard, Limit: q.Limit, Excerpt: tools.SearchExcerpt,
+	lists, joint, err := searchAll(q.Query, q.Also, func(text string, limit int) ([]whale.SearchResult, error) {
+		return b.e.whales.Search(ctx, whale.SearchQuery{
+			Text: text, WhaleID: c.WhaleID, Kinds: spoken, Since: q.From, Until: q.Before, Best: !q.Newest, Current: true, Without: at.heard, Limit: limit, Excerpt: tools.SearchExcerpt,
+		})
 	})
 	if err != nil {
 		return nil, err
 	}
+	hits := merged(lists, joint, q.Limit, q.Newest,
+		func(h whale.SearchResult) int64 { return h.Message.ID }, func(h whale.SearchResult) tools.Fit { return fit(h.Match, h.OtherForm, false) })
 	results := map[int64]tools.Line{}
 	for _, h := range hits {
-		results[h.Message.ID] = hitLine(h)
+		results[h.Item.Message.ID] = hitLine(h.Item, h.Fit)
 	}
 	var out []tools.Passage
-	for i, h := range hits {
+	for i, found := range hits {
+		h := found.Item
 		if i >= searchWithContext && slices.ContainsFunc(out, func(p tools.Passage) bool { return p.Has(h.Message.ID) }) {
 			continue
 		}
@@ -254,8 +278,8 @@ func join(all []tools.Passage, p tools.Passage) []tools.Passage {
 }
 
 // hitLine is a result of a search, with the part that matches of a long one.
-func hitLine(h whale.SearchResult) tools.Line {
-	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Loose: loose(h.Match)}
+func hitLine(h whale.SearchResult, f tools.Fit) tools.Line {
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: f}
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}

@@ -47,6 +47,7 @@ type folderWatch struct {
 	routine.Watch
 	whale int64
 	title string
+	until time.Time     // when to stop waiting and tell of it, zero for never
 	last  routine.Files // at the last look
 	lost  bool          // it could not be read, which has been told
 	runs  bool          // a run of the routine is under way
@@ -135,7 +136,12 @@ func (s *schedule) begin(r routine.Run, why string) {
 	if why == "" {
 		why = runWhy(def, r, s.e.cfg.Location)
 	}
-	err = main.call(s.e.ctx, func() error { return main.startRun(def, r, why) })
+	err = main.call(s.e.ctx, func() error {
+		if def.Tells(r) {
+			return main.remind(def, r)
+		}
+		return main.startRun(def, r, why)
+	})
 	if err != nil && !errors.Is(err, ErrClosed) {
 		s.e.log(fmt.Errorf("engine: run %d: %w", r.ID, err))
 	}
@@ -156,7 +162,7 @@ func (s *schedule) tellSkipped(r routine.Run) {
 		return
 	}
 	if main := s.e.of(who{whale: def.WhaleID}); main != nil {
-		main.post(func() { main.runCard(def.Title, r) })
+		main.post(func() { main.runCard(def, r) })
 	}
 }
 
@@ -192,7 +198,8 @@ func (s *schedule) watchFolders() {
 				s.watches[r.ID] = &folderWatch{Watch: r.Trigger.Watch, runs: runs}
 				s.see(r.ID, s.watches[r.ID])
 			}
-			s.watches[r.ID].whale, s.watches[r.ID].title = r.WhaleID, r.Title
+			w := s.watches[r.ID]
+			w.whale, w.title, w.until = r.WhaleID, r.Title, r.Waits
 		}
 	}
 	maps.DeleteFunc(s.watches, func(id int64, _ *folderWatch) bool { return !seen[id] })
@@ -222,12 +229,12 @@ func (s *schedule) watchLater() {
 
 // see reads a folder beside this goroutine, as one on a network may hang.
 func (s *schedule) see(id int64, w *folderWatch) {
-	watch := w.Watch
+	watch, began := w.Watch, s.e.now()
 	s.e.spawn(func() {
 		files, err := filesIn(watch)
 		s.post(func() {
 			if s.watches[id] == w {
-				s.saw(id, w, files, err)
+				s.saw(id, w, began, files, err)
 			}
 		})
 	})
@@ -275,7 +282,8 @@ func filesNow(w routine.Watch) routine.Files {
 	return files
 }
 
-func (s *schedule) saw(id int64, w *folderWatch, files routine.Files, err error) {
+// saw deals with a look at a folder that began at a time.
+func (s *schedule) saw(id int64, w *folderWatch, began time.Time, files routine.Files, err error) {
 	if err != nil {
 		if !w.lost {
 			w.lost = true
@@ -294,7 +302,7 @@ func (s *schedule) saw(id int64, w *folderWatch, files routine.Files, err error)
 	case known == nil: // made before this was kept, or the folder could not be read then
 		s.unseen(id, s.e.routines.See(s.e.ctx, id, w.Watch, files))
 		return
-	case w.runs || !settled || maps.Equal(files, known) && !w.after && !w.again:
+	case w.runs || !settled:
 		return
 	}
 	var changed []string
@@ -304,6 +312,15 @@ func (s *schedule) saw(id int64, w *folderWatch, files routine.Files, err error)
 		}
 	}
 	slices.Sort(changed)
+	switch {
+	// What was there in time was there at a look that began after it, so a file
+	// that came at the last moment is not told as missing.
+	case len(changed) == 0 && !w.until.IsZero() && !began.Before(w.until):
+		s.nothingCame(id, w)
+		return
+	case maps.Equal(files, known) && !w.after && !w.again:
+		return
+	}
 	// The run before was for what came during the one before that, and
 	// something came again. Most likely the routine feeds itself.
 	loop := w.after && w.again && len(changed) > 0
@@ -333,6 +350,19 @@ func (s *schedule) saw(id int64, w *folderWatch, files routine.Files, err error)
 		why += fmt.Sprintf(" And %d more.", more)
 	}
 	s.begin(r, why)
+}
+
+// nothingCame ends a watch that has waited long enough.
+func (s *schedule) nothingCame(id int64, w *folderWatch) {
+	r, ok, err := s.e.routines.NothingCame(s.e.ctx, id, w.Watch, w.until)
+	if err != nil {
+		s.e.log(fmt.Errorf("engine: routine %d: %w", id, err)) // the next look tries again
+		return
+	}
+	w.until = time.Time{}
+	if ok {
+		s.begin(r, "")
+	}
 }
 
 // unseen notes why the files of a look could not be dealt with. They are still

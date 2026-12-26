@@ -12,6 +12,7 @@ import (
 
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -40,6 +41,8 @@ type conversation struct {
 	attached int      // the process (pass.gen) that has the session open
 	shut     int      // the last one that would not
 
+	permission Permission // what the open session may do, see givePermission
+
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none
 	sending  *outgoing // the message in that call, if it is one
@@ -67,7 +70,7 @@ type conversation struct {
 	errors     int // failed turns in a row
 
 	residentLate bool   // dsh could not be given the resident text before this message
-	outsideNews  bool   // so is the news in front of this message
+	outsideNews  bool   // so is what stands in front of this message: news, or files by their paths
 	toldPersona  string // told in a message, as dsh has an older one
 	ageTimer     func()
 	toolsTimer   func()
@@ -204,9 +207,12 @@ func (c *conversation) next() {
 			folders = append(folders, c.outbox[i].folder)
 		}
 		if c.work != nil {
-			// A task has no session of its own to look after between turns.
+			// A task has no session of its own to look after between turns, unless a
+			// command it left running may have dsh begin one.
 			if len(c.outbox) == 0 {
-				c.rest()
+				if len(c.jobs) == 0 || !c.givePermission() {
+					c.rest()
+				}
 				return
 			}
 			if !c.keepWithin() {
@@ -245,6 +251,9 @@ func (c *conversation) next() {
 			return
 		}
 		c.open()
+		return
+	}
+	if resting && c.givePermission() {
 		return
 	}
 	cause := ""
@@ -352,7 +361,7 @@ func (c *conversation) open() {
 		}, func(err error) {
 			switch {
 			case err == nil:
-				c.attached = p.gen
+				c.attached, c.permission = p.gen, p.preset.Permission
 				c.register(s.SessionID, true)
 			case errors.Is(err, ErrGone):
 				c.gone()
@@ -391,12 +400,13 @@ func (c *conversation) open() {
 			return
 		}
 		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
-		c.attached = p.gen
+		c.attached, c.permission = p.gen, p.preset.Permission
 		c.register(id, false)
 	})
 }
 
-// notOpened gives up on what waits for a session that dsh does not open. Only
+// notOpened gives up on what waits for a session that dsh does not open, or does
+// not give the permission of its whale. Only
 // after several times is the session to blame, and never when dsh does not run
 // the whale at all.
 func (c *conversation) notOpened(err error) {
@@ -450,11 +460,23 @@ func (c *conversation) broken(err error) {
 	c.withdraw()
 }
 
-// toolsReady says whether dsh has our tools for this whale. Without them the
-// whale would chat on with no memory and nobody would know, so nothing is sent
-// until they are there.
+// toolsAway gives the problems of this whale with our tools: one for each set
+// that dsh has not connected to.
+func (c *conversation) toolsAway() []Problem {
+	var out []Problem
+	for _, set := range tools.Sets {
+		if !c.e.tools.Connected(c.whale, set) {
+			out = append(out, without[set])
+		}
+	}
+	return out
+}
+
+// toolsReady says whether dsh has all our tools for this whale. Without them it
+// would chat on with no memory, or delete what should go to the Trash, and nobody
+// would know. So nothing is sent until they are there.
 func (c *conversation) toolsReady() bool {
-	if c.e.tools.Connected(c.whale) {
+	if len(c.toolsAway()) == 0 {
 		c.noToolsTimer()
 		return true
 	}
@@ -462,8 +484,10 @@ func (c *conversation) toolsReady() bool {
 		c.toolsTimer = c.e.cfg.Clock.AfterFunc(c.e.cfg.ToolsWait, func() {
 			c.post(func() {
 				c.toolsTimer = nil
-				if !c.e.tools.Connected(c.whale) && len(c.outbox) > 0 {
-					c.e.health.report(NoMemory, c.whale, "")
+				if away := c.toolsAway(); len(away) > 0 && len(c.outbox) > 0 {
+					for _, p := range away {
+						c.e.health.report(p, c.whale, "")
+					}
 					c.publish()
 				}
 			})
@@ -505,6 +529,44 @@ func (c *conversation) giveResident() bool {
 			c.residentLate = true
 			c.e.keeper.forgetResident(c.whale)
 			c.e.log(fmt.Errorf("engine: whale %d: resident memories: %w", c.whale, err))
+		}
+	})
+	return true
+}
+
+// givePermission hands dsh what the whale may do now, when the user has changed
+// it since the session was opened. It reports whether that is under way, or came
+// to nothing. No turn begins with an old one. It is called at rest, so a turn goes
+// on as it began, and what waits for the user in it is left to them.
+func (c *conversation) givePermission() bool {
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen {
+		return false
+	}
+	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
+	switch {
+	case err != nil && len(c.outbox) == 0:
+		c.check(err)
+		return false
+	case err != nil:
+		c.broken(err)
+		return true
+	case w.Permission == c.permission, len(c.outbox) == 0 && c.shut == c.pass.gen:
+		return false // once is enough while nobody wants anything of it
+	}
+	id := c.session.SessionID
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+		return c.e.cfg.Harness.SetPermission(ctx, id, w.Permission)
+	}, func(err error) {
+		switch {
+		case err == nil:
+			c.permission = w.Permission
+		case c.stopping != nil: // it was called off
+		case errors.Is(err, ErrGone):
+			c.gone()
+		case errors.Is(err, ErrNoSession):
+			c.endSession(renewLost)
+		default:
+			c.notOpened(fmt.Errorf("permission: %w", err))
 		}
 	})
 	return true
@@ -753,14 +815,17 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	if err != nil {
 		return p, nil, err
 	}
-	n := Note{WhaleID: c.whale}
+	n := Note{WhaleID: c.whale, Now: c.e.now()}
 	p.Text = o.text
+	c.outsideNews = false
 	if o.message != 0 {
 		m, err := c.e.whales.Message(ctx, o.message)
 		if err != nil {
 			return p, nil, err
 		}
-		p.Text, p.Attachments = m.Body, m.Attachments
+		p.Text = m.Body
+		p.Attachments, n.Pointed = byPath(m.Attachments)
+		c.outsideNews = len(n.Pointed) > 0
 		n.Correction = m.Replaces != 0
 	}
 	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
@@ -778,7 +843,6 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		return p, nil, err
 	}
 	var heard int64
-	c.outsideNews = false
 	for _, x := range news {
 		n.News = append(n.News, x.text)
 		c.outsideNews = c.outsideNews || x.outside
@@ -829,6 +893,26 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			c.toldPersona = n.Persona
 		}
 	}, nil
+}
+
+// UploadLimit is how large a file may be, in bytes, to be read and handed to
+// dsh. The whale is told where a larger one is.
+const UploadLimit = 20 << 20
+
+// FolderMIME is the type of an attachment that is a folder. It stays where it
+// is, and the whale is told of it.
+const FolderMIME = "inode/directory"
+
+// byPath tells what is uploaded from what the whale is told the path of.
+func byPath(all []Attachment) (upload, pointed []Attachment) {
+	for _, a := range all {
+		if a.MIME == FolderMIME || a.Size > UploadLimit {
+			pointed = append(pointed, a)
+		} else {
+			upload = append(upload, a)
+		}
+	}
+	return upload, pointed
 }
 
 // openItems reads what a whale has unfinished from the records.
@@ -1124,7 +1208,7 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
+	if !c.cutShort || p == NoMemory || p == NoKit || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
 		return
 	}
 	c.cutShort = false

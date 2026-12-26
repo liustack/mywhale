@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
@@ -39,12 +40,16 @@ type Window struct {
 	Peek *files.Peek
 	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
 	Gallery *gallery.Viewer
+	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
+	Pages *pages.Viewer
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
 	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
 	Skills func(at skills.At)
 	// Connectors 打开连接器的窗口，停在哪一个。浏览器和操作电脑也在里面。
 	Connectors func(at connectors.At)
+	// Credits 打开致谢，用到的别人的东西和它们的许可证。没打包的应用里没有这份文件，就是 nil。
+	Credits func() error
 	// Text 是对话正文的字号，是 theme.TextSizes 里的一档。设置窗口改的也是它。
 	Text *ui.Signal[float32]
 	// Pane 是设置停在哪一页，关了应用再开还是它。
@@ -89,6 +94,7 @@ type Window struct {
 	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
+	early   []string // 头一次打开，小鲸还没建好就送来的文件
 
 	c     *ui.Context
 	saved Saved
@@ -122,6 +128,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
+	w.Pages = pages.New(w.Peek, sv.Pages)
+	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
 	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
@@ -131,7 +139,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Draft, w.inbox.Peek = w.show, w.drafts.Card, w.Peek
+	w.inbox.Visit, w.inbox.Draft, w.inbox.Stopped, w.inbox.Peek = w.show, w.drafts.Card, w.halted, w.Peek
 	w.leaf = newSheaf()
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
@@ -151,7 +159,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card,
+		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
@@ -178,7 +186,10 @@ func (w *Window) need(id int64) string {
 
 // brief 同 wants，只是地方太窄，写不下是哪一件。what 是写得下时说的那一件。
 func brief(it pending.Item) (short, what string) {
-	if it.Request != nil {
+	switch {
+	case it.Request != nil && it.Request.Stopped != nil:
+		return it.Request.Title, it.Request.Title
+	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}
 	return locales.TaskNeedsAnswer(), it.Question.Ask
@@ -187,9 +198,17 @@ func brief(it pending.Item) (short, what string) {
 func wants(it pending.Item) string {
 	switch {
 	case it.Request != nil:
-		return locales.ApprovalLabel(it.Request.Title)
+		return it.Request.Label()
 	}
 	return locales.QuestionWaiting(it.Question.Ask)
+}
+
+// halted 是一件被停用了的例行任务的卡片。
+func (w *Window) halted(r approvals.Request, desk approvals.Desk) {
+	approvals.StoppedCard(r, desk, func() {
+		w.Go(r.Whale)
+		w.turn(leaf{kind: choreLeaf, id: r.Stopped.Routine})
+	}, w.sv.Now())
 }
 
 // tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
@@ -230,7 +249,24 @@ func (w *Window) wants(k whales.Whale) bool {
 func (w *Window) Updates() *updates.Desk { return w.updates }
 
 // Settle 把还留着能反悔的回答都交出去，退出之前叫。
-func (w *Window) Settle() { w.replies.Flush() }
+func (w *Window) Settle() {
+	w.replies.Flush()
+	w.Pages.Drop()
+}
+
+// Shut 是窗口要收起来了，返回要不要留着它。按 Cmd+W（keys）先只关画廊或开着的网页，再按才收
+// 窗口。点红灯几样一起，网页当场关，收起来的窗口里没有动画可等。
+func (w *Window) Shut(keys bool) bool {
+	gallery := ui.Untrack(w.galleryOpen)
+	if gallery {
+		w.Gallery.Hide()
+	}
+	if keys {
+		return gallery || w.Pages.Leave()
+	}
+	w.Pages.Close()
+	return false
+}
 
 // Go 切到一头鲸鱼的对话，0 是「等你处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
@@ -250,6 +286,7 @@ func (w *Window) Go(id int64) {
 // show 切过去并停在某一条，entry 是 0 就只切过去。
 func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
+	w.Pages.Leave()
 	w.over.Set(false)
 	if entry != 0 {
 		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
@@ -371,7 +408,7 @@ func (w *Window) View() {
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if w.shut() {
+		if w.Pages.Leave() || w.shut() {
 			return
 		}
 		if w.at.Peek() == fresh && !w.overLeft.Peek() {
@@ -465,6 +502,9 @@ func (w *Window) follow() {
 	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
 		if hatched { // 头一次打开，引擎刚把小鲸建好
 			w.Go(w.Roster.All.Peek()[0].ID)
+			files := w.early
+			w.early = nil
+			w.Take(files)
 		}
 	})
 	made := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
@@ -476,7 +516,13 @@ func (w *Window) follow() {
 			made()
 		}
 		w.find.open.Set(false)
+		w.Pages.Leave()
 		w.look()
+	})
+	ui.Watch(w.Pages.Showing, func(on, _ bool) {
+		if on { // 它盖在对话上，对话里的查找也跟着收起来
+			w.find.open.Set(false)
+		}
 	})
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
 		if on {
@@ -582,7 +628,7 @@ func (w *Window) center() {
 		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 	}
 	w.catches(box, here, give, func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -609,6 +655,7 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
+		w.Pages.View()
 	})
 }
 
@@ -693,8 +740,9 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
+	w.Pages.Leave() // 放进输入区的，让你看得见
 	if n := t.Attach(files...); n > 0 {
-		w.c.AddToast(ui.Toast{Title: locales.WindowDropRefused(n), Description: locales.WindowDropRefusedDetail(), Timeout: 5 * time.Second})
+		w.Tell(locales.WindowDropRefused(n), locales.WindowDropRefusedDetail())
 	}
 }
 
@@ -929,7 +977,38 @@ func (w *Window) fold() {
 }
 
 func (w *Window) actions() whales.Actions {
-	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive}
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+}
+
+// Tell 在窗口里说一句，几秒后自己收走。
+func (w *Window) Tell(title, detail string) {
+	w.c.AddToast(ui.Toast{Title: title, Description: detail, Timeout: 5 * time.Second})
+}
+
+// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
+func (w *Window) Take(files []string) {
+	if len(files) == 0 {
+		return
+	}
+	at := w.at.Peek()
+	switch {
+	case at == nobody:
+		w.early = append(w.early, files...)
+		return
+	case at == inbox:
+		at = w.whale.Peek()
+		if w.Roster.Peek(at).ID == 0 {
+			at = w.Roster.All.Peek()[0].ID
+		}
+	}
+	w.give(at, files)
+}
+
+// give 切到一头鲸鱼那里，把文件放进它的输入区，等你说话。
+func (w *Window) give(id int64, files []string) {
+	w.Go(id)
+	w.attach(w.threadOf(id), files)
+	w.home()
 }
 
 func (w *Window) askDelete(k whales.Whale) {

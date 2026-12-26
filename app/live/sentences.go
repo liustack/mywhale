@@ -22,7 +22,7 @@ import (
 var troubles = map[engine.Problem]func() string{
 	engine.NotInstalled: locales.ProblemNotInstalled, engine.UnknownVersion: locales.ProblemUnknownVersion, engine.Broken: locales.ProblemBroken,
 	engine.SignedOut: locales.ProblemSignedOut, engine.OutOfCredit: locales.ProblemNoCredit, engine.Offline: locales.ProblemOffline,
-	engine.NoMemory: locales.ProblemNoMemory, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
+	engine.NoMemory: locales.ProblemNoMemory, engine.NoKit: locales.ProblemNoKit, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
 	engine.ServerError: locales.ProblemServer, engine.LogUploaded: locales.ProblemUploaded, engine.WhaleBroken: locales.ProblemWhale,
 	engine.NoWebSearch: locales.ProblemNoSearch, engine.SkillMissing: locales.ProblemSkill, engine.ConnectorMissing: locales.ProblemConnector,
 	engine.TooLong: locales.ProblemTooLong,
@@ -213,7 +213,8 @@ var unproven = map[task.Reason]func() string{
 	task.ReasonNoPath: locales.TaskWhyNoPath, task.ReasonRelative: locales.TaskWhyRelative, task.ReasonMissing: locales.TaskWhyMissing,
 	task.ReasonUnreadable: locales.TaskWhyUnreadable, task.ReasonNotFile: locales.TaskWhyNotFile, task.ReasonOld: locales.TaskWhyOld,
 	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
-	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink,
+	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink, task.ReasonOwnCommand: locales.TaskWhyOwnCommand,
+	task.ReasonPageErrors: locales.TaskWhyPageErrors, task.ReasonPageNotSeen: locales.TaskWhyPageNotSeen,
 }
 
 // silent 是别的鲸鱼为什么没有回话。
@@ -386,7 +387,7 @@ func (l *Live) Banner(n engine.Notification) (title, text string) {
 
 var gathered = map[engine.NotificationKind]func(count int) string{
 	engine.NotifyNeedsYou: locales.NotifyNeedsYou, engine.NotifyTaskDone: locales.NotifyTaskDone, engine.NotifyTaskFailed: locales.NotifyTaskFailed,
-	engine.NotifyRoutineDone: locales.NotifyRoutineDone, engine.NotifyOverLimit: locales.NotifyOverLimit,
+	engine.NotifyRoutineDone: locales.NotifyRoutineDone, engine.NotifyOverLimit: locales.NotifyOverLimit, engine.NotifyReminder: locales.NotifyReminder,
 }
 
 func (l *Live) news(a engine.About) string {
@@ -395,6 +396,12 @@ func (l *Live) news(a engine.About) string {
 		return l.asking(*a.Ask)
 	case a.Outcome != nil:
 		return locales.JoinColon(a.Outcome.Title, came(*a.Outcome)+"\n"+doubts(*a.Outcome))
+	case a.Told != nil:
+		text, about, _ := l.reminds(*a.Told)
+		if a.Told.Folder != "" {
+			about = a.Told.Title
+		}
+		return locales.JoinColon(about, text)
 	case a.Over != nil && a.Title != "":
 		return locales.JoinColon(a.Title, over(*a.Over))
 	case a.Over != nil:

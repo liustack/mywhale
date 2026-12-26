@@ -98,16 +98,16 @@ func TestProtocolVersionsAndConnection(t *testing.T) {
 			if !strings.Contains(s.InitializeResult().Instructions, "history_search") {
 				t.Errorf("instructions %q", s.InitializeResult().Instructions)
 			}
-			if e.srv.Connected(7) || len(e.links) != 0 {
+			if e.srv.Connected(7, tools.Standing) || len(e.links) != 0 {
 				t.Fatal("connected before the tools were listed")
 			}
 			if _, err := s.ListTools(context.Background(), nil); err != nil {
 				t.Fatal(err)
 			}
-			if !e.srv.Connected(7) || e.srv.Connected(8) {
-				t.Errorf("Connected(7)=%v Connected(8)=%v", e.srv.Connected(7), e.srv.Connected(8))
+			if !e.srv.Connected(7, tools.Standing) || e.srv.Connected(8, tools.Standing) {
+				t.Errorf("Connected(7)=%v Connected(8)=%v", e.srv.Connected(7, tools.Standing), e.srv.Connected(8, tools.Standing))
 			}
-			if want := []link{{7, true}}; !slices.Equal(e.links, want) {
+			if want := []link{{7, tools.Standing, true}}; !slices.Equal(e.links, want) {
 				t.Errorf("notified %v, want %v", e.links, want)
 			}
 		})
@@ -140,12 +140,47 @@ func TestConnectionEnds(t *testing.T) {
 	e.srv.Grant(2) // a new token means the old client is gone
 	list(3)
 	e.srv.Close()
-	want := []link{{1, true}, {1, false}, {1, true}, {1, false}, {2, true}, {2, false}, {3, true}, {3, false}}
+	const set = tools.Standing
+	want := []link{{1, set, true}, {1, set, false}, {1, set, true}, {1, set, false}, {2, set, true}, {2, set, false}, {3, set, true}, {3, set, false}}
 	if !slices.Equal(e.links, want) {
 		t.Errorf("notified %v\nwant %v", e.links, want)
 	}
-	if e.srv.Connected(3) {
+	if e.srv.Connected(3, tools.Standing) {
 		t.Error("still connected after Close")
+	}
+}
+
+// A whale that has listed the tools of one server has not listed those of the
+// other: each is told of on its own.
+func TestTheTwoServersConnectOnTheirOwn(t *testing.T) {
+	e := newEnv(t)
+	token := e.srv.Grant(1)
+	list := func(url string) {
+		t.Helper()
+		s, err := e.dialAt(url, token, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		if _, err := s.ListTools(context.Background(), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list(e.url)
+	if !e.srv.Connected(1, tools.Standing) || e.srv.Connected(1, tools.OnDemand) {
+		t.Error("the tools to load count as there before they were listed")
+	}
+	list(tools.KitURL(e.url))
+	if !e.srv.Connected(1, tools.OnDemand) {
+		t.Error("the tools to load were listed and do not count as there")
+	}
+	e.srv.Disconnect(1)
+	want := []link{{1, tools.Standing, true}, {1, tools.OnDemand, true}, {1, tools.Standing, false}, {1, tools.OnDemand, false}}
+	if !slices.Equal(e.links, want) {
+		t.Errorf("notified %v\nwant %v", e.links, want)
+	}
+	if code, body := post(t, tools.KitURL(e.url), "Bearer nope"); code != 401 || body != "" {
+		t.Errorf("a wrong token: %d %q", code, body)
 	}
 }
 

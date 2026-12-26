@@ -34,6 +34,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
+	"github.com/liustack/mywhale/whale"
 )
 
 // Disk is what dsh keeps between two processes: its sessions by number.
@@ -128,6 +131,7 @@ type Faults struct {
 	SendLost    []error       // for the next messages, after they are taken
 	NewSession  []error       // for the next new sessions
 	SetResident []error       // for the next times that what is resident changes
+	SetLevel    []error       // for the next times that a session is given another permission
 	Resume      []error       // for the next sessions resumed
 	Decide      error         // for every decision
 	Compact     error         // for every compaction
@@ -140,7 +144,8 @@ type Faults struct {
 	LostLags    time.Duration // the errors of SendLost come this late
 	TurnLags    time.Duration // a turn begins this long after its message
 	GoneLags    time.Duration // Gone comes this long after a crash
-	NoTools     bool          // the tools are not connected at start
+	NoTools     bool          // the tools a whale always has are not connected at start
+	NoKit       bool          // nor those it loads
 	NoWebSearch bool          // the account does without
 	Skills      error         // for every look at the skills
 	SkillsLag   time.Duration // a change of the skills is noticed this late
@@ -151,6 +156,7 @@ type Faults struct {
 type session struct {
 	id string
 	place
+	level   engine.Permission
 	turn    *Turn
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
@@ -334,7 +340,7 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	}
 	names := map[string]bool{}
 	for _, p := range s.Presets {
-		if names[p.Name] || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.Dir == "" {
+		if names[p.Name] || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.KitURL == "" || p.Dir == "" {
 			h.t.Errorf("dsh: bad preset %+v", p)
 		}
 		names[p.Name] = true
@@ -361,7 +367,6 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	if h.uploaded {
 		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
 	}
-	noTools := h.Faults.NoTools
 	fallsOver := h.Faults.FallsOver > 0
 	if fallsOver {
 		h.Faults.FallsOver--
@@ -384,9 +389,7 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 		}
 	}
 	h.mu.Unlock()
-	if !noTools {
-		h.ConnectTools()
-	}
+	h.ConnectTools()
 	if fallsOver {
 		h.Crash()
 		time.Sleep(time.Millisecond) // the signal is read before Start is back
@@ -403,11 +406,11 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 		h.mu.Unlock()
 		return engine.ErrGone
 	}
-	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.Dir == "" {
+	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.KitURL == "" || p.Dir == "" {
 		h.t.Errorf("dsh: bad preset to add %+v", p)
 	}
 	h.checkExtras(engine.Setup{Presets: []engine.Preset{p}, Folders: h.setup.Folders})
-	err, died, noTools := pop(&h.Faults.AddPreset), h.died, h.Faults.NoTools
+	err, died := pop(&h.Faults.AddPreset), h.died
 	h.mu.Unlock()
 	select {
 	case <-time.After(joins):
@@ -427,15 +430,7 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 		h.dead[p.Name] = why
 	}
 	h.mu.Unlock()
-	if noTools {
-		return nil
-	}
-	if c, err := h.dial(p); err == nil { // it may be deleted already
-		if _, err := c.ListTools(ctx, nil); err != nil {
-			h.t.Errorf("dsh: list the tools of %s: %v", p.Name, err)
-		}
-		c.Close()
-	}
+	h.connect(ctx, p, false) // it may be deleted already
 	return nil
 }
 
@@ -446,18 +441,37 @@ func (h *Harness) Added() []engine.Preset {
 	return slices.Clone(h.added)
 }
 
-// ConnectTools has every preset list its tools.
+// ConnectTools has every preset list its tools, of the servers that are not
+// among the faults.
 func (h *Harness) ConnectTools() {
 	h.mu.Lock()
 	presets := h.setup.Presets
 	h.mu.Unlock()
 	for _, p := range presets {
-		c, err := h.dial(p)
+		h.connect(context.Background(), p, true)
+	}
+}
+
+// connect has a preset list its tools. must says that both servers know it.
+func (h *Harness) connect(ctx context.Context, p engine.Preset, must bool) {
+	h.mu.Lock()
+	var urls []string
+	if !h.Faults.NoTools {
+		urls = append(urls, p.ToolsURL)
+	}
+	if !h.Faults.NoKit {
+		urls = append(urls, p.KitURL)
+	}
+	h.mu.Unlock()
+	for _, url := range urls {
+		c, err := h.dial(url, p.ToolsToken)
 		if err != nil {
-			h.t.Errorf("dsh: connect the tools of %s: %v", p.Name, err)
+			if must {
+				h.t.Errorf("dsh: connect the tools of %s: %v", p.Name, err)
+			}
 			continue
 		}
-		if _, err := c.ListTools(context.Background(), nil); err != nil {
+		if _, err := c.ListTools(ctx, nil); err != nil {
 			h.t.Errorf("dsh: list the tools of %s: %v", p.Name, err)
 		}
 		c.Close()
@@ -492,14 +506,14 @@ func serve(h http.Handler, r *http.Request) *http.Response {
 	return w.Result()
 }
 
-func (h *Harness) dial(p engine.Preset) (*mcp.ClientSession, error) {
+func (h *Harness) dial(url, token string) (*mcp.ClientSession, error) {
 	c := mcp.NewClient(&mcp.Implementation{Name: "dsh", Version: "test"}, nil)
-	over := carrier{token: p.ToolsToken}
+	over := carrier{token: token}
 	if h.tools != nil {
 		over.h = h.tools()
 	}
 	return c.Connect(context.Background(), &mcp.StreamableClientTransport{
-		Endpoint: p.ToolsURL, HTTPClient: &http.Client{Transport: over},
+		Endpoint: url, HTTPClient: &http.Client{Transport: over},
 	}, nil)
 }
 
@@ -579,7 +593,7 @@ func (h *Harness) NewSession(_ context.Context, name, dir string) (string, error
 	h.disk.last++
 	id := fmt.Sprintf("session-%d", h.disk.last)
 	h.disk.sessions[id] = at
-	h.open[id] = newSession(id, at)
+	h.open[id] = h.newSession(id, at)
 	return id, nil
 }
 
@@ -594,8 +608,10 @@ func (h *Harness) Knows(session string) string {
 	return b.String()
 }
 
-func newSession(id string, at place) *session {
-	return &session{id: id, place: at, taken: map[string]time.Time{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
+// newSession has the permission its whale had when dsh was given it. mu is held.
+func (h *Harness) newSession(id string, at place) *session {
+	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == at.preset })
+	return &session{id: id, place: at, level: h.setup.Presets[i].Permission, taken: map[string]time.Time{}, redone: map[string]bool{}, over: map[string]bool{}, jobs: map[string]string{}}
 }
 
 // Dir gives where a session works.
@@ -676,7 +692,7 @@ func (h *Harness) ResumeSession(_ context.Context, id, name, dir string) error {
 	if was != at {
 		h.t.Errorf("dsh: %s was made with %+v, resumed with %+v", id, was, at)
 	}
-	h.open[id] = newSession(id, at)
+	h.open[id] = h.newSession(id, at)
 	return nil
 }
 
@@ -991,6 +1007,53 @@ func (h *Harness) SetResident(_ context.Context, name, text string) error {
 	}
 	h.resident[name] = text
 	return nil
+}
+
+func (h *Harness) SetPermission(_ context.Context, id string, p engine.Permission) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ErrGone
+	}
+	s := h.open[id]
+	if s == nil {
+		h.t.Errorf("dsh: a permission for %s, which is not open", id)
+		return engine.ErrNoSession
+	}
+	if err := h.ill(s.preset); err != nil {
+		return err
+	}
+	if err := pop(&h.Faults.SetLevel); err != nil {
+		return err
+	}
+	if s.turn != nil {
+		h.t.Errorf("dsh: the permission of %s was changed in the middle of a turn", id)
+	}
+	if s.level == p {
+		h.t.Errorf("dsh: %s was given the permission it has", id)
+	}
+	s.level = p
+	return nil
+}
+
+// Permissions gives what the open sessions of a whale may do now, by session.
+func (h *Harness) Permissions(whaleID int64) map[string]engine.Permission {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := map[string]engine.Permission{}
+	for id, s := range h.open {
+		if s.preset == preset(whaleID) {
+			out[id] = s.level
+		}
+	}
+	return out
+}
+
+// Permission is what the session may do in this turn.
+func (t *Turn) Permission() engine.Permission {
+	t.h.mu.Lock()
+	defer t.h.mu.Unlock()
+	return t.s.level
 }
 
 func (h *Harness) Decide(_ context.Context, askID string, allow bool) error {
@@ -1321,13 +1384,22 @@ func (t *Turn) end(call, output string, succeeded bool) {
 // Use is a whole call to a tool of dsh.
 func (t *Turn) Use(tool, args, output string) { t.Return(t.Call(tool, args), output) }
 
+// setOf says which of our servers a tool is on.
+func setOf(tool string) tools.Set {
+	if slices.Contains(tools.Names(tools.OnDemand), tool) {
+		return tools.OnDemand
+	}
+	return tools.Standing
+}
+
 // Ours calls a tool of the application for real and gives what the model reads.
+// One that has to be loaded counts as loaded.
 func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bool) {
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.h.t.Fatal(err)
 	}
-	call := t.Call("mcp__mywhale__"+tool, string(raw))
+	call := t.Call(toolname.In(string(setOf(tool)), tool), string(raw))
 	answer, refused = t.h.CallTool(t.s.preset, tool, args)
 	t.Return(call, answer)
 	return answer, refused
@@ -1357,7 +1429,11 @@ func (h *Harness) CallTool(name, tool string, args map[string]any) (answer strin
 	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
 	p := h.setup.Presets[i]
 	h.mu.Unlock()
-	c, err := h.dial(p)
+	url := p.ToolsURL
+	if setOf(tool) == tools.OnDemand {
+		url = p.KitURL
+	}
+	c, err := h.dial(url, p.ToolsToken)
 	if err != nil {
 		h.t.Errorf("dsh: %s: %v", tool, err)
 		return "", true
@@ -1370,6 +1446,10 @@ func (h *Harness) CallTool(name, tool string, args map[string]any) (answer strin
 	}
 	var b strings.Builder
 	for _, part := range res.Content {
+		if im, ok := part.(*mcp.ImageContent); ok {
+			fmt.Fprintf(&b, "\n[%s, %d bytes]", im.MIMEType, len(im.Data))
+			continue
+		}
 		b.WriteString(part.(*mcp.TextContent).Text)
 	}
 	return b.String(), res.IsError
@@ -1445,8 +1525,13 @@ func (t *Turn) Do(tool, args, reason string) bool {
 
 // Outside is a call that the sandbox of dsh refuses at first. As the refusal
 // tells it to, the model makes the same call again, asking for more. args are
-// those of the first one.
+// those of the first one. A whale that may do everything is not refused, and asks
+// for nothing.
 func (t *Turn) Outside(tool, args, why string) bool {
+	if t.Permission() == whale.PermissionFull {
+		t.Use(tool, args, "done")
+		return true
+	}
 	hint := "[sandbox: file access denied under workspace-write mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
 	first := t.Call(tool, args)
 	if tool == "bash" {

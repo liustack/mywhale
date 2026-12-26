@@ -48,6 +48,7 @@ const (
 	menuGallery
 	menuGo
 	menuWindow
+	menuHelp
 )
 
 // Group 是一个菜单里的命令，Commands 之间空的一项是分隔线。Shown 不是 nil 时，整个菜单只在这时候出现。
@@ -64,7 +65,7 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	waiting := func() bool { return w.at.Get() == inbox && !w.sick.Get().Blocking() }
 	undecided := func() bool {
-		if w.galleryOpen() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
+		if w.galleryOpen() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() || w.Pages.Showing() {
 			return false
 		}
 		if waiting() {
@@ -149,7 +150,7 @@ func (w *Window) Commands() []Group {
 		}},
 		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
 			{ID: "stop", Icon: "stop", Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
-			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { ui.Untrack(t).Amend() }},
+			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
 			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
@@ -167,7 +168,7 @@ func (w *Window) Commands() []Group {
 				}
 				w.startFind()
 			}},
-			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { ui.Untrack(t).ToLatest() }},
+			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.Pages.Leave(); ui.Untrack(t).ToLatest() }},
 			{},
 			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
@@ -184,6 +185,9 @@ func (w *Window) Commands() []Group {
 		{id: menuWindow, Commands: []Command{ // 菜单的名字和别的几项是系统的
 			{ID: "skills", Icon: kit.Skill, Title: locales.MenuSkills, Ready: func() bool { return w.Skills != nil }, Do: func() { w.Skills(skills.At{}) }},
 			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Connectors != nil }, Do: func() { w.Connectors(connectors.At{}) }},
+		}},
+		{id: menuHelp, Commands: []Command{
+			{ID: "credits", Icon: "doc.text", Title: locales.MenuAcknowledgements, Ready: func() bool { return w.Credits != nil }, Do: func() { kit.Tell(locales.CommonNotOpened(), w.Credits()) }},
 		}},
 	})
 }
@@ -346,6 +350,9 @@ func (w *Window) shortcuts() {
 func (w *Window) digits() {
 	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(0, k, func() {
+			if ui.Untrack(w.Pages.Showing) {
+				return
+			}
 			if w.at.Peek() == inbox {
 				w.inbox.Pick(i + 1)
 			} else if q, ok := asking(w.thread()); ok {
@@ -354,7 +361,7 @@ func (w *Window) digits() {
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox { // 「等你处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.Pages.Showing) { // 「等你处理」自己管
 			w.replies.Submit(q)
 		}
 	})

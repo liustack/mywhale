@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
+	"github.com/liustack/mywhale/whale/workdir"
 )
 
 // These run the installed dsh with the login of DeepSeek Harness desktop and the
@@ -26,7 +27,7 @@ import (
 
 // realEnv is what dsh runs with. Programs of ours it may start go in bin.
 func realEnv(root string) []string {
-	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8"}
+	return []string{"HOME=" + filepath.Join(root, "home"), "PATH=" + filepath.Join(root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/tmp", "LANG=zh_CN.UTF-8", workdir.Env + "=" + filepath.Join(root, "whales")}
 }
 
 func real(t *testing.T) (*harness.Harness, string) {
@@ -182,8 +183,16 @@ func (r refusing) DraftSkill(context.Context, tools.Caller, tools.SkillDraft) er
 	return r.no("DraftSkill")
 }
 
-func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) error {
-	return r.no("Present")
+func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) ([]tools.PageLook, error) {
+	return nil, r.no("Present")
+}
+
+func (r refusing) CheckPage(context.Context, tools.Caller, string) (tools.PageLook, error) {
+	return tools.PageLook{}, r.no("CheckPage")
+}
+
+func (r refusing) Trash(context.Context, tools.Caller, []string) ([]tools.Trashed, error) {
+	return nil, r.no("Trash")
 }
 
 func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderRequest) error {
@@ -206,7 +215,7 @@ func TestRealSmoke(t *testing.T) {
 	}
 	setup := engine.Setup{Presets: []engine.Preset{{
 		Name: "whale-1", Persona: "你是小蓝，一头鲸鱼。回答要短，照用户说的做，不多做。",
-		ToolsURL: url, ToolsToken: server.Grant(1), Permission: whale.PermissionWorkspaceWrite, Dir: dir,
+		ToolsURL: url, KitURL: tools.KitURL(url), ToolsToken: server.Grant(1), Permission: whale.PermissionWorkspaceWrite, Dir: dir,
 	}}}
 
 	if err := h.Start(within(t, time.Minute), engine.Setup{}); err != nil {
@@ -215,8 +224,10 @@ func TestRealSmoke(t *testing.T) {
 	if err := h.Start(within(t, time.Minute), setup); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if !server.Connected(1) {
-		t.Error("dsh has not listed our tools when Start is back")
+	for _, set := range tools.Sets {
+		if !server.Connected(1, set) {
+			t.Errorf("dsh has not listed the tools of %s when Start is back", set)
+		}
 	}
 	id, err := h.NewSession(within(t, 30*time.Second), "whale-1", dir)
 	if err != nil {

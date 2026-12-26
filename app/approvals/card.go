@@ -3,6 +3,7 @@ package approvals
 import (
 	"path"
 	"strconv"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,12 +22,31 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		settled(r, desk, fresh)
 		return
 	}
-	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title))
+	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
+}
+
+// StoppedCard 画一件被停用了的例行任务：最后一次怎么没做成，从什么时候起、几次。visit 去看它的详情。
+func StoppedCard(r Request, desk Desk, visit func(), now time.Time) {
+	kit.Card(func() {
+		kit.Ask(kit.Routine, about(r), r.Title, nil)
+		kit.Rule(theme.Lead)
+		kit.Entry(theme.RowTall, func() {}, func() {
+			kit.Two(func() { ui.Text(r.Stopped.Why).Style(theme.Body) },
+				func() {
+					ui.Text(locales.RoutineFailedSince(r.Stopped.Times, kit.DayTime(r.Stopped.Since, now))).Style(theme.Note)
+				})
+		})
+		kit.Rule(theme.Lead)
+		kit.Foot(func() {
+			kit.Button(locales.RoutineVisit(), kit.Plain, visit)
+			kit.Button(locales.RoutineTurnOn(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
+		})
+	}).Role(ui.RoleGroup).Label(r.Label())
 }
 
 // RequestPart 是后台任务卡片里的一张审批：和单独的一张一样能当场定，只是没有自己的底。
 func RequestPart(r Request, desk Desk, peek *files.Peek, still func()) {
-	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalLabel(r.Title)).Children(func() { request(r, desk, peek, still) })
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(r.Label()).Children(func() { request(r, desk, peek, still) })
 }
 
 // request 是一张还没定的审批里的那些行。
@@ -113,7 +133,17 @@ func settled(r Request, desk Desk, fresh bool) {
 	case Lapsed:
 		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
 	}
-	outcome(icon, fresh, word, r.Title, func() {
+	what := r.Title
+	if r.Stopped != nil {
+		what = r.Stopped.Name
+		switch r.Verdict {
+		case Approved:
+			word = locales.RoutineTurnedOn()
+		case Denied:
+			icon, word = "power", locales.RoutinePaused()
+		}
+	}
+	outcome(icon, fresh, word, what, func() {
 		again := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
 		switch {
 		case r.Again && r.Loses: // 点了照样是批准，一样是红字

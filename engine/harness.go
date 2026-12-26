@@ -67,6 +67,11 @@ type Harness interface {
 	// SetResident replaces what the whale of a preset always has in view. Open
 	// sessions see it from their next turn.
 	SetResident(ctx context.Context, preset, text string) error
+	// SetPermission changes what an open session at rest may do. Until then it has
+	// the Permission its Preset came with, also when it was open before with
+	// another. It is in force once this is back, and touches nothing the session
+	// has asked before.
+	SetPermission(ctx context.Context, session string, p Permission) error
 
 	// Decide answers an ApprovalAsked, once.
 	Decide(ctx context.Context, askID string, allow bool) error
@@ -120,7 +125,8 @@ type Preset struct {
 	// expand in it has to be escaped below this line. A session keeps the one
 	// dsh was started with, so a new one takes a new Start and a new session.
 	Persona    string
-	ToolsURL   string // our MCP server
+	ToolsURL   string // our MCP server with the tools a whale always has
+	KitURL     string // and the one with those it loads when it needs them
 	ToolsToken string // this whale's own
 	Permission Permission
 	Dir        string // where the whale works

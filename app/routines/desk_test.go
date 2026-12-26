@@ -186,6 +186,134 @@ func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
 	}
 }
 
+// 提醒看得出是提醒，不花钱的事一样都不问：没有上限，也没有现在做一次。改完还是提醒。
+func TestAReminderIsNotWork(t *testing.T) {
+	const flat = 992
+	b := &book{}
+	tt, d := stand(t, b, fake.Tokyo, flat, nil)
+	when := "提醒 · 每周一、五 09:00"
+	if a, ok := tt.AccessNamed("看房价，" + when); !ok || a.Role == ui.RoleText {
+		t.Errorf("右栏那一行没说是提醒：%q", tt.Texts())
+	}
+	for _, want := range []string{when, "看一眼浅草那家酒店降价没有。", "提醒过了", "今天 09:00"} {
+		if !tt.HasText(want) {
+			t.Errorf("详情里没有「%s」：%q", want, tt.Texts())
+		}
+	}
+	for _, not := range []string{"一次最多", "现在做一次", "要它做的"} {
+		if tt.HasText(not) {
+			t.Errorf("提醒的详情里有「%s」", not)
+		}
+	}
+	was := one(b, fake.Tokyo, flat).Spec
+	d.EditOf(fake.Tokyo, flat)
+	tt.Advance(time.Second)
+	if tt.HasText("一次最多") || tt.HasText("要它做的") {
+		t.Errorf("编辑提醒问了多余的：%q", tt.Texts())
+	}
+	tap(t, tt, "什么时候")
+	if err := tt.ChooseMenuItem("文件夹里有变化"); err == nil {
+		t.Error("提醒选得了盯文件夹")
+	}
+	if err := tt.ChooseMenuItem("每天"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	tap(t, tt, "存储")
+	was.Trigger = routines.Trigger{Cron: "0 9 * * *"}
+	if len(b.changed) != 1 || b.changed[0] != was {
+		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
+	}
+}
+
+// 手工建提醒：换成提醒以后不问花多少、错过了怎么办，也盯不了文件夹。之前选过的那些不带进去。
+func TestNewReminder(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Tokyo, 992, nil) // 旁边那一页也是提醒
+	tap(t, tt, "新建例行任务")
+	tt.Type("房东")
+	choose(t, tt, "一次最多", "50 万 token")
+	choose(t, tt, "错过了", "1 小时以内补一次")
+	choose(t, tt, "什么时候", "文件夹里有变化")
+	tap(t, tt, "提醒")
+	for _, not := range []string{"要它做的", "一次最多", "选文件夹…", "只要一次"} {
+		if tt.HasText(not) {
+			t.Errorf("新建提醒问了「%s」", not)
+		}
+	}
+	for _, a := range tt.AccessAll() {
+		if strings.HasPrefix(a.Name, "错过了，") && a.Role == ui.RoleButton {
+			t.Error("新建提醒问了错过了怎么办")
+		}
+	}
+	tap(t, tt, "提醒什么")
+	tt.Type("给房东打电话")
+	tap(t, tt, "创建")
+	want := routines.Spec{Title: "房东", Remind: "给房东打电话", Trigger: routines.Trigger{Cron: "0 9 * * *"}}
+	if len(b.made) != 1 || b.made[0] != want {
+		t.Errorf("建的是 %+v，应当是 %+v", b.made, want)
+	}
+}
+
+// 只等一次和最晚时间一层层露出来：盯文件夹才问只要一次，只要一次才问最晚，最晚可以不填。
+func TestNewWatchForOneTime(t *testing.T) {
+	for name, c := range map[string]struct {
+		until bool
+		want  time.Time
+	}{"一直等": {}, "等到": {true, time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}} {
+		t.Run(name, func(t *testing.T) {
+			b := &book{}
+			tt, _ := stand(t, b, fake.Main, report, nil)
+			tap(t, tt, "新建例行任务")
+			tt.Type("合同")
+			tap(t, tt, "要它做的")
+			tt.Type("看金额")
+			if tt.HasText("只要一次") {
+				t.Error("按时间的不该问只要一次")
+			}
+			choose(t, tt, "什么时候", "文件夹里有变化")
+			tap(t, tt, "选文件夹…")
+			for range 200 { // 系统窗口在别的协程里
+				time.Sleep(time.Millisecond)
+				tt.Frame()
+			}
+			if tt.HasText("最晚") {
+				t.Error("没说只要一次，不该问最晚")
+			}
+			tap(t, tt, "只要一次")
+			if !tt.HasText("一直等") {
+				t.Errorf("最晚没有先空着：%q", tt.Texts())
+			}
+			if c.until {
+				choose(t, tt, "最晚", "等到")
+			}
+			tap(t, tt, "创建")
+			want := routines.Trigger{Folder: "/Users/me/文稿/发票", Once: true, Until: c.want}
+			if len(b.made) != 1 || b.made[0].Trigger != want {
+				t.Errorf("建的是 %+v，应当是 %+v", b.made, want)
+			}
+		})
+	}
+}
+
+// 改别的，只等一次和最晚时间不能丢。
+func TestEditingKeepsHowLongToWait(t *testing.T) {
+	const bills = 971
+	b := &book{}
+	tt, d := stand(t, b, fake.Accounts, bills, func(sp *routines.Spec) {
+		sp.Trigger.Once, sp.Trigger.Until = true, now.Add(5*time.Hour)
+	})
+	was := one(b, fake.Accounts, bills).Spec
+	d.EditOf(fake.Accounts, bills)
+	tt.Advance(time.Second)
+	choose(t, tt, "一次最多", "50 万 token")
+	tap(t, tt, "存储")
+	was.Limit = 500_000
+	if len(b.changed) != 1 || b.changed[0] != was {
+		t.Errorf("存成了 %+v，应当是 %+v", b.changed, was)
+	}
+}
+
 // 存不下的，窗口不关，说为什么。
 func TestRefusedRoutineStaysOpen(t *testing.T) {
 	b := &book{refuse: errors.New("这个时间已经过了")}

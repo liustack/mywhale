@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -694,12 +696,15 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	handoff := c.work.handoff
 	c.inChat(func(main *conversation) {
 		main.unseen = true
+		tell := true
 		if run != 0 {
-			main.check(main.endRun(run, status, o))
+			var err error
+			tell, err = main.endRun(run, status, o)
+			main.check(err)
 		}
 		id, _ := main.add(outcomeLine(k, why))
 		main.check(main.e.tellTask(k.ID)) // Task.Why is known from here on
-		if kind, ok := parting(k, why); ok {
+		if kind, ok := parting(k, why); ok && tell {
 			main.e.notices.tell(heads{Notification: Notification{
 				Kind: kind, About: []About{{Outcome: &o}}, WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
 			}})
@@ -757,7 +762,8 @@ func (e *Engine) eachTool(whaleID, card int64, f func(m whale.Message, d toolDat
 func (e *Engine) didIn(k task.Task) ([]string, error) {
 	var did []string
 	err := e.eachTool(k.WhaleID, k.CardID, func(_ whale.Message, d toolData) bool {
-		if !d.Failed && !strings.HasPrefix(d.Tool, ownTools) {
+		// Of our own tools only this one changes what is the user's.
+		if name, ours := toolname.Ours(d.Tool); (!ours || name == "trash_put") && !d.Failed {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
 		}
 		return len(did) < maxDid
@@ -765,6 +771,13 @@ func (e *Engine) didIn(k task.Task) ([]string, error) {
 	slices.Reverse(did)
 	return did, err
 }
+
+// ownCommand finds the commands of cmd/whalekit in what a whale ran, wherever they
+// are in it. That one of them succeeded proves nothing: behind a pipe it always
+// does, whatever it says. What it made is the proof. A folder of that name with
+// something below it is not the command. One without is taken for it, which costs a
+// piece of evidence and shows nothing as done that is not.
+var ownCommand = regexp.MustCompile(`(^|[^\w.-])mywhale($|[^\w./-])`)
 
 // ranCommand looks a command up in the record of the task: it must have been
 // run in it, have exited with 0, and have printed the excerpt.

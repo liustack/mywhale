@@ -169,7 +169,7 @@ func (c *Client) open(ctx context.Context, id string, after int64) (*Session, er
 		err = c.WhaleErr(s.whale.ID)
 	}
 	if err == nil {
-		err = s.setPermission(ctx)
+		err = s.SetPermission(ctx, s.whale.Permission)
 	}
 	if err != nil {
 		s.Close()
@@ -178,10 +178,11 @@ func (c *Client) open(ctx context.Context, id string, after int64) (*Session, er
 	return s, nil
 }
 
-// setPermission gives the session its whale's level. Sessions start read-only,
-// and an old one still has the level it was last given.
-func (s *Session) setPermission(ctx context.Context) error {
-	want := s.whale.Permission
+// SetPermission gives the session a level, in force once this is back. What it has
+// asked before still waits for its answer. A session that opens gets the level of
+// its whale this way: a new one starts read-only, and an old one still has what it
+// was last given.
+func (s *Session) SetPermission(ctx context.Context, want Permission) error {
 	ctx, cancel := context.WithTimeout(ctx, activateLimit)
 	defer cancel()
 	for {
@@ -701,6 +702,11 @@ func (s *Session) check(e logEvent) error {
 			if !got[name] && !slices.Contains(s.whale.Optional, name) {
 				wrong.Missing = append(wrong.Missing, name)
 			}
+		}
+		// Those of the Kit come and go as the model loads them, and only what
+		// loads them has to be there.
+		if s.whale.Kit != nil && !got[loadTool] {
+			wrong.Missing = append(wrong.Missing, loadTool)
 		}
 		if wrong.Missing != nil || wrong.Unexpected != nil {
 			return wrong

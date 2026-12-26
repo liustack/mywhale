@@ -21,7 +21,7 @@ func TestSkillList(t *testing.T) {
 
 func TestSkillDraft(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.kit(1)
 	in := func(change args) args {
 		out := args{"title": "写周报", "name": "weekly-report", "description": "Writes it.", "body": "1. Look."}
 		for k, v := range change {

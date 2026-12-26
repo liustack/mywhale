@@ -298,6 +298,28 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		d.tap(t, "Dependency Digest")
 		d.tap(t, locales.RoutineRaise())
 	})
+	routine("reminder-detail", fake.Tokyo, func(t *testing.T, d *desk) { d.tap(t, "看房价") })
+	routine("reminder-edit", fake.Tokyo, func(t *testing.T, d *desk) {
+		d.tap(t, "看房价")
+		d.tap(t, locales.CommonEdit())
+	})
+	routine("routine-new-reminder", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, locales.RoutineAdd())
+		d.click(t, locales.RoutineReminder())
+	})
+	routine("routine-new-wait", fake.Builds, func(t *testing.T, d *desk) {
+		d.tap(t, locales.RoutineAdd())
+		d.tap(t, locales.RoutineFormWhen())
+		if err := d.ChooseMenuItem(locales.RoutineOnFolder()); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+		d.click(t, locales.RoutineFormSingle())
+		d.tap(t, locales.RoutineFormLatest())
+		if err := d.ChooseMenuItem(locales.RoutineUntilThen()); err != nil {
+			t.Fatal(err)
+		}
+	})
 	for name, rhythm := range map[string]func() string{
 		"routine-new": nil, "routine-new-weekly": locales.RoutineWeekly, "routine-new-monthly": locales.RoutineMonthly,
 		"routine-new-hourly": locales.RoutineHourly, "routine-new-once": locales.RoutineOnce, "routine-new-folder": locales.RoutineOnFolder,
@@ -312,7 +334,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			}
 		})
 	}
-	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory,
+	for _, p := range []health.Problem{health.Missing, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory, health.NoKit,
 		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			who := fake.Practice

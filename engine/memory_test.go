@@ -114,6 +114,25 @@ func TestOurOwnToolsAreNotOutside(t *testing.T) {
 	})
 }
 
+// A tool counts as ours whichever of our servers it is on. Taken for one from
+// outside, its call would come from no conversation and all it read be suspect.
+func TestToolsOfTheKitAreNotOutside(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Use("mcp__mywhale-kit__load_tools", `{"tools":["trash_put"]}`, "Loaded")
+			if answer, refused := turn.Ours("routine_create", args{"title": "周报", "prompt": "写", "cron": "0 9 * * 5"}); refused {
+				t.Errorf("nobody knows where the call is from: %s", answer)
+			}
+			turn.Ours("memory_write", remember("周报用中文", "周报用中文", nil))
+		})
+		w.Say(id, "周报用中文")
+		if ms := memories(t, w, id); len(ms) != 1 || ms[0].Origin != memory.FromUser {
+			t.Errorf("saved: %+v", ms)
+		}
+	})
+}
+
 func TestANewMessageClearsTheOutsideMark(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -379,6 +398,7 @@ func TestNothingIsSentWithoutOurTools(t *testing.T) {
 			t.Errorf("health: %+v", h)
 		}
 		state(t, w, id, engine.Blocked)
+		w.Dsh.Do(func(f *enginetest.Faults) { f.NoTools = false })
 		w.Dsh.ConnectTools()
 		w.Settle()
 		lines(t, w, id, "user sent: 记住我叫小明", "whale done: ok")
@@ -386,6 +406,47 @@ func TestNothingIsSentWithoutOurTools(t *testing.T) {
 			t.Errorf("health after the tools came: %+v", h)
 		}
 	})
+}
+
+// The two servers are told apart: with one of them there and the other not, the
+// whale is not talked to either, and what is said is about the one that is not.
+func TestNothingIsSentWithoutOneOfOurServers(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		faults enginetest.Faults
+		want   []engine.Problem
+	}{
+		{"kit", enginetest.Faults{NoKit: true}, []engine.Problem{engine.NoKit}},
+		{"standing", enginetest.Faults{NoTools: true}, []engine.Problem{engine.NoMemory}},
+		{"both", enginetest.Faults{NoTools: true, NoKit: true}, []engine.Problem{engine.NoMemory, engine.NoKit}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				w.Dsh.Do(func(f *enginetest.Faults) { *f = c.faults })
+				id := w.NewWhale("小蓝", "")
+				w.Say(id, "桌面上的旧截图不要了")
+				w.Sleep(time.Minute)
+				if n := len(w.Dsh.Prompts()); n != 0 {
+					t.Fatalf("dsh got %d messages from a whale without all its tools", n)
+				}
+				var got []engine.Problem
+				for _, h := range w.Health() {
+					got = append(got, h.Problem)
+				}
+				if !slices.Equal(got, c.want) {
+					t.Errorf("health: %v, want %v", got, c.want)
+				}
+				state(t, w, id, engine.Blocked)
+				w.Dsh.Do(func(f *enginetest.Faults) { *f = enginetest.Faults{} })
+				w.Must(w.TryAgain(ctx, c.want[0]))
+				w.Sleep(5 * time.Second)
+				lines(t, w, id, "user sent: 桌面上的旧截图不要了", "whale done: ok")
+				if h := w.Health(); len(h) != 0 {
+					t.Errorf("health after the tools came: %+v", h)
+				}
+			})
+		})
+	}
 }
 
 func TestTryAgainBringsTheToolsBack(t *testing.T) {
@@ -608,7 +669,7 @@ func TestSavingTellsOfTheMemoriesCloseToIt(t *testing.T) {
 func TestAMemoryIsSavedWhenTheCloseOnesCannotBeFound(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
-		for _, s := range []string{`DROP TABLE memories_fts`, `CREATE TABLE memories_fts (memories_fts, content)`} {
+		for _, s := range []string{`DROP TABLE memories_fts`, `CREATE TABLE memories_fts (memories_fts, content, aliases)`} {
 			_, err := w.DB.Exec(s)
 			w.Must(err)
 		}

@@ -113,10 +113,14 @@ func (e *ReplaceError) Unwrap() error { return e.Err }
 
 // Memory is one remembered fact.
 type Memory struct {
-	ID         int64
-	WhaleID    int64 // owner, or Profile
-	Kind       Kind
-	Content    string
+	ID      int64
+	WhaleID int64 // owner, or Profile
+	Kind    Kind
+	Content string
+	// Aliases are other ways the user may refer to what the memory is about,
+	// each on a line, searched but never shown. A whale gives them when it
+	// writes the memory, and a change of Content clears them.
+	Aliases    string
 	Origin     Origin
 	MessageID  int64  // the message it came from, 0 for none
 	Quote      string // the user's words, set when Origin is FromUser
@@ -149,9 +153,12 @@ type Evidence struct {
 
 // Draft is a memory a whale asks to write.
 type Draft struct {
-	WhaleID  int64 // Evidence.Speaker or Profile
-	Kind     Kind
-	Content  string
+	WhaleID int64 // Evidence.Speaker or Profile
+	Kind    Kind
+	Content string
+	// Aliases are other ways to say what the memory is about, found but never
+	// shown. Dropped when this turn read outside content.
+	Aliases  []string
 	Quote    string // what the whale claims the user said, may be empty
 	Resident bool
 	// NotResident asks for it to stay out of view. With neither, it is resident

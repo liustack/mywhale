@@ -6,6 +6,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -68,6 +69,7 @@ func (w *World) enlist(pod []whales.Whale) {
 	for i := range pod {
 		look := whales.NewLook(pod[i].Name, looks)
 		pod[i].Look, looks = look, append(looks, look)
+		pod[i].Permission = whales.OwnFolders
 	}
 	w.whales = pod
 }
@@ -168,13 +170,9 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	w.paces[Main] = chat.Busy
 }
 
-// gave 是你随话带的一个文件，图片连内容一起。
+// gave 是你随话带的一个文件。
 func (w *World) gave(name string) chat.Attachment {
-	a := chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name)}
-	if filepath.Ext(name) == ".png" {
-		a.Image = contents()[name]
-	}
-	return a
+	return chat.Attachment{Name: filepath.Base(name), Path: w.at(name), Size: w.size(name), Shape: files.Measure(w.at(name))}
 }
 
 func (w *World) seedOthers(ago func(time.Duration) time.Time) {
@@ -198,6 +196,9 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Tokyo, 100*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskStuck})
 	add(Tokyo, 91*time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: "酒店要能洗衣服，离地铁站走路 8 分钟以内"}})
 	add(Tokyo, 90*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
+	add(Tokyo, 84*time.Minute, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeReminder, Text: "看一眼浅草那家酒店降价没有。", Detail: "提醒 · 今天 09:00"})
+	add(Tokyo, 20*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "行程的封面，做个能转的灯笼。"})
+	add(Tokyo, 14*time.Minute, chat.Entry{Kind: chat.File, Text: "拖一下就能转。", Files: w.files[Tokyo][:1]})
 	add(Tokyo, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "已经看完 13 家，有两家拿不准：住客一半说安静，一半说隔壁说话都听得见。我先都留着，看完再下判断。"})
 
 	add(Accounts, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})

@@ -22,6 +22,7 @@ read_when:
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
 | 应用图标 | `release/icon/AppIcon.icns` |
+| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单用，`make app` 也要 |
 | GitHub 登录 | `gh auth login` |
 
 下面三样，发出第一个版本以后就不好改了，先想清楚：
@@ -54,10 +55,13 @@ read_when:
 下面任何一条不满足，就停下，不上传：
 
 - 包是从一个提交打出来的，没有没提交的改动，提交已经在 GitHub 上。`go.mod` 从隔壁目录取的模块（现在是 `../mygo`）也不能有没提交的改动，用的是哪个提交，记在 `dist/<版本>/modules.txt`。
-- 应用里只有脚本认识的程序，都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
+- 应用里只有脚本认识的三个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
+- 后两个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
+- 访达右键菜单那个带着沙盒权限，标识是应用的标识加 `.finder`，版本号和应用一样。差一样访达就不加载，而且什么都不说。
 - Gatekeeper（macOS 打开应用前的检查）认可应用和 DMG 都公证过。公证票据附在上面，断网也能打开。
 - 版本号真的进了程序。
-- 压缩包没有超过大小上限（`release/release.sh` 里的 `BUDGET_MB`）。
+- 应用里每一样别人的东西，许可证都在 `Contents/Resources/Acknowledgements.txt` 里，见「别人的东西和许可证」。
+- 压缩包没有超过大小上限，现在是 25 MB（`release/release.sh` 里的 `BUDGET_MB`）。各部分占多少见「包里什么占地方」。
 - 更新信息照装好的应用那套查法验过一遍。
 
 上传时先在 GitHub 上建草稿，文件传齐了再一步公开，所以装好的应用不会读到指向空文件的更新信息。
@@ -75,8 +79,39 @@ read_when:
 
 - `make app` 打一个只能在这台电脑上用的应用，不要证书。它是开发版，不会去查更新。
 - `make release TRIAL=1` 真的签名和打包，但不公证，也不能上传。改完打包脚本用它试。
+- `make helpers` 只编给鲸鱼的命令，放进 `build/helpers/`，`go run ./cmd/mywhale` 时用它。
 - 入口程序在别处时用 `MAIN=<目录>`。能从外面改的都列在 `release/release.sh` 开头。
 - 默认只出苹果芯片版。`ARCH=amd64` 能打出 Intel 版，但上传脚本还不支持一个版本带两种芯片。
+
+## 别人的东西和许可证
+
+打包时 `release/licenses` 把许可证拼成一份文本，用户在「帮助」菜单的「致谢」里打开它。`make app` 也一样，直接 `go run` 的没有，那一项是灰的。
+
+- Go 模块从编好的两个程序里读，没有手写的清单。每个用到的包，从它所在的文件夹往上找到模块的根，一路的许可证和声明都收，声明里指到的别处的许可证也收。Go 自己的也在里面。
+- 不是 Go 的库从 `page/build/lib` 收，一个库一个文件夹，里面要有它的许可证。放在别处的它看不到，所以新的库也放这里。
+- 找不到许可证的，GPL、AGPL、LGPL、SSPL 这类要求更多的，还有它不认得的，都停下来说是哪个。认许可证只看标题和那几句固定的话。
+- 停下来以后先想能不能不用它。看过原文确实能带的，写进 `release/licenses/main.go` 的 `excused`，带上理由，理由会印在致谢里。现在一个都没有。
+
+## 包里什么占地方
+
+更新用的 zip 约 21 MB，给人下载的 DMG 约 17 MB。zip 里：
+
+| 哪一样 | 原来 | 压缩后 |
+| --- | --- | --- |
+| 主程序 | 40.0 MB | 15.5 MB |
+| 给鲸鱼的命令，大半是 esbuild | 11.1 MB | 4.2 MB |
+| 应用图标 | 1.4 MB | 1.3 MB |
+| 致谢 | 82 KB | 13 KB |
+| 访达右键菜单 | 65 KB | 11 KB |
+
+## 换随包的库
+
+`mywhale page build` 带的库在 `page/build/lib`，和它们的许可证放在一起，照作者发布的原样，不改。换 three.js 的版本：
+
+1. 用 `npm pack three` 取包，在临时文件夹里解开。
+2. 换掉 `page/build/lib/three` 里的每一个文件，包括 `LICENSE`。附件在包的 `examples/jsm`，它们互相引的也要带上。
+3. 改 `page/build/library.go` 的 `ThreeVersion`。对不上时测试会红。
+4. 跑 `go test ./page/build` 和 `make test-page`，看一眼例子的截图。
 
 ## 更新装到用户电脑上时
 

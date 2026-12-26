@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/memory"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
@@ -24,7 +25,7 @@ import (
 // db.Open.
 var Migrations = slices.Concat(whale.Migrations, memory.Migrations, approval.Migrations,
 	spend.Migrations, task.Migrations, routine.Migrations, artifact.Migrations, own,
-	skill.Migrations, connector.Migrations)
+	skill.Migrations, connector.Migrations, page.Migrations)
 
 // own holds how far the engine has come with a whale, which no business
 // package has a place for: losing it would tell the whale or the user the same
@@ -146,6 +147,22 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	// The turn under way in the chat, or the last one, was not set off by the
 	// user. After a crash that says how to book the call it had begun.
 	`ALTER TABLE engine_whale ADD COLUMN alone INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "engine/0011-trash", Stmts: []string{
+	// What whales moved to the Trash: where it was and where it is now. trashed
+	// is empty for one that was on its way when the application ended.
+	`CREATE TABLE engine_trash (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		task_id INTEGER NOT NULL,
+		path TEXT NOT NULL,
+		trashed TEXT NOT NULL,
+		at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX engine_trash_whale ON engine_trash (whale_id, id)`,
+}}, {ID: "engine/0012-reminded", Stmts: []string{
+	// The routine that told the user something itself. Only the last time of
+	// each waits for the whale. 0 is news of anything else.
+	`ALTER TABLE engine_news ADD COLUMN routine_id INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -229,6 +246,28 @@ func (s store) setRenewed(ctx context.Context, segmentID int64, renewed bool) er
 	return err
 }
 
+// addTrash records a thing that is about to go to the Trash.
+func (s store) addTrash(ctx context.Context, whaleID, taskID int64, path string, now time.Time) (id int64, err error) {
+	res, err := s.d.ExecContext(ctx, `INSERT INTO engine_trash (whale_id, task_id, path, trashed, at) VALUES (?, ?, ?, '', ?)`,
+		whaleID, taskID, path, now.UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// setTrash records where in the Trash it is.
+func (s store) setTrash(ctx context.Context, id int64, landed string) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_trash SET trashed = ? WHERE id = ?`, landed, id)
+	return err
+}
+
+// dropTrash is for one that was not moved after all.
+func (s store) dropTrash(ctx context.Context, id int64) error {
+	_, err := s.d.ExecContext(ctx, `DELETE FROM engine_trash WHERE id = ?`, id)
+	return err
+}
+
 type newsRow struct {
 	id      int64
 	text    string
@@ -238,6 +277,21 @@ type newsRow struct {
 func (s store) addNews(ctx context.Context, whaleID int64, text string, outside bool) error {
 	_, err := s.d.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
 	return err
+}
+
+// addReminded is addNews for what a routine told the user itself. It takes the
+// place of what the same one told before, so that a daily reminder does not
+// pile up while the user is away, and one that is told again after a crash is
+// there once.
+func (s store) addReminded(ctx context.Context, whaleID, routineID int64, text string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM engine_news WHERE routine_id = ?`, routineID); err != nil {
+			return err
+		}
+		// These are words the user was shown, not something the whale has read.
+		_, err := tx.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside, routine_id) VALUES (?, ?, 0, ?)`, whaleID, text, routineID)
+		return err
+	})
 }
 
 func (s store) news(ctx context.Context, whaleID int64) ([]newsRow, error) {
@@ -331,7 +385,7 @@ func (s store) tidyBatch(ctx context.Context, whaleID, id int64) (batch int64, e
 }
 
 func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news"} {
+	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news", "engine_trash"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE whale_id = ?`, whaleID); err != nil {
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}

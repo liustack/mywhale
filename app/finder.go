@@ -31,6 +31,7 @@ func (w *Window) startFind() {
 	if w.at.Peek() == 0 {
 		return
 	}
+	w.Pages.Leave()
 	w.find.open.Set(true)
 }
 

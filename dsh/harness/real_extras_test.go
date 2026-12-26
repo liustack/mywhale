@@ -11,8 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +24,7 @@ import (
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/whale"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -60,7 +64,24 @@ type pod struct {
 	root string
 	d    *sql.DB
 	*engine.Engine
-	key int
+	key   int
+	clock fastClock
+	looks readPages
+}
+
+// fastClock is the clock of the machine, put forward by hand. Timers go on as
+// they are, so whoever does that says Woke, as after a sleep.
+type fastClock struct {
+	engine.RealClock
+	ahead *atomic.Int64
+}
+
+func (c fastClock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
+
+// forward lets time pass.
+func (p *pod) forward(d time.Duration) {
+	p.clock.ahead.Add(int64(d))
+	p.Woke()
 }
 
 func realPod(t *testing.T, limit time.Duration) *pod {
@@ -86,7 +107,11 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 			t.Fatal(err)
 		}
 	}
-	p := &pod{t: t, ctx: within(t, limit), root: root}
+	// The commands for whales, where the application has them: first on the PATH.
+	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "mywhale"), "github.com/liustack/mywhale/cmd/whalekit").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	p := &pod{t: t, ctx: within(t, limit), root: root, clock: fastClock{ahead: &atomic.Int64{}}}
 	d, err := db.Open(p.ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +137,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root),
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Look: p.looks.look, Clock: p.clock,
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -120,6 +145,44 @@ func (p *pod) open(h *harness.Harness) {
 	if err := p.Start(p.ctx); err != nil {
 		p.t.Fatal(err)
 	}
+}
+
+// trash stands for the Trash of the system. No test puts anything in that of the user.
+func (p *pod) trash(path string) (landed string, err error) {
+	dir, err := os.MkdirTemp(p.root, "trash-")
+	if err != nil {
+		return "", err
+	}
+	landed = filepath.Join(dir, filepath.Base(path))
+	return landed, os.Rename(path, landed)
+}
+
+// readPages reads web pages in place of opening them, for which there would have to
+// be an application here: one that points to the network is broken, any other good.
+type readPages struct {
+	mu   sync.Mutex
+	seen []string
+}
+
+var online = regexp.MustCompile(`(?i)(\bsrc\s*=|<link[^>]*href\s*=|\bfrom|\bimport|url\()\s*["'(]?\s*(https?:)?//[^"'\s)]+`)
+
+func (r *readPages) look(_ context.Context, path string) page.Look {
+	r.mu.Lock()
+	r.seen = append(r.seen, path)
+	r.mu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		return page.Not(page.WhyUnread)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return page.Not(page.WhyUnread)
+	}
+	var f page.Findings
+	for _, address := range online.FindAllString(string(body), -1) {
+		f.Network(address)
+	}
+	return page.Look{Verdict: f.Verdict("", false), Size: info.Size(), Modified: info.ModTime()}
 }
 
 func (p *pod) must(err error) {
