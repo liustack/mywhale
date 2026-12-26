@@ -4,7 +4,7 @@
 
 mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人用。里面有几头「鲸鱼」：主鲸鱼什么都接，其余每头鲸鱼守一个目标，比如发 1.4、三月底去东京。它们记得住，交代了就去做，你不在时也会动。底下干活的是 DeepSeek Harness（`dsh`）。
 
-它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/internals/philosophy.md](docs/internals/philosophy.md)。
+它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/start/philosophy.zh-CN.md](docs/start/philosophy.zh-CN.md)。
 
 实验项目，MIT 开源，还没发过版。
 
@@ -121,7 +121,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 开发文档各篇管什么：
 
-- [philosophy.md](docs/internals/philosophy.md)：鲸鱼是什么，为什么按目标分，用户要懂的概念和叫法。写文案、给功能起名或下定义之前必读。
+- [philosophy.zh-CN.md](docs/start/philosophy.zh-CN.md)（给用户看的，英文版在旁边）：鲸鱼和目标是什么，做成怎么算，它不做什么，界面上用的词。写文案、给功能起名或下定义之前必读。
 - [principles.md](docs/internals/principles.md)：承诺什么，两个目标冲突时先顾哪个，出错和打扰人的规矩，不做什么，一个改动怎么判断。
 - [architecture.md](docs/internals/architecture.md)：进程、模块、数据怎么流转，从哪些入口进来，代码在哪，要加东西动哪几处。改引擎之前必读。
 - [design.md](docs/internals/design.md)：界面设计标准和验收办法。做任何界面、控件、菜单、快捷键、界面文字之前必读。
