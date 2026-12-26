@@ -2,9 +2,9 @@
 title: 指南
 order: 2
 audience: user
-translatedFrom: 6ab0c1241bbe
+translatedFrom: 4736eaf1b375
 ---
 
 # 指南 {#guides}
 
-一步一步用 mywhale 把一件事办到底。
+一步一步用 MyWhale 把一件事办到底。

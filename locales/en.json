@@ -333,15 +333,15 @@
   "@fieldDate": {
     "description": "VoiceOver name of the date field."
   },
-  "startNoFolder": "mywhale can’t find a place for its data",
+  "startNoFolder": "MyWhale can’t find a place for its data",
   "@startNoFolder": {
     "description": "Title of the dialog shown when the app cannot start."
   },
-  "startFailed": "mywhale couldn’t open",
+  "startFailed": "MyWhale couldn’t open",
   "@startFailed": {
     "description": "Title of the dialog shown when the app cannot start. The reason follows below."
   },
-  "startBadPackage": "This copy of mywhale is broken. Download it again.",
+  "startBadPackage": "This copy of MyWhale is broken. Download it again.",
   "@startBadPackage": {
     "description": "Reason in the dialog shown when the app cannot start."
   },
@@ -349,7 +349,7 @@
   "@startMoveFolders": {
     "description": "Title of the dialog shown when files of an old version are in the way."
   },
-  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where they were and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open mywhale again. Your chats and memories are safe.",
+  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where they were and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open MyWhale again. Your chats and memories are safe.",
   "@startMoveFoldersDetail": {
     "description": "place is a path, folders the paths of the old folders, one to a line.",
     "placeholders": {
@@ -361,7 +361,7 @@
       }
     }
   },
-  "startStrangeFolder": "{path} doesn’t belong to mywhale, so it won’t be used. Move it away, then open mywhale again.",
+  "startStrangeFolder": "{path} doesn’t belong to MyWhale, so it won’t be used. Move it away, then open MyWhale again.",
   "@startStrangeFolder": {
     "description": "Reason in the dialog shown when the app cannot start.",
     "placeholders": {
@@ -370,7 +370,7 @@
       }
     }
   },
-  "startNewerData": "A newer mywhale was used on this Mac",
+  "startNewerData": "A newer MyWhale was used on this Mac",
   "@startNewerData": {
     "description": "Title of the dialog shown when the data was written by a later version."
   },
@@ -390,7 +390,7 @@
   "@startUndoing": {
     "description": "Takes the place of startUpdating when converting the chats failed and the backup is being restored."
   },
-  "startNoLogin": "mywhale can’t find your DeepSeek Harness sign-in: {reason}",
+  "startNoLogin": "MyWhale can’t find your DeepSeek Harness sign-in: {reason}",
   "@startNoLogin": {
     "description": "Reason in the dialog shown when the app cannot start. reason is an error in English.",
     "placeholders": {
@@ -648,7 +648,7 @@
       }
     }
   },
-  "windowDropRefusedDetail": "Files that can’t be read, and mywhale’s own files, can’t be added",
+  "windowDropRefusedDetail": "Files that can’t be read, and MyWhale’s own files, can’t be added",
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
@@ -669,7 +669,7 @@
   "@linkRefusedGone": {
     "description": "Below “Nothing was added”."
   },
-  "linkRefusedStrange": "A link opened mywhale, but it doesn’t only hold files and folders.",
+  "linkRefusedStrange": "A link opened MyWhale, but it doesn’t only hold files and folders.",
   "@linkRefusedStrange": {
     "description": "Below “Nothing was added”. Some other app or a web page made the link."
   },
@@ -1375,7 +1375,7 @@
   "@generalSizeLargest": {
     "description": "One of five text sizes, in a narrow segmented control."
   },
-  "generalSummon": "Show mywhale",
+  "generalSummon": "Show MyWhale",
   "@generalSummon": {
     "description": "Row with the keyboard shortcut that brings the window up from anywhere."
   },
@@ -1395,11 +1395,11 @@
   "@finderDetail": {
     "description": "Below that switch. The name of the item is the one in cmd/finder/en.lproj/Localizable.strings."
   },
-  "finderOff": "It’s off. Turn on mywhale in System Settings.",
+  "finderOff": "It’s off. Turn on MyWhale in System Settings.",
   "@finderOff": {
     "description": "Below “Finder’s shortcut menu” when macOS didn’t let the app turn it on. A button that opens System Settings is beside it."
   },
-  "finderStillOn": "It’s still on. Turn off mywhale in System Settings.",
+  "finderStillOn": "It’s still on. Turn off MyWhale in System Settings.",
   "@finderStillOn": {
     "description": "As finderOff, when macOS didn’t let the app turn it off."
   },
@@ -1431,7 +1431,7 @@
   "@noticesRoutineDoneDetail": {
     "description": "Below that switch."
   },
-  "noticesBlocked": "macOS isn’t letting mywhale notify you",
+  "noticesBlocked": "macOS isn’t letting MyWhale notify you",
   "@noticesBlocked": {
     "description": "Shown when notifications are denied in System Settings."
   },
@@ -2299,11 +2299,11 @@
   "@computerRights": {
     "description": "Heading."
   },
-  "computerRightsDetail": "mywhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in the chat.",
+  "computerRightsDetail": "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in the chat.",
   "@computerRightsDetail": {
     "description": "Below that heading."
   },
-  "computerHelper": "Allow “{app}”, not mywhale",
+  "computerHelper": "Allow “{app}”, not MyWhale",
   "@computerHelper": {
     "description": "First line. app is the name of another program.",
     "placeholders": {
@@ -3692,7 +3692,7 @@
   "@handoffWhyDeleted": {
     "description": "reason, in the middle of a sentence."
   },
-  "handoffWhyQuit": "mywhale was closed before it answered",
+  "handoffWhyQuit": "MyWhale was closed before it answered",
   "@handoffWhyQuit": {
     "description": "reason, in the middle of a sentence."
   },
@@ -4029,7 +4029,7 @@
   },
   "approvalLostUnknown": "Do something that can’t be undone",
   "@approvalLostUnknown": {
-    "description": "Title of a card, when this version of mywhale does not know what it is."
+    "description": "Title of a card, when this version of MyWhale does not know what it is."
   },
   "approvalLostSome": "{names} and {count} more",
   "@approvalLostSome": {
@@ -4306,7 +4306,7 @@
       }
     }
   },
-  "draftWhyQuit": "mywhale was closed halfway",
+  "draftWhyQuit": "MyWhale was closed halfway",
   "@draftWhyQuit": {
     "description": "Why a draft was not written."
   },
@@ -5074,7 +5074,7 @@
       }
     }
   },
-  "routineWhileClosed": "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched.",
+  "routineWhileClosed": "Files added while MyWhale is closed are handled when it opens. Subfolders aren’t watched.",
   "@routineWhileClosed": {
     "description": "Below the choice of the folder."
   },
@@ -5519,7 +5519,7 @@
   },
   "reminderLate": "Late reminder · {when}",
   "@reminderLate": {
-    "description": "The same, when mywhale was closed or the Mac asleep at that time.",
+    "description": "The same, when MyWhale was closed or the Mac asleep at that time.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -6086,7 +6086,7 @@
   "@updateFailed": {
     "description": "Title of the message shown when an update the user asked for failed."
   },
-  "updateWaitThen": "mywhale restarts after this: {busy}",
+  "updateWaitThen": "MyWhale restarts after this: {busy}",
   "@updateWaitThen": {
     "description": "Message, and tooltip of the pill in the toolbar. busy is one of the busy… sentences.",
     "placeholders": {
@@ -6121,7 +6121,7 @@
       }
     }
   },
-  "updateLatest": "mywhale is up to date",
+  "updateLatest": "MyWhale is up to date",
   "@updateLatest": {
     "description": "Message."
   },
@@ -6210,7 +6210,7 @@
   "@updateUndone": {
     "description": "Title of a dialog."
   },
-  "updateUndoneDetail": "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here.",
+  "updateUndoneDetail": "MyWhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here.",
   "@updateUndoneDetail": {
     "description": "Body of that dialog.",
     "placeholders": {
@@ -6235,11 +6235,11 @@
   "@updateErrorCheck": {
     "description": "Reason in a message."
   },
-  "updateErrorQuit": "mywhale didn’t quit all the way last time. Try again.",
+  "updateErrorQuit": "MyWhale didn’t quit all the way last time. Try again.",
   "@updateErrorQuit": {
     "description": "Reason in a message."
   },
-  "updateErrorPlace": "Move mywhale to your Applications folder, then update",
+  "updateErrorPlace": "Move MyWhale to your Applications folder, then update",
   "@updateErrorPlace": {
     "description": "Reason in a message."
   },
@@ -6259,7 +6259,7 @@
   "@healthUnfamiliarShort": {
     "description": "Under a whale."
   },
-  "healthUnfamiliar": "mywhale doesn’t know this version of DeepSeek Harness. Install one it knows.",
+  "healthUnfamiliar": "MyWhale doesn’t know this version of DeepSeek Harness. Install one it knows.",
   "@healthUnfamiliar": {
     "description": "Line over the message field."
   },
@@ -6343,11 +6343,11 @@
   "@healthServer": {
     "description": "Line over the message field."
   },
-  "healthUploadedShort": "Reopen mywhale",
+  "healthUploadedShort": "Reopen MyWhale",
   "@healthUploadedShort": {
     "description": "Under a whale."
   },
-  "healthUploaded": "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen mywhale to go on.",
+  "healthUploaded": "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen MyWhale to go on.",
   "@healthUploaded": {
     "description": "Line over the message field."
   },
@@ -6387,7 +6387,7 @@
   "@healthNoConnector": {
     "description": "Line over the message field."
   },
-  "healthNoNotices": "macOS isn’t letting mywhale notify you, so you won’t hear when something waits for you.",
+  "healthNoNotices": "macOS isn’t letting MyWhale notify you, so you won’t hear when something waits for you.",
   "@healthNoNotices": {
     "description": "Line over the message field."
   },
@@ -6483,11 +6483,11 @@
       }
     }
   },
-  "noticeQuit": "mywhale was closed before this was finished. Click Continue to pick up where it left off.",
+  "noticeQuit": "MyWhale was closed before this was finished. Click Continue to pick up where it left off.",
   "@noticeQuit": {
     "description": "On a task."
   },
-  "noticeQuitWhich": "mywhale was closed before this was finished, and these commands stopped with it: {commands}",
+  "noticeQuitWhich": "MyWhale was closed before this was finished, and these commands stopped with it: {commands}",
   "@noticeQuitWhich": {
     "description": "On a task.",
     "placeholders": {
@@ -6634,7 +6634,7 @@
       }
     }
   },
-  "noticeUnknown": "Something happened that mywhale can’t explain yet ({code})",
+  "noticeUnknown": "Something happened that MyWhale can’t explain yet ({code})",
   "@noticeUnknown": {
     "description": "In the chat, in place of a line that this version has no words for. code is what is kept of it, such as folder_full.",
     "placeholders": {
@@ -6759,7 +6759,7 @@
   "@problemServer": {
     "description": "Goes into noticeFailed and retrying."
   },
-  "problemUploaded": "DeepSeek Harness uploaded a record of your chats and was shut off. Quit mywhale and open it again to go on",
+  "problemUploaded": "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on",
   "@problemUploaded": {
     "description": "Goes into noticeFailed."
   },
@@ -6783,7 +6783,7 @@
   "@problemTooLong": {
     "description": "Goes into noticeFailed."
   },
-  "problemUnknown": "something mywhale can’t explain yet ({code})",
+  "problemUnknown": "something MyWhale can’t explain yet ({code})",
   "@problemUnknown": {
     "description": "What went wrong, in the middle of a sentence, when this version has no words for it. code is what is kept of it, such as disk_full.",
     "placeholders": {
@@ -6832,7 +6832,7 @@
   "@waitCleanup": {
     "description": "Under a whale in the sidebar."
   },
-  "waitReopen": "Waiting for mywhale to reopen",
+  "waitReopen": "Waiting for MyWhale to reopen",
   "@waitReopen": {
     "description": "Under a whale in the sidebar."
   },
@@ -6905,15 +6905,15 @@
       }
     }
   },
-  "busyUnreadable": "The records can’t be read, so mywhale won’t restart now",
+  "busyUnreadable": "The records can’t be read, so MyWhale won’t restart now",
   "@busyUnreadable": {
     "description": "Stands alone."
   },
-  "busyOpening": "mywhale is still opening",
+  "busyOpening": "MyWhale is still opening",
   "@busyOpening": {
     "description": "Stands alone."
   },
-  "busyReopening": "mywhale is about to reopen",
+  "busyReopening": "MyWhale is about to reopen",
   "@busyReopening": {
     "description": "Stands alone."
   },
@@ -6987,7 +6987,7 @@
       }
     }
   },
-  "errorNotReady": "mywhale isn’t ready yet. Try again in a moment.",
+  "errorNotReady": "MyWhale isn’t ready yet. Try again in a moment.",
   "@errorNotReady": {
     "description": "The engine is still starting."
   },
@@ -7003,7 +7003,7 @@
   "@errorStillRunning": {
     "description": "Deleting a whale."
   },
-  "errorOwnFolder": "mywhale keeps its own records in this folder. Choose a folder inside it.",
+  "errorOwnFolder": "MyWhale keeps its own records in this folder. Choose a folder inside it.",
   "@errorOwnFolder": {
     "description": "Adding a folder."
   },
@@ -7220,11 +7220,11 @@
   "@errorNoReview": {
     "description": "Any action on a task."
   },
-  "errorRestarting": "mywhale is about to reopen. Try again once it’s back.",
+  "errorRestarting": "MyWhale is about to reopen. Try again once it’s back.",
   "@errorRestarting": {
     "description": "Sending while an update goes on."
   },
-  "errorEngine": "mywhale couldn’t start: {reason}",
+  "errorEngine": "MyWhale couldn’t start: {reason}",
   "@errorEngine": {
     "description": "Shown on opening. reason is an error in English.",
     "placeholders": {

@@ -151,7 +151,7 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v:\n%s", err, out)
 	}
-	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
+	bundle := filepath.Join(r.env["OUT"], "1.2.3", "MyWhale.app")
 	said, err := exec.Command(filepath.Join(bundle, "Contents", "MacOS", "mywhale")).Output()
 	if err != nil || strings.TrimSpace(string(said)) != "dev" {
 		t.Errorf("the program says %q, %v, want dev", said, err)
@@ -295,7 +295,7 @@ func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
+	bundle := filepath.Join(r.env["OUT"], "1.2.3", "MyWhale.app")
 	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
 	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex")
 	at := func(end string, with ...string) int {

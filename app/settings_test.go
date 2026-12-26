@@ -182,7 +182,7 @@ func TestTheFinderSwitchNeverClaimsWhatIsNotSo(t *testing.T) {
 		opened := 0
 		d.v.OpenFinder = func() error { opened++; return nil }
 		d.do(t, row)
-		says := map[bool]string{false: "没开。去系统设置里把 mywhale 打开。", true: "还开着。去系统设置里把 mywhale 关掉。"}[was]
+		says := map[bool]string{false: "没开。去系统设置里把 MyWhale 打开。", true: "还开着。去系统设置里把 MyWhale 关掉。"}[was]
 		if _, ok := d.AccessByRole(ui.RoleSwitch, row); ok || !d.HasText(says) {
 			t.Errorf("没拨成，应当写「%s」，没有开关（%v）：%q", says, ok, d.Texts())
 		}
