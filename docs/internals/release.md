@@ -22,6 +22,7 @@ read_when:
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
 | 应用图标 | `release/icon/AppIcon.icns` |
+| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单用，`make app` 也要 |
 | GitHub 登录 | `gh auth login` |
 
 下面三样，发出第一个版本以后就不好改了，先想清楚：
@@ -54,7 +55,9 @@ read_when:
 下面任何一条不满足，就停下，不上传：
 
 - 包是从一个提交打出来的，没有没提交的改动，提交已经在 GitHub 上。`go.mod` 从隔壁目录取的模块（现在是 `../mygo`）也不能有没提交的改动，用的是哪个提交，记在 `dist/<版本>/modules.txt`。
-- 应用里只有脚本认识的两个程序，主程序和 `Contents/Helpers/mywhale`（给鲸鱼的命令，先于应用单独签），都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
+- 应用里只有脚本认识的三个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
+- 后两个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
+- 访达右键菜单那个带着沙盒权限，标识是应用的标识加 `.finder`，版本号和应用一样。差一样访达就不加载，而且什么都不说。
 - Gatekeeper（macOS 打开应用前的检查）认可应用和 DMG 都公证过。公证票据附在上面，断网也能打开。
 - 版本号真的进了程序。
 - 应用里每一样别人的东西，许可证都在 `Contents/Resources/Acknowledgements.txt` 里，见「别人的东西和许可证」。

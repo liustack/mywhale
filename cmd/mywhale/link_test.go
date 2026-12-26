@@ -81,6 +81,38 @@ func TestALinkWithAnythingWrongBringsNothing(t *testing.T) {
 	}
 }
 
+// 访达那边拼链接的是 Swift（cmd/finder/Link.swift），这边拆的是 Go。文件名里什么字都可能有，
+// 两边对不上就会放进另一个文件，或者点了菜单什么都没来。
+func TestTheLinkFinderMakesIsTheOneWeRead(t *testing.T) {
+	swift, err := exec.LookPath("swiftc")
+	if err != nil {
+		t.Skip("没有 Swift 编译器")
+	}
+	dir := t.TempDir()
+	main := filepath.Join(dir, "main.swift")
+	if err := os.WriteFile(main, []byte(`print(link(to: Array(CommandLine.arguments.dropFirst()))?.absoluteString ?? "")`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	maker := filepath.Join(dir, "maker")
+	if out, err := exec.Command(swift, "-o", maker, filepath.Join("..", "finder", "Link.swift"), main).CombinedOutput(); err != nil {
+		t.Fatalf("%v：%s", err, out)
+	}
+	from := func(paths []string) string {
+		out, err := exec.Command(maker, paths...).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	want := append(made(t, "报价 & 合同（二）.pdf", "a+b=c;d.txt", "50%#1?.md", "%2F..%26path=x", "é e\u0301 🐋.png", "两\n行", `反\斜"引'号`), t.TempDir())
+	if got, err := linked(from(want)); err != nil || !slices.Equal(got, want) {
+		t.Errorf("带来 %q（%v），应当是 %q", got, err, want)
+	}
+	if _, err := linked(from(slices.Repeat(want[:1], 1000))); err != errLinkMany {
+		t.Errorf("选了一千个，说的是 %v，应当是太多", err)
+	}
+}
+
 // 没收的链接要说一声，不能点了菜单什么动静都没有。一起来的别的文件照收。
 func TestARefusedLinkIsTold(t *testing.T) {
 	b := newInbox()

@@ -68,11 +68,12 @@ name=mywhale-$version-$ARCH
 out=${OUT:-$root/dist}/$version
 app=$out/mywhale.app
 helper=$app/Contents/Helpers/mywhale
+menu=$app/Contents/PlugIns/FinderMenu.appex
 zip=$out/$name.zip
 dmg=$out/$name.dmg
 feed=$out/update-$target.json
 notes=${NOTES:-$here/notes/$version.md}
-plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
+plist() { /usr/libexec/PlistBuddy -c "Print :$1" "${2:-$app}/Contents/Info.plist"; }
 
 feedtool() { (cd "$root" && go run ./release/feed "$@"); }
 # Hands the secret key to a program through a pipe.
@@ -86,6 +87,7 @@ with_update_key() {
 
 missing=()
 [ -d "$MAIN" ] || missing+=("The main package: $MAIN is not a directory. Name another with MAIN=.")
+[ "$mode" = upload ] || command -v swiftc >/dev/null || missing+=("The Swift compiler, for the item in Finder's menu. It comes with Xcode and with xcode-select --install.")
 case "$mode" in
 all | build | trial)
 	ids=$(security find-identity -v -p codesigning | grep '"Developer ID Application: ' | awk '{print $2}' | sort -u || true)
@@ -136,10 +138,29 @@ fi
 
 # --- Build ---
 
+# The item in Finder's shortcut menu. Finder loads such things only from a bundle
+# of their own inside the app, written with its own framework. No Xcode project:
+# it is one small program.
+build_menu() {
+	local from=$root/cmd/finder cpu=$ARCH
+	[ "$cpu" = amd64 ] && cpu=x86_64
+	mkdir -p "$menu/Contents/MacOS" "$menu/Contents/Resources"
+	cp "$from/Info.plist" "$menu/Contents/Info.plist"
+	plutil -replace CFBundleIdentifier -string "$(plist CFBundleIdentifier).finder" "$menu/Contents/Info.plist"
+	plutil -replace CFBundleShortVersionString -string "$version" "$menu/Contents/Info.plist"
+	plutil -replace CFBundleVersion -string "$version" "$menu/Contents/Info.plist"
+	plutil -replace LSMinimumSystemVersion -string "$(plist LSMinimumSystemVersion)" "$menu/Contents/Info.plist"
+	cp -R "$from"/*.lproj "$from"/MenuTemplate*.png "$menu/Contents/Resources/"
+	swiftc -O -target "$cpu-apple-macos$(plist LSMinimumSystemVersion)" -module-name FinderMenu -parse-as-library -application-extension \
+		-framework Cocoa -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain -o "$menu/Contents/MacOS/FinderMenu" "$from"/*.swift
+	strip -x "$menu/Contents/MacOS/FinderMenu"
+}
+
 build_app() {
 	local stamp=${1:-} ldflags="-s -w" deps mygo
 	rm -rf "$app"
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+	cp "$here/Info.plist" "$app/Contents/Info.plist"
 	[ -z "$stamp" ] || ldflags="$ldflags -X github.com/liustack/mywhale/update.stamp=$stamp"
 	# The linker says nothing when -X names a variable that is gone, and mygo
 	# would then run in development mode at every user's.
@@ -162,11 +183,11 @@ build_app() {
 	if [ -n "$stamp" ] && [ "$(go env GOHOSTARCH)" = "$ARCH" ]; then
 		[ "$("$helper" --version)" = "mywhale $version" ] || die "the version did not get into the commands for whales."
 	fi
+	build_menu
 	# What is in the two programs is read from them, so nothing can be left out.
 	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib \
 		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
 		die "the licenses of what is in the app are not all there, see above."
-	cp "$here/Info.plist" "$app/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 	printf 'APPL????' >"$app/Contents/PkgInfo"
@@ -185,10 +206,27 @@ build_app() {
 	xattr -cr "$app"
 }
 
+# What Finder and the system want of the item in Finder's menu. They say nothing
+# when it is not so, the item is just not there.
+check_menu() {
+	local d key
+	d=$(codesign -d --entitlements - --xml "$menu" 2>/dev/null || true)
+	d=$(plutil -extract 'com\.apple\.security\.app-sandbox' raw -o - - <<<"$d" 2>/dev/null || true)
+	[ "$d" = true ] || die "the item in Finder's menu is not signed for the sandbox, Finder would not load it."
+	[ "$(plist CFBundleIdentifier "$menu")" = "$(plist CFBundleIdentifier).finder" ] ||
+		die "the identifier of the item in Finder's menu is $(plist CFBundleIdentifier "$menu"), it has to begin with the one of the app."
+	for key in CFBundleShortVersionString CFBundleVersion; do
+		[ "$(plist $key "$menu")" = "$version" ] || die "the item in Finder's menu is version $(plist $key "$menu"), this release is $version."
+	done
+}
+
 if [ "$mode" = app ]; then
 	build_app
 	codesign --force --sign - "$helper"
+	codesign --force --sign - --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 	codesign --force --sign - --entitlements "$here/entitlements.plist" "$app"
+	codesign --verify --deep --strict "$app"
+	check_menu
 	echo "$app"
 	exit 0
 fi
@@ -197,20 +235,25 @@ fi
 
 check_signature() {
 	step "Signature"
-	codesign --verify --deep --strict --verbose=2 "$app"
+	# Also finds what is not signed inside, or was signed again after the app.
+	codesign --verify --deep --strict --verbose=2 "$app" || die "the signature of the app does not hold, see above."
 	# Everything that holds code must be known here. A new helper program needs
 	# its own signature, made before the app's.
 	local found f d
 	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | sort -u)
 	[ "$found" = "$helper
-$app/Contents/MacOS/mywhale" ] || die "the app holds other code than this script signs:
+$app/Contents/MacOS/mywhale
+$menu/Contents/MacOS/FinderMenu" ] || die "the app holds other code than this script signs:
 $found"
-	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper"; do
+	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper" "$menu"; do
 		d=$(codesign -d --verbose=4 "$f" 2>&1)
 		grep -q 'Authority=Developer ID Application' <<<"$d" || die "${f#"$out"/} is not signed with Developer ID."
 		grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$d" || die "${f#"$out"/} does not use the hardened runtime."
 		grep -q '^Timestamp=' <<<"$d" || die "${f#"$out"/} has no secure timestamp."
 	done
+	d=$(codesign -d --entitlements - --xml "$menu" 2>/dev/null || true)
+	if grep -q 'get-task-allow' <<<"$d"; then die "the item in Finder's menu can be debugged by others (get-task-allow)."; fi
+	check_menu
 	d=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the app can be debugged by others (get-task-allow)."; fi
 	if grep -Eq 'com\.apple\.developer\.|com\.apple\.application-identifier' <<<"$d" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
@@ -323,6 +366,8 @@ step "Sign"
 # What is inside first, the signature of the app covers it. It needs none of the
 # entitlements of the app.
 sign --options runtime --identifier "$(plist CFBundleIdentifier).whalekit" "$helper"
+# Finder loads this one only when it is signed for the sandbox.
+sign --options runtime --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 sign --options runtime --entitlements "$here/entitlements.plist" "$app"
 check_signature
 

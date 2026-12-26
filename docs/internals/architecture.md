@@ -519,6 +519,15 @@ stateDiagram-v2
 
 **在对话里。** 整条命令就是它一个的，画成和工具一样的一步（`app/live/words.go` 的 `helped`）。拼在管道、循环里的，照实显示成终端命令。它说没成，那一步就写没成。
 
+## 访达右键菜单
+
+访达里选中文件或文件夹，右键第一层有一项「交给鲸鱼…」。它是应用包里一个单独的小程序，`Contents/PlugIns/FinderMenu.appex`，源码在 `cmd/finder`，用 Swift 写，因为系统规定这一层菜单只能由访达同步扩展（`FIFinderSync`）来出。
+
+- **它只转交。** 它在沙盒里，不读文件，不做判断。点了菜单，就把选中的路径拼成一条 `mywhale://add` 链接（`Link.swift`），交给系统打开。后面的事都在主程序，见「入口」。应用没开着，系统会用这条链接把它叫起来。
+- **哪里都在。** 监视的目录是根目录。访达只对监视的目录问扩展要菜单，没有别的办法。代价是访达每打开一个窗口都会通知扩展，所以它一个角标都不画，不实现 `requestBadgeIdentifier` 和 `beginObservingDirectory`，访达来问时没有事可做。监视的目录只在起来时设一次，改一次访达就重来一遍。系统的打开、存储窗口会另起一份扩展，所以它不能存东西，也不能慢。
+- **怎么编。** `release/release.sh` 直接调 `swiftc`，没有 Xcode 工程。没签过名、不在应用包里的扩展系统不加载，所以 `go run` 时没有这一项。
+- **它的字**在自己的 `en.lproj` `zh-Hans.lproj`，跟系统的语言走，因为它是另一个包，读不到 `locales/`。
+
 ## 什么算收不回来
 
 一条命令批准了会删掉或盖掉什么，`approval` 在记下这个审批的时候就算好，和它存在一起。算出来的是代号和目标，句子由界面写。用 `apply_patch` 删文件走的是同一个字段。对话、后台任务、例行任务里的审批都经过这里，没人看着的时候也一样。
@@ -703,6 +712,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 打开网页看一眼 | `page/view` 开窗和隔离，`page` 判结论和存，`engine/pages.go` 查范围、接到三处 |
 | 网页的查看页 | `app/pages` 画，网页在 `page/view/live.go` 里跑，谁先谁后在 `page/view/turns.go`。卡片上的画面和从哪儿点开的在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit` 接线和总说明，合网页在 `page/build`，许写哪里在 `whale/workdir`，应用怎么找到它在 `cmd/mywhale/helpers.go` |
+| 访达右键菜单 | `cmd/finder` 出菜单、拼链接，拆链接在 `cmd/mywhale/link.go`，编和签在 `release/release.sh` |
 | 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
@@ -755,7 +765,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 
 1. `locales/` 放一个新的 JSON，每条都要有，参数和英文的一样。
 2. `make generate`。
-3. 加进 `release/Info.plist` 的 `CFBundleLocalizations`，再加进 `app/apptest` 的 `Languages`，画面测试才会用它走一遍。别的代码不用动。
+3. `cmd/finder` 里加一个同名的 `.lproj`，访达右键菜单用它。加进 `release/Info.plist` 的 `CFBundleLocalizations`，再加进 `app/apptest` 的 `Languages`，画面测试才会用它走一遍。别的代码不用动。
 
 **加一个业务包**
 

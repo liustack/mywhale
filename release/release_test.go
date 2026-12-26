@@ -212,27 +212,81 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	if own, _ := exec.Command("/usr/bin/plutil", "-extract", "CFBundleDevelopmentRegion", "raw", "-o", "-", filepath.Join(bundle, "Contents", "Info.plist")).Output(); strings.TrimSpace(string(own)) != "en" {
 		t.Errorf("the app's own language is %s", own)
 	}
-	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
+	}
+
+	// The item in Finder's menu. Everything the system finds it by, and its words in
+	// every language of the app.
+	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex", "Contents")
+	for key, want := range map[string]string{
+		"CFBundlePackageType": "XPC!", "CFBundleIdentifier": "com.liustack.mywhale.finder", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "1.2.3",
+		"NSExtension.NSExtensionPointIdentifier": "com.apple.FinderSync", "NSExtension.NSExtensionPrincipalClass": "FinderMenu.Menu",
+	} {
+		said, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", filepath.Join(menu, "Info.plist")).Output()
+		if err != nil || strings.TrimSpace(string(said)) != want {
+			t.Errorf("%s of the item in Finder's menu is %s, %v, want %s", key, said, err, want)
+		}
+	}
+	program, err := os.ReadFile(filepath.Join(menu, "MacOS", "FinderMenu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(program), "_TtC10FinderMenu4Menu") { // FinderMenu.Menu, as the system looks it up
+		t.Error("the class Info.plist names is not in the program")
+	}
+	if strings.Contains(string(program), r.root) {
+		t.Error("the program tells where it was built")
+	}
+	for _, c := range catalogs {
+		tag := strings.TrimSuffix(filepath.Base(c), ".json")
+		said, err := exec.Command("/usr/bin/plutil", "-extract", "give", "raw", "-o", "-", filepath.Join(menu, "Resources", tag+".lproj", "Localizable.strings")).Output()
+		if err != nil || !strings.HasSuffix(strings.TrimSpace(string(said)), "…") {
+			t.Errorf("%s: the item in Finder's menu says %q, %v", tag, said, err)
+		}
+	}
+	for _, picture := range []string{"MenuTemplate.png", "MenuTemplate@2x.png"} {
+		if _, err := os.Stat(filepath.Join(menu, "Resources", picture)); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
-// The commands for whales are a program of their own in the app, so they are signed
-// by themselves, before the signature of the app is made over them. Nothing is
-// signed here: a stand-in writes down what would be.
-func TestTheCommandsForWhalesAreSignedToo(t *testing.T) {
-	r := prepared(t, app)
+// signs has codesign sign for this Mac only, and say what a Developer ID would
+// have it say. What was asked for is written down in the file that is returned.
+// change is Bash that runs first: it finds in "$last" what is signed or looked at.
+func (r *release) signs(change string) (log string) {
+	r.t.Helper()
 	r.env["TRIAL"] = "1"
-	log := filepath.Join(r.dir, "signed")
-	write(t, filepath.Join(r.dir, "bin", "codesign"), `#!/bin/bash
+	log = filepath.Join(r.dir, "signed")
+	write(r.t, filepath.Join(r.dir, "bin", "codesign"), `#!/bin/bash
 echo "$*" >>'`+log+`'
+real=/usr/bin/codesign last=${!#}
+`+change+`
+args=()
+for a; do
+	case "$a" in
+	--timestamp) ;;
+	0000000000000000000000000000000000000000) args+=(-) ;;
+	*) args+=("$a") ;;
+	esac
+done
+$real "${args[@]}" || exit
 case "$*" in
 "-d --verbose"*) echo 'Authority=Developer ID Application: Test
-CodeDirectory flags=0x10000(runtime)
 Timestamp=now' >&2 ;;
 esac
 `, 0o755)
-	write(t, filepath.Join(r.dir, "bin", "hdiutil"), "#!/bin/bash\necho enough\nexit 1\n", 0o755)
+	write(r.t, filepath.Join(r.dir, "bin", "hdiutil"), "#!/bin/bash\necho enough\nexit 1\n", 0o755)
+	return log
+}
+
+// The commands for whales and the item in Finder's menu are programs of their own
+// in the app, so they are signed by themselves, before the signature of the app is
+// made over them.
+func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
+	r := prepared(t, app)
+	log := r.signs("")
 	out, err := r.run()
 	if err == nil || !strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
 		t.Fatalf("err %v, the signatures were not looked at:\n%s", err, out)
@@ -243,6 +297,7 @@ esac
 	}
 	bundle := filepath.Join(r.env["OUT"], "1.2.3", "mywhale.app")
 	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
+	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex")
 	at := func(end string, with ...string) int {
 	next:
 		for i, l := range strings.Split(string(lines), "\n") {
@@ -259,12 +314,45 @@ esac
 		t.Fatalf("%q of %s is not in\n%s", with, end, lines)
 		return 0
 	}
-	if in, over := at(helper, "--sign", "--timestamp", "--options runtime"), at(bundle, "--sign", "--timestamp", "--options runtime"); in > over {
-		t.Errorf("the app is signed before what is in it:\n%s", lines)
+	over := at(bundle, "--sign", "--timestamp", "--options runtime")
+	for _, in := range []string{helper, menu} {
+		if at(in, "--sign", "--timestamp", "--options runtime") > over {
+			t.Errorf("the app is signed before what is in it:\n%s", lines)
+		}
+		at(in, "-d --verbose")
 	}
-	at(helper, "-d --verbose")
+	at(menu, "--sign", "--entitlements "+filepath.Join(r.root, "cmd", "finder", "entitlements.plist"))
 	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale 1.2.3\n" {
 		t.Errorf("the commands for whales say %q, %v", said, err)
+	}
+}
+
+// Finder says nothing about an item in its menu that it doesn't load. So what is
+// wrong with it has to stop the release.
+func TestAnUnfitItemInFindersMenuStopsTheRelease(t *testing.T) {
+	const menu = `[[ "$last" == *.appex && "$*" == *--sign* ]] && `
+	for name, c := range map[string]struct{ sign, strip, want string }{
+		"not signed": {sign: menu + "exit 0", want: "the signature of the app does not hold"},
+		"signed after the app": {sign: menu + `exit 0
+if [[ "$last" == *.app && "$*" == *--sign* ]]; then
+	$real --force --sign - --options runtime "$last"
+	exec $real --force --sign - --options runtime --entitlements 'ENTITLEMENTS' "$last/Contents/PlugIns/FinderMenu.appex"
+fi`, want: "the signature of the app does not hold"},
+		"not in the sandbox": {sign: menu + `exec $real --force --sign - --options runtime "$last"`, want: "not signed for the sandbox"},
+		"another version":    {strip: "plutil -replace CFBundleVersion -string 9.9.9", want: "menu is version 9.9.9, this release is 1.2.3"},
+		"not of this app":    {strip: "plutil -replace CFBundleIdentifier -string com.example.finder", want: "has to begin with the one of the app"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := prepared(t, app)
+			r.signs(strings.ReplaceAll(c.sign, "ENTITLEMENTS", filepath.Join(r.root, "cmd", "finder", "entitlements.plist")))
+			if c.strip != "" { // the last program to touch it before it is signed
+				write(t, filepath.Join(r.dir, "bin", "strip"), "#!/bin/bash\n"+c.strip+` "$(dirname "$2")/../Info.plist"`+"\n", 0o755)
+			}
+			out, err := r.run()
+			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+				t.Errorf("err %v, want %q:\n%s", err, c.want, out)
+			}
+		})
 	}
 }
 
