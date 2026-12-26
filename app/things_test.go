@@ -6,9 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -91,6 +93,44 @@ func things() []thing {
 		{name: "编辑鲸鱼", file: "edit", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Tokyo)
 			d.command(t, "rename")
+			return d
+		}},
+		{name: "编辑鲸鱼：怎么算数", file: "edit-counts", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Release)
+			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
+			d.Advance(time.Second)
+			d.command(t, "rename")
+			return d
+		}},
+		{name: "它说做成了", file: "goal-reached", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.world.ClaimDone(fake.Tokyo, "机票和酒店都订好了，行程表也排完了。", true,
+				approvals.Proof{What: "五天行程.md", Passed: true}, approvals.Proof{What: "https://example.com/booking", Why: locales.TaskWhyLink()})
+			return d
+		}},
+		{name: "它说卡住了", file: "goal-stuck", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.world.Stuck(fake.Tokyo, "订酒店要填护照号", "你的护照号", false, true)
+			return d
+		}},
+		{name: "它说没守住", file: "goal-missed", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Accounts)
+			d.world.Counts(fake.Accounts, whales.Kept, "")
+			d.world.Stuck(fake.Accounts, "12 月 5 号前没对上账", "一份不带密码的对账单", true, false)
+			return d
+		}},
+		{name: "右栏：怎么算数", file: "inspector-counts", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Release)
+			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
+			d.Advance(time.Second)
+			if _, ok := d.starts(locales.GoalCounts()); ok { // 窗口小了右栏收着
+				d.tap(t, locales.GoalCounts())
+			}
+			return d
+		}},
+		{name: "做成了，归档", file: "archived-done", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Builds)
+			d.command(t, "archive-done")
 			return d
 		}},
 		{name: "小鲸的右栏", file: "inspector-main", show: func(t testing.TB, o setup) *desk { return calm(t, o, fake.Main) }},
