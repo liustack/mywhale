@@ -239,6 +239,7 @@ func alsoArg() map[string]any {
 	return list("Up to "+fmt.Sprint(MaxAlso)+" other ways of saying it, each a few keywords, searched as well. "+
 		"Use it when you cannot tell which words were used: a synonym, the everyday word for a term, the other language. "+
 		"Each needs a word that query does not have: one that only repeats words of query adds nothing. "+
+		// i18n: told to the model, not shown: 的 and 了 are the Chinese words that find nearly everything.
 		"Only words that tell something: a word like 的, 了, the or of finds nearly everything. "+
 		"A result with all the words of one of these but not of query is marked "+someWords+".",
 		map[string]any{"type": "string", "maxLength": MaxQuery}, MaxAlso)
