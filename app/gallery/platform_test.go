@@ -129,7 +129,7 @@ func TestAMonitorSeesScrolls(t *testing.T) {
 			return 0
 		})
 		defer block.Release()
-		m = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(1<<scrolls), block).Send(sel("retain"))
+		m = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(1<<eventScroll), block).Send(sel("retain"))
 	})
 	t.Cleanup(func() { onMain(func() { class("NSEvent").Send(sel("removeMonitor:"), m); m.Send(sel("release")) }) })
 	onMain(func() {

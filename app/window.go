@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
@@ -36,8 +37,8 @@ type Window struct {
 	PickFolder func() string
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
-	// Cover 画在对话上面，盖住整块，换一头鲸鱼就重画。只有演示程序的画廊小样用，平常是 nil。
-	Cover func()
+	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
+	Gallery *gallery.Viewer
 	// Settings 打开设置，停在哪一页，空着是上次那一页。
 	Settings func(at Pane)
 	// Skills 打开技能的窗口，停在哪一个。
@@ -93,6 +94,18 @@ type Window struct {
 	saved Saved
 	menu  []menuLine
 }
+
+// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。
+func (w *Window) UseGallery(g *gallery.Viewer) {
+	w.Gallery = g
+	w.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
+		g.Show(paths, at, from)
+		return nil
+	}
+}
+
+// galleryOpen 报告画廊开着没有，读它的跟着变。
+func (w *Window) galleryOpen() bool { return w.Gallery != nil && w.Gallery.Showing() }
 
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
@@ -351,6 +364,9 @@ func (w *Window) View() {
 				w.fold()
 			}
 		}, w.column)
+		if w.Gallery != nil {
+			w.Gallery.View() // 最后排，盖住三栏和工具栏
+		}
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
@@ -593,9 +609,6 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
-		if w.Cover != nil {
-			ui.DynamicOn(w.at.Get, func(int64) { w.Cover() })
-		}
 	})
 }
 

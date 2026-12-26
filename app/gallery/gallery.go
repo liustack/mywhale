@@ -1,371 +1,545 @@
-// Package gallery is a sketch of looking through files inside the window: the
-// system's own views, in NSPageController, which turns them under two fingers.
-// It is there to be tried by hand (mywhale -fake -gallery), and nothing else
-// of the app uses it.
+// Package gallery shows files one by one over the whole window: a stage of
+// mygo's, on which a kind of file draws the file and nothing more, and which
+// turns them with the arrows and with two fingers.
 package gallery
 
 import (
+	"image"
 	"math"
+	"path/filepath"
 	"time"
 
-	"github.com/ebitengine/purego/objc"
-	"github.com/egoist/mygo/native" // lets windows show views of the platform
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
 )
 
-// Host is what the gallery takes from the window it is in. Everything runs on
-// the main thread, but for Post, which any thread calls to get there.
-type Host struct {
-	Post  func(fn func())
-	After func(d time.Duration, fn func()) (cancel func())
-	// Turning runs as a page starts to go, while it still shows. Its view may
-	// have the keyboard, which goes nowhere once the view leaves.
-	Turning func()
-	// Turned tells which file shows, once it does.
-	Turned func(i int)
+// Options are what the gallery is given of the window and the system.
+type Options struct {
+	// Kinds tells how a file shows, nil for the system's kinds (System).
+	Kinds func(path string) Kind
+	// Window is the window's NSWindow*, and Forward hands the content a
+	// scroll found over a view of the system's (mygo's Window.ForwardEvent).
+	// Without them, as in tests, no event monitor watches the window, and
+	// the keys and swipes over the system's views stay theirs.
+	Window  func() uintptr
+	Forward func(event uintptr) bool
+	// Open opens a file in its default app, Reveal shows it in Finder.
+	Open, Reveal func(path string) error
+	Trial        Trial
 }
 
-// Gallery is the one view the window holds from opening to closing. The pages
-// in it are used over and over: a view for each file would never be let go of.
-type Gallery struct {
-	host     Host
-	items    []*item
-	at       int
-	stage    id // the view the window holds
-	pc       id // the NSPageController
-	delegate id
-	pages    []*page
-	size     size
-	begun    bool
-	closed   bool
-	turning  int       // turns that have not ended
-	wanted   int       // which way to turn once they have, 0 for none
-	opened   time.Time // for trace
+// Viewer lays the gallery over a window, and takes it away again.
+type Viewer struct {
+	o   Options
+	now *ui.Signal[*sitting]
 }
 
-// What the callbacks of Objective-C find theirs by. Main thread only.
-var (
-	galleries = map[id]*Gallery{} // by stage and by delegate
-	pages     = map[id]*page{}    // by view
-)
-
-// firsts is how long the first page waits for the stills beside it.
-const firsts = 300 * time.Millisecond
-
-// Open makes a gallery of files, at showing first. It shows with ui.NativeView.
-func Open(paths []string, at int, host Host) *Gallery {
-	load()
-	g := &Gallery{host: host, at: at, opened: time.Now()}
-	for _, p := range paths {
-		g.items = append(g.items, &item{path: p, kind: kindOf(p)})
+// NewViewer makes the gallery of a window, closed.
+func NewViewer(o Options) *Viewer {
+	if o.Kinds == nil {
+		o.Kinds = System
 	}
-	pool(func() {
-		g.stage = framed("MywhaleGalleryStage", rect{})
-		g.delegate = class("MywhaleGalleryDelegate").Send(sel("alloc")).Send(sel("init"))
-		g.pc = class("NSPageController").Send(sel("alloc")).Send(sel("init"))
-		view := framed("NSView", rect{})
-		view.Send(sel("setAutoresizingMask:"), uint(fills))
-		g.pc.Send(sel("setView:"), view)
-		view.Send(sel("release"))
-		g.pc.Send(sel("setTransitionStyle:"), 2) // NSPageControllerTransitionStyleHorizontalStrip
-		g.pc.Send(sel("setDelegate:"), g.delegate)
-		g.stage.Send(sel("addSubview:"), view)
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil)}
+}
+
+// Showing reports whether the gallery is open, as what reads it follows.
+func (v *Viewer) Showing() bool {
+	sit := v.now.Get()
+	return sit != nil && !sit.leaving.Get()
+}
+
+// Show opens the gallery on paths, at showing first. from is where the file
+// i shows in the window, false when it does not: the gallery grows out of it
+// and goes back into it. Call it on the UI thread.
+func (v *Viewer) Show(paths []string, at int, from func(i int) (ui.Rect, bool)) {
+	if len(paths) == 0 {
+		return
+	}
+	if from == nil {
+		from = func(int) (ui.Rect, bool) { return ui.Rect{}, false }
+	}
+	if was := v.now.Peek(); was != nil {
+		was.end()
+	}
+	at = min(max(at, 0), len(paths)-1)
+	sit := &sitting{v: v, paths: paths, start: at, from: from, opened: time.Now()}
+	sit.begin()
+	v.now.Set(sit)
+}
+
+// Hide closes the gallery, as Escape does. Call it on the UI thread.
+func (v *Viewer) Hide() {
+	if sit := v.now.Peek(); sit != nil {
+		sit.leave()
+	}
+}
+
+// Turn goes by files, -1 the one before: the menu's way.
+func (v *Viewer) Turn(by int) {
+	if sit := v.now.Peek(); sit != nil {
+		sit.turn(by)
+	}
+}
+
+// CanTurn reports whether there is a file by files away, as what reads it
+// follows.
+func (v *Viewer) CanTurn(by int) bool {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil {
+		return false
+	}
+	to := sit.at.Get() + by
+	return to >= 0 && to < len(sit.paths)
+}
+
+// Strip reports whether the row of thumbnails shows, ToggleStrip shows or
+// hides it (Option-S).
+func (v *Viewer) Strip() bool {
+	sit := v.now.Get()
+	return sit != nil && sit.strip != nil && sit.strip.Get()
+}
+
+func (v *Viewer) ToggleStrip() {
+	if sit := v.now.Peek(); sit != nil && sit.strip != nil {
+		sit.strip.Set(!sit.strip.Peek())
+	}
+}
+
+// Path is the file that shows, "" while closed.
+func (v *Viewer) Path() string {
+	sit := v.now.Get()
+	if sit == nil || sit.at == nil {
+		return ""
+	}
+	return sit.paths[sit.at.Get()]
+}
+
+// sitting is one time the gallery is open, from the click on a file to the
+// key that closes it.
+type sitting struct {
+	v      *Viewer
+	c      *ui.Context
+	paths  []string
+	kinds  []Kind
+	start  int
+	from   func(int) (ui.Rect, bool)
+	opened time.Time
+
+	at *ui.Signal[int] // the file that shows, or that a turn heads for
+	// pos is where the pages are, in pages: at, or on the way to it.
+	pos *ui.Animated
+	// light is how far the stage came in, 1 open; grown how far the file
+	// that opened it grew out of the place it was, 1 at its own.
+	light, grown *ui.Animated
+	growing      *ui.Signal[bool] // a file grows out of its place, or goes back into it
+	grower       int              // which
+	leaving      *ui.Signal[bool]
+	missing      *ui.Signal[bool] // the file that shows is not on the disk
+	// shown is how far the controls show, strip whether the thumbnails do.
+	shown   *ui.Animated
+	strip   *ui.Signal[bool]
+	rest    func() // stops the wait before the controls go
+	over    *ui.Signal[int]
+	near    *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
+	pointer ui.Point        // where it was last
+	way     int             // the way it turned last: 1 on, -1 back
+
+	g     gesture
+	pages map[int]*leaf
+	later []*leaf // what waits to wake (soon)
+	thumb map[int]*ui.Signal[*ui.Bitmap]
+	pools map[string]*views
+	stop  func() // takes the event monitor off
+	gone  bool
+}
+
+// leaf is a file near the one that shows: its still, its view of the
+// system's while it is the one that shows or the next, and why it cannot
+// show, if it cannot.
+type leaf struct {
+	i      int
+	kind   Kind
+	still  *ui.Signal[*ui.Bitmap]
+	failed *ui.Signal[error]
+	live   *ui.Signal[Live]
+	asked  bool
+}
+
+// gesture is two fingers on the touchpad: how far they moved the pages, and
+// the way they go once that shows.
+type gesture struct {
+	on     bool
+	from   float32 // pos as they touched
+	moved  float32 // in points
+	lock   int     // 0 not known, 1 sideways, 2 up and down
+	flings bool    // the momentum after they left, which the stage takes
+	wheel  time.Time
+}
+
+func (sit *sitting) begin() {
+	sit.c = ui.Current()
+	sit.at, sit.grower = ui.NewSignal(sit.start), sit.start
+	sit.leaving, sit.growing, sit.missing = ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false)
+	sit.strip = ui.NewSignal(true)
+	sit.over = ui.NewSignal(0)
+	sit.near = ui.NewSignal(0)
+	sit.rest = func() {}
+	sit.way = 1
+	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[*ui.Bitmap]{}, map[string]*views{}
+	sit.kinds = make([]Kind, len(sit.paths))
+	for i, p := range sit.paths {
+		sit.kinds[i] = sit.v.o.Kinds(p)
+	}
+	sit.near1()
+	sit.watch()
+	sit.trace("open %d of %d, %s", sit.start, len(sit.paths), filepath.Base(sit.paths[sit.start]))
+}
+
+// animate makes the values that move the stage, as it is laid out: they
+// last as long as it does.
+func (sit *sitting) animate() {
+	sit.pos = ui.NewAnimated(float32(sit.at.Peek()), theme.Slide)
+	sit.light = ui.Keyframes([]ui.Keyframe{{Value: 0}, {At: theme.Fade.Duration, Value: 1, Ease: theme.Fade.Ease}}, ui.KeyframeOptions{NonMotion: true})
+	sit.grown = ui.NewAnimated(0, theme.Slide)
+	sit.shown = ui.NewAnimated(1, ui.Animation{Duration: theme.ControlsIn, Ease: ui.EaseOut, NonMotion: true})
+	sit.idle()
+}
+
+// stride is how far apart the pages are: the stage's width, and a gap.
+func (sit *sitting) stride() float32 {
+	return sit.c.Size().Get().Width * (1 + theme.StageGap/100)
+}
+
+// turn goes by files, and stops at the ends.
+func (sit *sitting) turn(by int) {
+	if sit.leaving.Peek() || by == 0 {
+		return
+	}
+	to := min(max(sit.at.Peek()+by, 0), len(sit.paths)-1)
+	sit.go_(to)
+}
+
+// go_ heads the pages for the file to.
+func (sit *sitting) go_(to int) {
+	if was := sit.at.Peek(); to != was {
+		sit.way = 1
+		if to < was {
+			sit.way = -1
+		}
+		sit.at.Set(to)
+		sit.near1()
+		sit.c.Announce(locales.GalleryTurned(filepath.Base(sit.paths[to]), to+1, len(sit.paths)))
+		sit.trace("turn to %d", to)
+	}
+	sit.pos.Animate(float32(to), theme.Slide)
+}
+
+// near1 has the files near the one that shows ready, and lets go of those
+// far from it: stills two either way, the system's view of the file that
+// shows and of the next, the way it turns.
+func (sit *sitting) near1() {
+	at := sit.at.Peek()
+	for i, l := range sit.pages {
+		if i < at-3 || i > at+3 {
+			sit.drop(l)
+			delete(sit.pages, i)
+		}
+	}
+	for i := max(at-2, 0); i <= min(at+2, len(sit.paths)-1); i++ {
+		l := sit.leafOf(i)
+		if !l.asked {
+			l.asked = true
+			sit.ask(l)
+		}
+	}
+	live := map[int]bool{at: true, at + sit.way: true}
+	for i, l := range sit.pages {
+		if !live[i] {
+			sit.sleep(l)
+		}
+	}
+	if l := sit.pages[at]; l != nil {
+		sit.wake(l)
+	}
+	// The next one a frame later: two views of the system's made in one
+	// frame would make it late.
+	if l := sit.pages[at+sit.way]; l != nil {
+		sit.later = append(sit.later, l)
+	}
+}
+
+// soon wakes a file waiting for its view of the system's, once a frame.
+func (sit *sitting) soon() {
+	for len(sit.later) > 0 {
+		l := sit.later[0]
+		sit.later = sit.later[1:]
+		if at := sit.at.Peek(); sit.pages[l.i] == l && (l.i == at || l.i == at+sit.way) && l.live.Peek() == nil {
+			sit.wake(l)
+			return
+		}
+	}
+}
+
+func (sit *sitting) leafOf(i int) *leaf {
+	if l := sit.pages[i]; l != nil {
+		return l
+	}
+	l := &leaf{i: i, kind: sit.kinds[i], still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil)}
+	sit.pages[i] = l
+	return l
+}
+
+// pixels is how many pixels the longer side of a still needs, to be sharp
+// on this screen as large as the stage shows it.
+func (sit *sitting) pixels() int {
+	size := sit.c.Size().Peek()
+	return int(math.Ceil(float64(max(size.Width, size.Height) * sit.c.Scale().Peek())))
+}
+
+// ask has the still of a file made away from the UI thread.
+func (sit *sitting) ask(l *leaf) {
+	if l.kind.Still == nil {
+		return
+	}
+	path, px, c := sit.paths[l.i], sit.pixels(), sit.c
+	go func() {
+		img, err := l.kind.Still(path, px)
+		c.Post(func() { sit.got(l, img, err) })
+	}()
+}
+
+func (sit *sitting) got(l *leaf, img image.Image, err error) {
+	if sit.gone || sit.pages[l.i] != l {
+		return
+	}
+	switch {
+	case err != nil && l.kind.Live == nil:
+		l.failed.Set(err) // nothing else would show it
+	case err == nil && img != nil:
+		l.still.Set(ui.NewBitmap(img))
+		sit.trace("still %d %dx%d", l.i, img.Bounds().Dx(), img.Bounds().Dy())
+		sit.opening(l)
+	}
+}
+
+// wake gives a file its view of the system's, while one of its kind is free.
+func (sit *sitting) wake(l *leaf) {
+	if l.kind.Live == nil || l.live.Peek() != nil || l.failed.Peek() != nil {
+		return
+	}
+	p := sit.pools[l.kind.Name]
+	if p == nil {
+		ground := sit.ground()
+		p = &views{make: func() Live { return l.kind.Live(ground) }}
+		sit.pools[l.kind.Name] = p
+	}
+	view := p.take()
+	if view == nil {
+		return // the page keeps its still
+	}
+	if err := view.Show(sit.paths[l.i]); err != nil {
+		p.give(view)
+		l.failed.Set(err)
+		return
+	}
+	l.live.Set(view)
+	sit.trace("wake %d (%s)", l.i, l.kind.Name)
+}
+
+// sleep gives the view of a file that is no longer near back.
+func (sit *sitting) sleep(l *leaf) {
+	if view := l.live.Peek(); view != nil {
+		l.live.Set(nil)
+		sit.pools[l.kind.Name].give(view)
+	}
+}
+
+func (sit *sitting) drop(l *leaf) {
+	sit.sleep(l)
+	l.still.Set(nil)
+}
+
+// end lets go of everything the sitting holds: no view of the system's
+// stays behind it.
+func (sit *sitting) end() {
+	if sit.gone {
+		return
+	}
+	sit.gone = true
+	sit.rest()
+	if sit.stop != nil {
+		sit.stop()
+	}
+	for _, l := range sit.pages {
+		sit.drop(l)
+	}
+	for _, p := range sit.pools {
+		p.close()
+	}
+	sit.pages, sit.pools = nil, nil
+	sit.trace("closed")
+}
+
+// leave closes the gallery: the file goes back into its place, or the stage
+// fades.
+func (sit *sitting) leave() {
+	if sit.leaving.Peek() {
+		return
+	}
+	sit.leaving.Set(true)
+	sit.rest()
+	at := sit.at.Peek()
+	wait := theme.Fade.Duration
+	if sit.fits(at) && !sit.c.Preferences().ReduceMotion {
+		if !sit.growing.Peek() || sit.grower != at {
+			sit.grown.Jump(1)
+		}
+		sit.grower = at
+		sit.growing.Set(true)
+		sit.grown.Animate(0, theme.Slide)
+		wait = theme.Settle
+	} else {
+		sit.growing.Set(false)
+	}
+	sit.light.Animate(0, theme.Fade)
+	v := sit.v
+	sit.c.After(wait, func() {
+		if v.now.Peek() == sit {
+			v.now.Set(nil)
+		}
 	})
-	galleries[g.stage], galleries[g.delegate] = g, g
-	watchKeys()
-	g.trace("open, %d files, at %d", len(g.items), at)
-	return g
 }
 
-// NativeView is what the window holds, for ui.NativeView, 0 once closed.
-func (g *Gallery) NativeView() uintptr { return uintptr(g.stage) }
-
-// sized starts the gallery once the window gave it room: pages made before
-// would be pictures of nothing.
-func (g *Gallery) sized() {
-	was := g.size
-	g.size = bounds(g.stage).size
-	g.trace("sized %.0fx%.0f (was %.0fx%.0f)", g.size.W, g.size.H, was.W, was.H)
-	if was.W > 0 && was.H > 0 || g.size.W <= 0 || g.size.H <= 0 {
-		return
+// key takes the keys of the gallery: those of the views of the system's
+// come here first too (watch).
+func (sit *sitting) key(k ui.KeyEvent) bool {
+	switch {
+	case k.Mods == ui.Alt && k.Key == ui.KeyS:
+		sit.strip.Set(!sit.strip.Peek())
+		return true
+	case k.Mods == ui.Cmd && k.Key == ui.KeyW:
+		sit.leave()
+		return true
+	case k.Mods != 0:
+		return false
 	}
-	ready := func() {
-		if !g.begun && !g.closed {
-			g.begun = true
-			g.trace("begin at %.0fx%.0f", g.size.W, g.size.H)
-			pool(g.begin)
+	switch k.Key {
+	case ui.KeyEscape, ui.KeySpace:
+		if !k.Repeat { // the Space that opened it may still be down
+			sit.leave()
 		}
+	case ui.KeyLeft:
+		sit.turn(-1)
+	case ui.KeyRight:
+		sit.turn(1)
+	default:
+		return false
 	}
-	cancel := g.host.After(firsts, ready)
-	g.near(func() { cancel(); ready() })
+	return true
 }
 
-func (g *Gallery) begin() {
-	all := class("NSMutableArray").Send(sel("array"))
-	for i := range g.items {
-		all.Send(sel("addObject:"), number(i))
+// scroll follows two fingers going sideways, 1:1, and lets them go a page
+// at most either way, as far as they threw it. A mouse's wheel turns a file
+// a notch, or is left for zooming. Up and down is the file's own.
+func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
+	g := &sit.g
+	if sit.leaving.Peek() {
+		return true
 	}
-	at := g.at
-	g.pc.Send(sel("setArrangedObjects:"), all)
-	g.pc.Send(sel("setSelectedIndex:"), at)
-	g.turned(at)
-	g.settle()
+	if !ev.Precise {
+		return sit.wheel(ev)
+	}
+	switch {
+	case ev.Phase == ui.ScrollBegan:
+		*g = gesture{on: true, from: sit.pos.Peek()}
+		sit.pos.Stop()
+		g.from = sit.pos.Peek()
+		return true
+	case ev.Momentum || ev.Phase == ui.ScrollNoPhase:
+		return g.flings // what the stage took, it takes on to the end
+	case !g.on:
+		return false
+	}
+	if g.lock == 0 && (ev.DX != 0 || ev.DY != 0) {
+		g.lock = 2
+		if abs(ev.DY) <= theme.SwipeSlope*abs(ev.DX) {
+			g.lock = 1
+		}
+	}
+	if g.lock == 2 {
+		if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
+			g.on = false
+		}
+		return false
+	}
+	stride := sit.stride()
+	g.moved += ev.DX
+	if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
+		g.on, g.flings = false, g.lock == 1
+		sit.settle(g.from)
+		return true
+	}
+	if g.lock == 1 {
+		sit.pos.Jump(sit.band(g.from + g.moved/stride))
+		sit.poke(false)
+	}
+	return true
 }
 
-// near has the stills of the files around the page made, and lets go of those
-// further away. beside runs once the three that show first are there.
-func (g *Gallery) near(beside func()) {
-	left := 1
-	arrived := func() {
-		if left--; left == 0 && beside != nil {
-			beside()
-		}
+// band holds the pages past the first and the last back, more the farther
+// they are pulled, as a scroll view does at its ends.
+func (sit *sitting) band(p float32) float32 {
+	last := float32(len(sit.paths) - 1)
+	pull := func(over float32) float32 { return 1 - 1/(over*bandGive+1) }
+	switch {
+	case p < 0:
+		return -pull(-p)
+	case p > last:
+		return last + pull(p-last)
 	}
-	for i, it := range g.items {
-		d := max(i-g.at, g.at-i)
-		if d > 3 {
-			it.drop()
-		}
-		if d > 2 || it.asked {
-			continue
-		}
-		it.asked = true
-		if d <= 1 {
-			left++
-		}
-		it.asks(g.pixels(), func(still id) {
-			g.host.Post(func() {
-				if g.closed || !it.asked {
-					still.Send(sel("release"))
-				} else {
-					it.still.Send(sel("release"))
-					it.still = still
-					pool(func() { g.came(i) })
-				}
-				if d <= 1 {
-					arrived()
-				}
-			})
-		})
-	}
-	arrived()
+	return p
 }
 
-// came gives the still of the file i to the pages that show it without.
-func (g *Gallery) came(i int) {
-	g.trace("still of %d came", i)
-	for _, p := range g.pages {
-		switch {
-		case p.at != i:
-		case p.awake && p.kind != image:
-			p.layout()
-		case p.awake:
-			p.photo.Send(sel("setImage:"), g.items[i].still)
-			p.layout()
-		default:
-			p.prepare(i)
-		}
-	}
+// bandGive is how readily the pages go past the ends, as UIScrollView's.
+const bandGive = 0.55
+
+// settle lets the pages go where the fingers threw them: the next file once
+// they would have gone past half the way, the one they started from
+// otherwise.
+func (sit *sitting) settle(from float32) {
+	v := sit.pos.Velocity()
+	thrown := sit.pos.Peek() + v*float32(theme.Throw/(1000*(1-theme.Throw)))
+	to := int(math.Round(float64(thrown)))
+	start := int(math.Round(float64(from)))
+	to = min(max(to, start-1, 0), start+1, len(sit.paths)-1)
+	sit.go_(to)
 }
 
-// pixels is how large a still is made, at two pixels to a point.
-func (g *Gallery) pixels() float64 { return 2 * max(g.size.W, g.size.H) }
-
-// Turn goes to the next file, or with -1 to the one before, animated, and
-// nowhere past the ends. While a page still turns it waits: NSPageController
-// throws as one turn starts inside another.
-func (g *Gallery) Turn(by int) {
-	if to := g.at + by; !g.begun || g.closed || to < 0 || to >= len(g.items) {
-		return
+// wheel turns a file a notch of a mouse's wheel, once a while, when the trial
+// says so.
+func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
+	if !sit.v.o.Trial.WheelTurns {
+		return true // zooming comes with the pictures
 	}
-	if g.turning > 0 {
-		g.wanted = by
-		return
+	now := time.Now()
+	if now.Sub(sit.g.wheel) < theme.ControlsIn {
+		return true
 	}
-	pool(func() {
-		if by > 0 {
-			g.pc.Send(sel("navigateForward:"), id(0))
-		} else {
-			g.pc.Send(sel("navigateBack:"), id(0))
-		}
-	})
+	d := ev.DY
+	if abs(ev.DX) > abs(d) {
+		d = ev.DX
+	}
+	switch {
+	case d > 0:
+		sit.turn(1)
+	case d < 0:
+		sit.turn(-1)
+	default:
+		return true
+	}
+	sit.g.wheel = now
+	return true
 }
 
-func (g *Gallery) turned(at int) {
-	g.at = at
-	g.near(nil)
-	g.host.Turned(at)
-}
-
-// showing is the page NSPageController shows, nil before the first.
-func (g *Gallery) showing() *page {
-	return pages[objc.Send[id](g.pc.Send(sel("selectedViewController")), sel("view"))]
-}
-
-// settle has the page that shows come alive, and the others sleep.
-func (g *Gallery) settle() {
-	now := g.showing()
-	for _, p := range g.pages {
-		if p != now {
-			p.sleep()
-		}
-	}
-	if now != nil {
-		now.wake()
-	}
-}
-
-// Close takes the gallery out of its window and lets go of all of it.
-func (g *Gallery) Close() {
-	if g.closed {
-		return
-	}
-	g.closed = true
-	native.Detach(g)
-	pool(func() {
-		g.pc.Send(sel("setDelegate:"), id(0))
-		for _, p := range g.pages {
-			p.close()
-		}
-		g.pc.Send(sel("view")).Send(sel("removeFromSuperview"))
-		for _, it := range g.items {
-			it.drop()
-		}
-		delete(galleries, g.stage)
-		delete(galleries, g.delegate)
-		for _, o := range []id{g.pc, g.delegate, g.stage} {
-			o.Send(sel("release"))
-		}
-	})
-	g.stage, g.pc, g.delegate, g.pages = 0, 0, 0, nil
-	unwatchKeys()
-}
-
-// classes makes the few classes of our own the system's views need.
-func classes() {
-	make := func(name, over string, methods ...objc.MethodDef) {
-		if _, err := objc.RegisterClass(name, objc.GetClass(over), nil, nil, methods); err != nil {
-			panic("gallery: " + err.Error()) // only a name taken twice fails
-		}
-	}
-	on := func(name string, fn any) objc.MethodDef { return objc.MethodDef{Cmd: sel(name), Fn: fn} }
-
-	make("MywhaleGalleryStage", "NSView", on("resizeSubviewsWithOldSize:", func(self id, cmd objc.SEL, was size) {
-		superSize(above(self, "MywhaleGalleryStage"), cmd, was)
-		if g := galleries[self]; g != nil {
-			g.sized()
-		}
-	}))
-	make("MywhaleGalleryPage", "NSView",
-		on("resizeSubviewsWithOldSize:", func(self id, cmd objc.SEL, was size) {
-			superSize(above(self, "MywhaleGalleryPage"), cmd, was)
-			if p := pages[self]; p != nil {
-				p.layout()
-			}
-		}),
-		on("hitTest:", func(self id, cmd objc.SEL, at point) id {
-			hit := superPoint(above(self, "MywhaleGalleryPage"), cmd, at)
-			if p := pages[self]; p != nil && hit != 0 && p.passes(hit, at, eventType()) {
-				return self
-			}
-			return hit
-		}),
-	)
-	// A picture smaller than the window sits in the middle of it, and one that
-	// grew past it ends at its own edges: there the next swipe turns the page.
-	make("MywhaleGalleryClip", "NSClipView", on("constrainBoundsRect:", func(self id, cmd objc.SEL, want rect) rect {
-		r := superRect(above(self, "MywhaleGalleryClip"), cmd, want)
-		if doc := self.Send(sel("documentView")); doc != 0 {
-			f := objc.Send[rect](doc, sel("frame"))
-			if f.W < r.W {
-				r.X = math.Round((f.W - r.W) / 2)
-			}
-			if f.H < r.H {
-				r.Y = math.Round((f.H - r.H) / 2)
-			}
-		}
-		return r
-	}))
-	// A click on the picture itself is not one beside it, which closes.
-	make("MywhaleGalleryPhoto", "NSImageView", on("mouseDown:", func(id, objc.SEL, id) {}))
-
-	of := func(self id) *Gallery { return galleries[self] }
-	make("MywhaleGalleryDelegate", "NSObject",
-		on("pageController:identifierForObject:", func(self id, _ objc.SEL, _, n id) id {
-			return str(string(of(self).items[index(n)].kind))
-		}),
-		on("pageController:viewControllerForIdentifier:", func(self id, _ objc.SEL, _, name id) id {
-			return of(self).newPage(kind(objc.Send[string](name, sel("UTF8String")))).vc
-		}),
-		on("pageController:prepareViewController:withObject:", func(self id, _ objc.SEL, _, vc, n id) {
-			i := -1
-			if n != 0 {
-				i = index(n)
-			}
-			pages[vc.Send(sel("view"))].prepare(i)
-		}),
-		on("pageController:didTransitionToObject:", func(self id, _ objc.SEL, _, n id) {
-			if g, i := of(self), index(n); i != g.at {
-				g.turned(i)
-			}
-		}),
-		on("pageControllerWillStartLiveTransition:", func(self id, _ objc.SEL, _ id) {
-			g := of(self)
-			g.turning++
-			g.host.Turning()
-			if p := g.showing(); p != nil {
-				p.cover()
-			}
-		}),
-		on("pageControllerDidEndLiveTransition:", func(self id, _ objc.SEL, pc id) {
-			// Completed while the next one runs, a turn would take the pages
-			// away from under it.
-			g := of(self)
-			if g.turning--; g.turning > 0 {
-				return
-			}
-			pc.Send(sel("completeTransition"))
-			g.settle()
-			if by := g.wanted; by != 0 {
-				g.wanted = 0
-				g.host.Post(func() { g.Turn(by) })
-			}
-		}),
-		on("magnifies:", func(self id, _ objc.SEL, note id) {
-			if p := of(self).showing(); p != nil && p.live == note.Send(sel("object")) {
-				p.sharpen()
-			}
-		}),
-	)
-}
-
-func index(n id) int { return objc.Send[int](n, sel("integerValue")) }
-
-// The types of NSEvent the pages tell apart.
-const (
-	leftDown = 1
-	keyDown  = 10
-	scrolls  = 22
-)
-
-// eventType is that of the event being handled, 0 for none.
-func eventType() int {
-	ev := class("NSApplication").Send(sel("sharedApplication")).Send(sel("currentEvent"))
-	if ev == 0 {
-		return 0
-	}
-	return objc.Send[int](ev, sel("type"))
-}
-
-// passes reports whether the page takes an event of a type at at from the view
-// hit in it, to leave it to what is around: a scroll over a film, which would
-// wind it instead of turning the page, and a click beside the pages of a PDF,
-// which closes.
-func (p *page) passes(hit id, at point, event int) bool {
-	switch p.kind {
-	case film:
-		return event == scrolls
-	case paper:
-		return event == leftDown && !is(hit, "NSScroller") && p.blank(at)
-	}
-	return false
-}
+func abs(x float32) float32 { return float32(math.Abs(float64(x))) }

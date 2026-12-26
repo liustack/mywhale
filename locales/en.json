@@ -419,6 +419,10 @@
   "@menuView": {
     "description": "Menu title. The standard View menu."
   },
+  "menuGallery": "Preview",
+  "@menuGallery": {
+    "description": "Menu of the file viewer, in the menu bar only while it is open."
+  },
   "menuGo": "Go",
   "@menuGo": {
     "description": "Menu title. The standard Go menu, as in Finder."
@@ -5115,6 +5119,81 @@
         "type": "String"
       }
     }
+  },
+  "galleryPrevious": "Previous",
+  "@galleryPrevious": {
+    "description": "Button at the left edge of the file viewer that goes to the file before."
+  },
+  "galleryNext": "Next",
+  "@galleryNext": {
+    "description": "Button at the right edge of the file viewer that goes to the file after."
+  },
+  "galleryClose": "Close",
+  "@galleryClose": {
+    "description": "Button in the bar of the file viewer that closes it."
+  },
+  "galleryCount": "{at} of {count}",
+  "@galleryCount": {
+    "description": "Which file of how many the viewer shows, beside its thumbnails.",
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryAbout": "{size} · {time}",
+  "@galleryAbout": {
+    "description": "Under the name of the file in the viewer: how large it is, and when it last changed.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "galleryTurned": "{name}, {at} of {count}",
+  "@galleryTurned": {
+    "description": "VoiceOver says it as the viewer turns to a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "galleryCantOpenDetail": "Try its default app, or find it in Finder",
+  "@galleryCantOpenDetail": {
+    "description": "Under “can’t be opened” in the viewer, above the two ways out."
+  },
+  "menuGalleryPrevious": "Previous File",
+  "@menuGalleryPrevious": {
+    "description": "Menu item of the file viewer."
+  },
+  "menuGalleryNext": "Next File",
+  "@menuGalleryNext": {
+    "description": "Menu item of the file viewer."
+  },
+  "menuGalleryClose": "Close Preview",
+  "@menuGalleryClose": {
+    "description": "Menu item that closes the file viewer."
+  },
+  "menuShowStrip": "Show Thumbnails",
+  "@menuShowStrip": {
+    "description": "Menu item of the file viewer: the row of thumbnails at the bottom."
+  },
+  "menuHideStrip": "Hide Thumbnails",
+  "@menuHideStrip": {
+    "description": "Menu item of the file viewer: the row of thumbnails at the bottom."
   },
   "memorySearch": "Search Memory",
   "@memorySearch": {

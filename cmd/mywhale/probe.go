@@ -34,7 +34,7 @@ func probe(w *mygo.Window, v *gallery.Viewer, dir string) {
 	for round := range 2 {
 		for i := range paths {
 			stamp("show", i)
-			w.Update(func() { v.Show(paths, i) })
+			w.Update(func() { v.Show(paths, i, nil) })
 			time.Sleep(3 * time.Second)
 			stamp("hide", i)
 			w.Update(v.Hide)

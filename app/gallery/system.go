@@ -1,0 +1,190 @@
+package gallery
+
+import (
+	"errors"
+	"image"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ebitengine/purego/objc"
+	s "github.com/egoist/mygo/style"
+	"github.com/liustack/mywhale/theme"
+)
+
+// System is how the system shows a file: a picture drawn as large as the
+// screen needs it, a PDF in PDFKit's view, and everything else in Quick
+// Look's. The documents lie on white paper, in the dark too.
+func System(path string) Kind {
+	load()
+	switch ext := strings.ToLower(filepath.Ext(path)); {
+	case slices.Contains([]string{".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".tif", ".bmp"}, ext):
+		return pictures
+	case ext == ".pdf":
+		return pdfs
+	case slices.Contains([]string{".mov", ".mp4", ".m4v", ".mp3", ".m4a", ".wav", ".aac"}, ext):
+		return media
+	}
+	return documents
+}
+
+var (
+	pictures  = Kind{Name: "picture", Still: decoded1}
+	pdfs      = Kind{Name: "pdf", Still: thumbnail, Live: newPDF}
+	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true}
+	media     = Kind{Name: "media", Still: thumbnail, Live: quickLook(false)}
+)
+
+// decoded1 is a picture as large as px on its longer side at most, decoded
+// here and not as it first draws, the right way up.
+func decoded1(path string, px int) (img image.Image, err error) {
+	pool(func() {
+		src := imageFrom(fileURL(path), 0)
+		if src == 0 {
+			err = errUnread
+			return
+		}
+		defer letGo(src)
+		options := class("NSMutableDictionary").Send(sel("dictionary"))
+		yes := class("NSNumber").Send(sel("numberWithBool:"), true)
+		for _, k := range []id{always, upright, decoded} {
+			options.Send(sel("setObject:forKey:"), yes, k)
+		}
+		options.Send(sel("setObject:forKey:"), number(px), largest)
+		cg := imageAt(src, 0, options)
+		if cg == 0 {
+			err = errUnread
+			return
+		}
+		defer letGo(cg)
+		if img = pixels(cg); img == nil {
+			err = errUnread
+		}
+	})
+	return img, err
+}
+
+// thumbWait is how long Quick Look may take over a thumbnail.
+const thumbWait = 5 * time.Second
+
+// thumbnail is Quick Look's picture of a file, as large as px on its longer
+// side at most.
+func thumbnail(path string, px int) (image.Image, error) {
+	type result struct {
+		img image.Image
+		err error
+	}
+	got := make(chan result, 1)
+	pool(func() {
+		const thumbnail = 1 << 2 // QLThumbnailGenerationRequestRepresentationTypeThumbnail
+		ask := class("QLThumbnailGenerationRequest").Send(sel("alloc")).Send(sel("initWithFileAtURL:size:scale:representationTypes:"),
+			fileURL(path), size{float64(px), float64(px)}, float64(1), uint(thumbnail))
+		defer ask.Send(sel("release"))
+		done := objc.NewBlock(func(_ objc.Block, rep, fail id) {
+			var r result
+			if cg := uintptr(rep.Send(sel("CGImage"))); rep != 0 && cg != 0 {
+				r.img = pixels(cg)
+			}
+			if r.img == nil {
+				r.err = errUnread
+			}
+			got <- r
+		})
+		defer done.Release()
+		class("QLThumbnailGenerator").Send(sel("sharedGenerator")).Send(sel("generateBestRepresentationForRequest:completionHandler:"), ask, done)
+	})
+	select {
+	case r := <-got:
+		return r.img, r.err
+	case <-time.After(thumbWait):
+		return nil, errUnread
+	}
+}
+
+// nscolor is an NSColor of a color of the theme's, as it shows now.
+func nscolor(c s.Color) id {
+	return class("NSColor").Send(sel("colorWithSRGBRed:green:blue:alpha:"), float64(c.R)/255, float64(c.G)/255, float64(c.B)/255, float64(c.A)/255)
+}
+
+// light has a view of the system's draw as in the light appearance: a
+// document is a white sheet, in the dark too.
+func light(v id) {
+	v.Send(sel("setAppearance:"), class("NSAppearance").Send(sel("appearanceNamed:"), str("NSAppearanceNameAqua")))
+}
+
+// errNoPDF is a PDF PDFKit cannot read.
+var errNoPDF = errors.New("gallery: PDFKit cannot read the file")
+
+// paperView is PDFKit's view of a PDF: its pages one under the other, as
+// wide as the view.
+type paperView struct{ view id }
+
+func newPDF(ground s.Color) Live {
+	v := framed("PDFView", rect{size: size{400, 300}})
+	v.Send(sel("setDisplayMode:"), 1) // kPDFDisplaySinglePageContinuous
+	v.Send(sel("setAutoScales:"), true)
+	v.Send(sel("setBackgroundColor:"), nscolor(ground))
+	light(v)
+	return &paperView{v}
+}
+
+func (p *paperView) NativeView() uintptr { return uintptr(p.view) }
+
+func (p *paperView) Show(path string) error {
+	doc := class("PDFDocument").Send(sel("alloc")).Send(sel("initWithURL:"), fileURL(path))
+	if doc == 0 {
+		return errNoPDF
+	}
+	p.view.Send(sel("setDocument:"), doc)
+	doc.Send(sel("release"))
+	// Fitting its width, PDFView grows the page around the middle, and
+	// opens it with the top cut off.
+	p.view.Send(sel("documentView")).Send(sel("scrollPoint:"), point{})
+	return nil
+}
+
+func (p *paperView) Clear() { p.view.Send(sel("setDocument:"), id(0)) }
+
+func (p *paperView) Close() {
+	p.Clear()
+	p.view.Send(sel("release"))
+	p.view = 0
+}
+
+// lookView is Quick Look's view, of the documents and of what plays.
+type lookView struct{ view id }
+
+// quickLook makes Quick Look's views, which lie on white paper or on the
+// stage itself.
+func quickLook(paper bool) func(ground s.Color) Live {
+	return func(ground s.Color) Live {
+		v := class("QLPreviewView").Send(sel("alloc")).Send(sel("initWithFrame:style:"), rect{size: size{400, 300}}, 0) // QLPreviewViewStyleNormal
+		v.Send(sel("setShouldCloseWithWindow:"), false)                                                                 // Close does, once
+		light(v)
+		// Quick Look paints nothing around a document: what shows there is
+		// the view's own layer.
+		v.Send(sel("setWantsLayer:"), true)
+		under := ground
+		if paper {
+			under, _, _ = theme.Paper.Pair() // the same either way
+		}
+		v.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(under).Send(sel("CGColor")))
+		return &lookView{v}
+	}
+}
+
+func (l *lookView) NativeView() uintptr { return uintptr(l.view) }
+
+func (l *lookView) Show(path string) error {
+	l.view.Send(sel("setPreviewItem:"), fileURL(path))
+	return nil
+}
+
+func (l *lookView) Clear() { l.view.Send(sel("setPreviewItem:"), id(0)) }
+
+func (l *lookView) Close() {
+	l.view.Send(sel("close"))
+	l.view.Send(sel("release"))
+	l.view = 0
+}

@@ -139,6 +139,19 @@ func (d *desk) leave(e *mygo.QuitEvent) {
 func (d *desk) dress() {
 	d.model = app.NewWindow(d.sv, d.saved)
 	kit.Region = mygo.App.Region
+	if d.gallery { // 菜单要先知道有画廊
+		v := gallery.NewViewer(gallery.Options{
+			Window:  func() uintptr { return d.win.NativeHandle() },
+			Forward: func(ev uintptr) bool { return d.win.ForwardEvent(ev) },
+			Open:    mygo.Shell.OpenPath, Reveal: mygo.Shell.RevealItem,
+			Trial: gallery.TrialFromEnv(),
+		})
+		d.model.UseGallery(v)
+		if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
+			shown := d.shown
+			d.shown = func() { shown(); go probe(d.win, v, dir) }
+		}
+	}
 	mygo.App.SetMenu(d.model.Menu(func(do func()) {
 		if d.win != nil {
 			d.win.Show()
@@ -165,18 +178,6 @@ func (d *desk) dress() {
 			return mygo.Rectangle{X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H)}, ok
 		}})
 	}
-	if d.gallery {
-		v := gallery.NewViewer()
-		d.model.Cover = v.View
-		d.model.Peek.Show = func(paths []string, at int, _ func(int) (ui.Rect, bool)) error {
-			v.Show(paths, at)
-			return nil
-		}
-		if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
-			shown := d.shown
-			d.shown = func() { shown(); go probe(d.win, v, dir) }
-		}
-	}
 	d.model.Peek.Open, d.model.Peek.Reveal = mygo.Shell.OpenPath, mygo.Shell.RevealItem
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
@@ -192,11 +193,16 @@ func (d *desk) frame(view func()) *mygo.Window {
 		Content:       ui.View(view),
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
-		if !e.Quitting {
-			e.PreventDefault()
-			d.keep()
-			w.Hide()
+		if e.Quitting {
+			return
 		}
+		e.PreventDefault()
+		if g := d.model.Gallery; g != nil && ui.Untrack(g.Showing) { // ⌘W 只关画廊
+			w.Update(g.Hide)
+			return
+		}
+		d.keep()
+		w.Hide()
 	})
 	w.OnBlur(d.keep)
 	return w

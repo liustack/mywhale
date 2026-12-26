@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -34,6 +35,7 @@ type setup struct {
 	still   bool        // 减弱动态效果
 	world   *fake.World // 接着用这一份，不写就造新的
 	lang    string      // 空的是中文
+	gallery bool        // 看文件走盖满窗口的画廊，不走快速查看
 }
 
 func open(t testing.TB, o setup) *desk {
@@ -48,6 +50,9 @@ func open(t testing.TB, o setup) *desk {
 	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
 	d.win.Peek.Aside = func(f func()) { f() } // 查盘当场做完，画面不看运气
 	d.win.PickFolder = func() string { return "/Users/me/文稿/发票" }
+	if o.gallery {
+		d.win.UseGallery(gallery.NewViewer(gallery.Options{Kinds: blankKind}))
+	}
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
 	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})

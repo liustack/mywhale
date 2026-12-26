@@ -1,0 +1,85 @@
+package gallery
+
+import (
+	"errors"
+	"image"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// Kind is how the files of one sort show on the stage. The stage gives every
+// kind the same ground, room and controls: a kind draws the file and nothing
+// around it.
+type Kind struct {
+	// Name tells the kinds apart: the system's views of one name are kept
+	// and used again.
+	Name string
+	// Still is a picture of the file, at most px pixels on its longer side.
+	// It runs away from the UI thread. For a picture it is the file itself,
+	// drawn as large as the screen needs it: such a kind has no Live.
+	Still func(path string, px int) (image.Image, error)
+	// Live makes a view of the system's that shows files of the kind, nil
+	// for a kind the still shows whole. ground is the stage's color, for a
+	// view that paints its own around the file. It runs on the main thread.
+	Live func(ground s.Color) Live
+	// Paper lays the file on a white sheet, which the stage edges and lifts.
+	Paper bool
+}
+
+// Live is a view of the system's that shows one file after another.
+type Live interface {
+	ui.PlatformView
+	// Show has the view show the file, or says why it cannot.
+	Show(path string) error
+	// Clear lets go of the file, to show another later.
+	Clear()
+	// Close lets go of the view for good.
+	Close()
+}
+
+// errUnread is the still of a file that could not be read.
+var errUnread = errors.New("gallery: the file could not be read")
+
+// most is how many views of the system's of one kind a sitting keeps: the
+// file that shows and the next one, the way it turns. Past them, a page
+// shows its still.
+const most = 2
+
+// views are the system's views of one kind a sitting made, in use or kept
+// for the next file.
+type views struct {
+	make func() Live
+	free []Live
+	used int
+}
+
+// take is a view for a file, nil when as many as most are in use.
+func (v *views) take() Live {
+	if n := len(v.free); n > 0 {
+		l := v.free[n-1]
+		v.free = v.free[:n-1]
+		v.used++
+		return l
+	}
+	if v.used+len(v.free) >= most {
+		return nil
+	}
+	v.used++
+	return v.make()
+}
+
+// give takes back a view no page uses now.
+func (v *views) give(l Live) {
+	l.Clear()
+	v.used--
+	v.free = append(v.free, l)
+}
+
+// close lets go of the views kept. Those in use are given back first.
+func (v *views) close() {
+	for _, l := range v.free {
+		l.Close()
+	}
+	v.free = nil
+}

@@ -1,0 +1,123 @@
+package app_test
+
+import (
+	"image"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/gallery"
+)
+
+// blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。
+func blankKind(string) gallery.Kind {
+	return gallery.Kind{Name: "blank", Still: func(string, int) (image.Image, error) {
+		return image.NewRGBA(image.Rect(0, 0, 300, 200)), nil
+	}}
+}
+
+func (d *desk) inGallery() bool { return ui.Untrack(d.win.Gallery.Showing) }
+
+// 画廊开着是一层模态：批准、拒绝的快捷键不起作用，菜单里也是灰的。会换掉底下对话的命令先关画廊再做。
+func TestTheGalleryIsModal(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	look := func() {
+		t.Helper()
+		d.press(ui.Cmd, ui.KeyY)
+		if !d.inGallery() {
+			t.Fatal("Cmd+Y 没有打开画廊")
+		}
+	}
+	look()
+	for name, k := range map[string]ui.Key{"回车": ui.KeyEnter, "删除": ui.KeyBackspace} {
+		d.press(ui.Cmd, k)
+		if got := d.request(t).Verdict; got != approvals.Pending {
+			t.Fatalf("画廊开着按 Cmd+%s，审批变成了 %q", name, got)
+		}
+	}
+	for _, id := range []string{"approve", "deny"} {
+		if d.command(t, id) {
+			t.Errorf("画廊开着，菜单里的 %s 没有置灰", id)
+		}
+	}
+	if !d.inGallery() {
+		t.Fatal("按审批的快捷键把画廊关了")
+	}
+	d.press(ui.Cmd, ui.Key1)
+	if d.inGallery() {
+		t.Error("Cmd+1 没有先关画廊")
+	}
+	if got, want := d.title(t), d.world.Services().Whales.Whales()[0].Name; got[:len(want)] != want {
+		t.Errorf("Cmd+1 到了 %q，期望 %s", got, want)
+	}
+
+	d = open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	look()
+	d.press(ui.Cmd, ui.KeyK)
+	if d.inGallery() {
+		t.Error("Cmd+K 没有先关画廊")
+	}
+	d.press(0, ui.KeyEscape)
+	look()
+	d.press(ui.Cmd, ui.KeyW)
+	if d.inGallery() {
+		t.Error("Cmd+W 没有关画廊")
+	}
+	look()
+	d.press(0, ui.KeyEscape)
+	if d.inGallery() {
+		t.Error("Esc 没有关画廊")
+	}
+	if got := d.request(t).Verdict; got != approvals.Pending {
+		t.Errorf("关画廊时审批变成了 %q", got)
+	}
+}
+
+// 画廊的键都在菜单里，只在画廊开着时出现，藏着时也不认它们的快捷键。
+func TestTheGalleryHasItsMenu(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	shown := func() map[string]bool {
+		out := map[string]bool{}
+		for _, g := range d.win.Commands() {
+			for _, c := range g.Commands {
+				if c.Shown != nil {
+					out[c.ID] = ui.Untrack(c.Shown)
+				}
+			}
+		}
+		return out
+	}
+	want := []string{"gallery-previous", "gallery-next", "gallery-strip", "gallery-open", "gallery-reveal", "gallery-copy", "gallery-close"}
+	for _, id := range want {
+		if on, ok := shown()[id]; !ok || on {
+			t.Errorf("画廊关着，菜单里的 %s：有 %v，出现 %v", id, ok, on)
+		}
+	}
+	d.press(ui.Cmd, ui.KeyY)
+	for _, id := range want {
+		if !shown()[id] {
+			t.Errorf("画廊开着，菜单里没有 %s", id)
+		}
+	}
+	at := func() string { return ui.Untrack(d.win.Gallery.Path) }
+	first := at()
+	if !d.command(t, "gallery-next") || at() == first {
+		t.Error("菜单里的下一个文件没有翻页")
+	}
+	if !d.command(t, "gallery-previous") || at() != first {
+		t.Error("菜单里的上一个文件没有翻回来")
+	}
+	d.command(t, "gallery-copy")
+	if d.Clipboard() != first {
+		t.Errorf("拷贝路径拷了 %q", d.Clipboard())
+	}
+	d.command(t, "gallery-close")
+	d.Advance(settle)
+	if d.inGallery() {
+		t.Error("菜单里的关闭预览没有关画廊")
+	}
+}

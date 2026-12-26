@@ -2,6 +2,7 @@ package gallery
 
 import (
 	"fmt"
+	"image"
 	"runtime"
 	"sync"
 	"unsafe"
@@ -19,13 +20,6 @@ type (
 	rect  struct {
 		point
 		size
-	}
-	// moment is CMTime.
-	moment struct {
-		Value int64
-		Scale int32
-		Flags uint32
-		Epoch int64
 	}
 )
 
@@ -80,29 +74,15 @@ func pool(fn func()) {
 	fn()
 }
 
-// super is objc_super. AppKit watches some of the views (KVO), which makes a
-// class of its own of theirs: what is above ours is found by name, not from
-// the view's class.
-type super struct{ self, above id }
-
-func above(self id, name string) *super {
-	return &super{self, id(objc.GetClass(name).SuperClass())}
-}
-
 var (
-	superSize   func(s *super, cmd objc.SEL, was size)
-	superRect   func(s *super, cmd objc.SEL, r rect) rect
-	superPoint  func(s *super, cmd objc.SEL, p point) id
-	imageAt     func(src uintptr, i uint, options id) uintptr
-	imageFrom   func(url, options id) uintptr
-	letGo       func(ref uintptr)
-	wide, tall  func(image uintptr) uint
-	pixelsImage func(pixels uintptr, options id, out *uintptr) int32
+	imageAt    func(src uintptr, i uint, options id) uintptr
+	imageFrom  func(url, options id) uintptr
+	letGo      func(ref uintptr)
+	wide, tall func(image uintptr) uint
 )
 
 var frameworks = []string{
-	"AppKit.framework/AppKit", "PDFKit.framework/PDFKit", "AVFoundation.framework/AVFoundation", "AVKit.framework/AVKit",
-	"Quartz.framework/Quartz", "QuickLookThumbnailing.framework/QuickLookThumbnailing",
+	"AppKit.framework/AppKit", "PDFKit.framework/PDFKit", "Quartz.framework/Quartz", "QuickLookThumbnailing.framework/QuickLookThumbnailing",
 }
 
 // load opens what the gallery is put together from, the first time one opens:
@@ -118,19 +98,15 @@ var load = sync.OnceFunc(func() {
 	for _, f := range frameworks {
 		open(f)
 	}
-	purego.RegisterLibFunc(&superSize, purego.RTLD_DEFAULT, "objc_msgSendSuper")
-	purego.RegisterLibFunc(&superRect, purego.RTLD_DEFAULT, "objc_msgSendSuper")
-	purego.RegisterLibFunc(&superPoint, purego.RTLD_DEFAULT, "objc_msgSendSuper")
 	cf, cg, io := open("CoreFoundation.framework/CoreFoundation"), open("CoreGraphics.framework/CoreGraphics"), open("ImageIO.framework/ImageIO")
 	purego.RegisterLibFunc(&letGo, cf, "CFRelease")
 	purego.RegisterLibFunc(&wide, cg, "CGImageGetWidth")
 	purego.RegisterLibFunc(&tall, cg, "CGImageGetHeight")
 	purego.RegisterLibFunc(&imageFrom, io, "CGImageSourceCreateWithURL")
 	purego.RegisterLibFunc(&imageAt, io, "CGImageSourceCreateThumbnailAtIndex")
-	purego.RegisterLibFunc(&pixelsImage, open("VideoToolbox.framework/VideoToolbox"), "VTCreateCGImageFromCVPixelBuffer")
 	for name, s := range map[string]*id{
 		"kCGImageSourceCreateThumbnailFromImageAlways": &always, "kCGImageSourceCreateThumbnailWithTransform": &upright,
-		"kCGImageSourceShouldCacheImmediately": &decoded, "kCGImageSourceThumbnailMaxPixelSize": &most,
+		"kCGImageSourceShouldCacheImmediately": &decoded, "kCGImageSourceThumbnailMaxPixelSize": &largest,
 	} {
 		p, err := purego.Dlsym(io, name)
 		if err != nil {
@@ -138,17 +114,44 @@ var load = sync.OnceFunc(func() {
 		}
 		*s = **(**id)(unsafe.Pointer(&p))
 	}
-	classes()
+	purego.RegisterLibFunc(&bitmapContext, cg, "CGBitmapContextCreate")
+	purego.RegisterLibFunc(&drawImage, cg, "CGContextDrawImage")
+	purego.RegisterLibFunc(&namedSpace, cg, "CGColorSpaceCreateWithName")
+	for name, s := range map[string]*id{"kCGColorSpaceSRGB": &srgb} {
+		p, err := purego.Dlsym(cg, name)
+		if err != nil {
+			panic(fmt.Sprintf("gallery: %v", err))
+		}
+		*s = **(**id)(unsafe.Pointer(&p))
+	}
 })
 
-// The names ImageIO takes its options by.
-var always, upright, decoded, most id
+// What draws a CGImage into pixels of Go's.
+var (
+	bitmapContext func(data *uint8, w, h, bits, stride uint, space uintptr, info uint32) uintptr
+	drawImage     func(ctx uintptr, r rect, image uintptr)
+	namedSpace    func(name id) uintptr
+	srgb          id
+)
 
-// picture makes an NSImage of a CGImage, which it lets go of. A 0 stays 0.
-func picture(cg uintptr) id {
-	if cg == 0 {
-		return 0
+// pixels draws a CGImage into an image of Go's, in sRGB.
+func pixels(cg uintptr) image.Image {
+	w, h := wide(cg), tall(cg)
+	if w == 0 || h == 0 {
+		return nil
 	}
-	defer letGo(cg)
-	return class("NSImage").Send(sel("alloc")).Send(sel("initWithCGImage:size:"), cg, size{float64(wide(cg)), float64(tall(cg))})
+	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
+	space := namedSpace(srgb)
+	defer letGo(space)
+	const premultipliedLast, bigEndian = 1, 4 << 12 // RGBA in that order, as image.RGBA has it
+	ctx := bitmapContext(&img.Pix[0], w, h, 8, uint(img.Stride), space, premultipliedLast|bigEndian)
+	if ctx == 0 {
+		return nil
+	}
+	defer letGo(ctx)
+	drawImage(ctx, rect{size: size{float64(w), float64(h)}}, cg)
+	return img
 }
+
+// The names ImageIO takes its options by.
+var always, upright, decoded, largest id

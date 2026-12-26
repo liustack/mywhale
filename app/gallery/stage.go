@@ -1,0 +1,323 @@
+package gallery
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
+)
+
+// above is the gallery's place in the window's stack: over the bars and the
+// panels, which go up to 4.
+const above = 9
+
+// looks are the colors of what floats on the stage, of the trial's stage.
+type looks struct{ ground, ink, soft, hover, held s.Color }
+
+func (sit *sitting) looks() looks {
+	if sit.v.o.Trial.NightStage {
+		return looks{theme.StageNight, theme.NightInk, theme.NightSoft, theme.NightHover, theme.NightHeld}
+	}
+	return looks{theme.Stage, theme.Label, theme.Secondary, theme.Hover, theme.Held}
+}
+
+// ground is the stage's color as it is now, for the views of the system's
+// that paint their own around a file.
+func (sit *sitting) ground() s.Color {
+	light, dark, ok := sit.looks().ground.Pair()
+	if !ok || !sit.c.Theme().Dark {
+		return light
+	}
+	return dark
+}
+
+// View is the gallery, over all of the window it is laid out last in. It
+// draws nothing while closed.
+func (v *Viewer) View() {
+	ui.OnCleanup(func() {
+		if sit := v.now.Peek(); sit != nil {
+			sit.end()
+		}
+	})
+	ui.DynamicOn(v.now.Get, func(sit *sitting) {
+		if sit == nil {
+			return
+		}
+		ui.OnCleanup(sit.end)
+		sit.animate()
+		sit.stage()
+	})
+}
+
+func (sit *sitting) stage() {
+	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
+	look := sit.looks()
+	root := ui.Box().Style(fill, s.ZIndex(above), s.Overflow(s.Clip)).Focusable().FocusRing(false).AutoFocus().
+		Label(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).
+		OnKey(sit.key).OnScroll(sit.scroll).
+		OnPointerMove(func(x, y float32) {
+			sit.near.Set(sit.edge(x))
+			if p := (ui.Point{X: x, Y: y}); p != sit.pointer { // the window tells it again as what is under it changes
+				sit.pointer = p
+				sit.poke(true)
+			}
+		})
+	root.Children(func() {
+		// The stage, which a click beside the file falls through to.
+		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light)).OnClick(sit.blank)
+		pager := ui.Box().PassThrough(true).Style(fill, ui.LivePose(func() s.Transform {
+			return s.Transform{X: -sit.pos.Get() * sit.stride()}
+		}), ui.LiveOpacity(func() float32 {
+			if sit.growing.Get() {
+				return 1
+			}
+			return sit.light.Get()
+		}))
+		pager.Children(func() {
+			ui.For(sit.around, func(i int) int { return i }, func(i int) { sit.page(i) })
+		})
+		sit.controls(look)
+	})
+	sit.watchDisk()
+	ui.AfterFrame(sit.soon)
+}
+
+// around are the files laid out on the stage: those near the one that shows.
+func (sit *sitting) around() []int {
+	at := sit.at.Get()
+	var out []int
+	for i := max(at-2, 0); i <= min(at+2, len(sit.paths)-1); i++ {
+		out = append(out, i)
+	}
+	return out
+}
+
+// frame is the room a file shows in, in its page: all but a margin, the bar
+// above and the strip below, which stay out of it as they come and go.
+func (sit *sitting) frame() ui.Rect {
+	size := sit.c.Size().Get()
+	return ui.Rect{X: theme.StageMargin, Y: theme.BarHeight, W: size.Width - 2*theme.StageMargin, H: size.Height - theme.BarHeight - stripRoom}
+}
+
+// stripRoom is how high the strip and the margin around it are.
+const stripRoom = theme.StripCell*theme.StripGrow + 2*theme.MD
+
+// box is where the file i shows in its page: as large as the frame, for a
+// file on a sheet or in a view of the system's, and its own size at most,
+// for a picture, fitted in the frame either way.
+func (sit *sitting) box(l *leaf) ui.Rect {
+	f := sit.frame()
+	still := l.still.Get()
+	if l.kind.Live != nil && l.live.Get() != nil || still == nil {
+		return f
+	}
+	w, h := ui.ImageSize(still)
+	scale := sit.c.Scale().Get()
+	w, h = w/scale, h/scale
+	k := min(f.W/w, f.H/h)
+	if l.kind.Live == nil {
+		k = min(k, 1) // a small picture is not blown up
+	}
+	w, h = w*k, h*k
+	return ui.Rect{X: f.X + (f.W-w)/2, Y: f.Y + (f.H-h)/2, W: w, H: h}
+}
+
+// what is what a page shows of its file.
+type what struct {
+	failed  bool
+	missing bool
+	live    Live
+	still   *ui.Bitmap
+}
+
+func (sit *sitting) page(i int) {
+	l := sit.leafOf(i)
+	at := func() ui.Rect { return sit.box(l) }
+	content := ui.Box().Style(s.Position(s.Absolute),
+		s.Left(func() s.Length { return s.Px(float32(i)*sit.stride() + at().X) }), s.Top(func() s.Length { return s.Px(at().Y) }),
+		s.Width(func() s.Length { return s.Px(at().W) }), s.Height(func() s.Length { return s.Px(at().H) }))
+	content.Style(ui.LivePose(func() s.Transform { return sit.grow(i, at()) }))
+	content.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerRelease && ev.Clicks == 2 && sit.v.o.Trial.DoubleCloses {
+			sit.leave()
+		}
+	}).OnClick(func() {}) // a click on the file is not one beside it
+	content.Children(func() {
+		ui.DynamicOn(func() what {
+			return what{l.failed.Get() != nil, i == sit.at.Get() && sit.missing.Get(), l.live.Get(), l.still.Get()}
+		}, func(w what) {
+			switch {
+			case w.missing:
+				sit.card(i, true)
+			case w.failed:
+				sit.card(i, false)
+			case w.live != nil:
+				sit.sheet(l.kind, func() {
+					ui.NativeView(w.live).Style(s.Width(s.Fill), s.Height(s.Fill)).FocusRing(false)
+				})
+			case w.still != nil:
+				sit.sheet(l.kind, func() {
+					radius := theme.PictureEdge
+					if l.kind.Paper {
+						radius = 0
+					}
+					ui.Image(w.still).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radius))
+				})
+			case l.kind.Paper:
+				sit.sheet(l.kind, func() {})
+			}
+		})
+	})
+}
+
+// sheet lays what shows a file on its white sheet, edged and lifted, when
+// the kind has one.
+func (sit *sitting) sheet(k Kind, fn func()) {
+	if !k.Paper {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(fn)
+		return
+	}
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Shadow(theme.PaperLift)).
+		Children(fn)
+}
+
+// card says a file cannot show, and gives the ways out.
+func (sit *sitting) card(i int, missing bool) {
+	name := filepath.Base(sit.paths[i])
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Column().Style(s.Background(theme.Raised), s.Radius(theme.RadiusPanel), s.Shadow(theme.Float)).Children(func() {
+			if missing {
+				kit.Blank("doc.questionmark", locales.FilesCantFind(name), locales.FilesCantFindDetail(), nil)
+				return
+			}
+			kit.Blank("doc", locales.FilesCantOpen(name), locales.GalleryCantOpenDetail(), func() {
+				kit.Button(locales.FilesOpen(), kit.Plain, func() { sit.open(i) })
+				kit.Button(locales.FilesReveal(), kit.Plain, func() { sit.reveal(i) })
+			})
+		})
+	})
+}
+
+// grow is the pose of the file that opened the gallery as it grows out of
+// its place, or goes back into it: at its place at 0, its own at 1.
+func (sit *sitting) grow(i int, to ui.Rect) s.Transform {
+	if !sit.growing.Get() || sit.grower != i || to.W <= 0 {
+		return s.Transform{}
+	}
+	from, ok := sit.from(i)
+	if !ok {
+		return s.Transform{}
+	}
+	p := sit.grown.Get()
+	scale := from.W / to.W
+	return s.Transform{
+		X:     (from.X + from.W/2 - (to.X + to.W/2)) * (1 - p),
+		Y:     (from.Y + from.H/2 - (to.Y + to.H/2)) * (1 - p),
+		Scale: scale + (1-scale)*p,
+	}
+}
+
+// shape is how far apart two shapes may be and the file still grow out of
+// its place: a little, for the rounding of a thumbnail.
+const shape = 0.02
+
+// opening decides, as the still of the file that opened the gallery comes,
+// whether it grows out of its place, of the same shape, or fades in.
+func (sit *sitting) opening(l *leaf) {
+	if l.i != sit.start || sit.grown.Peek() != 0 || sit.leaving.Peek() || sit.c.Preferences().ReduceMotion || time.Since(sit.opened) > theme.Fade.Duration || !sit.fits(l.i) {
+		return
+	}
+	sit.growing.Set(true)
+	sit.grown.Set(1)
+}
+
+// fits reports whether the file i can grow out of its place, and go back
+// into it: a picture, its place on the screen, and of its shape.
+func (sit *sitting) fits(i int) bool {
+	l := sit.pages[i]
+	if l == nil || l.kind.Live != nil || l.still.Peek() == nil {
+		return false
+	}
+	from, ok := sit.from(i)
+	size := sit.c.Size().Peek()
+	to := ui.Untrack(func() ui.Rect { return sit.box(l) })
+	if !ok || from.W <= 0 || from.H <= 0 || to.H <= 0 || from.X+from.W <= 0 || from.Y+from.H <= 0 || from.X >= size.Width || from.Y >= size.Height {
+		return false
+	}
+	d := from.W/from.H/(to.W/to.H) - 1
+	return d <= shape && d >= -shape
+}
+
+// blank is a click beside the file: the controls show or hide, or, as the
+// trial may say, the gallery closes.
+func (sit *sitting) blank() {
+	if sit.v.o.Trial.BlankCloses {
+		sit.leave()
+		return
+	}
+	if sit.shown.Target() > 0 {
+		sit.hide()
+		return
+	}
+	sit.poke(true)
+}
+
+// edge is the edge of the stage x is near, 0 for none.
+func (sit *sitting) edge(x float32) int {
+	switch w := sit.c.Size().Peek().Width; {
+	case x < theme.ArrowReach:
+		return -1
+	case x > w-theme.ArrowReach:
+		return 1
+	}
+	return 0
+}
+
+func (sit *sitting) open(i int) {
+	if o := sit.v.o.Open; o != nil {
+		kit.Tell(locales.CommonNotOpened(), o(sit.paths[i]))
+	}
+}
+
+func (sit *sitting) reveal(i int) {
+	if r := sit.v.o.Reveal; r != nil {
+		kit.Tell(locales.CommonNotOpened(), r(sit.paths[i]))
+	}
+}
+
+// lookEvery is how often the file that shows is looked for on the disk.
+const lookEvery = time.Second
+
+// watchDisk looks for the file that shows as it turns up, and every so often
+// after, away from the UI thread: a disk may keep it waiting.
+func (sit *sitting) watchDisk() {
+	c, over := sit.c, false
+	again := func() {}
+	var look func()
+	look = func() {
+		again()
+		at := sit.at.Peek()
+		path := sit.paths[at]
+		go func() {
+			_, err := os.Stat(path)
+			c.Post(func() {
+				if over || at != sit.at.Peek() {
+					return
+				}
+				sit.missing.Set(errors.Is(err, fs.ErrNotExist))
+				again()
+				again = c.After(lookEvery, look)
+			})
+		}()
+	}
+	ui.OnCleanup(func() { over = true; again() })
+	ui.Watch(sit.at.Get, func(int, int) { look() })
+	look()
+}

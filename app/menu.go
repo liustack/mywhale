@@ -21,7 +21,7 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 			m.Label = g.Title()
 		}
 		if g.id != menuApp && g.id != menuWindow { // 应用的名字哪种语言都一样，「窗口」由系统起
-			w.menu = append(w.menu, menuLine{m, Command{Title: g.Title}})
+			w.menu = append(w.menu, menuLine{m, Command{Title: g.Title, Shown: g.Shown}})
 		}
 		for _, k := range g.Commands {
 			if k.ID == "" {
@@ -54,7 +54,7 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	window := groups[menuWindow]
 	window.Role = mygo.RoleWindowMenu
 	window.Submenu = append([]*mygo.MenuItem{{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator()}, append(window.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleFront})...)
-	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGo], window, {Role: mygo.RoleHelp}})
+	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGallery], groups[menuGo], window, {Role: mygo.RoleHelp}})
 }
 
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。
@@ -68,6 +68,9 @@ func (w *Window) keepMenu() {
 		}
 		if l.cmd.Ready != nil {
 			ui.Effect(func() { l.item.SetEnabled(l.cmd.Ready()) })
+		}
+		if l.cmd.Shown != nil {
+			ui.Effect(func() { l.item.SetVisible(l.cmd.Shown()) })
 		}
 		if l.cmd.On != nil {
 			ui.Effect(func() { l.item.SetChecked(l.cmd.On()) })
