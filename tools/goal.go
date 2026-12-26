@@ -54,8 +54,9 @@ func (s *Server) addGoalTools() {
 			return "The user sees a card. It counts as done only once they agree. Until then, do not say it is done.", nil
 		})
 	add(s, OnDemand, "goal_stuck",
-		"Use when you have done all you can on what you look after, and what is left only the user can give, not by a quick answer.\n"+
-			"Such as a certificate on another computer, or a login only they have. Say where you are stuck and the one thing you need. "+
+		"Use when what you look after is held up by something only the user, or somebody they know, can give or do, and a quick answer will not settle it.\n"+
+			"Such as a certificate on another computer, or a login only they have. It is for what you cannot get past yourself, also when the user is the one who tells you of it. "+
+			"Say where you are stuck and the one thing you need. If you know a way around it that they could try, name it in the chat as well. "+
 			"The user sees a card that closes when they answer. "+
 			"A missing file or a choice you can ask about in the chat is no reason: ask there.",
 		object(props{
