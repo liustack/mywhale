@@ -447,7 +447,7 @@
   "@menuAcknowledgements": {
     "description": "Item of the Help menu. Opens the list of the software by others that is in the app, with their licenses. The word Apple uses."
   },
-  "menuNewWhale": "New Whale",
+  "menuNewWhale": "New Goal",
   "@menuNewWhale": {
     "description": "Menu item and command."
   },
@@ -593,7 +593,7 @@
       }
     }
   },
-  "sidebarNewWhale": "New Whale",
+  "sidebarNewWhale": "New Goal",
   "@sidebarNewWhale": {
     "description": "Tooltip of the plus button in the sidebar."
   },
