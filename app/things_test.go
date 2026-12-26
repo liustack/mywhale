@@ -95,7 +95,7 @@ func things() []thing {
 			d.command(t, "rename")
 			return d
 		}},
-		{name: "编辑鲸鱼：怎么算数", file: "edit-counts", show: func(t testing.TB, o setup) *desk {
+		{name: "编辑鲸鱼：怎么算数", file: "edit-counts", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Release)
 			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
 			d.Advance(time.Second)
@@ -119,12 +119,14 @@ func things() []thing {
 			d.world.Stuck(fake.Accounts, "12 月 5 号前没对上账", "一份不带密码的对账单", true, false)
 			return d
 		}},
-		{name: "右栏：怎么算数", file: "inspector-counts", show: func(t testing.TB, o setup) *desk {
+		{name: "右栏里的怎么算数", file: "inspector-counts", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Release)
 			d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
 			d.Advance(time.Second)
-			if _, ok := d.starts(locales.GoalCounts()); ok { // 窗口小了右栏收着
-				d.tap(t, locales.GoalCounts())
+			for _, a := range d.AccessAll() { // 窗口小了右栏收着，就没有
+				if a.Name == locales.GoalCounts() && a.Role == ui.RoleButton {
+					d.ClickAt(center(a.Bounds))
+				}
 			}
 			return d
 		}},
