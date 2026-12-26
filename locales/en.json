@@ -3730,6 +3730,10 @@
       }
     }
   },
+  "reachedBrief": "Says it’s done",
+  "@reachedBrief": {
+    "description": "Narrow window: the capsule has no room for which goal a whale says is done."
+  },
   "reachedTitle": "Says it’s done: {goal}",
   "@reachedTitle": {
     "description": "Title of the card where a whale says its goal has come true. goal is the goal.",
@@ -3773,6 +3777,10 @@
   "@goalReadOutside": {
     "description": "Small line on a card about a goal, when what the whale says may come from what it read."
   },
+  "stuckBrief": "Stuck",
+  "@stuckBrief": {
+    "description": "Narrow window: the capsule has no room for where a whale is stuck."
+  },
   "stuckTitle": "Stuck: {where}",
   "@stuckTitle": {
     "description": "Title of the card where a whale says it cannot go on with its goal without the user. where is where it is stuck.",
@@ -3781,6 +3789,10 @@
         "type": "String"
       }
     }
+  },
+  "missedBrief": "Slipped",
+  "@missedBrief": {
+    "description": "Narrow window: the capsule has no room for what a whale says slipped."
   },
   "missedTitle": "Slipped: {what}",
   "@missedTitle": {

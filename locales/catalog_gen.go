@@ -10713,6 +10713,24 @@ func (msgs Messages) ApprovalLabel(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLabel", map[string]any{"what": what})
 }
 
+// ReachedBrief says "Says it’s done"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for which goal a whale says is
+// done.
+func ReachedBrief() string {
+	return Catalog.Say("reachedBrief", nil)
+}
+
+// ReachedBrief says "Says it’s done"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for which goal a whale says is
+// done.
+func (msgs Messages) ReachedBrief() string {
+	return Catalog.Format(msgs.locale, "reachedBrief", nil)
+}
+
 // ReachedTitle says "Says it’s done: {goal}"
 // in the language the app shows.
 //
@@ -10837,6 +10855,22 @@ func (msgs Messages) GoalReadOutside() string {
 	return Catalog.Format(msgs.locale, "goalReadOutside", nil)
 }
 
+// StuckBrief says "Stuck"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for where a whale is stuck.
+func StuckBrief() string {
+	return Catalog.Say("stuckBrief", nil)
+}
+
+// StuckBrief says "Stuck"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for where a whale is stuck.
+func (msgs Messages) StuckBrief() string {
+	return Catalog.Format(msgs.locale, "stuckBrief", nil)
+}
+
 // StuckTitle says "Stuck: {where}"
 // in the language the app shows.
 //
@@ -10853,6 +10887,22 @@ func StuckTitle(where string) string {
 // without the user. where is where it is stuck.
 func (msgs Messages) StuckTitle(where string) string {
 	return Catalog.Format(msgs.locale, "stuckTitle", map[string]any{"where": where})
+}
+
+// MissedBrief says "Slipped"
+// in the language the app shows.
+//
+// Narrow window: the capsule has no room for what a whale says slipped.
+func MissedBrief() string {
+	return Catalog.Say("missedBrief", nil)
+}
+
+// MissedBrief says "Slipped"
+// in the language of msgs.
+//
+// Narrow window: the capsule has no room for what a whale says slipped.
+func (msgs Messages) MissedBrief() string {
+	return Catalog.Format(msgs.locale, "missedBrief", nil)
 }
 
 // MissedTitle says "Slipped: {what}"

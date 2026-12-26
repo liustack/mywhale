@@ -195,6 +195,12 @@ func brief(it pending.Item) (short, what string) {
 	switch {
 	case it.Request != nil && it.Request.Stopped != nil:
 		return it.Request.Title, it.Request.Title
+	case it.Request != nil && it.Request.Reached != nil:
+		return locales.ReachedBrief(), it.Request.Reached.Goal
+	case it.Request != nil && it.Request.Stuck != nil && it.Request.Stuck.Missed:
+		return locales.MissedBrief(), it.Request.Stuck.What
+	case it.Request != nil && it.Request.Stuck != nil:
+		return locales.StuckBrief(), it.Request.Stuck.What
 	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}
