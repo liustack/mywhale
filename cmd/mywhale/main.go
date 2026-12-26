@@ -86,6 +86,13 @@ func start(args []string) int {
 		}
 		return d.start()
 	}
+	kit := helpers()
+	if kit == "" { // 鲸鱼照常干活，只是没有这些命令
+		log.Println("the commands for whales are not here, make helpers builds them")
+	}
+	if err := os.Setenv("PATH", first(kit, widerPath(os.Getenv("PATH")))); err != nil {
+		return stop(locales.StartFailed(), err)
+	}
 	var worker func(work folder) engine.Harness
 	if o.harness == "fake" {
 		pretend, err := pretender()
@@ -93,13 +100,8 @@ func start(args []string) int {
 			return stop(locales.StartFailed(), err)
 		}
 		worker = func(folder) engine.Harness { return pretend }
-	} else {
-		if err := os.Setenv("PATH", widerPath(os.Getenv("PATH"))); err != nil {
-			return stop(locales.StartFailed(), err)
-		}
-		if worker, err = newDsh(user); err != nil {
-			return stop(locales.StartFailed(), err)
-		}
+	} else if worker, err = newDsh(user); err != nil {
+		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
 		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
