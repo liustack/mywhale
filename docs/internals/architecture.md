@@ -1,5 +1,5 @@
 ---
-summary: '系统怎么搭：界面、引擎和 dsh 怎么接，一句话从发出到回完、一头鲸鱼从新建到归档各经过什么，记忆、搜索、连接器、后台任务、例行任务、花费各怎么运转，鲸鱼做的网页怎么查，数据存在哪，要加东西动哪几处'
+summary: '系统怎么搭：界面、引擎和 dsh 怎么接，一句话从发出到回完、一头鲸鱼从新建到归档各经过什么，记忆、搜索、连接器、后台任务、例行任务、花费各怎么运转，鲸鱼做的网页怎么查，给鲸鱼的命令怎么找到、怎么合网页，数据存在哪，要加东西动哪几处'
 audience: dev
 order: 3
 read_when:
@@ -74,7 +74,7 @@ flowchart TB
 - 花费记不记进「每天没人看着」的上限。到了上限，用户正等着的那一回合照常做完，别的停下。
 - 鲸鱼能不能在这一回合里建、改例行任务。
 
-程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行，也没有网址能叫鲸鱼做事。
+程序本身的入口只有一个：`cmd/mywhale`。同一份数据只开得起一个，再开一次是把已经开着的那个叫到前面。应用之外没有命令行，也没有网址能叫鲸鱼做事。给鲸鱼跑的那个小程序（见「给鲸鱼的命令」）只替它干活，不找应用。
 
 拖到 Dock 图标上的、从「打开方式」送来的文件和文件夹，只放进输入区，不发出去，所以不算上面的入口。能送来哪些写在 `release/Info.plist` 的 `CFBundleDocumentTypes`，一律是备选，不抢默认的打开方式。系统一次只给一个，还可能比窗口来得早：`cmd/mywhale/arrivals.go` 先收着，窗口出来以后，连着来的攒成一批交给 `app.Window` 的 `Take`。
 
@@ -489,6 +489,32 @@ stateDiagram-v2
 
 隔离做了哪几层、各挡什么，见 [decisions.md](decisions.md)。
 
+## 给鲸鱼的命令
+
+鲸鱼的终端里有一个命令 `mywhale`，是手写、测过的确定性小工具，免得它现场写脚本。源码在 `cmd/whalekit`，编出来叫 `mywhale`，和主程序是两个程序：没有界面库，不碰数据库，启动几毫秒。什么做成命令、什么做成工具见 [decisions.md](decisions.md)。
+
+| 命令 | 做什么 |
+| --- | --- |
+| `mywhale guide` | 有哪些命令，各自什么时候用 |
+| `mywhale page guide` | 怎么做一个能交的网页：随包的库、能跑的例子、常见的坑 |
+| `mywhale page build <源> <成品>` | 把网页和它用到的一切写进一个 `.html` |
+
+**鲸鱼怎么知道。** 常驻规矩里有一行（`tools/instructions.go`），`page_check` 提醒旁边有文件时也会说到，其余由命令自己打印，所以说明总和装着的那版一致。
+
+**鲸鱼怎么找得到。** 应用起 dsh 之前，把命令所在的文件夹放到 `PATH` 最前面（`cmd/mywhale/helpers.go`）。先看应用包的 `Contents/Helpers/`，没打包就看仓库的 `build/helpers/`，那份由 `make helpers` 编，改了命令要重编。都没有就在日志里说一句，鲸鱼照常干活，只是没有这个命令。不在主程序旁边找，因为主程序也叫 `mywhale`，找错了鲸鱼一跑就是再开一个应用。
+
+**它只写工作目录。** 沙箱不一定开着，所以命令自己查（`whale/workdir`）。所有鲸鱼共用一个 dsh，环境变量分不到单头，应用只说鲸鱼们的文件夹都在哪下面（`MYWHALE_WHALES`），命令看自己在哪个文件夹里跑，认出是哪一头。软链接先解开再比。不在任何一头的文件夹里跑，就不写。没有这个变量时（开发者在终端里跑）用当前目录。
+
+**`page build` 怎么合。** 逻辑都在 `page/build`。
+
+1. 过一遍 HTML，图片、字体、样式、脚本换成内嵌的，没碰到的原样留着，一个字不改。
+2. 样式和模块脚本交给 esbuild。一页里的几个模块脚本合成一个，按原来的顺序跑，共用的模块只跑一次。库按名字引：`import * as THREE from "three"`，文件在 `page/build/lib`，编在程序里。成品不压缩，因为 `page_check` 报的行号要对得上看得懂的代码。
+3. 脚本里写着文件名和网址的字符串另扫一遍（`scan.go`）。打包工具不管这些，成品单独拿走时它们就断了。
+4. 成品再整个查一遍（`check.go`）。它不知道前面怎么合的，凡是能加载东西的地方都看。
+5. 有一处没解决就不写成品，报出文件、行号和改法。写的时候先写临时文件再改名，所以不会留下半个。
+
+**在对话里。** 整条命令就是它一个的，画成和工具一样的一步（`app/live/words.go` 的 `helped`）。拼在管道、循环里的，照实显示成终端命令。它说没成，那一步就写没成。
+
 ## 什么算收不回来
 
 一条命令批准了会删掉或盖掉什么，`approval` 在记下这个审批的时候就算好，和它存在一起。算出来的是代号和目标，句子由界面写。用 `apply_patch` 删文件走的是同一个字段。对话、后台任务、例行任务里的审批都经过这里，没人看着的时候也一样。
@@ -672,6 +698,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 定时 | `engine/schedule.go` `engine/routines.go`，哪一刻该跑在 `routine`。连着没做成的停用和再启用在 `engine/giveup.go` |
 | 打开网页看一眼 | `page/view` 开窗和隔离，`page` 判结论和存，`engine/pages.go` 查范围、接到三处 |
 | 网页的查看页 | `app/pages` 画，网页在 `page/view/live.go` 里跑，谁先谁后在 `page/view/turns.go`。卡片上的画面和从哪儿点开的在 `app/files/page.go` |
+| 给鲸鱼的命令 | `cmd/whalekit` 接线和总说明，合网页在 `page/build`，许写哪里在 `whale/workdir`，应用怎么找到它在 `cmd/mywhale/helpers.go` |
 | 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
@@ -694,6 +721,14 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 3. `app/live/words.go` 的 `ourVerbs`、`app/chat/steps.go` 的 `deeds`、`locales` 的 `step…` 几条：对话里那行「正在……」「做了……」怎么说。不加也不坏，会照工具的名字显示。
 4. `go test ./tools -update` 重写 `surface.json`，看过差异再提交。
 5. 白名单不用动，`dsh/harness` 从 `tools.Names` 取。常驻的工具变了，每头鲸鱼下一句话之前会整理一次、换新会话，这是有意的。按需的变了不换。想把一个工具换到另一边，改它的 `Standing` 或 `OnDemand` 就行。
+
+**加一个给鲸鱼的命令**
+
+1. 先过 [decisions.md](decisions.md) 的三问，确认它该是命令。
+2. 逻辑写在它那个业务的包里，返回要打印的话和成没成。`cmd/whalekit/main.go` 的 `commands` 加一行，`guide.txt` 加一段。
+3. 系统报的错换成自己的话再打印。要写文件的，路径经 `workdir.Dir.File`。
+4. `cmd/whalekit/main_test.go` 里加上它的退出码和每一条出错的路径。
+5. 想在对话里画成一步，在 `app/live/words.go` 的 `helped`、`app/chat/steps.go` 的 `deeds` 和 `locales` 里加。
 
 **加一种卡片**
 

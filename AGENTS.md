@@ -60,7 +60,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `approval` | 审批和提问，一条命令会没掉什么 |
 | `spend` | 花费流水和上限 |
 | `artifact` | 产物，鲸鱼做出来或改过的文件 |
-| `page` | 鲸鱼做的网页打开来怎么样，每个文件最近一次的结论。`page/view` 是真的打开它的那一层 |
+| `page` | 鲸鱼做的网页打开来怎么样，每个文件最近一次的结论。`page/view` 是真的打开它的那一层，`page/build` 把网页和它用到的写进一个文件 |
 | `skill` | 技能库，和技能落到鲸鱼文件夹里的样子 |
 | `connector` | 接给鲸鱼的外部工具，每次调用都从它这里转发，密钥放钥匙串 |
 
@@ -88,6 +88,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 目录 | 管什么 |
 | --- | --- |
 | `cmd/mywhale` | 程序入口，见下面「怎么跑」 |
+| `cmd/whalekit` | 给鲸鱼在终端里用的命令，编出来也叫 `mywhale`。`go run` 主程序之前先 `make helpers`，不然鲸鱼没有它 |
 | `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
 | `release` | 打包、签名、公证、上传的脚本和模板。还没真的发过 |
 | `brand` | 应用图标的源文件和出图脚本 |
@@ -163,6 +164,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 命令 | 做什么 |
 | --- | --- |
 | `make check` | 提交前跑：文档检查、草稿引用检查、lint、带竞态检查的全部测试，要十来分钟以上 |
+| `make helpers` | 编给鲸鱼的命令，开发时用。改了 `cmd/whalekit` 或 `page/build` 要重编 |
 | `make generate` | 改了 `locales/*.json` 之后跑 |
 | `make fmt` | 排版 |
 | `make test-dsh` `make test-memory` | 用真的 dsh 跑，要登录，花额度 |

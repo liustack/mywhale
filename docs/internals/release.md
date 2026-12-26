@@ -54,7 +54,7 @@ read_when:
 下面任何一条不满足，就停下，不上传：
 
 - 包是从一个提交打出来的，没有没提交的改动，提交已经在 GitHub 上。`go.mod` 从隔壁目录取的模块（现在是 `../mygo`）也不能有没提交的改动，用的是哪个提交，记在 `dist/<版本>/modules.txt`。
-- 应用里只有脚本认识的程序，都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
+- 应用里只有脚本认识的两个程序，主程序和 `Contents/Helpers/mywhale`（给鲸鱼的命令，先于应用单独签），都用 Developer ID 签名，开了强化运行时，带苹果的时间戳，不能被别的程序调试。
 - Gatekeeper（macOS 打开应用前的检查）认可应用和 DMG 都公证过。公证票据附在上面，断网也能打开。
 - 版本号真的进了程序。
 - 压缩包没有超过大小上限（`release/release.sh` 里的 `BUDGET_MB`）。
@@ -75,8 +75,18 @@ read_when:
 
 - `make app` 打一个只能在这台电脑上用的应用，不要证书。它是开发版，不会去查更新。
 - `make release TRIAL=1` 真的签名和打包，但不公证，也不能上传。改完打包脚本用它试。
+- `make helpers` 只编给鲸鱼的命令，放进 `build/helpers/`，`go run ./cmd/mywhale` 时用它。
 - 入口程序在别处时用 `MAIN=<目录>`。能从外面改的都列在 `release/release.sh` 开头。
 - 默认只出苹果芯片版。`ARCH=amd64` 能打出 Intel 版，但上传脚本还不支持一个版本带两种芯片。
+
+## 换随包的库
+
+`mywhale page build` 带的库在 `page/build/lib`，和它们的许可证放在一起，照作者发布的原样，不改。换 three.js 的版本：
+
+1. 用 `npm pack three` 取包，在临时文件夹里解开。
+2. 换掉 `page/build/lib/three` 里的每一个文件，包括 `LICENSE`。附件在包的 `examples/jsm`，它们互相引的也要带上。
+3. 改 `page/build/library.go` 的 `ThreeVersion`。对不上时测试会红。
+4. 跑 `go test ./page/build` 和 `make test-page`，看一眼例子的截图。
 
 ## 更新装到用户电脑上时
 
