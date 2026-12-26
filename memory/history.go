@@ -173,8 +173,13 @@ func changes(ctx context.Context, q querier, where string, args ...any) ([]Chang
 }
 
 // sameState compares what a change can alter. UpdatedAt follows Content.
+// Times are compared as instants: one read back from the log of changes and
+// the same one read from the table can carry different time.Locations.
 func sameState(a, b Memory) bool {
-	a.UpdatedAt = b.UpdatedAt
+	if !a.CreatedAt.Equal(b.CreatedAt) || !a.DeletedAt.Equal(b.DeletedAt) {
+		return false
+	}
+	a.CreatedAt, a.UpdatedAt, a.DeletedAt = b.CreatedAt, b.UpdatedAt, b.DeletedAt
 	return a == b
 }
 
