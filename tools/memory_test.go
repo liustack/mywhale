@@ -26,6 +26,10 @@ func TestMemorySearch(t *testing.T) {
 			"If that finds nothing either, tell the user you do not have it. Do not guess.\n"+
 			"#9 [some words] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai")
 	e.fake.memories = nil
+	e.ok(s, "memory_search", args{"query": "x", "also": []string{"咖啡 口味", "  "}, "limit": 3},
+		"SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "x", Also: []string{"咖啡 口味"}, Limit: 3},
+		"No memory matches. Try other words for it, or search what was said with history_search. "+
+			"If that finds nothing either, tell the user you do not have it. Do not guess.")
 	e.ok(s, "memory_search", args{"query": "x", "limit": 3},
 		"SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "x", Limit: 3},
 		"No memory matches. Try other words for it, or search what was said with history_search. "+
@@ -38,6 +42,8 @@ func TestMemorySearch(t *testing.T) {
 		bad{"memory_search", args{"query": "x", "limit": -1}, "limit must be between"},
 		bad{"memory_search", args{"query": "x", "limit": "3"}, "limit has the wrong type"},
 		bad{"memory_search", args{"query": "x", "top": 3}, `unknown argument "top"`},
+		bad{"memory_search", args{"query": "x", "also": []string{"a", "b", "c", "d"}}, "also has 4 items, the most is 3"},
+		bad{"memory_search", args{"query": "x", "also": "咖啡"}, "also has the wrong type"},
 	)
 }
 

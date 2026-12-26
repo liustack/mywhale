@@ -1,5 +1,5 @@
 {
-  "fingerprint": "be79af18511f0ec1e82abd45be7604e67f7981073b4ca35b615eacf7d88e5979",
+  "fingerprint": "2d40b3871c623a2449a8a29ce96144244c8d700531ffbd8f3e5347a8790042ba",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -77,6 +77,15 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "also": {
+            "description": "Up to 3 other ways of saying it, each a few keywords, searched as well. Use it when you cannot tell which words were used: a synonym, the everyday word for a term, the other language. Each needs a word that query does not have: one that only repeats words of query adds nothing. Only words that tell something: a word like 的, 了, the or of finds nearly everything. A result with all the words of one of these but not of query is marked [some words].",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "from": {
             "description": "Only messages from this day on, like 2026-12-25.",
             "maxLength": 10,
@@ -116,6 +125,15 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "also": {
+            "description": "Up to 3 other ways of saying it, each a few keywords, searched as well. Use it when you cannot tell which words were used: a synonym, the everyday word for a term, the other language. Each needs a word that query does not have: one that only repeats words of query adds nothing. Only words that tell something: a word like 的, 了, the or of finds nearly everything. A result with all the words of one of these but not of query is marked [some words].",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "limit": {
             "description": "Most results to return, 1 to 30, default 8.",
             "type": "integer"

@@ -62,11 +62,16 @@ func TestHistorySearch(t *testing.T) {
 			"#40 [other word form] Fri 2026-12-25 14:30 user: 周报\n\n"+
 			"#42 [some words] Fri 2026-12-25 14:30 user: 周报")
 	e.fake.passages = nil
+	e.ok(s, "history_search", args{"query": "x", "also": []string{" 周报 ", "", "weekly report"}},
+		"SearchHistory", c, tools.HistoryQuery{Query: "x", Also: []string{"周报", "weekly report"}, Limit: tools.DefaultResults},
+		"No message matches. Try other words for it. If that finds nothing either, tell the user you cannot find it. Do not guess.")
 	e.ok(s, "history_search", args{"query": "x", "limit": 2},
 		"SearchHistory", c, tools.HistoryQuery{Query: "x", Limit: 2},
 		"No message matches. Try other words for it. If that finds nothing either, tell the user you cannot find it. Do not guess.")
 	e.rejects(s,
 		bad{"history_search", args{}, "query is required"},
+		bad{"history_search", args{"query": "x", "also": []string{"a", "b", "c", "d"}}, "also has 4 items, the most is 3"},
+		bad{"history_search", args{"query": "x", "also": []string{strings.Repeat("a", tools.MaxQuery+1)}}, "each of also is too long"},
 		bad{"history_search", args{"query": strings.Repeat("a", tools.MaxQuery+1)}, "query is too long"},
 		bad{"history_search", args{"query": "x", "from": "yesterday"}, "from must be a date like 2026-12-25"},
 		bad{"history_search", args{"query": "x", "to": "2026-13-01"}, "to must be a date like"},

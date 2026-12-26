@@ -146,6 +146,19 @@ func (c *check) strings(name string, v []string, max, maxEach int) {
 	}
 }
 
+// phrasings checks other ways of saying what is searched for, and gives them
+// trimmed, without blanks.
+func (c *check) phrasings(name string, v []string, max, maxEach int) []string {
+	c.strings(name, v, max, maxEach)
+	var out []string
+	for _, s := range v {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func (c *check) oneOf(name, v string, allowed []string) {
 	switch {
 	case v == "":
@@ -219,6 +232,16 @@ func boolean(description string) map[string]any {
 
 func list(description string, items map[string]any, max int) map[string]any {
 	return map[string]any{"type": "array", "description": description, "items": items, "maxItems": max}
+}
+
+// alsoArg is the other ways of saying what a search is for.
+func alsoArg() map[string]any {
+	return list("Up to "+fmt.Sprint(MaxAlso)+" other ways of saying it, each a few keywords, searched as well. "+
+		"Use it when you cannot tell which words were used: a synonym, the everyday word for a term, the other language. "+
+		"Each needs a word that query does not have: one that only repeats words of query adds nothing. "+
+		"Only words that tell something: a word like 的, 了, the or of finds nearly everything. "+
+		"A result with all the words of one of these but not of query is marked "+someWords+".",
+		map[string]any{"type": "string", "maxLength": MaxQuery}, MaxAlso)
 }
 
 func memoryArg() map[string]any {

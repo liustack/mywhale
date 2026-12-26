@@ -109,6 +109,8 @@ type SkillFile struct {
 // MemoryQuery is a search of memories.
 type MemoryQuery struct {
 	Query string
+	// Also are other ways of saying it, each searched as well.
+	Also  []string
 	Limit int
 }
 
@@ -182,6 +184,7 @@ type MemoryResult struct {
 // HistoryQuery is a full text search of what was said.
 type HistoryQuery struct {
 	Query  string
+	Also   []string  // other ways of saying it, each searched as well
 	From   time.Time // start of the first day, zero for no bound
 	Before time.Time // start of the day after the last one, zero for no bound
 	Limit  int

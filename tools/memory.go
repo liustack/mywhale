@@ -17,19 +17,22 @@ func (s *Server) addMemoryTools() {
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
 			"query": str("Words to look for, in the language they were likely written in. A few keywords work better than a question.", MaxQuery),
+			"also":  alsoArg(),
 			"limit": number(fmt.Sprintf("Most results to return, 1 to %d, default %d.", MaxResults, DefaultResults)),
 		}, "query"),
 		func(ctx context.Context, c Caller, a struct {
-			Query string `json:"query"`
-			Limit int    `json:"limit"`
+			Query string   `json:"query"`
+			Also  []string `json:"also"`
+			Limit int      `json:"limit"`
 		}) (string, error) {
 			var v check
 			v.text("query", &a.Query, MaxQuery, true)
+			a.Also = v.phrasings("also", a.Also, MaxAlso, MaxQuery)
 			v.count("limit", &a.Limit, DefaultResults, MaxResults)
 			if v.err != nil {
 				return "", v.err
 			}
-			found, err := s.cfg.Backend.SearchMemory(ctx, c, MemoryQuery{Query: a.Query, Limit: a.Limit})
+			found, err := s.cfg.Backend.SearchMemory(ctx, c, MemoryQuery{Query: a.Query, Also: a.Also, Limit: a.Limit})
 			if err != nil {
 				return "", err
 			}
