@@ -457,7 +457,7 @@ func (sit *sitting) watchDisk() {
 		size int64
 		when time.Time
 	}
-	var was seen
+	was := seen{at: -1} // no file seen yet: the first look reads nothing again
 	var look func()
 	look = func() {
 		again()

@@ -64,6 +64,29 @@ func TestAFileBeingWritten(t *testing.T) {
 	}
 }
 
+// A file that does not change is read once, the first one too: looking at
+// the disk is no reason to read it again.
+func TestAFileThatStaysIsReadOnce(t *testing.T) {
+	r := enter(t, Trial{})
+	r.show(written(t, "照片.jpg"), 0, nil)
+	for range 3 {
+		time.Sleep(5 * time.Millisecond) // the disk is looked at beside the window
+		r.Advance(lookEvery)
+		r.settle()
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	page := 0
+	for _, px := range r.asked {
+		if px != int(theme.GridCell*2) { // the strip's thumbnail aside
+			page++
+		}
+	}
+	if page != 1 {
+		t.Errorf("a picture that did not change was asked for %v pixels, want once for its page", r.asked)
+	}
+}
+
 // A picture that changes as it shows, zoomed in to its own size, shows as
 // it is now, as sharp as it was: what was drawn of it before does not stay.
 func TestAPictureThatChangesShowsAnew(t *testing.T) {
