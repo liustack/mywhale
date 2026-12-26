@@ -3623,18 +3623,20 @@ func (msgs Messages) WhaleStateWaiting() string {
 	return Catalog.Format(msgs.locale, "whaleStateWaiting", nil)
 }
 
-// WhaleStateBlocked says "Stuck"
+// WhaleStateBlocked says "Halted"
 // in the language the app shows.
 //
-// What a whale is at: a problem keeps it from going on.
+// What a whale is at: a problem keeps it from going on. Not the same as a
+// goal that is stuck, which the whale says itself.
 func WhaleStateBlocked() string {
 	return Catalog.Say("whaleStateBlocked", nil)
 }
 
-// WhaleStateBlocked says "Stuck"
+// WhaleStateBlocked says "Halted"
 // in the language of msgs.
 //
-// What a whale is at: a problem keeps it from going on.
+// What a whale is at: a problem keeps it from going on. Not the same as a
+// goal that is stuck, which the whale says itself.
 func (msgs Messages) WhaleStateBlocked() string {
 	return Catalog.Format(msgs.locale, "whaleStateBlocked", nil)
 }

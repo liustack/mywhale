@@ -1156,9 +1156,9 @@
   "@whaleStateWaiting": {
     "description": "What a whale is at."
   },
-  "whaleStateBlocked": "Stuck",
+  "whaleStateBlocked": "Halted",
   "@whaleStateBlocked": {
-    "description": "What a whale is at: a problem keeps it from going on."
+    "description": "What a whale is at: a problem keeps it from going on. Not the same as a goal that is stuck, which the whale says itself."
   },
   "whaleStateDone": "Finished",
   "@whaleStateDone": {
