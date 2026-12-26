@@ -59,7 +59,7 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 	d.win.PickFolder = func() string { return "/Users/me/文稿/发票" }
 	dress(d.win)
 	if o.gallery {
-		d.win.UseGallery(gallery.NewViewer(gallery.Options{Kinds: blankKind}))
+		d.win.UseGallery(gallery.Options{Kinds: blankKind})
 	}
 	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.SetLocale(cmp.Or(o.lang, "zh-CN"))

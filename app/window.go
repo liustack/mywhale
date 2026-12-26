@@ -101,13 +101,18 @@ type Window struct {
 	menu  []menuLine
 }
 
-// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。
-func (w *Window) UseGallery(g *gallery.Viewer) {
+// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。画廊翻得到网页，
+// 点它卡片上的「查看网页」进这里的网页查看页。
+func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
+	o.Web = w.Peek.OpenPage
+	g := gallery.NewViewer(o)
 	w.Gallery = g
+	w.Peek.ShowsPages = true
 	w.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
 		g.Show(paths, at, from)
 		return nil
 	}
+	return g
 }
 
 // galleryOpen 报告画廊开着没有，读它的跟着变。

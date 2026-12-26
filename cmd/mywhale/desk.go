@@ -206,13 +206,12 @@ func (d *desk) looks() {
 	if !d.gallery {
 		return
 	}
-	v := gallery.NewViewer(gallery.Options{
+	v := d.model.UseGallery(gallery.Options{
 		Window:  func() uintptr { return d.win.NativeHandle() },
 		Forward: func(ev uintptr) bool { return d.win.ForwardEvent(ev) },
 		Open:    mygo.Shell.OpenPath, Reveal: mygo.Shell.RevealItem,
 		Trial: gallery.TrialFromEnv(),
 	})
-	d.model.UseGallery(v)
 	if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
 		shown := d.shown
 		d.shown = func() { shown(); go probe(d.win, v, dir) }

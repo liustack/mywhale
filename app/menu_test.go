@@ -91,7 +91,7 @@ func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
 func TestMenuFollowsOnlyWhatChanges(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	win := app.NewWindow(world.Services(), app.Saved{})
-	win.UseGallery(gallery.NewViewer(gallery.Options{Kinds: blankKind}))
+	win.UseGallery(gallery.Options{Kinds: blankKind})
 	win.Menu(func(do func()) { do() })
 	d := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
 	defer d.Close()

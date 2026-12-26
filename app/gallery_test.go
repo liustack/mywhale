@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,11 +10,15 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/gallery"
 )
 
-// blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。
-func blankKind(string) gallery.Kind {
+// blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。网页照系统的来，是一张卡片。
+func blankKind(path string) gallery.Kind {
+	if strings.HasSuffix(path, ".html") {
+		return gallery.System(path)
+	}
 	return gallery.Kind{Name: "blank", Measure: func(string) (gallery.Measure, error) {
 		return gallery.Measure{W: 300, H: 200, Pixels: 300}, nil
 	}, Still: func(string, int) (image.Image, error) {
@@ -169,6 +174,52 @@ func TestTheGalleryZoomsWithTheTextKeys(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyEqual)
 	if ui.Untrack(d.win.Text.Get) == text {
 		t.Error("画廊关了，Cmd+= 没有放大字")
+	}
+}
+
+// 画廊里翻得到交过的网页，它是一张卡片。点「查看网页」关上画廊，进网页的查看页，交它的那头鲸鱼也一起带过去：
+// 没人看过的这一版，看完了应用会再看一次。
+func TestTheGalleryTurnsToAWebPage(t *testing.T) {
+	v := atLantern(t, setup{gallery: true}, func(string) files.Page { return files.Page{} })
+	if err := v.Click("快速查看 五天行程.md"); err != nil {
+		t.Fatal(err)
+	}
+	v.Advance(settle)
+	if !v.inGallery() {
+		t.Fatal("点了文件，画廊没开")
+	}
+	at := func() string { return ui.Untrack(v.win.Gallery.Path) }
+	for range 20 {
+		if strings.HasSuffix(at(), lantern) || !ui.Untrack(func() bool { return v.win.Gallery.CanTurn(1) }) {
+			break
+		}
+		v.press(0, ui.KeyRight)
+	}
+	for range 20 {
+		if strings.HasSuffix(at(), lantern) || !ui.Untrack(func() bool { return v.win.Gallery.CanTurn(-1) }) {
+			break
+		}
+		v.press(0, ui.KeyLeft)
+	}
+	if !strings.HasSuffix(at(), lantern) {
+		t.Fatalf("画廊里翻不到 %s，停在 %s", lantern, at())
+	}
+	for end := time.Now().Add(5 * time.Second); !v.HasText("查看网页") && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond) // 画廊在旁边读文件
+		v.Advance(settle)
+	}
+	if err := v.Click("查看网页"); err != nil {
+		t.Fatal(err)
+	}
+	v.Advance(settle)
+	if v.inGallery() || len(v.ran) != 1 || !strings.HasSuffix(v.last().path, lantern) {
+		t.Fatalf("点了查看网页：画廊开着 %v，跑起来的网页 %d 个", v.inGallery(), len(v.ran))
+	}
+	v.draws(t)
+	v.press(0, ui.KeyEscape)
+	v.Advance(settle)
+	if len(v.seer.again) != 1 || !strings.HasSuffix(v.seer.again[0], lantern) {
+		t.Errorf("看完没人看过的网页，应用再看的是 %q", v.seer.again)
 	}
 }
 

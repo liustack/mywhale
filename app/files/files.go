@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,6 +78,9 @@ type Peek struct {
 	// Show 打开系统的快速查看，从 from 说的位置长出来，关掉时缩回去。
 	// 不在真窗口里就是 nil。
 	Show func(paths []string, at int, from func(i int) (ui.Rect, bool)) error
+	// ShowsPages 说 Show 翻得到网页：画廊里它是一张卡片，从那里进网页的查看页（OpenPage）。
+	// 系统的快速查看是 false，翻的时候跳过网页。
+	ShowsPages bool
 	// Open 用默认应用打开，Reveal 在访达里显示。
 	Open, Reveal func(path string) error
 	// Aside 把一件要等的事放到旁边做，nil 就起一个协程。
@@ -95,6 +99,7 @@ type Peek struct {
 	Browse func(path string) error
 
 	album  album
+	shown  map[string]File         // 交给 Show 翻的那些，网页从画廊里打开时找回它是哪头鲸鱼交的
 	drawn  map[string][]ui.Element // 这会儿画着的，翻到哪个就缩回哪个
 	faces  map[string][]ui.Element // those of them that are pictures
 	spots  map[*Spot]bool          // 画着的，和它们查到的样子
@@ -146,18 +151,25 @@ func (k *Peek) Look(f File, all []File, from ui.Element) {
 			seen[p] = true
 			if p == me {
 				at, paths = len(paths), append(paths, p)
-			} else if s := sight(p); s.Here && !s.Runs && !IsPage(p) {
+			} else if s := sight(p); s.Here && !s.Runs && (k.ShowsPages || !IsPage(p)) {
 				paths = append(paths, p)
 			}
 		}
 		if !seen[me] {
 			at, paths = 0, []string{me}
 		}
+		shown := map[string]File{me: f}
+		for _, g := range all {
+			if p := g.Local(); slices.Contains(paths, p) && shown[p].Path == "" {
+				shown[p] = g
+			}
+		}
 		return func(s Sight) {
 			switch {
 			case s.Runs:
 				k.reveal(f)
 			case k.Show != nil:
+				k.shown = shown
 				if err := k.Show(paths, at, func(i int) (ui.Rect, bool) { return k.place(paths[i], i == at, from) }); err != nil {
 					k.missed(f, err)
 				}
