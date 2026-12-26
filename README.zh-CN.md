@@ -1,4 +1,4 @@
-<h1 align="center">MyWhale</h1>
+<h1 align="center"><img src="brand/mywhale-banner.png" alt="MyWhale"></h1>
 
 <p align="center"><b>A goal driven personal agent.</b><br>
 把心里的事跟一头鲸鱼说。<br>
