@@ -57,7 +57,9 @@ const (
 	DeedDraft         Deed = "draft"
 	DeedComputer      Deed = "computer"
 	DeedCheck         Deed = "check"
-	DeedUse           Deed = "use" // 别的工具，对象里说是哪一个
+	DeedUse           Deed = "use"   // 别的工具，对象里说是哪一个
+	DeedAsk           Deed = "ask"   // 问你
+	DeedOther         Deed = "other" // 认不出的工具，不说名字
 )
 
 // Held 是一步没照平常做下来的缘故。
@@ -122,6 +124,8 @@ var deeds = map[Deed]phrases{
 	DeedComputer:      {locales.StepComputer, locales.StepComputerNow, locales.StepComputerDid, nil},
 	DeedCheck:         {locales.StepCheck, locales.StepCheckNow, locales.StepCheckDid, nil},
 	DeedUse:           {locales.StepUse, locales.StepUseNow, locales.StepUseDid, locales.StepUseFailed},
+	DeedAsk:           {locales.StepAsk, locales.StepAskNow, locales.StepAskDid, nil},
+	DeedOther:         {locales.StepOther, locales.StepOtherNow, locales.StepOtherDid, nil},
 }
 
 // held 是等批准和跳过的说法，它们说在原来那件事前面。

@@ -63,7 +63,7 @@ func doing(whaleID int64, s engine.Status, names map[int64]string) string {
 	if why := waiting(whaleID, s.Wait, names); why != "" {
 		return why
 	}
-	return cmp.Or(retrying(s.Retry), deed(s.Doing), kit.List(s.Jobs...))
+	return cmp.Or(retrying(s.Retry), deed(s.Doing), kit.List(s.Jobs...), s.Task)
 }
 
 // newest 是列表里最新的那一行。是谁说的话就用原话，不是的由这里写成句子。

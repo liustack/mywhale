@@ -171,8 +171,8 @@ func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 		{engine.Outcome{Phase: task.Failed, Summary: "no"}, chat.NoticeError, "「T」没做成：no｜", "“T” didn’t work out: no｜"},
 		{engine.Outcome{Phase: task.Failed}, chat.NoticeError, "「T」没做成：没有说结果｜", "“T” didn’t work out: It didn’t say how it went｜"},
 		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It was stopped before it started"},
-		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"ls"}}}, chat.NoticeError,
-			"「T」没做完：网络断了｜在这之前：ls", "“T”: Not finished: no internet connection｜Before that: ls"},
+		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"bash: ls"}}}, chat.NoticeError,
+			"「T」没做完：网络断了｜在这之前：运行 ls", "“T”: Not finished: no internet connection｜Before that: Run ls"},
 	} {
 		c.o.Title = "T"
 		both(t, string(c.o.Phase), func() string {

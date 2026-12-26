@@ -306,8 +306,11 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			}
 			break
 		}
-		_, name := deedOf(a.Tool, "", nil)
-		r.Title = locales.ApprovalTool(cmp.Or(name, a.Tool))
+		// 卡片等着你拍板，认不出的照原名写出来，才知道批的是什么。
+		r.Title = locales.ApprovalTool(a.Tool)
+		if do, ok := verbOf(a.Tool); ok {
+			r.Title = do.Word()
+		}
 	}
 	if !whole {
 		r.Raw = ""
