@@ -53,12 +53,13 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 		return Result{}, ErrNotYours
 	}
 	m := Memory{
-		WhaleID: d.WhaleID, Kind: d.Kind, Content: d.Content, Importance: d.Importance,
-		Origin: Inferred, MessageID: e.MessageID, Resident: d.Resident,
+		WhaleID: d.WhaleID, Kind: d.Kind, Content: d.Content, Aliases: aliasText(d.Aliases),
+		Importance: d.Importance, Origin: Inferred, MessageID: e.MessageID, Resident: d.Resident,
 	}
 	switch {
 	case e.ExternalSeen:
-		m.Origin = External
+		// Outside content must not plant ways to find a memory either.
+		m.Origin, m.Aliases = External, ""
 	case strings.TrimSpace(d.Quote) != "":
 		// Looked up before the transaction: the finder reads the same database.
 		id, ok, err := e.Quotes.FindUserQuote(ctx, e.Speaker, d.Quote)
@@ -118,6 +119,19 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// aliasText folds the ways to refer to a memory into the text of its column,
+// one to a line, dropping blank ones. Lines, not spaces, so that a phrase of
+// one is not found across two.
+func aliasText(aliases []string) string {
+	kept := make([]string, 0, len(aliases))
+	for _, a := range aliases {
+		if a = strings.TrimSpace(a); a != "" {
+			kept = append(kept, a)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
 
 // stronger says whether m says more than old, which has the same words. A guess
@@ -230,7 +244,7 @@ type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-const columns = `id, whale_id, kind, content, origin, message_id, quote, resident,
+const columns = `id, whale_id, kind, content, aliases, origin, message_id, quote, resident,
 	confirmed, importance, created_at, updated_at, superseded_by, deleted_at`
 
 // active is the condition of a memory that is neither deleted nor replaced.
@@ -246,7 +260,7 @@ func list(ctx context.Context, q querier, tail string, args ...any) ([]Memory, e
 	for rows.Next() {
 		var m Memory
 		var created, updated, deleted int64
-		if err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Content, &m.Origin, &m.MessageID,
+		if err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Content, &m.Aliases, &m.Origin, &m.MessageID,
 			&m.Quote, &m.Resident, &m.Confirmed, &m.Importance, &created, &updated,
 			&m.SupersededBy, &deleted); err != nil {
 			return nil, err
@@ -396,10 +410,10 @@ func (t *txn) add(m Memory, replaces ...int64) (Memory, error) {
 	}
 	m.CreatedAt, m.UpdatedAt = t.now, t.now
 	err := t.tx.QueryRowContext(t.ctx, `INSERT INTO memories
-		(whale_id, kind, content, origin, message_id, quote, resident, confirmed,
+		(whale_id, kind, content, aliases, origin, message_id, quote, resident, confirmed,
 		 importance, created_at, updated_at, superseded_by, deleted_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) RETURNING id`,
-		m.WhaleID, m.Kind, m.Content, m.Origin, m.MessageID, m.Quote, m.Resident,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) RETURNING id`,
+		m.WhaleID, m.Kind, m.Content, m.Aliases, m.Origin, m.MessageID, m.Quote, m.Resident,
 		m.Confirmed, m.Importance, millis(m.CreatedAt), millis(m.UpdatedAt)).Scan(&m.ID)
 	if err != nil {
 		return m, err
@@ -430,10 +444,10 @@ func (t *txn) save(op string, old, m Memory) error {
 	if err := t.touch(m.WhaleID); err != nil {
 		return err
 	}
-	_, err := t.tx.ExecContext(t.ctx, `UPDATE memories SET kind = ?, content = ?, resident = ?,
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE memories SET kind = ?, content = ?, aliases = ?, resident = ?,
 		confirmed = ?, importance = ?, updated_at = ?, superseded_by = ?, deleted_at = ?
 		WHERE id = ?`,
-		m.Kind, m.Content, m.Resident, m.Confirmed, m.Importance, millis(m.UpdatedAt),
+		m.Kind, m.Content, m.Aliases, m.Resident, m.Confirmed, m.Importance, millis(m.UpdatedAt),
 		m.SupersededBy, millis(m.DeletedAt), m.ID)
 	if err != nil {
 		return err

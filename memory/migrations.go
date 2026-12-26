@@ -1,6 +1,10 @@
 package memory
 
-import "github.com/liustack/mywhale/db"
+import (
+	"fmt"
+
+	"github.com/liustack/mywhale/db"
+)
 
 // Migrations make the tables of this package.
 var Migrations = []db.Migration{
@@ -89,4 +93,33 @@ var Migrations = []db.Migration{
 	}},
 	// The index again, so that decide finds decided too.
 	{ID: "memory/0008-search-stem", Stmts: db.Index("memories_fts", "content", "memories")},
+	// A memory keeps, besides its text, the other ways the user may refer to
+	// what it is about (aliases), so that a search in words the memory does not
+	// use finds it all the same. The index covers both columns. The empty
+	// embedding columns of 0001, left from when vectors were still an option, go
+	// now. The triggers are made again for the second column, the one that
+	// updates on a change of either.
+	{ID: "memory/0009-aliases", Stmts: []string{
+		`DROP TRIGGER memories_fts_insert`,
+		`DROP TRIGGER memories_fts_delete`,
+		`DROP TRIGGER memories_fts_update`,
+		`DROP TABLE memories_fts`,
+		`ALTER TABLE memories ADD COLUMN aliases TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE memories DROP COLUMN embedding`,
+		`ALTER TABLE memories DROP COLUMN embedding_dim`,
+		`ALTER TABLE memories DROP COLUMN embedding_model`,
+		fmt.Sprintf(`CREATE VIRTUAL TABLE memories_fts USING fts5(content, aliases,
+			content='memories', content_rowid='id', tokenize='%s')`, db.Tokenizer),
+		`CREATE TRIGGER memories_fts_insert AFTER INSERT ON memories BEGIN
+			INSERT INTO memories_fts(rowid, content, aliases) VALUES (new.id, new.content, new.aliases);
+		END`,
+		`CREATE TRIGGER memories_fts_delete AFTER DELETE ON memories BEGIN
+			INSERT INTO memories_fts(memories_fts, rowid, content, aliases) VALUES ('delete', old.id, old.content, old.aliases);
+		END`,
+		`CREATE TRIGGER memories_fts_update AFTER UPDATE OF content, aliases ON memories BEGIN
+			INSERT INTO memories_fts(memories_fts, rowid, content, aliases) VALUES ('delete', old.id, old.content, old.aliases);
+			INSERT INTO memories_fts(rowid, content, aliases) VALUES (new.id, new.content, new.aliases);
+		END`,
+		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
+	}},
 }
