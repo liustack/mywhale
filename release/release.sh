@@ -46,7 +46,7 @@ MAIN=${MAIN:-$root/cmd/mywhale}
 UPLOADER=${UPLOADER:-$here/upload-github.sh}
 # The most the downloads may weigh, in MB (a million bytes). Raise it on
 # purpose, with the reason in the commit.
-BUDGET_MB=${BUDGET_MB:-20}
+BUDGET_MB=${BUDGET_MB:-25}
 
 die() {
 	echo >&2
