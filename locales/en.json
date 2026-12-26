@@ -3637,6 +3637,13 @@
   "@handoffBack": {
     "description": "After the name of the other whale."
   },
+  "handoffLead": "{lead}:",
+  "@handoffLead": {
+    "description": "The last words before what was passed on, a whale's name or the word after it, so the name does not run into the text.",
+    "placeholders": {
+      "lead": {"type": "String"}
+    }
+  },
   "handoffLabel": "{from} to {to}: {text}",
   "@handoffLabel": {
     "description": "VoiceOver reads this.",

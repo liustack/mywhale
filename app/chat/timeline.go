@@ -490,9 +490,11 @@ func (v *Stage) handoff(here int64, h Handover) {
 			ui.Text(before).Style(quiet, s.Shrink(0))
 		}
 		whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
-		ui.Text(other.Name).Style(quiet, s.Shrink(0))
-		if after != "" {
-			ui.Text(after).Style(quiet, s.Shrink(0))
+		if after == "" {
+			ui.Text(locales.HandoffLead(other.Name)).Style(quiet, s.Shrink(0))
+		} else {
+			ui.Text(other.Name).Style(quiet, s.Shrink(0))
+			ui.Text(locales.HandoffLead(after)).Style(quiet, s.Shrink(0))
 		}
 		ui.Text(h.What).Style(quiet, theme.OneLine)
 		kit.Arrow()
