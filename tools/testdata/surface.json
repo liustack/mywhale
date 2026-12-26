@@ -1,5 +1,5 @@
 {
-  "fingerprint": "f785c05e838805e9b1b5f3412e1f407305dee95fe5aea8e50caae83eac9e46a0",
+  "fingerprint": "3a0ff150801bdf0034c01fcfdce6260cde3caf83f5e2e767b957c0e9a431c426",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -535,7 +535,7 @@
         "additionalProperties": false,
         "properties": {
           "done_when": {
-            "description": "Only if you can name something concrete: what shows it is done, or for keep that it holds. Which file, which command, what the user will see, in the language the user writes in. If you cannot say, leave it out. Never make one up.",
+            "description": "Only if you can name something concrete: what shows it is done, or for keep that it holds. Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.",
             "maxLength": 300,
             "type": "string"
           },

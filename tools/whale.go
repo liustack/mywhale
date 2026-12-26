@@ -102,7 +102,8 @@ func (s *Server) addWhaleTools() {
 				"user_says: it ends when the user says it is done, such as a trip that is planned. "+
 				"keep: it has no end, something is to stay true, such as accounts that add up every month.", DutyKinds),
 			"done_when": str("Only if you can name something concrete: what shows it is done, or for keep that it holds. "+
-				"Which file, which command, what the user will see, in the language the user writes in. If you cannot say, leave it out. Never make one up.", MaxDoneWhen),
+				"Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. "+
+				"If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.", MaxDoneWhen),
 			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages.",
 				MaxQuote),
 			"task_id": taskArg(),
