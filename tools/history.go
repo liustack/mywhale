@@ -151,12 +151,17 @@ func (s *Server) head(m Message, f Fit) string {
 const (
 	otherForm = "[other word form]"
 	someWords = "[some words]"
+	// A memory found by one of the other ways of saying it the whale saved,
+	// not by the memory's own words.
+	byOtherName = "[other name]"
 )
 
 func resultNumber(id int64, f Fit) string {
 	switch f {
 	case OtherForm:
 		return fmt.Sprintf("#%d %s", id, otherForm)
+	case ByAlias:
+		return fmt.Sprintf("#%d %s", id, byOtherName)
 	case SomeWords:
 		return fmt.Sprintf("#%d %s", id, someWords)
 	}

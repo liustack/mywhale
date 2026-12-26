@@ -131,6 +131,21 @@ func (c *check) text(name string, v *string, max int, required bool) {
 	}
 }
 
+// strings checks a list of short texts: how many there are, and the length of
+// each in characters. Blanks are dropped downstream, so they do not fail here.
+func (c *check) strings(name string, v []string, max, maxEach int) {
+	if len(v) > max {
+		c.fail("%s has %d items, the most is %d.", name, len(v), max)
+		return
+	}
+	for _, s := range v {
+		if n := utf8.RuneCountInString(strings.TrimSpace(s)); n > maxEach {
+			c.fail("each of %s is too long: %d characters, the limit is %d.", name, n, maxEach)
+			return
+		}
+	}
+}
+
 func (c *check) oneOf(name, v string, allowed []string) {
 	switch {
 	case v == "":

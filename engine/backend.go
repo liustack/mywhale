@@ -29,15 +29,17 @@ func (b backend) SearchMemory(ctx context.Context, c tools.Caller, q tools.Memor
 	}
 	out := make([]tools.FoundMemory, len(hits))
 	for i, h := range hits {
-		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.OtherForm)}
+		out[i] = tools.FoundMemory{Memory: toolMemory(h.Memory), Fit: fit(h.Match, h.OtherForm, h.ByAlias)}
 	}
 	return out, nil
 }
 
-func fit(m search.Match, otherForm bool) tools.Fit {
+func fit(m search.Match, otherForm, byAlias bool) tools.Fit {
 	switch {
 	case m != search.Phrase && m != search.All:
 		return tools.SomeWords
+	case byAlias:
+		return tools.ByAlias
 	case otherForm:
 		return tools.OtherForm
 	}
@@ -60,7 +62,7 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 		b.e.log(fmt.Errorf("engine: whale %d: memories close to a new one: %w", c.WhaleID, err))
 	}
 	res, err := b.store(ev).Write(ctx, memory.Draft{
-		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Quote: d.Quote,
+		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Aliases: d.Aliases, Quote: d.Quote,
 		Resident:    d.Resident != nil && *d.Resident,
 		NotResident: d.Resident != nil && !*d.Resident,
 		Importance:  d.Importance, Replaces: d.Replaces,
@@ -262,7 +264,7 @@ func join(all []tools.Passage, p tools.Passage) []tools.Passage {
 
 // hitLine is a result of a search, with the part that matches of a long one.
 func hitLine(h whale.SearchResult) tools.Line {
-	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: fit(h.Match, h.OtherForm)}
+	l := tools.Line{Message: toolMessage(h.Message), Hit: true, Fit: fit(h.Match, h.OtherForm, false)}
 	if utf8.RuneCountInString(h.Message.Body) <= tools.SearchExcerpt {
 		return l
 	}

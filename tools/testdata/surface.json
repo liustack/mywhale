@@ -1,5 +1,5 @@
 {
-  "fingerprint": "aeb1dda3f9662f790096d44d366c0c7b88dc39785e3cb07761fc05de2bbd8e34",
+  "fingerprint": "be79af18511f0ec1e82abd45be7604e67f7981073b4ca35b615eacf7d88e5979",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -112,7 +112,7 @@
     },
     {
       "name": "memory_search",
-      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. A result marked [some words] does not have all your words and may be about something else, one marked [other word form] has one of them only in another form: decided for decide, but also io for iOS. Resident memories are already in your context with their numbers, no need to search for those. For the exact words of past conversations use history_search instead.",
+      "description": "Search your own long term memory and the user's profile (facts about the user that every whale shares). Use it before asking the user something they may have told you already, and to find the number of a memory you want to change. A result marked [some words] does not have all your words and may be about something else, one marked [other word form] has one of them only in another form: decided for decide, but also io for iOS. One marked [other name] was found by one of the other ways of saying it you saved when you wrote the memory, not by the memory's own words. Resident memories are already in your context with their numbers, no need to search for those. For the exact words of past conversations use history_search instead.",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -179,6 +179,15 @@
           "about_user": {
             "description": "true if it is about the user themselves (who they are, preferences that hold everywhere). It goes into the profile all whales share.",
             "type": "boolean"
+          },
+          "aliases": {
+            "description": "Other ways the user may refer to what this is about when they ask again later, each a few keywords, in the user's language. Give them when the user used one wording but is likely to ask in different words another time: a nickname or name for someone or a project, a synonym, a topic said more than one way. They are only used to find the memory, never shown. Leave it out when the statement already has the words the user would search by. Up to 5.",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "content": {
             "description": "The statement, in the user's language.",

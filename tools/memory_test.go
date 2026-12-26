@@ -12,11 +12,12 @@ func TestMemorySearch(t *testing.T) {
 	s := e.session(1)
 	report := tools.Memory{ID: 12, Kind: "agreement", Content: "Weekly report\nin Chinese", Origin: "user", Resident: true, Updated: friday}
 	works := tools.Memory{ID: 9, Kind: "fact", Content: "Works in Shanghai", Profile: true, Origin: "inferred", Updated: friday}
-	e.fake.memories = []tools.FoundMemory{{Memory: report}, {Memory: works, Fit: tools.OtherForm}, {Memory: works, Fit: tools.SomeWords}}
+	e.fake.memories = []tools.FoundMemory{{Memory: report}, {Memory: works, Fit: tools.OtherForm}, {Memory: works, Fit: tools.ByAlias}, {Memory: works, Fit: tools.SomeWords}}
 	e.ok(s, "memory_search", args{"query": " report "},
 		"SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "report", Limit: tools.DefaultResults},
 		"#12 agreement, said by the user, resident, Fri 2026-12-25: Weekly report in Chinese\n"+
 			"#9 [other word form] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai\n"+
+			"#9 [other name] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai\n"+
 			"#9 [some words] fact, your inference, about the user, Fri 2026-12-25: Works in Shanghai")
 	e.fake.memories = []tools.FoundMemory{{Memory: works, Fit: tools.SomeWords}}
 	e.ok(s, "memory_search", args{"query": "x"},
@@ -56,6 +57,9 @@ func TestMemoryWrite(t *testing.T) {
 	e.ok(s, "memory_write", args{"kind": "fact", "content": "x"},
 		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x"},
 		"Saved #14: fact, said by the user, resident, about the user.")
+	e.ok(s, "memory_write", args{"kind": "fact", "content": "叫我老板", "aliases": []string{"称呼", " 怎么叫我 "}},
+		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "叫我老板", Aliases: []string{"称呼", " 怎么叫我 "}},
+		"Saved #14: fact, said by the user, resident, about the user.")
 	e.fake.written.Replaced = []int64{3, 9}
 	e.ok(s, "memory_write", args{"kind": "fact", "content": "x", "resident": false},
 		"WriteMemory", tools.Caller{WhaleID: 1}, tools.MemoryDraft{Kind: "fact", Content: "x", Resident: ptr(false)},
@@ -86,6 +90,9 @@ func TestMemoryWrite(t *testing.T) {
 		bad{"memory_write", args{"kind": "fact"}, "content is required"},
 		bad{"memory_write", args{"kind": "fact", "content": long}, "content is too long"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "quote": long}, "quote is too long"},
+		bad{"memory_write", args{"kind": "fact", "content": "x", "aliases": []string{"a", "b", "c", "d", "e", "f"}}, "aliases has 6 items, the most is 5"},
+		bad{"memory_write", args{"kind": "fact", "content": "x", "aliases": []string{strings.Repeat("称", tools.MaxAlias+1)}}, "each of aliases is too long"},
+		bad{"memory_write", args{"kind": "fact", "content": "x", "aliases": "称呼"}, "aliases has the wrong type"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "importance": 6}, "importance must be between"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "replaces": -1}, "replaces must be"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "task_id": -1}, "task_id must be"},
