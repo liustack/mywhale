@@ -6,8 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/harness"
@@ -20,7 +18,7 @@ const model = "deepseek-flash"
 
 // newDsh 是真的 dsh。它的东西放在鲸鱼干活的文件夹里：用户发来的文件由它存，存在哪它会
 // 告诉模型。只有登录用 DeepSeek Harness 的那一份，这里只交出路径，不打开。
-func newDsh(home string) (func(work folder) engine.Harness, error) {
+func newDsh(home string, ready func()) (func(work folder) engine.Harness, error) {
 	login := filepath.Join(home, ".dsh", ".credentials.yaml")
 	// dsh 换掉登录文件时是改名顶替，指着链接的话会把链接换成另一份，所以要给真的那个。
 	if real, err := filepath.EvalSymlinks(login); err == nil {
@@ -32,7 +30,10 @@ func newDsh(home string) (func(work folder) engine.Harness, error) {
 		tellWork(work)
 		return harness.New(harness.Config{
 			Dir: work.dsh(), CredentialsFile: login, Model: model,
-			Launcher: finding{dsh.Exec{}, func() []string { return findDsh(appFolders(home)) }},
+			Launcher: finding{dsh.Exec{}, func() []string {
+				ready() // PATH 还没读完就等一下
+				return findDsh(appFolders(home))
+			}},
 		})
 	}, nil
 }
@@ -70,16 +71,4 @@ func findDsh(apps []string) []string {
 		}
 	}
 	return nil
-}
-
-// widerPath 补上常见的装命令的文件夹。从访达打开的应用只有系统自带的那几个，
-// 找不到 dsh，鲸鱼也用不了 Homebrew 装的命令。
-func widerPath(path string) string {
-	dirs := filepath.SplitList(path)
-	for _, d := range []string{"/opt/homebrew/bin", "/usr/local/bin"} {
-		if !slices.Contains(dirs, d) {
-			dirs = append(dirs, d)
-		}
-	}
-	return strings.Join(dirs, string(filepath.ListSeparator))
 }
