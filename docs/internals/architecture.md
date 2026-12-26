@@ -475,13 +475,17 @@ stateDiagram-v2
 
 **怎么看一个。** 开窗，载入，等 0.7 秒，确认画过一帧，截图。截出来是空的就再等，最多两次，每次半秒。平常不到一秒。给鲸鱼的图宽 1280 像素，不超过 750 KB（转成文字传过去不到 1 MB），超了先压再缩（`page.Fit`）。卡片用的小图宽 640，和对话里文件画面的像素一样。
 
-**同时只开一页。** 排队在 `Viewer.Look` 里。前一页的窗口关了、卡死的进程杀了，才轮到下一页。
+**同时只开一页，用户打开的也算在内。** 排队在 `page/view/turns.go`，只有一个名额。用户点开一页时，正在看的那一次让位：它的进程当场杀掉，回头排队从头再看。用户开着多久，检查就等多久。等过了 30 秒就算没看成，引擎记下是哪几个，用户一关掉，`Engine.LookAtMissed` 把它们补看一遍。所以内存里最多一个网页进程。
+
+**给用户打开的那一页。** `Viewer.Run` 把网页放进主窗口里，画出两帧才算画出来，之后每秒问它一句还在不在，2 秒不答算卡死。`Close` 直接杀进程，不等网页点头。建网页视图的函数只有 `enter` 一个，检查和查看页都从它走，所以不会有一处松一点，`TestOneWayIn` 守着。界面这一半在 `app/pages`：盖在对话上的那一层、长出来缩回去、栏上那一行字。它不认识 `page/view`，在 `cmd/mywhale/desk.go` 接上。
+
+**用户看见了，结论怎么补。** 之前没看成的那一版，用户在查看页里看到它画出来了，关掉以后应用自己再看一次（`LookAgain`）。用户看见了不等于没毛病，所以结论还是照原来那套判。等关掉再看，是因为名额只有一个。
 
 **线程怎么等。** 开窗、截图都要主线程办，办的时候阻塞。所以每次看都在自己的协程里做，调用方带着期限等它。期限到了、应用开始退出了，调用方立刻带着「没看成」走，那个协程留在后面收拾。引擎的 `Close` 第一件事就是放手（`giveUp`），`house.close` 比它更早（`quit`），所以退出时谁也不等网页。一次 `present`、`page_check`、`task_finish` 里所有网页合起来最多 30 秒，dsh 等一个工具是 60 秒。
 
 **存在哪。** `page_look` 一头鲸鱼一个文件一行，记着大小和修改时间，对不上就当没有。没看成的不盖掉同一版看成过的。给鲸鱼的大图不存，小图存在这一行里。
 
-**给界面的。** `Engine.PageLook` 拿现在这版的结论和小图。`Engine.LookAgain` 重新看一次、存结论、发 `ArtifactsChanged`。后台任务只因为网页没看成才停在「它说做完了」的，这次看成了、文件从那以后没改过，就升成核对过了，发 `TaskChanged`。
+**给界面的。** `Engine.PageLook` 拿现在这版的结论和小图。看成了就发 `ArtifactsChanged`，卡片自己换上画面。`Engine.LookAgain` 重新看一次、存结论。后台任务只因为网页没看成才停在「它说做完了」的，这次看成了、文件从那以后没改过，就升成核对过了，发 `TaskChanged`。
 
 隔离做了哪几层、各挡什么，见 [decisions.md](decisions.md)。
 
@@ -667,6 +671,7 @@ DeepSeek Harness 不告诉我们一条命令有多危险，所以我们自己认
 | 后台任务 | `engine/work.go` `engine/tasks.go`，证据怎么核对在 `task` |
 | 定时 | `engine/schedule.go` `engine/routines.go`，哪一刻该跑在 `routine`。连着没做成的停用和再启用在 `engine/giveup.go` |
 | 打开网页看一眼 | `page/view` 开窗和隔离，`page` 判结论和存，`engine/pages.go` 查范围、接到三处 |
+| 网页的查看页 | `app/pages` 画，网页在 `page/view/live.go` 里跑，谁先谁后在 `page/view/turns.go`。卡片上的画面和从哪儿点开的在 `app/files/page.go` |
 | 把文件移到废纸篓 | `engine/trash.go` 查这头鲸鱼能不能动它、核对真的移走了、记下原来在哪。移的那一下是系统做的，在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
