@@ -58,7 +58,7 @@ func TestGood(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := look(t, path)
-	if !reflect.DeepEqual(l.Verdict, page.Verdict{State: page.Good}) {
+	if !reflect.DeepEqual(l.Verdict, page.Verdict{State: page.Good, Beside: true}) {
 		t.Fatalf("%+v", l.Verdict)
 	}
 	if w, h := size(t, l.Picture); w != page.Width || h != page.Height || len(l.Picture) > page.MaxPicture {
@@ -132,7 +132,7 @@ func TestOutOfTheFolder(t *testing.T) {
 	if err := os.Symlink(secret, filepath.Join(filepath.Dir(path), "out.js")); err != nil {
 		t.Fatal(err)
 	}
-	if v := look(t, path).Verdict; !reflect.DeepEqual(v, page.Verdict{State: page.Faulty, Missing: []string{"out.js"}}) {
+	if v := look(t, path).Verdict; !reflect.DeepEqual(v, page.Verdict{State: page.Faulty, Missing: []string{"out.js"}, Beside: true}) {
 		t.Errorf("%+v", v)
 	}
 }

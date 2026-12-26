@@ -123,6 +123,9 @@ func (s *visit) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
+	s.mu.Lock()
+	s.found.Beside()
+	s.mu.Unlock()
 	h.Set("Content-Type", contentType(name))
 	http.ServeContent(w, r, "", time.Time{}, f)
 }

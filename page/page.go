@@ -53,6 +53,9 @@ type Verdict struct {
 	// Blank says that both pictures were of one colour. It may be meant, so it is
 	// told and does not make a page Faulty.
 	Blank bool `json:"blank,omitempty"`
+	// Beside says that it got files that lie next to it. When one of those changes,
+	// the page does and its file does not.
+	Beside bool `json:"beside,omitempty"`
 }
 
 // Look is a look at one version of a file.
@@ -96,6 +99,9 @@ func (f *Findings) Error(e Error) {
 }
 
 func (f *Findings) Network(what string) { f.v.Network = found(f.v.Network, what) }
+
+// Beside notes that the page got a file that lies next to it.
+func (f *Findings) Beside() { f.v.Beside = true }
 
 func (f *Findings) Missing(file string) { f.v.Missing = found(f.v.Missing, file) }
 
