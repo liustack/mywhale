@@ -16,7 +16,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// How well a whale finds again what was said. It has 3000 messages and 200
+// How well a whale finds again what was said. It has 3000 messages and 240
 // memories, and is asked the questions of testdata/recall_questions.json, each
 // in a turn of its own, as the user would. What counts is whether the text the
 // tool gives back has the answer in it.
@@ -24,10 +24,10 @@ import (
 // The search words are part of the questions and were written from those alone.
 // Never fit them to what is in recall_talk.json, or to what the search does.
 //
-// How many are right, of 15 or for the exact ones of 21, within the first 3
-// results and within the 8 a search gives when nothing else is asked for, how
-// many characters those 8 come to on average, and how often only what the user
-// has changed their mind about was found:
+// How many are right, of 15 or for the exact ones of 21 (other words of 19 from
+// aliases on), within the first 3 results and within the 8 a search gives when
+// nothing else is asked for, how many characters those 8 come to on average,
+// and how often only what the user has changed their mind about was found:
 //
 //	                    same   other  next   changed by     exact  buried inflec never  long
 //	                    words  words  to it         date                  ted    said        stale
@@ -39,6 +39,17 @@ import (
 //	other forms found   15/15   0/4   12/12   4/9    3/4   21/21   3/3   14/14  15/15  1332     6
 //	one long one lifted 15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1345     6
 //	other forms marked  15/15   0/4   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1350     6
+//	aliases             15/15   3/7   12/12   4/9    3/4   21/21  10/10  14/14  15/15  1335     6
+//
+// A memory has the aliases a whale would give it when it saves it, written from
+// the memory alone, and a third of the others have some too, of what other
+// questions are about. Aliases reach memories only: of the 19 other words, the
+// 11 asked of what was said stay out of reach. Without the aliases the same 19
+// get 0/3. What an alias finds comes after what has the words itself: three
+// memories next to the one about closing time have them in aliases only, and
+// put first, that one falls out of the first 3. A word in an alias counting as
+// much as one in the text (Weights 1, 1) got 4.6/7.4 on average of 8 seeds
+// against 3.5/6.9, and the same for everything else.
 //
 // Other forms of a word come after the word as it was typed (db.Level).
 // Without that settings.json comes before what has the word setting itself, and
@@ -60,7 +71,7 @@ import (
 // only ever goes up. One less can be chance, two less fails. Words that were said
 // as they are searched have to be found every time.
 var recallFloor = map[string][2]int{
-	"same words": {15, 15}, "other words": {0, 4}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
+	"same words": {15, 15}, "other words": {3, 7}, "next to it": {12, 12}, changed: {4, 9}, byDate: {3, 4},
 	"exact": {21, 21}, "buried": {10, 10}, "inflected": {14, 14}, neverSaid: {15, 15},
 }
 
@@ -75,16 +86,23 @@ type recallPlant struct {
 	On     string   // the day it was said, any for none
 	Said   []string // one after the other, each with who said it in front
 	Memory string   // the kind, when it is a memory and no message
-	Buried bool     // in the middle of a long paste
-	Want   string   // the answer, word for word
-	Later  []string // said some time after, when the user thought again
-	Stale  string   // what held until then
+	// Aliases of a memory, as a whale would give them when it saves it: other
+	// ways to say what it is about, written from it alone.
+	Aliases []string
+	Buried  bool     // in the middle of a long paste
+	Want    string   // the answer, word for word
+	Later   []string // said some time after, when the user thought again
+	Stale   string   // what held until then
 }
 
 type recallMessage struct {
 	who, text string
 	at        time.Time
 }
+
+// recallMemories is how many memories there are, enough for each question of
+// them to share a word with 20 others.
+const recallMemories = 240
 
 const (
 	neverSaid = "never said"
@@ -258,11 +276,18 @@ func recallTalk(seed uint64, questions []recallQuestion, plants []recallPlant) (
 			talk = append(talk, m)
 		}
 	}
-	for n := 0; len(memories) < 200; n++ {
+	for n := 0; len(memories) < recallMemories; n++ {
 		// Words of two questions, so that each is shared by many.
 		i := n % len(asked)
 		j := (i + 1 + n/len(asked)%(len(asked)-1)) % len(asked)
-		memories = append(memories, recallPlant{Memory: "fact", Said: []string{"user: " + about(one(asked[i]), one(asked[j]))}})
+		m := recallPlant{Memory: "fact", Said: []string{"user: " + about(one(asked[i]), one(asked[j]))}}
+		// Some have aliases too, of what other questions are about, so that what
+		// an alias finds is not the answer every time.
+		if n%3 == 0 {
+			k := (j + 1 + n%(len(asked)-2)) % len(asked)
+			m.Aliases = []string{one(asked[k]), one(asked[(k+1)%len(asked)]) + " " + one(asked[(k+2)%len(asked)])}
+		}
+		memories = append(memories, m)
 	}
 	r.Shuffle(len(memories), func(i, j int) { memories[i], memories[j] = memories[j], memories[i] })
 	return talk, memories
@@ -279,7 +304,7 @@ func checkRecall(t *testing.T, questions []recallQuestion, plants []recallPlant,
 	for _, m := range memories {
 		known = append(known, m.Said[0])
 	}
-	if len(said) != 3000 || len(known) != 200 {
+	if len(said) != 3000 || len(known) != recallMemories {
 		t.Errorf("%d messages and %d memories", len(said), len(known))
 	}
 	several := 0
@@ -359,8 +384,8 @@ func plantRecall(w *enginetest.World, whaleID int64, talk []recallMessage, memor
 	for i, m := range memories {
 		_, text, _ := strings.Cut(m.Said[0], ": ")
 		at := talk[i*len(talk)/len(memories)].at.UnixMilli()
-		insert(`INSERT INTO memories (whale_id, kind, content, origin, message_id, quote, resident, confirmed, importance, created_at, updated_at, superseded_by, deleted_at)
-			VALUES (?, ?, ?, 'inferred', 0, '', 0, 0, 3, ?, ?, 0, 0)`, whaleID, m.Memory, text, at, at)
+		insert(`INSERT INTO memories (whale_id, kind, content, aliases, origin, message_id, quote, resident, confirmed, importance, created_at, updated_at, superseded_by, deleted_at)
+			VALUES (?, ?, ?, ?, 'inferred', 0, '', 0, 0, 3, ?, ?, 0, 0)`, whaleID, m.Memory, text, strings.Join(m.Aliases, "\n"), at, at)
 	}
 	w.Must(tx.Commit())
 }

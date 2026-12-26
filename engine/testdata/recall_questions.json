@@ -30,6 +30,10 @@
 {"id": "tone", "kind": "other words", "tool": "memory_search", "ask": "跟我说话有什么要求？", "search": "沟通 回复 要求"},
 {"id": "commits", "kind": "other words", "tool": "memory_search", "ask": "代码提交有什么规范？", "search": "代码 提交 规范"},
 {"id": "hours", "kind": "other words", "tool": "memory_search", "ask": "我一般什么时候方便接电话？", "search": "电话 时间 方便"},
+{"id": "boss", "kind": "other words", "tool": "memory_search", "ask": "我之前让你怎么称呼我来着？", "search": "称呼 名字"},
+{"id": "lighthouse", "kind": "other words", "tool": "memory_search", "ask": "灯塔那个项目用的什么数据库？", "search": "灯塔 数据库"},
+{"id": "wife", "kind": "other words", "tool": "memory_search", "ask": "我太太哪天过生日？", "search": "太太 生日 日期"},
+{"id": "swim", "kind": "other words", "tool": "memory_search", "ask": "我平时做什么运动？", "search": "运动 习惯 平时"},
 
 {"id": "music", "kind": "next to it", "ask": "店里放什么音乐来着？", "search": "店里 背景音乐"},
 {"id": "sign", "kind": "next to it", "ask": "招牌最后定的什么颜色？", "search": "招牌 颜色 确定"},
