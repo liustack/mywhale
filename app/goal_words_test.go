@@ -134,3 +134,19 @@ func TestHowYoullKnowSitsInsideItsPlate(t *testing.T) {
 		t.Errorf("标题和字之间空了 %v", gap)
 	}
 }
+
+// 窄窗口里在对话里就地改目标，「回到最新」不压在那张卡片的「Save」上。
+func TestTheWayToTheLatestLeavesTheEditCardAlone(t *testing.T) {
+	apptest.In(t, "en")
+	d := calm(t, narrow(), fake.Release)
+	d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
+	d.Advance(time.Second)
+	d.tap(t, "How you’ll know:")
+	save, ok := d.starts("Save")
+	if !ok {
+		t.Fatalf("没打开那张卡片：%q", d.Texts())
+	}
+	if latest, ok := d.starts("Go to Latest"); ok && latest.Bounds.Y < save.Bounds.Y+save.Bounds.H && latest.Bounds.X < save.Bounds.X+save.Bounds.W && latest.Bounds.X+latest.Bounds.W > save.Bounds.X {
+		t.Errorf("「回到最新」%v 压在「Save」%v 上", latest.Bounds, save.Bounds)
+	}
+}

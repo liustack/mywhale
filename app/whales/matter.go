@@ -114,9 +114,10 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 				ui.Column().Style(column).Role(ui.RoleStatus).Children(func() { kit.Plainly(top); said() })
 			case at[1]:
 				a.f.card()
-				// 小窗口里它会长到输入框底下去，跟着它长，露全。底下多露一截，它是最后一条时就到了底，
-				// 「回到最新」不会压在「存储」上。
-				ui.Watch(box.Size().Get, func(z, _ ui.Size) { box.Reveal(ui.Rect{W: z.Width, H: z.Height + theme.LG}) })
+				// 小窗口里它会长到输入框底下去，跟着它长。要露的是它的底边和底下那一截：这样它是最后
+				// 一条时就到了底，「回到最新」不会压在「存储」上。整张连底下那一截一起露的话，窗口矮得
+				// 只差这一截装不下时，停下的地方是顶对齐，离底还差着。
+				ui.Watch(box.Size().Get, func(z, _ ui.Size) { box.Reveal(ui.Rect{Y: z.Height, W: z.Width, H: theme.LG}) })
 			default:
 				ui.ButtonBase().Label(func() string { return kit.Say(top(), under(), locales.CommonEdit()) }).OnClick(func() {
 					still()
