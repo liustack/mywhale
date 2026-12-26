@@ -17,6 +17,7 @@
 //	pinch:<x>,<y>,<by>  two fingers pinching over a point, growing it by times by
 //	rawswipe:…, rawpinch:…   the same, handed to the window past the app's monitors
 //	dblat:<x>,<y>       a double click at a point
+//	move:<x>,<y>        the pointer moving to a point
 //	pdf                 how far the PDF that shows is scrolled and zoomed, into the results
 //	wait:<seconds>      a while
 //	shot:<name>         a picture of the window alone, <name>.png
@@ -237,6 +238,9 @@ func (ck *check) run(steps []string) {
 			n := nums()
 			ck.click(n[0], n[1], 1)
 			ck.click(n[0], n[1], 2)
+		case "move":
+			n := nums()
+			ck.move(n[0], n[1])
 		case "key":
 			n := nums()
 			ck.press(uint16(n[0]))
@@ -371,18 +375,21 @@ func (ck *check) dumpAX(name string) {
 	}
 }
 
-// clickOn clicks the file named name where the window draws it: the last
-// element of that name, the panel of files being at the right.
+// clickOn clicks what is named name where the window draws it: the element
+// of just that name, or the one whose name has it, the rightmost, the
+// panel of files being at the right.
 func (ck *check) clickOn(name string) {
 	ck.tree()
 	time.Sleep(500 * time.Millisecond)
 	var at *node
+	exact := false // an element named just so goes before one whose name has it
 	for _, n := range ck.tree() {
-		if strings.Contains(n.label, name) && n.frame.W > 0 && n.frame.H > 0 {
-			n := n
-			if at == nil || n.frame.X > at.frame.X {
-				at = &n
-			}
+		if !strings.Contains(n.label, name) || n.frame.W <= 0 || n.frame.H <= 0 {
+			continue
+		}
+		n, is := n, n.label == name
+		if at == nil || is && !exact || is == exact && n.frame.X > at.frame.X {
+			at, exact = &n, is
 		}
 	}
 	if at == nil {
@@ -408,6 +415,11 @@ func (ck *check) click(x, y float64, clicks int) {
 			ck.say("nothing under %.0f,%.0f", x, y)
 			return
 		}
+		chain := []string{}
+		for r := hit; r != 0 && len(chain) < 6; r = r.Send(sel("nextResponder")) {
+			chain = append(chain, text(r.Send(sel("className"))))
+		}
+		ck.say("click %.0f,%.0f over %s", x, y, strings.Join(chain, " < "))
 		for _, t := range []struct {
 			kind uint
 			do   string
@@ -416,6 +428,18 @@ func (ck *check) click(x, y float64, clicks int) {
 				t.kind, loc, 0, uptime(), n, 0, 0, clicks, 1)
 			hit.Send(sel(t.do), ev)
 		}
+	})
+}
+
+// move is the pointer moving to a point of the window, as the window hands
+// it to its content.
+func (ck *check) move(x, y float64) {
+	onMain(func() {
+		win := ck.nswin()
+		content := objc.Send[rect](win.Send(sel("contentView")), sel("frame"))
+		ev := mouseEvent(class("NSEvent"), sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+			5, point{x, content.H - y}, 0, uptime(), objc.Send[int](win, sel("windowNumber")), 0, 0, 0, 0)
+		ck.surface().Send(sel("mouseMoved:"), ev)
 	})
 }
 
