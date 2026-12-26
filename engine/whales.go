@@ -402,7 +402,9 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 }
 
 // UpdateWhale changes a whale for the user. It hears of a new name or duty with
-// the next message, in the session it has.
+// the next message, in the session it has. A new permission is in force at once
+// for a whale at rest, and otherwise when its turn is over. What it has asked the
+// user before then stays with them.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
 		if err := e.checkFolders(*u.Folders); err != nil {
@@ -412,7 +414,15 @@ func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error
 	if err := e.whales.UpdateWhale(ctx, id, u); err != nil {
 		return err
 	}
-	return e.whalesChanged(ctx)
+	err := e.whalesChanged(ctx)
+	if u.Permission != nil {
+		for _, c := range e.everyone() {
+			if c.whale == id {
+				c.post(c.next)
+			}
+		}
+	}
+	return err
 }
 
 // SetPrimary makes another whale the primary one.

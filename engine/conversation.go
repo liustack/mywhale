@@ -41,6 +41,8 @@ type conversation struct {
 	attached int      // the process (pass.gen) that has the session open
 	shut     int      // the last one that would not
 
+	permission Permission // what the open session may do, see givePermission
+
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none
 	sending  *outgoing // the message in that call, if it is one
@@ -205,9 +207,12 @@ func (c *conversation) next() {
 			folders = append(folders, c.outbox[i].folder)
 		}
 		if c.work != nil {
-			// A task has no session of its own to look after between turns.
+			// A task has no session of its own to look after between turns, unless a
+			// command it left running may have dsh begin one.
 			if len(c.outbox) == 0 {
-				c.rest()
+				if len(c.jobs) == 0 || !c.givePermission() {
+					c.rest()
+				}
 				return
 			}
 			if !c.keepWithin() {
@@ -246,6 +251,9 @@ func (c *conversation) next() {
 			return
 		}
 		c.open()
+		return
+	}
+	if resting && c.givePermission() {
 		return
 	}
 	cause := ""
@@ -353,7 +361,7 @@ func (c *conversation) open() {
 		}, func(err error) {
 			switch {
 			case err == nil:
-				c.attached = p.gen
+				c.attached, c.permission = p.gen, p.preset.Permission
 				c.register(s.SessionID, true)
 			case errors.Is(err, ErrGone):
 				c.gone()
@@ -392,12 +400,13 @@ func (c *conversation) open() {
 			return
 		}
 		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
-		c.attached = p.gen
+		c.attached, c.permission = p.gen, p.preset.Permission
 		c.register(id, false)
 	})
 }
 
-// notOpened gives up on what waits for a session that dsh does not open. Only
+// notOpened gives up on what waits for a session that dsh does not open, or does
+// not give the permission of its whale. Only
 // after several times is the session to blame, and never when dsh does not run
 // the whale at all.
 func (c *conversation) notOpened(err error) {
@@ -520,6 +529,44 @@ func (c *conversation) giveResident() bool {
 			c.residentLate = true
 			c.e.keeper.forgetResident(c.whale)
 			c.e.log(fmt.Errorf("engine: whale %d: resident memories: %w", c.whale, err))
+		}
+	})
+	return true
+}
+
+// givePermission hands dsh what the whale may do now, when the user has changed
+// it since the session was opened. It reports whether that is under way, or came
+// to nothing. No turn begins with an old one. It is called at rest, so a turn goes
+// on as it began, and what waits for the user in it is left to them.
+func (c *conversation) givePermission() bool {
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen {
+		return false
+	}
+	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
+	switch {
+	case err != nil && len(c.outbox) == 0:
+		c.check(err)
+		return false
+	case err != nil:
+		c.broken(err)
+		return true
+	case w.Permission == c.permission, len(c.outbox) == 0 && c.shut == c.pass.gen:
+		return false // once is enough while nobody wants anything of it
+	}
+	id := c.session.SessionID
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+		return c.e.cfg.Harness.SetPermission(ctx, id, w.Permission)
+	}, func(err error) {
+		switch {
+		case err == nil:
+			c.permission = w.Permission
+		case c.stopping != nil: // it was called off
+		case errors.Is(err, ErrGone):
+			c.gone()
+		case errors.Is(err, ErrNoSession):
+			c.endSession(renewLost)
+		default:
+			c.notOpened(fmt.Errorf("permission: %w", err))
 		}
 	})
 	return true

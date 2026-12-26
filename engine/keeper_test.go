@@ -16,6 +16,14 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
+// opens hands a whale a folder, which takes a restart of dsh.
+func opens(w *enginetest.World, id int64) string {
+	w.T.Helper()
+	folder := real(w.T)
+	w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
+	return folder
+}
+
 func TestACrashInTheMiddleOfATurn(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
@@ -278,12 +286,11 @@ func TestATurnOfDshItselfIsNotCutOffByASettingsChange(t *testing.T) {
 		w.Say(id, "嗨")
 		w.Dsh.Begin(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("跑完了") })
 		w.Settle()
-		p := engine.Permission(whale.PermissionReadOnly)
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Permission: &p}))
+		folder := opens(w, id)
 		w.Sleep(5 * time.Minute)
 		lines(t, w, id, "user sent: 嗨", "whale done: ok", "whale done: 跑完了")
-		if starts := w.Dsh.Starts(); starts[len(starts)-1].Presets[0].Permission != p {
-			t.Error("the new permission is not in force")
+		if starts := w.Dsh.Starts(); !slices.Equal(starts[len(starts)-1].Folders, []string{folder}) {
+			t.Error("the folder is not open")
 		}
 	})
 }
@@ -293,11 +300,10 @@ func TestASettingsChangeWhileDshComesUp(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Crash()
 		w.Sleep(1500 * time.Millisecond) // it is coming up
-		p := engine.Permission(whale.PermissionReadOnly)
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Permission: &p}))
+		folder := opens(w, id)
 		w.Sleep(time.Minute)
-		if starts := w.Dsh.Starts(); starts[len(starts)-1].Presets[0].Permission != p {
-			t.Error("the new permission is not in force")
+		if starts := w.Dsh.Starts(); !slices.Equal(starts[len(starts)-1].Folders, []string{folder}) {
+			t.Error("the folder is not open")
 		}
 	})
 }
@@ -397,8 +403,7 @@ func TestASettingsChangeWaitsForWhalesAtWork(t *testing.T) {
 		w.Say(id, "干活")
 		w.Say(other, "嗨")
 		before := len(w.Dsh.Starts())
-		p := engine.Permission(whale.PermissionReadOnly)
-		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Permission: &p}))
+		opens(w, other)
 		w.Sleep(time.Minute)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted while a whale was at work")
@@ -428,8 +433,7 @@ func TestACommandLeftRunningCountsAsWork(t *testing.T) {
 		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") })
 		w.Say(id, "编译")
 		before := len(w.Dsh.Starts())
-		p := engine.Permission(whale.PermissionReadOnly)
-		w.Must(w.UpdateWhale(ctx, other, engine.WhaleUpdate{Permission: &p}))
+		folder := opens(w, other)
 		w.Sleep(time.Hour)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted and killed the command")
@@ -437,8 +441,8 @@ func TestACommandLeftRunningCountsAsWork(t *testing.T) {
 		end()
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
-		if len(starts) != before+1 || starts[before].Presets[1].Permission != p {
-			t.Errorf("%d restarts, want 1 with the new permission", len(starts)-before)
+		if len(starts) != before+1 || !slices.Equal(starts[before].Folders, []string{folder}) {
+			t.Errorf("%d restarts, want 1 with the folder", len(starts)-before)
 		}
 	})
 }

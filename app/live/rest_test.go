@@ -23,7 +23,6 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/tools/toolname"
-	"github.com/liustack/mywhale/whale"
 )
 
 const reason = "escalate sandbox to danger-full-access: "
@@ -449,8 +448,9 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		if got := line(); got != "ok" {
 			t.Errorf("安顿好了写着 %q", got)
 		}
-		on := engine.Permission(whale.PermissionReadOnly) // 这一样要重启 dsh 才换得上
-		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Permission: &on}))
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		r.must(err)
+		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Folders: &[]string{dir}})) // 这一样要重启 dsh 才换得上
 		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
 		r.must(err)
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }

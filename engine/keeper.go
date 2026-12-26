@@ -162,7 +162,8 @@ func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 	}
 	p := k.running.Presets[i]
 	if !k.active[w] && k.dirty() {
-		if slices.ContainsFunc(folders, func(f string) bool { return !k.running.reaches(p, f) }) {
+		now := k.wanted.permission(p)
+		if slices.ContainsFunc(folders, func(f string) bool { return !k.running.reaches(now, p.Dir, f) }) {
 			k.needs[w.whale] = true
 			return pass{}, wait
 		}
@@ -197,9 +198,18 @@ func (k *keeper) tasksAtWork() bool {
 	return false
 }
 
-// reaches says whether dsh lets a whale write to a folder.
-func (s *Setup) reaches(p Preset, folder string) bool {
-	return p.Permission == whale.PermissionFull || within(folder, p.Dir) ||
+// permission is what a preset may do in this setup, or what it says itself when
+// it is not in there.
+func (s *Setup) permission(p Preset) Permission {
+	if i := slices.IndexFunc(s.Presets, func(o Preset) bool { return o.Name == p.Name }); i >= 0 {
+		return s.Presets[i].Permission
+	}
+	return p.Permission
+}
+
+// reaches says whether dsh lets a whale that works in dir write to a folder.
+func (s *Setup) reaches(p Permission, dir, folder string) bool {
+	return p == whale.PermissionFull || within(folder, dir) ||
 		slices.ContainsFunc(s.Folders, func(f string) bool { return within(folder, f) })
 }
 
@@ -251,17 +261,18 @@ func (k *keeper) why() Problem {
 	return k.problem
 }
 
-// dirty says whether the running dsh has an old setup. What is resident
-// changes without a restart.
+// dirty says whether the running dsh has an old setup. What is resident, and what
+// a whale may do, change without a restart.
 func (k *keeper) dirty() bool {
 	return k.force || !reflect.DeepEqual(bare(k.wanted), bare(*k.running))
 }
 
-// bare is a setup without what is resident.
+// bare is a setup without what changes while dsh runs. See giveResident and
+// givePermission for how it does.
 func bare(s Setup) Setup {
 	s.Presets = slices.Clone(s.Presets)
 	for i := range s.Presets {
-		s.Presets[i].Resident = ""
+		s.Presets[i].Resident, s.Presets[i].Permission = "", ""
 	}
 	return s
 }
