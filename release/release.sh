@@ -66,7 +66,7 @@ UPDATE_FEED=${UPDATE_FEED:-$repo/latest/download/update-$target.json}
 DOWNLOAD_BASE=${DOWNLOAD_BASE:-$repo/download/v$version}
 name=mywhale-$version-$ARCH
 out=${OUT:-$root/dist}/$version
-app=$out/mywhale.app
+app=$out/MyWhale.app
 helper=$app/Contents/Helpers/mywhale
 menu=$app/Contents/PlugIns/FinderMenu.appex
 zip=$out/$name.zip
@@ -287,9 +287,9 @@ check_files() {
 	# What users get is what is in the zip, so that is what is looked at.
 	look=$(mktemp -d)
 	ditto -x -k "$zip" "$look"
-	codesign --verify --deep --strict "$look/mywhale.app" || die "the app in the zip is damaged."
-	[ "$mode" = trial ] || xcrun stapler validate -q "$look/mywhale.app" || die "the app in the zip has no ticket."
-	diff -r "$app" "$look/mywhale.app" >/dev/null || die "the app in the zip is not the one that was checked."
+	codesign --verify --deep --strict "$look/MyWhale.app" || die "the app in the zip is damaged."
+	[ "$mode" = trial ] || xcrun stapler validate -q "$look/MyWhale.app" || die "the app in the zip has no ticket."
+	diff -r "$app" "$look/MyWhale.app" >/dev/null || die "the app in the zip is not the one that was checked."
 	rm -rf "$look"
 	feedtool verify -keys "$UPDATE_KEYS" -feed "$feed" -archive "$zip" -version "$version" \
 		-app "$(plist CFBundleIdentifier)" -target "$target" -url "$DOWNLOAD_BASE/$name.zip" >/dev/null ||
@@ -402,9 +402,9 @@ step "Pack"
 ditto -c -k --keepParent "$app" "$zip"
 image=$out/image
 mkdir -p "$image"
-ditto "$app" "$image/mywhale.app"
+ditto "$app" "$image/MyWhale.app"
 ln -s /Applications "$image/Applications"
-hdiutil create -quiet -volname mywhale -srcfolder "$image" -fs HFS+ -format ULMO -ov "$dmg"
+hdiutil create -quiet -volname MyWhale -srcfolder "$image" -fs HFS+ -format ULMO -ov "$dmg"
 rm -rf "$image"
 sign --identifier "$(plist CFBundleIdentifier).dmg" "$dmg"
 if [ "$mode" != trial ]; then
@@ -425,11 +425,11 @@ check_files
 case "$mode" in
 trial)
 	echo
-	echo "Signed and packed mywhale $version in $out. It is not notarized and cannot be uploaded."
+	echo "Signed and packed MyWhale $version in $out. It is not notarized and cannot be uploaded."
 	;;
 build)
 	echo
-	echo "Built, notarized and checked mywhale $version in $out. Nothing was uploaded."
+	echo "Built, notarized and checked MyWhale $version in $out. Nothing was uploaded."
 	if [ -s "$out/uncommitted.txt" ]; then
 		echo "It was built with changes not committed, so it can't be uploaded."
 	else

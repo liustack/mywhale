@@ -1,4 +1,4 @@
-<h1 align="center">mywhale</h1>
+<h1 align="center">MyWhale</h1>
 
 <p align="center"><b>A goal driven personal agent.</b><br>
 Tell a whale what's on your mind.<br>
@@ -20,7 +20,7 @@ It keeps the goal, quietly, and sees it through.</p>
 
 Something is on your mind: a state you want to make true, or one you want to keep. Ship 1.4. Go to Tokyo at the end of March. Get the books to balance every month. A chat box answers your question, and you are still the one carrying the thing.
 
-mywhale is a Mac app, and each whale in it keeps one goal. You just talk. It writes the goal down and remembers the whole story. It does what it can on its own, and comes to you only when there is something to ask.
+MyWhale is a Mac app, and each whale in it keeps one goal. You just talk. It writes the goal down and remembers the whole story. It does what it can on its own, and comes to you only when there is something to ask.
 
 > **Still in development, with nothing to download yet.** This page describes what it is meant to be. [Where it stands](#where-it-stands) says how far along it is.
 
@@ -40,7 +40,7 @@ There is no number yet for how much a whale still remembers after a long time. T
 
 - **Mac only.** The first version won't run on Windows or Linux.
 - **DeepSeek Harness does the work.** It is DeepSeek's own program for letting AI get things done. You install it first and sign in with your own DeepSeek account, which also pays for the model usage. No other AI is supported.
-- **Your chats and memories are stored on your Mac, but the model isn't.** What you say is sent to DeepSeek to be processed. mywhale itself uploads nothing.
+- **Your chats and memories are stored on your Mac, but the model isn't.** What you say is sent to DeepSeek to be processed. MyWhale itself uploads nothing.
 - **In a folder you hand over, it changes and deletes files without asking each time.** It asks before going outside that. For your first try, give it a folder you wouldn't miss.
 - **No group chats and no task boards.** You came to put something down, not to pick up a team to manage.
 - **No scores and no streaks.** A goal here never becomes a progress bar or a nudge. You see things move, not a report card.

@@ -6,4 +6,4 @@ audience: user
 
 # Reference
 
-What each part of mywhale does and which settings it has.
+What each part of MyWhale does and which settings it has.

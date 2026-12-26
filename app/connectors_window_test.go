@@ -401,7 +401,7 @@ func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
 func TestComputerSaysWhoGetsTheRights(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1000})
 	d.pick(t, "操作电脑")
-	for _, want := range []string{"给「DSH Computer Use」，不是给 mywhale", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
+	for _, want := range []string{"给「DSH Computer Use」，不是给 MyWhale", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
 		if !d.HasText(want) {
 			t.Errorf("没说「%s」", want)
 		}

@@ -221,7 +221,7 @@ func (d *desk) looks() {
 // frame 开主窗口。
 func (d *desk) frame(view func()) *mygo.Window {
 	w := mygo.NewWindow(mygo.WindowOptions{
-		Title: "mywhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
+		Title: "MyWhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
 		StateKey:      "main",
 		Content:       ui.View(view),
