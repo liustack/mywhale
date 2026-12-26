@@ -471,6 +471,10 @@
   "@menuArchive": {
     "description": "Menu item and button: puts away a whale whose matter is over. Everything it has stays."
   },
+  "menuArchiveDone": "Mark Done and Archive",
+  "@menuArchiveDone": {
+    "description": "Menu item: the whale's goal came true, put it away and keep that it is done. Plain Archive lets it go."
+  },
   "menuUnarchive": "Unarchive",
   "@menuUnarchive": {
     "description": "Menu item and button: puts it back in the sidebar."
@@ -1137,6 +1141,15 @@
   "whaleArchived": "“{name}” archived",
   "@whaleArchived": {
     "description": "Notice after archiving, with an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleArchivedDone": "Archived “{name}” as done",
+  "@whaleArchivedDone": {
+    "description": "Toast after archiving a whale as done. name is the whale.",
     "placeholders": {
       "name": {
         "type": "String"

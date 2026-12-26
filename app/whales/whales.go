@@ -76,8 +76,10 @@ type Pod interface {
 	Seen(id int64)
 	// Facing 说用户正看着哪头鲸鱼的对话，窗口要在最前面。0 是没在看。它的事就不弹通知。
 	Facing(id int64)
-	// Archive 收起一头，手上还有事的不收。Unarchive 放它回来。
-	Archive(id int64) error
+	// Archive 收起一头，手上还有事的不收。done 是它的目标做成了，记下做成了，不然是放下。
+	// Unarchive 放它回来。Unreach 撤销归档时记下的做成了，你在卡片上点过的不动。
+	Archive(id int64, done bool) error
+	Unreach(id int64) error
 	Unarchive(id int64) error
 	// Settle 说归档时停下的例行任务接不接着。接着的话，还归档着的也一起回来，所以它也是撤销。
 	Settle(id int64, goOn bool) error

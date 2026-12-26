@@ -228,7 +228,7 @@ func TestListOrderPinnedHiddenReorder(t *testing.T) {
 	s, _ := openStore(t)
 	a, b, c, d := newWhale(t, s, "a"), newWhale(t, s, "b"), newWhale(t, s, "c"), newWhale(t, s, "d")
 	must(t, s.UpdateWhale(ctx, c.ID, whale.WhaleUpdate{Pinned: ptr(true)}))
-	must(t, s.WrapUp(ctx, b.ID, nothingElse))
+	must(t, s.WrapUp(ctx, b.ID, false, 0, nothingElse))
 	if got := names(t, s, false); !slices.Equal(got, []string{"c", "a", "d"}) {
 		t.Fatalf("visible = %v", got)
 	}
@@ -295,14 +295,14 @@ func TestWrappingUpAndComingBack(t *testing.T) {
 		must(t, err)
 		return w.Hidden
 	}
-	wantErr(t, s.WrapUp(ctx, a.ID, nothingElse), whale.ErrPrimaryStays)
-	wantErr(t, s.WrapUp(ctx, 99, nothingElse), whale.ErrWhaleNotFound)
+	wantErr(t, s.WrapUp(ctx, a.ID, false, 0, nothingElse), whale.ErrPrimaryStays)
+	wantErr(t, s.WrapUp(ctx, 99, false, 0, nothingElse), whale.ErrWhaleNotFound)
 	failed := errors.New("failed")
-	wantErr(t, s.WrapUp(ctx, b.ID, func(*sql.Tx) error { return failed }), failed)
+	wantErr(t, s.WrapUp(ctx, b.ID, false, 0, func(*sql.Tx) error { return failed }), failed)
 	if hidden(a.ID) || hidden(b.ID) {
 		t.Fatal("hidden all the same")
 	}
-	must(t, s.WrapUp(ctx, b.ID, nothingElse))
+	must(t, s.WrapUp(ctx, b.ID, false, 0, nothingElse))
 	must(t, s.UpdateWhale(ctx, b.ID, whale.WhaleUpdate{Pinned: ptr(true)}))
 	if !hidden(b.ID) {
 		t.Fatal("a change of something else brought it back")
@@ -312,7 +312,7 @@ func TestWrappingUpAndComingBack(t *testing.T) {
 			t.Fatalf("came back: %v, %v", was, err)
 		}
 	}
-	must(t, s.WrapUp(ctx, b.ID, nothingElse))
+	must(t, s.WrapUp(ctx, b.ID, false, 0, nothingElse))
 	must(t, s.SetPrimary(ctx, b.ID))
 	if hidden(b.ID) {
 		t.Fatal("the primary whale is hidden")

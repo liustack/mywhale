@@ -267,7 +267,7 @@ func (c *conversation) reach(r approval.Request) error {
 // archiveReached puts a whale away whose goal the user just agreed is reached.
 // When it still has something in hand it stays, and the chat says why.
 func (e *Engine) archiveReached(ctx context.Context, whaleID int64) error {
-	err := e.WrapUp(ctx, whaleID)
+	err := e.WrapUp(ctx, whaleID, true)
 	var busy *heldBack
 	if !errors.As(err, &busy) {
 		return err

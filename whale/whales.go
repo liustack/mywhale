@@ -407,19 +407,31 @@ func set[T any](dst, src *T) {
 	}
 }
 
-// WrapUp hides a whale whose matter is over. also writes what others keep of
-// that, in the same transaction.
-func (s *Store) WrapUp(ctx context.Context, id int64, also func(tx *sql.Tx) error) error {
+// WrapUp hides a whale whose matter is over. With done its goal counts as
+// reached, unless it is already: by the card that said so when card is not 0,
+// by the user alone otherwise. also writes what others keep of that, in the same
+// transaction.
+func (s *Store) WrapUp(ctx context.Context, id int64, done bool, card int64, also func(tx *sql.Tx) error) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		w, err := getWhale(ctx, tx, `id = ?`, id)
 		if err != nil {
 			return err
 		}
-		if w.Primary {
+		switch {
+		case w.Primary:
 			return ErrPrimaryStays
+		case done && !w.HasGoal():
+			return ErrNoGoal
+		case done && w.DutyKind == DutyKeep:
+			return ErrKept
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE whales SET hidden = 1 WHERE id = ?`, id); err != nil {
 			return err
+		}
+		if done && !w.Reached() {
+			if _, err := tx.ExecContext(ctx, `UPDATE whales SET reached_at = ?, reached_by = ? WHERE id = ?`, s.now().UnixMilli(), card, id); err != nil {
+				return err
+			}
 		}
 		return also(tx)
 	})

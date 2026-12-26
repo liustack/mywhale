@@ -56,7 +56,7 @@ func TestReachingAndAgreeingAreOne(t *testing.T) {
 		t.Errorf("a goal that is kept reached: %v", err)
 	}
 	// Coming back changes nothing of it.
-	must(t, s.WrapUp(ctx, w.ID, nothing))
+	must(t, s.WrapUp(ctx, w.ID, false, 0, nothing))
 	_, err = s.ComeBack(ctx, w.ID)
 	must(t, err)
 	if got, _ := s.Whale(ctx, w.ID); !got.Reached() {

@@ -103,6 +103,8 @@ func (st State) Busy() bool { return st == Thinking || st == Working }
 // Actions 是列表里对一头鲸鱼能做的事。要用户再填点什么、再确认一下的，由窗口接过去。
 type Actions struct {
 	Edit, Delete, Archive, Unarchive func(Whale)
+	// ArchiveDone 是「做成了，归档」，Archive 是放下。
+	ArchiveDone func(Whale)
 	// Give 收到从别的应用拖到一头鲸鱼那一行上的文件和文件夹。
 	Give func(id int64, files []string)
 }
@@ -320,6 +322,9 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 		if k.Archived {
 			m.Item(locales.MenuUnarchive()).Icon(kit.MenuIcon("tray.and.arrow.up")).OnClick(func() { do.Unarchive(k) })
 		} else {
+			if k.Doable() {
+				m.Item(locales.MenuArchiveDone()).Icon(kit.MenuIcon("checkmark.circle")).OnClick(func() { do.ArchiveDone(k) })
+			}
 			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon("archivebox")).OnClick(func() { do.Archive(k) })
 		}
 		m.Item(kit.Named(locales.WhaleDeleteNamed, k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })

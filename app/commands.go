@@ -137,8 +137,11 @@ func (w *Window) Commands() []Group {
 				if k := w.Roster.Peek(w.whale.Peek()); k.Archived {
 					w.unarchive(k)
 				} else {
-					w.archive(k)
+					w.archive(k, false)
 				}
+			}},
+			{ID: "archive-done", Icon: "checkmark.circle", Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
+				w.archive(w.Roster.Peek(w.whale.Peek()), true)
 			}},
 			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},

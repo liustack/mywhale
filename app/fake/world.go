@@ -54,13 +54,15 @@ type World struct {
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
 	stopped   map[int64]bool           // 归档时停下、还没问过你的例行任务
-	files     map[int64][]artifacts.File
-	folders   []folders.Folder
-	limits    spending.Limits
-	muted     map[notices.Kind]bool
-	problem   health.Problem
-	step      int
-	later     []timer
+	// reachedHere 是归档时选了做成了才记下的，撤销时清掉。
+	reachedHere map[int64]bool
+	files       map[int64][]artifacts.File
+	folders     []folders.Folder
+	limits      spending.Limits
+	muted       map[notices.Kind]bool
+	problem     health.Problem
+	step        int
+	later       []timer
 	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
 	refuse bool
 
@@ -113,7 +115,7 @@ func Nobody(now func() time.Time) *World {
 		now: now, next: 100000,
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
-		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, files: map[int64][]artifacts.File{},
+		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{},

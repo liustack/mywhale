@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
@@ -27,7 +29,12 @@ func (a *heldBack) Is(target error) bool { return target == ErrAtWork }
 //
 // The routines do not come back with it. Whale.StoppedRoutines says how many
 // there are, for the interface to ask, see SettleRoutines.
-func (e *Engine) WrapUp(ctx context.Context, id int64) error {
+//
+// done says that its goal came true, and it counts as reached: a card that says
+// so counts as agreed. Otherwise it is let go, and such a card as turned down.
+// The cards of where it is stuck or what slipped close either way. Undo done
+// with Unreach.
+func (e *Engine) WrapUp(ctx context.Context, id int64, done bool) error {
 	w, err := e.whales.Whale(ctx, id)
 	if err != nil {
 		return err
@@ -53,7 +60,34 @@ func (e *Engine) WrapUp(ctx context.Context, id int64) error {
 			} else if why != "" {
 				return &heldBack{why}
 			}
-			return e.whales.WrapUp(e.ctx, id, func(tx *sql.Tx) error { return e.routines.StopAll(e.ctx, tx, id) })
+			goals, err := c.goalCards()
+			if err != nil {
+				return err
+			}
+			card := int64(0)
+			for _, r := range goals {
+				if r.Tool == AskReached {
+					card = r.ID
+				}
+			}
+			if err := e.whales.WrapUp(e.ctx, id, done, card, func(tx *sql.Tx) error {
+				for _, r := range goals {
+					status := approval.Cancelled
+					if r.Tool == AskReached {
+						status = map[bool]approval.Status{true: approval.Allowed, false: approval.Denied}[done]
+					}
+					if _, err := e.approvals.DecideIn(e.ctx, tx, r.ID, status); err != nil {
+						return err
+					}
+				}
+				return e.routines.StopAll(e.ctx, tx, id)
+			}); err != nil {
+				return err
+			}
+			for _, r := range goals {
+				c.closeRequest(r.ID)
+			}
+			return nil
 		})
 	})
 	if err != nil {
@@ -80,11 +114,11 @@ func (c *conversation) inHand() (BusyWith, error) {
 	if busy {
 		return BusyTask, nil
 	}
-	waiting, err := e.approvals.PendingCounts(e.ctx)
+	all, err := e.approvals.Pending(e.ctx)
 	if err != nil {
 		return "", err
 	}
-	if waiting[c.whale] > 0 {
+	if slices.ContainsFunc(all, func(r approval.Request) bool { return r.WhaleID == c.whale && !aboutGoal(r) }) {
 		return BusyAsking, nil
 	}
 	open, err := e.store.handoffs(e.ctx, `WHERE (from_whale = ? OR to_whale = ?) AND status = ?`, c.whale, c.whale, HandoffOpen)
@@ -92,6 +126,27 @@ func (c *conversation) inHand() (BusyWith, error) {
 		return "", err
 	}
 	return BusyHandoff, nil
+}
+
+// aboutGoal reports a card of what became of a whale's goal. It is no reason
+// not to archive it: archiving settles it.
+func aboutGoal(r approval.Request) bool {
+	return r.Standing && (r.Tool == AskReached || tellsOnly(r.Tool))
+}
+
+// goalCards are the cards of the whale's goal that wait for the user.
+func (c *conversation) goalCards() ([]approval.Request, error) {
+	all, err := c.e.approvals.Pending(c.e.ctx)
+	return slices.DeleteFunc(all, func(r approval.Request) bool { return r.WhaleID != c.whale || !aboutGoal(r) }), err
+}
+
+// Unreach takes back that a whale's goal was reached, when that came of
+// archiving it as done. What the user agreed to on a card stays.
+func (e *Engine) Unreach(ctx context.Context, id int64) error {
+	if err := e.whales.Unreach(ctx, id); err != nil {
+		return err
+	}
+	return e.whalesChanged(ctx)
 }
 
 // back brings a whale back that was wrapped up, before it does something for

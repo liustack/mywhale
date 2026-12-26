@@ -956,7 +956,7 @@ func (w *Window) fold() {
 }
 
 func (w *Window) actions() whales.Actions {
-	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: w.archive, Unarchive: w.unarchive, Give: w.give}
+	return whales.Actions{Edit: w.editing.Edit, Delete: w.askDelete, Archive: func(k whales.Whale) { w.archive(k, false) }, ArchiveDone: func(k whales.Whale) { w.archive(k, true) }, Unarchive: w.unarchive, Give: w.give}
 }
 
 // Tell 在窗口里说一句，几秒后自己收走。

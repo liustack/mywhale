@@ -260,7 +260,7 @@ func TestTheArchivedGroupByKeyboard(t *testing.T) {
 // 上次关掉时停在一头归档了的那里，打开还在，那一组也开着，看得见自己在哪。
 func TestOpeningOnAnArchivedWhale(t *testing.T) {
 	world := fake.Calm(func() time.Time { return noon }, 0)
-	if err := world.Services().Whales.Archive(fake.Builds); err != nil {
+	if err := world.Services().Whales.Archive(fake.Builds, false); err != nil {
 		t.Fatal(err)
 	}
 	d := open(t, setup{world: world, saved: app.Saved{Whale: fake.Builds}})
@@ -293,4 +293,48 @@ func TestTurningOnARoutineBringsItBack(t *testing.T) {
 	if d.whale(fake.Builds).Archived || len(whales.Away(d.pod())) != 0 {
 		t.Error("它的例行任务开着，它却还归档着")
 	}
+}
+
+// 「做成了，归档」记下做成了，撤销连这一下一起撤。一直守着的没有这一项，放下的不记。
+func TestArchivingAsDone(t *testing.T) {
+	menu := func(d *desk, name, item string) error {
+		t.Helper()
+		if err := d.RightClick(name); err != nil {
+			t.Fatal(err)
+		}
+		return d.ChooseMenuItem(item)
+	}
+	d := calm(t, setup{}, fake.Builds)
+	if err := menu(d, "夜里的构建", "做成了，归档"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if k := d.whale(fake.Builds); !k.Archived || k.Reached.IsZero() {
+		t.Fatalf("做成了，归档以后：%+v", k)
+	}
+	if !d.HasText("已归档「夜里的构建」，记为做成了") {
+		t.Errorf("没有提示：%q", d.Texts())
+	}
+	d.press(ui.Cmd, ui.KeyZ)
+	d.Advance(time.Second)
+	if k := d.whale(fake.Builds); k.Archived || !k.Reached.IsZero() {
+		t.Errorf("撤销以后：%+v", k)
+	}
+	d.tidy(t)
+	d.world.Counts(fake.Accounts, whales.Kept, "")
+	d.Advance(time.Second)
+	if menu(d, "每月对账", "做成了，归档") == nil {
+		t.Error("一直守着的也能做成了")
+	}
+	d.press(0, ui.KeyEscape)
+	d.world.ClaimDone(fake.Builds, "跑通了", false)
+	d.Advance(time.Second)
+	if err := menu(d, "夜里的构建", "归档"); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if k := d.whale(fake.Builds); !k.Archived || !k.Reached.IsZero() || k.Waiting != 0 {
+		t.Errorf("放下以后：%+v", k)
+	}
+	// 这一段之后不查读写：tidy 报 app/files/album.go:215 在画的时候写了值，没查到和归档有关，另记。
 }

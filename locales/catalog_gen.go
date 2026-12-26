@@ -1431,6 +1431,24 @@ func (msgs Messages) MenuArchive() string {
 	return Catalog.Format(msgs.locale, "menuArchive", nil)
 }
 
+// MenuArchiveDone says "Mark Done and Archive"
+// in the language the app shows.
+//
+// Menu item: the whale's goal came true, put it away and keep that it is
+// done. Plain Archive lets it go.
+func MenuArchiveDone() string {
+	return Catalog.Say("menuArchiveDone", nil)
+}
+
+// MenuArchiveDone says "Mark Done and Archive"
+// in the language of msgs.
+//
+// Menu item: the whale's goal came true, put it away and keep that it is
+// done. Plain Archive lets it go.
+func (msgs Messages) MenuArchiveDone() string {
+	return Catalog.Format(msgs.locale, "menuArchiveDone", nil)
+}
+
 // MenuUnarchive says "Unarchive"
 // in the language the app shows.
 //
@@ -3591,6 +3609,22 @@ func WhaleArchived(name string) string {
 // Notice after archiving, with an Undo button.
 func (msgs Messages) WhaleArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleArchived", map[string]any{"name": name})
+}
+
+// WhaleArchivedDone says "Archived “{name}” as done"
+// in the language the app shows.
+//
+// Toast after archiving a whale as done. name is the whale.
+func WhaleArchivedDone(name string) string {
+	return Catalog.Say("whaleArchivedDone", map[string]any{"name": name})
+}
+
+// WhaleArchivedDone says "Archived “{name}” as done"
+// in the language of msgs.
+//
+// Toast after archiving a whale as done. name is the whale.
+func (msgs Messages) WhaleArchivedDone(name string) string {
+	return Catalog.Format(msgs.locale, "whaleArchivedDone", map[string]any{"name": name})
 }
 
 // WhaleNotArchived says "Couldn’t archive “{name}”"
