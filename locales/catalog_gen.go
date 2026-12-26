@@ -939,7 +939,7 @@ func (msgs Messages) FieldDate() string {
 	return Catalog.Format(msgs.locale, "fieldDate", nil)
 }
 
-// StartNoFolder says "mywhale can’t find a place for its data"
+// StartNoFolder says "MyWhale can’t find a place for its data"
 // in the language the app shows.
 //
 // Title of the dialog shown when the app cannot start.
@@ -947,7 +947,7 @@ func StartNoFolder() string {
 	return Catalog.Say("startNoFolder", nil)
 }
 
-// StartNoFolder says "mywhale can’t find a place for its data"
+// StartNoFolder says "MyWhale can’t find a place for its data"
 // in the language of msgs.
 //
 // Title of the dialog shown when the app cannot start.
@@ -955,7 +955,7 @@ func (msgs Messages) StartNoFolder() string {
 	return Catalog.Format(msgs.locale, "startNoFolder", nil)
 }
 
-// StartFailed says "mywhale couldn’t open"
+// StartFailed says "MyWhale couldn’t open"
 // in the language the app shows.
 //
 // Title of the dialog shown when the app cannot start. The reason follows
@@ -964,7 +964,7 @@ func StartFailed() string {
 	return Catalog.Say("startFailed", nil)
 }
 
-// StartFailed says "mywhale couldn’t open"
+// StartFailed says "MyWhale couldn’t open"
 // in the language of msgs.
 //
 // Title of the dialog shown when the app cannot start. The reason follows
@@ -973,7 +973,7 @@ func (msgs Messages) StartFailed() string {
 	return Catalog.Format(msgs.locale, "startFailed", nil)
 }
 
-// StartBadPackage says "This copy of mywhale is broken. Download it again."
+// StartBadPackage says "This copy of MyWhale is broken. Download it again."
 // in the language the app shows.
 //
 // Reason in the dialog shown when the app cannot start.
@@ -981,7 +981,7 @@ func StartBadPackage() string {
 	return Catalog.Say("startBadPackage", nil)
 }
 
-// StartBadPackage says "This copy of mywhale is broken. Download it again."
+// StartBadPackage says "This copy of MyWhale is broken. Download it again."
 // in the language of msgs.
 //
 // Reason in the dialog shown when the app cannot start.
@@ -1021,7 +1021,7 @@ func (msgs Messages) StartMoveFoldersDetail(place string, folders string) string
 	return Catalog.Format(msgs.locale, "startMoveFoldersDetail", map[string]any{"place": place, "folders": folders})
 }
 
-// StartStrangeFolder says "{path} doesn’t belong to mywhale, so it won’t be used. Move it away, then open mywhale again."
+// StartStrangeFolder says "{path} doesn’t belong to MyWhale, so it won’t be used. Move it away, then open MyWhale again."
 // in the language the app shows.
 //
 // Reason in the dialog shown when the app cannot start.
@@ -1029,7 +1029,7 @@ func StartStrangeFolder(path string) string {
 	return Catalog.Say("startStrangeFolder", map[string]any{"path": path})
 }
 
-// StartStrangeFolder says "{path} doesn’t belong to mywhale, so it won’t be used. Move it away, then open mywhale again."
+// StartStrangeFolder says "{path} doesn’t belong to MyWhale, so it won’t be used. Move it away, then open MyWhale again."
 // in the language of msgs.
 //
 // Reason in the dialog shown when the app cannot start.
@@ -1037,7 +1037,7 @@ func (msgs Messages) StartStrangeFolder(path string) string {
 	return Catalog.Format(msgs.locale, "startStrangeFolder", map[string]any{"path": path})
 }
 
-// StartNewerData says "A newer mywhale was used on this Mac"
+// StartNewerData says "A newer MyWhale was used on this Mac"
 // in the language the app shows.
 //
 // Title of the dialog shown when the data was written by a later version.
@@ -1045,7 +1045,7 @@ func StartNewerData() string {
 	return Catalog.Say("startNewerData", nil)
 }
 
-// StartNewerData says "A newer mywhale was used on this Mac"
+// StartNewerData says "A newer MyWhale was used on this Mac"
 // in the language of msgs.
 //
 // Title of the dialog shown when the data was written by a later version.
@@ -1121,7 +1121,7 @@ func (msgs Messages) StartUndoing() string {
 	return Catalog.Format(msgs.locale, "startUndoing", nil)
 }
 
-// StartNoLogin says "mywhale can’t find your DeepSeek Harness sign-in: {reason}"
+// StartNoLogin says "MyWhale can’t find your DeepSeek Harness sign-in: {reason}"
 // in the language the app shows.
 //
 // Reason in the dialog shown when the app cannot start. reason is an error
@@ -1130,7 +1130,7 @@ func StartNoLogin(reason string) string {
 	return Catalog.Say("startNoLogin", map[string]any{"reason": reason})
 }
 
-// StartNoLogin says "mywhale can’t find your DeepSeek Harness sign-in: {reason}"
+// StartNoLogin says "MyWhale can’t find your DeepSeek Harness sign-in: {reason}"
 // in the language of msgs.
 //
 // Reason in the dialog shown when the app cannot start. reason is an error
@@ -2033,7 +2033,7 @@ func (msgs Messages) WindowDropRefused(count int) string {
 	return Catalog.Format(msgs.locale, "windowDropRefused", map[string]any{"count": count})
 }
 
-// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and MyWhale’s own files, can’t be added"
 // in the language the app shows.
 //
 // Below that title.
@@ -2041,7 +2041,7 @@ func WindowDropRefusedDetail() string {
 	return Catalog.Say("windowDropRefusedDetail", nil)
 }
 
-// WindowDropRefusedDetail says "Files that can’t be read, and mywhale’s own files, can’t be added"
+// WindowDropRefusedDetail says "Files that can’t be read, and MyWhale’s own files, can’t be added"
 // in the language of msgs.
 //
 // Below that title.
@@ -2101,7 +2101,7 @@ func (msgs Messages) LinkRefusedGone() string {
 	return Catalog.Format(msgs.locale, "linkRefusedGone", nil)
 }
 
-// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// LinkRefusedStrange says "A link opened MyWhale, but it doesn’t only hold files and folders."
 // in the language the app shows.
 //
 // Below “Nothing was added”. Some other app or a web page made the
@@ -2110,7 +2110,7 @@ func LinkRefusedStrange() string {
 	return Catalog.Say("linkRefusedStrange", nil)
 }
 
-// LinkRefusedStrange says "A link opened mywhale, but it doesn’t only hold files and folders."
+// LinkRefusedStrange says "A link opened MyWhale, but it doesn’t only hold files and folders."
 // in the language of msgs.
 //
 // Below “Nothing was added”. Some other app or a web page made the
@@ -4193,7 +4193,7 @@ func (msgs Messages) GeneralSizeLargest() string {
 	return Catalog.Format(msgs.locale, "generalSizeLargest", nil)
 }
 
-// GeneralSummon says "Show mywhale"
+// GeneralSummon says "Show MyWhale"
 // in the language the app shows.
 //
 // Row with the keyboard shortcut that brings the window up from anywhere.
@@ -4201,7 +4201,7 @@ func GeneralSummon() string {
 	return Catalog.Say("generalSummon", nil)
 }
 
-// GeneralSummon says "Show mywhale"
+// GeneralSummon says "Show MyWhale"
 // in the language of msgs.
 //
 // Row with the keyboard shortcut that brings the window up from anywhere.
@@ -4277,7 +4277,7 @@ func (msgs Messages) FinderDetail() string {
 	return Catalog.Format(msgs.locale, "finderDetail", nil)
 }
 
-// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// FinderOff says "It’s off. Turn on MyWhale in System Settings."
 // in the language the app shows.
 //
 // Below “Finder’s shortcut menu” when macOS didn’t let the app turn
@@ -4286,7 +4286,7 @@ func FinderOff() string {
 	return Catalog.Say("finderOff", nil)
 }
 
-// FinderOff says "It’s off. Turn on mywhale in System Settings."
+// FinderOff says "It’s off. Turn on MyWhale in System Settings."
 // in the language of msgs.
 //
 // Below “Finder’s shortcut menu” when macOS didn’t let the app turn
@@ -4295,7 +4295,7 @@ func (msgs Messages) FinderOff() string {
 	return Catalog.Format(msgs.locale, "finderOff", nil)
 }
 
-// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// FinderStillOn says "It’s still on. Turn off MyWhale in System Settings."
 // in the language the app shows.
 //
 // As finderOff, when macOS didn’t let the app turn it off.
@@ -4303,7 +4303,7 @@ func FinderStillOn() string {
 	return Catalog.Say("finderStillOn", nil)
 }
 
-// FinderStillOn says "It’s still on. Turn off mywhale in System Settings."
+// FinderStillOn says "It’s still on. Turn off MyWhale in System Settings."
 // in the language of msgs.
 //
 // As finderOff, when macOS didn’t let the app turn it off.
@@ -4423,7 +4423,7 @@ func (msgs Messages) NoticesRoutineDoneDetail() string {
 	return Catalog.Format(msgs.locale, "noticesRoutineDoneDetail", nil)
 }
 
-// NoticesBlocked says "macOS isn’t letting mywhale notify you"
+// NoticesBlocked says "macOS isn’t letting MyWhale notify you"
 // in the language the app shows.
 //
 // Shown when notifications are denied in System Settings.
@@ -4431,7 +4431,7 @@ func NoticesBlocked() string {
 	return Catalog.Say("noticesBlocked", nil)
 }
 
-// NoticesBlocked says "macOS isn’t letting mywhale notify you"
+// NoticesBlocked says "macOS isn’t letting MyWhale notify you"
 // in the language of msgs.
 //
 // Shown when notifications are denied in System Settings.
@@ -7201,7 +7201,7 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
-// ComputerRightsDetail says "mywhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
+// ComputerRightsDetail says "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
 // in the language the app shows.
 //
 // Below that heading.
@@ -7209,7 +7209,7 @@ func ComputerRightsDetail() string {
 	return Catalog.Say("computerRightsDetail", nil)
 }
 
-// ComputerRightsDetail says "mywhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
+// ComputerRightsDetail says "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
 // in the language of msgs.
 //
 // Below that heading.
@@ -7217,7 +7217,7 @@ func (msgs Messages) ComputerRightsDetail() string {
 	return Catalog.Format(msgs.locale, "computerRightsDetail", nil)
 }
 
-// ComputerHelper says "Allow “{app}”, not mywhale"
+// ComputerHelper says "Allow “{app}”, not MyWhale"
 // in the language the app shows.
 //
 // First line. app is the name of another program.
@@ -7225,7 +7225,7 @@ func ComputerHelper(app string) string {
 	return Catalog.Say("computerHelper", map[string]any{"app": app})
 }
 
-// ComputerHelper says "Allow “{app}”, not mywhale"
+// ComputerHelper says "Allow “{app}”, not MyWhale"
 // in the language of msgs.
 //
 // First line. app is the name of another program.
@@ -10411,7 +10411,7 @@ func (msgs Messages) HandoffWhyDeleted() string {
 	return Catalog.Format(msgs.locale, "handoffWhyDeleted", nil)
 }
 
-// HandoffWhyQuit says "mywhale was closed before it answered"
+// HandoffWhyQuit says "MyWhale was closed before it answered"
 // in the language the app shows.
 //
 // reason, in the middle of a sentence.
@@ -10419,7 +10419,7 @@ func HandoffWhyQuit() string {
 	return Catalog.Say("handoffWhyQuit", nil)
 }
 
-// HandoffWhyQuit says "mywhale was closed before it answered"
+// HandoffWhyQuit says "MyWhale was closed before it answered"
 // in the language of msgs.
 //
 // reason, in the middle of a sentence.
@@ -11086,7 +11086,7 @@ func (msgs Messages) ApprovalLostRemoteBranchPiped() string {
 // ApprovalLostUnknown says "Do something that can’t be undone"
 // in the language the app shows.
 //
-// Title of a card, when this version of mywhale does not know what it is.
+// Title of a card, when this version of MyWhale does not know what it is.
 func ApprovalLostUnknown() string {
 	return Catalog.Say("approvalLostUnknown", nil)
 }
@@ -11094,7 +11094,7 @@ func ApprovalLostUnknown() string {
 // ApprovalLostUnknown says "Do something that can’t be undone"
 // in the language of msgs.
 //
-// Title of a card, when this version of mywhale does not know what it is.
+// Title of a card, when this version of MyWhale does not know what it is.
 func (msgs Messages) ApprovalLostUnknown() string {
 	return Catalog.Format(msgs.locale, "approvalLostUnknown", nil)
 }
@@ -11841,7 +11841,7 @@ func (msgs Messages) DraftOldUnreadable(reason string) string {
 	return Catalog.Format(msgs.locale, "draftOldUnreadable", map[string]any{"reason": reason})
 }
 
-// DraftWhyQuit says "mywhale was closed halfway"
+// DraftWhyQuit says "MyWhale was closed halfway"
 // in the language the app shows.
 //
 // Why a draft was not written.
@@ -11849,7 +11849,7 @@ func DraftWhyQuit() string {
 	return Catalog.Say("draftWhyQuit", nil)
 }
 
-// DraftWhyQuit says "mywhale was closed halfway"
+// DraftWhyQuit says "MyWhale was closed halfway"
 // in the language of msgs.
 //
 // Why a draft was not written.
@@ -14057,7 +14057,7 @@ func (msgs Messages) RoutineShortMonths(day int) string {
 	return Catalog.Format(msgs.locale, "routineShortMonths", map[string]any{"day": day})
 }
 
-// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while MyWhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language the app shows.
 //
 // Below the choice of the folder.
@@ -14065,7 +14065,7 @@ func RoutineWhileClosed() string {
 	return Catalog.Say("routineWhileClosed", nil)
 }
 
-// RoutineWhileClosed says "Files added while mywhale is closed are handled when it opens. Subfolders aren’t watched."
+// RoutineWhileClosed says "Files added while MyWhale is closed are handled when it opens. Subfolders aren’t watched."
 // in the language of msgs.
 //
 // Below the choice of the folder.
@@ -15064,7 +15064,7 @@ func (msgs Messages) ReminderAt(when string) string {
 // ReminderLate says "Late reminder · {when}"
 // in the language the app shows.
 //
-// The same, when mywhale was closed or the Mac asleep at that time.
+// The same, when MyWhale was closed or the Mac asleep at that time.
 func ReminderLate(when string) string {
 	return Catalog.Say("reminderLate", map[string]any{"when": when})
 }
@@ -15072,7 +15072,7 @@ func ReminderLate(when string) string {
 // ReminderLate says "Late reminder · {when}"
 // in the language of msgs.
 //
-// The same, when mywhale was closed or the Mac asleep at that time.
+// The same, when MyWhale was closed or the Mac asleep at that time.
 func (msgs Messages) ReminderLate(when string) string {
 	return Catalog.Format(msgs.locale, "reminderLate", map[string]any{"when": when})
 }
@@ -16663,7 +16663,7 @@ func (msgs Messages) UpdateFailed() string {
 	return Catalog.Format(msgs.locale, "updateFailed", nil)
 }
 
-// UpdateWaitThen says "mywhale restarts after this: {busy}"
+// UpdateWaitThen says "MyWhale restarts after this: {busy}"
 // in the language the app shows.
 //
 // Message, and tooltip of the pill in the toolbar. busy is one of the
@@ -16672,7 +16672,7 @@ func UpdateWaitThen(busy string) string {
 	return Catalog.Say("updateWaitThen", map[string]any{"busy": busy})
 }
 
-// UpdateWaitThen says "mywhale restarts after this: {busy}"
+// UpdateWaitThen says "MyWhale restarts after this: {busy}"
 // in the language of msgs.
 //
 // Message, and tooltip of the pill in the toolbar. busy is one of the
@@ -16745,7 +16745,7 @@ func (msgs Messages) UpdateNeedsOS(version string) string {
 	return Catalog.Format(msgs.locale, "updateNeedsOS", map[string]any{"version": version})
 }
 
-// UpdateLatest says "mywhale is up to date"
+// UpdateLatest says "MyWhale is up to date"
 // in the language the app shows.
 //
 // Message.
@@ -16753,7 +16753,7 @@ func UpdateLatest() string {
 	return Catalog.Say("updateLatest", nil)
 }
 
-// UpdateLatest says "mywhale is up to date"
+// UpdateLatest says "MyWhale is up to date"
 // in the language of msgs.
 //
 // Message.
@@ -17049,7 +17049,7 @@ func (msgs Messages) UpdateUndone() string {
 	return Catalog.Format(msgs.locale, "updateUndone", nil)
 }
 
-// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
+// UpdateUndoneDetail says "MyWhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
 // in the language the app shows.
 //
 // Body of that dialog.
@@ -17057,7 +17057,7 @@ func UpdateUndoneDetail(version string) string {
 	return Catalog.Say("updateUndoneDetail", map[string]any{"version": version})
 }
 
-// UpdateUndoneDetail says "mywhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
+// UpdateUndoneDetail says "MyWhale {version} wouldn’t open, so the earlier version was put back. Your chats and memories are all here."
 // in the language of msgs.
 //
 // Body of that dialog.
@@ -17129,7 +17129,7 @@ func (msgs Messages) UpdateErrorCheck() string {
 	return Catalog.Format(msgs.locale, "updateErrorCheck", nil)
 }
 
-// UpdateErrorQuit says "mywhale didn’t quit all the way last time. Try again."
+// UpdateErrorQuit says "MyWhale didn’t quit all the way last time. Try again."
 // in the language the app shows.
 //
 // Reason in a message.
@@ -17137,7 +17137,7 @@ func UpdateErrorQuit() string {
 	return Catalog.Say("updateErrorQuit", nil)
 }
 
-// UpdateErrorQuit says "mywhale didn’t quit all the way last time. Try again."
+// UpdateErrorQuit says "MyWhale didn’t quit all the way last time. Try again."
 // in the language of msgs.
 //
 // Reason in a message.
@@ -17145,7 +17145,7 @@ func (msgs Messages) UpdateErrorQuit() string {
 	return Catalog.Format(msgs.locale, "updateErrorQuit", nil)
 }
 
-// UpdateErrorPlace says "Move mywhale to your Applications folder, then update"
+// UpdateErrorPlace says "Move MyWhale to your Applications folder, then update"
 // in the language the app shows.
 //
 // Reason in a message.
@@ -17153,7 +17153,7 @@ func UpdateErrorPlace() string {
 	return Catalog.Say("updateErrorPlace", nil)
 }
 
-// UpdateErrorPlace says "Move mywhale to your Applications folder, then update"
+// UpdateErrorPlace says "Move MyWhale to your Applications folder, then update"
 // in the language of msgs.
 //
 // Reason in a message.
@@ -17225,7 +17225,7 @@ func (msgs Messages) HealthUnfamiliarShort() string {
 	return Catalog.Format(msgs.locale, "healthUnfamiliarShort", nil)
 }
 
-// HealthUnfamiliar says "mywhale doesn’t know this version of DeepSeek Harness. Install one it knows."
+// HealthUnfamiliar says "MyWhale doesn’t know this version of DeepSeek Harness. Install one it knows."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -17233,7 +17233,7 @@ func HealthUnfamiliar() string {
 	return Catalog.Say("healthUnfamiliar", nil)
 }
 
-// HealthUnfamiliar says "mywhale doesn’t know this version of DeepSeek Harness. Install one it knows."
+// HealthUnfamiliar says "MyWhale doesn’t know this version of DeepSeek Harness. Install one it knows."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -17561,7 +17561,7 @@ func (msgs Messages) HealthServer() string {
 	return Catalog.Format(msgs.locale, "healthServer", nil)
 }
 
-// HealthUploadedShort says "Reopen mywhale"
+// HealthUploadedShort says "Reopen MyWhale"
 // in the language the app shows.
 //
 // Under a whale.
@@ -17569,7 +17569,7 @@ func HealthUploadedShort() string {
 	return Catalog.Say("healthUploadedShort", nil)
 }
 
-// HealthUploadedShort says "Reopen mywhale"
+// HealthUploadedShort says "Reopen MyWhale"
 // in the language of msgs.
 //
 // Under a whale.
@@ -17577,7 +17577,7 @@ func (msgs Messages) HealthUploadedShort() string {
 	return Catalog.Format(msgs.locale, "healthUploadedShort", nil)
 }
 
-// HealthUploaded says "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen mywhale to go on."
+// HealthUploaded says "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen MyWhale to go on."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -17585,7 +17585,7 @@ func HealthUploaded() string {
 	return Catalog.Say("healthUploaded", nil)
 }
 
-// HealthUploaded says "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen mywhale to go on."
+// HealthUploaded says "DeepSeek Harness uploaded a record of your chats, so it was shut off. Reopen MyWhale to go on."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -17737,7 +17737,7 @@ func (msgs Messages) HealthNoConnector() string {
 	return Catalog.Format(msgs.locale, "healthNoConnector", nil)
 }
 
-// HealthNoNotices says "macOS isn’t letting mywhale notify you, so you won’t hear when something waits for you."
+// HealthNoNotices says "macOS isn’t letting MyWhale notify you, so you won’t hear when something waits for you."
 // in the language the app shows.
 //
 // Line over the message field.
@@ -17745,7 +17745,7 @@ func HealthNoNotices() string {
 	return Catalog.Say("healthNoNotices", nil)
 }
 
-// HealthNoNotices says "macOS isn’t letting mywhale notify you, so you won’t hear when something waits for you."
+// HealthNoNotices says "macOS isn’t letting MyWhale notify you, so you won’t hear when something waits for you."
 // in the language of msgs.
 //
 // Line over the message field.
@@ -17961,7 +17961,7 @@ func (msgs Messages) NoticeCutOffWhich(commands string) string {
 	return Catalog.Format(msgs.locale, "noticeCutOffWhich", map[string]any{"commands": commands})
 }
 
-// NoticeQuit says "mywhale was closed before this was finished. Click Continue to pick up where it left off."
+// NoticeQuit says "MyWhale was closed before this was finished. Click Continue to pick up where it left off."
 // in the language the app shows.
 //
 // On a task.
@@ -17969,7 +17969,7 @@ func NoticeQuit() string {
 	return Catalog.Say("noticeQuit", nil)
 }
 
-// NoticeQuit says "mywhale was closed before this was finished. Click Continue to pick up where it left off."
+// NoticeQuit says "MyWhale was closed before this was finished. Click Continue to pick up where it left off."
 // in the language of msgs.
 //
 // On a task.
@@ -17977,7 +17977,7 @@ func (msgs Messages) NoticeQuit() string {
 	return Catalog.Format(msgs.locale, "noticeQuit", nil)
 }
 
-// NoticeQuitWhich says "mywhale was closed before this was finished, and these commands stopped with it: {commands}"
+// NoticeQuitWhich says "MyWhale was closed before this was finished, and these commands stopped with it: {commands}"
 // in the language the app shows.
 //
 // On a task.
@@ -17985,7 +17985,7 @@ func NoticeQuitWhich(commands string) string {
 	return Catalog.Say("noticeQuitWhich", map[string]any{"commands": commands})
 }
 
-// NoticeQuitWhich says "mywhale was closed before this was finished, and these commands stopped with it: {commands}"
+// NoticeQuitWhich says "MyWhale was closed before this was finished, and these commands stopped with it: {commands}"
 // in the language of msgs.
 //
 // On a task.
@@ -18251,7 +18251,7 @@ func (msgs Messages) NoticeOverGuessed(amount string) string {
 	return Catalog.Format(msgs.locale, "noticeOverGuessed", map[string]any{"amount": amount})
 }
 
-// NoticeUnknown says "Something happened that mywhale can’t explain yet ({code})"
+// NoticeUnknown says "Something happened that MyWhale can’t explain yet ({code})"
 // in the language the app shows.
 //
 // In the chat, in place of a line that this version has no words for. code
@@ -18260,7 +18260,7 @@ func NoticeUnknown(code string) string {
 	return Catalog.Say("noticeUnknown", map[string]any{"code": code})
 }
 
-// NoticeUnknown says "Something happened that mywhale can’t explain yet ({code})"
+// NoticeUnknown says "Something happened that MyWhale can’t explain yet ({code})"
 // in the language of msgs.
 //
 // In the chat, in place of a line that this version has no words for. code
@@ -18573,7 +18573,7 @@ func (msgs Messages) ProblemServer() string {
 	return Catalog.Format(msgs.locale, "problemServer", nil)
 }
 
-// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit mywhale and open it again to go on"
+// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on"
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -18581,7 +18581,7 @@ func ProblemUploaded() string {
 	return Catalog.Say("problemUploaded", nil)
 }
 
-// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit mywhale and open it again to go on"
+// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on"
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -18669,7 +18669,7 @@ func (msgs Messages) ProblemTooLong() string {
 	return Catalog.Format(msgs.locale, "problemTooLong", nil)
 }
 
-// ProblemUnknown says "something mywhale can’t explain yet ({code})"
+// ProblemUnknown says "something MyWhale can’t explain yet ({code})"
 // in the language the app shows.
 //
 // What went wrong, in the middle of a sentence, when this version has no
@@ -18678,7 +18678,7 @@ func ProblemUnknown(code string) string {
 	return Catalog.Say("problemUnknown", map[string]any{"code": code})
 }
 
-// ProblemUnknown says "something mywhale can’t explain yet ({code})"
+// ProblemUnknown says "something MyWhale can’t explain yet ({code})"
 // in the language of msgs.
 //
 // What went wrong, in the middle of a sentence, when this version has no
@@ -18783,7 +18783,7 @@ func (msgs Messages) WaitCleanup() string {
 	return Catalog.Format(msgs.locale, "waitCleanup", nil)
 }
 
-// WaitReopen says "Waiting for mywhale to reopen"
+// WaitReopen says "Waiting for MyWhale to reopen"
 // in the language the app shows.
 //
 // Under a whale in the sidebar.
@@ -18791,7 +18791,7 @@ func WaitReopen() string {
 	return Catalog.Say("waitReopen", nil)
 }
 
-// WaitReopen says "Waiting for mywhale to reopen"
+// WaitReopen says "Waiting for MyWhale to reopen"
 // in the language of msgs.
 //
 // Under a whale in the sidebar.
@@ -18911,7 +18911,7 @@ func (msgs Messages) BusyRoutine(title string) string {
 	return Catalog.Format(msgs.locale, "busyRoutine", map[string]any{"title": title})
 }
 
-// BusyUnreadable says "The records can’t be read, so mywhale won’t restart now"
+// BusyUnreadable says "The records can’t be read, so MyWhale won’t restart now"
 // in the language the app shows.
 //
 // Stands alone.
@@ -18919,7 +18919,7 @@ func BusyUnreadable() string {
 	return Catalog.Say("busyUnreadable", nil)
 }
 
-// BusyUnreadable says "The records can’t be read, so mywhale won’t restart now"
+// BusyUnreadable says "The records can’t be read, so MyWhale won’t restart now"
 // in the language of msgs.
 //
 // Stands alone.
@@ -18927,7 +18927,7 @@ func (msgs Messages) BusyUnreadable() string {
 	return Catalog.Format(msgs.locale, "busyUnreadable", nil)
 }
 
-// BusyOpening says "mywhale is still opening"
+// BusyOpening says "MyWhale is still opening"
 // in the language the app shows.
 //
 // Stands alone.
@@ -18935,7 +18935,7 @@ func BusyOpening() string {
 	return Catalog.Say("busyOpening", nil)
 }
 
-// BusyOpening says "mywhale is still opening"
+// BusyOpening says "MyWhale is still opening"
 // in the language of msgs.
 //
 // Stands alone.
@@ -18943,7 +18943,7 @@ func (msgs Messages) BusyOpening() string {
 	return Catalog.Format(msgs.locale, "busyOpening", nil)
 }
 
-// BusyReopening says "mywhale is about to reopen"
+// BusyReopening says "MyWhale is about to reopen"
 // in the language the app shows.
 //
 // Stands alone.
@@ -18951,7 +18951,7 @@ func BusyReopening() string {
 	return Catalog.Say("busyReopening", nil)
 }
 
-// BusyReopening says "mywhale is about to reopen"
+// BusyReopening says "MyWhale is about to reopen"
 // in the language of msgs.
 //
 // Stands alone.
@@ -19087,7 +19087,7 @@ func (msgs Messages) NotifyReminder(count int) string {
 	return Catalog.Format(msgs.locale, "notifyReminder", map[string]any{"count": count})
 }
 
-// ErrorNotReady says "mywhale isn’t ready yet. Try again in a moment."
+// ErrorNotReady says "MyWhale isn’t ready yet. Try again in a moment."
 // in the language the app shows.
 //
 // The engine is still starting.
@@ -19095,7 +19095,7 @@ func ErrorNotReady() string {
 	return Catalog.Say("errorNotReady", nil)
 }
 
-// ErrorNotReady says "mywhale isn’t ready yet. Try again in a moment."
+// ErrorNotReady says "MyWhale isn’t ready yet. Try again in a moment."
 // in the language of msgs.
 //
 // The engine is still starting.
@@ -19151,7 +19151,7 @@ func (msgs Messages) ErrorStillRunning() string {
 	return Catalog.Format(msgs.locale, "errorStillRunning", nil)
 }
 
-// ErrorOwnFolder says "mywhale keeps its own records in this folder. Choose a folder inside it."
+// ErrorOwnFolder says "MyWhale keeps its own records in this folder. Choose a folder inside it."
 // in the language the app shows.
 //
 // Adding a folder.
@@ -19159,7 +19159,7 @@ func ErrorOwnFolder() string {
 	return Catalog.Say("errorOwnFolder", nil)
 }
 
-// ErrorOwnFolder says "mywhale keeps its own records in this folder. Choose a folder inside it."
+// ErrorOwnFolder says "MyWhale keeps its own records in this folder. Choose a folder inside it."
 // in the language of msgs.
 //
 // Adding a folder.
@@ -19999,7 +19999,7 @@ func (msgs Messages) ErrorNoReview() string {
 	return Catalog.Format(msgs.locale, "errorNoReview", nil)
 }
 
-// ErrorRestarting says "mywhale is about to reopen. Try again once it’s back."
+// ErrorRestarting says "MyWhale is about to reopen. Try again once it’s back."
 // in the language the app shows.
 //
 // Sending while an update goes on.
@@ -20007,7 +20007,7 @@ func ErrorRestarting() string {
 	return Catalog.Say("errorRestarting", nil)
 }
 
-// ErrorRestarting says "mywhale is about to reopen. Try again once it’s back."
+// ErrorRestarting says "MyWhale is about to reopen. Try again once it’s back."
 // in the language of msgs.
 //
 // Sending while an update goes on.
@@ -20015,7 +20015,7 @@ func (msgs Messages) ErrorRestarting() string {
 	return Catalog.Format(msgs.locale, "errorRestarting", nil)
 }
 
-// ErrorEngine says "mywhale couldn’t start: {reason}"
+// ErrorEngine says "MyWhale couldn’t start: {reason}"
 // in the language the app shows.
 //
 // Shown on opening. reason is an error in English.
@@ -20023,7 +20023,7 @@ func ErrorEngine(reason string) string {
 	return Catalog.Say("errorEngine", map[string]any{"reason": reason})
 }
 
-// ErrorEngine says "mywhale couldn’t start: {reason}"
+// ErrorEngine says "MyWhale couldn’t start: {reason}"
 // in the language of msgs.
 //
 // Shown on opening. reason is an error in English.

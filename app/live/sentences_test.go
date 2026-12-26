@@ -298,7 +298,7 @@ func TestErrorsAreSaidInTheLanguageOfTheMoment(t *testing.T) {
 	if !errors.Is(err, inner) || !errors.Is(error(errNotText), errNotText) || errors.Is(errNotText, errNoReview) {
 		t.Error("认不出底下是什么错")
 	}
-	both(t, "没准备好", plain(engine.ErrClosed).Error, "还没准备好，稍等一下再试", "mywhale isn’t ready yet. Try again in a moment.")
+	both(t, "没准备好", plain(engine.ErrClosed).Error, "还没准备好，稍等一下再试", "MyWhale isn’t ready yet. Try again in a moment.")
 }
 
 // 一步读写了哪几个文件，从工具的参数里认。相对的从鲸鱼的文件夹算起，不是对着文件做的就没有。

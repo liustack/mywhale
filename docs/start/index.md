@@ -6,4 +6,4 @@ audience: user
 
 # Start
 
-What mywhale is, and how to tell your first whale what's on your mind.
+What MyWhale is, and how to tell your first whale what's on your mind.

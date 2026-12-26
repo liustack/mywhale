@@ -151,7 +151,8 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 品牌名
 
-- 一律写 `mywhale`，全小写，一个词，句首也不大写，哪种语言都不翻。窗口、菜单、README、应用包、命令、目录都是这个写法。不写 MyWhale、My Whale。
+- 对外一律写 `MyWhale`，大驼峰，一个词，哪种语言都不翻：界面、菜单、窗口标题、应用包 `MyWhale.app`、安装盘、README、用户文档、对外文案。不写 Mywhale、My Whale。
+- 机器认的照旧小写：命令 `mywhale`、`mywhale://` 链接、仓库名、目录、Go 模块和包名、程序文件名、钥匙串的服务名。开发文档和代码注释里说到产品两种都行。见 [docs/internals/decisions.md](docs/internals/decisions.md)「品牌名对外写 MyWhale」。
 - 应用标识是 `com.liustack.mywhale`。首发以后不能再改。
 - 里面的 agent 中文叫「鲸鱼」，英文叫 whale。第一头默认叫「小鲸」。「主鲸鱼」只在文档和代码里用，界面上不出现。
 - 底下的程序对用户写全名 DeepSeek Harness，文档和代码里可以写 `dsh`。
