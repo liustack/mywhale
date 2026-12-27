@@ -86,30 +86,38 @@ func TestEachKindLiesOnTheGroundItsWay(t *testing.T) {
 	}
 }
 
-// The column lists every file, the one that shows marked. A click on one
-// goes to it, and with the keyboard in the column the arrows up and down go
-// too. Option-S hides it, and the stage takes its room.
-func TestTheColumnOfThumbnails(t *testing.T) {
+// The strip along the bottom lists every file, the one that shows marked,
+// small squares in one row and no names under them. A click on one goes to
+// it, and the arrows left and right turn the files, with the keyboard in the
+// strip too. The stage has the whole width, and ends above the strip.
+// Option-S hides it, and the stage takes its room.
+func TestTheStripOfThumbnails(t *testing.T) {
 	r := enter(t, Trial{})
 	paths := five(t)
 	sit := r.show(paths, 0, nil)
 	names, marked, at := r.cells()
 	if len(names) != len(paths) {
-		t.Fatalf("the column lists %q", names)
+		t.Fatalf("the strip lists %q", names)
 	}
 	for i, p := range paths {
 		if names[i] != filepath.Base(p) {
-			t.Errorf("the column lists %q, want the files in their order", names)
+			t.Errorf("the strip lists %q, want the files in their order", names)
 			break
 		}
 	}
 	if len(marked) != 1 || marked[0] != "甲.png" {
-		t.Errorf("it opened on the first, and the column marks %q", marked)
+		t.Errorf("it opened on the first, and the strip marks %q", marked)
 	}
-	// The name is under the thumbnail, not beside it: the cell is as tall
-	// as both.
-	if h := at[0].H; h < theme.GalleryThumb+2*theme.SM+theme.SizeNote {
-		t.Errorf("a cell is %v high, too low for its name under a thumbnail of %v", h, theme.GalleryThumb)
+	for i := range at {
+		if at[i].Y != at[0].Y || i > 0 && at[i].X <= at[i-1].X {
+			t.Fatalf("the cells lie at %v, want one row, left to right", at)
+		}
+	}
+	if at[0].H > theme.GalleryStrip || at[0].Y+at[0].H < height-theme.GalleryStrip {
+		t.Errorf("a cell is %v, want it in the strip of %v along the bottom", at[0], theme.GalleryStrip)
+	}
+	if h := at[0].H; h > theme.GalleryThumb+2*theme.XS+0.5 {
+		t.Errorf("a cell is %v high, more than its thumbnail of %v: a name under it", h, theme.GalleryThumb)
 	}
 	r.ClickAt(ui.Point{X: at[3].X + at[3].W/2, Y: at[3].Y + at[3].H/2})
 	r.settle()
@@ -117,28 +125,28 @@ func TestTheColumnOfThumbnails(t *testing.T) {
 		t.Errorf("a click on the fourth went to %d", r.at())
 	}
 	if _, marked, _ := r.cells(); len(marked) != 1 || marked[0] != "丁.pdf" {
-		t.Errorf("on the fourth, the column marks %q", marked)
+		t.Errorf("on the fourth, the strip marks %q", marked)
 	}
-	r.Key(0, ui.KeyDown)
+	r.Key(0, ui.KeyRight)
 	r.settle()
 	if r.at() != 4 {
-		t.Errorf("down in the column went to %d, want 4", r.at())
+		t.Errorf("right in the strip went to %d, want 4", r.at())
 	}
-	r.Key(0, ui.KeyUp)
-	r.Key(0, ui.KeyUp)
+	r.Key(0, ui.KeyLeft)
+	r.Key(0, ui.KeyLeft)
 	r.settle()
 	if r.at() != 2 {
-		t.Errorf("up twice in the column went to %d, want 2", r.at())
+		t.Errorf("left twice in the strip went to %d, want 2", r.at())
 	}
-	if w := ui.Untrack(sit.area).Width; w != width-theme.GalleryColumn {
-		t.Errorf("with the column, the stage is %v wide", w)
+	if got := ui.Untrack(sit.area); got.Width != width || got.Height != height-theme.BarHeight-theme.GalleryStrip {
+		t.Errorf("with the strip, the stage is %v, want all the width and the height above the strip", got)
 	}
 	r.Key(ui.Alt, ui.KeyS)
 	r.settle()
 	if names, _, _ := r.cells(); len(names) != 0 {
-		t.Errorf("Option-S left the column listing %q", names)
+		t.Errorf("Option-S left the strip listing %q", names)
 	}
-	if w := ui.Untrack(sit.area).Width; w != width {
-		t.Errorf("without the column, the stage is %v wide, want all %v", w, float32(width))
+	if h := ui.Untrack(sit.area).Height; h != height-theme.BarHeight {
+		t.Errorf("without the strip, the stage is %v high, want all %v", h, float32(height-theme.BarHeight))
 	}
 }

@@ -66,28 +66,17 @@ func (sit *sitting) hide() {
 	sit.shown.Animate(0, ui.Animation{Duration: theme.ControlsOut, Ease: ui.EaseInOut, NonMotion: true})
 }
 
-// head is the top of the page, on the window's toolbar, as a page pushed in
-// has it: the way back and the file's name at the left, what else can be
-// done with it at the right.
-func (sit *sitting) head(look looks) {
-	back := locales.CommonBack()
-	row := ui.Row().DragWindow().Role(ui.RoleToolbar).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight),
-		s.Align(s.Center), s.Gap(theme.XS), s.PaddingRight(theme.SM), s.PaddingLeft(func() float32 { return sit.v.o.Lead() }), kit.Recede())
-	row.Children(func() {
-		kit.IconButton("chevron.left", back, sit.leave).Tooltip(back + " " + ui.ShortcutText(0, ui.KeyEscape))
-		ui.Column().PassThrough(true).Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).TruncateMiddle().
-				Style(theme.Headline, theme.OneLine, s.TextColor(look.ink)).Role(ui.RoleHeading)
-			ui.Text(sit.about).Style(theme.Note, theme.OneLine, theme.Figures, s.TextColor(look.soft))
-		})
-		at := func() int { return sit.at.Peek() }
-		kit.IconMenu("ellipsis", locales.CommonMore(), func(m *ui.Menu) {
-			m.Item(locales.FilesOpen()).Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { sit.open(at()) })
-			m.Item(locales.FilesReveal()).Icon(kit.MenuIcon("folder")).OnClick(func() { sit.reveal(at()) })
-			m.Separator()
-			m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon("doc.on.doc")).OnClick(func() { sit.c.WriteClipboard(sit.paths[at()]) })
-		})
-	})
+// head is the top of the page, all of the window's toolbar, as a page pushed
+// in has it: the way back and the file's name at the left, what else can be
+// done with it at the right, a button each.
+func (sit *sitting) head() {
+	at := func() int { return sit.at.Peek() }
+	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
+		Tools: func() {
+			kit.ToolButton("arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
+			kit.ToolButton("folder", locales.FilesReveal(), func() { sit.reveal(at()) })
+			kit.ToolButton("doc.on.doc", locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
+		}})
 }
 
 // about is how large the file that shows is, and when it last changed.
@@ -103,51 +92,36 @@ func (sit *sitting) about() string {
 	return locales.GalleryAbout(kit.Bytes(info.Size()), kit.DayTime(info.ModTime(), sit.c.Now()))
 }
 
-// column is the list of the files at the left of the page, as Preview's
-// sidebar of thumbnails: a picture of each, its name under it, the one that
-// shows marked. A click goes to a file, and with the keyboard in the column
-// the arrows up and down go too.
-func (sit *sitting) column(look looks) {
+// scrubber is the row of the files along the bottom of the page, as Finder's
+// gallery view has it: a small square of each, the one that shows marked, no
+// names, the head says the one that shows. Space alone parts it from the
+// stage, and it shows no scroll bar: two fingers scroll it, a click goes to a
+// file, the arrows left and right turn the files as anywhere on the page.
+func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
-		Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(0), s.Left(0), s.Width(theme.GalleryColumn),
-			s.BorderWidth(0, theme.Line, 0, 0), s.BorderColor(theme.Separator)).
-		OnKey(func(k ui.KeyEvent) bool {
-			if k.Mods != 0 || k.Key != ui.KeyUp && k.Key != ui.KeyDown {
-				return false
-			}
-			sit.turn(map[ui.Key]int{ui.KeyUp: -1, ui.KeyDown: 1}[k.Key])
-			return true
-		})
+		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(theme.GalleryStrip)).Scrollbars(false)
 	list.Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS)).Children(func() {
+		ui.Row().Style(s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {
-				sit.cell(look, i)
+				sit.cell(i)
 			}
 		})
 	})
 }
 
-// cell is a file in the column.
-func (sit *sitting) cell(look looks, i int) {
+// cell is a file in the strip.
+func (sit *sitting) cell(i int) {
 	now := func() bool { return sit.at.Get() == i }
 	name := filepath.Base(sit.paths[i])
-	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).OnClick(func() { sit.go_(i) }).Style(
-		s.Width(s.Fill), s.Direction(s.Vertical), s.Padding(theme.SM, theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRow), s.Shrink(0),
+	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).Tooltip(name).OnClick(func() { sit.go_(i) }).Style(
+		s.Padding(theme.XS), s.Radius(theme.RadiusRow), s.Shrink(0),
 		s.Dynamic(func() s.Attr {
 			if now() {
 				return s.Background(theme.Parked)
 			}
 			return s.Of()
 		}))
-	b.Children(func() {
-		sit.thumbTile(i)
-		ui.Text(name).TruncateMiddle().PassThrough(true).Style(theme.Note, theme.OneLine, s.MaxWidth(s.Fill), s.TextColor(func() s.Color {
-			if now() {
-				return look.ink
-			}
-			return look.soft
-		}))
-	})
+	b.Children(func() { sit.thumbTile(i) })
 	ui.Watch(now, func(on, _ bool) {
 		if on {
 			b.ScrollIntoView(ui.ScrollIntoViewOptions{})
@@ -155,8 +129,8 @@ func (sit *sitting) cell(look looks, i int) {
 	})
 }
 
-// thumbTile is the square of a file in the column: every one the same size, so
-// that the names under them lie on one line. As Photos has it, the picture
+// thumbTile is the square of a file in the strip, every one the same size. As
+// Photos has it, the picture
 // fills the square and is cut to it, a document from the top of its first
 // page. In light mode a faint edge keeps white paper and white pictures apart
 // from the white column.
