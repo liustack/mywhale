@@ -13,8 +13,7 @@ import (
 // Access 是一样东西谁能用：一行一个菜单，写着此刻的实情。技能、连接器、浏览器和操作电脑都用它。
 type Access struct {
 	All func() []Whale
-	// Everyone 是开给所有鲸鱼，以后新来的也有，除了单独关掉的。只能一头一头开的（浏览器）是 nil，
-	// 菜单里就没有「所有鲸鱼」那一项。
+	// Everyone 是开给所有鲸鱼，以后新来的也有，除了单独关掉的。
 	Everyone    func() bool
 	SetEveryone func(on bool) error
 	On          func(id int64) bool

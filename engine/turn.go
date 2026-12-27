@@ -35,8 +35,9 @@ type turn struct {
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
 	retry    Retry
-	drafts   []int64  // of skills, which it was asked to write
-	gates    []string // calls to connectors that were asked about, see closeGates
+	drafts   []int64         // of skills, which it was asked to write
+	gates    []string        // calls to connectors that were asked about, see closeGates
+	sites    map[string]bool // see agreedTo
 	// forwards got where they were to go in this turn. Their lines come after
 	// the reply, which says why.
 	forwards []handoffRow
@@ -195,7 +196,7 @@ func (c *conversation) handle(session string, what What) {
 		if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
 			args = k.args
 		}
-		c.approvalAsked(t, w, args)
+		c.approvalAsked(t, w, args, args, nil)
 	case QuestionAsked:
 		c.questionAsked(t, w)
 	case AskWithdrawn:

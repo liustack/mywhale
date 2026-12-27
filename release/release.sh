@@ -197,7 +197,7 @@ build_app() {
 	if [ -f "$ICON" ]; then export ICON; fi
 	ARCH=$ARCH "$COMPUTER" "$app/Contents/Helpers" "$version"
 	# What is in the two Go programs is read from them, so nothing can be left out.
-	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib -libraries cmd/computer/licenses \
+	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib -libraries connector/chrome/lib -libraries cmd/computer/licenses \
 		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
 		die "the licenses of what is in the app are not all there, see above."
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"

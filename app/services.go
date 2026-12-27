@@ -7,6 +7,7 @@ import (
 
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/browse"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
@@ -47,5 +48,6 @@ type Services struct {
 	Skills     skills.Library
 	Connectors connectors.Rack
 	Computer   computer.Switch
+	Browsers   browse.Windows
 	Pages      pages.Looks
 }

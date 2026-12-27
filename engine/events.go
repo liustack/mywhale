@@ -38,6 +38,8 @@ const (
 	SkillsChanged EventKind = "skills_changed"
 	// ConnectorsChanged is the same for connectors.
 	ConnectorsChanged EventKind = "connectors_changed"
+	// BrowserChanged says that Browser of WhaleID is to be read again.
+	BrowserChanged EventKind = "browser_changed"
 	// ComputerChanged says that Computer is to be read again.
 	ComputerChanged EventKind = "computer_changed"
 	// HealthChanged says that Health is to be read again.

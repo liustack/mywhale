@@ -24,7 +24,19 @@ type Call struct {
 	Connector Connector
 	Tool      string          // the server's name for it
 	Args      json.RawMessage // just as they will be passed on
+	// Page is what it is about when it is one of the browser, nil otherwise. With
+	// a Step nil means that the user has done it.
+	Page *Page
+	// Shot is a picture of the page, a JPEG, for the user only. Nil when there is
+	// none.
+	Shot []byte
+	// Seat is the same for every question about one call, nil when there is only
+	// one. Whoever asks keeps there what they found out about it.
+	Seat *Seat
 }
+
+// Seat is for whoever asks.
+type Seat struct{ Value any }
 
 // RelayConfig is what a Relay works with. All but CallLimit must be set.
 type RelayConfig struct {
@@ -35,6 +47,12 @@ type RelayConfig struct {
 	// Ask asks the user about a call and waits for the answer. The call is only
 	// made when it gives nil. The model reads any error.
 	Ask func(context.Context, Call) error
+	// Agreed says whether the user has said yes to an ActSite already, for what the
+	// whale is at. It is asked about nothing else, and does not ask the user.
+	// Without it they are asked each time.
+	Agreed func(context.Context, Call) bool
+	// Moved tells that Browser says something else of a whale now. Optional.
+	Moved func(whaleID int64)
 	// CallLimit is how long a call may take, 2 minutes when zero.
 	CallLimit time.Duration
 }
@@ -56,6 +74,7 @@ type Relay struct {
 
 	mu    sync.Mutex
 	lines map[route]*line
+	laps  map[int64]*lap // by whale, see Browser
 }
 
 // route is where a request leads: a connector as it was when dsh was told of
@@ -93,7 +112,7 @@ func NewRelay(cfg RelayConfig) *Relay {
 	if cfg.CallLimit == 0 {
 		cfg.CallLimit = 2 * time.Minute
 	}
-	r := &Relay{cfg: cfg, lines: map[route]*line{}}
+	r := &Relay{cfg: cfg, lines: map[route]*line{}, laps: map[int64]*lap{}}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
 	r.handler = mcp.NewStreamableHTTPHandler(func(req *http.Request) *mcp.Server {
 		return r.server(req.Context().Value(routeKey{}).(route))
@@ -102,6 +121,9 @@ func NewRelay(cfg RelayConfig) *Relay {
 		// takes. A call dsh gives up ends here as well.
 		Stateless: true, PropagateRequestCancellation: true,
 	})
+	if b := cfg.Store.cfg.Browser; b != nil {
+		b.Closed(r.shut)
+	}
 	return r
 }
 
@@ -192,6 +214,9 @@ func (r *Relay) tools(ctx context.Context, to route) ([]*mcp.Tool, error) {
 			out = append(out, t)
 		}
 	}
+	if c.Builtin == browserKey {
+		out = append(out, handOver)
+	}
 	return out, nil
 }
 
@@ -227,17 +252,33 @@ func (r *Relay) admit(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (
 	}
 }
 
-func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
-	l, err := r.admit(ctx, to, p)
+func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (res *mcp.CallToolResult, err error) {
+	c, _, err := r.cfg.Store.follow(ctx, to)
+	switch {
+	case err != nil:
+		err = fmt.Errorf("The tool was not called: %w", err)
+	case c.Builtin == browserKey:
+		res, err = r.browse(ctx, to, c, p)
+	default:
+		var l *line
+		if l, err = r.admit(ctx, to, p); err == nil {
+			res, err = r.make(ctx, l, Call{Tool: p.Name, Args: arguments(p)})
+		}
+	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	if err != nil {
 		return refusal("%v", err), nil
 	}
+	return res, nil
+}
+
+// make makes a call. An error is only that ctx has ended.
+func (r *Relay) make(ctx context.Context, l *line, k Call) (*mcp.CallToolResult, error) {
 	limited, cancel := context.WithTimeout(ctx, r.cfg.CallLimit)
 	defer cancel()
-	res, err := l.session.CallTool(limited, &mcp.CallToolParams{Name: p.Name, Arguments: arguments(p)})
+	res, err := l.session.CallTool(limited, &mcp.CallToolParams{Name: k.Tool, Arguments: k.Args})
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
@@ -306,7 +347,7 @@ func (r *Relay) reach(ctx context.Context, to route) (Connector, *line, error) {
 		l = &line{up: make(chan struct{}), over: make(chan struct{})}
 		ctx, l.hangUp = context.WithCancel(r.ctx)
 		r.lines[to] = l
-		r.running.Go(func() { r.hold(ctx, to, l, c.Definition, vs) })
+		r.running.Go(func() { r.hold(ctx, to, l, c, vs) })
 	}
 	r.mu.Unlock()
 	select {
@@ -318,7 +359,7 @@ func (r *Relay) reach(ctx context.Context, to route) (Connector, *line, error) {
 }
 
 // hold makes a connection and stays with it until it ends.
-func (r *Relay) hold(ctx context.Context, to route, l *line, d Definition, vs []stored) {
+func (r *Relay) hold(ctx context.Context, to route, l *line, c Connector, vs []stored) {
 	defer close(l.over)
 	defer l.hangUp()
 	forget := func() {
@@ -328,7 +369,7 @@ func (r *Relay) hold(ctx context.Context, to route, l *line, d Definition, vs []
 			delete(r.lines, to)
 		}
 	}
-	w, err := r.connect(ctx, to.whale, l, d, vs)
+	w, err := r.connect(ctx, to.whale, l, c, vs)
 	if err != nil {
 		l.err = errors.New(tidy(hide(err.Error(), l.secrets)))
 		forget()
@@ -351,17 +392,17 @@ func (r *Relay) hold(ctx context.Context, to route, l *line, d Definition, vs []
 	<-ended
 }
 
-func (r *Relay) connect(ctx context.Context, whaleID int64, l *line, d Definition, vs []stored) (w *wire, err error) {
+func (r *Relay) connect(ctx context.Context, whaleID int64, l *line, c Connector, vs []stored) (w *wire, err error) {
 	if l.secrets, err = r.cfg.Store.secretsOf(vs); err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(r.cfg.Dir(whaleID), d.Name)
-	if d.Transport == Stdio {
+	dir := filepath.Join(r.cfg.Dir(whaleID), c.Name)
+	if c.Transport == Stdio {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
 	}
 	limited, cancel := context.WithTimeout(ctx, r.cfg.Store.cfg.CheckLimit)
 	defer cancel()
-	return r.cfg.Store.dial(limited, d, l.secrets, dir)
+	return r.cfg.Store.dial(limited, c, l.secrets, whaleID, dir)
 }
