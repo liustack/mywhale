@@ -61,6 +61,9 @@ func plugOf(c engine.Connector) connectors.Connector {
 	if out.Browser {
 		out.Title = locales.SettingsBrowser() // 应用自带的，名字跟着界面走。别的是你起的
 	}
+	if d, ok := diaryOf(c.Builtin); ok {
+		out.Diary, out.Title = d, d.Title()
+	}
 	for _, v := range c.Values {
 		out.Values = append(out.Values, connectors.Value{Name: v.Name, Value: v.Value, Secret: v.Secret})
 	}

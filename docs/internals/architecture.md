@@ -607,6 +607,27 @@ flowchart LR
 - **做到一半被系统挡住。** 用户只给了几个应用时，从小程序的报错里认出是哪个应用，写进对话，鲸鱼可以接着做别的。授权被收回时停下这一回合或这件支线，写明缺哪一样。
 - 一头动电脑时别的鲸鱼不排队，也没有「正在操作」的提示，还没做。
 
+## 日历和提醒事项
+
+两个自带的连接器，默认关，打开一次所有鲸鱼都能用，要 macOS 14 以上（`engine/calendar.go`）。鲸鱼用的是这台电脑上「日历」和「提醒事项」里的东西，不用登录，也没有密钥。
+
+```mermaid
+flowchart LR
+  dsh --> relay["connector.Relay"]
+  relay -->|"内存里的一条线"| server["calendar.Server"]
+  gate["engine 的审批卡片"] -->|"calendar.Look：这一下会改什么"| helper
+  server -->|"一问一个进程"| helper["MyWhale Calendar and Reminders"]
+  helper --> mac["EventKit，macOS 的授权"]
+```
+
+- **读写日历的是另一个小程序** `MyWhale Calendar and Reminders.app`（`cmd/calendar`，Swift）。系统把授权给了哪个程序，就只有它有，所以看日历和操作电脑是两个程序，给了一样不等于给了另一样。日历和提醒事项在系统里本来就分开问，用同一个就行。装在数据目录的 `calendar/`，规矩和操作电脑的那个一样（`bundle.Install`）。
+- **问一句，答一句，退出。** 标准输入一行 JSON，标准输出一行 JSON。每次都是新的进程，权限、时区、内容就都是此刻的。没有允许时它不碰日历，只说没允许，系统不会因此弹窗。只有 `request` 会让系统问用户，只在用户打开开关、点「去允许…」时发。
+- **它只听 MyWhale 的。** 发布的包里写着只有 `com.liustack.mywhale` 叫得动它，起来时核对叫它的程序的签名（`Identity.swift`）。不然鲸鱼在命令行里跑它，就绕过审批了。开发时编的不查。
+- **工具在 MyWhale 里。** 连接器的连法多一种 `connector.Own`：不起别的程序，`Config.Own` 给一个 MCP 服务，用内存里的一条线接上。只给自带的用，用户新建、导入都写不出来。名字是 `mac-calendar` 和 `mac-reminders`，不和用户自己接的 `calendar` 撞。每次调用照样经过 `Relay`，档位和审批与别的连接器一样：看的直接用，加、改、勾掉、删先问。
+- **卡片写的是真的那一条。** 问用户之前 `calendar.Look` 先读出现在的样子，算出要改成什么，存进审批的 `about`。找不到、只读、参数不对的当场退回给鲸鱼，不拿来问用户。日程的编号里带着它几点开始，批准之前被挪过的就找不到了，不会改到另一次上。删除按收不回来的办（`LostEvent` `LostSeries` `LostReminder`）。
+- **系统让到哪一步：** 还没问、没给、只能加、管理员不让、全给了、查不到。那一页开着才定时问（没好 2 秒一次，好了 10 秒一次）。只能加时，加日程照样能用，看、改、删都退回，说清为什么。
+- **鲸鱼要用，开关却关着。** 它调 `connector_offer`，得到「有这个连接器，关着，让用户去打开」，对话里多一张去那个开关的卡片（`Notice` 的 `connect`）。系统没让的也是这张。用户再说话之前，同一样只放一张。工具里没有打开它的办法。
+
 ## 文件的画面
 
 对话里的图片、视频首帧、PDF 和幻灯片首页都由系统快速查看生成（mygo 的 `plugins/thumbnail`），应用不解码、不存画面。
@@ -760,6 +781,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
 | 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
+| 日历和提醒事项 | `cmd/calendar`（小程序），`calendar`（工具和要改什么），`engine/calendar.go`，画面 `app/connectors/diary.go`，卡片怎么写在 `app/live/diary.go`，假日历 `calendar/calendartest` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |

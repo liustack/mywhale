@@ -119,8 +119,8 @@ func (d *drawer) tiers(t *testing.T, title string) map[string]connectors.Tier {
 	return out
 }
 
-// 自带的两样固定在最上面，一个都没接、没开过也在。上下键跳过分组标题，右边跟着换。
-func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
+// 自带的几样固定在最上面，一个都没接、没开过也在。上下键跳过分组标题，右边跟着换。
+func TestTheBuiltInOnesHeadTheConnectors(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := connectorsIn(t, prefsSetup{still: true, world: w})
@@ -144,7 +144,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 
 	d = connectorsIn(t, prefsSetup{still: true})
 	var walked []string
-	for range 5 {
+	for range 7 {
 		for _, a := range d.AccessAll() {
 			if a.Role == ui.RoleListItem && a.Selected {
 				walked = append(walked, a.Name)
@@ -153,7 +153,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 		d.Key(0, ui.KeyDown)
 		d.Advance(settle)
 	}
-	if want := []string{"浏览器", "操作电脑", "待办清单，连不上", "账本，连不上", "笔记，正在试"}; !slices.Equal(walked, want) {
+	if want := []string{"浏览器", "操作电脑", "日历", "提醒事项", "待办清单，连不上", "账本，连不上", "笔记，正在试"}; !slices.Equal(walked, want) {
 		t.Errorf("往下走过的是 %q，应当是 %q", walked, want)
 	}
 }
@@ -567,16 +567,16 @@ func TestANewConnectorGoesToEveryone(t *testing.T) {
 	}
 	d := connectorsIn(t, prefsSetup{still: true, h: 900})
 	d.do(t, "新建连接器…")
-	fill(d, "日历")
+	fill(d, "通讯录")
 	if a, ok := d.AccessByRole(ui.RoleButton, "创建并连接"); !ok || a.Disabled || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return strings.HasPrefix(a.Name, "谁能用，") && a.Bounds.X <= 700 }) {
 		t.Errorf("新建的表单里摊着谁能用，或者建不了：%q", d.Texts())
 	}
 	d.Key(0, ui.KeyEnter)
 	d.Advance(settle)
-	if on, every := d.uses(t, "日历"); !every || len(on) != len(d.world.Services().Whales.Whales()) {
+	if on, every := d.uses(t, "通讯录"); !every || len(on) != len(d.world.Services().Whales.Whales()) {
 		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
 	}
-	if !d.row(t, "日历").Selected {
+	if !d.row(t, "通讯录").Selected {
 		t.Error("建好了没停在它上面")
 	}
 

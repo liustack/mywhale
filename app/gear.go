@@ -26,7 +26,7 @@ type item struct {
 // hand 是一头鲸鱼的技能，或者它的连接器。
 type hand struct {
 	drafts []item
-	all    []item // 应用里有的每一个，关着的也在，自带的浏览器和操作电脑在最前面
+	all    []item // 应用里有的每一个，关着的也在，自带的在最前面
 }
 
 // held 是开着几个。
@@ -109,7 +109,7 @@ func (w *Window) ShowDraft(d skills.Draft) {
 	w.show(d.Whale, 0)
 }
 
-// toolsOf 是一头鲸鱼的连接器。自带的两样固定在最前面。只能在视图里叫。
+// toolsOf 是一头鲸鱼的连接器。自带的几样固定在最前面。只能在视图里叫。
 func (w *Window) toolsOf(whale int64) func() hand {
 	type now struct {
 		all     []connectors.Connector
@@ -119,10 +119,17 @@ func (w *Window) toolsOf(whale int64) func() hand {
 	rack, sw := w.sv.Connectors, w.sv.Computer
 	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale), rack.Browser(whale)} })
 	hands := kit.Follow(sw.Watch, sw.Computer)
+	kept := kit.Follow(w.sv.Diaries.Watch, func() [2]connectors.DiaryUse {
+		return [2]connectors.DiaryUse{w.sv.Diaries.Diary(connectors.Calendar), w.sv.Diaries.Diary(connectors.Reminders)}
+	})
 	return func() hand {
 		got, u := at.Get(), hands.Get()
 		browser := item{id: connectors.BrowserID, name: locales.SettingsBrowser()}
 		out := hand{}
+		diaries := make([]item, len(connectors.Kept))
+		for i, d := range connectors.Kept {
+			diaries[i] = item{id: d.ID(), name: d.Title()}
+		}
 		var rest []item
 		for _, c := range got.all {
 			x := item{id: c.ID, name: c.Title}
@@ -134,13 +141,21 @@ func (w *Window) toolsOf(whale int64) func() hand {
 				browser = x
 				continue
 			}
+			if i := slices.Index(connectors.Kept, c.Diary); i >= 0 {
+				x.id, x.name = c.Diary.ID(), c.Diary.Title()
+				if short := kept.Get()[i].Short(); x.on && short != "" {
+					x.short, x.bad = short, true
+				}
+				diaries[i] = x
+				continue
+			}
 			rest = append(rest, x)
 		}
 		screen := item{id: connectors.ComputerID, name: locales.SettingsComputer(), on: u.Open() && u.Has(whale)}
 		if screen.on && !u.Pending && u.Lacks() {
 			screen.short, screen.bad = locales.ComputerNotAllowed(), true
 		}
-		out.all = append([]item{browser, screen}, rest...)
+		out.all = slices.Concat([]item{browser, screen}, diaries, rest)
 		return out
 	}
 }

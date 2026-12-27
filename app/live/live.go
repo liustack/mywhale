@@ -167,7 +167,7 @@ func (l *Live) Services() app.Services {
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
-		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Browsers: browsers{l}, Pages: looks{l},
+		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l},
 	}
 }
 
@@ -240,6 +240,8 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		d.skills = true
 	case engine.ComputerChanged:
 		l.check("computer", l.extras.control.refresh(anyone))
+	case engine.CalendarsChanged:
+		l.check("calendars", l.extras.diaries.refresh(anyone))
 	case engine.ConnectorsChanged:
 		d.plugs = true
 	case engine.BrowserChanged:

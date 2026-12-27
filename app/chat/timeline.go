@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
@@ -45,6 +46,8 @@ type Stage struct {
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
 	Stopped func(r approvals.Request, desk approvals.Desk)
+	// Connect 画一张带你去打开日历或提醒事项的卡片，nil 就只写一句话。
+	Connect func(whale int64, d connectors.Diary)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -57,7 +60,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -241,6 +244,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Roster.MatterLine(t.Whale, *e.Matter, func() bool { return t.lastNamed(id) }, l.named, t.still, t.Focus, func() {
 							kit.Tell(locales.OneThingNotChangedBack(), t.src.ChangeBack(t.Whale, id))
 						})
+						return
+					}
+					if e.Connect != "" && v.Connect != nil {
+						v.Connect(t.Whale, e.Connect)
 						return
 					}
 					if e.Notice == NoticeReminder {

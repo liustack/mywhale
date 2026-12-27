@@ -11,12 +11,57 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// browserTools 是内置浏览器的工具叫什么，常用的在前。浏览器的版本是定死的，所以能逐个起名字。
-// 别的连接器的工具各家自己定，没法翻。
-var browserTools = []struct {
+// named 是一份自带的工具各叫什么，照排的先后。nil 是别人的，叫什么由对方说。
+type named []struct {
 	name  string
 	title func() string
-}{
+}
+
+// at 是它排第几，不认得的排在最后。
+func (n named) at(name string) int {
+	for i, t := range n {
+		if t.name == name {
+			return i
+		}
+	}
+	return len(n)
+}
+
+// title 是一个工具叫什么，不认得的给回原名。
+func (n named) title(name string) string {
+	if i := n.at(name); i < len(n) {
+		return n[i].title()
+	}
+	return name
+}
+
+// quoted 是几个工具，写进一句话里。
+func (n named) quoted(names []string) string {
+	out := ""
+	for i, x := range names {
+		one := locales.Quoted(n.title(x))
+		if i > 0 {
+			one = locales.BrowserToolsJoin(out, one)
+		}
+		out = one
+	}
+	return out
+}
+
+// names 是它的工具叫什么。
+func (c Connector) names() named {
+	switch {
+	case c.Browser:
+		return browserTools
+	case c.Diary != "":
+		return c.Diary.of().tools
+	}
+	return nil
+}
+
+// browserTools 是内置浏览器的工具叫什么，常用的在前。浏览器的版本是定死的，所以能逐个起名字。
+// 别的连接器的工具各家自己定，没法翻。
+var browserTools = named{
 	{"browser_navigate", locales.BrowserToolNavigate},
 	{"browser_click", locales.BrowserToolClick},
 	{"browser_type", locales.BrowserToolType},
@@ -46,44 +91,18 @@ var browserTools = []struct {
 }
 
 // BrowserTool 是内置浏览器的一个工具叫什么。不认得的给回原名。
-func BrowserTool(name string) string {
-	if i := known(name); i < len(browserTools) {
-		return browserTools[i].title()
-	}
-	return name
-}
-
-// known 是它排第几，不认得的排在最后。
-func known(name string) int {
-	for i, t := range browserTools {
-		if t.name == name {
-			return i
-		}
-	}
-	return len(browserTools)
-}
-
-// quoted 是几个浏览器的工具，写进一句话里。
-func quoted(names []string) string {
-	out := ""
-	for i, n := range names {
-		one := locales.Quoted(BrowserTool(n))
-		if i > 0 {
-			one = locales.BrowserToolsJoin(out, one)
-		}
-		out = one
-	}
-	return out
-}
+func BrowserTool(name string) string { return browserTools.title(name) }
 
 // tools 是它带来的工具：两组各一行一个菜单，能改东西的在前。要一个个定的收在底下。
-func (k *Sockets) tools(id int64, browser bool) {
+func (k *Sockets) tools(id int64) {
+	c, _ := k.peek(id)
+	called := c.names()
 	of := func(reads bool) func() []Tool {
 		return func() []Tool {
 			c, _ := k.find(id)
 			out := slices.DeleteFunc(slices.Clone(c.Tools), func(t Tool) bool { return t.ReadOnly != reads })
-			if browser {
-				slices.SortStableFunc(out, func(a, b Tool) int { return known(a.Name) - known(b.Name) })
+			if called != nil {
+				slices.SortStableFunc(out, func(a, b Tool) int { return called.at(a.Name) - called.at(b.Name) })
 			}
 			return out
 		}
@@ -92,18 +111,18 @@ func (k *Sockets) tools(id int64, browser bool) {
 	some := func(of func() []Tool) func() bool { return func() bool { return len(of()) > 0 } }
 	ui.Show(func() bool { return len(changes())+len(reads()) > 0 }, func() {
 		detail := ""
-		if browser {
+		if c.Browser {
 			detail = locales.ToolsBrowserDetail()
 		}
 		kit.Group(locales.ToolsTitle(), detail, func() {
 			ui.Show(some(changes), func() { k.gang(id, locales.ToolsChange(), false, false, changes) })
 			ui.Show(func() bool { return len(changes()) > 0 && len(reads()) > 0 }, func() { kit.Rule(theme.MD) })
 			// 自带的是我们自己核对过的，别家的只看不改是对方说的。
-			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), !browser, true, reads) })
+			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), called == nil, true, reads) })
 		})
 		kit.Unfold(ui.NewSignal(false), locales.ToolsEach(), func() {
-			k.each(id, browser, locales.ToolsChangeHeading(), changes)
-			k.each(id, browser, locales.ToolsReadHeading(), reads)
+			k.each(id, called, locales.ToolsChangeHeading(), changes)
+			k.each(id, called, locales.ToolsReadHeading(), reads)
 		})
 	})
 }
@@ -186,7 +205,7 @@ func (k *Sockets) gang(id int64, title string, claimed, reads bool, of func() []
 }
 
 // each 把一组里的每个工具各列一行，各定各的。
-func (k *Sockets) each(id int64, browser bool, title string, of func() []Tool) {
+func (k *Sockets) each(id int64, called named, title string, of func() []Tool) {
 	names := func() []string {
 		var out []string
 		for _, t := range of() {
@@ -210,8 +229,8 @@ func (k *Sockets) each(id int64, browser bool, title string, of func() []Tool) {
 						tiered(func() Tier { return t().Tier }, title, func(to Tier) error { return k.rack.SetTool(id, name, to) })
 					})
 				}
-				if browser {
-					title := BrowserTool(name)
+				if called != nil {
+					title := called.title(name)
 					row(theme.Row, title, func() {
 						ui.Text(title).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).Tooltip(name)
 					})

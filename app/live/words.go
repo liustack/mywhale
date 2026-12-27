@@ -79,7 +79,10 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 	if v, ok := verbOf(tool); ok {
 		return v, summary
 	}
-	if strings.HasPrefix(tool, "mcp__") {
+	if server, _, _ := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__"); server != tool {
+		if _, ok := diaryOf(server); ok {
+			summary = diaryObject(args)
+		}
 		return chat.DeedUse, strings.TrimSpace(plug(tool) + " " + summary)
 	}
 	return chat.DeedOther, summary
@@ -174,6 +177,12 @@ func plug(tool string) string {
 			name = locales.Quoted(title)
 		}
 	}
+	if d, ok := diaryOf(server); ok {
+		server = d.Title()
+		if title := d.Tool(name); title != name {
+			name = locales.Quoted(title)
+		}
+	}
 	return locales.StepToolOf(name, server)
 }
 
@@ -248,6 +257,8 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
+	case engine.NoticeConnect:
+		e.Connect = connectors.Diary(n.Detail)
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			m := settled(*n.Matter)
@@ -305,6 +316,7 @@ var said = []struct {
 	{engine.ErrOldSystem, locales.ErrorOldSystem},
 	{engine.ErrNoBrowser, locales.BrowserNoWindow},
 	{engine.ErrNoOperator, locales.ErrorNoOperator},
+	{engine.ErrNoCalendar, locales.ErrorNoCalendar},
 	{skill.ErrContent, locales.ErrorSkillContent},
 	{skill.ErrNameTaken, locales.ErrorSkillName},
 	{skill.ErrSource, locales.ErrorSkillSource},

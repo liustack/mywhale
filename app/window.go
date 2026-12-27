@@ -195,6 +195,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
+		Connect: func(whale int64, d connectors.Diary) {
+			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) })
+		},
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})

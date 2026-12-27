@@ -1314,6 +1314,14 @@
   "@settingsComputer": {
     "description": "Page of Settings and its title: whales working in the apps on this Mac."
   },
+  "settingsCalendar": "Calendar",
+  "@settingsCalendar": {
+    "description": "The built-in connector to the Calendar app, in lists and as the title of its page. The name Apple gives the app."
+  },
+  "settingsReminders": "Reminders",
+  "@settingsReminders": {
+    "description": "The built-in connector to the Reminders app. The name Apple gives the app."
+  },
   "settingsFolders": "Folders",
   "@settingsFolders": {
     "description": "Page of Settings and its title."
@@ -2455,6 +2463,189 @@
   "computerRights": "Allow in System Settings",
   "@computerRights": {
     "description": "Heading."
+  },
+  "calendarSwitch": "Let whales use your calendar",
+  "@calendarSwitch": {
+    "description": "The one switch on the Calendar page, and the title of a card in the chat that leads to it."
+  },
+  "remindersSwitch": "Let whales use your reminders",
+  "@remindersSwitch": {
+    "description": "The one switch on the Reminders page, and the title of a card in the chat that leads to it."
+  },
+  "diaryRights": "What You Need to Allow",
+  "@diaryRights": {
+    "description": "Heading over the one permission macOS asks for, on the Calendar and Reminders pages."
+  },
+  "calendarRight": "Full access to your calendar",
+  "@calendarRight": {
+    "description": "That permission. macOS words it “Full Access”, use the same."
+  },
+  "remindersRight": "Access to your reminders",
+  "@remindersRight": {
+    "description": "That permission for Reminders."
+  },
+  "calendarUnasked": "When macOS asks, choose “Allow Full Access”.",
+  "@calendarUnasked": {
+    "description": "Below that permission before macOS has asked. The quoted words are the button macOS shows."
+  },
+  "remindersUnasked": "When macOS asks, allow it.",
+  "@remindersUnasked": {
+    "description": "The same for Reminders."
+  },
+  "diaryAsking": "Waiting for you",
+  "@diaryAsking": {
+    "description": "At the end of that row while the question of macOS is on the screen."
+  },
+  "diaryAll": "It can look, add, change and delete.",
+  "@diaryAll": {
+    "description": "Below that permission once it is given."
+  },
+  "calendarNone": "You said no, so it can’t see or change anything. In System Settings, find {app} and choose Full Access.",
+  "@calendarNone": {
+    "description": "Below that permission. app is the name in the list of System Settings.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersNone": "You said no, so it can’t see or change anything. In System Settings, turn on {app}.",
+  "@remindersNone": {
+    "description": "The same for Reminders, which has a plain switch there.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarAddOnly": "You let it add events and nothing else. New ones work. It can’t see, change or delete the ones you have. For that, find {app} in System Settings and choose Full Access.",
+  "@calendarAddOnly": {
+    "description": "Below that permission when the user chose Add Only: what works and what does not.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryRestricted": "Whoever manages this Mac doesn’t allow this. Only they can change it.",
+  "@diaryRestricted": {
+    "description": "Below that permission when a profile or Screen Time forbids it."
+  },
+  "diaryNotAllowed": "Not allowed",
+  "@diaryNotAllowed": {
+    "description": "Two words in the list of connectors: on, and macOS does not let it through."
+  },
+  "diaryAddOnly": "Can only add",
+  "@diaryAddOnly": {
+    "description": "Two words in the list of connectors: on, and the user allowed adding events only."
+  },
+  "calendarAsks": "Whales look at your calendar without asking. They ask before they add, change or delete anything",
+  "@calendarAsks": {
+    "description": "A thing to know, on the Calendar page."
+  },
+  "remindersAsks": "Whales look at your reminders without asking. They ask before they add, change, complete or delete any",
+  "@remindersAsks": {
+    "description": "A thing to know, on the Reminders page."
+  },
+  "calendarHere": "They use the calendar on this Mac, with every account you added to it",
+  "@calendarHere": {
+    "description": "A thing to know, on the Calendar page."
+  },
+  "remindersHere": "They use the reminders on this Mac, with every account you added to them",
+  "@remindersHere": {
+    "description": "A thing to know, on the Reminders page."
+  },
+  "diaryHereMore": "There’s nothing to sign in to, and no key to paste.",
+  "@diaryHereMore": {
+    "description": "Below that."
+  },
+  "diarySent": "What a whale reads there goes to DeepSeek, like what you tell it",
+  "@diarySent": {
+    "description": "A thing to know, on both pages. DeepSeek is the company whose model answers."
+  },
+  "diarySentMore": "MyWhale itself uploads nothing.",
+  "@diarySentMore": {
+    "description": "Below that."
+  },
+  "calendarToolCalendars": "See which calendars you have",
+  "@calendarToolCalendars": {
+    "description": "What a whale may do with the calendar, one of a list, each with a choice of off, ask first and use freely."
+  },
+  "calendarToolEvents": "Look at events",
+  "@calendarToolEvents": {
+    "description": "As above."
+  },
+  "calendarToolEvent": "Read all of one event",
+  "@calendarToolEvent": {
+    "description": "As above."
+  },
+  "calendarToolCreate": "Add an event",
+  "@calendarToolCreate": {
+    "description": "As above."
+  },
+  "calendarToolUpdate": "Change an event",
+  "@calendarToolUpdate": {
+    "description": "As above."
+  },
+  "calendarToolDelete": "Delete an event",
+  "@calendarToolDelete": {
+    "description": "As above."
+  },
+  "remindersToolLists": "See which lists you have",
+  "@remindersToolLists": {
+    "description": "What a whale may do with the reminders, as above."
+  },
+  "remindersToolReminders": "Look at reminders",
+  "@remindersToolReminders": {
+    "description": "As above."
+  },
+  "remindersToolReminder": "Read all of one reminder",
+  "@remindersToolReminder": {
+    "description": "As above."
+  },
+  "remindersToolCreate": "Add a reminder",
+  "@remindersToolCreate": {
+    "description": "As above."
+  },
+  "remindersToolUpdate": "Change a reminder",
+  "@remindersToolUpdate": {
+    "description": "As above."
+  },
+  "remindersToolComplete": "Complete a reminder",
+  "@remindersToolComplete": {
+    "description": "As above."
+  },
+  "remindersToolDelete": "Delete a reminder",
+  "@remindersToolDelete": {
+    "description": "As above."
+  },
+  "offerCalendarOff": "It’s off. Once it’s on, your whales see your events, and ask before they change anything.",
+  "@offerCalendarOff": {
+    "description": "On a card in the chat, after the user asked a whale something that needs the calendar."
+  },
+  "offerRemindersOff": "It’s off. Once it’s on, your whales see your reminders, and ask before they change anything.",
+  "@offerRemindersOff": {
+    "description": "The same for Reminders."
+  },
+  "offerBarred": "It’s on, but macOS doesn’t let it through yet.",
+  "@offerBarred": {
+    "description": "On that card when the switch is on and the permission is missing."
+  },
+  "offerAddOnly": "It’s on, but you let it add events and nothing else.",
+  "@offerAddOnly": {
+    "description": "On that card when the user chose Add Only."
+  },
+  "offerSwitch": "Turn On…",
+  "@offerSwitch": {
+    "description": "Button of that card. It opens the page with the switch."
+  },
+  "offerCalendarReady": "Whales can use your calendar now. Ask again",
+  "@offerCalendarReady": {
+    "description": "What that card becomes when nothing is missing any more."
+  },
+  "offerRemindersReady": "Whales can use your reminders now. Ask again",
+  "@offerRemindersReady": {
+    "description": "The same for Reminders."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
@@ -4639,6 +4830,250 @@
         "type": "String"
       }
     }
+  },
+  "approvalEventAdd": "Add “{title}” to your calendar",
+  "@approvalEventAdd": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalEventChange": "Change “{title}” in your calendar",
+  "@approvalEventChange": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReminderAdd": "Add the reminder “{title}”",
+  "@approvalReminderAdd": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReminderChange": "Change the reminder “{title}”",
+  "@approvalReminderChange": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReminderDone": "Complete the reminder “{title}”",
+  "@approvalReminderDone": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReminderReopen": "Mark the reminder “{title}” as not completed",
+  "@approvalReminderReopen": {
+    "description": "Title of an approval.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "factTitle": "Title",
+  "@factTitle": {
+    "description": "VoiceOver name of a line on such a card, in front of what it is going to be."
+  },
+  "factWhen": "Time",
+  "@factWhen": {
+    "description": "As above."
+  },
+  "factDue": "Due",
+  "@factDue": {
+    "description": "As above."
+  },
+  "factCalendar": "Calendar",
+  "@factCalendar": {
+    "description": "As above."
+  },
+  "factList": "List",
+  "@factList": {
+    "description": "As above."
+  },
+  "factPlace": "Location",
+  "@factPlace": {
+    "description": "As above."
+  },
+  "factNotes": "Notes",
+  "@factNotes": {
+    "description": "As above."
+  },
+  "factRepeats": "Repeats",
+  "@factRepeats": {
+    "description": "As above."
+  },
+  "factAlerts": "Alert",
+  "@factAlerts": {
+    "description": "As above."
+  },
+  "factPriority": "Priority",
+  "@factPriority": {
+    "description": "As above."
+  },
+  "factIs": "{name}: {value}",
+  "@factIs": {
+    "description": "VoiceOver reads one line of such a card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "factBecomes": "{was} → {now}",
+  "@factBecomes": {
+    "description": "What a line says now and what it is going to say.",
+    "placeholders": {
+      "was": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "factBecomesSaid": "{name}: from {was} to {now}",
+  "@factBecomesSaid": {
+    "description": "VoiceOver reads that.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "factNone": "none",
+  "@factNone": {
+    "description": "In place of was or now when there is nothing."
+  },
+  "eventSpan": "{from} to {to}",
+  "@eventSpan": {
+    "description": "When an event is. Both are a time of day, or to also has a day.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "eventAllDay": "{day}, all day",
+  "@eventAllDay": {
+    "description": "When an event is.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "eventEveryDay": "Every day",
+  "@eventEveryDay": {
+    "description": "How often it repeats."
+  },
+  "eventEveryWeek": "Every week",
+  "@eventEveryWeek": {
+    "description": "How often it repeats."
+  },
+  "eventEveryMonth": "Every month",
+  "@eventEveryMonth": {
+    "description": "How often it repeats."
+  },
+  "eventEveryYear": "Every year",
+  "@eventEveryYear": {
+    "description": "How often it repeats."
+  },
+  "eventUntil": "{every}, until {day}",
+  "@eventUntil": {
+    "description": "How often it repeats, and the last day it can be on.",
+    "placeholders": {
+      "every": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "eventOnlyThis": "Only this one. The others in the series stay",
+  "@eventOnlyThis": {
+    "description": "On the card for one event of a series."
+  },
+  "eventLater": "All later ones change too",
+  "@eventLater": {
+    "description": "On the card for changing an event and all later ones of its series."
+  },
+  "eventPeople": "{count, plural, one {One other person is invited} other {# other people are invited}}",
+  "@eventPeople": {
+    "description": "On the card, as those people may be told.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventAlertAt": "Alert when it starts",
+  "@eventAlertAt": {
+    "description": "When the user is reminded."
+  },
+  "eventAlertBefore": "Alert {time} before",
+  "@eventAlertBefore": {
+    "description": "When the user is reminded. time is a length like “10 min”.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eventNoAlert": "No alert",
+  "@eventNoAlert": {
+    "description": "When the user is reminded: never."
+  },
+  "reminderMovesOn": "It repeats. The next one comes up as usual",
+  "@reminderMovesOn": {
+    "description": "On the card for completing a repeating reminder."
+  },
+  "reminderAllGone": "It repeats. All later ones go too",
+  "@reminderAllGone": {
+    "description": "On the card for deleting a repeating reminder."
+  },
+  "priorityHigh": "High priority",
+  "@priorityHigh": {
+    "description": "Of a reminder."
+  },
+  "priorityMedium": "Medium priority",
+  "@priorityMedium": {
+    "description": "Of a reminder."
+  },
+  "priorityLow": "Low priority",
+  "@priorityLow": {
+    "description": "Of a reminder."
+  },
+  "priorityNone": "No priority",
+  "@priorityNone": {
+    "description": "Of a reminder."
   },
   "approvalNoSandbox": "If you approve, this step isn’t limited to its folders.",
   "@approvalNoSandbox": {
@@ -7900,6 +8335,10 @@
   "@errorNoOperator": {
     "description": "Error."
   },
+  "errorNoCalendar": "Your calendar and reminders can’t be used right now",
+  "@errorNoCalendar": {
+    "description": "The program that reads them is not there."
+  },
   "errorSkillContent": "Something in the form isn’t right, or it’s too long.",
   "@errorSkillContent": {
     "description": "Saving a skill."
@@ -8306,6 +8745,10 @@
   "readComputer": "the switches for computer use",
   "@readComputer": {
     "description": "Goes into readFailed."
+  },
+  "readDiaries": "the switches for Calendar and Reminders",
+  "@readDiaries": {
+    "description": "What could not be read, in the message about it."
   },
   "readFolders": "the folders",
   "@readFolders": {

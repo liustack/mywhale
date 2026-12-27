@@ -63,7 +63,7 @@ func (k *Sockets) browsing() {
 				})
 			})
 		})
-		ui.DynamicOn(func() string { return quoted(of().Unasked) }, func(string) {
+		ui.DynamicOn(func() string { return browserTools.quoted(of().Unasked) }, func(string) {
 			b := ui.Untrack(of)
 			kit.Group(locales.OnceOnHeading(), "", func() { facts(b) })
 		})
@@ -72,7 +72,7 @@ func (k *Sockets) browsing() {
 			usual := ui.Untrack(func() bool { return access.Usual() && k.usual(id) })
 			kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() {
 				kit.Group("", "", access.Row)
-				k.tools(id, true)
+				k.tools(id)
 			})
 		})
 	})
@@ -105,15 +105,15 @@ func facts(b Browser) {
 		kit.Fact(icon, what, "", nil)
 	}
 	say(len(b.Unasked) == 0, "hand.raised", locales.BrowserDetailAsk())
-	say(len(b.Unasked) > 0, "hand.raised.slash", unasked(b.Unasked))
+	say(len(b.Unasked) > 0, "hand.raised.slash", unasked(b.Unasked, browserTools))
 	say(b.StaysSigned, "person.badge.key", locales.BrowserStays())
 	say(b.OwnProfile, "macwindow.on.rectangle", locales.BrowserOwn())
 }
 
 // unasked 说哪几个不问，多了只说几个。
-func unasked(names []string) string {
+func unasked(names []string, called named) string {
 	if len(names) > 3 {
 		return locales.BrowserUnaskedCount(len(names))
 	}
-	return locales.BrowserUnasked(quoted(names))
+	return locales.BrowserUnasked(called.quoted(names))
 }

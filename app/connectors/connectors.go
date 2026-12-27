@@ -1,4 +1,4 @@
-// Package connectors 是连接器：接到鲸鱼手上的外面的工具，还有内置的浏览器。
+// Package connectors 是连接器：接到鲸鱼手上的外面的工具，还有内置的浏览器、日历和提醒事项。
 // 这里有界面需要的数据和动作。
 //
 // 密钥只能往里写。读出来的 Value 里，标着密钥的那几格永远是空的，存回去时空着就是不改。
@@ -65,14 +65,18 @@ const (
 type Connector struct {
 	ID int64
 	Definition
-	Browser  bool // 是内置的那个浏览器
-	Everyone bool // 所有鲸鱼都有，除了单独关掉的
+	Browser  bool  // 是内置的那个浏览器
+	Diary    Diary // 是日历或提醒事项，别的空着
+	Everyone bool  // 所有鲸鱼都有，除了单独关掉的
 	Trial    Trial
 	Why      string // 连不上的原因，一句话
 	Detail   string // 对方或系统给的原话，多半是英文，没有就空着
 	Tools    []Tool // 上次试连时它有的
 	Tried    time.Time
 }
+
+// Built 报告它是不是自带的，不是你接的。
+func (c Connector) Built() bool { return c.Browser || c.Diary != "" }
 
 // State 是一个连接器在一头鲸鱼那里的样子。好好的不写字，所以只有 Ready 能什么都不写。
 type State string

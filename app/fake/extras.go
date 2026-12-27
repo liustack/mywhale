@@ -24,6 +24,7 @@ type extras struct {
 	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
 	control   computer.Use
+	diaries   map[connectors.Diary]connectors.DiaryUse
 	prefs     prefs
 	oldLogins bool
 }
@@ -608,6 +609,93 @@ func (c control) Allow(p computer.Permission, _ string) error {
 // Operate 摆好操作电脑的样子，给要看某一种状态的地方用。
 func (w *World) Operate(fn func(u *computer.Use)) { control{w}.edit(fn) }
 
+// 日历和提醒事项。
+
+type diaries struct{ w *World }
+
+func (d diaries) Watch(fn func()) func() { return d.w.watch(fn) }
+func (d diaries) Look(fn func()) func()  { return d.w.watch(fn) }
+
+func (d diaries) Diary(k connectors.Diary) connectors.DiaryUse {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	u := d.w.extras.diaries[k]
+	u.Supported, u.Needs = !d.w.extras.prefs.old, "14"
+	if i := slices.IndexFunc(d.w.extras.plugs, func(c connectors.Connector) bool { return c.Diary == k }); i >= 0 {
+		u.Connector, u.On = d.w.extras.plugs[i].ID, d.w.extras.plugs[i].Everyone
+	}
+	return u
+}
+
+func (d diaries) edit(k connectors.Diary, fn func(u *connectors.DiaryUse)) {
+	d.w.mu.Lock()
+	u := d.w.extras.diaries[k]
+	fn(&u)
+	d.w.extras.diaries[k] = u
+	d.w.mu.Unlock()
+	d.w.changed()
+}
+
+func (d diaries) Set(k connectors.Diary, on bool) error {
+	r := rack{d.w}
+	id := d.Diary(k).Connector
+	if id == 0 {
+		if !on {
+			return nil
+		}
+		c := diaryPlug(k)
+		c.Tried, id = d.w.now(), c.ID
+		d.w.mu.Lock() // 头一次打开才有它
+		d.w.extras.plugs = append(d.w.extras.plugs, c)
+		d.w.mu.Unlock()
+	}
+	if !on {
+		d.w.mu.Lock()
+		for key, has := range d.w.extras.switched {
+			if key[0] == id && has {
+				delete(d.w.extras.switched, key)
+			}
+		}
+		d.w.mu.Unlock()
+	}
+	if err := r.SetForEveryone(id, on); err != nil || !on {
+		return err
+	}
+	return d.Ask(k)
+}
+
+// Ask 假装系统问了你，你过一会儿点了允许。答过的不再问。
+func (d diaries) Ask(k connectors.Diary) error {
+	if d.Diary(k).Leave != connectors.LeaveUnasked {
+		return nil
+	}
+	d.edit(k, func(u *connectors.DiaryUse) { u.Asking = true })
+	d.w.after(50, func() {
+		d.edit(k, func(u *connectors.DiaryUse) { u.Asking, u.Leave = false, connectors.LeaveAll })
+	})
+	return nil
+}
+
+// Diary 摆好日历或提醒事项的样子，给要看某一种状态的地方用。
+func (w *World) Diary(k connectors.Diary, fn func(u *connectors.DiaryUse)) { diaries{w}.edit(k, fn) }
+
+// diaryPlug 是打开以后的那个连接器，工具和真的一样。
+func diaryPlug(k connectors.Diary) connectors.Connector {
+	c := connectors.Connector{ID: 1110, Diary: k, Trial: connectors.Works, Everyone: true, Definition: connectors.Definition{Name: "mac-" + string(k), Title: k.Title()}}
+	reads, changes := []string{"list_calendars", "list_events", "read_event"}, []string{"create_event", "update_event", "delete_event"}
+	if k == connectors.Reminders {
+		c.ID++
+		reads, changes = []string{"list_reminder_lists", "list_reminders", "read_reminder"}, []string{"create_reminder", "update_reminder", "complete_reminder", "delete_reminder"}
+	}
+	for _, name := range reads {
+		c.Tools = append(c.Tools, tool(name, "", true, connectors.ToolDirect))
+	}
+	for _, name := range changes {
+		c.Tools = append(c.Tools, tool(name, "", false, connectors.ToolAsk))
+	}
+	return c
+}
+
 func tool(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
 	return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}
 }
@@ -667,4 +755,13 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	w.extras.switched = map[[2]int64]bool{{1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
 	w.seedPrefs(ago)
 	w.extras.sockets = map[[2]int64]connectors.State{{1102, Release}: connectors.Lost, {1102, Builds}: connectors.Partly, {1102, Practice}: connectors.Waiting}
+}
+
+// Offer 演示鲸鱼要用日历，开关却关着：对话里一张带你去的卡片。
+func (w *World) Offer(whale int64, k connectors.Diary) {
+	w.mu.Lock()
+	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Connect: k, Text: k.Title()})
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
 }

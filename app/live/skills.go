@@ -17,7 +17,7 @@ import (
 	"github.com/liustack/mywhale/skill"
 )
 
-// extras 是给鲸鱼添的本事：技能、连接器、操作电脑。界面看过的才留着，变了重读。
+// extras 是给鲸鱼添的本事：技能、连接器、操作电脑、日历。界面看过的才留着，变了重读。
 type extras struct {
 	skills lists[skills.Skill] // 整个库在 0 名下，草稿和连接器也是
 	drafts lists[skills.Draft]
@@ -25,8 +25,9 @@ type extras struct {
 	uses   lists[skills.Use]   // 按技能
 
 	plugs   lists[connectors.Connector]
-	sockets lists[connectors.Use] // 按鲸鱼
-	control lists[computer.Use]   // 只有一份，在 0 名下
+	sockets lists[connectors.Use]      // 按鲸鱼
+	control lists[computer.Use]        // 只有一份，在 0 名下
+	diaries lists[connectors.DiaryUse] // 也只有一份，照 connectors.Kept 排
 }
 
 func (x *extras) init(l *Live) {
@@ -34,6 +35,7 @@ func (x *extras) init(l *Live) {
 	x.shelf, x.uses = newLists(l, "its skills", locales.ReadItsSkills, l.readShelf), newLists(l, "skill uses", locales.ReadSkillUsers, l.readUses)
 	x.plugs, x.sockets = newLists(l, "connectors", locales.ReadConnectors, l.readConnectors), newLists(l, "its connectors", locales.ReadItsConnectors, l.readSockets)
 	x.control = newLists(l, "computer", locales.ReadComputer, l.readControl)
+	x.diaries = newLists(l, "calendars", locales.ReadDiaries, l.readDiaries)
 }
 
 func (x *extras) refreshSkills() error {
@@ -41,7 +43,7 @@ func (x *extras) refreshSkills() error {
 }
 
 func (x *extras) refreshPlugs() error {
-	return errors.Join(x.plugs.refresh(anyone), x.sockets.refresh(anyone), x.control.refresh(anyone))
+	return errors.Join(x.plugs.refresh(anyone), x.sockets.refresh(anyone), x.control.refresh(anyone), x.diaries.refresh(anyone))
 }
 
 // together 把几份列表的变化并成一处来看。
