@@ -85,9 +85,9 @@ func (f From) words() string {
 	case f.Kind == FromRun:
 		return locales.TaskFromRun(f.Text)
 	case f.Kind == FromForward:
-		return locales.TaskFromForward(f.Name, f.Text)
+		return kit.Named(func(name string) string { return locales.TaskFromForward(name, f.Text) }, f.Name)
 	case f.Kind == FromWhale:
-		return locales.TaskFromWhale(f.Name, f.Text)
+		return kit.Named(func(name string) string { return locales.TaskFromWhale(name, f.Text) }, f.Name)
 	case f.Text == "":
 		return locales.TaskFromFiles(f.Files)
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// top 单独画任务那一页顶上的几行，记下点了要去哪。
+// top 单独画支线那一页顶上的几行，记下点了要去哪。
 func top(t *testing.T, k tasks.Task) (tt *ui.Tester, now *ui.Signal[tasks.Task], back *[]tasks.From, went *[]int64) {
 	t.Helper()
 	back, went = new([]tasks.From), new([]int64)
@@ -77,8 +77,8 @@ func TestWhereATaskCameFrom(t *testing.T) {
 		"你说的：对一下账":          {Kind: tasks.FromSaid, Text: "对一下账"},
 		"你给的：账单.pdf、发票.png": {Kind: tasks.FromSaid, Files: "账单.pdf、发票.png"},
 		"自动化：早报":            {Kind: tasks.FromRun, Text: "早报"},
-		"从 小鲸 转发来：酒店要能洗衣服":  {Kind: tasks.FromForward, Name: "小鲸", Text: "酒店要能洗衣服"},
-		"小鲸 交来的：酒店要能洗衣服":    {Kind: tasks.FromWhale, Name: "小鲸", Text: "酒店要能洗衣服"},
+		"从小鲸转发来：酒店要能洗衣服":    {Kind: tasks.FromForward, Name: "小鲸", Text: "酒店要能洗衣服"},
+		"小鲸交来的：酒店要能洗衣服":     {Kind: tasks.FromWhale, Name: "小鲸", Text: "酒店要能洗衣服"},
 	} {
 		f.Whale, f.Entry, f.At = 2, 9, at
 		tt, now, back, _ := top(t, tasks.Task{ID: 1, Phase: tasks.Verified, From: f})
