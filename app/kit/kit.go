@@ -337,7 +337,7 @@ func Start(from float32) func() float32 {
 	return func() float32 { return from + lead*(theme.Ratio()-1) }
 }
 
-// Rule 是设置类列表里分行的线（行上有开关、能点进去），从 from 起，右边和内容对齐。卡片和右栏的摘要不画线。
+// Rule 是设置窗口里分行的线，从 from 起，右边和内容对齐。别处都不画，靠行高和留白分开。
 func Rule(from float32) {
 	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
@@ -581,7 +581,7 @@ func None[V ui.StringValue](words V) ui.Element {
 	return ui.Text(words).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
 }
 
-// Panel 是一组行，右栏、设置都用它。只有一层底。设置里的行间用 Rule 画线，右栏的不画。
+// Panel 是一组行，右栏、设置都用它。只有一层底。设置窗口的行间用 Rule 画线，别处的不画。
 func Panel(fn func()) ui.Element {
 	return ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip)).Children(fn)
 }

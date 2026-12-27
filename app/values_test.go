@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -143,6 +144,31 @@ func TestViewsTakeTheirValuesFromTheTheme(t *testing.T) {
 	}
 	if seen < 40 {
 		t.Errorf("只看了 %d 个文件，多半是走错了地方", seen)
+	}
+}
+
+// lined 是能在行和行之间画线的地方：设置窗口的三页，和系统设置一样。别处靠行高和留白分开。
+var lined = []string{"settings.go", "notices/", "folders/", "spending/"}
+
+func TestOnlySettingsDrawLinesBetweenRows(t *testing.T) {
+	rule := regexp.MustCompile(`\bkit\.(Rule|Rows)\(`)
+	drawn := 0
+	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil || !rule.Match(src) {
+			return err
+		}
+		drawn++
+		if !slices.ContainsFunc(lined, func(at string) bool { return strings.HasPrefix(filepath.ToSlash(path), at) }) {
+			t.Errorf("%s 在内容里画了线", path)
+		}
+		return nil
+	})
+	if err != nil || drawn == 0 {
+		t.Fatalf("看了 %d 个画线的文件：%v", drawn, err)
 	}
 }
 
