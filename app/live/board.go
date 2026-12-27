@@ -3,9 +3,11 @@ package live
 import (
 	"cmp"
 	"errors"
+	"net/url"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -218,8 +220,9 @@ func (l *Live) task(k engine.Task) tasks.Task {
 	if !out.Phase.Over() {
 		out.Doing = l.doing(k)
 	}
-	for _, e := range k.Evidence {
-		out.Evidence = append(out.Evidence, l.proof(e, k.WorkDir))
+	out.Evidence, out.From = l.proofs(k.Evidence, k.WorkDir), l.from(k.From)
+	for _, s := range k.Trail {
+		out.Trail = append(out.Trail, tasks.Step{Entry: s.MessageID, At: s.At, Text: s.Text})
 	}
 	for _, a := range k.Asks {
 		if a.Kind == approval.KindApproval {
@@ -271,6 +274,25 @@ func (l *Live) names() map[int64]string {
 	return names
 }
 
+// from 是一个任务的来处。鲸鱼后来改了名字的，写现在的。
+func (l *Live) from(f engine.Source) tasks.From {
+	return tasks.From{Kind: tasks.FromKind(f.Kind), Whale: f.WhaleID, Entry: f.MessageID, At: f.At, Text: f.Text, Files: kit.List(f.Files...),
+		Name: cmp.Or(l.names()[f.Whale.ID], f.Whale.Name)}
+}
+
+// ranks 是证据在卡片上的次序：PR，交出来的东西，测试，提交。没写的都算交出来的东西。
+var ranks = map[string]int{tasks.Pull: -1, tasks.Tests: 1, tasks.Commits: 2}
+
+// proofs 是一个任务的全部证据，照卡片上的次序。
+func (l *Live) proofs(es []engine.TaskEvidence, dir string) []tasks.Evidence {
+	var out []tasks.Evidence
+	for _, e := range es {
+		out = append(out, l.proof(e, dir))
+	}
+	slices.SortStableFunc(out, func(a, b tasks.Evidence) int { return ranks[a.Kind] - ranks[b.Kind] })
+	return out
+}
+
 // proof 是一条证据。文件的路径可能是从任务的文件夹 dir 算起的。
 func (l *Live) proof(e engine.TaskEvidence, dir string) tasks.Evidence {
 	out := tasks.Evidence{Kind: string(e.Kind), Verified: e.Verified}
@@ -285,11 +307,72 @@ func (l *Live) proof(e engine.TaskEvidence, dir string) tasks.Evidence {
 		out.Detail = oneLine(out.Detail)
 	case task.EvidenceLink:
 		out.Title = e.URL
+	case task.EvidenceTests:
+		out.Title, _, _ = strings.Cut(e.Excerpt, "\n")
+		out.Detail, out.State = tested(*e.Tests), locales.TaskTestsBad()
+		if e.Verified {
+			out.State = locales.TaskTestsGood()
+		}
+		return out
+	case task.EvidenceCommits:
+		subjects := make([]string, len(e.Commits))
+		for i, c := range e.Commits {
+			subjects[i] = c.Subject
+		}
+		out.Title, out.Detail, out.State = locales.TaskCommits(len(subjects)), kit.List(subjects...), short(e.Commits[0].Hash)
+	case task.EvidencePull:
+		out.Title, out.URL, out.State = locales.TaskPull(strconv.Itoa(e.Pull.Number)), e.URL, pullState(e.Pull.State)
+		out.Detail = repository(e.URL)
 	}
 	if !e.Verified {
 		out.Detail = say(unproven, e.Reason, locales.ProblemUnknown)
 	}
 	return out
+}
+
+// tested 说一次测试过了几项，没过的先说。
+func tested(n task.Tests) string {
+	good, bad := locales.TaskTestsPassed, locales.TaskTestsFailed
+	if n.Packages {
+		good, bad = locales.TaskTestsPackages, locales.TaskTestsPackagesFailed
+	}
+	var out []string
+	for _, c := range []struct {
+		n   int
+		say func(count int) string
+	}{{n.Failed, bad}, {n.Passed, good}, {n.Skipped, locales.TaskTestsSkipped}} {
+		if c.n > 0 {
+			out = append(out, c.say(c.n))
+		}
+	}
+	if len(out) == 0 {
+		out = []string{locales.TaskTestsBroke()}
+	}
+	if n.Stale {
+		out = append(out, locales.TaskTestsStale())
+	}
+	return kit.Say(out...)
+}
+
+// short 是一个提交平常的短写法。
+func short(hash string) string { return hash[:min(len(hash), 7)] }
+
+// repository 是一个 PR 在哪个仓库，从它的地址里取。
+func repository(pull string) string {
+	u, err := url.Parse(pull)
+	if err != nil {
+		return ""
+	}
+	repo, _, _ := strings.Cut(strings.Trim(u.Path, "/"), "/pull/")
+	return repo
+}
+
+// pullState 是支线最后一次看到的 PR 是什么样。应用自己不去问，所以写明是做完的时候。
+func pullState(s task.PullState) string {
+	return say(map[task.PullState]func() string{
+		task.PullUnknown: locales.TaskPullMerging, task.PullOpen: locales.TaskPullOpen, task.PullDraft: locales.TaskPullDraft,
+		task.PullMerged: locales.TaskPullMerged, task.PullClosed: locales.TaskPullClosed,
+	}, s, locales.ProblemUnknown)
 }
 
 // outcome 是后台任务收尾的那一句。卡片在它开始的地方，可能早就滚过去了，所以这里说清是哪一件。
