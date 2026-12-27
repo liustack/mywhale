@@ -75,6 +75,7 @@ func screens(tall bool) []screen {
 		d.Advance(time.Second)
 	})
 	add("右栏：自动化", fake.Builds, tap("跑一遍构建"))
+	add("右栏：自动化，试过一次", fake.Main, tap("收拾下载文件夹"))
 	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))

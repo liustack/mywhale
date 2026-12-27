@@ -345,6 +345,7 @@ var said = []struct {
 	{routine.ErrStaleAfter, locales.ErrorStale},
 	{routine.ErrTooMany, locales.ErrorTooMany},
 	{routine.ErrRunActive, locales.ErrorRunActive},
+	{routine.ErrTrialActive, locales.ErrorTrialActive},
 	{whale.ErrNameTaken, locales.ErrorWhaleName},
 	{whale.ErrEmptyName, locales.ErrorWhaleNameless},
 	{whale.ErrNameTooLong, locales.OneThingNameTooLong},
@@ -406,6 +407,6 @@ func bare(s string) string {
 
 // heldBy 是做成了却没归档，是被什么留下的。
 var heldBy = map[engine.BusyWith]func() string{
-	engine.BusyAnswering: locales.ReachedWhyAnswering, engine.BusyTask: locales.ReachedWhyTask,
+	engine.BusyAnswering: locales.ReachedWhyAnswering, engine.BusyTask: locales.ReachedWhyTask, engine.BusyTrial: locales.ReachedWhyTrial,
 	engine.BusyAsking: locales.ReachedWhyAsking, engine.BusyHandoff: locales.ReachedWhyHandoff,
 }

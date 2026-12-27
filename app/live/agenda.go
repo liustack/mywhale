@@ -1,7 +1,10 @@
 package live
 
 import (
+	"encoding/json"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +15,8 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // 例行任务。
@@ -125,6 +130,120 @@ func (a agenda) Runs(id int64) ([]routines.Run, error) {
 		out[i] = ran(r)
 	}
 	return out, nil
+}
+
+func (a agenda) Draft(whaleID int64, s routines.Spec) (made routines.Routine, err error) {
+	err = a.change(func() error {
+		r, err := a.l.eng.DraftRoutine(a.l.ctx, whaleID, a.spec(s))
+		if err == nil {
+			made = a.l.routine(r)
+		}
+		return err
+	})
+	return made, err
+}
+
+func (a agenda) Try(id int64) error {
+	done, err := a.l.work.begin()
+	if err != nil {
+		return err
+	}
+	defer done()
+	return a.change(func() error { _, err := a.l.eng.TryRoutine(a.l.ctx, id); return err })
+}
+
+func (a agenda) StopTrial(_, trial int64) error {
+	return a.change(func() error { return a.l.eng.StopTrial(a.l.ctx, trial) })
+}
+
+func (a agenda) Tried(id int64) (*routines.Trial, error) {
+	x, err := a.l.eng.LastTrial(a.l.ctx, id)
+	if err != nil {
+		return nil, plain(reading(locales.ReadRuns, err))
+	}
+	if x == nil {
+		return nil, nil
+	}
+	out := &routines.Trial{ID: x.ID, At: x.StartedAt, Status: routines.Status(x.Status), Spent: x.Tokens, Said: x.Summary, Changed: x.Changed}
+	if x.Why != nil {
+		out.Why, out.Slipped = sentence(*x.Why), slipped(*x)
+	}
+	for _, st := range x.Held {
+		if st.Asks {
+			out.Asks = append(out.Asks, a.l.tried(st))
+		} else {
+			out.Would = append(out.Would, a.l.tried(st))
+		}
+	}
+	for _, st := range x.Looked {
+		out.Looked = append(out.Looked, a.l.tried(st))
+	}
+	return out, nil
+}
+
+// tried 是试的时候看了、或者本来会做的一件事的说法。它自己说的照它说的写，
+// 工具调用照对话里那一步的叫法。
+func (l *Live) tried(st engine.TrialStep) routines.Deed {
+	name, ours := toolname.Ours(st.Tool)
+	if ours && name == tools.WouldDo {
+		var w tools.Would
+		if json.Unmarshal(st.Args, &w) != nil {
+			return routines.Deed{Do: chat.DeedOther.Word(), What: string(st.Args)}
+		}
+		switch w.Kind {
+		case tools.WouldWrite:
+			return routines.Deed{Do: chat.DeedWrite.Word(), What: l.short(w.What), More: w.Detail}
+		case tools.WouldRun:
+			return routines.Deed{Do: chat.DeedRun.Word(), What: w.What, More: w.Detail, Command: true}
+		}
+		return routines.Deed{What: w.What, More: w.Detail}
+	}
+	do, object := deedOf(st.Tool, st.Summary, st.Args)
+	out := routines.Deed{Do: do.Word(), What: l.short(object)}
+	var args map[string]any
+	if json.Unmarshal(st.Args, &args) != nil {
+		return out
+	}
+	switch {
+	case name == "whale_ask":
+		out.More, _ = args["message"].(string)
+	case name == "whale_propose":
+		out.What, _ = args["name"].(string)
+	case !ours && strings.HasPrefix(st.Tool, "mcp__"): // 外面的工具，带了什么都写出来
+		out.What = plug(st.Tool)
+		var lines []string
+		for _, k := range slices.Sorted(maps.Keys(args)) {
+			v, is := args[k].(string)
+			if !is {
+				raw, err := json.Marshal(args[k])
+				if err != nil {
+					panic(err) // 刚从 JSON 里读出来的
+				}
+				v = string(raw)
+			}
+			lines = append(lines, locales.JoinColon(k, v))
+		}
+		out.More = strings.Join(lines, "\n")
+	}
+	return out
+}
+
+// slipped 说试的时候有一步没挡住，那就不能说什么都没改。
+func slipped(x engine.Trial) bool {
+	return x.Why != nil && x.Why.Kind == engine.NoticeUnapproved
+}
+
+// triedLine 是对话里试过一次的那一行。
+func triedLine(x engine.Trial) string {
+	switch {
+	case x.Status == routine.StatusRunning:
+		return locales.TrialLineNow(x.Title)
+	case x.Status == routine.StatusDone:
+		return locales.TrialLineDone(x.Would, x.Title)
+	case slipped(x):
+		return locales.TrialLineSlipped(x.Title)
+	}
+	return locales.TrialLineShort(x.Title)
 }
 
 func ran(r engine.Run) routines.Run {

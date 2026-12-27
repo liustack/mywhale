@@ -20,7 +20,7 @@ type Desk struct {
 	Now  func() time.Time
 	// PickFolder 打开系统的选文件夹窗口，没选就是空的。不在真窗口里是 nil。
 	PickFolder func() string
-	// Made 在新建了一件以后叫。
+	// Made 在新建了一件，或者从表单里试一件以后叫，去看它那一页。
 	Made func(r Routine)
 	// Usual 是没单独定过的一次最多花多少，Typical 是最近一周一个后台任务大约花多少，0 都是不知道。
 	Usual, Typical func() int64
@@ -131,9 +131,10 @@ func (d *Desk) form(panel ui.Element) {
 		now := plan()
 		return strings.TrimSpace(title.Get()) != "" && strings.TrimSpace(prompt.Get()) != "" && (now.Rhythm != Weekly || len(now.Days) > 0) && (now.Rhythm != OnChange || now.Folder != "")
 	}
-	save := func() {
+	// keep 存下来，关掉表单。add 是新的怎么建。
+	keep := func(add func(whale int64, s Spec) (Routine, error)) (r Routine, ok bool) {
 		if !ui.Untrack(ready) {
-			return
+			return was, false
 		}
 		spec := Spec{Title: strings.TrimSpace(title.Peek()), Prompt: strings.TrimSpace(prompt.Peek()), Trigger: ui.Untrack(plan).Trigger(), Timezone: was.Spec.Timezone, Limit: limit.Peek(), Stale: stale.Peek()}
 		if spec.Trigger.Folder != "" {
@@ -144,17 +145,26 @@ func (d *Desk) form(panel ui.Element) {
 		}
 		made, err := was, error(nil)
 		if fresh {
-			made, err = d.Book.Create(d.whale, spec)
+			made, err = add(d.whale, spec)
 		} else {
 			err = d.Book.Update(was.ID, spec)
 		}
 		if err != nil {
 			wrong.Set(err.Error())
-			return
+			return was, false
 		}
 		d.open.Set(false)
-		if fresh {
+		return made, true
+	}
+	save := func() {
+		if made, ok := keep(d.Book.Create); ok && fresh {
 			d.Made(made)
+		}
+	}
+	try := func() { // 新的先停着，看过它会做什么再启用
+		if made, ok := keep(d.Book.Draft); ok {
+			d.Made(made)
+			d.try(made.ID)
 		}
 	}
 	ui.Text(heading).Style(theme.Headline, s.MaxLines(2)).Role(ui.RoleHeading)
@@ -250,6 +260,9 @@ func (d *Desk) form(panel ui.Element) {
 	kit.Wrong(wrong)
 	kit.Choices(func(big kit.Large) {
 		big.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
+		ui.Show(func() bool { return !reminds() }, func() {
+			big.Button(locales.RoutineTryFirst(), kit.Plain, try).Disabled(func() bool { return !ready() })
+		})
 		big.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, save) // 写一段话的框里回车是换行，交表用 Cmd+回车

@@ -156,6 +156,8 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - dsh 还是跑了不该有的工具，试运行当场断掉，写明是哪个。`TestATrialEndsWhenItCouldDoMore`。
 - 本来会做的事没记下来，不当成没有，试运行断掉。`TestATrialEndsWhenItCannotSayWhatItWouldDo`。
 - 试运行不算一次运行，不动「上一次」和「下一次」，不出现在支线里，花费单独记。`TestATrialIsNoRunAndNoTask`、`TestATrialIsNoRun`。
+- 有一步没挡住的试运行，界面上不说什么都没改。`TestATrialIsToldAsItWent`。
+- 从表单里先试一次的新自动化，存下来是停着的，你启用之前不会到点就跑。`TestTryingBeforeTurningItOn`、`TestADraftIsOff`。
 
 ### 任务、自动化、提醒、花费
 

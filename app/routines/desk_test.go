@@ -19,10 +19,27 @@ import (
 // book 记下界面叫了什么。refuse 不是空的就什么都不收。
 type book struct {
 	routines.Book
+	world         *fake.World
 	made, changed []routines.Spec
 	deleted, run  []int64
 	refuse        error
 	runs          []routines.Run
+	drafts        []routines.Spec
+	trial         *routines.Trial // 不是空的就当是最近试的那次
+}
+
+func (b *book) Draft(whale int64, sp routines.Spec) (routines.Routine, error) {
+	if b.refuse != nil {
+		return routines.Routine{}, b.refuse
+	}
+	b.drafts = append(b.drafts, sp)
+	return b.Book.Draft(whale, sp)
+}
+func (b *book) Tried(id int64) (*routines.Trial, error) {
+	if b.trial != nil {
+		return b.trial, nil
+	}
+	return b.Book.Tried(id)
 }
 
 func (b *book) Create(whale int64, sp routines.Spec) (routines.Routine, error) {
@@ -48,7 +65,8 @@ func (b *book) Runs(id int64) ([]routines.Run, error) {
 // stand 把右栏那一组和一件的详情并排摆开，小窗口也挂上。
 func stand(t *testing.T, b *book, whale, id int64, zoned func(sp *routines.Spec)) (*ui.Tester, *routines.Desk) {
 	t.Helper()
-	b.Book = fake.New(func() time.Time { return now }, 0).Services().Routines
+	b.world = fake.New(func() time.Time { return now }, 0)
+	b.Book = b.world.Services().Routines
 	if zoned != nil {
 		r := one(b, whale, id)
 		zoned(&r.Spec)
@@ -378,7 +396,7 @@ func TestRoutineStoppedAtItsLimit(t *testing.T) {
 
 // 上限写出数来，不止说平常的上限，表单里还换算成够做几件。
 func TestUsualLimitIsSpelledOut(t *testing.T) {
-	b := &book{}
+	b := &book{trial: &routines.Trial{Status: routines.Done}} // 没花钱，不和上限混
 	tt, d := stand(t, b, fake.Main, 952, nil)
 	if !tt.HasText("平常的上限") || tt.HasText("万 token") {
 		t.Errorf("不知道设置里是多少的时候：%q", tt.Texts())
@@ -412,5 +430,115 @@ func TestEveryOutcomeIsToldAsItWas(t *testing.T) {
 	b = &book{runs: []routines.Run{}}
 	if tt, _ = stand(t, b, fake.Main, report, nil); !tt.HasText("还没做过") {
 		t.Error("一次都没做过，没说")
+	}
+}
+
+// 详情里能试一次：先说清什么都不会改，走完列出它本来会做什么、花了多少。
+func TestTryingItOut(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Main, report, nil)
+	has := func(when string, want ...string) {
+		t.Helper()
+		all := strings.Join(tt.Texts(), "\n")
+		for _, w := range want {
+			if !strings.Contains(all, w) {
+				t.Errorf("%s：没有「%s」：%q", when, w, tt.Texts())
+			}
+		}
+	}
+	has("没试过", "试运行", "只看不动：不改文件，不发东西，不跑命令")
+	tap(t, tt, "试一次")
+	has("在试", "正在试，什么都不会改", "停下")
+	if len(b.run) != 0 {
+		t.Error("真的做了一次")
+	}
+	for range 90 { // 演示里走完要这么多步
+		b.world.Step()
+	}
+	tt.Advance(time.Second)
+	has("试完", "试完了，什么都没改", "4.1 万 token", "本来会做 2 件事", "本来要先问你 1 件事", "看过 3 样东西", "这些命令一条都没跑", "~/文稿/日报/12月28日.md", "to：me@example.com")
+	if tt.HasText("~/文稿/日报/12月25日.md") {
+		t.Error("看过的一开始就摊开了")
+	}
+	tap(t, tt, "看过 3 样东西")
+	has("点开看过的", "~/文稿/日报/12月25日.md")
+	if r := one(b, fake.Main, report); r.Last != "昨天写好，已发给你" {
+		t.Errorf("上一次成了 %q", r.Last)
+	}
+	tap(t, tt, "再试一次")
+	tap(t, tt, "停下")
+	has("停下", "没试完，什么都没改", "已停")
+}
+
+// 没挡住的那一次不能说什么都没改。改过以后的旧结果要说明。
+func TestATrialIsToldAsItWent(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		x         routines.Trial
+		want, not []string
+	}{
+		{"没挡住", routines.Trial{Status: routines.Failed, Slipped: true, Why: "没有经过你同意就做了：运行 git push"}, []string{"停下了，有一步没能挡住", "git push"}, []string{"什么都没改"}},
+		{"没有要改的", routines.Trial{Status: routines.Done, Said: "今天没有新的"}, []string{"试完了，什么都没改", "今天没有新的", "本来也没有要改的、要发的"}, []string{"本来会做"}},
+		{"改过", routines.Trial{Status: routines.Done, Changed: true}, []string{"试完以后你改过它"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tt, _ := stand(t, &book{trial: &c.x}, fake.Main, report, nil)
+			all := strings.Join(tt.Texts(), "\n")
+			for _, w := range c.want {
+				if !strings.Contains(all, w) {
+					t.Errorf("没有「%s」：%q", w, tt.Texts())
+				}
+			}
+			for _, w := range c.not {
+				if strings.Contains(all, w) {
+					t.Errorf("写了「%s」", w)
+				}
+			}
+		})
+	}
+}
+
+// 从表单里先试一次：新的存下来停着，看过再启用。
+func TestTryingBeforeTurningItOn(t *testing.T) {
+	b := &book{}
+	tt, d := stand(t, b, fake.Main, report, nil)
+	var shown routines.Routine
+	d.Made = func(r routines.Routine) { shown = r }
+	d.New(fake.Main)
+	tt.Advance(time.Second)
+	tt.Type("早报")
+	tap(t, tt, "要它做的")
+	tt.Type("写一份早报")
+	tt.Advance(time.Second)
+	tap(t, tt, "先试一次，什么都不改")
+	if len(b.made) != 0 || len(b.drafts) != 1 || b.drafts[0].Prompt != "写一份早报" || shown.ID == 0 || !one(b, fake.Main, shown.ID).Paused {
+		t.Fatalf("建成了 %+v，先停着的 %+v，去看的是 %+v", b.made, b.drafts, shown)
+	}
+	if x, err := b.Tried(shown.ID); err != nil || x == nil || x.Status != routines.Running {
+		t.Errorf("没开始试：%+v，%v", x, err)
+	}
+
+	// 改到一半想试：先存下改的，停没停着照旧。
+	d.EditOf(fake.Main, report)
+	tt.Advance(time.Second)
+	tap(t, tt, "先试一次，什么都不改")
+	if len(b.changed) != 1 || one(b, fake.Main, report).Paused {
+		t.Errorf("改了 %+v", b.changed)
+	}
+}
+
+// 提醒没有可试的，停着的试完就地启用。
+func TestWhatCanBeTried(t *testing.T) {
+	b := &book{}
+	tt, _ := stand(t, b, fake.Tokyo, 991, nil)
+	if strings.Contains(strings.Join(tt.Texts(), "\n"), "试") {
+		t.Errorf("提醒也能试：%q", tt.Texts())
+	}
+	const downloads = 952
+	b = &book{}
+	tt, _ = stand(t, b, fake.Main, downloads, nil)
+	tap(t, tt, "启用")
+	if one(b, fake.Main, downloads).Paused {
+		t.Error("没启用")
 	}
 }

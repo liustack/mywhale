@@ -92,6 +92,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				})
 			})
 		})
+		ui.Show(work, func() { d.trial(now) })
 		kit.BlockWith(locales.RoutinePast(), "", nil, func() {
 			ui.DynamicOn(func() string { // 一次都没有，或者读不出来
 				switch h := past.Get(); {

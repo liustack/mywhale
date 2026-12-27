@@ -408,6 +408,59 @@ func TestRoutines(t *testing.T) {
 	})
 }
 
+// 试一次从界面到引擎再回来：什么都没改，本来会做的说得清，对话里有一行，不算做过。
+func TestTryingARoutineReachesTheScreen(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		other := r.NewWhale("阿白", "")
+		v := r.watch(id, 100)
+		b := r.sv.Routines
+		made, err := b.Draft(id, routines.Spec{Title: "早报", Prompt: "写早报", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
+		r.must(err)
+		if x, err := b.Tried(made.ID); err != nil || x != nil || !made.Paused {
+			t.Errorf("还没试过就有 %+v，%v，停着 %v", x, err, made.Paused)
+		}
+		r.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+			t.Pause(5 * time.Second)
+			t.Use("web_search", `{"query":"早间新闻"}`, "三条")
+			t.Ours("would_do", map[string]any{"kind": "file", "what": "/tmp/早报.md", "detail": "三条新闻"})
+			t.Ours("would_do", map[string]any{"kind": "command", "what": "git push", "detail": "发出去"})
+			t.Ours("whale_ask", map[string]any{"whale_id": other, "message": "看一眼早报"})
+			t.Say("会有一页早报")
+		})
+		r.must(b.Try(made.ID))
+		if es := v.all(); len(es) != 1 || es[0].Kind != chat.Trial || !es[0].Trial.Now || es[0].Trial.Routine != made.ID || es[0].Text != "正在试「早报」，什么都不会改" {
+			t.Errorf("在试的时候对话里是 %+v", es)
+		}
+		if err := b.Try(made.ID); err == nil || err.Error() != "它正在试一条自动化，等那次完了再试" {
+			t.Errorf("再试一次得到 %v", err)
+		}
+		r.Sleep(time.Minute)
+		if es := v.all(); len(es) != 1 || es[0].Trial.Now || es[0].Text != "试过「早报」，什么都没改，本来会做 3 件事" {
+			t.Errorf("试完对话里是 %+v", es)
+		}
+		x, err := b.Tried(made.ID)
+		r.must(err)
+		if x.Status != routines.Done || x.Said != "会有一页早报" || x.Slipped {
+			t.Errorf("试的是 %+v", x)
+		}
+		// 哪些要先问，看这头鲸鱼写不写得到那个文件夹。
+		if want := []routines.Deed{{Do: "写", What: "/tmp/早报.md", More: "三条新闻"}}; !slices.Equal(x.Asks, want) {
+			t.Errorf("要先问的是 %+v", x.Asks)
+		}
+		if want := []routines.Deed{{Do: "运行", What: "git push", More: "发出去", Command: true}, {Do: "问别的鲸鱼", More: "看一眼早报"}}; !slices.Equal(x.Would, want) {
+			t.Errorf("本来会做的是 %+v", x.Would)
+		}
+		if want := []routines.Deed{{Do: "上网搜", What: "早间新闻"}}; !slices.Equal(x.Looked, want) {
+			t.Errorf("看过的是 %+v", x.Looked)
+		}
+		if got := b.Routines(id)[0]; got.Last != "还没做过" || !got.Ran.IsZero() || !got.Paused {
+			t.Errorf("它成了 %+v", got)
+		}
+		v.same(r, id)
+	})
+}
+
 // 到点的提醒从引擎一路到对话、通知和例行任务页，一个后台任务也不起。响过一次的停用。
 func TestAReminderReachesTheChat(t *testing.T) {
 	run(t, func(r *rig) {

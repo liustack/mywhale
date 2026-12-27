@@ -92,9 +92,98 @@ func (b routineBook) RunNow(id int64) error {
 	return nil
 }
 
-func (b routineBook) Create(whale int64, s routines.Spec) (routines.Routine, error) {
+// Try 试一次，过一会儿走完。对话里有一行。
+func (b routineBook) Try(id int64) error {
+	var whale int64
+	var title string
+	if err := b.edit(id, func(r *routines.Routine) { whale, title = r.Whale, r.Title }); err != nil {
+		return err
+	}
 	b.w.mu.Lock()
-	r := routines.Routine{ID: b.w.id(), Whale: whale, Last: "还没做过", LastOK: true, Spec: s}
+	x := &routines.Trial{ID: b.w.id(), At: b.w.now(), Status: routines.Running}
+	b.w.trials[id] = x
+	line := b.w.add(whale, chat.Entry{Kind: chat.Trial, Text: locales.TrialLineNow(title), Trial: &chat.Tried{Routine: id, Now: true}})
+	b.w.mu.Unlock()
+	b.w.emit(whale, chat.Event{What: chat.Added, Entry: line})
+	b.w.changed()
+	b.w.after(60, func() { b.endTrial(id, x.ID, triedOut()) })
+	return nil
+}
+
+func (b routineBook) StopTrial(id, trial int64) error {
+	b.endTrial(id, trial, routines.Trial{Status: routines.Interrupted, Why: locales.NoticeStopped(), Spent: 9000})
+	return nil
+}
+
+func (b routineBook) endTrial(id, trial int64, end routines.Trial) {
+	b.w.mu.Lock()
+	x := b.w.trials[id]
+	if x == nil || x.ID != trial || x.Status != routines.Running {
+		b.w.mu.Unlock()
+		return
+	}
+	end.ID, end.At = x.ID, x.At
+	b.w.trials[id] = &end
+	var ended []chat.Event
+	var of int64
+	for whale, rs := range b.w.routines {
+		i := slices.IndexFunc(rs, func(r routines.Routine) bool { return r.ID == id })
+		if i < 0 {
+			continue
+		}
+		of = whale
+		for j := range b.w.talks[whale] {
+			if e := &b.w.talks[whale][j]; e.Trial != nil && e.Trial.Routine == id && e.Trial.Now {
+				e.Trial, e.Text = &chat.Tried{Routine: id}, locales.TrialLineShort(rs[i].Title)
+				if end.Status == routines.Done {
+					e.Text = locales.TrialLineDone(len(end.Would)+len(end.Asks), rs[i].Title)
+				}
+				ended = append(ended, chat.Event{What: chat.Changed, Entry: *e})
+			}
+		}
+	}
+	b.w.mu.Unlock()
+	for _, ev := range ended {
+		b.w.emit(of, ev)
+	}
+	b.w.changed()
+}
+
+func (b routineBook) Tried(id int64) (*routines.Trial, error) {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return b.w.trials[id], nil
+}
+
+// triedOut 是演示里试完的那一次。
+func triedOut() routines.Trial {
+	return routines.Trial{
+		Status: routines.Done, Spent: 41000,
+		Said: "每个工作日五点，你会收到一页日报：做完的、卡住的、明天要做的各一句。今天卡住的是限流那条。还剩几件要跑命令才数得出来，这次没数。",
+		Would: []routines.Deed{
+			{Do: "写", What: "~/文稿/日报/12月28日.md", More: "做完的 3 件，卡住的 1 件，明天要做的 2 件"},
+			{Do: "运行", What: "grep -c '\\[ \\]' ~/文稿/待办清单.md", More: "数一数还剩几件没做", Command: true},
+		},
+		Asks: []routines.Deed{
+			{Do: "用", What: locales.StepToolOf("send_email", "邮箱"), More: "subject：12 月 28 日日报\nto：me@example.com"},
+		},
+		Looked: []routines.Deed{
+			{Do: "读", What: "~/文稿/待办清单.md"}, {Do: "读", What: "~/文稿/日报/12月25日.md"}, {Do: "翻旧话", What: "限流"},
+		},
+	}
+}
+
+func (b routineBook) Create(whale int64, s routines.Spec) (routines.Routine, error) {
+	return b.create(whale, s, false)
+}
+
+func (b routineBook) Draft(whale int64, s routines.Spec) (routines.Routine, error) {
+	return b.create(whale, s, true)
+}
+
+func (b routineBook) create(whale int64, s routines.Spec, paused bool) (routines.Routine, error) {
+	b.w.mu.Lock()
+	r := routines.Routine{ID: b.w.id(), Whale: whale, Last: "还没做过", LastOK: true, Spec: s, Paused: paused}
 	b.w.fill(&r, s)
 	b.w.routines[whale] = append(slices.Clone(b.w.routines[whale]), r)
 	b.w.mu.Unlock()
@@ -112,6 +201,7 @@ func (b routineBook) Delete(id int64) error {
 		b.w.routines[whale] = slices.DeleteFunc(slices.Clone(rs), func(r routines.Routine) bool { return r.ID == id })
 	}
 	delete(b.w.runs, id)
+	delete(b.w.trials, id)
 	b.w.mu.Unlock()
 	b.w.changed()
 	return nil
@@ -186,6 +276,12 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 		skipped(65*time.Hour, routines.Overlapped, 0, "上一次还没做完，这次跳过了"))
 	add(Main, 952, routines.Spec{Title: "收拾下载文件夹", Prompt: "把下载文件夹里超过一周没动过的文件按类型分到文件夹里，别删东西。", Trigger: routines.Trigger{Cron: "0 22 * * *"}}, true, "昨晚挪了 14 个文件", true,
 		ran(12*time.Hour, routines.Done, routines.Scheduled, 22000, "昨晚挪了 14 个文件"))
+	seen := triedOut()
+	seen.ID, seen.At = 9520, ago(20*time.Minute)
+	seen.Said = "每晚十点，下载文件夹里一周没动过的文件会按类型收进四个文件夹。现在这么做会挪 14 个，都不删。"
+	seen.Would = []routines.Deed{{Do: "运行", What: "mkdir -p ~/下载/安装包 && mv ~/下载/*.dmg ~/下载/安装包/", More: "把 5 个安装包收到一起", Command: true}, {Do: "移到废纸篓", What: "未完成的下载.crdownload"}}
+	seen.Asks, seen.Looked = nil, []routines.Deed{{Do: "找", What: "~/下载/*"}}
+	w.trials[952] = &seen
 	late := ran(4*time.Hour, routines.Done, routines.CatchUp, 61000, "错过了 3 次，只补最后一次。过了")
 	late.Missed = 2
 	add(Builds, 961, routines.Spec{Title: "跑一遍构建", Prompt: "拉下最新的代码跑一遍构建和测试，没过就说清哪一步挂了。", Trigger: routines.Trigger{Cron: "0 23 * * *"}}, false, "昨晚的过了", true,

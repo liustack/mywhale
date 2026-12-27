@@ -43,6 +43,8 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
+	// Chore 打开一件例行任务的那一页，nil 就没有入口。
+	Chore func(routine int64)
 	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
 	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Inset 是内容离两边多远，0 是平常的。
@@ -228,6 +230,8 @@ func (v *Stage) entry(t *Thread, l *line) {
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
+				case Trial:
+					v.tried(e)
 				case File:
 					ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 						if e.Text != "" {
@@ -518,6 +522,26 @@ func (v *Stage) handoff(here int64, h Handover) {
 			ui.Text(locales.HandoffLead(after)).Style(quiet, s.Shrink(0))
 		}
 		ui.Text(h.What).Style(quiet, theme.OneLine)
+		kit.Arrow()
+	})
+}
+
+// tried 是试了一次例行任务，一行说清什么都没改，点一下去看它本来会做什么。
+func (v *Stage) tried(e Entry) {
+	body := func() {
+		if e.Trial.Now {
+			kit.Busy(theme.SpinSmall)
+		} else {
+			kit.Icon(kit.Routine, theme.IconNote, theme.Secondary)
+		}
+		ui.Text(e.Text).Style(quiet, theme.OneLine)
+	}
+	if v.Chore == nil {
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(body)
+		return
+	}
+	aside(ui.ButtonBase().Label(e.Text).OnClick(func() { v.Chore(e.Trial.Routine) })).Children(func() {
+		body()
 		kit.Arrow()
 	})
 }
