@@ -188,7 +188,7 @@ const (
 	WhereShare  float32 = 50  // 卡片标题右边「在哪个文件夹」最宽占这一行的百分之几
 	WordShare   float32 = 60  // 定了以后那一行里，你的回答最宽占百分之几
 	SheetShare  float32 = 94  // 小窗口里的长列表最高占窗口的百分之几
-	BubbleInset float32 = 6   // 气泡里上下留多少，一行时正好 32 高
+	RowInset    float32 = 6   // 一行上下留多少：组里的行、气泡、多行的框。常规的控件 24 高，加两边正好是一行 36
 	ChipWidth   float32 = 300 // 随话带的文件最宽
 
 	// 左栏：选中框离边 SidebarInset，里头再让 SidebarInset - Hair*2。
@@ -243,7 +243,6 @@ const (
 	JumpRows            = 10  // 搜索面板最多露出几行
 	FindWidth   float32 = 432 // 查找条里的搜索框最宽
 	FieldWidth  float32 = 180
-	FieldHeight float32 = 26  // 一行的输入框
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
 )

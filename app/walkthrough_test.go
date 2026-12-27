@@ -140,7 +140,7 @@ func TestTheEditWindowIsAForm(t *testing.T) {
 		}
 		found := false
 		for _, a := range d.AccessAll() {
-			if a.Role == ui.RoleText && a.Name == name && a.Bounds.X+a.Bounds.W < field.Bounds.X && a.Bounds.Y >= field.Bounds.Y && a.Bounds.Y < field.Bounds.Y+theme.FieldHeight {
+			if a.Role == ui.RoleText && a.Name == name && a.Bounds.X+a.Bounds.W < field.Bounds.X && a.Bounds.Y >= field.Bounds.Y && a.Bounds.Y < field.Bounds.Y+theme.HeightRegular {
 				found = true
 			}
 		}

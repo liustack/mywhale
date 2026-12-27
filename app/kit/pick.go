@@ -28,7 +28,7 @@ func MenuButton(label string, k Kind, build func(m *ui.Menu)) ui.Element {
 // PopUp 是表单里几样挑一样的按钮，点开是系统菜单，写着现在挑的是哪样。name 是读屏念的这一格叫什么。
 func PopUp(name string, now func() string, build func(m *ui.Menu)) ui.Element {
 	b := ui.ButtonBase().Label(func() string { return Say(name, now()) }).Menu(build).Style(
-		s.Height(theme.Pt(theme.FieldHeight)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Shrink(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start), s.Align(s.Center),
+		s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Shrink(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start), s.Align(s.Center),
 		s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() {
 		ui.Text(now).Style(theme.Body, theme.OneLine, s.MinWidth(0))
@@ -51,7 +51,7 @@ func DayOf(at *ui.Signal[time.Time]) ui.Element {
 }
 
 func dated(el ui.Element) ui.Element {
-	return el.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Padding(0, theme.SM), s.Radius(theme.RadiusRow), s.Background(theme.Well), theme.Body, theme.Figures)
+	return el.Style(s.Height(theme.Pt(theme.HeightRegular)), s.MinHeight(0), s.Padding(0, theme.SM), s.Radius(theme.RadiusControl), s.Background(theme.Well), theme.Body, theme.Figures)
 }
 
 // QuietIcon 是内容旁边的小图标按钮：小一号，灰的，不和内容抢。

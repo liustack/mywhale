@@ -233,8 +233,8 @@ func SearchField(value *ui.Signal[string], label string) *ui.TextInputElement {
 // Area 是写一段话的框，和 Field 是一家。height 是它多高，再长就在里面滚。
 func Area(value *ui.Signal[string], placeholder string, height float32) *ui.TextAreaElement {
 	a := ui.TextArea(value).Placeholder(placeholder)
-	a.Style(s.Width(s.Fill), s.Height(theme.Pt(height)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
-		s.Padding(theme.BubbleInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
+	a.Style(s.Width(s.Fill), s.Height(theme.Pt(height)), s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
+		s.Padding(theme.RowInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
 	a.FocusRing(false)
 	return a
 }
@@ -255,7 +255,7 @@ func Fields(panel ui.Element, label string, fn func()) {
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。
 func Slot[V ui.StringValue](name V, under string, fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start)).Children(func() {
-		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
+		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.HeightRegular)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			ui.Text(name).Style(theme.Body, theme.OneLine)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
@@ -284,7 +284,7 @@ func Refused(why *ui.Signal[string]) ui.Element {
 
 // Check 是一个小勾选框，右边带字。
 func Check(on *ui.Signal[bool], label string, change func()) ui.Element {
-	return ui.CheckboxBase(on).Label(label).OnChange(change).Style(s.Gap(theme.XS), s.Align(s.Center), s.Height(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusControl), s.Shrink(0)).Children(func() {
+	return ui.CheckboxBase(on).Label(label).OnChange(change).Style(s.Gap(theme.XS), s.Align(s.Center), s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Shrink(0)).Children(func() {
 		tickBox(on.Get)
 		ui.Text(label).Style(theme.Body, theme.OneLine)
 	})

@@ -503,10 +503,10 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框：细边，聚焦时那条边变成强调色，外面不加圈。
+// Field 是一行的输入框，和常规的按钮一样高一样圆：细边，聚焦时那条边变成强调色，外面不加圈。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
+	f.Style(s.Height(theme.Pt(theme.HeightRegular)), s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
 		theme.Body, s.PlaceholderColor(theme.Secondary), glow())
 	f.FocusRing(false)
 	return f
@@ -517,7 +517,7 @@ func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording fun
 	c := ui.Current()
 	ui.Themed(func() *ui.Theme {
 		t := *c.Theme()
-		t.Surface, t.Radius = theme.Well, theme.RadiusRow
+		t.Surface, t.Radius = theme.Well, theme.RadiusControl
 		return &t
 	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Shrink(0)).Children(func() {
 		rec := ui.ShortcutRecorder(value)

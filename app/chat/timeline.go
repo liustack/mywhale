@@ -269,7 +269,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 
 // yours 是你的话：附件在上，话在一个浅灰的泡里，靠右。
 // bubble 是你说的话的样子。转发来的你的原话也是这样。
-var bubble = s.Of(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel), s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
+var bubble = s.Of(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel), s.Padding(theme.RowInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
 
 // quiet 是一行旁白的字。
 var quiet = s.Of(theme.Body, s.TextColor(theme.Secondary))

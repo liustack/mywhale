@@ -220,7 +220,7 @@ func (f *form) paste(text string) bool {
 func (f *form) source() {
 	kit.Slot(locales.ConnectorFormConfig(), "", func() {
 		ui.Show(f.known, func() {
-			ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 				kit.Icon("checkmark.circle", theme.IconRow, theme.Secondary)
 				ui.Text(locales.ConnectorFormFilled()).Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
 				kit.Button(locales.ConnectorFormOther(), kit.Plain, func() { f.known.Set(false) })

@@ -207,7 +207,7 @@ func (d *Desk) form(panel ui.Element) {
 		})
 		ui.Show(func() bool { return rhythm.Get() == OnChange }, func() {
 			kit.Slot(locales.RoutineFormSingle(), "", func() {
-				ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center)).Children(func() {
+				ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Align(s.Center)).Children(func() {
 					kit.Toggle(single, locales.RoutineFormSingle(), func() {})
 				})
 			})
@@ -314,7 +314,7 @@ func weekdays(days *ui.Signal[[]int]) {
 					now = append(now, n)
 				}
 				days.Set(now)
-			}).Style(s.Size(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
+			}).Style(s.Size(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
 				if on() {
 					return s.Of(s.Background(theme.Accent), s.Pressed(s.Background(theme.Pushed)))
 				}

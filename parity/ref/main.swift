@@ -257,7 +257,6 @@ final class Board: NSView {
         case "field":
             let f = NSTextField(string: c.state == "empty" ? "" : c.text!)
             f.placeholderString = c.text
-            f.controlSize = .large
             f.frame = NSRect(x: c.x, y: c.y + ((c.h - f.fittingSize.height) / 2).rounded(), width: c.w, height: f.fittingSize.height)
             return f
         case "area":
