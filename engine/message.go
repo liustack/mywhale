@@ -88,6 +88,8 @@ type Ask struct {
 	// Connector is the name the user gave the connector whose tool it is about.
 	// Empty for anything else.
 	Connector string
+	// Browser is what a card about the browser is about, nil for any other.
+	Browser *BrowserAsk
 	// Text is the whale's reason, or the question.
 	Text string
 	// Args is what the tool would be called with. Unseen says that it could
@@ -297,6 +299,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
+			if d, ok := browserAsk(r); ok {
+				a.Browser, a.Args = d.Browser, d.Args
+			}
 		}
 		if s, ok := stoppedRoutine(r); ok {
 			a.Routine = &s

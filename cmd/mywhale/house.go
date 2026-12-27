@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/chrome"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -78,6 +79,7 @@ type house struct {
 	db      *sql.DB
 	engine  *engine.Engine
 	live    *live.Live
+	surf    *chrome.Browser // 鲸鱼的浏览器，dsh 重启时留着，关应用时才关
 	viewer  *view.Viewer    // 没有 plan.pages 时是 nil
 	updater *update.Updater // 不更新时是 nil
 
@@ -140,6 +142,8 @@ func (h *house) build(up db.Upgrade) error {
 		tell = newHerald(h.show, h.log)
 		conf.Notifier = tell
 	}
+	h.surf = chrome.New(chrome.Config{Dir: filepath.Join(string(work), "connectors", "browser"), Front: toFront})
+	conf.Browser = h.surf
 	if h.engine, err = engine.New(conf); err != nil {
 		return err
 	}
@@ -227,6 +231,9 @@ func (h *house) tear() error {
 	}
 	if h.engine != nil {
 		errs = append(errs, h.engine.Close())
+	}
+	if h.surf != nil {
+		h.surf.Close()
 	}
 	if h.db != nil {
 		errs = append(errs, h.db.Close())

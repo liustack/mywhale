@@ -1,0 +1,75 @@
+package fake
+
+import (
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/browse"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/whales"
+)
+
+type browsers struct{ w *World }
+
+func (b browsers) Of(whale int64) browse.State {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return b.w.browsing[whale]
+}
+
+func (b browsers) hold(whale int64, held bool) error {
+	b.w.mu.Lock()
+	at := b.w.browsing[whale]
+	if at.Site != "" {
+		at.Held = held
+		b.w.browsing[whale] = at
+	}
+	b.w.mu.Unlock()
+	if at.Site == "" {
+		return errNotFound
+	}
+	b.w.changed()
+	return nil
+}
+
+// Show 在假数据里没有窗口可看。
+func (b browsers) Show(whale int64) error {
+	if b.Of(whale).Site == "" {
+		return errNotFound
+	}
+	return nil
+}
+
+func (b browsers) Take(whale int64) error     { return b.hold(whale, true) }
+func (b browsers) GiveBack(whale int64) error { return b.hold(whale, false) }
+
+func (b browsers) Watch(fn func()) (stop func()) { return b.w.watch(fn) }
+
+func (d desk) TakeBrowser(whale int64) error { return browsers(d).Take(whale) }
+
+// Browse 让一头鲸鱼的浏览器开在一个网站上，空着是关了。
+func (w *World) Browse(whale int64, site string) {
+	w.mu.Lock()
+	if w.browsing == nil {
+		w.browsing = map[int64]browse.State{}
+	}
+	w.browsing[whale] = browse.State{Site: site}
+	w.mu.Unlock()
+	w.changed()
+}
+
+// Yours 演示鲸鱼在浏览器里碰到要你自己做的一步。
+func (w *World) Yours(whale int64, title string, y approvals.Yours) int64 {
+	return w.Asks(whale, approvals.Request{Title: title, Yours: &y})
+}
+
+// Asks 演示鲸鱼在对话里拿一件事来问你。
+func (w *World) Asks(whale int64, r approvals.Request) int64 {
+	w.mu.Lock()
+	k := w.whale(whale)
+	r.ID, r.Whale, r.Verdict, r.At = w.id(), whale, approvals.Pending, w.now()
+	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+	return r.ID
+}

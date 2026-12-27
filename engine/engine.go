@@ -81,9 +81,9 @@ type Config struct {
 	// ConnectorEnv is the environment connectors are started with. Nil means
 	// that of this process.
 	ConnectorEnv []string
-	// ConnectorHTTP and Chrome are those of connector.Config.
+	// ConnectorHTTP and Browser are those of connector.Config.
 	ConnectorHTTP http.RoundTripper
-	Chrome        string
+	Browser       connector.Browser
 	// MacOS is the version of the system, by default the one there is.
 	MacOS string
 
@@ -194,6 +194,7 @@ type Engine struct {
 	sessions sessions
 	live     liveText
 	cards    sync.Map // pending request to its message
+	shots    sync.Map // pending request to its picture, see BrowserPicture
 	batches  sync.Map // whale to the *memory.Store of its round of tidying up
 	statuses sync.Map // whale to Status
 	// workStates is long task to workState, for as long as it is in memory.
@@ -251,7 +252,7 @@ func New(cfg Config) (*Engine, error) {
 	e.originals, e.stopTending = putback.NewStore(cfg.DB, now, cfg.originalsDir()), func() {}
 	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
-		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
+		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Browser: cfg.Browser,
 	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.closing, e.giveUp = context.WithCancel(context.Background())
@@ -263,7 +264,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
-	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Hold: e.holdCall})
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Agreed: e.agreedTo, Moved: e.browserMoved, Hold: e.holdCall})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})

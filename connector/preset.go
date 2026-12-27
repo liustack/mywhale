@@ -94,6 +94,9 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, e
 				set.Tools = append(set.Tools, ToolName(c.Name, t.Name))
 			}
 		}
+		if c.Builtin == browserKey {
+			set.Tools = append(set.Tools, ToolName(c.Name, HandOver))
+		}
 	}
 	slices.Sort(set.Tools)
 	return set, nil

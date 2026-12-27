@@ -145,7 +145,9 @@ func (h *Harness) CallConnector(ctx context.Context, name, connector, tool, args
 		return err.Error(), true
 	}
 	for _, part := range res.Content {
-		answer += part.(*mcp.TextContent).Text
+		if text, ok := part.(*mcp.TextContent); ok {
+			answer += text.Text
+		}
 	}
 	return answer, res.IsError
 }

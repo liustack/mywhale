@@ -240,30 +240,59 @@ func TestAKeychainThatIsLockedLeavesTheConnectorOut(t *testing.T) {
 	})
 }
 
-func TestTheBrowserIsOpenedForOneWhale(t *testing.T) {
+// It is switched once, for whales yet to come too. One that is left out stays so.
+func TestTheBrowserIsForAllWhales(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
-		c, err := w.OpenBrowser(ctx, id, true)
+		w.Browser.Miss(errors.New(connector.NoChrome))
+		c, err := w.SetBrowser(ctx, true)
 		w.Must(err)
 		w.Sleep(3 * time.Second)
 		x := plug(w, id, c.Name)
 		wantPlug(t, "no Chrome on this computer", x, engine.ConnectorLeftOut)
-		wantPlug(t, "the other whale", plug(w, other, c.Name), engine.ConnectorOff)
 		if x.Reason != engine.NoChrome {
 			t.Errorf("reason %q", x.Reason)
 		}
-		again, err := w.OpenBrowser(ctx, id, true)
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, other, false))
+		later := w.NewWhale("小黑", "")
+		w.Sleep(3 * time.Second)
+		wantPlug(t, "left out", plug(w, other, c.Name), engine.ConnectorOff)
+		wantPlug(t, "one that came later", plug(w, later, c.Name), engine.ConnectorLeftOut)
+		_, err = w.SetBrowser(ctx, false)
+		w.Must(err)
+		w.Sleep(3 * time.Second)
+		for _, id := range []int64{id, other, later} {
+			wantPlug(t, "closed", plug(w, id, c.Name), engine.ConnectorOff)
+		}
+		if got := ill(w, id, engine.ConnectorMissing); got != "" {
+			t.Errorf("health still says %q", got)
+		}
+		again, err := w.SetBrowser(ctx, true)
 		w.Must(err)
 		if all, err := w.Connectors(ctx); err != nil || len(all) != 1 || again.ID != c.ID {
 			t.Errorf("a second browser: %+v, %v", all, err)
 		}
-		_, err = w.OpenBrowser(ctx, id, false)
+		w.Sleep(3 * time.Second)
+		wantPlug(t, "still left out", plug(w, other, c.Name), engine.ConnectorOff)
+	})
+}
+
+// Whales had it one by one before. Off takes it from those too.
+func TestTheBrowserIsOffForThoseWhoHadItAlone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		c, err := w.SetBrowser(ctx, true)
+		w.Must(err)
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, id, true))
+		w.Must(w.SetConnectorForEveryone(ctx, c.ID, false))
+		w.Sleep(3 * time.Second)
+		if s := plug(w, id, c.Name).State; s == engine.ConnectorOff {
+			t.Fatal("it does not have it alone")
+		}
+		_, err = w.SetBrowser(ctx, false)
 		w.Must(err)
 		w.Sleep(3 * time.Second)
-		wantPlug(t, "closed", plug(w, id, c.Name), engine.ConnectorOff)
-		if got := ill(w, id, engine.ConnectorMissing); got != "" {
-			t.Errorf("health still says %q", got)
-		}
+		wantPlug(t, "switched off", plug(w, id, c.Name), engine.ConnectorOff)
 	})
 }
 

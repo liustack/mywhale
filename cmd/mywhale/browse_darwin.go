@@ -31,3 +31,23 @@ func commanded() bool {
 	const cmd = 1 << 20 // NSEventModifierFlagCommand
 	return objc.Send[uint64](objc.ID(objc.GetClass("NSEvent")), objc.RegisterName("modifierFlags"))&cmd != 0
 }
+
+// toFront brings another application to the front. Since macOS 14 the one that is in
+// front has to let it, so it is asked for in our name.
+func toFront(pid int) error {
+	class, sel := objc.ID(objc.GetClass("NSRunningApplication")), objc.RegisterName
+	app := class.Send(sel("runningApplicationWithProcessIdentifier:"), int32(pid))
+	if app == 0 {
+		return fmt.Errorf("no application runs as %d", pid)
+	}
+	came := false
+	if by := sel("activateFromApplication:options:"); objc.Send[bool](app, sel("respondsToSelector:"), by) {
+		came = objc.Send[bool](app, by, class.Send(sel("currentApplication")), uint64(0))
+	} else {
+		came = objc.Send[bool](app, sel("activateWithOptions:"), uint64(0))
+	}
+	if !came {
+		return errors.New("the system did not bring the browser to the front")
+	}
+	return nil
+}

@@ -101,7 +101,7 @@ func call(t *testing.T, s *mcp.ClientSession, tool string, args any) (answer str
 	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	must(t, err)
 	for _, c := range res.Content {
-		answer += c.(*mcp.TextContent).Text
+		answer += textOf(c)
 	}
 	return answer, res.IsError
 }
@@ -484,4 +484,12 @@ func TestARelayHoldsWhatALookMayNotCall(t *testing.T) {
 	if !slices.Equal(called, []string{"look"}) {
 		t.Errorf("called were %v", called)
 	}
+}
+
+// textOf is empty for a picture.
+func textOf(part mcp.Content) string {
+	if part, ok := part.(*mcp.TextContent); ok {
+		return part.Text
+	}
+	return ""
 }
