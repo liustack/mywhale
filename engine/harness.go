@@ -332,6 +332,9 @@ type Question struct {
 type Choice struct {
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
+	// Suggested says that the whale would take this one, by what it wrote behind
+	// the label, which is not in Label then. It is for the interface only.
+	Suggested bool `json:"-"`
 }
 
 // End is how a turn ended.

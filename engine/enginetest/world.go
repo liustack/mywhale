@@ -74,6 +74,9 @@ func (c clock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Loa
 // goes off for it.
 func (w *World) Pretend(d time.Duration) { w.clock.ahead.Add(int64(d)) }
 
+// Clock gives the time as the engine sees it.
+func (w *World) Clock() time.Time { return w.clock.Now().UTC() }
+
 // notifier and awake stand in for the system.
 type notifier struct{ w *World }
 
@@ -476,10 +479,11 @@ func why(n *engine.Notice) string {
 // State gives what a whale is up to.
 func (w *World) State(whaleID int64) engine.WhaleState {
 	w.T.Helper()
-	return w.whale(whaleID).Status.State
+	return w.Whale(whaleID).Status.State
 }
 
-func (w *World) whale(whaleID int64) engine.Whale {
+// Whale gives a whale as the interface sees it.
+func (w *World) Whale(whaleID int64) engine.Whale {
 	w.T.Helper()
 	all, err := w.Whales(context.Background(), true)
 	if err != nil {

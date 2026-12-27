@@ -3745,6 +3745,24 @@ func (msgs Messages) WhaleWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "whaleWaiting", map[string]any{"count": count})
 }
 
+// WhalePutOff says "{count, plural, one {# thing put off} other {# things put off}}"
+// in the language the app shows.
+//
+// Under the name of a whale: all it waits for was put off by the user with
+// Later.
+func WhalePutOff(count int) string {
+	return Catalog.Say("whalePutOff", map[string]any{"count": count})
+}
+
+// WhalePutOff says "{count, plural, one {# thing put off} other {# things put off}}"
+// in the language of msgs.
+//
+// Under the name of a whale: all it waits for was put off by the user with
+// Later.
+func (msgs Messages) WhalePutOff(count int) string {
+	return Catalog.Format(msgs.locale, "whalePutOff", map[string]any{"count": count})
+}
+
 // WhaleUnread says "{count, plural, one {# unread} other {# unread}}"
 // in the language the app shows.
 //
@@ -10615,6 +10633,54 @@ func (msgs Messages) StepRoutineNewDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutineNewDid", map[string]any{"count": count})
 }
 
+// StepRoutineOffer says "Suggest an automation"
+// in the language the app shows.
+//
+// A routine the user can take or leave.
+func StepRoutineOffer() string {
+	return Catalog.Say("stepRoutineOffer", nil)
+}
+
+// StepRoutineOffer says "Suggest an automation"
+// in the language of msgs.
+//
+// A routine the user can take or leave.
+func (msgs Messages) StepRoutineOffer() string {
+	return Catalog.Format(msgs.locale, "stepRoutineOffer", nil)
+}
+
+// StepRoutineOfferNow says "Suggesting an automation {what}"
+// in the language the app shows.
+//
+// what is the title.
+func StepRoutineOfferNow(what string) string {
+	return Catalog.Say("stepRoutineOfferNow", map[string]any{"what": what})
+}
+
+// StepRoutineOfferNow says "Suggesting an automation {what}"
+// in the language of msgs.
+//
+// what is the title.
+func (msgs Messages) StepRoutineOfferNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepRoutineOfferNow", map[string]any{"what": what})
+}
+
+// StepRoutineOfferDid says "{count, plural, one {Suggested # automation} other {Suggested # automations}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepRoutineOfferDid(count int) string {
+	return Catalog.Say("stepRoutineOfferDid", map[string]any{"count": count})
+}
+
+// StepRoutineOfferDid says "{count, plural, one {Suggested # automation} other {Suggested # automations}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepRoutineOfferDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepRoutineOfferDid", map[string]any{"count": count})
+}
+
 // StepRoutines says "Check its automations"
 // in the language the app shows.
 //
@@ -12759,6 +12825,96 @@ func (msgs Messages) ApprovalApprove() string {
 	return Catalog.Format(msgs.locale, "approvalApprove", nil)
 }
 
+// ApprovalLater says "Later"
+// in the language the app shows.
+//
+// Quiet button at the left of every card that waits for the user: puts the
+// card off until some morning. Nothing is decided by it.
+func ApprovalLater() string {
+	return Catalog.Say("approvalLater", nil)
+}
+
+// ApprovalLater says "Later"
+// in the language of msgs.
+//
+// Quiet button at the left of every card that waits for the user: puts the
+// card off until some morning. Nothing is decided by it.
+func (msgs Messages) ApprovalLater() string {
+	return Catalog.Format(msgs.locale, "approvalLater", nil)
+}
+
+// ApprovalBack says "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}"
+// in the language the app shows.
+//
+// What is left of a card in the chat once it is put off, in front of what
+// the card asks. Also the message that shows for a moment. when picks the
+// case; day is a weekday or a date, time a time of day.
+func ApprovalBack(when string, day string, time_ string) string {
+	return Catalog.Say("approvalBack", map[string]any{"when": when, "day": day, "time": time_})
+}
+
+// ApprovalBack says "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}"
+// in the language of msgs.
+//
+// What is left of a card in the chat once it is put off, in front of what
+// the card asks. Also the message that shows for a moment. when picks the
+// case; day is a weekday or a date, time a time of day.
+func (msgs Messages) ApprovalBack(when string, day string, time_ string) string {
+	return Catalog.Format(msgs.locale, "approvalBack", map[string]any{"when": when, "day": day, "time": time_})
+}
+
+// ApprovalTakeUp says "Bring Back"
+// in the language the app shows.
+//
+// Quiet button on the line that is left of a card that was put off: the
+// card is there again.
+func ApprovalTakeUp() string {
+	return Catalog.Say("approvalTakeUp", nil)
+}
+
+// ApprovalTakeUp says "Bring Back"
+// in the language of msgs.
+//
+// Quiet button on the line that is left of a card that was put off: the
+// card is there again.
+func (msgs Messages) ApprovalTakeUp() string {
+	return Catalog.Format(msgs.locale, "approvalTakeUp", nil)
+}
+
+// ApprovalPutOffLabel says "{what}, {back}"
+// in the language the app shows.
+//
+// VoiceOver name of the line that is left of a card that was put off. what
+// is what the card asks, back is “Back tomorrow at 9:00 AM”.
+func ApprovalPutOffLabel(what string, back string) string {
+	return Catalog.Say("approvalPutOffLabel", map[string]any{"what": what, "back": back})
+}
+
+// ApprovalPutOffLabel says "{what}, {back}"
+// in the language of msgs.
+//
+// VoiceOver name of the line that is left of a card that was put off. what
+// is what the card asks, back is “Back tomorrow at 9:00 AM”.
+func (msgs Messages) ApprovalPutOffLabel(what string, back string) string {
+	return Catalog.Format(msgs.locale, "approvalPutOffLabel", map[string]any{"what": what, "back": back})
+}
+
+// ApprovalSuggests says "It suggests approving: {why}"
+// in the language the app shows.
+//
+// Line on an approval card, with the reason the whale gave itself.
+func ApprovalSuggests(why string) string {
+	return Catalog.Say("approvalSuggests", map[string]any{"why": why})
+}
+
+// ApprovalSuggests says "It suggests approving: {why}"
+// in the language of msgs.
+//
+// Line on an approval card, with the reason the whale gave itself.
+func (msgs Messages) ApprovalSuggests(why string) string {
+	return Catalog.Format(msgs.locale, "approvalSuggests", map[string]any{"why": why})
+}
+
 // ApprovalApproved says "Approved"
 // in the language the app shows.
 //
@@ -14793,6 +14949,22 @@ func QuestionAnswer() string {
 // Button.
 func (msgs Messages) QuestionAnswer() string {
 	return Catalog.Format(msgs.locale, "questionAnswer", nil)
+}
+
+// QuestionSuggests says "It suggests: {what}"
+// in the language the app shows.
+//
+// Line under a question: the choices the whale said it would take itself.
+func QuestionSuggests(what string) string {
+	return Catalog.Say("questionSuggests", map[string]any{"what": what})
+}
+
+// QuestionSuggests says "It suggests: {what}"
+// in the language of msgs.
+//
+// Line under a question: the choices the whale said it would take itself.
+func (msgs Messages) QuestionSuggests(what string) string {
+	return Catalog.Format(msgs.locale, "questionSuggests", map[string]any{"what": what})
 }
 
 // QuestionGone says "No longer needed"
@@ -18465,6 +18637,196 @@ func RoutineReminder() string {
 // its words, and label of the field.
 func (msgs Messages) RoutineReminder() string {
 	return Catalog.Format(msgs.locale, "routineReminder", nil)
+}
+
+// OfferTitle says "Make this an automation? {title}"
+// in the language the app shows.
+//
+// Title of a small card in the chat: the whale suggests that something the
+// user keeps doing or asking for becomes an automation. Nothing is set up
+// until the user takes it.
+func OfferTitle(title string) string {
+	return Catalog.Say("offerTitle", map[string]any{"title": title})
+}
+
+// OfferTitle says "Make this an automation? {title}"
+// in the language of msgs.
+//
+// Title of a small card in the chat: the whale suggests that something the
+// user keeps doing or asking for becomes an automation. Nothing is set up
+// until the user takes it.
+func (msgs Messages) OfferTitle(title string) string {
+	return Catalog.Format(msgs.locale, "offerTitle", map[string]any{"title": title})
+}
+
+// OfferDecline says "No Thanks"
+// in the language the app shows.
+//
+// Button on that card: it is not suggested again.
+func OfferDecline() string {
+	return Catalog.Say("offerDecline", nil)
+}
+
+// OfferDecline says "No Thanks"
+// in the language of msgs.
+//
+// Button on that card: it is not suggested again.
+func (msgs Messages) OfferDecline() string {
+	return Catalog.Format(msgs.locale, "offerDecline", nil)
+}
+
+// OfferTake says "Set Up…"
+// in the language the app shows.
+//
+// Button on that card: opens the form for a new automation, filled in.
+func OfferTake() string {
+	return Catalog.Say("offerTake", nil)
+}
+
+// OfferTake says "Set Up…"
+// in the language of msgs.
+//
+// Button on that card: opens the form for a new automation, filled in.
+func (msgs Messages) OfferTake() string {
+	return Catalog.Format(msgs.locale, "offerTake", nil)
+}
+
+// OfferTaken says "Set up"
+// in the language the app shows.
+//
+// What is left of that card once the user took it, in front of its title.
+func OfferTaken() string {
+	return Catalog.Say("offerTaken", nil)
+}
+
+// OfferTaken says "Set up"
+// in the language of msgs.
+//
+// What is left of that card once the user took it, in front of its title.
+func (msgs Messages) OfferTaken() string {
+	return Catalog.Format(msgs.locale, "offerTaken", nil)
+}
+
+// OfferDeclined says "Turned down"
+// in the language the app shows.
+//
+// What is left of that card once the user said no, in front of its title.
+func OfferDeclined() string {
+	return Catalog.Say("offerDeclined", nil)
+}
+
+// OfferDeclined says "Turned down"
+// in the language of msgs.
+//
+// What is left of that card once the user said no, in front of its title.
+func (msgs Messages) OfferDeclined() string {
+	return Catalog.Format(msgs.locale, "offerDeclined", nil)
+}
+
+// OfferLine says "Suggests an automation: {title}"
+// in the language the app shows.
+//
+// Newest line of a whale in the sidebar.
+func OfferLine(title string) string {
+	return Catalog.Say("offerLine", map[string]any{"title": title})
+}
+
+// OfferLine says "Suggests an automation: {title}"
+// in the language of msgs.
+//
+// Newest line of a whale in the sidebar.
+func (msgs Messages) OfferLine(title string) string {
+	return Catalog.Format(msgs.locale, "offerLine", map[string]any{"title": title})
+}
+
+// AwayTitle says "While you were away"
+// in the language the app shows.
+//
+// Starts the one line in the chat that says what happened while the user
+// was elsewhere. The counts that follow are phrases of their own, each can
+// be clicked.
+func AwayTitle() string {
+	return Catalog.Say("awayTitle", nil)
+}
+
+// AwayTitle says "While you were away"
+// in the language of msgs.
+//
+// Starts the one line in the chat that says what happened while the user
+// was elsewhere. The counts that follow are phrases of their own, each can
+// be clicked.
+func (msgs Messages) AwayTitle() string {
+	return Catalog.Format(msgs.locale, "awayTitle", nil)
+}
+
+// AwayThreads says "{count, plural, one {# thread reported back} other {# threads reported back}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away. Some of them
+// may only say that they are done, so do not call them done.
+func AwayThreads(count int) string {
+	return Catalog.Say("awayThreads", map[string]any{"count": count})
+}
+
+// AwayThreads says "{count, plural, one {# thread reported back} other {# threads reported back}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away. Some of them
+// may only say that they are done, so do not call them done.
+func (msgs Messages) AwayThreads(count int) string {
+	return Catalog.Format(msgs.locale, "awayThreads", map[string]any{"count": count})
+}
+
+// AwayRuns says "{count, plural, one {An automation ran} other {Automations ran # times}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away.
+func AwayRuns(count int) string {
+	return Catalog.Say("awayRuns", map[string]any{"count": count})
+}
+
+// AwayRuns says "{count, plural, one {An automation ran} other {Automations ran # times}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away.
+func (msgs Messages) AwayRuns(count int) string {
+	return Catalog.Format(msgs.locale, "awayRuns", map[string]any{"count": count})
+}
+
+// AwayFailed says "{count, plural, one {# didn’t get done} other {# didn’t get done}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away: threads and
+// automations that did not succeed.
+func AwayFailed(count int) string {
+	return Catalog.Say("awayFailed", map[string]any{"count": count})
+}
+
+// AwayFailed says "{count, plural, one {# didn’t get done} other {# didn’t get done}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away: threads and
+// automations that did not succeed.
+func (msgs Messages) AwayFailed(count int) string {
+	return Catalog.Format(msgs.locale, "awayFailed", map[string]any{"count": count})
+}
+
+// AwayWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away: requests and
+// questions still open.
+func AwayWaiting(count int) string {
+	return Catalog.Say("awayWaiting", map[string]any{"count": count})
+}
+
+// AwayWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away: requests and
+// questions still open.
+func (msgs Messages) AwayWaiting(count int) string {
+	return Catalog.Format(msgs.locale, "awayWaiting", map[string]any{"count": count})
 }
 
 // RoutineMost says "Limit per run"

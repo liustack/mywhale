@@ -91,6 +91,27 @@ func (a agenda) Create(whaleID int64, s routines.Spec) (made routines.Routine, e
 	return made, err
 }
 
+func (a agenda) Take(offer int64, s routines.Spec, paused bool) (made routines.Routine, err error) {
+	err = a.change(func() error {
+		r, err := a.l.eng.TakeOffer(a.l.ctx, offer, a.spec(s), paused)
+		if err == nil {
+			made = a.l.routine(r)
+		}
+		return err
+	})
+	return made, err
+}
+
+func (a agenda) Decline(offer int64) error {
+	return a.l.using(func() error { return a.l.eng.DeclineOffer(a.l.ctx, offer) })
+}
+
+// offer 是一条建议在界面上的样子，什么时候和列表里写的一样。
+func (l *Live) offer(o engine.RoutineOffer) *routines.Offer {
+	r := l.routine(engine.Routine{WhaleID: o.WhaleID, RoutineSpec: o.Spec})
+	return &routines.Offer{ID: o.ID, Whale: o.WhaleID, Spec: r.Spec, When: r.When, Outside: o.Outside, Status: routines.OfferStatus(o.Status)}
+}
+
 func (a agenda) Update(id int64, s routines.Spec) error {
 	return a.change(func() error { _, err := a.l.eng.UpdateRoutine(a.l.ctx, id, a.spec(s)); return err })
 }

@@ -84,6 +84,7 @@ const (
 	KindQuestion Kind = "question" // card: which one
 	KindTask     Kind = "task"     // card: a long task
 	KindRoutine  Kind = "routine"  // card: a run of a routine
+	KindOffer    Kind = "offer"    // card: a routine the whale suggests
 	KindTrial    Kind = "trial"    // card: a routine was tried out, see SearchQuery
 	KindHandoff  Kind = "handoff"  // work passed between whales
 	KindFile     Kind = "file"     // files the whale hands over
@@ -115,7 +116,7 @@ func statesOf(k Kind) []State {
 		return []State{StateSending, StateSent, StateFailed}
 	case KindWhale, KindTool:
 		return []State{StateStreaming, StateDone, StateStopped}
-	case KindApproval, KindQuestion, KindTask, KindRoutine, KindTrial, KindHandoff, KindFile, KindSystem:
+	case KindApproval, KindQuestion, KindTask, KindRoutine, KindOffer, KindTrial, KindHandoff, KindFile, KindSystem:
 		return []State{StateNone}
 	}
 	return nil
@@ -566,6 +567,43 @@ func (s *Store) Summaries(ctx context.Context) (map[int64]Summary, error) {
 			out[w.ID] = sum
 		}
 		return nil
+	})
+	return out, err
+}
+
+// Unseen is what came to a whale since the user was last there.
+type Unseen struct {
+	// After is where they left: the last message they have seen, see MarkRead,
+	// and what they said themselves right after it. What they said further down
+	// does not mean that they saw what is above: it can be said without the chat.
+	After int64
+	// Newest is the last message there is to see, 0 for none. A reply that is
+	// being written is not: it may end when they are gone.
+	Newest   int64
+	Messages []Message
+}
+
+// Unseen gives the messages of these kinds that the user has not seen, the
+// oldest first. The logs of the long tasks count as well.
+func (s *Store) Unseen(ctx context.Context, whaleID int64, kinds ...Kind) (out Unseen, err error) {
+	in, err := json.Marshal(kinds)
+	if err != nil {
+		return out, err
+	}
+	err = s.read(ctx, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT
+			max(read_id, (SELECT coalesce(max(id), 0) FROM messages WHERE whale_id = whales.id AND card_id = 0 AND kind = 'user'
+				AND NOT EXISTS (SELECT 1 FROM messages AS other WHERE other.whale_id = whales.id AND other.card_id = 0
+					AND other.kind <> 'user' AND other.id > whales.read_id AND other.id < messages.id))),
+			(SELECT coalesce(max(id), 0) FROM messages WHERE whale_id = whales.id AND NOT EXISTS (SELECT 1 FROM messages AS live
+				WHERE live.whale_id = whales.id AND live.card_id = 0 AND live.kind = 'whale' AND live.state = 'streaming' AND live.id <= messages.id))
+			FROM whales WHERE id = ?`, whaleID).Scan(&out.After, &out.Newest); errors.Is(err, sql.ErrNoRows) {
+			return ErrWhaleNotFound
+		} else if err != nil {
+			return err
+		}
+		out.Messages, err = scanMessages(ctx, tx, every, `WHERE whale_id = ? AND id > ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY id`, whaleID, out.After, string(in))
+		return err
 	})
 	return out, err
 }

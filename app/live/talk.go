@@ -314,6 +314,8 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Task = chat.Task, m.Task.ID
 		case whale.KindRoutine:
 			t.l.ranBy(&e, *m.Run)
+		case whale.KindOffer:
+			e.Kind, e.Offer = chat.Offer, t.l.offer(*m.Offer)
 		case whale.KindTrial:
 			e.Kind, e.Text, e.Trial = chat.Trial, triedLine(*m.Trial), &chat.Tried{Routine: m.Trial.RoutineID, Now: m.Trial.Status == routine.StatusRunning}
 		case whale.KindHandoff:

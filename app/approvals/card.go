@@ -25,7 +25,7 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		return
 	}
 	if r.Stuck != nil {
-		StuckCard(r)
+		StuckCard(r, desk)
 		return
 	}
 	if r.Reached != nil {
@@ -50,6 +50,7 @@ func StoppedCard(r Request, desk Desk, visit func(), now time.Time) {
 				})
 		})
 		kit.Foot(func() {
+			Later(r.ID, desk)
 			kit.Button(locales.RoutineVisit(), kit.Plain, visit)
 			kit.Button(locales.RoutineTurnOn(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
 		})
@@ -72,6 +73,9 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
 	} else {
 		kit.Ask(sign(r), about(r), r.Title, func() { where(r.Dir) })
+	}
+	if r.Suggests != "" {
+		suggests(locales.ApprovalSuggests(r.Suggests))
 	}
 	if r.Why != "" {
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
@@ -106,6 +110,7 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。收不回来的写成红字。
 		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
+		Later(r.ID, desk)
 		kit.Button(locales.ApprovalDeny(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 		switch {
 		case r.Loses:
@@ -115,6 +120,35 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 		default:
 			kit.Button(locales.ApprovalApprove(), kit.Prominent, approve)
 		}
+	})
+}
+
+// suggests 是鲸鱼自己建议怎么定的那一行。写明是它说的，应用不替它说，也不因此替你选好。
+func suggests(line string) {
+	kit.Entry(theme.Row, func() {}, func() { ui.Text(line).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+}
+
+// Later 是按钮行最左边的「以后再说」。每张等你定的卡片都有，放在离那几颗决定最远的地方。
+func Later(id int64, desk Desk) {
+	kit.Button(locales.ApprovalLater(), kit.Plain, func() {
+		_, err := desk.Later(id)
+		kit.Tell(locales.CommonFailed(), err)
+	})
+	ui.Spacer()
+}
+
+// Back 是推迟了的什么时候回来。
+func Back(until, now time.Time) string {
+	return locales.ApprovalBack(kit.DayCase(until, now), kit.Day(until, now), kit.Clock(until))
+}
+
+// AwayCard 是对话里推迟了的一张收成的一行：什么时候再提醒你，是哪一件。不等到那时也能叫它回来。
+func AwayCard(id int64, what string, until, now time.Time, desk Desk) {
+	back := Back(until, now)
+	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalPutOffLabel(what, back)).Children(func() {
+		kit.Outcome(kit.SymLater, false, back, what, func() {
+			kit.Button(locales.ApprovalTakeUp(), kit.Quiet, func() { kit.Tell(locales.CommonFailed(), desk.TakeUp(id)) })
+		})
 	})
 }
 
@@ -219,7 +253,7 @@ func settled(r Request, desk Desk, fresh bool) {
 			icon, word = kit.SymPower, locales.RoutinePaused()
 		}
 	}
-	outcome(icon, fresh, word, what, func() {
+	kit.Outcome(icon, fresh, word, what, func() {
 		again := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
 		switch {
 		case r.Again && r.Loses: // 点了照样是批准，一样是红字
@@ -227,20 +261,6 @@ func settled(r Request, desk Desk, fresh bool) {
 		case r.Again:
 			kit.Button(locales.ApprovalAgain(), kit.Quiet, again)
 		}
-	})
-}
-
-// outcome 是办完一件事剩下的一行。icon 空着就是一个勾。
-func outcome(icon string, fresh bool, word, what string, more func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
-		if icon == "" {
-			kit.Tick(theme.IconRow, theme.Secondary, fresh)
-		} else {
-			kit.Icon(icon, theme.IconRow, theme.Secondary)
-		}
-		ui.Text(word).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Shrink(0), s.MaxWidth(s.Percent(theme.WordShare)))
-		ui.Text(what).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
-		more()
 	})
 }
 

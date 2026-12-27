@@ -191,6 +191,52 @@ func (b routineBook) create(whale int64, s routines.Spec, paused bool) (routines
 	return r, nil
 }
 
+// Suggest 演示一头鲸鱼建议把一件事设成自动化，给出那条建议。
+func (w *World) Suggest(whale int64, s routines.Spec) int64 {
+	w.mu.Lock()
+	o := &routines.Offer{ID: w.id(), Whale: whale, Spec: s, When: routines.PlanOf(s.Trigger, w.now()).Words(), Status: routines.OfferOpen}
+	e := w.add(whale, chat.Entry{Kind: chat.Offer, Offer: o})
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	w.changed()
+	return o.ID
+}
+
+func (b routineBook) Take(offer int64, s routines.Spec, paused bool) (made routines.Routine, err error) {
+	whale, err := b.settle(offer, routines.OfferTaken)
+	if err != nil {
+		return made, err
+	}
+	return b.create(whale, s, paused)
+}
+
+func (b routineBook) Decline(offer int64) error {
+	_, err := b.settle(offer, routines.OfferDeclined)
+	return err
+}
+
+func (b routineBook) settle(offer int64, as routines.OfferStatus) (whale int64, err error) {
+	w := b.w
+	w.mu.Lock()
+	var ev chat.Event
+	for id, es := range w.talks {
+		for i := range es {
+			if o := es[i].Offer; o != nil && o.ID == offer {
+				now := *o
+				now.Status, es[i].Offer, whale = as, &now, id
+				ev = chat.Event{What: chat.Changed, Entry: es[i]}
+			}
+		}
+	}
+	w.mu.Unlock()
+	if whale == 0 {
+		return 0, errNotFound
+	}
+	w.emit(whale, ev)
+	w.changed()
+	return whale, nil
+}
+
 func (b routineBook) Update(id int64, s routines.Spec) error {
 	return b.edit(id, func(r *routines.Routine) { b.w.fill(r, s) })
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -48,7 +49,7 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 			if !reflect.DeepEqual(q, *v.all()[2].Request) {
 				t.Errorf("两处看到的不一样：%+v 和 %+v", q, *v.all()[2].Request)
 			}
-			if !reflect.DeepEqual(q.Commands, []string{"git push --tags"}) || !strings.HasPrefix(q.Why, "要推标签") || q.Opaque || q.Dir != "它自己的文件夹" {
+			if !reflect.DeepEqual(q.Commands, []string{"git push --tags"}) || q.Suggests != "要推标签" || q.Why != "批准以后，这一步不受文件夹限制。" || q.Opaque || q.Dir != "它自己的文件夹" {
 				t.Errorf("卡片是 %+v", q)
 			}
 			if !strings.Contains(q.Raw, "run_in_background") || strings.Contains(q.Raw, "timeoutMs") {
@@ -72,6 +73,113 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 推迟了的不在「待处理」里，左栏也不亮橙的，对话里的那张还能定。什么都没批准，它还停着。
+func TestLaterIsNotADecision(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		ran := false
+		var got []engine.Answer
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			ran = t.Do("bash", `{"command":"git push --tags"}`, reason+"要推标签")
+			got = t.Question(engine.Question{ID: "q", Text: "哪天？", Choices: []engine.Choice{{Label: "周六 (Recommended)"}, {Label: "周日"}}})
+			t.Say("好。")
+		})
+		r.send(id, "发版")
+		card := func() *approvals.Request { return v.all()[2].Request }
+		until, err := r.sv.Desk.Later(card().ID)
+		r.must(err)
+		if len(r.sv.Pending.Items()) != 0 || !card().PutOff() || !card().Later.Equal(until) {
+			t.Errorf("推迟以后待处理还有 %d 件，卡片是 %+v", len(r.sv.Pending.Items()), card())
+		}
+		if k := r.sv.Whales.Whales()[0]; k.Waiting != 0 || k.PutOff != 1 || k.State != whales.Idle {
+			t.Errorf("列表里是 %+v", k)
+		}
+		r.must(r.sv.Desk.TakeUp(card().ID))
+		if len(r.sv.Pending.Items()) != 1 || !card().Open() || ran {
+			t.Errorf("叫回来以后待处理有 %d 件，卡片是 %+v，做了 %v", len(r.sv.Pending.Items()), card(), ran)
+		}
+		_, err = r.sv.Desk.Later(card().ID)
+		r.must(err)
+		r.must(r.sv.Desk.Approve(card().ID))
+		if !ran {
+			t.Error("推迟着批准的没做")
+		}
+
+		q := r.sv.Pending.Items()[0].Question
+		if want := []approvals.Option{{Title: "周六", Suggested: true}, {Title: "周日"}}; !reflect.DeepEqual(q.Options, want) {
+			t.Errorf("选项是 %+v", q.Options)
+		}
+		_, err = r.sv.Desk.Later(q.ID)
+		r.must(err)
+		r.must(r.sv.Desk.Answer(q.ID, []int{0}, ""))
+		if len(got) != 1 || !slices.Equal(got[0].Choices, []string{"周六 (Recommended)"}) {
+			t.Errorf("它收到的是 %+v", got)
+		}
+		if q := v.all()[len(v.all())-2].Question; q == nil || !slices.Equal(q.Picked, []int{0}) || q.Reply != "" {
+			t.Errorf("答完的卡片是 %+v", q)
+		}
+	})
+}
+
+// 鲸鱼建议设成自动化的，是对话里的一张卡，不进「待处理」。收下照你改过的存，不用了就收成一行。
+func TestASuggestedAutomationIsACard(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		suggest := func(title string) (o routines.Offer) {
+			t.Helper()
+			r.Dsh.Play(id, func(turn *enginetest.Turn) {
+				if answer, refused := turn.Ours("routine_propose", map[string]any{"title": title, "prompt": title + "，一句话说完", "cron": "0 8 * * *"}); refused {
+					t.Errorf("没让它提：%s", answer)
+				}
+				turn.Say("好。")
+			})
+			r.send(id, title)
+			for _, e := range v.all() {
+				if e.Kind == chat.Offer {
+					o = *e.Offer
+				}
+			}
+			return o
+		}
+		status := func(offer int64) (out routines.OfferStatus) {
+			for _, e := range v.all() {
+				if e.Offer != nil && e.Offer.ID == offer {
+					out = e.Offer.Status
+				}
+			}
+			return out
+		}
+		o := suggest("早上的新闻")
+		if o.Status != routines.OfferOpen || o.Whale != id || !strings.HasPrefix(o.When, "每天 08:00") || o.Spec.Title != "早上的新闻" || o.Spec.Trigger.Cron != "0 8 * * *" {
+			t.Fatalf("卡片是 %+v", o)
+		}
+		if n := len(r.sv.Pending.Items()); n != 0 {
+			t.Errorf("待处理有 %d 件", n)
+		}
+		if k := r.sv.Whales.Whales()[0]; k.Waiting != 0 || k.State == whales.Waiting {
+			t.Errorf("列表里是 %+v", k)
+		}
+		s := o.Spec
+		s.Trigger.Cron = "30 7 * * *"
+		made, err := r.sv.Routines.Take(o.ID, s, false)
+		r.must(err)
+		if !strings.HasPrefix(made.When, "每天 07:30") || status(o.ID) != routines.OfferTaken || len(r.sv.Routines.Routines(id)) != 1 {
+			t.Errorf("设成了 %+v，建议是 %q", made, status(o.ID))
+		}
+		if err := r.sv.Routines.Decline(o.ID); err == nil || err.Error() != "已经定过了" {
+			t.Errorf("收下以后又说不用：%v", err)
+		}
+		o = suggest("晚上的总结")
+		r.must(r.sv.Routines.Decline(o.ID))
+		if status(o.ID) != routines.OfferDeclined || len(r.sv.Routines.Routines(id)) != 1 {
+			t.Errorf("说了不用以后建议是 %q", status(o.ID))
+		}
+		v.same(r, id)
+	})
 }
 
 // 写到自己文件夹外面，dsh 先挡一次，再拿同一件事来问。你看到的是一件事，不是写了两回、有一回没成。
@@ -193,7 +301,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 			t.Fatalf("待处理的有 %d 件", len(items))
 		}
 		folder, whale := items[0].Request, items[1].Request
-		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Why != "发票在那里\n同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
+		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
 		if whale.Title != "把这件事交给一头新鲸鱼：发票" || whale.Why != "管发票" || whale.Raw != "" {
@@ -500,7 +608,7 @@ func TestSeenClearsTheCount(t *testing.T) {
 		if w.Unread != 1 || w.State != whales.Done || !strings.HasPrefix(w.Last, "做好了，在桌面") {
 			t.Errorf("没看过时是 %+v", w)
 		}
-		r.sv.Whales.Seen(id)
+		r.sv.Whales.Seen(id, nil)
 		if w := r.sv.Whales.Whales()[0]; w.Unread != 0 || w.State != whales.Idle {
 			t.Errorf("看过以后是 %+v", w)
 		}
@@ -742,7 +850,7 @@ func TestBeforeTheEngineIsUp(t *testing.T) {
 		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "在吗"}); err == nil || err.Error() != "还没准备好，稍等一下再试" {
 			t.Errorf("得到 %v", err)
 		}
-		r.sv.Whales.Seen(id)
+		r.sv.Whales.Seen(id, nil)
 		r.live.Close()
 		r.must(r.Engine.Close())
 		r.Engine = eng

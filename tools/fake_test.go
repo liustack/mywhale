@@ -97,6 +97,10 @@ func (f *fake) DeleteRoutine(_ context.Context, c tools.Caller, id int64) error 
 	return f.record("DeleteRoutine", c, id)
 }
 
+func (f *fake) ProposeRoutine(_ context.Context, c tools.Caller, p tools.RoutineProposal) error {
+	return f.record("ProposeRoutine", c, p)
+}
+
 func (f *fake) RunRoutine(_ context.Context, c tools.Caller, id int64) error {
 	return f.record("RunRoutine", c, id)
 }

@@ -512,6 +512,9 @@ func toolRoutine(r Routine) tools.Routine {
 
 // routineRefusal turns a rule of routines into what the whale should do.
 func routineRefusal(err error) error {
+	if no := offerRefusal(err); no != nil {
+		return no
+	}
 	switch {
 	case errors.Is(err, routine.ErrTooOften):
 		return refuse("Runs must be at least 5 minutes apart. Choose a slower schedule.")

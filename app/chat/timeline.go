@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -49,6 +50,11 @@ type Stage struct {
 	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Connect 画一张带你去打开日历或提醒事项的卡片，nil 就只写一句话。
 	Connect func(whale int64, d connectors.Diary)
+	// Offer 画鲸鱼建议设成自动化的那张卡片，fresh 是你刚定的。
+	Offer func(o routines.Offer, fresh bool)
+	// Due 报告一件要你定的事是不是还在等，Settle 带你去定它。对话里「你不在时」那一行用。
+	Due    func(ask int64) bool
+	Settle func(ask int64)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -61,7 +67,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Due: v.Due, Settle: v.Settle,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -91,7 +97,12 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 	v.verify(t)
 	t.restore()
 	t.say = ui.Current().Announce
-	ui.OnCleanup(func() { t.list, t.say = nil, nil })
+	list := t.list
+	ui.OnCleanup(func() {
+		if t.list == list { // 同一条对话重画时，新的先画上，旧的才收
+			t.list, t.say = nil, nil
+		}
+	})
 
 	ui.AfterFrame(func() {
 		first, last := t.list.Visible()
@@ -154,7 +165,9 @@ func side(k Kind) int {
 }
 
 // carded 是画成一张卡片的那几种。
-func carded(k Kind) bool { return k == Approval || k == Question || k == Task || k == File }
+func carded(k Kind) bool {
+	return k == Approval || k == Question || k == Offer || k == Task || k == File
+}
 
 // row 是一行：上面留多少白由和前一条的关系定。一句话和它带出来的卡片贴得最近，
 // 同一边的近一点，换人说话拉开。
@@ -164,7 +177,7 @@ func (v *Stage) row(t *Thread, l *line) {
 			prev := l.prev.Get()
 			gap := theme.LG
 			switch {
-			case prev == nil || apart(prev, l):
+			case prev == nil || !v.leftAt(t, l) && apart(prev, l):
 				gap = 0
 			case prev.kind == Whale && carded(l.kind):
 				gap = theme.SM
@@ -173,6 +186,7 @@ func (v *Stage) row(t *Thread, l *line) {
 			}
 			return s.PaddingTop(gap)
 		})).Children(func() {
+			ui.Show(func() bool { return v.leftAt(t, l) }, func() { v.whileAway(t, l) })
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
 			v.entry(t, l)
 		}).HighlightText(l.mark)
@@ -207,7 +221,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
-		if l.kind == Approval || l.kind == Question {
+		if l.kind == Approval || l.kind == Question || l.kind == Offer {
 			// 决定以后卡片收成一行，底下的跟着上来，看得出是哪张收的。
 			box.Style(ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}), s.Overflow(s.Clip))
 		}
@@ -219,6 +233,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Tool:
 					v.activity(t, l, *e.Activity)
 				case Approval:
+					if r := e.Request; r.PutOff() {
+						approvals.AwayCard(r.ID, r.Title, r.Later, v.Now(), v.Desk)
+						return
+					}
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
 						return
@@ -229,7 +247,13 @@ func (v *Stage) entry(t *Thread, l *line) {
 					}
 					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)
 				case Question:
+					if q := e.Question; q.PutOff() {
+						approvals.AwayCard(q.ID, q.Ask, q.Later, v.Now(), v.Desk)
+						return
+					}
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
+				case Offer:
+					v.Offer(*e.Offer, fresh)
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case Trial:

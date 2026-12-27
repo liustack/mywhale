@@ -213,7 +213,7 @@ func (n *notifications) show(kind NotificationKind) {
 		offer = OfferNone
 		if h.ask != 0 {
 			r, err := n.e.approvals.Get(n.e.ctx, h.ask)
-			if err != nil || r.Status != approval.Pending {
+			if err != nil || r.Status != approval.Pending || !r.Later.IsZero() {
 				continue
 			}
 			offer = n.e.offer(r)

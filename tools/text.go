@@ -32,6 +32,7 @@ const (
 	MaxRemind   = 500
 	MaxCron     = 100
 	MaxPattern  = 100
+	MaxNotLike  = 20
 	MaxName     = whale.MaxName
 	MaxDuty     = 500
 	MaxDoneWhen = whale.MaxDoneWhen

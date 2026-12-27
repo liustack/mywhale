@@ -65,8 +65,8 @@ flowchart TB
 | 目标怎么算数、做没做成 | `whale` | 引擎。做成只来自用户点头 |
 | 记忆和每一次改动 | `memory` | 引擎。鲸鱼只能用工具提请求，来由由 `memory` 判 |
 | 支线、证据、阶段 | `task` | 引擎 |
-| 待审批、待回答 | `approval` | 引擎。决定只来自用户 |
-| 自动化、每次运行 | `routine` | 引擎 |
+| 待审批、待回答，推迟到什么时候 | `approval` | 引擎。决定只来自用户 |
+| 自动化、每次运行，鲸鱼建议过哪些 | `routine` | 引擎。建议收不收只来自用户 |
 | 花费流水 | `spend` | 引擎 |
 | 产物 | `artifact` | 引擎 |
 | 每一轮改了用户文件夹里的哪些文件，原件在哪，放没放回 | `putback`，原件是盘上的文件 | 引擎。放回和撤销只来自用户 |
@@ -251,6 +251,8 @@ dsh 对配置很宽容，漏了什么多半只打一句警告照常跑，所以�
 5. 回复逐字到达，引擎一边推给界面一边每 300 毫秒存一次。
 6. 鲸鱼用工具，对话里出一行工具活动。用过我们以外的任何工具就记为「读过外面的内容」，直到它读到用户下一句话。
 7. 要越出权限时 dsh 发审批请求。引擎记进 `approval`，算好批准后会没掉什么（见「什么算收不回来」），对话里出卡片，同时进「待处理」。决定之前回合停住。
+   鲸鱼的建议当数据给界面：审批是它放宽权限时写的理由，提问是 dsh 让它写在选项后面的 `(Recommended)`（`engine/later.go` 的 `shownLabels` 摘下来，交回 dsh 的还是原来的选项）。它没说就没有。
+   用户说以后再说（`Engine.Later`）只记下什么时候回来，状态还是等着，dsh 那边一句话都不发。`Waiting` 照样列出它，带着 `Ask.Later`。左栏的数和通知不算它。到点由 `schedule` 叫回来，再提醒一次。查重复（同一个提议、同一个文件夹）看的是全部没定的，推迟了的也在里面。
 8. 每问一次模型记一笔用量，核对上限。
 9. 回合结束。鲸鱼这回合写的记忆逐条显示，可撤销。再看要不要整理和压缩（见「不失忆」）。
 
@@ -463,6 +465,14 @@ stateDiagram-v2
 
 **提醒**只存一句话。到点在对话里出一条并发通知，在 `schedule.begin` 里查上限和建支线之前分流，所以不调模型、不花钱、到上限也照提醒。先写对话那条再记做完，中断了下次补说也不会成两条。错过的打开后补一条，写明原时间和次数。鲸鱼在用户下一句话里才知道（`engine_news`，只带最后一次，附当前时间）。
 
+**鲸鱼建议设成自动化**（`routine_propose`，`engine/offer.go`）。用户没开口，是它自己看出来的事，就走这条，不走 `routine_create`。
+
+- 建议是对话里的一条（`KindOffer`），不是审批：不算「待处理」，不通知，什么都没有停下来等。引擎的闹钟不看建议。
+- 只在用户在跟前的对话回合里能提，整理、支线、别的鲸鱼来问的都不收。一头鲸鱼同时只有一条没定的。
+- 收下走 `Engine.TakeOffer`，带着用户在表里改过的样子，自动化和「收下了」在同一个事务里写。直接建的（`CreateRoutine`）不碰建议。表里点「先试一次」也算收下，自动化先停着（`paused`）。
+- 不用了的记在 `routine` 里。标题一样的，或者话和时间都一样的，直接不收。换个说法的查不出来，所以它再提别的时，要把不用了的编号报一遍（`not_like`，最近 20 条），说明看过、不是同一件，漏了就把那几条给它看。
+- 收没收下，附在用户下一句话里告诉它（`engine_news`）。
+
 **文件夹触发。**
 
 - 应用开着时每 15 秒看一次，不看子文件夹。连着两次一样才算变完，免得拿到半个文件。自己产出的变化不会让它没完没了地跑。
@@ -500,6 +510,15 @@ stateDiagram-v2
 ### 不让电脑睡着
 
 有支线在做（等用户的不算）或一小时内有自动化要跑时，挡住闲置睡眠，只在插电时挡（每分钟看一次电源）。合盖和用户点睡眠照样睡。用系统的 `beginActivity`，不起 `caffeinate`，进程没了系统自动收回。
+
+## 你不在时
+
+`Engine.Seen`（`engine/away.go`）说用户在一条对话里，或者刚离开，到这一刻为止的都看过了。它同时给出从他上次在这里到现在出了哪些事（`Away`），全是从对话记录、`task` 和 `approval` 数出来的，不问模型。
+
+- 从哪里算起：看过的标记，加上紧跟着它的、用户自己说的那几句。再往后说的不算看过：小面板不打开对话也能发话。支线经过里的审批也算，所以标记记到支线经过里的最后一条。正在写的回复不算看过，人走了它才写完，照样是没看。
+- 分四种：有了结果的支线，跑完的自动化（到点的提醒也算），没做成的，来要你定而且还没定的。同一条支线只按最后一次怎么了结算一次。你自己叫停的、关应用打断的不算。推迟了的不算等你定。
+- 头一件出了不到 10 分钟就不说：只是去别的对话看了一眼，不叫不在。
+- 窗口在来到一条对话、切走、退到后面、回到最前时各说一次 `Seen`，只有来到和回到最前那两次要答案。引擎还没起来就攒着，起来再问。
 
 ## 花费
 
@@ -860,6 +879,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 支线 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
 | 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go`，卡片上那一行和单子在 `app/tasks/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
+| 鲸鱼建议设成自动化 | `routine/offer.go` `engine/offer.go` `tools/routine.go`，卡片 `app/routines/offer.go` |
 | 自动化试运行 | `engine/trial.go`，记录在 `routine/trial.go`，挡在 `tools/look.go` `connector/relay.go` `dsh/harness/harness.go`，画面 `app/routines/trial.go`，单子上的字在 `app/live/agenda.go` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
@@ -869,6 +889,8 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
+| 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
+| 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |
 | 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |

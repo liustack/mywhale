@@ -374,7 +374,7 @@ func TestPendingAndCounts(t *testing.T) {
 	if err != nil || !slices.Equal(ids(got), []int64{a.ID, b.ID, d.ID}) {
 		t.Fatalf("Pending = %v %v", ids(got), err)
 	}
-	counts, err := s.PendingCounts(ctx)
+	counts, _, err := s.PendingCounts(ctx)
 	if err != nil || len(counts) != 2 || counts[1] != 1 || counts[2] != 2 {
 		t.Fatalf("counts = %v %v", counts, err)
 	}
@@ -530,5 +530,81 @@ func TestWhatIsKnownBesidesTheArguments(t *testing.T) {
 	}
 	if got := ask(t, s, 1, 0, `{"command":"ls"}`); got.About != nil || !got.Loss.None() {
 		t.Errorf("without: %+v", got)
+	}
+}
+
+// Putting a request off decides nothing. It is pending all the same, it only
+// stops counting as something to look at now, until its time comes.
+func TestPuttingOffDecidesNothing(t *testing.T) {
+	s, c, _ := open(t)
+	a, q := ask(t, s, 1, 0, `{"cmd":"a"}`), question(t, s, 1)
+	until := c.t.Add(3 * time.Hour)
+	got, err := s.PutOff(ctx, a.ID, until)
+	if err != nil {
+		t.Fatalf("PutOff: %v", err)
+	}
+	if got.Status != approval.Pending || !got.Later.Equal(until) || !got.DecidedAt.IsZero() {
+		t.Errorf("put off: %+v", got)
+	}
+	if all, err := s.Pending(ctx); err != nil || len(all) != 2 {
+		t.Errorf("pending: %d, %v, want both", len(all), err)
+	}
+	counts := func(want, wantLater int) {
+		t.Helper()
+		if n, later, err := s.PendingCounts(ctx); err != nil || n[1] != want || later[1] != wantLater {
+			t.Errorf("counts: %v and %v, %v, want %d and %d", n, later, err, want, wantLater)
+		}
+	}
+	counts(1, 1)
+	if at, err := s.NextLater(ctx); err != nil || !at.Equal(until) {
+		t.Errorf("next: %v, %v, want %v", at, err, until)
+	}
+
+	c.t = until.Add(-time.Minute)
+	if back, err := s.TakeUpDue(ctx, c.t); err != nil || len(back) != 0 {
+		t.Errorf("before its time: %v, %v", back, err)
+	}
+	c.t = until
+	back, err := s.TakeUpDue(ctx, c.t)
+	if err != nil || len(back) != 1 || back[0].ID != a.ID || !back[0].Later.IsZero() || back[0].Status != approval.Pending {
+		t.Errorf("at its time: %+v, %v", back, err)
+	}
+	counts(2, 0)
+	if at, err := s.NextLater(ctx); err != nil || !at.IsZero() {
+		t.Errorf("next: %v, %v, want none", at, err)
+	}
+
+	// It can be taken up before that, and decided while it is put off.
+	for _, until := range []time.Time{until.Add(time.Hour), {}} {
+		if got, err := s.PutOff(ctx, q.ID, until); err != nil || !got.Later.Equal(until) {
+			t.Errorf("PutOff(%v): %+v, %v", until, got, err)
+		}
+	}
+	if _, err := s.PutOff(ctx, a.ID, until.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Allow(ctx, a.ID); err != nil || !got.Later.IsZero() {
+		t.Errorf("decided while put off: %+v, %v", got, err)
+	}
+	if _, err := s.PutOff(ctx, a.ID, until); !errors.Is(err, approval.ErrDecided) {
+		t.Errorf("putting off what is decided: %v", err)
+	}
+	if _, err := s.PutOff(ctx, 99, until); !errors.Is(err, approval.ErrNotFound) {
+		t.Errorf("putting off nothing: %v", err)
+	}
+}
+
+// What the process asked for goes with the process, put off or not.
+func TestPutOffExpiresWithTheProcess(t *testing.T) {
+	s, c, _ := open(t)
+	a := ask(t, s, 1, 0, `{"cmd":"a"}`)
+	if _, err := s.PutOff(ctx, a.ID, c.t.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, s, a.ID); got.Status != approval.Expired || !got.Later.IsZero() {
+		t.Errorf("after the process went: %+v", got)
 	}
 }

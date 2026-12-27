@@ -54,6 +54,7 @@ type World struct {
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	// proposals 是小鲸提议新开的，按卡片的号。
 	proposals map[int64]*proposal
+	missed    map[int64]whales.Missed // 你不在时出了什么，下次去看就给你
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
 	trials    map[int64]*routines.Trial
@@ -118,7 +119,7 @@ func NewIn(dir string, now func() time.Time, history int) *World {
 func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
-		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
+		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
@@ -389,12 +390,19 @@ func (p pod) Whales() []whales.Whale {
 	p.w.mu.Lock()
 	defer p.w.mu.Unlock()
 	out := slices.Clone(p.w.whales)
-	items := p.w.pending()
+	items := p.w.undecided()
 	for i := range out {
 		for _, it := range items {
-			if it.Whale == out[i].ID {
+			switch {
+			case it.Whale != out[i].ID:
+			case putOff(it):
+				out[i].PutOff++
+			default:
 				out[i].Waiting++
 			}
+		}
+		if k := &out[i]; k.State == whales.Waiting && k.Waiting == 0 && k.PutOff > 0 {
+			k.State = whales.Idle
 		}
 	}
 	rank := func(k whales.Whale) int {
@@ -459,8 +467,10 @@ func (p pod) Reorder(ids []int64) error {
 	return nil
 }
 
-func (p pod) Seen(id int64) {
+func (p pod) Seen(id int64, missed func(whales.Missed)) {
 	p.w.mu.Lock()
+	m, some := p.w.missed[id]
+	delete(p.w.missed, id)
 	k := p.w.whale(id)
 	seen := k == nil || k.Unread == 0 && k.State != whales.Done
 	if !seen {
@@ -473,6 +483,38 @@ func (p pod) Seen(id int64) {
 	if !seen {
 		p.w.changed()
 	}
+	if some && missed != nil {
+		missed(m)
+	}
+}
+
+// Miss 演示你不在时一头鲸鱼那里出了事：做完两条支线，自动化跑了一次，一件没做成，一件等你定。下次去它那里就看得到。
+func (w *World) Miss(whale int64) whales.Missed {
+	w.mu.Lock()
+	es := w.talks[whale]
+	m := whales.Missed{After: es[len(es)-1].ID}
+	var news []chat.Entry
+	line := func(e chat.Entry) int64 {
+		news = append(news, w.add(whale, e))
+		return news[len(news)-1].ID
+	}
+	m.Threads = whales.Came{Count: 2, First: line(chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "「比三家酒店」做完了，已核对：浅草那家最便宜"})}
+	line(chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "「查签证要什么」做完了，已核对：材料清单在文件里"})
+	m.Runs = whales.Came{Count: 1, First: line(chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "「看一眼机票」做完了：没有比上周便宜的"})}
+	m.Failed = whales.Came{Count: 1, First: line(chat.Entry{Kind: chat.Notice, Notice: chat.NoticeError, Text: "「订餐厅」没做成：网站要手机验证码"})}
+	r := approvals.Request{ID: w.id(), Whale: whale, Title: "运行一条命令", Suggests: "行程表要导出成 PDF", Commands: []string{"pandoc 行程.md -o 行程.pdf"}, Verdict: approvals.Pending, At: w.now()}
+	line(chat.Entry{Kind: chat.Approval, Request: &r})
+	m.Waiting = []int64{r.ID}
+	if k := w.whale(whale); k != nil {
+		k.Unread += 5
+	}
+	w.missed[whale] = m
+	w.mu.Unlock()
+	for _, e := range news {
+		w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	}
+	w.changed()
+	return m
 }
 
 func (p pod) Delete(id int64) error {
@@ -721,7 +763,7 @@ func (d desk) decide(id int64, v approvals.Verdict) error {
 func (d desk) draftOn(id int64) (draft int64) {
 	d.w.mu.Lock()
 	defer d.w.mu.Unlock()
-	for _, it := range d.w.pending() {
+	for _, it := range d.w.undecided() {
 		if it.Request != nil && it.Request.ID == id {
 			draft = it.Request.Skill
 		}
@@ -734,7 +776,7 @@ func (d desk) Approve(id int64) error {
 	d.w.reached(id)
 	d.w.mu.Lock()
 	var on int64
-	for _, it := range d.w.pending() {
+	for _, it := range d.w.undecided() {
 		if it.Request != nil && it.Request.ID == id && it.Request.Stopped != nil {
 			on = it.Request.Stopped.Routine
 		}
@@ -748,6 +790,68 @@ func (d desk) Approve(id int64) error {
 	return d.decide(id, approvals.Approved)
 }
 func (d desk) Deny(id int64) error { return d.decide(id, approvals.Denied) }
+
+// Later 和引擎一样，到早上九点再提醒，离那时不到四小时就是明天。
+func (d desk) Later(id int64) (time.Time, error) {
+	now := d.w.now()
+	until := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, now.Location())
+	for until.Sub(now) < 4*time.Hour {
+		until = until.AddDate(0, 0, 1)
+	}
+	return until, d.put(id, until)
+}
+
+func (d desk) TakeUp(id int64) error { return d.put(id, time.Time{}) }
+
+// put 把一张卡片推迟到 until，零值是现在就回来。
+func (d desk) put(id int64, until time.Time) error {
+	w := d.w
+	w.mu.Lock()
+	for i := range w.tasks {
+		t := &w.tasks[i]
+		t.Requests, t.Questions = slices.Clone(t.Requests), slices.Clone(t.Questions)
+		for j := range t.Requests {
+			if t.Requests[j].ID == id {
+				t.Requests[j].Later = until
+			}
+		}
+		for j := range t.Questions {
+			if t.Questions[j].ID == id {
+				t.Questions[j].Later = until
+			}
+		}
+	}
+	type changed struct {
+		whale int64
+		chat.Event
+	}
+	var told []changed
+	for whale, es := range w.talks {
+		for i := range es {
+			e := &es[i]
+			switch {
+			case e.Request != nil && e.Request.ID == id:
+				r := *e.Request
+				r.Later, e.Request = until, &r
+			case e.Question != nil && e.Question.ID == id:
+				q := *e.Question
+				q.Later, e.Question = until, &q
+			default:
+				continue
+			}
+			told = append(told, changed{whale, chat.Event{What: chat.Changed, Entry: *e}})
+		}
+	}
+	w.mu.Unlock()
+	if len(told) == 0 {
+		return errNotFound
+	}
+	for _, c := range told {
+		w.emit(c.whale, c.Event)
+	}
+	w.changed()
+	return nil
+}
 
 func (d desk) Answer(id int64, picked []int, text string) error {
 	var refused error
@@ -771,15 +875,25 @@ func (d desk) Answer(id int64, picked []int, text string) error {
 type tray struct{ w *World }
 
 func (w *World) pending() []pending.Item {
+	return slices.DeleteFunc(w.undecided(), putOff)
+}
+
+// putOff 报告一件是不是推迟了。
+func putOff(it pending.Item) bool {
+	return it.Request != nil && it.Request.PutOff() || it.Question != nil && it.Question.PutOff()
+}
+
+// undecided 是没定的全部，推迟了的也在。拿着锁叫。
+func (w *World) undecided() []pending.Item {
 	var out []pending.Item
 	for _, k := range w.whales {
 		for i := range w.talks[k.ID] {
 			e := &w.talks[k.ID][i]
 			switch {
 			case e.Request != nil && e.Request.Verdict == approvals.Pending:
-				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
+				out = append(out, pending.Item{ID: e.Request.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
 			case e.Question != nil && !e.Question.Answered():
-				out = append(out, pending.Item{ID: e.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})
+				out = append(out, pending.Item{ID: e.Question.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})
 			}
 		}
 	}

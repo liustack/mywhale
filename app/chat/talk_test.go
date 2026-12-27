@@ -30,6 +30,7 @@ import (
 var noon = time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC)
 
 type talk struct {
+	again *ui.Signal[int] // 换一个数，对话就重画一遍
 	*ui.Tester
 	world  *fake.World
 	thread *chat.Thread
@@ -60,7 +61,7 @@ func startIn(t *testing.T, world *fake.World, src chat.Conversations, whale int6
 // openIn is startIn in a window of a size, after ready has had its say.
 func openIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64, dir string, w, h float32, o ui.TesterOptions, ready func(k *talk)) *talk {
 	t.Helper()
-	k := &talk{world: world, whale: whale, peek: &files.Peek{Aside: func(f func()) { f() }}}
+	k := &talk{again: ui.NewSignal(0), world: world, whale: whale, peek: &files.Peek{Aside: func(f func()) { f() }}}
 	ready(k)
 	sv := k.world.Services()
 	k.Tester = ui.NewTesterWith(func() {
@@ -70,8 +71,10 @@ func openIn(t *testing.T, world *fake.World, src chat.Conversations, whale int64
 		k.back = func() { c.Post(k.peek.Again) }
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				chat.Timeline(k.thread, &chat.Stage{Peek: k.peek, Desk: sv.Desk, Board: sv.Tasks, Now: sv.Now,
-					Whale: func(int64) whales.Whale { return whales.Whale{Name: "东京之行", Dir: dir} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
+				ui.DynamicOn(k.again.Get, func(int) {
+					chat.Timeline(k.thread, &chat.Stage{Peek: k.peek, Desk: sv.Desk, Board: sv.Tasks, Now: sv.Now,
+						Whale: func(int64) whales.Whale { return whales.Whale{Name: "东京之行", Dir: dir} }, Visit: func(int64) {}, Foot: ui.NewSignal[float32](60), Replies: approvals.NewReplies(sv.Desk, c.Post)}, func() float32 { return 0 })
+				})
 			})
 			ui.Column().Style(s.Position(s.Absolute), s.Bottom(theme.LG), s.Left(theme.LG), s.Right(theme.LG)).Children(func() {
 				chat.Latest(k.thread)
@@ -665,5 +668,18 @@ func TestRefusedWordsStayInTheField(t *testing.T) {
 	}
 	if !tt.HasText("磁盘满了") {
 		t.Errorf("没说为什么：%q", tt.Texts())
+	}
+}
+
+// 同一条对话重画一遍，先画上新的再收掉旧的，收旧的不把新的也带走。换语言时就是这样。
+func TestTimelineIsDrawnAnew(t *testing.T) {
+	k := start(t, fake.Main, 0)
+	before := k.Texts()
+	k.again.Set(1)
+	k.Advance(time.Second)
+	k.thread.ToLatest()
+	k.Advance(time.Second)
+	if after := k.Texts(); len(after) != len(before) {
+		t.Errorf("重画以后是 %q，原来是 %q", after, before)
 	}
 }

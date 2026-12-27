@@ -38,21 +38,22 @@ type Message struct {
 	Kind   Kind
 	State  State
 	// Text is what was said. It is empty for what the interface has to put into
-	// words itself: a Notice, an Outcome, a Run, a Trial, and a Handoff.
+	// words itself: a Notice, an Outcome, a Run, an Offer, a Trial, and a Handoff.
 	Text        string
 	Attachments []Attachment
 	Amends      int64 // the message this one takes the place of, 0 for none
 	AmendedBy   int64 // the message that took the place of this one, 0 for none
 	At          time.Time
 
-	Tool    *ToolUse // for whale.KindTool
-	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice  *Notice  // for whale.KindSystem
-	Run     *Run     // for whale.KindRoutine
-	Trial   *Trial   // for whale.KindTrial, without Looked and Held
-	Handoff *Handoff // for whale.KindHandoff
-	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
-	Files   []File   // for whale.KindFile
+	Tool    *ToolUse      // for whale.KindTool
+	Ask     *Ask          // for whale.KindApproval and whale.KindQuestion
+	Notice  *Notice       // for whale.KindSystem
+	Run     *Run          // for whale.KindRoutine
+	Offer   *RoutineOffer // for whale.KindOffer, as it stands now
+	Trial   *Trial        // for whale.KindTrial, without Looked and Held
+	Handoff *Handoff      // for whale.KindHandoff
+	Task    *Task         // for whale.KindTask and a Run that has one, as it is now
+	Files   []File        // for whale.KindFile
 	// Outcome is for the line at the end of a long task, next to the card it
 	// began with.
 	Outcome *Outcome
@@ -117,6 +118,9 @@ type Ask struct {
 	Reached *Reaching
 	// Stuck is what a card of AskStuck or AskMissed is about, nil for any other.
 	Stuck *Stuck
+	// Later is when a pending one the user put off comes back, zero for one that
+	// is not put off. See Engine.Later.
+	Later time.Time
 	At    time.Time
 }
 
@@ -262,6 +266,12 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		for i := range out.Files {
 			out.Files[i].File = fileState(out.Files[i].Path)
 		}
+	case whale.KindOffer:
+		o, err := e.routines.GetOffer(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
+		out.Offer = &o
 	case whale.KindHandoff:
 		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
@@ -298,7 +308,7 @@ type askDetail struct {
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Later: r.Later, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
@@ -339,6 +349,10 @@ func viewAsk(r approval.Request) (Ask, error) {
 	a.Choices, a.Multi, a.App = d.Choices, d.Multi, d.App
 	if a.App != "" {
 		a.Text = ""
+	}
+	shown, picks := shownLabels(r.Choices)
+	for i := range a.Choices {
+		a.Choices[i].Label, a.Choices[i].Suggested = shown[i], picks[i]
 	}
 	if r.Answer != "" {
 		if err := json.Unmarshal([]byte(r.Answer), &a.Answers); err != nil {
