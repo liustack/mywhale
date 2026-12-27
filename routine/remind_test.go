@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -196,9 +197,9 @@ func TestNothingCameIsRecordedOnce(t *testing.T) {
 func TestRoutinesFromBeforeRemindersStayAsTheyWere(t *testing.T) {
 	ctx := context.Background()
 	file := filepath.Join(t.TempDir(), "r.db")
-	n := len(routine.Migrations) - 1
-	if id := routine.Migrations[n].ID; id != "routine/0005-reminders" {
-		t.Fatalf("the last migration is %s", id)
+	n := slices.IndexFunc(routine.Migrations, func(m db.Migration) bool { return m.ID == "routine/0005-reminders" })
+	if n < 0 {
+		t.Fatal("the migration is gone")
 	}
 	d, err := db.Open(ctx, file, routine.Migrations[:n]...)
 	if err != nil {

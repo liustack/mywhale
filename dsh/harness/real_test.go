@@ -211,6 +211,10 @@ func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderReque
 	return r.no("RequestFolder")
 }
 
+func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
+	return r.no(h.Tool)
+}
+
 func TestRealSmoke(t *testing.T) {
 	h, root := real(t)
 	defer h.Close(context.Background())

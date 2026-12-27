@@ -1,0 +1,40 @@
+<mywhale-note>
+This is a trial run of your routine "早报". The user wants to see what it would do before they let it run on its own. You work alone here, beside the chat, and nobody answers.
+
+It is for this goal of the user: 日常的事不漏
+
+What the user said, word for word:
+> 每天早上给我一份早报
+
+What is to be done each time:
+> 写早报。
+> 存到桌面
+
+How it goes:
+- Nothing is changed in a trial run. You can read files, search, get web pages, and use the tools that only look. Do all of that for real, just as you would in a run.
+- You have no tool that writes files or runs commands. At each point where you would do either, call would_do with the path or the exact command and go on as if it had worked. Do not guess what a command would have printed. Say what you could not find out without it.
+- Tools that would change or send something can be called as usual. The app does not do it, notes the call for the user, and tells you so.
+- Go through the whole job once, to the end. Do not stop at the first thing that is not done.
+- Your last message is what the user reads. Say in a few sentences what a run would bring them, and what this trial could not show. Never say that something was written, sent or done. Do not repeat the list of what was held.
+</mywhale-note>
+
+---
+<mywhale-note>
+This is a trial run of your routine "早报". The user wants to see what it would do before they let it run on its own. You work alone here, beside the chat, and nobody answers.
+
+What is to be done each time:
+> 写早报。
+> 存到桌面
+
+How it goes:
+- Nothing is changed in a trial run. You can read files, search, get web pages, and use the tools that only look. Do all of that for real, just as you would in a run.
+- You have no tool that writes files or runs commands. At each point where you would do either, call would_do with the path or the exact command and go on as if it had worked. Do not guess what a command would have printed. Say what you could not find out without it.
+- Tools that would change or send something can be called as usual. The app does not do it, notes the call for the user, and tells you so.
+- Go through the whole job once, to the end. Do not stop at the first thing that is not done.
+- Your last message is what the user reads. Say in a few sentences what a run would bring them, and what this trial could not show. Never say that something was written, sent or done. Do not repeat the list of what was held.
+
+Your context of this trial is gone. What you last said, oldest first:
+Fri 2026-12-25 09:30:
+> 新闻看完了
+</mywhale-note>
+

@@ -70,6 +70,8 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 }}, {ID: "task/0004-found", Stmts: []string{
 	// What a kind that the application finds has more, see foundData.
 	`ALTER TABLE task_evidence ADD COLUMN data TEXT NOT NULL DEFAULT ''`,
+}}, {ID: "task/0005-trial", Stmts: []string{
+	`ALTER TABLE task ADD COLUMN trial_id INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // foundData is what the column data of task_evidence keeps, empty for the kinds
@@ -102,9 +104,9 @@ func (s *Store) Create(ctx context.Context, n New) (Task, error) {
 	}
 	at := s.now().UnixMilli()
 	res, err := s.d.ExecContext(ctx, `INSERT INTO task
-		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, handoff_id, work_dir, token_limit, created_at, updated_at, started_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID, n.Origin.HandoffID,
+		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, handoff_id, trial_id, work_dir, token_limit, created_at, updated_at, started_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID, n.Origin.HandoffID, n.Origin.TrialID,
 		n.WorkDir, n.TokenLimit, at, at, at)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: create: %w", err)
@@ -483,9 +485,9 @@ func (s *Store) Reconcile(ctx context.Context) ([]Task, error) {
 }
 
 // ByWhale lists the tasks of a whale, newest first. With phases given, only
-// tasks in one of them.
+// tasks in one of them. A trial is not among them: nothing was done in it.
 func (s *Store) ByWhale(ctx context.Context, whaleID int64, phases ...Phase) ([]Task, error) {
-	where, args := `WHERE whale_id = ?`, []any{whaleID}
+	where, args := `WHERE whale_id = ? AND trial_id = 0`, []any{whaleID}
 	if len(phases) > 0 {
 		where += ` AND phase IN (` + marks(len(phases)) + `)`
 		for _, p := range phases {
@@ -528,7 +530,7 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
-		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, changed,
+		memory_id, handoff_id, trial_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, changed,
 		created_at, updated_at, started_at, woken_at, ended_at
 		FROM task `+tail, args...)
 	if err != nil {
@@ -540,7 +542,7 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 		var k Task
 		var created, updated, started, woken, ended int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
-			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
+			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.Origin.TrialID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
 			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.WokenBy, &k.Changed,
 			&created, &updated, &started, &woken, &ended); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)

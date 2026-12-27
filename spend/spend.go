@@ -16,6 +16,7 @@ const (
 	KindTurn       Kind = "turn"
 	KindCompaction Kind = "compaction"
 	KindSubtask    Kind = "subtask"
+	KindTrial      Kind = "trial" // of a routine that is tried out, before it runs
 )
 
 var (

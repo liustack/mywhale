@@ -142,21 +142,29 @@ func (e *Engine) RoutineRuns(ctx context.Context, id int64) ([]Run, error) {
 
 // CreateRoutine is the user setting up a routine by hand.
 func (e *Engine) CreateRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
-	r, err := e.createRoutine(ctx, whaleID, 0, spec)
+	r, err := e.createRoutine(ctx, whaleID, 0, spec, e.routines.Create)
 	if err != nil {
 		return r, err
 	}
 	return r, e.back(ctx, whaleID)
 }
 
-func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec) (Routine, error) {
+// DraftRoutine is CreateRoutine for one that is off until PauseRoutine lets it run,
+// so that the user can see what it would do first, see TryRoutine.
+func (e *Engine) DraftRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
+	return e.createRoutine(ctx, whaleID, 0, spec, e.routines.Draft)
+}
+
+type addRoutine func(ctx context.Context, whaleID, messageID int64, spec RoutineSpec, there routine.Files) (routine.Routine, error)
+
+func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec, add addRoutine) (Routine, error) {
 	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
 		return Routine{}, err
 	}
 	if err := e.checkRoutine(&spec); err != nil {
 		return Routine{}, err
 	}
-	r, err := e.routines.Create(ctx, whaleID, messageID, spec, filesNow(spec.Trigger.Watch))
+	r, err := add(ctx, whaleID, messageID, spec, filesNow(spec.Trigger.Watch))
 	if err != nil {
 		return Routine{}, err
 	}
@@ -234,11 +242,18 @@ func (e *Engine) passOver(ctx context.Context, r routine.Routine) error {
 }
 
 // DeleteRoutine removes a routine and its history. A run under way goes on as
-// a long task.
+// a long task, and a trial is stopped.
 func (e *Engine) DeleteRoutine(ctx context.Context, id int64) error {
 	r, err := e.routines.Get(ctx, id)
 	if err != nil {
 		return err
+	}
+	if x, ok, err := e.routines.LastTrial(ctx, id); err != nil {
+		return err
+	} else if ok {
+		if err := e.StopTrial(ctx, x.ID); err != nil {
+			return err
+		}
 	}
 	if err := e.routines.Delete(ctx, id); err != nil {
 		return err
@@ -471,7 +486,7 @@ func (b backend) CreateRoutine(ctx context.Context, c tools.Caller, r tools.Rout
 	if err := b.checkCap(ctx, spec.TokenCap); err != nil {
 		return tools.Routine{}, err
 	}
-	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec)
+	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec, b.e.routines.Create)
 	return toolRoutine(made), routineRefusal(err)
 }
 

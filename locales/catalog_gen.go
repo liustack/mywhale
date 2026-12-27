@@ -16403,6 +16403,370 @@ func (msgs Messages) RoutineRunNow() string {
 	return Catalog.Format(msgs.locale, "routineRunNow", nil)
 }
 
+// RoutineTrial says "Trial Run"
+// in the language the app shows.
+//
+// Title of the group on the page of an automation where the user can see
+// what it would do without it doing anything.
+func RoutineTrial() string {
+	return Catalog.Say("routineTrial", nil)
+}
+
+// RoutineTrial says "Trial Run"
+// in the language of msgs.
+//
+// Title of the group on the page of an automation where the user can see
+// what it would do without it doing anything.
+func (msgs Messages) RoutineTrial() string {
+	return Catalog.Format(msgs.locale, "routineTrial", nil)
+}
+
+// RoutineTrialAbout says "The whale goes through the job once and only looks. It changes no files, sends nothing and runs no commands. Afterwar…"
+// in the language the app shows.
+//
+// Under Trial Run, before the first one.
+func RoutineTrialAbout() string {
+	return Catalog.Say("routineTrialAbout", nil)
+}
+
+// RoutineTrialAbout says "The whale goes through the job once and only looks. It changes no files, sends nothing and runs no commands. Afterwar…"
+// in the language of msgs.
+//
+// Under Trial Run, before the first one.
+func (msgs Messages) RoutineTrialAbout() string {
+	return Catalog.Format(msgs.locale, "routineTrialAbout", nil)
+}
+
+// RoutineTry says "Try Once"
+// in the language the app shows.
+//
+// Button that starts a trial run.
+func RoutineTry() string {
+	return Catalog.Say("routineTry", nil)
+}
+
+// RoutineTry says "Try Once"
+// in the language of msgs.
+//
+// Button that starts a trial run.
+func (msgs Messages) RoutineTry() string {
+	return Catalog.Format(msgs.locale, "routineTry", nil)
+}
+
+// RoutineTryFirst says "Try First, Change Nothing"
+// in the language the app shows.
+//
+// Button in the form of an automation: saves it without turning a new one
+// on, and starts a trial run.
+func RoutineTryFirst() string {
+	return Catalog.Say("routineTryFirst", nil)
+}
+
+// RoutineTryFirst says "Try First, Change Nothing"
+// in the language of msgs.
+//
+// Button in the form of an automation: saves it without turning a new one
+// on, and starts a trial run.
+func (msgs Messages) RoutineTryFirst() string {
+	return Catalog.Format(msgs.locale, "routineTryFirst", nil)
+}
+
+// RoutineTrying says "Trying it out. Nothing will be changed."
+// in the language the app shows.
+//
+// A trial run is under way.
+func RoutineTrying() string {
+	return Catalog.Say("routineTrying", nil)
+}
+
+// RoutineTrying says "Trying it out. Nothing will be changed."
+// in the language of msgs.
+//
+// A trial run is under way.
+func (msgs Messages) RoutineTrying() string {
+	return Catalog.Format(msgs.locale, "routineTrying", nil)
+}
+
+// RoutineTried says "Tried. Nothing was changed."
+// in the language the app shows.
+//
+// A trial run got to its end.
+func RoutineTried() string {
+	return Catalog.Say("routineTried", nil)
+}
+
+// RoutineTried says "Tried. Nothing was changed."
+// in the language of msgs.
+//
+// A trial run got to its end.
+func (msgs Messages) RoutineTried() string {
+	return Catalog.Format(msgs.locale, "routineTried", nil)
+}
+
+// RoutineTriedShort says "Didn’t finish. Nothing was changed."
+// in the language the app shows.
+//
+// A trial run was stopped or failed.
+func RoutineTriedShort() string {
+	return Catalog.Say("routineTriedShort", nil)
+}
+
+// RoutineTriedShort says "Didn’t finish. Nothing was changed."
+// in the language of msgs.
+//
+// A trial run was stopped or failed.
+func (msgs Messages) RoutineTriedShort() string {
+	return Catalog.Format(msgs.locale, "routineTriedShort", nil)
+}
+
+// RoutineTrialSlipped says "It was stopped. One step got through."
+// in the language the app shows.
+//
+// A trial run was broken off as something was done that was not to be. What
+// it was follows below.
+func RoutineTrialSlipped() string {
+	return Catalog.Say("routineTrialSlipped", nil)
+}
+
+// RoutineTrialSlipped says "It was stopped. One step got through."
+// in the language of msgs.
+//
+// A trial run was broken off as something was done that was not to be. What
+// it was follows below.
+func (msgs Messages) RoutineTrialSlipped() string {
+	return Catalog.Format(msgs.locale, "routineTrialSlipped", nil)
+}
+
+// RoutineTrialWould says "{count, plural, one {# thing it would have done} other {# things it would have done}}"
+// in the language the app shows.
+//
+// Heading of a list on the result of a trial run.
+func RoutineTrialWould(count int) string {
+	return Catalog.Say("routineTrialWould", map[string]any{"count": count})
+}
+
+// RoutineTrialWould says "{count, plural, one {# thing it would have done} other {# things it would have done}}"
+// in the language of msgs.
+//
+// Heading of a list on the result of a trial run.
+func (msgs Messages) RoutineTrialWould(count int) string {
+	return Catalog.Format(msgs.locale, "routineTrialWould", map[string]any{"count": count})
+}
+
+// RoutineTrialAsks says "{count, plural, one {# thing it would have asked you about first} other {# things it would have asked you about first}}"
+// in the language the app shows.
+//
+// Heading of a list on the result of a trial run: what needs the user’s
+// approval in a real run.
+func RoutineTrialAsks(count int) string {
+	return Catalog.Say("routineTrialAsks", map[string]any{"count": count})
+}
+
+// RoutineTrialAsks says "{count, plural, one {# thing it would have asked you about first} other {# things it would have asked you about first}}"
+// in the language of msgs.
+//
+// Heading of a list on the result of a trial run: what needs the user’s
+// approval in a real run.
+func (msgs Messages) RoutineTrialAsks(count int) string {
+	return Catalog.Format(msgs.locale, "routineTrialAsks", map[string]any{"count": count})
+}
+
+// RoutineTrialLooked says "{count, plural, one {# thing it looked at} other {# things it looked at}}"
+// in the language the app shows.
+//
+// Heading of a list on the result of a trial run.
+func RoutineTrialLooked(count int) string {
+	return Catalog.Say("routineTrialLooked", map[string]any{"count": count})
+}
+
+// RoutineTrialLooked says "{count, plural, one {# thing it looked at} other {# things it looked at}}"
+// in the language of msgs.
+//
+// Heading of a list on the result of a trial run.
+func (msgs Messages) RoutineTrialLooked(count int) string {
+	return Catalog.Format(msgs.locale, "routineTrialLooked", map[string]any{"count": count})
+}
+
+// RoutineTrialNone says "It wouldn’t have changed or sent anything."
+// in the language the app shows.
+//
+// Result of a trial run in which nothing was held back.
+func RoutineTrialNone() string {
+	return Catalog.Say("routineTrialNone", nil)
+}
+
+// RoutineTrialNone says "It wouldn’t have changed or sent anything."
+// in the language of msgs.
+//
+// Result of a trial run in which nothing was held back.
+func (msgs Messages) RoutineTrialNone() string {
+	return Catalog.Format(msgs.locale, "routineTrialNone", nil)
+}
+
+// RoutineTrialCommands says "It ran none of these commands. In a real run it may still ask you about some of them."
+// in the language the app shows.
+//
+// Under the list of what it would have done, when there are commands.
+func RoutineTrialCommands() string {
+	return Catalog.Say("routineTrialCommands", nil)
+}
+
+// RoutineTrialCommands says "It ran none of these commands. In a real run it may still ask you about some of them."
+// in the language of msgs.
+//
+// Under the list of what it would have done, when there are commands.
+func (msgs Messages) RoutineTrialCommands() string {
+	return Catalog.Format(msgs.locale, "routineTrialCommands", nil)
+}
+
+// RoutineTrialChanged says "You changed this automation after the trial, so a run may now go differently."
+// in the language the app shows.
+//
+// On the result of a trial run that is older than the last edit.
+func RoutineTrialChanged() string {
+	return Catalog.Say("routineTrialChanged", nil)
+}
+
+// RoutineTrialChanged says "You changed this automation after the trial, so a run may now go differently."
+// in the language of msgs.
+//
+// On the result of a trial run that is older than the last edit.
+func (msgs Messages) RoutineTrialChanged() string {
+	return Catalog.Format(msgs.locale, "routineTrialChanged", nil)
+}
+
+// TrialLineNow says "Trying out “{title}”. Nothing will be changed."
+// in the language the app shows.
+//
+// Line in the chat while an automation is on a trial run.
+func TrialLineNow(title string) string {
+	return Catalog.Say("trialLineNow", map[string]any{"title": title})
+}
+
+// TrialLineNow says "Trying out “{title}”. Nothing will be changed."
+// in the language of msgs.
+//
+// Line in the chat while an automation is on a trial run.
+func (msgs Messages) TrialLineNow(title string) string {
+	return Catalog.Format(msgs.locale, "trialLineNow", map[string]any{"title": title})
+}
+
+// TrialLineDone says "{count, plural, =0 {Tried out “{title}”. Nothing was changed.} one {Tried out “{title}”. Nothing was changed.…"
+// in the language the app shows.
+//
+// Line in the chat after a trial run of an automation.
+func TrialLineDone(count int, title string) string {
+	return Catalog.Say("trialLineDone", map[string]any{"count": count, "title": title})
+}
+
+// TrialLineDone says "{count, plural, =0 {Tried out “{title}”. Nothing was changed.} one {Tried out “{title}”. Nothing was changed.…"
+// in the language of msgs.
+//
+// Line in the chat after a trial run of an automation.
+func (msgs Messages) TrialLineDone(count int, title string) string {
+	return Catalog.Format(msgs.locale, "trialLineDone", map[string]any{"count": count, "title": title})
+}
+
+// TrialLineShort says "The trial of “{title}” didn’t finish. Nothing was changed."
+// in the language the app shows.
+//
+// Line in the chat after a trial run of an automation that was stopped or
+// failed.
+func TrialLineShort(title string) string {
+	return Catalog.Say("trialLineShort", map[string]any{"title": title})
+}
+
+// TrialLineShort says "The trial of “{title}” didn’t finish. Nothing was changed."
+// in the language of msgs.
+//
+// Line in the chat after a trial run of an automation that was stopped or
+// failed.
+func (msgs Messages) TrialLineShort(title string) string {
+	return Catalog.Format(msgs.locale, "trialLineShort", map[string]any{"title": title})
+}
+
+// TrialLineSlipped says "The trial of “{title}” was stopped. One step got through."
+// in the language the app shows.
+//
+// Line in the chat after a trial run was broken off as something was done
+// that was not to be.
+func TrialLineSlipped(title string) string {
+	return Catalog.Say("trialLineSlipped", map[string]any{"title": title})
+}
+
+// TrialLineSlipped says "The trial of “{title}” was stopped. One step got through."
+// in the language of msgs.
+//
+// Line in the chat after a trial run was broken off as something was done
+// that was not to be.
+func (msgs Messages) TrialLineSlipped(title string) string {
+	return Catalog.Format(msgs.locale, "trialLineSlipped", map[string]any{"title": title})
+}
+
+// SpendingPlaceTrial says "Trial run of “{title}”"
+// in the language the app shows.
+//
+// Where tokens went: a trial run of an automation.
+func SpendingPlaceTrial(title string) string {
+	return Catalog.Say("spendingPlaceTrial", map[string]any{"title": title})
+}
+
+// SpendingPlaceTrial says "Trial run of “{title}”"
+// in the language of msgs.
+//
+// Where tokens went: a trial run of an automation.
+func (msgs Messages) SpendingPlaceTrial(title string) string {
+	return Catalog.Format(msgs.locale, "spendingPlaceTrial", map[string]any{"title": title})
+}
+
+// BusyTrial says "{name} is trying out “{title}”"
+// in the language the app shows.
+//
+// What an update waits for. A whale is on a trial run of an automation.
+func BusyTrial(name string, title string) string {
+	return Catalog.Say("busyTrial", map[string]any{"name": name, "title": title})
+}
+
+// BusyTrial says "{name} is trying out “{title}”"
+// in the language of msgs.
+//
+// What an update waits for. A whale is on a trial run of an automation.
+func (msgs Messages) BusyTrial(name string, title string) string {
+	return Catalog.Format(msgs.locale, "busyTrial", map[string]any{"name": name, "title": title})
+}
+
+// ReachedWhyTrial says "an automation is being tried out"
+// in the language the app shows.
+//
+// Why a whale could not be archived, inside a sentence.
+func ReachedWhyTrial() string {
+	return Catalog.Say("reachedWhyTrial", nil)
+}
+
+// ReachedWhyTrial says "an automation is being tried out"
+// in the language of msgs.
+//
+// Why a whale could not be archived, inside a sentence.
+func (msgs Messages) ReachedWhyTrial() string {
+	return Catalog.Format(msgs.locale, "reachedWhyTrial", nil)
+}
+
+// ErrorTrialActive says "This whale is already trying out an automation. Try again when that’s done."
+// in the language the app shows.
+//
+// A second trial run at the same time.
+func ErrorTrialActive() string {
+	return Catalog.Say("errorTrialActive", nil)
+}
+
+// ErrorTrialActive says "This whale is already trying out an automation. Try again when that’s done."
+// in the language of msgs.
+//
+// A second trial run at the same time.
+func (msgs Messages) ErrorTrialActive() string {
+	return Catalog.Format(msgs.locale, "errorTrialActive", nil)
+}
+
 // RoutineTurnOff says "Turn Off"
 // in the language the app shows.
 //

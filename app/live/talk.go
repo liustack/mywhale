@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
@@ -313,6 +314,8 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Task = chat.Task, m.Task.ID
 		case whale.KindRoutine:
 			t.l.ranBy(&e, *m.Run)
+		case whale.KindTrial:
+			e.Kind, e.Text, e.Trial = chat.Trial, triedLine(*m.Trial), &chat.Tried{Routine: m.Trial.RoutineID, Now: m.Trial.Status == routine.StatusRunning}
 		case whale.KindHandoff:
 			e.Kind, e.Handover = chat.Handoff, handover(*m.Handoff)
 		case whale.KindFile:

@@ -5799,6 +5799,145 @@
   "@routineRunNow": {
     "description": "Button and menu item."
   },
+  "routineTrial": "Trial Run",
+  "@routineTrial": {
+    "description": "Title of the group on the page of an automation where the user can see what it would do without it doing anything."
+  },
+  "routineTrialAbout": "The whale goes through the job once and only looks. It changes no files, sends nothing and runs no commands. Afterwards you see what it would have done.",
+  "@routineTrialAbout": {
+    "description": "Under Trial Run, before the first one."
+  },
+  "routineTry": "Try Once",
+  "@routineTry": {
+    "description": "Button that starts a trial run."
+  },
+  "routineTryFirst": "Try First, Change Nothing",
+  "@routineTryFirst": {
+    "description": "Button in the form of an automation: saves it without turning a new one on, and starts a trial run."
+  },
+  "routineTrying": "Trying it out. Nothing will be changed.",
+  "@routineTrying": {
+    "description": "A trial run is under way."
+  },
+  "routineTried": "Tried. Nothing was changed.",
+  "@routineTried": {
+    "description": "A trial run got to its end."
+  },
+  "routineTriedShort": "Didn’t finish. Nothing was changed.",
+  "@routineTriedShort": {
+    "description": "A trial run was stopped or failed."
+  },
+  "routineTrialSlipped": "It was stopped. One step got through.",
+  "@routineTrialSlipped": {
+    "description": "A trial run was broken off as something was done that was not to be. What it was follows below."
+  },
+  "routineTrialWould": "{count, plural, one {# thing it would have done} other {# things it would have done}}",
+  "@routineTrialWould": {
+    "description": "Heading of a list on the result of a trial run.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineTrialAsks": "{count, plural, one {# thing it would have asked you about first} other {# things it would have asked you about first}}",
+  "@routineTrialAsks": {
+    "description": "Heading of a list on the result of a trial run: what needs the user’s approval in a real run.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineTrialLooked": "{count, plural, one {# thing it looked at} other {# things it looked at}}",
+  "@routineTrialLooked": {
+    "description": "Heading of a list on the result of a trial run.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineTrialNone": "It wouldn’t have changed or sent anything.",
+  "@routineTrialNone": {
+    "description": "Result of a trial run in which nothing was held back."
+  },
+  "routineTrialCommands": "It ran none of these commands. In a real run it may still ask you about some of them.",
+  "@routineTrialCommands": {
+    "description": "Under the list of what it would have done, when there are commands."
+  },
+  "routineTrialChanged": "You changed this automation after the trial, so a run may now go differently.",
+  "@routineTrialChanged": {
+    "description": "On the result of a trial run that is older than the last edit."
+  },
+  "trialLineNow": "Trying out “{title}”. Nothing will be changed.",
+  "@trialLineNow": {
+    "description": "Line in the chat while an automation is on a trial run.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "trialLineDone": "{count, plural, =0 {Tried out “{title}”. Nothing was changed.} one {Tried out “{title}”. Nothing was changed. It would have done # thing.} other {Tried out “{title}”. Nothing was changed. It would have done # things.}}",
+  "@trialLineDone": {
+    "description": "Line in the chat after a trial run of an automation.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "trialLineShort": "The trial of “{title}” didn’t finish. Nothing was changed.",
+  "@trialLineShort": {
+    "description": "Line in the chat after a trial run of an automation that was stopped or failed.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "trialLineSlipped": "The trial of “{title}” was stopped. One step got through.",
+  "@trialLineSlipped": {
+    "description": "Line in the chat after a trial run was broken off as something was done that was not to be.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingPlaceTrial": "Trial run of “{title}”",
+  "@spendingPlaceTrial": {
+    "description": "Where tokens went: a trial run of an automation.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "busyTrial": "{name} is trying out “{title}”",
+  "@busyTrial": {
+    "description": "What an update waits for. A whale is on a trial run of an automation.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reachedWhyTrial": "an automation is being tried out",
+  "@reachedWhyTrial": {
+    "description": "Why a whale could not be archived, inside a sentence."
+  },
+  "errorTrialActive": "This whale is already trying out an automation. Try again when that’s done.",
+  "@errorTrialActive": {
+    "description": "A second trial run at the same time."
+  },
   "routineTurnOff": "Turn Off",
   "@routineTurnOff": {
     "description": "Menu item on a routine that is on."

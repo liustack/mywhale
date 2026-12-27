@@ -396,6 +396,12 @@ func Line(m engine.Message) string {
 			s += " [" + how(&o) + "]"
 		}
 		return s
+	case m.Trial != nil:
+		s := fmt.Sprintf("trial %s: %s, would do %d", m.Trial.Status, m.Trial.Title, m.Trial.Would)
+		if m.Trial.Why != nil {
+			s += " [" + why(m.Trial.Why) + "]"
+		}
+		return s
 	case m.Run != nil && m.Run.Folder != "":
 		return fmt.Sprintf("nothing came by %s to %s: %s", m.Run.DueAt.UTC().Format("01-02 15:04"), filepath.Base(m.Run.Folder), m.Run.Title)
 	case m.Run != nil && m.Run.Remind != "":

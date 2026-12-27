@@ -112,6 +112,13 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	pinned(t, "task_continue.txt", engine.ContinueTaskText)
 }
 
+func TestTrialPromptIsPinned(t *testing.T) {
+	b := engine.TaskBrief{ID: 7, Title: "早报", Brief: "写早报。\n存到桌面", Words: "每天早上给我一份早报", Goal: "日常的事不漏"}
+	got := engine.TrialText(b, zone)
+	b.Words, b.Goal, b.Recent = "", "", []engine.Said{{MessageID: 9, At: at(9, 30), Text: "新闻看完了"}}
+	pinned(t, "trial.txt", got+"---\n"+engine.TrialText(b, zone))
+}
+
 func TestHandoffsArePinned(t *testing.T) {
 	h := engine.Handoff{To: engine.HandoffSide{ID: 2, Name: "阿白"}, Text: "上月花了多少", Status: engine.HandoffDone, Answer: "三百"}
 	got := engine.HandoffText("小蓝", h.Text) + "\n" + engine.AnswerText(h)

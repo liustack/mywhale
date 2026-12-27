@@ -455,6 +455,36 @@ How it goes:
 	return s.String()
 }
 
+// TrialText puts a session in the picture of a routine that is tried out.
+func TrialText(b TaskBrief, loc *time.Location) string {
+	var s strings.Builder
+	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
+	p("%s\nThis is a trial run of your routine %q. The user wants to see what it would do before they let it run on its own. You work alone here, beside the chat, and nobody answers.\n", noteOpen, oneLine(b.Title))
+	if b.Goal != "" {
+		p("\nIt is for this goal of the user: %s\n", b.Goal)
+	}
+	if b.Words != "" {
+		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
+	}
+	p("\nWhat is to be done each time:\n%s\n", quoted(b.Brief))
+	p(`
+How it goes:
+- Nothing is changed in a trial run. You can read files, search, get web pages, and use the tools that only look. Do all of that for real, just as you would in a run.
+- You have no tool that writes files or runs commands. At each point where you would do either, call would_do with the path or the exact command and go on as if it had worked. Do not guess what a command would have printed. Say what you could not find out without it.
+- Tools that would change or send something can be called as usual. The app does not do it, notes the call for the user, and tells you so.
+- Go through the whole job once, to the end. Do not stop at the first thing that is not done.
+- Your last message is what the user reads. Say in a few sentences what a run would bring them, and what this trial could not show. Never say that something was written, sent or done. Do not repeat the list of what was held.
+`)
+	if len(b.Recent) > 0 {
+		p("\nYour context of this trial is gone. What you last said, oldest first:\n")
+		for _, r := range b.Recent {
+			p("%s:\n%s\n", r.At.In(loc).Format("Mon 2006-01-02 15:04"), quoted(r.Text))
+		}
+	}
+	p("%s\n\n", noteClose)
+	return s.String()
+}
+
 // followUp says what a task was woken for.
 func followUp(p func(string, ...any), b TaskBrief, when string) {
 	if b.FollowWords != "" {

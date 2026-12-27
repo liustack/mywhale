@@ -90,6 +90,30 @@ type Run struct {
 	Line           string // 怎么样，一句话。错过、补跑、没补都说清
 }
 
+// Trial 是试过的一次：鲸鱼照着从头走一遍，只看不动。它不算做过的一次。
+type Trial struct {
+	ID     int64
+	At     time.Time
+	Status Status // 没有等着做、错过这几样
+	Spent  int64  // token
+	Said   string // 它走完以后说的
+	Why    string // 没走完是为什么
+	// Slipped 说有一步没挡住，真的做了，Why 是哪一步。别的时候什么都没改。
+	Slipped bool
+	// Would 是它本来会做的，Asks 是里面本来要先问你的，单独列。Looked 是它看过的。
+	Would, Asks, Looked []Deed
+	// Changed 说你后来改过这条自动化，这次试的是改之前的。
+	Changed bool
+}
+
+// Deed 是试的时候看了、或者本来会做的一件事。
+type Deed struct {
+	Do      string // 写、运行、用
+	What    string // 哪个文件，哪条命令
+	More    string // 要写什么，带了哪些参数
+	Command bool   // What 是一条命令
+}
+
 // Book 是一头鲸鱼的例行任务。
 type Book interface {
 	Routines(whale int64) []Routine
@@ -103,6 +127,14 @@ type Book interface {
 	Delete(id int64) error
 	// RunNow 现在就做一次，停着的也行，原来的时间不变。提醒没有这一说。
 	RunNow(id int64) error
+	// Draft 同 Create，建好了先停着，等你启用。
+	Draft(whale int64, s Spec) (Routine, error)
+	// Try 现在就试一次，只看不动，停着的也行。一头鲸鱼同时只试一件。提醒没有这一说。
+	Try(id int64) error
+	// StopTrial 停下试着的那一次。
+	StopTrial(id, trial int64) error
+	// Tried 是最近试的那一次，没试过是 nil。
+	Tried(id int64) (*Trial, error)
 	// Runs 是每次的记录，新的在前。
 	Runs(id int64) ([]Run, error)
 }
