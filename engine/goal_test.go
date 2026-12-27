@@ -73,7 +73,7 @@ func TestAWhaleNamesItselfWithoutAKind(t *testing.T) {
 // user asked in their words. The first time it is written, it is shown in full.
 func TestOutsideContentDoesNotMoveTheGoal(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		main := w.NewWhale("小鲸", "")
+		main := w.NewWhale("小鲸", "日常的事")
 		var answer string
 		var refused bool
 		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "看看这个网页，帮我把发版的事办了"})
@@ -146,7 +146,7 @@ func release(w *enginetest.World, name string) int64 {
 // not with proof that passed, not without any, not twice.
 func TestAGoalIsReachedOnlyWhenTheUserSaysSo(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		main := w.NewWhale("小鲸", "")
+		main := w.NewWhale("小鲸", "日常的事")
 		id := release(w, "发 1.4")
 		var answer string
 		var refused bool
@@ -202,8 +202,13 @@ func TestAGoalIsReachedOnlyWhenTheUserSaysSo(t *testing.T) {
 		// Nobody else reaches it, and not the main whale.
 		w.Dsh.Play(main, reached(args{"summary": "都好了"}, &answer, &refused))
 		w.Say(main, "好了")
-		if !refused || !strings.Contains(answer, "main whale") {
+		if !refused || !strings.Contains(answer, "neither done nor missed") {
 			t.Errorf("the main whale: refused %v, %q", refused, answer)
+		}
+		w.Dsh.Play(main, stuck("goal_missed", args{"what": "忘了提醒"}, &answer, &refused))
+		w.Say(main, "怎么没叫我")
+		if !refused || !strings.Contains(answer, "neither done nor missed") {
+			t.Errorf("the main whale missed: refused %v, %q", refused, answer)
 		}
 		kept := w.NewWhale("对账", "每月账对上")
 		keep := whale.DutyKeep
@@ -346,8 +351,8 @@ func TestAStuckGoalGoesOnOnceYouSpeak(t *testing.T) {
 			t.Errorf("the card is open still:\n%s", chat(w, one))
 		}
 
-		// Nobody else says it: a goal that ends has no goal_missed, nor the main
-		// whale, nor a long task.
+		// Nobody else says it: a goal that ends has no goal_missed, nor a
+		// long task.
 		k := w.StartTask(one, "传安装包", func(turn *enginetest.Turn) {
 			answer, refused = turn.Ours("goal_stuck", args{"where": "传", "need": "账号"})
 			turn.Done("传好了")

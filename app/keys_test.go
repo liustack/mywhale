@@ -107,7 +107,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	if !d.HasText("记忆与其他") {
 		t.Error("还没说过话就没有右栏")
 	}
-	say := whales.Starters("")[2]
+	say := whales.Starters()[2]
 	d.tap(t, say)
 	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
 		t.Errorf("输入框里是 %q，应当是 %q", got, say)
@@ -122,7 +122,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Advance(settle)
-	if _, ok := d.AccessByRole(ui.RoleGroup, locales.HelloSuggestions()); ok || d.HasText(whales.Starters("")[0]) {
+	if _, ok := d.AccessByRole(ui.RoleGroup, locales.HelloSuggestions()); ok || d.HasText(whales.Starters()[0]) {
 		t.Error("接了事还在给示例")
 	}
 }

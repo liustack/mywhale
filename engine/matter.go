@@ -173,10 +173,10 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 // notTaken tells a whale why it stays as it was.
 func notTaken(err error, was whale.Whale) error {
 	switch {
+	case errors.Is(err, whale.ErrSettled) && was.Primary:
+		return refuse("You are the main whale. You look after the user, so there is nothing to write down for this. If the user will come back to it and go on talking about it, propose a whale for it with whale_propose. Only when the user asks you for another name or another goal can you change yours, with their words in quote.")
 	case errors.Is(err, whale.ErrByUser):
 		return refuse("The user has settled what you look after themselves, so it stays. Only when they ask you for a change in the chat can you make it, with their words in quote.")
-	case errors.Is(err, whale.ErrSettled) && was.Primary:
-		return refuse("You are the main whale and take on anything, so there is nothing to write down. If the user will come back to this and go on talking about it, propose a whale for it with whale_propose. Only when the user asks you for another name can you change it, with their words in quote.")
 	case errors.Is(err, whale.ErrSettled):
 		return refuse("You have written that down before. Only when the user asks you for a change can you make it, with their words in quote.")
 	case errors.Is(err, whale.ErrNameTaken):
@@ -185,8 +185,8 @@ func notTaken(err error, was whale.Whale) error {
 		return refuse("The first time, give both a name and the goal.")
 	case errors.Is(err, whale.ErrCountsByUser):
 		return refuse("The user has set how your goal counts themselves, so it stays. Only when they ask you for a change in the chat can you make it, with their words in quote.")
-	case errors.Is(err, whale.ErrNoGoal) && was.Primary:
-		return refuse("You are the main whale and have no goal, so it has no kind.")
+	case errors.Is(err, whale.ErrPrimaryKept):
+		return refuse("You are the main whale, and your goal is always kept. Nothing was changed. Leave out kind and done_when.")
 	case errors.Is(err, whale.ErrNoGoal):
 		return refuse("You have no goal, so it has no kind. Write the goal down first, when the user asks for one.")
 	}

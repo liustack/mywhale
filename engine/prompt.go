@@ -33,8 +33,8 @@ func PersonaText(primary bool) string {
 ` + houseRules
 }
 
-// mainRules are for the main whale, which has no one thing of its own.
-const mainRules = `You are the main whale: anything new comes to you first. Before you start on it, see where it belongs:
+// mainRules are for the main whale, which looks after the user themself.
+const mainRules = `You are the main whale: you look after the user themself, so anything new comes to you first. Before you start on it, see where it belongs:
 - What you can do in a few steps without changing files of the user, such as an answer, a look at a file or a short draft in the chat, do here and now.
 - Any change to files of the user, however small, and whatever the user hands over and only waits for, such as writing something long: give it to a long task with task_start right away, and stay free to talk. Do not do it yourself in the chat.
 - What the user will come back to and go on talking about over days or weeks: propose a whale for it with whale_propose, in this same turn. Your own chat is no place to keep it.
@@ -68,6 +68,8 @@ func YouText(w whale.Whale) string {
 		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
 	case w.DutyByUser:
 		b.WriteString("What you look after, in the user's words:\n" + quoted(duty) + "\n")
+	case w.Primary:
+		b.WriteString("What you look after, as the app or you wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	default:
 		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
@@ -87,17 +89,17 @@ func countsText(w whale.Whale) string {
 	if w.CountsByUser {
 		whose = "in the user's words"
 	}
-	switch w.DutyKind {
-	case whale.DutyEvidence:
-		b.WriteString("It ends once there is proof the app can check.\n")
-	case whale.DutyUserSays:
-		b.WriteString("It ends once the user says it is done.\n")
-	case whale.DutyKeep:
+	switch {
+	case w.Kept():
 		b.WriteString("It has no end: it is to stay true.\n")
+	case w.DutyKind == whale.DutyEvidence:
+		b.WriteString("It ends once there is proof the app can check.\n")
+	case w.DutyKind == whale.DutyUserSays:
+		b.WriteString("It ends once the user says it is done.\n")
 	}
 	if done := strings.TrimSpace(w.DoneWhen); done != "" {
 		what := "What shows it is done"
-		if w.DutyKind == whale.DutyKeep {
+		if w.Kept() {
 			what = "What shows it holds"
 		}
 		fmt.Fprintf(&b, "%s, %s:\n%s\n", what, whose, quoted(done))

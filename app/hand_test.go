@@ -46,16 +46,24 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
 }
 
-// 小鲸什么都接，没有目标这一组，编辑它的小窗口里也没有。刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
+// 小鲸和别的一样有目标，一直守着，所以没有「怎么才算」，编辑它的小窗口里也没有「更多」。
+// 刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
 func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
-	if got := d.groups(); len(got) == 0 || got[0] != "任务" {
+	duty := d.world.Services().Whales.Whales()[0].Duty
+	if got := d.groups(); len(got) == 0 || got[0] != "目标" || !d.HasText(duty) || d.HasText("怎么才算") {
 		t.Errorf("小鲸的右栏是 %q", got)
 	}
-	d.command(t, "rename")
+	d.tap(t, "目标："+duty)
+	if !d.HasText("编辑「小鲸」") || d.holds() != "目标" || d.HasText("更多") {
+		t.Errorf("编辑小鲸的窗口里是 %q，焦点在 %q", d.Texts(), d.holds())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("家里的事")
+	d.press(0, ui.KeyEnter)
 	d.Advance(time.Second)
-	if !d.HasText("编辑「小鲸」") || slices.Contains(d.Texts(), "目标") {
-		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
+	if got := d.world.Services().Whales.Whales()[0].Duty; got != "家里的事" || !d.HasText("家里的事") {
+		t.Errorf("改了以后它的目标是 %q", got)
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
 	if got := d.groups(); !slices.Equal(got, []string{"目标", "自动化", "记忆与其他"}) {

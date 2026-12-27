@@ -42,8 +42,11 @@ type Config struct {
 	// FirstWhale is the name of the main whale that is made when there is no
 	// whale at all, in the language of the user. Empty leaves it at none.
 	FirstWhale string
-	Log        func(error)
-	Clock      Clock
+	// FirstGoal is what the main whale looks after until the user says
+	// otherwise, in their language. Empty for nothing.
+	FirstGoal string
+	Log       func(error)
+	Clock     Clock
 	// Notifier and Awake reach out to the system. Without them nothing is
 	// shown outside the window, and the computer sleeps when it likes.
 	Notifier Notifier
@@ -253,7 +256,7 @@ func New(cfg Config) (*Engine, error) {
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})
-	return e, e.addFirstWhale(e.ctx)
+	return e, e.settleFirstWhale(e.ctx)
 }
 
 func (e *Engine) now() time.Time { return e.cfg.Clock.Now() }

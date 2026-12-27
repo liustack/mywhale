@@ -8,7 +8,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// hello 是还没说过话的鲸鱼：它是谁，目标是什么。还没接事的给三句例子。
+// hello 是还没说过话的鲸鱼：它是谁，目标是什么。还没接事的给三句例子，小鲸的目标不是哪一件事，也给。
 func (w *Window) hello(t *chat.Thread) {
 	who := func() whales.Whale {
 		k := w.Roster.Find(t.Whale)
@@ -21,7 +21,9 @@ func (w *Window) hello(t *chat.Thread) {
 			if k.Duty != "" {
 				ui.Text(k.Duty).Style(theme.Body, s.TextColor(theme.Secondary), s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.SheetWidth)))
 			}
-			examples(t, whales.Starters(k.Duty))
+			if k.Main || k.Duty == "" {
+				examples(t, whales.Starters())
+			}
 		})
 	})
 }

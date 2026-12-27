@@ -63,14 +63,15 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 	}{
 		{"in the user's words", whale.Whale{Name: "周报\n二行", Duty: "管我的周报。\n每周五下午汇总", DutyByUser: true}},
 		{"in a whale's words", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天"}},
-		{"the main whale", whale.Whale{Name: "小鲸", Primary: true}},
+		{"the main whale", whale.Whale{Name: "小鲸", Primary: true, Duty: "日常的事不漏，没想好放哪的事也有着落"}},
+		{"the main whale, in the user's words", whale.Whale{Name: "小鲸", Primary: true, Duty: "家里的事", DutyByUser: true}},
+		{"the main whale, left empty by the user", whale.Whale{Name: "小鲸", Primary: true, DutyByUser: true}},
 		{"left empty by the user", whale.Whale{Name: "阿白", Duty: "  ", DutyByUser: true}},
 		{"nothing taken on", whale.Whale{Name: "排一下三月底…"}},
 		{"with proof, in a whale's words", whale.Whale{Name: "发 1.4", Duty: "把 1.4 发出去", DutyKind: whale.DutyEvidence, DoneWhen: "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上"}},
 		{"done when the user says, nothing to show", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays}},
 		{"kept, in the user's words", whale.Whale{Name: "对账", Duty: "每月账对上", DutyByUser: true, DutyKind: whale.DutyKeep, DoneWhen: "差额是零", CountsByUser: true}},
 		{"reached", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays, ReachedAt: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)}},
-		{"the main whale says nothing of a kind", whale.Whale{Name: "小鲸", Primary: true, DutyKind: whale.DutyKeep}},
 	} {
 		b.WriteString("### " + w.what + "\n" + engine.YouText(w.Whale) + "\n")
 	}

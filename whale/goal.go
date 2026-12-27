@@ -28,6 +28,12 @@ var goalMigration = db.Migration{ID: "whale/0017-goal", Stmts: []string{
 	`ALTER TABLE whales ADD COLUMN reached_by INTEGER NOT NULL DEFAULT 0`,
 }}
 
+// The main whale has a goal like any other. That it had none was not the
+// user's doing, so StartPrimaryGoal gives it one.
+var primaryGoalMigration = db.Migration{ID: "whale/0018-primary-goal", Stmts: []string{
+	`UPDATE whales SET duty_by_user = 0 WHERE is_primary = 1 AND duty = ''`,
+}}
+
 // DutyKind is what kind of goal a whale looks after.
 type DutyKind string
 
@@ -50,6 +56,8 @@ var (
 	ErrNoGoal = errors.New("whale: it has no goal")
 	// ErrKept refuses to reach a goal that is kept: it has no end.
 	ErrKept = errors.New("whale: a goal that is kept has no end")
+	// ErrPrimaryKept refuses to say how the goal of the primary whale counts.
+	ErrPrimaryKept = errors.New("whale: the goal of the primary whale is always kept")
 	// ErrReached refuses to reach a goal a second time.
 	ErrReached = errors.New("whale: the goal is reached already")
 )
@@ -60,7 +68,20 @@ func (k DutyKind) valid() bool { return k == "" || slices.Contains(DutyKinds, k)
 func (w Whale) Reached() bool { return !w.ReachedAt.IsZero() }
 
 // HasGoal says whether the whale has a goal that can be reached or kept.
-func (w Whale) HasGoal() bool { return !w.Primary && strings.TrimSpace(w.Duty) != "" }
+func (w Whale) HasGoal() bool { return strings.TrimSpace(w.Duty) != "" }
+
+// Kept says whether the goal has no end. That of the primary whale never has
+// one: it looks after the user.
+func (w Whale) Kept() bool { return w.Primary || w.DutyKind == DutyKeep }
+
+// StartPrimaryGoal gives the primary whale a goal in the words of the
+// application, as long as it has none and the user has not left it empty.
+func (s *Store) StartPrimaryGoal(ctx context.Context, duty string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE whales SET duty = ? WHERE is_primary = 1 AND duty = '' AND duty_by_user = 0`, duty)
+		return err
+	})
+}
 
 // startsAgain takes away that a goal was reached once it is another goal: its
 // words changed, or it is to be kept from now on.
@@ -81,7 +102,7 @@ func (s *Store) Reach(ctx context.Context, id, request int64, also func(tx *sql.
 		switch {
 		case !w.HasGoal():
 			return ErrNoGoal
-		case w.DutyKind == DutyKeep:
+		case w.Kept():
 			return ErrKept
 		case w.Reached():
 			return ErrReached
