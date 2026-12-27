@@ -113,6 +113,9 @@ type Thread struct {
 	md    *markdown.Options
 	// say 让读屏念一句，对话开在眼前时才有。
 	say func(string)
+	// submit 接手按下发送，skipped 接手贴进来又加不进来的，都是小面板才有，见 Quick。
+	submit  func()
+	skipped func(n int)
 }
 
 // NewThread 取一头鲸鱼最近的对话，并跟着它变。post 把别的协程来的变化送回界面。
@@ -251,6 +254,15 @@ func (t *Thread) Send(text string) bool {
 	if d.Empty() {
 		return false
 	}
+	if err := t.Give(d); err != nil {
+		kit.Tell(locales.ChatUnsent(), err)
+		return false
+	}
+	return true
+}
+
+// Give 把 d 发出去，成了就清掉草稿、回到最新。没交出去的，草稿留在原处。
+func (t *Thread) Give(d Draft) error {
 	var err error
 	if t.amending != 0 {
 		err = t.src.Amend(t.Whale, t.amending, d)
@@ -258,14 +270,13 @@ func (t *Thread) Send(text string) bool {
 		err = t.src.Send(t.Whale, d)
 	}
 	if err != nil {
-		kit.Tell(locales.ChatUnsent(), err)
-		return false
+		return err
 	}
 	t.amending = 0
 	t.Text.Set("")
 	t.Files.Set(nil)
 	t.ToLatest()
-	return true
+	return nil
 }
 
 // Focus 把光标放回输入框。

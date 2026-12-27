@@ -43,15 +43,16 @@ const (
 
 // 往哪去。
 const (
-	SymBack   = "chevron.left"       // 返回，上一个
-	SymNext   = "chevron.right"      // 下一个
-	SymAbove  = "chevron.up"         // 上一处
-	SymBelow  = "chevron.down"       // 下一处
-	SymUp     = "arrow.up"           // 发送，上移
-	SymDown   = "arrow.down"         // 下移，往下还有
-	SymLatest = "arrow.down.to.line" // 回到最新
-	SymLeft   = "sidebar.left"       // 左栏
-	SymInfo   = "info.circle"        // 右栏，简介
+	SymBack   = "chevron.left"            // 返回，上一个
+	SymNext   = "chevron.right"           // 下一个
+	SymAbove  = "chevron.up"              // 上一处
+	SymBelow  = "chevron.down"            // 下一处
+	SymPick   = "chevron.up.chevron.down" // 几样里挑一样
+	SymUp     = "arrow.up"                // 发送，上移
+	SymDown   = "arrow.down"              // 下移，往下还有
+	SymLatest = "arrow.down.to.line"      // 回到最新
+	SymLeft   = "sidebar.left"            // 左栏
+	SymInfo   = "info.circle"             // 右栏，简介
 )
 
 // 文件和东西。
@@ -75,6 +76,9 @@ const (
 	SymBrowser  = "globe"                                   // 鲸鱼的浏览器，网页
 	SymComputer = "cursorarrow.click"                       // 操作电脑
 	SymScreen   = "display"                                 // 屏幕上的东西
+	SymTests    = "checkmark.rectangle.stack"               // 一次测试
+	SymCommits  = "arrow.triangle.branch"                   // 几个提交
+	SymPull     = "arrow.triangle.pull"                     // 一个 PR
 	SymRemote   = "point.3.connected.trianglepath.dotted"   // 接进来的网址
 )
 

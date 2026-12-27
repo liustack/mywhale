@@ -69,7 +69,11 @@ func onStage(mode string) int {
 	data := folder(os.Getenv("MYWHALE_TEST_DATA"))
 	mygo.App.SetPath(mygo.PathUserData, string(data))
 	d := newDesk(data.window())
-	mygo.App.OnWindowCreated(func(*mygo.Window) {
+	d.panels = panelSystem{pressed: func() bool { return false }, apart: func(uintptr) {}} // 假桌面上没有真的窗口
+	mygo.App.OnWindowCreated(func(w *mygo.Window) {
+		if w.IsPanel() {
+			return // 小面板先做好，藏着
+		}
 		fmt.Println("window, updating:", d.opening != nil && d.model == nil)
 		if mode == "quit" {
 			mygo.App.Quit()
@@ -81,6 +85,16 @@ func onStage(mode string) int {
 	}
 	if mode == "off" {
 		onOff(d)
+		return run(d, p, time.Minute)
+	}
+	if mode == "quick" {
+		onQuick(d)
+		return run(d, p, time.Minute)
+	}
+	if mode == "press" {
+		dsh := demo.New().Harness // 演什么由测试说
+		p.harness = func(folder, *computer.Helper) engine.Harness { return dsh }
+		onPress(d, dsh)
 		return run(d, p, time.Minute)
 	}
 	if mode == "link" {
@@ -102,7 +116,7 @@ func onStage(mode string) int {
 		}()
 	})
 	code := run(d, p, 0)
-	fmt.Println("windows:", len(apptest.Windows()))
+	fmt.Println("windows:", len(slices.DeleteFunc(apptest.Windows(), (*mygo.Window).IsPanel)))
 	return code
 }
 

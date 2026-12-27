@@ -246,7 +246,7 @@ var unproven = map[task.Reason]func() string{
 	task.ReasonEmpty: locales.TaskWhyEmpty, task.ReasonMismatch: locales.TaskWhyMismatch,
 	task.ReasonNoResult: locales.TaskWhyNoResult, task.ReasonLink: locales.TaskWhyLink, task.ReasonOwnCommand: locales.TaskWhyOwnCommand,
 	task.ReasonPageErrors: locales.TaskWhyPageErrors, task.ReasonPageNotSeen: locales.TaskWhyPageNotSeen,
-	task.ReasonTaskUnverified: locales.TaskWhyTaskUnverified,
+	task.ReasonTaskUnverified: locales.TaskWhyTaskUnverified, task.ReasonTestsFailed: locales.TaskWhyTestsFailed,
 }
 
 // silent 是别的鲸鱼为什么没有回话。
@@ -402,6 +402,9 @@ const (
 
 // Banner 是一条系统通知的标题和正文。同一类的攒在一起，几件就是几行。
 func (l *Live) Banner(n engine.Notification) (title, text string) {
+	if text, all := l.offered(n); all != nil {
+		return n.Whale, text
+	}
 	if len(n.About) == 1 {
 		return n.Whale, clip(oneLine(l.news(n.About[0])), newsText)
 	}

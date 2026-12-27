@@ -195,8 +195,10 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 		{ID: TaskStuck, Whale: Tokyo, Title: "把 Tokyo Metro 和 JR East 2027 春季时刻表整站下载下来，按线路和车站分文件夹存好，再列一张目录", Phase: tasks.Running, Stopping: true, Doing: "停不掉，还在跑：wget",
 			Left: []string{"wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, Spent: 240000, Guessed: 90000, Limit: 3000000, Started: ago(100 * time.Minute)},
 		{ID: TaskReadme, Whale: Main, Title: "把 README 译成英文", Phase: tasks.Verified, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "186 行都译了，数字都来自测试报告", Folder: "/Users/me/项目/MyWhale", Changed: 2,
-			Rounds:   []tasks.Round{{Number: 1, Files: 2, Bytes: 14_000, Ended: ago(30 * time.Minute), Until: ago(30*time.Minute).AddDate(0, 0, 30), Commits: true}},
-			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Path: w.at(papers + "/README.en.md"), Verified: true}, {Kind: "command", Title: "make docs-check", Detail: "42 个链接都打得开，用时 41 秒", Verified: true}}},
+			Rounds: []tasks.Round{{Number: 1, Files: 2, Bytes: 14_000, Ended: ago(30 * time.Minute), Until: ago(30*time.Minute).AddDate(0, 0, 30), Commits: true}},
+			Evidence: []tasks.Evidence{{Kind: tasks.Pull, Title: "PR #12", Detail: "liustack/mywhale", State: "做完时还开着", URL: "https://github.com/liustack/mywhale/pull/12", Verified: true},
+				{Kind: "file", Title: "README.en.md", Path: w.at(papers + "/README.en.md"), Verified: true}, {Kind: "command", Title: "make docs-check", Detail: "42 个链接都打得开，用时 41 秒", Verified: true},
+				{Kind: tasks.Commits, Title: "2 个提交", Detail: "docs: add the English README、docs: fix three numbers", State: "4f1c2ab", Verified: true}}},
 		{ID: TaskClaimed, Whale: Practice, Title: "把这周说错的句子整理成一本", Phase: tasks.Claimed, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "41 句，按原因分成 5 类",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "错句本.md", Path: w.at(moved + "/错句本.md"), Detail: "没找到这个文件", Verified: false}}},
 		{ID: TaskAsking, Whale: Builds, Title: "整理上周失败的构建", Phase: tasks.AwaitingApproval, Doing: "等你批准", Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Requests: []approvals.Request{asks}, Folder: "/Users/me/项目/航海图", Changed: -1},
@@ -211,7 +213,9 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	in(TaskSurvey, 91*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedWeb, Object: "东京 酒店 自助洗衣 安静", Took: 2 * time.Second}, {Do: chat.DeedOpen, Object: "https://example.com/tokyo-hotels", Took: time.Second}}}})
 	in(TaskSurvey, 85*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在找浅草和上野的酒店"})
 	in(TaskSurvey, 80*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。"})
+	in(TaskSurvey, 62*time.Minute, chat.Entry{Kind: chat.Progress, Text: "上野的 6 家看完了，留下 1 家"})
 	in(TaskSurvey, 40*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "13 家的住客评价", Took: 9 * time.Second}, {Do: chat.DeedWrite, Object: "酒店对照.md", Took: time.Second}}}})
+	in(TaskSurvey, 26*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在核对两家说法对不上的评价"})
 	in(TaskSurvey, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "看完 13 家，留下来的都过得了这三条：\n\n1. 楼里有**投币洗衣机**。\n2. 走到地铁站不超过 8 分钟。\n3. 夜里十一点以后还能入住。\n\n有两家的评价对不上，先都留着。"})
 	in(TaskSurvey, 2*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在看第 14 家"})
 	in(TaskSurvey, time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRead, Object: "第 14 家的住客评价"}}}})
@@ -224,4 +228,39 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	in(TaskSpent, 10*time.Hour, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "2026-01 到 2026-08 的 212 份日志", Took: 41 * time.Minute}, {Do: chat.DeedWrite, Object: "归类.csv", Took: time.Second}}}})
 	in(TaskSpent, 9*time.Hour+10*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读到 8 月底，失败的一共 64 次：磁盘满了 27 次，测试超时 19 次，依赖下不来 11 次，别的 7 次。归类.csv 里一行一次。"})
 	in(TaskLost, 69*time.Minute, chat.Entry{Kind: chat.Whale, Text: "11 月的发票在邮件里有 23 张，账上记了 31 笔，先把对不上的 8 笔列出来。"})
+}
+
+// trace 照对话里写着的，给每个后台任务补上从哪来的，在做的再补上走到哪了。
+func (w *World) trace() {
+	for i := range w.tasks {
+		t := &w.tasks[i]
+		t.From, t.Trail = w.origin(*t), nil
+		if t.Phase.Over() {
+			continue
+		}
+		for _, e := range w.talks[inside+t.ID] {
+			if e.Kind == chat.Progress {
+				t.Trail = append(t.Trail, tasks.Step{Entry: e.ID, At: e.At, Text: e.Text})
+			}
+		}
+	}
+}
+
+// origin 是卡片上面最近的一句你的话，或者别的鲸鱼交来的那一句。
+func (w *World) origin(t tasks.Task) tasks.From {
+	es := w.talks[t.Whale]
+	card := slices.IndexFunc(es, func(e chat.Entry) bool { return e.Kind == chat.Task && e.Task == t.ID })
+	for i := card - 1; i >= 0; i-- {
+		switch e := es[i]; {
+		case e.Kind == chat.User:
+			return tasks.From{Kind: tasks.FromSaid, Whale: t.Whale, Entry: e.ID, At: e.At, Text: e.Text}
+		case e.Kind == chat.Handoff && e.Handover.To == t.Whale:
+			for _, asked := range w.talks[e.Handover.From] {
+				if h := asked.Handover; asked.Kind == chat.Handoff && h.What == e.Handover.What {
+					return tasks.From{Kind: tasks.FromWhale, Whale: h.From, Entry: asked.ID, At: e.At, Text: h.What, Name: w.whale(h.From).Name}
+				}
+			}
+		}
+	}
+	return tasks.From{}
 }

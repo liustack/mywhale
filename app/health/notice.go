@@ -37,6 +37,29 @@ func Short(p Problem) string {
 	return ""
 }
 
+// Stops 报告这个问题是不是要你先动手，不然话交过去也不会有人做。断了网会自己好，话先存着。
+func Stops(p Problem) bool {
+	switch p {
+	case Missing, Unfamiliar, Broken, SignedOut, OutOfCredit, Uploaded:
+		return true
+	}
+	return false
+}
+
+// Say 是一句话说清，小面板里用。没装和起不来时那里存不下话，不说「先存着」。
+func Say(p Problem) string {
+	switch p {
+	case Missing:
+		return locales.HealthMissing()
+	case Broken:
+		return Short(p)
+	}
+	if say := words[p].line; say != nil {
+		return say()
+	}
+	return ""
+}
+
 // Yours 报告这个问题是不是要你动手才过得去。断了网这样的会自己好，不算在等你。
 func Yours(p Problem) bool { return words[p].next != nil }
 

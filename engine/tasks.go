@@ -54,6 +54,11 @@ type Task struct {
 	Brief   string
 	Phase   Phase
 	Origin  Origin
+	// From is what the user can go back to of Origin.
+	From Source
+	// Trail is the last things it said of where it is, the oldest first, while it
+	// works on its latest round.
+	Trail []Step
 	// Stopping holds from the press of stop until nothing runs any more, and
 	// Left is what could not be stopped.
 	Stopping bool
@@ -192,8 +197,14 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {
 		return r.Files == 0 && r.Why == "" && !r.Open || r.Open && r.Number == k.Round && atWork(k.Phase)
 	})
+	if out.From, err = e.source(ctx, k); err != nil {
+		return out, err
+	}
 	if s, ok := e.workStates.Load(k.ID); ok {
 		s := s.(workState)
+		if atWork(k.Phase) {
+			out.Trail = s.trail
+		}
 		out.Stopping, out.Wait, out.Retry = s.stopping, s.wait, s.retry
 		if s.left != "" {
 			out.Left = strings.Split(s.left, "\n")
@@ -654,6 +665,16 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 	if err != nil {
 		return out, err
 	}
+	var found []task.Evidence
+	if !f.Failed {
+		// What the last tool gave back is on record once its goroutine has seen to it.
+		if err := w.call(ctx, func() error { return nil }); err != nil {
+			return out, err
+		}
+		if found, err = b.e.findIn(ctx, k); err != nil {
+			return out, err
+		}
+	}
 	var faulty []faultyPage
 	if !f.Failed {
 		if faulty, err = b.e.faultyPages(looks, c.WhaleID, k); err != nil {
@@ -678,7 +699,7 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		if f.Failed {
 			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
 		} else {
-			done, err = w.closeWith(f, seen)
+			done, err = w.closeWith(f, seen, found)
 		}
 		if err != nil {
 			return err
@@ -695,8 +716,9 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 	return out, err
 }
 
-// closeWith ends a task with its evidence, and with what was seen of each piece.
-func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Task, error) {
+// closeWith ends a task with its evidence, with what was seen of each piece, and
+// with what the application found itself.
+func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen, found []task.Evidence) (task.Task, error) {
 	evidence := make([]task.Evidence, len(f.Evidence))
 	for i, e := range f.Evidence {
 		evidence[i] = task.Evidence{Kind: task.EvidenceKind(e.Kind), Path: e.Path, URL: e.URL, Seen: seen[i]}
@@ -710,7 +732,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Ta
 			return task.Task{}, err
 		}
 	}
-	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence)
+	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found...)
 }
 
 // realFolder gives a folder without links on the way to it.

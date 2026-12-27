@@ -263,3 +263,29 @@ func TestRaisingTheLimitIsAsTallAsGivingUp(t *testing.T) {
 		}
 	}
 }
+
+// 应用自己找到的几样各占一行：PR 写号码和做完时怎么样，点一下在浏览器里打开。测试写过了几项，
+// 提交写几个。没过的测试在标题里就说。
+func TestWhatTheAppFoundIsShownAsEvidence(t *testing.T) {
+	k := seeded(fake.TaskReadme)
+	k.Phase, k.Evidence = tasks.Claimed, []tasks.Evidence{
+		{Kind: tasks.Pull, Title: "PR #12", Detail: "liustack/mywhale", State: "做完时还开着", URL: "https://github.com/liustack/mywhale/pull/12", Verified: true},
+		{Kind: tasks.Tests, Title: "npm test", Detail: "1 项没过，2 项过了", State: "没过"},
+		{Kind: tasks.Commits, Title: "2 个提交", Detail: "docs: add the English README", State: "4f1c2ab", Verified: true},
+	}
+	h := &hands{}
+	tt, _ := card(t, h, k, false)
+	for _, w := range []string{"它说做完了，可是测试没过", "liustack/mywhale", "做完时还开着", "npm test", "1 项没过，2 项过了", "没过", "2 个提交", "4f1c2ab"} {
+		if !tt.HasText(w) {
+			t.Errorf("没写「%s」，写着 %q", w, tt.Texts())
+		}
+	}
+	press(t, tt, "PR #12，liustack/mywhale，做完时还开着")
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{"https://github.com/liustack/mywhale/pull/12"}) {
+		t.Errorf("打开了 %q", got)
+	}
+	press(t, tt, "让它再查一遍")
+	if !strings.Contains(h.said[0], "npm test（1 项没过，2 项过了）") {
+		t.Errorf("说的是 %q", h.said)
+	}
+}

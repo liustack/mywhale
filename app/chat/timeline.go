@@ -333,7 +333,7 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 	if a.Folder {
 		icon = kit.SymFolder
 	}
-	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.TrayThumb)), s.Padding(0, theme.MD), s.Radius(theme.RadiusRow), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
+	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), chipped()).Children(func() {
 		p.Icon(icon)
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {
@@ -346,6 +346,11 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 			})
 		})
 	})
+}
+
+// chipped 是随话带的一个文件那块底，小面板里的也是。
+func chipped() s.Attr {
+	return s.Of(s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.TrayThumb)), s.Padding(0, theme.MD), s.Radius(theme.RadiusRow), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth))
 }
 
 // theirs 是鲸鱼的话。不装框，直接写在底上，读着像文章。还没写出字时是「在想」。

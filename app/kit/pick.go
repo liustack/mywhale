@@ -33,7 +33,7 @@ func dropping() s.Attr {
 
 func droppedBy(words func() string, ink s.Color) {
 	ui.Text(words).Style(theme.Body, theme.OneLine, s.MinWidth(0), s.TextColor(ink))
-	Icon("chevron.up.chevron.down", theme.IconTick, ink)
+	Icon(SymPick, theme.IconTick, ink)
 }
 
 // Pick 是 PopUp 菜单里的一项，挑中的打勾。

@@ -1,7 +1,9 @@
 package app_test
 
 import (
+	"cmp"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -189,5 +191,46 @@ func TestMenuOfAWebPage(t *testing.T) {
 	}
 	if _, ok := got["下一个文件"]; ok {
 		t.Error("没有画廊，菜单里却能翻文件")
+	}
+}
+
+// 小面板有键盘时，主窗口的菜单把快捷键全让开：在那里按 Cmd+回车、Cmd+Delete，不能定了主窗口里那件事。
+// 编辑的那几样和关窗口认的是眼前的窗口，留着。收起来以后一样不少地回来。
+func TestTheMenuGivesUpItsKeysToTheQuickPanel(t *testing.T) {
+	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{Whale: fake.Release})
+	win.UseGallery(gallery.Options{Kinds: blankKind})
+	menu := win.Menu(func(do func()) { do() })
+	d := ui.NewTesterWith(win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
+	defer d.Close()
+	d.Advance(time.Second)
+	keys := func() map[string]string {
+		out := map[string]string{}
+		var walk func([]*mygo.MenuItem)
+		walk = func(all []*mygo.MenuItem) {
+			for _, it := range all {
+				if it.Accelerator != "" {
+					out[cmp.Or(it.ID, string(it.Role))] = it.Accelerator
+				}
+				walk(it.Submenu)
+			}
+		}
+		walk(menu.Items())
+		return out
+	}
+	before := keys()
+	if before["approve"] == "" || before["deny"] == "" || before[string(mygo.RoleQuit)] == "" {
+		t.Fatalf("菜单里本来的键：%v", before)
+	}
+	win.Hush(true)
+	win.Hush(true) // 叫两遍也一样
+	d.Advance(time.Second)
+	for id := range keys() {
+		if !slices.Contains([]string{"undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll", "close"}, id) {
+			t.Errorf("「%s」还占着键", id)
+		}
+	}
+	win.Hush(false)
+	if after := keys(); !maps.Equal(before, after) {
+		t.Errorf("收回来以后是 %v，原来是 %v", after, before)
 	}
 }

@@ -2133,6 +2133,134 @@ func (msgs Messages) WindowDropRefusedDetail() string {
 	return Catalog.Format(msgs.locale, "windowDropRefusedDetail", nil)
 }
 
+// QuickLabel says "Quick Message"
+// in the language the app shows.
+//
+// Name of the small panel that the global shortcut brings up over any app,
+// for writing to a whale without opening the main window. VoiceOver reads
+// it, and it is the name of the shortcut in the settings (generalSummon).
+func QuickLabel() string {
+	return Catalog.Say("quickLabel", nil)
+}
+
+// QuickLabel says "Quick Message"
+// in the language of msgs.
+//
+// Name of the small panel that the global shortcut brings up over any app,
+// for writing to a whale without opening the main window. VoiceOver reads
+// it, and it is the name of the shortcut in the settings (generalSummon).
+func (msgs Messages) QuickLabel() string {
+	return Catalog.Format(msgs.locale, "quickLabel", nil)
+}
+
+// QuickHint says "What do you need?"
+// in the language the app shows.
+//
+// Placeholder of the one line in the small panel. The whale it goes to is
+// shown in front of it.
+func QuickHint() string {
+	return Catalog.Say("quickHint", nil)
+}
+
+// QuickHint says "What do you need?"
+// in the language of msgs.
+//
+// Placeholder of the one line in the small panel. The whale it goes to is
+// shown in front of it.
+func (msgs Messages) QuickHint() string {
+	return Catalog.Format(msgs.locale, "quickHint", nil)
+}
+
+// QuickTo says "To {name}"
+// in the language the app shows.
+//
+// VoiceOver name of the button in front of the line in the small panel that
+// shows which whale the message goes to. Pressing it lists the whales.
+func QuickTo(name string) string {
+	return Catalog.Say("quickTo", map[string]any{"name": name})
+}
+
+// QuickTo says "To {name}"
+// in the language of msgs.
+//
+// VoiceOver name of the button in front of the line in the small panel that
+// shows which whale the message goes to. Pressing it lists the whales.
+func (msgs Messages) QuickTo(name string) string {
+	return Catalog.Format(msgs.locale, "quickTo", map[string]any{"name": name})
+}
+
+// QuickSwitch says "Send to another whale"
+// in the language the app shows.
+//
+// Tooltip of that button, followed by its shortcut, and VoiceOver name of
+// the list it opens.
+func QuickSwitch() string {
+	return Catalog.Say("quickSwitch", nil)
+}
+
+// QuickSwitch says "Send to another whale"
+// in the language of msgs.
+//
+// Tooltip of that button, followed by its shortcut, and VoiceOver name of
+// the list it opens.
+func (msgs Messages) QuickSwitch() string {
+	return Catalog.Format(msgs.locale, "quickSwitch", nil)
+}
+
+// QuickFind says "Find a whale"
+// in the language the app shows.
+//
+// Placeholder of the line in the small panel while you choose another
+// whale.
+func QuickFind() string {
+	return Catalog.Say("quickFind", nil)
+}
+
+// QuickFind says "Find a whale"
+// in the language of msgs.
+//
+// Placeholder of the line in the small panel while you choose another
+// whale.
+func (msgs Messages) QuickFind() string {
+	return Catalog.Format(msgs.locale, "quickFind", nil)
+}
+
+// QuickNobody says "There’s no whale to write to yet"
+// in the language the app shows.
+//
+// Line in the small panel when nothing can be sent because there are no
+// whales. A button that opens the main window (quickOpen) is beside it.
+func QuickNobody() string {
+	return Catalog.Say("quickNobody", nil)
+}
+
+// QuickNobody says "There’s no whale to write to yet"
+// in the language of msgs.
+//
+// Line in the small panel when nothing can be sent because there are no
+// whales. A button that opens the main window (quickOpen) is beside it.
+func (msgs Messages) QuickNobody() string {
+	return Catalog.Format(msgs.locale, "quickNobody", nil)
+}
+
+// QuickOpen says "Open MyWhale"
+// in the language the app shows.
+//
+// Button in the small panel, beside a line that says why the message
+// can’t be sent. It opens the main window.
+func QuickOpen() string {
+	return Catalog.Say("quickOpen", nil)
+}
+
+// QuickOpen says "Open MyWhale"
+// in the language of msgs.
+//
+// Button in the small panel, beside a line that says why the message
+// can’t be sent. It opens the main window.
+func (msgs Messages) QuickOpen() string {
+	return Catalog.Format(msgs.locale, "quickOpen", nil)
+}
+
 // LinkRefused says "Nothing was added"
 // in the language the app shows.
 //
@@ -4337,18 +4465,20 @@ func (msgs Messages) GeneralSizeLargest() string {
 	return Catalog.Format(msgs.locale, "generalSizeLargest", nil)
 }
 
-// GeneralSummon says "Show MyWhale"
+// GeneralSummon says "Quick Message"
 // in the language the app shows.
 //
-// Row with the keyboard shortcut that brings the window up from anywhere.
+// Row with the keyboard shortcut that brings the small panel (quickLabel)
+// up from anywhere. The same words as quickLabel.
 func GeneralSummon() string {
 	return Catalog.Say("generalSummon", nil)
 }
 
-// GeneralSummon says "Show MyWhale"
+// GeneralSummon says "Quick Message"
 // in the language of msgs.
 //
-// Row with the keyboard shortcut that brings the window up from anywhere.
+// Row with the keyboard shortcut that brings the small panel (quickLabel)
+// up from anywhere. The same words as quickLabel.
 func (msgs Messages) GeneralSummon() string {
 	return Catalog.Format(msgs.locale, "generalSummon", nil)
 }
@@ -4665,6 +4795,76 @@ func NoticesIsOffRoutineDone() string {
 // Message in the window after that button, with an Undo button next to it.
 func (msgs Messages) NoticesIsOffRoutineDone() string {
 	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
+}
+
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language the app shows.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func NoticesApproveWrite(name string) string {
+	return Catalog.Say("noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language of msgs.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func (msgs Messages) NoticesApproveWrite(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language the app shows.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func NoticesApproveWhale(name string) string {
+	return Catalog.Say("noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language of msgs.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func (msgs Messages) NoticesApproveWhale(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language the app shows.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func NoticesNotTaken() string {
+	return Catalog.Say("noticesNotTaken", nil)
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language of msgs.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func (msgs Messages) NoticesNotTaken() string {
+	return Catalog.Format(msgs.locale, "noticesNotTaken", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language the app shows.
+//
+// Button next to that message. It goes to the card.
+func NoticesLook() string {
+	return Catalog.Say("noticesLook", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language of msgs.
+//
+// Button next to that message. It goes to the card.
+func (msgs Messages) NoticesLook() string {
+	return Catalog.Format(msgs.locale, "noticesLook", nil)
 }
 
 // CommonOpenSettings says "Open System Settings…"
@@ -14705,6 +14905,432 @@ func (msgs Messages) TaskHint() string {
 	return Catalog.Format(msgs.locale, "taskHint", nil)
 }
 
+// TaskFromSaid says "You said: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func TaskFromSaid(text string) string {
+	return Catalog.Say("taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromSaid says "You said: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func (msgs Messages) TaskFromSaid(text string) string {
+	return Catalog.Format(msgs.locale, "taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func TaskFromFiles(names string) string {
+	return Catalog.Say("taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func (msgs Messages) TaskFromFiles(names string) string {
+	return Catalog.Format(msgs.locale, "taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func TaskFromRun(name string) string {
+	return Catalog.Say("taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func (msgs Messages) TaskFromRun(name string) string {
+	return Catalog.Format(msgs.locale, "taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func TaskFromForward(name string, text string) string {
+	return Catalog.Say("taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func (msgs Messages) TaskFromForward(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func TaskFromWhale(name string, text string) string {
+	return Catalog.Say("taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func (msgs Messages) TaskFromWhale(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language the app shows.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func TaskTop() string {
+	return Catalog.Say("taskTop", nil)
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language of msgs.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func (msgs Messages) TaskTop() string {
+	return Catalog.Format(msgs.locale, "taskTop", nil)
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language the app shows.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func TaskEarlier(count int) string {
+	return Catalog.Say("taskEarlier", map[string]any{"count": count})
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language of msgs.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func (msgs Messages) TaskEarlier(count int) string {
+	return Catalog.Format(msgs.locale, "taskEarlier", map[string]any{"count": count})
+}
+
+// TaskPull says "PR #{number}"
+// in the language the app shows.
+//
+// A pull request that a thread opened, on its card when it is done.
+func TaskPull(number string) string {
+	return Catalog.Say("taskPull", map[string]any{"number": number})
+}
+
+// TaskPull says "PR #{number}"
+// in the language of msgs.
+//
+// A pull request that a thread opened, on its card when it is done.
+func (msgs Messages) TaskPull(number string) string {
+	return Catalog.Format(msgs.locale, "taskPull", map[string]any{"number": number})
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func TaskPullOpen() string {
+	return Catalog.Say("taskPullOpen", nil)
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func (msgs Messages) TaskPullOpen() string {
+	return Catalog.Format(msgs.locale, "taskPullOpen", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked.
+func TaskPullDraft() string {
+	return Catalog.Say("taskPullDraft", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked.
+func (msgs Messages) TaskPullDraft() string {
+	return Catalog.Format(msgs.locale, "taskPullDraft", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func TaskPullClosed() string {
+	return Catalog.Say("taskPullClosed", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func (msgs Messages) TaskPullClosed() string {
+	return Catalog.Format(msgs.locale, "taskPullClosed", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language the app shows.
+//
+// A pull request that is merged.
+func TaskPullMerged() string {
+	return Catalog.Say("taskPullMerged", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language of msgs.
+//
+// A pull request that is merged.
+func (msgs Messages) TaskPullMerged() string {
+	return Catalog.Format(msgs.locale, "taskPullMerged", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language the app shows.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func TaskPullMerging() string {
+	return Catalog.Say("taskPullMerging", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language of msgs.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func (msgs Messages) TaskPullMerging() string {
+	return Catalog.Format(msgs.locale, "taskPullMerging", nil)
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language the app shows.
+//
+// How many git commits a thread made, on its card when it is done.
+func TaskCommits(count int) string {
+	return Catalog.Say("taskCommits", map[string]any{"count": count})
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language of msgs.
+//
+// How many git commits a thread made, on its card when it is done.
+func (msgs Messages) TaskCommits(count int) string {
+	return Catalog.Format(msgs.locale, "taskCommits", map[string]any{"count": count})
+}
+
+// TaskTestsGood says "Passed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func TaskTestsGood() string {
+	return Catalog.Say("taskTestsGood", nil)
+}
+
+// TaskTestsGood says "Passed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func (msgs Messages) TaskTestsGood() string {
+	return Catalog.Format(msgs.locale, "taskTestsGood", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func TaskTestsBad() string {
+	return Catalog.Say("taskTestsBad", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func (msgs Messages) TaskTestsBad() string {
+	return Catalog.Format(msgs.locale, "taskTestsBad", nil)
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language the app shows.
+//
+// How many tests passed.
+func TaskTestsPassed(count int) string {
+	return Catalog.Say("taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language of msgs.
+//
+// How many tests passed.
+func (msgs Messages) TaskTestsPassed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language the app shows.
+//
+// How many tests failed.
+func TaskTestsFailed(count int) string {
+	return Catalog.Say("taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language of msgs.
+//
+// How many tests failed.
+func (msgs Messages) TaskTestsFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language the app shows.
+//
+// How many tests were skipped.
+func TaskTestsSkipped(count int) string {
+	return Catalog.Say("taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language of msgs.
+//
+// How many tests were skipped.
+func (msgs Messages) TaskTestsSkipped(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language the app shows.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func TaskTestsPackages(count int) string {
+	return Catalog.Say("taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language of msgs.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func (msgs Messages) TaskTestsPackages(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language the app shows.
+//
+// How many packages failed their tests.
+func TaskTestsPackagesFailed(count int) string {
+	return Catalog.Say("taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language of msgs.
+//
+// How many packages failed their tests.
+func (msgs Messages) TaskTestsPackagesFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language the app shows.
+//
+// The last run of the tests went wrong before any test was counted.
+func TaskTestsBroke() string {
+	return Catalog.Say("taskTestsBroke", nil)
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language of msgs.
+//
+// The last run of the tests went wrong before any test was counted.
+func (msgs Messages) TaskTestsBroke() string {
+	return Catalog.Format(msgs.locale, "taskTestsBroke", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language the app shows.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func TaskTestsStale() string {
+	return Catalog.Say("taskTestsStale", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language of msgs.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func (msgs Messages) TaskTestsStale() string {
+	return Catalog.Format(msgs.locale, "taskTestsStale", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language the app shows.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func TaskClaimedTests() string {
+	return Catalog.Say("taskClaimedTests", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language of msgs.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func (msgs Messages) TaskClaimedTests() string {
+	return Catalog.Format(msgs.locale, "taskClaimedTests", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func TaskWhyTestsFailed() string {
+	return Catalog.Say("taskWhyTestsFailed", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func (msgs Messages) TaskWhyTestsFailed() string {
+	return Catalog.Format(msgs.locale, "taskWhyTestsFailed", nil)
+}
+
 // PutBackOpen says "Put Back…"
 // in the language the app shows.
 //
@@ -22529,6 +23155,58 @@ func ErrorAskGone() string {
 // Approving or denying.
 func (msgs Messages) ErrorAskGone() string {
 	return Catalog.Format(msgs.locale, "errorAskGone", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language the app shows.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func ErrorAskOver() string {
+	return Catalog.Say("errorAskOver", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language of msgs.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func (msgs Messages) ErrorAskOver() string {
+	return Catalog.Format(msgs.locale, "errorAskOver", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func ErrorLookFirst() string {
+	return Catalog.Say("errorLookFirst", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func (msgs Messages) ErrorLookFirst() string {
+	return Catalog.Format(msgs.locale, "errorLookFirst", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func ErrorScreenLocked() string {
+	return Catalog.Say("errorScreenLocked", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func (msgs Messages) ErrorScreenLocked() string {
+	return Catalog.Format(msgs.locale, "errorScreenLocked", nil)
 }
 
 // ErrorNoAnswer says "Write an answer first."
