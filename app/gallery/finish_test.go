@@ -106,9 +106,7 @@ func TestAPictureThatChangesShowsAnew(t *testing.T) {
 		r.Advance(lookEvery)
 	}
 	r.until("the whole still again", func() bool { return l.px == 3200 })
-	r.mu.Lock()
-	asked := append([]int(nil), r.asked...)
-	r.mu.Unlock()
+	asked := r.pageAsks()
 	if last := asked[len(asked)-1]; last != 3200 || l.px != 3200 {
 		t.Errorf("changed while zoomed in, the still was asked for %v pixels and has %d, want all 3200", asked, l.px)
 	}

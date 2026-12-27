@@ -61,10 +61,7 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 	if o.gallery {
 		d.win.UseGallery(gallery.Options{Kinds: blankKind})
 	}
-	d.Tester = ui.NewTesterWith(d.win.View, o.w, o.h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
-	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
-	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
-	d.SetScale(2)
+	d.Tester = enter(d.win.View, o.w, o.h, o.lang, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.Advance(time.Second)
 	t.Cleanup(func() {
 		for _, at := range d.DisposedMemos() {
@@ -75,6 +72,24 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 		d.Close()
 	})
 	return d
+}
+
+// enter 开一个窗口。语言、标题栏和倍率都定好了才画 view，和真的应用一样。不然每一样定一次，
+// 整个画面就要重新排字、重画一遍，这里的测试开几百个窗口，时间大半花在这上面。lang 空的是中文。
+func enter(view func(), w, h float32, lang string, o ui.TesterOptions) *ui.Tester {
+	ready := ui.NewSignal(false)
+	tt := ui.NewTesterWith(func() {
+		ui.DynamicOn(ready.Get, func(ready bool) {
+			if ready {
+				view()
+			}
+		})
+	}, w, h, o)
+	tt.SetLocale(cmp.Or(lang, "zh-CN"))
+	tt.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
+	tt.SetScale(2)
+	ready.Set(true)
+	return tt
 }
 
 // step 让假数据往前走 n 步，每步一帧。
