@@ -37,6 +37,7 @@ func browser() New {
 			"browser_run_code_unsafe", // any code, outside the sandbox of dsh
 			"browser_evaluate",        // any code in a page the user is signed in to
 			"browser_file_upload",     // files of the user leave the computer
+			"browser_drop",            // so they do this way
 		},
 	}
 }

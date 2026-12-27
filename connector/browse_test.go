@@ -23,6 +23,8 @@ type surfing struct {
 	s      *mcp.ClientSession
 	c      connector.Connector
 	asked  []connector.Page
+	shots  [][]byte
+	agreed []string // the sites the user has said yes to
 	answer func(ctx context.Context, p connector.Page) error
 }
 
@@ -53,7 +55,14 @@ func surf(t *testing.T) *surfing {
 				return errors.New("no")
 			}
 			x.asked = append(x.asked, *k.Page)
+			x.shots = append(x.shots, k.Shot)
 			return x.answer(ctx, *k.Page)
+		}
+		cfg.Agreed = func(_ context.Context, k connector.Call) bool {
+			if k.Page.Act != connector.ActSite || k.Shot != nil {
+				t.Errorf("may it %+v with a picture %q", k.Page, k.Shot)
+			}
+			return slices.Contains(x.agreed, k.Page.Site)
 		}
 	})
 	x.s = x.join(blue)

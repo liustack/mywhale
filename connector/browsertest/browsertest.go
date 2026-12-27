@@ -35,6 +35,7 @@ type Site struct {
 	Controls []Control
 	Dialog   string // a box it has put up, such as `confirm" dialog with message "Sure?`
 	Focus    string // the Ref of what takes the keys
+	Shot     []byte // its picture, some words when nil
 }
 
 // Browser is a connector.Browser. The zero value has no pages.
@@ -82,6 +83,24 @@ func (b *Browser) Fill(address, ref, value string) {
 	for i, c := range b.pages[address].Controls {
 		if c.Ref == ref {
 			b.pages[address].Controls[i].Value = value
+		}
+	}
+}
+
+// Focus has a control take the keys, or none.
+func (b *Browser) Focus(address, ref string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.pages[address].Focus = ref
+}
+
+// Rename has a page change what a control says.
+func (b *Browser) Rename(address, ref, words string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i, c := range b.pages[address].Controls {
+		if c.Ref == ref {
+			b.pages[address].Controls[i].Words = words
 		}
 	}
 }
@@ -238,6 +257,20 @@ func (b *Browser) Read(_ context.Context, _ *mcp.ClientSession, whaleID int64, r
 		}
 	}
 	return r, nil
+}
+
+// Picture implements connector.Browser.
+func (b *Browser) Picture(_ context.Context, _ *mcp.ClientSession, whaleID int64, refs []string) ([]byte, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	at, s := b.page(whaleID)
+	if s == nil || s.Dialog != "" {
+		return nil, errors.New("no picture")
+	}
+	if s.Shot != nil {
+		return s.Shot, nil
+	}
+	return []byte(strings.TrimSpace("picture of " + at + " " + strings.Join(refs, " "))), nil
 }
 
 // Show implements connector.Browser.

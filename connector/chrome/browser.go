@@ -267,6 +267,28 @@ func (*Browser) Read(ctx context.Context, s *mcp.ClientSession, _ int64, refs []
 	return r, json.NewDecoder(strings.NewReader(text)).Decode(&r)
 }
 
+//go:embed picture.js
+var pictureJS string
+
+// Picture takes it without a file: Playwright would leave one where a whale can read
+// it.
+func (*Browser) Picture(ctx context.Context, s *mcp.ClientSession, _ int64, refs []string) ([]byte, error) {
+	about, err := json.Marshal(append([]string{}, refs...))
+	if err != nil {
+		return nil, err
+	}
+	text, err := runCode(ctx, s, strings.Replace(pictureJS, "REFS", string(about), 1))
+	if err != nil {
+		return nil, err
+	}
+	_, text, ok := strings.Cut(text, "### Result\n")
+	if !ok {
+		return nil, fmt.Errorf("chrome: no picture was taken: %s", strings.TrimSpace(text))
+	}
+	var out []byte
+	return out, json.NewDecoder(strings.NewReader(text)).Decode(&out)
+}
+
 func runCode(ctx context.Context, s *mcp.ClientSession, code string) (string, error) {
 	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "browser_run_code_unsafe", Arguments: map[string]any{"code": code}})
 	if err != nil {

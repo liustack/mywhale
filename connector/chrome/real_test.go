@@ -3,8 +3,10 @@
 package chrome_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -58,6 +60,8 @@ func startShop(t *testing.T) string {
 			fmt.Fprint(w, "hello")
 		case "/two":
 			fmt.Fprint(w, `<title>Two</title><h1>Two</h1>`)
+		case "/long":
+			fmt.Fprint(w, `<title>Long</title><body style="margin:0"><div style="height:9000px"></div><button style="background:red;border:0;width:100vw;height:900px">Pay</button>`)
 		case "/ask":
 			fmt.Fprint(w, `<title>Ask</title><button onclick="confirm('Really delete?')">Delete</button>`)
 		default:
@@ -145,6 +149,51 @@ func TestRealPagesAreRead(t *testing.T) {
 	if os.Getenv("BROWSER_KEEP") != "" {
 		time.Sleep(time.Minute)
 	}
+}
+
+// The user sees the button they are asked about, and the numbers still hold.
+func TestRealPictureShowsTheButton(t *testing.T) {
+	url := startShop(t)
+	b := chrome.New(chrome.Config{Dir: t.TempDir(), Hidden: true})
+	t.Cleanup(b.Close)
+	dir := t.TempDir()
+	line, err := b.Connect(ctx, blue, dir)
+	must(t, err)
+	s, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "1"}, nil).Connect(ctx, line.Transport, nil)
+	must(t, err)
+	t.Cleanup(func() { s.Close(); line.End() })
+	call(t, s, "browser_navigate", map[string]any{"url": url + "/long"})
+	text, _ := call(t, s, "browser_snapshot", nil)
+	m := regexp.MustCompile(`button "Pay".*?\[ref=(\w+)\]`).FindStringSubmatch(text)
+	if m == nil {
+		t.Fatalf("no button in %s", text)
+	}
+	red := func(refs []string) bool {
+		t.Helper()
+		at := time.Now()
+		shot, err := b.Picture(ctx, s, blue, refs)
+		must(t, err)
+		img, err := jpeg.Decode(bytes.NewReader(shot))
+		must(t, err)
+		t.Logf("%v, %d KB in %v", img.Bounds().Size(), len(shot)>>10, time.Since(at))
+		r, g, _, _ := img.At(img.Bounds().Dx()/4, img.Bounds().Dy()/2).RGBA()
+		return r > 0xc000 && g < 0x4000
+	}
+	if red(nil) {
+		t.Error("the button is there from the start")
+	}
+	if !red([]string{m[1]}) {
+		t.Error("the button is not on the picture")
+	}
+	if text, failed := call(t, s, "browser_click", map[string]any{"target": m[1]}); failed {
+		t.Error(text)
+	}
+	must(t, filepath.WalkDir(dir, func(path string, _ os.DirEntry, err error) error {
+		if strings.HasSuffix(path, ".jpeg") || strings.HasSuffix(path, ".jpg") || strings.HasSuffix(path, ".png") {
+			t.Errorf("it left %s", path)
+		}
+		return err
+	}))
 }
 
 // Those who have only the desktop application of DeepSeek Harness get the Node.js

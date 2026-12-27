@@ -187,6 +187,7 @@ type Engine struct {
 	sessions sessions
 	live     liveText
 	cards    sync.Map // pending request to its message
+	shots    sync.Map // pending request to its picture, see BrowserPicture
 	batches  sync.Map // whale to the *memory.Store of its round of tidying up
 	statuses sync.Map // whale to Status
 	// workStates is long task to workState, for as long as it is in memory.
@@ -252,7 +253,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
-	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Moved: e.browserMoved})
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Agreed: e.agreedTo, Moved: e.browserMoved})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})

@@ -109,7 +109,6 @@ func TestTheUserWillNotSignIn(t *testing.T) {
 		var got []string
 		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_hand_over", `{"for":"payment"}`))
 		w.Say(id, "买一个")
-		w.Must(w.Approve(ctx, w.Waits().ID)) // to open the page
 		a := w.Waits()
 		if a.Browser == nil || a.Browser.Step != engine.StepPayment {
 			t.Fatalf("the card shows %+v", a.Browser)
@@ -135,7 +134,6 @@ func TestTheUserTakesTheBrowser(t *testing.T) {
 		var got []string
 		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop))
 		w.Say(id, "打开")
-		w.Must(w.Approve(ctx, w.Waits().ID))
 		browsed(t, w, "the page", "browser_navigate "+toShop)
 
 		w.Must(w.TakeBrowser(ctx, id))
@@ -171,7 +169,6 @@ func TestTheUserIsSigningInWhenDshCrashes(t *testing.T) {
 		var got []string
 		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_hand_over", `{"for":"sign_in"}`))
 		w.Say(id, "登录")
-		w.Must(w.Approve(ctx, w.Waits().ID))
 		a := w.Waits()
 		w.Dsh.Crash()
 		w.Sleep(5 * time.Second)
@@ -211,6 +208,117 @@ func TestOldSignInsStayUntilTheUserSays(t *testing.T) {
 		}
 		if old, _ := w.OldLogins(ctx); old {
 			t.Error("still told of")
+		}
+	})
+}
+
+const typeTea = `{"target":"e3","text":"tea"}`
+
+// One yes is good for the site and for what the whale is at, and for nothing else:
+// not another site, not a button, not what the user says next.
+func TestASiteIsAskedAboutOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		w.Browser.Put("https://other.test/", browsertest.Site{Title: "Other", Controls: []browsertest.Control{{Ref: "e3", Is: "textbox", Tag: "input", Words: "Search"}}})
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_snapshot", `{}`, "browser_type", typeTea, "browser_type", `{"target":"e3","text":"green tea"}`,
+			"browser_click", `{"target":"e7"}`, "browser_navigate", `{"url":"https://other.test/"}`, "browser_type", typeTea, "browser_navigate", toShop, "browser_type", typeTea))
+		w.Say(id, "买点茶")
+		next := func(what string, want engine.BrowserAsk) int64 {
+			t.Helper()
+			a := w.Waits()
+			if a.Browser == nil || *a.Browser != want {
+				t.Fatalf("%s: the card shows %+v", what, a.Browser)
+			}
+			if got := string(w.BrowserPicture(a.ID)); !strings.HasPrefix(got, "picture of https://") {
+				t.Errorf("%s: the picture is %q", what, got)
+			}
+			return a.ID
+		}
+		first := next("the first thing it does", engine.BrowserAsk{Site: "shop.test", Act: engine.ActSite})
+		browsed(t, w, "only looked at", "browser_navigate "+toShop, "browser_snapshot {}")
+		w.Must(w.Approve(ctx, first))
+		if w.BrowserPicture(first) != nil {
+			t.Error("the picture is kept")
+		}
+		second := next("a button", engine.BrowserAsk{Site: "shop.test", Act: engine.ActClick, Words: "Order now"})
+		browsed(t, w, "after the first yes", "browser_type "+typeTea, `browser_type {"target":"e3","text":"green tea"}`)
+		w.Must(w.Approve(ctx, second))
+		w.Must(w.Approve(ctx, next("another site", engine.BrowserAsk{Site: "other.test", Act: engine.ActSite})))
+		state(t, w, id, engine.Done) // back at the shop it did not ask again
+		if len(got) != 9 {
+			t.Errorf("answers = %q", got)
+		}
+
+		w.Dsh.Play(id, surfs(&got, "browser_type", typeTea))
+		w.Say(id, "再来一点")
+		next("the next thing the user wants", engine.BrowserAsk{Site: "shop.test", Act: engine.ActSite})
+	})
+}
+
+func TestANoToASiteIsNoYes(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_type", typeTea, "browser_type", typeTea))
+		w.Say(id, "买点茶")
+		w.Must(w.Deny(ctx, w.Waits().ID))
+		if a := w.Waits(); a.Browser == nil || a.Browser.Act != engine.ActSite {
+			t.Errorf("the card shows %+v", a.Browser)
+		}
+		browsed(t, w, "after a no", "browser_navigate "+toShop)
+	})
+}
+
+// What was approved after dsh had gone is let through only when it is the same
+// button on the same site.
+func TestALateYesIsToThatButton(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		order := []string{"browser_navigate", toShop, "browser_click", `{"target":"e7"}`}
+		w.Dsh.Play(id, surfs(&got, order...))
+		w.Say(id, "下单")
+		a := w.Waits()
+		w.Dsh.Crash()
+		w.Sleep(5 * time.Second)
+		w.Browser.Calls()
+		w.Browser.Rename(shop, "e7", "Order ten")
+		w.Dsh.Play(id, surfs(&got, order...))
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(5 * time.Second)
+		if a := w.Waits(); a.Browser == nil || a.Browser.Words != "Order ten" {
+			t.Errorf("the card shows %+v", a.Browser)
+		}
+		browsed(t, w, "another button", "browser_navigate "+toShop)
+	})
+}
+
+// In a task a yes is good until the task is over, through every turn of it, and for
+// nothing the chat does.
+func TestASiteIsAskedAboutOnceInATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		buy := surfs(&got, "browser_navigate", toShop, "browser_type", typeTea)
+		k := w.StartTask(id, "买茶", func(turn *enginetest.Turn) { buy(turn); turn.Pause(time.Minute) }, buy)
+		a := w.Waits()
+		if a.TaskID != k.ID || a.Browser == nil || a.Browser.Act != engine.ActSite {
+			t.Fatalf("the card shows %+v", a)
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(time.Second)
+		if _, err := w.TellTask(ctx, k.ID, engine.Outgoing{Key: "more", Text: "再加一盒"}); err != nil {
+			t.Fatal(err)
+		}
+		w.Sleep(10 * time.Minute)
+		once := []string{"browser_navigate " + toShop, "browser_type " + typeTea}
+		browsed(t, w, "two turns of the task", append(once, once...)...)
+
+		w.Dsh.Play(id, buy)
+		w.Say(id, "你也买一盒")
+		if a := w.Waits(); a.TaskID != 0 || a.Browser == nil || a.Browser.Act != engine.ActSite {
+			t.Errorf("the chat asks %+v", a)
 		}
 	})
 }

@@ -54,6 +54,7 @@ type conversation struct {
 	waking   func()            // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number
+	sites    map[string]bool   // of a task, see agreedTo
 	stopping *stopping
 	quiet    bool // stopped, and the user has not spoken since
 	alone    bool // the last turn was not set off by the user, as on record

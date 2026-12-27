@@ -27,6 +27,9 @@ type Call struct {
 	// Page is what it is about when it is one of the browser, nil otherwise. With
 	// a Step nil means that the user has done it.
 	Page *Page
+	// Shot is a picture of the page, a JPEG, for the user only. Nil when there is
+	// none.
+	Shot []byte
 	// Seat is the same for every question about one call, nil when there is only
 	// one. Whoever asks keeps there what they found out about it.
 	Seat *Seat
@@ -44,6 +47,10 @@ type RelayConfig struct {
 	// Ask asks the user about a call and waits for the answer. The call is only
 	// made when it gives nil. The model reads any error.
 	Ask func(context.Context, Call) error
+	// Agreed says whether the user has said yes to an ActSite already, for what the
+	// whale is at. It is asked about nothing else, and does not ask the user.
+	// Without it they are asked each time.
+	Agreed func(context.Context, Call) bool
 	// Moved tells that Browser says something else of a whale now. Optional.
 	Moved func(whaleID int64)
 	// CallLimit is how long a call may take, 2 minutes when zero.

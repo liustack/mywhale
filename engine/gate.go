@@ -72,13 +72,24 @@ func viaConnector(tool string) bool {
 // askFirst asks the user about a call to a connector and waits for as long as
 // the answer takes. Only nil lets the call through.
 func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
+	return e.gate(ctx, k, false)
+}
+
+// agreedTo says whether the user has let the whale do things on the site already,
+// see conversation.agreedTo.
+func (e *Engine) agreedTo(ctx context.Context, k connector.Call) bool {
+	return e.gate(ctx, k, true) == nil
+}
+
+// gate is askFirst. Quietly, it only goes by what the user has said before.
+func (e *Engine) gate(ctx context.Context, k connector.Call, quietly bool) error {
 	askID, answer := e.gates.add()
 	defer e.gates.answer(askID, false)
 	w := ApprovalAsked{
 		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
 		Reason: k.Connector.Title, // see Ask.Connector
 	}
-	c, err := e.toGate(ctx, k, w)
+	c, err := e.toGate(ctx, k, w, quietly)
 	if err != nil {
 		return err
 	}
@@ -100,12 +111,12 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 	}
 }
 
-// toGate finds the conversation a call comes from and has it open the card.
-func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) (*conversation, error) {
+// toGate finds the conversation a call comes from and has it answer.
+func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, quietly bool) (*conversation, error) {
 	late, cancel := e.timeout(signalLag)
 	defer cancel()
 	for loose := false; ; {
-		c, again := e.knock(k, w, loose)
+		c, again := e.knock(k, w, loose, quietly)
 		switch {
 		case c != nil:
 			return c, nil
@@ -122,7 +133,7 @@ func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) 
 	}
 }
 
-func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conversation, again <-chan struct{}) {
+func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose, quietly bool) (c *conversation, again <-chan struct{}) {
 	e.sessions.passing.Lock()
 	defer e.sessions.passing.Unlock()
 	at, ok := placed{}, false
@@ -138,14 +149,14 @@ func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conver
 		}
 	}
 	w.CallID = at.call
-	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k) }) {
+	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k, quietly) }) {
 		return nil, nil // it has just been deleted, or the engine closes
 	}
 	return c, nil
 }
 
-// gateAsked opens the card for a call to a connector.
-func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call) {
+// gateAsked opens the card for a call to a connector, unless quietly.
+func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call, quietly bool) {
 	defer c.publish()
 	t := c.turn
 	if c.session == nil || c.session.SessionID != session || t == nil || c.stopping != nil {
@@ -156,12 +167,15 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 		c.decide(w.AskID, false)
 		return
 	}
-	t.gates = append(t.gates, w.AskID)
+	if quietly {
+		c.decide(w.AskID, k.Page != nil && k.Page.Act == ActSite && c.agreedTo(k.Page.Site))
+		return
+	}
 	args, detail := k.Args, k.Args
 	if p := k.Page; p != nil {
-		d := browserDetail{Browser: &BrowserAsk{Site: p.Site, Step: p.Step, What: p.What}, Args: args}
+		d := browserDetail{Browser: &BrowserAsk{Site: p.Site, Step: p.Step, What: p.What, Act: p.Act, Words: p.Words}, Args: args}
 		if p.Step != "" {
-			args, d.Args = nil, nil
+			d.Args = nil
 		}
 		var err error
 		if detail, err = json.Marshal(d); err != nil {
@@ -169,8 +183,13 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 			c.decide(w.AskID, false)
 			return
 		}
+		// A late yes is to this button on this site, not to a number on some page.
+		if args = detail; p.Step != "" {
+			args = nil
+		}
 	}
-	c.approvalAsked(t, w, args, detail)
+	t.gates = append(t.gates, w.AskID)
+	c.approvalAsked(t, w, args, detail, k.Shot)
 }
 
 // closeGates gives a no to every call the user has not answered. A stop does not

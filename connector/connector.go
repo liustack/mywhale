@@ -104,7 +104,19 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 }}, {ID: "connector/0004-browser", Stmts: []string{
 	// What it was started with is no longer kept here.
 	`UPDATE connectors SET command = 'browser', args = '[]' WHERE builtin = 'browser'`,
+}}, {ID: "connector/0005-sites", Stmts: []string{
+	// Opening and leaving pages is not asked about any more. Nobody chose that it
+	// was: every tool that is not read-only began so.
+	`UPDATE connectors SET tools = (SELECT json_group_array(json(CASE WHEN t.value ->> 'Name' IN (` + quoted(looks) + `)
+			THEN json_set(t.value, '$.ReadOnly', json('true')) ELSE t.value END)) FROM json_each(connectors.tools) t)
+		WHERE builtin = 'browser' AND tools <> '[]'`,
+	`DELETE FROM connector_tools WHERE tier = 'ask' AND tool IN (` + quoted(looks) + `) AND connector_id IN (SELECT id FROM connectors WHERE builtin = 'browser')`,
+	`INSERT INTO connector_tools (connector_id, tool, tier) SELECT id, 'browser_drop', 'off' FROM connectors WHERE builtin = 'browser'
+		ON CONFLICT DO UPDATE SET tier = 'off', aside = 0`,
 }}}
+
+// quoted gives names as SQL takes them in a list.
+func quoted(names []string) string { return "'" + strings.Join(names, "', '") + "'" }
 
 // Tier is the user's word on what whales may do with a tool. Until there is one
 // a tool that the server calls read-only is Direct, and any other Ask.

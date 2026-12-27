@@ -38,8 +38,8 @@ type questions struct {
 }
 
 // approvalAsked opens a card. args are those of the action, nil when they cannot
-// be known, and detail is what the card is to show.
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json.RawMessage) {
+// be known, detail is what the card is to show, and shot a picture for it or nil.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json.RawMessage, shot []byte) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
@@ -64,9 +64,13 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json
 		if k := t.calls[w.CallID]; k != nil {
 			k.agreed = true
 		}
+		c.agree(r)
 		c.notice(Notice{Kind: NoticePreApproved, Asks: []int64{r.ID}, Detail: (&call{tool: w.Tool, args: n.Args}).String()}, "")
 		c.decide(w.AskID, true)
 		return
+	}
+	if shot != nil {
+		c.e.shots.Store(r.ID, shot)
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
 	c.asks[r.ID] = &ask{message: id, askID: w.AskID, callID: w.CallID}
@@ -171,6 +175,7 @@ func (c *conversation) settle(id int64) {
 	a := c.asks[id]
 	delete(c.asks, id)
 	c.e.cards.Delete(id)
+	c.e.shots.Delete(id)
 	if a.message != 0 {
 		c.changed(a.message)
 	}
@@ -286,6 +291,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		if k := c.turn.calls[a.callID]; k != nil {
 			k.agreed, k.begun = true, e.now()
 		}
+		c.agree(r)
 		c.decide(a.askID, true)
 		return nil
 	})

@@ -15,6 +15,8 @@ import (
 type (
 	// BrowserStep is why the user has to do something in the browser themselves.
 	BrowserStep = connector.Step
+	// BrowserAct is what the user is asked to agree to there.
+	BrowserAct = connector.Act
 	// BrowserState is how the browser of a whale stands.
 	BrowserState = connector.BrowserState
 )
@@ -27,6 +29,14 @@ const (
 	StepOther   = connector.StepOther
 	// StepTaken: the user took the browser unasked, and the whale waits to go on.
 	StepTaken = connector.StepTaken
+
+	ActSite    = connector.ActSite
+	ActClick   = connector.ActClick
+	ActSend    = connector.ActSend
+	ActKey     = connector.ActKey
+	ActDialog  = connector.ActDialog
+	ActUnknown = connector.ActUnknown
+	ActTool    = connector.ActTool
 )
 
 // BrowserAsk is what a card about the browser is about. All of it was read from
@@ -37,6 +47,10 @@ type BrowserAsk struct {
 	// they have, and Deny that they will not.
 	Step BrowserStep `json:",omitempty"`
 	What string      `json:",omitempty"` // of a StepOther, in the words of the whale
+	// Act is what Approve lets it do, when there is no Step, and Words what the
+	// button says, or what is to be written.
+	Act   BrowserAct `json:",omitempty"`
+	Words string     `json:",omitempty"`
 }
 
 // browserDetail is what is kept with a card about the browser. Args are missing
@@ -60,6 +74,42 @@ func argsOf(r approval.Request) json.RawMessage {
 		return d.Args
 	}
 	return r.Detail
+}
+
+// BrowserPicture is what the page of a pending card about the browser looked like
+// when it was asked about, a JPEG. It is nil when there is none, as while the page
+// has put up a box, and it is nowhere but in memory.
+func (e *Engine) BrowserPicture(askID int64) []byte {
+	shot, _ := e.shots.Load(askID)
+	b, _ := shot.([]byte)
+	return b
+}
+
+// agreedTo says whether the user has let the whale do things on a site already. In
+// the chat that is good for one turn, in a task until it is over.
+func (c *conversation) agreedTo(site string) bool {
+	if c.work != nil {
+		return c.sites[site]
+	}
+	return c.turn != nil && c.turn.sites[site]
+}
+
+func (c *conversation) agree(r approval.Request) {
+	d, ok := browserAsk(r)
+	if !ok || d.Browser.Act != ActSite {
+		return
+	}
+	in := &c.sites
+	if c.work == nil {
+		if c.turn == nil {
+			return // over, and the yes with it
+		}
+		in = &c.turn.sites
+	}
+	if *in == nil {
+		*in = map[string]bool{}
+	}
+	(*in)[d.Browser.Site] = true
 }
 
 // ErrNoBrowser is for a whale that has no page open.

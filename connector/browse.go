@@ -24,6 +24,9 @@ type Browser interface {
 	// it that a snapshot gave these numbers. It must not go by what scripts of the
 	// page say.
 	Read(ctx context.Context, s *mcp.ClientSession, whaleID int64, refs []string) (Reading, error)
+	// Picture is what the user would see of the page a server has open, as a JPEG,
+	// once the first of these controls has been scrolled to.
+	Picture(ctx context.Context, s *mcp.ClientSession, whaleID int64, refs []string) ([]byte, error)
 	// Show brings the window with the page of a whale to the front.
 	Show(ctx context.Context, whaleID int64) error
 	// Take gives the pages of a whale to the user: nothing is connected to them
@@ -91,6 +94,10 @@ type Page struct {
 	Step Step
 	// What is what the whale says about a StepOther.
 	What string
+	// Act is what the user is to agree to, when there is no Step.
+	Act Act
+	// Words are what the control says, or what is to be written or answered.
+	Words string
 }
 
 // HandOver is the tool a whale stops with when only the user can go on. The Relay
@@ -377,11 +384,41 @@ func (r *Relay) browse(ctx context.Context, to route, c Connector, p *mcp.CallTo
 			}
 			return r.lookAgain(ctx, to, b)
 		}
-		if err := r.cfg.Ask(ctx, k); err != nil {
-			return nil, err
+		if need.Act != ActSite || r.cfg.Agreed == nil || !r.cfg.Agreed(ctx, k) {
+			k.Shot = r.picture(ctx, to, b, k)
+			if err := r.cfg.Ask(ctx, k); err != nil {
+				return nil, err
+			}
 		}
 		said = need
 	}
+}
+
+// picture is of the page for the card, nil when there can be none, as while the
+// page has put up a box. What the box says is on the card.
+func (r *Relay) picture(ctx context.Context, to route, b *lap, k Call) []byte {
+	about, err := refs(k.Args)
+	if err != nil {
+		return nil
+	}
+	select {
+	case b.one <- struct{}{}:
+		defer func() { <-b.one }()
+	case <-ctx.Done():
+		return nil
+	}
+	b.mu.Lock()
+	held := b.hold != nil
+	b.mu.Unlock()
+	if held {
+		return nil
+	}
+	_, l, err := r.reach(ctx, to)
+	if err != nil {
+		return nil
+	}
+	shot, _ := r.cfg.Store.cfg.Browser.Picture(ctx, l.session, k.WhaleID, about)
+	return shot
 }
 
 func orNotNow(ctx context.Context, err error) error {
@@ -410,7 +447,11 @@ func (r *Relay) waitForUser(ctx context.Context, b *lap, k Call) (had bool, err 
 
 // refuses are the calls that are never made, whatever the user has set.
 func refuses(tool string, args json.RawMessage) error {
-	if tool != "browser_network_request" {
+	switch tool {
+	case "browser_navigate", "browser_tabs":
+		return leads(Call{Tool: tool, Args: args})
+	case "browser_network_request":
+	default:
 		return nil
 	}
 	var a struct{ Part string }
@@ -472,8 +513,10 @@ func (r *Relay) attempt(ctx context.Context, to route, b *lap, k Call, said *Pag
 	if held {
 		return nil, nil, errLookAgain // the user has taken it this very moment
 	}
-	if need, err = r.weigh(ctx, l, *t, k, said, stale); need != nil || err != nil {
-		return nil, need, err
+	if need, err = r.weigh(ctx, l, *t, k, said, stale); err != nil {
+		return nil, nil, err
+	} else if need != nil {
+		return nil, need, nil
 	}
 	if res, err = r.make(ctx, l, k); err != nil {
 		return nil, nil, err
@@ -499,12 +542,14 @@ func (r *Relay) attempt(ctx context.Context, to route, b *lap, k Call, said *Pag
 
 // weigh decides about a call by the page it is for.
 func (r *Relay) weigh(ctx context.Context, l *line, t Tool, k Call, said *Page, stale bool) (*Page, error) {
-	fill, writes := slices.Contains(fills, k.Tool), toFile(k)
-	if stale && !t.ReadOnly && k.Tool != "browser_navigate" {
+	if stale && !t.ReadOnly {
 		return nil, errLookAgain
 	}
-	at := r.Browser(k.WhaleID).Site
-	if fill || writes {
+	var need *Page
+	writes := toFile(k)
+	if t.ReadOnly && !writes {
+		need = &Page{Site: r.Browser(k.WhaleID).Site, Act: ActTool}
+	} else {
 		about, err := refs(k.Args)
 		if err != nil {
 			return nil, err
@@ -513,26 +558,33 @@ func (r *Relay) weigh(ctx context.Context, l *line, t Tool, k Call, said *Page, 
 		if err != nil {
 			return nil, errUnread
 		}
+		if now.URL == "" { // a box is in the way
+			now.URL = "https://" + r.Browser(k.WhaleID).Site
+		}
 		if writes {
-			return nil, now.mayWrite(k)
-		}
-		if now.Focus != nil && len(about) == 0 {
-			now.Controls = append(now.Controls, *now.Focus)
-		}
-		for _, x := range now.Controls {
-			if x.Tag == "" {
-				return nil, errUnread
+			if err := now.mayWrite(k); err != nil {
+				return nil, err
 			}
-			if step, yes := secretStep(x.Attrs); yes {
-				return &Page{Site: at, Step: step}, nil
+			need = &Page{Site: site(now.URL), Act: ActUnknown}
+		} else {
+			if slices.Contains(fills, k.Tool) {
+				into := now.Controls
+				if now.Focus != nil && len(about) == 0 {
+					into = append(into, *now.Focus)
+				}
+				for _, x := range into {
+					if step, yes := secretStep(x.Attrs); yes {
+						return &Page{Site: now.where(x), Step: step}, nil
+					}
+				}
 			}
+			need = now.asks(k, len(about))
 		}
 	}
-	need := Page{Site: at}
-	if t.ReadOnly || t.Tier == Direct || said != nil && *said == need {
+	if need == nil || t.Tier == Direct || said != nil && *said == *need {
 		return nil, nil
 	}
-	return &need, nil
+	return need, nil
 }
 
 // toFile says whether a call that only looks leaves a file with what it saw.

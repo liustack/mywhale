@@ -531,7 +531,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 - **没答就不做。** 拒绝、叫停、回合结束、dsh 没了、应用退出都不发出。批准后再查一遍档位。没人看着时卡片在「待处理」一直等。整理回合里要问的一律退回。
 - 外部工具的返回算外面来的内容。
 
-**浏览器**是内置连接器，跑在 `connector/chrome` 上。Playwright 的两个包嵌在程序里，版本固定，头一次用到时解到 `connectors/browser/playwright/`，每次开应用重解一遍，不联网。跑它的 Node.js 要 20 以上，先在 PATH 里找，再用 DeepSeek Harness 桌面版自带的。浏览器先找 Google Chrome，没有就用 Microsoft Edge。这几个程序只拿到 `HOME`、`PATH` 这几样环境变量。三个工具默认关：运行任意代码、在页面里执行脚本、传文件。
+**浏览器**是内置连接器，跑在 `connector/chrome` 上。Playwright 的两个包嵌在程序里，版本固定，头一次用到时解到 `connectors/browser/playwright/`，每次开应用重解一遍，不联网。跑它的 Node.js 要 20 以上，先在 PATH 里找，再用 DeepSeek Harness 桌面版自带的。浏览器先找 Google Chrome，没有就用 Microsoft Edge。这几个程序只拿到 `HOME`、`PATH` 这几样环境变量。四个工具默认关：运行任意代码、在页面里执行脚本、传文件、把文件拖进网页。
 
 所有鲸鱼共用一个窗口、一份资料，一头一个标签页，它开的页面再打开的也算它的。
 
@@ -553,12 +553,16 @@ flowchart LR
 
 浏览器的每次调用都经 `Relay.browse`（`connector/browse.go`），它自己读一遍页面再决定，不听鲸鱼怎么说：
 
+- **按网站问。** 打开、看、翻、截图、退回不问（`looks`）。别的按控件是哪一种分（`connector/rules.go`）：填字、选一项、点链接归网站那一档，一个网站问一次。点按钮、按回车、回答弹框每次问。认不出的控件、认不出的工具每次问。嵌在网页里的别家页面算另一个网站。只开 http 和 https 的地址。用户把某个工具定成直接用的，不再问，密码框除外。
+- **网站答应过管多久。** 对话里管这一回合，任务里管到任务做完，记在引擎的内存里（`conversation.agreedTo`），重启以后重新问。`Relay` 先问 `Agreed`，答应过就不截图也不开卡片。
+- **答应的是那一颗。** 批准以后 `Relay` 再读一遍页面，按钮上的字或者网站变了就重新问。dsh 断开以后才批准的，也要对得上网站和字才放行。
+- **卡片上的图**只在内存里（`Engine.BrowserPicture`），卡片定了就丢，不进数据库也不给鲸鱼。截之前先翻到那颗按钮。网页弹着框时截不了，卡片写框里的话。
 - **要你自己做的一步。** 往密码、验证码、卡号框里填，哪一档都不转发，改成一张「请你来」的卡片。鲸鱼碰到登录、验证码、通行密钥、付款，也可以自己用 `browser_hand_over` 停下来，这个工具是 `Relay` 加的，不是 Playwright 的。
 - **接手。** 浏览器在用户手上时，`Relay` 一次调用都不转发，看页面和截图也不行。交还以后，鲸鱼先重新看一遍页面才能动手。它的网页都关了，接手跟着结束。dsh 重启不影响。
 - **填了什么不外传。** 用户填进密码、验证码、卡号框的字，从转给鲸鱼的文字里抹掉。页面上露着这种字时不截图，也不写成文件。读网络请求只给返回的正文，请求头里有登录信息。
-- **读页面**用 `connector/read.js`，跑在 Playwright 自己的隔离环境里，页面上的脚本改不了它的结果。读不出来就不调用。
+- **读页面**用 `connector/chrome/read.js`，跑在 Playwright 自己的隔离环境里，页面上的脚本改不了它的结果。读不出来就不调用。
 
-引擎把卡片存进 `approval`，只存网站和是哪一步，不存鲸鱼原来想填的参数（`engine/browser.go`）。
+引擎把卡片存进 `approval`。要你自己做的只存网站和是哪一步，不存鲸鱼原来想填的参数（`engine/browser.go`）。
 
 ## 操作电脑
 
@@ -720,7 +724,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
-| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
+| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |
