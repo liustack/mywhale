@@ -526,7 +526,7 @@ var (
 	PaperLift = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
 	// PaperEdge 是浅色里纸和图片的一道发丝边，白纸、白底的图放在白底上才不会化开。深色里没有。
 	PaperEdge = s.LightDark(s.RGBA(0, 0, 0, 0.07), s.Transparent)
-	// Tile 是缩略图那一格的底，图按原形状放进去时垫在下面，和访达的图标视图一样浅。
+	// Tile 是缩略图那一格还没有画面、或只有访达的图标时垫的底，和访达的图标视图一样浅。
 	Tile = ink(0.04, 0.06)
 )
 

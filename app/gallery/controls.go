@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
-	"github.com/liustack/mywhale/app/trial"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -157,18 +156,17 @@ func (sit *sitting) cell(look looks, i int) {
 }
 
 // thumbTile is the square of a file in the column: every one the same size, so
-// that the names under them lie on one line. As Photos has it (甲), the
-// picture fills the square and is cut to it, a document from the top of its
-// first page. With trial.ThumbsFit (乙), as Finder has it, the picture keeps
-// its shape inside the square, on a light ground. In light mode a faint edge
-// keeps white paper and white pictures apart from the white column.
+// that the names under them lie on one line. As Photos has it, the picture
+// fills the square and is cut to it, a document from the top of its first
+// page. In light mode a faint edge keeps white paper and white pictures apart
+// from the white column.
 func (sit *sitting) thumbTile(i int) {
 	box := s.Of(s.Size(theme.GalleryThumb), s.Shrink(0), s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
 	top := sit.kinds[i].Paper || sit.kinds[i].Sheet
 	pic := sit.thumbOf(i)
 	ui.Box().PassThrough(true).AccessHidden(true).Style(box, s.Dynamic(func() s.Attr {
 		p := pic.Get()
-		if trial.ThumbsFit || p.pic == nil || p.icon {
+		if p.pic == nil || p.icon {
 			return s.Background(theme.Tile)
 		}
 		return s.Of(s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge))
@@ -178,9 +176,6 @@ func (sit *sitting) thumbTile(i int) {
 			case p.pic == nil:
 			case p.icon:
 				ui.Image(p.pic).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.SM))
-			case trial.ThumbsFit:
-				w, h := within(p.pic, theme.GalleryThumb-2*theme.SM)
-				ui.Image(p.pic).Fit(ui.Cover).Style(s.Width(w), s.Height(h), s.Shrink(0), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge))
 			case top:
 				ui.Image(p.pic).Fit(ui.Cover).ObjectPosition(0.5, 0).Style(s.Width(s.Fill), s.Height(s.Fill))
 			default:
@@ -188,19 +183,6 @@ func (sit *sitting) thumbTile(i int) {
 			}
 		})
 	})
-}
-
-// within is how large a picture shows whole in a square of side, keeping its
-// shape.
-func within(b *ui.Bitmap, side float32) (w, h float32) {
-	pw, ph := b.Size()
-	if pw <= 0 || ph <= 0 {
-		return side, side
-	}
-	if pw >= ph {
-		return side, side * float32(ph) / float32(pw)
-	}
-	return side * float32(pw) / float32(ph), side
 }
 
 // squared is what a thumbnail shows of its file, nil until it comes: a
