@@ -3210,28 +3210,6 @@
       }
     }
   },
-  "stepForward": "Forward to another whale",
-  "@stepForward": {
-    "description": "What the user said, to the whale it belongs to."
-  },
-  "stepForwardNow": "Forwarding {what}",
-  "@stepForwardNow": {
-    "description": "what is the whale or what the user said.",
-    "placeholders": {
-      "what": {
-        "type": "String"
-      }
-    }
-  },
-  "stepForwardDid": "{count, plural, one {Forwarded once} other {Forwarded # times}}",
-  "@stepForwardDid": {
-    "description": "Sums up.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "stepPropose": "Suggest a new whale",
   "@stepPropose": {
     "description": "A new whale."
@@ -3819,22 +3797,29 @@
       }
     }
   },
-  "forwardTo": "Forwarded to",
+  "forwardTo": "Forwarded to {name}",
   "@forwardTo": {
-    "description": "Before the name of the whale that what the user said went to."
+    "description": "Under the whale's reply, a line to the chat of the whale that what the user said went to. The avatar goes in front of name, which is also what VoiceOver reads.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "forwardFrom": "forwarded this",
+  "forwardFrom": "Forwarded from {name}",
   "@forwardFrom": {
-    "description": "After the name of the whale where the user said it, in the chat of the whale it went to."
+    "description": "In the chat of the whale it went to, a line to the chat where the user said it. The avatar goes in front of name. The user's words follow as their own message.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "forwardLabel": "{from} forwarded to {to}: {text}",
-  "@forwardLabel": {
+  "forwardFromLabel": "Forwarded from {from}: {text}",
+  "@forwardFromLabel": {
     "description": "VoiceOver reads this. text is what the user said.",
     "placeholders": {
       "from": {
-        "type": "String"
-      },
-      "to": {
         "type": "String"
       },
       "text": {

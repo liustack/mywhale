@@ -256,7 +256,7 @@ func TestWindowHandover(t *testing.T) {
 	})
 }
 
-// 转过去以后界面不自己跳，点那一行才去那头，那头也有一行点回来。
+// 转发以后界面不自己跳，点那一行才去那头。那头一行从哪转发来，底下是你的原话，点它回来。
 func TestWindowForward(t *testing.T) {
 	window(t, func(d *desk) {
 		one := d.main()
@@ -264,22 +264,22 @@ func TestWindowForward(t *testing.T) {
 		d.back()
 		d.Dsh.Play(one, func(t *enginetest.Turn) {
 			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "房租交了 3200", "forward": true})
-			t.Say("转给每月对账了")
+			t.Say("这是「每月对账」那边的事，我把这句转发过去了")
 		})
 		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("记进三月的账了") })
 		d.say("房租交了 3200")
 		d.pass(5 * time.Minute)
-		d.shows("转过去")
-		d.shows("转给每月对账了")
+		d.shows("已转发到")
 		d.shows("跟小鲸说")
-		d.hides("转过来：")
-		d.press("小鲸转过去给每月对账：房租交了 3200")
+		d.hides("转发来")
+		d.press("已转发到 每月对账")
 		d.pass(time.Second)
-		d.shows("转过来：")
+		d.shows("转发来")
 		d.shows("记进三月的账了")
-		d.press("小鲸转过去给每月对账：房租交了 3200")
+		d.press("从小鲸转发来：房租交了 3200")
 		d.pass(time.Second)
 		d.shows("跟小鲸说")
+		d.shows("已转发到")
 	})
 }
 

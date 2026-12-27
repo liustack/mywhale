@@ -198,7 +198,7 @@ func line(e chat.Entry) string {
 			return fmt.Sprintf("回话 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What+h.Reason)
 		}
 		if h.Forward {
-			return fmt.Sprintf("转过去 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What)
+			return fmt.Sprintf("转发 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What)
 		}
 		return fmt.Sprintf("交接 %s→%s %s: %s", h.FromName, h.ToName, h.Status, h.What)
 	case chat.File:

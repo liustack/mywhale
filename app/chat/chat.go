@@ -73,7 +73,7 @@ type Handover struct {
 	What             string // 要它做什么，或者它回的话
 	// Back 是回话：From 是干活的那头，To 是当初请求的那头。
 	Back bool
-	// Forward 是转过去：What 是你在 From 那里说的原话，回答在 To 那头，不回来。
+	// Forward 是转发：What 是你在 From 那里说的原话，回答在 To 那头，不回来。
 	Forward bool
 	Status  HandoverStatus
 	Reason  string // 没回成是为什么

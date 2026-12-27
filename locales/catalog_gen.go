@@ -9531,54 +9531,6 @@ func (msgs Messages) StepAskWhaleDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepAskWhaleDid", map[string]any{"count": count})
 }
 
-// StepForward says "Forward to another whale"
-// in the language the app shows.
-//
-// What the user said, to the whale it belongs to.
-func StepForward() string {
-	return Catalog.Say("stepForward", nil)
-}
-
-// StepForward says "Forward to another whale"
-// in the language of msgs.
-//
-// What the user said, to the whale it belongs to.
-func (msgs Messages) StepForward() string {
-	return Catalog.Format(msgs.locale, "stepForward", nil)
-}
-
-// StepForwardNow says "Forwarding {what}"
-// in the language the app shows.
-//
-// what is the whale or what the user said.
-func StepForwardNow(what string) string {
-	return Catalog.Say("stepForwardNow", map[string]any{"what": what})
-}
-
-// StepForwardNow says "Forwarding {what}"
-// in the language of msgs.
-//
-// what is the whale or what the user said.
-func (msgs Messages) StepForwardNow(what string) string {
-	return Catalog.Format(msgs.locale, "stepForwardNow", map[string]any{"what": what})
-}
-
-// StepForwardDid says "{count, plural, one {Forwarded once} other {Forwarded # times}}"
-// in the language the app shows.
-//
-// Sums up.
-func StepForwardDid(count int) string {
-	return Catalog.Say("stepForwardDid", map[string]any{"count": count})
-}
-
-// StepForwardDid says "{count, plural, one {Forwarded once} other {Forwarded # times}}"
-// in the language of msgs.
-//
-// Sums up.
-func (msgs Messages) StepForwardDid(count int) string {
-	return Catalog.Format(msgs.locale, "stepForwardDid", map[string]any{"count": count})
-}
-
 // StepPropose says "Suggest a new whale"
 // in the language the app shows.
 //
@@ -10907,54 +10859,60 @@ func (msgs Messages) HandoffNoReply(reason string) string {
 	return Catalog.Format(msgs.locale, "handoffNoReply", map[string]any{"reason": reason})
 }
 
-// ForwardTo says "Forwarded to"
+// ForwardTo says "Forwarded to {name}"
 // in the language the app shows.
 //
-// Before the name of the whale that what the user said went to.
-func ForwardTo() string {
-	return Catalog.Say("forwardTo", nil)
+// Under the whale's reply, a line to the chat of the whale that what the
+// user said went to. The avatar goes in front of name, which is also what
+// VoiceOver reads.
+func ForwardTo(name string) string {
+	return Catalog.Say("forwardTo", map[string]any{"name": name})
 }
 
-// ForwardTo says "Forwarded to"
+// ForwardTo says "Forwarded to {name}"
 // in the language of msgs.
 //
-// Before the name of the whale that what the user said went to.
-func (msgs Messages) ForwardTo() string {
-	return Catalog.Format(msgs.locale, "forwardTo", nil)
+// Under the whale's reply, a line to the chat of the whale that what the
+// user said went to. The avatar goes in front of name, which is also what
+// VoiceOver reads.
+func (msgs Messages) ForwardTo(name string) string {
+	return Catalog.Format(msgs.locale, "forwardTo", map[string]any{"name": name})
 }
 
-// ForwardFrom says "forwarded this"
+// ForwardFrom says "Forwarded from {name}"
 // in the language the app shows.
 //
-// After the name of the whale where the user said it, in the chat of the
-// whale it went to.
-func ForwardFrom() string {
-	return Catalog.Say("forwardFrom", nil)
+// In the chat of the whale it went to, a line to the chat where the user
+// said it. The avatar goes in front of name. The user's words follow as
+// their own message.
+func ForwardFrom(name string) string {
+	return Catalog.Say("forwardFrom", map[string]any{"name": name})
 }
 
-// ForwardFrom says "forwarded this"
+// ForwardFrom says "Forwarded from {name}"
 // in the language of msgs.
 //
-// After the name of the whale where the user said it, in the chat of the
-// whale it went to.
-func (msgs Messages) ForwardFrom() string {
-	return Catalog.Format(msgs.locale, "forwardFrom", nil)
+// In the chat of the whale it went to, a line to the chat where the user
+// said it. The avatar goes in front of name. The user's words follow as
+// their own message.
+func (msgs Messages) ForwardFrom(name string) string {
+	return Catalog.Format(msgs.locale, "forwardFrom", map[string]any{"name": name})
 }
 
-// ForwardLabel says "{from} forwarded to {to}: {text}"
+// ForwardFromLabel says "Forwarded from {from}: {text}"
 // in the language the app shows.
 //
 // VoiceOver reads this. text is what the user said.
-func ForwardLabel(from string, to string, text string) string {
-	return Catalog.Say("forwardLabel", map[string]any{"from": from, "to": to, "text": text})
+func ForwardFromLabel(from string, text string) string {
+	return Catalog.Say("forwardFromLabel", map[string]any{"from": from, "text": text})
 }
 
-// ForwardLabel says "{from} forwarded to {to}: {text}"
+// ForwardFromLabel says "Forwarded from {from}: {text}"
 // in the language of msgs.
 //
 // VoiceOver reads this. text is what the user said.
-func (msgs Messages) ForwardLabel(from string, to string, text string) string {
-	return Catalog.Format(msgs.locale, "forwardLabel", map[string]any{"from": from, "to": to, "text": text})
+func (msgs Messages) ForwardFromLabel(from string, text string) string {
+	return Catalog.Format(msgs.locale, "forwardFromLabel", map[string]any{"from": from, "text": text})
 }
 
 // ApprovalLabel says "Waiting for approval: {what}"

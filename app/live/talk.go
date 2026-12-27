@@ -276,8 +276,8 @@ func (t *talk) project() []chat.Entry {
 			if m.Tool.Tool == askTool {
 				continue // 提问自己有一张卡片
 			}
-			if toolname.Loads(m.Tool.Tool) {
-				run = was // 载入工具是鲸鱼自己的准备，前后的动作照样连成一条
+			if toolname.Loads(m.Tool.Tool) || forwards(m.Tool.Tool, m.Tool.Args) {
+				run = was // 载入工具是鲸鱼自己的准备，转发自己有一行，前后的动作照样连成一条
 				continue
 			}
 			run = true
