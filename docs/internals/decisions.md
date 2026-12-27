@@ -34,11 +34,12 @@ read_when:
 
 **重议。** 用户改主意。
 
-### slogan 和叙事：goal driven personal agent
+### slogan 和叙事：goal-driven personal agent
 
 **定（2026-12-26，用户定）。**
 
-- slogan 是 goal driven personal agent，对外介绍和文档都围着它写。README 第一屏照这句写，中文版也用英文原文。这件事不过需求门。
+- slogan 是 goal-driven personal agent，对外介绍和文档都围着它写。README 第一屏照这句写，中文版也用英文原文。这件事不过需求门。
+- 写法（2026-12-27 用户定）：一律带连字符 goal-driven。banner、og 卡、GitHub About 这种贴着 logo 的地方写「Goal-driven personal agent」，不带冠词和句号，像一个标签。成句的地方写「a goal-driven personal agent」。
 - 鲸鱼是「目标」的样子：目标在底下，鲸鱼在台前，左栏列的还是鲸鱼。
 - 目标不是 KPI、OKR，不配进度条和打卡。用户不用「设目标」，跟鲸鱼说话，它记下来。
 - 新建入口叫「新建目标」（New Goal，2026-12-26 用户定）。点开是一张空白页，问「心里在想什么事？」，说一句话就有了鲸鱼，不填表。

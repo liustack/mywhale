@@ -12,7 +12,7 @@ read_when:
 
 # Philosophy {#philosophy}
 
-MyWhale is a goal driven personal agent for your Mac. Something is on your mind: ship 1.4 this Friday, go to Tokyo at the end of March, get the books to balance every month, make sure your dad doesn't miss his checkup. You hand it to a whale, and you stop carrying it. The whale remembers the whole story, does the work when it's due, shows proof when it's done, and tells you when it's stuck.
+MyWhale is a goal-driven personal agent for your Mac. Something is on your mind: ship 1.4 this Friday, go to Tokyo at the end of March, get the books to balance every month, make sure your dad doesn't miss his checkup. You hand it to a whale, and you stop carrying it. The whale remembers the whole story, does the work when it's due, shows proof when it's done, and tells you when it's stuck.
 
 Each idea below says what MyWhale does, why, and what you get. The last section lists what MyWhale leaves out on purpose.
 

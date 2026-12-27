@@ -3,7 +3,7 @@ summary: 'MyWhale 为什么是这样：一个目标一头鲸鱼，做成要有�
 description: '弄懂 MyWhale 背后的几条想法，就知道什么事交给哪头鲸鱼、能等来什么，也明白为什么没有新建对话和群聊。'
 audience: user
 order: 2
-translatedFrom: c196fc7e0547
+translatedFrom: 27c7cc98fae8
 read_when:
   - 刚开始用 MyWhale，想知道它为什么这样工作
   - 拿不准一件事该新建目标、开任务，还是当场问一句
@@ -13,7 +13,7 @@ read_when:
 
 # 设计理念 {#philosophy}
 
-MyWhale 是装在 Mac 上的 goal driven personal agent。你心里挂着一件事：这周五发 1.4，三月底去东京，每个月的账要对上，爸的复查别漏。你把它交给一头鲸鱼，就可以不用再挂着了。鲸鱼记着全部经过，到点就去做，做成了拿得出证据，卡住了会来告诉你。
+MyWhale 是装在 Mac 上的 goal-driven personal agent。你心里挂着一件事：这周五发 1.4，三月底去东京，每个月的账要对上，爸的复查别漏。你把它交给一头鲸鱼，就可以不用再挂着了。鲸鱼记着全部经过，到点就去做，做成了拿得出证据，卡住了会来告诉你。
 
 下面每一条讲 MyWhale 怎么做、为什么，以及你能得到什么。最后一节列出 MyWhale 有意不做的东西。
 
