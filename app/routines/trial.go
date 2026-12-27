@@ -35,7 +35,7 @@ func (d *Desk) trial(now func() Routine) {
 				kit.Still(theme.Row, func() { said(locales.RoutineTrialAbout()) })
 				kit.Foot(func() { d.tryButton(locales.RoutineTry(), id) })
 			case x.Status == Running:
-				kit.Still(theme.RowTall, func() {
+				kit.Still(theme.Row, func() {
 					kit.Busy(theme.SpinSmall)
 					ui.Text(locales.RoutineTrying).Style(theme.Body, s.Grow(1), s.MinWidth(0))
 				}).Role(ui.RoleStatus)
