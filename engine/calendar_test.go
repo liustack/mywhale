@@ -168,6 +168,48 @@ func TestTheCalendarIsNotChangedFromANotification(t *testing.T) {
 	})
 }
 
+// A trial run reads the calendar and changes nothing in it, whatever the user lets
+// the whale do. What it would have changed is told by what is there.
+func TestATrialLeavesTheCalendarAlone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		calendarOn(w)
+		w.Must(w.SetConnectorTool(ctx, events(w).Connector, "create_event", engine.ToolDirect))
+		e := w.Diary.Add(calendar.Events, calendar.Entry{Title: "周会", Start: "2026-12-29T10:00", End: "2026-12-29T11:00"})
+		r := makeRoutine(w, id, daily("排日程"))
+		w.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+			for _, call := range []struct{ tool, args, want string }{
+				{"list_events", "{}", "周会"},
+				{"create_event", `{"title":"午饭","start":"2026-12-29T12:00"}`, "Not done"},
+				{"delete_event", `{"id":"` + e.ID + `"}`, "Not done"},
+				{"delete_event", `{"id":"no such"}`, "Not found"},
+			} {
+				if answer, _ := t.Theirs("mac-calendar", call.tool, call.args); !strings.Contains(answer, call.want) {
+					w.T.Errorf("%s answers %q", call.tool, answer)
+				}
+			}
+			t.Say("以后每天排好日程")
+		})
+		try(w, r.ID)
+		if all := w.Diary.Entries(calendar.Events); len(all) != 1 || all[0].Title != "周会" {
+			t.Errorf("in the calendar: %+v", all)
+		}
+		if n := cardsOpen(w); n != 0 {
+			t.Errorf("the user is asked %d times", n)
+		}
+		x := tried(w, r.ID)
+		if len(x.Held) != 2 || x.Held[0].Asks || !x.Held[1].Asks {
+			t.Fatalf("held: %+v", x.Held)
+		}
+		if c := x.Held[0].Change; c == nil || c.Do != calendar.Create || *c.Set.Title != "午饭" {
+			t.Errorf("the new one: %+v", c)
+		}
+		if c := x.Held[1].Change; c == nil || c.Do != calendar.Delete || c.Was.Title != "周会" {
+			t.Errorf("the one to go: %+v", c)
+		}
+	}, newSystem)
+}
+
 func cardsOpen(w *enginetest.World) int {
 	w.T.Helper()
 	w.Settle()

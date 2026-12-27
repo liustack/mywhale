@@ -140,16 +140,24 @@ func sign(r Request) string {
 
 // fact 是要改的一项：图标说是哪一项，字是它的样子。从什么改成什么写在同一句里，备注这样的长句子整段写出来，不截断：你点头的就是这些。
 func fact(f Fact) {
-	words, said := f.Now, f.Now
+	words := f.Now
 	if f.Changes {
-		was, now := cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone())
-		words, said = locales.FactBecomes(was, now), locales.FactBecomesSaid(f.Name, was, now)
-	} else if f.Name != "" {
-		said = locales.FactIs(f.Name, f.Now)
+		words = locales.FactBecomes(cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone()))
 	}
 	kit.Entry(theme.Row, func() { kit.Icon(f.Icon, theme.IconNote, theme.Secondary) }, func() {
-		ui.Text(words).Style(theme.Body, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0)).Label(said).Selectable()
+		ui.Text(words).Style(theme.Body, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0)).Label(f.Said()).Selectable()
 	})
+}
+
+// Said 是没有图标的地方怎么说这一项。
+func (f Fact) Said() string {
+	switch {
+	case f.Changes:
+		return locales.FactBecomesSaid(f.Name, cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone()))
+	case f.Name != "":
+		return locales.FactIs(f.Name, f.Now)
+	}
+	return f.Now
 }
 
 // picture 是网页现在的样子，整张都看得到。

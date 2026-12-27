@@ -89,7 +89,7 @@ func TestTheStepsOfATrial(t *testing.T) {
 	if err := e.s.DoTrial(e.ctx, x.ID, 12); err != nil {
 		t.Fatal(err)
 	}
-	other := routine.Step{Tool: "would_do", Args: `{}`}
+	other := routine.Step{Tool: "would_do", Args: `{}`, About: `{"what":1}`}
 	for _, s := range []routine.Step{step, other} {
 		if err := e.s.Hold(e.ctx, 1, s); err != nil {
 			t.Fatal(err)

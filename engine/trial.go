@@ -68,6 +68,10 @@ type TrialStep struct {
 	// Summary is the part of the Args that says most, on one line, as with a ToolCall.
 	Summary string `json:"-"`
 	Asks    bool   `json:"asks,omitempty"` // the user would have been asked first
+	// Change is what it would have done to the calendar, and Loss what would be gone
+	// after it.
+	Change *CalendarChange `json:"-"`
+	Loss   Loss            `json:"-"`
 }
 
 // trialEnd is what the record keeps of how a trial went.
@@ -158,7 +162,14 @@ func (e *Engine) viewTrial(ctx context.Context, x routine.Trial) (Trial, error) 
 	}
 	for _, s := range x.Steps {
 		args := rawArgs(s.Args)
-		out.Held = append(out.Held, TrialStep{Tool: s.Tool, Args: args, Summary: summary(args), Asks: s.Asks})
+		step := TrialStep{Tool: s.Tool, Args: args, Summary: summary(args), Asks: s.Asks}
+		if s.About != "" {
+			if err := json.Unmarshal([]byte(s.About), &step.Change); err != nil {
+				return out, err
+			}
+			step.Loss = lostBy(step.Change)
+		}
+		out.Held = append(out.Held, step)
 	}
 	if x.TaskID != 0 {
 		used, err := e.spending.Task(ctx, x.TaskID)
@@ -349,9 +360,22 @@ func (e *Engine) wouldAsk(ctx context.Context, whaleID int64, args json.RawMessa
 	return !may, err
 }
 
-// holdCall notes a call to a connector that was not made.
-func (e *Engine) holdCall(_ context.Context, k connector.Call, asks bool) error {
-	return e.held(k.WhaleID, routine.Step{Tool: connector.ToolName(k.Connector.Name, k.Tool), Args: string(k.Args), Asks: asks})
+// holdCall notes a call to a connector that was not made. One that would not have
+// worked on the calendar is refused as it would be in a run.
+func (e *Engine) holdCall(ctx context.Context, k connector.Call, asks bool) error {
+	step := routine.Step{Tool: connector.ToolName(k.Connector.Name, k.Tool), Args: string(k.Args), Asks: asks}
+	what, err := e.change(ctx, k)
+	if err != nil {
+		return err
+	}
+	if what != nil {
+		about, err := json.Marshal(what)
+		if err != nil {
+			panic(err) // only strings and numbers
+		}
+		step.About = string(about)
+	}
+	return e.held(k.WhaleID, step)
 }
 
 // The model reads it.

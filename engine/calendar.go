@@ -369,16 +369,21 @@ func about(n *approval.New, c *CalendarChange) error {
 	if err != nil {
 		return err
 	}
-	n.About = data
-	if c.Do == calendar.Delete {
-		kind := approval.LostReminder
-		switch {
-		case c.Later:
-			kind = approval.LostSeries
-		case c.Kind == CalendarEvents:
-			kind = approval.LostEvent
-		}
-		n.Loss = Loss{Things: []approval.Lost{{Kind: kind, Targets: []string{c.Was.Title}}}}
-	}
+	n.About, n.Loss = data, lostBy(c)
 	return nil
+}
+
+// lostBy says what is gone after a change.
+func lostBy(c *CalendarChange) Loss {
+	if c.Do != calendar.Delete {
+		return Loss{}
+	}
+	kind := approval.LostReminder
+	switch {
+	case c.Later:
+		kind = approval.LostSeries
+	case c.Kind == CalendarEvents:
+		kind = approval.LostEvent
+	}
+	return Loss{Things: []approval.Lost{{Kind: kind, Targets: []string{c.Was.Title}}}}
 }

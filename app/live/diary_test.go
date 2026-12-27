@@ -9,6 +9,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/calendar"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -83,6 +84,38 @@ func facts(r *approvals.Request) (out []string) {
 		out = append(out, line)
 	}
 	return out
+}
+
+// 试运行里本来会怎么改日历，和卡片说的一样，编号和参数的原文也不露。
+func TestATrialSaysPlainlyWhatItWouldDoToTheCalendar(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Diaries.Set(connectors.Calendar, true))
+		r.Sleep(3 * time.Second)
+		e := r.Diary.Add(calendar.Events, calendar.Entry{Title: "周会", Start: "2000-01-02T10:00", End: "2000-01-02T11:00"})
+		b := r.sv.Routines
+		made, err := b.Draft(id, routines.Spec{Title: "排日程", Prompt: "排日程", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
+		r.must(err)
+		r.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+			t.Theirs("mac-calendar", "update_event", `{"id":"`+e.ID+`","start":"2000-01-03T15:00"}`)
+			t.Theirs("mac-calendar", "delete_event", `{"id":"`+e.ID+`"}`)
+			t.Say("排好了")
+		})
+		r.must(b.Try(made.ID))
+		r.Sleep(time.Minute)
+		x, err := b.Tried(made.ID)
+		r.must(err)
+		want := []routines.Deed{
+			{What: "改日历里的「周会」", More: "时间：从 明天 10:00 到 11:00 改成 周一 15:00 到 16:00\n日历：Home"},
+			{What: "从日历里删掉「周会」", More: "时间：明天 10:00 到 11:00\n日历：Home"},
+		}
+		if !slices.Equal(x.Asks, want) || len(x.Would) != 0 {
+			t.Errorf("本来会做的是 %+v 和 %+v", x.Asks, x.Would)
+		}
+		if n := len(r.Diary.Entries(calendar.Events)); n != 1 {
+			t.Errorf("日历里剩 %d 条", n)
+		}
+	})
 }
 
 // 要改日历之前，卡片用人话写清改的是哪一条、改成什么。编号和参数的原文一样都不露。删了收不回来的是红字。
