@@ -39,7 +39,7 @@ func (l *Live) readPod() error {
 		out = append(out, whales.Whale{
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			Kind: whales.Kind(w.DutyKind), DoneWhen: w.DoneWhen, Reached: w.ReachedAt,
-			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
+			State: standing(w), PutOff: w.PutOff, Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
 		})
@@ -53,6 +53,14 @@ func (l *Live) readPod() error {
 		l.podW.tell()
 	}
 	return nil
+}
+
+// standing 是一头鲸鱼在界面上的状态。它等的全是你推迟了的，这会儿就不是在等你，不亮橙的。
+func standing(w engine.Whale) whales.State {
+	if w.Status.State == engine.Waiting && w.Waiting == 0 && w.PutOff > 0 {
+		return whales.Idle
+	}
+	return whales.State(w.Status.State)
 }
 
 // doing 是一头鲸鱼在一条对话里此刻在做什么。

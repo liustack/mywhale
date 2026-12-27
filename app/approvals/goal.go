@@ -35,8 +35,8 @@ type Stuck struct {
 	Outside bool
 }
 
-// StuckCard 画卡住、没守住的那张卡片。没有按钮：你回一句话或拖进文件，它就接着做。
-func StuckCard(r Request) {
+// StuckCard 画卡住、没守住的那张卡片。没有行不行的按钮：你回一句话或拖进文件，它就接着做。
+func StuckCard(r Request, desk Desk) {
 	g := r.Stuck
 	kit.Card(func() {
 		kit.Ask(kit.Goal, about(r), r.Title, nil)
@@ -50,6 +50,7 @@ func StuckCard(r Request) {
 		if g.Outside {
 			line(func() { kit.Plainly(locales.GoalReadOutside) })
 		}
+		kit.Foot(func() { Later(r.ID, desk) })
 	}).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -80,6 +81,7 @@ func ReachedCard(r Request, desk Desk) {
 			line(func() {}, func() { kit.Plainly(locales.GoalReadOutside) })
 		}
 		kit.Foot(func() {
+			Later(r.ID, desk)
 			kit.Button(locales.ReachedNotYet(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 			kit.Button(locales.ReachedDone(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
 		})

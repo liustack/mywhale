@@ -358,13 +358,13 @@ func (t *Thread) Land() bool {
 	}
 }
 
-// waits 报告一条是不是在等你定。
+// waits 报告一条是不是在等你定。推迟了的不算。
 func waits(e Entry) bool {
 	switch e.Kind {
 	case Approval:
-		return e.Request.Verdict == approvals.Pending
+		return e.Request.Open()
 	case Question:
-		return !e.Question.Answered() && !e.Question.Lapsed
+		return e.Question.Open()
 	}
 	return false
 }
@@ -426,7 +426,7 @@ func (t *Thread) Due() approvals.Request {
 		if ls[i].kind != Approval {
 			continue
 		}
-		if r := ls[i].entry.Get().Request; r.Verdict == approvals.Pending && r.Answers() {
+		if r := ls[i].entry.Get().Request; r.Open() && r.Answers() {
 			return *r
 		}
 	}
@@ -513,7 +513,7 @@ func (t *Thread) Asking() (q approvals.Question, ok bool) {
 		if ls[i].kind != Question {
 			continue
 		}
-		if q := *ls[i].entry.Get().Question; !q.Answered() && !q.Lapsed {
+		if q := *ls[i].entry.Get().Question; q.Open() {
 			return q, true
 		}
 	}

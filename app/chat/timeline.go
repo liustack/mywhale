@@ -215,6 +215,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Tool:
 					v.activity(t, l, *e.Activity)
 				case Approval:
+					if r := e.Request; r.PutOff() {
+						approvals.AwayCard(r.ID, r.Title, r.Later, v.Now(), v.Desk)
+						return
+					}
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
 						return
@@ -225,6 +229,10 @@ func (v *Stage) entry(t *Thread, l *line) {
 					}
 					approvals.RequestCard(*e.Request, v.Desk, v.Peek, fresh, t.still)
 				case Question:
+					if q := e.Question; q.PutOff() {
+						approvals.AwayCard(q.ID, q.Ask, q.Later, v.Now(), v.Desk)
+						return
+					}
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)

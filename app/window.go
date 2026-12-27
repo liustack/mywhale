@@ -165,8 +165,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
-	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
+	w.replies = approvals.NewReplies(deciding{w.drafts, w}, func(fn func()) { w.c.Post(fn) })
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
 		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
 	}
@@ -383,6 +383,19 @@ func (d deciding) Deny(id int64) error {
 		d.w.home()
 	}
 	return err
+}
+
+// Later 推迟一张。对话里它收成一行，写着什么时候回来。「待处理」里它整张不见了，所以说一声，还能反悔。
+func (d deciding) Later(id int64) (time.Time, error) {
+	until, err := d.Desk.Later(id)
+	if err != nil {
+		return until, err
+	}
+	if d.w.at.Peek() == inbox {
+		d.w.c.AddToast(ui.Toast{Title: approvals.Back(until, d.w.sv.Now()), Action: locales.CommonUndo(), OnAction: func() { kit.Tell(locales.CommonFailed(), d.TakeUp(id)) }})
+	}
+	d.w.home()
+	return until, nil
 }
 
 // talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
@@ -1081,7 +1094,7 @@ func (w *Window) doing(k whales.Whale) string {
 	if k.Archived {
 		return locales.SidebarArchived()
 	}
-	if k.State == whales.Idle && w.need(k.ID) == "" && w.doubt(k) == "" {
+	if k.State == whales.Idle && k.PutOff == 0 && w.need(k.ID) == "" && w.doubt(k) == "" {
 		return ""
 	}
 	return w.Roster.Under(k)

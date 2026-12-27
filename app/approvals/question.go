@@ -221,6 +221,9 @@ func asking(q Question, rs *Replies) {
 	}
 	typing := ui.NewSignal(false)
 	kit.Ask("questionmark.bubble", "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
+	if s := q.suggested(); s != "" {
+		suggests(locales.QuestionSuggests(s))
+	}
 	// 选项之间不画线，靠行高和一点空分开，和系统的单选组一样。
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
 		for i, o := range q.Options {
@@ -255,9 +258,30 @@ func asking(q Question, rs *Replies) {
 			})
 		}
 	})
-	if q.Closed {
-		return
+	if !q.Closed {
+		ownWords(q, own, typing, wrote, give)
 	}
+	kit.Foot(func() {
+		Later(q.ID, rs.desk)
+		if q.Multi {
+			kit.Button(locales.QuestionAnswer(), kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
+		}
+	})
+}
+
+// suggested 是鲸鱼说它建议的那几个，没说就是空的。
+func (q Question) suggested() string {
+	var all []string
+	for _, o := range q.Options {
+		if o.Suggested {
+			all = append(all, o.Title)
+		}
+	}
+	return kit.List(all...)
+}
+
+// ownWords 是选项底下自己写一句的那一格。
+func ownWords(q Question, own *ui.Signal[string], typing *ui.Signal[bool], wrote func() bool, give func()) {
 	// 自己写的那一句是一个看得出能打字的框。框的边往左探出一点，里面的字和选项的字对齐。
 	kit.Entry(theme.Row, func() {}, func() {
 		f := kit.Field(own, locales.QuestionOwn()).OnSubmit(give).Label(locales.QuestionOwn)
@@ -267,9 +291,4 @@ func asking(q Question, rs *Replies) {
 			kit.Button(locales.QuestionAnswer(), kit.Plain, give).Disabled(func() bool { return !wrote() })
 		})
 	})
-	if q.Multi {
-		kit.Foot(func() {
-			kit.Button(locales.QuestionAnswer(), kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
-		})
-	}
 }

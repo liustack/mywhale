@@ -198,8 +198,8 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 			}
 		}
 		kit.Foot(func() {
+			approvals.Later(r.ID, desk)
 			kit.Button(locales.CommonEdit(), kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
-			ui.Spacer()
 			kit.Button(locales.DraftDiscard(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 			kit.Button(locales.DraftKeep(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
 		})

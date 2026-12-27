@@ -157,13 +157,13 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(30*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskReadme})
 	add(28*time.Minute, chat.Entry{Kind: chat.File, Files: w.files[Main][:1]})
 	add(27*time.Minute, chat.Entry{Kind: chat.Question, Question: &approvals.Question{ID: 701, Whale: Main, Ask: "旧版本支持到什么时候，README 里怎么写？", Options: []approvals.Option{
-		{Title: "写具体日期", Detail: "2027 年 6 月 30 日。最清楚，要改就得发公告"},
+		{Title: "写具体日期", Detail: "2027 年 6 月 30 日。最清楚，要改就得发公告", Suggested: true},
 		{Title: "写「六个月」", Detail: "从新版发布那天算起，留点余地"},
 		{Title: "先不写", Detail: "等 1.5 定下来再说"},
 	}}})
 	add(6*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "英文版有了，文档站默认也该换成英文了吧？"})
 	add(5*time.Minute, chat.Entry{Kind: chat.Whale, Text: "是，要改两个文件，再把链接查一遍。改动在下面，你看过我再动。"})
-	add(5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 601, Whale: Main, Title: "把文档站默认换成英文", Dir: "~/项目/航海图", Verdict: approvals.Pending,
+	add(5*time.Minute, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 601, Whale: Main, Title: "把文档站默认换成英文", Suggests: "这周的读者八成用英文，英文版的数字也核对过了", Dir: "~/项目/航海图", Verdict: approvals.Pending,
 		Commands: []string{"make docs-check"},
 		Changes:  []approvals.Change{{Path: "site.toml", File: w.at(project + "/site.toml"), Before: siteBefore, After: siteAfter}, {Path: "README.md", File: w.at(project + "/README.md"), Before: readmeBefore, After: readmeAfter}}, At: ago(5 * time.Minute)}})
 	add(time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{
@@ -220,7 +220,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Builds, 9*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskSpent})
 	add(Builds, 4*time.Hour, chat.Entry{Kind: chat.Task, Task: TaskAsking})
 	add(Builds, 4*time.Hour, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: "电脑睡着时错过了 2 次，已补跑 1 次"})
-	add(Builds, 3*time.Hour, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 604, Whale: Builds, Title: "删掉一些文件，具体是哪些要看命令", Loses: true, Why: "磁盘只剩 2 GB，今晚的构建放不下。清单里是没人再用的旧版本", Dir: "~/项目/航海图",
+	add(Builds, 3*time.Hour, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{ID: 604, Whale: Builds, Title: "删掉一些文件，具体是哪些要看命令", Loses: true, Suggests: "磁盘只剩 2 GB，今晚的构建放不下。清单里是没人再用的旧版本", Dir: "~/项目/航海图",
 		Commands: []string{"while read -r old; do rm -rf \"releases/$old\"; done < 旧版本.txt"}, Verdict: approvals.Pending, At: ago(3 * time.Hour)}})
 }
 

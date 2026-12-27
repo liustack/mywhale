@@ -3585,6 +3585,24 @@ func (msgs Messages) WhaleWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "whaleWaiting", map[string]any{"count": count})
 }
 
+// WhalePutOff says "{count, plural, one {# thing put off} other {# things put off}}"
+// in the language the app shows.
+//
+// Under the name of a whale: all it waits for was put off by the user with
+// Later.
+func WhalePutOff(count int) string {
+	return Catalog.Say("whalePutOff", map[string]any{"count": count})
+}
+
+// WhalePutOff says "{count, plural, one {# thing put off} other {# things put off}}"
+// in the language of msgs.
+//
+// Under the name of a whale: all it waits for was put off by the user with
+// Later.
+func (msgs Messages) WhalePutOff(count int) string {
+	return Catalog.Format(msgs.locale, "whalePutOff", map[string]any{"count": count})
+}
+
 // WhaleUnread says "{count, plural, one {# unread} other {# unread}}"
 // in the language the app shows.
 //
@@ -11761,6 +11779,96 @@ func (msgs Messages) ApprovalApprove() string {
 	return Catalog.Format(msgs.locale, "approvalApprove", nil)
 }
 
+// ApprovalLater says "Later"
+// in the language the app shows.
+//
+// Quiet button at the left of every card that waits for the user: puts the
+// card off until some morning. Nothing is decided by it.
+func ApprovalLater() string {
+	return Catalog.Say("approvalLater", nil)
+}
+
+// ApprovalLater says "Later"
+// in the language of msgs.
+//
+// Quiet button at the left of every card that waits for the user: puts the
+// card off until some morning. Nothing is decided by it.
+func (msgs Messages) ApprovalLater() string {
+	return Catalog.Format(msgs.locale, "approvalLater", nil)
+}
+
+// ApprovalBack says "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}"
+// in the language the app shows.
+//
+// What is left of a card in the chat once it is put off, in front of what
+// the card asks. Also the message that shows for a moment. when picks the
+// case; day is a weekday or a date, time a time of day.
+func ApprovalBack(when string, day string, time_ string) string {
+	return Catalog.Say("approvalBack", map[string]any{"when": when, "day": day, "time": time_})
+}
+
+// ApprovalBack says "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}"
+// in the language of msgs.
+//
+// What is left of a card in the chat once it is put off, in front of what
+// the card asks. Also the message that shows for a moment. when picks the
+// case; day is a weekday or a date, time a time of day.
+func (msgs Messages) ApprovalBack(when string, day string, time_ string) string {
+	return Catalog.Format(msgs.locale, "approvalBack", map[string]any{"when": when, "day": day, "time": time_})
+}
+
+// ApprovalTakeUp says "Bring Back"
+// in the language the app shows.
+//
+// Quiet button on the line that is left of a card that was put off: the
+// card is there again.
+func ApprovalTakeUp() string {
+	return Catalog.Say("approvalTakeUp", nil)
+}
+
+// ApprovalTakeUp says "Bring Back"
+// in the language of msgs.
+//
+// Quiet button on the line that is left of a card that was put off: the
+// card is there again.
+func (msgs Messages) ApprovalTakeUp() string {
+	return Catalog.Format(msgs.locale, "approvalTakeUp", nil)
+}
+
+// ApprovalPutOffLabel says "{what}, {back}"
+// in the language the app shows.
+//
+// VoiceOver name of the line that is left of a card that was put off. what
+// is what the card asks, back is “Back tomorrow at 9:00 AM”.
+func ApprovalPutOffLabel(what string, back string) string {
+	return Catalog.Say("approvalPutOffLabel", map[string]any{"what": what, "back": back})
+}
+
+// ApprovalPutOffLabel says "{what}, {back}"
+// in the language of msgs.
+//
+// VoiceOver name of the line that is left of a card that was put off. what
+// is what the card asks, back is “Back tomorrow at 9:00 AM”.
+func (msgs Messages) ApprovalPutOffLabel(what string, back string) string {
+	return Catalog.Format(msgs.locale, "approvalPutOffLabel", map[string]any{"what": what, "back": back})
+}
+
+// ApprovalSuggests says "It suggests approving: {why}"
+// in the language the app shows.
+//
+// Line on an approval card, with the reason the whale gave itself.
+func ApprovalSuggests(why string) string {
+	return Catalog.Say("approvalSuggests", map[string]any{"why": why})
+}
+
+// ApprovalSuggests says "It suggests approving: {why}"
+// in the language of msgs.
+//
+// Line on an approval card, with the reason the whale gave itself.
+func (msgs Messages) ApprovalSuggests(why string) string {
+	return Catalog.Format(msgs.locale, "approvalSuggests", map[string]any{"why": why})
+}
+
 // ApprovalApproved says "Approved"
 // in the language the app shows.
 //
@@ -12563,6 +12671,22 @@ func QuestionAnswer() string {
 // Button.
 func (msgs Messages) QuestionAnswer() string {
 	return Catalog.Format(msgs.locale, "questionAnswer", nil)
+}
+
+// QuestionSuggests says "It suggests: {what}"
+// in the language the app shows.
+//
+// Line under a question: the choices the whale said it would take itself.
+func QuestionSuggests(what string) string {
+	return Catalog.Say("questionSuggests", map[string]any{"what": what})
+}
+
+// QuestionSuggests says "It suggests: {what}"
+// in the language of msgs.
+//
+// Line under a question: the choices the whale said it would take itself.
+func (msgs Messages) QuestionSuggests(what string) string {
+	return Catalog.Format(msgs.locale, "questionSuggests", map[string]any{"what": what})
 }
 
 // QuestionGone says "No longer needed"

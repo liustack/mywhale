@@ -186,7 +186,7 @@ func (t talks) TellInside(task int64, d chat.Draft) error {
 
 func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	did := []string{"读 截图清单.txt", "运行 sips --cropToHeightWidth 800 1280 图-01.png 等 12 张", "写 裁好的/说明.md"}
-	asks := approvals.Request{ID: 611, Whale: Builds, Title: "删掉 30 天前的构建缓存", Loses: true, Why: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
+	asks := approvals.Request{ID: 611, Whale: Builds, Title: "删掉 30 天前的构建缓存", Loses: true, Suggests: "4 次失败里 3 次是磁盘满了，腾出地方才能再跑一次", Dir: "~/项目/航海图",
 		Commands: []string{"find .cache/build -mtime +30 -delete"}, Verdict: approvals.Pending, At: ago(4 * time.Hour)}
 	w.tasks = []tasks.Task{
 		{ID: TaskSurvey, Whale: Tokyo, Title: "看 20 家酒店，挑出 3 家", Phase: tasks.Running, Doing: "在看第 14 家", Spent: 860000, Limit: 3000000, Started: ago(91 * time.Minute)},

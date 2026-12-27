@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"slices"
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -89,6 +90,11 @@ type Task struct {
 	Behind string
 	// Rounds 是它在你的文件夹里改过文件的那几轮，新的在前，见 Round。
 	Rounds []Round
+}
+
+// Asks 报告它有没有等着你定的事，你推迟了的不算。
+func (t Task) Asks() bool {
+	return slices.ContainsFunc(t.Requests, approvals.Request.Open) || slices.ContainsFunc(t.Questions, approvals.Question.Open)
 }
 
 // Files 是证据里的文件。

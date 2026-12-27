@@ -1111,6 +1111,15 @@
       }
     }
   },
+  "whalePutOff": "{count, plural, one {# thing put off} other {# things put off}}",
+  "@whalePutOff": {
+    "description": "Under the name of a whale: all it waits for was put off by the user with Later.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "whaleUnread": "{count, plural, one {# unread} other {# unread}}",
   "@whaleUnread": {
     "description": "VoiceOver reads this of a whale.",
@@ -4085,6 +4094,50 @@
   "@approvalApprove": {
     "description": "Button."
   },
+  "approvalLater": "Later",
+  "@approvalLater": {
+    "description": "Quiet button at the left of every card that waits for the user: puts the card off until some morning. Nothing is decided by it."
+  },
+  "approvalBack": "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}",
+  "@approvalBack": {
+    "description": "What is left of a card in the chat once it is put off, in front of what the card asks. Also the message that shows for a moment. when picks the case; day is a weekday or a date, time a time of day.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalTakeUp": "Bring Back",
+  "@approvalTakeUp": {
+    "description": "Quiet button on the line that is left of a card that was put off: the card is there again."
+  },
+  "approvalPutOffLabel": "{what}, {back}",
+  "@approvalPutOffLabel": {
+    "description": "VoiceOver name of the line that is left of a card that was put off. what is what the card asks, back is “Back tomorrow at 9:00 AM”.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalSuggests": "It suggests approving: {why}",
+  "@approvalSuggests": {
+    "description": "Line on an approval card, with the reason the whale gave itself.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
   "approvalApproved": "Approved",
   "@approvalApproved": {
     "description": "On a card that is settled."
@@ -4394,6 +4447,15 @@
   "questionAnswer": "Answer",
   "@questionAnswer": {
     "description": "Button."
+  },
+  "questionSuggests": "It suggests: {what}",
+  "@questionSuggests": {
+    "description": "Line under a question: the choices the whale said it would take itself.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
   },
   "questionGone": "No longer needed",
   "@questionGone": {

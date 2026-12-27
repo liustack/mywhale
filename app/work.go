@@ -76,7 +76,7 @@ func (w *Window) workPage(id int64) {
 	root.Children(func() {
 		ui.Column().Style(fill).Children(func() {
 			ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, &v, func() float32 { return 0 }) })
-			if k := k.Peek(); len(k.Requests)+len(k.Questions) > 0 { // 有事等你定，一开就停在那张卡片上
+			if k := k.Peek(); k.Asks() { // 有事等你定，一开就停在那张卡片上
 				t.Land()
 			}
 		})

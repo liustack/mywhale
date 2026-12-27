@@ -247,7 +247,7 @@ func (w *World) spoke(whale int64) (closed []chat.Entry) {
 func (w *World) reached(id int64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for _, it := range w.pending() {
+	for _, it := range w.undecided() {
 		if it.Request != nil && it.Request.ID == id && it.Request.Reached != nil {
 			k := w.whale(it.Whale)
 			k.Reached, k.Archived, k.Waiting, k.State = w.now(), true, max(k.Waiting-1, 0), whales.Idle

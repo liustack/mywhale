@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -48,6 +49,14 @@ func (d desk) Proposed(ask int64) (whaleID int64) {
 
 func (d desk) Deny(id int64) error {
 	return d.l.using(func() error { return d.l.eng.Deny(d.l.ctx, id) })
+}
+
+func (d desk) Later(id int64) (until time.Time, err error) {
+	return until, d.l.using(func() (err error) { until, err = d.l.eng.Later(d.l.ctx, id); return err })
+}
+
+func (d desk) TakeUp(id int64) error {
+	return d.l.using(func() error { return d.l.eng.TakeUp(d.l.ctx, id) })
 }
 
 func (d desk) Answer(id int64, picked []int, reply string) error {
@@ -119,7 +128,12 @@ func (l *Live) stillOf(a engine.Ask) *still {
 func (l *Live) request(a engine.Ask) *approvals.Request {
 	if a.Status == approval.Pending {
 		if r, ok := l.asks[a.ID]; ok {
-			return r
+			if !r.Later.Equal(a.Later) { // 推迟、回来都换一份，画着的那张才看得出变了
+				now := *r
+				now.Later = a.Later
+				l.asks[a.ID] = &now
+			}
+			return l.asks[a.ID]
 		}
 		r := l.lay(a, true)
 		l.asks[a.ID] = &r
@@ -136,7 +150,7 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 	return &r
 }
 
-// wider 是 dsh 写在理由前面的那一段：要放宽到哪一档。
+// wider 是 dsh 写在理由前面的那一段：要放宽到哪一档。后面是鲸鱼自己写的为什么。
 var wider = regexp.MustCompile(`^escalate sandbox to ([a-z-]+): *`)
 
 // harmless 是 dsh 自己的工具里不影响做什么的参数，不用亮出来：说明、限时、和理由说的同一件事。
@@ -146,11 +160,11 @@ var harmless = []string{"description", "timeoutMs", "justification", "sandbox_pe
 // lay 把工具和它的参数排成卡片。认得的排成命令和改动，排不下的原文照登，一样都不藏。
 // whole 是要不要连文件一起读，定完的卡片只剩标题，用不着。
 func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
-	r := approvals.Request{ID: a.ID, Whale: a.WhaleID, Why: a.Text, Verdict: approvals.Pending, At: a.At, Opaque: a.Unseen, Loses: !a.Loss.None()}
+	r := approvals.Request{ID: a.ID, Whale: a.WhaleID, Why: a.Text, Verdict: approvals.Pending, Later: a.Later, At: a.At, Opaque: a.Unseen, Loses: !a.Loss.None()}
 	if m := wider.FindStringSubmatch(a.Text); m != nil {
-		r.Why = strings.TrimSpace(a.Text[len(m[0]):])
+		r.Suggests, r.Why = oneLine(a.Text[len(m[0]):]), ""
 		if m[1] == "danger-full-access" {
-			r.Why = strings.TrimSpace(r.Why + "\n" + locales.ApprovalNoSandbox())
+			r.Why = locales.ApprovalNoSandbox()
 		}
 	}
 	home := l.dirOf(a.WhaleID)
@@ -248,7 +262,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		}
 	case engine.AskFolder:
 		r.Title = locales.ApprovalFolder()
-		r.Why = strings.TrimSpace(r.Why + "\n" + locales.ApprovalFolderNote())
+		r.Suggests, r.Why = oneLine(a.Text), locales.ApprovalFolderNote()
 		take("path", &path)
 		r.Dir = l.short(path)
 	case engine.AskNewWhale:
@@ -479,9 +493,9 @@ func (l *Live) short(path string) string {
 }
 
 func question(a engine.Ask) *approvals.Question {
-	q := &approvals.Question{ID: a.ID, Whale: a.WhaleID, Ask: a.Text, Multi: a.Multi, At: a.At}
+	q := &approvals.Question{ID: a.ID, Whale: a.WhaleID, Ask: a.Text, Multi: a.Multi, Later: a.Later, At: a.At}
 	for _, c := range a.Choices {
-		q.Options = append(q.Options, approvals.Option{Title: c.Label, Detail: c.Detail})
+		q.Options = append(q.Options, approvals.Option{Title: c.Label, Detail: c.Detail, Suggested: c.Suggested})
 	}
 	if a.App != "" { // 选项是代号，也只能从里面选
 		q.Ask, q.Closed = locales.ComputerAsk(a.App), true
@@ -545,6 +559,10 @@ func (l *Live) readTray() error {
 	items := make([]pending.Item, 0, len(asks))
 	waiting := make(map[int64]engine.Ask, len(asks))
 	for _, a := range asks {
+		waiting[a.ID] = a
+		if !a.Later.IsZero() { // 推迟了的在对话里还能定，这里先不提
+			continue
+		}
 		it := pending.Item{ID: a.ID, Whale: a.WhaleID, Entry: a.MessageID, In: a.TaskID, At: a.At}
 		if a.TaskID != 0 && a.Tool != engine.AskFolder && a.Tool != engine.AskNewWhale { // 这两样总是问在主对话里
 			if it.Entry, err = l.cardOf(a.TaskID); err != nil {
@@ -557,7 +575,6 @@ func (l *Live) readTray() error {
 			it.Question = question(a)
 		}
 		items = append(items, it)
-		waiting[a.ID] = a
 	}
 	maps.DeleteFunc(l.asks, func(id int64, _ *approvals.Request) bool { _, ok := waiting[id]; return !ok })
 	maps.DeleteFunc(l.stills, func(id int64, _ *still) bool { _, ok := waiting[id]; return !ok })

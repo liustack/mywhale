@@ -18,7 +18,7 @@ func (p pod) Archive(id int64, done bool) error {
 	w.mu.Lock()
 	k := w.whale(id)
 	busy := k.State.Busy() || slices.ContainsFunc(w.tasks, func(t tasks.Task) bool { return t.Whale == id && t.Phase == tasks.Running })
-	for _, it := range w.pending() {
+	for _, it := range w.undecided() {
 		busy = busy || it.Whale == id && (it.Request == nil || it.Request.Reached == nil && it.Request.Stuck == nil)
 	}
 	switch {
@@ -31,7 +31,7 @@ func (p pod) Archive(id int64, done bool) error {
 	}
 	k.Archived, k.Stopped = true, 0
 	var closed []chat.Entry
-	for _, it := range w.pending() {
+	for _, it := range w.undecided() {
 		if r := it.Request; it.Whale == id && r != nil && (r.Reached != nil || r.Stuck != nil) {
 			c := *r
 			c.Verdict = approvals.Lapsed
