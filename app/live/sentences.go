@@ -88,6 +88,11 @@ func sentence(n engine.Notice) string {
 		return locales.NoticeAppLeftOut(n.Detail)
 	case engine.NoticeOffLimits:
 		return locales.NoticeOffLimits(n.Detail)
+	case engine.NoticeConnect:
+		if engine.CalendarKind(n.Detail) == engine.CalendarReminders {
+			return locales.NoticeConnectReminders()
+		}
+		return locales.NoticeConnectCalendar()
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()
@@ -361,6 +366,12 @@ func losing(loss engine.Loss, name func(string) string) string {
 			line = only(locales.ApprovalLostRemote())
 		case approval.LostRemoteBranch:
 			line = pick(locales.ApprovalLostRemoteBranch, locales.ApprovalLostRemoteBranchPiped, locales.ApprovalLostRemoteBranchPiped)
+		case approval.LostEvent:
+			line = locales.ApprovalLostEvent(locales.Quoted(what))
+		case approval.LostSeries:
+			line = locales.ApprovalLostSeries(locales.Quoted(what))
+		case approval.LostReminder:
+			line = locales.ApprovalLostReminder(locales.Quoted(what))
 		default:
 			line = locales.ApprovalLostUnknown()
 		}

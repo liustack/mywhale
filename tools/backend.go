@@ -90,6 +90,9 @@ type Backend interface {
 	// CheckPage opens a web page and says what came of it.
 	CheckPage(ctx context.Context, c Caller, path string) (PageLook, error)
 	RequestFolder(ctx context.Context, c Caller, r FolderRequest) error
+	// OfferConnection says how the whale stands to one of Connectable, and leads the
+	// user to the switch when something is missing.
+	OfferConnection(ctx context.Context, c Caller, which string) (Connection, error)
 	// Trash moves files and folders to the Trash, and says of each whether it was,
 	// in the order they came.
 	Trash(ctx context.Context, c Caller, paths []string) ([]Trashed, error)

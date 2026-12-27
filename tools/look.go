@@ -33,6 +33,7 @@ const (
 var manners = map[string]manner{
 	"memory_search": looks, "history_search": looks, "history_read": looks,
 	"task_list": looks, "routine_list": looks, "whale_list": looks, "skill_list": looks,
+	"connector_offer": looks, // the card it brings up only leads the user somewhere
 
 	"folder_request": heldAsks, "whale_propose": heldAsks,
 

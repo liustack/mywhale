@@ -57,6 +57,8 @@ var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
 	`ALTER TABLE approval DROP COLUMN thread_id`,
 }}, {ID: "approval/0006-later", Stmts: []string{
 	`ALTER TABLE approval ADD COLUMN later INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "approval/0007-about", Stmts: []string{
+	`ALTER TABLE approval ADD COLUMN about TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // Store reads and writes approvals and questions.
@@ -79,10 +81,15 @@ func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 	if len(n.Detail) > 0 && !json.Valid(n.Detail) {
 		return Request{}, fmt.Errorf("%w: detail", ErrBadJSON)
 	}
+	if len(n.About) > 0 && !json.Valid(n.About) {
+		return Request{}, fmt.Errorf("%w: about", ErrBadJSON)
+	}
 	var fingerprint string
-	var loss Loss
+	loss := n.Loss
 	if n.Kind == KindApproval {
-		loss = LossOf(n.Tool, n.Args)
+		if loss.None() {
+			loss = LossOf(n.Tool, n.Args)
+		}
 		var err error
 		fingerprint, err = Fingerprint(n.Tool, n.Args)
 		if err != nil && !errors.Is(err, ErrNoArgs) {
@@ -115,9 +122,9 @@ func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 			status, decided = Allowed, at
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO approval
-			(whale_id, task_id, kind, tool, summary, detail, choices, call_id, standing, loss, fingerprint, status, pre_approved, created_at, decided_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			n.WhaleID, n.TaskID, n.Kind, n.Tool, n.Summary, string(n.Detail), string(choices), n.CallID, n.Standing, string(lost),
+			(whale_id, task_id, kind, tool, summary, detail, about, choices, call_id, standing, loss, fingerprint, status, pre_approved, created_at, decided_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			n.WhaleID, n.TaskID, n.Kind, n.Tool, n.Summary, string(n.Detail), string(n.About), string(choices), n.CallID, n.Standing, string(lost),
 			fingerprint, status, grant != 0, at, decided)
 		if err != nil {
 			return err
@@ -435,7 +442,7 @@ func get(ctx context.Context, tx *sql.Tx, id int64) (Request, error) {
 }
 
 func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, choices,
+	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, about, choices,
 		call_id, standing, loss, fingerprint, status, pre_approved, answer, later, created_at, decided_at,
 		EXISTS (SELECT 1 FROM approval_grant WHERE request_id = approval.id) FROM approval `+tail, args...)
 	if err != nil {
@@ -445,14 +452,17 @@ func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request,
 	var out []Request
 	for rows.Next() {
 		var r Request
-		var detail, choices, lost string
+		var detail, about, choices, lost string
 		var later, created, decided int64
-		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
+		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &about, &choices,
 			&r.CallID, &r.Standing, &lost, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &later, &created, &decided, &r.Reapproved); err != nil {
 			return nil, fmt.Errorf("approval: read: %w", err)
 		}
 		if detail != "" {
 			r.Detail = json.RawMessage(detail)
+		}
+		if about != "" {
+			r.About = json.RawMessage(about)
 		}
 		if err := json.Unmarshal([]byte(choices), &r.Choices); err != nil {
 			return nil, fmt.Errorf("approval: read choices of %d: %w", r.ID, err)

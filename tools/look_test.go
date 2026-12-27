@@ -46,6 +46,7 @@ func served(t *testing.T, s *mcp.ClientSession) []string {
 var passes = map[string]args{
 	"memory_search": {"query": "x"}, "history_search": {"query": "x"}, "history_read": {"id": 1},
 	"task_list": {}, "routine_list": {}, "whale_list": {}, "skill_list": {},
+	"connector_offer": {"which": "calendar"},
 }
 
 // It must never happen that a whale that only looks changes anything with a tool

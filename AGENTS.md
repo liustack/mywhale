@@ -61,6 +61,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `spend` | 花费流水和上限 |
 | `artifact` | 产物，鲸鱼做出来或改过的文件 |
 | `computer` | 替鲸鱼动手的小程序：放在哪、问它有哪些权限、让它去申请，哪些应用谁也不许动 |
+| `calendar` | 给鲸鱼用的日历和提醒事项：问那个小程序，工具收什么、答什么，动手之前告诉用户要改哪一项。`calendar/calendartest` 是测试用的假日历 |
 | `putback` | 支线动文件夹之前的原件，和把它们放回原样 |
 | `page` | 鲸鱼做的网页打开来怎么样，每个文件最近一次的结论。`page/view` 是真的打开它的那一层，`page/build` 把网页和它用到的写进一个文件 |
 | `skill` | 技能库，和技能落到鲸鱼文件夹里的样子 |
@@ -71,8 +72,9 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | 目录 | 管什么 |
 | --- | --- |
 | `engine` | 界面唯一能调用的入口。每头鲸鱼一个协程，另外管 dsh 进程、定时、通知 |
-| `tools` | 给鲸鱼用的 29 个工具（本机 HTTP 上的两个 MCP 服务：一个常驻，一个用到时才载入） |
+| `tools` | 给鲸鱼用的 30 个工具（本机 HTTP 上的两个 MCP 服务：一个常驻，一个用到时才载入） |
 | `dsh` | `dsh web` 的协议和进程管理。`dsh/harness` 把它接到引擎要的接口上，`dsh/dshtest` 是测试用的假服务端 |
+| `bundle` | 把系统要单独授权的小程序核对签名、放到应用包外面固定的一处 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去。全文索引怎么分词 |
 
 **界面**
@@ -93,6 +95,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `cmd/whalekit` | 给鲸鱼在终端里用的命令，编出来也叫 `mywhale`。`go run` 主程序之前先 `make helpers`，不然鲸鱼没有它 |
 | `cmd/finder` | 访达右键菜单里的「交给鲸鱼…」，用 Swift 写，只把选中的路径转交给主程序 |
 | `cmd/computer` | 替鲸鱼动手和看屏幕的小程序「MyWhale Computer Use」。Swift 源码不在仓里，编的时候从装好的 dsh 里取，核对过再打一个小补丁。里面没有业务 |
+| `cmd/calendar` | 替鲸鱼读写「日历」和「提醒事项」的小程序「MyWhale Calendar and Reminders」，用 Swift 写。问一句答一句就退出，里面没有业务 |
 | `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
 | `release` | 打包、签名、公证、上传的脚本和模板。还没真的发过 |
 | `brand` | 应用图标的源文件和出图脚本 |
@@ -162,7 +165,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 脚本
 
-- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）和 `logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）。
+- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）、`logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）和 `sign-helper.sh`（本机签系统要单独授权的小程序）。
 - 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
 - 复杂一点的用 Go 写，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
 
@@ -171,6 +174,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `make check` | 提交前跑：文档检查、草稿引用检查、lint、带竞态检查的全部测试，要十来分钟以上 |
 | `make helpers` | 编给鲸鱼的命令，开发时用。改了 `cmd/whalekit` 或 `page/build` 要重编 |
 | `make computer` | 编出并签好操作电脑的小程序，开发时用。要装着它对应版本的 dsh |
+| `make calendar` | 编出并签好日历和提醒事项的小程序，开发时用。改了 `cmd/calendar` 要重编 |
 | `make generate` | 改了 `locales/*.json` 之后跑 |
 | `make fmt` | 排版 |
 | `make test-dsh` `make test-memory` | 用真的 dsh 跑，要登录，花额度 |

@@ -326,7 +326,17 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 				l.layBrowser(&r, a.Browser, name, take, whole)
 			case server == "browser": // 从前的，那时没记是哪个网站
 				r.Title = locales.ApprovalBrowser(connectors.BrowserTool(name))
+			case a.Change != nil:
+				l.layDiary(&r, a.Change, whole)
+				if r.Loses {
+					r.Title = losing(a.Loss, oneLine)
+				}
+				args = nil
 			case a.Connector != "":
+				if d, ok := diaryOf(server); ok { // 只看不改的，你让它也先问
+					r.Title = locales.ApprovalConnector(d.Tool(name), d.Title())
+					break
+				}
 				r.Title = locales.ApprovalConnector(name, a.Connector)
 			}
 			break

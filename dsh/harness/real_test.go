@@ -214,6 +214,9 @@ func (r refusing) Trash(context.Context, tools.Caller, []string) ([]tools.Trashe
 func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderRequest) error {
 	return r.no("RequestFolder")
 }
+func (r refusing) OfferConnection(context.Context, tools.Caller, string) (tools.Connection, error) {
+	return "", r.no("OfferConnection")
+}
 
 func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
 	return r.no(h.Tool)

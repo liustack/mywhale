@@ -72,17 +72,27 @@ func viaConnector(tool string) bool {
 // askFirst asks the user about a call to a connector and waits for as long as
 // the answer takes. Only nil lets the call through.
 func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
-	return e.gate(ctx, k, false)
+	what, err := e.change(ctx, k)
+	if err != nil {
+		return err
+	}
+	return e.gate(ctx, asked{k, what}, false)
 }
 
 // agreedTo says whether the user has let the whale do things on the site already,
 // see conversation.agreedTo.
 func (e *Engine) agreedTo(ctx context.Context, k connector.Call) bool {
-	return e.gate(ctx, k, true) == nil
+	return e.gate(ctx, asked{Call: k}, true) == nil
+}
+
+// asked is a call with what it does to the calendar, nil for any other.
+type asked struct {
+	connector.Call
+	change *CalendarChange
 }
 
 // gate is askFirst. Quietly, it only goes by what the user has said before.
-func (e *Engine) gate(ctx context.Context, k connector.Call, quietly bool) error {
+func (e *Engine) gate(ctx context.Context, k asked, quietly bool) error {
 	askID, answer := e.gates.add()
 	defer e.gates.answer(askID, false)
 	w := ApprovalAsked{
@@ -112,7 +122,7 @@ func (e *Engine) gate(ctx context.Context, k connector.Call, quietly bool) error
 }
 
 // toGate finds the conversation a call comes from and has it answer.
-func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, quietly bool) (*conversation, error) {
+func (e *Engine) toGate(ctx context.Context, k asked, w ApprovalAsked, quietly bool) (*conversation, error) {
 	late, cancel := e.timeout(signalLag)
 	defer cancel()
 	for loose := false; ; {
@@ -133,7 +143,7 @@ func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, 
 	}
 }
 
-func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose, quietly bool) (c *conversation, again <-chan struct{}) {
+func (e *Engine) knock(k asked, w ApprovalAsked, loose, quietly bool) (c *conversation, again <-chan struct{}) {
 	e.sessions.passing.Lock()
 	defer e.sessions.passing.Unlock()
 	at, ok := placed{}, false
@@ -156,7 +166,7 @@ func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose, quietly bool) (
 }
 
 // gateAsked opens the card for a call to a connector, unless quietly.
-func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call, quietly bool) {
+func (c *conversation) gateAsked(session string, w ApprovalAsked, k asked, quietly bool) {
 	defer c.publish()
 	t := c.turn
 	if c.session == nil || c.session.SessionID != session || t == nil || c.stopping != nil {
@@ -189,7 +199,7 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 		}
 	}
 	t.gates = append(t.gates, w.AskID)
-	c.approvalAsked(t, w, args, detail, k.Shot)
+	c.approvalAsked(t, w, args, shown{detail, k.Shot, k.change})
 }
 
 // closeGates gives a no to every call the user has not answered. A stop does not

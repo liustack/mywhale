@@ -34,6 +34,8 @@ type fake struct {
 	trashed  []tools.Trashed
 	pages    []tools.PageLook
 	page     tools.PageLook
+
+	connection tools.Connection
 }
 
 func (f *fake) record(method string, c tools.Caller, arg any) error {
@@ -150,6 +152,10 @@ func (f *fake) Trash(_ context.Context, c tools.Caller, paths []string) ([]tools
 
 func (f *fake) RequestFolder(_ context.Context, c tools.Caller, r tools.FolderRequest) error {
 	return f.record("RequestFolder", c, r)
+}
+
+func (f *fake) OfferConnection(_ context.Context, c tools.Caller, which string) (tools.Connection, error) {
+	return f.connection, f.record("OfferConnection", c, which)
 }
 
 func (f *fake) WakeTask(_ context.Context, c tools.Caller, w tools.TaskWake) (tools.Task, error) {

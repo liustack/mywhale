@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	_ "github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/cmd/mywhale/demo"
 	"github.com/liustack/mywhale/computer"
@@ -348,8 +349,8 @@ func TestAHouseWhoseEngineDidNotStartIsClosed(t *testing.T) {
 	}
 }
 
-// 操作电脑的小程序不在，或者是坏的，别的照常，那一页说暂时用不了。
-func TestWithoutTheProgramThatControlsTheComputer(t *testing.T) {
+// 带来的小程序不在，或者是坏的，别的照常，操作电脑和日历那两页说暂时用不了。
+func TestWithoutTheProgramsMacOSAsksAbout(t *testing.T) {
 	broken := filepath.Join(t.TempDir(), computer.Bundle)
 	if err := os.MkdirAll(broken, 0o755); err != nil {
 		t.Fatal(err)
@@ -357,11 +358,14 @@ func TestWithoutTheProgramThatControlsTheComputer(t *testing.T) {
 	for _, at := range []string{"", broken} {
 		data := folder(filepath.Join(t.TempDir(), "data"))
 		p := planned(t, data, demo.New())
-		p.operator = at
+		p.operator, p.diary = at, at
 		h, sv := moved(t, p)
 		says(t, sv, whaleOf(t, sv).ID, "你好")
 		if u := sv.Computer.Computer(); u.Usable || u.On {
 			t.Errorf("小程序在 %q，页上是 %+v", at, u)
+		}
+		if u := sv.Diaries.Diary(connectors.Calendar); u.Usable || u.On {
+			t.Errorf("小程序在 %q，日历那页是 %+v", at, u)
 		}
 		if err := h.close(); err != nil {
 			t.Error(err)

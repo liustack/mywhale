@@ -39,9 +39,16 @@ type questions struct {
 	left    int
 }
 
+// shown is what a card is to show.
+type shown struct {
+	detail json.RawMessage
+	shot   []byte          // a picture, or nil
+	change *CalendarChange // nil for anything but the calendar and the reminders
+}
+
 // approvalAsked opens a card. args are those of the action, nil when they cannot
-// be known, detail is what the card is to show, and shot a picture for it or nil.
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json.RawMessage, shot []byte) {
+// be known.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage, show shown) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
@@ -52,7 +59,10 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json
 		c.askedInALook(w, args)
 		return
 	}
-	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: detail}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: show.detail}
+	if err := about(&n, show.change); err != nil {
+		panic(err) // only strings and numbers
+	}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
 	if errors.Is(err, approval.ErrBadJSON) {
 		// Arguments that can be read in two ways are not shown as if they
@@ -75,8 +85,8 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json
 		c.decide(w.AskID, true)
 		return
 	}
-	if shot != nil {
-		c.e.shots.Store(r.ID, shot)
+	if show.shot != nil {
+		c.e.shots.Store(r.ID, show.shot)
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
 	c.asks[r.ID] = &ask{message: id, askID: w.AskID, callID: w.CallID}

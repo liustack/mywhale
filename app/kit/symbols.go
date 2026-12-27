@@ -82,6 +82,16 @@ const (
 	SymRemote   = "point.3.connected.trianglepath.dotted"   // 接进来的网址
 )
 
+// 日历和提醒事项里一条的几样。
+const (
+	SymTitle    = "textformat"         // 叫什么
+	SymTime     = "clock"              // 几点
+	SymPlace    = "mappin.and.ellipse" // 在哪
+	SymPeople   = "person.2"           // 还请了谁
+	SymPriority = "exclamationmark"    // 多要紧
+	SymNotes    = "text.alignleft"     // 备注
+)
+
 // 怎么样了。
 const (
 	SymTrouble  = "exclamationmark.circle"        // 没成，要看一眼
@@ -94,6 +104,7 @@ const (
 	SymNever    = "lock"                          // 怎么都不行
 	SymSignedIn = "person.badge.key"              // 登录着
 	SymHelper   = "person.badge.shield.checkmark" // 要你准许的帮手
+	SymSent     = "arrow.up.message"              // 会发给模型的
 	SymProfile  = "macwindow.on.rectangle"        // 自己的一份
 	SymAdded    = "plus.circle"                   // 新记下的
 	SymChanged  = "arrow.triangle.2.circlepath"   // 改过的

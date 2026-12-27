@@ -156,6 +156,9 @@ var Migrations = []db.Migration{
 		)`,
 		`CREATE INDEX routine_offers_whale ON routine_offers (whale_id, status)`,
 	}},
+	{ID: "routine/0008-about", Stmts: []string{
+		`ALTER TABLE routine_trial_steps ADD COLUMN about TEXT NOT NULL DEFAULT ''`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and

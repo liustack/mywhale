@@ -199,7 +199,7 @@ func (c *conversation) handle(session string, what What) {
 		if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
 			args = k.args
 		}
-		c.approvalAsked(t, w, args, args, nil)
+		c.approvalAsked(t, w, args, shown{detail: args})
 	case QuestionAsked:
 		c.questionAsked(t, w)
 	case AskWithdrawn:

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
@@ -219,6 +220,9 @@ func (l *Live) tried(st engine.TrialStep) routines.Deed {
 		}
 		return routines.Deed{What: w.What, More: w.Detail}
 	}
+	if st.Change != nil {
+		return l.triedDiary(st)
+	}
 	do, object := deedOf(st.Tool, st.Summary, st.Args)
 	out := routines.Deed{Do: do.Word(), What: l.short(object)}
 	var args map[string]any
@@ -247,6 +251,20 @@ func (l *Live) tried(st engine.TrialStep) routines.Deed {
 		out.More = strings.Join(lines, "\n")
 	}
 	return out
+}
+
+// triedDiary 是本来会怎么改日历，和等你批准的那张卡片说的一样。
+func (l *Live) triedDiary(st engine.TrialStep) routines.Deed {
+	r := approvals.Request{Loses: !st.Loss.None()}
+	l.layDiary(&r, st.Change, true)
+	if r.Loses {
+		r.Title = losing(st.Loss, oneLine)
+	}
+	var lines []string
+	for _, f := range r.Facts {
+		lines = append(lines, f.Said())
+	}
+	return routines.Deed{What: r.Title, More: strings.Join(lines, "\n")}
 }
 
 // slipped 说试的时候有一步没挡住，那就不能说什么都没改。

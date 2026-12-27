@@ -19,10 +19,13 @@ const (
 	LostBranch       LostKind = "branch"        // Targets are deleted, merged or not
 	LostRemote       LostKind = "remote"        // commits on a remote are replaced, on the branches in Targets if any
 	LostRemoteBranch LostKind = "remote_branch" // Targets are deleted on a remote
+	LostEvent        LostKind = "event"         // Targets are deleted from the user's calendar
+	LostSeries       LostKind = "series"        // the same, with all later ones of the series
+	LostReminder     LostKind = "reminder"      // Targets are deleted from the user's reminders
 )
 
 // LostKinds are all there are.
-var LostKinds = []LostKind{LostFiles, LostFound, LostContent, LostUntracked, LostChanges, LostStash, LostBranch, LostRemote, LostRemoteBranch}
+var LostKinds = []LostKind{LostFiles, LostFound, LostContent, LostUntracked, LostChanges, LostStash, LostBranch, LostRemote, LostRemoteBranch, LostEvent, LostSeries, LostReminder}
 
 // Lost is one thing an action takes away for good.
 type Lost struct {

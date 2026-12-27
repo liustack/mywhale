@@ -14,8 +14,21 @@ type Builtin struct {
 
 const browserKey = "browser"
 
+// The keys of what the application has the tools for itself. Whoever connected a
+// calendar of their own is likely to have called it calendar.
+const (
+	Calendar  = "mac-calendar"
+	Reminders = "mac-reminders"
+)
+
 // Builtins gives them all.
-func Builtins() []Builtin { return []Builtin{{Key: browserKey, New: browser()}} }
+func Builtins() []Builtin {
+	return []Builtin{{Key: browserKey, New: browser()}, {Key: Calendar, New: own(Calendar, "Calendar")}, {Key: Reminders, New: own(Reminders, "Reminders")}}
+}
+
+func own(key, title string) New {
+	return New{Definition: Definition{Name: key, Title: title, Transport: Own}}
+}
 
 // alone says whether a tool of a builtin goes with no group.
 func alone(key, tool string) bool {

@@ -55,6 +55,8 @@ type New struct {
 	Summary string
 	Detail  json.RawMessage // what to show; nil when it cannot be seen
 	Args    json.RawMessage // the tool's arguments, for the fingerprint
+	About   json.RawMessage // what the action does to what is there now, nil when that is all in Args
+	Loss    Loss            // what it takes away for good, where Args do not tell, see LossOf
 	Choices []string        // offered answers to a question
 	CallID  string          // dsh's number for the call
 	// Standing is for a request the application carries out itself. No process
@@ -71,6 +73,7 @@ type Request struct {
 	Tool        string
 	Summary     string
 	Detail      json.RawMessage
+	About       json.RawMessage
 	Choices     []string
 	CallID      string
 	Standing    bool

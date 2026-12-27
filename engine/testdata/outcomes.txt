@@ -43,6 +43,7 @@ watch_lost: It was not finished. The app gives no more than this as the reason: 
 watch_loop: It was not finished. The app gives no more than this as the reason: watch_loop
 folder_gone: The folder it works in is not there any more: bash: ls. Ask the user where it is now, and do not guess.
 matter: It was not finished. The app gives no more than this as the reason: matter
+connect: It was not finished. The app gives no more than this as the reason: connect
 reached_kept: It was not finished. The app gives no more than this as the reason: reached_kept
 no_permission: macOS did not let it go on controlling the computer. The user has to allow that again before it goes on.
 app_left_out: It was not finished. The app gives no more than this as the reason: app_left_out

@@ -138,6 +138,7 @@ func screens(tall bool) []screen {
 	library("技能窗口：新建", skillsIn, false, "", "新建技能…")
 	library("连接器窗口", connectorsIn, false, "")
 	library("连接器窗口：操作电脑", connectorsIn, false, "操作电脑")
+	library("连接器窗口：日历", connectorsIn, false, "日历")
 	library("连接器窗口：有鲸鱼用不了", connectorsIn, false, "待办清单")
 	library("连接器窗口：连不上", connectorsIn, false, "账本")
 	library("连接器窗口：要删", connectorsIn, true, "账本", "删掉连接器…")

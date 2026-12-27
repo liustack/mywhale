@@ -17,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/artifact"
+	"github.com/liustack/mywhale/calendar"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/page"
@@ -63,6 +64,9 @@ type Config struct {
 	Look func(ctx context.Context, path string) page.Look
 	// Operator is the program that controls the computer. Without it no whale does.
 	Operator Operator
+	// Calendar answers what whales ask of the user's Calendar and Reminders. Without
+	// it neither can be connected.
+	Calendar calendar.Source
 	// Survey opens a file a whale hands over and says how large the picture or
 	// the page in it is, 0 when that could not be told in time. shows is false
 	// when there is nothing to see of it but its name. Without it nothing is
@@ -186,6 +190,7 @@ type Engine struct {
 
 	keeper   *keeper
 	desk     *desk
+	diaries  diaries
 	schedule *schedule
 	notices  *notifications
 	awake    awakeState
@@ -252,11 +257,12 @@ func New(cfg Config) (*Engine, error) {
 	e.originals, e.stopTending = putback.NewStore(cfg.DB, now, cfg.originalsDir()), func() {}
 	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
-		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Browser: cfg.Browser,
+		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Browser: cfg.Browser, Own: e.ownTools,
 	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.closing, e.giveUp = context.WithCancel(context.Background())
 	e.desk = newDesk()
+	e.diaries = diaries{looking: newLock()}
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
 	e.notices = newNotifications(e)
@@ -320,6 +326,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.toolsURL, err = e.tools.Start()
 	}
 	if err != nil {
+		return err
+	}
+	if err := e.tryOwn(ctx); err != nil {
 		return err
 	}
 	if err := e.keeper.changed(ctx); err != nil {

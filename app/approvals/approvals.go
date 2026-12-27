@@ -26,6 +26,16 @@ type Change struct {
 	New, Removed  bool
 }
 
+// Fact 是要改的一样东西里的一项：几点，在哪个日历。
+type Fact struct {
+	Icon string
+	Name string // 是哪一项，读屏念它，画出来的只有图标。整句说清了的空着
+	Now  string
+	// Changes 是要从 Was 改成 Now。哪一边空着就是那时没有。
+	Changes bool
+	Was     string
+}
+
 // Request 是一张审批。
 type Request struct {
 	ID    int64
@@ -37,6 +47,9 @@ type Request struct {
 	Dir      string // 在哪个目录
 	Commands []string
 	Changes  []Change
+	// Facts 是要改的不是文件时，改的是什么，一行一样。Icon 是标题前的图标，空着就看上面几样。
+	Facts []Fact
+	Icon  string
 	// Loses 是批准了就收不回来的：会删、会盖掉、会丢掉没存的改动。Title 里写着是什么。
 	// 不是的那些不等于没有后果，只是不知道，界面上什么都不多说。
 	Loses bool

@@ -610,6 +610,27 @@
   ],
   "tools_on_demand": [
     {
+      "name": "connector_offer",
+      "description": "Use when you need the user's calendar or reminders and have no tool for it: it shows the user a card that leads to the switch.\nMyWhale can read and change the Calendar and Reminders apps of this Mac, once the user has switched that on. Only the user can. Do not look for another way to them, such as AppleScript or files of those apps.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "which": {
+            "description": "What you need.",
+            "enum": [
+              "calendar",
+              "reminders"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "which"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "goal_missed",
       "description": "Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\nSay what did not hold, and what you need from them if anything. Then go on with what you can do.",
       "input": {

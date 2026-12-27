@@ -14,25 +14,28 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 左边那一列里不是连接器的几行。浏览器头一次打开才建，操作电脑根本不是连接器，都用固定的编号，没开过也在。
+// 左边那一列里自带的几行。浏览器、日历、提醒事项头一次打开才建，操作电脑根本不是连接器，都用固定的编号，没开过也在。
 const (
-	BrowserID  int64 = -1
-	ComputerID int64 = -2
-	ownHead    int64 = -3 // 两组的标题
-	joinedHead int64 = -4
+	BrowserID   int64 = -1
+	ComputerID  int64 = -2
+	ownHead     int64 = -3 // 两组的标题
+	joinedHead  int64 = -4
+	CalendarID  int64 = -5
+	RemindersID int64 = -6
 )
 
-// At 是打开连接器窗口时停在哪：一个连接器、BrowserID、ComputerID，或者弹出表单新接一个。
+// At 是打开连接器窗口时停在哪：一个连接器、上面这几个编号里的一个，或者弹出表单新接一个。
 // 都没说就停在上次那个。
 type At struct {
 	ID  int64
 	New bool
 }
 
-// Sockets 是连接器窗口里的东西：左边一列，自带的两样在最上面，右边是选中的那个。
+// Sockets 是连接器窗口里的东西：左边一列，自带的几样在最上面，右边是选中的那个。
 // 它比窗口长命，填到一半关了窗口，再打开还在填。
 type Sockets struct {
 	rack     Rack
+	diaries  Diaries
 	pod      func() []whales.Whale
 	now      func() time.Time
 	computer func() // 画操作电脑那一页
@@ -44,8 +47,8 @@ type Sockets struct {
 }
 
 // NewSockets 做一个。computer 画操作电脑那一页，它不是连接器，只是住在这个窗口里。
-func NewSockets(rack Rack, pod func() []whales.Whale, now func() time.Time, computer func()) *Sockets {
-	return &Sockets{rack: rack, pod: pod, now: now, computer: computer, at: ui.NewSignal[int64](0), form: newForm(rack, pod), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
+func NewSockets(rack Rack, diaries Diaries, pod func() []whales.Whale, now func() time.Time, computer func()) *Sockets {
+	return &Sockets{rack: rack, diaries: diaries, pod: pod, now: now, computer: computer, at: ui.NewSignal[int64](0), form: newForm(rack, pod), doomed: ui.NewSignal(false), beat: kit.NewBeat()}
 }
 
 // all、use 同 Rack 里的，绑定里读会跟着变。
@@ -103,7 +106,8 @@ func (k *Sockets) browser() int64 {
 // View 画整个窗口的内容。
 func (k *Sockets) View() {
 	k.beat.Follow(k.rack.Watch)
-	own := []int64{BrowserID, ComputerID}
+	k.beat.Follow(k.diaries.Watch)
+	own := []int64{BrowserID, ComputerID, CalendarID, RemindersID}
 	fresh := k.form.fresh
 	shelf := kit.Shelf{
 		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
@@ -126,6 +130,9 @@ func (k *Sockets) View() {
 				k.browsing()
 			case ComputerID:
 				k.computer()
+			case CalendarID, RemindersID:
+				d, _ := diaryAt(id)
+				k.keeping(d)
 			default:
 				k.open(id)
 			}
@@ -157,6 +164,9 @@ func (k *Sockets) look(id int64) kit.ShelfLook {
 		}
 		return l
 	}
+	if d, ok := diaryAt(id); ok {
+		return k.diaryLook(d)
+	}
 	c, _ := k.find(id)
 	l := kit.ShelfLook{Title: c.Title, Icon: face(c.Transport)}
 	l.State, l.Busy = k.ailing(c)
@@ -183,7 +193,7 @@ func (k *Sockets) menu(id int64, m *ui.Menu) {
 	if id == BrowserID {
 		at = ui.Untrack(k.browser)
 	}
-	if at <= 0 { // 操作电脑，和还没建的浏览器，没有能做的
+	if at <= 0 { // 操作电脑、日历、提醒事项，和还没建的浏览器，没有能做的
 		return
 	}
 	m.Item(locales.CommonTryAgain()).Icon(kit.MenuIcon(kit.SymRetry)).OnClick(func() { k.retry(at) })
@@ -205,11 +215,11 @@ func (k *Sockets) peek(id int64) (c Connector, ok bool) {
 	return c, ok
 }
 
-// others 是你自己接的，内置的浏览器有自己的一页。
+// others 是你自己接的，自带的各有自己的一页。
 func (k *Sockets) others() []int64 {
 	var out []int64
 	for _, c := range k.all() {
-		if !c.Browser {
+		if !c.Built() {
 			out = append(out, c.ID)
 		}
 	}
@@ -255,7 +265,7 @@ func (k *Sockets) open(id int64) {
 		usual := ui.Untrack(func() bool { return access.Usual() && k.usual(id) })
 		kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() {
 			kit.Group("", "", access.Row)
-			k.tools(id, false)
+			k.tools(id)
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button(locales.ConnectorsDelete(), kit.Plain, func() { k.doom(id) })
@@ -302,7 +312,7 @@ func (k *Sockets) unasked(id int64) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return unasked(names)
+	return unasked(names, c.names())
 }
 
 // notes 是开了却还没用上的几句：工具都关着，下次说话才换上。都没有就不占地方。

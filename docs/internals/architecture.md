@@ -495,7 +495,7 @@ stateDiagram-v2
 | dsh 还是跑了别的工具 | `engine` 的 `mayOnlyLook` | 这次试运行当场断掉，写明是哪个工具 |
 | 写文件、跑命令 | 没有工具可用 | 鲸鱼改用 `would_do` 说它本来要写哪个文件、跑哪条命令 |
 | 我们的工具 | `tools/look.go` 的 `manners` | 没写明只看的一律不做，记一笔。新工具不写就是不做 |
-| 连接器 | `connector.Relay` | 只放行标了只读、又定成直接用的。别的不调，记一笔。内置浏览器的全不放行 |
+| 连接器 | `connector.Relay` | 只放行标了只读、又定成直接用的。别的不调，记一笔。内置浏览器的全不放行。日历和提醒事项记的是会改哪一条、改成什么，和审批卡片一样 |
 | dsh 发来的审批和提问 | `engine` 的 `askedInALook` | 不去问用户，一律不准，审批记一笔 |
 
 - **命令一条都不跑。** 命令连不连网，dsh 哪一档沙箱都不管，看着只读的命令也能往外发东西，所以分不出哪条是安全的。结果里写明这些命令没有跑过。
@@ -678,6 +678,27 @@ flowchart LR
 - **做到一半被系统挡住。** 用户只给了几个应用时，从小程序的报错里认出是哪个应用，写进对话，鲸鱼可以接着做别的。授权被收回时停下这一回合或这件支线，写明缺哪一样。
 - 一头动电脑时别的鲸鱼不排队，也没有「正在操作」的提示，还没做。
 
+## 日历和提醒事项
+
+两个自带的连接器，默认关，打开一次所有鲸鱼都能用，要 macOS 14 以上（`engine/calendar.go`）。`SetCalendar` 只管开和关，给谁另记着，和浏览器一样。鲸鱼用的是这台电脑上「日历」和「提醒事项」里的东西，不用登录，也没有密钥。
+
+```mermaid
+flowchart LR
+  dsh --> relay["connector.Relay"]
+  relay -->|"内存里的一条线"| server["calendar.Server"]
+  gate["engine 的审批卡片"] -->|"calendar.Look：这一下会改什么"| helper
+  server -->|"一问一个进程"| helper["MyWhale Calendar and Reminders"]
+  helper --> mac["EventKit，macOS 的授权"]
+```
+
+- **读写日历的是另一个小程序** `MyWhale Calendar and Reminders.app`（`cmd/calendar`，Swift）。系统把授权给了哪个程序，就只有它有，所以看日历和操作电脑是两个程序，给了一样不等于给了另一样。日历和提醒事项在系统里本来就分开问，用同一个就行。装在数据目录的 `calendar/`，规矩和操作电脑的那个一样（`bundle.Install`）。
+- **问一句，答一句，退出。** 标准输入一行 JSON，标准输出一行 JSON。每次都是新的进程，权限、时区、内容就都是此刻的。没有允许时它不碰日历，只说没允许，系统不会因此弹窗。只有 `request` 会让系统问用户，只在用户打开开关、点「去允许…」时发。
+- **它只听 MyWhale 的。** 发布的包里写着只有 `com.liustack.mywhale` 叫得动它，起来时核对叫它的程序的签名（`Identity.swift`）。不然鲸鱼在命令行里跑它，就绕过审批了。开发时编的不查。
+- **工具在 MyWhale 里。** 连接器的连法多一种 `connector.Own`：不起别的程序，`Config.Own` 给一个 MCP 服务，用内存里的一条线接上。只给自带的用，用户新建、导入都写不出来。名字是 `mac-calendar` 和 `mac-reminders`，不和用户自己接的 `calendar` 撞。每次调用照样经过 `Relay`，档位和审批与别的连接器一样：看的直接用，加、改、勾掉、删先问。
+- **卡片写的是真的那一条。** 问用户之前 `calendar.Look` 先读出现在的样子，算出要改成什么，存进审批的 `about`。找不到、只读、参数不对的当场退回给鲸鱼，不拿来问用户。日程的编号里带着它几点开始，批准之前被挪过的就找不到了，不会改到另一次上。删除按收不回来的办（`LostEvent` `LostSeries` `LostReminder`）。
+- **系统让到哪一步：** 还没问、没给、只能加、管理员不让、全给了、查不到。那一页开着才定时问（没好 2 秒一次，好了 10 秒一次）。只能加时，加日程照样能用，看、改、删都退回，说清为什么。
+- **鲸鱼要用，开关却关着。** 它调 `connector_offer`，得到「有这个连接器，关着，让用户去打开」，对话里多一张去那个开关的卡片（`Notice` 的 `connect`）。开着没给这一头的、系统没让的也是这张。用户再说话之前，同一样只放一张。工具里没有打开它的办法。
+
 ## 文件的画面
 
 对话里的图片、视频首帧、PDF 和幻灯片首页都由系统快速查看生成（mygo 的 `plugins/thumbnail`），应用不解码、不存画面。
@@ -814,7 +835,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 **只认一份「肯定撤得回」的名单，名单外一律没有按钮，连「拒绝」也没有。** 所以这几种都没有：
 
 - 所有命令。`Loss` 是空的只说明没认出来，不说明没事（见「什么算收不回来」），`ls` 也一样。
-- 连接器的调用。只读是对方自己说的，核对不了。浏览器也算：页面上的按钮可能是下单，图只在卡片上。
+- 连接器的调用。只读是对方自己说的，核对不了。浏览器也算：页面上的按钮可能是下单，图只在卡片上。日历和提醒事项也算：共享的日历一加，别人就看见了。
 - 改、盖、删已有的文件，要跑起来的文件，隐藏文件夹和 `Library` 里的（程序的设置在那里），顺着链接过去的也算。
 - 能不能操作一个应用。答应以后里面的单步不再问。
 - 加文件夹、收技能、再打开停用的自动化、说做成了：批了马上有后果，或者要先读全文。
@@ -864,6 +885,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
 | 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
+| 日历和提醒事项 | `cmd/calendar`（小程序），`calendar`（工具和要改什么），`engine/calendar.go`，画面 `app/connectors/diary.go`，卡片怎么写在 `app/live/diary.go`，假日历 `calendar/calendartest` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |

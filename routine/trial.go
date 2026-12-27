@@ -40,6 +40,8 @@ type Step struct {
 	Tool string
 	Args string
 	Asks bool // the user would have been asked first
+	// About is what the application found out about the call, for whoever shows it.
+	About string
 }
 
 // StartTrial records that a routine is being tried out. A paused one can be, and a
@@ -87,8 +89,8 @@ func (s *Store) DoTrial(ctx context.Context, id, taskID int64) error {
 
 // Hold adds a step to the trial a whale is at.
 func (s *Store) Hold(ctx context.Context, whaleID int64, step Step) error {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO routine_trial_steps (trial_id, tool, args, asks)
-		SELECT id, ?, ?, ? FROM routine_trials WHERE whale_id = ? AND status = ?`, step.Tool, step.Args, step.Asks, whaleID, StatusRunning)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO routine_trial_steps (trial_id, tool, args, asks, about)
+		SELECT id, ?, ?, ?, ? FROM routine_trials WHERE whale_id = ? AND status = ?`, step.Tool, step.Args, step.Asks, step.About, whaleID, StatusRunning)
 	if err = mustChange(res, err); errors.Is(err, ErrNotFound) {
 		return ErrNoTrial
 	}
@@ -185,7 +187,7 @@ func selectTrials(ctx context.Context, q querier, where string, args ...any) ([]
 }
 
 func selectSteps(ctx context.Context, q querier, trialID int64) ([]Step, error) {
-	rows, err := q.QueryContext(ctx, `SELECT tool, args, asks FROM routine_trial_steps WHERE trial_id = ? ORDER BY id`, trialID)
+	rows, err := q.QueryContext(ctx, `SELECT tool, args, asks, about FROM routine_trial_steps WHERE trial_id = ? ORDER BY id`, trialID)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +195,7 @@ func selectSteps(ctx context.Context, q querier, trialID int64) ([]Step, error) 
 	var out []Step
 	for rows.Next() {
 		var x Step
-		if err := rows.Scan(&x.Tool, &x.Args, &x.Asks); err != nil {
+		if err := rows.Scan(&x.Tool, &x.Args, &x.Asks, &x.About); err != nil {
 			return nil, err
 		}
 		out = append(out, x)

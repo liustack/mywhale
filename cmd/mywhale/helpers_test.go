@@ -53,7 +53,14 @@ func TestFindTheCommandsForWhales(t *testing.T) {
 	want("", source, "repo/build/helpers")
 }
 
-func TestFindTheProgramThatControlsTheComputer(t *testing.T) {
+func TestFindTheProgramsMacOSAsksAbout(t *testing.T) {
+	for _, bundle := range []string{"MyWhale Computer Use.app", "MyWhale Calendar and Reminders.app"} {
+		t.Run(bundle, func(t *testing.T) { findProgram(t, bundle) })
+	}
+}
+
+func findProgram(t *testing.T, bundle string) {
+	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -73,15 +80,15 @@ func TestFindTheProgramThatControlsTheComputer(t *testing.T) {
 	}
 	want := func(source, app string) {
 		t.Helper()
-		if got := operatorFor(exe, source); got != app {
+		if got := brought(bundle, exe, source); got != app {
 			t.Errorf("找到 %q，应当是 %q", got, app)
 		}
 	}
 	want(source, "")
-	built := put("repo/build/helpers/MyWhale Computer Use.app")
+	built := put("repo/build/helpers/" + bundle)
 	want(source, built)
 	want("github.com/liustack/mywhale/cmd/mywhale/helpers.go", "") // 发布的版本不看仓库
-	bundled := put("MyWhale.app/Contents/Helpers/MyWhale Computer Use.app")
+	bundled := put("MyWhale.app/Contents/Helpers/" + bundle)
 	want(source, bundled)
 }
 

@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"cmp"
 	"image"
 	"path"
 	"strconv"
@@ -85,6 +86,9 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 				func() { ui.Text(locales.ApprovalOpaqueDetail).Style(theme.Note) })
 		})
 	}
+	for _, f := range r.Facts {
+		fact(f)
+	}
 	if r.Picture != nil {
 		picture(r.Picture)
 	}
@@ -154,6 +158,8 @@ func about(r Request) string { return "request " + strconv.FormatInt(r.ID, 10) }
 // sign 说这张审批主要是要动什么：一头新鲸鱼、文件、命令，还是看不到。
 func sign(r Request) string {
 	switch {
+	case r.Icon != "":
+		return r.Icon
 	case r.NewWhale:
 		return kit.SymCompose
 	case r.Opaque:
@@ -164,6 +170,28 @@ func sign(r Request) string {
 		return kit.SymChange
 	}
 	return kit.SymCommand
+}
+
+// fact 是要改的一项：图标说是哪一项，字是它的样子。从什么改成什么写在同一句里，备注这样的长句子整段写出来，不截断：你点头的就是这些。
+func fact(f Fact) {
+	words := f.Now
+	if f.Changes {
+		words = locales.FactBecomes(cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone()))
+	}
+	kit.Entry(theme.Row, func() { kit.Icon(f.Icon, theme.IconNote, theme.Secondary) }, func() {
+		ui.Text(words).Style(theme.Body, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0)).Label(f.Said()).Selectable()
+	})
+}
+
+// Said 是没有图标的地方怎么说这一项。
+func (f Fact) Said() string {
+	switch {
+	case f.Changes:
+		return locales.FactBecomesSaid(f.Name, cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone()))
+	case f.Name != "":
+		return locales.FactIs(f.Name, f.Now)
+	}
+	return f.Now
 }
 
 // picture 是网页现在的样子，整张都看得到。

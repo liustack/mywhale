@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/liustack/mywhale/calendar"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/whale/workdir"
 )
@@ -37,11 +38,20 @@ func helpersFor(exe, source string) string {
 }
 
 // operator 是操作电脑的那个小程序，和上面的命令放在一起，没打包的由 make computer 编。没有就是空的。
-func operator() string { return operatorFor(whereabouts()) }
+func operator() string {
+	exe, source := whereabouts()
+	return brought(computer.Bundle, exe, source)
+}
 
-func operatorFor(exe, source string) string {
+// diary 是读写日历和提醒事项的那个小程序，也在那里，没打包的由 make calendar 编。
+func diary() string {
+	exe, source := whereabouts()
+	return brought(calendar.Bundle, exe, source)
+}
+
+func brought(bundle, exe, source string) string {
 	for _, dir := range helperDirs(exe, source) {
-		app := filepath.Join(dir, computer.Bundle)
+		app := filepath.Join(dir, bundle)
 		if at, err := os.Stat(app); err == nil && at.IsDir() {
 			return app
 		}

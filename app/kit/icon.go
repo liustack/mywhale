@@ -12,17 +12,19 @@ import (
 
 // 产品里几样东西的图标，都用系统符号。只有鲸鱼系统里没有，自己画。
 const (
-	Whale    = "mywhale.whale"
-	Inbox    = "tray"
-	Task     = "checklist"
-	Memory   = "brain"
-	Routine  = "repeat"
-	Reminder = "bell"
-	Artifact = "shippingbox"
-	Skill    = "book.closed"
-	Plug     = "powerplug"
-	HandOut  = "arrowshape.turn.up.right"
-	HandIn   = "arrowshape.turn.up.left"
+	Whale     = "mywhale.whale"
+	Inbox     = "tray"
+	Task      = "checklist"
+	Memory    = "brain"
+	Routine   = "repeat"
+	Reminder  = "bell"
+	Calendar  = "calendar"
+	Reminders = "list.bullet"
+	Artifact  = "shippingbox"
+	Skill     = "book.closed"
+	Plug      = "powerplug"
+	HandOut   = "arrowshape.turn.up.right"
+	HandIn    = "arrowshape.turn.up.left"
 )
 
 // drawn 是自己画的符号。画在 100 见方里，和 SF Symbols 同一套网格：

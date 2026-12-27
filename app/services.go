@@ -48,6 +48,7 @@ type Services struct {
 	Skills     skills.Library
 	Connectors connectors.Rack
 	Computer   computer.Switch
+	Diaries    connectors.Diaries
 	Browsers   browse.Windows
 	Pages      pages.Looks
 }

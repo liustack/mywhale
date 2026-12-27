@@ -18,6 +18,9 @@ type Transport string
 const (
 	Stdio Transport = "stdio" // a program on this computer
 	HTTP  Transport = "http"  // streamable HTTP
+	// Own is a server inside this application, see Config.Own. Only a Builtin
+	// has it, and goes by its key there.
+	Own Transport = "own"
 )
 
 // Dir in an argument stands for a folder of the connector's own, one for each
@@ -107,6 +110,10 @@ func (d Definition) Check() error {
 		}
 		if err := d.checkURL(); err != nil {
 			return err
+		}
+	case Own:
+		if d.Command != "" || len(d.Args) > 0 || d.URL != "" || len(d.Values) > 0 {
+			return bad("one of ours takes nothing")
 		}
 	default:
 		return bad("unknown transport %q", d.Transport)

@@ -200,7 +200,20 @@ func (s *Store) line(ctx context.Context, c Connector, secrets map[string]string
 			d.Values[i].Value = secrets[v.Name]
 		}
 	}
-	if d.Transport == Stdio {
+	switch d.Transport {
+	case Own:
+		if s.cfg.Own == nil {
+			return Line{}, fmt.Errorf("there is no %s in this application", d.Name)
+		}
+		server, err := s.cfg.Own(d.Name, whaleID)
+		if err != nil {
+			return Line{}, err
+		}
+		here, there := mcp.NewInMemoryTransports()
+		// It ends with the other end of the line.
+		_, err = server.Connect(context.WithoutCancel(ctx), there, nil)
+		return Line{Transport: here}, err
+	case Stdio:
 		cmd, err := s.command(d, dir)
 		if err != nil {
 			return Line{}, err

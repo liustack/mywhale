@@ -98,6 +98,8 @@ var solid = map[string]string{
 	Skill:       "book.closed.circle.fill",
 	Stuck:       "hourglass.circle.fill",
 	Routine:     "repeat.circle.fill",
+	Calendar:    "calendar.circle.fill",
+	Reminders:   "list.bullet.circle.fill",
 	Goal:        "flag.checkered.circle.fill",
 }
 

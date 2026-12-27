@@ -106,7 +106,7 @@ func (w *Window) known(q string, c scope) []spot {
 	return append(out, facts...)
 }
 
-// plugged 是连接器里叫这个名字的，浏览器和操作电脑没开过也找得到。
+// plugged 是连接器里叫这个名字的，自带的没开过也找得到。
 func (w *Window) plugged(q string) (out []spot) {
 	if w.Connectors == nil {
 		return nil
@@ -118,8 +118,11 @@ func (w *Window) plugged(q string) (out []spot) {
 	}
 	add(connectors.BrowserID, locales.SettingsBrowser())
 	add(connectors.ComputerID, locales.SettingsComputer())
+	for _, d := range connectors.Kept {
+		add(d.ID(), d.Title())
+	}
 	for _, c := range w.sv.Connectors.Connectors() {
-		if !c.Browser {
+		if !c.Built() {
 			add(c.ID, c.Title)
 		}
 	}

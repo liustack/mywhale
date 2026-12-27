@@ -17,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/liustack/mywhale/calendar/calendartest"
 	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
@@ -43,6 +44,8 @@ type World struct {
 	Pages *Pages
 	// Operator stands for the program that controls the computer.
 	Operator *Operator
+	// Diary stands for the user's Calendar and Reminders.
+	Diary *calendartest.Diary
 
 	disk   *Disk
 	config func(*engine.Config)
@@ -135,7 +138,7 @@ func (w *World) Awake() bool {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Browser: &browsertest.Browser{}, Pages: &Pages{}, Operator: NewOperator(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Browser: &browsertest.Browser{}, Pages: &Pages{}, Operator: NewOperator(), Diary: calendartest.New(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -164,7 +167,7 @@ func (w *World) boot(file string) {
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
-		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash, Look: w.Pages.look, Operator: w.Operator,
+		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash, Look: w.Pages.look, Operator: w.Operator, Calendar: w.Diary,
 		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Browser: w.Browser,
 		Log: func(err error) {
 			w.mu.Lock()

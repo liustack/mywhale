@@ -4337,6 +4337,42 @@ func (msgs Messages) SettingsComputer() string {
 	return Catalog.Format(msgs.locale, "settingsComputer", nil)
 }
 
+// SettingsCalendar says "Calendar"
+// in the language the app shows.
+//
+// The built-in connector to the Calendar app, in lists and as the title of
+// its page. The name Apple gives the app.
+func SettingsCalendar() string {
+	return Catalog.Say("settingsCalendar", nil)
+}
+
+// SettingsCalendar says "Calendar"
+// in the language of msgs.
+//
+// The built-in connector to the Calendar app, in lists and as the title of
+// its page. The name Apple gives the app.
+func (msgs Messages) SettingsCalendar() string {
+	return Catalog.Format(msgs.locale, "settingsCalendar", nil)
+}
+
+// SettingsReminders says "Reminders"
+// in the language the app shows.
+//
+// The built-in connector to the Reminders app. The name Apple gives the
+// app.
+func SettingsReminders() string {
+	return Catalog.Say("settingsReminders", nil)
+}
+
+// SettingsReminders says "Reminders"
+// in the language of msgs.
+//
+// The built-in connector to the Reminders app. The name Apple gives the
+// app.
+func (msgs Messages) SettingsReminders() string {
+	return Catalog.Format(msgs.locale, "settingsReminders", nil)
+}
+
 // SettingsFolders says "Folders"
 // in the language the app shows.
 //
@@ -8125,6 +8161,714 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
+// CalendarSwitch says "Let whales use your calendar"
+// in the language the app shows.
+//
+// The one switch on the Calendar page, and the title of a card in the chat
+// that leads to it.
+func CalendarSwitch() string {
+	return Catalog.Say("calendarSwitch", nil)
+}
+
+// CalendarSwitch says "Let whales use your calendar"
+// in the language of msgs.
+//
+// The one switch on the Calendar page, and the title of a card in the chat
+// that leads to it.
+func (msgs Messages) CalendarSwitch() string {
+	return Catalog.Format(msgs.locale, "calendarSwitch", nil)
+}
+
+// RemindersSwitch says "Let whales use your reminders"
+// in the language the app shows.
+//
+// The one switch on the Reminders page, and the title of a card in the chat
+// that leads to it.
+func RemindersSwitch() string {
+	return Catalog.Say("remindersSwitch", nil)
+}
+
+// RemindersSwitch says "Let whales use your reminders"
+// in the language of msgs.
+//
+// The one switch on the Reminders page, and the title of a card in the chat
+// that leads to it.
+func (msgs Messages) RemindersSwitch() string {
+	return Catalog.Format(msgs.locale, "remindersSwitch", nil)
+}
+
+// DiaryRights says "What You Need to Allow"
+// in the language the app shows.
+//
+// Heading over the one permission macOS asks for, on the Calendar and
+// Reminders pages.
+func DiaryRights() string {
+	return Catalog.Say("diaryRights", nil)
+}
+
+// DiaryRights says "What You Need to Allow"
+// in the language of msgs.
+//
+// Heading over the one permission macOS asks for, on the Calendar and
+// Reminders pages.
+func (msgs Messages) DiaryRights() string {
+	return Catalog.Format(msgs.locale, "diaryRights", nil)
+}
+
+// CalendarRight says "Full access to your calendar"
+// in the language the app shows.
+//
+// That permission. macOS words it “Full Access”, use the same.
+func CalendarRight() string {
+	return Catalog.Say("calendarRight", nil)
+}
+
+// CalendarRight says "Full access to your calendar"
+// in the language of msgs.
+//
+// That permission. macOS words it “Full Access”, use the same.
+func (msgs Messages) CalendarRight() string {
+	return Catalog.Format(msgs.locale, "calendarRight", nil)
+}
+
+// RemindersRight says "Access to your reminders"
+// in the language the app shows.
+//
+// That permission for Reminders.
+func RemindersRight() string {
+	return Catalog.Say("remindersRight", nil)
+}
+
+// RemindersRight says "Access to your reminders"
+// in the language of msgs.
+//
+// That permission for Reminders.
+func (msgs Messages) RemindersRight() string {
+	return Catalog.Format(msgs.locale, "remindersRight", nil)
+}
+
+// CalendarUnasked says "When macOS asks, choose “Allow Full Access”."
+// in the language the app shows.
+//
+// Below that permission before macOS has asked. The quoted words are the
+// button macOS shows.
+func CalendarUnasked() string {
+	return Catalog.Say("calendarUnasked", nil)
+}
+
+// CalendarUnasked says "When macOS asks, choose “Allow Full Access”."
+// in the language of msgs.
+//
+// Below that permission before macOS has asked. The quoted words are the
+// button macOS shows.
+func (msgs Messages) CalendarUnasked() string {
+	return Catalog.Format(msgs.locale, "calendarUnasked", nil)
+}
+
+// RemindersUnasked says "When macOS asks, allow it."
+// in the language the app shows.
+//
+// The same for Reminders.
+func RemindersUnasked() string {
+	return Catalog.Say("remindersUnasked", nil)
+}
+
+// RemindersUnasked says "When macOS asks, allow it."
+// in the language of msgs.
+//
+// The same for Reminders.
+func (msgs Messages) RemindersUnasked() string {
+	return Catalog.Format(msgs.locale, "remindersUnasked", nil)
+}
+
+// DiaryAsking says "Waiting for you"
+// in the language the app shows.
+//
+// At the end of that row while the question of macOS is on the screen.
+func DiaryAsking() string {
+	return Catalog.Say("diaryAsking", nil)
+}
+
+// DiaryAsking says "Waiting for you"
+// in the language of msgs.
+//
+// At the end of that row while the question of macOS is on the screen.
+func (msgs Messages) DiaryAsking() string {
+	return Catalog.Format(msgs.locale, "diaryAsking", nil)
+}
+
+// DiaryAll says "It can look, add, change and delete."
+// in the language the app shows.
+//
+// Below that permission once it is given.
+func DiaryAll() string {
+	return Catalog.Say("diaryAll", nil)
+}
+
+// DiaryAll says "It can look, add, change and delete."
+// in the language of msgs.
+//
+// Below that permission once it is given.
+func (msgs Messages) DiaryAll() string {
+	return Catalog.Format(msgs.locale, "diaryAll", nil)
+}
+
+// CalendarNone says "You said no, so it can’t see or change anything. In System Settings, find {app} and choose Full Access."
+// in the language the app shows.
+//
+// Below that permission. app is the name in the list of System Settings.
+func CalendarNone(app string) string {
+	return Catalog.Say("calendarNone", map[string]any{"app": app})
+}
+
+// CalendarNone says "You said no, so it can’t see or change anything. In System Settings, find {app} and choose Full Access."
+// in the language of msgs.
+//
+// Below that permission. app is the name in the list of System Settings.
+func (msgs Messages) CalendarNone(app string) string {
+	return Catalog.Format(msgs.locale, "calendarNone", map[string]any{"app": app})
+}
+
+// RemindersNone says "You said no, so it can’t see or change anything. In System Settings, turn on {app}."
+// in the language the app shows.
+//
+// The same for Reminders, which has a plain switch there.
+func RemindersNone(app string) string {
+	return Catalog.Say("remindersNone", map[string]any{"app": app})
+}
+
+// RemindersNone says "You said no, so it can’t see or change anything. In System Settings, turn on {app}."
+// in the language of msgs.
+//
+// The same for Reminders, which has a plain switch there.
+func (msgs Messages) RemindersNone(app string) string {
+	return Catalog.Format(msgs.locale, "remindersNone", map[string]any{"app": app})
+}
+
+// CalendarAddOnly says "You let it add events and nothing else. New ones work. It can’t see, change or delete the ones you have. For that, …"
+// in the language the app shows.
+//
+// Below that permission when the user chose Add Only: what works and what
+// does not.
+func CalendarAddOnly(app string) string {
+	return Catalog.Say("calendarAddOnly", map[string]any{"app": app})
+}
+
+// CalendarAddOnly says "You let it add events and nothing else. New ones work. It can’t see, change or delete the ones you have. For that, …"
+// in the language of msgs.
+//
+// Below that permission when the user chose Add Only: what works and what
+// does not.
+func (msgs Messages) CalendarAddOnly(app string) string {
+	return Catalog.Format(msgs.locale, "calendarAddOnly", map[string]any{"app": app})
+}
+
+// DiaryRestricted says "Whoever manages this Mac doesn’t allow this. Only they can change it."
+// in the language the app shows.
+//
+// Below that permission when a profile or Screen Time forbids it.
+func DiaryRestricted() string {
+	return Catalog.Say("diaryRestricted", nil)
+}
+
+// DiaryRestricted says "Whoever manages this Mac doesn’t allow this. Only they can change it."
+// in the language of msgs.
+//
+// Below that permission when a profile or Screen Time forbids it.
+func (msgs Messages) DiaryRestricted() string {
+	return Catalog.Format(msgs.locale, "diaryRestricted", nil)
+}
+
+// DiaryNotAllowed says "Not allowed"
+// in the language the app shows.
+//
+// Two words in the list of connectors: on, and macOS does not let it
+// through.
+func DiaryNotAllowed() string {
+	return Catalog.Say("diaryNotAllowed", nil)
+}
+
+// DiaryNotAllowed says "Not allowed"
+// in the language of msgs.
+//
+// Two words in the list of connectors: on, and macOS does not let it
+// through.
+func (msgs Messages) DiaryNotAllowed() string {
+	return Catalog.Format(msgs.locale, "diaryNotAllowed", nil)
+}
+
+// DiaryAddOnly says "Can only add"
+// in the language the app shows.
+//
+// Two words in the list of connectors: on, and the user allowed adding
+// events only.
+func DiaryAddOnly() string {
+	return Catalog.Say("diaryAddOnly", nil)
+}
+
+// DiaryAddOnly says "Can only add"
+// in the language of msgs.
+//
+// Two words in the list of connectors: on, and the user allowed adding
+// events only.
+func (msgs Messages) DiaryAddOnly() string {
+	return Catalog.Format(msgs.locale, "diaryAddOnly", nil)
+}
+
+// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything"
+// in the language the app shows.
+//
+// A thing to know, on the Calendar page.
+func CalendarAsks() string {
+	return Catalog.Say("calendarAsks", nil)
+}
+
+// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything"
+// in the language of msgs.
+//
+// A thing to know, on the Calendar page.
+func (msgs Messages) CalendarAsks() string {
+	return Catalog.Format(msgs.locale, "calendarAsks", nil)
+}
+
+// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any"
+// in the language the app shows.
+//
+// A thing to know, on the Reminders page.
+func RemindersAsks() string {
+	return Catalog.Say("remindersAsks", nil)
+}
+
+// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any"
+// in the language of msgs.
+//
+// A thing to know, on the Reminders page.
+func (msgs Messages) RemindersAsks() string {
+	return Catalog.Format(msgs.locale, "remindersAsks", nil)
+}
+
+// CalendarHere says "They use the calendar on this Mac, with every account you added to it"
+// in the language the app shows.
+//
+// A thing to know, on the Calendar page.
+func CalendarHere() string {
+	return Catalog.Say("calendarHere", nil)
+}
+
+// CalendarHere says "They use the calendar on this Mac, with every account you added to it"
+// in the language of msgs.
+//
+// A thing to know, on the Calendar page.
+func (msgs Messages) CalendarHere() string {
+	return Catalog.Format(msgs.locale, "calendarHere", nil)
+}
+
+// RemindersHere says "They use the reminders on this Mac, with every account you added to them"
+// in the language the app shows.
+//
+// A thing to know, on the Reminders page.
+func RemindersHere() string {
+	return Catalog.Say("remindersHere", nil)
+}
+
+// RemindersHere says "They use the reminders on this Mac, with every account you added to them"
+// in the language of msgs.
+//
+// A thing to know, on the Reminders page.
+func (msgs Messages) RemindersHere() string {
+	return Catalog.Format(msgs.locale, "remindersHere", nil)
+}
+
+// DiaryHereMore says "There’s nothing to sign in to, and no key to paste."
+// in the language the app shows.
+//
+// Below that.
+func DiaryHereMore() string {
+	return Catalog.Say("diaryHereMore", nil)
+}
+
+// DiaryHereMore says "There’s nothing to sign in to, and no key to paste."
+// in the language of msgs.
+//
+// Below that.
+func (msgs Messages) DiaryHereMore() string {
+	return Catalog.Format(msgs.locale, "diaryHereMore", nil)
+}
+
+// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it"
+// in the language the app shows.
+//
+// A thing to know, on both pages. DeepSeek is the company whose model
+// answers.
+func DiarySent() string {
+	return Catalog.Say("diarySent", nil)
+}
+
+// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it"
+// in the language of msgs.
+//
+// A thing to know, on both pages. DeepSeek is the company whose model
+// answers.
+func (msgs Messages) DiarySent() string {
+	return Catalog.Format(msgs.locale, "diarySent", nil)
+}
+
+// DiarySentMore says "MyWhale itself uploads nothing."
+// in the language the app shows.
+//
+// Below that.
+func DiarySentMore() string {
+	return Catalog.Say("diarySentMore", nil)
+}
+
+// DiarySentMore says "MyWhale itself uploads nothing."
+// in the language of msgs.
+//
+// Below that.
+func (msgs Messages) DiarySentMore() string {
+	return Catalog.Format(msgs.locale, "diarySentMore", nil)
+}
+
+// CalendarToolCalendars says "See which calendars you have"
+// in the language the app shows.
+//
+// What a whale may do with the calendar, one of a list, each with a choice
+// of off, ask first and use freely.
+func CalendarToolCalendars() string {
+	return Catalog.Say("calendarToolCalendars", nil)
+}
+
+// CalendarToolCalendars says "See which calendars you have"
+// in the language of msgs.
+//
+// What a whale may do with the calendar, one of a list, each with a choice
+// of off, ask first and use freely.
+func (msgs Messages) CalendarToolCalendars() string {
+	return Catalog.Format(msgs.locale, "calendarToolCalendars", nil)
+}
+
+// CalendarToolEvents says "Look at events"
+// in the language the app shows.
+//
+// As above.
+func CalendarToolEvents() string {
+	return Catalog.Say("calendarToolEvents", nil)
+}
+
+// CalendarToolEvents says "Look at events"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) CalendarToolEvents() string {
+	return Catalog.Format(msgs.locale, "calendarToolEvents", nil)
+}
+
+// CalendarToolEvent says "Read all of one event"
+// in the language the app shows.
+//
+// As above.
+func CalendarToolEvent() string {
+	return Catalog.Say("calendarToolEvent", nil)
+}
+
+// CalendarToolEvent says "Read all of one event"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) CalendarToolEvent() string {
+	return Catalog.Format(msgs.locale, "calendarToolEvent", nil)
+}
+
+// CalendarToolCreate says "Add an event"
+// in the language the app shows.
+//
+// As above.
+func CalendarToolCreate() string {
+	return Catalog.Say("calendarToolCreate", nil)
+}
+
+// CalendarToolCreate says "Add an event"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) CalendarToolCreate() string {
+	return Catalog.Format(msgs.locale, "calendarToolCreate", nil)
+}
+
+// CalendarToolUpdate says "Change an event"
+// in the language the app shows.
+//
+// As above.
+func CalendarToolUpdate() string {
+	return Catalog.Say("calendarToolUpdate", nil)
+}
+
+// CalendarToolUpdate says "Change an event"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) CalendarToolUpdate() string {
+	return Catalog.Format(msgs.locale, "calendarToolUpdate", nil)
+}
+
+// CalendarToolDelete says "Delete an event"
+// in the language the app shows.
+//
+// As above.
+func CalendarToolDelete() string {
+	return Catalog.Say("calendarToolDelete", nil)
+}
+
+// CalendarToolDelete says "Delete an event"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) CalendarToolDelete() string {
+	return Catalog.Format(msgs.locale, "calendarToolDelete", nil)
+}
+
+// RemindersToolLists says "See which lists you have"
+// in the language the app shows.
+//
+// What a whale may do with the reminders, as above.
+func RemindersToolLists() string {
+	return Catalog.Say("remindersToolLists", nil)
+}
+
+// RemindersToolLists says "See which lists you have"
+// in the language of msgs.
+//
+// What a whale may do with the reminders, as above.
+func (msgs Messages) RemindersToolLists() string {
+	return Catalog.Format(msgs.locale, "remindersToolLists", nil)
+}
+
+// RemindersToolReminders says "Look at reminders"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolReminders() string {
+	return Catalog.Say("remindersToolReminders", nil)
+}
+
+// RemindersToolReminders says "Look at reminders"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolReminders() string {
+	return Catalog.Format(msgs.locale, "remindersToolReminders", nil)
+}
+
+// RemindersToolReminder says "Read all of one reminder"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolReminder() string {
+	return Catalog.Say("remindersToolReminder", nil)
+}
+
+// RemindersToolReminder says "Read all of one reminder"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolReminder() string {
+	return Catalog.Format(msgs.locale, "remindersToolReminder", nil)
+}
+
+// RemindersToolCreate says "Add a reminder"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolCreate() string {
+	return Catalog.Say("remindersToolCreate", nil)
+}
+
+// RemindersToolCreate says "Add a reminder"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolCreate() string {
+	return Catalog.Format(msgs.locale, "remindersToolCreate", nil)
+}
+
+// RemindersToolUpdate says "Change a reminder"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolUpdate() string {
+	return Catalog.Say("remindersToolUpdate", nil)
+}
+
+// RemindersToolUpdate says "Change a reminder"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolUpdate() string {
+	return Catalog.Format(msgs.locale, "remindersToolUpdate", nil)
+}
+
+// RemindersToolComplete says "Complete a reminder"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolComplete() string {
+	return Catalog.Say("remindersToolComplete", nil)
+}
+
+// RemindersToolComplete says "Complete a reminder"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolComplete() string {
+	return Catalog.Format(msgs.locale, "remindersToolComplete", nil)
+}
+
+// RemindersToolDelete says "Delete a reminder"
+// in the language the app shows.
+//
+// As above.
+func RemindersToolDelete() string {
+	return Catalog.Say("remindersToolDelete", nil)
+}
+
+// RemindersToolDelete says "Delete a reminder"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) RemindersToolDelete() string {
+	return Catalog.Format(msgs.locale, "remindersToolDelete", nil)
+}
+
+// OfferCalendarOff says "It’s off. Once it’s on, your whales see your events, and ask before they change anything."
+// in the language the app shows.
+//
+// On a card in the chat, after the user asked a whale something that needs
+// the calendar.
+func OfferCalendarOff() string {
+	return Catalog.Say("offerCalendarOff", nil)
+}
+
+// OfferCalendarOff says "It’s off. Once it’s on, your whales see your events, and ask before they change anything."
+// in the language of msgs.
+//
+// On a card in the chat, after the user asked a whale something that needs
+// the calendar.
+func (msgs Messages) OfferCalendarOff() string {
+	return Catalog.Format(msgs.locale, "offerCalendarOff", nil)
+}
+
+// OfferRemindersOff says "It’s off. Once it’s on, your whales see your reminders, and ask before they change anything."
+// in the language the app shows.
+//
+// The same for Reminders.
+func OfferRemindersOff() string {
+	return Catalog.Say("offerRemindersOff", nil)
+}
+
+// OfferRemindersOff says "It’s off. Once it’s on, your whales see your reminders, and ask before they change anything."
+// in the language of msgs.
+//
+// The same for Reminders.
+func (msgs Messages) OfferRemindersOff() string {
+	return Catalog.Format(msgs.locale, "offerRemindersOff", nil)
+}
+
+// OfferBarred says "It’s on, but macOS doesn’t let it through yet."
+// in the language the app shows.
+//
+// On that card when the switch is on and the permission is missing.
+func OfferBarred() string {
+	return Catalog.Say("offerBarred", nil)
+}
+
+// OfferBarred says "It’s on, but macOS doesn’t let it through yet."
+// in the language of msgs.
+//
+// On that card when the switch is on and the permission is missing.
+func (msgs Messages) OfferBarred() string {
+	return Catalog.Format(msgs.locale, "offerBarred", nil)
+}
+
+// OfferAddOnly says "It’s on, but you let it add events and nothing else."
+// in the language the app shows.
+//
+// On that card when the user chose Add Only.
+func OfferAddOnly() string {
+	return Catalog.Say("offerAddOnly", nil)
+}
+
+// OfferAddOnly says "It’s on, but you let it add events and nothing else."
+// in the language of msgs.
+//
+// On that card when the user chose Add Only.
+func (msgs Messages) OfferAddOnly() string {
+	return Catalog.Format(msgs.locale, "offerAddOnly", nil)
+}
+
+// OfferLeftOut says "It’s on, but not for this whale. You choose who can use it."
+// in the language the app shows.
+//
+// On that card when the switch is on and the user left this whale out.
+func OfferLeftOut() string {
+	return Catalog.Say("offerLeftOut", nil)
+}
+
+// OfferLeftOut says "It’s on, but not for this whale. You choose who can use it."
+// in the language of msgs.
+//
+// On that card when the switch is on and the user left this whale out.
+func (msgs Messages) OfferLeftOut() string {
+	return Catalog.Format(msgs.locale, "offerLeftOut", nil)
+}
+
+// OfferSwitch says "Turn On…"
+// in the language the app shows.
+//
+// Button of that card. It opens the page with the switch.
+func OfferSwitch() string {
+	return Catalog.Say("offerSwitch", nil)
+}
+
+// OfferSwitch says "Turn On…"
+// in the language of msgs.
+//
+// Button of that card. It opens the page with the switch.
+func (msgs Messages) OfferSwitch() string {
+	return Catalog.Format(msgs.locale, "offerSwitch", nil)
+}
+
+// OfferCalendarReady says "Whales can use your calendar now. Ask again"
+// in the language the app shows.
+//
+// What that card becomes when nothing is missing any more.
+func OfferCalendarReady() string {
+	return Catalog.Say("offerCalendarReady", nil)
+}
+
+// OfferCalendarReady says "Whales can use your calendar now. Ask again"
+// in the language of msgs.
+//
+// What that card becomes when nothing is missing any more.
+func (msgs Messages) OfferCalendarReady() string {
+	return Catalog.Format(msgs.locale, "offerCalendarReady", nil)
+}
+
+// OfferRemindersReady says "Whales can use your reminders now. Ask again"
+// in the language the app shows.
+//
+// The same for Reminders.
+func OfferRemindersReady() string {
+	return Catalog.Say("offerRemindersReady", nil)
+}
+
+// OfferRemindersReady says "Whales can use your reminders now. Ask again"
+// in the language of msgs.
+//
+// The same for Reminders.
+func (msgs Messages) OfferRemindersReady() string {
+	return Catalog.Format(msgs.locale, "offerRemindersReady", nil)
+}
+
 // FoldersAdd says "Add Folder…"
 // in the language the app shows.
 //
@@ -10483,6 +11227,56 @@ func (msgs Messages) StepPageDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepPageDid", map[string]any{"count": count})
 }
 
+// StepOffer says "Ask you to connect something"
+// in the language the app shows.
+//
+// The whale needs the calendar or the reminders and can’t switch them on
+// itself, so it shows you where.
+func StepOffer() string {
+	return Catalog.Say("stepOffer", nil)
+}
+
+// StepOffer says "Ask you to connect something"
+// in the language of msgs.
+//
+// The whale needs the calendar or the reminders and can’t switch them on
+// itself, so it shows you where.
+func (msgs Messages) StepOffer() string {
+	return Catalog.Format(msgs.locale, "stepOffer", nil)
+}
+
+// StepOfferNow says "Asking you to connect {what}"
+// in the language the app shows.
+//
+// what is mostly empty.
+func StepOfferNow(what string) string {
+	return Catalog.Say("stepOfferNow", map[string]any{"what": what})
+}
+
+// StepOfferNow says "Asking you to connect {what}"
+// in the language of msgs.
+//
+// what is mostly empty.
+func (msgs Messages) StepOfferNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepOfferNow", map[string]any{"what": what})
+}
+
+// StepOfferDid says "{count, plural, one {Asked you to connect something} other {Asked you to connect something # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepOfferDid(count int) string {
+	return Catalog.Say("stepOfferDid", map[string]any{"count": count})
+}
+
+// StepOfferDid says "{count, plural, one {Asked you to connect something} other {Asked you to connect something # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepOfferDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepOfferDid", map[string]any{"count": count})
+}
+
 // StepReady says "See what’s ready to use"
 // in the language the app shows.
 //
@@ -12615,6 +13409,54 @@ func (msgs Messages) ApprovalLostRemoteBranchPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostRemoteBranchPiped", nil)
 }
 
+// ApprovalLostEvent says "Delete {what} from your calendar"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of one event.
+func ApprovalLostEvent(what string) string {
+	return Catalog.Say("approvalLostEvent", map[string]any{"what": what})
+}
+
+// ApprovalLostEvent says "Delete {what} from your calendar"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of one event.
+func (msgs Messages) ApprovalLostEvent(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostEvent", map[string]any{"what": what})
+}
+
+// ApprovalLostSeries says "Delete {what} and all later ones from your calendar"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of an event that repeats.
+func ApprovalLostSeries(what string) string {
+	return Catalog.Say("approvalLostSeries", map[string]any{"what": what})
+}
+
+// ApprovalLostSeries says "Delete {what} and all later ones from your calendar"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of an event that repeats.
+func (msgs Messages) ApprovalLostSeries(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostSeries", map[string]any{"what": what})
+}
+
+// ApprovalLostReminder says "Delete the reminder {what}"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of one reminder.
+func ApprovalLostReminder(what string) string {
+	return Catalog.Say("approvalLostReminder", map[string]any{"what": what})
+}
+
+// ApprovalLostReminder says "Delete the reminder {what}"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of one reminder.
+func (msgs Messages) ApprovalLostReminder(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostReminder", map[string]any{"what": what})
+}
+
 // ApprovalLostUnknown says "Do something that can’t be undone"
 // in the language the app shows.
 //
@@ -13337,6 +14179,632 @@ func ApprovalTool(tool string) string {
 // Title of a card for any other tool.
 func (msgs Messages) ApprovalTool(tool string) string {
 	return Catalog.Format(msgs.locale, "approvalTool", map[string]any{"tool": tool})
+}
+
+// ApprovalEventAdd says "Add “{title}” to your calendar"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalEventAdd(title string) string {
+	return Catalog.Say("approvalEventAdd", map[string]any{"title": title})
+}
+
+// ApprovalEventAdd says "Add “{title}” to your calendar"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalEventAdd(title string) string {
+	return Catalog.Format(msgs.locale, "approvalEventAdd", map[string]any{"title": title})
+}
+
+// ApprovalEventChange says "Change “{title}” in your calendar"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalEventChange(title string) string {
+	return Catalog.Say("approvalEventChange", map[string]any{"title": title})
+}
+
+// ApprovalEventChange says "Change “{title}” in your calendar"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalEventChange(title string) string {
+	return Catalog.Format(msgs.locale, "approvalEventChange", map[string]any{"title": title})
+}
+
+// ApprovalReminderAdd says "Add the reminder “{title}”"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalReminderAdd(title string) string {
+	return Catalog.Say("approvalReminderAdd", map[string]any{"title": title})
+}
+
+// ApprovalReminderAdd says "Add the reminder “{title}”"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalReminderAdd(title string) string {
+	return Catalog.Format(msgs.locale, "approvalReminderAdd", map[string]any{"title": title})
+}
+
+// ApprovalReminderChange says "Change the reminder “{title}”"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalReminderChange(title string) string {
+	return Catalog.Say("approvalReminderChange", map[string]any{"title": title})
+}
+
+// ApprovalReminderChange says "Change the reminder “{title}”"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalReminderChange(title string) string {
+	return Catalog.Format(msgs.locale, "approvalReminderChange", map[string]any{"title": title})
+}
+
+// ApprovalReminderDone says "Complete the reminder “{title}”"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalReminderDone(title string) string {
+	return Catalog.Say("approvalReminderDone", map[string]any{"title": title})
+}
+
+// ApprovalReminderDone says "Complete the reminder “{title}”"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalReminderDone(title string) string {
+	return Catalog.Format(msgs.locale, "approvalReminderDone", map[string]any{"title": title})
+}
+
+// ApprovalReminderReopen says "Mark the reminder “{title}” as not completed"
+// in the language the app shows.
+//
+// Title of an approval.
+func ApprovalReminderReopen(title string) string {
+	return Catalog.Say("approvalReminderReopen", map[string]any{"title": title})
+}
+
+// ApprovalReminderReopen says "Mark the reminder “{title}” as not completed"
+// in the language of msgs.
+//
+// Title of an approval.
+func (msgs Messages) ApprovalReminderReopen(title string) string {
+	return Catalog.Format(msgs.locale, "approvalReminderReopen", map[string]any{"title": title})
+}
+
+// FactTitle says "Title"
+// in the language the app shows.
+//
+// VoiceOver name of a line on such a card, in front of what it is going to
+// be.
+func FactTitle() string {
+	return Catalog.Say("factTitle", nil)
+}
+
+// FactTitle says "Title"
+// in the language of msgs.
+//
+// VoiceOver name of a line on such a card, in front of what it is going to
+// be.
+func (msgs Messages) FactTitle() string {
+	return Catalog.Format(msgs.locale, "factTitle", nil)
+}
+
+// FactWhen says "Time"
+// in the language the app shows.
+//
+// As above.
+func FactWhen() string {
+	return Catalog.Say("factWhen", nil)
+}
+
+// FactWhen says "Time"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactWhen() string {
+	return Catalog.Format(msgs.locale, "factWhen", nil)
+}
+
+// FactDue says "Due"
+// in the language the app shows.
+//
+// As above.
+func FactDue() string {
+	return Catalog.Say("factDue", nil)
+}
+
+// FactDue says "Due"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactDue() string {
+	return Catalog.Format(msgs.locale, "factDue", nil)
+}
+
+// FactCalendar says "Calendar"
+// in the language the app shows.
+//
+// As above.
+func FactCalendar() string {
+	return Catalog.Say("factCalendar", nil)
+}
+
+// FactCalendar says "Calendar"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactCalendar() string {
+	return Catalog.Format(msgs.locale, "factCalendar", nil)
+}
+
+// FactList says "List"
+// in the language the app shows.
+//
+// As above.
+func FactList() string {
+	return Catalog.Say("factList", nil)
+}
+
+// FactList says "List"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactList() string {
+	return Catalog.Format(msgs.locale, "factList", nil)
+}
+
+// FactPlace says "Location"
+// in the language the app shows.
+//
+// As above.
+func FactPlace() string {
+	return Catalog.Say("factPlace", nil)
+}
+
+// FactPlace says "Location"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactPlace() string {
+	return Catalog.Format(msgs.locale, "factPlace", nil)
+}
+
+// FactNotes says "Notes"
+// in the language the app shows.
+//
+// As above.
+func FactNotes() string {
+	return Catalog.Say("factNotes", nil)
+}
+
+// FactNotes says "Notes"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactNotes() string {
+	return Catalog.Format(msgs.locale, "factNotes", nil)
+}
+
+// FactRepeats says "Repeats"
+// in the language the app shows.
+//
+// As above.
+func FactRepeats() string {
+	return Catalog.Say("factRepeats", nil)
+}
+
+// FactRepeats says "Repeats"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactRepeats() string {
+	return Catalog.Format(msgs.locale, "factRepeats", nil)
+}
+
+// FactAlerts says "Alert"
+// in the language the app shows.
+//
+// As above.
+func FactAlerts() string {
+	return Catalog.Say("factAlerts", nil)
+}
+
+// FactAlerts says "Alert"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactAlerts() string {
+	return Catalog.Format(msgs.locale, "factAlerts", nil)
+}
+
+// FactPriority says "Priority"
+// in the language the app shows.
+//
+// As above.
+func FactPriority() string {
+	return Catalog.Say("factPriority", nil)
+}
+
+// FactPriority says "Priority"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) FactPriority() string {
+	return Catalog.Format(msgs.locale, "factPriority", nil)
+}
+
+// FactIs says "{name}: {value}"
+// in the language the app shows.
+//
+// VoiceOver reads one line of such a card.
+func FactIs(name string, value string) string {
+	return Catalog.Say("factIs", map[string]any{"name": name, "value": value})
+}
+
+// FactIs says "{name}: {value}"
+// in the language of msgs.
+//
+// VoiceOver reads one line of such a card.
+func (msgs Messages) FactIs(name string, value string) string {
+	return Catalog.Format(msgs.locale, "factIs", map[string]any{"name": name, "value": value})
+}
+
+// FactBecomes says "{was} → {now}"
+// in the language the app shows.
+//
+// What a line says now and what it is going to say.
+func FactBecomes(was string, now string) string {
+	return Catalog.Say("factBecomes", map[string]any{"was": was, "now": now})
+}
+
+// FactBecomes says "{was} → {now}"
+// in the language of msgs.
+//
+// What a line says now and what it is going to say.
+func (msgs Messages) FactBecomes(was string, now string) string {
+	return Catalog.Format(msgs.locale, "factBecomes", map[string]any{"was": was, "now": now})
+}
+
+// FactBecomesSaid says "{name}: from {was} to {now}"
+// in the language the app shows.
+//
+// VoiceOver reads that.
+func FactBecomesSaid(name string, was string, now string) string {
+	return Catalog.Say("factBecomesSaid", map[string]any{"name": name, "was": was, "now": now})
+}
+
+// FactBecomesSaid says "{name}: from {was} to {now}"
+// in the language of msgs.
+//
+// VoiceOver reads that.
+func (msgs Messages) FactBecomesSaid(name string, was string, now string) string {
+	return Catalog.Format(msgs.locale, "factBecomesSaid", map[string]any{"name": name, "was": was, "now": now})
+}
+
+// FactNone says "none"
+// in the language the app shows.
+//
+// In place of was or now when there is nothing.
+func FactNone() string {
+	return Catalog.Say("factNone", nil)
+}
+
+// FactNone says "none"
+// in the language of msgs.
+//
+// In place of was or now when there is nothing.
+func (msgs Messages) FactNone() string {
+	return Catalog.Format(msgs.locale, "factNone", nil)
+}
+
+// EventSpan says "{from} to {to}"
+// in the language the app shows.
+//
+// When an event is. Both are a time of day, or to also has a day.
+func EventSpan(from string, to string) string {
+	return Catalog.Say("eventSpan", map[string]any{"from": from, "to": to})
+}
+
+// EventSpan says "{from} to {to}"
+// in the language of msgs.
+//
+// When an event is. Both are a time of day, or to also has a day.
+func (msgs Messages) EventSpan(from string, to string) string {
+	return Catalog.Format(msgs.locale, "eventSpan", map[string]any{"from": from, "to": to})
+}
+
+// EventAllDay says "{day}, all day"
+// in the language the app shows.
+//
+// When an event is.
+func EventAllDay(day string) string {
+	return Catalog.Say("eventAllDay", map[string]any{"day": day})
+}
+
+// EventAllDay says "{day}, all day"
+// in the language of msgs.
+//
+// When an event is.
+func (msgs Messages) EventAllDay(day string) string {
+	return Catalog.Format(msgs.locale, "eventAllDay", map[string]any{"day": day})
+}
+
+// EventEveryDay says "Every day"
+// in the language the app shows.
+//
+// How often it repeats.
+func EventEveryDay() string {
+	return Catalog.Say("eventEveryDay", nil)
+}
+
+// EventEveryDay says "Every day"
+// in the language of msgs.
+//
+// How often it repeats.
+func (msgs Messages) EventEveryDay() string {
+	return Catalog.Format(msgs.locale, "eventEveryDay", nil)
+}
+
+// EventEveryWeek says "Every week"
+// in the language the app shows.
+//
+// How often it repeats.
+func EventEveryWeek() string {
+	return Catalog.Say("eventEveryWeek", nil)
+}
+
+// EventEveryWeek says "Every week"
+// in the language of msgs.
+//
+// How often it repeats.
+func (msgs Messages) EventEveryWeek() string {
+	return Catalog.Format(msgs.locale, "eventEveryWeek", nil)
+}
+
+// EventEveryMonth says "Every month"
+// in the language the app shows.
+//
+// How often it repeats.
+func EventEveryMonth() string {
+	return Catalog.Say("eventEveryMonth", nil)
+}
+
+// EventEveryMonth says "Every month"
+// in the language of msgs.
+//
+// How often it repeats.
+func (msgs Messages) EventEveryMonth() string {
+	return Catalog.Format(msgs.locale, "eventEveryMonth", nil)
+}
+
+// EventEveryYear says "Every year"
+// in the language the app shows.
+//
+// How often it repeats.
+func EventEveryYear() string {
+	return Catalog.Say("eventEveryYear", nil)
+}
+
+// EventEveryYear says "Every year"
+// in the language of msgs.
+//
+// How often it repeats.
+func (msgs Messages) EventEveryYear() string {
+	return Catalog.Format(msgs.locale, "eventEveryYear", nil)
+}
+
+// EventUntil says "{every}, until {day}"
+// in the language the app shows.
+//
+// How often it repeats, and the last day it can be on.
+func EventUntil(every string, day string) string {
+	return Catalog.Say("eventUntil", map[string]any{"every": every, "day": day})
+}
+
+// EventUntil says "{every}, until {day}"
+// in the language of msgs.
+//
+// How often it repeats, and the last day it can be on.
+func (msgs Messages) EventUntil(every string, day string) string {
+	return Catalog.Format(msgs.locale, "eventUntil", map[string]any{"every": every, "day": day})
+}
+
+// EventOnlyThis says "Only this one. The others in the series stay"
+// in the language the app shows.
+//
+// On the card for one event of a series.
+func EventOnlyThis() string {
+	return Catalog.Say("eventOnlyThis", nil)
+}
+
+// EventOnlyThis says "Only this one. The others in the series stay"
+// in the language of msgs.
+//
+// On the card for one event of a series.
+func (msgs Messages) EventOnlyThis() string {
+	return Catalog.Format(msgs.locale, "eventOnlyThis", nil)
+}
+
+// EventLater says "All later ones change too"
+// in the language the app shows.
+//
+// On the card for changing an event and all later ones of its series.
+func EventLater() string {
+	return Catalog.Say("eventLater", nil)
+}
+
+// EventLater says "All later ones change too"
+// in the language of msgs.
+//
+// On the card for changing an event and all later ones of its series.
+func (msgs Messages) EventLater() string {
+	return Catalog.Format(msgs.locale, "eventLater", nil)
+}
+
+// EventPeople says "{count, plural, one {One other person is invited} other {# other people are invited}}"
+// in the language the app shows.
+//
+// On the card, as those people may be told.
+func EventPeople(count int) string {
+	return Catalog.Say("eventPeople", map[string]any{"count": count})
+}
+
+// EventPeople says "{count, plural, one {One other person is invited} other {# other people are invited}}"
+// in the language of msgs.
+//
+// On the card, as those people may be told.
+func (msgs Messages) EventPeople(count int) string {
+	return Catalog.Format(msgs.locale, "eventPeople", map[string]any{"count": count})
+}
+
+// EventAlertAt says "Alert when it starts"
+// in the language the app shows.
+//
+// When the user is reminded.
+func EventAlertAt() string {
+	return Catalog.Say("eventAlertAt", nil)
+}
+
+// EventAlertAt says "Alert when it starts"
+// in the language of msgs.
+//
+// When the user is reminded.
+func (msgs Messages) EventAlertAt() string {
+	return Catalog.Format(msgs.locale, "eventAlertAt", nil)
+}
+
+// EventAlertBefore says "Alert {time} before"
+// in the language the app shows.
+//
+// When the user is reminded. time is a length like “10 min”.
+func EventAlertBefore(time_ string) string {
+	return Catalog.Say("eventAlertBefore", map[string]any{"time": time_})
+}
+
+// EventAlertBefore says "Alert {time} before"
+// in the language of msgs.
+//
+// When the user is reminded. time is a length like “10 min”.
+func (msgs Messages) EventAlertBefore(time_ string) string {
+	return Catalog.Format(msgs.locale, "eventAlertBefore", map[string]any{"time": time_})
+}
+
+// EventNoAlert says "No alert"
+// in the language the app shows.
+//
+// When the user is reminded: never.
+func EventNoAlert() string {
+	return Catalog.Say("eventNoAlert", nil)
+}
+
+// EventNoAlert says "No alert"
+// in the language of msgs.
+//
+// When the user is reminded: never.
+func (msgs Messages) EventNoAlert() string {
+	return Catalog.Format(msgs.locale, "eventNoAlert", nil)
+}
+
+// ReminderMovesOn says "It repeats. The next one comes up as usual"
+// in the language the app shows.
+//
+// On the card for completing a repeating reminder.
+func ReminderMovesOn() string {
+	return Catalog.Say("reminderMovesOn", nil)
+}
+
+// ReminderMovesOn says "It repeats. The next one comes up as usual"
+// in the language of msgs.
+//
+// On the card for completing a repeating reminder.
+func (msgs Messages) ReminderMovesOn() string {
+	return Catalog.Format(msgs.locale, "reminderMovesOn", nil)
+}
+
+// ReminderAllGone says "It repeats. All later ones go too"
+// in the language the app shows.
+//
+// On the card for deleting a repeating reminder.
+func ReminderAllGone() string {
+	return Catalog.Say("reminderAllGone", nil)
+}
+
+// ReminderAllGone says "It repeats. All later ones go too"
+// in the language of msgs.
+//
+// On the card for deleting a repeating reminder.
+func (msgs Messages) ReminderAllGone() string {
+	return Catalog.Format(msgs.locale, "reminderAllGone", nil)
+}
+
+// PriorityHigh says "High priority"
+// in the language the app shows.
+//
+// Of a reminder.
+func PriorityHigh() string {
+	return Catalog.Say("priorityHigh", nil)
+}
+
+// PriorityHigh says "High priority"
+// in the language of msgs.
+//
+// Of a reminder.
+func (msgs Messages) PriorityHigh() string {
+	return Catalog.Format(msgs.locale, "priorityHigh", nil)
+}
+
+// PriorityMedium says "Medium priority"
+// in the language the app shows.
+//
+// Of a reminder.
+func PriorityMedium() string {
+	return Catalog.Say("priorityMedium", nil)
+}
+
+// PriorityMedium says "Medium priority"
+// in the language of msgs.
+//
+// Of a reminder.
+func (msgs Messages) PriorityMedium() string {
+	return Catalog.Format(msgs.locale, "priorityMedium", nil)
+}
+
+// PriorityLow says "Low priority"
+// in the language the app shows.
+//
+// Of a reminder.
+func PriorityLow() string {
+	return Catalog.Say("priorityLow", nil)
+}
+
+// PriorityLow says "Low priority"
+// in the language of msgs.
+//
+// Of a reminder.
+func (msgs Messages) PriorityLow() string {
+	return Catalog.Format(msgs.locale, "priorityLow", nil)
+}
+
+// PriorityNone says "No priority"
+// in the language the app shows.
+//
+// Of a reminder.
+func PriorityNone() string {
+	return Catalog.Say("priorityNone", nil)
+}
+
+// PriorityNone says "No priority"
+// in the language of msgs.
+//
+// Of a reminder.
+func (msgs Messages) PriorityNone() string {
+	return Catalog.Format(msgs.locale, "priorityNone", nil)
 }
 
 // ApprovalNoSandbox says "If you approve, this step isn’t limited to its folders."
@@ -22095,6 +23563,40 @@ func (msgs Messages) NoticeOffLimits(app string) string {
 	return Catalog.Format(msgs.locale, "noticeOffLimits", map[string]any{"app": app})
 }
 
+// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// Line in a chat list and for VoiceOver. In the chat it is a card with a
+// button.
+func NoticeConnectCalendar() string {
+	return Catalog.Say("noticeConnectCalendar", nil)
+}
+
+// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// Line in a chat list and for VoiceOver. In the chat it is a card with a
+// button.
+func (msgs Messages) NoticeConnectCalendar() string {
+	return Catalog.Format(msgs.locale, "noticeConnectCalendar", nil)
+}
+
+// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// The same for the Reminders app of the Mac.
+func NoticeConnectReminders() string {
+	return Catalog.Say("noticeConnectReminders", nil)
+}
+
+// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// The same for the Reminders app of the Mac.
+func (msgs Messages) NoticeConnectReminders() string {
+	return Catalog.Format(msgs.locale, "noticeConnectReminders", nil)
+}
+
 // NoticeTooLong says "This answer hit the length limit and stops here"
 // in the language the app shows.
 //
@@ -23203,6 +24705,22 @@ func ErrorNoOperator() string {
 // Error.
 func (msgs Messages) ErrorNoOperator() string {
 	return Catalog.Format(msgs.locale, "errorNoOperator", nil)
+}
+
+// ErrorNoCalendar says "Your calendar and reminders can’t be used right now"
+// in the language the app shows.
+//
+// The program that reads them is not there.
+func ErrorNoCalendar() string {
+	return Catalog.Say("errorNoCalendar", nil)
+}
+
+// ErrorNoCalendar says "Your calendar and reminders can’t be used right now"
+// in the language of msgs.
+//
+// The program that reads them is not there.
+func (msgs Messages) ErrorNoCalendar() string {
+	return Catalog.Format(msgs.locale, "errorNoCalendar", nil)
 }
 
 // ErrorSkillContent says "Something in the form isn’t right, or it’s too long."
@@ -24765,6 +26283,22 @@ func ReadComputer() string {
 // Goes into readFailed.
 func (msgs Messages) ReadComputer() string {
 	return Catalog.Format(msgs.locale, "readComputer", nil)
+}
+
+// ReadDiaries says "the switches for Calendar and Reminders"
+// in the language the app shows.
+//
+// What could not be read, in the message about it.
+func ReadDiaries() string {
+	return Catalog.Say("readDiaries", nil)
+}
+
+// ReadDiaries says "the switches for Calendar and Reminders"
+// in the language of msgs.
+//
+// What could not be read, in the message about it.
+func (msgs Messages) ReadDiaries() string {
+	return Catalog.Format(msgs.locale, "readDiaries", nil)
 }
 
 // ReadFolders says "the folders"
