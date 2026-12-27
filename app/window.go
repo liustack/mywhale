@@ -628,7 +628,7 @@ func (w *Window) look() {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行，新建目标、搜索、等你处理三行，一行小标题，鲸鱼。
+// sidebar 是左栏：红绿灯那一行，新目标、搜索、等你处理三行，一行小标题，鲸鱼。
 // trial.SearchField 是另一种，搜索框留在三行上面，下面只剩两行。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
@@ -659,8 +659,10 @@ func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do
 			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
 	b.Children(func() {
-		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			kit.SideIcon(icon, plain)
+		// 图标占头像那一格，靠左：放进一个 LeadBox 宽的格子，格子贴着头像的左边，
+		// 几个图标宽窄不一，在格子里居中，看着一样大。字和名字一条线。
+		ui.Box().Style(s.Width(theme.FaceRow), s.Shrink(0), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
+			ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.SideIcon(icon, plain) })
 		})
 		ui.Text(name).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
 		if tail != nil {
@@ -670,10 +672,10 @@ func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do
 	return b
 }
 
-// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。
+// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。两边和选中那一行的灰底齐，放大镜从头像那条左边起。
 func (w *Window) searchBox() {
 	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM, 0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
 			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
 	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
 		kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
