@@ -178,7 +178,7 @@ func fact(f Fact) {
 	if f.Changes {
 		words = locales.FactBecomes(cmp.Or(f.Was, locales.FactNone()), cmp.Or(f.Now, locales.FactNone()))
 	}
-	kit.Entry(theme.Row, func() { kit.Icon(f.Icon, theme.IconNote, theme.Secondary) }, func() {
+	kit.Entry(theme.Row, func() { kit.Icon(f.Icon, theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(words).Style(theme.Body, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0)).Label(f.Said()).Selectable()
 	})
 }
