@@ -15,7 +15,8 @@ import (
 )
 
 // 一个任务自己的那一页，和画廊一样推进来，从左栏右边起盖住中栏、右栏和工具栏，左栏照旧在。
-// 头上是名字、在哪个文件夹做、花了多久，开了副本的才写分支。中间是它的经过，底下是输入框，
+// 头上是名字、在哪个文件夹做、花了多久，开了副本的才写分支。头底下是从哪来的，做了好一会儿的再有最近几步。
+// 中间是它的经过，底下是输入框，
 // 完了、停不掉的时候输入框上面多一张卡片。
 // 在这里说的话直接交给这个任务，不进目标的对话。左上角返回，Esc、⌘W 也退出这一页。
 
@@ -66,7 +67,8 @@ func (w *Window) workPage(id int64) {
 		}
 	})
 	foot := ui.NewSignal[float32](theme.Composer + theme.LG)
-	v := *w.stage // 同样的数据，底下的输入区是这一页自己的，里面没有别的任务可点
+	above := ui.NewSignal[float32](0) // 头底下那几行占了多高
+	v := *w.stage                     // 同样的数据，底下的输入区是这一页自己的，里面没有别的任务可点
 	v.Look, v.Foot, v.Found = nil, foot, nil
 	h := tasks.Hands{Board: w.sv.Tasks, Now: w.sv.Now, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: w.Peek, Aside: w.Peek.Aside,
 		Files: func() []files.File { return ui.Untrack(k.Get).Files() },
@@ -75,12 +77,12 @@ func (w *Window) workPage(id int64) {
 	root := ui.Box().Style(fill, s.Background(theme.Canvas), s.Overflow(s.Clip)).Role(ui.RoleGroup).Label(func() string { return locales.LeafTaskChat(k.Get().Title) })
 	root.Children(func() {
 		ui.Column().Style(fill).Children(func() {
-			ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, &v, func() float32 { return 0 }) })
+			ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, &v, above.Get) })
 			if k := k.Peek(); len(k.Requests)+len(k.Questions) > 0 { // 有事等你定，一开就停在那张卡片上
 				t.Land()
 			}
 		})
-		kit.Edge(func() float32 { return theme.BarHeight }, false)
+		kit.Edge(func() float32 { return theme.BarHeight + above.Get() }, false)
 		kit.Edge(foot.Get, true)
 		bottom := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(0, theme.LG, theme.LG, theme.LG))
 		bottom.Children(func() {
@@ -98,6 +100,14 @@ func (w *Window) workPage(id int64) {
 					foot.Set(h + theme.LG)
 				}
 			})
+		})
+		ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(theme.BarHeight), s.Align(s.Center), s.Padding(0, theme.LG)).Children(func() {
+			lines := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)))
+			lines.Children(func() {
+				tasks.Top(k.Get, w.sv.Now, func(f tasks.From) { w.show(f.Whale, f.Entry) }, func(entry int64) { t.Reveal(entry) })
+			})
+			size := lines.Size()
+			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) { above.Set(h) })
 		})
 		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title }, Tools: func() {},
 			About: func() string { return about(k.Get(), w.sv.Now()) }})

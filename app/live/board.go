@@ -220,7 +220,10 @@ func (l *Live) task(k engine.Task) tasks.Task {
 	if !out.Phase.Over() {
 		out.Doing = l.doing(k)
 	}
-	out.Evidence = l.proofs(k.Evidence, k.WorkDir)
+	out.Evidence, out.From = l.proofs(k.Evidence, k.WorkDir), l.from(k.From)
+	for _, s := range k.Trail {
+		out.Trail = append(out.Trail, tasks.Step{Entry: s.MessageID, At: s.At, Text: s.Text})
+	}
 	for _, a := range k.Asks {
 		if a.Kind == approval.KindApproval {
 			out.Requests = append(out.Requests, *l.request(a))
@@ -269,6 +272,12 @@ func (l *Live) names() map[int64]string {
 		names[w.ID] = w.Name
 	}
 	return names
+}
+
+// from 是一个任务的来处。鲸鱼后来改了名字的，写现在的。
+func (l *Live) from(f engine.Source) tasks.From {
+	return tasks.From{Kind: tasks.FromKind(f.Kind), Whale: f.WhaleID, Entry: f.MessageID, At: f.At, Text: f.Text, Files: kit.List(f.Files...),
+		Name: cmp.Or(l.names()[f.Whale.ID], f.Whale.Name)}
 }
 
 // ranks 是证据在卡片上的次序：PR，交出来的东西，测试，提交。没写的都算交出来的东西。

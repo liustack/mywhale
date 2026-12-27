@@ -14769,6 +14769,130 @@ func (msgs Messages) TaskHint() string {
 	return Catalog.Format(msgs.locale, "taskHint", nil)
 }
 
+// TaskFromSaid says "You said: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func TaskFromSaid(text string) string {
+	return Catalog.Say("taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromSaid says "You said: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func (msgs Messages) TaskFromSaid(text string) string {
+	return Catalog.Format(msgs.locale, "taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func TaskFromFiles(names string) string {
+	return Catalog.Say("taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func (msgs Messages) TaskFromFiles(names string) string {
+	return Catalog.Format(msgs.locale, "taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func TaskFromRun(name string) string {
+	return Catalog.Say("taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func (msgs Messages) TaskFromRun(name string) string {
+	return Catalog.Format(msgs.locale, "taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func TaskFromForward(name string, text string) string {
+	return Catalog.Say("taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func (msgs Messages) TaskFromForward(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func TaskFromWhale(name string, text string) string {
+	return Catalog.Say("taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func (msgs Messages) TaskFromWhale(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language the app shows.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func TaskTop() string {
+	return Catalog.Say("taskTop", nil)
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language of msgs.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func (msgs Messages) TaskTop() string {
+	return Catalog.Format(msgs.locale, "taskTop", nil)
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language the app shows.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func TaskEarlier(count int) string {
+	return Catalog.Say("taskEarlier", map[string]any{"count": count})
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language of msgs.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func (msgs Messages) TaskEarlier(count int) string {
+	return Catalog.Format(msgs.locale, "taskEarlier", map[string]any{"count": count})
+}
+
 // TaskPull says "PR #{number}"
 // in the language the app shows.
 //

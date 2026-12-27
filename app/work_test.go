@@ -159,3 +159,42 @@ func TestFilesArePutBackFromItsPage(t *testing.T) {
 		}
 	}
 }
+
+// 任务那一页顶上那一行带你回它来的那一处：另一头鲸鱼的对话里说它的那句，那一条在画面里。
+// 最近几步点一下，经过滚到那一步。
+func TestTheTopOfATaskPageLeadsBack(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	for range 30 { // 长得一屏放不下
+		if err := world.Services().Conversations.TellInside(fake.TaskSurvey, chat.Draft{Text: "先看安静的"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := open(t, setup{world: world, saved: app.Saved{Whale: fake.Tokyo}})
+	d.tap(t, survey+"，在做")
+	d.Advance(settle)
+	d.tap(t, "更早的 1 步")
+	inView := func() (out []float32) { // 经过里的那一句，顶上那几行是按钮，名字带着时间
+		for _, a := range d.AccessAll() {
+			if a.Name == "在找浅草和上野的酒店" && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < theme.WindowHeight-theme.Composer {
+				out = append(out, a.Bounds.Y)
+			}
+		}
+		return out
+	}
+	if at := inView(); len(at) != 0 {
+		t.Fatalf("还没点就在画面里了：%v", at)
+	}
+	d.tap(t, "在找浅草和上野的酒店，")
+	d.Advance(settle)
+	if at := inView(); len(at) == 0 || at[0] < theme.BarHeight+5*theme.Row {
+		t.Errorf("没滚到那一步，或者被顶上那几行盖着，那句话在 %v，写着 %q", at, d.Texts())
+	}
+	d.tap(t, "小鲸 交来的：酒店要能洗衣服")
+	d.Advance(settle)
+	if title, _ := d.workHead(); title.Name == survey {
+		t.Error("点了来处，任务那一页还盖着")
+	}
+	if at := d.named(ui.RoleButton, "小鲸交给东京之行：酒店要能洗衣服，离地铁站走路 8 分钟以内"); len(at) == 0 {
+		t.Errorf("没回到小鲸说它的那一句，写着 %q", d.Texts())
+	}
+}

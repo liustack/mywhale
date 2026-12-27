@@ -52,6 +52,33 @@ type Evidence struct {
 	Verified bool
 }
 
+// Step 是它做着的时候说的一句走到哪了，Entry 是经过里的哪一条。
+type Step struct {
+	Entry int64
+	At    time.Time
+	Text  string
+}
+
+// FromKind 是一个任务的来处是哪一种。
+type FromKind string
+
+const (
+	FromSaid    FromKind = "message" // 你说的话，或者给的文件
+	FromRun     FromKind = "run"     // 自动化的一次运行
+	FromForward FromKind = "forward" // 你在别的鲸鱼那里说的，转发来的
+	FromWhale   FromKind = "handoff" // 别的鲸鱼交来的
+)
+
+// From 是一个任务的来处，点得回去：Whale 的对话里 Entry 那一条。Kind 空着是已经没处可回。
+type From struct {
+	Kind         FromKind
+	Whale, Entry int64
+	At           time.Time
+	Text         string // 那句话，或者自动化的名字
+	Files        string // 随话带的文件叫什么，几个连成一句
+	Name         string // 从哪头鲸鱼来的，只有后两种有
+}
+
 // Origin 是一个后台任务怎么来的。都是 0 就是说不清。
 type Origin struct {
 	Entry    int64 // 对话里的哪一句话
@@ -67,6 +94,8 @@ type Task struct {
 	Title    string
 	Brief    string // 交代它做什么的原话
 	Origin   Origin
+	From     From   // 点回去的那一处
+	Trail    []Step // 这一轮最近说过的几句走到哪了，旧的在前，不在做就没有
 	Phase    Phase
 	Doing    string  // 此刻这一步在做什么
 	Progress float64 // 0 到 1，小于 0 是说不准

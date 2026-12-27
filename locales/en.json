@@ -5162,6 +5162,70 @@
   "@taskHint": {
     "description": "Placeholder of the input at the bottom of a task's own page."
   },
+  "taskFromSaid": "You said: {text}",
+  "@taskFromSaid": {
+    "description": "At the top of a thread's own page: what it came from, a message of the user. A click goes back to it.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromFiles": "You gave it {names}",
+  "@taskFromFiles": {
+    "description": "At the top of a thread's own page: what it came from, files the user handed over without a word. names is a list of file names.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromRun": "Automation: {name}",
+  "@taskFromRun": {
+    "description": "At the top of a thread's own page: the automation whose run started it. A click goes back to that run.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromForward": "Forwarded from {name}: {text}",
+  "@taskFromForward": {
+    "description": "At the top of a thread's own page: what the user said to another whale, called name, which passed it on here.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromWhale": "Passed on by {name}: {text}",
+  "@taskFromWhale": {
+    "description": "At the top of a thread's own page: what another whale, called name, asked for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskTop": "Where it came from and what it did",
+  "@taskTop": {
+    "description": "VoiceOver reads this for the few lines at the top of a thread's own page."
+  },
+  "taskEarlier": "{count, plural, one {# earlier step} other {# earlier steps}}",
+  "@taskEarlier": {
+    "description": "At the top of a long-running thread's page, above its last three steps. A click shows the others.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskPull": "PR #{number}",
   "@taskPull": {
     "description": "A pull request that a thread opened, on its card when it is done.",
