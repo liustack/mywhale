@@ -54,6 +54,11 @@ type Task struct {
 	Brief   string
 	Phase   Phase
 	Origin  Origin
+	// From is what the user can go back to of Origin.
+	From Source
+	// Trail is the last things it said of where it is, the oldest first, while it
+	// works on its latest round.
+	Trail []Step
 	// Stopping holds from the press of stop until nothing runs any more, and
 	// Left is what could not be stopped.
 	Stopping bool
@@ -192,8 +197,14 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {
 		return r.Files == 0 && r.Why == "" && !r.Open || r.Open && r.Number == k.Round && atWork(k.Phase)
 	})
+	if out.From, err = e.source(ctx, k); err != nil {
+		return out, err
+	}
 	if s, ok := e.workStates.Load(k.ID); ok {
 		s := s.(workState)
+		if atWork(k.Phase) {
+			out.Trail = s.trail
+		}
 		out.Stopping, out.Wait, out.Retry = s.stopping, s.wait, s.retry
 		if s.left != "" {
 			out.Left = strings.Split(s.left, "\n")
@@ -654,6 +665,16 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 	if err != nil {
 		return out, err
 	}
+	var found []task.Evidence
+	if !f.Failed {
+		// What the last tool gave back is on record once its goroutine has seen to it.
+		if err := w.call(ctx, func() error { return nil }); err != nil {
+			return out, err
+		}
+		if found, err = b.e.findIn(ctx, k); err != nil {
+			return out, err
+		}
+	}
 	var faulty []faultyPage
 	if !f.Failed {
 		if faulty, err = b.e.faultyPages(looks, c.WhaleID, k); err != nil {
@@ -665,16 +686,6 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		switch k := w.work; {
 		case k.over():
 			return refuse("This task is closed already. Say nothing more.")
-	var found []task.Evidence
-	if !f.Failed {
-		// What the last tool gave back is on record once its goroutine has seen to it.
-		if err := w.call(ctx, func() error { return nil }); err != nil {
-			return out, err
-		}
-		if found, err = b.e.findIn(ctx, k); err != nil {
-			return out, err
-		}
-	}
 		case k.ending != nil || w.stopping != nil || k.phase == task.Interrupted:
 			return refuse("This task is being stopped. Do nothing more.")
 		case k.phase != task.Running:
