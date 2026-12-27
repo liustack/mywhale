@@ -35,8 +35,24 @@ type room struct {
 	books  []*book       // the PDFs' views made
 	webbed []string      // the web pages the app was asked to open
 	whole  bool          // the file being written is whole
-	asked  []int         // the pixels the photos' stills were asked for
+	asked  []int         // the pixels the photos' stills were asked for, the strip's too
 	wait   chan struct{} // closed as the photos' stills may come
+	// measuring is closed as the photos may be measured.
+	measuring chan struct{}
+}
+
+// pageAsks are the pixels the photos' stills were asked for by their pages,
+// the strip's thumbnails aside.
+func (r *room) pageAsks() []int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []int
+	for _, px := range r.asked {
+		if px != int(theme.GridCell*2) {
+			out = append(out, px)
+		}
+	}
+	return out
 }
 
 type standIn struct {
@@ -125,6 +141,12 @@ func (r *room) kind(path string) Kind {
 		// what it was asked for; the gif has pixels one sees through.
 		clear := filepath.Ext(path) == ".gif"
 		return Kind{Name: "picture", Measure: func(string) (Measure, error) {
+			r.mu.Lock()
+			measuring := r.measuring
+			r.mu.Unlock()
+			if measuring != nil {
+				<-measuring
+			}
 			return Measure{W: 1600, H: 1200, Pixels: 3200, Clear: clear}, nil
 		}, Still: func(_ string, px int) (image.Image, error) {
 			r.mu.Lock()

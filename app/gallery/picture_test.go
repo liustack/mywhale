@@ -18,10 +18,16 @@ func near(a, b float32) bool { return math.Abs(float64(a-b)) < 0.01 }
 func TestAPictureKeepsItsBox(t *testing.T) {
 	r := enter(t, Trial{})
 	r.wait = make(chan struct{})
+	// The strip asks for its thumbnail first, as it may under load, and the
+	// photo is measured after.
+	r.measuring = make(chan struct{})
 	paths := written(t, "照片.jpg")
 	r.do(func() { r.v.Show(paths, 0, nil) })
+	r.until("the strip's thumbnail", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.asked) > 0 })
+	close(r.measuring)
 	sit := r.v.now.Peek()
 	l := sit.pages[0]
+	r.until("the photo's measure", func() bool { return l.size.Peek().W > 0 })
 	f := ui.Untrack(sit.frame)
 	box := ui.Untrack(func() ui.Rect { return sit.box(l) })
 	if l.still.Peek() != nil || box.W >= f.W && box.H >= f.H {
@@ -43,8 +49,8 @@ func TestAPictureKeepsItsBox(t *testing.T) {
 		t.Errorf("as the still came, the box went from %+v to %+v", box, got)
 	}
 	want := int(math.Ceil(float64(max(box.W, box.H) * 2)))
-	if r.asked[0] != want {
-		t.Errorf("the still was asked for %d pixels, want %d: as large as it shows", r.asked[0], want)
+	if got := r.pageAsks(); len(got) != 1 || got[0] != want {
+		t.Errorf("the page asked for its still at %v pixels, want once at %d: as large as it shows", got, want)
 	}
 	if _, ok := r.AccessNamed("正在载入"); ok {
 		t.Error("the spinner stayed with the still")
