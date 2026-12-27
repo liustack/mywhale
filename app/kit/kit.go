@@ -128,6 +128,12 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
 }
 
+// FullToolButton 是放笔画撑满的符号（栏、加号）的 ToolButton，小一档，
+// 和放带框符号的 ToolButton 看着一样大。
+func FullToolButton(symbol, label string, do func()) ui.Element {
+	return iconButton(symbol, label, theme.Tool, theme.IconFull, do)
+}
+
 // IconMenu 是点开一张菜单的 IconButton。
 func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
 	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)
@@ -487,7 +493,7 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框，照系统的样子：细边，聚焦时外面收进来一圈半透明的强调色，3 宽。
+// Field 是一行的输入框：细边，聚焦时那条边变成强调色，外面不加圈。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
 	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),

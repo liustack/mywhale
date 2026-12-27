@@ -104,7 +104,7 @@ func (o Shelf) side(all func() []int64) {
 	}
 	ui.Column().Style(s.Width(theme.Pt(theme.LibrarySide)), s.MaxWidth(s.Percent(42)), s.Height(s.Fill), s.Shrink(0), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset), s.Background(ground)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0), s.Align(s.Center), s.Justify(s.End), Recede()).Children(func() {
-			ToolButton("plus", o.New(), o.Fresh)
+			FullToolButton("plus", o.New(), o.Fresh)
 		})
 		if o.Query != nil {
 			ui.Show(func() bool { return len(all()) > 0 }, func() {

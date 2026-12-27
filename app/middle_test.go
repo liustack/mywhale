@@ -113,30 +113,19 @@ func TestInspectorAndTalkMoveAsOne(t *testing.T) {
 	}
 }
 
-// 窄窗口里右栏盖在对话上，开关它，对话的框一动不动。
-func TestTalkHoldsStillUnderAnInspectorThatCovers(t *testing.T) {
-	d := open(t, setup{w: 900, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main}})
-	card := func() ui.Rect {
-		t.Helper()
-		for _, a := range d.AccessAll() {
-			if a.Role == ui.RoleGroup && a.Name == "等你批准：把文档站默认换成英文" {
-				return a.UnclippedBounds
-			}
-		}
-		t.Fatal("没找到对话里的那张卡片")
-		return ui.Rect{}
-	}
-	was := card()
+// 窄到两栏放不下、屏幕又撑不开时，开右栏就收左栏。对话让到两栏之间，不留在栏底下。
+func TestTalkMakesWayInANarrowWindow(t *testing.T) {
+	d := open(t, setup{w: 900, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main, HideInspector: true}})
+	d.columns(t, "开之前", true, false)
 	for _, opens := range []bool{true, false} {
 		d.Key(ui.Cmd|ui.Alt, ui.KeyI)
-		for i := range 60 {
+		for range 60 {
 			d.Frame()
-			if now := card(); now != was {
-				t.Fatalf("右栏打开 %v，第 %d 帧对话从 %v 到了 %v", opens, i, was, now)
-			}
 		}
-		if d.HasText("催问邮件.md") != opens {
-			t.Fatalf("右栏应当开着 %v", opens)
+		d.columns(t, "按过快捷键", false, opens)
+		d.apart(t, "按过快捷键", 900)
+		if l, r := d.gaps(t, 900); abs(l-r) > 0.5 {
+			t.Errorf("右栏开着 %v，对话左边空 %v，右边空 %v", opens, l, r)
 		}
 	}
 }
@@ -196,28 +185,27 @@ func TestCapsuleIsOnlyATitle(t *testing.T) {
 	}
 }
 
-// 窄窗口里右栏盖在对话上，对话不让位，胶囊也就从头到尾不动。
-func TestCapsuleStaysUnderAnInspectorThatCovers(t *testing.T) {
+// 窄窗口里左栏收着，开关右栏，胶囊和对话每一帧都在同一条中线上，鼠标走开右栏也不收。
+func TestCapsuleFollowsTheTalkInANarrowWindow(t *testing.T) {
 	d := open(t, setup{w: 900, h: theme.WindowHeight, saved: app.Saved{Whale: fake.Main}})
-	was := d.capsule(t)
-	stay := func(when string) {
+	d.columns(t, "打开时", false, true)
+	together := func(when string) {
 		t.Helper()
 		for i := range 60 {
 			d.Frame()
-			if now := d.capsule(t); !near(center(now), center(was)) {
-				t.Fatalf("%s第 %d 帧，胶囊从 %v 到了 %v", when, i, was, now)
+			if capsule, talk := d.middles(t); abs(capsule-talk) > 0.5 {
+				t.Fatalf("%s第 %d 帧，胶囊在 %v，对话在 %v", when, i, capsule, talk)
 			}
 		}
 	}
 	d.poke(center(d.inspectorButton(t).Bounds))
-	stay("点开以后")
-	if !d.HasText("催问邮件.md") {
-		t.Fatal("右栏没有盖上来")
-	}
+	together("收起以后")
+	d.columns(t, "收起以后", true, false)
+	d.poke(center(d.inspectorButton(t).Bounds))
+	together("点开以后")
 	d.MoveTo(ui.Point{X: 60, Y: 420})
-	stay("鼠标走以后")
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	stay("收起以后")
+	together("鼠标走以后")
+	d.columns(t, "鼠标走以后", false, true)
 }
 
 // 拖窗口的边、收左栏的时候，胶囊跟着匀着走，不在哪个宽度上突然跳一截。

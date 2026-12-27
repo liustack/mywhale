@@ -455,7 +455,7 @@ func TestTabWalksTheSettings(t *testing.T) {
 // 拨开关，开关自己一个像素也不动：底下的字变长变短都不能挪它。
 func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 	d := prefs(t, prefsSetup{})
-	const name = "后台任务做完了"
+	const name = "任务做完了"
 	at := d.switched(t, name)
 	d.ClickAt(center(at.Bounds))
 	for i := range 90 {
@@ -548,10 +548,10 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 // 上限旁边写着够做什么，换一档跟着变，照最近一周真做完的算。一件都没做完过就不写。
 func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending}) // 做完的两件是 42 万和 18 万
-	if !d.HasText("照最近一周，大约够做 70 个后台任务") {
+	if !d.HasText("照最近一周，大约够做 70 个任务") {
 		t.Errorf("没换算：%q", d.Texts())
 	}
-	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 个后台任务", 200_000: "照最近一周，不够做完一个后台任务"} {
+	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 个任务", 200_000: "照最近一周，不够做完一个任务"} {
 		if err := d.world.Services().Spending.SetDay(n); err != nil {
 			t.Fatal(err)
 		}
@@ -565,7 +565,7 @@ func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
-			t.Errorf("没做完过后台任务，写着「%s」", text)
+			t.Errorf("没做完过任务，写着「%s」", text)
 		}
 	}
 }
@@ -656,11 +656,11 @@ func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 		t.Error("没有去系统设置的出口")
 	}
 	d.fitted()
-	d.do(t, "例行任务做完了")
+	d.do(t, "自动化跑完了")
 	bell := d.world.Services().Notices
 	for _, k := range notices.Kinds {
 		if bell.Muted(k) != (k == notices.RoutineDone) {
-			t.Errorf("关了「例行任务做完了」，%s 静音是 %v", k, bell.Muted(k))
+			t.Errorf("关了「自动化跑完了」，%s 静音是 %v", k, bell.Muted(k))
 		}
 	}
 }

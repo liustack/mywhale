@@ -53,7 +53,7 @@ func (b *board) one() tasks.Task {
 	b.r.T.Helper()
 	ts := b.r.sv.Tasks.Tasks(b.whale)
 	if len(ts) != 1 {
-		b.r.T.Fatalf("有 %d 个后台任务", len(ts))
+		b.r.T.Fatalf("有 %d 个任务", len(ts))
 	}
 	return ts[0]
 }
@@ -104,7 +104,7 @@ func TestTaskFromStartToEnd(t *testing.T) {
 			t.Fatalf("等你批准时是 %+v", got)
 		}
 		if got := got.Requests[0].Dir; got != "它自己的文件夹" {
-			t.Errorf("后台任务也在鲸鱼的文件夹里跑，卡片却说 %q", got)
+			t.Errorf("任务也在鲸鱼的文件夹里跑，卡片却说 %q", got)
 		}
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].In != k.ID || items[0].Entry != got.Card || !reflect.DeepEqual(*items[0].Request, got.Requests[0]) {
@@ -330,7 +330,7 @@ func TestTaskCutOffByQuitting(t *testing.T) {
 			t.Errorf("接着做完是 %+v", got)
 		}
 		if _, ok := r.sv.Tasks.Task(k.ID + 99); ok {
-			t.Error("没有的后台任务也找到了")
+			t.Error("没有的任务也找到了")
 		}
 	})
 }
@@ -383,7 +383,7 @@ func TestRoutines(t *testing.T) {
 		}
 		found := false
 		for _, e := range v.all() {
-			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "例行任务，错过了 3 次，只补")
+			found = found || e.Kind == chat.Task && strings.HasPrefix(e.Text, "自动化，错过了 3 次，只补")
 		}
 		if !found {
 			t.Errorf("对话里没说错过了几次：%q", v.lines())
@@ -720,5 +720,18 @@ func TestLongTaskIsReadInPages(t *testing.T) {
 		if got, want := v.lines(), lines(c.InsideEntries(k.ID, 0, len(v.all()))); !slices.Equal(got, want) || len(got) != 152 { // 加上刚写的那段和收尾那一步
 			t.Errorf("断过以后有 %d 条，最后是 %.40q，重新读的最后是 %.40q", len(got), got[len(got)-1], want[len(want)-1])
 		}
+	})
+}
+
+// 左栏里在干活的后台任务说它的标题。标题是人话，长得像工具调用也照原样。
+func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		k := r.StartTask(id, "read: 那本书", func(t *enginetest.Turn) { t.Hang() })
+		if got := r.sv.Whales.Whales()[0].Doing; got != "read: 那本书" {
+			t.Errorf("左栏里说 %q", got)
+		}
+		r.must(r.sv.Tasks.Stop(k.ID))
+		r.Sleep(5 * time.Second)
 	})
 }

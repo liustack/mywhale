@@ -155,7 +155,7 @@ const (
 	WindowMinHeight float32 = 420
 	SettingsWidth   float32 = 480 // 高跟着那一页走
 
-	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收右栏，再收左栏。
+	// 两边的栏平常多宽，最窄最宽能拖到哪。对话至少留 TalkLeast，窗口放不下就先收左栏，再收右栏。
 	SidebarWidth   float32 = 264
 	SidebarLeast   float32 = 220
 	SidebarMost    float32 = 400
@@ -249,7 +249,7 @@ var (
 
 	Sheet = spring(220, 0)    // 小窗口落下来
 	Flip  = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
-	Glow  = spring(280, 0)    // 聚焦的那一圈收进来
+	Glow  = spring(280, 0)    // 输入框聚焦时边变色
 
 	Fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 )
@@ -480,9 +480,6 @@ const FocusWidth float32 = 3
 
 // Parked 是列表里选中的一行的灰底：左栏一直用它，技能和连接器窗口的左列在键盘在别处时用它。和窗口退到后面时是同一个灰。
 var Parked = resting
-
-// Veil 是窄窗口里一栏盖上来时，底下的对话暗下去多少。比小窗口后面的 Scrim 浅，看得出退到后面了，字还读得了。
-var Veil = s.LightDark(s.RGBA(0, 0, 0, 0.08), s.RGBA(0, 0, 0, 0.24))
 
 // 设置窗口顶上的标签，照系统设置窗口的工具栏。数是对着 macOS 27.3 一扇真窗口的两倍截图逐像素量的：
 // 整条 88 高，标题占上面 31.5，标签 48 高，最窄 56，几颗挨着，图标的格子 19，底下是 11 号字。

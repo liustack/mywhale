@@ -5,14 +5,14 @@ audience: user
 order: 2
 read_when:
   - Starting with MyWhale and wondering why it works the way it does
-  - Deciding whether something is a new goal, a background task or just a question
+  - Deciding whether something is a new goal, a task or just a question
   - Looking for new chat, group chat, roles or progress bars, and wondering why MyWhale has none
   - Writing about MyWhale, naming a feature or adding a new idea to it
 ---
 
 # Philosophy {#philosophy}
 
-MyWhale is a goal driven personal agent for your Mac. Something is on your mind: ship 1.4 this Friday, go to Tokyo at the end of March, get the books to balance every month, make sure your dad doesn't miss his checkup. You hand it to a whale, and you stop carrying it. The whale remembers the whole story, does the work when it's due, shows proof when it's done, and tells you when it's stuck.
+MyWhale is a goal-driven personal agent for your Mac. Something is on your mind: ship 1.4 this Friday, go to Tokyo at the end of March, get the books to balance every month, make sure your dad doesn't miss his checkup. You hand it to a whale, and you stop carrying it. The whale remembers the whole story, does the work when it's due, shows proof when it's done, and tells you when it's stuck.
 
 Each idea below says what MyWhale does, why, and what you get. The last section lists what MyWhale leaves out on purpose.
 
@@ -51,7 +51,7 @@ There are three kinds of goals:
 | Has an end, and you decide | Settle the Tokyo plan | Done when you say so |
 | Has no end | Books balance every month | Never done, only kept or not |
 
-When a whale says something is done, it has to show proof that MyWhale checked, or you have to agree. A background task that says it finished shows what it made. A memory points back to the sentence it came from.
+When a whale says something is done, it has to show proof that MyWhale checked, or you have to agree. A task that says it finished shows what it made. A memory points back to the sentence it came from.
 
 **Why.** An agent that grades its own work is easy to build and hard to trust. One "done" that wasn't true, and you're back to checking everything yourself.
 
@@ -62,7 +62,7 @@ You get:
 
 ## It works while you're away, and stays quiet {#quiet}
 
-A whale moves without you. Routines run when they're due or when a new file lands in a folder. Background tasks run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Waiting for You.
+A whale moves without you. Automations run when they're due or when a new file lands in a folder. Tasks run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Waiting for You.
 
 **Why.** If it pings you to show it's busy, you're managing it again.
 
@@ -117,11 +117,11 @@ You get:
 | The thing | Where | Example |
 | --- | --- | --- |
 | A few steps | Done right in the chat | Rewrite a paragraph, look up a number |
-| You hand it off and wait for the result | A background task | Turn 30 invoices into one table |
+| You hand it off and wait for the result | A task | Turn 30 invoices into one table |
 | You'll come back and keep talking about it | A new goal | The Tokyo trip |
-| Do it at a time, or when a folder gets a new file | A routine | Write the daily report at 17:00 every workday |
+| Do it at a time, or when a folder gets a new file | An automation | Write the daily report at 17:00 every workday |
 
-The line between a background task and a new goal is one question: will you come back and keep talking about it? Size and time don't matter. A three-hour job where you only want the result is still a background task.
+The line between a task and a new goal is one question: will you come back and keep talking about it? Size and time don't matter. A three-hour job where you only want the result is still a task.
 
 ## The words MyWhale uses {#the-words}
 
@@ -130,9 +130,9 @@ The line between a background task and a new goal is one question: will you come
 | Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, has no goal and takes anything |
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
-| Background Task | Something handed off to run on its own. It leaves a card in the chat and tells you when it's done |
+| Task | Something handed off to run on its own. It leaves a card in the chat and tells you when it's done |
 | Waiting for You | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
-| Routine | Something a whale does on its own at a time, or when a folder gets a new file |
+| Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
 | Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |

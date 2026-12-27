@@ -144,7 +144,7 @@ func things() []thing {
 			d.Advance(8 * time.Second) // 提示条走了
 			return d
 		}},
-		{name: "回来了，问例行任务", file: "stopped", show: func(t testing.TB, o setup) *desk {
+		{name: "回来了，问自动化", file: "stopped", show: func(t testing.TB, o setup) *desk {
 			d := archived(t, o)
 			d.win.Go(fake.Builds)
 			d.Advance(8 * time.Second)
@@ -156,13 +156,13 @@ func things() []thing {
 			d.world.Propose()
 			return d
 		}},
-		{name: "例行任务停用了", file: "given-up", own: 1, show: func(t testing.TB, o setup) *desk {
+		{name: "自动化停用了", file: "given-up", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Builds)
 			d.world.GiveUp()
 			return d
 		}},
 		// 平常的一天里本来就等着一件，加上停用的这件。
-		{name: "例行任务停用了，在等你处理", file: "given-up-tray", own: 2, show: func(t testing.TB, o setup) *desk {
+		{name: "自动化停用了，在等你处理", file: "given-up-tray", own: 2, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Builds)
 			d.world.GiveUp()
 			d.press(ui.Cmd|ui.Shift, ui.KeyI)

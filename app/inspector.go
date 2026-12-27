@@ -17,10 +17,9 @@ import (
 
 // inspector 是右侧栏，从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
 // 空的组不出现。工具栏那一排在右栏上面只有窗口右上角那颗开关，第一组从工具栏底下起，
-// 贴着窗口和盖在对话上时都落在同一处。它是谁已经写在左栏和胶囊里，这里不再写第三遍。
+// 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
-	lid := func() float32 { return theme.BarHeight - w.sides[1].top() } // 盖在对话上时那一块从工具栏底下起，只让出自己的边
-	head := func() float32 { return lid() + theme.MD }                  // 第一组标题上面留多少
+	head := func() float32 { return theme.BarHeight + theme.MD } // 第一组标题上面留多少
 	ui.DynamicOn(w.whale.Get, func(id int64) {
 		if id == 0 {
 			return
@@ -31,7 +30,7 @@ func (w *Window) inspector() {
 		fs := kit.Follow(w.sv.Artifacts.Watch, func() []artifacts.File { return w.sv.Artifacts.Files(id) })
 		able, tools := w.skillsOf(id), w.toolsOf(id)
 		at := ui.NewScrollState()
-		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return lid(), 0 }).Label(locales.InspectorAbout()).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
+		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(locales.InspectorAbout()).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)
@@ -41,14 +40,10 @@ func (w *Window) inspector() {
 			w.knows(id, ms.Get, able, tools)
 		})
 		// 滚起来了才淡，停在顶上时第一组是完整的。
-		ui.Show(w.sides[1].fits, func() {
-			kit.Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
-		})
+		kit.Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
 	})
-	ui.Show(w.sides[1].fits, func() {
-		// 拖窗口的那一条只到第一组标题上面，不盖住标题右端的按钮和底下的行。角上的开关排得比它高。
-		ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(head))
-	})
+	// 拖窗口的那一条只到第一组标题上面，不盖住标题右端的按钮和底下的行。角上的开关排得比它高。
+	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(head))
 }
 
 // shelf 是画一头鲸鱼的产物要用到的。

@@ -665,7 +665,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		r.StartTask(id, "整理发票", func(t *enginetest.Turn) { t.Pause(time.Minute) })
 		if release, busy := r.live.Hold(); release != nil || busy != "小鲸正在做「整理发票」" {
-			t.Errorf("后台任务在跑，得到 %q", busy)
+			t.Errorf("任务在跑，得到 %q", busy)
 		}
 		r.Sleep(10 * time.Minute)
 		r.StopTask(context.Background(), 1)
@@ -684,7 +684,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 			return len(all)
 		}
 		if n := runs(); n != 0 {
-			t.Errorf("正要重开，例行任务却跑了 %d 次", n)
+			t.Errorf("正要重开，自动化却跑了 %d 次", n)
 		}
 		release()
 		r.Sleep(time.Minute)
@@ -700,7 +700,7 @@ func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		v := r.watch(id, 100)
 		k := r.StartTask(id, "整理发票", func(t *enginetest.Turn) {
-			t.Say("后台任务里的话")
+			t.Say("任务里的话")
 			t.Do("bash", `{"command":"make"}`, "编译")
 			t.Say("还在做")
 			t.Pause(time.Minute)
@@ -711,14 +711,14 @@ func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 		}
 		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
 		r.Sleep(time.Second)
-		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "后台任务里的话") || strings.Contains(got, "还在做") || strings.Contains(got, "make") {
+		if got := strings.Join(v.lines(), "\n"); strings.Contains(got, "任务里的话") || strings.Contains(got, "还在做") || strings.Contains(got, "make") {
 			t.Errorf("对话是\n%s", got)
 		}
 		v.same(r, id)
 		r.Sleep(time.Hour)
 		v.same(r, id)
 		if k = r.TaskNow(k.ID); k.Phase != engine.TaskClaimed {
-			t.Errorf("后台任务是 %s", k.Phase)
+			t.Errorf("任务是 %s", k.Phase)
 		}
 	})
 }

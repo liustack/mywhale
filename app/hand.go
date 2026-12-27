@@ -98,18 +98,18 @@ func state(now func() item, words func() string) {
 }
 
 // skillPage 和 toolPage 是这头鲸鱼的开关：应用里有的全列出来，拨开就给它，点一行去技能或连接器的窗口看那一项。
-func (w *Window) skillPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandSkills(), locales.HandPageSkills(), locales.HandNoSkills(), locales.HandNoSkillsDetail(), locales.HandNewSkill(), locales.LeafCloseSkills()}, func() { w.toSkills(skills.At{New: true}) }, w.skillsOf(w.whale.Peek()), kit.Skill, paper)
+func (w *Window) skillPage() {
+	w.handPage(handWords{locales.HandSkills(), locales.HandPageSkills(), locales.HandNoSkills(), locales.HandNoSkillsDetail(), locales.HandNewSkill(), locales.LeafCloseSkills()}, func() { w.toSkills(skills.At{New: true}) }, w.skillsOf(w.whale.Peek()), kit.Skill)
 }
 
-func (w *Window) toolPage(paper func() s.Color) {
-	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.toConnectors(connectors.At{New: true, For: w.whale.Peek()}) }, w.toolsOf(w.whale.Peek()), kit.Plug, paper)
+func (w *Window) toolPage() {
+	w.handPage(handWords{locales.HandConnectors(), locales.HandPageConnectors(), locales.HandNoConnectors(), locales.HandNoConnectorsDetail(), locales.HandNewConnector(), locales.LeafCloseConnectors()}, func() { w.toConnectors(connectors.At{New: true, For: w.whale.Peek()}) }, w.toolsOf(w.whale.Peek()), kit.Plug)
 }
 
 // handWords 是技能页或连接器页上的字。
 type handWords struct{ title, page, none, what, fresh, shut string }
 
-func (w *Window) handPage(words handWords, create func(), now func() hand, icon string, paper func() s.Color) {
+func (w *Window) handPage(words handWords, create func(), now func() hand, icon string) {
 	type key struct {
 		id   int64
 		name string
@@ -176,7 +176,7 @@ func (w *Window) handPage(words handWords, create func(), now func() hand, icon 
 				})
 			})
 		})
-		w.lid(func() string { return words.title }, words.shut, paper, nil)
+		w.lid(func() string { return words.title }, words.shut, nil)
 	})
 }
 
@@ -219,11 +219,11 @@ func (w *Window) handRow(now func() item) {
 }
 
 // bookPage 是它记住的全部，at 是先点开哪一条，0 是都收着。
-func (w *Window) bookPage(at int64, paper func() s.Color) {
+func (w *Window) bookPage(at int64) {
 	id := w.whale.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.HandPageMemory()).Children(func() {
 		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, entry) }, func() float32 { return theme.BarHeight })
-		w.lid(locales.HandMemory, locales.LeafCloseMemory(), paper, func() {
+		w.lid(locales.HandMemory, locales.LeafCloseMemory(), func() {
 			kit.Button(locales.LeafTidyHistory, kit.Plain, func() { w.tidied.Set(true) })
 		})
 	})

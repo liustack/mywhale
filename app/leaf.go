@@ -43,7 +43,6 @@ type sheaf struct {
 	want  *ui.Signal[leaf] // 该开着哪一页，零值是没有
 	drawn *ui.Signal[leaf] // 正画着哪一页，收走的路上还画着它
 	in    *ui.Animated     // 推进来多少
-	over  bool             // 窄窗口里，开它之前右栏本来就盖着，关掉以后留着详情
 	el    ui.Element
 	kept  map[int64]leaf // 每头鲸鱼那边开着的一页，切走再回来还在
 	talk  *chat.Thread   // 画着的是一个后台任务里的对话，就是它
@@ -58,11 +57,8 @@ func (w *Window) into(kind leafKind, id int64) { w.turn(leaf{kind, id, true}) }
 
 // turn 推进来一页。
 func (w *Window) turn(l leaf) {
-	if !ui.Untrack(w.sides[1].fits) {
-		if w.leaf.want.Peek() == (leaf{}) {
-			w.leaf.over = w.over.Peek()
-		}
-		w.over.Set(true)
+	if !ui.Untrack(w.sides[1].open.Get) {
+		w.reveal(1)
 	}
 	w.leaf.want.Set(l)
 }
@@ -74,9 +70,6 @@ func (w *Window) shut() bool {
 	}
 	inside := ui.Untrack(w.within)
 	w.leaf.want.Set(leaf{})
-	if !ui.Untrack(w.sides[1].fits) {
-		w.over.Set(w.leaf.over)
-	}
 	if inside {
 		w.thread().Focus()
 	}
@@ -128,30 +121,24 @@ func (w *Window) column() {
 	none := func() bool { return w.leaf.drawn.Get() == (leaf{}) }
 	covered := func() bool { return !none() && w.leaf.in.Get() > 0.998 }
 	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).Children(w.inspector)
-	paper := func() s.Color {
-		if right.fits() {
-			return theme.Canvas
-		}
-		return theme.Raised
-	}
-	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(right.width), s.Background(paper), s.X(func() float32 {
+	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(right.width), s.Background(theme.Canvas), s.X(func() float32 {
 		return right.whole((1 - w.leaf.in.Get()) * right.width())
 	})).Hidden(none)
 	el.Children(func() {
 		ui.DynamicOn(w.leaf.drawn.Get, func(l leaf) {
 			switch l.kind {
 			case workLeaf:
-				w.workPage(l.id, paper)
+				w.workPage(l.id)
 			case choreLeaf:
-				w.chorePage(l.id, paper)
+				w.chorePage(l.id)
 			case filesLeaf:
-				w.filesPage(paper)
+				w.filesPage()
 			case bookLeaf:
-				w.bookPage(l.id, paper)
+				w.bookPage(l.id)
 			case skillLeaf:
-				w.skillPage(paper)
+				w.skillPage()
 			case toolLeaf:
-				w.toolPage(paper)
+				w.toolPage()
 			}
 		})
 	})
@@ -160,8 +147,8 @@ func (w *Window) column() {
 
 // lid 是推进来的一页的头：这样东西叫什么，怎么离开这一页，act 是右端能做的事，可以没有。
 // 从右栏里点进来的，左上角一个箭头退回去。从对话里直接打开的，底下没有上一层，右端一个叉关掉它。
-func (w *Window) lid(title func() string, shut string, paper func() s.Color, act func()) {
-	kit.EdgeOn(func() float32 { return theme.BarHeight }, false, paper)
+func (w *Window) lid(title func() string, shut string, act func()) {
+	kit.Edge(func() float32 { return theme.BarHeight }, false)
 	esc, l, lead := " "+ui.ShortcutText(0, ui.KeyEscape), w.leaf.drawn.Peek(), theme.PanelInset+theme.MD
 	back := l.back
 	switch { // 名字和底下的字一条线：底下是组的从组里的字起，是对话的从话起
@@ -174,13 +161,8 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
 		end = theme.PanelInset
 	}
-	// 右栏贴着窗口时这一条就在工具栏上，窗口右上角钉着开关右栏的按钮，给它让开。
-	room := func() s.Attr {
-		if w.sides[1].fits() {
-			return s.Padding(0, max(end, w.nook()+theme.XS), 0, lead)
-		}
-		return s.Padding(0, end, 0, lead)
-	}
+	// 这一条就在工具栏上，窗口右上角钉着开关右栏的按钮，给它让开。
+	room := func() s.Attr { return s.Padding(0, max(end, w.nook()+theme.XS), 0, lead) }
 	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Dynamic(room), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 		if back {
 			kit.IconButton("chevron.left", locales.CommonBack(), func() { w.shut() }).Tooltip(locales.CommonBack() + esc)
@@ -203,7 +185,7 @@ func (w *Window) lid(title func() string, shut string, paper func() s.Color, act
 }
 
 // workPage 是一个后台任务里的对话，只能看。
-func (w *Window) workPage(task int64, paper func() s.Color) {
+func (w *Window) workPage(task int64) {
 	k, _ := w.sv.Tasks.Task(task)
 	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)
 	w.leaf.talk = t
@@ -216,19 +198,19 @@ func (w *Window) workPage(task int64, paper func() s.Color) {
 	v := w.stage.Beside(theme.PanelInset)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafTaskChat(k.Title)).Children(func() {
 		ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
-		w.lid(func() string { return k.Title }, locales.LeafCloseTask(), paper, nil)
+		w.lid(func() string { return k.Title }, locales.LeafCloseTask(), nil)
 	})
 }
 
 // chorePage 是一件例行任务的详情。
-func (w *Window) chorePage(id int64, paper func() s.Color) {
+func (w *Window) chorePage(id int64) {
 	whale := w.whale.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 		w.chores.Page(whale, id, func() float32 { return theme.BarHeight }, func(task int64) {
 			k, _ := w.sv.Tasks.Task(task)
 			w.show(whale, k.Card)
 		}, func(entry int64) { w.show(whale, entry) })
-		w.lid(w.chores.Name(whale, id), locales.LeafCloseRoutine(), paper, func() {
+		w.lid(w.chores.Name(whale, id), locales.LeafCloseRoutine(), func() {
 			kit.Button(locales.CommonEdit, kit.Plain, func() { w.chores.EditOf(whale, id) })
 		})
 	})
@@ -245,11 +227,11 @@ func (w *Window) chorePage(id int64, paper func() s.Color) {
 }
 
 // filesPage 是全部产物。
-func (w *Window) filesPage(paper func() s.Color) {
+func (w *Window) filesPage() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.MenuAllFiles()).Children(func() {
 		whale := w.whale.Peek()
 		w.shelf(whale).Page(whale, func() float32 { return theme.BarHeight })
-		w.lid(locales.LeafFiles, locales.LeafCloseFiles(), paper, nil)
+		w.lid(locales.LeafFiles, locales.LeafCloseFiles(), nil)
 	})
 }
 

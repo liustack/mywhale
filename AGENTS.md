@@ -22,7 +22,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 - 主程序（引擎和界面）用 Go，不用 cgo。界面用 egoist/mygo 的原生界面。桌面技术不用 Tauri、Electron，不走网页。系统规定必须另做的东西（Finder 扩展这类）用系统要的语言写，里面不放业务，只把事转交给主程序。
 - 数据库只用 `github.com/liustack/sqlite`。
 - 记忆和搜索永远不用向量检索，不下模型。只用 SQLite 的全文检索、BM25 和对原文的逐字查找。
-- 用 dsh 的官方入口和配置项。尽量不靠 dsh 插件，不调它的内部接口。
+- 先用 dsh 的官方入口和配置项。给不了的可以写插件，只用 dsh 文档里写明的插件接口，插件里不放业务。
 
 **凭据和别人的东西**
 
@@ -42,8 +42,8 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 - 不做群聊，不做消息串。鲸鱼之间只有一来一回的转交。
 - 不做成写代码的开发环境。文件能就地看、能说哪里不对，不做编辑器、文件树、代码改动审阅。开发工具里的做法可以借，条件是用在和代码无关的事上也成立。
-- 没批准的动作不执行，没有证据的后台任务不显示成做完，花费到上限就停。守着这些的测试不许删，清单在 [docs/internals/testing.md](docs/internals/testing.md)。
-- 界面上只用 [docs/internals/design.md](docs/internals/design.md)「叫法」里的词。代码里的包名和类型名不跟着改：后台任务是 `task`，例行任务是 `routine`，目标是 `Duty`，归档是 `WrapUp`，转交是 `handoff`。
+- 没批准的动作不执行，没有证据的任务不显示成做完，花费到上限就停。守着这些的测试不许删，清单在 [docs/internals/testing.md](docs/internals/testing.md)。
+- 界面上只用 [docs/internals/design.md](docs/internals/design.md)「叫法」里的词。代码里的包名和类型名不跟着改：任务是 `task`，自动化是 `routine`，目标是 `Duty`，归档是 `WrapUp`，转交是 `handoff`。
 
 ## 仓库现状
 
@@ -55,8 +55,8 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | --- | --- |
 | `whale` | 鲸鱼、对话记录、草稿、底下的 dsh 会话 |
 | `memory` | 记忆，来由怎么判，每一次改动 |
-| `task` | 后台任务，阶段和证据 |
-| `routine` | 例行任务，哪一刻该跑 |
+| `task` | 任务，阶段和证据 |
+| `routine` | 自动化，哪一刻该跑 |
 | `approval` | 审批和提问，一条命令会没掉什么 |
 | `spend` | 花费流水和上限 |
 | `artifact` | 产物，鲸鱼做出来或改过的文件 |

@@ -33,7 +33,7 @@ func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 		high float32
 		word float32 // 字从哪起
 	}{
-		{bare, "新建例行任务…", theme.Row, flush},
+		{bare, "新建自动化…", theme.Row, flush},
 		{bare, "写上它的目标…", theme.Row, flush},
 		{hand(fake.Main, "技能"), "新建技能…", theme.RowTall, flush},
 		{hand(fake.Accounts, "连接器"), "新建连接器…", theme.RowTall, flush},

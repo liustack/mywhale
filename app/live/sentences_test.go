@@ -73,7 +73,7 @@ func TestEveryCodeOfTheEngineHasWords(t *testing.T) {
 			"结果":    came(engine.Outcome{Phase: later, Summary: "x"}),
 			"证据":    doubts(engine.Outcome{Unproven: []engine.TaskEvidence{{Path: "a.md", Reason: later}}}),
 			"改记忆":   sentence(engine.Notice{Kind: engine.NoticeMemory, Memory: &engine.MemoryChange{Op: later, Content: "x"}}),
-			"例行任务":  ranLine(engine.Run{Status: later}),
+			"自动化":   ranLine(engine.Run{Status: later}),
 			"缺了内容的": sentence(engine.Notice{Kind: engine.NoticeOverLimit}) + later,
 		} {
 			if !strings.Contains(got, later) || got == later {
@@ -171,8 +171,8 @@ func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 		{engine.Outcome{Phase: task.Failed, Summary: "no"}, chat.NoticeError, "「T」没做成：no｜", "“T” didn’t work out: no｜"},
 		{engine.Outcome{Phase: task.Failed}, chat.NoticeError, "「T」没做成：没有说结果｜", "“T” didn’t work out: It didn’t say how it went｜"},
 		{engine.Outcome{Phase: task.Stopped, Why: &engine.Notice{Kind: engine.NoticeStopped}}, chat.NoticeStopped, "「T」已停｜停之前还没动手", "“T” stopped｜It was stopped before it started"},
-		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"ls"}}}, chat.NoticeError,
-			"「T」没做完：网络断了｜在这之前：ls", "“T”: Not finished: no internet connection｜Before that: ls"},
+		{engine.Outcome{Phase: task.Interrupted, Why: &engine.Notice{Kind: engine.NoticeFailed, Problem: engine.Offline, Did: []string{"bash: ls"}}}, chat.NoticeError,
+			"「T」没做完：网络断了｜在这之前：运行 ls", "“T”: Not finished: no internet connection｜Before that: Run ls"},
 	} {
 		c.o.Title = "T"
 		both(t, string(c.o.Phase), func() string {
@@ -195,9 +195,9 @@ func TestARunIsReadFromItsRecord(t *testing.T) {
 		r      engine.Run
 		zh, en string
 	}{
-		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerScheduled, TaskID: 1}, "task 例行任务，到点了", "task Routine, on time"},
-		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1, Missed: 3}, "task 例行任务，错过了 4 次，只补 昨天 09:00 这一次", "task Routine, missed 4 times and run once · Yesterday 9:00 AM"},
-		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1}, "task 例行任务，晚了，补 昨天 09:00 这一次", "task Routine, running late · Yesterday 9:00 AM"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerScheduled, TaskID: 1}, "task 自动化，到点了", "task Automation, on time"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1, Missed: 3}, "task 自动化，错过了 4 次，只补 昨天 09:00 这一次", "task Automation, missed 4 times and run once · Yesterday 9:00 AM"},
+		{engine.Run{Status: routine.StatusRunning, Cause: routine.TriggerCatchUp, TaskID: 1}, "task 自动化，晚了，补 昨天 09:00 这一次", "task Automation, running late · Yesterday 9:00 AM"},
 		{engine.Run{Status: routine.StatusWaiting, Cause: routine.TriggerScheduled}, "info 早报：晚报", "info 早报：晚报"},
 		{engine.Run{Status: routine.StatusSkippedOverlap}, "info 早报：晚报：上一次还没做完，昨天 09:00 这一次跳过了", "info 早报：晚报: Skipped because the previous run wasn’t done · Yesterday 9:00 AM"},
 		{engine.Run{Status: routine.StatusSkippedExpired, Missed: 3}, "info 早报：晚报：错过了 4 次，过了期限，没有补", "info 早报：晚报: Missed 4 times and skipped because it was too late to run"},

@@ -76,7 +76,7 @@ func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Sign
 func seeded(id int64) tasks.Task {
 	k, ok := fake.New(func() time.Time { return noon }, 0).Services().Tasks.Task(id)
 	if !ok {
-		panic("没有这个后台任务")
+		panic("没有这个任务")
 	}
 	return k
 }
@@ -92,9 +92,9 @@ func press(t *testing.T, tt *ui.Tester, name string) {
 // 每个阶段说的都是真话，也只给走得通的按钮。
 func TestEveryStateOfATask(t *testing.T) {
 	for id, c := range map[int64]struct{ says, buttons, never []string }{
-		fake.TaskSurvey:  {[]string{"在看第 14 家", "在做 · 1 小时 31 分钟"}, []string{"停下这个后台任务", "看它做到哪了"}, []string{"接着做", "看经过"}},
-		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这个后台任务", "拒绝", "批准"}, []string{"通过", "退回"}},
-		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, []string{"再停一次"}, []string{"接着做", "停下这个后台任务"}},
+		fake.TaskSurvey:  {[]string{"在看第 14 家", "在做 · 1 小时 31 分钟"}, []string{"停下这个任务", "看它做到哪了"}, []string{"接着做", "看经过"}},
+		fake.TaskAsking:  {[]string{"等你批准 · 6 小时", "find .cache/build -mtime +30 -delete"}, []string{"停下这个任务", "拒绝", "批准"}, []string{"通过", "退回"}},
+		fake.TaskStuck:   {[]string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, []string{"再停一次"}, []string{"接着做", "停下这个任务"}},
 		fake.TaskClaimed: {[]string{"它说做完了，错句本.md 没核对上", "1 小时", "没找到这个文件", "41 句，按原因分成 5 类"}, []string{"看经过", "让它再查一遍"}, []string{"已核对"}},
 		fake.TaskFailed:  {[]string{"没做成：对账单加了密码，打不开", "17 分钟"}, []string{"看经过", "给它一份新的…"}, []string{"接着做", "再做一次"}},
 		fake.TaskStopped: {[]string{"已停", "1 小时", "停之前做了", "读 截图清单.txt"}, []string{"看经过"}, []string{"接着做"}},
@@ -195,7 +195,7 @@ func TestDecideInsideTheCard(t *testing.T) {
 	}
 	press(t, tt, "接着做")
 	if h.looked != k.ID {
-		t.Error("点那一行没有打开后台任务里的对话")
+		t.Error("点那一行没有打开任务里的对话")
 	}
 }
 
@@ -270,7 +270,7 @@ func TestWhatComesNext(t *testing.T) {
 	}
 	press(t, tt, "把 README 译成英文，做完了，已核对")
 	press(t, tt, "存成技能…")
-	press(t, tt, "设成例行任务…")
+	press(t, tt, "设成自动化…")
 	if h.kept != fake.TaskReadme || h.repeated != fake.TaskReadme {
 		t.Errorf("存的是 %d，定时的是 %d", h.kept, h.repeated)
 	}
@@ -297,12 +297,12 @@ func TestLackingSomethingIsKnownInEnglishToo(t *testing.T) {
 func TestStoppingShows(t *testing.T) {
 	h := &hands{}
 	tt, now := card(t, h, seeded(fake.TaskSurvey), false)
-	press(t, tt, "停下这个后台任务")
+	press(t, tt, "停下这个任务")
 	k := seeded(fake.TaskSurvey)
 	k.Stopping = true
 	now.Set(k)
 	tt.Advance(time.Second)
-	if _, ok := tt.AccessByRole(ui.RoleButton, "停下这个后台任务"); ok || !tt.HasText("正在停 · 1 小时 31 分钟") {
+	if _, ok := tt.AccessByRole(ui.RoleButton, "停下这个任务"); ok || !tt.HasText("正在停 · 1 小时 31 分钟") {
 		t.Errorf("正在停的时候是 %q", tt.Texts())
 	}
 	shoot(t, tt, "task-stopping", false)

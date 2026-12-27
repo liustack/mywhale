@@ -239,10 +239,9 @@ func Area(value *ui.Signal[string], placeholder string, height float32) *ui.Text
 	return a
 }
 
-// glow 是聚焦时外面收进来的那一圈。
+// glow 是聚焦时那条细边变成强调色。外面不加一圈，系统那圈 3 宽的太粗（用户定）。
 func glow() s.Attr {
-	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true, Shadow: true}), s.Shadow(s.BoxShadow{Color: theme.Halo.Alpha(0)}),
-		s.Focused(s.BorderColor(theme.Halo), s.Shadow(s.BoxShadow{Spread: 2, Color: theme.Halo})))
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo)))
 }
 
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。

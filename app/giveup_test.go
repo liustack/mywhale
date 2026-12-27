@@ -18,7 +18,7 @@ func nightly(t *testing.T, d *desk) routines.Routine {
 	all := d.world.Services().Routines.Routines(fake.Builds)
 	i := slices.IndexFunc(all, func(r routines.Routine) bool { return r.Title == "跑一遍构建" })
 	if i < 0 {
-		t.Fatal("没有这件例行任务")
+		t.Fatal("没有这条自动化")
 	}
 	return all[i]
 }

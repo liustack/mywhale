@@ -36,6 +36,9 @@ type Window struct {
 	PickFiles func() []string
 	// PickFolder 打开系统的选文件夹窗口，没选就是空的。不是在真窗口里就是 nil。
 	PickFolder func() string
+	// Grow 请真窗口撑到 width 那么宽，不出屏幕的可用区域，返回它会是多宽。新的宽可以晚一步才到。
+	// 不是在真窗口里就是 nil。
+	Grow func(width float32) float32
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
 	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
@@ -66,11 +69,9 @@ type Window struct {
 	sick       *ui.Signal[health.Problem]
 
 	left, right *ui.Signal[bool] // 你想不想看到两边的栏
-	sides       [2]*panel        // 左栏、右栏
+	squeezed    *ui.Signal[squeeze]
+	sides       [2]*panel // 左栏、右栏
 	drags       [2]*ui.Signal[float32]
-	over        *ui.Signal[bool] // 窗口窄的时候，右栏临时盖在对话上
-	held        *ui.Signal[bool] // 开关栏的按钮正被按着
-	overLeft    *ui.Signal[bool]
 	nook        func() float32 // 窗口右上角钉着的那一排连同它离边的空，有多宽
 
 	leaf    sheaf
@@ -127,8 +128,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
 		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
-		over: ui.NewSignal(false), held: ui.NewSignal(false), overLeft: ui.NewSignal(false),
-		threads: map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
+		squeezed: ui.NewSignal(squeeze{}),
+		threads:  map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
 		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false), counts: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
@@ -291,14 +292,12 @@ func (w *Window) Go(id int64) {
 		w.leaf.want.Set(w.leaf.kept[id])
 	}
 	w.at.Set(id)
-	w.overLeft.Set(false)
 }
 
 // show 切过去并停在某一条，entry 是 0 就只切过去。
 func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
 	w.Pages.Leave()
-	w.over.Set(false)
 	if entry != 0 {
 		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
 	}
@@ -396,23 +395,14 @@ func (w *Window) View() {
 	w.tell()
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
 		// 从左到右排，读屏和 Tab 也就从左到右走。谁盖着谁由各自的 ZIndex 定。
-		left.draw(func() {
-			if !w.held.Peek() { // 按在开关上的交给开关，不然收起来又被它点开
-				w.overLeft.Set(false)
-			}
-		}, w.sidebar)
+		left.draw(w.sidebar)
 		w.folder(left)
 		w.corner(left, right) // 先排，工具栏要知道它占多宽
 		w.bar(left, right)
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
-		w.veil(left, right)
-		right.draw(func() {
-			if !w.held.Peek() {
-				w.fold()
-			}
-		}, w.column)
+		right.draw(w.column)
 		if w.Gallery != nil {
 			w.Gallery.View() // 最后排，盖住三栏和工具栏
 		}
@@ -423,12 +413,9 @@ func (w *Window) View() {
 		if w.Pages.Leave() || w.shut() {
 			return
 		}
-		if w.at.Peek() == fresh && !w.overLeft.Peek() {
+		if w.at.Peek() == fresh {
 			w.leave()
-			return
 		}
-		w.over.Set(false)
-		w.overLeft.Set(false)
 	})
 	// 提示条出来的时候，对话往上让出它那么高，不压住正在做的那一行。
 	shown := kit.Toasts(s.Dynamic(func() s.Attr {
@@ -447,20 +434,8 @@ func (w *Window) View() {
 	w.keepMenu()
 }
 
-// veil 是有一栏盖在对话上时，底下压暗的那一层，跟着栏一起来一起走。胶囊和工具栏在它上面，照样亮着。
-// 点别处收走是栏自己管的，这一层不接鼠标。
-func (w *Window) veil(sides ...*panel) {
-	ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Veil), ui.LiveOpacity(func() (on float32) {
-		for _, p := range sides {
-			if !p.fits() {
-				on = max(on, p.at.Get())
-			}
-		}
-		return on
-	}))
-}
-
-// panels 做两边的栏。窗口放不下时先收右栏，再收左栏，再点开就临时盖在对话上。
+// panels 做两边的栏。哪一栏都不盖在对话上，对话至少留 TalkLeast。窗口变窄先收左栏，再收右栏，
+// 拉宽时右栏先回来。用户要看的记在 left、right 和推进来的那一页里，这里只按宽度决定露不露。
 func (w *Window) panels() (left, right *panel) {
 	size, scale := w.c.Size(), w.c.Scale()
 	make := func(i int, z span) *panel {
@@ -471,19 +446,33 @@ func (w *Window) panels() (left, right *panel) {
 	left = make(0, span{theme.SidebarWidth, theme.SidebarLeast, theme.SidebarMost})
 	right = make(1, span{theme.InspectorWidth, theme.InspectorLeast, theme.InspectorMost})
 	left.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+theme.TalkLeast }).Get
-	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= left.width()+right.width()+theme.TalkLeast }).Get
-	left.most = func() float32 {
-		return size.Get().Width - theme.TalkLeast - right.room()
+	right.fits = ui.NewMemo(func() bool { return size.Get().Width >= right.width()+theme.TalkLeast }).Get
+	left.most = func() float32 { return size.Get().Width - theme.TalkLeast - right.room() }
+	right.most = func() float32 { return size.Get().Width - theme.TalkLeast - left.room() }
+	// forced 是这一栏放不下也照开着：用户点开它时撑不出那么宽。窗口比那时还窄就照规矩收起。
+	forced := func(i int) bool {
+		q := w.squeezed.Get()
+		return q.width > 0 && q.side == i && size.Get().Width >= q.width
 	}
-	right.most = func() float32 {
-		if !right.fits() {
-			return size.Get().Width - theme.TalkLeast/2
+	right.open = ui.NewMemo(func() bool { return w.wantsRight() && (right.fits() || forced(1)) })
+	left.open = ui.NewMemo(func() bool {
+		if !w.left.Get() {
+			return false
 		}
-		return size.Get().Width - theme.TalkLeast - left.width()
-	}
-	left.open = ui.NewMemo(func() bool { return left.fits() && w.left.Get() || !left.fits() && w.overLeft.Get() })
-	right.open = ui.NewMemo(func() bool {
-		return w.hasMore() && (right.fits() && (w.right.Get() || w.leaf.want.Get() != leaf{}) || !right.fits() && w.over.Get())
+		// 右栏要看的话，左栏得连它一起放得下。只看它开着没有的话，窄到右栏收起那一下左栏又冒出来。
+		both := left.width() + theme.TalkLeast
+		if w.wantsRight() {
+			both += right.width()
+		}
+		return size.Get().Width >= both || forced(0) && !right.open.Get()
+	})
+	ui.Watch(func() bool { // 放得下了就不再记着，以后变窄照常收
+		q := w.squeezed.Get()
+		return q.width > 0 && [2]*panel{left, right}[q.side].fits()
+	}, func(room, _ bool) {
+		if room {
+			w.squeezed.Set(squeeze{})
+		}
 	})
 	for _, p := range []*panel{left, right} {
 		p.at = ui.AnimateTo(func() float32 {
@@ -495,6 +484,48 @@ func (w *Window) panels() (left, right *panel) {
 	}
 	w.sides = [2]*panel{left, right}
 	return left, right
+}
+
+// squeeze 是放不下也开着的那一栏，和那时窗口多宽。width 是 0 就是没有。
+type squeeze struct {
+	side  int
+	width float32
+}
+
+// wantsRight 报告用户此刻要不要看右栏：眼前有可看的，开着整栏或者推进来了一页。
+func (w *Window) wantsRight() bool {
+	return w.hasMore() && (w.right.Get() || w.leaf.want.Get() != leaf{})
+}
+
+// reveal 给点开的一栏腾地方，i 是 0 左栏，1 右栏。先请窗口撑宽，屏幕放不下就收起另一栏，
+// 记成用户收的。只剩它自己也放不下的照样开，对话窄一点，但不盖住。调它的人再记下要看这一栏。
+func (w *Window) reveal(i int) {
+	p, other := w.sides[i], w.sides[1-i]
+	alone := ui.Untrack(p.width) + theme.TalkLeast
+	need := alone
+	if ui.Untrack(other.open.Get) {
+		need += ui.Untrack(other.width)
+	}
+	got := ui.Untrack(w.c.Size().Get).Width
+	if got < need && w.Grow != nil {
+		got = w.Grow(need)
+	}
+	drop := got < need
+	// 点开左栏时右栏要看、只是太窄没露出来，撑宽以后它会先占地方。
+	if i == 0 && ui.Untrack(w.wantsRight) && got < alone+ui.Untrack(other.width) {
+		drop = true
+	}
+	if drop {
+		if i == 0 {
+			w.fold()
+		} else {
+			w.left.Set(false)
+		}
+	}
+	w.squeezed.Set(squeeze{})
+	if got < alone {
+		w.squeezed.Set(squeeze{i, got})
+	}
 }
 
 // hasTalk 报告眼前是不是一条对话：不是「等你处理」，没被整页的毛病挡住，这头鲸鱼也没在删。
@@ -577,7 +608,7 @@ func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
 			kit.Recede()).Children(func() {
-			kit.Hinted(kit.ToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			kit.Hinted(kit.FullToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
 		w.searchBox()
 		w.tray()
@@ -793,7 +824,7 @@ func (w *Window) folder(left *panel) {
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
-		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open).OnPress(w.held.Set)
+		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }
@@ -818,7 +849,7 @@ func (w *Window) corner(left, right *panel) {
 		})
 		ui.Show(w.hasMore, func() {
 			ui.Row().Style(kit.Recede()).Children(func() {
-				b := kit.ToolButton("slider.horizontal.3", "", w.toggleRight).Label(verb).Expanded(right.open).OnPress(w.held.Set)
+				b := kit.ToolButton("slider.horizontal.2.square", "", w.toggleRight).Label(verb).Expanded(right.open)
 				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			})
 		})
@@ -904,34 +935,31 @@ func (w *Window) fitting(k whales.Whale, room float32) string {
 }
 
 func (w *Window) toggleLeft() {
-	if !ui.Untrack(w.sides[0].fits) {
-		w.overLeft.Set(!w.overLeft.Peek())
+	if ui.Untrack(w.sides[0].open.Get) {
+		w.left.Set(false)
+		w.squeezed.Set(squeeze{})
 		return
 	}
-	w.left.Set(!w.left.Peek())
+	w.reveal(0)
+	w.left.Set(true)
 }
 
 // toggleRight 开关右栏。推进来一页的时候，收起的是整栏，再开就是详情。
 func (w *Window) toggleRight() {
 	if ui.Untrack(w.sides[1].open.Get) {
 		w.fold()
+		w.squeezed.Set(squeeze{})
 		return
 	}
-	if ui.Untrack(w.sides[1].fits) {
-		w.right.Set(true)
-	} else {
-		w.over.Set(true)
-	}
+	w.reveal(1)
+	w.right.Set(true)
 }
 
 // fold 收起整个右栏。
 func (w *Window) fold() {
 	inside := ui.Untrack(w.within)
 	w.leaf.want.Set(leaf{})
-	w.over.Set(false)
-	if ui.Untrack(w.sides[1].fits) {
-		w.right.Set(false)
-	}
+	w.right.Set(false)
 	if inside {
 		w.thread().Focus()
 	}

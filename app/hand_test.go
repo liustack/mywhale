@@ -27,7 +27,7 @@ func (d *desk) groups() []string {
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
 // 第一组的标题从工具栏底下起。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"目标", "后台任务", "例行任务", "产物", "记忆与其他"}
+	want := []string{"目标", "任务", "自动化", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
@@ -41,17 +41,15 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	}
 	// 工具栏那一排在右栏上面只有窗口右上角的开关，第一组从工具栏底下起，留出 MD。
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
-	// 窄窗口里它是盖上来的一块，从工具栏底下起，落在同一处。
+	// 窄窗口里左栏收着，它还是贴着窗口，落在同一处。
 	d = calm(t, setup{h: 820, w: 900}, fake.Tokyo)
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	d.Advance(time.Second)
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
 }
 
 // 小鲸什么都接，没有目标这一组，编辑它的小窗口里也没有。刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
 func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
-	if got := d.groups(); len(got) == 0 || got[0] != "后台任务" {
+	if got := d.groups(); len(got) == 0 || got[0] != "任务" {
 		t.Errorf("小鲸的右栏是 %q", got)
 	}
 	d.command(t, "rename")
@@ -60,7 +58,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
-	if got := d.groups(); !slices.Equal(got, []string{"目标", "例行任务", "记忆与其他"}) {
+	if got := d.groups(); !slices.Equal(got, []string{"目标", "自动化", "记忆与其他"}) {
 		t.Errorf("刚接了事的右栏是 %q", got)
 	}
 	if err := d.world.Services().Whales.SetDuty(id, ""); err != nil {
@@ -134,8 +132,8 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 // 一件例行任务都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
-	d.tap(t, "新建例行任务…")
-	if _, ok := d.starts("新建例行任务"); !ok || !d.HasText("要它做的") {
+	d.tap(t, "新建自动化…")
+	if _, ok := d.starts("新建自动化"); !ok || !d.HasText("要它做的") {
 		t.Errorf("没打开新建：%q", d.Texts())
 	}
 }
@@ -391,8 +389,8 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 	d := open(t, setup{})
 	at(d)
-	d.tap(t, "设成例行任务…")
-	if !d.HasText("新建例行任务") || !d.HasText("把 README 译成英文") {
+	d.tap(t, "设成自动化…")
+	if !d.HasText("新建自动化") || !d.HasText("把 README 译成英文") {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)

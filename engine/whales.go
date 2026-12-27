@@ -34,9 +34,11 @@ const (
 // Status is a whale at this moment.
 type Status struct {
 	State WhaleState
-	// Doing is the tool call under way, or the title of a long task at work, for
-	// Working. Jobs are the commands it left running, when there is none.
+	// Doing is the tool call under way, for Working. Jobs are the commands it
+	// left running, when there is none. Task is the title of a long task at
+	// work, when the chat itself has nothing under way.
 	Doing string
+	Task  string
 	Jobs  []string
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
@@ -115,7 +117,7 @@ func (c *conversation) currentStatus() Status {
 	case visible || toSend || c.awaiting != "" && c.round == nil:
 		s.State = Thinking
 	case at != "":
-		s.State, s.Doing = Working, at
+		s.State, s.Task = Working, at
 	case c.unseen:
 		s.State = Done
 	}

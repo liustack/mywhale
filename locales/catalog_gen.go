@@ -1481,7 +1481,7 @@ func (msgs Messages) MenuUnarchive() string {
 	return Catalog.Format(msgs.locale, "menuUnarchive", nil)
 }
 
-// MenuNewRoutine says "New Routine…"
+// MenuNewRoutine says "New Automation…"
 // in the language the app shows.
 //
 // Menu item and command.
@@ -1489,7 +1489,7 @@ func MenuNewRoutine() string {
 	return Catalog.Say("menuNewRoutine", nil)
 }
 
-// MenuNewRoutine says "New Routine…"
+// MenuNewRoutine says "New Automation…"
 // in the language of msgs.
 //
 // Menu item and command.
@@ -2169,7 +2169,7 @@ func (msgs Messages) WindowDeletingDetail() string {
 	return Catalog.Format(msgs.locale, "windowDeletingDetail", nil)
 }
 
-// WindowDeleteWhaleDetail says "Its chat, memories and routines are deleted with it, and you can’t get them back. The files it made stay."
+// WindowDeleteWhaleDetail says "Its chat, memories and automations are deleted with it, and you can’t get them back. The files it made stay."
 // in the language the app shows.
 //
 // Body of the dialog that asks before deleting a whale.
@@ -2177,7 +2177,7 @@ func WindowDeleteWhaleDetail() string {
 	return Catalog.Say("windowDeleteWhaleDetail", nil)
 }
 
-// WindowDeleteWhaleDetail says "Its chat, memories and routines are deleted with it, and you can’t get them back. The files it made stay."
+// WindowDeleteWhaleDetail says "Its chat, memories and automations are deleted with it, and you can’t get them back. The files it made stay."
 // in the language of msgs.
 //
 // Body of the dialog that asks before deleting a whale.
@@ -2313,7 +2313,7 @@ func (msgs Messages) JumpGroupWhales() string {
 	return Catalog.Format(msgs.locale, "jumpGroupWhales", nil)
 }
 
-// JumpGroupWork says "Artifacts and Background Tasks"
+// JumpGroupWork says "Artifacts and Tasks"
 // in the language the app shows.
 //
 // Heading over results.
@@ -2321,7 +2321,7 @@ func JumpGroupWork() string {
 	return Catalog.Say("jumpGroupWork", nil)
 }
 
-// JumpGroupWork says "Artifacts and Background Tasks"
+// JumpGroupWork says "Artifacts and Tasks"
 // in the language of msgs.
 //
 // Heading over results.
@@ -2393,7 +2393,7 @@ func (msgs Messages) JumpMorePlaces(detail string, count int) string {
 	return Catalog.Format(msgs.locale, "jumpMorePlaces", map[string]any{"detail": detail, "count": count})
 }
 
-// LeafTaskChat says "Inside the background task: {title}"
+// LeafTaskChat says "Inside the task: {title}"
 // in the language the app shows.
 //
 // VoiceOver name of the page that shows how a task went.
@@ -2401,7 +2401,7 @@ func LeafTaskChat(title string) string {
 	return Catalog.Say("leafTaskChat", map[string]any{"title": title})
 }
 
-// LeafTaskChat says "Inside the background task: {title}"
+// LeafTaskChat says "Inside the task: {title}"
 // in the language of msgs.
 //
 // VoiceOver name of the page that shows how a task went.
@@ -2425,7 +2425,7 @@ func (msgs Messages) LeafTaskEmpty() string {
 	return Catalog.Format(msgs.locale, "leafTaskEmpty", nil)
 }
 
-// LeafCloseTask says "Close Background Task"
+// LeafCloseTask says "Close Task"
 // in the language the app shows.
 //
 // Tooltip of the close button.
@@ -2433,7 +2433,7 @@ func LeafCloseTask() string {
 	return Catalog.Say("leafCloseTask", nil)
 }
 
-// LeafCloseTask says "Close Background Task"
+// LeafCloseTask says "Close Task"
 // in the language of msgs.
 //
 // Tooltip of the close button.
@@ -2441,7 +2441,7 @@ func (msgs Messages) LeafCloseTask() string {
 	return Catalog.Format(msgs.locale, "leafCloseTask", nil)
 }
 
-// LeafCloseRoutine says "Close Routine"
+// LeafCloseRoutine says "Close Automation"
 // in the language the app shows.
 //
 // Tooltip of the close button.
@@ -2449,7 +2449,7 @@ func LeafCloseRoutine() string {
 	return Catalog.Say("leafCloseRoutine", nil)
 }
 
-// LeafCloseRoutine says "Close Routine"
+// LeafCloseRoutine says "Close Automation"
 // in the language of msgs.
 //
 // Tooltip of the close button.
@@ -3711,7 +3711,7 @@ func (msgs Messages) WhaleNotArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleNotArchived", map[string]any{"name": name})
 }
 
-// WhaleStopped says "{count, plural, one {# routine was} other {# routines were}} turned off when you archived it"
+// WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
 // in the language the app shows.
 //
 // Above the message field when an archived whale is back, once. The button
@@ -3720,7 +3720,7 @@ func WhaleStopped(count int) string {
 	return Catalog.Say("whaleStopped", map[string]any{"count": count})
 }
 
-// WhaleStopped says "{count, plural, one {# routine was} other {# routines were}} turned off when you archived it"
+// WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
 // in the language of msgs.
 //
 // Above the message field when an archived whale is back, once. The button
@@ -4563,7 +4563,7 @@ func (msgs Messages) NoticesNeedsYouDetail() string {
 	return Catalog.Format(msgs.locale, "noticesNeedsYouDetail", nil)
 }
 
-// NoticesTaskDone says "A background task is done"
+// NoticesTaskDone says "A task is done"
 // in the language the app shows.
 //
 // Switch.
@@ -4571,7 +4571,7 @@ func NoticesTaskDone() string {
 	return Catalog.Say("noticesTaskDone", nil)
 }
 
-// NoticesTaskDone says "A background task is done"
+// NoticesTaskDone says "A task is done"
 // in the language of msgs.
 //
 // Switch.
@@ -4579,7 +4579,7 @@ func (msgs Messages) NoticesTaskDone() string {
 	return Catalog.Format(msgs.locale, "noticesTaskDone", nil)
 }
 
-// NoticesRoutineDone says "A routine is done"
+// NoticesRoutineDone says "An automation is done"
 // in the language the app shows.
 //
 // Switch.
@@ -4587,7 +4587,7 @@ func NoticesRoutineDone() string {
 	return Catalog.Say("noticesRoutineDone", nil)
 }
 
-// NoticesRoutineDone says "A routine is done"
+// NoticesRoutineDone says "An automation is done"
 // in the language of msgs.
 //
 // Switch.
@@ -4923,7 +4923,7 @@ func (msgs Messages) SpendingLimitDay() string {
 	return Catalog.Format(msgs.locale, "spendingLimitDay", nil)
 }
 
-// SpendingNotEnough says "Based on the past week, not enough for one background task"
+// SpendingNotEnough says "Based on the past week, not enough for one task"
 // in the language the app shows.
 //
 // Under the daily limit.
@@ -4931,7 +4931,7 @@ func SpendingNotEnough() string {
 	return Catalog.Say("spendingNotEnough", nil)
 }
 
-// SpendingNotEnough says "Based on the past week, not enough for one background task"
+// SpendingNotEnough says "Based on the past week, not enough for one task"
 // in the language of msgs.
 //
 // Under the daily limit.
@@ -4939,7 +4939,7 @@ func (msgs Messages) SpendingNotEnough() string {
 	return Catalog.Format(msgs.locale, "spendingNotEnough", nil)
 }
 
-// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enoug…"
+// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
 // in the language the app shows.
 //
 // Under the daily limit.
@@ -4947,7 +4947,7 @@ func SpendingEnough(count int) string {
 	return Catalog.Say("spendingEnough", map[string]any{"count": count})
 }
 
-// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enoug…"
+// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
 // in the language of msgs.
 //
 // Under the daily limit.
@@ -8955,7 +8955,7 @@ func (msgs Messages) StepHistoryDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepHistoryDid", map[string]any{"count": count})
 }
 
-// StepTask says "Start a background task"
+// StepTask says "Start a task"
 // in the language the app shows.
 //
 // A task of its own.
@@ -8963,7 +8963,7 @@ func StepTask() string {
 	return Catalog.Say("stepTask", nil)
 }
 
-// StepTask says "Start a background task"
+// StepTask says "Start a task"
 // in the language of msgs.
 //
 // A task of its own.
@@ -8971,7 +8971,7 @@ func (msgs Messages) StepTask() string {
 	return Catalog.Format(msgs.locale, "stepTask", nil)
 }
 
-// StepTaskNow says "Starting a background task {what}"
+// StepTaskNow says "Starting a task {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -8979,7 +8979,7 @@ func StepTaskNow(what string) string {
 	return Catalog.Say("stepTaskNow", map[string]any{"what": what})
 }
 
-// StepTaskNow says "Starting a background task {what}"
+// StepTaskNow says "Starting a task {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -8987,7 +8987,7 @@ func (msgs Messages) StepTaskNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepTaskNow", map[string]any{"what": what})
 }
 
-// StepTaskDid says "{count, plural, one {Started # background task} other {Started # background tasks}}"
+// StepTaskDid says "{count, plural, one {Started # task} other {Started # tasks}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -8995,7 +8995,7 @@ func StepTaskDid(count int) string {
 	return Catalog.Say("stepTaskDid", map[string]any{"count": count})
 }
 
-// StepTaskDid says "{count, plural, one {Started # background task} other {Started # background tasks}}"
+// StepTaskDid says "{count, plural, one {Started # task} other {Started # tasks}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9003,7 +9003,7 @@ func (msgs Messages) StepTaskDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepTaskDid", map[string]any{"count": count})
 }
 
-// StepTasks says "Check its background tasks"
+// StepTasks says "Check its tasks"
 // in the language the app shows.
 //
 // Its tasks.
@@ -9011,7 +9011,7 @@ func StepTasks() string {
 	return Catalog.Say("stepTasks", nil)
 }
 
-// StepTasks says "Check its background tasks"
+// StepTasks says "Check its tasks"
 // in the language of msgs.
 //
 // Its tasks.
@@ -9019,7 +9019,7 @@ func (msgs Messages) StepTasks() string {
 	return Catalog.Format(msgs.locale, "stepTasks", nil)
 }
 
-// StepTasksNow says "Checking its background tasks {what}"
+// StepTasksNow says "Checking its tasks {what}"
 // in the language the app shows.
 //
 // what is mostly empty.
@@ -9027,7 +9027,7 @@ func StepTasksNow(what string) string {
 	return Catalog.Say("stepTasksNow", map[string]any{"what": what})
 }
 
-// StepTasksNow says "Checking its background tasks {what}"
+// StepTasksNow says "Checking its tasks {what}"
 // in the language of msgs.
 //
 // what is mostly empty.
@@ -9035,7 +9035,7 @@ func (msgs Messages) StepTasksNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepTasksNow", map[string]any{"what": what})
 }
 
-// StepTasksDid says "{count, plural, one {Checked its background tasks once} other {Checked its background tasks # times}}"
+// StepTasksDid says "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9043,7 +9043,7 @@ func StepTasksDid(count int) string {
 	return Catalog.Say("stepTasksDid", map[string]any{"count": count})
 }
 
-// StepTasksDid says "{count, plural, one {Checked its background tasks once} other {Checked its background tasks # times}}"
+// StepTasksDid says "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9147,7 +9147,7 @@ func (msgs Messages) StepFinishDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFinishDid", map[string]any{"count": count})
 }
 
-// StepRoutineNew says "Set up a routine"
+// StepRoutineNew says "Set up an automation"
 // in the language the app shows.
 //
 // A routine.
@@ -9155,7 +9155,7 @@ func StepRoutineNew() string {
 	return Catalog.Say("stepRoutineNew", nil)
 }
 
-// StepRoutineNew says "Set up a routine"
+// StepRoutineNew says "Set up an automation"
 // in the language of msgs.
 //
 // A routine.
@@ -9163,7 +9163,7 @@ func (msgs Messages) StepRoutineNew() string {
 	return Catalog.Format(msgs.locale, "stepRoutineNew", nil)
 }
 
-// StepRoutineNewNow says "Setting up a routine {what}"
+// StepRoutineNewNow says "Setting up an automation {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -9171,7 +9171,7 @@ func StepRoutineNewNow(what string) string {
 	return Catalog.Say("stepRoutineNewNow", map[string]any{"what": what})
 }
 
-// StepRoutineNewNow says "Setting up a routine {what}"
+// StepRoutineNewNow says "Setting up an automation {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -9179,7 +9179,7 @@ func (msgs Messages) StepRoutineNewNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepRoutineNewNow", map[string]any{"what": what})
 }
 
-// StepRoutineNewDid says "{count, plural, one {Set up # routine} other {Set up # routines}}"
+// StepRoutineNewDid says "{count, plural, one {Set up # automation} other {Set up # automations}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9187,7 +9187,7 @@ func StepRoutineNewDid(count int) string {
 	return Catalog.Say("stepRoutineNewDid", map[string]any{"count": count})
 }
 
-// StepRoutineNewDid says "{count, plural, one {Set up # routine} other {Set up # routines}}"
+// StepRoutineNewDid says "{count, plural, one {Set up # automation} other {Set up # automations}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9195,7 +9195,7 @@ func (msgs Messages) StepRoutineNewDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutineNewDid", map[string]any{"count": count})
 }
 
-// StepRoutines says "Check its routines"
+// StepRoutines says "Check its automations"
 // in the language the app shows.
 //
 // Its routines.
@@ -9203,7 +9203,7 @@ func StepRoutines() string {
 	return Catalog.Say("stepRoutines", nil)
 }
 
-// StepRoutines says "Check its routines"
+// StepRoutines says "Check its automations"
 // in the language of msgs.
 //
 // Its routines.
@@ -9211,7 +9211,7 @@ func (msgs Messages) StepRoutines() string {
 	return Catalog.Format(msgs.locale, "stepRoutines", nil)
 }
 
-// StepRoutinesNow says "Checking its routines {what}"
+// StepRoutinesNow says "Checking its automations {what}"
 // in the language the app shows.
 //
 // what is mostly empty.
@@ -9219,7 +9219,7 @@ func StepRoutinesNow(what string) string {
 	return Catalog.Say("stepRoutinesNow", map[string]any{"what": what})
 }
 
-// StepRoutinesNow says "Checking its routines {what}"
+// StepRoutinesNow says "Checking its automations {what}"
 // in the language of msgs.
 //
 // what is mostly empty.
@@ -9227,7 +9227,7 @@ func (msgs Messages) StepRoutinesNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepRoutinesNow", map[string]any{"what": what})
 }
 
-// StepRoutinesDid says "{count, plural, one {Checked its routines once} other {Checked its routines # times}}"
+// StepRoutinesDid says "{count, plural, one {Checked its automations once} other {Checked its automations # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9235,7 +9235,7 @@ func StepRoutinesDid(count int) string {
 	return Catalog.Say("stepRoutinesDid", map[string]any{"count": count})
 }
 
-// StepRoutinesDid says "{count, plural, one {Checked its routines once} other {Checked its routines # times}}"
+// StepRoutinesDid says "{count, plural, one {Checked its automations once} other {Checked its automations # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9243,7 +9243,7 @@ func (msgs Messages) StepRoutinesDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutinesDid", map[string]any{"count": count})
 }
 
-// StepRoutineChange says "Change a routine"
+// StepRoutineChange says "Change an automation"
 // in the language the app shows.
 //
 // A routine.
@@ -9251,7 +9251,7 @@ func StepRoutineChange() string {
 	return Catalog.Say("stepRoutineChange", nil)
 }
 
-// StepRoutineChange says "Change a routine"
+// StepRoutineChange says "Change an automation"
 // in the language of msgs.
 //
 // A routine.
@@ -9259,7 +9259,7 @@ func (msgs Messages) StepRoutineChange() string {
 	return Catalog.Format(msgs.locale, "stepRoutineChange", nil)
 }
 
-// StepRoutineChangeNow says "Changing a routine {what}"
+// StepRoutineChangeNow says "Changing an automation {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -9267,7 +9267,7 @@ func StepRoutineChangeNow(what string) string {
 	return Catalog.Say("stepRoutineChangeNow", map[string]any{"what": what})
 }
 
-// StepRoutineChangeNow says "Changing a routine {what}"
+// StepRoutineChangeNow says "Changing an automation {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -9275,7 +9275,7 @@ func (msgs Messages) StepRoutineChangeNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepRoutineChangeNow", map[string]any{"what": what})
 }
 
-// StepRoutineChangeDid says "{count, plural, one {Changed a routine once} other {Changed routines # times}}"
+// StepRoutineChangeDid says "{count, plural, one {Changed an automation once} other {Changed automations # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9283,7 +9283,7 @@ func StepRoutineChangeDid(count int) string {
 	return Catalog.Say("stepRoutineChangeDid", map[string]any{"count": count})
 }
 
-// StepRoutineChangeDid says "{count, plural, one {Changed a routine once} other {Changed routines # times}}"
+// StepRoutineChangeDid says "{count, plural, one {Changed an automation once} other {Changed automations # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9291,7 +9291,7 @@ func (msgs Messages) StepRoutineChangeDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutineChangeDid", map[string]any{"count": count})
 }
 
-// StepRoutineRun says "Run a routine now"
+// StepRoutineRun says "Run an automation now"
 // in the language the app shows.
 //
 // A routine.
@@ -9299,7 +9299,7 @@ func StepRoutineRun() string {
 	return Catalog.Say("stepRoutineRun", nil)
 }
 
-// StepRoutineRun says "Run a routine now"
+// StepRoutineRun says "Run an automation now"
 // in the language of msgs.
 //
 // A routine.
@@ -9307,7 +9307,7 @@ func (msgs Messages) StepRoutineRun() string {
 	return Catalog.Format(msgs.locale, "stepRoutineRun", nil)
 }
 
-// StepRoutineRunNow says "Running a routine {what}"
+// StepRoutineRunNow says "Running an automation {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -9315,7 +9315,7 @@ func StepRoutineRunNow(what string) string {
 	return Catalog.Say("stepRoutineRunNow", map[string]any{"what": what})
 }
 
-// StepRoutineRunNow says "Running a routine {what}"
+// StepRoutineRunNow says "Running an automation {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -9323,7 +9323,7 @@ func (msgs Messages) StepRoutineRunNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepRoutineRunNow", map[string]any{"what": what})
 }
 
-// StepRoutineRunDid says "{count, plural, one {Ran a routine once} other {Ran routines # times}}"
+// StepRoutineRunDid says "{count, plural, one {Ran an automation once} other {Ran automations # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9331,7 +9331,7 @@ func StepRoutineRunDid(count int) string {
 	return Catalog.Say("stepRoutineRunDid", map[string]any{"count": count})
 }
 
-// StepRoutineRunDid says "{count, plural, one {Ran a routine once} other {Ran routines # times}}"
+// StepRoutineRunDid says "{count, plural, one {Ran an automation once} other {Ran automations # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9339,7 +9339,7 @@ func (msgs Messages) StepRoutineRunDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutineRunDid", map[string]any{"count": count})
 }
 
-// StepRoutineDelete says "Delete a routine"
+// StepRoutineDelete says "Delete an automation"
 // in the language the app shows.
 //
 // A routine.
@@ -9347,7 +9347,7 @@ func StepRoutineDelete() string {
 	return Catalog.Say("stepRoutineDelete", nil)
 }
 
-// StepRoutineDelete says "Delete a routine"
+// StepRoutineDelete says "Delete an automation"
 // in the language of msgs.
 //
 // A routine.
@@ -9355,7 +9355,7 @@ func (msgs Messages) StepRoutineDelete() string {
 	return Catalog.Format(msgs.locale, "stepRoutineDelete", nil)
 }
 
-// StepRoutineDeleteNow says "Deleting a routine {what}"
+// StepRoutineDeleteNow says "Deleting an automation {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -9363,7 +9363,7 @@ func StepRoutineDeleteNow(what string) string {
 	return Catalog.Say("stepRoutineDeleteNow", map[string]any{"what": what})
 }
 
-// StepRoutineDeleteNow says "Deleting a routine {what}"
+// StepRoutineDeleteNow says "Deleting an automation {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -9371,7 +9371,7 @@ func (msgs Messages) StepRoutineDeleteNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepRoutineDeleteNow", map[string]any{"what": what})
 }
 
-// StepRoutineDeleteDid says "{count, plural, one {Deleted # routine} other {Deleted # routines}}"
+// StepRoutineDeleteDid says "{count, plural, one {Deleted # automation} other {Deleted # automations}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9379,7 +9379,7 @@ func StepRoutineDeleteDid(count int) string {
 	return Catalog.Say("stepRoutineDeleteDid", map[string]any{"count": count})
 }
 
-// StepRoutineDeleteDid says "{count, plural, one {Deleted # routine} other {Deleted # routines}}"
+// StepRoutineDeleteDid says "{count, plural, one {Deleted # automation} other {Deleted # automations}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -10097,6 +10097,102 @@ func (msgs Messages) StepComputerDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepComputerDid", map[string]any{"count": count})
 }
 
+// StepAsk says "Ask you"
+// in the language the app shows.
+//
+// A question to the user.
+func StepAsk() string {
+	return Catalog.Say("stepAsk", nil)
+}
+
+// StepAsk says "Ask you"
+// in the language of msgs.
+//
+// A question to the user.
+func (msgs Messages) StepAsk() string {
+	return Catalog.Format(msgs.locale, "stepAsk", nil)
+}
+
+// StepAskNow says "Asking you {what}"
+// in the language the app shows.
+//
+// what is usually empty.
+func StepAskNow(what string) string {
+	return Catalog.Say("stepAskNow", map[string]any{"what": what})
+}
+
+// StepAskNow says "Asking you {what}"
+// in the language of msgs.
+//
+// what is usually empty.
+func (msgs Messages) StepAskNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepAskNow", map[string]any{"what": what})
+}
+
+// StepAskDid says "{count, plural, one {Asked you once} other {Asked you # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepAskDid(count int) string {
+	return Catalog.Say("stepAskDid", map[string]any{"count": count})
+}
+
+// StepAskDid says "{count, plural, one {Asked you once} other {Asked you # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepAskDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepAskDid", map[string]any{"count": count})
+}
+
+// StepOther says "Use another tool"
+// in the language the app shows.
+//
+// A tool the app has no words for. Its name is not shown.
+func StepOther() string {
+	return Catalog.Say("stepOther", nil)
+}
+
+// StepOther says "Use another tool"
+// in the language of msgs.
+//
+// A tool the app has no words for. Its name is not shown.
+func (msgs Messages) StepOther() string {
+	return Catalog.Format(msgs.locale, "stepOther", nil)
+}
+
+// StepOtherNow says "Using another tool {what}"
+// in the language the app shows.
+//
+// what is what the tool works on, often empty.
+func StepOtherNow(what string) string {
+	return Catalog.Say("stepOtherNow", map[string]any{"what": what})
+}
+
+// StepOtherNow says "Using another tool {what}"
+// in the language of msgs.
+//
+// what is what the tool works on, often empty.
+func (msgs Messages) StepOtherNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepOtherNow", map[string]any{"what": what})
+}
+
+// StepOtherDid says "{count, plural, one {Used another tool} other {Used other tools # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepOtherDid(count int) string {
+	return Catalog.Say("stepOtherDid", map[string]any{"count": count})
+}
+
+// StepOtherDid says "{count, plural, one {Used another tool} other {Used other tools # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepOtherDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepOtherDid", map[string]any{"count": count})
+}
+
 // StepUse says "Use"
 // in the language the app shows.
 //
@@ -10783,7 +10879,7 @@ func (msgs Messages) ReachedNothingToCheck() string {
 	return Catalog.Format(msgs.locale, "reachedNothingToCheck", nil)
 }
 
-// ReachedTask says "Background task #{id}"
+// ReachedTask says "Task #{id}"
 // in the language the app shows.
 //
 // Proof on the card where a whale says its goal is done: one of its
@@ -10792,7 +10888,7 @@ func ReachedTask(id string) string {
 	return Catalog.Say("reachedTask", map[string]any{"id": id})
 }
 
-// ReachedTask says "Background task #{id}"
+// ReachedTask says "Task #{id}"
 // in the language of msgs.
 //
 // Proof on the card where a whale says its goal is done: one of its
@@ -11025,7 +11121,7 @@ func (msgs Messages) ReachedWhyAnswering() string {
 	return Catalog.Format(msgs.locale, "reachedWhyAnswering", nil)
 }
 
-// ReachedWhyTask says "a background task is running"
+// ReachedWhyTask says "a task is running"
 // in the language the app shows.
 //
 // Why a whale was not archived.
@@ -11033,7 +11129,7 @@ func ReachedWhyTask() string {
 	return Catalog.Say("reachedWhyTask", nil)
 }
 
-// ReachedWhyTask says "a background task is running"
+// ReachedWhyTask says "a task is running"
 // in the language of msgs.
 //
 // Why a whale was not archived.
@@ -11861,7 +11957,7 @@ func (msgs Messages) ApprovalOwnFolder() string {
 	return Catalog.Format(msgs.locale, "approvalOwnFolder", nil)
 }
 
-// ApprovalTaskFolder says "The folder of this background task"
+// ApprovalTaskFolder says "The folder of this task"
 // in the language the app shows.
 //
 // Where a command runs.
@@ -11869,7 +11965,7 @@ func ApprovalTaskFolder() string {
 	return Catalog.Say("approvalTaskFolder", nil)
 }
 
-// ApprovalTaskFolder says "The folder of this background task"
+// ApprovalTaskFolder says "The folder of this task"
 // in the language of msgs.
 //
 // Where a command runs.
@@ -12437,7 +12533,7 @@ func (msgs Messages) DraftWhyNothing() string {
 	return Catalog.Format(msgs.locale, "draftWhyNothing", nil)
 }
 
-// TaskHeading says "Background Tasks"
+// TaskHeading says "Tasks"
 // in the language the app shows.
 //
 // Heading in the panel on the right.
@@ -12445,7 +12541,7 @@ func TaskHeading() string {
 	return Catalog.Say("taskHeading", nil)
 }
 
-// TaskHeading says "Background Tasks"
+// TaskHeading says "Tasks"
 // in the language of msgs.
 //
 // Heading in the panel on the right.
@@ -12521,7 +12617,7 @@ func (msgs Messages) TaskAll(count int) string {
 	return Catalog.Format(msgs.locale, "taskAll", map[string]any{"count": count})
 }
 
-// TaskLabel says "Background task: {title}, {state}"
+// TaskLabel says "Task: {title}, {state}"
 // in the language the app shows.
 //
 // VoiceOver name of a card. state is one of the following.
@@ -12529,7 +12625,7 @@ func TaskLabel(title string, state string) string {
 	return Catalog.Say("taskLabel", map[string]any{"title": title, "state": state})
 }
 
-// TaskLabel says "Background task: {title}, {state}"
+// TaskLabel says "Task: {title}, {state}"
 // in the language of msgs.
 //
 // VoiceOver name of a card. state is one of the following.
@@ -12715,7 +12811,7 @@ func (msgs Messages) TaskStopping() string {
 	return Catalog.Format(msgs.locale, "taskStopping", nil)
 }
 
-// TaskStop says "Stop Background Task"
+// TaskStop says "Stop Task"
 // in the language the app shows.
 //
 // Tooltip of the stop button.
@@ -12723,7 +12819,7 @@ func TaskStop() string {
 	return Catalog.Say("taskStop", nil)
 }
 
-// TaskStop says "Stop Background Task"
+// TaskStop says "Stop Task"
 // in the language of msgs.
 //
 // Tooltip of the stop button.
@@ -13203,7 +13299,7 @@ func (msgs Messages) TaskKeep() string {
 	return Catalog.Format(msgs.locale, "taskKeep", nil)
 }
 
-// TaskRepeat says "Make It a Routine…"
+// TaskRepeat says "Make It an Automation…"
 // in the language the app shows.
 //
 // Button on a task that is done.
@@ -13211,7 +13307,7 @@ func TaskRepeat() string {
 	return Catalog.Say("taskRepeat", nil)
 }
 
-// TaskRepeat says "Make It a Routine…"
+// TaskRepeat says "Make It an Automation…"
 // in the language of msgs.
 //
 // Button on a task that is done.
@@ -13431,7 +13527,7 @@ func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
 }
 
-// TaskWhyTaskUnverified says "That background task wasn’t checked"
+// TaskWhyTaskUnverified says "That task wasn’t checked"
 // in the language the app shows.
 //
 // Why a background task given as proof that a goal is done does not count.
@@ -13439,7 +13535,7 @@ func TaskWhyTaskUnverified() string {
 	return Catalog.Say("taskWhyTaskUnverified", nil)
 }
 
-// TaskWhyTaskUnverified says "That background task wasn’t checked"
+// TaskWhyTaskUnverified says "That task wasn’t checked"
 // in the language of msgs.
 //
 // Why a background task given as proof that a goal is done does not count.
@@ -13629,7 +13725,7 @@ func (msgs Messages) InboxToChat(name string) string {
 	return Catalog.Format(msgs.locale, "inboxToChat", map[string]any{"name": name})
 }
 
-// InboxToTask says "Go to the background task: {title}"
+// InboxToTask says "Go to the task: {title}"
 // in the language the app shows.
 //
 // VoiceOver name of the row over a card.
@@ -13637,7 +13733,7 @@ func InboxToTask(title string) string {
 	return Catalog.Say("inboxToTask", map[string]any{"title": title})
 }
 
-// InboxToTask says "Go to the background task: {title}"
+// InboxToTask says "Go to the task: {title}"
 // in the language of msgs.
 //
 // VoiceOver name of the row over a card.
@@ -13661,7 +13757,7 @@ func (msgs Messages) InboxGoChat() string {
 	return Catalog.Format(msgs.locale, "inboxGoChat", nil)
 }
 
-// InboxGoTask says "Open Background Task"
+// InboxGoTask says "Open Task"
 // in the language the app shows.
 //
 // The same, when it is about a task.
@@ -13669,7 +13765,7 @@ func InboxGoTask() string {
 	return Catalog.Say("inboxGoTask", nil)
 }
 
-// InboxGoTask says "Open Background Task"
+// InboxGoTask says "Open Task"
 // in the language of msgs.
 //
 // The same, when it is about a task.
@@ -13695,7 +13791,7 @@ func (msgs Messages) InboxWaiting(line string) string {
 	return Catalog.Format(msgs.locale, "inboxWaiting", map[string]any{"line": line})
 }
 
-// RoutineHeading says "Routines"
+// RoutineHeading says "Automations"
 // in the language the app shows.
 //
 // Heading in the panel on the right, and VoiceOver name of the page of one.
@@ -13703,7 +13799,7 @@ func RoutineHeading() string {
 	return Catalog.Say("routineHeading", nil)
 }
 
-// RoutineHeading says "Routines"
+// RoutineHeading says "Automations"
 // in the language of msgs.
 //
 // Heading in the panel on the right, and VoiceOver name of the page of one.
@@ -13711,7 +13807,7 @@ func (msgs Messages) RoutineHeading() string {
 	return Catalog.Format(msgs.locale, "routineHeading", nil)
 }
 
-// RoutineAdd says "New Routine"
+// RoutineAdd says "New Automation"
 // in the language the app shows.
 //
 // Tooltip of the plus button.
@@ -13719,7 +13815,7 @@ func RoutineAdd() string {
 	return Catalog.Say("routineAdd", nil)
 }
 
-// RoutineAdd says "New Routine"
+// RoutineAdd says "New Automation"
 // in the language of msgs.
 //
 // Tooltip of the plus button.
@@ -13727,7 +13823,7 @@ func (msgs Messages) RoutineAdd() string {
 	return Catalog.Format(msgs.locale, "routineAdd", nil)
 }
 
-// RoutineEmpty says "New Routine…"
+// RoutineEmpty says "New Automation…"
 // in the language the app shows.
 //
 // In place of the list when there are none. Opens the dialog.
@@ -13735,7 +13831,7 @@ func RoutineEmpty() string {
 	return Catalog.Say("routineEmpty", nil)
 }
 
-// RoutineEmpty says "New Routine…"
+// RoutineEmpty says "New Automation…"
 // in the language of msgs.
 //
 // In place of the list when there are none. Opens the dialog.
@@ -13823,7 +13919,7 @@ func (msgs Messages) RoutineRaise() string {
 	return Catalog.Format(msgs.locale, "routineRaise", nil)
 }
 
-// RoutineDelete says "Delete Routine…"
+// RoutineDelete says "Delete Automation…"
 // in the language the app shows.
 //
 // Button and menu item. Asks first.
@@ -13831,7 +13927,7 @@ func RoutineDelete() string {
 	return Catalog.Say("routineDelete", nil)
 }
 
-// RoutineDelete says "Delete Routine…"
+// RoutineDelete says "Delete Automation…"
 // in the language of msgs.
 //
 // Button and menu item. Asks first.
@@ -13941,7 +14037,7 @@ func (msgs Messages) RoutineFailedSince(count int, when string) string {
 	return Catalog.Format(msgs.locale, "routineFailedSince", map[string]any{"count": count, "when": when})
 }
 
-// RoutineVisit says "Show Routine"
+// RoutineVisit says "Show Automation"
 // in the language the app shows.
 //
 // Button on that card. Opens the page of the routine.
@@ -13949,7 +14045,7 @@ func RoutineVisit() string {
 	return Catalog.Say("routineVisit", nil)
 }
 
-// RoutineVisit says "Show Routine"
+// RoutineVisit says "Show Automation"
 // in the language of msgs.
 //
 // Button on that card. Opens the page of the routine.
@@ -14215,7 +14311,7 @@ func (msgs Messages) RoutineBadNext(why string, when string) string {
 	return Catalog.Format(msgs.locale, "routineBadNext", map[string]any{"why": why, "when": when})
 }
 
-// RoutineTooLittle says "Based on the past week, a background task takes about {tokens}, so this may not be enough"
+// RoutineTooLittle says "Based on the past week, a task takes about {tokens}, so this may not be enough"
 // in the language the app shows.
 //
 // Below the limit in the dialog.
@@ -14223,7 +14319,7 @@ func RoutineTooLittle(tokens string) string {
 	return Catalog.Say("routineTooLittle", map[string]any{"tokens": tokens})
 }
 
-// RoutineTooLittle says "Based on the past week, a background task takes about {tokens}, so this may not be enough"
+// RoutineTooLittle says "Based on the past week, a task takes about {tokens}, so this may not be enough"
 // in the language of msgs.
 //
 // Below the limit in the dialog.
@@ -14231,7 +14327,7 @@ func (msgs Messages) RoutineTooLittle(tokens string) string {
 	return Catalog.Format(msgs.locale, "routineTooLittle", map[string]any{"tokens": tokens})
 }
 
-// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enoug…"
+// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
 // in the language the app shows.
 //
 // Below the limit in the dialog.
@@ -14239,7 +14335,7 @@ func RoutineEnough(count int) string {
 	return Catalog.Say("routineEnough", map[string]any{"count": count})
 }
 
-// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enoug…"
+// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
 // in the language of msgs.
 //
 // Below the limit in the dialog.
@@ -14247,7 +14343,7 @@ func (msgs Messages) RoutineEnough(count int) string {
 	return Catalog.Format(msgs.locale, "routineEnough", map[string]any{"count": count})
 }
 
-// RoutineFormNew says "New Routine"
+// RoutineFormNew says "New Automation"
 // in the language the app shows.
 //
 // Title of the dialog.
@@ -14255,7 +14351,7 @@ func RoutineFormNew() string {
 	return Catalog.Say("routineFormNew", nil)
 }
 
-// RoutineFormNew says "New Routine"
+// RoutineFormNew says "New Automation"
 // in the language of msgs.
 //
 // Title of the dialog.
@@ -15531,7 +15627,7 @@ func (msgs Messages) RunFailedWhy(summary string) string {
 	return Catalog.Format(msgs.locale, "runFailedWhy", map[string]any{"summary": summary})
 }
 
-// RunCardOnTime says "Routine, on time"
+// RunCardOnTime says "Automation, on time"
 // in the language the app shows.
 //
 // Over the card of a run in the chat: why it runs now.
@@ -15539,7 +15635,7 @@ func RunCardOnTime() string {
 	return Catalog.Say("runCardOnTime", nil)
 }
 
-// RunCardOnTime says "Routine, on time"
+// RunCardOnTime says "Automation, on time"
 // in the language of msgs.
 //
 // Over the card of a run in the chat: why it runs now.
@@ -15547,7 +15643,7 @@ func (msgs Messages) RunCardOnTime() string {
 	return Catalog.Format(msgs.locale, "runCardOnTime", nil)
 }
 
-// RunCardMissed says "Routine, making up for a missed run"
+// RunCardMissed says "Automation, making up for a missed run"
 // in the language the app shows.
 //
 // Over the card of a run in the chat.
@@ -15555,7 +15651,7 @@ func RunCardMissed() string {
 	return Catalog.Say("runCardMissed", nil)
 }
 
-// RunCardMissed says "Routine, making up for a missed run"
+// RunCardMissed says "Automation, making up for a missed run"
 // in the language of msgs.
 //
 // Over the card of a run in the chat.
@@ -15563,7 +15659,7 @@ func (msgs Messages) RunCardMissed() string {
 	return Catalog.Format(msgs.locale, "runCardMissed", nil)
 }
 
-// RunCardYou says "Routine, started by you"
+// RunCardYou says "Automation, started by you"
 // in the language the app shows.
 //
 // Over the card of a run in the chat.
@@ -15571,7 +15667,7 @@ func RunCardYou() string {
 	return Catalog.Say("runCardYou", nil)
 }
 
-// RunCardYou says "Routine, started by you"
+// RunCardYou says "Automation, started by you"
 // in the language of msgs.
 //
 // Over the card of a run in the chat.
@@ -15579,7 +15675,7 @@ func (msgs Messages) RunCardYou() string {
 	return Catalog.Format(msgs.locale, "runCardYou", nil)
 }
 
-// RunCardChange says "Routine, something changed in the folder"
+// RunCardChange says "Automation, something changed in the folder"
 // in the language the app shows.
 //
 // Over the card of a run in the chat.
@@ -15587,7 +15683,7 @@ func RunCardChange() string {
 	return Catalog.Say("runCardChange", nil)
 }
 
-// RunCardChange says "Routine, something changed in the folder"
+// RunCardChange says "Automation, something changed in the folder"
 // in the language of msgs.
 //
 // Over the card of a run in the chat.
@@ -15595,7 +15691,7 @@ func (msgs Messages) RunCardChange() string {
 	return Catalog.Format(msgs.locale, "runCardChange", nil)
 }
 
-// RunCardResumed says "Routine, run again after it was turned on"
+// RunCardResumed says "Automation, run again after it was turned on"
 // in the language the app shows.
 //
 // Over the card of a run in the chat.
@@ -15603,7 +15699,7 @@ func RunCardResumed() string {
 	return Catalog.Say("runCardResumed", nil)
 }
 
-// RunCardResumed says "Routine, run again after it was turned on"
+// RunCardResumed says "Automation, run again after it was turned on"
 // in the language of msgs.
 //
 // Over the card of a run in the chat.
@@ -15611,7 +15707,7 @@ func (msgs Messages) RunCardResumed() string {
 	return Catalog.Format(msgs.locale, "runCardResumed", nil)
 }
 
-// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}"
+// RunCardCaughtUp says "{count, plural, one {Automation, missed once and run now · {when}} other {Automation, missed # times and run once …"
 // in the language the app shows.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -15619,7 +15715,7 @@ func RunCardCaughtUp(count int, when string) string {
 	return Catalog.Say("runCardCaughtUp", map[string]any{"count": count, "when": when})
 }
 
-// RunCardCaughtUp says "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}"
+// RunCardCaughtUp says "{count, plural, one {Automation, missed once and run now · {when}} other {Automation, missed # times and run once …"
 // in the language of msgs.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -15627,7 +15723,7 @@ func (msgs Messages) RunCardCaughtUp(count int, when string) string {
 	return Catalog.Format(msgs.locale, "runCardCaughtUp", map[string]any{"count": count, "when": when})
 }
 
-// RunCardLate says "Routine, running late · {when}"
+// RunCardLate says "Automation, running late · {when}"
 // in the language the app shows.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -15635,7 +15731,7 @@ func RunCardLate(when string) string {
 	return Catalog.Say("runCardLate", map[string]any{"when": when})
 }
 
-// RunCardLate says "Routine, running late · {when}"
+// RunCardLate says "Automation, running late · {when}"
 // in the language of msgs.
 //
 // Over the card of a run in the chat. when is a day and a time.
@@ -18721,7 +18817,7 @@ func (msgs Messages) NoticeUnapproved() string {
 	return Catalog.Format(msgs.locale, "noticeUnapproved", nil)
 }
 
-// NoticeWatchLost says "A routine can’t read the folder it watches. It starts again once it can. {title}: {folder}"
+// NoticeWatchLost says "An automation can’t read the folder it watches. It starts again once it can. {title}: {folder}"
 // in the language the app shows.
 //
 // In the chat. title is the routine.
@@ -18729,7 +18825,7 @@ func NoticeWatchLost(title string, folder string) string {
 	return Catalog.Say("noticeWatchLost", map[string]any{"title": title, "folder": folder})
 }
 
-// NoticeWatchLost says "A routine can’t read the folder it watches. It starts again once it can. {title}: {folder}"
+// NoticeWatchLost says "An automation can’t read the folder it watches. It starts again once it can. {title}: {folder}"
 // in the language of msgs.
 //
 // In the chat. title is the routine.
@@ -18737,7 +18833,7 @@ func (msgs Messages) NoticeWatchLost(title string, folder string) string {
 	return Catalog.Format(msgs.locale, "noticeWatchLost", map[string]any{"title": title, "folder": folder})
 }
 
-// NoticeWatchLoop says "This routine seems to be setting itself off, so it’s on hold: {title}"
+// NoticeWatchLoop says "This automation seems to be setting itself off, so it’s on hold: {title}"
 // in the language the app shows.
 //
 // In the chat.
@@ -18745,7 +18841,7 @@ func NoticeWatchLoop(title string) string {
 	return Catalog.Say("noticeWatchLoop", map[string]any{"title": title})
 }
 
-// NoticeWatchLoop says "This routine seems to be setting itself off, so it’s on hold: {title}"
+// NoticeWatchLoop says "This automation seems to be setting itself off, so it’s on hold: {title}"
 // in the language of msgs.
 //
 // In the chat.
@@ -18803,7 +18899,7 @@ func (msgs Messages) NoticeOverDay(used string, limit string, parts string) stri
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This background task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -18811,7 +18907,7 @@ func NoticeOverTask(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This background task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -18819,7 +18915,7 @@ func (msgs Messages) NoticeOverTask(used string, limit string, parts string) str
 	return Catalog.Format(msgs.locale, "noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverRun says "This run of the automation reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -18827,7 +18923,7 @@ func NoticeOverRun(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverRun", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverRun says "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverRun says "This run of the automation reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -19511,7 +19607,7 @@ func (msgs Messages) BusyCleanup(name string) string {
 	return Catalog.Format(msgs.locale, "busyCleanup", map[string]any{"name": name})
 }
 
-// BusyRoutine says "The routine “{title}” is about to run"
+// BusyRoutine says "The automation “{title}” is about to run"
 // in the language the app shows.
 //
 // title is the routine.
@@ -19519,7 +19615,7 @@ func BusyRoutine(title string) string {
 	return Catalog.Say("busyRoutine", map[string]any{"title": title})
 }
 
-// BusyRoutine says "The routine “{title}” is about to run"
+// BusyRoutine says "The automation “{title}” is about to run"
 // in the language of msgs.
 //
 // title is the routine.
@@ -19623,7 +19719,7 @@ func (msgs Messages) NotifyNeedsYou(count int) string {
 	return Catalog.Format(msgs.locale, "notifyNeedsYou", map[string]any{"count": count})
 }
 
-// NotifyTaskDone says "{count, plural, one {# background task is done} other {# background tasks are done}}"
+// NotifyTaskDone says "{count, plural, one {# task is done} other {# tasks are done}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -19631,7 +19727,7 @@ func NotifyTaskDone(count int) string {
 	return Catalog.Say("notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskDone says "{count, plural, one {# background task is done} other {# background tasks are done}}"
+// NotifyTaskDone says "{count, plural, one {# task is done} other {# tasks are done}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -19639,7 +19735,7 @@ func (msgs Messages) NotifyTaskDone(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}"
+// NotifyTaskFailed says "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -19647,7 +19743,7 @@ func NotifyTaskFailed(count int) string {
 	return Catalog.Say("notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}"
+// NotifyTaskFailed says "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -19655,7 +19751,7 @@ func (msgs Messages) NotifyTaskFailed(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyRoutineDone says "{count, plural, one {# routine is done} other {# routines are done}}"
+// NotifyRoutineDone says "{count, plural, one {# automation is done} other {# automations are done}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -19663,7 +19759,7 @@ func NotifyRoutineDone(count int) string {
 	return Catalog.Say("notifyRoutineDone", map[string]any{"count": count})
 }
 
-// NotifyRoutineDone says "{count, plural, one {# routine is done} other {# routines are done}}"
+// NotifyRoutineDone says "{count, plural, one {# automation is done} other {# automations are done}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -20071,7 +20167,7 @@ func (msgs Messages) ErrorConnectorGone() string {
 	return Catalog.Format(msgs.locale, "errorConnectorGone", nil)
 }
 
-// ErrorTaskOver says "This background task has already ended."
+// ErrorTaskOver says "This task has already ended."
 // in the language the app shows.
 //
 // Any action on a task.
@@ -20079,7 +20175,7 @@ func ErrorTaskOver() string {
 	return Catalog.Say("errorTaskOver", nil)
 }
 
-// ErrorTaskOver says "This background task has already ended."
+// ErrorTaskOver says "This task has already ended."
 // in the language of msgs.
 //
 // Any action on a task.
@@ -20119,7 +20215,7 @@ func (msgs Messages) ErrorLimits() string {
 	return Catalog.Format(msgs.locale, "errorLimits", nil)
 }
 
-// ErrorTaskGone says "This background task is gone."
+// ErrorTaskGone says "This task is gone."
 // in the language the app shows.
 //
 // Any action on a task.
@@ -20127,7 +20223,7 @@ func ErrorTaskGone() string {
 	return Catalog.Say("errorTaskGone", nil)
 }
 
-// ErrorTaskGone says "This background task is gone."
+// ErrorTaskGone says "This task is gone."
 // in the language of msgs.
 //
 // Any action on a task.
@@ -20135,7 +20231,7 @@ func (msgs Messages) ErrorTaskGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskGone", nil)
 }
 
-// ErrorRoutineGone says "This routine is gone."
+// ErrorRoutineGone says "This automation is gone."
 // in the language the app shows.
 //
 // Any action on a routine.
@@ -20143,7 +20239,7 @@ func ErrorRoutineGone() string {
 	return Catalog.Say("errorRoutineGone", nil)
 }
 
-// ErrorRoutineGone says "This routine is gone."
+// ErrorRoutineGone says "This automation is gone."
 // in the language of msgs.
 //
 // Any action on a routine.
@@ -20295,7 +20391,7 @@ func (msgs Messages) ErrorStale() string {
 	return Catalog.Format(msgs.locale, "errorStale", nil)
 }
 
-// ErrorTooMany says "It already has 50 routines. Delete a few first."
+// ErrorTooMany says "It already has 50 automations. Delete a few first."
 // in the language the app shows.
 //
 // Saving a routine.
@@ -20303,7 +20399,7 @@ func ErrorTooMany() string {
 	return Catalog.Say("errorTooMany", nil)
 }
 
-// ErrorTooMany says "It already has 50 routines. Delete a few first."
+// ErrorTooMany says "It already has 50 automations. Delete a few first."
 // in the language of msgs.
 //
 // Saving a routine.
@@ -21015,7 +21111,7 @@ func (msgs Messages) ReadChat() string {
 	return Catalog.Format(msgs.locale, "readChat", nil)
 }
 
-// ReadTaskChat says "what happened in the background task"
+// ReadTaskChat says "what happened in the task"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -21023,7 +21119,7 @@ func ReadTaskChat() string {
 	return Catalog.Say("readTaskChat", nil)
 }
 
-// ReadTaskChat says "what happened in the background task"
+// ReadTaskChat says "what happened in the task"
 // in the language of msgs.
 //
 // Goes into readFailed.
@@ -21063,7 +21159,7 @@ func (msgs Messages) ReadSearch() string {
 	return Catalog.Format(msgs.locale, "readSearch", nil)
 }
 
-// ReadTasks says "the background tasks"
+// ReadTasks says "the tasks"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -21071,7 +21167,7 @@ func ReadTasks() string {
 	return Catalog.Say("readTasks", nil)
 }
 
-// ReadTasks says "the background tasks"
+// ReadTasks says "the tasks"
 // in the language of msgs.
 //
 // Goes into readFailed.
@@ -21079,7 +21175,7 @@ func (msgs Messages) ReadTasks() string {
 	return Catalog.Format(msgs.locale, "readTasks", nil)
 }
 
-// ReadRoutines says "the routines"
+// ReadRoutines says "the automations"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -21087,7 +21183,7 @@ func ReadRoutines() string {
 	return Catalog.Say("readRoutines", nil)
 }
 
-// ReadRoutines says "the routines"
+// ReadRoutines says "the automations"
 // in the language of msgs.
 //
 // Goes into readFailed.
