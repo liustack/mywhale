@@ -252,7 +252,7 @@ func TestTheWindowShutsTheGallery(t *testing.T) {
 	}
 }
 
-// 画廊推进来盖住的中栏和右栏，读屏不念，和任务那一页一样。左栏照旧念。
+// 画廊推进来盖住的中栏和右栏，读屏不念，和支线那一页一样。左栏照旧念。
 func TestTheGalleryHidesWhatItCoversFromVoiceOver(t *testing.T) {
 	world, _ := owned(t)
 	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})

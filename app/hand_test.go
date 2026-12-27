@@ -49,7 +49,7 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 }
 
 // 小鲸和别的一样有目标，一直守着，所以没有「怎么才算」，编辑它的小窗口里也没有「更多」。
-// 刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
+// 刚建的一头还没写，留一行让你写，空的支线和产物整组不出现。
 func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
 	duty := d.world.Services().Whales.Whales()[0].Duty
@@ -118,7 +118,7 @@ func TestRoutinesAreQuietInTheInspector(t *testing.T) {
 	}
 }
 
-// 没完的后台任务全在，完了的只露最近一件，别的点「全部」才摊开。
+// 没完的支线全在，完了的只露最近一件，别的点「全部」才摊开。
 func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1600, w: theme.WindowWidth})
 	if _, ok := d.starts("把 README 译成英文，"); !ok {
@@ -139,7 +139,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	}
 }
 
-// 一件例行任务都没有，也有一行带你去建。
+// 一条自动化都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
 	d.tap(t, "新建自动化…")
@@ -252,7 +252,7 @@ func TestAllMemories(t *testing.T) {
 	}
 }
 
-// 做成了的后台任务，点一下就把下次照做的表填好。没做成的，说一句就去做。
+// 做成了的支线，点一下就把下次照做的表填好。没做成的，说一句就去做。
 func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	at := func(d *desk) {
 		t.Helper()

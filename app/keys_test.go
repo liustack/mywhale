@@ -292,7 +292,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	sv := d.world.Services()
 	first := sv.Pending.Items()[0]
 	if first.Request == nil || first.In == 0 {
-		t.Fatal("等得最久的应当是任务里的一件审批")
+		t.Fatal("等得最久的应当是支线里的一件审批")
 	}
 	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
 	waits := func() bool {
@@ -311,7 +311,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	}
 	d.press(0, ui.KeySpace)
 	if waits() {
-		t.Error("焦点在「批准」上，空格应当批准它，那个任务还在等")
+		t.Error("焦点在「批准」上，空格应当批准它，那条支线还在等")
 	}
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)

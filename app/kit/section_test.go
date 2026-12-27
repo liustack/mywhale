@@ -24,7 +24,7 @@ func TestTheNameOfAllFollowsTheCount(t *testing.T) {
 			}
 			return out
 		}
-		kit.Section("后台任务", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, func(v int64) {
+		kit.Section("支线", items, func(v int64) int64 { return v }, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, func(v int64) {
 			ui.Text(fmt.Sprint(v))
 		})
 	}, 400, 600)

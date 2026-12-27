@@ -15,7 +15,7 @@ import (
 
 const survey = "看 20 家酒店，挑出 3 家"
 
-// workHead 是任务那一页的头：名字和返回。那一页画在最上面，头上的名字是工具栏那一排最后一个标题。
+// workHead 是支线那一页的头：名字和返回。那一页画在最上面，头上的名字是工具栏那一排最后一个标题。
 func (d *desk) workHead() (title, back ui.AccessInfo) {
 	for _, a := range d.AccessAll() {
 		switch {
@@ -28,7 +28,7 @@ func (d *desk) workHead() (title, back ui.AccessInfo) {
 	return title, back
 }
 
-// 点对话里那一行，任务自己的那一页推进来，和画廊一样：从左栏右边起盖住中栏和右栏，左栏照旧在，
+// 点对话里那一行，支线自己的那一页推进来，和画廊一样：从左栏右边起盖住中栏和右栏，左栏照旧在，
 // 左上角返回，右上角开关右栏的按钮让开。Esc 退出来，又是目标的对话。
 func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
@@ -42,10 +42,10 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 		t.Errorf("返回在 %v，压在左栏上", back.Bounds)
 	}
 	if left, _ := d.shown(); !left {
-		t.Error("任务那一页开着，左栏没了")
+		t.Error("支线那一页开着，左栏没了")
 	}
 	if _, ok := d.AccessNamed("隐藏右栏"); ok {
-		t.Error("任务那一页盖着右栏，右上角还有开关右栏的按钮")
+		t.Error("支线那一页盖着右栏，右上角还有开关右栏的按钮")
 	}
 	if !d.HasText("先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。") {
 		t.Error("没有它自己的经过")
@@ -56,7 +56,7 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	d.press(0, ui.KeyEscape)
 	d.Advance(settle)
 	if title, _ := d.workHead(); title.Name == survey {
-		t.Error("Esc 没有退出任务那一页")
+		t.Error("Esc 没有退出支线那一页")
 	}
 	d.tap(t, survey+"，在做")
 	d.Advance(settle)
@@ -65,11 +65,11 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	}
 	d.Advance(settle)
 	if title, _ := d.workHead(); title.Name == survey {
-		t.Error("⌘W 没有先退出任务那一页")
+		t.Error("⌘W 没有先退出支线那一页")
 	}
 }
 
-// 在任务那一页说的话交给这个任务，记在它的经过里，不进目标的对话。
+// 在支线那一页说的话交给这条支线，记在它的经过里，不进目标的对话。
 func TestTalkingToATaskOnItsPage(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
 	d.tap(t, survey+"，在做")
@@ -84,11 +84,11 @@ func TestTalkingToATaskOnItsPage(t *testing.T) {
 	d.press(0, ui.KeyEscape)
 	d.Advance(settle)
 	if d.HasText("先看浅草那几家") {
-		t.Error("跟任务说的话跑到了目标的对话里")
+		t.Error("跟支线说的话跑到了目标的对话里")
 	}
 }
 
-// 右栏的任务和对话里那一行写的是同一句，点一下也推进来它自己的那一页。
+// 右栏的支线和对话里那一行写的是同一句，点一下也推进来它自己的那一页。
 func TestTheInspectorListsTasksLikeTheChat(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	world.Work(fake.TaskAsking, func(k *tasks.Task) { k.Changed = -1 })
@@ -113,7 +113,7 @@ func TestTheInspectorListsTasksLikeTheChat(t *testing.T) {
 	}
 }
 
-// 任务在等你，它那一页一开就停在等你定的那张卡片上，后面又说了多少话都一样。
+// 支线在等你，它那一页一开就停在等你定的那张卡片上，后面又说了多少话都一样。
 func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	for range 30 {

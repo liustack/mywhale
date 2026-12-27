@@ -331,14 +331,14 @@ func (f frozen) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, fu
 
 func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
 
-// working 是 frozen，任务还在做。
+// working 是 frozen，支线还在做。
 type working struct{ frozen }
 
 func (w working) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
 	return w.all, chat.Busy, func() {}
 }
 
-// 任务报的进度就写在经过里，按先后一句一行，不用点开。最近那句是活的，等你定事和做完了就不再是。
+// 支线报的进度就写在经过里，按先后一句一行，不用点开。最近那句是活的，等你定事和做完了就不再是。
 func TestProgressIsReadWithoutOpeningAnything(t *testing.T) {
 	note := func(id int64, text string) chat.Entry {
 		return chat.Entry{ID: id, Kind: chat.Progress, At: noon, Text: text}
@@ -472,7 +472,7 @@ func (k *talk) press(t *testing.T, button string) {
 	k.Advance(time.Second)
 }
 
-// 你带来的图和文件点一下就看，左右翻的是这段对话里的：你带来的，后台任务拿来作证的，它交的，按先后。
+// 你带来的图和文件点一下就看，左右翻的是这段对话里的：你带来的，支线拿来作证的，它交的，按先后。
 func TestWhatYouSentCanBeLookedAt(t *testing.T) {
 	k := start(t, fake.Main, 0)
 	saw := k.looks()

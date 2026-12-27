@@ -20,13 +20,13 @@ import (
 
 // 第二轮的能力，从窗口走到假的 dsh 再回来。
 
-// hands 让鲸鱼把一件事放到后台做，scenes 是那个后台任务一回合一回合怎么做。
+// hands 让鲸鱼把一件事放到后台做，scenes 是那条支线一回合一回合怎么做。
 func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
 	d.T.Helper()
 	d.Dsh.PlayTask(whale, scenes...)
 	d.Dsh.Play(whale, func(t *enginetest.Turn) {
 		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
-			d.T.Errorf("任务没起来：%s", answer)
+			d.T.Errorf("支线没起来：%s", answer)
 		}
 		t.Say("放后台了")
 	})
@@ -144,8 +144,8 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 	})
 }
 
-// 例行任务：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
-// 引擎的钟在 UTC，这台电脑的钟定在东八区，例行任务后面才写着（UTC），不看跑测试的电脑在哪。
+// 自动化：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
+// 引擎的钟在 UTC，这台电脑的钟定在东八区，自动化后面才写着（UTC），不看跑测试的电脑在哪。
 func TestWindowRoutines(t *testing.T) {
 	was := time.Local
 	time.Local = time.FixedZone("CST", 8*60*60)
@@ -213,7 +213,7 @@ func TestWindowRoutines(t *testing.T) {
 	})
 }
 
-// 归档从头走到尾：收起，它的例行任务不再做，说一句话回来，问一次例行任务接不接着。
+// 归档从头走到尾：收起，它的自动化不再做，说一句话回来，问一次自动化接不接着。
 func TestWindowArchive(t *testing.T) {
 	window(t, func(d *desk) {
 		d.main()
@@ -326,7 +326,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 	})
 }
 
-// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那个后台任务的卡片。
+// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那条支线的卡片。
 func TestWindowAndNotifications(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -371,7 +371,7 @@ func TestWindowAndNotifications(t *testing.T) {
 	})
 }
 
-// unseen 不经过窗口起一个后台任务，给没在看对话的时候用。
+// unseen 不经过窗口起一条支线，给没在看对话的时候用。
 func unseen(d *desk, whale int64) []engine.Notification {
 	d.T.Helper()
 	d.Notifications()
@@ -380,7 +380,7 @@ func unseen(d *desk, whale int64) []engine.Notification {
 	return d.Notifications()
 }
 
-// 后台任务交上来的文件，右栏里有，点得开。
+// 支线交上来的文件，右栏里有，点得开。
 func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -417,7 +417,7 @@ func TestWindowFiles(t *testing.T) {
 	})
 }
 
-// 搜到的话是后台任务经过里的，要落到那一条上：主对话停在它的卡片，经过打开，停在搜到的那句。
+// 搜到的话是支线经过里的，要落到那一条上：主对话停在它的卡片，经过打开，停在搜到的那句。
 func TestWindowSearchGoesInsideATask(t *testing.T) {
 	const word = "暗号是向日葵"
 	work := func(t *enginetest.Turn) {
@@ -467,7 +467,7 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 	}
 }
 
-// 在任务那一页说的话交给引擎里的那个任务，它在手上这一回合里就听到，话留在它的经过里。
+// 在支线那一页说的话交给引擎里的那条支线，它在手上这一回合里就听到，话留在它的经过里。
 func TestWindowTalksToATask(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -484,17 +484,17 @@ func TestWindowTalksToATask(t *testing.T) {
 		select {
 		case got := <-heard:
 			if !strings.Contains(got, "先做 12 月的") {
-				t.Errorf("任务听到的是 %q", got)
+				t.Errorf("支线听到的是 %q", got)
 			}
 		case <-time.After(10 * time.Second):
-			t.Fatal("任务没听到")
+			t.Fatal("支线没听到")
 		}
 		d.pass(time.Second)
 		d.shows("先做 12 月的")
 	})
 }
 
-// Cmd+K 搜到后台任务经过里的话，推进来的任务那一页停在写着那几个字的地方。一条话常常比一屏高，
+// Cmd+K 搜到支线经过里的话，推进来的支线那一页停在写着那几个字的地方。一条话常常比一屏高，
 // 停在这一条上不够。
 func TestWindowSearchLandsOnTheLine(t *testing.T) {
 	const word = "灯塔那张发票少了抬头。"

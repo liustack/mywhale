@@ -217,7 +217,7 @@ func TestHowATaskEndedIsReadFromItsPhase(t *testing.T) {
 	}
 }
 
-// 一次例行任务错没错过、补没补、做没做起来，看的是记录，不从写好的句子里拆。
+// 一次自动化错没错过、补没补、做没做起来，看的是记录，不从写好的句子里拆。
 func TestARunIsReadFromItsRecord(t *testing.T) {
 	now := time.Date(2026, 12, 25, 10, 24, 0, 0, time.UTC)
 	l := &Live{Config: Config{Now: func() time.Time { return now }}}

@@ -33,7 +33,7 @@ type drawer struct {
 	fits       int
 }
 
-// visit 是去一头鲸鱼那里，停在哪个后台任务跟前。
+// visit 是去一头鲸鱼那里，停在哪条支线跟前。
 type visit struct{ whale, task int64 }
 
 // fitted 把窗口拉到它要的大小，真窗口是 cmd/mywhale 在拉。
@@ -511,7 +511,7 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	}
 }
 
-// 每一处写着是谁花的，点了去那个后台任务跟前。鲸鱼不在了的点不动。
+// 每一处写着是谁花的，点了去那条支线跟前。鲸鱼不在了的点不动。
 func TestSpendingLeadsToWhereItWent(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Spend(9999, "走了的那头做的", 9_000_000, 0)
@@ -562,7 +562,7 @@ func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
-			t.Errorf("没做完过任务，写着「%s」", text)
+			t.Errorf("没做完过支线，写着「%s」", text)
 		}
 	}
 }

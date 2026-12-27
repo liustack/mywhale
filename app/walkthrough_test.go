@@ -67,7 +67,7 @@ func TestTheBrowserPageGetsToThePoint(t *testing.T) {
 	}
 }
 
-// 例行任务出过事的那一行只说为什么停了，下一次什么时候在底下那行。标题放得下就写全。
+// 自动化出过事的那一行只说为什么停了，下一次什么时候在底下那行。标题放得下就写全。
 func TestARoutinePageSaysTheTimeOnce(t *testing.T) {
 	d := open(t, setup{h: 1600, w: theme.WindowWidth, still: true, saved: app.Saved{Whale: fake.Builds}})
 	d.tap(t, "Dependency Digest")
@@ -92,7 +92,7 @@ func TestARoutinePageSaysTheTimeOnce(t *testing.T) {
 	}
 }
 
-// 没做完的任务，对话里那一行不说做完了：在做的写在做，等你批准的写等你批准。
+// 没做完的支线，对话里那一行不说做完了：在做的写在做，等你批准的写等你批准。
 func TestUnfinishedWorkIsNotOver(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if len(d.named(ui.RoleButton, survey+"，在做")) == 0 {

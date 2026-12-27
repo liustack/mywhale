@@ -103,7 +103,7 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 }
 
 // 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，同一个地方是个叉，两样不同时有。
-// 任务那一页不在右栏里，见 work_test.go。
+// 支线那一页不在右栏里，见 work_test.go。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 	for _, c := range []struct {
 		name  string

@@ -48,7 +48,7 @@ func archived(t testing.TB, o setup) *desk {
 	return d
 }
 
-// 归档：从左栏收进底下「已归档」一组，默认收着，例行任务停了。人去小鲸那里，不替你把别的看过。
+// 归档：从左栏收进底下「已归档」一组，默认收着，自动化停了。人去小鲸那里，不替你把别的看过。
 func TestArchivingPutsAWhaleAway(t *testing.T) {
 	d := calm(t, setup{}, fake.Builds)
 	if _, ok := d.starts(shelf); ok {
@@ -105,7 +105,7 @@ func TestAWhaleAtWorkIsNotArchived(t *testing.T) {
 	}
 }
 
-// 撤销：提示上的按钮，或者 ⌘Z。原来什么样就回到什么样，例行任务也接着。
+// 撤销：提示上的按钮，或者 ⌘Z。原来什么样就回到什么样，自动化也接着。
 func TestArchivingCanBeTakenBack(t *testing.T) {
 	for name, undo := range map[string]func(d *desk){
 		"按钮":    func(d *desk) { d.tap(t, "撤销") },
@@ -142,7 +142,7 @@ func TestUndoTakesBackTheLatestThing(t *testing.T) {
 	}
 }
 
-// 说一句话它就回来，停下的例行任务问一次要不要接着，答过就不再问。
+// 说一句话它就回来，停下的自动化问一次要不要接着，答过就不再问。
 func TestSpeakingToAnArchivedWhaleBringsItBack(t *testing.T) {
 	const asks = "归档时停用了 1 条自动化"
 	for _, answer := range []struct {

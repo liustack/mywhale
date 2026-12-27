@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// 右栏的后台任务按要你做什么分组：等你的在最上，在做的其次，做完的最后，最近的在前。
+// 右栏的支线按要你做什么分组：等你的在最上，在做的其次，做完的最后，最近的在前。
 func TestTasksAreGroupedByWhatTheyNeedFromYou(t *testing.T) {
 	at := time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
 	all := []Task{

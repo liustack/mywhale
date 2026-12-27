@@ -41,7 +41,7 @@ func (h *hands) Continue(_, limit int64) error {
 	return h.refuse
 }
 
-// card 单独画任务那一页输入框上面的那张卡片。
+// card 单独画支线那一页输入框上面的那张卡片。
 func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Signal[tasks.Task]) {
 	t.Helper()
 	var now *ui.Signal[tasks.Task]
@@ -65,7 +65,7 @@ func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Sign
 func seeded(id int64) tasks.Task {
 	k, ok := fake.New(func() time.Time { return noon }, 0).Services().Tasks.Task(id)
 	if !ok {
-		panic("没有这个任务")
+		panic("没有这条支线")
 	}
 	return k
 }
@@ -86,7 +86,7 @@ func TestEveryStateOfATask(t *testing.T) {
 		says, buttons, never []string
 		tones                []kit.Tone
 	}{
-		fake.TaskSurvey:  {never: []string{"在看第 14 家", "在做", "停下这个任务", "1 小时 31 分钟"}},
+		fake.TaskSurvey:  {never: []string{"在看第 14 家", "在做", "停下这条支线", "1 小时 31 分钟"}},
 		fake.TaskAsking:  {never: []string{"等你批准", "批准", "拒绝", "find .cache/build -mtime +30 -delete"}},
 		fake.TaskStuck:   {says: []string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, buttons: []string{"再停一次"}, never: []string{"接着做"}},
 		fake.TaskReadme:  {says: []string{"做完了，已核对：186 行都译了，数字都来自测试报告", "改了 2 个文件", "README.en.md"}, buttons: []string{"存成技能…", "设成自动化…"}, tones: []kit.Tone{kit.Checked}},
