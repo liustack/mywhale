@@ -139,6 +139,40 @@ func TestNothingThatCannotBeTakenBackIsApprovedOnANotification(t *testing.T) {
 	}
 }
 
+// A button on a page may order, send or delete, and only the card has the picture
+// of it. The first thing done on a site, and what the user is to do there, are no
+// different.
+func TestTheBrowserIsNotLetOnOnANotification(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_click", `{"target":"e7"}`, "browser_type", `{"target":"e3","text":"茶"}`, "browser_type", `{"target":"e4","text":"x"}`))
+		w.Say(id, "买茶")
+		for i := range 4 {
+			w.Sleep(2 * time.Minute)
+			all, err := w.Waiting(ctx)
+			w.Must(err)
+			if len(all) == 0 {
+				if i < 2 {
+					t.Fatalf("only %d cards: %q", i, got)
+				}
+				break
+			}
+			for _, n := range w.Notifications() {
+				if n.Offer != engine.OfferNone {
+					t.Errorf("%+v offers %q", n.About[0].Ask.Browser, n.Offer)
+				}
+			}
+			for _, do := range []engine.PressKind{engine.PressApprove, engine.PressDeny} {
+				if err := w.Press(ctx, press(all[0], do)); !errors.Is(err, engine.ErrLookFirst) {
+					t.Errorf("%+v: a press of %s gave %v", all[0].Browser, do, err)
+				}
+			}
+			w.Must(w.Approve(ctx, all[0].ID))
+		}
+	})
+}
+
 // To turn a routine on again sets it going at once.
 func TestARoutineIsNotTurnedOnOnItsNotification(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {

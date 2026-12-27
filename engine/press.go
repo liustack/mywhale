@@ -111,7 +111,8 @@ func (e *Engine) objects(r approval.Request, p Press) error {
 //
 // The list is of what is known to leave nothing behind that cannot be taken
 // back. Whatever is not on it has no button, not even one to turn it down:
-// commands and tools of connectors, of which nobody can tell; what deletes or
+// commands and tools of connectors, the browser among them, of which nobody can
+// tell; what deletes or
 // overwrites; an application the whale would operate, as nothing is asked in
 // there any more; and requests that set something going, such as a folder.
 func (e *Engine) offer(r approval.Request) Offer {
@@ -137,7 +138,7 @@ func (e *Engine) offer(r approval.Request) Offer {
 		}
 		return OfferNone
 	}
-	if path, ok := approval.Document(r.Tool, r.Detail); ok && isNew(path) {
+	if path, ok := approval.Document(r.Tool, argsOf(r)); ok && isNew(path) {
 		return OfferDecision
 	}
 	return OfferNone
