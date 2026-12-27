@@ -65,7 +65,7 @@ func card(t *testing.T, h *hands, k tasks.Task, dark bool) (*ui.Tester, *ui.Sign
 				Keep: func(k tasks.Task) { h.kept = k.ID }, Repeat: func(k tasks.Task) { h.repeated = k.ID }}, ui.NewSignal(false), func() {})
 		})
 		ui.ToastViewportBase(func(ui.Element) {}, func(p ui.ToastParts) { p.Root.Children(func() { ui.Text(p.Title + p.Description) }) })
-	}, 680, 420, ui.TesterOptions{Dark: dark, Now: noon})
+	}, 680, 560, ui.TesterOptions{Dark: dark, Now: noon})
 	tt.SetLocale("zh-CN")
 	tt.SetScale(2)
 	tt.Advance(time.Second)

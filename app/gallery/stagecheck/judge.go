@@ -60,11 +60,11 @@ func black(c rgb) bool { return c[0] < 20 && c[1] < 20 && c[2] < 20 }
 // scale is how many pixels a point is, in the frames.
 func (f *shot) scale() float64 { return float64(f.w) / width }
 
-// room is the part of the window files show in: below the bar and above
-// the strip, which the controls float in and come and go.
+// room is the part of the window files show in: below the head of the
+// page, to the bottom.
 func (f *shot) room() (top, bottom int) {
 	k := f.scale()
-	return int(float64(theme.BarHeight) * k), int((height - float64(theme.StripCell*theme.StripGrow+2*theme.MD)) * k)
+	return int(float64(theme.BarHeight) * k), int(height * k)
 }
 
 // ground is the stage's color in the frame: at the top, above the controls

@@ -11,7 +11,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// 连着三次没做成，「等你处理」里一张卡，照着能启用。启用以后补一次。
+// 连着三次没做成，「待处理」里一张卡，照着能启用。启用以后补一次。
 func TestAStoppedRoutineIsACard(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -25,7 +25,7 @@ func TestAStoppedRoutineIsACard(t *testing.T) {
 		r.Sleep(16 * time.Minute)
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].Request == nil || items[0].Request.Stopped == nil {
-			t.Fatalf("等你处理里是 %+v", items)
+			t.Fatalf("待处理里是 %+v", items)
 		}
 		q := items[0].Request
 		if s := q.Stopped; q.Title != "「比价」已停用" || q.Label() != q.Title || q.Raw != "" || s.Routine != made.ID || s.Name != "比价" || s.Times != 3 || !strings.Contains(s.Why, "网站要登录") {

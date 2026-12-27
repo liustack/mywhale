@@ -74,16 +74,8 @@ func TestAFileThatStaysIsReadOnce(t *testing.T) {
 		r.Advance(lookEvery)
 		r.settle()
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	page := 0
-	for _, px := range r.asked {
-		if px != int(theme.GridCell*2) { // the strip's thumbnail aside
-			page++
-		}
-	}
-	if page != 1 {
-		t.Errorf("a picture that did not change was asked for %v pixels, want once for its page", r.asked)
+	if got := r.pageAsks(); len(got) != 1 {
+		t.Errorf("a picture that did not change was asked for %v pixels by its page, want once", got)
 	}
 }
 

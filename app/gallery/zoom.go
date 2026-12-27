@@ -217,6 +217,32 @@ func (sit *sitting) pinch(p ui.Pinch) {
 	}
 }
 
+// fingersZoom follows two fingers going up and down over a picture that
+// fit as they touched: it zooms around the pointer as a mouse's wheel does,
+// a notch every wheelLine points, both ways while they stay down, and
+// settles within its edges as they lift. The momentum after them is taken,
+// and does nothing.
+func (sit *sitting) fingersZoom(ev ui.ScrollEvent) bool {
+	g := &sit.g
+	l := sit.zoomer()
+	if l == nil {
+		return true
+	}
+	z := l.z
+	if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
+		g.on, g.flings = false, true
+		sit.zoomTo(l, z.k.Peek(), sit.pointer, false) // within its ends, and as sharp as it shows
+		return true
+	}
+	k1 := z.k.Peek()
+	k := clamp(k1*float32(math.Pow(float64(theme.ZoomWheel), float64(-ev.DY/wheelLine))), 1, sit.most(l))
+	t := around(sit.pointer, sit.middle(l), ui.Point{X: z.x.Peek(), Y: z.y.Peek()}, k1, k)
+	z.k.Jump(k)
+	z.x.Jump(t.X) // as a pinch, it settles within its edges as they lift
+	z.y.Jump(t.Y)
+	return true
+}
+
 // give is how far a pinch zooms a picture as the fingers have it at raw:
 // less and less past its ends.
 func (sit *sitting) give(l *leaf, raw float32) float32 {

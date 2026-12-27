@@ -487,7 +487,7 @@ func (a *archivePage) View(h Here) {
 					icon = "folder"
 				}
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, 0, 0, depth*theme.LG)).Children(func() {
-					kit.Icon(icon, theme.IconBar, theme.Secondary)
+					kit.Icon(icon, theme.IconRow, theme.Secondary)
 					ui.Text(path.Base(e.path)).Style(theme.Body, s.SingleLine(true)).TooltipTruncated()
 				})
 			case 1:

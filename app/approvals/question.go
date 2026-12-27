@@ -17,7 +17,7 @@ import (
 // Regret 是点了选项以后多久能反悔，过了才真的交出去。
 const Regret = 5 * time.Second
 
-// Replies 收你的回答，先留一会儿，能反悔。对话里和「等你处理」里的同一个问题共用一份，
+// Replies 收你的回答，先留一会儿，能反悔。对话里和「待处理」里的同一个问题共用一份，
 // 所以它跟着窗口活，不跟着卡片：卡片滚出去了，勾到一半的还在，答案照样交得出去。
 type Replies struct {
 	desk   Desk
@@ -221,57 +221,50 @@ func asking(q Question, rs *Replies) {
 	}
 	typing := ui.NewSignal(false)
 	kit.Ask("questionmark.bubble", "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
-	kit.Rule(theme.Lead)
-	for i, o := range q.Options {
-		height := theme.RowTall
-		if o.Detail == "" {
-			height = theme.Row
-		}
-		number := func() {
-			ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
-				if typing.Get() || rs.Typing() { // 光标在字里，按数字打出来的是字
-					return 0
-				}
-				return 1
-			})).AccessHidden(true)
-		}
-		words := func() {
-			kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
-				if o.Detail != "" {
-					ui.Text(o.Detail).Style(theme.Note)
-				}
+	// 选项之间不画线，靠行高和一点空分开，和系统的单选组一样。
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
+		for i, o := range q.Options {
+			height := theme.RowTall
+			if o.Detail == "" {
+				height = theme.Row
+			}
+			number := func() {
+				ui.Text(strconv.Itoa(i+1)).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), ui.Animate(&ui.Transition{Animation: theme.Fade, Opacity: true}), s.Opacity(func() float32 {
+					if typing.Get() || rs.Typing() { // 光标在字里，按数字打出来的是字
+						return 0
+					}
+					return 1
+				})).AccessHidden(true)
+			}
+			words := func() {
+				kit.Two(func() { ui.Text(o.Title).Style(theme.Body) }, func() {
+					if o.Detail != "" {
+						ui.Text(o.Detail).Style(theme.Note)
+					}
+				})
+			}
+			var row ui.Element
+			if q.Multi {
+				on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
+				row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
+			} else {
+				row = kit.EntryRadio(height, o.Title, func() { rs.Pick(q, i+1) }, func() { words(); number() })
+			}
+			row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
+				return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))
 			})
 		}
-		var row ui.Element
-		if q.Multi {
-			on := kit.Mirror(func() bool { return slices.Contains(d.marks.Get(), i) })
-			row = kit.EntryCheck(height, o.Title, on, func() { d.mark(i, on.Peek()) }, func() { words(); number() })
-		} else {
-			row = kit.EntryRadio(height, o.Title, func() { rs.Pick(q, i+1) }, func() { words(); number() })
-		}
-		row.Description(o.Detail).OnKey(func(k ui.KeyEvent) bool {
-			return k.Mods == 0 && k.Key == ui.KeyEnter && rs.Submit(q) || rs.Pick(q, Digit(k))
-		})
-		kit.Rule(theme.Lead)
-	}
-	line := kit.Entry(theme.Row, func() {}, func() {
-		f := ui.TextInput(own).Placeholder(locales.QuestionOwn).OnSubmit(give).Label(locales.QuestionOwn).FocusRing(false)
+	})
+	// 自己写的那一句是一个看得出能打字的框。框的边往左探出一点，里面的字和选项的字对齐。
+	kit.Entry(theme.Row, func() {}, func() {
+		f := kit.Field(own, locales.QuestionOwn()).OnSubmit(give).Label(locales.QuestionOwn)
 		f.OnFocus(typing.Set)
-		f.Style(s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0), s.Padding(0),
-			theme.Body, s.PlaceholderColor(theme.Secondary))
+		f.Style(s.Grow(1), s.MinWidth(0), s.MarginLeft(-theme.SM))
 		ui.Show(func() bool { return !q.Multi && (typing.Get() || own.Get() != "") }, func() {
 			kit.Button(locales.QuestionAnswer(), kit.Plain, give).Disabled(func() bool { return !wrote() })
 		})
 	})
-	// 焦点圈画在整行上，一看就知道这一行能打字。
-	line.Draw(func(p *ui.Painter, r ui.Rect) {
-		if typing.Peek() {
-			p.FocusRing(ui.Rect{X: r.X + theme.XS, Y: r.Y + theme.XS, W: r.W - 2*theme.XS, H: r.H - 2*theme.XS}, theme.RadiusRow)
-		}
-	})
-	ui.Watch(typing.Get, func(bool, bool) { line.Repaint() })
 	if q.Multi {
-		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button(locales.QuestionAnswer(), kit.Prominent, give).Disabled(func() bool { return len(d.marks.Get()) == 0 && !wrote() })
 		})

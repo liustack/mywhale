@@ -530,7 +530,7 @@ func notice(t *Thread, e Entry) {
 // reminded 是到点的一条提醒，和转交一样靠左不装框，前面一个图标：一句话，底下一排小字写它是提醒、是几点的。
 func reminded(e Entry) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
-		kit.Icon(kit.Reminder, theme.IconBar, theme.Secondary)
+		kit.Icon(kit.Reminder, theme.IconRow, theme.Secondary)
 		kit.Two(func() { ui.Text(e.Text).Style(theme.Body, theme.Passage).Selectable() }, func() { kit.Plainly(e.Detail) })
 	})
 }

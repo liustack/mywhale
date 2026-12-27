@@ -3,6 +3,8 @@ package app
 import (
 	"cmp"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -41,7 +43,7 @@ type Window struct {
 	Grow func(width float32) float32
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
-	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
+	// Gallery 是一个个看文件的画廊（UseGallery），推进来一页盖住中栏和右栏。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
 	Gallery *gallery.Viewer
 	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
 	Pages *pages.Viewer
@@ -102,10 +104,11 @@ type Window struct {
 	menu  []menuLine
 }
 
-// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。画廊翻得到网页，
-// 点它卡片上的「查看网页」进这里的网页查看页。
+// UseGallery 让看文件走画廊：推进来一页，盖住中栏、右栏和它们上面的工具栏，左栏照旧在，
+// 开着时是一层模态。画廊翻得到网页，点它卡片上的「查看网页」进这里的网页查看页。
 func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	o.Web = w.Peek.OpenPage
+	o.Lead = w.pageLead
 	g := gallery.NewViewer(o)
 	w.Gallery = g
 	w.Peek.ShowsPages = true
@@ -116,8 +119,16 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	return g
 }
 
+// pageLead 是推进来的一页（画廊、网页）的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
+func (w *Window) pageLead() float32 {
+	return max(theme.SM+w.c.TitleBar().Get().Left+theme.Tool+theme.SM-w.sides[0].room(), theme.SM)
+}
+
 // galleryOpen 报告画廊开着没有，读它的跟着变。
 func (w *Window) galleryOpen() bool { return w.Gallery != nil && w.Gallery.Showing() }
+
+// pushed 报告有没有推进来的一页（画廊、网页）盖着中栏和右栏：胶囊和开关右栏的按钮这时让开，头是那一页自己的。
+func (w *Window) pushed() bool { return w.galleryOpen() || w.Pages.Showing() }
 
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
@@ -135,6 +146,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	w.Pages = pages.New(w.Peek, sv.Pages)
+	w.Pages.Lead = w.pageLead
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
@@ -280,7 +292,7 @@ func (w *Window) Shut(keys bool) bool {
 	return false
 }
 
-// Go 切到一头鲸鱼的对话，0 是「等你处理」。那边右栏里开着的一页也跟着回来。
+// Go 切到一头鲸鱼的对话，0 是「待处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
 	if was := w.at.Peek(); was != id {
 		if was > 0 {
@@ -325,7 +337,7 @@ func (w *Window) home() {
 	}
 }
 
-// deciding 是窗口里定事情用的 Desk，对话、「等你处理」、快捷键都走它。定完了把人放到接下来该在的地方：
+// deciding 是窗口里定事情用的 Desk，对话、「待处理」、快捷键都走它。定完了把人放到接下来该在的地方：
 // 同意了一头新鲸鱼就去它那里，该说的话已经在它的输入框里，别的回到输入框。
 type deciding struct {
 	approvals.Desk
@@ -370,7 +382,7 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	}
 	src := w.sv.Conversations
 	if id == fresh {
-		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun}
+		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun, Hang: w.hangAll}
 	}
 	t, _ := chat.NewThread(src, id, w.c.Post) // 对话和窗口一样长命，不用停
 	w.threads[id] = t
@@ -404,9 +416,16 @@ func (w *Window) View() {
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
 		right.draw(w.column)
-		if w.Gallery != nil {
-			w.Gallery.View() // 最后排，盖住三栏和工具栏
+		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。网页在画廊上面，画廊里也点得开
+		pushed := func() ui.Element {
+			return ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
+				s.Left(func() s.Length { return s.Px(left.room()) }))
 		}
+		if w.Gallery != nil {
+			pushed().Children(w.Gallery.View)
+		}
+		// 拖到网页上的文件和拖到对话上的一样进输入框，网页跟着收起
+		w.catches(pushed(), w.dropTo, w.dropSays, w.Pages.View)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
@@ -543,7 +562,7 @@ func (w *Window) reveal(i int) {
 	}
 }
 
-// hasTalk 报告眼前是不是一条对话：不是「等你处理」，没被整页的毛病挡住，这头鲸鱼也没在删。
+// hasTalk 报告眼前是不是一条对话：不是「待处理」，没被整页的毛病挡住，这头鲸鱼也没在删。
 func (w *Window) hasTalk() bool {
 	return w.at.Get() > 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
 }
@@ -618,67 +637,88 @@ func (w *Window) look() {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行、搜索、等你处理、鲸鱼。
+// sidebar 是左栏：红绿灯那一行，搜索框，新目标、待处理两行，一行小标题「最近」，鲸鱼。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
-		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
-			kit.Recede()).Children(func() {
-			kit.Hinted(kit.FullToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
-		})
+		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
 		w.searchBox()
-		w.tray()
+		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
+			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			w.tray()
+		})
+		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
+		ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
 		whales.List(w.Roster, w.at, w.actions())
 	})
 }
 
-// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。
-func (w *Window) searchBox() {
-	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
-			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
-	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
-		kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
-		ui.Text(locales.SidebarSearch).Style(theme.Body, s.TextColor(theme.Secondary))
-	})
-}
-
-// tray 是「等你处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
-func (w *Window) tray() {
-	chosen := func() bool { return w.at.Get() == inbox }
-	n := ui.NewMemo(w.inbox.Count)
-	plain := func() bool { return false } // 和鲸鱼那几行一样，选中了也只是灰底，字和图标照旧
-	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(inbox) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
+// sideRow 是左栏顶上的一行：图标、名字，右端可以有个灰的数。选中时和鲸鱼那几行一样只是灰底。
+func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do func(), tail func()) ui.Element {
+	plain := func() bool { return false } // 选中了也只是灰底，字和图标照旧
+	b := ui.ButtonBase().Label(name).AccessSelected(chosen).OnClick(do).
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Radius(theme.RadiusRow), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
 				return s.Background(theme.Parked)
 			}
 			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
 	b.Children(func() {
-		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			kit.SideIcon(kit.Inbox, plain)
-		})
-		ui.Text(locales.SidebarInbox).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
-		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, plain) })
+		// 图标放进 SideGlyph 宽的格子，格子贴着头像的左边，几个图标宽窄不一，在格子里居中，看着一样大。
+		// 字紧跟着图标，不去和鲸鱼的名字对齐，和 Mail、访达的左栏一样。
+		sideGlyph(func() { kit.SideIcon(icon, plain) })
+		ui.Text(name).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
+		if tail != nil {
+			tail()
+		}
+	})
+	return b
+}
+
+// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。两边和选中那一行的灰底齐，放大镜的格子从头像那条左边起。
+func (w *Window) searchBox() {
+	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM, 0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
+			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
+	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
+		sideGlyph(func() { kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary) })
+		ui.Text(locales.SidebarSearch).Style(theme.Body, s.TextColor(theme.Secondary))
 	})
 }
 
-// center 是对话或「等你处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
+// sideGlyph 是左栏上面那几处图标的格子，放大镜和底下几行的图标在同一条竖线上。
+func sideGlyph(fn func()) {
+	ui.Box().Style(s.Width(theme.SideGlyph), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(fn)
+}
+
+// tray 是「待处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
+func (w *Window) tray() {
+	n := ui.NewMemo(w.inbox.Count)
+	plain := func() bool { return false }
+	w.sideRow(kit.Inbox, locales.SidebarInbox, func() bool { return w.at.Get() == inbox }, func() { w.Go(inbox) }, func() {
+		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, plain) })
+	}).Label(func() string { return locales.SidebarInboxCount(n.Get()) })
+}
+
+// dropTo 是拖进来的文件放进哪条对话的输入框，nil 是这会儿不接。
+func (w *Window) dropTo() *chat.Thread {
+	if !ui.Untrack(w.canWrite) {
+		return nil
+	}
+	return w.thread()
+}
+
+// dropSays 是拖着文件经过时说放开会怎样。
+func (w *Window) dropSays() string {
+	if w.at.Get() == fresh {
+		return locales.WindowDropNew()
+	}
+	return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
+}
+
+// center 是对话或「待处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
-	here := func() *chat.Thread {
-		if !ui.Untrack(w.canWrite) {
-			return nil
-		}
-		return w.thread()
-	}
-	give := func() string {
-		if w.at.Get() == fresh {
-			return locales.WindowDropNew()
-		}
-		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
-	}
-	w.catches(box, here, give, func() {
+	w.catches(box, w.dropTo, w.dropSays, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
@@ -706,7 +746,6 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
-		w.Pages.View()
 	})
 }
 
@@ -741,7 +780,7 @@ func (w *Window) talk(t *chat.Thread) {
 			in.Children(func() {
 				w.stopped(t.Whale)
 				w.trouble(t.Whale)
-				chat.Composer(t, w.Peek, hint, func() { w.attachPicked(t) }, w.takeKey)
+				chat.Composer(t, w.Peek, hint, chat.Adds{Files: func() { w.attachPicked(t) }, Folder: func() { w.attachFolder(t) }, CanFolder: w.PickFolder != nil}, w.takeKey)
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
@@ -753,7 +792,7 @@ func (w *Window) talk(t *chat.Thread) {
 	})
 }
 
-// trouble 是出了事的那一行，好了就收走。对话和「等你处理」底下都有，一头鲸鱼都没有时也看得到。
+// trouble 是出了事的那一行，好了就收走。对话和「待处理」底下都有，一头鲸鱼都没有时也看得到。
 func (w *Window) trouble(whale int64) {
 	ui.DynamicOn(func() health.Problem { return w.ailing(whale) }, func(p health.Problem) {
 		if p != health.None {
@@ -762,7 +801,7 @@ func (w *Window) trouble(whale int64) {
 	})
 }
 
-// ailing 是在一头鲸鱼的对话里要说的问题，「等你处理」是 0。只关一头鲸鱼的，只在它那里说。
+// ailing 是在一头鲸鱼的对话里要说的问题，「待处理」是 0。只关一头鲸鱼的，只在它那里说。
 func (w *Window) ailing(whale int64) health.Problem {
 	p := w.sick.Get()
 	switch {
@@ -785,6 +824,63 @@ func (w *Window) attachPicked(t *chat.Thread) {
 		files := w.PickFiles()
 		w.c.Post(func() { w.attach(t, files) })
 	}()
+}
+
+// attachFolder 打开系统的选文件夹窗口，选中的挂到这个目标上。空白页上的先放进输入区，目标建好时一起挂上。
+func (w *Window) attachFolder(t *chat.Thread) {
+	if w.PickFolder == nil {
+		return
+	}
+	go func() {
+		dir := w.PickFolder()
+		w.c.Post(func() {
+			if dir != "" {
+				w.dropped(t, []string{dir})
+			}
+		})
+	}()
+}
+
+// dropped 收下拖到输入区上的：文件进输入区，文件夹挂到这个目标上。
+func (w *Window) dropped(t *chat.Thread, paths []string) {
+	if t.Whale == fresh { // 目标还没有，文件夹先在输入区里等着，发出第一句时挂上
+		w.attach(t, paths)
+		return
+	}
+	var files []string
+	for _, p := range paths {
+		// 应用自己的文件夹交给 attach，它和拖进来的别的文件一起说「加不进来」
+		if info, err := os.Stat(p); err == nil && info.IsDir() && !w.sv.Conversations.Private(p) {
+			w.hang(t.Whale, p)
+			continue
+		}
+		files = append(files, p)
+	}
+	w.attach(t, files)
+}
+
+// hang 把一个文件夹挂到一头鲸鱼的目标上，说一声，能撤销。早就挂着的什么都不做。
+func (w *Window) hang(whale int64, dir string) {
+	name := filepath.Base(dir)
+	for _, f := range w.sv.Folders.Folders() {
+		if f.Path == dir && slices.Contains(f.Whales, whale) {
+			return
+		}
+	}
+	if err := w.sv.Folders.Add(whale, dir); err != nil {
+		kit.Tell(locales.FoldersNotAdded(name), err)
+		return
+	}
+	w.c.ToastAction(locales.ChatFolderHung(name), locales.CommonUndo(), func() {
+		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Drop(whale, dir))
+	})
+}
+
+// hangAll 把空白页上放进来的文件夹挂到刚建好的目标上。
+func (w *Window) hangAll(whale int64, dirs []string) {
+	for _, d := range dirs {
+		kit.Tell(locales.FoldersNotAdded(filepath.Base(d)), w.sv.Folders.Add(whale, d))
+	}
 }
 
 func (w *Window) attach(t *chat.Thread, files []string) {
@@ -822,7 +918,7 @@ func (w *Window) bar(left, right *panel) {
 		return s.Of(s.Left(left.room()), s.PaddingRight(right.room()))
 	})).Children(func() {
 		side(func() s.Attr { return s.PaddingLeft(lead()) })
-		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule(most) })
+		ui.Show(func() bool { return !w.sick.Get().Blocking() && !w.pushed() }, func() { w.capsule(most) })
 		side(func() s.Attr { return s.PaddingRight(tail()) })
 	})
 }
@@ -836,16 +932,17 @@ func (w *Window) folder(left *panel) {
 		}
 		return locales.MenuShowSidebar()
 	}
-	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
+	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
-		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
+		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }
 
 // corner 是钉在窗口右上角的一排：有新版时的「更新」，和开关右栏的按钮，跟左边的 folder 对称。
-// 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（等你处理、空白页）只剩「更新」。
+// 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（待处理、空白页）只剩「更新」。
+// 推进来的一页盖着右栏时整排让开，那一页的右上角是它自己的按钮。
 func (w *Window) corner(left, right *panel) {
 	verb := func() string {
 		if right.open.Get() {
@@ -853,7 +950,7 @@ func (w *Window) corner(left, right *panel) {
 		}
 		return locales.MenuShowInspector()
 	}
-	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center))
+	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center)).Hidden(w.pushed)
 	row.Children(func() {
 		w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
 			kept := float32(0)
@@ -864,7 +961,7 @@ func (w *Window) corner(left, right *panel) {
 		})
 		ui.Show(w.hasMore, func() {
 			ui.Row().Style(kit.Recede()).Children(func() {
-				b := kit.ToolButton("slider.horizontal.2.square", "", w.toggleRight).Label(verb).Expanded(right.open)
+				b := kit.ToolButton("info.circle", "", w.toggleRight).Label(verb).Expanded(right.open)
 				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			})
 		})
@@ -911,7 +1008,7 @@ func (w *Window) capsule(most func() float32) {
 			case at.inbox:
 				shape().Children(func() {
 					inside(func() {
-						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
+						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconRow, theme.Label) })
 						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 					})
 				})
@@ -1004,7 +1101,7 @@ func (w *Window) Tell(title, detail string) {
 	w.c.AddToast(ui.Toast{Title: title, Description: detail, Timeout: 5 * time.Second})
 }
 
-// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「等你处理」时，回到上次那头鲸鱼那里再放。
+// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「待处理」时，回到上次那头鲸鱼那里再放。
 func (w *Window) Take(files []string) {
 	if len(files) == 0 {
 		return

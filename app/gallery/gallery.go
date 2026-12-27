@@ -1,5 +1,6 @@
-// Package gallery shows files one by one over the whole window: a stage of
-// mygo's, on which a kind of file draws the file and nothing more, and which
+// Package gallery shows files one by one in a page of the window: a column
+// of thumbnails at the left, as Preview has, and a stage of mygo's at the
+// right, on which a kind of file draws the file and nothing more, and which
 // turns them with the arrows and with two fingers.
 package gallery
 
@@ -28,22 +29,32 @@ type Options struct {
 	Open, Reveal func(path string) error
 	// Web opens a web page in the app's viewer of it, as the gallery
 	// closes; nil where the app has none.
-	Web   func(path string)
+	Web func(path string)
+	// Lead is how much room the head of the page leaves at its left, for
+	// what the window has there: the traffic lights, as the sidebar is
+	// folded. Nil leaves a little.
+	Lead  func() float32
 	Trial Trial
 }
 
-// Viewer lays the gallery over a window, and takes it away again.
+// Viewer lays the gallery in the box it is laid out in, and takes it away
+// again.
 type Viewer struct {
 	o    Options
 	now  *ui.Signal[*sitting]
-	dark *ui.Signal[bool] // the squares under a see-through picture are dark, from one time to the next
-	kept map[string]any   // where one was in each file, as long as the app runs (Keeper)
+	box  ui.Element         // the box View lays it out in, always there
+	size ui.Reader[ui.Size] // the box's
+	dark *ui.Signal[bool]   // the squares under a see-through picture are dark, from one time to the next
+	kept map[string]any     // where one was in each file, as long as the app runs (Keeper)
 }
 
 // NewViewer makes the gallery of a window, closed.
 func NewViewer(o Options) *Viewer {
 	if o.Kinds == nil {
 		o.Kinds = System
+	}
+	if o.Lead == nil {
+		o.Lead = func() float32 { return theme.SM }
 	}
 	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}}
 }
@@ -68,7 +79,12 @@ func (v *Viewer) Show(paths []string, at int, from func(i int) (ui.Rect, bool)) 
 		was.end()
 	}
 	at = min(max(at, 0), len(paths)-1)
-	sit := &sitting{v: v, paths: paths, start: at, from: from, opened: time.Now()}
+	sit := &sitting{v: v, paths: paths, start: at, opened: time.Now()}
+	sit.from = func(i int) (ui.Rect, bool) { // where the window has it, on the stage
+		r, ok := from(i)
+		o := sit.origin()
+		return ui.Rect{X: r.X - o.X, Y: r.Y - o.Y, W: r.W, H: r.H}, ok
+	}
 	sit.begin()
 	v.now.Set(sit)
 }
@@ -264,7 +280,8 @@ type sitting struct {
 	grower       int              // which
 	leaving      *ui.Signal[bool]
 	missing      *ui.Signal[bool] // the file that shows is not on the disk
-	// shown is how far the controls show, strip whether the thumbnails do.
+	// shown is how far the controls on the stage show, strip whether the
+	// column of thumbnails does.
 	shown *ui.Animated
 	strip *ui.Signal[bool]
 	rest  func() // stops the wait before the controls go
@@ -277,21 +294,20 @@ type sitting struct {
 	// one that shows; names are what the system calls their kinds.
 	grid, info *ui.Signal[bool]
 	names      map[int]*ui.Signal[string]
-	focus      int // the controls that have the keyboard: they stay
 	over       *ui.Signal[int]
-	near       *ui.Signal[int] // the edge the pointer is near: -1 left, 1 right
-	pointer    ui.Point        // where it was last
-	way        int             // the way it turned last: 1 on, -1 back
+	pointer    ui.Point // where it was last, on the stage
+	way        int      // the way it turned last: 1 on, -1 back
 
 	g     gesture
 	pages map[int]*leaf
 	later []*leaf // what waits to wake (soon)
-	thumb map[int]*ui.Signal[*ui.Bitmap]
+	thumb map[int]*ui.Signal[squared]
 	pools map[string]*views
 	dark  *ui.Signal[bool]    // the squares under a picture are dark
 	tiles map[bool]*ui.Bitmap // a tile of them, light and dark
 	stop  func()              // takes the event monitor off
-	root  ui.Element          // the stage, which has the keyboard
+	root  ui.Element          // the page, which has the keyboard
+	floor ui.Element          // the stage in it, right of the column
 	gone  bool
 }
 
@@ -329,7 +345,7 @@ type gesture struct {
 	on     bool
 	from   float32 // pos as they touched
 	moved  float32 // in points
-	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in
+	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in, 4 zooming a picture that fits
 	flings bool    // the momentum after they left, which the stage takes
 	wheel  time.Time
 	// pan is the picture zoomed in as they touched, and its edge that
@@ -346,12 +362,11 @@ func (sit *sitting) begin() {
 	sit.leaving, sit.growing, sit.missing = ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false)
 	sit.strip = ui.NewSignal(true)
 	sit.over = ui.NewSignal(0)
-	sit.near = ui.NewSignal(0)
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
 	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
 	sit.way = 1
-	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[*ui.Bitmap]{}, map[string]*views{}
+	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[string]*views{}
 	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
 	sit.kinds = make([]Kind, len(sit.paths))
 	for i, p := range sit.paths {
@@ -381,9 +396,11 @@ func (sit *sitting) animate() {
 	sit.idle()
 }
 
-// stride is how far apart the pages are: the stage's width, and a gap.
+// stride is how far apart the pages are: the stage's width, and a gap, on
+// whole pixels, or a page at rest would lie between two and blur its edges.
 func (sit *sitting) stride() float32 {
-	return sit.c.Size().Get().Width * (1 + theme.StageGap/100)
+	scale := sit.c.Scale().Get()
+	return float32(math.Round(float64(sit.area().Width*(1+theme.StageGap/100)*scale))) / scale
 }
 
 // turn goes by files, and stops at the ends.
@@ -473,7 +490,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 // pixels is how many pixels the longer side of a still needs, to be sharp
 // on this screen as large as the stage shows it.
 func (sit *sitting) pixels() int {
-	size := sit.c.Size().Peek()
+	size := ui.Untrack(sit.area)
 	return int(math.Ceil(float64(max(size.Width, size.Height) * sit.c.Scale().Peek())))
 }
 
@@ -816,12 +833,17 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 			g.lock = 3
 		case sideways:
 			g.lock = 1
+		case sit.wheelZooms(ev) && sit.zoomer() != nil:
+			g.lock = 4 // a picture has nothing to scroll: up and down zooms it, as a wheel does
 		default:
 			g.lock = 2
 		}
 	}
 	if g.lock == 3 {
 		return sit.pan(ev)
+	}
+	if g.lock == 4 {
+		return sit.fingersZoom(ev)
 	}
 	if g.lock == 2 {
 		if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
@@ -876,7 +898,7 @@ func (sit *sitting) settle(from float32) {
 // pointer, or, as the trial may say, turns a file a notch, once a while, and
 // zooms with Command.
 func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
-	if !sit.v.o.Trial.WheelTurns || ev.Mods&ui.Cmd != 0 {
+	if sit.wheelZooms(ev) {
 		if l := sit.zoomer(); l != nil && ev.DY != 0 {
 			k := l.z.k.Target() * float32(math.Pow(float64(theme.ZoomWheel), float64(-ev.DY/wheelLine)))
 			sit.zoomTo(l, k, sit.pointer, true)
@@ -901,6 +923,12 @@ func (sit *sitting) wheel(ev ui.ScrollEvent) bool {
 	}
 	sit.g.wheel = now
 	return true
+}
+
+// wheelZooms reports whether a scroll up and down zooms, rather than turns:
+// always, but as the trial may say, with Command only.
+func (sit *sitting) wheelZooms(ev ui.ScrollEvent) bool {
+	return !sit.v.o.Trial.WheelTurns || ev.Mods&ui.Cmd != 0
 }
 
 func abs(x float32) float32 { return float32(math.Abs(float64(x))) }

@@ -567,7 +567,7 @@
   "@menuJump": {
     "description": "Menu item that opens the search panel."
   },
-  "menuInbox": "Waiting for You",
+  "menuInbox": "Pending",
   "@menuInbox": {
     "description": "Menu item that opens the list of everything that waits for the user."
   },
@@ -584,6 +584,10 @@
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
   },
+  "sidebarRecents": "Recents",
+  "@sidebarRecents": {
+    "description": "Small heading in the sidebar over the list of whales, the one used last first."
+  },
   "sidebarArchived": "Archived",
   "@sidebarArchived": {
     "description": "Heading of the group at the bottom of the sidebar with the whales put away, and what the toolbar and search say of such a whale."
@@ -599,17 +603,17 @@
   },
   "sidebarNewWhale": "New Goal",
   "@sidebarNewWhale": {
-    "description": "Tooltip of the plus button in the sidebar."
+    "description": "Row at the top of the sidebar that opens a blank page for a new goal."
   },
   "sidebarSearch": "Search",
   "@sidebarSearch": {
     "description": "The search button in the sidebar, and the placeholder of the search panel."
   },
-  "sidebarInbox": "Waiting for You",
+  "sidebarInbox": "Pending",
   "@sidebarInbox": {
     "description": "Row in the sidebar that gathers everything the user has to decide or answer."
   },
-  "sidebarInboxCount": "Waiting for You, {count, plural, one {# item} other {# items}}",
+  "sidebarInboxCount": "Pending, {count, plural, one {# item} other {# items}}",
   "@sidebarInboxCount": {
     "description": "VoiceOver name of that row.",
     "placeholders": {
@@ -883,15 +887,15 @@
   },
   "doubtFile": "Says it’s done, file not confirmed",
   "@doubtFile": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "doubtCommand": "Says it’s done, command not confirmed",
   "@doubtCommand": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "doubtLink": "Says it’s done, link not confirmed",
   "@doubtLink": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "handTitle": "Memory and More",
   "@handTitle": {
@@ -1114,7 +1118,7 @@
   "@whaleDeleting": {
     "description": "Under a whale in the sidebar."
   },
-  "whaleWaiting": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "whaleWaiting": "{count, plural, one {# pending} other {# pending}}",
   "@whaleWaiting": {
     "description": "VoiceOver reads this of a whale.",
     "placeholders": {
@@ -1213,7 +1217,7 @@
   "@whaleStateWorking": {
     "description": "What a whale is at."
   },
-  "whaleStateWaiting": "Waiting for you",
+  "whaleStateWaiting": "Pending",
   "@whaleStateWaiting": {
     "description": "What a whale is at."
   },
@@ -1414,7 +1418,7 @@
   "@noticesDetail": {
     "description": "Below the heading."
   },
-  "noticesNeedsYou": "Something is waiting for you",
+  "noticesNeedsYou": "Something is pending",
   "@noticesNeedsYou": {
     "description": "Switch."
   },
@@ -2426,9 +2430,26 @@
   "@chatHintUnnamed": {
     "description": "Hint in the empty message field, in place of chatHint, while a new whale has not named itself yet: its name is still the start of what you wrote."
   },
-  "chatAttach": "Add Files",
+  "chatAttach": "Add Files or a Folder",
   "@chatAttach": {
-    "description": "Tooltip of the plus button."
+    "description": "Tooltip of the plus button in the message field, which opens a menu of what it can add."
+  },
+  "chatAttachFiles": "Files…",
+  "@chatAttachFiles": {
+    "description": "Item of the plus button’s menu: opens the system’s window to pick files, which go into the message field."
+  },
+  "chatAttachFolder": "Folder…",
+  "@chatAttachFolder": {
+    "description": "Item of the plus button’s menu: opens the system’s window to pick a folder, which the whale may then work in for its goal."
+  },
+  "chatFolderHung": "Added “{name}”",
+  "@chatFolderHung": {
+    "description": "Toast once a folder picked or dropped on the message field is given to the whale, with Undo.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "chatDetach": "Remove {name}",
   "@chatDetach": {
@@ -3707,7 +3728,9 @@
   "@handoffLead": {
     "description": "The last words before what was passed on, a whale's name or the word after it, so the name does not run into the text.",
     "placeholders": {
-      "lead": {"type": "String"}
+      "lead": {
+        "type": "String"
+      }
     }
   },
   "handoffLabel": "{from} to {to}: {text}",
@@ -3908,7 +3931,7 @@
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyAsking": "something is waiting for you",
+  "reachedWhyAsking": "something is still pending",
   "@reachedWhyAsking": {
     "description": "Why a whale was not archived."
   },
@@ -4809,7 +4832,7 @@
       }
     }
   },
-  "inboxEmpty": "Nothing is waiting for you",
+  "inboxEmpty": "Nothing pending",
   "@inboxEmpty": {
     "description": "On the empty page."
   },
@@ -4833,13 +4856,13 @@
   },
   "inboxGoChat": "Open Chat",
   "@inboxGoChat": {
-    "description": "At the right of a line on the Waiting for You page: where clicking goes."
+    "description": "At the right of a line on the Pending page: where clicking goes."
   },
   "inboxGoTask": "Open Task",
   "@inboxGoTask": {
     "description": "The same, when it is about a task."
   },
-  "inboxWaiting": "Waiting for you: {line}",
+  "inboxWaiting": "Pending: {line}",
   "@inboxWaiting": {
     "description": "VoiceOver name of the card of a whale that needs something from the user. line says what.",
     "placeholders": {
@@ -5777,17 +5800,9 @@
       }
     }
   },
-  "galleryPrevious": "Previous",
-  "@galleryPrevious": {
-    "description": "Button at the left edge of the file viewer that goes to the file before."
-  },
-  "galleryNext": "Next",
-  "@galleryNext": {
-    "description": "Button at the right edge of the file viewer that goes to the file after."
-  },
-  "galleryClose": "Close",
-  "@galleryClose": {
-    "description": "Button in the bar of the file viewer that closes it."
+  "galleryThumbnails": "Thumbnails",
+  "@galleryThumbnails": {
+    "description": "Name of the column of thumbnails at the left of the file viewer, as screen readers say it."
   },
   "galleryCount": "{at} of {count}",
   "@galleryCount": {
@@ -6935,7 +6950,7 @@
       }
     }
   },
-  "busyTaskAsking": "“{title}” from {name} is waiting for you",
+  "busyTaskAsking": "“{title}” from {name} is pending",
   "@busyTaskAsking": {
     "description": "name is a whale, title a task.",
     "placeholders": {
@@ -6947,7 +6962,7 @@
       }
     }
   },
-  "busyAsking": "{name} is waiting for you",
+  "busyAsking": "{name} has something pending",
   "@busyAsking": {
     "description": "name is a whale.",
     "placeholders": {
@@ -7020,7 +7035,7 @@
       }
     }
   },
-  "notifyNeedsYou": "{count, plural, one {# thing is waiting for you} other {# things are waiting for you}}",
+  "notifyNeedsYou": "{count, plural, one {# thing pending} other {# things pending}}",
   "@notifyNeedsYou": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7469,7 +7484,7 @@
   "@readCleanups": {
     "description": "Goes into readFailed."
   },
-  "readInbox": "what’s waiting for you",
+  "readInbox": "what’s pending",
   "@readInbox": {
     "description": "Goes into readFailed."
   },

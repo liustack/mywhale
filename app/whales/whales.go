@@ -37,7 +37,7 @@ type Whale struct {
 	Last    string // 最新一句
 	LastAt  time.Time
 	Unread  int
-	Waiting int // 等你处理的有几件
+	Waiting int // 待处理的有几件
 	Pinned  bool
 	// Archived 是收起来了：对话、记忆、文件都在，例行任务停着，对它说一句话就回来。
 	// Stopped 是那时停下的例行任务里，还有几个没问过你要不要接着。

@@ -14,17 +14,10 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// above is the gallery's place in the window's stack: over the bars and the
-// panels, which go up to 4.
-const above = 9
-
-// looks are the colors of what floats on the stage, of the trial's stage.
+// looks are the colors of the page and of what floats on its stage.
 type looks struct{ ground, ink, soft, hover, held s.Color }
 
 func (sit *sitting) looks() looks {
-	if sit.v.o.Trial.NightStage {
-		return looks{theme.StageNight, theme.NightInk, theme.NightSoft, theme.NightHover, theme.NightHeld}
-	}
 	return looks{theme.Stage, theme.Label, theme.Secondary, theme.Hover, theme.Held}
 }
 
@@ -38,59 +31,97 @@ func (sit *sitting) ground() s.Color {
 	return dark
 }
 
-// View is the gallery, over all of the window it is laid out last in. It
-// draws nothing while closed.
+// View is the gallery, a page over all of the box it is laid out in. The
+// box is there while it is closed too, drawing nothing and letting the
+// pointer through, so that how large it is is known as it opens.
 func (v *Viewer) View() {
 	ui.OnCleanup(func() {
 		if sit := v.now.Peek(); sit != nil {
 			sit.end()
 		}
 	})
-	ui.DynamicOn(v.now.Get, func(sit *sitting) {
-		if sit == nil {
-			return
-		}
-		ui.OnCleanup(sit.end)
-		sit.animate()
-		sit.stage()
+	box := ui.Box().PassThrough(func() bool { return v.now.Get() == nil }).Style(s.Position(s.Absolute), s.Insets(0))
+	v.box, v.size = box, box.Size()
+	box.Children(func() {
+		ui.DynamicOn(v.now.Get, func(sit *sitting) {
+			if sit == nil {
+				return
+			}
+			ui.OnCleanup(sit.end)
+			sit.animate()
+			sit.stage()
+		})
 	})
 }
 
+// stage is the page: the head with the way back and the file's name, the
+// strip of thumbnails along the bottom, and the stage above it, on which the
+// files lie.
 func (sit *sitting) stage() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
 	look := sit.looks()
-	root := ui.Box().Style(fill, s.ZIndex(above), s.Overflow(s.Clip)).Focusable().FocusRing(false).AutoFocus().
-		Label(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).
-		OnKey(sit.key).OnScroll(sit.scroll).OnPinch(sit.pinch).
-		OnPointerMove(func(x, y float32) {
-			sit.near.Set(sit.edge(x))
-			if p := (ui.Point{X: x, Y: y}); p != sit.pointer { // the window tells it again as what is under it changes
-				sit.pointer = p
-				sit.poke(true)
-			}
-		})
+	root := ui.Box().Style(fill, s.Overflow(s.Clip)).Focusable().FocusRing(false).AutoFocus().
+		Role(ui.RoleGroup).Label(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).
+		OnKey(sit.key)
 	sit.root = root
 	root.Children(func() {
-		// The stage, which a click beside the file falls through to.
-		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light)).OnClick(sit.blank)
-		pager := ui.Box().PassThrough(true).Style(fill, ui.LivePose(func() s.Transform {
-			return s.Transform{X: -sit.pos.Get() * sit.stride()}
-		}), ui.LiveOpacity(func() float32 {
-			if sit.growing.Get() {
-				return 1
-			}
-			return sit.light.Get()
-		}))
-		pager.Children(func() {
-			ui.For(sit.around, func(i int) int { return i }, func(i int) { sit.page(i) })
+		// The page's own ground, which hides what is under it.
+		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light))
+		sit.head()
+		ui.Show(sit.strip.Get, func() { sit.scrubber() })
+		floor := ui.Box().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Overflow(s.Clip),
+			s.Bottom(func() s.Length { return s.Px(sit.foot()) })).
+			OnScroll(sit.scroll).OnPinch(sit.pinch).
+			OnPointerMove(func(x, y float32) {
+				if p := (ui.Point{X: x, Y: y}); p != sit.pointer { // the window tells it again as what is under it changes
+					sit.pointer = p
+					sit.poke(true)
+				}
+			})
+		sit.floor = floor
+		floor.Children(func() {
+			// The stage, which a click beside the file falls through to.
+			ui.Box().Style(fill).OnClick(sit.blank)
+			pager := ui.Box().PassThrough(true).Style(fill, ui.LivePose(func() s.Transform {
+				return s.Transform{X: -sit.pos.Get() * sit.stride()}
+			}), ui.LiveOpacity(func() float32 {
+				if sit.growing.Get() {
+					return 1
+				}
+				return sit.light.Get()
+			}))
+			pager.Children(func() {
+				ui.For(sit.around, func(i int) int { return i }, func(i int) { sit.page(i) })
+			})
+			sit.pageNote()
+			sit.infoPanel()
 		})
-		sit.controls(look)
-		sit.pageNote()
 		sit.overview(look)
-		sit.infoPanel()
 	})
 	sit.watchDisk()
 	ui.AfterFrame(sit.soon)
+}
+
+// foot is how far the stage ends above the bottom of the page: the strip's
+// height, while it shows.
+func (sit *sitting) foot() float32 {
+	if sit.strip.Get() {
+		return theme.GalleryStrip
+	}
+	return 0
+}
+
+// area is how large the stage is: the page, but for the head above it and
+// the strip under it.
+func (sit *sitting) area() ui.Size {
+	size := sit.v.size.Get()
+	return ui.Size{Width: max(size.Width, 1), Height: max(size.Height-theme.BarHeight-sit.foot(), 1)}
+}
+
+// origin is where the stage's top left is in the window.
+func (sit *sitting) origin() ui.Point {
+	at := sit.v.box.Bounds()
+	return ui.Point{X: at.X, Y: at.Y + theme.BarHeight}
 }
 
 // around are the files laid out on the stage: those near the one that shows.
@@ -103,15 +134,13 @@ func (sit *sitting) around() []int {
 	return out
 }
 
-// frame is the room a file shows in, in its page: all but a margin, the bar
-// above and the strip below, which stay out of it as they come and go.
+// frame is the room a file shows in, in its page: all of the stage but a
+// margin.
 func (sit *sitting) frame() ui.Rect {
-	size := sit.c.Size().Get()
-	return ui.Rect{X: theme.StageMargin, Y: theme.BarHeight, W: size.Width - 2*theme.StageMargin, H: size.Height - theme.BarHeight - stripRoom}
+	size := sit.area()
+	m := theme.StageMargin
+	return ui.Rect{X: m, Y: m, W: size.Width - 2*m, H: size.Height - 2*m}
 }
-
-// stripRoom is how high the strip and the margin around it are.
-const stripRoom = theme.StripCell*theme.StripGrow + 2*theme.MD
 
 // box is where the file i shows in its page: as large as the frame, for a
 // file in a view of the system's, and as large as it is at most, for a
@@ -202,7 +231,7 @@ func (sit *sitting) page(i int) {
 	// The page's cell, which a picture zoomed in stays within as it turns.
 	cell := ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Overflow(s.Clip),
 		s.Left(func() s.Length { return s.Px(float32(i) * sit.stride()) }),
-		s.Width(func() s.Length { return s.Px(sit.c.Size().Get().Width) }), s.Height(func() s.Length { return s.Px(sit.c.Size().Get().Height) }))
+		s.Width(func() s.Length { return s.Px(sit.area().Width) }), s.Height(func() s.Length { return s.Px(sit.area().Height) }))
 	cell.Children(func() {
 		content := ui.Box().Style(s.Position(s.Absolute),
 			s.Left(func() s.Length { return s.Px(at().X) }), s.Top(func() s.Length { return s.Px(at().Y) }),
@@ -258,10 +287,12 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {
-				ui.NativeView(w.live).Style(fill).FocusRing(false)
+				// A click on it is its element's alone: the element takes
+				// the press, and what is around it hears nothing of it.
+				ui.NativeView(w.live).Style(fill).FocusRing(false).OnClick(func() { sit.clicked(i) })
 				switch {
 				case l.kind.Plain:
-					paper, _, _ := sit.papers(l)
+					paper, _ := sit.papers(l)
 					ui.Box().AccessHidden(true).PassThrough(true).Style(over, s.Background(paper), ui.LiveOpacity(l.cover))
 				case w.still != nil:
 					sit.stillOf(l, w.still, s.Radius(radius), ui.LiveOpacity(l.cover))
@@ -295,29 +326,49 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 	})
 }
 
-// sheet lays what shows a file on its white sheet, edged and lifted, when
-// the kind has one.
-func (sit *sitting) sheet(l *leaf, fn func()) {
-	paper, edge, ok := sit.papers(l)
-	if !ok {
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(fn)
+// clicked is a click on a file in a view of the system's: a video plays or
+// pauses, as in a player.
+func (sit *sitting) clicked(i int) {
+	p := sit.film(i)
+	if p == nil {
 		return
 	}
-	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.BorderWidth(theme.Hairline), s.BorderColor(edge), s.Shadow(theme.PaperLift), s.Overflow(s.Clip)).
+	if p.Playing() {
+		p.Pause()
+	} else {
+		p.Play()
+	}
+	sit.poke(true)
+}
+
+// sheet lays what shows a file on its sheet, lifted a little off the stage,
+// when the kind has one. In light mode a faint edge keeps white paper apart
+// from the white stage. A picture on the stage itself gets the same edge.
+func (sit *sitting) sheet(l *leaf, fn func()) {
+	paper, ok := sit.papers(l)
+	if !ok {
+		edge := s.Of()
+		if l.kind.Live == nil && l.kind.Read == nil { // a picture: its still is all of it
+			edge = s.Of(s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Radius(theme.PictureEdge))
+		}
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), edge).Children(fn)
+		return
+	}
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.Shadow(theme.PaperLift), s.Overflow(s.Clip), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge)).
 		Children(fn)
 }
 
-// papers is the sheet a file lies on and its edge, nil for one on the
-// stage itself (not ok): a picture, what plays, a document of pages, which
-// lie on the stage apart.
-func (sit *sitting) papers(l *leaf) (paper, edge s.Color, ok bool) {
+// papers is the sheet a file lies on, none for one on the stage itself (not
+// ok): a picture, what plays, a web page, a document of pages, which lie on
+// the stage apart.
+func (sit *sitting) papers(l *leaf) (paper s.Color, ok bool) {
 	switch {
 	case l.kind.Sheet:
-		return theme.Leaf, theme.LeafEdge, true
+		return theme.Leaf, true
 	case l.kind.Paper && l.size.Peek().Pages <= 1: // shows lays it out again as it is measured
-		return theme.Paper, theme.PaperEdge, true
+		return theme.Paper, true
 	}
-	return paper, edge, false
+	return paper, false
 }
 
 // stillOf is the still of a file in its box: all of it, or for a file that
@@ -328,13 +379,7 @@ func (sit *sitting) stillOf(l *leaf, still *ui.Bitmap, look ...s.Attr) {
 	fit := ui.Contain
 	if l.kind.Place != nil {
 		w, h := ui.ImageSize(still)
-		tall := func() s.Length {
-			wide := sit.box(l).W
-			if _, _, ok := sit.papers(l); ok {
-				wide -= theme.Hairline + theme.Hairline // within the paper's edge, as the view is
-			}
-			return s.Px(wide * h / w)
-		}
+		tall := func() s.Length { return s.Px(sit.box(l).W * h / w) }
 		place, fit = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(tall)), ui.FillBox
 	}
 	ui.Image(still).Fit(fit).AccessHidden(true).PassThrough(true).Style(append([]s.Attr{place}, look...)...)
@@ -398,7 +443,7 @@ func (sit *sitting) fits(i int) bool {
 		return false
 	}
 	from, ok := sit.from(i)
-	size := sit.c.Size().Peek()
+	size := ui.Untrack(sit.area)
 	to := ui.Untrack(func() ui.Rect { return sit.box(l) })
 	if !ok || from.W <= 0 || from.H <= 0 || to.H <= 0 || from.X+from.W <= 0 || from.Y+from.H <= 0 || from.X >= size.Width || from.Y >= size.Height {
 		return false
@@ -419,17 +464,6 @@ func (sit *sitting) blank() {
 		return
 	}
 	sit.poke(true)
-}
-
-// edge is the edge of the stage x is near, 0 for none.
-func (sit *sitting) edge(x float32) int {
-	switch w := sit.c.Size().Peek().Width; {
-	case x < theme.ArrowReach:
-		return -1
-	case x > w-theme.ArrowReach:
-		return 1
-	}
-	return 0
 }
 
 func (sit *sitting) open(i int) {

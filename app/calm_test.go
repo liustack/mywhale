@@ -101,7 +101,7 @@ func budget(t *testing.T, flags []kit.Flag, side float32, due int) (left, rest i
 	return left, rest
 }
 
-// 「等你处理」里同时有两张会删东西的审批，两颗「批准」都是红字，一颗都不能因为别处红过了就画成平常的。
+// 「待处理」里同时有两张会删东西的审批，两颗「批准」都是红字，一颗都不能因为别处红过了就画成平常的。
 func TestEveryDeletionIsRed(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	d := open(t, setup{w: theme.WindowWidth, h: high, still: true, world: world})

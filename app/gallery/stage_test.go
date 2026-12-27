@@ -35,8 +35,24 @@ type room struct {
 	books  []*book       // the PDFs' views made
 	webbed []string      // the web pages the app was asked to open
 	whole  bool          // the file being written is whole
-	asked  []int         // the pixels the photos' stills were asked for
+	asked  []int         // the pixels the photos' stills were asked for, the strip's too
 	wait   chan struct{} // closed as the photos' stills may come
+	// measuring is closed as the photos may be measured.
+	measuring chan struct{}
+}
+
+// pageAsks are the pixels the photos' stills were asked for by their pages,
+// the strip's thumbnails aside.
+func (r *room) pageAsks() []int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []int
+	for _, px := range r.asked {
+		if px != int(theme.GridCell*2) {
+			out = append(out, px)
+		}
+	}
+	return out
 }
 
 type standIn struct {
@@ -102,6 +118,15 @@ func picture(string, int) (image.Image, error) {
 	return img, nil
 }
 
+// icon is a file's icon as the system would give it: grey.
+func icon(_ string, px int) (image.Image, error) {
+	img := image.NewRGBA(image.Rect(0, 0, px, px))
+	for i := range img.Pix {
+		img.Pix[i] = 0x80
+	}
+	return img, nil
+}
+
 // measure is the picture's: 600 by 400 pixels at 144 dots an inch.
 func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
 
@@ -116,6 +141,12 @@ func (r *room) kind(path string) Kind {
 		// what it was asked for; the gif has pixels one sees through.
 		clear := filepath.Ext(path) == ".gif"
 		return Kind{Name: "picture", Measure: func(string) (Measure, error) {
+			r.mu.Lock()
+			measuring := r.measuring
+			r.mu.Unlock()
+			if measuring != nil {
+				<-measuring
+			}
 			return Measure{W: 1600, H: 1200, Pixels: 3200, Clear: clear}, nil
 		}, Still: func(_ string, px int) (image.Image, error) {
 			r.mu.Lock()
@@ -178,7 +209,7 @@ func (r *room) kind(path string) Kind {
 	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3", ".html":
 		return System(path)
 	case ".bad":
-		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
+		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }, Icon: icon}
 	}
 	return Kind{Name: "document", Still: picture, Paper: true, Live: func(s.Color) Live {
 		f := &standIn{r: r}
@@ -255,6 +286,17 @@ func (r *room) show(paths []string, at int, from func(int) (ui.Rect, bool)) *sit
 	r.do(func() { r.v.Show(paths, at, from) })
 	r.settle()
 	return r.v.now.Peek()
+}
+
+// on is where the point p of the stage is in the window.
+func (r *room) on(p ui.Point) ui.Point {
+	o := r.v.now.Peek().origin()
+	return ui.Point{X: p.X + o.X, Y: p.Y + o.Y}
+}
+
+// beside is a point of the stage beside the file, at its left.
+func (r *room) beside() ui.Point {
+	return r.on(ui.Point{X: 4, Y: ui.Untrack(r.v.now.Peek().area).Height / 2})
 }
 
 func (r *room) at() int {
@@ -446,24 +488,19 @@ func TestTheControlsHideThemselves(t *testing.T) {
 	if sit.shown.Peek() != 1 {
 		t.Errorf("the pointer moved, the controls are at %v", sit.shown.Peek())
 	}
-	r.MoveTo(ui.Point{X: width / 2, Y: theme.BarHeight / 2})
-	r.Advance(3 * theme.ControlsRest)
-	if sit.shown.Peek() != 1 {
-		t.Errorf("the pointer on the bar, the controls went to %v", sit.shown.Peek())
-	}
-	r.MoveTo(ui.Point{X: 4, Y: height / 2})
+	r.MoveTo(r.beside())
 	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
 	if sit.shown.Peek() != 0 {
-		t.Errorf("off the bar, the controls stay at %v", sit.shown.Peek())
+		t.Errorf("the pointer at rest again, the controls stay at %v", sit.shown.Peek())
 	}
 	// A click beside the file, the pointer still, has them back, and
 	// another takes them away.
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(theme.ControlsIn + 100*time.Millisecond)
 	if sit.shown.Peek() != 1 || !r.v.Showing() {
 		t.Errorf("a click beside the file: the controls at %v, open %v", sit.shown.Peek(), r.v.Showing())
 	}
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(theme.ControlsOut + 100*time.Millisecond)
 	if sit.shown.Peek() != 0 {
 		t.Errorf("another click beside it: the controls at %v", sit.shown.Peek())
@@ -641,7 +678,7 @@ func TestOpenedOutOfSight(t *testing.T) {
 func TestTheTrials(t *testing.T) {
 	r := enter(t, Trial{BlankCloses: true})
 	r.show(five(t), 0, nil)
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(time.Second)
 	if r.v.now.Peek() != nil {
 		t.Error("a click beside the file did not close it")
@@ -667,6 +704,28 @@ func TestTheTrials(t *testing.T) {
 		r.Advance(time.Second)
 		if want := map[bool]int{false: 0, true: 1}[turns]; r.at() != want {
 			t.Errorf("with the wheel turning %v, a notch went to %d", turns, r.at())
+		}
+	}
+}
+
+// Every square of the strip shows something of its file: a picture of it
+// where there is one, and the system's icon of it where there is none, as
+// for Markdown, or where none could be made.
+func TestTheStripShowsEveryFile(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "甲.png", "笔记.md", "坏.bad")
+	sit := r.show(paths, 0, nil)
+	r.until("a square for each", func() bool {
+		for i := range paths {
+			if sit.thumbOf(i).Peek().pic == nil {
+				return false
+			}
+		}
+		return true
+	})
+	for i, want := range []bool{false, true, true} {
+		if got := sit.thumbOf(i).Peek().icon; got != want {
+			t.Errorf("%s: the square shows an icon %v, want %v", filepath.Base(paths[i]), got, want)
 		}
 	}
 }

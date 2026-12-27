@@ -108,7 +108,7 @@ func TestTaskFromStartToEnd(t *testing.T) {
 		}
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].In != k.ID || items[0].Entry != got.Card || !reflect.DeepEqual(*items[0].Request, got.Requests[0]) {
-			t.Errorf("等你处理的是 %+v", items)
+			t.Errorf("待处理的是 %+v", items)
 		}
 		r.must(r.sv.Desk.Approve(got.Requests[0].ID))
 		if got := b.one(); got.Phase != tasks.Running || len(got.Requests) != 0 {
@@ -660,7 +660,7 @@ func TestNothingNewWithoutYou(t *testing.T) {
 		r.send(id, "整理")
 		items := r.sv.Pending.Items()
 		if len(items) != 2 || len(r.sv.Folders.Folders()) != 0 || len(r.sv.Whales.Whales()) != 1 {
-			t.Fatalf("你还没点头，等你处理的是 %+v", items)
+			t.Fatalf("你还没点头，待处理的是 %+v", items)
 		}
 		for _, it := range items {
 			r.must(r.sv.Desk.Approve(it.Request.ID))

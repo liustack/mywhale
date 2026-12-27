@@ -155,7 +155,6 @@ func newPDF(ground s.Color) Live {
 	v := framed("PDFView", rect{size: size{400, 300}})
 	v.Send(sel("setDisplayMode:"), 1) // kPDFDisplaySinglePageContinuous
 	v.Send(sel("setAutoScales:"), true)
-	v.Send(sel("enablePageShadows:"), false) // the stage lifts one page, and pages lie flat on it
 	v.Send(sel("setBackgroundColor:"), nscolor(ground))
 	light(v)
 	return &paperView{view: v}
@@ -172,6 +171,9 @@ func (p *paperView) Show(path string) error {
 	// below each, as column laid them.
 	pages := objc.Send[int](doc, sel("pageCount")) > 1
 	p.view.Send(sel("setDisplaysPageBreaks:"), pages)
+	// The stage lifts one page on its sheet. Pages each have the light
+	// shadow of paper from PDFKit, on the ground between them.
+	p.view.Send(sel("enablePageShadows:"), pages)
 	if pages {
 		p.view.Send(sel("setPageBreakMargins:"), edges{B: float64(theme.PageGap)})
 	}
@@ -190,6 +192,7 @@ func (p *paperView) Clear() {
 }
 
 func (p *paperView) Close() {
+	parted(p)
 	p.Clear()
 	p.view.Send(sel("release"))
 	p.view = 0
@@ -359,10 +362,10 @@ func (sit *sitting) paged() {
 	})
 }
 
-// pageNote is which page shows, of how many, above the strip, as the pages
-// scroll.
+// pageNote is which page shows, of how many, at the foot of the stage, as
+// the pages scroll.
 func (sit *sitting) pageNote() {
-	ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(stripRoom), s.Justify(s.Center), s.Align(s.Center),
+	ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(theme.MD), s.Justify(s.Center), s.Align(s.Center),
 		ui.LiveOpacity(sit.pageShown.Get)).Children(func() {
 		ui.Text(func() string { n := sit.pageAt.Get(); return locales.GalleryPage(n[0], n[1]) }).
 			Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusRound), s.Background(theme.Raised), s.Shadow(theme.Float))

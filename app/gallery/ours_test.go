@@ -241,3 +241,36 @@ func TestTheStageWaitsForTheVideo(t *testing.T) {
 		t.Errorf("with the still there, the stage heads for %v", got)
 	}
 }
+
+// A video waits, paused, with the bar it plays on in sight: the controls do
+// not go while it is paused, and go once it plays. A click on its picture
+// plays it, and another pauses it, as in a player.
+func TestAPausedVideoKeepsItsBar(t *testing.T) {
+	r := enter(t, Trial{})
+	sit := r.show(written(t, "片.mov", "图.png"), 0, nil)
+	tp := r.tapes[0]
+	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
+	if got := sit.shown.Target(); got != 1 {
+		t.Errorf("paused, the video's bar heads for %v, want to stay", got)
+	}
+	l := sit.pages[0]
+	b := ui.Untrack(func() ui.Rect { return sit.box(l) })
+	middle := ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2}
+	r.ClickAt(middle)
+	r.Advance(time.Second)
+	if !tp.on {
+		t.Fatal("a click on the video did not play it")
+	}
+	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
+	if got := sit.shown.Target(); got != 0 {
+		t.Errorf("playing, the controls head for %v, want to go", got)
+	}
+	r.ClickAt(middle)
+	r.Advance(time.Second)
+	if tp.on {
+		t.Error("a click on the playing video did not pause it")
+	}
+	if r.at() != 0 {
+		t.Errorf("the clicks went to file %d", r.at())
+	}
+}

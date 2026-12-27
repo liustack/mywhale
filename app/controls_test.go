@@ -55,8 +55,7 @@ func controls() []control {
 		{name: "Large.Delete", off: true, draw: button(func() ui.Element { return kit.Large{}.Delete("删掉", "控件", do) })},
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
-		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("slider.horizontal.2.square", "右栏", do) })},
-		{name: "FullToolButton", draw: button(func() ui.Element { return kit.FullToolButton("sidebar.left", "左栏", do) })},
+		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("info.circle", "右栏", do) })},
 		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
@@ -86,7 +85,7 @@ func controls() []control {
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
 		{name: "EntryButton", draw: button(func() ui.Element {
-			return kit.EntryButton(theme.Row, "一行", do, func() { kit.Icon(kit.Task, theme.IconBar, theme.Secondary) }, words("卡片里的一行"))
+			return kit.EntryButton(theme.Row, "一行", do, func() { kit.Icon(kit.Task, theme.IconRow, theme.Secondary) }, words("卡片里的一行"))
 		})},
 		{name: "EntryCheck", picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
 			return kit.EntryCheck(theme.Row, "勾一行", on, do, words("能勾的一行"))
@@ -117,16 +116,24 @@ func controls() []control {
 		{name: "Refused", inert: true, draw: button(func() ui.Element { return kit.Refused(ui.NewSignal("要填一个大于 0 的数")) })},
 		{name: "Busy", inert: true, draw: button(func() ui.Element { return kit.Busy(theme.Spinner) })},
 		{name: "Marked", inert: true, draw: still(func() { kit.Marked(func() kit.Mark { return kit.Mark{Text: "正在试", Busy: true} }) })},
-		{name: "Tick", inert: true, draw: button(func() ui.Element { return kit.Tick(theme.IconBar, theme.Secondary, false) })},
+		{name: "Tick", inert: true, draw: button(func() ui.Element { return kit.Tick(theme.IconRow, theme.Secondary, false) })},
 		{name: "Meter", inert: true, draw: button(func() ui.Element { return kit.Meter(func() float64 { return 0.6 }) })},
 		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Inset", inert: true, high: 2 * cellH, draw: button(func() ui.Element {
+			return kit.Card(func() {
+				kit.Inset(func() {
+					kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)) }, func() { ui.Text("make check").Style(theme.Code) }).Style(kit.Inside)
+				})
+			})
+		})},
+		{name: "Offer", draw: button(func() ui.Element { return kit.Offer("能先说的一句", do) })},
 		{name: "Tile", high: 2 * cellH, draw: button(func() ui.Element {
 			return kit.Tile(func() {
 				ui.Row().Style(s.Padding(theme.SM, 0, 0, 0), s.Justify(s.Center)).Children(func() { kit.PlayMark(theme.LookRow) })
-				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconBar, theme.Secondary) }, words("一段视频"))
+				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconRow, theme.Secondary) }, words("一段视频"))
 			}).Label("一段视频").Style(s.Width(s.Fill))
 		})},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},
@@ -147,7 +154,7 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
-	"IconMenu": "就是 IconButton，按下去弹出系统菜单",
+	"IconMenu": "就是 IconButton，按下去弹出系统菜单", "PageHead": "占满一整条工具栏，在画廊和网页查看页的样图里",
 }
 
 // states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。

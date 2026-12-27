@@ -754,7 +754,7 @@ func (d desk) Answer(id int64, picked []int, text string) error {
 	return cmp.Or(err, refused)
 }
 
-// 等你处理。
+// 待处理。
 
 type tray struct{ w *World }
 

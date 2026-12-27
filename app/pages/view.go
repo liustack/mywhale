@@ -9,8 +9,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// View draws the page that is open over the whole of the box around it, whose top
-// lies under the toolbar.
+// View draws the page that is open over the whole of the box around it, the
+// toolbar's row included: the page's head is all of that row.
 func (v *Viewer) View() {
 	v.c = ui.Current()
 	ui.OnCleanup(v.Drop)
@@ -30,8 +30,7 @@ func (v *Viewer) View() {
 func (v *Viewer) draw(it *visit, room ui.Element) {
 	size := room.Size()
 	whole := func() ui.Rect {
-		top := theme.BarHeight + bar()
-		return ui.Rect{Y: top, W: size.Get().Width, H: max(size.Get().Height-top, 1)}
+		return ui.Rect{Y: theme.BarHeight, W: size.Get().Width, H: max(size.Get().Height-theme.BarHeight, 1)}
 	}
 	// from is the picture on the card, if it is in sight now.
 	from := ui.NewSignal(ui.Rect{}).OwnedWrite()
@@ -131,7 +130,7 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 				})
 			})
 		})
-		v.strip(it).Style(ui.LiveOpacity(grown))
+		v.head(it).Style(ui.LiveOpacity(grown))
 	})
 	layer.Focus(ui.FocusOptions{PreventScroll: true, NoRing: true})
 }
@@ -146,28 +145,27 @@ func between(a, b ui.Rect, t float32) ui.Rect {
 
 func reach(t float32) float32 { return min(max(t, 0), 1) }
 
-// strip is the bar: back, the name, what the page is about just now, and what else
-// can be done.
-func (v *Viewer) strip(it *visit) ui.Element {
-	back := locales.CommonBack()
-	row := ui.Row().Role(ui.RoleToolbar).Label(it.Name).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(bar),
-		s.Padding(0, theme.SM), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(0, 0, theme.Line, 0), s.BorderColor(theme.Separator), kit.Recede())
-	return row.Children(func() {
-		kit.IconButton("chevron.left", back, func() { v.Leave() }).Tooltip(back + " " + ui.ShortcutText(0, ui.KeyEscape))
-		ui.Text(it.Name).Style(theme.Headline, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle().Role(ui.RoleHeading)
-		v.speaks(it)
-		ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })
-		kit.IconMenu("ellipsis", locales.CommonMore(), func(m *ui.Menu) {
+// head is the top of the page, all of the toolbar's row: back, the name,
+// what the page is about just now, and what else can be done, a button each.
+func (v *Viewer) head(it *visit) ui.Element {
+	lead := v.Lead
+	if lead == nil {
+		lead = func() float32 { return theme.SM }
+	}
+	return kit.PageHead(kit.PageTop{Lead: lead, Name: func() string { return it.Name }, Back: func() { v.Leave() },
+		Says: func() {
+			v.speaks(it)
+			ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })
+		},
+		Tools: func() {
+			kit.ToolButton("arrow.clockwise", locales.FilesReload(), func() { v.reload(it) })
 			if v.Peek.Browse != nil {
-				m.Item(locales.FilesBrowse()).Icon(kit.MenuIcon("safari")).OnClick(func() { v.browse(it.Local()) })
+				kit.ToolButton("safari", locales.FilesBrowse(), func() { v.browse(it.Local()) })
 			}
 			if v.Peek.Reveal != nil {
-				m.Item(locales.FilesReveal()).Icon(kit.MenuIcon("folder")).OnClick(func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
+				kit.ToolButton("folder", locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
 			}
-			m.Separator()
-			m.Item(locales.FilesReload()).Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { v.reload(it) })
-		})
-	})
+		}})
 }
 
 // speaks is one line about the page and the one thing to do about it. What is
@@ -203,7 +201,7 @@ func (v *Viewer) speaker(it *visit) {
 		if muted {
 			icon, label = "speaker.slash", locales.FilesSound()
 		}
-		kit.IconButton(icon, label, func() {
+		kit.ToolButton(icon, label, func() {
 			it.muted.Set(!muted)
 			if it.run != nil {
 				it.run.Mute(!muted)

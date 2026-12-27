@@ -12,7 +12,7 @@ import (
 
 // 窗口停在哪，除了鲸鱼的号还有这几处。它们都不是正数，鲸鱼的号总是正数。
 const (
-	inbox  int64 = 0  // 等你处理
+	inbox  int64 = 0  // 待处理
 	fresh  int64 = -1 // 空白页：发出第一句，才有一头鲸鱼
 	nobody int64 = -2 // 头一次打开，引擎还没把小鲸建好
 )
@@ -77,12 +77,9 @@ func examples(t *chat.Thread, says []string) {
 		return
 	}
 	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), s.Margin(theme.LG, 0, 0, 0)).Role(ui.RoleGroup).Label(locales.HelloSuggestions()).Children(func() {
-		kit.Panel(func() {
-			for i, say := range says {
-				if i > 0 {
-					kit.Rule(theme.MD)
-				}
-				kit.Line(say, theme.Row, func() { t.Fill(say) }, func() { ui.Text(say).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+			for _, say := range says {
+				kit.Offer(say, func() { t.Fill(say) })
 			}
 		})
 	})

@@ -17,9 +17,9 @@ import (
 var (
 	ours   = []string{kit.Whale}
 	system = map[string][]string{
-		"按钮": {"plus", "sidebar.left", "magnifyingglass", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "chevron.up.chevron.down", "xmark", "arrow.down.circle.fill"},
+		"按钮": {"plus", "sidebar.left", "magnifyingglass", "square.and.pencil", "arrow.up", "arrow.down", "stop.fill", "chevron.up", "chevron.down", "chevron.right", "chevron.up.chevron.down", "xmark", "arrow.down.circle.fill"},
 		"概念": {kit.Inbox, kit.Task, kit.Memory, kit.HandOut, kit.HandIn, kit.Routine, kit.Reminder, kit.Artifact, kit.Skill, kit.Plug, kit.Goal, "gearshape", "folder", "terminal", "link", "pencil.line", "questionmark.bubble", "eye.slash", "paperclip", "curlybraces", "ellipsis"},
-		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "slider.horizontal.2.square", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document", "arrow.clockwise", "minus.circle"},
+		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "info.circle", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document", "arrow.clockwise", "minus.circle"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
 		"结果": {"checkmark", "exclamationmark.circle", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "arrow.forward.circle.fill", "info.circle.fill", "wifi.slash", "pin.fill", "clock"},
 		"标记": {"exclamationmark.circle.fill", "checkmark.seal.fill", "hourglass", "hourglass.circle.fill", "questionmark.bubble.fill", "pencil.circle.fill", "apple.terminal.circle.fill", "eye.slash.circle.fill", "plus.circle.fill", "book.closed.circle.fill"},
@@ -61,7 +61,7 @@ func TestIconSheet(t *testing.T) {
 						for _, row := range []struct {
 							grade theme.Icon
 							ink   s.Color
-						}{{theme.IconHero, theme.Secondary}, {theme.IconBar, theme.Label}, {theme.IconBar, theme.Waiting}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
+						}{{theme.IconHero, theme.Secondary}, {theme.IconRow, theme.Label}, {theme.IconRow, theme.Waiting}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
 							ui.Row().Style(s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 								for _, n := range g.names {
 									ui.Box().Style(s.Width(theme.Composer), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(n, row.grade, row.ink) })

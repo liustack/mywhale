@@ -180,7 +180,7 @@ func (b *Cupboard) open(id int64) {
 
 // attached 是随带的一个文件，drop 不是 nil 就能去掉。
 func attached(f File, drop func()) {
-	kit.Entry(theme.Row, func() { kit.Icon("doc", theme.IconBar, theme.Label) }, func() {
+	kit.Entry(theme.Row, func() { kit.Icon("doc", theme.IconRow, theme.Label) }, func() {
 		ui.Text(f.Path).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		ui.Text(kit.Bytes(int64(len(f.Content)))).Style(theme.Note, theme.Figures, s.Shrink(0))
 		if drop != nil {

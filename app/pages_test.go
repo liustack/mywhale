@@ -19,6 +19,7 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/pages"
+	"github.com/liustack/mywhale/theme"
 )
 
 // runs is a page that is made to say things.
@@ -170,6 +171,48 @@ func TestPageOpensAndGoesBack(t *testing.T) {
 		t.Error("Space does not open the page again")
 	}
 	v.tidy(t)
+}
+
+// The page's head is all of the toolbar's row, as a pane pushed in System
+// Settings has it: back and the name, and a button for each thing to do with
+// it. The capsule and the inspector's toggle make way, and come back as it
+// goes. The page itself starts right under that row.
+func TestPageOwnsTheToolbar(t *testing.T) {
+	v := atLantern(t, setup{}, nil)
+	capsule := func() bool {
+		for _, a := range v.AccessAll() {
+			if a.Role == ui.RoleHeading && a.Bounds.Y < theme.BarHeight && a.UnclippedBounds.H == theme.Capsule {
+				return true
+			}
+		}
+		return false
+	}
+	toggle := func() bool { _, ok := v.AccessNamed("收起右栏"); return ok }
+	if !capsule() || !toggle() {
+		t.Fatalf("before the page, capsule %v, toggle %v", capsule(), toggle())
+	}
+	v.press1(t)
+	web := v.draws(t)
+	back, _ := v.AccessNamed("返回")
+	if back.Bounds.Y >= theme.BarHeight || back.Bounds.Y+back.Bounds.H > theme.BarHeight {
+		t.Errorf("back is at %v, not on the toolbar's row", back.Bounds)
+	}
+	for _, name := range []string{"重新载入", "用浏览器打开"} {
+		if a, ok := v.AccessNamed(name); !ok || a.Role != ui.RoleButton || a.Bounds.Y >= theme.BarHeight {
+			t.Errorf("%s is %+v, want a button on the toolbar's row", name, a)
+		}
+	}
+	if capsule() || toggle() {
+		t.Errorf("on the page, capsule %v, toggle %v", capsule(), toggle())
+	}
+	if v.WebViewAt(ui.Point{X: 620, Y: theme.BarHeight + 2}) != ui.NativeWebView(web) {
+		t.Error("the page does not start right under the toolbar")
+	}
+	v.Key(0, ui.KeyEscape)
+	v.Advance(settle)
+	if !capsule() || !toggle() {
+		t.Errorf("after the page, capsule %v, toggle %v", capsule(), toggle())
+	}
 }
 
 // Escape on the way in turns the page round where it is.

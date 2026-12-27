@@ -26,7 +26,7 @@ func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 	bare.Advance(time.Second)
 	none := world()
 	none.Bare()
-	flush := theme.MD + theme.IconBar.Size + theme.SM
+	flush := theme.MD + theme.IconRow.Size + theme.SM
 	for _, c := range []struct {
 		d    *desk
 		name string

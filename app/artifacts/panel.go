@@ -40,7 +40,7 @@ func (l List) Panel(fs *ui.Signal[[]File], all func()) {
 
 // name 是图标和名字，不在了的变淡。
 func (l List) name(p *files.Spot) {
-	ui.Box().Style(s.Width(theme.IconTool.Size), s.Align(s.Center), s.Shrink(0)).Children(func() { p.Icon(l.Icon(p.Name)) })
+	ui.Box().Style(s.Width(theme.IconFile.Size), s.Align(s.Center), s.Shrink(0)).Children(func() { p.Icon(l.Icon(p.Name)) })
 	p.Title().Style(s.Grow(1))
 }
 
@@ -129,7 +129,7 @@ func (l List) entry(x slot, all func() []files.File) {
 	a, b := corner(x.first), corner(x.last)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
 		if !x.first {
-			kit.Rule(theme.MD + theme.IconTool.Size + theme.SM)
+			kit.Rule(theme.MD + theme.IconFile.Size + theme.SM)
 		}
 		p := l.Peek.Spot(f.Look(l.Visit))
 		p.Handle(kit.Line("", theme.RowTall, nil, func() {
@@ -140,7 +140,7 @@ func (l List) entry(x slot, all func() []files.File) {
 						return locales.CommonGone()
 					}
 					return kit.When(f.At, l.Now()) + " · " + kit.Bytes(f.Size)
-				}).Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(0, 0, 0, theme.IconTool.Size+theme.SM))
+				}).Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(0, 0, 0, theme.IconFile.Size+theme.SM))
 			})
 		}), all)
 	})

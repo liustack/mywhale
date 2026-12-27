@@ -4,6 +4,9 @@ import (
 	"errors"
 	"image"
 
+	// Has a window host the views of the system's (ui.NativeView): in a
+	// program that does not link it they show nothing, and nothing says so.
+	"github.com/egoist/mygo/native"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -41,6 +44,10 @@ type Kind struct {
 	// Plain has the view come in over its bare paper: what it draws there
 	// is not where its still is. The still is the strip's alone.
 	Plain bool
+	// Icon is the system's icon of the file, px pixels on a side, away
+	// from the UI thread: the strip and the overview show it for a file
+	// with no still, or whose still could not be made. Nil for none.
+	Icon func(path string, px int) (image.Image, error)
 }
 
 // Live is a view of the system's that shows one file after another.
@@ -50,9 +57,18 @@ type Live interface {
 	Show(path string) error
 	// Clear lets go of the file, to show another later.
 	Clear()
-	// Close lets go of the view for good.
+	// Close lets go of the view for good, the window that showed it first
+	// (parted).
 	Close()
 }
+
+// parted has the window that showed a view of the system's let go of it, as
+// the view closes: the window holds every view it showed until it is told,
+// or closes itself.
+func parted(v Live) { parting(v) }
+
+// parting tells the windows a view closes: mygo's, but in tests.
+var parting = native.Detach
 
 // Measure is how large a file shows at its own size.
 type Measure struct {
