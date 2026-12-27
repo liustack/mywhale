@@ -110,7 +110,8 @@ func hit(q string, in ...string) bool {
 	return strings.Contains(strings.ToLower(strings.Join(in, "\n")), strings.ToLower(q))
 }
 
-// toTask 去一个后台任务在对话里的那张卡片。
+// toTask 去一个任务：对话停在它那一行，再推进来它自己的那一页。
 func (w *Window) toTask(t tasks.Task) {
 	w.show(t.Whale, cmp.Or(t.Card, w.threadOf(t.Whale).EntryOf(t.ID)))
+	w.openWork(t.ID)
 }

@@ -2443,22 +2443,6 @@ func (msgs Messages) LeafTaskEmpty() string {
 	return Catalog.Format(msgs.locale, "leafTaskEmpty", nil)
 }
 
-// LeafCloseTask says "Close Task"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseTask() string {
-	return Catalog.Say("leafCloseTask", nil)
-}
-
-// LeafCloseTask says "Close Task"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseTask() string {
-	return Catalog.Format(msgs.locale, "leafCloseTask", nil)
-}
-
 // LeafCloseRoutine says "Close Automation"
 // in the language the app shows.
 //
@@ -12715,22 +12699,6 @@ func (msgs Messages) TaskStopping() string {
 	return Catalog.Format(msgs.locale, "taskStopping", nil)
 }
 
-// TaskStop says "Stop Task"
-// in the language the app shows.
-//
-// Tooltip of the stop button.
-func TaskStop() string {
-	return Catalog.Say("taskStop", nil)
-}
-
-// TaskStop says "Stop Task"
-// in the language of msgs.
-//
-// Tooltip of the stop button.
-func (msgs Messages) TaskStop() string {
-	return Catalog.Format(msgs.locale, "taskStop", nil)
-}
-
 // TaskStopAgain says "Stop Again"
 // in the language the app shows.
 //
@@ -12825,42 +12793,6 @@ func TaskDidBefore() string {
 // Heading over the steps of a stopped task.
 func (msgs Messages) TaskDidBefore() string {
 	return Catalog.Format(msgs.locale, "taskDidBefore", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language the app shows.
-//
-// Row that opens the page of a task.
-func TaskSeeInside() string {
-	return Catalog.Say("taskSeeInside", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language of msgs.
-//
-// Row that opens the page of a task.
-func (msgs Messages) TaskSeeInside() string {
-	return Catalog.Format(msgs.locale, "taskSeeInside", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language the app shows.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func TaskSeeProgress() string {
-	return Catalog.Say("taskSeeProgress", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language of msgs.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func (msgs Messages) TaskSeeProgress() string {
-	return Catalog.Format(msgs.locale, "taskSeeProgress", nil)
 }
 
 // TaskNotResumed says "Couldn’t continue"
@@ -13499,6 +13431,76 @@ func TaskClaimedUnchecked(name string) string {
 // says it made did not check out.
 func (msgs Messages) TaskClaimedUnchecked(name string) string {
 	return Catalog.Format(msgs.locale, "taskClaimedUnchecked", map[string]any{"name": name})
+}
+
+// TaskBehind says "Waiting behind “{title}”"
+// in the language the app shows.
+//
+// Status of a task that waits for another task, named, to be done with the
+// same folder.
+func TaskBehind(title string) string {
+	return Catalog.Say("taskBehind", map[string]any{"title": title})
+}
+
+// TaskBehind says "Waiting behind “{title}”"
+// in the language of msgs.
+//
+// Status of a task that waits for another task, named, to be done with the
+// same folder.
+func (msgs Messages) TaskBehind(title string) string {
+	return Catalog.Format(msgs.locale, "taskBehind", map[string]any{"title": title})
+}
+
+// TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language the app shows.
+//
+// Added to the status of a task that is done: how many files its last round
+// changed in the folder.
+func TaskChanged(count int) string {
+	return Catalog.Say("taskChanged", map[string]any{"count": count})
+}
+
+// TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language of msgs.
+//
+// Added to the status of a task that is done: how many files its last round
+// changed in the folder.
+func (msgs Messages) TaskChanged(count int) string {
+	return Catalog.Format(msgs.locale, "taskChanged", map[string]any{"count": count})
+}
+
+// TaskInCopy says "Working in a copy, on branch {branch}"
+// in the language the app shows.
+//
+// Under the name of a task on its own page, when it works in a git copy of
+// the folder because another task was changing the folder.
+func TaskInCopy(branch string) string {
+	return Catalog.Say("taskInCopy", map[string]any{"branch": branch})
+}
+
+// TaskInCopy says "Working in a copy, on branch {branch}"
+// in the language of msgs.
+//
+// Under the name of a task on its own page, when it works in a git copy of
+// the folder because another task was changing the folder.
+func (msgs Messages) TaskInCopy(branch string) string {
+	return Catalog.Format(msgs.locale, "taskInCopy", map[string]any{"branch": branch})
+}
+
+// TaskHint says "Message this thread"
+// in the language the app shows.
+//
+// Placeholder of the input at the bottom of a task's own page.
+func TaskHint() string {
+	return Catalog.Say("taskHint", nil)
+}
+
+// TaskHint says "Message this thread"
+// in the language of msgs.
+//
+// Placeholder of the input at the bottom of a task's own page.
+func (msgs Messages) TaskHint() string {
+	return Catalog.Format(msgs.locale, "taskHint", nil)
 }
 
 // OutcomeChecked says "“{title}” is done and checked: {summary}"
@@ -20071,6 +20073,76 @@ func ErrorTaskOver() string {
 // Any action on a task.
 func (msgs Messages) ErrorTaskOver() string {
 	return Catalog.Format(msgs.locale, "errorTaskOver", nil)
+}
+
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task whose folder was moved or
+// deleted.
+func ErrorTaskFolderGone() string {
+	return Catalog.Say("errorTaskFolderGone", nil)
+}
+
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task whose folder was moved or
+// deleted.
+func (msgs Messages) ErrorTaskFolderGone() string {
+	return Catalog.Format(msgs.locale, "errorTaskFolderGone", nil)
+}
+
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task whose git copy of the folder
+// was deleted.
+func ErrorTaskCopyGone() string {
+	return Catalog.Say("errorTaskCopyGone", nil)
+}
+
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task whose git copy of the folder
+// was deleted.
+func (msgs Messages) ErrorTaskCopyGone() string {
+	return Catalog.Format(msgs.locale, "errorTaskCopyGone", nil)
+}
+
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task while the whale already runs as
+// many tasks as it can.
+func ErrorTooManyTasks() string {
+	return Catalog.Say("errorTooManyTasks", nil)
+}
+
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task while the whale already runs as
+// many tasks as it can.
+func (msgs Messages) ErrorTooManyTasks() string {
+	return Catalog.Format(msgs.locale, "errorTooManyTasks", nil)
+}
+
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
+// in the language the app shows.
+//
+// Shown when the user writes to a task in the moment it closes.
+func ErrorTaskEnding() string {
+	return Catalog.Say("errorTaskEnding", nil)
+}
+
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
+// in the language of msgs.
+//
+// Shown when the user writes to a task in the moment it closes.
+func (msgs Messages) ErrorTaskEnding() string {
+	return Catalog.Format(msgs.locale, "errorTaskEnding", nil)
 }
 
 // ErrorOverLimit says "It’s at the limit. Raise the limit, then continue."

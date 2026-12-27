@@ -432,7 +432,7 @@ func (b backend) WakeTask(ctx context.Context, c tools.Caller, x tools.TaskWake)
 	}); err != nil {
 		return tools.Task{}, err
 	}
-	err = w.call(ctx, func() error { return w.wakeFor(x.Brief, at.message, limits.Task) })
+	err = w.call(ctx, func() error { return w.wakeFor(x.Brief, at.message, limits.Task, 0) })
 	return toolTask(k, 0), err
 }
 
@@ -446,18 +446,14 @@ func (e *Engine) mayWake(k task.Task) error {
 	case k.Phase == task.Stopped:
 		return refuse("The user stopped task #%d. Start a new task if there is more to do.", k.ID)
 	}
-	if k.Copy != "" {
-		if _, err := realFolder(k.Copy); err != nil {
-			return refuse("The copy task #%d worked in, %s, is gone, so it cannot go on. Start a new task if there is more to do.", k.ID, k.Copy)
-		}
-		return nil
+	switch err := e.findable(k); {
+	case errors.Is(err, ErrTaskCopyGone):
+		return refuse("The copy task #%d worked in, %s, is gone, so it cannot go on. Start a new task if there is more to do.", k.ID, k.Copy)
+	case errors.Is(err, ErrTaskFolderGone):
+		return refuse("The folder of task #%d, %s, is gone. Ask the user where it went, and do not guess or look for it.", k.ID, k.WorkDir)
+	default:
+		return err
 	}
-	if k.WorkDir != e.taskDir(k) {
-		if _, err := realFolder(k.WorkDir); err != nil {
-			return refuse("The folder of task #%d, %s, is gone. Ask the user where it went, and do not guess or look for it.", k.ID, k.WorkDir)
-		}
-	}
-	return nil
 }
 
 // atWork counts the long tasks of a whale that are not over. It runs on the

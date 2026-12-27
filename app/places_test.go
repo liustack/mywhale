@@ -48,14 +48,16 @@ func TestJumpFindsEverything(t *testing.T) {
 		there  func(d *desk) bool
 	}{
 		{"en.md", "README.en.md", func(d *desk) bool { return filepath.Base(looked) == "README.en.md" }},
-		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool {
-			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("中断了：到上限了")
+		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool { // 推进来任务那一页
+			head, _ := d.workHead()
+			return head.Name == "把一年的构建日志按失败原因归类" && d.HasText("中断了：到上限了")
 		}},
 		{"跑一遍", "跑一遍构建", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("要它做的")
 		}},
-		{"看完 13", "看完 13 家", func(d *desk) bool { // 后台任务经过里的话
-			return strings.HasPrefix(d.title(t), "东京之行") && d.HasText("关上这段对话") && d.HasText("看完 13 家")
+		{"看完 13", "看完 13 家", func(d *desk) bool { // 任务经过里的话，推进来任务那一页
+			head, _ := d.workHead()
+			return head.Name == survey && d.HasText("看完 13 家")
 		}},
 		{"没有这个词", "", nil},
 		{"对账", "对账，", func(d *desk) bool { return item == 1003 }},

@@ -1195,11 +1195,15 @@ func (c *conversation) lastUserMessage(state whale.State) (whale.Message, error)
 	}
 }
 
-// Retry sends a message again that did not get through.
+// Retry sends a message again that did not get through. One said on a
+// task's page goes to that task.
 func (e *Engine) Retry(ctx context.Context, messageID int64) error {
 	m, err := e.whales.Message(ctx, messageID)
 	if err != nil {
 		return err
+	}
+	if m.CardID != 0 {
+		return e.retryTask(ctx, m)
 	}
 	c, err := e.conversation(m.WhaleID)
 	if err != nil {

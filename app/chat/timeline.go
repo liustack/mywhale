@@ -34,7 +34,7 @@ type Stage struct {
 	Visit func(id int64)
 	// Held 说你的话还没送到一头鲸鱼那里是在等什么，没在等就空着。绑定里读会跟着变。
 	Held func(id int64) string
-	// Look 打开一个后台任务里的对话，nil 就没有入口。
+	// Look 推进来一个任务自己的那一页，nil 就没有入口。
 	Look func(task int64)
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
@@ -186,27 +186,20 @@ func (v *Stage) dateline(l *line) {
 	})
 }
 
-// hands 是一张后台任务卡片要用到的。
-func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
-	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: v.Peek, Files: func() []files.File { return v.around(t) }}
-	if v.Keep != nil {
-		h.Keep = func(k tasks.Task) { v.Keep(t, l.id, k) }
-	}
-	return h
-}
-
 func (v *Stage) entry(t *Thread, l *line) {
 	switch l.kind {
 	case User:
 		v.yours(t, l)
 	case Whale:
 		v.theirs(t, l)
+	case Progress:
+		v.progress(t, l)
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Card(task.Get, v.hands(t, l), l.open, t.still)
+			tasks.Line(task.Get, v.Look)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
@@ -220,7 +213,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				l.fresh = false
 				switch l.kind {
 				case Tool:
-					v.activity(l, *e.Activity, t.still)
+					v.activity(t, l, *e.Activity)
 				case Approval:
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
@@ -391,7 +384,7 @@ func (v *Stage) theirs(t *Thread, l *line) {
 					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
 					return
 				}
-				kit.Busy(theme.SpinSmall)
+				ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
 				ui.Text(locales.ChatThinking).Style(theme.Body, s.TextColor(theme.Secondary))
 			})
 		}).Role(ui.RoleStatus)
@@ -402,6 +395,22 @@ func (v *Stage) theirs(t *Thread, l *line) {
 	})
 }
 
+// progress 是任务报的一句进度，和工具活动那一行一样灰。最近那句是活的，前面转着。
+func (v *Stage) progress(t *Thread, l *line) {
+	ui.DynamicOn(func() bool { return t.leading() == l }, func(live bool) {
+		row := ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MaxWidth(theme.Pt(theme.Prose)))
+		row.Children(func() {
+			if live {
+				kit.Busy(theme.SpinSmall)
+			}
+			ui.Text(l.text).Style(theme.Body, s.TextColor(theme.Secondary), s.MinWidth(0))
+		})
+		if live {
+			row.Role(ui.RoleStatus).Label(l.text.Get)
+		}
+	})
+}
+
 // aside 是对话里不装框的一行：左边和正文对齐，悬停才看得到能点的那一块。
 func aside(b ui.Element) ui.Element {
 	return b.Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
@@ -409,11 +418,11 @@ func aside(b ui.Element) ui.Element {
 }
 
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
-func (v *Stage) activity(l *line, a Activity, still func()) {
-	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }))
+func (v *Stage) activity(t *Thread, l *line, a Activity) {
+	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { t.still(); l.open.Set(!l.open.Peek()) }))
 	head.Children(func() {
 		if a.Running { // 做完了的前面什么都没有，没成的由那句话说
-			kit.Busy(theme.SpinSmall)
+			ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
 		}
 		ui.Text(summary(a)).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
 		kit.Chevron(l.open.Get)

@@ -780,10 +780,6 @@
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
   },
-  "leafCloseTask": "Close Task",
-  "@leafCloseTask": {
-    "description": "Tooltip of the close button."
-  },
   "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
@@ -4458,10 +4454,6 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Task",
-  "@taskStop": {
-    "description": "Tooltip of the stop button."
-  },
   "taskStopAgain": "Stop Again",
   "@taskStopAgain": {
     "description": "Tooltip of the stop button after stopping failed."
@@ -4490,14 +4482,6 @@
   "taskDidBefore": "Done before it stopped",
   "@taskDidBefore": {
     "description": "Heading over the steps of a stopped task."
-  },
-  "taskSeeInside": "See How It Went",
-  "@taskSeeInside": {
-    "description": "Row that opens the page of a task."
-  },
-  "taskSeeProgress": "See Progress",
-  "@taskSeeProgress": {
-    "description": "Row in the card of a background task that isn’t over. Opens what the whale has done so far. taskSeeInside is the same row once the task is over."
   },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {
@@ -4718,6 +4702,37 @@
         "type": "String"
       }
     }
+  },
+  "taskBehind": "Waiting behind “{title}”",
+  "@taskBehind": {
+    "description": "Status of a task that waits for another task, named, to be done with the same folder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@taskChanged": {
+    "description": "Added to the status of a task that is done: how many files its last round changed in the folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskInCopy": "Working in a copy, on branch {branch}",
+  "@taskInCopy": {
+    "description": "Under the name of a task on its own page, when it works in a git copy of the folder because another task was changing the folder.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "taskHint": "Message this thread",
+  "@taskHint": {
+    "description": "Placeholder of the input at the bottom of a task's own page."
   },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
@@ -7137,6 +7152,22 @@
   "errorTaskOver": "This task has already ended.",
   "@errorTaskOver": {
     "description": "Any action on a task."
+  },
+  "errorTaskFolderGone": "This thread’s folder is gone. Tell the whale in the chat where it went.",
+  "@errorTaskFolderGone": {
+    "description": "Shown when the user writes to a done task whose folder was moved or deleted."
+  },
+  "errorTaskCopyGone": "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
+  "@errorTaskCopyGone": {
+    "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
+  },
+  "errorTooManyTasks": "Too many threads are running. Try again when one is done.",
+  "@errorTooManyTasks": {
+    "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
+  },
+  "errorTaskEnding": "This thread is just finishing. Try again in a moment.",
+  "@errorTaskEnding": {
+    "description": "Shown when the user writes to a task in the moment it closes."
   },
   "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
   "@errorOverLimit": {

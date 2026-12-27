@@ -280,6 +280,10 @@ func (t *talk) project() []chat.Entry {
 				run = was // 载入工具是鲸鱼自己的准备，转发自己有一行，前后的动作照样连成一条
 				continue
 			}
+			if note := progress(m); note != "" { // 报的进度自己一行，前后的动作在它这里断开
+				e.Kind, e.Text = chat.Progress, note
+				break
+			}
 			run = true
 			if !was {
 				e.Kind, e.Activity = chat.Tool, &chat.Activity{}
@@ -318,6 +322,18 @@ func (t *talk) project() []chat.Entry {
 		out = append(out, e)
 	}
 	return out
+}
+
+// progress 是一步报进度报的那句话。别的事，没报成的，都是空的。
+func progress(m engine.Message) string {
+	if do, _ := verbOf(m.Tool.Tool); do != chat.DeedProgress || m.Tool.Failed || m.State == whale.StateStopped {
+		return ""
+	}
+	var a struct{ Note string }
+	if json.Unmarshal(m.Tool.Args, &a) != nil {
+		return "" // 还没写完的参数
+	}
+	return strings.TrimSpace(a.Note)
 }
 
 // refusal 是 dsh 把一步挡在鲸鱼自己的文件夹里时，写在结果里的话。鲸鱼照它说的，把同一步拿来问你。
