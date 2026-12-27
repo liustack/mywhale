@@ -238,6 +238,9 @@ type NewTask struct {
 	Folder     string // where to work, empty for the task's own
 	TokenLimit int64  // 0 for no limit of its own
 	MemoryID   int64  // the memory it is done for, 0 for none
+	// Parallel has it work in a git worktree of Folder when another task is
+	// changing Folder. Without it, and without git, it waits for that one.
+	Parallel bool
 }
 
 // Task is a long task.

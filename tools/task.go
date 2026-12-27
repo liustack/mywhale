@@ -19,14 +19,18 @@ func (s *Server) addTaskTools() {
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
 			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
-			"memory_id":   memoryArg(),
-			"task_id":     taskArg(),
+			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
+				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
+				"Otherwise, and in a folder without git, the task waits until the other is done."),
+			"memory_id": memoryArg(),
+			"task_id":   taskArg(),
 		}, "title", "brief"),
 		func(ctx context.Context, c Caller, a struct {
 			Title      string `json:"title"`
 			Brief      string `json:"brief"`
 			Folder     string `json:"folder"`
 			TokenLimit int64  `json:"token_limit"`
+			Parallel   bool   `json:"parallel"`
 			MemoryID   int64  `json:"memory_id"`
 			inTask
 		}) (string, error) {
@@ -36,10 +40,13 @@ func (s *Server) addTaskTools() {
 			v.path("folder", &a.Folder, false)
 			v.optional("token_limit", a.TokenLimit)
 			v.optional("memory_id", a.MemoryID)
+			if a.Parallel && a.Folder == "" {
+				v.fail("parallel needs a folder.")
+			}
 			if v.err != nil {
 				return "", v.err
 			}
-			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID})
+			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID, Parallel: a.Parallel})
 			if err != nil {
 				return "", err
 			}

@@ -38,6 +38,7 @@ type work struct {
 	copy     string // a git worktree of folder that it works in instead, see atDesk
 	branch   string // of the copy
 	fresh    bool   // it has not worked yet, so it may still get a copy
+	parallel bool   // the whale asked for a copy should another task change folder
 	holds    bool   // it changes folder, and nobody else may, see writers
 	queued   int64  // the task it waits for, as that one changes folder
 	looked   bool   // what is in its folder was noted as it began, see lookAround
@@ -209,6 +210,7 @@ func (c *conversation) worker(id int64) (*conversation, error) {
 type newTask struct {
 	title, brief string
 	folder       string // empty for one of its own
+	parallel     bool   // see tools.NewTask
 	limit        int64
 	origin       task.Origin
 	outside      bool
@@ -253,7 +255,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return fail(err)
 	}
 	w := newWork(c.e, k)
-	w.work.outside, w.work.why, w.work.fresh = n.outside, n.why, true
+	w.work.outside, w.work.why, w.work.fresh, w.work.parallel = n.outside, n.why, true, n.parallel
 	w.tell("start", "")
 	c.e.workStates.Store(k.ID, workState{who: w.who(), title: k.Title, phase: k.Phase}) // it counts from here on
 	if err := c.e.adoptWork(w); err != nil {

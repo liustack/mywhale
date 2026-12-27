@@ -113,6 +113,11 @@ func (c *conversation) runDir() string {
 // atDesk sees that a long task may change its folder before it is sent
 // anything: nobody else changes it, or it has a copy of its own. Otherwise it
 // waits, and says what for. It is false when it may not go on now.
+//
+// What a task does that finds another in its folder is decided here and
+// nowhere else. It waits its turn. It gets a copy only when the whale asked for
+// the two to go on at once, the folder is a git repository, and the task has
+// not begun yet: the engine never chooses that by itself.
 func (c *conversation) atDesk() bool {
 	k := c.work
 	if k.folder == "" {
@@ -123,7 +128,7 @@ func (c *conversation) atDesk() bool {
 		switch {
 		case other == 0:
 			k.holds, k.queued = true, 0
-		case k.fresh && task.Repo(k.folder) && c.makeCopy():
+		case k.parallel && k.fresh && task.Repo(k.folder) && c.makeCopy():
 			c.e.writers.leave(k.id)
 			k.queued = 0
 		default:

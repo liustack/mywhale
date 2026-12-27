@@ -1,5 +1,5 @@
 {
-  "fingerprint": "067dc47a36b44eee41ab0b95e3e29ceaa22daf339fe0b19063ab18cb0af31095",
+  "fingerprint": "49d5356ccbc812530b6e5d9bda7413487e9efa7c3856265299b2472ee5337d1d",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -466,6 +466,10 @@
           "memory_id": {
             "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
             "type": "integer"
+          },
+          "parallel": {
+            "description": "Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. Set it only if the user asked for both at once, or the two jobs clearly touch different files. Otherwise, and in a folder without git, the task waits until the other is done.",
+            "type": "boolean"
           },
           "task_id": {
             "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",

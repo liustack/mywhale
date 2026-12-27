@@ -384,7 +384,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 		if running >= maxTasks {
 			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
 		}
-		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, limit: n.TokenLimit, origin: origin, outside: at.outside})
+		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, limit: n.TokenLimit, origin: origin, outside: at.outside})
 		return err
 	})
 	return toolTask(k, 0), err

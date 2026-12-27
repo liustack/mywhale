@@ -1,6 +1,8 @@
 package engine_test
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,9 +26,24 @@ func attached(w *enginetest.World, id int64) string {
 // startIn has a whale start a task in a folder, and gives the task.
 func startIn(w *enginetest.World, id int64, title, folder string, scenes ...enginetest.Scene) engine.Task {
 	w.T.Helper()
+	return startWith(w, id, title, args{"folder": folder}, scenes...)
+}
+
+// startBeside starts one in a folder that may go on beside another task there.
+func startBeside(w *enginetest.World, id int64, title, folder string, scenes ...enginetest.Scene) engine.Task {
+	w.T.Helper()
+	return startWith(w, id, title, args{"folder": folder, "parallel": true}, scenes...)
+}
+
+func startWith(w *enginetest.World, id int64, title string, more args, scenes ...enginetest.Scene) engine.Task {
+	w.T.Helper()
+	a := args{"title": title, "brief": "把" + title + "做完"}
+	for k, v := range more {
+		a[k] = v
+	}
 	w.Dsh.PlayTask(id, scenes...)
 	w.Dsh.Play(id, func(turn *enginetest.Turn) {
-		if answer, refused := turn.Ours("task_start", args{"title": title, "brief": "把" + title + "做完", "folder": folder}); refused {
+		if answer, refused := turn.Ours("task_start", a); refused {
 			w.T.Errorf("task_start: %s", answer)
 		}
 		turn.Say("交给任务了")
@@ -138,15 +155,37 @@ func repo(t *testing.T) string {
 	return dir
 }
 
-// Two tasks that change one repository do not get in each other's way: the one
-// that comes second works in a copy.
-func TestASecondTaskInARepositoryWorksInACopy(t *testing.T) {
+// A second task in a repository waits its turn too, unless the whale asks for the
+// two to go on at once: the engine does not decide that by itself.
+func TestASecondTaskInARepositoryWaitsUnlessAskedOtherwise(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		code := repo(t)
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{code}}))
 		first := startIn(w, id, "修登录", code, long)
 		second := startIn(w, id, "修注册", code, long)
+		second = phase(t, w, second.ID, engine.TaskRunning)
+		if second.Wait.For != engine.WaitFolder || second.Wait.Task != first.ID || second.Copy != "" {
+			t.Errorf("the second one: %+v", second)
+		}
+		if n := len(w.Dsh.TaskChat(id)); n != 1 {
+			t.Errorf("%d tasks were told to start", n)
+		}
+		if _, err := os.Stat(filepath.Join(w.Dir, "copies")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a copy was made: %v", err)
+		}
+	})
+}
+
+// Two tasks that change one repository at once, as the whale asked for, do not
+// get in each other's way: the one that comes second works in a copy.
+func TestASecondTaskInARepositoryWorksInACopyWhenAsked(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		code := repo(t)
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{code}}))
+		first := startIn(w, id, "修登录", code, long)
+		second := startBeside(w, id, "修注册", code, long)
 		second = phase(t, w, second.ID, engine.TaskRunning)
 		copy := filepath.Join(w.Dir, "copies", "2")
 		if second.Copy != copy || second.Folder != code || !strings.HasPrefix(second.Branch, "mywhale/task-2-") {
@@ -170,7 +209,8 @@ func TestASecondTaskInARepositoryWorksInACopy(t *testing.T) {
 	})
 }
 
-// Without git there is no copy to be had, so the second one waits its turn.
+// Without git there is no copy to be had, so the second one waits its turn, even
+// when the whale would have them both go on.
 func TestASecondTaskInAFolderWaitsForTheFirst(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -179,7 +219,7 @@ func TestASecondTaskInAFolderWaitsForTheFirst(t *testing.T) {
 			turn.Pause(time.Hour)
 			turn.Done("好了")
 		})
-		second := startIn(w, id, "整理二", filepath.Join(mine), func(turn *enginetest.Turn) { turn.Done("也好了") })
+		second := startBeside(w, id, "整理二", mine, func(turn *enginetest.Turn) { turn.Done("也好了") })
 		second = phase(t, w, second.ID, engine.TaskRunning)
 		if second.Wait.For != engine.WaitFolder || second.Wait.Task != first.ID || second.Copy != "" {
 			t.Errorf("the second one: %+v", second)
