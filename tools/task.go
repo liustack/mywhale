@@ -8,16 +8,17 @@ import (
 
 func (s *Server) addTaskTools() {
 	add(s, Standing, "task_start",
-		"Hand a big job to a separate run that works on its own, with your identity and memory, while you stay free to talk with the user. "+
-			"Use it for work that takes many steps or a long time, such as research, going through many files or building something. "+
-			"Do quick things yourself. "+
-			"The one doing it cannot see this conversation, so the brief must stand alone. "+
+		"Hand a job to a separate run that works on its own while you stay free to talk with the user. "+
+			"Use it for every change to files in a folder of the user, however small: give that folder, and the task works there. "+
+			"Use it too for work that takes many steps or a long time, such as research, going through many files or building something. "+
+			"Do quick things that change no files of the user yourself. "+
+			"The one doing it cannot see this conversation, and in a folder of the user it does not have your memories either, so the brief must stand alone. "+
 			"Returns at once. The result comes back to the chat later and you will be told.",
 		object(props{
 			"title": str("A short name for the card the user sees, in the user's language.", MaxTitle),
 			"brief": str("Everything needed to do the job without having read the chat: the goal and why, inputs with absolute paths, "+
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
-			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
+			"folder":      str("Absolute path of the folder of the user to change. The task works there, and may change files there and nowhere else. Leave out to work in a folder of its own.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
 			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
 				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
