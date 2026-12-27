@@ -665,6 +665,16 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		switch k := w.work; {
 		case k.over():
 			return refuse("This task is closed already. Say nothing more.")
+	var found []task.Evidence
+	if !f.Failed {
+		// What the last tool gave back is on record once its goroutine has seen to it.
+		if err := w.call(ctx, func() error { return nil }); err != nil {
+			return out, err
+		}
+		if found, err = b.e.findIn(ctx, k); err != nil {
+			return out, err
+		}
+	}
 		case k.ending != nil || w.stopping != nil || k.phase == task.Interrupted:
 			return refuse("This task is being stopped. Do nothing more.")
 		case k.phase != task.Running:
@@ -678,7 +688,7 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		if f.Failed {
 			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
 		} else {
-			done, err = w.closeWith(f, seen)
+			done, err = w.closeWith(f, seen, found)
 		}
 		if err != nil {
 			return err
@@ -695,8 +705,9 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 	return out, err
 }
 
-// closeWith ends a task with its evidence, and with what was seen of each piece.
-func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Task, error) {
+// closeWith ends a task with its evidence, with what was seen of each piece, and
+// with what the application found itself.
+func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen, found []task.Evidence) (task.Task, error) {
 	evidence := make([]task.Evidence, len(f.Evidence))
 	for i, e := range f.Evidence {
 		evidence[i] = task.Evidence{Kind: task.EvidenceKind(e.Kind), Path: e.Path, URL: e.URL, Seen: seen[i]}
@@ -710,7 +721,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen) (task.Ta
 			return task.Task{}, err
 		}
 	}
-	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence)
+	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found...)
 }
 
 // realFolder gives a folder without links on the way to it.

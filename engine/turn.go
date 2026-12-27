@@ -402,7 +402,7 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
 		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, Succeeded: w.Succeeded,
-		TookMS: c.e.now().Sub(k.begun).Milliseconds(),
+		TookMS: c.e.now().Sub(k.begun).Milliseconds(), EndedMS: c.e.now().UnixMilli(),
 	}), state))
 	c.changed(k.message)
 }

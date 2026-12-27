@@ -181,6 +181,7 @@ type toolData struct {
 	Failed    bool   `json:"failed,omitempty"`
 	Succeeded bool   `json:"succeeded,omitempty"`
 	TookMS    int64  `json:"took_ms,omitempty"`
+	EndedMS   int64  `json:"ended_ms,omitempty"` // the time, as it may have waited to be approved
 }
 
 // view turns a stored message into what the interface shows.

@@ -531,7 +531,16 @@ func (c *conversation) nudge() {
 		c.tell("nudge", NudgeText(k.id, c.jobNames()))
 		return
 	}
-	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil)
+	var found []task.Evidence
+	now, err := c.e.tasks.Get(c.e.ctx, k.id)
+	if err == nil {
+		found, err = c.e.findIn(c.e.ctx, now)
+	}
+	if err != nil {
+		c.check(err)
+		return
+	}
+	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil, found...)
 	if err != nil {
 		c.check(err)
 		return
