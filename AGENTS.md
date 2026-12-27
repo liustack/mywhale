@@ -73,6 +73,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `engine` | 界面唯一能调用的入口。每头鲸鱼一个协程，另外管 dsh 进程、定时、通知 |
 | `tools` | 给鲸鱼用的 28 个工具（本机 HTTP 上的两个 MCP 服务：一个常驻，一个用到时才载入） |
 | `dsh` | `dsh web` 的协议和进程管理。`dsh/harness` 把它接到引擎要的接口上，`dsh/dshtest` 是测试用的假服务端 |
+| `bundle` | 把系统要单独授权的小程序核对签名、放到应用包外面固定的一处 |
 | `db` | 打开数据库、跑迁移，升级前备份，失败了放回去。全文索引怎么分词 |
 
 **界面**
@@ -162,7 +163,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 ## 脚本
 
-- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）和 `logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）。
+- 管整个仓的脚本放根目录 `scripts/`，用短 shell 脚本，在 `Makefile` 里挂命令。现在有 `docs-list.sh`（`make docs`、`make check-docs`）、`check-drafts.sh`（`make check-drafts`）、`logged.sh`（把 `make test-dsh`、`make test-memory` 的输出留一份）和 `sign-helper.sh`（本机签系统要单独授权的小程序）。
 - 一个业务自己的脚本留在自己的目录：发布的在 `release/`，图标的在 `brand/`。
 - 复杂一点的用 Go 写，放在用它的那个目录里，像 `release/feed`、`parity`。不加 Python 和 Node 工具链。
 

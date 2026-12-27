@@ -20,7 +20,7 @@ helpers:
 # dsh it is made for, and a minute or two the first time.
 computer:
 	cmd/computer/build.sh build/helpers
-	cmd/computer/sign.sh "build/helpers/MyWhale Computer Use.app"
+	scripts/sign-helper.sh "build/helpers/MyWhale Computer Use.app"
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:

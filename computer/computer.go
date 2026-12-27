@@ -8,19 +8,16 @@
 package computer
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
+
+	"github.com/liustack/mywhale/bundle"
 )
 
 const (
@@ -28,8 +25,6 @@ const (
 	Bundle = "MyWhale Computer Use.app"
 
 	executable = "Contents/MacOS/mywhale-computer"
-	// checkLimit is how long looking at a signature may take.
-	checkLimit = 30 * time.Second
 )
 
 // Scope says which applications may be controlled.
@@ -73,47 +68,12 @@ type Helper struct {
 }
 
 // Install sees to it that the helper in dir is the one in from, and opens it.
-//
-// It has to stay in one place outside any application: macOS counts the
-// permissions of a program inside MyWhale.app for MyWhale.app, and an update puts
-// that one somewhere else while the helper runs.
 func Install(ctx context.Context, from, dir string) (*Helper, error) {
-	want, err := digest(from)
+	app, err := bundle.Install(ctx, from, dir)
 	if err != nil {
 		return nil, err
 	}
-	to := filepath.Join(dir, Bundle)
-	have, err := digest(to)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	if have == want {
-		return Open(to)
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	fresh, err := os.MkdirTemp(dir, ".new-*")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(fresh)
-	app := filepath.Join(fresh, Bundle)
-	if err := os.CopyFS(app, os.DirFS(from)); err != nil {
-		return nil, err
-	}
-	if err := verify(ctx, app); err != nil {
-		return nil, err
-	}
-	if have != "" {
-		if err := os.Rename(to, filepath.Join(fresh, "old")); err != nil {
-			return nil, err
-		}
-	}
-	if err := os.Rename(app, to); err != nil {
-		return nil, err
-	}
-	return Open(to)
+	return Open(app)
 }
 
 // Open takes a helper as it is.
@@ -144,42 +104,3 @@ func (h *Helper) Path() string { return filepath.Join(h.app, executable) }
 // Harness is the version of dsh the helper is made for. No other one can be
 // relied on to understand it.
 func (h *Helper) Harness() string { return h.harness }
-
-func verify(ctx context.Context, app string) error {
-	ctx, cancel := context.WithTimeout(ctx, checkLimit)
-	defer cancel()
-	if out, err := exec.CommandContext(ctx, "/usr/bin/codesign", "--verify", "--strict", "--deep", app).CombinedOutput(); err != nil {
-		return fmt.Errorf("computer: the signature of the helper is broken: %w: %s", err, bytes.TrimSpace(out))
-	}
-	return nil
-}
-
-// digest is one for everything in a folder.
-func digest(dir string) (string, error) {
-	sum := sha256.New()
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		f, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		info, err := f.Stat()
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(sum, "%s\x00%o\x00%d\x00", rel, info.Mode().Perm(), info.Size())
-		_, err = io.Copy(sum, f)
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(sum.Sum(nil)), nil
-}
