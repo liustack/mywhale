@@ -24,7 +24,7 @@ import (
 func (d *desk) title(t *testing.T) string {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "等你处理" || a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
+		if a.Bounds.Y < theme.BarHeight && (a.Role == ui.RoleHeading && a.Name == "待处理" || a.Bounds.H == theme.Capsule && a.Bounds.W > theme.Capsule && (a.Role == ui.RoleButton || a.Role == ui.RoleHeading)) {
 			return a.Name
 		}
 	}
@@ -65,8 +65,8 @@ func TestNumberKeysSwitchWhales(t *testing.T) {
 		t.Errorf("没有第九头鲸鱼，应当原地不动，到了 %q", got)
 	}
 	d.press(ui.Cmd|ui.Shift, ui.KeyI)
-	if got := d.title(t); got != "等你处理" {
-		t.Errorf("应当在等你处理，在 %q", got)
+	if got := d.title(t); got != "待处理" {
+		t.Errorf("应当在「待处理」，在 %q", got)
 	}
 }
 
@@ -275,7 +275,7 @@ func TestApprovalHasNoDefault(t *testing.T) {
 	}
 }
 
-// 「等你处理」整页能用键盘办完：上下换，批准拒绝落在带焦点圈的那件上，办完到下一件。
+// 「待处理」整页能用键盘办完：上下换，批准拒绝落在带焦点圈的那件上，办完到下一件。
 func TestInboxByKeyboard(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd|ui.Shift, ui.KeyI)
@@ -525,7 +525,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 	}
 }
 
-// 一头鲸鱼自己的问题不打扰别的对话，也不出现在「等你处理」。
+// 一头鲸鱼自己的问题不打扰别的对话，也不出现在「待处理」。
 func TestOneWhalesProblemStaysWithIt(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
 	d.world.SetProblem(health.WhaleBroken)
@@ -534,9 +534,9 @@ func TestOneWhalesProblemStaysWithIt(t *testing.T) {
 	if !d.HasText(said) {
 		t.Fatalf("被卡住的那头应当说出来：%q", d.Texts())
 	}
-	d.click(t, "等你处理")
+	d.click(t, "待处理")
 	if d.HasText(said) {
-		t.Error("「等你处理」底下不该说")
+		t.Error("「待处理」底下不该说")
 	}
 	d.click(t, "小鲸")
 	if d.HasText(said) {
@@ -787,7 +787,7 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 		where string
 		mods  ui.Modifiers
 		key   ui.Key
-	}{{"等你处理", ui.Cmd | ui.Shift, ui.KeyI}, {"空白页", ui.Cmd, ui.KeyN}} {
+	}{{"待处理", ui.Cmd | ui.Shift, ui.KeyI}, {"空白页", ui.Cmd, ui.KeyN}} {
 		d.press(k.mods, k.key)
 		for _, a := range d.AccessAll() {
 			if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {

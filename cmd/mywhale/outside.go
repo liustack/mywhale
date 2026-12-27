@@ -79,7 +79,7 @@ func banner(ctx context.Context, n mygo.NotificationOptions) error {
 	return mygo.NewNotification(n).ShowContext(ctx)
 }
 
-// spot 是点了通知去哪。写在通知的号里，应用关了再点也认得。whale 是 0 就去「等你处理」。
+// spot 是点了通知去哪。写在通知的号里，应用关了再点也认得。whale 是 0 就去「待处理」。
 type spot struct{ whale, message, task int64 }
 
 const ours = "mywhale"

@@ -297,7 +297,7 @@ func (w *Window) modal(groups []Group) []Group {
 	return groups
 }
 
-// places 是能去的地方：搜索、等你处理、前九头鲸鱼。
+// places 是能去的地方：搜索、待处理、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
 		{ID: "jump", Icon: "magnifyingglass", Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
@@ -364,7 +364,7 @@ func (w *Window) digits() {
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.Pages.Showing) { // 「等你处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.Pages.Showing) { // 「待处理」自己管
 			w.replies.Submit(q)
 		}
 	})

@@ -506,7 +506,7 @@ func answered(a engine.Ask) (picked []int, own string) {
 	return picked, own
 }
 
-// 等你处理。
+// 待处理。
 
 type tray struct{ l *Live }
 

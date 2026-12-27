@@ -39,13 +39,13 @@ func TestAStuckWhaleIsWaitingForYou(t *testing.T) {
 	}
 }
 
-// 断了网会自己好，不是在等你：左栏没有点，「等你处理」里也没有这一件，只写着没有网络。
+// 断了网会自己好，不是在等你：左栏没有点，「待处理」里也没有这一件，只写着没有网络。
 func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 	d := open(t, setup{still: true})
 	tray := func() string {
-		a, ok := d.starts("等你处理")
+		a, ok := d.starts("待处理")
 		if !ok {
-			t.Fatal("左栏里没有「等你处理」")
+			t.Fatal("左栏里没有「待处理」")
 		}
 		return a.Name
 	}
@@ -54,7 +54,7 @@ func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 	was := tray()
 	d.world.SetProblem(health.Offline)
 	d.Advance(settle)
-	if was != "等你处理，7 件" || tray() != "等你处理，6 件" {
+	if was != "待处理，7 件" || tray() != "待处理，6 件" {
 		t.Errorf("断网前是 %s，断网后是 %s，被断网卡住的那头不该算", was, tray())
 	}
 }

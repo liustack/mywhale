@@ -58,15 +58,15 @@ func TestDroppedFilesGoToTheWhaleInTheSidebar(t *testing.T) {
 	}
 }
 
-// 「等你处理」不是哪一头鲸鱼，不接。
+// 「待处理」不是哪一头鲸鱼，不接。
 func TestTheTrayTakesNoFiles(t *testing.T) {
 	d := open(t, setup{})
-	r, ok := d.Find("等你处理")
+	r, ok := d.Find("待处理")
 	if !ok || r.X > theme.SidebarWidth {
-		t.Fatalf("左栏里找不到「等你处理」：%v", r)
+		t.Fatalf("左栏里找不到「待处理」：%v", r)
 	}
 	if d.DragFiles(center(r)) {
-		t.Error("「等你处理」接了文件")
+		t.Error("「待处理」接了文件")
 	}
 }
 
@@ -107,7 +107,7 @@ func count(d *desk, text string) (n int) {
 	return n
 }
 
-// 从 Dock 和「打开方式」送来的，放进眼前的输入区。停在「等你处理」就回到上次那头。都不发出去。
+// 从 Dock 和「打开方式」送来的，放进眼前的输入区。停在「待处理」就回到上次那头。都不发出去。
 func TestFilesFromTheDockGoToTheComposer(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "报价.xlsx")
 	os.WriteFile(path, []byte("x"), 0o600)
@@ -116,7 +116,7 @@ func TestFilesFromTheDockGoToTheComposer(t *testing.T) {
 		whale int64
 	}{
 		"眼前这头": {func(*desk) {}, fake.Accounts},
-		"等你处理": {func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) }, fake.Accounts},
+		"待处理":  {func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) }, fake.Accounts},
 		"空白页":  {func(d *desk) { d.press(ui.Cmd, ui.KeyN) }, 0},
 	} {
 		t.Run(name, func(t *testing.T) {

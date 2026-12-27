@@ -17,7 +17,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Page 是「等你处理」这一页：每头鲸鱼要你决定的事排成一列，在这里就能办完。
+// Page 是「待处理」这一页：每头鲸鱼要你决定的事排成一列，在这里就能办完。
 // 有一件是「当前」的，带一圈焦点，上下键换，键盘上的批准和拒绝都落在它上面，办完自动到下一件。
 type Page struct {
 	Items   *ui.Signal[[]Item]

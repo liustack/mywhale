@@ -42,7 +42,7 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 			v.want("你 sent: 发版", "在做: 等批准 运行 git push --tags", "审批 pending: 运行一条命令")
 			items := r.sv.Pending.Items()
 			if len(items) != 1 || items[0].Whale != id || items[0].Entry != v.all()[2].ID || told.Load() < 2 {
-				t.Fatalf("等你处理是 %+v，变化说了 %d 次", items, told.Load())
+				t.Fatalf("待处理是 %+v，变化说了 %d 次", items, told.Load())
 			}
 			q := *items[0].Request
 			if !reflect.DeepEqual(q, *v.all()[2].Request) {
@@ -190,7 +190,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.send(id, "整理发票")
 		items := r.sv.Pending.Items()
 		if len(items) != 2 {
-			t.Fatalf("等你处理的有 %d 件", len(items))
+			t.Fatalf("待处理的有 %d 件", len(items))
 		}
 		folder, whale := items[0].Request, items[1].Request
 		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Why != "发票在那里\n同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
@@ -694,7 +694,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 	})
 }
 
-// 后台任务有自己的一段对话，不混进主对话里。它要批准的事照样进「等你处理」。
+// 后台任务有自己的一段对话，不混进主对话里。它要批准的事照样进「待处理」。
 func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -707,7 +707,7 @@ func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 			t.Done("好了")
 		})
 		if n := len(r.sv.Pending.Items()); n != 1 {
-			t.Errorf("等你处理的有 %d 件", n)
+			t.Errorf("待处理的有 %d 件", n)
 		}
 		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
 		r.Sleep(time.Second)
