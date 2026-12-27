@@ -656,6 +656,39 @@
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
+  "quickLabel": "Quick Message",
+  "@quickLabel": {
+    "description": "Name of the small panel that the global shortcut brings up over any app, for writing to a whale without opening the main window. VoiceOver reads it, and it is the name of the shortcut in the settings (generalSummon)."
+  },
+  "quickHint": "What do you need?",
+  "@quickHint": {
+    "description": "Placeholder of the one line in the small panel. The whale it goes to is shown in front of it."
+  },
+  "quickTo": "To {name}",
+  "@quickTo": {
+    "description": "VoiceOver name of the button in front of the line in the small panel that shows which whale the message goes to. Pressing it lists the whales.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSwitch": "Send to another whale",
+  "@quickSwitch": {
+    "description": "Tooltip of that button, followed by its shortcut, and VoiceOver name of the list it opens."
+  },
+  "quickFind": "Find a whale",
+  "@quickFind": {
+    "description": "Placeholder of the line in the small panel while you choose another whale."
+  },
+  "quickNobody": "There’s no whale to write to yet",
+  "@quickNobody": {
+    "description": "Line in the small panel when nothing can be sent because there are no whales. A button that opens the main window (quickOpen) is beside it."
+  },
+  "quickOpen": "Open MyWhale",
+  "@quickOpen": {
+    "description": "Button in the small panel, beside a line that says why the message can’t be sent. It opens the main window."
+  },
   "linkRefused": "Nothing was added",
   "@linkRefused": {
     "description": "Title of the message shown when files sent from Finder’s menu, or by a mywhale:// link, are not put into the message box. One of the linkRefused… lines is below it."
@@ -1350,9 +1383,9 @@
   "@generalSizeLargest": {
     "description": "One of five text sizes, in a narrow segmented control."
   },
-  "generalSummon": "Show MyWhale",
+  "generalSummon": "Quick Message",
   "@generalSummon": {
-    "description": "Row with the keyboard shortcut that brings the window up from anywhere."
+    "description": "Row with the keyboard shortcut that brings the small panel (quickLabel) up from anywhere. The same words as quickLabel."
   },
   "generalLogin": "Open at login",
   "@generalLogin": {

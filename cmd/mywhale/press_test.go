@@ -47,7 +47,10 @@ func onPress(d *desk, dsh *enginetest.Harness) {
 		click(1, engine.Press{Do: engine.PressApprove, Ask: 1, At: time.UnixMilli(1)})
 		return false
 	}
-	mygo.App.OnWindowCreated(func(*mygo.Window) {
+	mygo.App.OnWindowCreated(func(w *mygo.Window) {
+		if w.IsPanel() {
+			return
+		}
 		go func() {
 			defer mygo.App.Quit()
 			fmt.Println("early, refused:", wait(func() bool { return len(came) == 1 && came[0] != nil }))

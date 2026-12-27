@@ -352,6 +352,9 @@ func (w *Window) modal(groups []Group) []Group {
 	return groups
 }
 
+// digitKeys 是 1 到 9，按次序数前九个。
+var digitKeys = [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
+
 // places 是能去的地方：搜索、待处理、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
@@ -359,8 +362,7 @@ func (w *Window) places() []Command {
 		{},
 		{ID: "inbox", Icon: kit.Inbox, Title: locales.MenuInbox, Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(inbox) }},
 	}
-	keys := [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
-	for i, k := range keys {
+	for i, k := range digitKeys {
 		out = append(out, Command{ID: fmt.Sprintf("whale-%d", i+1), Icon: kit.Whale, Key: key(ui.Cmd, k),
 			Ready: func() bool { return i < len(w.Roster.All.Get()) },
 			Title: func() string {
@@ -406,7 +408,7 @@ func (w *Window) shortcuts() {
 
 // digits 让数字键选提问里的第几个，Return 交出勾好的，没在打字时才轮得到它们。
 func (w *Window) digits() {
-	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
+	for i, k := range digitKeys {
 		ui.Shortcut(0, k, func() {
 			if ui.Untrack(w.pushed) {
 				return

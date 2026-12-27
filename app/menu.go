@@ -57,7 +57,38 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 	window.Submenu = append([]*mygo.MenuItem{{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator()}, append(window.Submenu, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleFront})...)
 	help := groups[menuHelp]
 	help.Role = mygo.RoleHelp
-	return mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGallery], groups[menuGo], window, help})
+	w.top = mygo.NewMenu([]*mygo.MenuItem{own, whale, {Role: mygo.RoleEditMenu}, groups[menuChat], view, groups[menuGallery], groups[menuGo], window, help})
+	return w.top
+}
+
+// Hush 让菜单栏把快捷键让出来，或者收回去。小面板有键盘的时候，系统照样先问主窗口的菜单，
+// 不让开的话，在小面板里按 Cmd+回车批准的是主窗口里那件事。只留编辑的那几样和关窗口，它们本来就认眼前的窗口。
+func (w *Window) Hush(on bool) {
+	if !on {
+		for it, key := range w.quiet {
+			it.SetAccelerator(key)
+		}
+		w.quiet = nil
+		return
+	}
+	if w.quiet != nil || w.top == nil {
+		return
+	}
+	w.quiet = map[*mygo.MenuItem]string{}
+	var walk func(all []*mygo.MenuItem)
+	walk = func(all []*mygo.MenuItem) {
+		for _, it := range all {
+			if it.Role == mygo.RoleEditMenu || it.Role == mygo.RoleClose {
+				continue
+			}
+			if it.Accelerator != "" {
+				w.quiet[it] = it.Accelerator
+				it.SetAccelerator("")
+			}
+			walk(it.Submenu)
+		}
+	}
+	walk(w.top.Items())
 }
 
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。
