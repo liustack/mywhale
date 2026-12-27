@@ -203,7 +203,7 @@ func diffOf(c Change) *editor.DiffState {
 // unchanged 是没改的几行收成的一行，和卡片里别的行一样平，点一下全展开。
 func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
-		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
+		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD, 0, 0), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
 			Children(func() {
 				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
 				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)
