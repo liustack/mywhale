@@ -52,7 +52,6 @@ func testConfig(whales ...dsh.Whale) dsh.Config {
 		RulesDir:        "/data/rules",
 		CredentialsFile: "/creds/.credentials.yaml",
 		Model:           "deepseek-flash",
-		WritableDirs:    []string{"/shared"},
 		Whales:          whales,
 	}
 }
@@ -113,6 +112,23 @@ func TestPatchMatchesGolden(t *testing.T) {
 	}
 	if string(got) != string(want) {
 		t.Fatalf("patch differs from %s, rerun with -update and review the diff\ngot:\n%s", path, got)
+	}
+}
+
+// A session writes only where it works. No folder is open to every whale.
+func TestPatchHasNoSharedWritableList(t *testing.T) {
+	rows := patchRows(t, testConfig(whaleA(), whaleB()))
+	if got := string(rows["sandbox-policy"].Config); got != `{"additionalWritableRoots":[],"mode":"read-only"}` {
+		t.Errorf("sandbox-policy config = %s", got)
+	}
+}
+
+// A task in a git worktree commits to the .git of the repository, which is not
+// in the worktree. dsh's own part lets that one session write there.
+func TestPatchLetsATaskInAWorktreeCommit(t *testing.T) {
+	r, ok := patchRows(t, testConfig(whaleA()))["sandbox-policy-git"]
+	if !ok || r.Name != "@deepseek-ai/dsh-sandbox-policy-git" || r.Disabled {
+		t.Errorf("row %+v, there: %v", r, ok)
 	}
 }
 
@@ -189,7 +205,6 @@ func TestPatchRejectsBadConfig(t *testing.T) {
 		{"empty rules dir", func(c *dsh.Config) { c.RulesDir = "" }, "RulesDir"},
 		{"empty credentials", func(c *dsh.Config) { c.CredentialsFile = "" }, "CredentialsFile"},
 		{"empty model", func(c *dsh.Config) { c.Model = "" }, "Model"},
-		{"relative writable dir", func(c *dsh.Config) { c.WritableDirs = []string{"x"} }, "WritableDirs"},
 		{"bad id", func(c *dsh.Config) { c.Whales[0].ID = "小蓝" }, "ID"},
 		{"duplicate id", func(c *dsh.Config) { c.Whales = append(c.Whales, c.Whales[0]) }, "twice"},
 		{"no persona", func(c *dsh.Config) { c.Whales[0].Persona = " " }, "Persona"},
@@ -206,7 +221,6 @@ func TestPatchRejectsBadConfig(t *testing.T) {
 		{"kit with a standing tool", func(c *dsh.Config) { c.Whales[0].Kit.Tools = []string{"mcp__mywhale__memory_search"} }, "Kit.Tools"},
 		{"kit that names what loads it", func(c *dsh.Config) { c.Whales[0].Kit.Tools = []string{"mcp__mywhale-kit__load_tools"} }, "Kit.Tools"},
 		{"kit tool among the standing", func(c *dsh.Config) { c.Whales[0].Tools = append(c.Whales[0].Tools, "mcp__mywhale-kit__routine_create") }, "routine_create"},
-		{"home inside a writable dir", func(c *dsh.Config) { c.Whales[0].Home = "/shared/xiaolan" }, "Home"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

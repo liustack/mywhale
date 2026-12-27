@@ -97,8 +97,8 @@ type outgoing struct {
 	alone     bool
 	unwatched bool   // it is not the user who set it off
 	again     bool   // the user sends it once more, see Prompt.Again
+	wake      bool   // to a long task that was woken: what for follows the text, see composeWork
 	news      string // what the whale is to be told in any case, if it cannot go out
-	folder    string // dsh has to know of it first
 	draft     int64  // the skill it asks for, 0 for none
 	cause     cause
 }
@@ -202,10 +202,6 @@ func (c *conversation) next() {
 	resting := c.atRest()
 	if resting {
 		c.kept = false
-		var folders []string
-		if i, ok := c.pick(true); ok && c.outbox[i].folder != "" {
-			folders = append(folders, c.outbox[i].folder)
-		}
 		if c.work != nil {
 			// A task has no session of its own to look after between turns, unless a
 			// command it left running may have dsh begin one.
@@ -215,17 +211,14 @@ func (c *conversation) next() {
 				}
 				return
 			}
-			if !c.keepWithin() {
+			if !c.keepWithin() || !c.atDesk() {
 				return
-			}
-			if c.work.folder != "" {
-				folders = append(folders, c.work.folder)
 			}
 		} else if len(c.outbox) == 0 && c.session == nil {
 			c.rest()
 			return
 		}
-		p, v := c.e.keeper.enter(c.who(), folders...)
+		p, v := c.e.keeper.enter(c.who())
 		switch v {
 		case refused:
 			if c.work != nil {
@@ -351,10 +344,10 @@ func (c *conversation) harness(limit time.Duration, call func(context.Context) e
 
 // open gets a session: the one there is back, or else a new one.
 func (c *conversation) open() {
-	// A task runs here too, not in its own folder below: dsh lets a session
-	// write only where it runs and in what the user gave, and nobody is there
-	// to approve every file it makes in the folder of its whale.
 	h, dir, p := c.e.cfg.Harness, c.e.whaleDir(c.whale), c.pass
+	if c.work != nil {
+		dir = c.runDir()
+	}
 	if s := c.session; s != nil {
 		c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 			return h.ResumeSession(ctx, s.SessionID, p.preset.Name, dir)

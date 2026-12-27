@@ -131,6 +131,10 @@ func (r refusing) StartTask(context.Context, tools.Caller, tools.NewTask) (tools
 	return tools.Task{}, r.no("StartTask")
 }
 
+func (r refusing) WakeTask(context.Context, tools.Caller, tools.TaskWake) (tools.Task, error) {
+	return tools.Task{}, r.no("WakeTask")
+}
+
 func (r refusing) ListTasks(context.Context, tools.Caller) ([]tools.Task, error) {
 	return nil, r.no("ListTasks")
 }

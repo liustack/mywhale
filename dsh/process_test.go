@@ -36,7 +36,7 @@ func scriptConfig(t *testing.T, script string) dsh.Config {
 		t.Fatal(err)
 	}
 	c := testConfig(whaleB())
-	c.DataDir, c.RulesDir, c.WritableDirs = filepath.Join(dir, "data"), filepath.Join(dir, "rules"), nil
+	c.DataDir, c.RulesDir = filepath.Join(dir, "data"), filepath.Join(dir, "rules")
 	c.Command = []string{path}
 	return c
 }

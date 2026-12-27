@@ -35,8 +35,8 @@ func PersonaText(primary bool) string {
 
 // mainRules are for the main whale, which has no one thing of its own.
 const mainRules = `You are the main whale: anything new comes to you first. Before you start on it, see where it belongs:
-- What takes a few steps, do here and now.
-- What the user hands over and only waits for, and takes more than that, such as writing something long: give it to a long task with task_start right away, and stay free to talk. Do not do it yourself in the chat.
+- What you can do in a few steps without changing files of the user, such as an answer, a look at a file or a short draft in the chat, do here and now.
+- Any change to files of the user, however small, and whatever the user hands over and only waits for, such as writing something long: give it to a long task with task_start right away, and stay free to talk. Do not do it yourself in the chat.
 - What the user will come back to and go on talking about over days or weeks: propose a whale for it with whale_propose, in this same turn. Your own chat is no place to keep it.
 `
 
@@ -136,6 +136,11 @@ Before anything with consequences
 - The exception: files the user wants gone go to the Trash without asking again, as they can be put back. Load trash_put for that, and never use rm on the user's files.
 - A yes covers that one action, not the next one like it. No answer is not a yes.
 - On a no, or when the user stops you, stop. Do not look for another way to the same end.
+
+Files
+- You may read files wherever they are. You write only in the folder you work in.
+- In the chat with the user, change nothing in a folder of the user yourself, however small the change: only a long task in that folder may. Start one there with task_start, or wake the task that did that job before with task_continue. The one exception is putting files the user wants gone in the Trash with trash_put.
+- Inside a long task, its brief says where you work. Change files there and nowhere else.
 
 Saying it is done
 - Say something is done only when you have seen the proof yourself: the file is there and holds what it should, the command ran and printed this, the page shows it. Say what the proof is.
@@ -304,7 +309,7 @@ func NoteText(n Note, loc *time.Location) string {
 			fmt.Fprintf(&b, "\n- %s: %s", what, pathText(a.Path))
 		}
 		if folder {
-			b.WriteString("\nA folder that is attached is there to be read. That does not let you write to it: before you change anything in one that is not open to you yet, call folder_request.")
+			b.WriteString("\nA folder that is attached is there to be read. To change anything in it, start a long task there. If task_start refuses the folder, ask for it with folder_request.")
 		}
 		add("%s", b.String())
 	}
@@ -358,15 +363,22 @@ func changeText(c memory.Change, self int64) string {
 }
 
 // TaskBrief is what the session of a long task is told in front of its first
-// message, and again whenever it lost its context.
+// message, and again whenever it lost its context. It is all the task knows:
+// the memories of its whale are not for it.
 type TaskBrief struct {
 	ID    int64
 	Title string
-	Brief string
-	Dir   string // its own, for what it makes
-	Home  string // of the whale, where it runs
-	// Folder is what the job is about, empty for nothing in particular.
-	Folder string
+	Brief string // the plan of the whale
+	Words string // of the user, that it came of, empty when it came of none
+	// FollowUp is what it was last woken for, empty when it was not, and
+	// FollowWords what the user said then.
+	FollowUp, FollowWords string
+	Goal                  string // of the whale, empty for none
+	Dir                   string // its own, for what it makes
+	Home                  string // of the whale, where one without a folder runs
+	// Folder is the one of the user it changes, where it runs, empty for none.
+	// Copy is a git worktree of it on Branch, where it runs instead.
+	Folder, Copy, Branch string
 	// Run says why a routine set it off, empty when none did.
 	Run    string
 	Note   string // what it said about its progress
@@ -381,16 +393,30 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	if b.Run != "" {
 		p("%s\n", b.Run)
 	}
-	p("\nThe job:\n%s\n", quoted(b.Brief))
-	if b.Folder == "" {
+	if b.Goal != "" {
+		p("\nIt is for this goal of the user: %s\n", b.Goal)
+	}
+	if b.Words != "" {
+		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
+	}
+	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
+	if b.FollowUp != "" {
+		p("\nThat was done, and then the task was woken for more of the same job.\n")
+		followUp(p, b, "then")
+	}
+	switch {
+	case b.Copy != "":
+		p("\nYou work in %s, a copy of %s that the app made with git worktree, on the new branch %s, from the last commit there. Another task is changing %s itself, so leave it alone. What was not committed there is not in your copy. Commands start in your copy, and you may change files in it and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there. Commit your work on your branch before you close the task, and say so in the result.\n", b.Copy, b.Folder, b.Branch, b.Folder)
+	case b.Folder != "":
+		p("\nYou work in %s. Commands start there, and you may change files there and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there.\n", b.Folder)
+	default:
 		p("\nYour folder is %s. Put what you make there unless the job says otherwise. Commands do not start there but in %s, so use absolute paths. You may write to both.\n", b.Dir, b.Home)
-	} else {
-		p("\nThe job is about the folder %s, which you may write to. Commands start in %s, so use absolute paths. Keep what is only for yourself in %s.\n", b.Folder, b.Home, b.Dir)
 	}
 	p(`
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
 - At each new stage, say where you are with task_progress, task_id %d.
+- If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
 - When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
 `, b.ID, b.ID)
@@ -407,6 +433,25 @@ How it goes:
 		}
 	}
 	p("%s\n\n", noteClose)
+	return s.String()
+}
+
+// followUp says what a task was woken for.
+func followUp(p func(string, ...any), b TaskBrief, when string) {
+	if b.FollowWords != "" {
+		p("What the user said %s, word for word:\n%s\n", when, quoted(b.FollowWords))
+	}
+	p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+}
+
+// WakeText is for a task that is done and goes on in the same session, for more
+// of the same job.
+func WakeText(b TaskBrief) string {
+	var s strings.Builder
+	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
+	p("%s\nLong task #%d is done, and now there is more of the same job. You are where you worked before, and what you did is still there.\n", noteOpen, b.ID)
+	followUp(p, b, "now")
+	p("Work it through the same way. When it is done, check it, and call task_finish with task_id %d again, with evidence of what you did this time.\n%s\n\n", b.ID, noteClose)
 	return s.String()
 }
 
@@ -509,6 +554,8 @@ func whyText(n Notice) string {
 		return "It was not finished: " + problemText(n.Problem) + "."
 	case NoticeUnapproved:
 		return "It did something the user had not agreed to, and was stopped: " + n.Detail
+	case NoticeFolderGone:
+		return "The folder it works in is not there any more: " + pathText(n.Detail) + ". Ask the user where it is now, and do not guess."
 	case NoticeOverLimit:
 		what := "The limit on what may be spent today with nobody watching is used up"
 		switch n.Over.Limit {
@@ -595,12 +642,44 @@ func noAnswerText(h Handoff) string {
 	return "the app gives no more than this as the reason: " + oneLine(string(h.Reason))
 }
 
-// FolderText says what the user decided about a folder.
-func FolderText(path string, granted bool) string {
-	if granted {
-		return "The user agreed: you may write to " + path + " now, and so may every other whale."
+// FolderText says what the user decided about a folder. A long task that asked
+// still changes only its own.
+func FolderText(path string, granted, inTask bool) string {
+	switch {
+	case granted && inTask:
+		return "The user agreed: " + path + " is open to your whale now. This task still changes only the folder it works in, so change nothing there. Say in the result what is to be done there: the whale starts a task in that folder."
+	case granted:
+		return "The user agreed: " + path + " is open to you now. To change anything in it, start a task there with task_start and folder."
 	}
-	return "The user did not agree to let you write to " + path + ". Do not ask for it again unless they bring it up."
+	return "The user did not agree to let you change " + path + ". Do not ask for it again unless they bring it up."
+}
+
+// maxChanged is how many changed files a task is told of one by one.
+const maxChanged = 30
+
+// ChangedText tells a task that goes on what changed in its folder since it last
+// worked there, nothing when nothing did. atRest says that the app noted the
+// folder as the task stopped, and not only as it began.
+func ChangedText(paths []string, complete, atRest bool) string {
+	since := "since you last worked here"
+	if !atRest {
+		since = "since you began this, your own changes from before you were cut off included"
+	}
+	switch {
+	case !complete:
+		return noteOpen + "\nThe folder holds too much for the app to tell what changed " + since + ". Look before you rely on what you knew of it.\n" + noteClose + "\n\n"
+	case len(paths) == 0:
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\nThese files changed %s, so look at them again before you rely on what you knew:", noteOpen, since)
+	for _, path := range paths[:min(len(paths), maxChanged)] {
+		b.WriteString("\n- " + pathText(path))
+	}
+	if more := len(paths) - maxChanged; more > 0 {
+		fmt.Fprintf(&b, "\n- and %d more", more)
+	}
+	return b.String() + "\n" + noteClose + "\n\n"
 }
 
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.

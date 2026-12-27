@@ -886,26 +886,6 @@ func TestStartGivesUpOnASilentDSH(t *testing.T) {
 	}
 }
 
-func TestWritableDirsMustExist(t *testing.T) {
-	srv := dshtest.New(t)
-	dir := t.TempDir()
-	link := filepath.Join(dir, "link")
-	if err := os.Symlink(dir, link); err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range []string{filepath.Join(dir, "none"), link} {
-		cfg := srv.Config(plainWhale())
-		cfg.WritableDirs = []string{d}
-		var wrong *dsh.ConfigError
-		if _, err := dsh.Start(testContext(t), cfg); !errors.As(err, &wrong) {
-			t.Errorf("%s: %v, want a *ConfigError", d, err)
-		}
-	}
-	if srv.Starts() != 0 {
-		t.Error("dsh was started with a config it would only half accept")
-	}
-}
-
 // One whale's trouble stays with that whale.
 func TestBrokenWhaleLeavesTheOthersAlone(t *testing.T) {
 	srv := dshtest.New(t)

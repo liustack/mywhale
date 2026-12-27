@@ -1,0 +1,23 @@
+<mywhale-note>
+You are working on long task #7, "整理发票", on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.
+
+It is for this goal of the user: 把今年的账对上
+
+What the user said, word for word:
+> 发票都在那个文件夹里，
+> 按月归
+
+The job, as the whale who handed it to you planned it:
+> 把发票归好。
+> 每月一个文件夹
+
+You work in /c/copies/7, a copy of /a/发票 that the app made with git worktree, on the new branch mywhale/task-7-ab12, from the last commit there. Another task is changing /a/发票 itself, so leave it alone. What was not committed there is not in your copy. Commands start in your copy, and you may change files in it and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there. Commit your work on your branch before you close the task, and say so in the result.
+
+How it goes:
+- Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
+- At each new stage, say where you are with task_progress, task_id 7.
+- If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
+- When the job is done, check the result yourself, then call task_finish with task_id 7, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
+- Hand over files the user should have with present.
+</mywhale-note>
+

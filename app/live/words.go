@@ -41,7 +41,7 @@ var verbs = map[string]chat.Deed{
 var ourVerbs = map[string]chat.Deed{
 	"memory_search": chat.DeedRecall, "memory_write": chat.DeedRemember, "memory_update": chat.DeedCorrect,
 	"history_search": chat.DeedHistory, "history_read": chat.DeedHistory,
-	"task_start": chat.DeedTask, "task_list": chat.DeedTasks, "task_progress": chat.DeedProgress, "task_finish": chat.DeedFinish,
+	"task_start": chat.DeedTask, "task_continue": chat.DeedWake, "task_list": chat.DeedTasks, "task_progress": chat.DeedProgress, "task_finish": chat.DeedFinish,
 	"routine_create": chat.DeedRoutineNew, "routine_list": chat.DeedRoutines, "routine_update": chat.DeedRoutineChange,
 	"routine_run_now": chat.DeedRoutineRun, "routine_delete": chat.DeedRoutineDelete,
 	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
@@ -236,7 +236,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeOverruled(), deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
-	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop:
+	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))

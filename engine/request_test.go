@@ -145,31 +145,28 @@ func TestAFolderIsOnlyOpenedWhenTheUserAgrees(t *testing.T) {
 			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "发票在那里"}); refused {
 				t.Error(answer)
 			}
+			if answer, refused := turn.Ours("task_start", args{"title": "归发票", "brief": "x", "folder": dir}); !refused {
+				t.Errorf("a task before the user agreed: %s", answer)
+			}
 		})
 		w.Say(id, "归发票")
 		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("好") })
 		w.Say(other, "忙一会")
+		starts := len(w.Dsh.Starts())
 		w.Must(w.Approve(ctx, w.Waits().ID))
-		// The other whale is at work, so dsh cannot be set up anew yet, and the
-		// whale must not be told that it may go ahead.
-		if got := folders(w, id); !slices.Equal(got, []string{dir}) {
-			t.Errorf("folders: %v", got)
+		w.Sleep(5 * time.Second)
+		// It is open at once: nothing of dsh changes for it.
+		if got := folders(w, id); !slices.Equal(got, []string{dir}) || len(w.Dsh.Starts()) != starts {
+			t.Errorf("folders: %v, dsh started %d times more", got, len(w.Dsh.Starts())-starts)
 		}
-		if n := len(w.Dsh.Chat(id)); n != 1 {
-			t.Errorf("%d messages before dsh knows of it", n)
-		}
-		contains(t, "conversation", chat(w, id), "notice folder_later")
-		w.Sleep(2 * time.Minute)
-		starts := w.Dsh.Starts()
-		if last := starts[len(starts)-1]; !slices.Equal(last.Folders, []string{dir}) {
-			t.Errorf("dsh is set up with %v", last.Folders)
-		}
-		contains(t, "then it is told", w.Dsh.Chat(id)[1].Text, dir, "may write")
+		told := w.Dsh.Chat(id)
+		contains(t, "it is told", told[len(told)-1].Text, dir, "start a task there")
+		lacks(t, "the chat", chat(w, id), "folder_later")
 	})
 }
 
-// dsh has one list of folders for all whales, so nobody may be told otherwise.
-func TestAFolderIsOpenToAllWhales(t *testing.T) {
+// A folder is the whale's own: the others do not change it.
+func TestAFolderIsOpenToTheWhaleWhoAskedForIt(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		dir := real(t)
@@ -183,23 +180,30 @@ func TestAFolderIsOpenToAllWhales(t *testing.T) {
 		}
 		w.Must(w.Approve(ctx, a.ID))
 		w.Sleep(5 * time.Second)
-		contains(t, "what the whale is told", w.Dsh.Chat(id)[1].Text, "every other whale")
 		all, err := w.Folders(ctx)
 		w.Must(err)
 		if len(all) != 1 || all[0].Path != dir || !slices.Equal(all[0].WhaleIDs, []int64{id}) {
 			t.Errorf("folders: %+v", all)
 		}
-		w.Dsh.PlayTask(other, long)
-		w.Dsh.Play(other, func(turn *enginetest.Turn) {
-			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "我也要"}); !refused || !strings.Contains(answer, "already") {
+		w.Dsh.PlayTask(id, long)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "再要"}); !refused || !strings.Contains(answer, "already") {
 				t.Errorf("asking for a folder that is open: %s", answer)
 			}
 			if answer, refused := turn.Ours("task_start", args{"title": "对账", "brief": "x", "folder": dir}); refused {
 				t.Error(answer)
 			}
 		})
-		w.Say(other, "对账")
-		w.Must(w.Stop(ctx, other))
+		w.Say(id, "对账")
+		w.Dsh.Play(other, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("task_start", args{"title": "也对账", "brief": "x", "folder": dir}); !refused {
+				t.Errorf("a task of another whale: %s", answer)
+			}
+			if answer, refused := turn.Ours("folder_request", args{"path": dir, "reason": "我也要"}); refused {
+				t.Errorf("another whale asks for it: %s", answer)
+			}
+		})
+		w.Say(other, "也对账")
 
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{}}))
 		if all, err := w.Folders(ctx); err != nil || len(all) != 0 {
@@ -268,6 +272,8 @@ func TestFoldersThatAreNotAskedFor(t *testing.T) {
 	})
 }
 
+// A task changes only the folder it works in, so a folder it asks for is for
+// its whale.
 func TestATaskWaitsForAFolder(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -275,10 +281,7 @@ func TestATaskWaitsForAFolder(t *testing.T) {
 		k := w.StartTask(id, "归档", func(t *enginetest.Turn) {
 			t.Ours("folder_request", args{"path": dir, "reason": "x"})
 			t.Say("等你点头")
-		}, func(t *enginetest.Turn) {
-			w.Must(os.WriteFile(filepath.Join(dir, "a"), []byte("x"), 0o644))
-			t.Done("好了", evidence{"kind": "file", "path": filepath.Join(dir, "a")})
-		})
+		}, func(t *enginetest.Turn) { t.Done("那边要另开一件任务") })
 		w.Sleep(2 * time.Hour)
 		if k := phase(t, w, k.ID, engine.TaskAwaitingApproval); len(k.Asks) != 1 {
 			t.Errorf("it waits with %+v", k.Asks)
@@ -286,7 +289,12 @@ func TestATaskWaitsForAFolder(t *testing.T) {
 		contains(t, "the card is in the chat", chat(w, id), "approval pending: x")
 		w.Must(w.Approve(ctx, w.Waits().ID))
 		w.Sleep(time.Minute)
-		phase(t, w, k.ID, engine.TaskVerified)
+		phase(t, w, k.ID, engine.TaskClaimed)
+		if got := folders(w, id); len(got) != 1 || got[0] != dir {
+			t.Errorf("folders: %v", got)
+		}
+		told := w.Dsh.TaskChat(id)
+		contains(t, "what the task is told", told[len(told)-1].Text, dir, "change nothing there")
 	})
 }
 

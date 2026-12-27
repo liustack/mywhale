@@ -36,10 +36,11 @@ type Harness interface {
 	// the same channel, and the engine never stops reading it.
 	Signals() <-chan Signal
 
-	// NewSession opens a session with a preset, working in dir, which is the
-	// Dir of the preset: elsewhere dsh would not find what the whale always
-	// has in view. A preset has any number of sessions open at a time, and
-	// they do not wait for each other.
+	// NewSession opens a session with a preset, working in dir. The session
+	// writes there and nowhere else without asking. dir is the Dir of the preset,
+	// or a folder outside it for a long task: there the whale does not see what
+	// it always has in view (Resident). A preset has any number of sessions open
+	// at a time, and they do not wait for each other.
 	NewSession(ctx context.Context, preset, dir string) (session string, err error)
 	// ResumeSession opens a session of an earlier process, with the preset and
 	// dir it was made with. ErrNoSession says that it cannot be had back.
@@ -108,14 +109,10 @@ func (e *WhaleError) Error() string { return "engine: dsh does not run this whal
 
 func (e *StartError) Error() string { return "engine: dsh: " + string(e.Problem) + ": " + e.Detail }
 
-// Setup is all that dsh is configured with.
+// Setup is all that dsh is configured with. No folder is writable for all
+// sessions: each writes where it works.
 type Setup struct {
 	Presets []Preset
-	// Folders are more places whales may write to, by their path without
-	// links. dsh has one list for all of them, whoever a folder was given to.
-	// None of them lies around the folders of the whales, or dsh would not
-	// start.
-	Folders []string
 }
 
 // Preset is one whale in dsh.

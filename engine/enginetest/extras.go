@@ -23,10 +23,8 @@ func (h *Harness) checkExtras(s engine.Setup) {
 			if info, err := os.Stat(p.SkillDir); err != nil || !info.IsDir() || !filepath.IsAbs(p.SkillDir) {
 				h.t.Errorf("dsh: no folder of skills for %s: %v", p.Name, err)
 			}
-			for _, f := range append(slices.Clone(s.Folders), p.Dir) {
-				if within(p.SkillDir, f) {
-					h.t.Errorf("dsh: %s can rewrite its skills", p.Name)
-				}
+			if within(p.SkillDir, p.Dir) {
+				h.t.Errorf("dsh: %s can rewrite its skills", p.Name)
 			}
 		}
 		for _, c := range p.Connectors {

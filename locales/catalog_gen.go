@@ -7521,7 +7521,7 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
-// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
+// FoldersDetail says "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those o…"
 // in the language the app shows.
 //
 // Below the list of folders.
@@ -7529,7 +7529,7 @@ func FoldersDetail() string {
 	return Catalog.Say("foldersDetail", nil)
 }
 
-// FoldersDetail says "Whales can create, change and delete files in them without asking each time. Those set to read only still ask."
+// FoldersDetail says "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those o…"
 // in the language of msgs.
 //
 // Below the list of folders.
@@ -7649,7 +7649,7 @@ func (msgs Messages) FoldersNoneDetail() string {
 	return Catalog.Format(msgs.locale, "foldersNoneDetail", nil)
 }
 
-// FoldersDrop says "Drop to let every whale change it"
+// FoldersDrop says "Drop to add it"
 // in the language the app shows.
 //
 // Shown while a folder is dragged over the page.
@@ -7657,7 +7657,7 @@ func FoldersDrop() string {
 	return Catalog.Say("foldersDrop", nil)
 }
 
-// FoldersDrop says "Drop to let every whale change it"
+// FoldersDrop says "Drop to add it"
 // in the language of msgs.
 //
 // Shown while a folder is dragged over the page.
@@ -9075,6 +9075,54 @@ func StepTaskDid(count int) string {
 // Sums up.
 func (msgs Messages) StepTaskDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepTaskDid", map[string]any{"count": count})
+}
+
+// StepWake says "Pick a task back up"
+// in the language the app shows.
+//
+// A task of its own that was done, for more of the same job.
+func StepWake() string {
+	return Catalog.Say("stepWake", nil)
+}
+
+// StepWake says "Pick a task back up"
+// in the language of msgs.
+//
+// A task of its own that was done, for more of the same job.
+func (msgs Messages) StepWake() string {
+	return Catalog.Format(msgs.locale, "stepWake", nil)
+}
+
+// StepWakeNow says "Picking a task back up {what}"
+// in the language the app shows.
+//
+// what is the number of the task.
+func StepWakeNow(what string) string {
+	return Catalog.Say("stepWakeNow", map[string]any{"what": what})
+}
+
+// StepWakeNow says "Picking a task back up {what}"
+// in the language of msgs.
+//
+// what is the number of the task.
+func (msgs Messages) StepWakeNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepWakeNow", map[string]any{"what": what})
+}
+
+// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepWakeDid(count int) string {
+	return Catalog.Say("stepWakeDid", map[string]any{"count": count})
+}
+
+// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepWakeDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepWakeDid", map[string]any{"count": count})
 }
 
 // StepTasks says "Check its tasks"
@@ -18893,20 +18941,20 @@ func (msgs Messages) NoticeWatchLoop(title string) string {
 	return Catalog.Format(msgs.locale, "noticeWatchLoop", map[string]any{"title": title})
 }
 
-// NoticeFolderLater says "Approved. The folder opens to all whales once they’ve finished what they’re doing: {folder}"
+// NoticeFolderGone says "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
 // in the language the app shows.
 //
-// In the chat.
-func NoticeFolderLater(folder string) string {
-	return Catalog.Say("noticeFolderLater", map[string]any{"folder": folder})
+// In the chat, about a task.
+func NoticeFolderGone(folder string) string {
+	return Catalog.Say("noticeFolderGone", map[string]any{"folder": folder})
 }
 
-// NoticeFolderLater says "Approved. The folder opens to all whales once they’ve finished what they’re doing: {folder}"
+// NoticeFolderGone says "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
 // in the language of msgs.
 //
-// In the chat.
-func (msgs Messages) NoticeFolderLater(folder string) string {
-	return Catalog.Format(msgs.locale, "noticeFolderLater", map[string]any{"folder": folder})
+// In the chat, about a task.
+func (msgs Messages) NoticeFolderGone(folder string) string {
+	return Catalog.Format(msgs.locale, "noticeFolderGone", map[string]any{"folder": folder})
 }
 
 // NoticeTooLong says "This answer hit the length limit and stops here"
@@ -19505,6 +19553,22 @@ func WaitOthers(names string) string {
 // Under a whale in the sidebar. names is a list of whales.
 func (msgs Messages) WaitOthers(names string) string {
 	return Catalog.Format(msgs.locale, "waitOthers", map[string]any{"names": names})
+}
+
+// WaitFolder says "Waiting for another task to finish with this folder"
+// in the language the app shows.
+//
+// On a task that waits its turn to change a folder.
+func WaitFolder() string {
+	return Catalog.Say("waitFolder", nil)
+}
+
+// WaitFolder says "Waiting for another task to finish with this folder"
+// in the language of msgs.
+//
+// On a task that waits its turn to change a folder.
+func (msgs Messages) WaitFolder() string {
+	return Catalog.Format(msgs.locale, "waitFolder", nil)
 }
 
 // WaitHarness says "Waiting for DeepSeek Harness"

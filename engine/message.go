@@ -129,7 +129,7 @@ const (
 	NoticeMemory      NoticeKind = "memory"       // see Memory
 	NoticeWatchLost   NoticeKind = "watch_lost"   // the folder a routine watches cannot be read
 	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
-	NoticeFolderLater NoticeKind = "folder_later" // a folder is granted once the others are done
+	NoticeFolderGone  NoticeKind = "folder_gone"  // the folder a long task works in is not there, Detail
 	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
 	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
 )
@@ -226,6 +226,10 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 				then.Phase = TaskVerified // see LookAgain
 			}
 			o := outcomeOf(then, d.Notice)
+			if d.Round != k.Round {
+				// It was woken since, and what the task has is of a later round.
+				o.Phase, o.Summary, o.Unproven = d.Phase, d.Summary, d.Unproven
+			}
 			out.Text, out.Outcome = "", &o
 		}
 		v, err := e.viewTask(ctx, k)

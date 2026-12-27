@@ -2,31 +2,37 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
 
 func (s *Server) addTaskTools() {
 	add(s, Standing, "task_start",
-		"Hand a big job to a separate run that works on its own, with your identity and memory, while you stay free to talk with the user. "+
-			"Use it for work that takes many steps or a long time, such as research, going through many files or building something. "+
-			"Do quick things yourself. "+
-			"The one doing it cannot see this conversation, so the brief must stand alone. "+
+		"Hand a job to a separate run that works on its own while you stay free to talk with the user. "+
+			"Use it for every change to files in a folder of the user, however small: give that folder, and the task works there. "+
+			"Use it too for work that takes many steps or a long time, such as research, going through many files or building something. "+
+			"Do quick things that change no files of the user yourself. "+
+			"The one doing it cannot see this conversation, and in a folder of the user it does not have your memories either, so the brief must stand alone. "+
 			"Returns at once. The result comes back to the chat later and you will be told.",
 		object(props{
 			"title": str("A short name for the card the user sees, in the user's language.", MaxTitle),
 			"brief": str("Everything needed to do the job without having read the chat: the goal and why, inputs with absolute paths, "+
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
-			"folder":      str("Absolute path of the folder to work in. Leave out to work in a folder of its own.", MaxPath),
+			"folder":      str("Absolute path of the folder of the user to change. The task works there, and may change files there and nowhere else. Leave out to work in a folder of its own.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
-			"memory_id":   memoryArg(),
-			"task_id":     taskArg(),
+			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
+				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
+				"Otherwise, and in a folder without git, the task waits until the other is done."),
+			"memory_id": memoryArg(),
+			"task_id":   taskArg(),
 		}, "title", "brief"),
 		func(ctx context.Context, c Caller, a struct {
 			Title      string `json:"title"`
 			Brief      string `json:"brief"`
 			Folder     string `json:"folder"`
 			TokenLimit int64  `json:"token_limit"`
+			Parallel   bool   `json:"parallel"`
 			MemoryID   int64  `json:"memory_id"`
 			inTask
 		}) (string, error) {
@@ -36,14 +42,46 @@ func (s *Server) addTaskTools() {
 			v.path("folder", &a.Folder, false)
 			v.optional("token_limit", a.TokenLimit)
 			v.optional("memory_id", a.MemoryID)
+			if a.Parallel && a.Folder == "" {
+				v.fail("parallel needs a folder.")
+			}
 			if v.err != nil {
 				return "", v.err
 			}
-			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID})
+			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID, Parallel: a.Parallel})
 			if err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("Started long task #%d. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
+		})
+
+	add(s, Standing, "task_continue",
+		"Wake a long task that is done for more of the same job: a follow-up, a fix, the next part. "+
+			"It goes on where it worked before, with what it did and said. "+
+			"Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. "+
+			"Returns at once. The result comes back to the chat later and you will be told.",
+		object(props{
+			"id": number("Number of the task, from task_list or its result."),
+			"brief": str("What is to be done now and what counts as done. The task does not see this conversation, "+
+				"so give what the user asked for and anything new it needs to know.", MaxBrief),
+			"task_id": taskArg(),
+		}, "id", "brief"),
+		func(ctx context.Context, c Caller, a struct {
+			ID    int64  `json:"id"`
+			Brief string `json:"brief"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("id", a.ID)
+			v.text("brief", &a.Brief, MaxBrief, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			t, err := s.cfg.Backend.WakeTask(ctx, c, TaskWake{ID: a.ID, Brief: a.Brief})
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Long task #%d goes on. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
 		})
 
 	add(s, Standing, "task_list",
@@ -129,6 +167,9 @@ func (s *Server) addTaskTools() {
 				return "", v.err
 			}
 			t, err := s.cfg.Backend.FinishTask(ctx, c, TaskFinish{Summary: a.Summary, Failed: a.Failed, Evidence: a.Evidence})
+			if fix, ok := errors.AsType[PagesFirst](err); ok {
+				return "", Refusal(fix.text(c.TaskID))
+			}
 			if err != nil {
 				return "", err
 			}

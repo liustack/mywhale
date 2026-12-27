@@ -153,7 +153,6 @@ func TestPatchRejectsBadExtras(t *testing.T) {
 	}{
 		{"skill tool without folder", func(c *dsh.Config) { c.Whales[0].SkillDir = "" }, "SkillDir"},
 		{"relative skill folder", func(c *dsh.Config) { c.Whales[0].SkillDir = "skills" }, "SkillDir"},
-		{"skill folder the whale can write", func(c *dsh.Config) { c.Whales[0].SkillDir = "/shared/skills" }, "rewrite"},
 		{"skill folder in the work directory", func(c *dsh.Config) { c.Whales[0].SkillDir = "/whales/xiaolan/work/skills" }, "rewrite"},
 		{"connector called like our server", func(c *dsh.Config) { c.Whales[0].Connectors[0].Name = "mywhale" }, "mywhale"},
 		{"connector called like our other server", func(c *dsh.Config) { c.Whales[0].Connectors[0].Name = "mywhale-kit" }, "mywhale-kit"},

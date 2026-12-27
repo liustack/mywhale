@@ -62,7 +62,7 @@ You get:
 
 ## It works while you're away, and stays quiet {#quiet}
 
-A whale moves without you. Automations run when they're due or when a new file lands in a folder. Tasks run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Waiting for You.
+A whale moves without you. Automations run when they're due or when a new file lands in a folder. Tasks run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Pending.
 
 **Why.** If it pings you to show it's busy, you're managing it again.
 
@@ -131,7 +131,7 @@ The line between a task and a new goal is one question: will you come back and k
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
 | Task | Something handed off to run on its own. It leaves a card in the chat and tells you when it's done |
-| Waiting for You | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
+| Pending | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
 | Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |

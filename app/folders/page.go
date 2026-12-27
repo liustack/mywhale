@@ -23,7 +23,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 	c, over := ui.Current(), ui.NewSignal(false)
 	have := kit.Follow(cab.Watch, cab.Folders)
 	add := func(paths []string) {
-		// 交给一头就是交给全部，所以都经主鲸鱼：它删不掉，文件夹就不会跟着谁收回去。
+		// 都经主鲸鱼：它删不掉，文件夹就不会跟着谁收回去。改得了这些文件夹的只有主鲸鱼开出去的任务。
 		all := ui.Untrack(pod)
 		i := slices.IndexFunc(all, func(k whales.Whale) bool { return k.Main })
 		if i < 0 || len(paths) == 0 {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -91,7 +92,7 @@ func TestEveryToolThatIsServedIsAllowed(t *testing.T) {
 	if err := json.Unmarshal(kept.patch, &rows); err != nil {
 		t.Fatal(err)
 	}
-	preset := rows[slices.IndexFunc(rows, func(r row) bool { return len(r.Insert) > 0 })].Insert[0]
+	preset := rows[slices.IndexFunc(rows, func(r row) bool { return len(r.Insert) > 0 && strings.HasPrefix(r.Insert[0].ID, "preset-") })].Insert[0]
 	if err := json.Unmarshal(preset.Config.Plugins, &parts); err != nil {
 		// The group for compaction has a list for its configuration.
 		var raw []json.RawMessage

@@ -260,7 +260,7 @@ func (c *conversation) reach(r approval.Request) error {
 	}); err != nil {
 		return err
 	}
-	c.tellAsker(r, ReachedText(true), "", false)
+	c.tellAsker(r, ReachedText(true), false)
 	return e.whalesChanged(e.ctx)
 }
 

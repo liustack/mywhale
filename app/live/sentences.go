@@ -79,8 +79,8 @@ func sentence(n engine.Notice) string {
 		return locales.NoticeWatchLost(n.Title, n.Detail)
 	case engine.NoticeWatchLoop:
 		return locales.NoticeWatchLoop(n.Title)
-	case engine.NoticeFolderLater:
-		return locales.NoticeFolderLater(n.Detail)
+	case engine.NoticeFolderGone:
+		return locales.NoticeFolderGone(n.Detail)
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()

@@ -28,16 +28,27 @@ import (
 // The phase follows one rule: Stopped and Interrupted are only set once
 // nothing runs any more (settleWork), and Verified only by task.Finish.
 type work struct {
-	id, card int64
-	run      int64 // of a routine, 0 for none
-	handoff  int64 // the request of another whale it is done for
-	limit    int64
-	dir      string // its own, for what it makes
-	folder   string // what it is about when that is elsewhere, or empty
-	title    string
-	brief    string
-	why      string // how a run of a routine came about, not kept
-	outside  bool   // begun by a turn that had read outside content
+	id, card  int64
+	run       int64  // of a routine, 0 for none
+	handoff   int64  // the request of another whale it is done for
+	message   int64  // that it came of
+	followUp  string // what it was last woken for, see wake
+	wokenBy   int64  // the message it was woken over
+	limit     int64
+	dir       string                 // its own, for what it makes
+	folder    string                 // the one of the user it changes, without links, or empty
+	copy      string                 // a git worktree of folder that it works in instead, see atDesk
+	branch    string                 // of the copy
+	fresh     bool                   // it has not worked yet, so it may still get a copy
+	parallel  bool                   // the whale asked for a copy should another task change folder
+	holds     bool                   // it changes folder, and nobody else may, see writers
+	queued    int64                  // the task it waits for, as that one changes folder
+	looked    bool                   // what is in its folder was noted as it began, see lookAround
+	toldPages map[string]pageVersion // the faulty pages it heard of, see toFix
+	title     string
+	brief     string
+	why       string // how a run of a routine came about, not kept
+	outside   bool   // begun by a turn that had read outside content
 
 	phase   task.Phase
 	note    string
@@ -109,12 +120,18 @@ const (
 func newWork(e *Engine, k task.Task) *conversation {
 	c := newConversation(e, k.WhaleID)
 	c.work = &work{
-		id: k.ID, card: k.CardID, run: k.Origin.RoutineRunID, handoff: k.Origin.HandoffID, limit: k.TokenLimit,
+		id: k.ID, card: k.CardID, message: k.Origin.MessageID, followUp: k.FollowUp, wokenBy: k.WokenBy, limit: k.TokenLimit,
 		dir: e.taskDir(k), title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
-		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{},
+		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{}, toldPages: map[string]pageVersion{},
 	}
 	if k.WorkDir != c.work.dir {
 		c.work.folder = k.WorkDir
+	}
+	c.work.copy, c.work.branch = k.Copy, k.Branch
+	if k.Round == 0 {
+		// A round after the first is more that the whale asked for, and neither
+		// the run nor the request it began with.
+		c.work.run, c.work.handoff = k.Origin.RoutineRunID, k.Origin.HandoffID
 	}
 	return c
 }
@@ -160,8 +177,9 @@ var (
 )
 
 // worker finds a long task that has not ended, on the goroutine of its whale's
-// chat. One that was interrupted in an earlier run gets a goroutine again.
-func (c *conversation) worker(id int64) (*conversation, error) {
+// chat. One that was interrupted in an earlier run gets a goroutine again, and
+// with asleep so does one that is done, to be woken.
+func (c *conversation) worker(id int64, asleep bool) (*conversation, error) {
 	if w := c.e.worker(id); w != nil {
 		return w, nil
 	}
@@ -170,7 +188,7 @@ func (c *conversation) worker(id int64) (*conversation, error) {
 	if err != nil {
 		return nil, err
 	}
-	if k.Phase != task.Interrupted {
+	if k.Phase != task.Interrupted && !(asleep && task.Asleep(k.Phase)) {
 		return nil, ErrTaskOver
 	}
 	w := newWork(c.e, k)
@@ -201,6 +219,7 @@ func (c *conversation) worker(id int64) (*conversation, error) {
 type newTask struct {
 	title, brief string
 	folder       string // empty for one of its own
+	parallel     bool   // see tools.NewTask
 	limit        int64
 	origin       task.Origin
 	outside      bool
@@ -245,7 +264,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return fail(err)
 	}
 	w := newWork(c.e, k)
-	w.work.outside, w.work.why = n.outside, n.why
+	w.work.outside, w.work.why, w.work.fresh, w.work.parallel = n.outside, n.why, true, n.parallel
 	w.tell("start", "")
 	c.e.workStates.Store(k.ID, workState{who: w.who(), title: k.Title, phase: k.Phase}) // it counts from here on
 	if err := c.e.adoptWork(w); err != nil {
@@ -256,7 +275,8 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 }
 
 // taskDir is where a task puts what it makes when it is about no folder in
-// particular. The session runs in the folder of the whale around it.
+// particular. The session runs in the folder of the whale around it, where it may
+// write.
 func (e *Engine) taskDir(k task.Task) string {
 	return filepath.Join(e.whaleDir(k.WhaleID), "tasks", fmt.Sprint(k.ID))
 }
@@ -276,12 +296,16 @@ func (c *conversation) tell(kind, text string) {
 func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error) {
 	s := c.session
 	p.Text = o.text
-	if !s.renewed {
+	if !s.renewed && !o.wake {
 		return p, func() {}, nil
 	}
 	b, err := c.brief()
 	if err != nil {
 		return p, nil, err
+	}
+	if !s.renewed {
+		p.Text += WakeText(b)
+		return p, func() {}, nil
 	}
 	p.Text = TaskText(b, c.e.cfg.Location) + o.text
 	return p, func() {
@@ -295,7 +319,13 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 // brief gathers what a session needs to know of the task it works on.
 func (c *conversation) brief() (TaskBrief, error) {
 	ctx, k := c.e.ctx, c.work
-	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder, Note: k.note, Run: k.why}
+	b := TaskBrief{
+		ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder,
+		Copy: k.copy, Branch: k.branch, FollowUp: k.followUp, Note: k.note, Run: k.why,
+	}
+	if err := c.briefFrom(&b); err != nil {
+		return b, err
+	}
 	said, err := c.e.whales.Before(ctx, c.whale, k.card, 0, 200)
 	if err != nil {
 		return b, err
@@ -312,6 +342,43 @@ func (c *conversation) brief() (TaskBrief, error) {
 	}
 	slices.Reverse(b.Recent)
 	return b, nil
+}
+
+// briefFrom adds what the job comes from: the words of the user, when they are
+// what it came of or was woken over, and the goal of the whale. Its memories are
+// not for it.
+func (c *conversation) briefFrom(b *TaskBrief) error {
+	ctx, k := c.e.ctx, c.work
+	var err error
+	if b.Words, err = c.userSaid(k.message); err != nil {
+		return err
+	}
+	if b.FollowUp != "" {
+		if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
+			return err
+		}
+	}
+	w, err := c.e.whales.Whale(ctx, c.whale)
+	if err != nil {
+		return err
+	}
+	b.Goal = oneLine(w.Duty)
+	return nil
+}
+
+// userSaid gives a message of the chat when the user said it, else nothing.
+func (c *conversation) userSaid(id int64) (string, error) {
+	if id == 0 {
+		return "", nil
+	}
+	switch m, err := c.e.whales.Message(c.e.ctx, id); {
+	case errors.Is(err, whale.ErrMessageNotFound):
+	case err != nil:
+		return "", err
+	case m.Kind == whale.KindUser && m.WhaleID == c.whale:
+		return m.Body, nil
+	}
+	return "", nil
 }
 
 // within says whether a clean path is a folder or lies in it.
@@ -361,12 +428,18 @@ func (c *conversation) publishWork() {
 		return
 	}
 	c.syncPhase()
+	if !k.atWork() && (k.looked || k.holds || k.queued != 0) {
+		c.leftWork(true)
+	}
 	s := workState{
 		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens,
 		stopping: k.ending != nil && k.ending.to == task.Stopped, left: strings.Join(k.left, "\n"),
 	}
 	if k.atWork() {
 		s.wait = c.waitsFor()
+		if k.queued != 0 {
+			s.wait = Wait{For: WaitFolder, Task: k.queued}
+		}
 	}
 	if c.turn != nil {
 		s.retry = c.turn.retry
@@ -485,7 +558,8 @@ func (c *conversation) closeWork() {
 		c.inChat(func(main *conversation) { main.closeRequest(id) })
 	}
 	c.publish()
-	if c.session != nil {
+	// One that is done keeps its session, which goes on when it is woken.
+	if c.session != nil && !task.Asleep(k.phase) {
 		c.check(c.e.whales.EndSegment(c.e.ctx, c.session.ID, "the task is over", ""))
 	}
 	c.dismissWork()
@@ -495,6 +569,7 @@ func (c *conversation) closeWork() {
 // after the current function.
 func (c *conversation) dismissWork() {
 	k := c.work
+	c.leftWork(false)
 	k.closed = true
 	k.idle()
 	c.closeSession()
@@ -669,6 +744,8 @@ func (c *conversation) shelve() {
 	}
 	left := c.jobNames()
 	c.moveTo(task.Interrupted)
+	// What it changed is counted from the note of its start once it goes on.
+	c.leftWork(false)
 	now, err := c.e.tasks.Get(c.e.ctx, k.id)
 	if err != nil {
 		c.check(err)
@@ -716,15 +793,20 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 	})
 }
 
-// outcomeData is what the line at the end of a task keeps. The rest is with the
-// task.
+// outcomeData is what the line at the end of a round of a task keeps. The rest
+// is with the task, as long as it has not been woken since: then the line has
+// what the round ended with in Summary and Unproven.
 type outcomeData struct {
-	Phase  Phase   `json:"phase"`
-	Notice *Notice `json:"notice,omitempty"`
+	Phase    Phase          `json:"phase"`
+	Notice   *Notice        `json:"notice,omitempty"`
+	Round    int            `json:"round,omitempty"`
+	Summary  string         `json:"summary,omitempty"`
+	Unproven []TaskEvidence `json:"unproven,omitempty"`
 }
 
 func outcomeLine(k task.Task, why *Notice) whale.NewMessage {
-	data, err := json.Marshal(outcomeData{Phase: k.Phase, Notice: why})
+	o := outcomeOf(k, why)
+	data, err := json.Marshal(outcomeData{Phase: k.Phase, Notice: why, Round: k.Round, Summary: o.Summary, Unproven: o.Unproven})
 	if err != nil {
 		panic(err) // only strings and numbers
 	}
@@ -882,6 +964,33 @@ func (c *conversation) goAgain(kind, text string, limit int64) error {
 	}
 	k.phase, k.nudged = task.Running, false
 	c.tell(kind, text)
+	c.post(c.next)
+	c.publish()
+	return nil
+}
+
+// wakeFor takes a task that is done up again for more of the same job: followUp is
+// what to do, and message what the whale was answering in the chat. The round
+// may spend limit more. It runs on the goroutine of the task, which the chat has
+// just loaded.
+func (c *conversation) wakeFor(followUp string, message, limit int64) error {
+	ctx, k := c.e.ctx, c.work
+	used, err := c.e.spending.Task(ctx, k.id)
+	if err == nil {
+		err = c.e.tasks.SetTokenLimit(ctx, k.id, used.Sum()+limit)
+	}
+	if err == nil {
+		_, err = c.e.tasks.Wake(ctx, k.id, followUp, message)
+	}
+	if err != nil {
+		c.dismissWork()
+		return err
+	}
+	k.phase, k.limit, k.nudged, k.note = task.Running, used.Sum()+limit, false, ""
+	k.followUp, k.wokenBy = followUp, message
+	k.told++
+	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true})
+	c.e.workStates.Store(k.id, workState{who: c.who(), title: k.title, phase: k.phase})
 	c.post(c.next)
 	c.publish()
 	return nil

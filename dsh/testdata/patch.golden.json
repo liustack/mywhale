@@ -27,11 +27,17 @@
  {
   "id": "sandbox-policy",
   "config": {
-   "additionalWritableRoots": [
-    "/shared"
-   ],
+   "additionalWritableRoots": [],
    "mode": "read-only"
   }
+ },
+ {
+  "insert": [
+   {
+    "id": "sandbox-policy-git",
+    "name": "@deepseek-ai/dsh-sandbox-policy-git"
+   }
+  ]
  },
  {
   "id": "agent-preset-registry",

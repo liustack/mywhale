@@ -147,3 +147,7 @@ func (f *fake) Trash(_ context.Context, c tools.Caller, paths []string) ([]tools
 func (f *fake) RequestFolder(_ context.Context, c tools.Caller, r tools.FolderRequest) error {
 	return f.record("RequestFolder", c, r)
 }
+
+func (f *fake) WakeTask(_ context.Context, c tools.Caller, w tools.TaskWake) (tools.Task, error) {
+	return f.task, f.record("WakeTask", c, w)
+}

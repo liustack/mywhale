@@ -110,13 +110,12 @@ func TestNothingStartsWhileHeld(t *testing.T) {
 func TestAnUpdateInTheMiddleOfTasks(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
-		k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Say("一半"); t.Job("make"); t.Hang() })
-		// One that never got to begin, as dsh has to be restarted for it.
-		dir := t.TempDir()
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{dir}}))
+		dir := attached(w, id)
+		k := startIn(w, id, "整理", dir, func(t *enginetest.Turn) { t.Say("一半"); t.Job("make"); t.Hang() })
+		// One that never got to begin, as the other one changes its folder.
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("task_start", args{"title": "归档", "brief": "x", "folder": dir}) })
 		w.Say(id, "再归档")
-		if x := w.TaskNow(2); x.Wait.For != engine.WaitOthers || x.Phase != engine.TaskRunning {
+		if x := w.TaskNow(2); x.Wait.For != engine.WaitFolder || x.Phase != engine.TaskRunning {
 			t.Errorf("the second task is %+v", x)
 		}
 		if _, busy := w.Hold(); len(busy) != 2 || busy[0].Title != "整理" {
@@ -141,7 +140,7 @@ func TestAnUpdateInTheMiddleOfTasks(t *testing.T) {
 		w.Must(w.ContinueTask(ctx, k.ID, 0))
 		phase(t, w, k.ID, engine.TaskClaimed)
 		contains(t, "it goes on in its session", w.Dsh.TaskChat(id)[0].Text, "was cut off")
-		lacks(t, "with no need of the brief", w.Dsh.TaskChat(id)[0].Text, "The job:")
+		lacks(t, "with no need of the brief", w.Dsh.TaskChat(id)[0].Text, "The job, as")
 		w.Must(w.ContinueTask(ctx, 2, 0))
 		phase(t, w, 2, engine.TaskClaimed)
 	})

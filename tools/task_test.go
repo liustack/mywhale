@@ -15,6 +15,9 @@ func TestTaskStart(t *testing.T) {
 		"StartTask", tools.Caller{WhaleID: 1},
 		tools.NewTask{Title: "Sort photos", Brief: "Sort /p by date", Folder: "/p", TokenLimit: 90000},
 		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
+	e.ok(s, "task_start", args{"title": "Fix signup", "brief": "b", "folder": "/code", "parallel": true},
+		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Fix signup", Brief: "b", Folder: "/code", Parallel: true},
+		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
 	long := func(n int) string { return strings.Repeat("a", n+1) }
 	e.ok(s, "task_start", args{"title": "Sort photos", "brief": "b", "memory_id": 12},
 		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Sort photos", Brief: "b", MemoryID: 12},
@@ -26,6 +29,7 @@ func TestTaskStart(t *testing.T) {
 		bad{"task_start", args{"title": "t", "brief": long(tools.MaxBrief)}, "brief is too long"},
 		bad{"task_start", args{"title": "t", "brief": "b", "folder": "~/p"}, "folder must be an absolute path"},
 		bad{"task_start", args{"title": "t", "brief": "b", "token_limit": -1}, "token_limit must be"},
+		bad{"task_start", args{"title": "t", "brief": "b", "parallel": true}, "parallel needs a folder"},
 		bad{"task_start", args{"title": "t", "brief": "b", "memory_id": -1}, "memory_id must be"},
 	)
 }
@@ -99,4 +103,31 @@ func TestTaskFinish(t *testing.T) {
 		bad{"task_finish", with(args{"kind": "link", "url": "example.com"}), "evidence 1: url must start with http"},
 		bad{"task_finish", with(args{"kind": "link", "url": "https://" + long(tools.MaxURL)}), "url is too long"},
 	)
+}
+
+func TestTaskContinue(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.task = tools.Task{ID: 6, Title: "Sort photos", Phase: "running"}
+	e.ok(s, "task_continue", args{"id": 6, "brief": "Sort the new ones too"},
+		"WakeTask", tools.Caller{WhaleID: 1}, tools.TaskWake{ID: 6, Brief: "Sort the new ones too"},
+		"Long task #6 goes on. The result comes back on its own, do not wait for it or start it again.")
+	e.rejects(s,
+		bad{"task_continue", args{"brief": "b"}, "id is required"},
+		bad{"task_continue", args{"id": 6}, "brief is required"},
+		bad{"task_continue", args{"id": 6, "brief": strings.Repeat("a", tools.MaxBrief+1)}, "brief is too long"},
+	)
+}
+
+// A task is told what is wrong with the pages it changed, and stays open.
+func TestTaskFinishWithPagesToFix(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.err = tools.PagesFirst{{Path: "/p/菜单.html", Errors: []tools.PageError{{File: "菜单.html", Line: 3, Text: "ReferenceError: x"}}}}
+	got, isErr := invoke(t, s, "task_finish", args{"task_id": 6, "summary": "s"})
+	want := "Task #6 is not closed. The app opened the web pages this task changed, and they have problems. Fix them, then call task_finish again:\n" +
+		"/p/菜单.html:\n- 菜单.html, line 3: ReferenceError: x. Nothing caught this. Fix it there."
+	if !isErr || got != want {
+		t.Errorf("got error=%v\n%s\nwant\n%s", isErr, got, want)
+	}
 }

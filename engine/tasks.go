@@ -69,9 +69,23 @@ type Task struct {
 	// Why says how one that is TaskInterrupted or TaskStopped was left, and what
 	// it had done by then. It is nil otherwise.
 	Why *Notice
-	// Evidence is what it was closed with, checked.
-	Evidence   []TaskEvidence
-	WorkDir    string
+	// Evidence is what its latest round was closed with, checked.
+	Evidence []TaskEvidence
+	// WorkDir is the folder it is about: Folder, or one of its own for what it
+	// makes.
+	WorkDir string
+	// Folder is the one of the user it changes, empty for none. Copy is a git
+	// worktree of it on Branch, which it works in instead, as another task was
+	// changing Folder when it began.
+	Folder, Copy, Branch string
+	// Asleep says that it is done and can be woken for more of the same job.
+	Asleep bool
+	// Round counts how often it was woken.
+	Round int
+	// Changed is how many files its latest round changed in Folder or Copy, -1
+	// when that is not known or it has no folder. It is counted when it stops
+	// working.
+	Changed    int
 	Tokens     int64
 	Guessed    int64 // of the Tokens, see Spending
 	TokenLimit int64
@@ -150,7 +164,11 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		ID: k.ID, WhaleID: k.WhaleID, CardID: k.CardID, Title: k.Title, Brief: k.Brief, Phase: k.Phase,
 		Origin: Origin{MessageID: k.Origin.MessageID, MemoryID: k.Origin.MemoryID, RunID: k.Origin.RoutineRunID, HandoffID: k.Origin.HandoffID},
 		Note:   k.Note, Summary: k.Summary, Evidence: k.Evidence, WorkDir: k.WorkDir, TokenLimit: k.TokenLimit,
+		Copy: k.Copy, Branch: k.Branch, Asleep: task.Asleep(k.Phase), Round: k.Round, Changed: k.Changed,
 		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt,
+	}
+	if k.WorkDir != e.taskDir(k) {
+		out.Folder = k.WorkDir
 	}
 	used, err := e.spending.Task(ctx, k.ID)
 	if err != nil {
@@ -235,7 +253,7 @@ func (e *Engine) onTask(ctx context.Context, id int64, f func(c *conversation) e
 	}
 	var w *conversation
 	if err := main.call(ctx, func() (err error) {
-		w, err = main.worker(id)
+		w, err = main.worker(id, false)
 		return err
 	}); err != nil {
 		return err
@@ -343,7 +361,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 		return tools.Task{}, noneLeft
 	}
 	if n.Folder != "" {
-		if err := b.e.mayWorkIn(ctx, c.WhaleID, n.Folder); err != nil {
+		if n.Folder, err = b.e.mayWorkIn(ctx, c.WhaleID, n.Folder); err != nil {
 			return tools.Task{}, err
 		}
 	}
@@ -357,42 +375,132 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	}
 	var k task.Task
 	err = main.call(ctx, func() error {
-		running := 0
-		for _, w := range b.e.workers(c.WhaleID) {
-			if s, ok := b.e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
-				running++
-			}
-		}
-		if running >= maxTasks {
+		if running := b.e.atWork(c.WhaleID); running >= maxTasks {
 			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
 		}
-		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, limit: n.TokenLimit, origin: origin, outside: at.outside})
+		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, limit: n.TokenLimit, origin: origin, outside: at.outside})
 		return err
 	})
 	return toolTask(k, 0), err
 }
 
-// mayWorkIn refuses a folder the whale may not write to.
-func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) error {
+// WakeTask takes a task of the whale that is done up again, in its own session
+// and folder. A folder or copy that is gone keeps it asleep: it is not looked for
+// elsewhere.
+func (b backend) WakeTask(ctx context.Context, c tools.Caller, x tools.TaskWake) (tools.Task, error) {
+	at, err := b.e.locate(ctx, c, "task_continue")
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if at.task != 0 {
+		return tools.Task{}, chatOnly
+	}
+	k, err := b.e.tasks.Get(ctx, x.ID)
+	if errors.Is(err, task.ErrNotFound) || err == nil && k.WhaleID != c.WhaleID {
+		return tools.Task{}, refuse("You have no task #%d. Look up the right number with task_list.", x.ID)
+	}
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if err := b.e.mayWake(k); err != nil {
+		return tools.Task{}, err
+	}
+	limits, err := b.e.limits(ctx)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if left, err := b.e.dayLeft(ctx); err != nil {
+		return tools.Task{}, err
+	} else if !left {
+		return tools.Task{}, noneLeft
+	}
+	main, err := b.e.conversation(c.WhaleID)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	var w *conversation
+	if err := main.call(ctx, func() error {
+		if n := b.e.atWork(c.WhaleID); n >= maxTasks {
+			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", n)
+		}
+		if b.e.worker(k.ID) != nil {
+			// It closed a moment ago, and its turn has not quite ended.
+			return refuse("Task #%d is just ending. Try again in a moment.", k.ID)
+		}
+		w, err = main.worker(k.ID, true)
+		return err
+	}); err != nil {
+		return tools.Task{}, err
+	}
+	err = w.call(ctx, func() error { return w.wakeFor(x.Brief, at.message, limits.Task) })
+	return toolTask(k, 0), err
+}
+
+// mayWake refuses to wake a task that is not asleep, or that has nowhere to work.
+func (e *Engine) mayWake(k task.Task) error {
+	switch {
+	case atWork(k.Phase):
+		return refuse("Task #%d is still at work. Wait for its result, then wake it if there is more to do.", k.ID)
+	case k.Phase == task.Interrupted:
+		return refuse("Task #%d was interrupted before it was done. The user can let it go on from its card. Tell them, or start a new task.", k.ID)
+	case k.Phase == task.Stopped:
+		return refuse("The user stopped task #%d. Start a new task if there is more to do.", k.ID)
+	}
+	if k.Copy != "" {
+		if _, err := realFolder(k.Copy); err != nil {
+			return refuse("The copy task #%d worked in, %s, is gone, so it cannot go on. Start a new task if there is more to do.", k.ID, k.Copy)
+		}
+		return nil
+	}
+	if k.WorkDir != e.taskDir(k) {
+		if _, err := realFolder(k.WorkDir); err != nil {
+			return refuse("The folder of task #%d, %s, is gone. Ask the user where it went, and do not guess or look for it.", k.ID, k.WorkDir)
+		}
+	}
+	return nil
+}
+
+// atWork counts the long tasks of a whale that are not over. It runs on the
+// goroutine of the chat.
+func (e *Engine) atWork(whaleID int64) int {
+	n := 0
+	for _, w := range e.workers(whaleID) {
+		if s, ok := e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
+			n++
+		}
+	}
+	return n
+}
+
+// mayWorkIn gives the folder a task of the whale is to change, without links, or
+// refuses it. A whale that may only read can have a task in a folder added for
+// it: that asks before each change.
+func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (string, error) {
 	real, err := realFolder(folder)
 	if err != nil {
-		return refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
+		return "", refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
 	}
-	ok, err := e.canWrite(ctx, whaleID, real)
-	if err != nil || ok {
-		return err
+	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
+		return "", refuse("%s holds the records of this app, which no task may change.", folder)
+	} else if err != nil {
+		return "", err
 	}
 	w, err := e.whales.Whale(ctx, whaleID)
 	if err != nil {
-		return err
+		return "", err
+	}
+	if w.Permission == whale.PermissionFull || e.ownFolder(w, real) {
+		return real, nil
 	}
 	if w.Permission == whale.PermissionReadOnly {
-		return refuse("The user has set you to read only, so you may not write to %s. Leave folder out, and tell them what you would need to change.", folder)
+		return "", refuse("The user has set you to read only, so you may not change %s. Leave folder out, and tell them what you would need to change.", folder)
 	}
-	return refuse("You may not write to %s. Ask for it with folder_request first, or leave folder out.", folder)
+	return "", refuse("You may not change %s. Ask for it with folder_request first, or leave folder out.", folder)
 }
 
-// canWrite says whether a whale may write to a folder, given without links.
+// canWrite says whether a whale may change what is at a path, given without
+// links: in its own folder, in the folders added for it, or anywhere when it may
+// do everything.
 func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool, error) {
 	w, err := e.whales.Whale(ctx, whaleID)
 	if err != nil {
@@ -404,13 +512,30 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
-	return e.letIn(ctx, whaleID, real)
+	if own, err := realFolder(e.whaleDir(whaleID)); err == nil && within(real, own) {
+		return true, nil
+	}
+	return e.ownFolder(w, real), nil
+}
+
+// ownFolder says whether a path is in one of the folders added for a whale.
+func (e *Engine) ownFolder(w whale.Whale, real string) bool {
+	for _, f := range w.Folders {
+		if f, err := realFolder(f); err == nil && within(real, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // mayRead says whether a whale may have a file opened that is given without links:
-// what is its own, and what lies in the folders whales were let into. One that may
-// do everything may open everything but what is the application's.
+// what is its own, what lies in the folders added for whales, and what is in the
+// copies tasks work in. One that may do everything may open everything but what is
+// the application's.
 func (e *Engine) mayRead(ctx context.Context, whaleID int64, real string) (bool, error) {
+	if e.inCopies(real) {
+		return true, nil
+	}
 	if !inside(real, e.whaleDir(whaleID)) && (inside(real, e.cfg.Dir) || e.cfg.Records != "" && inside(real, e.cfg.Records)) {
 		return false, nil
 	}
@@ -515,10 +640,19 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		return out, err
 	}
 	// The pages are looked at before the task is held up: that takes seconds, and
-	// the task can still be stopped meanwhile.
-	seen, err := b.e.seeEvidence(ctx, c.WhaleID, k.WorkDir, f.Evidence)
+	// the task can still be stopped meanwhile. All of them share the time dsh gives
+	// a tool.
+	looks, cancel := context.WithTimeout(ctx, pagesTime)
+	defer cancel()
+	seen, err := b.e.seeEvidence(looks, c.WhaleID, k.WorkDir, f.Evidence)
 	if err != nil {
 		return out, err
+	}
+	var faulty []faultyPage
+	if !f.Failed {
+		if faulty, err = b.e.faultyPages(looks, c.WhaleID, k); err != nil {
+			return out, err
+		}
 	}
 	err = w.call(ctx, func() error {
 		w.syncPhase()
@@ -529,6 +663,9 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 			return refuse("This task is being stopped. Do nothing more.")
 		case k.phase != task.Running:
 			return refuse("Something you asked the user is still open. Close the task once they have answered.")
+		}
+		if fix := w.toFix(faulty); len(fix) > 0 {
+			return fix
 		}
 		var done task.Task
 		var err error

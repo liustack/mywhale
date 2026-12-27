@@ -277,3 +277,71 @@ func pageForWhale(path string, l page.Look) tools.PageLook {
 	}
 	return out
 }
+
+// faultyPage is a web page a long task changed that has problems, as it is now.
+type faultyPage struct {
+	look    tools.PageLook
+	version pageVersion
+}
+
+type pageVersion struct {
+	size     int64
+	modified time.Time
+}
+
+// faultyPages looks at the web pages the round of a long task changed in the
+// folder of the user it works in, and gives those with problems: the task changes
+// them in place and hands nothing over, so present does not look at them. A task
+// without such a folder hands what it makes over. What cannot be told is left
+// out.
+func (e *Engine) faultyPages(ctx context.Context, whaleID int64, k task.Task) ([]faultyPage, error) {
+	if k.WorkDir == e.taskDir(k) {
+		return nil, nil
+	}
+	before, ok, err := e.tasks.Snapshot(e.ctx, k.ID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	dir := k.RunDir()
+	at, cancel := context.WithTimeout(e.ctx, lookTime)
+	now, err := task.Take(at, dir)
+	cancel()
+	if err != nil {
+		return nil, nil // it is gone, which the round says once it ends
+	}
+	changed, _ := before.Changes(now)
+	var out []faultyPage
+	for _, rel := range changed {
+		path := filepath.Join(dir, rel)
+		_, info, err := pageAt(path)
+		if !page.Is(path) || err != nil {
+			continue
+		}
+		l, ok, err := e.PageLook(e.ctx, whaleID, path)
+		if err == nil && !ok {
+			l, err = e.see(ctx, whaleID, path)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if l.State == page.Faulty {
+			out = append(out, faultyPage{pageForWhale(path, l), pageVersion{info.Size(), info.ModTime()}})
+		}
+	}
+	return out, nil
+}
+
+// toFix gives the faulty pages a long task has not been told of as they are now,
+// and notes that it is told. It runs on the goroutine of the task.
+func (c *conversation) toFix(all []faultyPage) tools.PagesFirst {
+	k := c.work
+	var fix tools.PagesFirst
+	for _, p := range all {
+		if k.toldPages[p.look.Path] == p.version {
+			continue
+		}
+		k.toldPages[p.look.Path] = p.version
+		fix = append(fix, p.look)
+	}
+	return fix
+}
