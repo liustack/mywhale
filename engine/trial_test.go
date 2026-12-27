@@ -37,8 +37,8 @@ func tried(w *enginetest.World, id int64) engine.Trial {
 	return *x
 }
 
-// steps gives what is on a list of a trial, a line each.
-func steps(all []engine.TrialStep) []string {
+// stepLines gives what is on a list of a trial, a line each.
+func stepLines(all []engine.TrialStep) []string {
 	var out []string
 	for _, s := range all {
 		line := s.Tool[strings.LastIndex(s.Tool, "__")+1:] + " " + string(s.Args)
@@ -132,7 +132,7 @@ func TestATrialChangesNothing(t *testing.T) {
 		if x.Status != routine.StatusDone || x.Summary != "以后每天早上给你一份早报" || x.Why != nil {
 			t.Errorf("trial %+v", x)
 		}
-		held := strings.Join(steps(x.Held), "\n")
+		held := strings.Join(stepLines(x.Held), "\n")
 		contains(t, "held", held, "trash_put", "memory_write", "whale_ask", "present", "ask folder_request", "ask whale_propose",
 			`would_do {"kind":"command","what":"git push"}`, "ask peek", "\nwrite", "ask send")
 		for _, not := range []string{"routine_delete", "task_start", "find"} {
@@ -140,7 +140,7 @@ func TestATrialChangesNothing(t *testing.T) {
 				t.Errorf("%s is on the list:\n%s", not, held)
 			}
 		}
-		if got := steps(x.Looked); !slices.Equal(got, []string{`find {"q":"x"}`}) {
+		if got := stepLines(x.Looked); !slices.Equal(got, []string{`find {"q":"x"}`}) {
 			t.Errorf("looked %q", got)
 		}
 	})
@@ -169,7 +169,7 @@ func TestATrialEndsWhenItCouldDoMore(t *testing.T) {
 			t.Say("好")
 		})
 		try(w, r.ID)
-		if x := tried(w, r.ID); x.Status != routine.StatusDone || !slices.Equal(steps(x.Held), []string{`ask read {"path":"/etc/x"}`}) {
+		if x := tried(w, r.ID); x.Status != routine.StatusDone || !slices.Equal(stepLines(x.Held), []string{`ask read {"path":"/etc/x"}`}) {
 			t.Errorf("trial %+v", x)
 		}
 		if all := w.Notifications(); len(all) != 0 {
@@ -248,11 +248,11 @@ func TestATrialIsNoRunAndNoTask(t *testing.T) {
 		if x.Tokens != 120 || x.Would != 1 || x.Changed {
 			t.Errorf("trial %+v", x)
 		}
-		if got := steps(x.Looked); !slices.Equal(got, []string{`web_search {"query":"早间新闻"}`, `read {"path":"/a/b.md"}`}) {
+		if got := stepLines(x.Looked); !slices.Equal(got, []string{`web_search {"query":"早间新闻"}`, `read {"path":"/a/b.md"}`}) {
 			t.Errorf("looked %q", got)
 		}
 		// Where the whale may not write the user would have been asked.
-		if got := steps(x.Held); len(got) != 1 || !strings.HasPrefix(got[0], "ask would_do") {
+		if got := stepLines(x.Held); len(got) != 1 || !strings.HasPrefix(got[0], "ask would_do") {
 			t.Errorf("held %q", got)
 		}
 		if n := len(runs(w, r.ID)); n != 0 {

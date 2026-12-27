@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
 )
 
 // 弹通知要等主线程，头一次还要等用户答不答应。引擎不能跟着等：退出时主线程正等着引擎。
@@ -31,8 +33,7 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		}, func(err error) { t.Error(err) })
 		var told []bool
 		words := func(n engine.Notification) (title, text string) { return n.Whale, n.About[0].Title }
-		label := func(k engine.NotificationKind) string { return "关掉 " + string(k) }
-		go h.run(ctx, words, label, func(on bool) { told = append(told, on) })
+		go h.run(ctx, words, buttonsOf(&live.Live{}), func(on bool) { told = append(told, on) })
 		a := engine.Notification{Kind: engine.NotifyNeedsYou, Whale: "小鲸", About: []engine.About{{Title: "要推标签"}}, WhaleID: 3, MessageID: 40, TaskID: 5}
 		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "每月对账", About: []engine.About{{Title: "好了"}}, WhaleID: 4, Off: engine.NotifyTaskDone}
 		for _, n := range []engine.Notification{a, b} {
@@ -60,7 +61,7 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		if len(shown[0].Actions) != 0 {
 			t.Errorf("待处理的事上有按钮 %+v", shown[0].Actions)
 		}
-		if as := shown[1].Actions; len(as) != 1 || as[0].Title != "关掉 task_done" || as[0].Foreground || as[0].Destructive {
+		if as := shown[1].Actions; len(as) != 1 || as[0].Title != locales.NoticesOffTaskDone() || as[0].Foreground || as[0].Destructive {
 			t.Errorf("做完的那条上，按钮是 %+v", as)
 		} else if k, ok := parseOff(shown[1].ID, as[0].ID); !ok || k != notices.TaskDone {
 			t.Errorf("按了关掉的是 %q", k)
@@ -92,13 +93,36 @@ func TestOnlyOurOwnButtonsTurnKindsOff(t *testing.T) {
 	}
 }
 
+// 按钮上写的是哪一件、什么时候问的、怎么定，隔多久、换了进程都认得回来。别人的和写坏的不认。
+func TestAButtonIsReadBack(t *testing.T) {
+	at := spot{whale: 3, task: 5}
+	id := at.id(engine.NotifyNeedsYou)
+	for _, p := range []engine.Press{
+		{Do: engine.PressApprove, Ask: 7, At: time.UnixMilli(1_800_000_000_123)},
+		{Do: engine.PressDeny, Ask: 7, At: time.UnixMilli(1_800_000_000_123)},
+		{Do: engine.PressAnswer, Ask: 8, At: time.UnixMilli(1), Choice: 2},
+	} {
+		if to, got, ok := parsePress(id, pressID(p)); !ok || got != p || to != at {
+			t.Errorf("%+v 读回来是 %+v，在 %+v，%v", p, got, to, ok)
+		}
+	}
+	for _, c := range []struct{ id, action string }{
+		{"mygo-abc", "press/approve/7/1/0"}, {id, ""}, {id, "off/task_done"}, {id, "press/approve/7"}, {id, "press/approve/7/x/0"},
+		{id, "press/allow/7/1/0"}, {id, "press//7/1/0"}, {id, "approve/7/1/0"}, {id, "press/approve/7/1/0/9"},
+	} {
+		if _, p, ok := parsePress(c.id, c.action); ok {
+			t.Errorf("%q 上的 %q 认成了 %+v", c.id, c.action, p)
+		}
+	}
+}
+
 func TestNotifyingThatFailsIsLogged(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var logged []error
 		h := newHerald(func(context.Context, mygo.NotificationOptions) error { return errors.New("no") }, func(err error) { logged = append(logged, err) })
-		go h.run(ctx, func(engine.Notification) (title, text string) { return "", "" }, nil, func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
+		go h.run(ctx, func(engine.Notification) (title, text string) { return "", "" }, buttonsOf(&live.Live{}), func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
 		h.Notify(ctx, engine.Notification{})
 		synctest.Wait()
 		if len(logged) != 1 {

@@ -127,9 +127,9 @@ func (k Task) RunDir() string {
 	return k.WorkDir
 }
 
-// since is when what the latest round made begins. A file counts from the first
+// Since is when what the latest round made begins. A file counts from the first
 // start of a round on: what was made before an interruption is of it too.
-func (k Task) since() time.Time {
+func (k Task) Since() time.Time {
 	if k.WokenAt.After(k.CreatedAt) {
 		return k.WokenAt
 	}
@@ -143,6 +143,10 @@ const (
 	EvidenceFile    EvidenceKind = "file"
 	EvidenceCommand EvidenceKind = "command"
 	EvidenceLink    EvidenceKind = "link"
+	// These only the application finds, see Find. Nobody hands them in.
+	EvidenceTests   EvidenceKind = "tests"
+	EvidenceCommits EvidenceKind = "commits"
+	EvidencePull    EvidenceKind = "pull_request"
 )
 
 // Reason says why a piece of evidence did not pass.
@@ -160,6 +164,8 @@ const (
 	ReasonNoResult   Reason = "no_tool_result"
 	ReasonLink       Reason = "links_not_checked"
 	ReasonOwnCommand Reason = "own_commands_prove_nothing"
+	// The last run of the tests went wrong, see Evidence.Tests for how.
+	ReasonTestsFailed Reason = "tests_failed"
 	// Of a long task given as proof that a goal is reached: it is not one of
 	// the whale's, or the app did not check it.
 	ReasonTaskUnverified Reason = "task_not_verified"
@@ -180,8 +186,8 @@ type Seen struct {
 	Modified time.Time
 }
 
-// Evidence is one piece of proof. Finish fills Verified and Reason and
-// ignores what the caller put there.
+// Evidence is one piece of proof. Finish fills Verified and Reason of what is
+// handed in and ignores what the caller put there.
 type Evidence struct {
 	Kind EvidenceKind
 	Path string // file
@@ -189,11 +195,18 @@ type Evidence struct {
 	// The caller must take it from that record, never from text the model
 	// wrote: this package can only tell that it is there.
 	ResultID int64
-	Excerpt  string // command
+	Excerpt  string // command, with what it printed below, and tests, the command alone
 	// Own says that the command has one of the application's own in it. It is not
 	// kept.
 	Own bool   `json:"-"`
-	URL string // link
+	URL string // link, pull request
+	// One of these is there for a kind that the application finds.
+	Tests   *Tests   `json:",omitempty"`
+	Commits []Commit `json:",omitempty"`
+	Pull    *Pull    `json:",omitempty"`
+	// Found says that nobody handed it in: the application saw it in what the task
+	// did. It is shown, and is no proof that the task is done.
+	Found bool `json:",omitempty"`
 	// Seen is for a file that is a web page, which does not pass without it. It is
 	// not kept.
 	Seen     *Seen `json:"-"`

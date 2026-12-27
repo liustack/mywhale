@@ -814,3 +814,39 @@ func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
 		r.Sleep(5 * time.Second)
 	})
 }
+
+// 任务从哪句话来、走到哪了，界面拿到的和引擎里的是同一处。
+func TestWhereATaskCameFromAndWhatItDid(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		b := r.board(id)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("task_start", map[string]any{"title": "订酒店", "brief": "找两家安静的"})
+			t.Say("开始了")
+		})
+		r.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+			t.Ours("task_progress", map[string]any{"task_id": t.Task(), "note": "找酒店"})
+			t.Pause(time.Hour)
+			t.Ours("task_progress", map[string]any{"task_id": t.Task(), "note": "比价"})
+			t.Hang()
+		})
+		said := r.Say(id, "帮我订酒店")
+		r.Sleep(2 * time.Hour)
+		k := b.one()
+		if k.From.Kind != tasks.FromSaid || k.From.Whale != id || k.From.Entry != said.ID || k.From.Text != "帮我订酒店" || k.From.At.IsZero() {
+			t.Errorf("从 %+v 来", k.From)
+		}
+		if len(k.Trail) != 2 || k.Trail[0].Text != "找酒店" || k.Trail[1].Text != "比价" || k.Trail[1].At.Sub(k.Trail[0].At) != time.Hour {
+			t.Fatalf("走到 %+v", k.Trail)
+		}
+		inside := r.sv.Conversations.InsideEntries(k.ID, 0, 100)
+		var found bool
+		for _, e := range inside {
+			found = found || e.ID == k.Trail[1].Entry && e.Text == "比价"
+		}
+		if !found {
+			t.Errorf("经过里没有第 %d 条：%+v", k.Trail[1].Entry, inside)
+		}
+		b.same()
+	})
+}

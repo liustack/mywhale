@@ -56,6 +56,7 @@ type work struct {
 
 	phase   task.Phase
 	note    string
+	trail   []Step // where it said it is in this round, see noted
 	tokens  int64
 	ending  *ending
 	left    []string       // could not be stopped
@@ -82,6 +83,7 @@ type workState struct {
 	title    string
 	phase    task.Phase
 	note     string
+	trail    []Step
 	tokens   int64
 	stopping bool
 	wait     Wait
@@ -196,6 +198,11 @@ func (c *conversation) worker(id int64, asleep bool) (*conversation, error) {
 		return nil, ErrTaskOver
 	}
 	w := newWork(c.e, k)
+	if k.Phase == task.Interrupted {
+		if err := w.readTrail(k); err != nil {
+			return nil, err
+		}
+	}
 	seg, ok, err := c.e.whales.TaskSegment(ctx, id)
 	if err != nil {
 		return nil, err
@@ -455,7 +462,7 @@ func (c *conversation) publishWork() {
 		c.leftWork(true)
 	}
 	s := workState{
-		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens,
+		who: c.who(), title: k.title, phase: k.phase, note: k.note, trail: k.trail, tokens: k.tokens,
 		stopping: k.ending != nil && k.ending.to == task.Stopped, left: strings.Join(k.left, "\n"),
 	}
 	if k.atWork() {
@@ -547,7 +554,16 @@ func (c *conversation) nudge() {
 		c.tell("nudge", NudgeText(k.id, c.jobNames()))
 		return
 	}
-	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil)
+	var found []task.Evidence
+	now, err := c.e.tasks.Get(c.e.ctx, k.id)
+	if err == nil {
+		found, err = c.e.findIn(c.e.ctx, now)
+	}
+	if err != nil {
+		c.check(err)
+		return
+	}
+	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil, found...)
 	if err != nil {
 		c.check(err)
 		return
@@ -1027,7 +1043,7 @@ func (c *conversation) wakeFor(followUp string, message, limit, heard int64) err
 		c.dismissWork()
 		return err
 	}
-	k.phase, k.limit, k.nudged, k.note = task.Running, used.Sum()+limit, false, ""
+	k.phase, k.limit, k.nudged, k.note, k.trail = task.Running, used.Sum()+limit, false, "", nil
 	k.followUp, k.wokenBy = followUp, message
 	k.told++
 	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true, message: heard})

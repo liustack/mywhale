@@ -76,6 +76,27 @@ func TestAKindThatCouldNotBeTurnedOffIsTold(t *testing.T) {
 	}
 }
 
+// 通知上点的没算数，也等回到窗口才说，说清为什么，点「去看看」就到那件事。
+func TestAClickThatDidNotCountIsTold(t *testing.T) {
+	d := open(t, setup{})
+	d.SetWindowActive(false)
+	looked := 0
+	d.win.NotTaken(errors.New(locales.ErrorAskOver()), func() { looked++ })
+	d.Advance(time.Minute)
+	if d.HasText(locales.NoticesNotTaken()) {
+		t.Error("窗口还在后面就说了")
+	}
+	d.SetWindowActive(true)
+	d.Advance(time.Second)
+	if !d.HasText(locales.NoticesNotTaken()) || !d.HasText(locales.ErrorAskOver()) {
+		t.Fatal("没说没算数，或者没说为什么")
+	}
+	d.click(t, locales.NoticesLook())
+	if looked != 1 {
+		t.Errorf("去看了 %d 次", looked)
+	}
+}
+
 // 拍给人看，两种语言，深浅各一张。
 func TestShootHush(t *testing.T) {
 	for _, tag := range apptest.Languages {
@@ -89,6 +110,14 @@ func TestShootHush(t *testing.T) {
 					t.Errorf("%s：没说", tag)
 				}
 				d.shoot(t, "hush-"+look+"-"+tag)
+
+				d = open(t, setup{dark: dark, lang: tag})
+				d.win.NotTaken(errors.New(locales.ErrorAskOver()), func() {})
+				d.Advance(time.Second)
+				if !d.HasText(locales.NoticesLook()) {
+					t.Errorf("%s：没给去看的地方", tag)
+				}
+				d.shoot(t, "not-taken-"+look+"-"+tag)
 			}
 		})
 	}

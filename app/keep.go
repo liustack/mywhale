@@ -25,7 +25,12 @@ type Saved struct {
 	Places        map[int64]chat.Spot `json:",omitempty"` // 每条对话滚到哪
 	// Fresh 是空白页上写了还没发的。
 	Fresh string `json:",omitempty"`
-	// Summon 是随时唤出窗口的快捷键，空着就是没设。
+	// Talked 是你最近跟谁说过话，小面板默认发给它。
+	Talked int64 `json:",omitempty"`
+	// Quick 是小面板里写了还没发的，QuickTo 是要发给谁。
+	Quick   string `json:",omitempty"`
+	QuickTo int64  `json:",omitempty"`
+	// Summon 是随时叫出小面板的快捷键，空着就是没设。
 	Summon string `json:",omitempty"`
 	// TextSize 是选过的正文字号，没选过是 0。
 	TextSize float32 `json:",omitempty"`
@@ -69,8 +74,11 @@ func (v Saved) Save(path string) error {
 
 // Now 是窗口此刻的样子。只在界面的协程里调用。
 func (w *Window) Now() Saved {
-	v := Saved{Whale: w.whale.Peek(), Fresh: w.written(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), AwaitSecond: w.saved.AwaitSecond, Summon: w.saved.Summon, TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
+	v := Saved{Whale: w.whale.Peek(), Fresh: w.written(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), AwaitSecond: w.saved.AwaitSecond, Summon: w.saved.Summon, Talked: w.talked, Quick: w.quick.draft.Text.Peek(), TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
 		Sidebar: w.drags[0].Peek(), Inspector: w.drags[1].Peek(), Places: map[int64]chat.Spot{}}
+	if v.Quick != "" {
+		v.QuickTo = w.quick.to.Peek()
+	}
 	// 没打开过的对话，位置照旧留着。
 	for id, p := range w.saved.Places {
 		if w.threads[id] == nil {
@@ -91,7 +99,7 @@ func (w *Window) resize(steps int) {
 	w.Text.Set(theme.TextSizes[min(max(at, 0), len(theme.TextSizes)-1)])
 }
 
-// Summon 是随时唤出窗口的快捷键，SetSummon 换一个。
+// Summon 是随时叫出小面板的快捷键，SetSummon 换一个。
 func (w *Window) Summon() ui.KeyShortcut {
 	k, err := ui.ParseKeyShortcut(w.saved.Summon)
 	if err != nil {
@@ -100,7 +108,7 @@ func (w *Window) Summon() ui.KeyShortcut {
 	return k
 }
 
-// SetSummon 换一个唤出窗口的快捷键，零值是不要。
+// SetSummon 换一个叫出小面板的快捷键，零值是不要。
 func (w *Window) SetSummon(k ui.KeyShortcut) {
 	w.saved.Summon = ""
 	if !k.IsZero() {
