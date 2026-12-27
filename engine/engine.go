@@ -81,6 +81,8 @@ type Config struct {
 	// ConnectorHTTP and Chrome are those of connector.Config.
 	ConnectorHTTP http.RoundTripper
 	Chrome        string
+	// Browser is that of connector.Config.
+	Browser connector.Browser
 	// MacOS is the version of the system, by default the one there is.
 	MacOS string
 
@@ -241,7 +243,7 @@ func New(cfg Config) (*Engine, error) {
 	e.pages = page.NewStore(cfg.DB, now)
 	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
-		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
+		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome, Browser: cfg.Browser,
 	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.closing, e.giveUp = context.WithCancel(context.Background())
@@ -252,7 +254,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
-	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst})
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Moved: e.browserMoved})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})

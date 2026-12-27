@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -124,9 +125,17 @@ func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) 
 func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conversation, again <-chan struct{}) {
 	e.sessions.passing.Lock()
 	defer e.sessions.passing.Unlock()
-	at, ok, again := e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose)
+	at, ok := placed{}, false
+	if k.Seat != nil {
+		at, ok = k.Seat.Value.(placed)
+	}
 	if !ok {
-		return nil, again
+		if at, ok, again = e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose); !ok {
+			return nil, again
+		}
+		if k.Seat != nil {
+			k.Seat.Value = at
+		}
 	}
 	w.CallID = at.call
 	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k) }) {
@@ -148,7 +157,20 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 		return
 	}
 	t.gates = append(t.gates, w.AskID)
-	c.approvalAsked(t, w, k.Args)
+	args, detail := k.Args, k.Args
+	if p := k.Page; p != nil {
+		d := browserDetail{Browser: &BrowserAsk{Site: p.Site, Step: p.Step, What: p.What}, Args: args}
+		if p.Step != "" {
+			args, d.Args = nil, nil
+		}
+		var err error
+		if detail, err = json.Marshal(d); err != nil {
+			c.check(err)
+			c.decide(w.AskID, false)
+			return
+		}
+	}
+	c.approvalAsked(t, w, args, detail)
 }
 
 // closeGates gives a no to every call the user has not answered. A stop does not

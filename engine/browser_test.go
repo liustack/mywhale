@@ -1,0 +1,180 @@
+package engine_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/connector/browsertest"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+const shop = "https://shop.test/account"
+
+// surfer is a whale with the browser.
+func surfer(w *enginetest.World) int64 {
+	w.T.Helper()
+	w.Browser.Put(shop, browsertest.Site{Title: "Shop", Controls: []browsertest.Control{
+		{Ref: "e3", Is: "textbox", Tag: "input", Attrs: map[string]string{"name": "q"}, Words: "Search"},
+		{Ref: "e4", Is: "textbox", Tag: "input", Attrs: map[string]string{"type": "password"}, Words: "Password"},
+		{Ref: "e7", Is: "button", Tag: "button", Words: "Order now"},
+	}})
+	id := w.NewWhale("小蓝", "")
+	_, err := w.OpenBrowser(ctx, id, true)
+	w.Must(err)
+	w.Sleep(3 * time.Second)
+	return id
+}
+
+// surfs plays a whale that uses the browser: pairs of a tool and its arguments.
+func surfs(answers *[]string, calls ...string) enginetest.Scene {
+	return func(t *enginetest.Turn) {
+		for i := 0; i < len(calls); i += 2 {
+			answer, _ := t.Theirs("browser", calls[i], calls[i+1])
+			*answers = append(*answers, answer)
+		}
+	}
+}
+
+// browsed fails the test when anything else got to the browser since the last time.
+func browsed(t *testing.T, w *enginetest.World, what string, want ...string) {
+	t.Helper()
+	w.Settle()
+	got := w.Browser.Calls()
+	for i, c := range got {
+		_, got[i], _ = strings.Cut(c, " ") // whose it is
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: the browser got %q, want %q", what, got, want)
+	}
+}
+
+const toShop = `{"url":"` + shop + `"}`
+
+// It stops at a page to sign in to, the user does it and says so, and it goes on
+// from the page as it is then.
+func TestTheUserSignsIn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		c, err := w.Connectors(ctx)
+		w.Must(err)
+		w.Must(w.SetConnectorTools(ctx, c[0].ID, false, engine.ToolDirect))
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_type", `{"target":"e4","text":"hunter2"}`))
+		w.Say(id, "看看我的订单")
+		w.Sleep(72 * time.Hour)
+		a := w.Waits()
+		if a.Browser == nil || *a.Browser != (engine.BrowserAsk{Site: "shop.test", Step: engine.StepSignIn}) || a.Unseen || a.MessageID == 0 {
+			t.Fatalf("the card shows %+v", a)
+		}
+		if strings.Contains(string(a.Args), "hunter2") {
+			t.Errorf("the card keeps what was to be typed: %s", a.Args)
+		}
+		if b := w.Engine.Browser(id); !b.Held || b.Site != "shop.test" {
+			t.Errorf("the browser is %+v", b)
+		}
+		browsed(t, w, "before the user has done it", "browser_navigate "+toShop)
+
+		w.Must(w.TakeBrowser(ctx, id))
+		if got := w.Browser.Shown(); !slices.Equal(got, []int64{id}) {
+			t.Errorf("shown %v", got)
+		}
+		w.Browser.Put("https://shop.test/orders", browsertest.Site{Title: "Your orders"})
+		w.Browser.Go(id, "https://shop.test/orders")
+		w.Must(w.Approve(ctx, a.ID))
+		browsed(t, w, "once it is done", "browser_snapshot {}")
+		if len(got) != 2 || !strings.Contains(got[1], "Your orders") || !strings.Contains(got[1], "was not done") {
+			t.Errorf("the whale reads %q", got)
+		}
+		if b := w.Engine.Browser(id); b.Held {
+			t.Errorf("still with the user: %+v", b)
+		}
+		var kept int
+		w.Must(w.DB.QueryRow(`SELECT count(*) FROM approval WHERE detail LIKE '%hunter2%' OR summary LIKE '%hunter2%'`).Scan(&kept))
+		if kept != 0 {
+			t.Error("the password is in the records of the card")
+		}
+	})
+}
+
+func TestTheUserWillNotSignIn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_hand_over", `{"for":"payment"}`))
+		w.Say(id, "买一个")
+		w.Must(w.Approve(ctx, w.Waits().ID)) // to open the page
+		a := w.Waits()
+		if a.Browser == nil || a.Browser.Step != engine.StepPayment {
+			t.Fatalf("the card shows %+v", a.Browser)
+		}
+		w.Must(w.Deny(ctx, a.ID))
+		if len(got) != 2 || !strings.Contains(got[1], "will not do this now") {
+			t.Errorf("the whale reads %q", got)
+		}
+		if w.Engine.Browser(id).Held {
+			t.Error("still with the user")
+		}
+		state(t, w, id, engine.Done)
+	})
+}
+
+// It must never happen that something gets to the browser while the user has it.
+func TestTheUserTakesTheBrowser(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		if err := w.TakeBrowser(ctx, id); !errors.Is(err, engine.ErrNoBrowser) {
+			t.Errorf("with nothing open: %v", err)
+		}
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop))
+		w.Say(id, "打开")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		browsed(t, w, "the page", "browser_navigate "+toShop)
+
+		w.Must(w.TakeBrowser(ctx, id))
+		w.Dsh.Play(id, surfs(&got, "browser_take_screenshot", `{}`, "browser_click", `{"target":"e7"}`))
+		w.Say(id, "看看")
+		w.Sleep(time.Hour)
+		browsed(t, w, "while the user has it")
+		a := w.Waits()
+		if a.Browser == nil || *a.Browser != (engine.BrowserAsk{Site: "shop.test", Step: engine.StepTaken}) {
+			t.Fatalf("the card shows %+v", a.Browser)
+		}
+		// The button beside the conversation settles the card too.
+		w.Must(w.GiveBrowserBack(ctx, id))
+		browsed(t, w, "given back", "browser_take_screenshot {}")
+		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 {
+			t.Errorf("it still asks %+v, %v", all, err)
+		}
+		if len(got) != 3 || !strings.Contains(got[2], "browser_snapshot") {
+			t.Errorf("it may click without another look: %q", got)
+		}
+		w.Must(w.TakeBrowser(ctx, id))
+		w.Must(w.GiveBrowserBack(ctx, id)) // with no card
+		if w.Engine.Browser(id).Held {
+			t.Error("still with the user")
+		}
+	})
+}
+
+// Whoever waited is gone, so there is nothing left to say it is done to.
+func TestTheUserIsSigningInWhenDshCrashes(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_hand_over", `{"for":"sign_in"}`))
+		w.Say(id, "登录")
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		a := w.Waits()
+		w.Dsh.Crash()
+		w.Sleep(5 * time.Second)
+		if err := w.Approve(ctx, a.ID); err == nil {
+			t.Error("it could be approved all the same")
+		}
+		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "approval expired")
+	})
+}

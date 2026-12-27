@@ -38,15 +38,15 @@ type questions struct {
 }
 
 // approvalAsked opens a card. args are those of the action, nil when they cannot
-// be known.
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage) {
+// be known, and detail is what the card is to show.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json.RawMessage) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
 		c.decide(w.AskID, false)
 		return
 	}
-	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: args}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: detail}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
 	if errors.Is(err, approval.ErrBadJSON) {
 		// Arguments that can be read in two ways are not shown as if they
@@ -272,9 +272,9 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 			}
 			c.cardChanged(r)
 			if c.work != nil {
-				return c.goAgain("approved", ApprovedLateText(r.Tool, string(r.Detail)), 0)
+				return c.goAgain("approved", ApprovedLateText(r.Tool, string(argsOf(r))), 0)
 			}
-			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(r.Detail))})
+			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(argsOf(r)))})
 			c.post(c.next)
 			return nil
 		}

@@ -243,6 +243,7 @@ func TestAKeychainThatIsLockedLeavesTheConnectorOut(t *testing.T) {
 func TestTheBrowserIsOpenedForOneWhale(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		w.Browser.Miss(errors.New(connector.NoChrome))
 		c, err := w.OpenBrowser(ctx, id, true)
 		w.Must(err)
 		w.Sleep(3 * time.Second)
