@@ -62,6 +62,28 @@ func TestMenuFollowsTheLanguage(t *testing.T) {
 	}
 }
 
+// 系统的菜单比窗口先拿到按键，不带 ⌘、⌥ 的键写进去，正打着字的框和网页就收不到它。
+func TestTheMenuTakesNoBareKeys(t *testing.T) {
+	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
+	win.UseGallery(gallery.Options{Kinds: blankKind})
+	menu := win.Menu(func(do func()) { do() })
+	seen := 0
+	for _, g := range win.Commands() {
+		for _, c := range g.Commands {
+			if c.Key.IsZero() {
+				continue
+			}
+			seen++
+			if got, bare := menu.ItemByID(c.ID).Accelerator, c.Key.Mods == 0; bare != (got == "") {
+				t.Errorf("%s 的键是 %s，菜单里写的是 %q", c.ID, c.Key, got)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("一个带键的命令都没有")
+	}
+}
+
 // 技能和连接器在「窗口」菜单里，各开各的窗口。它们只是开个窗口，名字后面没有省略号。
 func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
 	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})

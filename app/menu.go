@@ -32,7 +32,8 @@ func (w *Window) Menu(run func(func())) *mygo.Menu {
 			if k.Face == nil {
 				it.Icon = kit.MenuIcon(k.Icon)
 			}
-			if !k.Key.IsZero() {
+			// 系统的菜单比窗口先拿到按键，藏着、置灰也一样。左右键、Z、Esc 写进去，输入框和网页就收不到，所以只由画廊自己认。
+			if !k.Key.IsZero() && k.Key.Mods != 0 {
 				it.Accelerator = k.Key.Accelerator()
 			}
 			if k.On != nil {
