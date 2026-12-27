@@ -6653,7 +6653,7 @@
       }
     }
   },
-  "routineMost": "Limit per run",
+  "routineMost": "Limit",
   "@routineMost": {
     "description": "Row on the page of a routine."
   },

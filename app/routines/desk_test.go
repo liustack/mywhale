@@ -9,10 +9,11 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -100,6 +101,24 @@ func one(b *book, whale, id int64) routines.Routine {
 		return routines.Routine{}
 	}
 	return rs[i]
+}
+
+// 自动化那一页左边一列名字，每种语言都放得下，不截断。
+func TestTheNamesOnThePageFit(t *testing.T) {
+	for _, tag := range []string{"en", "zh-Hans"} {
+		apptest.In(t, tag)
+		for _, name := range []string{locales.RoutineNext(), locales.RoutineMost(), locales.RoutineMissed()} {
+			tt := ui.NewTester(func() {
+				theme.Apply(ui.Current())
+				ui.Row().Children(func() { ui.Text(name).Style(theme.Body, theme.OneLine) })
+			}, 400, 60)
+			tt.Frame()
+			if r, ok := tt.Find(name); !ok || r.W > theme.FormLabel {
+				t.Errorf("%s 的「%s」宽 %v，那一列只有 %v", tag, name, r.W, theme.FormLabel)
+			}
+			tt.Close()
+		}
+	}
 }
 
 // tap 点名字以 name 开头的最后一颗，盖在上面的小窗口排在后面。

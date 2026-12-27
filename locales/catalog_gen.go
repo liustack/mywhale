@@ -18829,7 +18829,7 @@ func (msgs Messages) AwayWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "awayWaiting", map[string]any{"count": count})
 }
 
-// RoutineMost says "Limit per run"
+// RoutineMost says "Limit"
 // in the language the app shows.
 //
 // Row on the page of a routine.
@@ -18837,7 +18837,7 @@ func RoutineMost() string {
 	return Catalog.Say("routineMost", nil)
 }
 
-// RoutineMost says "Limit per run"
+// RoutineMost says "Limit"
 // in the language of msgs.
 //
 // Row on the page of a routine.
