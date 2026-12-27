@@ -127,7 +127,7 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-			Icon(icon, theme.IconRow, theme.Label)
+			Icon(icon, theme.IconRow, theme.Secondary)
 		})
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
 			if detail != "" {

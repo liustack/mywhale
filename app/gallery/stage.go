@@ -391,10 +391,10 @@ func (sit *sitting) card(i int, missing bool) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Column().Style(s.Background(theme.Raised), s.Radius(theme.RadiusPanel), s.Shadow(theme.Float)).Children(func() {
 			if missing {
-				kit.Blank("doc.questionmark", locales.FilesCantFind(name), locales.FilesCantFindDetail(), nil)
+				kit.Blank(kit.SymLost, locales.FilesCantFind(name), locales.FilesCantFindDetail(), nil)
 				return
 			}
-			kit.Blank("doc", locales.FilesCantOpen(name), locales.GalleryCantOpenDetail(), func() {
+			kit.Blank(kit.SymFile, locales.FilesCantOpen(name), locales.GalleryCantOpenDetail(), func() {
 				kit.Button(locales.FilesOpen(), kit.Plain, func() { sit.open(i) })
 				kit.Button(locales.FilesReveal(), kit.Plain, func() { sit.reveal(i) })
 			})

@@ -608,7 +608,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 			}
 			if more.Add != nil {
 				ui.Show(func() bool { return n() > 0 }, func() {
-					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+					QuietIcon(SymAdd, more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
 				})
 			}
 		}, func() {
@@ -648,7 +648,7 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 // AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：
 // 前面一个加号，字是正文的颜色，看得出能点。加号排在图标那一列，字从 theme.Lead 起。
 func AddLine(label string, do func()) ui.Element {
-	return EntryButton(theme.Row, label, do, func() { Icon("plus", theme.IconRow, theme.Secondary) }, func() {
+	return EntryButton(theme.Row, label, do, func() { Icon(SymAdd, theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 	})
 }

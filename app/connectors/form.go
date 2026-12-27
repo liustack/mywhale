@@ -221,7 +221,7 @@ func (f *form) source() {
 	kit.Slot(locales.ConnectorFormConfig(), "", func() {
 		ui.Show(f.known, func() {
 			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				kit.Icon("checkmark.circle", theme.IconRow, theme.Secondary)
+				kit.Icon(kit.SymFinish, theme.IconRow, theme.Secondary)
 				ui.Text(locales.ConnectorFormFilled()).Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
 				kit.Button(locales.ConnectorFormOther(), kit.Plain, func() { f.known.Set(false) })
 			})
@@ -371,7 +371,7 @@ func (f *form) cells(web func() bool, save func()) {
 					}
 				}
 				kit.Check(v.secret, locales.ConnectorFormSecret(), func() { v.decided = true })
-				kit.IconButton("minus.circle", locales.ConnectorFormSecretRemove(), func() {
+				kit.IconButton(kit.SymRemove, locales.ConnectorFormSecretRemove(), func() {
 					f.values.Set(slices.DeleteFunc(slices.Clone(f.values.Peek()), func(o *value) bool { return o == v }))
 				})
 			})

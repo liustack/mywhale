@@ -19,6 +19,7 @@ import (
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/whale"
@@ -322,7 +323,7 @@ func keepIn(inbox string, as []chat.Attachment) ([]engine.Attachment, error) {
 			return nil, err
 		}
 		kind := mime.TypeByExtension(filepath.Ext(path))
-		if chat.FileIcon(path) == "photo" && info.Size() < sniffed {
+		if kit.FileIcon(path) == kit.SymPhoto && info.Size() < sniffed {
 			if kind, err = pictureType(path); err != nil {
 				return nil, err
 			}

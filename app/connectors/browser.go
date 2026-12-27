@@ -26,7 +26,7 @@ func (k *Sockets) browsing() {
 			if missing {
 				c := ui.Current()
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
+					kit.Fact(kit.SymTrouble, locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
 						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 							kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(ui.Untrack(k.browser)) })
 							kit.Button(locales.BrowserDownload(), kit.Plain, func() { c.OpenURL(chrome) })
@@ -79,10 +79,10 @@ func facts(b Browser) {
 		first = false
 		kit.Fact(icon, what, "", nil)
 	}
-	say(len(b.Unasked) == 0, "hand.raised", locales.BrowserDetailAsk())
-	say(len(b.Unasked) > 0, "hand.raised.slash", unasked(b.Unasked))
-	say(b.StaysSigned, "person.badge.key", locales.BrowserStays())
-	say(b.OwnProfile, "macwindow.on.rectangle", locales.BrowserOwn())
+	say(len(b.Unasked) == 0, kit.SymAsks, locales.BrowserDetailAsk())
+	say(len(b.Unasked) > 0, kit.SymUnasked, unasked(b.Unasked))
+	say(b.StaysSigned, kit.SymSignedIn, locales.BrowserStays())
+	say(b.OwnProfile, kit.SymProfile, locales.BrowserOwn())
 }
 
 // unasked 说哪几个不问，多了只说几个。

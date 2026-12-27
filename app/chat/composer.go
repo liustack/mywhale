@@ -37,9 +37,9 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.IconMenu("plus", locales.ChatAttach(), func(m *ui.Menu) {
-				m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon("doc")).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
-				m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon("folder")).Disabled(!add.CanFolder).OnClick(add.Folder)
+			kit.IconMenu(kit.SymAdd, locales.ChatAttach(), func(m *ui.Menu) {
+				m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon(kit.SymAttach)).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
+				m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon(kit.SymFolder)).Disabled(!add.CanFolder).OnClick(add.Folder)
 			}).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
@@ -111,7 +111,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 				if none { // 没东西可发，灰底上一个浅箭头
 					ink = theme.Tertiary
 				}
-				kit.Icon("arrow.up", theme.IconPush, ink)
+				kit.Icon(kit.SymUp, theme.IconPush, ink)
 			})
 		}
 	}
@@ -186,7 +186,7 @@ func (t *Thread) tray(peek *files.Peek) {
 				}
 				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
-				x.Children(func() { kit.Icon("xmark", theme.IconTick, theme.Canvas) })
+				x.Children(func() { kit.Icon(kit.SymClose, theme.IconTick, theme.Canvas) })
 			})
 		})
 	})
@@ -280,7 +280,7 @@ func Latest(t *Thread) {
 			ui.Show(func() bool { return t.News.Get() > 0 }, func() {
 				ui.Text(func() string { return locales.ChatNew(t.News.Get()) }).Style(theme.Body, theme.Figures)
 			})
-			kit.Icon("arrow.down", theme.IconRow, theme.Label)
+			kit.Icon(kit.SymDown, theme.IconRow, theme.Label)
 		})
 	})
 }

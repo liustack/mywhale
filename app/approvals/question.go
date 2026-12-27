@@ -184,7 +184,7 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 		outcome("", fresh, q.Ask, said(q.Picked, q.Reply), func() {})
 		return
 	case q.Lapsed:
-		outcome("clock.badge.xmark.fill", fresh, locales.QuestionGone(), q.Ask, func() {})
+		outcome(kit.SymLapsed, fresh, locales.QuestionGone(), q.Ask, func() {})
 		return
 	}
 	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
@@ -220,7 +220,7 @@ func asking(q Question, rs *Replies) {
 		}
 	}
 	typing := ui.NewSignal(false)
-	kit.Ask("questionmark.bubble", "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
+	kit.Ask(kit.SymQuestion, "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
 	// 选项之间不画线，靠行高和一点空分开，和系统的单选组一样。
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
 		for i, o := range q.Options {

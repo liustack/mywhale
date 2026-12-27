@@ -193,7 +193,7 @@ func (p *soundPage) View(h Here) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad), s.Background(theme.Leaf), s.Radius(theme.RadiusPanel), s.Shadow(theme.PaperLift)).Children(func() {
 			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				kit.Icon("waveform", theme.IconHead, theme.Secondary)
+				kit.Icon(kit.SymWave, theme.IconHead, theme.Secondary)
 				ui.Text(filepath.Base(p.path)).Style(theme.Body, s.FontWeight(s.Semibold), s.SingleLine(true)).TruncateMiddle()
 			})
 			ui.Text(locales.GallerySoundAbout(kit.Clip(p.length), ext)).Style(theme.Note, s.TextColor(theme.Secondary))
@@ -249,9 +249,9 @@ func playbar(p Player, h Here, ink, soft s.Color) {
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(on.Get, func(playing bool) {
-			icon, label := "play.fill", locales.GalleryPlay()
+			icon, label := kit.SymPlay, locales.GalleryPlay()
 			if playing {
-				icon, label = "pause.fill", locales.GalleryPause()
+				icon, label = kit.SymPause, locales.GalleryPause()
 			}
 			ui.ButtonBase().Label(label).OnClick(func() {
 				if p.Playing() {

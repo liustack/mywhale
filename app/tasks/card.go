@@ -134,7 +134,7 @@ func halting(task func() Task, h Hands) {
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
 	ui.For(left, func(l string) string { return l }, func(l string) {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconRow, theme.Secondary) }, func() {
+			kit.Entry(theme.Row, func() { kit.Icon(kit.SymCommand, theme.IconRow, theme.Secondary) }, func() {
 				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
 			}).Style(kit.Inside)
 		})
@@ -272,7 +272,7 @@ func paper(e Evidence, h Hands) {
 		}
 		return e.Detail
 	}
-	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon("doc.text") }, func() {
+	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(kit.FileIcon(p.Name)) }, func() {
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return under() != "" }, func() { ui.Text(under).Style(theme.Note, theme.OneLine) })
 		})
@@ -290,9 +290,9 @@ func (e Evidence) word() string {
 
 // proof 是一条命令或者链接的证据，右端写核对上了没有。
 func proof(e Evidence) {
-	icon := map[string]string{"command": "terminal", "link": "link"}[e.Kind]
+	icon := map[string]string{"command": kit.SymCommand, "link": kit.SymCopyPath}[e.Kind]
 	if icon == "" {
-		icon = "doc.text"
+		icon = kit.FileIcon(e.Title)
 	}
 	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		kit.Two(func() {

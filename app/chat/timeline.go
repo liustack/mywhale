@@ -2,7 +2,6 @@ package chat
 
 import (
 	"cmp"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -259,7 +258,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		m.EditItems()
 		if text := l.text.Peek(); text != "" {
-			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(text) })
+			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() { ui.Current().WriteClipboard(text) })
 		}
 		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
 			m.Item(locales.ChatLearn()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
@@ -328,36 +327,11 @@ func (t *Thread) lastYours() *line {
 	return nil
 }
 
-// FileIcon 是文件的图标，按扩展名。
-func FileIcon(name string) string {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".md", ".txt", ".doc", ".docx", ".pages":
-		return "doc.text"
-	case ".pdf":
-		return "doc.richtext"
-	case ".csv", ".xlsx", ".numbers":
-		return "tablecells"
-	case ".key", ".ppt", ".pptx":
-		return "rectangle.on.rectangle"
-	case ".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".svg":
-		return "photo"
-	case ".mp4", ".mov":
-		return "film"
-	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml":
-		return "chevron.left.forwardslash.chevron.right"
-	case ".html", ".htm":
-		return "globe"
-	case ".zip", ".gz", ".dmg":
-		return "archivebox"
-	}
-	return "doc"
-}
-
 // fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
 func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
-	icon := FileIcon(p.Name)
+	icon := kit.FileIcon(p.Name)
 	if a.Folder {
-		icon = "folder"
+		icon = kit.SymFolder
 	}
 	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
 		p.Icon(icon)

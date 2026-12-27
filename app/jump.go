@@ -191,7 +191,7 @@ func (w *Window) jumpDialog() {
 			list.ScrollTo(i, 0)
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			kit.Icon("magnifyingglass", theme.IconRow, theme.Secondary)
+			kit.Icon(kit.SymSearch, theme.IconRow, theme.Secondary)
 			ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:

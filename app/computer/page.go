@@ -30,7 +30,7 @@ func Page(sw Switch, pod func() []whales.Whale) {
 	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {
 		ui.Show(func() bool { return !any().Supported }, func() {
 			kit.Group("", "", func() {
-				kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(ui.Untrack(any).Needs), nil)
+				kit.Fact(kit.SymTrouble, locales.ComputerTooOld(), locales.ComputerTooOldMore(ui.Untrack(any).Needs), nil)
 			})
 		})
 		pending := func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).Pending }) }
@@ -58,20 +58,20 @@ func Page(sw Switch, pod func() []whales.Whale) {
 // facts 是打开之前要知道的几件事，后果最重的排第一。
 func facts(u Use) {
 	if u.RunsCode {
-		kit.Fact("hand.raised.slash", locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
+		kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
 		kit.Rule(theme.Lead)
 	}
 	if u.AsksPerApp {
-		kit.Fact("questionmark.bubble", locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
+		kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
 		kit.Rule(theme.Lead)
 	}
-	kit.Fact("cursorarrow.click", locales.ComputerSees(), locales.ComputerSeesMore(), nil)
+	kit.Fact(kit.SymComputer, locales.ComputerSees(), locales.ComputerSeesMore(), nil)
 }
 
 // rights 是系统权限。给的是另一个程序，给没给这里查不到，都照实说。
 func rights(sw Switch, u Use) {
 	kit.Group(locales.ComputerRights(), locales.ComputerRightsDetail(), func() {
-		kit.Fact("person.badge.shield.checkmark", locales.ComputerHelper(u.Helper), locales.ComputerHelperMore(), nil)
+		kit.Fact(kit.SymHelper, locales.ComputerHelper(u.Helper), locales.ComputerHelperMore(), nil)
 		for _, p := range u.Permissions {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.RowTall, func() {}, func() {

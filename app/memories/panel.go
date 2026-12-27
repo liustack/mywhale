@@ -106,12 +106,12 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 			}))
 		}).Expanded(opened).ContextMenu(func(menu *ui.Menu) {
 			if m.Entry != 0 {
-				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
+				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon(kit.SymVisit)).OnClick(func() { show(m.Entry) })
 			}
 			if !m.Confirmed {
-				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon("checkmark")).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
+				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon(kit.SymApprove)).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
 			}
-			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon("trash")).Danger().OnClick(forget)
+			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(forget)
 		})
 		ui.Show(opened, func() { origin(m, book, resident, now(), show, forget) })
 	})

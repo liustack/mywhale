@@ -6,7 +6,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
@@ -48,7 +47,7 @@ func (w *Window) inspector() {
 
 // shelf 是画一头鲸鱼的产物要用到的。
 func (w *Window) shelf(whale int64) artifacts.List {
-	return artifacts.List{Shelf: w.sv.Artifacts, Peek: w.Peek, Now: w.sv.Now, Icon: chat.FileIcon, Visit: func(entry int64) { w.show(whale, entry) }}
+	return artifacts.List{Shelf: w.sv.Artifacts, Peek: w.Peek, Now: w.sv.Now, Icon: kit.FileIcon, Visit: func(entry int64) { w.show(whale, entry) }}
 }
 
 // goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。

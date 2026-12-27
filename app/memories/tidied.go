@@ -45,7 +45,7 @@ func tidy(t Tidy, whale int64, book Book, now time.Time) {
 	kit.GroupWith(when, under, more, func() {
 		switch {
 		case !t.Done:
-			kit.Fact("exclamationmark.circle", locales.CleanupFailed(), locales.CleanupFailedDetail(), nil)
+			kit.Fact(kit.SymTrouble, locales.CleanupFailed(), locales.CleanupFailedDetail(), nil)
 			return
 		case len(t.Changes) == 0:
 			kit.Still(theme.Row, func() { ui.Text(locales.CleanupNothing).Style(theme.Body, s.TextColor(theme.Secondary)) })
@@ -57,11 +57,11 @@ func tidy(t Tidy, whale int64, book Book, now time.Time) {
 			}
 			switch {
 			case c.Gone:
-				kit.Fact("minus.circle", c.Text, locales.CleanupForgot(), nil)
+				kit.Fact(kit.SymRemove, c.Text, locales.CleanupForgot(), nil)
 			case c.Was != "":
-				kit.Fact("arrow.triangle.2.circlepath", c.Text, locales.CleanupWas(c.Was), nil)
+				kit.Fact(kit.SymChanged, c.Text, locales.CleanupWas(c.Was), nil)
 			default:
-				kit.Fact("plus.circle", c.Text, locales.CleanupAdded(), nil)
+				kit.Fact(kit.SymAdded, c.Text, locales.CleanupAdded(), nil)
 			}
 		}
 	})

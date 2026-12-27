@@ -73,9 +73,9 @@ func (sit *sitting) head() {
 	at := func() int { return sit.at.Peek() }
 	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, File: true, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
 		Tools: func() {
-			kit.ToolButton("arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
-			kit.ToolButton("folder", locales.FilesReveal(), func() { sit.reveal(at()) })
-			kit.ToolButton("doc.on.doc", locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
+			kit.ToolButton(kit.SymOpen, locales.FilesOpen(), func() { sit.open(at()) })
+			kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { sit.reveal(at()) })
+			kit.ToolButton(kit.SymCopyPath, locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
 		}})
 }
 

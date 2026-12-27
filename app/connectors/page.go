@@ -149,9 +149,9 @@ func (k *Sockets) look(id int64) kit.ShelfLook {
 	case joinedHead:
 		return kit.ShelfLook{Title: locales.HandConnected()}
 	case ComputerID:
-		return kit.ShelfLook{Title: locales.SettingsComputer(), Icon: "cursorarrow.click"}
+		return kit.ShelfLook{Title: locales.SettingsComputer(), Icon: kit.SymComputer}
 	case BrowserID:
-		l := kit.ShelfLook{Title: locales.SettingsBrowser(), Icon: "globe"}
+		l := kit.ShelfLook{Title: locales.SettingsBrowser(), Icon: kit.SymBrowser}
 		if c, ok := k.find(k.browser()); ok {
 			l.State, l.Busy = k.ailing(c)
 		}
@@ -186,12 +186,12 @@ func (k *Sockets) menu(id int64, m *ui.Menu) {
 	if at <= 0 { // 操作电脑，和还没建的浏览器，没有能做的
 		return
 	}
-	m.Item(locales.CommonTryAgain()).Icon(kit.MenuIcon("arrow.clockwise")).OnClick(func() { k.retry(at) })
+	m.Item(locales.CommonTryAgain()).Icon(kit.MenuIcon(kit.SymRetry)).OnClick(func() { k.retry(at) })
 	if id == BrowserID {
 		return
 	}
-	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { k.edit(id) })
-	m.Item(locales.ConnectorsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { k.doom(id) })
+	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { k.edit(id) })
+	m.Item(locales.ConnectorsDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { k.doom(id) })
 }
 
 func (k *Sockets) edit(id int64) {
@@ -219,9 +219,9 @@ func (k *Sockets) others() []int64 {
 // face 是一个连接器的图标：网址，或者这台电脑上的一个程序。
 func face(t Transport) string {
 	if t == Web {
-		return "network"
+		return kit.SymRemote
 	}
-	return "terminal"
+	return kit.SymCommand
 }
 
 // where 是它在哪，一行说完。
@@ -249,7 +249,7 @@ func (k *Sockets) open(id int64) {
 		k.notes(id, nil)
 		ui.DynamicOn(func() string { return k.unasked(id) }, func(said string) {
 			if said != "" {
-				kit.Group("", "", func() { kit.Fact("hand.raised.slash", said, "", nil) })
+				kit.Group("", "", func() { kit.Fact(kit.SymUnasked, said, "", nil) })
 			}
 		})
 		usual := ui.Untrack(func() bool { return access.Usual() && k.usual(id) })
@@ -444,7 +444,7 @@ func (k *Sockets) farewell(panel ui.Element) {
 		detail = locales.ConnectorsDeleteUsers(n, detail)
 	}
 	panel.Role(ui.RoleAlertDialog).Label(title)
-	kit.Aside(func() { kit.Icon("powerplug", theme.IconHero, theme.Secondary) }, title, func() {
+	kit.Aside(func() { kit.Icon(kit.Plug, theme.IconHero, theme.Secondary) }, title, func() {
 		ui.Text(detail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 	})
 	kit.Choices(func(big kit.Large) {

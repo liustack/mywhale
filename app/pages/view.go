@@ -125,7 +125,7 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 				}
 				ui.Show(func() bool { return it.state.Get() == failed }, func() {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						kit.Icon("globe", theme.IconHero, theme.Tertiary)
+						kit.Icon(kit.SymBrowser, theme.IconHero, theme.Tertiary)
 					})
 				})
 			})
@@ -154,12 +154,12 @@ func (v *Viewer) head(it *visit) ui.Element {
 			ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })
 		},
 		Tools: func() {
-			kit.ToolButton("arrow.clockwise", locales.FilesReload(), func() { v.reload(it) })
+			kit.ToolButton(kit.SymRetry, locales.FilesReload(), func() { v.reload(it) })
 			if v.Peek.Browse != nil {
-				kit.ToolButton("safari", locales.FilesBrowse(), func() { v.browse(it.Local()) })
+				kit.ToolButton(kit.SymBrowse, locales.FilesBrowse(), func() { v.browse(it.Local()) })
 			}
 			if v.Peek.Reveal != nil {
-				kit.ToolButton("folder", locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
+				kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
 			}
 		}})
 }
@@ -193,9 +193,9 @@ func (v *Viewer) speaks(it *visit) {
 
 func (v *Viewer) speaker(it *visit) {
 	ui.DynamicOn(it.muted.Get, func(muted bool) {
-		icon, label := "speaker.wave.2", locales.FilesMute()
+		icon, label := kit.SymSound, locales.FilesMute()
 		if muted {
-			icon, label = "speaker.slash", locales.FilesSound()
+			icon, label = kit.SymMuted, locales.FilesSound()
 		}
 		kit.ToolButton(icon, label, func() {
 			it.muted.Set(!muted)

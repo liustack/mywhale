@@ -482,9 +482,9 @@ func (a *archivePage) View(h Here) {
 			switch col {
 			case 0:
 				depth := float32(strings.Count(e.path, "/"))
-				icon := "doc"
+				icon := kit.FileIcon(e.path)
 				if e.folder {
-					icon = "folder"
+					icon = kit.SymFolder
 				}
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, 0, 0, depth*theme.LG)).Children(func() {
 					kit.Icon(icon, theme.IconRow, theme.Secondary)

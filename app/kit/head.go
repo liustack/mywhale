@@ -34,9 +34,9 @@ func PageHead(h PageTop) ui.Element {
 	row := ui.Row().DragWindow().Role(ui.RoleToolbar).Label(h.Name).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight),
 		s.Align(s.Center), s.Gap(theme.XS), s.Dynamic(func() s.Attr { return s.Padding(0, max(gap(h.Trail), theme.SM), 0, max(gap(h.Lead), theme.SM)) }), Recede())
 	return row.Children(func() {
-		symbol, leave := "chevron.left", cmp.Or(h.Shut, locales.CommonBack())
+		symbol, leave := SymBack, cmp.Or(h.Shut, locales.CommonBack())
 		if h.Shut != "" {
-			symbol = "xmark"
+			symbol = SymClose
 		}
 		ToolButton(symbol, leave, h.Back).Tooltip(leave + " " + ui.ShortcutText(0, ui.KeyEscape))
 		ui.Column().PassThrough(true).Style(s.Grow(1), s.MinWidth(0)).Children(func() {

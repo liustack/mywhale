@@ -135,7 +135,7 @@ func tile(p *files.Spot, alone bool, under func() string, all func() []files.Fil
 					f.Paint(s.Radius(theme.RadiusSmall))
 				}
 			})
-			kit.Entry(theme.RowTall, func() { p.Icon(FileIcon(p.Name)) }, func() { said(p, under) })
+			kit.Entry(theme.RowTall, func() { p.Icon(kit.FileIcon(p.Name)) }, func() { said(p, under) })
 		}), all).Style(s.Width(wide), s.MaxWidth(s.Fill)).Description(state(p, under))
 	}, func() {
 		kit.Card(func() { plainly(p, under, all) }).Style(s.Width(wide), s.MaxWidth(s.Fill))
@@ -144,7 +144,7 @@ func tile(p *files.Spot, alone bool, under func() string, all func() []files.Fil
 
 // plainly is a file by its icon and its name, a line of a card.
 func plainly(p *files.Spot, under func() string, all func() []files.File) {
-	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(FileIcon(p.Name)) }, func() { said(p, under) }), all).Description(state(p, under))
+	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(kit.FileIcon(p.Name)) }, func() { said(p, under) }), all).Description(state(p, under))
 }
 
 // said is the name, and under it how large the file is or what became of it.

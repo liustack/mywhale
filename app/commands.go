@@ -113,18 +113,18 @@ func (w *Window) Commands() []Group {
 		return Command{Ready: func() bool { return w.hasTalk() && w.Roster.CanMove(w.whale.Get(), step) }, Do: func() { w.Roster.Move(w.whale.Peek(), step) }}
 	}
 	up, down := move(-1), move(1)
-	up.ID, up.Icon, up.Title, up.Key = "up", "arrow.up", locales.MenuMoveUp, key(ui.Cmd|ui.Alt, ui.KeyUp)
-	down.ID, down.Icon, down.Title, down.Key = "down", "arrow.down", locales.MenuMoveDown, key(ui.Cmd|ui.Alt, ui.KeyDown)
+	up.ID, up.Icon, up.Title, up.Key = "up", kit.SymUp, locales.MenuMoveUp, key(ui.Cmd|ui.Alt, ui.KeyUp)
+	down.ID, down.Icon, down.Title, down.Key = "down", kit.SymDown, locales.MenuMoveDown, key(ui.Cmd|ui.Alt, ui.KeyDown)
 	return w.modal([]Group{
 		{id: menuApp, Title: func() string { return "MyWhale" }, Commands: []Command{
-			{ID: "update", Icon: "arrow.down.circle", Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
-			{ID: "settings", Icon: "gearshape", Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
+			{ID: "update", Icon: kit.SymUpdate, Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
+			{ID: "settings", Icon: kit.SymSettings, Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
 		}},
 		{id: menuWhale, Title: locales.MenuWhale, Commands: []Command{
-			{ID: "new", Icon: "plus", Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
+			{ID: "new", Icon: kit.SymCompose, Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
 			{},
-			{ID: "rename", Icon: "pencil", Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
-			{ID: "pin", Icon: "pin", Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main && !current().Archived }, On: func() bool { return current().Pinned }, Do: func() {
+			{ID: "rename", Icon: kit.SymEdit, Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "pin", Icon: kit.SymPin, Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main && !current().Archived }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell(locales.CommonNotChanged(), w.sv.Whales.SetPinned(k.ID, !k.Pinned))
 			}},
@@ -134,10 +134,10 @@ func (w *Window) Commands() []Group {
 			{ID: "routine", Icon: kit.Routine, Title: locales.MenuNewRoutine, Ready: w.hasTalk, Do: func() { w.chores.New(w.whale.Peek()) }},
 			{ID: "files", Icon: kit.Artifact, Title: locales.MenuAllFiles, Ready: func() bool { return w.hasTalk() && len(w.made.Get()) > 0 }, Do: func() { w.turn(leaf{kind: filesLeaf}) }},
 			{},
-			{ID: "archive-done", Icon: "checkmark.circle", Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
+			{ID: "archive-done", Icon: kit.SymFinish, Title: locales.MenuArchiveDone, Ready: func() bool { return w.hasTalk() && current().Doable() }, Do: func() {
 				w.archive(w.Roster.Peek(w.whale.Peek()), true)
 			}},
-			{ID: "archive", Icon: "archivebox", Title: func() string {
+			{ID: "archive", Icon: kit.SymArchive, Title: func() string {
 				if current().Archived {
 					return locales.MenuUnarchive()
 				}
@@ -149,39 +149,39 @@ func (w *Window) Commands() []Group {
 					w.archive(k, false)
 				}
 			}},
-			{ID: "delete", Icon: "trash", Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "delete", Icon: kit.SymDelete, Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
-			{ID: "stop", Icon: "stop", Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
-			{ID: "amend", Icon: "arrow.uturn.backward", Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
+			{ID: "stop", Icon: kit.SymStop, Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get() == chat.Busy }, Do: func() { ui.Untrack(t).Stop() }},
+			{ID: "amend", Icon: kit.SymUndo, Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
 			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
 			}},
-			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
-			{ID: "peek", Icon: "eye", Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(artifacts.Looks(w.made.Peek())) }},
+			{ID: "attach", Icon: kit.SymAttach, Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
+			{ID: "peek", Icon: kit.SymLook, Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(artifacts.Looks(w.made.Peek())) }},
 			{},
-			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
-			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
+			{ID: "approve", Icon: kit.SymApprove, Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
+			{ID: "deny", Icon: kit.SymClose, Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: w.zooms(locales.MenuFindInFile, locales.MenuFind), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
+			{ID: "find", Icon: kit.SymSearch, Title: w.zooms(locales.MenuFindInFile, locales.MenuFind), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
 				if ui.Untrack(w.galleryOpen) {
 					w.Gallery.Search()
 					return
 				}
 				w.startFind()
 			}},
-			{ID: "latest", Icon: "arrow.down.to.line", Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.Pages.Leave(); ui.Untrack(t).ToLatest() }},
+			{ID: "latest", Icon: kit.SymLatest, Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.Pages.Leave(); ui.Untrack(t).ToLatest() }},
 			{},
-			{ID: "tidies", Icon: "clock.arrow.circlepath", Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
+			{ID: "tidies", Icon: kit.SymHistory, Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
 		}},
 		{id: menuView, Title: locales.MenuView, Commands: []Command{
-			{ID: "left", Icon: "sidebar.left", Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
-			{ID: "right", Icon: "info.circle", Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
+			{ID: "left", Icon: kit.SymLeft, Title: side(0, locales.MenuShowSidebar, locales.MenuHideSidebar), Key: key(ui.Cmd|ui.Alt, ui.KeyS), Do: w.toggleLeft},
+			{ID: "right", Icon: kit.SymInfo, Title: side(1, locales.MenuShowInspector, locales.MenuHideInspector), Key: key(ui.Cmd|ui.Alt, ui.KeyI), Ready: w.hasMore, Do: w.toggleRight},
 			{},
-			{ID: "bigger", Icon: "textformat.size.larger", Title: w.zooms(locales.MenuZoomIn, locales.MenuBigger), Key: key(ui.Cmd, ui.KeyEqual), Ready: w.zoomReady(func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }), Do: w.zoom(1, func() { w.resize(1) })},
-			{ID: "smaller", Icon: "textformat.size.smaller", Title: w.zooms(locales.MenuZoomOut, locales.MenuSmaller), Key: key(ui.Cmd, ui.KeyMinus), Ready: w.zoomReady(func() bool { return w.Text.Get() > theme.TextSizes[0] }), Do: w.zoom(-1, func() { w.resize(-1) })},
-			{ID: "standard", Icon: "textformat.size", Title: w.zooms(locales.MenuZoomFit, locales.MenuStandardSize), Key: key(ui.Cmd, ui.Key0), Ready: w.zoomReady(func() bool { return w.Text.Get() != theme.SizeBody }), Do: w.zoom(0, func() { w.Text.Set(theme.SizeBody) })},
+			{ID: "bigger", Icon: kit.SymBigger, Title: w.zooms(locales.MenuZoomIn, locales.MenuBigger), Key: key(ui.Cmd, ui.KeyEqual), Ready: w.zoomReady(func() bool { return w.Text.Get() < theme.TextSizes[len(theme.TextSizes)-1] }), Do: w.zoom(1, func() { w.resize(1) })},
+			{ID: "smaller", Icon: kit.SymSmaller, Title: w.zooms(locales.MenuZoomOut, locales.MenuSmaller), Key: key(ui.Cmd, ui.KeyMinus), Ready: w.zoomReady(func() bool { return w.Text.Get() > theme.TextSizes[0] }), Do: w.zoom(-1, func() { w.resize(-1) })},
+			{ID: "standard", Icon: kit.SymStandard, Title: w.zooms(locales.MenuZoomFit, locales.MenuStandardSize), Key: key(ui.Cmd, ui.Key0), Ready: w.zoomReady(func() bool { return w.Text.Get() != theme.SizeBody }), Do: w.zoom(0, func() { w.Text.Set(theme.SizeBody) })},
 		}},
 		w.galleryMenu(),
 		{id: menuGo, Title: locales.MenuGo, Commands: w.places()},
@@ -190,7 +190,7 @@ func (w *Window) Commands() []Group {
 			{ID: "connectors", Icon: kit.Plug, Title: locales.MenuConnectors, Ready: func() bool { return w.Connectors != nil }, Do: func() { w.Connectors(connectors.At{}) }},
 		}},
 		{id: menuHelp, Commands: []Command{
-			{ID: "credits", Icon: "doc.text", Title: locales.MenuAcknowledgements, Ready: func() bool { return w.Credits != nil }, Do: func() { kit.Tell(locales.CommonNotOpened(), w.Credits()) }},
+			{ID: "credits", Icon: kit.SymText, Title: locales.MenuAcknowledgements, Ready: func() bool { return w.Credits != nil }, Do: func() { kit.Tell(locales.CommonNotOpened(), w.Credits()) }},
 		}},
 	})
 }
@@ -213,28 +213,28 @@ func (w *Window) galleryMenu() Group {
 	}
 	shown := w.galleryOpen
 	return Group{id: menuGallery, Title: locales.MenuGallery, Shown: shown, Commands: []Command{
-		{ID: "gallery-previous", Icon: "chevron.left", Title: locales.MenuGalleryPrevious, Key: key(0, ui.KeyLeft), Shown: shown, Ready: func() bool { return g.CanTurn(-1) }, Do: func() { g.Turn(-1) }},
-		{ID: "gallery-next", Icon: "chevron.right", Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
+		{ID: "gallery-previous", Icon: kit.SymBack, Title: locales.MenuGalleryPrevious, Key: key(0, ui.KeyLeft), Shown: shown, Ready: func() bool { return g.CanTurn(-1) }, Do: func() { g.Turn(-1) }},
+		{ID: "gallery-next", Icon: kit.SymNext, Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
 		{},
-		{ID: "gallery-strip", Icon: "rectangle.leftthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
-		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
-		{ID: "gallery-play", Icon: "playpause", Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
-		{ID: "gallery-source", Icon: "chevron.left.forwardslash.chevron.right", Title: func() string {
+		{ID: "gallery-strip", Icon: kit.SymStrip, Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
+		{ID: "gallery-actual", Icon: kit.SymActual, Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
+		{ID: "gallery-play", Icon: kit.SymPlayPause, Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
+		{ID: "gallery-source", Icon: kit.SymCode, Title: func() string {
 			if g.Source() {
 				return locales.MenuShowRendered()
 			}
 			return locales.MenuShowSource()
 		}, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
-		{ID: "gallery-wrap", Icon: "text.word.spacing", Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
-		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
-		{ID: "gallery-overview", Icon: "square.grid.3x3", Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
-		{ID: "gallery-info", Icon: "info.circle", Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo},
+		{ID: "gallery-wrap", Icon: kit.SymWrap, Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
+		{ID: "gallery-squares", Icon: kit.SymSquares, Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
+		{ID: "gallery-overview", Icon: kit.SymOverview, Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
+		{ID: "gallery-info", Icon: kit.SymInfo, Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo},
 		{},
-		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
-		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
-		{ID: "gallery-copy", Icon: "doc.on.doc", Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
+		{ID: "gallery-open", Icon: kit.SymOpen, Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
+		{ID: "gallery-reveal", Icon: kit.SymFolder, Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
+		{ID: "gallery-copy", Icon: kit.SymCopyPath, Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
 		{},
-		{ID: "gallery-close", Icon: "xmark", Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: g.Hide},
+		{ID: "gallery-close", Icon: kit.SymClose, Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: g.Hide},
 	}}
 }
 
@@ -300,7 +300,7 @@ func (w *Window) modal(groups []Group) []Group {
 // places 是能去的地方：搜索、待处理、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
-		{ID: "jump", Icon: "magnifyingglass", Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
+		{ID: "jump", Icon: kit.SymSearch, Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
 		{},
 		{ID: "inbox", Icon: kit.Inbox, Title: locales.MenuInbox, Key: key(ui.Cmd|ui.Shift, ui.KeyI), Do: func() { w.Go(inbox) }},
 	}

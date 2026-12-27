@@ -8,7 +8,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
@@ -37,7 +36,7 @@ func (w *Window) things(q string) []spot {
 		for _, f := range w.sv.Artifacts.Search(k.ID, q) {
 			it := f.Look(func(entry int64) { w.jump.open.Set(false); w.show(k.ID, entry) })
 			all := func() []files.File { return artifacts.Looks(w.sv.Artifacts.Files(k.ID)) }
-			add(&papers, spot{id: "file-" + kit.Count1(int(f.ID)), icon: chat.FileIcon(f.Name), title: f.Name, detail: k.Name,
+			add(&papers, spot{id: "file-" + kit.Count1(int(f.ID)), icon: kit.FileIcon(f.Name), title: f.Name, detail: k.Name,
 				do: func() { w.Peek.Look(it, all(), ui.Element{}) }, file: &it, all: all}, f.At)
 		}
 		for _, t := range w.sv.Tasks.Tasks(k.ID) {

@@ -91,9 +91,9 @@ func (w *Window) findBar() {
 						Style(s.Width(theme.HeightLarge), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(theme.Fill))).
 						Children(func() { kit.Icon(icon, theme.IconTick, theme.Label) })
 				}
-				step("chevron.up", locales.FindPrevious(), -1)
+				step(kit.SymAbove, locales.FindPrevious(), -1)
 				ui.Box().Style(s.Width(theme.Line), s.Height(s.Fill), s.Background(theme.Separator))
-				step("chevron.down", locales.FindNext(), 1)
+				step(kit.SymBelow, locales.FindNext(), 1)
 			})
 			// 第几处写在两颗箭头后面，字数变了也不会把箭头从鼠标底下挪走。
 			ui.Text(func() string {

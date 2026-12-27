@@ -129,7 +129,7 @@ func (w *Window) stopped(whale int64) {
 			ui.Text(locales.WhaleStopped(n)).Style(theme.Note, s.MinWidth(0))
 			kit.Button(locales.RoutineTurnOn(), kit.Quiet, settle(true))
 			ui.Spacer()
-			kit.QuietIcon("xmark", locales.WhaleStoppedLeave(), settle(false))
+			kit.QuietIcon(kit.SymClose, locales.WhaleStoppedLeave(), settle(false))
 		})
 	})
 }

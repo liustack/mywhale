@@ -72,7 +72,7 @@ func (d *Desk) Dialogs() {
 		r := d.now
 		title := locales.CommonDeleteTitle(r.Title)
 		panel.Role(ui.RoleAlertDialog).Label(title)
-		kit.Aside(func() { kit.Icon("clock", theme.IconHero, theme.Secondary) }, title, func() {
+		kit.Aside(func() { kit.Icon(kit.Routine, theme.IconHero, theme.Secondary) }, title, func() {
 			ui.Text(locales.RoutineDeleteDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
 		kit.Choices(func(big kit.Large) {
@@ -358,7 +358,7 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(folder.Get, func(now string) {
 			if now != "" {
-				kit.Icon("folder", theme.IconRow, theme.Secondary)
+				kit.Icon(kit.SymFolder, theme.IconRow, theme.Secondary)
 				ui.Text(filepath.Base(now)).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle().Tooltip(now)
 			}
 		})

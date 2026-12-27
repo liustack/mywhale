@@ -83,7 +83,7 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	}
 	if r.Raw != "" {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
+			kit.Entry(theme.Row, func() { kit.Icon(kit.SymRaw, theme.IconNote, theme.Secondary) },
 				func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() }).Style(kit.Inside)
 		})
 	}
@@ -109,13 +109,13 @@ func about(r Request) string { return "request " + strconv.FormatInt(r.ID, 10) }
 func sign(r Request) string {
 	switch {
 	case r.NewWhale:
-		return "plus"
+		return kit.SymCompose
 	case r.Opaque:
-		return "eye.slash"
+		return kit.SymHidden
 	case len(r.Changes) > 0:
-		return "pencil.line"
+		return kit.SymChange
 	}
-	return "terminal"
+	return kit.SymCommand
 }
 
 func where(dir string) {
@@ -123,7 +123,7 @@ func where(dir string) {
 		return
 	}
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Percent(theme.WhereShare))).Children(func() {
-		kit.Icon("folder", theme.IconNote, theme.Secondary)
+		kit.Icon(kit.SymFolder, theme.IconNote, theme.Secondary)
 		ui.Text(dir).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
 	})
 }
@@ -133,9 +133,9 @@ func settled(r Request, desk Desk, fresh bool) {
 	icon, word := "", locales.ApprovalApproved()
 	switch r.Verdict {
 	case Denied:
-		icon, word = "xmark.circle.fill", locales.ApprovalDenied()
+		icon, word = kit.SymDenied, locales.ApprovalDenied()
 	case Lapsed:
-		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
+		icon, word = kit.SymLapsed, locales.ApprovalLapsed()
 	}
 	what := r.Title
 	if r.Reached != nil {
@@ -148,7 +148,7 @@ func settled(r Request, desk Desk, fresh bool) {
 		}
 	}
 	if r.Stuck != nil {
-		what, icon, word = r.Stuck.What, "arrow.forward.circle.fill", locales.StuckOver()
+		what, icon, word = r.Stuck.What, kit.SymMovedOn, locales.StuckOver()
 	}
 	if r.Stopped != nil {
 		what = r.Stopped.Name
@@ -156,7 +156,7 @@ func settled(r Request, desk Desk, fresh bool) {
 		case Approved:
 			word = locales.RoutineTurnedOn()
 		case Denied:
-			icon, word = "power", locales.RoutinePaused()
+			icon, word = kit.SymPower, locales.RoutinePaused()
 		}
 	}
 	outcome(icon, fresh, word, what, func() {
@@ -205,7 +205,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
 		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD, 0, 0), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
 			Children(func() {
-				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon(kit.SymMore, theme.IconNote, theme.Secondary) })
 				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)
 			})
 	})

@@ -34,9 +34,9 @@ type paned struct {
 
 // panes 是顶上那一排标签，照该显示的顺序。名字和图标只在这里定。
 var panes = []paned{
-	{PaneGeneral, locales.SettingsGeneral, "gearshape"},
-	{PaneFolders, locales.SettingsFolders, "folder"},
-	{PaneSpending, locales.SettingsSpending, "chart.bar"},
+	{PaneGeneral, locales.SettingsGeneral, kit.SymSettings},
+	{PaneFolders, locales.SettingsFolders, kit.SymFolder},
+	{PaneSpending, locales.SettingsSpending, kit.SymSpending},
 }
 
 // paneAt 是一页排第几，不认得的是头一页。
