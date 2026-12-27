@@ -154,17 +154,7 @@ func (w *Window) pageSign() {
 		if now.words == "" {
 			return
 		}
-		ui.ButtonBase().Label(now.words).Tooltip(locales.FilesGoChat()).OnClick(w.toAnswer).
-			Style(s.Height(theme.Tool), s.MinWidth(0), s.Shrink(1), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, theme.SM), s.Radius(theme.RadiusRound),
-				s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
-			Children(func() {
-				if now.busy {
-					kit.Busy(theme.Spinner)
-				} else {
-					kit.Icon(kit.SymVisit, theme.IconNote, theme.Label)
-				}
-				ui.Text(now.words).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
-			})
+		kit.ToolNews(kit.SymVisit, now.words, locales.FilesGoChat(), now.busy, w.toAnswer)
 	})
 }
 

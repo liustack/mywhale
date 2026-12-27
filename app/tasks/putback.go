@@ -404,6 +404,7 @@ func (b *back) leftovers() {
 	kit.Choices(func(big kit.Large) {
 		if done.Files > 0 && !undone {
 			big.Button(locales.CommonUndo(), kit.Plain, func() { b.undo(round) })
+			ui.Spacer()
 		}
 		big.Button(locales.CommonDone(), kit.Prominent, func() { b.open.Set(false) })
 	})

@@ -123,10 +123,13 @@ func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.K
 
 // ToolButton 是工具栏上的图标按钮，推进来那一页的头上也是。一样大的框，一样大的符号（IconBar）。
 func ToolButton(symbol, label string, do func()) ui.Element {
-	return ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
-		s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
-		Children(func() { Icon(symbol, theme.IconBar, theme.Label) })
+	return tool(label, do).Style(s.Size(theme.Tool)).Children(func() { Icon(symbol, theme.IconBar, theme.Label) })
+}
+
+// tool 是工具栏上一颗按钮的底子：平常没有底，鼠标停上去和按着才有。
+func tool[V ui.StringValue](label V, do func()) ui.Element {
+	return ui.ButtonBase().Label(label).OnClick(do).Tooltip(label).Style(s.Height(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 }
 
 // Face 是按钮的一张脸：图标和名字。
@@ -143,13 +146,22 @@ func FlipTool(down func() bool, off, on Face, do func()) ui.Element {
 		}
 		return off
 	}
-	label := func() string { return now().Label() }
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
-	b.Children(func() {
+	return tool(func() string { return now().Label() }, do).Style(s.Size(theme.Tool)).Children(func() {
 		Swap(func() string { return now().Symbol }, []string{off.Symbol, on.Symbol}, theme.Tool, func(symbol string) { Icon(symbol, theme.IconBar, theme.Label) })
 	})
-	return b
+}
+
+// ToolNews 是推进来那一页的头上写着字的一颗：别处有了什么动静，点它过去。tip 说去哪，busy 是那边还在忙。
+// 只给会自己变的一句话，页上的动作用 ToolButton。
+func ToolNews(symbol, words, tip string, busy bool, do func()) ui.Element {
+	return tool(words, do).Tooltip(tip).Style(s.MinWidth(0), s.Shrink(1), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, theme.SM)).Children(func() {
+		if busy {
+			Busy(theme.Spinner)
+		} else {
+			Icon(symbol, theme.IconNote, theme.Label)
+		}
+		ui.Text(words).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
+	})
 }
 
 // Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。

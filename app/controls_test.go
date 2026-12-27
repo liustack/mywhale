@@ -64,6 +64,7 @@ func controls() []control {
 			return kit.RoundButton("添加", kit.Quiet, func() { kit.Icon(kit.SymAdd, theme.IconPush, theme.Label) }).OnClick(do)
 		})},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
+		{name: "ToolNews", draw: button(func() ui.Element { return kit.ToolNews(kit.SymVisit, "小鲸回你了", "去对话里看", false, do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
 		{name: "PopUp", draw: button(func() ui.Element {
 			return kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {})
