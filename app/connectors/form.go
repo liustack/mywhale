@@ -81,7 +81,7 @@ func (f *form) fresh() {
 // access 是新接的给谁用。选着玩的时候什么都没存，存下连接器以后才一起给出去。
 func (f *form) access() whales.Access {
 	return whales.Access{
-		All: f.pod,
+		All:         f.pod,
 		Everyone:    f.everyone.Get,
 		SetEveryone: func(on bool) error { f.given.Set(nil); f.everyone.Set(on); return nil },
 		On: func(id int64) bool {
