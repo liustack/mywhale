@@ -7,6 +7,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/locales"
 )
@@ -165,7 +166,7 @@ func triedOut() routines.Trial {
 			{Do: "运行", What: "grep -c '\\[ \\]' ~/文稿/待办清单.md", More: "数一数还剩几件没做", Command: true},
 		},
 		Asks: []routines.Deed{
-			{Do: "用", What: locales.StepToolOf("send_email", "邮箱"), More: "subject：12 月 28 日日报\nto：me@example.com"},
+			{Do: "用", What: connectors.ToolOf("邮箱", "send_email"), More: "subject：12 月 28 日日报\nto：me@example.com"},
 		},
 		Looked: []routines.Deed{
 			{Do: "读", What: "~/文稿/待办清单.md"}, {Do: "读", What: "~/文稿/日报/12月25日.md"}, {Do: "翻旧话", What: "限流"},

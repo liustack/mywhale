@@ -722,7 +722,7 @@
   "stepCheck": "核对",
   "stepCheckNow": "正在核对 {what}",
   "stepCheckDid": "{count, plural, other {核对了 # 次}}",
-  "stepToolOf": "{place} 里的 {tool}",
+  "stepToolOf": "{place}里的{tool}",
   "stepBrowser": "浏览器",
   "stepFailedOne": "{step} 没成",
   "stepFailedSome": "{count, plural, other {有 # 步没成}}",
