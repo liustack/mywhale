@@ -123,6 +123,14 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Inset", inert: true, high: 2 * cellH, draw: button(func() ui.Element {
+			return kit.Card(func() {
+				kit.Inset(func() {
+					kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)) }, func() { ui.Text("make check").Style(theme.Code) }).Style(kit.Inside)
+				})
+			})
+		})},
+		{name: "Offer", draw: button(func() ui.Element { return kit.Offer("能先说的一句", do) })},
 		{name: "Tile", high: 2 * cellH, draw: button(func() ui.Element {
 			return kit.Tile(func() {
 				ui.Row().Style(s.Padding(theme.SM, 0, 0, 0), s.Justify(s.Center)).Children(func() { kit.PlayMark(theme.LookRow) })
