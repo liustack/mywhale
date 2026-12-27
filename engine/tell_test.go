@@ -180,3 +180,49 @@ func TestWhatATaskNeverReadIsNotSent(t *testing.T) {
 		})
 	}
 }
+
+// Sending again what a task never got gives it to that task, not to the chat.
+func TestSendingAgainGoesToTheTask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		gate := make(chan struct{})
+		k := w.StartTask(id, "整理发票", func(t *enginetest.Turn) {
+			<-gate
+			t.Fail(engine.Offline, "")
+		})
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLags = time.Second })
+		var last engine.Message
+		for _, text := range []string{"先做 12 月的", "再做 11 月的"} {
+			m, err := w.TellTask(ctx, k.ID, engine.Outgoing{Key: text, Text: text})
+			if err != nil {
+				t.Fatal(err)
+			}
+			last = m
+		}
+		close(gate)
+		w.Sleep(5 * time.Second)
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		w.Dsh.Do(func(f *enginetest.Faults) { f.SendLags = 0 })
+		heard := make(chan string, 4)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+			heard <- t.Prompt.Text
+			t.Done("好了")
+		})
+		w.Must(w.Retry(ctx, last.ID))
+		phase(t, w, k.ID, engine.TaskClaimed)
+		var text string
+		for len(heard) > 0 {
+			text += <-heard
+		}
+		for _, p := range w.Dsh.TaskChat(id) {
+			text += p.Text
+		}
+		contains(t, "what the task heard", text, "再做 11 月的")
+		lacks(t, "the chat", chat(w, id), "再做 11 月的")
+		for _, s := range said(t, w, k.ID) {
+			if !strings.HasPrefix(s, "sent") {
+				t.Errorf("the task's log has %q", said(t, w, k.ID))
+			}
+		}
+	})
+}

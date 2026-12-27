@@ -36,18 +36,45 @@ func (e *Engine) TellTask(ctx context.Context, id int64, o Outgoing) (Message, e
 	if err != nil {
 		return Message{}, err
 	}
+	return e.sayToTask(ctx, k, func(c *conversation) (Message, bool, error) { return c.heard(o) })
+}
+
+// retryTask sends again what the user said on a task's page and the task did
+// not get. It goes to that task, as TellTask would send it.
+func (e *Engine) retryTask(ctx context.Context, m whale.Message) error {
+	k, err := e.tasks.OnCard(ctx, m.CardID)
+	if err != nil {
+		return err
+	}
+	_, err = e.sayToTask(ctx, k, func(c *conversation) (Message, bool, error) {
+		if err := e.whales.SetSendState(e.ctx, m.ID, whale.StateSending); err != nil {
+			return Message{}, false, err
+		}
+		c.changed(m.ID)
+		got, err := e.whales.Message(e.ctx, m.ID)
+		if err != nil {
+			return Message{}, false, err
+		}
+		v, err := e.view(e.ctx, got)
+		return v, true, err
+	})
+	return err
+}
+
+// sayToTask gives a task what say keeps in its log as being sent.
+func (e *Engine) sayToTask(ctx context.Context, k task.Task, say func(c *conversation) (m Message, fresh bool, err error)) (Message, error) {
 	switch {
 	case k.Phase == task.Stopped:
 		return Message{}, ErrTaskOver
 	case task.Asleep(k.Phase):
-		return e.wakeWith(ctx, k, o)
+		return e.wakeWith(ctx, k, say)
 	}
 	var out Message
-	err = e.onTask(ctx, id, func(c *conversation) error {
+	err := e.onTask(ctx, k.ID, func(c *conversation) error {
 		if err := e.back(e.ctx, c.whale); err != nil {
 			return err
 		}
-		m, fresh, err := c.heard(o)
+		m, fresh, err := say(c)
 		if out = m; err != nil || !fresh {
 			return err
 		}
@@ -65,7 +92,7 @@ func (e *Engine) TellTask(ctx context.Context, id int64, o Outgoing) (Message, e
 }
 
 // wakeWith wakes a task that is done for what the user said to it.
-func (e *Engine) wakeWith(ctx context.Context, k task.Task, o Outgoing) (Message, error) {
+func (e *Engine) wakeWith(ctx context.Context, k task.Task, say func(c *conversation) (Message, bool, error)) (Message, error) {
 	if err := e.findable(k); err != nil {
 		return Message{}, err
 	}
@@ -101,7 +128,7 @@ func (e *Engine) wakeWith(ctx context.Context, k task.Task, o Outgoing) (Message
 			w.dismissWork()
 			return err
 		}
-		m, _, err := w.heard(o)
+		m, _, err := say(w)
 		if err != nil {
 			w.dismissWork()
 			return err
