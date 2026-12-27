@@ -246,7 +246,7 @@ func (b library) Accept(draft int64, t skills.Text) error {
 	if id != 0 {
 		err = b.Update(id, t)
 	} else {
-		id, err = b.Create(t, false)
+		id, err = b.Create(t, true)
 	}
 	if err != nil {
 		return err

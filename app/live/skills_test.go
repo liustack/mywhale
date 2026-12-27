@@ -141,10 +141,10 @@ func draft(body string) map[string]any {
 	return map[string]any{"title": "周报", "name": "weekly", "description": "写周报时用", "body": body}
 }
 
-// 草稿摊开全文等你点头，点头以前哪头鲸鱼都没有它。
+// 草稿摊开全文等你点头，点头以前哪头鲸鱼都没有它。点了头和手写的一样给所有鲸鱼，以后新建的也有。
 func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
+		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
 		v := r.watch(id, 100)
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("skill_draft", draft("先列要点")); t.Say("写好了") })
 		r.send(id, "存成技能")
@@ -164,6 +164,9 @@ func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 		all := r.sv.Skills.Skills()
 		if len(all) != 1 || r.use(id, all[0].ID).State == skills.Off || len(r.sv.Skills.Drafts()) != 0 {
 			t.Fatalf("点头以后 %+v", all)
+		}
+		if !all[0].Everyone || r.use(other, all[0].ID).State == skills.Off {
+			t.Errorf("点头以后只有写它的那头有：%+v", all[0])
 		}
 
 		// 改进的那份，卡片上看得到改了哪里。
