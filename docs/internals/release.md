@@ -42,7 +42,7 @@ read_when:
 1. 改 `release/version`。写成 `1.2.3`，只能往上加。
 2. 写 `release/notes/<版本>.md`。用户在更新提示里看到的就是它，写他会感觉到的变化，不写改了哪些代码。
 3. 有迁移数据库的改动，拿一份真实的旧数据试一遍升级。迁移发出去以后不能再改，只能往后加。
-4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`。
+4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`、`make test-browser`。
 5. 提交，推到 GitHub。版本标签会指向这个提交。
 6. 跑 `make release NO_UPLOAD=1`。打包、签名、公证，不上传。公证要等苹果几分钟。
 7. 打开 `dist/<版本>/` 里的 DMG，拖进「应用程序」，打开用一下。照 [testing.md](testing.md) 的「要用签过名的包在真机上验」走一遍。
@@ -94,7 +94,7 @@ read_when:
 打包时 `release/licenses` 把许可证拼成一份文本，用户在「帮助」菜单的「致谢」里打开。`make app` 打的包也有，直接 `go run` 的没有，那一项是灰的。
 
 - Go 模块从编好的两个程序里读，没有手写的清单。每个用到的包，从它所在的文件夹往上找到模块的根，一路的许可证和声明都收，声明里指到的别处的许可证也收。Go 自己的也在里面。
-- 不是 Go 的库从 `page/build/lib` 收，操作电脑的小程序用到的从 `cmd/computer/licenses` 收，一个库一个文件夹，里面要有许可证。放在别处的看不到，所以新的库也放这里。
+- 不是 Go 的库从 `page/build/lib` 和 `connector/chrome/lib` 收，操作电脑的小程序用到的从 `cmd/computer/licenses` 收，一个库一个文件夹，里面要有许可证。放在别处的看不到，新加一处要在 `release/release.sh` 里再写一个 `-libraries`。
 - 找不到许可证的，GPL、AGPL、LGPL、SSPL 这类要求更多的，还有它不认得的，都停下来说是哪个。认许可证只看标题和几句固定的话。
 - 停下来以后先想能不能不用它。看过原文确实能带的，写进 `release/licenses/main.go` 的 `excused`，带上理由，理由会印在致谢里。现在一个都没有。
 
@@ -106,6 +106,15 @@ read_when:
 2. 换掉 `page/build/lib/three` 里的每一个文件，包括 `LICENSE`。附件在包的 `examples/jsm`，它们互相引的也要带上。
 3. 改 `page/build/library.go` 的 `ThreeVersion`。对不上时测试会红。
 4. 跑 `go test ./page/build` 和 `make test-page`，看一眼例子的截图。
+
+## 换浏览器用的 Playwright
+
+鲸鱼的浏览器靠 Playwright 操作，两个包照 npm 上发布的原样放在 `connector/chrome/lib`，随应用带上，用户那里什么都不下载。版本是定死的，换版本要重新试过：
+
+1. 用 `npm pack @playwright/mcp@<版本>` 和它 `package.json` 里写的那个 `playwright-core` 取包，换掉 `lib` 里的两个 `.tgz`。许可证从包里抄出来放在旁边，哪个对哪个看 `playwright_test.go`。
+2. 改 `connector/chrome/playwright.go` 的文件名和校验值，校验值用 `npm view <包>@<版本> dist.integrity` 查。对不上时测试会红。
+3. 看一遍它的工具清单有没有新的、改名的。新的要在 `app/connectors/tools.go` 起名字，能改东西的要想清楚归哪一类。
+4. 跑 `go test ./connector/...` 和 `make test-browser`，再照 [testing.md](testing.md)「要看着窗口验的：浏览器」走一遍。
 
 ## 更新装到用户电脑上时
 

@@ -19,6 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/db"
 )
 
@@ -148,6 +149,7 @@ type fixture struct {
 	db   *sql.DB
 	path string
 	keys *vault
+	web  *browsertest.Browser
 }
 
 func newFixture(t *testing.T, env ...string) *fixture {
@@ -159,8 +161,9 @@ func newFixture(t *testing.T, env ...string) *fixture {
 	at := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	now := func() time.Time { at = at.Add(time.Second); return at }
 	v := &vault{keys: map[string]string{}}
-	return &fixture{T: t, db: d, path: path, keys: v, s: connector.NewStore(d, connector.Config{
-		Now: now, Secrets: v, Env: append(os.Environ(), env...), CheckLimit: 5 * time.Second,
+	web := &browsertest.Browser{}
+	return &fixture{T: t, db: d, path: path, keys: v, web: web, s: connector.NewStore(d, connector.Config{
+		Now: now, Secrets: v, Env: append(os.Environ(), env...), CheckLimit: 5 * time.Second, Browser: web,
 	})}
 }
 

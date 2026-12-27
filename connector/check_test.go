@@ -2,6 +2,7 @@ package connector_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,21 +280,16 @@ func TestToolsFromBeforeTheTiers(t *testing.T) {
 	}
 }
 
-// Without Chrome the browser server starts, lists its tools and then fails at
-// the first page.
-func TestTheBrowserNeedsChrome(t *testing.T) {
-	bin := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(bin, "npx"), []byte("#!/bin/sh\nPROBE_SERVER=env exec '"+os.Args[0]+"'\n"), 0o755))
-	chrome := filepath.Join(t.TempDir(), "chrome")
+// What is missing on this computer is said, not only that it did not work.
+func TestTheBrowserSaysWhatIsMissing(t *testing.T) {
 	f := newFixture(t)
-	f.s = connector.NewStore(f.db, connector.Config{Now: time.Now, Secrets: f.keys, Env: []string{"PATH=" + bin}, Chrome: chrome})
 	c, err := f.s.AddBuiltin(ctx, "browser", false)
 	must(t, err)
-	if c = f.check(c.ID); c.Ready() || c.Problem != connector.NoChrome {
-		t.Fatalf("without Chrome: problem = %q", c.Problem)
-	}
-	must(t, os.WriteFile(chrome, nil, 0o755))
 	if c = f.check(c.ID); !c.Ready() {
-		t.Fatalf("with Chrome: problem = %q", c.Problem)
+		t.Fatalf("problem = %q", c.Problem)
+	}
+	f.web.Miss(errors.New(connector.NoChrome))
+	if c = f.check(c.ID); c.Ready() || c.Problem != connector.NoChrome {
+		t.Fatalf("without a browser: problem = %q", c.Problem)
 	}
 }
