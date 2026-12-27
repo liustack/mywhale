@@ -419,15 +419,12 @@ func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64
 
 const browser = "browser"
 
-// OpenBrowser lets a whale use a browser of its own, or no longer. It is the
-// Google Chrome of this computer with a profile for this whale, which stays
-// signed in where the user signed in. The first time adds the connector and
-// tries it behind, and what is missing for it is its Problem, NoChrome above
-// all.
-func (e *Engine) OpenBrowser(ctx context.Context, whaleID int64, on bool) (Connector, error) {
-	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
-		return Connector{}, err
-	}
+// SetBrowser lets whales use the browser, or no longer: all of them, those yet to
+// come too. SetConnectorForWhale leaves a single one out. It is the Google Chrome
+// or Microsoft Edge of this computer with a profile all whales share, which stays
+// signed in where the user signed in. The first time adds the connector and tries
+// it behind, and what is missing for it is its Problem, NoChrome above all.
+func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
 	var c connector.Connector
 	err := e.changeConnectors(func() error {
 		all, err := e.connectors.List(ctx)
@@ -436,12 +433,28 @@ func (e *Engine) OpenBrowser(ctx context.Context, whaleID int64, on bool) (Conne
 		}
 		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == browser }); i >= 0 {
 			c = all[i]
-		} else if !on {
-			return nil
-		} else if c, err = e.connectors.AddBuiltin(ctx, browser, false); err != nil {
+		} else if on {
+			c, err = e.connectors.AddBuiltin(ctx, browser, true)
 			return err
+		} else {
+			return nil
 		}
-		return e.connectors.SetWhale(ctx, c.ID, whaleID, on)
+		if !on {
+			// Whales had it one by one before, and off is off for those too.
+			own, err := e.connectors.Switches(ctx, c.ID)
+			if err != nil {
+				return err
+			}
+			for whaleID, has := range own {
+				if has {
+					if err := e.connectors.ClearWhale(ctx, c.ID, whaleID); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		c.Everyone = on
+		return e.connectors.SetEveryone(ctx, c.ID, on)
 	})
 	if err == nil && on && !c.Ready() {
 		e.tryLater(c.ID)

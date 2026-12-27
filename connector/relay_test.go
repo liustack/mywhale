@@ -92,7 +92,7 @@ func call(t *testing.T, s *mcp.ClientSession, tool string, args any) (answer str
 	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	must(t, err)
 	for _, c := range res.Content {
-		answer += c.(*mcp.TextContent).Text
+		answer += textOf(c)
 	}
 	return answer, res.IsError
 }
@@ -422,4 +422,12 @@ func TestARelayAsksFirst(t *testing.T) {
 	if text, failed := call(t, r.join(blue), "send", nil); failed || text != "sent" {
 		t.Errorf("directly: %q", text)
 	}
+}
+
+// textOf is empty for a picture.
+func textOf(part mcp.Content) string {
+	if part, ok := part.(*mcp.TextContent); ok {
+		return part.Text
+	}
+	return ""
 }

@@ -95,7 +95,8 @@ flowchart TB
   whales/<号>/tasks/<号>/   每件任务自己的目录
   copies/<号>/              任务的副本：鲸鱼要两件同时改一个 git 仓库时，后来的在这里改
   skills/<号>/              这头鲸鱼开着的技能，副本
-  connectors/<号>/          这头鲸鱼的连接器资料，比如浏览器的登录
+  connectors/<号>/          这头鲸鱼的连接器资料
+  connectors/browser/      鲸鱼共用的浏览器：登录在 profile/，Playwright 解在 playwright/
 ```
 
 - 分两处放，是因为下面那处的路径会发给模型，而家目录的路径里带着用户名。随机名第一次启动时起，存在数据库里。
@@ -548,7 +549,39 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 - **没答就不做。** 拒绝、叫停、回合结束、dsh 没了、应用退出都不发出。批准后再查一遍档位。没人看着时卡片在「待处理」一直等。整理回合里要问的一律退回。
 - 外部工具的返回算外面来的内容。
 
-**浏览器**是内置连接器，要有 Google Chrome 和 Node.js，`@playwright/mcp` 版本固定。每头鲸鱼的资料在 `connectors/<号>/browser/`。三个工具默认关：运行任意代码、在页面里执行脚本、传文件。
+**浏览器**是内置连接器，跑在 `connector/chrome` 上。Playwright 的两个包嵌在程序里，版本固定，头一次用到时解到 `connectors/browser/playwright/`，每次开应用重解一遍，不联网。跑它的 Node.js 要 20 以上，先在 PATH 里找，再用 DeepSeek Harness 桌面版自带的。浏览器先找 Google Chrome，没有就用 Microsoft Edge。这几个程序只拿到 `HOME`、`PATH` 这几样环境变量。四个工具默认关：运行任意代码、在页面里执行脚本、传文件、把文件拖进网页。
+
+所有鲸鱼共用一个窗口、一份资料，一头一个标签页，它开的页面再打开的也算它的。
+
+```mermaid
+flowchart LR
+  R[Relay] -- MCP --> P1[鲸鱼甲的 Playwright]
+  R -- MCP --> P2[鲸鱼乙的 Playwright]
+  P1 -- 本机地址加口令 --> H[connector/chrome 的 hub]
+  P2 -- 本机地址加口令 --> H
+  H -- 管道 --> C[Chrome，一份资料]
+```
+
+- **谁起 Chrome。** MyWhale 自己起，鲸鱼头一次开网页时才起。它不跟着 dsh 重启，Playwright 走了标签页还在，下一个接着用。管道一断 Chrome 自己就退，所以应用崩了不会留下它。关应用时先请它自己退，登录才写得下来。
+- **谁能指挥它。** Chrome 只听管道，不开端口。Playwright 连的是 `hub` 在本机的地址，每次连都要口令。口令经一根只能读一次的管道给 Playwright，不在命令行、环境变量和文件里，鲸鱼的命令拿不到，绕不过审批。
+- **只看得见自己的。** `hub` 只让一头鲸鱼的 Playwright 连上它自己的标签页。能用到别的标签页、cookie 和整个浏览器上的命令一律退回。要窗口到前面来的命令收下不做，只有用户点了才到前面。
+- **接手时真的断开。** 用户接手的那一刻断开这头鲸鱼的 Playwright，交还以前不让它再连。用户在里面填什么、发什么请求，它一样都没经手。
+- **下载**照 Chrome 的默认放进「下载」文件夹，存在哪告诉鲸鱼。
+- **谁能用。** `Engine.SetBrowser` 一处打开，所有鲸鱼都有，以后新建的也有。单独不给哪一头用 `SetConnectorForWhale`。从前一头一头开的照旧只给那几头，不会自己变成全给，关一次就全关了。
+- **以前的登录。** 原来每头鲸鱼一份，在 `connectors/<号>/browser/profile`。Playwright 用自己的钥匙锁着，Chrome 读不出来，所以搬不过来，要重新登录一次。它们不会被悄悄删掉，浏览器那一页说清楚，用户点了才进废纸篓。鲸鱼删掉时，它自己那份照旧跟着清掉。
+
+浏览器的每次调用都经 `Relay.browse`（`connector/browse.go`），它自己读一遍页面再决定，不听鲸鱼怎么说：
+
+- **按网站问。** 打开、看、翻、截图、退回不问（`looks`）。别的按控件是哪一种分（`connector/rules.go`）：填字、选一项、点链接归网站那一档，一个网站问一次。点按钮、按回车、回答弹框每次问。认不出的控件、认不出的工具每次问。嵌在网页里的别家页面算另一个网站。只开 http 和 https 的地址。用户把某个工具定成直接用的，不再问，密码框除外。
+- **网站答应过管多久。** 对话里管这一回合，支线里管到支线做完，记在引擎的内存里（`conversation.agreedTo`），重启以后重新问。`Relay` 先问 `Agreed`，答应过就不截图也不开卡片。
+- **答应的是那一颗。** 批准以后 `Relay` 再读一遍页面，按钮上的字或者网站变了就重新问。dsh 断开以后才批准的，也要对得上网站和字才放行。
+- **卡片上的图**只在内存里（`Engine.BrowserPicture`），卡片定了就丢，不进数据库也不给鲸鱼。截之前先翻到那颗按钮。网页弹着框时截不了，卡片写框里的话。
+- **要你自己做的一步。** 往密码、验证码、卡号框里填，哪一档都不转发，改成一张「请你来」的卡片。鲸鱼碰到登录、验证码、通行密钥、付款，也可以自己用 `browser_hand_over` 停下来，这个工具是 `Relay` 加的，不是 Playwright 的。
+- **接手。** 浏览器在用户手上时，`Relay` 一次调用都不转发，看页面和截图也不行。交还以后，鲸鱼先重新看一遍页面才能动手。它的网页都关了，接手跟着结束。dsh 重启不影响。
+- **填了什么不外传。** 用户填进密码、验证码、卡号框的字，从转给鲸鱼的文字里抹掉。页面上露着这种字时不截图，也不写成文件。读网络请求只给返回的正文，请求头里有登录信息。
+- **读页面**用 `connector/chrome/read.js`，跑在 Playwright 自己的隔离环境里，页面上的脚本改不了它的结果。读不出来就不调用。
+
+引擎把卡片存进 `approval`。要你自己做的只存网站和是哪一步，不存鲸鱼原来想填的参数（`engine/browser.go`）。
 
 ## 操作电脑
 
@@ -761,6 +794,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
+| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

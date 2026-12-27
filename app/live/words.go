@@ -303,6 +303,7 @@ var said = []struct {
 	{engine.ErrOneAnswer, locales.ErrorOneAnswer},
 	{engine.ErrTaskGoesOn, locales.ErrorTaskGoesOn},
 	{engine.ErrOldSystem, locales.ErrorOldSystem},
+	{engine.ErrNoBrowser, locales.BrowserNoWindow},
 	{engine.ErrNoOperator, locales.ErrorNoOperator},
 	{skill.ErrContent, locales.ErrorSkillContent},
 	{skill.ErrNameTaken, locales.ErrorSkillName},

@@ -22,7 +22,7 @@ var (
 		"菜单": {"pencil", "pin", "pin.slash", "trash", "stop", "arrow.uturn.backward", "arrow.down.to.line", "arrow.down.circle", "info.circle", "textformat.size", "textformat.size.larger", "textformat.size.smaller", "eye", "arrow.up.forward.app", "text.bubble", "play", "document.on.document", "arrow.clockwise", "minus.circle"},
 		"文件": {"doc", "doc.text", "doc.richtext", "tablecells", "photo", "chevron.left.forwardslash.chevron.right", "archivebox"},
 		"结果": {"checkmark", "exclamationmark.circle", "checkmark.seal.fill", "checkmark.circle.dotted", "xmark.circle.fill", "stop.circle.fill", "exclamationmark.circle.fill", "clock.badge.xmark.fill", "arrow.forward.circle.fill", "info.circle.fill", "wifi.slash", "pin.fill", "clock"},
-		"标记": {"exclamationmark.circle.fill", "checkmark.seal.fill", "hourglass", "hourglass.circle.fill", "questionmark.bubble.fill", "pencil.circle.fill", "apple.terminal.circle.fill", "eye.slash.circle.fill", "plus.circle.fill", "book.closed.circle.fill"},
+		"标记": {"exclamationmark.circle.fill", "checkmark.seal.fill", "hourglass", "hourglass.circle.fill", "questionmark.bubble.fill", "pencil.circle.fill", "apple.terminal.circle.fill", "eye.slash.circle.fill", "plus.circle.fill", "link.circle.fill", "book.closed.circle.fill"},
 		"方块": {"gear", "bell.badge.fill", "chart.bar.fill", "book.closed.fill", "powerplug.fill", "globe", "cursorarrow", "folder.fill"},
 		"整页": {"square.and.arrow.down", "trash"},
 	}

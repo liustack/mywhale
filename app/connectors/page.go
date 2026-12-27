@@ -246,7 +246,7 @@ func (k *Sockets) open(id int64) {
 	access := k.access(id)
 	kit.Leaf(ui.NewScrollState(), locales.SettingsConnectors(), func() {
 		k.link(id, func() string { c, _ := k.find(id); return where(c.Definition) })
-		k.notes(id, nil)
+		k.notes(id, false)
 		ui.DynamicOn(func() string { return k.unasked(id) }, func(said string) {
 			if said != "" {
 				kit.Group("", "", func() { kit.Fact("hand.raised.slash", said, "", nil) })
@@ -305,18 +305,14 @@ func (k *Sockets) unasked(id int64) string {
 	return unasked(names)
 }
 
-// notes 是开了却还没用上的几句：工具都关着，下次说话才换上。waiting 是另外要等的那几头，
-// 浏览器一头一头开，没有就是 nil。都没有就不占地方。
-func (k *Sockets) notes(id int64, waiting func() []string) {
+// notes 是开了却还没用上的几句：工具都关着，下次说话才换上。都没有就不占地方。
+// 浏览器的「下次说话」写在开关底下，不在这里再说一遍。
+func (k *Sockets) notes(id int64, browser bool) {
 	lines := func() (out []string) {
 		if len(k.in(id, Empty)()) > 0 {
 			out = append(out, locales.HandToolsOff())
 		}
-		names := k.in(id, Waiting)()
-		if waiting != nil {
-			names = waiting()
-		}
-		if len(names) > 0 {
+		if names := k.in(id, Waiting)(); len(names) > 0 && !browser {
 			out = append(out, kit.Named(locales.AccessNextTalk, kit.List(names...)))
 		}
 		return out

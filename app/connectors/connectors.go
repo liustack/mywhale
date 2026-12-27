@@ -103,17 +103,16 @@ type Browser struct {
 	On    bool
 	State State
 	Why   string // 用不了的原因
-	// NoChrome 是没装 Google Chrome，装好以后再试一次。
+	// NoChrome 是 Google Chrome 和 Microsoft Edge 都没装，装好一个以后再试一次。
 	NoChrome bool
 	Trying   bool
 
 	// 下面是事实，打开之前要说清。
-	OwnProfile  bool // 它有自己的一份资料，看不到你平时浏览器里的登录和历史
+	OwnProfile  bool // 鲸鱼有自己的一份资料，看不到你平时浏览器里的登录和历史
 	StaysSigned bool // 你在它的窗口里登录过的网站，它一直登着，也就能用你的身份做事
-	Downloads   bool // 头一次要从网上下载一个小程序，还要电脑上有 Node.js
 	// Blocked 是关着的几个工具，在连接器里能打开。
 	Blocked []string
-	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是点什么、填什么都先问你。
+	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是要动手都先问你。
 	Unasked []string
 }
 
@@ -145,6 +144,11 @@ type Rack interface {
 	OfWhale(whale int64) []Use
 
 	Browser(whale int64) Browser
-	// SetBrowser 让一头鲸鱼有自己的浏览器，或者收回。头一次会自己去试连。
-	SetBrowser(whale int64, on bool) error
+	// SetBrowser 让所有鲸鱼能用浏览器，以后新来的也能，或者全都收回。头一次会自己去试连。
+	// 单独不给哪一头用 SetForWhale。
+	SetBrowser(on bool) error
+	// OldLogins 是还留着以前每头鲸鱼各登各的那几份登录，已经没有东西用它们。
+	OldLogins() bool
+	// TrashOldLogins 把它们移到废纸篓。
+	TrashOldLogins() error
 }
