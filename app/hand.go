@@ -30,10 +30,7 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 		{kit.Plug, locales.HandConnectors, locales.HandCount, func() int { return tools().held() }, func() item { return tools().loudest() }, toolLeaf},
 	}
 	kit.Block(locales.HandTitle(), "", func() {
-		for i, r := range rows {
-			if i > 0 {
-				kit.Rule(theme.Lead)
-			}
+		for _, r := range rows { // 每行有图标打头，和访达的边栏一样不画线
 			count := func() string {
 				if n := r.n(); n > 0 {
 					return r.count(n)
@@ -60,7 +57,6 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 				return count()
 			})
 		}
-		kit.Rule(theme.Lead)
 		w.Roster.PermissionRow(id)
 	})
 }

@@ -56,28 +56,25 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 				if why == "" {
 					return
 				}
-				kit.Rule(theme.MD)
 				kit.Still(theme.Row, func() {
 					ui.Text(why).Style(theme.Body, theme.Figures, s.MaxLines(3), s.Grow(1), s.MinWidth(0))
 				})
 			})
-			kit.Rule(theme.MD)
-			kit.Still(theme.Row, func() { fact(locales.RoutineNext, func() string { return next(now(), d.Now()) }) })
-			ui.Show(work, func() {
-				kit.Rule(theme.MD)
-				kit.Still(theme.Row, func() {
-					fact(locales.RoutineMost, func() string { limit, _ := d.most(now().Spec.Limit); return limit })
-					ui.Show(func() bool { _, usual := d.most(now().Spec.Limit); return usual }, func() {
-						ui.Text(locales.RoutineAsSet).Style(theme.Note, theme.OneLine, s.Shrink(0))
+			// 名字一列靠右，值紧挨着它，和日历的日程详情一样靠对齐分开，不画线。
+			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD, theme.SM, theme.MD), s.Gap(theme.SM)).Children(func() {
+				fact(locales.RoutineNext, func() string { return next(now(), d.Now()) }, nil)
+				ui.Show(work, func() {
+					fact(locales.RoutineMost, func() string { limit, _ := d.most(now().Spec.Limit); return limit }, func() {
+						ui.Show(func() bool { _, usual := d.most(now().Spec.Limit); return usual }, func() {
+							ui.Text(locales.RoutineAsSet).Style(theme.Note, theme.OneLine, s.Shrink(0))
+						})
 					})
 				})
-			})
-			ui.Show(func() bool { return now().Spec.Trigger.Folder == "" }, func() {
-				kit.Rule(theme.MD)
-				kit.Still(theme.Row, func() { fact(locales.RoutineMissed, func() string { return Late(now().Spec.Stale) }) })
+				ui.Show(func() bool { return now().Spec.Trigger.Folder == "" }, func() {
+					fact(locales.RoutineMissed, func() string { return Late(now().Spec.Stale) }, nil)
+				})
 			})
 			ui.Show(work, func() {
-				kit.Rule(theme.MD)
 				kit.Foot(func() {
 					kit.Button(locales.RoutineRunNow(), kit.Plain, func() { d.run(id) }).Disabled(busy)
 					ui.Show(func() bool { return now().Over }, func() { // 不放宽，下次多半还停在这里
@@ -89,7 +86,6 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 		kit.BlockWith(what(ui.Untrack(now).Spec), "", nil, func() {
 			ui.Text(func() string { return cmp.Or(now().Spec.Remind, now().Spec.Prompt) }).Style(theme.Body, theme.Passage, s.Width(s.Fill), s.Padding(theme.SM, theme.MD)).Selectable()
 			ui.Show(func() bool { return now().Entry != 0 }, func() {
-				kit.Rule(theme.MD)
 				kit.Line(locales.CommonSeeOriginal(), theme.Row, func() { said(ui.Untrack(now).Entry) }, func() {
 					ui.Text(locales.CommonSeeOriginal).Style(theme.Body, theme.OneLine, s.Grow(1))
 					kit.Arrow()
@@ -123,12 +119,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 					}
 					return out
 				}, nil), func(r row) int64 { return r.ID }, func(r row) {
-					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						if !r.first {
-							kit.Rule(theme.MD)
-						}
-						once(r.Run, d.Now(), r.limit, look)
-					})
+					once(r.Run, d.Now(), r.limit, look) // 每一次自带时间和结果，靠行高分开
 				})
 			})
 		})
@@ -146,9 +137,14 @@ func what(sp Spec) string {
 	return locales.RoutinePrompt()
 }
 
-func fact(name, now func() string) {
-	ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
-	ui.Text(now).Style(theme.Body, theme.Figures, theme.OneLine, s.Grow(1), s.MinWidth(0), s.TextAlign(s.End), s.TextColor(theme.Secondary))
+func fact(name, now func() string, more func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
+		ui.Text(name).Style(theme.Body, theme.OneLine, s.Width(theme.Pt(theme.FormLabel)), s.Shrink(0), s.TextAlign(s.End), s.TextColor(theme.Secondary))
+		ui.Text(now).Style(theme.Body, theme.Figures, s.MaxLines(2), s.MinWidth(0))
+		if more != nil {
+			more()
+		}
+	})
 }
 
 // next 是下一次什么时候，没有下一次就说为什么。

@@ -77,12 +77,9 @@ func examples(t *chat.Thread, says []string) {
 		return
 	}
 	ui.Box().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), s.Margin(theme.LG, 0, 0, 0)).Role(ui.RoleGroup).Label(locales.HelloSuggestions()).Children(func() {
-		kit.Panel(func() {
-			for i, say := range says {
-				if i > 0 {
-					kit.Rule(theme.MD)
-				}
-				kit.Line(say, theme.Row, func() { t.Fill(say) }, func() { ui.Text(say).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+			for _, say := range says {
+				kit.Offer(say, func() { t.Fill(say) })
 			}
 		})
 	})

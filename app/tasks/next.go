@@ -7,14 +7,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
-	"github.com/liustack/mywhale/theme"
 )
 
 // 一个后台任务完了以后的下一步：没做成的再做一次，没核对上的再查一遍，做成了的留着下次照做。
 
 // foot 是卡片底下的一排按钮。
 func foot(fn func()) {
-	kit.Rule(theme.Lead)
 	kit.Foot(fn)
 }
 

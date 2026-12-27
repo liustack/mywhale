@@ -27,7 +27,9 @@ var (
 	// ComposerFill 是对话底下输入区那条药丸的底。它没有边，浅色里不能和纸面一样白，深色和 Well 一样陷下去一点。
 	ComposerFill = s.HighContrast(pair("#f0f0f0", "#171717"), pair("#dcdcdc", "#000000"))
 	Group        = pair("#f7f7f7", "#252525") // 组、卡片、代码块，系统分组表单的那种底
-	Raised       = pair("#ffffff", "#2a2a2a") // 浮层
+	// Inset 是卡片里另一种内容的那一块：差异、命令、原文、做法。浅色比卡片亮一档，深色陷下去一档，层数不多出来。
+	Inset  = pair("#ffffff", "#1c1c1c")
+	Raised = pair("#ffffff", "#2a2a2a") // 浮层
 )
 
 // SidebarBehind 是窗口退到后面时左栏的底。

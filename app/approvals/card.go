@@ -37,14 +37,12 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 func StoppedCard(r Request, desk Desk, visit func(), now time.Time) {
 	kit.Card(func() {
 		kit.Ask(kit.Routine, about(r), r.Title, nil)
-		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text(r.Stopped.Why).Style(theme.Body) },
 				func() {
 					ui.Text(locales.RoutineFailedSince(r.Stopped.Times, kit.DayTime(r.Stopped.Since, now))).Style(theme.Note)
 				})
 		})
-		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button(locales.RoutineVisit(), kit.Plain, visit)
 			kit.Button(locales.RoutineTurnOn(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })
@@ -66,31 +64,29 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 		kit.Ask(sign(r), about(r), r.Title, func() { where(r.Dir) })
 	}
 	if r.Why != "" {
-		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
 	}
 	if r.Opaque {
-		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text(locales.ApprovalOpaque).Style(theme.Body) },
 				func() { ui.Text(locales.ApprovalOpaqueDetail).Style(theme.Note) })
 		})
 	}
 	for i := range r.Changes {
-		kit.Rule(theme.Lead)
 		change(r.Changes[i], peek, func() []files.File { return r.files() }, i == 0 && small(r.Changes[i]), still)
 	}
 	for _, cmd := range r.Commands {
-		kit.Rule(theme.Lead)
-		kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)).AccessHidden(true) },
-			func() { ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
+		kit.Inset(func() {
+			kit.Entry(theme.Row, func() { ui.Text("$").Style(theme.Code, s.TextColor(theme.Secondary)).AccessHidden(true) },
+				func() { ui.Text(cmd).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() }).Style(kit.Inside)
+		})
 	}
 	if r.Raw != "" {
-		kit.Rule(theme.Lead)
-		kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
-			func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() })
+		kit.Inset(func() {
+			kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
+				func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() }).Style(kit.Inside)
+		})
 	}
-	kit.Rule(theme.Lead)
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。收不回来的写成红字。
 		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
@@ -235,33 +231,35 @@ func change(c Change, peek *files.Peek, all func() []files.File, start bool, sti
 	added, gone := d.Stats()
 	open := ui.NewSignal(start)
 	dir, name := path.Split(c.Path)
-	row := kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
-		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(dir).Style(theme.Body, s.TextColor(theme.Secondary), theme.OneLine, s.MinWidth(0)).TruncateStart()
-			ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
-		})
-		switch {
-		case c.New:
-			ui.Text(locales.ApprovalNewFile).Style(theme.Note, s.Shrink(0))
-		case c.Removed:
-			ui.Text(locales.ApprovalDeletedFile).Style(theme.Note, s.Shrink(0))
-		}
-		count := func(sign string, n int) {
-			if n > 0 {
-				ui.Text(sign+strconv.Itoa(n)).Style(theme.Body, theme.Figures, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(theme.LG), s.TextAlign(s.End), s.Shrink(0))
+	kit.Inset(func() { // 文件名是这一块的头，点开的差异在它底下
+		row := kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
+			ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(dir).Style(theme.Body, s.TextColor(theme.Secondary), theme.OneLine, s.MinWidth(0)).TruncateStart()
+				ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
+			})
+			switch {
+			case c.New:
+				ui.Text(locales.ApprovalNewFile).Style(theme.Note, s.Shrink(0))
+			case c.Removed:
+				ui.Text(locales.ApprovalDeletedFile).Style(theme.Note, s.Shrink(0))
 			}
+			count := func(sign string, n int) {
+				if n > 0 {
+					ui.Text(sign+strconv.Itoa(n)).Style(theme.Body, theme.Figures, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(theme.LG), s.TextAlign(s.End), s.Shrink(0))
+				}
+			}
+			count("+", added)
+			count("−", gone)
+		}).Expanded(open).Style(kit.Inside)
+		if peek != nil && c.File != "" {
+			peek.Spot(files.At(c.File)).Menu(row, all)
 		}
-		count("+", added)
-		count("−", gone)
-	}).Expanded(open)
-	if peek != nil && c.File != "" {
-		peek.Spot(files.At(c.File)).Menu(row, all)
-	}
-	ui.Show(open, func() {
-		ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
-			ui.DynamicOn(theme.Ratio, func(by float32) {
-				d.Font.Size = theme.SizeCode * by
-				editor.DiffView(d).Style(s.Width(s.Fill))
+		ui.Show(open, func() {
+			ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
+				ui.DynamicOn(theme.Ratio, func(by float32) {
+					d.Font.Size = theme.SizeCode * by
+					editor.DiffView(d).Style(s.Width(s.Fill))
+				})
 			})
 		})
 	})

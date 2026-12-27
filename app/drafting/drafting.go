@@ -174,7 +174,6 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		kit.Ask(kit.Skill, r.Title, title, func() {
 			ui.Show(k.edited, func() { ui.Text(locales.DraftEdited()).Style(theme.Note, s.Shrink(0)) })
 		})
-		kit.Rule(theme.Lead)
 		kit.Entry(theme.RowTall, func() {}, func() {
 			kit.Two(func() { ui.Text(locales.DraftWhen()).Style(theme.Note) }, func() {
 				ui.Text(func() string { return k.text.Get().When }).Style(theme.Body, theme.Passage)
@@ -182,7 +181,6 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 		})
 		if k.improves != 0 { // 改进的看改了哪里，新写的看写成什么样
 			for i, c := range r.Changes {
-				kit.Rule(theme.Lead)
 				ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) {
 					if i == 0 {
 						c.After = body
@@ -192,14 +190,13 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				})
 			}
 		} else {
-			kit.Rule(theme.Lead)
-			ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
+			kit.Inset(func() {
+				ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
+			})
 			for _, c := range r.Changes[min(1, len(r.Changes)):] {
-				kit.Rule(theme.Lead)
 				approvals.ChangePart(c, false, still)
 			}
 		}
-		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button(locales.CommonEdit(), kit.Plain, func() { d.fix = k; d.fixing.Set(true) })
 			ui.Spacer()
@@ -220,7 +217,7 @@ func ended(text string) string {
 // method 是怎么做，照排好的样子给你看。太长的先收着，点一下全展开。
 func method(body string, still func()) {
 	more := ui.NewSignal(utf8.RuneCountInString(body) <= long)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead-theme.MD))).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), s.Dynamic(func() s.Attr {
 			if more.Get() {
 				return s.Of()
@@ -228,7 +225,7 @@ func method(body string, still func()) {
 			return s.MaxHeight(theme.Pt(theme.FoldHeight))
 		})).Children(func() {
 			markdown.View(body, &markdown.Options{PreserveLineBreaks: true, Theme: theme.Markdown()}).Style(s.Width(s.Fill))
-			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }) })
+			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Inset }) })
 		})
 		ui.Show(func() bool { return !more.Get() }, func() {
 			kit.Button(locales.DraftShowAll(), kit.Quiet, func() { still(); more.Set(true) }).Style(s.AlignSelf(s.Start))

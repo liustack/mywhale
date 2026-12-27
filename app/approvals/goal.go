@@ -41,7 +41,6 @@ func StuckCard(r Request) {
 	kit.Card(func() {
 		kit.Ask(kit.Goal, about(r), r.Title, nil)
 		line := func(fn func()) {
-			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, func() {}, fn)
 		}
 		if g.Need != "" {
@@ -60,7 +59,6 @@ func ReachedCard(r Request, desk Desk) {
 	kit.Card(func() {
 		kit.Ask(kit.Goal, about(r), r.Title, nil)
 		line := func(lead, fn func()) {
-			kit.Rule(theme.Lead)
 			kit.Entry(theme.Row, lead, fn)
 		}
 		if g.Summary != "" {
@@ -81,7 +79,6 @@ func ReachedCard(r Request, desk Desk) {
 		if g.Outside {
 			line(func() {}, func() { kit.Plainly(locales.GoalReadOutside) })
 		}
-		kit.Rule(theme.Lead)
 		kit.Foot(func() {
 			kit.Button(locales.ReachedNotYet(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 			kit.Button(locales.ReachedDone(), kit.Prominent, func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) })

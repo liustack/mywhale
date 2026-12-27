@@ -152,7 +152,6 @@ func ongoing(task func() Task, h Hands, still func()) {
 			})
 		})
 	})
-	kit.Rule(theme.Lead)
 	doing := func() string {
 		switch t := task(); {
 		case len(t.Left) > 0:
@@ -190,15 +189,16 @@ func ongoing(task func() Task, h Hands, still func()) {
 	}
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
 	ui.For(left, func(l string) string { return l }, func(l string) {
-		kit.Rule(theme.Lead)
-		kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconBar, theme.Secondary) }, func() {
-			ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
+		kit.Inset(func() {
+			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconBar, theme.Secondary) }, func() {
+				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
+			}).Style(kit.Inside)
 		})
 	})
 	// 定完的那一件收起来，下面的顶上来。
 	part := func(fn func()) {
 		ui.Column().Style(s.Width(s.Fill), s.Overflow(s.Clip), ui.Animate(&ui.Transition{Animation: theme.Slide, Opacity: true, Height: true}), s.Exit(s.Opacity(0), s.Collapse(true))).Children(func() {
-			kit.Rule(theme.Lead)
+			kit.Apart()
 			fn()
 		})
 	}
@@ -248,7 +248,6 @@ func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
 		}
 	})
 	if t.Phase == Interrupted {
-		kit.Rule(theme.Lead)
 		resume(t, h)
 	}
 }
@@ -258,7 +257,6 @@ func done(t Task) {
 	if t.Phase != Stopped && t.Phase != Interrupted {
 		return
 	}
-	kit.Rule(theme.Lead)
 	kit.Entry(theme.Row, func() {}, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
 			if len(t.Did) == 0 {
@@ -282,7 +280,6 @@ func past(t Task, h Hands) {
 	if t.Phase == Interrupted { // 断了还没完，等你说接不接着做
 		see = locales.TaskSeeProgress
 	}
-	kit.Rule(theme.Lead)
 	kit.EntryButton(theme.Row, see(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
 		ui.Text(see).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
@@ -304,7 +301,6 @@ func resume(t Task, h Hands) {
 		kit.Entry(theme.Row, func() {}, func() {
 			ui.Text(locales.TaskForgot).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
 		})
-		kit.Rule(theme.Lead)
 	}
 	kit.Foot(func() {
 		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), h.Board.Stop(t.ID)) })
@@ -347,11 +343,9 @@ var times = [...]func(tokens string) string{locales.TaskRaiseHalf, locales.TaskR
 // proofs 是它交的证据。没核对上的，标题底下说的是哪样东西，它自己的话写在这里。
 func proofs(t Task, h Hands) {
 	if t.Phase == Claimed && t.Summary != "" && Result(t) != kit.Because(Word(t.Phase), t.Summary) {
-		kit.Rule(theme.Lead)
 		kit.Entry(theme.Row, func() {}, func() { ui.Text(t.Summary).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 	}
 	for _, e := range t.Evidence {
-		kit.Rule(theme.Lead)
 		if e.Path != "" {
 			paper(e, h)
 		} else {

@@ -222,12 +222,27 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element 
 }
 
 // Card 是对话里一件能动手的东西：要你定的，后台任务。鲸鱼的话不装框，所以有框就说明这里能点。
-// 只有一层底，里面用 Rule 分行，不再套带底带圆角的块。
+// 里面不画线：行靠行高和字分开，标题半粗，原因是次要色。另一种内容（差异、命令、原文）放进 Inset。
+// 底下留一截，没有按钮行的卡片最后一行也不贴着边。
 func Card(fn func()) ui.Element {
-	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))
+	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip), s.PaddingBottom(theme.XS))
 	c.Children(fn)
 	return c
 }
+
+// Inset 是卡片里另一种内容的一块：差异、命令、原文、做法。浅一档的底，左右和卡片的行一样留 MD，
+// 块和块之间 SM。里面的行用 Inside，行首的图标还在标题图标那条竖线上，字还从 theme.Lead 起。
+func Inset(fn func()) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Background(theme.Inset), s.Radius(theme.RadiusRow), s.Overflow(s.Clip)).Children(fn)
+	})
+}
+
+// Inside 是 Inset 里一行的边距：左边让给块自己的边。
+var Inside = s.PaddingLeft(0)
+
+// Apart 是卡片里两件要你分别定的事之间的空，比行和行之间多。
+func Apart() { ui.Box().Style(s.Height(theme.SM), s.Shrink(0)) }
 
 // Tile is a card that is one button, all of it.
 func Tile(fn func()) ui.Element {
@@ -312,7 +327,7 @@ func Start(from float32) func() float32 {
 	return func() float32 { return from + lead*(theme.Ratio()-1) }
 }
 
-// Rule 是卡片和组里分行的线，从 from 起，右边和内容对齐。
+// Rule 是设置类列表里分行的线（行上有开关、能点进去），从 from 起，右边和内容对齐。卡片和右栏的摘要不画线。
 func Rule(from float32) {
 	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
@@ -531,7 +546,7 @@ func Blank(icon, title, detail string, more func()) ui.Element {
 	})
 }
 
-// Panel 是一组行，右栏、设置都用它。只有一层底，行间一根线。
+// Panel 是一组行，右栏、设置都用它。只有一层底。设置里的行间用 Rule 画线，右栏的不画。
 func Panel(fn func()) ui.Element {
 	return ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip)).Children(fn)
 }
@@ -594,18 +609,12 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 			}
 		}, func() {
 			ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() {
-					if !r.first {
-						Rule(theme.MD)
-					}
-					fn(r.v)
-				})
+				ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(r.v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
 			})
 			ui.Show(func() bool { return n() == 0 }, func() {
 				AddLine(more.Empty, theme.Row, theme.MD, more.Add)
 			})
 			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
-				Rule(theme.MD)
 				said := func() string { return all(n()) }
 				Line("", theme.Row, unfold, func() {
 					ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
@@ -654,5 +663,13 @@ func Two(top, under func()) {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 		top()
 		under()
+	})
+}
+
+// Offer 是一句能点的话，自己一块浅底，几句排在一起时块和块隔 SM，不套一张大板，也不画线：
+// 空白页上能先说的几句。按下去深一档，和 Tile 一样。
+func Offer(label string, do func()) ui.Element {
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(line(theme.Row), s.Background(theme.Group), s.Radius(theme.RadiusRow), s.Pressed(s.Background(theme.Held))).Children(func() {
+		ui.Text(label).Style(theme.Body, s.Grow(1), s.MinWidth(0))
 	})
 }
