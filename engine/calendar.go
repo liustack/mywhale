@@ -154,27 +154,11 @@ func (e *Engine) SetCalendar(ctx context.Context, k CalendarKind, on bool) error
 	if err := e.canReadCalendar(); on && err != nil {
 		return err
 	}
-	var id int64
-	err := e.changeConnectors(func() error {
-		all, err := e.connectors.List(ctx)
-		if err != nil {
-			return err
-		}
-		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == calendarKeys[k] }); i >= 0 {
-			id = all[i].ID
-			return e.connectors.SetEveryone(ctx, id, on)
-		}
-		if !on {
-			return nil
-		}
-		c, err := e.connectors.AddBuiltin(ctx, calendarKeys[k], true)
-		id = c.ID
-		return err
-	})
+	c, err := e.setBuiltin(ctx, calendarKeys[k], on)
 	if err != nil || !on {
 		return err
 	}
-	e.tryLater(id)
+	e.tryLater(c.ID)
 	return e.AllowCalendar(k)
 }
 

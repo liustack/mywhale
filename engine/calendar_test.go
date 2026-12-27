@@ -58,10 +58,16 @@ func TestOneSwitchAndOneQuestionOfMacOS(t *testing.T) {
 			t.Errorf("%d cards for reading", n)
 		}
 
+		w.Must(w.SetConnectorForWhale(ctx, events(w).Connector, id, true)) // it had a switch of its own
 		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, false))
 		w.Sleep(3 * time.Second)
 		if u := events(w); u.On {
 			t.Errorf("switched off: %+v", u)
+		}
+		uses, err := w.WhaleConnectors(ctx, id)
+		w.Must(err)
+		if len(uses) != 1 || uses[0].State != engine.ConnectorOff {
+			t.Errorf("off is not off for a whale: %+v", uses)
 		}
 		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
 		w.Settle()

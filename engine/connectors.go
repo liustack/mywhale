@@ -425,22 +425,31 @@ const browser = "browser"
 // signed in where the user signed in. The first time adds the connector and tries
 // it behind, and what is missing for it is its Problem, NoChrome above all.
 func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
-	var c connector.Connector
-	err := e.changeConnectors(func() error {
+	c, err := e.setBuiltin(ctx, browser, on)
+	if err == nil && on && !c.Ready() {
+		e.tryLater(c.ID)
+	}
+	return e.viewConnector(c), err
+}
+
+// setBuiltin gives a builtin to every whale, or takes it from all of them. It is
+// there from the first time on, and its zero value stands for never.
+func (e *Engine) setBuiltin(ctx context.Context, key string, on bool) (c connector.Connector, err error) {
+	err = e.changeConnectors(func() error {
 		all, err := e.connectors.List(ctx)
 		if err != nil {
 			return err
 		}
-		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == browser }); i >= 0 {
+		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == key }); i >= 0 {
 			c = all[i]
 		} else if on {
-			c, err = e.connectors.AddBuiltin(ctx, browser, true)
+			c, err = e.connectors.AddBuiltin(ctx, key, true)
 			return err
 		} else {
 			return nil
 		}
 		if !on {
-			// Whales had it one by one before, and off is off for those too.
+			// Some have it one by one, and off is off for those too.
 			own, err := e.connectors.Switches(ctx, c.ID)
 			if err != nil {
 				return err
@@ -456,10 +465,7 @@ func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
 		c.Everyone = on
 		return e.connectors.SetEveryone(ctx, c.ID, on)
 	})
-	if err == nil && on && !c.Ready() {
-		e.tryLater(c.ID)
-	}
-	return e.viewConnector(c), err
+	return c, err
 }
 
 // NoChrome is the Problem of the browser without Google Chrome.
