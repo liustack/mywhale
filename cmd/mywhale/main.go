@@ -187,8 +187,12 @@ func show(d *desk, begin func()) int {
 	mygo.App.OnNotificationAction(func(id, action string) { // 应用没开着时按的也算，系统会把它叫起来
 		if k, ok := parseOff(id, action); ok {
 			d.hush(k)
+		} else if at, p, ok := parsePress(id, action); ok {
+			d.act(at, p)
 		}
 	})
+	mygo.Power.OnLockScreen(func() { d.locked = true })
+	mygo.Power.OnUnlockScreen(func() { d.locked = false })
 	mygo.App.OnOpenFile(d.brought.come)
 	mygo.App.OnOpenURL(d.brought.link)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
