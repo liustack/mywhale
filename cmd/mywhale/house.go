@@ -208,12 +208,12 @@ func (h *house) settled() {
 	})
 }
 
-// press 办系统通知上按的一颗按钮，不等它：引擎可能还没起完，主线程不能停在这里。办完了告诉 told，没办成带着为什么。
-func (h *house) press(p engine.Press, told func(error)) {
+// ready 等引擎起完了再做 do，不等它：引擎正在起的那一会儿什么都不收，主线程也不能停在这里。
+func (h *house) ready(do func()) {
 	h.work.Go(func() {
 		select {
 		case <-h.up:
-			told(h.live.Press(p))
+			do()
 		case <-h.ctx.Done():
 			h.log(errors.New("a button of a notification was clicked while quitting, nothing was done"))
 		}

@@ -42,9 +42,10 @@ type desk struct {
 	wanted   *spot          // 窗口还没开好时点了通知，开好了再去
 	hushed   []notices.Kind // 窗口还没开好时在通知上关掉的，开好了再关
 	pressed  []func()       // 窗口还没开好时在通知上按的，开好了再办
-	press    func(p engine.Press, told func(error))
-	locked   bool      // 屏幕锁着
-	brought  *arrivals // 从 Dock、「打开方式」和访达右键菜单送来的文件
+	press    func(p engine.Press) error
+	ready    func(do func()) // 引擎起完了再做，不等它
+	locked   bool            // 屏幕锁着
+	brought  *arrivals       // 从 Dock、「打开方式」和访达右键菜单送来的文件
 	saved    app.Saved
 	early    func() bool  // 开窗之前要做的，返回 true 就不开了
 	quit     func() error // 窗口都关了以后叫
@@ -60,7 +61,8 @@ func newDesk(state string) *desk {
 		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
 	d := &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
-	d.press = func(_ engine.Press, told func(error)) { told(errors.New(locales.ErrorNotReady())) } // 假数据没有引擎
+	d.press = func(engine.Press) error { return errors.New(locales.ErrorNotReady()) } // 假数据没有引擎
+	d.ready = func(do func()) { do() }
 	d.brought = newArrivals(func(files []string, refused error) {
 		d.summon()
 		d.win.Update(func() {
@@ -80,7 +82,7 @@ func (d *desk) move(ctx context.Context, p plan, on opened) error {
 		return err
 	}
 	d.sv, d.quit, d.shown, d.viewer, d.finder = h.live.Services(), h.close, h.settled, h.viewer, h.plan.finder
-	d.press = h.press
+	d.press, d.ready = h.live.Press, h.ready
 	mygo.Power.OnResume(h.engine.Woke)
 	mygo.App.OnLocaleChanged(func(string) { h.reworded() })
 	if h.updater != nil {
@@ -141,7 +143,7 @@ func (d *desk) take() {
 // begun 是真的窗口头一次出来了。
 func (d *desk) begun() {
 	for _, k := range d.hushed { // 在 shown 之前：引擎正在起的那一会儿不收
-		d.hush(k)
+		d.mute(k)
 	}
 	d.hushed = nil
 	d.shown()
@@ -319,6 +321,10 @@ func (d *desk) hush(k notices.Kind) {
 		d.hushed = append(d.hushed, k)
 		return
 	}
+	d.ready(func() { d.mute(k) })
+}
+
+func (d *desk) mute(k notices.Kind) {
 	err := d.sv.Notices.Mute(k, true)
 	d.win.Update(func() { d.model.Hushed(k, err) })
 }
@@ -327,21 +333,18 @@ func (d *desk) hush(k notices.Kind) {
 //
 // 屏幕锁着时按的不算：谁都按得到，而界面框架没有给系统那个「先解锁」的选项。
 func (d *desk) act(at spot, p engine.Press) {
-	locked := d.locked
+	press := func() error { return d.press(p) }
+	if d.locked {
+		press = func() error { return errors.New(locales.ErrorScreenLocked()) }
+	}
 	do := func() {
-		told := func(err error) {
-			if err == nil {
-				return
+		d.ready(func() {
+			if err := press(); err != nil {
+				d.win.Update(func() {
+					d.model.NotTaken(err, func() { d.model.Visit(at.whale, at.message, at.task) })
+				})
 			}
-			d.win.Update(func() {
-				d.model.NotTaken(err, func() { d.model.Visit(at.whale, at.message, at.task) })
-			})
-		}
-		if locked {
-			told(errors.New(locales.ErrorScreenLocked()))
-			return
-		}
-		d.press(p, told)
+		})
 	}
 	if d.model == nil || d.win == nil {
 		d.pressed = append(d.pressed, do)

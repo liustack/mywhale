@@ -39,11 +39,10 @@ func onPress(d *desk, dsh *enginetest.Harness) {
 	var came []error // 每一按的结果，只在主线程上碰
 	d.early = func() bool {
 		press := d.press
-		d.press = func(p engine.Press, told func(error)) {
-			press(p, func(err error) {
-				mygo.App.WhenReady(func() { came = append(came, err) })
-				told(err)
-			})
+		d.press = func(p engine.Press) error {
+			err := press(p)
+			mygo.App.WhenReady(func() { came = append(came, err) })
+			return err
 		}
 		click(1, engine.Press{Do: engine.PressApprove, Ask: 1, At: time.UnixMilli(1)})
 		return false
