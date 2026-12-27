@@ -571,7 +571,7 @@ dsh 自带的能力，默认关，按鲸鱼开，要 macOS 14 以上（`engine/c
 
 **同时只开一页**（`page/view/turns.go`），内存里最多一个网页进程。用户点开时正在看的那次让位重排。因此没轮到的记下来，用户关掉后 `Engine.LookAtMissed` 补看。
 
-**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
+**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。画廊里的网页也由它跑（`Viewer.Kind`），同时还是只有一页。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
 
 **线程。** 开窗和截图占主线程，所以每次看在自己的协程里做，调用方带期限等。应用退出时 `Engine.Close` 先放手，谁也不等网页。
 

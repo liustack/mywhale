@@ -7798,9 +7798,21 @@
   "@galleryInfoLength": {
     "description": "In the viewer's info about a video: how long it plays."
   },
-  "galleryViewPage": "View Page",
-  "@galleryViewPage": {
-    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  "filesSource": "View Source",
+  "@filesSource": {
+    "description": "Button and menu item while a web page is open: shows the HTML it is written in, read only."
+  },
+  "filesShowPage": "View Page",
+  "@filesShowPage": {
+    "description": "Button and menu item while the source of a web page shows: goes back to the page itself."
+  },
+  "filesFill": "Fill Window",
+  "@filesFill": {
+    "description": "Button and menu item while a web page is open: the page takes all of the app's window, not of the display."
+  },
+  "filesUnfill": "Restore Size",
+  "@filesUnfill": {
+    "description": "Button and menu item while a web page fills the window: the sidebar and the rest come back. Escape does it too."
   },
   "menuOverview": "Contact Sheet",
   "@menuOverview": {

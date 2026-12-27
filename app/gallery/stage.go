@@ -68,7 +68,7 @@ func (sit *sitting) stage() {
 		// The page's own ground, which hides what is under it.
 		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light))
 		sit.head()
-		ui.Show(sit.strip.Get, func() { sit.scrubber() })
+		ui.Show(func() bool { return sit.strip.Get() && !sit.fill.Get() }, func() { sit.scrubber() })
 		floor := ui.Box().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Overflow(s.Clip),
 			s.Bottom(func() s.Length { return s.Px(sit.foot()) })).
 			OnScroll(sit.scroll).OnPinch(sit.pinch).
@@ -105,7 +105,7 @@ func (sit *sitting) stage() {
 // foot is how far the stage ends above the bottom of the page: the strip's
 // height, while it shows.
 func (sit *sitting) foot() float32 {
-	if sit.strip.Get() {
+	if sit.strip.Get() && !sit.fill.Get() {
 		return theme.GalleryStrip
 	}
 	return 0
@@ -147,6 +147,10 @@ func (sit *sitting) frame() ui.Rect {
 // picture, fitted in the frame. A picture's is known as it is measured,
 // before anything of it comes, and stays as its still comes and sharpens.
 func (sit *sitting) box(l *leaf) ui.Rect {
+	if l.kind.Whole {
+		size := sit.area()
+		return ui.Rect{W: size.Width, H: size.Height}
+	}
 	f := sit.frame()
 	if l.kind.Read != nil || l.kind.Live != nil && l.kind.Measure == nil {
 		return f
@@ -275,15 +279,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.card(i, false)
 		case w.drawn != nil:
 			sit.sheet(l, func() {
-				h := Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }}
-				if web := sit.v.o.Web; web != nil {
-					h.Web = func() {
-						path := sit.paths[i]
-						sit.leave()
-						web(path)
-					}
-				}
-				w.drawn.View(h)
+				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }, Showing: func() bool { return sit.rests(i) }})
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {

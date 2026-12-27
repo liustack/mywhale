@@ -22225,22 +22225,76 @@ func (msgs Messages) GalleryInfoLength() string {
 	return Catalog.Format(msgs.locale, "galleryInfoLength", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language the app shows.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func GalleryViewPage() string {
-	return Catalog.Say("galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func FilesSource() string {
+	return Catalog.Say("filesSource", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language of msgs.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func (msgs Messages) GalleryViewPage() string {
-	return Catalog.Format(msgs.locale, "galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func (msgs Messages) FilesSource() string {
+	return Catalog.Format(msgs.locale, "filesSource", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language the app shows.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func FilesShowPage() string {
+	return Catalog.Say("filesShowPage", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language of msgs.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func (msgs Messages) FilesShowPage() string {
+	return Catalog.Format(msgs.locale, "filesShowPage", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language the app shows.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func FilesFill() string {
+	return Catalog.Say("filesFill", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language of msgs.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func (msgs Messages) FilesFill() string {
+	return Catalog.Format(msgs.locale, "filesFill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language the app shows.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func FilesUnfill() string {
+	return Catalog.Say("filesUnfill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language of msgs.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func (msgs Messages) FilesUnfill() string {
+	return Catalog.Format(msgs.locale, "filesUnfill", nil)
 }
 
 // MenuOverview says "Contact Sheet"

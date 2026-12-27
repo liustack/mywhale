@@ -1,5 +1,6 @@
-// Package pages opens the web pages whales made, over the conversation. A page
-// grows out of its picture on a card and shrinks back into it.
+// Package pages opens the web pages whales made: over the conversation, where a
+// page grows out of its picture on a card and shrinks back into it, and among the
+// other files of the gallery (Kind).
 //
 // The page itself runs in package page/view, kept in there. Here is only what is
 // around it.
@@ -7,11 +8,13 @@ package pages
 
 import (
 	"net/url"
+	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 )
@@ -59,13 +62,15 @@ type Viewer struct {
 	// window's buttons there. Nil leaves SM.
 	Lead func() float32
 
-	now *ui.Signal[*visit]
-	c   *ui.Context
+	now   *ui.Signal[*visit] // over the conversation
+	front *ui.Signal[*visit] // the one in front, there or in the gallery: only it runs
+	quit  bool               // nothing is looked at any more
+	c     *ui.Context
 }
 
 // New makes a viewer with nothing in it.
 func New(peek *files.Peek, looks Looks) *Viewer {
-	return &Viewer{Peek: peek, Looks: looks, now: ui.NewSignal[*visit](nil)}
+	return &Viewer{Peek: peek, Looks: looks, now: ui.NewSignal[*visit](nil), front: ui.NewSignal[*visit](nil)}
 }
 
 // state is how a page is doing.
@@ -82,9 +87,15 @@ const (
 type visit struct {
 	files.Opening
 	run  Running
-	turn int // of run. What an earlier one says is not for this one.
+	turn int  // of run. What an earlier one says is not for this one.
+	ran  bool // since what hangs on it was settled
 	drew bool
 
+	picture *ui.Signal[*ui.Bitmap]
+	text    *ui.Signal[gallery.Page] // what it is written in, nil when that is no text
+	source  *ui.Signal[bool]         // the user wants to see that
+	fill    *ui.Signal[bool]         // it has all of the window
+	back    func()                   // gives the keyboard to what is around the page
 	web     *ui.Signal[ui.NativeWebView]
 	state   *ui.Signal[state]
 	leads   *ui.Signal[string]
@@ -92,6 +103,18 @@ type visit struct {
 	muted   *ui.Signal[bool]
 	leaving *ui.Signal[bool]
 	swift   bool // it takes the place of another, and is just there
+}
+
+func (o opened) visit() *visit {
+	return &visit{Opening: o.Opening, picture: ui.NewSignal(o.Picture), text: ui.NewSignal[gallery.Page](nil), source: ui.NewSignal(o.source), fill: ui.NewSignal(false),
+		web: ui.NewSignal[ui.NativeWebView](nil), state: ui.NewSignal(coming), leads: ui.NewSignal(""),
+		sounds: ui.NewSignal(false), muted: ui.NewSignal(true), leaving: ui.NewSignal(false), back: func() {}}
+}
+
+// opened is a page, and whether its source shows from the start.
+type opened struct {
+	files.Opening
+	source bool
 }
 
 // Open opens a page, in place of the one that is.
@@ -107,8 +130,8 @@ func (v *Viewer) Open(o files.Opening) {
 	if was != nil {
 		v.end(was)
 	}
-	it := &visit{Opening: o, web: ui.NewSignal[ui.NativeWebView](nil), state: ui.NewSignal(coming), leads: ui.NewSignal(""),
-		sounds: ui.NewSignal(false), muted: ui.NewSignal(true), leaving: ui.NewSignal(false), swift: was != nil}
+	it := opened{Opening: o}.visit()
+	it.swift = was != nil
 	v.start(it)
 	v.now.Set(it)
 }
@@ -140,16 +163,83 @@ func (v *Viewer) Close() {
 	}
 }
 
-// Drop closes it as the app quits. Nothing is looked at any more.
+// Drop closes it as the app quits, in the gallery too. Nothing is looked at any
+// more.
 func (v *Viewer) Drop() {
-	if it := v.now.Peek(); it != nil {
+	v.quit = true
+	if it := v.front.Peek(); it != nil {
 		v.end(it)
-		v.now.Set(nil)
+		v.front.Set(nil)
+	}
+	v.now.Set(nil)
+}
+
+// Path is the page that is open over the conversation, "" without one.
+func (v *Viewer) Path() string {
+	if !v.Showing() {
+		return ""
+	}
+	return v.now.Get().Local()
+}
+
+// Escape goes one step back: from all of the window, and then out of the page. It
+// reports whether there was one.
+func (v *Viewer) Escape() bool {
+	if ui.Untrack(v.Fills) {
+		v.ToggleFill()
+		return true
+	}
+	return v.Leave()
+}
+
+// Fills reports whether the page over the conversation has all of the window.
+// ToggleFill turns it.
+func (v *Viewer) Fills() bool { return v.Showing() && v.now.Get().fill.Get() }
+
+func (v *Viewer) ToggleFill() {
+	if ui.Untrack(v.Showing) {
+		it := v.now.Peek()
+		it.fill.Set(!it.fill.Peek())
+		it.back()
+	}
+}
+
+// CanSource reports whether the page over the conversation has a source to show,
+// and Source whether it shows. ToggleSource turns it, and Search finds in it.
+func (v *Viewer) CanSource() bool { return v.Showing() && v.now.Get().text.Get() != nil }
+
+func (v *Viewer) Source() bool { return v.Showing() && v.now.Get().written() != nil }
+
+func (v *Viewer) ToggleSource() {
+	if ui.Untrack(v.CanSource) {
+		v.turn(v.now.Peek())
+	}
+}
+
+func (v *Viewer) Search() bool {
+	if !ui.Untrack(v.Source) {
+		return false
+	}
+	return v.now.Peek().search()
+}
+
+// CanReload reports whether there is a page in front, in the gallery or not, and
+// Reload reads it anew.
+func (v *Viewer) CanReload() bool { return v.front.Get() != nil }
+
+func (v *Viewer) Reload() {
+	if it := v.front.Peek(); it != nil {
+		v.reload(it)
 	}
 }
 
 // start runs the page. The file is read anew.
 func (v *Viewer) start(it *visit) {
+	if was := v.front.Peek(); was != nil && was != it {
+		v.end(was)
+	}
+	v.front.Set(it)
+	it.ran = true
 	it.state.Set(coming)
 	it.leads.Set("")
 	it.sounds.Set(false)
@@ -160,9 +250,10 @@ func (v *Viewer) start(it *visit) {
 		return
 	}
 	turn := it.turn
+	v.read(it)
 	on := func(fn func()) {
 		v.c.Post(func() {
-			if v.now.Peek() == it && it.turn == turn {
+			if it.turn == turn {
 				fn()
 			}
 		})
@@ -219,25 +310,117 @@ func (v *Viewer) reload(it *visit) {
 	v.start(it)
 }
 
-// gone is when the page left the screen. When the app did not get to see it before
-// and the user did now, the app looks once more, and what hangs on that is settled.
-// Its own look goes by the same rules as ever: that the user saw it is no verdict.
+// read reads what the page is written in.
+func (v *Viewer) read(it *visit) {
+	turn := it.turn
+	v.Peek.Beside(func() {
+		text, err := gallery.ReadText(it.Local())
+		if err != nil {
+			text = nil // not text, or not there, which the page itself says
+		}
+		v.c.Post(func() {
+			if it.turn == turn {
+				it.text.Set(text)
+			}
+		})
+	})
+}
+
+// written is what the page is written in, while that shows.
+func (it *visit) written() gallery.Page {
+	if !it.source.Get() {
+		return nil
+	}
+	return it.text.Get()
+}
+
+// turn shows what the page is written in, or the page again, which runs on under
+// it.
+func (v *Viewer) turn(it *visit) {
+	it.source.Set(!it.source.Peek())
+	v.c.TakeKeyboard()
+	it.back()
+}
+
+func (it *visit) search() bool {
+	text, ok := ui.Untrack(it.written).(gallery.Searched)
+	if ok {
+		text.Search()
+	}
+	return ok
+}
+
+// gone is when the page left the screen.
 func (v *Viewer) gone(it *visit) {
-	v.end(it)
 	v.now.Set(nil)
 	if it.Back != nil {
 		it.Back()
 	}
-	if v.Looks == nil {
+	v.over(it)
+}
+
+// over ends a page the user is done with. When the app did not get to see it
+// before and the user did now, the app looks once more, and what hangs on that is
+// settled. Its own look goes by the same rules as ever: that the user saw it is no
+// verdict.
+func (v *Viewer) over(it *visit) {
+	v.end(it)
+	if v.front.Peek() == it {
+		v.front.Set(nil)
+	}
+	if v.Looks == nil || v.quit || !it.ran {
 		return
 	}
 	again := it.drew && !it.Seen && it.Whale != 0
+	it.ran, it.Seen = false, it.Seen || again
 	v.Peek.Beside(func() {
 		if again {
 			v.Looks.Again(it.Whale, it.Local())
 		}
 		v.Looks.Missed()
 	})
+}
+
+// changed shows a page over the conversation anew, whose file is another than it
+// was.
+func (v *Viewer) changed(it *visit) {
+	it.Seen, it.drew = false, false
+	it.picture.Set(nil)
+	v.reload(it)
+}
+
+// lookEvery is how often the file of the page that is open is looked at.
+const lookEvery = time.Second
+
+// heed follows the file while the page is open: a whale may be at work on it.
+func (v *Viewer) heed(it *visit) {
+	type version struct {
+		size int64
+		when time.Time
+	}
+	var was version
+	closed, stop := false, func() {}
+	var look func()
+	look = func() {
+		v.Peek.Beside(func() {
+			info, err := os.Stat(it.Local())
+			v.c.Post(func() {
+				if closed {
+					return
+				}
+				if err == nil {
+					now := version{info.Size(), info.ModTime()}
+					if was != (version{}) && now != was && !it.leaving.Peek() {
+						v.changed(it)
+					}
+					was = now
+				}
+				stop = v.c.After(lookEvery, look)
+			})
+		})
+	}
+	ui.OnCleanup(func() { closed = true; stop() })
+	look()
 }
 
 // browse opens the page that is open in the browser, or where a link of it leads.

@@ -65,7 +65,7 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	waiting := func() bool { return w.at.Get() == inbox && !w.sick.Get().Blocking() }
 	undecided := func() bool {
-		if w.galleryOpen() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() || w.Pages.Showing() {
+		if w.pushed() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
 			return false
 		}
 		if waiting() {
@@ -164,9 +164,12 @@ func (w *Window) Commands() []Group {
 			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
 			{ID: "deny", Icon: "xmark", Title: locales.MenuDeny, Key: key(ui.Cmd, ui.KeyBackspace), Ready: undecided, Do: decide(false)},
 			{},
-			{ID: "find", Icon: "magnifyingglass", Title: w.zooms(locales.MenuFindInFile, locales.MenuFind), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
+			{ID: "find", Icon: "magnifyingglass", Title: w.zooms(locales.MenuFindInFile, w.finding), Key: key(ui.Cmd, ui.KeyF), Ready: w.findReady, Do: func() {
 				if ui.Untrack(w.galleryOpen) {
 					w.Gallery.Search()
+					return
+				}
+				if w.Pages.Search() {
 					return
 				}
 				w.startFind()
@@ -195,15 +198,65 @@ func (w *Window) Commands() []Group {
 	})
 }
 
-// galleryMenu 是画廊开着时才出现的那个菜单：画廊的每个键和只在悬停时出现的动作都在这里。
+// galleryMenu 是推进来的一页开着时才出现的那个菜单：画廊的每个键和只在悬停时出现的动作都在这里，
+// 网页头上的按钮也在。没有画廊的时候，只有网页的那几样。
 func (w *Window) galleryMenu() Group {
-	g := w.Gallery
-	if g == nil {
-		return Group{id: menuGallery} // 不在菜单栏上，见 Menu
-	}
-	path := func() string { return ui.Untrack(g.Path) }
+	g, shown := w.Gallery, w.pushed
+	path := func() string { return ui.Untrack(w.path) }
 	open := func(do func(string) error) func() {
 		return func() { kit.Tell(locales.CommonNotOpened(), do(path())) }
+	}
+	// one 是画廊开着问画廊，不然问网页。
+	one := func(ofGallery, ofPage func() bool) func() bool {
+		return func() bool {
+			if w.galleryOpen() {
+				return ofGallery()
+			}
+			return ofPage()
+		}
+	}
+	do := func(ofGallery, ofPage func()) func() {
+		return func() {
+			if ui.Untrack(w.galleryOpen) {
+				ofGallery()
+			} else {
+				ofPage()
+			}
+		}
+	}
+	source := func() string {
+		switch {
+		case w.Pages.CanReload() && w.sources(): // 是网页
+			return locales.FilesShowPage()
+		case w.Pages.CanReload():
+			return locales.FilesSource()
+		case w.sources():
+			return locales.MenuShowRendered()
+		}
+		return locales.MenuShowSource()
+	}
+	fill := func() string {
+		if w.fills() {
+			return locales.FilesUnfill()
+		}
+		return locales.FilesFill()
+	}
+	const code = "chevron.left.forwardslash.chevron.right"
+	page := []Command{
+		{ID: "page-reload", Icon: "arrow.clockwise", Title: locales.FilesReload, Shown: shown, Ready: w.Pages.CanReload, Do: w.Pages.Reload},
+		{ID: "page-fill", Icon: "arrow.up.left.and.arrow.down.right", Title: fill, Shown: shown, Ready: one(func() bool { return g.CanFill() }, w.Pages.Showing), Do: do(func() { g.ToggleFill() }, w.Pages.ToggleFill)},
+	}
+	ways := []Command{
+		{},
+		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
+		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
+		{ID: "gallery-copy", Icon: "doc.on.doc", Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
+		{},
+		{ID: "gallery-close", Icon: "xmark", Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: func() { w.leavePage() }},
+	}
+	if g == nil {
+		all := append([]Command{{ID: "gallery-source", Icon: code, Title: source, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: w.Pages.CanSource, Do: w.Pages.ToggleSource}}, page...)
+		return Group{id: menuGallery, Title: locales.MenuGallery, Shown: shown, Commands: append(all, ways...)}
 	}
 	strip := func() string {
 		if g.Strip() {
@@ -211,31 +264,33 @@ func (w *Window) galleryMenu() Group {
 		}
 		return locales.MenuShowStrip()
 	}
-	shown := w.galleryOpen
-	return Group{id: menuGallery, Title: locales.MenuGallery, Shown: shown, Commands: []Command{
+	all := []Command{
 		{ID: "gallery-previous", Icon: "chevron.left", Title: locales.MenuGalleryPrevious, Key: key(0, ui.KeyLeft), Shown: shown, Ready: func() bool { return g.CanTurn(-1) }, Do: func() { g.Turn(-1) }},
 		{ID: "gallery-next", Icon: "chevron.right", Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
 		{},
 		{ID: "gallery-strip", Icon: "rectangle.leftthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
 		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
 		{ID: "gallery-play", Icon: "playpause", Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
-		{ID: "gallery-source", Icon: "chevron.left.forwardslash.chevron.right", Title: func() string {
-			if g.Source() {
-				return locales.MenuShowRendered()
-			}
-			return locales.MenuShowSource()
-		}, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
+		{ID: "gallery-source", Icon: code, Title: source, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},
 		{ID: "gallery-wrap", Icon: "text.word.spacing", Title: locales.MenuWrapLines, Shown: shown, Ready: g.CanWrap, On: g.Wraps, Do: g.ToggleWrap},
 		{ID: "gallery-squares", Icon: "checkerboard.rectangle", Title: locales.MenuDarkChecker, Shown: shown, Ready: g.Clear, On: g.DarkSquares, Do: g.ToggleSquares},
-		{ID: "gallery-overview", Icon: "square.grid.3x3", Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
-		{ID: "gallery-info", Icon: "info.circle", Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo},
-		{},
-		{ID: "gallery-open", Icon: "arrow.up.forward.app", Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
-		{ID: "gallery-reveal", Icon: "folder", Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
-		{ID: "gallery-copy", Icon: "doc.on.doc", Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
-		{},
-		{ID: "gallery-close", Icon: "xmark", Title: locales.MenuGalleryClose, Key: key(0, ui.KeyEscape), Shown: shown, Do: g.Hide},
-	}}
+	}
+	all = append(all, page...)
+	all = append(all,
+		Command{ID: "gallery-overview", Icon: "square.grid.3x3", Title: locales.MenuOverview, Key: key(ui.Alt|ui.Cmd, ui.Key6), Shown: shown, On: g.Overview, Do: g.ToggleOverview},
+		Command{ID: "gallery-info", Icon: "info.circle", Title: locales.MenuGalleryInfo, Key: key(ui.Cmd, ui.KeyI), Shown: shown, On: g.ShowsInfo, Do: g.ToggleInfo})
+	return Group{id: menuGallery, Title: locales.MenuGallery, Shown: shown, Commands: append(all, ways...)}
+}
+
+// sources 报告推进来的一页这会儿显示着源码没有。
+func (w *Window) sources() bool { return w.Gallery != nil && w.Gallery.Source() || w.Pages.Source() }
+
+// finding 是没开画廊时 ⌘F 叫什么。
+func (w *Window) finding() string {
+	if w.Pages.Source() {
+		return locales.MenuFindInFile()
+	}
+	return locales.MenuFind()
 }
 
 // 画廊开着时，⌘+ ⌘- ⌘0 缩放画廊里的图片，菜单项的名字跟着换：zooms 给名字，zoomReady 给能不能做，zoom 去做。
@@ -353,7 +408,7 @@ func (w *Window) shortcuts() {
 func (w *Window) digits() {
 	for i, k := range [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
 		ui.Shortcut(0, k, func() {
-			if ui.Untrack(w.Pages.Showing) {
+			if ui.Untrack(w.pushed) {
 				return
 			}
 			if w.at.Peek() == inbox {
@@ -364,7 +419,7 @@ func (w *Window) digits() {
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.Pages.Showing) { // 「待处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.pushed) { // 「待处理」自己管
 			w.replies.Submit(q)
 		}
 	})

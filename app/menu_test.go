@@ -154,14 +154,40 @@ func TestTheHelpMenuOpensTheCredits(t *testing.T) {
 	}
 }
 
-// 没有画廊的窗口，菜单栏上没有「预览」，也不留一个藏着的。
-func TestMenuHasNoGalleryWithoutAGallery(t *testing.T) {
-	world := fake.New(func() time.Time { return noon }, 0)
-	win := app.NewWindow(world.Services(), app.Saved{})
-	menu := win.Menu(func(do func()) { do() })
-	for _, it := range menu.Items() {
-		if it.Label == "预览" || it.Label == "Preview" {
-			t.Fatalf("没有画廊，菜单栏上却有「%s」（hidden=%v）", it.Label, it.Hidden)
+// 没有画廊的窗口，网页开着时菜单栏上才有「预览」，里面是网页头上那几样，没有翻文件的。
+func TestMenuOfAWebPage(t *testing.T) {
+	v := atLantern(t, setup{}, nil)
+	menu := v.win.Menu(func(do func()) { do() })
+	v.SetLocale("en")
+	v.SetLocale("zh-CN")
+	v.Advance(time.Second)
+	preview := func() *mygo.MenuItem {
+		for _, it := range menu.Items() {
+			if it.Label == "预览" {
+				return it
+			}
 		}
+		t.Fatal("菜单栏上没有「预览」")
+		return nil
+	}
+	if !preview().Hidden {
+		t.Error("没开网页，菜单栏上却露着「预览」")
+	}
+	v.press1(t)
+	v.draws(t)
+	if preview().Hidden {
+		t.Error("网页开着，菜单栏上没露出「预览」")
+	}
+	got := map[string]bool{}
+	for _, it := range preview().Submenu {
+		got[it.Label] = !it.Disabled && !it.Hidden
+	}
+	for _, name := range []string{"重新载入", "看源码", "铺满窗口", "关闭预览"} {
+		if !got[name] {
+			t.Errorf("「%s」用不了，菜单里是 %v", name, got)
+		}
+	}
+	if _, ok := got["下一个文件"]; ok {
+		t.Error("没有画廊，菜单里却能翻文件")
 	}
 }

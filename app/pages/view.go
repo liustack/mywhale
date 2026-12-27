@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -12,7 +13,7 @@ import (
 // View draws the page that is open over the whole of the box around it, the
 // toolbar's row included: the page's head is all of that row.
 func (v *Viewer) View() {
-	v.c = ui.Current()
+	v.c, v.quit = ui.Current(), false // another language draws the window anew
 	ui.OnCleanup(v.Drop)
 	// The box is always there, so that how large it is is known as a page opens.
 	room := ui.Box().PassThrough(func() bool { return v.now.Get() == nil }).Style(s.Position(s.Absolute), s.Insets(0), s.Overflow(s.Clip))
@@ -35,7 +36,7 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 	// from is the picture on the card, if it is in sight now.
 	from := ui.NewSignal(ui.Rect{}).OwnedWrite()
 	find := func() bool {
-		if it.From == nil || it.Picture == nil || ui.Untrack(func() bool { return v.c.Preferences().ReduceMotion }) {
+		if it.From == nil || it.picture.Peek() == nil || ui.Untrack(func() bool { return v.c.Preferences().ReduceMotion }) {
 			return false
 		}
 		r, ok := it.From()
@@ -47,7 +48,7 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 		return true
 	}
 
-	grown, shown, cover := ui.NewAnimated(1, theme.Slide), ui.NewAnimated(1, theme.Fade), ui.NewAnimated(1, theme.Fade)
+	grown, shown, cover := ui.NewAnimated(1, theme.Slide), ui.NewAnimated(1, theme.Fade), v.cover(it, it.leaving.Get, v.end)
 	switch {
 	case it.swift:
 	case find():
@@ -68,20 +69,6 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 			shown.Set(1)
 		}
 	})
-	// The picture lies over the page until that is drawn, and again as it leaves:
-	// the process of the page ends behind it.
-	ui.Watch(func() bool { return it.state.Get() == coming || it.state.Get() == failed || it.leaving.Get() }, func(on, _ bool) {
-		if on {
-			cover.Set(1)
-		} else {
-			cover.Set(0)
-		}
-	})
-	ui.Watch(func() bool { return it.leaving.Get() && cover.Settled() && cover.Get() == 1 }, func(hidden, _ bool) {
-		if hidden {
-			v.end(it)
-		}
-	})
 	ui.Watch(func() bool { return it.leaving.Get() && grown.Settled() && shown.Settled() }, func(over, _ bool) {
 		if over {
 			v.c.Post(func() {
@@ -93,8 +80,17 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 	})
 
 	at := func() ui.Rect { return between(from.Get(), whole(), grown.Get()) }
+	v.heed(it)
 	layer := ui.Box().Focusable().FocusRing(false).Role(ui.RoleGroup).Label(it.Name).IgnoreInput(it.leaving).
-		Style(s.Position(s.Absolute), s.Insets(0), ui.LiveOpacity(shown))
+		Style(s.Position(s.Absolute), s.Insets(0), ui.LiveOpacity(shown)).
+		OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != ui.Cmd || k.Key != ui.KeySlash || !ui.Untrack(v.CanSource) {
+				return false
+			}
+			v.ToggleSource()
+			return true
+		})
+	it.back = func() { layer.Focus(ui.FocusOptions{PreventScroll: true, NoRing: true}) }
 	layer.Children(func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Insets(0), s.Background(theme.Canvas), ui.LiveOpacity(grown))
 		pane := ui.Box().Style(s.Position(s.Absolute), s.Overflow(s.Clip), s.Background(theme.Canvas), s.Dynamic(func() s.Attr {
@@ -102,37 +98,71 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 			return s.Of(s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H), s.Radius(theme.RadiusCard*(1-reach(grown.Get()))))
 		}))
 		pane.Children(func() {
-			ui.DynamicOn(it.web.Get, func(web ui.NativeWebView) {
-				if web == nil {
-					return
-				}
-				// It is laid out as large as it will be from the start, and shown
-				// smaller on the way, so that it never sees a size of the way.
-				ui.WebView(web).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Dynamic(func() s.Attr {
-					w := whole()
-					return s.Of(s.Width(w.W), s.Height(w.H))
-				}), ui.LivePose(func() s.Transform {
-					r, w := at(), whole()
-					k := max(r.W/w.W, r.H/w.H)
-					return s.Transform{X: (r.W - w.W*k) / 2, Scale: k, OriginX: s.Frac(0), OriginY: s.Frac(0)}
-				}))
-			})
-			still := ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Insets(0), s.Background(theme.Canvas), ui.LiveOpacity(cover))
-			still.Children(func() {
-				if it.Picture != nil {
-					ui.Image(it.Picture).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
-					return
-				}
-				ui.Show(func() bool { return it.state.Get() == failed }, func() {
-					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						kit.Icon("globe", theme.IconHero, theme.Tertiary)
-					})
-				})
+			v.screen(it, cover, func() ui.Size { return ui.Size{Width: whole().W, Height: whole().H} }, func() s.Transform {
+				r, w := at(), whole()
+				k := max(r.W/w.W, r.H/w.H)
+				return s.Transform{X: (r.W - w.W*k) / 2, Scale: k, OriginX: s.Frac(0), OriginY: s.Frac(0)}
 			})
 		})
 		v.head(it).Style(ui.LiveOpacity(grown))
 	})
-	layer.Focus(ui.FocusOptions{PreventScroll: true, NoRing: true})
+	it.back()
+}
+
+// cover is how much the picture lies over the page: until that is drawn, and again
+// as it goes away, for its process to end behind it.
+func (v *Viewer) cover(it *visit, away func() bool, end func(*visit)) *ui.Animated {
+	cover := ui.NewAnimated(1, theme.Fade)
+	ui.Watch(func() bool { return it.state.Get() == coming || it.state.Get() == failed || away() }, func(on, _ bool) {
+		if on {
+			cover.Set(1)
+		} else {
+			cover.Set(0)
+		}
+	})
+	ui.Watch(func() bool { return away() && cover.Settled() && cover.Get() == 1 }, func(hidden, _ bool) {
+		if hidden {
+			end(it)
+		}
+	})
+	return cover
+}
+
+// screen is the page itself, as large as size says from the start and moved by
+// pose, which may be nil, so that it never sees a size of the way. Over it are its
+// picture and what it is written in.
+func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose func() s.Transform) {
+	over := s.Of(s.Position(s.Absolute), s.Insets(0))
+	ui.DynamicOn(it.web.Get, func(web ui.NativeWebView) {
+		if web == nil {
+			return
+		}
+		el := ui.WebView(web).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Dynamic(func() s.Attr {
+			return s.Of(s.Width(size().Width), s.Height(size().Height))
+		}))
+		if pose != nil {
+			el.Style(ui.LivePose(pose))
+		}
+	})
+	still := ui.Box().PassThrough(true).AccessHidden(true).Style(over, s.Background(theme.Canvas), ui.LiveOpacity(cover))
+	still.Children(func() {
+		ui.DynamicOn(it.picture.Get, func(pic *ui.Bitmap) {
+			if pic != nil {
+				ui.Image(pic).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
+				return
+			}
+			ui.Show(func() bool { return it.state.Get() == failed }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					kit.Icon("globe", theme.IconHero, theme.Tertiary)
+				})
+			})
+		})
+	})
+	ui.DynamicOn(it.written, func(text gallery.Page) {
+		if text != nil {
+			ui.Box().Style(over, s.Background(theme.Leaf)).Children(func() { text.View(gallery.Here{}) })
+		}
+	})
 }
 
 // between is the way from the picture to the whole. A spring that is turned round
@@ -154,18 +184,38 @@ func (v *Viewer) head(it *visit) ui.Element {
 	}
 	return kit.PageHead(kit.PageTop{Lead: lead, Name: func() string { return it.Name }, Back: func() { v.Leave() },
 		Says: func() {
-			v.speaks(it)
-			ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })
+			v.says(it)
 		},
 		Tools: func() {
-			kit.ToolButton("arrow.clockwise", locales.FilesReload(), func() { v.reload(it) })
-			if v.Peek.Browse != nil {
-				kit.ToolButton("safari", locales.FilesBrowse(), func() { v.browse(it.Local()) })
-			}
-			if v.Peek.Reveal != nil {
-				kit.ToolButton("folder", locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
-			}
+			v.tools(it)
+			kit.FillTool(it.fill.Get, v.ToggleFill)
 		}})
+}
+
+func (v *Viewer) says(it *visit) {
+	v.speaks(it)
+	ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })
+}
+
+// tools are the buttons of a page, wherever it runs.
+func (v *Viewer) tools(it *visit) {
+	kit.ToolButton("arrow.clockwise", locales.FilesReload(), func() { v.reload(it) })
+	if v.Peek.Browse != nil {
+		kit.ToolButton("safari", locales.FilesBrowse(), func() { v.browse(it.Local()) })
+	}
+	if v.Peek.Reveal != nil {
+		kit.ToolButton("folder", locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
+	}
+	ui.Show(func() bool { return it.text.Get() != nil }, func() {
+		label := func() string {
+			if it.source.Get() {
+				return locales.FilesShowPage()
+			}
+			return locales.FilesSource()
+		}
+		b := kit.FlipTool(it.source.Get, kit.Face{Symbol: "chevron.left.forwardslash.chevron.right", Label: locales.FilesSource}, kit.Face{Symbol: "globe", Label: locales.FilesShowPage}, func() { v.turn(it) })
+		kit.Hinted(b, label, ui.Cmd, ui.KeySlash)
+	})
 }
 
 // speaks is one line about the page and the one thing to do about it. What is

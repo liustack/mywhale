@@ -8,7 +8,7 @@ import (
 )
 
 // PageTop 是推进来的一页的头。它占整条工具栏，和系统设置里推进去的一页一样：没有第二条栏，底下也不画线，
-// 页的内容就从工具栏底下起。画廊和网页查看页都用它。
+// 页的内容就从工具栏底下起。画廊和单独打开的网页都用它。
 type PageTop struct {
 	// Lead 是左边让出多宽，给红绿灯和开关左栏的按钮。
 	Lead func() float32
@@ -19,6 +19,11 @@ type PageTop struct {
 	Says func()
 	// Tools 是右边这一页能做的事，一件一颗 ToolButton。
 	Tools func()
+}
+
+// FillTool 是让一页铺满窗口、再还原的按钮。
+func FillTool(filled func() bool, do func()) ui.Element {
+	return FlipTool(filled, Face{"arrow.up.left.and.arrow.down.right", locales.FilesFill}, Face{"arrow.down.right.and.arrow.up.left", locales.FilesUnfill}, do)
 }
 
 // PageHead 画 h。名字底下的一行和名字一起装在工具栏那么高里，放得下，不挪到悬停提示里。

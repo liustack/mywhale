@@ -41,6 +41,10 @@ type Kind struct {
 	// Paper lays the file on a white sheet, which the stage edges and lifts,
 	// and Sheet on one of the appearance's.
 	Paper, Sheet bool
+	// Whole gives the file all of the stage, edge to edge, and what fingers
+	// and wheels do on it: only the strip and the arrows turn from it. Such
+	// a file can fill the window.
+	Whole bool
 	// Plain has the view come in over its bare paper: what it draws there
 	// is not where its still is. The still is the strip's alone.
 	Plain bool

@@ -197,7 +197,7 @@ func TestPageOwnsTheToolbar(t *testing.T) {
 	if back.Bounds.Y >= theme.BarHeight || back.Bounds.Y+back.Bounds.H > theme.BarHeight {
 		t.Errorf("back is at %v, not on the toolbar's row", back.Bounds)
 	}
-	for _, name := range []string{"重新载入", "用浏览器打开"} {
+	for _, name := range []string{"重新载入", "用浏览器打开", "看源码", "铺满窗口"} {
 		if a, ok := v.AccessNamed(name); !ok || a.Role != ui.RoleButton || a.Bounds.Y >= theme.BarHeight {
 			t.Errorf("%s is %+v, want a button on the toolbar's row", name, a)
 		}

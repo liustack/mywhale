@@ -105,9 +105,18 @@ type Window struct {
 }
 
 // UseGallery 让看文件走画廊：推进来一页，盖住中栏、右栏和它们上面的工具栏，左栏照旧在，
-// 开着时是一层模态。画廊翻得到网页，点它卡片上的「查看网页」进这里的网页查看页。
+// 开着时是一层模态。画廊翻得到网页，网页就在画廊里跑，跑它的还是 Pages。
 func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
-	o.Web = w.Peek.OpenPage
+	kinds := o.Kinds
+	if kinds == nil {
+		kinds = gallery.System
+	}
+	o.Kinds = func(path string) gallery.Kind {
+		if files.IsPage(path) {
+			return w.Pages.Kind(w.Peek.Shown(path))
+		}
+		return kinds(path)
+	}
 	o.Lead = w.pageLead
 	g := gallery.NewViewer(o)
 	w.Gallery = g
@@ -121,6 +130,9 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 
 // pageLead 是推进来的一页（画廊、网页）的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
 func (w *Window) pageLead() float32 {
+	if w.fills() { // 盖住了左栏，开关它的按钮也让开了
+		return theme.SM + w.c.TitleBar().Get().Left
+	}
 	return max(theme.SM+w.c.TitleBar().Get().Left+theme.Tool+theme.SM-w.sides[0].room(), theme.SM)
 }
 
@@ -309,7 +321,7 @@ func (w *Window) Go(id int64) {
 // show 切过去并停在某一条，entry 是 0 就只切过去。
 func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
-	w.Pages.Leave()
+	w.leavePage()
 	if entry != 0 {
 		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
 	}
@@ -417,21 +429,26 @@ func (w *Window) View() {
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
 		right.draw(w.column)
-		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。网页在画廊上面，画廊里也点得开
+		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。铺满窗口时左栏也盖住
 		pushed := func() ui.Element {
 			return ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
-				s.Left(func() s.Length { return s.Px(left.room()) }))
+				s.Left(func() s.Length {
+					if w.fills() {
+						return s.Px(0)
+					}
+					return s.Px(left.room())
+				}))
 		}
+		// 拖到这一页上的文件和拖到对话上的一样进输入框，这一页跟着收起
 		if w.Gallery != nil {
-			pushed().Children(w.Gallery.View)
+			w.catches(pushed(), w.dropTo, w.dropSays, w.Gallery.View)
 		}
-		// 拖到网页上的文件和拖到对话上的一样进输入框，网页跟着收起
 		w.catches(pushed(), w.dropTo, w.dropSays, w.Pages.View)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if w.Pages.Leave() || w.shut() {
+		if w.Pages.Escape() || w.shut() {
 			return
 		}
 		if w.at.Peek() == fresh {
@@ -594,10 +611,10 @@ func (w *Window) follow() {
 			made()
 		}
 		w.find.open.Set(false)
-		w.Pages.Leave()
+		w.leavePage()
 		w.look()
 	})
-	ui.Watch(w.Pages.Showing, func(on, _ bool) {
+	ui.Watch(w.pushed, func(on, _ bool) {
 		if on { // 它盖在对话上，对话里的查找也跟着收起来
 			w.find.open.Set(false)
 		}
@@ -720,7 +737,7 @@ func (w *Window) dropSays() string {
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	w.catches(box, w.dropTo, w.dropSays, func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.pushed).AccessHidden(w.pushed)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -888,7 +905,7 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
-	w.Pages.Leave() // 放进输入区的，让你看得见
+	w.leavePage() // 放进输入区的，让你看得见
 	if n := t.Attach(files...); n > 0 {
 		w.Tell(locales.WindowDropRefused(n), locales.WindowDropRefusedDetail())
 	}
@@ -935,7 +952,7 @@ func (w *Window) folder(left *panel) {
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
-	})).Children(func() {
+	})).Hidden(w.fills).Children(func() {
 		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})

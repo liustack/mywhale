@@ -78,8 +78,8 @@ type Peek struct {
 	// Show 打开系统的快速查看，从 from 说的位置长出来，关掉时缩回去。
 	// 不在真窗口里就是 nil。
 	Show func(paths []string, at int, from func(i int) (ui.Rect, bool)) error
-	// ShowsPages 说 Show 翻得到网页：画廊里它是一张卡片，从那里进网页的查看页（OpenPage）。
-	// 系统的快速查看是 false，翻的时候跳过网页。
+	// ShowsPages 说 Show 看得了网页：画廊里网页和别的文件一样翻得到，就在那里跑。
+	// 系统的快速查看是 false，网页走 Run，翻的时候跳过。
 	ShowsPages bool
 	// Open 用默认应用打开，Reveal 在访达里显示。
 	Open, Reveal func(path string) error
@@ -99,7 +99,7 @@ type Peek struct {
 	Browse func(path string) error
 
 	album  album
-	shown  map[string]File         // 交给 Show 翻的那些，网页从画廊里打开时找回它是哪头鲸鱼交的
+	shown  map[string]File         // 打开过的那些，见 Shown
 	drawn  map[string][]ui.Element // 这会儿画着的，翻到哪个就缩回哪个
 	faces  map[string][]ui.Element // those of them that are pictures
 	spots  map[*Spot]bool          // 画着的，和它们查到的样子
@@ -134,9 +134,9 @@ func (k *Peek) Latest(all []File) {
 
 // Look 就地看 f，左右键翻 all 里别的：不在了的、会跑起来的跳过，同一个文件出现几次只算头一次。
 // f 自己会跑起来就只在访达里亮出来。from 是点的那一块，零值就找画着它的地方。
-// 网页在自己的查看页里打开，不进系统的快速查看，翻的时候也跳过。
+// Show 看不了网页的话，网页在自己的查看页里打开，翻的时候也跳过。
 func (k *Peek) Look(f File, all []File, from ui.Element) {
-	if IsPage(f.Path) && k.Run != nil {
+	if !k.ShowsPages && k.runs(f) {
 		k.look(f, from)
 		return
 	}
@@ -169,7 +169,7 @@ func (k *Peek) Look(f File, all []File, from ui.Element) {
 			case s.Runs:
 				k.reveal(f)
 			case k.Show != nil:
-				k.shown = shown
+				k.opened(shown)
 				if err := k.Show(paths, at, func(i int) (ui.Rect, bool) { return k.place(paths[i], i == at, from) }); err != nil {
 					k.missed(f, err)
 				}

@@ -70,13 +70,43 @@ func (sit *sitting) hide() {
 // in has it: the way back and the file's name at the left, what else can be
 // done with it at the right, a button each.
 func (sit *sitting) head() {
-	at := func() int { return sit.at.Peek() }
 	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
+		Says: func() {
+			ui.DynamicOn(sit.headed, func(p Headed) {
+				if p != nil {
+					p.Says()
+				}
+			})
+		},
 		Tools: func() {
-			kit.ToolButton("arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
-			kit.ToolButton("folder", locales.FilesReveal(), func() { sit.reveal(at()) })
-			kit.ToolButton("doc.on.doc", locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
+			type top struct {
+				whole bool
+				page  Headed // nil until it is read
+			}
+			ui.DynamicOn(func() top { return top{sit.whole(), sit.headed()} }, func(of top) {
+				if !of.whole {
+					sit.tools()
+					return
+				}
+				if of.page != nil {
+					of.page.Tools()
+				}
+				kit.FillTool(sit.fill.Get, sit.v.ToggleFill)
+			})
 		}})
+}
+
+// headed is the page of the file that shows, if it has a head of its own.
+func (sit *sitting) headed() Headed {
+	p, _ := sit.v.ours().(Headed)
+	return p
+}
+
+func (sit *sitting) tools() {
+	at := func() int { return sit.at.Peek() }
+	kit.ToolButton("arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
+	kit.ToolButton("folder", locales.FilesReveal(), func() { sit.reveal(at()) })
+	kit.ToolButton("doc.on.doc", locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
 }
 
 // about is how large the file that shows is, and when it last changed.
@@ -136,7 +166,7 @@ func (sit *sitting) cell(i int) {
 // and a dark picture from the dark one.
 func (sit *sitting) thumbTile(i int) {
 	box := s.Of(s.Size(theme.GalleryThumb), s.Shrink(0), s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
-	top := sit.kinds[i].Paper || sit.kinds[i].Sheet
+	top := sit.kinds[i].Paper || sit.kinds[i].Sheet || sit.kinds[i].Whole
 	pic := sit.thumbOf(i)
 	ui.Box().PassThrough(true).AccessHidden(true).Style(box, s.Dynamic(func() s.Attr {
 		p := pic.Get()

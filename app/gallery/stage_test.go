@@ -33,7 +33,7 @@ type room struct {
 	mu     sync.Mutex
 	tapes  []*tape       // the videos' views made
 	books  []*book       // the PDFs' views made
-	webbed []string      // the web pages the app was asked to open
+	webs   []*web        // the web pages read
 	whole  bool          // the file being written is whole
 	asked  []int         // the pixels the photos' stills were asked for, the strip's too
 	wait   chan struct{} // closed as the photos' stills may come
@@ -217,7 +217,9 @@ func (r *room) kind(path string) Kind {
 			}
 			return Measure{W: 300, H: 200, Pixels: 600}, nil
 		}, Still: picture}
-	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3", ".html":
+	case ".html":
+		return Kind{Name: "web", Whole: true, Still: picture, Read: func(path string) (Page, error) { return r.web(path), nil }}
+	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3":
 		return System(path)
 	case ".bad":
 		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }, Icon: icon}
@@ -233,8 +235,7 @@ func (r *room) kind(path string) Kind {
 func enter(t *testing.T, trial Trial) *room {
 	t.Helper()
 	r := &room{t: t, views: map[*standIn]bool{}}
-	r.v = NewViewer(Options{Kinds: r.kind, Trial: trial, Open: func(p string) error { r.opened = append(r.opened, p); return nil },
-		Web: func(p string) { r.webbed = append(r.webbed, p) }})
+	r.v = NewViewer(Options{Kinds: r.kind, Trial: trial, Open: func(p string) error { r.opened = append(r.opened, p); return nil }})
 	r.Tester = ui.NewTesterWith(func() {
 		r.c = ui.Current()
 		theme.Apply(r.c)
