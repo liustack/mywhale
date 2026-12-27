@@ -1,0 +1,22 @@
+package tools_test
+
+import (
+	"testing"
+
+	"github.com/liustack/mywhale/tools"
+)
+
+func TestConnectorOffer(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	for is, want := range map[tools.Connection]string{
+		tools.ConnectionOff:    "MyWhale can use the calendar, but this is switched off. You cannot switch it on. The user sees a card that leads to the switch. Say so in one short sentence, and stop there: you have the tools with the next message after it is on.",
+		tools.ConnectionBarred: "The switch for the calendar is on, but macOS does not allow it yet. The user sees a card that leads to where they can. Say so in one short sentence, and stop there.",
+		tools.ConnectionOn:     "That is on already. If you do not see tools whose names begin with mcp__mac-calendar__, they come with the next message of the user: say so.",
+		tools.ConnectionNever:  "MyWhale cannot use the calendar on this Mac. Tell the user, and go on without.",
+	} {
+		e.fake.connection = is
+		e.ok(s, "connector_offer", args{"which": "calendar"}, "OfferConnection", tools.Caller{WhaleID: 1}, "calendar", want)
+	}
+	e.rejects(s, bad{"connector_offer", args{"which": "browser"}, "must be one of calendar, reminders"})
+}

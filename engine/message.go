@@ -96,6 +96,9 @@ type Ask struct {
 	// Loss is what approving it takes away for good. An empty one says nothing
 	// about it, least of all that it is harmless.
 	Loss Loss
+	// Change is what it does to the user's calendar or reminders, nil for anything
+	// else.
+	Change *CalendarChange
 	// App is the application a question is about, when dsh asks whether the whale
 	// may operate it. It has no Text then, and its Choices are AppOnce and so on.
 	App     string
@@ -135,6 +138,7 @@ const (
 	NoticeWatchLoop   NoticeKind = "watch_loop"   // a routine keeps setting itself off
 	NoticeFolderGone  NoticeKind = "folder_gone"  // the folder a long task works in is not there, Detail
 	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
+	NoticeConnect     NoticeKind = "connect"      // the whale needs what is not connected or not allowed: Detail is a CalendarKind
 	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
 	// About controlling the computer. Detail is the name of the application.
 	NoticeNoPermission NoticeKind = "no_permission" // macOS does not let it go on, see Needs, and it was stopped
@@ -291,6 +295,11 @@ func viewAsk(r approval.Request) (Ask, error) {
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
+		}
+		if r.About != nil {
+			if err := json.Unmarshal(r.About, &a.Change); err != nil {
+				return a, err
+			}
 		}
 		if s, ok := stoppedRoutine(r); ok {
 			a.Routine = &s

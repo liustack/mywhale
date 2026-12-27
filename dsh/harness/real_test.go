@@ -210,6 +210,9 @@ func (r refusing) Trash(context.Context, tools.Caller, []string) ([]tools.Trashe
 func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderRequest) error {
 	return r.no("RequestFolder")
 }
+func (r refusing) OfferConnection(context.Context, tools.Caller, string) (tools.Connection, error) {
+	return "", r.no("OfferConnection")
+}
 
 func TestRealSmoke(t *testing.T) {
 	h, root := real(t)

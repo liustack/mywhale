@@ -10213,6 +10213,56 @@ func (msgs Messages) StepPageDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepPageDid", map[string]any{"count": count})
 }
 
+// StepOffer says "Ask you to connect something"
+// in the language the app shows.
+//
+// The whale needs the calendar or the reminders and can’t switch them on
+// itself, so it shows you where.
+func StepOffer() string {
+	return Catalog.Say("stepOffer", nil)
+}
+
+// StepOffer says "Ask you to connect something"
+// in the language of msgs.
+//
+// The whale needs the calendar or the reminders and can’t switch them on
+// itself, so it shows you where.
+func (msgs Messages) StepOffer() string {
+	return Catalog.Format(msgs.locale, "stepOffer", nil)
+}
+
+// StepOfferNow says "Asking you to connect {what}"
+// in the language the app shows.
+//
+// what is mostly empty.
+func StepOfferNow(what string) string {
+	return Catalog.Say("stepOfferNow", map[string]any{"what": what})
+}
+
+// StepOfferNow says "Asking you to connect {what}"
+// in the language of msgs.
+//
+// what is mostly empty.
+func (msgs Messages) StepOfferNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepOfferNow", map[string]any{"what": what})
+}
+
+// StepOfferDid says "{count, plural, one {Asked you to connect something} other {Asked you to connect something # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepOfferDid(count int) string {
+	return Catalog.Say("stepOfferDid", map[string]any{"count": count})
+}
+
+// StepOfferDid says "{count, plural, one {Asked you to connect something} other {Asked you to connect something # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepOfferDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepOfferDid", map[string]any{"count": count})
+}
+
 // StepReady says "See what’s ready to use"
 // in the language the app shows.
 //
@@ -20259,6 +20309,40 @@ func NoticeOffLimits(app string) string {
 // Line in a chat.
 func (msgs Messages) NoticeOffLimits(app string) string {
 	return Catalog.Format(msgs.locale, "noticeOffLimits", map[string]any{"app": app})
+}
+
+// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// Line in a chat list and for VoiceOver. In the chat it is a card with a
+// button.
+func NoticeConnectCalendar() string {
+	return Catalog.Say("noticeConnectCalendar", nil)
+}
+
+// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// Line in a chat list and for VoiceOver. In the chat it is a card with a
+// button.
+func (msgs Messages) NoticeConnectCalendar() string {
+	return Catalog.Format(msgs.locale, "noticeConnectCalendar", nil)
+}
+
+// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// The same for the Reminders app of the Mac.
+func NoticeConnectReminders() string {
+	return Catalog.Say("noticeConnectReminders", nil)
+}
+
+// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// The same for the Reminders app of the Mac.
+func (msgs Messages) NoticeConnectReminders() string {
+	return Catalog.Format(msgs.locale, "noticeConnectReminders", nil)
 }
 
 // NoticeTooLong says "This answer hit the length limit and stops here"

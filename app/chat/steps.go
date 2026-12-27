@@ -50,6 +50,7 @@ const (
 	DeedFolder        Deed = "folder"
 	DeedTrash         Deed = "trash"
 	DeedPage          Deed = "page"
+	DeedOffer         Deed = "offer"
 	DeedReady         Deed = "ready"      // 看有哪些现成的命令
 	DeedPageGuide     Deed = "page-guide" // 看网页怎么做
 	DeedPageBuild     Deed = "page-build" // 把网页和它用到的写进一个文件
@@ -117,6 +118,7 @@ var deeds = map[Deed]phrases{
 	DeedFolder:        {locales.StepFolder, locales.StepFolderNow, locales.StepFolderDid, nil},
 	DeedTrash:         {locales.StepTrash, locales.StepTrashNow, locales.StepTrashDid, locales.StepTrashFailed},
 	DeedPage:          {locales.StepPage, locales.StepPageNow, locales.StepPageDid, nil},
+	DeedOffer:         {locales.StepOffer, locales.StepOfferNow, locales.StepOfferDid, nil},
 	DeedReady:         {locales.StepReady, locales.StepReadyNow, locales.StepReadyDid, nil},
 	DeedPageGuide:     {locales.StepPageGuide, locales.StepPageGuideNow, locales.StepPageGuideDid, nil},
 	DeedPageBuild:     {locales.StepPageBuild, locales.StepPageBuildNow, locales.StepPageBuildDid, locales.StepPageBuildFailed},

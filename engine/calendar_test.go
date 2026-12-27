@@ -1,0 +1,239 @@
+package engine_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/calendar"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+)
+
+func events(w *enginetest.World) engine.CalendarUse {
+	w.T.Helper()
+	all, err := w.Calendars(ctx)
+	w.Must(err)
+	return all[slices.IndexFunc(all, func(u engine.CalendarUse) bool { return u.Kind == engine.CalendarEvents })]
+}
+
+// calendarOn has the calendar on for all whales, and lets dsh take it in.
+func calendarOn(w *enginetest.World) {
+	w.T.Helper()
+	w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
+	w.Sleep(3 * time.Second)
+}
+
+// viaCalendar plays a whale that calls one tool of the calendar.
+func viaCalendar(tool, args string, got *string) enginetest.Scene {
+	return func(t *enginetest.Turn) { *got, _ = t.Theirs("mac-calendar", tool, args) }
+}
+
+func TestOneSwitchAndOneQuestionOfMacOS(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Diary.Allow(calendar.Unasked)
+		if u := events(w); u.On || !u.Supported || !u.Usable || u.Access != engine.AccessNotLooked || u.Connector != 0 {
+			t.Errorf("at first: %+v", u)
+		}
+		calendarOn(w)
+		if u := events(w); !u.On || u.Asking || !u.Ready() {
+			t.Errorf("then: %+v", u)
+		}
+		if asked := w.Diary.Asked(calendar.AskRequest); len(asked) != 1 || asked[0].Kind != calendar.Events {
+			t.Errorf("macOS was to ask %+v", asked)
+		}
+		w.Diary.Add(calendar.Events, calendar.Entry{Title: "牙医", Start: "2026-12-29T15:00", End: "2026-12-29T16:00"})
+		var got string
+		w.Dsh.Play(id, viaCalendar("list_events", "{}", &got))
+		w.Say(id, "明天有什么")
+		if !strings.Contains(got, `"牙医"`) {
+			t.Errorf("the whale reads %q", got)
+		}
+		if n := cardsOpen(w); n != 0 {
+			t.Errorf("%d cards for reading", n)
+		}
+
+		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, false))
+		w.Sleep(3 * time.Second)
+		if u := events(w); u.On {
+			t.Errorf("switched off: %+v", u)
+		}
+		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
+		w.Settle()
+		all, err := w.Connectors(ctx)
+		w.Must(err)
+		if len(all) != 1 || !all[0].Everyone {
+			t.Errorf("connectors: %+v", all)
+		}
+	}, newSystem)
+}
+
+// It must never happen that something in the calendar is changed or deleted before
+// the user has said yes, nor that they do not know what.
+func TestTheUserIsAskedAboutWhatChangesInTheCalendar(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		calendarOn(w)
+		e := w.Diary.Add(calendar.Events, calendar.Entry{Title: "周会", Start: "2026-12-29T10:00", End: "2026-12-29T11:00", Repeats: true, People: 3})
+		var got string
+		w.Dsh.Play(id, viaCalendar("delete_event", `{"id":"`+e.ID+`","later":true}`, &got))
+		w.Say(id, "周会不开了")
+		w.Sleep(time.Hour)
+		a := w.Waits()
+		if c := a.Change; c == nil || c.Do != calendar.Delete || c.Was.Title != "周会" || c.Was.People != 3 || !c.Later {
+			t.Fatalf("the card is about %+v", a.Change)
+		}
+		if len(a.Loss.Things) != 1 || a.Loss.Things[0].Kind != approval.LostSeries || !slices.Equal(a.Loss.Things[0].Targets, []string{"周会"}) {
+			t.Errorf("what is lost: %+v", a.Loss)
+		}
+		if n := len(w.Diary.Entries(calendar.Events)); n != 1 {
+			t.Fatal("deleted before any answer")
+		}
+		w.Must(w.Deny(ctx, a.ID))
+		w.Settle()
+		if n := len(w.Diary.Entries(calendar.Events)); n != 1 || !strings.Contains(got, "not allowed") {
+			t.Errorf("after a no there are %d, and the whale reads %q", n, got)
+		}
+
+		w.Dsh.Play(id, viaCalendar("create_event", `{"title":"午饭","start":"2026-12-29T12:00"}`, &got))
+		w.Say(id, "明天中午约午饭")
+		a = w.Waits()
+		if a.Change.Do != calendar.Create || a.Change.Place != "Home" || !a.Loss.None() {
+			t.Errorf("a new one: %+v, %+v", a.Change, a.Loss)
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		w.Settle()
+		if all := w.Diary.Entries(calendar.Events); len(all) != 2 || all[1].Title != "午饭" {
+			t.Errorf("there is %+v", all)
+		}
+
+		// What cannot be done is not asked about.
+		w.Dsh.Play(id, viaCalendar("delete_event", `{"id":"gone@1"}`, &got))
+		w.Say(id, "删掉那个")
+		if n := cardsOpen(w); n != 0 || !strings.Contains(got, "List again") {
+			t.Errorf("%d cards, and the whale reads %q", n, got)
+		}
+	}, newSystem)
+}
+
+func cardsOpen(w *enginetest.World) int {
+	w.T.Helper()
+	w.Settle()
+	all, err := w.Waiting(ctx)
+	w.Must(err)
+	return len(all)
+}
+
+func led(t *testing.T, w *enginetest.World, id int64) (n int) {
+	t.Helper()
+	ms, err := w.Messages(ctx, id, 0, 100)
+	w.Must(err)
+	for _, m := range ms {
+		if m.Notice != nil && m.Notice.Kind == engine.NoticeConnect && m.Notice.Detail == "calendar" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestACardLeadsToTheSwitchAndNobodyElseTurnsIt(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Diary.Allow(calendar.Unasked)
+		var got string
+		offer := func(t *enginetest.Turn) {
+			for range 2 {
+				got, _ = t.Ours("connector_offer", map[string]any{"which": "calendar"})
+			}
+		}
+		w.Dsh.Play(id, offer)
+		w.Say(id, "我明天有什么安排")
+		if !strings.Contains(got, "switched off") || led(t, w, id) != 1 {
+			t.Errorf("the whale reads %q, %d cards", got, led(t, w, id))
+		}
+		if u := events(w); u.On || u.Connector != 0 || len(w.Diary.Asked(calendar.AskRequest)) != 0 {
+			t.Errorf("the whale switched it on: %+v", u)
+		}
+
+		w.Diary.Choose(calendar.Events, calendar.None)
+		calendarOn(w)
+		w.Dsh.Play(id, offer)
+		w.Say(id, "现在呢")
+		if !strings.Contains(got, "macOS does not allow") || led(t, w, id) != 2 {
+			t.Errorf("the whale reads %q, %d cards", got, led(t, w, id))
+		}
+		w.Dsh.Play(id, viaCalendar("list_events", "{}", &got))
+		w.Say(id, "看一眼")
+		if !strings.Contains(got, "has not allowed") || led(t, w, id) != 3 {
+			t.Errorf("the whale reads %q, %d cards", got, led(t, w, id))
+		}
+		// Nobody is asked about a change that macOS would not let through.
+		w.Dsh.Play(id, viaCalendar("create_event", `{"title":"x","start":"2026-12-29"}`, &got))
+		w.Say(id, "加一个")
+		if n := cardsOpen(w); n != 0 || !strings.Contains(got, "has not allowed") {
+			t.Errorf("%d cards, and the whale reads %q", n, got)
+		}
+		w.Diary.Allow(calendar.All)
+		w.Dsh.Play(id, offer)
+		w.Say(id, "好了")
+		if !strings.Contains(got, "on already") || led(t, w, id) != 4 {
+			t.Errorf("the whale reads %q, %d cards", got, led(t, w, id))
+		}
+	}, newSystem)
+}
+
+func TestWhatTheUserAllowsForTheCalendarShowsByItself(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.Diary.Choose(calendar.Events, calendar.AddOnly)
+		w.Diary.Allow(calendar.Unasked)
+		calendarOn(w)
+		if u := events(w); u.Access != calendar.AddOnly || u.Ready() {
+			t.Errorf("after the question: %+v", u)
+		}
+		looking, leave := context.WithCancel(ctx)
+		over := make(chan struct{})
+		go func() { defer close(over); w.WatchCalendars(looking) }()
+		defer func() { leave(); <-over }()
+		w.Diary.Allow(calendar.All)
+		w.Sleep(3 * time.Second)
+		if u := events(w); !u.Ready() {
+			t.Errorf("after System Settings: %+v", u)
+		}
+	}, newSystem)
+}
+
+func TestWithoutTheHelperOrOnAnOldSystemThereIsNoCalendar(t *testing.T) {
+	missing := false
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		calendarOn(w)
+		missing = true
+		w.Restart()
+		if u := events(w); u.Usable || !u.On {
+			t.Errorf("%+v", u)
+		}
+		if err := w.SetCalendar(ctx, engine.CalendarReminders, true); !errors.Is(err, engine.ErrNoCalendar) {
+			t.Errorf("switched on: %v", err)
+		}
+		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, false))
+		w.Say(id, "在吗")
+		contains(t, "conversation", chat(w, id), "whale done: ok")
+	}, newSystem, func(c *engine.Config) {
+		if missing {
+			c.Calendar = nil
+		}
+	})
+	enginetest.Run(t, func(w *enginetest.World) {
+		if err := w.SetCalendar(ctx, engine.CalendarEvents, true); !errors.Is(err, engine.ErrOldSystem) {
+			t.Errorf("on 13: %v", err)
+		}
+		if u := events(w); u.Supported || u.Needs != "14" {
+			t.Errorf("on 13: %+v", u)
+		}
+	}, func(c *engine.Config) { c.MacOS = "13.6" })
+}

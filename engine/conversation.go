@@ -52,6 +52,7 @@ type conversation struct {
 	unread   []*unread // on their way or with dsh, and not read by the whale
 	awaiting string    // one of them whose turn is about to begin
 	turn     *turn
+	pointed  []CalendarKind    // what the user was led to since they last said something, see pointTo
 	waking   func()            // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number
@@ -1178,7 +1179,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		if len(before) > 0 && m.ID <= before[0].ID {
 			return nil
 		}
-		c.unseen = false
+		c.unseen, c.pointed = false, nil
 		c.emitMessage(MessageAdded, m)
 		// The user answered: the cards of where it is stuck have done their part.
 		if err := c.userSpoke(); err != nil {

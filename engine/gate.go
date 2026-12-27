@@ -71,13 +71,17 @@ func viaConnector(tool string) bool {
 // askFirst asks the user about a call to a connector and waits for as long as
 // the answer takes. Only nil lets the call through.
 func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
+	what, err := e.change(ctx, k)
+	if err != nil {
+		return err
+	}
 	askID, answer := e.gates.add()
 	defer e.gates.answer(askID, false)
 	w := ApprovalAsked{
 		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
 		Reason: k.Connector.Title, // see Ask.Connector
 	}
-	c, err := e.toGate(ctx, k, w)
+	c, err := e.toGate(ctx, k, w, what)
 	if err != nil {
 		return err
 	}
@@ -100,11 +104,11 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 }
 
 // toGate finds the conversation a call comes from and has it open the card.
-func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) (*conversation, error) {
+func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, what *CalendarChange) (*conversation, error) {
 	late, cancel := e.timeout(signalLag)
 	defer cancel()
 	for loose := false; ; {
-		c, again := e.knock(k, w, loose)
+		c, again := e.knock(k, w, what, loose)
 		switch {
 		case c != nil:
 			return c, nil
@@ -121,7 +125,7 @@ func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked) 
 	}
 }
 
-func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conversation, again <-chan struct{}) {
+func (e *Engine) knock(k connector.Call, w ApprovalAsked, what *CalendarChange, loose bool) (c *conversation, again <-chan struct{}) {
 	e.sessions.passing.Lock()
 	defer e.sessions.passing.Unlock()
 	at, ok, again := e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose)
@@ -129,14 +133,14 @@ func (e *Engine) knock(k connector.Call, w ApprovalAsked, loose bool) (c *conver
 		return nil, again
 	}
 	w.CallID = at.call
-	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k) }) {
+	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k, what) }) {
 		return nil, nil // it has just been deleted, or the engine closes
 	}
 	return c, nil
 }
 
 // gateAsked opens the card for a call to a connector.
-func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call) {
+func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call, what *CalendarChange) {
 	defer c.publish()
 	t := c.turn
 	if c.session == nil || c.session.SessionID != session || t == nil || c.stopping != nil {
@@ -148,7 +152,7 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 		return
 	}
 	t.gates = append(t.gates, w.AskID)
-	c.approvalAsked(t, w, k.Args)
+	c.approvalAsked(t, w, k.Args, what)
 }
 
 // closeGates gives a no to every call the user has not answered. A stop does not

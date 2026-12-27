@@ -311,15 +311,7 @@ func (e *Engine) watchComputer(ctx context.Context, goesOn func() bool) {
 		if ok && a.Control == computer.All && a.Screen {
 			pause = lookAfter
 		}
-		over := make(chan struct{})
-		stop := e.cfg.Clock.AfterFunc(pause, func() { close(over) })
-		select {
-		case <-over:
-		case <-ctx.Done():
-			stop()
-			return
-		case <-e.ctx.Done():
-			stop()
+		if !e.sleep(ctx, pause) {
 			return
 		}
 	}

@@ -38,8 +38,8 @@ type questions struct {
 }
 
 // approvalAsked opens a card. args are those of the action, nil when they cannot
-// be known.
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage) {
+// be known. what is nil for anything but a change of the calendar.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage, what *CalendarChange) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
@@ -47,6 +47,9 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMess
 		return
 	}
 	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: args}
+	if err := about(&n, what); err != nil {
+		panic(err) // only strings and numbers
+	}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
 	if errors.Is(err, approval.ErrBadJSON) {
 		// Arguments that can be read in two ways are not shown as if they

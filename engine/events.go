@@ -40,6 +40,8 @@ const (
 	ConnectorsChanged EventKind = "connectors_changed"
 	// ComputerChanged says that Computer is to be read again.
 	ComputerChanged EventKind = "computer_changed"
+	// CalendarsChanged says that Calendars is to be read again.
+	CalendarsChanged EventKind = "calendars_changed"
 	// HealthChanged says that Health is to be read again.
 	HealthChanged EventKind = "health_changed"
 	// Lost says that events before this one were dropped because the

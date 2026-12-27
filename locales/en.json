@@ -3450,6 +3450,28 @@
       }
     }
   },
+  "stepOffer": "Ask you to connect something",
+  "@stepOffer": {
+    "description": "The whale needs the calendar or the reminders and can’t switch them on itself, so it shows you where."
+  },
+  "stepOfferNow": "Asking you to connect {what}",
+  "@stepOfferNow": {
+    "description": "what is mostly empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepOfferDid": "{count, plural, one {Asked you to connect something} other {Asked you to connect something # times}}",
+  "@stepOfferDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepReady": "See what’s ready to use",
   "@stepReady": {
     "description": "The whale reads which small ready-made commands the app gives it. The user need not know of them."
@@ -7155,6 +7177,14 @@
         "type": "String"
       }
     }
+  },
+  "noticeConnectCalendar": "To use your calendar, it needs you to allow that in Connectors.",
+  "@noticeConnectCalendar": {
+    "description": "Line in a chat list and for VoiceOver. In the chat it is a card with a button."
+  },
+  "noticeConnectReminders": "To use your reminders, it needs you to allow that in Connectors.",
+  "@noticeConnectReminders": {
+    "description": "The same for the Reminders app of the Mac."
   },
   "noticeTooLong": "This answer hit the length limit and stops here",
   "@noticeTooLong": {
