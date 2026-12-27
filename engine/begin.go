@@ -28,10 +28,12 @@ type Beginning struct {
 	// Attach puts the files of the message into inbox, a folder of the new
 	// whale, and gives them as they lie there. Nil for a message without any.
 	Attach func(inbox string) ([]Attachment, error)
+	// Folders are those the user added for the new whale, see Whale.Folders.
+	Folders []string
 }
 
-// BeginWhale makes a whale and gives it the first message, both or neither. It
-// returns once both are on record. Delivery goes on behind, as with Send.
+// BeginWhale makes a whale with its folders and gives it the first message, all
+// or nothing. It returns once they are on record. Delivery goes on behind, as with Send.
 //
 // The whale has a name from the first line, or from its first file, until it
 // knows what it looks after and gives itself a better one.
@@ -58,6 +60,9 @@ func (e *Engine) BeginWhale(ctx context.Context, b Beginning) (Whale, Message, e
 }
 
 func (e *Engine) begin(ctx context.Context, b Beginning) (w whale.Whale, m whale.Message, err error) {
+	if err := e.checkFolders(b.Folders); err != nil {
+		return w, m, err
+	}
 	// The number comes first, as the files go into a folder by that name.
 	id, err := e.whales.ReserveID(ctx)
 	if err != nil {
@@ -68,7 +73,7 @@ func (e *Engine) begin(ctx context.Context, b Beginning) (w whale.Whale, m whale
 			err = errors.Join(err, os.RemoveAll(e.whaleDir(id)))
 		}
 	}()
-	n := whale.Beginning{ID: id, Key: b.Key, Text: b.Text, Seed: rand.Text()}
+	n := whale.Beginning{ID: id, Key: b.Key, Text: b.Text, Seed: rand.Text(), Folders: b.Folders}
 	if b.Attach != nil {
 		inbox := filepath.Join(e.whaleDir(id), "inbox")
 		if err := os.MkdirAll(inbox, 0o755); err != nil {

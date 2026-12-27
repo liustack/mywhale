@@ -140,7 +140,7 @@ func (w *Window) handPage(words handWords, create func(), now func() hand, icon 
 				kit.Button(words.fresh, kit.Plain, create)
 			})
 		}, func() {
-			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
+			ui.ScrollView().ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(words.title).ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0)).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG),
 				s.Padding(theme.BarHeight+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)).Children(func() {
 				ui.Show(func() bool { return len(drafts()) > 0 }, func() { kit.Block(locales.HandDrafts(), "", rows(drafts)) })
 				// 两页都在最后留一行新建。有别的行就和它们一样高，没有就是一行占位的。

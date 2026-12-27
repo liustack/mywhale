@@ -293,6 +293,22 @@ func (s *Store) Pending(ctx context.Context) ([]Request, error) {
 	return out, err
 }
 
+// Lapsed lists the expired approvals of a whale that the user can still give,
+// the newest first. One that was approved again, or asked for again since, is
+// not among them.
+func (s *Store) Lapsed(ctx context.Context, whaleID int64) ([]Request, error) {
+	var out []Request
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		out, err = list(ctx, tx, `WHERE whale_id = ? AND status = ? AND kind = ? AND fingerprint <> ''
+			AND NOT EXISTS (SELECT 1 FROM approval_grant WHERE request_id = approval.id)
+			AND NOT EXISTS (SELECT 1 FROM approval AS later WHERE later.whale_id = approval.whale_id
+				AND later.task_id = approval.task_id AND later.fingerprint = approval.fingerprint AND later.id > approval.id)
+			ORDER BY created_at DESC, id DESC`, whaleID, Expired, KindApproval)
+		return err
+	})
+	return out, err
+}
+
 // PendingCounts gives the number of pending requests of each whale that has any.
 func (s *Store) PendingCounts(ctx context.Context) (map[int64]int, error) {
 	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, count(*) FROM approval WHERE status = ? GROUP BY whale_id`, Pending)

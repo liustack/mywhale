@@ -198,7 +198,7 @@ func (p *Page) View() {
 		return out
 	}, slices.Equal)
 	ui.Show(func() bool { return len(all.Get()) == 0 }, func() { kit.Blank(kit.Inbox, locales.InboxEmpty(), "", nil) }, func() {
-		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label(locales.SidebarInbox).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center))
+		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label(locales.SidebarInbox).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center)).ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0))
 		p.list.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
 				ui.For(all, func(k int64) int64 { return k }, p.errand)

@@ -30,7 +30,7 @@ func (b Beat) Heed() { b.n.Get() }
 // Leaf 是一页的内容：能滚的一列组。at 记着滚到哪，从里面退回来还在原处。
 func Leaf(at *ui.ScrollState, label string, fn func()) {
 	ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, theme.LG }).Label(label).
-		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Padding(theme.BarHeight+theme.XS, theme.LG, theme.LG, theme.LG)).Children(fn)
+		ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0)).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Padding(theme.BarHeight+theme.XS, theme.LG, theme.LG, theme.LG)).Children(fn)
 	Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
 }
 

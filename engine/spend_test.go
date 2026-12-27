@@ -266,3 +266,36 @@ func TestWhatIsGuessedCountsAndIsSaid(t *testing.T) {
 		contains(t, "conversation", chat(w, id), "over_limit: task 50000 of 50000, work  50000, guessed 21000")
 	})
 }
+
+// A task that a run began and that was woken afterwards works for whoever woke
+// it. What a power cut then takes is not the run's.
+func TestAWokenTaskDoesNotChargeTheRunForThePowerCut(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r := makeRoutine(w, id, daily("早报"))
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) {
+			t.Bill(engine.Used{Input: 40_000, Output: 100, Context: 40_100, Window: window})
+			t.Done("写好了")
+		})
+		w.Sleep(9*time.Hour + time.Minute)
+		before := runs(w, r.ID)
+		if len(before) != 1 || before[0].Tokens == 0 {
+			t.Fatalf("runs: %+v", before)
+		}
+		k := phase(t, w, before[0].TaskID, engine.TaskClaimed)
+
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Say("写"); t.Hang() })
+		if answer, refused := wake(w, id, k.ID, "再加一节风险", "在早报末尾加一节风险"); refused {
+			t.Fatalf("task_continue: %s", answer)
+		}
+		w.Sleep(time.Minute)
+		w.Kill()
+		if after := runs(w, r.ID); after[0].Tokens != before[0].Tokens {
+			t.Errorf("the run used %d, was %d before the task was woken", after[0].Tokens, before[0].Tokens)
+		}
+		if got := w.TaskNow(k.ID); got.Guessed == 0 {
+			t.Errorf("the call that was cut off is not on the task: %+v", got)
+		}
+		w.Logged()
+	})
+}

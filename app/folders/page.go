@@ -91,7 +91,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 				seen := ui.NewScrollState()
 				ui.Box().Style(s.Width(s.Fill), s.Position(s.Relative), s.Direction(s.Vertical)).Children(func() {
 					ui.ScrollView().TrackScroll(seen).Label(locales.FoldersList()).Style(s.Width(s.Fill), s.MaxHeight(func() float32 { return most * theme.RowTall * theme.Ratio() })).Children(rows)
-					kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }).
+					kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Group }, theme.ScrollerLane).
 						Style(ui.LiveOpacity(func() float32 { return min(max((seen.MaxY()-seen.Y())/theme.EdgeFade, 0), 1) }))
 				})
 			})
