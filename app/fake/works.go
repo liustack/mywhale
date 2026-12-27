@@ -205,9 +205,11 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	}
 	in := func(task int64, d time.Duration, e chat.Entry) { e.At = ago(d); w.add(inside+task, e) }
 	in(TaskSurvey, 91*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedWeb, Object: "东京 酒店 自助洗衣 安静", Took: 2 * time.Second}, {Do: chat.DeedOpen, Object: "https://example.com/tokyo-hotels", Took: time.Second}}}})
+	in(TaskSurvey, 85*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在找浅草和上野的酒店"})
 	in(TaskSurvey, 80*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。"})
 	in(TaskSurvey, 40*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "13 家的住客评价", Took: 9 * time.Second}, {Do: chat.DeedWrite, Object: "酒店对照.md", Took: time.Second}}}})
 	in(TaskSurvey, 12*time.Minute, chat.Entry{Kind: chat.Whale, Text: "看完 13 家，留下来的都过得了这三条：\n\n1. 楼里有**投币洗衣机**。\n2. 走到地铁站不超过 8 分钟。\n3. 夜里十一点以后还能入住。\n\n有两家的评价对不上，先都留着。"})
+	in(TaskSurvey, 2*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在看第 14 家"})
 	in(TaskSurvey, time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRead, Object: "第 14 家的住客评价"}}}})
 	in(TaskStuck, 99*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先数了一遍，一共 1,914 页。整站拉下来再分。"})
 	in(TaskStuck, 95*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Running: true, Steps: []chat.Step{{Do: chat.DeedRun, Object: "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}}}})

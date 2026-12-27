@@ -73,10 +73,10 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		})
 		d.shows("放后台了")
 		d.grouped("任务：整理发票，在做")
-		d.press("整理发票，在做") // 它报的进度在它自己那一页的经过里，在做的时候输入框上面没有卡片
-		d.shows("报进度 1 次")
-		if d.ui.HasText("在看第 3 张") {
-			t.Errorf("在做的时候多了一张卡片：%q", d.ui.Texts())
+		d.press("整理发票，在做")
+		d.shows("在看第 3 张") // 它报的进度就写在经过里，不用点开
+		if d.ui.HasText("报进度 1 次") {
+			t.Errorf("进度还是笼统的一句：%q", d.ui.Texts())
 		}
 		d.ui.Key(0, ui.KeyEscape)
 		d.pass(time.Second)

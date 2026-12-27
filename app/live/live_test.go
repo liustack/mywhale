@@ -190,6 +190,8 @@ func line(e chat.Entry) string {
 			s += "［能撤销］"
 		}
 		return s
+	case chat.Progress:
+		return "进度: " + e.Text
 	case chat.Task:
 		return strings.TrimSpace(fmt.Sprintf("任务 %d %s", e.Task, e.Text))
 	case chat.Handoff:

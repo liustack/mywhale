@@ -19,6 +19,7 @@ const (
 	User     Kind = "user"
 	Whale    Kind = "whale"
 	Tool     Kind = "tool"
+	Progress Kind = "progress" // 任务报的一句进度，在 Text 里
 	Approval Kind = "approval"
 	Question Kind = "question"
 	Task     Kind = "task"

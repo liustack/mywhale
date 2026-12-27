@@ -188,6 +188,8 @@ func (v *Stage) entry(t *Thread, l *line) {
 		v.yours(t, l)
 	case Whale:
 		v.theirs(t, l)
+	case Progress:
+		v.progress(t, l)
 	case Task:
 		id := l.entry.Peek().Task
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
@@ -207,7 +209,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				l.fresh = false
 				switch l.kind {
 				case Tool:
-					v.activity(l, *e.Activity, t.still)
+					v.activity(t, l, *e.Activity)
 				case Approval:
 					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
 						v.Draft(*e.Request, v.Desk, t.still)
@@ -373,7 +375,7 @@ func (v *Stage) theirs(t *Thread, l *line) {
 					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
 					return
 				}
-				kit.Busy(theme.SpinSmall)
+				ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
 				ui.Text(locales.ChatThinking).Style(theme.Body, s.TextColor(theme.Secondary))
 			})
 		}).Role(ui.RoleStatus)
@@ -384,6 +386,22 @@ func (v *Stage) theirs(t *Thread, l *line) {
 	})
 }
 
+// progress 是任务报的一句进度，和工具活动那一行一样灰。最近那句是活的，前面转着。
+func (v *Stage) progress(t *Thread, l *line) {
+	ui.DynamicOn(func() bool { return t.leading() == l }, func(live bool) {
+		row := ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.MaxWidth(theme.Pt(theme.Prose)))
+		row.Children(func() {
+			if live {
+				kit.Busy(theme.SpinSmall)
+			}
+			ui.Text(l.text).Style(theme.Body, s.TextColor(theme.Secondary), s.MinWidth(0))
+		})
+		if live {
+			row.Role(ui.RoleStatus).Label(l.text.Get)
+		}
+	})
+}
+
 // aside 是对话里不装框的一行：左边和正文对齐，悬停才看得到能点的那一块。
 func aside(b ui.Element) ui.Element {
 	return b.Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Margin(0, 0, 0, -theme.SM), s.Radius(theme.RadiusControl), s.AlignSelf(s.Start), s.MaxWidth(s.Fill),
@@ -391,11 +409,11 @@ func aside(b ui.Element) ui.Element {
 }
 
 // activity 是一串工具动作。默认一行说清做了什么，点开看每一步。
-func (v *Stage) activity(l *line, a Activity, still func()) {
-	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { still(); l.open.Set(!l.open.Peek()) }))
+func (v *Stage) activity(t *Thread, l *line, a Activity) {
+	head := aside(ui.ButtonBase().Expanded(l.open).Label(func() string { return summary(a) }).OnClick(func() { t.still(); l.open.Set(!l.open.Peek()) }))
 	head.Children(func() {
 		if a.Running { // 做完了的前面什么都没有，没成的由那句话说
-			kit.Busy(theme.SpinSmall)
+			ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
 		}
 		ui.Text(summary(a)).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
 		kit.Chevron(l.open.Get)

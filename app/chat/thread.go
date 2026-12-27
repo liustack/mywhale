@@ -348,6 +348,29 @@ func waits(e Entry) bool {
 	return false
 }
 
+// leading 是任务这会儿做到的那一步：最近报的一句进度。在等你、在停、没在做的时候没有。
+func (t *Thread) leading() *line {
+	if t.Pace.Get() != Busy {
+		return nil
+	}
+	var last *line
+	for _, l := range t.lines.Get() {
+		if waits(l.entry.Get()) {
+			return nil
+		}
+		if l.kind == Progress {
+			last = l
+		}
+	}
+	return last
+}
+
+// led 报告一条是不是紧跟在正转着的那句进度底下：转圈归那一句，这一条不再转一个。
+func (t *Thread) led(l *line) bool {
+	at := t.leading()
+	return at != nil && at == l.prev.Get()
+}
+
 // fetch 往前取，直到有这一条。
 func (t *Thread) fetch(entry int64) bool {
 	for t.byID[entry] == nil && !t.whole {
