@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
@@ -65,18 +66,18 @@ func TestSectionTitlesAreSmall(t *testing.T) {
 	}
 }
 
-// 就地摊开和收起是标题右端同一颗按钮，点完它还在鼠标底下。去别处的「全部」是最后一行，行尾带箭头。
-func TestAllAndLessAreOneButton(t *testing.T) {
+// 「全部」只有一种：标题右端一颗按钮。就地摊开的，点完它变成「收起」还在鼠标底下，
+// 去整页的也在同一个地方，底下不再多一行。
+func TestAllIsOneButtonBesideTheTitle(t *testing.T) {
 	five := func() []int64 { return []int64{1, 2, 3, 4, 5} }
 	same := func(v int64) int64 { return v }
-	all := func(n int) string { return fmt.Sprintf("全部 %d 个", n) }
 	row := func(v int64) { kit.Still(theme.Row, func() { ui.Text(fmt.Sprint("第", v, "行")) }) }
 	went := false
 	d := ui.NewTester(func() {
 		theme.Apply(ui.Current())
-		ui.Column().Children(func() {
-			kit.Section("支线", five, same, all, row)
-			kit.SectionWith("产物", five, same, func(int) string { return "全部产物" }, kit.SectionMore{All: func() { went = true }}, row)
+		ui.Column().Style(s.PaddingTop(theme.LG)).Children(func() { // 贴着顶按钮会被裁掉一截
+			kit.Section("支线", five, same, func(n int) string { return fmt.Sprintf("全部 %d 条", n) }, row)
+			kit.SectionWith("产物", five, same, func(n int) string { return fmt.Sprintf("全部 %d 个", n) }, kit.SectionMore{All: func() { went = true }}, row)
 		})
 	}, 400, 900)
 	d.Frame()
@@ -84,14 +85,26 @@ func TestAllAndLessAreOneButton(t *testing.T) {
 		a, ok := d.AccessByRole(ui.RoleButton, name)
 		return a.Bounds, ok
 	}
-	head, _ := d.AccessByRole(ui.RoleHeading, "支线")
-	more, ok := seen("全部 5 个")
-	if mid := more.Y + more.H/2; !ok || mid < head.Bounds.Y || mid > head.Bounds.Y+head.Bounds.H {
-		t.Fatalf("「全部」在 %+v，应当和标题 %+v 一行", more, head.Bounds)
+	beside := func(title, name string) (ui.Rect, float32) {
+		t.Helper()
+		head, _ := d.AccessByRole(ui.RoleHeading, title)
+		more, ok := seen(name)
+		if mid := more.Y + more.H/2; !ok || mid < head.Bounds.Y || mid > head.Bounds.Y+head.Bounds.H {
+			t.Fatalf("「%s」在 %+v，应当和标题「%s」%+v 一行", name, more, title, head.Bounds)
+		}
+		return more, more.Y - head.Bounds.Y
+	}
+	more, high := beside("支线", "全部 5 条")
+	away, level := beside("产物", "全部 5 个")
+	if away.X+away.W != more.X+more.W || away.H != more.H || level != high {
+		t.Errorf("去整页的「全部」在 %+v，应当和就地摊开的 %+v 一个样", away, more)
 	}
 	click := func(r ui.Rect) {
 		d.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		d.Advance(time.Second)
+	}
+	if click(away); !went {
+		t.Error("点了「产物」的「全部」没过去")
 	}
 	click(more)
 	less, ok := seen("收起")
@@ -99,14 +112,7 @@ func TestAllAndLessAreOneButton(t *testing.T) {
 		t.Errorf("摊开以后「收起」在 %+v，应当和「全部」%+v 一个地方", less, more)
 	}
 	click(less)
-	if again, _ := seen("全部 5 个"); again != more {
+	if again, _ := seen("全部 5 条"); again != more {
 		t.Errorf("收起以后「全部」在 %+v，应当回到 %+v", again, more)
-	}
-	last, _ := seen("全部产物")
-	if last.H != theme.Row {
-		t.Errorf("去别处的「全部产物」应当是一行，现在是 %+v", last)
-	}
-	if click(last); !went {
-		t.Error("点了「全部产物」没过去")
 	}
 }
