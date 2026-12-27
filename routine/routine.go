@@ -116,6 +116,33 @@ var Migrations = []db.Migration{
 		`ALTER TABLE routines ADD COLUMN until_ms INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE routines ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`,
 	}},
+	// Apart from the runs, so that nothing that counts those can count a trial.
+	{ID: "routine/0006-trials", Stmts: []string{
+		`CREATE TABLE routine_trials (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			routine_id INTEGER NOT NULL,
+			whale_id INTEGER NOT NULL,
+			title TEXT NOT NULL,
+			prompt TEXT NOT NULL,
+			status TEXT NOT NULL,
+			task_id INTEGER NOT NULL DEFAULT 0,
+			started_at INTEGER NOT NULL,
+			ended_at INTEGER NOT NULL DEFAULT 0,
+			note TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX routine_trials_routine ON routine_trials (routine_id)`,
+		// One at a time for each whale. That is how it is known which one a call of
+		// a whale that only looks belongs to.
+		`CREATE UNIQUE INDEX routine_trials_active ON routine_trials (whale_id) WHERE status = 'running'`,
+		`CREATE TABLE routine_trial_steps (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			trial_id INTEGER NOT NULL,
+			tool TEXT NOT NULL,
+			args TEXT NOT NULL,
+			asks INTEGER NOT NULL
+		)`,
+		`CREATE INDEX routine_trial_steps_trial ON routine_trial_steps (trial_id)`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -386,9 +413,12 @@ func (s *Store) Get(ctx context.Context, id int64) (Routine, error) {
 	return r.Routine, err
 }
 
-// Delete removes a routine and its runs.
+// Delete removes a routine with its runs and trials.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := deleteTrials(ctx, tx, `routine_id = ?`, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs WHERE routine_id = ?`, id); err != nil {
 			return err
 		}
@@ -396,9 +426,12 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	})
 }
 
-// DeleteWhale removes a whale's routines and their runs, as part of the
-// transaction that deletes the whale.
+// DeleteWhale removes a whale's routines with their runs and trials, as part of
+// the transaction that deletes the whale.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	if err := deleteTrials(ctx, tx, `whale_id = ?`, whaleID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs
 		WHERE routine_id IN (SELECT id FROM routines WHERE whale_id = ?)`, whaleID); err != nil {
 		return err
