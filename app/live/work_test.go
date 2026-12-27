@@ -762,7 +762,7 @@ func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
 	})
 }
 
-// 任务从哪句话来、走到哪了，界面拿到的和引擎里的是同一处。
+// 支线从哪句话来、走到哪了，界面拿到的和引擎里的是同一处。
 func TestWhereATaskCameFromAndWhatItDid(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
