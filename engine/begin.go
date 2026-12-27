@@ -75,7 +75,7 @@ func (e *Engine) begin(ctx context.Context, b Beginning) (w whale.Whale, m whale
 	}()
 	n := whale.Beginning{ID: id, Key: b.Key, Text: b.Text, Seed: rand.Text(), Folders: b.Folders}
 	if b.Attach != nil {
-		inbox := filepath.Join(e.whaleDir(id), "inbox")
+		inbox := filepath.Join(e.whaleDir(id), InboxDir)
 		if err := os.MkdirAll(inbox, 0o755); err != nil {
 			return w, m, err
 		}

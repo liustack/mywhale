@@ -227,6 +227,9 @@ type Note struct {
 	// Pointed are the folders and large files that come with the message by
 	// their paths.
 	Pointed []Attachment
+	// Looking are the files the user had open as they wrote the message, where
+	// they are.
+	Looking []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -310,6 +313,14 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		if folder {
 			b.WriteString("\nA folder that is attached is there to be read. To change anything in it, start a long task there. If task_start refuses the folder, ask for it with folder_request.")
+		}
+		add("%s", b.String())
+	}
+	if len(n.Looking) > 0 {
+		var b strings.Builder
+		b.WriteString("The user is looking at this as they write the message below, which is about it unless it says otherwise. It is no copy, so read it where it is, and make what they ask for in that same file:")
+		for _, a := range n.Looking {
+			fmt.Fprintf(&b, "\n- file: %s", pathText(a.Path))
 		}
 		add("%s", b.String())
 	}
