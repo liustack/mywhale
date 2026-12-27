@@ -201,7 +201,7 @@ func (v *Viewer) speaker(it *visit) {
 		if muted {
 			icon, label = "speaker.slash", locales.FilesSound()
 		}
-		kit.IconButton(icon, label, func() {
+		kit.ToolButton(icon, label, func() {
 			it.muted.Set(!muted)
 			if it.run != nil {
 				it.run.Mute(!muted)

@@ -935,7 +935,7 @@ func (w *Window) folder(left *panel) {
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
-		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
+		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }

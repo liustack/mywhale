@@ -44,7 +44,7 @@ func Tabs(at *ui.Signal[int], label string, title func() string, items []TabItem
 				ui.Effect(func() { chosen(); tab.Repaint() })
 				tab.Children(func() {
 					ui.Row().Style(s.Height(theme.TabIcon), s.Align(s.Center)).Children(func() {
-						ui.DynamicOn(ink, func(c s.Color) { Icon(it.Icon, theme.IconTool, c) })
+						ui.DynamicOn(ink, func(c s.Color) { Icon(it.Icon, theme.IconTab, c) })
 					})
 					ui.Text(it.Name).Style(theme.Note, theme.OneLine, s.TextColor(ink))
 				})

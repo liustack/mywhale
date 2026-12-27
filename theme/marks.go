@@ -39,8 +39,11 @@ type Icon struct {
 
 // 图标的几档，大小照系统量的。
 var (
-	IconTool = Icon{Size: 16, Fixed: true}                                                 // 工具栏。工具栏的高是定死的，图标也不变
-	IconFull = Icon{Size: 14, Fixed: true}                                                 // 工具栏上笔画撑满的符号（栏、加号），和带框的 IconTool 看着一样大
+	// IconBar 是工具栏那一排和推进来那一页的头上每一颗符号，一个大小一种粗细。SF Symbols 同一个字号看着就一样大，
+	// 苹果的工具栏也是这样，不按笔画撑不撑满分档。工具栏的高是定死的，图标也不变。
+	IconBar  = Icon{Size: 15, Fixed: true}
+	IconTab  = Icon{Size: 17, Fixed: true}                                                 // 设置类窗口顶上那排标签，图标在字上面，比工具栏的大
+	IconFile = Icon{Size: 17, Fixed: true}                                                 // 右栏全部产物那一页，每行文件的图标
 	IconSide = Icon{Size: SizeBody, Weight: sfsymbols.Medium, Scale: sfsymbols.LargeScale} // 左栏的行首，比字大一档
 	IconHead = Icon{Size: SizeBody, Weight: sfsymbols.Semibold}                            // 卡片标题前面，和标题一样粗
 	IconRow  = Icon{Size: SizeBody}                                                        // 别的行首

@@ -123,15 +123,9 @@ func IconButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, do)
 }
 
-// ToolButton 是工具栏上的图标按钮，比别处的大一号。
+// ToolButton 是工具栏上的图标按钮，推进来那一页的头上也是。一样大的框，一样大的符号（IconBar）。
 func ToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
-}
-
-// FullToolButton 是放笔画撑满的符号（栏、加号）的 ToolButton，小一档，
-// 和放带框符号的 ToolButton 看着一样大。
-func FullToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconFull, do)
+	return iconButton(symbol, label, theme.Tool, theme.IconBar, do)
 }
 
 // IconMenu 是点开一张菜单的 IconButton。
