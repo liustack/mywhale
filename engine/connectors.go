@@ -419,9 +419,9 @@ func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64
 
 const browser = "browser"
 
-// OpenBrowser lets a whale use a browser of its own, or no longer. It is the
-// Google Chrome of this computer with a profile for this whale, which stays
-// signed in where the user signed in. The first time adds the connector and
+// OpenBrowser lets a whale use the browser, or no longer. It is the Google Chrome
+// of this computer with a profile all whales share, which stays signed in where the
+// user signed in. The first time adds the connector and
 // tries it behind, and what is missing for it is its Problem, NoChrome above
 // all.
 func (e *Engine) OpenBrowser(ctx context.Context, whaleID int64, on bool) (Connector, error) {

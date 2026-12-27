@@ -108,7 +108,7 @@ type Browser struct {
 	Trying   bool
 
 	// 下面是事实，打开之前要说清。
-	OwnProfile  bool // 它有自己的一份资料，看不到你平时浏览器里的登录和历史
+	OwnProfile  bool // 鲸鱼有自己的一份资料，看不到你平时浏览器里的登录和历史
 	StaysSigned bool // 你在它的窗口里登录过的网站，它一直登着，也就能用你的身份做事
 	// Blocked 是关着的几个工具，在连接器里能打开。
 	Blocked []string
@@ -144,6 +144,10 @@ type Rack interface {
 	OfWhale(whale int64) []Use
 
 	Browser(whale int64) Browser
-	// SetBrowser 让一头鲸鱼有自己的浏览器，或者收回。头一次会自己去试连。
+	// SetBrowser 让一头鲸鱼能用浏览器，或者收回。头一次会自己去试连。
 	SetBrowser(whale int64, on bool) error
+	// OldLogins 是还留着以前每头鲸鱼各登各的那几份登录，已经没有东西用它们。
+	OldLogins() bool
+	// TrashOldLogins 把它们移到废纸篓。
+	TrashOldLogins() error
 }

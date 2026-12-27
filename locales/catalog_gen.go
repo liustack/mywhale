@@ -6415,7 +6415,7 @@ func (msgs Messages) BrowserToolsJoin(a string, b string) string {
 	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
 }
 
-// BrowserStays says "Websites you sign in to in its window stay signed in, so it can act as you there"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
 // in the language the app shows.
 //
 // Something to know.
@@ -6423,7 +6423,7 @@ func BrowserStays() string {
 	return Catalog.Say("browserStays", nil)
 }
 
-// BrowserStays says "Websites you sign in to in its window stay signed in, so it can act as you there"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
 // in the language of msgs.
 //
 // Something to know.
@@ -6431,7 +6431,7 @@ func (msgs Messages) BrowserStays() string {
 	return Catalog.Format(msgs.locale, "browserStays", nil)
 }
 
-// BrowserOwn says "It has its own browser profile, so it can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
 // in the language the app shows.
 //
 // Something to know.
@@ -6439,12 +6439,64 @@ func BrowserOwn() string {
 	return Catalog.Say("browserOwn", nil)
 }
 
-// BrowserOwn says "It has its own browser profile, so it can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
 // in the language of msgs.
 //
 // Something to know.
 func (msgs Messages) BrowserOwn() string {
 	return Catalog.Format(msgs.locale, "browserOwn", nil)
+}
+
+// BrowserOld says "You’ll need to sign in to websites once more"
+// in the language the app shows.
+//
+// Shown once whales share one browser, while the sign-ins each had before
+// are still on the disk.
+func BrowserOld() string {
+	return Catalog.Say("browserOld", nil)
+}
+
+// BrowserOld says "You’ll need to sign in to websites once more"
+// in the language of msgs.
+//
+// Shown once whales share one browser, while the sign-ins each had before
+// are still on the disk.
+func (msgs Messages) BrowserOld() string {
+	return Catalog.Format(msgs.locale, "browserOld", nil)
+}
+
+// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
+// in the language the app shows.
+//
+// Below “You’ll need to sign in to websites once more”. A button
+// beside it moves the old sign-ins to the Trash.
+func BrowserOldMore() string {
+	return Catalog.Say("browserOldMore", nil)
+}
+
+// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
+// in the language of msgs.
+//
+// Below “You’ll need to sign in to websites once more”. A button
+// beside it moves the old sign-ins to the Trash.
+func (msgs Messages) BrowserOldMore() string {
+	return Catalog.Format(msgs.locale, "browserOldMore", nil)
+}
+
+// BrowserOldTrash says "Move to Trash"
+// in the language the app shows.
+//
+// Button: moves the old sign-ins of the browser to the Trash.
+func BrowserOldTrash() string {
+	return Catalog.Say("browserOldTrash", nil)
+}
+
+// BrowserOldTrash says "Move to Trash"
+// in the language of msgs.
+//
+// Button: moves the old sign-ins of the browser to the Trash.
+func (msgs Messages) BrowserOldTrash() string {
+	return Catalog.Format(msgs.locale, "browserOldTrash", nil)
 }
 
 // BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"

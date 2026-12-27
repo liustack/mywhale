@@ -17,14 +17,15 @@ import (
 
 // extras 是技能、连接器和操作电脑的开关。
 type extras struct {
-	skills   []skill
-	drafts   []skills.Draft
-	foreign  map[int64][]string // 别人放进鲸鱼技能文件夹里的
-	plugs    []connectors.Connector
-	switched map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
-	sockets  map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
-	control  map[int64]computer.Use
-	prefs    prefs
+	skills    []skill
+	drafts    []skills.Draft
+	foreign   map[int64][]string // 别人放进鲸鱼技能文件夹里的
+	plugs     []connectors.Connector
+	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
+	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
+	control   map[int64]computer.Use
+	prefs     prefs
+	oldLogins bool
 }
 
 type skill struct {
@@ -492,6 +493,22 @@ func (k rack) Browser(whale int64) connectors.Browser {
 		}
 	}
 	return b
+}
+
+func (k rack) OldLogins() bool {
+	k.w.mu.Lock()
+	defer k.w.mu.Unlock()
+	return k.w.extras.oldLogins
+}
+
+func (k rack) TrashOldLogins() error { k.w.LeaveLogins(false); return nil }
+
+// LeaveLogins 是还有没有以前每头鲸鱼各登各的那几份登录。
+func (w *World) LeaveLogins(there bool) {
+	w.mu.Lock()
+	w.extras.oldLogins = there
+	w.mu.Unlock()
+	w.changed()
 }
 
 func (k rack) SetBrowser(whale int64, on bool) error {

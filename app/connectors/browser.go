@@ -42,6 +42,13 @@ func (k *Sockets) browsing() {
 			})
 		})
 		ui.DynamicOn(k.browser, func(id int64) { k.notes(id, nil) })
+		ui.Show(func() bool { k.beat.Heed(); return k.rack.OldLogins() }, func() {
+			kit.Group("", "", func() {
+				kit.Fact("person.badge.key", locales.BrowserOld(), locales.BrowserOldMore(), func() {
+					kit.Button(locales.BrowserOldTrash(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), k.rack.TrashOldLogins()) })
+				})
+			})
+		})
 		kit.Group("", "", whales.Access{
 			All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
 			Set: func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },

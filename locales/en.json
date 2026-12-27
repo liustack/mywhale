@@ -2044,13 +2044,25 @@
       }
     }
   },
-  "browserStays": "Websites you sign in to in its window stay signed in, so it can act as you there",
+  "browserStays": "Sign in to a website once in its window, and every whale you let use the browser can act there as you",
   "@browserStays": {
     "description": "Something to know."
   },
-  "browserOwn": "It has its own browser profile, so it can’t see your usual sign-ins or history",
+  "browserOwn": "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history",
   "@browserOwn": {
     "description": "Something to know."
+  },
+  "browserOld": "You’ll need to sign in to websites once more",
+  "@browserOld": {
+    "description": "Shown once whales share one browser, while the sign-ins each had before are still on the disk."
+  },
+  "browserOldMore": "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. They’re still on this Mac, and nothing uses them.",
+  "@browserOldMore": {
+    "description": "Below “You’ll need to sign in to websites once more”. A button beside it moves the old sign-ins to the Trash."
+  },
+  "browserOldTrash": "Move to Trash",
+  "@browserOldTrash": {
+    "description": "Button: moves the old sign-ins of the browser to the Trash."
   },
   "browserNoChrome": "Neither Google Chrome nor Microsoft Edge is on this Mac",
   "@browserNoChrome": {

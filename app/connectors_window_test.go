@@ -752,8 +752,24 @@ func TestBrowserWithoutChromeHasAWayOut(t *testing.T) {
 	d.do(t, "再试一次")
 	d.until(t, "正在试", func() bool { return d.connector(t, "浏览器").Trial == connectors.Trying })
 	d.after()
-	if d.HasText("这台电脑没装 Google Chrome") {
+	if d.HasText("这台电脑没装 Google Chrome 或 Microsoft Edge") {
 		t.Error("试成了还说没装")
+	}
+}
+
+// 旧的登录搬不过来，要说出来，它们留到你说移走为止。
+func TestOldSignInsAreToldOf(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.LeaveLogins(true)
+	d := connectorsIn(t, prefsSetup{still: true, world: w})
+	d.pick(t, "浏览器")
+	if !d.HasText("要用的网站得再登录一次") {
+		t.Fatalf("没说：%q", d.Texts())
+	}
+	d.do(t, "移到废纸篓")
+	d.after()
+	if d.HasText("要用的网站得再登录一次") || w.Services().Connectors.OldLogins() {
+		t.Error("移走了还在说")
 	}
 }
 
@@ -779,6 +795,7 @@ func TestTourConnectors(t *testing.T) {
 		at("", 0, (*fake.World).Bare).shoot(t, "connectors-empty"+tag)
 		at("浏览器", 900, nil).shoot(t, "browser"+tag)
 		at("浏览器", 0, (*fake.World).LoseChrome).shoot(t, "browser-nochrome"+tag)
+		at("浏览器", 900, func(w *fake.World) { w.LeaveLogins(true) }).shoot(t, "browser-old"+tag)
 		at("操作电脑", 760, nil).shoot(t, "computer"+tag)
 		at("操作电脑", 760, (*fake.World).AgeSystem).shoot(t, "computer-old"+tag)
 		d := at("待办清单", 800, nil)

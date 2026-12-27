@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/connector"
@@ -94,6 +97,51 @@ func (e *Engine) GiveBrowserBack(ctx context.Context, whaleID int64) error {
 		}
 	}
 	e.relay.GiveBack(whaleID)
+	return nil
+}
+
+// oldLogins are the profiles whales had each for themselves before they shared one.
+// Playwright locked what is in them with a key of its own, so Chrome cannot read who
+// was signed in.
+func (e *Engine) oldLogins(ctx context.Context) ([]string, error) {
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, w := range all {
+		at := filepath.Join(e.connectorDir(w.ID), browser, "profile")
+		if _, err := os.Stat(at); err == nil {
+			out = append(out, at)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// OldLogins says whether sign-ins are left that no browser uses any more. They stay
+// until the user has them moved.
+func (e *Engine) OldLogins(ctx context.Context) (bool, error) {
+	all, err := e.oldLogins(ctx)
+	return len(all) > 0, err
+}
+
+// TrashOldLogins moves them to the Trash.
+func (e *Engine) TrashOldLogins(ctx context.Context) error {
+	all, err := e.oldLogins(ctx)
+	if err != nil {
+		return err
+	}
+	if e.cfg.Trash == nil {
+		return errors.New("engine: there is no Trash")
+	}
+	defer e.events.emit(Event{Kind: ConnectorsChanged})
+	for _, at := range all {
+		if _, err := e.cfg.Trash(at); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

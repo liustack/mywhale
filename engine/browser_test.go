@@ -2,6 +2,9 @@ package engine_test
 
 import (
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -176,5 +179,38 @@ func TestTheUserIsSigningInWhenDshCrashes(t *testing.T) {
 			t.Error("it could be approved all the same")
 		}
 		contains(t, "conversation", strings.Join(w.Lines(id), "\n"), "approval expired")
+	})
+}
+
+// What whales had each for themselves before cannot go into the shared browser. It
+// stays until the user has it moved, and is said until then.
+func TestOldSignInsStayUntilTheUserSays(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := surfer(w), w.NewWhale("阿白", "")
+		if old, err := w.OldLogins(ctx); err != nil || old {
+			t.Errorf("at first: %v, %v", old, err)
+		}
+		var at []string
+		for _, id := range []int64{id, other} {
+			at = append(at, filepath.Join(w.Dir, "connectors", fmt.Sprint(id), "browser", "profile"))
+			w.Must(os.MkdirAll(at[len(at)-1], 0o700))
+		}
+		w.Dsh.Crash() // starting anew leaves them alone too
+		w.Sleep(5 * time.Second)
+		if old, err := w.OldLogins(ctx); err != nil || !old {
+			t.Errorf("they are not told of: %v, %v", old, err)
+		}
+		w.Must(w.TrashOldLogins(ctx))
+		for _, at := range at {
+			if _, err := os.Stat(at); err == nil {
+				t.Errorf("%s is still there", at)
+			}
+		}
+		if in, err := os.ReadDir(w.Trash); err != nil || len(in) != 2 {
+			t.Errorf("in the Trash: %v, %v", in, err)
+		}
+		if old, _ := w.OldLogins(ctx); old {
+			t.Error("still told of")
+		}
 	})
 }
