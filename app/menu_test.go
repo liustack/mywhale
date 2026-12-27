@@ -62,6 +62,28 @@ func TestMenuFollowsTheLanguage(t *testing.T) {
 	}
 }
 
+// 系统的菜单比窗口先拿到按键，不带 ⌘、⌥ 的键写进去，正打着字的框和网页就收不到它。
+func TestTheMenuTakesNoBareKeys(t *testing.T) {
+	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
+	win.UseGallery(gallery.Options{Kinds: blankKind})
+	menu := win.Menu(func(do func()) { do() })
+	seen := 0
+	for _, g := range win.Commands() {
+		for _, c := range g.Commands {
+			if c.Key.IsZero() {
+				continue
+			}
+			seen++
+			if got, bare := menu.ItemByID(c.ID).Accelerator, c.Key.Mods == 0; bare != (got == "") {
+				t.Errorf("%s 的键是 %s，菜单里写的是 %q", c.ID, c.Key, got)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("一个带键的命令都没有")
+	}
+}
+
 // 技能和连接器在「窗口」菜单里，各开各的窗口。它们只是开个窗口，名字后面没有省略号。
 func TestTheWindowMenuOpensTheLibraries(t *testing.T) {
 	win := app.NewWindow(fake.New(func() time.Time { return noon }, 0).Services(), app.Saved{})
@@ -132,14 +154,40 @@ func TestTheHelpMenuOpensTheCredits(t *testing.T) {
 	}
 }
 
-// 没有画廊的窗口，菜单栏上没有「预览」，也不留一个藏着的。
-func TestMenuHasNoGalleryWithoutAGallery(t *testing.T) {
-	world := fake.New(func() time.Time { return noon }, 0)
-	win := app.NewWindow(world.Services(), app.Saved{})
-	menu := win.Menu(func(do func()) { do() })
-	for _, it := range menu.Items() {
-		if it.Label == "预览" || it.Label == "Preview" {
-			t.Fatalf("没有画廊，菜单栏上却有「%s」（hidden=%v）", it.Label, it.Hidden)
+// 没有画廊的窗口，网页开着时菜单栏上才有「预览」，里面是网页头上那几样，没有翻文件的。
+func TestMenuOfAWebPage(t *testing.T) {
+	v := atLantern(t, setup{}, nil)
+	menu := v.win.Menu(func(do func()) { do() })
+	v.SetLocale("en")
+	v.SetLocale("zh-CN")
+	v.Advance(time.Second)
+	preview := func() *mygo.MenuItem {
+		for _, it := range menu.Items() {
+			if it.Label == "预览" {
+				return it
+			}
 		}
+		t.Fatal("菜单栏上没有「预览」")
+		return nil
+	}
+	if !preview().Hidden {
+		t.Error("没开网页，菜单栏上却露着「预览」")
+	}
+	v.press1(t)
+	v.draws(t)
+	if preview().Hidden {
+		t.Error("网页开着，菜单栏上没露出「预览」")
+	}
+	got := map[string]bool{}
+	for _, it := range preview().Submenu {
+		got[it.Label] = !it.Disabled && !it.Hidden
+	}
+	for _, name := range []string{"重新载入", "看源码", "铺满窗口", "关闭预览"} {
+		if !got[name] {
+			t.Errorf("「%s」用不了，菜单里是 %v", name, got)
+		}
+	}
+	if _, ok := got["下一个文件"]; ok {
+		t.Error("没有画廊，菜单里却能翻文件")
 	}
 }

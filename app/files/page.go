@@ -6,7 +6,9 @@ import (
 	"hash/fnv"
 	"image"
 	"image/draw"
+
 	_ "image/jpeg"
+	"maps"
 	"slices"
 	"time"
 
@@ -92,6 +94,21 @@ func (p Page) image() (*image.RGBA, error) {
 	return out, nil
 }
 
+// Pictured gives the picture of a page as it is now, and whether the app saw it.
+// It asks the disk.
+func (k *Peek) Pictured(f File) (img image.Image, seen bool, err error) {
+	now := sight(f.Local())
+	if !now.Here {
+		return nil, false, now.err
+	}
+	p := k.page(f, now)
+	pic, err := p.image()
+	if err != nil {
+		return nil, p.Seen, err
+	}
+	return pic, true, nil
+}
+
 func (k *Peek) runs(f File) bool { return k.Run != nil && IsPage(f.Path) }
 
 // look opens a page here, out of its picture where that is drawn.
@@ -99,15 +116,13 @@ func (k *Peek) look(f File, from ui.Element) {
 	path, pressed := f.Local(), k.pressed
 	k.pressed = ui.Element{}
 	k.check(f, func() func(Sight) {
-		now := sight(path)
-		p := k.page(f, now)
-		img, err := p.image()
+		img, seen, err := k.Pictured(f)
 		return func(s Sight) {
 			if s.Runs {
 				k.reveal(f)
 				return
 			}
-			o := Opening{File: f, Seen: p.Seen, From: func() (ui.Rect, bool) { return k.face(path, from) }, Back: func() {
+			o := Opening{File: f, Seen: seen, From: func() (ui.Rect, bool) { return k.face(path, from) }, Back: func() {
 				if pressed.Valid() {
 					pressed.Focus(ui.FocusOptions{PreventScroll: true, NoRing: true})
 				}
@@ -115,19 +130,29 @@ func (k *Peek) look(f File, from ui.Element) {
 			if err == nil {
 				o.Picture = ui.NewBitmap(img)
 			}
+			k.opened(map[string]File{path: f})
 			k.Run(o)
 		}
 	})
 }
 
-// OpenPage opens a web page Show turned to in its viewer here, as the whale that
-// handed it over handed it.
-func (k *Peek) OpenPage(path string) {
+// opened keeps the files that are opened, by their paths. Those before stay: a
+// file may be looked at from the page of another.
+func (k *Peek) opened(now map[string]File) {
+	if k.shown == nil {
+		k.shown = map[string]File{}
+	}
+	maps.Copy(k.shown, now)
+}
+
+// Shown is the file of a path that was opened, as the whale that handed it over
+// handed it.
+func (k *Peek) Shown(path string) File {
 	f, ok := k.shown[path]
 	if !ok {
-		panic("files: OpenPage of a page Show was not given: " + path)
+		panic("files: nothing opened " + path)
 	}
-	k.look(f, ui.Element{})
+	return f
 }
 
 // face is where a picture of the file is drawn, first of all the one pressed.

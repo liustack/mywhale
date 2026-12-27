@@ -82,13 +82,25 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Answer(ctx, w.AskID, nil) })
 		return
 	}
+	if len(w.Questions) == 1 && w.Questions[0].App != "" {
+		c.appAsked(t, w)
+		return
+	}
+	c.openQuestions(w)
+}
+
+// openQuestions opens a card for each.
+func (c *conversation) openQuestions(w QuestionAsked) {
 	g := &questions{askID: w.AskID, left: len(w.Questions)}
 	for i, q := range w.Questions {
-		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi})
+		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App})
 		if err != nil {
 			panic(err) // only strings
 		}
 		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		if q.App != "" {
+			n.Tool, n.Summary = computerTool, q.App
+		}
 		for _, choice := range q.Choices {
 			n.Choices = append(n.Choices, choice.Label)
 		}
@@ -99,7 +111,7 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 			c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Answer(ctx, w.AskID, nil) })
 			return
 		}
-		id, _ := c.add(whale.NewMessage{Kind: whale.KindQuestion, Body: q.Text, Ref: r.ID})
+		id, _ := c.add(whale.NewMessage{Kind: whale.KindQuestion, Body: n.Summary, Ref: r.ID})
 		g.ids = append(g.ids, r.ID)
 		g.answers = append(g.answers, Answer{QuestionID: q.ID})
 		c.asks[r.ID] = &ask{message: id, group: g, index: i}
@@ -138,6 +150,9 @@ func (c *conversation) reply(call func(context.Context) error) {
 
 // askWithdrawn takes back the cards of a request nobody waits for any more.
 func (c *conversation) askWithdrawn(askID string) {
+	if t := c.turn; t != nil {
+		t.lookups = slices.DeleteFunc(t.lookups, func(id string) bool { return id == askID })
+	}
 	for _, id := range c.pendingAsks() {
 		a := c.asks[id]
 		if a == nil || a.askID != askID && (a.group == nil || a.group.askID != askID) {

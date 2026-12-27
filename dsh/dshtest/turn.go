@@ -893,6 +893,57 @@ func (t *Turn) Ask(questions ...dsh.Question) []dsh.Answer {
 	return outcome.Value.Answers
 }
 
+// AskApp has the computer tool ask whether the application may be operated, as it
+// does before the first use of each, and gives what the user chose.
+func (t *Turn) AskApp(name string) string {
+	return t.askHost(obj{
+		"id": "cua-app-access", "question": "Allow computer use to launch if needed, read, capture, and control " + name + "?",
+		"detail":  "Applies to this conversation.",
+		"options": []obj{{"label": "Allow for this session"}, {"label": "Deny"}, {"label": "Always allow"}, {"label": "Always deny"}},
+		"intent": obj{
+			"kind": "approval", "approve": "Allow for this session", "reject": "Deny",
+			"remember": obj{"approve": "Always allow", "reject": "Always deny"}, "subject": obj{"name": name},
+		},
+	})
+}
+
+// NoticeComputer has dsh introduce computer use, as it does before the first
+// application of all.
+func (t *Turn) NoticeComputer() {
+	t.askHost(obj{
+		"id": "cua-first-use", "question": "New feature: computer use",
+		"detail":  "DeepSeek Harness can now operate desktop apps for you.",
+		"options": []obj{{"label": "Got it"}},
+	})
+}
+
+// askHost puts a question of dsh itself to the user, out of a call that runs code
+// on the computer.
+func (t *Turn) askHost(question obj) string {
+	var call string
+	t.do(func() { call = t.startCall("cua_run_code", `{"code":"await computer.getApp()"}`) })
+	raw := t.wait("user-questions/request", obj{"questions": []obj{question}}, func() {
+		t.endCall(call, "Error: aborted", "AbortError", "ABORTED")
+	})
+	var outcome struct {
+		Kind  string
+		Value struct{ Answers []dsh.Answer }
+	}
+	json.Unmarshal(raw, &outcome)
+	chosen := ""
+	if a := outcome.Value.Answers; outcome.Kind == "result" && len(a) == 1 && a[0].ID == question["id"] && len(a[0].Selected) == 1 && a[0].Custom == "" {
+		chosen = a[0].Selected[0]
+	}
+	t.do(func() {
+		if chosen == "Allow for this session" || chosen == "Always allow" || chosen == "Got it" {
+			t.endCall(call, "done", "", "")
+			return
+		}
+		t.endCall(call, "Error: APP_ACCESS_DENIED: User denied access to the application. Do not use another tool to bypass this decision.", "NativeError", "APP_ACCESS_DENIED")
+	})
+	return chosen
+}
+
 // Compact makes dsh shorten the conversation on its own.
 func (t *Turn) Compact() {
 	t.do(func() {

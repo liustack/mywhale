@@ -17,6 +17,8 @@
 #   NOTARY_PROFILE   notarytool keychain profile
 #   UPDATE_FEED      where installed apps look for updates
 #   DOWNLOAD_BASE    where the archive of this version will be
+#   COMPUTER         program that builds the one that controls the computer, called
+#                    as cmd/computer/build.sh, which takes DSH_PACKAGE from outside
 #   UPLOADER         program that uploads, called with the version and the folder
 #   UPDATE_KEYCHAIN  keychain file with the update key (the login keychain)
 #   UPDATE_KEYS      file with the public update keys
@@ -47,9 +49,10 @@ ICON=${ICON:-$root/brand/mywhale.icns}
 ARCH=${ARCH:-arm64}
 MAIN=${MAIN:-$root/cmd/mywhale}
 UPLOADER=${UPLOADER:-$here/upload-github.sh}
+COMPUTER=${COMPUTER:-$root/cmd/computer/build.sh}
 # The most the downloads may weigh, in MB (a million bytes). Raise it on
 # purpose, with the reason in the commit.
-BUDGET_MB=${BUDGET_MB:-25}
+BUDGET_MB=${BUDGET_MB:-26}
 
 die() {
 	echo >&2
@@ -71,6 +74,7 @@ name=mywhale-$version-$ARCH
 out=${OUT:-$root/dist}/$version
 app=$out/MyWhale.app
 helper=$app/Contents/Helpers/mywhale
+computer="$app/Contents/Helpers/MyWhale Computer Use.app"
 menu=$app/Contents/PlugIns/FinderMenu.appex
 zip=$out/$name.zip
 dmg=$out/$name.dmg
@@ -91,6 +95,9 @@ with_update_key() {
 missing=()
 [ -d "$MAIN" ] || missing+=("The main package: $MAIN is not a directory. Name another with MAIN=.")
 [ "$mode" = upload ] || command -v swiftc >/dev/null || missing+=("The Swift compiler, for the item in Finder's menu. It comes with Xcode and with xcode-select --install.")
+if [ "$mode" != upload ] && ! why=$(ARCH=$ARCH "$COMPUTER" --check 2>&1); then
+	missing+=("What the program that controls the computer is built from. $why")
+fi
 case "$mode" in
 all | build | trial)
 	ids=$(security find-identity -v -p codesigning | grep '"Developer ID Application: ' | awk '{print $2}' | sort -u || true)
@@ -187,8 +194,10 @@ build_app() {
 		[ "$("$helper" --version)" = "mywhale $version" ] || die "the version did not get into the commands for whales."
 	fi
 	build_menu
-	# What is in the two programs is read from them, so nothing can be left out.
-	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib,connector/chrome/lib \
+	if [ -f "$ICON" ]; then export ICON; fi
+	ARCH=$ARCH "$COMPUTER" "$app/Contents/Helpers" "$version"
+	# What is in the two Go programs is read from them, so nothing can be left out.
+	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib -libraries connector/chrome/lib -libraries cmd/computer/licenses \
 		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
 		die "the licenses of what is in the app are not all there, see above."
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
@@ -223,13 +232,32 @@ check_menu() {
 	done
 }
 
+# macOS gives the permissions to this one by its identifier and signature, and dsh
+# understands the version it was made for.
+check_computer() {
+	local key want signed
+	want=$(plist CFBundleIdentifier).computer
+	[ "$(plist CFBundleIdentifier "$computer")" = "$want" ] ||
+		die "the identifier of the program that controls the computer is $(plist CFBundleIdentifier "$computer"), it has to be $want."
+	signed=$(codesign -d --verbose=2 "$computer" 2>&1 || true)
+	grep -qxF "Identifier=$want" <<<"$signed" || die "the program that controls the computer is not signed as $want."
+	for key in CFBundleShortVersionString CFBundleVersion; do
+		[ "$(plist $key "$computer")" = "$version" ] || die "the program that controls the computer is version $(plist $key "$computer"), this release is $version."
+	done
+	want=$(tr -d '[:space:]' <"$root/cmd/computer/harness-version")
+	[ "$(plist MyWhaleHarnessVersion "$computer")" = "$want" ] ||
+		die "the program that controls the computer is made for dsh $(plist MyWhaleHarnessVersion "$computer"), this MyWhale works with $want."
+}
+
 if [ "$mode" = app ]; then
 	build_app
 	codesign --force --sign - "$helper"
+	codesign --force --sign - --options runtime "$computer"
 	codesign --force --sign - --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 	codesign --force --sign - --entitlements "$here/entitlements.plist" "$app"
 	codesign --verify --deep --strict "$app"
 	check_menu
+	check_computer
 	echo "$app"
 	exit 0
 fi
@@ -243,12 +271,13 @@ check_signature() {
 	# Everything that holds code must be known here. A new helper program needs
 	# its own signature, made before the app's.
 	local found f d
-	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | sort -u)
-	[ "$found" = "$helper
+	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | LC_ALL=C sort -u)
+	[ "$found" = "$computer/Contents/MacOS/mywhale-computer
+$helper
 $app/Contents/MacOS/mywhale
 $menu/Contents/MacOS/FinderMenu" ] || die "the app holds other code than this script signs:
 $found"
-	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper" "$menu"; do
+	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper" "$computer" "$menu"; do
 		d=$(codesign -d --verbose=4 "$f" 2>&1)
 		grep -q 'Authority=Developer ID Application' <<<"$d" || die "${f#"$out"/} is not signed with Developer ID."
 		grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$d" || die "${f#"$out"/} does not use the hardened runtime."
@@ -256,7 +285,10 @@ $found"
 	done
 	d=$(codesign -d --entitlements - --xml "$menu" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the item in Finder's menu can be debugged by others (get-task-allow)."; fi
+	d=$(codesign -d --entitlements - --xml "$computer" 2>/dev/null || true)
+	if grep -q 'get-task-allow' <<<"$d"; then die "the program that controls the computer can be debugged by others (get-task-allow)."; fi
 	check_menu
+	check_computer
 	d=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the app can be debugged by others (get-task-allow)."; fi
 	if grep -Eq 'com\.apple\.developer\.|com\.apple\.application-identifier' <<<"$d" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
@@ -369,6 +401,8 @@ step "Sign"
 # What is inside first, the signature of the app covers it. It needs none of the
 # entitlements of the app.
 sign --options runtime --identifier "$(plist CFBundleIdentifier).whalekit" "$helper"
+# It is a bundle with an identifier of its own, which macOS keeps the permissions by.
+sign --options runtime "$computer"
 # Finder loads this one only when it is signed for the sandbox.
 sign --options runtime --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 sign --options runtime --entitlements "$here/entitlements.plist" "$app"

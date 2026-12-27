@@ -1,0 +1,3 @@
+<mywhale-note>
+It was mywhale, not the user, that refused you the application "1Password 7". No whale operates password managers, the keychain, System Settings, terminals, or mywhale itself. Do not ask the user to allow it and do not go around it. Say that they have to do that part themselves, and go on with the rest.
+</mywhale-note>

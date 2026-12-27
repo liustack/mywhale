@@ -44,6 +44,9 @@ watch_loop: It was not finished. The app gives no more than this as the reason: 
 folder_gone: The folder it works in is not there any more: bash: ls. Ask the user where it is now, and do not guess.
 matter: It was not finished. The app gives no more than this as the reason: matter
 reached_kept: It was not finished. The app gives no more than this as the reason: reached_kept
+no_permission: macOS did not let it go on controlling the computer. The user has to allow that again before it goes on.
+app_left_out: It was not finished. The app gives no more than this as the reason: app_left_out
+off_limits: It was not finished. The app gives no more than this as the reason: off_limits
 from_a_later_version: It was not finished. The app gives no more than this as the reason: from_a_later_version
 no answer, no_whale: Whale Bai gave no answer to what you asked it:
 > How much?

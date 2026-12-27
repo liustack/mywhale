@@ -62,6 +62,17 @@ func (w *writers) take(id int64, folder string) (other int64) {
 	return other
 }
 
+// hold gives a folder to who does not wait for it. It gives the task that has it,
+// or that waits for it, when it cannot be had.
+func (w *writers) hold(id int64, folder string) (other int64) {
+	if other = w.take(id, folder); other != 0 {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.forget(id)
+	}
+	return other
+}
+
 // leave lets go of whatever a task holds or waits for. It gives those that
 // waited for the same folder, which may try again now.
 func (w *writers) leave(id int64) []int64 {
@@ -136,7 +147,7 @@ func (c *conversation) atDesk() bool {
 			return false
 		}
 	}
-	return c.lookAround()
+	return c.lookAround() && c.keepOriginals()
 }
 
 // makeCopy checks the last commit of the folder out for the task, on a branch of
@@ -208,14 +219,13 @@ func (c *conversation) leftWork(count bool) {
 		c.check(c.countChanges())
 	}
 	k.looked = false
-	if k.holds {
-		k.holds = false
-		for _, id := range c.e.writers.leave(k.id) {
-			if w := c.e.worker(id); w != nil {
-				w.post(w.next)
-			}
+	held := k.holds
+	k.holds = false
+	c.settleOriginals(func() {
+		if held {
+			c.e.freeFolder(k.id)
 		}
-	}
+	})
 	if k.queued != 0 {
 		k.queued = 0
 		c.e.writers.leave(k.id)

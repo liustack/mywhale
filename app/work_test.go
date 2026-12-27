@@ -134,3 +134,28 @@ func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
 		t.Errorf("一开没停在要批准的那张上：%q", d.Texts())
 	}
 }
+
+// 改过文件夹的任务，它那一页上能放回原样：先看单子，后来又变过的没勾就没动，放完能撤销。
+func TestFilesArePutBackFromItsPage(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		world := fake.New(func() time.Time { return noon }, 0)
+		d := open(t, setup{world: world, dark: dark, saved: app.Saved{Whale: fake.Main}})
+		k, _ := world.Services().Tasks.Task(fake.TaskReadme)
+		d.opens(t, k)
+		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
+		d.shoot(t, "page"+tag)
+		d.tap(t, "放回原样…")
+		if !d.HasText("后来又变过的 1 个没勾，不会动。") {
+			t.Errorf("没说有一个后来又变过：%q", d.Texts())
+		}
+		d.shoot(t, "page-list"+tag)
+		d.tap(t, "放回 1 个文件")
+		if !d.HasText("改了 2 个文件，放回了 1 个") {
+			t.Errorf("放完以后写的是 %q", d.Texts())
+		}
+		d.tap(t, "撤销")
+		if k, _ := world.Services().Tasks.Task(fake.TaskReadme); k.Rounds[0].Back != 0 {
+			t.Errorf("撤销以后还算放回了 %d 个", k.Rounds[0].Back)
+		}
+	}
+}

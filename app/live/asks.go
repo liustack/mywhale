@@ -494,6 +494,12 @@ func question(a engine.Ask) *approvals.Question {
 	for _, c := range a.Choices {
 		q.Options = append(q.Options, approvals.Option{Title: c.Label, Detail: c.Detail})
 	}
+	if a.App != "" { // 选项是代号，也只能从里面选
+		q.Ask, q.Closed = locales.ComputerAsk(a.App), true
+		for i, c := range a.Choices {
+			q.Options[i] = appChoice(c.Label)
+		}
+	}
 	switch a.Status {
 	case approval.Pending:
 	case approval.Allowed:
@@ -502,6 +508,19 @@ func question(a engine.Ask) *approvals.Question {
 		q.Lapsed = true
 	}
 	return q
+}
+
+// appChoice 是能不能操作一个应用的一种回答。
+func appChoice(code string) approvals.Option {
+	switch code {
+	case engine.AppOnce:
+		return approvals.Option{Title: locales.ComputerOnce(), Detail: locales.ComputerOnceMore()}
+	case engine.AppAlways:
+		return approvals.Option{Title: locales.ComputerAlways(), Detail: locales.ComputerAlwaysMore()}
+	case engine.AppDeny:
+		return approvals.Option{Title: locales.ComputerDeny()}
+	}
+	return approvals.Option{Title: locales.ProblemUnknown(code)}
 }
 
 // answered 认出答的里面哪几个是选的，剩下的是自己写的。

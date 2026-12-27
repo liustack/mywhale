@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/cmd/mywhale/demo"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -75,8 +76,12 @@ func onStage(mode string) int {
 		}
 	})
 	p := plan{
-		data: data, harness: func(folder) engine.Harness { return demo.New() }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
+		data: data, harness: func(folder, *computer.Helper) engine.Harness { return demo.New() }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log: func(err error) { fmt.Println("log:", err) }, open: func(string) error { return nil },
+	}
+	if mode == "off" {
+		onOff(d)
+		return run(d, p, time.Minute)
 	}
 	if mode == "link" {
 		onLink(d)

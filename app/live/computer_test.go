@@ -1,0 +1,234 @@
+package live_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
+	page "github.com/liustack/mywhale/app/computer"
+	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/computer"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/theme"
+)
+
+func on(system string) func(*engine.Config) { return func(c *engine.Config) { c.MacOS = system } }
+
+func TestTheComputerSwitch(t *testing.T) {
+	run(t, func(r *rig) {
+		one, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
+		sw := r.sv.Computer
+		if u := sw.Computer(); u.On || !u.Open() || u.Has(one) || u.Control != page.Looking || u.Screen != page.Looking {
+			t.Errorf("一开始 %+v", u)
+		}
+		r.must(sw.Set(true))
+		r.Sleep(3 * time.Second)
+		if u := sw.Computer(); !u.On || u.Pending || !u.Has(one) || !u.Has(other) {
+			t.Errorf("打开以后 %+v", u)
+		}
+		r.must(sw.LetWhale(one, false))
+		r.Sleep(3 * time.Second)
+		if u := sw.Computer(); u.Has(one) || !u.Has(other) || u.Pending {
+			t.Errorf("关掉一头以后 %+v", u)
+		}
+	}, on("15.1"))
+	run(t, func(r *rig) {
+		if u := r.sv.Computer.Computer(); u.Supported {
+			t.Errorf("系统太旧还说能开 %+v", u)
+		}
+		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "要 macOS 14 或更新，才能让它操作电脑" {
+			t.Errorf("得到 %v", err)
+		}
+	}, on("13.6"))
+	run(t, func(r *rig) {
+		if u := r.sv.Computer.Computer(); u.Usable {
+			t.Errorf("小程序不在还说能用 %+v", u)
+		}
+		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "这会儿操作不了电脑" {
+			t.Errorf("得到 %v", err)
+		}
+	}, on("27.3"), func(c *engine.Config) { c.Operator = nil })
+}
+
+// inside 是开着的连接器窗口，停在操作电脑上。
+func (r *rig) inside() (d *desk, shut func()) {
+	v := app.NewConnectorsWindow(r.sv, ui.NewSignal[float32](theme.SizeBody))
+	v.Show(connectors.At{ID: connectors.ComputerID})
+	d = &desk{rig: r, ui: ui.NewTesterWith(v.View, theme.LibraryWidth, 900, ui.TesterOptions{Now: time.Now()})}
+	d.ui.SetLocale("zh-CN")
+	d.pass(time.Second)
+	return d, d.shut
+}
+
+// 你在系统设置里做到哪一步，页上自己跟着变，不用回来点什么。四种样子都走一遍：真的窗口、
+// 真的引擎、假的小程序。哪一种都不提底下的程序叫什么。
+func TestWhatTheUserAllowsReachesThePage(t *testing.T) {
+	run(t, func(r *rig) {
+		r.NewWhale("小鲸", "")
+		r.Operator.Allow(computer.None, false)
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		d, shut := r.inside()
+		defer shut()
+		see := func(state string, want, not []string) {
+			t.Helper()
+			d.pass(11 * time.Second)
+			for _, s := range want {
+				if !d.ui.HasText(s) {
+					t.Errorf("%s，没写「%s」：%q", state, s, d.ui.Texts())
+				}
+			}
+			for _, s := range not {
+				if d.ui.HasText(s) {
+					t.Errorf("%s，还写着「%s」", state, s)
+				}
+			}
+			for _, s := range d.ui.Texts() {
+				if low := strings.ToLower(s); strings.Contains(low, "dsh") || strings.Contains(low, "deepseek") || strings.Contains(low, "node") {
+					t.Errorf("%s，页上写着「%s」", state, s)
+				}
+			}
+		}
+		asks := func() (n int) {
+			for _, s := range d.ui.Texts() {
+				if s == "去允许…" {
+					n++
+				}
+			}
+			return n
+		}
+		see("都没给", []string{"动手", "看屏幕", "允许了，它才能在你的应用里点击和打字。"}, []string{"好了", "正在查看"})
+		if asks() != 2 {
+			t.Errorf("都没给，去允许有 %d 个", asks())
+		}
+		r.Operator.Allow(computer.Some, false)
+		see("只给了几个应用", []string{"你只选了几个应用。别的它动不了，鼠标和键盘也用不上。"}, []string{"好了"})
+		if asks() != 2 {
+			t.Errorf("只给了几个，去允许有 %d 个", asks())
+		}
+		r.Operator.Allow(computer.All, false)
+		see("能动手了", []string{"好了", "去允许…"}, []string{"你只选了几个应用。别的它动不了，鼠标和键盘也用不上。"})
+		r.Operator.Allow(computer.All, true)
+		see("都给了", []string{"好了"}, []string{"去允许…"})
+		r.Logged()
+		r.Operator.Break(errors.New("the helper hangs"))
+		see("查不到", []string{"这会儿查不到你允许了没有。"}, []string{"好了"})
+		r.Logged()
+		r.Operator.Break(nil)
+	}, on("27.3"))
+}
+
+// 点「去允许」，旁边那张卡片写的照这个版本的系统来。
+func TestAllowingShowsTheWayForThisSystem(t *testing.T) {
+	for _, c := range []struct{ system, control string }{
+		{"27.3", "点加号，在「最近请求」里选 MyWhale Computer Use，选「覆盖系统保护」，再逐条确认。没列出来就从这里拖进去。"},
+		{"27.2.1", "打开 MyWhale Computer Use 后面的开关。没列出来就从这里拖进去。"},
+		{"14.0", "打开 MyWhale Computer Use 后面的开关。没列出来就从这里拖进去。"},
+		{"28.0", "点加号，在「最近请求」里选 MyWhale Computer Use，选「覆盖系统保护」，再逐条确认。没列出来就从这里拖进去。"},
+	} {
+		run(t, func(r *rig) {
+			r.Operator.Allow(computer.None, false)
+			r.must(r.sv.Computer.Set(true))
+			r.Sleep(3 * time.Second)
+			d, shut := r.inside()
+			defer shut()
+			d.pass(3 * time.Second)
+			d.press("去允许：动手")
+			d.pass(time.Second)
+			asked, card, open := r.Operator.Asked()
+			if !slices.Equal(asked, []computer.Permission{computer.Accessibility}) || open != 1 || card.Instruction != c.control {
+				t.Errorf("%s：要了 %v，开着 %d 张，写着 %q", c.system, asked, open, card.Instruction)
+			}
+			for _, s := range []string{card.Instruction, card.Back, card.Finder, card.Moved, card.Shut} {
+				if s == "" || strings.Contains(s, "{") || strings.Contains(strings.ToLower(s), "dsh") {
+					t.Errorf("卡片上有一句是 %q", s)
+				}
+			}
+			// 提醒系统会用红字吓人，只在会那样的系统上说，而且在点之前就说了。
+			if red := "系统会用红字提醒：这样它能控制整台电脑。话没错，它干活也要这个。真正管着它的是 MyWhale：头一次动每个应用，都先问你。"; d.ui.HasText(red) != strings.HasPrefix(c.control, "点加号") {
+				t.Errorf("%s：说没说红字 %v", c.system, d.ui.HasText(red))
+			}
+			r.Operator.Allow(computer.All, false)
+			d.pass(3 * time.Second)
+			if _, _, open := r.Operator.Asked(); open != 0 {
+				t.Errorf("%s：给了以后卡片还开着", c.system)
+			}
+		}, on(c.system))
+	}
+}
+
+// 头一次动一个应用，对话里问的是那个应用，只能从三种里选。选了的照着交回去。
+func TestAskingAboutAnApp(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		allowed := false
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			_, allowed = t.Operate("备忘录")
+			t.Say("看过了")
+		})
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看看备忘录"}))
+		r.Settle()
+		all := r.sv.Pending.Items()
+		if len(all) != 1 || all[0].Question == nil {
+			t.Fatalf("等着的是 %+v", all)
+		}
+		q := all[0].Question
+		if q.Ask != "让它操作「备忘录」吗？" || !q.Closed || len(q.Options) != 3 {
+			t.Errorf("问的是 %+v", q)
+		}
+		i := slices.IndexFunc(q.Options, func(o approvals.Option) bool { return o.Title == "可以，以后再问" })
+		r.must(r.sv.Desk.Answer(q.ID, []int{i}, ""))
+		r.Settle()
+		if !allowed {
+			t.Error("答应了，它却没得到")
+		}
+	}, on("27.3"))
+}
+
+// 引擎停下来说的三种话，都写清是哪一样、哪个应用。
+func TestWhatStoppedItIsNamed(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		r.Operator.Install("终端", "com.apple.Terminal")
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Operate("终端")
+			t.Say("不让我动终端")
+		})
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "开终端"}))
+		r.Settle()
+		r.Operator.Allow(computer.None, true)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Call("cua_run_code", `{"code":"await computer.getApp()"}`)
+			t.Hang()
+		})
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看看备忘录"}))
+		r.Sleep(3 * time.Second)
+		var said []string
+		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+			said = append(said, e.Text)
+		}
+		text := strings.Join(said, "\n")
+		for _, want := range []string{
+			"没让它碰「终端」。密码、系统设置和终端，哪头鲸鱼都不许动。",
+			"系统还没允许它动手，先停下了。去「操作电脑」里允许，再叫它接着做。",
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("没写「%s」：%s", want, text)
+			}
+		}
+		if len(r.sv.Pending.Items()) != 0 {
+			t.Error("终端还是问了用户")
+		}
+	}, on("27.3"))
+}

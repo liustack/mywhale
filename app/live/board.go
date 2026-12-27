@@ -209,6 +209,9 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		l.check("task", err)
 		out.Behind = ahead.Title
 	}
+	for _, r := range k.Rounds {
+		out.Rounds = append(out.Rounds, round(r))
+	}
 	if out.Started.IsZero() {
 		out.Started = k.CreatedAt
 	}

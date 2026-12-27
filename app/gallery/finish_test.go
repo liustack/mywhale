@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -104,9 +106,7 @@ func TestAPictureThatChangesShowsAnew(t *testing.T) {
 		r.Advance(lookEvery)
 	}
 	r.until("the whole still again", func() bool { return l.px == 3200 })
-	r.mu.Lock()
-	asked := append([]int(nil), r.asked...)
-	r.mu.Unlock()
+	asked := r.pageAsks()
 	if last := asked[len(asked)-1]; last != 3200 || l.px != 3200 {
 		t.Errorf("changed while zoomed in, the still was asked for %v pixels and has %d, want all 3200", asked, l.px)
 	}
@@ -176,17 +176,149 @@ func TestTheOverviewAndTheInfo(t *testing.T) {
 	}
 }
 
-// A web page shows as a card, and opens in the app's viewer of it.
-func TestAWebPageOpensInTheApp(t *testing.T) {
+// web is a page that stands in for a web page: it says whether it may run, and
+// counts what fingers and keys come to it.
+type web struct {
+	path    string
+	here    Here
+	touched int
+}
+
+func (w *web) View(h Here) {
+	w.here = h
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).OnScroll(func(ui.ScrollEvent) bool { w.touched++; return false })
+}
+func (w *web) Says()  { ui.Text("says " + filepath.Base(w.path)) }
+func (w *web) Tools() { kit.ToolButton("arrow.clockwise", "again", func() {}) }
+
+func (w *web) runs() bool { return w.here.Showing != nil && ui.Untrack(w.here.Showing) }
+
+func (r *room) web(path string) Page {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w := &web{path: path}
+	r.webs = append(r.webs, w)
+	return w
+}
+
+// A web page has the stage edge to edge and what fingers do on it. The strip and
+// the arrows turn from it, and it runs while it shows and lies at rest, no other
+// with it.
+func TestAWebPageAmongTheFiles(t *testing.T) {
 	r := enter(t, Trial{})
-	paths := written(t, "页.html", "图.png")
-	r.show(paths, 0, nil)
-	r.until("the web page's card with a way to view it", func() bool { return r.HasText("查看网页") })
-	if err := r.Click("查看网页"); err != nil {
-		t.Fatal(err)
+	sit := r.show(written(t, "图.png", "页.html", "另一页.html"), 0, nil)
+	r.until("both pages", func() bool { return len(r.webs) == 2 })
+	mid := r.on(ui.Point{X: 300, Y: 200})
+	push := func() {
+		r.SendScroll(mid, ui.ScrollEvent{Phase: ui.ScrollBegan, Precise: true})
+		for range 10 {
+			r.Advance(8 * time.Millisecond)
+			r.SendScroll(mid, ui.ScrollEvent{Phase: ui.ScrollMoved, Precise: true, DX: 60})
+		}
+		r.SendScroll(mid, ui.ScrollEvent{Phase: ui.ScrollEnded, Precise: true})
+		r.settle()
 	}
+	push() // from the picture to the page
+	at := map[string]*web{}
+	for _, w := range r.webs {
+		at[filepath.Base(w.path)] = w
+	}
+	one, other := at["页.html"], at["另一页.html"]
+	if !one.runs() || other.runs() {
+		t.Fatalf("the page that shows runs: %v. The next one: %v", one.runs(), other.runs())
+	}
+	if got, want := ui.Untrack(func() ui.Rect { return sit.box(sit.pages[1]) }), ui.Untrack(sit.area); got != (ui.Rect{W: want.Width, H: want.Height}) {
+		t.Errorf("the page lies in %v of a stage of %v", got, want)
+	}
+	push()
+	r.Scroll(mid, 0, 120)
 	r.Advance(time.Second)
-	if r.v.Showing() || len(r.webbed) != 1 || r.webbed[0] != paths[0] {
-		t.Errorf("viewing the page: gallery open %v, the app asked to open %q", r.v.Showing(), r.webbed)
+	if r.at() != 1 || one.touched == 0 {
+		t.Errorf("fingers on the page turned to %d, the page heard of them %d times", r.at(), one.touched)
+	}
+	if !r.HasText("says 页.html") {
+		t.Error("the page's head says nothing of its own")
+	}
+	if _, ok := r.AccessNamed("again"); !ok {
+		t.Error("the page's own button is not in the head")
+	}
+	r.Key(0, ui.KeyRight)
+	r.Advance(20 * time.Millisecond)
+	if one.runs() || other.runs() {
+		t.Error("a page runs on the way")
+	}
+	r.settle()
+	if one.runs() || !other.runs() || r.at() != 2 {
+		t.Errorf("at %d the page before runs: %v, this one: %v", r.at(), one.runs(), other.runs())
+	}
+	r.do(r.v.Hide)
+	if other.runs() {
+		t.Error("a page runs in a gallery that closed")
+	}
+}
+
+// A web page fills the window: the strip and the field to talk in go. Escape
+// brings them back first, and closes the gallery after. A file that cannot fill
+// has it back too.
+func TestAWebPageFillsTheWindow(t *testing.T) {
+	r := enter(t, Trial{})
+	sit := r.show(written(t, "图.png", "页.html"), 1, nil)
+	r.until("the page", func() bool { return len(r.webs) == 1 })
+	r.settle()
+	fill := func() {
+		t.Helper()
+		if err := r.Click("铺满窗口"); err != nil {
+			t.Fatal(err)
+		}
+		r.Advance(time.Second)
+		if h := ui.Untrack(sit.area).Height; !ui.Untrack(r.v.Fills) || h != height-theme.BarHeight {
+			t.Fatalf("it fills: %v, %v high", ui.Untrack(r.v.Fills), h)
+		}
+	}
+	fill()
+	r.Key(0, ui.KeyEscape)
+	r.Advance(time.Second)
+	if ui.Untrack(r.v.Fills) || !ui.Untrack(r.v.Showing) {
+		t.Fatal("Escape does not go back to the page as it was")
+	}
+	fill()
+	r.Key(0, ui.KeyLeft)
+	r.settle()
+	if ui.Untrack(r.v.Fills) || ui.Untrack(r.v.CanFill) || r.at() != 0 {
+		t.Error("a picture fills the window")
+	}
+	if _, ok := r.AccessNamed("铺满窗口"); ok {
+		t.Error("a picture has the button too")
+	}
+	r.Key(0, ui.KeyEscape)
+	r.Advance(time.Second)
+	if ui.Untrack(r.v.Showing) {
+		t.Error("the next Escape does not close the gallery")
+	}
+}
+
+// The field to talk in lies under the strip and the stage above both. It is of the
+// file that shows.
+func TestTheFieldUnderTheFile(t *testing.T) {
+	r := enter(t, Trial{})
+	const high = 50
+	r.v.o.Talk = kit.PageTalk{Foot: func(path string, _ func()) {
+		ui.Box().Style(s.Height(high)).Children(func() { ui.Text("about " + filepath.Base(path)) })
+	}, Sign: func() { ui.Text("a sign") }}
+	sit := r.show(written(t, "图.png", "图二.png"), 0, nil)
+	if h := ui.Untrack(sit.area).Height; h != height-theme.BarHeight-theme.GalleryStrip-high {
+		t.Errorf("the stage is %v high", h)
+	}
+	if !r.HasText("about 图.png") || !r.HasText("a sign") {
+		t.Errorf("there are only %q", r.Texts())
+	}
+	strip, _ := r.AccessNamed("缩略图")
+	if end := strip.Bounds.Y + strip.Bounds.H; end != height-high {
+		t.Errorf("the strip ends at %v", end)
+	}
+	r.Key(0, ui.KeyRight)
+	r.settle()
+	if !r.HasText("about 图二.png") || r.HasText("about 图.png") {
+		t.Errorf("after a turn there are %q", r.Texts())
 	}
 }

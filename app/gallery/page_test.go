@@ -150,3 +150,25 @@ func TestTheStripOfThumbnails(t *testing.T) {
 		t.Errorf("without the strip, the stage is %v high, want all %v", h, float32(height-theme.BarHeight))
 	}
 }
+
+// A thumbnail as light as the page's ground in light mode, or as dark as it in
+// dark mode, is told from it by a faint edge.
+func TestAThumbnailHasAFaintEdgeInBothModes(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		r := enter(t, Trial{})
+		r.SetDark(dark)
+		r.show(written(t, "白.png", "黑.night", "白.png", "黑.night"), 0, nil)
+		i, ground := 2, colorOf(theme.Stage, dark)
+		if dark {
+			i = 3
+		}
+		_, _, at := r.cells()
+		tile := ui.Rect{X: at[i].X + theme.XS, Y: at[i].Y + theme.XS, W: theme.GalleryThumb, H: theme.GalleryThumb}
+		if in := r.pixel(ui.Point{X: tile.X + tile.W/2, Y: tile.Y + tile.H/2}); in != ground {
+			t.Fatalf("dark %v: the thumbnail is %v, the test wants one of the ground %v", dark, in, ground)
+		}
+		if edge := r.pixel(ui.Point{X: tile.X + 0.25, Y: tile.Y + tile.H/2}); edge == ground {
+			t.Errorf("dark %v: the thumbnail has no edge, it is the ground's %v", dark, ground)
+		}
+	}
+}

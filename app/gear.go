@@ -3,7 +3,6 @@ package app
 import (
 	"slices"
 
-	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
@@ -119,7 +118,7 @@ func (w *Window) toolsOf(whale int64) func() hand {
 	}
 	rack, sw := w.sv.Connectors, w.sv.Computer
 	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale), rack.Browser(whale)} })
-	hands := kit.Follow(sw.Watch, func() computer.Use { return sw.Computer(whale) })
+	hands := kit.Follow(sw.Watch, sw.Computer)
 	return func() hand {
 		got, u := at.Get(), hands.Get()
 		browser := item{id: connectors.BrowserID, name: locales.SettingsBrowser()}
@@ -137,7 +136,11 @@ func (w *Window) toolsOf(whale int64) func() hand {
 			}
 			rest = append(rest, x)
 		}
-		out.all = append([]item{browser, {id: connectors.ComputerID, name: locales.SettingsComputer(), on: u.On}}, rest...)
+		screen := item{id: connectors.ComputerID, name: locales.SettingsComputer(), on: u.Open() && u.Has(whale)}
+		if screen.on && !u.Pending && u.Lacks() {
+			screen.short, screen.bad = locales.ComputerNotAllowed(), true
+		}
+		out.all = append([]item{browser, screen}, rest...)
 		return out
 	}
 }

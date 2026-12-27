@@ -243,7 +243,8 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeOverruled(), deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
-	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone:
+	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
+		engine.NoticeNoPermission, engine.NoticeAppLeftOut:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
@@ -303,6 +304,7 @@ var said = []struct {
 	{engine.ErrTaskGoesOn, locales.ErrorTaskGoesOn},
 	{engine.ErrOldSystem, locales.ErrorOldSystem},
 	{engine.ErrNoBrowser, locales.BrowserNoWindow},
+	{engine.ErrNoOperator, locales.ErrorNoOperator},
 	{skill.ErrContent, locales.ErrorSkillContent},
 	{skill.ErrNameTaken, locales.ErrorSkillName},
 	{skill.ErrSource, locales.ErrorSkillSource},
@@ -320,6 +322,10 @@ var said = []struct {
 	{connector.ErrAllOff, locales.ErrorToolsAllOff},
 	{engine.ErrTaskOver, locales.ErrorTaskOver},
 	{engine.ErrTaskFolderGone, locales.ErrorTaskFolderGone},
+	{engine.ErrTaskAtWork, locales.ErrorPutBackAtWork},
+	{engine.ErrNothingKept, locales.ErrorPutBackGone},
+	{engine.ErrFolderGone, locales.ErrorPutBackFolder},
+	{engine.ErrNotLookedYet, locales.ErrorPutBackOpen},
 	{engine.ErrTaskCopyGone, locales.ErrorTaskCopyGone},
 	{engine.ErrTooManyTasks, locales.ErrorTooManyTasks},
 	{engine.ErrTaskEnding, locales.ErrorTaskEnding},
@@ -370,6 +376,9 @@ func plain(err error) error {
 		if errors.Is(err, s.err) {
 			return told{s.text, err}
 		}
+	}
+	if busy := (*engine.FolderBusy)(nil); errors.As(err, &busy) {
+		return told{func() string { return locales.ErrorPutBackBusy(busy.Title) }, err}
 	}
 	return err
 }

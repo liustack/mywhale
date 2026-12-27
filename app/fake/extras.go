@@ -23,7 +23,7 @@ type extras struct {
 	plugs     []connectors.Connector
 	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
-	control   map[int64]computer.Use
+	control   computer.Use
 	prefs     prefs
 	oldLogins bool
 }
@@ -545,31 +545,58 @@ func (w *World) LoseChrome() {
 
 type control struct{ w *World }
 
-func (c control) Computer(whale int64) computer.Use {
+func (c control) Computer() computer.Use {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
-	u := c.w.extras.control[whale]
-	u.Supported, u.Needs, u.Helper, u.AsksPerApp, u.RunsCode = !c.w.extras.prefs.old, "14", "DSH Computer Use", true, true
-	u.Permissions = []computer.Permission{computer.Accessibility, computer.ScreenRecording}
+	u := c.w.extras.control
+	u.Except, u.Supported, u.Needs = slices.Clone(u.Except), !c.w.extras.prefs.old, "14"
 	return u
 }
 
 func (c control) Watch(fn func()) func() { return c.w.watch(fn) }
+func (c control) Look(fn func()) func()  { return c.w.watch(fn) }
 
-func (c control) put(whale int64, u computer.Use) {
+func (c control) edit(fn func(u *computer.Use)) {
 	c.w.mu.Lock()
-	c.w.extras.control[whale] = u
+	fn(&c.w.extras.control)
 	c.w.mu.Unlock()
 	c.w.changed()
 }
 
-func (c control) Set(whale int64, on bool) error {
-	c.put(whale, computer.Use{On: on, Pending: true})
-	c.w.after(50, func() { c.put(whale, computer.Use{On: on}) })
+// settle 改一下，过一会儿才生效，和真的一样。
+func (c control) settle(fn func(u *computer.Use)) error {
+	c.edit(func(u *computer.Use) { fn(u); u.Pending = true })
+	c.w.after(50, func() { c.edit(func(u *computer.Use) { u.Pending = false }) })
 	return nil
 }
 
-func (c control) OpenSettings(computer.Permission) error { return nil }
+func (c control) Set(on bool) error { return c.settle(func(u *computer.Use) { u.On = on }) }
+
+func (c control) LetWhale(whale int64, may bool) error {
+	return c.settle(func(u *computer.Use) {
+		u.Except = slices.DeleteFunc(slices.Clone(u.Except), func(id int64) bool { return id == whale })
+		if !may {
+			u.Except = append(u.Except, whale)
+		}
+	})
+}
+
+// Allow 假装你在系统设置里点完了。
+func (c control) Allow(p computer.Permission, _ string) error {
+	c.w.after(50, func() {
+		c.edit(func(u *computer.Use) {
+			if p == computer.Screen {
+				u.Screen = computer.All
+			} else {
+				u.Control = computer.All
+			}
+		})
+	})
+	return nil
+}
+
+// Operate 摆好操作电脑的样子，给要看某一种状态的地方用。
+func (w *World) Operate(fn func(u *computer.Use)) { control{w}.edit(fn) }
 
 func tool(name, detail string, reads bool, tier connectors.Tier) connectors.Tool {
 	return connectors.Tool{Name: name, Detail: detail, ReadOnly: reads, Tier: tier}

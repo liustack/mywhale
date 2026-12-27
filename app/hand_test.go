@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
@@ -168,6 +169,33 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	if _, ok := d.starts("返回"); ok || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleSwitch }) {
 		t.Errorf("右栏推进来了一页：%q", d.Texts())
 	}
+}
+
+// 操作电脑给所有鲸鱼开着，系统却还没允许，右栏那一行说出来，点一下去那一页。单独关掉的那头不说。
+func TestComputerNotAllowedShowsInHand(t *testing.T) {
+	const said = "「操作电脑」系统设置里还没允许"
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
+	went := int64(0)
+	d.win.Connectors = func(at connectors.At) { went = at.ID }
+	if d.HasText(said) {
+		t.Error("还没打开，就说没允许")
+	}
+	w.Operate(func(u *computer.Use) { u.On = true })
+	d.Advance(time.Second)
+	if !d.HasText(said) {
+		t.Errorf("没说系统还没允许：%q", d.Texts())
+	}
+	if d.tap(t, "连接器"); went != connectors.ComputerID {
+		t.Errorf("点了去的是 %d", went)
+	}
+	w.Operate(func(u *computer.Use) { u.Except = []int64{fake.Release} })
+	d.Advance(time.Second)
+	if d.HasText(said) {
+		t.Error("这一头单独关掉了，还说没允许")
+	}
+	d.tidy(t)
 }
 
 // 写着的、没写成的草稿，右栏那一行也说，点一下打开技能窗口里的那一份。

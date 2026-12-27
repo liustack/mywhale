@@ -43,6 +43,9 @@ type Config struct {
 	// Model is a model id of the deepseek-account channel.
 	Model  string
 	Whales []Whale
+	// Helper controls the computer for the whales that have "cua_run_code". It
+	// must be there when there is such a whale.
+	Helper *Helper
 
 	// Command runs dsh. Empty means "dsh" from PATH.
 	Command []string
@@ -51,6 +54,15 @@ type Config struct {
 	Env []string
 	// Launcher replaces the real process in tests, see package dshtest.
 	Launcher Launcher
+}
+
+// Helper is our build of the program dsh controls the computer with.
+type Helper struct {
+	// Path is the executable inside its signed application.
+	Path string
+	// Harness is the version of dsh it was built from. Start refuses any other
+	// with a *HelperError.
+	Harness string
 }
 
 // Whale is one long-lived role. It becomes a dsh agent preset.
@@ -175,6 +187,10 @@ func bad(field, format string, args ...any) error {
 // computerTool, and then only that whale's allow list lets it through.
 var computerRows = []string{"ui-cua", "cua-runtime"}
 
+// previewRows show the applications that are operated in the page of dsh. They
+// start another program from the folder of the helper, which ours does not have.
+var previewRows = []string{"app-cast", "frame-forwarding"}
+
 const (
 	computerTool = "cua_run_code"
 	skillTool    = "skill"
@@ -249,12 +265,16 @@ func (c Config) Patch() ([]byte, error) {
 		{ID: "tool-registry-native", Config: obj{"allow": c.allTools()}},
 	}
 	disabled := disabledRows
-	if !slices.Contains(c.allTools(), computerTool) {
+	if !c.controls() {
 		disabled = slices.Concat(disabled, computerRows)
 	} else {
 		// dsh asks for each application. Half a minute without an answer is a
-		// no to it unless it is told to wait.
-		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{"agentPreset": "ptc", "approvalTimeoutMs": false}})
+		// no to it unless it is told to wait. Without helperPath it takes its own
+		// helper.
+		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{
+			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path,
+		}})
+		disabled = slices.Concat(disabled, previewRows)
 	}
 	for _, id := range disabled {
 		rows = append(rows, patchRow{ID: id, Disabled: true})
@@ -270,6 +290,9 @@ func (c Config) Patch() ([]byte, error) {
 	}
 	return append(out, '\n'), nil
 }
+
+// controls says whether any whale controls the computer.
+func (c Config) controls() bool { return slices.Contains(c.allTools(), computerTool) }
 
 func (c Config) patchFile() string { return filepath.Join(c.DataDir, "mywhale.patch.json") }
 
@@ -441,6 +464,9 @@ func (c Config) validate() error {
 	}
 	if len(c.Whales) == 0 {
 		return bad("Whales", "needs at least one whale")
+	}
+	if c.controls() && (c.Helper == nil || !filepath.IsAbs(c.Helper.Path)) {
+		return bad("Helper", "must say where the helper is, a whale controls the computer")
 	}
 	seen := map[string]bool{}
 	for _, w := range c.Whales {

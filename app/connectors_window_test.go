@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/theme"
@@ -375,9 +376,9 @@ func TestToolsReadLikeWords(t *testing.T) {
 	}
 }
 
-// 浏览器和操作电脑一头一头开，在它们那一页的「谁能用」里挑，菜单里没有「所有鲸鱼」。
-// 窗口里没有开关。拨了没换上的照实写。
-func TestWhoHasTheBuiltInTwo(t *testing.T) {
+// 浏览器一头一头开，在它那一页的「谁能用」里挑，菜单里没有「所有鲸鱼」。
+// 那一页没有开关。
+func TestWhoHasTheBrowser(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	sv := d.world.Services()
 	if len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
@@ -393,20 +394,6 @@ func TestWhoHasTheBuiltInTwo(t *testing.T) {
 		t.Errorf("给了 1.4 发版，浏览器是 %+v，小鲸是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
 	}
 
-	d.pick(t, "操作电脑")
-	d.after()
-	was := sv.Computer.Computer(fake.Main).On
-	d.give(t, "小鲸")
-	if sv.Computer.Computer(fake.Main).On == was || sv.Computer.Computer(fake.Release).On {
-		t.Errorf("拨了小鲸，操作电脑是 %+v，1.4 发版是 %+v", sv.Computer.Computer(fake.Main), sv.Computer.Computer(fake.Release))
-	}
-	if !d.HasText("下次跟小鲸说话时生效") {
-		t.Errorf("拨了还没换上，写着 %q", d.Texts())
-	}
-	d.after()
-	if d.HasText("下次跟小鲸说话时生效") {
-		t.Errorf("换上了还写着 %q", d.Texts())
-	}
 	d.tidy(t)
 }
 
@@ -449,25 +436,83 @@ func TestUsualConnectorTucksItsTools(t *testing.T) {
 	}
 }
 
-// 权限给谁、最重的后果是什么都说清。系统太旧就说要多新。
-func TestComputerSaysWhoGetsTheRights(t *testing.T) {
-	d := connectorsIn(t, prefsSetup{still: true, h: 1000})
+// operating 是停在操作电脑上的连接器窗口，fn 摆好它的样子。
+func operating(t testing.TB, o prefsSetup, fn func(u *computer.Use)) *drawer {
+	t.Helper()
+	if o.world = fake.New(func() time.Time { return noon }, 0); fn != nil {
+		o.world.Operate(fn)
+	}
+	d := connectorsIn(t, o)
 	d.pick(t, "操作电脑")
-	for _, want := range []string{"给「DSH Computer Use」，不是给 MyWhale", "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
+	return d
+}
+
+const allow = "去允许…"
+
+// 开一次所有鲸鱼都能用，开了才说还差哪两样。点「去允许」，给了那一行自己变成「好了」。
+func TestComputerIsTurnedOnOnceForAll(t *testing.T) {
+	d := operating(t, prefsSetup{still: true, h: 1000}, nil)
+	sv := d.world.Services()
+	if d.HasText(allow) || d.HasText("更多") {
+		t.Errorf("还没打开就要授权了：%q", d.Texts())
+	}
+	d.do(t, "让鲸鱼操作这台电脑")
+	if !d.HasText("下次说话时生效") {
+		t.Errorf("换上之前没说：%q", d.Texts())
+	}
+	d.after()
+	if u := sv.Computer.Computer(); !u.Has(fake.Main) || !u.Has(fake.Release) {
+		t.Errorf("打开以后 %+v", u)
+	}
+	for _, name := range []string{"动手", "看屏幕"} {
+		d.do(t, "去允许："+name)
+		d.until(t, name+"给了", func() bool { // 点了以后的事在别的协程里做，钟拨早了就赶不上
+			d.after()
+			_, asks := d.AccessByRole(ui.RoleButton, "去允许："+name)
+			return !asks
+		})
+	}
+	if d.HasText(allow) || !d.HasText("好了") || d.HasText("系统会用红字") {
+		t.Errorf("两样都给了，写着 %q", d.Texts())
+	}
+	d.do(t, "更多")
+	if d.who(t) != "所有鲸鱼" {
+		t.Errorf("打开了，谁能用写着「%s」", d.who(t))
+	}
+	d.give(t, "东京之行")
+	d.after()
+	if u := sv.Computer.Computer(); u.Has(fake.Tokyo) || !u.Has(fake.Main) {
+		t.Errorf("在更多里关掉一头以后 %+v", u)
+	}
+	if d.HasText("所有鲸鱼都能用，以后新建的也能。") {
+		t.Errorf("关掉了一头，还写着所有鲸鱼都能用：%q", d.Texts())
+	}
+	d.tidy(t)
+}
+
+// 答应之前该知道的都说清，最重的排第一。开不了就说为什么，也不给开关。
+func TestComputerSaysWhatItMeans(t *testing.T) {
+	d := operating(t, prefsSetup{still: true, h: 1000}, nil)
+	for _, want := range []string{"它能删、能发、能下单，每一步不再问你。银行这类应用别答应。", "密码、系统设置和终端，谁都不许动"} {
 		if !d.HasText(want) {
 			t.Errorf("没说「%s」", want)
 		}
 	}
-	if first, last := d.text(t, "答应一个应用，就是答应它在里面做任何事"), d.text(t, "它看得到你的屏幕，能点、能打字"); first.Y > last.Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
+	if first := d.text(t, "答应一个应用，就是答应它在里面做任何事"); first.Y > d.text(t, "它看得到你的屏幕，能点、能打字").Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
 		t.Error("后果最重的那条应当排第一")
 	}
+	none := func(d *drawer, want string) {
+		t.Helper()
+		if _, ok := d.AccessByRole(ui.RoleSwitch, "让鲸鱼操作这台电脑"); ok || !d.HasText(want) || d.HasText(allow) {
+			t.Errorf("还能开，或者没说「%s」：%q", want, d.Texts())
+		}
+	}
+	none(operating(t, prefsSetup{still: true, h: 1000}, func(u *computer.Use) { u.Usable = false }), "暂时用不了")
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.AgeSystem()
 	old := connectorsIn(t, prefsSetup{still: true, h: 1000, world: w})
 	old.pick(t, "操作电脑")
-	if a, ok := old.starts("谁能用，"); !ok || !a.Disabled || !old.HasText("要 macOS 14 或更新的。") {
-		t.Errorf("系统太旧，拨得动，或者没说要多新：%q", old.Texts())
-	}
+	none(old, "要 macOS 14 或更新的。")
 }
 
 // uses 是一个连接器开给了哪几头，every 是所有鲸鱼都有。
@@ -554,9 +599,9 @@ func TestLeadGrowsWithTheText(t *testing.T) {
 	for _, size := range []float32{12, theme.SizeBody, 20} {
 		d := connectorsIn(t, prefsSetup{still: true, text: ui.NewSignal(size), h: 1600})
 		d.pick(t, "操作电脑")
-		edge := d.text(t, "这里看不出你给没给。没给的话它动不了手，会在对话里告诉你。").X
-		want := edge + theme.MD + theme.LeadBox*size/theme.SizeBody + theme.SM
-		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。密码和银行这类应用别答应。"} {
+		plain := d.text(t, "所有鲸鱼都能用，以后新建的也能。").X // 没有图标的一行
+		want := plain + theme.LeadBox*size/theme.SizeBody + theme.SM
+		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。银行这类应用别答应。"} {
 			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
 				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
 			}
@@ -773,6 +818,41 @@ func TestOldSignInsAreToldOf(t *testing.T) {
 	}
 }
 
+// TestTourComputer 把操作电脑那一页的每种样子都拍一张，给人看，不比对。
+func TestTourComputer(t *testing.T) {
+	if shots() == "" {
+		t.Skip("要看图才跑")
+	}
+	granted := func(control, screen computer.Grant) func(u *computer.Use) {
+		return func(u *computer.Use) { u.On, u.Control, u.Screen = true, control, screen }
+	}
+	for _, dark := range []bool{false, true} {
+		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
+		take := func(name string, fn func(u *computer.Use)) *drawer {
+			d := operating(t, prefsSetup{dark: dark, h: 820}, fn)
+			d.SetSystemMenus(false)
+			d.shoot(t, "computer-"+name+tag)
+			return d
+		}
+		take("off", nil)
+		take("pending", func(u *computer.Use) { granted(computer.None, computer.None)(u); u.Pending = true })
+		take("looking", granted(computer.Looking, computer.Looking))
+		take("none", granted(computer.None, computer.None))
+		take("some", granted(computer.Some, computer.None))
+		take("unknown", granted(computer.Unknown, computer.Unknown))
+		take("none-before-27.3", func(u *computer.Use) { granted(computer.None, computer.All)(u); u.System = "26.4" })
+		d := take("all", granted(computer.All, computer.All))
+		d.do(t, "更多")
+		d.shoot(t, "computer-all-more"+tag)
+		take("unusable", func(u *computer.Use) { u.Usable = false })
+		w := fake.New(func() time.Time { return noon }, 0)
+		w.AgeSystem()
+		d = connectorsIn(t, prefsSetup{dark: dark, h: 820, world: w})
+		d.pick(t, "操作电脑")
+		d.shoot(t, "computer-old"+tag)
+	}
+}
+
 // TestTourConnectors 把连接器窗口的每种样子都拍一张，给人看，不比对。
 func TestTourConnectors(t *testing.T) {
 	if shots() == "" {
@@ -796,8 +876,6 @@ func TestTourConnectors(t *testing.T) {
 		at("浏览器", 900, nil).shoot(t, "browser"+tag)
 		at("浏览器", 0, (*fake.World).LoseChrome).shoot(t, "browser-nochrome"+tag)
 		at("浏览器", 900, func(w *fake.World) { w.LeaveLogins(true) }).shoot(t, "browser-old"+tag)
-		at("操作电脑", 760, nil).shoot(t, "computer"+tag)
-		at("操作电脑", 760, (*fake.World).AgeSystem).shoot(t, "computer-old"+tag)
 		d := at("待办清单", 800, nil)
 		d.shoot(t, "connector-partly"+tag)
 		d.do(t, "再试一次")

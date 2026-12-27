@@ -154,7 +154,8 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
-	"IconMenu": "就是 IconButton，按下去弹出系统菜单", "PageHead": "占满一整条工具栏，在画廊和网页查看页的样图里",
+	"IconMenu": "就是 IconButton，按下去弹出系统菜单", "PageHead": "占满一整条工具栏，在画廊和网页的样图里",
+	"PageFoot": "只管占住一页的底，画什么由里面定", "FlipTool": "就是 ToolButton，按一下换一个图标和名字", "FillTool": "是给定了两个图标的 FlipTool",
 }
 
 // states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。

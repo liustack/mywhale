@@ -255,38 +255,6 @@ func TestABrowserForOneWhale(t *testing.T) {
 	})
 }
 
-func TestTheComputerSwitch(t *testing.T) {
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		u := r.sv.Computer.Computer(id)
-		if u.On || !u.Supported || u.Helper != "DSH Computer Use" || len(u.Permissions) != 2 || !u.AsksPerApp || !u.RunsCode {
-			t.Errorf("一开始 %+v", u)
-		}
-		var told atomic.Int32
-		defer r.sv.Computer.Watch(func() { told.Add(1) })()
-		r.must(r.sv.Computer.Set(id, true))
-		r.Sleep(3 * time.Second)
-		if u = r.sv.Computer.Computer(id); !u.On || u.Pending || told.Load() < 2 {
-			t.Errorf("打开以后 %+v", u)
-		}
-		for _, p := range u.Permissions {
-			r.must(r.sv.Computer.OpenSettings(p))
-		}
-		if len(r.opened) != 2 || !strings.HasSuffix(r.opened[0], "Privacy_Accessibility") || !strings.HasSuffix(r.opened[1], "Privacy_ScreenCapture") {
-			t.Errorf("打开了 %q", r.opened)
-		}
-	}, func(c *engine.Config) { c.MacOS = "15.1" })
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		if u := r.sv.Computer.Computer(id); u.Supported {
-			t.Errorf("系统太旧还说能开 %+v", u)
-		}
-		if err := r.sv.Computer.Set(id, true); err == nil || err.Error() != "要 macOS 14 或更新，才能让它操作电脑" {
-			t.Errorf("得到 %v", err)
-		}
-	}, func(c *engine.Config) { c.MacOS = "13.6" })
-}
-
 // 要先问的工具，卡片上写清是谁的哪一个，参数一个不藏：外面的工具参数叫什么都可能有后果。
 func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 	run(t, func(r *rig) {
