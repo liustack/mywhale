@@ -523,7 +523,7 @@ var (
 	StageNight = pair("#161616", "#161616")
 	Paper      = pair("#ffffff", "#ffffff")
 	PaperEdge  = pair("#d4d4d4", "#000000")
-	PaperLift  = s.BoxShadow{Y: 2, Blur: 10, Color: s.RGBA(0, 0, 0, 0.18)}
+	PaperLift  = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
 )
 
 // 浮在舞台上的字、图标和按钮的底：跟着外观走的舞台用平常的，永远深色的舞台用白的。
