@@ -537,7 +537,10 @@ func (c *conversation) nudge() {
 // finished is for a task that was closed. Its turn may go on for a moment.
 func (c *conversation) finished(done task.Task) {
 	k := c.work
-	k.phase, c.outbox = done.Phase, nil
+	// What it had not been given yet, it will not get: the user can send it
+	// again, which wakes it.
+	k.phase = done.Phase
+	c.withdraw()
 	c.outcome(done, nil)
 	c.lookAgain(lastWords)
 	c.publish()
@@ -614,7 +617,7 @@ func (c *conversation) breakOff(to task.Phase, why Notice, doubt bool) {
 	if k.ending == nil || to == task.Stopped {
 		k.ending = &ending{to: to, why: why}
 	}
-	c.outbox = nil
+	c.withdraw()
 	k.idle()
 	switch {
 	case c.stopping != nil:

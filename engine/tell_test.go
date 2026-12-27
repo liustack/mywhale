@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
+	"time"
 	"testing"
 
 	"github.com/liustack/mywhale/engine"
@@ -132,4 +134,49 @@ func TestWhatCannotBeTalkedTo(t *testing.T) {
 			t.Errorf("the task's log has %q", s)
 		}
 	})
+}
+
+// What the user said to a task that breaks off before it reads it does not
+// stay as being sent: it shows as not sent, so the user can send it again.
+func TestWhatATaskNeverReadIsNotSent(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		end  func(w *enginetest.World, k engine.Task, t *enginetest.Turn)
+		to   engine.Phase
+	}{
+		{"cut off", func(_ *enginetest.World, _ engine.Task, t *enginetest.Turn) { t.Fail(engine.Offline, "") }, engine.TaskInterrupted},
+		{"broken", func(_ *enginetest.World, _ engine.Task, t *enginetest.Turn) { t.Fail(engine.Broken, "坏了") }, engine.TaskInterrupted},
+		{"done", func(_ *enginetest.World, _ engine.Task, t *enginetest.Turn) { t.Done("好了") }, engine.TaskClaimed},
+		{"stopped", func(w *enginetest.World, k engine.Task, t *enginetest.Turn) {
+			go w.StopTask(context.Background(), k.ID)
+			t.Hang()
+		}, engine.TaskStopped},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				gate := make(chan struct{})
+				var k engine.Task
+				k = w.StartTask(id, "整理发票", func(t *enginetest.Turn) {
+					<-gate
+					c.end(w, k, t)
+				})
+				// The first is on its way while the second waits for it.
+				w.Dsh.Do(func(f *enginetest.Faults) { f.SendLags = time.Second })
+				for _, text := range []string{"先做 12 月的", "再做 11 月的"} {
+					if _, err := w.TellTask(ctx, k.ID, engine.Outgoing{Key: text, Text: text}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				close(gate)
+				w.Sleep(5 * time.Second)
+				phase(t, w, k.ID, c.to)
+				for _, s := range said(t, w, k.ID) {
+					if strings.HasPrefix(s, "sending") {
+						t.Errorf("the task's log has %q", said(t, w, k.ID))
+					}
+				}
+			})
+		})
+	}
 }
