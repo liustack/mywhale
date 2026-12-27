@@ -67,6 +67,7 @@ type Connector struct {
 	Definition
 	Browser  bool // 是内置的那个浏览器
 	Everyone bool // 所有鲸鱼都有，除了单独关掉的
+	Off      bool // 整个关着，给了谁先记着。只有浏览器有这个开关
 	Trial    Trial
 	Why      string // 连不上的原因，一句话
 	Detail   string // 对方或系统给的原话，多半是英文，没有就空着
@@ -144,8 +145,8 @@ type Rack interface {
 	OfWhale(whale int64) []Use
 
 	Browser(whale int64) Browser
-	// SetBrowser 让所有鲸鱼能用浏览器，以后新来的也能，或者全都收回。头一次会自己去试连。
-	// 单独不给哪一头用 SetForWhale。
+	// SetBrowser 管浏览器的开和关，不动给了谁。头一次给所有鲸鱼，会自己去试连。
+	// 给谁和别的连接器一样，用 SetForEveryone、SetForWhale。
 	SetBrowser(on bool) error
 	// OldLogins 是还留着以前每头鲸鱼各登各的那几份登录，已经没有东西用它们。
 	OldLogins() bool

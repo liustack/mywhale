@@ -1,8 +1,6 @@
 package connectors
 
 import (
-	"slices"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -25,14 +23,11 @@ func (k *Sockets) browsing() {
 		return Browser{}
 	}
 	access := whales.Access{
-		All: k.pod, Everyone: func() bool { c, _ := k.find(k.browser()); return c.Everyone }, SetEveryone: k.rack.SetBrowser,
+		All: k.pod, Everyone: func() bool { c, _ := k.find(k.browser()); return c.Everyone }, SetEveryone: func(everyone bool) error { return k.rack.SetForEveryone(ui.Untrack(k.browser), everyone) },
 		On:  func(whale int64) bool { return k.use(k.browser(), whale).State != Off },
 		Set: func(whale int64, on bool) error { return k.rack.SetForWhale(ui.Untrack(k.browser), whale, on) },
 	}
-	// 从前是一头一头开的，有一头能用就算开着，关了才是真的都关了。
-	on := func() bool {
-		return access.Everyone() || slices.ContainsFunc(k.pod(), func(w whales.Whale) bool { return access.On(w.ID) })
-	}
+	on := func() bool { c, ok := k.find(k.browser()); return ok && !c.Off }
 	kit.Leaf(ui.NewScrollState(), locales.SettingsBrowser(), func() {
 		kit.Group("", "", func() {
 			kit.Setting(locales.BrowserSwitch(), func() string {

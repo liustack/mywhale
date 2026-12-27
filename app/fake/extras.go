@@ -451,7 +451,7 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 		on, own := k.w.extras.switched[at]
 		u.Own = own
 		switch odd, ok := k.w.extras.sockets[at]; {
-		case own && !on || !own && !c.Everyone:
+		case c.Off, own && !on, !own && !c.Everyone:
 			u.State = connectors.Off
 		case c.Trial != connectors.Works:
 			u.State, u.Why, u.Detail = connectors.Held, c.Why, c.Detail
@@ -513,19 +513,9 @@ func (w *World) LeaveLogins(there bool) {
 
 func (k rack) SetBrowser(on bool) error {
 	for _, c := range k.Connectors() {
-		if !c.Browser {
-			continue
+		if c.Browser {
+			return k.edit(c.ID, func(c *connectors.Connector) { c.Off = !on })
 		}
-		if !on {
-			k.w.mu.Lock()
-			for key, has := range k.w.extras.switched {
-				if key[0] == c.ID && has {
-					delete(k.w.extras.switched, key)
-				}
-			}
-			k.w.mu.Unlock()
-		}
-		return k.SetForEveryone(c.ID, on)
 	}
 	if !on {
 		return nil

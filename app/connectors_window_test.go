@@ -402,28 +402,28 @@ func TestWhoHasTheBrowser(t *testing.T) {
 	d.tidy(t)
 }
 
-// 从前是一头一头开的，那样的也算开着，写得出是谁。关了就真的都关了。
-func TestABrowserSomeHadAlone(t *testing.T) {
-	w := fake.New(func() time.Time { return noon }, 0)
-	rack := w.Services().Connectors
-	if err := rack.SetBrowser(false); err != nil {
-		t.Fatal(err)
+// 和操作电脑一样，去掉「所有鲸鱼」是改成点名，开关不动，关了再开点过名的还在。
+func TestTheBrowserForWhalesByNameStaysOn(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	rack := d.world.Services().Connectors
+	d.do(t, "更多")
+	d.give(t, "所有鲸鱼，包括以后新建的")
+	if rack.Browser(fake.Main).On || d.who(t) != "还没给谁" {
+		t.Errorf("去掉所有鲸鱼以后，写着「%s」", d.who(t))
 	}
-	for _, c := range rack.Connectors() {
-		if c.Browser {
-			if err := rack.SetForWhale(c.ID, fake.Tokyo, true); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	d := connectorsIn(t, prefsSetup{still: true, h: 1400, world: w})
-	if !d.HasText("只有「东京之行」") {
-		t.Errorf("没写只有谁能用：%q", d.Texts())
+	d.give(t, "东京之行")
+	if !rack.Browser(fake.Tokyo).On || rack.Browser(fake.Main).On || d.who(t) != "只有「东京之行」" {
+		t.Errorf("点了一头以后，写着「%s」", d.who(t))
 	}
 	d.do(t, "让鲸鱼用浏览器")
-	if rack.Browser(fake.Tokyo).On {
-		t.Error("关了，那一头还能用")
+	if rack.Browser(fake.Tokyo).On || d.HasText("更多") {
+		t.Errorf("关了还开着：%q", d.Texts())
 	}
+	d.do(t, "让鲸鱼用浏览器")
+	if !rack.Browser(fake.Tokyo).On || rack.Browser(fake.Main).On {
+		t.Error("再打开，点过名的不是原来那一头")
+	}
+	d.tidy(t)
 }
 
 // 能改东西的工具改成直接用了，「更多」收着也写在外面。

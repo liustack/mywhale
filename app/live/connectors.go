@@ -55,7 +55,7 @@ func broken(problem string) (why, detail string) {
 
 func plugOf(c engine.Connector) connectors.Connector {
 	out := connectors.Connector{
-		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt,
+		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Off: c.Off, Trial: connectors.Untried, Tried: c.CheckedAt,
 		Definition: connectors.Definition{Name: c.Name, Title: c.Title, Transport: connectors.Transport(c.Transport), Command: c.Command, Args: c.Args, URL: c.URL},
 	}
 	if out.Browser {
