@@ -567,7 +567,7 @@
   "@menuJump": {
     "description": "Menu item that opens the search panel."
   },
-  "menuInbox": "Waiting for You",
+  "menuInbox": "Pending",
   "@menuInbox": {
     "description": "Menu item that opens the list of everything that waits for the user."
   },
@@ -609,11 +609,11 @@
   "@sidebarSearch": {
     "description": "The search button in the sidebar, and the placeholder of the search panel."
   },
-  "sidebarInbox": "Waiting for You",
+  "sidebarInbox": "Pending",
   "@sidebarInbox": {
     "description": "Row in the sidebar that gathers everything the user has to decide or answer."
   },
-  "sidebarInboxCount": "Waiting for You, {count, plural, one {# item} other {# items}}",
+  "sidebarInboxCount": "Pending, {count, plural, one {# item} other {# items}}",
   "@sidebarInboxCount": {
     "description": "VoiceOver name of that row.",
     "placeholders": {
@@ -887,15 +887,15 @@
   },
   "doubtFile": "Says it’s done, file not confirmed",
   "@doubtFile": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "doubtCommand": "Says it’s done, command not confirmed",
   "@doubtCommand": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "doubtLink": "Says it’s done, link not confirmed",
   "@doubtLink": {
-    "description": "A line in Waiting for You about a task whose proof failed."
+    "description": "A line in Pending about a task whose proof failed."
   },
   "handTitle": "Memory and More",
   "@handTitle": {
@@ -1118,7 +1118,7 @@
   "@whaleDeleting": {
     "description": "Under a whale in the sidebar."
   },
-  "whaleWaiting": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "whaleWaiting": "{count, plural, one {# pending} other {# pending}}",
   "@whaleWaiting": {
     "description": "VoiceOver reads this of a whale.",
     "placeholders": {
@@ -1217,7 +1217,7 @@
   "@whaleStateWorking": {
     "description": "What a whale is at."
   },
-  "whaleStateWaiting": "Waiting for you",
+  "whaleStateWaiting": "Pending",
   "@whaleStateWaiting": {
     "description": "What a whale is at."
   },
@@ -1418,7 +1418,7 @@
   "@noticesDetail": {
     "description": "Below the heading."
   },
-  "noticesNeedsYou": "Something is waiting for you",
+  "noticesNeedsYou": "Something is pending",
   "@noticesNeedsYou": {
     "description": "Switch."
   },
@@ -3909,7 +3909,7 @@
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyAsking": "something is waiting for you",
+  "reachedWhyAsking": "something is still pending",
   "@reachedWhyAsking": {
     "description": "Why a whale was not archived."
   },
@@ -4810,7 +4810,7 @@
       }
     }
   },
-  "inboxEmpty": "Nothing is waiting for you",
+  "inboxEmpty": "Nothing pending",
   "@inboxEmpty": {
     "description": "On the empty page."
   },
@@ -4834,13 +4834,13 @@
   },
   "inboxGoChat": "Open Chat",
   "@inboxGoChat": {
-    "description": "At the right of a line on the Waiting for You page: where clicking goes."
+    "description": "At the right of a line on the Pending page: where clicking goes."
   },
   "inboxGoTask": "Open Task",
   "@inboxGoTask": {
     "description": "The same, when it is about a task."
   },
-  "inboxWaiting": "Waiting for you: {line}",
+  "inboxWaiting": "Pending: {line}",
   "@inboxWaiting": {
     "description": "VoiceOver name of the card of a whale that needs something from the user. line says what.",
     "placeholders": {
@@ -6924,7 +6924,7 @@
       }
     }
   },
-  "busyTaskAsking": "“{title}” from {name} is waiting for you",
+  "busyTaskAsking": "“{title}” from {name} is pending",
   "@busyTaskAsking": {
     "description": "name is a whale, title a task.",
     "placeholders": {
@@ -6936,7 +6936,7 @@
       }
     }
   },
-  "busyAsking": "{name} is waiting for you",
+  "busyAsking": "{name} has something pending",
   "@busyAsking": {
     "description": "name is a whale.",
     "placeholders": {
@@ -7009,7 +7009,7 @@
       }
     }
   },
-  "notifyNeedsYou": "{count, plural, one {# thing is waiting for you} other {# things are waiting for you}}",
+  "notifyNeedsYou": "{count, plural, one {# thing pending} other {# things pending}}",
   "@notifyNeedsYou": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7458,7 +7458,7 @@
   "@readCleanups": {
     "description": "Goes into readFailed."
   },
-  "readInbox": "what’s waiting for you",
+  "readInbox": "what’s pending",
   "@readInbox": {
     "description": "Goes into readFailed."
   },

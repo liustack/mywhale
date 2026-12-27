@@ -1817,7 +1817,7 @@ func (msgs Messages) MenuJump() string {
 	return Catalog.Format(msgs.locale, "menuJump", nil)
 }
 
-// MenuInbox says "Waiting for You"
+// MenuInbox says "Pending"
 // in the language the app shows.
 //
 // Menu item that opens the list of everything that waits for the user.
@@ -1825,7 +1825,7 @@ func MenuInbox() string {
 	return Catalog.Say("menuInbox", nil)
 }
 
-// MenuInbox says "Waiting for You"
+// MenuInbox says "Pending"
 // in the language of msgs.
 //
 // Menu item that opens the list of everything that waits for the user.
@@ -1953,7 +1953,7 @@ func (msgs Messages) SidebarSearch() string {
 	return Catalog.Format(msgs.locale, "sidebarSearch", nil)
 }
 
-// SidebarInbox says "Waiting for You"
+// SidebarInbox says "Pending"
 // in the language the app shows.
 //
 // Row in the sidebar that gathers everything the user has to decide or
@@ -1962,7 +1962,7 @@ func SidebarInbox() string {
 	return Catalog.Say("sidebarInbox", nil)
 }
 
-// SidebarInbox says "Waiting for You"
+// SidebarInbox says "Pending"
 // in the language of msgs.
 //
 // Row in the sidebar that gathers everything the user has to decide or
@@ -1971,7 +1971,7 @@ func (msgs Messages) SidebarInbox() string {
 	return Catalog.Format(msgs.locale, "sidebarInbox", nil)
 }
 
-// SidebarInboxCount says "Waiting for You, {count, plural, one {# item} other {# items}}"
+// SidebarInboxCount says "Pending, {count, plural, one {# item} other {# items}}"
 // in the language the app shows.
 //
 // VoiceOver name of that row.
@@ -1979,7 +1979,7 @@ func SidebarInboxCount(count int) string {
 	return Catalog.Say("sidebarInboxCount", map[string]any{"count": count})
 }
 
-// SidebarInboxCount says "Waiting for You, {count, plural, one {# item} other {# items}}"
+// SidebarInboxCount says "Pending, {count, plural, one {# item} other {# items}}"
 // in the language of msgs.
 //
 // VoiceOver name of that row.
@@ -2822,7 +2822,7 @@ func (msgs Messages) HelloSuggestions() string {
 // DoubtFile says "Says it’s done, file not confirmed"
 // in the language the app shows.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func DoubtFile() string {
 	return Catalog.Say("doubtFile", nil)
 }
@@ -2830,7 +2830,7 @@ func DoubtFile() string {
 // DoubtFile says "Says it’s done, file not confirmed"
 // in the language of msgs.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func (msgs Messages) DoubtFile() string {
 	return Catalog.Format(msgs.locale, "doubtFile", nil)
 }
@@ -2838,7 +2838,7 @@ func (msgs Messages) DoubtFile() string {
 // DoubtCommand says "Says it’s done, command not confirmed"
 // in the language the app shows.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func DoubtCommand() string {
 	return Catalog.Say("doubtCommand", nil)
 }
@@ -2846,7 +2846,7 @@ func DoubtCommand() string {
 // DoubtCommand says "Says it’s done, command not confirmed"
 // in the language of msgs.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func (msgs Messages) DoubtCommand() string {
 	return Catalog.Format(msgs.locale, "doubtCommand", nil)
 }
@@ -2854,7 +2854,7 @@ func (msgs Messages) DoubtCommand() string {
 // DoubtLink says "Says it’s done, link not confirmed"
 // in the language the app shows.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func DoubtLink() string {
 	return Catalog.Say("doubtLink", nil)
 }
@@ -2862,7 +2862,7 @@ func DoubtLink() string {
 // DoubtLink says "Says it’s done, link not confirmed"
 // in the language of msgs.
 //
-// A line in Waiting for You about a task whose proof failed.
+// A line in Pending about a task whose proof failed.
 func (msgs Messages) DoubtLink() string {
 	return Catalog.Format(msgs.locale, "doubtLink", nil)
 }
@@ -3597,7 +3597,7 @@ func (msgs Messages) WhaleDeleting() string {
 	return Catalog.Format(msgs.locale, "whaleDeleting", nil)
 }
 
-// WhaleWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// WhaleWaiting says "{count, plural, one {# pending} other {# pending}}"
 // in the language the app shows.
 //
 // VoiceOver reads this of a whale.
@@ -3605,7 +3605,7 @@ func WhaleWaiting(count int) string {
 	return Catalog.Say("whaleWaiting", map[string]any{"count": count})
 }
 
-// WhaleWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// WhaleWaiting says "{count, plural, one {# pending} other {# pending}}"
 // in the language of msgs.
 //
 // VoiceOver reads this of a whale.
@@ -3827,7 +3827,7 @@ func (msgs Messages) WhaleStateWorking() string {
 	return Catalog.Format(msgs.locale, "whaleStateWorking", nil)
 }
 
-// WhaleStateWaiting says "Waiting for you"
+// WhaleStateWaiting says "Pending"
 // in the language the app shows.
 //
 // What a whale is at.
@@ -3835,7 +3835,7 @@ func WhaleStateWaiting() string {
 	return Catalog.Say("whaleStateWaiting", nil)
 }
 
-// WhaleStateWaiting says "Waiting for you"
+// WhaleStateWaiting says "Pending"
 // in the language of msgs.
 //
 // What a whale is at.
@@ -4549,7 +4549,7 @@ func (msgs Messages) NoticesDetail() string {
 	return Catalog.Format(msgs.locale, "noticesDetail", nil)
 }
 
-// NoticesNeedsYou says "Something is waiting for you"
+// NoticesNeedsYou says "Something is pending"
 // in the language the app shows.
 //
 // Switch.
@@ -4557,7 +4557,7 @@ func NoticesNeedsYou() string {
 	return Catalog.Say("noticesNeedsYou", nil)
 }
 
-// NoticesNeedsYou says "Something is waiting for you"
+// NoticesNeedsYou says "Something is pending"
 // in the language of msgs.
 //
 // Switch.
@@ -11211,7 +11211,7 @@ func (msgs Messages) ReachedWhyTask() string {
 	return Catalog.Format(msgs.locale, "reachedWhyTask", nil)
 }
 
-// ReachedWhyAsking says "something is waiting for you"
+// ReachedWhyAsking says "something is still pending"
 // in the language the app shows.
 //
 // Why a whale was not archived.
@@ -11219,7 +11219,7 @@ func ReachedWhyAsking() string {
 	return Catalog.Say("reachedWhyAsking", nil)
 }
 
-// ReachedWhyAsking says "something is waiting for you"
+// ReachedWhyAsking says "something is still pending"
 // in the language of msgs.
 //
 // Why a whale was not archived.
@@ -13767,7 +13767,7 @@ func (msgs Messages) OutcomeOther(title string, notice string) string {
 	return Catalog.Format(msgs.locale, "outcomeOther", map[string]any{"title": title, "notice": notice})
 }
 
-// InboxEmpty says "Nothing is waiting for you"
+// InboxEmpty says "Nothing pending"
 // in the language the app shows.
 //
 // On the empty page.
@@ -13775,7 +13775,7 @@ func InboxEmpty() string {
 	return Catalog.Say("inboxEmpty", nil)
 }
 
-// InboxEmpty says "Nothing is waiting for you"
+// InboxEmpty says "Nothing pending"
 // in the language of msgs.
 //
 // On the empty page.
@@ -13818,7 +13818,7 @@ func (msgs Messages) InboxToTask(title string) string {
 // InboxGoChat says "Open Chat"
 // in the language the app shows.
 //
-// At the right of a line on the Waiting for You page: where clicking goes.
+// At the right of a line on the Pending page: where clicking goes.
 func InboxGoChat() string {
 	return Catalog.Say("inboxGoChat", nil)
 }
@@ -13826,7 +13826,7 @@ func InboxGoChat() string {
 // InboxGoChat says "Open Chat"
 // in the language of msgs.
 //
-// At the right of a line on the Waiting for You page: where clicking goes.
+// At the right of a line on the Pending page: where clicking goes.
 func (msgs Messages) InboxGoChat() string {
 	return Catalog.Format(msgs.locale, "inboxGoChat", nil)
 }
@@ -13847,7 +13847,7 @@ func (msgs Messages) InboxGoTask() string {
 	return Catalog.Format(msgs.locale, "inboxGoTask", nil)
 }
 
-// InboxWaiting says "Waiting for you: {line}"
+// InboxWaiting says "Pending: {line}"
 // in the language the app shows.
 //
 // VoiceOver name of the card of a whale that needs something from the user.
@@ -13856,7 +13856,7 @@ func InboxWaiting(line string) string {
 	return Catalog.Say("inboxWaiting", map[string]any{"line": line})
 }
 
-// InboxWaiting says "Waiting for you: {line}"
+// InboxWaiting says "Pending: {line}"
 // in the language of msgs.
 //
 // VoiceOver name of the card of a whale that needs something from the user.
@@ -19571,7 +19571,7 @@ func (msgs Messages) BusyTask(name string, title string) string {
 	return Catalog.Format(msgs.locale, "busyTask", map[string]any{"name": name, "title": title})
 }
 
-// BusyTaskAsking says "“{title}” from {name} is waiting for you"
+// BusyTaskAsking says "“{title}” from {name} is pending"
 // in the language the app shows.
 //
 // name is a whale, title a task.
@@ -19579,7 +19579,7 @@ func BusyTaskAsking(name string, title string) string {
 	return Catalog.Say("busyTaskAsking", map[string]any{"name": name, "title": title})
 }
 
-// BusyTaskAsking says "“{title}” from {name} is waiting for you"
+// BusyTaskAsking says "“{title}” from {name} is pending"
 // in the language of msgs.
 //
 // name is a whale, title a task.
@@ -19587,7 +19587,7 @@ func (msgs Messages) BusyTaskAsking(name string, title string) string {
 	return Catalog.Format(msgs.locale, "busyTaskAsking", map[string]any{"name": name, "title": title})
 }
 
-// BusyAsking says "{name} is waiting for you"
+// BusyAsking says "{name} has something pending"
 // in the language the app shows.
 //
 // name is a whale.
@@ -19595,7 +19595,7 @@ func BusyAsking(name string) string {
 	return Catalog.Say("busyAsking", map[string]any{"name": name})
 }
 
-// BusyAsking says "{name} is waiting for you"
+// BusyAsking says "{name} has something pending"
 // in the language of msgs.
 //
 // name is a whale.
@@ -19747,7 +19747,7 @@ func (msgs Messages) NotifySome(count int, name string) string {
 	return Catalog.Format(msgs.locale, "notifySome", map[string]any{"count": count, "name": name})
 }
 
-// NotifyNeedsYou says "{count, plural, one {# thing is waiting for you} other {# things are waiting for you}}"
+// NotifyNeedsYou says "{count, plural, one {# thing pending} other {# things pending}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -19755,7 +19755,7 @@ func NotifyNeedsYou(count int) string {
 	return Catalog.Say("notifyNeedsYou", map[string]any{"count": count})
 }
 
-// NotifyNeedsYou says "{count, plural, one {# thing is waiting for you} other {# things are waiting for you}}"
+// NotifyNeedsYou says "{count, plural, one {# thing pending} other {# things pending}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -21299,7 +21299,7 @@ func (msgs Messages) ReadCleanups() string {
 	return Catalog.Format(msgs.locale, "readCleanups", nil)
 }
 
-// ReadInbox says "what’s waiting for you"
+// ReadInbox says "what’s pending"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -21307,7 +21307,7 @@ func ReadInbox() string {
 	return Catalog.Say("readInbox", nil)
 }
 
-// ReadInbox says "what’s waiting for you"
+// ReadInbox says "what’s pending"
 // in the language of msgs.
 //
 // Goes into readFailed.
