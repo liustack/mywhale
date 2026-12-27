@@ -127,6 +127,31 @@ func TestTheUserIsAskedAboutWhatChangesInTheCalendar(t *testing.T) {
 	}, newSystem)
 }
 
+// Even a new event is only allowed on its card: a shared calendar tells others.
+func TestTheCalendarIsNotChangedFromANotification(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		calendarOn(w)
+		var got string
+		w.Dsh.Play(id, viaCalendar("create_event", `{"title":"午饭","start":"2026-12-29T12:00"}`, &got))
+		w.Say(id, "明天中午约午饭")
+		w.Sleep(2 * time.Minute)
+		a := w.Waits()
+		if n := w.Notifications(); len(n) != 1 || n[0].Offer != engine.OfferNone {
+			t.Errorf("notifications: %+v", n)
+		}
+		for _, do := range []engine.PressKind{engine.PressApprove, engine.PressDeny} {
+			if err := w.Press(ctx, press(a, do)); !errors.Is(err, engine.ErrLookFirst) {
+				t.Errorf("a press of %s gave %v", do, err)
+			}
+		}
+		if n := len(w.Diary.Entries(calendar.Events)); n != 0 {
+			t.Error("something is in the calendar")
+		}
+		w.Must(w.Deny(ctx, a.ID))
+	})
+}
+
 func cardsOpen(w *enginetest.World) int {
 	w.T.Helper()
 	w.Settle()
