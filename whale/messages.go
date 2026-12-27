@@ -573,7 +573,8 @@ func (s *Store) Summaries(ctx context.Context) (map[int64]Summary, error) {
 // Unseen is what came to a whale since the user was last there.
 type Unseen struct {
 	// After is where they left: the last message they have seen, see MarkRead,
-	// or the last thing they said themselves if that came later.
+	// and what they said themselves right after it. What they said further down
+	// does not mean that they saw what is above: it can be said without the chat.
 	After int64
 	// Newest is the last message there is to see, 0 for none. A reply that is
 	// being written is not: it may end when they are gone.
@@ -590,7 +591,9 @@ func (s *Store) Unseen(ctx context.Context, whaleID int64, kinds ...Kind) (out U
 	}
 	err = s.read(ctx, func(tx *sql.Tx) error {
 		if err := tx.QueryRowContext(ctx, `SELECT
-			max(read_id, (SELECT coalesce(max(id), 0) FROM messages WHERE whale_id = whales.id AND card_id = 0 AND kind = 'user')),
+			max(read_id, (SELECT coalesce(max(id), 0) FROM messages WHERE whale_id = whales.id AND card_id = 0 AND kind = 'user'
+				AND NOT EXISTS (SELECT 1 FROM messages AS other WHERE other.whale_id = whales.id AND other.card_id = 0
+					AND other.kind <> 'user' AND other.id > whales.read_id AND other.id < messages.id))),
 			(SELECT coalesce(max(id), 0) FROM messages WHERE whale_id = whales.id AND NOT EXISTS (SELECT 1 FROM messages AS live
 				WHERE live.whale_id = whales.id AND live.card_id = 0 AND live.kind = 'whale' AND live.state = 'streaming' AND live.id <= messages.id))
 			FROM whales WHERE id = ?`, whaleID).Scan(&out.After, &out.Newest); errors.Is(err, sql.ErrNoRows) {
