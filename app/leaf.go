@@ -118,10 +118,10 @@ func (w *Window) column() {
 	right := w.sides[1]
 	none := func() bool { return w.leaf.drawn.Get() == (leaf{}) }
 	covered := func() bool { return !none() && w.leaf.in.Get() > 0.998 }
-	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).AccessHidden(w.workOpen).Children(w.inspector)
+	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).AccessHidden(w.pushed).Children(w.inspector)
 	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(right.width), s.Background(theme.Canvas), s.X(func() float32 {
 		return right.whole((1 - w.leaf.in.Get()) * right.width())
-	})).Hidden(none).AccessHidden(w.workOpen)
+	})).Hidden(none).AccessHidden(w.pushed)
 	el.Children(func() {
 		ui.DynamicOn(w.leaf.drawn.Get, func(l leaf) {
 			switch l.kind {

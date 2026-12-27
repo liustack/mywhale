@@ -417,7 +417,7 @@ func (w *Window) View() {
 		w.bar(left, right)
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
-			AccessHidden(w.workOpen).Children(w.center) // 任务那一页盖着的，读屏不念
+			AccessHidden(w.pushed).Children(w.center) // 推进来的一页盖着的，读屏不念
 		right.draw(w.column)
 		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。网页在画廊上面，画廊里也点得开
 		pushed := func() ui.Element {

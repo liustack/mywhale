@@ -240,3 +240,30 @@ func TestTheWindowShutsTheGallery(t *testing.T) {
 		}
 	}
 }
+
+// 画廊推进来盖住的中栏和右栏，读屏不念，和任务那一页一样。左栏照旧念。
+func TestTheGalleryHidesWhatItCoversFromVoiceOver(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	covered := func() (out []string) {
+		for _, a := range d.AccessAll() {
+			if strings.HasPrefix(a.Name, "跟") && a.Role == ui.RoleTextField || a.Name == "关于这头鲸鱼" {
+				out = append(out, a.Name)
+			}
+		}
+		return out
+	}
+	if len(covered()) < 2 {
+		t.Fatalf("画廊没开的时候就念不到输入框和右栏：%q", covered())
+	}
+	d.press(ui.Cmd, ui.KeyY)
+	if !d.inGallery() {
+		t.Fatal("Cmd+Y 没有打开画廊")
+	}
+	if got := covered(); len(got) > 0 {
+		t.Errorf("画廊开着，读屏还念得到盖住的 %q", got)
+	}
+	if _, ok := d.AccessNamed("新目标"); !ok {
+		t.Error("画廊开着，左栏读屏念不到了")
+	}
+}
