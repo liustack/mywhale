@@ -23,6 +23,7 @@ import (
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/trial"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -625,17 +626,46 @@ func (w *Window) look() {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行、搜索、等你处理、鲸鱼。
+// sidebar 是左栏：红绿灯那一行，新建目标、搜索、等你处理三行，一行小标题，鲸鱼。
+// trial.SearchField 是另一种，搜索框留在三行上面，下面只剩两行。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
-		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Align(s.Center), s.Justify(s.End), s.Shrink(0),
-			kit.Recede()).Children(func() {
-			kit.Hinted(kit.FullToolButton("plus", locales.SidebarNewWhale(), w.begin), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
+		if trial.SearchField {
+			w.searchBox()
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
+			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return w.at.Get() == fresh }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			if !trial.SearchField {
+				kit.Hinted(w.sideRow("magnifyingglass", locales.SidebarSearch, func() bool { return false }, func() { w.jump.open.Set(true) }, nil), locales.SidebarSearch, ui.Cmd, ui.KeyK)
+			}
+			w.tray()
 		})
-		w.searchBox()
-		w.tray()
+		ui.Text(locales.SidebarGoals).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Shrink(0))
 		whales.List(w.Roster, w.at, w.actions())
 	})
+}
+
+// sideRow 是左栏顶上的一行：图标、名字，右端可以有个灰的数。选中时和鲸鱼那几行一样只是灰底。
+func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do func(), tail func()) ui.Element {
+	plain := func() bool { return false } // 选中了也只是灰底，字和图标照旧
+	b := ui.ButtonBase().Label(name).AccessSelected(chosen).OnClick(do).
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Shrink(0), s.Dynamic(func() s.Attr {
+			if chosen() {
+				return s.Background(theme.Parked)
+			}
+			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
+		}))
+	b.Children(func() {
+		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			kit.SideIcon(icon, plain)
+		})
+		ui.Text(name).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
+		if tail != nil {
+			tail()
+		}
+	})
+	return b
 }
 
 // searchBox 看着是搜索框，点开是 Cmd+K 那张面板。
@@ -651,23 +681,11 @@ func (w *Window) searchBox() {
 
 // tray 是「等你处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
 func (w *Window) tray() {
-	chosen := func() bool { return w.at.Get() == inbox }
 	n := ui.NewMemo(w.inbox.Count)
-	plain := func() bool { return false } // 和鲸鱼那几行一样，选中了也只是灰底，字和图标照旧
-	b := ui.ButtonBase().Label(func() string { return locales.SidebarInboxCount(n.Get()) }).AccessSelected(chosen).OnClick(func() { w.Go(inbox) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Margin(0, 0, theme.SM, 0), s.Shrink(0), s.Dynamic(func() s.Attr {
-			if chosen() {
-				return s.Background(theme.Parked)
-			}
-			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
-		}))
-	b.Children(func() {
-		ui.Box().Style(s.Width(theme.FaceRow), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			kit.SideIcon(kit.Inbox, plain)
-		})
-		ui.Text(locales.SidebarInbox).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
+	plain := func() bool { return false }
+	w.sideRow(kit.Inbox, locales.SidebarInbox, func() bool { return w.at.Get() == inbox }, func() { w.Go(inbox) }, func() {
 		ui.Show(func() bool { return n.Get() > 0 }, func() { kit.Tally(func() string { return kit.Count1(n.Get()) }, plain) })
-	})
+	}).Label(func() string { return locales.SidebarInboxCount(n.Get()) })
 }
 
 // center 是对话或「等你处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。

@@ -584,6 +584,10 @@
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
   },
+  "sidebarGoals": "Goals",
+  "@sidebarGoals": {
+    "description": "Small heading in the sidebar over the list of whales."
+  },
   "sidebarArchived": "Archived",
   "@sidebarArchived": {
     "description": "Heading of the group at the bottom of the sidebar with the whales put away, and what the toolbar and search say of such a whale."
@@ -599,7 +603,7 @@
   },
   "sidebarNewWhale": "New Goal",
   "@sidebarNewWhale": {
-    "description": "Tooltip of the plus button in the sidebar."
+    "description": "Row at the top of the sidebar that opens a blank page for a new goal."
   },
   "sidebarSearch": "Search",
   "@sidebarSearch": {

@@ -112,6 +112,7 @@
   "menuInbox": "等你处理",
   "menuNthWhale": "第 {number} 头鲸鱼",
   "sidebarWhales": "鲸鱼",
+  "sidebarGoals": "目标",
   "sidebarArchived": "已归档",
   "sidebarArchivedCount": "已归档，{count, plural, other {# 头}}",
   "sidebarNewWhale": "新建目标",

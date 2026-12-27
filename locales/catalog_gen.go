@@ -1867,6 +1867,22 @@ func (msgs Messages) SidebarWhales() string {
 	return Catalog.Format(msgs.locale, "sidebarWhales", nil)
 }
 
+// SidebarGoals says "Goals"
+// in the language the app shows.
+//
+// Small heading in the sidebar over the list of whales.
+func SidebarGoals() string {
+	return Catalog.Say("sidebarGoals", nil)
+}
+
+// SidebarGoals says "Goals"
+// in the language of msgs.
+//
+// Small heading in the sidebar over the list of whales.
+func (msgs Messages) SidebarGoals() string {
+	return Catalog.Format(msgs.locale, "sidebarGoals", nil)
+}
+
 // SidebarArchived says "Archived"
 // in the language the app shows.
 //
@@ -1904,7 +1920,7 @@ func (msgs Messages) SidebarArchivedCount(count int) string {
 // SidebarNewWhale says "New Goal"
 // in the language the app shows.
 //
-// Tooltip of the plus button in the sidebar.
+// Row at the top of the sidebar that opens a blank page for a new goal.
 func SidebarNewWhale() string {
 	return Catalog.Say("sidebarNewWhale", nil)
 }
@@ -1912,7 +1928,7 @@ func SidebarNewWhale() string {
 // SidebarNewWhale says "New Goal"
 // in the language of msgs.
 //
-// Tooltip of the plus button in the sidebar.
+// Row at the top of the sidebar that opens a blank page for a new goal.
 func (msgs Messages) SidebarNewWhale() string {
 	return Catalog.Format(msgs.locale, "sidebarNewWhale", nil)
 }
