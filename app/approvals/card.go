@@ -103,7 +103,7 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	}
 	if r.Raw != "" {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon(kit.SymRaw, theme.IconNote, theme.Secondary) },
+			kit.Entry(theme.Row, func() { kit.Icon(kit.SymRaw, theme.IconRow, theme.Secondary) },
 				func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() }).Style(kit.Inside)
 		})
 	}
@@ -285,7 +285,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
 		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD, 0, 0), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
 			Children(func() {
-				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon(kit.SymMore, theme.IconNote, theme.Secondary) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon(kit.SymMore, theme.IconRow, theme.Secondary) })
 				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)
 			})
 	})
