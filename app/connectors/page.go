@@ -306,7 +306,7 @@ func (k *Sockets) unasked(id int64) string {
 }
 
 // notes 是开了却还没用上的几句：工具都关着，下次说话才换上。waiting 是另外要等的那几头，
-// 浏览器和操作电脑一头一头开，没有就是 nil。都没有就不占地方。
+// 浏览器一头一头开，没有就是 nil。都没有就不占地方。
 func (k *Sockets) notes(id int64, waiting func() []string) {
 	lines := func() (out []string) {
 		if len(k.in(id, Empty)()) > 0 {

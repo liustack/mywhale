@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -98,18 +99,18 @@ func start(args []string) int {
 	if err != nil {
 		return stop(locales.StartFailed(), err)
 	}
-	var worker func(work folder) engine.Harness
+	var worker func(work folder, hand *computer.Helper) engine.Harness
 	if o.harness == "fake" {
 		pretend, err := pretender()
 		if err != nil {
 			return stop(locales.StartFailed(), err)
 		}
-		worker = func(folder) engine.Harness { return pretend }
+		worker = func(folder, *computer.Helper) engine.Harness { return pretend }
 	} else if worker, err = newDsh(user, pathReady); err != nil {
 		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
-		data: o.data, shared: o.shared, harness: worker, secrets: o.data.keychain(home),
+		data: o.data, shared: o.shared, harness: worker, operator: operator(), secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
 		launch: &update.Launch{}, now: time.Now, finder: installedFinder(),

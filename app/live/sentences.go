@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/approval"
+	helper "github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/memory"
@@ -81,6 +82,12 @@ func sentence(n engine.Notice) string {
 		return locales.NoticeWatchLoop(n.Title)
 	case engine.NoticeFolderGone:
 		return locales.NoticeFolderGone(n.Detail)
+	case engine.NoticeNoPermission:
+		return locales.NoticeNoPermission(kit.List(lacking(n.Needs)...))
+	case engine.NoticeAppLeftOut:
+		return locales.NoticeAppLeftOut(n.Detail)
+	case engine.NoticeOffLimits:
+		return locales.NoticeOffLimits(n.Detail)
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()
@@ -94,6 +101,16 @@ func sentence(n engine.Notice) string {
 	}
 	return locales.NoticeUnknown(string(n.Kind))
 }
+
+// lacking 是系统还没允许的那几样，叫法和「操作电脑」那一页上的一样。
+func lacking(all []helper.Permission) (out []string) {
+	for _, p := range all {
+		out = append(out, say(rights, p, locales.ProblemUnknown))
+	}
+	return out
+}
+
+var rights = map[helper.Permission]func() string{helper.Accessibility: locales.ComputerControl, helper.ScreenRecording: locales.ComputerScreen}
 
 // settled 是鲸鱼给自己写了什么：叫什么，目标是什么。没动的空着。
 func settled(m engine.Matter) (out whales.Matter) {
@@ -363,6 +380,9 @@ func (l *Live) asking(a engine.Ask) string {
 	}
 	if !a.Loss.None() && a.Text != "" {
 		return locales.JoinColon(l.lay(a, false).Title, a.Text)
+	}
+	if a.App != "" {
+		return locales.ComputerAsk(a.App)
 	}
 	if a.Text != "" || a.Kind != approval.KindApproval {
 		return a.Text

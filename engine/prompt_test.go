@@ -195,3 +195,7 @@ func TestLongListOfChangesIsCut(t *testing.T) {
 		t.Errorf("want the newest 20 and a count of the rest:\n%s", got)
 	}
 }
+
+func TestOffLimitsIsPinned(t *testing.T) {
+	pinned(t, "off_limits.txt", engine.OffLimitsText("1Password 7"))
+}

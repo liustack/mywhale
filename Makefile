@@ -1,4 +1,4 @@
-.PHONY: docs check-docs check-drafts helpers test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts helpers computer test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
 
 # Lists the docs with what each is for and when to read it.
 docs:
@@ -15,6 +15,12 @@ check-drafts:
 # it is not packed. Run it again after a change of them.
 helpers:
 	CGO_ENABLED=0 go build -trimpath -o build/helpers/mywhale ./cmd/whalekit
+
+# "MyWhale Computer Use.app" (cmd/computer), next to the command above. Needs the
+# dsh it is made for, and a minute or two the first time.
+computer:
+	cmd/computer/build.sh build/helpers
+	cmd/computer/sign.sh "build/helpers/MyWhale Computer Use.app"
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:

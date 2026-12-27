@@ -552,11 +552,27 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 
 ## 操作电脑
 
-dsh 自带的能力，默认关，按鲸鱼开，要 macOS 14 以上（`engine/computer.go`）。
+默认关，打开一次所有鲸鱼都能用，可以单独关掉某一头，要 macOS 14 以上（`engine/computer.go`）。鲸鱼靠自己写的代码操作，执行的是 dsh 自带的 `cua_run_code`。
 
-- 动手的是 `DSH Computer Use.app`，辅助功能和屏幕录制权限要给它。应用查不到给没给，没给时失败只说给鲸鱼。
-- 头一次动某个应用前 dsh 会问（走提问卡片，一直等）。答应后在那个应用里的单步不再问。
-- 鲸鱼靠自己写的代码操作。
+**动手的是我们自己签名的小程序 `MyWhale Computer Use.app`**，系统的授权给它，不给 MyWhale，所以鲸鱼的命令行拿不到这两样权限。
+
+```mermaid
+flowchart LR
+  page["app/computer 那一页"] --> engine
+  engine -->|问权限、去申请、查应用| helper["MyWhale Computer Use"]
+  dsh -->|"按 helperPath 起它，点击、打字、看屏幕"| helper
+  helper --> mac["macOS 的授权"]
+```
+
+- **源码不在仓里。** `cmd/computer/build.sh` 从装好的 dsh 里取 Swift 源码（MIT），版本和校验值都对上才编，再打 `mywhale.patch`：改名字和标识，真的向系统申请，分清全给了、只给了几个应用、没给。
+- **放在应用包外面。** 每次打开应用时 `computer.Install` 核对签名，和应用里带的不一样就换上，放在数据目录的 `computer/`。放在应用包里的话系统会把授权算给 MyWhale，更新换包还会挪动正在跑的它。
+- **交给 dsh。** 补丁里 `cua-macos` 那行写明 `helperPath`（`dsh/config.go`）。小程序记着它是给哪一版 dsh 编的，对不上时 `Start` 返回 `ErrOtherOperator`，引擎把操作电脑收起来，别的照常，界面写「暂时用不了」。小程序不在也一样。两种情况都不换回 dsh 自带的那个。
+- **每种授权有几种样子：** 还没问、没给、只给了几个应用、全给了、查不到。只有那一页开着，或者那张去允许的卡片还在时才定时问系统（缺东西时 2 秒一次，齐了 10 秒一次），每次都另起一个进程，因为录屏权限只有新起的进程看得到。录屏刚给上时让 dsh 手上的那个小程序重开（`Renew`），不用重开 MyWhale。
+- **每个系统版本怎么点**只写在 `app/computer/ways.go`。系统改了那一页，在那里加一行。
+- **头一次动某个应用前 dsh 会问**，卡片一直等。可以只答应这一次，也可以以后都不问。答应后在那个应用里的单步不再问。dsh 自己另有一条介绍这项功能的提示，在 `dsh` 包里直接收掉。
+- **谁也不许动的应用**（钥匙串、密码应用、系统设置、终端、MyWhale 自己）在 `computer/apps.go`。dsh 的提问里只有应用的名字，没有标识，所以先让小程序按名字查出标识，同名的里面有一个在名单上就替用户回答不行，对话里写一句，也告诉鲸鱼不是用户拒绝的。查不出来就照常问用户。
+- **做到一半被系统挡住。** 用户只给了几个应用时，从小程序的报错里认出是哪个应用，写进对话，鲸鱼可以接着做别的。授权被收回时停下这一回合或这件支线，写明缺哪一样。
+- 一头动电脑时别的鲸鱼不排队，也没有「正在操作」的提示，还没做。
 
 ## 文件的画面
 
@@ -710,6 +726,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
+| 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |

@@ -1,0 +1,166 @@
+--- CuaNative/AXAccess.swift
++++ CuaNative/AXAccess.swift
+@@ -609,5 +609,5 @@ final class AXAccess {
+         }) {
+             // Capture without Accessibility permission retains its CG/SCK checks.
+-            guard forClick || AXIsProcessTrusted() else { return nil }
++            guard forClick || AccessibilityScope.allows(identity.pid) else { return nil }
+             trace?.mark("ax-geometry.begin")
+             element = try windowElement(windowID, owner: identity, budget: &budget, requireComplete: forClick)
+--- CuaNative/AXWorker.swift
++++ CuaNative/AXWorker.swift
+@@ -89,4 +89,6 @@ actor AXWorker {
+     private let namespace = UUID().uuidString
+     private var generation: UInt64 = 0
++    /// Operations that send mouse or keyboard events, which macOS allows apart from accessibility actions.
++    private static let inputMethods: Set = ["click", "drag", "mouseMove", "pressKey", "scroll", "sendKeyEvent", "toggleMouse", "typeText"]
+     private var targets: [String: ApplicationTarget] = [:]
+     private var snapshots: [SnapshotScope: NativeSnapshot] = [:]
+@@ -420,5 +422,5 @@ actor AXWorker {
+             discardSnapshot(scope)
+         }
+-        if method != "screenshot" { try NativePlatform.requireAccessibility() }
++        if method != "screenshot" { try NativePlatform.requireAccessibility(identity.pid, input: Self.inputMethods.contains(method)) }
+         switch method {
+         case "setValue", "performAction", "invoke", "click", "mouseMove", "scroll", "drag":
+@@ -588,5 +590,5 @@ actor AXWorker {
+         _ = try validateIdentity(handle)
+         try NativePlatform.requireUnlocked(observeSession())
+-        try NativePlatform.requireAccessibility()
++        try NativePlatform.requireAccessibility(identity.pid)
+         if let window { _ = try NativePlatform.ownedWindow(identity.pid, window) }
+         try cancellation.check()
+--- CuaNative/Main.swift
++++ CuaNative/Main.swift
+@@ -19,5 +19,5 @@ import Dispatch
+                 } catch {
+                     do { try options.recordStartupFailure(error) }
+-                    catch { fputs("dsh-cua-native: could not record startup failure: \(error)\n", stderr) }
++                    catch { fputs("mywhale-computer: could not record startup failure: \(error)\n", stderr) }
+                     fail(error)
+                 }
+@@ -45,5 +45,5 @@ import Dispatch
+             if let data = try? JSONEncoder().encode(failure) { try? FileHandle.standardOutput.write(contentsOf: data + Data([10])) }
+         }
+-        if let data = "dsh-cua-native: \(diagnostic)\n".data(using: .utf8) { try? FileHandle.standardError.write(contentsOf: data) }
++        if let data = "mywhale-computer: \(diagnostic)\n".data(using: .utf8) { try? FileHandle.standardError.write(contentsOf: data) }
+         exit(1)
+     }
+--- CuaNative/NativePlatform.swift
++++ CuaNative/NativePlatform.swift
+@@ -174,6 +174,16 @@ enum NativePlatform {
+         }
+     }
+-    static func requireAccessibility() throws {
+-        guard AXIsProcessTrusted() else { throw NativeFailure(code: "PERMISSION_DENIED", message: "Accessibility permission is required for the responsible host/helper") }
++    static func requireAccessibility(_ pid: Int32? = nil, input: Bool = false) throws {
++        let scope = AccessibilityScope.current()
++        guard scope != .none else { throw NativeFailure(code: "PERMISSION_DENIED", message: "Accessibility permission is required for the responsible host/helper") }
++        guard scope == .some, let pid else { return }
++        guard AccessibilityScope.allows(pid) else {
++            let app = NSRunningApplication(processIdentifier: pid)
++            // MyWhale reads this sentence, see package computer.
++            throw NativeFailure(code: "PERMISSION_DENIED", message: "macOS allows control of some applications only. Not allowed: \(app?.localizedName ?? "") [\(app?.bundleIdentifier ?? "")].")
++        }
++        guard !input || CGPreflightPostEventAccess() else {
++            throw NativeFailure(code: "PERMISSION_DENIED", message: "macOS allows control of some applications only, and then no mouse or keyboard input. Use accessibility actions instead.")
++        }
+     }
+     static func requireScreenRecording() throws {
+--- CuaNative/Permissions.swift
++++ CuaNative/Permissions.swift
+@@ -5,11 +5,44 @@ import Darwin
+ import Foundation
+ 
++/// Which applications the user lets this one control. Since macOS 27.3 it can be some of them only, and
++/// AXIsProcessTrusted() is true from the first one on.
++enum AccessibilityScope: String {
++    case all, some, none
++
++    static func current() -> Self {
++        guard AXIsProcessTrusted() else { return .none }
++        if #available(macOS 27.3, *) { return trusted(kAXTrustedCheckTargetAllApplications) ? .all : .some }
++        return .all
++    }
++
++    @available(macOS 27.3, *)
++    static func trusted(_ target: CFString) -> Bool {
++        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionTargetBundleIdentifier: target] as CFDictionary)
++    }
++
++    /// Whether accessibility calls to this process get through.
++    static func allows(_ pid: Int32) -> Bool {
++        guard current() == .some, #available(macOS 27.3, *) else { return AXIsProcessTrusted() }
++        guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return true }
++        return trusted(id as CFString)
++    }
++
++    /// Asks the system, which puts this application among the recent requests in System Settings.
++    static func request() {
++        var options: [CFString: Any] = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true]
++        if #available(macOS 27.3, *) { options[kAXTrustedCheckOptionTargetBundleIdentifier] = kAXTrustedCheckTargetAllApplications }
++        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
++    }
++}
++
+ @MainActor struct SystemPermissionActions {
+-    var accessibility: @MainActor () -> Bool
++    var scope: @MainActor () -> AccessibilityScope
+     var screenRecording: @MainActor () -> Bool
++    var ask: @MainActor (String) -> Void
+     var open: (URL) -> Bool
+ 
+     static func system() -> Self {
+-        Self(accessibility: { AXIsProcessTrusted() }, screenRecording: { CGPreflightScreenCaptureAccess() },
++        Self(scope: { .current() }, screenRecording: { CGPreflightScreenCaptureAccess() },
++             ask: { if $0 == "accessibility" { AccessibilityScope.request() } else { _ = CGRequestScreenCaptureAccess() } },
+              open: { NSWorkspace.shared.open($0) })
+     }
+@@ -36,7 +69,8 @@ import Foundation
+ 
+     func status() -> JSONValue {
++        let scope = actions.scope()
+         var result: [String: JSONValue] = [
+             "platform": .string("darwin"),
+-            "accessibility": .bool(actions.accessibility()),
++            "accessibility": .bool(scope != .none), "accessibilityScope": .string(scope.rawValue),
+             "screenRecording": .bool(actions.screenRecording()),
+             "helper": Self.process(getpid()),
+@@ -53,5 +87,5 @@ import Foundation
+         let observe: @MainActor () -> Bool
+         switch permission {
+-        case "accessibility": observe = actions.accessibility
++        case "accessibility": observe = { [actions] in actions.scope() == .all }
+         case "screenRecording": observe = actions.screenRecording
+         default: throw RequestParameters.invalid("permission must be accessibility or screenRecording")
+@@ -59,4 +93,5 @@ import Foundation
+         var guideFailure: NativeFailure?
+         if !observe() {
++            actions.ask(permission)
+             do throws(NativeFailure) {
+                 guard let path = launchApplication?["path"].string, let identifier = launchApplication?["bundleId"].string else {
+--- CuaNative/SharedHelperRuntime.swift
++++ CuaNative/SharedHelperRuntime.swift
+@@ -295,5 +295,5 @@ final class SharedSocket: @unchecked Sendable {
+               executable.resolvingSymlinksInPath() == URL(fileURLWithPath: processPath).resolvingSymlinksInPath() else {
+             throw NativeFailure(code: "NATIVE_APPLICATION_REQUIRED",
+-                                message: "Computer Use requires its signed application bundle; set helperPath to DSH Computer Use.app/Contents/MacOS/dsh-cua-native")
++                                message: "Computer Use requires its signed application bundle; set helperPath to its executable")
+         }
+         let applicationURL = try StandaloneApplication.prepare(bundle.bundleURL, runtimeKey: options.runtimeKey, deadline: deadline)
+--- CuaNative/StandaloneApplication.swift
++++ CuaNative/StandaloneApplication.swift
+@@ -21,5 +21,5 @@ enum StandaloneApplication {
+                                                   appropriateFor: nil, create: true)
+         return try install(source, runtimeKey: runtimeKey,
+-                           root: support.appendingPathComponent("DeepSeek Harness/Computer Use"), deadline: deadline)
++                           root: support.appendingPathComponent("mywhale/computer"), deadline: deadline)
+     }
+ 
+@@ -73,5 +73,5 @@ enum StandaloneApplication {
+             throw NativeFailure(code: "NATIVE_APPLICATION_REQUIRED", message: "Computer Use application resolves inside another .app: \(application.path)")
+         }
+-        let executable = application.appendingPathComponent("Contents/MacOS/dsh-cua-native")
++        let executable = application.appendingPathComponent("Contents/MacOS/mywhale-computer")
+         let bytes = try Data(contentsOf: executable, options: .mappedIfSafe)
+         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()

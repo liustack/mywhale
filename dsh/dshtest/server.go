@@ -82,10 +82,13 @@ type Prompt struct {
 	Files   int
 }
 
+// Version is the dsh that is played.
+const Version = "0.3.0-rc.5"
+
 // New returns a server that answers every prompt with "好".
 func New(t testing.TB) *Server {
 	s := &Server{
-		t: t, version: "0.3.0-rc.5",
+		t: t, version: Version,
 		sessions: map[string]*session{}, broken: map[string]string{}, cut: map[[2]string]bool{}, skills: map[string][]string{}, drop: map[string]bool{},
 		onPrompt: func(t *Turn) { t.Say("好") },
 	}
@@ -124,6 +127,7 @@ func (s *Server) Config(whales ...dsh.Whale) dsh.Config {
 		DataDir: filepath.Join(dir, "dsh"), RulesDir: filepath.Join(dir, "rules"),
 		CredentialsFile: filepath.Join(dir, ".credentials.yaml"), Model: "deepseek-flash",
 		Whales: whales, Launcher: s,
+		Helper: &dsh.Helper{Path: filepath.Join(dir, "Helper.app", "Contents", "MacOS", "helper"), Harness: Version},
 	}
 }
 

@@ -19,8 +19,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
+	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -137,7 +139,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Look: p.looks.look, Clock: p.clock,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: enginetest.NewOperator(),
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -370,19 +372,29 @@ func TestRealBrowser(t *testing.T) {
 	}
 }
 
-// Nothing on the screen is touched: it only shows that a whale that may control
-// the computer still runs.
+// Nothing on the screen is touched: it only shows that dsh takes our helper, and
+// that a whale that may control the computer still runs. Needs "make computer".
 func TestRealComputerIsOffered(t *testing.T) {
-	p := realPod(t, 3*time.Minute)
+	h, err := computer.Open(filepath.Join("..", "..", "build", "helpers", computer.Bundle))
+	if err != nil {
+		t.Skipf("no helper: %v", err)
+	}
+	path, err := filepath.Abs(h.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, root := login(t)
+	cfg.Helper = &dsh.Helper{Path: path, Harness: h.Harness()}
+	p := newPod(t, 3*time.Minute, harness.New(cfg), root)
 	id := p.whale("小蓝")
-	if u, err := p.Computer(p.ctx, id); err != nil || !u.Supported {
+	if u, err := p.Computer(p.ctx); err != nil || !u.Supported {
 		t.Skipf("not on this computer: %+v, %v", u, err)
 	}
-	p.must(p.SetComputer(p.ctx, id, true))
+	p.must(p.SetComputer(p.ctx, true))
 	p.until("dsh is set up with it", func() bool {
-		u, err := p.Computer(p.ctx, id)
+		u, err := p.Computer(p.ctx)
 		p.must(err)
-		return u.On && !u.Pending
+		return u.On && u.Usable && !u.Pending
 	})
 	if _, got := p.answer(p.say(id, "不要用任何工具，也不要碰电脑上的东西。只回好。")); got == "" {
 		t.Error("no answer")

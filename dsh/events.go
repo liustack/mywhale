@@ -238,6 +238,9 @@ type Question struct {
 	Text        string   `json:"question"`
 	Options     []Option `json:"options"`
 	MultiSelect bool     `json:"multiSelect"`
+	// App is set when it is dsh that asks, whether the whale may operate the
+	// application of that name. dsh tells no more of it than the name.
+	App string `json:"-"`
 }
 
 // Option is one choice of a Question.

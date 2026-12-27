@@ -155,7 +155,7 @@ func TestACommandThatEndsDoesNotLetDSHRestartUnderTheTurnItWakes(t *testing.T) {
 		var end func()
 		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") }, func(t *enginetest.Turn) { t.Say("编好了") })
 		w.Say(id, "编译")
-		w.Must(w.SetComputer(ctx, id, true))
+		w.Must(w.SetComputer(ctx, true))
 		before := len(w.Dsh.Starts())
 		end()
 		w.Sleep(time.Minute)

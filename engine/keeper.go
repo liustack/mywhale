@@ -419,6 +419,11 @@ func (k *keeper) start() {
 	if err != nil && shuttingNow {
 		return
 	}
+	if errors.Is(err, ErrOtherOperator) {
+		k.e.leaveOperator(err)
+		k.post(k.start)
+		return
+	}
 	if err != nil {
 		var known *StartError
 		if errors.As(err, &known) {
@@ -496,6 +501,7 @@ func (k *keeper) retry() {
 	k.noRetry()
 	k.noRetry = func() {}
 	k.problem, k.tries, k.force = "", 0, true
+	k.e.desk.refit() // the user may have changed dsh
 	switch {
 	case k.busy:
 	case k.running == nil:
@@ -552,10 +558,11 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 	if err != nil {
 		return Setup{}, err
 	}
-	computers, err := e.computers(ctx)
+	operates, err := e.operates(ctx)
 	if err != nil {
 		return Setup{}, err
 	}
+	usable := e.canOperate()
 	var s Setup
 	for _, w := range all {
 		dir := e.whaleDir(w.ID)
@@ -572,7 +579,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, KitURL: tools.KitURL(e.toolsURL), ToolsToken: e.token(w.ID),
 			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
-			SkillDir: e.skillDir(w.ID), Computer: slices.Contains(computers, w.ID),
+			SkillDir: e.skillDir(w.ID), Computer: usable && operates(w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {
 			return Setup{}, err
@@ -609,6 +616,25 @@ func (k *keeper) presets(whaleID int64) (wanted, running Preset) {
 		running = find(*k.running)
 	}
 	return find(k.wanted), running
+}
+
+// computerDiffers says whether other whales control the computer than should.
+func (k *keeper) computerDiffers() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var running Setup
+	if k.running != nil {
+		running = *k.running
+	}
+	who := func(s Setup) (ids []int64) {
+		for _, p := range s.Presets {
+			if p.Computer {
+				ids = append(ids, p.whale)
+			}
+		}
+		return ids
+	}
+	return !slices.Equal(who(k.wanted), who(running))
 }
 
 // toolsOf gives the tools a whale is to have of a connector.

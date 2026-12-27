@@ -38,6 +38,8 @@ type World struct {
 	Servers *Servers
 	// Pages stands for the window web pages are opened in.
 	Pages *Pages
+	// Operator stands for the program that controls the computer.
+	Operator *Operator
 
 	disk   *Disk
 	config func(*engine.Config)
@@ -127,7 +129,7 @@ func (w *World) Awake() bool {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Pages: &Pages{}, clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Pages: &Pages{}, Operator: NewOperator(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -156,7 +158,7 @@ func (w *World) boot(file string) {
 	w.Dsh = NewHarness(w.T, w.disk, func() http.Handler { return tools })
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
-		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash, Look: w.Pages.look,
+		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash, Look: w.Pages.look, Operator: w.Operator,
 		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Chrome: filepath.Join(w.Dir, "bin", "chrome"),
 		Log: func(err error) {
 			w.mu.Lock()

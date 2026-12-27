@@ -2258,21 +2258,146 @@
   "@browserToolRequest": {
     "description": "Name of a tool."
   },
-  "computerAccessibility": "Accessibility",
-  "@computerAccessibility": {
-    "description": "Name of a permission in System Settings. Must be Apple’s own word."
+  "computerSwitch": "Let whales use this Mac",
+  "@computerSwitch": {
+    "description": "Switch at the top of the page. It is for all whales."
   },
-  "computerAccessibilityWhy": "For clicking and typing",
-  "@computerAccessibilityWhy": {
-    "description": "Below it."
+  "computerSwitchMore": "All whales can, and any you make later.",
+  "@computerSwitchMore": {
+    "description": "Below that switch."
   },
-  "computerScreen": "Screen & System Audio Recording",
+  "computerUnusable": "Not available for now",
+  "@computerUnusable": {
+    "description": "At the top of the page, and in a whale’s connectors."
+  },
+  "computerUnusableMore": "The part of MyWhale that does this is missing or doesn’t fit this version. Update MyWhale and look again. Everything else works.",
+  "@computerUnusableMore": {
+    "description": "Below that line."
+  },
+  "computerControl": "Click and Type",
+  "@computerControl": {
+    "description": "Heading of a line on the page. Below it is what the permission is for."
+  },
+  "computerControlWhy": "It needs this to do things in your apps.",
+  "@computerControlWhy": {
+    "description": "Below that line."
+  },
+  "computerScreen": "See the Screen",
   "@computerScreen": {
-    "description": "Name of a permission in System Settings. Must be Apple’s own words."
+    "description": "Heading of a line on the page."
   },
-  "computerScreenWhy": "For seeing the screen",
+  "computerScreenWhy": "It needs this to see what is where.",
   "@computerScreenWhy": {
-    "description": "Below it."
+    "description": "Below that line."
+  },
+  "computerSome": "You allowed some apps only. It can’t use any other app, or the mouse and keyboard.",
+  "@computerSome": {
+    "description": "Below “Click and Type”, when the user picked apps in System Settings."
+  },
+  "computerUnknown": "MyWhale can’t tell right now whether you’ve allowed this.",
+  "@computerUnknown": {
+    "description": "Below either line, when macOS gave no answer."
+  },
+  "computerLooking": "Checking",
+  "@computerLooking": {
+    "description": "At the end of either line, before the first answer."
+  },
+  "computerAllow": "Allow…",
+  "@computerAllow": {
+    "description": "Button. It opens System Settings."
+  },
+  "computerAllowNamed": "Allow: {permission}",
+  "@computerAllowNamed": {
+    "description": "VoiceOver name of that button.",
+    "placeholders": {
+      "permission": {
+        "type": "String"
+      }
+    }
+  },
+  "computerAllowed": "Ready",
+  "@computerAllowed": {
+    "description": "At the end of a line, in place of the button, once the user has allowed it."
+  },
+  "computerRed": "macOS will warn you in red that this gives control of the whole Mac. That’s true, and the whale needs it. What holds it back is MyWhale: it asks you before each new app.",
+  "@computerRed": {
+    "description": "Below the two lines, on macOS 27.3 and later, before the user goes to System Settings."
+  },
+  "computerGuideOverride": "Click +, pick {app} under Recently Requested, choose Override System Protections, and confirm each line. Not listed? Drag it in from here.",
+  "@computerGuideOverride": {
+    "description": "On a card next to System Settings, on macOS 27.3 and later. The names must be Apple’s own.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerGuideSwitch": "Turn on the switch next to {app}. Not listed? Drag it in from here.",
+  "@computerGuideSwitch": {
+    "description": "On a card next to System Settings.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerGuideBack": "Back to MyWhale",
+  "@computerGuideBack": {
+    "description": "Button on that card."
+  },
+  "computerGuideMoved": "{app} isn’t where it was. Quit MyWhale and open it again.",
+  "@computerGuideMoved": {
+    "description": "Error, in place of that card.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerGuideShut": "System Settings didn’t open. Open it yourself and look under Privacy & Security.",
+  "@computerGuideShut": {
+    "description": "Error."
+  },
+  "computerNever": "Passwords, System Settings and Terminal are off limits",
+  "@computerNever": {
+    "description": "Something to know before turning it on."
+  },
+  "computerNeverMore": "No whale gets into Keychain Access, password managers, System Settings, Terminal or MyWhale itself. It won’t even ask.",
+  "@computerNeverMore": {
+    "description": "Below that line."
+  },
+  "computerNotAllowed": "Not allowed in System Settings yet",
+  "@computerNotAllowed": {
+    "description": "In a whale’s connectors, when a permission is missing."
+  },
+  "computerAsk": "Let it use {app}?",
+  "@computerAsk": {
+    "description": "Question in the chat, before a whale uses an app for the first time.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerOnce": "Yes, but ask again later",
+  "@computerOnce": {
+    "description": "Answer to that question."
+  },
+  "computerOnceMore": "For now, it can do anything in there.",
+  "@computerOnceMore": {
+    "description": "Below that answer."
+  },
+  "computerAlways": "Yes, and don’t ask again",
+  "@computerAlways": {
+    "description": "Answer to that question."
+  },
+  "computerAlwaysMore": "It can do anything in there from now on.",
+  "@computerAlwaysMore": {
+    "description": "Below that answer."
+  },
+  "computerDeny": "No",
+  "@computerDeny": {
+    "description": "Answer to that question."
   },
   "computerTooOld": "The macOS on this Mac is too old for this",
   "@computerTooOld": {
@@ -2291,7 +2416,7 @@
   "@computerAnything": {
     "description": "Something to know before turning it on."
   },
-  "computerAnythingMore": "It can delete, send and order there without asking again. Don’t allow apps like your passwords or your bank.",
+  "computerAnythingMore": "It can delete, send and order there without asking again. Don’t allow apps like your bank.",
   "@computerAnythingMore": {
     "description": "Below that line."
   },
@@ -2311,39 +2436,9 @@
   "@computerSeesMore": {
     "description": "Below that line."
   },
-  "computerRights": "Permissions in System Settings",
+  "computerRights": "Allow in System Settings",
   "@computerRights": {
     "description": "Heading."
-  },
-  "computerRightsDetail": "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in the chat.",
-  "@computerRightsDetail": {
-    "description": "Below that heading."
-  },
-  "computerHelper": "Allow “{app}”, not MyWhale",
-  "@computerHelper": {
-    "description": "First line. app is the name of another program.",
-    "placeholders": {
-      "app": {
-        "type": "String"
-      }
-    }
-  },
-  "computerHelperMore": "That’s its name in System Settings.",
-  "@computerHelperMore": {
-    "description": "Below that line."
-  },
-  "computerOpen": "Open",
-  "@computerOpen": {
-    "description": "Button that opens the right page of System Settings."
-  },
-  "computerOpenNamed": "Open {permission}",
-  "@computerOpenNamed": {
-    "description": "VoiceOver name of that button.",
-    "placeholders": {
-      "permission": {
-        "type": "String"
-      }
-    }
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
@@ -7007,6 +7102,33 @@
       }
     }
   },
+  "noticeNoPermission": "macOS doesn’t allow this yet: {what}. The whale stopped. Allow it under Computer Use, then ask it to go on.",
+  "@noticeNoPermission": {
+    "description": "Line in a chat. what is one or two of the headings “Click and Type” and “See the Screen”.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeAppLeftOut": "It couldn’t use {app}: that isn’t one of the apps you picked. Add it in System Settings, under Privacy & Security, System & App Protection Override.",
+  "@noticeAppLeftOut": {
+    "description": "Line in a chat. The names must be Apple’s own.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOffLimits": "It was kept out of {app}. No whale gets into passwords, System Settings or Terminal.",
+  "@noticeOffLimits": {
+    "description": "Line in a chat.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "noticeTooLong": "This answer hit the length limit and stops here",
   "@noticeTooLong": {
     "description": "Below an answer. A button lets it go on."
@@ -7469,6 +7591,10 @@
   "errorOldSystem": "Computer use needs macOS 14 or later.",
   "@errorOldSystem": {
     "description": "Turning computer use on."
+  },
+  "errorNoOperator": "Computer use isn’t available for now.",
+  "@errorNoOperator": {
+    "description": "Error."
   },
   "errorSkillContent": "Something in the form isn’t right, or it’s too long.",
   "@errorSkillContent": {

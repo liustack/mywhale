@@ -359,6 +359,13 @@ func (s *session) handle(e dsh.Event) {
 		s.asks(e.ID)
 		q := engine.QuestionAsked{AskID: e.ID, CallID: e.CallID}
 		for _, one := range e.Questions {
+			if one.App != "" {
+				s.r.mu.Lock()
+				s.r.apps[e.ID] = true
+				s.r.mu.Unlock()
+				q.Questions = append(q.Questions, engine.Question{ID: one.ID, App: one.App, Choices: choicesOf(one)})
+				continue
+			}
 			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text, Multi: one.MultiSelect}
 			for _, o := range one.Options {
 				out.Choices = append(out.Choices, engine.Choice{Label: o.Label, Detail: o.Description})

@@ -53,6 +53,38 @@ func TestFindTheCommandsForWhales(t *testing.T) {
 	want("", source, "repo/build/helpers")
 }
 
+func TestFindTheProgramThatControlsTheComputer(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, source := filepath.Join(root, "MyWhale.app/Contents/MacOS/mywhale"), filepath.Join(root, "repo/cmd/mywhale/helpers.go")
+	put := func(dir string) string {
+		t.Helper()
+		at := filepath.Join(root, dir)
+		if err := os.MkdirAll(at, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	put("MyWhale.app/Contents/MacOS")
+	if err := os.WriteFile(exe, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := func(source, app string) {
+		t.Helper()
+		if got := operatorFor(exe, source); got != app {
+			t.Errorf("找到 %q，应当是 %q", got, app)
+		}
+	}
+	want(source, "")
+	built := put("repo/build/helpers/MyWhale Computer Use.app")
+	want(source, built)
+	want("github.com/liustack/mywhale/cmd/mywhale/helpers.go", "") // 发布的版本不看仓库
+	bundled := put("MyWhale.app/Contents/Helpers/MyWhale Computer Use.app")
+	want(source, bundled)
+}
+
 func TestDshIsToldWhereWhalesWork(t *testing.T) {
 	if got := first("/a/Helpers", "/usr/bin:/bin"); got != "/a/Helpers:/usr/bin:/bin" {
 		t.Errorf("PATH 成了 %s", got)

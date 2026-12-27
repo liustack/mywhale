@@ -243,7 +243,8 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeOverruled(), deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
-	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone:
+	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
+		engine.NoticeNoPermission, engine.NoticeAppLeftOut:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
@@ -302,6 +303,7 @@ var said = []struct {
 	{engine.ErrOneAnswer, locales.ErrorOneAnswer},
 	{engine.ErrTaskGoesOn, locales.ErrorTaskGoesOn},
 	{engine.ErrOldSystem, locales.ErrorOldSystem},
+	{engine.ErrNoOperator, locales.ErrorNoOperator},
 	{skill.ErrContent, locales.ErrorSkillContent},
 	{skill.ErrNameTaken, locales.ErrorSkillName},
 	{skill.ErrSource, locales.ErrorSkillSource},

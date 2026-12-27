@@ -154,6 +154,18 @@ func TestAnswerCanBeTakenBack(t *testing.T) {
 	}
 }
 
+// 只能从里面选的，没有自己写的那一格。
+func TestClosedQuestionTakesOnlyItsChoices(t *testing.T) {
+	q := ask()
+	for _, closed := range []bool{false, true} {
+		q.Closed = closed
+		tt := show(t, func() { approvals.QuestionCard(q, approvals.NewReplies(&answers{}, func(fn func()) { fn() }), false) })
+		if own := slices.ContainsFunc(tt.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleTextField }); own == closed || !tt.HasText("乙") {
+			t.Errorf("只能从里面选是 %v，能自己写是 %v", closed, own)
+		}
+	}
+}
+
 func several() approvals.Question {
 	return approvals.Question{ID: 4, Ask: "要哪几个？", Multi: true, Options: []approvals.Option{{Title: "甲"}, {Title: "乙"}, {Title: "丙"}}}
 }

@@ -1,11 +1,13 @@
 package fake_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
@@ -87,14 +89,18 @@ func TestConnectorsShowEveryState(t *testing.T) {
 	if b := sv.Connectors.Browser(fake.Tokyo); !b.On || !b.NoChrome || b.State != connectors.Held {
 		t.Errorf("没装 Chrome 是 %+v", b)
 	}
-	if err := sv.Computer.Set(fake.Tokyo, true); err != nil {
+	if err := sv.Computer.Set(true); err != nil {
 		t.Fatal(err)
 	}
-	if u := sv.Computer.Computer(fake.Tokyo); !u.On || !u.Pending {
+	if u := sv.Computer.Computer(); !u.On || !u.Pending {
 		t.Errorf("刚打开是 %+v", u)
 	}
 	steps(w, 100)
-	if u := sv.Computer.Computer(fake.Tokyo); u.Pending {
+	if err := errors.Join(sv.Computer.LetWhale(fake.Tokyo, false), sv.Computer.Allow(computer.Control, "")); err != nil {
+		t.Fatal(err)
+	}
+	steps(w, 100)
+	if u := sv.Computer.Computer(); u.Pending || u.Has(fake.Tokyo) || !u.Has(fake.Main) || u.Control != computer.All || u.Screen != computer.None {
 		t.Errorf("过一会儿是 %+v", u)
 	}
 }

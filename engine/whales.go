@@ -200,7 +200,7 @@ type Whale struct {
 	// Folders are those the user added for it. Its long tasks may change them
 	// without asking, see Engine.Folders.
 	Folders  []string
-	Computer bool   // it may control the computer, see Engine.Computer
+	Computer bool   // the user lets it control the computer, see Engine.Computer
 	Dir      string // its own
 	Status   Status
 	// LastText is the newest thing that was said in the chat, on one line. When
@@ -230,7 +230,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
-	computers, err := e.computers(ctx)
+	operates, err := e.operates(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	for i, w := range all {
 		out[i] = e.viewWhale(w)
 		out[i].StoppedRoutines = stopped[w.ID]
-		out[i].Computer = slices.Contains(computers, w.ID)
+		out[i].Computer = operates(w.ID)
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
 		if out[i].Last, err = e.unsaid(ctx, sum.MessageID, sum.Kind); err != nil {

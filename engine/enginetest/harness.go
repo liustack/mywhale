@@ -151,6 +151,7 @@ type Faults struct {
 	SkillsLag   time.Duration // a change of the skills is noticed this late
 	SkillsDrop  []string      // skills dsh does not take, without a word
 	FallsOver   int           // so many starts end again before Start is back
+	OtherHelper bool          // what controls the computer is made for another dsh
 }
 
 type session struct {
@@ -359,6 +360,9 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	err := pop(&h.Faults.Start)
 	if h.uploaded {
 		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
+	}
+	if h.Faults.OtherHelper && slices.ContainsFunc(s.Presets, func(p engine.Preset) bool { return p.Computer }) {
+		err = engine.ErrOtherOperator
 	}
 	fallsOver := h.Faults.FallsOver > 0
 	if fallsOver {

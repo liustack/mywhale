@@ -78,8 +78,18 @@ esac
 		"VERSION":     "1.2.3",
 		"UPDATE_KEYS": write(t, filepath.Join(r.dir, "keys.pub"), base64.StdEncoding.EncodeToString(pub)+"\n", 0o644),
 		"NOTES":       write(t, filepath.Join(r.dir, "notes.md"), "- 修好了一件事\n", 0o644),
-		"ICON":        write(t, filepath.Join(r.dir, "icon.icns"), "icns", 0o644),
-		"UPLOADER":    write(t, filepath.Join(bin, "upload"), "#!/bin/bash\n[ \"$1\" = --check ] || touch '"+filepath.Join(r.dir, "uploaded")+"'\n", 0o755),
+		// The real one needs the source in the installed dsh, and minutes.
+		"COMPUTER": write(t, filepath.Join(bin, "computer"), `#!/bin/bash
+[ "$1" = --check ] && exit 0
+b="$1/MyWhale Computer Use.app/Contents"
+mkdir -p "$b/MacOS"
+cp '`+filepath.Join(root, "cmd", "computer", "Info.plist")+`' "$b/Info.plist"
+for k in CFBundleShortVersionString CFBundleVersion; do plutil -replace $k -string "$2" "$b/Info.plist"; done
+plutil -replace MyWhaleHarnessVersion -string "$(tr -d '[:space:]' <'`+filepath.Join(root, "cmd", "computer", "harness-version")+`')" "$b/Info.plist"
+echo 'int main(void) { return 0; }' | cc -x c -target arm64-apple-macos14 -o "$b/MacOS/mywhale-computer" -
+`, 0o755),
+		"ICON":     write(t, filepath.Join(r.dir, "icon.icns"), "icns", 0o644),
+		"UPLOADER": write(t, filepath.Join(bin, "upload"), "#!/bin/bash\n[ \"$1\" = --check ] || touch '"+filepath.Join(r.dir, "uploaded")+"'\n", 0o755),
 	}
 	return r
 }
@@ -116,13 +126,14 @@ func TestEverythingMissingIsSaidAtOnce(t *testing.T) {
 	for _, k := range []string{"MAIN", "UPDATE_KEYS", "NOTES", "ICON", "UPLOADER"} {
 		r.env[k] = gone
 	}
+	write(t, r.env["COMPUTER"], "#!/bin/bash\necho 'computer: the dsh it is made for is not here.' >&2\nexit 1\n", 0o755)
 	write(t, filepath.Join(r.dir, "bin", "security"), "#!/bin/bash\nexit 1\n", 0o755)
 	write(t, filepath.Join(r.dir, "bin", "xcrun"), "#!/bin/bash\nexit 1\n", 0o755)
 	out, err := r.run()
 	if err == nil {
 		t.Fatalf("released with nothing there:\n%s", out)
 	}
-	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes", "icon", "notarytool keychain profile", "uploader"} {
+	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes", "icon", "notarytool keychain profile", "uploader", "dsh it is made for"} {
 		if !strings.Contains(out, what) {
 			t.Errorf("the missing %s is not mentioned:\n%s", what, out)
 		}
@@ -178,7 +189,7 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"github.com/evanw/esbuild ", "three.js authors", "\nGo 1."} {
+	for _, want := range []string{"github.com/evanw/esbuild ", "three.js authors", "\nGo 1.", "\ncua-driver\n", "\ndeepseek-harness\n"} {
 		if !strings.Contains(string(credits), want) {
 			t.Errorf("the licenses don't mention %q", want)
 		}
@@ -214,6 +225,18 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 	}
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle).CombinedOutput(); err != nil {
 		t.Errorf("signature: %s", out)
+	}
+
+	// The program that controls the computer. macOS knows it by these.
+	computer := filepath.Join(bundle, "Contents", "Helpers", "MyWhale Computer Use.app")
+	for key, want := range map[string]string{"CFBundleIdentifier": "com.liustack.mywhale.computer", "CFBundleName": "MyWhale Computer Use", "CFBundleShortVersionString": "1.2.3"} {
+		said, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", filepath.Join(computer, "Contents", "Info.plist")).Output()
+		if err != nil || strings.TrimSpace(string(said)) != want {
+			t.Errorf("%s of the program that controls the computer is %s, %v, want %s", key, said, err, want)
+		}
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", computer).CombinedOutput(); err != nil {
+		t.Errorf("its signature: %s", out)
 	}
 
 	// The item in Finder's menu. Everything the system finds it by, and its words in
@@ -298,6 +321,7 @@ func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
 	bundle := filepath.Join(r.env["OUT"], "1.2.3", "MyWhale.app")
 	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
 	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex")
+	computer := filepath.Join(bundle, "Contents", "Helpers", "MyWhale Computer Use.app")
 	at := func(end string, with ...string) int {
 	next:
 		for i, l := range strings.Split(string(lines), "\n") {
@@ -315,7 +339,7 @@ func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
 		return 0
 	}
 	over := at(bundle, "--sign", "--timestamp", "--options runtime")
-	for _, in := range []string{helper, menu} {
+	for _, in := range []string{helper, menu, computer} {
 		if at(in, "--sign", "--timestamp", "--options runtime") > over {
 			t.Errorf("the app is signed before what is in it:\n%s", lines)
 		}
@@ -334,7 +358,7 @@ func TestAnUnfitItemInFindersMenuStopsTheRelease(t *testing.T) {
 	for name, c := range map[string]struct{ sign, strip, want string }{
 		"not signed": {sign: menu + "exit 0", want: "the signature of the app does not hold"},
 		"signed after the app": {sign: menu + `exit 0
-if [[ "$last" == *.app && "$*" == *--sign* ]]; then
+if [[ "$last" == */MyWhale.app && "$*" == *--sign* ]]; then
 	$real --force --sign - --options runtime "$last"
 	exec $real --force --sign - --options runtime --entitlements 'ENTITLEMENTS' "$last/Contents/PlugIns/FinderMenu.appex"
 fi`, want: "the signature of the app does not hold"},
@@ -347,6 +371,35 @@ fi`, want: "the signature of the app does not hold"},
 			r.signs(strings.ReplaceAll(c.sign, "ENTITLEMENTS", filepath.Join(r.root, "cmd", "finder", "entitlements.plist")))
 			if c.strip != "" { // the last program to touch it before it is signed
 				write(t, filepath.Join(r.dir, "bin", "strip"), "#!/bin/bash\n"+c.strip+` "$(dirname "$2")/../Info.plist"`+"\n", 0o755)
+			}
+			out, err := r.run()
+			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+				t.Errorf("err %v, want %q:\n%s", err, c.want, out)
+			}
+		})
+	}
+}
+
+// macOS ties the permissions the user gives to the identifier and the signature of
+// the program that controls the computer, and dsh understands one version of it. So
+// a wrong one never leaves.
+func TestAnUnfitProgramForTheComputerStopsTheRelease(t *testing.T) {
+	const it = `[[ "$last" == *"Computer Use.app" && "$*" == *--sign* ]] && `
+	for name, c := range map[string]struct{ sign, plist, want string }{
+		"not signed":      {sign: it + "exit 0", want: "the signature of the app does not hold"},
+		"another name":    {plist: "CFBundleIdentifier -string com.example.computer", want: "it has to be com.liustack.mywhale.computer"},
+		"another version": {plist: "CFBundleVersion -string 9.9.9", want: "controls the computer is version 9.9.9, this release is 1.2.3"},
+		"for another dsh": {plist: "MyWhaleHarnessVersion -string 0.0.1", want: "is made for dsh 0.0.1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := prepared(t, app)
+			r.signs(c.sign)
+			if c.plist != "" {
+				made, err := os.ReadFile(r.env["COMPUTER"])
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(t, r.env["COMPUTER"], string(made)+"plutil -replace "+c.plist+` "$b/Info.plist"`+"\n", 0o755)
 			}
 			out, err := r.run()
 			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
