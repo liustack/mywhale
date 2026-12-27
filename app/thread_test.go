@@ -102,7 +102,7 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	}
 }
 
-// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
+// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，同一个地方是个叉，两样不同时有。
 // 任务那一页不在右栏里，见 work_test.go。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 	for _, c := range []struct {
@@ -131,8 +131,12 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		if _, shut := d.starts("关上"); ok != c.back || shut == c.back {
 			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
 		}
-		if want := 1240 - theme.InspectorWidth + theme.PanelInset + theme.MD; !c.back && head.X != want {
-			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
+		leave := back
+		if !c.back {
+			leave, _ = d.starts("关上")
+		}
+		if want := 1240 - theme.InspectorWidth + theme.SM; leave.Bounds.X != want || leave.Bounds.W != theme.Tool || head.X != want+theme.Tool+theme.XS {
+			t.Errorf("%s：离开的那颗在 %+v，名字从 %v 起，箭头和叉应当都在 %v，名字跟在后面", c.name, leave.Bounds, head.X, want)
 		}
 		if c.back {
 			d.ClickAt(center(back.Bounds))

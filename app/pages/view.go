@@ -148,11 +148,7 @@ func reach(t float32) float32 { return min(max(t, 0), 1) }
 // head is the top of the page, all of the toolbar's row: back, the name,
 // what the page is about just now, and what else can be done, a button each.
 func (v *Viewer) head(it *visit) ui.Element {
-	lead := v.Lead
-	if lead == nil {
-		lead = func() float32 { return theme.SM }
-	}
-	return kit.PageHead(kit.PageTop{Lead: lead, Name: func() string { return it.Name }, Back: func() { v.Leave() },
+	return kit.PageHead(kit.PageTop{Lead: v.Lead, File: true, Name: func() string { return it.Name }, Back: func() { v.Leave() },
 		Says: func() {
 			v.speaks(it)
 			ui.Show(func() bool { return it.sounds.Get() && it.state.Get() != failed }, func() { v.speaker(it) })

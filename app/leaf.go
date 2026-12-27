@@ -136,39 +136,14 @@ func (w *Window) column() {
 }
 
 // lid 是推进来的一页的头：这样东西叫什么，怎么离开这一页，act 是右端能做的事，可以没有。
-// 从右栏里点进来的，左上角一个箭头退回去。从对话里直接打开的，底下没有上一层，右端一个叉关掉它。
+// 从右栏里点进来的，左上角一个箭头退回去。从对话里直接打开的，底下没有上一层，同一个地方是个叉。
 func (w *Window) lid(title func() string, shut string, act func()) {
 	kit.Edge(func() float32 { return theme.BarHeight }, false)
-	esc, l, lead := " "+ui.ShortcutText(0, ui.KeyEscape), w.leaf.drawn.Peek(), theme.PanelInset+theme.MD
-	back := l.back
-	if back { // 名字和底下的字一条线：底下是组的从组里的字起
-		lead = theme.PanelInset - theme.SM
-	}
-	end := theme.SM
-	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
-		end = theme.PanelInset
+	if w.leaf.drawn.Peek().back {
+		shut = ""
 	}
 	// 这一条就在工具栏上，窗口右上角钉着开关右栏的按钮，给它让开。
-	room := func() s.Attr { return s.Padding(0, max(end, w.nook()+theme.XS), 0, lead) }
-	ui.Row().DragWindow().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight), s.Dynamic(room), s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
-		if back {
-			kit.IconButton("chevron.left", locales.CommonBack(), func() { w.shut() }).Tooltip(locales.CommonBack() + esc)
-		}
-		// 一行写不下就折成两行。字放大以后两行比这一条还高，只好截断。
-		name := ui.Text(title).Style(theme.PageTitle, s.Grow(1), s.MinWidth(0), s.MaxLines(func() int {
-			if 2*theme.PageLine*theme.Ratio() > theme.BarHeight {
-				return 1
-			}
-			return 2
-		})).Role(ui.RoleHeading)
-		name.TooltipTruncated()
-		if act != nil {
-			act()
-		}
-		if !back {
-			kit.IconButton("xmark", shut, func() { w.shut() }).Tooltip(shut + esc)
-		}
-	})
+	kit.PageHead(kit.PageTop{Name: title, Trail: func() float32 { return w.nook() + theme.XS }, Back: func() { w.shut() }, Shut: shut, Tools: act})
 }
 
 // chorePage 是一件例行任务的详情。

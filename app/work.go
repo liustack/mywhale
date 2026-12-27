@@ -99,7 +99,7 @@ func (w *Window) workPage(id int64) {
 				}
 			})
 		})
-		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title }, Tools: func() {},
+		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title },
 			About: func() string { return about(k.Get(), w.sv.Now()) }})
 	})
 }

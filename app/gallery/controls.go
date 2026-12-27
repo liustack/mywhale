@@ -71,7 +71,7 @@ func (sit *sitting) hide() {
 // done with it at the right, a button each.
 func (sit *sitting) head() {
 	at := func() int { return sit.at.Peek() }
-	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
+	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, File: true, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
 		Tools: func() {
 			kit.ToolButton("arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
 			kit.ToolButton("folder", locales.FilesReveal(), func() { sit.reveal(at()) })
