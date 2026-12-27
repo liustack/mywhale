@@ -376,6 +376,7 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 		return
 	}
 	k.done, k.failed = true, w.Failed
+	c.worked()
 	c.endTool(k, w, whale.StateDone)
 	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
 		t.calling = true // with what the tools gave back

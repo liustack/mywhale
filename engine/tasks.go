@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,7 +86,10 @@ type Task struct {
 	// Changed is how many files its latest round changed in Folder or Copy, -1
 	// when that is not known or it has no folder. It is counted when it stops
 	// working.
-	Changed    int
+	Changed int
+	// Rounds are the rounds that changed files in Folder or Copy, and those whose
+	// originals could not be kept, the latest first. See PutBack.
+	Rounds     []KeptRound
 	Tokens     int64
 	Guessed    int64 // of the Tokens, see Spending
 	TokenLimit int64
@@ -182,6 +186,12 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		}
 		out.Origin.RoutineID = run.RoutineID
 	}
+	if out.Rounds, err = e.originals.Rounds(ctx, k.ID); err != nil {
+		return out, err
+	}
+	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {
+		return r.Files == 0 && r.Why == "" && !r.Open || r.Open && r.Number == k.Round && atWork(k.Phase)
+	})
 	if s, ok := e.workStates.Load(k.ID); ok {
 		s := s.(workState)
 		out.Stopping, out.Wait, out.Retry = s.stopping, s.wait, s.retry

@@ -25,7 +25,7 @@ flowchart TB
       Conv["每头鲸鱼一个协程，每件任务一个协程"]
       Keeper["keeper 管 dsh 进程，schedule 定时，notifications 通知"]
     end
-    Biz["业务包，互不引用<br/>whale memory task routine approval<br/>spend artifact page skill connector"]
+    Biz["业务包，互不引用<br/>whale memory task routine approval<br/>spend artifact putback page skill connector"]
     DB[("一个 SQLite 文件")]
     Tools["tools：给鲸鱼用的工具<br/>本机 HTTP 上的两个 MCP 服务"]
     Relay["connector.Relay：外部工具的中转"]
@@ -69,6 +69,7 @@ flowchart TB
 | 自动化、每次运行 | `routine` | 引擎 |
 | 花费流水 | `spend` | 引擎 |
 | 产物 | `artifact` | 引擎 |
+| 每一轮改了用户文件夹里的哪些文件，原件在哪，放没放回 | `putback`，原件是盘上的文件 | 引擎。放回和撤销只来自用户 |
 | 每个网页最近一次查看的结论和卡片小图 | `page` | 引擎。只对那一版文件算数 |
 | 技能、草稿、开给谁 | `skill` | 引擎。磁盘上的只是副本 |
 | 连接器怎么连、有哪些工具、各工具的档位、开给谁 | `connector`，密钥在钥匙串 | 引擎 |
@@ -82,6 +83,7 @@ flowchart TB
   mywhale.db                数据库
   backups/                  升级数据库之前的备份
   updates/                  下载好的新版和更新记录
+  originals.noindex/        支线改过、删掉的文件原来的样子，留 30 天。聚焦搜索和时间机器都跳过它
   window.json               窗口大小、停在哪头鲸鱼、滚到哪
   mywhale.log               日志
 
@@ -389,7 +391,20 @@ stateDiagram-v2
 
 **叫醒时出岔子。** 停下的和中断的不能叫醒，中断的由用户在卡片上让它接着做。文件夹不见了，不叫醒，让鲸鱼去问用户，不猜也不去找。副本不见了，不叫醒，也不重开。睡着时文件夹里有改动，第一句前面列出改了哪些（`ChangedText`）。dsh 丢了会话，照旧从我们的记录开新会话：交代、后续、它说过的话。做到一半应用退出，照旧标成中断，不算做完。
 
-**改了几个文件。** 开工时引擎记下文件夹里每个文件的大小和修改时间（跳过 `.git`，最多 2 万个、3 秒），不再干活时再记一次，差几个写进 `Task.Changed`。文件太多数不清记 -1。文件夹在开工时不见了，任务停下标成中断，原因是 `NoticeFolderGone`，不猜它去哪了。
+**改了几个文件。** 开工时引擎记下文件夹里每个文件的大小和修改时间（跳过 `.git`，最多 2 万个、3 秒），不再干活时再记一次，差几个写进 `Task.Changed`。文件太多数不清记 -1。文件夹在开工时不见了，任务停下标成中断，原因是 `NoticeFolderGone`，不猜它去哪了。原件记得下来时，这一轮结束后换成 `putback` 数出来的准数。
+
+**放回原样。** 支线动文件夹之前，`putback` 用 APFS 的 `clonefile` 把整个文件夹原样抄一份到 `originals.noindex/`，只记账，不占内容的空间，抄好了才开工（`engine/putback.go` 的 `keepOriginals`，接在 `atDesk` 最后）。副本里干活的也一样，抄的是副本。
+
+1. 开工前：先记下每个文件的样子（大小、修改时间、权限、inode、ctime），再抄。整个抄不了就拆开抄，抄不了的那几样记下为什么：在另一块盘上、只在云端、读不了、盘快满了、文件太多（50 万个或看了 30 秒）。记不下来不拦着支线干活，卡片上说这一轮放不回去。
+2. 干活时：每个工具做完记一个时刻（`Mark`）。最后一个时刻以后才变的，算是用户改的。
+3. 不干活了：再看一遍，和抄的那份比内容，改过、删掉的留下原件，其余的在后台删掉。这一步做完才让出文件夹，后来的那件改的不会算到它头上。`.git` 算一整样，里面的提交不动，整个被删掉时能放回。`.DS_Store` 不管。
+4. 放回：引擎先占住文件夹，有别的支线在里面干活就不动，说是谁。每一样都是和原件原子地换个位置，没有哪一刻两样都不在。换之前和换完各核对一次，和单子上说的不一样就换回来，留在原处并说出名字。支线结束以后又变过的，用户没点名就不动。
+5. 撤销就是同一次交换再做一遍，所以不用另抄一份。用户点名盖掉的那份改动也在里面，撤销就回来。
+6. 换到一半应用没了，下次按原件的 inode 认出停在哪一步，接着做完或退回。
+
+一轮里中断过又接着做的，每一段各抄一份，放回时从最近的往前放。原件从那一轮结束起留 30 天（`engine.OriginalsFor`），删掉鲸鱼时一起删。启动时、每轮收尾后和每天各清一次。这份账和原件都不给鲸鱼看，也不给它工具。放回和撤销以后，鲸鱼下一回合被告知哪些文件变回去了（`PutBackText`）。
+
+在同一个文件夹里，支线干活的同时用户自己改的，分不出是谁改的，一起列在单子上，由用户挑。
 
 **证据怎么算。**
 
@@ -683,6 +698,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |
 | 任务 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
+| 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
