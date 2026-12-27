@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
@@ -102,9 +103,14 @@ type Window struct {
 	early   []string             // 头一次打开，小鲸还没建好就送来的文件
 	hushes  *ui.Signal[[]hushed] // 在系统通知上关掉的，还没说
 
+	quick  *Quick
+	talked int64 // 最近跟谁说过话，0 是还没有
+
 	c     *ui.Context
 	saved Saved
 	menu  []menuLine
+	top   *mygo.Menu                // 整条菜单栏
+	quiet map[*mygo.MenuItem]string // 让开了的菜单项原来是什么键，见 Hush
 }
 
 // UseGallery 让看文件走画廊：推进来一页，盖住中栏、右栏和它们上面的工具栏，左栏照旧在，
@@ -158,8 +164,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 		threads:  map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
 		editing: whales.NewEditing(), leaving: ui.NewSignal(whales.Whale{}), asking: ui.NewSignal(false), tidied: ui.NewSignal(false), counts: ui.NewSignal(false),
 		drags:   [2]*ui.Signal[float32]{ui.NewSignal(saved.Sidebar), ui.NewSignal(saved.Inspector)},
-		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
+		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved, talked: saved.Talked,
 	}
+	w.sv.Conversations = minding{sv.Conversations, func(id int64) { w.talked = id }}
 	w.Pages = pages.New(w.Peek, sv.Pages)
 	w.Pages.Lead, w.Pages.Talk, w.side = w.pageLead, w.pageTalk(), newBeside()
 	w.Pages.Opens()
@@ -187,6 +194,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.Text, w.Pane = ui.NewSignal(size), ui.NewSignal(saved.Pane)
 	w.at, w.whale = ui.NewSignal(at), ui.NewSignal(max(at, 0))
+	w.quick = newQuick(w, saved)
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(w.whale.Peek()), nil)
 	w.find = newFinder()
 	w.jump = newJump()

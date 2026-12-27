@@ -26,62 +26,79 @@ type Adds struct {
 // Composer 是输入区，hint 是空着时写的那句。回车发送，Shift 回车换行，组字时回车归输入法。
 // peek 看还没发出去的附件，add 是加号那张菜单里的两样。keys 先看每个键，它要了就不再当打字。
 func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys func(ui.TextKey) bool) ui.Element {
-	c := ui.Current()
-	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
-	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
-
 	box := ui.Column().Style(s.Width(s.Fill))
 	box.Style(s.Radius(theme.Composer/2), s.Background(theme.ComposerFill)) // 一整条药丸，没有边
-	box.OnClick(func() { field.Focus() }).Focusable().TabStop(false).FocusRing(false)
+	box.OnClick(t.Focus).Focusable().TabStop(false).FocusRing(false)
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.IconMenu("plus", locales.ChatAttach(), func(m *ui.Menu) {
-				m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon("doc")).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
-				m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon("folder")).Disabled(!add.CanFolder).OnClick(add.Folder)
-			}).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
-			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
-				OnPaste(func(string) bool { return t.paste(c) }).
-				OnTextKey(func(k ui.TextKey) bool {
-					switch {
-					case keys(k):
-						return true
-					case k.Key == ui.KeyEnter && k.Mods == 0:
-						if t.Send(k.Text()) {
-							k.SetText("")
-						}
-						return true
-					case k.Key == ui.KeyUp && k.Mods == 0 && k.Text() == "":
-						return t.Amend()
-					case k.Key == ui.KeyEscape && t.amending != 0:
-						t.amending = 0
-						k.SetText("")
-						return true
-					}
-					return false
-				})
-			if !t.beside { // 在文件底下的那个，键盘先归文件，点了才打字
-				field.AutoFocus()
-			}
-			field.Label(hint).FocusRing(false).Style(
-				s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
-				theme.Body, theme.Passage, s.Padding(theme.XS, theme.XS, theme.XS, theme.ComposerText), s.PlaceholderColor(theme.Secondary))
-			field.OnFocus(t.typing.Set)
-			t.field = field
-			ui.OnCleanup(func() {
-				if t.field == field {
-					t.field = nil
-					t.typing.Set(false)
-				}
-			})
-			if n := utf8.RuneCountInString(t.Text.Peek()); n > 0 {
-				field.SetTextSelection(n, n) // 回来接着写，光标在你写到的地方
-			}
-			t.controls(empty)
+		t.write(writing{
+			row: s.Of(s.Padding(theme.ComposerPad), s.Gap(theme.XS)), hint: hint, keys: keys,
+			field: s.Of(theme.Body, theme.Passage, s.Padding(theme.XS, theme.XS, theme.XS, theme.ComposerText)),
+			lead: func() {
+				kit.IconMenu("plus", locales.ChatAttach(), func(m *ui.Menu) {
+					m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon("doc")).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
+					m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon("folder")).Disabled(!add.CanFolder).OnClick(add.Folder)
+				}).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
+			},
 		})
 	})
 	return box
+}
+
+// writing 是打字那一行怎么摆：row 是整行，field 是打字的地方，lead 画在它前面。
+type writing struct {
+	row, field s.Attr
+	lead       func()
+	hint       func() string
+	keys       func(ui.TextKey) bool
+}
+
+// write 是打字的那一行，对话底下的和小面板里的是同一个。
+func (t *Thread) write(w writing) {
+	c := ui.Current()
+	empty := ui.NewMemo(func() bool { return trim(t.Text.Get()) == "" && len(t.Files.Get()) == 0 })
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.End), w.row).Children(func() {
+		w.lead()
+		field := ui.TextArea(t.Text).Lines(1, 9).Placeholder(w.hint).
+			OnPaste(func(string) bool { return t.paste(c) }).
+			OnTextKey(func(k ui.TextKey) bool {
+				switch {
+				case w.keys(k):
+					return true
+				case k.Key == ui.KeyEnter && k.Mods == 0:
+					if t.Send(k.Text()) {
+						k.SetText("")
+					}
+					return true
+				case k.Key == ui.KeyUp && k.Mods == 0 && k.Text() == "":
+					return t.Amend()
+				case k.Key == ui.KeyEscape && t.amending != 0:
+					t.amending = 0
+					k.SetText("")
+					return true
+				}
+				return false
+			})
+		if !t.beside { // 在文件底下的那个，键盘先归文件，点了才打字
+			field.AutoFocus()
+		}
+		field.Label(w.hint).FocusRing(false).Style(
+			s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
+			w.field, s.PlaceholderColor(theme.Secondary))
+		field.OnFocus(t.typing.Set)
+		t.field = field
+		ui.OnCleanup(func() {
+			if t.field == field {
+				t.field = nil
+				t.typing.Set(false)
+			}
+		})
+		if n := utf8.RuneCountInString(t.Text.Peek()); n > 0 {
+			field.SetTextSelection(n, n) // 回来接着写，光标在你写到的地方
+		}
+		t.controls(empty)
+	})
 }
 
 // controls 是右端的按钮。停止永远是灰底黑方块，发送永远是强调色。最右的那个闲着是发送，鲸鱼忙着、你又没写字时变成停止。
@@ -147,6 +164,10 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 	}).OnClick(func() {
 		if t.Pace.Peek() != Resting && empty.Peek() {
 			t.Stop()
+			return
+		}
+		if t.submit != nil {
+			t.submit()
 			return
 		}
 		t.Send(t.Text.Peek())
@@ -239,7 +260,9 @@ func (t *Thread) Detach(a Attachment) {
 func (t *Thread) paste(c *ui.Context) bool {
 	data := c.Clipboard().Data(transfer.FileList, transfer.PNG)
 	if files, err := data.Files(); err == nil && len(files) > 0 {
-		t.Attach(files...)
+		if n := t.Attach(files...); n > 0 && t.skipped != nil {
+			t.skipped(n)
+		}
 		return true
 	}
 	png, err := data.Read(transfer.PNG)

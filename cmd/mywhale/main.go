@@ -1,4 +1,4 @@
-// mywhale 的程序入口：一个主窗口，关掉窗口还在，随时按快捷键唤回来。
+// mywhale 的程序入口：一个主窗口，关掉窗口还在，随时按快捷键叫出小面板说一句。
 // 启动的顺序和为什么写在 docs/internals/architecture.md 的「启动顺序」。
 package main
 
@@ -193,7 +193,7 @@ func show(d *desk, begin func()) int {
 	mygo.App.OnOpenURL(d.brought.link)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })
 	mygo.App.OnActivate(func(visible bool) {
-		if !visible {
+		if !visible || d.quick != nil && d.quick.win.IsVisible() { // 小面板不算开着的窗口
 			d.summon()
 		}
 	})

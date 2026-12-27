@@ -640,3 +640,22 @@ const (
 	TableMost    = 100000 // 行
 	ArchiveMost  = 50000  // 项
 )
+
+// 全局快捷键叫出来的小面板，照聚焦的样子：一行字，悬在屏幕偏上的正中，往下长。
+// 聚焦的数没在本机量，是照它的样子估的。
+const (
+	QuickWidth  float32 = Column
+	QuickPad    float32 = 14  // 一行字的四周，左右两颗按钮和圆角同心
+	QuickRadius float32 = 28  // 一行字高 56，两头正好是圆的，长高了也不变
+	QuickRows           = 8   // 挑鲸鱼时最多露出几行
+	QuickShare  float32 = 22  // 上边离屏幕可用区域的顶占它高的百分之几
+	QuickAbove  float32 = 0.5 // 打字的地方上下再让多少：一行字时和按钮一样高，字和按钮里的在一条线上
+	QuickBelow  float32 = 3.5
+	SizeQuick   float32 = 17  // 打的字，比对话大一截
+	QuickChip   float32 = 180 // 发给谁那一颗最宽
+)
+
+const leadQuick float32 = 1.18 // 几行时行距比单行的字宽一点，一行 24
+
+// QuickBody 是小面板里打的字。
+var QuickBody = s.Of(s.FontSize(Pt(SizeQuick)), s.LineHeight(leadQuick), s.FontWeight(s.Regular), s.TextColor(Label))

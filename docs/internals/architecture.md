@@ -84,7 +84,7 @@ flowchart TB
   backups/                  升级数据库之前的备份
   updates/                  下载好的新版和更新记录
   originals.noindex/        支线改过、删掉的文件原来的样子，留 30 天。聚焦搜索和时间机器都跳过它
-  window.json               窗口大小、停在哪头鲸鱼、滚到哪
+  window.json               窗口大小、停在哪头鲸鱼、滚到哪，最近跟谁说过话，小面板里没发的
   mywhale.log               日志
 
 /Users/Shared/mywhale/<随机名>/     只有自己进得去（0700）
@@ -114,7 +114,7 @@ flowchart TB
 
 | 从哪来 | 走哪里 | 用户在场 |
 | --- | --- | --- |
-| 说一句话、改一句、重试 | `engine.Send` `Rewrite` `Retry` | 算 |
+| 说一句话、改一句、重试，在小面板里说一句 | `engine.Send` `Rewrite` `Retry` | 算 |
 | 点加号说第一句 | `engine.BeginWhale` | 算 |
 | 批准、拒绝、回答 | `engine.Approve` `Deny` `Answer` | 算 |
 | 让它从对话里写一个技能 | `engine.AskForSkill` | 算 |
@@ -130,6 +130,13 @@ flowchart TB
 算不算在场决定两件事：花费记不记进「没人看着时每天」的上限，以及鲸鱼这一回合能不能建、改自动化。
 
 应用同时只开得起一个，再开一次是把已经开着的那个叫到前面。给鲸鱼跑的命令只替它干活，不找应用。
+
+**小面板。** 全局快捷键叫出来的那一行字是另一个窗口，和主窗口用同一份 `app.Services`，话走的是同一条路。窗口跟着主窗口一起做好、藏着，按下去就能出来。
+
+- 窗口是 mygo 的 `Panel`（不激活应用的 `NSPanel`）：有键盘，应用不到前面来，全屏的应用上面也在。
+- 它设成不跟着应用隐藏（`setCanHide:`）。不设的话，按过 Cmd+H 以后它一露面，系统就把主窗口也放出来。
+- 有键盘的是它，菜单栏还是主窗口的，按键先到菜单。所以它一有键盘就让菜单把快捷键让出来，收起来再还回去。
+- 丢了键盘就收。鼠标键还按着时先等，因为可能正从访达拖文件过来。
 
 **从外面送来的文件。** 拖到 Dock 图标、「打开方式」、访达右键菜单送来的文件和文件夹只放进输入区，不发出去。
 
@@ -768,6 +775,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |
 | 拖进来的文件 | 窗口 `app/drop.go`，左栏 `app/whales/list.go`，Dock 和打开方式 `cmd/mywhale/arrivals.go`，最后到 `chat.Thread.Attach` |
+| 全局快捷键和小面板 | 里面 `app/quick.go`，输入区 `app/chat/quick.go`，窗口、摆在哪、什么时候收 `cmd/mywhale/quick.go`，菜单让开快捷键 `app/menu.go` 的 `Hush` |
 | 数据更新久时先开的窗口 | `app/opening.go`，`cmd/mywhale/upgrade.go` `cmd/mywhale/desk.go` |
 | 设置、技能和连接器窗口 | `app/settings.go`，`app/library.go`（骨架 `kit.Shelf`），`app/skills` `app/connectors` `app/computer`，开窗在 `cmd/mywhale/desk.go` |
 | 看文件（点、右键、拖出、会跑起来的） | `app/files`（名单在 `runs.go`），话里点到的文件在 `app/chat/named.go` |
