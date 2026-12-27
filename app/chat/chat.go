@@ -26,7 +26,7 @@ const (
 	Handoff  Kind = "handoff"
 	File     Kind = "file"
 	Notice   Kind = "notice"
-	Trial    Kind = "trial" // 试了一次例行任务，一行，在 Text 里
+	Trial    Kind = "trial" // 试了一次自动化，一行，在 Text 里
 )
 
 // Delivery 是你的一句话送到哪了。
@@ -92,7 +92,7 @@ const (
 	HandoverFailed HandoverStatus = "failed"
 )
 
-// Tried 是试的那一次：哪一件例行任务，是不是还在试。
+// Tried 是试的那一次：哪一条自动化，是不是还在试。
 type Tried struct {
 	Routine int64
 	Now     bool

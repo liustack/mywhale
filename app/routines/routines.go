@@ -102,7 +102,7 @@ type Trial struct {
 	Slipped bool
 	// Would 是它本来会做的，Asks 是里面本来要先问你的，单独列。Looked 是它看过的。
 	Would, Asks, Looked []Deed
-	// Changed 说你后来改过这件例行任务，这次试的是改之前的。
+	// Changed 说你后来改过这条自动化，这次试的是改之前的。
 	Changed bool
 }
 

@@ -254,7 +254,7 @@ func wants(it pending.Item) string {
 	return locales.QuestionWaiting(it.Question.Ask)
 }
 
-// openChore 打开正看着的鲸鱼的一件例行任务。它后来删了就说一声。
+// openChore 打开正看着的鲸鱼的一条自动化。它后来删了就说一声。
 func (w *Window) openChore(id int64) {
 	if !slices.ContainsFunc(w.sv.Routines.Routines(w.whale.Peek()), func(r routines.Routine) bool { return r.ID == id }) {
 		w.c.AddToast(ui.Toast{Title: locales.ErrorRoutineGone(), Timeout: 5 * time.Second})

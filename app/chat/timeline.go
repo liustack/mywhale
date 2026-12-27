@@ -42,7 +42,7 @@ type Stage struct {
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
-	// Chore 打开一件例行任务的那一页，nil 就没有入口。
+	// Chore 打开一条自动化的那一页，nil 就没有入口。
 	Chore func(routine int64)
 	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
 	Stopped func(r approvals.Request, desk approvals.Desk)
@@ -508,7 +508,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 	})
 }
 
-// tried 是试了一次例行任务，一行说清什么都没改，点一下去看它本来会做什么。
+// tried 是试了一次自动化，一行说清什么都没改，点一下去看它本来会做什么。
 func (v *Stage) tried(e Entry) {
 	body := func() {
 		if e.Trial.Now {
