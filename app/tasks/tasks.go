@@ -32,12 +32,23 @@ func (p Phase) Over() bool {
 	return false
 }
 
+// 证据的种类。取值和 task 包一致。后三种是应用自己从记录里找到的，不是鲸鱼交的。
+const (
+	Command = "command"
+	Link    = "link"
+	Tests   = "tests"
+	Commits = "commits"
+	Pull    = "pull_request"
+)
+
 // Evidence 是做完的一条证据。
 type Evidence struct {
-	Kind     string // file、command、link
-	Title    string // 文件名、命令、链接
+	Kind     string // 文件是 file，别的见上面
+	Title    string // 文件名、命令、链接、PR 的号码、几个提交
 	Path     string // 文件在哪，完整路径，别的种类空着
-	Detail   string // 命令的输出摘录，没核对上的说为什么
+	URL      string // PR 在哪，点一下在浏览器里打开，别的种类空着
+	Detail   string // 命令的输出摘录，测试过了几项，提交写了什么，没核对上的说为什么
+	State    string // 应用自己找到的那几种右端写什么：测试过没过，PR 怎么样。空着就写核对上了没有
 	Verified bool
 }
 

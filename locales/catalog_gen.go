@@ -14769,6 +14769,308 @@ func (msgs Messages) TaskHint() string {
 	return Catalog.Format(msgs.locale, "taskHint", nil)
 }
 
+// TaskPull says "PR #{number}"
+// in the language the app shows.
+//
+// A pull request that a thread opened, on its card when it is done.
+func TaskPull(number string) string {
+	return Catalog.Say("taskPull", map[string]any{"number": number})
+}
+
+// TaskPull says "PR #{number}"
+// in the language of msgs.
+//
+// A pull request that a thread opened, on its card when it is done.
+func (msgs Messages) TaskPull(number string) string {
+	return Catalog.Format(msgs.locale, "taskPull", map[string]any{"number": number})
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func TaskPullOpen() string {
+	return Catalog.Say("taskPullOpen", nil)
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func (msgs Messages) TaskPullOpen() string {
+	return Catalog.Format(msgs.locale, "taskPullOpen", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked.
+func TaskPullDraft() string {
+	return Catalog.Say("taskPullDraft", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked.
+func (msgs Messages) TaskPullDraft() string {
+	return Catalog.Format(msgs.locale, "taskPullDraft", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func TaskPullClosed() string {
+	return Catalog.Say("taskPullClosed", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func (msgs Messages) TaskPullClosed() string {
+	return Catalog.Format(msgs.locale, "taskPullClosed", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language the app shows.
+//
+// A pull request that is merged.
+func TaskPullMerged() string {
+	return Catalog.Say("taskPullMerged", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language of msgs.
+//
+// A pull request that is merged.
+func (msgs Messages) TaskPullMerged() string {
+	return Catalog.Format(msgs.locale, "taskPullMerged", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language the app shows.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func TaskPullMerging() string {
+	return Catalog.Say("taskPullMerging", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language of msgs.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func (msgs Messages) TaskPullMerging() string {
+	return Catalog.Format(msgs.locale, "taskPullMerging", nil)
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language the app shows.
+//
+// How many git commits a thread made, on its card when it is done.
+func TaskCommits(count int) string {
+	return Catalog.Say("taskCommits", map[string]any{"count": count})
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language of msgs.
+//
+// How many git commits a thread made, on its card when it is done.
+func (msgs Messages) TaskCommits(count int) string {
+	return Catalog.Format(msgs.locale, "taskCommits", map[string]any{"count": count})
+}
+
+// TaskTestsGood says "Passed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func TaskTestsGood() string {
+	return Catalog.Say("taskTestsGood", nil)
+}
+
+// TaskTestsGood says "Passed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func (msgs Messages) TaskTestsGood() string {
+	return Catalog.Format(msgs.locale, "taskTestsGood", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func TaskTestsBad() string {
+	return Catalog.Say("taskTestsBad", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func (msgs Messages) TaskTestsBad() string {
+	return Catalog.Format(msgs.locale, "taskTestsBad", nil)
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language the app shows.
+//
+// How many tests passed.
+func TaskTestsPassed(count int) string {
+	return Catalog.Say("taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language of msgs.
+//
+// How many tests passed.
+func (msgs Messages) TaskTestsPassed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language the app shows.
+//
+// How many tests failed.
+func TaskTestsFailed(count int) string {
+	return Catalog.Say("taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language of msgs.
+//
+// How many tests failed.
+func (msgs Messages) TaskTestsFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language the app shows.
+//
+// How many tests were skipped.
+func TaskTestsSkipped(count int) string {
+	return Catalog.Say("taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language of msgs.
+//
+// How many tests were skipped.
+func (msgs Messages) TaskTestsSkipped(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language the app shows.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func TaskTestsPackages(count int) string {
+	return Catalog.Say("taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language of msgs.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func (msgs Messages) TaskTestsPackages(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language the app shows.
+//
+// How many packages failed their tests.
+func TaskTestsPackagesFailed(count int) string {
+	return Catalog.Say("taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language of msgs.
+//
+// How many packages failed their tests.
+func (msgs Messages) TaskTestsPackagesFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language the app shows.
+//
+// The last run of the tests went wrong before any test was counted.
+func TaskTestsBroke() string {
+	return Catalog.Say("taskTestsBroke", nil)
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language of msgs.
+//
+// The last run of the tests went wrong before any test was counted.
+func (msgs Messages) TaskTestsBroke() string {
+	return Catalog.Format(msgs.locale, "taskTestsBroke", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language the app shows.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func TaskTestsStale() string {
+	return Catalog.Say("taskTestsStale", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language of msgs.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func (msgs Messages) TaskTestsStale() string {
+	return Catalog.Format(msgs.locale, "taskTestsStale", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language the app shows.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func TaskClaimedTests() string {
+	return Catalog.Say("taskClaimedTests", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language of msgs.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func (msgs Messages) TaskClaimedTests() string {
+	return Catalog.Format(msgs.locale, "taskClaimedTests", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func TaskWhyTestsFailed() string {
+	return Catalog.Say("taskWhyTestsFailed", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func (msgs Messages) TaskWhyTestsFailed() string {
+	return Catalog.Format(msgs.locale, "taskWhyTestsFailed", nil)
+}
+
 // PutBackOpen says "Put Back…"
 // in the language the app shows.
 //
