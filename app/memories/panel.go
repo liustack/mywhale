@@ -55,7 +55,7 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(top)).Children(func() {
 		ui.Show(func() bool { return len(ms.Get()) > 0 }, func() {
 			ui.Box().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.PanelInset, theme.MD, theme.PanelInset), s.Shrink(0)).Children(func() {
-				kit.SearchField(query, locales.MemorySearch()).Style(s.Width(s.Fill))
+				kit.SearchField(query, locales.MemorySearch()).AutoFocus().Style(s.Width(s.Fill))
 			})
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {

@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -58,5 +59,18 @@ func TestCommandReturnHandsInEveryForm(t *testing.T) {
 				t.Errorf("%s：停在「%s」上按 ⌘Return，窗口还开着", name, at)
 			}
 		}
+	}
+}
+
+// 一进来就是找东西的地方，光标已经在搜索框里，直接打字就开始找。
+func TestSearchIsReadyWhereYouComeToFind(t *testing.T) {
+	d := open(t, setup{still: true, h: 1600, w: theme.WindowWidth, saved: app.Saved{Whale: fake.Main}})
+	d.tap(t, "记忆")
+	if got := d.holds(); got != locales.MemorySearch() {
+		t.Errorf("进了记忆，焦点在 %q", got)
+	}
+	s := skillsIn(t, prefsSetup{still: true, h: 900})
+	if got := s.holds(); got != locales.SkillsSearch() {
+		t.Errorf("打开技能窗口，焦点在 %q", got)
 	}
 }

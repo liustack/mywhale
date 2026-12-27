@@ -108,7 +108,18 @@ func (o Shelf) side(all func() []int64) {
 		})
 		if o.Query != nil {
 			ui.Show(func() bool { return len(all()) > 0 }, func() {
-				f := SearchField(o.Query, o.Find())
+				f := SearchField(o.Query, o.Find()).AutoFocus() // 有搜索框的一进来光标就在里面，上下键照样换选中的，和 ⌘K 一样
+				f.OnKey(func(k ui.KeyEvent) bool {
+					switch {
+					case k.Key == ui.KeyDown && k.Mods == 0:
+						o.step(1)
+					case k.Key == ui.KeyUp && k.Mods == 0:
+						o.step(-1)
+					default:
+						return false
+					}
+					return true
+				})
 				f.Style(s.Width(s.Fill), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
 				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
 			})
@@ -130,17 +141,30 @@ func (o Shelf) side(all func() []int64) {
 			}
 		}, func(a, b [2]any) bool { return a == b })
 		// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
-		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
+		list.Label(o.Label).FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
 			if o.Tailed != nil && o.Tailed() { // 列表只占它那几行，底下的才接得上
 				return s.Height(float32(len(rows.Get())) * o.High * theme.Ratio())
 			}
 			return s.Grow(1)
 		}))
 		keys = list.FocusVisible
+		if o.Query == nil {
+			list.AutoFocus()
+		}
 		if o.Tail != nil {
 			ui.Show(o.Tailed, o.Tail)
 		}
 	})
+}
+
+// step 换到上一个（-1）或下一个（1），到头了就停在那。
+func (o Shelf) step(way int) {
+	ids := slices.DeleteFunc(slices.Clone(ui.Untrack(o.Rows)), func(id int64) bool { return o.Head != nil && o.Head(id) })
+	if len(ids) == 0 {
+		return
+	}
+	i := slices.Index(ids, o.At.Peek())
+	o.At.Set(ids[min(max(i+way, 0), len(ids)-1)])
 }
 
 func (o Shelf) row(id int64, row ui.ListRow, keys func() bool) {
