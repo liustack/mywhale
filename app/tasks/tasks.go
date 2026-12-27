@@ -87,6 +87,8 @@ type Task struct {
 	Changed int
 	// Behind 是它排在哪个任务后面等那个文件夹，写那个任务的名字。不在排队就空着。
 	Behind string
+	// Rounds 是它在你的文件夹里改过文件的那几轮，新的在前，见 Round。
+	Rounds []Round
 }
 
 // Files 是证据里的文件。
@@ -111,4 +113,5 @@ type Board interface {
 	// Accept 是你看过了，算做完。Return 是退回去接着做。
 	Accept(id int64) error
 	Return(id int64) error
+	Restorer
 }

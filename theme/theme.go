@@ -457,6 +457,7 @@ const (
 	AreaTall    float32 = 200
 	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
+	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚
 )
 
 // 技能和连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。

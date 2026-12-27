@@ -727,6 +727,25 @@ func ChangedText(paths []string, complete, atRest bool) string {
 	return b.String() + "\n" + noteClose + "\n\n"
 }
 
+// PutBackText tells the whale that the user put files back that its long task had
+// changed. What the task reported of them does not hold any more. paths are files,
+// and folders with files of them.
+func PutBackText(id int64, title string, paths []string, files int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- The user put back what your long task #%d, %q, had changed in the folder: %d files are as they were before it. What it reported of them no longer holds. Do not change them again unless the user asks. Put back:", id, oneLine(title), files)
+	for _, path := range paths[:min(len(paths), maxChanged)] {
+		b.WriteString("\n  - " + pathText(path))
+	}
+	if more := len(paths) - maxChanged; more > 0 {
+		fmt.Fprintf(&b, "\n  - and %d more", more)
+	}
+	return b.String()
+}
+
+func putBackUndoneText(id int64, title string, files int) string {
+	return fmt.Sprintf("- The user undid that: %d files are again as your long task #%d, %q, had left them.", files, id, oneLine(title))
+}
+
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
 func WhaleMadeText(id int64, name string) string {
 	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for them to say to it is in its input box, and it begins once they send that.", oneLine(name), id)

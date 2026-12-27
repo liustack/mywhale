@@ -20,6 +20,7 @@ import (
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/page"
+	"github.com/liustack/mywhale/putback"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
@@ -163,7 +164,10 @@ type Engine struct {
 	artifacts *artifact.Store
 	pages     *page.Store
 	missed    misses // web pages that did not get their turn
-	store     store
+	originals *putback.Store
+	// stopTending keeps tendOriginals from coming again.
+	stopTending func()
+	store       store
 
 	skills     *skill.Store
 	connectors *connector.Store
@@ -239,6 +243,7 @@ func New(cfg Config) (*Engine, error) {
 	e.routines = routine.NewStore(cfg.DB, now)
 	e.artifacts = artifact.NewStore(cfg.DB, now)
 	e.pages = page.NewStore(cfg.DB, now)
+	e.originals, e.stopTending = putback.NewStore(cfg.DB, now, cfg.originalsDir()), func() {}
 	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
 		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Chrome: cfg.Chrome,
@@ -333,7 +338,7 @@ func (e *Engine) setGoing() error {
 	for _, c := range e.byWhale {
 		e.running.Go(c.run)
 	}
-	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run} {
+	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals} {
 		e.running.Go(f)
 	}
 	return nil
@@ -354,6 +359,7 @@ func (e *Engine) Close() error {
 	defer e.starting.Unlock()
 	e.mu.Lock()
 	started := e.started
+	e.stopTending()
 	e.mu.Unlock()
 	var errs []error
 	if started {
