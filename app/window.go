@@ -25,7 +25,6 @@ import (
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/tasks"
-	"github.com/liustack/mywhale/app/trial"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -628,19 +627,13 @@ func (w *Window) look() {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行，新目标、搜索、待处理三行，一行小标题，鲸鱼。
-// trial.SearchField 是另一种，搜索框留在三行上面，下面只剩两行。
+// sidebar 是左栏：红绿灯那一行，搜索框，新目标、待处理两行，一行小标题「最近」，鲸鱼。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
-		if trial.SearchField {
-			w.searchBox()
-		}
+		w.searchBox()
 		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
 			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
-			if !trial.SearchField {
-				kit.Hinted(w.sideRow("magnifyingglass", locales.SidebarSearch, func() bool { return false }, func() { w.jump.open.Set(true) }, nil), locales.SidebarSearch, ui.Cmd, ui.KeyK)
-			}
 			w.tray()
 		})
 		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
