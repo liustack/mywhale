@@ -513,15 +513,16 @@ const (
 // has a card in the conversation too.
 func (e *Engine) SkillDrafts(ctx context.Context) ([]SkillDraft, error) { return e.skills.Drafts(ctx) }
 
-// AcceptSkill makes a draft a skill, with the text as the user left it. The
-// whale that wrote it has it from its next turn on, and with everyone all have.
-func (e *Engine) AcceptSkill(ctx context.Context, draftID int64, c SkillContent, everyone bool) (k Skill, err error) {
+// AcceptSkill makes a draft a skill, with the text as the user left it. Like
+// one the user wrote, a new one goes to every whale from its next turn on, as
+// each reads when to use it. One improved keeps who has it.
+func (e *Engine) AcceptSkill(ctx context.Context, draftID int64, c SkillContent) (k Skill, err error) {
 	d, err := e.skills.Draft(ctx, draftID)
 	if err != nil {
 		return k, err
 	}
 	err = e.onDraft(ctx, d, func(at *conversation, r *approval.Request) error {
-		k, err = at.acceptDraft(r, d, c, everyone)
+		k, err = at.acceptDraft(r, d, c)
 		return err
 	})
 	return k, err
@@ -587,16 +588,16 @@ func (p SkillProposal) content() SkillContent {
 	return c
 }
 
-// acceptDraft makes a draft a skill of the whale it is from, and settles the
-// card about it.
-func (c *conversation) acceptDraft(r *approval.Request, d SkillDraft, text SkillContent, everyone bool) (Skill, error) {
+// acceptDraft makes a draft a skill of all whales, and settles the card about
+// it.
+func (c *conversation) acceptDraft(r *approval.Request, d SkillDraft, text SkillContent) (Skill, error) {
 	e := c.e
-	k, err := e.skills.AcceptDraft(e.ctx, d.ID, text, everyone)
+	k, err := e.skills.AcceptDraft(e.ctx, d.ID, text, true)
 	if err != nil {
 		return k, err
 	}
-	// The user agreed to give it to this whale. One that all have needs no
-	// switch.
+	// The user agreed to give it to this whale. A new one is for all already,
+	// an improved one that is not for all gets a switch for it.
 	if !k.Everyone {
 		if err := e.skills.SetWhale(e.ctx, k.ID, c.whale, true); err != nil {
 			return k, err

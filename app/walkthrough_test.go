@@ -37,13 +37,16 @@ func TestAConnectorDoesNotSayBothThings(t *testing.T) {
 	}
 }
 
-// 浏览器那一页，能动手的在说明前面，一件事只有一句。装过了就不再说第一次要下载。
+// 浏览器那一页，谁能用在说明前面，一件事只有一句，它的工具收在「更多」里。装过了就不再说第一次要下载。
 func TestTheBrowserPageGetsToThePoint(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1600})
-	tools, _ := d.AccessByRole(ui.RoleHeading, "它的工具")
+	who, _ := d.starts("谁能用，")
 	facts, _ := d.AccessByRole(ui.RoleHeading, "开了以后")
-	if tools.Bounds.H == 0 || facts.Bounds.Y < tools.Bounds.Y {
-		t.Errorf("工具在 %v，说明在 %v", tools.Bounds.Y, facts.Bounds.Y)
+	if who.Bounds.H == 0 || facts.Bounds.Y < who.Bounds.Y {
+		t.Errorf("谁能用在 %v，说明在 %v", who.Bounds.Y, facts.Bounds.Y)
+	}
+	if _, ok := d.AccessByRole(ui.RoleHeading, "它的工具"); ok {
+		t.Errorf("工具没收进「更多」：%q", d.Texts())
 	}
 	if d.says("第一次用") != 0 {
 		t.Error("已经在用了，还说第一次要下载")

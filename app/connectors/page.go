@@ -23,11 +23,10 @@ const (
 )
 
 // At 是打开连接器窗口时停在哪：一个连接器、BrowserID、ComputerID，或者弹出表单新接一个。
-// 都没说就停在上次那个。For 是新接的时候正看着哪头鲸鱼，默认就只给它，0 是没有。
+// 都没说就停在上次那个。
 type At struct {
 	ID  int64
 	New bool
-	For int64
 }
 
 // Sockets 是连接器窗口里的东西：左边一列，自带的两样在最上面，右边是选中的那个。
@@ -75,7 +74,7 @@ func (k *Sockets) Show(at At) {
 		k.at.Set(at.ID)
 	}
 	if at.New {
-		k.form.fresh(at.For)
+		k.form.fresh()
 	}
 }
 
@@ -105,7 +104,7 @@ func (k *Sockets) browser() int64 {
 func (k *Sockets) View() {
 	k.beat.Follow(k.rack.Watch)
 	own := []int64{BrowserID, ComputerID}
-	fresh := func() { k.form.fresh(0) }
+	fresh := k.form.fresh
 	shelf := kit.Shelf{
 		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
 		All: func() []int64 { return append(slices.Clone(own), k.others()...) },
@@ -241,27 +240,92 @@ func (k *Sockets) retry(id int64) {
 	kit.Away(locales.ConnectorsTryFailed(), func() error { return k.rack.Try(id) })
 }
 
-// open 是一个连接器：连得怎么样，谁能用，它的工具。
+// open 是一个连接器：在哪、连得怎么样，出了事才放大说。有能改东西的不先问你，照实写在外面。
+// 谁能用和它的工具收在「更多」里，有哪一样不是默认的样子，一打开就摊开着。
 func (k *Sockets) open(id int64) {
+	access := k.access(id)
 	kit.Leaf(ui.NewScrollState(), locales.SettingsConnectors(), func() {
 		k.link(id, func() string { c, _ := k.find(id); return where(c.Definition) })
-		access := whales.Access{
-			All: k.pod, Everyone: func() bool { c, _ := k.find(id); return c.Everyone }, SetEveryone: func(on bool) error { return k.rack.SetForEveryone(id, on) },
-			On: func(whale int64) bool { return k.use(id, whale).State != Off }, Set: func(whale int64, on bool) error { return k.rack.SetForWhale(id, whale, on) },
-			Waiting: k.in(id, Waiting),
-		}
-		kit.Group("", "", func() {
-			access.Row()
-			ui.Show(func() bool { return len(k.in(id, Empty)()) > 0 }, func() {
-				kit.Rule(theme.MD)
-				kit.Still(theme.Row, func() {
-					ui.Text(locales.HandToolsOff()).Style(theme.Note, s.MinWidth(0))
-				})
-			})
+		k.notes(id, nil)
+		ui.DynamicOn(func() string { return k.unasked(id) }, func(said string) {
+			if said != "" {
+				kit.Group("", "", func() { kit.Fact("hand.raised.slash", said, "", nil) })
+			}
 		})
-		k.tools(id, false)
+		usual := ui.Untrack(func() bool { return access.Usual() && k.usual(id) })
+		kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() {
+			kit.Group("", "", access.Row)
+			k.tools(id, false)
+		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			kit.Button(locales.ConnectorsDelete(), kit.Plain, func() { k.doom(id) })
+		})
+	})
+}
+
+// access 是谁能用一个接进来的连接器。
+func (k *Sockets) access(id int64) whales.Access {
+	return whales.Access{
+		All: k.pod, Everyone: func() bool { c, _ := k.find(id); return c.Everyone }, SetEveryone: func(on bool) error { return k.rack.SetForEveryone(id, on) },
+		On: func(whale int64) bool { return k.use(id, whale).State != Off }, Set: func(whale int64, on bool) error { return k.rack.SetForWhale(id, whale, on) },
+	}
+}
+
+// usual 说它的工具是不是都还是默认那一档：只看不改的直接用，能改东西的先问我，
+// 浏览器里跑代码、传文件的那几个关着。
+func (k *Sockets) usual(id int64) bool {
+	c, _ := k.find(id)
+	for _, t := range c.Tools {
+		want := ToolAsk
+		switch {
+		case t.Alone:
+			want = ToolOff
+		case t.ReadOnly:
+			want = ToolDirect
+		}
+		if t.Tier != want {
+			return false
+		}
+	}
+	return true
+}
+
+// unasked 说哪几个能改东西的工具不会先问你，都会问就是空的。
+func (k *Sockets) unasked(id int64) string {
+	c, _ := k.find(id)
+	var names []string
+	for _, t := range c.Tools {
+		if !t.ReadOnly && t.Tier == ToolDirect {
+			names = append(names, t.Name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return unasked(names)
+}
+
+// notes 是开了却还没用上的几句：工具都关着，下次说话才换上。waiting 是另外要等的那几头，
+// 浏览器和操作电脑一头一头开，没有就是 nil。都没有就不占地方。
+func (k *Sockets) notes(id int64, waiting func() []string) {
+	lines := func() (out []string) {
+		if len(k.in(id, Empty)()) > 0 {
+			out = append(out, locales.HandToolsOff())
+		}
+		names := k.in(id, Waiting)()
+		if waiting != nil {
+			names = waiting()
+		}
+		if len(names) > 0 {
+			out = append(out, kit.Named(locales.AccessNextTalk, kit.List(names...)))
+		}
+		return out
+	}
+	ui.Show(func() bool { return len(lines()) > 0 }, func() {
+		kit.Group("", "", func() {
+			ui.For(lines, func(line string) string { return line }, func(line string) {
+				kit.Still(theme.Row, func() { ui.Text(line).Style(theme.Body, s.MinWidth(0)) })
+			})
 		})
 	})
 }
@@ -304,7 +368,6 @@ func (k *Sockets) link(id int64, at func() string) {
 				}
 				ui.For(sick, func(whale int64) int64 { return whale }, func(whale int64) {
 					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						kit.Rule(theme.MD)
 						mark := func() kit.Mark { return k.mark(k.use(id, whale), whales.Named(whale, k.pod())) }
 						kit.Still(theme.Row, func() {
 							ui.Text(func() string { return mark().Text }).Style(theme.Body, s.MinWidth(0))

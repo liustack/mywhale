@@ -1,6 +1,7 @@
 package computer
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
@@ -14,7 +15,7 @@ var permissions = map[Permission]struct{ name, why func() string }{
 	ScreenRecording: {locales.ComputerScreen, locales.ComputerScreenWhy},
 }
 
-// Page 是连接器窗口里的操作电脑：谁开着它，开了会怎样，权限给谁。
+// Page 是连接器窗口里的操作电脑：谁能用它，开了会怎样，权限给谁。
 func Page(sw Switch, pod func() []whales.Whale) {
 	beat := kit.NewBeat()
 	beat.Follow(sw.Watch)
@@ -32,8 +33,18 @@ func Page(sw Switch, pod func() []whales.Whale) {
 				kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(ui.Untrack(any).Needs), nil)
 			})
 		})
-		whales.Holders(func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).On }) },
-			func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).Pending }) })
+		pending := func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).Pending }) }
+		ui.Show(func() bool { return len(pending()) > 0 }, func() {
+			kit.Group("", "", func() {
+				kit.Still(theme.Row, func() {
+					ui.Text(func() string { return kit.Named(locales.AccessNextTalk, kit.List(pending()...)) }).Style(theme.Body, s.MinWidth(0))
+				})
+			})
+		})
+		kit.Group("", "", whales.Access{
+			All: pod, On: func(id int64) bool { return of(id).On }, Set: sw.Set,
+			Locked: func() bool { return !any().Supported },
+		}.Row)
 		ui.DynamicOn(func() [2]string { u := any(); return [2]string{u.Helper, u.Needs} }, func([2]string) {
 			u := ui.Untrack(any)
 			kit.Group(locales.OnceOnHeading(), "", func() { facts(u) })
@@ -42,14 +53,6 @@ func Page(sw Switch, pod func() []whales.Whale) {
 			}
 		})
 	})
-}
-
-// Heaviest 是开了它最重的后果，写在开关底下。系统太旧开不了的，换成要多新。
-func Heaviest(u Use) string {
-	if !u.Supported {
-		return locales.ComputerTooOldMore(u.Needs)
-	}
-	return locales.ComputerWarning()
 }
 
 // facts 是打开之前要知道的几件事，后果最重的排第一。

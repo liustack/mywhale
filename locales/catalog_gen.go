@@ -2507,38 +2507,6 @@ func (msgs Messages) LeafCloseFiles() string {
 	return Catalog.Format(msgs.locale, "leafCloseFiles", nil)
 }
 
-// LeafCloseSkills says "Close Skills"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseSkills() string {
-	return Catalog.Say("leafCloseSkills", nil)
-}
-
-// LeafCloseSkills says "Close Skills"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseSkills() string {
-	return Catalog.Format(msgs.locale, "leafCloseSkills", nil)
-}
-
-// LeafCloseConnectors says "Close Connectors"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseConnectors() string {
-	return Catalog.Say("leafCloseConnectors", nil)
-}
-
-// LeafCloseConnectors says "Close Connectors"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseConnectors() string {
-	return Catalog.Format(msgs.locale, "leafCloseConnectors", nil)
-}
-
 // LeafCloseMemory says "Close Memory"
 // in the language the app shows.
 //
@@ -3113,38 +3081,6 @@ func (msgs Messages) HandItemState(name string, state string) string {
 	return Catalog.Format(msgs.locale, "handItemState", map[string]any{"name": name, "state": state})
 }
 
-// HandPageSkills says "Its skills"
-// in the language the app shows.
-//
-// VoiceOver name of the page.
-func HandPageSkills() string {
-	return Catalog.Say("handPageSkills", nil)
-}
-
-// HandPageSkills says "Its skills"
-// in the language of msgs.
-//
-// VoiceOver name of the page.
-func (msgs Messages) HandPageSkills() string {
-	return Catalog.Format(msgs.locale, "handPageSkills", nil)
-}
-
-// HandPageConnectors says "Its connectors"
-// in the language the app shows.
-//
-// VoiceOver name of the page.
-func HandPageConnectors() string {
-	return Catalog.Say("handPageConnectors", nil)
-}
-
-// HandPageConnectors says "Its connectors"
-// in the language of msgs.
-//
-// VoiceOver name of the page.
-func (msgs Messages) HandPageConnectors() string {
-	return Catalog.Format(msgs.locale, "handPageConnectors", nil)
-}
-
 // HandPageMemory says "Its memory"
 // in the language the app shows.
 //
@@ -3159,70 +3095,6 @@ func HandPageMemory() string {
 // VoiceOver name of the page.
 func (msgs Messages) HandPageMemory() string {
 	return Catalog.Format(msgs.locale, "handPageMemory", nil)
-}
-
-// HandNoSkills says "No skills yet"
-// in the language the app shows.
-//
-// On the empty page of skills.
-func HandNoSkills() string {
-	return Catalog.Say("handNoSkills", nil)
-}
-
-// HandNoSkills says "No skills yet"
-// in the language of msgs.
-//
-// On the empty page of skills.
-func (msgs Messages) HandNoSkills() string {
-	return Catalog.Format(msgs.locale, "handNoSkills", nil)
-}
-
-// HandNoSkillsDetail says "A skill saves how something is done, so it’s done the same way next time."
-// in the language the app shows.
-//
-// Below that title.
-func HandNoSkillsDetail() string {
-	return Catalog.Say("handNoSkillsDetail", nil)
-}
-
-// HandNoSkillsDetail says "A skill saves how something is done, so it’s done the same way next time."
-// in the language of msgs.
-//
-// Below that title.
-func (msgs Messages) HandNoSkillsDetail() string {
-	return Catalog.Format(msgs.locale, "handNoSkillsDetail", nil)
-}
-
-// HandNoConnectors says "No connectors yet"
-// in the language the app shows.
-//
-// On the empty page of connectors.
-func HandNoConnectors() string {
-	return Catalog.Say("handNoConnectors", nil)
-}
-
-// HandNoConnectors says "No connectors yet"
-// in the language of msgs.
-//
-// On the empty page of connectors.
-func (msgs Messages) HandNoConnectors() string {
-	return Catalog.Format(msgs.locale, "handNoConnectors", nil)
-}
-
-// HandNoConnectorsDetail says "Connect other apps and websites so it can use them."
-// in the language the app shows.
-//
-// Below that title.
-func HandNoConnectorsDetail() string {
-	return Catalog.Say("handNoConnectorsDetail", nil)
-}
-
-// HandNoConnectorsDetail says "Connect other apps and websites so it can use them."
-// in the language of msgs.
-//
-// Below that title.
-func (msgs Messages) HandNoConnectorsDetail() string {
-	return Catalog.Format(msgs.locale, "handNoConnectorsDetail", nil)
 }
 
 // HandBuiltIn says "Built In"
@@ -3257,38 +3129,6 @@ func (msgs Messages) HandConnected() string {
 	return Catalog.Format(msgs.locale, "handConnected", nil)
 }
 
-// HandNewSkill says "New Skill…"
-// in the language the app shows.
-//
-// Button.
-func HandNewSkill() string {
-	return Catalog.Say("handNewSkill", nil)
-}
-
-// HandNewSkill says "New Skill…"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) HandNewSkill() string {
-	return Catalog.Format(msgs.locale, "handNewSkill", nil)
-}
-
-// HandNewConnector says "New Connector…"
-// in the language the app shows.
-//
-// Button.
-func HandNewConnector() string {
-	return Catalog.Say("handNewConnector", nil)
-}
-
-// HandNewConnector says "New Connector…"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) HandNewConnector() string {
-	return Catalog.Format(msgs.locale, "handNewConnector", nil)
-}
-
 // HandDrafts says "Not Finished"
 // in the language the app shows.
 //
@@ -3303,22 +3143,6 @@ func HandDrafts() string {
 // Heading over skills that are still being written.
 func (msgs Messages) HandDrafts() string {
 	return Catalog.Format(msgs.locale, "handDrafts", nil)
-}
-
-// HandOnlyThisWhale says "These switches are only for {name}."
-// in the language the app shows.
-//
-// Under the switches on the page of one whale.
-func HandOnlyThisWhale(name string) string {
-	return Catalog.Say("handOnlyThisWhale", map[string]any{"name": name})
-}
-
-// HandOnlyThisWhale says "These switches are only for {name}."
-// in the language of msgs.
-//
-// Under the switches on the page of one whale.
-func (msgs Messages) HandOnlyThisWhale(name string) string {
-	return Catalog.Format(msgs.locale, "handOnlyThisWhale", map[string]any{"name": name})
 }
 
 // HandForeign says "From Elsewhere"
@@ -3337,22 +3161,6 @@ func HandForeign() string {
 // put there.
 func (msgs Messages) HandForeign() string {
 	return Catalog.Format(msgs.locale, "handForeign", nil)
-}
-
-// HandForeignDetail says "You didn’t add these here. They were already in its folder."
-// in the language the app shows.
-//
-// Below that heading.
-func HandForeignDetail() string {
-	return Catalog.Say("handForeignDetail", nil)
-}
-
-// HandForeignDetail says "You didn’t add these here. They were already in its folder."
-// in the language of msgs.
-//
-// Below that heading.
-func (msgs Messages) HandForeignDetail() string {
-	return Catalog.Format(msgs.locale, "handForeignDetail", nil)
 }
 
 // HandDraftRewrite says "Write It Again"
@@ -3451,22 +3259,6 @@ func (msgs Messages) HandDraftReady() string {
 	return Catalog.Format(msgs.locale, "handDraftReady", nil)
 }
 
-// HandDraftReadyLong says "Written and ready for you to review"
-// in the language the app shows.
-//
-// The same in full.
-func HandDraftReadyLong() string {
-	return Catalog.Say("handDraftReadyLong", nil)
-}
-
-// HandDraftReadyLong says "Written and ready for you to review"
-// in the language of msgs.
-//
-// The same in full.
-func (msgs Messages) HandDraftReadyLong() string {
-	return Catalog.Format(msgs.locale, "handDraftReadyLong", nil)
-}
-
 // HandDraftNew says "New skill"
 // in the language the app shows.
 //
@@ -3483,40 +3275,6 @@ func (msgs Messages) HandDraftNew() string {
 	return Catalog.Format(msgs.locale, "handDraftNew", nil)
 }
 
-// HandToolCount says "{count, plural, one {# tool} other {# tools}}"
-// in the language the app shows.
-//
-// Under a connector.
-func HandToolCount(count int) string {
-	return Catalog.Say("handToolCount", map[string]any{"count": count})
-}
-
-// HandToolCount says "{count, plural, one {# tool} other {# tools}}"
-// in the language of msgs.
-//
-// Under a connector.
-func (msgs Messages) HandToolCount(count int) string {
-	return Catalog.Format(msgs.locale, "handToolCount", map[string]any{"count": count})
-}
-
-// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
-// in the language the app shows.
-//
-// Under a connector that works. count is all of its tools, direct those
-// that never ask.
-func HandToolsDirect(count int, direct int) string {
-	return Catalog.Say("handToolsDirect", map[string]any{"count": count, "direct": direct})
-}
-
-// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
-// in the language of msgs.
-//
-// Under a connector that works. count is all of its tools, direct those
-// that never ask.
-func (msgs Messages) HandToolsDirect(count int, direct int) string {
-	return Catalog.Format(msgs.locale, "handToolsDirect", map[string]any{"count": count, "direct": direct})
-}
-
 // HandTrying says "Testing"
 // in the language the app shows.
 //
@@ -3531,22 +3289,6 @@ func HandTrying() string {
 // State of a connector that is being tested.
 func (msgs Messages) HandTrying() string {
 	return Catalog.Format(msgs.locale, "handTrying", nil)
-}
-
-// HandNotTried says "Not working: the connection hasn’t been tested"
-// in the language the app shows.
-//
-// State of a connector.
-func HandNotTried() string {
-	return Catalog.Say("handNotTried", nil)
-}
-
-// HandNotTried says "Not working: the connection hasn’t been tested"
-// in the language of msgs.
-//
-// State of a connector.
-func (msgs Messages) HandNotTried() string {
-	return Catalog.Format(msgs.locale, "handNotTried", nil)
 }
 
 // HandToolsOff says "Not working: all its tools are off"
@@ -4003,72 +3745,6 @@ func AccessNone() string {
 // What the menu of accessTitle says now.
 func (msgs Messages) AccessNone() string {
 	return Catalog.Format(msgs.locale, "accessNone", nil)
-}
-
-// AccessChoose says "Choose…"
-// in the language the app shows.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func AccessChoose() string {
-	return Catalog.Say("accessChoose", nil)
-}
-
-// AccessChoose says "Choose…"
-// in the language of msgs.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func (msgs Messages) AccessChoose() string {
-	return Catalog.Format(msgs.locale, "accessChoose", nil)
-}
-
-// AccessHolders says "Whales that have it"
-// in the language the app shows.
-//
-// In the page of the browser and of computer use: a row that names the
-// whales it is on for.
-func AccessHolders() string {
-	return Catalog.Say("accessHolders", nil)
-}
-
-// AccessHolders says "Whales that have it"
-// in the language of msgs.
-//
-// In the page of the browser and of computer use: a row that names the
-// whales it is on for.
-func (msgs Messages) AccessHolders() string {
-	return Catalog.Format(msgs.locale, "accessHolders", nil)
-}
-
-// AccessHoldersNone says "None yet"
-// in the language the app shows.
-//
-// Next to accessHolders when it is on for no whale.
-func AccessHoldersNone() string {
-	return Catalog.Say("accessHoldersNone", nil)
-}
-
-// AccessHoldersNone says "None yet"
-// in the language of msgs.
-//
-// Next to accessHolders when it is on for no whale.
-func (msgs Messages) AccessHoldersNone() string {
-	return Catalog.Format(msgs.locale, "accessHoldersNone", nil)
-}
-
-// AccessHoldersDetail says "Turn it on or off for a whale in its inspector, under Connectors."
-// in the language the app shows.
-//
-// Under the row accessHolders.
-func AccessHoldersDetail() string {
-	return Catalog.Say("accessHoldersDetail", nil)
-}
-
-// AccessHoldersDetail says "Turn it on or off for a whale in its inspector, under Connectors."
-// in the language of msgs.
-//
-// Under the row accessHolders.
-func (msgs Messages) AccessHoldersDetail() string {
-	return Catalog.Format(msgs.locale, "accessHoldersDetail", nil)
 }
 
 // AccessNextTalk says "Starts with the next message to {names}"
@@ -5151,6 +4827,92 @@ func (msgs Messages) SkillsNotFor(name string) string {
 	return Catalog.Format(msgs.locale, "skillsNotFor", map[string]any{"name": name})
 }
 
+// SkillsDraftWriting says "{name} is writing it"
+// in the language the app shows.
+//
+// A skill draft in the skills window that a whale is still writing.
+func SkillsDraftWriting(name string) string {
+	return Catalog.Say("skillsDraftWriting", map[string]any{"name": name})
+}
+
+// SkillsDraftWriting says "{name} is writing it"
+// in the language of msgs.
+//
+// A skill draft in the skills window that a whale is still writing.
+func (msgs Messages) SkillsDraftWriting(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftWriting", map[string]any{"name": name})
+}
+
+// SkillsDraftReady says "{name} wrote it. It’s ready for you to review"
+// in the language the app shows.
+//
+// A skill draft in the skills window that is written and waits on its card
+// in the chat.
+func SkillsDraftReady(name string) string {
+	return Catalog.Say("skillsDraftReady", map[string]any{"name": name})
+}
+
+// SkillsDraftReady says "{name} wrote it. It’s ready for you to review"
+// in the language of msgs.
+//
+// A skill draft in the skills window that is written and waits on its card
+// in the chat.
+func (msgs Messages) SkillsDraftReady(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftReady", map[string]any{"name": name})
+}
+
+// SkillsDraftFailed says "{name} couldn’t write it"
+// in the language the app shows.
+//
+// A skill draft in the skills window that came to nothing. The reason
+// follows below it.
+func SkillsDraftFailed(name string) string {
+	return Catalog.Say("skillsDraftFailed", map[string]any{"name": name})
+}
+
+// SkillsDraftFailed says "{name} couldn’t write it"
+// in the language of msgs.
+//
+// A skill draft in the skills window that came to nothing. The reason
+// follows below it.
+func (msgs Messages) SkillsDraftFailed(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftFailed", map[string]any{"name": name})
+}
+
+// SkillsForeignIn says "In the skills folder of {name}"
+// in the language the app shows.
+//
+// A skill the app didn’t add, found in the skills folder of one or more
+// whales. name is one name or a list.
+func SkillsForeignIn(name string) string {
+	return Catalog.Say("skillsForeignIn", map[string]any{"name": name})
+}
+
+// SkillsForeignIn says "In the skills folder of {name}"
+// in the language of msgs.
+//
+// A skill the app didn’t add, found in the skills folder of one or more
+// whales. name is one name or a list.
+func (msgs Messages) SkillsForeignIn(name string) string {
+	return Catalog.Format(msgs.locale, "skillsForeignIn", map[string]any{"name": name})
+}
+
+// SkillsForeignDetail says "It wasn’t added here. Whales can read it, and the app leaves it alone."
+// in the language the app shows.
+//
+// Under skillsForeignIn.
+func SkillsForeignDetail() string {
+	return Catalog.Say("skillsForeignDetail", nil)
+}
+
+// SkillsForeignDetail says "It wasn’t added here. Whales can read it, and the app leaves it alone."
+// in the language of msgs.
+//
+// Under skillsForeignIn.
+func (msgs Messages) SkillsForeignDetail() string {
+	return Catalog.Format(msgs.locale, "skillsForeignDetail", nil)
+}
+
 // SkillsWhen says "When to Use It"
 // in the language the app shows.
 //
@@ -5197,24 +4959,6 @@ func SkillsHow() string {
 // Heading over the text of the skill.
 func (msgs Messages) SkillsHow() string {
 	return Catalog.Format(msgs.locale, "skillsHow", nil)
-}
-
-// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
-// in the language the app shows.
-//
-// Under the steps of a skill. when picks the case, day is a weekday or a
-// date. name is the short name whales use.
-func SkillsHowDetail(when string, day string, name string) string {
-	return Catalog.Say("skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
-}
-
-// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
-// in the language of msgs.
-//
-// Under the steps of a skill. when picks the case, day is a weekday or a
-// date. name is the short name whales use.
-func (msgs Messages) SkillsHowDetail(when string, day string, name string) string {
-	return Catalog.Format(msgs.locale, "skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
 }
 
 // SkillsUnreadable says "The text can’t be read"
@@ -7453,24 +7197,6 @@ func ComputerHelperMore() string {
 // Below that line.
 func (msgs Messages) ComputerHelperMore() string {
 	return Catalog.Format(msgs.locale, "computerHelperMore", nil)
-}
-
-// ComputerWarning says "Sees your screen, clicks and types. If you allow an app, it does anything there without asking."
-// in the language the app shows.
-//
-// Under the switch for computer use in a whale’s connectors: the gravest
-// thing about turning it on.
-func ComputerWarning() string {
-	return Catalog.Say("computerWarning", nil)
-}
-
-// ComputerWarning says "Sees your screen, clicks and types. If you allow an app, it does anything there without asking."
-// in the language of msgs.
-//
-// Under the switch for computer use in a whale’s connectors: the gravest
-// thing about turning it on.
-func (msgs Messages) ComputerWarning() string {
-	return Catalog.Format(msgs.locale, "computerWarning", nil)
 }
 
 // ComputerOpen says "Open"

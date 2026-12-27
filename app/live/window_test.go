@@ -440,30 +440,50 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	})
 }
 
-// 从没开过浏览器的库里，在右栏一拨就开了。操作电脑也是，都只开给这一头。
-func TestTheBrowserOpensFromTheSidePanel(t *testing.T) {
+// 从没开过浏览器的库里，在连接器窗口里挑一头就开了。操作电脑也是，都只开给挑的那一头。
+// 右栏那一行照实说浏览器连不上。
+func TestTheBrowserOpensFromItsPage(t *testing.T) {
 	window(t, func(d *desk) {
 		id, other := d.main(), d.NewWhale("阿白", "")
 		if n := len(d.sv.Connectors.Connectors()); n != 0 {
 			d.T.Fatalf("库里已经有 %d 个连接器", n)
 		}
-		d.press("连接器")
-		d.pass(time.Second)
-		for _, name := range []string{"浏览器", "操作电脑"} {
-			all := slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch || a.Name != name })
-			if len(all) != 1 {
-				d.T.Fatalf("「%s」的开关有 %d 个：%q", name, len(all), d.ui.Texts())
+		plugs := app.NewConnectorsWindow(d.sv, ui.NewSignal[float32](theme.SizeBody))
+		w := ui.NewTesterWith(plugs.View, theme.LibraryWidth, theme.LibraryHeight, ui.TesterOptions{Now: time.Now()})
+		defer w.Close()
+		w.SetLocale("zh-CN")
+		give := func() {
+			d.T.Helper()
+			at := slices.DeleteFunc(w.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleText || !strings.HasPrefix(a.Name, "谁能用，") })
+			if len(at) != 1 {
+				d.T.Fatalf("没有「谁能用」：%q", w.Texts())
 			}
-			b := all[0].Bounds
-			d.ui.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-			d.pass(3 * time.Second)
+			b := at[0].Bounds
+			w.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+			if err := w.ChooseMenuItem("小鲸"); err != nil {
+				d.T.Fatal(err)
+			}
+			d.Sleep(3 * time.Second)
+			w.Advance(time.Second)
+			d.Settle()
 		}
+		w.Advance(time.Second)
+		give()
+		row := slices.IndexFunc(w.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleListItem && a.Name == "操作电脑" })
+		if row < 0 {
+			d.T.Fatalf("左边没有操作电脑：%q", w.Texts())
+		}
+		b := w.AccessAll()[row].Bounds
+		w.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+		w.Advance(time.Second)
+		give()
 		if !d.sv.Connectors.Browser(id).On || !d.sv.Computer.Computer(id).On {
-			d.T.Errorf("拨开以后，浏览器 %+v，操作电脑 %+v", d.sv.Connectors.Browser(id), d.sv.Computer.Computer(id))
+			d.T.Errorf("挑了小鲸以后，浏览器 %+v，操作电脑 %+v", d.sv.Connectors.Browser(id), d.sv.Computer.Computer(id))
 		}
 		if d.sv.Connectors.Browser(other).On || d.sv.Computer.Computer(other).On {
 			d.T.Error("另一头也开了")
 		}
-		d.shows("连不上：这台电脑没装 Google Chrome")
+		d.pass(time.Second)
+		d.shows("「浏览器」连不上")
 	})
 }

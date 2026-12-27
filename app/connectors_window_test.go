@@ -126,7 +126,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 	if !d.row(t, "浏览器").Selected || !d.HasText("点什么、填什么，每次先问你") {
 		t.Errorf("一打开没停在浏览器：%q", d.Texts())
 	}
-	for _, want := range []string{"自带的", "还没有", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
+	for _, want := range []string{"自带的", "还没给谁", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
 		if !d.HasText(want) {
 			t.Errorf("一个都没接，没写「%s」：%q", want, d.Texts())
 		}
@@ -307,6 +307,7 @@ func TestAGroupOfToolsHasItsRules(t *testing.T) {
 // 浏览器里跑代码和传文件的那几个，整组怎么改都不动，只能一个个打开。
 func TestTheBrowserKeepsTheHeavyToolsOut(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1600})
+	d.more(t)
 	alone := func(what string, want connectors.Tier) {
 		t.Helper()
 		at := d.tiers(t, "浏览器")
@@ -354,6 +355,7 @@ func TestToolsReadLikeWords(t *testing.T) {
 		t.Error("说明应当在名字上面")
 	}
 	d.pick(t, "浏览器")
+	d.more(t)
 	d.do(t, "逐个设置")
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "browser_") {
@@ -373,21 +375,32 @@ func TestToolsReadLikeWords(t *testing.T) {
 	}
 }
 
-// 浏览器和操作电脑在右栏里一头一头开，这里只写谁开着。操作电脑拨了没换上的照实写。
-func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
+// 浏览器和操作电脑一头一头开，在它们那一页的「谁能用」里挑，菜单里没有「所有鲸鱼」。
+// 窗口里没有开关。拨了没换上的照实写。
+func TestWhoHasTheBuiltInTwo(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	sv := d.world.Services()
-	if !d.HasText("东京之行") || len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
-		t.Errorf("浏览器那一页写着 %q", d.Texts())
+	if len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
+		t.Errorf("浏览器那一页有开关：%q", d.Texts())
 	}
+	d.do(t, "谁能用，"+d.who(t))
+	if items := d.Menu(); slices.Contains(items, "所有鲸鱼，包括以后新建的") || len(items) != len(sv.Whales.Whales()) {
+		t.Errorf("浏览器的菜单是 %q", items)
+	}
+	d.CloseMenu()
+	d.give(t, "1.4 发版")
+	if !sv.Connectors.Browser(fake.Release).On || sv.Connectors.Browser(fake.Main).On {
+		t.Errorf("给了 1.4 发版，浏览器是 %+v，小鲸是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
+	}
+
 	d.pick(t, "操作电脑")
 	d.after()
-	was := d.HasText("小鲸")
-	if err := sv.Computer.Set(fake.Main, !sv.Computer.Computer(fake.Main).On); err != nil {
-		t.Fatal(err)
+	was := sv.Computer.Computer(fake.Main).On
+	d.give(t, "小鲸")
+	if sv.Computer.Computer(fake.Main).On == was || sv.Computer.Computer(fake.Release).On {
+		t.Errorf("拨了小鲸，操作电脑是 %+v，1.4 发版是 %+v", sv.Computer.Computer(fake.Main), sv.Computer.Computer(fake.Release))
 	}
-	d.Advance(settle)
-	if d.HasText("小鲸") == was || !d.HasText("下次跟小鲸说话时生效") {
+	if !d.HasText("下次跟小鲸说话时生效") {
 		t.Errorf("拨了还没换上，写着 %q", d.Texts())
 	}
 	d.after()
@@ -395,6 +408,45 @@ func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
 		t.Errorf("换上了还写着 %q", d.Texts())
 	}
 	d.tidy(t)
+}
+
+// 能改东西的工具改成直接用了，「更多」收着也写在外面。
+func TestAConnectorSaysWhatWontAsk(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	d.pick(t, "待办清单")
+	if d.HasText("不会先问你") {
+		t.Errorf("都会先问，却说不问：%q", d.Texts())
+	}
+	if err := d.gang(t, "能改东西的", "直接用"); err != nil {
+		t.Fatal(err)
+	}
+	d.do(t, "更多")
+	if _, ok := d.starts("能改东西的"); ok || !d.HasText("「create_issue」不会先问你") {
+		t.Errorf("收起「更多」，没说哪个不问：%q", d.Texts())
+	}
+}
+
+// 默认的样子「更多」收着：给了所有鲸鱼，只看不改的直接用，能改东西的先问。
+func TestUsualConnectorTucksItsTools(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	rack := d.world.Services().Connectors
+	for _, err := range []error{rack.SetForWhale(1102, fake.Newborn, true), rack.SetTool(1102, "delete_issue", connectors.ToolAsk)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.pick(t, "账本")
+	d.pick(t, "待办清单")
+	if _, ok := d.starts("谁能用，"); ok {
+		t.Errorf("默认的样子，谁能用还摊开着：%q", d.Texts())
+	}
+	if _, ok := d.starts("能改东西的"); ok {
+		t.Errorf("默认的样子，工具还摊开着：%q", d.Texts())
+	}
+	d.more(t)
+	if d.who(t) != "所有鲸鱼" || d.said(t, "能改东西的") != "先问我" || d.said(t, "只看不改的") != "直接用" {
+		t.Errorf("打开「更多」是 %q", d.Texts())
+	}
 }
 
 // 权限给谁、最重的后果是什么都说清。系统太旧就说要多新。
@@ -413,8 +465,8 @@ func TestComputerSaysWhoGetsTheRights(t *testing.T) {
 	w.AgeSystem()
 	old := connectorsIn(t, prefsSetup{still: true, h: 1000, world: w})
 	old.pick(t, "操作电脑")
-	if !old.HasText("要 macOS 14 或更新的。") {
-		t.Errorf("系统太旧，没说要多新：%q", old.Texts())
+	if a, ok := old.starts("谁能用，"); !ok || !a.Disabled || !old.HasText("要 macOS 14 或更新的。") {
+		t.Errorf("系统太旧，拨得动，或者没说要多新：%q", old.Texts())
 	}
 }
 
@@ -432,34 +484,22 @@ func (d *drawer) uses(t *testing.T, title string) (on []int64, every bool) {
 	return on, c.Everyone
 }
 
-// 从连接器窗口直接新建，谁都不默认给，没选就建不了。从一头鲸鱼的右栏来，默认只给它。
-func TestANewConnectorAsksWhoCanUseIt(t *testing.T) {
+// 新接的连接器默认给所有鲸鱼，以后新建的也有。谁能用收在「更多」里，不用挑也建得了，
+// 要少给哪一头在「更多」里改。改已有的表单里不问谁能用。
+func TestANewConnectorGoesToEveryone(t *testing.T) {
 	fill := func(d *drawer, name string) {
 		d.write(t, "名字", name)
 		d.write(t, "网址", "https://mcp.example.com")
 	}
-	ready := func(d *drawer) bool {
-		a, ok := d.AccessByRole(ui.RoleButton, "创建并连接")
-		return ok && !a.Disabled
-	}
 	d := connectorsIn(t, prefsSetup{still: true, h: 900})
 	d.do(t, "新建连接器…")
 	fill(d, "日历")
-	if got := d.who(t); got != "请选择" || ready(d) {
-		t.Errorf("还没选，写着「%s」，能不能创建 %v", got, ready(d))
+	if a, ok := d.AccessByRole(ui.RoleButton, "创建并连接"); !ok || a.Disabled || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return strings.HasPrefix(a.Name, "谁能用，") && a.Bounds.X <= 700 }) {
+		t.Errorf("新建的表单里摊着谁能用，或者建不了：%q", d.Texts())
 	}
 	d.Key(0, ui.KeyEnter)
 	d.Advance(settle)
-	if !d.HasText("请选择") || slices.ContainsFunc(d.world.Services().Connectors.Connectors(), func(c connectors.Connector) bool { return c.Title == "日历" }) {
-		t.Error("没选谁能用，按回车就建了")
-	}
-	d.give(t, "小鲸")
-	d.give(t, "东京之行")
-	if got := d.who(t); got != "2 头鲸鱼" || !ready(d) {
-		t.Errorf("选了两头，写着「%s」，能不能创建 %v", got, ready(d))
-	}
-	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "日历"); every || !slices.Equal(on, []int64{fake.Main, fake.Tokyo}) {
+	if on, every := d.uses(t, "日历"); !every || len(on) != len(d.world.Services().Whales.Whales()) {
 		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
 	}
 	if !d.row(t, "日历").Selected {
@@ -468,29 +508,17 @@ func TestANewConnectorAsksWhoCanUseIt(t *testing.T) {
 
 	d.do(t, "新建连接器…")
 	fill(d, "地图")
-	d.give(t, "所有鲸鱼，包括以后新建的")
+	d.more(t)
 	d.give(t, "Podcast")
 	if got := d.who(t); got != "所有鲸鱼，除了「Podcast」" {
 		t.Errorf("写着「%s」", got)
 	}
-	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "地图"); !every || slices.Contains(on, fake.Newborn) || !slices.Contains(on, fake.Main) {
-		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
-	}
-
-	d = connectorsIn(t, prefsSetup{still: true, h: 900})
-	d.plugs.Show(connectors.At{New: true, For: fake.Release})
-	d.Advance(settle)
-	fill(d, "日历")
-	if got := d.who(t); got != "只有「1.4 发版」" || !ready(d) {
-		t.Errorf("从 1.4 发版来的，写着「%s」", got)
-	}
 	d.do(t, "取消", "接着填")
-	if got := d.who(t); got != "只有「1.4 发版」" {
+	if got := d.who(t); got != "所有鲸鱼，除了「Podcast」" {
 		t.Errorf("回来接着填，写着「%s」", got)
 	}
 	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "日历"); every || !slices.Equal(on, []int64{fake.Release}) {
+	if on, every := d.uses(t, "地图"); !every || slices.Contains(on, fake.Newborn) || !slices.Contains(on, fake.Main) {
 		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
 	}
 	d.do(t, "编辑…")
@@ -599,7 +627,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		if want.Values[0].Value != "" && slices.Contains(d.Texts(), want.Values[0].Value) {
 			t.Error("粘进来的密钥原样写在界面上")
 		}
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if !reflect.DeepEqual(got.last, want) {
 			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
@@ -615,7 +642,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		t.Errorf("粘完光标在「%s」", a.Name)
 	}
 	d.Type("tr-123")
-	d.give(t, "小鲸")
 	d.do(t, "创建并连接")
 	if want := []connectors.Value{{Name: "Authorization", Value: "Bearer tr-123", Secret: true}}; !slices.Equal(d.wires.last.Values, want) {
 		t.Errorf("存下的密钥是 %+v", d.wires.last.Values)
@@ -630,7 +656,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		d.SetClipboard(text)
 		d.Key(ui.Cmd, ui.KeyV)
 		d.Advance(settle)
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if !reflect.DeepEqual(d.wires.last, want) {
 			t.Errorf("粘了 %s，存下的是 %+v", text, d.wires.last)
@@ -667,7 +692,6 @@ func TestCommandsSurviveTheForm(t *testing.T) {
 		d.do(t, "新建连接器…", "这台电脑上的程序")
 		d.write(t, "名字", "试")
 		d.write(t, "命令", line)
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
 			t.Errorf("%s 拆成了 %q", line, all)
@@ -789,9 +813,9 @@ func TestTourConnectors(t *testing.T) {
 		d.Advance(time.Second)
 		d.shoot(t, "connector-pasted"+tag)
 		d = at("", 700, nil)
-		d.plugs.Show(connectors.At{New: true, For: fake.Release})
+		d.plugs.Show(connectors.At{New: true})
 		d.Advance(time.Second)
-		d.do(t, "谁能用，"+d.who(t))
-		d.shoot(t, "connector-new-who"+tag)
+		d.more(t)
+		d.shoot(t, "connector-new-more"+tag)
 	}
 }

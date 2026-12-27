@@ -105,7 +105,7 @@ type Library interface {
 	// Ask 让鲸鱼把对话里从 from 到 to 的做法写成技能。写好了才有卡片，写的过程看 Drafts。
 	// improves 是改进已有的哪个技能，0 是新写一个。
 	Ask(whale, from, to int64, hint string, improves int64) error
-	// Accept 照你改过的样子收下一份草稿，只有写它的鲸鱼从此有了。改进已有的，谁能用照原来的。
+	// Accept 照你改过的样子收下一份草稿，和手写的一样所有鲸鱼从此都有了。改进已有的，谁能用照原来的。
 	Accept(draft int64, t Text) error
 	// Drop 不要一份草稿。
 	Drop(draft int64) error

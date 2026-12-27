@@ -796,14 +796,6 @@
   "@leafCloseFiles": {
     "description": "Tooltip of the close button."
   },
-  "leafCloseSkills": "Close Skills",
-  "@leafCloseSkills": {
-    "description": "Tooltip of the close button."
-  },
-  "leafCloseConnectors": "Close Connectors",
-  "@leafCloseConnectors": {
-    "description": "Tooltip of the close button."
-  },
   "leafCloseMemory": "Close Memory",
   "@leafCloseMemory": {
     "description": "Tooltip of the close button."
@@ -975,33 +967,9 @@
       }
     }
   },
-  "handPageSkills": "Its skills",
-  "@handPageSkills": {
-    "description": "VoiceOver name of the page."
-  },
-  "handPageConnectors": "Its connectors",
-  "@handPageConnectors": {
-    "description": "VoiceOver name of the page."
-  },
   "handPageMemory": "Its memory",
   "@handPageMemory": {
     "description": "VoiceOver name of the page."
-  },
-  "handNoSkills": "No skills yet",
-  "@handNoSkills": {
-    "description": "On the empty page of skills."
-  },
-  "handNoSkillsDetail": "A skill saves how something is done, so it’s done the same way next time.",
-  "@handNoSkillsDetail": {
-    "description": "Below that title."
-  },
-  "handNoConnectors": "No connectors yet",
-  "@handNoConnectors": {
-    "description": "On the empty page of connectors."
-  },
-  "handNoConnectorsDetail": "Connect other apps and websites so it can use them.",
-  "@handNoConnectorsDetail": {
-    "description": "Below that title."
   },
   "handBuiltIn": "Built In",
   "@handBuiltIn": {
@@ -1011,34 +979,13 @@
   "@handConnected": {
     "description": "Heading over the connectors you added yourself."
   },
-  "handNewSkill": "New Skill…",
-  "@handNewSkill": {
-    "description": "Button."
-  },
-  "handNewConnector": "New Connector…",
-  "@handNewConnector": {
-    "description": "Button."
-  },
   "handDrafts": "Not Finished",
   "@handDrafts": {
     "description": "Heading over skills that are still being written."
   },
-  "handOnlyThisWhale": "These switches are only for {name}.",
-  "@handOnlyThisWhale": {
-    "description": "Under the switches on the page of one whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "handForeign": "From Elsewhere",
   "@handForeign": {
     "description": "Heading over skills found in the whale’s folder that the app did not put there."
-  },
-  "handForeignDetail": "You didn’t add these here. They were already in its folder.",
-  "@handForeignDetail": {
-    "description": "Below that heading."
   },
   "handDraftRewrite": "Write It Again",
   "@handDraftRewrite": {
@@ -1064,42 +1011,13 @@
   "@handDraftReady": {
     "description": "State of a skill that is written and waits for the user to keep it."
   },
-  "handDraftReadyLong": "Written and ready for you to review",
-  "@handDraftReadyLong": {
-    "description": "The same in full."
-  },
   "handDraftNew": "New skill",
   "@handDraftNew": {
     "description": "Name of a draft that has none yet."
   },
-  "handToolCount": "{count, plural, one {# tool} other {# tools}}",
-  "@handToolCount": {
-    "description": "Under a connector.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "handToolsDirect": "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}",
-  "@handToolsDirect": {
-    "description": "Under a connector that works. count is all of its tools, direct those that never ask.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      }
-    }
-  },
   "handTrying": "Testing",
   "@handTrying": {
     "description": "State of a connector that is being tested."
-  },
-  "handNotTried": "Not working: the connection hasn’t been tested",
-  "@handNotTried": {
-    "description": "State of a connector."
   },
   "handToolsOff": "Not working: all its tools are off",
   "@handToolsOff": {
@@ -1280,22 +1198,6 @@
   "accessNone": "No whales yet",
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
-  },
-  "accessChoose": "Choose…",
-  "@accessChoose": {
-    "description": "A menu that says who can use a new connector, before anything is picked."
-  },
-  "accessHolders": "Whales that have it",
-  "@accessHolders": {
-    "description": "In the page of the browser and of computer use: a row that names the whales it is on for."
-  },
-  "accessHoldersNone": "None yet",
-  "@accessHoldersNone": {
-    "description": "Next to accessHolders when it is on for no whale."
-  },
-  "accessHoldersDetail": "Turn it on or off for a whale in its inspector, under Connectors.",
-  "@accessHoldersDetail": {
-    "description": "Under the row accessHolders."
   },
   "accessNextTalk": "Starts with the next message to {names}",
   "@accessNextTalk": {
@@ -1617,6 +1519,46 @@
       }
     }
   },
+  "skillsDraftWriting": "{name} is writing it",
+  "@skillsDraftWriting": {
+    "description": "A skill draft in the skills window that a whale is still writing.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsDraftReady": "{name} wrote it. It’s ready for you to review",
+  "@skillsDraftReady": {
+    "description": "A skill draft in the skills window that is written and waits on its card in the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsDraftFailed": "{name} couldn’t write it",
+  "@skillsDraftFailed": {
+    "description": "A skill draft in the skills window that came to nothing. The reason follows below it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsForeignIn": "In the skills folder of {name}",
+  "@skillsForeignIn": {
+    "description": "A skill the app didn’t add, found in the skills folder of one or more whales. name is one name or a list.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsForeignDetail": "It wasn’t added here. Whales can read it, and the app leaves it alone.",
+  "@skillsForeignDetail": {
+    "description": "Under skillsForeignIn."
+  },
   "skillsWhen": "When to Use It",
   "@skillsWhen": {
     "description": "Heading and field label."
@@ -1628,21 +1570,6 @@
   "skillsHow": "Steps",
   "@skillsHow": {
     "description": "Heading over the text of the skill."
-  },
-  "skillsHowDetail": "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} other {Changed {day}. Whales call it {name}.}}",
-  "@skillsHowDetail": {
-    "description": "Under the steps of a skill. when picks the case, day is a weekday or a date. name is the short name whales use.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      },
-      "day": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "skillsUnreadable": "The text can’t be read",
   "@skillsUnreadable": {
@@ -2322,10 +2249,6 @@
   "computerHelperMore": "That’s its name in System Settings.",
   "@computerHelperMore": {
     "description": "Below that line."
-  },
-  "computerWarning": "Sees your screen, clicks and types. If you allow an app, it does anything there without asking.",
-  "@computerWarning": {
-    "description": "Under the switch for computer use in a whale’s connectors: the gravest thing about turning it on."
   },
   "computerOpen": "Open",
   "@computerOpen": {

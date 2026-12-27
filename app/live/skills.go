@@ -283,7 +283,7 @@ func (b library) Accept(draft int64, t skills.Text) error {
 		return err
 	}
 	defer done()
-	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t), false)
+	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t))
 	return plain(err)
 }
 

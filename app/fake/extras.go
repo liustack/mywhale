@@ -19,6 +19,7 @@ import (
 type extras struct {
 	skills   []skill
 	drafts   []skills.Draft
+	foreign  map[int64][]string // 别人放进鲸鱼技能文件夹里的
 	plugs    []connectors.Connector
 	switched map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets  map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
@@ -155,9 +156,7 @@ func (b library) OfWhale(whale int64) skills.Shelf {
 	for _, k := range b.w.extras.skills {
 		out.Uses = append(out.Uses, k.use(whale))
 	}
-	if whale == Tokyo {
-		out.Strangers = []string{"old-notes"}
-	}
+	out.Strangers = slices.Clone(b.w.extras.foreign[whale])
 	return out
 }
 
@@ -247,7 +246,7 @@ func (b library) Accept(draft int64, t skills.Text) error {
 	if id != 0 {
 		err = b.Update(id, t)
 	} else {
-		id, err = b.Create(t, false)
+		id, err = b.Create(t, true)
 	}
 	if err != nil {
 		return err
@@ -593,6 +592,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	release.state[Builds] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
 	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Accounts).
 		state[Accounts] = skills.Use{State: skills.Waiting}
+	w.extras.foreign = map[int64][]string{Tokyo: {"old-notes"}}
 	w.extras.drafts = []skills.Draft{
 		{ID: 1051, Whale: Release, Hint: "写公告的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
 		{ID: 1052, Whale: Practice, Hint: "怎么归类错句", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
