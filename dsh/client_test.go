@@ -987,6 +987,36 @@ func TestAWhaleThatCannotBeAddedLeavesAllAsItWas(t *testing.T) {
 	}
 }
 
+// The tools a later whale may have are known to dsh from the start, and shown to
+// nobody else.
+func TestAWhaleIsAddedWithAToolThatWasAnnounced(t *testing.T) {
+	srv := dshtest.New(t)
+	cfg := srv.Config(plainWhale())
+	const later = dsh.ToolPrefix + "would_do"
+	cfg.Later = []string{later}
+	srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("好") })
+	c := startClient(t, cfg)
+	fresh := named(srv, "xiaobai")
+	fresh.Tools = append(slices.Clone(fresh.Tools), later)
+	fresh.ToolServer = &dsh.ToolServer{URL: "http://127.0.0.1:1/mcp", Token: "x"}
+	if err := c.AddWhale(testContext(t), fresh); err != nil {
+		t.Fatal(err)
+	}
+	// A turn fails when the whale is shown a tool it was not given, and when it is
+	// not shown one that it was.
+	for _, id := range []string{"xiaolan", "xiaobai"} {
+		s := open(t, c, id)
+		send(t, s, "在吗")
+		if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed {
+			t.Errorf("%s: %+v", id, end)
+		}
+	}
+	cfg.Later = []string{"bash"}
+	if _, err := cfg.Patch(); err == nil {
+		t.Error("a tool of dsh was announced")
+	}
+}
+
 func TestABrokenWhaleIsAddedAsBroken(t *testing.T) {
 	srv := dshtest.New(t)
 	srv.BreakWhale("xiaobai", "initial connection failed")
