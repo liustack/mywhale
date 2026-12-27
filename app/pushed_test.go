@@ -44,7 +44,7 @@ func TestTheSourceOfAPage(t *testing.T) {
 	}
 }
 
-// 铺满窗口：左栏、缩略图都让开，头留着，红绿灯在那里。Esc 先还原，再按才退。
+// 铺满窗口：左栏、缩略图、输入框都让开，头留着，红绿灯在那里。Esc 先还原，再按才退。
 func TestAPageFillsTheWindow(t *testing.T) {
 	for name, inGallery := range map[string]bool{"单独一页": false, "画廊": true} {
 		t.Run(name, func(t *testing.T) {

@@ -391,7 +391,6 @@ func TestPageOverTheConversation(t *testing.T) {
 	}
 	leaves("Cmd+F", func() { v.Key(ui.Cmd, ui.KeyF) })
 	v.Key(0, ui.KeyEscape)
-	leaves("a file", func() { v.DropFiles(ui.Point{X: 620, Y: 400}, v.last().path) })
 	leaves("another whale", func() { v.Key(ui.Cmd, ui.Key1) })
 	v.win.Go(fake.Tokyo)
 	v.Advance(settle)

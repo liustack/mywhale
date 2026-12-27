@@ -61,16 +61,19 @@ type Viewer struct {
 	// Lead is how much room the head of the page leaves at its left, for the
 	// window's buttons there. Nil leaves SM.
 	Lead func() float32
+	// Talk is how one talks to a whale about the page.
+	Talk kit.PageTalk
 
-	now   *ui.Signal[*visit] // over the conversation
-	front *ui.Signal[*visit] // the one in front, there or in the gallery: only it runs
-	quit  bool               // nothing is looked at any more
+	now   *ui.Signal[*visit]  // over the conversation
+	front *ui.Signal[*visit]  // the one in front, there or in the gallery: only it runs
+	foot  *ui.Signal[float32] // how high the field to talk in is
+	quit  bool                // nothing is looked at any more
 	c     *ui.Context
 }
 
 // New makes a viewer with nothing in it.
 func New(peek *files.Peek, looks Looks) *Viewer {
-	return &Viewer{Peek: peek, Looks: looks, now: ui.NewSignal[*visit](nil), front: ui.NewSignal[*visit](nil)}
+	return &Viewer{Peek: peek, Looks: looks, now: ui.NewSignal[*visit](nil), front: ui.NewSignal[*visit](nil), foot: ui.NewSignal[float32](0)}
 }
 
 // state is how a page is doing.

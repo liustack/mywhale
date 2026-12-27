@@ -99,6 +99,7 @@ type Thread struct {
 	// typing 是光标在不在输入框里。
 	typing *ui.Signal[bool]
 	whole  bool // 旧消息都取完了
+	beside bool // 在一个文件底下，见 About
 	// at 是离开时停在哪，nudge 是回来时还要补滚多少。
 	at    Spot
 	nudge float32

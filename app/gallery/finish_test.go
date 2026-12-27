@@ -259,8 +259,8 @@ func TestAWebPageAmongTheFiles(t *testing.T) {
 	}
 }
 
-// A web page fills the window: the strip goes. Escape
-// brings it back first, and closes the gallery after. A file that cannot fill
+// A web page fills the window: the strip and the field to talk in go. Escape
+// brings them back first, and closes the gallery after. A file that cannot fill
 // has it back too.
 func TestAWebPageFillsTheWindow(t *testing.T) {
 	r := enter(t, Trial{})
@@ -296,5 +296,31 @@ func TestAWebPageFillsTheWindow(t *testing.T) {
 	r.Advance(time.Second)
 	if ui.Untrack(r.v.Showing) {
 		t.Error("the next Escape does not close the gallery")
+	}
+}
+
+// The field to talk in lies under the strip and the stage above both. It is of the
+// file that shows.
+func TestTheFieldUnderTheFile(t *testing.T) {
+	r := enter(t, Trial{})
+	const high = 50
+	r.v.o.Talk = kit.PageTalk{Foot: func(path string, _ func()) {
+		ui.Box().Style(s.Height(high)).Children(func() { ui.Text("about " + filepath.Base(path)) })
+	}, Sign: func() { ui.Text("a sign") }}
+	sit := r.show(written(t, "图.png", "图二.png"), 0, nil)
+	if h := ui.Untrack(sit.area).Height; h != height-theme.BarHeight-theme.GalleryStrip-high {
+		t.Errorf("the stage is %v high", h)
+	}
+	if !r.HasText("about 图.png") || !r.HasText("a sign") {
+		t.Errorf("there are only %q", r.Texts())
+	}
+	strip, _ := r.AccessNamed("缩略图")
+	if end := strip.Bounds.Y + strip.Bounds.H; end != height-high {
+		t.Errorf("the strip ends at %v", end)
+	}
+	r.Key(0, ui.KeyRight)
+	r.settle()
+	if !r.HasText("about 图二.png") || r.HasText("about 图.png") {
+		t.Errorf("after a turn there are %q", r.Texts())
 	}
 }

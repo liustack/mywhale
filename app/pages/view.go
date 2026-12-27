@@ -31,7 +31,11 @@ func (v *Viewer) View() {
 func (v *Viewer) draw(it *visit, room ui.Element) {
 	size := room.Size()
 	whole := func() ui.Rect {
-		return ui.Rect{Y: theme.BarHeight, W: size.Get().Width, H: max(size.Get().Height-theme.BarHeight, 1)}
+		foot := v.foot.Get()
+		if it.fill.Get() {
+			foot = 0
+		}
+		return ui.Rect{Y: theme.BarHeight, W: size.Get().Width, H: max(size.Get().Height-theme.BarHeight-foot, 1)}
 	}
 	// from is the picture on the card, if it is in sight now.
 	from := ui.NewSignal(ui.Rect{}).OwnedWrite()
@@ -105,6 +109,11 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 			})
 		})
 		v.head(it).Style(ui.LiveOpacity(grown))
+		if v.Talk.Foot != nil {
+			ui.Show(func() bool { return !it.fill.Get() }, func() {
+				kit.PageFoot(v.foot, func() { v.Talk.Foot(it.Local(), it.back) }).Style(ui.LiveOpacity(grown))
+			})
+		}
 	})
 	it.back()
 }
@@ -185,6 +194,9 @@ func (v *Viewer) head(it *visit) ui.Element {
 	return kit.PageHead(kit.PageTop{Lead: lead, Name: func() string { return it.Name }, Back: func() { v.Leave() },
 		Says: func() {
 			v.says(it)
+			if v.Talk.Sign != nil {
+				v.Talk.Sign()
+			}
 		},
 		Tools: func() {
 			v.tools(it)

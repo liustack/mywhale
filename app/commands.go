@@ -158,7 +158,7 @@ func (w *Window) Commands() []Group {
 				now := ui.Untrack(t)
 				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
 			}},
-			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(ui.Untrack(t)) }},
+			{ID: "attach", Icon: "paperclip", Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(w.writing()) }},
 			{ID: "peek", Icon: "eye", Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(artifacts.Looks(w.made.Peek())) }},
 			{},
 			{ID: "approve", Icon: "checkmark", Title: locales.MenuApprove, Key: key(ui.Cmd, ui.KeyEnter), Ready: approving, Do: decide(true)},
@@ -337,7 +337,7 @@ func (w *Window) modal(groups []Group) []Group {
 		return groups
 	}
 	under := map[string]bool{"new": true, "rename": true, "routine": true, "files": true, "archive": true, "delete": true,
-		"amend": true, "learn": true, "attach": true, "latest": true, "tidies": true, "jump": true, "inbox": true}
+		"amend": true, "learn": true, "latest": true, "tidies": true, "jump": true, "inbox": true}
 	for i := range groups {
 		for j := range groups[i].Commands {
 			c := &groups[i].Commands[j]

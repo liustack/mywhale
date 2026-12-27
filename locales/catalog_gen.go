@@ -22297,6 +22297,60 @@ func (msgs Messages) FilesUnfill() string {
 	return Catalog.Format(msgs.locale, "filesUnfill", nil)
 }
 
+// FilesTalk says "Ask {name} about this file"
+// in the language the app shows.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func FilesTalk(name string) string {
+	return Catalog.Say("filesTalk", map[string]any{"name": name})
+}
+
+// FilesTalk says "Ask {name} about this file"
+// in the language of msgs.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func (msgs Messages) FilesTalk(name string) string {
+	return Catalog.Format(msgs.locale, "filesTalk", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language the app shows.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func FilesAnswering(name string) string {
+	return Catalog.Say("filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language of msgs.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func (msgs Messages) FilesAnswering(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language the app shows.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func FilesAnswered(name string) string {
+	return Catalog.Say("filesAnswered", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language of msgs.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func (msgs Messages) FilesAnswered(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswered", map[string]any{"name": name})
+}
+
 // MenuOverview says "Contact Sheet"
 // in the language the app shows.
 //

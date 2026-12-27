@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -30,7 +31,9 @@ type Options struct {
 	// Lead is how much room the head of the page leaves at its left, for
 	// what the window has there: the traffic lights, as the sidebar is
 	// folded. Nil leaves a little.
-	Lead  func() float32
+	Lead func() float32
+	// Talk is how one talks to a whale about the file that shows.
+	Talk  kit.PageTalk
 	Trial Trial
 }
 
@@ -39,10 +42,11 @@ type Options struct {
 type Viewer struct {
 	o    Options
 	now  *ui.Signal[*sitting]
-	box  ui.Element         // the box View lays it out in, always there
-	size ui.Reader[ui.Size] // the box's
-	dark *ui.Signal[bool]   // the squares under a see-through picture are dark, from one time to the next
-	kept map[string]any     // where one was in each file, as long as the app runs (Keeper)
+	box  ui.Element          // the box View lays it out in, always there
+	size ui.Reader[ui.Size]  // the box's
+	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
+	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
+	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -53,7 +57,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Lead == nil {
 		o.Lead = func() float32 { return theme.SM }
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, talk: ui.NewSignal[float32](0)}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.

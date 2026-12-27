@@ -77,6 +77,9 @@ func (sit *sitting) head() {
 					p.Says()
 				}
 			})
+			if sign := sit.v.o.Talk.Sign; sign != nil {
+				sign()
+			}
 		},
 		Tools: func() {
 			type top struct {
@@ -129,7 +132,7 @@ func (sit *sitting) about() string {
 // file, the arrows left and right turn the files as anywhere on the page.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
-		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(theme.GalleryStrip)).Scrollbars(false)
+		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip)).Scrollbars(false)
 	list.Children(func() {
 		ui.Row().Style(s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {

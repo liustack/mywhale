@@ -97,18 +97,44 @@ func (sit *sitting) stage() {
 			sit.infoPanel()
 		})
 		sit.overview(look)
+		sit.talks()
 	})
 	sit.watchDisk()
 	ui.AfterFrame(sit.soon)
 }
 
 // foot is how far the stage ends above the bottom of the page: the strip's
-// height, while it shows.
+// height, while it shows, and that of the field to talk in under it.
 func (sit *sitting) foot() float32 {
-	if sit.strip.Get() && !sit.fill.Get() {
-		return theme.GalleryStrip
+	if sit.fill.Get() {
+		return 0
 	}
-	return 0
+	if sit.strip.Get() {
+		return theme.GalleryStrip + sit.v.talk.Get()
+	}
+	return sit.v.talk.Get()
+}
+
+// under is how high the field to talk in is, under the strip and the overview.
+func (sit *sitting) under() s.Length {
+	if sit.fill.Get() {
+		return s.Px(0)
+	}
+	return s.Px(sit.v.talk.Get())
+}
+
+// talks is the field to talk to a whale in about the file that shows, at the
+// very bottom.
+func (sit *sitting) talks() {
+	foot := sit.v.o.Talk.Foot
+	if foot == nil {
+		return
+	}
+	ui.Show(func() bool { return !sit.fill.Get() }, func() {
+		kit.PageFoot(sit.v.talk, func() {
+			ui.DynamicOn(sit.at.Get, func(at int) { foot(sit.paths[at], func() { sit.root.Focus() }) })
+		})
+	})
 }
 
 // area is how large the stage is: the page, but for the head above it and

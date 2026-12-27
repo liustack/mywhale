@@ -97,6 +97,7 @@ type Window struct {
 	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
+	side    beside
 	early   []string // 头一次打开，小鲸还没建好就送来的文件
 
 	c     *ui.Context
@@ -117,7 +118,7 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 		}
 		return kinds(path)
 	}
-	o.Lead = w.pageLead
+	o.Lead, o.Talk = w.pageLead, w.pageTalk()
 	g := gallery.NewViewer(o)
 	w.Gallery = g
 	w.Peek.ShowsPages = true
@@ -158,7 +159,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	w.Pages = pages.New(w.Peek, sv.Pages)
-	w.Pages.Lead = w.pageLead
+	w.Pages.Lead, w.Pages.Talk, w.side = w.pageLead, w.pageTalk(), newBeside()
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
@@ -412,6 +413,7 @@ func (w *Window) View() {
 	w.follow()
 	w.facing()
 	w.minding()
+	w.begins()
 	w.recount()
 	w.updates.Follow()
 
@@ -439,7 +441,7 @@ func (w *Window) View() {
 					return s.Px(left.room())
 				}))
 		}
-		// 拖到这一页上的文件和拖到对话上的一样进输入框，这一页跟着收起
+		// 拖到这一页上的文件进它底下的输入框
 		if w.Gallery != nil {
 			w.catches(pushed(), w.dropTo, w.dropSays, w.Gallery.View)
 		}
@@ -617,6 +619,8 @@ func (w *Window) follow() {
 	ui.Watch(w.pushed, func(on, _ bool) {
 		if on { // 它盖在对话上，对话里的查找也跟着收起来
 			w.find.open.Set(false)
+		} else {
+			w.side.asked.Set(asked{})
 		}
 	})
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
@@ -719,6 +723,9 @@ func (w *Window) tray() {
 
 // dropTo 是拖进来的文件放进哪条对话的输入框，nil 是这会儿不接。
 func (w *Window) dropTo() *chat.Thread {
+	if t := ui.Untrack(w.aside); t != nil {
+		return t
+	}
 	if !ui.Untrack(w.canWrite) {
 		return nil
 	}
@@ -727,6 +734,9 @@ func (w *Window) dropTo() *chat.Thread {
 
 // dropSays 是拖着文件经过时说放开会怎样。
 func (w *Window) dropSays() string {
+	if t := w.aside(); t != nil {
+		return kit.Named(locales.WindowDrop, w.Roster.Find(t.Whale).Name)
+	}
 	if w.at.Get() == fresh {
 		return locales.WindowDropNew()
 	}
@@ -905,7 +915,11 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
-	w.leavePage() // 放进输入区的，让你看得见
+	if t.Beside() { // 放进输入区的，让你看得见
+		w.unfill()
+	} else {
+		w.leavePage()
+	}
 	if n := t.Attach(files...); n > 0 {
 		w.Tell(locales.WindowDropRefused(n), locales.WindowDropRefusedDetail())
 	}
