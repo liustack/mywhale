@@ -43,7 +43,7 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 				}
 				return ""
 			}
-			kit.EntryButton(theme.Row, r.name(), func() { w.into(r.kind, 0) }, func() { kit.Icon(r.icon, theme.IconBar, theme.Secondary) }, func() {
+			kit.EntryButton(theme.Row, r.name(), func() { w.into(r.kind, 0) }, func() { kit.Icon(r.icon, theme.IconRow, theme.Secondary) }, func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
 					ui.Text(r.name()).Style(theme.Body, theme.OneLine)
 					state(r.say, said)

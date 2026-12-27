@@ -14,7 +14,7 @@ import (
 var inks = map[string]s.Color{"red": theme.Bad, "orange": theme.Waiting, "green": theme.Good, "blue": theme.Unseen, "gray": theme.Secondary, "label": theme.Label}
 
 // grades are the icons' sizes, by where they stand.
-var grades = map[string]theme.Icon{"row": theme.IconBar, "head": theme.IconHead, "push": theme.IconPush, "chevron": theme.IconTick, "hero": theme.IconHero}
+var grades = map[string]theme.Icon{"row": theme.IconRow, "head": theme.IconHead, "push": theme.IconPush, "chevron": theme.IconTick, "hero": theme.IconHero}
 
 // mark draws a cell of the scene of marks.
 func mark(c scene.Cell) {

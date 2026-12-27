@@ -172,7 +172,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 			case !on[0] && on[1]:
 				kit.Busy(theme.SpinSmall)
 			case !ui.Untrack(stopping):
-				kit.Icon("text.bubble", theme.IconBar, theme.Secondary)
+				kit.Icon("text.bubble", theme.IconRow, theme.Secondary)
 			}
 		})
 	}
@@ -190,7 +190,7 @@ func ongoing(task func() Task, h Hands, still func()) {
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
 	ui.For(left, func(l string) string { return l }, func(l string) {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconBar, theme.Secondary) }, func() {
+			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconRow, theme.Secondary) }, func() {
 				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
 			}).Style(kit.Inside)
 		})
@@ -280,7 +280,7 @@ func past(t Task, h Hands) {
 	if t.Phase == Interrupted { // 断了还没完，等你说接不接着做
 		see = locales.TaskSeeProgress
 	}
-	kit.EntryButton(theme.Row, see(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconBar, theme.Secondary) }, func() {
+	kit.EntryButton(theme.Row, see(), func() { h.Look(t.ID) }, func() { kit.Icon("text.bubble", theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(see).Style(theme.Body, theme.OneLine, s.Grow(1))
 		kit.Plainly(Meta(t, h.Now())).Style(s.Shrink(0))
 		kit.Arrow()
@@ -388,7 +388,7 @@ func proof(e Evidence) {
 	if icon == "" {
 		icon = "doc.text"
 	}
-	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconBar, theme.Secondary) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		kit.Two(func() {
 			st := theme.Body
 			if e.Kind == "command" {

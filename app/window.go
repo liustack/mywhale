@@ -1008,7 +1008,7 @@ func (w *Window) capsule(most func() float32) {
 			case at.inbox:
 				shape().Children(func() {
 					inside(func() {
-						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
+						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconRow, theme.Label) })
 						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 					})
 				})

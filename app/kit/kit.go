@@ -643,7 +643,7 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 // 前面一个加号，字是正文的颜色，看得出能点。height 和同组别的行一样高。from 是同组的字从哪起，
 // 和 Rule 一样：theme.Lead 是行首有图标的，加号排在图标那一列。theme.MD 是没有图标的，加号贴着字的左边。
 func AddLine(label string, height, from float32, do func()) ui.Element {
-	plus := func() { Icon("plus", theme.IconBar, theme.Secondary) }
+	plus := func() { Icon("plus", theme.IconRow, theme.Secondary) }
 	word := func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)) }
 	if from == theme.Lead {
 		return EntryButton(height, label, do, plus, word)

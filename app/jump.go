@@ -191,7 +191,7 @@ func (w *Window) jumpDialog() {
 			list.ScrollTo(i, 0)
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			kit.Icon("magnifyingglass", theme.IconBar, theme.Secondary)
+			kit.Icon("magnifyingglass", theme.IconRow, theme.Secondary)
 			ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
@@ -248,7 +248,7 @@ func (w *Window) spot(sp spot, q string, row ui.ListRow) {
 			whales.Still(k.Look, k.Name, func() whales.State { return w.Roster.Find(sp.whale).State }, theme.FaceSmall)
 		} else {
 			ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.DynamicOn(row.Selected, func(bool) { kit.Icon(sp.icon, theme.IconBar, ui.Untrack(ink(theme.Secondary))) })
+				ui.DynamicOn(row.Selected, func(bool) { kit.Icon(sp.icon, theme.IconRow, ui.Untrack(ink(theme.Secondary))) })
 			})
 		}
 		// 说过的话让正文缩，鲸鱼让近况缩：要紧的那段总是完整的。

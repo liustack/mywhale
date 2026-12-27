@@ -43,7 +43,7 @@ var (
 	IconFull = Icon{Size: 14, Fixed: true}                                                 // 工具栏上笔画撑满的符号（栏、加号），和带框的 IconTool 看着一样大
 	IconSide = Icon{Size: SizeBody, Weight: sfsymbols.Medium, Scale: sfsymbols.LargeScale} // 左栏的行首，比字大一档
 	IconHead = Icon{Size: SizeBody, Weight: sfsymbols.Semibold}                            // 卡片标题前面，和标题一样粗
-	IconBar  = Icon{Size: SizeBody}                                                        // 别的行首
+	IconRow  = Icon{Size: SizeBody}                                                        // 别的行首
 	IconPush = Icon{Size: SizeBody, Scale: sfsymbols.LargeScale}                           // 只有图标的圆按钮
 	IconNote = Icon{Size: SizeNote}                                                        // 11 号字旁边
 	IconTick = Icon{Size: 10, Weight: sfsymbols.Semibold}                                  // 箭头、叉，只指方向不表意思

@@ -58,7 +58,7 @@ func (p *Spot) Icon(name string) {
 		if gone {
 			ink = theme.Tertiary
 		}
-		kit.Icon(name, theme.IconBar, ink)
+		kit.Icon(name, theme.IconRow, ink)
 	})
 }
 
