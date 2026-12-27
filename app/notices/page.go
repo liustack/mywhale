@@ -26,7 +26,7 @@ func Group(b Bell) {
 	kit.Group(locales.NoticesHeading(), locales.NoticesDetail(), func() {
 		ui.Show(func() bool { return have.Get().blocked }, func() {
 			kit.Setting(locales.NoticesBlocked(), locales.NoticesBlockedDetail, func() {
-				kit.Button(locales.NoticesOpenSystem(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), b.OpenSystem()) })
+				kit.Button(locales.CommonOpenSettings(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), b.OpenSystem()) })
 			})
 			kit.Rule(theme.MD)
 		})

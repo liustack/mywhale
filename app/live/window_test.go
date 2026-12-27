@@ -166,7 +166,7 @@ func TestWindowRetriesWithoutSayingTwice(t *testing.T) {
 		d.Dsh.Do(func(f *enginetest.Faults) { f.Send = []error{errors.New("no")} })
 		d.say("你好")
 		d.shows("没发出去")
-		d.press("重试")
+		d.press("再试一次")
 		d.hides("没发出去")
 		d.shows("ok")
 		if got := d.mine(id); !slices.Equal(got, []string{"user sent: 你好"}) {
@@ -321,7 +321,7 @@ func TestWindowComesBack(t *testing.T) {
 		d.reopen(d.Kill)
 		d.shows("第三句")
 		if d.ui.HasText("没发出去") {
-			d.press("重试")
+			d.press("再试一次")
 		}
 		d.pass(time.Second)
 		d.hides("没发出去")
@@ -429,7 +429,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	window(t, func(d *desk) {
 		d.main()
 		d.say("你好")
-		for _, s := range []string{"任务", "产物", "出错了"} {
+		for _, s := range []string{"支线", "产物", "出错了"} {
 			for _, a := range d.ui.AccessAll() {
 				if a.Role == ui.RoleGroup && a.Name == s {
 					t.Errorf("还没有%s，右栏里却有这一组", s)
@@ -437,7 +437,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 			}
 		}
 		d.hides("出错了")
-		d.shows("新建自动化…") // 例行任务一件都没有，留着新建的那一行
+		d.shows("新建自动化…") // 自动化一条都没有，留着新建的那一行
 	})
 }
 

@@ -90,7 +90,7 @@ func Swap(now func() string, all []string, size float32, draw func(name string))
 	return box
 }
 
-// Tick 是一笔画出来的勾。fresh 是刚刚定下来的，看着它画完；翻旧账时直接就在。
+// Tick 是一笔画出来的勾，外面一圈细线，和「已拒绝」的叉一样重。fresh 是刚刚定下来的，看着它画完；翻旧账时直接就在。
 func Tick(grade theme.Icon, color s.Color, fresh bool) ui.Element {
 	at := ui.NewAnimated(1, theme.Slide)
 	if fresh {
@@ -98,12 +98,12 @@ func Tick(grade theme.Icon, color s.Color, fresh bool) ui.Element {
 		at.Set(1)
 	}
 	el := ui.Box().Style(s.Size(grade.Size), s.Shrink(0)).AccessHidden(true)
-	path := ui.MustParsePath("M27 52L43 69L74 31")
+	path, round := ui.MustParsePath("M29 52L44 67L71 34"), ui.MustParsePath("M50 4A46 46 0 1 1 50 96A46 46 0 1 1 50 4Z")
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		k := r.W / 100
 		p.Transform(ui.Matrix{A: k, D: k, X: r.X, Y: r.Y}, func() {
-			p.Fill(ui.Rect{X: 13, Y: 13, W: 74, H: 74}, color, 37)
-			p.StrokePath(path.Trim(0, at.Peek()), 8, theme.OnMark)
+			p.StrokePath(round, 8, color)
+			p.StrokePath(path.Trim(0, at.Peek()), 8, color)
 		})
 	})
 	ui.Effect(func() { at.Get(); el.Repaint() })

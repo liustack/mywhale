@@ -79,8 +79,8 @@ const Stuck = "hourglass"
 // Yours 是浏览器里要你亲手做的一步。
 const Yours = "hand.raised"
 
-// Web 是要在一个网站上动手。
-const Web = "link"
+// Web 是要在一个网站上动手。没用地球：它没有带圆底的实心样子，在等你时画不出来。
+const Web = SymCopyPath
 
 // Goal 是目标那一类事：说做成了、卡住了、没守住。
 const Goal = "flag.checkered"
@@ -88,17 +88,17 @@ const Goal = "flag.checkered"
 // solid 是在等你的卡片上，线条图标换成的实心样子：橙底，里面的记号是白的。
 // 亮橙的细线在浅底上看不清，系统在小尺寸上也用带底的那种。
 var solid = map[string]string{
-	"questionmark.bubble": "questionmark.bubble.fill",
-	"pencil.line":         "pencil.circle.fill",
-	"terminal":            "apple.terminal.circle.fill",
-	"eye.slash":           "eye.slash.circle.fill",
-	"plus":                "plus.circle.fill",
-	Yours:                 "hand.raised.circle.fill",
-	Web:                   "link.circle.fill",
-	Skill:                 "book.closed.circle.fill",
-	Stuck:                 "hourglass.circle.fill",
-	Routine:               "repeat.circle.fill",
-	Goal:                  "flag.checkered.circle.fill",
+	SymQuestion: "questionmark.bubble.fill",
+	SymChange:   "pencil.circle.fill",
+	SymCommand:  "apple.terminal.circle.fill",
+	SymHidden:   "eye.slash.circle.fill",
+	SymCompose:  "square.and.pencil.circle.fill",
+	Yours:       "hand.raised.circle.fill",
+	Web:         "link.circle.fill",
+	Skill:       "book.closed.circle.fill",
+	Stuck:       "hourglass.circle.fill",
+	Routine:     "repeat.circle.fill",
+	Goal:        "flag.checkered.circle.fill",
 }
 
 // inlaid 是带底的符号：里面的记号单独一层，涂成白的。别的实心符号整个就是一层，不能这么涂。

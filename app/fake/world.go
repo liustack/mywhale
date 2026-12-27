@@ -121,7 +121,7 @@ func Nobody(now func() time.Time) *World {
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
-		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}},
+		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
 		watchers: map[int]func(){}, listen: map[int]listener{}, plans: map[int64][]tasks.Change{}, put: map[int64][]tasks.Change{},
 	}

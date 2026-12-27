@@ -34,9 +34,9 @@ type paned struct {
 
 // panes 是顶上那一排标签，照该显示的顺序。名字和图标只在这里定。
 var panes = []paned{
-	{PaneGeneral, locales.SettingsGeneral, "gearshape"},
-	{PaneFolders, locales.SettingsFolders, "folder"},
-	{PaneSpending, locales.SettingsSpending, "chart.bar"},
+	{PaneGeneral, locales.SettingsGeneral, kit.SymSettings},
+	{PaneFolders, locales.SettingsFolders, kit.SymFolder},
+	{PaneSpending, locales.SettingsSpending, kit.SymSpending},
 }
 
 // paneAt 是一页排第几，不认得的是头一页。
@@ -190,7 +190,7 @@ func (v *Settings) finder() {
 		return locales.FinderDetail()
 	}, func() {
 		ui.Show(func() bool { return v.Finder.Get().Stuck }, func() {
-			kit.Button(locales.NoticesOpenSystem(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), v.OpenFinder()) })
+			kit.Button(locales.CommonOpenSettings(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), v.OpenFinder()) })
 		}, func() {
 			kit.Switch(func() bool { return v.Finder.Get().On }, locales.FinderTitle(), func(on bool) error {
 				v.Finder.Set(v.SetFinder(on))

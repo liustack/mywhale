@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"maps"
 	"reflect"
 	"slices"
@@ -220,8 +221,8 @@ func (f *form) paste(text string) bool {
 func (f *form) source() {
 	kit.Slot(locales.ConnectorFormConfig(), "", func() {
 		ui.Show(f.known, func() {
-			ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				kit.Icon("checkmark.circle", theme.IconRow, theme.Secondary)
+			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+				kit.Icon(kit.SymFinish, theme.IconRow, theme.Secondary)
 				ui.Text(locales.ConnectorFormFilled()).Style(theme.Body, s.Grow(1)).Role(ui.RoleStatus)
 				kit.Button(locales.ConnectorFormOther(), kit.Plain, func() { f.known.Set(false) })
 			})
@@ -297,7 +298,7 @@ func (f *form) dialog(done func(id int64)) {
 		}
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		kit.Fields(panel, title, func() {
+		kit.Fields(panel, title, save, func() {
 			if f.id == 0 {
 				f.source()
 			}
@@ -371,20 +372,20 @@ func (f *form) cells(web func() bool, save func()) {
 					}
 				}
 				kit.Check(v.secret, locales.ConnectorFormSecret(), func() { v.decided = true })
-				kit.IconButton("minus.circle", locales.ConnectorFormSecretRemove(), func() {
+				kit.TakeOut(func() string { return cmp.Or(strings.TrimSpace(v.name.Get()), locales.ConnectorFormSecretThis()) }, func() {
 					f.values.Set(slices.DeleteFunc(slices.Clone(f.values.Peek()), func(o *value) bool { return o == v }))
 				})
 			})
 		})
-		ui.Row().Children(func() {
-			kit.Button(locales.ConnectorFormSecretAdd(), kit.Plain, func() {
+		kit.Panel(func() {
+			kit.AddLine(locales.ConnectorFormSecretAdd(), func() {
 				v := f.value(Value{}, false)
 				if ui.Untrack(web) && len(f.values.Peek()) == 0 {
 					v = f.value(Value{Name: "Authorization", Secret: true}, false)
 				}
 				v.next = true
 				f.values.Set(append(slices.Clone(f.values.Peek()), v))
-			}).Label(locales.ConnectorFormSecretAddLabel())
+			})
 		})
 	})
 }

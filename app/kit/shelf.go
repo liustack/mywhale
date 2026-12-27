@@ -89,7 +89,7 @@ func (o Shelf) View() {
 
 // AddLine 是左边那一列里新建一个的那行，写在 Tail 里：和别的行一样高，加号排在图标那一列。
 func (o Shelf) AddLine(label string) {
-	AddLine(label, o.High, theme.Lead, o.Fresh).Style(s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
+	AddLine(label, o.Fresh).Style(s.MinHeight(0), s.Height(theme.Pt(o.High)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
 }
 
 // side 是左边那一列。选中的那行照边栏的做法（Picked、KeyRing），和主窗口的左栏一样。
@@ -104,16 +104,27 @@ func (o Shelf) side(all func() []int64) {
 	}
 	ui.Column().Style(s.Width(theme.Pt(theme.LibrarySide)), s.MaxWidth(s.Percent(42)), s.Height(s.Fill), s.Shrink(0), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset), s.Background(ground)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0), s.Align(s.Center), s.Justify(s.End), Recede()).Children(func() {
-			ToolButton("plus", o.New(), o.Fresh)
+			ToolButton(SymAdd, o.New(), o.Fresh)
 		})
 		if o.Query != nil {
 			ui.Show(func() bool { return len(all()) > 0 }, func() {
-				f := SearchField(o.Query, o.Find())
+				f := SearchField(o.Query, o.Find()).AutoFocus() // 有搜索框的一进来光标就在里面，上下键照样换选中的，和 ⌘K 一样
+				f.OnKey(func(k ui.KeyEvent) bool {
+					switch {
+					case k.Key == ui.KeyDown && k.Mods == 0:
+						o.step(1)
+					case k.Key == ui.KeyUp && k.Mods == 0:
+						o.step(-1)
+					default:
+						return false
+					}
+					return true
+				})
 				f.Style(s.Width(s.Fill), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
 				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
 			})
 			ui.Show(func() bool { return len(all()) > 0 && len(o.Rows()) == 0 }, func() {
-				ui.Text(o.Lost).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset)).Role(ui.RoleStatus)
+				None(o.Lost)
 			})
 		}
 		rows := ui.NewMemoFunc(o.Rows, slices.Equal)
@@ -130,17 +141,30 @@ func (o Shelf) side(all func() []int64) {
 			}
 		}, func(a, b [2]any) bool { return a == b })
 		// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
-		list.Label(o.Label).AutoFocus().FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
+		list.Label(o.Label).FocusRing(false).Style(s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
 			if o.Tailed != nil && o.Tailed() { // 列表只占它那几行，底下的才接得上
 				return s.Height(float32(len(rows.Get())) * o.High * theme.Ratio())
 			}
 			return s.Grow(1)
 		}))
 		keys = list.FocusVisible
+		if o.Query == nil {
+			list.AutoFocus()
+		}
 		if o.Tail != nil {
 			ui.Show(o.Tailed, o.Tail)
 		}
 	})
+}
+
+// step 换到上一个（-1）或下一个（1），到头了就停在那。
+func (o Shelf) step(way int) {
+	ids := slices.DeleteFunc(slices.Clone(ui.Untrack(o.Rows)), func(id int64) bool { return o.Head != nil && o.Head(id) })
+	if len(ids) == 0 {
+		return
+	}
+	i := slices.Index(ids, o.At.Peek())
+	o.At.Set(ids[min(max(i+way, 0), len(ids)-1)])
 }
 
 func (o Shelf) row(id int64, row ui.ListRow, keys func() bool) {

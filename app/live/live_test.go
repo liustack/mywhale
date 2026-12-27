@@ -193,7 +193,7 @@ func line(e chat.Entry) string {
 	case chat.Progress:
 		return "进度: " + e.Text
 	case chat.Task:
-		return strings.TrimSpace(fmt.Sprintf("任务 %d %s", e.Task, e.Text))
+		return strings.TrimSpace(fmt.Sprintf("支线 %d %s", e.Task, e.Text))
 	case chat.Handoff:
 		h := e.Handover
 		if h.Back {

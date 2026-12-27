@@ -250,7 +250,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	screens["leaf-skills"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
 	screens["leaf-connectors"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
 	screens["leaf-memory"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })
-	// 后台任务的卡片和例行任务。假数据的时间说法在造数据时就定了，所以先定语言。
+	// 支线的卡片和自动化。假数据的时间说法在造数据时就定了，所以先定语言。
 	said := func(t *testing.T, tag string) {
 		apptest.In(t, tag)
 		ui.NewTester(func() {}, 1, 1).Close() // 上一张图的界面定过的语言还记着，清掉
@@ -259,7 +259,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		said(t, tag)
 		return open(t, setup{w: theme.WindowWidth, h: high, still: true, lang: tag, saved: app.Saved{Whale: whale}})
 	}
-	// unfold 点对话里那个任务的一行，推进来它自己的那一页。右栏里有一行同名的，不点它。
+	// unfold 点对话里那条支线的一行，推进来它自己的那一页。右栏里有一行同名的，不点它。
 	unfold := func(t *testing.T, d *desk, id int64) {
 		t.Helper()
 		k, _ := d.world.Services().Tasks.Task(id)
@@ -270,7 +270,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("对话里没有任务 %d 的卡片", id)
+		t.Fatalf("对话里没有支线 %d 的卡片", id)
 	}
 	for name, c := range map[string]struct {
 		whale int64

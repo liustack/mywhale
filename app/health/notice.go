@@ -26,7 +26,7 @@ var words = map[Problem]struct{ short, line, next func() string }{
 	NoSearch:    {nil, locales.HealthNoSearch, locales.HealthGotIt},
 	NoSkill:     {locales.HealthNoSkillShort, locales.HealthNoSkill, locales.CommonTryAgain},
 	NoConnector: {locales.HealthNoConnectorShort, locales.HealthNoConnector, locales.CommonTryAgain},
-	NoNotices:   {nil, locales.HealthNoNotices, locales.HealthOpen},
+	NoNotices:   {nil, locales.HealthNoNotices, locales.CommonOpenSettings},
 }
 
 // Short 是几个字的说法，列表里用，没有问题就空着。
@@ -69,13 +69,8 @@ func (p Problem) Blocking() bool { return p == Missing }
 
 // Gate 是挡在前面的一整页：一句话说清，一个按钮，fix 是按下去做的事。
 func Gate(fix func()) {
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
-		kit.Icon("square.and.arrow.down", theme.IconHero, theme.Tertiary)
-		ui.Text(locales.HealthMissing).Style(theme.Title, s.Margin(theme.MD, 0, 0, 0)).Role(ui.RoleHeading)
-		ui.Text(locales.HealthMissingDetail).Style(theme.Body, s.TextColor(theme.Secondary))
-		ui.Row().Style(s.Gap(theme.SM), s.Margin(theme.MD, 0, 0, 0)).Children(func() {
-			kit.Button(locales.HealthDownload(), kit.Prominent, fix).AutoFocus()
-		})
+	kit.Blank(kit.SymDownload, locales.HealthMissing(), locales.HealthMissingDetail(), func() {
+		kit.Button(locales.HealthDownload(), kit.Prominent, fix).AutoFocus()
 	}).Role(ui.RoleAlert)
 }
 
@@ -83,7 +78,7 @@ func Gate(fix func()) {
 func Banner(p Problem, fix func()) {
 	w := words[p]
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
-		ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).
+		kit.Grow).
 		Children(func() {
 			if p == Uploaded { // 东西已经出去了，只有这一种要喊
 				kit.Warn(string(p))

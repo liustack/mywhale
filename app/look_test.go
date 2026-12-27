@@ -47,7 +47,7 @@ func TestLook(t *testing.T) {
 			}
 		}},
 		"tray": {do: func(d *desk) { d.Key(ui.Cmd|ui.Shift, ui.KeyI) }},
-		"given-up": {make: fake.Calm, do: func(d *desk) { // 一件例行任务连着没做成，停用了
+		"given-up": {make: fake.Calm, do: func(d *desk) { // 一条自动化连着没做成，停用了
 			d.world.GiveUp()
 			d.Key(ui.Cmd|ui.Shift, ui.KeyI)
 		}},

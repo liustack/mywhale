@@ -15,8 +15,8 @@ var rows = []struct {
 	icon       string
 	name, why  func() string
 }{
-	{Control, "cursorarrow.click", locales.ComputerControl, locales.ComputerControlWhy},
-	{Screen, "display", locales.ComputerScreen, locales.ComputerScreenWhy},
+	{Control, kit.SymComputer, locales.ComputerControl, locales.ComputerControlWhy},
+	{Screen, kit.SymScreen, locales.ComputerScreen, locales.ComputerScreenWhy},
 }
 
 // Page 是连接器窗口里的操作电脑：一个开关，开了以后还差哪两样，和打开之前要知道的事。
@@ -26,7 +26,7 @@ func Page(sw Switch, pod func() []whales.Whale) {
 	beat.Follow(sw.Watch)
 	use := func() Use { beat.Heed(); return sw.Computer() }
 	access := whales.Access{
-		All: pod, Everyone: func() bool { return use().On }, SetEveryone: sw.Set,
+		All: pod, Everyone: func() bool { return use().Everyone }, SetEveryone: sw.SetEveryone,
 		On: func(whale int64) bool { return use().Has(whale) }, Set: sw.LetWhale,
 	}
 	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {
@@ -34,11 +34,11 @@ func Page(sw Switch, pod func() []whales.Whale) {
 			switch u := ui.Untrack(use); {
 			case !u.Supported:
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
+					kit.Fact(kit.SymTrouble, locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
 				})
 			case !u.Usable:
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
+					kit.Fact(kit.SymTrouble, locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
 				})
 			default:
 				switches(sw, use, access)
@@ -84,7 +84,7 @@ func rights(sw Switch, use func() Use) {
 }
 
 func right(sw Switch, p Permission, icon, name, why string, now func() Grant, how func() string) {
-	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Label) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		kit.Two(func() { ui.Text(name).Style(theme.Body) }, func() {
 			ui.Text(func() string {
 				switch now() {
@@ -102,7 +102,7 @@ func right(sw Switch, p Permission, icon, name, why string, now func() Grant, ho
 				kit.Mark{Text: locales.ComputerLooking(), Busy: true}.Show()
 			case All:
 				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-					kit.Icon("checkmark", theme.IconNote, theme.Secondary)
+					kit.Icon(kit.SymApprove, theme.IconNote, theme.Secondary)
 					ui.Text(locales.ComputerAllowed()).Style(theme.Note, theme.OneLine)
 				})
 			default:
@@ -116,8 +116,8 @@ func right(sw Switch, p Permission, icon, name, why string, now func() Grant, ho
 
 // facts 是打开之前要知道的几件事，后果最重的排第一。
 func facts() {
-	kit.Fact("hand.raised.slash", locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
-	kit.Fact("questionmark.bubble", locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
-	kit.Fact("cursorarrow.click", locales.ComputerSees(), locales.ComputerSeesMore(), nil)
-	kit.Fact("lock", locales.ComputerNever(), locales.ComputerNeverMore(), nil)
+	kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
+	kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
+	kit.Fact(kit.SymComputer, locales.ComputerSees(), locales.ComputerSeesMore(), nil)
+	kit.Fact(kit.SymNever, locales.ComputerNever(), locales.ComputerNeverMore(), nil)
 }

@@ -62,7 +62,7 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 					return kit.Say(count(), why)
 				}
 				return count()
-			})
+			}).Style(kit.TallWhen(func() bool { return said() != "" }))
 		}
 		w.Roster.PermissionRow(id)
 	})

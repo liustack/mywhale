@@ -76,6 +76,39 @@ func TestTheComputerIsSwitchedOnOnceForAllWhales(t *testing.T) {
 	}, newSystem)
 }
 
+// Not everyone is a list of names, which is not the same as nobody: the computer
+// stays on, and one who comes later does not have it.
+func TestTheComputerIsForWhalesByName(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		other := w.NewWhale("阿白", "")
+		w.Must(w.SetComputer(ctx, true))
+		w.Must(w.SetOperateEveryone(ctx, false))
+		w.Sleep(3 * time.Second)
+		if u, who := operating(w); !u.On || u.Everyone || who != nil {
+			t.Errorf("nobody named yet: %+v, %v", u, who)
+		}
+		w.Must(w.LetOperate(ctx, other, true))
+		w.NewWhale("后来", "")
+		w.Restart()
+		if u, who := operating(w); !u.On || u.Everyone || !slices.Equal(u.Only, []int64{other}) || !slices.Equal(who, []string{"whale-2"}) {
+			t.Errorf("one is named: %+v, %v", u, who)
+		}
+		// Off and on again leaves the names as they were.
+		w.Must(w.SetComputer(ctx, false))
+		w.Must(w.SetComputer(ctx, true))
+		w.Sleep(3 * time.Second)
+		if u, who := operating(w); !u.On || u.Everyone || !slices.Equal(who, []string{"whale-2"}) {
+			t.Errorf("off and on again: %+v, %v", u, who)
+		}
+		w.Must(w.SetOperateEveryone(ctx, true))
+		w.Sleep(3 * time.Second)
+		if u, who := operating(w); !u.On || !u.Everyone || !slices.Equal(who, []string{"whale-1", "whale-2", "whale-3"}) {
+			t.Errorf("for everyone again: %+v, %v", u, who)
+		}
+	}, newSystem)
+}
+
 func TestAnOldSystemHasNoComputerControl(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.NewWhale("小蓝", "")

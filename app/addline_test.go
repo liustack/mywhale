@@ -21,16 +21,15 @@ func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 	bare.Advance(time.Second)
 	none := world()
 	none.Bare()
-	flush := theme.MD + theme.IconRow.Size + theme.SM
 	for _, c := range []struct {
 		d    *desk
 		name string
 		high float32
 		word float32 // 字从哪起
 	}{
-		{bare, "新建自动化…", theme.Row, flush},
-		{bare, "写上它的目标…", theme.Row, flush},
-		{&prefs(t, prefsSetup{still: true, pane: app.PaneFolders}).desk, "添加文件夹…", theme.RowTall, theme.Lead},
+		{bare, "新建自动化…", theme.Row, theme.Lead},
+		{bare, "写上它的目标…", theme.Row, theme.Lead},
+		{&prefs(t, prefsSetup{still: true, pane: app.PaneFolders}).desk, "添加文件夹…", theme.Row, theme.Lead},
 		{&connectorsIn(t, prefsSetup{still: true, world: none}).desk, "新建连接器…", theme.TrayRow, theme.SidebarLead - theme.SidebarInset + theme.LeadBox + theme.SM},
 	} {
 		at := c.d.named(ui.RoleButton, c.name)

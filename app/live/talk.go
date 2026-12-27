@@ -47,6 +47,8 @@ func (l *Live) newInside(k tasks.Task) *talk {
 
 func paceInside(k tasks.Task) chat.Pace {
 	switch {
+	case k.Stopping && len(k.Left) > 0:
+		return chat.Unstopped
 	case k.Stopping:
 		return chat.Stopping
 	case k.Phase.Over():
