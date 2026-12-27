@@ -133,9 +133,10 @@ type Entry struct {
 type Pace string
 
 const (
-	Resting  Pace = "resting"
-	Busy     Pace = "busy"
-	Stopping Pace = "stopping" // 正在停
+	Resting   Pace = "resting"
+	Busy      Pace = "busy"
+	Stopping  Pace = "stopping"  // 正在停
+	Unstopped Pace = "unstopped" // 停不掉，还在跑。话和「再停一次」都在支线那张卡片上，输入区不跟着转
 )
 
 // Event 是对话里的一个变化。

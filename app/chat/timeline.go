@@ -352,10 +352,13 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
-				if stopping {
+			ui.DynamicOn(t.Pace.Get, func(p Pace) {
+				switch p {
+				case Stopping:
 					kit.Busy(theme.SpinSmall)
 					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
+					return
+				case Unstopped: // 停不掉的写在卡片上
 					return
 				}
 				ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })

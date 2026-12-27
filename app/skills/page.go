@@ -429,7 +429,7 @@ func attached(f File, drop func()) {
 		ui.Text(f.Path).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		ui.Text(kit.Bytes(int64(len(f.Content)))).Style(theme.Note, theme.Figures, s.Shrink(0))
 		if drop != nil {
-			kit.Button(locales.SkillsFileRemove(), kit.Plain, drop).Label(locales.SkillsFileRemoveNamed(f.Path))
+			kit.TakeOut(f.Path, drop)
 		}
 	})
 }

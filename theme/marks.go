@@ -58,7 +58,7 @@ var SideRest = ink(0.165, 0.255)
 // 标记的大小，照系统量的。
 const (
 	Dot       float32 = 8  // 圆点
-	Pluck     float32 = 18 // 附件角上那颗去掉的叉
+	Pluck     float32 = 20 // 附件角上那颗去掉的叉
 	Spinner   float32 = 16 // 转圈，系统的小号
 	SpinSmall float32 = 10 // 11 号字旁边的，系统的迷你号
 )

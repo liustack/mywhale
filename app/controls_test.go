@@ -54,9 +54,15 @@ func controls() []control {
 		{name: "Large.Button", off: true, draw: button(func() ui.Element { return kit.Large{}.Button("存储", kit.Prominent, do) })},
 		{name: "Large.Delete", off: true, draw: button(func() ui.Element { return kit.Large{}.Delete("删掉", "控件", do) })},
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
-		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
-		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("info.circle", "右栏", do) })},
-		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
+		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton(kit.SymInfo, "右栏", do) })},
+		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon(kit.SymAdd, "添加", do) })},
+		{name: "TakeOut", draw: button(func() ui.Element { return kit.TakeOut("笔记", do) })},
+		{name: "RoundButton", off: true, draw: button(func() ui.Element {
+			return kit.RoundButton("发送", kit.Prominent, func() { kit.Icon(kit.SymUp, theme.IconPush, theme.OnAccent) }).OnClick(do)
+		})},
+		{name: "RoundButton", draw: button(func() ui.Element {
+			return kit.RoundButton("添加", kit.Quiet, func() { kit.Icon(kit.SymAdd, theme.IconPush, theme.Label) }).OnClick(do)
+		})},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
 		{name: "PopUp", draw: button(func() ui.Element {
@@ -153,7 +159,7 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
-	"IconMenu": "就是 IconButton，按下去弹出系统菜单", "PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
+	"PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
 }
 
 // states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。

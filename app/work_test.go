@@ -134,3 +134,19 @@ func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
 		t.Errorf("一开没停在要批准的那张上：%q", d.Texts())
 	}
 }
+
+// 停不掉的那条支线，只有卡片上在转，能再停一次。输入框右端是平常的发送，不再也转一个。
+func TestAStuckThreadSpinsInOnePlace(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
+	k, _ := d.world.Services().Tasks.Task(fake.TaskStuck)
+	d.opens(t, k)
+	if _, ok := d.AccessNamed("再停一次"); !ok {
+		t.Fatalf("没有停不掉的那张卡片：%q", d.Texts())
+	}
+	if n := len(d.named(ui.RoleButton, "正在停")); n != 0 {
+		t.Errorf("输入框右端还转着 %d 个「正在停」", n)
+	}
+	if len(d.named(ui.RoleButton, "发送")) == 0 {
+		t.Error("输入框右端应当是发送")
+	}
+}

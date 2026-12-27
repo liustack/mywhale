@@ -61,3 +61,13 @@ func QuietIcon(symbol, label string, do func()) ui.Element {
 	b.Children(func() { Icon(symbol, theme.IconNote, theme.Secondary) })
 	return b
 }
+
+// TakeOut 是行尾那颗灰的减号：把 name 从这一组里拿走，东西还在。提示和读屏都说「移除」加它的名字，
+// 名字会变的给一个函数。
+func TakeOut[N string | func() string](name N, do func()) ui.Element {
+	if now, ok := any(name).(func() string); ok {
+		say := func() string { return locales.CommonRemoveNamed(now()) }
+		return QuietIcon(SymRemove, "", do).Label(say).Tooltip(say)
+	}
+	return QuietIcon(SymRemove, locales.CommonRemoveNamed(any(name).(string)), do)
+}

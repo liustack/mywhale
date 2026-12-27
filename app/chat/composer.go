@@ -37,10 +37,10 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.IconMenu(kit.SymAdd, locales.ChatAttach(), func(m *ui.Menu) {
+			kit.RoundButton(locales.ChatAttach(), kit.Quiet, func() { kit.Icon(kit.SymAdd, theme.IconPush, theme.Label) }).Tooltip(locales.ChatAttach()).Menu(func(m *ui.Menu) {
 				m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon(kit.SymAttach)).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
 				m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon(kit.SymFolder)).Disabled(!add.CanFolder).OnClick(add.Folder)
-			}).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
+			})
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {
@@ -84,7 +84,7 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 // controls 是右端的按钮。停止永远是灰底黑方块，发送永远是强调色。最右的那个闲着是发送，鲸鱼忙着、你又没写字时变成停止。
 // 忙着又写了字，它回到发送，左边多出一个停止：能插话，也能停。
 func (t *Thread) controls(empty *ui.Memo[bool]) {
-	round := s.Of(s.Size(theme.HeightLarge), s.Radius(theme.RadiusRound), s.Shrink(0))
+	working := func() bool { p := t.Pace.Get(); return p == Busy || p == Stopping }
 	// face 是按钮此刻画的是哪一样，和上面写什么字分开。
 	const send, stop, halting = "send", "stop", "stopping"
 	stopping := func() string {
@@ -104,7 +104,7 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		case halting:
 			kit.Busy(theme.Spinner)
 		case stop:
-			ui.Box().Style(s.Size(theme.StopSquare), s.Radius(theme.Hair), s.Background(theme.Label))
+			kit.StopMark()
 		default:
 			ui.DynamicOn(empty.Get, func(none bool) {
 				ink := theme.OnAccent
@@ -115,14 +115,11 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 			})
 		}
 	}
-	rest := s.Of(s.Background(theme.Fill), s.Pressed(s.Background(theme.Held)))
-	ui.Show(func() bool { return t.Pace.Get() != Resting && !empty.Get() }, func() {
-		b := ui.ButtonBase().Label(said).OnClick(t.Stop).Style(round, kit.Arrive, rest)
-		kit.Hinted(b, said, ui.Cmd, ui.KeyPeriod).Children(func() {
-			kit.Swap(stopping, []string{stop, halting}, theme.HeightLarge, draw)
-		})
+	ui.Show(func() bool { return working() && !empty.Get() }, func() {
+		b := kit.RoundButton(said, kit.Plain, func() { kit.Swap(stopping, []string{stop, halting}, theme.HeightLarge, draw) }).OnClick(t.Stop).Style(kit.Arrive)
+		kit.Hinted(b, said, ui.Cmd, ui.KeyPeriod)
 	})
-	halt := func() bool { return t.Pace.Get() != Resting && empty.Get() }
+	halt := func() bool { return working() && empty.Get() }
 	now := func() string {
 		if halt() {
 			return stopping()
@@ -135,28 +132,23 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		}
 		return locales.ChatSend()
 	}
-	lit := kit.Lit()
-	b := ui.ButtonBase().Label(label).Tooltip(func() string {
+	kit.RoundButton(label, func() kit.Kind {
+		if halt() {
+			return kit.Plain
+		}
+		return kit.Prominent
+	}, func() { kit.Swap(now, []string{send, stop, halting}, theme.HeightLarge, draw) }).Tooltip(func() string {
 		if halt() {
 			return said() + " " + ui.ShortcutText(ui.Cmd, ui.KeyPeriod)
 		}
 		return locales.ChatSend() + " " + ui.ShortcutText(0, ui.KeyEnter)
 	}).OnClick(func() {
-		if t.Pace.Peek() != Resting && empty.Peek() {
+		if ui.Untrack(halt) {
 			t.Stop()
 			return
 		}
 		t.Send(t.Text.Peek())
-	}).Disabled(func() bool { return t.Pace.Get() == Resting && empty.Get() }).DimDisabled(false).Style(round, s.Dynamic(func() s.Attr {
-		switch {
-		case halt():
-			return rest
-		case empty.Get(): // 按不了的主按钮和别的一样灰
-			return s.Background(theme.Fill)
-		}
-		return s.Of(s.Background(lit()), s.Pressed(s.Background(theme.Pushed)))
-	}))
-	b.Children(func() { kit.Swap(now, []string{send, stop, halting}, theme.HeightLarge, draw) })
+	}).Disabled(func() bool { return !working() && empty.Get() }).DimDisabled(false)
 }
 
 // tray 是输入框上面那一排附件，点一下就地看，每个都能去掉。
@@ -184,7 +176,7 @@ func (t *Thread) tray(peek *files.Peek) {
 						peek.Learn(f, func(is files.Shape) { t.shaped(a, is) })
 					}
 				}
-				x := ui.ButtonBase().Label(locales.ChatDetach(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
+				x := ui.ButtonBase().Label(locales.CommonRemoveNamed(a.Name)).OnClick(func() { t.Detach(a); t.field.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 					s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
 				x.Children(func() { kit.Icon(kit.SymClose, theme.IconTick, theme.Canvas) })
 			})

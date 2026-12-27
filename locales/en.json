@@ -205,6 +205,15 @@
   "@commonTryAgain": {
     "description": "Button that does again what failed."
   },
+  "commonRemoveNamed": "Remove {name}",
+  "@commonRemoveNamed": {
+    "description": "Button that takes a thing out of a list. The thing itself stays.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "commonUndo": "Undo",
   "@commonUndo": {
     "description": "Button on a message that says what was just done."
@@ -1571,19 +1580,6 @@
   "@skillsFiles": {
     "description": "Heading over the files of a skill."
   },
-  "skillsFileRemove": "Remove",
-  "@skillsFileRemove": {
-    "description": "Button beside such a file."
-  },
-  "skillsFileRemoveNamed": "Remove {name}",
-  "@skillsFileRemoveNamed": {
-    "description": "VoiceOver name of that button.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "skillFormNew": "New Skill",
   "@skillFormNew": {
     "description": "Title of the dialog."
@@ -1878,17 +1874,13 @@
   "@connectorFormSecret": {
     "description": "Check box beside a pair."
   },
-  "connectorFormSecretRemove": "Remove",
-  "@connectorFormSecretRemove": {
-    "description": "Button beside a pair."
+  "connectorFormSecretThis": "This Field",
+  "@connectorFormSecretThis": {
+    "description": "Stands for a key that has no name yet, as in Remove This Field."
   },
-  "connectorFormSecretAdd": "Add",
+  "connectorFormSecretAdd": "Add Key",
   "@connectorFormSecretAdd": {
     "description": "Button under the pairs."
-  },
-  "connectorFormSecretAddLabel": "Add a key",
-  "@connectorFormSecretAddLabel": {
-    "description": "VoiceOver name of that button."
   },
   "connectorFormSeveral": "There’s more than one connector in this. Paste one at a time.",
   "@connectorFormSeveral": {
@@ -2289,15 +2281,6 @@
   "@foldersList": {
     "description": "Heading over the folders."
   },
-  "foldersRemoveNamed": "Remove {name}",
-  "@foldersRemoveNamed": {
-    "description": "VoiceOver name of that button.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "foldersNoneDetail": "For now, whales can only change their own folders. You can also drop a folder here.",
   "@foldersNoneDetail": {
     "description": "Below that title."
@@ -2356,15 +2339,6 @@
   "chatFolderHung": "Added “{name}”",
   "@chatFolderHung": {
     "description": "Toast once a folder picked or dropped on the message field is given to the whale, with Undo.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "chatDetach": "Remove {name}",
-  "@chatDetach": {
-    "description": "VoiceOver name of the button that takes an attached file away.",
     "placeholders": {
       "name": {
         "type": "String"

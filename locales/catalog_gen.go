@@ -489,6 +489,22 @@ func (msgs Messages) CommonTryAgain() string {
 	return Catalog.Format(msgs.locale, "commonTryAgain", nil)
 }
 
+// CommonRemoveNamed says "Remove {name}"
+// in the language the app shows.
+//
+// Button that takes a thing out of a list. The thing itself stays.
+func CommonRemoveNamed(name string) string {
+	return Catalog.Say("commonRemoveNamed", map[string]any{"name": name})
+}
+
+// CommonRemoveNamed says "Remove {name}"
+// in the language of msgs.
+//
+// Button that takes a thing out of a list. The thing itself stays.
+func (msgs Messages) CommonRemoveNamed(name string) string {
+	return Catalog.Format(msgs.locale, "commonRemoveNamed", map[string]any{"name": name})
+}
+
 // CommonUndo says "Undo"
 // in the language the app shows.
 //
@@ -4961,38 +4977,6 @@ func (msgs Messages) SkillsFiles() string {
 	return Catalog.Format(msgs.locale, "skillsFiles", nil)
 }
 
-// SkillsFileRemove says "Remove"
-// in the language the app shows.
-//
-// Button beside such a file.
-func SkillsFileRemove() string {
-	return Catalog.Say("skillsFileRemove", nil)
-}
-
-// SkillsFileRemove says "Remove"
-// in the language of msgs.
-//
-// Button beside such a file.
-func (msgs Messages) SkillsFileRemove() string {
-	return Catalog.Format(msgs.locale, "skillsFileRemove", nil)
-}
-
-// SkillsFileRemoveNamed says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func SkillsFileRemoveNamed(name string) string {
-	return Catalog.Say("skillsFileRemoveNamed", map[string]any{"name": name})
-}
-
-// SkillsFileRemoveNamed says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) SkillsFileRemoveNamed(name string) string {
-	return Catalog.Format(msgs.locale, "skillsFileRemoveNamed", map[string]any{"name": name})
-}
-
 // SkillFormNew says "New Skill"
 // in the language the app shows.
 //
@@ -5947,23 +5931,23 @@ func (msgs Messages) ConnectorFormSecret() string {
 	return Catalog.Format(msgs.locale, "connectorFormSecret", nil)
 }
 
-// ConnectorFormSecretRemove says "Remove"
+// ConnectorFormSecretThis says "This Field"
 // in the language the app shows.
 //
-// Button beside a pair.
-func ConnectorFormSecretRemove() string {
-	return Catalog.Say("connectorFormSecretRemove", nil)
+// Stands for a key that has no name yet, as in Remove This Field.
+func ConnectorFormSecretThis() string {
+	return Catalog.Say("connectorFormSecretThis", nil)
 }
 
-// ConnectorFormSecretRemove says "Remove"
+// ConnectorFormSecretThis says "This Field"
 // in the language of msgs.
 //
-// Button beside a pair.
-func (msgs Messages) ConnectorFormSecretRemove() string {
-	return Catalog.Format(msgs.locale, "connectorFormSecretRemove", nil)
+// Stands for a key that has no name yet, as in Remove This Field.
+func (msgs Messages) ConnectorFormSecretThis() string {
+	return Catalog.Format(msgs.locale, "connectorFormSecretThis", nil)
 }
 
-// ConnectorFormSecretAdd says "Add"
+// ConnectorFormSecretAdd says "Add Key"
 // in the language the app shows.
 //
 // Button under the pairs.
@@ -5971,28 +5955,12 @@ func ConnectorFormSecretAdd() string {
 	return Catalog.Say("connectorFormSecretAdd", nil)
 }
 
-// ConnectorFormSecretAdd says "Add"
+// ConnectorFormSecretAdd says "Add Key"
 // in the language of msgs.
 //
 // Button under the pairs.
 func (msgs Messages) ConnectorFormSecretAdd() string {
 	return Catalog.Format(msgs.locale, "connectorFormSecretAdd", nil)
-}
-
-// ConnectorFormSecretAddLabel says "Add a key"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func ConnectorFormSecretAddLabel() string {
-	return Catalog.Say("connectorFormSecretAddLabel", nil)
-}
-
-// ConnectorFormSecretAddLabel says "Add a key"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) ConnectorFormSecretAddLabel() string {
-	return Catalog.Format(msgs.locale, "connectorFormSecretAddLabel", nil)
 }
 
 // ConnectorFormSeveral says "There’s more than one connector in this. Paste one at a time."
@@ -7295,22 +7263,6 @@ func (msgs Messages) FoldersList() string {
 	return Catalog.Format(msgs.locale, "foldersList", nil)
 }
 
-// FoldersRemoveNamed says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func FoldersRemoveNamed(name string) string {
-	return Catalog.Say("foldersRemoveNamed", map[string]any{"name": name})
-}
-
-// FoldersRemoveNamed says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) FoldersRemoveNamed(name string) string {
-	return Catalog.Format(msgs.locale, "foldersRemoveNamed", map[string]any{"name": name})
-}
-
 // FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
 // in the language the app shows.
 //
@@ -7495,22 +7447,6 @@ func ChatFolderHung(name string) string {
 // the whale, with Undo.
 func (msgs Messages) ChatFolderHung(name string) string {
 	return Catalog.Format(msgs.locale, "chatFolderHung", map[string]any{"name": name})
-}
-
-// ChatDetach says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of the button that takes an attached file away.
-func ChatDetach(name string) string {
-	return Catalog.Say("chatDetach", map[string]any{"name": name})
-}
-
-// ChatDetach says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of the button that takes an attached file away.
-func (msgs Messages) ChatDetach(name string) string {
-	return Catalog.Format(msgs.locale, "chatDetach", map[string]any{"name": name})
 }
 
 // ChatPasted says "Pasted image {number}.png"

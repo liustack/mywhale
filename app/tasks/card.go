@@ -124,10 +124,10 @@ func Result(t Task) string {
 	return kit.Because(Word(t.Phase), t.Summary)
 }
 
-// halting 是停不掉的：能再停一次，底下是还在跑的命令。
+// halting 是停不掉的：只有这里在转，能再停一次，底下是还在跑的命令。
 func halting(task func() Task, h Hands) {
 	stop := func() { kit.Tell(locales.ChatNotStopped(), h.Board.Stop(ui.Untrack(task).ID)) }
-	kit.Entry(theme.RowTall, func() { kit.Icon(kit.Task, theme.IconHead, theme.Secondary) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Busy(theme.Spinner) }, func() {
 		ui.Text(func() string { return Status(task()) }).Style(theme.Headline, s.Grow(1), s.MinWidth(0), s.MaxLines(3))
 		kit.StopButton(locales.TaskStopAgain(), stop)
 	})

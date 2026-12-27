@@ -141,8 +141,8 @@ func (p *pen) enclosed() {
 		return
 	}
 	kit.Slot(locales.SkillFormFiles(), "", func() {
-		ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
-			kit.Panel(func() {
+		kit.Panel(func() {
+			ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
 				kit.Rows(func() []string {
 					var out []string
 					for _, f := range p.files.Get() {
@@ -155,13 +155,14 @@ func (p *pen) enclosed() {
 					}
 					attached(p.files.Peek()[at()], func() { i := at(); p.files.Set(slices.Delete(slices.Clone(p.files.Peek()), i, i+1)) })
 				})
+				if p.pick != nil {
+					kit.Rule(theme.Lead)
+				}
 			})
-		})
-		if p.pick == nil {
-			return
-		}
-		ui.Row().Children(func() {
-			kit.Button(locales.SkillFormAddFiles(), kit.Plain, func() {
+			if p.pick == nil {
+				return
+			}
+			kit.AddLine(locales.SkillFormAddFiles(), func() {
 				go func() {
 					paths := p.pick()
 					c.Post(func() { p.enclose(paths) })

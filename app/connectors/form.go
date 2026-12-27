@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"maps"
 	"reflect"
 	"slices"
@@ -371,20 +372,20 @@ func (f *form) cells(web func() bool, save func()) {
 					}
 				}
 				kit.Check(v.secret, locales.ConnectorFormSecret(), func() { v.decided = true })
-				kit.IconButton(kit.SymRemove, locales.ConnectorFormSecretRemove(), func() {
+				kit.TakeOut(func() string { return cmp.Or(strings.TrimSpace(v.name.Get()), locales.ConnectorFormSecretThis()) }, func() {
 					f.values.Set(slices.DeleteFunc(slices.Clone(f.values.Peek()), func(o *value) bool { return o == v }))
 				})
 			})
 		})
-		ui.Row().Children(func() {
-			kit.Button(locales.ConnectorFormSecretAdd(), kit.Plain, func() {
+		kit.Panel(func() {
+			kit.AddLine(locales.ConnectorFormSecretAdd(), func() {
 				v := f.value(Value{}, false)
 				if ui.Untrack(web) && len(f.values.Peek()) == 0 {
 					v = f.value(Value{Name: "Authorization", Secret: true}, false)
 				}
 				v.next = true
 				f.values.Set(append(slices.Clone(f.values.Peek()), v))
-			}).Label(locales.ConnectorFormSecretAddLabel())
+			})
 		})
 	})
 }

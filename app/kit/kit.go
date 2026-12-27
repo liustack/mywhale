@@ -121,31 +121,12 @@ func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.K
 	return b.KeyShortcuts(mods, key)
 }
 
-// IconButton 是只有图标的按钮，和常规的按钮一样高。label 是它的名字，读屏和悬停提示都用它。
-func IconButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, do)
-}
-
 // ToolButton 是工具栏上的图标按钮，推进来那一页的头上也是。一样大的框，一样大的符号（IconBar）。
 func ToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconBar, do)
-}
-
-// IconMenu 是点开一张菜单的 IconButton。
-func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
-	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)
-}
-
-func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label)
-	if do != nil {
-		b.OnClick(do)
-	}
-	b.Style(
-		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
-	b.Children(func() { Icon(symbol, grade, theme.Label) })
-	return b
+	return ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
+		s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
+		Children(func() { Icon(symbol, theme.IconBar, theme.Label) })
 }
 
 // Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。
