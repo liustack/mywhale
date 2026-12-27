@@ -459,6 +459,14 @@ func TestByWhaleAndWaiting(t *testing.T) {
 	c.tick()
 	s.Move(ctx, d.ID, task.AwaitingAnswer)
 
+	trial, err := s.Create(ctx, task.New{WhaleID: 1, Title: "x", Origin: task.Origin{TrialID: 9}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Get(ctx, trial.ID); err != nil || got.Origin.TrialID != 9 {
+		t.Errorf("a trial is kept as %+v, %v", got, err)
+	}
+
 	list, err := s.ByWhale(ctx, 1)
 	if err != nil || !slices.Equal(ids(list), []int64{e.ID, d.ID, a.ID}) {
 		t.Fatalf("ByWhale(1) = %v %v, want newest first", ids(list), err)

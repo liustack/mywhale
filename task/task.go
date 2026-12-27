@@ -62,6 +62,7 @@ type Origin struct {
 	RoutineRunID int64
 	MemoryID     int64
 	HandoffID    int64 // from another whale
+	TrialID      int64 // a routine that is tried out, see ByWhale
 }
 
 // New is what a task is created from.
