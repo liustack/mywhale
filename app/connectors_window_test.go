@@ -490,6 +490,35 @@ func TestComputerIsTurnedOnOnceForAll(t *testing.T) {
 	d.tidy(t)
 }
 
+// 页顶的开关管开和关，「谁能用」只管给谁。去掉「所有鲸鱼」是改成点名，开关不动，
+// 菜单也还在眼前，关了再开，点过名的还是那几头。
+func TestComputerForWhalesByNameStaysOn(t *testing.T) {
+	d := operating(t, prefsSetup{still: true, h: 1000}, func(u *computer.Use) { u.On = true })
+	sv := d.world.Services()
+	d.do(t, "更多")
+	d.give(t, "所有鲸鱼，包括以后新建的")
+	d.after()
+	if u := sv.Computer.Computer(); !u.On || u.Everyone || u.Has(fake.Main) || d.who(t) != "还没给谁" {
+		t.Errorf("去掉所有鲸鱼以后 %+v，写着「%s」", u, d.who(t))
+	}
+	d.give(t, "东京之行")
+	d.after()
+	if u := sv.Computer.Computer(); !u.Has(fake.Tokyo) || u.Has(fake.Main) || d.who(t) != "只有「东京之行」" {
+		t.Errorf("点了一头以后 %+v，写着「%s」", u, d.who(t))
+	}
+	d.do(t, "让鲸鱼操作这台电脑")
+	d.after()
+	if u := sv.Computer.Computer(); u.On || u.Has(fake.Tokyo) {
+		t.Errorf("关了以后 %+v", u)
+	}
+	d.do(t, "让鲸鱼操作这台电脑")
+	d.after()
+	if u := sv.Computer.Computer(); !u.Has(fake.Tokyo) || u.Has(fake.Main) {
+		t.Errorf("再打开 %+v", u)
+	}
+	d.tidy(t)
+}
+
 // 答应之前该知道的都说清，最重的排第一。开不了就说为什么，也不给开关。
 func TestComputerSaysWhatItMeans(t *testing.T) {
 	d := operating(t, prefsSetup{still: true, h: 1000}, nil)

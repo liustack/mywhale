@@ -26,7 +26,7 @@ func Page(sw Switch, pod func() []whales.Whale) {
 	beat.Follow(sw.Watch)
 	use := func() Use { beat.Heed(); return sw.Computer() }
 	access := whales.Access{
-		All: pod, Everyone: func() bool { return use().On }, SetEveryone: sw.Set,
+		All: pod, Everyone: func() bool { return use().Everyone }, SetEveryone: sw.SetEveryone,
 		On: func(whale int64) bool { return use().Has(whale) }, Set: sw.LetWhale,
 	}
 	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {

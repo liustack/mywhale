@@ -532,7 +532,7 @@ func (c control) Computer() computer.Use {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	u := c.w.extras.control
-	u.Except, u.Supported, u.Needs = slices.Clone(u.Except), !c.w.extras.prefs.old, "14"
+	u.Except, u.Only, u.Supported, u.Needs = slices.Clone(u.Except), slices.Clone(u.Only), !c.w.extras.prefs.old, "14"
 	return u
 }
 
@@ -555,11 +555,19 @@ func (c control) settle(fn func(u *computer.Use)) error {
 
 func (c control) Set(on bool) error { return c.settle(func(u *computer.Use) { u.On = on }) }
 
+func (c control) SetEveryone(everyone bool) error {
+	return c.settle(func(u *computer.Use) { u.Everyone = everyone })
+}
+
 func (c control) LetWhale(whale int64, may bool) error {
 	return c.settle(func(u *computer.Use) {
-		u.Except = slices.DeleteFunc(slices.Clone(u.Except), func(id int64) bool { return id == whale })
-		if !may {
-			u.Except = append(u.Except, whale)
+		apart, is := &u.Except, !may
+		if !u.Everyone {
+			apart, is = &u.Only, may
+		}
+		*apart = slices.DeleteFunc(slices.Clone(*apart), func(id int64) bool { return id == whale })
+		if is {
+			*apart = append(*apart, whale)
 		}
 	})
 }
