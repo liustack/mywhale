@@ -58,6 +58,7 @@ type Beginning struct {
 	Text        string
 	Attachments []Attachment
 	Seed        string // of its look
+	Folders     []string
 }
 
 // ReserveID gives the number of a whale that is to be. Nobody else gets it.
@@ -101,6 +102,9 @@ func (s *Store) Begin(ctx context.Context, b Beginning, also func(tx *sql.Tx) er
 			return err
 		}
 		if err := insertWhale(ctx, tx, Whale{ID: b.ID, Name: name, Look: look, Permission: PermissionWorkspaceWrite, CreatedAt: s.now()}, key, b.Key); err != nil {
+			return err
+		}
+		if err := setFolders(ctx, tx, b.ID, b.Folders); err != nil {
 			return err
 		}
 		if w, err = getWhale(ctx, tx, `id = ?`, b.ID); err != nil {
