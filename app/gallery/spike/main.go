@@ -31,7 +31,6 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/egoist/mygo"
-	_ "github.com/egoist/mygo/native" // lets the window show views of the system's
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/theme"

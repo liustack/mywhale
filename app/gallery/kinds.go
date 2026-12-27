@@ -4,6 +4,9 @@ import (
 	"errors"
 	"image"
 
+	// Has a window host the views of the system's (ui.NativeView): in a
+	// program that does not link it they show nothing, and nothing says so.
+	_ "github.com/egoist/mygo/native"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
