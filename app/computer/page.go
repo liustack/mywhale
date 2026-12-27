@@ -107,7 +107,8 @@ func right(sw Switch, p Permission, icon, name, why string, now func() Grant, ho
 				})
 			default:
 				kit.Button(locales.ComputerAllow(), kit.Plain, func() {
-					kit.Away(locales.CommonNotOpened(), func() error { return sw.Allow(p, how()) })
+					way := how() // 界面上的东西在这里读好，旁边那个协程不碰
+					kit.Away(locales.CommonNotOpened(), func() error { return sw.Allow(p, way) })
 				}).Label(locales.ComputerAllowNamed(name))
 			}
 		})
