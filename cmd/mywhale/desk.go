@@ -187,6 +187,7 @@ func (d *desk) dress() {
 			})
 		}
 	}
+	d.model.Grow = d.grow
 	d.model.Settings = d.openSettings
 	d.model.Skills = d.openSkills
 	d.model.Connectors = d.openConnectors
@@ -216,6 +217,31 @@ func (d *desk) looks() {
 		shown := d.shown
 		d.shown = func() { shown(); go probe(d.win, v, dir) }
 	}
+}
+
+// grow 为开一栏撑宽主窗口，返回它会是多宽。全屏时改不了。
+func (d *desk) grow(width float32) float32 {
+	was := d.win.Bounds()
+	if d.win.IsFullScreen() {
+		return float32(was.Width)
+	}
+	to := grown(was, width, mygo.Screen.DisplayMatching(was).WorkArea)
+	if to != was {
+		// 界面正在办这一下点击，当场改大小会在里面再画一帧，另起一个排到它后面。
+		go d.win.SetBounds(to)
+	}
+	return float32(to.Width)
+}
+
+// grown 是主窗口撑到 width 宽以后摆在哪：左边不动，右边放不下就往左挪，再宽也不出 area。
+// 高矮不动，从不变窄。
+func grown(was mygo.Rectangle, width float32, area mygo.Rectangle) mygo.Rectangle {
+	to := was
+	to.Width = max(was.Width, min(int(math.Ceil(float64(width))), area.Width))
+	if to.Width > was.Width {
+		to.X = max(min(was.X, area.X+area.Width-to.Width), area.X)
+	}
+	return to
 }
 
 // frame 开主窗口。

@@ -397,38 +397,16 @@ func TestInspectorTurnsBackMidway(t *testing.T) {
 	}
 }
 
-func TestNarrowWindowFoldsRightThenLeft(t *testing.T) {
-	d := open(t, setup{})
-	d.Resize(theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast-1, 700)
-	d.Advance(time.Second)
-	if d.HasText("催问邮件.md") || !d.HasText("练口语") {
-		t.Error("窄了先收右栏，左栏还在")
-	}
-	d.Resize(theme.SidebarWidth+theme.TalkLeast-1, 700)
-	d.Advance(time.Second)
-	if d.HasText("练口语") {
-		t.Error("再窄就收左栏")
-	}
-	paper := func() uint8 { return d.Image().RGBAAt(8*2, 400*2).R } // 对话边上的空白
-	bright := paper()
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	if !d.HasText("催问邮件.md") {
-		t.Error("窄窗里要看右栏，应当盖上来")
-	}
-	if got := paper(); got >= bright {
-		t.Errorf("右栏盖上来，底下的对话没有暗下去，本来 %d，现在 %d", bright, got)
-	}
-	d.press(0, ui.KeyEscape)
-	if d.HasText("催问邮件.md") {
-		t.Error("Esc 应当把盖上来的右栏收走")
-	}
-	if got := paper(); got != bright {
-		t.Errorf("右栏收走了，对话应当亮回 %d，是 %d", bright, got)
-	}
-	d.Resize(theme.WindowWidth, theme.WindowHeight)
-	d.Advance(time.Second)
-	if !d.HasText("练口语") || !d.HasText("催问邮件.md") {
-		t.Error("拉宽以后两边应当自己回来")
+// 哪一栏都不盖在对话上，Esc 和点对话也就没有什么可收的：开着的两栏原样留着。
+func TestEscapeAndClicksLeaveTheColumnsAlone(t *testing.T) {
+	for _, w := range []float32{theme.WindowMinWidth, 900, theme.WindowWidth} {
+		d := open(t, setup{w: w, h: 700})
+		left, right := d.shown()
+		d.press(0, ui.KeyEscape)
+		d.poke(ui.Point{X: w / 2, Y: 350})
+		d.Advance(settle)
+		d.columns(t, "宽 "+number(w)+"，按 Esc、点对话以后", left, right)
+		d.Close()
 	}
 }
 
@@ -821,18 +799,17 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 	d = open(t, setup{w: theme.WindowMinWidth, h: 700})
 	click()
 	if !shown() {
-		t.Fatal("窄窗口里点那颗按钮，右栏应当盖上来")
+		t.Fatal("窄窗口里点那颗按钮，右栏应当开出来")
 	}
 	click()
 	if shown() {
 		t.Error("再点应当收起，不是收起又点开")
 	}
 	click()
-	d.PressButton(ui.Point{X: 60, Y: 350}, 0, 1)
-	d.ReleaseButton(ui.Point{X: 60, Y: 350}, 0)
+	d.poke(ui.Point{X: 60, Y: 350})
 	d.Advance(time.Second)
-	if shown() {
-		t.Error("点对话应当收起盖着的右栏")
+	if !shown() {
+		t.Error("点对话不该收起右栏，它没盖着什么")
 	}
 }
 
@@ -881,7 +858,7 @@ func TestInspectorButtonHoldsStill(t *testing.T) {
 	}
 }
 
-// 胶囊停在对话此刻的中线上，就是两边栏之间那一段的正中。盖在对话上的右栏不算。旁边的东西都不压着它。
+// 胶囊停在对话此刻的中线上，就是两边栏之间那一段的正中。旁边的东西都不压着它。
 func TestCapsuleSitsInTheMiddle(t *testing.T) {
 	for _, c := range []struct {
 		name        string
@@ -902,8 +879,11 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 			d := open(t, setup{w: c.width, h: theme.WindowHeight, saved: app.Saved{TextSize: c.text, HideSidebar: c.left, HideInspector: c.right}})
 			lo, hi := float32(0), c.width
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleSplitter && a.Name == "左栏的宽" {
+				switch {
+				case a.Role == ui.RoleSplitter && a.Name == "左栏的宽":
 					lo = a.Bounds.X + a.Bounds.W/2
+				case a.Role == ui.RoleSplitter && a.Name == "右栏的宽":
+					hi = a.Bounds.X + a.Bounds.W/2
 				}
 			}
 			var capsule ui.Rect
@@ -926,11 +906,7 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 				}
 			}
 			look()
-			away := float32(0)
-			if !c.right && hi >= theme.SidebarWidth+theme.InspectorWidth+theme.TalkLeast && c.text == theme.SizeBody {
-				away = theme.InspectorWidth / 2
-			}
-			if at, want := capsule.X+capsule.W/2, (lo+hi)/2-away; abs(at-want) > 1 {
+			if at, want := capsule.X+capsule.W/2, (lo+hi)/2; abs(at-want) > 1 {
 				t.Errorf("胶囊的中线在 %v，应当在 %v", at, want)
 			}
 			d.press(ui.Cmd, ui.KeyF)

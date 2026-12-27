@@ -12,7 +12,7 @@ import (
 // panel 是一边的栏，贴着窗口的边，从顶到底。开合是一根弹簧，中途反悔就从当下的位置折回去。
 type panel struct {
 	open  *ui.Memo[bool]
-	fits  func() bool // 够宽就把对话挤开，不够就盖在对话上
+	fits  func() bool // 窗口放得下它和最窄的对话
 	at    *ui.Animated
 	width func() float32
 	drag  *ui.Signal[float32] // 你拖出来的宽，0 是没拖过
@@ -50,23 +50,12 @@ func (p *panel) room() float32 { return p.roomAt(p.at.Get()) }
 
 // roomAt 是栏开到 at 那么多时的 room。
 func (p *panel) roomAt(at float32) float32 {
-	if !p.fits() {
-		return 0
-	}
 	return p.whole(max(at, 0) * p.width())
 }
 
 func (p *panel) whole(v float32) float32 {
 	step := p.step()
 	return float32(math.Round(float64(v/step))) * step
-}
-
-// top 是栏从哪开始。右栏盖在对话上时从工具栏底下起，工具栏整条露在外面。
-func (p *panel) top() float32 {
-	if p.left || p.fits() {
-		return 0
-	}
-	return theme.BarHeight
 }
 
 // away 报告栏是不是整个收着。
@@ -91,10 +80,9 @@ func (p *panel) rehearse(of func() int64) {
 }
 
 // draw 画这一栏。左栏有自己的底，窗口退到后面时跟系统一样换一档。右栏和对话同一张纸。
-// 盖在对话上的时候换成浮层的底，不透明，带影子，点别处就 dismiss。
-func (p *panel) draw(dismiss, fn func()) {
+func (p *panel) draw(fn func()) {
 	active := ui.Current().WindowActive()
-	el := ui.Column().Style(s.Position(s.Absolute), s.ZIndex(3), s.Top(p.top), s.Bottom(0), s.Width(p.width))
+	el := ui.Column().Style(s.Position(s.Absolute), s.ZIndex(3), s.Top(0), s.Bottom(0), s.Width(p.width))
 	at := func() s.Length { return s.Offset(p.shift()) }
 	if p.left {
 		el.Style(s.Left(at))
@@ -115,22 +103,11 @@ func (p *panel) draw(dismiss, fn func()) {
 				paper = theme.SidebarBehind
 			}
 		}
-		switch {
-		case !p.fits() && p.left:
-			return s.Of(s.Background(paper), s.Shadow(theme.Lift))
-		case !p.fits():
-			return s.Of(s.Background(theme.Raised), s.Shadow(theme.Lift))
-		}
 		return s.Background(paper)
 	}))
 	el.Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip), s.Position(s.Relative)).Children(fn)
 		p.divider()
-	})
-	el.OnPressOutside(func() {
-		if !ui.Untrack(p.fits) && p.open.Peek() {
-			dismiss()
-		}
 	})
 }
 

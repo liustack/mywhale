@@ -41,10 +41,8 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	}
 	// 工具栏那一排在右栏上面只有窗口右上角的开关，第一组从工具栏底下起，留出 MD。
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
-	// 窄窗口里它是盖上来的一块，从工具栏底下起，落在同一处。
+	// 窄窗口里左栏收着，它还是贴着窗口，落在同一处。
 	d = calm(t, setup{h: 820, w: 900}, fake.Tokyo)
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
-	d.Advance(time.Second)
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
 }
 
