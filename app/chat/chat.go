@@ -72,9 +72,11 @@ type Handover struct {
 	FromName, ToName string
 	What             string // 要它做什么，或者它回的话
 	// Back 是回话：From 是干活的那头，To 是当初请求的那头。
-	Back   bool
-	Status HandoverStatus
-	Reason string // 没回成是为什么
+	Back bool
+	// Forward 是转过去：What 是你在 From 那里说的原话，回答在 To 那头，不回来。
+	Forward bool
+	Status  HandoverStatus
+	Reason  string // 没回成是为什么
 }
 
 // HandoverStatus 是请求到哪一步了。取值和 engine 包一致。

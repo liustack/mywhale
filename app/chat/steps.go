@@ -41,6 +41,7 @@ const (
 	DeedRoutineDelete Deed = "routine-delete"
 	DeedWhales        Deed = "whales"
 	DeedAskWhale      Deed = "ask-whale"
+	DeedForward       Deed = "forward"
 	DeedPropose       Deed = "propose"
 	DeedTakeOn        Deed = "take-on"
 	DeedReached       Deed = "reached"
@@ -108,6 +109,7 @@ var deeds = map[Deed]phrases{
 	DeedRoutineDelete: {locales.StepRoutineDelete, locales.StepRoutineDeleteNow, locales.StepRoutineDeleteDid, nil},
 	DeedWhales:        {locales.StepWhales, locales.StepWhalesNow, locales.StepWhalesDid, nil},
 	DeedAskWhale:      {locales.StepAskWhale, locales.StepAskWhaleNow, locales.StepAskWhaleDid, nil},
+	DeedForward:       {locales.StepForward, locales.StepForwardNow, locales.StepForwardDid, nil},
 	DeedPropose:       {locales.StepPropose, locales.StepProposeNow, locales.StepProposeDid, nil},
 	DeedTakeOn:        {locales.OneThingStep, locales.OneThingStepNow, locales.OneThingStepDid, nil},
 	DeedReached:       {locales.GoalReachedStep, locales.GoalReachedStepNow, locales.GoalReachedStepDid, nil},

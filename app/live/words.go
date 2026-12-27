@@ -76,6 +76,12 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 			}
 		}
 	}
+	if name, ours := toolname.Ours(tool); ours && name == "whale_ask" {
+		var a struct{ Forward bool }
+		if json.Unmarshal(args, &a) == nil && a.Forward {
+			return chat.DeedForward, summary
+		}
+	}
 	if v, ok := verbOf(tool); ok {
 		return v, summary
 	}

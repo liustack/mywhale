@@ -3210,6 +3210,28 @@
       }
     }
   },
+  "stepForward": "Forward to another whale",
+  "@stepForward": {
+    "description": "What the user said, to the whale it belongs to."
+  },
+  "stepForwardNow": "Forwarding {what}",
+  "@stepForwardNow": {
+    "description": "what is the whale or what the user said.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepForwardDid": "{count, plural, one {Forwarded once} other {Forwarded # times}}",
+  "@stepForwardDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepPropose": "Suggest a new whale",
   "@stepPropose": {
     "description": "A new whale."
@@ -3793,6 +3815,29 @@
     "description": "Below the name of a whale in the list, when what it passed on got no reply. reason is one of the handoffWhy… words.",
     "placeholders": {
       "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardTo": "Forwarded to",
+  "@forwardTo": {
+    "description": "Before the name of the whale that what the user said went to."
+  },
+  "forwardFrom": "forwarded this",
+  "@forwardFrom": {
+    "description": "After the name of the whale where the user said it, in the chat of the whale it went to."
+  },
+  "forwardLabel": "{from} forwarded to {to}: {text}",
+  "@forwardLabel": {
+    "description": "VoiceOver reads this. text is what the user said.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "text": {
         "type": "String"
       }
     }

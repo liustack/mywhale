@@ -469,13 +469,17 @@ func (v *Stage) papers(st Step) {
 	})
 }
 
-// handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。
+// handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。转过去的也是这一行，换个说法。
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
 	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
-	icon, before, after, other, label := kit.HandOut, locales.HandoffTo(), "", to, locales.HandoffLabel
+	sent, came, label := locales.HandoffTo(), locales.HandoffFrom(), locales.HandoffLabel
+	if h.Forward {
+		sent, came, label = locales.ForwardTo(), locales.ForwardFrom(), locales.ForwardLabel
+	}
+	icon, before, after, other := kit.HandOut, sent, "", to
 	if h.To == here {
-		icon, before, after, other = kit.HandIn, "", locales.HandoffFrom(), from
+		icon, before, after, other = kit.HandIn, "", came, from
 	}
 	if h.Back {
 		after, label = locales.HandoffBack(), locales.HandoffLabelBack
