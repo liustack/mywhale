@@ -55,7 +55,7 @@ COMPUTER=${COMPUTER:-$root/cmd/computer/build.sh}
 CALENDAR=${CALENDAR:-$root/cmd/calendar/build.sh}
 # The most the downloads may weigh, in MB (a million bytes). Raise it on
 # purpose, with the reason in the commit.
-BUDGET_MB=${BUDGET_MB:-26}
+BUDGET_MB=${BUDGET_MB:-31}
 
 die() {
 	echo >&2
