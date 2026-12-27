@@ -208,6 +208,14 @@ type Conversations interface {
 	SaveDraft(whale int64, text string)
 	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
 	Private(path string) bool
-	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
-	Search(query string, n int) []Hit
+	// Search 找说过的话，新的在前，最多 n 条。
+	Search(q Quest, n int) []Hit
+}
+
+// Quest 是要找什么话。除了 Text，空着的就不限。
+type Quest struct {
+	Text  string
+	Whale int64
+	Since time.Time // 从这一刻起，这一刻也算
+	Until time.Time // 到这一刻止，这一刻不算
 }

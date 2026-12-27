@@ -2395,6 +2395,252 @@ func (msgs Messages) JumpGroupCommands() string {
 	return Catalog.Format(msgs.locale, "jumpGroupCommands", nil)
 }
 
+// JumpByKind says "Kind"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one kind.
+func JumpByKind() string {
+	return Catalog.Say("jumpByKind", nil)
+}
+
+// JumpByKind says "Kind"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one kind.
+func (msgs Messages) JumpByKind() string {
+	return Catalog.Format(msgs.locale, "jumpByKind", nil)
+}
+
+// JumpByWhale says "Which whale"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one whale.
+func JumpByWhale() string {
+	return Catalog.Say("jumpByWhale", nil)
+}
+
+// JumpByWhale says "Which whale"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one whale.
+func (msgs Messages) JumpByWhale() string {
+	return Catalog.Format(msgs.locale, "jumpByWhale", nil)
+}
+
+// JumpByTime says "Date"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to a time.
+func JumpByTime() string {
+	return Catalog.Say("jumpByTime", nil)
+}
+
+// JumpByTime says "Date"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to a time.
+func (msgs Messages) JumpByTime() string {
+	return Catalog.Format(msgs.locale, "jumpByTime", nil)
+}
+
+// JumpKindAny says "Any Kind"
+// in the language the app shows.
+//
+// In that pop-up: everything.
+func JumpKindAny() string {
+	return Catalog.Say("jumpKindAny", nil)
+}
+
+// JumpKindAny says "Any Kind"
+// in the language of msgs.
+//
+// In that pop-up: everything.
+func (msgs Messages) JumpKindAny() string {
+	return Catalog.Format(msgs.locale, "jumpKindAny", nil)
+}
+
+// JumpKindFiles says "Artifacts"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results: files whales made.
+func JumpKindFiles() string {
+	return Catalog.Say("jumpKindFiles", nil)
+}
+
+// JumpKindFiles says "Artifacts"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results: files whales made.
+func (msgs Messages) JumpKindFiles() string {
+	return Catalog.Format(msgs.locale, "jumpKindFiles", nil)
+}
+
+// JumpKindThreads says "Threads"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindThreads() string {
+	return Catalog.Say("jumpKindThreads", nil)
+}
+
+// JumpKindThreads says "Threads"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindThreads() string {
+	return Catalog.Format(msgs.locale, "jumpKindThreads", nil)
+}
+
+// JumpKindRoutines says "Automations"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindRoutines() string {
+	return Catalog.Say("jumpKindRoutines", nil)
+}
+
+// JumpKindRoutines says "Automations"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindRoutines() string {
+	return Catalog.Format(msgs.locale, "jumpKindRoutines", nil)
+}
+
+// JumpKindSkills says "Skills"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindSkills() string {
+	return Catalog.Say("jumpKindSkills", nil)
+}
+
+// JumpKindSkills says "Skills"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindSkills() string {
+	return Catalog.Format(msgs.locale, "jumpKindSkills", nil)
+}
+
+// JumpKindMemories says "Memories"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindMemories() string {
+	return Catalog.Say("jumpKindMemories", nil)
+}
+
+// JumpKindMemories says "Memories"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindMemories() string {
+	return Catalog.Format(msgs.locale, "jumpKindMemories", nil)
+}
+
+// JumpWhaleAny says "Any Whale"
+// in the language the app shows.
+//
+// In the pop-up for whales: all of them.
+func JumpWhaleAny() string {
+	return Catalog.Say("jumpWhaleAny", nil)
+}
+
+// JumpWhaleAny says "Any Whale"
+// in the language of msgs.
+//
+// In the pop-up for whales: all of them.
+func (msgs Messages) JumpWhaleAny() string {
+	return Catalog.Format(msgs.locale, "jumpWhaleAny", nil)
+}
+
+// JumpTimeAny says "Any Time"
+// in the language the app shows.
+//
+// In the pop-up for dates: no limit.
+func JumpTimeAny() string {
+	return Catalog.Say("jumpTimeAny", nil)
+}
+
+// JumpTimeAny says "Any Time"
+// in the language of msgs.
+//
+// In the pop-up for dates: no limit.
+func (msgs Messages) JumpTimeAny() string {
+	return Catalog.Format(msgs.locale, "jumpTimeAny", nil)
+}
+
+// JumpTimeToday says "Today"
+// in the language the app shows.
+//
+// In the pop-up for dates.
+func JumpTimeToday() string {
+	return Catalog.Say("jumpTimeToday", nil)
+}
+
+// JumpTimeToday says "Today"
+// in the language of msgs.
+//
+// In the pop-up for dates.
+func (msgs Messages) JumpTimeToday() string {
+	return Catalog.Format(msgs.locale, "jumpTimeToday", nil)
+}
+
+// JumpTimeDays says "Past {count, plural, one {# Day} other {# Days}}"
+// in the language the app shows.
+//
+// In the pop-up for dates: today and the days before it.
+func JumpTimeDays(count int) string {
+	return Catalog.Say("jumpTimeDays", map[string]any{"count": count})
+}
+
+// JumpTimeDays says "Past {count, plural, one {# Day} other {# Days}}"
+// in the language of msgs.
+//
+// In the pop-up for dates: today and the days before it.
+func (msgs Messages) JumpTimeDays(count int) string {
+	return Catalog.Format(msgs.locale, "jumpTimeDays", map[string]any{"count": count})
+}
+
+// JumpTimeBefore says "Over {count, plural, one {# Day} other {# Days}} Ago"
+// in the language the app shows.
+//
+// In the pop-up for dates: older than that.
+func JumpTimeBefore(count int) string {
+	return Catalog.Say("jumpTimeBefore", map[string]any{"count": count})
+}
+
+// JumpTimeBefore says "Over {count, plural, one {# Day} other {# Days}} Ago"
+// in the language of msgs.
+//
+// In the pop-up for dates: older than that.
+func (msgs Messages) JumpTimeBefore(count int) string {
+	return Catalog.Format(msgs.locale, "jumpTimeBefore", map[string]any{"count": count})
+}
+
+// JumpClear says "Clear"
+// in the language the app shows.
+//
+// Button next to those pop-ups that sets all three back to any.
+func JumpClear() string {
+	return Catalog.Say("jumpClear", nil)
+}
+
+// JumpClear says "Clear"
+// in the language of msgs.
+//
+// Button next to those pop-ups that sets all three back to any.
+func (msgs Messages) JumpClear() string {
+	return Catalog.Format(msgs.locale, "jumpClear", nil)
+}
+
 // JumpMorePlaces says "{detail} · {count, plural, one {# more} other {# more}}"
 // in the language the app shows.
 //
@@ -4335,6 +4581,74 @@ func NoticesOpenSystem() string {
 // Button.
 func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
+}
+
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language the app shows.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func NoticesOffTaskDone() string {
+	return Catalog.Say("noticesOffTaskDone", nil)
+}
+
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language of msgs.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffTaskDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language the app shows.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func NoticesOffRoutineDone() string {
+	return Catalog.Say("noticesOffRoutineDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language of msgs.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffRoutineDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffTaskDone() string {
+	return Catalog.Say("noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffRoutineDone() string {
+	return Catalog.Say("noticesIsOffRoutineDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
 }
 
 // SpendingUnreadable says "Usage can’t be read"
