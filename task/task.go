@@ -108,6 +108,16 @@ type Task struct {
 	EndedAt   time.Time // zero until the phase is final
 }
 
+// Run is the routine run the task works for now, 0 for none. A round after the
+// first is more that the whale asked for, and not part of the run that began
+// the task.
+func (k Task) Run() int64 {
+	if k.Round > 0 {
+		return 0
+	}
+	return k.Origin.RoutineRunID
+}
+
 // RunDir is where the task works: its copy, or else WorkDir.
 func (k Task) RunDir() string {
 	if k.Copy != "" {

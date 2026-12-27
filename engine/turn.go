@@ -700,7 +700,7 @@ func (e *Engine) guessLost(ctx context.Context, m whale.Message, alone map[int64
 		// The card may be that of a run, so it is the task that knows its card.
 		var k task.Task
 		if k, err = e.tasks.OnCard(ctx, m.CardID); err == nil {
-			n.TaskID, n.RunID = k.ID, k.Origin.RoutineRunID
+			n.TaskID, n.RunID = k.ID, k.Run()
 			in, _, err = e.whales.TaskSegment(ctx, k.ID)
 		}
 	}
