@@ -93,9 +93,11 @@ type Task struct {
 	// was writing in WorkDir when it began. Branch is that of the copy.
 	Copy, Branch string
 	// Round counts how often it was woken, see Store.Wake. FollowUp is what it
-	// was woken for the last time.
+	// was woken for the last time, and WokenBy the message it was woken over, 0
+	// for none.
 	Round    int
 	FollowUp string
+	WokenBy  int64
 	// Changed is how many files the latest round changed in the folder it works
 	// in, -1 when that is not known.
 	Changed   int

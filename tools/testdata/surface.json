@@ -1,5 +1,5 @@
 {
-  "fingerprint": "49d5356ccbc812530b6e5d9bda7413487e9efa7c3856265299b2472ee5337d1d",
+  "fingerprint": "be961dce920255d2df8a7c6d71b25141e8b235bdfa7c880d880a71749c1237e4",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -342,6 +342,33 @@
       "input": {
         "additionalProperties": false,
         "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "task_continue",
+      "description": "Wake a long task that is done for more of the same job: a follow-up, a fix, the next part. It goes on where it worked before, with what it did and said. Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. Returns at once. The result comes back to the chat later and you will be told.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "description": "What is to be done now and what counts as done. The task does not see this conversation, so give what the user asked for and anything new it needs to know.",
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "id": {
+            "description": "Number of the task, from task_list or its result.",
+            "type": "integer"
+          },
+          "task_id": {
+            "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "brief"
+        ],
         "type": "object"
       }
     },

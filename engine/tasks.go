@@ -253,7 +253,7 @@ func (e *Engine) onTask(ctx context.Context, id int64, f func(c *conversation) e
 	}
 	var w *conversation
 	if err := main.call(ctx, func() (err error) {
-		w, err = main.worker(id)
+		w, err = main.worker(id, false)
 		return err
 	}); err != nil {
 		return err
@@ -375,19 +375,101 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	}
 	var k task.Task
 	err = main.call(ctx, func() error {
-		running := 0
-		for _, w := range b.e.workers(c.WhaleID) {
-			if s, ok := b.e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
-				running++
-			}
-		}
-		if running >= maxTasks {
+		if running := b.e.atWork(c.WhaleID); running >= maxTasks {
 			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
 		}
 		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, limit: n.TokenLimit, origin: origin, outside: at.outside})
 		return err
 	})
 	return toolTask(k, 0), err
+}
+
+// WakeTask takes a task of the whale that is done up again, in its own session
+// and folder. A folder or copy that is gone keeps it asleep: it is not looked for
+// elsewhere.
+func (b backend) WakeTask(ctx context.Context, c tools.Caller, x tools.TaskWake) (tools.Task, error) {
+	at, err := b.e.locate(ctx, c, "task_continue")
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if at.task != 0 {
+		return tools.Task{}, chatOnly
+	}
+	k, err := b.e.tasks.Get(ctx, x.ID)
+	if errors.Is(err, task.ErrNotFound) || err == nil && k.WhaleID != c.WhaleID {
+		return tools.Task{}, refuse("You have no task #%d. Look up the right number with task_list.", x.ID)
+	}
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if err := b.e.mayWake(k); err != nil {
+		return tools.Task{}, err
+	}
+	limits, err := b.e.limits(ctx)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	if left, err := b.e.dayLeft(ctx); err != nil {
+		return tools.Task{}, err
+	} else if !left {
+		return tools.Task{}, noneLeft
+	}
+	main, err := b.e.conversation(c.WhaleID)
+	if err != nil {
+		return tools.Task{}, err
+	}
+	var w *conversation
+	if err := main.call(ctx, func() error {
+		if n := b.e.atWork(c.WhaleID); n >= maxTasks {
+			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", n)
+		}
+		if b.e.worker(k.ID) != nil {
+			// It closed a moment ago, and its turn has not quite ended.
+			return refuse("Task #%d is just ending. Try again in a moment.", k.ID)
+		}
+		w, err = main.worker(k.ID, true)
+		return err
+	}); err != nil {
+		return tools.Task{}, err
+	}
+	err = w.call(ctx, func() error { return w.wakeFor(x.Brief, at.message, limits.Task) })
+	return toolTask(k, 0), err
+}
+
+// mayWake refuses to wake a task that is not asleep, or that has nowhere to work.
+func (e *Engine) mayWake(k task.Task) error {
+	switch {
+	case atWork(k.Phase):
+		return refuse("Task #%d is still at work. Wait for its result, then wake it if there is more to do.", k.ID)
+	case k.Phase == task.Interrupted:
+		return refuse("Task #%d was interrupted before it was done. The user can let it go on from its card. Tell them, or start a new task.", k.ID)
+	case k.Phase == task.Stopped:
+		return refuse("The user stopped task #%d. Start a new task if there is more to do.", k.ID)
+	}
+	if k.Copy != "" {
+		if _, err := realFolder(k.Copy); err != nil {
+			return refuse("The copy task #%d worked in, %s, is gone, so it cannot go on. Start a new task if there is more to do.", k.ID, k.Copy)
+		}
+		return nil
+	}
+	if k.WorkDir != e.taskDir(k) {
+		if _, err := realFolder(k.WorkDir); err != nil {
+			return refuse("The folder of task #%d, %s, is gone. Ask the user where it went, and do not guess or look for it.", k.ID, k.WorkDir)
+		}
+	}
+	return nil
+}
+
+// atWork counts the long tasks of a whale that are not over. It runs on the
+// goroutine of the chat.
+func (e *Engine) atWork(whaleID int64) int {
+	n := 0
+	for _, w := range e.workers(whaleID) {
+		if s, ok := e.workStates.Load(w.work.id); !ok || atWork(s.(workState).phase) {
+			n++
+		}
+	}
+	return n
 }
 
 // mayWorkIn gives the folder a task of the whale is to change, without links, or

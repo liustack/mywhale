@@ -226,6 +226,10 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 				then.Phase = TaskVerified // see LookAgain
 			}
 			o := outcomeOf(then, d.Notice)
+			if d.Round != k.Round {
+				// It was woken since, and what the task has is of a later round.
+				o.Phase, o.Summary, o.Unproven = d.Phase, d.Summary, d.Unproven
+			}
 			out.Text, out.Outcome = "", &o
 		}
 		v, err := e.viewTask(ctx, k)

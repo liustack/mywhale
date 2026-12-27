@@ -97,6 +97,7 @@ type outgoing struct {
 	alone     bool
 	unwatched bool   // it is not the user who set it off
 	again     bool   // the user sends it once more, see Prompt.Again
+	wake      bool   // to a long task that was woken: what for follows the text, see composeWork
 	news      string // what the whale is to be told in any case, if it cannot go out
 	draft     int64  // the skill it asks for, 0 for none
 	cause     cause

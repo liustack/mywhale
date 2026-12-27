@@ -58,6 +58,7 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 	`ALTER TABLE task ADD COLUMN branch TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE task ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE task ADD COLUMN follow_up TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE task ADD COLUMN woken_by INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE task ADD COLUMN changed INTEGER NOT NULL DEFAULT -1`,
 	`ALTER TABLE task ADD COLUMN woken_at INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE task_evidence ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
@@ -184,15 +185,16 @@ func (s *Store) Move(ctx context.Context, id int64, to Phase) (Task, error) {
 
 // Wake takes a task that is Asleep up again, for more of the same job. It starts
 // a new round: the summary, the evidence and what it changed are of the round
-// before, and files count from now.
-func (s *Store) Wake(ctx context.Context, id int64, followUp string) (Task, error) {
+// before, and files count from now. messageID is what it was woken over, 0 for
+// nothing in particular.
+func (s *Store) Wake(ctx context.Context, id int64, followUp string, messageID int64) (Task, error) {
 	return s.change(ctx, id, func(tx *sql.Tx, k *Task, at time.Time) error {
 		if !Asleep(k.Phase) {
 			return fmt.Errorf("%w: %s cannot be woken", ErrTransition, k.Phase)
 		}
 		k.Phase, k.Summary, k.StartedAt = Running, "", at
-		_, err := tx.ExecContext(ctx, `UPDATE task SET round = round + 1, follow_up = ?, changed = -1, woken_at = ? WHERE id = ?`,
-			followUp, at.UnixMilli(), id)
+		_, err := tx.ExecContext(ctx, `UPDATE task SET round = round + 1, follow_up = ?, woken_by = ?, changed = -1, woken_at = ? WHERE id = ?`,
+			followUp, messageID, at.UnixMilli(), id)
 		return err
 	})
 }
@@ -475,7 +477,7 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
-		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, changed,
+		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, changed,
 		created_at, updated_at, started_at, woken_at, ended_at
 		FROM task `+tail, args...)
 	if err != nil {
@@ -488,7 +490,7 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 		var created, updated, started, woken, ended int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
 			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
-			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.Changed,
+			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.WokenBy, &k.Changed,
 			&created, &updated, &started, &woken, &ended); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)
 		}

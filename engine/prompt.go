@@ -365,9 +365,12 @@ type TaskBrief struct {
 	Title string
 	Brief string // the plan of the whale
 	Words string // of the user, that it came of, empty when it came of none
-	Goal  string // of the whale, empty for none
-	Dir   string // its own, for what it makes
-	Home  string // of the whale, where one without a folder runs
+	// FollowUp is what it was last woken for, empty when it was not, and
+	// FollowWords what the user said then.
+	FollowUp, FollowWords string
+	Goal                  string // of the whale, empty for none
+	Dir                   string // its own, for what it makes
+	Home                  string // of the whale, where one without a folder runs
 	// Folder is the one of the user it changes, where it runs, empty for none.
 	// Copy is a git worktree of it on Branch, where it runs instead.
 	Folder, Copy, Branch string
@@ -392,6 +395,10 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
 	}
 	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
+	if b.FollowUp != "" {
+		p("\nThat was done, and then the task was woken for more of the same job.\n")
+		followUp(p, b, "then")
+	}
 	switch {
 	case b.Copy != "":
 		p("\nYou work in %s, a copy of %s that the app made with git worktree, on the new branch %s, from the last commit there. Another task is changing %s itself, so leave it alone. What was not committed there is not in your copy. Commands start in your copy, and you may change files in it and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there. Commit your work on your branch before you close the task, and say so in the result.\n", b.Copy, b.Folder, b.Branch, b.Folder)
@@ -420,6 +427,25 @@ How it goes:
 		}
 	}
 	p("%s\n\n", noteClose)
+	return s.String()
+}
+
+// followUp says what a task was woken for.
+func followUp(p func(string, ...any), b TaskBrief, when string) {
+	if b.FollowWords != "" {
+		p("What the user said %s, word for word:\n%s\n", when, quoted(b.FollowWords))
+	}
+	p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+}
+
+// WakeText is for a task that is done and goes on in the same session, for more
+// of the same job.
+func WakeText(b TaskBrief) string {
+	var s strings.Builder
+	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
+	p("%s\nLong task #%d is done, and now there is more of the same job. You are where you worked before, and what you did is still there.\n", noteOpen, b.ID)
+	followUp(p, b, "now")
+	p("Work it through the same way. When it is done, check it, and call task_finish with task_id %d again, with evidence of what you did this time.\n%s\n\n", b.ID, noteClose)
 	return s.String()
 }
 

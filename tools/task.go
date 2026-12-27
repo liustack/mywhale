@@ -53,6 +53,35 @@ func (s *Server) addTaskTools() {
 			return fmt.Sprintf("Started long task #%d. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
 		})
 
+	add(s, Standing, "task_continue",
+		"Wake a long task that is done for more of the same job: a follow-up, a fix, the next part. "+
+			"It goes on where it worked before, with what it did and said. "+
+			"Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. "+
+			"Returns at once. The result comes back to the chat later and you will be told.",
+		object(props{
+			"id": number("Number of the task, from task_list or its result."),
+			"brief": str("What is to be done now and what counts as done. The task does not see this conversation, "+
+				"so give what the user asked for and anything new it needs to know.", MaxBrief),
+			"task_id": taskArg(),
+		}, "id", "brief"),
+		func(ctx context.Context, c Caller, a struct {
+			ID    int64  `json:"id"`
+			Brief string `json:"brief"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("id", a.ID)
+			v.text("brief", &a.Brief, MaxBrief, true)
+			if v.err != nil {
+				return "", v.err
+			}
+			t, err := s.cfg.Backend.WakeTask(ctx, c, TaskWake{ID: a.ID, Brief: a.Brief})
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Long task #%d goes on. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
+		})
+
 	add(s, Standing, "task_list",
 		"List your long tasks with where each one stands, what it has cost and its result. "+
 			"Use it when the user asks how something is going, or before starting a job that may already be running. "+

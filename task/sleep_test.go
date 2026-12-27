@@ -18,7 +18,7 @@ func TestADoneTaskWakesForMore(t *testing.T) {
 	for _, p := range phases {
 		k := in(t, s, p)
 		c.tick()
-		got, err := s.Wake(ctx, k.ID, "and the second half")
+		got, err := s.Wake(ctx, k.ID, "and the second half", 9)
 		if !task.Asleep(p) {
 			if !errors.Is(err, task.ErrTransition) {
 				t.Errorf("waking one that is %s: %v", p, err)
@@ -28,7 +28,7 @@ func TestADoneTaskWakesForMore(t *testing.T) {
 		if err != nil {
 			t.Fatalf("waking one that is %s: %v", p, err)
 		}
-		if got.Phase != task.Running || got.Round != 1 || got.FollowUp != "and the second half" || got.Summary != "" ||
+		if got.Phase != task.Running || got.Round != 1 || got.FollowUp != "and the second half" || got.WokenBy != 9 || got.Summary != "" ||
 			len(got.Evidence) != 0 || !got.EndedAt.IsZero() || !got.WokenAt.Equal(c.t) || !got.StartedAt.Equal(c.t) || got.Changed != -1 {
 			t.Errorf("woken from %s: %+v", p, got)
 		}
@@ -43,7 +43,7 @@ func TestEvidenceCountsFromTheWaking(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.tick()
-	if _, err := s.Wake(ctx, k.ID, "more"); err != nil {
+	if _, err := s.Wake(ctx, k.ID, "more", 0); err != nil {
 		t.Fatal(err)
 	}
 	files(s, map[string]time.Time{"/w/old": before, "/w/new": c.t})

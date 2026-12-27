@@ -9003,6 +9003,54 @@ func (msgs Messages) StepTaskDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepTaskDid", map[string]any{"count": count})
 }
 
+// StepWake says "Pick a task back up"
+// in the language the app shows.
+//
+// A task of its own that was done, for more of the same job.
+func StepWake() string {
+	return Catalog.Say("stepWake", nil)
+}
+
+// StepWake says "Pick a task back up"
+// in the language of msgs.
+//
+// A task of its own that was done, for more of the same job.
+func (msgs Messages) StepWake() string {
+	return Catalog.Format(msgs.locale, "stepWake", nil)
+}
+
+// StepWakeNow says "Picking a task back up {what}"
+// in the language the app shows.
+//
+// what is the number of the task.
+func StepWakeNow(what string) string {
+	return Catalog.Say("stepWakeNow", map[string]any{"what": what})
+}
+
+// StepWakeNow says "Picking a task back up {what}"
+// in the language of msgs.
+//
+// what is the number of the task.
+func (msgs Messages) StepWakeNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepWakeNow", map[string]any{"what": what})
+}
+
+// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepWakeDid(count int) string {
+	return Catalog.Say("stepWakeDid", map[string]any{"count": count})
+}
+
+// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepWakeDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepWakeDid", map[string]any{"count": count})
+}
+
 // StepTasks says "Check its tasks"
 // in the language the app shows.
 //

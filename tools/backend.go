@@ -35,6 +35,9 @@ type Backend interface {
 	ReadHistory(ctx context.Context, c Caller, w HistoryWindow) ([]Message, error)
 
 	StartTask(ctx context.Context, c Caller, n NewTask) (Task, error)
+	// WakeTask takes a long task of the whale that is done up again, for more of
+	// the same job.
+	WakeTask(ctx context.Context, c Caller, w TaskWake) (Task, error)
 	// ListTasks returns the whale's long tasks.
 	ListTasks(ctx context.Context, c Caller) ([]Task, error)
 	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.
@@ -241,6 +244,12 @@ type NewTask struct {
 	// Parallel has it work in a git worktree of Folder when another task is
 	// changing Folder. Without it, and without git, it waits for that one.
 	Parallel bool
+}
+
+// TaskWake is more for a long task to do.
+type TaskWake struct {
+	ID    int64
+	Brief string // what to do now
 }
 
 // Task is a long task.

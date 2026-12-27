@@ -2968,6 +2968,28 @@
       }
     }
   },
+  "stepWake": "Pick a task back up",
+  "@stepWake": {
+    "description": "A task of its own that was done, for more of the same job."
+  },
+  "stepWakeNow": "Picking a task back up {what}",
+  "@stepWakeNow": {
+    "description": "what is the number of the task.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWakeDid": "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}",
+  "@stepWakeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepTasks": "Check its tasks",
   "@stepTasks": {
     "description": "Its tasks."

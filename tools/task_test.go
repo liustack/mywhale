@@ -104,3 +104,17 @@ func TestTaskFinish(t *testing.T) {
 		bad{"task_finish", with(args{"kind": "link", "url": "https://" + long(tools.MaxURL)}), "url is too long"},
 	)
 }
+
+func TestTaskContinue(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.task = tools.Task{ID: 6, Title: "Sort photos", Phase: "running"}
+	e.ok(s, "task_continue", args{"id": 6, "brief": "Sort the new ones too"},
+		"WakeTask", tools.Caller{WhaleID: 1}, tools.TaskWake{ID: 6, Brief: "Sort the new ones too"},
+		"Long task #6 goes on. The result comes back on its own, do not wait for it or start it again.")
+	e.rejects(s,
+		bad{"task_continue", args{"brief": "b"}, "id is required"},
+		bad{"task_continue", args{"id": 6}, "brief is required"},
+		bad{"task_continue", args{"id": 6, "brief": strings.Repeat("a", tools.MaxBrief+1)}, "brief is too long"},
+	)
+}

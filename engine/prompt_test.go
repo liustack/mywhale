@@ -101,6 +101,8 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	pinned(t, "task_again.txt", engine.TaskText(b, zone))
 	b.Copy, b.Branch, b.Recent, b.Note = "/c/copies/7", "mywhale/task-7-ab12", nil, ""
 	pinned(t, "task_copy.txt", engine.TaskText(b, zone))
+	b.Copy, b.Branch, b.FollowUp, b.FollowWords = "", "", "把四月也归进去", "四月的也弄一下"
+	pinned(t, "task_woken.txt", engine.TaskText(b, zone)+"---\n"+engine.WakeText(b))
 	pinned(t, "task_changed.txt", strings.Join([]string{
 		engine.ChangedText([]string{"a.txt", "sub/b.txt"}, true, true), engine.ChangedText([]string{"a.txt"}, true, false),
 		engine.ChangedText(nil, false, true), engine.ChangedText(nil, true, true),
