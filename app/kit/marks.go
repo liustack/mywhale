@@ -79,8 +79,8 @@ const Stuck = "hourglass"
 // Yours 是浏览器里要你亲手做的一步。
 const Yours = "hand.raised"
 
-// Web 是要在一个网站上动手。
-const Web = "link"
+// Web 是要在一个网站上动手。没用地球：它没有带圆底的实心样子，在等你时画不出来。
+const Web = SymCopyPath
 
 // Goal 是目标那一类事：说做成了、卡住了、没守住。
 const Goal = "flag.checkered"
