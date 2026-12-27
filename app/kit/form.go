@@ -247,7 +247,9 @@ func glow() s.Attr {
 }
 
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
-func Fields(panel ui.Element, label string, fn func()) {
+// submit 是交这张表，停在哪一格按 ⌘Return 都算，没填齐由它自己拦。一行字的格子另外认回车，一段话的格子里回车是换行。
+func Fields(panel ui.Element, label string, submit, fn func()) {
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, submit)
 	panel.Style(s.MaxHeight(s.Percent(94)))
 	// 往外让出一圈，聚焦的光晕才不会被切掉。装不下时滚动条一直在，看得出底下还有格子。
 	// 右边让得多一点，滚动条落在那儿，不压着格子。

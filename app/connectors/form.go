@@ -298,7 +298,7 @@ func (f *form) dialog(done func(id int64)) {
 		}
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		kit.Fields(panel, title, func() {
+		kit.Fields(panel, title, save, func() {
 			if f.id == 0 {
 				f.source()
 			}

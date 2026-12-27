@@ -158,9 +158,9 @@ func (d *Desk) form(panel ui.Element) {
 		}
 	}
 	ui.Text(heading).Style(theme.Headline, s.MaxLines(2)).Role(ui.RoleHeading)
-	kit.Fields(panel, heading, func() {
+	kit.Fields(panel, heading, save, func() {
 		kit.Slot(locales.CommonFieldName(), "", func() {
-			kit.Field(title, locales.RoutineFormNameHint()).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
+			kit.Field(title, locales.RoutineFormNameHint()).OnSubmit(save).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
 		})
 		kit.Slot(locales.RoutineFormKind(), "", func() {
 			ui.Row().Children(func() {
@@ -252,7 +252,6 @@ func (d *Desk) form(panel ui.Element) {
 		big.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
 		big.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
 	})
-	ui.Shortcut(ui.Cmd, ui.KeyEnter, save) // 写一段话的框里回车是换行，交表用 Cmd+回车
 }
 
 func called(r Rhythm, p Plan) string {

@@ -329,6 +329,21 @@ func TestRefusedRoutineStaysOpen(t *testing.T) {
 	}
 }
 
+// 名字那一格和别的表一样，回车就是存。
+func TestReturnInTheNameSaves(t *testing.T) {
+	b := &book{}
+	tt, d := stand(t, b, fake.Main, report, nil)
+	d.EditOf(fake.Main, report)
+	tt.Advance(time.Second)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("周报")
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(time.Second)
+	if len(b.changed) != 1 || b.changed[0].Title != "周报" {
+		t.Errorf("回车以后存成了 %+v", b.changed)
+	}
+}
+
 // 详情页上：现在做一次看得到在做，每一种结果都照实说，删掉先问。
 func TestRoutineDetail(t *testing.T) {
 	b := &book{}
