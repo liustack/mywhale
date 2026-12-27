@@ -34,7 +34,7 @@ func (d *desk) blank(t testing.TB) {
 func TestANewWhaleBeginsWithASentence(t *testing.T) {
 	for name, start := range map[string]func(d *desk){
 		"快捷键": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
-		"加号":  func(d *desk) { d.tap(t, "新建目标") },
+		"加号":  func(d *desk) { d.tap(t, "新目标") },
 		"菜单":  func(d *desk) { d.command(t, "new"); d.Advance(time.Second) },
 	} {
 		t.Run(name, func(t *testing.T) {
