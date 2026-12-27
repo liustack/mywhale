@@ -59,10 +59,16 @@ func (d *drawer) who(t *testing.T) string {
 	return ""
 }
 
-// more 打开「更多」，已经开着就不动。
+// more 打开「更多」，已经开着就不动。有小窗口开着时是小窗口里的那个，它在最后。
 func (d *drawer) more(t testing.TB) {
 	t.Helper()
-	a, ok := d.AccessByRole(ui.RoleButton, locales.CommonMore())
+	var a ui.AccessInfo
+	ok := false
+	for _, b := range d.AccessAll() {
+		if b.Role == ui.RoleButton && b.Name == locales.CommonMore() {
+			a, ok = b, true
+		}
+	}
 	if !ok {
 		t.Fatalf("没有「更多」：%q", d.Texts())
 	}

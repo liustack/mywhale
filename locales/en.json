@@ -1199,10 +1199,6 @@
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
   },
-  "accessChoose": "Choose…",
-  "@accessChoose": {
-    "description": "A menu that says who can use a new connector, before anything is picked."
-  },
   "accessNextTalk": "Starts with the next message to {names}",
   "@accessNextTalk": {
     "description": "Under who can use something: those it was just turned on or off for. names is one whale or several.",

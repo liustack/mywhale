@@ -484,34 +484,22 @@ func (d *drawer) uses(t *testing.T, title string) (on []int64, every bool) {
 	return on, c.Everyone
 }
 
-// 从连接器窗口直接新建，谁都不默认给，没选就建不了。从一头鲸鱼的右栏来，默认只给它。
-func TestANewConnectorAsksWhoCanUseIt(t *testing.T) {
+// 新接的连接器默认给所有鲸鱼，以后新建的也有。谁能用收在「更多」里，不用挑也建得了，
+// 要少给哪一头在「更多」里改。改已有的表单里不问谁能用。
+func TestANewConnectorGoesToEveryone(t *testing.T) {
 	fill := func(d *drawer, name string) {
 		d.write(t, "名字", name)
 		d.write(t, "网址", "https://mcp.example.com")
 	}
-	ready := func(d *drawer) bool {
-		a, ok := d.AccessByRole(ui.RoleButton, "创建并连接")
-		return ok && !a.Disabled
-	}
 	d := connectorsIn(t, prefsSetup{still: true, h: 900})
 	d.do(t, "新建连接器…")
 	fill(d, "日历")
-	if got := d.who(t); got != "请选择" || ready(d) {
-		t.Errorf("还没选，写着「%s」，能不能创建 %v", got, ready(d))
+	if a, ok := d.AccessByRole(ui.RoleButton, "创建并连接"); !ok || a.Disabled || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return strings.HasPrefix(a.Name, "谁能用，") && a.Bounds.X <= 700 }) {
+		t.Errorf("新建的表单里摊着谁能用，或者建不了：%q", d.Texts())
 	}
 	d.Key(0, ui.KeyEnter)
 	d.Advance(settle)
-	if !d.HasText("请选择") || slices.ContainsFunc(d.world.Services().Connectors.Connectors(), func(c connectors.Connector) bool { return c.Title == "日历" }) {
-		t.Error("没选谁能用，按回车就建了")
-	}
-	d.give(t, "小鲸")
-	d.give(t, "东京之行")
-	if got := d.who(t); got != "2 头鲸鱼" || !ready(d) {
-		t.Errorf("选了两头，写着「%s」，能不能创建 %v", got, ready(d))
-	}
-	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "日历"); every || !slices.Equal(on, []int64{fake.Main, fake.Tokyo}) {
+	if on, every := d.uses(t, "日历"); !every || len(on) != len(d.world.Services().Whales.Whales()) {
 		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
 	}
 	if !d.row(t, "日历").Selected {
@@ -520,29 +508,17 @@ func TestANewConnectorAsksWhoCanUseIt(t *testing.T) {
 
 	d.do(t, "新建连接器…")
 	fill(d, "地图")
-	d.give(t, "所有鲸鱼，包括以后新建的")
+	d.more(t)
 	d.give(t, "Podcast")
 	if got := d.who(t); got != "所有鲸鱼，除了「Podcast」" {
 		t.Errorf("写着「%s」", got)
 	}
-	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "地图"); !every || slices.Contains(on, fake.Newborn) || !slices.Contains(on, fake.Main) {
-		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
-	}
-
-	d = connectorsIn(t, prefsSetup{still: true, h: 900})
-	d.plugs.Show(connectors.At{New: true, For: fake.Release})
-	d.Advance(settle)
-	fill(d, "日历")
-	if got := d.who(t); got != "只有「1.4 发版」" || !ready(d) {
-		t.Errorf("从 1.4 发版来的，写着「%s」", got)
-	}
 	d.do(t, "取消", "接着填")
-	if got := d.who(t); got != "只有「1.4 发版」" {
+	if got := d.who(t); got != "所有鲸鱼，除了「Podcast」" {
 		t.Errorf("回来接着填，写着「%s」", got)
 	}
 	d.do(t, "创建并连接")
-	if on, every := d.uses(t, "日历"); every || !slices.Equal(on, []int64{fake.Release}) {
+	if on, every := d.uses(t, "地图"); !every || slices.Contains(on, fake.Newborn) || !slices.Contains(on, fake.Main) {
 		t.Errorf("开给了 %v，所有鲸鱼 %v", on, every)
 	}
 	d.do(t, "编辑…")
@@ -651,7 +627,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		if want.Values[0].Value != "" && slices.Contains(d.Texts(), want.Values[0].Value) {
 			t.Error("粘进来的密钥原样写在界面上")
 		}
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if !reflect.DeepEqual(got.last, want) {
 			t.Errorf("存下的是 %+v\n应当是 %+v", got.last, want)
@@ -667,7 +642,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		t.Errorf("粘完光标在「%s」", a.Name)
 	}
 	d.Type("tr-123")
-	d.give(t, "小鲸")
 	d.do(t, "创建并连接")
 	if want := []connectors.Value{{Name: "Authorization", Value: "Bearer tr-123", Secret: true}}; !slices.Equal(d.wires.last.Values, want) {
 		t.Errorf("存下的密钥是 %+v", d.wires.last.Values)
@@ -682,7 +656,6 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 		d.SetClipboard(text)
 		d.Key(ui.Cmd, ui.KeyV)
 		d.Advance(settle)
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if !reflect.DeepEqual(d.wires.last, want) {
 			t.Errorf("粘了 %s，存下的是 %+v", text, d.wires.last)
@@ -719,7 +692,6 @@ func TestCommandsSurviveTheForm(t *testing.T) {
 		d.do(t, "新建连接器…", "这台电脑上的程序")
 		d.write(t, "名字", "试")
 		d.write(t, "命令", line)
-		d.give(t, "小鲸")
 		d.do(t, "创建并连接")
 		if all := append([]string{got.last.Command}, got.last.Args...); !slices.Equal(all, want) {
 			t.Errorf("%s 拆成了 %q", line, all)
@@ -841,9 +813,9 @@ func TestTourConnectors(t *testing.T) {
 		d.Advance(time.Second)
 		d.shoot(t, "connector-pasted"+tag)
 		d = at("", 700, nil)
-		d.plugs.Show(connectors.At{New: true, For: fake.Release})
+		d.plugs.Show(connectors.At{New: true})
 		d.Advance(time.Second)
-		d.do(t, "谁能用，"+d.who(t))
-		d.shoot(t, "connector-new-who"+tag)
+		d.more(t)
+		d.shoot(t, "connector-new-more"+tag)
 	}
 }

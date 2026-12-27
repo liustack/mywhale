@@ -23,11 +23,10 @@ const (
 )
 
 // At 是打开连接器窗口时停在哪：一个连接器、BrowserID、ComputerID，或者弹出表单新接一个。
-// 都没说就停在上次那个。For 是新接的时候正看着哪头鲸鱼，默认就只给它，0 是没有。
+// 都没说就停在上次那个。
 type At struct {
 	ID  int64
 	New bool
-	For int64
 }
 
 // Sockets 是连接器窗口里的东西：左边一列，自带的两样在最上面，右边是选中的那个。
@@ -75,7 +74,7 @@ func (k *Sockets) Show(at At) {
 		k.at.Set(at.ID)
 	}
 	if at.New {
-		k.form.fresh(at.For)
+		k.form.fresh()
 	}
 }
 
@@ -105,7 +104,7 @@ func (k *Sockets) browser() int64 {
 func (k *Sockets) View() {
 	k.beat.Follow(k.rack.Watch)
 	own := []int64{BrowserID, ComputerID}
-	fresh := func() { k.form.fresh(0) }
+	fresh := k.form.fresh
 	shelf := kit.Shelf{
 		Label: locales.SettingsConnectors, At: k.at, High: theme.TrayRow,
 		All: func() []int64 { return append(slices.Clone(own), k.others()...) },

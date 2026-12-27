@@ -227,7 +227,6 @@
   "accessOnly": "只有「{name}」",
   "accessSome": "{count, plural, other {# 头鲸鱼}}",
   "accessNone": "还没给谁",
-  "accessChoose": "请选择",
   "accessNextTalk": "下次跟{names}说话时生效",
   "starterTrip": "三月底全家去东京玩五天，帮我安排",
   "starterAccounts": "每个月底帮我对账，对不上的列出来",

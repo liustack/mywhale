@@ -3747,22 +3747,6 @@ func (msgs Messages) AccessNone() string {
 	return Catalog.Format(msgs.locale, "accessNone", nil)
 }
 
-// AccessChoose says "Choose…"
-// in the language the app shows.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func AccessChoose() string {
-	return Catalog.Say("accessChoose", nil)
-}
-
-// AccessChoose says "Choose…"
-// in the language of msgs.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func (msgs Messages) AccessChoose() string {
-	return Catalog.Format(msgs.locale, "accessChoose", nil)
-}
-
 // AccessNextTalk says "Starts with the next message to {names}"
 // in the language the app shows.
 //
