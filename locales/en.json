@@ -4263,6 +4263,33 @@
   "@approvalLostRemoteBranchPiped": {
     "description": "The same when one before it in the same line finds the branches."
   },
+  "approvalLostEvent": "Delete {what} from your calendar",
+  "@approvalLostEvent": {
+    "description": "Title of a card. what is the quoted title of one event.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostSeries": "Delete {what} and all later ones from your calendar",
+  "@approvalLostSeries": {
+    "description": "Title of a card. what is the quoted title of an event that repeats.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalLostReminder": "Delete the reminder {what}",
+  "@approvalLostReminder": {
+    "description": "Title of a card. what is the quoted title of one reminder.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLostUnknown": "Do something that can’t be undone",
   "@approvalLostUnknown": {
     "description": "Title of a card, when this version of MyWhale does not know what it is."

@@ -510,3 +510,25 @@ func TestDecideInTheCallersTransaction(t *testing.T) {
 		t.Error("expired by hand")
 	}
 }
+
+func TestWhatIsKnownBesidesTheArguments(t *testing.T) {
+	s, _, _ := open(t)
+	n := approval.New{
+		WhaleID: 1, Kind: approval.KindApproval, Tool: "mcp__mac-calendar__delete_event", Args: json.RawMessage(`{"id":"7"}`), Detail: json.RawMessage(`{"id":"7"}`),
+		About: json.RawMessage(`{"Title":"Dentist"}`), Loss: approval.Loss{Things: []approval.Lost{{Kind: approval.LostEvent, Targets: []string{"Dentist"}}}},
+	}
+	r, err := s.Open(ctx, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, s, r.ID); string(got.About) != `{"Title":"Dentist"}` || !reflect.DeepEqual(got.Loss, n.Loss) {
+		t.Errorf("kept %s and %+v", got.About, got.Loss)
+	}
+	n.About = json.RawMessage(`{`)
+	if _, err := s.Open(ctx, n); !errors.Is(err, approval.ErrBadJSON) {
+		t.Errorf("broken: %v", err)
+	}
+	if got := ask(t, s, 1, 0, `{"command":"ls"}`); got.About != nil || !got.Loss.None() {
+		t.Errorf("without: %+v", got)
+	}
+}

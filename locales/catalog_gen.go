@@ -12255,6 +12255,54 @@ func (msgs Messages) ApprovalLostRemoteBranchPiped() string {
 	return Catalog.Format(msgs.locale, "approvalLostRemoteBranchPiped", nil)
 }
 
+// ApprovalLostEvent says "Delete {what} from your calendar"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of one event.
+func ApprovalLostEvent(what string) string {
+	return Catalog.Say("approvalLostEvent", map[string]any{"what": what})
+}
+
+// ApprovalLostEvent says "Delete {what} from your calendar"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of one event.
+func (msgs Messages) ApprovalLostEvent(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostEvent", map[string]any{"what": what})
+}
+
+// ApprovalLostSeries says "Delete {what} and all later ones from your calendar"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of an event that repeats.
+func ApprovalLostSeries(what string) string {
+	return Catalog.Say("approvalLostSeries", map[string]any{"what": what})
+}
+
+// ApprovalLostSeries says "Delete {what} and all later ones from your calendar"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of an event that repeats.
+func (msgs Messages) ApprovalLostSeries(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostSeries", map[string]any{"what": what})
+}
+
+// ApprovalLostReminder says "Delete the reminder {what}"
+// in the language the app shows.
+//
+// Title of a card. what is the quoted title of one reminder.
+func ApprovalLostReminder(what string) string {
+	return Catalog.Say("approvalLostReminder", map[string]any{"what": what})
+}
+
+// ApprovalLostReminder says "Delete the reminder {what}"
+// in the language of msgs.
+//
+// Title of a card. what is the quoted title of one reminder.
+func (msgs Messages) ApprovalLostReminder(what string) string {
+	return Catalog.Format(msgs.locale, "approvalLostReminder", map[string]any{"what": what})
+}
+
 // ApprovalLostUnknown says "Do something that can’t be undone"
 // in the language the app shows.
 //

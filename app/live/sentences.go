@@ -355,6 +355,12 @@ func losing(loss engine.Loss, name func(string) string) string {
 			line = only(locales.ApprovalLostRemote())
 		case approval.LostRemoteBranch:
 			line = pick(locales.ApprovalLostRemoteBranch, locales.ApprovalLostRemoteBranchPiped, locales.ApprovalLostRemoteBranchPiped)
+		case approval.LostEvent:
+			line = locales.ApprovalLostEvent(locales.Quoted(what))
+		case approval.LostSeries:
+			line = locales.ApprovalLostSeries(locales.Quoted(what))
+		case approval.LostReminder:
+			line = locales.ApprovalLostReminder(locales.Quoted(what))
 		default:
 			line = locales.ApprovalLostUnknown()
 		}
