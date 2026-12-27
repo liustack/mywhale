@@ -35,7 +35,8 @@ type Page struct {
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
 	Stopped func(r approvals.Request, desk approvals.Desk)
 
-	at *ui.Signal[int64]
+	at   *ui.Signal[int64]
+	keys *ui.Signal[bool] // 键盘走到过当前那件，才给它画一圈
 	// blocks 是每件事画出来的整块：谁在问的那一行，和底下的卡片。
 	blocks map[int64]ui.Element
 	list   ui.Element
@@ -46,7 +47,7 @@ type Page struct {
 
 // NewPage 做一页，办到哪一件跟着窗口记着。
 func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster) *Page {
-	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), blocks: map[int64]ui.Element{}, seen: ui.NewScrollState()}
+	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), keys: ui.NewSignal(false), blocks: map[int64]ui.Element{}, seen: ui.NewScrollState()}
 }
 
 // errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时两样都是 nil。
@@ -108,6 +109,7 @@ func (p *Page) Approves() bool { return p.Decides() && !p.current().Request.Fina
 // Decide 替当前那件说行或不行。
 func (p *Page) Decide(yes bool) error {
 	r := ui.Untrack(p.current).Request
+	p.keys.Set(true) // 接着办的下一件看得见是哪张
 	switch {
 	case r == nil || !r.Answers():
 		return nil
@@ -132,6 +134,7 @@ func (p *Page) step(by int) {
 	}
 	now := ui.Untrack(p.current).key
 	i := slices.IndexFunc(open, func(e errand) bool { return e.key == now })
+	p.keys.Set(true)
 	p.to(open[min(max(i+by, 0), len(open)-1)].key, 0)
 }
 
@@ -231,6 +234,7 @@ func (p *Page) errand(key int64) {
 		card.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerPress {
 				p.at.Set(key)
+				p.keys.Set(false)
 			}
 		})
 		card.Children(func() {
@@ -249,7 +253,8 @@ func (p *Page) errand(key int64) {
 				}
 			})
 		})
-		ring := ui.NewMemo(func() bool { return p.current().key == key })
+		now := ui.NewMemo(func() bool { return p.current().key == key })
+		ring := ui.NewMemo(func() bool { return now.Get() && p.keys.Get() }) // 鼠标来的不画，跟系统的焦点环一样
 		on := ui.Untrack(ring.Get)
 		card.DrawOver(func(g *ui.Painter, r ui.Rect) {
 			if on {
@@ -257,7 +262,7 @@ func (p *Page) errand(key int64) {
 			}
 		})
 		ui.Effect(func() { on = ring.Get(); card.Repaint() })
-		card.AccessSelected(ring.Get)
+		card.AccessSelected(now.Get)
 	})
 }
 

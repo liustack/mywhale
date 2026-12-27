@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -324,6 +325,38 @@ func TestInboxByKeyboard(t *testing.T) {
 	d.press(0, ui.KeyEnter) // 剩下的是被卡住的每月对账，回车去它那里
 	if got := d.title(t); !strings.HasPrefix(got, "每月对账") {
 		t.Errorf("回车应当去被卡住的那头，在 %q", got)
+	}
+}
+
+// 当前那件的一圈只在键盘走到时画，用鼠标的人看不到。读屏一直念得出哪张是当前的。
+func TestInboxRingIsForTheKeyboard(t *testing.T) {
+	d := open(t, setup{still: true, h: 1400, w: theme.WindowWidth})
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	d.Advance(settle)
+	now := func() ui.AccessInfo {
+		for _, a := range d.AccessAll() {
+			if a.Selected && a.Bounds.X > theme.SidebarWidth && a.Bounds.W > 300 {
+				return a
+			}
+		}
+		t.Fatal("没有当前那一张")
+		return ui.AccessInfo{}
+	}
+	first := now().Bounds
+	plain := d.around(first)
+	d.press(0, ui.KeyDown)
+	d.press(0, ui.KeyUp)
+	d.Advance(settle)
+	if now().Bounds != first {
+		t.Fatalf("下去又上来，当前那张在 %v，原来在 %v", now().Bounds, first)
+	}
+	if bytes.Equal(d.around(first), plain) {
+		t.Error("鼠标来的时候就画着一圈，或者键盘走到了也没画")
+	}
+	d.ClickAt(ui.Point{X: first.X + first.W/2, Y: first.Y + 8})
+	d.Advance(settle)
+	if !bytes.Equal(d.around(first), plain) {
+		t.Error("鼠标点过以后那一圈还在")
 	}
 }
 
