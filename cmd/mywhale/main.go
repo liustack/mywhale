@@ -110,7 +110,7 @@ func start(args []string) int {
 		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
-		data: o.data, shared: o.shared, harness: worker, operator: operator(), secrets: o.data.keychain(home),
+		data: o.data, shared: o.shared, harness: worker, operator: operator(), diary: diary(), secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
 		launch: &update.Launch{}, now: time.Now, finder: installedFinder(),

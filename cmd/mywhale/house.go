@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/calendar"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/connector/chrome"
@@ -34,6 +35,9 @@ func (f folder) updates() string { return filepath.Join(string(f), "updates") }
 
 // computer 是操作电脑的那个小程序放的地方。系统的授权跟着它，所以它不跟着应用包换来换去。
 func (f folder) computer() string { return filepath.Join(string(f), "computer") }
+
+// calendar 是读写日历的那个小程序放的地方，理由同上。
+func (f folder) calendar() string { return filepath.Join(string(f), "calendar") }
 func (f folder) window() string   { return filepath.Join(string(f), "window.json") }
 func (f folder) log() string      { return filepath.Join(string(f), "mywhale.log") }
 
@@ -54,10 +58,12 @@ type plan struct {
 	harness func(work folder, hand *computer.Helper) engine.Harness
 	// operator 是带来的那个小程序在哪，空的就是没有，操作电脑就用不了。
 	operator string
-	secrets  connector.Secrets // 连接器的密钥放哪
-	log      func(error)
-	open     func(url string) error
-	again    func() // 关掉应用再打开
+	// diary 是读写日历和提醒事项的那一个，空的就是没有。
+	diary   string
+	secrets connector.Secrets // 连接器的密钥放哪
+	log     func(error)
+	open    func(url string) error
+	again   func() // 关掉应用再打开
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
 	show  func(ctx context.Context, n mygo.NotificationOptions) error
 	awake engine.Awake
@@ -129,6 +135,9 @@ func (h *house) build(up db.Upgrade) error {
 	if hand != nil { // 一个 nil 的 *computer.Helper 放进去就不是没有了
 		conf.Operator = hand
 	}
+	if book := h.book(); book != nil {
+		conf.Calendar = book
+	}
 	conf.FirstWhale, conf.FirstGoal = locales.OneThingFirstName(), locales.OneThingFirstGoal() // 头一次打开就有一头，名字和目标都有了
 	if h.pages != nil {
 		v, err := h.pages(h.ctx, h.log)
@@ -181,6 +190,20 @@ func (h *house) hand() *computer.Helper {
 	helper, err := computer.Install(h.ctx, h.operator, h.data.computer())
 	if err != nil {
 		h.log(fmt.Errorf("the program that controls the computer: %w", err))
+		return nil
+	}
+	return helper
+}
+
+// book 把读写日历的小程序放好。放好不等于去用：它要等你在连接器里打开，才头一次被叫起来。
+func (h *house) book() *calendar.Helper {
+	if h.diary == "" {
+		h.log(errors.New("the program that reads the calendar is not here, make calendar builds it"))
+		return nil
+	}
+	helper, err := calendar.Install(h.ctx, h.diary, h.data.calendar())
+	if err != nil {
+		h.log(fmt.Errorf("the program that reads the calendar: %w", err))
 		return nil
 	}
 	return helper
