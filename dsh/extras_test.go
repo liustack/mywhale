@@ -3,6 +3,7 @@ package dsh_test
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -122,7 +123,9 @@ func TestPatchKeepsSkillsAndConnectorsToTheirWhale(t *testing.T) {
 func TestComputerControlIsOffUnlessAWhaleHasIt(t *testing.T) {
 	w := whaleB()
 	w.Tools = append(w.Tools, "cua_run_code")
-	rows := patchRows(t, testConfig(whaleA(), w))
+	withHelper := testConfig(whaleA(), w)
+	withHelper.Helper = &dsh.Helper{Path: "/data/computer/Helper.app/Contents/MacOS/helper", Harness: "0.3.0-rc.5"}
+	rows := patchRows(t, withHelper)
 	for _, id := range []string{"ui-cua", "cua-runtime"} {
 		if rows[id].Disabled {
 			t.Errorf("row %s is off, the whale cannot use the computer", id)
@@ -134,14 +137,132 @@ func TestComputerControlIsOffUnlessAWhaleHasIt(t *testing.T) {
 	// Whether an app may be used is for the user to say, however long it takes.
 	// By itself dsh takes half a minute of silence for a no.
 	var cua struct {
-		Limit json.RawMessage `json:"approvalTimeoutMs"`
-		For   string          `json:"agentPreset"`
+		Limit  json.RawMessage `json:"approvalTimeoutMs"`
+		For    string          `json:"agentPreset"`
+		Helper string          `json:"helperPath"`
 	}
-	if err := json.Unmarshal(rows["cua-macos"].Config, &cua); err != nil || string(cua.Limit) != "false" || cua.For != "ptc" {
-		t.Errorf("cua-macos = %s, %v", rows["cua-macos"].Config, err)
+	if err := json.Unmarshal(rows["cua-macos"].Config, &cua); err != nil || string(cua.Limit) != "false" || cua.For != "ptc" ||
+		cua.Helper != "/data/computer/Helper.app/Contents/MacOS/helper" {
+		t.Errorf("cua-macos = %s, %v, want our helper in it", rows["cua-macos"].Config, err)
 	}
-	if got := string(plugins(t, testConfig(whaleA(), w), "xiaolan")["tool-registry-native"]); strings.Contains(got, "cua_run_code") {
+	// These show the screen in the page of dsh, with a program ours has not got.
+	for _, id := range []string{"app-cast", "frame-forwarding"} {
+		if !rows[id].Disabled {
+			t.Errorf("row %s is on", id)
+		}
+	}
+	if got := string(plugins(t, withHelper, "xiaolan")["tool-registry-native"]); strings.Contains(got, "cua_run_code") {
 		t.Errorf("the other whale may use the computer as well: %s", got)
+	}
+}
+
+// Without helperPath dsh takes its own helper, which is somebody else in the
+// lists of System Settings. That must not happen without a word.
+func TestComputerControlNeedsOurHelper(t *testing.T) {
+	w := whaleB()
+	w.Tools = append(w.Tools, "cua_run_code")
+	for name, helper := range map[string]*dsh.Helper{"none": nil, "relative": {Path: "Helper.app/x", Harness: "0.3.0-rc.5"}} {
+		c := testConfig(w)
+		c.Helper = helper
+		_, err := c.Patch()
+		var bad *dsh.ConfigError
+		if !errors.As(err, &bad) || bad.Field != "Helper" {
+			t.Errorf("%s: %v, want a *ConfigError about Helper", name, err)
+		}
+	}
+}
+
+func TestStartRefusesAHelperMadeForAnotherVersion(t *testing.T) {
+	srv := dshtest.New(t)
+	w := plainWhale()
+	w.Tools = append(w.Tools, "cua_run_code")
+	c := srv.Config(w)
+	c.Helper.Harness = "0.2.9"
+	_, err := dsh.Start(testContext(t), c)
+	var other *dsh.HelperError
+	if !errors.As(err, &other) || other.Harness != "0.2.9" {
+		t.Fatalf("Start: %v, want a *HelperError", err)
+	}
+	// Whales without it do not care.
+	c = srv.Config(plainWhale())
+	c.Helper.Harness = "0.2.9"
+	startClient(t, c)
+}
+
+// A release takes the version of dsh and the helper from one tree.
+func TestTheHelperIsMadeForAVersionThatIsSupported(t *testing.T) {
+	made, err := os.ReadFile("../cmd/computer/harness-version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := dshtest.New(t)
+	srv.SetVersion(strings.TrimSpace(string(made)))
+	startClient(t, srv.Config(plainWhale()))
+}
+
+func computerWhale() dsh.Whale {
+	w := plainWhale()
+	w.Tools = append(w.Tools, "cua_run_code")
+	return w
+}
+
+func TestQuestionAboutAnAppNamesItAndItsCall(t *testing.T) {
+	srv := dshtest.New(t)
+	got := make(chan string, 1)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		got <- turn.AskApp("Notes")
+		turn.Say("好了")
+	})
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	send(t, s, "记一条")
+	q, before := next[dsh.QuestionAsked](t, s)
+	calls := only[dsh.ToolStarted](before)
+	if len(calls) != 1 || calls[0].Name != "cua_run_code" || q.CallID != calls[0].CallID {
+		t.Errorf("the question belongs to %q, want the call in %+v", q.CallID, calls)
+	}
+	if len(q.Questions) != 1 || q.Questions[0].App != "Notes" {
+		t.Fatalf("question = %+v, want one about Notes", q)
+	}
+	if err := s.Answer(testContext(t), q.ID, []dsh.Answer{{ID: q.Questions[0].ID, Selected: []string{"Allow for this session"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if chosen := <-got; chosen != "Allow for this session" {
+		t.Errorf("dsh got %q", chosen)
+	}
+}
+
+// What the model asks is not taken for a question of dsh, whatever it calls it.
+func TestModelCannotAskAboutAnAppItself(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Ask(dsh.Question{ID: "cua-app-access", Text: "Allow Notes?"})
+	})
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	send(t, s, "问我")
+	if q, _ := next[dsh.QuestionAsked](t, s); q.Questions[0].App != "" {
+		t.Errorf("question = %+v, taken for one of dsh", q)
+	}
+}
+
+// dsh introduces the feature with a notice in its own name, which sends the user
+// to settings we do not have.
+func TestNoticeOfDSHIsSettledWithoutTheUser(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.NoticeComputer()
+		turn.Say("好了")
+	})
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	send(t, s, "记一条")
+	end, events := next[dsh.TurnEnded](t, s)
+	if end.Outcome != dsh.Completed {
+		t.Errorf("end = %+v", end)
+	}
+	if asked := only[dsh.QuestionAsked](events); len(asked) != 0 {
+		t.Errorf("the user was shown %+v", asked)
 	}
 }
 

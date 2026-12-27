@@ -80,6 +80,9 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	if !slices.Contains(supportedVersions, version) {
 		return nil, &VersionError{Got: version, Supported: supportedVersions}
 	}
+	if cfg.controls() && cfg.Helper.Harness != version {
+		return nil, &HelperError{Harness: cfg.Helper.Harness, Got: version}
+	}
 	patchFile := cfg.patchFile()
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, err
