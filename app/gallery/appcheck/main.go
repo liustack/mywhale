@@ -25,6 +25,8 @@
 //	shot:<name>         a picture of the window alone, <name>.png
 //	state               what the gallery shows, into the results
 //	views               the views of the system's in the window, into the results
+//	deep                all the views of the window and their layers, into the results
+//	watch:<seconds>     how the system's views show, as it changes, for a while
 //	paint               the pages inside the system's views paint, though the window is covered
 //	ax:<name>           what the window says it shows, <name>.txt
 //
@@ -34,6 +36,16 @@
 // no event goes to the system. A step stops the check if the app turned
 // active all the same. Pictures need the terminal to have leave to record
 // the screen.
+//
+// With -frame x,y,w,h the window is one as the app opens its own, with its
+// frame and at its level, at that place on the screens (from the main one's
+// top left, a screen at its left is below 0), behind all the others, or with
+// -under just behind the window of that number. It draws only while some of
+// it shows, as the app's does: deep says so (occlusion, 2 in it for seen).
+//
+// This is a program of its own: what it links is what the gallery links, and
+// no more, so that a view the app could not show does not show here. It is
+// still not the app. cmd/mywhale's own tests say what the app links.
 //
 // What it cannot tell: AppKit hands a pinch the app takes from its queue to
 // no window the pointer is not over, and this one is under the desktop, so
@@ -125,12 +137,16 @@ type check struct {
 	report []string
 	done   bool
 	raw    bool // events go to the window, past the app's monitors
+	real   *mygo.Rectangle
+	under  int
 }
 
 func main() {
 	out := flag.String("out", "", "the folder the results and pictures go to")
 	steps := flag.String("steps", "", "what to do, steps apart by spaces")
 	dark := flag.Bool("dark", false, "in the dark appearance")
+	frame := flag.String("frame", "", "x,y,w,h on the screens, from the main one's top left: a window as the app's own, with its frame and at its level, behind all others")
+	under := flag.Int("under", 0, "with -frame: the number of a window on the screen this one shows just behind, not behind all")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("appcheck: -out is needed")
@@ -146,7 +162,7 @@ func main() {
 	defer os.RemoveAll(dir)
 	world := fake.CalmIn(dir, time.Now, 40)
 	world.Exhibit()
-	ck := &check{out: *out}
+	ck := &check{out: *out, under: *under}
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory) // never in front of the user's apps
 	mygo.App.WhenReady(func() {
 		if *dark {
@@ -160,15 +176,30 @@ func main() {
 			Forward: func(ev uintptr) bool { return ck.win.ForwardEvent(ev) },
 			Trial:   gallery.TrialFromEnv(),
 		})
-		ck.win = mygo.NewWindow(mygo.WindowOptions{
+		o := mygo.WindowOptions{
 			Unseen: true, Width: int(theme.WindowWidth), Height: int(theme.WindowHeight),
 			TitleBarStyle: mygo.TitleBarHiddenInset, Content: ui.View(ck.model.View),
-		})
+		}
+		if *frame != "" {
+			// As cmd/mywhale opens its own (frame), shown by the check, behind.
+			o.Unseen, o.Hidden, o.Title = false, true, "appcheck"
+			o.MinWidth, o.MinHeight = int(theme.WindowMinWidth), int(theme.WindowMinHeight)
+		}
+		ck.win = mygo.NewWindow(o)
 		ck.win.OnClose(func(e *mygo.CloseEvent) {
 			if !e.Quitting && !ck.done {
 				e.PreventDefault()
 			}
 		})
+		if *frame != "" {
+			var r [4]int
+			for i, f := range strings.Split(*frame, ",") {
+				if r[i], err = strconv.Atoi(f); err != nil {
+					log.Fatalf("appcheck: -frame %q: %v", *frame, err)
+				}
+			}
+			ck.real = &mygo.Rectangle{X: r[0], Y: r[1], Width: r[2], Height: r[3]}
+		}
 		go ck.run(strings.Fields(*steps))
 	})
 	if err := mygo.App.Run(); err != nil {
@@ -202,11 +233,20 @@ func (ck *check) run(steps []string) {
 		ck.win.Destroy()
 		mygo.App.Quit()
 	}()
-	onMain(func() {
-		w := ck.nswin()
-		w.Send(sel("setLevel:"), int(windowLevel(2))-1) // under the desktop's picture: kCGDesktopWindowLevelKey
-		w.Send(sel("setAlphaValue:"), 1.0)
-	})
+	if ck.real != nil {
+		ck.win.SetBounds(*ck.real)
+		if ck.under == 0 {
+			ck.win.Blur() // orderBack: it shows behind every window, and the app stays where it is
+		} else {
+			onMain(func() { ck.nswin().Send(sel("orderWindow:relativeTo:"), -1, ck.under) }) // NSWindowBelow
+		}
+	} else {
+		onMain(func() {
+			w := ck.nswin()
+			w.Send(sel("setLevel:"), int(windowLevel(2))-1) // under the desktop's picture: kCGDesktopWindowLevelKey
+			w.Send(sel("setAlphaValue:"), 1.0)
+		})
+	}
 	time.Sleep(2 * time.Second)
 	for _, step := range steps {
 		if ck.active() {
@@ -277,6 +317,10 @@ func (ck *check) run(steps []string) {
 			ck.state()
 		case "views":
 			ck.views()
+		case "deep":
+			ck.deep()
+		case "watch":
+			ck.watch(time.Duration(nums()[0] * float64(time.Second)))
 		case "paint":
 			ck.paint()
 		case "ax":
@@ -715,4 +759,81 @@ func (ck *check) paint() {
 		}
 		walk(ck.nswin().Send(sel("contentView")))
 	})
+}
+
+// deep says all the views of the window, the frame's too, and their layers.
+func (ck *check) deep() {
+	onMain(func() {
+		win := ck.nswin()
+		f := objc.Send[rect](win, sel("frame"))
+		ck.say("window %.0f,%.0f %.0fx%.0f level %d opaque %v alpha %.2f visible %v occlusion %d scale %.1f screen %s",
+			f.X, f.Y, f.W, f.H, objc.Send[int](win, sel("level")), objc.Send[bool](win, sel("isOpaque")), objc.Send[float64](win, sel("alphaValue")),
+			objc.Send[bool](win, sel("isVisible")), objc.Send[uint](win, sel("occlusionState")), objc.Send[float64](win, sel("backingScaleFactor")),
+			text(win.Send(sel("screen")).Send(sel("localizedName"))))
+		var walk func(v id, depth int)
+		walk = func(v id, depth int) {
+			name := text(v.Send(sel("className")))
+			f := objc.Send[rect](v, sel("frame"))
+			b := objc.Send[rect](v, sel("bounds"))
+			inWin := objc.Send[rect](v, sel("convertRect:toView:"), b, id(0))
+			line := fmt.Sprintf("%s%s frame %.0f,%.0f %.0fx%.0f inwin %.0f,%.0f %.0fx%.0f hidden %v alpha %.2f", strings.Repeat(". ", depth), name, f.X, f.Y, f.W, f.H,
+				inWin.X, inWin.Y, inWin.W, inWin.H, objc.Send[bool](v, sel("isHiddenOrHasHiddenAncestor")), objc.Send[float64](v, sel("alphaValue")))
+			if l := v.Send(sel("layer")); l != 0 {
+				lf := objc.Send[rect](l, sel("frame"))
+				line += fmt.Sprintf(" layer %s %.0f,%.0f %.0fx%.0f opaque %v opacity %.2f hidden %v z %.0f subs %d mask %v", text(l.Send(sel("className"))), lf.X, lf.Y, lf.W, lf.H,
+					objc.Send[bool](l, sel("isOpaque")), objc.Send[float32](l, sel("opacity")), objc.Send[bool](l, sel("isHidden")), objc.Send[float64](l, sel("zPosition")),
+					objc.Send[uint](l.Send(sel("sublayers")), sel("count")), l.Send(sel("mask")) != 0)
+				subs := l.Send(sel("sublayers"))
+				for i := range objc.Send[uint](subs, sel("count")) {
+					sl := subs.Send(sel("objectAtIndex:"), i)
+					if cn := text(sl.Send(sel("className"))); cn == "CAMetalLayer" {
+						sf := objc.Send[rect](sl, sel("frame"))
+						line += fmt.Sprintf(" [metal %.0f,%.0f %.0fx%.0f opaque %v]", sf.X, sf.Y, sf.W, sf.H, objc.Send[bool](sl, sel("isOpaque")))
+					}
+				}
+			}
+			ck.say("%s", line)
+			if depth > 7 {
+				return
+			}
+			subs := v.Send(sel("subviews"))
+			for i := range objc.Send[uint](subs, sel("count")) {
+				walk(subs.Send(sel("objectAtIndex:"), i), depth+1)
+			}
+		}
+		walk(win.Send(sel("contentView")).Send(sel("superview")), 0)
+	})
+}
+
+// watch says, for a while, how the system's views show as it changes: how
+// opaque each is, where, and whether the surface over them lets them through.
+func (ck *check) watch(long time.Duration) {
+	start, last := time.Now(), ""
+	for time.Since(start) < long {
+		var now string
+		onMain(func() {
+			content := ck.nswin().Send(sel("contentView"))
+			subs := content.Send(sel("subviews"))
+			for i := range objc.Send[uint](subs, sel("count")) {
+				v := subs.Send(sel("objectAtIndex:"), i)
+				switch text(v.Send(sel("className"))) {
+				case "MyGoClipView":
+					f := objc.Send[rect](v, sel("frame"))
+					now += fmt.Sprintf("view %.0f,%.0f %.0fx%.0f alpha %.2f; ", f.X, f.Y, f.W, f.H, objc.Send[float64](v, sel("alphaValue")))
+				case "MyGoSurfaceView":
+					layers := v.Send(sel("layer")).Send(sel("sublayers"))
+					for j := range objc.Send[uint](layers, sel("count")) {
+						if l := layers.Send(sel("objectAtIndex:"), j); text(l.Send(sel("className"))) == "CAMetalLayer" {
+							now += fmt.Sprintf("surface opaque %v", objc.Send[bool](l, sel("isOpaque")))
+						}
+					}
+				}
+			}
+		})
+		if now != last {
+			ck.say("+%4dms %s", time.Since(start).Milliseconds(), now)
+			last = now
+		}
+		time.Sleep(4 * time.Millisecond)
+	}
 }
