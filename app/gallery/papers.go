@@ -287,9 +287,9 @@ func (p *paperView) Slides(dx float64) bool {
 	return shown.X+shown.W < all.X+all.W-edgeSlack
 }
 
-// findBar is the field that finds in a view of the system's, at the top of
-// its box while it is out (Command-F): Return goes to the next found,
-// Shift-Return to the one before, Escape puts it away.
+// findBar finds in a view of the system's, at the top of its box while it is
+// out (Command-F). Return goes to the next found, Shift-Return to the one
+// before, Escape puts it away.
 func (sit *sitting) findBar(l *leaf, f Finder) {
 	ui.Show(l.finding.Get, func() {
 		query, found := ui.NewSignal(""), ui.NewSignal([2]int{})
@@ -303,37 +303,22 @@ func (sit *sitting) findBar(l *leaf, f Finder) {
 			found.Set([2]int{at, of})
 		})
 		step := func(way int) {
-			at, of := f.Find(query.Peek(), way)
-			found.Set([2]int{at, of})
+			if found.Peek()[1] > 0 {
+				at, of := f.Find(query.Peek(), way)
+				found.Set([2]int{at, of})
+			}
 		}
-		ui.Row().OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.FindWide),
-			s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.Shadow(theme.Float), s.Align(s.Center), s.Gap(theme.SM)).Children(func() {
-			kit.SearchField(query, locales.GalleryFindInFile()).AutoFocus().Style(s.Grow(1)).OnKey(func(k ui.KeyEvent) bool {
-				switch {
-				case k.Key == ui.KeyEscape && k.Mods == 0:
-					f.EndFind()
-					l.finding.Set(false)
-					sit.root.Focus()
-				case k.Key == ui.KeyEnter && k.Mods == 0:
-					step(1)
-				case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
-					step(-1)
-				default:
-					return false
-				}
-				return true
-			})
-			ui.Text(func() string {
-				switch n := found.Get(); {
-				case query.Get() == "":
-					return ""
-				case n[1] == 0:
-					return locales.GalleryNotFound()
-				default:
-					return locales.GalleryCount(n[0], n[1])
-				}
-			}).Style(theme.Note, theme.Figures, theme.OneLine, s.TextColor(theme.Secondary))
-		})
+		l.step = step
+		kit.FindBar(kit.Finding{
+			Label: locales.GalleryFindInFile(), Query: query, Step: step,
+			Place: func() (at, of int) { n := found.Get(); return n[0], n[1] },
+			Done: func() {
+				f.EndFind()
+				l.finding.Set(false)
+				sit.root.Focus()
+			},
+		}).OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)),
+			s.Padding(theme.SM), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.Shadow(theme.Float))
 	})
 }
 

@@ -1673,6 +1673,38 @@ func (msgs Messages) MenuFind() string {
 	return Catalog.Format(msgs.locale, "menuFind", nil)
 }
 
+// MenuFindNext says "Find Next"
+// in the language the app shows.
+//
+// Menu item that goes to the next match of what one finds.
+func MenuFindNext() string {
+	return Catalog.Say("menuFindNext", nil)
+}
+
+// MenuFindNext says "Find Next"
+// in the language of msgs.
+//
+// Menu item that goes to the next match of what one finds.
+func (msgs Messages) MenuFindNext() string {
+	return Catalog.Format(msgs.locale, "menuFindNext", nil)
+}
+
+// MenuFindPrevious says "Find Previous"
+// in the language the app shows.
+//
+// Menu item that goes to the match before of what one finds.
+func MenuFindPrevious() string {
+	return Catalog.Say("menuFindPrevious", nil)
+}
+
+// MenuFindPrevious says "Find Previous"
+// in the language of msgs.
+//
+// Menu item that goes to the match before of what one finds.
+func (msgs Messages) MenuFindPrevious() string {
+	return Catalog.Format(msgs.locale, "menuFindPrevious", nil)
+}
+
 // MenuLatest says "Go to Latest"
 // in the language the app shows.
 //
@@ -16077,22 +16109,6 @@ func (msgs Messages) GalleryThumbnails() string {
 	return Catalog.Format(msgs.locale, "galleryThumbnails", nil)
 }
 
-// GalleryCount says "{at} of {count}"
-// in the language the app shows.
-//
-// Which file of how many the viewer shows, beside its thumbnails.
-func GalleryCount(at int, count int) string {
-	return Catalog.Say("galleryCount", map[string]any{"at": at, "count": count})
-}
-
-// GalleryCount says "{at} of {count}"
-// in the language of msgs.
-//
-// Which file of how many the viewer shows, beside its thumbnails.
-func (msgs Messages) GalleryCount(at int, count int) string {
-	return Catalog.Format(msgs.locale, "galleryCount", map[string]any{"at": at, "count": count})
-}
-
 // GalleryAbout says "{size} · {time}"
 // in the language the app shows.
 //
@@ -21801,22 +21817,6 @@ func GalleryFindInFile() string {
 // Placeholder of the field that finds text in the PDF the viewer shows.
 func (msgs Messages) GalleryFindInFile() string {
 	return Catalog.Format(msgs.locale, "galleryFindInFile", nil)
-}
-
-// GalleryNotFound says "Not Found"
-// in the language the app shows.
-//
-// Beside the field that finds text in a PDF, when nothing matched.
-func GalleryNotFound() string {
-	return Catalog.Say("galleryNotFound", nil)
-}
-
-// GalleryNotFound says "Not Found"
-// in the language of msgs.
-//
-// Beside the field that finds text in a PDF, when nothing matched.
-func (msgs Messages) GalleryNotFound() string {
-	return Catalog.Format(msgs.locale, "galleryNotFound", nil)
 }
 
 // GalleryAboutWriting says "{size} · Being Written"

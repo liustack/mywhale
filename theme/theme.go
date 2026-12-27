@@ -611,7 +611,7 @@ const (
 const (
 	PDFMost  float32 = 1.25
 	PageGap  float32 = 9
-	FindWide float32 = 320
+	FindWide float32 = 480
 )
 
 // 别的程序还在写的文件：改过不到 WriteFresh 又读不出来的算正在写，隔 WriteLook 再看一次。

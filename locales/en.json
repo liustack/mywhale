@@ -536,6 +536,14 @@
   "@menuFind": {
     "description": "Menu item."
   },
+  "menuFindNext": "Find Next",
+  "@menuFindNext": {
+    "description": "Menu item that goes to the next match of what one finds."
+  },
+  "menuFindPrevious": "Find Previous",
+  "@menuFindPrevious": {
+    "description": "Menu item that goes to the match before of what one finds."
+  },
   "menuLatest": "Go to Latest",
   "@menuLatest": {
     "description": "Menu item that scrolls to the end of the chat."
@@ -5734,18 +5742,6 @@
   "@galleryThumbnails": {
     "description": "Name of the column of thumbnails at the left of the file viewer, as screen readers say it."
   },
-  "galleryCount": "{at} of {count}",
-  "@galleryCount": {
-    "description": "Which file of how many the viewer shows, beside its thumbnails.",
-    "placeholders": {
-      "at": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "galleryAbout": "{size} · {time}",
   "@galleryAbout": {
     "description": "Under the name of the file in the viewer: how large it is, and when it last changed.",
@@ -7680,10 +7676,6 @@
   "galleryFindInFile": "Find in File",
   "@galleryFindInFile": {
     "description": "Placeholder of the field that finds text in the PDF the viewer shows."
-  },
-  "galleryNotFound": "Not Found",
-  "@galleryNotFound": {
-    "description": "Beside the field that finds text in a PDF, when nothing matched."
   },
   "galleryAboutWriting": "{size} · Being Written",
   "@galleryAboutWriting": {

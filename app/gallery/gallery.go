@@ -226,6 +226,21 @@ func (v *Viewer) Search() bool {
 	return false
 }
 
+// Finds reports whether the bar that finds in the file is out, and FindStep
+// goes on to the next found, 1, or the one before, -1.
+func (v *Viewer) Finds() bool {
+	l := v.finder()
+	return l != nil && l.finding.Get()
+}
+
+func (v *Viewer) FindStep(way int) bool {
+	if !ui.Untrack(v.Finds) {
+		return false
+	}
+	ui.Untrack(v.finder).step(way)
+	return true
+}
+
 // finder is the page of the file that shows, if its view of the system's
 // finds in it, as what reads it follows.
 func (v *Viewer) finder() *leaf {
@@ -326,7 +341,9 @@ type leaf struct {
 	// finding tells the bar that finds in a view of the system's is out,
 	// writing that another program writes the file still.
 	finding, writing *ui.Signal[bool]
-	z                *zoom // a picture's, made as its page is laid out
+	// step goes on to the next found, 1, or the one before, -1, while the bar is out.
+	step func(way int)
+	z    *zoom // a picture's, made as its page is laid out
 	// cover is how much the still shows over the view of the system's that
 	// came under it, made as its page is laid out.
 	cover *ui.Animated
@@ -763,6 +780,10 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		return true
 	case k.Mods == ui.Cmd && k.Key == ui.KeyF:
 		return sit.v.Search()
+	case k.Mods == ui.Cmd && k.Key == ui.KeyG:
+		return sit.v.FindStep(1)
+	case k.Mods == ui.Cmd|ui.Shift && k.Key == ui.KeyG:
+		return sit.v.FindStep(-1)
 	case k.Mods == ui.Alt|ui.Cmd && k.Key == ui.Key6:
 		sit.grid.Set(!sit.grid.Peek())
 		return true

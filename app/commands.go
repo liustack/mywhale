@@ -171,6 +171,8 @@ func (w *Window) Commands() []Group {
 				}
 				w.startFind()
 			}},
+			{ID: "find-next", Icon: kit.SymBelow, Title: locales.MenuFindNext, Key: key(ui.Cmd, ui.KeyG), Ready: w.finding, Do: w.findOn(1)},
+			{ID: "find-previous", Icon: kit.SymAbove, Title: locales.MenuFindPrevious, Key: key(ui.Cmd|ui.Shift, ui.KeyG), Ready: w.finding, Do: w.findOn(-1)},
 			{ID: "latest", Icon: kit.SymLatest, Title: locales.MenuLatest, Key: key(ui.Cmd, ui.KeyDown), Ready: w.hasTalk, Do: func() { w.Pages.Leave(); ui.Untrack(t).ToLatest() }},
 			{},
 			{ID: "tidies", Icon: kit.SymHistory, Title: locales.MenuTidyHistory, Ready: w.hasTalk, Do: func() { w.tidied.Set(true) }},
@@ -273,6 +275,25 @@ func (w *Window) findReady() bool {
 		return w.Gallery.CanSearch()
 	}
 	return w.hasTalk()
+}
+
+// finding 是 ⌘G 能不能做：查找条开着才有下一处。
+func (w *Window) finding() bool {
+	if w.galleryOpen() {
+		return w.Gallery.Finds()
+	}
+	return w.searching() > 0 && len(w.hits()) > 0
+}
+
+// findOn 走到下一处或上一处，在画廊里就是在那个文件里。
+func (w *Window) findOn(way int) func() {
+	return func() {
+		if ui.Untrack(w.galleryOpen) {
+			w.Gallery.FindStep(way)
+			return
+		}
+		w.findStep(way)
+	}
 }
 
 // modal 让画廊开着时像一层模态：会换掉底下对话的命令先关画廊再做。批准、拒绝在 undecided 里就不让做。

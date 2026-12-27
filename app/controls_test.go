@@ -73,6 +73,9 @@ func controls() []control {
 		{name: "Segments", draw: button(func() ui.Element { return kit.Segments(ui.NewSignal(0), "哪一种", "网址", "程序") })},
 		{name: "Field", draw: button(func() ui.Element { return kit.Field(ui.NewSignal(""), "名字").Label("名字").Style(s.Width(s.Fill)) })},
 		{name: "SearchField", draw: button(func() ui.Element { return kit.SearchField(ui.NewSignal(""), "搜索").Style() })},
+		{name: "Stepper", off: true, draw: button(func() ui.Element {
+			return kit.Stepper("上一处", "下一处", func() bool { return true }, func(int) {})
+		})},
 		{name: "Area", draw: button(func() ui.Element {
 			return kit.Area(ui.NewSignal(""), "可以先空着", theme.HeightRegular).Label("目标")
 		})},
@@ -165,7 +168,7 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
-	"PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
+	"FindBar": "是搜索框、Stepper 和按钮排成一条，在查找的样图里", "PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
 }
 
 // states 是一览的几列。按下和悬停真的去按、去悬停，不是照着画。

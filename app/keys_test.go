@@ -172,20 +172,29 @@ func TestFindInTheConversation(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyF)
 	d.Type("书面答复")
 	d.Advance(time.Second)
-	if !d.HasText("第 1 处，共 10 处") {
-		t.Fatalf("应当数出 10 处并停在最近一处：%q", d.Texts())
+	at := func(n int, why string) {
+		t.Helper()
+		if want := locales.FindPlace(n, 10); !d.HasText(want) {
+			t.Errorf("%s，应当是「%s」：%q", why, want, d.Texts())
+		}
 	}
-	d.press(0, ui.KeyEnter)
-	if !d.HasText("第 2 处，共 10 处") {
-		t.Error("回车应当到更早的一处")
-	}
+	at(10, "一开始停在最近的一处")
 	d.press(ui.Shift, ui.KeyEnter)
-	if !d.HasText("第 1 处，共 10 处") {
-		t.Error("Shift 回车应当回到更近的一处")
-	}
+	at(9, "Shift 回车往旧的找")
+	d.press(0, ui.KeyEnter)
+	at(10, "回车往新的找")
+	d.press(ui.Cmd|ui.Shift, ui.KeyG)
+	at(9, "⇧⌘G 和 Shift 回车一样")
+	d.press(ui.Cmd, ui.KeyG)
+	at(10, "⌘G 和回车一样")
+	d.press(ui.Cmd, ui.KeyG)
+	at(1, "到头了从另一头接着找")
 	d.press(0, ui.KeyEscape)
-	if d.HasText("第 1 处，共 10 处") {
+	if d.HasText("，共 10 处") {
 		t.Error("Esc 应当收起查找")
+	}
+	if d.command(t, "find-next") {
+		t.Error("没在找，「查找下一个」还点得动")
 	}
 	d.Type("接着写")
 	if got := d.world.Services().Conversations.Draft(fake.Main); got != "接着写" {

@@ -48,66 +48,31 @@ func (w *Window) searching() float32 {
 	return theme.Pt(theme.FindBar)()
 }
 
+// hits 是对话里提到它的那几条，从旧到新。
+func (w *Window) hits() []int64 { return w.threadOf(w.whale.Get()).Find(w.find.query.Get()) }
+
+// findStep 走到下一处（1，往新的）或上一处（-1），到头了从另一头接着。
+func (w *Window) findStep(way int) {
+	hits := ui.Untrack(w.hits)
+	if n := len(hits); n > 0 {
+		at := (w.find.at.Peek() + way + n) % n
+		w.find.at.Set(at)
+		w.thread().Reveal(hits[at])
+	}
+}
+
 // findBar 是工具栏底下单开的一条，和正文一样宽，底下一根线。工具栏上的东西都不用给它让。
 func (w *Window) findBar() {
 	f := w.find
-	hits := ui.NewMemoFunc(func() []int64 { return w.threadOf(w.whale.Get()).Find(f.query.Get()) }, nil)
-	go1 := func(step int) {
-		n := len(hits.Peek())
-		if n == 0 {
-			return
-		}
-		f.at.Set((f.at.Peek() + step + n) % n)
-		w.thread().Reveal(hits.Peek()[f.at.Peek()])
-	}
-	// 一开始停在最近的一处，往上找是往旧的找。
-	ui.Watch(f.query.Get, func(string, string) {
+	hits := ui.NewMemoFunc(w.hits, nil)
+	ui.Watch(f.query.Get, func(string, string) { // 一开始停在最近的一处
 		f.at.Set(max(len(hits.Peek())-1, 0))
-		go1(0)
+		w.findStep(0)
 	})
-	none := func() bool { return len(hits.Get()) == 0 }
 	ui.Row().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Height(theme.Pt(theme.FindBar)), s.Padding(0, theme.LG), s.Justify(s.Center)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.BorderWidth(0, 0, theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive).
-			Role(ui.RoleToolbar).Label(locales.FindLabel()).Children(func() {
-			field := kit.SearchField(f.query, locales.FindLabel()).AutoFocus()
-			// 搜索框自己拿 Esc 清空，这里按一次就收起来，得赶在它前面。
-			field.OnKey(func(k ui.KeyEvent) bool {
-				switch {
-				case k.Key == ui.KeyEscape && k.Mods == 0:
-					w.stopFind()
-				case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
-					go1(1)
-				case k.Key == ui.KeyEnter && k.Mods == 0:
-					go1(-1)
-				default:
-					return false
-				}
-				return true
-			})
-			field.Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0))
-			ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Background(theme.Fill), s.Overflow(s.Clip), s.Shrink(0)).Children(func() {
-				step := func(icon, label string, by int) {
-					kit.RingInside(ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() { go1(by) })).Disabled(none).
-						Style(s.Width(theme.HeightLarge), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Pressed(s.Background(theme.Fill))).
-						Children(func() { kit.Icon(icon, theme.IconTick, theme.Label) })
-				}
-				step(kit.SymAbove, locales.FindPrevious(), -1)
-				ui.Box().Style(s.Width(theme.Line), s.Height(s.Fill), s.Background(theme.Separator))
-				step(kit.SymBelow, locales.FindNext(), 1)
-			})
-			// 第几处写在两颗箭头后面，字数变了也不会把箭头从鼠标底下挪走。
-			ui.Text(func() string {
-				n := len(hits.Get())
-				switch {
-				case f.query.Get() == "":
-					return ""
-				case n == 0:
-					return locales.CommonNotFound()
-				}
-				return locales.FindPlace(n-min(f.at.Get(), n-1), n)
-			}).Style(theme.Note, theme.Figures, theme.OneLine, s.MinWidth(0)).Role(ui.RoleStatus)
-			ui.Spacer()
-			kit.Button(locales.CommonDone, kit.Plain, w.stopFind)
-		})
+		kit.FindBar(kit.Finding{
+			Label: locales.FindLabel(), Query: f.query, Step: w.findStep, Done: w.stopFind,
+			Place: func() (at, of int) { n := len(hits.Get()); return min(f.at.Get(), n-1) + 1, n },
+		}).Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(s.Fill), s.BorderWidth(0, 0, theme.Line, 0), s.BorderColor(theme.Separator), kit.Arrive)
 	})
 }
