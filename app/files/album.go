@@ -198,9 +198,15 @@ func (p *Spot) Frame(w, h float32) *Frame {
 	if f.cropped {
 		askW, askH = max(askW, f.H*f.raw.W/f.raw.H), max(askH, f.W*f.raw.H/f.raw.W)
 	}
+	// A picture from the album is put up right away, which writes seen: in the
+	// apply of a watch, never while the row is being made.
+	type around struct {
+		now   Sight
+		scale float32
+	}
 	first := true
-	ui.Effect(func() {
-		now, scale := p.now.Get(), c.Scale().Get()
+	ui.Watch(func() around { return around{p.now.Get(), c.Scale().Get()} }, func(seen, _ around) {
+		now, scale := seen.now, seen.scale
 		atOnce := first
 		first = false
 		if now.Known && (!now.Here || now.Runs) {
