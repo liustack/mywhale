@@ -26,7 +26,7 @@ var words = map[Problem]struct{ short, line, next func() string }{
 	NoSearch:    {nil, locales.HealthNoSearch, locales.HealthGotIt},
 	NoSkill:     {locales.HealthNoSkillShort, locales.HealthNoSkill, locales.CommonTryAgain},
 	NoConnector: {locales.HealthNoConnectorShort, locales.HealthNoConnector, locales.CommonTryAgain},
-	NoNotices:   {nil, locales.HealthNoNotices, locales.HealthOpen},
+	NoNotices:   {nil, locales.HealthNoNotices, locales.CommonOpenSettings},
 }
 
 // Short 是几个字的说法，列表里用，没有问题就空着。

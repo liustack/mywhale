@@ -190,7 +190,7 @@ func (v *Settings) finder() {
 		return locales.FinderDetail()
 	}, func() {
 		ui.Show(func() bool { return v.Finder.Get().Stuck }, func() {
-			kit.Button(locales.NoticesOpenSystem(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), v.OpenFinder()) })
+			kit.Button(locales.CommonOpenSettings(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), v.OpenFinder()) })
 		}, func() {
 			kit.Switch(func() bool { return v.Finder.Get().On }, locales.FinderTitle(), func(on bool) error {
 				v.Finder.Set(v.SetFinder(on))

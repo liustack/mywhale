@@ -65,7 +65,7 @@ func TestTheGalleryIsAPagePushedIn(t *testing.T) {
 	if left, _ := d.shown(); !left {
 		t.Error("画廊开着，左栏没了")
 	}
-	if _, ok := d.AccessNamed("收起右栏"); ok {
+	if _, ok := d.AccessNamed("隐藏右栏"); ok {
 		t.Error("画廊盖着右栏，右上角还有开关右栏的按钮")
 	}
 	for _, a := range d.AccessAll() {
@@ -109,7 +109,7 @@ func TestTheGalleryIsAPagePushedIn(t *testing.T) {
 	if d.inGallery() {
 		t.Error("Esc 没有退出这一页")
 	}
-	if _, ok := d.AccessNamed("收起右栏"); !ok {
+	if _, ok := d.AccessNamed("隐藏右栏"); !ok {
 		t.Error("退出画廊，右上角开关右栏的按钮没回来")
 	}
 }
@@ -131,7 +131,7 @@ func TestTheGalleryPageInANarrowWindow(t *testing.T) {
 	if lights := theme.SM + 78 + theme.Tool; p.back.Bounds.X < lights {
 		t.Errorf("返回在 %v，压着红绿灯和开关左栏的按钮（到 %v）", p.back.Bounds.X, lights)
 	}
-	d.ClickAt(center(d.seen(t, "展开左栏")))
+	d.ClickAt(center(d.seen(t, "显示左栏")))
 	d.Advance(settle)
 	if left, _ := d.shown(); !left {
 		t.Fatal("点了开关左栏的按钮，左栏没有展开")

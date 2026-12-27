@@ -163,7 +163,7 @@ func TestTourSettings(t *testing.T) {
 
 // 访达右键菜单的开关说的是系统的话。系统没让拨，就不留一颗拨过去了的开关，写现在是什么样，给一颗去系统设置的按钮。
 func TestTheFinderSwitchNeverClaimsWhatIsNotSo(t *testing.T) {
-	const row, page = "访达右键菜单", "打开系统设置"
+	const row, page = "访达右键菜单", "打开系统设置…"
 	if d := prefs(t, prefsSetup{still: true}); d.HasText(row) {
 		t.Error("没打包的应用没有这一项，不该有这一行")
 	}
@@ -646,7 +646,7 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 // 系统没让弹，那一组最上面说一声，有出口。三类各管各的，拨一个别的不动。
 func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
-	open := func() bool { _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); return ok }
+	open := func() bool { _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置…"); return ok }
 	if open() {
 		t.Error("没被挡也说有问题")
 	}

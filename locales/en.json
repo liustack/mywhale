@@ -223,7 +223,7 @@
   },
   "commonDone": "Done",
   "@commonDone": {
-    "description": "Button that closes the search bar."
+    "description": "Button that closes something you have read, or the search bar."
   },
   "commonNotFound": "No results",
   "@commonNotFound": {
@@ -821,10 +821,6 @@
   "@inspectorJobEmpty": {
     "description": "In place of the goal of a whale, when it has nothing yet."
   },
-  "inspectorJobEdit": "Edit",
-  "@inspectorJobEdit": {
-    "description": "Tooltip on the goal of the whale, in the panel on the right."
-  },
   "goalReachedOn": "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}",
   "@goalReachedOn": {
     "description": "In the inspector, under How You’ll Know, once the user agreed that the goal is done. when picks the case, day is a weekday or a date.",
@@ -1344,9 +1340,9 @@
   "@noticesBlockedDetail": {
     "description": "Below that line."
   },
-  "noticesOpenSystem": "Open System Settings",
-  "@noticesOpenSystem": {
-    "description": "Button."
+  "commonOpenSettings": "Open System Settings…",
+  "@commonOpenSettings": {
+    "description": "Button that opens the right page of System Settings."
   },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
@@ -2246,11 +2242,7 @@
   "@computerHelperMore": {
     "description": "Below that line."
   },
-  "computerOpen": "Open",
-  "@computerOpen": {
-    "description": "Button that opens the right page of System Settings."
-  },
-  "computerOpenNamed": "Open {permission}",
+  "computerOpenNamed": "Open System Settings for {permission}",
   "@computerOpenNamed": {
     "description": "VoiceOver name of that button.",
     "placeholders": {
@@ -2437,10 +2429,6 @@
   "chatUnsent": "Not sent",
   "@chatUnsent": {
     "description": "Under a message of the user, and title of the message shown when sending failed."
-  },
-  "chatRetry": "Try Again",
-  "@chatRetry": {
-    "description": "Button beside a message that was not sent."
   },
   "chatNotStopped": "Couldn’t stop it",
   "@chatNotStopped": {
@@ -6074,10 +6062,6 @@
   "@cleanupNone": {
     "description": "In the empty dialog."
   },
-  "cleanupClose": "Close",
-  "@cleanupClose": {
-    "description": "Button."
-  },
   "cleanupUndo": "Undo This Cleanup",
   "@cleanupUndo": {
     "description": "Button beside one cleanup."
@@ -6456,10 +6440,6 @@
   "healthNoNotices": "macOS isn’t letting MyWhale notify you, so you won’t hear when something waits for you.",
   "@healthNoNotices": {
     "description": "Line over the message field."
-  },
-  "healthOpen": "Open Settings",
-  "@healthOpen": {
-    "description": "Button that opens System Settings."
   },
   "noticeStopped": "Stopped",
   "@noticeStopped": {

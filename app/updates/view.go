@@ -268,7 +268,7 @@ func (d *Desk) notes(panel ui.Element) {
 		d.under(panel)
 		return
 	}
-	title := "mywhale " + at.Version
+	title := "MyWhale " + at.Version
 	panel.Label(title)
 	ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 	if at.Notes != "" {

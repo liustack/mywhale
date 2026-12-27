@@ -86,14 +86,14 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	if _, ok := d.starts("返回"); !ok {
 		t.Error("回来以后那一页没了")
 	}
-	if err := d.Click("收起右栏"); err != nil {
+	if err := d.Click("隐藏右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if d.inspectorButton(t).Name != "展开右栏" {
+	if d.inspectorButton(t).Name != "显示右栏" {
 		t.Error("点那颗按钮应当收起右栏")
 	}
-	if err := d.Click("展开右栏"); err != nil {
+	if err := d.Click("显示右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)

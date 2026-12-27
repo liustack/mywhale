@@ -44,7 +44,7 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	if left, _ := d.shown(); !left {
 		t.Error("任务那一页开着，左栏没了")
 	}
-	if _, ok := d.AccessNamed("收起右栏"); ok {
+	if _, ok := d.AccessNamed("隐藏右栏"); ok {
 		t.Error("任务那一页盖着右栏，右上角还有开关右栏的按钮")
 	}
 	if !d.HasText("先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。") {

@@ -165,7 +165,7 @@ func TestWindowRetriesWithoutSayingTwice(t *testing.T) {
 		d.Dsh.Do(func(f *enginetest.Faults) { f.Send = []error{errors.New("no")} })
 		d.say("你好")
 		d.shows("没发出去")
-		d.press("重试")
+		d.press("再试一次")
 		d.hides("没发出去")
 		d.shows("ok")
 		if got := d.mine(id); !slices.Equal(got, []string{"user sent: 你好"}) {
@@ -320,7 +320,7 @@ func TestWindowComesBack(t *testing.T) {
 		d.reopen(d.Kill)
 		d.shows("第三句")
 		if d.ui.HasText("没发出去") {
-			d.press("重试")
+			d.press("再试一次")
 		}
 		d.pass(time.Second)
 		d.hides("没发出去")

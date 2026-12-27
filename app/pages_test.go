@@ -187,7 +187,7 @@ func TestPageOwnsTheToolbar(t *testing.T) {
 		}
 		return false
 	}
-	toggle := func() bool { _, ok := v.AccessNamed("收起右栏"); return ok }
+	toggle := func() bool { _, ok := v.AccessNamed("隐藏右栏"); return ok }
 	if !capsule() || !toggle() {
 		t.Fatalf("before the page, capsule %v, toggle %v", capsule(), toggle())
 	}

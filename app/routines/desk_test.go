@@ -362,7 +362,7 @@ func TestRoutineStoppedAtItsLimit(t *testing.T) {
 	if !tt.HasText("上次到上限停了，周一 08:30 再做") {
 		t.Errorf("没说下次什么时候：%q", tt.Texts())
 	}
-	tap(t, tt, "调高上限…")
+	tap(t, tt, "放宽上限…")
 	tap(t, tt, "存储")
 	if got := one(b, fake.Builds, digest).Spec.Limit; got != 1_000_000 {
 		t.Errorf("上限调到了 %d", got)

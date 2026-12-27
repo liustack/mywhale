@@ -50,7 +50,7 @@ func TestMenuFollowsTheLanguage(t *testing.T) {
 	defer d.Close()
 	name := world.Services().Whales.Whales()[0].Name
 	for _, c := range []struct{ tag, bar, settings, left string }{
-		{"zh-Hans", "鲸鱼", "设置…", "收起左栏"},
+		{"zh-Hans", "鲸鱼", "设置…", "隐藏左栏"},
 		{"en", "Whale", "Settings…", "Hide Sidebar"},
 	} {
 		d.SetLocale(c.tag)

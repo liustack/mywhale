@@ -170,7 +170,7 @@ func TestNewVersionWaitsQuietly(t *testing.T) {
 			}
 			d.shoot(t, "update-row")
 			d.click(t, "重启更新")
-			if !d.HasText("更牢") || !d.HasText("1.1.0") {
+			if !d.HasText("更牢") || !d.HasText("MyWhale 1.1.0") {
 				t.Fatalf("点开看不到改了什么：%q", d.Texts())
 			}
 			d.shoot(t, "update-notes")

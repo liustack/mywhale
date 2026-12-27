@@ -63,7 +63,7 @@ func (w *Window) goal(id int64) {
 		}, func() {
 			kit.Line("", theme.Row, edit, func() {
 				kit.Renamed(ui.Text(duty).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0)))
-			}).Label(func() string { return locales.InspectorJob(duty()) }).Tooltip(locales.InspectorJobEdit)
+			}).Label(func() string { return locales.InspectorJob(duty()) }).Tooltip(locales.CommonEdit)
 		})
 		ui.DynamicOn(func() string { return strings.Join(counts(), "\n") }, func(joined string) {
 			if joined != "" {

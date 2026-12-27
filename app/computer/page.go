@@ -76,7 +76,7 @@ func rights(sw Switch, u Use) {
 			kit.Rule(theme.Lead)
 			kit.Entry(theme.RowTall, func() {}, func() {
 				kit.Two(func() { ui.Text(permissions[p].name()).Style(theme.Body) }, func() { ui.Text(permissions[p].why()).Style(theme.Note) })
-				kit.Button(locales.ComputerOpen(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), sw.OpenSettings(p)) }).Label(locales.ComputerOpenNamed(permissions[p].name()))
+				kit.Button(locales.CommonOpenSettings(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), sw.OpenSettings(p)) }).Label(locales.ComputerOpenNamed(permissions[p].name()))
 			})
 		}
 	})

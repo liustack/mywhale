@@ -215,7 +215,7 @@ func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
 	if !k.HasText("对账单.csv") || !k.HasText("粘贴的图片 1.png") {
 		t.Fatalf("附件条上没有两个附件：%q", k.Texts())
 	}
-	if err := k.Click("去掉 对账单.csv"); err != nil {
+	if err := k.Click("移除 对账单.csv"); err != nil {
 		t.Fatal(err)
 	}
 	if got := k.thread.Files.Peek(); len(got) != 1 || got[0].Shape != (files.Shape{W: 40, H: 30}) {

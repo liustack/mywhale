@@ -288,7 +288,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 					kit.Plainly(locales.ChatUnsent)
-					kit.Button(locales.ChatRetry(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
+					kit.Button(locales.CommonTryAgain(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
 				v.sending(t, l)

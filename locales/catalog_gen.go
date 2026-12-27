@@ -556,7 +556,7 @@ func (msgs Messages) CommonLess() string {
 // CommonDone says "Done"
 // in the language the app shows.
 //
-// Button that closes the search bar.
+// Button that closes something you have read, or the search bar.
 func CommonDone() string {
 	return Catalog.Say("commonDone", nil)
 }
@@ -564,7 +564,7 @@ func CommonDone() string {
 // CommonDone says "Done"
 // in the language of msgs.
 //
-// Button that closes the search bar.
+// Button that closes something you have read, or the search bar.
 func (msgs Messages) CommonDone() string {
 	return Catalog.Format(msgs.locale, "commonDone", nil)
 }
@@ -2587,22 +2587,6 @@ func (msgs Messages) InspectorJobEmpty() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEmpty", nil)
 }
 
-// InspectorJobEdit says "Edit"
-// in the language the app shows.
-//
-// Tooltip on the goal of the whale, in the panel on the right.
-func InspectorJobEdit() string {
-	return Catalog.Say("inspectorJobEdit", nil)
-}
-
-// InspectorJobEdit says "Edit"
-// in the language of msgs.
-//
-// Tooltip on the goal of the whale, in the panel on the right.
-func (msgs Messages) InspectorJobEdit() string {
-	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
-}
-
 // GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
 // in the language the app shows.
 //
@@ -4321,20 +4305,20 @@ func (msgs Messages) NoticesBlockedDetail() string {
 	return Catalog.Format(msgs.locale, "noticesBlockedDetail", nil)
 }
 
-// NoticesOpenSystem says "Open System Settings"
+// CommonOpenSettings says "Open System Settings…"
 // in the language the app shows.
 //
-// Button.
-func NoticesOpenSystem() string {
-	return Catalog.Say("noticesOpenSystem", nil)
+// Button that opens the right page of System Settings.
+func CommonOpenSettings() string {
+	return Catalog.Say("commonOpenSettings", nil)
 }
 
-// NoticesOpenSystem says "Open System Settings"
+// CommonOpenSettings says "Open System Settings…"
 // in the language of msgs.
 //
-// Button.
-func (msgs Messages) NoticesOpenSystem() string {
-	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
+// Button that opens the right page of System Settings.
+func (msgs Messages) CommonOpenSettings() string {
+	return Catalog.Format(msgs.locale, "commonOpenSettings", nil)
 }
 
 // SpendingUnreadable says "Usage can’t be read"
@@ -7183,23 +7167,7 @@ func (msgs Messages) ComputerHelperMore() string {
 	return Catalog.Format(msgs.locale, "computerHelperMore", nil)
 }
 
-// ComputerOpen says "Open"
-// in the language the app shows.
-//
-// Button that opens the right page of System Settings.
-func ComputerOpen() string {
-	return Catalog.Say("computerOpen", nil)
-}
-
-// ComputerOpen says "Open"
-// in the language of msgs.
-//
-// Button that opens the right page of System Settings.
-func (msgs Messages) ComputerOpen() string {
-	return Catalog.Format(msgs.locale, "computerOpen", nil)
-}
-
-// ComputerOpenNamed says "Open {permission}"
+// ComputerOpenNamed says "Open System Settings for {permission}"
 // in the language the app shows.
 //
 // VoiceOver name of that button.
@@ -7207,7 +7175,7 @@ func ComputerOpenNamed(permission string) string {
 	return Catalog.Say("computerOpenNamed", map[string]any{"permission": permission})
 }
 
-// ComputerOpenNamed says "Open {permission}"
+// ComputerOpenNamed says "Open System Settings for {permission}"
 // in the language of msgs.
 //
 // VoiceOver name of that button.
@@ -7723,22 +7691,6 @@ func ChatUnsent() string {
 // failed.
 func (msgs Messages) ChatUnsent() string {
 	return Catalog.Format(msgs.locale, "chatUnsent", nil)
-}
-
-// ChatRetry says "Try Again"
-// in the language the app shows.
-//
-// Button beside a message that was not sent.
-func ChatRetry() string {
-	return Catalog.Say("chatRetry", nil)
-}
-
-// ChatRetry says "Try Again"
-// in the language of msgs.
-//
-// Button beside a message that was not sent.
-func (msgs Messages) ChatRetry() string {
-	return Catalog.Format(msgs.locale, "chatRetry", nil)
 }
 
 // ChatNotStopped says "Couldn’t stop it"
@@ -17041,22 +16993,6 @@ func (msgs Messages) CleanupNone() string {
 	return Catalog.Format(msgs.locale, "cleanupNone", nil)
 }
 
-// CleanupClose says "Close"
-// in the language the app shows.
-//
-// Button.
-func CleanupClose() string {
-	return Catalog.Say("cleanupClose", nil)
-}
-
-// CleanupClose says "Close"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) CleanupClose() string {
-	return Catalog.Format(msgs.locale, "cleanupClose", nil)
-}
-
 // CleanupUndo says "Undo This Cleanup"
 // in the language the app shows.
 //
@@ -18339,22 +18275,6 @@ func HealthNoNotices() string {
 // Line over the message field.
 func (msgs Messages) HealthNoNotices() string {
 	return Catalog.Format(msgs.locale, "healthNoNotices", nil)
-}
-
-// HealthOpen says "Open Settings"
-// in the language the app shows.
-//
-// Button that opens System Settings.
-func HealthOpen() string {
-	return Catalog.Say("healthOpen", nil)
-}
-
-// HealthOpen says "Open Settings"
-// in the language of msgs.
-//
-// Button that opens System Settings.
-func (msgs Messages) HealthOpen() string {
-	return Catalog.Format(msgs.locale, "healthOpen", nil)
 }
 
 // NoticeStopped says "Stopped"

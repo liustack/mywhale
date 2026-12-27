@@ -534,7 +534,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
 		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
-		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "去打开",
+		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "打开系统设置…",
 	} {
 		at := fake.Main
 		if p.Alone() { // 只关一头鲸鱼的，在它那里说
@@ -789,11 +789,11 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 		d.poke(center(d.inspectorButton(t).Bounds))
 		d.Advance(time.Second)
 	}
-	if got := d.inspectorButton(t); got.Name != "收起右栏" || got.Bounds.X+got.Bounds.W != theme.WindowWidth-theme.SM {
+	if got := d.inspectorButton(t); got.Name != "隐藏右栏" || got.Bounds.X+got.Bounds.W != theme.WindowWidth-theme.SM {
 		t.Errorf("右栏开着时那颗按钮念成 %q，在 %v，应当贴着窗口右边", got.Name, got.Bounds)
 	}
 	click()
-	if got := d.inspectorButton(t).Name; shown() || got != "展开右栏" {
+	if got := d.inspectorButton(t).Name; shown() || got != "显示右栏" {
 		t.Errorf("点一下应当收起右栏，按钮念成 %q", got)
 	}
 	if !d.inspectorButton(t).Focused {
