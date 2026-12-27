@@ -6,7 +6,7 @@ import (
 
 	// Has a window host the views of the system's (ui.NativeView): in a
 	// program that does not link it they show nothing, and nothing says so.
-	_ "github.com/egoist/mygo/native"
+	"github.com/egoist/mygo/native"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -57,9 +57,18 @@ type Live interface {
 	Show(path string) error
 	// Clear lets go of the file, to show another later.
 	Clear()
-	// Close lets go of the view for good.
+	// Close lets go of the view for good, the window that showed it first
+	// (parted).
 	Close()
 }
+
+// parted has the window that showed a view of the system's let go of it, as
+// the view closes: the window holds every view it showed until it is told,
+// or closes itself.
+func parted(v Live) { parting(v) }
+
+// parting tells the windows a view closes: mygo's, but in tests.
+var parting = native.Detach
 
 // Measure is how large a file shows at its own size.
 type Measure struct {

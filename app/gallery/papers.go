@@ -190,6 +190,7 @@ func (p *paperView) Clear() {
 }
 
 func (p *paperView) Close() {
+	parted(p)
 	p.Clear()
 	p.view.Send(sel("release"))
 	p.view = 0

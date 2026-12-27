@@ -226,6 +226,7 @@ func (l *lookView) Show(path string) error {
 func (l *lookView) Clear() { l.view.Send(sel("setPreviewItem:"), id(0)) }
 
 func (l *lookView) Close() {
+	parted(l)
 	l.view.Send(sel("close"))
 	l.view.Send(sel("release"))
 	l.view = 0

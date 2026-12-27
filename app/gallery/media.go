@@ -117,6 +117,7 @@ func (f *filmView) Clear() {
 }
 
 func (f *filmView) Close() {
+	parted(f)
 	f.Clear()
 	f.player.Send(sel("release"))
 	f.view.Send(sel("release"))
