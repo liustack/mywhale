@@ -56,6 +56,28 @@ func TestATrialIsNoRun(t *testing.T) {
 	}
 }
 
+// One that is made to be tried first must not run before the user lets it.
+func TestADraftIsOff(t *testing.T) {
+	e := newEnv(t)
+	r, err := e.s.Draft(e.ctx, 1, 0, cronSpec("0 9 * * *"), nil)
+	if err != nil || !r.Paused || r.Finished {
+		t.Fatalf("Draft: %+v, %v", r, err)
+	}
+	if got := e.due(at(1, 9, 0)); len(got) != 0 {
+		t.Errorf("it runs: %+v", got)
+	}
+	e.over(e.try(r.ID).ID)
+	if err := e.s.Resume(e.ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.due(at(1, 9, 1)); len(got) != 0 {
+		t.Errorf("a time from before it was on is made up: %+v", got)
+	}
+	if got := e.due(at(2, 9, 0)); len(got) != 1 {
+		t.Errorf("once it is on: %+v", got)
+	}
+}
+
 func TestTheStepsOfATrial(t *testing.T) {
 	e := newEnv(t)
 	r := e.create(cronSpec("0 9 * * *"))

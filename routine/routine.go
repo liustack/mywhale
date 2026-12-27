@@ -327,6 +327,16 @@ func (s *Store) validate(spec Spec, old Trigger) error {
 // Create adds a routine. Times before now are not made up, and neither are the
 // files that are in its folder, if it has one.
 func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
+	return s.create(ctx, whaleID, messageID, spec, there, false)
+}
+
+// Draft is Create for one that is off until the user lets it run, so that it can
+// be tried first.
+func (s *Store) Draft(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
+	return s.create(ctx, whaleID, messageID, spec, there, true)
+}
+
+func (s *Store) create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files, paused bool) (Routine, error) {
 	if err := s.validate(spec, Trigger{}); err != nil {
 		return Routine{}, err
 	}
@@ -347,10 +357,10 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec,
 		res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
 			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen,
 			remind, once, until_ms)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
 			spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen,
+			spec.TokenCap, spec.StaleAfter.Milliseconds(), paused, now, now, now, seen,
 			spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
 		if err != nil {
 			return err

@@ -210,8 +210,8 @@ func TestATrialIsNoRunAndNoTask(t *testing.T) {
 		starts := len(w.Dsh.Starts())
 		spec := daily("早报")
 		spec.TokenCap = 5000
-		r := makeRoutine(w, id, spec)
-		w.Must(w.PauseRoutine(ctx, r.ID, true))
+		r, err := w.DraftRoutine(ctx, id, spec)
+		w.Must(err)
 		w.Dsh.PlayLook(id, func(t *enginetest.Turn) {
 			t.Spend(100, 20, 120, window)
 			t.Use("web_search", `{"query":"早间新闻"}`, "三条")

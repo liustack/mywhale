@@ -142,21 +142,29 @@ func (e *Engine) RoutineRuns(ctx context.Context, id int64) ([]Run, error) {
 
 // CreateRoutine is the user setting up a routine by hand.
 func (e *Engine) CreateRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
-	r, err := e.createRoutine(ctx, whaleID, 0, spec)
+	r, err := e.createRoutine(ctx, whaleID, 0, spec, e.routines.Create)
 	if err != nil {
 		return r, err
 	}
 	return r, e.back(ctx, whaleID)
 }
 
-func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec) (Routine, error) {
+// DraftRoutine is CreateRoutine for one that is off until PauseRoutine lets it run,
+// so that the user can see what it would do first, see TryRoutine.
+func (e *Engine) DraftRoutine(ctx context.Context, whaleID int64, spec RoutineSpec) (Routine, error) {
+	return e.createRoutine(ctx, whaleID, 0, spec, e.routines.Draft)
+}
+
+type addRoutine func(ctx context.Context, whaleID, messageID int64, spec RoutineSpec, there routine.Files) (routine.Routine, error)
+
+func (e *Engine) createRoutine(ctx context.Context, whaleID, messageID int64, spec RoutineSpec, add addRoutine) (Routine, error) {
 	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
 		return Routine{}, err
 	}
 	if err := e.checkRoutine(&spec); err != nil {
 		return Routine{}, err
 	}
-	r, err := e.routines.Create(ctx, whaleID, messageID, spec, filesNow(spec.Trigger.Watch))
+	r, err := add(ctx, whaleID, messageID, spec, filesNow(spec.Trigger.Watch))
 	if err != nil {
 		return Routine{}, err
 	}
@@ -478,7 +486,7 @@ func (b backend) CreateRoutine(ctx context.Context, c tools.Caller, r tools.Rout
 	if err := b.checkCap(ctx, spec.TokenCap); err != nil {
 		return tools.Routine{}, err
 	}
-	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec)
+	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec, b.e.routines.Create)
 	return toolRoutine(made), routineRefusal(err)
 }
 

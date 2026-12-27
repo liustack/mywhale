@@ -65,7 +65,9 @@ type Trial struct {
 type TrialStep struct {
 	Tool string          `json:"tool"`
 	Args json.RawMessage `json:"args,omitempty"`
-	Asks bool            `json:"asks,omitempty"` // the user would have been asked first
+	// Summary is the part of the Args that says most, on one line, as with a ToolCall.
+	Summary string `json:"-"`
+	Asks    bool   `json:"asks,omitempty"` // the user would have been asked first
 }
 
 // trialEnd is what the record keeps of how a trial went.
@@ -151,8 +153,12 @@ func (e *Engine) viewTrial(ctx context.Context, x routine.Trial) (Trial, error) 
 		}
 		out.Summary, out.Why, out.Looked = end.Summary, end.Why, end.Looked
 	}
+	for i := range out.Looked {
+		out.Looked[i].Summary = summary(out.Looked[i].Args)
+	}
 	for _, s := range x.Steps {
-		out.Held = append(out.Held, TrialStep{Tool: s.Tool, Args: rawArgs(s.Args), Asks: s.Asks})
+		args := rawArgs(s.Args)
+		out.Held = append(out.Held, TrialStep{Tool: s.Tool, Args: args, Summary: summary(args), Asks: s.Asks})
 	}
 	if x.TaskID != 0 {
 		used, err := e.spending.Task(ctx, x.TaskID)

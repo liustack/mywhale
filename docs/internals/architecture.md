@@ -468,6 +468,7 @@ stateDiagram-v2
 - **记不下来就断掉。** 本来会做的事没记成，这一步不做，试运行当场结束，写成没做成。
 - **挡不住的。** `web_fetch` 是 dsh 直接去取网页，只会取不会交东西，取过哪些网址列在结果里。连接器说自己只读，我们核对不了，和平时直接用时信它一样。连上一个连接器会把它的程序起起来。
 - **不算一次运行。** 存在 `routine_trials` 和 `routine_trial_steps`，不进 `routine_runs`，所以下一次、上一次、连着几次没做成都不变。每条自动化留最近 5 次。一头鲸鱼同一时刻只试一条。停着的自动化也能试，提醒没有可试的。
+- **先试再启用。** 表单里点「先试一次」时用 `engine.DraftRoutine` 建，存下来就是停着的，没有哪一刻会自己跑起来。
 - **花费照算。** 单次上限和每天的上限都管它，流水里单独一类（`trial`）。
 - **鲸鱼不知道它试过。** 什么都没发生，所以不告诉它。对话里有一行给用户看，搜索搜不到。
 - 应用退出、dsh 没了就算中断，不接着做。
@@ -783,7 +784,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 任务 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
 | 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go`，卡片上那一行和单子在 `app/tasks/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
-| 自动化试运行 | `engine/trial.go`，记录在 `routine/trial.go`，挡在 `tools/look.go` `connector/relay.go` `dsh/harness/harness.go` |
+| 自动化试运行 | `engine/trial.go`，记录在 `routine/trial.go`，挡在 `tools/look.go` `connector/relay.go` `dsh/harness/harness.go`，画面 `app/routines/trial.go`，单子上的字在 `app/live/agenda.go` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
