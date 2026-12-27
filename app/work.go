@@ -1,6 +1,9 @@
 package app
 
 import (
+	"strings"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
@@ -12,7 +15,8 @@ import (
 )
 
 // 一个任务自己的那一页，和画廊一样推进来，从左栏右边起盖住中栏、右栏和工具栏，左栏照旧在。
-// 头上是名字和在哪个文件夹做，开了副本的才写分支。中间是它的经过，底下是它此刻怎么样了和输入框，
+// 头上是名字、在哪个文件夹做、花了多久，开了副本的才写分支。中间是它的经过，底下是输入框，
+// 完了、停不掉的时候输入框上面多一张卡片。
 // 在这里说的话直接交给这个任务，不进目标的对话。左上角返回，Esc、⌘W 也退出这一页。
 
 // work 是推进来的那个任务，和它那一页上的经过。
@@ -64,7 +68,7 @@ func (w *Window) workPage(id int64) {
 	foot := ui.NewSignal[float32](theme.Composer + theme.LG)
 	v := *w.stage // 同样的数据，底下的输入区是这一页自己的，里面没有别的任务可点
 	v.Look, v.Foot, v.Found = nil, foot, nil
-	h := tasks.Hands{Board: w.sv.Tasks, Desk: v.Desk, Replies: v.Replies, Now: w.sv.Now, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: w.Peek, Page: true,
+	h := tasks.Hands{Board: w.sv.Tasks, Now: w.sv.Now, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: w.Peek,
 		Files: func() []files.File { return ui.Untrack(k.Get).Files() },
 		Keep:  func(k tasks.Task) { w.learnAs(w.threadOf(k.Whale), k.Card, k.Title) }}
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
@@ -80,7 +84,7 @@ func (w *Window) workPage(id int64) {
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.SM))
 			in.Children(func() {
-				tasks.Card(k.Get, h, ui.NewSignal(true), t.Still)
+				tasks.Card(k.Get, h)
 				ui.Show(func() bool { return k.Get().Phase != tasks.Stopped }, func() { // 停下的不再收话
 					chat.Composer(t, w.Peek, locales.TaskHint, chat.Adds{Files: func() { w.attachPicked(t) }}, func(ui.TextKey) bool { return false })
 				})
@@ -92,21 +96,20 @@ func (w *Window) workPage(id int64) {
 				}
 			})
 		})
-		ui.DynamicOn(func() bool { return where(k.Get()) != "" }, func(placed bool) {
-			top := kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title }, Tools: func() {}}
-			if placed { // 在它自己的文件夹里做的，名字底下不空一行
-				top.About = func() string { return where(k.Get()) }
-			}
-			kit.PageHead(top)
-		})
+		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title }, Tools: func() {},
+			About: func() string { return about(k.Get(), w.sv.Now()) }})
 	})
 }
 
-// where 是任务那一页头上名字下面那一行：在哪个文件夹做。开了副本的才说在副本里、哪个分支。
-func where(k tasks.Task) string {
-	out := tasks.Where(k)
-	if k.Copy != "" {
-		out += " · " + locales.TaskInCopy(k.Branch)
+// about 是任务那一页头上名字下面那一行：在哪个文件夹做，开了副本的才说在副本里、哪个分支，
+// 最后是花了多久。
+func about(k tasks.Task, now time.Time) string {
+	var out []string
+	if w := tasks.Where(k); w != "" {
+		out = append(out, w)
 	}
-	return out
+	if k.Copy != "" {
+		out = append(out, locales.TaskInCopy(k.Branch))
+	}
+	return strings.Join(append(out, tasks.Meta(k, now)), " · ")
 }

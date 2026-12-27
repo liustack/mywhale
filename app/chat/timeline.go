@@ -114,9 +114,6 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 
 func (v *Stage) inset() float32 { return cmp.Or(v.Inset, theme.LG) }
 
-// Still 同 still，给对话外面、和它一起滚的卡片用。
-func (t *Thread) Still() { t.still() }
-
 // still 让对话停在原处：接下来有东西展开或收起，点的那一行留在鼠标底下，不跟着底部走。
 func (t *Thread) still() {
 	if t.list != nil {
@@ -185,15 +182,6 @@ func (v *Stage) dateline(l *line) {
 	})
 }
 
-// hands 是一张后台任务卡片要用到的。
-func (v *Stage) hands(t *Thread, l *line) tasks.Hands {
-	h := tasks.Hands{Board: v.Board, Desk: v.Desk, Replies: v.Replies, Now: v.Now, Look: v.Look, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: v.Peek, Files: func() []files.File { return v.around(t) }}
-	if v.Keep != nil {
-		h.Keep = func(k tasks.Task) { v.Keep(t, l.id, k) }
-	}
-	return h
-}
-
 func (v *Stage) entry(t *Thread, l *line) {
 	switch l.kind {
 	case User:
@@ -205,7 +193,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Line(task.Get, v.hands(t, l))
+			tasks.Line(task.Get, v.Look)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))

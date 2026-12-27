@@ -80,7 +80,7 @@ func lineWith(t *testing.T, k tasks.Task, look func(int64)) *ui.Tester {
 		c := ui.Current()
 		theme.Apply(c)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Background(theme.Canvas)).Children(func() {
-			tasks.Line(func() tasks.Task { return k }, tasks.Hands{Now: func() time.Time { return noon }, Look: look})
+			tasks.Line(func() tasks.Task { return k }, look)
 		})
 	}, 680, 200, ui.TesterOptions{Now: noon})
 	tt.SetLocale("zh-CN")
@@ -112,7 +112,7 @@ func TestTourLines(t *testing.T) {
 			theme.Apply(c)
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Gap(theme.SM), s.Background(theme.Canvas)).Children(func() {
 				for _, k := range all {
-					tasks.Line(func() tasks.Task { return k }, tasks.Hands{Now: func() time.Time { return noon }, Look: func(int64) {}})
+					tasks.Line(func() tasks.Task { return k }, func(int64) {})
 				}
 			})
 		}, 600, 600, ui.TesterOptions{Dark: dark, Now: noon})

@@ -51,11 +51,11 @@ func Under(t Task) string {
 
 // Line 是对话里的一个任务：一行卡片，在哪个文件夹做什么，后面是此刻怎么样了。
 // 要你定的事、停、接着做都在它自己的那一页上，点这一行推进来那一页。
-func Line(task func() Task, h Hands) {
+func Line(task func() Task, look func(id int64)) {
 	now := ui.NewMemoFunc(task, func(a, b Task) bool { return reflect.DeepEqual(a, b) })
 	under := func() string { return Under(now.Get()) }
 	c := kit.Card(func() {
-		kit.EntryButton(theme.RowTall, "", func() { h.Look(ui.Untrack(now.Get).ID) }, func() {
+		kit.EntryButton(theme.RowTall, "", func() { look(ui.Untrack(now.Get).ID) }, func() {
 			ui.DynamicOn(func() bool { return now.Get().working() }, func(busy bool) {
 				if busy {
 					kit.Busy(theme.SpinSmall)

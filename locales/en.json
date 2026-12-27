@@ -4501,10 +4501,6 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Task",
-  "@taskStop": {
-    "description": "Tooltip of the stop button."
-  },
   "taskStopAgain": "Stop Again",
   "@taskStopAgain": {
     "description": "Tooltip of the stop button after stopping failed."
@@ -4533,14 +4529,6 @@
   "taskDidBefore": "Done before it stopped",
   "@taskDidBefore": {
     "description": "Heading over the steps of a stopped task."
-  },
-  "taskSeeInside": "See How It Went",
-  "@taskSeeInside": {
-    "description": "Row that opens the page of a task."
-  },
-  "taskSeeProgress": "See Progress",
-  "@taskSeeProgress": {
-    "description": "Row in the card of a background task that isn’t over. Opens what the whale has done so far. taskSeeInside is the same row once the task is over."
   },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {

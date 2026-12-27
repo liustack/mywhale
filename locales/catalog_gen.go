@@ -12917,22 +12917,6 @@ func (msgs Messages) TaskStopping() string {
 	return Catalog.Format(msgs.locale, "taskStopping", nil)
 }
 
-// TaskStop says "Stop Task"
-// in the language the app shows.
-//
-// Tooltip of the stop button.
-func TaskStop() string {
-	return Catalog.Say("taskStop", nil)
-}
-
-// TaskStop says "Stop Task"
-// in the language of msgs.
-//
-// Tooltip of the stop button.
-func (msgs Messages) TaskStop() string {
-	return Catalog.Format(msgs.locale, "taskStop", nil)
-}
-
 // TaskStopAgain says "Stop Again"
 // in the language the app shows.
 //
@@ -13027,42 +13011,6 @@ func TaskDidBefore() string {
 // Heading over the steps of a stopped task.
 func (msgs Messages) TaskDidBefore() string {
 	return Catalog.Format(msgs.locale, "taskDidBefore", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language the app shows.
-//
-// Row that opens the page of a task.
-func TaskSeeInside() string {
-	return Catalog.Say("taskSeeInside", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language of msgs.
-//
-// Row that opens the page of a task.
-func (msgs Messages) TaskSeeInside() string {
-	return Catalog.Format(msgs.locale, "taskSeeInside", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language the app shows.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func TaskSeeProgress() string {
-	return Catalog.Say("taskSeeProgress", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language of msgs.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func (msgs Messages) TaskSeeProgress() string {
-	return Catalog.Format(msgs.locale, "taskSeeProgress", nil)
 }
 
 // TaskNotResumed says "Couldn’t continue"
