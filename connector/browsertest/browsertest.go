@@ -46,6 +46,9 @@ type Browser struct {
 	shown   []int64
 	missing error
 	unread  bool
+	held    map[int64]bool
+	left    func(int64)
+	saved   map[int64][]string
 }
 
 // Put sets up a page, or changes one.
@@ -156,6 +159,9 @@ func (b *Browser) call(whaleID int64, tool string, args json.RawMessage) *mcp.Ca
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.calls = append(b.calls, fmt.Sprintf("%d %s %s", whaleID, tool, args))
+	if b.held[whaleID] {
+		return failed("### Error\nError: Target page, context or browser has been closed")
+	}
 	var a struct{ URL, Target, Text string }
 	json.Unmarshal(args, &a)
 	if tool == "browser_navigate" {
@@ -235,9 +241,71 @@ func (b *Browser) Read(_ context.Context, _ *mcp.ClientSession, whaleID int64, r
 }
 
 // Show implements connector.Browser.
-func (b *Browser) Show(_ context.Context, _ *mcp.ClientSession, whaleID int64) error {
+func (b *Browser) Show(_ context.Context, whaleID int64) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.shown = append(b.shown, whaleID)
 	return nil
+}
+
+// Take implements connector.Browser. A call that gets here meanwhile fails loudly.
+func (b *Browser) Take(whaleID int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.held == nil {
+		b.held = map[int64]bool{}
+	}
+	b.held[whaleID] = true
+}
+
+// Back implements connector.Browser.
+func (b *Browser) Back(whaleID int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.held, whaleID)
+}
+
+// Held says whether the pages of a whale are cut off from it.
+func (b *Browser) Held(whaleID int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.held[whaleID]
+}
+
+// Closed implements connector.Browser.
+func (b *Browser) Closed(fn func(whaleID int64)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.left = fn
+}
+
+// Leave has the user close the window of a whale.
+func (b *Browser) Leave(whaleID int64) {
+	b.mu.Lock()
+	delete(b.at, whaleID)
+	fn := b.left
+	b.mu.Unlock()
+	fn(whaleID)
+}
+
+// Drop implements connector.Browser.
+func (b *Browser) Drop(_ context.Context, whaleID int64) error { b.Leave(whaleID); return nil }
+
+// Load has a page of a whale give a file.
+func (b *Browser) Load(whaleID int64, path string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.saved == nil {
+		b.saved = map[int64][]string{}
+	}
+	b.saved[whaleID] = append(b.saved[whaleID], path)
+}
+
+// Saved implements connector.Browser.
+func (b *Browser) Saved(whaleID int64) []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.saved[whaleID]
+	delete(b.saved, whaleID)
+	return out
 }

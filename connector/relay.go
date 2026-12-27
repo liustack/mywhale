@@ -114,6 +114,9 @@ func NewRelay(cfg RelayConfig) *Relay {
 		// takes. A call dsh gives up ends here as well.
 		Stateless: true, PropagateRequestCancellation: true,
 	})
+	if b := cfg.Store.cfg.Browser; b != nil {
+		b.Closed(r.shut)
+	}
 	return r
 }
 
@@ -358,9 +361,6 @@ func (r *Relay) hold(ctx context.Context, to route, l *line, c Connector, vs []s
 		if r.lines[to] == l {
 			delete(r.lines, to)
 		}
-	}
-	if c.Builtin == browserKey {
-		defer r.shut(to.whale)
 	}
 	w, err := r.connect(ctx, to.whale, l, c, vs)
 	if err != nil {

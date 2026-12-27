@@ -25,7 +25,17 @@ type Browser interface {
 	// page say.
 	Read(ctx context.Context, s *mcp.ClientSession, whaleID int64, refs []string) (Reading, error)
 	// Show brings the window with the page of a whale to the front.
-	Show(ctx context.Context, s *mcp.ClientSession, whaleID int64) error
+	Show(ctx context.Context, whaleID int64) error
+	// Take gives the pages of a whale to the user: nothing is connected to them
+	// until Back.
+	Take(whaleID int64)
+	Back(whaleID int64)
+	// Drop closes the pages of a whale.
+	Drop(ctx context.Context, whaleID int64) error
+	// Closed has fn called when the last page of a whale is gone, whoever closed it.
+	Closed(fn func(whaleID int64))
+	// Saved gives the files pages of a whale have downloaded since the last time.
+	Saved(whaleID int64) []string
 }
 
 // Reading is a page as it is at one moment.
@@ -161,6 +171,7 @@ func (r *Relay) Take(whaleID int64) {
 		b.hold = &hold{back: make(chan struct{})}
 	}
 	b.hold.taken = true
+	r.cfg.Store.cfg.Browser.Take(whaleID)
 	b.mu.Unlock()
 	r.moved(whaleID)
 }
@@ -173,6 +184,7 @@ func (r *Relay) GiveBack(whaleID int64) {
 	h := b.hold
 	b.hold = nil
 	if h != nil {
+		r.cfg.Store.cfg.Browser.Back(whaleID)
 		b.stale = true
 		close(h.back)
 	}
@@ -180,7 +192,8 @@ func (r *Relay) GiveBack(whaleID int64) {
 	r.moved(whaleID)
 }
 
-// shut is for when a browser is gone, and with it whatever the user had open.
+// shut is for when the last page of a whale is gone, and with it whatever the user
+// was doing there.
 func (r *Relay) shut(whaleID int64) {
 	b := r.lap(whaleID)
 	b.mu.Lock()
@@ -197,28 +210,7 @@ func (r *Relay) moved(whaleID int64) {
 
 // Show brings the browser window of a whale to the front.
 func (r *Relay) Show(ctx context.Context, whaleID int64) error {
-	c, err := r.cfg.Store.browserOf(ctx, whaleID)
-	if err != nil {
-		return err
-	}
-	_, l, err := r.reach(ctx, route{whaleID, c.ID, c.revision})
-	if err != nil {
-		return err
-	}
-	return r.cfg.Store.cfg.Browser.Show(ctx, l.session, whaleID)
-}
-
-// browserOf gives the browser as a whale has it.
-func (s *Store) browserOf(ctx context.Context, whaleID int64) (Connector, error) {
-	cs, err := ofWhale(ctx, s.db, whaleID)
-	if err != nil {
-		return Connector{}, err
-	}
-	i := slices.IndexFunc(cs, func(c Connector) bool { return c.Builtin == browserKey })
-	if i < 0 {
-		return Connector{}, ErrNotFound
-	}
-	return cs[i], nil
+	return r.cfg.Store.cfg.Browser.Show(ctx, whaleID)
 }
 
 // lend has the user do a step, and waits until they say it is done. Meanwhile
@@ -233,6 +225,7 @@ func (r *Relay) lend(ctx context.Context, k Call) error {
 	}
 	first := !h.asked
 	h.asked = true
+	r.cfg.Store.cfg.Browser.Take(k.WhaleID)
 	b.mu.Unlock()
 	r.moved(k.WhaleID)
 	if !first { // something else this whale does has put up the card
@@ -487,6 +480,14 @@ func (r *Relay) attempt(ctx context.Context, to route, b *lap, k Call, said *Pag
 	}
 	if res, err = r.veil(ctx, l, b, to.whale, k, res); err != nil {
 		return nil, nil, err
+	}
+	for _, path := range r.cfg.Store.cfg.Browser.Saved(to.whale) {
+		res.Content = append(res.Content, &mcp.TextContent{Text: "A file this page gave was saved to " + path})
+	}
+	if k.Tool == "browser_close" { // Playwright only lets go of them
+		if err := r.cfg.Store.cfg.Browser.Drop(ctx, to.whale); err != nil {
+			return nil, nil, err
+		}
 	}
 	if k.Tool == "browser_snapshot" && !res.IsError {
 		b.mu.Lock()

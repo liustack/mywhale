@@ -20,7 +20,7 @@ read_when:
 | 升级了 dsh，改了 dsh 的接法，改了给鲸鱼的话（人设、工具说明） | `make test-dsh` |
 | 改了人设、整理或压缩。发版前 | `make test-memory` |
 | 改了 `page/view` 或 `page/build`，换了随包的库，升级了 mygo 或 macOS。发版前 | `make test-page` |
-| 改了 `connector/read.js`，换了 Playwright 的版本。发版前 | `make test-browser` |
+| 改了 `connector/chrome`，换了 Playwright 的版本。发版前 | `make test-browser` |
 | 发版前 | `make test-update`，和下面「要用签过名的包在真机上验」 |
 | 改了界面 | 照 [design.md](design.md) 第 13 节看图 |
 
@@ -110,9 +110,9 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 
 ### 浏览器（`make test-browser`）
 
-测试带 `browser` 构建标记。要装了 Chrome，不开窗，约半分钟。它在真的网页上核对 `connector/read.js` 读出来的控件和输入框对不对，网页上的脚本说谎也骗不了它。升级 Playwright 或改了 `read.js` 以后必跑。
+测试带 `browser` 构建标记。要装了 Chrome，不开窗，约半分钟。它核对三件事：`connector/chrome/read.js` 在真的网页上读出来的控件和输入框对不对，网页上的脚本说谎也骗不了它。几头鲸鱼共用一个 Chrome 时标签页分得开，登录共用，接手和重启以后接得上。桌面版自带的 Node.js 跑得动 Playwright。资料放在临时文件夹，不碰钥匙串。
 
-别的都用 `connector/browsertest` 里的假浏览器，回的话照 Playwright 的原样写。
+别的测试不起真的 Chrome。`Relay` 和引擎用 `connector/browsertest` 里的假浏览器，回的话照 Playwright 的原样写。`connector/chrome` 的测试由测试程序自己扮 Chrome。
 
 ### 找得回吗
 
@@ -189,6 +189,9 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 鲸鱼往浏览器的密码、验证码、卡号框里填不了，哪一档都不行。用户填的这些不进对话、卡片、数据库、截图和文件。
 - 浏览器在用户手上时，一次调用都到不了它，看和截图也不行。交还以后鲸鱼没重新看过页面就动不了手。
 - 页面读不出来就不动手，不当成没事。
+- 没有口令连不上浏览器，Chrome 不开端口。口令不出现在命令行、环境变量和文件里。
+- 一头鲸鱼碰不到别的鲸鱼和用户自己开的标签页，读不到 cookie，关不掉大家的浏览器。
+- 以前每头鲸鱼各自的登录不会悄悄删掉。
 
 ### 网页
 
@@ -276,6 +279,12 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 3. 对话里翻一遍，没有你填的密码和验证码。
 4. 右栏「浏览器」点「我来」，窗口到前面，鲸鱼不再动它。点「交还」，它先看一遍再接着做。
 5. 接手的时候直接关掉浏览器窗口，卡片和右栏都不再说你在用。
+6. 头一次开网页时，浏览器窗口出来了，但不抢你正在打字的地方。抢了就是要修的。
+7. 让两头鲸鱼各开一个网页：一个窗口、两个标签页，各做各的。在一个标签页里登录，另一头也登着。
+8. 你切到别的标签页或者把窗口最小化，鲸鱼照样做。点「去登录」，窗口从程序坞里出来，停在它那一页。
+9. 用着浏览器的时候重启 DeepSeek Harness（改一次连接器就会），窗口和网页都还在，鲸鱼接着用。
+10. 退出应用，浏览器跟着退。再打开，登录还在。平时自己用的 Chrome 一直不受影响。
+11. 只装了 Microsoft Edge 的电脑上走一遍 1 到 3。
 
 ## 每一期的回归清单
 

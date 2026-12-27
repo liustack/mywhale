@@ -3,7 +3,6 @@ package chrome
 import (
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -98,5 +97,3 @@ func (b *Browser) env() []string {
 	}
 	return out
 }
-
-func getenv(name string) string { return os.Getenv(name) }

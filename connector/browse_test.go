@@ -244,6 +244,9 @@ func TestNothingGetsToABrowserTheUserHas(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond)
 	x.reached("while the user has it")
+	if !x.b.Held(blue) {
+		t.Error("Playwright is still connected to the page")
+	}
 	select {
 	case p := <-asked:
 		t.Errorf("a second card %+v", p)
@@ -256,6 +259,9 @@ func TestNothingGetsToABrowserTheUserHas(t *testing.T) {
 		}
 	}
 	x.b.Calls()
+	if x.b.Held(blue) {
+		t.Error("it stays cut off")
+	}
 
 	x.answer = func(context.Context, connector.Page) error { return nil }
 	x.Take(blue)
@@ -291,6 +297,49 @@ func TestABrowserInUseStaysWithTheUser(t *testing.T) {
 				t.Fatalf("went there: %v, held: %v", went, x.Browser(blue).Held)
 			}
 		}
+	}
+}
+
+// Closing the window ends it: there is nothing left to give back.
+func TestTheUserClosesTheWindow(t *testing.T) {
+	x := surf(t)
+	x.open()
+	x.Take(blue)
+	x.b.Leave(blue)
+	if got := x.Browser(blue); got != (connector.BrowserState{}) || x.b.Held(blue) {
+		t.Errorf("the browser is %+v", got)
+	}
+}
+
+func TestAWhaleClosesItsPages(t *testing.T) {
+	x := surf(t)
+	x.open()
+	x.does("browser_close", nil)
+	if got := x.Browser(blue); got.Site != "" {
+		t.Errorf("the browser is %+v", got)
+	}
+}
+
+// dsh comes and goes, the window stays with whoever has it.
+func TestTheUserKeepsTheBrowserWhenDshRestarts(t *testing.T) {
+	x := surf(t)
+	x.open()
+	x.Take(blue)
+	x.HangUp()
+	if got := x.Browser(blue); got != (connector.BrowserState{Site: "shop.test", Held: true}) {
+		t.Errorf("the browser is %+v", got)
+	}
+}
+
+func TestAWhaleHearsOfAFileAPageGave(t *testing.T) {
+	x := surf(t)
+	x.open()
+	x.b.Load(blue, "/Users/me/Downloads/invoice.pdf")
+	if text := x.does("browser_snapshot", nil); !strings.Contains(text, "/Users/me/Downloads/invoice.pdf") {
+		t.Errorf("it reads %q", text)
+	}
+	if text := x.does("browser_snapshot", nil); strings.Contains(text, "invoice.pdf") {
+		t.Error("it is told twice")
 	}
 }
 
