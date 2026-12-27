@@ -21,7 +21,10 @@ func onOff(d *desk) {
 	press := func(k engine.NotificationKind) {
 		apptest.ClickNotificationAction(spot{whale: 1}.id(k), offAction+string(k))
 	}
-	mygo.App.OnWindowCreated(func(*mygo.Window) {
+	mygo.App.OnWindowCreated(func(w *mygo.Window) {
+		if w.IsPanel() {
+			return
+		}
 		go func() {
 			off := func(k notices.Kind) bool {
 				for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {

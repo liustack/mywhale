@@ -2085,6 +2085,134 @@ func (msgs Messages) WindowDropRefusedDetail() string {
 	return Catalog.Format(msgs.locale, "windowDropRefusedDetail", nil)
 }
 
+// QuickLabel says "Quick Message"
+// in the language the app shows.
+//
+// Name of the small panel that the global shortcut brings up over any app,
+// for writing to a whale without opening the main window. VoiceOver reads
+// it, and it is the name of the shortcut in the settings (generalSummon).
+func QuickLabel() string {
+	return Catalog.Say("quickLabel", nil)
+}
+
+// QuickLabel says "Quick Message"
+// in the language of msgs.
+//
+// Name of the small panel that the global shortcut brings up over any app,
+// for writing to a whale without opening the main window. VoiceOver reads
+// it, and it is the name of the shortcut in the settings (generalSummon).
+func (msgs Messages) QuickLabel() string {
+	return Catalog.Format(msgs.locale, "quickLabel", nil)
+}
+
+// QuickHint says "What do you need?"
+// in the language the app shows.
+//
+// Placeholder of the one line in the small panel. The whale it goes to is
+// shown in front of it.
+func QuickHint() string {
+	return Catalog.Say("quickHint", nil)
+}
+
+// QuickHint says "What do you need?"
+// in the language of msgs.
+//
+// Placeholder of the one line in the small panel. The whale it goes to is
+// shown in front of it.
+func (msgs Messages) QuickHint() string {
+	return Catalog.Format(msgs.locale, "quickHint", nil)
+}
+
+// QuickTo says "To {name}"
+// in the language the app shows.
+//
+// VoiceOver name of the button in front of the line in the small panel that
+// shows which whale the message goes to. Pressing it lists the whales.
+func QuickTo(name string) string {
+	return Catalog.Say("quickTo", map[string]any{"name": name})
+}
+
+// QuickTo says "To {name}"
+// in the language of msgs.
+//
+// VoiceOver name of the button in front of the line in the small panel that
+// shows which whale the message goes to. Pressing it lists the whales.
+func (msgs Messages) QuickTo(name string) string {
+	return Catalog.Format(msgs.locale, "quickTo", map[string]any{"name": name})
+}
+
+// QuickSwitch says "Send to another whale"
+// in the language the app shows.
+//
+// Tooltip of that button, followed by its shortcut, and VoiceOver name of
+// the list it opens.
+func QuickSwitch() string {
+	return Catalog.Say("quickSwitch", nil)
+}
+
+// QuickSwitch says "Send to another whale"
+// in the language of msgs.
+//
+// Tooltip of that button, followed by its shortcut, and VoiceOver name of
+// the list it opens.
+func (msgs Messages) QuickSwitch() string {
+	return Catalog.Format(msgs.locale, "quickSwitch", nil)
+}
+
+// QuickFind says "Find a whale"
+// in the language the app shows.
+//
+// Placeholder of the line in the small panel while you choose another
+// whale.
+func QuickFind() string {
+	return Catalog.Say("quickFind", nil)
+}
+
+// QuickFind says "Find a whale"
+// in the language of msgs.
+//
+// Placeholder of the line in the small panel while you choose another
+// whale.
+func (msgs Messages) QuickFind() string {
+	return Catalog.Format(msgs.locale, "quickFind", nil)
+}
+
+// QuickNobody says "There’s no whale to write to yet"
+// in the language the app shows.
+//
+// Line in the small panel when nothing can be sent because there are no
+// whales. A button that opens the main window (quickOpen) is beside it.
+func QuickNobody() string {
+	return Catalog.Say("quickNobody", nil)
+}
+
+// QuickNobody says "There’s no whale to write to yet"
+// in the language of msgs.
+//
+// Line in the small panel when nothing can be sent because there are no
+// whales. A button that opens the main window (quickOpen) is beside it.
+func (msgs Messages) QuickNobody() string {
+	return Catalog.Format(msgs.locale, "quickNobody", nil)
+}
+
+// QuickOpen says "Open MyWhale"
+// in the language the app shows.
+//
+// Button in the small panel, beside a line that says why the message
+// can’t be sent. It opens the main window.
+func QuickOpen() string {
+	return Catalog.Say("quickOpen", nil)
+}
+
+// QuickOpen says "Open MyWhale"
+// in the language of msgs.
+//
+// Button in the small panel, beside a line that says why the message
+// can’t be sent. It opens the main window.
+func (msgs Messages) QuickOpen() string {
+	return Catalog.Format(msgs.locale, "quickOpen", nil)
+}
+
 // LinkRefused says "Nothing was added"
 // in the language the app shows.
 //
@@ -4323,18 +4451,20 @@ func (msgs Messages) GeneralSizeLargest() string {
 	return Catalog.Format(msgs.locale, "generalSizeLargest", nil)
 }
 
-// GeneralSummon says "Show MyWhale"
+// GeneralSummon says "Quick Message"
 // in the language the app shows.
 //
-// Row with the keyboard shortcut that brings the window up from anywhere.
+// Row with the keyboard shortcut that brings the small panel (quickLabel)
+// up from anywhere. The same words as quickLabel.
 func GeneralSummon() string {
 	return Catalog.Say("generalSummon", nil)
 }
 
-// GeneralSummon says "Show MyWhale"
+// GeneralSummon says "Quick Message"
 // in the language of msgs.
 //
-// Row with the keyboard shortcut that brings the window up from anywhere.
+// Row with the keyboard shortcut that brings the small panel (quickLabel)
+// up from anywhere. The same words as quickLabel.
 func (msgs Messages) GeneralSummon() string {
 	return Catalog.Format(msgs.locale, "generalSummon", nil)
 }

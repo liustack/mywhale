@@ -37,7 +37,9 @@ type desk struct {
 	viewer   *view.Viewer // 打开网页的那个
 	finder   *finderMenu  // 访达右键菜单里那一项，没有就是 nil
 	state    string
-	summoner string         // 正注册着的全局快捷键
+	summoner string      // 正注册着的全局快捷键
+	quick    *quickPanel // 它叫出来的小面板
+	panels   panelSystem
 	shown    func()         // 第一次显示出来时叫一次
 	wanted   *spot          // 窗口还没开好时点了通知，开好了再去
 	hushed   []notices.Kind // 窗口还没开好时在通知上关掉的，开好了再关
@@ -60,7 +62,7 @@ func newDesk(state string) *desk {
 	if err != nil {
 		log.Println("the window's last state cannot be read, starting afresh:", err)
 	}
-	d := &desk{state: state, saved: saved, shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
+	d := &desk{state: state, saved: saved, panels: realPanels(), shown: func() {}, early: func() bool { return false }, quit: func() error { return nil }}
 	d.press = func(engine.Press) error { return errors.New(locales.ErrorNotReady()) } // 假数据没有引擎
 	d.ready = func(do func()) { do() }
 	d.brought = newArrivals(func(files []string, refused error) {
@@ -289,8 +291,9 @@ func (d *desk) frame(view func()) *mygo.Window {
 	return w
 }
 
-// binds 注册全局快捷键。
+// binds 做好小面板，注册叫它出来的全局快捷键。
 func (d *desk) binds() {
+	d.quick = newQuickPanel(d, d.panels)
 	if k := d.model.Summon(); !k.IsZero() {
 		if err := d.bind(k); err != nil {
 			log.Println("the global shortcut is not registered:", err)
@@ -382,14 +385,7 @@ func (d *desk) bind(k ui.KeyShortcut) error {
 		return nil
 	}
 	acc := k.Accelerator()
-	if err := mygo.GlobalShortcut.Register(acc, func() {
-		// 已经在最前面就收起来，再按一次又回来。
-		if d.win.IsFocused() {
-			d.win.Hide()
-			return
-		}
-		d.summon()
-	}); err != nil {
+	if err := mygo.GlobalShortcut.Register(acc, d.quick.toggle); err != nil {
 		return err
 	}
 	d.summoner = acc
