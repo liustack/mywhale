@@ -637,7 +637,7 @@ func (w *Window) sidebar() {
 			w.searchBox()
 		}
 		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
-			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return w.at.Get() == fresh }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 			if !trial.SearchField {
 				kit.Hinted(w.sideRow("magnifyingglass", locales.SidebarSearch, func() bool { return false }, func() { w.jump.open.Set(true) }, nil), locales.SidebarSearch, ui.Cmd, ui.KeyK)
 			}
