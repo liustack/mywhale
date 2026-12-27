@@ -1,7 +1,7 @@
 // Package folders 是你交给鲸鱼的文件夹：除了各自的那一个，它们还能改哪里的东西。
 package folders
 
-// Folder 是交出去的一个文件夹。交给一头就是交给全部鲸鱼，DeepSeek Harness 只有一份名单。
+// Folder 是交出去的一个文件夹。交给哪几头，就只有它们开的任务能往里写，别的鲸鱼只能读。
 type Folder struct {
 	Path   string
 	Whales []int64 // 是经过哪几头交出去的，删掉一头，只经过它的那些也跟着收回
