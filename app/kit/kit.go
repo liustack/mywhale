@@ -247,17 +247,17 @@ func Tile(fn func()) ui.Element {
 
 // Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。
 func Entry(height float32, lead, fn func()) ui.Element {
-	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
+	return ui.Row().Style(line(height)).Children(entryIn(lead, fn))
 }
 
 // EntryButton 是点得动的一行。鼠标停在上面、按下去都不变色，和系统设置里的分组列表一样，底色不会挤到分隔线上。
 func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start)).Children(entryIn(lead, fn))
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(line(height)).Children(entryIn(lead, fn))
 }
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height)).
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(line(height)).
 		Children(entryIn(func() { tickBox(on.Get) }, fn))
 }
 
@@ -303,10 +303,6 @@ func RingInside(b ui.Element) ui.Element {
 			p.FocusRing(ui.Rect{X: r.X + in, Y: r.Y + in, W: r.W - 2*in, H: r.H - 2*in}, theme.RadiusControl)
 		}
 	})
-}
-
-func entry(height float32) s.Attr {
-	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center))
 }
 
 func entryIn(lead, fn func()) func() {
@@ -513,13 +509,14 @@ func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 }
 
 // ShortcutField 是录快捷键的框，和 Field 是一家。框架的框自己带边，底和圆角从主题里取，所以给它换一份。
+// 它自己定了至少 28 高，外面改不了。只给它一颗常规按钮的地方，居中，上下各露出去一点，那一行还是和别的行一样高。
 func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording func(bool), change func()) {
 	c := ui.Current()
 	ui.Themed(func() *ui.Theme {
 		t := *c.Theme()
 		t.Surface, t.Radius = theme.Well, theme.RadiusControl
 		return &t
-	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Shrink(0)).Children(func() {
+	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Height(theme.Pt(theme.HeightRegular)), s.Direction(s.Horizontal), s.Align(s.Center), s.Shrink(0)).Children(func() {
 		rec := ui.ShortcutRecorder(value)
 		rec.OnRecording(recording)
 		rec.OnChange(change)
@@ -649,8 +646,10 @@ func AddLine(label string, height, from float32, do func()) ui.Element {
 // Still 是组里点不动的一行。
 func Still(height float32, fn func()) ui.Element { return ui.Row().Style(line(height)).Children(fn) }
 
+// line 是一行的骨架。上下留的跟着字走，常规的控件放进去正好还是一行那么高。
 func line(height float32) s.Attr {
-	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
+	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(0, theme.MD), s.PaddingTop(theme.Pt(theme.RowInset)), s.PaddingBottom(theme.Pt(theme.RowInset)),
+		s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
 }
 
 // Two 是一行里上下两排字：上面一排正文，下面一排小字。

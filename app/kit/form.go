@@ -115,7 +115,12 @@ func Setting(title string, under func() string, right func()) {
 			})
 		})
 		ui.Row().Style(s.AlignSelf(s.Center), s.Shrink(0)).Children(right)
-	})
+	}).Style(s.MinHeight(func() float32 { // 底下多了那一句，就是两行字的行
+		if under() != "" {
+			return theme.RowTall * theme.Ratio()
+		}
+		return theme.Row * theme.Ratio()
+	}))
 }
 
 // SwitchRow 是右边放一个开关的 Setting。

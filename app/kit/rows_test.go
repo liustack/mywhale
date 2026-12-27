@@ -55,3 +55,48 @@ func TestRowsInAGroupStayStillUnderThePointer(t *testing.T) {
 		}
 	}
 }
+
+// 一行字的行都是 Row，两行字的都是 RowTall，右边有没有按钮、是哪一种都一样高，字放大缩小也一样。
+// 一组里有的行高出几点，看着就是歪的。
+func TestRowsAreTheSameHeightWhateverTheyHold(t *testing.T) {
+	do, menu := func() {}, func(*ui.Menu) {}
+	name := func() { ui.Text("一行").Style(theme.Body, theme.OneLine, s.Grow(1)) }
+	ends := map[string]func(){
+		"什么都没有":         do,
+		"Button":        func() { kit.Button("启用", kit.Plain, do) },
+		"MenuButton":    func() { kit.MenuButton("更多", kit.Plain, menu) },
+		"PopUp":         func() { kit.PopUp("改文件", func() string { return "只看不改" }, menu) },
+		"Toggle":        func() { kit.Toggle(ui.NewSignal(true), "开", do) },
+		"Segments":      func() { kit.Segments(ui.NewSignal(0), "类型", "做事", "提醒") },
+		"QuietIcon":     func() { kit.QuietIcon("plus", "添加", do) },
+		"Field":         func() { kit.Field(ui.NewSignal(""), "名字") },
+		"TimeOfDay":     func() { kit.TimeOfDay(ui.NewSignal(now)) },
+		"ShortcutField": func() { kit.ShortcutField(ui.NewSignal(ui.KeyShortcut{}), "快捷键", func(bool) {}, do) },
+	}
+	for _, size := range theme.TextSizes {
+		for end, fn := range ends {
+			rows := map[string]struct {
+				want float32
+				draw func()
+			}{
+				"Still":       {theme.Row, func() { kit.Still(theme.Row, func() { name(); fn() }) }},
+				"Entry":       {theme.Row, func() { kit.Entry(theme.Row, do, func() { name(); fn() }) }},
+				"Setting":     {theme.Row, func() { kit.Setting("一行", func() string { return "" }, fn) }},
+				"Setting，两行字": {theme.RowTall, func() { kit.Setting("一行", func() string { return "底下一句" }, fn) }},
+			}
+			for row, c := range rows {
+				tt := ui.NewTesterWith(func() {
+					theme.ApplyAt(ui.Current(), func() float32 { return size })
+					ui.Column().Style(s.Width(s.Fill)).Children(func() {
+						ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label("这一行").Children(c.draw)
+					})
+				}, 600, 200, ui.TesterOptions{})
+				a, _ := tt.AccessByRole(ui.RoleGroup, "这一行")
+				if want := c.want * size / theme.SizeBody; a.Bounds.H < want-0.5 || a.Bounds.H > want+0.5 {
+					t.Errorf("%s 里放 %s，%v 号字：高 %v，应当是 %v", row, end, size, a.Bounds.H, want)
+				}
+				tt.Close()
+			}
+		}
+	}
+}

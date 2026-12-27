@@ -96,14 +96,8 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 				})
 			})
 			if pick != nil {
-				ui.DynamicOn(some, func(some bool) {
-					if some {
-						kit.Rule(theme.Lead)
-						kit.AddLine(locales.FoldersAdd(), theme.RowTall, theme.Lead, choose)
-						return
-					}
-					kit.AddLine(locales.FoldersAdd(), theme.Row, theme.Lead, choose)
-				})
+				ui.Show(some, func() { kit.Rule(theme.Lead) })
+				kit.AddLine(locales.FoldersAdd(), theme.Row, theme.Lead, choose)
 			}
 		})
 		kit.Caption(func() string {
