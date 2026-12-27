@@ -329,7 +329,8 @@ func TestAnotherMainWhaleTakesANewSession(t *testing.T) {
 		starts := w.Dsh.Starts()
 		lacks(t, "the persona", starts[len(starts)-1].Presets[0].Persona, "main whale")
 		w.Say(id, "你管什么")
-		if s := sessions(w, id); s[0] == s[1] {
+		t.Log(w.Lines(id), sessions(w, id), lastTold(w, id))
+		if s := sessions(w, id); len(s) < 2 || s[0] == s[1] {
 			t.Error("the session is the one with the old persona")
 		}
 		if all := tidies(t, w, id); len(all) != 1 || all[0].Cause != "persona changed" || all[0].Outcome != "done" {
@@ -457,7 +458,8 @@ func TestAnOldSessionIsReplacedWhenAtRest(t *testing.T) {
 			t.Fatalf("rounds: %+v", all)
 		}
 		w.Say(id, "回来了")
-		if s := sessions(w, id); s[0] == s[1] {
+		t.Log(w.Lines(id), sessions(w, id), lastTold(w, id))
+		if s := sessions(w, id); len(s) < 2 || s[0] == s[1] {
 			t.Error("the session is the old one")
 		}
 	})
@@ -634,6 +636,34 @@ func TestWhatIsSavedAfterARoundIsNoPartOfIt(t *testing.T) {
 		w.Must(w.UndoTidy(ctx, id, tidies(t, w, id)[0].ID))
 		if ms := memories(t, w, id); len(ms) != 1 || ms[0].Content != "后来记的" {
 			t.Errorf("after undoing the round: %+v", ms)
+		}
+	})
+}
+
+// A card that lapsed with dsh is still on the screen, and can be approved. A new
+// session, which never saw it, has to know what is on it.
+func TestANewSessionKnowsTheCardThatLapsed(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		ran := 0
+		w.Dsh.Play(id, asker(&ran))
+		w.Say(id, "清理一下")
+		a := w.Waits()
+		w.Forget(sessions(w, id)[0])
+		w.Dsh.Crash()
+		w.Sleep(5 * time.Second)
+		w.Say(id, "刚才要我批的是什么")
+		const line = "- waiting for the user's approval, on a card that lapsed and that they can still approve: bash rm -r build. 清掉旧的产物\n"
+		contains(t, "what it is told", lastTold(w, id), "context was renewed", line)
+		w.Logged() // that the session could not be resumed
+
+		// Once it is approved, the whale is told of that, and it is not open.
+		w.Must(w.Approve(ctx, a.ID))
+		w.Settle()
+		w.Must(w.ClearHead(ctx, id))
+		w.Say(id, "还有什么没批")
+		if got := lastTold(w, id); strings.Contains(got, "a card that lapsed") {
+			t.Errorf("still listed after it was approved:\n%s", got)
 		}
 	})
 }

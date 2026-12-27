@@ -74,6 +74,9 @@ type Handoff struct {
 	AskedIn  int64         `json:"asked_in"`          // the message in the chat of From
 	GivenIn  int64         `json:"given_in"`          // the message in the chat of To
 	IsAnswer bool          `json:"is_answer,omitempty"`
+	// Forward is words of the user passed on as they are. To answers the user
+	// in its own chat, and only a failure comes back to From.
+	Forward bool `json:"forward,omitempty"`
 }
 
 // HandoffSide is one of the two whales, by the name it had at the time.
@@ -195,16 +198,25 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		return err
 	}
 	to, err := e.whales.Whale(ctx, a.WhaleID)
+	if errors.Is(err, whale.ErrWhaleNotFound) && a.Forward {
+		return refuse("%s", NotForwardedText(fmt.Sprintf("#%d", a.WhaleID), "there is no such whale: it may have been deleted"))
+	}
 	if errors.Is(err, whale.ErrWhaleNotFound) {
 		return refuse("There is no whale #%d. Take the number from whale_list.", a.WhaleID)
 	}
 	if err != nil {
 		return err
 	}
+	// A forward is spent with the user there, as they just said it.
 	if left, err := e.dayLeft(ctx); err != nil {
 		return err
-	} else if !left {
+	} else if !left && !a.Forward {
 		return refuse("The limit on what may be spent today with nobody watching is used up. Tell the user to ask whale #%d themselves.", to.ID)
+	}
+	if a.Forward {
+		if err := e.forwardable(ctx, at, c.WhaleID, a.Message); err != nil {
+			return err
+		}
 	}
 	origin, err := e.origin(ctx, at, a.MemoryID)
 	if err != nil {
@@ -212,7 +224,7 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 	}
 	h := handoffRow{
 		Handoff: Handoff{
-			From: HandoffSide{from.ID, from.Name}, To: HandoffSide{to.ID, to.Name}, TaskID: at.task, Status: HandoffOpen, Text: a.Message,
+			From: HandoffSide{from.ID, from.Name}, To: HandoffSide{to.ID, to.Name}, TaskID: at.task, Status: HandoffOpen, Text: a.Message, Forward: a.Forward,
 			Origin: Origin{MessageID: origin.MessageID, MemoryID: origin.MemoryID, HandoffID: origin.HandoffID},
 		},
 		parent: at.handoff, root: at.root, depth: 1, outside: at.outside,
@@ -221,7 +233,10 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 	if asker == nil {
 		return ErrClosed
 	}
-	return asker.call(ctx, func() error {
+	// A forward waits until the other one has it or not, so that the whale can
+	// tell the user which in the same reply. It does not wait for the answer.
+	took := make(chan noAnswer, 1)
+	err = asker.call(ctx, func() error {
 		if w := asker.work; w != nil && (!w.atWork() || w.ending != nil) {
 			return refuse("This task is being stopped. Do nothing more.")
 		}
@@ -237,20 +252,95 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		if asker.work != nil {
 			asker.work.asked[h.ID] = true
 		}
+		hand := func() {
+			if to := e.of(who{whale: h.To.ID}); to == nil || !to.post(func() { took <- to.takeRequest(h) }) {
+				took <- e.turnAway(h, noAnswer{HandoffNoWhale, ""})
+			}
+		}
+		if h.Forward {
+			hand() // its line comes once it is there
+			return nil
+		}
 		asker.inChat(func(main *conversation) {
 			main.showHandoff(h, h.Text)
-			if to := e.of(who{whale: h.To.ID}); to == nil || !to.post(func() { to.takeRequest(h) }) {
-				e.failHandoff(h.ID, noAnswer{HandoffNoWhale, ""})
-			}
+			hand()
 		})
 		return nil
 	})
+	if err != nil || !h.Forward {
+		return err
+	}
+	select {
+	case why := <-took:
+		if why != (noAnswer{}) {
+			h.fail(why)
+			return refuse("%s", NotForwardedText(h.To.Name, noAnswerText(h.Handoff)))
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// turnAway ends a request that cannot be taken, and gives why. The whale
+// that forwards hears of it from the tool, not once more after, and neither
+// chat has a line of it.
+func (e *Engine) turnAway(h handoffRow, why noAnswer) noAnswer {
+	e.closeHandoff(h.ID, func(x *Handoff) { x.fail(why) }, !h.Forward)
+	return why
+}
+
+// forwarded is a forward that is there: it is done, and the chat it was said
+// in gets its line, under the reply of the turn that forwarded it.
+func (e *Engine) forwarded(h handoffRow) {
+	done, ok := e.closeHandoff(h.ID, func(x *Handoff) { x.Status = HandoffDone }, false)
+	if main := e.of(who{whale: h.From.ID}); ok && main != nil {
+		main.post(func() {
+			if t := main.turn; t != nil {
+				t.forwards = append(t.forwards, done)
+				return
+			}
+			main.showHandoff(done, done.Text)
+		})
+	}
+}
+
+// refuses says why this whale takes no forward now, zero when it takes one.
+func (c *conversation) refuses() noAnswer {
+	if c.quiet {
+		return noAnswer{HandoffTurnedAway, ""}
+	}
+	for _, p := range []Problem{WhaleBroken, NoMemory, NoKit} {
+		if c.e.health.has(p, c.whale) {
+			return noAnswer{HandoffProblem, p}
+		}
+	}
+	return noAnswer{}
+}
+
+// forwardable refuses to forward what is not words the user said of late in
+// the chat, by the same rule as for a change of the goal.
+func (e *Engine) forwardable(ctx context.Context, at live, whaleID int64, words string) error {
+	switch {
+	case at.task != 0:
+		return refuse("This is a long task. Only in the chat can you forward what the user said.")
+	case at.handoff != 0:
+		return refuse("This comes from another whale and not from the user, so there is nothing of theirs to forward. Use whale_ask without forward.")
+	}
+	if ok, err := e.asked(ctx, whaleID, words); err != nil {
+		return err
+	} else if !ok {
+		return refuse("None of the last messages of the user has these words in it, so nothing was forwarded. Copy their words exactly.")
+	}
+	return nil
 }
 
 // checkHandoff refuses what would go round, and fills in the depth.
 func (e *Engine) checkHandoff(ctx context.Context, h *handoffRow) error {
 	if to, err := e.whales.Whale(ctx, h.To.ID); err != nil {
 		return err
+	} else if to.Hidden && h.Forward {
+		return refuse("%s", NotForwardedText(to.Name, "the user has archived that whale, and it takes nothing on until they speak to it"))
 	} else if to.Hidden {
 		return refuse("The user has wrapped up whale #%d, so it takes nothing on. It comes back when they speak to it. Do this yourself, or tell them.", to.ID)
 	}
@@ -284,7 +374,10 @@ func (e *Engine) checkHandoff(ctx context.Context, h *handoffRow) error {
 		return err
 	}
 	for _, o := range open {
-		if o.To.ID == h.To.ID && o.Text == h.Text {
+		if o.To.ID == h.To.ID && o.Text == h.Text && o.Forward == h.Forward {
+			if h.Forward {
+				return refuse("Whale #%d has this already, do not send it again.", h.To.ID)
+			}
 			return refuse("Whale #%d is at this already. Its reply will come to you, do not send it again.", h.To.ID)
 		}
 	}
@@ -345,18 +438,30 @@ func (e *Engine) showCards(h Handoff) {
 	}
 }
 
-// takeRequest is the chat of the one who is asked getting the request.
-func (c *conversation) takeRequest(h handoffRow) {
+// takeRequest is the chat of the one who is asked getting the request. It
+// gives why it is not taken, zero when it is. A forward is done from here on,
+// and how its turn goes is told in this chat alone.
+func (c *conversation) takeRequest(h handoffRow) noAnswer {
+	if why := c.refuses(); h.Forward && why != (noAnswer{}) {
+		return c.e.turnAway(h, why)
+	}
 	c.showHandoff(h, h.Text)
 	if c.quiet {
-		c.e.failHandoff(h.ID, noAnswer{HandoffTurnedAway, ""})
-		return
+		return c.e.turnAway(h, noAnswer{HandoffTurnedAway, ""})
+	}
+	text := HandoffText(h.From.Name, h.Text)
+	if h.Forward {
+		text = ForwardText(h.From.Name, h.Text)
 	}
 	c.outbox = append(c.outbox, outgoing{
-		request: fmt.Sprintf("handoff-%d", h.ID), text: HandoffText(h.From.Name, h.Text), alone: true, unwatched: true,
+		request: fmt.Sprintf("handoff-%d", h.ID), text: text, alone: true, unwatched: !h.Forward,
 		cause: cause{message: h.Origin.MessageID, handoff: h.ID, root: h.root, outside: h.outside},
 	})
 	c.next()
+	if h.Forward {
+		c.e.forwarded(h)
+	}
+	return noAnswer{}
 }
 
 // served is for the end of a turn that was about a request.
@@ -433,27 +538,38 @@ func (e *Engine) failHandoff(id int64, why noAnswer) {
 }
 
 // endHandoff ends a request that is open, shows that in both chats, and gives
-// the one who asked its answer.
-func (e *Engine) endHandoff(id int64, end func(h *Handoff)) {
+// the one who asked its answer. Of a forward it gets only a failure.
+func (e *Engine) endHandoff(id int64, end func(h *Handoff)) { e.closeHandoff(id, end, true) }
+
+// closeHandoff is endHandoff, with the one who asked told of it or not. It
+// gives the request as it ended, and false when it had ended before.
+func (e *Engine) closeHandoff(id int64, end func(h *Handoff), tell bool) (handoffRow, bool) {
 	h, ended, err := e.store.changeHandoff(e.ctx, id, end)
 	if err != nil {
 		e.log(fmt.Errorf("engine: handoff %d: %w", id, err))
-		return
+		return h, false
 	}
 	if !ended {
-		return
+		return h, false
 	}
 	e.showCards(h.Handoff)
+	if !tell {
+		return h, true
+	}
 	if main := e.of(who{whale: h.From.ID}); main != nil {
 		main.post(func() { main.takeAnswer(h) })
 	}
+	return h, true
 }
 
 // takeAnswer is the chat of the one who asked getting the answer. A long task
-// that asked goes on with it.
+// that asked goes on with it. A forward has its one line already, which shows
+// that it failed.
 func (c *conversation) takeAnswer(h handoffRow) {
 	h.IsAnswer = true
-	c.showHandoff(h, answerBody(h.Handoff))
+	if !h.Forward {
+		c.showHandoff(h, answerBody(h.Handoff))
+	}
 	text := AnswerText(h.Handoff)
 	if h.TaskID != 0 {
 		if w := c.e.worker(h.TaskID); w != nil && w.post(func() { w.answered(h, text) }) {
@@ -537,7 +653,9 @@ func (e *Engine) reconcileHandoffs(ctx context.Context) error {
 		e.showCards(h.Handoff)
 		main := e.byWhale[h.From.ID]
 		h.IsAnswer = true
-		main.showHandoff(h, answerBody(h.Handoff))
+		if !h.Forward {
+			main.showHandoff(h, answerBody(h.Handoff))
+		}
 		if err := e.store.addNews(ctx, h.From.ID, AnswerText(h.Handoff), h.outside); err != nil {
 			return err
 		}

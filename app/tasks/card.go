@@ -134,7 +134,7 @@ func halting(task func() Task, h Hands) {
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
 	ui.For(left, func(l string) string { return l }, func(l string) {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconBar, theme.Secondary) }, func() {
+			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconRow, theme.Secondary) }, func() {
 				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
 			}).Style(kit.Inside)
 		})
@@ -294,7 +294,7 @@ func proof(e Evidence) {
 	if icon == "" {
 		icon = "doc.text"
 	}
-	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconBar, theme.Secondary) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		kit.Two(func() {
 			st := theme.Body
 			if e.Kind == "command" {

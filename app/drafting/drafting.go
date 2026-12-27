@@ -226,7 +226,7 @@ func method(body string, still func()) {
 			return s.MaxHeight(theme.Pt(theme.FoldHeight))
 		})).Children(func() {
 			markdown.View(body, &markdown.Options{PreserveLineBreaks: true, Theme: theme.Markdown()}).Style(s.Width(s.Fill))
-			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Inset }) })
+			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Inset }, 0) })
 		})
 		ui.Show(func() bool { return !more.Get() }, func() {
 			kit.Button(locales.DraftShowAll(), kit.Quiet, func() { still(); more.Set(true) }).Style(s.AlignSelf(s.Start))

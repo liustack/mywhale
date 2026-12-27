@@ -14,11 +14,6 @@ import (
 // 写成说明文字的灰，看着就像点不动。
 func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 	world := func() *fake.World { return fake.New(func() time.Time { return noon }, 0) }
-	hand := func(whale int64, row string) *desk {
-		d := calm(t, setup{w: theme.WindowWidth, h: 1600}, whale)
-		d.tap(t, row)
-		return d
-	}
 	bare, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
 	if err := bare.world.Services().Whales.SetDuty(id, ""); err != nil {
 		t.Fatal(err)
@@ -26,7 +21,7 @@ func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 	bare.Advance(time.Second)
 	none := world()
 	none.Bare()
-	flush := theme.MD + theme.IconBar.Size + theme.SM
+	flush := theme.MD + theme.IconRow.Size + theme.SM
 	for _, c := range []struct {
 		d    *desk
 		name string
@@ -35,8 +30,6 @@ func TestAddLinesLookLikeSomethingToPress(t *testing.T) {
 	}{
 		{bare, "新建自动化…", theme.Row, flush},
 		{bare, "写上它的目标…", theme.Row, flush},
-		{hand(fake.Main, "技能"), "新建技能…", theme.RowTall, flush},
-		{hand(fake.Accounts, "连接器"), "新建连接器…", theme.RowTall, flush},
 		{&prefs(t, prefsSetup{still: true, pane: app.PaneFolders}).desk, "添加文件夹…", theme.RowTall, theme.Lead},
 		{&connectorsIn(t, prefsSetup{still: true, world: none}).desk, "新建连接器…", theme.TrayRow, theme.SidebarLead - theme.SidebarInset + theme.LeadBox + theme.SM},
 	} {

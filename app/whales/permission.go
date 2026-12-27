@@ -36,7 +36,7 @@ func (p Permission) Words() (name, detail string) {
 // PermissionRow 是右栏里挑它能改哪里的那一行：行尾写着这会儿是哪一档，每一档能做什么写在菜单里。
 func (r *Roster) PermissionRow(id int64) {
 	now := func() Permission { return r.Find(id).Permission }
-	kit.Entry(theme.Row, func() { kit.Icon("folder", theme.IconBar, theme.Secondary) }, func() {
+	kit.Entry(theme.Row, func() { kit.Icon("folder", theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(locales.PermissionTitle).Style(theme.Body, theme.OneLine, s.Shrink(0))
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Justify(s.End)).Children(func() {
 			kit.PopUp(locales.PermissionTitle(), func() string { name, _ := now().Words(); return name }, func(m *ui.Menu) {

@@ -377,6 +377,9 @@ func Line(m engine.Message) string {
 	case m.Handoff != nil:
 		h := m.Handoff
 		s := fmt.Sprintf("handoff %s: ", h.Status)
+		if h.Forward {
+			s = fmt.Sprintf("forward %s: ", h.Status)
+		}
 		switch {
 		case !h.IsAnswer:
 			return s + h.Text

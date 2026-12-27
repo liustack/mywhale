@@ -61,7 +61,7 @@ func TestIconSheet(t *testing.T) {
 						for _, row := range []struct {
 							grade theme.Icon
 							ink   s.Color
-						}{{theme.IconHero, theme.Secondary}, {theme.IconBar, theme.Label}, {theme.IconBar, theme.Waiting}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
+						}{{theme.IconHero, theme.Secondary}, {theme.IconRow, theme.Label}, {theme.IconRow, theme.Waiting}, {theme.IconNote, theme.Secondary}, {theme.IconNote, theme.Accent}} {
 							ui.Row().Style(s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 								for _, n := range g.names {
 									ui.Box().Style(s.Width(theme.Composer), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(n, row.grade, row.ink) })

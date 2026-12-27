@@ -605,8 +605,26 @@ func HandoffText(from, text string) string {
 	return noteOpen + "\nThis is not from the user. Whale " + oneLine(from) + ", who also works for them, asks you the following. Do it as far as it is your job, within what the user allows you. What you say at the end of this turn goes back to it as your reply, so put the whole answer there: it sees nothing else of your work. If you cannot do it, say so and why.\n" + quoted(text) + "\n" + noteClose
 }
 
-// AnswerText is what came of a request, for the one who asked.
+// ForwardText is words of the user that another whale passed on, as the one
+// they belong to gets them.
+func ForwardText(from, text string) string {
+	return noteOpen + "\nThe user said this in the chat with whale " + oneLine(from) + ", who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: what you say goes to them in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
+}
+
+// notForwardedHow is what a whale does when a forward came to nothing.
+const notForwardedHow = "Tell the user in your own plain words that you could not forward it and why, and ask whether to go on with it here instead. If it needs what only that whale has, such as a folder of its own or its memories, say what is missing."
+
+// NotForwardedText is why a forward was not taken, as the tool gives it.
+func NotForwardedText(to, why string) string {
+	return fmt.Sprintf("Nothing was forwarded to whale %s, as %s. %s", oneLine(to), why, notForwardedHow)
+}
+
+// AnswerText is what came of a request, for the one who asked. Of a forward
+// that is only a failure.
 func AnswerText(h Handoff) string {
+	if h.Forward {
+		return fmt.Sprintf("What the user said, which you forwarded to whale %s, got no answer there:\n%s\nWhy, as the app puts it: %s. %s", oneLine(h.To.Name), quoted(h.Text), noAnswerText(h), notForwardedHow)
+	}
 	if h.Status == HandoffFailed {
 		return fmt.Sprintf("Whale %s gave no answer to what you asked it:\n%s\nWhy, as the app puts it: %s.", oneLine(h.To.Name), quoted(h.Text), noAnswerText(h))
 	}

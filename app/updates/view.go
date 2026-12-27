@@ -204,7 +204,7 @@ func (d *Desk) Pill(roomy func() bool) {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 				switch k {
 				case ready:
-					kit.Icon("arrow.down.circle.fill", theme.IconTool, theme.Label)
+					kit.Icon("arrow.down.circle.fill", theme.IconBar, theme.Label)
 				case fetching:
 					kit.Ring(func() float64 { return share(d.status.Get()) })
 				default:

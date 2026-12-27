@@ -54,14 +54,17 @@ func (v *Library) View() {
 type SkillsWindow struct {
 	*Library
 	cupboard *skills.Cupboard
+	// Card 去主窗口里一份写好的草稿的卡片，真窗口里才接上。
+	Card func(skills.Draft)
 }
 
 // NewSkillsWindow 做一个。pick 打开系统的选文件窗口，不是在真窗口里就是 nil。
 func NewSkillsWindow(sv Services, text *ui.Signal[float32], pick func() []string) *SkillsWindow {
 	v := newLibrary(sv, text, locales.SettingsSkills)
-	b := skills.NewCupboard(sv.Skills, v.here, sv.Now, pick)
-	v.body = b.View
-	return &SkillsWindow{v, b}
+	k := &SkillsWindow{Library: v}
+	k.cupboard = skills.NewCupboard(sv.Skills, v.here, sv.Now, pick, func(d skills.Draft) { k.Card(d) })
+	v.body = k.cupboard.View
+	return k
 }
 
 // Show 停在一个技能上，或者弹出表单新写一个，窗口开没开都能叫。

@@ -128,10 +128,10 @@ func newWork(e *Engine, k task.Task) *conversation {
 		c.work.folder = k.WorkDir
 	}
 	c.work.copy, c.work.branch = k.Copy, k.Branch
+	c.work.run = k.Run()
 	if k.Round == 0 {
-		// A round after the first is more that the whale asked for, and neither
-		// the run nor the request it began with.
-		c.work.run, c.work.handoff = k.Origin.RoutineRunID, k.Origin.HandoffID
+		// Nor does a later round answer the request the task began with.
+		c.work.handoff = k.Origin.HandoffID
 	}
 	return c
 }

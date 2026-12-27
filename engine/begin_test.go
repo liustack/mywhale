@@ -200,3 +200,29 @@ func TestALongPasteMakesAShortName(t *testing.T) {
 		}
 	})
 }
+
+// A whale begun with a folder has it from the start. There is never one without,
+// waiting for a second step that may not come.
+func TestAWhaleBeginsWithItsFolders(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		dir := real(t)
+		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "整理发票", Folders: []string{dir}})
+		w.Must(err)
+		w.Sleep(3 * time.Second)
+		if got := whaleNow(w, made.ID); !slices.Equal(made.Folders, []string{dir}) || !slices.Equal(got.Folders, []string{dir}) {
+			t.Errorf("made with %v, has %v, want %s", made.Folders, got.Folders, dir)
+		}
+
+		gone := filepath.Join(dir, "gone")
+		if made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k2", Text: "看看", Folders: []string{gone}}); !errors.Is(err, engine.ErrFolder) || made.ID != 0 {
+			t.Errorf("a folder that is not there: whale %d, %v", made.ID, err)
+		}
+		if made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k3", Text: "看看", Folders: []string{w.Dir}}); !errors.Is(err, engine.ErrOwnFolder) || made.ID != 0 {
+			t.Errorf("a folder of the application: whale %d, %v", made.ID, err)
+		}
+		if all, err := w.Whales(ctx, true); err != nil || len(all) != 2 {
+			t.Errorf("there are %d whales, %v", len(all), err)
+		}
+	})
+}

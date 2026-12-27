@@ -261,7 +261,7 @@ func playbar(p Player, h Here, ink, soft s.Color) {
 				}
 				on.Set(p.Playing())
 			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover))).
-				Children(func() { kit.Icon(icon, theme.IconBar, ink) })
+				Children(func() { kit.Icon(icon, theme.IconRow, ink) })
 		})
 		ui.Text(func() string { return kit.Clip(time.Duration(pos.Get() * float64(time.Second))) }).Style(theme.Note, theme.Figures, s.TextColor(soft))
 		ui.DynamicOn(length.Get, func(n time.Duration) {

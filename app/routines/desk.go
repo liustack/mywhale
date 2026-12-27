@@ -358,7 +358,7 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(folder.Get, func(now string) {
 			if now != "" {
-				kit.Icon("folder", theme.IconBar, theme.Secondary)
+				kit.Icon("folder", theme.IconRow, theme.Secondary)
 				ui.Text(filepath.Base(now)).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle().Tooltip(now)
 			}
 		})

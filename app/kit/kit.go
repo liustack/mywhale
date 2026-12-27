@@ -123,15 +123,9 @@ func IconButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, do)
 }
 
-// ToolButton 是工具栏上的图标按钮，比别处的大一号。
+// ToolButton 是工具栏上的图标按钮，推进来那一页的头上也是。一样大的框，一样大的符号（IconBar）。
 func ToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconTool, do)
-}
-
-// FullToolButton 是放笔画撑满的符号（栏、加号）的 ToolButton，小一档，
-// 和放带框符号的 ToolButton 看着一样大。
-func FullToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconFull, do)
+	return iconButton(symbol, label, theme.Tool, theme.IconBar, do)
 }
 
 // IconMenu 是点开一张菜单的 IconButton。
@@ -195,12 +189,13 @@ func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 }
 
 // Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
+// 淡出的那一截让开右边的滚动条。全实的那一段底下没有轨道：滚动的那一层用 ScrollbarInsets 让到它外面。
 func Edge(solid func() float32, bottom bool) ui.Element {
-	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas })
+	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas }, theme.ScrollerLane)
 }
 
-// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。
-func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element {
+// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。lane 是淡出要让开的右边那一道，底下没有滚动条就是 0。
+func EdgeOn(solid func() float32, bottom bool, paper func() s.Color, lane float32) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))
 	if bottom {
 		e.Style(s.Bottom(0))
@@ -209,7 +204,7 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element 
 	}
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		full := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
-		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W, H: r.H - full.H}
+		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W - lane, H: r.H - full.H}
 		ground := ui.Untrack(paper)
 		from, to := ground, ground.Alpha(0)
 		if bottom {
@@ -643,7 +638,7 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 // 前面一个加号，字是正文的颜色，看得出能点。height 和同组别的行一样高。from 是同组的字从哪起，
 // 和 Rule 一样：theme.Lead 是行首有图标的，加号排在图标那一列。theme.MD 是没有图标的，加号贴着字的左边。
 func AddLine(label string, height, from float32, do func()) ui.Element {
-	plus := func() { Icon("plus", theme.IconBar, theme.Secondary) }
+	plus := func() { Icon("plus", theme.IconRow, theme.Secondary) }
 	word := func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)) }
 	if from == theme.Lead {
 		return EntryButton(height, label, do, plus, word)

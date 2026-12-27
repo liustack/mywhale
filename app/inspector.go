@@ -30,7 +30,7 @@ func (w *Window) inspector() {
 		fs := kit.Follow(w.sv.Artifacts.Watch, func() []artifacts.File { return w.sv.Artifacts.Files(id) })
 		able, tools := w.skillsOf(id), w.toolsOf(id)
 		at := ui.NewScrollState()
-		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(locales.InspectorAbout()).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
+		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(locales.InspectorAbout()).ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0)).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)

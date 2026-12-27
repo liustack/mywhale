@@ -189,8 +189,8 @@ func TestSavingASkill(t *testing.T) {
 	}
 	k := got[slices.IndexFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" })]
 	for _, u := range lib.Uses(k.ID) {
-		if k.Everyone || (u.State != skills.Off) != (u.Whale == fake.Main) {
-			t.Errorf("鲸鱼写的技能应当只有它自己有，%d 那里是 %+v", u.Whale, u)
+		if !k.Everyone || u.State == skills.Off {
+			t.Errorf("收下的技能应当和手写的一样所有鲸鱼都有，%d 那里是 %+v", u.Whale, u)
 		}
 	}
 }

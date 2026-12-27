@@ -280,7 +280,7 @@ func Latest(t *Thread) {
 			ui.Show(func() bool { return t.News.Get() > 0 }, func() {
 				ui.Text(func() string { return locales.ChatNew(t.News.Get()) }).Style(theme.Body, theme.Figures)
 			})
-			kit.Icon("arrow.down", theme.IconBar, theme.Label)
+			kit.Icon("arrow.down", theme.IconRow, theme.Label)
 		})
 	})
 }

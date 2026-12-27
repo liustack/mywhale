@@ -30,7 +30,7 @@ func (b Beat) Heed() { b.n.Get() }
 // Leaf 是一页的内容：能滚的一列组。at 记着滚到哪，从里面退回来还在原处。
 func Leaf(at *ui.ScrollState, label string, fn func()) {
 	ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, theme.LG }).Label(label).
-		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Padding(theme.BarHeight+theme.XS, theme.LG, theme.LG, theme.LG)).Children(fn)
+		ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0)).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Padding(theme.BarHeight+theme.XS, theme.LG, theme.LG, theme.LG)).Children(fn)
 	Edge(func() float32 { return theme.BarHeight }, false).Style(ui.LiveOpacity(func() float32 { return min(max(at.Y()/theme.EdgeFade, 0), 1) }))
 }
 
@@ -127,7 +127,7 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-			Icon(icon, theme.IconBar, theme.Label)
+			Icon(icon, theme.IconRow, theme.Label)
 		})
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
 			if detail != "" {

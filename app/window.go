@@ -318,17 +318,18 @@ func (w *Window) show(whale, entry int64) {
 	}
 }
 
-// showHit 去搜到的那一条。它在一个任务的经过里的，主对话停在任务那一行，再推进来任务那一页停在这一条。
-func (w *Window) showHit(h chat.Hit) {
+// showHit 去搜到的那一条里写着 words 的地方。它在一个任务的经过里的，主对话停在任务那一行，再推进来任务那一页停在那里。
+func (w *Window) showHit(h chat.Hit, words string) {
 	if h.Task == 0 {
-		w.show(h.Whale, h.Entry)
+		w.show(h.Whale, 0)
+		w.c.Post(func() { w.threadOf(h.Whale).RevealWords(h.Entry, words) })
 		return
 	}
 	w.show(h.Whale, h.Card)
 	w.openWork(h.Task)
 	w.c.Post(func() { // 等那一页画出来
 		if t := w.work.talk; t != nil {
-			t.Reveal(h.Entry)
+			t.RevealWords(h.Entry, words)
 		}
 	})
 }
@@ -939,7 +940,7 @@ func (w *Window) folder(left *panel) {
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
-		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
+		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }
@@ -1012,7 +1013,7 @@ func (w *Window) capsule(most func() float32) {
 			case at.inbox:
 				shape().Children(func() {
 					inside(func() {
-						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconBar, theme.Label) })
+						ui.Box().Style(s.Size(theme.FaceSmall), s.Align(s.Center), s.Justify(s.Center)).Children(func() { kit.Icon(kit.Inbox, theme.IconRow, theme.Label) })
 						ui.Text(locales.SidebarInbox).Style(theme.Headline, theme.OneLine).Role(ui.RoleHeading)
 					})
 				})

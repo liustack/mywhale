@@ -37,6 +37,9 @@ type turn struct {
 	retry    Retry
 	drafts   []int64  // of skills, which it was asked to write
 	gates    []string // calls to connectors that were asked about, see closeGates
+	// forwards got where they were to go in this turn. Their lines come after
+	// the reply, which says why.
+	forwards []handoffRow
 }
 
 func (t *turn) hears(text string) {
@@ -405,6 +408,9 @@ func toolLine(d toolData) json.RawMessage {
 // closeTurn ends every line of the turn that is still open.
 func (c *conversation) closeTurn(t *turn, state whale.State) {
 	c.endReply(t, state)
+	for _, h := range t.forwards {
+		c.showHandoff(h, h.Text)
+	}
 	for _, k := range t.order {
 		if !k.done {
 			c.endTool(k, ToolEnded{}, whale.StateStopped)
@@ -700,7 +706,7 @@ func (e *Engine) guessLost(ctx context.Context, m whale.Message, alone map[int64
 		// The card may be that of a run, so it is the task that knows its card.
 		var k task.Task
 		if k, err = e.tasks.OnCard(ctx, m.CardID); err == nil {
-			n.TaskID, n.RunID = k.ID, k.Origin.RoutineRunID
+			n.TaskID, n.RunID = k.ID, k.Run()
 			in, _, err = e.whales.TaskSegment(ctx, k.ID)
 		}
 	}

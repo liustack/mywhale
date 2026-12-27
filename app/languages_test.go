@@ -95,7 +95,10 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"connector-new-program": in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) {
 			d.do(t, locales.ConnectorsNew(), locales.ConnectorFormLocal(), locales.ConnectorFormSecretAdd())
 		}),
-		"browser":          in(connectorsIn, 1400, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.ToolsEach()) }),
+		"browser": in(connectorsIn, 1400, true, nil, func(t *testing.T, d *drawer) {
+			d.more(t)
+			d.do(t, locales.ToolsEach())
+		}),
 		"browser-nochrome": in(connectorsIn, 900, true, (*fake.World).LoseChrome),
 		"computer":         in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
 		"computer-old":     in(connectorsIn, 900, true, (*fake.World).AgeSystem, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),

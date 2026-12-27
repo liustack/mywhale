@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
+	"github.com/liustack/mywhale/theme"
 )
 
 // page 是一次取多少条旧消息，near 是离最早一条还有几行时去取。
@@ -38,14 +39,31 @@ type line struct {
 	heard int       // 正文念到哪了，读屏用
 	names []mention // 正文里点到的文件，read 是看的哪一版
 	read  string
+	// sought 是搜到这一条用的词，mark 标出它们。seeking 是还没滚到标出的地方。
+	sought  *ui.Signal[string]
+	seeking *ui.Signal[bool]
+	mark    *ui.TextHighlight
 }
 
 func newLine(e Entry, prev *line) *line {
-	return &line{
+	l := &line{
+		sought: ui.NewSignal(""), seeking: ui.NewSignal(false),
 		id: e.ID, kind: e.Kind, entry: ui.NewSignalFunc(e, nil), rev: ui.NewSignal(0),
 		text: ui.NewSignal(e.Text), done: ui.NewSignal(!e.Writing),
 		open: ui.NewSignal(false), named: whales.NewAmending(), prev: ui.NewSignal(prev), heard: len(e.Text),
 	}
+	l.mark = &ui.TextHighlight{
+		Color: theme.Found, CurrentColor: theme.Found,
+		Terms: func() []string { return strings.Fields(l.sought.Get()) },
+		// 第一处是当前的那一处，画面跟过去。到过一次就不再拽着。
+		Current: func() int {
+			if l.seeking.Get() {
+				return 0
+			}
+			return -1
+		},
+	}
+	return l
 }
 
 func (l *line) set(e Entry) {
@@ -86,7 +104,9 @@ type Thread struct {
 	nudge float32
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
-	pasted   int
+	// seek 是最近一次搜过来停的那一条。
+	seek   *line
+	pasted int
 	// found 是话里点到的文件里查实了的，md 是照它排的。
 	found *ui.Signal[map[mention]string]
 	md    *markdown.Options
@@ -369,6 +389,21 @@ func (t *Thread) leading() *line {
 func (t *Thread) led(l *line) bool {
 	at := t.leading()
 	return at != nil && at == l.prev.Get()
+}
+
+// Seek 同 Reveal，再滚到那一条里写着 words 的地方并标出来。一条话可能比一屏还高。
+// 上次搜过来标的字这时抹掉。
+func (t *Thread) RevealWords(entry int64, words string) bool {
+	if !t.Reveal(entry) {
+		return false
+	}
+	if t.seek != nil {
+		t.seek.sought.Set("")
+	}
+	t.seek = t.byID[entry]
+	t.seek.sought.Set(words)
+	t.seek.seeking.Set(true)
+	return true
 }
 
 // fetch 往前取，直到有这一条。

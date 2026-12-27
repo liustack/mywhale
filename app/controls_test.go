@@ -56,7 +56,6 @@ func controls() []control {
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
 		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("info.circle", "右栏", do) })},
-		{name: "FullToolButton", draw: button(func() ui.Element { return kit.FullToolButton("sidebar.left", "左栏", do) })},
 		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
@@ -86,7 +85,7 @@ func controls() []control {
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
 		{name: "EntryButton", draw: button(func() ui.Element {
-			return kit.EntryButton(theme.Row, "一行", do, func() { kit.Icon(kit.Task, theme.IconBar, theme.Secondary) }, words("卡片里的一行"))
+			return kit.EntryButton(theme.Row, "一行", do, func() { kit.Icon(kit.Task, theme.IconRow, theme.Secondary) }, words("卡片里的一行"))
 		})},
 		{name: "EntryCheck", picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
 			return kit.EntryCheck(theme.Row, "勾一行", on, do, words("能勾的一行"))
@@ -117,7 +116,7 @@ func controls() []control {
 		{name: "Refused", inert: true, draw: button(func() ui.Element { return kit.Refused(ui.NewSignal("要填一个大于 0 的数")) })},
 		{name: "Busy", inert: true, draw: button(func() ui.Element { return kit.Busy(theme.Spinner) })},
 		{name: "Marked", inert: true, draw: still(func() { kit.Marked(func() kit.Mark { return kit.Mark{Text: "正在试", Busy: true} }) })},
-		{name: "Tick", inert: true, draw: button(func() ui.Element { return kit.Tick(theme.IconBar, theme.Secondary, false) })},
+		{name: "Tick", inert: true, draw: button(func() ui.Element { return kit.Tick(theme.IconRow, theme.Secondary, false) })},
 		{name: "Meter", inert: true, draw: button(func() ui.Element { return kit.Meter(func() float64 { return 0.6 }) })},
 		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
@@ -134,7 +133,7 @@ func controls() []control {
 		{name: "Tile", high: 2 * cellH, draw: button(func() ui.Element {
 			return kit.Tile(func() {
 				ui.Row().Style(s.Padding(theme.SM, 0, 0, 0), s.Justify(s.Center)).Children(func() { kit.PlayMark(theme.LookRow) })
-				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconBar, theme.Secondary) }, words("一段视频"))
+				kit.Entry(theme.Row, func() { kit.Icon("film", theme.IconRow, theme.Secondary) }, words("一段视频"))
 			}).Label("一段视频").Style(s.Width(s.Fill))
 		})},
 		{name: "Panel", inert: true, draw: button(func() ui.Element { return kit.Panel(func() { kit.Still(theme.Row, words("一组")) }) })},

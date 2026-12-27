@@ -471,6 +471,10 @@ func (d *desk) openSkills(at skills.At) {
 		k.in = app.NewSkillsWindow(d.sv, d.model.Text, func() []string {
 			return pick(mygo.OpenDialogOptions{Parent: k.win, ButtonLabel: locales.PickAdd()})
 		})
+		k.in.Card = func(dr skills.Draft) { // 写好的草稿去主窗口里那张卡片上收下
+			d.summon()
+			d.win.Update(func() { d.model.ShowDraft(dr) })
+		}
 	}
 	k.open("skills", k.in.Library, func() { k.in.Show(at) })
 }
