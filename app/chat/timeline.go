@@ -48,6 +48,9 @@ type Stage struct {
 	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Offer 画鲸鱼建议设成自动化的那张卡片，fresh 是你刚定的。
 	Offer func(o routines.Offer, fresh bool)
+	// Due 报告一件要你定的事是不是还在等，Settle 带你去定它。对话里「你不在时」那一行用。
+	Due    func(ask int64) bool
+	Settle func(ask int64)
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -60,7 +63,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Offer: v.Offer,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Offer: v.Offer, Due: v.Due, Settle: v.Settle,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -165,7 +168,7 @@ func (v *Stage) row(t *Thread, l *line) {
 			prev := l.prev.Get()
 			gap := theme.LG
 			switch {
-			case prev == nil || apart(prev, l):
+			case prev == nil || !v.leftAt(t, l) && apart(prev, l):
 				gap = 0
 			case prev.kind == Whale && carded(l.kind):
 				gap = theme.SM
@@ -174,6 +177,7 @@ func (v *Stage) row(t *Thread, l *line) {
 			}
 			return s.PaddingTop(gap)
 		})).Children(func() {
+			ui.Show(func() bool { return v.leftAt(t, l) }, func() { v.whileAway(t, l) })
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
 			v.entry(t, l)
 		}).HighlightText(l.mark)

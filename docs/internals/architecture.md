@@ -458,6 +458,15 @@ stateDiagram-v2
 
 **不让电脑睡着。** 有任务在做（等用户的不算）或一小时内有自动化要跑时，挡住闲置睡眠，只在插电时挡（每分钟看一次电源）。合盖和用户点睡眠照样睡。用系统的 `beginActivity`，不起 `caffeinate`，进程没了系统自动收回。
 
+## 你不在时
+
+`Engine.Seen`（`engine/away.go`）说用户在一条对话里，或者刚离开，到这一刻为止的都看过了。它同时给出从他上次在这里到现在出了哪些事（`Away`），全是从对话记录、`task` 和 `approval` 数出来的，不问模型。
+
+- 从哪里算起：看过的标记，和用户自己最后说的那句，取晚的那个。支线经过里的审批也算，所以标记记到支线经过里的最后一条。正在写的回复不算看过，人走了它才写完，照样是没看。
+- 分四种：有了结果的支线，跑完的自动化（到点的提醒也算），没做成的，来要你定而且还没定的。同一条支线只按最后一次怎么了结算一次。你自己叫停的、关应用打断的不算。推迟了的不算等你定。
+- 头一件出了不到 10 分钟就不说：只是去别的对话看了一眼，不叫不在。
+- 窗口在来到一条对话、切走、退到后面、回到最前时各说一次 `Seen`，只有来到和回到最前那两次要答案。引擎还没起来就攒着，起来再问。
+
 ## 花费
 
 每步模型调用记一笔，压缩和整理也算。
@@ -742,6 +751,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
+| 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

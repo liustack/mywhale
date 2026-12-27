@@ -594,30 +594,6 @@ func (c *conversation) dismiss() {
 	e.keeper.leave(c.who())
 }
 
-// MarkRead says that the user has seen a conversation up to a message.
-func (e *Engine) MarkRead(ctx context.Context, whaleID, messageID int64) error {
-	c, err := e.conversation(whaleID)
-	if err != nil {
-		return err
-	}
-	return c.call(ctx, func() error {
-		if err := e.whales.MarkRead(e.ctx, whaleID, messageID); err != nil {
-			return err
-		}
-		// Something may have come after what was seen.
-		after, err := e.whales.After(e.ctx, whaleID, 0, messageID, 50)
-		if err != nil {
-			return err
-		}
-		c.unseen = slices.ContainsFunc(after, func(m whale.Message) bool {
-			return m.Kind != whale.KindSystem && m.Kind != whale.KindTool && m.Kind != whale.KindUser
-		})
-		c.publish()
-		e.events.emit(Event{Kind: WhalesChanged})
-		return nil
-	})
-}
-
 // SaveDraft keeps what the user typed and has not sent. Empty forgets it.
 func (e *Engine) SaveDraft(ctx context.Context, whaleID int64, text string) error {
 	return e.whales.SaveDraft(ctx, whaleID, text)

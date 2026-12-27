@@ -105,6 +105,9 @@ type Thread struct {
 	nudge float32
 	// amending 是正在改的那一句，0 是没在改。
 	amending int64
+	// missed 是你不在时出了哪些事，画成一行，离开这条对话就没了。aimed 是这趟来已经有要停的地方。
+	missed *ui.Signal[whales.Missed]
+	aimed  bool
 	// seek 是最近一次搜过来停的那一条。
 	seek   *line
 	pasted int
@@ -120,7 +123,7 @@ func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, st
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
 		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil),
-		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(),
+		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), missed: ui.NewSignalFunc(whales.Missed{}, nil),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
 	t.Pace, t.lines = ui.NewSignal(pace), ui.NewSignalFunc(t.fill(now), nil)
@@ -334,8 +337,31 @@ func (t *Thread) Amend() bool {
 	return false
 }
 
+// Miss 说你不在时出了哪些事，对话停到你离开的那一处。已经有要停的地方就不动。
+func (t *Thread) Miss(m whales.Missed) {
+	for !t.whole && len(t.lines.Peek()) > 0 && t.lines.Peek()[0].id > m.After {
+		t.older()
+	}
+	t.missed.Set(m)
+	i := slices.IndexFunc(t.lines.Peek(), func(l *line) bool { return l.id > m.After })
+	switch {
+	case i < 0 || t.aimed:
+	case t.list == nil: // 还没画出来，画的时候停到那里
+		t.at = Spot{Entry: t.lines.Peek()[i].id}
+	default:
+		t.list.ScrollTo(i, s.Start)
+	}
+}
+
+// Leave 说你离开了这条对话，那一行看过了就没了。
+func (t *Thread) Leave() {
+	t.missed.Set(whales.Missed{})
+	t.aimed = false
+}
+
 // Reveal 滚到某一条，没取到就往前取。
 func (t *Thread) Reveal(entry int64) bool {
+	t.aimed = true
 	if !t.fetch(entry) || t.list == nil {
 		return false
 	}
@@ -345,6 +371,7 @@ func (t *Thread) Reveal(entry int64) bool {
 
 // Land 停到等你定的头一件上，没取到就往前取。返回有没有这样一件。
 func (t *Thread) Land() bool {
+	t.aimed = true
 	for {
 		i := slices.IndexFunc(t.lines.Peek(), func(l *line) bool { return waits(l.entry.Peek()) })
 		if i >= 0 && t.list != nil {
@@ -445,6 +472,7 @@ func (t *Thread) InSight(request int64) bool {
 
 // Ask 滚到一张审批那里。
 func (t *Thread) Ask(request int64) {
+	t.aimed = true
 	if i := t.asked(request); i >= 0 && t.list != nil {
 		t.list.ScrollTo(i, s.Center)
 	}

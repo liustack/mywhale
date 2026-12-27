@@ -161,6 +161,11 @@ func things() []thing {
 			d.world.Suggest(fake.Tokyo, weekly)
 			return d
 		}},
+		{name: "你不在时", file: "missed", own: 1, show: func(t testing.TB, o setup) *desk {
+			d, _ := missed(t, o)
+			d.win.Go(fake.Tokyo)
+			return d
+		}},
 		{name: "以后再说", file: "later", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			for _, r := range d.world.Services().Pending.Items() {

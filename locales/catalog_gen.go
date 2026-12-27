@@ -15703,6 +15703,96 @@ func (msgs Messages) OfferLine(title string) string {
 	return Catalog.Format(msgs.locale, "offerLine", map[string]any{"title": title})
 }
 
+// AwayTitle says "While you were away"
+// in the language the app shows.
+//
+// Starts the one line in the chat that says what happened while the user
+// was elsewhere. The counts that follow are phrases of their own, each can
+// be clicked.
+func AwayTitle() string {
+	return Catalog.Say("awayTitle", nil)
+}
+
+// AwayTitle says "While you were away"
+// in the language of msgs.
+//
+// Starts the one line in the chat that says what happened while the user
+// was elsewhere. The counts that follow are phrases of their own, each can
+// be clicked.
+func (msgs Messages) AwayTitle() string {
+	return Catalog.Format(msgs.locale, "awayTitle", nil)
+}
+
+// AwayThreads says "{count, plural, one {# thread reported back} other {# threads reported back}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away. Some of them
+// may only say that they are done, so do not call them done.
+func AwayThreads(count int) string {
+	return Catalog.Say("awayThreads", map[string]any{"count": count})
+}
+
+// AwayThreads says "{count, plural, one {# thread reported back} other {# threads reported back}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away. Some of them
+// may only say that they are done, so do not call them done.
+func (msgs Messages) AwayThreads(count int) string {
+	return Catalog.Format(msgs.locale, "awayThreads", map[string]any{"count": count})
+}
+
+// AwayRuns says "{count, plural, one {An automation ran} other {Automations ran # times}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away.
+func AwayRuns(count int) string {
+	return Catalog.Say("awayRuns", map[string]any{"count": count})
+}
+
+// AwayRuns says "{count, plural, one {An automation ran} other {Automations ran # times}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away.
+func (msgs Messages) AwayRuns(count int) string {
+	return Catalog.Format(msgs.locale, "awayRuns", map[string]any{"count": count})
+}
+
+// AwayFailed says "{count, plural, one {# didn’t get done} other {# didn’t get done}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away: threads and
+// automations that did not succeed.
+func AwayFailed(count int) string {
+	return Catalog.Say("awayFailed", map[string]any{"count": count})
+}
+
+// AwayFailed says "{count, plural, one {# didn’t get done} other {# didn’t get done}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away: threads and
+// automations that did not succeed.
+func (msgs Messages) AwayFailed(count int) string {
+	return Catalog.Format(msgs.locale, "awayFailed", map[string]any{"count": count})
+}
+
+// AwayWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language the app shows.
+//
+// In the line that says what happened while the user was away: requests and
+// questions still open.
+func AwayWaiting(count int) string {
+	return Catalog.Say("awayWaiting", map[string]any{"count": count})
+}
+
+// AwayWaiting says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language of msgs.
+//
+// In the line that says what happened while the user was away: requests and
+// questions still open.
+func (msgs Messages) AwayWaiting(count int) string {
+	return Catalog.Format(msgs.locale, "awayWaiting", map[string]any{"count": count})
+}
+
 // RoutineMost says "Limit per run"
 // in the language the app shows.
 //

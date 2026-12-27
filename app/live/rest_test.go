@@ -608,7 +608,7 @@ func TestSeenClearsTheCount(t *testing.T) {
 		if w.Unread != 1 || w.State != whales.Done || !strings.HasPrefix(w.Last, "做好了，在桌面") {
 			t.Errorf("没看过时是 %+v", w)
 		}
-		r.sv.Whales.Seen(id)
+		r.sv.Whales.Seen(id, nil)
 		if w := r.sv.Whales.Whales()[0]; w.Unread != 0 || w.State != whales.Idle {
 			t.Errorf("看过以后是 %+v", w)
 		}
@@ -850,7 +850,7 @@ func TestBeforeTheEngineIsUp(t *testing.T) {
 		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "在吗"}); err == nil || err.Error() != "还没准备好，稍等一下再试" {
 			t.Errorf("得到 %v", err)
 		}
-		r.sv.Whales.Seen(id)
+		r.sv.Whales.Seen(id, nil)
 		r.live.Close()
 		r.must(r.Engine.Close())
 		r.Engine = eng

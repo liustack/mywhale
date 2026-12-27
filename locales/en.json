@@ -5526,6 +5526,46 @@
       }
     }
   },
+  "awayTitle": "While you were away",
+  "@awayTitle": {
+    "description": "Starts the one line in the chat that says what happened while the user was elsewhere. The counts that follow are phrases of their own, each can be clicked."
+  },
+  "awayThreads": "{count, plural, one {# thread reported back} other {# threads reported back}}",
+  "@awayThreads": {
+    "description": "In the line that says what happened while the user was away. Some of them may only say that they are done, so do not call them done.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayRuns": "{count, plural, one {An automation ran} other {Automations ran # times}}",
+  "@awayRuns": {
+    "description": "In the line that says what happened while the user was away.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayFailed": "{count, plural, one {# didn’t get done} other {# didn’t get done}}",
+  "@awayFailed": {
+    "description": "In the line that says what happened while the user was away: threads and automations that did not succeed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayWaiting": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "@awayWaiting": {
+    "description": "In the line that says what happened while the user was away: requests and questions still open.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routineMost": "Limit per run",
   "@routineMost": {
     "description": "Row on the page of a routine."
