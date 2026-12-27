@@ -51,10 +51,7 @@ func tidy(t Tidy, whale int64, book Book, now time.Time) {
 			kit.Still(theme.Row, func() { ui.Text(locales.CleanupNothing).Style(theme.Body, s.TextColor(theme.Secondary)) })
 			return
 		}
-		for i, c := range t.Changes {
-			if i > 0 {
-				kit.Rule(theme.Lead)
-			}
+		for _, c := range t.Changes {
 			switch {
 			case c.Gone:
 				kit.Fact(kit.SymRemove, c.Text, locales.CleanupForgot(), nil)

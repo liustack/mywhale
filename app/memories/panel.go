@@ -90,9 +90,6 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 	}
 	a, b := corner(r.first), corner(r.last)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
-		if !r.first {
-			kit.Rule(theme.MD)
-		}
 		kit.Line(m.Text, theme.Row, func() {
 			now := maps.Clone(open.Peek())
 			now[m.ID] = !now[m.ID]
@@ -141,7 +138,7 @@ func from(m Memory, now time.Time) string {
 // origin 是一条记忆的来由和能对它做的事：那句原话、哪天说的，对不对，要不要时时记着。
 func origin(m Memory, book Book, resident func() bool, now time.Time, show func(int64), forget func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(0, theme.MD, theme.MD, theme.MD), kit.Arrive).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 0, theme.SM), s.BorderWidth(0, 0, 0, theme.Hair), s.BorderColor(theme.Separator), s.Gap(theme.Hair)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.Hair)).Children(func() {
 			if m.Source != "" {
 				ui.Text(locales.MemoryQuote(m.Source)).Style(theme.Note, s.TextColor(theme.Label))
 			}

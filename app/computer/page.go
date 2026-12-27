@@ -59,11 +59,9 @@ func Page(sw Switch, pod func() []whales.Whale) {
 func facts(u Use) {
 	if u.RunsCode {
 		kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
-		kit.Rule(theme.Lead)
 	}
 	if u.AsksPerApp {
 		kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
-		kit.Rule(theme.Lead)
 	}
 	kit.Fact(kit.SymComputer, locales.ComputerSees(), locales.ComputerSeesMore(), nil)
 }

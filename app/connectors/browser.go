@@ -68,16 +68,10 @@ func (k *Sockets) browsing() {
 
 // facts 是打开之前要知道的几件事，一件一句。
 func facts(b Browser) {
-	first := true
 	say := func(on bool, icon, what string) {
-		if !on {
-			return
+		if on {
+			kit.Fact(icon, what, "", nil)
 		}
-		if !first {
-			kit.Rule(theme.Lead)
-		}
-		first = false
-		kit.Fact(icon, what, "", nil)
 	}
 	say(len(b.Unasked) == 0, kit.SymAsks, locales.BrowserDetailAsk())
 	say(len(b.Unasked) > 0, kit.SymUnasked, unasked(b.Unasked))

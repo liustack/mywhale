@@ -122,9 +122,6 @@ func (l List) entry(x slot, all func() []files.File) {
 	}
 	a, b := corner(x.first), corner(x.last)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
-		if !x.first {
-			kit.Rule(theme.Lead)
-		}
 		p := l.Peek.Spot(f.Look(l.Visit))
 		p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(l.Icon(p.Name)) }, func() {
 			kit.Two(func() { p.Title() }, func() {

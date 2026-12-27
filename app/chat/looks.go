@@ -91,10 +91,7 @@ func (v *Stage) handed(t *Thread, fs []artifacts.File) {
 	}
 	if len(rest) > 0 {
 		kit.Card(func() {
-			for i, f := range rest {
-				if i > 0 {
-					kit.Rule(theme.Lead)
-				}
+			for _, f := range rest {
 				p := v.Peek.Spot(f.Look(nil))
 				plainly(p, under(p, f), all)
 			}

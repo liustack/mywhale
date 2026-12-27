@@ -405,7 +405,7 @@ func (v *Stage) activity(t *Thread, l *line, a Activity) {
 		kit.Chevron(l.open.Get)
 	})
 	ui.Show(l.open, func() {
-		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.XS), s.Padding(0, 0, 0, theme.MD), s.BorderWidth(0, 0, 0, theme.Line), s.BorderColor(theme.Separator), s.Gap(theme.SM)).Children(func() {
+		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.MD), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
 				v.step(st)
 			}
