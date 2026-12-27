@@ -3,6 +3,8 @@ package app
 import (
 	"cmp"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -377,7 +379,7 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	}
 	src := w.sv.Conversations
 	if id == fresh {
-		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun}
+		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun, Hang: w.hangAll}
 	}
 	t, _ := chat.NewThread(src, id, w.c.Post) // 对话和窗口一样长命，不用停
 	w.threads[id] = t
@@ -766,7 +768,7 @@ func (w *Window) talk(t *chat.Thread) {
 			in.Children(func() {
 				w.stopped(t.Whale)
 				w.trouble(t.Whale)
-				chat.Composer(t, w.Peek, hint, func() { w.attachPicked(t) }, w.takeKey)
+				chat.Composer(t, w.Peek, hint, chat.Adds{Files: func() { w.attachPicked(t) }, Folder: func() { w.attachFolder(t) }, CanFolder: w.PickFolder != nil}, w.takeKey)
 			})
 			size := in.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
@@ -810,6 +812,62 @@ func (w *Window) attachPicked(t *chat.Thread) {
 		files := w.PickFiles()
 		w.c.Post(func() { w.attach(t, files) })
 	}()
+}
+
+// attachFolder 打开系统的选文件夹窗口，选中的挂到这个目标上。空白页上的先放进输入区，目标建好时一起挂上。
+func (w *Window) attachFolder(t *chat.Thread) {
+	if w.PickFolder == nil {
+		return
+	}
+	go func() {
+		dir := w.PickFolder()
+		w.c.Post(func() {
+			if dir != "" {
+				w.dropped(t, []string{dir})
+			}
+		})
+	}()
+}
+
+// dropped 收下拖到输入区上的：文件进输入区，文件夹挂到这个目标上。
+func (w *Window) dropped(t *chat.Thread, paths []string) {
+	if t.Whale == fresh { // 目标还没有，文件夹先在输入区里等着，发出第一句时挂上
+		w.attach(t, paths)
+		return
+	}
+	var files []string
+	for _, p := range paths {
+		if info, err := os.Stat(p); err == nil && info.IsDir() {
+			w.hang(t.Whale, p)
+			continue
+		}
+		files = append(files, p)
+	}
+	w.attach(t, files)
+}
+
+// hang 把一个文件夹挂到一头鲸鱼的目标上，说一声，能撤销。早就挂着的什么都不做。
+func (w *Window) hang(whale int64, dir string) {
+	name := filepath.Base(dir)
+	for _, f := range w.sv.Folders.Folders() {
+		if f.Path == dir && slices.Contains(f.Whales, whale) {
+			return
+		}
+	}
+	if err := w.sv.Folders.Add(whale, dir); err != nil {
+		kit.Tell(locales.FoldersNotAdded(name), err)
+		return
+	}
+	w.c.ToastAction(locales.ChatFolderHung(name), locales.CommonUndo(), func() {
+		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Remove(dir))
+	})
+}
+
+// hangAll 把空白页上放进来的文件夹挂到刚建好的目标上。
+func (w *Window) hangAll(whale int64, dirs []string) {
+	for _, d := range dirs {
+		kit.Tell(locales.FoldersNotAdded(filepath.Base(d)), w.sv.Folders.Add(whale, d))
+	}
 }
 
 func (w *Window) attach(t *chat.Thread, files []string) {

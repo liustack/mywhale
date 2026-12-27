@@ -15,9 +15,17 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
+// Adds 是输入区左边那颗加号能加的：文件进输入区，文件夹挂到目标上。
+type Adds struct {
+	// Files 打开系统的选文件窗口，Folder 打开选文件夹的。
+	Files, Folder func()
+	// CanFolder 报告选得了文件夹：不在真窗口里就选不了。
+	CanFolder bool
+}
+
 // Composer 是输入区，hint 是空着时写的那句。回车发送，Shift 回车换行，组字时回车归输入法。
-// peek 看还没发出去的附件，attach 打开系统的选文件窗口。keys 先看每个键，它要了就不再当打字。
-func Composer(t *Thread, peek *files.Peek, hint func() string, attach func(), keys func(ui.TextKey) bool) ui.Element {
+// peek 看还没发出去的附件，add 是加号那张菜单里的两样。keys 先看每个键，它要了就不再当打字。
+func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys func(ui.TextKey) bool) ui.Element {
 	c := ui.Current()
 	var field *ui.TextAreaElement
 	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
@@ -29,7 +37,10 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, attach func(), ke
 	box.Children(func() {
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Padding(theme.ComposerPad), s.Gap(theme.XS)).Children(func() {
-			kit.Hinted(kit.IconButton("plus", locales.ChatAttach(), attach), locales.ChatAttach, ui.Cmd|ui.Shift, ui.KeyA).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
+			kit.IconMenu("plus", locales.ChatAttach(), func(m *ui.Menu) {
+				m.Item(locales.ChatAttachFiles()).Icon(kit.MenuIcon("doc")).Shortcut(ui.Cmd|ui.Shift, ui.KeyA).OnClick(add.Files)
+				m.Item(locales.ChatAttachFolder()).Icon(kit.MenuIcon("folder")).Disabled(!add.CanFolder).OnClick(add.Folder)
+			}).Style(s.Size(theme.HeightLarge)) // 和右端的发送一样大
 			field = ui.TextArea(t.Text).Lines(1, 9).Placeholder(hint).
 				OnPaste(func(string) bool { return t.paste(c) }).
 				OnTextKey(func(k ui.TextKey) bool {

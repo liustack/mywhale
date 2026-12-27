@@ -7745,20 +7745,76 @@ func (msgs Messages) ChatHintUnnamed() string {
 	return Catalog.Format(msgs.locale, "chatHintUnnamed", nil)
 }
 
-// ChatAttach says "Add Files"
+// ChatAttach says "Add Files or a Folder"
 // in the language the app shows.
 //
-// Tooltip of the plus button.
+// Tooltip of the plus button in the message field, which opens a menu of
+// what it can add.
 func ChatAttach() string {
 	return Catalog.Say("chatAttach", nil)
 }
 
-// ChatAttach says "Add Files"
+// ChatAttach says "Add Files or a Folder"
 // in the language of msgs.
 //
-// Tooltip of the plus button.
+// Tooltip of the plus button in the message field, which opens a menu of
+// what it can add.
 func (msgs Messages) ChatAttach() string {
 	return Catalog.Format(msgs.locale, "chatAttach", nil)
+}
+
+// ChatAttachFiles says "Files…"
+// in the language the app shows.
+//
+// Item of the plus button’s menu: opens the system’s window to pick
+// files, which go into the message field.
+func ChatAttachFiles() string {
+	return Catalog.Say("chatAttachFiles", nil)
+}
+
+// ChatAttachFiles says "Files…"
+// in the language of msgs.
+//
+// Item of the plus button’s menu: opens the system’s window to pick
+// files, which go into the message field.
+func (msgs Messages) ChatAttachFiles() string {
+	return Catalog.Format(msgs.locale, "chatAttachFiles", nil)
+}
+
+// ChatAttachFolder says "Folder…"
+// in the language the app shows.
+//
+// Item of the plus button’s menu: opens the system’s window to pick a
+// folder, which the whale may then work in for its goal.
+func ChatAttachFolder() string {
+	return Catalog.Say("chatAttachFolder", nil)
+}
+
+// ChatAttachFolder says "Folder…"
+// in the language of msgs.
+//
+// Item of the plus button’s menu: opens the system’s window to pick a
+// folder, which the whale may then work in for its goal.
+func (msgs Messages) ChatAttachFolder() string {
+	return Catalog.Format(msgs.locale, "chatAttachFolder", nil)
+}
+
+// ChatFolderHung says "Added “{name}”"
+// in the language the app shows.
+//
+// Toast once a folder picked or dropped on the message field is given to
+// the whale, with Undo.
+func ChatFolderHung(name string) string {
+	return Catalog.Say("chatFolderHung", map[string]any{"name": name})
+}
+
+// ChatFolderHung says "Added “{name}”"
+// in the language of msgs.
+//
+// Toast once a folder picked or dropped on the message field is given to
+// the whale, with Undo.
+func (msgs Messages) ChatFolderHung(name string) string {
+	return Catalog.Format(msgs.locale, "chatFolderHung", map[string]any{"name": name})
 }
 
 // ChatDetach says "Remove {name}"

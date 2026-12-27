@@ -14,7 +14,7 @@ func (w *Window) catches(box ui.Element, to func() *chat.Thread, words func() st
 	over := ui.NewSignal(false)
 	box.OnFileDrop(func(files []string) {
 		if t := to(); t != nil {
-			w.attach(t, files)
+			w.dropped(t, files)
 		}
 	})
 	box.OnFileDragOver(func(on bool) { over.Set(on && to() != nil) })
