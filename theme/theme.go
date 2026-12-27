@@ -521,6 +521,10 @@ var (
 	Stage     = Canvas
 	Paper     = pair("#ffffff", "#ffffff")
 	PaperLift = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
+	// PaperEdge 是浅色里纸和图片的一道发丝边，白纸、白底的图放在白底上才不会化开。深色里没有。
+	PaperEdge = s.LightDark(s.RGBA(0, 0, 0, 0.07), s.Transparent)
+	// Tile 是缩略图那一格的底，图按原形状放进去时垫在下面，和访达的图标视图一样浅。
+	Tile = ink(0.04, 0.06)
 )
 
 // 画廊的地方。左列照系统「预览」的缩略图栏：每格一张缩略图，下面一行名字，选中的那格垫 Parked。
@@ -528,7 +532,7 @@ const (
 	StageMargin   float32 = 24  // 内容四周至少留多少
 	StageGap      float32 = 10  // 页和页之间隔视口宽的百分之几
 	GalleryColumn float32 = 136 // 左列多宽
-	GalleryThumb  float32 = 96  // 缩略图的格子，方的，图按原形状放进去
+	GalleryThumb  float32 = 96  // 缩略图的格子，方的
 	PictureEdge   float32 = 2   // 图片的圆角
 )
 

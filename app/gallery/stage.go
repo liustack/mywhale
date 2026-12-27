@@ -340,15 +340,20 @@ func (sit *sitting) clicked(i int) {
 	sit.poke(true)
 }
 
-// sheet lays what shows a file on its sheet, lifted a little off the stage
-// and with no edge, when the kind has one.
+// sheet lays what shows a file on its sheet, lifted a little off the stage,
+// when the kind has one. In light mode a faint edge keeps white paper apart
+// from the white stage. A picture on the stage itself gets the same edge.
 func (sit *sitting) sheet(l *leaf, fn func()) {
 	paper, ok := sit.papers(l)
 	if !ok {
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(fn)
+		edge := s.Of()
+		if l.kind.Live == nil && l.kind.Read == nil { // a picture: its still is all of it
+			edge = s.Of(s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Radius(theme.PictureEdge))
+		}
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), edge).Children(fn)
 		return
 	}
-	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.Shadow(theme.PaperLift), s.Overflow(s.Clip)).
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.Shadow(theme.PaperLift), s.Overflow(s.Clip), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge)).
 		Children(fn)
 }
 
