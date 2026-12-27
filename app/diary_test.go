@@ -219,7 +219,7 @@ func TestACardLeadsToTheCalendarSwitch(t *testing.T) {
 	}
 	d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = connectors.LeaveAll })
 	d.Advance(time.Second)
-	if !d.HasText("能用你的日历了，再跟它说一声") || d.HasText(calendarSwitch) || d.HasText(allow) {
+	if !d.HasText("能用你的日历了") || !d.HasText("再跟它说一声") || d.HasText(calendarSwitch) || d.HasText(allow) {
 		t.Errorf("都好了还写着 %q", d.Texts())
 	}
 	if err := sv.Connectors.SetForWhale(sv.Diaries.Diary(connectors.Calendar).Connector, fake.Tokyo, false); err != nil {

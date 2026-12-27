@@ -163,6 +163,7 @@ func NextTalk() string { return locales.StateNextTalk() }
 type Mark struct {
 	Text string
 	Busy bool // 正在做，前面一个转圈
+	Done bool // 好了，前面一个勾
 	// Why 是再说清楚一点，写在这一行底下。Raw 是对方或系统给的原话，收着，点开才看得到。
 	Why, Raw string
 	// Fix 是能当场做的下一步，Do 去做。
@@ -176,6 +177,9 @@ func (m Mark) Show() {
 		if m.Busy {
 			Busy(theme.SpinSmall)
 		}
+		if m.Done {
+			Icon(SymApprove, theme.IconNote, theme.Secondary)
+		}
 		if m.Text != "" {
 			ui.Text(m.Text).Style(theme.Note, theme.OneLine, theme.Figures)
 		}
@@ -185,10 +189,10 @@ func (m Mark) Show() {
 // Marked 画会变的那一个。只有看得见的变了才重画。
 func Marked(m func() Mark) {
 	type look struct {
-		text string
-		busy bool
+		text       string
+		busy, done bool
 	}
-	ui.DynamicOn(func() look { m := m(); return look{m.Text, m.Busy} }, func(l look) { Mark{Text: l.text, Busy: l.busy}.Show() })
+	ui.DynamicOn(func() look { m := m(); return look{m.Text, m.Busy, m.Done} }, func(l look) { Mark{Text: l.text, Busy: l.busy, Done: l.done}.Show() })
 }
 
 // Explained 画会变的那一个的说明，字从 from 起，和它说的那一行的名字对齐。

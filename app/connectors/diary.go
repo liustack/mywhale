@@ -245,10 +245,7 @@ func (k *Sockets) leave(d diary, use func() DiaryUse) {
 				case n.asking:
 					kit.Mark{Text: locales.DiaryAsking(), Busy: true}.Show()
 				case n.leave == LeaveAll:
-					ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-						kit.Icon(kit.SymApprove, theme.IconNote, theme.Secondary)
-						ui.Text(locales.ComputerAllowed()).Style(theme.Note, theme.OneLine)
-					})
+					kit.Mark{Text: locales.ComputerAllowed(), Done: true}.Show()
 				case n.leave == LeaveRestricted: // 去了也改不了
 				default:
 					k.allow(d, n.leave).Label(locales.ComputerAllowNamed(d.right()))
@@ -305,10 +302,7 @@ func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func()) {
 		return look{u.On, has, u.Leave}
 	}, func(l look) {
 		if l.has && l.leave == LeaveAll {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
-				kit.Icon(kit.SymApprove, theme.IconRow, theme.Secondary)
-				ui.Text(d.ready()).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
-			})
+			kit.Outcome("", false, d.ready(), locales.OfferReadyAgain(), func() {})
 			return
 		}
 		why, act := d.off(), locales.OfferSwitch()

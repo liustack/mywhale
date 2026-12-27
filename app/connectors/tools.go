@@ -93,6 +93,13 @@ var browserTools = named{
 // BrowserTool 是内置浏览器的一个工具叫什么。不认得的给回原名。
 func BrowserTool(name string) string { return browserTools.title(name) }
 
+// ToolOf 说哪个连接器里的哪个工具：「邮箱里的 send_email」。
+func ToolOf(place, tool string) string {
+	const later = "\uE001" // 先放工具，连接器的位置占着，谁的名字里都不会有它
+	said := kit.Named(func(tool string) string { return locales.StepToolOf(tool, later) }, tool)
+	return kit.Named(func(place string) string { return strings.ReplaceAll(said, later, place) }, place)
+}
+
 // tools 是它带来的工具：两组各一行一个菜单，能改东西的在前。要一个个定的收在底下。
 func (k *Sockets) tools(id int64) {
 	c, _ := k.peek(id)

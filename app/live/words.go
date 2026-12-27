@@ -183,7 +183,7 @@ func plug(tool string) string {
 			name = locales.Quoted(title)
 		}
 	}
-	return locales.StepToolOf(name, server)
+	return connectors.ToolOf(server, name)
 }
 
 // deed 把引擎写成「工具: 摘要」的一次调用换成界面的说法，认工具和步骤行走同一个办法。

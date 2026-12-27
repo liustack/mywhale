@@ -8837,7 +8837,7 @@ func (msgs Messages) OfferSwitch() string {
 	return Catalog.Format(msgs.locale, "offerSwitch", nil)
 }
 
-// OfferCalendarReady says "Whales can use your calendar now. Ask again"
+// OfferCalendarReady says "Whales can use your calendar now"
 // in the language the app shows.
 //
 // What that card becomes when nothing is missing any more.
@@ -8845,7 +8845,7 @@ func OfferCalendarReady() string {
 	return Catalog.Say("offerCalendarReady", nil)
 }
 
-// OfferCalendarReady says "Whales can use your calendar now. Ask again"
+// OfferCalendarReady says "Whales can use your calendar now"
 // in the language of msgs.
 //
 // What that card becomes when nothing is missing any more.
@@ -8853,7 +8853,7 @@ func (msgs Messages) OfferCalendarReady() string {
 	return Catalog.Format(msgs.locale, "offerCalendarReady", nil)
 }
 
-// OfferRemindersReady says "Whales can use your reminders now. Ask again"
+// OfferRemindersReady says "Whales can use your reminders now"
 // in the language the app shows.
 //
 // The same for Reminders.
@@ -8861,12 +8861,30 @@ func OfferRemindersReady() string {
 	return Catalog.Say("offerRemindersReady", nil)
 }
 
-// OfferRemindersReady says "Whales can use your reminders now. Ask again"
+// OfferRemindersReady says "Whales can use your reminders now"
 // in the language of msgs.
 //
 // The same for Reminders.
 func (msgs Messages) OfferRemindersReady() string {
 	return Catalog.Format(msgs.locale, "offerRemindersReady", nil)
+}
+
+// OfferReadyAgain says "Ask again"
+// in the language the app shows.
+//
+// Beside either of the two above, in grey: the whale stopped, so the person
+// has to ask it once more.
+func OfferReadyAgain() string {
+	return Catalog.Say("offerReadyAgain", nil)
+}
+
+// OfferReadyAgain says "Ask again"
+// in the language of msgs.
+//
+// Beside either of the two above, in grey: the whale stopped, so the person
+// has to ask it once more.
+func (msgs Messages) OfferReadyAgain() string {
+	return Catalog.Format(msgs.locale, "offerReadyAgain", nil)
 }
 
 // FoldersAdd says "Add Folder…"
@@ -18829,7 +18847,7 @@ func (msgs Messages) AwayWaiting(count int) string {
 	return Catalog.Format(msgs.locale, "awayWaiting", map[string]any{"count": count})
 }
 
-// RoutineMost says "Limit per run"
+// RoutineMost says "Limit"
 // in the language the app shows.
 //
 // Row on the page of a routine.
@@ -18837,7 +18855,7 @@ func RoutineMost() string {
 	return Catalog.Say("routineMost", nil)
 }
 
-// RoutineMost says "Limit per run"
+// RoutineMost says "Limit"
 // in the language of msgs.
 //
 // Row on the page of a routine.

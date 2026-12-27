@@ -101,10 +101,7 @@ func right(sw Switch, p Permission, icon, name, why string, now func() Grant, ho
 			case Looking:
 				kit.Mark{Text: locales.ComputerLooking(), Busy: true}.Show()
 			case All:
-				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-					kit.Icon(kit.SymApprove, theme.IconNote, theme.Secondary)
-					ui.Text(locales.ComputerAllowed()).Style(theme.Note, theme.OneLine)
-				})
+				kit.Mark{Text: locales.ComputerAllowed(), Done: true}.Show()
 			default:
 				kit.Button(locales.ComputerAllow(), kit.Plain, func() {
 					way := how() // 界面上的东西在这里读好，旁边那个协程不碰
