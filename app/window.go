@@ -108,7 +108,7 @@ type Window struct {
 // 开着时是一层模态。画廊翻得到网页，点它卡片上的「查看网页」进这里的网页查看页。
 func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	o.Web = w.Peek.OpenPage
-	o.Lead = w.galleryLead
+	o.Lead = w.pageLead
 	g := gallery.NewViewer(o)
 	w.Gallery = g
 	w.Peek.ShowsPages = true
@@ -119,13 +119,16 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	return g
 }
 
-// galleryLead 是画廊那一页的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
-func (w *Window) galleryLead() float32 {
+// pageLead 是推进来的一页（画廊、网页）的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
+func (w *Window) pageLead() float32 {
 	return max(theme.SM+w.c.TitleBar().Get().Left+theme.Tool+theme.SM-w.sides[0].room(), theme.SM)
 }
 
 // galleryOpen 报告画廊开着没有，读它的跟着变。
 func (w *Window) galleryOpen() bool { return w.Gallery != nil && w.Gallery.Showing() }
+
+// pushed 报告有没有推进来的一页（画廊、网页）盖着中栏和右栏：胶囊和开关右栏的按钮这时让开，头是那一页自己的。
+func (w *Window) pushed() bool { return w.galleryOpen() || w.Pages.Showing() }
 
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
@@ -143,6 +146,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	w.Pages = pages.New(w.Peek, sv.Pages)
+	w.Pages.Lead = w.pageLead
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
@@ -412,10 +416,16 @@ func (w *Window) View() {
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
 		right.draw(w.column)
-		if w.Gallery != nil { // 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在两个上角的按钮还在它上面
-			ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
-				s.Left(func() s.Length { return s.Px(left.room()) })).Children(w.Gallery.View)
+		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。网页在画廊上面，画廊里也点得开
+		pushed := func() ui.Element {
+			return ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
+				s.Left(func() s.Length { return s.Px(left.room()) }))
 		}
+		if w.Gallery != nil {
+			pushed().Children(w.Gallery.View)
+		}
+		// 拖到网页上的文件和拖到对话上的一样进输入框，网页跟着收起
+		w.catches(pushed(), w.dropTo, w.dropSays, w.Pages.View)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
@@ -689,22 +699,26 @@ func (w *Window) tray() {
 	}).Label(func() string { return locales.SidebarInboxCount(n.Get()) })
 }
 
+// dropTo 是拖进来的文件放进哪条对话的输入框，nil 是这会儿不接。
+func (w *Window) dropTo() *chat.Thread {
+	if !ui.Untrack(w.canWrite) {
+		return nil
+	}
+	return w.thread()
+}
+
+// dropSays 是拖着文件经过时说放开会怎样。
+func (w *Window) dropSays() string {
+	if w.at.Get() == fresh {
+		return locales.WindowDropNew()
+	}
+	return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
+}
+
 // center 是对话或「待处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
-	here := func() *chat.Thread {
-		if !ui.Untrack(w.canWrite) {
-			return nil
-		}
-		return w.thread()
-	}
-	give := func() string {
-		if w.at.Get() == fresh {
-			return locales.WindowDropNew()
-		}
-		return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
-	}
-	w.catches(box, here, give, func() {
+	w.catches(box, w.dropTo, w.dropSays, func() {
 		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
@@ -732,7 +746,6 @@ func (w *Window) center() {
 		})
 		kit.Edge(func() float32 { return theme.BarHeight + w.searching() }, false)
 		ui.Show(func() bool { return w.searching() > 0 }, w.findBar)
-		w.Pages.View()
 	})
 }
 
@@ -905,7 +918,7 @@ func (w *Window) bar(left, right *panel) {
 		return s.Of(s.Left(left.room()), s.PaddingRight(right.room()))
 	})).Children(func() {
 		side(func() s.Attr { return s.PaddingLeft(lead()) })
-		ui.Show(func() bool { return !w.sick.Get().Blocking() }, func() { w.capsule(most) })
+		ui.Show(func() bool { return !w.sick.Get().Blocking() && !w.pushed() }, func() { w.capsule(most) })
 		side(func() s.Attr { return s.PaddingRight(tail()) })
 	})
 }
@@ -929,7 +942,7 @@ func (w *Window) folder(left *panel) {
 
 // corner 是钉在窗口右上角的一排：有新版时的「更新」，和开关右栏的按钮，跟左边的 folder 对称。
 // 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（待处理、空白页）只剩「更新」。
-// 画廊那一页盖着右栏时整排让开，那一页的右上角是它自己的「更多」。
+// 推进来的一页盖着右栏时整排让开，那一页的右上角是它自己的按钮。
 func (w *Window) corner(left, right *panel) {
 	verb := func() string {
 		if right.open.Get() {
@@ -937,7 +950,7 @@ func (w *Window) corner(left, right *panel) {
 		}
 		return locales.MenuShowInspector()
 	}
-	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center)).Hidden(w.galleryOpen)
+	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center)).Hidden(w.pushed)
 	row.Children(func() {
 		w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
 			kept := float32(0)
