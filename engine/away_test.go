@@ -145,3 +145,22 @@ func TestAwayOfAWhaleThatIsNotThere(t *testing.T) {
 		}
 	})
 }
+
+// A trial is neither a run nor a thread, and has a line of its own.
+func TestAwayLeavesOutTrials(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r, err := w.DraftRoutine(ctx, id, daily("早报"))
+		w.Must(err)
+		w.Dsh.PlayLook(id, func(t *enginetest.Turn) { t.Say("会有一份早报") })
+		try(w, r.ID)
+		away(w, id)
+		if x := tried(w, r.ID); x.Status != engine.RunStatus("done") {
+			t.Fatalf("the trial is %+v", x)
+		}
+		w.Sleep(time.Hour)
+		if a := away(w, id); !a.None() {
+			t.Errorf("after a trial: %+v", a)
+		}
+	})
+}

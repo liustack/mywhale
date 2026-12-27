@@ -114,8 +114,8 @@ func (s *Store) DeclineOffer(ctx context.Context, id int64) (Offer, error) {
 }
 
 // TakeOffer makes the routine, as the user left it, and settles the offer, both
-// or neither. there is as for Create.
-func (s *Store) TakeOffer(ctx context.Context, id int64, spec Spec, there Files) (Routine, error) {
+// or neither. there is as for Create, and a paused one is off as with Draft.
+func (s *Store) TakeOffer(ctx context.Context, id int64, spec Spec, there Files, paused bool) (Routine, error) {
 	if err := s.validate(spec, Trigger{}); err != nil {
 		return Routine{}, err
 	}
@@ -125,7 +125,7 @@ func (s *Store) TakeOffer(ctx context.Context, id int64, spec Spec, there Files)
 		if err != nil {
 			return err
 		}
-		if out, err = s.create(ctx, tx, o.WhaleID, 0, spec, there); err != nil {
+		if out, err = s.add(ctx, tx, o.WhaleID, 0, spec, there, paused); err != nil {
 			return err
 		}
 		_, err = settleOffer(ctx, tx, id, OfferTaken, out.ID)

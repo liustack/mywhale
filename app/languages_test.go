@@ -246,6 +246,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 	screens["whale-edit"] = at(fake.Release, command("rename"))
 	screens["leaf-files"] = at(fake.Main, command("files"))
 	screens["leaf-routine"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "写日报") })
+	screens["leaf-routine-tried"] = at(fake.Main, func(t *testing.T, d *desk) { d.tap(t, "收拾下载文件夹") })
 	screens["leaf-skills"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandSkills()) })
 	screens["leaf-connectors"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandConnectors()) })
 	screens["leaf-memory"] = at(fake.Release, func(t *testing.T, d *desk) { d.click(t, locales.HandMemory()) })

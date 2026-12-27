@@ -51,27 +51,40 @@ func TestTakingAnOffer(t *testing.T) {
 	e := newEnv(t)
 	o := e.offer(cronSpec("0 9 * * *"))
 	bad := cronSpec("nonsense")
-	if _, err := e.s.TakeOffer(e.ctx, o.ID, bad, nil); !errors.Is(err, routine.ErrCron) {
+	if _, err := e.s.TakeOffer(e.ctx, o.ID, bad, nil, false); !errors.Is(err, routine.ErrCron) {
 		t.Errorf("a bad schedule: %v", err)
 	}
 	if got, err := e.s.GetOffer(e.ctx, o.ID); err != nil || got.Status != routine.OfferOpen {
 		t.Errorf("after that it is %s, %v", got.Status, err)
 	}
 	mine := cronSpec("30 8 * * *")
-	r, err := e.s.TakeOffer(e.ctx, o.ID, mine, nil)
+	r, err := e.s.TakeOffer(e.ctx, o.ID, mine, nil, false)
 	if err != nil || !reflect.DeepEqual(r.Spec, mine) || r.WhaleID != 1 {
 		t.Fatalf("made %+v, %v", r, err)
 	}
 	if got, _ := e.s.GetOffer(e.ctx, o.ID); got.Status != routine.OfferTaken || got.RoutineID != r.ID {
 		t.Errorf("the offer is %+v", got)
 	}
-	if _, err := e.s.TakeOffer(e.ctx, o.ID, mine, nil); !errors.Is(err, routine.ErrOfferClosed) {
+	if _, err := e.s.TakeOffer(e.ctx, o.ID, mine, nil, false); !errors.Is(err, routine.ErrOfferClosed) {
 		t.Errorf("taking it twice: %v", err)
 	}
 	if _, err := e.s.DeclineOffer(e.ctx, o.ID); !errors.Is(err, routine.ErrOfferClosed) {
 		t.Errorf("declining what was taken: %v", err)
 	}
 	e.routines(1)
+}
+
+// One the user wants to try first is off until they let it run.
+func TestTakingAnOfferToTryItFirst(t *testing.T) {
+	e := newEnv(t)
+	o := e.offer(cronSpec("0 9 * * *"))
+	r, err := e.s.TakeOffer(e.ctx, o.ID, o.Spec, nil, true)
+	if err != nil || !r.Paused {
+		t.Fatalf("made %+v, %v", r, err)
+	}
+	if next, err := e.s.Next(e.ctx, r.ID, e.now); err != nil || !next.IsZero() {
+		t.Errorf("it comes up at %v, %v", next, err)
+	}
 }
 
 // What was turned down is not offered again, under the same name or as the

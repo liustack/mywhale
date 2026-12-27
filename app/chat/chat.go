@@ -27,6 +27,7 @@ const (
 	Handoff  Kind = "handoff"
 	File     Kind = "file"
 	Notice   Kind = "notice"
+	Trial    Kind = "trial" // 试了一次自动化，一行，在 Text 里
 )
 
 // Delivery 是你的一句话送到哪了。
@@ -92,6 +93,12 @@ const (
 	HandoverFailed HandoverStatus = "failed"
 )
 
+// Tried 是试的那一次：哪一条自动化，是不是还在试。
+type Tried struct {
+	Routine int64
+	Now     bool
+}
+
 // NoticeKind 是系统提示的种类。
 type NoticeKind string
 
@@ -125,6 +132,7 @@ type Entry struct {
 	Run      *routines.Run // 是例行任务做的这一次
 	Offer    *routines.Offer
 	Handover *Handover
+	Trial    *Tried
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind
 	Detail   string         // 提示的补充，停下时列已经做了什么

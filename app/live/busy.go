@@ -19,6 +19,8 @@ func busy(r engine.BusyReason) string {
 	switch r.What {
 	case engine.BusyTask:
 		return kit.Named(func(who string) string { return locales.BusyTask(who, r.Title) }, r.Whale)
+	case engine.BusyTrial:
+		return kit.Named(func(who string) string { return locales.BusyTrial(who, r.Title) }, r.Whale)
 	case engine.BusyRoutine:
 		return locales.BusyRoutine(r.Title)
 	case engine.BusyAsking:

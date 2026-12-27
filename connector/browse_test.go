@@ -3,7 +3,9 @@ package connector_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +27,7 @@ type surfing struct {
 	asked  []connector.Page
 	shots  [][]byte
 	agreed []string // the sites the user has said yes to
+	held   []string // what a look would have done
 	answer func(ctx context.Context, p connector.Page) error
 }
 
@@ -57,6 +60,10 @@ func surf(t *testing.T) *surfing {
 			x.asked = append(x.asked, *k.Page)
 			x.shots = append(x.shots, k.Shot)
 			return x.answer(ctx, *k.Page)
+		}
+		cfg.Hold = func(_ context.Context, k connector.Call, asks bool) error {
+			x.held = append(x.held, fmt.Sprint(k.Tool, " ", asks))
+			return nil
 		}
 		cfg.Agreed = func(_ context.Context, k connector.Call) bool {
 			if k.Page.Act != connector.ActSite || k.Shot != nil {
@@ -218,6 +225,39 @@ func TestAWhaleHandsThePageOver(t *testing.T) {
 	}
 	if x.Browser(blue).Held {
 		t.Error("still with the user")
+	}
+}
+
+// It must never happen that a whale that only looks gets to the browser, where the
+// user is signed in, or asks them to do something there.
+func TestALookGetsToNoPage(t *testing.T) {
+	x := surf(t)
+	x.open()
+	s, err := x.dialAs(blue, strconv.FormatInt(blue, 10)+looking)
+	must(t, err)
+	defer s.Close()
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"browser_navigate", map[string]any{"url": shop}},
+		{"browser_snapshot", nil},
+		{"browser_click", map[string]any{"element": "Pay now", "ref": "e7"}},
+		{connector.HandOver, map[string]any{"for": "sign_in"}},
+	} {
+		if text, failed := call(t, s, c.tool, c.args); failed || !strings.HasPrefix(text, "Not done") {
+			t.Errorf("%s: %q", c.tool, text)
+		}
+	}
+	x.reached("in a look")
+	if len(x.asked) != 0 || x.Browser(blue).Held {
+		t.Errorf("the user is asked %+v", x.asked)
+	}
+	if want := []string{"browser_navigate false", "browser_snapshot false", "browser_click true", connector.HandOver + " true"}; !slices.Equal(x.held, want) {
+		t.Errorf("held %q, want %q", x.held, want)
+	}
+	if text, failed := call(t, s, "browser_evaluate", map[string]any{"function": "x"}); !failed {
+		t.Errorf("one that is off: %q", text)
 	}
 }
 

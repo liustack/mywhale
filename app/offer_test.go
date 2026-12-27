@@ -61,6 +61,22 @@ func TestTakingASuggestionOpensTheFormFilledIn(t *testing.T) {
 	d.tidy(t)
 }
 
+// 从填好的表里先试一次：建议算收下了，自动化先停着，看过再启用。
+func TestTryingASuggestionFirst(t *testing.T) {
+	d, status := offered(t)
+	had := len(d.world.Services().Routines.Routines(fake.Tokyo))
+	d.tapIn(t, suggested, "设成自动化…")
+	d.tap(t, "先试一次，什么都不改")
+	all := d.world.Services().Routines.Routines(fake.Tokyo)
+	if len(all) != had+1 || !all[had].Paused || status() != routines.OfferTaken {
+		t.Fatalf("有 %+v，原来 %d 件，建议是 %q", all, had, status())
+	}
+	if x, err := d.world.Services().Routines.Tried(all[had].ID); err != nil || x == nil || x.Status != routines.Running {
+		t.Errorf("没开始试：%+v，%v", x, err)
+	}
+	d.tidy(t)
+}
+
 // 不用了，收成一行，什么都没设。
 func TestTurningDownASuggestion(t *testing.T) {
 	d, status := offered(t)

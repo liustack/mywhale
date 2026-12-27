@@ -41,6 +41,7 @@ const (
 	MaxFiles    = 20
 	MaxNote     = 200
 	MaxReason   = 300
+	MaxWould    = 2000
 
 	MaxSkillName        = 64
 	MaxSkillDescription = 1024

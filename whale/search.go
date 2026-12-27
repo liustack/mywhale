@@ -80,7 +80,15 @@ var rewrittenIndexMigration = db.Migration{ID: "whale/0014-rewritten", Stmts: []
 	`CREATE INDEX messages_rewritten ON messages (replaced_by) WHERE replaced_by <> 0`,
 }}
 
-// SearchQuery says what to look for. The filters left zero allow everything.
+// trialsIndexMigration is for leaving out what was said while something was only
+// tried out.
+var trialsIndexMigration = db.Migration{ID: "whale/0019-trials", Stmts: []string{
+	`CREATE INDEX messages_trials ON messages (id) WHERE kind = 'trial'`,
+}}
+
+// SearchQuery says what to look for. The filters left zero allow everything but
+// what a whale said in a trial: there it tells of what it would have done, which
+// nobody is to find later and take for done.
 type SearchQuery struct {
 	Text    string // as the user typed it
 	WhaleID int64
@@ -273,8 +281,6 @@ func (q SearchQuery) filter() (string, []any) {
 	if q.Current {
 		where = append(where, "id NOT IN (SELECT id FROM messages WHERE replaced_by <> 0)")
 	}
-	if len(where) == 0 {
-		return "", nil
-	}
+	where = append(where, "card_id NOT IN (SELECT id FROM messages WHERE kind = 'trial')")
 	return "SELECT id FROM messages INDEXED BY messages_search WHERE " + strings.Join(where, " AND "), args
 }

@@ -165,7 +165,7 @@ func TestASuggestedAutomationIsACard(t *testing.T) {
 		}
 		s := o.Spec
 		s.Trigger.Cron = "30 7 * * *"
-		made, err := r.sv.Routines.Take(o.ID, s)
+		made, err := r.sv.Routines.Take(o.ID, s, false)
 		r.must(err)
 		if !strings.HasPrefix(made.When, "每天 07:30") || status(o.ID) != routines.OfferTaken || len(r.sv.Routines.Routines(id)) != 1 {
 			t.Errorf("设成了 %+v，建议是 %q", made, status(o.ID))

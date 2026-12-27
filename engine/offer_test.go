@@ -90,7 +90,7 @@ func TestTakingASuggestedRoutine(t *testing.T) {
 		// The user moved it to half past seven.
 		spec := o.Spec
 		spec.Trigger.Cron = "30 7 * * *"
-		r, err := w.TakeOffer(ctx, o.ID, spec)
+		r, err := w.TakeOffer(ctx, o.ID, spec, false)
 		w.Must(err)
 		if all := routinesOf(t, w, id, 1); all[0].ID != r.ID || all[0].Trigger.Cron != "30 7 * * *" || all[0].Next.IsZero() {
 			t.Errorf("made %+v", all)
@@ -98,7 +98,7 @@ func TestTakingASuggestedRoutine(t *testing.T) {
 		if got := offers(w, id)[0].Offer; got.Status != engine.OfferTaken || got.RoutineID != r.ID {
 			t.Errorf("the card shows %+v", got)
 		}
-		if _, err := w.TakeOffer(ctx, o.ID, spec); !errors.Is(err, routine.ErrOfferClosed) {
+		if _, err := w.TakeOffer(ctx, o.ID, spec, false); !errors.Is(err, routine.ErrOfferClosed) {
 			t.Errorf("taking it twice: %v", err)
 		}
 		routinesOf(t, w, id, 1)
@@ -107,6 +107,25 @@ func TestTakingASuggestedRoutine(t *testing.T) {
 		if answer, refused := suggest(w, id, news); !refused || !strings.Contains(answer, "a routine like that already") {
 			t.Errorf("suggesting what there is: %v %s", refused, answer)
 		}
+	})
+}
+
+// Trying it first settles the suggestion too, and nothing comes up by itself.
+func TestTryingASuggestedRoutineFirst(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		suggest(w, id, news)
+		o := *offers(w, id)[0].Offer
+		r, err := w.TakeOffer(ctx, o.ID, o.Spec, true)
+		w.Must(err)
+		if all := routinesOf(t, w, id, 1); !r.Paused || !all[0].Paused || !all[0].Next.IsZero() {
+			t.Errorf("made %+v", all)
+		}
+		if got := offers(w, id)[0].Offer; got.Status != engine.OfferTaken || got.RoutineID != r.ID {
+			t.Errorf("the card shows %+v", got)
+		}
+		w.Say(id, "好")
+		contains(t, "what it is told", lastPrompt(w, id), "routine #1", "It is off until they turn it on")
 	})
 }
 

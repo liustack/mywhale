@@ -32,22 +32,27 @@ const (
 const maxTurnedDown = 20
 
 // TakeOffer makes the routine a whale suggested, with what the user left of it.
-func (e *Engine) TakeOffer(ctx context.Context, id int64, spec RoutineSpec) (Routine, error) {
+// A paused one is off until PauseRoutine lets it run, as with DraftRoutine.
+func (e *Engine) TakeOffer(ctx context.Context, id int64, spec RoutineSpec, paused bool) (Routine, error) {
 	var out Routine
 	err := e.onOffer(ctx, id, func(c *conversation) error {
 		if err := e.checkRoutine(&spec); err != nil {
 			return err
 		}
-		r, err := e.routines.TakeOffer(e.ctx, id, spec, filesNow(spec.Trigger.Watch))
+		r, err := e.routines.TakeOffer(e.ctx, id, spec, filesNow(spec.Trigger.Watch), paused)
 		if err != nil {
 			return err
 		}
 		e.routinesChanged(c.whale)
-		c.offerSettled(id, fmt.Sprintf("The user took up the automation you suggested. It is routine #%d, %q, see routine_list for how they set it.", r.ID, oneLine(r.Title)))
+		news := fmt.Sprintf("The user took up the automation you suggested. It is routine #%d, %q, see routine_list for how they set it.", r.ID, oneLine(r.Title))
+		if paused {
+			news += " It is off until they turn it on."
+		}
+		c.offerSettled(id, news)
 		out, err = e.routine(e.ctx, r.ID)
 		return err
 	})
-	if err != nil {
+	if err != nil || paused {
 		return out, err
 	}
 	return out, e.back(ctx, out.WhaleID)

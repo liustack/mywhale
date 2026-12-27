@@ -199,7 +199,7 @@ func TestRoutinesFromBeforeRemindersStayAsTheyWere(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "r.db")
 	n := slices.IndexFunc(routine.Migrations, func(m db.Migration) bool { return m.ID == "routine/0005-reminders" })
 	if n < 0 {
-		t.Fatal("no migration for reminders")
+		t.Fatal("the migration is gone")
 	}
 	d, err := db.Open(ctx, file, routine.Migrations[:n]...)
 	if err != nil {

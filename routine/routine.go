@@ -116,8 +116,35 @@ var Migrations = []db.Migration{
 		`ALTER TABLE routines ADD COLUMN until_ms INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE routines ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`,
 	}},
+	// Apart from the runs, so that nothing that counts those can count a trial.
+	{ID: "routine/0006-trials", Stmts: []string{
+		`CREATE TABLE routine_trials (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			routine_id INTEGER NOT NULL,
+			whale_id INTEGER NOT NULL,
+			title TEXT NOT NULL,
+			prompt TEXT NOT NULL,
+			status TEXT NOT NULL,
+			task_id INTEGER NOT NULL DEFAULT 0,
+			started_at INTEGER NOT NULL,
+			ended_at INTEGER NOT NULL DEFAULT 0,
+			note TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX routine_trials_routine ON routine_trials (routine_id)`,
+		// One at a time for each whale. That is how it is known which one a call of
+		// a whale that only looks belongs to.
+		`CREATE UNIQUE INDEX routine_trials_active ON routine_trials (whale_id) WHERE status = 'running'`,
+		`CREATE TABLE routine_trial_steps (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			trial_id INTEGER NOT NULL,
+			tool TEXT NOT NULL,
+			args TEXT NOT NULL,
+			asks INTEGER NOT NULL
+		)`,
+		`CREATE INDEX routine_trial_steps_trial ON routine_trial_steps (trial_id)`,
+	}},
 	// See Offer. spec is a Spec as JSON.
-	{ID: "routine/0006-offers", Stmts: []string{
+	{ID: "routine/0007-offers", Stmts: []string{
 		`CREATE TABLE routine_offers (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			whale_id INTEGER NOT NULL,
@@ -313,19 +340,29 @@ func (s *Store) validate(spec Spec, old Trigger) error {
 // Create adds a routine. Times before now are not made up, and neither are the
 // files that are in its folder, if it has one.
 func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
+	return s.create(ctx, whaleID, messageID, spec, there, false)
+}
+
+// Draft is Create for one that is off until the user lets it run, so that it can
+// be tried first.
+func (s *Store) Draft(ctx context.Context, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
+	return s.create(ctx, whaleID, messageID, spec, there, true)
+}
+
+func (s *Store) create(ctx context.Context, whaleID, messageID int64, spec Spec, there Files, paused bool) (Routine, error) {
 	if err := s.validate(spec, Trigger{}); err != nil {
 		return Routine{}, err
 	}
 	var out Routine
 	err := s.write(ctx, func(tx *sql.Tx) (err error) {
-		out, err = s.create(ctx, tx, whaleID, messageID, spec, there)
+		out, err = s.add(ctx, tx, whaleID, messageID, spec, there, paused)
 		return err
 	})
 	return out, err
 }
 
-// create adds a routine whose spec is valid.
-func (s *Store) create(ctx context.Context, tx *sql.Tx, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
+// add writes a routine whose spec is valid.
+func (s *Store) add(ctx context.Context, tx *sql.Tx, whaleID, messageID int64, spec Spec, there Files, paused bool) (Routine, error) {
 	seen, err := there.encode()
 	if err != nil {
 		return Routine{}, err
@@ -341,10 +378,10 @@ func (s *Store) create(ctx context.Context, tx *sql.Tx, whaleID, messageID int64
 	res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
 			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen,
 			remind, once, until_ms)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
 		spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
-		spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen,
+		spec.TokenCap, spec.StaleAfter.Milliseconds(), paused, now, now, now, seen,
 		spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
 	if err != nil {
 		return Routine{}, err
@@ -404,9 +441,12 @@ func (s *Store) Get(ctx context.Context, id int64) (Routine, error) {
 	return r.Routine, err
 }
 
-// Delete removes a routine and its runs.
+// Delete removes a routine with its runs and trials.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := deleteTrials(ctx, tx, `routine_id = ?`, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs WHERE routine_id = ?`, id); err != nil {
 			return err
 		}
@@ -414,9 +454,12 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	})
 }
 
-// DeleteWhale removes a whale's routines, their runs and its offers, as part of the
-// transaction that deletes the whale.
+// DeleteWhale removes a whale's routines with their runs and trials, and its
+// offers, as part of the transaction that deletes the whale.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
+	if err := deleteTrials(ctx, tx, `whale_id = ?`, whaleID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs
 		WHERE routine_id IN (SELECT id FROM routines WHERE whale_id = ?)`, whaleID); err != nil {
 		return err

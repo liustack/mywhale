@@ -141,9 +141,17 @@ type Preset struct {
 	// Computer lets it control the user's computer. When the program for it does
 	// not suit dsh, Start gives ErrOtherOperator.
 	Computer bool
+	// Look is for a whale that only looks, next to the Preset it works with. Of the
+	// tools of dsh it has LookTools and no others, and of ours also the one to say
+	// what it would do. Its Permission is to read, and it never has Computer.
+	Look bool
 
 	whale int64
 }
+
+// LookTools are the tools of dsh that change nothing. web_fetch only gets a page,
+// it has no way to send one.
+var LookTools = []string{"read", "read_image", "glob", "grep", "web_search", "web_fetch", "skill"}
 
 // Mode is how a message joins what is going on.
 type Mode string

@@ -3,6 +3,7 @@ package connector_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,7 +21,8 @@ import (
 	"github.com/liustack/mywhale/connector"
 )
 
-// relayed is a Relay on a local address. The token of a whale is its number.
+// relayed is a Relay on a local address. The token of a whale is its number, with
+// looking behind it when it only looks.
 type relayed struct {
 	*fixture
 	*connector.Relay
@@ -40,11 +42,12 @@ func newRelay(t *testing.T, f *fixture, set ...func(*connector.RelayConfig)) *re
 	}
 	r.Relay = connector.NewRelay(cfg)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		whale, err := strconv.ParseInt(strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "), 10, 64)
+		token, look := strings.CutSuffix(strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "), looking)
+		whale, err := strconv.ParseInt(token, 10, 64)
 		if err != nil {
 			t.Errorf("no token: %v", err)
 		}
-		r.Serve(w, req, whale)
+		r.Serve(w, req, whale, look)
 	}))
 	t.Cleanup(srv.Close)
 	t.Cleanup(r.Close)
@@ -52,10 +55,16 @@ func newRelay(t *testing.T, f *fixture, set ...func(*connector.RelayConfig)) *re
 	return r
 }
 
+const looking = "-looking"
+
 // dial connects a whale to its only connector, the way dsh does.
 func (r *relayed) dial(whale int64) (*mcp.ClientSession, error) {
+	return r.dialAs(whale, strconv.FormatInt(whale, 10))
+}
+
+func (r *relayed) dialAs(whale int64, token string) (*mcp.ClientSession, error) {
 	r.Helper()
-	set, err := r.s.ForWhale(ctx, whale, connector.Address{URL: r.url, Token: strconv.FormatInt(whale, 10)})
+	set, err := r.s.ForWhale(ctx, whale, connector.Address{URL: r.url, Token: token})
 	must(r.T, err)
 	if len(set.Rows) != 1 {
 		r.Fatalf("whale %d has %d connectors, left out are %+v", whale, len(set.Rows), set.Left)
@@ -421,6 +430,59 @@ func TestARelayAsksFirst(t *testing.T) {
 	})
 	if text, failed := call(t, r.join(blue), "send", nil); failed || text != "sent" {
 		t.Errorf("directly: %q", text)
+	}
+}
+
+// It must never happen that a whale that only looks has a tool called that may
+// change something, whatever the user lets it do otherwise.
+func TestARelayHoldsWhatALookMayNotCall(t *testing.T) {
+	f := newFixture(t)
+	var called []string
+	srv := mcp.NewServer(&mcp.Implementation{Name: "ledger", Version: "1"}, nil)
+	for name, readOnly := range map[string]bool{"look": true, "peek": true, "gone": true, "send": false, "wipe": false} {
+		srv.AddTool(&mcp.Tool{Name: name, InputSchema: schema, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly}},
+			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				called = append(called, name)
+				return says("did " + name), nil
+			})
+	}
+	c := f.check(f.create(remote("ledger", serve(t, srv).URL)).ID)
+	for tool, tier := range map[string]connector.Tier{"send": connector.Direct, "peek": connector.Ask, "gone": connector.Off} {
+		must(t, f.s.SetTier(ctx, c.ID, tool, tier))
+	}
+	var held []string
+	var lost error
+	r := newRelay(t, f, func(cfg *connector.RelayConfig) {
+		cfg.Ask = func(context.Context, connector.Call) error { t.Error("the user is asked about a look"); return nil }
+		cfg.Hold = func(_ context.Context, c connector.Call, asks bool) error {
+			held = append(held, fmt.Sprint(c.WhaleID, " ", c.Connector.Name, " ", c.Tool, " ", string(c.Args), " ", asks))
+			return lost
+		}
+	})
+	s, err := r.dialAs(blue, strconv.FormatInt(blue, 10)+looking)
+	must(t, err)
+	defer s.Close()
+	for tool, want := range map[string]string{"look": "did look", "send": "Not done", "wipe": "Not done", "peek": "Not done"} {
+		if text, failed := call(t, s, tool, map[string]any{"to": "all"}); failed || !strings.HasPrefix(text, want) {
+			t.Errorf("%s: %q, failed %v", tool, text, failed)
+		}
+	}
+	if text, failed := call(t, s, "gone", nil); !failed {
+		t.Errorf("one that is off: %q", text)
+	}
+	slices.Sort(held)
+	want := []string{
+		fmt.Sprint(blue, ` ledger peek {"to":"all"} true`), fmt.Sprint(blue, ` ledger send {"to":"all"} false`), fmt.Sprint(blue, ` ledger wipe {"to":"all"} true`),
+	}
+	if !slices.Equal(held, want) {
+		t.Errorf("held %q\nwant %q", held, want)
+	}
+	lost = errors.New("disk full")
+	if text, failed := call(t, s, "send", nil); !failed || strings.HasPrefix(text, "Not done:") {
+		t.Errorf("a call nobody will hear of: %q", text)
+	}
+	if !slices.Equal(called, []string{"look"}) {
+		t.Errorf("called were %v", called)
 	}
 }
 
