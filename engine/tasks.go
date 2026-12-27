@@ -640,10 +640,19 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		return out, err
 	}
 	// The pages are looked at before the task is held up: that takes seconds, and
-	// the task can still be stopped meanwhile.
-	seen, err := b.e.seeEvidence(ctx, c.WhaleID, k.WorkDir, f.Evidence)
+	// the task can still be stopped meanwhile. All of them share the time dsh gives
+	// a tool.
+	looks, cancel := context.WithTimeout(ctx, pagesTime)
+	defer cancel()
+	seen, err := b.e.seeEvidence(looks, c.WhaleID, k.WorkDir, f.Evidence)
 	if err != nil {
 		return out, err
+	}
+	var faulty []faultyPage
+	if !f.Failed {
+		if faulty, err = b.e.faultyPages(looks, c.WhaleID, k); err != nil {
+			return out, err
+		}
 	}
 	err = w.call(ctx, func() error {
 		w.syncPhase()
@@ -654,6 +663,9 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 			return refuse("This task is being stopped. Do nothing more.")
 		case k.phase != task.Running:
 			return refuse("Something you asked the user is still open. Close the task once they have answered.")
+		}
+		if fix := w.toFix(faulty); len(fix) > 0 {
+			return fix
 		}
 		var done task.Task
 		var err error

@@ -95,3 +95,18 @@ func presented(pages []PageLook) string {
 	}
 	return b.String()
 }
+
+// PagesFirst keeps a long task open: the web pages it changed have problems that
+// it has not been told of yet.
+type PagesFirst []PageLook
+
+func (p PagesFirst) Error() string { return fmt.Sprintf("tools: %d pages to fix first", len(p)) }
+
+func (p PagesFirst) text(taskID int64) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Task #%d is not closed. The app opened the web pages this task changed, and they have problems. Fix them, then call task_finish again:", taskID)
+	for _, page := range p {
+		fmt.Fprintf(&b, "\n%s:%s", page.Path, page.problems())
+	}
+	return b.String()
+}

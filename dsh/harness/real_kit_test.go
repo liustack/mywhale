@@ -383,8 +383,11 @@ func TestRealKitLooksAtPages(t *testing.T) {
 			t.Errorf("%s: %+v, looked at %v, %v", path, l.Verdict, ok, err)
 		}
 	}
-	if len(back) == 0 && !slices.Contains(s.called, "page_check") {
-		t.Error("nobody looked at the changed page")
+	// Whoever looked, the page as it is now has to have been seen working.
+	if l, ok, err := p.PageLook(p.ctx, w.ID, old); err != nil || !ok {
+		t.Errorf("nobody looked at the changed page: %v", err)
+	} else if l.State != engine.PageGood {
+		t.Errorf("the changed page: %+v", l.Verdict)
 	}
 }
 

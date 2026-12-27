@@ -118,3 +118,16 @@ func TestTaskContinue(t *testing.T) {
 		bad{"task_continue", args{"id": 6, "brief": strings.Repeat("a", tools.MaxBrief+1)}, "brief is too long"},
 	)
 }
+
+// A task is told what is wrong with the pages it changed, and stays open.
+func TestTaskFinishWithPagesToFix(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.fake.err = tools.PagesFirst{{Path: "/p/菜单.html", Errors: []tools.PageError{{File: "菜单.html", Line: 3, Text: "ReferenceError: x"}}}}
+	got, isErr := invoke(t, s, "task_finish", args{"task_id": 6, "summary": "s"})
+	want := "Task #6 is not closed. The app opened the web pages this task changed, and they have problems. Fix them, then call task_finish again:\n" +
+		"/p/菜单.html:\n- 菜单.html, line 3: ReferenceError: x. Nothing caught this. Fix it there."
+	if !isErr || got != want {
+		t.Errorf("got error=%v\n%s\nwant\n%s", isErr, got, want)
+	}
+}

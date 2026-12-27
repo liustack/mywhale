@@ -22,6 +22,7 @@ You work in /a/发票. Commands start there, and you may change files there and 
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
 - At each new stage, say where you are with task_progress, task_id 7.
+- If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
 - When the job is done, check the result yourself, then call task_finish with task_id 7, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
 </mywhale-note>

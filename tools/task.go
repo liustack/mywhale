@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -166,6 +167,9 @@ func (s *Server) addTaskTools() {
 				return "", v.err
 			}
 			t, err := s.cfg.Backend.FinishTask(ctx, c, TaskFinish{Summary: a.Summary, Failed: a.Failed, Evidence: a.Evidence})
+			if fix, ok := errors.AsType[PagesFirst](err); ok {
+				return "", Refusal(fix.text(c.TaskID))
+			}
 			if err != nil {
 				return "", err
 			}

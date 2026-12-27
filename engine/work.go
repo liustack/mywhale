@@ -28,26 +28,27 @@ import (
 // The phase follows one rule: Stopped and Interrupted are only set once
 // nothing runs any more (settleWork), and Verified only by task.Finish.
 type work struct {
-	id, card int64
-	run      int64  // of a routine, 0 for none
-	handoff  int64  // the request of another whale it is done for
-	message  int64  // that it came of
-	followUp string // what it was last woken for, see wake
-	wokenBy  int64  // the message it was woken over
-	limit    int64
-	dir      string // its own, for what it makes
-	folder   string // the one of the user it changes, without links, or empty
-	copy     string // a git worktree of folder that it works in instead, see atDesk
-	branch   string // of the copy
-	fresh    bool   // it has not worked yet, so it may still get a copy
-	parallel bool   // the whale asked for a copy should another task change folder
-	holds    bool   // it changes folder, and nobody else may, see writers
-	queued   int64  // the task it waits for, as that one changes folder
-	looked   bool   // what is in its folder was noted as it began, see lookAround
-	title    string
-	brief    string
-	why      string // how a run of a routine came about, not kept
-	outside  bool   // begun by a turn that had read outside content
+	id, card  int64
+	run       int64  // of a routine, 0 for none
+	handoff   int64  // the request of another whale it is done for
+	message   int64  // that it came of
+	followUp  string // what it was last woken for, see wake
+	wokenBy   int64  // the message it was woken over
+	limit     int64
+	dir       string                 // its own, for what it makes
+	folder    string                 // the one of the user it changes, without links, or empty
+	copy      string                 // a git worktree of folder that it works in instead, see atDesk
+	branch    string                 // of the copy
+	fresh     bool                   // it has not worked yet, so it may still get a copy
+	parallel  bool                   // the whale asked for a copy should another task change folder
+	holds     bool                   // it changes folder, and nobody else may, see writers
+	queued    int64                  // the task it waits for, as that one changes folder
+	looked    bool                   // what is in its folder was noted as it began, see lookAround
+	toldPages map[string]pageVersion // the faulty pages it heard of, see toFix
+	title     string
+	brief     string
+	why       string // how a run of a routine came about, not kept
+	outside   bool   // begun by a turn that had read outside content
 
 	phase   task.Phase
 	note    string
@@ -121,7 +122,7 @@ func newWork(e *Engine, k task.Task) *conversation {
 	c.work = &work{
 		id: k.ID, card: k.CardID, message: k.Origin.MessageID, followUp: k.FollowUp, wokenBy: k.WokenBy, limit: k.TokenLimit,
 		dir: e.taskDir(k), title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
-		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{},
+		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{}, toldPages: map[string]pageVersion{},
 	}
 	if k.WorkDir != c.work.dir {
 		c.work.folder = k.WorkDir

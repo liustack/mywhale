@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -266,6 +267,49 @@ func TestATaskWhoseFolderIsGoneDoesNotBegin(t *testing.T) {
 		phase(t, w, first.ID, engine.TaskClaimed)
 		if k := phase(t, w, second.ID, engine.TaskInterrupted); k.Why == nil || k.Why.Kind != engine.NoticeFolderGone || k.Why.Detail != inner {
 			t.Errorf("why: %+v", k.Why)
+		}
+	})
+}
+
+// A task that changes a web page in a folder of the user hears what is wrong with
+// it before it closes, as present tells the chat, once for each version of it.
+func TestATaskHearsWhatIsWrongWithAPageItChanged(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		mine := attached(w, id)
+		menu := putIn(t, mine, "菜单.html", "fine")
+		var told []string
+		var refused []bool
+		done := func(turn *enginetest.Turn) {
+			answer, no := turn.Done("加好了")
+			told, refused = append(told, answer), append(refused, no)
+		}
+		first := startIn(w, id, "加时钟", mine, func(turn *enginetest.Turn) {
+			write(turn, "菜单.html", "broken")
+			done(turn)
+			done(turn) // as it is, it has been told
+		})
+		w.Sleep(2 * looksTime)
+		phase(t, w, first.ID, engine.TaskClaimed)
+		if !slices.Equal(refused, []bool{true, false}) {
+			t.Fatalf("refused %v: %q", refused, told)
+		}
+		contains(t, "what it was told", told[0], menu, "line 3", "call task_finish again")
+
+		told, refused = nil, nil
+		second := startIn(w, id, "修时钟", mine, func(turn *enginetest.Turn) {
+			write(turn, "菜单.html", "broken again")
+			done(turn)
+			write(turn, "菜单.html", "fine with a clock")
+			done(turn)
+		})
+		w.Sleep(2 * looksTime)
+		phase(t, w, second.ID, engine.TaskClaimed)
+		if !slices.Equal(refused, []bool{true, false}) {
+			t.Fatalf("refused %v: %q", refused, told)
+		}
+		if l, ok, err := w.PageLook(ctx, id, menu); err != nil || !ok || l.State != engine.PageGood {
+			t.Errorf("the page as it is now: %+v, %v, %v", l, ok, err)
 		}
 	})
 }
