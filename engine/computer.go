@@ -75,9 +75,11 @@ const (
 // takes, see Ask.App. Within one that is allowed the single steps are not asked
 // about.
 type ComputerUse struct {
-	// On is for all whales but those in Except.
-	On     bool
-	Except []int64
+	On bool
+	// Everyone: all whales have it but those in Except, one that comes later too.
+	// Otherwise it is only for those in Only.
+	Everyone     bool
+	Except, Only []int64
 	// Pending: dsh has not been set up accordingly yet. It is once all whales are
 	// at rest.
 	Pending bool
@@ -111,6 +113,16 @@ const (
 type computerSetting struct {
 	On     bool    `json:"on"`
 	Except []int64 `json:"except,omitempty"`
+	ByName bool    `json:"by_name,omitempty"`
+	Only   []int64 `json:"only,omitempty"`
+}
+
+// has says whether a whale may control the computer.
+func (s computerSetting) has(whaleID int64) bool {
+	if s.ByName {
+		return s.On && slices.Contains(s.Only, whaleID)
+	}
+	return s.On && !slices.Contains(s.Except, whaleID)
 }
 
 // desk is what is known of the program that controls the computer.
@@ -144,7 +156,7 @@ func (e *Engine) Computer(ctx context.Context) (ComputerUse, error) {
 		return ComputerUse{}, err
 	}
 	out := ComputerUse{
-		On: set.On, Except: set.Except, Usable: e.canOperate(), System: e.cfg.MacOS,
+		On: set.On, Everyone: !set.ByName, Except: set.Except, Only: set.Only, Usable: e.canOperate(), System: e.cfg.MacOS,
 		Supported: atLeast(e.cfg.MacOS, oldestMacOS), Needs: strconv.Itoa(oldestMacOS),
 		Pending: e.keeper.computerDiffers(),
 	}
@@ -164,16 +176,25 @@ func (e *Engine) SetComputer(ctx context.Context, on bool) error {
 	return e.changeComputer(ctx, func(s *computerSetting) { s.On = on })
 }
 
-// LetOperate leaves a single whale out, or takes it in again. It counts while the
-// others may.
+// SetOperateEveryone gives the computer to all whales, those yet to come too, or
+// only to those LetOperate names. Neither switches it on or off.
+func (e *Engine) SetOperateEveryone(ctx context.Context, everyone bool) error {
+	return e.changeComputer(ctx, func(s *computerSetting) { s.ByName = !everyone })
+}
+
+// LetOperate leaves a single whale out or takes it in, whatever the others have.
 func (e *Engine) LetOperate(ctx context.Context, whaleID int64, may bool) error {
 	if _, err := e.whales.Whale(ctx, whaleID); err != nil {
 		return err
 	}
 	return e.changeComputer(ctx, func(s *computerSetting) {
-		s.Except = slices.DeleteFunc(s.Except, func(id int64) bool { return id == whaleID })
-		if !may {
-			s.Except = append(s.Except, whaleID)
+		apart, is := &s.Except, !may
+		if s.ByName {
+			apart, is = &s.Only, may
+		}
+		*apart = slices.DeleteFunc(*apart, func(id int64) bool { return id == whaleID })
+		if is {
+			*apart = append(*apart, whaleID)
 		}
 	})
 }
@@ -200,7 +221,7 @@ func (e *Engine) computerSetting(ctx context.Context) (s computerSetting, err er
 // operates gives who may control the computer, as far as the user is concerned.
 func (e *Engine) operates(ctx context.Context) (func(whaleID int64) bool, error) {
 	s, err := e.computerSetting(ctx)
-	return func(id int64) bool { return s.On && !slices.Contains(s.Except, id) }, err
+	return s.has, err
 }
 
 // leaveOperator goes on without the program, which does not suit dsh.

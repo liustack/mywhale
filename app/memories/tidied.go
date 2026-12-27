@@ -24,9 +24,9 @@ func Tidied(panel ui.Element, whale int64, name string, book Book, now func() ti
 			ui.For(all, func(t Tidy) int64 { return t.ID }, func(t Tidy) { tidy(t, whale, book, now()) })
 		})
 	}, func() {
-		ui.Text(locales.CleanupNone).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+		kit.None(locales.CleanupNone)
 	})
-	kit.Choices(func(big kit.Large) { big.Button(locales.CleanupClose(), kit.Plain, done).AutoFocus() })
+	kit.Choices(func(big kit.Large) { big.Button(locales.CommonDone(), kit.Prominent, done).AutoFocus() })
 }
 
 // tidy 是一次整理。
@@ -45,23 +45,20 @@ func tidy(t Tidy, whale int64, book Book, now time.Time) {
 	kit.GroupWith(when, under, more, func() {
 		switch {
 		case !t.Done:
-			kit.Fact("exclamationmark.circle", locales.CleanupFailed(), locales.CleanupFailedDetail(), nil)
+			kit.Fact(kit.SymTrouble, locales.CleanupFailed(), locales.CleanupFailedDetail(), nil)
 			return
 		case len(t.Changes) == 0:
 			kit.Still(theme.Row, func() { ui.Text(locales.CleanupNothing).Style(theme.Body, s.TextColor(theme.Secondary)) })
 			return
 		}
-		for i, c := range t.Changes {
-			if i > 0 {
-				kit.Rule(theme.Lead)
-			}
+		for _, c := range t.Changes {
 			switch {
 			case c.Gone:
-				kit.Fact("minus.circle", c.Text, locales.CleanupForgot(), nil)
+				kit.Fact(kit.SymRemove, c.Text, locales.CleanupForgot(), nil)
 			case c.Was != "":
-				kit.Fact("arrow.triangle.2.circlepath", c.Text, locales.CleanupWas(c.Was), nil)
+				kit.Fact(kit.SymChanged, c.Text, locales.CleanupWas(c.Was), nil)
 			default:
-				kit.Fact("plus.circle", c.Text, locales.CleanupAdded(), nil)
+				kit.Fact(kit.SymAdded, c.Text, locales.CleanupAdded(), nil)
 			}
 		}
 	})

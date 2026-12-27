@@ -35,7 +35,7 @@ const (
 // DiaryUse 是鲸鱼能不能用其中一样。
 type DiaryUse struct {
 	Connector int64 // 它是哪个连接器，一次都没打开过是 0
-	On        bool  // 所有鲸鱼都有，除了单独关掉的
+	On        bool  // 开着，给了谁另算
 	Supported bool  // 系统够新。Needs 是最低的 macOS 版本
 	Needs     string
 	Usable    bool // 去读日历的那个程序在
@@ -49,7 +49,7 @@ type Diaries interface {
 	Watch(fn func()) (stop func())
 	// Look 同 Watch，听着的时候还隔一会儿问一次系统，你在系统设置里一允许就知道。
 	Look(fn func()) (stop func())
-	// Set 让所有鲸鱼能用，或者全都收回。头一次打开，系统接着会问你。
+	// Set 管开和关，不动给了谁。头一次打开给所有鲸鱼，系统接着会问你。
 	Set(d Diary, on bool) error
 	// Ask 让系统问你。只有 LeaveUnasked 的时候问得出来，答过的只能去系统设置里改。
 	Ask(d Diary) error
@@ -145,7 +145,7 @@ func (k *Sockets) diaryUse(d Diary) DiaryUse { k.beat.Heed(); return k.diaries.D
 func (k *Sockets) diaryLook(d diary) kit.ShelfLook {
 	l := kit.ShelfLook{Title: d.title(), Icon: d.icon}
 	u := k.diaryUse(d.kind)
-	if c, ok := k.find(u.Connector); ok && k.anyone(c.ID) {
+	if c, ok := k.find(u.Connector); ok && u.On {
 		if l.State = u.Short(); l.State == "" {
 			l.State, l.Busy = k.ailing(c)
 		}
@@ -153,21 +153,15 @@ func (k *Sockets) diaryLook(d diary) kit.ShelfLook {
 	return l
 }
 
-// anyone 说有没有哪头鲸鱼能用一个连接器。都收回了，才是真的关着。
-func (k *Sockets) anyone(id int64) bool {
-	c, _ := k.find(id)
-	return c.Everyone || slices.ContainsFunc(k.pod(), func(w whales.Whale) bool { return k.use(id, w.ID).State != Off })
-}
-
 // keeping 是日历或提醒事项那一页：一个开关，开了以后系统让没让，和打开之前要知道的事。
 // 谁能用和它的工具收在「更多」里，有哪一样不是默认的样子，一打开就摊开着。
 func (k *Sockets) keeping(d diary) {
 	use := func() DiaryUse { return k.diaryUse(d.kind) }
 	id := func() int64 { return use().Connector }
-	on := func() bool { return id() != 0 && k.anyone(id()) }
+	on := func() bool { return use().On }
 	set := func(on bool) error { return k.diaries.Set(d.kind, on) }
 	access := whales.Access{
-		All: k.pod, Everyone: func() bool { return use().On }, SetEveryone: set,
+		All: k.pod, Everyone: func() bool { c, _ := k.find(id()); return c.Everyone }, SetEveryone: func(everyone bool) error { return k.rack.SetForEveryone(ui.Untrack(id), everyone) },
 		On:  func(whale int64) bool { return k.use(id(), whale).State != Off },
 		Set: func(whale int64, on bool) error { return k.rack.SetForWhale(ui.Untrack(id), whale, on) },
 	}
@@ -176,12 +170,12 @@ func (k *Sockets) keeping(d diary) {
 			switch u := ui.Untrack(use); {
 			case !u.Supported:
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
+					kit.Fact(kit.SymTrouble, locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
 				})
 				return
 			case !u.Usable:
 				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
+					kit.Fact(kit.SymTrouble, locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
 				})
 				return
 			}
@@ -205,12 +199,12 @@ func (k *Sockets) keeping(d diary) {
 		ui.DynamicOn(func() string { return k.unasked(id()) }, func(unasked string) {
 			kit.Group(locales.OnceOnHeading(), "", func() {
 				if unasked != "" {
-					kit.Fact("hand.raised.slash", unasked, "", nil)
+					kit.Fact(kit.SymUnasked, unasked, "", nil)
 				} else {
-					kit.Fact("hand.raised", d.asks(), "", nil)
+					kit.Fact(kit.SymAsks, d.asks(), "", nil)
 				}
 				kit.Fact(d.icon, d.here(), locales.DiaryHereMore(), nil)
-				kit.Fact("arrow.up.message", locales.DiarySent(), locales.DiarySentMore(), nil)
+				kit.Fact(kit.SymSent, locales.DiarySent(), locales.DiarySentMore(), nil)
 			})
 		})
 		ui.Show(func() bool { u := use(); return u.Supported && u.Usable && on() }, func() {
@@ -240,7 +234,7 @@ func (k *Sockets) leave(d diary, use func() DiaryUse) {
 	}
 	now := func() look { u := use(); return look{u.Leave, u.Asking} }
 	kit.Group(locales.DiaryRights(), "", func() {
-		kit.Entry(theme.RowTall, func() { kit.Icon(d.icon, theme.IconRow, theme.Label) }, func() {
+		kit.Entry(theme.RowTall, func() { kit.Icon(d.icon, theme.IconRow, theme.Secondary) }, func() {
 			kit.Two(func() { ui.Text(d.right()).Style(theme.Body) }, func() {
 				ui.Text(func() string { return d.why(now().leave) }).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 			})
@@ -252,7 +246,7 @@ func (k *Sockets) leave(d diary, use func() DiaryUse) {
 					kit.Mark{Text: locales.DiaryAsking(), Busy: true}.Show()
 				case n.leave == LeaveAll:
 					ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-						kit.Icon("checkmark", theme.IconNote, theme.Secondary)
+						kit.Icon(kit.SymApprove, theme.IconNote, theme.Secondary)
 						ui.Text(locales.ComputerAllowed()).Style(theme.Note, theme.OneLine)
 					})
 				case n.leave == LeaveRestricted: // 去了也改不了
@@ -301,24 +295,26 @@ func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func()) {
 	beat.Follow(rack.Watch)
 	beat.Follow(all.Watch)
 	type look struct {
-		on    bool
-		leave Leave
+		on, has bool // 开着，这头鲸鱼也有
+		leave   Leave
 	}
 	ui.DynamicOn(func() look {
 		beat.Heed()
 		u := all.Diary(kind)
 		has := slices.ContainsFunc(rack.OfWhale(whale), func(x Use) bool { return x.Connector == u.Connector && x.State != Off })
-		return look{has, u.Leave}
+		return look{u.On, has, u.Leave}
 	}, func(l look) {
-		if l.on && l.leave == LeaveAll {
+		if l.has && l.leave == LeaveAll {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
-				kit.Icon("checkmark", theme.IconRow, theme.Secondary)
+				kit.Icon(kit.SymApprove, theme.IconRow, theme.Secondary)
 				ui.Text(d.ready()).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
 			})
 			return
 		}
 		why, act := d.off(), locales.OfferSwitch()
 		switch {
+		case l.on && !l.has:
+			why, act = locales.OfferLeftOut(), locales.NoticesLook()
 		case l.on && l.leave == LeaveAddOnly:
 			why, act = locales.OfferAddOnly(), locales.ComputerAllow()
 		case l.on:

@@ -29,7 +29,7 @@ func (d *desk) groups() []string {
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
 // 第一组的标题从工具栏底下起。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"目标", "任务", "自动化", "产物", "记忆与其他"}
+	want := []string{"目标", "支线", "自动化", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)
@@ -49,7 +49,7 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 }
 
 // 小鲸和别的一样有目标，一直守着，所以没有「怎么才算」，编辑它的小窗口里也没有「更多」。
-// 刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
+// 刚建的一头还没写，留一行让你写，空的支线和产物整组不出现。
 func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
 	duty := d.world.Services().Whales.Whales()[0].Duty
@@ -118,7 +118,7 @@ func TestRoutinesAreQuietInTheInspector(t *testing.T) {
 	}
 }
 
-// 没完的后台任务全在，完了的只露最近一件，别的点「全部」才摊开。
+// 没完的支线全在，完了的只露最近一件，别的点「全部」才摊开。
 func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1600, w: theme.WindowWidth})
 	if _, ok := d.starts("把 README 译成英文，"); !ok {
@@ -127,7 +127,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	if _, ok := d.starts("给旧截图统一裁边，"); ok {
 		t.Error("更早完了的也露着")
 	}
-	d.tap(t, "全部 2 个")
+	d.tap(t, "全部 2 条")
 	if _, ok := d.starts("给旧截图统一裁边，"); !ok {
 		t.Error("点了全部还是没有")
 	}
@@ -139,7 +139,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	}
 }
 
-// 一件例行任务都没有，也有一行带你去建。
+// 一条自动化都没有，也有一行带你去建。
 func TestNoRoutinesStillOffersOne(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1600, w: theme.WindowWidth})
 	d.tap(t, "新建自动化…")
@@ -252,7 +252,7 @@ func TestAllMemories(t *testing.T) {
 	}
 }
 
-// 做成了的后台任务，点一下就把下次照做的表填好。没做成的，说一句就去做。
+// 做成了的支线，点一下就把下次照做的表填好。没做成的，说一句就去做。
 func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	at := func(d *desk) {
 		t.Helper()

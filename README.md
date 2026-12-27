@@ -49,7 +49,7 @@ This is an experiment, and it is not affiliated with DeepSeek.
 
 ## Where it stands
 
-The groundwork is written and tested: memory, chat history, tasks, automations, approvals and keeping track of spending. The app builds and runs from source today, and the whole of it works: the chat, the whales, artifacts, the page viewer, the commands. What is left is the last mile to a release: signing and notarizing a build you can download, not the app itself. Letting a whale push a goal forward on its own, with a spending cap and a rule for when to stop, is planned but not designed yet.
+The groundwork is written and tested: memory, chat history, threads, automations, approvals and keeping track of spending. The app builds and runs from source today, and the whole of it works: the chat, the whales, artifacts, the page viewer, the commands. What is left is the last mile to a release: signing and notarizing a build you can download, not the app itself. Letting a whale push a goal forward on its own, with a spending cap and a rule for when to stop, is planned but not designed yet.
 
 To hear when it does, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when there is a version. The [roadmap](docs/internals/roadmap.md) lists each stage and how far it has got.
 

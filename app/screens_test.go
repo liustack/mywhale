@@ -70,7 +70,7 @@ func screens(tall bool) []screen {
 	out = append(out, screen{name: "待处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
-	add("任务那一页", fake.Tokyo, func(d *desk, t testing.TB) {
+	add("支线那一页", fake.Tokyo, func(d *desk, t testing.TB) {
 		d.tap(t, survey+"，在做")
 		d.Advance(time.Second)
 	})

@@ -114,7 +114,7 @@ func putBack(task func() Task, h Hands) {
 		if now == (standing{}) {
 			return
 		}
-		kit.Entry(theme.RowTall, func() { kit.Icon("arrow.uturn.backward", theme.IconRow, theme.Secondary) }, func() {
+		kit.Entry(theme.RowTall, func() { kit.Icon(kit.SymUndo, theme.IconRow, theme.Secondary) }, func() {
 			kit.Two(func() { ui.Text(now.title).Style(theme.Body) }, func() { ui.Text(now.under).Style(theme.Note, theme.Figures) })
 			if now.undo {
 				kit.Button(locales.CommonUndo(), kit.Plain, func() { b.undo(now.round) }).Disabled(b.busy)
@@ -404,6 +404,7 @@ func (b *back) leftovers() {
 	kit.Choices(func(big kit.Large) {
 		if done.Files > 0 && !undone {
 			big.Button(locales.CommonUndo(), kit.Plain, func() { b.undo(round) })
+			ui.Spacer()
 		}
 		big.Button(locales.CommonDone(), kit.Prominent, func() { b.open.Set(false) })
 	})

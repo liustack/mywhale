@@ -215,7 +215,7 @@ func TestPastedPictureAndFilesBecomeAttachments(t *testing.T) {
 	if !k.HasText("对账单.csv") || !k.HasText("粘贴的图片 1.png") {
 		t.Fatalf("附件条上没有两个附件：%q", k.Texts())
 	}
-	if err := k.Click("去掉 对账单.csv"); err != nil {
+	if err := k.Click("移除 对账单.csv"); err != nil {
 		t.Fatal(err)
 	}
 	if got := k.thread.Files.Peek(); len(got) != 1 || got[0].Shape != (files.Shape{W: 40, H: 30}) {
@@ -331,14 +331,14 @@ func (f frozen) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, fu
 
 func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
 
-// working 是 frozen，任务还在做。
+// working 是 frozen，支线还在做。
 type working struct{ frozen }
 
 func (w working) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
 	return w.all, chat.Busy, func() {}
 }
 
-// 任务报的进度就写在经过里，按先后一句一行，不用点开。最近那句是活的，等你定事和做完了就不再是。
+// 支线报的进度就写在经过里，按先后一句一行，不用点开。最近那句是活的，等你定事和做完了就不再是。
 func TestProgressIsReadWithoutOpeningAnything(t *testing.T) {
 	note := func(id int64, text string) chat.Entry {
 		return chat.Entry{ID: id, Kind: chat.Progress, At: noon, Text: text}
@@ -425,7 +425,7 @@ func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 		{"写了 1 个文件，没写成 b.txt", "Wrote 1 file · Couldn’t write b.txt", []chat.Step{did(chat.DeedWrite, "a.txt"), failed(chat.DeedWrite, "b.txt")}},
 		{"读了 1 个文件，有 2 步没成", "Read 1 file · 2 steps didn’t work",
 			[]chat.Step{failed(chat.DeedWrite, "b.txt"), did(chat.DeedRead, "a.txt"), failed(chat.DeedChange, "c.txt")}},
-		{"看手上的任务 没成", "Didn’t work: Check its tasks", []chat.Step{failed(chat.DeedTasks, "")}},
+		{"看手上的支线 没成", "Didn’t work: Check its threads", []chat.Step{failed(chat.DeedTasks, "")}},
 		{"跳过了 1 次", "Skipped 1 step", []chat.Step{skipped}},
 		{"写了 1 个文件，交出文件 1 次", "Wrote 1 file · Handed over files once", []chat.Step{did(chat.DeedWrite, "a.txt"), did(chat.DeedPresent, "a.txt")}},
 		{"移到废纸篓 1 次，没能移到废纸篓 b.png", "Moved files to the Trash once · Couldn’t move b.png to the Trash", []chat.Step{did(chat.DeedTrash, "a.png"), failed(chat.DeedTrash, "b.png")}},
@@ -472,7 +472,7 @@ func (k *talk) press(t *testing.T, button string) {
 	k.Advance(time.Second)
 }
 
-// 你带来的图和文件点一下就看，左右翻的是这段对话里的：你带来的，后台任务拿来作证的，它交的，按先后。
+// 你带来的图和文件点一下就看，左右翻的是这段对话里的：你带来的，支线拿来作证的，它交的，按先后。
 func TestWhatYouSentCanBeLookedAt(t *testing.T) {
 	k := start(t, fake.Main, 0)
 	saw := k.looks()

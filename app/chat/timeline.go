@@ -2,7 +2,6 @@ package chat
 
 import (
 	"cmp"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -266,7 +265,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		m.EditItems()
 		if text := l.text.Peek(); text != "" {
-			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon("document.on.document")).OnClick(func() { ui.Current().WriteClipboard(text) })
+			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() { ui.Current().WriteClipboard(text) })
 		}
 		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
 			m.Item(locales.ChatLearn()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
@@ -276,7 +275,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 
 // yours 是你的话：附件在上，话在一个浅灰的泡里，靠右。
 // bubble 是你说的话的样子。转发来的你的原话也是这样。
-var bubble = s.Of(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel), s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
+var bubble = s.Of(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel), s.Padding(theme.RowInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
 
 // quiet 是一行旁白的字。
 var quiet = s.Of(theme.Body, s.TextColor(theme.Secondary))
@@ -295,7 +294,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			case Unsent:
 				ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 					kit.Plainly(locales.ChatUnsent)
-					kit.Button(locales.ChatRetry(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
+					kit.Button(locales.CommonTryAgain(), kit.Quiet, func() { kit.Tell(locales.ChatUnsent(), t.src.Retry(t.Whale, l.id)) })
 				}).Role(ui.RoleStatus)
 			case Sending:
 				v.sending(t, l)
@@ -335,38 +334,13 @@ func (t *Thread) lastYours() *line {
 	return nil
 }
 
-// FileIcon 是文件的图标，按扩展名。
-func FileIcon(name string) string {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".md", ".txt", ".doc", ".docx", ".pages":
-		return "doc.text"
-	case ".pdf":
-		return "doc.richtext"
-	case ".csv", ".xlsx", ".numbers":
-		return "tablecells"
-	case ".key", ".ppt", ".pptx":
-		return "rectangle.on.rectangle"
-	case ".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".svg":
-		return "photo"
-	case ".mp4", ".mov":
-		return "film"
-	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml":
-		return "chevron.left.forwardslash.chevron.right"
-	case ".html", ".htm":
-		return "globe"
-	case ".zip", ".gz", ".dmg":
-		return "archivebox"
-	}
-	return "doc"
-}
-
-// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
+// fileChip 是随话带的一个文件，发之前和发之后一个样子：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
 func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
-	icon := FileIcon(p.Name)
+	icon := kit.FileIcon(p.Name)
 	if a.Folder {
-		icon = "folder"
+		icon = kit.SymFolder
 	}
-	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
+	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), chipped()).Children(func() {
 		p.Icon(icon)
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {
@@ -381,14 +355,22 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 	})
 }
 
+// chipped 是随话带的一个文件那块底，小面板里的也是。
+func chipped() s.Attr {
+	return s.Of(s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.TrayThumb)), s.Padding(0, theme.MD), s.Radius(theme.RadiusRow), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth))
+}
+
 // theirs 是鲸鱼的话。不装框，直接写在底上，读着像文章。还没写出字时是「在想」。
 func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			ui.DynamicOn(func() bool { return t.Pace.Get() == Stopping }, func(stopping bool) {
-				if stopping {
+			ui.DynamicOn(t.Pace.Get, func(p Pace) {
+				switch p {
+				case Stopping:
 					kit.Busy(theme.SpinSmall)
 					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
+					return
+				case Unstopped: // 停不掉的写在卡片上
 					return
 				}
 				ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
@@ -434,8 +416,8 @@ func (v *Stage) activity(t *Thread, l *line, a Activity) {
 		ui.Text(summary(a)).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary))
 		kit.Chevron(l.open.Get)
 	})
-	ui.Show(l.open, func() {
-		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.XS), s.Padding(0, 0, 0, theme.MD), s.BorderWidth(0, 0, 0, theme.Line), s.BorderColor(theme.Separator), s.Gap(theme.SM)).Children(func() {
+	kit.Reveal(l.open.Get, func() {
+		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.MD), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
 				v.step(st)
 			}

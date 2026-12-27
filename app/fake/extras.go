@@ -452,7 +452,7 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 		on, own := k.w.extras.switched[at]
 		u.Own = own
 		switch odd, ok := k.w.extras.sockets[at]; {
-		case own && !on || !own && !c.Everyone:
+		case c.Off, own && !on, !own && !c.Everyone:
 			u.State = connectors.Off
 		case c.Trial != connectors.Works:
 			u.State, u.Why, u.Detail = connectors.Held, c.Why, c.Detail
@@ -514,19 +514,9 @@ func (w *World) LeaveLogins(there bool) {
 
 func (k rack) SetBrowser(on bool) error {
 	for _, c := range k.Connectors() {
-		if !c.Browser {
-			continue
+		if c.Browser {
+			return k.edit(c.ID, func(c *connectors.Connector) { c.Off = !on })
 		}
-		if !on {
-			k.w.mu.Lock()
-			for key, has := range k.w.extras.switched {
-				if key[0] == c.ID && has {
-					delete(k.w.extras.switched, key)
-				}
-			}
-			k.w.mu.Unlock()
-		}
-		return k.SetForEveryone(c.ID, on)
 	}
 	if !on {
 		return nil
@@ -560,7 +550,7 @@ func (c control) Computer() computer.Use {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	u := c.w.extras.control
-	u.Except, u.Supported, u.Needs = slices.Clone(u.Except), !c.w.extras.prefs.old, "14"
+	u.Except, u.Only, u.Supported, u.Needs = slices.Clone(u.Except), slices.Clone(u.Only), !c.w.extras.prefs.old, "14"
 	return u
 }
 
@@ -583,11 +573,19 @@ func (c control) settle(fn func(u *computer.Use)) error {
 
 func (c control) Set(on bool) error { return c.settle(func(u *computer.Use) { u.On = on }) }
 
+func (c control) SetEveryone(everyone bool) error {
+	return c.settle(func(u *computer.Use) { u.Everyone = everyone })
+}
+
 func (c control) LetWhale(whale int64, may bool) error {
 	return c.settle(func(u *computer.Use) {
-		u.Except = slices.DeleteFunc(slices.Clone(u.Except), func(id int64) bool { return id == whale })
-		if !may {
-			u.Except = append(u.Except, whale)
+		apart, is := &u.Except, !may
+		if !u.Everyone {
+			apart, is = &u.Only, may
+		}
+		*apart = slices.DeleteFunc(slices.Clone(*apart), func(id int64) bool { return id == whale })
+		if is {
+			*apart = append(*apart, whale)
 		}
 	})
 }
@@ -622,7 +620,7 @@ func (d diaries) Diary(k connectors.Diary) connectors.DiaryUse {
 	u := d.w.extras.diaries[k]
 	u.Supported, u.Needs = !d.w.extras.prefs.old, "14"
 	if i := slices.IndexFunc(d.w.extras.plugs, func(c connectors.Connector) bool { return c.Diary == k }); i >= 0 {
-		u.Connector, u.On = d.w.extras.plugs[i].ID, d.w.extras.plugs[i].Everyone
+		u.Connector, u.On = d.w.extras.plugs[i].ID, !d.w.extras.plugs[i].Off
 	}
 	return u
 }
@@ -649,16 +647,7 @@ func (d diaries) Set(k connectors.Diary, on bool) error {
 		d.w.extras.plugs = append(d.w.extras.plugs, c)
 		d.w.mu.Unlock()
 	}
-	if !on {
-		d.w.mu.Lock()
-		for key, has := range d.w.extras.switched {
-			if key[0] == id && has {
-				delete(d.w.extras.switched, key)
-			}
-		}
-		d.w.mu.Unlock()
-	}
-	if err := r.SetForEveryone(id, on); err != nil || !on {
+	if err := r.edit(id, func(c *connectors.Connector) { c.Off = !on }); err != nil || !on {
 		return err
 	}
 	return d.Ask(k)

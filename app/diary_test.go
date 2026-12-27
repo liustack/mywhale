@@ -80,9 +80,32 @@ func TestTheCalendarIsTurnedOnOnceForAll(t *testing.T) {
 	// 关了就是每一头都没有。
 	d.do(t, calendarSwitch)
 	d.after()
-	if on, every := d.uses(t, "日历"); every || len(on) != 0 {
+	if on, _ := d.uses(t, "日历"); len(on) != 0 {
 		t.Errorf("关了以后还开给 %v", on)
 	}
+}
+
+// 和浏览器、操作电脑一样，去掉「所有鲸鱼」是改成点名，开关不动，关了再开点过名的还在。
+func TestTheCalendarForWhalesByNameStaysOn(t *testing.T) {
+	d := keeping(t, prefsSetup{still: true, h: 1100}, connectors.Calendar, connectors.LeaveAll)
+	d.do(t, "更多")
+	d.give(t, "所有鲸鱼，包括以后新建的")
+	if on, _ := d.uses(t, "日历"); len(on) != 0 || d.who(t) != "还没给谁" || !d.HasText("好了") {
+		t.Errorf("去掉所有鲸鱼以后开给 %v，写着「%s」", on, d.who(t))
+	}
+	d.give(t, "东京之行")
+	if on, _ := d.uses(t, "日历"); !slices.Equal(on, []int64{fake.Tokyo}) || d.who(t) != "只有「东京之行」" {
+		t.Errorf("点了一头以后开给 %v，写着「%s」", on, d.who(t))
+	}
+	d.do(t, calendarSwitch)
+	if on, _ := d.uses(t, "日历"); len(on) != 0 || d.HasText("更多") {
+		t.Errorf("关了以后还开给 %v：%q", on, d.Texts())
+	}
+	d.do(t, calendarSwitch)
+	if on, _ := d.uses(t, "日历"); !slices.Equal(on, []int64{fake.Tokyo}) {
+		t.Errorf("再打开，开给了 %v", on)
+	}
+	d.tidy(t)
 }
 
 // 系统让它做到哪一步，页上就说什么能用、什么不能用，不提底下是怎么做的。
@@ -199,6 +222,13 @@ func TestACardLeadsToTheCalendarSwitch(t *testing.T) {
 	if !d.HasText("能用你的日历了，再跟它说一声") || d.HasText(calendarSwitch) || d.HasText(allow) {
 		t.Errorf("都好了还写着 %q", d.Texts())
 	}
+	if err := sv.Connectors.SetForWhale(sv.Diaries.Diary(connectors.Calendar).Connector, fake.Tokyo, false); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if !d.HasText("开着，没给这头鲸鱼。谁能用由你定。") || !d.HasText("去看看") || d.HasText("去打开…") {
+		t.Errorf("开着，没给这一头，写着 %q", d.Texts())
+	}
 	d.tidy(t)
 }
 
@@ -268,12 +298,18 @@ func TestTourCalendar(t *testing.T) {
 		d.do(t, "逐个设置")
 		d.shoot(t, "calendar-more"+tag)
 
-		for name, leave := range map[string]connectors.Leave{"off": "", "barred": connectors.LeaveNone, "add-only": connectors.LeaveAddOnly, "ready": connectors.LeaveAll} {
+		for name, leave := range map[string]connectors.Leave{"off": "", "barred": connectors.LeaveNone, "add-only": connectors.LeaveAddOnly, "ready": connectors.LeaveAll, "left-out": connectors.LeaveAll} {
 			d := calm(t, setup{still: true, dark: dark}, fake.Tokyo)
 			d.world.Offer(fake.Tokyo, connectors.Calendar)
 			if leave != "" {
 				d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = leave })
 				if err := d.world.Services().Diaries.Set(connectors.Calendar, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if name == "left-out" {
+				sv := d.world.Services()
+				if err := sv.Connectors.SetForWhale(sv.Diaries.Diary(connectors.Calendar).Connector, fake.Tokyo, false); err != nil {
 					t.Fatal(err)
 				}
 			}

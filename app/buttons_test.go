@@ -93,14 +93,14 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 			d := updating(t, u, updates.News{})
 			d.click(t, locales.UpdateRestart())
 			return d
-		}, []string{"稍后", "重启更新"}, theme.HeightLarge, theme.HeightLarge / 2},
+		}, []string{"跳过这一版", "稍后", "重启更新"}, theme.HeightLarge, theme.HeightLarge / 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := c.show(t)
 			d.Advance(time.Second)
 			for _, b := range c.row {
 				at := d.seen(t, b)
-				if at.H != c.height {
+				if abs(at.H-c.height) > 0.01 {
 					t.Errorf("「%s」高 %v，应当是 %v", b, at.H, c.height)
 				}
 				if c.corner == 0 {
@@ -114,7 +114,7 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 	}
 }
 
-// sized 查小窗口底下那一排：带底的都是大号，跟在后面的文字按钮没有底，不算。
+// sized 查小窗口底下那一排：都是大号，没有不带底的文字按钮。
 func (d *desk) sized(t *testing.T) {
 	t.Helper()
 	all := d.AccessAll()
@@ -128,7 +128,7 @@ func (d *desk) sized(t *testing.T) {
 			if b.Role != ui.RoleButton || b.Bounds.X < box.Bounds.X || b.Bounds.X > box.Bounds.X+box.Bounds.W || abs(mid-(foot-theme.HeightLarge/2)) > 2 {
 				continue
 			}
-			if text := b.Bounds.H < theme.HeightRegular; !text && b.Bounds.H != theme.HeightLarge {
+			if b.Bounds.H != theme.HeightLarge {
 				t.Errorf("小窗口「%s」底下的「%s」高 %v，应当是 %v", box.Name, b.Name, b.Bounds.H, theme.HeightLarge)
 			}
 		}

@@ -234,7 +234,12 @@ func (q *Quick) View() {
 			})
 		})
 		ui.Show(over, func() {
-			ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Dropping))
+			kit.DropHint(kit.SymAttach, func() string {
+				if k := q.whale(); k.ID != 0 {
+					return kit.Named(locales.WindowDrop, k.Name)
+				}
+				return locales.WindowDropNew()
+			}, 0)
 		})
 	})
 	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
@@ -281,7 +286,7 @@ func (q *Quick) chip() {
 				whales.Still(l, name, func() whales.State { return q.whale().State }, theme.FaceSmall)
 			})
 			ui.Text(name).Style(theme.Body, theme.OneLine, s.MinWidth(0))
-			kit.Icon("chevron.down", theme.IconTick, theme.Secondary)
+			kit.Icon(kit.SymPick, theme.IconTick, theme.Secondary)
 		})
 	})
 }
@@ -332,7 +337,7 @@ func (q *Quick) picker() {
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.SM), s.Padding(theme.QuickPad), s.Shrink(0)).Children(func() {
 		ui.Box().Style(s.Size(theme.HeightLarge), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-			kit.Icon("magnifyingglass", theme.IconRow, theme.Secondary)
+			kit.Icon(kit.SymSearch, theme.IconRow, theme.Secondary)
 		})
 		ui.TextInput(q.query).Placeholder(locales.QuickFind()).OnTextKey(func(k ui.TextKey) bool {
 			switch {
@@ -358,7 +363,7 @@ func (q *Quick) picker() {
 			s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.QuickPad) }))
 		ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 	}, func() {
-		ui.Text(locales.CommonNotFound()).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(0, theme.QuickPad, theme.LG, theme.QuickPad), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+		kit.None(locales.CommonNotFound())
 	})
 }
 

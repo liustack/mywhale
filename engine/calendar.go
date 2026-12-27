@@ -67,7 +67,8 @@ func calendarOf(key string) (CalendarKind, bool) {
 type CalendarUse struct {
 	Kind      CalendarKind
 	Connector int64 // 0 until it is switched on for the first time
-	On        bool  // for every whale without a switch of its own
+	On        bool  // whoever may use it, which is set as with other connectors
+	Everyone  bool  // for every whale without a switch of its own
 	// Supported: the system is new enough. Needs is the oldest that is.
 	Supported bool
 	Needs     string
@@ -120,7 +121,7 @@ func (e *Engine) Calendars(ctx context.Context) ([]CalendarUse, error) {
 			Usable: e.cfg.Calendar != nil, Access: d.access[k], Asking: d.asking[k],
 		}
 		if at := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == calendarKeys[k] }); at >= 0 {
-			out[i].Connector, out[i].On = all[at].ID, all[at].Everyone
+			out[i].Connector, out[i].On, out[i].Everyone = all[at].ID, !all[at].Off, all[at].Everyone
 		}
 	}
 	return out, nil
@@ -148,8 +149,9 @@ func (e *Engine) ownTools(key string, whaleID int64) (*mcp.Server, error) {
 	return calendar.Server(k, e.cfg.Calendar, func(a CalendarAccess) { e.calendarBarred(whaleID, k, a) }), nil
 }
 
-// SetCalendar lets all whales use the Calendar or the Reminders, or no longer. The
-// first time macOS then asks the user, who may take as long as they like.
+// SetCalendar lets whales use the Calendar or the Reminders, or no longer. Who may
+// is apart from that and stays, as with SetBrowser. The first time macOS then asks
+// the user, who may take as long as they like.
 func (e *Engine) SetCalendar(ctx context.Context, k CalendarKind, on bool) error {
 	if err := e.canReadCalendar(); on && err != nil {
 		return err
@@ -263,7 +265,7 @@ func (e *Engine) tryOwn(ctx context.Context) error {
 			if _, err := e.connectors.Check(ctx, c.ID); err != nil {
 				return err
 			}
-			used = used || c.Everyone
+			used = used || !c.Off
 		}
 	}
 	if used && e.canReadCalendar() == nil {
@@ -320,21 +322,19 @@ func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which stri
 		return "", err
 	}
 	u := uses[slices.Index(calendar.Kinds, k)]
-	on := false
-	if u.Connector != 0 {
-		own, err := b.e.connectors.Switches(ctx, u.Connector)
-		if err != nil {
-			return "", err
-		}
-		var set bool
-		if on, set = own[c.WhaleID]; !set {
-			on = u.On
-		}
-	}
-	switch {
-	case !on:
+	if !u.On {
 		b.e.pointTo(c.WhaleID, k)
 		return tools.ConnectionOff, nil
+	}
+	own, err := b.e.connectors.Switches(ctx, u.Connector)
+	if err != nil {
+		return "", err
+	}
+	has, set := own[c.WhaleID]
+	switch {
+	case !has && (set || !u.Everyone):
+		b.e.pointTo(c.WhaleID, k)
+		return tools.ConnectionLeftOut, nil
 	case u.Access != calendar.All:
 		b.e.pointTo(c.WhaleID, k)
 		return tools.ConnectionBarred, nil

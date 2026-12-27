@@ -23,7 +23,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// board 是界面手里的后台任务列表：叫一声就重读一遍，和真的界面一样。
+// board 是界面手里的支线列表：叫一声就重读一遍，和真的界面一样。
 type board struct {
 	r     *rig
 	whale int64
@@ -53,7 +53,7 @@ func (b *board) one() tasks.Task {
 	b.r.T.Helper()
 	ts := b.r.sv.Tasks.Tasks(b.whale)
 	if len(ts) != 1 {
-		b.r.T.Fatalf("有 %d 个任务", len(ts))
+		b.r.T.Fatalf("有 %d 条支线", len(ts))
 	}
 	return ts[0]
 }
@@ -70,7 +70,7 @@ func (b *board) same() {
 	}
 }
 
-// 一个后台任务从头到尾：在做，等你批准，做完并核对过。每一步界面都看得到。
+// 一条支线从头到尾：在做，等你批准，做完并核对过。每一步界面都看得到。
 func TestTaskFromStartToEnd(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -104,7 +104,7 @@ func TestTaskFromStartToEnd(t *testing.T) {
 			t.Fatalf("等你批准时是 %+v", got)
 		}
 		if got := got.Requests[0].Dir; got != "它自己的文件夹" {
-			t.Errorf("任务也在鲸鱼的文件夹里跑，卡片却说 %q", got)
+			t.Errorf("支线也在鲸鱼的文件夹里跑，卡片却说 %q", got)
 		}
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].In != k.ID || items[0].Entry != got.Card || !reflect.DeepEqual(*items[0].Request, got.Requests[0]) {
@@ -261,7 +261,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 	})
 }
 
-// 点开一个后台任务，看它在里面说的做的，正在进行的也一个字一个字来。主对话里没有这些。
+// 点开一条支线，看它在里面说的做的，正在进行的也一个字一个字来。主对话里没有这些。
 func TestInsideATask(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -332,7 +332,7 @@ func TestTaskCutOffByQuitting(t *testing.T) {
 			t.Errorf("接着做完是 %+v", got)
 		}
 		if _, ok := r.sv.Tasks.Task(k.ID + 99); ok {
-			t.Error("没有的任务也找到了")
+			t.Error("没有的支线也找到了")
 		}
 	})
 }
@@ -408,7 +408,7 @@ func TestRoutines(t *testing.T) {
 	})
 }
 
-// 到点的提醒从引擎一路到对话、通知和例行任务页，一个后台任务也不起。响过一次的停用。
+// 到点的提醒从引擎一路到对话、通知和自动化页，一条支线也不起。响过一次的停用。
 func TestAReminderReachesTheChat(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -698,7 +698,7 @@ func TestNothingNewWithoutYou(t *testing.T) {
 	})
 }
 
-// 后台任务说了几百条，往前翻不漏不重。事件断了一截，重读一遍接上。
+// 支线说了几百条，往前翻不漏不重。事件断了一截，重读一遍接上。
 func TestLongTaskIsReadInPages(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -749,7 +749,7 @@ func TestLongTaskIsReadInPages(t *testing.T) {
 	})
 }
 
-// 左栏里在干活的后台任务说它的标题。标题是人话，长得像工具调用也照原样。
+// 左栏里在干活的支线说它的标题。标题是人话，长得像工具调用也照原样。
 func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -762,7 +762,7 @@ func TestWhaleAtWorkOnATaskSaysItsTitle(t *testing.T) {
 	})
 }
 
-// 任务从哪句话来、走到哪了，界面拿到的和引擎里的是同一处。
+// 支线从哪句话来、走到哪了，界面拿到的和引擎里的是同一处。
 func TestWhereATaskCameFromAndWhatItDid(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

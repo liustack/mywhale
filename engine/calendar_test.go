@@ -58,7 +58,13 @@ func TestOneSwitchAndOneQuestionOfMacOS(t *testing.T) {
 			t.Errorf("%d cards for reading", n)
 		}
 
-		w.Must(w.SetConnectorForWhale(ctx, events(w).Connector, id, true)) // it had a switch of its own
+		// Who may use it is apart from the switch, and is the same after off and on.
+		other := w.NewWhale("阿白", "")
+		w.Must(w.SetConnectorForEveryone(ctx, events(w).Connector, false))
+		w.Must(w.SetConnectorForWhale(ctx, events(w).Connector, id, true))
+		if u := events(w); !u.On || u.Everyone {
+			t.Errorf("for one by name: %+v", u)
+		}
 		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, false))
 		w.Sleep(3 * time.Second)
 		if u := events(w); u.On {
@@ -70,11 +76,21 @@ func TestOneSwitchAndOneQuestionOfMacOS(t *testing.T) {
 			t.Errorf("off is not off for a whale: %+v", uses)
 		}
 		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
-		w.Settle()
+		w.Sleep(3 * time.Second)
 		all, err := w.Connectors(ctx)
 		w.Must(err)
-		if len(all) != 1 || !all[0].Everyone {
+		if len(all) != 1 || all[0].Everyone || all[0].Off {
 			t.Errorf("connectors: %+v", all)
+		}
+		w.Dsh.Play(other, func(t *enginetest.Turn) { got, _ = t.Ours("connector_offer", map[string]any{"which": "calendar"}) })
+		w.Say(other, "明天有什么")
+		if !strings.Contains(got, "has not let you use it") || led(t, w, other) != 1 {
+			t.Errorf("one that is not named reads %q, %d cards", got, led(t, w, other))
+		}
+		w.Dsh.Play(id, viaCalendar("list_events", "{}", &got))
+		w.Say(id, "明天有什么")
+		if !strings.Contains(got, `"牙医"`) {
+			t.Errorf("the one named reads %q", got)
 		}
 	}, newSystem)
 }

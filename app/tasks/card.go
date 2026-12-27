@@ -130,17 +130,17 @@ func Result(t Task) string {
 	return kit.Because(Word(t.Phase), t.Summary)
 }
 
-// halting 是停不掉的：能再停一次，底下是还在跑的命令。
+// halting 是停不掉的：只有这里在转，能再停一次，底下是还在跑的命令。
 func halting(task func() Task, h Hands) {
 	stop := func() { kit.Tell(locales.ChatNotStopped(), h.Board.Stop(ui.Untrack(task).ID)) }
-	kit.Entry(theme.RowTall, func() { kit.Icon(kit.Task, theme.IconHead, theme.Secondary) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Busy(theme.Spinner) }, func() {
 		ui.Text(func() string { return Status(task()) }).Style(theme.Headline, s.Grow(1), s.MinWidth(0), s.MaxLines(3))
 		kit.StopButton(locales.TaskStopAgain(), stop)
 	})
 	left := ui.NewMemoFunc(func() []string { return task().Left }, slices.Equal)
 	ui.For(left, func(l string) string { return l }, func(l string) {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("terminal", theme.IconRow, theme.Secondary) }, func() {
+			kit.Entry(theme.Row, func() { kit.Icon(kit.SymCommand, theme.IconRow, theme.Secondary) }, func() {
 				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
 			}).Style(kit.Inside)
 		})
@@ -280,7 +280,7 @@ func paper(e Evidence, h Hands) {
 		}
 		return e.Detail
 	}
-	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon("doc.text") }, func() {
+	p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(kit.FileIcon(p.Name)) }, func() {
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return under() != "" }, func() { ui.Text(under).Style(theme.Note, theme.OneLine) })
 		})
@@ -300,11 +300,11 @@ func (e Evidence) word() string {
 }
 
 // marks 是不是文件的那几种证据前面的图标。
-var marks = map[string]string{Command: "terminal", Link: "link", Tests: "checkmark.rectangle.stack", Commits: "arrow.triangle.branch", Pull: "arrow.triangle.pull"}
+var marks = map[string]string{Command: kit.SymCommand, Link: kit.SymCopyPath, Tests: kit.SymTests, Commits: kit.SymCommits, Pull: kit.SymPull}
 
 // proof 是一条不是文件的证据，右端写它怎么样。有地址的点一下在浏览器里打开。
 func proof(e Evidence) {
-	lead := func() { kit.Icon(cmp.Or(marks[e.Kind], "doc.text"), theme.IconRow, theme.Secondary) }
+	lead := func() { kit.Icon(cmp.Or(marks[e.Kind], kit.FileIcon(e.Title)), theme.IconRow, theme.Secondary) }
 	fn := func() {
 		kit.Two(func() {
 			st := theme.Body

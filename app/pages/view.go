@@ -162,7 +162,7 @@ func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose
 			}
 			ui.Show(func() bool { return it.state.Get() == failed }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					kit.Icon("globe", theme.IconHero, theme.Tertiary)
+					kit.Icon(kit.SymBrowser, theme.IconHero, theme.Tertiary)
 				})
 			})
 		})
@@ -187,11 +187,7 @@ func reach(t float32) float32 { return min(max(t, 0), 1) }
 // head is the top of the page, all of the toolbar's row: back, the name,
 // what the page is about just now, and what else can be done, a button each.
 func (v *Viewer) head(it *visit) ui.Element {
-	lead := v.Lead
-	if lead == nil {
-		lead = func() float32 { return theme.SM }
-	}
-	return kit.PageHead(kit.PageTop{Lead: lead, Name: func() string { return it.Name }, Back: func() { v.Leave() },
+	return kit.PageHead(kit.PageTop{Lead: v.Lead, File: true, Name: func() string { return it.Name }, Back: func() { v.Leave() },
 		Says: func() {
 			v.says(it)
 			if v.Talk.Sign != nil {
@@ -211,12 +207,12 @@ func (v *Viewer) says(it *visit) {
 
 // tools are the buttons of a page, wherever it runs.
 func (v *Viewer) tools(it *visit) {
-	kit.ToolButton("arrow.clockwise", locales.FilesReload(), func() { v.reload(it) })
+	kit.ToolButton(kit.SymRetry, locales.FilesReload(), func() { v.reload(it) })
 	if v.Peek.Browse != nil {
-		kit.ToolButton("safari", locales.FilesBrowse(), func() { v.browse(it.Local()) })
+		kit.ToolButton(kit.SymBrowse, locales.FilesBrowse(), func() { v.browse(it.Local()) })
 	}
 	if v.Peek.Reveal != nil {
-		kit.ToolButton("folder", locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
+		kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { kit.Tell(locales.CommonNotOpened(), v.Peek.Reveal(it.Local())) })
 	}
 	ui.Show(func() bool { return it.text.Get() != nil }, func() {
 		label := func() string {
@@ -225,7 +221,7 @@ func (v *Viewer) tools(it *visit) {
 			}
 			return locales.FilesSource()
 		}
-		b := kit.FlipTool(it.source.Get, kit.Face{Symbol: "chevron.left.forwardslash.chevron.right", Label: locales.FilesSource}, kit.Face{Symbol: "globe", Label: locales.FilesShowPage}, func() { v.turn(it) })
+		b := kit.FlipTool(it.source.Get, kit.Face{Symbol: kit.SymCode, Label: locales.FilesSource}, kit.Face{Symbol: kit.SymBrowser, Label: locales.FilesShowPage}, func() { v.turn(it) })
 		kit.Hinted(b, label, ui.Cmd, ui.KeySlash)
 	})
 }
@@ -259,9 +255,9 @@ func (v *Viewer) speaks(it *visit) {
 
 func (v *Viewer) speaker(it *visit) {
 	ui.DynamicOn(it.muted.Get, func(muted bool) {
-		icon, label := "speaker.wave.2", locales.FilesMute()
+		icon, label := kit.SymSound, locales.FilesMute()
 		if muted {
-			icon, label = "speaker.slash", locales.FilesSound()
+			icon, label = kit.SymMuted, locales.FilesSound()
 		}
 		kit.ToolButton(icon, label, func() {
 			it.muted.Set(!muted)

@@ -329,6 +329,21 @@ func TestRefusedRoutineStaysOpen(t *testing.T) {
 	}
 }
 
+// 名字那一格和别的表一样，回车就是存。
+func TestReturnInTheNameSaves(t *testing.T) {
+	b := &book{}
+	tt, d := stand(t, b, fake.Main, report, nil)
+	d.EditOf(fake.Main, report)
+	tt.Advance(time.Second)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("周报")
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(time.Second)
+	if len(b.changed) != 1 || b.changed[0].Title != "周报" {
+		t.Errorf("回车以后存成了 %+v", b.changed)
+	}
+}
+
 // 详情页上：现在做一次看得到在做，每一种结果都照实说，删掉先问。
 func TestRoutineDetail(t *testing.T) {
 	b := &book{}
@@ -362,7 +377,7 @@ func TestRoutineStoppedAtItsLimit(t *testing.T) {
 	if !tt.HasText("上次到上限停了，周一 08:30 再做") {
 		t.Errorf("没说下次什么时候：%q", tt.Texts())
 	}
-	tap(t, tt, "调高上限…")
+	tap(t, tt, "放宽上限…")
 	tap(t, tt, "存储")
 	if got := one(b, fake.Builds, digest).Spec.Limit; got != 1_000_000 {
 		t.Errorf("上限调到了 %d", got)
@@ -386,11 +401,11 @@ func TestUsualLimitIsSpelledOut(t *testing.T) {
 	d.Usual, d.Typical = func() int64 { return 2_000_000 }, func() int64 { return 400_000 }
 	d.EditOf(fake.Main, 952)
 	tt.Advance(time.Second)
-	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个任务") {
+	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 条支线") {
 		t.Errorf("没写出数，也没换算：%q", tt.Texts())
 	}
 	choose(t, tt, "一次最多", "20 万 token")
-	if !tt.HasText("照最近一周，一个任务大约要 40 万 token，这些多半不够") {
+	if !tt.HasText("照最近一周，一条支线大约要 40 万 token，这些多半不够") {
 		t.Errorf("不够没说：%q", tt.Texts())
 	}
 }

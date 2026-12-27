@@ -419,11 +419,12 @@ func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64
 
 const browser = "browser"
 
-// SetBrowser lets whales use the browser, or no longer: all of them, those yet to
-// come too. SetConnectorForWhale leaves a single one out. It is the Google Chrome
-// or Microsoft Edge of this computer with a profile all whales share, which stays
-// signed in where the user signed in. The first time adds the connector and tries
-// it behind, and what is missing for it is its Problem, NoChrome above all.
+// SetBrowser lets whales use the browser, or no longer. Who may is apart from that
+// and stays: all whales, those yet to come too, until SetConnectorForEveryone or
+// SetConnectorForWhale says otherwise. It is the Google Chrome or Microsoft Edge of
+// this computer with a profile all whales share, which stays signed in where the
+// user signed in. The first time adds the connector and tries it behind, and what
+// is missing for it is its Problem, NoChrome above all.
 func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
 	c, err := e.setBuiltin(ctx, browser, on)
 	if err == nil && on && !c.Ready() {
@@ -432,38 +433,24 @@ func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
 	return e.viewConnector(c), err
 }
 
-// setBuiltin gives a builtin to every whale, or takes it from all of them. It is
-// there from the first time on, and its zero value stands for never.
+// setBuiltin switches a builtin on or off, whoever it is for. It is there from the
+// first time on, for every whale, and its zero value stands for never.
 func (e *Engine) setBuiltin(ctx context.Context, key string, on bool) (c connector.Connector, err error) {
 	err = e.changeConnectors(func() error {
 		all, err := e.connectors.List(ctx)
 		if err != nil {
 			return err
 		}
-		if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == key }); i >= 0 {
+		i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == key })
+		switch {
+		case i >= 0:
 			c = all[i]
-		} else if on {
+			c.Off = !on
+			return e.connectors.SetOff(ctx, c.ID, !on)
+		case on:
 			c, err = e.connectors.AddBuiltin(ctx, key, true)
-			return err
-		} else {
-			return nil
 		}
-		if !on {
-			// Some have it one by one, and off is off for those too.
-			own, err := e.connectors.Switches(ctx, c.ID)
-			if err != nil {
-				return err
-			}
-			for whaleID, has := range own {
-				if has {
-					if err := e.connectors.ClearWhale(ctx, c.ID, whaleID); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		c.Everyone = on
-		return e.connectors.SetEveryone(ctx, c.ID, on)
+		return err
 	})
 	return c, err
 }
@@ -520,7 +507,7 @@ func (e *Engine) WhaleConnectors(ctx context.Context, whaleID int64) ([]WhaleCon
 		}
 		l := slices.IndexFunc(left, func(l connector.Connector) bool { return l.ID == c.ID })
 		switch {
-		case own && !on || !own && !c.Everyone:
+		case c.Off, own && !on, !own && !c.Everyone:
 			x.State = ConnectorOff
 		case c.Problem != "" && lost.Name == "":
 			x.State, x.Reason = ConnectorLeftOut, c.Problem

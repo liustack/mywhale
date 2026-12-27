@@ -140,8 +140,8 @@ func (b *Cupboard) View() {
 		Menu: func(id int64, m *ui.Menu) {
 			switch {
 			case id > 0:
-				m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { b.pen.edit(id) })
-				m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { b.drop(id) })
+				m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { b.pen.edit(id) })
+				m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { b.drop(id) })
 			case id > foreignFirst:
 				if d, ok := b.draft(id); ok {
 					for _, a := range b.doings(d) {
@@ -168,7 +168,7 @@ func (b *Cupboard) View() {
 			}
 		},
 		Blank: func() {
-			kit.Blank("book.closed", locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
+			kit.Blank(kit.Skill, locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
 				kit.Button(locales.SkillsNew(), kit.Prominent, b.pen.fresh)
 			})
 		},
@@ -265,7 +265,7 @@ func (b *Cupboard) open(id int64) {
 		ui.DynamicOn(func() time.Time { return k().Changed }, func(time.Time) {
 			t, err := b.lib.Text(id)
 			if err != nil {
-				kit.Group(locales.SkillsHow(), "", func() { kit.Fact("exclamationmark.circle", locales.SkillsUnreadable(), err.Error(), nil) })
+				kit.Group(locales.SkillsHow(), "", func() { kit.Fact(kit.SymTrouble, locales.SkillsUnreadable(), err.Error(), nil) })
 				return
 			}
 			kit.Group(locales.SkillsHow(), "", func() {
@@ -395,7 +395,7 @@ func (b *Cupboard) foreign(i int) {
 	kit.Leaf(ui.NewScrollState(), locales.SettingsSkills(), func() {
 		kit.Group("", "", func() {
 			ui.DynamicOn(func() string { return kit.List(x().whales...) }, func(names string) {
-				kit.Fact("folder", kit.Named(locales.SkillsForeignIn, names), locales.SkillsForeignDetail(), nil)
+				kit.Fact(kit.SymFolder, kit.Named(locales.SkillsForeignIn, names), locales.SkillsForeignDetail(), nil)
 			})
 		})
 	})
@@ -425,11 +425,11 @@ func PhaseWord(p Phase) string {
 
 // attached 是随带的一个文件，drop 不是 nil 就能去掉。
 func attached(f File, drop func()) {
-	kit.Entry(theme.Row, func() { kit.Icon("doc", theme.IconRow, theme.Label) }, func() {
+	kit.Entry(theme.Row, func() { kit.Icon(kit.FileIcon(f.Path), theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(f.Path).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		ui.Text(kit.Bytes(int64(len(f.Content)))).Style(theme.Note, theme.Figures, s.Shrink(0))
 		if drop != nil {
-			kit.Button(locales.SkillsFileRemove(), kit.Plain, drop).Label(locales.SkillsFileRemoveNamed(f.Path))
+			kit.TakeOut(f.Path, drop)
 		}
 	})
 }

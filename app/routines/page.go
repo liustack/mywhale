@@ -60,7 +60,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 					ui.Text(why).Style(theme.Body, theme.Figures, s.MaxLines(3), s.Grow(1), s.MinWidth(0))
 				})
 			})
-			// 名字一列靠右，值紧挨着它，和日历的日程详情一样靠对齐分开，不画线。
+			// 靠对齐分开，不画线。
 			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.XS, theme.MD, theme.SM, theme.MD), s.Gap(theme.SM)).Children(func() {
 				fact(locales.RoutineNext, func() string { return next(now(), d.Now()) }, nil)
 				ui.Show(work, func() {
@@ -138,13 +138,7 @@ func what(sp Spec) string {
 }
 
 func fact(name, now func() string, more func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
-		ui.Text(name).Style(theme.Body, theme.OneLine, s.Width(theme.Pt(theme.FormLabel)), s.Shrink(0), s.TextAlign(s.End), s.TextColor(theme.Secondary))
-		ui.Text(now).Style(theme.Body, theme.Figures, s.MaxLines(2), s.MinWidth(0))
-		if more != nil {
-			more()
-		}
-	})
+	kit.Pair(name, now, theme.Body, theme.FormLabel, more)
 }
 
 // next 是下一次什么时候，没有下一次就说为什么。

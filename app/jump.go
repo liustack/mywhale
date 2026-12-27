@@ -214,7 +214,7 @@ func (w *Window) jumpDialog() {
 			list.ScrollTo(i, 0)
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			kit.Icon("magnifyingglass", theme.IconRow, theme.Secondary)
+			kit.Icon(kit.SymSearch, theme.IconRow, theme.Secondary)
 			field = ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
@@ -254,7 +254,7 @@ func (w *Window) jumpDialog() {
 			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label(locales.JumpResults()).Style(s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.SM) }))
 			ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 		}, func() {
-			ui.Text(locales.CommonNotFound()).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+			kit.None(locales.CommonNotFound)
 		})
 	})
 }

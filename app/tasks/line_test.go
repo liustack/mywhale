@@ -39,7 +39,7 @@ func TestEveryTaskSaysHowItStands(t *testing.T) {
 	}
 }
 
-// 对话里一个任务只占一行：在哪个文件夹做什么，后面是此刻怎么样了。要你定的事也不在这一行上定，
+// 对话里一条支线只占一行：在哪个文件夹做什么，后面是此刻怎么样了。要你定的事也不在这一行上定，
 // 点它推进来它自己的那一页。
 func TestATaskInTheChatIsOneLine(t *testing.T) {
 	looked := int64(0)

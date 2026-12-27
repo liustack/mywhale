@@ -14,8 +14,10 @@ var Connectable = []string{"calendar", "reminders"}
 type Connection string
 
 const (
-	// ConnectionOff: the user has not switched it on for this whale.
+	// ConnectionOff: the user has not switched it on.
 	ConnectionOff Connection = "off"
+	// ConnectionLeftOut: it is on, and this whale is not among those who may use it.
+	ConnectionLeftOut Connection = "left_out"
 	// ConnectionBarred: it is on, and macOS does not allow it.
 	ConnectionBarred Connection = "barred"
 	// ConnectionOn: the whale has it, or gets it with the next message.
@@ -52,6 +54,8 @@ func offered(which string, is Connection) string {
 		return fmt.Sprintf("That is on already. If you do not see tools whose names begin with mcp__mac-%s__, they come with the next message of the user: say so.", which)
 	case ConnectionNever:
 		return fmt.Sprintf("MyWhale cannot use the %s on this Mac. Tell the user, and go on without.", which)
+	case ConnectionLeftOut:
+		return fmt.Sprintf("The %s is on, but the user has not let you use it. You cannot change that. The user sees a card that leads to where they can. Say so in one short sentence, and stop there.", which)
 	case ConnectionBarred:
 		return fmt.Sprintf("The switch for the %s is on, but macOS does not allow it yet. The user sees a card that leads to where they can. Say so in one short sentence, and stop there.", which)
 	}

@@ -72,7 +72,7 @@ func (d *Desk) Dialogs() {
 		r := d.now
 		title := locales.CommonDeleteTitle(r.Title)
 		panel.Role(ui.RoleAlertDialog).Label(title)
-		kit.Aside(func() { kit.Icon("clock", theme.IconHero, theme.Secondary) }, title, func() {
+		kit.Aside(func() { kit.Icon(kit.Routine, theme.IconHero, theme.Secondary) }, title, func() {
 			ui.Text(locales.RoutineDeleteDetail).Style(theme.Note, s.LineHeight(theme.LeadPassage))
 		})
 		kit.Choices(func(big kit.Large) {
@@ -158,9 +158,9 @@ func (d *Desk) form(panel ui.Element) {
 		}
 	}
 	ui.Text(heading).Style(theme.Headline, s.MaxLines(2)).Role(ui.RoleHeading)
-	kit.Fields(panel, heading, func() {
+	kit.Fields(panel, heading, save, func() {
 		kit.Slot(locales.CommonFieldName(), "", func() {
-			kit.Field(title, locales.RoutineFormNameHint()).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
+			kit.Field(title, locales.RoutineFormNameHint()).OnSubmit(save).Label(locales.CommonFieldName).AutoFocus().Style(s.Width(s.Fill))
 		})
 		kit.Slot(locales.RoutineFormKind(), "", func() {
 			ui.Row().Children(func() {
@@ -207,7 +207,7 @@ func (d *Desk) form(panel ui.Element) {
 		})
 		ui.Show(func() bool { return rhythm.Get() == OnChange }, func() {
 			kit.Slot(locales.RoutineFormSingle(), "", func() {
-				ui.Row().Style(s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center)).Children(func() {
+				ui.Row().Style(s.Height(theme.Pt(theme.HeightRegular)), s.Align(s.Center)).Children(func() {
 					kit.Toggle(single, locales.RoutineFormSingle(), func() {})
 				})
 			})
@@ -252,7 +252,6 @@ func (d *Desk) form(panel ui.Element) {
 		big.Button(locales.CommonCancel(), kit.Plain, func() { d.open.Set(false) })
 		big.Button(verb, kit.Prominent, save).Disabled(func() bool { return !ready() })
 	})
-	ui.Shortcut(ui.Cmd, ui.KeyEnter, save) // 写一段话的框里回车是换行，交表用 Cmd+回车
 }
 
 func called(r Rhythm, p Plan) string {
@@ -314,7 +313,7 @@ func weekdays(days *ui.Signal[[]int]) {
 					now = append(now, n)
 				}
 				days.Set(now)
-			}).Style(s.Size(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
+			}).Style(s.Size(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0), s.Dynamic(func() s.Attr {
 				if on() {
 					return s.Of(s.Background(theme.Accent), s.Pressed(s.Background(theme.Pushed)))
 				}
@@ -358,7 +357,7 @@ func (d *Desk) watched(folder, pattern *ui.Signal[string]) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(folder.Get, func(now string) {
 			if now != "" {
-				kit.Icon("folder", theme.IconRow, theme.Secondary)
+				kit.Icon(kit.SymFolder, theme.IconRow, theme.Secondary)
 				ui.Text(filepath.Base(now)).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle().Tooltip(now)
 			}
 		})

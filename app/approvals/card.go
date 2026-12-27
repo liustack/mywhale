@@ -99,7 +99,7 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	}
 	if r.Raw != "" {
 		kit.Inset(func() {
-			kit.Entry(theme.Row, func() { kit.Icon("curlybraces", theme.IconNote, theme.Secondary) },
+			kit.Entry(theme.Row, func() { kit.Icon(kit.SymRaw, theme.IconNote, theme.Secondary) },
 				func() { ui.Text(r.Raw).Style(theme.Code, s.Grow(1), s.MinWidth(0)).Selectable() }).Style(kit.Inside)
 		})
 	}
@@ -127,15 +127,15 @@ func sign(r Request) string {
 	case r.Icon != "":
 		return r.Icon
 	case r.NewWhale:
-		return "plus"
+		return kit.SymCompose
 	case r.Opaque:
-		return "eye.slash"
+		return kit.SymHidden
 	case r.Site != "":
 		return kit.Web
 	case len(r.Changes) > 0:
-		return "pencil.line"
+		return kit.SymChange
 	}
-	return "terminal"
+	return kit.SymCommand
 }
 
 // fact 是要改的一项：图标说是哪一项，字是它的样子。从什么改成什么写在同一句里，备注这样的长句子整段写出来，不截断：你点头的就是这些。
@@ -166,7 +166,7 @@ func where(dir string) {
 		return
 	}
 	ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Percent(theme.WhereShare))).Children(func() {
-		kit.Icon("folder", theme.IconNote, theme.Secondary)
+		kit.Icon(kit.SymFolder, theme.IconNote, theme.Secondary)
 		ui.Text(dir).Style(theme.Note, theme.OneLine, s.MinWidth(0)).TruncateStart()
 	})
 }
@@ -176,9 +176,9 @@ func settled(r Request, desk Desk, fresh bool) {
 	icon, word := "", locales.ApprovalApproved()
 	switch r.Verdict {
 	case Denied:
-		icon, word = "xmark.circle.fill", locales.ApprovalDenied()
+		icon, word = kit.SymDenied, locales.ApprovalDenied()
 	case Lapsed:
-		icon, word = "clock.badge.xmark.fill", locales.ApprovalLapsed()
+		icon, word = kit.SymLapsed, locales.ApprovalLapsed()
 	}
 	what := r.Title
 	if r.Reached != nil {
@@ -191,7 +191,7 @@ func settled(r Request, desk Desk, fresh bool) {
 		}
 	}
 	if r.Stuck != nil {
-		what, icon, word = r.Stuck.What, "arrow.forward.circle.fill", locales.StuckOver()
+		what, icon, word = r.Stuck.What, kit.SymMovedOn, locales.StuckOver()
 	}
 	if r.Yours != nil && r.Verdict != Lapsed {
 		word = locales.BrowserYouDid()
@@ -208,7 +208,7 @@ func settled(r Request, desk Desk, fresh bool) {
 		case Approved:
 			word = locales.RoutineTurnedOn()
 		case Denied:
-			icon, word = "power", locales.RoutinePaused()
+			icon, word = kit.SymPower, locales.RoutinePaused()
 		}
 	}
 	outcome(icon, fresh, word, what, func() {
@@ -257,7 +257,7 @@ func unchanged(sep ui.Element, d *editor.DiffSeparator) {
 	sep.Children(func() {
 		kit.RingInside(ui.ButtonBase().Label(locales.ApprovalUnchangedShow(d.Lines)).OnClick(d.ExpandAll)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, theme.MD, 0, 0), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start)).
 			Children(func() {
-				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon("ellipsis", theme.IconNote, theme.Secondary) })
+				ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Icon(kit.SymMore, theme.IconNote, theme.Secondary) })
 				ui.Text(locales.ApprovalUnchanged(d.Lines)).Style(theme.Note, theme.Figures)
 			})
 	})
@@ -284,7 +284,7 @@ func change(c Change, peek *files.Peek, all func() []files.File, start bool, sti
 	open := ui.NewSignal(start)
 	dir, name := path.Split(c.Path)
 	kit.Inset(func() { // 文件名是这一块的头，点开的差异在它底下
-		row := kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
+		row := kit.Opener(c.Path, open.Get, func() { still(); open.Set(!open.Peek()) }, func() {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Text(dir).Style(theme.Body, s.TextColor(theme.Secondary), theme.OneLine, s.MinWidth(0)).TruncateStart()
 				ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
@@ -302,11 +302,11 @@ func change(c Change, peek *files.Peek, all func() []files.File, start bool, sti
 			}
 			count("+", added)
 			count("−", gone)
-		}).Expanded(open).Style(kit.Inside)
+		}).Style(kit.Inside)
 		if peek != nil && c.File != "" {
 			peek.Spot(files.At(c.File)).Menu(row, all)
 		}
-		ui.Show(open, func() {
+		kit.Reveal(open.Get, func() {
 			ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
 				ui.DynamicOn(theme.Ratio, func(by float32) {
 					d.Font.Size = theme.SizeCode * by

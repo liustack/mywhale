@@ -1,8 +1,6 @@
 package connectors
 
 import (
-	"slices"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -25,14 +23,11 @@ func (k *Sockets) browsing() {
 		return Browser{}
 	}
 	access := whales.Access{
-		All: k.pod, Everyone: func() bool { c, _ := k.find(k.browser()); return c.Everyone }, SetEveryone: k.rack.SetBrowser,
+		All: k.pod, Everyone: func() bool { c, _ := k.find(k.browser()); return c.Everyone }, SetEveryone: func(everyone bool) error { return k.rack.SetForEveryone(ui.Untrack(k.browser), everyone) },
 		On:  func(whale int64) bool { return k.use(k.browser(), whale).State != Off },
 		Set: func(whale int64, on bool) error { return k.rack.SetForWhale(ui.Untrack(k.browser), whale, on) },
 	}
-	// 从前是一头一头开的，有一头能用就算开着，关了才是真的都关了。
-	on := func() bool {
-		return access.Everyone() || slices.ContainsFunc(k.pod(), func(w whales.Whale) bool { return access.On(w.ID) })
-	}
+	on := func() bool { c, ok := k.find(k.browser()); return ok && !c.Off }
 	kit.Leaf(ui.NewScrollState(), locales.SettingsBrowser(), func() {
 		kit.Group("", "", func() {
 			kit.Setting(locales.BrowserSwitch(), func() string {
@@ -58,7 +53,7 @@ func (k *Sockets) browsing() {
 		})
 		ui.Show(func() bool { k.beat.Heed(); return k.rack.OldLogins() }, func() {
 			kit.Group("", "", func() {
-				kit.Fact("person.badge.key", locales.BrowserOld(), locales.BrowserOldMore(), func() {
+				kit.Fact(kit.SymSignedIn, locales.BrowserOld(), locales.BrowserOldMore(), func() {
 					kit.Button(locales.BrowserOldTrash(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), k.rack.TrashOldLogins()) })
 				})
 			})
@@ -82,7 +77,7 @@ func (k *Sockets) browsing() {
 func (k *Sockets) noChrome() {
 	c := ui.Current()
 	kit.Group("", "", func() {
-		kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
+		kit.Fact(kit.SymTrouble, locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
 			ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 				kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(ui.Untrack(k.browser)) })
 				kit.Button(locales.BrowserDownload(), kit.Plain, func() { c.OpenURL(chrome) })
@@ -93,21 +88,15 @@ func (k *Sockets) noChrome() {
 
 // facts 是打开之前要知道的几件事，一件一句。
 func facts(b Browser) {
-	first := true
 	say := func(on bool, icon, what string) {
-		if !on {
-			return
+		if on {
+			kit.Fact(icon, what, "", nil)
 		}
-		if !first {
-			kit.Rule(theme.Lead)
-		}
-		first = false
-		kit.Fact(icon, what, "", nil)
 	}
-	say(len(b.Unasked) == 0, "hand.raised", locales.BrowserDetailAsk())
-	say(len(b.Unasked) > 0, "hand.raised.slash", unasked(b.Unasked, browserTools))
-	say(b.StaysSigned, "person.badge.key", locales.BrowserStays())
-	say(b.OwnProfile, "macwindow.on.rectangle", locales.BrowserOwn())
+	say(len(b.Unasked) == 0, kit.SymAsks, locales.BrowserDetailAsk())
+	say(len(b.Unasked) > 0, kit.SymUnasked, unasked(b.Unasked, browserTools))
+	say(b.StaysSigned, kit.SymSignedIn, locales.BrowserStays())
+	say(b.OwnProfile, kit.SymProfile, locales.BrowserOwn())
 }
 
 // unasked 说哪几个不问，多了只说几个。

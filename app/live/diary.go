@@ -110,13 +110,13 @@ func (l *Live) layDiary(r *approvals.Request, c *engine.CalendarChange, whole bo
 	changed := c.Do == calendar.Update
 	if changed {
 		if set.Title != nil && *set.Title != was.Title {
-			add("textformat", locales.FactTitle, was.Title, set.Title)
+			add(kit.SymTitle, locales.FactTitle, was.Title, set.Title)
 		}
 	}
 	if event {
-		add("clock", locales.FactWhen, l.span(was.Start, was.End), l.spanSet(was, set))
+		add(kit.SymTime, locales.FactWhen, l.span(was.Start, was.End), l.spanSet(was, set))
 	} else {
-		add("clock", locales.FactDue, l.moment(was.Due), ptrOf(set.Due, l.moment))
+		add(kit.SymTime, locales.FactDue, l.moment(was.Due), ptrOf(set.Due, l.moment))
 	}
 	place, name, icon := (*string)(nil), locales.FactCalendar, kit.Calendar
 	if !event {
@@ -139,7 +139,7 @@ func (l *Live) layDiary(r *approvals.Request, c *engine.CalendarChange, whole bo
 			add(icon, name, now, to)
 		}
 	}
-	rest("mappin.and.ellipse", locales.FactPlace, was.Location, set.Location)
+	rest(kit.SymPlace, locales.FactPlace, was.Location, set.Location)
 	if set.Alerts != nil {
 		to := alerts(set.Alerts)
 		now := ""
@@ -154,11 +154,11 @@ func (l *Live) layDiary(r *approvals.Request, c *engine.CalendarChange, whole bo
 		}
 		return priorityWord(n)
 	}
-	rest("exclamationmark", locales.FactPriority, priority(was.Priority), ptrOf(set.Priority, priority))
-	rest("text.alignleft", locales.FactNotes, was.Notes, set.Notes)
+	rest(kit.SymPriority, locales.FactPriority, priority(was.Priority), ptrOf(set.Priority, priority))
+	rest(kit.SymNotes, locales.FactNotes, was.Notes, set.Notes)
 	say := func(icon, line string) { r.Facts = append(r.Facts, approvals.Fact{Icon: icon, Now: line}) }
 	if was.People > 0 {
-		say("person.2", locales.EventPeople(was.People))
+		say(kit.SymPeople, locales.EventPeople(was.People))
 	}
 	switch {
 	case !was.Repeats || c.Do == calendar.Reopen:

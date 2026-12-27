@@ -89,7 +89,11 @@ func (p *pen) dialog(done func(id int64)) {
 		if p.id != 0 {
 			title, verb = locales.CommonEditTitle(kit.Fold(p.was.Title, 20)), locales.CommonSave()
 		}
+		lacking := func() bool { return blank(p.title.Get()) || blank(p.when.Get()) || blank(p.body.Get()) }
 		save := func() {
+			if ui.Untrack(lacking) { // 按回车也走这里
+				return
+			}
 			id, err := p.id, error(nil)
 			if id == 0 {
 				id, err = p.lib.Create(p.text(), true) // 你自己写的，每头鲸鱼都用得上
@@ -109,15 +113,15 @@ func (p *pen) dialog(done func(id int64)) {
 		}
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		kit.Fields(panel, title, func() {
+		kit.Fields(panel, title, save, func() {
 			kit.Slot(locales.CommonFieldName(), "", func() {
 				kit.Field(p.title, locales.SkillFormNameHint()).OnSubmit(save).Label(locales.CommonFieldName()).AutoFocus().Style(s.Width(s.Fill))
 			})
 			kit.Slot(locales.SkillFormWhen(), locales.SkillFormWhenDetail(), func() {
-				kit.Area(p.when, locales.SkillFormWhenHint(), theme.AreaShort).OnSubmit(save).Label(locales.SkillFormWhen())
+				kit.Area(p.when, locales.SkillFormWhenHint(), theme.AreaShort).Label(locales.SkillFormWhen())
 			})
 			kit.Slot(locales.SkillFormHow(), "", func() {
-				kit.Area(p.body, locales.SkillFormHowHint(), theme.AreaTall).OnSubmit(save).Label(locales.SkillFormHow())
+				kit.Area(p.body, locales.SkillFormHowHint(), theme.AreaTall).Label(locales.SkillFormHow())
 			})
 			p.enclosed()
 			kit.More(p.more, func() {
@@ -129,7 +133,7 @@ func (p *pen) dialog(done func(id int64)) {
 		kit.Wrong(p.failed)
 		kit.Choices(func(big kit.Large) {
 			big.Button(locales.CommonCancel(), kit.Plain, func() { p.open.Set(false) })
-			big.Button(verb, kit.Prominent, save).Disabled(func() bool { return blank(p.title.Get()) || blank(p.when.Get()) || blank(p.body.Get()) })
+			big.Button(verb, kit.Prominent, save).Disabled(lacking)
 		})
 	})
 }
@@ -141,8 +145,8 @@ func (p *pen) enclosed() {
 		return
 	}
 	kit.Slot(locales.SkillFormFiles(), "", func() {
-		ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
-			kit.Panel(func() {
+		kit.Panel(func() {
+			ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
 				kit.Rows(func() []string {
 					var out []string
 					for _, f := range p.files.Get() {
@@ -155,13 +159,14 @@ func (p *pen) enclosed() {
 					}
 					attached(p.files.Peek()[at()], func() { i := at(); p.files.Set(slices.Delete(slices.Clone(p.files.Peek()), i, i+1)) })
 				})
+				if p.pick != nil {
+					kit.Rule(theme.Lead)
+				}
 			})
-		})
-		if p.pick == nil {
-			return
-		}
-		ui.Row().Children(func() {
-			kit.Button(locales.SkillFormAddFiles(), kit.Plain, func() {
+			if p.pick == nil {
+				return
+			}
+			kit.AddLine(locales.SkillFormAddFiles(), func() {
 				go func() {
 					paths := p.pick()
 					c.Post(func() { p.enclose(paths) })

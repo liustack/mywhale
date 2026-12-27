@@ -33,7 +33,7 @@ type drawer struct {
 	fits       int
 }
 
-// visit 是去一头鲸鱼那里，停在哪个后台任务跟前。
+// visit 是去一头鲸鱼那里，停在哪条支线跟前。
 type visit struct{ whale, task int64 }
 
 // fitted 把窗口拉到它要的大小，真窗口是 cmd/mywhale 在拉。
@@ -160,7 +160,7 @@ func TestTourSettings(t *testing.T) {
 
 // 访达右键菜单的开关说的是系统的话。系统没让拨，就不留一颗拨过去了的开关，写现在是什么样，给一颗去系统设置的按钮。
 func TestTheFinderSwitchNeverClaimsWhatIsNotSo(t *testing.T) {
-	const row, page = "访达右键菜单", "打开系统设置"
+	const row, page = "访达右键菜单", "打开系统设置…"
 	if d := prefs(t, prefsSetup{still: true}); d.HasText(row) {
 		t.Error("没打包的应用没有这一项，不该有这一行")
 	}
@@ -452,7 +452,7 @@ func TestTabWalksTheSettings(t *testing.T) {
 // 拨开关，开关自己一个像素也不动：底下的字变长变短都不能挪它。
 func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 	d := prefs(t, prefsSetup{})
-	const name = "任务做完了"
+	const name = "支线做完了"
 	at := d.switched(t, name)
 	d.ClickAt(center(at.Bounds))
 	for i := range 90 {
@@ -511,7 +511,7 @@ func TestSpendingSaysHowMuchOfTheLimit(t *testing.T) {
 	}
 }
 
-// 每一处写着是谁花的，点了去那个后台任务跟前。鲸鱼不在了的点不动。
+// 每一处写着是谁花的，点了去那条支线跟前。鲸鱼不在了的点不动。
 func TestSpendingLeadsToWhereItWent(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Spend(9999, "走了的那头做的", 9_000_000, 0)
@@ -545,10 +545,10 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 // 上限旁边写着够做什么，换一档跟着变，照最近一周真做完的算。一件都没做完过就不写。
 func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending}) // 做完的两件是 42 万和 18 万
-	if !d.HasText("照最近一周，大约够做 70 个任务") {
+	if !d.HasText("照最近一周，大约够做 70 条支线") {
 		t.Errorf("没换算：%q", d.Texts())
 	}
-	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 个任务", 200_000: "照最近一周，不够做完一个任务"} {
+	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 条支线", 200_000: "照最近一周，不够做完一条支线"} {
 		if err := d.world.Services().Spending.SetDay(n); err != nil {
 			t.Fatal(err)
 		}
@@ -562,7 +562,7 @@ func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d = prefs(t, prefsSetup{still: true, pane: app.PaneSpending, world: w})
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "最近一周") {
-			t.Errorf("没做完过任务，写着「%s」", text)
+			t.Errorf("没做完过支线，写着「%s」", text)
 		}
 	}
 }
@@ -643,7 +643,7 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 // 系统没让弹，那一组最上面说一声，有出口。三类各管各的，拨一个别的不动。
 func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})
-	open := func() bool { _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置"); return ok }
+	open := func() bool { _, ok := d.AccessByRole(ui.RoleButton, "打开系统设置…"); return ok }
 	if open() {
 		t.Error("没被挡也说有问题")
 	}
