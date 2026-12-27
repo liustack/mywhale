@@ -88,6 +88,9 @@ func controls() []control {
 				kit.Setting("多久", func() string { return "" }, func() { kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {}) })
 			})
 		})},
+		{name: "Pair", inert: true, draw: button(func() ui.Element {
+			return kit.Pair(func() string { return "下一次" }, func() string { return "今天 17:00" }, theme.Body, theme.FormLabel, nil)
+		})},
 		{name: "Unfold", draw: button(func() ui.Element {
 			return boxed(func() { kit.Unfold(ui.NewSignal(false), "逐个设置", do) })
 		})},

@@ -123,6 +123,18 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 	Setting(title, func() string { return under }, func() { Switch(get, title, set) })
 }
 
+// Pair 是一项只读的名字和值：名字在左，灰的，wide 宽，值从同一条线起，跟在后面。look 是字号，跟着所在的地方。
+// 能改的用 Setting，填表的用 Slot。more 是值后面再跟的一点，没有就是 nil。
+func Pair(name, value func() string, look s.Attr, wide float32, more func()) ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
+		ui.Text(name).Style(look, theme.OneLine, s.Width(theme.Pt(wide)), s.Shrink(0), s.TextColor(theme.Secondary))
+		ui.Text(value).Style(look, theme.Figures, s.MaxLines(2), s.MinWidth(0), s.TextColor(theme.Label))
+		if more != nil {
+			more()
+		}
+	})
+}
+
 // Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {

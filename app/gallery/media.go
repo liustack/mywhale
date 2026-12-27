@@ -253,14 +253,14 @@ func playbar(p Player, h Here, ink, soft s.Color) {
 			if playing {
 				icon, label = kit.SymPause, locales.GalleryPause()
 			}
-			ui.ButtonBase().Label(label).OnClick(func() {
+			ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() {
 				if p.Playing() {
 					p.Pause()
 				} else {
 					p.Play()
 				}
 				on.Set(p.Playing())
-			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover))).
+			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
 				Children(func() { kit.Icon(icon, theme.IconRow, ink) })
 		})
 		ui.Text(func() string { return kit.Clip(time.Duration(pos.Get() * float64(time.Second))) }).Style(theme.Note, theme.Figures, s.TextColor(soft))

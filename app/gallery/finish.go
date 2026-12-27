@@ -159,10 +159,10 @@ func (sit *sitting) sheetCell(look looks, i int) {
 	ui.ButtonBase().Label(name).OnClick(func() {
 		sit.go_(i)
 		sit.grid.Set(false)
-	}).Style(s.Width(theme.GridCell), s.Radius(theme.RadiusSmall), s.Padding(theme.XS), s.Hover(s.Background(look.hover)),
+	}).Style(s.Width(theme.GridCell), s.Radius(theme.RadiusRow), s.Padding(theme.XS),
 		s.Background(func() s.Color {
 			if now() {
-				return look.held
+				return theme.Parked
 			}
 			return s.Transparent
 		})).Children(func() {
@@ -233,10 +233,7 @@ func (sit *sitting) infoPanel() {
 		kit.Raise(ui.Column().OnHover(sit.hovered), theme.Float).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
 			s.Padding(theme.MD), s.Gap(theme.XS)).Children(func() {
 			ui.For(func() []about1 { return sit.infoOf(sit.at.Get()) }, func(a about1) string { return a.what + "\x00" + a.value }, func(a about1) {
-				ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-					ui.Text(a.what).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary), s.Width(theme.InfoLabel), s.Shrink(0))
-					ui.Text(a.value).Style(theme.Note, theme.Figures, s.Shrink(1), s.MinWidth(0))
-				})
+				kit.Pair(func() string { return a.what }, func() string { return a.value }, theme.Note, theme.InfoLabel, nil)
 			})
 		})
 	})
