@@ -167,10 +167,10 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 // shelf 是「已归档」那一行。
 func (r *Roster) shelf(row ui.ListRow) {
 	b := ui.ButtonBase().Label(func() string { return locales.SidebarArchivedCount(len(r.Archived.Get())) }).Expanded(r.Shelf).OnClick(func() { r.Shelf.Set(!r.Shelf.Peek()) }).Group().
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Hover(s.Background(theme.Hover)))
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() {
+		ui.Box().Style(s.Width(theme.SideGlyph), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Chevron(r.Shelf.Get) })
 		ui.Text(locales.SidebarArchived).Style(theme.Section, theme.OneLine)
-		kit.Chevron(r.Shelf.Get)
 	})
 	row.Element().Style(s.Justify(s.End))
 }

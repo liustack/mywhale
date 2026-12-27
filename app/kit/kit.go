@@ -531,11 +531,6 @@ func Panel(fn func()) ui.Element {
 // few 是右栏一组先亮出几行，再多就收着。
 const few = 3
 
-type row[T any] struct {
-	v     T
-	first bool
-}
-
 // Section 是右栏里的一组：标题，底下一组行。空的就整组不出现，超过 few 行先收着，
 // 标题右端一颗「全部」就地摊开，摊开了同一颗写「收起」。all 是「全部」的说法。
 func Section[T any](title string, items func() []T, key func(T) int64, all func(n int) string, fn func(T)) {
@@ -563,17 +558,12 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	if some == nil {
 		some = func() int { return few }
 	}
-	shown := ui.NewMemoFunc(func() []row[T] {
-		list := items()
-		if !open.Get() {
-			list = list[:min(len(list), some())]
-		}
-		out := make([]row[T], len(list))
-		for i, v := range list {
-			out[i] = row[T]{v, i == 0}
-		}
-		return out
-	}, nil)
+	rows := func(from, to func(n int) int) {
+		ui.For(ui.NewMemoFunc(func() []T { list := items(); return list[from(len(list)):to(len(list))] }, nil), key, func(v T) {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
+		})
+	}
+	first := func(n int) int { return min(n, some()) }
 	folds := func() bool { return n() > some() }
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
 		BlockWith(title, "", func() {
@@ -593,9 +583,8 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 				})
 			}
 		}, func() {
-			ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(r.v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
-			})
+			rows(func(int) int { return 0 }, first)
+			Reveal(open.Get, func() { rows(first, func(n int) int { return n }) })
 			ui.Show(func() bool { return n() == 0 }, func() {
 				AddLine(more.Empty, more.Add)
 			})

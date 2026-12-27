@@ -232,7 +232,7 @@ func change(c Change, peek *files.Peek, all func() []files.File, start bool, sti
 	open := ui.NewSignal(start)
 	dir, name := path.Split(c.Path)
 	kit.Inset(func() { // 文件名是这一块的头，点开的差异在它底下
-		row := kit.EntryButton(theme.Row, c.Path, func() { still(); open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
+		row := kit.Opener(c.Path, open.Get, func() { still(); open.Set(!open.Peek()) }, func() {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Text(dir).Style(theme.Body, s.TextColor(theme.Secondary), theme.OneLine, s.MinWidth(0)).TruncateStart()
 				ui.Text(name).Style(theme.Body, theme.OneLine, s.Shrink(0))
@@ -250,11 +250,11 @@ func change(c Change, peek *files.Peek, all func() []files.File, start bool, sti
 			}
 			count("+", added)
 			count("−", gone)
-		}).Expanded(open).Style(kit.Inside)
+		}).Style(kit.Inside)
 		if peek != nil && c.File != "" {
 			peek.Spot(files.At(c.File)).Menu(row, all)
 		}
-		ui.Show(open, func() {
+		kit.Reveal(open.Get, func() {
 			ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalChanges(name)).Children(func() {
 				ui.DynamicOn(theme.Ratio, func(by float32) {
 					d.Font.Size = theme.SizeCode * by

@@ -60,7 +60,7 @@ func Gate(fix func()) {
 func Banner(p Problem, fix func()) {
 	w := words[p]
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
-		ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true, Opacity: true}), s.Enter(s.Opacity(0), s.Collapse(true)), s.Exit(s.Opacity(0), s.Collapse(true))).
+		kit.Grow).
 		Children(func() {
 			if p == Uploaded { // 东西已经出去了，只有这一种要喊
 				kit.Warn(string(p))

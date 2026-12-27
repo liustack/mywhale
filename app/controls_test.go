@@ -88,6 +88,12 @@ func controls() []control {
 		{name: "Unfold", draw: button(func() ui.Element {
 			return boxed(func() { kit.Unfold(ui.NewSignal(false), "逐个设置", do) })
 		})},
+		{name: "Tuck", draw: button(func() ui.Element {
+			return boxed(func() { kit.Tuck(ui.NewSignal(false), "怎么算做成", do) })
+		})},
+		{name: "Opener", picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return kit.Opener("就地展开", on.Get, do, words("点开就在底下"))
+		}},
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
 		{name: "EntryButton", draw: button(func() ui.Element {

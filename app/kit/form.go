@@ -193,7 +193,7 @@ func (m Mark) more(from float32) {
 		return
 	}
 	open := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(Start(from))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(Start(from))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 			ui.Text(m.Why).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0))
 			if m.Raw != "" {
@@ -209,7 +209,9 @@ func (m Mark) more(from float32) {
 				Button(m.Fix, Plain, m.Do)
 			}
 		})
-		ui.Show(open, func() { ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary)).Selectable() })
+		Reveal(open.Get, func() {
+			ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary), s.PaddingTop(theme.SM)).Selectable()
+		})
 	})
 }
 

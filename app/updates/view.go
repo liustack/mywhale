@@ -311,10 +311,10 @@ func (d *Desk) tell(panel ui.Element) {
 	}
 	panel.Role(ui.RoleAlertDialog).Label(title)
 	more := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary)).Selectable()
-		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
+		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.PaddingTop(theme.SM)).Selectable()
+		kit.Reveal(more.Get, func() { ui.Text(reason).Style(theme.Code, s.PaddingTop(theme.SM)).Selectable() })
 	})
 	kit.Choices(func(big kit.Large) {
 		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) })
