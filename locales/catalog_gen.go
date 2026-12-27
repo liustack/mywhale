@@ -16265,52 +16265,22 @@ func (msgs Messages) FilesRevealNamed(name string) string {
 	return Catalog.Format(msgs.locale, "filesRevealNamed", map[string]any{"name": name})
 }
 
-// GalleryPrevious says "Previous"
+// GalleryThumbnails says "Thumbnails"
 // in the language the app shows.
 //
-// Button at the left edge of the file viewer that goes to the file before.
-func GalleryPrevious() string {
-	return Catalog.Say("galleryPrevious", nil)
+// Name of the column of thumbnails at the left of the file viewer, as
+// screen readers say it.
+func GalleryThumbnails() string {
+	return Catalog.Say("galleryThumbnails", nil)
 }
 
-// GalleryPrevious says "Previous"
+// GalleryThumbnails says "Thumbnails"
 // in the language of msgs.
 //
-// Button at the left edge of the file viewer that goes to the file before.
-func (msgs Messages) GalleryPrevious() string {
-	return Catalog.Format(msgs.locale, "galleryPrevious", nil)
-}
-
-// GalleryNext says "Next"
-// in the language the app shows.
-//
-// Button at the right edge of the file viewer that goes to the file after.
-func GalleryNext() string {
-	return Catalog.Say("galleryNext", nil)
-}
-
-// GalleryNext says "Next"
-// in the language of msgs.
-//
-// Button at the right edge of the file viewer that goes to the file after.
-func (msgs Messages) GalleryNext() string {
-	return Catalog.Format(msgs.locale, "galleryNext", nil)
-}
-
-// GalleryClose says "Close"
-// in the language the app shows.
-//
-// Button in the bar of the file viewer that closes it.
-func GalleryClose() string {
-	return Catalog.Say("galleryClose", nil)
-}
-
-// GalleryClose says "Close"
-// in the language of msgs.
-//
-// Button in the bar of the file viewer that closes it.
-func (msgs Messages) GalleryClose() string {
-	return Catalog.Format(msgs.locale, "galleryClose", nil)
+// Name of the column of thumbnails at the left of the file viewer, as
+// screen readers say it.
+func (msgs Messages) GalleryThumbnails() string {
+	return Catalog.Format(msgs.locale, "galleryThumbnails", nil)
 }
 
 // GalleryCount says "{at} of {count}"

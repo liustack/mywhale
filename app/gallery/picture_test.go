@@ -131,7 +131,7 @@ func TestPinchingAndMovingAPicture(t *testing.T) {
 	sit := r.v.now.Peek()
 	l := sit.pages[1]
 	z := l.z
-	mid := sit.middle(l)
+	mid := r.on(sit.middle(l))
 	r.PinchPhase(mid, 1, ui.ScrollBegan)
 	r.PinchPhase(mid, 2, ui.ScrollMoved)
 	if got := z.k.Peek(); !near(got, 2) {
@@ -308,7 +308,7 @@ func TestTwoFingersUpAndDownZoomAPicture(t *testing.T) {
 	sit := r.show(written(t, "甲.png", "照片.jpg", "乙.png"), 1, nil)
 	l := sit.pages[1]
 	z := l.z
-	off := sit.middle(l)
+	off := r.on(sit.middle(l))
 	off.X += 100
 	r.MoveTo(off)
 	r.SendScroll(off, ui.ScrollEvent{Precise: true, Phase: ui.ScrollBegan})

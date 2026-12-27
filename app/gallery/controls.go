@@ -11,26 +11,15 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// The controls float over the stage: the bar at the top, the arrows at the
-// edges, the strip of thumbnails at the bottom. They go once the pointer
-// rests, and come back as it moves: the file never moves for them.
-func (sit *sitting) controls(look looks) {
-	layer := ui.Box().PassThrough(true).IgnoreInput(func() bool { return sit.shown.Target() == 0 }).
-		Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
-			ui.LiveOpacity(func() float32 { return sit.shown.Get() * sit.light.Get() }))
-	layer.Children(func() {
-		sit.bar(look)
-		sit.arrow(look, -1)
-		sit.arrow(look, 1)
-		ui.Show(sit.strip.Get, func() { sit.thumbnails(look) })
-	})
-}
+// What floats on the stage, the bar a video plays on, goes once the pointer
+// rests, and comes back as it moves: the file never moves for it. The head
+// and the column stay.
 
 // held reports whether the controls stay, though the pointer rests: it is on
-// them, a menu of theirs is open, the fingers are on the touchpad, or a
-// video waits paused, its bar the way to play it.
+// them, a menu is open, the fingers are on the touchpad, or a video waits
+// paused, its bar the way to play it.
 func (sit *sitting) held() bool {
-	return sit.over.Peek() > 0 || sit.focus > 0 || sit.c.PopoverMenuOpen() || sit.g.on || sit.grid.Peek() || sit.info.Peek() || sit.paused()
+	return sit.over.Peek() > 0 || sit.c.PopoverMenuOpen() || sit.g.on || sit.grid.Peek() || sit.info.Peek() || sit.paused()
 }
 
 // paused reports whether the file that shows is a video that does not play.
@@ -77,38 +66,27 @@ func (sit *sitting) hide() {
 	sit.shown.Animate(0, ui.Animation{Duration: theme.ControlsOut, Ease: ui.EaseInOut, NonMotion: true})
 }
 
-// bar is the top of the stage, as high as the window's title bar: the
-// window's buttons at the left, the name of the file, and what can be done
-// with it.
-func (sit *sitting) bar(look looks) {
-	bar := ui.Row().DragWindow().OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight),
-		s.Align(s.Center), s.Gap(theme.XS), s.PaddingRight(theme.SM), s.PaddingLeft(func() float32 {
-			return max(sit.c.TitleBar().Get().Left, theme.SM)
-		}))
-	bar.Children(func() {
-		name := func() {
-			ui.Column().PassThrough(true).Style(s.Shrink(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
-				ui.Text(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).TruncateMiddle().
-					Style(theme.Headline, theme.OneLine, s.TextColor(look.ink)).Role(ui.RoleHeading)
-				ui.Text(sit.about).Style(theme.Note, theme.OneLine, theme.Figures, s.TextColor(look.soft))
-			})
-		}
-		if sit.v.o.Trial.NameLeft {
-			name()
-			ui.Box().PassThrough(true).Style(s.Grow(1))
-		} else {
-			// In the middle of the window, whatever is beside it.
-			ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Align(s.Center), s.Justify(s.Center),
-				s.Padding(0, barRoom)).Children(name)
-			ui.Box().PassThrough(true).Style(s.Grow(1))
-		}
+// head is the top of the page, on the window's toolbar, as a page pushed in
+// has it: the way back and the file's name at the left, what else can be
+// done with it at the right.
+func (sit *sitting) head(look looks) {
+	back := locales.CommonBack()
+	row := ui.Row().DragWindow().Role(ui.RoleToolbar).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(theme.BarHeight),
+		s.Align(s.Center), s.Gap(theme.XS), s.PaddingRight(theme.SM), s.PaddingLeft(func() float32 { return sit.v.o.Lead() }), kit.Recede())
+	row.Children(func() {
+		kit.IconButton("chevron.left", back, sit.leave).Tooltip(back + " " + ui.ShortcutText(0, ui.KeyEscape))
+		ui.Column().PassThrough(true).Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(func() string { return filepath.Base(sit.paths[sit.at.Get()]) }).TruncateMiddle().
+				Style(theme.Headline, theme.OneLine, s.TextColor(look.ink)).Role(ui.RoleHeading)
+			ui.Text(sit.about).Style(theme.Note, theme.OneLine, theme.Figures, s.TextColor(look.soft))
+		})
 		at := func() int { return sit.at.Peek() }
-		sit.tool(look, "arrow.up.forward.app", locales.FilesOpen(), func() { sit.open(at()) })
-		sit.tool(look, "folder", locales.FilesReveal(), func() { sit.reveal(at()) })
-		sit.tool(look, "ellipsis", locales.CommonMore(), nil).Menu(func(m *ui.Menu) {
+		kit.IconMenu("ellipsis", locales.CommonMore(), func(m *ui.Menu) {
+			m.Item(locales.FilesOpen()).Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { sit.open(at()) })
+			m.Item(locales.FilesReveal()).Icon(kit.MenuIcon("folder")).OnClick(func() { sit.reveal(at()) })
+			m.Separator()
 			m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon("doc.on.doc")).OnClick(func() { sit.c.WriteClipboard(sit.paths[at()]) })
 		})
-		sit.tool(look, "xmark", locales.GalleryClose(), sit.leave)
 	})
 }
 
@@ -125,114 +103,67 @@ func (sit *sitting) about() string {
 	return locales.GalleryAbout(kit.Bytes(info.Size()), kit.DayTime(info.ModTime(), sit.c.Now()))
 }
 
-// barRoom is how much room the buttons of the bar take at its right, which
-// the name in the middle keeps clear of on both sides.
-const barRoom = 4*theme.Tool + 3*theme.XS + theme.SM
-
-// tool is a button of the controls: an icon in the stage's ink.
-func (sit *sitting) tool(look looks, symbol, label string, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnHover(sit.hovered).Style(
-		s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(look.hover)), s.Pressed(s.Background(look.held)))
-	if do != nil {
-		b.OnClick(do)
-	}
-	b.OnFocus(func(in bool) { // a control with the keyboard stays, as for one who reads by the screen reader
-		if in {
-			sit.focus++
-		} else {
-			sit.focus = max(sit.focus-1, 0)
-		}
-	})
-	b.Children(func() { kit.Icon(symbol, theme.IconTool, look.ink) })
-	return b
-}
-
-// arrow is the button at an edge that turns a file that way: there while the
-// pointer is near the edge, and a file is there to turn to.
-func (sit *sitting) arrow(look looks, way int) {
-	ui.Show(func() bool { return sit.near.Get() == way && sit.v.CanTurn(way) }, func() {
-		symbol, label := "chevron.left", locales.GalleryPrevious()
-		place := s.Left(theme.StageMargin)
-		if way > 0 {
-			symbol, label, place = "chevron.right", locales.GalleryNext(), s.Right(theme.StageMargin)
-		}
-		ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(stripRoom), place, s.Justify(s.Center)).Children(func() {
-			sit.tool(look, symbol, label, func() { sit.turn(way) }).Style(s.Background(look.hover))
+// column is the list of the files at the left of the page, as Preview's
+// sidebar of thumbnails: a picture of each, its name under it, the one that
+// shows marked. A click goes to a file, and with the keyboard in the column
+// the arrows up and down go too.
+func (sit *sitting) column(look looks) {
+	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
+		Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(0), s.Left(0), s.Width(theme.GalleryColumn),
+			s.BorderWidth(0, theme.Line, 0, 0), s.BorderColor(theme.Separator)).
+		OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 || k.Key != ui.KeyUp && k.Key != ui.KeyDown {
+				return false
+			}
+			sit.turn(map[ui.Key]int{ui.KeyUp: -1, ui.KeyDown: 1}[k.Key])
+			return true
+		})
+	list.Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS)).Children(func() {
+			for i := range sit.paths {
+				sit.cell(look, i)
+			}
 		})
 	})
 }
 
-// thumbnails is the strip at the bottom: a square of each file near the one
-// that shows, which goes to it, and which of how many it is.
-func (sit *sitting) thumbnails(look looks) {
-	ui.Row().PassThrough(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(stripRoom), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.MD)).Children(func() {
-		ui.Row().OnHover(sit.hovered).Style(s.Align(s.Center), s.Gap(theme.XS)).Children(func() {
-			ui.For(sit.strip1, func(i int) int { return i }, func(i int) { sit.cell(look, i) })
-		})
-		ui.Text(func() string { return locales.GalleryCount(sit.at.Get()+1, len(sit.paths)) }).
-			Style(theme.Note, theme.Figures, theme.OneLine, s.TextColor(look.soft))
-	})
-}
-
-// strip1 are the files the strip has room for, around the one that shows.
-func (sit *sitting) strip1() []int {
-	cell := theme.StripCell + theme.XS
-	room := int((sit.c.Size().Get().Width - 2*theme.StageMargin) / cell / 2)
-	room = max(room-1, 1)
-	at := sit.at.Get()
-	from, to := max(at-room, 0), min(at+room, len(sit.paths)-1)
-	out := make([]int, 0, to-from+1)
-	for i := from; i <= to; i++ {
-		out = append(out, i)
-	}
-	return out
-}
-
+// cell is a file in the column.
 func (sit *sitting) cell(look looks, i int) {
 	now := func() bool { return sit.at.Get() == i }
-	side := func() float32 {
-		if now() {
-			return theme.StripCell * theme.StripGrow
-		}
-		return theme.StripCell
-	}
-	b := ui.ButtonBase().Label(filepath.Base(sit.paths[i])).OnClick(func() { sit.go_(i) }).Style(
-		s.Width(side), s.Height(side), s.Radius(theme.RadiusSmall), s.Overflow(s.Clip), s.Shrink(0), s.Background(look.hover),
-		s.BorderWidth(func() float32 {
+	name := filepath.Base(sit.paths[i])
+	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).OnClick(func() { sit.go_(i) }).Style(
+		s.Width(s.Fill), s.Padding(theme.SM, theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRow), s.Shrink(0),
+		s.Dynamic(func() s.Attr {
 			if now() {
-				return theme.StripRing
+				return s.Background(theme.Parked)
 			}
-			return 0
-		}), s.BorderColor(theme.Accent))
-	b.Children(func() { sit.square(i, ui.Cover) })
-}
-
-// square is what the strip and the overview show of the file i: a picture
-// of it, fitted so, or the system's icon of it, in the middle. Nothing shows
-// until one comes.
-func (sit *sitting) square(i int, fit ui.Fit) {
-	pic := sit.thumbOf(i)
-	ui.DynamicOn(pic.Get, func(p squared) {
-		switch {
-		case p.pic == nil:
-		case p.icon:
-			ui.Image(p.pic).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.XS))
-		default:
-			ui.Image(p.pic).Fit(fit).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
+			return s.Of()
+		}))
+	b.Children(func() {
+		ui.Box().PassThrough(true).Style(s.Size(theme.GalleryThumb), s.Shrink(0)).Children(func() { sit.square(i, ui.Contain) })
+		ui.Text(name).TruncateMiddle().PassThrough(true).Style(theme.Note, theme.OneLine, s.MaxWidth(s.Fill), s.TextColor(func() s.Color {
+			if now() {
+				return look.ink
+			}
+			return look.soft
+		}))
+	})
+	ui.Watch(now, func(on, _ bool) {
+		if on {
+			b.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		}
 	})
 }
 
-// squared is what a square of the strip shows of its file, nil until it
-// comes: a picture of it, or its icon.
+// squared is what a thumbnail shows of its file, nil until it comes: a
+// picture of it, or its icon.
 type squared struct {
 	pic  *ui.Bitmap
 	icon bool
 }
 
-// thumbOf is what the strip shows of a file, made the first time it is in
-// it: its still, as large as the overview's, or the system's icon of it
+// thumbOf is what the column shows of a file, made the first time it is
+// in it: its still, as large as the overview's, or the system's icon of it
 // where it has no still, or its still could not be made.
 func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 	if t := sit.thumb[i]; t != nil {
@@ -279,3 +210,19 @@ func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 
 // thumbs are the thumbnails made at once, at most: the overview asks for all.
 var thumbs = make(chan struct{}, 4)
+
+// square is what the column and the overview show of the file i: a picture
+// of it, fitted so, or the system's icon of it, in the middle. Nothing shows
+// until one comes.
+func (sit *sitting) square(i int, fit ui.Fit) {
+	pic := sit.thumbOf(i)
+	ui.DynamicOn(pic.Get, func(p squared) {
+		switch {
+		case p.pic == nil:
+		case p.icon:
+			ui.Image(p.pic).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.XS))
+		default:
+			ui.Image(p.pic).Fit(fit).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
+		}
+	})
+}

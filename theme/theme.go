@@ -511,35 +511,23 @@ var (
 	TabEdge   = s.HighContrast(ink(0.10, 0), ink(0.50, 0.50))
 )
 
-// 画廊：盖满窗口，一张一张看文件。
+// 画廊：推进来的一页，盖住中栏和右栏，左边一列缩略图，右边一个一个看文件。
 //
-// 舞台的底先做两版让人挑：Stage 跟着外观走，浅色模式是浅底；StageNight 永远深色。
-// PDF 和 Office 一律是白纸放在舞台上，深色模式也是，纸边和影子由我们画。
+// 底是应用自己的底 Canvas。PDF、Word、PowerPoint 的页是白纸，深色模式也是，只带一层很轻的影子，
+// 没有纸边。图片、视频、网页不套卡片，不加影子。
 var (
-	Stage      = pair("#ececec", "#161616")
-	StageNight = pair("#161616", "#161616")
-	Paper      = pair("#ffffff", "#ffffff")
-	PaperEdge  = pair("#d4d4d4", "#000000")
-	PaperLift  = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
+	Stage     = Canvas
+	Paper     = pair("#ffffff", "#ffffff")
+	PaperLift = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
 )
 
-// 浮在舞台上的字、图标和按钮的底：跟着外观走的舞台用平常的，永远深色的舞台用白的。
-var (
-	NightInk   = s.RGBA(255, 255, 255, 0.85)
-	NightSoft  = s.RGBA(255, 255, 255, 0.55)
-	NightHover = s.RGBA(255, 255, 255, 0.10)
-	NightHeld  = s.RGBA(255, 255, 255, 0.24)
-)
-
-// 画廊的地方。
+// 画廊的地方。左列照系统「预览」的缩略图栏：每格一张缩略图，下面一行名字，选中的那格垫 Parked。
 const (
-	StageMargin float32 = 24  // 内容四周至少留多少
-	StageGap    float32 = 10  // 页和页之间隔视口宽的百分之几
-	StripCell   float32 = 44  // 缩略条一格，方的
-	StripGrow   float32 = 1.1 // 当前那格放大到多少
-	StripRing   float32 = 2   // 当前那格外面那一圈
-	ArrowReach  float32 = 120 // 鼠标离左右边多近，箭头才出来
-	PictureEdge float32 = 2   // 图片的圆角
+	StageMargin   float32 = 24  // 内容四周至少留多少
+	StageGap      float32 = 10  // 页和页之间隔视口宽的百分之几
+	GalleryColumn float32 = 136 // 左列多宽
+	GalleryThumb  float32 = 96  // 缩略图的格子，方的，图按原形状放进去
+	PictureEdge   float32 = 2   // 图片的圆角
 )
 
 // 画廊的手势：竖向不超过横向的这么多算横滑（照 mygo 的 swipe.go），松手时按系统滚动的减速率投射落点。
@@ -586,11 +574,8 @@ const (
 	SpinnerWait = 400 * time.Millisecond
 )
 
-// 画廊里我们自己画的文件（Markdown、文字和代码、表格、压缩包）铺在一张纸上，纸跟着外观走。
-var (
-	Leaf     = pair("#ffffff", "#1e1e1e")
-	LeafEdge = pair("#d4d4d4", "#000000")
-)
+// 画廊里我们自己画的文件（Markdown、文字和代码、表格、压缩包）铺在一张纸上，纸跟着外观走，和白纸一样只带影子。
+var Leaf = pair("#ffffff", "#1e1e1e")
 
 // 画廊里读文件的排法：正文栏宽多少个字（汉字多的按汉字，否则按字母，单位是正文字号），
 // 纸里四周留多少，表格一格最窄最宽、行号那一列多宽。

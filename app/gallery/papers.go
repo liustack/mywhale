@@ -360,10 +360,10 @@ func (sit *sitting) paged() {
 	})
 }
 
-// pageNote is which page shows, of how many, above the strip, as the pages
-// scroll.
+// pageNote is which page shows, of how many, at the foot of the stage, as
+// the pages scroll.
 func (sit *sitting) pageNote() {
-	ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(stripRoom), s.Justify(s.Center), s.Align(s.Center),
+	ui.Box().PassThrough(true).AccessHidden(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(theme.MD), s.Justify(s.Center), s.Align(s.Center),
 		ui.LiveOpacity(sit.pageShown.Get)).Children(func() {
 		ui.Text(func() string { n := sit.pageAt.Get(); return locales.GalleryPage(n[0], n[1]) }).
 			Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusRound), s.Background(theme.Raised), s.Shadow(theme.Float))

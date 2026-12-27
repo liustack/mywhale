@@ -216,7 +216,7 @@ func (w *Window) galleryMenu() Group {
 		{ID: "gallery-previous", Icon: "chevron.left", Title: locales.MenuGalleryPrevious, Key: key(0, ui.KeyLeft), Shown: shown, Ready: func() bool { return g.CanTurn(-1) }, Do: func() { g.Turn(-1) }},
 		{ID: "gallery-next", Icon: "chevron.right", Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
 		{},
-		{ID: "gallery-strip", Icon: "rectangle.bottomthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
+		{ID: "gallery-strip", Icon: "rectangle.leftthird.inset.filled", Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
 		{ID: "gallery-actual", Icon: "1.magnifyingglass", Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
 		{ID: "gallery-play", Icon: "playpause", Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
 		{ID: "gallery-source", Icon: "chevron.left.forwardslash.chevron.right", Title: func() string {

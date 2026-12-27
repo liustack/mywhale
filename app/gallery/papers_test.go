@@ -85,7 +85,7 @@ func TestAPDFOnTheStage(t *testing.T) {
 	if got, want := ui.Untrack(func() ui.Rect { return sit.box(l) }), column(m, ui.Untrack(sit.frame)); got != want {
 		t.Errorf("the PDF's box is %+v, not its column %+v", got, want)
 	}
-	if _, _, ok := sit.papers(l); ok {
+	if _, ok := sit.papers(l); ok {
 		t.Error("a PDF of pages lies on one sheet")
 	}
 

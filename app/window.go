@@ -41,7 +41,7 @@ type Window struct {
 	Grow func(width float32) float32
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
-	// Gallery 是盖满整个窗口、一个个看文件的画廊（UseGallery）。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
+	// Gallery 是一个个看文件的画廊（UseGallery），推进来一页盖住中栏和右栏。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
 	Gallery *gallery.Viewer
 	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
 	Pages *pages.Viewer
@@ -102,10 +102,11 @@ type Window struct {
 	menu  []menuLine
 }
 
-// UseGallery 让看文件走画廊：盖满整个窗口，开着时是一层模态。画廊翻得到网页，
-// 点它卡片上的「查看网页」进这里的网页查看页。
+// UseGallery 让看文件走画廊：推进来一页，盖住中栏、右栏和它们上面的工具栏，左栏照旧在，
+// 开着时是一层模态。画廊翻得到网页，点它卡片上的「查看网页」进这里的网页查看页。
 func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	o.Web = w.Peek.OpenPage
+	o.Lead = w.galleryLead
 	g := gallery.NewViewer(o)
 	w.Gallery = g
 	w.Peek.ShowsPages = true
@@ -114,6 +115,11 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 		return nil
 	}
 	return g
+}
+
+// galleryLead 是画廊那一页的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
+func (w *Window) galleryLead() float32 {
+	return max(theme.SM+w.c.TitleBar().Get().Left+theme.Tool+theme.SM-w.sides[0].room(), theme.SM)
 }
 
 // galleryOpen 报告画廊开着没有，读它的跟着变。
@@ -403,8 +409,9 @@ func (w *Window) View() {
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
 			Children(w.center)
 		right.draw(w.column)
-		if w.Gallery != nil {
-			w.Gallery.View() // 最后排，盖住三栏和工具栏
+		if w.Gallery != nil { // 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在两个上角的按钮还在它上面
+			ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
+				s.Left(func() s.Length { return s.Px(left.room()) })).Children(w.Gallery.View)
 		}
 	})
 	right.rehearse(w.whale.Get)
@@ -821,7 +828,7 @@ func (w *Window) folder(left *panel) {
 		}
 		return locales.MenuShowSidebar()
 	}
-	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
+	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Children(func() {
 		b := kit.FullToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
@@ -831,6 +838,7 @@ func (w *Window) folder(left *panel) {
 
 // corner 是钉在窗口右上角的一排：有新版时的「更新」，和开关右栏的按钮，跟左边的 folder 对称。
 // 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（等你处理、空白页）只剩「更新」。
+// 画廊那一页盖着右栏时整排让开，那一页的右上角是它自己的「更多」。
 func (w *Window) corner(left, right *panel) {
 	verb := func() string {
 		if right.open.Get() {
@@ -838,7 +846,7 @@ func (w *Window) corner(left, right *panel) {
 		}
 		return locales.MenuShowInspector()
 	}
-	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center))
+	row := ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Right(theme.SM), s.Height(theme.BarHeight), s.Gap(theme.SM), s.Align(s.Center)).Hidden(w.galleryOpen)
 	row.Children(func() {
 		w.updates.Pill(func() bool { // 按右栏开着算，字才不会在它滑到一半时冒出来
 			kept := float32(0)

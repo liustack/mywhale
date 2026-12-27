@@ -5755,17 +5755,9 @@
       }
     }
   },
-  "galleryPrevious": "Previous",
-  "@galleryPrevious": {
-    "description": "Button at the left edge of the file viewer that goes to the file before."
-  },
-  "galleryNext": "Next",
-  "@galleryNext": {
-    "description": "Button at the right edge of the file viewer that goes to the file after."
-  },
-  "galleryClose": "Close",
-  "@galleryClose": {
-    "description": "Button in the bar of the file viewer that closes it."
+  "galleryThumbnails": "Thumbnails",
+  "@galleryThumbnails": {
+    "description": "Name of the column of thumbnails at the left of the file viewer, as screen readers say it."
   },
   "galleryCount": "{at} of {count}",
   "@galleryCount": {

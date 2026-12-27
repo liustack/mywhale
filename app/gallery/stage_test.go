@@ -288,6 +288,17 @@ func (r *room) show(paths []string, at int, from func(int) (ui.Rect, bool)) *sit
 	return r.v.now.Peek()
 }
 
+// on is where the point p of the stage is in the window.
+func (r *room) on(p ui.Point) ui.Point {
+	o := r.v.now.Peek().origin()
+	return ui.Point{X: p.X + o.X, Y: p.Y + o.Y}
+}
+
+// beside is a point of the stage beside the file, at its left.
+func (r *room) beside() ui.Point {
+	return r.on(ui.Point{X: 4, Y: ui.Untrack(r.v.now.Peek().area).Height / 2})
+}
+
 func (r *room) at() int {
 	sit := r.v.now.Peek()
 	if sit == nil {
@@ -477,24 +488,19 @@ func TestTheControlsHideThemselves(t *testing.T) {
 	if sit.shown.Peek() != 1 {
 		t.Errorf("the pointer moved, the controls are at %v", sit.shown.Peek())
 	}
-	r.MoveTo(ui.Point{X: width / 2, Y: theme.BarHeight / 2})
-	r.Advance(3 * theme.ControlsRest)
-	if sit.shown.Peek() != 1 {
-		t.Errorf("the pointer on the bar, the controls went to %v", sit.shown.Peek())
-	}
-	r.MoveTo(ui.Point{X: 4, Y: height / 2})
+	r.MoveTo(r.beside())
 	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
 	if sit.shown.Peek() != 0 {
-		t.Errorf("off the bar, the controls stay at %v", sit.shown.Peek())
+		t.Errorf("the pointer at rest again, the controls stay at %v", sit.shown.Peek())
 	}
 	// A click beside the file, the pointer still, has them back, and
 	// another takes them away.
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(theme.ControlsIn + 100*time.Millisecond)
 	if sit.shown.Peek() != 1 || !r.v.Showing() {
 		t.Errorf("a click beside the file: the controls at %v, open %v", sit.shown.Peek(), r.v.Showing())
 	}
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(theme.ControlsOut + 100*time.Millisecond)
 	if sit.shown.Peek() != 0 {
 		t.Errorf("another click beside it: the controls at %v", sit.shown.Peek())
@@ -672,7 +678,7 @@ func TestOpenedOutOfSight(t *testing.T) {
 func TestTheTrials(t *testing.T) {
 	r := enter(t, Trial{BlankCloses: true})
 	r.show(five(t), 0, nil)
-	r.ClickAt(ui.Point{X: 4, Y: height / 2})
+	r.ClickAt(r.beside())
 	r.Advance(time.Second)
 	if r.v.now.Peek() != nil {
 		t.Error("a click beside the file did not close it")
