@@ -43,6 +43,9 @@ type Config struct {
 	// Model is a model id of the deepseek-account channel.
 	Model  string
 	Whales []Whale
+	// Later are tools of a ToolServer that no whale needs to have now. One that
+	// has them can then be added without a restart, see Client.AddWhale.
+	Later []string
 	// Helper controls the computer for the whales that have "cua_run_code". It
 	// must be there when there is such a whale.
 	Helper *Helper
@@ -311,7 +314,7 @@ func (c Config) secrets() []string {
 }
 
 func (c Config) allTools() []string {
-	var all []string
+	all := slices.Clone(c.Later)
 	for _, w := range c.Whales {
 		all = append(all, w.allTools()...)
 	}
@@ -467,6 +470,11 @@ func (c Config) validate() error {
 	}
 	if c.controls() && (c.Helper == nil || !filepath.IsAbs(c.Helper.Path)) {
 		return bad("Helper", "must say where the helper is, a whale controls the computer")
+	}
+	for _, name := range c.Later {
+		if !ownTool.MatchString(name) {
+			return bad("Later", "names %q, which is not a tool of ours", name)
+		}
 	}
 	seen := map[string]bool{}
 	for _, w := range c.Whales {

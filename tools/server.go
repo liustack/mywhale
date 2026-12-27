@@ -1,5 +1,6 @@
 // Package tools serves what the app can do to the whales, as MCP tools on
-// local HTTP. dsh is the client, one token per whale.
+// local HTTP. dsh is the client, one token per whale, and one more for a whale
+// that only looks.
 //
 // The package only speaks the protocol and describes the tools: it knows the
 // token, checks the arguments, hands the call to a Backend and turns the
@@ -76,12 +77,14 @@ type Config struct {
 	// the machine's.
 	Location *time.Location
 	// OnConnection hears when a whale's client has listed the tools of a set, and
-	// when that stops being true. Calls come one at a time and in order. It may
-	// call Connected but must not call Grant, Revoke, Disconnect or Close.
+	// when that stops being true, or the client it only looks with, which only
+	// LookConnected tells apart. Calls come one at a time and in order. It may
+	// call either but must not call Grant, Revoke, Disconnect or Close.
 	OnConnection func(whaleID int64, set Set, connected bool)
 	// Relay answers what whales ask below /connectors/, which is not about the
 	// tools of the app. Nil means that there is nothing.
-	Relay func(w http.ResponseWriter, r *http.Request, whaleID int64)
+	// look says that the whale only looks: nothing may be changed for it.
+	Relay func(w http.ResponseWriter, r *http.Request, whaleID int64, look bool)
 }
 
 // Server is both MCP services, with the same tokens and the same Backend. It is
@@ -94,7 +97,7 @@ type Server struct {
 	// guards the maps so that OnConnection can ask Connected.
 	changing  sync.Mutex
 	mu        sync.Mutex
-	whales    map[string]int64 // token to whale
+	holders   map[string]holder // by token
 	connected map[link]bool
 	http      *http.Server
 }
@@ -106,10 +109,17 @@ type service struct {
 	defs    []*mcp.Tool
 }
 
-// link is a whale that may have listed the tools of a set.
-type link struct {
+// holder is whom a token was given to: a whale, or the same one while it only
+// looks.
+type holder struct {
 	whale int64
-	set   Set
+	look  bool
+}
+
+// link is somebody who may have listed the tools of a set.
+type link struct {
+	holder
+	set Set
 }
 
 // New builds a server with every tool registered.
@@ -117,7 +127,7 @@ func New(cfg Config) *Server {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	s := &Server{cfg: cfg, whales: map[string]int64{}, connected: map[link]bool{}, services: map[Set]*service{
+	s := &Server{cfg: cfg, holders: map[string]holder{}, connected: map[link]bool{}, services: map[Set]*service{
 		// What is to be known of the OnDemand tools before they are loaded is with
 		// the others, where it is part of the Fingerprint.
 		Standing: newService(Standing, instructions), OnDemand: newService(OnDemand, ""),
@@ -133,6 +143,7 @@ func New(cfg Config) *Server {
 	s.addTrashTools()
 	s.addPageTools()
 	s.addConnectTools()
+	s.addLookTool()
 	for set, v := range s.services {
 		v.mcp.AddReceivingMiddleware(s.watchList(set))
 	}
@@ -176,13 +187,13 @@ func (s *Server) Fingerprint() string {
 
 // ServeHTTP answers 401 with nothing else to anyone without a live token.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.whale(r.Header)
+	from, ok := s.holder(r.Header)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 	if s.cfg.Relay != nil && strings.HasPrefix(r.URL.Path, "/connectors/") {
-		s.cfg.Relay(w, r, id)
+		s.cfg.Relay(w, r, from.whale, from.look)
 		return
 	}
 	set := Standing
@@ -224,7 +235,7 @@ func (s *Server) Close() error {
 	defer s.changing.Unlock()
 	s.mu.Lock()
 	gone := slices.Collect(maps.Keys(s.connected))
-	clear(s.whales)
+	clear(s.holders)
 	s.mu.Unlock()
 	slices.SortFunc(gone, func(a, b link) int { return cmp.Or(cmp.Compare(a.whale, b.whale), cmp.Compare(a.set, b.set)) })
 	for _, l := range gone {
@@ -234,56 +245,81 @@ func (s *Server) Close() error {
 }
 
 // Grant gives a whale a new token, which replaces any it had.
-func (s *Server) Grant(whaleID int64) (token string) {
+func (s *Server) Grant(whaleID int64) (token string) { return s.grant(holder{whale: whaleID}) }
+
+// GrantLook gives a whale a token next to its own, with which it only looks. What
+// changes something is not done for it, it is held, see Backend.Hold. The token
+// decides that and not the model.
+func (s *Server) GrantLook(whaleID int64) (token string) {
+	return s.grant(holder{whale: whaleID, look: true})
+}
+
+func (s *Server) grant(to holder) (token string) {
 	b := make([]byte, 32)
 	rand.Read(b) // never fails
 	token = hex.EncodeToString(b)
 	s.changing.Lock()
 	defer s.changing.Unlock()
 	s.mu.Lock()
-	s.drop(whaleID)
-	s.whales[token] = whaleID
+	s.drop(to)
+	s.holders[token] = to
 	s.mu.Unlock()
-	s.hangUp(whaleID)
+	s.hangUp(to)
 	return token
 }
 
-// Revoke takes a whale's token back.
+// Revoke takes the tokens of a whale back, the one to look included.
 func (s *Server) Revoke(whaleID int64) {
 	s.changing.Lock()
 	defer s.changing.Unlock()
-	s.mu.Lock()
-	s.drop(whaleID)
-	s.mu.Unlock()
-	s.hangUp(whaleID)
+	for _, h := range both(whaleID) {
+		s.mu.Lock()
+		s.drop(h)
+		s.mu.Unlock()
+		s.hangUp(h)
+	}
 }
 
-// Disconnect forgets that a whale's client had listed the tools. The protocol
-// keeps no connection open, so the engine, which owns the dsh process, says
-// when that process is gone or about to restart. The token stays good.
+// Disconnect forgets that the clients of a whale had listed the tools. The
+// protocol keeps no connection open, so the engine, which owns the dsh process,
+// says when that process is gone or about to restart. The tokens stay good.
 func (s *Server) Disconnect(whaleID int64) {
 	s.changing.Lock()
 	defer s.changing.Unlock()
-	s.hangUp(whaleID)
+	for _, h := range both(whaleID) {
+		s.hangUp(h)
+	}
 }
+
+// both are a whale and the same one while it only looks.
+func both(whaleID int64) []holder { return []holder{{whale: whaleID}, {whale: whaleID, look: true}} }
 
 // Connected reports whether the whale's client has listed the tools of a set
 // with its current token since the last Disconnect.
 func (s *Server) Connected(whaleID int64, set Set) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.connected[link{whaleID, set}]
+	return s.isConnected(link{holder{whale: whaleID}, set})
 }
 
-// drop removes a whale's token, with mu held.
-func (s *Server) drop(whaleID int64) {
-	maps.DeleteFunc(s.whales, func(_ string, id int64) bool { return id == whaleID })
+// LookConnected is Connected for the token of GrantLook.
+func (s *Server) LookConnected(whaleID int64, set Set) bool {
+	return s.isConnected(link{holder{whale: whaleID, look: true}, set})
+}
+
+func (s *Server) isConnected(l link) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.connected[l]
+}
+
+// drop removes somebody's token, with mu held.
+func (s *Server) drop(of holder) {
+	maps.DeleteFunc(s.holders, func(_ string, h holder) bool { return h == of })
 }
 
 // hangUp is called with changing held.
-func (s *Server) hangUp(whaleID int64) {
-	for _, set := range []Set{Standing, OnDemand} {
-		s.setConnected(link{whaleID, set}, false)
+func (s *Server) hangUp(h holder) {
+	for _, set := range Sets {
+		s.setConnected(link{h, set}, false)
 	}
 }
 
@@ -302,18 +338,19 @@ func (s *Server) setConnected(l link, to bool) {
 	}
 }
 
-func (s *Server) whale(h http.Header) (int64, bool) {
+func (s *Server) holder(h http.Header) (holder, bool) {
 	token, ok := strings.CutPrefix(h.Get("Authorization"), "Bearer ")
 	if !ok {
-		return 0, false
+		return holder{}, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id, ok := s.whales[token]
-	return id, ok
+	to, ok := s.holders[token]
+	return to, ok
 }
 
-// watchList marks a whale connected once its client has the tools of a set.
+// watchList marks a whale connected once its client has the tools of a set, and
+// keeps what is only for a look from the others.
 func (s *Server) watchList(set Set) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
@@ -322,8 +359,12 @@ func (s *Server) watchList(set Set) mcp.Middleware {
 				s.changing.Lock()
 				defer s.changing.Unlock()
 				// Looked up under changing: the token may have just been revoked.
-				if id, ok := s.whale(req.GetExtra().Header); ok {
-					s.setConnected(link{id, set}, true)
+				from, ok := s.holder(req.GetExtra().Header)
+				if ok {
+					s.setConnected(link{from, set}, true)
+				}
+				if list := res.(*mcp.ListToolsResult); !from.look {
+					list.Tools = slices.DeleteFunc(slices.Clone(list.Tools), func(t *mcp.Tool) bool { return t.Name == WouldDo })
 				}
 			}
 			return res, err

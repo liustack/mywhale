@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/liustack/mywhale/db"
@@ -52,7 +53,7 @@ func NewStore(d *sql.DB, now func() time.Time) *Store {
 // those of today in loc.
 func (s *Store) Record(ctx context.Context, n New, loc *time.Location) (Totals, error) {
 	switch {
-	case n.Kind != KindTurn && n.Kind != KindCompaction && n.Kind != KindSubtask:
+	case !slices.Contains([]Kind{KindTurn, KindCompaction, KindSubtask, KindTrial}, n.Kind):
 		return Totals{}, fmt.Errorf("%w: %q", ErrKind, n.Kind)
 	case n.Input < 0 || n.Output < 0 || n.Cached < 0:
 		return Totals{}, ErrNegative

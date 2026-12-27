@@ -17,6 +17,7 @@ import (
 
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
 )
 
 // keeper owns the dsh process. Whales ask it before they start anything, and
@@ -45,21 +46,24 @@ type keeper struct {
 	// there are any the others start nothing new, or a busy pod would keep them
 	// out for good. Chats go on all the same while a long task is at work, as
 	// that may take hours.
-	needs  map[int64]bool
-	barred bool // see Hold
+	needs  map[string]bool // by preset
+	barred bool            // see Hold
 	// kept are those told to wait. They hear when that is for something else.
 	kept map[who]bool
-	// resident is what the running dsh has as resident memories of a whale.
-	resident map[int64]string
-	problem  Problem // why it is not tried any more
-	tries    int     // starts in a row that came to nothing
-	upSince  time.Time
-	noRetry  func() // keeps the next try from happening
-	giveIn   func() // cancels the Start under way
+	// resident is what the running dsh has as resident memories, by preset.
+	resident map[string]string
+	// looking are the whales that tried a routine out. Each keeps the preset for
+	// it: to take one away again would take a restart of dsh.
+	looking map[int64]bool
+	problem Problem // why it is not tried any more
+	tries   int     // starts in a row that came to nothing
+	upSince time.Time
+	noRetry func() // keeps the next try from happening
+	giveIn  func() // cancels the Start under way
 }
 
 func newKeeper(e *Engine) *keeper {
-	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[int64]bool{}, kept: map[who]bool{}, resident: map[int64]string{}, noRetry: func() {}, giveIn: func() {}}
+	return &keeper{e: e, actor: newActor(), building: newLock(), closed: true, active: map[who]bool{}, needs: map[string]bool{}, kept: map[who]bool{}, resident: map[string]string{}, looking: map[int64]bool{}, noRetry: func() {}, giveIn: func() {}}
 }
 
 // pass is leave to use the running dsh.
@@ -84,7 +88,7 @@ func (k *keeper) enter(w who) (pass, verdict) {
 	if delete(k.kept, w); v == wait {
 		k.kept[w] = true
 	}
-	missed := v == wait && !slices.ContainsFunc(k.wanted.Presets, func(p Preset) bool { return p.whale == w.whale })
+	missed := v == wait && !slices.ContainsFunc(k.wanted.Presets, func(p Preset) bool { return p.Name == w.preset() })
 	k.mu.Unlock()
 	if v == wait {
 		k.restartIfDue()
@@ -122,7 +126,7 @@ func (k *keeper) tellKept() {
 }
 
 // waitsFor is what keeps somebody who was told to wait.
-func (k *keeper) waitsFor(whaleID int64) Wait {
+func (k *keeper) waitsFor(w who) Wait {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	switch {
@@ -132,7 +136,7 @@ func (k *keeper) waitsFor(whaleID int64) Wait {
 		return Wait{For: WaitUpdate}
 	case k.running == nil || k.closed:
 		return Wait{For: WaitDsh}
-	case k.comes(whaleID):
+	case k.comes(w.preset()):
 		return Wait{For: WaitJoining}
 	case len(k.active) == 0:
 		return Wait{For: WaitDsh}
@@ -152,10 +156,10 @@ func (k *keeper) admit(w who) (pass, verdict) {
 	case k.running == nil || k.closed || k.barred:
 		return pass{}, wait
 	}
-	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == presetName(w.whale) })
+	i := slices.IndexFunc(k.running.Presets, func(p Preset) bool { return p.Name == w.preset() })
 	if i < 0 {
-		if !k.comes(w.whale) {
-			k.needs[w.whale] = true
+		if !k.comes(w.preset()) {
+			k.needs[w.preset()] = true
 		}
 		return pass{}, wait
 	}
@@ -206,22 +210,22 @@ func (k *keeper) leave(w who) {
 	k.tellKept()
 }
 
-// takeResident says whether dsh has to be given this text for a whale, and
+// takeResident says whether dsh has to be given this text for a preset, and
 // counts on whoever asks to do so.
-func (k *keeper) takeResident(whaleID int64, text string) bool {
+func (k *keeper) takeResident(preset, text string) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if had, ok := k.resident[whaleID]; ok && had == text {
+	if had, ok := k.resident[preset]; ok && had == text {
 		return false
 	}
-	k.resident[whaleID] = text
+	k.resident[preset] = text
 	return true
 }
 
-func (k *keeper) forgetResident(whaleID int64) {
+func (k *keeper) forgetResident(preset string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	delete(k.resident, whaleID)
+	delete(k.resident, preset)
 }
 
 // waitsForRest says that dsh is to be set up anew once everybody is at rest.
@@ -285,9 +289,9 @@ func (k *keeper) newcomers() []Preset {
 	return fresh
 }
 
-// comes says that a whale is about to join the running dsh.
-func (k *keeper) comes(whaleID int64) bool {
-	return slices.ContainsFunc(k.newcomers(), func(p Preset) bool { return p.whale == whaleID })
+// comes says that a preset is about to join the running dsh.
+func (k *keeper) comes(preset string) bool {
+	return slices.ContainsFunc(k.newcomers(), func(p Preset) bool { return p.Name == preset })
 }
 
 // join gives the running dsh the whales it does not have yet, on the keeper's
@@ -318,7 +322,7 @@ func (k *keeper) join() {
 			now := *k.running
 			now.Presets = append(slices.Clone(now.Presets), p)
 			slices.SortFunc(now.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
-			k.running, k.resident[p.whale] = &now, p.Resident
+			k.running, k.resident[p.Name] = &now, p.Resident
 		default:
 			k.apart = true
 			if !errors.Is(err, ErrGone) {
@@ -333,6 +337,25 @@ func (k *keeper) join() {
 			}
 		}
 	}
+}
+
+// look sees to it that a whale can take a look, with a preset next to its own. It
+// joins the running dsh as a new whale does.
+func (k *keeper) look(whaleID int64) error {
+	k.mu.Lock()
+	had := k.looking[whaleID]
+	k.looking[whaleID] = true
+	k.mu.Unlock()
+	if had {
+		return nil
+	}
+	return k.changed(k.e.ctx)
+}
+
+func (k *keeper) looks(whaleID int64) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.looking[whaleID]
 }
 
 // changed reads the whales again and restarts dsh if that takes a new setup,
@@ -408,7 +431,7 @@ func (k *keeper) start() {
 		clear(k.needs)
 		clear(k.resident)
 		for _, p := range setup.Presets {
-			k.resident[p.whale] = p.Resident
+			k.resident[p.Name] = p.Resident
 		}
 	}
 	k.mu.Unlock()
@@ -539,6 +562,23 @@ func (k *keeper) shut() {
 
 func presetName(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
 
+// preset is the name of the one a conversation runs with.
+func (w who) preset() string {
+	if w.look {
+		return presetName(w.whale) + "-look"
+	}
+	return presetName(w.whale)
+}
+
+// lookOf makes the preset with which a whale only looks out of its own. It knows
+// the same and is told apart by its token: the tools of ours and the connectors do
+// nothing for that one that changes anything, and dsh has none that would.
+func (e *Engine) lookOf(ctx context.Context, p Preset) (Preset, error) {
+	p.Name = who{whale: p.whale, look: true}.preset()
+	p.Look, p.Permission, p.Computer, p.ToolsToken = true, whale.PermissionReadOnly, false, e.lookToken(p.whale)
+	return p, e.plugIn(ctx, &p)
+}
+
 // fingerprint is what a session is told apart by: who the whale is, and the
 // tools it was shown when the session began. Those it loads do not count, see
 // tools.Server.Fingerprint.
@@ -585,6 +625,12 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 			return Setup{}, err
 		}
 		s.Presets = append(s.Presets, p)
+		if e.keeper.looks(w.ID) {
+			if p, err = e.lookOf(ctx, p); err != nil {
+				return Setup{}, err
+			}
+			s.Presets = append(s.Presets, p)
+		}
 	}
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
@@ -601,13 +647,13 @@ func compareNames(a, b string) int {
 	return 1
 }
 
-// presets gives a whale as dsh is to have it and as the running one has it. The
-// zero Preset stands for not at all.
+// presets gives a whale as dsh is to have it and as the running one has it, at
+// work and not at a look. The zero Preset stands for not at all.
 func (k *keeper) presets(whaleID int64) (wanted, running Preset) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	find := func(s Setup) Preset {
-		if i := slices.IndexFunc(s.Presets, func(p Preset) bool { return p.whale == whaleID }); i >= 0 {
+		if i := slices.IndexFunc(s.Presets, func(p Preset) bool { return p.whale == whaleID && !p.Look }); i >= 0 {
 			return s.Presets[i]
 		}
 		return Preset{}

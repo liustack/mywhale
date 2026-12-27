@@ -128,6 +128,7 @@ type SpentWhat string
 const (
 	SpentWhale   SpentWhat = "whale"   // the chat of a whale
 	SpentTask    SpentWhat = "task"    // a long task
+	SpentTrial   SpentWhat = "trial"   // a routine that was tried out
 	SpentGone    SpentWhat = "gone"    // whales that are deleted
 	SpentWork    SpentWhat = "work"    // within one long task, the work itself
 	SpentTidying SpentWhat = "tidying" // and making room to go on
@@ -170,6 +171,9 @@ func (e *Engine) SpentToday(ctx context.Context) (Spending, error) {
 				return Spending{}, err
 			}
 			on.What, on.Name = SpentTask, k.Title
+			if k.Origin.TrialID != 0 {
+				on.What = SpentTrial
+			}
 		case s.WhaleID == 0:
 			on.What = SpentGone
 		}

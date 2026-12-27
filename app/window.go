@@ -202,7 +202,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
+		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore,
 		Connect: func(whale int64, d connectors.Diary) {
 			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) })
 		},
@@ -255,6 +255,15 @@ func wants(it pending.Item) string {
 		return it.Request.Label()
 	}
 	return locales.QuestionWaiting(it.Question.Ask)
+}
+
+// openChore 打开正看着的鲸鱼的一条自动化。它后来删了就说一声。
+func (w *Window) openChore(id int64) {
+	if !slices.ContainsFunc(w.sv.Routines.Routines(w.whale.Peek()), func(r routines.Routine) bool { return r.ID == id }) {
+		w.c.AddToast(ui.Toast{Title: locales.ErrorRoutineGone(), Timeout: 5 * time.Second})
+		return
+	}
+	w.turn(leaf{choreLeaf, id, ui.Untrack(w.sides[1].open.Get)})
 }
 
 // halted 是一件被停用了的例行任务的卡片。

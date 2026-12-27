@@ -221,10 +221,12 @@ type Engine struct {
 	byWhale map[int64]*conversation
 	works   map[int64]*conversation // by number of the long task
 	tokens  map[int64]string
-	begun   bool // Start was called
-	started bool // and all is running
-	closed  bool
-	running sync.WaitGroup // actors, calls to dsh, and the reader of signals
+	// lookTokens are those with which the whales only look.
+	lookTokens map[int64]string
+	begun      bool // Start was called
+	started    bool // and all is running
+	closed     bool
+	running    sync.WaitGroup // actors, calls to dsh, and the reader of signals
 
 	stopReading chan struct{}
 }
@@ -238,7 +240,7 @@ func New(cfg Config) (*Engine, error) {
 	cfg = cfg.withDefaults()
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
-		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, stopReading: make(chan struct{}),
+		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, lookTokens: map[int64]string{}, stopReading: make(chan struct{}),
 		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(), beginning: newLock(),
 		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
@@ -268,7 +270,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
-	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Agreed: e.agreedTo, Moved: e.browserMoved})
+	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Agreed: e.agreedTo, Moved: e.browserMoved, Hold: e.holdCall})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,
 	})
@@ -539,12 +541,24 @@ func (e *Engine) token(whaleID int64) string {
 	return e.tokens[whaleID]
 }
 
+// lookToken is token for the whale while it only looks.
+func (e *Engine) lookToken(whaleID int64) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lookTokens[whaleID] == "" {
+		e.lookTokens[whaleID] = e.tools.GrantLook(whaleID)
+	}
+	return e.lookTokens[whaleID]
+}
+
 // toolsConnected is told by the tool server and must not hold it up.
 func (e *Engine) toolsConnected(whaleID int64, set tools.Set, connected bool) {
 	if !connected {
 		return
 	}
-	e.health.clear(whaleID, without[set])
+	if e.tools.Connected(whaleID, set) { // and not only its look
+		e.health.clear(whaleID, without[set])
+	}
 	if c, err := e.conversation(whaleID); err == nil {
 		for _, c := range append(e.workers(whaleID), c) {
 			c.post(c.next)

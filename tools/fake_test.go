@@ -157,3 +157,7 @@ func (f *fake) OfferConnection(_ context.Context, c tools.Caller, which string) 
 func (f *fake) WakeTask(_ context.Context, c tools.Caller, w tools.TaskWake) (tools.Task, error) {
 	return f.task, f.record("WakeTask", c, w)
 }
+
+func (f *fake) Hold(_ context.Context, c tools.Caller, h tools.Held) error {
+	return f.record("Hold", c, h)
+}

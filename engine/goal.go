@@ -130,15 +130,19 @@ func (b backend) ProposeReached(ctx context.Context, c tools.Caller, r tools.Rea
 	case w.Reached():
 		return refuse("The user agreed that it is done already.")
 	}
+	main, err := e.conversation(at.whale)
+	if err != nil {
+		return err
+	}
+	// What the last tool gave back is on record once its goroutine has seen to it.
+	if err := main.call(ctx, func() error { return nil }); err != nil {
+		return err
+	}
 	g, err := e.prove(ctx, w, r.Evidence)
 	if err != nil {
 		return err
 	}
 	g.Goal, g.Summary, g.Outside = w.Duty, r.Summary, at.outside
-	main, err := e.conversation(at.whale)
-	if err != nil {
-		return err
-	}
 	return e.request(ctx, at, AskReached, r.Summary, g, func(all []approval.Request) error {
 		if main.round != nil {
 			return refuse("This turn is for tidying up. Say it with the next message.")

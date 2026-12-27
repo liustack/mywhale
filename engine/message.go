@@ -38,7 +38,7 @@ type Message struct {
 	Kind   Kind
 	State  State
 	// Text is what was said. It is empty for what the interface has to put into
-	// words itself: a Notice, an Outcome, a Run, and a Handoff.
+	// words itself: a Notice, an Outcome, a Run, a Trial, and a Handoff.
 	Text        string
 	Attachments []Attachment
 	Amends      int64 // the message this one takes the place of, 0 for none
@@ -49,6 +49,7 @@ type Message struct {
 	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
 	Notice  *Notice  // for whale.KindSystem
 	Run     *Run     // for whale.KindRoutine
+	Trial   *Trial   // for whale.KindTrial, without Looked and Held
 	Handoff *Handoff // for whale.KindHandoff
 	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
 	Files   []File   // for whale.KindFile
@@ -264,6 +265,11 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 	case whale.KindHandoff:
 		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
+			return out, err
+		}
+	case whale.KindTrial:
+		out.Text = ""
+		if err := json.Unmarshal(m.Data, &out.Trial); err != nil {
 			return out, err
 		}
 	case whale.KindRoutine:

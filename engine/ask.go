@@ -55,6 +55,10 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMess
 		c.decide(w.AskID, false)
 		return
 	}
+	if c.looks() {
+		c.askedInALook(w, args)
+		return
+	}
 	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: show.detail}
 	if err := about(&n, show.change); err != nil {
 		panic(err) // only strings and numbers
@@ -90,7 +94,7 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMess
 }
 
 func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
-	if t.hidden {
+	if t.hidden || c.looks() {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Answer(ctx, w.AskID, nil) })
 		return
 	}

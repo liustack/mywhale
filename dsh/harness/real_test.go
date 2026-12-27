@@ -214,6 +214,10 @@ func (r refusing) OfferConnection(context.Context, tools.Caller, string) (tools.
 	return "", r.no("OfferConnection")
 }
 
+func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
+	return r.no(h.Tool)
+}
+
 func TestRealSmoke(t *testing.T) {
 	h, root := real(t)
 	defer h.Close(context.Background())

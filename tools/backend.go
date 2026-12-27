@@ -15,6 +15,16 @@ type Caller struct {
 	// that the task is this whale's, and must not treat 0 as proof that the
 	// call is from the main chat.
 	TaskID int64
+	// Look says that it only looks, see GrantLook. The token shows it, so the
+	// model has no say in it.
+	Look bool
+}
+
+// Held is a call of a whale that only looks, which was not done.
+type Held struct {
+	Tool string // as the model calls it
+	Args json.RawMessage
+	Asks bool // the user would have been asked first
 }
 
 // Backend does what the tools promise. The engine implements it.
@@ -23,6 +33,10 @@ type Caller struct {
 // call must return well within the 60 seconds dsh waits: whatever needs the
 // user or another whale is only started here.
 type Backend interface {
+	// Hold notes what a whale that only looks would have done. The whale is told
+	// to go on when it is on record, so only nil says that it is.
+	Hold(ctx context.Context, c Caller, h Held) error
+
 	// SearchMemory looks in the whale's own memories and the profile.
 	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]FoundMemory, error)
 	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)

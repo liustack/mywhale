@@ -206,6 +206,8 @@ func spentPlace(on engine.SpentOn) string {
 		return locales.SpendingPlaceGone()
 	case engine.SpentWork:
 		return locales.SpendingPlaceTask()
+	case engine.SpentTrial:
+		return locales.SpendingPlaceTrial(on.Name)
 	case engine.SpentTidying:
 		return locales.SpendingPlaceTidy()
 	}
@@ -289,6 +291,8 @@ func (l *Live) lastLine(m engine.Message) string {
 		return came(*m.Outcome) + "\n" + doubts(*m.Outcome)
 	case m.Run != nil:
 		return l.runCard(*m.Run)
+	case m.Trial != nil:
+		return triedLine(*m.Trial)
 	case m.Task != nil:
 		return m.Task.Title
 	case m.Handoff != nil && !m.Handoff.IsAnswer:

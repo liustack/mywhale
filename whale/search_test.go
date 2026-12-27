@@ -86,6 +86,23 @@ func TestSearchCoversOnlyWhatWasSaid(t *testing.T) {
 	checkIndex(t, d)
 }
 
+// What a whale would have done must never be found as something that it did.
+func TestSearchLeavesOutTrials(t *testing.T) {
+	s, d := openStore(t)
+	w := newWhale(t, s, "a")
+	for _, kind := range []whale.Kind{whale.KindTask, whale.KindTrial} {
+		card := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: kind, Body: "早报"})
+		add(t, s, whale.NewMessage{WhaleID: w.ID, CardID: card.ID, Kind: whale.KindWhale, State: whale.StateDone, Body: "周报已经发给阿白 " + string(kind)})
+	}
+	if got := found(t, s, "周报"); !slices.Equal(got, []string{"周报已经发给阿白 task"}) {
+		t.Errorf("found %q", got)
+	}
+	if got := find(t, s, whale.SearchQuery{Text: "周报", WhaleID: w.ID, Best: true}); len(got) != 1 {
+		t.Errorf("found %+v", got)
+	}
+	checkIndex(t, d)
+}
+
 func TestSearchFollowsChanges(t *testing.T) {
 	s, d := openStore(t)
 	w := newWhale(t, s, "a")
