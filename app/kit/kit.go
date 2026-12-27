@@ -337,7 +337,7 @@ func Start(from float32) func() float32 {
 	return func() float32 { return from + lead*(theme.Ratio()-1) }
 }
 
-// Rule 是设置类列表里分行的线（行上有开关、能点进去），从 from 起，右边和内容对齐。卡片和右栏的摘要不画线。
+// Rule 是设置窗口里分行的线，从 from 起，右边和内容对齐。别处都不画，靠行高和留白分开。
 func Rule(from float32) {
 	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
@@ -595,7 +595,7 @@ func None[V ui.StringValue](words V) ui.Element {
 	return ui.Text(words).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
 }
 
-// Panel 是一组行，右栏、设置都用它。只有一层底。设置里的行间用 Rule 画线，右栏的不画。
+// Panel 是一组行，右栏、设置都用它。只有一层底。设置窗口的行间用 Rule 画线，别处的不画。
 func Panel(fn func()) ui.Element {
 	return ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip)).Children(fn)
 }
@@ -611,7 +611,7 @@ func Section[T any](title string, items func() []T, key func(T) int64, all func(
 
 // SectionMore 是 Section 可有可无的几样。
 type SectionMore struct {
-	// All 是点了「全部」去哪。有它的时候「全部」是最后一行，带箭头，nil 就地摊开。
+	// All 是点了「全部」去哪，nil 就地摊开。去哪都是标题右端同一颗按钮。
 	All func()
 	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。一条都没有时加号不出现，那一组只有 Empty 那一行。
 	Add     func()
@@ -639,16 +639,18 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	folds := func() bool { return n() > some() }
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
 		BlockWith(title, "", func() {
-			if more.All == nil {
-				ui.Show(folds, func() {
-					Turning(func() string {
-						if open.Get() {
-							return locales.CommonLess()
-						}
-						return all(n())
-					}, func() { open.Set(!open.Peek()) }).Expanded(open)
-				})
-			}
+			ui.Show(folds, func() {
+				if more.All != nil {
+					Turning(func() string { return all(n()) }, more.All)
+					return
+				}
+				Turning(func() string {
+					if open.Get() {
+						return locales.CommonLess()
+					}
+					return all(n())
+				}, func() { open.Set(!open.Peek()) }).Expanded(open)
+			})
 			if more.Add != nil {
 				ui.Show(func() bool { return n() > 0 }, func() {
 					QuietIcon(SymAdd, more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
@@ -660,15 +662,6 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 			ui.Show(func() bool { return n() == 0 }, func() {
 				AddLine(more.Empty, more.Add)
 			})
-			if more.All != nil {
-				ui.Show(folds, func() {
-					said := func() string { return all(n()) }
-					Line("", theme.Row, more.All, func() {
-						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
-						Arrow()
-					}).Label(said)
-				})
-			}
 		})
 	})
 }
