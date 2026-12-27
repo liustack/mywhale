@@ -93,7 +93,12 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 	v.verify(t)
 	t.restore()
 	t.say = ui.Current().Announce
-	ui.OnCleanup(func() { t.list, t.say = nil, nil })
+	list := t.list
+	ui.OnCleanup(func() {
+		if t.list == list { // 同一条对话重画时，新的先画上，旧的才收
+			t.list, t.say = nil, nil
+		}
+	})
 
 	ui.AfterFrame(func() {
 		first, last := t.list.Visible()
