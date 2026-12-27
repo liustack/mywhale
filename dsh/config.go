@@ -574,6 +574,12 @@ func WorkDir(home string) string { return filepath.Join(home, "work") }
 
 func briefingFile(whaleID string) string { return whaleID + ".briefing.md" }
 
+// MarkRoot stops what is read from the folders above dir: a session that works
+// in it, or below, is not handed the briefing of the whale around it.
+func MarkRoot(dir string) error {
+	return os.WriteFile(filepath.Join(dir, rootMarker), nil, 0o600)
+}
+
 // WriteBriefing stores a whale's standing material in its Home. Open sessions
 // see a change on their next step.
 func WriteBriefing(home, whaleID, text string) error {

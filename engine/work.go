@@ -275,8 +275,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 }
 
 // taskDir is where a task puts what it makes when it is about no folder in
-// particular. The session runs in the folder of the whale around it, where it may
-// write.
+// particular, and where its session then runs, see runDir.
 func (e *Engine) taskDir(k task.Task) string {
 	return filepath.Join(e.whaleDir(k.WhaleID), "tasks", fmt.Sprint(k.ID))
 }

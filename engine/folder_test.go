@@ -67,6 +67,22 @@ func putIn(t *testing.T, dir, name, content string) string {
 	return path
 }
 
+// A task with no folder of the user is told the job and not what its whale
+// knows. dsh reads that from the folder of the whale, so the task works in its
+// own.
+func TestATaskWithoutAFolderWorksInItsOwn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "查资料", long)
+		told := w.Dsh.TaskChat(id)
+		if dir := w.Dsh.Dir(told[0].Session); dir != k.WorkDir || filepath.Base(filepath.Dir(dir)) != "tasks" {
+			t.Errorf("it works in %s, its folder is %s", dir, k.WorkDir)
+		}
+		contains(t, "the brief", told[0].Text, "Your folder is "+k.WorkDir+". Commands start there, and you may change files there.")
+		w.Must(w.StopTask(ctx, k.ID))
+	})
+}
+
 // dsh lets a session write where it works and nowhere else, so a task that
 // changes a folder of the user works in that folder.
 func TestATaskWorksInItsFolder(t *testing.T) {

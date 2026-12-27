@@ -375,7 +375,7 @@ type TaskBrief struct {
 	FollowUp, FollowWords string
 	Goal                  string // of the whale, empty for none
 	Dir                   string // its own, for what it makes
-	Home                  string // of the whale, where one without a folder runs
+	Home                  string // of the whale, around the folder of the task
 	// Folder is the one of the user it changes, where it runs, empty for none.
 	// Copy is a git worktree of it on Branch, where it runs instead.
 	Folder, Copy, Branch string
@@ -410,7 +410,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	case b.Folder != "":
 		p("\nYou work in %s. Commands start there, and you may change files there and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there.\n", b.Folder)
 	default:
-		p("\nYour folder is %s. Put what you make there unless the job says otherwise. Commands do not start there but in %s, so use absolute paths. You may write to both.\n", b.Dir, b.Home)
+		p("\nYour folder is %s. Commands start there, and you may change files there. Put what you make there unless the job says otherwise. What the chat has, such as files the user sent, is in %s: read it there by absolute path. Changing anything there asks the user first.\n", b.Dir, b.Home)
 	}
 	p(`
 How it goes:
