@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -76,11 +77,13 @@ type Servers struct {
 var _ http.RoundTripper = (*Servers)(nil)
 
 // Up starts a server with these tools at https://<name>.test/mcp, in place of
-// one that is there. With a key it wants that as Authorization.
+// one that is there. With a key it wants that as Authorization. A tool with look:
+// in front of its name says that it changes nothing.
 func (s *Servers) Up(name, key string, tools ...string) (url string) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: name, Version: "test"}, nil)
 	for _, t := range tools {
-		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}},
+		t, look := strings.CutPrefix(t, "look:")
+		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: look}},
 			func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				s.mu.Lock()
 				defer s.mu.Unlock()

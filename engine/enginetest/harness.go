@@ -249,6 +249,25 @@ func (h *Harness) Play(whaleID int64, scenes ...Scene) {
 	h.scenes[preset(whaleID)] = append(h.scenes[preset(whaleID)], scenes...)
 }
 
+// lookPreset is what a whale tries things out with.
+func lookPreset(whaleID int64) string { return preset(whaleID) + "-look" }
+
+// PlayLook lines up scenes for the next turns in which a whale only looks. A turn
+// without one says "看过了".
+func (h *Harness) PlayLook(whaleID int64, scenes ...Scene) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.scenes[lookPreset(whaleID)] = append(h.scenes[lookPreset(whaleID)], scenes...)
+}
+
+// Looks gives the messages of the sessions in which a whale only looks.
+func (h *Harness) Looks(whaleID int64) []engine.Prompt {
+	all := h.Prompts()
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	return slices.DeleteFunc(all, func(p engine.Prompt) bool { return h.disk.sessions[p.Session].preset != lookPreset(whaleID) })
+}
+
 // PlayTask lines up scenes for the next turns of a whale's long tasks. A turn
 // without one closes the task as done, with no evidence.
 func (h *Harness) PlayTask(whaleID int64, scenes ...Scene) {
@@ -824,6 +843,9 @@ func (h *Harness) scene(s *session, p engine.Prompt) Scene {
 	if aside {
 		return func(t *Turn) { t.Done("做好了") }
 	}
+	if strings.HasSuffix(s.preset, "-look") {
+		return func(t *Turn) { t.Say("看过了") }
+	}
 	return func(t *Turn) { t.Say("ok") }
 }
 
@@ -1026,6 +1048,9 @@ func (h *Harness) SetPermission(_ context.Context, id string, p engine.Permissio
 	}
 	if s.turn != nil {
 		h.t.Errorf("dsh: the permission of %s was changed in the middle of a turn", id)
+	}
+	if strings.HasSuffix(s.preset, "-look") {
+		h.t.Errorf("dsh: %s only looks and was let do %s", id, p)
 	}
 	if s.level == p {
 		h.t.Errorf("dsh: %s was given the permission it has", id)

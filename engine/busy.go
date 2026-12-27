@@ -33,6 +33,7 @@ const (
 	BusyCommands   BusyWith = "commands"   // has commands running that it left behind
 	BusyTidying    BusyWith = "tidying"    // is tidying up its memory
 	BusyTask       BusyWith = "task"       // a long task is at work
+	BusyTrial      BusyWith = "trial"      // a routine is being tried out
 	BusyRoutine    BusyWith = "routine"    // a routine is about to run
 	BusyUnreadable BusyWith = "unreadable" // the records cannot be read, so nobody knows. Only from Hold
 	BusyHandoff    BusyWith = "handoff"    // waits for another whale, or one waits for it. Only from WrapUp
@@ -67,6 +68,9 @@ func (e *Engine) Busy(ctx context.Context) (BusyReport, error) {
 	e.workStates.Range(func(_, v any) bool {
 		s := v.(workState)
 		r := BusyReason{WhaleID: s.whale, TaskID: s.task, What: BusyTask, Whale: names[s.whale], Title: s.title}
+		if s.look {
+			r.What = BusyTrial
+		}
 		switch s.phase {
 		case task.Running:
 		case task.AwaitingApproval, task.AwaitingAnswer:

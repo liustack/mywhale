@@ -151,3 +151,7 @@ func (f *fake) RequestFolder(_ context.Context, c tools.Caller, r tools.FolderRe
 func (f *fake) WakeTask(_ context.Context, c tools.Caller, w tools.TaskWake) (tools.Task, error) {
 	return f.task, f.record("WakeTask", c, w)
 }
+
+func (f *fake) Hold(_ context.Context, c tools.Caller, h tools.Held) error {
+	return f.record("Hold", c, h)
+}

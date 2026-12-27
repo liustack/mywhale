@@ -30,6 +30,7 @@ import (
 type work struct {
 	id, card  int64
 	run       int64  // of a routine, 0 for none
+	trial     int64  // of a routine that is tried out, 0 for none, see trial.go
 	handoff   int64  // the request of another whale it is done for
 	message   int64  // that it came of
 	followUp  string // what it was last woken for, see wake
@@ -131,7 +132,7 @@ func newWork(e *Engine, k task.Task) *conversation {
 		c.work.folder = k.WorkDir
 	}
 	c.work.copy, c.work.branch = k.Copy, k.Branch
-	c.work.run, c.work.round = k.Run(), k.Round
+	c.work.run, c.work.round, c.work.trial = k.Run(), k.Round, k.Origin.TrialID
 	if k.Round == 0 {
 		// Nor does a later round answer the request the task began with.
 		c.work.handoff = k.Origin.HandoffID
@@ -250,8 +251,10 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return k, errors.Join(err, failErr)
 	}
 	dir := c.e.taskDir(k)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fail(err)
+	if k.Origin.TrialID == 0 { // else it makes nothing
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fail(err)
+		}
 	}
 	k.WorkDir = cmp.Or(k.WorkDir, dir)
 	if n.before != nil {
@@ -322,7 +325,9 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 		p.Text += WakeText(b)
 		return p, func() {}, nil
 	}
-	p.Text = TaskText(b, c.e.cfg.Location) + o.text
+	if p.Text = TaskText(b, c.e.cfg.Location) + o.text; c.looks() {
+		p.Text = TrialText(b, c.e.cfg.Location) + o.text
+	}
 	return p, func() {
 		if c.session == s {
 			s.renewed = false
@@ -406,6 +411,9 @@ func within(path, folder string) bool {
 // other directly.
 func (c *conversation) moveTo(to task.Phase) {
 	k := c.work
+	if c.looks() && to == task.Interrupted {
+		to = task.Stopped // it is tried again, and never goes on
+	}
 	if k.phase == to {
 		return
 	}
@@ -464,6 +472,12 @@ func (c *conversation) publishWork() {
 	}
 	k.shown = s
 	c.e.workStates.Store(k.id, s)
+	if c.looks() {
+		c.e.events.emit(Event{Kind: RoutinesChanged, WhaleID: c.whale})
+		c.e.noteBusy()
+		c.e.noteAwake()
+		return
+	}
 	if err := c.e.tellTask(k.id); err != nil {
 		c.check(err)
 		return
@@ -493,6 +507,8 @@ func (c *conversation) goOn() {
 	case len(c.outbox) > 0 || c.waitsForOthers():
 	case len(c.jobs) > 0:
 		c.lookAgain(jobPatience)
+	case c.looks():
+		c.breakOff(task.Stopped, Notice{}, false) // which is the end of it, see trialOver
 	default:
 		c.nudge()
 	}
@@ -776,6 +792,10 @@ func (c *conversation) shelve() {
 // message. why is nil when the task was closed, and gets what was done until
 // then.
 func (c *conversation) outcome(k task.Task, why *Notice) {
+	if c.looks() {
+		c.trialOver(k, *why)
+		return
+	}
 	if why != nil {
 		did, err := c.e.didIn(k)
 		c.check(err)
@@ -908,7 +928,7 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 		return nil, err
 	}
 	s := Spending{Limit: LimitTask, Cap: k.limit}
-	if k.run != 0 {
+	if k.run != 0 || k.trial != 0 {
 		s.Limit = LimitRun
 	}
 	by := map[spend.Kind]int64{}
@@ -934,7 +954,7 @@ func (c *conversation) overLimit(ctx context.Context) (*Spending, error) {
 	return &today, nil
 }
 
-var spentOn = map[spend.Kind]SpentWhat{spend.KindTurn: SpentWork, spend.KindCompaction: SpentTidying}
+var spentOn = map[spend.Kind]SpentWhat{spend.KindTurn: SpentWork, spend.KindTrial: SpentWork, spend.KindCompaction: SpentTidying}
 
 // keepWithin breaks the task off when it has used up a limit, or when nobody
 // can tell. It says whether the task may go on.

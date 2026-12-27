@@ -64,6 +64,17 @@ var Tools = []string{
 // optional are those of Tools that are up to the account. A whale does without.
 var optional = []string{"web_search"}
 
+// looked are the tools of dsh a whale has that only looks. It has none that writes a
+// file or runs a command: dsh would do both without asking where the whale may
+// write, and what a command does out on the network nothing holds back, not even
+// the narrowest sandbox.
+func (h *Harness) looked() []string {
+	return slices.DeleteFunc(slices.Clone(h.cfg.Tools), func(name string) bool { return !slices.Contains(engine.LookTools, name) })
+}
+
+// wouldDo is what such a whale has in their place.
+var wouldDo = toolname.In(toolname.Standing, tools.WouldDo)
+
 // allowed are the tools of a set that package tools serves, by the names the model
 // sees. dsh shows no others, so they are never written down a second time.
 func allowed(set tools.Set) []string {
@@ -234,6 +245,8 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		DataDir: filepath.Join(h.cfg.Dir, "home"), RulesDir: filepath.Join(h.cfg.Dir, "agents"),
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
 		Helper: h.cfg.Helper, Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
+		// So that a whale can take a look while the others are at work.
+		Later: []string{wouldDo},
 	}
 	for _, p := range setup.Presets {
 		w, err := h.whale(p)
@@ -272,6 +285,13 @@ func (h *Harness) whale(p engine.Preset) (dsh.Whale, error) {
 	}
 	if p.Computer {
 		w.Tools = append(w.Tools, "cua_run_code")
+	}
+	if p.Look {
+		if p.Permission != whale.PermissionReadOnly || p.Computer {
+			return w, fmt.Errorf("harness: %s is to look and could do more", p.Name)
+		}
+		w.Tools = append(slices.DeleteFunc(w.Tools, func(name string) bool { return slices.Contains(h.cfg.Tools, name) }), wouldDo)
+		w.Tools = append(w.Tools, h.looked()...)
 	}
 	return w, nil
 }

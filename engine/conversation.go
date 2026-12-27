@@ -22,6 +22,7 @@ import (
 type who struct {
 	whale int64
 	task  int64 // 0 for the chat
+	look  bool  // it only looks, see trial.go
 }
 
 // conversation does everything to one whale's chat, or to one long task, on one
@@ -135,7 +136,7 @@ func newConversation(e *Engine, whaleID int64) *conversation {
 
 func (c *conversation) who() who {
 	if c.work != nil {
-		return who{whale: c.whale, task: c.work.id}
+		return who{whale: c.whale, task: c.work.id, look: c.looks()}
 	}
 	return who{whale: c.whale}
 }
@@ -459,8 +460,12 @@ func (c *conversation) broken(err error) {
 // that dsh has not connected to.
 func (c *conversation) toolsAway() []Problem {
 	var out []Problem
+	connected := c.e.tools.Connected
+	if c.looks() {
+		connected = c.e.tools.LookConnected
+	}
 	for _, set := range tools.Sets {
-		if !c.e.tools.Connected(c.whale, set) {
+		if !connected(c.whale, set) {
 			out = append(out, without[set])
 		}
 	}
@@ -480,6 +485,10 @@ func (c *conversation) toolsReady() bool {
 			c.post(func() {
 				c.toolsTimer = nil
 				if away := c.toolsAway(); len(away) > 0 && len(c.outbox) > 0 {
+					if c.looks() {
+						c.breakOffFor(Failure{Problem: away[0]}, false)
+						return
+					}
 					for _, p := range away {
 						c.e.health.report(p, c.whale, "")
 					}
@@ -511,7 +520,7 @@ func (c *conversation) giveResident() bool {
 		return true
 	}
 	text := ResidentText(w, core, c.e.cfg.Location)
-	if c.residentLate || !c.e.keeper.takeResident(c.whale, text) {
+	if c.residentLate || !c.e.keeper.takeResident(c.who().preset(), text) {
 		return false
 	}
 	name := c.pass.preset.Name
@@ -522,7 +531,7 @@ func (c *conversation) giveResident() bool {
 			// The change itself is told in front of the message as well, so
 			// the chat need not wait. The next message tries again.
 			c.residentLate = true
-			c.e.keeper.forgetResident(c.whale)
+			c.e.keeper.forgetResident(name)
 			c.e.log(fmt.Errorf("engine: whale %d: resident memories: %w", c.whale, err))
 		}
 	})
@@ -534,8 +543,8 @@ func (c *conversation) giveResident() bool {
 // to nothing. No turn begins with an old one. It is called at rest, so a turn goes
 // on as it began, and what waits for the user in it is left to them.
 func (c *conversation) givePermission() bool {
-	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen {
-		return false
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen || c.looks() {
+		return false // whatever the user lets the whale do, a look is a look
 	}
 	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
 	switch {

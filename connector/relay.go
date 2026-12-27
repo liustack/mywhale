@@ -26,7 +26,8 @@ type Call struct {
 	Args      json.RawMessage // just as they will be passed on
 }
 
-// RelayConfig is what a Relay works with. All but CallLimit must be set.
+// RelayConfig is what a Relay works with. All but CallLimit must be set, and Hold
+// only when somebody looks.
 type RelayConfig struct {
 	Store *Store
 	// Dir is the folder the connectors may use for a whale. Each has one of its
@@ -35,6 +36,9 @@ type RelayConfig struct {
 	// Ask asks the user about a call and waits for the answer. The call is only
 	// made when it gives nil. The model reads any error.
 	Ask func(context.Context, Call) error
+	// Hold notes a call of a whale that only looks, which is not made. asks says
+	// that the user would have been asked about it. The model reads any error.
+	Hold func(ctx context.Context, c Call, asks bool) error
 	// CallLimit is how long a call may take, 2 minutes when zero.
 	CallLimit time.Duration
 }
@@ -88,6 +92,13 @@ type line struct {
 
 type routeKey struct{}
 
+// caller is where a request leads and whether whoever makes it only looks. Both
+// kinds share a line.
+type caller struct {
+	route
+	look bool
+}
+
 // NewRelay makes a Relay. Close ends it.
 func NewRelay(cfg RelayConfig) *Relay {
 	if cfg.CallLimit == 0 {
@@ -96,7 +107,7 @@ func NewRelay(cfg RelayConfig) *Relay {
 	r := &Relay{cfg: cfg, lines: map[route]*line{}}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
 	r.handler = mcp.NewStreamableHTTPHandler(func(req *http.Request) *mcp.Server {
-		return r.server(req.Context().Value(routeKey{}).(route))
+		return r.server(req.Context().Value(routeKey{}).(caller))
 	}, &mcp.StreamableHTTPOptions{
 		// The answer is a stream, which is kept alive for as long as a call
 		// takes. A call dsh gives up ends here as well.
@@ -105,14 +116,16 @@ func NewRelay(cfg RelayConfig) *Relay {
 	return r
 }
 
-// Serve answers a request of a whale, whose token was looked at before.
-func (r *Relay) Serve(w http.ResponseWriter, req *http.Request, whaleID int64) {
+// Serve answers a request of a whale, whose token was looked at before. With look
+// only calls go through that the connector says change nothing and that the user
+// need not be asked about. The others are held.
+func (r *Relay) Serve(w http.ResponseWriter, req *http.Request, whaleID int64, look bool) {
 	to, ok := routeOf(req.URL.Path, whaleID)
 	if !ok {
 		http.NotFound(w, req)
 		return
 	}
-	r.handler.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), routeKey{}, to)))
+	r.handler.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), routeKey{}, caller{to, look})))
 }
 
 // HangUp ends every connection and waits until the programs are gone. The next
@@ -142,14 +155,15 @@ func (r *Relay) Close() {
 
 // server speaks for one connector. The tools and the calls are taken over from
 // what is behind it.
-func (r *Relay) server(to route) *mcp.Server {
+func (r *Relay) server(from caller) *mcp.Server {
+	to := from.route
 	s := mcp.NewServer(&mcp.Implementation{Name: "mywhale-relay", Version: "1"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			if method == "tools/call" {
-				return r.call(ctx, to, req.GetParams().(*mcp.CallToolParamsRaw))
+				return r.call(ctx, from, req.GetParams().(*mcp.CallToolParamsRaw))
 			}
 			res, err := next(ctx, method, req)
 			if err != nil {
@@ -202,13 +216,49 @@ func refusal(format string, args ...any) *mcp.CallToolResult {
 
 var errOff = errors.New("The user has switched this tool off. Go on without it.")
 
+// notDone answers a call that was held.
+const notDone = "Not done: this is a trial run, in which nothing is changed. The app has noted the call for the user. Go on as if it had worked, and do not try another way."
+
+var errHeld = errors.New(notDone)
+
+// passes says whether a whale that only looks may call a tool. What it does is
+// the server's word, there is no other. The tools of the browser of ours are held
+// all the same: even those that call themselves read-only write files.
+func passes(c Connector, t *Tool) bool {
+	return t.ReadOnly && t.Tier == Direct && c.Builtin != browserKey
+}
+
+// lookAt decides on a call of a whale that only looks. It is nil for one that may
+// be made.
+func (r *Relay) lookAt(ctx context.Context, to route, p *mcp.CallToolParamsRaw) error {
+	c, _, err := r.cfg.Store.follow(ctx, to)
+	if err != nil {
+		return fmt.Errorf("The tool was not called: %w", err)
+	}
+	t := c.tool(p.Name)
+	switch {
+	case t == nil || t.Tier == Off:
+		return errOff
+	case passes(c, t):
+		return nil
+	}
+	if err := r.cfg.Hold(ctx, Call{WhaleID: to.whale, Connector: c, Tool: p.Name, Args: arguments(p)}, t.Tier == Ask); err != nil {
+		return err
+	}
+	return errHeld
+}
+
 // admit finds out whether a call may be made, and over which connection. What
 // the user says while it waits, for the connection or for the answer, counts.
-func (r *Relay) admit(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*line, error) {
+func (r *Relay) admit(ctx context.Context, from caller, p *mcp.CallToolParamsRaw) (*line, error) {
+	to := from.route
 	for asked := false; ; asked = true {
 		_, l, err := r.reach(ctx, to)
 		if err != nil {
 			return nil, fmt.Errorf("The tool was not called: %w", err)
+		}
+		if from.look {
+			return l, r.lookAt(ctx, to, p)
 		}
 		c, _, err := r.cfg.Store.follow(ctx, to)
 		if err != nil {
@@ -227,10 +277,14 @@ func (r *Relay) admit(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (
 	}
 }
 
-func (r *Relay) call(ctx context.Context, to route, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
-	l, err := r.admit(ctx, to, p)
+func (r *Relay) call(ctx context.Context, from caller, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
+	l, err := r.admit(ctx, from, p)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
+	}
+	if errors.Is(err, errHeld) {
+		// No error to the model: it is to go on.
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: notDone}}}, nil
 	}
 	if err != nil {
 		return refusal("%v", err), nil

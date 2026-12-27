@@ -129,6 +129,9 @@ func (c *conversation) handle(session string, what What) {
 		}
 		return
 	case ConnectorsChecked:
+		if c.looks() {
+			return // what the whale has at work is what counts
+		}
 		c.e.connectorsChecked(c.whale, w.Missing)
 		return
 	case CompactionStarted:
@@ -361,6 +364,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 		return
 	}
 	c.endReply(t, whale.StateDone)
+	defer c.mayOnlyLook(w.Tool)
 	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: toolLine(toolData{Tool: k.tool, Args: k.raw})})
 	if k.tool == computerTool {
 		c.operated(t, false, "", false)
@@ -451,7 +455,9 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		c.errors = 0
 		c.e.keeper.proven()
 		c.e.health.clear(0, Offline, OutOfCredit, SignedOut, RateLimited, ServerError)
-		c.e.health.clear(c.whale, ModelError, WhaleBroken, Broken)
+		if !c.looks() {
+			c.e.health.clear(c.whale, ModelError, WhaleBroken, Broken)
+		}
 		if !t.hidden {
 			c.unseen = true
 		}
@@ -515,6 +521,9 @@ func (c *conversation) report(f Failure) {
 	case TooLong:
 		return
 	case ModelError, Broken, WhaleBroken:
+		if c.looks() {
+			return // the whale may be well at work, and the trial says it itself
+		}
 		id = c.whale
 	}
 	c.e.health.report(f.Problem, id, f.Detail)
@@ -556,6 +565,9 @@ func (c *conversation) used(w Used) {
 func (c *conversation) book(n spend.New, compaction bool) error {
 	t := c.turn
 	n.WhaleID, n.Kind = c.whale, spend.KindTurn
+	if c.looks() {
+		n.Kind = spend.KindTrial
+	}
 	if compaction || t != nil && t.hidden {
 		n.Kind = spend.KindCompaction
 	} else {
@@ -717,6 +729,9 @@ func (e *Engine) guessLost(ctx context.Context, m whale.Message, alone map[int64
 		var k task.Task
 		if k, err = e.tasks.OnCard(ctx, m.CardID); err == nil {
 			n.TaskID, n.RunID = k.ID, k.Run()
+			if k.Origin.TrialID != 0 {
+				n.Kind = spend.KindTrial
+			}
 			in, _, err = e.whales.TaskSegment(ctx, k.ID)
 		}
 	}
@@ -793,6 +808,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		c.showMemories()
 	}
 	if err := e.reconcileTasks(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileTrials(ctx); err != nil {
 		return err
 	}
 	if err := e.reconcileHandoffs(ctx); err != nil {

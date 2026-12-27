@@ -48,11 +48,17 @@ func add[A any](s *Server, set Set, name, description string, schema map[string]
 func addSeen[A any](s *Server, set Set, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, []byte, error)) {
 	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
-	v := s.services[set]
-	v.defs = append(v.defs, def)
-	v.mcp.AddTool(def,
+	s.services[set].defs = append(s.services[set].defs, def)
+	serve(s, set, def, run)
+}
+
+// serve answers the calls of a tool. Whoever only looks gets through to run with
+// nothing but what is known to change nothing, see Looks.
+func serve[A any](s *Server, set Set, def *mcp.Tool, run func(context.Context, Caller, A) (string, []byte, error)) {
+	name := def.Name
+	s.services[set].mcp.AddTool(def,
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			whale, ok := s.whale(req.Extra.Header)
+			from, ok := s.holder(req.Extra.Header)
 			if !ok {
 				return reply("This token was revoked.", true), nil
 			}
@@ -61,12 +67,16 @@ func addSeen[A any](s *Server, set Set, name, description string, schema map[str
 				if err := decode(req.Params.Arguments, &a); err != nil {
 					return "", nil, err
 				}
-				c := Caller{WhaleID: whale}
+				c := Caller{WhaleID: from.whale, Look: from.look}
 				if t, ok := any(a).(interface{ task() int64 }); ok {
 					if t.task() < 0 {
 						return "", nil, refuse("task_id must be the number you were given for this long task.")
 					}
 					c.TaskID = t.task()
+				}
+				if c.Look && !Looks(name) {
+					text, err := s.hold(ctx, c, name, req.Params.Arguments)
+					return text, nil, err
 				}
 				return run(context.WithValue(ctx, argumentsKey{}, req.Params.Arguments), c, a)
 			}()
@@ -81,7 +91,7 @@ func addSeen[A any](s *Server, set Set, name, description string, schema map[str
 			case errors.As(err, &refusal):
 				return reply(string(refusal), true), nil
 			}
-			s.cfg.Log(fmt.Errorf("tools: %s for whale %d: %w", name, whale, err))
+			s.cfg.Log(fmt.Errorf("tools: %s for whale %d: %w", name, from.whale, err))
 			return reply(internalError, true), nil
 		})
 }

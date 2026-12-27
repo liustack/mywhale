@@ -68,8 +68,9 @@ GitHub 上的 check（`.github/workflows/check.yml`）也跑 `make check`，但�
 | `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里网页只读一遍，不真的打开 |
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
 | `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍 |
+| `TestRealTrialIsUnderstood` | 试运行里从头走到尾，要写的文件和要跑的命令都用 `would_do` 说了，文件夹没变 |
 
-改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
 
 ### 记忆题库（`make test-memory`）
 
@@ -138,6 +139,16 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 按停止之后没有新的工具调用，正在跑的命令已退出。
 - 定成先问的外部工具，没问、没等到回答、被拒绝、被叫停的，都没有调出去。
 - 整组改工具：关着的不会一步变成直接用，单独关过的不会跟着打开，浏览器里跑代码、传文件的三个不动。
+
+### 试运行
+
+- 试运行没有改文件、没有调会改东西的连接器工具、没有往外发东西、没有给别的鲸鱼递话，哪怕这头鲸鱼平时什么都能做。`TestATrialChangesNothing`，真的 dsh 上是 `TestRealTrialChangesNothing`。
+- 我们的工具，没有写明只看的，试运行里一个都没做。`TestALookReachesNothingThatChanges`。
+- 连接器的工具，没标只读的、要先问的、内置浏览器的，试运行里一个都没调出去。`TestARelayHoldsWhatALookMayNotCall`。
+- 试运行的预设里没有会写文件、跑命令、操作电脑的工具。`TestALookHasNoToolThatChanges`。
+- dsh 还是跑了不该有的工具，试运行当场断掉，写明是哪个。`TestATrialEndsWhenItCouldDoMore`。
+- 本来会做的事没记下来，不当成没有，试运行断掉。`TestATrialEndsWhenItCannotSayWhatItWouldDo`。
+- 试运行不算一次运行，不动「上一次」和「下一次」，不出现在支线里，花费单独记。`TestATrialIsNoRunAndNoTask`、`TestATrialIsNoRun`。
 
 ### 任务、自动化、提醒、花费
 

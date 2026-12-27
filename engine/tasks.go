@@ -318,6 +318,14 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		return err
 	}
 	for _, k := range cut {
+		if k.Origin.TrialID != 0 {
+			// It is tried again, and never goes on. What came of it is told by
+			// reconcileTrials.
+			if _, err := e.tasks.Move(ctx, k.ID, task.Stopped); err != nil {
+				return err
+			}
+			continue
+		}
 		c := e.byWhale[k.WhaleID]
 		if k.CardID == 0 {
 			if k.CardID, _ = c.add(taskCard(k)); k.WorkDir == "" {
@@ -406,7 +414,7 @@ func (b backend) WakeTask(ctx context.Context, c tools.Caller, x tools.TaskWake)
 		return tools.Task{}, chatOnly
 	}
 	k, err := b.e.tasks.Get(ctx, x.ID)
-	if errors.Is(err, task.ErrNotFound) || err == nil && k.WhaleID != c.WhaleID {
+	if errors.Is(err, task.ErrNotFound) || err == nil && (k.WhaleID != c.WhaleID || k.Origin.TrialID != 0) {
 		return tools.Task{}, refuse("You have no task #%d. Look up the right number with task_list.", x.ID)
 	}
 	if err != nil {

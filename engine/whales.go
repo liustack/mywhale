@@ -88,7 +88,7 @@ func (c *conversation) waitsFor() Wait {
 	case c.round != nil || c.compacting:
 		return Wait{For: WaitTidying}
 	case c.kept:
-		return c.e.keeper.waitsFor(c.whale)
+		return c.e.keeper.waitsFor(c.who())
 	}
 	return Wait{}
 }
@@ -135,7 +135,7 @@ func (e *Engine) tasksOf(whaleID int64) (asks bool, at string) {
 	e.workStates.Range(func(_, v any) bool {
 		s := v.(workState)
 		switch {
-		case s.whale != whaleID:
+		case s.whale != whaleID, s.look: // a trial does nothing of the whale's work
 		case s.phase == task.AwaitingApproval, s.phase == task.AwaitingAnswer:
 			asks = true
 		case s.phase == task.Running && (first == 0 || s.task < first):
@@ -259,7 +259,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 // nil when it is.
 func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, error) {
 	switch kind {
-	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindHandoff, whale.KindApproval:
+	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindTrial, whale.KindHandoff, whale.KindApproval:
 	default:
 		return nil, nil
 	}
@@ -571,6 +571,7 @@ func (c *conversation) dismiss() {
 	e.mu.Lock()
 	delete(e.byWhale, c.whale)
 	delete(e.tokens, c.whale)
+	delete(e.lookTokens, c.whale)
 	e.mu.Unlock()
 	c.closeSession()
 	e.tools.Revoke(c.whale)

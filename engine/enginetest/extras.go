@@ -14,11 +14,15 @@ import (
 
 	conn "github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/whale"
 )
 
 // checkExtras fails the test over a setup that dsh would not take. mu is held.
 func (h *Harness) checkExtras(s engine.Setup) {
 	for _, p := range s.Presets {
+		if p.Look != strings.HasSuffix(p.Name, "-look") || p.Look && (p.Permission != whale.PermissionReadOnly || p.Computer) {
+			h.t.Errorf("dsh: %s only looks and could do more: %+v", p.Name, p)
+		}
 		if p.SkillDir != "" {
 			if info, err := os.Stat(p.SkillDir); err != nil || !info.IsDir() || !filepath.IsAbs(p.SkillDir) {
 				h.t.Errorf("dsh: no folder of skills for %s: %v", p.Name, err)

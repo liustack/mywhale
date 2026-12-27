@@ -191,7 +191,7 @@ func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, a
 	var all, alike []*live
 	outside := false
 	for _, l := range s.byID {
-		if l.whale != c.WhaleID {
+		if l.whale != c.WhaleID || l.look != c.Look {
 			continue
 		}
 		uses, gave := false, false
@@ -238,7 +238,8 @@ func (s *sessions) take(whaleID int64, tool, args string, loose bool) (at placed
 	var all, alike []placed
 	for id, l := range s.byID {
 		for call, k := range l.foreign {
-			if l.whale != whaleID || k.tool != tool || k.taken {
+			// Nobody is asked about what one that only looks would do.
+			if l.whale != whaleID || l.look || k.tool != tool || k.taken {
 				continue
 			}
 			p := placed{l.who, id, call}

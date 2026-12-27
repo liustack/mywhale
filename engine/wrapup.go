@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/liustack/mywhale/approval"
-	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -105,14 +104,17 @@ func (c *conversation) inHand() (BusyWith, error) {
 	if at := c.at(); at != atRest && at != BusyTidying {
 		return BusyAnswering, nil
 	}
-	busy := false
+	busy := BusyWith("")
 	e.workStates.Range(func(_, v any) bool {
-		s := v.(workState)
-		busy = busy || s.whale == c.whale && (s.phase == task.Running || s.phase == task.AwaitingApproval || s.phase == task.AwaitingAnswer)
-		return !busy
+		if s := v.(workState); s.whale == c.whale && atWork(s.phase) {
+			if busy = BusyTask; s.look {
+				busy = BusyTrial
+			}
+		}
+		return busy == ""
 	})
-	if busy {
-		return BusyTask, nil
+	if busy != "" {
+		return busy, nil
 	}
 	all, err := e.approvals.Pending(e.ctx)
 	if err != nil {

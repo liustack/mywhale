@@ -234,11 +234,18 @@ func (e *Engine) passOver(ctx context.Context, r routine.Routine) error {
 }
 
 // DeleteRoutine removes a routine and its history. A run under way goes on as
-// a long task.
+// a long task, and a trial is stopped.
 func (e *Engine) DeleteRoutine(ctx context.Context, id int64) error {
 	r, err := e.routines.Get(ctx, id)
 	if err != nil {
 		return err
+	}
+	if x, ok, err := e.routines.LastTrial(ctx, id); err != nil {
+		return err
+	} else if ok {
+		if err := e.StopTrial(ctx, x.ID); err != nil {
+			return err
+		}
 	}
 	if err := e.routines.Delete(ctx, id); err != nil {
 		return err
