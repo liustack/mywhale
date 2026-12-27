@@ -89,7 +89,7 @@ func (o Shelf) View() {
 
 // AddLine 是左边那一列里新建一个的那行，写在 Tail 里：和别的行一样高，加号排在图标那一列。
 func (o Shelf) AddLine(label string) {
-	AddLine(label, o.High, theme.Lead, o.Fresh).Style(s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
+	AddLine(label, o.Fresh).Style(s.MinHeight(0), s.Height(theme.Pt(o.High)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Radius(theme.RadiusRow))
 }
 
 // side 是左边那一列。选中的那行照边栏的做法（Picked、KeyRing），和主窗口的左栏一样。

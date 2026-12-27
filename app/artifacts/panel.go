@@ -26,8 +26,8 @@ type List struct {
 func (l List) Panel(fs *ui.Signal[[]File], all func()) {
 	kit.SectionWith(locales.FilesHeading(), fs.Get, func(f File) int64 { return f.ID }, locales.FilesAll, kit.SectionMore{All: all}, func(f File) {
 		p := l.Peek.Spot(f.Look(l.Visit))
-		p.Handle(kit.Line("", theme.Row, nil, func() {
-			l.name(p)
+		p.Handle(kit.EntryButton(theme.Row, "", nil, func() { p.Icon(l.Icon(p.Name)) }, func() {
+			p.Title().Style(s.Grow(1))
 			ui.Text(func() string {
 				if p.Missing() {
 					return locales.CommonGone()
@@ -36,12 +36,6 @@ func (l List) Panel(fs *ui.Signal[[]File], all func()) {
 			}).Style(theme.Note, theme.Figures, s.Shrink(0))
 		}), func() []files.File { return Looks(fs.Peek()) })
 	})
-}
-
-// name 是图标和名字，不在了的变淡。
-func (l List) name(p *files.Spot) {
-	ui.Box().Style(s.Width(theme.IconFile.Size), s.Align(s.Center), s.Shrink(0)).Children(func() { p.Icon(l.Icon(p.Name)) })
-	p.Title().Style(s.Grow(1))
 }
 
 // slot 是产物那一页里的一行：一组的标题，或者一个文件。
@@ -129,18 +123,17 @@ func (l List) entry(x slot, all func() []files.File) {
 	a, b := corner(x.first), corner(x.last)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
 		if !x.first {
-			kit.Rule(theme.MD + theme.IconFile.Size + theme.SM)
+			kit.Rule(theme.Lead)
 		}
 		p := l.Peek.Spot(f.Look(l.Visit))
-		p.Handle(kit.Line("", theme.RowTall, nil, func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair)).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() { l.name(p) })
+		p.Handle(kit.EntryButton(theme.RowTall, "", nil, func() { p.Icon(l.Icon(p.Name)) }, func() {
+			kit.Two(func() { p.Title() }, func() {
 				ui.Text(func() string {
 					if p.Missing() {
 						return locales.CommonGone()
 					}
 					return kit.When(f.At, l.Now()) + " · " + kit.Bytes(f.Size)
-				}).Style(theme.Note, theme.Figures, theme.OneLine, s.Padding(0, 0, 0, theme.IconFile.Size+theme.SM))
+				}).Style(theme.Note, theme.Figures, theme.OneLine)
 			})
 		}), all)
 	})

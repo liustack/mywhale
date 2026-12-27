@@ -97,7 +97,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 			})
 			if pick != nil {
 				ui.Show(some, func() { kit.Rule(theme.Lead) })
-				kit.AddLine(locales.FoldersAdd(), theme.Row, theme.Lead, choose)
+				kit.AddLine(locales.FoldersAdd(), choose)
 			}
 		})
 		kit.Caption(func() string {

@@ -604,7 +604,7 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 				ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(r.v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
 			})
 			ui.Show(func() bool { return n() == 0 }, func() {
-				AddLine(more.Empty, theme.Row, theme.MD, more.Add)
+				AddLine(more.Empty, more.Add)
 			})
 			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
 				said := func() string { return all(n()) }
@@ -632,15 +632,11 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 }
 
 // AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：
-// 前面一个加号，字是正文的颜色，看得出能点。height 和同组别的行一样高。from 是同组的字从哪起，
-// 和 Rule 一样：theme.Lead 是行首有图标的，加号排在图标那一列。theme.MD 是没有图标的，加号贴着字的左边。
-func AddLine(label string, height, from float32, do func()) ui.Element {
-	plus := func() { Icon("plus", theme.IconRow, theme.Secondary) }
-	word := func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)) }
-	if from == theme.Lead {
-		return EntryButton(height, label, do, plus, word)
-	}
-	return Line(label, height, do, func() { plus(); word() })
+// 前面一个加号，字是正文的颜色，看得出能点。加号排在图标那一列，字从 theme.Lead 起。
+func AddLine(label string, do func()) ui.Element {
+	return EntryButton(theme.Row, label, do, func() { Icon("plus", theme.IconRow, theme.Secondary) }, func() {
+		ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
+	})
 }
 
 // Still 是组里点不动的一行。
@@ -650,6 +646,16 @@ func Still(height float32, fn func()) ui.Element { return ui.Row().Style(line(he
 func line(height float32) s.Attr {
 	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(0, theme.MD), s.PaddingTop(theme.Pt(theme.RowInset)), s.PaddingBottom(theme.Pt(theme.RowInset)),
 		s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
+}
+
+// TallWhen 让一行在底下多出一排字时（two）变成两行字的高，平常是一行字的高。
+func TallWhen(two func() bool) s.Attr {
+	return s.MinHeight(func() float32 {
+		if two() {
+			return theme.RowTall * theme.Ratio()
+		}
+		return theme.Row * theme.Ratio()
+	})
 }
 
 // Two 是一行里上下两排字：上面一排正文，下面一排小字。

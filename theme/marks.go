@@ -43,7 +43,6 @@ var (
 	// 苹果的工具栏也是这样，不按笔画撑不撑满分档。工具栏的高是定死的，图标也不变。
 	IconBar  = Icon{Size: 15, Fixed: true}
 	IconTab  = Icon{Size: 17, Fixed: true}                                                 // 设置类窗口顶上那排标签，图标在字上面，比工具栏的大
-	IconFile = Icon{Size: 17, Fixed: true}                                                 // 右栏全部产物那一页，每行文件的图标
 	IconSide = Icon{Size: SizeBody, Weight: sfsymbols.Medium, Scale: sfsymbols.LargeScale} // 左栏的行首，比字大一档
 	IconHead = Icon{Size: SizeBody, Weight: sfsymbols.Semibold}                            // 卡片标题前面，和标题一样粗
 	IconRow  = Icon{Size: SizeBody}                                                        // 别的行首

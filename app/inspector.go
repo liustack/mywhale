@@ -59,7 +59,7 @@ func (w *Window) goal(id int64) {
 	kit.Block(locales.InspectorDuty(), "", func() {
 		edit := func() { w.editing.EditDuty(w.Roster.Peek(id)) }
 		ui.Show(func() bool { return duty() == "" }, func() {
-			kit.AddLine(locales.InspectorJobEmpty(), theme.Row, theme.MD, edit)
+			kit.AddLine(locales.InspectorJobEmpty(), edit)
 		}, func() {
 			kit.Line("", theme.Row, edit, func() {
 				kit.Renamed(ui.Text(duty).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0)))
