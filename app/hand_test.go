@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -377,7 +378,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 				return
 			}
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && a.Name == "把 README 译成英文，做完了，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
+				if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, "把 README 译成英文，MyWhale，做完了，已核对") && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
 					d.ClickAt(center(a.Bounds))
 					d.Advance(time.Second)
 				}
@@ -401,9 +402,9 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 
 	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
-	d.tap(t, "核对 12 月的账，没做成")
+	d.tap(t, "核对 12 月的账，对账，没做成") // 推进来它自己的那一页，再给它一份就是跟它说
 	d.tap(t, "给它一份新的…")
-	if d.holds() != "跟每月对账说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Accounts) == "" {
+	if d.holds() != "跟这个任务说" || !d.HasText("照这一份再做") {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 }

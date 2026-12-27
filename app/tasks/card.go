@@ -85,6 +85,9 @@ type Hands struct {
 	// Peek 看证据里的文件，Files 是一起翻的那些。
 	Peek  *files.Peek
 	Files func() []files.File
+	// Page 是卡片在任务自己的那一页上，名字已经写在页头：卡片头上写此刻怎么样了，完了的直接摊开。
+	// 要你定的事在它的经过里定，卡片上不再列一遍。
+	Page bool
 }
 
 // Card 画一个后台任务。task 每次都给最新的样子。要你定的事就在卡片里定，不用去别处。
@@ -105,7 +108,7 @@ func Card(task func() Task, h Hands, open *ui.Signal[bool], still func()) {
 			}
 		})
 	})
-	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, now.Get().Word()) })
+	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, Status(now.Get())) })
 }
 
 // Result 是一件完了的后台任务怎么样了，一句话：没做成的说为什么，没核对上的说是哪样东西。
@@ -124,11 +127,19 @@ func Result(t Task) string {
 // head 是还没完的卡片头上的两行：名字，走到哪一步、花了多久。要你定的事自己带着橙色，头上不再说一遍。
 func head(task func() Task, h Hands, right func()) {
 	kit.Entry(theme.RowTall, func() { kit.Icon(kit.Task, theme.IconHead, theme.Secondary) }, func() {
-		kit.Two(func() {
-			ui.Text(func() string { return task().Title }).Style(theme.Headline, s.MaxLines(3)).Role(ui.RoleHeading)
-		}, func() {
-			kit.Plainly(func() string { t := task(); return t.Word() + " · " + Meta(t, h.Now()) })
-		})
+		if h.Page {
+			kit.Two(func() {
+				ui.Text(func() string { return Status(task()) }).Style(theme.Headline, s.MaxLines(3))
+			}, func() {
+				kit.Plainly(func() string { return Meta(task(), h.Now()) })
+			})
+		} else {
+			kit.Two(func() {
+				ui.Text(func() string { return task().Title }).Style(theme.Headline, s.MaxLines(3)).Role(ui.RoleHeading)
+			}, func() {
+				kit.Plainly(func() string { t := task(); return t.Word() + " · " + Meta(t, h.Now()) })
+			})
+		}
 		right()
 	})
 }
@@ -144,6 +155,9 @@ func ongoing(task func() Task, h Hands, still func()) {
 			ui.Box().Style(s.Size(theme.HeightLarge), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Label(locales.TaskStopping).Role(ui.RoleStatus).Children(func() { kit.Busy(theme.Spinner) })
 		}, func() {
 			ui.DynamicOn(stuck, func(again bool) {
+				if h.Page && !again { // 那一页的输入框右端就是停
+					return
+				}
 				name := locales.TaskStop()
 				if again {
 					name = locales.TaskStopAgain()
@@ -179,9 +193,12 @@ func ongoing(task func() Task, h Hands, still func()) {
 	words := func() {
 		ui.Text(doing).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
 	}
-	if h.Look == nil {
+	switch {
+	case h.Page: // 头上已经写着在等你、在排队，这一行只说手上这一步
+		ui.Show(func() bool { t := task(); return len(t.Left) > 0 || t.working() && t.Doing != "" }, func() { kit.Entry(theme.Row, lead, words) })
+	case h.Look == nil:
 		kit.Entry(theme.Row, lead, words)
-	} else {
+	default:
 		kit.EntryButton(theme.Row, locales.TaskSeeProgress(), func() { h.Look(ui.Untrack(task).ID) }, lead, func() {
 			words()
 			kit.Arrow()
@@ -202,6 +219,9 @@ func ongoing(task func() Task, h Hands, still func()) {
 			fn()
 		})
 	}
+	if h.Page {
+		return
+	}
 	ui.For(ui.NewMemoFunc(func() []approvals.Request { return task().Requests }, same[approvals.Request]), func(r approvals.Request) int64 { return r.ID }, func(r approvals.Request) {
 		part(func() { approvals.RequestPart(r, h.Desk, h.Peek, still) })
 	})
@@ -215,25 +235,14 @@ func same[T any](a, b []T) bool { return len(a) == 0 && len(b) == 0 || reflect.D
 // ended 是完了的，做成没做成都一样收成一行：是什么，怎么样了。证据、经过、下一步点开才有。
 // 只有断了的那种还等你说接不接着做，那一排按钮一直露着。
 func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
-	kit.EntryButton(theme.RowTall, kit.Say(t.Title, t.Word()), func() { still(); open.Set(!open.Peek()) }, func() {
-		if t.Phase == Verified {
-			kit.Seal("task "+strconv.FormatInt(t.ID, 10), open.Get)
-		} else {
-			kit.Icon(kit.Task, theme.IconHead, theme.Secondary)
-		}
-	}, func() {
-		lines := func(most int) func() int {
-			return func() int {
-				if open.Get() {
-					return most
-				}
-				return 1
-			}
-		}
-		kit.Two(func() { ui.Text(t.Title).Style(theme.Headline, s.MaxLines(lines(3))) },
-			func() { kit.Plainly(Result(t)).Style(s.MaxLines(lines(6))) })
-		kit.Chevron(open.Get)
-	}).Description(Result(t)).Expanded(open)
+	if h.Page {
+		open = ui.NewSignal(true)
+		kit.Entry(theme.RowTall, func() { seal(t, open) }, func() {
+			kit.Two(func() { ui.Text(Result(t)).Style(theme.Headline, s.MaxLines(6)) }, func() { kit.Plainly(spent(t, h)) })
+		})
+	} else {
+		folded(t, h, open, still)
+	}
 	ui.Show(open, func() {
 		proofs(t, h)
 		done(t)
@@ -250,6 +259,41 @@ func ended(t Task, h Hands, open *ui.Signal[bool], still func()) {
 	if t.Phase == Interrupted {
 		resume(t, h)
 	}
+}
+
+// seal 是完了的那一行行首：核对过的是一枚章，点开时是绿的。
+func seal(t Task, open *ui.Signal[bool]) {
+	if t.Phase == Verified {
+		kit.Seal("task "+strconv.FormatInt(t.ID, 10), open.Get)
+	} else {
+		kit.Icon(kit.Task, theme.IconHead, theme.Secondary)
+	}
+}
+
+// spent 是花了多久，这一轮改了文件的也说改了几个。
+func spent(t Task, h Hands) string {
+	out := Meta(t, h.Now())
+	if t.done() && t.Changed > 0 {
+		out += " · " + locales.TaskChanged(t.Changed)
+	}
+	return out
+}
+
+// folded 是对话里收成一行的那种：是什么，怎么样了，点开才有下面的。
+func folded(t Task, h Hands, open *ui.Signal[bool], still func()) {
+	kit.EntryButton(theme.RowTall, kit.Say(t.Title, t.Word()), func() { still(); open.Set(!open.Peek()) }, func() { seal(t, open) }, func() {
+		lines := func(most int) func() int {
+			return func() int {
+				if open.Get() {
+					return most
+				}
+				return 1
+			}
+		}
+		kit.Two(func() { ui.Text(t.Title).Style(theme.Headline, s.MaxLines(lines(3))) },
+			func() { kit.Plainly(Result(t)).Style(s.MaxLines(lines(6))) })
+		kit.Chevron(open.Get)
+	}).Description(Result(t)).Expanded(open)
 }
 
 // done 是停下之前做过的那几步。

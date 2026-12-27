@@ -34,7 +34,7 @@ func (w *Window) inspector() {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)
-			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
+			tasks.Panel(ts, w.sv.Now, w.openWork)
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })
 			w.knows(id, ms.Get, able, tools)

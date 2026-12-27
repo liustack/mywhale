@@ -336,3 +336,51 @@ func TestRaisingTheLimitIsAsTallAsGivingUp(t *testing.T) {
 		}
 	}
 }
+
+// pageCard 画任务那一页底下的那张卡片。
+func pageCard(t *testing.T, k tasks.Task) *ui.Tester {
+	t.Helper()
+	h := &hands{}
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		theme.Apply(c)
+		rs := approvals.NewReplies(h, c.Post)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Background(theme.Canvas)).Children(func() {
+			tasks.Card(func() tasks.Task { return k }, tasks.Hands{Board: h, Desk: h, Replies: rs, Peek: &files.Peek{Aside: func(f func()) { f() }}, Now: func() time.Time { return noon }, Page: true,
+				Say: func(string) bool { return true }, Give: func(string) {}, Keep: func(tasks.Task) {}, Repeat: func(tasks.Task) {}}, ui.NewSignal(true), func() {})
+		})
+	}, 680, 560, ui.TesterOptions{Now: noon})
+	tt.SetLocale("zh-CN")
+	tt.Advance(time.Second)
+	t.Cleanup(tt.Close)
+	return tt
+}
+
+// 任务那一页上名字写在页头，卡片头上写此刻怎么样了。要你定的事在经过里，停在输入框右端，
+// 卡片上都不再有一份。完了的直接摊开，证据和下一步一眼看得到。
+func TestTheCardOnATasksPage(t *testing.T) {
+	asking := seeded(fake.TaskAsking)
+	tt := pageCard(t, asking)
+	if _, heading := tt.AccessByRole(ui.RoleHeading, asking.Title); !tt.HasText("等你批准") || heading {
+		t.Errorf("等你批准的那张写着 %q", tt.Texts())
+	}
+	for _, b := range []string{"批准", "拒绝", "停下这个任务", "看它做到哪了"} {
+		if _, ok := tt.AccessNamed(b); ok {
+			t.Errorf("不该有「%s」", b)
+		}
+	}
+	tt = pageCard(t, seeded(fake.TaskStuck))
+	if _, ok := tt.AccessNamed("再停一次"); !ok {
+		t.Error("停不掉的要能再停一次")
+	}
+	readme := seeded(fake.TaskReadme)
+	tt = pageCard(t, readme)
+	for _, w := range []string{"做完了，已核对：186 行都译了，数字都来自测试报告", "改了 2 个文件", "README.en.md"} {
+		if !strings.Contains(strings.Join(tt.Texts(), "\n"), w) {
+			t.Errorf("做完的那张没写「%s」：%q", w, tt.Texts())
+		}
+	}
+	if _, ok := tt.AccessNamed("存成技能…"); !ok {
+		t.Error("做完的那张直接有下一步")
+	}
+}

@@ -104,20 +104,38 @@ func (t talks) Send(whaleID int64, d chat.Draft) error {
 
 // send 把一句话交给引擎。
 func (l *Live) send(whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
+	return l.sendIn(whaleID, whaleID, d, give)
+}
+
+// sendIn 同 send，slot 是这句话的号记在谁名下：一头鲸鱼的对话，或者一个任务的经过。
+func (l *Live) sendIn(slot, whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
 	done, err := l.work.begin()
 	if err != nil {
 		return err
 	}
 	defer done()
-	o := engine.Outgoing{Key: l.keys.of(whaleID, d), Text: d.Text}
+	o := engine.Outgoing{Key: l.keys.of(slot, d), Text: d.Text}
 	if o.Attachments, err = l.keep(whaleID, d.Attachments); err != nil {
 		return plain(err)
 	}
 	if err := give(o); err != nil {
 		return plain(err)
 	}
-	l.keys.gone(whaleID)
+	l.keys.gone(slot)
 	return nil
+}
+
+// TellInside 的话记在任务自己的号下，负数，和鲸鱼的分开。
+func (t talks) TellInside(taskID int64, d chat.Draft) error {
+	k, ok := board{t.l}.Task(taskID)
+	if !ok {
+		return &saying{locales.ErrorTaskGone}
+	}
+	defer t.l.now(dirt{tasks: map[int64]bool{taskID: true}})
+	return t.l.sendIn(-taskID, k.Whale, d, func(o engine.Outgoing) error {
+		_, err := t.l.eng.TellTask(t.l.ctx, taskID, o)
+		return err
+	})
 }
 
 // Begin 出错时，那份还在写它的人手上，再按一次发送是同一个号，不会变成两头。

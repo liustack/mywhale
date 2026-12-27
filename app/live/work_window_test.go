@@ -73,7 +73,10 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		})
 		d.shows("放后台了")
 		d.grouped("任务：整理发票，在做")
+		d.press("整理发票，在做") // 手上这一步写在它自己的那一页上
 		d.shows("在看第 3 张")
+		d.ui.Key(0, ui.KeyEscape)
+		d.pass(time.Second)
 		d.pass(time.Minute)
 		d.grouped("任务：整理发票，等你批准")
 		d.shows("等你批准")
@@ -112,7 +115,8 @@ func TestWindowStopsATask(t *testing.T) {
 			t.Hang()
 		})
 		d.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
-		d.press("停下这个任务")
+		d.press("整理照片，在做") // 推进来它自己的那一页，停在输入框右端
+		d.press("停下")
 		d.shows("正在停")
 		d.hides("已停")
 		d.pass(5 * time.Second)
@@ -430,4 +434,31 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 			})
 		})
 	}
+}
+
+// 在任务那一页说的话交给引擎里的那个任务，它在手上这一回合里就听到，话留在它的经过里。
+func TestWindowTalksToATask(t *testing.T) {
+	window(t, func(d *desk) {
+		id := d.main()
+		heard := make(chan string, 1)
+		d.hands(id, "整理照片", func(t *enginetest.Turn) {
+			t.Say("在干")
+			heard <- t.Steered().Text
+			t.Done("好了")
+		})
+		d.press("整理照片，在做")
+		d.ui.Type("先做 12 月的")
+		d.ui.Key(0, ui.KeyEnter)
+		d.pass(time.Second)
+		select {
+		case got := <-heard:
+			if !strings.Contains(got, "先做 12 月的") {
+				t.Errorf("任务听到的是 %q", got)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("任务没听到")
+		}
+		d.pass(time.Second)
+		d.shows("先做 12 月的")
+	})
 }

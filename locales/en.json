@@ -780,10 +780,6 @@
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
   },
-  "leafCloseTask": "Close Task",
-  "@leafCloseTask": {
-    "description": "Tooltip of the close button."
-  },
   "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
@@ -4766,6 +4762,37 @@
       }
     }
   },
+  "taskBehind": "Waiting behind “{title}”",
+  "@taskBehind": {
+    "description": "Status of a task that waits for another task, named, to be done with the same folder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@taskChanged": {
+    "description": "Added to the status of a task that is done: how many files its last round changed in the folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskInCopy": "Working in a copy, on branch {branch}",
+  "@taskInCopy": {
+    "description": "Under the name of a task on its own page, when it works in a git copy of the folder because another task was changing the folder.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "taskHint": "Message this task",
+  "@taskHint": {
+    "description": "Placeholder of the input at the bottom of a task's own page."
+  },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
     "description": "summary is what the whale says.",
@@ -7184,6 +7211,22 @@
   "errorTaskOver": "This task has already ended.",
   "@errorTaskOver": {
     "description": "Any action on a task."
+  },
+  "errorTaskFolderGone": "This task’s folder is gone. Tell the whale in the chat where it went.",
+  "@errorTaskFolderGone": {
+    "description": "Shown when the user writes to a done task whose folder was moved or deleted."
+  },
+  "errorTaskCopyGone": "The copy this task worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
+  "@errorTaskCopyGone": {
+    "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
+  },
+  "errorTooManyTasks": "Too many tasks are running. Try again when one is done.",
+  "@errorTooManyTasks": {
+    "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
+  },
+  "errorTaskEnding": "This task is just finishing. Try again in a moment.",
+  "@errorTaskEnding": {
+    "description": "Shown when the user writes to a task in the moment it closes."
   },
   "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
   "@errorOverLimit": {

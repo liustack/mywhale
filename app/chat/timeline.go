@@ -34,7 +34,7 @@ type Stage struct {
 	Visit func(id int64)
 	// Held 说你的话还没送到一头鲸鱼那里是在等什么，没在等就空着。绑定里读会跟着变。
 	Held func(id int64) string
-	// Look 打开一个后台任务里的对话，nil 就没有入口。
+	// Look 推进来一个任务自己的那一页，nil 就没有入口。
 	Look func(task int64)
 	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
 	Learn func(t *Thread, entry int64)
@@ -113,6 +113,9 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 }
 
 func (v *Stage) inset() float32 { return cmp.Or(v.Inset, theme.LG) }
+
+// Still 同 still，给对话外面、和它一起滚的卡片用。
+func (t *Thread) Still() { t.still() }
 
 // still 让对话停在原处：接下来有东西展开或收起，点的那一行留在鼠标底下，不跟着底部走。
 func (t *Thread) still() {
@@ -202,7 +205,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Card(task.Get, v.hands(t, l), l.open, t.still)
+			tasks.Line(task.Get, v.hands(t, l))
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))

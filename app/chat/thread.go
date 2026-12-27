@@ -292,8 +292,14 @@ func (t *Thread) ToLatest() {
 	}
 }
 
+// fixed 是说过的话改不了的那种对话。
+type fixed interface{ Amends() bool }
+
 // Amend 把你的上一句放回输入框改，返回有没有这样一句。
 func (t *Thread) Amend() bool {
+	if f, ok := t.src.(fixed); ok && !f.Amends() {
+		return false
+	}
 	ls := t.lines.Peek()
 	for i := len(ls) - 1; i >= 0; i-- {
 		if l := ls[i]; l.kind == User {

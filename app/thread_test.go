@@ -103,19 +103,14 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 }
 
 // 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
+// 任务那一页不在右栏里，见 work_test.go。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
-	const work = "看 20 家酒店，挑出 3 家"
 	for _, c := range []struct {
 		name  string
 		open  func(d *desk)
 		title string
 		back  bool
 	}{
-		{"任务的经过", func(d *desk) {
-			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
-			d.Advance(time.Second)
-			d.tap(t, "看它做到哪了")
-		}, work, false},
 		{"自动化", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
 		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
 		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
@@ -136,7 +131,7 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		if _, shut := d.starts("关上"); ok != c.back || shut == c.back {
 			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
 		}
-		if want := 1240 - theme.InspectorWidth + theme.PanelInset + map[bool]float32{true: 0, false: theme.MD}[c.title == work]; !c.back && head.X != want {
+		if want := 1240 - theme.InspectorWidth + theme.PanelInset + theme.MD; !c.back && head.X != want {
 			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
 		}
 		if c.back {

@@ -67,7 +67,7 @@ func shown(ts []Task) int {
 	return len(o)
 }
 
-// Panel 是右侧栏里的后台任务：正在做的写做到哪，停下来的写结果。点一下到对话里那张卡片。
+// Panel 是右栏里这个目标的任务：每件写在哪个文件夹、此刻怎么样了，和对话里那一行说的一样。点一下推进来它自己的那一页。
 // 按要你做什么分组，空的组不出现：等你的，在做的，做完的先只露最近一件。不止一组时每组上面一行组名。
 func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 	order := func() []Task { return ordered(ts.Get()) }
@@ -97,7 +97,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 				ui.Text(name).Style(theme.Note, s.TextColor(theme.Secondary), s.Padding(theme.SM, theme.MD, 0, theme.MD))
 			}
 		})
-		kit.Line(kit.Say(t.Title, t.Word()), theme.RowTall, func() { show(t.ID) }, func() {
+		kit.Line(kit.Say(t.Title, Where(t), Status(t)), theme.RowTall, func() { show(t.ID) }, func() {
 			kit.Two(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 					ui.Text(t.Title).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
@@ -107,16 +107,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 					}
 					ui.Text(kit.When(at, now())).Style(theme.Note, theme.Figures, s.Shrink(0))
 				})
-			}, func() {
-				line := t.Word()
-				switch {
-				case len(t.Left) > 0:
-					line = locales.TaskWontStop()
-				case t.Phase == Running && t.Doing != "":
-					line = t.Doing
-				}
-				kit.Plainly(line).Style(theme.OneLine)
-			})
+			}, func() { kit.Plainly(Under(t)).Style(theme.OneLine) })
 		})
 	})
 }

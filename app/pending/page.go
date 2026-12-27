@@ -28,6 +28,8 @@ type Page struct {
 	Peek    *files.Peek
 	// Visit 去那头鲸鱼的对话，停在这一条。
 	Visit func(whale, entry int64)
+	// Work 推进来一个任务自己的那一页，任务里的事从这里去。nil 就只去对话。
+	Work func(task int64)
 	// Draft 画一份技能草稿，和对话里的是同一张卡片。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
@@ -270,7 +272,12 @@ func (p *Page) source(it Item) {
 			name = locales.InboxToTask(from)
 		}
 	}
-	who := ui.ButtonBase().Label(name).OnClick(func() { p.Visit(it.Whale, it.Entry) }).
+	who := ui.ButtonBase().Label(name).OnClick(func() {
+		p.Visit(it.Whale, it.Entry)
+		if it.In != 0 && p.Work != nil {
+			p.Work(it.In)
+		}
+	}).
 		Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
 	who.Children(func() {
 		whales.Still(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceSmall)

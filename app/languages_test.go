@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -248,11 +249,11 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		said(t, tag)
 		return open(t, setup{w: theme.WindowWidth, h: high, still: true, lang: tag, saved: app.Saved{Whale: whale}})
 	}
-	// unfold 点开对话里那张完了的卡片。右栏里有一行同名的，不点它。
+	// unfold 点对话里那个任务的一行，推进来它自己的那一页。右栏里有一行同名的，不点它。
 	unfold := func(t *testing.T, d *desk, id int64) {
 		t.Helper()
 		k, _ := d.world.Services().Tasks.Task(id)
-		for _, at := range d.named(ui.RoleButton, kit.Say(k.Title, k.Word())) {
+		for _, at := range d.named(ui.RoleButton, kit.Say(k.Title, tasks.Where(k), tasks.Status(k))) {
 			if at.X < theme.WindowWidth-theme.InspectorWidth {
 				d.ClickAt(at)
 				d.Advance(settle)
@@ -268,7 +269,8 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"tasks-running": {whale: fake.Tokyo},
 		"tasks-checked": {fake.Main, []int64{fake.TaskReadme}},
 		"tasks-claimed": {fake.Practice, []int64{fake.TaskClaimed}},
-		"tasks-failed":  {fake.Accounts, []int64{fake.TaskFailed, fake.TaskLost}},
+		"tasks-failed":  {fake.Accounts, []int64{fake.TaskFailed}},
+		"tasks-lost":    {fake.Accounts, []int64{fake.TaskLost}},
 		"tasks-asking":  {whale: fake.Builds},
 	} {
 		screens[name] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
