@@ -1,4 +1,4 @@
-.PHONY: docs check-docs check-drafts helpers computer test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts helpers computer calendar test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
 
 # Lists the docs with what each is for and when to read it.
 docs:
@@ -21,6 +21,12 @@ helpers:
 computer:
 	cmd/computer/build.sh build/helpers
 	scripts/sign-helper.sh "build/helpers/MyWhale Computer Use.app"
+
+# "MyWhale Calendar and Reminders.app" (cmd/calendar), in the same place. Needs
+# nothing but Xcode.
+calendar:
+	cmd/calendar/build.sh build/helpers
+	scripts/sign-helper.sh "build/helpers/MyWhale Calendar and Reminders.app" cmd/calendar/entitlements.plist
 
 # The window tests alone take ten minutes, as long as go test gives a package.
 test:

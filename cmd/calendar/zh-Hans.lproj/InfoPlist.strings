@@ -1,0 +1,4 @@
+/* What macOS writes under the name of the program when it asks the user for the
+   permission. */
+"NSCalendarsFullAccessUsageDescription" = "允许以后，鲸鱼能看到你的日程。要加、要改、要删，都先问你。";
+"NSRemindersFullAccessUsageDescription" = "允许以后，鲸鱼能看到你的提醒事项。要加、要改、要勾掉、要删，都先问你。";

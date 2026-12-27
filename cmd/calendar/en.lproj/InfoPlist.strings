@@ -1,0 +1,4 @@
+/* What macOS writes under the name of the program when it asks the user for the
+   permission. The same words are in Info.plist. */
+"NSCalendarsFullAccessUsageDescription" = "So your whales can see what’s on your calendar. They ask before they add, change, or delete anything.";
+"NSRemindersFullAccessUsageDescription" = "So your whales can see your reminders. They ask before they add, change, finish, or delete anything.";
