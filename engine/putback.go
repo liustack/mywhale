@@ -47,6 +47,9 @@ var (
 	ErrNothingKept = putback.ErrNothing
 	// ErrFolderGone says that the folder is not where the task worked in it.
 	ErrFolderGone = putback.ErrFolderGone
+	// ErrNotLookedYet says that it is not known yet what the round changed. Trying
+	// again a moment later works.
+	ErrNotLookedYet = putback.ErrOpen
 )
 
 // FolderBusy refuses to put files back in a folder that another long task changes.

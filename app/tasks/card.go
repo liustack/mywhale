@@ -80,6 +80,8 @@ type Hands struct {
 	// Peek 看证据里的文件，Files 是一起翻的那些。
 	Peek  *files.Peek
 	Files func() []files.File
+	// Aside 把一件要等的事放到旁边做，nil 就起一个协程。
+	Aside func(func())
 }
 
 // Card 是任务那一页输入框上面的那张卡片，只在有东西给你的时候才有。完了的写结果、证据和下一步，
@@ -102,7 +104,7 @@ func Card(task func() Task, h Hands) {
 		}
 		c := kit.Card(func() {
 			if p.Over() {
-				ended(ui.Untrack(now.Get), h)
+				ended(now.Get, h)
 			} else {
 				halting(now.Get, h)
 			}
@@ -142,17 +144,19 @@ func halting(task func() Task, h Hands) {
 }
 
 // ended 是完了的，直接摊开：怎么样了，证据，下一步。断了的那种还等你说接不接着做。
-func ended(t Task, h Hands) {
+func ended(task func() Task, h Hands) {
+	t := ui.Untrack(task)
 	kit.Entry(theme.RowTall, func() { seal(t) }, func() {
 		result := func() { ui.Text(Result(t)).Style(theme.Headline, s.MaxLines(6)) }
-		if t.done() && t.Changed > 0 { // 这一轮改了文件的说改了几个
-			kit.Two(result, func() { kit.Plainly(locales.TaskChanged(t.Changed)) })
-		} else {
-			kit.Two(result, func() {})
-		}
+		kit.Two(result, func() {
+			ui.Show(func() bool { return t.done() && t.Changed > 0 && kept(task()) == (standing{}) }, func() { // 底下没有放回原样那一行，这里说改了几个
+				kit.Plainly(locales.TaskChanged(t.Changed))
+			})
+		})
 	})
 	proofs(t, h)
 	done(t)
+	putBack(task, h)
 	switch t.Phase {
 	case Verified:
 		keep(t, h)

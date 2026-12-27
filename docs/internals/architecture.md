@@ -705,7 +705,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |
 | 任务 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
-| 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go` |
+| 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go`，卡片上那一行和单子在 `app/tasks/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |

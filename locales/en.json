@@ -4820,6 +4820,297 @@
   "@taskHint": {
     "description": "Placeholder of the input at the bottom of a task's own page."
   },
+  "putBackOpen": "Put Back…",
+  "@putBackOpen": {
+    "description": "Button on the card of a thread that ended. Opens the list of files it changed in the user's folder, to put them back as they were."
+  },
+  "putBackChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@putBackChanged": {
+    "description": "Line on the card of a thread that ended, next to Put Back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackSome": "{back} of {count} files put back",
+  "@putBackSome": {
+    "description": "Same line once some of the files were put back.",
+    "placeholders": {
+      "back": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackAll": "{count, plural, one {# file is back as it was} other {# files are back as they were}}",
+  "@putBackAll": {
+    "description": "Same line once all were put back. Also the message after putting files back, with an Undo button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackKept": "Originals kept until {day}",
+  "@putBackKept": {
+    "description": "Small text under that line.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackUndoUntil": "You can undo this until {day}",
+  "@putBackUndoUntil": {
+    "description": "Small text under that line once all were put back.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackExpired": "The originals were kept until {day} and can’t be put back now",
+  "@putBackExpired": {
+    "description": "Small text under that line once the originals were cleared away.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackUnkept": "These changes can’t be put back",
+  "@putBackUnkept": {
+    "description": "Line on the card of a thread when the originals could not be kept. The reason stands under it."
+  },
+  "putBackTitle": "Put Files Back",
+  "@putBackTitle": {
+    "description": "Title of the window that lists the files."
+  },
+  "putBackAbout": "Checked files go back to how they were before the thread began. You can undo it. What you changed while the thread was at work is listed too.",
+  "@putBackAbout": {
+    "description": "Text under that title."
+  },
+  "putBackRound": "Changes from",
+  "@putBackRound": {
+    "description": "Name of the menu to choose a round of the thread, when it changed files more than once."
+  },
+  "putBackRoundOf": "{count, plural, one {{when}, # file} other {{when}, # files}}",
+  "@putBackRoundOf": {
+    "description": "An item of that menu. when is a day and time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackReading": "Looking at what changed…",
+  "@putBackReading": {
+    "description": "While the list is made."
+  },
+  "putBackWorking": "Putting files back…",
+  "@putBackWorking": {
+    "description": "While the files are put back."
+  },
+  "putBackUndoing": "Undoing…",
+  "@putBackUndoing": {
+    "description": "While putting back is undone."
+  },
+  "putBackEvery": "{count, plural, one {All # file} other {All # files}}",
+  "@putBackEvery": {
+    "description": "Checkbox above a list of files that checks them all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackSince": "Changed Since",
+  "@putBackSince": {
+    "description": "Heading of the files that changed again after the thread ended."
+  },
+  "putBackSinceAbout": "These changed again after the thread ended and stay as they are. Check one to replace the later changes.",
+  "@putBackSinceAbout": {
+    "description": "Text under that heading."
+  },
+  "putBackLater": "{count, plural, one {# file changed since. It isn’t checked and stays as it is.} other {# files changed since. They aren’t checked and stay as they are.}}",
+  "@putBackLater": {
+    "description": "Small text under the list, about the files that changed again after the thread ended.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackCannot": "Can’t Be Put Back",
+  "@putBackCannot": {
+    "description": "Heading of the files whose originals were not kept. Each has its reason."
+  },
+  "putBackDoChanged": "Change back",
+  "@putBackDoChanged": {
+    "description": "Right end of a file in the list: what happens to it. The thread had changed it."
+  },
+  "putBackDoMade": "Remove",
+  "@putBackDoMade": {
+    "description": "Same. The thread had made the file, so it goes away."
+  },
+  "putBackDoGone": "Bring back",
+  "@putBackDoGone": {
+    "description": "Same. The thread had deleted the file."
+  },
+  "putBackFolderOf": "{count, plural, one {Whole folder, # file} other {Whole folder, # files}}",
+  "@putBackFolderOf": {
+    "description": "Small text of a whole folder in the list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackDo": "{count, plural, =0 {Put Back} one {Put Back # File} other {Put Back # Files}}",
+  "@putBackDo": {
+    "description": "Button of the window.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackOutside": "Anything outside the folder, or already sent, can’t be put back.",
+  "@putBackOutside": {
+    "description": "Small text under the list."
+  },
+  "putBackCommits": "Commits already in git stay.",
+  "@putBackCommits": {
+    "description": "Small text under the list, when commits were made."
+  },
+  "putBackRoom": "Originals are kept until {day} and take up {size}.",
+  "@putBackRoom": {
+    "description": "Small text under the list.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackNothing": "These files are already as they were",
+  "@putBackNothing": {
+    "description": "When there is nothing in the list."
+  },
+  "putBackLeft": "{count, plural, one {# file wasn’t put back} other {# files weren’t put back}}",
+  "@putBackLeft": {
+    "description": "Title of the window after putting back, when some were left alone. They are listed with their reasons.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackUndoLeft": "{count, plural, one {# file wasn’t undone} other {# files weren’t undone}}",
+  "@putBackUndoLeft": {
+    "description": "Title of the window after undoing, when some were left alone.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackUndone": "{count, plural, one {Undone. # file is as the thread left it.} other {Undone. # files are as the thread left them.}}",
+  "@putBackUndone": {
+    "description": "Message after undoing.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackNotUndone": "Couldn’t undo it",
+  "@putBackNotUndone": {
+    "description": "Title of an error."
+  },
+  "putBackNotRead": "Couldn’t look at this folder",
+  "@putBackNotRead": {
+    "description": "Title of an error."
+  },
+  "putBackWhyOtherDisk": "On another disk, so no original was kept",
+  "@putBackWhyOtherDisk": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhyTooMuch": "Too many files, so no originals were kept",
+  "@putBackWhyTooMuch": {
+    "description": "Why a folder can't be put back."
+  },
+  "putBackWhyNoRoom": "Not enough disk space, so no originals were kept",
+  "@putBackWhyNoRoom": {
+    "description": "Why a folder can't be put back."
+  },
+  "putBackWhyUnread": "It couldn’t be read, so no original was kept",
+  "@putBackWhyUnread": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhyCloud": "It was only in the cloud, so no original was kept",
+  "@putBackWhyCloud": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhySince": "It changed since, so it was left alone",
+  "@putBackWhySince": {
+    "description": "Why a file was not put back or undone."
+  },
+  "putBackWhyTaken": "Something else is in its place, so it was left alone",
+  "@putBackWhyTaken": {
+    "description": "Why a file was not put back or undone."
+  },
+  "putBackWhyFailed": "The system didn’t allow it: {detail}",
+  "@putBackWhyFailed": {
+    "description": "Why a file was not put back or undone. detail is what the system said.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackWhyUnknown": "Left alone for an unknown reason ({why})",
+  "@putBackWhyUnknown": {
+    "description": "Why a file was not put back, for a code without words.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPutBackAtWork": "This thread is still working. Try again when it stops.",
+  "@errorPutBackAtWork": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackGone": "The originals are gone, so nothing can be put back.",
+  "@errorPutBackGone": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackFolder": "The folder isn’t where it was. Move it back and try again.",
+  "@errorPutBackFolder": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackOpen": "Still looking at what this round changed. Try again in a moment.",
+  "@errorPutBackOpen": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackBusy": "The thread “{title}” is changing this folder. Try again when it’s done.",
+  "@errorPutBackBusy": {
+    "description": "Error when putting files back.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
     "description": "summary is what the whale says.",
