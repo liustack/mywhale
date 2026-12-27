@@ -51,6 +51,13 @@ func (c cabinet) Add(whaleID int64, path string) error {
 	return c.change(whaleID, func(all []string) []string { return append(all, path) })
 }
 
+func (c cabinet) Drop(whaleID int64, path string) error {
+	defer c.l.now(dirt{pod: true, folders: true})
+	return c.change(whaleID, func(all []string) []string {
+		return slices.DeleteFunc(all, func(p string) bool { return p == path })
+	})
+}
+
 func (c cabinet) Remove(path string) error {
 	defer c.l.now(dirt{pod: true, folders: true})
 	all, err := c.l.eng.Folders(c.l.ctx)

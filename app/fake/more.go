@@ -51,6 +51,21 @@ func (c cabinet) Add(whale int64, path string) error {
 	return nil
 }
 
+func (c cabinet) Drop(whale int64, path string) error {
+	c.w.mu.Lock()
+	all := slices.Clone(c.w.folders)
+	if i := slices.IndexFunc(all, func(f folders.Folder) bool { return f.Path == path }); i >= 0 {
+		all[i].Whales = slices.DeleteFunc(slices.Clone(all[i].Whales), func(w int64) bool { return w == whale })
+		if len(all[i].Whales) == 0 {
+			all = slices.Delete(all, i, i+1)
+		}
+	}
+	c.w.folders = all
+	c.w.mu.Unlock()
+	c.w.changed()
+	return nil
+}
+
 func (c cabinet) Remove(path string) error {
 	c.w.mu.Lock()
 	c.w.folders = slices.DeleteFunc(slices.Clone(c.w.folders), func(f folders.Folder) bool { return f.Path == path })

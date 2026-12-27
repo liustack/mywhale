@@ -866,7 +866,7 @@ func (w *Window) hang(whale int64, dir string) {
 		return
 	}
 	w.c.ToastAction(locales.ChatFolderHung(name), locales.CommonUndo(), func() {
-		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Remove(dir))
+		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Drop(whale, dir))
 	})
 }
 

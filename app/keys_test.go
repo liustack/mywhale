@@ -501,6 +501,34 @@ func TestDroppedFilesGoToTheWhaleInFront(t *testing.T) {
 	}
 }
 
+// 拖到一个目标上的文件夹只挂给这个目标。撤销只从它这里拿走，别的目标上挂着的同一个文件夹还在。
+func TestADroppedFolderHangsOnThisGoalOnly(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
+	dir := t.TempDir()
+	cab := d.world.Services().Folders
+	if err := cab.Add(fake.Tokyo, dir); err != nil {
+		t.Fatal(err)
+	}
+	d.DropFiles(ui.Point{X: 620, Y: 400}, dir)
+	d.Advance(300 * time.Millisecond)
+	on := func() (whales []int64) {
+		for _, f := range cab.Folders() {
+			if f.Path == dir {
+				whales = f.Whales
+			}
+		}
+		return whales
+	}
+	if got := on(); !slices.Equal(got, []int64{fake.Tokyo, fake.Release}) {
+		t.Fatalf("拖进来以后挂在 %v 上", got)
+	}
+	d.tap(t, "撤销")
+	d.Advance(time.Second)
+	if got := on(); !slices.Equal(got, []int64{fake.Tokyo}) {
+		t.Errorf("撤销以后挂在 %v 上，东京之行的应当还在", got)
+	}
+}
+
 // 出毛病时先说是什么，再给一个能按的下一步。
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{

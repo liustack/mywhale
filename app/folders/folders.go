@@ -15,4 +15,6 @@ type Cabinet interface {
 	Add(whale int64, path string) error
 	// Remove 从所有鲸鱼那里收回。
 	Remove(path string) error
+	// Drop 只从一头鲸鱼那里收回，别的鲸鱼挂着的照旧。
+	Drop(whale int64, path string) error
 }
